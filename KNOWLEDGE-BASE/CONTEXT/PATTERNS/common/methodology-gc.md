@@ -19,6 +19,10 @@ That is the lesson, stated precisely:
 1. **By-construction leg** — `/codify` ends with retirement: a promoted entry's `MEMORY.md` pointer is retired rather than left to double-load.
 2. **Backstop leg** — `/gc` (`.claude/commands/gc.md`) measures the budgets, retires strays, and proposes §1 family consolidations. The forcing function is `check_claude_md_router`'s rule-COUNT ceiling (hard cap 55, target 50): tripping it is a *consolidation* trigger, explicitly not an invitation to trim words or raise the cap.
 
+## Learning-ledger sweep — the exit for s1 learnings
+
+`/gc` also runs the learning-lifecycle sweep: `noctus.dev.auto_improvement_sweep` (dry-run, then `confirm=True`; CLI `--auto-improvement-sweep [--apply]`). It expires unpromoted s1 groups whose recurrence-derived confidence decayed below the floor or that went 90 days unconfirmed, by APPENDING a reasoned `learning-event` (never editing or deleting a row — learn-before-archive holds), and appends `revived` for any expired group that recurred. Report the expired / decayed / revived counts. Ripe, still-confirmed learnings are not expired: they rank first in `auto_improvement_query open_only` and route to `/codify`. Lifecycle spec: `KB § PATTERNS/common/methodology-codification-pipeline.md` (Stage 2).
+
 ## Family consolidation — the §1 exhaust
 
 When ≥4 §1 rules share one framework, they collapse to **one family line** in §1 pointing at a **family-index KB doc** that holds the members **verbatim**.

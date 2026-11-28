@@ -146,7 +146,7 @@ def _section_caches(root: Path, errors: list[dict]) -> dict:
 
 def _section_auto_improvement() -> dict:
     from tools.noctus.dev import auto_improvement as ai
-    rows = ai.query(open_only=True, limit=500)
+    rows = ai.query(open_only=True, limit=100000)  # ranked by confidence; expired excluded
     top = [{"target": r.get("target"), "stage": r.get("status"),
             "summary": (r.get("description") or "")[:160]} for r in rows[:5]]
     stale = sorted(ai.reconcile(dry_run=True).get("stale_s1", []),
@@ -157,6 +157,8 @@ def _section_auto_improvement() -> dict:
         "top": top,
         "stale_s1_count": len(stale),
         "stale_s1_oldest": stale[:5],
+        # learning lifecycle telemetry (confidence decay → expiry → revival)
+        "lifecycle": ai.lifecycle_counts(),
     }
 
 
