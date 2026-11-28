@@ -1,6 +1,7 @@
 """Estruturas library -- the LOAD (estruturas-contract.md section 6.3, tier ``platform``; mechanism section 7).
 
-Platform admins only (``require_platform_admin``). The router must be included BEFORE the two ``/estruturas`` routers of
+Platform admins or a platform service key (``require_platform_admin_or_service`` -- the ``noctus.sw.estruturas_import`` MCP
+tool runs unattended; a key's lote has ``iniciada_por = NULL``, the request itself is in ``api_token_audit``). The router must be included BEFORE the two ``/estruturas`` routers of
 EST-1 so ``/importacoes`` is not swallowed by ``/{estrutura_id}``. There is NO model call anywhere on this path.
 
 * ``POST /estruturas/importacoes`` -- ``dry_run`` (default) simulates synchronously (200) and writes only the
@@ -25,7 +26,7 @@ from noctusai_lib.integrations.storage import StorageBackend
 from noctusai_lib.primitives.responses import success_response
 
 from app.config import settings
-from app.dependencies import get_admin_client, require_platform_admin
+from app.dependencies import caller_user_id, get_admin_client, require_platform_admin_or_service
 from app.modules.certidoes.deps import storage_for
 from app.modules.media_creation.deps import BIBLIOTECA_BUCKET
 from app.modules.media_creation.schemas.estruturas_importacao import ImportacaoCreate
@@ -35,7 +36,7 @@ from app.modules.media_creation.services import geracao_jobs
 logger = logging.getLogger(__name__)
 
 router = make_router(
-    tier="platform", guard=require_platform_admin, prefix="/api/media-creation/estruturas/importacoes",
+    tier="platform", guard=require_platform_admin_or_service, prefix="/api/media-creation/estruturas/importacoes",
     tags=["Media Creation — Estruturas (importação)"],
 )
 
@@ -56,7 +57,7 @@ def get_importacao_store() -> imp.ImportStore:
 
 def _svc(auth, store: imp.ImportStore | None = None) -> imp.ImportacaoService:
     return imp.ImportacaoService(
-        get_admin_client(), user_id=str(getattr(auth[0], "id", "") or ""), limite_perfis=int(settings.biblioteca_max_perfis_plataforma),
+        get_admin_client(), user_id=caller_user_id(auth), limite_perfis=int(settings.biblioteca_max_perfis_plataforma),
         store=store,
     )
 
@@ -67,7 +68,7 @@ def _raise(exc: imp.ImportacaoError):
 
 @router.post("", status_code=202)
 async def importar(
-    body: ImportacaoCreate, auth=Depends(require_platform_admin), storage: StorageBackend = Depends(get_importacao_storage),
+    body: ImportacaoCreate, auth=Depends(require_platform_admin_or_service), storage: StorageBackend = Depends(get_importacao_storage),
     jobs: JobRepository = Depends(get_importacao_jobs), store: imp.ImportStore = Depends(get_importacao_store),
 ):
     svc = _svc(auth, store)
@@ -101,7 +102,7 @@ async def importar(
 
 
 @router.get("/{importacao_id}")
-async def obter_importacao(importacao_id: uuid.UUID, auth=Depends(require_platform_admin)):
+async def obter_importacao(importacao_id: uuid.UUID, auth=Depends(require_platform_admin_or_service)):
     try:
         return success_response(await run_blocking(_svc(auth).obter, str(importacao_id)))
     except imp.ImportacaoError as exc:
@@ -111,6 +112,6 @@ async def obter_importacao(importacao_id: uuid.UUID, auth=Depends(require_platfo
 @router.get("")
 async def listar_importacoes(
     limit: int = Query(default=20, ge=1, le=imp.LISTA_MAX), offset: int = Query(default=0, ge=0, le=100_000),
-    auth=Depends(require_platform_admin),
+    auth=Depends(require_platform_admin_or_service),
 ):
     return success_response(await run_blocking(_svc(auth).listar, limit, offset))

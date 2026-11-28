@@ -40,11 +40,29 @@ if TYPE_CHECKING:  # pragma: no cover
 # Scope of the one-shot token a control plane uses to deliver a grant.
 GRANT_RECEIVE_SCOPE = "platform:grant-receive"
 
+#: The ONLY issuer a platform service key may carry. Set server-side by the
+#: operator's mint path (``noctus.dev.platform_service_key`` / agents' Studio
+#: content-token route); the HTTP mint route never sets an issuer, and its
+#: rotate route refuses a token with this issuer, so an org admin can neither
+#: mint nor re-mint one. ``KB § PATTERNS/security/access-tiers.md`` (row 6b).
+PLATFORM_TOKEN_ISSUER = "noctus-platform"
+
+#: The scope a platform service key carries to pass a platform-tier route that
+#: opted in to machine callers (``require_platform_admin(service_scope=...)``).
+#: Reserved: the HTTP mint route refuses it (422) whatever the allow-list says.
+PLATFORM_ADMIN_SCOPE = "platform:admin"
+
+#: Scopes only the server-side (operator) mint path may put on a token.
+RESERVED_TOKEN_SCOPES = frozenset({PLATFORM_ADMIN_SCOPE})
+
 __all__ = [
     "ACCEPTED_TOKEN_PREFIXES",
     "GRANT_RECEIVE_SCOPE",
     "LEGACY_TOKEN_PREFIX",
     "NEW_TOKEN_PREFIX",
+    "PLATFORM_ADMIN_SCOPE",
+    "PLATFORM_TOKEN_ISSUER",
+    "RESERVED_TOKEN_SCOPES",
     "TOKEN_SCOPES",
     "MfaRequiredError",
     "MintPolicy",

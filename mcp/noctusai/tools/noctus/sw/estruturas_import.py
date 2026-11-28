@@ -14,8 +14,8 @@ PRIVACY (contract 12.3): the two files are vendor-derived. This tool reads the f
 counts and reason codes — never a row's text, never the file's content, never the bearer token, and it logs nothing. Error output carries a code, the HTTP
 status and the server's ``motivo`` code at most.
 
-Config (env, loaded from the repo-root ``.env``): ``NOCTUS_SW_URL`` and ``NOCTUS_SW_TOKEN`` — here a PLATFORM ADMIN's bearer session token (the endpoints
-are ``platform`` tier). CONTRACT: products/social-wiring/projects/core-studio-build/specs/estruturas-contract.md §6.3 / §7.
+Config (env, repo-root ``.env``, read by ``tools.noctus.sw._config``): ``NOCTUS_SW_URL`` and ``NOCTUS_SW_SERVICE_KEY`` (the platform
+service key, unattended) or, as a fallback, ``NOCTUS_SW_TOKEN`` (a PLATFORM ADMIN's session token). The endpoints are ``platform`` tier. CONTRACT: products/social-wiring/projects/core-studio-build/specs/estruturas-contract.md §6.3 / §7.
 """
 from __future__ import annotations
 
@@ -25,11 +25,11 @@ import os
 import uuid
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
 
 import httpx
 
 from tools.noctus.dev._http import bounded_client
+from tools.noctus.sw._config import sw_config
 
 ACOES = ("plan", "apply", "status")
 FONTES = ("referencia",)
@@ -48,32 +48,6 @@ _RELATORIO = (
 def _error(codigo: str, mensagem: str, **extra: Any) -> dict[str, Any]:
     return {"error": {"codigo": codigo, "mensagem": mensagem, **extra}}
 
-
-_LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1"})
-
-
-def _url_segura(url: str) -> bool:
-    """The bearer token of a platform admin travels in this request: ``https`` only (``http`` only to a loopback host, the
-    local dev stack), a host, no userinfo (security review F8)."""
-    try:
-        partes = urlsplit(url)
-        host = (partes.hostname or "").lower()
-        sem_userinfo = partes.netloc.lower() == (f"{host}:{partes.port}" if partes.port else host)
-    except ValueError:
-        return False
-    if not host or not sem_userinfo:
-        return False
-    return partes.scheme == "https" or (partes.scheme == "http" and host in _LOOPBACK)
-
-
-def _config() -> tuple[str, str] | dict[str, Any]:
-    url = os.environ.get("NOCTUS_SW_URL", "").strip().rstrip("/")
-    token = os.environ.get("NOCTUS_SW_TOKEN", "").strip()
-    if not url or not token:
-        return _error("nao_configurado", "NOCTUS_SW_URL e NOCTUS_SW_TOKEN (token de sessão de um admin da plataforma) precisam estar no .env da raiz.")
-    if not _url_segura(url):
-        return _error("url_insegura", "NOCTUS_SW_URL precisa ser https (http só para localhost): o token de admin viaja nessa chamada.")
-    return url, token
 
 
 def _importacao_id_valido(valor: str) -> bool:
@@ -142,7 +116,7 @@ def estruturas_import(
         return _error("importacao_id_invalido", "importacao_id precisa ser um UUID.")
     if action == "apply" and not confirm:
         return _error("confirmacao_obrigatoria", "apply precisa de confirm=True (e de um plan do mesmo arquivo nas últimas 24 h).")
-    cfg = _config()
+    cfg = sw_config("admin da plataforma", servico=True)
     if isinstance(cfg, dict):
         return cfg
     base, token = cfg
@@ -192,7 +166,7 @@ def register(server) -> None:
                      "action=plan = SIMULATION (server writes only the `simulada` lote), returns counts + coded ignore reasons only; action=apply needs confirm=True "
                      "AND a plan of the SAME file within 24 h (server-enforced 409 simulacao_obrigatoria), runs as job estruturas.importar; action=status polls "
                      "(importacao_id) or lists the latest runs. fonte=referencia (the only source), arquivo=local path (default: the owner's private dir). "
-                     "Never returns or logs row text. Needs NOCTUS_SW_URL + NOCTUS_SW_TOKEN (a platform admin's bearer)."),
+                     "Never returns or logs row text. Needs NOCTUS_SW_URL + NOCTUS_SW_SERVICE_KEY (platform service key; fallback NOCTUS_SW_TOKEN, a platform admin's session)."),
     )
     def _estruturas_import(action: str = "plan", fonte: str = "referencia", arquivo: str = "", confirm: bool = False, importacao_id: str = "") -> dict:
         return estruturas_import(action=action, fonte=fonte, arquivo=arquivo, confirm=confirm, importacao_id=importacao_id)

@@ -877,6 +877,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--bg-process-session-id", default=None, help="With --bg-process: session id (default CLAUDE_CODE_SESSION_ID).")
     parser.add_argument("--bg-process-confirm", action="store_true", help="With --bg-process: apply a write (declare/undeclare/salvage/stop). Without it, dry-run only.")
     parser.add_argument("--bg-process-allow-stale-toolkit", action="store_true", help="With --bg-process: bypass the toolkit-staleness fresh-subprocess hop (escape hatch).")
+    parser.add_argument("--platform-service-key", action="store_true", help="Issue/list/revoke/rotate a platform service key (noc_, issuer noctus-platform, scope platform:admin); mint/rotate print the secret ONCE. MCP: noctus.dev.platform_service_key.")
+    parser.add_argument("--platform-service-key-action", default="list", choices=["list", "mint", "revoke", "rotate"], help="With --platform-service-key: the action (default list).")
+    parser.add_argument("--platform-service-key-org-id", default="", help="With --platform-service-key: the org that owns the key (UUID).")
+    parser.add_argument("--platform-service-key-label", default="", help="With --platform-service-key action=mint: the key name (actor service:<label>).")
+    parser.add_argument("--platform-service-key-token-id", default="", help="With --platform-service-key action=revoke|rotate: the key id.")
+    parser.add_argument("--platform-service-key-scopes", default="", help="With --platform-service-key action=mint: comma-separated scopes (default platform:admin).")
+    parser.add_argument("--platform-service-key-expires-in-days", type=int, default=None, help="With --platform-service-key action=mint: expiry in days (omit = no expiry).")
+    parser.add_argument("--platform-service-key-product", default="social-wiring", help="With --platform-service-key: the product whose api_tokens holds the key.")
+    parser.add_argument("--platform-service-key-confirm", action="store_true", help="With --platform-service-key: apply (a write). Without it, dry-run only.")
+    parser.add_argument("--platform-service-key-allow-stale-toolkit", action="store_true", help="With --platform-service-key: bypass the toolkit-staleness fresh-subprocess hop (escape hatch).")
     return parser
 
 
@@ -5321,6 +5331,17 @@ def main():
             reason=args.bg_process_reason, learnings=args.bg_process_learnings,
             term_grace_s=args.bg_process_term_grace_s, session_id=args.bg_process_session_id,
             confirm=bool(args.bg_process_confirm), allow_stale_toolkit=bool(args.bg_process_allow_stale_toolkit))
+        print(json.dumps(r, indent=2, default=str))
+        sys.exit(0 if r.get("ok") else 1)
+
+    elif args.platform_service_key:
+        from tools.noctus.dev.platform_service_key import platform_service_key as _platform_service_key
+        r = _platform_service_key(
+            args.platform_service_key_action, org_id=args.platform_service_key_org_id, label=args.platform_service_key_label,
+            token_id=args.platform_service_key_token_id,
+            scopes=[x.strip() for x in args.platform_service_key_scopes.split(",") if x.strip()] or None,
+            expires_in_days=args.platform_service_key_expires_in_days, product=args.platform_service_key_product,
+            confirm=bool(args.platform_service_key_confirm), allow_stale_toolkit=bool(args.platform_service_key_allow_stale_toolkit))
         print(json.dumps(r, indent=2, default=str))
         sys.exit(0 if r.get("ok") else 1)
 

@@ -9,49 +9,26 @@
 Rules + counts: products/social-wiring/backend/app/services/imovel_videos_vista_import_service.py (Destaque wins, else the lowest
 VideoCodigo; a Short / non-YouTube is skipped; a julia/manual row is never overwritten).
 
-Config (env, repo-root ``.env``): ``NOCTUS_SW_URL`` + ``NOCTUS_SW_TOKEN`` — a PLATFORM ADMIN's bearer session token (the routes are
-``platform`` tier); https only (http only to loopback); the token is never logged or returned.
+Config (env, repo-root ``.env``, read by ``tools.noctus.sw._config``): ``NOCTUS_SW_URL`` + ``NOCTUS_SW_SERVICE_KEY`` (the platform
+service key — unattended; pass ``org_id``, the key's own org is the platform's) or, as a fallback, ``NOCTUS_SW_TOKEN`` (a PLATFORM
+ADMIN's session token, ~1 h). The routes are ``platform`` tier; https only (http only to loopback); never logged or returned.
 """
 from __future__ import annotations
 
-import os
 import uuid
 from typing import Any
-from urllib.parse import urlsplit
 
 import httpx
 
 from tools.noctus.dev._http import bounded_client
+from tools.noctus.sw._config import sw_config
 
 ACOES = ("dry_run", "run", "status")
 _BASE = "/api/imoveis/videos-youtube/importar-vista"
-_LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1"})
-
 
 def _error(codigo: str, mensagem: str, **extra: Any) -> dict[str, Any]:
     return {"error": {"codigo": codigo, "mensagem": mensagem, **extra}}
 
-
-def _url_segura(url: str) -> bool:
-    try:
-        partes = urlsplit(url)
-        host = (partes.hostname or "").lower()
-        sem_userinfo = partes.netloc.lower() == (f"{host}:{partes.port}" if partes.port else host)
-    except ValueError:
-        return False
-    if not host or not sem_userinfo:
-        return False
-    return partes.scheme == "https" or (partes.scheme == "http" and host in _LOOPBACK)
-
-
-def _config() -> tuple[str, str] | dict[str, Any]:
-    url = os.environ.get("NOCTUS_SW_URL", "").strip().rstrip("/")
-    token = os.environ.get("NOCTUS_SW_TOKEN", "").strip()
-    if not url or not token:
-        return _error("nao_configurado", "NOCTUS_SW_URL e NOCTUS_SW_TOKEN (token de sessão de um admin da plataforma) precisam estar no .env da raiz.")
-    if not _url_segura(url):
-        return _error("url_insegura", "NOCTUS_SW_URL precisa ser https (http só para localhost): o token de admin viaja nessa chamada.")
-    return url, token
 
 
 def _uuid_valido(valor: str) -> bool:
@@ -76,7 +53,7 @@ def imovel_videos_vista_import(
         return _error("org_id_invalido", "org_id precisa ser um UUID.")
     if limite is not None and limite < 1:
         return _error("parametro_invalido", "limite precisa ser >= 1.")
-    cfg = _config()
+    cfg = sw_config("admin da plataforma", servico=True)
     if isinstance(cfg, dict):
         return cfg
     base, token = cfg
@@ -121,7 +98,7 @@ def register(server) -> None:
                      "action=dry_run (default) queues a ZERO-write simulation; action=run needs confirm=True (writes origem=vista rows "
                      "only, never Vista, never over a julia/manual row); action=status execucao_id= returns counts + per-code rows "
                      "(resultados=a,b|todos, limit, offset), no id = latest runs. codigos=[...] / limite / org_id scope a run. "
-                     "Needs NOCTUS_SW_URL + NOCTUS_SW_TOKEN (platform admin bearer)."),
+                     "Needs NOCTUS_SW_URL + NOCTUS_SW_SERVICE_KEY (platform service key; fallback NOCTUS_SW_TOKEN, a platform admin's session)."),
     )
     def _imovel_videos_vista_import(action: str = "dry_run", confirm: bool = False, codigos: list[str] | None = None,
                                     limite: int | None = None, org_id: str = "", execucao_id: str = "", resultados: str = "",

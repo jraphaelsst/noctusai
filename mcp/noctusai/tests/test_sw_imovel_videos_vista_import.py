@@ -21,6 +21,7 @@ RUN = "00000000-0000-4000-8000-000000000001"
 @pytest.fixture(autouse=True)
 def _env(monkeypatch):
     monkeypatch.setenv("NOCTUS_SW_TOKEN", TOKEN)
+    monkeypatch.delenv("NOCTUS_SW_SERVICE_KEY", raising=False)  # the operator's own env must not change what is sent
     monkeypatch.setenv("NOCTUS_SW_URL", "https://sw.test/")
 
 
@@ -71,3 +72,15 @@ def test_missing_or_insecure_config(monkeypatch):
     assert tool.imovel_videos_vista_import()["error"]["codigo"] == "url_insegura"
     monkeypatch.delenv("NOCTUS_SW_TOKEN")
     assert tool.imovel_videos_vista_import()["error"]["codigo"] == "nao_configurado"
+
+
+def test_the_service_key_is_the_bearer_when_set(monkeypatch):
+    monkeypatch.setenv("NOCTUS_SW_SERVICE_KEY", "noc_" + "s" * 64)
+    seen = {}
+
+    def handler(request):
+        seen["auth"] = request.headers["authorization"]
+        return httpx.Response(200, json={"data": []})
+
+    tool.imovel_videos_vista_import("status", _transport=httpx.MockTransport(handler))
+    assert seen["auth"] == "Bearer noc_" + "s" * 64

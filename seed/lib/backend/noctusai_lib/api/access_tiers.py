@@ -118,6 +118,7 @@ def make_router(*, tier: str, guard=None, reason: str = "", category: str = "", 
 DEP_TIERS: dict[str, str] = {
     # platform: a global platform admin (noctus_users.role == 'admin') or the platform-issued token
     "require_platform_admin": "platform",
+    "require_platform_admin_or_service": "platform",  # platform admin OR the platform service key (platform:admin, noctus-platform)
     "require_platform_admin_dep": "platform",
     "platform_admin_dep": "platform",
     "require_platform_content_admin": "platform",

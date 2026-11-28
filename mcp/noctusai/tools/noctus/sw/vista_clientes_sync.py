@@ -11,12 +11,12 @@ CONTRACT: products/social-wiring/projects/ad-lead-intake-CONTRACT.md § 8. Same 
 """
 from __future__ import annotations
 
-import os
 from typing import Any
 
 import httpx
 
 from ..dev._http import bounded_client
+from ._config import sw_config
 
 MODOS = ("novos", "refazer")
 MAX_LOTES = 20
@@ -26,13 +26,6 @@ _SOMAS = ("lote", "ja_vinculados", "casados", "campos_preenchidos", "divergencia
 def _error(codigo: str, mensagem: str, **extra: Any) -> dict[str, Any]:
     return {"error": {"codigo": codigo, "mensagem": mensagem, **extra}}
 
-
-def _config() -> tuple[str, str] | dict[str, Any]:
-    url = os.environ.get("NOCTUS_SW_URL", "").strip().rstrip("/")
-    token = os.environ.get("NOCTUS_SW_TOKEN", "").strip()
-    if not url or not token:
-        return _error("nao_configurado", "NOCTUS_SW_URL e NOCTUS_SW_TOKEN (token de sessão de um admin da org) precisam estar no .env da raiz.")
-    return url, token
 
 
 def _chamar(client: httpx.Client, metodo: str, caminho: str, params: dict | None = None) -> dict[str, Any]:
@@ -59,7 +52,7 @@ def vista_clientes_sync(
         return _error("acao_invalida", "action deve ser status ou sync.")
     if modo not in MODOS or not (1 <= limite <= 500) or not (1 <= max_lotes <= MAX_LOTES):
         return _error("parametro_invalido", f"modo ∈ {MODOS}; 1 ≤ limite ≤ 500; 1 ≤ max_lotes ≤ {MAX_LOTES}.")
-    cfg = _config()
+    cfg = sw_config("admin da org")
     if isinstance(cfg, dict):
         return cfg
     base, token = cfg

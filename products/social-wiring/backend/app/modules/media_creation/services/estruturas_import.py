@@ -726,11 +726,12 @@ def _agora_iso() -> str:
 
 
 class ImportacaoService:
-    """Simulate / start / read load runs. Platform admins only (the router's gate); ``user_id`` = the admin."""
+    """Simulate / start / read load runs. Platform admins or a platform service key (the router's gate); ``user_id`` = the
+    admin, ``None`` for a service key (``iniciada_por`` / ``ator_id`` are user uuids)."""
 
-    def __init__(self, db: Any, *, user_id: str, limite_perfis: int, store: Optional[ImportStore] = None):
+    def __init__(self, db: Any, *, user_id: Optional[str], limite_perfis: int, store: Optional[ImportStore] = None):
         self.db = db
-        self.user_id = str(user_id)
+        self.user_id = str(user_id) if user_id else None
         self.limite_perfis = int(limite_perfis)
         self.store: ImportStore = store or SupabaseImportStore(db)
 
@@ -851,7 +852,7 @@ async def executar_job(
     lote = rows[0]
     if lote["status"] != "em_andamento":
         return
-    svc = ImportacaoService(db, user_id=str(lote.get("iniciada_por") or ""), limite_perfis=limite_perfis, store=store)
+    svc = ImportacaoService(db, user_id=lote.get("iniciada_por"), limite_perfis=limite_perfis, store=store)
     chave = chave_blob(importacao_id)
     try:
         blob = await storage.get(bucket=BIBLIOTECA_BUCKET, key=chave)

@@ -194,6 +194,7 @@ def register_all(server) -> None:
     from . import supabase_request_budget
     from . import photo_label_dataset
     from . import bg_process
+    from . import platform_service_key
 
     absorption_tracking.register(server)
     agent_context.register(server)
@@ -377,6 +378,7 @@ def register_all(server) -> None:
     supabase_request_budget.register(server)
     photo_label_dataset.register(server)
     bg_process.register(server)
+    platform_service_key.register(server)
 
 
 __all__ = ["register_all"]
