@@ -112,6 +112,13 @@ KINDS: tuple[NotificationKind, ...] = (
         gatilho="A Julia faz handoff de uma conversa.",
     ),
     NotificationKind(
+        kind="julia_linha_desconectada",
+        titulo="WhatsApp da Julia desconectado",
+        descricao="Aviso de que o número de WhatsApp da linha caiu (o celular removeu o aparelho) e precisa de um novo QR; "
+                  "diz se a Julia deixou de responder leads.",
+        gatilho="A sessão do WhatsApp da linha passa a FAILED (ou STOPPED depois de funcionar). Um aviso por queda.",
+    ),
+    NotificationKind(
         kind="julia_conclusao",
         titulo="Relatório de lead pronto",
         descricao="Resumo do lead (perfil, imóveis oferecidos, próximos passos) quando a Julia conclui a qualificação.",

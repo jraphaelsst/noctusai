@@ -229,6 +229,32 @@ async def _register_contact_bg(
         )
 
 
+_LINE_DOWN_TTL = 7 * 24 * 3600
+
+
+def _alert_line_transition(redis_client, connection, previous, status_value: str) -> None:
+    """A dead line must never be silent: ONE `linha_desconectada` event + in-app alert per drop (FAILED, or STOPPED right after
+    WORKING -- a STOPPED that never worked is a deliberate stop). Deduped by a per-line marker set on the first dead status
+    and cleared when the line is WORKING again (then `linha_reconectada`), so WAHA retries / repeated FAILED never re-alert.
+    Never raises into the webhook (an alert failing must not drop the 200)."""
+    from app.services import julia_eventos_service as eventos
+    from app.services import julia_notificacoes_service as notificacoes
+
+    marker = f"whatsapp:line_down_alerted:{connection.id}"
+    try:
+        if status_value == "WORKING":
+            if redis_client.delete(marker):
+                eventos.emitir(get_scoped_admin_client("social_wiring"), connection.org_id, "linha_reconectada", None,
+                               {"connection_id": str(connection.id)})
+            return
+        morta = status_value == "FAILED" or (status_value == "STOPPED" and previous == "WORKING")
+        if not morta or not redis_client.set(marker, status_value, nx=True, ex=_LINE_DOWN_TTL):
+            return
+        notificacoes.avisar_linha_desconectada(get_scoped_admin_client("social_wiring"), get_core_client(), connection, status_value)
+    except Exception:
+        logger.exception("line-down alert failed (conn=%s status=%s)", connection.id, status_value)
+
+
 async def _handle_session_status(envelope: WAHAMessagePayload, *, connection, cfg=None) -> None:
     """Persist + publish a ``session.status`` event.
 
@@ -254,7 +280,10 @@ async def _handle_session_status(envelope: WAHAMessagePayload, *, connection, cf
     key = f"whatsapp:session_status:{connection.id if connection is not None else envelope.session}"
     try:
         _status_redis = make_redis_client(cfg.redis_url, decode_responses=True)
+        previous = _status_redis.get(key)
         _status_redis.set(key, status_value, ex=24 * 3600)
+        if connection is not None:
+            _alert_line_transition(_status_redis, connection, previous, status_value)
     except Exception:
         logger.exception("failed to persist WAHA session status (key=%s)", key)
 
