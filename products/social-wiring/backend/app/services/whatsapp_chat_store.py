@@ -167,10 +167,12 @@ def is_unresolved_title(chat_id: str, title: str | None) -> bool:
 def display_title(chat_id: str, title: str | None) -> str:
     """The title the inbox shows. Never a LID / JID for a person chat: name, else ``+phone``, else a plain label."""
     if is_person_chat(chat_id):
-        if not is_unresolved_title(chat_id, title):
-            return (title or "").strip()
-        phone = phone_fallback_title(chat_id)
-        return phone or SEM_NUMERO
+        text = (title or "").strip()
+        local = chat_id.strip().lower().split("@", 1)[0].lstrip("+")
+        # hidden: empty, the JID, or the chat's own id digits (a phone resolved from elsewhere is a valid title)
+        if text and text != chat_id and text.lstrip("+") != local and text != SEM_NUMERO:
+            return text
+        return phone_fallback_title(chat_id) or SEM_NUMERO
     return title or _display_from_jid(chat_id)
 
 
