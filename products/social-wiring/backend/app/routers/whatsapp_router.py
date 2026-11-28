@@ -205,17 +205,29 @@ async def _register_contact_bg(
     sender: str,
     push_name: str | None,
     org_id: str,
+    connection_id: UUID | None = None,
+    chat_id: str | None = None,
+    resolver: Any = None,
+    chat_store: Any = None,
+    contacts: Any = None,
 ) -> None:
-    """Resolve a sender's WhatsApp identity + upsert a contact. OFF the hot path."""
+    """Resolve a sender's WhatsApp identity + upsert a contact + settle the chat's title (name, else phone). OFF the hot path."""
     try:
         from noctusai_lib.integrations.whatsapp import get_whatsapp_client  # noqa: PLC0415
 
         waha = get_whatsapp_client(base_url=base_url, api_key=api_key, session=session)
-        identity = await resolve_identity(waha, sender)
+        identity = await (resolver or resolve_identity)(waha, sender)
+        if connection_id is not None and chat_id:
+            # the chat's title: the person's name as WhatsApp gives it, else the phone (an @lid chat resolves here)
+            try:
+                (chat_store or WhatsAppChatStore(admin_supabase=get_admin_client(), org_id=UUID(org_id))).fill_title(
+                    connection_id=connection_id, chat_id=chat_id,
+                    name=identity.name or push_name, phone=identity.phone,
+                )
+            except Exception:
+                logger.warning("whatsapp chat title resolution failed for chat=%s", ref_log(chat_id), exc_info=True)
         if identity.phone:
-            ContactService(
-                db=get_admin_client(), org_id=org_id
-            ).upsert_whatsapp_contact(
+            (contacts or ContactService(db=get_admin_client(), org_id=org_id)).upsert_whatsapp_contact(
                 phone=identity.phone,
                 lids=identity.lids,
                 name=identity.name or push_name or None,
@@ -1007,6 +1019,8 @@ async def _process_waha_body(
                     sender=sender,
                     push_name=getattr(payload, "pushName", None),
                     org_id=str(connection.org_id),
+                    connection_id=connection.id,
+                    chat_id=chat_id,
                 )
             )
     except Exception:
