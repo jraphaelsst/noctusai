@@ -70,6 +70,8 @@ from noctusai_lib.api.auth.session import (
     LegacyJwtResolver,
     MfaRequiredError,
     MintPolicy,
+    PLATFORM_TOKEN_ISSUER,
+    RESERVED_TOKEN_SCOPES,
     TOKEN_SCOPES,
     TokenScopeAllowList,
     UnknownTokenScopeError,
@@ -638,6 +640,14 @@ def create_auth_router(
         now = datetime.now(timezone.utc)
         now_iso = now.isoformat()
         expires_at_iso = body.expires_at.isoformat() if body.expires_at else None
+        reserved = sorted(set(body.scopes or []) & RESERVED_TOKEN_SCOPES)
+        if reserved:
+            # A platform service key is minted only server-side by the operator
+            # (`noctus.dev.platform_service_key`), never by an org admin here.
+            raise HTTPException(
+                status_code=422,
+                detail=f"reserved token scopes (operator mint only): {', '.join(reserved)}",
+            )
         try:
             scopes = scopes_allowed.validate(body.scopes or [])
         except UnknownTokenScopeError as exc:
@@ -767,6 +777,13 @@ def create_auth_router(
         old = (found.data or [None])[0]
         if old is None or old.get("revoked_at"):
             raise HTTPException(status_code=404, detail="Token not found")
+        if old.get("issuer") == PLATFORM_TOKEN_ISSUER:
+            # Re-minting a platform-issued token here would hand an org admin a
+            # fresh platform credential; the operator rotates it server-side.
+            raise HTTPException(
+                status_code=403,
+                detail={"detail": "Platform-issued tokens rotate server-side only", "code": "rotation_operator_only"},
+            )
 
         raw_secret, prefix = _mint_secret()
         new_id = uuid4()

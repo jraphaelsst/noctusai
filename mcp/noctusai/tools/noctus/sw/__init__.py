@@ -5,9 +5,10 @@
 ``noctus.sw.imoveis_sync`` — status / run of the Vista imóveis refresh (the scheduled 2-hourly job's manual twin).
 ``noctus.sw.imovel_videos_vista_import`` — dry_run / run / status of the import of Vista's videos into the imóvel YouTube field (platform admin).
 ``noctus.sw.estruturas_import`` — plan / apply / status of the Estruturas library load (platform admin; counts + reason codes only, never row text).
-Config (env, loaded from the repo-root ``.env`` by the server/CLI bootstrap): ``NOCTUS_SW_URL`` (the product base URL,
-e.g. https://social-wiring.noctusai.com) and ``NOCTUS_SW_TOKEN`` (an org ADMIN's bearer session token; never logged
-or returned).
+Config (env, loaded from the repo-root ``.env`` by the server/CLI bootstrap; ONE reader, ``_config.sw_config``):
+``NOCTUS_SW_URL`` (the product base URL, e.g. https://social-wiring.noctusai.com) and the credential — the two platform-tier
+tools prefer ``NOCTUS_SW_SERVICE_KEY`` (a platform service key, issued with ``noctus.dev.platform_service_key``); every tool
+falls back to ``NOCTUS_SW_TOKEN`` (a person's session token; org-admin for the org tools). Never logged or returned.
 """
 
 from __future__ import annotations

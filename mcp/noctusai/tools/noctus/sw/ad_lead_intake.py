@@ -12,12 +12,12 @@ returned; missing config is a typed ``nao_configurado`` error, never a silent st
 """
 from __future__ import annotations
 
-import os
 from typing import Any
 
 import httpx
 
 from ..dev._http import bounded_client
+from ._config import sw_config
 
 MODOS = ("novos", "pendentes", "refazer")
 _SOMAS = ("lote", "sem_lead", "ja_feitos", "a_processar", "processados")
@@ -26,13 +26,6 @@ _SOMAS = ("lote", "sem_lead", "ja_feitos", "a_processar", "processados")
 def _error(codigo: str, mensagem: str, **extra: Any) -> dict[str, Any]:
     return {"error": {"codigo": codigo, "mensagem": mensagem, **extra}}
 
-
-def _config() -> tuple[str, str] | dict[str, Any]:
-    url = os.environ.get("NOCTUS_SW_URL", "").strip().rstrip("/")
-    token = os.environ.get("NOCTUS_SW_TOKEN", "").strip()
-    if not url or not token:
-        return _error("nao_configurado", "NOCTUS_SW_URL e NOCTUS_SW_TOKEN (token de sessão de um admin da org) precisam estar no .env da raiz.")
-    return url, token
 
 
 def _chamar(client: httpx.Client, metodo: str, caminho: str, params: dict | None = None) -> dict[str, Any]:
@@ -59,7 +52,7 @@ def ad_lead_intake(
         return _error("acao_invalida", "action deve ser status ou backfill.")
     if modo not in MODOS or not (1 <= limite <= 100) or not (1 <= max_lotes <= 200):
         return _error("parametro_invalido", f"modo ∈ {MODOS}; 1 ≤ limite ≤ 100; 1 ≤ max_lotes ≤ 200.")
-    cfg = _config()
+    cfg = sw_config("admin da org")
     if isinstance(cfg, dict):
         return cfg
     base, token = cfg

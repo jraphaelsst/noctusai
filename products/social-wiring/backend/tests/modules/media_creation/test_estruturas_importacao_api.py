@@ -298,3 +298,53 @@ class TestJob:
         imp.register()
         assert geracao_jobs.get_handler("estruturas.importar") is imp.handle_importar
         assert geracao_jobs.get_reconciler("estruturas.importar") is imp.reconciliar_dead_letter
+
+
+# ── the platform service key (the `noctus.sw.estruturas_import` MCP tool, unattended) ─────────────────────
+
+
+def _chave(**kw):
+    from noctusai_lib.api.auth.session import PLATFORM_ADMIN_SCOPE, PLATFORM_TOKEN_ISSUER, AuthContext
+
+    base = dict(org_id=uuid.uuid4(), caller_kind="product", user_id=None, scopes=[PLATFORM_ADMIN_SCOPE], raw_token="t",
+                api_token_id=uuid.uuid4(), issuer=PLATFORM_TOKEN_ISSUER, label="mcp-tools")
+    base.update(kw)
+    return AuthContext(**base)
+
+
+@pytest.fixture
+def como_chave(est, client):
+    from app.dependencies import get_auth_context
+
+    app = client._tc.app
+
+    def _set(ctx):
+        app.dependency_overrides[get_auth_context] = lambda: ctx
+
+    yield _set
+    app.dependency_overrides.pop(get_auth_context, None)
+
+
+class TestChaveDeServico:
+    def test_the_platform_key_simulates_and_the_lote_has_no_user(self, est, client, como_chave):
+        est.admin = False  # the key never goes through the person check
+        como_chave(_chave())
+        r = client.post(BASE, json=body())
+        assert r.status_code == 200, r.text
+        (lote,) = est.lotes()
+        assert lote["status"] == "simulada" and lote["iniciada_por"] is None
+
+    def test_the_platform_key_applies_after_a_simulation(self, est, client, como_chave):
+        como_chave(_chave())
+        assert client.post(BASE, json=body()).status_code == 200
+        r = client.post(BASE, json=body(dry_run=False))
+        assert r.status_code == 202, r.text
+        assert [x["type"] for x in est.jobs.enqueued] == [imp.JOB_TYPE]
+
+    @pytest.mark.parametrize("over,code", [({"scopes": ["imoveis:read"]}, "scope_missing"), ({"issuer": None}, "issuer_not_allowed"),
+                                           ({"issuer": "agents"}, "issuer_not_allowed")])
+    def test_a_key_that_is_not_the_platform_key_is_403(self, est, client, como_chave, over, code):
+        como_chave(_chave(**over))
+        r = client.post(BASE, json=body())
+        assert r.status_code == 403 and r.json()["code"] == code
+        assert est.lotes() == [] and est.store.calls == []

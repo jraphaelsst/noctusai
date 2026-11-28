@@ -553,6 +553,18 @@ def _tool_cli_argv(tool_name: str, kwargs: dict[str, Any]) -> list[str] | None:
             argv.append("--bg-process-confirm")
         return argv
 
+    if tool_name == "platform_service_key":
+        argv = ["--platform-service-key"]
+        for k in ("action", "org_id", "label", "token_id", "expires_in_days", "product"):
+            v = kwargs.get(k)
+            if v not in (None, ""):
+                argv.append(f"--platform-service-key-{k.replace('_', '-')}={v}")
+        if kwargs.get("scopes"):
+            argv.append(f"--platform-service-key-scopes={','.join(kwargs['scopes'])}")
+        if kwargs.get("confirm"):
+            argv.append("--platform-service-key-confirm")
+        return argv
+
     return None
 
 
@@ -607,6 +619,7 @@ _MAPPED_PARAMS: dict[str, frozenset[str]] = {
     }),
     "release_steward": frozenset({"action", "products", "branches", "migrations", "include_done", "confirm", "run_scoped",
                                   *(k for k, _f in _STEWARD_VALUE_FLAGS)}),
+    "platform_service_key": frozenset({"action", "org_id", "label", "token_id", "scopes", "expires_in_days", "product", "confirm"}),
 }
 
 

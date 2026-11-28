@@ -84,8 +84,8 @@ class FakeApiTokenResolver:
     """
 
     def __init__(self) -> None:
-        # token_hash -> (api_token_id, org_id, scopes, revoked, issuer)
-        self._tokens: dict[str, tuple[UUID, UUID, list[str], bool, str | None]] = {}
+        # token_hash -> (api_token_id, org_id, scopes, revoked, issuer, label)
+        self._tokens: dict[str, tuple[UUID, UUID, list[str], bool, str | None, str | None]] = {}
 
     def register(
         self,
@@ -95,6 +95,7 @@ class FakeApiTokenResolver:
         scopes: list[str] | None = None,
         api_token_id: UUID | None = None,
         issuer: str | None = None,
+        label: str | None = None,
     ) -> UUID:
         """Register a token (test helper).
 
@@ -103,7 +104,7 @@ class FakeApiTokenResolver:
         """
         token_id = api_token_id or uuid4()
         digest = hash_token(secret)
-        self._tokens[digest] = (token_id, org_id, list(scopes or []), False, issuer)
+        self._tokens[digest] = (token_id, org_id, list(scopes or []), False, issuer, label)
         return token_id
 
     def revoke(self, secret: str) -> None:
@@ -112,15 +113,15 @@ class FakeApiTokenResolver:
         entry = self._tokens.get(digest)
         if entry is None:
             return
-        token_id, org_id, scopes, _was_revoked, issuer = entry
-        self._tokens[digest] = (token_id, org_id, scopes, True, issuer)
+        token_id, org_id, scopes, _was_revoked, issuer, label = entry
+        self._tokens[digest] = (token_id, org_id, scopes, True, issuer, label)
 
     async def resolve(self, token_secret: str) -> AuthContext | None:
         digest = hash_token(token_secret)
         entry = self._tokens.get(digest)
         if entry is None:
             return None
-        token_id, org_id, scopes, revoked, issuer = entry
+        token_id, org_id, scopes, revoked, issuer, label = entry
         if revoked:
             return None
         return AuthContext(
@@ -131,6 +132,7 @@ class FakeApiTokenResolver:
             raw_token=str(token_id),
             api_token_id=token_id,
             issuer=issuer,
+            label=label,
         )
 
 
@@ -175,7 +177,7 @@ class SupabaseApiTokenResolver:
                     .table("api_tokens")
                     .select(
                         "id, org_id, scopes, revoked_at, expires_at, "
-                        "principal_agent_id, human_personal, minted_by, issuer"
+                        "principal_agent_id, human_personal, minted_by, issuer, label"
                     )
                     .eq("token_hash", digest)
                     .limit(1)
@@ -260,6 +262,8 @@ class SupabaseApiTokenResolver:
         human_personal = bool(row.get("human_personal") or False)
         raw_issuer = row.get("issuer")
         issuer = str(raw_issuer) if raw_issuer else None
+        raw_label = row.get("label")
+        label = str(raw_label) if raw_label else None
 
         # Best-effort last_used_at bump. Failure here must not break
         # the auth path — log and continue.
@@ -293,6 +297,7 @@ class SupabaseApiTokenResolver:
             human_personal=human_personal,
             minted_by=minted_by,
             issuer=issuer,
+            label=label,
         )
 
 

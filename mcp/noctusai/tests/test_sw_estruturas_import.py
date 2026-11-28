@@ -31,6 +31,7 @@ RELATORIO = {
 @pytest.fixture(autouse=True)
 def _env(monkeypatch, tmp_path):
     monkeypatch.setenv("NOCTUS_SW_TOKEN", TOKEN)
+    monkeypatch.delenv("NOCTUS_SW_SERVICE_KEY", raising=False)  # the operator's own env must not change what is sent
     monkeypatch.setenv("NOCTUS_SW_URL", "https://sw.test/")
     monkeypatch.setenv("NOCTUS_ESTRUTURAS_IMPORT_DIR", str(tmp_path))
 

@@ -35,6 +35,7 @@ from fastapi import Depends, HTTPException, Request, Response
 from noctusai_lib.api.auth._blocking import run_blocking
 from noctusai_lib.api.auth.mfa.gate import require_admin_assurance
 from noctusai_lib.api.auth.session.scopes import resolve_org_role_for
+from noctusai_lib.api.auth.session.token_policy import PLATFORM_ADMIN_SCOPE, PLATFORM_TOKEN_ISSUER
 from noctusai_lib.api.auth.session.types import AuthContext
 from noctusai_lib.domain.permissions.repo import PermissionGrantRepository
 from noctusai_lib.primitives.roles import MANAGE_TEAM_ROLES
@@ -96,10 +97,51 @@ def resolve_platform_admin_role(core_client: Any, user_id: Any) -> str | None:
     return rows[0].get("role")
 
 
+def require_platform_service_token(ctx: AuthContext, scope: str = PLATFORM_ADMIN_SCOPE) -> AuthContext:
+    """Gate a ``caller_kind == "product"`` caller on a platform-tier route: the
+    token must carry ``scope`` AND the platform issuer (``PLATFORM_TOKEN_ISSUER``).
+
+    The scope says WHAT the token may do; the issuer says WHO minted it. The HTTP
+    mint route (``POST /api/settings/api-tokens``) never sets an issuer and refuses
+    the reserved ``platform:admin`` scope, so a token an org admin minted fails here
+    even if its scopes were somehow right — only the operator's server-side mint
+    path (``noctus.dev.platform_service_key``) produces one that passes.
+
+    Raises ``403`` with code ``scope_missing`` / ``issuer_not_allowed`` (a VALID
+    credential that is not allowed here; an invalid/revoked one already 401'd in
+    ``get_auth_context``). Returns ``ctx`` unchanged.
+    """
+    if scope not in (ctx.scopes or []):
+        raise HTTPException(
+            status_code=403,
+            detail={"detail": f"Missing scope(s): {scope}", "code": "scope_missing"},
+        )
+    if ctx.issuer != PLATFORM_TOKEN_ISSUER:
+        raise HTTPException(
+            status_code=403,
+            detail={"detail": "Token issuer not allowed for this API", "code": "issuer_not_allowed"},
+        )
+    return ctx
+
+
+def service_actor(ctx: AuthContext) -> Optional[str]:
+    """``"service:<label>"`` for a product-token caller, ``None`` for a user.
+
+    The attributable NAME of a machine caller for a write's history/event row
+    (``ator``/``definido_por`` columns are user uuids: a service caller writes
+    ``None`` there and this string in the payload). Falls back to the token id
+    when the row has no label.
+    """
+    if ctx.caller_kind != "product":
+        return None
+    return f"service:{ctx.label or ctx.api_token_id}"
+
+
 def require_platform_admin(
     *,
     get_auth_context: Callable[..., Awaitable[AuthContext]],
     get_core_client: Callable[[], Any],
+    service_scope: Optional[str] = None,
 ) -> Callable[..., Awaitable[AuthContext]]:
     """Build a FastAPI dependency enforcing strict platform-admin access.
 
@@ -110,14 +152,21 @@ def require_platform_admin(
         get_core_client: Zero-arg callable returning a `public`-schema-
             scoped Supabase client, for the trusted-DB role read
             (`resolve_platform_admin_role`).
+        service_scope: Opt-in for MACHINE callers. ``None`` (default):
+            a product token is refused (403 ``platform_admin_required``),
+            exactly as before. A scope string (normally
+            ``PLATFORM_ADMIN_SCOPE``): a product token passes when it
+            carries that scope AND the platform issuer
+            (:func:`require_platform_service_token`); a user still needs
+            ``noctus_users.role == 'admin'``.
 
     Returns:
         An async dependency suitable for `Depends(...)`, returning the
         (unchanged) resolved `AuthContext` on success. Raises `403`
         (code `platform_admin_required`) for anyone whose
         `noctus_users.role` is not literally `"admin"` — including a
-        `caller_kind == "product"` token (no `user_id` to resolve) and
-        an org owner/admin (org-level admin never satisfies this).
+        `caller_kind == "product"` token when ``service_scope`` is unset,
+        and an org owner/admin (org-level admin never satisfies this).
     """
 
     async def _dependency(
@@ -125,6 +174,8 @@ def require_platform_admin(
         request: Request = None,
         response: Response = None,
     ) -> AuthContext:
+        if service_scope is not None and ctx.caller_kind == "product":
+            return require_platform_service_token(ctx, service_scope)
         role = await run_blocking(resolve_platform_admin_role, get_core_client(), ctx.user_id)
         if role != "admin":
             raise HTTPException(
@@ -301,5 +352,7 @@ __all__ = [
     "require_org_admin",
     "require_permission",
     "require_platform_admin",
+    "require_platform_service_token",
     "resolve_platform_admin_role",
+    "service_actor",
 ]

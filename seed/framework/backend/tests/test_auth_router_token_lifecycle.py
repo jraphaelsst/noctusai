@@ -141,3 +141,32 @@ def test_token_routes_only_mode_skips_session_routes_and_uses_the_injected_depen
     assert "/api/settings/api-tokens" in paths and "/api/settings/api-tokens/scopes" in paths
     mint = next(r for r in router.routes if r.path == "/api/settings/api-tokens" and "POST" in r.methods)
     assert my_dep in {d.call for d in mint.dependant.dependencies}
+
+
+# ── platform service keys (operator-minted only) ────────────────────────────
+
+
+def test_http_mint_refuses_the_reserved_platform_scope_even_on_a_permissive_list():
+    router, admin = _router(scope_allow_list=TokenScopeAllowList(strict=False))
+    with pytest.raises(HTTPException) as exc:
+        _mint(router, scopes=["platform:admin"])
+    assert exc.value.status_code == 422 and "platform:admin" in exc.value.detail
+
+
+def test_http_rotate_refuses_a_platform_issued_token():
+    from datetime import datetime, timezone
+
+    from noctusai_lib.api.auth.session import PLATFORM_TOKEN_ISSUER
+    from noctusai_lib.api.auth.session.token_admin import build_api_token_row
+
+    router, admin = _router()
+    tid = uuid4()
+    admin.table("api_tokens").insert(build_api_token_row(
+        token_id=tid, raw_secret="noc_" + "d" * 64, org_id=UUID(ORG), label="mcp-tools",
+        scopes=["platform:admin"], expires_at=None, created_at=datetime.now(timezone.utc),
+        issuer=PLATFORM_TOKEN_ISSUER,
+    )).execute()
+    with pytest.raises(HTTPException) as exc:
+        _run(_endpoint(router, "POST", "/api/settings/api-tokens/{token_id}/rotate")(tid, ctx=_ctx()))
+    assert exc.value.status_code == 403
+    assert exc.value.detail["code"] == "rotation_operator_only"

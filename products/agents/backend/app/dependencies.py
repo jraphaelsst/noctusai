@@ -38,6 +38,7 @@ from noctusai_lib.api.auth import (
 )
 from noctusai_lib.api.auth.platform import require_platform_admin as _require_platform_admin
 from noctusai_lib.api.auth.session import (
+    PLATFORM_TOKEN_ISSUER,
     AuthContext,
     FakeApiTokenResolver,
     SupabaseApiTokenResolver,
@@ -391,7 +392,7 @@ SCOPE_STUDIO_AGENT_DELETE = "studio:agent-delete"
 #: The eval-loop scope (2026-11-08): start / list / read / cancel an eval run (both suites) and NOTHING else --
 #: no publish, no definition write, no org data. Same issuer rule as the content token.
 SCOPE_STUDIO_EVALS_RUN = "studio:evals-run"
-CONTENT_TOKEN_ISSUER = "noctus-platform"
+CONTENT_TOKEN_ISSUER = PLATFORM_TOKEN_ISSUER  # the seed constant (KB § PATTERNS/security/access-tiers.md row 6b)
 
 
 def _content_token_gate(ctx: AuthContext, scope: str = SCOPE_STUDIO_CONTENT_WRITE) -> AuthContext:

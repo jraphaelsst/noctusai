@@ -119,6 +119,10 @@ class AuthContext(NamedTuple):
             (registry ``public.sso_product_sessions``); ``None`` for a core-born / unregistered
             session, a ``pk_*`` token, or mode ``off``. Informational in observe mode; see
             ``noctusai_lib.api.auth.session_audience``. Appended at the END like ``aal``.
+        label: The product token's human label (``api_tokens.label``) — the NAME a
+            platform service key is known by, so a write it makes is attributable
+            as ``service:<label>`` (``noctusai_lib.api.auth.platform.service_actor``).
+            ``None`` for user sessions. Appended at the END like ``session_product``.
     """
 
     org_id: UUID
@@ -134,6 +138,7 @@ class AuthContext(NamedTuple):
     issuer: str | None = None
     aal: str | None = None
     session_product: str | None = None
+    label: str | None = None
 
 
 class SessionTokens(NamedTuple):

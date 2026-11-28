@@ -28,7 +28,7 @@ import logging as _logging
 import uuid as _uuid
 import weakref as _weakref
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Optional
 from uuid import UUID
 
 from fastapi import Depends
@@ -48,6 +48,8 @@ from noctusai_lib.api.auth.session import (
     make_get_auth_context,
     make_trusted_legacy_jwt_resolver,
 )
+from noctusai_lib.api.auth.platform import require_platform_service_token, service_actor
+from noctusai_lib.api.auth.session.token_policy import PLATFORM_ADMIN_SCOPE
 from noctusai_seed import make_get_settings
 from noctusai_seed.auth_router import get_session_store as _seed_get_session_store
 
@@ -403,8 +405,33 @@ def auth_context_to_legacy_tuple(ctx: AuthContext):
         id=str(ctx.user_id) if ctx.user_id is not None else f"product:{ctx.api_token_id}",
         email=None,
         user_metadata={"org_id": str(ctx.org_id)},
+        caller_kind=ctx.caller_kind,
+        actor=service_actor(ctx) or (f"user:{ctx.user_id}" if ctx.user_id is not None else None),
     )
     return user, ctx.raw_token, str(ctx.org_id)
+
+
+def caller_user_id(auth: tuple) -> Optional[str]:
+    """The caller's USER id for a uuid column (``definido_por``, ``iniciada_por``, ``ator_user_id``),
+    or ``None`` for a machine caller (a product token / platform service key — its ``user.id`` is
+    ``product:<token id>``, which is not a user and not a uuid). Works on both tuple shapes: the
+    legacy JWT dep's Supabase user and :func:`auth_context_to_legacy_tuple`'s namespace."""
+    user = auth[0]
+    if getattr(user, "caller_kind", "user") == "product":
+        return None
+    uid = getattr(user, "id", None) or (user.get("id") if isinstance(user, dict) else None)
+    return str(uid) if uid else None
+
+
+def caller_actor(auth: tuple) -> Optional[str]:
+    """Who made the call, as a name for a history payload: ``service:<key label>`` for a platform
+    service key, ``user:<uuid>`` for a person, ``None`` when unknown."""
+    user = auth[0]
+    actor = getattr(user, "actor", None)
+    if actor:
+        return str(actor)
+    uid = caller_user_id(auth)
+    return f"user:{uid}" if uid else None
 
 
 # ─── Opt-in unified dep for selective route migration ────────────────
@@ -452,9 +479,37 @@ def require_platform_admin(
     return auth
 
 
+def require_platform_admin_or_service(
+    ctx: AuthContext = Depends(get_auth_context), is_admin=Depends(get_platform_admin_check),
+):
+    """``require_platform_admin`` that ALSO admits a platform service key — for the platform routes our
+    ``noctus.sw.*`` MCP tools drive unattended (KB § PATTERNS/security/access-tiers.md row 6b).
+
+    * product token: must carry ``platform:admin`` AND issuer ``noctus-platform`` (seed
+      ``require_platform_service_token``; 403 ``scope_missing`` / ``issuer_not_allowed``); an unknown or
+      revoked secret already 401'd in ``get_auth_context``.
+    * person (cookie session or Supabase JWT): ``noctus_users.role == 'admin'``, else 403 — the same rule
+      and message as ``require_platform_admin``.
+
+    Returns the legacy ``(user, token, org_id)`` tuple; read the user id with :func:`caller_user_id`
+    (``None`` for a machine caller) and the name with :func:`caller_actor`. Opt-in per router: a route
+    that writes ``auth[0].id`` into a uuid column must use ``caller_user_id`` before switching to this."""
+    from fastapi import HTTPException
+
+    if ctx.caller_kind == "product":
+        require_platform_service_token(ctx, PLATFORM_ADMIN_SCOPE)
+        return auth_context_to_legacy_tuple(ctx)
+    user_id = str(ctx.user_id) if ctx.user_id is not None else ""
+    if not user_id or not is_admin(user_id):
+        raise HTTPException(status_code=403, detail="Restrito a administradores da plataforma NoctusAI.")
+    return auth_context_to_legacy_tuple(ctx)
+
+
 __all__ = [
     "AuthContext",
     "auth_context_to_legacy_tuple",
+    "caller_actor",
+    "caller_user_id",
     "auth_router_deps",
     "coerce_org_uuid",
     "first_or_none",
@@ -472,5 +527,6 @@ __all__ = [
     "get_user_client",
     "get_user_role",
     "require_platform_admin",
+    "require_platform_admin_or_service",
     "resolve_sso_role",
 ]

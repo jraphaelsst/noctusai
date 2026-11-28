@@ -55,6 +55,14 @@ PAGINA = 1000  # PostgREST's default max-rows: read the registry / the field in 
 MAX_ERROS_SEGUIDOS = 10
 REGRA_ESCOLHA = "Destaque=Sim; senão o primeiro por VideoCodigo crescente (empate: ordem do Vista)"
 MOTIVO = "Importado do Vista (relação Video, VideoCodigo {video_codigo})."
+
+
+def _motivo(video_codigo: Optional[str], definido_por: Optional[str], ator: Optional[str]) -> str:
+    """The history detail. A machine caller has no user id for `definido_por`, so its name rides here instead."""
+    texto = MOTIVO.format(video_codigo=video_codigo or "?")
+    if ator and not definido_por:
+        texto += f" Por {ator}."
+    return texto
 LEASE_TTL_S = 3600
 
 #: Every count of a report (always present, 0 when nothing happened). `criaria`/`atualizaria` belong to a dry run,
@@ -223,7 +231,7 @@ class ImovelVideosVistaImportService:
     # ── run ──
     async def importar(
         self, org_id: UUID | str, *, dry_run: bool = True, codigos: Optional[list[str]] = None, limite: Optional[int] = None,
-        definido_por: Optional[str] = None, relatorio: Optional[Relatorio] = None,
+        definido_por: Optional[str] = None, relatorio: Optional[Relatorio] = None, ator: Optional[str] = None,
     ) -> Relatorio:
         """Run the import (see the module docstring). Pass `relatorio` to watch the run's progress from outside."""
         org = str(UUID(str(org_id)))
@@ -234,7 +242,8 @@ class ImovelVideosVistaImportService:
             rel.total_codigos = len(alvos)
             seguidos = 0
             for canonico, pedido in alvos:
-                ok = await self._um(org, canonico, pedido, atuais.get(canonico), rel, dry_run=dry_run, definido_por=definido_por)
+                ok = await self._um(org, canonico, pedido, atuais.get(canonico), rel, dry_run=dry_run, definido_por=definido_por,
+                                    ator=ator)
                 seguidos = 0 if ok else seguidos + 1
                 if seguidos >= MAX_ERROS_SEGUIDOS:
                     rel.status, rel.erro = "abortada", f"{MAX_ERROS_SEGUIDOS} erros seguidos do Vista"
@@ -249,7 +258,7 @@ class ImovelVideosVistaImportService:
         return rel
 
     async def _um(self, org: str, codigo: str, pedido: str, atual: Optional[dict], rel: Relatorio, *, dry_run: bool,
-                  definido_por: Optional[str]) -> bool:
+                  definido_por: Optional[str], ator: Optional[str] = None) -> bool:
         """One code. False only for an `erros` outcome (the abort counter); every outcome is one report row."""
         rel.contagens["consultados"] += 1
         try:
@@ -291,7 +300,7 @@ class ImovelVideosVistaImportService:
             try:
                 await asyncio.to_thread(
                     self._videos.definir, org, codigo, youtube_video_id=vid, origem="vista",
-                    motivo=MOTIVO.format(video_codigo=escolha.video_codigo or "?"), definido_por=definido_por)
+                    motivo=_motivo(escolha.video_codigo, definido_por, ator), definido_por=definido_por)
             except Exception as exc:
                 linha.resultado, linha.motivo = "erros", f"gravação falhou ({type(exc).__name__})"
                 rel.anotar(linha, "erros")
@@ -321,6 +330,8 @@ class Execucao:
     codigos: Optional[list[str]] = None
     limite: Optional[int] = None
     iniciado_por: Optional[str] = None
+    #: Who started it, as a name (`service:<label>` for a platform service key, `user:<uuid>` for a person).
+    ator: Optional[str] = None
 
 
 class Execucoes:
@@ -335,12 +346,12 @@ class Execucoes:
         return next((e for e in self._por_id.values() if e.org_id == org_id and e.relatorio.status == "em_andamento"), None)
 
     def iniciar(self, org_id: str, *, dry_run: bool, codigos: Optional[list[str]], limite: Optional[int],
-                iniciado_por: Optional[str]) -> tuple[Execucao, bool]:
+                iniciado_por: Optional[str], ator: Optional[str] = None) -> tuple[Execucao, bool]:
         """(the run, True) for a new one; (the running one, False) while this org already has one going."""
         atual = self.em_andamento(org_id)
         if atual:
             return atual, False
-        ex = Execucao(str(uuid.uuid4()), org_id, Relatorio(org_id=org_id, dry_run=dry_run), codigos, limite, iniciado_por)
+        ex = Execucao(str(uuid.uuid4()), org_id, Relatorio(org_id=org_id, dry_run=dry_run), codigos, limite, iniciado_por, ator)
         self._por_id[ex.id] = ex
         terminadas = [e for e in self._por_id.values() if e.relatorio.status != "em_andamento"]
         for velha in sorted(terminadas, key=lambda e: e.relatorio.iniciado_em)[: max(0, len(terminadas) - self.MANTER)]:
@@ -366,7 +377,7 @@ async def executar(execucao: Execucao, *, client: Any, admin: Any, adapter: Any,
             return rel
         return await build_imovel_videos_vista_import_service(client, adapter).importar(
             execucao.org_id, dry_run=rel.dry_run, codigos=execucao.codigos, limite=execucao.limite,
-            definido_por=execucao.iniciado_por, relatorio=rel)
+            definido_por=execucao.iniciado_por, relatorio=rel, ator=execucao.ator)
 
 
 __all__ = [
