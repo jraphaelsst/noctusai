@@ -2,17 +2,18 @@
 
 > GENERATED next to `findings.ndjson` by `noctus.dev.findings_ledger` (`cli.py --findings-ledger-reconcile gate-walls`). Never edit by hand. Read your scope's open rows before you touch it. KB § PATTERNS/common/living-findings-ledgers.md.
 
-**33 open / in-progress**, 2 fixed, 24 accepted (59 total).
+**36 open / in-progress**, 3 fixed, 24 accepted (63 total).
 
 | scope | open | critical | high | medium | in-progress | fixed |
 |---|---:|---:|---:|---:|---:|---:|
 | architect | 0 | 0 | 0 | 0 | 0 | 0 |
-| backend-engineer | 8 | 0 | 0 | 8 | 0 | 0 |
+| backend-engineer | 9 | 0 | 0 | 9 | 0 | 0 |
 | devops-engineer | 0 | 0 | 0 | 0 | 0 | 0 |
 | feat/julia-turn-redesign | 4 | 0 | 0 | 4 | 0 | 0 |
 | frontend-engineer | 2 | 0 | 0 | 2 | 0 | 0 |
 | keeper:check-applied-md-ledger-parity | 1 | 0 | 0 | 1 | 0 | 0 |
-| tooling-engineer | 18 | 0 | 7 | 11 | 0 | 2 |
+| keeper:check-skill-listing-budget | 1 | 0 | 0 | 1 | 0 | 0 |
+| tooling-engineer | 19 | 0 | 6 | 13 | 0 | 3 |
 
 ## Open / in-progress (bulk rows are summarised below; every row is in the NDJSON)
 
@@ -22,13 +23,13 @@
 | GW-68d5d731 | tooling-engineer | `guard:heavy-run` | wall | high | open | keeper 2026-11-06 |
 | GW-8a7e7ce8 | tooling-engineer | `guard:primary-write` | wall | high | open | keeper 2026-11-06 |
 | GW-49b87ec8 | tooling-engineer | `keeper:check-eight-way-sync` | wall | high | open | keeper 2026-11-06 |
-| GW-cdf82c59 | tooling-engineer | `release_steward deliverable derived_current: kb-counts at the branch head` | wall | high | open Refusal class deliverable:derived_current kb-counts (29 hits/14d, 6 sessions). Root cause: whole-tree-derived artifact judged at each branch head. Fixed by construction in adda0ba7d (landed f6830e641): removed from DERIVED_ARTIFACTS, regenerated at merge-queue compose, CI backstop on mq-candidate/dev/main/prod. Guardian needs /mcp reconnect. | tech-lead 2026-11-18 |
 | GW-53a628ad | tooling-engineer | `release_steward deliverable scoped set` | wall | high | open | tech-lead 2026-11-12 |
 | GW-a896193f | tooling-engineer | `release_steward deliverable scoped_green livetree stage: mcp/noctusai/tests/test_git_bypass_guard.py` | wall | high | open | noctusai-72 2026-11-17 |
 | GW-1022ce72 | backend-engineer | `keeper:check-http-detail-echoes-exception` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-bc89cbbf | backend-engineer | `keeper:check-http-detail-echoes-exception:new_findings-baseline_size` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-919bc7c3 | backend-engineer | `keeper:check-http-detail-echoes-exception:pre-commit:http-error-body-echoes-exception` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-eb900c38 | backend-engineer | `keeper:check-migration-guard-has-probe` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
+| GW-b5fc846e | backend-engineer | `keeper:check-migration-guard-has-probe:manual:products/*/backend/migrations/*` | refusal-class | medium | open | refusal-recurrence 2026-11-27 |
 | GW-97778ff9 | backend-engineer | `keeper:check-migration-guard-has-probe:pre-commit:products/*/backend/migrations/*` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-a7f25735 | backend-engineer | `keeper:check-private-accent-fold:pre-commit:private-accent-fold-unicodedata.normalize-nfd` | refusal-class | medium | open | refusal-recurrence 2026-11-19 |
 | GW-1342894b | backend-engineer | `keeper:check-transition-log-hand-written:manual:products/*/backend/migrations/*` | refusal-class | medium | open | refusal-recurrence 2026-11-19 |
@@ -40,14 +41,17 @@
 | GW-cd69d7a7 | frontend-engineer | `keeper:check-mutation-invalidate-only` | wall | medium | open | keeper 2026-11-06 |
 | GW-f78f6b18 | frontend-engineer | `keeper:check-silent-refusal` | wall | medium | open | keeper 2026-11-06 |
 | GW-cea8cd06 | keeper:check-applied-md-ledger-parity | `D45/branch` | matrix-pending | medium | open | keeper 2026-11-19 |
+| GW-70c25281 | keeper:check-skill-listing-budget | `D46/branch` | matrix-pending | medium | open | agent 2026-11-28 |
 | GW-5393b752 | tooling-engineer | `keeper:check-branch-tree-mirror` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-490c87c3 | tooling-engineer | `keeper:check-branch-tree-mirror:pre-push:branch-pointer-for-engineer-feat/*` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-74e4c627 | tooling-engineer | `keeper:check-branch-tree-mirror:pre-push:no-branch-pointer-found-for-create` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-4aff8e12 | tooling-engineer | `keeper:check-branch-tree-mirror:pre-push:no-branch-pointer-found-for-feat/*` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-e06fb5d6 | tooling-engineer | `keeper:check-branch-tree-mirror:pre-push:no-branch-pointer-found-for-head` | refusal-class | medium | open | tooling-engineer 2026-11-19 |
+| GW-73129660 | tooling-engineer | `keeper:check-claude-md-router:pre-commit:claude.md-is-words-cap-the` | refusal-class | medium | open | refusal-recurrence 2026-11-25 |
 | GW-89b3baf2 | tooling-engineer | `keeper:check-engineer-slice-scored` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-bb262304 | tooling-engineer | `keeper:check-engineer-slice-scored:manual:engineer-slice-feat/*` | refusal-class | medium | open | tooling-engineer 2026-11-19 |
 | GW-c1a92b26 | tooling-engineer | `keeper:check-engineer-slice-scored:pre-push:engineer-slice-feat/*` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
+| GW-0eb63836 | tooling-engineer | `keeper:check-measurable-by-design:manual:products/*/backend/migrations/*` | refusal-class | medium | open | refusal-recurrence 2026-11-27 |
 | GW-d752a1b6 | tooling-engineer | `keeper:check-not-configured-carries-marker` | wall | medium | open | keeper 2026-11-06 |
 | GW-9c0a362f | tooling-engineer | `keeper:verify-kb-sync` | wall | medium | open | keeper 2026-11-06 |
 | GW-7407656a | tooling-engineer | `seed timing tests under hw contention` | wall | medium | open | tech-lead 2026-11-12 |
