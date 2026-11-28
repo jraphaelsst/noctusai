@@ -102,7 +102,7 @@ class TestSweep:
 
     def test_query_hides_expired_ranks_by_confidence_and_folds_duplicates(self, tmp_repo):
         _write([_row(60, desc="old"), _row(3, desc="young"),
-                _row(20, desc="rec"), _row(1, desc="rec"), _row(1, desc="rec")])
+                _row(20, desc="rec"), _row(1, desc="rec"), _row(0.5, desc="rec")])
         ai.sweep_learnings(confirm=True, now=NOW)
         got = ai.query(open_only=True, now=NOW, skip_reconcile=True)
         assert [r["description"] for r in got] == ["rec", "young"]
