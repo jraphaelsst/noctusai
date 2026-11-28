@@ -156,6 +156,8 @@ cd products/social-wiring/frontend && npx vite build   # must build clean
 
 ## Ad-lead intake (2026-11-09)
 
+Meta Ads per-property report (migration 375): ad-level daily rows live in `ads_insight_snapshots` (`level='ad'`, `raw` = the Graph row) and each ad's lifetime aggregate in `ads_insight_windows` (refreshed when >6h old, owning org only); `services/property_report_service.py` feeds both to the seed engine `ads_kpis.build_property_report` and never computes a KPI itself. Routes `GET /api/meta/ads/properties` and `/properties/{code}/report` are tier org via `require_org_admin_or_platform_service` (org admin, or the platform service key + `org_id`). Stale `ads_objects` get `missing_since`, never a delete.
+
 A Meta form lead is followed by `ad_lead_intake_service.tentar_intake` (never raises): Vista refresh of the lead's property code, `imoveis`/registry upsert, `leads.imovel_ref_id`, interesse with `lead_id` + `meta_ads_lead_id`, property corretores (`imovel_corretores`) + `lead_corretor_divergencias`, `leads.qualificacao_form`. Outcome per lead in `lead_imovel_intakes` (retryable). See `projects/ad-lead-intake-CONTRACT.md`.
 Corretor warnings are three `tipo`s (`fora_dos_corretores`, `nao_e_principal`, `lead_sem_corretor`; migration 332), one open row + one in-app warning per (lead, imóvel, tipo); `ad_lead_intake_retry_job` drains `pendente_retry` intakes with backoff under a per-org sync lease.
 The Vista sync never erases our data: a ref Vista no longer has is PAUSED (sticky `exibir_no_site=false`) with a `ref_sumiu_no_vista` notice and one in-app warning per run (resolve: restaurar / confirmar_sumiu); a new ref is a `ref_nova_no_vista` notice (`imovel_ref_avisos`, migration 333; `/api/leads/ad-intake/ref-avisos`).

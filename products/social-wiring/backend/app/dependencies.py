@@ -31,7 +31,7 @@ from types import SimpleNamespace
 from typing import Any, Optional
 from uuid import UUID
 
-from fastapi import Depends
+from fastapi import Depends, Query, Request
 
 from noctusai_seed import create_database_module, create_dependencies
 from noctusai_lib.api.auth import (
@@ -505,6 +505,56 @@ def require_platform_admin_or_service(
     return auth_context_to_legacy_tuple(ctx)
 
 
+# ─── Org-admin OR platform service key (org data read by a person AND by our MCP tools) ───
+#
+# Tier ``org``: the data belongs to one org. Two callers are admitted -- an admin (``owner`` / ``admin``)
+# of the caller's SELECTED org (the trusted ``noctus_users`` read, never ``user_metadata``), or the
+# platform service key (KB § PATTERNS/security/access-tiers.md row 6b), which carries no org of its
+# own and therefore names it with an explicit ``org_id`` query param.
+def _org_admin_in_selected_org(ctx: AuthContext, request: Request) -> bool:
+    from noctusai_lib.api.auth.session.scopes import is_org_admin_for
+
+    return is_org_admin_for(get_core_client(), ctx, request)
+
+
+def get_org_admin_check():
+    """Seam: ``(auth_ctx, request) -> admin in the caller's selected org`` (trusted ``noctus_users`` read)."""
+    return _org_admin_in_selected_org
+
+
+def require_org_admin_or_platform_service(
+    request: Request,
+    org_id: Optional[UUID] = Query(
+        None,
+        description="Required for the platform service key (it carries no org); a person may omit it "
+        "or pass their own selected org.",
+    ),
+    ctx: AuthContext = Depends(get_auth_context),
+    org_admin_check=Depends(get_org_admin_check),
+) -> UUID:
+    """Return the org the request reads. 401 without a valid credential (``get_auth_context``).
+
+    * product token: must be the platform service key (``platform:admin`` + issuer ``noctus-platform``,
+      else 403 ``scope_missing`` / ``issuer_not_allowed``) AND name ``org_id`` (else 422).
+    * person: admin of the selected org, else 403; an ``org_id`` other than the selected org is 403
+      (never a cross-org read)."""
+    from fastapi import HTTPException
+
+    if ctx.caller_kind == "product":
+        require_platform_service_token(ctx, PLATFORM_ADMIN_SCOPE)
+        if org_id is None:
+            raise HTTPException(
+                status_code=422,
+                detail="org_id é obrigatório para a chave de serviço da plataforma.",
+            )
+        return org_id
+    if ctx.org_id is None or (org_id is not None and str(org_id) != str(ctx.org_id)):
+        raise HTTPException(status_code=403, detail="Acesso negado a outra organização.")
+    if not org_admin_check(ctx, request):
+        raise HTTPException(status_code=403, detail="Restrito a administradores da organização.")
+    return UUID(str(ctx.org_id))
+
+
 __all__ = [
     "AuthContext",
     "auth_context_to_legacy_tuple",
@@ -519,6 +569,7 @@ __all__ = [
     "get_current_user",
     "get_current_user_org",
     "get_current_user_org_unified",
+    "get_org_admin_check",
     "get_org_id",
     "get_platform_admin_check",
     "get_scoped_user_client",
@@ -526,6 +577,7 @@ __all__ = [
     "get_social_wiring_client",
     "get_user_client",
     "get_user_role",
+    "require_org_admin_or_platform_service",
     "require_platform_admin",
     "require_platform_admin_or_service",
     "resolve_sso_role",

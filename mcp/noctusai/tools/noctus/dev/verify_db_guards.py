@@ -1424,6 +1424,61 @@ END;
 )
 
 
+def _ads_insight_windows_check_probe(*, probe_id: str, guard_name: str, level: str, window_kind: str,
+                                     rationale: str) -> GuardProbe:
+    """SW 375 `ads_insight_windows` CHECK enums: a throwaway row in a probe-owned org (no FK on the table)."""
+    return GuardProbe(
+        id=probe_id,
+        product="social-wiring",
+        schema=_SW_SCHEMA,
+        guard_name=guard_name,
+        kind="write_refusal",
+        migrations=("375_meta_ads_ad_insights.sql",),
+        rationale=rationale,
+        sql=_do_block(f"""
+DECLARE
+  v_org uuid;
+BEGIN
+{_table_fixture_check(f"{_SW_SCHEMA}.ads_insight_windows")}{_PROBE_ORG_SETUP}  BEGIN
+    INSERT INTO {_SW_SCHEMA}.ads_insight_windows (org_id, object_id, level, window_kind, raw)
+    VALUES (v_org, 'noc-probe-ad', '{level}', '{window_kind}', '{{}}'::jsonb);
+    RAISE EXCEPTION 'NOC_PROBE:permitted: an out-of-vocabulary row was accepted — {guard_name} did not fire';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
+      RAISE;
+    ELSIF SQLERRM LIKE '%{guard_name}%' THEN
+      RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
+    ELSE
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
+    END IF;
+  END;
+END;
+"""),
+    )
+
+
+_ADS_INSIGHT_WINDOWS_PROBES = (
+    _ads_insight_windows_check_probe(
+        probe_id="ads_insight_windows.level.allowed_values",
+        guard_name="ads_insight_windows_level_valido",
+        level="noc-probe-not-a-level", window_kind="lifetime",
+        rationale=(
+            "`level` names which Meta object the aggregate measures; the per-property report joins it to ads_objects by "
+            "(object_id, level), so a value outside campaign/adset/ad is a row no reader ever finds."
+        ),
+    ),
+    _ads_insight_windows_check_probe(
+        probe_id="ads_insight_windows.window_kind.allowed_values",
+        guard_name="ads_insight_windows_kind_valido",
+        level="ad", window_kind="noc-probe-not-a-kind",
+        rationale=(
+            "`window_kind` is part of the row's identity (UNIQUE org, object, window_kind) and the report reads "
+            "window_kind='lifetime' only; a free-text kind would be a second aggregate per ad that nothing refreshes."
+        ),
+    ),
+)
+
+
 _JULIA_POST_INSTAGRAM_SHORTCODE_PROBE = GuardProbe(
     id="julia_post_instagram_imovel.shortcode.check",
     product="social-wiring",
@@ -14535,6 +14590,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     _CS_POST_EVENTO_TIPO_PROBE,
     _JULIA_RELATORIO_DESTINO_USUARIO_PROBE,
     _JULIA_POST_INSTAGRAM_SHORTCODE_PROBE,
+    *_ADS_INSIGHT_WINDOWS_PROBES,
     _JULIA_RELATORIO_CHAVE_UNIQUE_PROBE,
     _ORG_MEMBERSHIP_ENDED_IFF_REMOVED_PROBE,
     _NOCTUS_USERS_TELEFONE_E164_PROBE,
