@@ -127,4 +127,29 @@ describe('ConnectionPairingPanel', () => {
     expect(screen.getByRole('button', { name: 'Criar linha' })).toBeInTheDocument();
     expect(api.get).not.toHaveBeenCalled();
   });
+
+  it('FAILED line explains itself, offers only Recuperar conexão and never spins on a QR', async () => {
+    const api = makeApi({
+      get: vi.fn(async (path: string) =>
+        path.endsWith('/qr') ? { ...QR, scannable: false, png_base64: null, status: 'FAILED' } : { ...STATUS, status: 'FAILED' }),
+    });
+    setup(api);
+    const note = await screen.findByTestId('wa-dead-session');
+    expect(note).toHaveTextContent('O WhatsApp desconectou este aparelho.');
+    expect(note).toHaveTextContent('Recuperar conexão');
+    expect(screen.queryByRole('button', { name: 'Iniciar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reiniciar' })).toBeNull();
+    expect(screen.queryByTestId('wa-qr-loading')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Recuperar conexão/ }));
+    await waitFor(() =>
+      expect((api.post as unknown as ReturnType<typeof vi.fn>).mock.calls.some(([p]) => String(p).endsWith('/recover'))).toBe(true),
+    );
+  });
+
+  it('a healthy waiting-for-QR line keeps Iniciar/Reiniciar and shows no dead-session note', async () => {
+    setup(makeApi());
+    await screen.findByTestId('wa-qr-image');
+    expect(screen.queryByTestId('wa-dead-session')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reiniciar' })).toBeInTheDocument();
+  });
 });

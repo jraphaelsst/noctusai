@@ -80,10 +80,15 @@ TIPOS_VIDEOS_PRONTOS: frozenset[str] = frozenset({
     "video_pronto_falhou", "video_pronto_sem_videos", "video_pronto_incompleto", "video_pronto_ja_publicado",
     "video_pronto_substituido",
 })
+#: The WhatsApp line dropped / came back (webhook `session.status`, `whatsapp_router._handle_session_status`): one
+#: `linha_desconectada` per transition into FAILED (or STOPPED after WORKING), payload `{connection_id, status, julia_ativa,
+#: destinatario_user_id}`; `linha_reconectada` when it is WORKING again after one (`{connection_id}`). Ids/statuses only. Not
+#: fanned out by vocabulary: `julia_notificacoes_service.avisar_linha_desconectada` notifies the line's target itself.
+TIPOS_LINHA: frozenset[str] = frozenset({"linha_desconectada", "linha_reconectada"})
 TIPOS: frozenset[str] = (
     TIPOS_NOTIFICAVEIS | TIPOS_DIAGNOSTICO | TIPOS_REENGAJAMENTO | TIPOS_CREDITO | TIPOS_CONSULTA
     | TIPOS_PRIMEIRO_CONTATO | TIPOS_GATE | TIPOS_ALERTA_DONO | TIPOS_JULIA_V2 | TIPOS_CONFIGURACAO
-    | TIPOS_VIDEOS_PRONTOS
+    | TIPOS_VIDEOS_PRONTOS | TIPOS_LINHA
 )
 
 #: Post-insert sinks `(client, row) -> None` (wave 6 registers the notification fan-out). A seam, so no

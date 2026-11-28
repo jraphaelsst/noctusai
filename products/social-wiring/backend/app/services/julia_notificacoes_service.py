@@ -268,6 +268,31 @@ def notificar(client: Any, evento: dict[str, Any], core: Any = None) -> int:
     )
 
 
+def avisar_linha_desconectada(client: Any, core: Any, connection: Any, status: str) -> int:
+    """The line's WhatsApp session died (FAILED / STOPPED): record `linha_desconectada` and notify who must act -- the line's
+    configured hand-off target, else the line's owner -- in-app (`julia_linha_desconectada`). When Julia answers leads on this
+    line the text says leads are NOT being answered. The caller dedupes per transition; never raises into the webhook."""
+    destinatario = getattr(connection, "agente_handoff_notificar_user_id", None) or getattr(connection, "user_id", None)
+    julia_ativa = bool(getattr(connection, "agente_leads_ativo", False))
+    eventos.emitir(client, connection.org_id, "linha_desconectada", None, {
+        "connection_id": str(connection.id), "status": status, "julia_ativa": julia_ativa,
+        "destinatario_user_id": str(destinatario) if destinatario else None,
+    })
+    if not destinatario:
+        logger.error("julia: line %s dropped (%s) and has no hand-off target nor owner to notify", connection.id, status)
+        return 0
+    mensagem = "O WhatsApp desconectou este aparelho. Clique em Recuperar conexão e leia o novo QR em Aparelhos conectados no celular da empresa."
+    if julia_ativa:
+        mensagem = "A Julia não está respondendo os leads: o número ficou sem WhatsApp. " + mensagem
+    return write_in_app(
+        core, user_ids=[destinatario], kind=KIND_PREFIX + "linha_desconectada", title="WhatsApp da Julia desconectado",
+        message=mensagem,
+        metadata={"link": "/julia/agente#whatsapp", "connection_id": str(connection.id), "status": status,
+                  "julia": True, "julia_ativa": julia_ativa},
+        org_id=connection.org_id,
+    )
+
+
 def registrar() -> None:
     eventos.registrar_sink(notificar)
 
