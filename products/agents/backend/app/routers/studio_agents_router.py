@@ -640,7 +640,7 @@ def create_studio_agent(
         raise http_error(409, "key_taken", f"A chave '{payload.key}' é reservada.")
     with store_errors():
         agent = store.create_studio_agent(ctx.org_id, payload.key, payload.nome, payload.descricao)
-        draft = store.create_draft(ctx.org_id, agent.id, None, ctx.user_id)
+        draft = store.create_draft(ctx.org_id, agent.id, None, actor_id(ctx))
     _refresh_draft_hash(store, catalog, ctx.org_id, agent, draft.id)
     return _summary(store, ctx.org_id, agent)
 
@@ -720,7 +720,7 @@ def update_studio_agent(
     resolve_agent(store, ctx.org_id, key)
     fields = patch_fields(payload, nullable=frozenset({"descricao"}))
     with store_errors():
-        agent = store.update_agent(ctx.org_id, key, fields, actor=ctx.user_id)
+        agent = store.update_agent(ctx.org_id, key, fields, actor=actor_id(ctx))
     return _summary(store, ctx.org_id, agent)
 
 
@@ -780,7 +780,7 @@ def create_draft(
         active = store.get_active_version(ctx.org_id, agent.id)
         source_id = active.id if active else None
     with store_errors():
-        draft = store.create_draft(ctx.org_id, agent.id, source_id, ctx.user_id)
+        draft = store.create_draft(ctx.org_id, agent.id, source_id, actor_id(ctx))
     draft, _ = _refresh_draft_hash(store, catalog, ctx.org_id, agent, draft.id)
     return _version_detail(store, gate, ctx.org_id, draft)
 
@@ -794,7 +794,7 @@ def discard_draft(
     agent = resolve_agent(store, ctx.org_id, key)
     draft = resolve_draft(store, ctx.org_id, agent)
     with store_errors():
-        store.discard_draft(ctx.org_id, draft.id, actor=ctx.user_id)
+        store.discard_draft(ctx.org_id, draft.id, actor=actor_id(ctx))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

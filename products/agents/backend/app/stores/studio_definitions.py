@@ -1163,6 +1163,7 @@ class FakeStudioDefinitionStore(FakeConteudoMixin):
     def create_draft(
         self, org_id: UUID, agent_id: UUID, source_version_id: UUID | None, created_by: UUID
     ) -> VersionRecord:
+        _exigir_autor(created_by)
         self._agent_by_id(org_id, agent_id)
         if self.get_draft(org_id, agent_id) is not None:
             raise StudioConflict("draft_exists", "a draft already exists")
@@ -1643,6 +1644,13 @@ class FakeStudioDefinitionStore(FakeConteudoMixin):
 # ── Real ────────────────────────────────────────────────────────────────────
 
 
+def _exigir_autor(created_by: UUID | None) -> None:
+    """``agent_versions.created_by`` is NOT NULL: a missing author is a caller bug, refused here in BOTH stores (it used to
+    reach PostgREST as the text "None" and 500 -- a product token has no user id; routes pass ``actor_id(ctx)``)."""
+    if created_by is None:
+        raise ValueError("create_draft needs an author: the user id, or the product token id (actor_id)")
+
+
 def _uuid_or_none(v: Any) -> UUID | None:
     return UUID(str(v)) if v is not None else None
 
@@ -1942,6 +1950,7 @@ class SupabaseStudioDefinitionStore(SupabaseConteudoMixin):
     def create_draft(
         self, org_id: UUID, agent_id: UUID, source_version_id: UUID | None, created_by: UUID
     ) -> VersionRecord:
+        _exigir_autor(created_by)
         resp = self._rpc("create_agent_draft", {
             "p_org_id": str(org_id),
             "p_agent_id": str(agent_id),
