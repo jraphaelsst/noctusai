@@ -61,6 +61,10 @@ export function ConversasKanban({ filtros, onAbrir }: { filtros: FiltrosConversa
           const card = cols.flatMap((c) => c.cards).find((c) => c.key === key);
           const p = card ? patchDoMovimento(card.conversa, de, para) : null;
           if (!card || !p) return;
+          if (!card.conversa.contato_id) {
+            toast.error("Esta conversa ainda não foi atendida pela Julia: não dá para arquivar ou etiquetar por aqui.");
+            return;
+          }
           patch.mutate({ id: card.conversa.contato_id, ...p }, {
             onError: (e) => toast.error(mensagemErroConversas(e, "Não foi possível mover a conversa.")),
           });

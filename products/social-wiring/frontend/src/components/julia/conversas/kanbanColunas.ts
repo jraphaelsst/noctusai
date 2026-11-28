@@ -19,7 +19,7 @@ export interface ColunasInput {
 }
 
 export function montarColunas(i: ColunasInput) {
-  const card = (stage: string, conversa: Conversa): CartaoKanban => ({ key: `${stage}:${conversa.contato_id}`, stage, conversa });
+  const card = (stage: string, conversa: Conversa): CartaoKanban => ({ key: `${stage}:${conversa.id ?? conversa.contato_id}`, stage, conversa });
   const out = [
     { stage: { id: COL_TODAS, label: "Todas" }, cards: i.todasVisivel ? i.todas.map((c) => card(COL_TODAS, c)) : [] },
   ];

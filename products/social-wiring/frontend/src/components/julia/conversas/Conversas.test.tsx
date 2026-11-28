@@ -96,6 +96,17 @@ describe("ConversasPanel", () => {
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/api/julia/contatos/k1", { etiquetas: [] }));
   });
 
+  it("a conversation with no contato opens without the Cliente column or any contato request", async () => {
+    const SOLTO = { id: "chat:c1:z@c.us", contato_id: null, chat_id: "z@c.us", nome: "Zé", etiquetas: [] };
+    api.get.mockImplementation((url: string) =>
+      Promise.resolve({ data: url.startsWith("/api/julia/conversas") && !url.includes("arquivadas") ? [SOLTO] : [] }));
+    wrap(<ConversasPanel connectionId="c1" />);
+    fireEvent.click(await screen.findByText("Zé"));
+    expect(await screen.findByTestId("sem-contato-aviso")).toBeTruthy();
+    expect(screen.queryByTestId("cliente-column")).toBeNull();
+    expect(api.get.mock.calls.some(([u]) => String(u).includes("/historico/") || String(u).includes("/notas"))).toBe(false);
+  });
+
   it("kanban view renders Todas (n), tag column added through the picker, collapsed Arquivadas", async () => {
     wrap(<ConversasPanel connectionId="c1" />, "/?view=kanban");
     await waitFor(() => expect(screen.getByTestId("kanban-todas-olho").closest("div")?.textContent).toContain("Todas (2)"));
