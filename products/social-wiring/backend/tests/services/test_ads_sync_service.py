@@ -239,7 +239,8 @@ class TestSyncHierarchy:
             org_id=ORG_ID, adapter=second, ad_account_id=_ACT_ID
         )
 
-        assert counts == {"campaigns": 1, "adsets": 2, "ads": 2}
+        assert counts == {"campaigns": 1, "adsets": 2, "ads": 2,
+                          "campaigns_missing": 0, "adsets_missing": 0, "ads_missing": 0}
         rows = {r["object_id"]: r for r in admin.tables["ads_objects"]}
         assert len(admin.tables["ads_objects"]) == 5  # upsert, never a dup row
         ad1 = rows["ad_1"]
