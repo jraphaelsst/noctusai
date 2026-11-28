@@ -723,7 +723,7 @@ def ad_insights_row_from_body(
 
 # The field set `ad_account_insights` requests — exactly the retention-aware
 # set the 2026-11-26 dev extractor validated live
-# (products/social-wiring/projects/meta-ads-snapshots/extract_api.py), minus
+# (meta-ads-snapshots/extract_api.py, retired 2026-11-28 for noctus.sw.meta_ads_report), minus
 # `video_continuous_2_sec_watched_actions` (always omitted by Graph on our
 # account; use the play curve's index 2). The id/name columns are always
 # requested; Graph fills the ones that exist at the requested level.

@@ -3,7 +3,7 @@
 ONE implementation for every consumer: social-wiring's campaigns API (S2b) and
 the noctus MCP "property report" tool (S3) both call this module, so the app
 and the agent read identical numbers. Ported from the validated dev-phase
-`products/social-wiring/projects/meta-ads-snapshots/kpi_pack.py`; definitions
+`meta-ads-snapshots/kpi_pack.py` (retired 2026-11-28; in git history); definitions
 in `.claude/skills/noc-meta-ads-report/kpis.md`, field traps in
 `KB § PRODUCTS/social-wiring/META-ADS-MANAGER-MAP.md` §5.
 

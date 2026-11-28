@@ -6,7 +6,7 @@ Golden tests feed rows from `fixtures/meta/ads_insights_golden.json` — real
 Graph v27 insights rows of two properties (ONE10449, ONE10341) with synthetic
 ids, neutral campaign names, the presenter's name replaced and action lists
 trimmed. The expected numbers are the ones the validated dev script
-`products/social-wiring/projects/meta-ads-snapshots/kpi_pack.py` printed for
+`meta-ads-snapshots/kpi_pack.py` (retired 2026-11-28, in git history) printed for
 the same runs on 2026-11-26 (ONE10449 run #3, ONE10341 run #4).
 
 External boundary only: `httpx.get` is patched for the Real adapter. No

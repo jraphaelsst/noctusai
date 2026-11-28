@@ -4,7 +4,8 @@
 > way on 2026-10-06 (account *One Consultoria Imobiliaria*, `act_873947475957808`, BM *Gilson Tangerino*
 > `business_id=1083337316428366`). It exists so no agent has to re-discover it.
 >
-> Code + recipe: `products/social-wiring/projects/meta-ads-snapshots/` (`extract_bundle.js`,
+> Agent path: MCP tool `noctus.sw.meta_ads_report` (seed `MetaAdapter` + `ads_kpis` engine, or the app endpoint).
+> Browser recipe + reports: `products/social-wiring/projects/meta-ads-snapshots/` (`extract_bundle.js`,
 > `load_bundle.py`, `schema.sql`, `ui_columns.sql`, `screens/`, `reports/`).
 > First canonical report: `reports/ONE10449-2026-10-06.md`.
 > Live SQLite (dev/learning phase, NOT in git): `~/.noctusai/meta-ads/meta_ads.sqlite`, raw bundles in `~/.noctusai/meta-ads/raw/`.
@@ -104,7 +105,7 @@ inside the tab, **read-only**, returning exactly what the UI shows. That is the 
 - **Quality / engagement / conversion rankings** = `UNKNOWN` under ~500 impressions.
 - **Meta changed result measurement on 2026-03-17** (Ads Manager banner) — don't compare across it.
 - **API path (2026-11-26):** the system-user token reads this account, so no browser is needed
-  (`extract_api.py`, Graph **v27**). Expired versions are served silently as the oldest live one (v22 →
+  (the retired `extract_api.py`, Graph **v27**; now `noctus.sw.meta_ads_report` on the seed adapter). Expired versions are served silently as the oldest live one (v22 →
   v25). Under that token, `results`/`cost_per_result` are **absent for plain lead ads** (use
   `lead_grouped`). `video_continuous_2_sec_watched_actions` is **omitted** (use curve index 2). The app is on
   the `development_access` insights tier (600 + 400 × active ads per hour).
@@ -141,8 +142,9 @@ inside the tab, **read-only**, returning exactly what the UI shows. That is the 
 `schema.sql` — append-only facts keyed by `extraction_run.run_id` (each weekly run = one "screenshot"):
 `extraction_run` · dims `account / campaign / adset (is_shared_pool) / ad (property_code, variant) / creative` · `object_snapshot` (raw JSON per run → budget/status history) · facts `insight` (lifetime|day) · `insight_action` (every action_type × family × window) · `insight_breakdown` · `post_engagement` · `activity` (dedup across runs) · `ui_column` · views `v_ad_lifetime`, `v_action_pivot`, `v_latest_run`.
 
-Weekly loop (since 2026-11-26, **API-first**, skill `noc-meta-ads-report`): `extract_api.py <CODE> <bundle> --window-since <date>`
-→ `load_bundle.py <bundle> <db> --scope-value <CODE>` → `kpi_pack.py <db> <CODE>` → report vs previous run.
+Weekly loop (since 2026-11-28, **tool-first**, skill `noc-meta-ads-report`): `noctus.sw.meta_ads_report(code, since)`
+→ save the result as `~/.noctusai/meta-ads/runs/<CODE>-<date>.json` → report vs the previous run's JSON.
+(2026-11-26 → 11-28 it was `extract_api.py` → `load_bundle.py` → `kpi_pack.py`, retired; in git history.)
 The browser recipe (`extract_bundle.js`) stays as the fallback and the UI-parity check. Tables added:
 `insight_video` (2-second and 6-second views, retention curve).
 

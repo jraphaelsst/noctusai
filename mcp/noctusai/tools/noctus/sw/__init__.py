@@ -4,6 +4,7 @@
 ``noctus.sw.vista_clientes_sync`` — status / bounded sync of Vista clientes into our lead people (fill-empty-only; owner-triggered).
 ``noctus.sw.imoveis_sync`` — status / run of the Vista imóveis refresh (the scheduled 2-hourly job's manual twin).
 ``noctus.sw.imovel_videos_vista_import`` — dry_run / run / status of the import of Vista's videos into the imóvel YouTube field (platform admin).
+``noctus.sw.meta_ads_report`` — read-only per-property Meta Ads report (source=live: seed MetaAdapter on the System-User token; source=app: the social-wiring endpoint); one engine, ``ads_kpis``.
 ``noctus.sw.estruturas_import`` — plan / apply / status of the Estruturas library load (platform admin; counts + reason codes only, never row text).
 Config (env, loaded from the repo-root ``.env`` by the server/CLI bootstrap; ONE reader, ``_config.sw_config``):
 ``NOCTUS_SW_URL`` (the product base URL, e.g. https://social-wiring.noctusai.com) and the credential — the two platform-tier
@@ -15,12 +16,20 @@ from __future__ import annotations
 
 
 def register_all(server) -> None:
-    from . import ad_lead_intake, estruturas_import, imoveis_sync, imovel_videos_vista_import, vista_clientes_sync
+    from . import (
+        ad_lead_intake,
+        estruturas_import,
+        imoveis_sync,
+        imovel_videos_vista_import,
+        meta_ads_report,
+        vista_clientes_sync,
+    )
 
     ad_lead_intake.register(server)
     estruturas_import.register(server)
     imoveis_sync.register(server)
     imovel_videos_vista_import.register(server)
+    meta_ads_report.register(server)
     vista_clientes_sync.register(server)
 
 

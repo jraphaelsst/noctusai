@@ -1,6 +1,9 @@
 # Meta Ads KPI catalogue (noc-meta-ads-report)
 
-Every KPI the report and the future in-app analytics compute, with its exact Insights formula.
+Every KPI the report and the in-app analytics compute, with its exact Insights formula. The code that
+computes them is ONE engine, `noctusai_lib.integrations.meta.ads_kpis` (read by `noctus.sw.meta_ads_report`
+and by the social-wiring report endpoint); its field names are given in `backticks` after each KPI where
+they differ from the formula. A KPI added here is added there.
 Researched 2026-11-26 (noc-research; Meta developer docs = T1; benchmarks = T3/T4). Confidence is
 stated per row. **Benchmarks:** no reliable Brazilian real-estate source exists, so the baseline is
 **our own account's medians** (the lifetime per-objective numbers from earlier runs). External numbers
@@ -56,25 +59,33 @@ pixel), and don't rely on `results`, which is absent for lead ads under the syst
 
 ## 5. Breakdowns
 
-Always pull these: `age,gender` · `publisher_platform,platform_position` · `region` · `device_platform`
-· `hourly_stats_aggregated_by_advertiser_time_zone` (no video fields; reach and frequency come back 0).
-Pull them **twice**: lifetime and the **window** (`--window-since`), otherwise the "recent" tables
-silently mix in old delivery.
+The tool always pulls these (`meta_ads_report.BREAKDOWNS`): `age,gender` ·
+`publisher_platform,platform_position` · `region` · `device_platform` ·
+`hourly_stats_aggregated_by_advertiser_time_zone` (no video fields; reach and frequency come back 0).
+With `since` they cover the **window** only (and only the ads that delivered in it); without `since`
+they are lifetime. Call the tool both ways when you need both, otherwise the "recent" tables silently
+mix in old delivery.
 
 ## 6. Attribution
 
 - Each ad set has its own setting (`learning_stage_info.attribution_windows` / `attribution_spec`). The UI
   and `value` use it.
-- The extractor also requests `action_attribution_windows=["7d_click","1d_view"]`, so every action keeps
-  `value_7d_click` / `value_1d_view`. When an ad set's setting changed, compare runs on `value_7d_click`.
+- The seed adapter (`MetaAdapter.ad_account_insights`) requests
+  `action_attribution_windows=["7d_click","1d_view"]`, so every action keeps its per-window values. The
+  report's KPIs use the default (`value`); when an ad set's setting changed, say so and treat the two
+  runs as not comparable until the engine exposes a `7d_click` view.
 - Meta changed result measurement on 2026-03-17. Never compare across that date.
 
 ## 7. API facts (verified 2026-11-26)
 
-- Pin **v27.0**. Expired versions are silently served as the oldest live one (v22 → v25).
+- The Graph version is the seed's `DEFAULT_GRAPH_VERSION` (one place to bump). Expired versions are
+  silently served as the oldest live one (v22 → v25), so never pin an expired one.
 - Our app is on the **`development_access`** tier: `ads_insights` quota per account per hour =
   600 + 400 × active ads. Read the `x-fb-ads-insights-throttle` header. Throttling = error code 4/17/613.
-- For big pulls, use async report runs (`POST /insights` → `report_run_id` → poll `async_status`).
+- The tool's pulls are sequential and paced by the seed transport (backs off on 4/17/32/613/80000);
+  a throttle surfaces as `error.codigo=meta_graph_error`, `rate_limited: true`, `retry_after`. For big
+  pulls, async report runs (`POST /insights` → `report_run_id` → poll `async_status`) are the next step
+  (not built).
 - Days with zero delivery return no daily row (that's not missing data).
 - Meta also hosts an **Ads MCP server** (`https://mcp.facebook.com/ads`, OAuth per user). It is useful
   for ad-hoc agent queries; our in-app path stays the system-user token + seed `MetaAdapter`.
