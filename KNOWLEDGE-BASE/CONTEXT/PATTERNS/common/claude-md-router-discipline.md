@@ -45,5 +45,14 @@ Caps are one-line knobs at the top of the detector. The synthesis passes all thr
 
 **Activation note:** the installed git hook is a symlink to the main checkout's `scripts/hooks/pre-commit`, so the commit-gate goes live for all worktrees once this lands on `dev` (main repo on that tip). Until then it enforces on demand via `validate` + the CLI flag.
 
+## Skill + command listing budget (sibling surface, 2026-11-28)
+
+The harness injects every skill/command **name + description** each turn. The listing has a character budget (default 1% of the context window, `skillListingBudgetFraction`); past it Claude Code keeps every name but **drops the descriptions of the least-used entries**, so those skills stop phrase-triggering. Each entry's `description`+`when_to_use` is also cut at 1,536 chars (`skillListingMaxDescChars`). Source: Claude Code docs `skills.md` § "Skill descriptions are cut short" · `settings-reference.md`. Measured 2026-11-28: 58 entries / 23,261 chars, 11 skills + 6 commands name-only; after the trim 8,346 chars, max 173.
+
+- **Caps (ours, tighter than the harness):** ≤200 chars per description, ≤9,000 total over `.claude/skills/*/SKILL.md` + `.claude/commands/*.md`; single-line string; trigger phrases first, prose in the body.
+- **Construction:** `.claude/skills/skill-creator/SKILL.md` convention 2. **Gate:** `check_skill_listing_budget` (`--check-skill-listing-budget`, warning/shadow, also in `validate`); test `mcp/noctusai/tests/test_skill_listing_budget.py`. **Telemetry:** the cli exit wrapper logs each run to `guard-events.ndjson`.
+- **Not a lever:** `skillOverrides: "name-only"` / raising the fraction just move the cost; trim at the source.
+- **Deferred:** a prompt→expected-skill routing corpus (ECC `evaluate-context-routing.js`, top-1/top-3) as a non-blocking report: destination = a follow-up slice for tooling-engineer once the shadow period shows the budget gate quiet.
+
 ## Provenance
 Born from the `harness-agents-skills` refactor (2026-05-25): the always-on budget was cut 11.7k→~1.5k words by re-homing procedures into `.claude/skills/` and personas into `.claude/agents/`. The "is aggressive really better?" comparison surfaced the principle-vs-procedure split — codified here so the router can't silently re-bloat. Siblings: `KB § PATTERNS/common/doc-symbology.md`, `KB § PATTERNS/common/lossless-doc-refactor.md`.

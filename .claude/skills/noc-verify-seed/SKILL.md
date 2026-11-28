@@ -1,8 +1,10 @@
 ---
 name: noc-verify-seed
-description: Use BEFORE dispatching any "consume seed X" or "build seed X" slice — triggers "consume seed", "use seed adapter", "wire to seed X", "verify the seed ships it", "is the seed ready", "build a seed for X", "new seed". Two-leg gate — discovery (does this already exist?) + existence (do the four ships-it gates pass?) — that catches both the duplicate-build trap and the half-ship trap before the engineer pays the contextualization tax.
+description: Use BEFORE dispatching a "consume seed X" or "build seed X" slice — "use seed adapter", "is the seed ready", "new seed". Discovery + existence gate.
 version: 1.0.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use BEFORE dispatching any "consume seed X" or "build seed X" slice — triggers "consume seed", "use seed adapter", "wire to seed X", "verify the seed ships it", "is the seed ready", "build a seed for X", "new seed". Two-leg gate — discovery (does this already exist?) + existence (do the four ships-it gates pass?) — that catches both the duplicate-build trap and the half-ship trap before the engineer pays the contextualization tax.
 
 # noc-verify-seed — discovery + existence gates at dispatch time
 

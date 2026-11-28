@@ -1,8 +1,10 @@
 ---
 name: noc-iterate
-description: Use to run an agent's eval REFINEMENT loop in the agents product — triggers "refine the agent", "run the eval loop", "iterate on the evals", "fix the failing evals", "get agente-base / sdr-base / Julia to target", "refinement round", "eval failed, fix the prompt", "rodada de refino", "loop de avaliação", "refinar o agente", "por que não melhorou". One loop under the eval-loop gate: round (whole-suite run with loop_id) → split each failure harness vs target → council → ONE fix on the prompt content → next round, until the gate stops it (95% target, 2 rounds without improvement, US$ 5 cap, max rounds from config).
+description: Use to run an agent's eval refinement loop — "refine the agent", "run the eval loop", "fix the failing evals", "rodada de refino", "refinar o agente".
 version: 1.0.1
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use to run an agent's eval REFINEMENT loop in the agents product — triggers "refine the agent", "run the eval loop", "iterate on the evals", "fix the failing evals", "get agente-base / sdr-base / Julia to target", "refinement round", "eval failed, fix the prompt", "rodada de refino", "loop de avaliação", "refinar o agente", "por que não melhorou". One loop under the eval-loop gate: round (whole-suite run with loop_id) → split each failure harness vs target → council → ONE fix on the prompt content → next round, until the gate stops it (95% target, 2 rounds without improvement, US$ 5 cap, max rounds from config).
 
 # noc-iterate — error → fix on the prompt → re-measure, under the gate
 

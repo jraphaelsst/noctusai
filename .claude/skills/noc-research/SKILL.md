@@ -1,8 +1,10 @@
 ---
 name: noc-research
-description: Use when the owner asks to research something or find what reliable sources say — triggers "research X", "pesquise", "pesquisa", "pesquisar sobre", "find on the internet", "what does the internet say", "internet opinion", "find somewhere", "look it up", "what do specialists say", "reliable sources", "fontes confiáveis", "o que dizem os especialistas". Sub-questions → source tiers → house advisors in parallel → open the real page → cross-check → verified/contested/unverified with dates → answer with confidence; reads the source-reliability register first and logs to it after.
+description: Use when the owner asks to research — "research X", "pesquise", "what does the internet say", "reliable sources", "fontes confiáveis". Tiered sources, cross-checked.
 version: 1.1.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when the owner asks to research something or find what reliable sources say — triggers "research X", "pesquise", "pesquisa", "pesquisar sobre", "find on the internet", "what does the internet say", "internet opinion", "find somewhere", "look it up", "what do specialists say", "reliable sources", "fontes confiáveis", "o que dizem os especialistas". Sub-questions → source tiers → house advisors in parallel → open the real page → cross-check → verified/contested/unverified with dates → answer with confidence; reads the source-reliability register first and logs to it after.
 
 # noc-research — research with graded sources and a register that learns
 

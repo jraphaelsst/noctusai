@@ -1,8 +1,10 @@
 ---
 name: noc-new-agent
-description: Use when creating an agent in the agents product — triggers "create a new agent", "new agent", "new SDR", "build an agent like Julia", "agente novo", "criar agente", "generate the first draft of an agent", "is this agent ready to publish", "what is missing before I publish", "prontidão do agente", "update the skills of the draft". Complete-agent recipe with Julia as the reference: definition → AI first draft (referencia=julia) → gaps → standard → specs → evals → prontidao → eval run → human publish.
+description: Use when creating an agent in the agents product — "new agent", "agente novo", "criar agente", "is this agent ready to publish", "prontidão do agente".
 version: 1.0.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when creating an agent in the agents product — triggers "create a new agent", "new agent", "new SDR", "build an agent like Julia", "agente novo", "criar agente", "generate the first draft of an agent", "is this agent ready to publish", "what is missing before I publish", "prontidão do agente", "update the skills of the draft". Complete-agent recipe with Julia as the reference: definition → AI first draft (referencia=julia) → gaps → standard → specs → evals → prontidao → eval run → human publish.
 
 # noc-new-agent — a complete agent, not a shell
 

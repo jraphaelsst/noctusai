@@ -1,8 +1,10 @@
 ---
 name: noc-steward
-description: Use when this session is (or is asked to become) the release steward that guards the CI merge queue — triggers "you are the steward", "be the steward", "finish the shipment", "plan the merge queue", "ship everything", "watch the queue", "guard the queue", "drain the inbox", "is the queue moving?", "how's the queue going?", "batch red", "entry ejected", or any peer request (`release_steward action=request`) arriving in your inbox. The live loop: claim, enqueue, watch with ONE feed, act on every red within minutes, land and reply, then ship.
+description: Use when this session is the release steward — "you are the steward", "watch the queue", "drain the inbox", "batch red", "entry ejected", or a peer request in your inbox.
 version: 1.0.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when this session is (or is asked to become) the release steward that guards the CI merge queue — triggers "you are the steward", "be the steward", "finish the shipment", "plan the merge queue", "ship everything", "watch the queue", "guard the queue", "drain the inbox", "is the queue moving?", "how's the queue going?", "batch red", "entry ejected", or any peer request (`release_steward action=request`) arriving in your inbox. The live loop: claim, enqueue, watch with ONE feed, act on every red within minutes, land and reply, then ship.
 
 # noc-steward — guard the merge queue, then ship
 

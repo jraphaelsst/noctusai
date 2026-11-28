@@ -1,6 +1,8 @@
 ---
-description: Scaffold a verify-pass for any new infra slice — Pass-A (free, no LLM) recipe builder + Pass-B (live OpenAI) cost estimator + result-aggregation template.
+description: Scaffold a verify-pass for a new infra slice (Pass-A fresh state, Pass-B re-run).
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Scaffold a verify-pass for any new infra slice — Pass-A (free, no LLM) recipe builder + Pass-B (live OpenAI) cost estimator + result-aggregation template.
 
 # /verify-pass — verify-pending pass scaffolding
 

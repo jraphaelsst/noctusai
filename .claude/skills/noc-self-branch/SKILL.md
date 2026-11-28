@@ -1,8 +1,10 @@
 ---
 name: noc-self-branch
-description: Use when starting ANY writing/code task on noc while sharing the checkout with peers — triggers "self-branch", "branch yourself", "branch this", "branch yourself inline", or simply any committable change. The ABSOLUTE rule: never work on `dev`; isolate first.
+description: Use when starting ANY writing or code task on noc — "self-branch", "branch yourself", or any committable change. Never work on `dev`; isolate first.
 version: 1.0.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when starting ANY writing/code task on noc while sharing the checkout with peers — triggers "self-branch", "branch yourself", "branch this", "branch yourself inline", or simply any committable change. The ABSOLUTE rule: never work on `dev`; isolate first.
 
 # noc-self-branch — isolate every write off `dev`
 

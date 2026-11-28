@@ -1,8 +1,10 @@
 ---
 name: noc-reverse-engineer
-description: Use when the owner wants to study an external app to build our own version — triggers "reverse engineer X", "map this app", "map everything in <app>", "do the same as we did for core studio", "understand how <SaaS> works", "engenharia reversa", "study <app> so we can build our own". Read-only, from the owner's own logged-in account, in owner-gated stages (map → data → mechanisms → synthesis); no build until the owner says "go all the way".
+description: Use when the owner wants to study an external app to build ours — "reverse engineer X", "map this app", "engenharia reversa". Read-only, owner-gated stages.
 version: 1.1.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when the owner wants to study an external app to build our own version — triggers "reverse engineer X", "map this app", "map everything in <app>", "do the same as we did for core studio", "understand how <SaaS> works", "engenharia reversa", "study <app> so we can build our own". Read-only, from the owner's own logged-in account, in owner-gated stages (map → data → mechanisms → synthesis); no build until the owner says "go all the way".
 
 # noc-reverse-engineer — study an external app, read-only, in stages
 

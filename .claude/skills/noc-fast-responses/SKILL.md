@@ -1,8 +1,10 @@
 ---
 name: noc-fast-responses
-description: Use when adding or changing an endpoint, handler, service or query in any product or the seed, or when someone says "slow page", "slow endpoint", "latency", "it takes seconds", "p95", "budget", "N+1", "round trips", "Server-Timing", or after a deploy. Fast responses are mandatory - server budget, handlers rule, round-trip counting, cache-writes for the perceived half, latency_report after deploy.
+description: Use when adding or changing an endpoint, handler or query, or on "slow page", "latency", "p95", "N+1", "round trips". Server budget and latency_report.
 version: 1.0.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when adding or changing an endpoint, handler, service or query in any product or the seed, or when someone says "slow page", "slow endpoint", "latency", "it takes seconds", "p95", "budget", "N+1", "round trips", "Server-Timing", or after a deploy. Fast responses are mandatory - server budget, handlers rule, round-trip counting, cache-writes for the perceived half, latency_report after deploy.
 
 # noc-fast-responses - responses are fast by construction, and measured
 
