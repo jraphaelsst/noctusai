@@ -282,3 +282,17 @@ def test_controle_set_is_one_rpc_then_a_read_and_validates_first():
     with pytest.raises(ValueError):
         store.set(org, agent, modo="ligado", dreno_inatividade_dias=0)
     assert len(client.log) == 2  # the two refusals never reached the database
+
+
+def test_controle_get_reads_the_allow_list_column():
+    """Prod 2026-11-28: `get` never selected `contatos_permitidos`, so the saved list read back EMPTY -- Studio showed
+    no numbers (each "Adicionar" overwrote the list with one) and the turn gate answered every number."""
+    org, agent = uuid4(), uuid4()
+    client = ScriptedClient(SimpleNamespace(data=[{
+        "id": str(agent), "org_id": str(org), "modo_operacao": "ligado", "dreno_inatividade_dias": 7,
+        "contatos_permitidos": ["+5511999990000"],
+    }]))
+    rec = SupabaseAgentControleStore(client).get(org, agent)
+    selects = [c[1][0] for c in client.log[0][1] if c[0] == "select"]
+    assert selects and "contatos_permitidos" in selects[0]
+    assert rec.contatos_permitidos == ("+5511999990000",)

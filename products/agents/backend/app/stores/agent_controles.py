@@ -262,7 +262,7 @@ class SupabaseAgentControleStore:
         rows = (
             self._client.schema(_SCHEMA).table("agents")
             .select("id, org_id, modo_operacao, dreno_inatividade_dias, modo_avaliacao, avaliacao_usuarios, "
-                    "definition_scope, definition_agent_id")
+                    "contatos_permitidos, definition_scope, definition_agent_id")
             .eq("id", str(agent_id)).eq("org_id", str(org_id)).limit(1).execute().data or []
         )
         if not rows:
