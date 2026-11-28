@@ -109,7 +109,7 @@ def test_live_report_carries_the_engine_numbers():
     assert out["source"] == "live" and out["captured_at"] == NOW.isoformat()
     rep = out["report"]
     assert rep["schema"] == K.SCHEMA and rep["property_code"] == "ONE10341"
-    assert rep["window"] == {"since": P41["window_since"], "until": None}
+    assert rep["window"] == {"since": P41["window_since"], "until": NOW.date().isoformat()}  # open until = today
     (w,) = rep["objectives_window"]
     assert w["form_leads"] == 51 and w["qualified"] == 49 and w["spend"] == pytest.approx(1212.84)
     (life,) = rep["objectives_lifetime"]
@@ -124,6 +124,7 @@ def _direct() -> dict:
     """What any consumer of the seed engine (S2b's endpoint included) computes from the same rows."""
     return K.build_property_report(
         P41["lifetime_ad"], P41["daily_ad"], property_code="ONE10341", window_since=P41["window_since"],
+        window_until=NOW.date().isoformat(),
         breakdown_rows={d: P41["breakdowns_window"].get(d, []) for d in tool.BREAKDOWNS},
         adset_siblings=P41["adset_siblings"], campaign_objectives=P41["campaign_objectives"],
     ).to_dict()
@@ -236,26 +237,43 @@ def test_app_calls_the_endpoint_with_the_service_key_and_returns_its_shape():
 
 def test_app_unwraps_a_data_envelope():
     body = _app_body()
-    out = tool.meta_ads_report("ONE10341", source="app", _transport=_t([], corpo={"data": body}))
+    out = tool.meta_ads_report("ONE10341", since="2026-11-01", source="app", _transport=_t([], corpo={"data": body}))
     assert out["report"] == body["report"]
 
 
 def test_app_refuses_an_unexpected_shape():
-    out = tool.meta_ads_report("ONE10341", source="app", _transport=_t([], corpo={"report": {"schema": "other/v9"}}))
+    out = tool.meta_ads_report("ONE10341", since="2026-11-01", source="app",
+                               _transport=_t([], corpo={"report": {"schema": "other/v9"}}))
     assert out["error"]["codigo"] == "resposta_inesperada"
 
 
 def test_app_http_error_is_structured():
-    out = tool.meta_ads_report("ONE10341", source="app",
+    out = tool.meta_ads_report("ONE10341", since="2026-11-01", source="app",
                                _transport=_t([], 404, {"error": {"code": "propriedade_nao_encontrada", "message": "x"}}))
     assert out["error"]["codigo"] == "propriedade_nao_encontrada" and out["error"]["http_status"] == 404
 
 
 def test_parity_live_and_app_return_equal_report_for_the_same_rows():
     live, _ = _live()
-    app = tool.meta_ads_report("ONE10341", since=P41["window_since"], source="app",
+    app = tool.meta_ads_report("ONE10341", since=P41["window_since"], source="app", _now=NOW,
                                _transport=_t([], corpo=_app_body()))
     assert app["report"] == json.loads(json.dumps(live["report"]))
+
+
+def test_one_window_rule_open_until_is_resolved_once_for_both_sources():
+    """Parity: an open `until` is today (UTC) on BOTH sources - live builds over it, app sends it explicitly."""
+    seen = []
+    tool.meta_ads_report("ONE10341", since="2026-11-01", source="app", _now=NOW, _transport=_t(seen, corpo=_app_body()))
+    [req] = seen
+    assert req.url.params["until"] == NOW.date().isoformat()
+    live, _ = _live()
+    assert live["report"]["window"]["until"] == req.url.params["until"]
+
+
+def test_app_without_since_is_refused_not_sent():
+    seen = []
+    out = tool.meta_ads_report("ONE10341", source="app", _transport=_t(seen, corpo=_app_body()))
+    assert out["error"]["codigo"] == "since_obrigatorio_no_app" and seen == []
 
 
 def test_registered_with_the_documented_name():

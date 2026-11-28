@@ -219,11 +219,19 @@ def meta_ads_report(
     if isinstance(checked, dict):
         return checked
     codigo, d_since, d_until = checked
+    agora = _now or datetime.now(timezone.utc)
+    # ONE window rule for both sources (parity): an open `until` is today (UTC), resolved HERE, so live and app
+    # build the report over the same explicit dates. The app endpoint defaults `until` to today too and requires
+    # `since`; a since-less (lifetime-only) report exists only live.
+    if d_since is not None and d_until is None:
+        d_until = agora.date()
     if source == "app":
         if ad_account_id:
             return _error("ad_account_id_so_no_live", "ad_account_id só vale para source=live (o app usa a conta da org).")
-        return _app(codigo, since, until, org_id, _transport)
-    return _live(codigo, d_since, d_until, ad_account_id, _adapter, _now or datetime.now(timezone.utc))
+        if d_since is None:
+            return _error("since_obrigatorio_no_app", "source=app precisa de since (o endpoint do app sempre tem janela).")
+        return _app(codigo, d_since.isoformat(), d_until.isoformat(), org_id, _transport)
+    return _live(codigo, d_since, d_until, ad_account_id, _adapter, agora)
 
 
 def register(server) -> None:
@@ -233,7 +241,8 @@ def register(server) -> None:
             "Read-only per-property Meta Ads report (code=ONExxxxx; the code lives in the AD name). Returns "
             "{report (schema noctus.meta-ads-kpis/v1: per-ad KPIs + video retention, lifetime and window funnels per "
             "objective, daily series, breakdowns, fatigue, shared-pool status), activity, adsets, captured_at, source}. "
-            "since/until=YYYY-MM-DD is the window (until empty = today; no since = no window, lifetime breakdowns). "
+            "since/until=YYYY-MM-DD is the window (until empty = today UTC, resolved once for both sources; no since = no "
+            "window, lifetime breakdowns, live only). "
             "source=live (default): seed MetaAdapter on META_SYSTEM_USER_TOKEN + META_AD_ACCOUNT_ID (ad_account_id "
             "overrides), sequential quota-aware Graph reads; Graph errors come back as error.codigo=meta_graph_error "
             "(code, rate_limited, retry_after). source=app: GET the social-wiring endpoint (NOCTUS_SW_URL + "
