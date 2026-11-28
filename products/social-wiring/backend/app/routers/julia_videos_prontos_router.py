@@ -12,7 +12,7 @@ Envelope `{"data": ...}` (errors: `AppException` -> `{"error": {...}}`). The org
 tuple), never a parameter; a submission of another org is a 404.
 """
 # No `from __future__ import annotations`: FastAPI resolves the parameters from the real annotations.
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import Depends, Query, Request
@@ -65,7 +65,7 @@ def ler_config(
 @router.put("/config")
 def salvar_config(
     corpo: ConfigIn,
-    request: Optional[Request] = None,
+    request: Request = None,
     auth: tuple = Depends(get_current_user_org),
     core: Any = Depends(get_videos_prontos_core),
     service: cfg_svc.VideosProntosConfigService = Depends(get_videos_prontos_config_service),
