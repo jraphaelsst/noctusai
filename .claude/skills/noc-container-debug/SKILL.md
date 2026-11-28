@@ -1,8 +1,10 @@
 ---
 name: noc-container-debug
-description: Use for ANY container failure or operational change — triggers "container won't go healthy", "the build is broken", "my fix isn't applied", "rebuild", "containers out of sync", "the container isn't picking up my edit". Reach here BEFORE grepping — most re-diagnoses skip the source-of-truth chain.
+description: Use for ANY container failure — "container won't go healthy", "build is broken", "my fix isn't applied", "rebuild". Reach here BEFORE grepping.
 version: 1.1.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use for ANY container failure or operational change — triggers "container won't go healthy", "the build is broken", "my fix isn't applied", "rebuild", "containers out of sync", "the container isn't picking up my edit". Reach here BEFORE grepping — most re-diagnoses skip the source-of-truth chain.
 
 # noc-container-debug — source-of-truth chain first
 

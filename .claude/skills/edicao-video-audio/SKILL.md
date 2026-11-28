@@ -1,8 +1,10 @@
 ---
 name: edicao-video-audio
-description: Use for the sound of a video edit — triggers "normalizar o áudio", "volume", "loudness", "LUFS", "música de fundo", "abaixar a música quando eu falo", "efeito sonoro", "SFX", "áudio baixo", "limpar o áudio". Measures and normalizes loudness (two-pass, social target), ducks a music bed under speech, places SFX on events, and enforces forced-silence beats. Voice-only is the default; music/SFX only when authorized. Part of the Diretor de Edição set.
+description: Use for the sound of a video edit — "normalizar o áudio", "loudness", "LUFS", "música de fundo", "abaixar a música quando eu falo", "SFX", "limpar o áudio".
 version: 0.1.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use for the sound of a video edit — triggers "normalizar o áudio", "volume", "loudness", "LUFS", "música de fundo", "abaixar a música quando eu falo", "efeito sonoro", "SFX", "áudio baixo", "limpar o áudio". Measures and normalizes loudness (two-pass, social target), ducks a music bed under speech, places SFX on events, and enforces forced-silence beats. Voice-only is the default; music/SFX only when authorized. Part of the Diretor de Edição set.
 
 # edicao-video-audio — measure, normalize, duck, never overdo
 

@@ -1,8 +1,10 @@
 ---
 name: noc-ig-analysis
-description: Use when the owner wants an Instagram post or profile analysed — triggers "analyse this reel", "instagram post analysis", "complete full instagram post analysis", "transcription of the post and the comments", "analyse N reels from <account>", "study this profile's reels", "extract the patterns/structures they use", "learn from <creator>", "análise do post", "analisar os reels". Two modes: ONE post (transcript + every comment → value report) or a PROFILE (N reels → transcripts → reusable structures). Logged-in Chrome, API-in-page, server transcription (local only as fallback), pt-BR artifact.
+description: Use when the owner wants an Instagram post or profile analysed — "analyse this reel", "instagram post analysis", "analisar os reels", "learn from <creator>".
 version: 1.0.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when the owner wants an Instagram post or profile analysed — triggers "analyse this reel", "instagram post analysis", "complete full instagram post analysis", "transcription of the post and the comments", "analyse N reels from <account>", "study this profile's reels", "extract the patterns/structures they use", "learn from <creator>", "análise do post", "analisar os reels". Two modes: ONE post (transcript + every comment → value report) or a PROFILE (N reels → transcripts → reusable structures). Logged-in Chrome, API-in-page, server transcription (local only as fallback), pt-BR artifact.
 
 # noc-ig-analysis — Instagram post / profile analysis
 

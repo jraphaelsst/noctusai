@@ -1,8 +1,10 @@
 ---
 name: skill-creator
-description: Use when authoring or vendoring a Claude Code skill for noc — triggers "create a skill", "write a skill", "new skill", "make a skill for X", "vendor this skill in-home". Encodes the noc skill conventions + the bring-in-home (never-depend) protocol.
+description: Use when authoring or vendoring a skill — "create a skill", "write a skill", "new skill". Skill conventions, vendoring protocol, listing-budget caps.
 version: 1.0.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when authoring or vendoring a Claude Code skill for noc — triggers "create a skill", "write a skill", "new skill", "make a skill for X", "vendor this skill in-home". Encodes the noc skill conventions + the bring-in-home (never-depend) protocol.
 
 # skill-creator — author/vendor noc skills the right way
 
@@ -13,7 +15,7 @@ A skill = `.claude/skills/<name>/SKILL.md`: frontmatter (`name` + `description`,
 - **Build triad (anything enforceable):** ship construction (the correct build is the default) + backstop gate + telemetry in one change; research reliable sources first and cite them. → `KB § PATTERNS/common/gate-methodology-sync.md` (Build triad · Alignment loop)
 - **Open findings are injected by the harness hook** (`claude-inject-open-findings.py`), so a skill/agent needs no findings line; a skill that owns a loop registers its ledger with `noctus.dev.findings_ledger action=scaffold`. → `KB § PATTERNS/common/living-findings-ledgers.md`
 1. **Name = `noc-<verb-noun>`** for platform workflows (instantly spottable, clusters under `noc-`). Non-noc-specific meta-skills keep a plain name.
-2. **Description = what + when, third person, with trigger phrases** verbatim in quotes — house form: "Use when … — triggers '…', '…'." (≤1024 chars; the spec + best-practices bar is in `KB § PATTERNS/common/vendored-skills.md` §5).
+2. **Description = what + when, third person, with trigger phrases** verbatim in quotes — house form: "Use when … — triggers '…', '…'." (**≤200 chars each, ≤9,000 total across all skills + commands** — the harness lists every name+description under a budget of 1% of the context window and DROPS the descriptions of the least-used entries when over, so they can no longer phrase-trigger; per-entry hard cap is 1,536. Single-line string, trigger phrases first, prose goes in the body. Gate: `check_skill_listing_budget`. Spec bar: `KB § PATTERNS/common/vendored-skills.md` §5).
 3. **Body = a thin WORKFLOW**, not a doc: numbered steps + which MCP tools to call in sequence + a `## Guardrails` + a `## Depth` pointer to the KB home.
 4. **Never restate KB.** The skill carries the *procedure*; KB carries the *depth*. A skill that copy-pastes a KB body is a new drift generator — point, don't copy (`→ KB § …`).
 5. **DRY on creation (user mandate):** when a procedure moves INTO a skill, DELETE it from its old home (CLAUDE.md §2/§3 routing rows, duplicated memory). Re-home, don't duplicate.

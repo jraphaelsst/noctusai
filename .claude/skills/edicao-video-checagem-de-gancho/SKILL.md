@@ -1,8 +1,10 @@
 ---
 name: edicao-video-checagem-de-gancho
-description: Use to check or improve the opening of a short video — triggers "checar o gancho", "primeiros segundos", "abertura do reel", "o início está fraco", "hook", "primeiro quadro", "retenção no começo". Measures the frame at 0.0 s and 0.5 s (not black, not fading, title legible), the spoken hook within about 1.5 s, and visual change density; proposes a hook variant as a tracked A/B. Part of the Diretor de Edição set.
+description: Use to check the opening of a short video — "checar o gancho", "primeiros segundos", "abertura do reel", "o início está fraco", "hook".
 version: 0.1.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use to check or improve the opening of a short video — triggers "checar o gancho", "primeiros segundos", "abertura do reel", "o início está fraco", "hook", "primeiro quadro", "retenção no começo". Measures the frame at 0.0 s and 0.5 s (not black, not fading, title legible), the spoken hook within about 1.5 s, and visual change density; proposes a hook variant as a tracked A/B. Part of the Diretor de Edição set.
 
 # edicao-video-checagem-de-gancho — the first 1.5 seconds
 

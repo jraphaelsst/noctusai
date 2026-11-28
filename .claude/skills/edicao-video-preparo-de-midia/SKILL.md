@@ -1,8 +1,10 @@
 ---
 name: edicao-video-preparo-de-midia
-description: Use before ANY video edit, to probe and normalize source media — triggers "preparar o vídeo", "o render ficou com cor estranha", "vídeo do iPhone", "HDR", "variable frame rate", "arquivo muito grande para transcrever", "dividir áudio para transcrição", "ffprobe". Probes with ffprobe, converts HDR to SDR, VFR to constant frame rate, fixes rotation/codec, extracts audio, and chunks media above the transcription limits (600 s, 150 MB per file). Part of the Diretor de Edição set.
+description: Use before ANY video edit to probe and normalize media — "preparar o vídeo", "HDR", "variable frame rate", "vídeo do iPhone", "ffprobe", "dividir áudio".
 version: 0.1.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use before ANY video edit, to probe and normalize source media — triggers "preparar o vídeo", "o render ficou com cor estranha", "vídeo do iPhone", "HDR", "variable frame rate", "arquivo muito grande para transcrever", "dividir áudio para transcrição", "ffprobe". Probes with ffprobe, converts HDR to SDR, VFR to constant frame rate, fixes rotation/codec, extracts audio, and chunks media above the transcription limits (600 s, 150 MB per file). Part of the Diretor de Edição set.
 
 # edicao-video-preparo-de-midia — never edit what you have not normalized
 

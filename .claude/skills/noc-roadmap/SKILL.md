@@ -1,8 +1,10 @@
 ---
 name: noc-roadmap
-description: Use when authoring a multi-session initiative plan — triggers "roadmap", "create a roadmap", "trigger conditions", "phase 2+ deferred", "Phase 1 / Phase 2", "trigger when N≥...", "T1 / T2 trigger". Drops the canonical roadmap template at `project-history/roadmaps/<slug>-YYYY-MM.md` so multi-slice work has a durable home that survives /clear + context summarization.
+description: Use when authoring a multi-session plan — "roadmap", "create a roadmap", "trigger conditions", "Phase 1 / Phase 2". Drops the canonical roadmap template.
 version: 1.0.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when authoring a multi-session initiative plan — triggers "roadmap", "create a roadmap", "trigger conditions", "phase 2+ deferred", "Phase 1 / Phase 2", "trigger when N≥...", "T1 / T2 trigger". Drops the canonical roadmap template at `project-history/roadmaps/<slug>-YYYY-MM.md` so multi-slice work has a durable home that survives /clear + context summarization.
 
 # noc-roadmap — multi-session roadmap authoring
 

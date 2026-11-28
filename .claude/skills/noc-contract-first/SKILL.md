@@ -1,8 +1,10 @@
 ---
 name: noc-contract-first
-description: Use BEFORE any connected BE/FE work — triggers "wire the frontend to the backend", "connect this endpoint", "build the API and the UI", "FE consumes the new route", "contract-first", "both sides of the feature". Author the endpoint contract ONCE; both sides build to it. The DEFAULT for product-organ features, not an option.
+description: Use BEFORE connected BE/FE work — "wire the frontend to the backend", "connect this endpoint", "contract-first". Author the endpoint contract once.
 version: 1.0.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use BEFORE any connected BE/FE work — triggers "wire the frontend to the backend", "connect this endpoint", "build the API and the UI", "FE consumes the new route", "contract-first", "both sides of the feature". Author the endpoint contract ONCE; both sides build to it. The DEFAULT for product-organ features, not an option.
 
 # noc-contract-first — pin the contract, then build both sides to it
 

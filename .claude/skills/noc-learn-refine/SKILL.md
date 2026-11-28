@@ -1,8 +1,10 @@
 ---
 name: noc-learn-refine
-description: Use EVERY time the owner asks to learn something, or to learn along a task, project or run — triggers "learn", "learn this", "learn X", "let's learn", "we're learning", "learn while we implement", "learn while building", "learn during this", "learn as we go", "learn along the way", "remember that we're learning", "refine as we go", "auto-improve while you do it", "let's learn from this run", "evaluate this method", "we're testing this approach", "treat this as an experiment", "measure if this works", "improve the skill/tool while using it", "aprender", "aprenda", "vamos aprender", or any task the owner frames as a learning round (the first run of a new process, seed, skill, tool or team shape). To LEARN = execute the task AND evaluate process vs results, correct errors and drift on contact, create gates for what bit you, refine the method mid-flight, until the delivery is refined, solid and satisfying. Every trial goes through noctus.dev.method_trial.
+description: Use when the owner says "learn", "let's learn", "learn while we implement", "refine as we go", "aprender", or frames a task as a learning round. Execute + evaluate + refine.
 version: 2.3.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use EVERY time the owner asks to learn something, or to learn along a task, project or run — triggers "learn", "learn this", "learn X", "let's learn", "we're learning", "learn while we implement", "learn while building", "learn during this", "learn as we go", "learn along the way", "remember that we're learning", "refine as we go", "auto-improve while you do it", "let's learn from this run", "evaluate this method", "we're testing this approach", "treat this as an experiment", "measure if this works", "improve the skill/tool while using it", "aprender", "aprenda", "vamos aprender", or any task the owner frames as a learning round (the first run of a new process, seed, skill, tool or team shape). To LEARN = execute the task AND evaluate process vs results, correct errors and drift on contact, create gates for what bit you, refine the method mid-flight, until the delivery is refined, solid and satisfying. Every trial goes through noctus.dev.method_trial.
 
 # noc-learn-refine — learn while you implement
 

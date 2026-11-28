@@ -1,8 +1,10 @@
 ---
 name: noc-absorb-product
-description: Use when folding an externally-developed seed-workspace into noc as a product — triggers "absorb the X workspace", "bring the sibling repo in", "fold it into noc as a product". The 10-gate end-to-end procedure.
+description: Use when folding a seed-workspace into noc as a product — "absorb the X workspace", "bring the sibling repo in". The 10-gate procedure.
 version: 1.0.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when folding an externally-developed seed-workspace into noc as a product — triggers "absorb the X workspace", "bring the sibling repo in", "fold it into noc as a product". The 10-gate end-to-end procedure.
 
 # noc-absorb-product — the 10-gate absorption
 

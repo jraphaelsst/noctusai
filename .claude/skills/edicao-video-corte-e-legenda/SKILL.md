@@ -1,8 +1,10 @@
 ---
 name: edicao-video-corte-e-legenda
-description: Use for the FIRST WIN of a video edit — cleanup cut plus captions — triggers "tira os silêncios", "corta as pausas e repetições", "remove os erros", "limpar o vídeo", "deixa só a última tomada", "coloca legenda", "legendar", "edição simples", "cleanup cut". Transcribes, finds silences, retakes and mis-speaks, proposes an approvable cut list with reasons, applies it with natural-rhythm pauses and click-free joins, and burns captions. Part of the Diretor de Edição set; default for a user's first job.
+description: Use for the first win of a video edit — "tira os silêncios", "corta as pausas", "limpar o vídeo", "coloca legenda", "legendar", "cleanup cut".
 version: 0.1.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use for the FIRST WIN of a video edit — cleanup cut plus captions — triggers "tira os silêncios", "corta as pausas e repetições", "remove os erros", "limpar o vídeo", "deixa só a última tomada", "coloca legenda", "legendar", "edição simples", "cleanup cut". Transcribes, finds silences, retakes and mis-speaks, proposes an approvable cut list with reasons, applies it with natural-rhythm pauses and click-free joins, and burns captions. Part of the Diretor de Edição set; default for a user's first job.
 
 # edicao-video-corte-e-legenda — clean it, caption it, show what you removed
 

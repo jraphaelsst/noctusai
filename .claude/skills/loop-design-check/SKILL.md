@@ -1,11 +1,13 @@
 ---
 name: loop-design-check
-description: Use before handing a repeating task to an agent loop, or when reviewing an existing one — triggers "design a loop", "review this loop", "loop that fixes tests", "scheduled agent routine", "agent runs overnight", "will this loop run away", "steward loop design", "desenhar um loop", "revisar loop do agente". Gates whether the loop should exist, forces a machine-decidable goal with boundaries, an independent judge and damping, and checks five failure modes (spinning, self-grading, test deletion, mid-run clarification, stale docs).
+description: Use before handing a repeating task to an agent loop — "design a loop", "review this loop", "agent runs overnight", "desenhar um loop". Gates and checks failure modes.
 license: MIT (see LICENSE; vendored, adapted)
 metadata:
   version: "1.0.0"
   origin: "github.com/affaan-m/ECC/tree/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/skills/loop-design-check"
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use before handing a repeating task to an agent loop, or when reviewing an existing one — triggers "design a loop", "review this loop", "loop that fixes tests", "scheduled agent routine", "agent runs overnight", "will this loop run away", "steward loop design", "desenhar um loop", "revisar loop do agente". Gates whether the loop should exist, forces a machine-decidable goal with boundaries, an independent judge and damping, and checks five failure modes (spinning, self-grading, test deletion, mid-run clarification, stale docs).
 
 <!-- vendored: github.com/affaan-m/ECC@4adeee6732a12d1540f49a4d50a38ce8c97f9a53 (skills/loop-design-check/SKILL.md) · MIT · adapted 2026-11-25 -->
 

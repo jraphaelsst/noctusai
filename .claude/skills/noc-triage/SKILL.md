@@ -1,8 +1,10 @@
 ---
 name: noc-triage
-description: Use at every divergence / discovery / surfaced-pattern decision point — triggers "should we accept this?", "what about X?", "divergence found", "this came up", "is this a one-off?", "F/R/A". Mechanizes the boring legs (count recurrence, surface past similar verdicts, propose the verdict from N) so the human only ratifies + writes the one-line rationale. The verdict isn't art — it's mostly bookkeeping.
+description: Use at every divergence or discovery decision — "should we accept this?", "divergence found", "is this a one-off?", "F/R/A". Tools count recurrence; human ratifies.
 version: 1.0.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use at every divergence / discovery / surfaced-pattern decision point — triggers "should we accept this?", "what about X?", "divergence found", "this came up", "is this a one-off?", "F/R/A". Mechanizes the boring legs (count recurrence, surface past similar verdicts, propose the verdict from N) so the human only ratifies + writes the one-line rationale. The verdict isn't art — it's mostly bookkeeping.
 
 # noc-triage — mechanized accept-with-rationale
 

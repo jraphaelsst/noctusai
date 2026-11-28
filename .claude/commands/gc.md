@@ -1,6 +1,8 @@
 ---
-description: Methodology garbage-collection — the exhaust leg of the capture pipeline. Measures the always-on budgets, retires promoted/stale memory index lines, and proposes §1 rule-family consolidations.
+description: Methodology garbage-collection: measure always-on budgets, retire stale memory index lines, propose rule-family consolidations.
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Methodology garbage-collection — the exhaust leg of the capture pipeline. Measures the always-on budgets, retires promoted/stale memory index lines, and proposes §1 rule-family consolidations.
 
 # /gc — methodology garbage-collection
 

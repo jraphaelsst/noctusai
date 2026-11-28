@@ -1,8 +1,10 @@
 ---
 name: noc-cache-writes
-description: Use when writing or migrating a TanStack mutation in any product or the seed — triggers "add a mutation", "create/update/delete hook", "useMutation", "invalidateQueries", "the list updates late", "shows up after a second", "optimistic update", "migrate hooks to cache writes", "fan out useCacheWriteMutation", "stays stale after Salvar", "never updates after starting a job", or check_mutation_invalidate_only / check_mutation_family_write / check_job_start_without_handoff blocking a commit. Every write puts what it knows into every entry it touches; a queued job hands off (push over SSE first when it publishes progress, polling as the fallback); never invalidate-only.
+description: Use when writing a TanStack mutation or hook — "add a mutation", "useMutation", "invalidateQueries", "list updates late", "stays stale after Salvar". Never invalidate-only.
 version: 1.6.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when writing or migrating a TanStack mutation in any product or the seed — triggers "add a mutation", "create/update/delete hook", "useMutation", "invalidateQueries", "the list updates late", "shows up after a second", "optimistic update", "migrate hooks to cache writes", "fan out useCacheWriteMutation", "stays stale after Salvar", "never updates after starting a job", or check_mutation_invalidate_only / check_mutation_family_write / check_job_start_without_handoff blocking a commit. Every write puts what it knows into every entry it touches; a queued job hands off (push over SSE first when it publishes progress, polling as the fallback); never invalidate-only.
 
 # noc-cache-writes — a write puts what it knows into the cache
 
