@@ -74,11 +74,13 @@ TIPOS_CONFIGURACAO: frozenset[str] = frozenset({"configuracao_alterada"})
 #: already published (nothing uploaded); `video_pronto_substituido` = one previous video of the property set private
 #: by a remake (`{submissao_id, codigo, youtube_video_id, upload_job_id?, target_format, resultado, erro?, origem}`,
 #: `resultado` privado | recusado). Not notifiable by vocabulary: the owner notice is the scripted notification
-#: (`notification_kinds` `video_pronto_*`).
+#: (`notification_kinds` `video_pronto_*`). `video_pronto_config_alterado` = an org admin changed the org's Vídeos Prontos
+#: setting (Julia > Configurações, `julia_videos_prontos_config_service`): `{antes, depois, chaves, ator}` where antes/depois
+#: are `{ativo, connection_id, chat_id, privacy_status}` (antes = null on the first save) -- ids, the group JID and enums only.
 TIPOS_VIDEOS_PRONTOS: frozenset[str] = frozenset({
     "video_pronto_recebido", "video_pronto_upload_iniciado", "video_pronto_concluido", "video_pronto_parcial",
     "video_pronto_falhou", "video_pronto_sem_videos", "video_pronto_incompleto", "video_pronto_ja_publicado",
-    "video_pronto_substituido",
+    "video_pronto_substituido", "video_pronto_config_alterado",
 })
 #: The WhatsApp line dropped / came back (webhook `session.status`, `whatsapp_router._handle_session_status`): one
 #: `linha_desconectada` per transition into FAILED (or STOPPED after WORKING), payload `{connection_id, status, julia_ativa,
