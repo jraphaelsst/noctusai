@@ -162,12 +162,28 @@ def _chats_dos_contatos(client: Any, org_id: UUID | str, contatos: list[dict[str
     return out
 
 
+def _nome_exibido(c: dict[str, Any], chat: Optional[dict[str, Any]]) -> Optional[str]:
+    """The name shown for a conversation: the contato's name, else the chat's resolved title (the person's WhatsApp
+    name), else the phone -- never an id (a bare-digits / LID value is not a name)."""
+    from app.services.whatsapp_chat_store import is_unresolved_title
+
+    chat_id = str(c.get("chat_id") or "")
+    nome = (c.get("nome") or "").strip()
+    if nome and not nome.lstrip("+").isdigit():
+        return nome
+    titulo = (chat or {}).get("title")
+    if titulo and not is_unresolved_title(chat_id, titulo) and not str(titulo).lstrip("+").isdigit():
+        return str(titulo).strip()
+    return c.get("telefone_e164") or None
+
+
 def _item(c: dict[str, Any], chat: Optional[dict[str, Any]], etiquetas: list[dict[str, Any]],
           credito: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     pausado = bool((chat or {}).get("agente_pausado"))
+    nome = _nome_exibido(c, chat)
     return {
         "id": str(c["id"]), "contato_id": str(c["id"]), "connection_id": str(c["connection_id"]), "chat_id": c["chat_id"],
-        "nome": c.get("nome"), "telefone_e164": c.get("telefone_e164"), "telefone": c.get("telefone_e164"), "operacao": c.get("operacao"),
+        "nome": nome, "telefone_e164": c.get("telefone_e164"), "telefone": c.get("telefone_e164"), "operacao": c.get("operacao"),
         "status_envio": c.get("status_envio"), "canal": c.get("canal"),
         "responsavel_user_id": c.get("responsavel_user_id"),
         "arquivado": bool(c.get("arquivado")), "bloqueado": bool(c.get("bloqueado")),
