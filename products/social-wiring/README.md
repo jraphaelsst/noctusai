@@ -106,6 +106,12 @@ Outcomes `concluido` / `parcial` / `falhou` / `no_videos_found` / `incompleto` (
 `GET /api/julia/videos-prontos`. The first published 16:9 video fills the property's YouTube field; Shorts never do.
 The owner is notified of every outcome (`video_pronto_*` kinds); the group hears only about problems, never a
 success. Uploads are `public` by default (`julia_videos_prontos_config.privacy_status`).
+**The switch** (2026-11-28): Julia > Configurações carries the "Vídeos Prontos (YouTube)" card
+(`frontend/src/components/julia/VideosProntosCard.tsx`) over `GET|PUT /api/julia/videos-prontos/config`
+(`app/services/julia_videos_prontos_config_service.py`; PUT is org admin). It shows the on/off switch, the group
+picker (the `@g.us` chats each line has stored messages from, `WhatsAppChatStore.list_group_chats`; the one named
+like "Vídeos Prontos" is preselected) and the privacy. Every change is one `video_pronto_config_alterado` event in
+`julia_eventos` (before/after + actor) and clears the webhook's 60 s config cache. No more hand SQL.
 
 **Remake replaces; identical file skipped; dedup per FILE** (owner 2026-11-28). A repeated code + folder is never
 refused. Each video of a Drive-folder fan-out records its Drive file id (`upload_jobs.source_file_id`); with

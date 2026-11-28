@@ -229,6 +229,26 @@ class WhatsAppChatStore:
         )
         return [ChatSummary.from_row(row) for row in (response.data or [])]
 
+    def list_group_chats(self, *, connection_id: UUID, limit: int = 200) -> list[dict[str, str]]:
+        """The connection's GROUP conversations (`@g.us`), newest first, as ``{chat_id, title}`` -- the groups the
+        line has stored messages from (a picker source; WAHA is never on this read path either)."""
+        response = (
+            self._admin.schema(_SCHEMA)
+            .table(_CHATS)
+            .select("chat_id, title, last_message_at")
+            .eq("connection_id", str(connection_id))
+            .eq("org_id", str(self._org_id))
+            .like("chat_id", "%@g.us")
+            .order("last_message_at", desc=True)
+            .limit(max(1, min(limit, 500)))
+            .execute()
+        )
+        return [
+            {"chat_id": row["chat_id"], "title": display_title(row["chat_id"], row.get("title"))}
+            for row in (response.data or [])
+            if str(row.get("chat_id") or "").endswith("@g.us")
+        ]
+
     def get_chat(self, *, connection_id: UUID, chat_id: str) -> ChatSummary | None:
         response = (
             self._admin.schema(_SCHEMA)

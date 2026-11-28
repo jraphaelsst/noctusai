@@ -78,6 +78,10 @@ vi.mock("@/components/ConnectionDetailDialog", () => ({
   },
 }));
 
+vi.mock("@/components/julia/VideosProntosCard", () => ({
+  VideosProntosCard: () => <div data-testid="videos-prontos-stub" />,
+}));
+
 // ─── Shell stub — captures props for wiring assertions ────────────────────
 
 let lastShellProps: any = null;
