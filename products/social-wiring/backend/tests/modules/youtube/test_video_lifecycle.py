@@ -22,7 +22,7 @@ import pytest
 from app.modules.youtube.schemas.upload import UploadMetadata
 from app.modules.youtube.services.upload import UploadService, UploadServiceError
 from app.modules.youtube.services.video_lifecycle import (
-    RESULT_PRIVATE, RESULT_REFUSED, ProductVideoLifecycle,
+    RESULT_PRIVATE, RESULT_REFUSED, RESULT_SHARED, RESULT_UNVERIFIED, ProductVideoLifecycle, SupabaseVideoReferences,
 )
 from app.modules.youtube.services.youtube import YouTubeServiceError
 from app.services import gdrive_service
@@ -207,6 +207,20 @@ class _YouTube:
         self.chamadas.append((video_id, privacy_status))
 
 
+class _Refs:
+    """`VideoReferenceLookup`: `usos` = {video id: other codes}; `falha` = the read raises."""
+
+    def __init__(self, usos: dict[str, list[str]] | None = None, falha: bool = False) -> None:
+        self.usos, self.falha = usos or {}, falha
+        self.chamadas: list[tuple[list[str], str]] = []
+
+    def other_properties_using(self, video_ids, *, product_code):
+        self.chamadas.append((list(video_ids), product_code))
+        if self.falha:
+            raise ConnectionError("db unreachable")
+        return {v: self.usos[v] for v in video_ids if v in self.usos}
+
+
 class _Catalog:
     def __init__(self, falha: bool = False) -> None:
         self.patches: list[tuple[str, dict]] = []
@@ -224,8 +238,9 @@ def _job(vid: str, fmt: str, *, status: str = "published", privacy: str = "publi
 
 
 class TestSupersede:
-    def _ciclo(self, rows, yt=None, catalog=None):
-        return ProductVideoLifecycle(org_id=ORG, jobs=_Lookup(rows), youtube=yt or _YouTube(), catalog=catalog or _Catalog())
+    def _ciclo(self, rows, yt=None, catalog=None, refs=None):
+        return ProductVideoLifecycle(org_id=ORG, jobs=_Lookup(rows), youtube=yt or _YouTube(), references=refs or _Refs(),
+                                     catalog=catalog or _Catalog())
 
     def test_only_the_same_kind_and_never_the_new_ones(self):
         novo = _job("novo_h", "youtube")
@@ -271,3 +286,115 @@ class TestSupersede:
             product_code="ONE10898", new_jobs=[novo])
         assert out[0].ok and out[0].mirror_ok is False
         assert any("catalog mirror failed" in r.getMessage() for r in caplog.records)
+
+
+# ─── shared videos are never set private (owner 2026-11-28) ─────────────────
+class TestSupersedeShared:
+    def _ciclo(self, rows, yt, refs, catalog=None):
+        return ProductVideoLifecycle(org_id=ORG, jobs=_Lookup(rows), youtube=yt, references=refs,
+                                     catalog=catalog or _Catalog())
+
+    def test_shared_extra_is_kept_with_count_and_examples(self):
+        novo = _job("novo_h", "youtube")
+        outros = [f"CA{i:04d}" for i in range(82)]
+        yt, refs, cat = _YouTube(), _Refs({"VISTA123456": outros}), _Catalog()
+        out = self._ciclo([novo], yt, refs, cat).supersede_previous(product_code="ONE10898", new_jobs=[novo],
+                                                                    extra_video_ids=["VISTA123456"])
+        assert yt.chamadas == [] and cat.patches == []
+        assert [(o.youtube_video_id, o.result, o.shared_count, o.shared_examples, o.ok) for o in out] == [
+            ("VISTA123456", RESULT_SHARED, 82, tuple(outros[:5]), False)]
+
+    def test_shared_upload_job_video_is_kept_exclusive_one_is_privated(self):
+        novo = _job("novo_h", "youtube")
+        rows = [novo, _job("velho_h", "youtube"), _job("velho_s", "shorts")]
+        novo_s = _job("novo_s", "shorts")
+        yt, refs = _YouTube(), _Refs({"velho_h": ["CA2411"]})
+        out = self._ciclo(rows + [novo_s], yt, refs).supersede_previous(product_code="ONE10898",
+                                                                        new_jobs=[novo, novo_s])
+        assert yt.chamadas == [("velho_s", "private")]
+        assert {(o.youtube_video_id, o.result) for o in out} == {("velho_h", RESULT_SHARED), ("velho_s", RESULT_PRIVATE)}
+
+    def test_one_batched_reference_read_for_every_candidate(self):
+        novo = _job("novo_h", "youtube")
+        refs = _Refs()
+        self._ciclo([novo, _job("velho_h", "youtube")], _YouTube(), refs).supersede_previous(
+            product_code="ONE10898", new_jobs=[novo], extra_video_ids=["VISTA123456"])
+        assert refs.chamadas == [(["velho_h", "VISTA123456"], "ONE10898")]
+
+    def test_no_candidate_no_reference_read(self):
+        novo = _job("novo_h", "youtube")
+        refs = _Refs()
+        assert self._ciclo([novo], _YouTube(), refs).supersede_previous(product_code="ONE10898", new_jobs=[novo]) == []
+        assert refs.chamadas == []
+
+    def test_reference_check_failure_privates_nothing(self, caplog):
+        novo = _job("novo_h", "youtube")
+        yt = _YouTube()
+        out = self._ciclo([novo, _job("velho_h", "youtube")], yt, _Refs(falha=True)).supersede_previous(
+            product_code="ONE10898", new_jobs=[novo], extra_video_ids=["VISTA123456"])
+        assert yt.chamadas == []
+        assert [(o.youtube_video_id, o.result, o.error) for o in out] == [
+            ("velho_h", RESULT_UNVERIFIED, "ConnectionError"), ("VISTA123456", RESULT_UNVERIFIED, "ConnectionError")]
+        assert any("reference check failed" in r.getMessage() for r in caplog.records)
+
+
+class _RefsTable:
+    """A `social_wiring`-scoped client slice: `table(name).select().eq().in_().order().range().execute()`."""
+
+    def __init__(self, tables: dict[str, list[dict]]) -> None:
+        self.tables = tables
+        self.reads: list[str] = []
+
+    def table(self, name):
+        db = self
+
+        class _Q:
+            def __init__(self):
+                self.rows = list(db.tables.get(name, []))
+
+            def select(self, _cols):
+                return self
+
+            def eq(self, col, val):
+                self.rows = [r for r in self.rows if str(r.get(col)) == str(val)]
+                return self
+
+            def in_(self, col, vals):
+                self.rows = [r for r in self.rows if r.get(col) in set(vals)]
+                return self
+
+            def order(self, col):
+                self.rows.sort(key=lambda r: str(r[col]))
+                return self
+
+            def range(self, start, end):
+                self.rows = self.rows[start:end + 1]
+                return self
+
+            def execute(self):
+                db.reads.append(name)
+                return types.SimpleNamespace(data=self.rows)
+
+        return _Q()
+
+
+class TestSupabaseVideoReferences:
+    def test_other_field_rows_and_other_published_jobs_minus_own_code(self):
+        o = str(ORG)
+        db = _RefsTable({
+            "imovel_video_youtube": [
+                {"id": "f1", "org_id": o, "codigo": "ONE10898", "youtube_video_id": "VID_A"},  # own
+                {"id": "f2", "org_id": o, "codigo": "CA2411", "youtube_video_id": "VID_A"},
+                {"id": "f3", "org_id": str(uuid4()), "codigo": "XX1", "youtube_video_id": "VID_B"},  # other org
+            ],
+            "upload_jobs": [
+                {"id": "j1", "org_id": o, "product_code": "AP0001", "youtube_video_id": "VID_B", "status": "published"},
+                {"id": "j2", "org_id": o, "product_code": "AP0002", "youtube_video_id": "VID_B", "status": "failed"},
+                {"id": "j3", "org_id": o, "product_code": "ONE10898", "youtube_video_id": "VID_C", "status": "notified"},
+                {"id": "j4", "org_id": o, "product_code": "CA2411", "youtube_video_id": "VID_A", "status": "notified"},
+            ],
+        })
+        out = SupabaseVideoReferences(db, ORG).other_properties_using(["VID_A", "VID_B", "VID_C"],
+                                                                        product_code="one10898")
+        assert out == {"VID_A": ["CA2411"], "VID_B": ["AP0001"]}
+        assert sorted(set(db.reads)) == ["imovel_video_youtube", "upload_jobs"]

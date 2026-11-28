@@ -20,8 +20,11 @@ usually seconds apart, one submission at a time. This module pairs them and hand
     skipped (no YouTube duplicate); every file skipped -> `ja_publicado` (owner told "nada novo", nothing in the group).
     A NEW file (a re-edit) is uploaded and, ONLY once it is published, the property's previous published video(s) of
     the SAME kind are set private (`video_lifecycle.ProductVideoLifecycle.supersede_previous`; also the video the
-    property field points at when no upload_jobs row covers it, e.g. imported from Vista). A refusal is recorded +
-    evented (`video_pronto_substituido`, `resultado=recusado`), never raised. Then the FIRST published standard (16:9)
+    property field points at when no upload_jobs row covers it, e.g. imported from Vista) -- EXCEPT a video another
+    property of the org still uses (another field row / another code's published upload): it stays public
+    (`resultado=mantido_compartilhado`, with the count + example codes; owner 2026-11-28), and when that check cannot
+    be made nothing is set private (`nao_verificado`). A refusal is recorded + evented (`video_pronto_substituido`,
+    `resultado=recusado`), never raised. Then the FIRST published standard (16:9)
     video moves the property's YouTube field (S1 `imovel_video_youtube_service.definir`: replace + history + gated
     Vista write); Shorts never touch the field (but still supersede older Shorts).
   * retry (`retry`) -- ONE automatic retry `julia_youtube_retry_delay_seconds` after a `parcial` / `falhou`: only the
@@ -50,6 +53,10 @@ from uuid import UUID
 from noctusai_lib.domain.real_estate import PRODUCT_CODE_SCAN_PATTERN
 
 from app.modules.youtube.services.upload import PUBLISHED_STATUSES
+from app.modules.youtube.services.video_lifecycle import (
+    RESULT_REFUSED as RESULTADO_RECUSADO, RESULT_SHARED as RESULTADO_COMPARTILHADO,
+    RESULT_UNVERIFIED as RESULTADO_NAO_VERIFICADO,
+)
 from app.services import gdrive_service
 from app.services.identidade_mascara import ref as ref_log
 from app.services.imovel_video_youtube_service import ImovelVideoYoutube, build_imovel_video_youtube_service
@@ -505,9 +512,11 @@ class JuliaVideosProntosService:
                                                  "codigo": codigo})
             return []
         for s in saida:
+            compartilhado = getattr(s, "shared_count", 0) or None
             self._evento(org_id, "video_pronto_substituido", row, youtube_video_id=s.youtube_video_id,
                          upload_job_id=s.upload_job_id, target_format=s.target_format, resultado=s.result,
-                         erro=s.error, origem=s.source)
+                         erro=s.error, origem=s.source, compartilhado_por=compartilhado,
+                         exemplos=list(s.shared_examples) if compartilhado else None)
         return list(saida)
 
     async def _definir_campo_imovel(self, row: dict, resultado: Resultado) -> None:
@@ -542,7 +551,9 @@ class JuliaVideosProntosService:
             dados["ignorados"] = len(ignorados)
         if substituidos:
             dados["substituidos"] = sum(1 for s in substituidos if s.ok)
-            dados["substituicao_recusada"] = sum(1 for s in substituidos if not s.ok)
+            dados["substituicao_recusada"] = sum(1 for s in substituidos if s.result == RESULTADO_RECUSADO)
+            dados["mantidos_compartilhados"] = sum(1 for s in substituidos if s.result == RESULTADO_COMPARTILHADO)
+            dados["substituicao_nao_verificada"] = sum(1 for s in substituidos if s.result == RESULTADO_NAO_VERIFICADO)
         if not self.repo.transicionar(row["org_id"], row["id"], de=PROCESSANDO, para=para, evento=para, dados=dados):
             logger.error("videos prontos: could not close submissao=%s as %s (state moved)", row["id"], para)
             return "obsoleto"
@@ -706,13 +717,24 @@ def _linhas_refacao(ignorados: list, substituidos: list) -> list[str]:
     not sent again."""
     linhas: list[str] = []
     privados = [s for s in substituidos if s.ok]
-    recusados = [s for s in substituidos if not s.ok]
+    recusados = [s for s in substituidos if s.result == RESULTADO_RECUSADO]
+    compartilhados = [s for s in substituidos if s.result == RESULTADO_COMPARTILHADO]
+    nao_verificados = [s for s in substituidos if s.result == RESULTADO_NAO_VERIFICADO]
     if privados:
         linhas.append("Vídeos antigos do imóvel que ficaram privados (substituídos):")
         linhas += [f"• {_url_video(s.youtube_video_id, s.target_format)} ({_rotulo(s.target_format)})" for s in privados]
+    if compartilhados:
+        linhas.append("Vídeos antigos mantidos públicos porque outros imóveis ainda usam:")
+        linhas += [f"• {_url_video(s.youtube_video_id, s.target_format)} ({_rotulo(s.target_format)}): mantido público, "
+                   f"usado por {s.shared_count} outro(s) imóvel(is) (ex.: {', '.join(s.shared_examples)})"
+                   for s in compartilhados]
     if recusados:
         linhas.append("Não consegui deixar privados (confira no YouTube):")
         linhas += [f"• {_url_video(s.youtube_video_id, s.target_format)} ({_rotulo(s.target_format)})" for s in recusados]
+    if nao_verificados:
+        linhas.append("Não consegui verificar se outros imóveis usam estes vídeos antigos; deixei como estavam (confira):")
+        linhas += [f"• {_url_video(s.youtube_video_id, s.target_format)} ({_rotulo(s.target_format)})"
+                   for s in nao_verificados]
     if ignorados:
         linhas.append(f"{len(ignorados)} arquivo(s) da pasta já estavam publicados e não foram enviados de novo.")
     return linhas

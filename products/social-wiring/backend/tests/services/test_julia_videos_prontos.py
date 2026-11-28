@@ -455,6 +455,71 @@ class TestRefacao:
                                 "codigo": "ONE10898"}) in w.eventos
 
 
+# ─── shared videos stay public (owner 2026-11-28) ───────────────────────────
+class TestVideoCompartilhado:
+    def _postar(self, w: World) -> None:
+        w.msg(f"ONE10898 {PASTA_A}")
+        w.relogio.avancar(8)
+        w.drenar()
+
+    def test_video_do_campo_usado_por_outros_imoveis_fica_publico_e_o_campo_move(self):
+        w = World()
+        w.imovel.apontar("ONE10898", "VISTA123456", "vista")
+        for codigo in ("CA2411", "ONE20000", "AP0001"):
+            w.imovel.apontar(codigo, "VISTA123456", "vista")
+        w.upload.pastas[ID_A] = [Video("novo", "youtube")]
+        self._postar(w)
+        r = w.unica()
+        assert r["status"] == svc.CONCLUIDO
+        assert w.youtube.privados == []
+        assert w.imovel.atual["ONE10898"].youtube_video_id == "yt_novo"
+        assert w.imovel.atual["CA2411"].youtube_video_id == "VISTA123456"
+        ev = [p for t, p in w.eventos if t == "video_pronto_substituido"]
+        assert [(e["youtube_video_id"], e["resultado"], e["compartilhado_por"], e["exemplos"]) for e in ev] == [
+            ("VISTA123456", "mantido_compartilhado", 3, ["AP0001", "CA2411", "ONE20000"])]
+        dados = w.repo.dados_de(r["id"], svc.CONCLUIDO)
+        assert (dados["mantidos_compartilhados"], dados["substituidos"], dados["substituicao_recusada"]) == (1, 0, 0)
+        kind, texto = w.donos[-1]
+        assert kind == "video_pronto_concluido"
+        assert "mantido público, usado por 3 outro(s) imóvel(is) (ex.: AP0001, CA2411, ONE20000)" in texto
+        assert "https://youtu.be/VISTA123456" in texto and "ficaram privados" not in texto
+
+    def test_video_publicado_por_upload_de_outro_imovel_fica_publico(self):
+        w = World()
+        antigo = w.upload.publicado_antes("ONE10898", "velho", "youtube")
+        w.upload.publicado_antes("CA2411", "velho", "youtube")  # same video id, another property's upload
+        w.upload.pastas[ID_A] = [Video("novo", "youtube")]
+        self._postar(w)
+        assert w.youtube.privados == []
+        assert w.upload.jobs[antigo["id"]]["privacy_status"] == "public"
+        ev = [p for t, p in w.eventos if t == "video_pronto_substituido"]
+        assert [(e["youtube_video_id"], e["resultado"], e["compartilhado_por"]) for e in ev] == [
+            ("yt_velho", "mantido_compartilhado", 1)]
+
+    def test_video_exclusivo_continua_privatizado(self):
+        w = World()
+        w.upload.publicado_antes("ONE10898", "velho", "youtube")
+        w.imovel.apontar("CA2411", "yt_outro", "vista")  # another property, another video
+        w.upload.pastas[ID_A] = [Video("novo", "youtube")]
+        self._postar(w)
+        assert w.youtube.privados == ["yt_velho"]
+
+    def test_falha_na_verificacao_nao_privatiza_e_registra(self):
+        w = World()
+        w.upload.publicado_antes("ONE10898", "velho", "youtube")
+        w.referencias.falha = True
+        w.upload.pastas[ID_A] = [Video("novo", "youtube")]
+        self._postar(w)
+        r = w.unica()
+        assert r["status"] == svc.CONCLUIDO
+        assert w.youtube.privados == []
+        assert w.imovel.atual["ONE10898"].youtube_video_id == "yt_novo"
+        ev = [p for t, p in w.eventos if t == "video_pronto_substituido"]
+        assert [(e["youtube_video_id"], e["resultado"], e["erro"]) for e in ev] == [
+            ("yt_velho", "nao_verificado", "ConnectionError")]
+        assert w.repo.dados_de(r["id"], svc.CONCLUIDO)["substituicao_nao_verificada"] == 1
+        assert "Não consegui verificar se outros imóveis usam" in w.donos[-1][1]
+
 # ─── the webhook entry ──────────────────────────────────────────────────────
 class TestWebhook:
     def _ingerir(self, w: World, texto: str, chat: str = GRUPO, org: str = ORG) -> str:

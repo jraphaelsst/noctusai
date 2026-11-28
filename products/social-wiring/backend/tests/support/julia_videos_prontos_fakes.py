@@ -43,6 +43,7 @@ class FakeRepo:
     def __init__(self, uploads: "FakeUpload") -> None:
         self.rows: dict[str, dict] = {}
         self.eventos: list[tuple[str, str, str]] = []  # (id, de, para)
+        self.dados_transicoes: list[tuple[str, str, dict]] = []  # (id, para, dados)
         self.configs: dict[str, dict] = {}
         self.uploads = uploads
 
@@ -90,7 +91,12 @@ class FakeRepo:
             return False
         r["status"] = para
         self.eventos.append((r["id"], de, para))
+        self.dados_transicoes.append((r["id"], para, dict(dados or {})))
         return True
+
+    def dados_de(self, submissao_id, para):
+        """The transition data of the LAST move of `submissao_id` to `para`."""
+        return next(d for i, p, d in reversed(self.dados_transicoes) if i == str(submissao_id) and p == para)
 
     def jobs_do_lote(self, batch_id):
         return [dict(j) for j in self.uploads.jobs.values() if j["batch_id"] == str(batch_id)]
@@ -232,6 +238,30 @@ class FakeLookup:
         return sorted(rows, key=lambda j: j["seq"], reverse=True)
 
 
+class FakeReferences:
+    """`SupabaseVideoReferences.other_properties_using` over the fake property field + the fake `upload_jobs`: the
+    OTHER codes whose field points at a video, or whose PUBLISHED upload carries it. `falha` = the read fails."""
+
+    def __init__(self, imovel: "FakeImovelVideo", uploads: FakeUpload) -> None:
+        self.imovel, self.uploads = imovel, uploads
+        self.falha = False
+        self.chamadas: list[list[str]] = []
+
+    def other_properties_using(self, video_ids, *, product_code):
+        self.chamadas.append(list(video_ids))
+        if self.falha:
+            raise ConnectionError("db unreachable")
+        own, ids, out = product_code.upper(), set(video_ids), {}
+        for codigo, v in self.imovel.atual.items():
+            if v.youtube_video_id in ids and codigo != own:
+                out.setdefault(v.youtube_video_id, set()).add(codigo)
+        for j in self.uploads.jobs.values():
+            if (j.get("youtube_video_id") in ids and j.get("product_code") != own
+                    and j.get("status") in ("published", "notified")):
+                out.setdefault(j["youtube_video_id"], set()).add(j["product_code"])
+        return {k: sorted(v) for k, v in out.items()}
+
+
 class FakeYouTube:
     """`YouTubeService.update_video_metadata`: records every privacy change; `recusar` = videos it refuses."""
 
@@ -277,6 +307,7 @@ class World:
         self.jobs = FakeJobs()
         self.imovel = FakeImovelVideo()
         self.youtube = FakeYouTube()
+        self.referencias = FakeReferences(self.imovel, self.upload)
         self.donos: list[tuple[str, str]] = []
         self.grupo: list[str] = []
         self.eventos: list[tuple[str, dict]] = []
@@ -286,7 +317,8 @@ class World:
             repo=self.repo, jobs=self.jobs, upload_factory=lambda: self.upload, resolver_metadados=self._resolver,
             imovel_video_factory=lambda: self.imovel,
             ciclo_video_factory=ciclo_video_factory or (lambda org: ProductVideoLifecycle(
-                org_id=org, jobs=FakeLookup(self.upload), youtube=self.youtube, catalog=FakeCatalog(self.upload))),
+                org_id=org, jobs=FakeLookup(self.upload), youtube=self.youtube, references=self.referencias,
+                catalog=FakeCatalog(self.upload))),
             notificar=self._notificar, enviar_grupo=self._grupo,
             emitir=lambda org, tipo, payload: self.eventos.append((tipo, payload)),
             wait_seconds=8.0, retry_delay_seconds=120.0, agora=self.relogio,

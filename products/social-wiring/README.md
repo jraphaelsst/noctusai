@@ -121,6 +121,17 @@ to the new first standard video (S1 `definir`: replace + history + gated Vista w
 field alone. A failed new upload never privates the old one. The owner's success notice lists the new URLs and the old
 videos set private.
 
+**A shared video is never set private** (owner 2026-11-28). Vista imports put one building / development video on many
+properties, so before any privacy call the lifecycle reads, in ONE batched read per supersede, whether another property
+of the same org still uses each candidate: an `imovel_video_youtube` row of a different code, or a published / notified
+`upload_jobs` row of a different product code. Shared -> privacy untouched, `resultado=mantido_compartilhado` with
+`compartilhado_por` (how many other properties) + up to 5 `exemplos` on the `video_pronto_substituido` event,
+`mantidos_compartilhados` on the transition data, and the owner notice lists it as "mantido público, usado por N
+outro(s) imóvel(is)". This property's field still moves to the new video. If that read fails, NOTHING is set private
+(`resultado=nao_verificado`, evented + listed to the owner). Residual window: the read and the YouTube call are not
+atomic -- a property that starts pointing at the old video during the same seconds can end up on a private (reversible)
+video.
+
 Off until an org has an `ativo` row in `julia_videos_prontos_config`:
 
 ```sql
