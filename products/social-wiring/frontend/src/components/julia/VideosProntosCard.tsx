@@ -8,7 +8,9 @@
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { Loader2, Youtube } from "lucide-react";
+import { Loader2 } from "lucide-react";
+
+import { Youtube } from "@noctusai/lib/brand-icons";
 
 import { Card, ErrorState, Select, Switch, useIsOrgAdmin } from "@noctusai/lib/design-system";
 
