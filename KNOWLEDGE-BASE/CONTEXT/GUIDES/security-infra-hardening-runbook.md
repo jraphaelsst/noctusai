@@ -61,7 +61,7 @@ The dashboard + REST API on the open internet is the audit finding; options:
 - Fallback: SSH port-forward, hostname retired: `ssh -L 3000:<waha-container-ip>:3000 noctus-vps`, `WAHA_BASE_URL=http://localhost:3000`;
   then move `waha.noctusai.com` into `ingress.yml` `retired:` and `tunnel_config apply confirm=True`, delete the CNAME.
 
-Consumers in the repo already use the internal name (`http://waha:3000`); the WAHA -> n8n hook is `http://n8n:5678/webhook/webhook`.
+Consumers in the repo already use the internal name (`http://waha:3000`). WAHA has NO global hook (removed 2026-11-28: the n8n target had no active workflow, 404 x15 per message); each session's `config.webhooks` is the only delivery.
 
 ## 4 - Redis passwords (derived, nothing to type)
 

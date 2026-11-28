@@ -329,16 +329,14 @@ group-mutating call must route through
 `rate_limit.acquire_async("whatsapp_groups")`, never `"whatsapp"`.
 
 **Two-sessions note, for whoever wires a second WAHA session.** The WAHA
-instance's default `WHATSAPP_HOOK_URL` in
-`deploy/services/compose.services.yml` points inbound at **n8n**. A session
-that never calls `set_webhook` explicitly therefore delivers its messages to
-n8n silently — there is no error, no log line calling this out, just traffic
-arriving at the wrong consumer. Live-verified 2026-09-17: WAHA `2026.7.2`,
-engine NOWEB, tier CORE, exactly one session (`default`, `WORKING`) whose
-webhook already points at social-wiring. Tier CORE is single-session, so a
-product needing its own line (e.g. `community`, per its module-3 D4 decision)
-needs its own `waha-*` container + its own explicit `set_webhook` call — never
-assume the default session's webhook target is inherited.
+instance has NO global `WHATSAPP_HOOK_URL` (removed 2026-11-28; it used to point
+at an n8n path with no active workflow, so every message was retried 15x into a
+404 and lead messages risked a silent copy to a second system). A session that
+never calls `set_webhook` therefore delivers NOTHING: every product line must set
+its own HMAC-signed `config.webhooks` (social-wiring does on session start).
+Tier CORE is single-session, so a product needing its own line (e.g.
+`community`, per its module-3 D4 decision) needs its own `waha-*` container +
+its own explicit `set_webhook` call.
 
 ## 4c. Brazilian 9th-digit resolution (2026-10)
 
