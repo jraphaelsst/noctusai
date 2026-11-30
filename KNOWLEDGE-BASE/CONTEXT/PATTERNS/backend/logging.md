@@ -109,6 +109,19 @@ Background tasks, cron jobs, and MCP tool invocations don't have a request — t
 - **High-cardinality identifiers in templates.** Use `%s`-style interpolation (`logger.info("created %s", id)`) — log aggregators index the template, not the formatted line, so cardinality stays bounded.
 - **Loops.** A `for x in items: logger.info(...)` over a 10k-item list buries the rest of the request. Aggregate (`logger.info("processed %d items", len(items))`) and only log the per-item case at `debug`.
 
+## Value redaction (known identity values + message bodies)
+
+The phone scrub masks digit runs by PATTERN. `noctusai_lib.logging_redaction` masks VALUES a product knows are
+sensitive right now, reusing the seed masker `primitives.identificador_redacao` (`contem_valores` detects,
+`redigir_valores` / `redigir_estrutura` mask), and never lets a message BODY reach a log: an `extra=` / event-dict
+field named like a body (`body`, `texto`, `mensagem`, `conteudo`, ...) becomes `<corpo omitido: N chars>`.
+
+- Register values per request/task: `with valores_sensiveis(lead.cpf, lead.rg): ...` (contextvar, never shared
+  across concurrent requests).
+- Opt-in wiring: `instalar_redacao()` at app start (a filter on every root HANDLER: a logger filter misses records
+  propagated from child loggers); structlog: add `processador_structlog` before the renderer.
+- The filter never breaks the call it observes: on an internal error the line is withheld, not raised.
+
 ## Adding a new compliance / keeper detector
 
 The keeper detectors that watch over the platform follow the same convention: every detector ships colocated with a regression test. The detector `check_detector_has_regression_test` enforces this — a `check_*` function in `mcp/noctusai/tools/compliance.py` that has no matching `Test<CamelCase>` class in `mcp/noctusai/tests/` is itself a violation. See `KB § PATTERNS/compliance/testing.md § Regression-test-the-detector` for the pattern + worked examples.
