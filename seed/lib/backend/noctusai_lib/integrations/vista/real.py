@@ -58,9 +58,18 @@ from noctusai_lib.integrations.vista.client import (
     VistaUpstreamError,
     extract_items,
     redact_api_key,
+    validate_fotos_payload,
+)
+from noctusai_lib.integrations.vista.escritas import (
+    FotosCadastradas,
+    LeadEnviado,
+    descricao_fotos,
+    exigir_um_criterio,
+    parse_fotos_resposta,
+    parse_lead_resposta,
 )
 from noctusai_lib.integrations.vista.imovel_normalizer import vista_to_imovel
-from noctusai_lib.integrations.vista.observacoes import exigir_motivo
+from noctusai_lib.integrations.vista.observacoes import campo_obs, exigir_motivo
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +98,7 @@ class VistaRESTAdapter:
     def __init__(
         self, *, base_url: str, api_key: str,
         rate_bucket: str = "vista", rate_per_sec: float | None = None, rate_burst: float | None = None, pooled: bool = False,
+        http_client: httpx.AsyncClient | None = None,
     ):
         if not base_url:
             raise VistaNotConfigured(
@@ -102,6 +112,8 @@ class VistaRESTAdapter:
         self._api_key = api_key
         # Pacing (see `VistaClient`): the bucket is per ADAPTER, so a per-org adapter paces itself apart from the rest.
         self._rate = {"rate_bucket": rate_bucket, "rate_per_sec": rate_per_sec, "rate_burst": rate_burst, "pooled": pooled}
+        # Injected transport seam for tests (httpx.MockTransport) -- the same DI `VistaClient` takes; None = pooled / per call.
+        self._http_client = http_client
 
     async def get_property(self, code: str) -> PropertyData | None:
         """Fetch property data by code.
@@ -217,7 +229,7 @@ class VistaRESTAdapter:
     # `social-wiring-imoveis-vista-2026-08`, Phase 2 follow-up. — 2026-08-03
 
     def _client(self) -> VistaClient:
-        return VistaClient(self._base_url, self._api_key, **self._rate)
+        return VistaClient(self._base_url, self._api_key, http_client=self._http_client, **self._rate)
 
     async def get_imovel(self, code: str) -> Imovel | None:
         """Full canonical listing for one code.
@@ -632,6 +644,56 @@ class VistaRESTAdapter:
         if row["verdict"] == WRITE_DENIED:
             return False
         return None
+
+    # -- writes for the outbox handler (2026-11-30, one-agentic-ops S3) -------------------------------------------------
+
+    async def enviar_lead(self, lead: Mapping[str, Any]) -> LeadEnviado:
+        """`POST /lead` -> the client the lead landed on (created, or matched by Vista's de-dup). See the Protocol."""
+        result = await self._client().enviar_lead(lead)
+        return parse_lead_resposta(result.data)
+
+    async def cadastrar_fotos_imovel(
+        self, code: str, fotos: Mapping[str, str], *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        finalidade: str = "venda",
+    ) -> FotosCadastradas:
+        """Read the note FIRST (a failed read sends nothing), `POST /imoveis/fotos`, then leave the dated note for the photos that
+        landed. A failed note after landed photos comes back in `nota_erro` (logged) -- the photos are not undone."""
+        if not validate_product_code(code):
+            raise ValueError(f"invalid Vista product code {code!r}")
+        validate_fotos_payload(code, fotos)
+        exigir_motivo(motivo, autor)
+        client = self._client()
+        await client.detalhes_imovel(code, fields=["Codigo", campo_obs(finalidade)])
+        enviado = await client.cadastrar_fotos_imovel(code, fotos)
+        resultado = parse_fotos_resposta(enviado.status, enviado.data, list(fotos))
+        if not resultado.ok:
+            return resultado
+        try:
+            linha = await client.anotar_imovel(
+                code, descricao_fotos(resultado), motivo=motivo, autor=autor, canal=canal, fonte=fonte, finalidade=finalidade)
+        except (VistaError, ValueError) as exc:
+            logger.warning("Vista photos landed on %s but the note failed (%s)", code, type(exc).__name__)
+            return FotosCadastradas(resultado.status, resultado.ok, resultado.falhas, None, f"{type(exc).__name__}: {exc}"[:300])
+        return FotosCadastradas(resultado.status, resultado.ok, resultado.falhas, linha, None)
+
+    async def atualizar_cliente(
+        self, codigo: str, campos: Mapping[str, Any], *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        conversa_url: Optional[str] = None, rotulos: Optional[Mapping[str, str]] = None,
+    ) -> str:
+        return await self._client().atualizar_cliente(
+            codigo, campos, motivo=motivo, autor=autor, canal=canal, fonte=fonte, conversa_url=conversa_url, rotulos=rotulos)
+
+    async def buscar_clientes(
+        self, *, email: Optional[str] = None, fone: Optional[str] = None, limite: int = 5
+    ) -> list[dict[str, Any]]:
+        """`/clientes/listar` filtered on `EmailResidencial` or `Celular` (field names from `/clientes/listarcampos`, vista.md
+        § 4.2). UNPROVEN live: the filter on these two fields and the `Celular` format (digits? mask?) must be checked on the
+        sandbox before relying on it -- a phone search that misses is why the handler prefers the `Codigo` `/lead` echoes."""
+        exigir_um_criterio(email, fone)
+        filtro = {"EmailResidencial": email.strip()} if email and email.strip() else {"Celular": (fone or "").strip()}
+        result = await self._client().listar_clientes(fields=["Codigo", "Nome"], filter_=filtro, page=1, page_size=max(1, min(limite, 50)))
+        itens, _ = extract_corretores_items(result.data)
+        return [{"Codigo": str(i.get("Codigo")), "Nome": i.get("Nome")} for i in itens if i.get("Codigo") is not None][:limite]
 
     async def update_property_video_url(
         self,

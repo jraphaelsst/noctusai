@@ -50,13 +50,14 @@ from .client import (
     VistaPermissionDenied,
     _assert_detalhes_describes_record,
     unwrap_keyed_record,
+    validate_cliente_update_payload,
     validate_fotos_payload,
     validate_imovel_update_payload,
     validate_lead_payload,
     validate_listarcampos_family,
     validate_negocios_scope,
 )
-from .observacoes import campo_obs, compor_campos, exigir_motivo
+from .observacoes import OBS_CLIENTE, campo_obs, compor_campos, compor_campos_em, compor_nota, exigir_motivo
 
 
 class FakeVistaClient:
@@ -85,6 +86,8 @@ class FakeVistaClient:
         self.calls: list[tuple[str, list[str]]] = []
         #: every `atualizar_imovel` that would have reached Vista: `(codigo, campos)`.
         self.updates: list[tuple[str, dict[str, Any]]] = []
+        #: every `atualizar_cliente` that would have reached Vista: `(codigo, campos incl. the Observacoes note)`.
+        self.cliente_updates: list[tuple[str, dict[str, Any]]] = []
 
     # ─── Parity properties (mirror VistaClient) ─────────────────────────
 
@@ -294,6 +297,44 @@ class FakeVistaClient:
             raise escrita
         self._resolve("/imoveis/detalhes", ["cadastro", "imovel", "key"])
         self.updates.append((codigo, a_enviar))
+        return linha
+
+    async def anotar_imovel(
+        self, codigo: str, descricao: str, *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        finalidade: str = "venda", conversa_url: Optional[str] = None,
+    ) -> str:
+        # Parity with the Real: read the seeded `/imoveis/detalhes`, record a note-only PUT in `self.updates`.
+        if not codigo or not str(codigo).strip():
+            raise ValueError("anotar_imovel needs the imovel codigo")
+        exigir_motivo(motivo, autor)
+        obs = campo_obs(finalidade)
+        lido = await self.detalhes_imovel(codigo, fields=["Codigo", obs])
+        atual = unwrap_keyed_record(lido.data, codigo) or {}
+        texto, linha = compor_nota(atual.get(obs), descricao, fonte=fonte, canal=canal, motivo=motivo, autor=autor, conversa_url=conversa_url)
+        escrita = self._errors.get("PUT /imoveis/detalhes")
+        if escrita is not None:
+            raise escrita
+        self._resolve("/imoveis/detalhes", ["cadastro", "imovel", "key"])
+        self.updates.append((codigo, {obs: texto}))
+        return linha
+
+    async def atualizar_cliente(
+        self, codigo: str, campos: Mapping[str, Any], *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        conversa_url: Optional[str] = None, rotulos: Optional[Mapping[str, str]] = None,
+    ) -> str:
+        # Same validators + note composition as the Real; the CURRENT record is the seeded `/clientes/detalhes`; recorded in
+        # `self.cliente_updates`; `PUT /clientes/detalhes` seeded in `errors` fails only the write.
+        validate_cliente_update_payload(codigo, campos)
+        exigir_motivo(motivo, autor)
+        lido = await self.detalhes_cliente(codigo, fields=["Codigo", OBS_CLIENTE, *campos.keys()])
+        atual = unwrap_keyed_record(lido.data, codigo) or {}
+        a_enviar, linha = compor_campos_em(
+            OBS_CLIENTE, campos, atual, fonte=fonte, canal=canal, motivo=motivo, autor=autor, conversa_url=conversa_url, rotulos=rotulos)
+        escrita = self._errors.get("PUT /clientes/detalhes")
+        if escrita is not None:
+            raise escrita
+        self._resolve("/clientes/detalhes", ["cadastro", "cliente", "key"])
+        self.cliente_updates.append((str(codigo), a_enviar))
         return linha
 
     async def enviar_lead(self, lead: Mapping[str, Any]) -> VistaCallResult:
