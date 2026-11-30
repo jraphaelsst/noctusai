@@ -140,6 +140,7 @@ def _register_media_wiring() -> ModuleRegistration:
     from app.routers.julia_relatorio_destino_router import router as julia_relatorio_destino_router
     from app.routers.julia_visitas_router import router as julia_visitas_router
     from app.routers.julia_notificacoes_router import router as julia_notificacoes_router
+    from app.modules.notificacoes.router import router as notificacoes_envio_router
     from app.routers.julia_reengajamento_router import router as julia_reengajamento_router
     from app.routers.julia_videos_prontos_router import router as julia_videos_prontos_router
     from app.routers.julia_cloud_router import router as julia_cloud_router
@@ -239,6 +240,10 @@ def _register_media_wiring() -> ModuleRegistration:
     imoveis_sync_scheduler.configure()
     # Ad-lead intake: drains `pendente_retry` rows (Vista was down / not configured) with backoff.
     ad_lead_intake_retry_job.configure()
+    # The notifications agent (`notificacoes-sw`): sends due agenda/task reminders to the org's staff.
+    from app.modules.notificacoes import job as notificacoes_job
+
+    notificacoes_job.configure()
     # In-house brokers refined from Vista's roster (daily; never deletes, warns on a missing/inactive broker).
     corretores_vista_job.configure()
     # Recovers identity extractions stranded in `pendente`/`processando` by a
@@ -296,6 +301,7 @@ def _register_media_wiring() -> ModuleRegistration:
             julia_perguntas_router,
             julia_visitas_router,
             julia_notificacoes_router,
+            notificacoes_envio_router,  # /api/notificacoes/envio/* (the seed inbox is /api/notificacoes)
             julia_reengajamento_router,
             julia_videos_prontos_router,
             julia_cloud_router,
