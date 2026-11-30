@@ -210,4 +210,4 @@ def test_the_ddl_applies_twice_and_the_rpcs_and_guards_behave_on_a_real_postgres
     out = _replay(steps)
     assert out.get("ok"), out
     failed = {s["file"]: s["failures"] for s in out["steps"] if s["failures"]}
-    assert not failed, failed
+    assert not failed, json.dumps(failed, ensure_ascii=False)[:4000]
