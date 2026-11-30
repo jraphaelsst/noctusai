@@ -92,8 +92,8 @@ P1 = "'{\"a\":1}'::jsonb"
 P2 = "'{\"a\":2}'::jsonb"
 
 
-def _enq(org: str = "o", idem: str = "k1", status: str = "pendente", payload: str = P1) -> str:
-    return (f"{SCHEMA}.obx_enfileirar({org}, jsonb_build_object('destino','vista','operacao','imoveis.atualizar','payload',{payload},"
+def _enq(org: str = "o", idem: str = "k1", status: str = "pendente", payload: str = P1, destino: str = "vista") -> str:
+    return (f"{SCHEMA}.obx_enfileirar({org}, jsonb_build_object('destino','{destino}','operacao','imoveis.atualizar','payload',{payload},"
             f"'idem_key','{idem}','motivo','m','autor','Julia','status','{status}'))")
 
 
@@ -138,19 +138,20 @@ SCENARIOS = {
   {_need(f"(SELECT array_agg(evento ORDER BY created_at, evento) FROM {EV} WHERE org_id = o) = ARRAY['enfileirada','retida']", 'events')}
   {_refused(_enq(idem='k2', status='entregue'), 'obx_transicao_invalida')}""",
     "the claim takes due rows once, bumps the attempt, leases them and logs the attempt": f"""
-  r := {_enq()};
-  c := {SCHEMA}.obx_reservar(now(), 10, 300, NULL);
-  {_need("jsonb_array_length(c) = 1 AND (c->0->>'tentativas')::int = 1", 'claimed')}
-  c := {SCHEMA}.obx_reservar(now(), 10, 300, NULL);
+  -- the claim is cross-org and earlier scenarios left due rows behind: this one owns destino 'claimx'
+  r := {_enq(destino='claimx')};
+  c := {SCHEMA}.obx_reservar(now(), 10, 300, ARRAY['claimx']);
+  {_need("jsonb_array_length(c) = 1 AND (c->0->>'tentativas')::int = 1 AND c->0->>'id' = r->'mensagem'->>'id'", 'claimed')}
+  c := {SCHEMA}.obx_reservar(now(), 10, 300, ARRAY['claimx']);
   {_need("jsonb_array_length(c) = 0", 'leased')}
   c := {SCHEMA}.obx_reservar(now() + interval '301 seconds', 10, 300, ARRAY['outro']);
   {_need("jsonb_array_length(c) = 0", 'destino filter')}
-  c := {SCHEMA}.obx_reservar(now() + interval '301 seconds', 10, 300, NULL);
+  c := {SCHEMA}.obx_reservar(now() + interval '301 seconds', 10, 300, ARRAY['claimx']);
   {_need("(c->0->>'tentativas')::int = 2", 'lease expired')}
   {_need(f"(SELECT count(*) FROM {EV} WHERE org_id = o AND evento = 'tentativa') = 2", 'attempt events')}""",
     "a transition checks the status and attempt it read, and the move table": f"""
-  r := {_enq()};
-  c := {SCHEMA}.obx_reservar(now(), 10, 300, NULL);
+  r := {_enq(destino='trx')};
+  c := {SCHEMA}.obx_reservar(now(), 10, 300, ARRAY['trx']);
   {_refused(_tr('falhou', 'entregue', 'entregue'), 'obx_status_divergente')}
   {_refused(_tr('pendente', 'entregue', 'entregue', ",'tentativa_esperada',0"), 'obx_status_divergente')}
   {_refused(_tr('pendente', 'liberada', 'entregue'), 'obx_transicao_invalida')}
