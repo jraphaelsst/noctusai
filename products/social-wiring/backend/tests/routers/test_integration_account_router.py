@@ -32,7 +32,6 @@ from app.services.integration_account_service import (
     IntegrationAccountService,
     build_integration_account_service,
 )
-from app.routers._oauth_state import sign_oauth_state, verify_oauth_state_full
 from app.sqlite_client import SQLiteClient
 
 _ORG_A = "00000000-0000-4000-8000-000000000001"
@@ -78,7 +77,7 @@ def ia_service(sqlite_ia_db: SQLiteClient, fernet_key: str) -> IntegrationAccoun
 
 
 @pytest.fixture
-def client(ia_service):
+def client(ia_service, oauth_states):
     """TestClient with the account service DI seam wired to SQLite.
 
     Patches DatabaseModule so the app boots without Supabase credentials;
@@ -304,7 +303,7 @@ class TestEncryptionKeyMissing:
 
 # ─── YouTube OAuth: start ─────────────────────────────────────────────────────
 class TestYouTubeOAuthStart:
-    def test_start_returns_auth_url_and_state(self, client):
+    def test_start_returns_auth_url_and_state(self, client, oauth_states):
         """Inject the seed FakeOAuthProvider via the get_yt_oauth_provider DI
         seam — NO monkeypatch (KB § PATTERNS/compliance/testing.md). This
         exercises the REAL async ``authorization_url`` contract, so an interface
@@ -374,7 +373,7 @@ class TestYouTubeOAuthStart:
 
 # ─── YouTube OAuth: callback ──────────────────────────────────────────────────
 class TestYouTubeOAuthCallback:
-    def test_callback_creates_account(self, client, ia_service):
+    def test_callback_creates_account(self, client, ia_service, oauth_states):
         """Inject the seed FakeOAuthProvider + FakeYoutubeClient via the DI
         seams (no monkeypatch). Exercises the REAL async exchange_code→TokenSet
         and get_channel_info_mine contracts end-to-end — a mismatch (like the
@@ -418,10 +417,11 @@ class TestYouTubeOAuthCallback:
         prev = {k: app.dependency_overrides.get(k) for k in overrides}
         app.dependency_overrides.update(overrides)
         try:
-            state = sign_oauth_state(UUID(_ORG_A))
+            state, _ck = oauth_states.issue(_ORG_A, "youtube")
             resp = client.get(
                 "/api/integrations/accounts/youtube/oauth/callback"
                 f"?code=auth-code&state={state}",
+                headers=_ck,
                 follow_redirects=False,
             )
         finally:
@@ -443,7 +443,7 @@ class TestYouTubeOAuthCallback:
         assert acct.metadata.get("channel_id") == "UC999"
         assert acct.account_label == "Test Channel"
 
-    def test_callback_reconnect_same_channel_is_idempotent(self, client, ia_service):
+    def test_callback_reconnect_same_channel_is_idempotent(self, client, ia_service, oauth_states):
         """Re-connecting the SAME channel RE-AUTHENTICATES the existing account
         instead of inserting a duplicate (which hit UNIQUE(org, provider,
         account_label) → CONFLICT "Registro duplicado"). Two callbacks for the
@@ -486,11 +486,12 @@ class TestYouTubeOAuthCallback:
         prev = {k: app.dependency_overrides.get(k) for k in overrides}
         app.dependency_overrides.update(overrides)
         try:
-            state = sign_oauth_state(UUID(_ORG_A))
+            state, _ck = oauth_states.issue(_ORG_A, "youtube")
             for _ in range(2):  # connect the SAME channel twice
                 resp = client.get(
                     "/api/integrations/accounts/youtube/oauth/callback"
                     f"?code=auth-code&state={state}",
+                    headers=_ck,
                     follow_redirects=False,
                 )
                 assert resp.status_code in (302, 303), resp.text
@@ -530,6 +531,18 @@ class TestYouTubeOAuthCallback:
 # ─── YouTube OAuth: client_id round-trip (migration 017) ────────────────────
 
 _FAKE_YT_CLIENT_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+
+def _assert_state_bound_to_session(oauth_states, resp, provider, *, org=_ORG_A, marca=""):
+    """The start response's state is browser-bound: consumable ONCE, only with the cookie it set, for the session org."""
+    state = resp.json()["state"]
+    assert _ORG_A not in state and _ORG_B not in state  # opaque: the org is server-side, never in the URL
+    nonce = oauth_states.nonce_from(resp, provider)
+    set_cookie = next(h for h in resp.headers.get_list("set-cookie") if h.startswith("__Host-sw_oauth_"))
+    low = set_cookie.lower()
+    assert "httponly" in low and "secure" in low and "samesite=lax" in low and "path=/" in low and "domain" not in low
+    record = oauth_states.store.consume(state, provider=provider, binding=nonce)
+    assert record is not None and (record.org_id, record.context) == (org, marca)
+
 
 
 class TestYouTubeOAuthClientId:
@@ -581,7 +594,7 @@ class TestYouTubeOAuthClientId:
             ),
         }
 
-    def test_start_state_contains_org_id(self, client):
+    def test_start_state_contains_org_id(self, client, oauth_states):
         """POST /start without marca_id → state still contains org_id (backward compat)."""
         from app.config import settings as _settings
         from app.main import app
@@ -618,12 +631,11 @@ class TestYouTubeOAuthClientId:
                     app.dependency_overrides[k] = p
 
         assert resp.status_code == 200, resp.text
-        state = resp.json()["state"]
-        # Signed state (login-CSRF guard): decodes to the caller's org, no client_id supplied.
-        assert verify_oauth_state_full(state) == (UUID(_ORG_A), "")
+        # Browser-bound state (login-CSRF guard): bound to the caller's org, no client_id supplied.
+        _assert_state_bound_to_session(oauth_states, resp, "youtube")
 
     def test_callback_three_part_state_creates_account_with_client_id(
-        self, client, ia_service
+        self, client, ia_service, oauth_states
     ):
         """Callback with state={org}:{nonce}:{marca_id} creates the account
         linked to that marca_id — the third-segment round-trip."""
@@ -634,10 +646,11 @@ class TestYouTubeOAuthClientId:
         prev = {k: app.dependency_overrides.get(k) for k in overrides}
         app.dependency_overrides.update(overrides)
         try:
-            state = sign_oauth_state(UUID(_ORG_A), _FAKE_YT_CLIENT_ID)
+            state, _ck = oauth_states.issue(_ORG_A, "youtube", _FAKE_YT_CLIENT_ID)
             resp = client.get(
                 "/api/integrations/accounts/youtube/oauth/callback"
                 f"?code=auth-code&state={state}",
+                headers=_ck,
                 follow_redirects=False,
             )
         finally:
@@ -676,19 +689,86 @@ class TestYouTubeOAuthClientId:
         assert ia_service.list_accounts(org_id=UUID(_ORG_A), provider="youtube") == []
 
 
-# ─── Forged state: every multi-account callback verifies the signature BEFORE using the org ─────────
-@pytest.mark.parametrize("provider", ["youtube", "meta", "instagram", "gmail", "google_drive"])
-def test_callback_refuses_a_forged_state_for_another_org(client, provider):
-    """OWASP API1 BOLA / OAuth 2.0 Security BCP: a hand-made ``state=<victim-org>:<nonce>`` (unsigned) or one
-    signed for a different payload is a strict 400 -- the credential never lands under the victim's org."""
-    forged = f"{_ORG_B}:attacker-nonce"
-    resigned = f"{_ORG_B}:attacker-nonce:{'0' * 64}"
-    for state in (forged, resigned, f"{sign_oauth_state(UUID(_ORG_A))}x"):
+# ─── State binding: every multi-account callback consumes a browser-bound, single-use state BEFORE using the org ──
+_IA_PROVIDERS = ["youtube", "meta", "instagram", "gmail", "google_drive"]
+
+
+@pytest.mark.parametrize("provider", _IA_PROVIDERS)
+def test_callback_refuses_a_forged_state_for_another_org(client, ia_service, provider):
+    """OWASP API1 BOLA / OAuth 2.0 Security BCP: a hand-made ``state=<victim-org>:<nonce>``, the legacy HMAC shape or a
+    random token is a strict 400 -- the credential never lands under the victim's org."""
+    for state in (f"{_ORG_B}:attacker-nonce", f"{_ORG_B}:attacker-nonce:{'0' * 64}", "x" * 43):
         resp = client.get(
             f"/api/integrations/accounts/{provider}/oauth/callback?code=c&state={state}",
+            headers={"Cookie": f"__Host-sw_oauth_{provider}=attacker-cookie"},
             follow_redirects=False,
         )
         assert resp.status_code == 400, (provider, state, resp.text)
+    assert ia_service.list_accounts(org_id=UUID(_ORG_B)) == []
+
+
+@pytest.mark.parametrize("provider", _IA_PROVIDERS)
+def test_callback_without_the_starting_browsers_cookie_is_refused(client, ia_service, oauth_states, provider):
+    """Login-CSRF / account linking: a VALID state handed to another browser (no cookie) is a strict 400, nothing
+    is written, and the attempt burns the state -- the starting browser cannot use it afterwards either."""
+    state, ck = oauth_states.issue(_ORG_A, provider)
+    resp = client.get(
+        f"/api/integrations/accounts/{provider}/oauth/callback?code=c&state={state}", follow_redirects=False,
+    )
+    assert resp.status_code == 400, resp.text
+    assert ia_service.list_accounts(org_id=UUID(_ORG_A)) == []
+    again = client.get(
+        f"/api/integrations/accounts/{provider}/oauth/callback?code=c&state={state}", headers=ck, follow_redirects=False,
+    )
+    assert again.status_code == 400, again.text
+
+
+@pytest.mark.parametrize("provider", _IA_PROVIDERS)
+def test_callback_with_another_browsers_cookie_is_refused(client, ia_service, oauth_states, provider):
+    """The attacker's own cookie (from the flow they started) does not complete the VICTIM's... nor vice versa:
+    the cookie must be the nonce of THIS state."""
+    victim_state, _victim_ck = oauth_states.issue(_ORG_A, provider, user_id="victim")
+    _attacker_state, attacker_ck = oauth_states.issue(_ORG_B, provider, user_id="attacker")
+    resp = client.get(
+        f"/api/integrations/accounts/{provider}/oauth/callback?code=c&state={victim_state}",
+        headers=attacker_ck, follow_redirects=False,
+    )
+    assert resp.status_code == 400, resp.text
+    assert ia_service.list_accounts(org_id=UUID(_ORG_A)) == [] and ia_service.list_accounts(org_id=UUID(_ORG_B)) == []
+
+
+@pytest.mark.parametrize("provider", _IA_PROVIDERS)
+def test_callback_refuses_a_state_issued_for_another_provider(client, oauth_states, provider):
+    other = next(p for p in _IA_PROVIDERS if p != provider)
+    state, _ = oauth_states.issue(_ORG_A, other)
+    resp = client.get(
+        f"/api/integrations/accounts/{provider}/oauth/callback?code=c&state={state}",
+        headers=oauth_states.cookie(provider, "whatever"), follow_redirects=False,
+    )
+    assert resp.status_code == 400, resp.text
+
+
+def test_youtube_callback_replay_is_refused(client, ia_service, oauth_states):
+    """Single use: the same state + cookie that just connected an account is a strict 400 the second time."""
+    from app.config import settings as _settings
+    from app.main import app
+
+    overrides = TestYouTubeOAuthClientId()._yt_overrides(app, _settings)
+    prev = {k: app.dependency_overrides.get(k) for k in overrides}
+    app.dependency_overrides.update(overrides)
+    try:
+        state, ck = oauth_states.issue(_ORG_A, "youtube")
+        url = f"/api/integrations/accounts/youtube/oauth/callback?code=auth-code&state={state}"
+        first = client.get(url, headers=ck, follow_redirects=False)
+        replay = client.get(url, headers=ck, follow_redirects=False)
+    finally:
+        for k, p in prev.items():
+            app.dependency_overrides.pop(k, None)
+            if p is not None:
+                app.dependency_overrides[k] = p
+    assert first.status_code in (302, 303), first.text
+    assert replay.status_code == 400, replay.text
+    assert len(ia_service.list_accounts(org_id=UUID(_ORG_A), provider="youtube")) == 1
 
 
 # ─── Legacy adoption endpoint ───────────────────────────────────────────────
@@ -714,7 +794,7 @@ class TestAdoptLegacy:
 class TestYouTubeRedirectClientes:
     """Verify that the YouTube callback now redirects to /clientes, not /integrations."""
 
-    def test_callback_redirects_to_clientes(self, client, ia_service):
+    def test_callback_redirects_to_clientes(self, client, ia_service, oauth_states):
         from app.dependencies import get_settings
         from app.config import settings as _settings
         from app.main import app
@@ -752,10 +832,11 @@ class TestYouTubeRedirectClientes:
         prev = {k: app.dependency_overrides.get(k) for k in overrides}
         app.dependency_overrides.update(overrides)
         try:
-            state = sign_oauth_state(UUID(_ORG_A))
+            state, _ck = oauth_states.issue(_ORG_A, "youtube")
             resp = client.get(
                 "/api/integrations/accounts/youtube/oauth/callback"
                 f"?code=code&state={state}",
+                headers=_ck,
                 follow_redirects=False,
             )
         finally:
@@ -772,7 +853,7 @@ class TestYouTubeRedirectClientes:
 
 # ─── Gmail OAuth ──────────────────────────────────────────────────────────────
 class TestGmailOAuthStart:
-    def test_start_returns_auth_url_and_state(self, client):
+    def test_start_returns_auth_url_and_state(self, client, oauth_states):
         """Gmail start with FakeOAuthProvider → returns auth_url + state."""
         from app.dependencies import get_settings
         from app.config import settings as _settings
@@ -866,7 +947,7 @@ class TestGmailOAuthCallback:
             get_gmail_pkce_redis: lambda: None,
         }
 
-    def test_callback_creates_gmail_account(self, client, ia_service):
+    def test_callback_creates_gmail_account(self, client, ia_service, oauth_states):
         """Gmail callback with FakeOAuthProvider → account created with
         provider='gmail'; redirect to /clientes with account_created param.
         Gmail profile fetch fails (no real API in test) → fallback label used."""
@@ -877,10 +958,11 @@ class TestGmailOAuthCallback:
         prev = {k: app.dependency_overrides.get(k) for k in overrides}
         app.dependency_overrides.update(overrides)
         try:
-            state = sign_oauth_state(UUID(_ORG_A))
+            state, _ck = oauth_states.issue(_ORG_A, "gmail")
             resp = client.get(
                 "/api/integrations/accounts/gmail/oauth/callback"
                 f"?code=gmail-code&state={state}",
+                headers=_ck,
                 follow_redirects=False,
             )
         finally:
@@ -899,7 +981,7 @@ class TestGmailOAuthCallback:
         assert accounts[0].provider == "gmail"
         assert accounts[0].status == "validated"
 
-    def test_callback_with_client_id_links_account(self, client, ia_service):
+    def test_callback_with_client_id_links_account(self, client, ia_service, oauth_states):
         """marca_id in state is decoded and stored on the gmail account row."""
         from app.config import settings as _settings
         from app.main import app
@@ -908,10 +990,11 @@ class TestGmailOAuthCallback:
         prev = {k: app.dependency_overrides.get(k) for k in overrides}
         app.dependency_overrides.update(overrides)
         try:
-            state = sign_oauth_state(UUID(_ORG_A), _FAKE_YT_CLIENT_ID)
+            state, _ck = oauth_states.issue(_ORG_A, "gmail", _FAKE_YT_CLIENT_ID)
             resp = client.get(
                 "/api/integrations/accounts/gmail/oauth/callback"
                 f"?code=gmail-code2&state={state}",
+                headers=_ck,
                 follow_redirects=False,
             )
         finally:
@@ -942,7 +1025,7 @@ class TestGmailOAuthCallback:
 
 # ─── Google Drive OAuth ───────────────────────────────────────────────────────
 class TestDriveOAuthStart:
-    def test_start_returns_auth_url_and_state(self, client):
+    def test_start_returns_auth_url_and_state(self, client, oauth_states):
         """Drive start with FakeOAuthProvider → returns auth_url + state."""
         from app.dependencies import get_settings
         from app.config import settings as _settings
@@ -1029,7 +1112,7 @@ class TestDriveOAuthCallback:
             get_drive_pkce_redis: lambda: None,
         }
 
-    def test_callback_creates_drive_account(self, client, ia_service):
+    def test_callback_creates_drive_account(self, client, ia_service, oauth_states):
         """Drive callback with FakeOAuthProvider → account created with
         provider='google_drive'; redirect to /clientes."""
         from app.config import settings as _settings
@@ -1039,10 +1122,11 @@ class TestDriveOAuthCallback:
         prev = {k: app.dependency_overrides.get(k) for k in overrides}
         app.dependency_overrides.update(overrides)
         try:
-            state = sign_oauth_state(UUID(_ORG_A))
+            state, _ck = oauth_states.issue(_ORG_A, "google_drive")
             resp = client.get(
                 "/api/integrations/accounts/google_drive/oauth/callback"
                 f"?code=drive-code&state={state}",
+                headers=_ck,
                 follow_redirects=False,
             )
         finally:
@@ -1061,7 +1145,7 @@ class TestDriveOAuthCallback:
         assert accounts[0].provider == "google_drive"
         assert accounts[0].status == "validated"
 
-    def test_callback_with_client_id_links_account(self, client, ia_service):
+    def test_callback_with_client_id_links_account(self, client, ia_service, oauth_states):
         """marca_id in state is decoded and stored on the drive account row."""
         from app.config import settings as _settings
         from app.main import app
@@ -1070,10 +1154,11 @@ class TestDriveOAuthCallback:
         prev = {k: app.dependency_overrides.get(k) for k in overrides}
         app.dependency_overrides.update(overrides)
         try:
-            state = sign_oauth_state(UUID(_ORG_A), _FAKE_YT_CLIENT_ID)
+            state, _ck = oauth_states.issue(_ORG_A, "google_drive", _FAKE_YT_CLIENT_ID)
             resp = client.get(
                 "/api/integrations/accounts/google_drive/oauth/callback"
                 f"?code=drive-code2&state={state}",
+                headers=_ck,
                 follow_redirects=False,
             )
         finally:
@@ -1118,7 +1203,7 @@ class TestMetaOAuthStart:
             update={"meta_app_id": app_id, "meta_app_secret": app_secret}
         )
 
-    def test_start_returns_auth_url_and_state(self, client):
+    def test_start_returns_auth_url_and_state(self, client, oauth_states):
         from app.dependencies import get_settings
         from app.main import app
 
@@ -1162,8 +1247,7 @@ class TestMetaOAuthStart:
         # conversations branch does not need it (that #200 was the Messenger
         # branch). See META_IA_OAUTH_SCOPES note.
         assert "pages_messaging" not in body["auth_url"]
-        assert _ORG_A in body["state"]
-        assert verify_oauth_state_full(body["state"]) == (UUID(_ORG_A), "")  # signed; no client_id supplied
+        _assert_state_bound_to_session(oauth_states, resp, "meta")  # browser-bound; no client_id supplied
 
     def test_start_503_when_app_creds_missing(self, client):
         from app.dependencies import get_settings
@@ -1275,7 +1359,7 @@ class TestMetaOAuthCallback:
             ),
         }
 
-    def test_callback_creates_account_with_ig_label(self, client, ia_service):
+    def test_callback_creates_account_with_ig_label(self, client, ia_service, oauth_states):
         from app.config import settings as _settings
         from app.main import app
 
@@ -1283,10 +1367,11 @@ class TestMetaOAuthCallback:
         prev = {k: app.dependency_overrides.get(k) for k in overrides}
         app.dependency_overrides.update(overrides)
         try:
-            state = sign_oauth_state(UUID(_ORG_A))
+            state, _ck = oauth_states.issue(_ORG_A, "meta")
             resp = client.get(
                 "/api/integrations/accounts/meta/oauth/callback"
                 f"?code=auth-code&state={state}",
+                headers=_ck,
                 follow_redirects=False,
             )
         finally:
@@ -1308,7 +1393,7 @@ class TestMetaOAuthCallback:
         assert acct.account_label == "test_ig"
         assert acct.metadata.get("user_id") == "USER1"
 
-    def test_callback_reconnect_same_channel_is_idempotent(self, client, ia_service):
+    def test_callback_reconnect_same_channel_is_idempotent(self, client, ia_service, oauth_states):
         from app.config import settings as _settings
         from app.main import app
 
@@ -1316,11 +1401,12 @@ class TestMetaOAuthCallback:
         prev = {k: app.dependency_overrides.get(k) for k in overrides}
         app.dependency_overrides.update(overrides)
         try:
-            state = sign_oauth_state(UUID(_ORG_A))
+            state, _ck = oauth_states.issue(_ORG_A, "meta")
             for _ in range(2):
                 resp = client.get(
                     "/api/integrations/accounts/meta/oauth/callback"
                     f"?code=auth-code&state={state}",
+                    headers=_ck,
                     follow_redirects=False,
                 )
                 assert resp.status_code in (302, 303), resp.text
@@ -1334,7 +1420,7 @@ class TestMetaOAuthCallback:
         same = [a for a in accounts if a.metadata.get("channel_id") == "IG1"]
         assert len(same) == 1, f"expected 1 account for IG1, got {len(same)}"
 
-    def test_callback_with_client_id_links_account(self, client, ia_service):
+    def test_callback_with_client_id_links_account(self, client, ia_service, oauth_states):
         """State's third segment (marca_id) round-trips onto the created
         account — mirrors the YouTube marca_id round-trip."""
         from app.config import settings as _settings
@@ -1344,10 +1430,11 @@ class TestMetaOAuthCallback:
         prev = {k: app.dependency_overrides.get(k) for k in overrides}
         app.dependency_overrides.update(overrides)
         try:
-            state = sign_oauth_state(UUID(_ORG_A), _FAKE_YT_CLIENT_ID)
+            state, _ck = oauth_states.issue(_ORG_A, "meta", _FAKE_YT_CLIENT_ID)
             resp = client.get(
                 "/api/integrations/accounts/meta/oauth/callback"
                 f"?code=auth-code&state={state}",
+                headers=_ck,
                 follow_redirects=False,
             )
         finally:
@@ -1382,7 +1469,7 @@ class TestMetaOAuthCallback:
         )
         assert resp.status_code == 400
 
-    def test_callback_503_when_app_creds_missing(self, client):
+    def test_callback_503_when_app_creds_missing(self, client, oauth_states):
         from app.dependencies import get_settings
         from app.main import app
 
@@ -1392,10 +1479,11 @@ class TestMetaOAuthCallback:
         prev = app.dependency_overrides.get(get_settings)
         app.dependency_overrides[get_settings] = lambda: fake_cfg
         try:
-            state = sign_oauth_state(UUID(_ORG_A))
+            state, _ck = oauth_states.issue(_ORG_A, "meta")
             resp = client.get(
                 "/api/integrations/accounts/meta/oauth/callback"
                 f"?code=auth-code&state={state}",
+                headers=_ck,
                 follow_redirects=False,
             )
             assert resp.status_code == 503
@@ -1420,7 +1508,7 @@ class TestInstagramOAuthStart:
             update={"instagram_app_id": app_id, "instagram_app_secret": app_secret}
         )
 
-    def test_start_returns_auth_url_and_state(self, client):
+    def test_start_returns_auth_url_and_state(self, client, oauth_states):
         from app.dependencies import get_settings
         from app.main import app
 
@@ -1451,8 +1539,7 @@ class TestInstagramOAuthStart:
             "instagram_business_content_publish",
         ):
             assert scope in body["auth_url"], scope
-        assert _ORG_A in body["state"]
-        assert verify_oauth_state_full(body["state"]) == (UUID(_ORG_A), "")
+        _assert_state_bound_to_session(oauth_states, resp, "instagram")
 
     def test_start_503_when_app_creds_missing(self, client):
         from app.dependencies import get_settings
@@ -1547,17 +1634,18 @@ class TestInstagramOAuthCallback:
             ),
         }
 
-    def test_callback_creates_account_with_ig_label(self, client, ia_service):
+    def test_callback_creates_account_with_ig_label(self, client, ia_service, oauth_states):
         from app.main import app
 
         overrides = self._ig_overrides()
         prev = {k: app.dependency_overrides.get(k) for k in overrides}
         app.dependency_overrides.update(overrides)
         try:
-            state = sign_oauth_state(UUID(_ORG_A))
+            state, _ck = oauth_states.issue(_ORG_A, "instagram")
             resp = client.get(
                 "/api/integrations/accounts/instagram/oauth/callback"
                 f"?code=auth-code&state={state}",
+                headers=_ck,
                 follow_redirects=False,
             )
         finally:
@@ -1580,18 +1668,19 @@ class TestInstagramOAuthCallback:
         # The scopes Instagram actually granted (exchange `permissions`).
         assert acct.metadata.get("granted_scopes") == ["p1", "p2"]
 
-    def test_callback_reconnect_same_channel_is_idempotent(self, client, ia_service):
+    def test_callback_reconnect_same_channel_is_idempotent(self, client, ia_service, oauth_states):
         from app.main import app
 
         overrides = self._ig_overrides()
         prev = {k: app.dependency_overrides.get(k) for k in overrides}
         app.dependency_overrides.update(overrides)
         try:
-            state = sign_oauth_state(UUID(_ORG_A))
+            state, _ck = oauth_states.issue(_ORG_A, "instagram")
             for _ in range(2):
                 resp = client.get(
                     "/api/integrations/accounts/instagram/oauth/callback"
                     f"?code=auth-code&state={state}",
+                    headers=_ck,
                     follow_redirects=False,
                 )
                 assert resp.status_code in (302, 303), resp.text
@@ -1605,17 +1694,18 @@ class TestInstagramOAuthCallback:
         same = [a for a in accounts if a.metadata.get("channel_id") == "IGUSER1"]
         assert len(same) == 1, f"expected 1 account for IGUSER1, got {len(same)}"
 
-    def test_callback_with_client_id_links_account(self, client, ia_service):
+    def test_callback_with_client_id_links_account(self, client, ia_service, oauth_states):
         from app.main import app
 
         overrides = self._ig_overrides()
         prev = {k: app.dependency_overrides.get(k) for k in overrides}
         app.dependency_overrides.update(overrides)
         try:
-            state = sign_oauth_state(UUID(_ORG_A), _FAKE_YT_CLIENT_ID)
+            state, _ck = oauth_states.issue(_ORG_A, "instagram", _FAKE_YT_CLIENT_ID)
             resp = client.get(
                 "/api/integrations/accounts/instagram/oauth/callback"
                 f"?code=auth-code&state={state}",
+                headers=_ck,
                 follow_redirects=False,
             )
         finally:
@@ -1630,7 +1720,7 @@ class TestInstagramOAuthCallback:
         assert str(accounts[0].marca_id) == _FAKE_YT_CLIENT_ID
 
     def test_callback_falls_back_to_short_token_on_long_lived_failure(
-        self, client, ia_service
+        self, client, ia_service, oauth_states
     ):
         """A failed long-lived exchange never blocks account creation —
         the short-lived token is persisted instead."""
@@ -1648,10 +1738,11 @@ class TestInstagramOAuthCallback:
         prev = {k: app.dependency_overrides.get(k) for k in overrides}
         app.dependency_overrides.update(overrides)
         try:
-            state = sign_oauth_state(UUID(_ORG_A))
+            state, _ck = oauth_states.issue(_ORG_A, "instagram")
             resp = client.get(
                 "/api/integrations/accounts/instagram/oauth/callback"
                 f"?code=auth-code&state={state}",
+                headers=_ck,
                 follow_redirects=False,
             )
         finally:
@@ -1685,7 +1776,7 @@ class TestInstagramOAuthCallback:
         )
         assert resp.status_code == 400
 
-    def test_callback_503_when_app_creds_missing(self, client):
+    def test_callback_503_when_app_creds_missing(self, client, oauth_states):
         from app.dependencies import get_settings
         from app.main import app
 
@@ -1695,10 +1786,11 @@ class TestInstagramOAuthCallback:
         prev = app.dependency_overrides.get(get_settings)
         app.dependency_overrides[get_settings] = lambda: fake_cfg
         try:
-            state = sign_oauth_state(UUID(_ORG_A))
+            state, _ck = oauth_states.issue(_ORG_A, "instagram")
             resp = client.get(
                 "/api/integrations/accounts/instagram/oauth/callback"
                 f"?code=auth-code&state={state}",
+                headers=_ck,
                 follow_redirects=False,
             )
             assert resp.status_code == 503

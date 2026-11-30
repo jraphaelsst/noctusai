@@ -431,3 +431,52 @@ def _legacy_enabled_line_policy():
     register_line_policy("*", LinePolicy("enabled", True, True, True))
     yield
     clear_line_policies()
+
+
+@pytest.fixture
+def oauth_states():
+    """The seed ``FakeOAuthStateStore`` behind the ``get_oauth_state_store`` DI seam (``app.dependency_overrides``).
+
+    Every SW OAuth start issues a browser-bound, single-use state into it and every callback consumes from it.
+    ``oauth_states.issue(org, provider, marca="")`` mints a state the way ``oauth/start`` does and returns
+    ``(state, headers)`` -- ``headers`` carries THAT browser's binding cookie, so a test sends exactly what the
+    starting browser would (and a request without it is the victim's browser).
+    """
+    from noctusai_lib.security.oauth import FakeOAuthStateStore
+
+    from app.main import app
+    from app.routers._oauth_state import binding_cookie_name, get_oauth_state_store
+
+    store = FakeOAuthStateStore()
+    prev = app.dependency_overrides.get(get_oauth_state_store)
+    app.dependency_overrides[get_oauth_state_store] = lambda: store
+
+    class _States:
+        def __init__(self):
+            self.store = store
+
+        @staticmethod
+        def cookie(provider: str, nonce: str) -> dict:
+            return {"Cookie": f"{binding_cookie_name(provider)}={nonce}"}
+
+        @staticmethod
+        def nonce_from(resp, provider: str) -> str:
+            """The binding nonce an `oauth/start` response handed the browser (its Set-Cookie)."""
+            name = binding_cookie_name(provider)
+            for header in resp.headers.get_list("set-cookie"):
+                if header.startswith(f"{name}="):
+                    return header.split(";", 1)[0].split("=", 1)[1]
+            raise AssertionError(f"no {name} cookie on the start response")
+
+        def issue(self, org_id, provider: str, marca_id: str = "", user_id: str = "test-user"):
+            issued = store.issue(
+                provider=provider, org_id=str(org_id), user_id=user_id, redirect_uri="https://sw.test/cb",
+                code_verifier="", context=marca_id or "",
+            )
+            return issued.state, self.cookie(provider, issued.browser_nonce)
+
+    yield _States()
+    if prev is None:
+        app.dependency_overrides.pop(get_oauth_state_store, None)
+    else:
+        app.dependency_overrides[get_oauth_state_store] = prev
