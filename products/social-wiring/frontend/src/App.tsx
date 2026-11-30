@@ -18,7 +18,8 @@
 import { createProductApp, createProductLayout } from "@noctusai/seed";
 import type { ComponentProps } from "react";
 import { WhatsAppChatDockProvider } from "@/features/whatsapp-chat/WhatsAppChatDock";
-import infra from '@noctusai/seed/infra';
+import infra, { api } from '@noctusai/seed/infra';
+import type { FrontsMe } from '@noctusai/lib';
 import { useSocialWiringLayoutEnrichment } from "@/hooks/useLayoutEnrichment";
 import { NAV_GROUPS, NAV_FALLBACK, STANDALONE_ITEMS, STANDALONE_FALLBACK } from "@/nav/navGroups";
 import { JULIA_PAGES } from "@/nav/julia";
@@ -178,6 +179,7 @@ const BaseLayout = createProductLayout({
   ...infra.appConfig,
   NotificationBell: infra.NotificationBell,
   useLayoutEnrichment: useSocialWiringLayoutEnrichment,
+  fetchFronts: () => api.get<FrontsMe>('/api/frentes/me'),
 });
 
 // The floating WhatsApp windows (`<WhatsAppButton/>` anywhere opens one) live above every page: ONE dock, mounted here.

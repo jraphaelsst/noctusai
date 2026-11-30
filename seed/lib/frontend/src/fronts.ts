@@ -10,7 +10,6 @@
  * exactly as the nav renders today — no flash-hide.
  */
 import { useQuery } from '@tanstack/react-query';
-import { api } from '@noctusai/seed/infra';
 
 export type FrontModo = 'desligado' | 'observar' | 'aplicar';
 export type FrontNivel = 'read' | 'write';
@@ -32,13 +31,18 @@ export const frontsKeys = {
   me: () => [...frontsKeys.all, 'me'] as const,
 };
 
-/** `enabled=false` for products with no `frente`-tagged nav (never calls an endpoint they lack). */
-export function useFronts(enabled = true) {
+/** Fetcher for `GET /api/frentes/me`, injected by the product (lib stays infra-free, like usePageStatus). */
+export type FetchFronts = () => Promise<FrontsMe>;
+
+const NO_FETCH: FetchFronts = () => Promise.reject(new Error('useFronts: no fetcher'));
+
+/** No fetcher, or `enabled=false` (no `frente`-tagged nav) ⇒ never calls an endpoint the product lacks. */
+export function useFronts(fetchFronts?: FetchFronts, enabled = true) {
   const query = useQuery<FrontsMe>({
     queryKey: frontsKeys.me(),
-    queryFn: () => api.get<FrontsMe>('/api/frentes/me'),
+    queryFn: fetchFronts ?? NO_FETCH,
     staleTime: 5 * 60 * 1000,
-    enabled,
+    enabled: enabled && !!fetchFronts,
   });
   return {
     fronts: query.data,
