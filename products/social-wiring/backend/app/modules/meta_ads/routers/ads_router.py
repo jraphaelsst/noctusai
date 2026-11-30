@@ -780,11 +780,19 @@ def list_campaigns(
 def list_children(
     object_id: str,
     level: Literal["adset", "ad"] = Query(...),
+    status_filter: Literal[
+        "ativo", "pausado", "em_analise", "com_problema", "encerrado", "outro", "todos"
+    ] = Query("todos", alias="status"),
     org_and_adapter: tuple[UUID, MetaAdapter] = Depends(_resolve_ads_adapter),
 ):
     """LIVE drill-down (never the snapshot table — the hierarchy is not
     time-series data): ``list_ad_sets``/``list_ads`` filtered
-    server-side by the parent id."""
+    server-side by the parent id. ``status`` (a
+    ``controle_campanhas.STATUS_GRUPOS`` key) filters the children by
+    their OWN ``effective_status`` — the campaign filter alone let an
+    "Ativa" campaign list its paused ads."""
+    from app.modules.meta_ads.services.controle_campanhas import grupo_status
+
     _org_id, adapter = org_and_adapter
     ad_account_id = _require_ad_account_id()
     try:
@@ -800,6 +808,8 @@ def list_children(
             object_id, level, exc,
         )
         return handle_meta_graph_error(exc)
+    if status_filter != "todos":
+        data = [d for d in data if grupo_status(d.effective_status) == status_filter]
     return AdsObjectsListOut(data=data)
 
 
@@ -987,6 +997,155 @@ def export_report(
         content=export.to_csv(report),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{stamp}.csv"'},
+    )
+
+
+# ─── GET /controle · GET /controle/planilha (campaign-control sheet) ──────
+class ControleAlteracaoOut(BaseModel):
+    quando: str
+    o_que: str
+    nivel: str | None = None
+    de: str | None = None
+    para: str | None = None
+    quem: str | None = None
+
+
+class ControleCampanhaOut(BaseModel):
+    object_id: str
+    nome: str
+    status: str
+    orcamento_diario_cents: int | None = None
+    orcamento_fonte: str | None = None
+    orcamento_total_cents: int | None = None
+    gasto_cents: int
+    leads: float
+    custo_por_lead_cents: int | None = None
+    anuncios_no_filtro: int
+    anuncios_total: int
+    imoveis: list[str]
+    alteracoes: list[ControleAlteracaoOut]
+
+
+class ControleImovelOut(BaseModel):
+    codigo: str
+    titulo: str
+    campanha_id: str
+    campanha_nome: str
+    status_campanha: str
+    status_anuncio: str
+    anuncios_no_filtro: int
+    anuncios_total: int
+    primeiro_gasto: str | None = None
+
+
+class ControleOut(BaseModel):
+    since: str
+    until: str
+    gerado_em: str
+    status_campanha: str
+    status_anuncio: str
+    sincronizado_em: str | None = None
+    campanhas: list[ControleCampanhaOut]
+    imoveis: list[ControleImovelOut]
+    lacunas: list[str]
+
+
+_StatusFiltro = Literal[
+    "ativo", "pausado", "em_analise", "com_problema", "encerrado", "outro", "todos"
+]
+
+
+def _montar_controle(
+    org_id: UUID, *, since: date, until: date, status_campanha: str,
+    status_anuncio: str, busca: str | None,
+):
+    from app.modules.meta_ads.services import controle_campanhas as cc
+
+    if until < since:
+        raise HTTPException(status_code=400, detail="until deve ser >= since")
+    return cc.montar_controle(
+        get_admin_client(), org_id, since=since, until=until,
+        status_campanha=status_campanha, status_anuncio=status_anuncio, busca=busca,
+    )
+
+
+@router.get("/controle", response_model=ControleOut)
+def get_controle(
+    since: date = Query(...),
+    until: date = Query(...),
+    status_campanha: _StatusFiltro = Query("ativo"),
+    status_anuncio: _StatusFiltro = Query("ativo"),
+    busca: str | None = Query(default=None, max_length=120),
+    auth: tuple = Depends(get_current_user_org),
+):
+    """Which campaigns run and which imóveis they carry — filtered
+    SERVER-SIDE at both levels (campaign status AND ad status). DB-only."""
+    _user, _token, raw_org = auth
+    ctrl = _montar_controle(
+        coerce_org_uuid(raw_org), since=since, until=until,
+        status_campanha=status_campanha, status_anuncio=status_anuncio, busca=busca,
+    )
+    return ControleOut(
+        since=ctrl.since, until=ctrl.until, gerado_em=ctrl.gerado_em,
+        status_campanha=ctrl.status_campanha, status_anuncio=ctrl.status_anuncio,
+        sincronizado_em=ctrl.sincronizado_em, lacunas=ctrl.lacunas,
+        campanhas=[
+            ControleCampanhaOut(
+                object_id=c.object_id, nome=c.nome, status=c.status,
+                orcamento_diario_cents=c.orcamento_diario_cents,
+                orcamento_fonte=c.orcamento_fonte,
+                orcamento_total_cents=c.orcamento_total_cents,
+                gasto_cents=c.gasto_cents, leads=c.leads,
+                custo_por_lead_cents=c.custo_por_lead_cents,
+                anuncios_no_filtro=c.anuncios_no_filtro, anuncios_total=c.anuncios_total,
+                imoveis=c.imoveis,
+                alteracoes=[ControleAlteracaoOut(**vars(a)) for a in c.alteracoes],
+            )
+            for c in ctrl.campanhas
+        ],
+        imoveis=[
+            ControleImovelOut(
+                codigo=i.codigo, titulo=i.titulo, campanha_id=i.campanha_id,
+                campanha_nome=i.campanha_nome, status_campanha=i.status_campanha,
+                status_anuncio=i.status_anuncio, anuncios_no_filtro=i.anuncios_no_filtro,
+                anuncios_total=i.anuncios_total, primeiro_gasto=i.primeiro_gasto,
+            )
+            for i in ctrl.imoveis
+        ],
+    )
+
+
+@router.get("/controle/planilha")
+def download_controle(
+    since: date = Query(...),
+    until: date = Query(...),
+    status_campanha: _StatusFiltro = Query("ativo"),
+    status_anuncio: _StatusFiltro = Query("ativo"),
+    busca: str | None = Query(default=None, max_length=120),
+    formato: Literal["xlsx", "csv"] = Query("xlsx"),
+    auth: tuple = Depends(get_current_user_org),
+):
+    """The same sheet as a download — the "Baixar planilha" / "Gerar
+    relatório" button. xlsx by default, CSV (``;``, UTF-8 BOM) as fallback."""
+    from fastapi import Response
+
+    from app.modules.meta_ads.services import controle_campanhas as cc
+
+    _user, _token, raw_org = auth
+    ctrl = _montar_controle(
+        coerce_org_uuid(raw_org), since=since, until=until,
+        status_campanha=status_campanha, status_anuncio=status_anuncio, busca=busca,
+    )
+    stamp = f"controle-campanhas_{since.isoformat()}_{until.isoformat()}"
+    if formato == "csv":
+        return Response(
+            content=cc.para_csv(ctrl), media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{stamp}.csv"'},
+        )
+    return Response(
+        content=cc.para_xlsx(ctrl),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{stamp}.xlsx"'},
     )
 
 
