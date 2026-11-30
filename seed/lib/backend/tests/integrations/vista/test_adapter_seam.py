@@ -49,6 +49,11 @@ def test_protocol_declares_the_expected_surface():
         "list_changed_since",
         "atualizar_imovel",  # 2026-11-04: PUT /imoveis/detalhes (owner: Julia may edit Vista)
         "pode_atualizar_imovel",
+        # 2026-11-30: the outbox Vista handler's writes (one-agentic-ops S3)
+        "enviar_lead",
+        "cadastrar_fotos_imovel",
+        "atualizar_cliente",
+        "buscar_clientes",
     }
 
 

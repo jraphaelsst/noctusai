@@ -110,12 +110,12 @@ async def test_real_fotos_reads_posts_then_notes_and_surfaces_a_failed_note():
 
     def answer(req: httpx.Request) -> httpx.Response:
         if req.method == "GET":
-            return httpx.Response(200, json={"Codigo": "CA1", "ObsVenda": ""})
+            return httpx.Response(200, json={"Codigo": "CA2830", "ObsVenda": ""})
         if req.url.path == "/imoveis/fotos":
             return httpx.Response(207, json={"Fotos": {"f1": {"CodigoFoto": "9"}, "f2": ["Erro ao resgatar imagem"]}})
         return httpx.Response(200, json={"status": 200})
 
-    r = await _real(answer, seen).cadastrar_fotos_imovel("CA1", {"f1": "https://i/1.jpg", "f2": "https://i/2.jpg"}, **UPD)
+    r = await _real(answer, seen).cadastrar_fotos_imovel("CA2830", {"f1": "https://i/1.jpg", "f2": "https://i/2.jpg"}, **UPD)
     assert set(r.ok) == {"f1"} and set(r.falhas) == {"f2"} and r.nota and r.nota_erro is None
     assert [(q.method, q.url.path) for q in seen][:2] == [("GET", "/imoveis/detalhes"), ("POST", "/imoveis/fotos")]
     assert seen[-1].method == "PUT" and "ObsVenda" in _cadastro(seen[-1])["fields"]
@@ -125,7 +125,7 @@ async def test_real_fotos_reads_posts_then_notes_and_surfaces_a_failed_note():
             return httpx.Response(500, text="boom")
         return answer(req)
 
-    r2 = await _real(note_fails, []).cadastrar_fotos_imovel("CA1", {"f1": "https://i/1.jpg"}, **UPD)
+    r2 = await _real(note_fails, []).cadastrar_fotos_imovel("CA2830", {"f1": "https://i/1.jpg"}, **UPD)
     assert r2.ok and r2.nota is None and r2.nota_erro.startswith("VistaUpstreamError")
 
 
