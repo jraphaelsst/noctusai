@@ -140,9 +140,9 @@ def test_rsvp_by_non_guest_is_403(ctx):
 
 
 # ── Google connections ───────────────────────────────────────────────────────
-def test_connect_org_needs_admin_and_user_connect_signs_his_own_marca(ctx, monkeypatch):
+def test_connect_org_needs_admin_and_user_connect_binds_his_own_marca_to_this_browser(ctx, oauth_states, monkeypatch):
     from app.config import settings
-    from app.routers._oauth_state import verify_oauth_state_full
+    from app.routers.calendar_router import OAUTH_PROVIDER
 
     monkeypatch.setattr(settings, "google_oauth_client_id", "cid", raising=False)  # self-patch-ok: ambient config, not our logic
     monkeypatch.setattr(settings, "google_oauth_client_secret", "sec", raising=False)  # self-patch-ok: ambient config
@@ -150,7 +150,11 @@ def test_connect_org_needs_admin_and_user_connect_signs_his_own_marca(ctx, monke
     r = ctx.http.post("/api/agenda/google/conectar", json={"escopo": "usuario"})
     assert r.status_code == 200
     state = parse_qs(urlparse(r.json()["auth_url"]).query)["state"][0]
-    assert verify_oauth_state_full(state) == (uuid.UUID(ORG), f"agenda.usuario.{JOAO}")
+    nonce = oauth_states.nonce_from(r, OAUTH_PROVIDER)
+    # the starting browser redeems it once, with the marca it was issued for (a wrong browser burns it: seed tests)
+    rec = oauth_states.store.consume(state, provider=OAUTH_PROVIDER, binding=nonce)
+    assert (rec.org_id, rec.context, rec.user_id) == (ORG, f"agenda.usuario.{JOAO}", JOAO)
+    assert oauth_states.store.consume(state, provider=OAUTH_PROVIDER, binding=nonce) is None
 
 
 def test_callback_handoff_stores_per_user_credential_and_connection(ctx):

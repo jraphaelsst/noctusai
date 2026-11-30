@@ -28,13 +28,13 @@ SECURITY (``sw-meta-org-auth-wiring``): every endpoint here that used to
 resolve its org from an unauthenticated ``?org_id=`` query param (with a
 ``local_dev_org_id`` fallback on ANY backend) now takes
 ``Depends(get_current_user_org)`` and derives the org from the session —
-closing a cross-tenant IDOR. ``oauth/start`` signs the ``state`` token
-(:func:`app.routers._oauth_state.sign_oauth_state`) so the org bound to
-the resulting credential can't be forged via a crafted ``state`` on the
-callback redirect; the callback stays unauthenticated (Google's redirect
-carries no session cookie) but VERIFIES the signature
-(:func:`app.routers._oauth_state.verify_oauth_state`) before trusting
-the decoded org_id.
+closing a cross-tenant IDOR. ``oauth/start`` issues a browser-bound,
+single-use ``state`` (:func:`app.routers._oauth_state.issue_oauth_state`,
+the seed ``OAuthStateStore``) and sets the browser's nonce cookie; the
+callback stays unauthenticated (Google's redirect carries no session
+header) but CONSUMES the state with that cookie
+(:func:`app.routers._oauth_state.consume_state`) before trusting the
+org it was issued for -- another browser, a replay or a forged state is a 400.
 """
 from __future__ import annotations
 
@@ -42,13 +42,21 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
 from app.config import settings
 from app.dependencies import coerce_org_uuid, get_admin_client, get_current_user_org
-from app.routers._oauth_state import sign_oauth_state, verify_oauth_state_full
+from noctusai_lib.security.oauth import OAuthStateStore
+
+from app.routers._oauth_state import (
+    bind_browser,
+    binding_from,
+    consume_state,
+    get_oauth_state_store,
+    issue_oauth_state,
+)
 from app.services.calendar import (
     CALENDAR_PROVIDER,
     FakeCalendarAdapter,
@@ -62,6 +70,9 @@ from app.services.credential_vault import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/calendar", tags=["calendar"])
+
+#: The `provider` key of the org-level Calendar flow in the OAuth state store (and its browser cookie).
+OAUTH_PROVIDER = "google_calendar"
 
 
 # ─── Response shapes ───────────────────────────────────────────────────
@@ -179,8 +190,10 @@ def calendar_status(auth: tuple = Depends(get_current_user_org)) -> CalendarStat
 # ─── OAuth start ───────────────────────────────────────────────────────
 @router.get("/oauth/start", response_model=CalendarOAuthStartResponse)
 def calendar_oauth_start(
+    response: Response,
     redirect_to_consent: bool = Query(default=True),
     auth: tuple = Depends(get_current_user_org),
+    states: OAuthStateStore = Depends(get_oauth_state_store),
 ) -> Any:
     """Begin the Google OAuth consent flow.
 
@@ -190,12 +203,10 @@ def calendar_oauth_start(
     - A JSON payload with ``auth_url`` (when ``redirect_to_consent=false``)
       so the frontend can render its own "Connect Calendar" button.
 
-    ``state`` is an HMAC-signed ``<org_id>:<nonce>:<hmac>`` token
-    (:func:`app.routers._oauth_state.sign_oauth_state`), bound to the
-    CALLER's authenticated org (``Depends(get_current_user_org)``) —
-    never an attacker-suppliable value. The callback verifies the
-    signature (:func:`app.routers._oauth_state.verify_oauth_state`)
-    before binding the new credential to the decoded tenant.
+    ``state`` is an opaque single-use token issued for the CALLER's
+    authenticated org (``Depends(get_current_user_org)``) and bound to this
+    browser's HttpOnly nonce cookie (set on whichever response is returned).
+    The callback consumes it with that cookie before binding the credential.
     """
     if not settings.google_oauth_client_id or not settings.google_oauth_client_secret:
         raise HTTPException(
@@ -203,13 +214,20 @@ def calendar_oauth_start(
             detail="GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET not configured.",
         )
 
-    _, _token, raw_org = auth
+    user, _token, raw_org = auth
     resolved_org = coerce_org_uuid(raw_org)
-    state = sign_oauth_state(resolved_org)
+    # Browser-bound single-use state (seed OAuthStateStore): the callback refuses any other browser.
+    issued = issue_oauth_state(
+        states, provider=OAUTH_PROVIDER, org_id=resolved_org, user_id=str(user.id),
+        redirect_uri=settings.google_oauth_redirect_uri,
+    )
+    state = issued.state
     auth_url, scopes, scope_source = build_consent_url(state)
 
     if redirect_to_consent:
-        return RedirectResponse(auth_url, status_code=status.HTTP_302_FOUND)
+        # a returned Response object does not inherit the injected `response`'s headers: bind THIS one
+        return bind_browser(RedirectResponse(auth_url, status_code=status.HTTP_302_FOUND), OAUTH_PROVIDER, issued)
+    bind_browser(response, OAUTH_PROVIDER, issued)
     return CalendarOAuthStartResponse(
         auth_url=auth_url,
         state=state,
@@ -221,9 +239,11 @@ def calendar_oauth_start(
 # ─── OAuth callback ────────────────────────────────────────────────────
 @router.get("/oauth/callback")
 def calendar_oauth_callback(
+    request: Request,
     code: str | None = Query(default=None),
     state: str | None = Query(default=None),
     error: str | None = Query(default=None),
+    states: OAuthStateStore = Depends(get_oauth_state_store),
 ):
     """Google's redirect target. Exchanges ``code`` → bundle, fetches
     the consenting user's email, persists encrypted via
@@ -241,12 +261,12 @@ def calendar_oauth_callback(
             detail="OAuth callback missing code or state.",
         )
 
-    # Google's redirect carries no session cookie — this endpoint can't
-    # take Depends(get_current_user_org). The signed state IS the trust
-    # anchor: verify_oauth_state raises 400 on a malformed OR tampered
-    # token, so a forged/hand-crafted state can never bind a credential
-    # to an org the flow wasn't started for.
-    org_id, marca = verify_oauth_state_full(state)
+    # Google's redirect carries no session header — this endpoint can't
+    # take Depends(get_current_user_org). The state store IS the trust
+    # anchor: consume_state raises 400 unless the state was issued TO THIS
+    # BROWSER (nonce cookie) and is used once, so a forged, replayed or
+    # hand-delivered state can never bind a credential to an org.
+    org_id, marca = consume_state(states, state, provider=OAUTH_PROVIDER, binding=binding_from(request, OAUTH_PROVIDER))
 
     store = _build_store()
 

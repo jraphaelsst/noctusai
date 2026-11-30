@@ -270,7 +270,7 @@ class TestClassAStatusEndpointsAuthBoundary:
 # ─── Class D — OAuth start / signed state ───────────────────────────────
 class TestOAuthStartAuthBoundary:
     @pytest.fixture
-    def client(self, monkeypatch):
+    def client(self, monkeypatch, oauth_states):
         # self-patch-ok (x5): OAuth app config so oauth_start doesn't 503 on
         # missing config — these values are unrelated to the auth boundary
         # under test (the 401/session gate), they just let the endpoint run
@@ -308,10 +308,11 @@ class TestOAuthStartAuthBoundary:
     @pytest.mark.parametrize(
         "path", ["/api/calendar/oauth/start"]
     )
-    def test_state_org_segment_is_always_the_session_org(self, client, path):
+    def test_state_org_segment_is_always_the_session_org(self, client, oauth_states, path):
         """An ``?org_id=<org B>`` query attempt to steer the minted
-        ``state`` toward a different org is fully ignored — the org
-        segment always decodes to the AUTHENTICATED session's org."""
+        ``state`` toward a different org is fully ignored — the state is
+        bound server-side to the AUTHENTICATED session's org (and to the
+        browser that received the nonce cookie)."""
         resp = client.get(
             f"{path}?redirect_to_consent=false&org_id={_ORG_B}",
             headers=_auth_header(),
@@ -320,9 +321,10 @@ class TestOAuthStartAuthBoundary:
             pytest.skip("provider credentials not resolvable in this test env")
         assert resp.status_code == 200, resp.text
         state = resp.json()["state"]
-        org_part = state.split(":", 1)[0]
-        assert org_part == _ORG_A
-        assert org_part != _ORG_B
+        assert _ORG_A not in state and _ORG_B not in state  # opaque
+        nonce = oauth_states.nonce_from(resp, "google_calendar")
+        record = oauth_states.store.consume(state, provider="google_calendar", binding=nonce)
+        assert record is not None and record.org_id == _ORG_A
 
     # The `test_tampered_state_fails_callback_verification` case that used
     # to live here tested the org-level `/api/meta/oauth/callback`, which

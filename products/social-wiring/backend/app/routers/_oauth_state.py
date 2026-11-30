@@ -1,93 +1,136 @@
-"""HMAC-signed OAuth ``state`` token — tamper-evident org binding.
+"""Browser-bound, single-use OAuth ``state`` for every SW consent flow -- the seed ``OAuthStateStore``, consumed.
 
-Security context (``sw-meta-org-auth-wiring``): the Meta / Google Calendar
-OAuth ``state`` parameter round-trips through a THIRD-PARTY redirect
-(Facebook / Google) with no session cookie attached on the way back — the
-callback can't take ``Depends(get_current_user_org)``. Before this module,
-``state`` was an UNSIGNED ``{org_id}:{nonce}`` pair the callback trusted
-verbatim: an attacker could mint their own ``state=<victim-org>:<nonce>``,
-start their own consent flow, then trick the victim (or a bot) into
-completing the redirect — landing the attacker's OAuth credential under
-the victim's org (a confused-deputy write / login-CSRF, the same class of
-vulnerability the account-lookup IDOR this branch closes elsewhere).
+Security context
+----------------
+The OAuth ``state`` round-trips through a THIRD-PARTY redirect (Google / Facebook / Instagram) with no session
+header on the way back, so a callback cannot take ``Depends(get_current_user_org)``. Until 2026-11-30 the state was
+an HMAC-signed ``{org}:{nonce}[:{marca}]:{hmac}`` token. A signature only proves "this server issued it": whoever
+started a flow could hand the consent URL to a victim and the callback stored the VICTIM's grant under the
+attacker's org (login-CSRF / account linking), and the same state could be replayed while Google's code was valid.
 
-:func:`sign_oauth_state` binds the state to the org resolved from the
-AUTHENTICATED session that started the flow (``oauth/start``, gated on
-``Depends(get_current_user_org)``) plus a random nonce, and appends an
-HMAC-SHA256 tag keyed on ``settings.jwt_secret`` — the same signing key
-``app/modules/email_marketing/routers/unsubscribe.py`` already uses for
-its own HMAC-signed link tokens (N=2 recurrence of "sign a short-lived
-token with the product's JWT secret"). :func:`verify_oauth_state`
-re-derives the tag and rejects on any mismatch via ``hmac.compare_digest``
-(constant-time) BEFORE the callback does anything with the decoded
-org_id — verify-then-use, never use-then-verify.
+What this module does instead (``noctusai_lib.security.oauth.state_store``, table ``social_wiring.oauth_states``,
+migration ``oauth_states``):
 
-Uses the seed's ``noctusai_lib.security.webhook_signatures.compute_hmac_sha256_hex``
-primitive rather than hand-rolling ``hmac.new(...).hexdigest()`` a third
-time in this product.
+* :func:`issue_oauth_state` (at ``oauth/start``, behind the authenticated session) mints an opaque 256-bit state
+  bound server-side to (provider, org, user, redirect URI, optional marca) and a random browser nonce, and
+  :func:`bind_browser` puts that nonce in a host-only ``__Host-`` HttpOnly, Secure, SameSite=Lax cookie on the
+  STARTING browser's response (Lax: the provider's redirect back is a top-level GET, so the cookie travels).
+* :func:`consume_state` (at the callback) returns ``(org_id, marca)`` ONCE, only when the request carries that
+  browser's cookie (``binding=``); a missing / foreign cookie, an unknown / replayed / expired state or one issued
+  for another provider is a strict ``400`` -- and a refused attempt burns the state (the seed's atomic
+  ``DELETE ... RETURNING``). The org is NEVER read from the URL.
+
+One cookie name per provider, so connecting two providers in parallel in one browser does not cross the flows.
 """
 from __future__ import annotations
 
-import hmac
-import secrets
+from typing import Optional
 from uuid import UUID
 
-from fastapi import HTTPException, status
-from noctusai_lib.security.webhook_signatures import compute_hmac_sha256_hex
+from fastapi import Depends, HTTPException, Request, Response, status
+from noctusai_lib.security.oauth import IssuedState, OAuthStateStore, make_oauth_state_store
+from noctusai_lib.security.oauth.state_store import DEFAULT_TTL_SECONDS
 
-from app.config import settings
+from app.config import SocialWiringSettings
+from app.dependencies import get_admin_client, get_settings
 
-__all__ = ["sign_oauth_state", "verify_oauth_state", "verify_oauth_state_full"]
+__all__ = [
+    "COOKIE_MAX_AGE",
+    "binding_cookie_name",
+    "binding_from",
+    "bind_browser",
+    "clear_browser_binding",
+    "consume_state",
+    "get_oauth_state_store",
+    "issue_oauth_state",
+]
+
+COOKIE_MAX_AGE = DEFAULT_TTL_SECONDS
+_TABLE = "oauth_states"
 
 
-def sign_oauth_state(org_id: UUID, marca_id: str = "") -> str:
-    """Build a tamper-evident OAuth ``state`` token.
+def binding_cookie_name(provider: str) -> str:
+    """``__Host-`` prefix: the browser only accepts it Secure, Path=/ and host-only (no ``Domain``)."""
+    return f"__Host-sw_oauth_{provider}"
 
-    Without ``marca_id``: ``{org_id}:{nonce}:{hmac}`` (the calendar / org-level shape). With it (the
-    multi-account flows carry the client the new account links to through the redirect):
-    ``{org_id}:{nonce}:{marca_id}:{hmac}`` -- the marca is INSIDE the signed payload, so it can't be swapped.
 
-    ``org_id`` MUST be the org resolved from the caller's authenticated
-    session -- never a caller-supplied value -- or the signature just
-    certifies an attacker-chosen org.
+def get_oauth_state_store(cfg: SocialWiringSettings = Depends(get_settings)) -> OAuthStateStore:
+    """FastAPI DI seam (tests override it with the seed ``FakeOAuthStateStore``).
+
+    Real store over the service-role admin client + the product Fernet key (``ENCRYPTION_KEY``, the same key the
+    credential vault uses). No key => 503, never a silent in-memory fallback: a per-process store would refuse every
+    callback that lands on another worker and lose all flows on restart.
     """
-    nonce = secrets.token_urlsafe(16)
-    payload = f"{org_id}:{nonce}:{marca_id}" if marca_id else f"{org_id}:{nonce}"
-    sig = compute_hmac_sha256_hex(payload.encode("utf-8"), settings.jwt_secret)
-    return f"{payload}:{sig}"
+    from app.services.credential_vault import EncryptionNotConfigured, require_fernet
+
+    key = cfg.encryption_key
+    try:
+        require_fernet(key)
+    except EncryptionNotConfigured as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="ENCRYPTION_KEY not configured: OAuth flows are unavailable.",
+        ) from exc
+    return make_oauth_state_store(client=get_admin_client(), fernet_key=key.encode("utf-8"), table=_TABLE)
 
 
-def verify_oauth_state_full(state: str) -> tuple[UUID, str]:
-    """Verify + decode a state token -> ``(org_id, marca_id_or_empty)``.
+def issue_oauth_state(
+    store: OAuthStateStore,
+    *,
+    provider: str,
+    org_id: UUID,
+    user_id: str,
+    redirect_uri: str,
+    marca_id: str = "",
+    code_verifier: str = "",
+) -> IssuedState:
+    """Mint the state for a flow the AUTHENTICATED caller starts. ``org_id`` MUST come from the session, never the
+    request. A newer start by the same user for the same provider supersedes the older one (seed behaviour)."""
+    return store.issue(
+        provider=provider,
+        org_id=str(org_id),
+        user_id=str(user_id),
+        redirect_uri=redirect_uri,
+        code_verifier=code_verifier,
+        context=marca_id or "",
+    )
 
-    Raises ``400`` on malformed shape OR signature mismatch -- never returns an
-    org_id that wasn't verified. Constant-time compare (``hmac.compare_digest``)
-    so a timing side-channel can't help an attacker forge the tag. Accepts the
-    3-part (no marca) and 4-part (with marca) shapes of :func:`sign_oauth_state`.
+
+def bind_browser(response: Response, provider: str, issued: IssuedState) -> Response:
+    """Hand the flow's nonce to the starting browser (the only thing that can complete it)."""
+    response.set_cookie(
+        binding_cookie_name(provider), issued.browser_nonce, max_age=COOKIE_MAX_AGE,
+        path="/", secure=True, httponly=True, samesite="lax",
+    )
+    return response
+
+
+def clear_browser_binding(response: Response, provider: str) -> Response:
+    response.delete_cookie(binding_cookie_name(provider), path="/", secure=True, httponly=True, samesite="lax")
+    return response
+
+
+def binding_from(request: Request, provider: str) -> Optional[str]:
+    return request.cookies.get(binding_cookie_name(provider))
+
+
+def consume_state(
+    store: OAuthStateStore, state: Optional[str], *, provider: str, binding: Optional[str],
+) -> tuple[UUID, str]:
+    """``(org_id, marca_id_or_empty)`` of a state this server issued TO THIS BROWSER for ``provider`` -- once.
+
+    Anything else is a strict 400 (forged, replayed, expired, another provider, no / another browser's cookie).
     """
-    parts = state.split(":")
-    if len(parts) not in (3, 4):
+    record = store.consume(state, provider=provider, binding=binding) if state else None
+    if record is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="OAuth state token malformed.",
-        )
-    sig = parts[-1]
-    payload = ":".join(parts[:-1])
-    expected = compute_hmac_sha256_hex(payload.encode("utf-8"), settings.jwt_secret)
-    if not sig or not hmac.compare_digest(expected, sig):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="OAuth state token failed signature verification.",
+            detail="OAuth state invalid, expired, already used or started in another browser.",
         )
     try:
-        return UUID(parts[0]), (parts[2] if len(parts) == 4 else "")
-    except ValueError as exc:
+        return UUID(record.org_id), record.context
+    except ValueError as exc:  # the store only ever holds the session org we wrote; a non-UUID is corruption
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="OAuth state token does not encode a valid org_id.",
+            detail="OAuth state does not encode a valid org_id.",
         ) from exc
-
-
-def verify_oauth_state(state: str) -> UUID:
-    """Verify + decode a state token to its org (``verify_oauth_state_full`` minus the marca)."""
-    return verify_oauth_state_full(state)[0]

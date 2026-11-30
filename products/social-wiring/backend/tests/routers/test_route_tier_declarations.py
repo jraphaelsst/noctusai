@@ -44,7 +44,7 @@ def test_formerly_anonymous_routes_require_a_session(client, method, path):
     assert client.request(method, path).status_code == 401
 
 
-def test_youtube_settings_callback_refuses_an_unsigned_state(client):
+def test_youtube_settings_callback_refuses_an_unsigned_state(client, oauth_states):
     """``/api/youtube/oauth/callback`` took the org straight from ``state`` -- a forged state is a 400 now."""
     resp = client.get(
         "/api/youtube/oauth/callback?code=c&state=00000000-0000-4000-8000-0000000000bb:nonce",

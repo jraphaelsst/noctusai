@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any, Callable, Optional
 
-from fastapi import Depends, HTTPException, Query, Request, status
+from fastapi import Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from noctusai_lib.api.access_tiers import make_router
 
@@ -29,6 +29,7 @@ from app.modules.agenda.google_sync import GoogleSync
 from app.modules.agenda.recorrencia import iso, parse_dt
 from app.modules.agenda.repo import ConflitoVersao, NaoEncontrado
 from app.modules.agenda.service import AgendaErro, AgendaService
+from app.routers._oauth_state import bind_browser, get_oauth_state_store, issue_oauth_state
 
 router = make_router(tier="org", guard=get_current_user_org, prefix="/api/agenda", tags=["agenda"])
 
@@ -235,11 +236,10 @@ def reordenar_tarefa(tarefa_id: str, body: s.Reordenar, auth: tuple = Depends(ge
 
 # ── Google connections (literal paths BEFORE {id}) ───────────────────────────
 @router.post("/google/conectar")
-def conectar_google(body: s.Conectar, request: Request, auth: tuple = Depends(get_current_user_org),
-                    eh_admin: Callable = Depends(get_admin_check)):
+def conectar_google(body: s.Conectar, request: Request, response: Response, auth: tuple = Depends(get_current_user_org),
+                    eh_admin: Callable = Depends(get_admin_check), states: Any = Depends(get_oauth_state_store)):
     from app.config import settings
-    from app.routers._oauth_state import sign_oauth_state
-    from app.routers.calendar_router import build_consent_url
+    from app.routers.calendar_router import OAUTH_PROVIDER, build_consent_url
 
     if body.escopo == "org" and not eh_admin(auth, request):
         raise HTTPException(status_code=403, detail="somente um administrador conecta a conta Google da organização")
@@ -247,7 +247,14 @@ def conectar_google(body: s.Conectar, request: Request, auth: tuple = Depends(ge
         raise HTTPException(status_code=503, detail="GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET não configurados.")
     ator = ator_de(auth)
     marca = marca_de(body.escopo, ator.user_id if body.escopo == "usuario" else None)
-    url, scopes, _fonte = build_consent_url(sign_oauth_state(coerce_org_uuid(auth[2]), marca_id=marca))
+    # Browser-bound single-use state (the same flow as /api/calendar/oauth/start): the marca rides in the stored
+    # context, and the shared callback consumes it only with this browser's nonce cookie.
+    issued = issue_oauth_state(
+        states, provider=OAUTH_PROVIDER, org_id=coerce_org_uuid(auth[2]), user_id=str(ator.user_id),
+        redirect_uri=settings.google_oauth_redirect_uri, marca_id=marca,
+    )
+    bind_browser(response, OAUTH_PROVIDER, issued)
+    url, scopes, _fonte = build_consent_url(issued.state)
     return {"auth_url": url, "escopos": scopes}
 
 

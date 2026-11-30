@@ -11,6 +11,9 @@ so a product that wants PKCE + a replay-proof state needs a server-side record. 
   `browser_nonce` the caller hands to the BROWSER that started the flow (a host-only HttpOnly cookie). Only SHA-256s
   are stored (state, nonce); the verifier is Fernet-encrypted. Issuing also deletes the user's earlier unconsumed
   rows for the same (provider, org, user): one flow in flight per user.
+* `issue(..., context=)` carries an optional opaque string the flow needs back at the callback (e.g. which client
+  record the new grant links to). It stays server-side, so the browser can neither read nor swap it; a store whose
+  table predates the `context` column keeps working as long as no caller passes one.
 * `consume(state, provider=, binding=)` -> the record, ONCE. A second call, an unknown state, another provider, an
   expired one, or a `binding` that is missing / is not the nonce of that state all return `None` (the caller answers
   400). The binding is what stops login-CSRF / account-linking: without it, anyone who started a flow could hand the
@@ -28,6 +31,7 @@ Expected table (the consumer owns the migration)::
       user_id text not null,
       redirect_uri text not null,
       encrypted_code_verifier text not null,  -- Fernet(verifier)
+      context text not null default '',       -- optional opaque flow context (e.g. the record the grant links to)
       expires_at timestamptz not null,
       created_at timestamptz not null default now()
     );
@@ -56,6 +60,7 @@ class OAuthStateRecord:
     user_id: str
     redirect_uri: str
     code_verifier: str
+    context: str = ""
 
 
 class IssuedState(NamedTuple):
@@ -66,7 +71,7 @@ class IssuedState(NamedTuple):
 class OAuthStateStore(Protocol):
     def issue(
         self, *, provider: str, org_id: str, user_id: str, redirect_uri: str, code_verifier: str,
-        ttl_seconds: int = DEFAULT_TTL_SECONDS,
+        ttl_seconds: int = DEFAULT_TTL_SECONDS, context: str = "",
     ) -> IssuedState: ...
 
     def consume(self, state: str, *, provider: str, binding: Optional[str]) -> Optional[OAuthStateRecord]: ...
@@ -96,12 +101,13 @@ class FakeOAuthStateStore:
         self._now = now
         self._rows: dict[str, tuple[OAuthStateRecord, datetime, str]] = {}
 
-    def issue(self, *, provider, org_id, user_id, redirect_uri, code_verifier, ttl_seconds=DEFAULT_TTL_SECONDS) -> IssuedState:
+    def issue(self, *, provider, org_id, user_id, redirect_uri, code_verifier, ttl_seconds=DEFAULT_TTL_SECONDS,
+              context="") -> IssuedState:
         for key in [k for k, (r, _e, _b) in self._rows.items() if (r.provider, r.org_id, r.user_id) == (provider, org_id, user_id)]:
             del self._rows[key]
         state, nonce = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
         self._rows[_hash(state)] = (
-            OAuthStateRecord(provider, org_id, user_id, redirect_uri, code_verifier),
+            OAuthStateRecord(provider, org_id, user_id, redirect_uri, code_verifier, context),
             self._now() + timedelta(seconds=ttl_seconds),
             _hash(nonce),
         )
@@ -127,7 +133,8 @@ class SupabaseOAuthStateStore:
         self._key = fernet_key
         self._table = table
 
-    def issue(self, *, provider, org_id, user_id, redirect_uri, code_verifier, ttl_seconds=DEFAULT_TTL_SECONDS) -> IssuedState:
+    def issue(self, *, provider, org_id, user_id, redirect_uri, code_verifier, ttl_seconds=DEFAULT_TTL_SECONDS,
+              context="") -> IssuedState:
         now = datetime.now(timezone.utc)
         # housekeeping: expired rows never accumulate (consume() re-checks expiry anyway) ...
         self._client.table(self._table).delete().lt("expires_at", now.isoformat()).execute()
@@ -135,7 +142,7 @@ class SupabaseOAuthStateStore:
         (self._client.table(self._table).delete().eq("provider", provider).eq("org_id", org_id)
             .eq("user_id", user_id).execute())
         state, nonce = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
-        self._client.table(self._table).insert({
+        row = {
             "state_hash": _hash(state),
             "binding_hash": _hash(nonce),
             "provider": provider,
@@ -144,7 +151,10 @@ class SupabaseOAuthStateStore:
             "redirect_uri": redirect_uri,
             "encrypted_code_verifier": encrypt(code_verifier, self._key),
             "expires_at": (now + timedelta(seconds=ttl_seconds)).isoformat(),
-        }).execute()
+        }
+        if context:  # only when used: a consumer table without the column keeps working
+            row["context"] = context
+        self._client.table(self._table).insert(row).execute()
         return IssuedState(state, nonce)
 
     def consume(self, state: str, *, provider: str, binding: Optional[str]) -> Optional[OAuthStateRecord]:
@@ -161,7 +171,8 @@ class SupabaseOAuthStateStore:
             verifier = decrypt(row["encrypted_code_verifier"], self._key)
         except ValueError:
             return None  # tampered / wrong key: refuse, never a half-valid state
-        return OAuthStateRecord(provider, str(row["org_id"]), str(row["user_id"]), row["redirect_uri"], verifier)
+        return OAuthStateRecord(provider, str(row["org_id"]), str(row["user_id"]), row["redirect_uri"], verifier,
+                                str(row.get("context") or ""))
 
 
 def make_oauth_state_store(*, client=None, fernet_key: Optional[bytes] = None, table: str = DEFAULT_TABLE) -> OAuthStateStore:
