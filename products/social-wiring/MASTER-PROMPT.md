@@ -99,6 +99,7 @@ Financeiro) · CoreStudio (incl. ImobShotAI — Imóveis · Nova edição de fot
 item. URLs never move. NOC-REMEDIATE[sw-nav-extend-seed-modules]: switch to `extendModule` when seed W2-6 lands.
 A page's nav item is gated by its `status_pagina` row (`julia_<page>` keys for the Julia group).
 Julia pages live in `pages/julia/`, components in `components/julia/`, hooks `useJulia*`.
+Agenda + Tarefas (`/agenda`, `pages/agenda/Agenda.tsx`) is a thin consumer of the seed organ `@noctusai/lib/calendar` (`AgendaApp`, `createRestAgendaApi`); the grid/editor/tasks UI is seed code, the page only maps view/date/mode to the URL and fills the guest-row WhatsApp slot.
 
 ### Database
 
