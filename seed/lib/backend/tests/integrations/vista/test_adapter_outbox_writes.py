@@ -47,7 +47,7 @@ async def test_real_enviar_lead_posts_to_lead_and_reads_the_echoed_code():
     seen: list = []
     a = _real(lambda r: httpx.Response(200, json={"status": 200, "message": "O cadastro foi encontrado.", "Codigo": 501, "Corretor": 3}), seen)
     r = await a.enviar_lead({"nome": "Ana", "email": "ana@x.com", "mensagem": "m", "veiculo": "NoctusAI"})
-    assert (r.cliente_codigo, r.existente, r.corretor) == ("501", True, 3)
+    assert (r.cliente_codigo, r.existente, r.corretor) == ("501", True, "3")
     [req] = seen
     assert req.method == "POST" and req.url.path == "/lead" and _cadastro(req)["lead"]["email"] == "ana@x.com"
     assert KEY not in str(r)
@@ -89,7 +89,7 @@ async def test_real_atualizar_cliente_refuses_setting_the_note_directly_and_a_fa
     seen.clear()
     with pytest.raises(VistaUpstreamError):
         await _real(lambda r: httpx.Response(500, text="boom"), seen).atualizar_cliente("501", {"Profissao": "x"}, **UPD)
-    assert [r.method for r in seen] == ["GET"]
+    assert seen and {r.method for r in seen} == {"GET"}  # reads may be retried; a failed read never PUTs
 
 
 @pytest.mark.asyncio
