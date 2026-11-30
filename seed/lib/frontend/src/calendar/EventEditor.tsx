@@ -166,7 +166,7 @@ export function EventEditor({ hooks, initial, agendas, config, organizer, dayIte
               <PillTabs
                 label="Seções"
                 value={tab}
-                onChange={setTab}
+                onChange={(v) => setTab(v as typeof tab)}
                 options={[
                   { value: 'detalhes', label: 'Detalhes do evento' },
                   { value: 'horario', label: 'Encontrar um horário' },
