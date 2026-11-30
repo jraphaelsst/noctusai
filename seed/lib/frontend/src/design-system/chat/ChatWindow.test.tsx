@@ -22,7 +22,7 @@ import { useState } from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 
-import { ChatWindow } from "./ChatWindow";
+import { ChatThreadPanel, ChatWindow } from "./ChatWindow";
 import type { ChatBlock, ChatWindowAdapter, ChatMessage, ChatThread } from "./ChatWindow";
 
 afterEach(cleanup);
@@ -944,5 +944,34 @@ describe("ChatWindow — thread-list slots (threadListHeader / threadListFooter)
     render(<ChatWindow scopeId="s1" adapter={makeAdapter()} />);
     expect(screen.queryByTestId("slot-header")).toBeNull();
     expect(screen.getByText("Maria Silva")).toBeTruthy();
+  });
+});
+
+describe("ChatThreadPanel — the thread half alone", () => {
+  it("renders one conversation with no thread list and sends through the adapter", async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({});
+    render(
+      <ChatThreadPanel
+        scopeId="c1"
+        thread={threadA}
+        adapter={{
+          useMessages: () => ({ data: [makeMessage("m1", "inbound", "Oi!")], isLoading: false, isError: false }),
+          useSend: () => ({ mutateAsync, isPending: false }),
+        }}
+      />,
+    );
+    expect(screen.queryByTestId("chat-window")).toBeNull();
+    expect(screen.getByText("Oi!")).toBeTruthy();
+    expect(screen.queryByLabelText("Voltar")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Mensagem"), { target: { value: "Tudo bem?" } });
+    fireEvent.click(screen.getByLabelText("Enviar mensagem"));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ text: "Tudo bem?" }));
+  });
+
+  it("shows the back button only when onBack is given", () => {
+    const onBack = vi.fn();
+    render(<ChatThreadPanel scopeId="c1" thread={threadA} adapter={makeAdapter()} onBack={onBack} />);
+    fireEvent.click(screen.getByLabelText("Voltar"));
+    expect(onBack).toHaveBeenCalled();
   });
 });
