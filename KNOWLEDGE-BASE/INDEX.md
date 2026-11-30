@@ -311,6 +311,7 @@ KNOWLEDGE-BASE/
 │   │   │   ├── vectorize-embed-cache-framework.md
 │   │   │   ├── verify-seed-on-fork-base.md
 │   │   │   └── versioning.md
+│   │   │   ├── field-crypto.md
 │   │   │   ├── url-hygiene.md
 │   │   │   └── webhook-signatures.md
 │   │   │   └── whatsapp-chatbot-seed.md
@@ -489,6 +490,7 @@ KNOWLEDGE-BASE/
 | Agent reading & research discipline (narrow-read first; Explore delegation rule forthcoming) | `CONTEXT/PATTERNS/common/agent-reading-discipline.md` |
 | Access tiers — every route and table declares who may touch it (`platform` Platform IP · `org` · `service` · `public`), undeclared refused (owner directive 2026-11-05): `noctusai_lib.api.access_tiers` registry + `@access_tier` + `COMMENT ON TABLE … IS 'tier:x'`, closed public allowlist, write-time guard + keepers `check_access_tier_routes/_tables/_streams/_fingerprint` (ratcheted burn-down), effective-state tool `noctus.dev.access_tier_exposure`, generated catalog + per-product burn-down `project-history/access-tiers/`, PostgREST exposure counts | `CONTEXT/PATTERNS/security/access-tiers.md` |
 | Living findings ledgers — ONE mechanism for every burn-down (security access-tier, Julia's mistakes, ...): typed NDJSON ledger + rendered summary, written only by `noctus.dev.findings_ledger` (append/update/query/reconcile/check/scaffold), each ledger registers a scanner/eval that decides whether a row is still real, ONE drift keeper `check_findings_ledgers` fails on status-vs-reality disagreement, open rows surface in every dispatch brief | `CONTEXT/PATTERNS/common/living-findings-ledgers.md` |
+| Field crypto + MK escrow — envelope encryption of sensitive columns + media (`noctusai_lib.security.field_crypto`): MK ring in a docker secret file → org KEK (`cripto_chaves_org`) → DEK per cofre pessoa/conversa/documento (`cripto_cofres`), field token `enc:v1:<cofre>:<b64>` AES-256-GCM with AAD org/column/row/cofre, per-org blind index, crypto-shredding with legal-retention refusal + replayable ledger, MK/KEK re-wrap rotation, column registry as data (`backend/campos_sensiveis.json`), Shamir K-of-N escrow of every master secret over independent `ShareStore` locations (never Supabase) with recovery + monthly drill + MK refresh | `CONTEXT/PATTERNS/security/field-crypto.md` |
 | Webhook signature verification (the five shapes: Hub-Signature / hex HMAC (+ WAHA) / Svix / static header secret / Stripe SDK; constant-time compare; helper module in `noctusai_lib.security.webhook_signatures`) | `CONTEXT/PATTERNS/security/webhook-signatures.md` |
 | URL hygiene — signed-URL TTL <= 600 s unless a reason is given; no PII in URL query strings (owner-approved 2026-11-14): keepers `check_signed_url_ttl` + `check_pii_query_params`, per-file ratchet baselines, escape markers | `CONTEXT/PATTERNS/security/url-hygiene.md` |
 | Accept-with-rationale catalog (durable home for every legitimate divergence on the platform — survives project folder deletion; how to add / retire entries) | `CONTEXT/PATTERNS/common/accept-with-rationale.md` |

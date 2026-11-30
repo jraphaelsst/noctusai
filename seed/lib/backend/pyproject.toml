@@ -102,6 +102,10 @@ dependencies = [
     # 2026-05-04 (seed-hardening Phase 1 close — Engineer A's bystander finding)
     # so a future transitive drop doesn't quietly break both modules.
     "cryptography>=42.0",
+    # Shamir K-of-N secret sharing for the field_crypto master-key escrow
+    # (Crypto.Protocol.SecretSharing.Shamir; noctusai_lib.security.field_crypto.partilhas).
+    # Vetted implementation -- never hand-rolled (2026-11-30, one-agentic-ops).
+    "pycryptodome>=3.20",
     # PDF intake — noctusai_lib.integrations.media.RealMediaResolver text
     # extraction (PyMuPDF page.get_text(), matching erp-imobiliario's
     # certidoes_service convention) + rasterize-then-vision fallback for
