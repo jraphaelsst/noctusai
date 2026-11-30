@@ -55,7 +55,7 @@ migration; the seed never renders into products. A shredded cofre can never be w
 
 ## Master-key escrow (never lose the MK)
 
-`Custodia(store, locais, k=2, n=3)` splits every ring secret with pycryptodome Shamir (16-byte blocks) and places the
+`Custodia(store, locais, k=2, n=3)` splits every ring secret with pycryptodomex Shamir (`Cryptodome` namespace) (16-byte blocks) and places the
 shares round-robin over `ShareStore` locations. Policy, refused at construction:
 
 - no location holds K shares (each ≤ K-1);
