@@ -67,6 +67,8 @@ export type { OrgRole } from './roles';
 // Page Status
 export { usePageStatus, isPageVisible, filterNavByPageStatus, stripNavRoutes } from './page-status';
 export type { StatusPagina, NavItemWithRoute, NavGroupWithRoute } from './page-status';
+export { useFronts, canFront, filterNavByFronts, frontsKeys } from './fronts';
+export type { FrontsMe, FrontGrant, FrontModo, FrontNivel, FetchFronts } from './fronts';
 
 // Stores
 export { createAuthStore, createFiltrosStore } from './stores';

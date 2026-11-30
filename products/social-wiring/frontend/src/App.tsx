@@ -16,7 +16,8 @@
  * pt-BR copy preserved.
  */
 import { createProductApp, createProductLayout } from "@noctusai/seed";
-import infra from '@noctusai/seed/infra';
+import infra, { api } from '@noctusai/seed/infra';
+import type { FrontsMe } from '@noctusai/lib';
 import { useSocialWiringLayoutEnrichment } from "@/hooks/useLayoutEnrichment";
 import { NAV_GROUPS, NAV_FALLBACK, STANDALONE_ITEMS, STANDALONE_FALLBACK } from "@/nav/navGroups";
 import { JULIA_PAGES } from "@/nav/julia";
@@ -90,6 +91,7 @@ const ClientesBoard = lazyWithReload(() => import("@/pages/clientes/ClientesBoar
 const RevisaoFila = lazyWithReload(() => import("@/pages/clientes/RevisaoFila"));
 const PessoaPage = lazyWithReload(() => import("@/pages/PessoaPage"));
 const Agendamentos = lazyWithReload(() => import("@/pages/scheduling/Agendamentos"));
+const Agenda = lazyWithReload(() => import("@/pages/agenda/Agenda"));
 const EmailPainel = lazyWithReload(() => import("@/pages/email/Painel"));
 const EmailCampanhasNoc = lazyWithReload(() => import("@/pages/email/Campanhas"));
 const EmailContatosNoc = lazyWithReload(() => import("@/pages/email/Contatos"));
@@ -172,6 +174,7 @@ const Layout = createProductLayout({
   ...infra.appConfig,
   NotificationBell: infra.NotificationBell,
   useLayoutEnrichment: useSocialWiringLayoutEnrichment,
+  fetchFronts: () => api.get<FrontsMe>('/api/frentes/me'),
 });
 
 export default createProductApp({
@@ -265,6 +268,7 @@ export default createProductApp({
     { path: "/permutas", component: Permutas },
     { path: "/condominios", component: Condominios },
     { path: "/agendamentos", component: Agendamentos },
+    { path: "/agenda", component: Agenda },
     { path: "/email", component: EmailPainel },
     { path: "/email/campanhas", component: EmailCampanhasNoc },
     { path: "/email/contatos", component: EmailContatosNoc },

@@ -256,7 +256,7 @@ class TestCompor:
         assert sev == sorted(sev, key=["bloqueante", "aviso", "ok"].index)
         assert pr.RECUSAS_PUBLICACAO == {
             "conteudo_incompleto", "compile_blocked", "mecanismo_reprovado", "eval_required", "qualificacao_indisponivel",
-            "numero_fallback_ausente", "catalogo_ausente", "refinamento_sem_revisao"}
+            "numero_fallback_ausente", "catalogo_ausente", "refinamento_sem_revisao", "sem_modelo_pai"}
 
 
 class TestFerramentasPorTipo:
@@ -495,6 +495,15 @@ def _cenario_refino_sem_revisao(studio):
         "version_id": str(draft.id), "alvo": {"tipo": "secao", "chave": "persona"}, "diff": {"antes": "a", "depois": "b"}})
 
 
+def _cenario_processo_sem_raiz(studio):
+    """Green in every other way, but the draft's parent is a ``processo-base`` that does not sit on ``agente-base``."""
+    _cenario_verde(studio)
+    com_pai(studio, chave="processo-base")  # seeds a PARENTLESS, published processo-base template
+    proc = studio.store.get_platform_definition("processo-base")
+    studio.store.update_definicao(DEFAULT_ORG_ID, "novo", {"pai_agent_id": proc.id})
+    _passar_juiz(studio)
+
+
 def _cenario_aviso_apenas(studio):
     """Everything advisory at once -- and the draft is still publishable."""
     _cenario_verde(studio)
@@ -521,6 +530,7 @@ CENARIOS = [
     ("sem_numero_fallback", _cenario_sem_numero_fallback, "numero_fallback_ausente"),
     ("oferecer_opcoes_sem_catalogo", _cenario_sem_catalogo, "catalogo_ausente"),
     ("refino_automatico_sem_revisao", _cenario_refino_sem_revisao, "refinamento_sem_revisao"),
+    ("processo_sem_agente_base", _cenario_processo_sem_raiz, "sem_modelo_pai"),
     ("verde", _cenario_verde, None),
     ("verde_so_com_mecanismo", _cenario_verde_so_com_mecanismo, None),
     ("somente_avisos", _cenario_aviso_apenas, None),
@@ -584,6 +594,109 @@ class TestChainGatesRemoved:
         # NOC-REMEDIATE[agent-chain-gates]: re-enable after agente-base/sdr-base are validated (owner, later) -- 2026-11-18
         codigos = {i.codigo for i in pr.compor(_entrada()).itens}
         assert not {"sem_modelo_pai", "base_nao_validada", "base_validada"} & codigos
+
+    @pytest.mark.parametrize("cadeia", [("novo",), ("novo", "agente-base"), ("julia", "sdr-base", "agente-base"),
+                                         ("novo", "sdr-base"), ("novo", "outro-modelo")])
+    def test_sem_modelo_pai_stays_off_for_every_chain_without_processo_base(self, cadeia):
+        assert not pr.sem_modelo_pai(cadeia)
+
+
+class TestAgenteDeProcesso:
+    """ADR one-agentic-ops §E: ``processo-base`` (on agente-base) declares ``{"fila"}``; its agents are not channel agents."""
+
+    CADEIA = ("triagem", "processo-base", "agente-base")
+
+    @staticmethod
+    def _cadeia_de(*chaves):
+        from types import SimpleNamespace as NS
+
+        nos, pai = [], None
+        for chave in reversed(chaves):
+            no = NS(id=uuid4(), key=chave, pai_agent_id=pai)
+            nos.append(no)
+            pai = no.id
+        por_id = {n.id: n for n in nos}
+        return nos[-1], por_id.__getitem__
+
+    def test_the_chain_is_read_self_first_up_to_the_root(self):
+        agente, get = self._cadeia_de(*self.CADEIA)
+        assert pr.cadeia_modelos(agente, get) == self.CADEIA
+
+    def test_an_unreadable_parent_ends_the_chain(self):
+        from types import SimpleNamespace as NS
+
+        def get(_):
+            raise pr.NotFound("x")
+
+        assert pr.cadeia_modelos(NS(key="triagem", pai_agent_id=uuid4()), get) == ("triagem",)
+
+    def test_processo_base_declares_the_queue_capability_and_is_not_a_channel_agent(self):
+        assert pr.capacidades_da_cadeia(self.CADEIA) == {"fila"}
+        assert pr.capacidades_da_cadeia(("julia", "sdr-base", "agente-base")) == frozenset()
+        assert not pr.agente_de_canal(True, self.CADEIA)
+        assert pr.agente_de_canal(True, ("julia", "sdr-base", "agente-base")) and not pr.agente_de_canal(False, ("x",))
+
+    def test_a_process_agent_on_channels_is_expected_no_channel_tool(self):
+        canal = pr.ferramentas_esperadas(usa_canais=True, tem_skills=False, tool_policy={}, com_padrao=False)
+        assert {"handoff", "encerrar"} <= set(canal) and "agente de canal" in canal.values()
+        processo = pr.ferramentas_esperadas(
+            usa_canais=pr.agente_de_canal(True, self.CADEIA), tem_skills=False, tool_policy={}, com_padrao=False,
+            capacidades_modelo=pr.capacidades_da_cadeia(self.CADEIA))
+        assert "agente de canal" not in processo.values()
+        # knowledge stays driven by the tool policy, not by the channel
+        com_kb = pr.ferramentas_esperadas(
+            usa_canais=False, tem_skills=False, tool_policy={"knowledge": True}, com_padrao=False,
+            capacidades_modelo=frozenset({"fila"}))
+        assert set(com_kb) == {"kb_buscar", "kb_ler"}
+
+    def test_a_tool_that_needs_the_queue_is_expected_of_a_process_agent(self):
+        from app.channels.tool_registry import TOOLS
+
+        fila = {n for n, d in TOOLS.items() if d.exige and d.exige <= {"fila"}}
+        esperadas = pr.ferramentas_esperadas(usa_canais=False, tem_skills=False, tool_policy={}, com_padrao=False,
+                                             capacidades_modelo=frozenset({"fila"}))
+        assert fila <= set(esperadas)
+        assert all(esperadas[n] == "modelo do agente (fila)" for n in fila)
+
+    @pytest.mark.parametrize("cadeia,bloqueia", [
+        (("triagem", "processo-base", "agente-base"), False),
+        (("processo-base", "agente-base"), False),
+        (("triagem", "processo-base"), True),
+        (("processo-base",), True),
+        (("triagem", "processo-base", "outra-raiz"), True),
+    ])
+    def test_sem_modelo_pai_is_back_only_for_chains_with_processo_base(self, cadeia, bloqueia):
+        assert pr.sem_modelo_pai(cadeia) is bloqueia
+        p = pr.compor(_entrada(casos_comportamento=3, juiz=_juiz(), cadeia_modelos=cadeia, sem_modelo_pai=pr.sem_modelo_pai(cadeia)))
+        item = next((i for i in p.itens if i.codigo == "sem_modelo_pai"), None)
+        assert (item is not None) is bloqueia and p.pronto_para_publicar is not bloqueia
+        if item:
+            assert item.severidade == "bloqueante" and item.recusa_publicacao == "sem_modelo_pai"
+            assert item.detalhe == {"cadeia": list(cadeia), "raiz_esperada": "agente-base"}
+
+    def test_base_nao_validada_stays_off(self):
+        p = pr.compor(_entrada(cadeia_modelos=self.CADEIA))
+        assert not {"base_nao_validada", "base_validada"} & set(_codigos(p))
+        assert "base_nao_validada" not in pr.RECUSAS_PUBLICACAO
+
+    def test_through_the_route_a_process_agent_on_channels_gets_no_channel_tool_warning(self, plat):
+        _preencher(plat)
+        plat.store.update_definicao(DEFAULT_ORG_ID, "novo", {"owner_product": "social-wiring"})  # a channel transport
+
+        def canal():
+            return [i for i in _get(plat).json()["itens"]
+                    if i["codigo"] == "ferramenta_sem_descricao" and i["detalhe"]["motivo"] == "agente de canal"]
+
+        assert canal(), "on agente-base alone the channel agent IS expected the channel tools (not a vacuous check)"
+        base = plat.store.get_platform_definition("agente-base")
+        proc = plat.store.create_studio_agent(DEFAULT_ORG_ID, "processo-base", "Processo base", None, runtime="llm",
+                                              definition_scope="plataforma")
+        plat.store.update_definicao(DEFAULT_ORG_ID, "processo-base", {"modelo": True, "pai_agent_id": base.id})
+        plat.store.create_draft(DEFAULT_ORG_ID, proc.id, None, proc.id)
+        plat.store.update_definicao(DEFAULT_ORG_ID, "novo", {"pai_agent_id": proc.id})
+        assert plat.store.get_agent(DEFAULT_ORG_ID, "novo").usa_canais
+        assert canal() == []
+        assert "sem_modelo_pai" not in {i["codigo"] for i in _get(plat).json()["itens"]}
 
 
 class TestModeloCanonico:

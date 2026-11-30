@@ -140,6 +140,7 @@ def _register_media_wiring() -> ModuleRegistration:
     from app.routers.julia_relatorio_destino_router import router as julia_relatorio_destino_router
     from app.routers.julia_visitas_router import router as julia_visitas_router
     from app.routers.julia_notificacoes_router import router as julia_notificacoes_router
+    from app.modules.notificacoes.router import router as notificacoes_envio_router
     from app.routers.julia_reengajamento_router import router as julia_reengajamento_router
     from app.routers.julia_videos_prontos_router import router as julia_videos_prontos_router
     from app.routers.julia_cloud_router import router as julia_cloud_router
@@ -239,6 +240,10 @@ def _register_media_wiring() -> ModuleRegistration:
     imoveis_sync_scheduler.configure()
     # Ad-lead intake: drains `pendente_retry` rows (Vista was down / not configured) with backoff.
     ad_lead_intake_retry_job.configure()
+    # The notifications agent (`notificacoes-sw`): sends due agenda/task reminders to the org's staff.
+    from app.modules.notificacoes import job as notificacoes_job
+
+    notificacoes_job.configure()
     # In-house brokers refined from Vista's roster (daily; never deletes, warns on a missing/inactive broker).
     corretores_vista_job.configure()
     # Recovers identity extractions stranded in `pendente`/`processando` by a
@@ -296,6 +301,7 @@ def _register_media_wiring() -> ModuleRegistration:
             julia_perguntas_router,
             julia_visitas_router,
             julia_notificacoes_router,
+            notificacoes_envio_router,  # /api/notificacoes/envio/* (the seed inbox is /api/notificacoes)
             julia_reengajamento_router,
             julia_videos_prontos_router,
             julia_cloud_router,
@@ -374,6 +380,7 @@ from app.modules.empresas import register as _empresas
 from app.modules.transcricoes import register as _transcricoes
 from app.modules.atendimento_blocos import register as _atendimento_blocos
 from app.modules.supervisao import register as _supervisao
+from app.modules.agenda import register as _agenda
 
 # Append W2.2 (email_marketing) / W2.3 (scheduling) / W2.4 (media_creation)
 # / Phase 8 (youtube) / Leads-module (leads) / Meta-Ads-console (meta_ads)
@@ -476,6 +483,10 @@ MODULES = [
     # so its position is free. No upload route. Registers its two seed-scheduler
     # jobs (07:00 SP scorecards + report, 15-min handoff sweep) from `register()`.
     _supervisao,
+    # Agenda + Tarefas (one-agentic-ops, frente agenda). `/api/agenda/...` is a unique literal prefix; inside it
+    # literal segments (`/tarefas/por-dia`, `/google/conexoes/adotar-org`) are declared before `{id}`. No upload
+    # route. Registers its three seed-scheduler jobs (Google push 2 min, Google pull 10 min, reminders 03:10).
+    _agenda,
 ]
 
 # ─── Assembly (module-agnostic — do not special-case modules here) ───

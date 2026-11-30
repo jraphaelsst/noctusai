@@ -26,7 +26,7 @@ UPD = dict(motivo="proprietário confirmou", autor="NoctusAI", canal="WhatsApp")
 
 
 @pytest.mark.asyncio
-async def test_real_adapter_probes_non_mutatingly_and_writes_through_put_with_a_note(monkeypatch) -> None:
+async def test_real_adapter_probes_non_mutatingly_and_writes_through_put_with_a_note() -> None:
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -35,10 +35,8 @@ async def test_real_adapter_probes_non_mutatingly_and_writes_through_put_with_a_
             return httpx.Response(200, json={"Codigo": "CA2830", "ObsVenda": ""})
         return httpx.Response(401, text=MISSING_401) if "cadastro" not in request.url.params else httpx.Response(200, json={"status": 200})
 
-    transport = httpx.MockTransport(handler)
-    real_async_client = httpx.AsyncClient
-    monkeypatch.setattr(httpx, "AsyncClient", lambda *a, **k: real_async_client(*a, transport=transport, **{x: y for x, y in k.items() if x != "transport"}))
-    adapter = VistaRESTAdapter(base_url="https://t-rest.vistahost.com.br", api_key=KEY)
+    http = httpx.AsyncClient(transport=httpx.MockTransport(handler))  # the adapter's own seam (no monkeypatch)
+    adapter = VistaRESTAdapter(base_url="https://t-rest.vistahost.com.br", api_key=KEY, http_client=http)
     assert await adapter.pode_atualizar_imovel() is True
     probe = seen[-1]
     assert probe.method == "PUT" and "cadastro" not in probe.url.params and probe.url.path == "/imoveis/detalhes"

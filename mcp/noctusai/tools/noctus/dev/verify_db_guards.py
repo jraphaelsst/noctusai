@@ -14507,6 +14507,228 @@ _SW_373_PROBES: tuple[GuardProbe, ...] = (
     ),
 )
 
+
+# ---------------------------------------------------------------------------
+# Migration 376 -- Agenda + Tarefas (one-agentic-ops, frente agenda). Every probe owns its org and its parent rows
+# (calendar, event, list, task, Google connection + mirror), all inside the rollback-only transaction; the guard is
+# proven only when the refusing constraint / index (CONSTRAINT_NAME) or the trigger function's message names it.
+# Unapplied migration -> no_fixture.
+# ---------------------------------------------------------------------------
+
+_M_AGENDA = "376_agenda_tarefas.sql"
+_AG_TABELAS = (
+    "agenda_calendarios", "agenda_compromissos", "agenda_compromisso_convidados", "agenda_listas", "agenda_tarefas",
+    "agenda_eventos", "agenda_google_conexoes", "agenda_google_vinculos", "agenda_compromisso_google", "agenda_sync_pendencias",
+)
+_AG_USER = "'a0000000-0000-4000-8000-0000000a6e0d'::uuid"
+_AG_BASE: dict[str, dict[str, str]] = {
+    "agenda_calendarios": {"org_id": "v_org", "dono_tipo": "'org'", "nome": "'noc probe'"},
+    "agenda_compromissos": {"org_id": "v_org", "calendario_id": "v_cal", "titulo": "'noc probe'", "inicio": "now()",
+                            "fim": "now() + interval '1 hour'"},
+    "agenda_compromisso_convidados": {"org_id": "v_org", "compromisso_id": "v_comp", "email": "'noc-probe@x.invalid'"},
+    "agenda_listas": {"org_id": "v_org", "dono_tipo": "'org'", "nome": "'noc probe'"},
+    "agenda_tarefas": {"org_id": "v_org", "lista_id": "v_lista", "titulo": "'noc probe'"},
+    "agenda_eventos": {"org_id": "v_org", "entidade": "'tarefa'", "entidade_id": "v_tarefa", "intencao": "'tarefa_criada'",
+                       "ator_tipo": "'sistema'"},
+    "agenda_google_conexoes": {"org_id": "v_org", "escopo": "'usuario'", "user_id": "gen_random_uuid()", "credencial_chave": "'noc-probe'"},
+    "agenda_google_vinculos": {"org_id": "v_org", "conexao_id": "v_conexao", "calendario_id": "v_cal", "google_calendar_id": "'noc-probe-2'"},
+    "agenda_compromisso_google": {"id": "gen_random_uuid()", "org_id": "v_org", "compromisso_id": "v_comp", "vinculo_id": "v_vinculo",
+                                  "google_event_id": "'noc-probe-ev'"},
+    "agenda_sync_pendencias": {"id": "gen_random_uuid()", "org_id": "v_org", "vinculo_id": "v_vinculo", "compromisso_id": "v_comp",
+                               "operacao": "'enviar'", "versao": "1"},
+}
+
+
+def _ag_ins(tabela: str, **valores: str) -> str:
+    """One INSERT into an agenda table: the base row of that table with ``valores`` overriding / adding columns."""
+    row = {**_AG_BASE[tabela], **valores}
+    return f"    INSERT INTO {_S}.{tabela} ({', '.join(row)}) VALUES ({', '.join(row.values())});"
+
+
+def _ag_probe(probe_id: str, *, guard_name: str, rationale: str, ops_sql: str, what: str) -> GuardProbe:
+    # `guard_name=` stays a keyword literal at each call: the keeper reads a branch's probes from the syntax tree
+    t = {k: f"{_S}.{k}" for k in _AG_TABELAS}
+    setup = "".join(_table_fixture_check(q) for q in t.values()) + _probe_own_org_sql("v_org") + f"""\
+  INSERT INTO {t['agenda_calendarios']} (org_id, dono_tipo, nome) VALUES (v_org, 'org', 'noc probe parent') RETURNING id INTO v_cal;
+  INSERT INTO {t['agenda_compromissos']} (org_id, calendario_id, titulo, inicio, fim)
+  VALUES (v_org, v_cal, 'noc probe parent', now(), now() + interval '1 hour') RETURNING id INTO v_comp;
+  INSERT INTO {t['agenda_listas']} (org_id, dono_tipo, nome) VALUES (v_org, 'org', 'noc probe parent') RETURNING id INTO v_lista;
+  INSERT INTO {t['agenda_tarefas']} (org_id, lista_id, titulo) VALUES (v_org, v_lista, 'noc probe parent') RETURNING id INTO v_tarefa;
+  INSERT INTO {t['agenda_google_conexoes']} (org_id, escopo, user_id, credencial_chave)
+  VALUES (v_org, 'usuario', gen_random_uuid(), 'noc-probe') RETURNING id INTO v_conexao;
+  INSERT INTO {t['agenda_google_vinculos']} (org_id, conexao_id, calendario_id, google_calendar_id)
+  VALUES (v_org, v_conexao, v_cal, 'noc-probe@group') RETURNING id INTO v_vinculo;
+"""
+    what_lit, guard_lit = _sql_lit(what), _sql_lit(guard_name)
+    return GuardProbe(
+        id=f"agenda.{probe_id}", product="social-wiring", schema=_SW_SCHEMA, guard_name=guard_name, kind="write_refusal",
+        migrations=(_M_AGENDA,), rationale=rationale,
+        sql=_do_block(f"""
+DECLARE
+  v_org uuid; v_cal uuid; v_comp uuid; v_lista uuid; v_tarefa uuid; v_conexao uuid; v_vinculo uuid; v_constraint text;
+BEGIN
+{setup}  BEGIN
+{ops_sql}
+    RAISE EXCEPTION 'NOC_PROBE:permitted: {what_lit} succeeded — the guard did not fire';
+  EXCEPTION
+    WHEN check_violation OR unique_violation THEN
+      GET STACKED DIAGNOSTICS v_constraint = CONSTRAINT_NAME;
+      IF v_constraint = '{guard_lit}' THEN
+        RAISE EXCEPTION 'NOC_PROBE:refused: % refused by %', '{what_lit}', v_constraint;
+      END IF;
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: refused by an unexpected constraint %', v_constraint;
+    WHEN OTHERS THEN
+      IF SQLERRM LIKE 'NOC_PROBE:%' THEN
+        RAISE;
+      ELSIF SQLERRM LIKE '%{guard_lit}%' THEN
+        RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
+      END IF;
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
+  END;
+END;
+"""),
+    )
+
+
+_AG_ENUM = "An unknown value is a state nobody handles: the UI, the sync and the metrics read a closed enum."
+_AG_DONO = "A personal row without its owner is visible to nobody and editable by everybody's default lookup."
+_AG_PADRAO = "Exactly one default per owner: the task<->event link and first-touch defaults pick 'the' default."
+
+_SW_376_PROBES: tuple[GuardProbe, ...] = (
+    # calendars
+    _ag_probe("calendario.dono_tipo", guard_name="agenda_calendarios_dono_tipo_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_calendarios", dono_tipo="'noc_probe_bogus'"), what="a calendar with an unknown owner type"),
+    _ag_probe("calendario.nome", guard_name="agenda_calendarios_nome_nao_vazio", rationale="A calendar without a name cannot be told apart.",
+              ops_sql=_ag_ins("agenda_calendarios", nome="'   '"), what="a calendar with a blank name"),
+    _ag_probe("calendario.criado_por", guard_name="agenda_calendarios_criado_por_tipo_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_calendarios", criado_por_tipo="'noc_probe_bogus'"), what="a calendar with an unknown creator type"),
+    _ag_probe("calendario.dono_usuario", guard_name="agenda_calendarios_dono_usuario", rationale=_AG_DONO,
+              ops_sql=_ag_ins("agenda_calendarios", dono_tipo="'usuario'"), what="a personal calendar without its user"),
+    _ag_probe("calendario.padrao_unico", guard_name="agenda_calendarios_padrao_uq", rationale=_AG_PADRAO,
+              ops_sql=_ag_ins("agenda_calendarios", dono_tipo="'usuario'", dono_user_id=_AG_USER, padrao="true") + "\n"
+              + _ag_ins("agenda_calendarios", dono_tipo="'usuario'", dono_user_id=_AG_USER, padrao="true"),
+              what="two default calendars for one user"),
+    # events
+    _ag_probe("compromisso.visibilidade", guard_name="agenda_compromissos_visibilidade_valida", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_compromissos", visibilidade="'noc_probe_bogus'"), what="an event with an unknown visibility"),
+    _ag_probe("compromisso.disponibilidade", guard_name="agenda_compromissos_disponibilidade_valida", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_compromissos", disponibilidade="'noc_probe_bogus'"), what="an event with an unknown busy/free"),
+    _ag_probe("compromisso.lembretes", guard_name="agenda_compromissos_lembretes_lista",
+              rationale="Reminders are planned by iterating a list: an object would plan none, silently.",
+              ops_sql=_ag_ins("agenda_compromissos", lembretes="'{}'::jsonb"), what="an event whose reminders are not a list"),
+    _ag_probe("compromisso.status", guard_name="agenda_compromissos_status_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_compromissos", status="'noc_probe_bogus'"), what="an event with an unknown status"),
+    _ag_probe("compromisso.criado_por", guard_name="agenda_compromissos_criado_por_tipo_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_compromissos", criado_por_tipo="'noc_probe_bogus'"), what="an event with an unknown creator type"),
+    _ag_probe("compromisso.origem", guard_name="agenda_compromissos_origem_valida", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_compromissos", origem="'noc_probe_bogus'"), what="an event with an unknown origin"),
+    _ag_probe("compromisso.intervalo", guard_name="agenda_compromissos_intervalo",
+              rationale="An event ending before it starts breaks the range query and every view's layout.",
+              ops_sql=_ag_ins("agenda_compromissos", fim="now() - interval '1 hour'"), what="an event ending before it starts"),
+    _ag_probe("compromisso.override_par", guard_name="agenda_compromissos_override_par",
+              rationale="An override is (series, original start) or nothing: half of it replaces no instance.",
+              ops_sql=_ag_ins("agenda_compromissos", original_inicio="now()"), what="an override without its series"),
+    _ag_probe("compromisso.override_sem_rrule", guard_name="agenda_compromissos_override_sem_rrule",
+              rationale="An override is one instance: a rule on it would make a series inside a series.",
+              ops_sql=_ag_ins("agenda_compromissos", serie_id="v_comp", original_inicio="now()", rrule="'RRULE:FREQ=DAILY'"),
+              what="an override carrying its own recurrence rule"),
+    _ag_probe("compromisso.override_unico", guard_name="agenda_compromissos_override_uq",
+              rationale="Two live overrides of one instance would render the instance twice.",
+              ops_sql=_ag_ins("agenda_compromissos", serie_id="v_comp", original_inicio="'2026-12-07T12:00:00Z'") + "\n"
+              + _ag_ins("agenda_compromissos", serie_id="v_comp", original_inicio="'2026-12-07T12:00:00Z'"),
+              what="two overrides of the same instance"),
+    # guests
+    _ag_probe("convidado.resposta", guard_name="agenda_convidados_resposta_valida", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_compromisso_convidados", resposta="'noc_probe_bogus'"), what="a guest with an unknown RSVP"),
+    _ag_probe("convidado.email_unico", guard_name="agenda_convidados_email_uq",
+              rationale="One guest per address per event: a duplicate would get every invitation twice.",
+              ops_sql=_ag_ins("agenda_compromisso_convidados") + "\n"
+              + _ag_ins("agenda_compromisso_convidados", email="'NOC-PROBE@x.invalid'"), what="the same guest twice (case-insensitive)"),
+    # lists
+    _ag_probe("lista.dono_tipo", guard_name="agenda_listas_dono_tipo_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_listas", dono_tipo="'noc_probe_bogus'"), what="a list with an unknown owner type"),
+    _ag_probe("lista.nome", guard_name="agenda_listas_nome_nao_vazio", rationale="A list without a name cannot be told apart.",
+              ops_sql=_ag_ins("agenda_listas", nome="''"), what="a list with a blank name"),
+    _ag_probe("lista.criado_por", guard_name="agenda_listas_criado_por_tipo_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_listas", criado_por_tipo="'noc_probe_bogus'"), what="a list with an unknown creator type"),
+    _ag_probe("lista.dono_usuario", guard_name="agenda_listas_dono_usuario", rationale=_AG_DONO,
+              ops_sql=_ag_ins("agenda_listas", dono_tipo="'usuario'"), what="a personal list without its user"),
+    _ag_probe("lista.padrao_unico", guard_name="agenda_listas_padrao_uq", rationale=_AG_PADRAO,
+              ops_sql=_ag_ins("agenda_listas", dono_tipo="'usuario'", dono_user_id=_AG_USER, padrao="true") + "\n"
+              + _ag_ins("agenda_listas", dono_tipo="'usuario'", dono_user_id=_AG_USER, padrao="true"),
+              what="two default lists for one user"),
+    # tasks
+    _ag_probe("tarefa.duracao", guard_name="agenda_tarefas_duracao_positiva",
+              rationale="The linked event's end is start + duration: zero or negative makes an empty or inverted event.",
+              ops_sql=_ag_ins("agenda_tarefas", duracao_minutos="0"), what="a task with a zero duration"),
+    _ag_probe("tarefa.lembretes", guard_name="agenda_tarefas_lembretes_lista",
+              rationale="Reminders are planned by iterating a list: an object would plan none, silently.",
+              ops_sql=_ag_ins("agenda_tarefas", lembretes="'{}'::jsonb"), what="a task whose reminders are not a list"),
+    _ag_probe("tarefa.criado_por", guard_name="agenda_tarefas_criado_por_tipo_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_tarefas", criado_por_tipo="'noc_probe_bogus'"), what="a task with an unknown creator type"),
+    _ag_probe("tarefa.hora_exige_data", guard_name="agenda_tarefas_hora_exige_data",
+              rationale="A time without a day places the task (and its event) nowhere.",
+              ops_sql=_ag_ins("agenda_tarefas", hora="'10:00'"), what="a task with a time but no date"),
+    _ag_probe("tarefa.nao_e_propria_mae", guard_name="agenda_tarefas_nao_e_propria_mae",
+              rationale="A task that is its own parent loops every subtask walk.",
+              ops_sql=f"    UPDATE {_S}.agenda_tarefas SET pai_id = id WHERE id = v_tarefa;", what="a task made its own parent"),
+    _ag_probe("tarefa.compromisso_unico", guard_name="agenda_tarefas_compromisso_uq",
+              rationale="The task<->event link is 1:1: two tasks on one event would diverge on every edit.",
+              ops_sql=_ag_ins("agenda_tarefas", compromisso_id="v_comp") + "\n" + _ag_ins("agenda_tarefas", compromisso_id="v_comp"),
+              what="two tasks linked to the same event"),
+    # intent log
+    _ag_probe("evento.entidade", guard_name="agenda_eventos_entidade_valida", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_eventos", entidade="'noc_probe_bogus'"), what="an intent on an unknown entity"),
+    _ag_probe("evento.intencao", guard_name="agenda_eventos_intencao_valida", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_eventos", intencao="'noc_probe_bogus'"), what="an unknown intent"),
+    _ag_probe("evento.origem", guard_name="agenda_eventos_origem_valida", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_eventos", origem="'noc_probe_bogus'"), what="an intent with an unknown origin"),
+    _ag_probe("evento.ator_tipo", guard_name="agenda_eventos_ator_tipo_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_eventos", ator_tipo="'noc_probe_bogus'"), what="an intent by an unknown actor type"),
+    _ag_probe("evento.append_only", guard_name="agenda_eventos_somente_insercao",
+              rationale="The intent log is the agenda's measured history: an intent is never rewritten or deleted.",
+              ops_sql=_ag_ins("agenda_eventos") + f"\n    UPDATE {_S}.agenda_eventos SET dados = '{{}}'::jsonb WHERE org_id = v_org;",
+              what="an intent row updated in place"),
+    # Google connections / mirrors / mapping / outbox
+    _ag_probe("conexao.escopo", guard_name="agenda_google_conexoes_escopo_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_google_conexoes", escopo="'noc_probe_bogus'"), what="a Google connection with an unknown scope"),
+    _ag_probe("conexao.status", guard_name="agenda_google_conexoes_status_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_google_conexoes", status="'noc_probe_bogus'"), what="a Google connection with an unknown status"),
+    _ag_probe("conexao.usuario", guard_name="agenda_google_conexoes_usuario",
+              rationale="A personal Google connection without its user would sync someone's calendar into no one's agenda.",
+              ops_sql=_ag_ins("agenda_google_conexoes", user_id="NULL"), what="a personal Google connection without its user"),
+    _ag_probe("conexao.dono_unico", guard_name="agenda_google_conexoes_dono_uq",
+              rationale="One Google account per owner: two connections would push every event twice.",
+              ops_sql=_ag_ins("agenda_google_conexoes", user_id=_AG_USER) + "\n" + _ag_ins("agenda_google_conexoes", user_id=_AG_USER),
+              what="two Google connections for one user"),
+    _ag_probe("vinculo.direcao", guard_name="agenda_google_vinculos_direcao_valida", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_google_vinculos", direcao="'noc_probe_bogus'"), what="a mirror with an unknown direction"),
+    _ag_probe("vinculo.convites", guard_name="agenda_google_vinculos_convites_validos",
+              rationale="The value is sent verbatim as Google's sendUpdates: an unknown one fails every push.",
+              ops_sql=_ag_ins("agenda_google_vinculos", enviar_convites="'noc_probe_bogus'"), what="a mirror with an unknown sendUpdates"),
+    _ag_probe("vinculo.unico", guard_name="agenda_google_vinculos_uq",
+              rationale="One mirror per (connection, Google calendar): two would push and pull every event twice.",
+              ops_sql=_ag_ins("agenda_google_vinculos") + "\n" + _ag_ins("agenda_google_vinculos"), what="the same Google calendar mirrored twice"),
+    _ag_probe("mapa.par_unico", guard_name="agenda_compromisso_google_par_uq",
+              rationale="One Google event per (event, mirror): a second mapping would duplicate the event in Google.",
+              ops_sql=_ag_ins("agenda_compromisso_google") + "\n" + _ag_ins("agenda_compromisso_google", google_event_id="'noc-probe-ev-2'"),
+              what="an event mapped twice into one mirror"),
+    _ag_probe("mapa.gid_unico", guard_name="agenda_compromisso_google_gid_uq",
+              rationale="One Google event maps to one agenda event: two would apply every pulled change to both.",
+              ops_sql=_ag_ins("agenda_compromisso_google") + "\n"
+              + f"    INSERT INTO {_S}.agenda_compromissos (org_id, calendario_id, titulo, inicio, fim)\n"
+              "    VALUES (v_org, v_cal, 'noc probe 2', now(), now() + interval '1 hour') RETURNING id INTO v_comp;\n"
+              + _ag_ins("agenda_compromisso_google"), what="one Google event mapped to two agenda events"),
+    _ag_probe("pendencia.operacao", guard_name="agenda_sync_pendencias_operacao_valida", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_sync_pendencias", operacao="'noc_probe_bogus'"), what="a push with an unknown operation"),
+    _ag_probe("pendencia.convites", guard_name="agenda_sync_pendencias_convites_validos",
+              rationale="The value is sent verbatim as Google's sendUpdates: an unknown one fails the push.",
+              ops_sql=_ag_ins("agenda_sync_pendencias", enviar_convites="'noc_probe_bogus'"), what="a push with an unknown sendUpdates"),
+    _ag_probe("pendencia.status", guard_name="agenda_sync_pendencias_status_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_sync_pendencias", status="'noc_probe_bogus'"), what="a push with an unknown status"),
+)
+
+
 DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_MATRICULA_PROBES,
     _ASSISTANT_EVENTOS_APPEND_ONLY_PROBE,
@@ -14651,6 +14873,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_SW_371_PROBES,
     *_SW_JULIA_ENVIO_PROBES,
     *_SW_372_PROBES,
+    *_SW_376_PROBES,
     *_SW_JULIA_CAPTACAO_PROBES,
     *_SW_JULIA_CREDITO_PROBES,
     *_SW_JULIA_STAFF_PROT_PROBES,

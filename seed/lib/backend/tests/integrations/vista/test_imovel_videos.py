@@ -71,10 +71,9 @@ class TestReal:
         assert await VistaRESTAdapter(base_url="https://vista.test", api_key="K").list_imovel_videos("not_a_code") == []
 
     @pytest.mark.asyncio
-    async def test_asks_detalhes_for_the_video_relation_and_parses_it(self, monkeypatch):
+    async def test_asks_detalhes_for_the_video_relation_and_parses_it(self):
         vistos: list[httpx.Request] = []
-        _wire(monkeypatch, vistos, {"Codigo": "CA0001", "Video": {"7": AMOSTRA}})
-        [v] = await VistaRESTAdapter(base_url="https://t-rest.vistahost.com.br", api_key=KEY).list_imovel_videos("CA0001")
+        [v] = await _wire(vistos, {"Codigo": "CA0001", "Video": {"7": AMOSTRA}}).list_imovel_videos("CA0001")
         assert v.video == "9cgV72Lq9gs"
         [req] = vistos
         assert req.method == "GET" and req.url.path == "/imoveis/detalhes" and req.url.params["imovel"] == "CA0001"
@@ -86,22 +85,21 @@ class TestReal:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("corpo,chaves", [([], []), ({"Corretor": {"1": {"Codigo": "1"}}}, ["Corretor"])])
-    async def test_an_unpublished_or_unknown_code_propagates(self, monkeypatch, corpo, chaves):
-        _wire(monkeypatch, [], corpo)
+    async def test_an_unpublished_or_unknown_code_propagates(self, corpo, chaves):
+        adapter = _wire([], corpo)
         with pytest.raises(VistaRecordUnpublished) as exc:
-            await VistaRESTAdapter(base_url="https://t-rest.vistahost.com.br", api_key=KEY).list_imovel_videos("CA0001")
+            await adapter.list_imovel_videos("CA0001")
         assert exc.value.payload_keys == chaves
 
 
 KEY = "0123456789abcdef0123456789ab644c"
 
 
-def _wire(monkeypatch, vistos: list, corpo) -> None:
-    """httpx (a third-party library, not our code) answers from a MockTransport -- the precedent of `test_adapter_write.py`."""
+def _wire(vistos: list, corpo) -> VistaRESTAdapter:
+    """The Real adapter over an httpx MockTransport, injected through its own `http_client` seam (no monkeypatch)."""
     def handler(request: httpx.Request) -> httpx.Response:
         vistos.append(request)
         return httpx.Response(200, json=corpo)
 
-    transport = httpx.MockTransport(handler)
-    real_async_client = httpx.AsyncClient
-    monkeypatch.setattr(httpx, "AsyncClient", lambda *a, **k: real_async_client(*a, transport=transport, **{x: y for x, y in k.items() if x != "transport"}))
+    http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    return VistaRESTAdapter(base_url="https://t-rest.vistahost.com.br", api_key=KEY, http_client=http)

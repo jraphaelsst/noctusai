@@ -1,0 +1,35 @@
+name: AgendaApp
+kind: component
+path: seed/lib/frontend/src/calendar/AgendaApp.tsx
+phase: pilot-seed
+registered_at: "2026-11-30"
+organ_version: "1.0"
+validation_status: emerging
+
+known_facts:
+  - "Agenda + Tarefas organ (spec: products/social-wiring/docs/agenda-tarefas-ux-spec.md). Views dia / semana / 4dias / mes / programacao / ano + the Tarefas side panel and full view. First consumer: social-wiring (/agenda)."
+  - "Geometry is code, not CSS guesses: time.ts (48 px/h, 15-min snap, 1 h click draft, 30-min task block, 12 px gutter, 8 px resize strip, cascade layout). The pointer gesture is the pure dragReducer (drag.ts); the toast/undo lifetime is the framework-free createUndoController (undo.ts: 10 s canvas, 4 s panel, 100 ms transitions)."
+  - "Data seam: the AgendaApi interface (api.ts). createRestAgendaApi(http) targets /api/agenda/* + /api/tarefas/*; createFakeAgendaApi() is the in-memory Fake for tests. Every write is a useCacheWriteMutation (hooks.ts): an event is placed into every cached range it overlaps; completion cascades through the cached subtree; a delete removes the subtree."
+  - "Guest/contact rows expose a renderContactAction slot (the host plugs its WhatsApp chat button there). Router-agnostic: state/onStateChange let the host keep view/date/mode in the URL."
+  - "No reference-product assets: seed tokens only (chart-1..8 for calendar/event colours), lucide icons, pt-BR copy."
+
+errors_encountered: []
+
+drifts_surfaced:
+  - "REST paths in createRestAgendaApi are provisional until the backend contract lands (NOC-REMEDIATE[agenda-rest-contract])."
+
+alternatives_considered:
+  - "Extending clients/ClientsAgenda was rejected: it is a session-week view bound to the clients domain; the calendar grid is product-agnostic, so it is its own organ."
+  - "A Radix popover for quick-create was rejected: the panel must sit beside a live draft and be draggable; FloatingPanel (ui.tsx) is non-modal with Esc / outside-press close and focus return."
+
+manual_validation_log: []
+
+integration_test_status: unknown
+
+e2e_test:
+  path: null
+  status: pending
+  last_run: null
+  runs_in_ci: false
+
+bugs_fixed_during_dev: []

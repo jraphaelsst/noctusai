@@ -170,3 +170,7 @@ KINDS: tuple[NotificationKind, ...] = (
 )
 
 declare_kinds(PRODUCT, KINDS)
+
+# The notifications agent's own tipos (`agenda.lembrete`, `tarefa.lembrete`, `demanda.*`) are declared by its catalog,
+# which is DATA in `app.modules.notificacoes.catalogo`; importing it here keeps "every SW send is declared at import".
+import app.modules.notificacoes.catalogo  # noqa: E402,F401

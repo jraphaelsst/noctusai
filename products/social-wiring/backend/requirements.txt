@@ -31,6 +31,9 @@ google-api-python-client>=2.120.0
 google-auth-oauthlib>=1.2.0
 google-auth-httplib2>=0.2.0
 
+# RFC 5545 recurrence expansion (app/modules/agenda/recorrencia.py)
+python-dateutil>=2.9.0
+
 # Token encryption at rest (credential_store / token vault)
 cryptography>=42.0.0
 

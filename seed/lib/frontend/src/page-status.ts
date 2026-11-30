@@ -29,6 +29,8 @@ export interface NavItemWithRoute {
   icon?: any;
   route: string;
   badge?: string;
+  /** Front (frente) the item belongs to; hidden by `filterNavByFronts`. */
+  frente?: string;
 }
 
 export interface NavGroupWithRoute {
@@ -101,7 +103,7 @@ export function filterNavByPageStatus<
     items: T[];
     groups?: G[];
   },
-  T extends { name: string; href: string; icon?: any; route: string; badge?: string },
+  T extends { name: string; href: string; icon?: any; route: string; badge?: string; frente?: string },
 >(
   groups: G[],
   statusPaginas: StatusPagina[],

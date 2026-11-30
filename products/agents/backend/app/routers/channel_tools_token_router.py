@@ -53,18 +53,15 @@ def delete_tools_token(
     """Idempotent: 204 whether or not a token was stored. The stored secret is JULIA's: only the token of the agent that
     secret belongs to (the grant registry's agent for this issuer) may clear it -- another agent's personal token is
     403 ``agent_not_allowed``."""
-    from app.grants.registry import GRANT_PRODUCTS
+    from app.grants.registry import GRANT_ENTRIES
 
     try:
         agent = studio_store.get_agent_by_id(ctx.principal_agent_id)
     except NotFound as exc:  # the token names no agent we can verify
         logger.warning("agents.julia_tools_token.delete_refused org_id=%s cause=%s", ctx.org_id, type(exc).__name__)
         raise _err(403, "agent_not_allowed", "O token não pertence a este agente.") from exc
-    spec = next((p for p in GRANT_PRODUCTS.values() if p.channel_issuer == ctx.issuer), None)
-    if (
-        spec is None or agent.org_id != ctx.org_id or agent.key not in spec.agent_keys
-        or spec.tools_secret_name != JULIA_TOOLS_TOKEN_KEY
-    ):
+    spec = next((e for e in GRANT_ENTRIES.values() if e.channel_issuer == ctx.issuer and e.agent_key == agent.key), None)
+    if spec is None or agent.org_id != ctx.org_id or spec.tools_secret_name != JULIA_TOOLS_TOKEN_KEY:
         raise _err(403, "agent_not_allowed", "O token não pertence a este agente.")
     removed = delete_api_key(store, str(ctx.org_id), JULIA_TOOLS_TOKEN_KEY)
     logger.info("agents.julia_tools_token.deleted org_id=%s existed=%s", ctx.org_id, removed)
