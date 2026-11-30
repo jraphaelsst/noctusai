@@ -236,6 +236,7 @@ async def iniciar(
         transporte = transporte_factory(conexao)
 
         async def enviar_bloco(bloco: str) -> None:
+            julia_envio_gate.conferir(liberacao, conexao.id)  # every block is a send: the gate is checked where it leaves
             resp = await transporte.enviar_texto(telefone, bloco)
             _guardar_saida(message_store_factory, org_id, conexao, chat_id, bloco, resp)
 

@@ -317,11 +317,13 @@ def enviador_padrao(
             telefone = telefone_do_contato(contato) or ""
 
             async def enviar_um(bloco: str) -> Any:
+                julia_envio_gate.conferir(liberacao, record.id)  # every block is a send: the gate is checked where it leaves
                 return await transporte.enviar_texto(telefone, bloco)
         else:
             waha = waha_factory(base_url=record.base_url or None, api_key=record.api_key, session=record.session_name)
 
             async def enviar_um(bloco: str) -> Any:
+                julia_envio_gate.conferir(liberacao, record.id)  # every block is a send: the gate is checked where it leaves
                 return await waha.send_text(contato["chat_id"], bloco)
 
         ritmo_cfg = cfg if cfg is not None else _settings
