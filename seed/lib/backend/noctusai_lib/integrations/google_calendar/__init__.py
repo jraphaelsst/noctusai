@@ -22,6 +22,11 @@ landed 2026-05-03.
 - Pure-function mappers (`event_to_google_body`,
   `google_body_to_created_event`, `parse_google_datetime`).
 
+**Two-way sync surface** (``sync.py`` / ``sync_oauth.py``): ``CalendarSyncClient``
+Protocol over RAW v3 bodies — incremental pull by ``syncToken``
+(``SyncTokenExpired`` on 410), ``If-Match`` etag push (``EtagConflict`` on 412),
+per-call ``sendUpdates``. ``FakeCalendarSyncClient`` + ``make_calendar_sync_client``.
+
 **Default factory** (`get_calendar_adapter`): returns `FakeCalendarAdapter`
 when no resolver is supplied (dev/test default). Pass a
 `CalendarCredentialResolver` to get a real adapter — the kind is picked
@@ -39,6 +44,14 @@ from noctusai_lib.integrations.google_calendar.mappers import (
     event_to_google_body,
     google_body_to_created_event,
     parse_google_datetime,
+)
+from noctusai_lib.integrations.google_calendar.sync import (
+    CalendarSyncClient,
+    EtagConflict,
+    FakeCalendarSyncClient,
+    SyncPage,
+    SyncTokenExpired,
+    make_calendar_sync_client,
 )
 from noctusai_lib.integrations.google_calendar.types import (
     CalendarAdapter,
@@ -127,6 +140,12 @@ __all__ = [
     "CalendarAdapter",
     "CalendarCredentialResolver",
     "CalendarCredentials",
+    "CalendarSyncClient",
+    "EtagConflict",
+    "FakeCalendarSyncClient",
+    "SyncPage",
+    "SyncTokenExpired",
+    "make_calendar_sync_client",
     "CreatedEvent",
     "EventAttendee",
     "EventInput",
