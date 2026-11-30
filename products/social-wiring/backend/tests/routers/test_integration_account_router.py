@@ -346,7 +346,7 @@ class TestYouTubeOAuthStart:
         body = resp.json()
         assert "auth_url" in body
         assert "state" in body
-        assert _ORG_A in body["state"]
+        _assert_state_bound_to_session(oauth_states, resp, "youtube")
 
     def test_start_503_when_client_id_missing(self, client):
         """503 when YOUTUBE_CLIENT_ID is empty."""
@@ -486,8 +486,8 @@ class TestYouTubeOAuthCallback:
         prev = {k: app.dependency_overrides.get(k) for k in overrides}
         app.dependency_overrides.update(overrides)
         try:
-            state, _ck = oauth_states.issue(_ORG_A, "youtube")
-            for _ in range(2):  # connect the SAME channel twice
+            for _ in range(2):  # connect the SAME channel twice (each connect is its own single-use state)
+                state, _ck = oauth_states.issue(_ORG_A, "youtube")
                 resp = client.get(
                     "/api/integrations/accounts/youtube/oauth/callback"
                     f"?code=auth-code&state={state}",
@@ -892,7 +892,7 @@ class TestGmailOAuthStart:
         body = resp.json()
         assert "auth_url" in body
         assert "state" in body
-        assert _ORG_A in body["state"]
+        _assert_state_bound_to_session(oauth_states, resp, "gmail")
 
     def test_start_503_when_google_oauth_not_configured(self, client):
         """503 when GOOGLE_OAUTH_CLIENT_ID is empty."""
@@ -1064,7 +1064,7 @@ class TestDriveOAuthStart:
         body = resp.json()
         assert "auth_url" in body
         assert "state" in body
-        assert _ORG_A in body["state"]
+        _assert_state_bound_to_session(oauth_states, resp, "google_drive")
 
     def test_start_503_when_google_oauth_not_configured(self, client):
         from app.dependencies import get_settings
@@ -1401,8 +1401,8 @@ class TestMetaOAuthCallback:
         prev = {k: app.dependency_overrides.get(k) for k in overrides}
         app.dependency_overrides.update(overrides)
         try:
-            state, _ck = oauth_states.issue(_ORG_A, "meta")
-            for _ in range(2):
+            for _ in range(2):  # each connect is its own single-use, browser-bound state
+                state, _ck = oauth_states.issue(_ORG_A, "meta")
                 resp = client.get(
                     "/api/integrations/accounts/meta/oauth/callback"
                     f"?code=auth-code&state={state}",
@@ -1675,8 +1675,8 @@ class TestInstagramOAuthCallback:
         prev = {k: app.dependency_overrides.get(k) for k in overrides}
         app.dependency_overrides.update(overrides)
         try:
-            state, _ck = oauth_states.issue(_ORG_A, "instagram")
-            for _ in range(2):
+            for _ in range(2):  # each connect is its own single-use, browser-bound state
+                state, _ck = oauth_states.issue(_ORG_A, "instagram")
                 resp = client.get(
                     "/api/integrations/accounts/instagram/oauth/callback"
                     f"?code=auth-code&state={state}",
