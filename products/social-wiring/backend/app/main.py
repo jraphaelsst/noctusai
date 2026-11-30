@@ -374,6 +374,7 @@ from app.modules.empresas import register as _empresas
 from app.modules.transcricoes import register as _transcricoes
 from app.modules.atendimento_blocos import register as _atendimento_blocos
 from app.modules.supervisao import register as _supervisao
+from app.modules.agenda import register as _agenda
 
 # Append W2.2 (email_marketing) / W2.3 (scheduling) / W2.4 (media_creation)
 # / Phase 8 (youtube) / Leads-module (leads) / Meta-Ads-console (meta_ads)
@@ -476,6 +477,10 @@ MODULES = [
     # so its position is free. No upload route. Registers its two seed-scheduler
     # jobs (07:00 SP scorecards + report, 15-min handoff sweep) from `register()`.
     _supervisao,
+    # Agenda + Tarefas (one-agentic-ops, frente agenda). `/api/agenda/...` is a unique literal prefix; inside it
+    # literal segments (`/tarefas/por-dia`, `/google/conexoes/adotar-org`) are declared before `{id}`. No upload
+    # route. Registers its three seed-scheduler jobs (Google push 2 min, Google pull 10 min, reminders 03:10).
+    _agenda,
 ]
 
 # ─── Assembly (module-agnostic — do not special-case modules here) ───

@@ -48,7 +48,7 @@ from pydantic import BaseModel
 
 from app.config import settings
 from app.dependencies import coerce_org_uuid, get_admin_client, get_current_user_org
-from app.routers._oauth_state import sign_oauth_state, verify_oauth_state
+from app.routers._oauth_state import sign_oauth_state, verify_oauth_state_full
 from app.services.calendar import (
     CALENDAR_PROVIDER,
     FakeCalendarAdapter,
@@ -100,6 +100,49 @@ def _adapter_label(adapter) -> str:
     if isinstance(adapter, FakeCalendarAdapter):
         return "fake"
     return type(adapter).__name__
+
+
+def build_consent_url(state: str) -> tuple[str, list[str], str]:
+    """Google consent URL for a signed ``state`` -> ``(auth_url, scopes, scope_source)``.
+
+    Shared by ``/api/calendar/oauth/start`` and the agenda's per-org / per-user
+    connect (``/api/agenda/google/conectar``) — one registered redirect URI,
+    one scope resolution.
+    """
+    # Resolve scopes via the shared resolver — supports
+    # GOOGLE_OAUTH_SCOPES="auto" (kitchen-sink), empty (same), or an
+    # explicit comma/space-separated list.
+    from urllib.parse import urlencode
+
+    from app.services.google_scopes import (
+        GOOGLE_KITCHEN_SINK_SCOPES,
+        format_scopes_for_authorize,
+        resolve_google_scopes,
+    )
+
+    scopes = resolve_google_scopes(configured=settings.google_oauth_scopes)
+    raw = (settings.google_oauth_scopes or "").strip()
+    if raw and raw.lower() != "auto":
+        scope_source = "configured"
+    elif scopes == list(GOOGLE_KITCHEN_SINK_SCOPES):
+        scope_source = "kitchen-sink"
+    else:
+        scope_source = "configured"
+
+    # Build the URL manually so we don't pull google-auth-oauthlib for
+    # just the consent screen. Parameters match the standard Google
+    # OAuth 2.0 authorization-code flow.
+    auth_params = {
+        "client_id": settings.google_oauth_client_id,
+        "redirect_uri": settings.google_oauth_redirect_uri,
+        "response_type": "code",
+        "scope": format_scopes_for_authorize(scopes),
+        "access_type": "offline",
+        "prompt": "consent",  # forces refresh_token issuance every time
+        "state": state,
+        "include_granted_scopes": "true",
+    }
+    return "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(auth_params), scopes, scope_source
 
 
 # ─── Status ────────────────────────────────────────────────────────────
@@ -163,43 +206,7 @@ def calendar_oauth_start(
     _, _token, raw_org = auth
     resolved_org = coerce_org_uuid(raw_org)
     state = sign_oauth_state(resolved_org)
-
-    # Resolve scopes via the shared resolver — supports
-    # GOOGLE_OAUTH_SCOPES="auto" (kitchen-sink), empty (same), or an
-    # explicit comma/space-separated list.
-    from app.services.google_scopes import (
-        GOOGLE_KITCHEN_SINK_SCOPES,
-        format_scopes_for_authorize,
-        resolve_google_scopes,
-    )
-
-    scopes = resolve_google_scopes(configured=settings.google_oauth_scopes)
-    raw = (settings.google_oauth_scopes or "").strip()
-    if raw and raw.lower() != "auto":
-        scope_source = "configured"
-    elif scopes == list(GOOGLE_KITCHEN_SINK_SCOPES):
-        scope_source = "kitchen-sink"
-    else:
-        scope_source = "configured"
-
-    # Build the URL manually so we don't pull google-auth-oauthlib for
-    # just the consent screen. Parameters match the standard Google
-    # OAuth 2.0 authorization-code flow.
-    from urllib.parse import urlencode
-
-    auth_params = {
-        "client_id": settings.google_oauth_client_id,
-        "redirect_uri": settings.google_oauth_redirect_uri,
-        "response_type": "code",
-        "scope": format_scopes_for_authorize(scopes),
-        "access_type": "offline",
-        "prompt": "consent",  # forces refresh_token issuance every time
-        "state": state,
-        "include_granted_scopes": "true",
-    }
-    auth_url = (
-        "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(auth_params)
-    )
+    auth_url, scopes, scope_source = build_consent_url(state)
 
     if redirect_to_consent:
         return RedirectResponse(auth_url, status_code=status.HTTP_302_FOUND)
@@ -239,7 +246,7 @@ def calendar_oauth_callback(
     # anchor: verify_oauth_state raises 400 on a malformed OR tampered
     # token, so a forged/hand-crafted state can never bind a credential
     # to an org the flow wasn't started for.
-    org_id = verify_oauth_state(state)
+    org_id, marca = verify_oauth_state_full(state)
 
     store = _build_store()
 
@@ -322,6 +329,12 @@ def calendar_oauth_callback(
         "token_type": bundle.get("token_type", "Bearer"),
         "account_email": account_email,
     }
+    if marca.startswith("agenda."):
+        # The agenda's connect flow (org account or ONE user's own account): the signed marca says which.
+        from app.modules.agenda.router import concluir_conexao_google
+
+        return concluir_conexao_google(org_id, marca, stored_tokens, requested_scopes, account_email, store)
+
     store.put(
         str(org_id), CALENDAR_PROVIDER, stored_tokens, metadata={"channel_id": None, "channel_title": account_email, "scopes": requested_scopes})
 

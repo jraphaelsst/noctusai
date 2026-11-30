@@ -95,6 +95,10 @@ dependencies = [
     # oauth_adapter}.
     "google-api-python-client>=2.100.0",
     "google-auth>=2.30.0",
+    # google_calendar.sync_oauth (the two-way sync Real): a per-call AuthorizedHttp so the
+    # discovery client is thread-safe under the scheduler; httplib2 is its transport.
+    "google-auth-httplib2>=0.2.0",
+    "httplib2>=0.22.0",
     # Symmetric crypto — Fernet-based at-rest token encryption used by
     # noctusai_lib.security.encrypted_tokens (OAuth tokens, similar small
     # secrets) AND HMAC primitives used by noctusai_lib.security.webhook_signatures.
