@@ -66,7 +66,7 @@ async def test_real_atualizar_cliente_reads_then_puts_fields_with_a_dated_observ
 
     def answer(req: httpx.Request) -> httpx.Response:
         if req.method == "GET":
-            return httpx.Response(200, json={"Codigo": "501", "Observacoes": "linha antiga"})
+            return httpx.Response(200, json={"Codigo": "501", "Observacoes": "Cliente VIP\n10/10/26 X informa y. (Z)"})
         return httpx.Response(200, json={"status": 200})
 
     linha = await _real(answer, seen).atualizar_cliente("501", {"Profissao": "médica"}, **UPD)
@@ -74,7 +74,7 @@ async def test_real_atualizar_cliente_reads_then_puts_fields_with_a_dated_observ
     assert get.method == "GET" and get.url.path == "/clientes/detalhes" and get.url.params["cliente"] == "501"
     assert put.method == "PUT" and put.url.path == "/clientes/detalhes" and put.url.params["cliente"] == "501"
     fields = _cadastro(put)["fields"]
-    assert fields["Profissao"] == "médica" and fields["Observacoes"].split("\n") == [linha, "linha antiga"]
+    assert fields["Profissao"] == "médica" and fields["Observacoes"].split("\n") == ["Cliente VIP", linha, "10/10/26 X informa y. (Z)"]  # header, ours, older dated
     assert "cliente pediu" in linha and "Julia" in linha
 
 

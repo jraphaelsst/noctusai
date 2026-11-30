@@ -85,7 +85,7 @@ CREATE OR REPLACE FUNCTION public.current_org_id_for(text) RETURNS uuid LANGUAGE
 
 
 def _need(cond: str, msg: str) -> str:
-    return f"IF NOT ({cond}) THEN RAISE EXCEPTION '{msg}: %', r; END IF;"
+    return f"IF NOT ({cond}) THEN RAISE EXCEPTION '{msg}: c=% r=%', left(coalesce(c::text, ''), 300), left(coalesce(r::text, ''), 120); END IF;"
 
 
 P1 = "'{\"a\":1}'::jsonb"
