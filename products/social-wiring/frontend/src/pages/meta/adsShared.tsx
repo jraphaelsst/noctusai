@@ -61,7 +61,7 @@ export function activityLabel(a: AdsActivity): string {
 
 // ─── Date range ─────────────────────────────────────────────────────────────
 
-export type RangePreset = "7d" | "28d" | "this_month" | "last_month";
+export type RangePreset = "7d" | "28d" | "30d" | "this_month" | "last_month";
 
 export interface DateRange {
   since: string; // YYYY-MM-DD
@@ -79,9 +79,9 @@ export function rangeForPreset(preset: RangePreset, now = new Date()): DateRange
     since.setDate(today.getDate() - 6);
     return { since: iso(since), until: iso(today) };
   }
-  if (preset === "28d") {
+  if (preset === "28d" || preset === "30d") {
     const since = new Date(today);
-    since.setDate(today.getDate() - 27);
+    since.setDate(today.getDate() - (preset === "28d" ? 27 : 29));
     return { since: iso(since), until: iso(today) };
   }
   if (preset === "this_month") {
@@ -99,6 +99,7 @@ export function rangeForPreset(preset: RangePreset, now = new Date()): DateRange
 const PRESET_LABELS: Record<RangePreset, string> = {
   "7d": "Últimos 7 dias",
   "28d": "Últimos 28 dias",
+  "30d": "Últimos 30 dias",
   this_month: "Este mês",
   last_month: "Mês passado",
 };
@@ -109,12 +110,18 @@ export function useDateRange(initial: RangePreset = "28d") {
   return { preset, setPreset, range };
 }
 
+/** Presets every Ads subtab offers by default ("30d" is opt-in: the
+ *  campaign-control sheet's 7/30-day report). */
+const DEFAULT_PRESETS: RangePreset[] = ["7d", "28d", "this_month", "last_month"];
+
 export function DateRangeSelect({
   preset,
   onChange,
+  presets = DEFAULT_PRESETS,
 }: {
   preset: RangePreset;
   onChange: (p: RangePreset) => void;
+  presets?: RangePreset[];
 }) {
   return (
     <div className="flex items-center gap-2">
@@ -124,7 +131,7 @@ export function DateRangeSelect({
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {(Object.keys(PRESET_LABELS) as RangePreset[]).map((p) => (
+          {presets.map((p) => (
             <SelectItem key={p} value={p}>
               {PRESET_LABELS[p]}
             </SelectItem>

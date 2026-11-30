@@ -20,6 +20,7 @@
 import { lazy, Suspense, useState, type LazyExoticComponent } from "react";
 import {
   BarChart3,
+  ClipboardList,
   DollarSign,
   Grid3x3,
   History,
@@ -50,6 +51,7 @@ const FbConteudo = lazy(() => import("@/pages/meta/FbConteudo"));
 const FbComentarios = lazy(() => import("@/pages/meta/FbComentarios"));
 const AdsVisaoGeral = lazy(() => import("@/pages/meta/AdsVisaoGeral"));
 const AdsCampanhas = lazy(() => import("@/pages/meta/AdsCampanhas"));
+const AdsControle = lazy(() => import("@/pages/meta/AdsControle"));
 const AdsHistorico = lazy(() => import("@/pages/meta/AdsHistorico"));
 const AdsFinanceiro = lazy(() => import("@/pages/meta/AdsFinanceiro"));
 const AdsLeads = lazy(() => import("@/pages/meta/AdsLeads"));
@@ -89,6 +91,9 @@ const FB_SUBTABS: SocialDashboardSubtab[] = [
 // workspace-configured System-User account, not the connection switcher.
 const ADS_SUBTABS: SocialDashboardSubtab[] = [
   { key: "overview", label: "Visão geral", icon: BarChart3, render: lazyPanel(AdsVisaoGeral) },
+  // "Controle": the director's spreadsheet — which campaigns run, which
+  // imóveis are on air, with campaign AND ad status filters + download.
+  { key: "control", label: "Controle", icon: ClipboardList, render: lazyPanel(AdsControle) },
   { key: "campaigns", label: "Campanhas", icon: Table2, render: lazyPanel(AdsCampanhas) },
   { key: "history", label: "Histórico", icon: History, render: lazyPanel(AdsHistorico) },
   { key: "financial", label: "Financeiro", icon: DollarSign, render: lazyPanel(AdsFinanceiro) },

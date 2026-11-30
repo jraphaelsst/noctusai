@@ -27,6 +27,15 @@ vi.mock("@/hooks/useMetaAds", () => ({
   useAdsAccount: mockUseAdsAccount,
   useAdsCampaigns: mockUseAdsCampaigns,
   useAdsChildren: mockUseAdsChildren,
+  ADS_STATUS_ROTULO: {
+    ativo: "Ativo",
+    pausado: "Pausado",
+    em_analise: "Em análise",
+    com_problema: "Com problema",
+    encerrado: "Encerrado",
+    outro: "Outro",
+    todos: "Todos",
+  },
 }));
 
 vi.mock("@/components/ui/card", () => ({
@@ -223,6 +232,17 @@ describe("AdsCampanhas", () => {
     });
     const { screen } = await renderPage();
     expect(screen.getByTestId("ads-error")).toBeTruthy();
+  });
+
+  it("threads the ad-status filter into the ad-level children query (server-side), defaulting to 'todos'", async () => {
+    const { screen } = await renderPage();
+    await drillToAdRow(screen);
+    const adCalls = mockUseAdsChildren.mock.calls.filter((c) => c[1] === "ad" && c[0]);
+    expect(adCalls.length).toBeGreaterThan(0);
+    expect(adCalls.every((c) => c[2] === "todos")).toBe(true);
+    // The ad-status select exists alongside the campaign-status one.
+    expect(screen.getByText("Anúncio: ativo")).toBeTruthy();
+    expect(screen.getByText("Campanha: ativas")).toBeTruthy();
   });
 
   it("clicking the AD row opens AdDetalheModal with the AD's own object_id — not the campaign's or ad set's", async () => {
