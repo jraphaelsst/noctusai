@@ -87,6 +87,58 @@ services:
       timeout: 5s
       retries: 3
       start_period: 40s
+  waha-one-juridico:
+    # social-wiring's own WhatsApp number (session `default`). Internal only: http://waha-one-juridico:3000
+    image: devlikeapro/waha:noweb-2026.9.2
+    platform: linux/amd64
+    container_name: noctus-waha-one-juridico
+    environment:
+      WHATSAPP_DEFAULT_ENGINE: NOWEB
+      WHATSAPP_API_KEY: ${WAHA_ONE_JURIDICO_API_KEY:?generate WAHA_ONE_JURIDICO_API_KEY in .env.fleet on the VPS}
+      WHATSAPP_HOOK_HMAC_KEY: ${WAHA_ONE_JURIDICO_HMAC_SECRET:?generate WAHA_ONE_JURIDICO_HMAC_SECRET in .env.fleet on the VPS}
+      WAHA_DASHBOARD_ENABLED: "false"
+      WHATSAPP_SWAGGER_ENABLED: "false"
+      NODE_OPTIONS: --max-old-space-size=384
+    expose:
+      - "3000"
+    volumes:
+      - waha_one_juridico:/app/.sessions
+    networks:
+      - noctus-net
+    mem_limit: 512m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:3000/ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+  waha-one-adm:
+    # social-wiring's own WhatsApp number (session `default`). Internal only: http://waha-one-adm:3000
+    image: devlikeapro/waha:noweb-2026.9.2
+    platform: linux/amd64
+    container_name: noctus-waha-one-adm
+    environment:
+      WHATSAPP_DEFAULT_ENGINE: NOWEB
+      WHATSAPP_API_KEY: ${WAHA_ONE_ADM_API_KEY:?generate WAHA_ONE_ADM_API_KEY in .env.fleet on the VPS}
+      WHATSAPP_HOOK_HMAC_KEY: ${WAHA_ONE_ADM_HMAC_SECRET:?generate WAHA_ONE_ADM_HMAC_SECRET in .env.fleet on the VPS}
+      WAHA_DASHBOARD_ENABLED: "false"
+      WHATSAPP_SWAGGER_ENABLED: "false"
+      NODE_OPTIONS: --max-old-space-size=384
+    expose:
+      - "3000"
+    volumes:
+      - waha_one_adm:/app/.sessions
+    networks:
+      - noctus-net
+    mem_limit: 512m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:3000/ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
 
 networks:
   noctus-net:
@@ -100,3 +152,7 @@ volumes:
     name: noctus-waha-assistant
   waha_sw_vendas:
     name: noctus-waha-sw-vendas
+  waha_one_juridico:
+    name: noctus-waha-one-juridico
+  waha_one_adm:
+    name: noctus-waha-one-adm

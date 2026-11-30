@@ -480,6 +480,23 @@ The conversations pipeline `social-wiring` grew (chat list, thread, reply, unrea
 
 **Relation to the agents team (shared kernel / open host).** The policy model, the client choke point and the edge render are a SHARED KERNEL owned here: agents' Julia line and the noc-agent line consume them as-is (declare a policy, register it, get the guard and the Fake for free), and a change to the schema or the decision table is made here, with both sides notified, never forked. The wire form (the JSON env value and the `waha-instances.yml` keys) is the OPEN-HOST protocol agents can consume without importing seed code. Julia's lines are `send: enabled`; they gain the fail-closed refusal of an undeclared line.
 
+## 6b. Team lines: a member's own number, with the main line as fallback (social-wiring, 2026-11-30)
+
+**What.** Owner request 2026-11-30 (project one-agentic-ops): team members get their OWN WhatsApp line next to the main SDR/Julia line (`shared`, `noctus-waha`). WAHA CORE holds one session per container, so "a team WAHA with one session per person" is ONE CONTAINER PER PERSON (WAHA Plus would hold them in one container; it is a paid license, see § 6 Limits). Declared in `deploy/fleet/waha-instances.yml`:
+
+| Line (instance name) | Person | Service / base URL | Volume | Key names (`.env.fleet` AND root `.env`) | State |
+|---|---|---|---|---|---|
+| `one-juridico` | Marina (jurídico) | `waha-one-juridico` / `http://waha-one-juridico:3000` | `noctus-waha-one-juridico` | `WAHA_ONE_JURIDICO_API_KEY`, `WAHA_ONE_JURIDICO_HMAC_SECRET` | planned: declared, NOT applied, NOT paired |
+| `one-adm` | Tamires (administrativo) | `waha-one-adm` / `http://waha-one-adm:3000` | `noctus-waha-one-adm` | `WAHA_ONE_ADM_API_KEY`, `WAHA_ONE_ADM_HMAC_SECRET` | planned: declared, NOT applied, NOT paired |
+
+Both: session `default` (CORE), image/engine/limits of every rendered instance (§ 6), internal only on `noctus-net` (no tunnel route, no published port, like `sw-vendas`: WAHA only CALLS OUT to SW's webhook, `resolve_product_url('social-wiring') + /api/whatsapp/webhook/{token}`, which SW already serves; nothing calls into WAHA from outside), dashboard + Swagger off, policy `{send: enabled, mark_online: false, full_sync: false, auto_repair: false}` (presence and history backfill off; a human drives every re-pair). social-wiring's `WAHA_LINE_POLICIES` carries both URL keys (derived, keeper-checked).
+
+**How SW addresses a team line.** Through the existing multi-line contract (§ 6 "Multi-line products"): `POST /api/whatsapp/connections` with `instancia: "one-juridico"` (or `one-adm`) creates the connection row on that instance; the row stores `base_url`; the api key and webhook HMAC secret are read per line from the env names above. The webhook URL the product sets on the session carries that connection's own webhook token, so the inbound already says WHICH line received it (no shared webhook, no global `WHATSAPP_HOOK_URL`).
+
+**Fallback rule (the contract SW must implement).** A send on behalf of a team member uses the member's line only when (a) a connection row for that member's instance exists and (b) its live session status is `WORKING`; any other state (no row, `STOPPED`, `SCAN_QR_CODE`, `FAILED`, the container down, a status read that errors) sends from the org's main line (`julia_linha.linha_da_org`, today the `shared` host), and the fallback is recorded as an event (line chosen, reason), never silent. Today SW resolves ONE line per org (§ 8); the per-member choice is a social-wiring backend slice, `NOC-REMEDIATE[sw-team-line-fallback]` (project one-agentic-ops), not part of the infra declaration.
+
+**Bring-up (one line at a time, owner-consented QR).** (1) land the declaration, `deploy_pull` onto the VPS; (2) on the VPS generate the 2 keys (`waha_instance action='plan' name=<line>` prints the command), copy both values into the root `.env`, recreate `social-wiring` so it reads them; (3) `waha_instance action='apply' name=<line> confirm=True` (container only; no session); (4) only when the owner says so: `provision`, create the connection with `instancia=<line>`, pair the QR from SW; (5) `action='list'` for health/RSS. Rollback: `waha_instance action='remove' name=<line> confirm=True` (snapshots the volume, never deletes it); revert the yml entry + render. Capacity: +2 x 512 MB cap (~210 MB RSS idle each).
+
 ## 7. Per-app switch, borrowed sessions and purge
 
 Added 2026-10-26 (monica-v1 test phase). **Interim design — the owner has said the restructuring of these comes later**; this is the smallest shape that is safe while one WAHA number is shared by several apps.
