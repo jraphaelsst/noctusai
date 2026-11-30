@@ -50,7 +50,8 @@ describe('snapping', () => {
   });
   it('move keeps the grab offset + duration, snaps to 15 min, stays in the day', () => {
     const r = { start: hm(9), end: hm(10) };
-    expect(moveRange(r, 20, hm(11, 27))).toEqual({ start: hm(11, 15), end: hm(12, 15) });
+    expect(moveRange(r, 20, hm(11, 27))).toEqual({ start: hm(11), end: hm(12) }); // 11:07 snaps to 11:00
+    expect(moveRange(r, 20, hm(11, 30))).toEqual({ start: hm(11, 15), end: hm(12, 15) }); // 11:10 snaps to 11:15
     expect(moveRange(r, 0, hm(23, 50))).toEqual({ start: hm(23), end: hm(24) });
     expect(moveRange(r, 30, 0)).toEqual({ start: 0, end: hm(1) });
   });
