@@ -89,6 +89,7 @@ def salvar_linha(db: Any, log: Any, org_id: UUID | str, user_id: UUID | str, dad
         _registrar(log.record_created(org, {"entity_id": str(salvo["id"])}, data=resumo, actor_id=ator_id), "created",
                    salvo["id"])
         return salvo
+    atual = dict(atual)  # the pre-update snapshot: `antes` / `from_state` must not read the row the update moved
     patch.update({"saude_status": None, "saude_verificada_em": None})
     salvo = (
         db.table(T_LINHAS).update(patch).eq("id", atual["id"]).eq("org_id", org).execute().data or [{**atual, **patch}]
