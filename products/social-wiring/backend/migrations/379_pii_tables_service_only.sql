@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration 376 -- social_wiring: PII tables are service-only (security audit 2026-11-30, P1-A)
+-- Migration 379 -- social_wiring: PII tables are service-only (security audit 2026-11-30, P1-A)
 -- ============================================================================
 -- WHY
 -- ---

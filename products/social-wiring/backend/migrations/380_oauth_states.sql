@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration 377 -- social_wiring.oauth_states: browser-bound, single-use OAuth `state` (security audit 2026-11-30, P1-B)
+-- Migration 380 -- social_wiring.oauth_states: browser-bound, single-use OAuth `state` (security audit 2026-11-30, P1-B)
 -- ============================================================================
 -- WHY
 -- ---
