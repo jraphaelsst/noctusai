@@ -23,6 +23,8 @@ const byKey = (groups: AnyGroup[], key: string) => allGroups(groups).find((g) =>
 const IMOBSHOTAI_HREFS = ["/imobshotai", "/imobshotai/fotos/novo", "/imobshotai/video/novo"];
 /** The per-line WhatsApp inboxes (sw-whatsapp-chat-janela): new pages, one per team line's area. */
 const CONVERSAS_HREFS = ["/conversas/juridico", "/conversas/administrativo", "/conversas/marketing"];
+/** Agenda + Tarefas (one-agentic-ops, 2026-11-30): new page, status_pagina key `agenda`. */
+const AGENDA_HREFS = ["/agenda"];
 
 /** Every href the sidebar listed before W3-S1 (frozen snapshot: deep links never move). */
 const PRE_EXISTING_HREFS = [
@@ -146,7 +148,7 @@ describe.each([
   it("no orphan pages: nothing in the nav that was not already a SW page", () => {
     const hrefs = allItems(groups).map((i) => i.href);
     expect(new Set(hrefs).size).toBe(hrefs.length);
-    expect(hrefs.filter((h) => !PRE_EXISTING_HREFS.includes(h) && !IMOBSHOTAI_HREFS.includes(h) && !CONVERSAS_HREFS.includes(h))).toEqual([]);
+    expect(hrefs.filter((h) => !PRE_EXISTING_HREFS.includes(h) && !IMOBSHOTAI_HREFS.includes(h) && !CONVERSAS_HREFS.includes(h) && !AGENDA_HREFS.includes(h))).toEqual([]);
   });
 
   it("Conexões is gone; its pages sit in Integrações / Redes Sociais / Atendimento", () => {

@@ -19,6 +19,15 @@ class TestRoutes:
     def test_gated_route_allowed(self):
         assert _write(ROUTE, "@router.get('/x')\ndef x(ctx=Depends(require_platform_admin)):\n    return 1\n") is None
 
+    def test_make_router_with_guard_gates_every_route(self):
+        # the guard's own advice (`make_router(tier=..., guard=...)`) must pass: the router-level dependency gates each route
+        src = "router = make_router(tier='org', guard=auth_dependency, prefix='/x')\n\n@router.get('/x')\ndef x(): ...\n"
+        assert _write(ROUTE, src) is None
+
+    def test_make_router_without_guard_still_judged(self):
+        src = "router = make_router(tier='service', prefix='/x')\n\n@router.get('/x')\ndef x(): ...\n"
+        assert _write(ROUTE, src)
+
     def test_public_needs_category(self):
         bad = "@router.get('/x')\n@access_tier('public', reason='y')\ndef x(): ...\n"
         assert _write(ROUTE, bad)

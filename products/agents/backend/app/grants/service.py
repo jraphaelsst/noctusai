@@ -15,7 +15,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable
+from typing import Any, Callable, Mapping
 from uuid import UUID
 
 from noctusai_lib.api.auth.grants import GrantDelivery, GrantDeliveryError, GrantPayload
@@ -29,7 +29,7 @@ from noctusai_lib.security.api_keys import (
 
 from app.channels.token_audit import TokenAudit
 from app.grants.orgs import OrgDirectory
-from app.grants.registry import GRANT_CHANNEL_SCOPES, GRANT_ISSUER, GrantProduct, get_grant_product
+from app.grants.registry import GRANT_CHANNEL_SCOPES, GRANT_ENTRIES, GRANT_ISSUER, GrantEntry
 from app.grants.store import Grant, GrantExists, GrantStore
 from app.stores.errors import NotFound
 
@@ -100,6 +100,7 @@ class GrantService:
         studio_store: Any,
         audit: TokenAudit,
         clock: Callable[[], datetime] | None = None,
+        registry: Mapping[tuple[str, str], GrantEntry] | None = None,
     ) -> None:
         self._grants = grants
         self._orgs = orgs
@@ -109,6 +110,8 @@ class GrantService:
         self._studio = studio_store
         self._audit = audit
         self._clock = clock or (lambda: datetime.now(timezone.utc))
+        #: ``(product, agent_key) -> GrantEntry`` (``app.grants.registry.GRANT_ENTRIES``; a test passes its own).
+        self._registry = GRANT_ENTRIES if registry is None else registry
 
     # ── reads ────────────────────────────────────────────────────────────────
     def list(self) -> list[tuple[Grant, str | None]]:
@@ -144,7 +147,7 @@ class GrantService:
 
     # ── create ───────────────────────────────────────────────────────────────
     def create(self, *, agent_key: str, product: str, org_id: UUID, actor: UUID | None, expires_at: datetime | None = None) -> Grant:
-        spec = self._spec(product, agent_key)
+        spec = self._spec(product, agent_key, delivering=True)
         if self._orgs.get(org_id) is None:
             raise GrantError(404, "org_not_found", "Organização não encontrada.")
         agent = self._agent(org_id, agent_key)
@@ -169,7 +172,7 @@ class GrantService:
     # ── rotate ───────────────────────────────────────────────────────────────
     def rotate(self, grant_id: UUID, *, actor: UUID | None) -> Grant:
         grant = self._active(grant_id)
-        spec = self._spec(grant.product, grant.agent_key)
+        spec = self._spec(grant.product, grant.agent_key, delivering=True)
         old_channel, old_tools = grant.channel_token_id, grant.product_token_id
         minted: list[_Minted] = []
         prior = self._read_tools_secret(spec, grant.org_id)
@@ -207,12 +210,19 @@ class GrantService:
         return updated
 
     # ── internals ────────────────────────────────────────────────────────────
-    def _spec(self, product: str, agent_key: str) -> GrantProduct:
-        spec = get_grant_product(product)
+    def _spec(self, product: str, agent_key: str, *, delivering: bool = False) -> GrantEntry:
+        """The registry entry of ``(product, agent_key)``. ``delivering`` (create / rotate: a credential is PUT to the
+        product): refused while the product's receiver keeps one credential for the whole product and this entry is not
+        the one it holds -- the delivery would overwrite another agent's credential."""
+        spec = self._registry.get((product, agent_key))
         if spec is None:
-            raise GrantError(422, "product_unknown", "Produto desconhecido.")
-        if agent_key not in spec.agent_keys:
+            if not any(e.slug == product for e in self._registry.values()):
+                raise GrantError(422, "product_unknown", "Produto desconhecido.")
             raise GrantError(422, "agent_not_grantable", "Este agente não pode ser concedido a este produto.")
+        if delivering and not spec.receiver_ready:
+            raise GrantError(
+                409, "receptor_sem_multiagente",
+                "O produto ainda guarda uma credencial só por organização: conceder este agente substituiria a de outro.")
         return spec
 
     def _get(self, grant_id: UUID) -> Grant:
@@ -223,7 +233,7 @@ class GrantService:
 
     def _active(self, grant_id: UUID) -> Grant:
         grant = self._get(grant_id)
-        spec = get_grant_product(grant.product)
+        spec = self._registry.get((grant.product, grant.agent_key))
         needs_tools = spec is None or spec.has_tools  # an unknown product keeps the strict (tools-required) reading
         if grant.status != "ativo" or grant.channel_token_id is None or (needs_tools and grant.product_token_id is None):
             raise GrantError(409, "grant_not_active", "O grant não está ativo.")
@@ -252,7 +262,7 @@ class GrantService:
         return token
 
     def _issue_and_deliver(
-        self, *, spec: GrantProduct, grant: Grant, agent_id: UUID, actor: UUID | None, expires_at: datetime | None,
+        self, *, spec: GrantEntry, grant: Grant, agent_id: UUID, actor: UUID | None, expires_at: datetime | None,
         minted: list[_Minted],
     ) -> tuple[MintedApiToken, MintedApiToken | None]:
         """D2 steps 1-5 for ONE pair. Every minted id lands in ``minted`` as soon as it exists (the caller's
@@ -275,6 +285,8 @@ class GrantService:
             tools = self._mint(
                 spec.schema, minted, "tools", "mint_tools",
                 org_id=org_id, label=spec.tools_label, scopes=[spec.tools_scope], expires_at=expires_at,
+                # a scope several agents share is told apart by the token row's agent (``GrantEntry.tools_bind_agent``)
+                principal_agent_id=agent_id if spec.tools_bind_agent else None,
                 issuer=GRANT_ISSUER, minted_by=actor,
             )
             try:
@@ -312,7 +324,7 @@ class GrantService:
     _TOOLS_SECRET_STAGES = ("store_tools", "mint_delivery", "deliver")
 
     def _abort(
-        self, grant: Grant, spec: GrantProduct, minted: list[_Minted], stage: _Stage, *, prior: str | None,
+        self, grant: Grant, spec: GrantEntry, minted: list[_Minted], stage: _Stage, *, prior: str | None,
         keep_status: bool = False,
     ) -> None:
         """Undo one failed attempt and raise. Revokes everything minted, restores the stored tools secret."""
@@ -349,7 +361,7 @@ class GrantService:
         return True
 
     def _revoke_pair(
-        self, org_id: UUID, spec: GrantProduct, channel_id: UUID | None, tools_id: UUID | None, *,
+        self, org_id: UUID, spec: GrantEntry, channel_id: UUID | None, tools_id: UUID | None, *,
         actor: UUID | None, agent_key: str,
     ) -> list[UUID]:
         """Revoke a grant's two tokens; returns the ids that could NOT be revoked."""
@@ -359,9 +371,14 @@ class GrantService:
         ]
         return [m.token_id for m in pair if m and not self._revoke_one(m, org_id, actor=actor)]
 
-    def _notify_product_revoked(self, spec: GrantProduct, grant: Grant) -> None:
+    def _notify_product_revoked(self, spec: GrantEntry, grant: Grant) -> None:
         """Best-effort DELETE on the product (it sees 401 once its credential is revoked anyway). Needs its own
-        one-shot delivery token; any failure here is logged, never raised."""
+        one-shot delivery token; any failure here is logged, never raised. An entry whose product keeps one credential
+        row cannot be told apart in a ``DELETE`` (``GrantEntry.notifies_revoke``): it sends none."""
+        if not spec.notifies_revoke:
+            logger.info("agents.grants.product_revoke_skipped grant_id=%s product=%s agent_key=%s reason=delete_names_no_agent",
+                        grant.id, spec.slug, grant.agent_key)
+            return
         minted: list[_Minted] = []
         try:
             token = self._mint(
@@ -385,7 +402,7 @@ class GrantService:
         except EncryptionNotConfigured as exc:
             raise GrantError(503, "encryption_not_configured", "Armazenamento seguro indisponível.") from exc
 
-    def _read_tools_secret(self, spec: GrantProduct, org_id: UUID) -> str | None:
+    def _read_tools_secret(self, spec: GrantEntry, org_id: UUID) -> str | None:
         """The org's current stored tools secret (so a failed attempt can put it back)."""
         if not spec.has_tools:
             return None
@@ -397,7 +414,7 @@ class GrantService:
             raise GrantError(503, "tools_store_unavailable", "Armazenamento seguro indisponível.") from exc
         return (stored.tokens or {}).get("value") if stored else None
 
-    def _restore_tools_secret(self, spec: GrantProduct, org_id: UUID, prior: str | None) -> None:
+    def _restore_tools_secret(self, spec: GrantEntry, org_id: UUID, prior: str | None) -> None:
         if not spec.has_tools:
             return
         try:
@@ -408,7 +425,7 @@ class GrantService:
         except Exception as exc:
             logger.error("agents.grants.tools_secret_restore_failed org_id=%s error=%s", org_id, type(exc).__name__)
 
-    def _drop_tools_secret(self, spec: GrantProduct, org_id: UUID) -> None:
+    def _drop_tools_secret(self, spec: GrantEntry, org_id: UUID) -> None:
         if not spec.has_tools:
             return
         try:

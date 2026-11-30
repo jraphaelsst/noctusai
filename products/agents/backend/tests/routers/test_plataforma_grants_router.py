@@ -477,3 +477,16 @@ class TestAssistantGrant:
         resp = assistant.post(URL, json={"agent_key": "julia", "product": "assistant", "org_id": str(TARGET_ORG)})
         assert resp.status_code == 422 and resp.json()["code"] == "agent_not_grantable"
         assert assistant.kit.all("agents") == []
+
+
+class TestSecondAgentOnSocialWiring:
+    """SW's receiver still keeps ONE `api_key:agents` row: granting the Diretor there would overwrite Julia's credential.
+    Refused before anything is minted, until the SW sink stores per-agent credentials (`receiver_multi_agent`)."""
+
+    def test_the_diretor_is_refused_409_and_mints_nothing(self, kit):
+        _platform_admin(kit)
+        kit.kit.studio.create_studio_agent(
+            TARGET_ORG, "diretor-de-criacao", "Diretor", None, runtime="llm", owner_product="social-wiring")
+        resp = _create(kit, agent_key="diretor-de-criacao")
+        assert resp.status_code == 409 and resp.json()["code"] == "receptor_sem_multiagente", resp.text
+        assert kit.kit.all("agents") == [] and kit.kit.all("social_wiring") == [] and kit.kit.delivery.calls == []

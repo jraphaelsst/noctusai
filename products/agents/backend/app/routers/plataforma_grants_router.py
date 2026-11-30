@@ -32,7 +32,7 @@ from app.dependencies import (
     require_platform_admin,
 )
 from app.grants.orgs import ORG_LIST_MAX, OrgDirectory
-from app.grants.registry import list_grant_products
+from app.grants.registry import grantable_agent_keys, list_grant_products
 from app.grants.service import GrantError, GrantService
 from app.grants.store import Grant, GrantStore
 from app.routers.studio_agents_router import actor_id, get_studio_definition_store_dep, http_error
@@ -146,7 +146,7 @@ def grant_options(
     """The pickers. Products and their grantable agent keys come from the server registry; orgs from core, searched
     by name (``q``) and capped at ``limit``."""
     return GrantOpcoesOut(
-        produtos=[ProdutoOut(slug=p.slug, label=p.label, agent_keys=list(p.agent_keys)) for p in list_grant_products()],
+        produtos=[ProdutoOut(slug=p.slug, label=p.label, agent_keys=list(grantable_agent_keys(p.slug))) for p in list_grant_products()],
         orgs=[OrgOut(id=o.id, nome=o.nome, slug=o.slug) for o in orgs.search(q, limit=limit)],
     )
 

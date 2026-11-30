@@ -21,7 +21,7 @@ from typing import Any, Mapping, Optional
 import httpx
 from noctusai_lib.integrations import rate_limit
 
-from .observacoes import campo_obs, compor_campos, exigir_motivo
+from .observacoes import OBS_CLIENTE, campo_obs, compor_campos, compor_campos_em, compor_nota, exigir_motivo
 from noctusai_lib.primitives.not_configured import IntegrationNotConfigured
 
 logger = logging.getLogger(__name__)
@@ -947,15 +947,51 @@ class VistaClient:
         atual = unwrap_keyed_record(lido.data, codigo) or {}
         a_enviar, linha = compor_campos(
             campos, atual, finalidade=finalidade, fonte=fonte, canal=canal, motivo=motivo, autor=autor, conversa_url=conversa_url, rotulos=rotulos)
-        escrita = await self._request(
-            "/imoveis/detalhes",
-            method="PUT",
-            extra_params={"imovel": codigo},
-            cadastro={"fields": a_enviar},
-        )
+        await self._put_detalhes("/imoveis/detalhes", {"imovel": codigo}, a_enviar)
+        return linha
+
+    async def _put_detalhes(self, endpoint: str, alvo: Mapping[str, Any], campos: Mapping[str, Any]) -> VistaCallResult:
+        """`PUT <endpoint>?<alvo>` with `cadastro={"fields": campos}`; a 200 whose body carries `status >= 400` is Vista's soft
+        error and raises like a real one (never read as success)."""
+        escrita = await self._request(endpoint, method="PUT", extra_params=dict(alvo), cadastro={"fields": dict(campos)})
         corpo = escrita.data
         if isinstance(corpo, dict) and isinstance(corpo.get("status"), int) and corpo["status"] >= 400:  # Vista's soft error on a 200
-            raise VistaUpstreamError(corpo["status"], self._redact(str(corpo.get("message")))[:200], "/imoveis/detalhes")
+            raise VistaUpstreamError(corpo["status"], self._redact(str(corpo.get("message")))[:200], endpoint)
+        return escrita
+
+    async def anotar_imovel(
+        self, codigo: str, descricao: str, *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        finalidade: str = "venda", conversa_url: Optional[str] = None,
+    ) -> str:
+        """Leave ONLY a dated note on a listing (`ObsVenda`/`ObsLocacao`) for a change that is not a field edit -- e.g. photos
+        attached through `/imoveis/fotos`. Same read-right-before-the-PUT rule as `atualizar_imovel` (a failed read writes nothing);
+        the PUT carries the note field alone. Returns the line."""
+        if not codigo or not str(codigo).strip():
+            raise ValueError("anotar_imovel needs the imovel codigo")
+        exigir_motivo(motivo, autor)
+        obs = campo_obs(finalidade)
+        lido = await self.detalhes_imovel(codigo, fields=["Codigo", obs])
+        atual = unwrap_keyed_record(lido.data, codigo) or {}
+        texto, linha = compor_nota(atual.get(obs), descricao, fonte=fonte, canal=canal, motivo=motivo, autor=autor, conversa_url=conversa_url)
+        await self._put_detalhes("/imoveis/detalhes", {"imovel": codigo}, {obs: texto})
+        return linha
+
+    async def atualizar_cliente(
+        self, codigo: str, campos: Mapping[str, Any], *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        conversa_url: Optional[str] = None, rotulos: Optional[Mapping[str, str]] = None,
+    ) -> str:
+        """Update fields of an existing client -- `PUT /clientes/detalhes?cliente=<codigo>` with `cadastro={"fields": {...}}` -- and
+        leave a dated note in its `Observacoes` (vista.md § 4.8, client edits: PERMITTED on `...644c` by a non-mutating probe; the
+        write itself is UNPROVEN live -- derive it on the sandbox tenant before the first production use). Same rule as
+        `atualizar_imovel`: `motivo` + `autor` required, the current record is read right before the PUT and a failed read writes
+        NOTHING. Returns the note line. Raises the typed Vista error on any refusal."""
+        validate_cliente_update_payload(codigo, campos)
+        exigir_motivo(motivo, autor)
+        lido = await self.detalhes_cliente(codigo, fields=["Codigo", OBS_CLIENTE, *campos.keys()])
+        atual = unwrap_keyed_record(lido.data, codigo) or {}
+        a_enviar, linha = compor_campos_em(
+            OBS_CLIENTE, campos, atual, fonte=fonte, canal=canal, motivo=motivo, autor=autor, conversa_url=conversa_url, rotulos=rotulos)
+        await self._put_detalhes("/clientes/detalhes", {"cliente": codigo}, a_enviar)
         return linha
 
     async def enviar_lead(self, lead: Mapping[str, Any]) -> VistaCallResult:
@@ -1073,6 +1109,18 @@ def validate_imovel_update_payload(codigo: str, campos: Mapping[str, Any]) -> No
         raise ValueError("atualizar_imovel needs at least one field to change")
     if any(not str(k).strip() for k in campos):
         raise ValueError("atualizar_imovel: a field name is blank")
+
+
+def validate_cliente_update_payload(codigo: Any, campos: Mapping[str, Any]) -> None:
+    """Refuse an empty/blank client update before it costs a round-trip (shared by Real and Fake)."""
+    if not codigo or not str(codigo).strip():
+        raise ValueError("atualizar_cliente needs the cliente codigo")
+    if not campos:
+        raise ValueError("atualizar_cliente needs at least one field to change")
+    if any(not str(k).strip() for k in campos):
+        raise ValueError("atualizar_cliente: a field name is blank")
+    if OBS_CLIENTE in campos:
+        raise ValueError(f"atualizar_cliente: `{OBS_CLIENTE}` is the note field -- it is written by the note rule, never set directly")
 
 
 def validate_lead_payload(lead: Mapping[str, Any]) -> None:

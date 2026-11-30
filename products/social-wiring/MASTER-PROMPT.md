@@ -78,18 +78,210 @@ and LLM access come from the factory; SW owns domain modules and its frontend.
 ### Backend (`products/social-wiring/backend/app/`)
 
 ```
-main.py        → create_product_app("Social Wiring", "social_wiring", settings); MODULES list assembles
-                 module routers; LegacyLaisPathAlias is the outermost middleware
-config.py      → ProductSettings subclass
-modules/       → leads · pipeline · card_hub · portal_leads · imovel_hub · condominios · permutas ·
-                 empresas · matriculas · certidoes · agentes_financeiros · meta_ads · instagram · simec ·
-                 media_creation · transcricoes · edicao_fotos · email_marketing · mailchimp · scheduling ·
-                 youtube · n8n · atendimento_blocos · supervisao · whatsapp_chat
-routers/       → product-level routers (whatsapp*, chat, clientes, imoveis, campanhas, marcas, settings, …)
-                 and the julia_* routers
-services/      → julia_* services and the other product services
-clients/       → agents.py (the agents channel client)
-migrations/    → numbered SQL, applied with noctus.dev.migrate_product; migrations-applied.json is the ledger
+products/social-wiring/backend/app/
+  main.py              → create_product_app() with domain routers
+  config.py            → ProductSettings extension
+  database.py          → create_database_module()
+  dependencies.py      → create_dependencies()
+  routers/
+    _dm_gateway.py
+    _meta_common.py
+    _oauth_state.py
+    assinatura_webhook_router.py
+    calendar_router.py
+    campanhas_crud_router.py
+    campanhas_router.py
+    chat_router.py
+    clientes_router.py
+    criacao_ferramentas_router.py
+    custos_router.py
+    google_router.py
+    identificadores_router.py
+    imoveis_router.py
+    imovel_divergencias_router.py
+    imovel_video_youtube_router.py
+    imovel_videos_vista_import_router.py
+    intake_monitor_router.py
+    integracao_vista_router.py
+    integration_accounts_router.py
+    julia_agente_router.py
+    julia_avaliacoes_router.py
+    julia_captacao_router.py
+    julia_catalogo_router.py
+    julia_cloud_router.py
+    julia_conhecimento_editor_router.py
+    julia_conhecimento_router.py
+    julia_contatos_setoriais_router.py
+    julia_conversas_router.py
+    julia_credito_router.py
+    julia_envio_router.py
+    julia_equipe_whatsapp_router.py
+    julia_equipes_router.py
+    julia_especificacoes_router.py
+    julia_ferramentas_router.py
+    julia_notificacoes_router.py
+    julia_onboarding_router.py
+    julia_opt_outs_router.py
+    julia_painel_router.py
+    julia_perguntas_router.py
+    julia_post_instagram_router.py
+    julia_protecao_router.py
+    julia_qualificacao_router.py
+    julia_reengajamento_router.py
+    julia_relatorio_destino_router.py
+    julia_relatorios_router.py
+    julia_roteamento_router.py
+    julia_videos_prontos_router.py
+    julia_visitas_router.py
+    limites_geracao_router.py
+    marcas_router.py
+    meta_comments_router.py
+    meta_content_router.py
+    meta_context_router.py
+    meta_dms_router.py
+    meta_insights_router.py
+    painel_router.py
+    portal_roi_router.py
+    settings_router.py
+    vitrine_exclusivos_router.py
+    whatsapp_connections_router.py
+    whatsapp_router.py
+  services/
+    account_credentials.py
+    api_keys_store.py
+    app_config_store.py
+    campanhas_service.py
+    campanhas_veiculacao_service.py
+    campo_conflitos.py
+    chat_cliente_link.py
+    chatbot_service.py
+    clientes_backfill_job.py
+    clientes_inactivity_service.py
+    clientes_service.py
+    conjuge_vinculo.py
+    conversation_module.py
+    corretores_enriquecimento.py
+    credential_vault.py
+    criacao_ferramentas_service.py
+    divergencia_resolucao.py
+    documento_intake_service.py
+    documento_retencao.py
+    documento_store.py
+    email_service.py
+    estado_civil_canonico.py
+    extracao_job.py
+    extracao_retentativa.py
+    extracao_varredura.py
+    extraction_sweep.py
+    gdrive_service.py
+    google_scopes.py
+    identidade_mascara.py
+    identidade_service.py
+    identificadores.py
+    identificadores_backfill.py
+    identificadores_revisao.py
+    imobiliarias_service.py
+    imoveis_atualizacao_service.py
+    imoveis_descoberta.py
+    imoveis_service.py
+    imoveis_sync_scheduler.py
+    imovel_historico_service.py
+    imovel_ref_avisos.py
+    imovel_video_youtube_service.py
+    imovel_videos_vista_import_service.py
+    integration_account_service.py
+    integration_providers.py
+    julia_acesso.py
+    julia_acoes_service.py
+    julia_agente_service.py
+    julia_avaliacao_service.py
+    julia_avaliacoes_service.py
+    julia_aviso_service.py
+    julia_busca_imoveis.py
+    julia_capi_service.py
+    julia_captacao_service.py
+    julia_catalogo_service.py
+    julia_conhecimento_service.py
+    julia_conhecimento_specs_service.py
+    julia_contatos_service.py
+    julia_contatos_setoriais_service.py
+    julia_contexto_service.py
+    julia_conversas_service.py
+    julia_credito_provider.py
+    julia_credito_service.py
+    julia_disparos_service.py
+    julia_edicao.py
+    julia_envio_criterios.py
+    julia_envio_gate.py
+    julia_envio_service.py
+    julia_equipes_service.py
+    julia_espelho_service.py
+    julia_eventos_service.py
+    julia_ferramentas_service.py
+    julia_grant_sink.py
+    julia_imovel_confirmado.py
+    julia_imovel_instagram.py
+    julia_imovel_referencia.py
+    julia_lead_dispatcher.py
+    julia_lead_turn_service.py
+    julia_leads_service.py
+    julia_linha.py
+    julia_modelos_service.py
+    julia_nota_lead.py
+    julia_notificacoes_service.py
+    julia_onboarding_service.py
+    julia_opt_out_service.py
+    julia_origem_service.py
+    julia_painel_service.py
+    julia_perguntas_service.py
+    julia_portal_primeiro_contato_service.py
+    julia_primeiro_contato_service.py
+    julia_proprietarios_service.py
+    julia_protecao_service.py
+    julia_reengajamento_service.py
+    julia_reengajamento_worker.py
+    julia_relatorio_service.py
+    julia_relatorios_service.py
+    julia_reviews_provider.py
+    julia_slots_sensiveis.py
+    julia_solicitacoes_titular_service.py
+    julia_staff_service.py
+    julia_thread_service.py
+    julia_transporte.py
+    julia_videos_prontos_config_service.py
+    julia_videos_prontos_service.py
+    julia_videos_prontos_worker.py
+    julia_visitas_service.py
+    legacy_adoption.py
+    marcas_service.py
+    media_service.py
+    message_store.py
+    meta_leads_realtime.py
+    notification_kinds.py
+    notification_service.py
+    portal_roi_service.py
+    retention_sweep_scheduler.py
+    snapshot_runs.py
+    sync_lease.py
+    table_reads.py
+    vista_credenciais.py
+    vista_divergencias.py
+    vitrine_exclusivos_service.py
+    waha_response_registry.py
+    whatsapp_backfill.py
+    whatsapp_chat_store.py
+    whatsapp_chatbot_service.py
+    whatsapp_connection_store.py
+    whatsapp_entrada.py
+    whatsapp_identity.py
+    whatsapp_intake_service.py
+    whatsapp_outbound.py
+    whatsapp_realtime.py
+    youtube_chat_commands.py
+  schemas/
+    settings.py
+    whatsapp.py
+    whatsapp_connection.py
 ```
 
 ### Frontend (`products/social-wiring/frontend/src/`)
@@ -101,6 +293,7 @@ Financeiro) · CoreStudio (incl. ImobShotAI — Imóveis · Nova edição de fot
 item. URLs never move. NOC-REMEDIATE[sw-nav-extend-seed-modules]: switch to `extendModule` when seed W2-6 lands.
 A page's nav item is gated by its `status_pagina` row (`julia_<page>` keys for the Julia group).
 Julia pages live in `pages/julia/`, components in `components/julia/`, hooks `useJulia*`.
+Agenda + Tarefas (`/agenda`, `pages/agenda/Agenda.tsx`) is a thin consumer of the seed organ `@noctusai/lib/calendar` (`AgendaApp`, `createRestAgendaApi`); the grid/editor/tasks UI is seed code, the page only maps view/date/mode to the URL and fills the guest-row WhatsApp slot.
 
 ### Database
 
@@ -155,6 +348,11 @@ cd products/social-wiring/frontend && npx vite build   # must build clean
 
 - Backend: `noctusai_lib` + `noctusai_seed`; Frontend: `@noctusai/lib` + `@noctusai/seed`
 - Runtime peer: `agents` (`/api/channels/*`)
+
+## Agenda + Tarefas (2026-11-30, migration 376)
+
+`app/modules/agenda` (`/api/agenda`, tier org) is the platform's own agenda + task lists, modelled on Google Calendar + Google Tasks — the platform is the source of truth (Vista has no agenda write API). Calendars and task lists belong to the org or to one user (a personal one is visible only to its owner); events carry RRULE + EXDATE + per-instance overrides (edit/delete scope `este` | `seguintes` | `todos`), guests with RSVP, reminders `[{metodo, minutos}]`, conference link, visibility and busy/free; tasks carry due date + optional time, subtasks, fractional position, starred. A dated task owns exactly one linked event and an event owns one task (both directions kept in step in the same transaction). Every write is ONE call of the `agenda_aplicar(p_org, p_ops)` RPC (org-pinned rows, optimistic `versao` → 409, one transaction per intent) with its `agenda_eventos` row (append-only intent log).
+Google Calendar sync is two-way, per org AND per user: a connection (`agenda_google_conexoes`, OAuth through `calendar_router`'s consent flow with an `agenda.<escopo>.<user>` state marca; credential `google_calendar` or `google_calendar:usuario:<uuid>`) and mirrors (`agenda_google_vinculos`: app calendar ↔ Google calendar, `bidirecional|enviar|receber`, `sendUpdates`). Pushes go through the `agenda_sync_pendencias` outbox (backoff, dead after 8 attempts, etag conflicts resolved newest-wins), pulls use the syncToken (full window on 410); jobs `agenda_google_push` (*/2), `agenda_google_pull` (*/10), `agenda_lembretes_horizonte` (daily). The seed's `noctusai_lib.integrations.google_calendar` `CalendarSyncClient` (Fake + OAuth Real) is the only Google seam. Reminders are never sent here: they are requested from the `NotificationScheduler` seam (`lembretes.registrar_notification_scheduler`), `tipo` `agenda.lembrete` | `tarefa.lembrete` — until a dispatcher registers, each request is logged at WARNING (NOC-REMEDIATE[agenda-notification-dispatcher]). Google Tasks is not synced (no tasks scope granted — NOC-REMEDIATE[agenda-google-tasks]).
 
 ## Ad-lead intake (2026-11-09)
 

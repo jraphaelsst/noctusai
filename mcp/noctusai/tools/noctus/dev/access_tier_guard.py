@@ -80,7 +80,10 @@ def _py_findings(added: str, whole: str, reg) -> list[str]:
     names = set(reg.DEP_TIERS) | set(reg.SIGNATURE_CALLS)
     name_re = re.compile(r"\b(" + "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True)) + r")\b")
     module_declared = bool(re.search(r"^ACCESS_TIER\s*=", whole, re.M))
-    router_gated = bool(re.search(r"(?:APIRouter|include_router)\([^)]*dependencies\s*=", whole, re.S))
+    # a router-level gate covers every route: `APIRouter(dependencies=...)`, `include_router(..., dependencies=...)`, or the
+    # typed `make_router(tier=..., guard=<dep>)` this guard itself prescribes (it injects `Depends(guard)` router-wide)
+    router_gated = bool(re.search(r"(?:APIRouter|include_router)\([^)]*dependencies\s*=", whole, re.S)
+                        or re.search(r"\bmake_router\([^)]*\bguard\s*=\s*(?!None\b)\w", whole, re.S))
     out: list[str] = []
     lines = added.splitlines()
     starts = [m.start() for m in _ROUTE_RE.finditer(added)]
