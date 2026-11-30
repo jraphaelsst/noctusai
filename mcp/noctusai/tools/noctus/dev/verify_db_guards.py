@@ -7026,7 +7026,9 @@ _OWNER_RECIPIENT_EVENTS_PROBES: tuple[GuardProbe, ...] = (
         probe_id="notification_owner_recipients.truncate_refused",
         guard_name="notification_owner_recipients_touch",
         setup_sql="    NULL;",
-        op_sql="    TRUNCATE public.notification_owner_recipients;",
+        # CASCADE: since core 125 a per-kind table references the recipients, so a bare TRUNCATE dies on the FK
+        # before the guard (an ambiguous refusal). CASCADE reaches the statement trigger, which is what this proves.
+        op_sql="    TRUNCATE public.notification_owner_recipients CASCADE;",
         fragment="is append-only",
         what="TRUNCATE of the owner-notice recipients",
         rationale="TRUNCATE skips row triggers: wiping the recipients would leave no removido events at all.",
