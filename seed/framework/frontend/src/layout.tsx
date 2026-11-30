@@ -222,6 +222,8 @@ export interface ProductLayoutConfig {
    * theme persistence, role labels, loading state.
    */
   useLayoutEnrichment?: () => LayoutEnrichment;
+  /** `GET /api/frentes/me` fetcher; products tagging nav with `frente` pass it (omitted ⇒ nav unfiltered). */
+  fetchFronts?: () => Promise<import("@noctusai/lib").FrontsMe>;
   /**
    * Cookie-session auth overrides — the sibling of `supabase` for
    * products on `createSessionAuthProvider`. See `LayoutSessionAuth` for
@@ -314,6 +316,7 @@ export function createProductLayout(config: ProductLayoutConfig) {
     brandSubtitleOverride,
     useLayoutEnrichment,
     helpChat,
+    fetchFronts,
   } = config;
   // Fronts: only products tagging nav items with `frente` call GET /api/frentes/me.
   const hasFrenteItems = hasFrenteTag(navGroupsWithRoutes);
@@ -369,7 +372,7 @@ export function createProductLayout(config: ProductLayoutConfig) {
     );
     const { data: sessionStatusPaginas } = useSessionStatusPaginas();
     // Fronts (one-agentic-ops): only fetched when some nav item declares `frente`; pending = show all.
-    const { fronts } = useFronts(hasFrenteItems);
+    const { fronts } = useFronts(fetchFronts, hasFrenteItems);
     const statusPaginas = sessionAuth ? sessionStatusPaginas : supabaseStatusPaginas;
 
     // Staff behind the org picker (or a pending entry): org-scoped header widgets are not

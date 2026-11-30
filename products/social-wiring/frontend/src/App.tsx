@@ -16,7 +16,8 @@
  * pt-BR copy preserved.
  */
 import { createProductApp, createProductLayout } from "@noctusai/seed";
-import infra from '@noctusai/seed/infra';
+import infra, { api } from '@noctusai/seed/infra';
+import type { FrontsMe } from '@noctusai/lib';
 import { useSocialWiringLayoutEnrichment } from "@/hooks/useLayoutEnrichment";
 import { NAV_GROUPS, NAV_FALLBACK, STANDALONE_ITEMS, STANDALONE_FALLBACK } from "@/nav/navGroups";
 import { JULIA_PAGES } from "@/nav/julia";
@@ -172,6 +173,7 @@ const Layout = createProductLayout({
   ...infra.appConfig,
   NotificationBell: infra.NotificationBell,
   useLayoutEnrichment: useSocialWiringLayoutEnrichment,
+  fetchFronts: () => api.get<FrontsMe>('/api/frentes/me'),
 });
 
 export default createProductApp({
