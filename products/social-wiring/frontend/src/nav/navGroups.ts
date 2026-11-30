@@ -94,6 +94,7 @@ import {
   Clapperboard,
 } from "lucide-react";
 import { Youtube, Instagram } from "@noctusai/lib/brand-icons";
+import { tagFrentes } from "@/nav/frentes";
 import { JULIA_ICON, JULIA_LABEL, JULIA_NAV_KEY, JULIA_PAGES } from "@/nav/julia";
 
 type Icon = ModuleItem["icon"];
@@ -306,7 +307,7 @@ const composed = composeModules({
   enabledKeys: new Set(SW_MODULES.map((m) => m.enablementKey)),
 });
 
-export const NAV_GROUPS: NavGroupWithRoute[] = composed.navGroups;
+export const NAV_GROUPS: NavGroupWithRoute[] = tagFrentes(composed.navGroups);
 
 /** Dashboard stays a standalone item after the groups (label unchanged; the "Painel" rename is open decision D3). */
 export const STANDALONE_ITEMS: NavItemWithRoute[] = [
