@@ -221,6 +221,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS agenda_tarefas_compromisso_uq
 -- ----------------------------------------------------------------------------
 -- 5. agenda_eventos — APPEND-ONLY intent log (EOA)
 -- ----------------------------------------------------------------------------
+-- transition-log-ok: agenda_eventos one polymorphic intent log for seven entities (calendario, compromisso, convidado, lista, tarefa, conexao, vinculo) written per intent in the agenda_aplicar txn, not a single state row + from/to transition pair
 CREATE TABLE IF NOT EXISTS social_wiring.agenda_eventos (
     id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id       UUID NOT NULL REFERENCES public.organizations (id) ON DELETE CASCADE,
