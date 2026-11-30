@@ -374,6 +374,7 @@ from app.modules.empresas import register as _empresas
 from app.modules.transcricoes import register as _transcricoes
 from app.modules.atendimento_blocos import register as _atendimento_blocos
 from app.modules.supervisao import register as _supervisao
+from app.modules.whatsapp_chat import register as _whatsapp_chat
 
 # Append W2.2 (email_marketing) / W2.3 (scheduling) / W2.4 (media_creation)
 # / Phase 8 (youtube) / Leads-module (leads) / Meta-Ads-console (meta_ads)
@@ -476,6 +477,9 @@ MODULES = [
     # so its position is free. No upload route. Registers its two seed-scheduler
     # jobs (07:00 SP scorecards + report, 15-min handoff sweep) from `register()`.
     _supervisao,
+    # WhatsApp chat window (sw-whatsapp-chat-janela). `/api/whatsapp-chat/...` is a unique literal prefix with only
+    # literal 1st segments (`/conversa`, `/enviar`, `/linhas`), so its position is free. No upload route, no job.
+    _whatsapp_chat,
 ]
 
 # ─── Assembly (module-agnostic — do not special-case modules here) ───

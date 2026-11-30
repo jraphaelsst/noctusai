@@ -16,7 +16,7 @@ const EXACT: Record<string, string> = {
   // central_demandas
   monitor: "central_demandas", atendimento_blocos: "central_demandas", supervisao: "central_demandas",
   julia_painel: "central_demandas", julia_conversas: "central_demandas", julia_perguntas: "central_demandas",
-  julia_equipe_whatsapp: "central_demandas",
+  julia_equipe_whatsapp: "central_demandas", conversas_administrativo: "central_demandas",
   // publicacao_imoveis
   imoveis: "publicacao_imoveis", condominios: "publicacao_imoveis", julia_captacao: "publicacao_imoveis",
   // manutencao_carteira
@@ -27,11 +27,11 @@ const EXACT: Record<string, string> = {
   campanhas: "campanhas", portal_roi: "campanhas", julia_disparos: "campanhas", julia_envio: "campanhas",
   julia_modelos: "campanhas", julia_notificacoes: "campanhas",
   // redes_sociais
-  youtube: "redes_sociais", simec: "redes_sociais", julia_avaliacoes: "redes_sociais",
+  youtube: "redes_sociais", simec: "redes_sociais", julia_avaliacoes: "redes_sociais", conversas_marketing: "redes_sociais",
   // juridico
   processos_venda: "juridico", guia_documentos: "juridico", certidoes: "juridico", matriculas: "juridico",
   agentes_financeiros: "juridico", testemunhas: "juridico", favorecidos: "juridico", financeiro: "juridico",
-  julia_credito: "juridico",
+  julia_credito: "juridico", conversas_juridico: "juridico",
   // sistemas_controle
   configuracoes: "sistemas_controle", equipe: "sistemas_controle", imobiliarias: "sistemas_controle",
   custos: "sistemas_controle", marcas: "sistemas_controle", n8n: "sistemas_controle",

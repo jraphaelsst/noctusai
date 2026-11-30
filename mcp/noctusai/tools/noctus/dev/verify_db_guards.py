@@ -14507,6 +14507,122 @@ _SW_373_PROBES: tuple[GuardProbe, ...] = (
     ),
 )
 
+
+_M_WA_CHAT = "378_whatsapp_chat_janela.sql"
+_T_WA_CHAT = (f"{_S}.whatsapp_linhas", f"{_S}.whatsapp_chat_envios")
+
+
+def _wc_probe(probe_id: str, *, guard_name: str, rationale: str, ops_sql: str, cond: str, what: str) -> GuardProbe:
+    # `guard_name=` stays a keyword literal at each call: the keeper reads a branch's probes from the syntax tree
+    return _sw_junction_probe(
+        probe_id=f"whatsapp_chat.{probe_id}", guard_name=guard_name, migration=_M_WA_CHAT, rationale=rationale,
+        fixtures=("conexao",), ops_sql=ops_sql, sqlstate_condition=cond, what=what, tabelas=_T_WA_CHAT,
+    )
+
+
+def _wc_linha_ins(container: str = "'waha-equipe'", session: str = "'noc-probe'", extra_cols: str = "",
+                  extra_vals: str = "") -> str:
+    return (f"    INSERT INTO {_S}.whatsapp_linhas (org_id, user_id, container, session{extra_cols})\n"
+            f"    VALUES (v_org, '00000000-0000-4000-8000-00000000c0de', {container}, {session}{extra_vals});")
+
+
+def _wc_envio_ins(col: str = "", val: str = "") -> str:
+    base_cols = "org_id, user_id, contato_tipo, contato_ref, frente, resultado"
+    base_vals = "v_org, '00000000-0000-4000-8000-00000000c0de', 'lead', 'noc-probe', 'leads_followup', 'enviado'"
+    vals = dict(zip([c.strip() for c in base_cols.split(",")], [v.strip() for v in base_vals.split(",")]))
+    if col:
+        vals[col] = val
+    return (f"    INSERT INTO {_S}.whatsapp_chat_envios ({', '.join(vals)})\n"
+            f"    VALUES ({', '.join(vals.values())});")
+
+
+def _wc_append_only_probe(probe_id: str, *, guard_name: str, tabela: str, setup_sql: str, rationale: str) -> GuardProbe:
+    """An UPDATE on an append-only ledger must raise the table's own trigger error (matched by its text)."""
+    fragment = f"{tabela} is append-only"
+    return GuardProbe(
+        id=f"whatsapp_chat.{probe_id}", product="social-wiring", schema=_SW_SCHEMA, guard_name=guard_name,
+        kind="write_refusal", migrations=(_M_WA_CHAT,), rationale=rationale,
+        sql=_do_block(f"""
+DECLARE
+  v_org uuid; v_conexao uuid;
+BEGIN
+{"".join(_table_fixture_check(t) for t in _T_WA_CHAT)}  SELECT org_id, id INTO v_org, v_conexao FROM {_S}.whatsapp_connections LIMIT 1;
+  IF v_conexao IS NULL THEN
+    RAISE EXCEPTION 'NOC_PROBE:no_fixture: no row for the conexao fixture';
+  END IF;
+{setup_sql}
+  BEGIN
+    UPDATE {_S}.{tabela} SET org_id = org_id WHERE org_id = v_org;
+    RAISE EXCEPTION 'NOC_PROBE:permitted: an UPDATE on {tabela} succeeded - the guard did not fire';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
+      RAISE;
+    ELSIF SQLERRM LIKE '%{fragment}%' THEN
+      RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
+    ELSE
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
+    END IF;
+  END;
+END;
+"""),
+    )
+
+
+#: Migration 378 -- the WhatsApp chat window (sw-whatsapp-chat-janela): line config + the send ledger (the line
+#: history is the seed transition log, whose rendered guards the seed proves).
+_SW_378_PROBES: tuple[GuardProbe, ...] = (
+    _wc_probe("linhas.container_valido", guard_name="whatsapp_linhas_container_valido",
+              rationale="The container names a declared WAHA instance; a free-form value would route sends nowhere.",
+              ops_sql=_wc_linha_ins(container="'Bad Container!'"), cond=_CHECK, what="a line on a malformed container"),
+    _wc_probe("linhas.session_valida", guard_name="whatsapp_linhas_session_valida",
+              rationale="The session is a WAHA path segment; a malformed one breaks every send on the line.",
+              ops_sql=_wc_linha_ins(session="'bad session/..'"), cond=_CHECK, what="a line on a malformed session"),
+    _wc_probe("linhas.rotulo_tamanho", guard_name="whatsapp_linhas_rotulo_tamanho",
+              rationale="The label is shown in the chat window header; it is bounded.",
+              ops_sql=_wc_linha_ins(extra_cols=", rotulo", extra_vals=", repeat('x', 81)"), cond=_CHECK,
+              what="a line label over 80 characters"),
+    _wc_probe("linhas.frente_valida", guard_name="whatsapp_linhas_frente_valida",
+              rationale="The frente places the line's inbox page; an unknown one is an inbox no page shows.",
+              ops_sql=_wc_linha_ins(extra_cols=", frente", extra_vals=", 'noc_probe_bogus'"), cond=_CHECK,
+              what="a line with an unknown frente"),
+    _wc_probe("linhas.saude_valida", guard_name="whatsapp_linhas_saude_valida",
+              rationale="The resolver trusts only `working`; an unknown health value must not exist.",
+              ops_sql=_wc_linha_ins(extra_cols=", saude", extra_vals=", 'noc_probe_bogus'"), cond=_CHECK,
+              what="a line with an unknown health value"),
+    _wc_probe("linhas.saude_status_tamanho", guard_name="whatsapp_linhas_saude_status_tamanho",
+              rationale="The raw WAHA status is bounded (it is never free text from the vendor).",
+              ops_sql=_wc_linha_ins(extra_cols=", saude_status", extra_vals=", repeat('x', 41)"), cond=_CHECK,
+              what="a health status over 40 characters"),
+    _wc_probe("linhas.um_por_usuario", guard_name="whatsapp_linhas_um_por_usuario",
+              rationale="One line per principal: two rows would make the resolver's choice arbitrary.",
+              ops_sql=_wc_linha_ins() + "\n" + _wc_linha_ins(session="'noc-probe-2'"), cond=_UNIQ,
+              what="two lines for the same principal"),
+    _wc_probe("envios.tipo_valido", guard_name="whatsapp_chat_envios_tipo_valido",
+              rationale="The subject kind decides the frente; an unknown one is an unattributable send.",
+              ops_sql=_wc_envio_ins("contato_tipo", "'noc_probe_bogus'"), cond=_CHECK, what="a send to an unknown subject kind"),
+    _wc_probe("envios.ref_tamanho", guard_name="whatsapp_chat_envios_ref_tamanho",
+              rationale="The subject is referenced by id (bounded), never by a free-form value such as a phone list.",
+              ops_sql=_wc_envio_ins("contato_ref", "repeat('x', 81)"), cond=_CHECK, what="a send with an oversized subject ref"),
+    _wc_probe("envios.frente_valida", guard_name="whatsapp_chat_envios_frente_valida",
+              rationale="Sends are counted per frente; an unknown frente is a send no front owns.",
+              ops_sql=_wc_envio_ins("frente", "'noc_probe_bogus'"), cond=_CHECK, what="a send with an unknown frente"),
+    _wc_probe("envios.linha_valida", guard_name="whatsapp_chat_envios_linha_valida",
+              rationale="The fallback rate is propria vs sdr; an unknown line kind breaks it.",
+              ops_sql=_wc_envio_ins("linha", "'noc_probe_bogus'"), cond=_CHECK, what="a send on an unknown line kind"),
+    _wc_probe("envios.motivo_linha_valido", guard_name="whatsapp_chat_envios_motivo_linha_valido",
+              rationale="The fallback reason is the resolver's closed enum; anything else is an unexplained fallback.",
+              ops_sql=_wc_envio_ins("motivo_linha", "'noc_probe_bogus'"), cond=_CHECK, what="a send with an unknown line reason"),
+    _wc_probe("envios.resultado_valido", guard_name="whatsapp_chat_envios_resultado_valido",
+              rationale="The outcome is the metric (sent / opt-out refusal / failure / no line); it is a closed enum.",
+              ops_sql=_wc_envio_ins("resultado", "'noc_probe_bogus'"), cond=_CHECK, what="a send with an unknown outcome"),
+    _wc_append_only_probe(
+        "envios.append_only", guard_name="whatsapp_chat_envios_append_only", tabela="whatsapp_chat_envios",
+        setup_sql=_wc_envio_ins().replace("    ", "  ", 1),
+        rationale="The send ledger is the measurement of the window; a sent / refused row is never rewritten.",
+    ),
+)
+
+
 DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_MATRICULA_PROBES,
     _ASSISTANT_EVENTOS_APPEND_ONLY_PROBE,
@@ -14651,6 +14767,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_SW_371_PROBES,
     *_SW_JULIA_ENVIO_PROBES,
     *_SW_372_PROBES,
+    *_SW_378_PROBES,
     *_SW_JULIA_CAPTACAO_PROBES,
     *_SW_JULIA_CREDITO_PROBES,
     *_SW_JULIA_STAFF_PROT_PROBES,

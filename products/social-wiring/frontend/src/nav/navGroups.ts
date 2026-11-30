@@ -138,6 +138,8 @@ const crm = defineModule({
       pg("Monitor", "/monitor", "monitor", Activity),
       pg("Blocos do Atendimento", "/atendimento-blocos", "atendimento_blocos", Layers),
       pg("Supervisão", "/supervisao", "supervisao", Eye),
+      // Inbox of the team WhatsApp line one-adm (sw-whatsapp-chat-janela, migration 378).
+      pg("Conversas — Administrativo", "/conversas/administrativo", "conversas_administrativo", MessagesSquare),
     ]),
     grp("email", "E-mail", Mail, [
       pg("Painel", "/email", "email_painel", BarChart3),
@@ -166,6 +168,8 @@ const redesSociais = defineModule({
     pg("YouTube", "/youtube", "youtube", Youtube),
     // SIMEC (marketing intelligence, Instagram) — status_pagina `simec`, migration 284.
     pg("SIMEC", "/simec", "simec", BarChart3),
+    // Inbox of the (planned) marketing WhatsApp line -- empty state until its session is configured.
+    pg("Conversas — Marketing", "/conversas/marketing", "conversas_marketing", MessagesSquare),
   ],
 });
 
@@ -189,6 +193,8 @@ const emissoes = defineModule({
     pg("Certidões", "/certidoes", "certidoes", ShieldCheck),
     pg("Extrator de Matrículas", "/matriculas", "matriculas", ScrollText),
     pg("Agentes Financeiros", "/agentes-financeiros", "agentes_financeiros", Landmark),
+    // Inbox of the team WhatsApp line one-juridico (sw-whatsapp-chat-janela, migration 378).
+    pg("Conversas — Jurídico", "/conversas/juridico", "conversas_juridico", MessagesSquare),
   ],
 });
 

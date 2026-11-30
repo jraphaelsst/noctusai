@@ -16,6 +16,8 @@
  * pt-BR copy preserved.
  */
 import { createProductApp, createProductLayout } from "@noctusai/seed";
+import type { ComponentProps } from "react";
+import { WhatsAppChatDockProvider } from "@/features/whatsapp-chat/WhatsAppChatDock";
 import infra from '@noctusai/seed/infra';
 import { useSocialWiringLayoutEnrichment } from "@/hooks/useLayoutEnrichment";
 import { NAV_GROUPS, NAV_FALLBACK, STANDALONE_ITEMS, STANDALONE_FALLBACK } from "@/nav/navGroups";
@@ -160,9 +162,13 @@ const AtendimentoBlocos = lazyWithReload(() => import("@/pages/AtendimentoBlocos
 const Supervisao = lazyWithReload(() => import("@/pages/Supervisao"));
 // Guia de documentos — status_pagina `guia_documentos` (migration 309).
 const GuiaDocumentos = lazyWithReload(() => import("@/pages/GuiaDocumentos"));
+// Inbox per team WhatsApp line (sw-whatsapp-chat-janela) — status_pagina `conversas_*` (migration 378).
+const ConversasJuridico = lazyWithReload(() => import("@/features/whatsapp-chat/pages/ConversasJuridico"));
+const ConversasAdministrativo = lazyWithReload(() => import("@/features/whatsapp-chat/pages/ConversasAdministrativo"));
+const ConversasMarketing = lazyWithReload(() => import("@/features/whatsapp-chat/pages/ConversasMarketing"));
 
 
-const Layout = createProductLayout({
+const BaseLayout = createProductLayout({
   brandIcon: Share2,
   brandTitle: "Social Wiring",
   navGroups: NAV_GROUPS,
@@ -173,6 +179,13 @@ const Layout = createProductLayout({
   NotificationBell: infra.NotificationBell,
   useLayoutEnrichment: useSocialWiringLayoutEnrichment,
 });
+
+// The floating WhatsApp windows (`<WhatsAppButton/>` anywhere opens one) live above every page: ONE dock, mounted here.
+const Layout = (props: ComponentProps<typeof BaseLayout>) => (
+  <WhatsAppChatDockProvider>
+    <BaseLayout {...props} />
+  </WhatsAppChatDockProvider>
+);
 
 export default createProductApp({
   routes: [
@@ -213,6 +226,9 @@ export default createProductApp({
     { path: "/portal-roi", component: PortalRoi },
     { path: "/atendimento-blocos", component: AtendimentoBlocos },
     { path: "/supervisao", component: Supervisao },
+    { path: "/conversas/juridico", component: ConversasJuridico },
+    { path: "/conversas/administrativo", component: ConversasAdministrativo },
+    { path: "/conversas/marketing", component: ConversasMarketing },
     { path: "/certidoes", component: Certidoes },
     { path: "/matriculas", component: Matriculas },
     { path: "/agentes-financeiros", component: AgentesFinanceiros },
