@@ -1,6 +1,7 @@
 """Shamir K-of-N shares of a master secret + the pluggable `ShareStore` locations that hold them.
 
-Splitting uses pycryptodome's ``Crypto.Protocol.SecretSharing.Shamir`` (GF(2^128), 16-byte blocks) -- no hand-rolled
+Splitting uses pycryptodomex's ``Cryptodome.Protocol.SecretSharing.Shamir`` (the maintained pycryptodome under its own
+namespace, never the dead pyCrypto ``Crypto`` package) (GF(2^128), 16-byte blocks) -- no hand-rolled
 crypto. A secret (any ring secret, UTF-8, <= 254 bytes) is framed as ``len(1) || utf8 || zero pad`` to a multiple of
 16 bytes and split block by block; share ``i`` is the concatenation of every block's share ``i``.
 
@@ -70,9 +71,9 @@ class Parte:
 
 def _shamir():
     try:
-        from Crypto.Protocol.SecretSharing import Shamir
+        from Cryptodome.Protocol.SecretSharing import Shamir
     except ImportError as exc:  # pragma: no cover - pinned in pyproject
-        raise CustodiaErro("pycryptodome is required for MK escrow (Crypto.Protocol.SecretSharing)") from exc
+        raise CustodiaErro("pycryptodomex is required for MK escrow (Cryptodome.Protocol.SecretSharing)") from exc
     return Shamir
 
 

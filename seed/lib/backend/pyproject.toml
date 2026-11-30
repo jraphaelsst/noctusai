@@ -103,9 +103,11 @@ dependencies = [
     # so a future transitive drop doesn't quietly break both modules.
     "cryptography>=42.0",
     # Shamir K-of-N secret sharing for the field_crypto master-key escrow
-    # (Crypto.Protocol.SecretSharing.Shamir; noctusai_lib.security.field_crypto.partilhas).
-    # Vetted implementation -- never hand-rolled (2026-11-30, one-agentic-ops).
-    "pycryptodome>=3.20",
+    # (Cryptodome.Protocol.SecretSharing.Shamir; noctusai_lib.security.field_crypto.partilhas).
+    # Vetted implementation -- never hand-rolled (2026-11-30, one-agentic-ops). The `x` build
+    # installs under `Cryptodome`, never colliding with the dead pyCrypto `Crypto` namespace
+    # (bandit B413 flags any `Crypto.*` import for exactly that reason).
+    "pycryptodomex>=3.20",
     # PDF intake — noctusai_lib.integrations.media.RealMediaResolver text
     # extraction (PyMuPDF page.get_text(), matching erp-imobiliario's
     # certidoes_service convention) + rasterize-then-vision fallback for

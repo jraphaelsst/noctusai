@@ -33,10 +33,12 @@ def capturado():
 def test_known_value_masked_in_message_and_args(capturado) -> None:
     lg, buf = capturado
     with valores_sensiveis(CPF):
-        lg.info("contrato para %s (sem pontos: %s)", CPF, "12345678909", extra={"texto": "x"})
+        # Another spelling of the same value (spaces). A bare 11-digit run is not used here: the phone scrub record
+        # factory (log_scrub, installed by configure_logging elsewhere in the suite) would mask it first.
+        lg.info("contrato para %s (outra grafia: %s)", CPF, "123 456 789 09", extra={"texto": "x"})
     out = buf.getvalue()
-    assert "12345678909" not in out and "123.456" not in out
-    assert out.startswith("contrato para *** (sem pontos: ***)")
+    assert "123.456" not in out and "123 456" not in out
+    assert out.startswith("contrato para *** (outra grafia: ***)")
 
 
 def test_body_fields_never_logged(capturado) -> None:
