@@ -130,24 +130,24 @@ def _tools_secret_body(chan):
 
 
 def test_the_grant_registry_binds_one_agent_per_tools_token():
-    """The SW tools token (scope + stored secret) is Julia's alone: a second agent needs its own registry entry."""
-    from app.grants.registry import GRANT_PRODUCTS, GrantProduct
+    """A tools token (scope + stored secret) never reaches another agent: every entry is ONE (product, agent) pair, no two
+    entries share a stored secret, and a scope is shared only by entries whose token names its agent."""
+    from app.grants.registry import GRANT_ENTRIES
 
-    scopes = [p.tools_scope for p in GRANT_PRODUCTS.values() if p.has_tools]
-    secrets = [p.tools_secret_name for p in GRANT_PRODUCTS.values() if p.has_tools]
-    assert len(set(scopes)) == len(scopes) and len(set(secrets)) == len(secrets)
-    assert all(len(p.agent_keys) == 1 for p in GRANT_PRODUCTS.values())
-    with pytest.raises(ValueError):
-        GrantProduct(
-            slug="x", label="X", schema="x", channel_issuer="x", tools_scope="x:t", tools_label="t",
-            tools_secret_name="s", agent_keys=("julia", "bia"),
-        )
+    secrets = [e.tools_secret_name for e in GRANT_ENTRIES.values() if e.has_tools]
+    assert len(set(secrets)) == len(secrets)
+    by_scope: dict[str, list] = {}
+    for e in GRANT_ENTRIES.values():
+        if e.has_tools:
+            by_scope.setdefault(e.tools_scope, []).append(e)
+    assert all(len(v) == 1 or all(e.tools_bind_agent for e in v) for v in by_scope.values())
+    assert all(key == (e.slug, e.agent_key) for key, e in GRANT_ENTRIES.items())
 
 
-def test_tools_fields_of_a_grant_product_are_all_or_none():
-    from app.grants.registry import GrantProduct
+def test_tools_fields_of_a_grant_entry_are_all_or_none():
+    from app.grants.registry import SOCIAL_WIRING, GrantEntry
 
-    ok = GrantProduct(slug="x", label="X", schema="x", channel_issuer="x", agent_keys=("a",))
+    ok = GrantEntry(product=SOCIAL_WIRING, agent_key="a")
     assert not ok.has_tools
     with pytest.raises(ValueError):
-        GrantProduct(slug="x", label="X", schema="x", channel_issuer="x", agent_keys=("a",), tools_scope="x:t")
+        GrantEntry(product=SOCIAL_WIRING, agent_key="a", tools_scope="x:t")

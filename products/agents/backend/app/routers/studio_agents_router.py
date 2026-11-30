@@ -102,7 +102,8 @@ from app.stores.studio_definitions import (
 )
 from app.studio.bundles import client_bundle, compile_version
 from app.studio.prontidao import (
-    avaliar as avaliar_prontidao, falta_numero_fallback, juiz_aprovado, recusa_de_compilacao, refinos_pendentes,
+    avaliar as avaliar_prontidao, cadeia_modelos, falta_numero_fallback, juiz_aprovado, recusa_de_compilacao,
+    refinos_pendentes, sem_modelo_pai,
 )
 from app.studio.eval_driver import get_eval_turn_driver
 from app.studio.eval_mecanismo import decidir_portao
@@ -1202,8 +1203,17 @@ def publish_draft(
             "A ferramenta 'oferecer_opcoes' está ativa e o padrão de qualificação não indica o catálogo de opções.",
             prontidao=itens_prontidao,
         )
-    # NOC-REMEDIATE[agent-chain-gates]: the sem_modelo_pai / base_nao_validada publish refusals were removed 2026-11-18
-    # (Julia goes live alone); re-enable after agente-base/sdr-base are validated (owner, later) -- 2026-11-18
+    # Process-agent chain gate (ADR one-agentic-ops §E): a chain that includes processo-base must end at agente-base.
+    # Direct, like the fallback number: a failed readiness read must not let it through.
+    cadeia = cadeia_modelos(agent, store.get_agent_by_id)
+    if sem_modelo_pai(cadeia):
+        raise http_error(
+            409, "sem_modelo_pai",
+            "A cadeia de modelos do agente de processo não termina em 'agente-base': escolha o modelo pai antes de publicar.",
+            cadeia=list(cadeia), prontidao=itens_prontidao,
+        )
+    # NOC-REMEDIATE[agent-chain-gates]: sem_modelo_pai for every OTHER chain and base_nao_validada everywhere stay off
+    # since 2026-11-18 (Julia goes live alone); re-enable after agente-base/sdr-base are validated (owner, later) -- 2026-11-18
     if itens_prontidao and any(i["codigo"] == "regras_seguranca_sem_parametros" for i in itens_prontidao):
         raise http_error(
             409, "compile_blocked", "As regras de segurança desta instância estão sem parâmetros (migração 063).",

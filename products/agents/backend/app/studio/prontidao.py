@@ -62,7 +62,14 @@ __all__ = [
     "TAG_BAJULACAO",
     "coletar",
     "refinos_pendentes",
+    "CAPACIDADES_MODELO",
+    "MODELO_PROCESSO",
+    "MODELO_RAIZ",
+    "MODELOS_FORA_DE_CANAL",
+    "agente_de_canal",
+    "cadeia_modelos",
     "canonico_exigido",
+    "capacidades_da_cadeia",
     "compor",
     "falta_numero_fallback",
     "ferramentas_esperadas",
@@ -70,6 +77,7 @@ __all__ = [
     "juiz_motivo",
     "recusa_de_compilacao",
     "rotulos_ausentes",
+    "sem_modelo_pai",
 ]
 
 Severidade = Literal["bloqueante", "aviso", "ok"]
@@ -80,8 +88,12 @@ RECUSAS_PUBLICACAO = frozenset({
     "numero_fallback_ausente", "catalogo_ausente",
     # an edit the eval-loop refine step wrote into the draft that no platform admin reviewed yet (red-team hardening 2026-11-19)
     "refinamento_sem_revisao",
-    # NOC-REMEDIATE[agent-chain-gates]: the chain gates (``sem_modelo_pai``, ``base_nao_validada``) were removed 2026-11-18
-    # so Julia can go live alone; re-enable after agente-base/sdr-base are validated (owner, later) -- 2026-11-18
+    # a process agent whose template chain does not reach agente-base (ADR one-agentic-ops §E, 2026-11-30)
+    "sem_modelo_pai",
+    # NOC-REMEDIATE[agent-chain-gates]: the chain gates were removed 2026-11-18 so Julia can go live alone. Back since
+    # 2026-11-30: ``sem_modelo_pai``, ONLY for chains that include ``processo-base`` (:data:`MODELO_PROCESSO`). Still off:
+    # ``sem_modelo_pai`` for every other chain, and ``base_nao_validada`` everywhere -- re-enable after
+    # agente-base/sdr-base are validated (owner, later) -- 2026-11-18
 })
 
 
@@ -205,6 +217,10 @@ class Entrada:
     sobreposicoes_camada: tuple[Achado, ...] = ()
     #: The eval-loop refine edits in THIS draft that no person reviewed (``[{loop_id, rodada, alvo}]``, keys only): blocking.
     refinos_sem_revisao: tuple[Mapping[str, Any], ...] = ()
+    #: The template chain, self first then each parent up to the root (:func:`cadeia_modelos`); ``()`` = older callers.
+    cadeia_modelos: tuple[str, ...] = ()
+    #: The chain includes ``processo-base`` and does not end at ``agente-base`` (:func:`sem_modelo_pai`): blocking.
+    sem_modelo_pai: bool = False
 
 
 @dataclass(frozen=True)
@@ -279,6 +295,52 @@ def agente_sdr(agent: Any, get_by_id: Any) -> bool:
     return False
 
 
+#: The process-agent template (ADR one-agentic-ops §E): sibling of ``sdr-base`` on ``agente-base``; works the work queue,
+#: proposes, is never customer-facing.
+MODELO_PROCESSO = "processo-base"
+#: The root every chain the readiness gate judges must end at.
+MODELO_RAIZ = "agente-base"
+#: The capabilities a template DECLARES for every agent whose chain includes it: a registry tool whose ``exige`` is a
+#: subset of the agent's capabilities is expected of it (``ferramentas_esperadas``). Data, keyed by template key.
+CAPACIDADES_MODELO: Mapping[str, frozenset[str]] = {MODELO_PROCESSO: frozenset({"fila"})}
+#: Templates whose agents are NOT channel agents (no lead conversation): the capability-free channel tools (handoff,
+#: stop, data-subject request...) are not expected of them, whatever ``usa_canais`` says.
+MODELOS_FORA_DE_CANAL = frozenset({MODELO_PROCESSO})
+
+
+def cadeia_modelos(agent: Any, get_by_id: Any) -> tuple[str, ...]:
+    """The template chain of ``agent``: its own key, then each parent's, up to the root. A parent that cannot be read
+    ends the chain there (the readiness view then sees a chain that does not reach :data:`MODELO_RAIZ`)."""
+    chaves = [agent.key]
+    cursor, vistos = getattr(agent, "pai_agent_id", None), set()
+    while cursor is not None and cursor not in vistos:
+        vistos.add(cursor)
+        try:
+            pai = get_by_id(cursor)
+        except NotFound:
+            break
+        chaves.append(pai.key)
+        cursor = getattr(pai, "pai_agent_id", None)
+    return tuple(chaves)
+
+
+def capacidades_da_cadeia(cadeia: Iterable[str]) -> frozenset[str]:
+    """The capabilities the chain's templates declare (:data:`CAPACIDADES_MODELO`)."""
+    return frozenset().union(*(CAPACIDADES_MODELO.get(k, frozenset()) for k in cadeia))
+
+
+def agente_de_canal(usa_canais: bool, cadeia: Iterable[str]) -> bool:
+    """A channel agent talks to leads: it runs on channels and no template of its chain is :data:`MODELOS_FORA_DE_CANAL`."""
+    return usa_canais and not (MODELOS_FORA_DE_CANAL & set(cadeia))
+
+
+def sem_modelo_pai(cadeia: tuple[str, ...]) -> bool:
+    """The chain gate, re-enabled ONLY for process agents: a chain that includes :data:`MODELO_PROCESSO` must end at
+    :data:`MODELO_RAIZ` (``processo-base`` sits on ``agente-base``). Every other chain: ``False`` (NOC-REMEDIATE
+    ``agent-chain-gates``, see :data:`RECUSAS_PUBLICACAO`)."""
+    return MODELO_PROCESSO in cadeia and cadeia[-1] != MODELO_RAIZ
+
+
 def agente_imobiliario(ferramentas: Iterable[str]) -> bool:
     """Real-estate agent = it has a content row for a property tool (offer / details / enterprise)."""
     return bool(_SINAIS_IMOBILIARIOS & set(ferramentas))
@@ -287,6 +349,7 @@ def agente_imobiliario(ferramentas: Iterable[str]) -> bool:
 def ferramentas_esperadas(
     *, usa_canais: bool, tem_skills: bool, tool_policy: Mapping[str, Any], com_padrao: bool,
     padrao_conclusivo: bool = True, imobiliario: bool = True, sdr: bool = True,
+    capacidades_modelo: frozenset[str] = frozenset(),
 ) -> dict[str, str]:
     """``{tool: why}`` -- the tools this draft's configuration says it works with, DERIVED from the channel registry
     (``app.channels.tool_registry.TOOLS``: a tool's ``exige`` are the capabilities it needs) and the tool policy:
@@ -296,10 +359,14 @@ def ferramentas_esperadas(
     A standard does not imply every qualification tool (the SDR template is not Julia): ``concluir_qualificacao`` is
     expected only when the standard has a ``conclusivo`` stage (``padrao_conclusivo``), and the real-estate reaction tool
     only for a real-estate agent (``imobiliario``). Both default to ``True`` -- the pre-existing (Julia) expectation --
-    so a caller that cannot tell keeps the stricter set instead of hiding a missing description."""
+    so a caller that cannot tell keeps the stricter set instead of hiding a missing description.
+
+    ``capacidades_modelo``: what the template chain declares (:func:`capacidades_da_cadeia`; ``processo-base`` ->
+    ``{"fila"}``). ``usa_canais`` here means a CHANNEL agent (:func:`agente_de_canal`): a process agent gets no
+    capability-free channel tool."""
     from app.channels.tool_registry import TOOLS
 
-    capacidades: set[str] = set()
+    capacidades: set[str] = set(capacidades_modelo)
     if tem_skills:
         capacidades.add("skills")
     if com_padrao:
@@ -311,7 +378,8 @@ def ferramentas_esperadas(
         if nome in FERRAMENTAS_IMOBILIARIAS and not imobiliario:
             continue
         if d.exige and d.exige <= capacidades:
-            out[nome] = "skills fixadas" if d.exige == {"skills"} else "padrão de qualificação"
+            out[nome] = ("skills fixadas" if d.exige == {"skills"} else "padrão de qualificação" if "qualificacao" in d.exige
+                         else "modelo do agente (" + ", ".join(sorted(d.exige)) + ")")
         elif not d.exige and usa_canais:
             if nome in FERRAMENTAS_SDR and not sdr:
                 continue
@@ -472,6 +540,19 @@ def _avaliacao(e: Entrada) -> list[Item]:
             "Para um agente de canal, crie casos de mecanismo na aba Avaliações e passe a exigi-los." if e.usa_canais else None,
         ))
     return itens
+
+
+def _cadeia(e: Entrada) -> list[Item]:
+    """The process-agent chain gate (:func:`sem_modelo_pai`). Keys only in the detail, never content."""
+    if not e.sem_modelo_pai:
+        return []
+    return [Item(
+        "sem_modelo_pai", "avaliacao", "bloqueante",
+        f"A cadeia de modelos do agente de processo não termina em '{MODELO_RAIZ}': o '{MODELO_PROCESSO}' precisa ter "
+        f"'{MODELO_RAIZ}' como modelo pai, para o agente herdar as regras da base.",
+        f"Na definição do '{MODELO_PROCESSO}', escolha '{MODELO_RAIZ}' como modelo pai.", "sem_modelo_pai",
+        detalhe={"cadeia": list(e.cadeia_modelos), "raiz_esperada": MODELO_RAIZ},
+    )]
 
 
 def _skills(e: Entrada) -> list[Item]:
@@ -667,7 +748,7 @@ def _sobreposicao(e: Entrada) -> list[Item]:
 
 def compor(e: Entrada) -> Prontidao:
     """The readiness items of the snapshot (blocking first, then advisory, then ok; stable within a severity)."""
-    itens = [*_compilador(e), *_padrao(e), *_avaliacao(e), *_sobreposicao(e), *_skills(e), *_ferramentas(e), *_catalogo(e), *_periferia(e), *_refino(e), *_atendimento(e), *_canonico(e)]
+    itens = [*_compilador(e), *_padrao(e), *_avaliacao(e), *_cadeia(e), *_sobreposicao(e), *_skills(e), *_ferramentas(e), *_catalogo(e), *_periferia(e), *_refino(e), *_atendimento(e), *_canonico(e)]
     for i in itens:
         if i.grupo not in GRUPOS:
             raise ValueError(f"item {i.codigo!r} has group {i.grupo!r}, outside GRUPOS (the panel cannot label it)")
@@ -726,6 +807,8 @@ def coletar(
                 [(s.chave, s.conteudo) for s in ef_s.proprio.list_sections(org_id, draft.id) if s.ativo],
                 [(s.chave, s.conteudo) for s in ef_s.list_sections(po, pv) if s.ativo])
 
+    cadeia = cadeia_modelos(agent, store.get_agent_by_id)
+
     casos = evals.list_cases(org_id, agent.id)
     ativos = [c for c in casos if c.ativo]
     refs = skills.listar_refs(draft.id)
@@ -777,7 +860,8 @@ def coletar(
         pins=tuple(PinSkill(r.skill_chave, r.versao, r.nova_versao) for r in refs),
         ferramentas=linhas,
         ferramentas_esperadas=ferramentas_esperadas(
-            usa_canais=agent.usa_canais, tem_skills=tem_skills, tool_policy=dict(draft.tool_policy), com_padrao=chave is not None,
+            usa_canais=agente_de_canal(agent.usa_canais, cadeia), tem_skills=tem_skills, tool_policy=dict(draft.tool_policy),
+            com_padrao=chave is not None, capacidades_modelo=capacidades_da_cadeia(cadeia),
             padrao_conclusivo=_padrao_tem_estagio_conclusivo(padroes, chave, draft),
             imobiliario=agente_imobiliario(f.ferramenta for f in rows),
             sdr=agente_sdr(agent, store.get_agent_by_id)),
@@ -796,6 +880,8 @@ def coletar(
         padrao_catalogo=padrao_catalogo,
         sobreposicoes_camada=sobreposicoes,
         refinos_sem_revisao=tuple(refinos_pendentes(loops, org_id, agent.id, draft.id)),
+        cadeia_modelos=cadeia,
+        sem_modelo_pai=sem_modelo_pai(cadeia),
     )
 
 
