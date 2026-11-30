@@ -244,6 +244,10 @@ class SocialWiringSettings(ProductSettings):
     # messages in order. 0.6s is the empirical sweet spot from manual
     # testing.
     whatsapp_paragraph_delay_seconds: float = 0.6
+    # Julia's free-text sends to a LEAD (owner rule 2026-11-30, protects our number; `julia_ritmo_service`). Deliberately NOT
+    # `whatsapp_paragraph_delay_seconds`: that one also paces staff notices, which keep their own rhythm.
+    julia_intervalo_entre_blocos_s: float = Field(4.0, ge=0, le=60, validation_alias=_com_legado('julia_intervalo_entre_blocos_s'))
+    julia_intervalo_entre_series_s: float = Field(30.0, ge=0, le=600, validation_alias=_com_legado('julia_intervalo_entre_series_s'))
     # Interim debug pings during long uploads ("📥 Baixando do Drive…",
     # "📤 Subindo pro YouTube…"). Useful while debugging the pipeline;
     # turn off for production where the operator doesn't need the noise.

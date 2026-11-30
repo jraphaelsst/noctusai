@@ -74,7 +74,7 @@ from app.services import julia_aviso_service, julia_capi_service, julia_envio_ga
 from app.services.message_store import DuplicateMessage, MessageStore
 from app.services.whatsapp_chat_store import WhatsAppChatStore
 from app.services.whatsapp_connection_store import WhatsAppConnectionRecord
-from app.services.whatsapp_outbound import send_paragraphs, split_for_whatsapp
+from app.services import julia_ritmo_service as ritmo
 from app.services.whatsapp_realtime import (
     EVENT_CHAT_UPSERT,
     EVENT_MESSAGE_NEW,
@@ -143,6 +143,7 @@ class LeadDeps:
     #: document intake an ID document of a lead goes through. Default = `documento_intake_service.processar_midia_do_webhook`.
     documento_intake: Optional[Callable[..., Any]] = None
     sleep: Callable[[float], Any] = asyncio.sleep
+    agora: Callable[[], float] = time.time  # the pacing clock (series cooldown); tests inject a fake one
     turn_timeout_s: float = TURN_TIMEOUT_S
 
     def __post_init__(self) -> None:
@@ -527,6 +528,16 @@ async def process_lead_batch(key: str, memory: list[dict[str, Any]], *, deps: Le
             return
     except Exception as exc:  # fail OPEN here on purpose: the webhook gate is the primary one and a lookup glitch must not silence leads
         logger.error("julia: blocklist check failed conn=%s (%s) -- turn proceeds", connection.id, type(exc).__name__)
+
+    # Pacing (owner rule): the previous series to this chat ended less than `julia_intervalo_entre_series_s` ago -> do NOT run
+    # the turn and do NOT sleep: re-queue the key for the remaining time. The run stays unprocessed, so whatever the lead
+    # sends meanwhile accumulates in the buffer and ONE later turn answers it all (a new inbound re-arms the 8 s debounce;
+    # the check simply runs again then). Before `permitir_turno` so a deferred batch burns no rate-limit budget.
+    restante = ritmo.restante_da_serie(deps.redis, connection.id, chat_id, cfg=deps.cfg, agora=deps.agora)
+    if restante > 0:
+        logger.info("julia: series cooldown conn=%s chat=%s -- batch re-queued in %.1fs", connection.id, ref_log(chat_id), restante)
+        _requeue(deps, key, restante)
+        return
 
     # julia-v2: NO local pause gate. `whatsapp_chats.agente_pausado` is a display mirror; agents decides on every turn
     # (controls, per-conversation pause, another agent's thread, opt-out) and a not-served status sends nothing.
@@ -947,7 +958,6 @@ async def _deliver(
         return False
     waha = deps.waha_factory(base_url=connection.base_url or None, api_key=connection.api_key, session=connection.session_name)
     sender = LeadSender(connection=connection, waha=waha, deps=deps, liberacao=liberacao)
-    delay = float(deps.cfg.whatsapp_paragraph_delay_seconds)
 
     if primeira:
         # 11.3: the disclosure is deterministic and goes BEFORE Julia's first reply. Its text is the org's row; the
@@ -963,21 +973,19 @@ async def _deliver(
             return False
         partes.insert(0, disclosure)
 
-    # One WhatsApp message per paragraph (owner rule): a part that carries blank lines is split through the same rule
-    # `send_paragraphs` applies (`split_for_whatsapp`), so no part ever goes out as one wall of text.
-    partes = [bolha for parte in partes for bolha in split_for_whatsapp(parte)]
+    # One WhatsApp message per paragraph, `julia_intervalo_entre_blocos_s` apart (owner rule, `julia_ritmo_service`); the end of
+    # the series starts the per-chat cooldown the next lead batch waits out. The greeting (`primeira`) is part of this series.
     julia.marcar_envio_em_curso(deps.redis, connection.id, chat_id)
-    enviadas = 0
     try:
-        for idx, parte in enumerate(partes):
-            if idx:
-                await deps.sleep(delay)
-            await send_paragraphs(intake=sender, sender=chat_id, text=parte, delay_seconds=0, split=False)
-            enviadas += 1
-    except Exception as exc:
-        logger.error("julia: WAHA send failed after %s/%s bubbles conn=%s chat=%s (%s)", enviadas, len(partes), connection.id, ref_log(chat_id), type(exc).__name__)
+        serie = await ritmo.enviar_serie(
+            partes, lambda bolha: sender.send_reply(chat_id, bolha), sleep=deps.sleep, cfg=deps.cfg)
     finally:
         julia.encerrar_envio(deps.redis, connection.id, chat_id)
+    enviadas = serie.enviadas
+    if serie.erro is not None:
+        logger.error("julia: WAHA send failed after %s/%s bubbles conn=%s chat=%s (%s)", enviadas, serie.total, connection.id, ref_log(chat_id), type(serie.erro).__name__)
+    if enviadas:  # also after a partial failure: what went out already counts for the number
+        ritmo.marcar_fim_de_serie(deps.redis, connection.id, chat_id, cfg=deps.cfg, agora=deps.agora)
 
     if enviadas and result.thread:
         julia_thread_service.espelhar(

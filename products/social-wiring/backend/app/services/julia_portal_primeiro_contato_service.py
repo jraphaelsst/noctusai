@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Optional
 from uuid import UUID
@@ -46,6 +47,7 @@ from app.services import (
     julia_eventos_service as eventos,
     julia_origem_service,
     julia_reengajamento_service,
+    julia_ritmo_service as ritmo,
     julia_transporte,
 )
 from app.services.julia_agente_service import DEFAULT_AGENT_KEY, parse_instante
@@ -64,6 +66,16 @@ JOB_ADIADO = "julia_portal_primeiro_contato_adiado"
 JOB_MAX_RETRIES = 2
 
 _repo: Any = None
+
+
+class _CfgSemRitmo:
+    """No settings handed in (tests): blocks are not spaced and no cooldown mark is written."""
+
+    julia_intervalo_entre_blocos_s = 0.0
+    julia_intervalo_entre_series_s = 0.0
+
+
+_CFG_SEM_RITMO = _CfgSemRitmo()
 
 
 def registrar_repo(repo: Any) -> None:
@@ -128,6 +140,7 @@ async def iniciar(
     transporte_factory: Callable[[Any], julia_transporte.Transporte] = julia_transporte.transporte_da_conexao,
     mensagem_inicial: Callable[[], Any], message_store_factory: Callable[[UUID | str], Any],
     agents: Optional[AgentsClient] = None, core: Any = None, agora: Optional[datetime] = None, adiado: bool = False,
+    redis: Any = None, cfg: Any = None, sleep: Callable[[float], Any] = asyncio.sleep, relogio: Callable[[], float] = time.time,
 ) -> dict[str, Any]:
     """Take one freshly ingested portal lead into Julia as its opener. `lead`: `{origem, origem_lead_id, phone, name,
     chegou_em}` (`chegou_em` = when WE received it). `mensagem_inicial()` returns the finished disclosure text (awaitable or
@@ -135,7 +148,12 @@ async def iniciar(
 
     Returns `{status, ...}`: `adiado` (outside business hours; `enviar_apos`) | `expirado` (a deferred lead older than 24 h) | `julia_desligada` | `sem_linha_waha` | `desativado` | `sem_telefone` | `anterior_ao_golive` |
     `lead_antigo` | `reentrada` | `fora_do_horario` | `restrito_avaliacao` | `avaliacao_indisponivel` | `bloqueado` (gate / opt-out,
-    `motivo` says which) | `aviso_indisponivel` | `envio_recusado` | `enviado` | `erro`."""
+    `motivo` says which) | `aviso_indisponivel` | `envio_recusado` | `enviado` | `erro`.
+
+    Pacing (`julia_ritmo_service`): the opener is the FIRST series of the conversation, so no cooldown mark ever delays it; its
+    blocks (the disclosure may carry blank lines) go `julia_intervalo_entre_blocos_s` apart, and its end writes the mark, so a
+    lead who answers at once gets the next series >= `julia_intervalo_entre_series_s` later. `redis`/`cfg` None = unpaced
+    (tests that do not care); production wires both in `iniciar_com_padroes`."""
     agora = agora or datetime.now(timezone.utc)
     try:
         conexao, julia_ligada = _linha_waha_da_julia(store, org_id)
@@ -215,14 +233,23 @@ async def iniciar(
             return {"status": "aviso_indisponivel", "contato_id": contato["id"]}
 
         julia_envio_gate.conferir(liberacao, conexao.id)
-        try:
-            resp = await transporte_factory(conexao).enviar_texto(telefone, texto)
-        except Exception as exc:  # incl. the WAHA line policy refusing a shadow / read-only line
-            logger.warning("julia: portal opener refused by the transport org=%s line=%s (%s)", org_id, conexao.id, type(exc).__name__)
-            _registrar(client, org_id, contato["id"], lead, "envio_recusado", type(exc).__name__)
-            return {"status": "envio_recusado", "contato_id": contato["id"]}
+        transporte = transporte_factory(conexao)
 
-        _guardar_saida(message_store_factory, org_id, conexao, chat_id, texto, resp)
+        async def enviar_bloco(bloco: str) -> None:
+            resp = await transporte.enviar_texto(telefone, bloco)
+            _guardar_saida(message_store_factory, org_id, conexao, chat_id, bloco, resp)
+
+        ritmo_cfg = cfg if cfg is not None else _CFG_SEM_RITMO
+        serie = await ritmo.enviar_serie([texto], enviar_bloco, sleep=sleep, cfg=ritmo_cfg)
+        if serie.enviadas:
+            ritmo.marcar_fim_de_serie(redis, conexao.id, chat_id, cfg=ritmo_cfg, agora=relogio)
+        if serie.erro is not None and not serie.enviadas:  # incl. the WAHA line policy refusing a shadow / read-only line
+            logger.warning("julia: portal opener refused by the transport org=%s line=%s (%s)", org_id, conexao.id, type(serie.erro).__name__)
+            _registrar(client, org_id, contato["id"], lead, "envio_recusado", type(serie.erro).__name__)
+            return {"status": "envio_recusado", "contato_id": contato["id"]}
+        if serie.erro is not None:
+            logger.error("julia: portal opener went out partially %s/%s org=%s (%s)", serie.enviadas, serie.total, org_id, type(serie.erro).__name__)
+
         contatos.registrar_outbound(client, contato["id"])
         _registrar(client, org_id, contato["id"], lead, "enviado")
         return {"status": "enviado", "contato_id": contato["id"]}
@@ -262,6 +289,8 @@ def lead_de_imovelweb(lead: Any, chegou_em: Any) -> dict[str, Any]:
 async def iniciar_com_padroes(org_id: UUID | str, lead: dict[str, Any], *, adiado: bool = False) -> dict[str, Any]:
     """`iniciar` wired to the production collaborators. Never raises."""
     try:
+        from noctusai_lib.integrations.redis import make_redis_client
+
         from app.config import settings
         from app.dependencies import coerce_org_uuid, get_admin_client, get_core_client, get_scoped_admin_client
         from app.services import julia_agente_service, julia_aviso_service
@@ -282,6 +311,7 @@ async def iniciar_com_padroes(org_id: UUID | str, lead: dict[str, Any], *, adiad
             scoped, org, lead, store=build_whatsapp_connection_store(get_admin_client(), encryption_key=settings.encryption_key),
             mensagem_inicial=mensagem, message_store_factory=lambda o: MessageStore(admin_supabase=get_admin_client(), org_id=o),
             agents=agents, core=core, adiado=adiado,
+            redis=make_redis_client(settings.redis_url, decode_responses=True), cfg=settings,
         )
     except Exception as exc:
         logger.error("julia: could not wire the portal lead intake (org=%s) (%s)", org_id, type(exc).__name__)

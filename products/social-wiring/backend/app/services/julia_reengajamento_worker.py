@@ -75,7 +75,10 @@ def _enviador_avaliacao(cfg: Any):
         def lookup(connection_id: Any) -> Any:
             return build_whatsapp_connection_store(get_admin_client(), encryption_key=cfg.encryption_key).get_by_id(connection_id, decrypt=True)
 
-        return julia_avaliacoes_service.enviador_padrao(lookup, get_whatsapp_client)
+        from noctusai_lib.integrations.redis import make_redis_client
+
+        return julia_avaliacoes_service.enviador_padrao(
+            lookup, get_whatsapp_client, redis=make_redis_client(cfg.redis_url, decode_responses=True), cfg=cfg)
 
     return build
 
