@@ -66,6 +66,7 @@ import {
   UserCheck,
   GitMerge,
   CalendarClock,
+  CalendarDays,
   BarChart3,
   Globe,
   Stamp,
@@ -128,6 +129,7 @@ const crm = defineModule({
       pg("Funil de Vendas", "/funil", "funil", KanbanSquare),
       pg("Processos de Venda", "/processos-venda", "processos_venda", Workflow),
       pg("Agendamentos", "/agendamentos", "agendamentos", CalendarClock),
+      pg("Agenda", "/agenda", "agenda", CalendarDays),
     ]),
     grp("campanhas", "Campanhas", Megaphone, [
       pg("Campanhas", "/campanhas", "campanhas", Megaphone),

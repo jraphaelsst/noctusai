@@ -27,7 +27,8 @@
     "./components": "./src/components/index.ts",
     "./journey": "./src/journey/index.ts",
     "./marketing": "./src/marketing/index.ts",
-    "./brand-icons": "./src/brand-icons.ts"
+    "./brand-icons": "./src/brand-icons.ts",
+    "./calendar": "./src/calendar/index.ts"
   },
   "peerDependencies": {
     "@supabase/supabase-js": "^2.0.0",

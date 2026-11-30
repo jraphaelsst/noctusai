@@ -91,6 +91,7 @@ const ClientesBoard = lazyWithReload(() => import("@/pages/clientes/ClientesBoar
 const RevisaoFila = lazyWithReload(() => import("@/pages/clientes/RevisaoFila"));
 const PessoaPage = lazyWithReload(() => import("@/pages/PessoaPage"));
 const Agendamentos = lazyWithReload(() => import("@/pages/scheduling/Agendamentos"));
+const Agenda = lazyWithReload(() => import("@/pages/agenda/Agenda"));
 const EmailPainel = lazyWithReload(() => import("@/pages/email/Painel"));
 const EmailCampanhasNoc = lazyWithReload(() => import("@/pages/email/Campanhas"));
 const EmailContatosNoc = lazyWithReload(() => import("@/pages/email/Contatos"));
@@ -267,6 +268,7 @@ export default createProductApp({
     { path: "/permutas", component: Permutas },
     { path: "/condominios", component: Condominios },
     { path: "/agendamentos", component: Agendamentos },
+    { path: "/agenda", component: Agenda },
     { path: "/email", component: EmailPainel },
     { path: "/email/campanhas", component: EmailCampanhasNoc },
     { path: "/email/contatos", component: EmailContatosNoc },
