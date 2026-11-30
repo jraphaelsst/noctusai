@@ -76,6 +76,7 @@ def list_catalog(db: Any, now: datetime) -> dict:
             "descricao": k.get("descricao"),
             "gatilho": k.get("gatilho"),
             "canais": k.get("canais") or [],
+            "audiencia": k.get("audiencia"),
             "enabled": bool(k.get("enabled", True)),
             "toggled_at": k.get("toggled_at"),
             "registered_at": k.get("registered_at"),

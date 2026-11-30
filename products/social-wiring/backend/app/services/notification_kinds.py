@@ -6,7 +6,7 @@ Texts are pt-BR and shown verbatim to the owner: say what arrives and exactly wh
 """
 from __future__ import annotations
 
-from noctusai_lib.domain.notification_catalog import NotificationKind, declare_kinds
+from noctusai_lib.domain.notification_catalog import AUDIENCIA_CLIENTE, NotificationKind, declare_kinds
 
 PRODUCT = "social-wiring"
 
@@ -17,6 +17,7 @@ KINDS: tuple[NotificationKind, ...] = (
         descricao="Aviso de que um vídeo agendado foi publicado, com o link, para quem foi marcado no envio.",
         gatilho="Um envio (upload_jobs) termina com status publicado e tem destinatários marcados.",
         canais=("whatsapp", "email"),
+        audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
         kind="lead",
@@ -24,6 +25,7 @@ KINDS: tuple[NotificationKind, ...] = (
         descricao="Nome, telefone, formulário e campanha de um lead que acabou de chegar pelo Meta Ads.",
         gatilho="O webhook de leadgen do Meta grava um lead novo.",
         canais=("whatsapp", "email"),
+        audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
         kind="conflito",
@@ -31,6 +33,7 @@ KINDS: tuple[NotificationKind, ...] = (
         descricao="Um dado do lead chegou diferente do que já estava salvo; a mensagem mostra o valor antigo e o novo.",
         gatilho="A sincronização de um lead encontra um campo divergente que não sobrescreve sozinha.",
         canais=("whatsapp", "email"),
+        audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
         kind="conflito_imovel",
@@ -38,6 +41,7 @@ KINDS: tuple[NotificationKind, ...] = (
         descricao="Um dado do imóvel no Vista diverge do que está no Social Wiring; mostra os dois valores.",
         gatilho="A sincronização de imóveis com o Vista encontra um campo divergente.",
         canais=("whatsapp", "email"),
+        audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
         kind="conflito_empresa",
@@ -45,6 +49,7 @@ KINDS: tuple[NotificationKind, ...] = (
         descricao="Um dado de empresa diverge entre a origem e o que está salvo; mostra os dois valores.",
         gatilho="A sincronização de empresas encontra um campo divergente.",
         canais=("whatsapp", "email"),
+        audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
         kind="visita_feedback",
@@ -52,6 +57,7 @@ KINDS: tuple[NotificationKind, ...] = (
         descricao="Pergunta diária aos corretores do card (ou à lista da organização) se a visita marcada aconteceu.",
         gatilho="Rotina diária encontra roteiros com data de visita passada e sem resposta.",
         canais=("whatsapp", "email"),
+        audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
         kind="vista_divergencias",
@@ -59,6 +65,7 @@ KINDS: tuple[NotificationKind, ...] = (
         descricao="Resumo das aprovações pendentes: valores confirmados pelo proprietário que divergem do Vista (o Vista "
                   "prevaleceu), com link para decidir. Vai para o usuário destino configurado em Imóveis → Divergências.",
         gatilho="Uma sincronização de imóveis abre aprovações novas (no máximo 4 resumos por hora).",
+        audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
         kind="imoveis_delistados",
@@ -67,12 +74,14 @@ KINDS: tuple[NotificationKind, ...] = (
                   "imóveis PAUSADOS no site à espera da sua decisão (restaurar ou confirmar que saíram). Nada é apagado.",
         gatilho="Uma sincronização de imóveis termina tendo delistado ou pausado 1 ou mais imóveis nesta execução — "
                 "uma mensagem por execução, só com códigos novos.",
+        audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
         kind="imoveis_novos_vista",
         titulo="Imóveis novos no Vista",
         descricao="Códigos que apareceram no Vista e foram criados do nosso lado (aviso informativo).",
         gatilho="Uma sincronização de imóveis encontra 1 ou mais códigos que não tínhamos — uma mensagem por execução.",
+        audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
         kind="imoveis_sync_falhou",
@@ -80,6 +89,7 @@ KINDS: tuple[NotificationKind, ...] = (
         descricao="A sincronização com o Vista terminou com erro ou incompleta; mostra o motivo resumido.",
         gatilho="Uma execução de imoveis_sync termina com status diferente de ok (exceto listar_vazio) e a execução anterior "
                 "não tinha esse mesmo status — avisa na mudança, não a cada 2h.",
+        audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
         kind="imoveis_vista_listar_vazio",
@@ -88,6 +98,7 @@ KINDS: tuple[NotificationKind, ...] = (
                   "aparecem se a sonda de códigos os encontrar.",
         gatilho="Uma sincronização automática recebe a listagem vazia do Vista — no máximo 1 aviso a cada 24h.",
         canais=("whatsapp", "email", "in_app"),
+        audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
         kind="julia_alerta",
@@ -96,6 +107,7 @@ KINDS: tuple[NotificationKind, ...] = (
                   "deriva. Vai para o destino de relatórios da Julia, com o link da conversa.",
         gatilho="O agente emite a ação 'alerta' durante um turno com um lead.",
         canais=("whatsapp", "in_app"),
+        audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
         kind="julia_opt_out",
@@ -104,12 +116,14 @@ KINDS: tuple[NotificationKind, ...] = (
                   "agente não deu, como foi detectado) e o trecho do pedido.",
         gatilho="O agente registra um opt-out do lead.",
         canais=("whatsapp", "in_app"),
+        audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
         kind="julia_handoff",
         titulo="Relatório de passagem para humano",
         descricao="Resumo do lead quando a Julia passa a conversa para a equipe.",
         gatilho="A Julia faz handoff de uma conversa.",
+        audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
         kind="julia_linha_desconectada",
@@ -117,12 +131,14 @@ KINDS: tuple[NotificationKind, ...] = (
         descricao="Aviso de que o número de WhatsApp da linha caiu (o celular removeu o aparelho) e precisa de um novo QR; "
                   "diz se a Julia deixou de responder leads.",
         gatilho="A sessão do WhatsApp da linha passa a FAILED (ou STOPPED depois de funcionar). Um aviso por queda.",
+        audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
         kind="julia_conclusao",
         titulo="Relatório de lead pronto",
         descricao="Resumo do lead (perfil, imóveis oferecidos, próximos passos) quando a Julia conclui a qualificação.",
         gatilho="O agente marca o lead como pronto (ação 'lead_pronto' com relatório).",
+        audiencia=AUDIENCIA_CLIENTE,
     ),
     # Julia's "Vídeos Prontos" group intake (julia_videos_prontos_service): one kind per outcome, so the owner can
     # keep the problems on and switch the success notices off. Sent to the org's notification recipients.
@@ -133,6 +149,7 @@ KINDS: tuple[NotificationKind, ...] = (
                   "Prontos (indica se é vídeo normal ou Shorts); numa refação, quais vídeos antigos do imóvel ficaram "
                   "privados e os arquivos idênticos que não foram enviados de novo.",
         gatilho="Todos os vídeos da pasta postada no grupo foram enviados ao YouTube (também após a nova tentativa).",
+        audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
         kind="video_pronto_parcial",
@@ -140,6 +157,7 @@ KINDS: tuple[NotificationKind, ...] = (
         descricao="Código do imóvel, os links dos vídeos que subiram e quantos falharam; diz se a Julia ainda vai "
                   "tentar de novo sozinha.",
         gatilho="Parte dos vídeos da pasta postada no grupo não subiu ao YouTube (1ª tentativa ou após a nova tentativa).",
+        audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
         kind="video_pronto_falhou",
@@ -147,18 +165,21 @@ KINDS: tuple[NotificationKind, ...] = (
         descricao="Código do imóvel e o motivo resumido (pasta inacessível, imóvel fora do catálogo, YouTube "
                   "desconectado); diz se a Julia ainda vai tentar de novo sozinha.",
         gatilho="Nenhum vídeo da pasta postada no grupo subiu ao YouTube (1ª tentativa ou após a nova tentativa).",
+        audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
         kind="video_pronto_sem_videos",
         titulo="Vídeos do grupo: pasta sem vídeos",
         descricao="Código do imóvel e o aviso de que a pasta do Drive não tem vídeos (ou não está compartilhada).",
         gatilho="A pasta postada no grupo Vídeos Prontos não trouxe nenhum vídeo aceito.",
+        audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
         kind="video_pronto_incompleto",
         titulo="Vídeos do grupo: faltou código ou link",
         descricao="O que chegou (só o código ou só o link da pasta) e que nada foi enviado ao YouTube.",
         gatilho="Uma postagem no grupo Vídeos Prontos ficou sem o par código + link depois da espera.",
+        audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
         kind="video_pronto_ja_publicado",
@@ -166,6 +187,7 @@ KINDS: tuple[NotificationKind, ...] = (
         descricao="Código do imóvel e os links dos vídeos que já estavam no YouTube: todos os arquivos da pasta já "
                   "tinham sido publicados para esse imóvel, nada foi enviado de novo.",
         gatilho="Uma pasta postada no grupo Vídeos Prontos só tinha arquivos já publicados para o imóvel.",
+        audiencia=AUDIENCIA_CLIENTE,
     ),
 )
 

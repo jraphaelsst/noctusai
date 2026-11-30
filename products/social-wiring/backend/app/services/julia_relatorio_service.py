@@ -42,7 +42,7 @@ from urllib.parse import quote, urlparse
 from uuid import UUID
 
 from noctusai_lib.config.product_urls import resolve_product_url
-from noctusai_lib.domain.notification_catalog import get_notification_gate
+from noctusai_lib.domain.notification_catalog import get_notification_gate, org_line_key, pace_notification_async
 from noctusai_lib.domain.notifications import write_in_app
 from noctusai_lib.primitives.exceptions import AppException
 
@@ -593,6 +593,8 @@ async def _enviar_texto(servicos: Any, connection: Any, numero: str, texto: str,
             connection=connection, waha=waha, redis=servicos.redis, liberacao=liberacao,
             message_store=_message_store(servicos, connection.org_id))
         esperadas = len(split_for_whatsapp(texto, enabled=True))
+        # seed rule: staff notices on one org line leave >= 10 s apart, whatever produced them (pacing.py)
+        await pace_notification_async(org_line_key(connection.org_id, "whatsapp"))
         enviadas = await send_paragraphs(
             intake=sender, sender=chat, text=texto, delay_seconds=float(servicos.cfg.whatsapp_paragraph_delay_seconds), split=True)
     except Exception as exc:

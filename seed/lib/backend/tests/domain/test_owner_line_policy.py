@@ -23,7 +23,7 @@ def _clean(monkeypatch):
     clear_line_policies()
     set_host_resolver(lambda host: None)
     reset_declarations_for_tests(P)
-    declare_kinds(P, [NotificationKind(kind="aviso", titulo="Aviso", descricao="d", gatilho="g")])
+    declare_kinds(P, [NotificationKind(kind="aviso", titulo="Aviso", descricao="d", gatilho="g", audiencia="cliente")])
     yield
     clear_line_policies()
     set_host_resolver(None)

@@ -42,7 +42,7 @@ dedicated NOTIFICATIONS AGENT that specifies and sends all of that product's not
 | Registry entry `notification_dispatch` (render with `noctus.dev.render_organ_migration`) | `seed/framework/backend/noctusai_seed/organs.py` |
 | RPCs, all `SECURITY DEFINER` and callable by the service role only: `ntf_agendar` · `ntf_transicionar` (compare-and-set on status + lease owner) · `ntf_reivindicar` (SKIP LOCKED lease claim, returns the next due time) · `ntf_salvar_preferencias` · `ntf_salvar_config` | `sql.py` |
 | Channels (Protocol + Fake + Real + `make_channels`): `WahaWhatsAppChannel(client_for_org)` (the host picks the line) · `DigestEmailChannel` (`integrations.email.send_to_one`; dry-run counts as a permanent failure) | `channels.py` |
-| Pacing: `rate_limit` bucket `notificacoes:<org>:<canal>` (0.5/s, burst 5). It sits on top of the WAHA client's own `whatsapp` bucket | `integrations/rate_limit.py` |
+| Pacing: the seed notification pacer — one notification per >= 10 s per org line + channel (`org_line_key`), fleet-wide over Redis (replaced the `rate_limit` bucket `notificacoes`, burst 5, on 2026-11-30). It sits on top of the WAHA client's own `whatsapp` bucket | `domain/notification_catalog/pacing.py` |
 | Composition seam: `TemplateComposer` (deterministic, the default) · `DelegatingComposer(agent, agent_key)`, which asks the notifications agent and falls back to the template | `composer.py` |
 | SW wiring: catalog, `get_notification_scheduler()`, dispatcher job (30 s ticks behind an `IdleGate`, woken on scheduling), settings API `/api/notificacoes/envio/*`, migration `378_notification_dispatch.sql` | `products/social-wiring/backend/app/modules/notificacoes/` |
 

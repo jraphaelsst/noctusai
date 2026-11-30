@@ -9,7 +9,7 @@ Per claimed row (under a lease; a reclaimed lease is abandoned, never overwritte
 5. no preferences / no address on any channel        -> falhou (sem_destino)   -- never a guessed address
    preferences inactive or tipo opted out           -> suprimida
 6. inside the principal's quiet hours                -> agendada again at the window's end (`adiada`; the attempt is undone)
-7. each remaining channel: compose (template or the notifications agent) -> pace `notificacoes:<org>:<canal>` -> send
+7. each remaining channel: compose (template or the notifications agent) -> pace `notificacoes:<org>:<canal>` (seed pacing rule, >= 10 s) -> send
 8. all delivered -> enviada; a transient failure with attempts left -> agendada at backoff for the failed channels only
    (delivered channels are never re-sent); otherwise parcial / falhou.
 
@@ -44,9 +44,12 @@ Pacer = Callable[[str], Awaitable[Any]]
 
 
 async def _acquire(bucket: str) -> Any:
-    from noctusai_lib.integrations.rate_limit import acquire_async
+    """Default pacer: the seed notification pacing rule (>= 10 s between notifications on one org line + channel,
+    fleet-wide through Redis when installed) -- ``bucket`` is ``notificacoes:<org>:<canal>``."""
+    from noctusai_lib.domain.notification_catalog.pacing import org_line_key, pace_notification_async
 
-    return await acquire_async(bucket)
+    _, org, canal = bucket.split(":", 2)
+    return await pace_notification_async(org_line_key(org, canal))
 
 
 def _time(v: Any) -> Optional[time]:

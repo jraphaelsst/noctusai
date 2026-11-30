@@ -245,7 +245,8 @@ def _core_owner_number(settings: Any) -> Callable[[], str | None]:
 
     def read() -> str | None:
         active = source.active()
-        return active[0].numero if active else None
+        # the first active person WITH a WhatsApp number (since migration 125 a shared-list row may be e-mail only)
+        return next((r.numero for r in active if r.numero), None)
 
     return read
 

@@ -6576,7 +6576,8 @@ END;
 
 
 def _owner_recipient_probe(*, probe_id: str, guard_name: str, setup_sql: str, op_sql: str, fragment: str,
-                           what: str, rationale: str) -> GuardProbe:
+                           what: str, rationale: str,
+                           migrations: tuple[str, ...] = ("118_notification_owner_recipients.sql",)) -> GuardProbe:
     """Probe on the recipients/events pair: `setup_sql` runs as the probe owner, `op_sql` is the refused operation."""
     fragment_lit = _sql_lit(fragment)
     what_lit = _sql_lit(what)
@@ -6605,7 +6606,7 @@ END;
 """)
     return GuardProbe(
         id=probe_id, product="core", schema="public", guard_name=guard_name, kind="write_refusal",
-        migrations=("118_notification_owner_recipients.sql",), sql=sql, rationale=rationale,
+        migrations=migrations, sql=sql, rationale=rationale,
     )
 
 
@@ -6826,6 +6827,156 @@ _AGENTS_SW_CANAL_EVENTOS_PROBES: tuple[GuardProbe, ...] = (
         attack=f"DELETE FROM {_JV2}.sw_canal_eventos WHERE evento = 'sw_canal_conexao_testada';",
         fragments=("sw_canal_eventos is append-only",), what="DELETE of an sw_canal_eventos row",
         rationale=_SW_CANAL_EVENTOS_RATIONALE,
+    ),
+)
+
+
+# Core migration 125 (2026-11-30): audiences on the catalog + per-audience channels on the shared recipient list.
+_M125 = ("117_notification_catalog.sql", "118_notification_owner_recipients.sql",
+         "125_notification_audiences_channels.sql")
+_INS_RECIPIENT = ("    INSERT INTO public.notification_owner_recipients (numero, email, canais_cliente, canais_interno, "
+                  "alterado_por, alterado_em)\n    VALUES ({numero}, {email}, {cliente}, {interno}, gen_random_uuid(), now())"
+                  " RETURNING id INTO v_id;")
+
+
+def _m125_insert(*, numero: str = "'+5500000000001'", email: str = "NULL", cliente: str = "ARRAY[]::TEXT[]",
+                 interno: str = "ARRAY[]::TEXT[]") -> str:
+    return _INS_RECIPIENT.format(numero=numero, email=email, cliente=cliente, interno=interno)
+
+
+def _m125_probe(*, probe_id: str, guard_name: str, op_sql: str, what: str, rationale: str,
+                setup_sql: str = "    NULL;") -> GuardProbe:
+    return _owner_recipient_probe(probe_id=probe_id, guard_name=guard_name, setup_sql=setup_sql, op_sql=op_sql,
+                                  fragment=guard_name, what=what, rationale=rationale, migrations=_M125)
+
+
+_NOTIF_AUDIENCE_PROBES: tuple[GuardProbe, ...] = (
+    _m125_probe(
+        probe_id="notification_kinds.audiencia_unknown_refused", guard_name="notification_kinds_audiencia_check",
+        op_sql=("    INSERT INTO public.notification_kinds (product, kind, titulo, descricao, gatilho, audiencia)\n"
+                "    VALUES ('noc_probe', 'noc_probe', 't', 'd', 'g', 'todos');"),
+        what="a kind declared for an audience that does not exist",
+        rationale="The audience decides whether a notice may ever go by WhatsApp; an unknown one would route nowhere.",
+    ),
+    _m125_probe(
+        probe_id="notification_owner_recipients.email_malformed_refused",
+        guard_name="notification_owner_recipients_email_check",
+        op_sql=_m125_insert(email="'Not An Email'"),
+        what="a recipient e-mail that is not a lower-case address",
+        rationale="The no-reply sender would fail on it, silently losing the internal notices for that person.",
+    ),
+    _m125_probe(
+        probe_id="notification_owner_recipients.no_contact_refused",
+        guard_name="notification_owner_recipients_contato_check",
+        op_sql=_m125_insert(numero="NULL"),
+        what="a recipient with neither WhatsApp nor e-mail",
+        rationale="A person with no address receives nothing while the page shows them as a recipient.",
+    ),
+    _m125_probe(
+        probe_id="notification_owner_recipients.unknown_client_channel_refused",
+        guard_name="notification_owner_recipients_canais_cliente_check",
+        op_sql=_m125_insert(cliente="ARRAY['sms']::TEXT[]"),
+        what="a client-notice channel outside whatsapp/email",
+        rationale="An unknown channel would be stored as chosen and never delivered.",
+    ),
+    _m125_probe(
+        probe_id="notification_owner_recipients.internal_whatsapp_refused",
+        guard_name="notification_owner_recipients_canais_interno_check",
+        op_sql=_m125_insert(interno="ARRAY['whatsapp']::TEXT[]"),
+        what="internal (NoctusAI) notices by WhatsApp",
+        rationale="Owner rule 2026-11-30: internal notices never go by WhatsApp, not even to the owner.",
+    ),
+    _m125_probe(
+        probe_id="notification_owner_recipients.duplicate_email_refused",
+        guard_name="notification_owner_recipients_email_key",
+        setup_sql=_m125_insert(email="'noc-probe@example.test'"),
+        op_sql=_m125_insert(numero="'+5500000000002'", email="'noc-probe@example.test'"),
+        what="the same e-mail on two recipients",
+        rationale="Two rows for one mailbox would double every e-mail and split its channel choices.",
+    ),
+    _m125_probe(
+        probe_id="notification_owner_recipient_events.unknown_event_refused",
+        guard_name="notification_owner_recipient_events_evento_check",
+        setup_sql=_m125_insert(),
+        op_sql=("    INSERT INTO public.notification_owner_recipient_events (recipient_id, evento, ator)\n"
+                "    VALUES (v_id, 'noc_bogus', gen_random_uuid());"),
+        what="an owner-recipient event of an unknown kind",
+        rationale="The event enum is what the history can say; an unknown event is unreadable history.",
+    ),
+    _m125_probe(
+        probe_id="notification_owner_recipient_events.channels_event_without_audience_refused",
+        guard_name="notification_owner_recipient_events_audiencia_check",
+        setup_sql=_m125_insert(),
+        op_sql=("    INSERT INTO public.notification_owner_recipient_events (recipient_id, evento, ator)\n"
+                "    VALUES (v_id, 'canais_alterados', gen_random_uuid());"),
+        what="a channel-change event that does not say which audience changed to what",
+        rationale="A channel change without the audience and the new channels cannot answer who received what, when.",
+    ),
+    _m125_probe(
+        probe_id="notification_owner_recipient_events.kind_event_without_kind_refused",
+        guard_name="notification_owner_recipient_events_tipo_check",
+        setup_sql=_m125_insert(),
+        op_sql=("    INSERT INTO public.notification_owner_recipient_events (recipient_id, evento, ator, canais)\n"
+                "    VALUES (v_id, 'canais_tipo_alterados', gen_random_uuid(), ARRAY['email']::TEXT[]);"),
+        what="a per-kind channel event that does not name the product and kind",
+        rationale="A per-kind change that does not say which kind cannot answer who received what, when.",
+    ),
+    _m125_probe(
+        probe_id="notification_recipient_kind_canais.internal_kind_whatsapp_refused",
+        guard_name="notification_recipient_kind_canais_guard",
+        setup_sql=(_m125_insert() + "\n"
+                   "    INSERT INTO public.notification_kinds (product, kind, titulo, descricao, gatilho, canais, audiencia)\n"
+                   "    VALUES ('noc_probe', 'noc_probe_interno', 't', 'd', 'g', ARRAY['email']::TEXT[], 'interno');"),
+        op_sql=("    INSERT INTO public.notification_recipient_kind_canais (recipient_id, product, kind, canais, alterado_por)\n"
+                "    VALUES (v_id, 'noc_probe', 'noc_probe_interno', ARRAY['whatsapp']::TEXT[], gen_random_uuid());"),
+        what="an internal (NoctusAI) kind chosen for WhatsApp on one recipient",
+        rationale="Owner rule 2026-11-30: internal notices never go by WhatsApp, not even per kind, not even to the owner.",
+    ),
+    _m125_probe(
+        probe_id="notification_recipient_kind_canais.unknown_channel_refused",
+        guard_name="notification_recipient_kind_canais_canais_check",
+        setup_sql=(_m125_insert() + "\n"
+                   "    INSERT INTO public.notification_kinds (product, kind, titulo, descricao, gatilho, canais, audiencia)\n"
+                   "    VALUES ('noc_probe', 'noc_probe_x', 't', 'd', 'g', ARRAY['whatsapp']::TEXT[], 'cliente');"),
+        op_sql=("    INSERT INTO public.notification_recipient_kind_canais (recipient_id, product, kind, canais, alterado_por)\n"
+                "    VALUES (v_id, 'noc_probe', 'noc_probe_x', ARRAY['sms']::TEXT[], gen_random_uuid());"),
+        what="a per-kind choice of a channel outside whatsapp/email",
+        rationale="An unknown channel would be stored as chosen and never delivered.",
+    ),
+    _m125_probe(
+        probe_id="notification_recipient_kind_canais.duplicate_choice_refused",
+        guard_name="notification_recipient_kind_canais_key",
+        setup_sql=(_m125_insert() + "\n"
+                   "    INSERT INTO public.notification_kinds (product, kind, titulo, descricao, gatilho, canais, audiencia)\n"
+                   "    VALUES ('noc_probe', 'noc_probe_dup', 't', 'd', 'g', ARRAY['whatsapp']::TEXT[], 'cliente');\n"
+                   "    INSERT INTO public.notification_recipient_kind_canais (recipient_id, product, kind, canais, alterado_por)\n"
+                   "    VALUES (v_id, 'noc_probe', 'noc_probe_dup', ARRAY['whatsapp']::TEXT[], gen_random_uuid());"),
+        op_sql=("    INSERT INTO public.notification_recipient_kind_canais (recipient_id, product, kind, canais, alterado_por)\n"
+                "    VALUES (v_id, 'noc_probe', 'noc_probe_dup', ARRAY['email']::TEXT[], gen_random_uuid());"),
+        what="two per-kind choices for the same person and kind",
+        rationale="Two rows for one person x kind would make what they receive depend on read order.",
+    ),
+    _m125_probe(
+        probe_id="notification_recipient_kind_canais.unknown_kind_refused",
+        guard_name="notification_recipient_kind_canais_guard",
+        setup_sql=_m125_insert(),
+        op_sql=("    INSERT INTO public.notification_recipient_kind_canais (recipient_id, product, kind, canais, alterado_por)\n"
+                "    VALUES (v_id, 'noc_probe', 'noc_probe_inexistente', ARRAY['email']::TEXT[], gen_random_uuid());"),
+        what="a per-kind choice for a kind no product declared",
+        rationale="A choice for a kind that does not exist can never apply and hides a typo in the kind key.",
+    ),
+    _m125_probe(
+        probe_id="notification_recipient_kind_canais.plain_delete_refused",
+        guard_name="notification_recipient_kind_canais_record_event",
+        setup_sql=(_m125_insert() + "\n"
+                   "    INSERT INTO public.notification_kinds (product, kind, titulo, descricao, gatilho, canais, audiencia)\n"
+                   "    VALUES ('noc_probe', 'noc_probe_cliente', 't', 'd', 'g', ARRAY['whatsapp']::TEXT[], 'cliente');\n"
+                   "    INSERT INTO public.notification_recipient_kind_canais (recipient_id, product, kind, canais, alterado_por)\n"
+                   "    VALUES (v_id, 'noc_probe', 'noc_probe_cliente', ARRAY['whatsapp']::TEXT[], gen_random_uuid());\n"
+                   "    PERFORM set_config('noc.ator', '', true);"),
+        op_sql="    DELETE FROM public.notification_recipient_kind_canais WHERE recipient_id = v_id;",
+        what="clearing a per-kind choice without naming the admin",
+        rationale="Going back to the default changes who receives what; without the actor it is an unattributed change.",
     ),
 )
 
@@ -14924,6 +15075,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_IGIG_PROBES,
     *_CORE_AUDIT_LOGS_PROBES,
     *_OWNER_RECIPIENT_EVENTS_PROBES,
+    *_NOTIF_AUDIENCE_PROBES,
     *_AGENTS_EVAL_LOOP_EVENTOS_PROBES,
     *_AGENTS_EVAL_LOOP_REFINO_PROBES,
     *_AGENTS_EVAL_LOOP_REFINO_ENDURECIMENTO_PROBES,

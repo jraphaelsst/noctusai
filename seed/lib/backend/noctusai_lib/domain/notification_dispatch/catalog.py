@@ -2,13 +2,14 @@
 
 Every tipo is also a KIND on core's owner catalog (`domain.notification_catalog`, the "Notificações" admin page): the owner's
 global per-kind switch and the send ledger cover these notifications exactly like every other product "warn me". The core
-key is the tipo with dots as underscores (`agenda.lembrete` -> `agenda_lembrete`).
+key is the tipo with dots as underscores (`agenda.lembrete` -> `agenda_lembrete`). Audience: always `cliente` -- this organ
+delivers to the org's own principals (members/staff), never to NoctusAI ops.
 """
 from __future__ import annotations
 
 from typing import Iterable, Mapping, Optional
 
-from noctusai_lib.domain.notification_catalog import NotificationKind, declare_kinds
+from noctusai_lib.domain.notification_catalog import AUDIENCIA_CLIENTE, NotificationKind, declare_kinds
 
 from .types import TipoNotificacao
 
@@ -46,7 +47,7 @@ class CatalogoNotificacoes:
         """Declare every tipo as a kind on core's notification catalog (idempotent; content drift raises)."""
         declare_kinds(self.product, [
             NotificationKind(kind=t.core_kind, titulo=t.titulo, descricao=t.descricao, gatilho=t.gatilho,
-                             canais=tuple(t.canais_permitidos))
+                             canais=tuple(t.canais_permitidos), audiencia=AUDIENCIA_CLIENTE)
             for t in self.listar()
         ])
 

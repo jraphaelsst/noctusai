@@ -20,6 +20,8 @@ export interface NotificationKindRow {
   descricao: string;
   gatilho: string;
   canais: string[];
+  /** Who the kind is for (catalog data): 'cliente' = the client org's notices, 'interno' = NoctusAI's own (e-mail only). */
+  audiencia: 'cliente' | 'interno' | null;
   enabled: boolean;
   toggled_at: string | null;
   registered_at: string | null;

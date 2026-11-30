@@ -4,8 +4,13 @@
   GET   /api/admin/notifications/sends              → recent dispatch ledger (?product=&kind=&limit=)
   PATCH /api/admin/notifications/{product}          → {enabled} for every kind of the product
   PATCH /api/admin/notifications/{product}/{kind}   → {enabled} for one kind
-  GET/POST /recipients · PATCH/DELETE /recipients/{id} → who receives the owner notices (NoctusAI line)
-  POST  /api/admin/notifications/skill-scout        → one WhatsApp-only notice for a skill the skill-scout recommends
+  GET/POST /recipients · PATCH/DELETE /recipients/{id} → the ONE shared recipient list (name, WhatsApp, e-mail) and
+                                                    the channels each person gets per audience: canais_cliente
+                                                    (client org notices: whatsapp/email) · canais_interno (NoctusAI
+                                                    notices: email only — never WhatsApp)
+  PUT/DELETE /recipients/{id}/kinds/{product}/{kind} → per-KIND choice for one person ({canais}); DELETE = back to the
+                                                    person's audience default
+  POST /api/admin/notifications/skill-scout        → one e-mail-only (internal) notice for a skill the skill-scout recommends
   GET   /api/admin/notifications/owner-line         → {configurada, instancia} (is the NoctusAI line set up here?)
 
 Access: platform tier — `require_platform_admin_dep` on the router AND on every route (401 without a valid bearer,
@@ -13,7 +18,7 @@ Access: platform tier — `require_platform_admin_dep` on the router AND on ever
 """
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from fastapi import Depends, HTTPException, Path, Query, Response
 from pydantic import Field
@@ -54,14 +59,29 @@ class SkillScoutNotice(StrictHttpModel):
     fonte_url: Optional[str] = Field(None, max_length=300)
 
 
+CanalCliente = Literal["whatsapp", "email"]
+CanalInterno = Literal["email"]  # internal (NoctusAI) notices never go by WhatsApp — refused at the boundary too
+
+
 class RecipientCreate(StrictHttpModel):
-    numero: str = Field(..., min_length=1, max_length=40)
+    numero: Optional[str] = Field(None, max_length=40)
+    email: Optional[str] = Field(None, max_length=254)
     nome: Optional[str] = Field(None, max_length=120)
+    canais_cliente: list[CanalCliente] = Field(default_factory=list, max_length=2)
+    canais_interno: list[CanalInterno] = Field(default_factory=list, max_length=1)
 
 
 class RecipientPatch(StrictHttpModel):
     ativo: Optional[bool] = None
     nome: Optional[str] = Field(None, max_length=120)
+    email: Optional[str] = Field(None, max_length=254)
+    canais_cliente: Optional[list[CanalCliente]] = Field(None, max_length=2)
+    canais_interno: Optional[list[CanalInterno]] = Field(None, max_length=1)
+
+
+class KindChannels(StrictHttpModel):
+    """The channels one person gets for one kind; WhatsApp for an internal kind is refused by the service (and DB)."""
+    canais: list[CanalCliente] = Field(..., max_length=2)
 
 
 _RID = r"^[0-9a-fA-F-]{36}$"
@@ -70,6 +90,40 @@ _RID = r"^[0-9a-fA-F-]{36}$"
 def _err(status: int, code: str, message: str) -> HTTPException:
     # Seed "machine error" shape: the handler passes it through flat as {"detail": message, "code": code}.
     return HTTPException(status_code=status, detail={"detail": message, "code": code})
+
+
+def _recipient_error(exc: Exception) -> HTTPException:
+    """The service's refusals, mapped once for create and patch."""
+    if isinstance(exc, rec_svc.ActorRequired):
+        return _err(403, "ator_desconhecido", "Não foi possível identificar o administrador.")
+    if isinstance(exc, rec_svc.InvalidNumber):
+        return _err(422, "numero_invalido", "Número de telefone inválido.")
+    if isinstance(exc, rec_svc.InvalidEmail):
+        return _err(422, "email_invalido", "E-mail inválido.")
+    if isinstance(exc, rec_svc.ContactRequired):
+        return _err(422, "contato_obrigatorio", "Informe um WhatsApp ou um e-mail.")
+    if isinstance(exc, rec_svc.InvalidChannels):
+        return _err(422, str(exc) or "canal_invalido",
+                    "Canal inválido: avisos da NoctusAI só vão por e-mail, e cada canal precisa do número ou e-mail.")
+    if isinstance(exc, rec_svc.DuplicateNumber):
+        return _err(409, "numero_duplicado", "Este número já está na lista.")
+    if isinstance(exc, rec_svc.DuplicateEmail):
+        return _err(409, "email_duplicado", "Este e-mail já está na lista.")
+    if isinstance(exc, rec_svc.RecipientNotFound):
+        return _err(404, "destinatario_nao_encontrado", "Destinatário não encontrado.")
+    if isinstance(exc, rec_svc.KindNotFound):
+        return _err(404, "tipo_nao_encontrado", "Tipo de aviso não encontrado.")
+    if isinstance(exc, rec_svc.KindNotClassified):
+        return _err(409, "tipo_sem_audiencia",
+                    "Este aviso ainda não informou se é do cliente ou interno; tente de novo após o próximo deploy.")
+    raise exc
+
+
+_RECIPIENT_ERRORS = (
+    rec_svc.ActorRequired, rec_svc.InvalidNumber, rec_svc.InvalidEmail, rec_svc.ContactRequired,
+    rec_svc.InvalidChannels, rec_svc.DuplicateNumber, rec_svc.DuplicateEmail, rec_svc.RecipientNotFound,
+    rec_svc.KindNotFound, rec_svc.KindNotClassified,
+)
 
 
 # Declared BEFORE the `/{product}` routes so `recipients` / `owner-line` are never read as a product slug.
@@ -83,7 +137,7 @@ async def post_skill_scout(
     body: SkillScoutNotice,
     _: AuthContext = Depends(require_platform_admin_dep),
 ):
-    """WhatsApp only. The seed gate honours the owner's switch and records the outcome; `status` says what happened."""
+    """E-mail only (an internal NoctusAI notice). The seed gate honours the owner's switch and records the outcome."""
     out = await run_blocking(
         lambda: scout_svc.avisar_novo_skill(nome=body.nome, resumo=body.resumo, fonte_url=body.fonte_url)
     )
@@ -106,15 +160,14 @@ async def add_recipient(
 ):
     try:
         item = await run_blocking(
-            lambda: rec_svc.add_recipient(db, numero=body.numero, nome=body.nome, user_id=_user_id(auth))
+            lambda: rec_svc.add_recipient(
+                db, numero=body.numero, nome=body.nome, email=body.email, canais_cliente=body.canais_cliente,
+                canais_interno=body.canais_interno, user_id=_user_id(auth),
+            )
         )
         return {"data": item}
-    except rec_svc.ActorRequired:
-        raise _err(403, "ator_desconhecido", "Não foi possível identificar o administrador.")
-    except rec_svc.InvalidNumber:
-        raise _err(422, "numero_invalido", "Número de telefone inválido.")
-    except rec_svc.DuplicateNumber:
-        raise _err(409, "numero_duplicado", "Este número já recebe os avisos.")
+    except _RECIPIENT_ERRORS as exc:
+        raise _recipient_error(exc)
 
 
 @router.patch("/recipients/{recipient_id}")
@@ -132,10 +185,43 @@ async def patch_recipient(
             )
         )
         return {"data": item}
-    except rec_svc.ActorRequired:
-        raise _err(403, "ator_desconhecido", "Não foi possível identificar o administrador.")
-    except rec_svc.RecipientNotFound:
-        raise _err(404, "destinatario_nao_encontrado", "Destinatário não encontrado.")
+    except _RECIPIENT_ERRORS as exc:
+        raise _recipient_error(exc)
+
+
+@router.put("/recipients/{recipient_id}/kinds/{product}/{kind}")
+async def put_recipient_kind_channels(
+    body: KindChannels,
+    recipient_id: str = Path(..., pattern=_RID),
+    product: str = Path(..., pattern=_SLUG),
+    kind: str = Path(..., pattern=_KIND),
+    auth: AuthContext = Depends(require_platform_admin_dep),
+    db: Any = Depends(get_trusted_db),
+):
+    """For ONE kind, this person receives exactly `canais` (overrides their audience default; [] = none)."""
+    try:
+        item = await run_blocking(lambda: rec_svc.set_kind_channels(
+            db, recipient_id=recipient_id, product=product, kind=kind, canais=body.canais, user_id=_user_id(auth)))
+        return {"data": item}
+    except _RECIPIENT_ERRORS as exc:
+        raise _recipient_error(exc)
+
+
+@router.delete("/recipients/{recipient_id}/kinds/{product}/{kind}")
+async def delete_recipient_kind_channels(
+    recipient_id: str = Path(..., pattern=_RID),
+    product: str = Path(..., pattern=_SLUG),
+    kind: str = Path(..., pattern=_KIND),
+    auth: AuthContext = Depends(require_platform_admin_dep),
+    db: Any = Depends(get_trusted_db),
+):
+    """Back to this person's audience default for the kind (the per-kind choice is cleared)."""
+    try:
+        item = await run_blocking(lambda: rec_svc.clear_kind_channels(
+            db, recipient_id=recipient_id, product=product, kind=kind, user_id=_user_id(auth)))
+        return {"data": item}
+    except _RECIPIENT_ERRORS as exc:
+        raise _recipient_error(exc)
 
 
 @router.delete("/recipients/{recipient_id}", status_code=204)
