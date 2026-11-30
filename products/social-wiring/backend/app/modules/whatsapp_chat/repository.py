@@ -6,7 +6,7 @@ existing messages endpoint. No other copy of a body exists: the send ledger (`wh
 enums, never text or a phone number. The field-level encryption organ wraps THESE functions (and the stores they call)
 without touching the router or the service. Nothing here logs message content.
 
-Tables (migration 378): `whatsapp_linhas` (line config per principal) + `whatsapp_linha_events` (the seed transition
+Tables (migration 381): `whatsapp_linhas` (line config per principal) + `whatsapp_linha_events` (the seed transition
 log over `whatsapp_linhas.saude`: config changes and health transitions, written ONLY through `linha_log`) +
 `whatsapp_chat_envios` (append-only send ledger).
 """
@@ -53,7 +53,7 @@ def linhas_da_frente(db: Any, org_id: UUID | str, frente: str) -> list[dict[str,
 
 
 def linha_log_config() -> Any:
-    """The aggregate rendered in migration 378 (`whatsapp_linha_events` + its RPCs), state = `whatsapp_linhas.saude`."""
+    """The aggregate rendered in migration 381 (`whatsapp_linha_events` + its RPCs), state = `whatsapp_linhas.saude`."""
     from noctusai_lib.domain.transition_log import TransitionLogConfig
 
     return TransitionLogConfig(schema=SCHEMA, aggregate="whatsapp_linha", state_table=T_LINHAS, state_column="saude",

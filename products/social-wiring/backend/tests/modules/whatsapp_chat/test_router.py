@@ -24,6 +24,7 @@ H = {"Authorization": "Bearer test-token"}
 BASE = "/api/whatsapp-chat"
 TEAM_CONN = "00000000-0000-4000-8000-0000000000e9"
 TEAM_URL = "https://waha-equipe.example.com"
+MARINA = "00000000-0000-4000-8000-0000000000a1"  # a principal of the org whose line the admin configures
 CONTATO = {"tipo": "lead", "ref": "lead-123", "nome": "Ana", "telefone": "(11) 98888-7777"}
 
 
@@ -35,7 +36,8 @@ class _LogDoMundo:
         self.w = w
 
     def _evento(self, org_id, key, de, para, tipo, data, actor_id, actor_kind):
-        ev = {"org_id": org_id, "entity_id": key["entity_id"], "seq": len(self.w.rows("whatsapp_linha_events")) + 1,
+        seq = len(self.w.rows("whatsapp_linha_events", entity_id=key["entity_id"])) + 1
+        ev = {"org_id": org_id, "entity_id": key["entity_id"], "seq": seq,
               "from_state": de, "to_state": para, "event_type": tipo, "data": dict(data or {}),
               "actor_id": actor_id, "actor_kind": actor_kind}
         self.w.sw.table("whatsapp_linha_events").insert(ev).execute()
@@ -50,6 +52,8 @@ class _LogDoMundo:
         [row] = self.w.rows("whatsapp_linhas", id=key["entity_id"])
         if row["saude"] != from_state:
             return TransitionOutcome("refused", code="stale_state", current_state=row["saude"])
+        if not self.w.rows("whatsapp_linha_events", entity_id=key["entity_id"]):  # the seed's lazy first event
+            self._evento(org_id, key, None, from_state, "imported_initial_state", {"synthetic": True}, None, "synthetic")
         self.w.sw.table("whatsapp_linhas").update({"saude": to_state}).eq("id", key["entity_id"]).execute()
         return self._evento(org_id, key, from_state, to_state, event_type, data, actor_id, actor_kind)
 
@@ -100,6 +104,7 @@ def _scene(role: str):
     team = FakeWahaClient(session="one-juridico")
     w.core.set_table_data("noctus_users", [
         {"id": TEST_USER_ID, "org_id": ORG_ID, "org_role": role, "nome": "Marina"},
+        {"id": MARINA, "org_id": ORG_ID, "org_role": "member", "nome": "Marina Jurídico"},
     ])
     w.root.auth.get_user = MagicMock(return_value=MockUserResponse(MockUser(org_id=ORG_ID, org_role=role)))
 
@@ -161,7 +166,7 @@ class TestAuth:
         ("post", f"{BASE}/conversa", {"contato": CONTATO}),
         ("post", f"{BASE}/enviar", {"contato": CONTATO, "texto": "oi"}),
         ("get", f"{BASE}/linhas", None),
-        ("put", f"{BASE}/linhas/{TEST_USER_ID}", {"container": "waha-equipe", "session": "one-adm"}),
+        ("put", f"{BASE}/linhas/{MARINA}", {"container": "waha-equipe", "session": "one-adm"}),
     ])
     def test_no_session_is_401(self, member, method, url, body):
         r = getattr(member.tc, method)(url, **({"json": body} if body is not None else {}))
@@ -171,7 +176,7 @@ class TestAuth:
         assert member.tc.get(f"{BASE}/linhas", headers=H).status_code == 403
 
     def test_member_cannot_configure_lines(self, member):
-        r = member.tc.put(f"{BASE}/linhas/{TEST_USER_ID}", json={"container": "waha-equipe", "session": "one-adm"}, headers=H)
+        r = member.tc.put(f"{BASE}/linhas/{MARINA}", json={"container": "waha-equipe", "session": "one-adm"}, headers=H)
         assert r.status_code == 403
         assert member.w.rows("whatsapp_linhas") == []
 
@@ -212,7 +217,8 @@ class TestConversa:
         linha = member.w.rows("whatsapp_linhas")[0]
         assert linha["saude"] == "working" and linha["saude_status"] == "WORKING"
         eventos = member.w.rows("whatsapp_linha_events")
-        assert [(e["event_type"], e["from_state"], e["to_state"]) for e in eventos] == [("saude_alterada", "desconhecida", "working")]
+        assert [(e["event_type"], e["from_state"], e["to_state"]) for e in eventos] == [
+            ("imported_initial_state", None, "desconhecida"), ("saude_alterada", "desconhecida", "working")]
 
     @pytest.mark.parametrize("over,status,motivo", [
         ({"ativo": False}, "WORKING", "inativa"),
@@ -299,10 +305,10 @@ class TestEnviar:
         assert r.status_code == 422
         assert member.w.sent_texts() == []
 
-    def test_waha_failure_is_502_and_recorded(self, member):
+    def test_waha_failure_is_503_and_recorded(self, member):
         member.estado["falhar"] = True
         r = member.enviar()
-        assert r.status_code == 502
+        assert r.status_code == 503  # the seed's edge-safe upstream status (CloudFlare masks a 502 body)
         assert r.json()["error"]["code"] == "waha_send_failed"
         assert member.w.messages(LEAD_CHAT) == []
         assert member.envios()[0]["resultado"] == "falha_envio"
@@ -312,23 +318,29 @@ class TestEnviar:
 class TestLinhas:
     def test_admin_configures_a_line_and_events_are_recorded(self, admin):
         body = {"container": "waha-equipe", "session": "one-adm", "connection_id": TEAM_CONN, "rotulo": "ADM", "ativo": True}
-        r = admin.tc.put(f"{BASE}/linhas/{TEST_USER_ID}", json=body, headers=H)
+        r = admin.tc.put(f"{BASE}/linhas/{MARINA}", json=body, headers=H)
         assert r.status_code == 200, r.text
         [linha] = admin.w.rows("whatsapp_linhas")
         assert linha["session"] == "one-adm" and linha["ativo"] is True
         tipos = [e["event_type"] for e in admin.w.rows("whatsapp_linha_events")]
         assert tipos == ["created"]
         body["ativo"] = False
-        assert admin.tc.put(f"{BASE}/linhas/{TEST_USER_ID}", json=body, headers=H).status_code == 200
+        assert admin.tc.put(f"{BASE}/linhas/{MARINA}", json=body, headers=H).status_code == 200
         eventos = admin.w.rows("whatsapp_linha_events")
         assert [(e["event_type"], e["actor_kind"]) for e in eventos] == [("created", "user"), ("linha_desativada", "user")]
         assert admin.w.rows("whatsapp_linhas")[0]["saude"] == "desconhecida"
         listed = admin.tc.get(f"{BASE}/linhas", headers=H).json()["data"]
         assert [x["session"] for x in listed] == ["one-adm"]
 
+    def test_a_person_outside_the_org_is_refused(self, admin):
+        body = {"container": "waha-equipe", "session": "one-adm", "connection_id": TEAM_CONN, "ativo": True}
+        r = admin.tc.put(f"{BASE}/linhas/{uuid4()}", json=body, headers=H)
+        assert r.status_code == 422 and r.json()["error"]["code"] == "usuario_desconhecido"
+        assert admin.w.rows("whatsapp_linhas") == []
+
     def test_unknown_connection_is_refused(self, admin):
         body = {"container": "waha-equipe", "session": "one-adm", "connection_id": str(uuid4()), "ativo": True}
-        r = admin.tc.put(f"{BASE}/linhas/{TEST_USER_ID}", json=body, headers=H)
+        r = admin.tc.put(f"{BASE}/linhas/{MARINA}", json=body, headers=H)
         assert r.status_code == 422
         assert admin.w.rows("whatsapp_linhas") == []
 

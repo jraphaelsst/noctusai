@@ -1,6 +1,6 @@
 """The line resolver: which WhatsApp line a principal's message goes out on.
 
-Order (data per org, `whatsapp_linhas`, migration 378):
+Order (data per org, `whatsapp_linhas`, migration 381):
   1. the principal's OWN session -- a row for (org, user) that is `ativo`, points at a `whatsapp_connections` row
      (the team container `waha-equipe`, session e.g. `one-juridico`) whose WAHA session is `WORKING`;
   2. otherwise the org's main SDR line (Julia's), through the one line source `julia_linha.linha_da_org`.

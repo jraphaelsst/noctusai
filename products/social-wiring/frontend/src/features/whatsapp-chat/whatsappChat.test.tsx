@@ -43,7 +43,7 @@ function setupApi({ conv = conversa(), estado = conv.julia, mensagens = [] as un
     return Promise.reject(new Error(`unexpected POST ${url}`));
   });
   api.get.mockImplementation((url: string) => {
-    if (url.includes("/messages")) return Promise.resolve({ items: mensagens, next_before: null });
+    if (url.includes("/messages")) return Promise.resolve({ items: [...mensagens], next_before: null }); // a fresh body per read, like the network
     if (url.endsWith("/agente")) return Promise.resolve({ data: estado });
     return Promise.reject(new Error(`unexpected GET ${url}`));
   });
@@ -97,13 +97,26 @@ describe("WhatsAppButton", () => {
   });
 
   it("a send lands in the history and flips Julia to paused, with a resume action", async () => {
-    setupApi();
+    // the server's state: the settle refetches after the send must read the stored message + the pause back
+    const historico: unknown[] = [];
+    const servidor = { pausado: false };
+    const julia = () => ({ ...conversa().julia, pausado: servidor.pausado, estado: servidor.pausado ? "pausado" : "ativo" });
+    setupApi({ mensagens: historico });
+    api.get.mockImplementation((url: string) => {
+      if (url.includes("/messages")) return Promise.resolve({ items: [...historico], next_before: null });
+      if (url.endsWith("/agente")) return Promise.resolve({ data: julia() });
+      return Promise.reject(new Error(`unexpected GET ${url}`));
+    });
     api.post.mockImplementation((url: string) => {
-      if (url === "/api/whatsapp-chat/conversa") return Promise.resolve({ data: conversa() });
+      if (url === "/api/whatsapp-chat/conversa") return Promise.resolve({ data: conversa({ julia: julia() }) });
+      if (url.endsWith("/read")) return Promise.resolve({ chat_id: CHAT, unread_count: 0 });
       if (url === "/api/whatsapp-chat/enviar") {
+        const mensagem = { id: "m9", chat_id: CHAT, direction: "outbound", body: "Tudo bem?", created_at: new Date().toISOString(),
+          provider_message_id: "p", ack: null, acked_at: null, structured_payload: null };
+        historico.unshift(mensagem);
+        servidor.pausado = true;
         return Promise.resolve({ data: {
-          mensagem: { id: "m9", chat_id: CHAT, direction: "outbound", body: "Tudo bem?", created_at: new Date().toISOString(),
-            provider_message_id: "p", ack: null, acked_at: null, structured_payload: null },
+          mensagem,
           chat_id: CHAT, connection_id: "c1", julia_pausada: true,
           linha: { tipo: "sdr", motivo: "sem_configuracao", connection_id: "c1", rotulo: "Linha da Julia", julia: true },
         } });
@@ -114,6 +127,7 @@ describe("WhatsAppButton", () => {
     wrap(<WhatsAppButton contact={CONTATO} />);
     fireEvent.click(screen.getByTestId("whatsapp-button"));
     await screen.findByTestId("wa-julia-ativa");
+    await screen.findByText("Nenhuma mensagem ainda.");
     fireEvent.change(screen.getByLabelText("Mensagem"), { target: { value: "Tudo bem?" } });
     fireEvent.click(screen.getByLabelText("Enviar mensagem"));
     expect(await screen.findByText("Tudo bem?")).toBeTruthy();

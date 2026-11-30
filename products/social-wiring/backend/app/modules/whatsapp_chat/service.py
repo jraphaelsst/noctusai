@@ -219,7 +219,7 @@ async def enviar(deps: ChatDeps, *, org_id: UUID, user: Any, contato: Contato, t
         logger.error("whatsapp_chat: WAHA send failed conn=%s (%s)", linha.connection_id, type(exc).__name__)
         await _anotar(resultado="falha_envio", **rota)
         raise AppException("waha_send_failed", "Não foi possível enviar pelo WhatsApp agora. Tente novamente.",
-                           status_code=502) from exc
+                           status_code=503) from exc
     provider_message_id = extract_waha_message_id(result) if isinstance(result, dict) else None
 
     message_store = deps.message_store_factory(org_id)
@@ -233,7 +233,7 @@ async def enviar(deps: ChatDeps, *, org_id: UUID, user: Any, contato: Contato, t
         logger.error("whatsapp_chat: sent message not stored conn=%s (%s)", linha.connection_id, type(exc).__name__)
         await _anotar(resultado="enviado", **rota)
         raise AppException("mensagem_nao_gravada", "A mensagem foi enviada, mas ainda não aparece no histórico.",
-                           status_code=502) from exc
+                           status_code=503) from exc
 
     pausada = False
     if linha.e_linha_da_julia:

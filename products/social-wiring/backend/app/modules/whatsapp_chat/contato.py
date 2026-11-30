@@ -17,7 +17,7 @@ Frente = Literal[
     "leads_followup", "agenda", "central_demandas", "publicacao_imoveis", "manutencao_carteira", "permutas", "campanhas",
     "redes_sociais", "juridico", "sistemas_controle",
 ]
-#: The closed frente set (the one-agentic-ops fronts; same list as migration 378's CHECKs and the FE nav table).
+#: The closed frente set (the one-agentic-ops fronts; same list as migration 381's CHECKs and the FE nav table).
 FRENTES: tuple[str, ...] = Frente.__args__  # type: ignore[attr-defined]
 
 #: The frente a chat belongs to, by the subject's kind: a lead is follow-up; a cliente / corretor is the demand desk.

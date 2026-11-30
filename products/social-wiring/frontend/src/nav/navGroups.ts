@@ -138,7 +138,7 @@ const crm = defineModule({
       pg("Monitor", "/monitor", "monitor", Activity),
       pg("Blocos do Atendimento", "/atendimento-blocos", "atendimento_blocos", Layers),
       pg("Supervisão", "/supervisao", "supervisao", Eye),
-      // Inbox of the team WhatsApp line one-adm (sw-whatsapp-chat-janela, migration 378).
+      // Inbox of the team WhatsApp line one-adm (sw-whatsapp-chat-janela, migration 381).
       pg("Conversas — Administrativo", "/conversas/administrativo", "conversas_administrativo", MessagesSquare),
     ]),
     grp("email", "E-mail", Mail, [
@@ -193,7 +193,7 @@ const emissoes = defineModule({
     pg("Certidões", "/certidoes", "certidoes", ShieldCheck),
     pg("Extrator de Matrículas", "/matriculas", "matriculas", ScrollText),
     pg("Agentes Financeiros", "/agentes-financeiros", "agentes_financeiros", Landmark),
-    // Inbox of the team WhatsApp line one-juridico (sw-whatsapp-chat-janela, migration 378).
+    // Inbox of the team WhatsApp line one-juridico (sw-whatsapp-chat-janela, migration 381).
     pg("Conversas — Jurídico", "/conversas/juridico", "conversas_juridico", MessagesSquare),
   ],
 });

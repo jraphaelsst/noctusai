@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration 378 · social_wiring: the WhatsApp chat window (slice sw-whatsapp-chat-janela, project one-agentic-ops)
+-- Migration 381 · social_wiring: the WhatsApp chat window (slice sw-whatsapp-chat-janela, project one-agentic-ops)
 -- ============================================================================
 -- WHY
 -- ---
@@ -31,10 +31,10 @@ SET search_path = social_wiring, public;
 DO $guard$
 BEGIN
   IF to_regclass('social_wiring.whatsapp_connections') IS NULL THEN
-    RAISE EXCEPTION 'Migration 378 requires social_wiring.whatsapp_connections (migration 004) -- apply it first';
+    RAISE EXCEPTION 'Migration 381 requires social_wiring.whatsapp_connections (migration 004) -- apply it first';
   END IF;
   IF to_regclass('social_wiring.status_pagina') IS NULL THEN
-    RAISE EXCEPTION 'Migration 378 requires social_wiring.status_pagina (migration 001) -- apply it first';
+    RAISE EXCEPTION 'Migration 381 requires social_wiring.status_pagina (migration 001) -- apply it first';
   END IF;
 END
 $guard$;

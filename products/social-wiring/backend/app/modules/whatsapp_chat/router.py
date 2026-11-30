@@ -19,7 +19,7 @@ never lands in an access log). History is read with the connection's existing `G
 Frente: the given area, else a lead is `leads_followup` and a cliente / corretor `central_demandas` (returned on every answer and recorded on
 the send ledger). No session -> strict 401; the org is the session's selected org, never a parameter. Errors
 (`{error: {code, message, details}}`): 422 `telefone_invalido` / `texto_vazio` / `texto_longo` / VALIDATION_ERROR;
-409 `contato_opt_out` (details: opt_out_em, motivo, origem) / `sem_linha`; 502 `waha_send_failed`; 403 not owner/admin.
+409 `contato_opt_out` (details: opt_out_em, motivo, origem) / `sem_linha`; 503 `waha_send_failed` / `mensagem_nao_gravada` (edge-safe upstream status); 422 `usuario_desconhecido` / `conexao_desconhecida` on PUT /linhas; 403 not owner/admin.
 """
 # No `from __future__ import annotations`: FastAPI body/param models are resolved from the signature (+ @limiter.limit).
 from typing import Any, Literal, Optional
@@ -189,5 +189,9 @@ def put_linha(
         connection_id=payload.connection_id, org_id=org_id, decrypt=False
     ) is None:
         raise AppException("conexao_desconhecida", "Essa conexão de WhatsApp não é desta organização.", status_code=422)
+    membro = (get_core_client().table("noctus_users").select("id").eq("id", str(user_id)).eq("org_id", str(org_id))
+              .limit(1).execute().data)
+    if not membro:
+        raise AppException("usuario_desconhecido", "Essa pessoa não faz parte desta organização.", status_code=422)
     salvo = repo.salvar_linha(db, log, org_id, user_id, payload.model_dump(), ator_id=str(getattr(user, "id", "")))
     return {"data": salvo}

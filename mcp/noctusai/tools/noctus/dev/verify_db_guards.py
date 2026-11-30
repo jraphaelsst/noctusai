@@ -14508,7 +14508,7 @@ _SW_373_PROBES: tuple[GuardProbe, ...] = (
 )
 
 
-_M_WA_CHAT = "378_whatsapp_chat_janela.sql"
+_M_WA_CHAT = "381_whatsapp_chat_janela.sql"
 _T_WA_CHAT = (f"{_S}.whatsapp_linhas", f"{_S}.whatsapp_chat_envios")
 
 
@@ -14568,9 +14568,9 @@ END;
     )
 
 
-#: Migration 378 -- the WhatsApp chat window (sw-whatsapp-chat-janela): line config + the send ledger (the line
+#: Migration 381 -- the WhatsApp chat window (sw-whatsapp-chat-janela): line config + the send ledger (the line
 #: history is the seed transition log, whose rendered guards the seed proves).
-_SW_378_PROBES: tuple[GuardProbe, ...] = (
+_SW_381_PROBES: tuple[GuardProbe, ...] = (
     _wc_probe("linhas.container_valido", guard_name="whatsapp_linhas_container_valido",
               rationale="The container names a declared WAHA instance; a free-form value would route sends nowhere.",
               ops_sql=_wc_linha_ins(container="'Bad Container!'"), cond=_CHECK, what="a line on a malformed container"),
@@ -14767,7 +14767,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_SW_371_PROBES,
     *_SW_JULIA_ENVIO_PROBES,
     *_SW_372_PROBES,
-    *_SW_378_PROBES,
+    *_SW_381_PROBES,
     *_SW_JULIA_CAPTACAO_PROBES,
     *_SW_JULIA_CREDITO_PROBES,
     *_SW_JULIA_STAFF_PROT_PROBES,

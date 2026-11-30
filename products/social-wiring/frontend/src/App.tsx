@@ -162,7 +162,7 @@ const AtendimentoBlocos = lazyWithReload(() => import("@/pages/AtendimentoBlocos
 const Supervisao = lazyWithReload(() => import("@/pages/Supervisao"));
 // Guia de documentos — status_pagina `guia_documentos` (migration 309).
 const GuiaDocumentos = lazyWithReload(() => import("@/pages/GuiaDocumentos"));
-// Inbox per team WhatsApp line (sw-whatsapp-chat-janela) — status_pagina `conversas_*` (migration 378).
+// Inbox per team WhatsApp line (sw-whatsapp-chat-janela) — status_pagina `conversas_*` (migration 381).
 const ConversasJuridico = lazyWithReload(() => import("@/features/whatsapp-chat/pages/ConversasJuridico"));
 const ConversasAdministrativo = lazyWithReload(() => import("@/features/whatsapp-chat/pages/ConversasAdministrativo"));
 const ConversasMarketing = lazyWithReload(() => import("@/features/whatsapp-chat/pages/ConversasMarketing"));
