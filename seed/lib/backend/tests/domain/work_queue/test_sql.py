@@ -71,7 +71,7 @@ def test_one_definer_rpc_per_intent_with_the_named_arguments_the_ledger_sends():
     for name in sigs:
         assert re.search(rf"REVOKE ALL ON FUNCTION {SCHEMA}\.{name}\([^)]*\) FROM PUBLIC, anon, authenticated;", out), name
         assert re.search(rf"GRANT EXECUTE ON FUNCTION {SCHEMA}\.{name}\([^)]*\) TO service_role;", out), name
-    assert "ARRAY[]" not in out  # an untyped empty array is a runtime error in Postgres
+    assert not re.search(r"ARRAY\[\](?!::)", out)  # an UNTYPED empty array is a runtime error in Postgres
 
 
 class _Recorder:
