@@ -44,7 +44,7 @@ dedicated NOTIFICATIONS AGENT that specifies and sends all of that product's not
 | Channels (Protocol + Fake + Real + `make_channels`): `WahaWhatsAppChannel(client_for_org)` (the host picks the line) · `DigestEmailChannel` (`integrations.email.send_to_one`; dry-run counts as a permanent failure) | `channels.py` |
 | Pacing: `rate_limit` bucket `notificacoes:<org>:<canal>` (0.5/s, burst 5). It sits on top of the WAHA client's own `whatsapp` bucket | `integrations/rate_limit.py` |
 | Composition seam: `TemplateComposer` (deterministic, the default) · `DelegatingComposer(agent, agent_key)`, which asks the notifications agent and falls back to the template | `composer.py` |
-| SW wiring: catalog, `get_notification_scheduler()`, dispatcher job (30 s ticks behind an `IdleGate`, woken on scheduling), settings API `/api/notificacoes/envio/*`, migration `376_notification_dispatch.sql` | `products/social-wiring/backend/app/modules/notificacoes/` |
+| SW wiring: catalog, `get_notification_scheduler()`, dispatcher job (30 s ticks behind an `IdleGate`, woken on scheduling), settings API `/api/notificacoes/envio/*`, migration `378_notification_dispatch.sql` | `products/social-wiring/backend/app/modules/notificacoes/` |
 
 **WhatsApp line.** SW sends from the org's own line (Julia's), using `julia_linha.linha_da_org(org).waha_client(...)`.
 That line goes from the client org to its own staff. This is not the same as the [owner line](owner-notification-catalog.md),
