@@ -12,12 +12,13 @@ from cryptography.fernet import Fernet
 from noctusai_lib.integrations.whatsapp import FakeMetaCloudClient
 from noctusai_lib.testing import MockSupabaseClient
 
-from app.clients.agents import AgentsTimeout, ControleInfo, DecisaoResult, FakeAgentsClient
+from app.clients.agents import AgentsTimeout, AgentStatus, ControleInfo, DecisaoResult, FakeAgentsClient
 from app.modules.meta_ads.services.leadgen_webhook_service import (
     STATUS_PROCESSED,
     LeadgenWebhookService,
     ProcessResult,
 )
+from app.services import julia_modo_service as modo
 from app.services import julia_primeiro_contato_service as svc
 from app.services import julia_transporte as tr
 from app.services.whatsapp_connection_store import build_whatsapp_connection_store
@@ -140,6 +141,85 @@ class TestIniciar:
 
         r = asyncio.run(svc.iniciar(cena.w.sw, ORG_ID, LEAD, store=Quebrada(), transporte_factory=cena.factory))
         assert r == {"status": "erro"}
+
+
+def _agents_no_modo(modo_: str | None, *, plataforma: bool | None = None, erro=None) -> FakeAgentsClient:
+    """A FakeAgentsClient (with the `neutra` decision scripted) whose live status says `modo_` / the platform kill, or fails with `erro`."""
+    decisao = [DecisaoResult(escolha="neutra", regra="versao")]
+    if erro is not None:
+        return FakeAgentsClient(decisao_script=decisao, status_error=erro)
+    return FakeAgentsClient(decisao_script=decisao, status=AgentStatus(
+        agent_key="julia", nome="Julia", ativo=True, versao_ativa=1, provider="openai", model="m", llm_configurado=True,
+        modo=modo_, desligado_plataforma=plataforma))
+
+
+class TestModoDaJulia:
+    """Owner rule 2026-12-01 (`julia_modo_service`): the first contact STARTS a conversation, so only a LIGADO Julia sends it. A lead
+    that arrives while she is not on is refused TERMINALLY -- never greeted later, when she is switched back on."""
+
+    def _pronta(self, cena):
+        cena.cloud()
+        cena.modelo()
+
+    def test_ligado_sends_and_asks_agents_status(self, cena):
+        self._pronta(cena)
+        agents = _agents_no_modo("ligado")
+        assert cena.rodar(agents=agents)["status"] == "enviado" and len(cena.meta.sent_templates) == 1
+        assert agents.status_calls  # read live, never assumed
+
+    @pytest.mark.parametrize("modo_", ["drenando", "desligado"])
+    def test_a_new_lead_while_not_ligado_is_refused_terminally_and_asks_no_decision(self, cena, modo_):
+        self._pronta(cena)
+        agents = _agents_no_modo(modo_)
+        r = cena.rodar(agents=agents)
+        assert r == {"status": "julia_nao_ligada", "motivo": modo_}
+        assert cena.meta.sent_templates == [] and cena.w.waha.sent_messages == []
+        assert agents.decisoes == []  # no model spend for a lead nobody will greet
+        assert cena.contatos() == []  # the refused lead is not kept in Julia either
+        (ev,) = cena.eventos()
+        assert ev["payload"] == {"status": "julia_nao_ligada", "motivo": modo_, "origem": "meta_lead_ads", "origem_lead_id": "lead-1"}
+
+    def test_the_platform_kill_refuses_even_when_the_org_mode_is_ligado(self, cena):
+        self._pronta(cena)
+        r = cena.rodar(agents=_agents_no_modo("ligado", plataforma=True))
+        assert r == {"status": "julia_nao_ligada", "motivo": "desligado_plataforma"} and cena.meta.sent_templates == []
+
+    @pytest.mark.parametrize("agents", [None, _agents_no_modo(None, erro=AgentsTimeout("down")), _agents_no_modo(None)])
+    def test_an_unreadable_status_or_unknown_mode_fails_closed(self, cena, agents):
+        self._pronta(cena)
+        r = cena.rodar(agents=agents)
+        assert r["status"] in ("agents_indisponivel", "julia_nao_ligada") and cena.meta.sent_templates == []
+
+    @pytest.mark.parametrize("antes", ["drenando", "desligado"])
+    def test_the_same_lead_redelivered_after_she_is_switched_on_is_never_greeted(self, cena, antes):
+        """No retroactive replies: a retried / redriven event of a lead that arrived while she was off stays refused."""
+        self._pronta(cena)
+        assert cena.rodar(agents=_agents_no_modo(antes))["status"] == "julia_nao_ligada"
+        r = cena.rodar(agents=_agents_no_modo("ligado"))
+        assert r == {"status": "julia_nao_ligada", "motivo": modo.MOTIVO_RECUSADA_ANTES}
+        assert cena.meta.sent_templates == []
+
+    def test_a_different_lead_arriving_after_the_switch_back_is_greeted(self, cena):
+        self._pronta(cena)
+        assert cena.rodar(agents=_agents_no_modo("desligado"))["status"] == "julia_nao_ligada"
+        outro = {**LEAD, "id": "lead-2", "phone": "+5511977770000"}
+        assert cena.rodar(outro, agents=_agents_no_modo("ligado"))["status"] == "enviado"
+
+    def test_the_one_sender_obeys_the_same_rule_for_the_manual_route(self, cena):
+        """`primeiro_contato_meta` (also the operator's manual hook) re-checks the mode: nothing leaves while not ligado."""
+        from app.services import julia_disparos_service as disparos
+
+        self._pronta(cena)
+        conn = svc.escolher_conexao(cena.store, ORG_ID)  # the Cloud-ready line, decrypted
+        for agents, esperado in [(_agents_no_modo("drenando"), "julia_nao_ligada"), (_agents_no_modo("desligado"), "julia_nao_ligada"),
+                                 (_agents_no_modo("ligado", plataforma=True), "julia_nao_ligada"), (None, "agents_indisponivel")]:
+            r = asyncio.run(disparos.primeiro_contato_meta(
+                cena.w.sw, ORG_ID, connection=conn, transporte=cena.factory(conn), telefone=TEL, nome="Ana", abordagem="neutra",
+                agents=agents, core=cena.w.core))
+            assert r == {"enviado": False, "motivo": esperado}
+        assert cena.meta.sent_templates == []
+        bloqueios = [e for e in cena.eventos() if e["tipo"] == "envio_bloqueado"]
+        assert len(bloqueios) == 4 and all(e["payload"]["fluxo"] == "primeiro_contato" for e in bloqueios)
 
 
 def _teste(*usuarios, ligado=True):
@@ -287,8 +367,8 @@ class TestAbordagem:
     def test_agents_not_configured_sends_nothing_either(self, cena):
         cena.cloud()
         cena.modelo("Abordagem neutra")
-        # no agents client: the testing-mode state cannot be read, so the greeting is withheld (fail closed) before the decision is asked
-        assert cena.rodar(agents=None)["status"] == "avaliacao_indisponivel" and cena.meta.sent_templates == []
+        # no agents client: Julia's mode cannot be read, so nothing is sent (fail closed) before the decision is asked
+        assert cena.rodar(agents=None)["status"] == "agents_indisponivel" and cena.meta.sent_templates == []
 
     def test_no_model_call_while_the_line_is_not_cloud(self, cena):
         cena.modelo()

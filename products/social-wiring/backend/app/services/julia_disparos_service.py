@@ -29,7 +29,7 @@ from noctusai_lib.integrations.persistence import iter_paged_rows
 from noctusai_lib.primitives.exceptions import AppException
 
 from app.clients.agents import AgentsClient
-from app.services import julia_avaliacao_service, julia_envio_gate, julia_modelos_service, julia_transporte
+from app.services import julia_avaliacao_service, julia_envio_gate, julia_modelos_service, julia_modo_service, julia_transporte
 from app.services.julia_agente_service import DEFAULT_AGENT_KEY
 from app.services.julia_transporte import Transporte
 
@@ -462,7 +462,9 @@ async def primeiro_contato_meta(
     a lead who asked to stop, or whose state could not be read, returns `motivo` `lead_opt_out` /
     `opt_out_nao_verificavel`. TESTING MODE (owner 2026-11-05; agents' evaluation mode, the only switch): while it is ON the first
     contact goes ONLY to a number on the evaluation list -- anyone else is `restrito_avaliacao`, an unreadable controle is
-    `avaliacao_indisponivel` (fail closed); OFF = no restriction. A refusal returns its reason as `motivo`. A send to a phone with no SW lead
+    `avaliacao_indisponivel` (fail closed); OFF = no restriction. MODE (owner 2026-12-01, `julia_modo_service`): the first contact
+    STARTS a conversation, so only a LIGADO Julia sends it -- `julia_nao_ligada` (drenando / desligado / platform kill) or
+    `agents_indisponivel` (status unreadable, fail closed), recorded as an `envio_bloqueado` event. A refusal returns its reason as `motivo`. A send to a phone with no SW lead
     (`contato_id` None: the operator's manual test) has no consent record to read and says so in the log."""
     if abordagem is not None and abordagem not in ABORDAGENS:
         raise AppException("abordagem_invalida", "abordagem deve ser comercial ou neutra.", status_code=422)
@@ -481,6 +483,15 @@ async def primeiro_contato_meta(
             return {"enviado": False, "motivo": exc.motivo}
     else:
         logger.info("julia: primeiro contato to a phone with no SW lead -- no opt-out record to read (org=%s)", org_id)
+    # The owner's mode rule (`julia_modo_service`): a first contact STARTS a conversation, so only a LIGADO Julia sends it --
+    # drenando / desligado / the platform kill / an unreadable status refuse (fail closed). The automatic opener asks first
+    # (and records the terminal status); this is the same rule at the one sender, so the operator's manual route obeys it too.
+    recusa = await julia_modo_service.recusa_para_falar_primeiro(
+        agents, getattr(connection, "agente_leads_key", None) or DEFAULT_AGENT_KEY)
+    if recusa is not None:
+        julia_modo_service.registrar_bloqueio(
+            db, org_id, contato_id, julia_envio_gate.Fluxo.PRIMEIRO_CONTATO.value, recusa, getattr(connection, "id", None))
+        return {"enviado": False, "motivo": recusa.status}  # the mode / failure detail rides in the `envio_bloqueado` event
     restrito = await julia_avaliacao_service.restricao_primeiro_contato(
         agents, core, org_id, getattr(connection, "agente_leads_key", None) or DEFAULT_AGENT_KEY, telefone)
     if restrito is not None:

@@ -12,10 +12,10 @@ import pytest
 from noctusai_lib.integrations.olx import OlxLead
 from noctusai_lib.testing import MockSupabaseClient
 
-from app.clients.agents import ConsentInfo, FakeAgentsClient
+from app.clients.agents import AgentsTimeout, AgentStatus, ConsentInfo, FakeAgentsClient
 from app.modules.portal_leads.services.imovelweb_webhook_service import ImovelWebWebhookService
 from app.modules.portal_leads.services.olx_webhook_service import OlxWebhookService
-from app.services import julia_envio_gate, julia_reengajamento_service as reeng
+from app.services import julia_envio_gate, julia_modo_service as modo, julia_reengajamento_service as reeng
 from app.services import julia_portal_primeiro_contato_service as svc
 from app.services import julia_transporte as tr
 from app.services.whatsapp_connection_store import build_whatsapp_connection_store
@@ -221,8 +221,8 @@ class TestIniciar:
 
     def test_without_agents_nothing_is_sent_fail_closed(self, cena):
         cena.ligar()
-        r = cena.rodar(agents=None)  # agents unreadable: the evaluation-mode read refuses first, the opt-out leg would too
-        assert r["status"] == "avaliacao_indisponivel" and cena.w.waha.sent_messages == []
+        r = cena.rodar(agents=None)  # agents unreadable: the mode read refuses first (then evaluation mode and the opt-out leg would too)
+        assert r["status"] == "agents_indisponivel" and cena.w.waha.sent_messages == []
 
     def test_a_line_that_refuses_the_send_is_recorded_not_raised(self, cena):
         cena.ligar()
@@ -259,6 +259,91 @@ class TestIniciar:
             cena.w.sw, ORG_ID, _lead(), store=Quebrada(), mensagem_inicial=lambda: TEXTO,
             message_store_factory=lambda o: cena.msgs, agora=DIA))
         assert r == {"status": "erro"}
+
+
+def _agents(modo_: str | None = "ligado", *, plataforma: bool | None = None, erro=None) -> FakeAgentsClient:
+    """A FakeAgentsClient whose live status says `modo_` (and the platform kill), or fails with `erro`."""
+    if erro is not None:
+        return FakeAgentsClient(status_error=erro)
+    return FakeAgentsClient(status=AgentStatus(
+        agent_key="julia", nome="Julia", ativo=True, versao_ativa=1, provider="openai", model="m", llm_configurado=True,
+        modo=modo_, desligado_plataforma=plataforma))
+
+
+class TestModoDaJulia:
+    """Owner rule 2026-12-01 (`julia_modo_service`): only a LIGADO Julia opens a conversation; a lead that arrives while she is not
+    on is TERMINAL (never deferred, never greeted later). Real gate, real store, the agents Fake -- nothing patched."""
+
+    def test_ligado_sends(self, cena):
+        cena.ligar()
+        assert cena.rodar(agents=_agents("ligado"))["status"] == "enviado" and len(cena.w.waha.sent_messages) == 1
+
+    @pytest.mark.parametrize("modo_", ["drenando", "desligado"])
+    def test_a_new_lead_while_not_ligado_is_refused_terminally(self, cena, repo, modo_):
+        cena.ligar()
+        r = cena.rodar(agents=_agents(modo_))
+        assert r == {"status": "julia_nao_ligada", "motivo": modo_}
+        assert cena.w.waha.sent_messages == [] and cena.msgs.rows == []
+        assert cena.w.sw.table("julia_contatos").select("*").execute().data == []  # the lead is not kept either
+        assert cena.status() == ["julia_nao_ligada"] and repo.jobs == []
+        (ev,) = cena.eventos()
+        assert ev["payload"] == {"status": "julia_nao_ligada", "motivo": modo_, "origem": "olx", "origem_lead_id": "olx-1"}
+
+    def test_the_platform_kill_refuses_even_when_the_org_mode_is_ligado(self, cena):
+        cena.ligar()
+        r = cena.rodar(agents=_agents("ligado", plataforma=True))
+        assert r == {"status": "julia_nao_ligada", "motivo": "desligado_plataforma"} and cena.w.waha.sent_messages == []
+
+    @pytest.mark.parametrize("agents", [None, _agents(erro=AgentsTimeout("down")), _agents(None)])
+    def test_an_unreadable_status_or_unknown_mode_fails_closed(self, cena, agents):
+        cena.ligar()
+        r = cena.rodar(agents=agents)
+        assert r["status"] in ("agents_indisponivel", "julia_nao_ligada") and cena.w.waha.sent_messages == []
+        assert cena.status() == [r["status"]]
+
+    def test_outside_hours_while_not_ligado_is_never_deferred(self, cena, repo):
+        """A lead arriving at night while she is drenando must NOT be queued for the morning: she may be ligado by then."""
+        cena.ligar()
+        lead = _lead(chegou_em=(NOITE - timedelta(minutes=1)).isoformat())
+        r = cena.rodar(agora=NOITE, lead=lead, agents=_agents("drenando"))
+        assert r == {"status": "julia_nao_ligada", "motivo": "drenando"}
+        assert repo.jobs == [] and cena.status() == ["julia_nao_ligada"]
+
+    def test_a_deferred_lead_re_reads_the_mode_when_the_job_fires(self, cena, repo):
+        cena.ligar()
+        lead = _lead(chegou_em=(NOITE - timedelta(minutes=1)).isoformat())
+        assert cena.rodar(agora=NOITE, lead=lead, agents=_agents("ligado"))["status"] == "adiado"  # arrived while ligado
+        abre = datetime(2026, 11, 17, 11, 0, tzinfo=timezone.utc)
+        r = cena.rodar(agora=abre + timedelta(minutes=1), lead=lead, adiado=True, agents=_agents("drenando"))  # switched meanwhile
+        assert r == {"status": "julia_nao_ligada", "motivo": "drenando"} and cena.w.waha.sent_messages == []
+        assert cena.status() == ["adiado", "julia_nao_ligada"]
+
+    def test_a_deferred_lead_still_goes_out_when_she_is_ligado_at_fire_time(self, cena, repo):
+        cena.ligar()
+        lead = _lead(chegou_em=(NOITE - timedelta(minutes=1)).isoformat())
+        cena.rodar(agora=NOITE, lead=lead, agents=_agents("ligado"))
+        abre = datetime(2026, 11, 17, 11, 0, tzinfo=timezone.utc)
+        assert cena.rodar(agora=abre + timedelta(minutes=1), lead=lead, adiado=True, agents=_agents("ligado"))["status"] == "enviado"
+
+    @pytest.mark.parametrize("antes", ["drenando", "desligado"])
+    def test_a_lead_that_arrived_while_not_ligado_is_never_greeted_after_she_is_switched_on(self, cena, antes):
+        """No retroactive replies: the SAME lead delivered again after the switch-back stays refused."""
+        cena.ligar()
+        assert cena.rodar(agents=_agents(antes))["status"] == "julia_nao_ligada"
+        r = cena.rodar(agents=_agents("ligado"))  # same origem_lead_id, now ligado
+        assert r == {"status": "julia_nao_ligada", "motivo": modo.MOTIVO_RECUSADA_ANTES}
+        assert cena.w.waha.sent_messages == []
+
+    def test_a_different_lead_arriving_after_the_switch_back_is_greeted(self, cena):
+        cena.ligar()
+        assert cena.rodar(agents=_agents("desligado"))["status"] == "julia_nao_ligada"
+        assert cena.rodar(_lead(origem_lead_id="olx-2", phone="+5511966665555"), agents=_agents("ligado"))["status"] == "enviado"
+
+    def test_a_reentry_of_an_open_conversation_stays_a_reentry_in_any_mode(self, cena):
+        """The opener never re-opens an open conversation; answering it is agents' call (`controles.decidir`), not this module's."""
+        cena.ligar()
+        assert cena.rodar(agents=_agents("ligado"))["status"] == "enviado"
+        assert cena.rodar(_lead(origem_lead_id="olx-2"), agents=_agents("drenando"))["status"] == "reentrada"
 
 
 class TestGate:
