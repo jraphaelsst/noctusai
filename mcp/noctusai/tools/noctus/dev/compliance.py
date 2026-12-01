@@ -28970,6 +28970,77 @@ def check_supply_chain_pin(paths: list[Path] | None = None, repo_root: Path | No
     return issues
 
 
+# ---------------------------------------------------------------------------
+# `check_waha_image_freshness` — a pinned WAHA release must not age until WhatsApp refuses it.
+# 2026-12-01: Julia's line died (registration "Connection Failure" loop, no QR) because the digest-pinned
+# services WAHA was a 2026-07-29 `latest` pull nobody ever re-checked; the pin froze the failure mode
+# `check_supply_chain_pin` is silent about (it judges "is it pinned", not "is the pin still current").
+# Derives EVERY `devlikeapro/waha` reference from the prod deploy surface (+ `.env.fleet.example`) — never a
+# hand list — and fails when a ref has no `<engine>-YYYY.M.N` version tag (bare digest / `latest`), when its
+# tag-month is older than the threshold, or when refs disagree on the tag (one version source).
+# Age is counted from the 1st of the tag's month (the earliest the release can exist): warning past 60 days,
+# high past 90. Construction half: bump procedure in KB § CONTEXT/INTEGRATIONS/whatsapp.md.
+# ---------------------------------------------------------------------------
+_WAHA_FRESHNESS_GLOBS = _SUPPLY_CHAIN_COMPOSE_GLOBS + ("deploy/fleet/.env.fleet.example",)
+_WAHA_REF_RE = re.compile(r"devlikeapro/waha(?P<ref>[:@][^\s}\"'#]*)?")
+_WAHA_TAG_RE = re.compile(r"^:(?:[a-z]+-)?(?P<y>\d{4})\.(?P<m>\d{1,2})\.(?P<n>\d+)(?:@|$)")
+WAHA_WARN_AGE_DAYS = 60
+WAHA_MAX_AGE_DAYS = 90
+
+
+def check_waha_image_freshness(repo_root: Path | None = None, today: "datetime.date | None" = None) -> list[dict]:
+    """Keeper: every WAHA image ref on the prod deploy surface carries a YYYY.M.N version tag, is younger than
+    WAHA_MAX_AGE_DAYS (warning past WAHA_WARN_AGE_DAYS), and all refs share one tag.
+    Return shape: [{"file", "issue", "severity"}]. KB § CONTEXT/INTEGRATIONS/whatsapp.md § Bump procedure."""
+    import datetime as _dt
+    root = repo_root or REPO_ROOT
+    now = today or _dt.date.today()
+    issues: list[dict] = []
+    tags: dict[str, list[str]] = {}
+    for pattern in _WAHA_FRESHNESS_GLOBS:
+        for f in sorted(root.glob(pattern)):
+            rel = str(f.relative_to(root))
+            for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+                if line.lstrip().startswith("#"):
+                    continue
+                for m in _WAHA_REF_RE.finditer(line):
+                    ref = m.group("ref") or ""
+                    where = f"`{rel}:{n}`"
+                    tm = _WAHA_TAG_RE.match(ref)
+                    if not tm:
+                        issues.append({
+                            "file": rel, "severity": "high",
+                            "issue": f"{where} WAHA image `devlikeapro/waha{ref}` has no `<engine>-YYYY.M.N` version tag "
+                                     "(bare digest / latest / arm): its age is unknowable, so it can silently outlive WhatsApp's "
+                                     "accepted client. Pin `devlikeapro/waha:noweb-<YYYY.M.N>[@sha256:...]`. "
+                                     "KB § CONTEXT/INTEGRATIONS/whatsapp.md § Bump procedure."})
+                        continue
+                    y, mo = int(tm.group("y")), int(tm.group("m"))
+                    tags.setdefault(f"{y}.{mo}.{tm.group('n')}", []).append(f"{rel}:{n}")
+                    try:
+                        age = (now - _dt.date(y, mo, 1)).days
+                    except ValueError:
+                        issues.append({"file": rel, "severity": "high",
+                                       "issue": f"{where} WAHA tag month `{y}.{mo}` is not a calendar month."})
+                        continue
+                    if age > WAHA_WARN_AGE_DAYS:
+                        sev = "high" if age > WAHA_MAX_AGE_DAYS else "warning"
+                        limit = (f"over the {WAHA_MAX_AGE_DAYS}-day limit" if sev == "high"
+                                 else f"warns past {WAHA_WARN_AGE_DAYS} days")
+                        issues.append({
+                            "file": rel, "severity": sev,
+                            "issue": f"{where} WAHA `{y}.{mo}.{tm.group('n')}` is >= {age} days old ({limit}): WhatsApp "
+                                     "refuses outdated clients (Julia's line, 2026-12-01). Bump to the newest "
+                                     "`noweb-<YYYY.M.N>` per KB § CONTEXT/INTEGRATIONS/whatsapp.md § Bump procedure."})
+    if len(tags) > 1:
+        issues.append({
+            "file": "deploy/", "severity": "high",
+            "issue": "WAHA refs disagree on the version (" + "; ".join(f"{t}: {', '.join(w)}" for t, w in sorted(tags.items()))
+                     + "): every WAHA line must run the same tag — set `deploy/fleet/waha-instances.yml` `image:` and "
+                       "`deploy/services/compose.services.yml` together (NOC-REMEDIATE[waha-single-version-source])."})
+    return issues
+
+
 def register(server) -> None:
     desc_validate = "Check seed compliance for all products. Returns score 0-100."
 

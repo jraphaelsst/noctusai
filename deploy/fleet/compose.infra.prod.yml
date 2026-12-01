@@ -206,7 +206,7 @@ services:
     #   (`--profile waha`); an empty key has zero prod impact until an
     # operator deliberately enables the profile, at which point they must
     #   set it in deploy/fleet/.env.fleet first (`.env.fleet.example`).
-    image: ${WAHA_IMAGE:-devlikeapro/waha:noweb-2026.9.2}
+    image: ${WAHA_IMAGE:-devlikeapro/waha:noweb-2026.10.1}
     platform: ${WAHA_PLATFORM:-linux/amd64}
     container_name: noctus-waha
     environment:

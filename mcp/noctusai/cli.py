@@ -412,6 +412,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--check-motion-import-boundary", action="store_true", help="Keeper: Motion (`motion`/`motion/*`/`framer-motion`) may be imported ONLY via `@noctusai/lib/marketing` — never in products/*/frontend/src, templates/product-seed/frontend/src, or seed/lib/frontend/src outside marketing/. ts-morph AST scan, active products only. Escape: `// noc-allow: motion-import — why`. Severity high. KB § PATTERNS/frontend/marketing-organs-and-motion.md.")
     parser.add_argument("--check-tailwind-v4-class-names", action="store_true", help="Keeper (2026-11-09, Tailwind 4 + lucide 1.x): no v3-only names that changed what they render (`shadow-sm` -> use `shadow-xs`, `outline-none` -> use `outline-hidden`) and no `Facebook`/`Instagram`/`Youtube` import from lucide-react (gone in 1.x; use @noctusai/lib/brand-icons) in seed/lib, seed/framework and ACTIVE products' frontend/src. Comment lines skipped. Escape: `noc-allow: tailwind-v3-class — why` on the line. WARN-first shadow. Severity high. KB § PATTERNS/frontend/frontend.md.")
     parser.add_argument("--check-worker-idle-polling", action="store_true", help="Keeper: a job worker's idle poll is a per-tick RPC. Refuses Worker(max_idle_interval_seconds < 120 or == poll_interval), DEFAULT_MAX_IDLE_INTERVAL_SECONDS < 300, a fixed short sleep or an unbounded .select( inside run_forever / claim_gate*. Prod saw 56k claim_next_job/24h at a 30s cap (W1-C 2026-11-12). Escape: `# poll-ok: <reason>`. Severity high. KB § PATTERNS/backend/polling-request-budget.md.")
+    parser.add_argument("--check-waha-image-freshness", action="store_true", help="Keeper: every WAHA image ref on the prod deploy surface (derived, not a hand list) carries a noweb-YYYY.M.N tag, is not older than 90 days (warns past 60) and all refs share one tag - WhatsApp refuses outdated clients (Julia line, 2026-12-01). Severity high. KB § CONTEXT/INTEGRATIONS/whatsapp.md.")
     parser.add_argument("--check-supply-chain-pin", action="store_true", help="Keeper: every third-party GitHub Action is pinned to a full commit SHA and every prod-surface compose image (deploy/{fleet,services,legacy,tunnel}) to a digest or an x.y[.z] version tag - never :latest / a bare major / no tag (tj-actions 2025, trivy-action 2026-03: a mutable tag is a re-pointable supply chain). Escape for images: `# pin-ok: <reason>`. Severity high. KB § PATTERNS/devops/ci-security-gates.md.")
     parser.add_argument("--check-applied-md-ledger-parity", action="store_true", help="Keeper: every `## NNN — ... — [NOT] APPLIED` heading in products/*/backend/migrations/APPLIED.md must agree with migrations-applied.json (the ledger is the source of truth; noctus.dev.record_applied_migrations rewrites the headings). Severity high. KB § PATTERNS/backend/migrate-product-mcp-tool.md.")
     parser.add_argument("--check-override-is-range", action="store_true", help="Keeper: every npm `overrides` entry must be a RANGE (^/~/>=), never an exact version. An exact override wins over every peer range and direct dep, can never be upgraded by npm install, and is invisible in the dependency list — while adding NO reproducibility, because package-lock.json already pins the resolution for npm ci. The seed copies overrides into 12 products, so one pin freezes the fleet (postcss, ws, react-router, 2026-08-11). Opt-out: a `pin-ok`/`deliberate-freeze` rationale comment. Severity high. KB § PATTERNS/devops/product-lockfile-and-slug-drift.md.")
@@ -2864,6 +2865,16 @@ def main():
         for i in issues:
             print(f"    {RED}[{i['severity']}]{RESET} {i['file']} \u2014 {i['issue']}")
         sys.exit(1)
+    elif args.check_waha_image_freshness:
+        from tools.noctus.dev.compliance import check_waha_image_freshness
+        issues = check_waha_image_freshness()
+        for i in issues:
+            color = RED if i["severity"] != "warning" else ""
+            print(f"    {color}[{i['severity']}]{RESET} {i['file']} \u2014 {i['issue']}")
+        blocking = [i for i in issues if i["severity"] != "warning"]
+        if not issues:
+            print(f"  {GREEN}\u2713 waha-image-freshness: clean (every WAHA ref versioned, fresh, one tag).{RESET}")
+        sys.exit(1 if blocking else 0)
     elif args.check_supply_chain_pin:
         from tools.noctus.dev.compliance import check_supply_chain_pin
         issues = check_supply_chain_pin()
