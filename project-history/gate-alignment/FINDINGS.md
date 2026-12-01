@@ -2,17 +2,18 @@
 
 > GENERATED next to `findings.ndjson` by `noctus.dev.findings_ledger` (`cli.py --findings-ledger-reconcile gate-walls`). Never edit by hand. Read your scope's open rows before you touch it. KB § PATTERNS/common/living-findings-ledgers.md.
 
-**36 open / in-progress**, 3 fixed, 24 accepted (63 total).
+**38 open / in-progress**, 3 fixed, 24 accepted (65 total).
 
 | scope | open | critical | high | medium | in-progress | fixed |
 |---|---:|---:|---:|---:|---:|---:|
 | architect | 0 | 0 | 0 | 0 | 0 | 0 |
-| backend-engineer | 9 | 0 | 0 | 9 | 0 | 0 |
+| backend-engineer | 10 | 0 | 0 | 10 | 0 | 0 |
 | devops-engineer | 0 | 0 | 0 | 0 | 0 | 0 |
 | feat/julia-turn-redesign | 4 | 0 | 0 | 4 | 0 | 0 |
 | frontend-engineer | 2 | 0 | 0 | 2 | 0 | 0 |
 | keeper:check-applied-md-ledger-parity | 1 | 0 | 0 | 1 | 0 | 0 |
 | keeper:check-skill-listing-budget | 1 | 0 | 0 | 1 | 0 | 0 |
+| keeper:check-waha-image-freshness | 1 | 0 | 0 | 1 | 0 | 0 |
 | tooling-engineer | 19 | 0 | 6 | 13 | 0 | 3 |
 
 ## Open / in-progress (bulk rows are summarised below; every row is in the NDJSON)
@@ -32,6 +33,7 @@
 | GW-b5fc846e | backend-engineer | `keeper:check-migration-guard-has-probe:manual:products/*/backend/migrations/*` | refusal-class | medium | open | refusal-recurrence 2026-11-27 |
 | GW-97778ff9 | backend-engineer | `keeper:check-migration-guard-has-probe:pre-commit:products/*/backend/migrations/*` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-a7f25735 | backend-engineer | `keeper:check-private-accent-fold:pre-commit:private-accent-fold-unicodedata.normalize-nfd` | refusal-class | medium | open | refusal-recurrence 2026-11-19 |
+| GW-63f1d384 | backend-engineer | `keeper:check-stand-in-conformance:pre-commit:unknown` | refusal-class | medium | open | refusal-recurrence 2026-11-30 |
 | GW-1342894b | backend-engineer | `keeper:check-transition-log-hand-written:manual:products/*/backend/migrations/*` | refusal-class | medium | open | refusal-recurrence 2026-11-19 |
 | GW-557af972 | backend-engineer | `keeper:check-upload-route-body-override` | wall | medium | open | keeper 2026-11-06 |
 | GW-cc13ed14 | feat/julia-turn-redesign | `D8/gate` | matrix-pending | medium | open | keeper 2026-11-06 |
@@ -42,6 +44,7 @@
 | GW-f78f6b18 | frontend-engineer | `keeper:check-silent-refusal` | wall | medium | open | keeper 2026-11-06 |
 | GW-cea8cd06 | keeper:check-applied-md-ledger-parity | `D45/branch` | matrix-pending | medium | open | keeper 2026-11-19 |
 | GW-70c25281 | keeper:check-skill-listing-budget | `D46/branch` | matrix-pending | medium | open | agent 2026-11-28 |
+| GW-57d15264 | keeper:check-waha-image-freshness | `D47/branch` | matrix-pending | medium | open | agent 2026-12-01 |
 | GW-5393b752 | tooling-engineer | `keeper:check-branch-tree-mirror` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-490c87c3 | tooling-engineer | `keeper:check-branch-tree-mirror:pre-push:branch-pointer-for-engineer-feat/*` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-74e4c627 | tooling-engineer | `keeper:check-branch-tree-mirror:pre-push:no-branch-pointer-found-for-create` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
