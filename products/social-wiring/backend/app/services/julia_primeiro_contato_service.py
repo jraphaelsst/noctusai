@@ -16,6 +16,11 @@ when -- the org has Julia on (`whatsapp_connections.agente_leads_ativo` on at le
   3. `ultimo_outbound_at` on the contato (so the re-engagement clock and "already talking" see the message) and
      one `primeiro_contato_meta` event recording the outcome (`status`), so a skipped first contact is visible.
 
+Mode rule (owner 2026-12-01, `julia_modo_service`): the first contact starts a conversation, so it goes out ONLY while agents says
+Julia is `ligado` -- `drenando` / `desligado` / the platform kill / an unreadable status all refuse it (`julia_nao_ligada` /
+`agents_indisponivel`, TERMINAL: nothing is registered or deferred, and a redelivery of the same lead stays refused after she is
+switched back on -- no retroactive greeting). The sender (`julia_disparos_service.primeiro_contato_meta`) re-checks it.
+
 Idempotent: a phone whose contato already has any activity (an inbound or an outbound) is never contacted again;
 a second delivery of the same lead is therefore a no-op. The lead -> SW lead link is NOT re-done here: the wave-3
 Envio (`julia_envio_service.enviar`) attaches the existing lead by phone when the conversation later qualifies, and
@@ -42,6 +47,7 @@ from app.services import (
     julia_contatos_service as contatos,
     julia_disparos_service,
     julia_eventos_service as eventos,
+    julia_modo_service,
     julia_origem_service,
     julia_transporte,
 )
@@ -118,8 +124,10 @@ async def _registrar_opt_in(agents: Optional[AgentsClient], contato_id: Any) -> 
 
 
 def _registrar(client: Any, org_id: UUID | str, contato_id: Any, status: str, motivo: Optional[str] = None,
-               decisao: Optional[dict[str, Any]] = None) -> None:
+               decisao: Optional[dict[str, Any]] = None, origem_lead_id: Any = None) -> None:
     payload = {"status": status, "motivo": motivo, "origem": ORIGEM}
+    if origem_lead_id is not None:  # the refusal's identity: a redelivery of the same lead finds it (`ja_recusado`)
+        payload["origem_lead_id"] = str(origem_lead_id)
     if decisao is not None:
         payload["abordagem"] = {"escolha": decisao["abordagem"], "regra": decisao["regra"],
                                 "motivo": (decisao.get("motivo") or "")[:200]}
@@ -135,7 +143,8 @@ async def iniciar(
 
     Returns `{status, ...}`: `julia_desligada` | `sem_telefone` | `ja_em_atendimento` | `enviado` |
     `transporte_indisponivel` | `modelo_nao_aprovado` | `decisao_indisponivel` | `anterior_ao_golive` |
-    `restrito_avaliacao` | `avaliacao_indisponivel` | `erro`.
+    `restrito_avaliacao` | `avaliacao_indisponivel` | `julia_nao_ligada` (agents' mode is not `ligado`; `motivo` = the mode, terminal) |
+    `agents_indisponivel` (agents' status unreadable, fail closed, terminal) | `erro`.
 
     First contact is for NEW incoming leads only (owner 2026-11-05): a form submitted BEFORE `agente_leads_ativado_em` (Meta's
     `created_time`; unreadable => refused, fail closed) is never contacted, e.g. a retried event of an old lead."""
@@ -154,6 +163,17 @@ async def iniciar(
         existente = contatos.buscar_contato(client, org_id, conexao.id, chat_id)
         if existente and (existente.get("ultimo_inbound_at") or existente.get("ultimo_outbound_at")):
             return {"status": "ja_em_atendimento", "contato_id": existente["id"]}
+
+        # The owner's mode rule (`julia_modo_service`): only a LIGADO Julia opens a conversation. A lead arriving while she is
+        # drenando / desligado / platform-killed (or whose status cannot be read) ends here, TERMINAL: no contato is created and a
+        # redelivery of the same lead stays refused after she is switched back on (no retroactive greeting).
+        recusa = await julia_modo_service.recusa_para_falar_primeiro(
+            agents, getattr(conexao, "agente_leads_key", None) or DEFAULT_AGENT_KEY)
+        if recusa is None and julia_modo_service.ja_recusado(client, org_id, "primeiro_contato_meta", lead.get("id")):
+            recusa = julia_modo_service.Recusa(julia_modo_service.STATUS_NAO_LIGADA, julia_modo_service.MOTIVO_RECUSADA_ANTES)
+        if recusa is not None:
+            _registrar(client, org_id, None, recusa.status, recusa.motivo, origem_lead_id=lead.get("id"))
+            return recusa.as_dict()
 
         nome = (lead.get("full_name") or "").strip() or None
         contato = contatos.obter_ou_criar_contato(

@@ -39,7 +39,8 @@ from noctusai_lib.domain.jobs import Job
 from noctusai_lib.domain.jobs.repo import RescheduleLater
 from noctusai_lib.primitives.exceptions import AppException
 
-from app.services import julia_contatos_service, julia_envio_gate, julia_eventos_service
+from app.services import julia_contatos_service, julia_envio_gate, julia_eventos_service, julia_modo_service
+from app.services.julia_agente_service import DEFAULT_AGENT_KEY
 
 logger = logging.getLogger(__name__)
 
@@ -650,6 +651,12 @@ async def executar_tentativa(
     enviou = False
     sem_transporte = False
     if tentativa.get("template_id"):
+        # A Cloud template has no agents turn in between, so agents never decides it: ask its mode here (owner rule
+        # 2026-12-01, `julia_modo_service`). Only a LIGADO Julia re-speaks by template; drenando / desligado / the platform kill
+        # / an unreadable status stop this attempt (recorded, never silent) and the chain ends -- nothing is sent later either.
+        recusa = await _recusa_de_modo_do_template(deps, org_id, connection, contato)
+        if recusa is not None:
+            return f"{recusa.status}:{recusa.motivo}"
         enviou = await _enviar_template(deps, org_id, connection, contato, tentativa, liberacao)
         if enviou:
             _evento_timeline(db, org_id, contato, regua_id=str(regua["id"]), ordem=int(tentativa["ordem"]))
@@ -679,6 +686,21 @@ async def executar_tentativa(
     if sem_transporte:
         return "regua_sem_transporte"
     return "enviado" if enviou else "silencio"
+
+
+async def _recusa_de_modo_do_template(
+    deps: Any, org_id: Any, connection: Any, contato: dict[str, Any],
+) -> Optional[julia_modo_service.Recusa]:
+    """The mode leg for a regua TEMPLATE attempt: None = agents says `ligado`; else the refusal (already logged + an
+    `envio_bloqueado` event). No agents client = fail closed."""
+    factory = getattr(deps, "agents_client_factory", None)
+    agents = factory(UUID(str(org_id))) if factory is not None else None
+    recusa = await julia_modo_service.recusa_para_falar_primeiro(
+        agents, getattr(connection, "agente_leads_key", None) or DEFAULT_AGENT_KEY)
+    if recusa is not None:
+        julia_modo_service.registrar_bloqueio(
+            deps.scoped, org_id, contato["id"], julia_envio_gate.Fluxo.REGUA.value, recusa, connection.id)
+    return recusa
 
 
 async def _enviar_template(

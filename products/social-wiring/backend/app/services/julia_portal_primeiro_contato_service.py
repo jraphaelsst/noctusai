@@ -14,6 +14,10 @@ Sibling of `julia_primeiro_contato_service` (the Meta lead-form opener). A porta
     arrives outside it is NOT lost: it is recorded `adiado` (with `enviar_apos`) and a job on the Julia worker re-runs the
     WHOLE intake at the next opening, every gate re-read then (switch, opt-out, evaluation mode, a conversation started
     meanwhile = `reentrada`). A deferred lead may be up to `JANELA_ADIADO` (24 h) old, after which it is `expirado`;
+  * Julia is `ligado` in agents RIGHT NOW (`julia_modo_service`, the owner's ligado / drenando / desligado + no-retroactive rule):
+    `drenando`, `desligado`, the platform kill or an unreadable status all refuse (`julia_nao_ligada` / `agents_indisponivel`). That
+    is TERMINAL: a lead that arrives while Julia is not on is never deferred and never greeted later; a deferred lead re-reads the
+    mode when its job fires (the check sits BEFORE the business-hours deferral and runs again at fire time);
   * the lead did not opt out (agents' consent state, fail-closed) and the evaluation (testing) mode allows the number.
 
 The opener is a normal WAHA first message -- NOT a Cloud template -- so it IS the disclosure bubble: the org's
@@ -45,6 +49,7 @@ from app.services import (
     julia_contatos_service as contatos,
     julia_envio_gate,
     julia_eventos_service as eventos,
+    julia_modo_service,
     julia_origem_service,
     julia_reengajamento_service,
     julia_ritmo_service as ritmo,
@@ -135,6 +140,17 @@ def _abertura_recente(client: Any, org_id: UUID | str, contato_id: Any, agora: d
     return False
 
 
+async def _recusa_de_modo(
+    client: Any, org_id: UUID | str, conexao: Any, lead: dict[str, Any], agents: Optional[AgentsClient],
+) -> Optional[julia_modo_service.Recusa]:
+    """None = agents says `ligado` and this lead was never refused before; else the terminal refusal to record."""
+    recusa = await julia_modo_service.recusa_para_falar_primeiro(
+        agents, getattr(conexao, "agente_leads_key", None) or DEFAULT_AGENT_KEY)
+    if recusa is None and julia_modo_service.ja_recusado(client, org_id, TIPO_EVENTO, lead.get("origem_lead_id")):
+        return julia_modo_service.Recusa(julia_modo_service.STATUS_NAO_LIGADA, julia_modo_service.MOTIVO_RECUSADA_ANTES)
+    return recusa
+
+
 async def iniciar(
     client: Any, org_id: UUID | str, lead: dict[str, Any], *, store: Any,
     transporte_factory: Callable[[Any], julia_transporte.Transporte] = julia_transporte.transporte_da_conexao,
@@ -147,7 +163,8 @@ async def iniciar(
     plain; raising = not sent).
 
     Returns `{status, ...}`: `adiado` (outside business hours; `enviar_apos`) | `expirado` (a deferred lead older than 24 h) | `julia_desligada` | `sem_linha_waha` | `desativado` | `sem_telefone` | `anterior_ao_golive` |
-    `lead_antigo` | `reentrada` | `fora_do_horario` | `restrito_avaliacao` | `avaliacao_indisponivel` | `bloqueado` (gate / opt-out,
+    `lead_antigo` | `reentrada` | `julia_nao_ligada` (agents' mode is not `ligado`; `motivo` = the mode, terminal) |
+    `agents_indisponivel` (agents' status unreadable: fail closed, terminal) | `fora_do_horario` | `restrito_avaliacao` | `avaliacao_indisponivel` | `bloqueado` (gate / opt-out,
     `motivo` says which) | `aviso_indisponivel` | `envio_recusado` | `enviado` | `erro`.
 
     Pacing (`julia_ritmo_service`): the opener is the FIRST series of the conversation, so no cooldown mark ever delays it; its
@@ -192,6 +209,14 @@ async def iniciar(
         ):
             _registrar(client, org_id, existente["id"], lead, "reentrada")
             return {"status": "reentrada", "contato_id": existente["id"]}
+
+        # The owner's mode rule (`julia_modo_service`): only a LIGADO Julia opens a conversation. Read live here -- BEFORE the
+        # business-hours deferral (a lead arriving while she is off is never deferred) and again when a deferred lead fires.
+        recusa = await _recusa_de_modo(client, org_id, conexao, lead, agents)
+        if recusa is not None:
+            _registrar(client, org_id, None, lead, recusa.status, recusa.motivo)
+            return recusa.as_dict()
+
         if not julia_reengajamento_service.dentro_do_horario(agora, julia_reengajamento_service.horario_da_config(config)):
             contato_ref = existente["id"] if existente else None
             if not adiado:

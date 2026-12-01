@@ -271,6 +271,30 @@ class TestAnexarSemResponder:
         assert len(world.waha.sent_messages) == n and c["encerrado_at"] and c["gen"] > gen
 
 
+# ── no retroactive replies (owner rule 2026-12-01, `julia_modo_service`) ─────
+class TestSemRespostaRetroativa:
+    """Whatever arrives while Julia is not `ligado` is never answered later. The mode itself is agents' decision
+    (`controles.decidir`); SW's part is to CLOSE a refused run so it is never sent to agents again."""
+
+    @pytest.mark.parametrize("status", ["novo_lead_recusado", "agente_desligado", "agente_desligado_plataforma"])
+    async def test_a_refused_run_is_closed_and_only_the_new_message_reaches_agents_after_she_is_switched_on(self, world, status):
+        world.agents = FakeAgentsClient([_nao_atendeu(status), _ok("Oi, tudo bem?")])
+        k = buffer_lead(world, LEAD_CHAT, ["oi, vi o anúncio"], ids=["m1"])
+        await _run(world, k)  # arrived while NOT ligado: refused, nothing sent
+        assert [m.provider_message_id for m in world.agents.turns[0].messages] == ["m1"] and not _enviou_algo(world)
+        buffer_lead(world, LEAD_CHAT, ["alguém aí?"], ids=["m2"])
+        await _run(world, k)  # she is ligado again: the NEXT turn
+        assert [m.provider_message_id for m in world.agents.turns[1].messages] == ["m2"], "the old message must not be re-sent"
+        assert "Oi, tudo bem?" in world.sent_texts()
+
+    async def test_a_batch_processed_again_with_nothing_new_asks_agents_nothing(self, world):
+        world.agents = FakeAgentsClient([_nao_atendeu("agente_desligado"), _ok("não deveria sair")])
+        k = buffer_lead(world, LEAD_CHAT, ["oi"], ids=["m1"])
+        await _run(world, k)
+        await _run(world, k)  # a redrive of the same key with no new message
+        assert len(world.agents.turns) == 1 and not _enviou_algo(world)
+
+
 # ── hand-off ─────────────────────────────────────────────────────────────────
 def _registro(**over) -> HandoffRecord:
     base = dict(

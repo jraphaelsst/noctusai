@@ -12,15 +12,18 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from cryptography.fernet import Fernet
 from noctusai_lib.domain.jobs import FakeJobRepository
+from noctusai_lib.integrations.whatsapp import FakeMetaCloudClient
 from noctusai_lib.domain.jobs.repo import RescheduleLater
 from noctusai_lib.primitives.exceptions import AppException
 
+from app.clients.agents import AgentsTimeout, AgentStatus, FakeAgentsClient
 from app.services import julia_contatos_service as contatos
 from app.services import julia_reengajamento_service as svc
 from app.services.julia_lead_turn_service import process_lead_batch, run_reengajamento_turn
 
-from tests.support.julia_world import CONNECTION_ID, LEAD_CHAT, ORG_ID as ORG, OTHER_ORG_ID, World, buffer_lead
+from tests.support.julia_world import CONNECTION_ID, ENCRYPTION_KEY, LEAD_CHAT, ORG_ID as ORG, OTHER_ORG_ID, World, buffer_lead
 
 SP = svc.FUSO
 # 2026-10-15 is a Thursday; every instant below is explicit so no test depends on the clock.
@@ -363,6 +366,69 @@ def frio():
     svc.registrar_lead_frio(lambda client, org, contato: chamadas.append((str(org), str(contato["id"]))))
     yield chamadas
     svc.registrar_lead_frio(svc.lead_frio_padrao)
+
+
+def _agents_no_modo(modo_: str | None, *, plataforma: bool | None = None) -> FakeAgentsClient:
+    return FakeAgentsClient(status=AgentStatus(
+        agent_key="julia", nome="Julia", ativo=True, versao_ativa=1, provider="openai", model="m", llm_configurado=True,
+        modo=modo_, desligado_plataforma=plataforma))
+
+
+@pytest.mark.asyncio
+class TestReguaTemplateSoComJuliaLigada:
+    """Owner rule 2026-12-01 (`julia_modo_service`): a regua TEMPLATE has no agents turn in between, so SW asks agents' mode itself --
+    only a LIGADO Julia re-speaks by template. The positive control proves the Cloud setup really sends."""
+
+    def _cloud(self, world: World) -> FakeMetaCloudClient:
+        row = {"transporte": "cloud", "cloud_phone_number_id": "999", "cloud_waba_id": "W1",
+               "encrypted_api_key": Fernet(ENCRYPTION_KEY.encode()).encrypt(b"meta-token").decode("ascii")}
+        world._connections = [{**c, **row} for c in world._connections]
+        world.sw.set_table_data("whatsapp_connections", world._connections)
+        modelo = {"id": "00000000-0000-4000-8000-0000000000d1", "org_id": ORG, "nome": "Retomada", "categoria": "campanha",
+                  "status": "aprovado", "corpo": "Oi {{nome_pessoa}}, é a {{nome_julia}}.", "idioma": "pt_BR"}
+        world.sw.set_table_data("julia_modelos", [modelo])
+        r = svc.criar_regua(world.sw, ORG, nome="Com template", compra=True, aluguel=True)
+        svc.criar_tentativa(world.sw, ORG, r["id"], {"espera_valor": 1, "espera_unidade": "dias", "template_id": modelo["id"]})
+        svc.criar_tentativa(world.sw, ORG, r["id"], {"espera_valor": 1, "espera_unidade": "dias", "texto": "Olá!"})
+        svc.ativar_regua(world.sw, ORG, r["id"])
+        return FakeMetaCloudClient(phone_number_id="999")
+
+    async def _tentativa(self, world: World, meta: FakeMetaCloudClient) -> tuple[str, FakeJobRepository]:
+        c = _contato(world, telefone_e164="+5511977776666")
+        repo = FakeJobRepository()
+        await _armar(world, repo, c)
+        job = _jobs(repo, svc.JOB_REGUA)[0]
+        out = await svc.executar_tentativa(
+            job, deps=world.deps(cloud_client_factory=lambda **kw: meta), repo=repo, run_turn=Turnos(), agora=MANHA)
+        return out, repo
+
+    async def test_ligado_sends_the_template(self, world):
+        meta = self._cloud(world)
+        world.agents = _agents_no_modo("ligado")
+        out, repo = await self._tentativa(world, meta)
+        assert out == "enviado" and len(meta.sent_templates) == 1
+        assert [j.payload["ordem"] for j in _jobs(repo, svc.JOB_REGUA)] == [1, 2]  # the chain goes on
+
+    @pytest.mark.parametrize("modo_,plataforma,motivo", [
+        ("drenando", None, "drenando"), ("desligado", None, "desligado"), ("ligado", True, "desligado_plataforma"),
+        (None, None, "modo_desconhecido"),
+    ])
+    async def test_not_ligado_sends_nothing_records_it_and_ends_the_chain(self, world, modo_, plataforma, motivo):
+        meta = self._cloud(world)
+        world.agents = _agents_no_modo(modo_, plataforma=plataforma)
+        out, repo = await self._tentativa(world, meta)
+        assert out == f"julia_nao_ligada:{motivo}"
+        assert meta.sent_templates == [] and world.waha.sent_messages == []
+        assert world.rows("julia_eventos", tipo="regua_sem_transporte") == []
+        (ev,) = world.rows("julia_eventos", tipo="envio_bloqueado")
+        assert ev["payload"]["fluxo"] == "regua" and ev["payload"]["motivo"] == f"julia_nao_ligada:{motivo}"
+        assert [j.payload["ordem"] for j in _jobs(repo, svc.JOB_REGUA)] == [1]  # the next attempt is not armed: nothing later either
+
+    async def test_an_unreadable_status_fails_closed(self, world):
+        meta = self._cloud(world)
+        world.agents = FakeAgentsClient(status_error=AgentsTimeout("down"))
+        out, _ = await self._tentativa(world, meta)
+        assert out == "agents_indisponivel:AgentsTimeout" and meta.sent_templates == []
 
 
 @pytest.mark.asyncio
