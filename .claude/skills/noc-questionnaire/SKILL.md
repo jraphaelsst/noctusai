@@ -1,8 +1,10 @@
 ---
 name: noc-questionnaire
-description: Use whenever a decision, scope, preference or meaning is not 100% known — triggers "act as a questionnaire", "questionnaire", "question me", "question me thoroughly", "interview me", "me entreviste", "quero que você me pergunte", "never assume", "don't assume", "ask me along the way", "clarify with me", "confirm with me", "confirm via WhatsApp", "pergunte-me", "me pergunte", "check with the owner". Never-assume interview: research first, ask every unknown in AskUserQuestion rounds, keep a live Claude Doc spec, then plan and wait for "go".
+description: Use when a decision or scope is not 100% known — "questionnaire", "interview me", "me entreviste", "never assume", "pergunte-me". Research first, then ask in rounds.
 version: 2.1.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use whenever a decision, scope, preference or meaning is not 100% known — triggers "act as a questionnaire", "questionnaire", "question me", "question me thoroughly", "interview me", "me entreviste", "quero que você me pergunte", "never assume", "don't assume", "ask me along the way", "clarify with me", "confirm with me", "confirm via WhatsApp", "pergunte-me", "me pergunte", "check with the owner". Never-assume interview: research first, ask every unknown in AskUserQuestion rounds, keep a live Claude Doc spec, then plan and wait for "go".
 
 # noc-questionnaire — never assume, interview until the context is complete
 

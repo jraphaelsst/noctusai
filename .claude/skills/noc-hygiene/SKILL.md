@@ -1,8 +1,10 @@
 ---
 name: noc-hygiene
-description: Use for end-of-work cleanup and absorption sweeps — triggers "what cleanup is urgent?", "hygiene scan", "any duplication to absorb", "dead code", "stale worktrees / disk". Run the keeper-analog tools before walking away.
+description: Use for end-of-work cleanup and absorption sweeps — "hygiene scan", "any duplication to absorb", "dead code", "stale worktrees / disk".
 version: 1.0.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use for end-of-work cleanup and absorption sweeps — triggers "what cleanup is urgent?", "hygiene scan", "any duplication to absorb", "dead code", "stale worktrees / disk". Run the keeper-analog tools before walking away.
 
 # noc-hygiene — curatorial sweep before you walk away
 

@@ -1,8 +1,10 @@
 ---
 name: edicao-video-legenda-por-palavra
-description: Use when captions or lettering must land on the exact spoken word — triggers "legenda palavra por palavra", "destacar a palavra", "karaokê", "letreiro na fala", "título que aparece quando eu falo", "texto sincronizado", "lettering", "palavra de impacto", "corrigir sincronia da legenda". Anchors captions, highlights, lettering and inserts to spoken-word ids with a signed offset, fits text by hierarchy, and never stacks competing text. Part of the Diretor de Edição set.
+description: Use when captions must land on the exact spoken word — "legenda palavra por palavra", "karaokê", "lettering", "texto sincronizado", "corrigir sincronia".
 version: 0.1.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when captions or lettering must land on the exact spoken word — triggers "legenda palavra por palavra", "destacar a palavra", "karaokê", "letreiro na fala", "título que aparece quando eu falo", "texto sincronizado", "lettering", "palavra de impacto", "corrigir sincronia da legenda". Anchors captions, highlights, lettering and inserts to spoken-word ids with a signed offset, fits text by hierarchy, and never stacks competing text. Part of the Diretor de Edição set.
 
 # edicao-video-legenda-por-palavra — time to the word, not to the second
 

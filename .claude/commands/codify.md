@@ -1,6 +1,8 @@
 ---
-description: Evaluate whether a rule / request / methodology surface should be codified (discipline → mechanical gate), decide honestly, and apply where warranted. Drains the methodology-codification-pipeline proactively.
+description: Decide whether a rule or methodology surface should be codified into a mechanical gate, and apply where warranted.
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Evaluate whether a rule / request / methodology surface should be codified (discipline → mechanical gate), decide honestly, and apply where warranted. Drains the methodology-codification-pipeline proactively.
 
 # /codify — discipline → mechanism, evaluated honestly
 

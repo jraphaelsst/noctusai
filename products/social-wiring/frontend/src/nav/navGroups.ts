@@ -66,6 +66,7 @@ import {
   UserCheck,
   GitMerge,
   CalendarClock,
+  CalendarDays,
   BarChart3,
   Globe,
   Stamp,
@@ -94,6 +95,7 @@ import {
   Clapperboard,
 } from "lucide-react";
 import { Youtube, Instagram } from "@noctusai/lib/brand-icons";
+import { tagFrentes } from "@/nav/frentes";
 import { JULIA_ICON, JULIA_LABEL, JULIA_NAV_KEY, JULIA_PAGES } from "@/nav/julia";
 
 type Icon = ModuleItem["icon"];
@@ -127,6 +129,7 @@ const crm = defineModule({
       pg("Funil de Vendas", "/funil", "funil", KanbanSquare),
       pg("Processos de Venda", "/processos-venda", "processos_venda", Workflow),
       pg("Agendamentos", "/agendamentos", "agendamentos", CalendarClock),
+      pg("Agenda", "/agenda", "agenda", CalendarDays),
     ]),
     grp("campanhas", "Campanhas", Megaphone, [
       pg("Campanhas", "/campanhas", "campanhas", Megaphone),
@@ -137,6 +140,8 @@ const crm = defineModule({
       pg("Monitor", "/monitor", "monitor", Activity),
       pg("Blocos do Atendimento", "/atendimento-blocos", "atendimento_blocos", Layers),
       pg("Supervisão", "/supervisao", "supervisao", Eye),
+      // Inbox of the team WhatsApp line one-adm (sw-whatsapp-chat-janela, migration 381).
+      pg("Conversas — Administrativo", "/conversas/administrativo", "conversas_administrativo", MessagesSquare),
     ]),
     grp("email", "E-mail", Mail, [
       pg("Painel", "/email", "email_painel", BarChart3),
@@ -165,6 +170,8 @@ const redesSociais = defineModule({
     pg("YouTube", "/youtube", "youtube", Youtube),
     // SIMEC (marketing intelligence, Instagram) — status_pagina `simec`, migration 284.
     pg("SIMEC", "/simec", "simec", BarChart3),
+    // Inbox of the (planned) marketing WhatsApp line -- empty state until its session is configured.
+    pg("Conversas — Marketing", "/conversas/marketing", "conversas_marketing", MessagesSquare),
   ],
 });
 
@@ -188,6 +195,8 @@ const emissoes = defineModule({
     pg("Certidões", "/certidoes", "certidoes", ShieldCheck),
     pg("Extrator de Matrículas", "/matriculas", "matriculas", ScrollText),
     pg("Agentes Financeiros", "/agentes-financeiros", "agentes_financeiros", Landmark),
+    // Inbox of the team WhatsApp line one-juridico (sw-whatsapp-chat-janela, migration 381).
+    pg("Conversas — Jurídico", "/conversas/juridico", "conversas_juridico", MessagesSquare),
   ],
 });
 
@@ -306,7 +315,7 @@ const composed = composeModules({
   enabledKeys: new Set(SW_MODULES.map((m) => m.enablementKey)),
 });
 
-export const NAV_GROUPS: NavGroupWithRoute[] = composed.navGroups;
+export const NAV_GROUPS: NavGroupWithRoute[] = tagFrentes(composed.navGroups);
 
 /** Dashboard stays a standalone item after the groups (label unchanged; the "Painel" rename is open decision D3). */
 export const STANDALONE_ITEMS: NavItemWithRoute[] = [

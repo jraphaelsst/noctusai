@@ -1,8 +1,10 @@
 ---
 name: noc-wiring-audit
-description: Use to verify a product's UI shows REAL data and manages its own data — triggers "wiring audit", "all-zeros dashboard", "is this page wired", "route exists but no data", "page-scoped CRUD". route-exists ≠ wired; read-only ≠ managed.
+description: Use to verify a product UI shows REAL data and owns its CRUD — "wiring audit", "all-zeros dashboard", "is this page wired", "page-scoped CRUD".
 version: 1.0.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use to verify a product's UI shows REAL data and manages its own data — triggers "wiring audit", "all-zeros dashboard", "is this page wired", "route exists but no data", "page-scoped CRUD". route-exists ≠ wired; read-only ≠ managed.
 
 # noc-wiring-audit — every surface shows real data ∧ manages its own data
 

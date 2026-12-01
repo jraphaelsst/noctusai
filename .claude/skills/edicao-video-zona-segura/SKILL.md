@@ -1,8 +1,10 @@
 ---
 name: edicao-video-zona-segura
-description: Use to verify text and graphics stay clear of platform UI and the face — triggers "zona segura", "safe zone", "a legenda some atrás do botão", "texto cortado no reel", "checar posição do texto", "interface do Instagram cobre". Checks the union of every caption, lettering and insert box across its whole animation (including overshoot and camera moves) against a per-platform zone table, and produces an overlay sheet for review without burning the overlay into the master. Part of the Diretor de Edição set.
+description: Use to verify text stays clear of platform UI and the face — "zona segura", "safe zone", "texto cortado no reel", "checar posição do texto".
 version: 0.1.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use to verify text and graphics stay clear of platform UI and the face — triggers "zona segura", "safe zone", "a legenda some atrás do botão", "texto cortado no reel", "checar posição do texto", "interface do Instagram cobre". Checks the union of every caption, lettering and insert box across its whole animation (including overshoot and camera moves) against a per-platform zone table, and produces an overlay sheet for review without burning the overlay into the master. Part of the Diretor de Edição set.
 
 # edicao-video-zona-segura — check the whole animation, not the anchor
 

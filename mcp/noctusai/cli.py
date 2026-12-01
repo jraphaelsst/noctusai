@@ -276,6 +276,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--check-detector-has-regression-test", action="store_true", help="Keeper: every check_* detector in compliance.py has a `class Test<DetectorCamel>` regression test. Exits 1 on any detector without one. Pre-commit gate when compliance.py or a mcp/noctusai/tests/test_check_*.py is staged (it used to block only at integrate). MCP keeper check_detector_has_regression_test; KB § PATTERNS/compliance/testing.md § Regression-test-the-detector.")
     parser.add_argument("--check-memory-md-index", action="store_true", help="Keeper: MEMORY.md auto-loaded-index discipline (sibling of --check-claude-md-router) — every `- [Title](file.md)` entry stays under the per-line cap and the whole file under the KB budget. MEMORY.md is OUT-OF-REPO (Claude-Code per-project store), so this gates at `validate` + this CLI flag, NOT at git commit. Silent skip if the per-project memory dir isn't configured. MCP keeper check_memory_md_index; sibling KB § PATTERNS/claude-md-router-discipline.md.")
     parser.add_argument("--check-skill-format", action="store_true", help="Keeper: every .claude/skills/<name>/SKILL.md has valid required frontmatter (name: matching dir + non-empty description: with trigger phrases). Harness-layer authoring discipline.")
+    parser.add_argument("--check-skill-listing-budget", action="store_true", help="Keeper (warn): skill + command descriptions fit the harness skill-listing budget (per-item cap + total); an over-budget description is dropped from the listing and cannot phrase-trigger. KB § PATTERNS/common/claude-md-router-discipline.md.")
     parser.add_argument("--check-agent-format", action="store_true", help="Keeper: every .claude/agents/<name>.md has valid required frontmatter (name: matching filename + description: + EXPLICIT tools:). Omitting `tools:` inherits ~400 deferred tool names (KB § PATTERNS/dispatch-engineer-tuning.md).")
     parser.add_argument("--check-agent-archetype-contract", action="store_true", help="Keeper: advisor agents (architect/security/compliance-reviewer) declare NO Edit/Write in tools: (read-only contract enforced at the tool layer). Executor agents (backend-engineer/frontend-engineer/devops-engineer/product-engineer) body references `product-engineer` protocol.")
     parser.add_argument("--refresh-keeper-cache", action="store_true", help="Refresh the local keeper-pattern cache (.claude/cache/keeper-patterns.sqlite) from compliance.py + tests. Mirrors the keepers so doc-authoring agents can lookup patterns BEFORE authoring (avoid gated rework). Pair --force to bypass the in-sync short-circuit. Auto-run by pre-commit on compliance.py change; lazy-rebuilt on query-time source_sha mismatch. KB § PATTERNS/keeper-pattern-cache.md.")
@@ -288,6 +289,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--check-agent-context-cache-freshness", action="store_true", help="Keeper: the agent-context cache must mirror each agent's bundle_sha = sha256(agent.md ∪ owned_kb files). Severity high. Pre-commit gate (auto-refresh) + standalone CLI check. Run --refresh-agent-context-cache to fix.")
     parser.add_argument("--refresh-auto-improvement-cache", action="store_true", help="Refresh the local auto-improvement cache (.claude/cache/auto-improvement.sqlite) from project-history/auto-improvement.ndjson. The scoped-auto-improvement system's mirror leg. Tech-leads / agents consult this cache BEFORE editing a doc/agent to surface relevant past observations. Auto-run by pre-commit on ndjson change. KB § PATTERNS/scoped-auto-improvement.md.")
     parser.add_argument("--auto-improvement-propose-resolve-when", action="store_true", help="One-off backfill: propose resolve_when for OPEN auto-improvement rows that have none (superseded_by / path_exists signals). Dry-run by default: prints counts + 10 samples. Add --apply to rewrite the ledger (tech-lead only). KB § PATTERNS/common/scoped-auto-improvement.md.")
+    parser.add_argument("--auto-improvement-sweep", action="store_true", help="Learning-lifecycle sweep of the auto-improvement ledger: expire unpromoted s1 groups below the confidence floor / past the age limit and revive recurred ones, by APPENDING learning-event rows with a reason (nothing deleted). Dry-run by default (prints counts); add --apply to append. MCP: noctus.dev.auto_improvement_sweep. KB § PATTERNS/common/methodology-codification-pipeline.md.")
     parser.add_argument("--auto-improvement-query", metavar="TARGET", help="Consult the auto-improvement cache for a target (path substring) — the consult-before-editing discipline. Returns most-recent-first list of surfaced drift/improvement observations relevant to that doc/agent.")
     parser.add_argument("--check-auto-improvement-cache-freshness", action="store_true", help="Keeper: the auto-improvement cache must mirror the ndjson ledger. Severity high. Pre-commit gate (auto-refresh) + standalone CLI check. Run --refresh-auto-improvement-cache to fix.")
     parser.add_argument("--check-codification-pipeline-health", action="store_true", help="Meta-keeper: verify the codification pipeline (s1→s2→s3→s4) is FLOWING. Surfaces warning when no s2/s3/s4 entries have landed within configured silence thresholds. Severity warning (advisory). KB § PATTERNS/common/scoped-auto-improvement.md.")
@@ -457,7 +459,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--refresh-migration-number-refs-baseline", action="store_true", help="Shrink-only refresh of the --check-migration-number-refs-in-tests baseline (first run records current offenders; later runs only lower counts / drop fixed files, never add).")
     parser.add_argument("--lower-mutation-invalidate-only-baseline", action="store_true", help="Re-derive mcp/noctusai/tests/mutation_invalidate_only_baseline.json DOWNWARD from the tree (min(baseline, current) per file; never raises). Run after migrating mutations to useCacheWriteMutation, and to resolve a baseline merge conflict between parallel slices. KB § PATTERNS/frontend/mutation-cache-writes.md.")
     parser.add_argument("--async-handlers-to-def", metavar="PRODUCT", help="libcst codemod: convert PRODUCT's awaitless `async def` route handlers to plain `def` (threadpooled, no event-loop blocking). DRY-RUN unless --apply. MCP: noctus.dev.async_handlers_to_def. KB § PATTERNS/backend/request-path-latency.md.")
-    parser.add_argument("--apply", action="store_true", help="With --async-handlers-to-def or --auto-improvement-propose-resolve-when: write the change (default is a dry-run plan).")
+    parser.add_argument("--apply", action="store_true", help="With --async-handlers-to-def, --auto-improvement-propose-resolve-when or --auto-improvement-sweep: write the change (default is a dry-run plan).")
     parser.add_argument("--check-async-handler-sync-db", action="store_true", help="Keeper (2026-10-21): an async def route handler that calls the SYNC supabase client directly (.execute() / .auth.* / .storage ops, not awaited) blocks the event loop for the whole round-trip, so concurrent requests serialize (orbity staircase 985/1524/2081 ms). RATCHET against mcp/noctusai/tests/async_handler_sync_db_baseline.json (per file; may only go down). Fix: plain `def` when the handler awaits nothing, else `await anyio.to_thread.run_sync(...)`. Escape: '# noc-allow: sync-in-async — why' on the async def line. Severity high. KB § PATTERNS/backend/request-path-latency.md.")
     parser.add_argument("--lower-async-handler-sync-db-baseline", action="store_true", help="Lower mcp/noctusai/tests/async_handler_sync_db_baseline.json to min(current, baseline) per file after converting handlers (never raises a count).")
     parser.add_argument("--check-signed-url-ttl", action="store_true", help="Keeper (2026-11-14, security S1): a signed-URL creation (StorageBackend.signed_url / create_signed_url, a `signed_url` def default, a *SIGNED_URL*TTL* constant) whose TTL resolves above 600 s without a `ttl_reason=`/`reason=` kwarg (kwarg name pending confirmation) or `# signed-url-ttl-ok: why`. RATCHET against mcp/noctusai/tests/signed_url_ttl_baseline.json. Severity high. KB § PATTERNS/security/url-hygiene.md.")
@@ -894,8 +896,8 @@ def main():
     parser = build_parser()
     args = parser.parse_args()
     # `--apply` is shared by several mode flags; alone it would silently do nothing.
-    if args.apply and not (args.async_handlers_to_def or args.auto_improvement_propose_resolve_when):
-        parser.error("--apply needs a mode flag: --async-handlers-to-def or --auto-improvement-propose-resolve-when")
+    if args.apply and not (args.async_handlers_to_def or args.auto_improvement_propose_resolve_when or args.auto_improvement_sweep):
+        parser.error("--apply needs a mode flag: --async-handlers-to-def, --auto-improvement-propose-resolve-when or --auto-improvement-sweep")
     # Harness mod fast path: runs on every Claude turn (<400 ms budget), so it
     # returns BEFORE the env bootstrap + banner + worktree rebind below. It needs
     # none of them (refs-only git + local caches; --hs-cwd carries the tree).
@@ -1216,6 +1218,16 @@ def main():
         for p_ in res["proposals"][:10]:
             print(f"    {p_['target']}  ->  {p_['resolve_when']}  (ts={p_['ts']})")
         sys.exit(0)
+    elif args.auto_improvement_sweep:
+        from tools.noctus.dev import auto_improvement as ai
+        res = ai.sweep_learnings(confirm=args.apply)
+        mode = "DRY-RUN" if res["dry_run"] else "APPLIED"
+        print(f"  {GREEN}{mode}: expired={res['expired']} {res['expired_by_reason']} revived={res['revived']} "
+              f"decayed={res['decayed']} live={res['live']} exempt={res['exempt']} "
+              f"already_expired={res['already_expired']}{RESET}")
+        for w in res["would_expire"][:5]:
+            print(f"    {w['target']}  conf={w['confidence']}  last_confirmed={w['last_confirmed']}  ({w['reason']})")
+        sys.exit(0 if res["ok"] else 1)
     elif args.auto_improvement_query:
         from tools.noctus.dev import auto_improvement as ai
         rows = ai.query(target=args.auto_improvement_query, open_only=True, limit=50)
@@ -3586,6 +3598,17 @@ def main():
         for i in issues:
             print(f"    {YELLOW}[{i['severity']}]{RESET} {i.get('file','?')} — {i['issue'][:120]}")
         # severity=warning only — advisory, never blocks commits.
+        sys.exit(0)
+
+    elif args.check_skill_listing_budget:
+        from tools.noctus.dev.compliance import check_skill_listing_budget
+        issues = check_skill_listing_budget()
+        if not issues:
+            print(f"  {GREEN}✓ skill_listing_budget clean.{RESET}"); sys.exit(0)
+        print(f"  {YELLOW}⚠ {len(issues)} skill_listing_budget finding(s) (advisory):{RESET}")
+        for i in issues:
+            print(f"    {YELLOW}[{i['severity']}]{RESET} {i['file']} — {i['issue']}")
+        # severity=warning (shadow) — advisory, never blocks commits.
         sys.exit(0)
 
     elif args.check_skill_format or args.check_agent_format or args.check_agent_archetype_contract or args.check_agent_names_resolve:

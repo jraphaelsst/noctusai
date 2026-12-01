@@ -6,6 +6,7 @@ organ_version: "1.3"
 validation_status: emerging
 
 known_facts:
+  - "2026-11-30: `ChatThreadPanel` exported (additive) -- the thread half alone (header + messages + load-more + composer) for single-conversation surfaces (social-wiring floating WhatsApp window). Adapter = ChatWindowAdapter minus useThreads/useRenameThread; `onBack` optional (no back button without it). ChatWindow itself unchanged."
   - "Canonical 2-pane chat organ: thread list (sidebar) + thread panel + composer. Provider-agnostic by construction — every data path arrives through an injected `adapter` bag of hooks, so the file itself never changes when a new provider is added."
   - "Adapter contract (ChatWindowAdapter): useThreads(scopeId) / useMessages(scopeId, threadId) / useSend(scopeId, threadId) / optional useAutoReply(scopeId), useReadState(scopeId), useLoadMore(scopeId, threadId), useApprovalAction(scopeId). Domain types ChatThread + ChatMessage. `useSend` MUST throw on failure — never fake success."
   - "Renders loading / empty / error / success in BOTH panes independently. Self-contained: no shadcn dependency, own relative-time formatter (pt-BR, never emits 'Invalid Date'), unread badge caps at '99+'."

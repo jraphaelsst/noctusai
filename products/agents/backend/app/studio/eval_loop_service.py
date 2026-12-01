@@ -462,7 +462,8 @@ class EvalLoopService:
         self._avisar_dono_whatsapp(rec, kind, dedup, metadata)
 
     def _avisar_dono_whatsapp(self, rec: LoopRecord, kind: str, dedup: str, metadata: dict[str, Any]) -> None:
-        """The owner's WhatsApp notice, from NoctusAI's own line (seed ``notify_owner``; catalog kinds ``eval_loop_parada`` /
+        """The owner's notice (seed ``notify_owner``; internal kinds => e-mail only from the platform no-reply sender, never
+        WhatsApp -- owner rule 2026-11-30; the method name is historical; catalog kinds ``eval_loop_parada`` /
         ``eval_loop_checkpoint`` declared in ``app/notification_kinds.py``; scripted texts in ``app/studio/eval_loop_whatsapp.py``).
 
         Once per transition: ``fechar_por_run`` only reaches here after its conditional round-close write succeeded, so a retried

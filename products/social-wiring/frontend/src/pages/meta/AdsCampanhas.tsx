@@ -32,8 +32,10 @@ import {
   useAdsAccount,
   useAdsCampaigns,
   useAdsChildren,
+  ADS_STATUS_ROTULO,
   type AdsCampaign,
   type AdsObject,
+  type AdsStatusFiltro,
 } from "@/hooks/useMetaAds";
 import { AdsError, AdsLoading, AdsNotConfigured, statusVariant } from "./adsShared";
 import { AdDetalheModal } from "./AdDetalheModal";
@@ -55,9 +57,11 @@ function cpl(c: AdsCampaign): string {
 function ChildRows({
   campaignId,
   currency,
+  adStatus,
 }: {
   campaignId: string;
   currency: string;
+  adStatus: AdsStatusFiltro;
 }) {
   const adsetsQ = useAdsChildren(campaignId, "adset");
   const loading = adsetsQ.isPending && !adsetsQ.data;
@@ -95,7 +99,8 @@ function ChildRows({
     <>
       {adsets.map((a) => (
         <AdsetRow key={a.object_id} adsetId={a.object_id} name={a.name}
-          status={a.effective_status} budget={a.daily_budget_cents} currency={currency} />
+          status={a.effective_status} budget={a.daily_budget_cents} currency={currency}
+          adStatus={adStatus} />
       ))}
     </>
   );
@@ -107,16 +112,20 @@ function AdsetRow({
   status,
   budget,
   currency,
+  adStatus,
 }: {
   adsetId: string;
   name: string | null;
   status: string | null;
   budget: number | null;
   currency: string;
+  adStatus: AdsStatusFiltro;
 }) {
   const [open, setOpen] = useState(false);
   const [selectedAd, setSelectedAd] = useState<AdsObject | null>(null);
-  const adsQ = useAdsChildren(open ? adsetId : null, "ad");
+  // The ad-level filter is applied SERVER-SIDE on each ad's own status:
+  // an "Ativa" campaign no longer lists its paused ads.
+  const adsQ = useAdsChildren(open ? adsetId : null, "ad", adStatus);
   const sv = statusVariant(status);
   const ads = adsQ.data?.data ?? [];
   return (
@@ -142,6 +151,17 @@ function AdsetRow({
       {open && (adsQ.isPending || adsQ.isFetching) && (
         <tr><td colSpan={6} className="py-2 pl-16 text-sm text-muted-foreground">
           <Loader2 className="inline h-3.5 w-3.5 animate-spin" /> Carregando anúncios…
+        </td></tr>
+      )}
+      {open && adsQ.isError && !adsQ.data && (
+        <tr><td colSpan={6} className="py-2 pl-16 text-sm text-destructive">
+          Não foi possível carregar os anúncios deste conjunto.{" "}
+          <button type="button" className="underline" onClick={() => adsQ.refetch()}>Tentar novamente</button>
+        </td></tr>
+      )}
+      {open && !adsQ.isPending && !adsQ.isError && !ads.length && (
+        <tr><td colSpan={6} className="py-2 pl-16 text-sm text-muted-foreground">
+          Nenhum anúncio {adStatus === "todos" ? "" : `com status "${ADS_STATUS_ROTULO[adStatus]}"`} neste conjunto.
         </td></tr>
       )}
       {open && ads.map((ad) => {
@@ -182,7 +202,15 @@ function AdsetRow({
   );
 }
 
-function CampaignRow({ c, currency }: { c: AdsCampaign; currency: string }) {
+function CampaignRow({
+  c,
+  currency,
+  adStatus,
+}: {
+  c: AdsCampaign;
+  currency: string;
+  adStatus: AdsStatusFiltro;
+}) {
   const [open, setOpen] = useState(false);
   const sv = statusVariant(c.effective_status);
   return (
@@ -202,7 +230,7 @@ function CampaignRow({ c, currency }: { c: AdsCampaign; currency: string }) {
         <td className="px-4 py-3 text-sm tabular-nums">{c.latest?.leads != null ? formatNumber(c.latest.leads) : "—"}</td>
         <td className="px-4 py-3 text-sm tabular-nums">{cpl(c)}</td>
       </tr>
-      {open && <ChildRows campaignId={c.object_id} currency={currency} />}
+      {open && <ChildRows campaignId={c.object_id} currency={currency} adStatus={adStatus} />}
     </>
   );
 }
@@ -211,6 +239,7 @@ export default function AdsCampanhas() {
   const accountQ = useAdsAccount();
   const [status, setStatus] = useState<string>("all");
   const [objective, setObjective] = useState<string>("all");
+  const [adStatus, setAdStatus] = useState<AdsStatusFiltro>("todos");
   const campaignsQ = useAdsCampaigns(
     status === "all" ? undefined : status,
     objective === "all" ? undefined : objective,
@@ -232,11 +261,23 @@ export default function AdsCampanhas() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <Select value={status} onValueChange={setStatus}>
-          <SelectTrigger className="w-[160px]"><SelectValue placeholder="Status" /></SelectTrigger>
+          <SelectTrigger className="w-[200px]" aria-label="Status da campanha"><SelectValue placeholder="Campanha" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Todos os status</SelectItem>
-            <SelectItem value="ACTIVE">Ativas</SelectItem>
-            <SelectItem value="PAUSED">Pausadas</SelectItem>
+            <SelectItem value="all">Campanha: todas</SelectItem>
+            <SelectItem value="ACTIVE">Campanha: ativas</SelectItem>
+            <SelectItem value="PAUSED">Campanha: pausadas</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={adStatus} onValueChange={(v) => setAdStatus(v as AdsStatusFiltro)}>
+          <SelectTrigger className="w-[200px]" aria-label="Status do anúncio" data-testid="filtro-status-anuncio">
+            <SelectValue placeholder="Anúncio" />
+          </SelectTrigger>
+          <SelectContent>
+            {(["todos", "ativo", "pausado", "em_analise", "com_problema", "encerrado"] as AdsStatusFiltro[]).map((s) => (
+              <SelectItem key={s} value={s}>
+                {`Anúncio: ${ADS_STATUS_ROTULO[s].toLowerCase()}`}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <Select value={objective} onValueChange={setObjective}>
@@ -279,7 +320,9 @@ export default function AdsCampanhas() {
                   </tr>
                 </thead>
                 <tbody>
-                  {campaigns.map((c) => <CampaignRow key={c.object_id} c={c} currency={currency} />)}
+                  {campaigns.map((c) => (
+                    <CampaignRow key={c.object_id} c={c} currency={currency} adStatus={adStatus} />
+                  ))}
                 </tbody>
               </table>
             </div>

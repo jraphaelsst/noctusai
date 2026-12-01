@@ -708,3 +708,7 @@ Authored 2026-11-19 (criação pipeline S9). Creates `cs_chat_proposta_publicaco
 ## 373 — cs_direcao_producao — NOT APPLIED (owner-gated)
 
 Authored 2026-11-27 (project diretor-edicao-reels: approval of headline AND roteiro starts the Diretor de Edição's production). Widens `cs_posts.criacao_rota` with `reel_dirigido` and `cs_post_eventos.tipo` with `direcao_solicitada` / `direcao_recusada` (364's list kept), adds the partial UNIQUE index `cs_post_eventos_direcao_solicitada_uq` and the service-role-only definer RPC `cs_direcao_evento` (the idempotent writer of the two events). Additive and backward compatible (an N-1 image ignores it); **apply BEFORE the image that calls the trigger**, only through `predeploy_check` → `migrate_product`, and not before the owner opens the window (the trigger is also off by default: `direcao_gatilho_ativo`). Requires 362, 364. Forward-only, idempotent.
+
+## 375 — whatsapp_chat_titulos_pelo_nome — NOT APPLIED
+
+Authored 2026-11-28. Data-only, idempotent backfill of `whatsapp_chats.title` for 1:1 chats whose title is still a placeholder (NULL, the JID, bare digits): the person's name (julia_contatos / linked contacts), else `+phone`; an @lid chat nothing can resolve gets NULL (the API shows "Contato sem número", never LID digits). Real names and groups untouched. Apply with the image (code already hides ids on read).

@@ -1,8 +1,10 @@
 ---
 name: noc-new-product
-description: Use when creating a product — triggers "create a new noc product", "scaffold a product", "new noc product", "add a product", "new e-commerce / store / ERP for <market>", "a product for <client>", "build the <market> version of the seed", "new product inside the store" — seed-first by construction; never hand-author the shape. Routes plain products, market products from a vertical seed, client onboarding, client extension packs and products-inside-products.
+description: Use when creating a product — "create a new noc product", "scaffold a product", "add a product", "a product for <client>". Seed-first; never hand-author.
 version: 2.2.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when creating a product — triggers "create a new noc product", "scaffold a product", "new noc product", "add a product", "new e-commerce / store / ERP for <market>", "a product for <client>", "build the <market> version of the seed", "new product inside the store" — seed-first by construction; never hand-author the shape. Routes plain products, market products from a vertical seed, client onboarding, client extension packs and products-inside-products.
 
 # noc-new-product — seed-first, layer-aware
 

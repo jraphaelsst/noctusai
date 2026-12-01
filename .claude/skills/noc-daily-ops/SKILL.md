@@ -1,8 +1,10 @@
 ---
 name: noc-daily-ops
-description: Use for the owner's daily operating routine — triggers "bom dia", "good morning", "daily brief", "what needs my attention", "how is the platform", "status do dia", "anything broken?", "morning routine", "weekly ops review". Turns watchdog, jobs, cost, deploy drift, reminders and debt into a ≤3-item today list; performs only pre-approved L3 actions.
+description: Use for the owner's daily routine — "bom dia", "good morning", "daily brief", "what needs my attention", "anything broken?". Yields a 3-item today list.
 version: 1.1.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use for the owner's daily operating routine — triggers "bom dia", "good morning", "daily brief", "what needs my attention", "how is the platform", "status do dia", "anything broken?", "morning routine", "weekly ops review". Turns watchdog, jobs, cost, deploy drift, reminders and debt into a ≤3-item today list; performs only pre-approved L3 actions.
 
 # noc-daily-ops — the morning routine, mechanical first
 

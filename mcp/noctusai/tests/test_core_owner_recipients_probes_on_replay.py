@@ -18,7 +18,8 @@ from tools.noctus.dev import verify_db_guards as vdg
 
 _SENT = re.compile(r"NOC_PROBE:(\w+):")
 _MIG = "118_notification_owner_recipients.sql"
-_PROBES = [p for p in vdg.DEFAULT_REGISTRY if _MIG in p.migrations]
+# 118-owned probes only: later migrations (125) list 118 as a prerequisite and are proven by their own test.
+_PROBES = [p for p in vdg.DEFAULT_REGISTRY if p.migrations == (_MIG,)]
 _EXPECTED_IDS = {
     "notification_owner_recipient_events.update_refused",
     "notification_owner_recipient_events.delete_refused",

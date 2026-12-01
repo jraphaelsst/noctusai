@@ -1,8 +1,10 @@
 ---
 name: edicao-video-inserts-e-broll
-description: Use to add images, cards, b-roll or motion inserts synced to what is said — triggers "coloca b-roll", "insere imagem quando eu falo", "cartão com o dado", "mostra o imóvel enquanto eu descrevo", "animação explicativa", "inserções", "cobrir o corte", "punch-in", "zoom". Plans inserts against transcript spans, checks rights and provenance per asset, composes with ffmpeg overlays or stacked layouts, and asks before any third-party material or paid generation. Part of the Diretor de Edição set.
+description: Use to add images, cards or b-roll synced to speech — "coloca b-roll", "insere imagem quando eu falo", "cartão com o dado", "inserções", "punch-in".
 version: 0.1.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use to add images, cards, b-roll or motion inserts synced to what is said — triggers "coloca b-roll", "insere imagem quando eu falo", "cartão com o dado", "mostra o imóvel enquanto eu descrevo", "animação explicativa", "inserções", "cobrir o corte", "punch-in", "zoom". Plans inserts against transcript spans, checks rights and provenance per asset, composes with ffmpeg overlays or stacked layouts, and asks before any third-party material or paid generation. Part of the Diretor de Edição set.
 
 # edicao-video-inserts-e-broll — every insert answers a sentence
 

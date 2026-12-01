@@ -1,5 +1,5 @@
 ---
-description: Show kb + code recurrence baselines and current diff vs. latest ratification. Surfaces what's NEW since last review.
+description: Show kb + code recurrence baselines and the current diff vs the latest ratification.
 ---
 
 # /baselines — ratified-canonical layer overview

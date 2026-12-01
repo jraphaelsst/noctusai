@@ -57,6 +57,7 @@ FORA_DO_PORTAO: dict[tuple[str, str], str] = {
     ("services/julia_disparos_service.py", "_enviar_um"): "operator-initiated disparo / owner request (POST endpoints), Cloud-only, opt-out + caps",
     ("services/julia_visitas_service.py", "avisar_lead"): "operator confirms / reschedules / cancels a visit in the UI",
     ("routers/whatsapp_connections_router.py", "send_message"): "operator types a message in Conversas (POST endpoint)",
+    ("modules/whatsapp_chat/service.py", "enviar"): "operator types a message in the WhatsApp chat window (POST /api/whatsapp-chat/enviar); opt-out refused, a send on Julia's line pauses Julia (takeover)",
     # the platform WEB chat's code-first router (its replies go to the web request's collector, never WhatsApp: the One Chat WhatsApp operator
     # bot is retired, 2026-11-04). (S6 moves the web chat off the WhatsApp intake class.)
     ("services/conversation_module.py", "route_inbound"): "platform web chat router (not a WhatsApp send path any more)",
@@ -194,7 +195,8 @@ def test_the_scan_sees_the_gated_senders():
         ("services/julia_lead_turn_service.py", "_deliver"),
         ("services/julia_reengajamento_service.py", "_enviar_template"),
         ("services/julia_disparos_service.py", "primeiro_contato_meta"),
-        ("services/julia_avaliacoes_service.py", "enviador_padrao.enviar"),
+        ("services/julia_avaliacoes_service.py", "enviador_padrao.enviar.enviar_um"),  # paced: each block is its own send
+        ("services/julia_portal_primeiro_contato_service.py", "iniciar.enviar_bloco"),
         # julia-v3: the staff report / alert (flow `interno`) is a send too -- gated, and NOT exempt from the gate
         ("services/julia_relatorio_service.py", "InternoSender.send_reply"),
         ("services/julia_relatorio_service.py", "_enviar_texto"),

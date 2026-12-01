@@ -477,6 +477,81 @@ class TestSessionStatus:
         assert published.payload == {"status": "WORKING", "session": "default"}
 
 
+class TestLineDownAlert:
+    """A dropped line is never silent: one `linha_desconectada` event + one in-app alert per drop (not per WAHA retry)."""
+
+    def _post(self, tc, status):
+        return tc.post(f"/api/whatsapp/webhook/{_WEBHOOK_TOKEN}", json=_session_status_payload(status))
+
+    def _seed(self, db, mock_sb, *, julia: bool, alvo: str | None = None):
+        _seed_connection(db)
+        row = db.schema("social_wiring").table("whatsapp_connections").select("*").execute().data[0]
+        row["agente_leads_ativo"] = julia
+        row["agente_handoff_notificar_user_id"] = alvo
+        db.schema("social_wiring").set_table_data("whatsapp_connections", [row])
+
+    def _alertas(self, mock_sb):
+        return [r for r in (mock_sb.table("notifications").select("*").execute().data or []) if (r.get("metadata") or {}).get("tipo") == "julia_linha_desconectada"]
+
+    def _eventos(self, db, tipo):
+        return [r for r in (db.schema("social_wiring").table("julia_eventos").select("*").execute().data or []) if r.get("tipo") == tipo]
+
+    def test_failed_alerts_once_even_when_waha_repeats_it(self, client):
+        tc, mock_sb, db = client
+        self._seed(db, mock_sb, julia=False)
+        for _ in range(3):
+            assert self._post(tc, "FAILED").status_code == 200
+        alertas = self._alertas(mock_sb)
+        assert len(alertas) == 1
+        assert str(alertas[0]["user_id"]) == _USER_ID  # no hand-off target -> the line owner
+        assert "Recuperar conexão" in alertas[0]["message"]
+        assert "Julia não está respondendo" not in alertas[0]["message"]
+        ev = self._eventos(db, "linha_desconectada")
+        assert len(ev) == 1 and ev[0]["payload"]["status"] == "FAILED" and ev[0]["payload"]["julia_ativa"] is False
+
+    def test_julia_on_says_leads_are_not_answered_and_goes_to_the_handoff_target(self, client):
+        # Called through the service seam: a Julia-on line is a signed-webhook line (per-line HMAC), a different route concern.
+        from types import SimpleNamespace
+
+        from app.services import julia_notificacoes_service as notificacoes
+
+        _tc, mock_sb, db = client
+        alvo = uuid4()
+        conn = SimpleNamespace(id=uuid4(), org_id=uuid4(), user_id=uuid4(), agente_leads_ativo=True, agente_handoff_notificar_user_id=alvo)
+        assert notificacoes.avisar_linha_desconectada(db.schema("social_wiring"), mock_sb, conn, "FAILED") == 1
+        (alerta,) = self._alertas(mock_sb)
+        assert str(alerta["user_id"]) == str(alvo)
+        assert "Julia não está respondendo os leads" in alerta["message"]
+        (ev,) = self._eventos(db, "linha_desconectada")
+        assert ev["payload"]["julia_ativa"] is True
+
+    def test_a_new_drop_after_working_alerts_again_and_records_the_reconnect(self, client):
+        tc, mock_sb, db = client
+        self._seed(db, mock_sb, julia=False)
+        self._post(tc, "FAILED")
+        self._post(tc, "WORKING")
+        self._post(tc, "FAILED")
+        assert len(self._alertas(mock_sb)) == 2
+        assert len(self._eventos(db, "linha_reconectada")) == 1
+
+    def test_stopped_alerts_only_right_after_working(self, client):
+        tc, mock_sb, db = client
+        self._seed(db, mock_sb, julia=False)
+        self._post(tc, "STOPPED")
+        assert self._alertas(mock_sb) == []
+        self._post(tc, "WORKING")
+        self._post(tc, "STOPPED")
+        assert len(self._alertas(mock_sb)) == 1
+
+    def test_healthy_statuses_never_alert(self, client):
+        tc, mock_sb, db = client
+        self._seed(db, mock_sb, julia=False)
+        for st in ("STARTING", "SCAN_QR_CODE", "WORKING"):
+            self._post(tc, st)
+        assert self._alertas(mock_sb) == []
+        assert self._eventos(db, "linha_desconectada") == []
+
+
 # ── message.ack ──────────────────────────────────────────────────────────
 
 class TestMessageAck:

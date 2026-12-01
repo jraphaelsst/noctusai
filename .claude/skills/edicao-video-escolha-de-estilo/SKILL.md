@@ -1,8 +1,10 @@
 ---
 name: edicao-video-escolha-de-estilo
-description: Use to pick a visual style/preset for an edit with at most two questions — triggers "qual estilo usar", "que formato combina", "me sugere um estilo", "quero algo mais dinâmico", "escolher preset", "estilo para imóvel", "tour do imóvel", "antes e depois". Maps material type and goal to one preset (max two options), explains the choice in one or two sentences, and pre-fills the roteiro skeleton; reads preset `quando_usar` and `frases_gatilho` from data. Part of the Diretor de Edição set.
+description: Use to pick a visual style/preset for an edit — "qual estilo usar", "me sugere um estilo", "escolher preset", "tour do imóvel", "antes e depois".
 version: 0.1.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use to pick a visual style/preset for an edit with at most two questions — triggers "qual estilo usar", "que formato combina", "me sugere um estilo", "quero algo mais dinâmico", "escolher preset", "estilo para imóvel", "tour do imóvel", "antes e depois". Maps material type and goal to one preset (max two options), explains the choice in one or two sentences, and pre-fills the roteiro skeleton; reads preset `quando_usar` and `frases_gatilho` from data. Part of the Diretor de Edição set.
 
 # edicao-video-escolha-de-estilo — two questions, one answer
 

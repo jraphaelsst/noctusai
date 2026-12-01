@@ -44,7 +44,7 @@ from typing import Any, Optional
 from urllib.parse import urljoin
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from noctusai_lib.integrations.gmail import GMAIL_READONLY_SCOPE, GMAIL_SEND_SCOPE
 from noctusai_lib.integrations.meta._meta_api import (
@@ -58,7 +58,7 @@ from noctusai_lib.integrations.meta.instagram_login_adapter import (
     InstagramLoginOAuthAdapter,
 )
 from noctusai_lib.integrations.youtube import make_youtube_client
-from noctusai_lib.security.oauth import GoogleProvider
+from noctusai_lib.security.oauth import GoogleProvider, OAuthStateStore
 from pydantic import BaseModel, Field
 
 from app.config import settings
@@ -70,7 +70,13 @@ from app.dependencies import (
     get_user_client,
 )
 from app.config import SocialWiringSettings
-from app.routers._oauth_state import sign_oauth_state, verify_oauth_state_full
+from app.routers._oauth_state import (
+    bind_browser,
+    binding_from,
+    consume_state,
+    get_oauth_state_store,
+    issue_oauth_state,
+)
 from app.services.app_config_store import resolve_instagram_app_creds, resolve_meta_app_creds
 from app.services.credential_vault import (
     CredentialStoreError,
@@ -591,19 +597,19 @@ def get_drive_pkce_redis():
     response_model=YouTubeOAuthStartOut,
 )
 def youtube_oauth_start(
+    response: Response,
     body: YouTubeOAuthStartIn = YouTubeOAuthStartIn(),
     auth: tuple = Depends(get_current_user_org),
+    states: OAuthStateStore = Depends(get_oauth_state_store),
     cfg: SocialWiringSettings = Depends(get_settings),
     provider=Depends(get_yt_oauth_provider),
     redis_client=Depends(get_yt_pkce_redis),
 ) -> YouTubeOAuthStartOut:
     """Build a YouTube OAuth consent URL for the multi-account flow.
 
-    State token: ``{org_id}:{nonce}:{marca_id_or_empty}`` — org-scoped CSRF
-    token (extended by migration 017 to carry an optional cliente id through the
-    redirect round-trip).  Backward-compatible: callers that send no body get
-    the old two-part ``{org_id}:{nonce}`` behavior (empty third segment = no
-    link).  PKCE verifier persisted in Redis (10-min TTL, single-use).
+    State: browser-bound single-use state (seed ``OAuthStateStore`` via
+    :mod:`app.routers._oauth_state`; the marca travels server-side); no body = no marca link.
+    PKCE verifier persisted in Redis (10-min TTL, single-use).
     """
     import asyncio
 
@@ -616,7 +622,7 @@ def youtube_oauth_start(
             ),
         )
 
-    _, _token, raw_org = auth
+    user, _token, raw_org = auth
     org_id = coerce_org_uuid(raw_org)
 
     # Migration 017 — validate marca_id belongs to the org before encoding.
@@ -637,10 +643,14 @@ def youtube_oauth_start(
 
     from app.modules.youtube.services.youtube import YOUTUBE_SCOPES
 
-    # State format: {org_id}:{nonce}:{client_id_or_empty}
-    # Neither org_id (UUID) nor token_urlsafe() output ever contain ":" so the
-    # three-part split in the callback is unambiguous.
-    state = sign_oauth_state(org_id, marca_id_str)
+    # Browser-bound single-use state (seed OAuthStateStore): the marca travels server-side, the nonce in this
+    # browser's HttpOnly cookie; the callback refuses any other browser (login-CSRF / account linking).
+    issued = issue_oauth_state(
+        states, provider="youtube", org_id=org_id, user_id=str(user.id),
+        redirect_uri=redirect_uri, marca_id=marca_id_str,
+    )
+    bind_browser(response, "youtube", issued)
+    state = issued.state
     # Seed OAuthProvider methods are async; this endpoint is sync (AnyIO worker
     # thread), so bridge via asyncio.run — the same pattern the callback uses
     # for the YouTube client. `provider` (real GoogleProvider or an injected
@@ -666,11 +676,13 @@ def youtube_oauth_start(
 
 @router.get("/accounts/youtube/oauth/callback")
 def youtube_oauth_callback(
+    request: Request,
     code: Optional[str] = Query(default=None),
     state: Optional[str] = Query(default=None),
     error: Optional[str] = Query(default=None),
     cfg: SocialWiringSettings = Depends(get_settings),
     svc: IntegrationAccountService = Depends(get_account_service),
+    states: OAuthStateStore = Depends(get_oauth_state_store),
     provider=Depends(get_yt_oauth_provider),
     redis_client=Depends(get_yt_pkce_redis),
     yt_client_factory=Depends(get_yt_client_factory),
@@ -695,11 +707,11 @@ def youtube_oauth_callback(
             detail="OAuth callback missing code or state.",
         )
 
-    # State format: {org_id}:{nonce}:{client_id_or_empty} (migration 017 extended)
-    # Older two-part states "{org_id}:{nonce}" have no third segment → client_id_part = "".
-    # Split on the FIRST ":" then the LAST ":" to handle both two-part and three-part forms.
-    # Verify-then-use: the org (and marca) come ONLY from a state WE signed at oauth/start (login-CSRF guard).
-    org_id, marca_id_part = verify_oauth_state_full(state)
+    # Verify-then-use: the org (and marca) come ONLY from a state WE issued at oauth/start TO THIS BROWSER,
+    # consumed once (login-CSRF / account-linking guard).
+    org_id, marca_id_part = consume_state(
+        states, state, provider="youtube", binding=binding_from(request, "youtube"),
+    )
 
     # Parse marca_id from state (may be empty when caller sent no marca_id).
     _callback_marca_id: Optional[UUID] = None
@@ -1028,17 +1040,19 @@ def _build_ia_meta_redirect_uri(cfg: SocialWiringSettings) -> str:
     response_model=OAuthStartOut,
 )
 def meta_oauth_start(
+    response: Response,
     body: OAuthStartIn = OAuthStartIn(),
     auth: tuple = Depends(get_current_user_org),
+    states: OAuthStateStore = Depends(get_oauth_state_store),
     cfg: SocialWiringSettings = Depends(get_settings),
 ) -> OAuthStartOut:
     """Build a Facebook consent URL for the multi-account per-client Meta
     connection flow.
 
-    Mirrors ``youtube_oauth_start``: 3-part state
-    ``{org_id}:{nonce}:{marca_id_or_empty}``; ``marca_id`` is validated
-    against the calling org BEFORE it's encoded into the redirect
-    round-trip (never trust an unvalidated FK). App ID/secret resolve
+    Mirrors ``youtube_oauth_start``: browser-bound single-use state (seed ``OAuthStateStore`` via
+    :mod:`app.routers._oauth_state`; the marca travels server-side);
+    ``marca_id`` is validated against the calling org BEFORE it is bound to
+    the state (never trust an unvalidated FK). App ID/secret resolve
     DB-first (Settings-writable) with env fallback via
     ``resolve_meta_app_creds`` — a 503 config-gap when neither is set,
     same shape the retired org-level Meta OAuth-start endpoint used.
@@ -1053,7 +1067,7 @@ def meta_oauth_start(
             ),
         )
 
-    _, _token, raw_org = auth
+    user, _token, raw_org = auth
     org_id = coerce_org_uuid(raw_org)
 
     # Migration 017-style client-link validation (mirrors youtube_oauth_start).
@@ -1071,7 +1085,14 @@ def meta_oauth_start(
     redirect_uri = _build_ia_meta_redirect_uri(cfg)
     # Neither org_id (UUID) nor token_urlsafe() output ever contain ":" so the
     # three-part split in the callback is unambiguous (mirrors YouTube's state).
-    state = sign_oauth_state(org_id, marca_id_str)
+    # Browser-bound single-use state (seed OAuthStateStore): the marca travels server-side, the nonce in this
+    # browser's HttpOnly cookie; the callback refuses any other browser (login-CSRF / account linking).
+    issued = issue_oauth_state(
+        states, provider="meta", org_id=org_id, user_id=str(user.id),
+        redirect_uri=redirect_uri, marca_id=marca_id_str,
+    )
+    bind_browser(response, "meta", issued)
+    state = issued.state
 
     from urllib.parse import urlencode
 
@@ -1094,12 +1115,14 @@ def meta_oauth_start(
 
 @router.get("/accounts/meta/oauth/callback")
 def meta_oauth_callback(
+    request: Request,
     code: Optional[str] = Query(default=None),
     state: Optional[str] = Query(default=None),
     error: Optional[str] = Query(default=None),
     error_description: Optional[str] = Query(default=None),
     cfg: SocialWiringSettings = Depends(get_settings),
     svc: IntegrationAccountService = Depends(get_account_service),
+    states: OAuthStateStore = Depends(get_oauth_state_store),
     code_exchange=Depends(get_meta_code_exchange),
     long_lived_exchange=Depends(get_meta_long_lived_exchange),
     adapter_factory=Depends(get_meta_oauth_adapter_factory),
@@ -1132,9 +1155,11 @@ def meta_oauth_callback(
             detail="OAuth callback missing code or state.",
         )
 
-    # State format: {org_id}:{nonce}:{client_id_or_empty} (mirrors YouTube's).
-    # Verify-then-use: the org (and marca) come ONLY from a state WE signed at oauth/start (login-CSRF guard).
-    org_id, marca_id_part = verify_oauth_state_full(state)
+    # Verify-then-use: the org (and marca) come ONLY from a state WE issued at oauth/start TO THIS BROWSER,
+    # consumed once (login-CSRF / account-linking guard).
+    org_id, marca_id_part = consume_state(
+        states, state, provider="meta", binding=binding_from(request, "meta"),
+    )
 
     _callback_marca_id: Optional[UUID] = None
     if marca_id_part:
@@ -1396,16 +1421,17 @@ def _build_ia_instagram_redirect_uri(cfg: SocialWiringSettings) -> str:
     response_model=OAuthStartOut,
 )
 def instagram_oauth_start(
+    response: Response,
     body: OAuthStartIn = OAuthStartIn(),
     auth: tuple = Depends(get_current_user_org),
+    states: OAuthStateStore = Depends(get_oauth_state_store),
     cfg: SocialWiringSettings = Depends(get_settings),
 ) -> OAuthStartOut:
     """Build an Instagram Business Login consent URL.
 
-    Mirrors ``meta_oauth_start``: 3-part state
-    ``{org_id}:{nonce}:{marca_id_or_empty}``; ``marca_id`` is validated
-    against the calling org BEFORE it's encoded into the redirect
-    round-trip. App ID/secret resolve DB-first (Settings-writable) with
+    Mirrors ``meta_oauth_start``: browser-bound single-use state (seed ``OAuthStateStore`` via
+    :mod:`app.routers._oauth_state`; the marca travels server-side);
+    ``marca_id`` is validated against the calling org BEFORE it is bound. App ID/secret resolve DB-first (Settings-writable) with
     env fallback via ``resolve_instagram_app_creds`` — a 503 config-gap
     when neither is set.
     """
@@ -1419,7 +1445,7 @@ def instagram_oauth_start(
             ),
         )
 
-    _, _token, raw_org = auth
+    user, _token, raw_org = auth
     org_id = coerce_org_uuid(raw_org)
 
     marca_id_str = ""
@@ -1434,7 +1460,14 @@ def instagram_oauth_start(
         marca_id_str = str(body.marca_id)
 
     redirect_uri = _build_ia_instagram_redirect_uri(cfg)
-    state = sign_oauth_state(org_id, marca_id_str)
+    # Browser-bound single-use state (seed OAuthStateStore): the marca travels server-side, the nonce in this
+    # browser's HttpOnly cookie; the callback refuses any other browser (login-CSRF / account linking).
+    issued = issue_oauth_state(
+        states, provider="instagram", org_id=org_id, user_id=str(user.id),
+        redirect_uri=redirect_uri, marca_id=marca_id_str,
+    )
+    bind_browser(response, "instagram", issued)
+    state = issued.state
     auth_url = build_ig_authorize_url(
         app_id=app_id,
         redirect_uri=redirect_uri,
@@ -1446,12 +1479,14 @@ def instagram_oauth_start(
 
 @router.get("/accounts/instagram/oauth/callback")
 def instagram_oauth_callback(
+    request: Request,
     code: Optional[str] = Query(default=None),
     state: Optional[str] = Query(default=None),
     error: Optional[str] = Query(default=None),
     error_description: Optional[str] = Query(default=None),
     cfg: SocialWiringSettings = Depends(get_settings),
     svc: IntegrationAccountService = Depends(get_account_service),
+    states: OAuthStateStore = Depends(get_oauth_state_store),
     code_exchange=Depends(get_ig_code_exchange),
     long_lived_exchange=Depends(get_ig_long_lived_exchange),
     adapter_factory=Depends(get_instagram_oauth_adapter_factory),
@@ -1484,7 +1519,9 @@ def instagram_oauth_callback(
         )
 
     # Verify-then-use: the org (and marca) come ONLY from a state WE signed at oauth/start (login-CSRF guard).
-    org_id, marca_id_part = verify_oauth_state_full(state)
+    org_id, marca_id_part = consume_state(
+        states, state, provider="instagram", binding=binding_from(request, "instagram"),
+    )
 
     _callback_marca_id: Optional[UUID] = None
     if marca_id_part:
@@ -1789,15 +1826,18 @@ def instagram_manual_token(
     response_model=OAuthStartOut,
 )
 def gmail_oauth_start(
+    response: Response,
     body: OAuthStartIn = OAuthStartIn(),
     auth: tuple = Depends(get_current_user_org),
+    states: OAuthStateStore = Depends(get_oauth_state_store),
     cfg: SocialWiringSettings = Depends(get_settings),
     provider=Depends(get_gmail_oauth_provider),
     redis_client=Depends(get_gmail_pkce_redis),
 ) -> OAuthStartOut:
     """Build a Gmail OAuth consent URL for the multi-account IA flow.
 
-    State format: ``{org_id}:{nonce}:{marca_id_or_empty}`` (same as YouTube).
+    State: browser-bound single-use state (seed ``OAuthStateStore`` via
+    :mod:`app.routers._oauth_state`; the marca travels server-side) (same as YouTube).
     Scopes: ``gmail.send`` + ``gmail.readonly`` from the seed.
     """
     import asyncio
@@ -1811,7 +1851,7 @@ def gmail_oauth_start(
             ),
         )
 
-    _, _token, raw_org = auth
+    user, _token, raw_org = auth
     org_id = coerce_org_uuid(raw_org)
 
     marca_id_str = ""
@@ -1826,7 +1866,14 @@ def gmail_oauth_start(
         marca_id_str = str(body.marca_id)
 
     redirect_uri = _build_ia_google_redirect_uri(cfg, "gmail")
-    state = sign_oauth_state(org_id, marca_id_str)
+    # Browser-bound single-use state (seed OAuthStateStore): the marca travels server-side, the nonce in this
+    # browser's HttpOnly cookie; the callback refuses any other browser (login-CSRF / account linking).
+    issued = issue_oauth_state(
+        states, provider="gmail", org_id=org_id, user_id=str(user.id),
+        redirect_uri=redirect_uri, marca_id=marca_id_str,
+    )
+    bind_browser(response, "gmail", issued)
+    state = issued.state
     auth_result = asyncio.run(
         provider.authorization_url(
             state=state, scopes=_GMAIL_OAUTH_SCOPES, redirect_uri=redirect_uri
@@ -1848,11 +1895,13 @@ def gmail_oauth_start(
 
 @router.get("/accounts/gmail/oauth/callback")
 def gmail_oauth_callback(
+    request: Request,
     code: Optional[str] = Query(default=None),
     state: Optional[str] = Query(default=None),
     error: Optional[str] = Query(default=None),
     cfg: SocialWiringSettings = Depends(get_settings),
     svc: IntegrationAccountService = Depends(get_account_service),
+    states: OAuthStateStore = Depends(get_oauth_state_store),
     provider=Depends(get_gmail_oauth_provider),
     redis_client=Depends(get_gmail_pkce_redis),
 ):
@@ -1874,7 +1923,9 @@ def gmail_oauth_callback(
         )
 
     # Verify-then-use: the org (and marca) come ONLY from a state WE signed at oauth/start (login-CSRF guard).
-    org_id, marca_id_part = verify_oauth_state_full(state)
+    org_id, marca_id_part = consume_state(
+        states, state, provider="gmail", binding=binding_from(request, "gmail"),
+    )
 
     _callback_marca_id: Optional[UUID] = None
     if marca_id_part:
@@ -2015,8 +2066,10 @@ def gmail_oauth_callback(
     response_model=OAuthStartOut,
 )
 def drive_oauth_start(
+    response: Response,
     body: OAuthStartIn = OAuthStartIn(),
     auth: tuple = Depends(get_current_user_org),
+    states: OAuthStateStore = Depends(get_oauth_state_store),
     cfg: SocialWiringSettings = Depends(get_settings),
     provider=Depends(get_drive_oauth_provider),
     redis_client=Depends(get_drive_pkce_redis),
@@ -2036,7 +2089,7 @@ def drive_oauth_start(
             ),
         )
 
-    _, _token, raw_org = auth
+    user, _token, raw_org = auth
     org_id = coerce_org_uuid(raw_org)
 
     marca_id_str = ""
@@ -2051,7 +2104,14 @@ def drive_oauth_start(
         marca_id_str = str(body.marca_id)
 
     redirect_uri = _build_ia_google_redirect_uri(cfg, "google_drive")
-    state = sign_oauth_state(org_id, marca_id_str)
+    # Browser-bound single-use state (seed OAuthStateStore): the marca travels server-side, the nonce in this
+    # browser's HttpOnly cookie; the callback refuses any other browser (login-CSRF / account linking).
+    issued = issue_oauth_state(
+        states, provider="google_drive", org_id=org_id, user_id=str(user.id),
+        redirect_uri=redirect_uri, marca_id=marca_id_str,
+    )
+    bind_browser(response, "google_drive", issued)
+    state = issued.state
     auth_result = asyncio.run(
         provider.authorization_url(
             state=state, scopes=_DRIVE_OAUTH_SCOPES, redirect_uri=redirect_uri
@@ -2073,11 +2133,13 @@ def drive_oauth_start(
 
 @router.get("/accounts/google_drive/oauth/callback")
 def drive_oauth_callback(
+    request: Request,
     code: Optional[str] = Query(default=None),
     state: Optional[str] = Query(default=None),
     error: Optional[str] = Query(default=None),
     cfg: SocialWiringSettings = Depends(get_settings),
     svc: IntegrationAccountService = Depends(get_account_service),
+    states: OAuthStateStore = Depends(get_oauth_state_store),
     provider=Depends(get_drive_oauth_provider),
     redis_client=Depends(get_drive_pkce_redis),
 ):
@@ -2100,7 +2162,9 @@ def drive_oauth_callback(
         )
 
     # Verify-then-use: the org (and marca) come ONLY from a state WE signed at oauth/start (login-CSRF guard).
-    org_id, marca_id_part = verify_oauth_state_full(state)
+    org_id, marca_id_part = consume_state(
+        states, state, provider="google_drive", binding=binding_from(request, "google_drive"),
+    )
 
     _callback_marca_id: Optional[UUID] = None
     if marca_id_part:

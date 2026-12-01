@@ -1,8 +1,10 @@
 ---
 name: noc-mcp-tool
-description: Use when authoring ANY new repo automation — triggers "write a script for X", "automate this", "add a helper script", "new scripts/ file", "make a tool that…". New automation defaults to a `noctus.dev.*` MCP tool (scaffolded, tested, agent-callable), NEVER a bare `scripts/*.sh|*.py` one-off. Three named shell carve-outs only.
+description: Use when authoring ANY new repo automation — "write a script for X", "automate this", "new scripts/ file". Default is a noctus.dev.* MCP tool, not a script.
 version: 1.0.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when authoring ANY new repo automation — triggers "write a script for X", "automate this", "add a helper script", "new scripts/ file", "make a tool that…". New automation defaults to a `noctus.dev.*` MCP tool (scaffolded, tested, agent-callable), NEVER a bare `scripts/*.sh|*.py` one-off. Three named shell carve-outs only.
 
 # noc-mcp-tool — new automation IS an MCP tool
 

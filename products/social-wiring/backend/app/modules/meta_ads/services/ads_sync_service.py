@@ -722,12 +722,13 @@ class AdsSyncService:
             "objective": camp.objective,
             "status": camp.status,
             "effective_status": camp.effective_status,
-            # The seed's `AdCampaign` type does not expose a campaign-
-            # level budget field (Meta's campaign-budget-optimization
-            # value) — NULL, honestly, rather than a fake 0. Budgets
-            # ARE captured at the ad-SET level below.
-            "daily_budget_cents": None,
-            "lifetime_budget_cents": None,
+            # Campaign-level budget exists ONLY for CBO/Advantage campaigns
+            # (seed `AdCampaign.daily_budget`/`lifetime_budget`, already the
+            # account's minor unit — no conversion). ABO campaigns leave
+            # both None (NULL, never a fake 0); their budget is on the ad
+            # SETs below. The campaign-control sheet reads these.
+            "daily_budget_cents": camp.daily_budget,
+            "lifetime_budget_cents": camp.lifetime_budget,
             "optimization_goal": None,
             "creative_id": None,
             "creative_thumbnail_url": None,

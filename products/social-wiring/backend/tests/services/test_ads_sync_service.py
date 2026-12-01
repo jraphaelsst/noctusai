@@ -254,6 +254,26 @@ class TestSyncHierarchy:
         assert rows["adset_2"]["parent_id"] == "camp_1"
         assert rows["adset_1"]["daily_budget_cents"] == 5000
 
+    def test_campaign_budget_persisted_when_meta_returns_one(self):
+        """A CBO campaign carries its budget on the campaign (seed
+        ``AdCampaign.daily_budget``/``lifetime_budget``, minor unit). The
+        sync used to hard-code NULL for both, so the campaign-control sheet
+        could never show a CBO campaign's budget; ABO stays NULL."""
+        admin = _FakeAdminClient()
+        svc = AdsSyncService(admin_supabase=admin)
+        cbo = AdCampaign(
+            id="camp_cbo", name="CBO", objective="OUTCOME_LEADS",
+            status="ACTIVE", effective_status="ACTIVE",
+            daily_budget=12000, lifetime_budget=300000,
+        )
+        adapter = _hierarchy_adapter(campaigns=[cbo, _campaign()], adsets=[], ads=[])
+        svc.sync_hierarchy(org_id=ORG_ID, adapter=adapter, ad_account_id=_ACT_ID)
+        rows = {r["object_id"]: r for r in admin.tables["ads_objects"]}
+        assert rows["camp_cbo"]["daily_budget_cents"] == 12000
+        assert rows["camp_cbo"]["lifetime_budget_cents"] == 300000
+        assert rows["camp_1"]["daily_budget_cents"] is None
+        assert rows["camp_1"]["lifetime_budget_cents"] is None
+
     def test_lists_each_level_once_at_account_level(self):
         """Rate-limit safety: three paged account-level listings
         (``act_<id>/campaigns|adsets|ads``), never the per-campaign ->

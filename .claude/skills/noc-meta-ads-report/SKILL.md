@@ -1,8 +1,10 @@
 ---
 name: noc-meta-ads-report
-description: Use when the owner wants a Meta Ads campaign, ad set or property analysed — triggers "analyse the ONExxxxx campaign", "how is ONExxxxx doing", "meta ads report", "campaign report", "weekly ads report", "relatório de campanha", "analisar campanha", "como está o anúncio do ONE…", "ad performance", "retention / hook rate of our ads", "compare this run with the last one". API-first (system-user token, no browser) → SQLite snapshot store → KPI pack (funnel, cost, video retention curve, breakdowns, change history) → run-over-run report with a scorecard of past recommendations.
+description: Use when the owner wants a Meta Ads campaign analysed — "analyse the ONExxxxx campaign", "meta ads report", "relatório de campanha", "ad performance".
 version: 0.3.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when the owner wants a Meta Ads campaign, ad set or property analysed — triggers "analyse the ONExxxxx campaign", "how is ONExxxxx doing", "meta ads report", "campaign report", "weekly ads report", "relatório de campanha", "analisar campanha", "como está o anúncio do ONE…", "ad performance", "retention / hook rate of our ads", "compare this run with the last one". API-first (system-user token, no browser) → SQLite snapshot store → KPI pack (funnel, cost, video retention curve, breakdowns, change history) → run-over-run report with a scorecard of past recommendations.
 
 # noc-meta-ads-report — per-property Meta Ads report
 

@@ -12,7 +12,9 @@
  *                          auto-reply / fields / authorized numbers / bound chats
  *                          via `ConnectionSettingsPanel`
  *                          (`components/ConnectionDetailDialog.tsx` — the same
- *                          WAHA body the MarcaModal modal uses).
+ *                          WAHA body the MarcaModal modal uses), plus the
+ *                          org-level "Vídeos Prontos (YouTube)" switch
+ *                          (`components/julia/VideosProntosCard.tsx`).
  *
  * ONE layout, one view per route — not two copies. Data loading, the
  * loading/error/empty states, the connection selector and the delete confirm
@@ -49,6 +51,7 @@ import { Button } from "@/components/ui/button";
 
 import { ConversasPanel } from "@/components/julia/conversas/ConversasPanel";
 import { ConnectionSettingsPanel } from "@/components/ConnectionDetailDialog";
+import { VideosProntosCard } from "@/components/julia/VideosProntosCard";
 import {
   useWhatsAppConnections,
   useWhatsAppConnectionMutations,
@@ -139,11 +142,15 @@ function ConfigPanel({
 }) {
   if (!connection) return <NoConnectionsState />;
   return (
-    <div className="max-w-2xl rounded-md border bg-background p-6">
-      <ConnectionSettingsPanel
-        line={connection}
-        onRequestDelete={onRequestDelete}
-      />
+    <div className="space-y-6">
+      <div className="max-w-2xl rounded-md border bg-background p-6">
+        <ConnectionSettingsPanel
+          line={connection}
+          onRequestDelete={onRequestDelete}
+        />
+      </div>
+      {/* Org-level (not per line): which group of the org's lines feeds the YouTube upload. */}
+      <VideosProntosCard />
     </div>
   );
 }

@@ -94,7 +94,7 @@ class ChatSummary:
             chat_id=chat_id,
             # Never null: fall back to the phone digits, then the raw JID, so
             # the UI never has to render a blank thread header.
-            title=row.get("title") or _display_from_jid(chat_id),
+            title=display_title(chat_id, row.get("title")),
             last_message_at=row.get("last_message_at"),
             last_message_preview=row.get("last_message_preview") or "",
             last_direction=row.get("last_direction"),
@@ -129,6 +129,51 @@ def _display_from_jid(jid: str) -> str:
         .replace("@lid", "")
         .replace("@g.us", "")
     ) or jid
+
+
+_PERSON_SUFFIXES = ("@c.us", "@s.whatsapp.net", "@lid")
+_PHONE_SUFFIXES = ("@c.us", "@s.whatsapp.net")
+#: What a 1:1 chat with an unknown-number LID shows until a name or phone resolves. Never the LID digits.
+SEM_NUMERO = "Contato sem número"
+
+
+def is_person_chat(chat_id: str) -> bool:
+    """A 1:1 chat (phone JID or LID). Groups / broadcast / newsletter keep their own subject."""
+    return (chat_id or "").strip().lower().endswith(_PERSON_SUFFIXES)
+
+
+def phone_fallback_title(chat_id: str) -> str | None:
+    """``5511999999999@s.whatsapp.net`` -> ``+5511999999999``; None for an @lid (its digits are not a phone)."""
+    raw = (chat_id or "").strip().lower()
+    for suffix in _PHONE_SUFFIXES:
+        if raw.endswith(suffix):
+            digits = raw[: -len(suffix)].lstrip("+")
+            return f"+{digits}" if digits.isdigit() else None
+    return None
+
+
+def _looks_like_id(value: str | None) -> bool:
+    """Empty, or nothing but digits (optionally ``+``-prefixed): an id / bare phone, never a person's name."""
+    text = (value or "").strip()
+    return not text or text.lstrip("+").isdigit() or text == SEM_NUMERO
+
+
+def is_unresolved_title(chat_id: str, title: str | None) -> bool:
+    """True when a 1:1 chat's title is still a placeholder (null, the JID, bare digits or ``+digits``)
+    that a real name — or at least the phone — may replace. A real name is never unresolved."""
+    return is_person_chat(chat_id) and (_looks_like_id(title) or (title or "").strip() == chat_id)
+
+
+def display_title(chat_id: str, title: str | None) -> str:
+    """The title the inbox shows. Never a LID / JID for a person chat: name, else ``+phone``, else a plain label."""
+    if is_person_chat(chat_id):
+        text = (title or "").strip()
+        local = chat_id.strip().lower().split("@", 1)[0].lstrip("+")
+        # hidden: empty, the JID, or the chat's own id digits (a phone resolved from elsewhere is a valid title)
+        if text and text != chat_id and text.lstrip("+") != local and text != SEM_NUMERO:
+            return text
+        return phone_fallback_title(chat_id) or SEM_NUMERO
+    return title or _display_from_jid(chat_id)
 
 
 class WhatsAppChatStore:
@@ -183,6 +228,26 @@ class WhatsAppChatStore:
             .execute()
         )
         return [ChatSummary.from_row(row) for row in (response.data or [])]
+
+    def list_group_chats(self, *, connection_id: UUID, limit: int = 200) -> list[dict[str, str]]:
+        """The connection's GROUP conversations (`@g.us`), newest first, as ``{chat_id, title}`` -- the groups the
+        line has stored messages from (a picker source; WAHA is never on this read path either)."""
+        response = (
+            self._admin.schema(_SCHEMA)
+            .table(_CHATS)
+            .select("chat_id, title, last_message_at")
+            .eq("connection_id", str(connection_id))
+            .eq("org_id", str(self._org_id))
+            .like("chat_id", "%@g.us")
+            .order("last_message_at", desc=True)
+            .limit(max(1, min(limit, 500)))
+            .execute()
+        )
+        return [
+            {"chat_id": row["chat_id"], "title": display_title(row["chat_id"], row.get("title"))}
+            for row in (response.data or [])
+            if str(row.get("chat_id") or "").endswith("@g.us")
+        ]
 
     def get_chat(self, *, connection_id: UUID, chat_id: str) -> ChatSummary | None:
         response = (
@@ -253,7 +318,14 @@ class WhatsAppChatStore:
             if categoria not in CATEGORIAS:
                 raise ValueError(f"invalid categoria: {categoria}")
             row["categoria"] = categoria
-        if title and (existing is None or not existing.title or existing.title == chat_id):
+        if is_person_chat(chat_id):
+            name = None if _looks_like_id(title) else (title or "").strip()
+            if name and (existing is None or is_unresolved_title(chat_id, existing.title)):
+                row["title"] = name
+            elif existing is None or is_unresolved_title(chat_id, existing.title):
+                # no name known: the phone (a placeholder a later name replaces); an @lid has no phone -> NULL
+                row["title"] = phone_fallback_title(chat_id)
+        elif title and (existing is None or not existing.title or existing.title == chat_id):
             row["title"] = title
         elif existing is None:
             row["title"] = _display_from_jid(chat_id)
@@ -279,6 +351,31 @@ class WhatsAppChatStore:
                 f"(connection={connection_id}, chat={chat_id})"
             )
         return refreshed
+
+    def fill_title(
+        self, *, connection_id: UUID, chat_id: str, name: str | None = None, phone: str | None = None
+    ) -> bool:
+        """Resolve a still-unresolved 1:1 title from an identity looked up OFF the read path (the webhook's
+        background contact registration): the person's name, else ``+phone``. Never overwrites a real name, never
+        touches a group. Idempotent. Returns whether the row was written."""
+        if not is_person_chat(chat_id):
+            return False
+        existing = self.get_chat(connection_id=connection_id, chat_id=chat_id)
+        if existing is None:
+            return False
+        stored = existing.title
+        if not is_unresolved_title(chat_id, stored):
+            return False
+        digits = "".join(c for c in (phone or "") if c.isdigit())
+        candidate = (name or "").strip()
+        if _looks_like_id(candidate):
+            candidate = f"+{digits}" if digits else ""
+        if not candidate or candidate == (stored or ""):
+            return False
+        self._admin.schema(_SCHEMA).table(_CHATS).update(
+            {"title": candidate, "updated_at": _utc_now_iso()}
+        ).eq("connection_id", str(connection_id)).eq("org_id", str(self._org_id)).eq("chat_id", chat_id).execute()
+        return True
 
     def redigir_preview(self, *, connection_id: UUID, chat_id: str, textos: list[str]) -> bool:
         """GUARDRAILS B8.4: the chat's ``last_message_preview`` is a stored copy of the last message's text. When it is the

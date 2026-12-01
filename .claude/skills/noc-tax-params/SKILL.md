@@ -1,8 +1,10 @@
 ---
 name: noc-tax-params
-description: Use to keep the Brazilian tax-parameter registry current — triggers "atualizar parâmetros fiscais", "parâmetros fiscais vencidos", "re-verify tax params", "nova resolução CGSN", "mudou a alíquota", "N parâmetros fiscais a reverificar". Runs the staleness report, then has the accountant agent re-verify each flagged key online (primary text first) and records a bump or a successor row on a self-branch; the schema keeper judges the commit.
+description: Use to keep the Brazilian tax-parameter registry current — "atualizar parâmetros fiscais", "re-verify tax params", "mudou a alíquota", "nova resolução CGSN".
 version: 1.0.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use to keep the Brazilian tax-parameter registry current — triggers "atualizar parâmetros fiscais", "parâmetros fiscais vencidos", "re-verify tax params", "nova resolução CGSN", "mudou a alíquota", "N parâmetros fiscais a reverificar". Runs the staleness report, then has the accountant agent re-verify each flagged key online (primary text first) and records a bump or a successor row on a self-branch; the schema keeper judges the commit.
 
 # noc-tax-params — re-verify the fiscal parameters, never let them rot
 

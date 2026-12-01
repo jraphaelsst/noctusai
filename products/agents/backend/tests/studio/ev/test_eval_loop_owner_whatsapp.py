@@ -1,5 +1,7 @@
-"""The eval-loop gate's WhatsApp notice to the owner: a stop and a checkpoint each send ONE scripted text from the owner line
-(seed ``notify_owner``, catalog kinds ``eval_loop_parada`` / ``eval_loop_checkpoint``), next to the in-app bell.
+"""The eval-loop gate's notice to the owner: a stop and a checkpoint each send ONE scripted text through the seed
+``notify_owner`` (catalog kinds ``eval_loop_parada`` / ``eval_loop_checkpoint``), next to the in-app bell. Both kinds are
+INTERNAL (NoctusAI) notices since 2026-11-30: e-mail only from the platform no-reply sender, never WhatsApp. (The file name
+is historical.)
 
 The send is injected through ``EvalLoopService(avisar_dono=...)``; nothing is patched. Once per transition: the round close
 that triggers it is a conditional write, so a retried close never re-sends."""
@@ -10,6 +12,7 @@ from uuid import uuid4
 
 from noctusai_lib.domain.notification_catalog import (
     FakeNotificationGate,
+    FakeOwnerEmailTransport,
     FakeOwnerLineTransport,
     FakeOwnerRecipientSource,
     OwnerRecipient,
@@ -98,24 +101,28 @@ def test_a_failing_owner_line_never_undoes_the_stop_or_the_bell():
     assert len(w.sink.sent) == 1
 
 
-def test_through_the_real_notify_owner_a_stop_is_sent_and_recorded():
+DONO = OwnerRecipient("+5511999990001", email="dono@example.test")
+
+
+def test_through_the_real_notify_owner_a_stop_is_emailed_never_whatsapp():
     gate = FakeNotificationGate(product="agents")
-    transport = FakeOwnerLineTransport()
-    ok = partial(notify_owner, gate=gate, recipients=FakeOwnerRecipientSource([OwnerRecipient("+5511999990001")]),
-                 transport=transport)
+    transport, mail = FakeOwnerLineTransport(), FakeOwnerEmailTransport()
+    ok = partial(notify_owner, gate=gate, recipients=FakeOwnerRecipientSource([DONO]), transport=transport,
+                 email_transport=mail)
     W(ok).parar_sem_melhora()
-    assert [s["status"] for s in gate.sends] == ["sent"] and len(transport.sent) == 1
+    assert [s["status"] for s in gate.sends] == ["sent"] and len(mail.sent) == 1 and transport.sent == []
 
 
 
 def test_with_the_noc_line_not_configured_the_stop_records_failed_not_silence():
-    """L3 not bought yet: the installed line has recipients but no transport (NOC_OWNER_LINE_WAHA_URL unset)."""
+    """The platform e-mail is not configured (RESEND_API_KEY unset): the installed line has recipients, no e-mail."""
     antes = get_owner_line()
-    configure_owner_line(recipients=FakeOwnerRecipientSource([OwnerRecipient("+5511999990001")]), transport=None)
+    configure_owner_line(recipients=FakeOwnerRecipientSource([DONO]), transport=None, email_transport=None)
     try:
         gate = FakeNotificationGate(product="agents")
         W(partial(notify_owner, gate=gate)).parar_sem_melhora()
         [s] = gate.sends
-        assert s["status"] == "failed" and s["reason"] == "linha_noc_nao_configurada"
+        assert s["status"] == "failed" and s["reason"] == "email_noc_nao_configurado"
     finally:
-        configure_owner_line(recipients=antes.recipients, transport=antes.transport)
+        configure_owner_line(recipients=antes.recipients, transport=antes.transport,
+                             email_transport=antes.email_transport)

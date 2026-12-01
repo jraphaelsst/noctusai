@@ -30,7 +30,10 @@ export interface Etiqueta { id: string; nome: string; cor?: string | null }
 
 /** One row of the Conversas list (`GET /api/julia/conversas`). */
 export interface Conversa {
-  contato_id: string;
+  /** Stable row id: the contato id, or `chat:<connection_id>:<chat_id>` for a chat Julia never handled. */
+  id?: string;
+  /** null = a conversation with no contato yet (Julia never handled it): no notas / etiquetas / histórico. */
+  contato_id: string | null;
   /** WhatsApp JID — also the thread id the seed ChatWindow messages hooks read. */
   chat_id: string;
   nome: string;

@@ -1,7 +1,9 @@
-"""skill-scout notices — the owner hears about a recommended skill on WhatsApp ONLY (never e-mail, never the bell).
+"""skill-scout notices — a NoctusAI-internal notice: e-mail ONLY, from the platform no-reply sender (never WhatsApp,
+never the bell — owner rule 2026-11-30 for every `interno` kind; it superseded the earlier WhatsApp-only choice).
 
-Sent through the seed owner line (`notify_owner`): the switch on the Notificações page, the single owner number in core
-and the send ledger all apply. The kind is declared in `app/notification_kinds.py` (`canais=("whatsapp",)`).
+Sent through the seed `notify_owner`: the switch on the Notificações page, the shared recipient list in core (each
+person's `canais_interno`) and the send ledger all apply. The kind is declared in `app/notification_kinds.py`
+(`audiencia=interno`, `canais=("email",)`).
 """
 from __future__ import annotations
 
@@ -29,11 +31,14 @@ def montar_texto(*, nome: str, resumo: str, fonte_url: Optional[str]) -> str:
 
 def avisar_novo_skill(
     *, nome: str, resumo: str, fonte_url: Optional[str], gate: Any = None, recipients: Any = None, transport: Any = None,
+    email_transport: Any = None,
 ) -> OwnerDispatch:
-    """One WhatsApp notice for one recommended skill. The seams (`gate`/`recipients`/`transport`) are the seed's own."""
+    """One e-mail notice for one recommended skill. The seams (`gate`/`recipients`/`transport`/`email_transport`) are the
+    seed's own."""
     return notify_owner(
         PRODUCT, KIND_SKILL_SCOUT_NOVO_SKILL, montar_texto(nome=nome, resumo=resumo, fonte_url=fonte_url),
-        gate=gate, recipients=recipients, transport=transport,
+        assunto=f"skill-scout: {_clip(nome, _NOME_MAX)}",
+        gate=gate, recipients=recipients, transport=transport, email_transport=email_transport,
     )
 
 

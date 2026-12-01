@@ -1,8 +1,10 @@
 ---
 name: edicao-video-referencia-para-preset
-description: Use to turn a reference video into a reusable preset draft — triggers "faz no estilo desse vídeo", "copia o estilo", "estudar essa referência", "salvar meu estilo", "extrair o estilo", "transformar em preset", "analisa esse vídeo e cria um estilo". Studies the reference in analysis-only mode (frames, rhythm, layout, caption behaviour), produces a three-column what-works / our-way / never-use study, a preset draft with typed rules, then tests, adjusts and promotes only by explicit versioned step. Part of the Diretor de Edição set.
+description: Use to turn a reference video into a preset draft — "faz no estilo desse vídeo", "copia o estilo", "salvar meu estilo", "transformar em preset".
 version: 0.1.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use to turn a reference video into a reusable preset draft — triggers "faz no estilo desse vídeo", "copia o estilo", "estudar essa referência", "salvar meu estilo", "extrair o estilo", "transformar em preset", "analisa esse vídeo e cria um estilo". Studies the reference in analysis-only mode (frames, rhythm, layout, caption behaviour), produces a three-column what-works / our-way / never-use study, a preset draft with typed rules, then tests, adjusts and promotes only by explicit versioned step. Part of the Diretor de Edição set.
 
 # edicao-video-referencia-para-preset — reference → study → preset (versioned)
 

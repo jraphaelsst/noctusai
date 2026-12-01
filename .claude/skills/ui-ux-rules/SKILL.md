@@ -1,11 +1,13 @@
 ---
 name: ui-ux-rules
-description: Use when reviewing or finishing a screen, mockup or UI component for usability — triggers "UI review", "UX audit", "is this screen usable", "check the interaction", "pre-delivery UI check", "revisar a tela", "auditoria de UX". A 10-category checklist (accessibility, touch, performance, style, layout, typography and color, animation, forms, navigation, charts) to scan in priority order. Seed tokens and the house design canon win over it.
+description: Use when reviewing a screen or UI component for usability — "UI review", "UX audit", "is this screen usable", "revisar a tela". 10-category checklist.
 license: MIT (see LICENSE; vendored, adapted)
 metadata:
   version: "1.0.0"
   origin: "github.com/nextlevelbuilder/ui-ux-pro-max-skill@4f2dbb67e64969a9a30ab00742f2d55d66ddec2b"
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when reviewing or finishing a screen, mockup or UI component for usability — triggers "UI review", "UX audit", "is this screen usable", "check the interaction", "pre-delivery UI check", "revisar a tela", "auditoria de UX". A 10-category checklist (accessibility, touch, performance, style, layout, typography and color, animation, forms, navigation, charts) to scan in priority order. Seed tokens and the house design canon win over it.
 
 <!-- vendored: github.com/nextlevelbuilder/ui-ux-pro-max-skill@4f2dbb67e64969a9a30ab00742f2d55d66ddec2b (references/quick-reference.md only) · MIT · adapted 2026-11-08 -->
 

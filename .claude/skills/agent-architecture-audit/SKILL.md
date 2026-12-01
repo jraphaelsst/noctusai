@@ -1,11 +1,13 @@
 ---
 name: agent-architecture-audit
-description: Use when an agent or LLM feature misbehaves and the failing layer is unknown, or before shipping an agent stack — triggers "the agent got worse", "works in the playground but not in our wrapper", "tool is flaky", "agent skipped the tool", "old topic leaks into new chat", "answer differs from what the user sees", "which layer is broken", "agente piorou", "auditar camadas do agente". Walks the 12 layers from system prompt to persistence, falsifies wrapper regression before blaming the model, and ranks findings with code-first fixes.
+description: Use when an agent misbehaves and the failing layer is unknown — "the agent got worse", "tool is flaky", "agente piorou", "which layer is broken". Walks 12 layers.
 license: MIT (see LICENSE; vendored, adapted)
 metadata:
   version: "1.0.0"
   origin: "github.com/affaan-m/ECC/tree/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/skills/agent-architecture-audit"
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when an agent or LLM feature misbehaves and the failing layer is unknown, or before shipping an agent stack — triggers "the agent got worse", "works in the playground but not in our wrapper", "tool is flaky", "agent skipped the tool", "old topic leaks into new chat", "answer differs from what the user sees", "which layer is broken", "agente piorou", "auditar camadas do agente". Walks the 12 layers from system prompt to persistence, falsifies wrapper regression before blaming the model, and ranks findings with code-first fixes.
 
 <!-- vendored: github.com/affaan-m/ECC@4adeee6732a12d1540f49a4d50a38ce8c97f9a53 (skills/agent-architecture-audit/SKILL.md) · MIT · adapted 2026-11-25 (upstream metadata origin: oh-my-agent-check) -->
 

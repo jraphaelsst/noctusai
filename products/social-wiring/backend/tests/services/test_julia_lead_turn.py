@@ -121,7 +121,7 @@ class TestDisclosure:
         assert world.sent_texts() == []
 
     async def test_bubbles_are_spaced_by_the_configured_delay(self, world):
-        world.cfg = world.cfg.model_copy(update={"whatsapp_paragraph_delay_seconds": 1.5})
+        world.cfg = world.cfg.model_copy(update={"julia_intervalo_entre_blocos_s": 1.5})
         world.agents = FakeAgentsClient([_ok("a", "b")])
         await _run(world, buffer_lead(world, LEAD_CHAT, ["oi"]))
         assert world.slept == [1.5, 1.5]  # disclosure | a | b => two gaps

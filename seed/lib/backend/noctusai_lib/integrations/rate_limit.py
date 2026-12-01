@@ -97,6 +97,8 @@ _DEFAULTS: dict[str, BucketConfig] = {
     # is the WhatsApp-ban vector for group ops; this bucket exists so
     # products never reuse the hot messaging bucket for group mutation.
     "whatsapp_groups": BucketConfig(rate_per_sec=0.2, burst=1.0),
+    # (Notifications are NOT paced here: the >= 10 s rule between notifications on one sending line lives in
+    #  domain.notification_catalog.pacing, fleet-wide through Redis — the old "notificacoes" bucket allowed bursts of 5.)
     "mailchimp": BucketConfig(rate_per_sec=8.0, burst=10.0),
     "vista": BucketConfig(rate_per_sec=5.0, burst=10.0),
     "llm": BucketConfig(rate_per_sec=8.0, burst=16.0),

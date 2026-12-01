@@ -16,9 +16,10 @@ from typing import Any, Optional
 from uuid import UUID, uuid4
 
 from noctusai_lib.integrations.persistence import iter_paged_rows
+from noctusai_lib.integrations.whatsapp.inbox.ingest import is_non_conversation_jid
 from noctusai_lib.primitives.exceptions import AppException
 
-from app.services import julia_acesso, julia_contatos_service, julia_conhecimento_service, julia_credito_service, julia_visitas_service
+from app.services import julia_acesso, julia_agente_service, julia_contatos_service, julia_conhecimento_service, julia_credito_service, julia_visitas_service
 from app.services.julia_acesso import AcessoCtx
 
 logger = logging.getLogger(__name__)
@@ -156,18 +157,34 @@ def _chats_dos_contatos(client: Any, org_id: UUID | str, contatos: list[dict[str
     out: dict[tuple[str, str], dict[str, Any]] = {}
     for lote in _lotes(chat_ids):
         for r in (client.table(T_CHATS)
-                  .select("connection_id, chat_id, agente_pausado, last_message_at, last_message_preview, unread_count, title")
+                  .select("connection_id, chat_id, agente_pausado, last_message_at, last_message_preview, last_direction, unread_count, title")
                   .eq("org_id", str(org_id)).in_("chat_id", lote).execute().data or []):
             out[(str(r["connection_id"]), str(r["chat_id"]))] = r
     return out
 
 
+def _nome_exibido(c: dict[str, Any], chat: Optional[dict[str, Any]]) -> Optional[str]:
+    """The name shown for a conversation: the contato's name, else the chat's resolved title (the person's WhatsApp
+    name), else the phone -- never an id (a bare-digits / LID value is not a name)."""
+    from app.services.whatsapp_chat_store import is_unresolved_title
+
+    chat_id = str(c.get("chat_id") or "")
+    nome = (c.get("nome") or "").strip()
+    if nome and not nome.lstrip("+").isdigit():
+        return nome
+    titulo = (chat or {}).get("title")
+    if titulo and not is_unresolved_title(chat_id, titulo) and not str(titulo).lstrip("+").isdigit():
+        return str(titulo).strip()
+    return c.get("telefone_e164") or None
+
+
 def _item(c: dict[str, Any], chat: Optional[dict[str, Any]], etiquetas: list[dict[str, Any]],
           credito: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     pausado = bool((chat or {}).get("agente_pausado"))
+    nome = _nome_exibido(c, chat)
     return {
         "id": str(c["id"]), "contato_id": str(c["id"]), "connection_id": str(c["connection_id"]), "chat_id": c["chat_id"],
-        "nome": c.get("nome"), "telefone_e164": c.get("telefone_e164"), "telefone": c.get("telefone_e164"), "operacao": c.get("operacao"),
+        "nome": nome, "telefone_e164": c.get("telefone_e164"), "telefone": c.get("telefone_e164"), "operacao": c.get("operacao"),
         "status_envio": c.get("status_envio"), "canal": c.get("canal"),
         "responsavel_user_id": c.get("responsavel_user_id"),
         "arquivado": bool(c.get("arquivado")), "bloqueado": bool(c.get("bloqueado")),
@@ -175,6 +192,10 @@ def _item(c: dict[str, Any], chat: Optional[dict[str, Any]], etiquetas: list[dic
         "atendimento": "manual" if pausado else "julia", "agente_pausado": pausado,
         "last_message_at": (chat or {}).get("last_message_at"),
         "last_message_preview": (chat or {}).get("last_message_preview"),
+        # the names the Conversas screen reads (`Conversa` in useJuliaConversas.ts)
+        "ultima_mensagem": (chat or {}).get("last_message_preview"),
+        "ultima_mensagem_at": (chat or {}).get("last_message_at"),
+        "direcao": (chat or {}).get("last_direction"),
         "unread_count": (chat or {}).get("unread_count") or 0,
         "nao_lidas": (chat or {}).get("unread_count") or 0,
         "etiquetas": etiquetas,
@@ -193,6 +214,69 @@ def _contatos_visiveis(client: Any, ctx: AcessoCtx, **eq: Any) -> list[dict[str,
     return julia_acesso.filtrar_contatos(client, ctx, _todas(page, "julia_contatos"))
 
 
+# ── conversations Julia never handled (no contato row) ──────────────────────
+CHAT_KEY_PREFIX = "chat:"
+
+
+def chave_do_chat(connection_id: Any, chat_id: str) -> str:
+    """Stable id of a contato-less conversation: `chat:<connection_id>:<chat_id>` (no contato id exists to use)."""
+    return f"{CHAT_KEY_PREFIX}{connection_id}:{chat_id}"
+
+
+def _telefone_do_chat(chat_id: str) -> Optional[str]:
+    digitos = julia_agente_service.phone_digits(chat_id)
+    return f"+{digitos}" if digitos else None
+
+
+def _item_sem_contato(chat: dict[str, Any], org_id: UUID | str) -> dict[str, Any]:
+    """A `whatsapp_chats` row with no `julia_contatos` row -> the SAME item shape, `contato_id: null`.
+    `atendimento` is always `manual`: Julia has not handled this chat, and `julia` would claim she did."""
+    cid = str(chat["chat_id"])
+    telefone = _telefone_do_chat(cid)
+    nome = (chat.get("title") or "").strip() or telefone or cid.split("@", 1)[0]
+    pausado = bool(chat.get("agente_pausado"))
+    return {
+        "id": chave_do_chat(chat["connection_id"], cid), "contato_id": None, "connection_id": str(chat["connection_id"]),
+        "chat_id": cid, "nome": nome, "telefone_e164": telefone, "telefone": telefone, "operacao": None,
+        "status_envio": None, "canal": "whatsapp", "responsavel_user_id": None,
+        "arquivado": bool(chat.get("archived")), "bloqueado": False,
+        "ultimo_inbound_at": None, "encerrado_at": None,
+        "atendimento": "manual", "agente_pausado": pausado,
+        "last_message_at": chat.get("last_message_at"), "last_message_preview": chat.get("last_message_preview"),
+        "ultima_mensagem": chat.get("last_message_preview"), "ultima_mensagem_at": chat.get("last_message_at"),
+        "direcao": chat.get("last_direction"),
+        "unread_count": chat.get("unread_count") or 0, "nao_lidas": chat.get("unread_count") or 0,
+        "etiquetas": [], "credito": None,
+    }
+
+
+def _chats_sem_contato(client: Any, ctx: AcessoCtx, *, arquivados: bool) -> list[dict[str, Any]]:
+    """The org's chats that no contato row covers (any contato state: archived / blocked / hidden from the caller
+    still counts as covered -- never resurface a contato's chat as a bare one), as items.
+    A2/A7: the owner of a contato-less chat is the owner of its connection; org admins see every connection."""
+    conexoes = (client.table(julia_acesso.T_CONEXOES).select("id, user_id").eq("org_id", str(ctx.org_id)).execute().data or [])
+    visiveis = [str(c["id"]) for c in conexoes if ctx.admin or str(c.get("user_id") or "") == ctx.user_id]
+    if not visiveis:
+        return []
+    cobertos = {
+        (str(r["connection_id"]), str(r["chat_id"]))
+        for r in _todas(
+            lambda a, b: client.table(julia_acesso.T_CONTATOS).select("id, connection_id, chat_id")
+            .eq("org_id", str(ctx.org_id)).order("id").range(a, b).execute().data, "julia_contatos")
+    }
+    out: list[dict[str, Any]] = []
+    for conexao in visiveis:
+        for chat in _todas(
+            lambda a, b, conexao=conexao: client.table(T_CHATS).select("*").eq("org_id", str(ctx.org_id))
+            .eq("connection_id", conexao).eq("archived", arquivados).order("chat_id").range(a, b).execute().data,
+            "whatsapp_chats",
+        ):
+            if (conexao, str(chat["chat_id"])) in cobertos or is_non_conversation_jid(chat["chat_id"]):
+                continue
+            out.append(_item_sem_contato(chat, ctx.org_id))
+    return out
+
+
 def _filtros_de_coluna(itens: list[dict[str, Any]], *, operacao: list[str], status_sw: list[str],
                        atendimento: list[str], responsavel: list[str],
                        equipe_membros: Optional[set[str]] = None) -> list[dict[str, Any]]:
@@ -200,6 +284,14 @@ def _filtros_de_coluna(itens: list[dict[str, Any]], *, operacao: list[str], stat
     `equipe_membros` (wave 11): the user ids of the chosen team(s) -- keeps the contatos whose responsavel is one of them."""
     out = []
     for i in itens:
+        if i.get("contato_id") is None:
+            # no contato -> no operacao / status_sw / responsavel / etiquetas / equipe / credito: those filters exclude it
+            if operacao or status_sw or responsavel or equipe_membros is not None:
+                continue
+            if atendimento and i["atendimento"] not in atendimento:
+                continue
+            out.append(i)
+            continue
         if equipe_membros is not None and str(i.get("responsavel_user_id")) not in equipe_membros:
             continue
         if operacao and i.get("operacao") not in operacao:
@@ -243,7 +335,11 @@ def _filtrar(itens: list[dict[str, Any]], ctx: AcessoCtx, donos: dict[str, Optio
     out = []
     termo = (busca or "").strip().lower()
     for i in itens:
-        if aba == "minhas" and julia_acesso.dono_do_contato(i, donos) != ctx.user_id:
+        if aba == "minhas" and i.get("contato_id") is None:
+            # a contato-less chat belongs to its connection's owner
+            if donos.get(i["connection_id"]) != ctx.user_id:
+                continue
+        elif aba == "minhas" and julia_acesso.dono_do_contato(i, donos) != ctx.user_id:
             continue
         if etiquetas and not ({e["id"] for e in i["etiquetas"]} & set(etiquetas)):
             continue
@@ -262,9 +358,11 @@ def listar(
     """`(page, total)` of the conversations the caller may see, newest first. `aba`:
     todas / minhas (the caller OWNS them) / arquivadas. List filters are OR-within / AND-across."""
     contatos = _contatos_visiveis(client, ctx, arquivado=(aba == "arquivadas"))
-    donos = julia_acesso.donos_das_conexoes(client, ctx.org_id, (c["connection_id"] for c in contatos))
+    soltos = _chats_sem_contato(client, ctx, arquivados=(aba == "arquivadas"))
+    donos = julia_acesso.donos_das_conexoes(
+        client, ctx.org_id, [c["connection_id"] for c in contatos] + [i["connection_id"] for i in soltos])
     itens = _filtros_de_coluna(
-        _ordenar(_enriquecer(client, ctx, contatos)), operacao=operacao or [], status_sw=status_sw or [],
+        _ordenar(_enriquecer(client, ctx, contatos) + soltos), operacao=operacao or [], status_sw=status_sw or [],
         atendimento=atendimento or [], responsavel=responsavel or [], equipe_membros=_membros_do_filtro(client, ctx, equipe))
     itens = _filtrar(itens, ctx, donos, aba=aba, etiquetas=etiquetas or [], busca=busca)
     return itens[offset:offset + limit], len(itens)
@@ -278,8 +376,9 @@ def kanban(
     """Columns: a fixed `todas` (every live conversation), one per etiqueta (the `etiquetas` ids pick which;
     default = every tag of the org) and a collapsed `arquivadas` (count only)."""
     contatos = _contatos_visiveis(client, ctx)
+    soltos = _chats_sem_contato(client, ctx, arquivados=False) + _chats_sem_contato(client, ctx, arquivados=True)
     itens = _filtros_de_coluna(
-        _ordenar(_enriquecer(client, ctx, contatos)), operacao=operacao or [], status_sw=status_sw or [],
+        _ordenar(_enriquecer(client, ctx, contatos) + soltos), operacao=operacao or [], status_sw=status_sw or [],
         atendimento=atendimento or [], responsavel=responsavel or [], equipe_membros=_membros_do_filtro(client, ctx, equipe))
     vivos = [i for i in itens if not i["arquivado"]]
     catalogo = listar_etiquetas(client, ctx.org_id)

@@ -292,8 +292,17 @@ async def executar_pedido(
     return "enviado"
 
 
-def enviador_padrao(connection_lookup: Callable[[UUID], Any], waha_factory: Callable[..., Any]) -> Enviador:
-    """The production sender: the contato's own connection; WAHA free text (1:1, A6) or a configured Cloud one."""
+def enviador_padrao(
+    connection_lookup: Callable[[UUID], Any], waha_factory: Callable[..., Any], *, redis: Any = None, cfg: Any = None,
+    sleep: Optional[Callable[[float], Any]] = None,
+) -> Enviador:
+    """The production sender: the contato's own connection; WAHA free text (1:1, A6) or a configured Cloud one.
+    Goes through the shared lead pacing (`julia_ritmo_service`): blocks `julia_intervalo_entre_blocos_s` apart, and the end of
+    the send starts the chat's series cooldown (`redis` None = no mark)."""
+    import asyncio
+
+    from app.config import settings as _settings
+    from app.services import julia_ritmo_service as ritmo
     from app.services import julia_transporte
 
     async def enviar(contato: dict[str, Any], texto: str, liberacao: Any) -> None:
@@ -304,10 +313,25 @@ def enviador_padrao(connection_lookup: Callable[[UUID], Any], waha_factory: Call
         if getattr(record, "transporte", julia_transporte.TRANSPORTE_WAHA) == julia_transporte.TRANSPORTE_CLOUD:
             if not julia_transporte.cloud_configurada(record):
                 raise RuntimeError("transporte_indisponivel")
-            await julia_transporte.transporte_da_conexao(record).enviar_texto(telefone_do_contato(contato) or "", texto)
-            return
-        waha = waha_factory(base_url=record.base_url or None, api_key=record.api_key, session=record.session_name)
-        await waha.send_text(contato["chat_id"], texto)
+            transporte = julia_transporte.transporte_da_conexao(record)
+            telefone = telefone_do_contato(contato) or ""
+
+            async def enviar_um(bloco: str) -> Any:
+                julia_envio_gate.conferir(liberacao, record.id)  # every block is a send: the gate is checked where it leaves
+                return await transporte.enviar_texto(telefone, bloco)
+        else:
+            waha = waha_factory(base_url=record.base_url or None, api_key=record.api_key, session=record.session_name)
+
+            async def enviar_um(bloco: str) -> Any:
+                julia_envio_gate.conferir(liberacao, record.id)  # every block is a send: the gate is checked where it leaves
+                return await waha.send_text(contato["chat_id"], bloco)
+
+        ritmo_cfg = cfg if cfg is not None else _settings
+        serie = await ritmo.enviar_serie([texto], enviar_um, sleep=sleep or asyncio.sleep, cfg=ritmo_cfg)
+        if serie.enviadas:
+            ritmo.marcar_fim_de_serie(redis, record.id, contato["chat_id"], cfg=ritmo_cfg)
+        if serie.erro is not None and not serie.enviadas:
+            raise serie.erro  # nothing went out: the job retries; a PARTIAL send is never retried (it would repeat blocks)
 
     return enviar
 

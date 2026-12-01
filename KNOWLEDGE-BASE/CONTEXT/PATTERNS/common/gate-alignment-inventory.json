@@ -2940,6 +2940,15 @@
    "class": "unmeasured",
    "telemetry": "NONE yet - runs in the validate/CI sweep (NOC-REMEDIATE[gate-telemetry]: per-run events)"
   },
+  "keeper:check-skill-listing-budget": {
+   "mechanism": "template: .claude/skills/skill-creator/SKILL.md convention 2 (per-item cap + total) and trimmed descriptions",
+   "owner": "tooling-engineer",
+   "placement": "warn",
+   "standard": "",
+   "new": true,
+   "declared": "2026-11-28",
+   "source": "KNOWLEDGE-BASE/CONTEXT/PATTERNS/common/claude-md-router-discipline.md"
+  },
   "keeper:check-skills-listed-in-router": {
    "severity": "",
    "kind": "keeper",
@@ -3981,6 +3990,18 @@
    "branch": "pending:keeper:check-applied-md-ledger-parity",
    "gates": [
     "keeper:check-applied-md-ledger-parity"
+   ]
+  },
+  {
+   "id": "D46",
+   "decision": "Skill and command descriptions must fit the harness listing budget or they are dropped and cannot phrase-trigger",
+   "home": "KNOWLEDGE-BASE/CONTEXT/PATTERNS/common/claude-md-router-discipline.md",
+   "construction": "template: .claude/skills/skill-creator/SKILL.md convention 2 (per-item cap + total) and trimmed descriptions",
+   "gate": "keeper:check-skill-listing-budget",
+   "telemetry": "cli exit wrapper -> guard-events.ndjson",
+   "branch": "pending:keeper:check-skill-listing-budget",
+   "gates": [
+    "keeper:check-skill-listing-budget"
    ]
   }
  ]

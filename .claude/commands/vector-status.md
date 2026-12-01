@@ -1,6 +1,8 @@
 ---
-description: Show the state of the entire vector platform — 5 keeper-mirror caches + cost ledger + last refresh times. One-shot health overview.
+description: Show the state of the vector platform: the 5 keeper-mirror caches, row counts, freshness.
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Show the state of the entire vector platform — 5 keeper-mirror caches + cost ledger + last refresh times. One-shot health overview.
 
 # /vector-status — vector platform health
 

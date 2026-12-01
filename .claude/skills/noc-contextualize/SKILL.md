@@ -1,8 +1,10 @@
 ---
 name: noc-contextualize
-description: Use when a fresh/clean-context agent needs orientation on the NoctusAI platform — triggers "contextualize", "please contextualize", or genuine "I don't know what this platform is". One read, then oriented. Skip if already working/oriented.
+description: Use when a fresh-context agent needs orientation — "contextualize", "I don't know what this platform is". One read, then oriented.
 version: 1.1.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when a fresh/clean-context agent needs orientation on the NoctusAI platform — triggers "contextualize", "please contextualize", or genuine "I don't know what this platform is". One read, then oriented. Skip if already working/oriented.
 
 # noc-contextualize — fresh-agent onboarding ramp
 

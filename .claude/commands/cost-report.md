@@ -1,5 +1,5 @@
 ---
-description: Analyze project-history/vector-costs.ndjson — total spend, per-namespace breakdown, recent activity. Use before/after large refresh ops.
+description: Analyze project-history/vector-costs.ndjson: total spend, per-namespace and per-period breakdown.
 ---
 
 # /cost-report — vector platform spend analysis

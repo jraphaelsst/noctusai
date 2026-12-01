@@ -112,6 +112,7 @@ class World:
         self.cfg = SocialWiringSettings(
             encryption_key=ENCRYPTION_KEY, redis_url="redis://fake:6379/0",
             whatsapp_paragraph_delay_seconds=0.0,
+            julia_intervalo_entre_blocos_s=0.0, julia_intervalo_entre_series_s=0.0,  # pacing has its own tests
         )
         self.slept: list[float] = []
         self.core.set_table_data("organizations", [{"id": ORG_ID, "nome": "Empresa Exemplo"}])

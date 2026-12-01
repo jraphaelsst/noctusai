@@ -1,11 +1,13 @@
 ---
 name: click-path-audit
-description: Use when a button, toggle or form "does nothing" or leaves the UI in the wrong state although every function involved works — triggers "click path audit", "button does nothing", "handler undoes itself", "state reset by another action", "final UI state is wrong", "after a store refactor", "botão não faz nada", "auditar fluxo de clique". Traces each touchpoint handler call by call against a side-effect map of the shared state stores and finds sequential undo, async races, stale closures, dead paths and effect interference. Complements noc-wiring-audit (route exists, returns data), which cannot see these.
+description: Use when a button or form "does nothing" or ends in the wrong UI state — "click path audit", "handler undoes itself", "botão não faz nada". Traces handlers vs shared state.
 license: MIT (see LICENSE; vendored, adapted)
 metadata:
   version: "1.0.0"
   origin: "github.com/affaan-m/ECC/tree/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/skills/click-path-audit"
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when a button, toggle or form "does nothing" or leaves the UI in the wrong state although every function involved works — triggers "click path audit", "button does nothing", "handler undoes itself", "state reset by another action", "final UI state is wrong", "after a store refactor", "botão não faz nada", "auditar fluxo de clique". Traces each touchpoint handler call by call against a side-effect map of the shared state stores and finds sequential undo, async races, stale closures, dead paths and effect interference. Complements noc-wiring-audit (route exists, returns data), which cannot see these.
 
 <!-- vendored: github.com/affaan-m/ECC@4adeee6732a12d1540f49a4d50a38ce8c97f9a53 (skills/click-path-audit/SKILL.md) · MIT · adapted 2026-11-25 -->
 

@@ -1,8 +1,10 @@
 ---
 name: noc-wrap-up
-description: Use at end-of-task wrap moments — triggers "anything else?", "are we done?", "wrap up", "what's left?", "final check", "done?", "before we ship", "before I push". Honest 3-5 polish-item survey, never reflexive "all good". Born from the 2026-05-26 evening session that caught 11 silent test failures via this exact discipline.
+description: Use at end-of-task wrap moments — "anything else?", "are we done?", "wrap up", "what's left?", "before we ship". Honest 3-5 polish-item survey.
 version: 1.3.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use at end-of-task wrap moments — triggers "anything else?", "are we done?", "wrap up", "what's left?", "final check", "done?", "before we ship", "before I push". Honest 3-5 polish-item survey, never reflexive "all good". Born from the 2026-05-26 evening session that caught 11 silent test failures via this exact discipline.
 
 # noc-wrap-up — honest assessment before the wrap
 
