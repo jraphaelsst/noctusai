@@ -39,14 +39,20 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from pydantic import BaseModel
 
 from noctusai_lib.primitives.background import run_in_thread
 from noctusai_lib.api import StrictHttpModel
+from noctusai_lib.api.access_tiers import access_tier
 
 from app.config import settings
-from app.dependencies import coerce_org_uuid, get_admin_client, get_current_user_org
+from app.dependencies import (
+    coerce_org_uuid,
+    get_admin_client,
+    get_current_user_org,
+    require_org_admin_or_platform_service,
+)
 from app.modules.meta_ads.services.ads_sync_service import AdsSyncService
 from app.modules.meta_ads.services.leads import leads_from_actions
 from app.modules.meta_ads.services.money import (
@@ -345,6 +351,10 @@ def _run_sync_job(
             svc.backfill_activities(
                 org_id=org_id, adapter=adapter, ad_account_id=ad_account_id
             )
+            svc.sync_ad_insights(
+                org_id=org_id, adapter=adapter, ad_account_id=ad_account_id,
+                force_backfill=True,
+            )
         else:
             today = datetime.now(timezone.utc).date()
             yesterday = today - timedelta(days=1)
@@ -358,6 +368,9 @@ def _run_sync_job(
                 org_id=org_id, adapter=adapter, ad_account_id=ad_account_id,
                 since=datetime.now(timezone.utc) - timedelta(days=2),
                 until=datetime.now(timezone.utc),
+            )
+            svc.sync_ad_insights(
+                org_id=org_id, adapter=adapter, ad_account_id=ad_account_id,
             )
         _set_job(job_id, status_="done")
     except MetaGraphError as exc:
@@ -1485,6 +1498,118 @@ def get_sync_status(job_id: str, auth: tuple = Depends(get_current_user_org)):
             status_code=status.HTTP_404_NOT_FOUND, detail="sync job not found"
         )
     return AdsSyncStatusOut(job_id=job_id, status=job["status"], detail=job.get("detail"))
+
+
+# ─── Per-property report (roadmap meta-ads-analytics-2026-11, S2b) ───────
+#
+# Tier ``org`` via ``require_org_admin_or_platform_service``: an admin of the
+# owning org (the phase-3 UI) or the platform service key with an explicit
+# ``org_id`` (the ``noctus.sw.*`` MCP tool). Every KPI comes from the seed
+# engine ``ads_kpis`` (see ``services/property_report_service.py``).
+_PROPERTY_CODE_PATTERN = r"^[Oo][Nn][Ee][0-9]{3,6}$"
+_REPORT_TIER_REASON = (
+    "an org's own ad data: admin of the selected org, or the platform service key naming "
+    "org_id (require_org_admin_or_platform_service)"
+)
+
+
+class PropertySummaryOut(BaseModel):
+    property_code: str
+    ads: int
+    active_ads: int
+    spend_cents: int
+    last_delivery_date: str | None = None
+
+
+class PropertiesListOut(BaseModel):
+    data: list[PropertySummaryOut]
+
+
+class PropertyReportOut(BaseModel):
+    """``report`` is ``ads_kpis.build_property_report(...).to_dict()`` verbatim
+    (schema ``noctus.meta-ads-kpis/v1``, money in major units as the engine
+    contract says); ``activity`` / ``adsets`` are ``asdict`` of the seed
+    ``AdActivity`` / ``AdSet``; ``captured_at`` = the oldest lifetime capture used."""
+
+    report: dict[str, Any]
+    activity: list[dict[str, Any]]
+    adsets: list[dict[str, Any]]
+    captured_at: str | None = None
+
+
+def get_property_report_service():
+    """Seam (Class-B): the read-side report service over the admin client."""
+    from app.modules.meta_ads.services.property_report_service import PropertyReportService
+
+    return PropertyReportService(admin_supabase=get_admin_client())
+
+
+def get_ads_owner_org() -> UUID | None:
+    """Seam: the ONE org the workspace-global ad account belongs to
+    (``meta_ads_org_id``). Only that org's report may pull from Meta: a Graph
+    refresh for any other org would copy the operator's ad data into it."""
+    from app.modules.meta_ads.scheduler import _target_org_id
+
+    return _target_org_id()
+
+
+def get_ads_lifetime_refresher():
+    """Seam: ``(org_id, ad_ids) -> rows written`` - pulls Meta's lifetime
+    aggregate for ``ad_ids`` into ``ads_insight_windows``."""
+
+    def _refresh(org_id: UUID, ad_ids: list[str]) -> int:
+        ad_account_id = _require_ad_account_id()
+        adapter = get_meta_adapter(org_id=str(org_id))
+        return AdsSyncService(admin_supabase=get_admin_client()).refresh_ad_lifetime(
+            org_id=org_id, adapter=adapter, ad_account_id=ad_account_id, ad_ids=ad_ids,
+        )
+
+    return _refresh
+
+
+@router.get("/properties", response_model=PropertiesListOut)
+@access_tier("org", reason=_REPORT_TIER_REASON)
+def list_properties(
+    org_id: UUID = Depends(require_org_admin_or_platform_service),
+    service: Any = Depends(get_property_report_service),
+):
+    """Property codes found in the org's ad names (``\\bONE\\d{3,6}\\b``), with
+    spend (cents) and the last delivery date, most recent first."""
+    return PropertiesListOut(
+        data=[PropertySummaryOut(**p) for p in service.list_properties(org_id=org_id)]
+    )
+
+
+@router.get("/properties/{code}/report", response_model=PropertyReportOut)
+@access_tier("org", reason=_REPORT_TIER_REASON)
+def get_property_report(
+    code: str = Path(..., pattern=_PROPERTY_CODE_PATTERN),
+    since: date = Query(..., description="Window start (YYYY-MM-DD)"),
+    until: date | None = Query(None, description="Window end (YYYY-MM-DD); default today (UTC)"),
+    org_id: UUID = Depends(require_org_admin_or_platform_service),
+    service: Any = Depends(get_property_report_service),
+    owner_org: UUID | None = Depends(get_ads_owner_org),
+    refresher: Any = Depends(get_ads_lifetime_refresher),
+):
+    until = until or datetime.now(timezone.utc).date()
+    if until < since:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="until must be on or after since",
+        )
+    refresh = (lambda ids: refresher(org_id, ids)) if owner_org == org_id else None
+    try:
+        payload = service.report(
+            org_id=org_id, code=code, since=since, until=until, refresh=refresh,
+        )
+    except MetaGraphError as exc:
+        return handle_meta_graph_error(exc)
+    if payload is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"no ad named with property code {code.upper()}",
+        )
+    return PropertyReportOut(**payload)
 
 
 __all__ = ["router"]

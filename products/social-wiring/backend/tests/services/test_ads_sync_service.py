@@ -16,10 +16,8 @@ Coverage:
     propagates out of every sync method, never swallowed to an empty
     write
 
-Fake admin client: ``noctusai_lib.testing.MockSupabaseClient``'s
-``upsert()`` does not yet simulate ``ON CONFLICT`` dedup (documented gap
-— "Upsert propagation is deferred to a follow-up project", see
-``mocks.py``); a purpose-built ``_FakeAdminClient`` below DOES apply the
+Fake admin client: ``tests.support.meta_ads_fakes.FakeAdminClient`` (shared
+with the ad-insights / property-report suites) DOES apply the
 ``on_conflict`` columns as a real dedup key (update-in-place on match,
 append otherwise; ``ignore_duplicates=True`` no-ops on match) so the
 "run twice -> no dup rows" assertions are genuine, not just "the fake
@@ -28,8 +26,6 @@ never grows" by omission.
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from types import SimpleNamespace
-from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -51,126 +47,7 @@ from app.modules.meta_ads.services.money import (
     cents_from_major_unit_float,
     cents_from_minor_unit_string,
 )
-
-
-# ─── Fake admin client — real on_conflict dedup semantics ───────────────
-class _FakeTable:
-    def __init__(self, store: list[dict]):
-        self._store = store
-        self._mode: str | None = None
-        self._filters: list[tuple[str, str, Any]] = []
-        self._order_col: str | None = None
-        self._order_desc = False
-        self._payload: dict | None = None
-        self._on_conflict: list[str] = []
-        self._ignore_duplicates = False
-
-    # select-side chain
-    def select(self, *_a, **_k):
-        self._mode = "select"
-        return self
-
-    def eq(self, col, val):
-        self._filters.append(("eq", col, val))
-        return self
-
-    def in_(self, col, vals):
-        self._filters.append(("in", col, list(vals)))
-        return self
-
-    def is_(self, col, val):
-        self._filters.append(("is", col, val))
-        return self
-
-    def gte(self, col, val):
-        self._filters.append(("gte", col, val))
-        return self
-
-    def lte(self, col, val):
-        self._filters.append(("lte", col, val))
-        return self
-
-    def order(self, col, desc=False):
-        self._order_col = col
-        self._order_desc = desc
-        return self
-
-    # write-side chain
-    def upsert(self, payload, *, on_conflict="", ignore_duplicates=False, **_k):
-        self._mode = "upsert"
-        self._payload = dict(payload)
-        self._on_conflict = [c.strip() for c in on_conflict.split(",") if c.strip()]
-        self._ignore_duplicates = ignore_duplicates
-        return self
-
-    def execute(self):
-        if self._mode == "upsert":
-            return self._do_upsert()
-        return self._do_select()
-
-    def _matches_conflict(self, row: dict) -> bool:
-        for c in self._on_conflict:
-            if c == "breakdown_key_norm":
-                # Mirrors the migration's `breakdown_key_norm GENERATED
-                # ALWAYS AS (COALESCE(breakdown_key, '')) STORED` column
-                # — the real UNIQUE target is the normalized value, not
-                # the raw nullable `breakdown_key` the payload actually
-                # carries (Postgres computes the generated column
-                # itself; this fake mirrors that computation rather
-                # than reading a same-named payload key that never
-                # exists).
-                if (row.get("breakdown_key") or "") != (self._payload.get("breakdown_key") or ""):
-                    return False
-                continue
-            if row.get(c) != self._payload.get(c):
-                return False
-        return True
-
-    def _do_upsert(self):
-        existing_idx = None
-        if self._on_conflict:
-            for i, row in enumerate(self._store):
-                if self._matches_conflict(row):
-                    existing_idx = i
-                    break
-        if existing_idx is not None:
-            if not self._ignore_duplicates:
-                self._store[existing_idx] = {**self._store[existing_idx], **self._payload}
-        else:
-            self._store.append(dict(self._payload))
-        return SimpleNamespace(data=[dict(self._payload)])
-
-    def _do_select(self):
-        rows = list(self._store)
-        for op, col, val in self._filters:
-            if op == "eq":
-                rows = [r for r in rows if r.get(col) == val]
-            elif op == "in":
-                rows = [r for r in rows if r.get(col) in val]
-            elif op == "is":
-                target = None if val in ("null", None) else val
-                rows = [r for r in rows if r.get(col) == target]
-            elif op == "gte":
-                rows = [r for r in rows if r.get(col) is not None and r.get(col) >= val]
-            elif op == "lte":
-                rows = [r for r in rows if r.get(col) is not None and r.get(col) <= val]
-        if self._order_col:
-            rows = sorted(
-                rows, key=lambda r: r.get(self._order_col) or "", reverse=self._order_desc
-            )
-        return SimpleNamespace(data=rows)
-
-
-class _FakeAdminClient:
-    def __init__(self) -> None:
-        self.tables: dict[str, list[dict]] = {}
-
-    def schema(self, _name: str) -> "_FakeAdminClient":
-        return self
-
-    def table(self, name: str) -> _FakeTable:
-        self.tables.setdefault(name, [])
-        return _FakeTable(self.tables[name])
+from tests.support.meta_ads_fakes import FakeAdminClient as _FakeAdminClient
 
 
 ORG_ID = uuid4()
@@ -362,7 +239,8 @@ class TestSyncHierarchy:
             org_id=ORG_ID, adapter=second, ad_account_id=_ACT_ID
         )
 
-        assert counts == {"campaigns": 1, "adsets": 2, "ads": 2}
+        assert counts == {"campaigns": 1, "adsets": 2, "ads": 2,
+                          "campaigns_missing": 0, "adsets_missing": 0, "ads_missing": 0}
         rows = {r["object_id"]: r for r in admin.tables["ads_objects"]}
         assert len(admin.tables["ads_objects"]) == 5  # upsert, never a dup row
         ad1 = rows["ad_1"]
