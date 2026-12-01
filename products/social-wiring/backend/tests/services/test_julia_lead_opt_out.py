@@ -90,7 +90,20 @@ class TestReviewAsk:
         assert asyncio.run(av.executar_pedido(job, client=w.sw, enviar=enviar, agora=MANHA, agents=w.agents)) == "enviado"
         assert len(enviados) == 1
 
-    @pytest.mark.parametrize("agents", [None, FakeAgentsClient(errors={"consentimento": AgentsUpstreamError("down")})])
+    def test_no_agents_client_refuses_before_anything_is_asked(self, lead_world):
+        """No agents client: Julia's mode cannot be read (the review ask is a push, `julia_modo_service`), so it is refused first --
+        still fail closed, nothing is sent."""
+        w = lead_world
+        c, job = _pedido(w)
+        enviados: list = []
+
+        async def enviar(contato, texto, liberacao):
+            enviados.append(texto)
+
+        assert asyncio.run(av.executar_pedido(job, client=w.sw, enviar=enviar, agora=MANHA, agents=None)) == "bloqueado:agents_indisponivel"
+        assert enviados == []
+
+    @pytest.mark.parametrize("agents", [FakeAgentsClient(errors={"consentimento": AgentsUpstreamError("down")})])
     def test_an_unreadable_consent_state_refuses_instead_of_assuming_consent(self, lead_world, agents):
         w = lead_world
         c, job = _pedido(w)
