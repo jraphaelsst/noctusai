@@ -70,15 +70,17 @@ def _host_do_social_wiring() -> str | None:
     (``/privacidade/<slug>``, Julia-line CONTRACT), so a ``url`` spec may always point there; deriving it means no
     deploy has to repeat the host in ``SPEC_HOSTS_PUBLICOS`` by hand (the 2026-12-01 go-live was blocked by exactly
     that gap). ``None`` when the roster does not name social-wiring here: only the explicit setting then applies."""
-    from urllib.parse import urlsplit
-
     from noctusai_lib.config.product_urls import resolve_product_url
 
     try:
         url = resolve_product_url("social-wiring")
     except ValueError:
         return None
-    return (urlsplit(url).hostname or "").lower() or None
+    # plain string parsing: this module is on the channel-turn path, which imports no HTTP-capable library (urllib
+    # included -- tests/channels/test_julia_sem_links_externos.py)
+    resto = url.split("://", 1)[-1]
+    host = resto.split("/", 1)[0].rsplit("@", 1)[-1].split(":", 1)[0].strip().lower()
+    return host or None
 
 
 def config_atual() -> ConfigValidacao:

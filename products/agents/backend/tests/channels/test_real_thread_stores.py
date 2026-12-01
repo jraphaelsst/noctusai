@@ -110,7 +110,7 @@ def test_list_abertos_asks_for_the_active_participants_with_the_last_lead_messag
            "conversations": {"ultima_mensagem_lead_em": NOW}}
     client = ScriptedClient(SimpleNamespace(data=[row]))
     [aberto] = SupabaseThreadStore(client).list_abertos(org, agent)
-    assert aberto.thread_id == thread and aberto.ultima_mensagem_lead_em == NOW
+    assert aberto.thread_id == thread and aberto.ultima_mensagem_lead_em == datetime.fromisoformat(NOW)  # parsed, never the raw string
     names = [c[0] for c in client.log[0][1]]
     assert "range" in names  # past PostgREST's silent 1000-row cap
     assert _eqs(client.log[0][1]) == {"org_id": str(org), "agent_id": str(agent), "estado": "ativo"}
