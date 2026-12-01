@@ -48,8 +48,8 @@ def _lotes(valores: list[str]):
         yield valores[i:i + _IN_LOTE]
 
 
-def _todas(fetch_page, label: str) -> list[dict[str, Any]]:
-    return list(iter_paged_rows(fetch_page, id_key="id", label=label))
+def _todas(fetch_page, label: str, *, id_key: str = "id") -> list[dict[str, Any]]:
+    return list(iter_paged_rows(fetch_page, id_key=id_key, label=label))
 
 
 # ── etiquetas ───────────────────────────────────────────────────────────────
@@ -269,7 +269,8 @@ def _chats_sem_contato(client: Any, ctx: AcessoCtx, *, arquivados: bool) -> list
         for chat in _todas(
             lambda a, b, conexao=conexao: client.table(T_CHATS).select("*").eq("org_id", str(ctx.org_id))
             .eq("connection_id", conexao).eq("archived", arquivados).order("chat_id").range(a, b).execute().data,
-            "whatsapp_chats",
+            # whatsapp_chats has NO `id` column (PK = connection_id + chat_id); within one connection chat_id is unique
+            "whatsapp_chats", id_key="chat_id",
         ):
             if (conexao, str(chat["chat_id"])) in cobertos or is_non_conversation_jid(chat["chat_id"]):
                 continue

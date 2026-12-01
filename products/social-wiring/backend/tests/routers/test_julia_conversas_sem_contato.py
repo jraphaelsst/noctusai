@@ -102,3 +102,15 @@ class TestChatsSemContato:
         cols = admin.get("/api/julia/conversas?view=kanban").json()["data"]["colunas"]
         assert _chave() in {i["id"] for i in cols[0]["itens"]}
         assert cols[-1]["total"] == 1
+
+
+class TestChatsTableHasNoIdColumn:
+    """Regression (prod 500, 2026-12-01): real `whatsapp_chats` has NO `id` column (PK = connection_id + chat_id), but the
+    mock DB auto-adds an `id` on insert, so `seed_chat` hid the bug. The row is set as-is here, exactly the prod shape."""
+
+    def test_listing_works_when_chat_rows_have_no_id(self, admin):
+        row = admin.w.seed_chat(SOLTO, title="Marcos")
+        admin.w.sw.set_table_data("whatsapp_chats", [{k: v for k, v in row.items() if k != "id"}])
+        r = admin.get("/api/julia/conversas")
+        assert r.status_code == 200
+        assert _chave() in {i["id"] for i in r.json()["data"]}
