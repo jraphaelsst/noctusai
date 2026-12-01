@@ -20670,6 +20670,7 @@ def check_all_products() -> tuple[int, list]:
     # authoring discipline on .claude/skills + .claude/agents so new surfaces
     # conform by construction (sibling of check_claude_md_router/check_memory_md_index).
     all_issues.extend(check_skill_format())
+    all_issues.extend(check_skill_listing_budget())
     all_issues.extend(check_agent_format())
     all_issues.extend(check_agent_archetype_contract())
     all_issues.extend(check_agent_names_resolve())
@@ -21546,6 +21547,56 @@ def check_skill_format(repo_root: Path | None = None) -> list[dict]:
                 "issue": "SKILL.md frontmatter missing `description:` — the description carries the trigger phrases the harness uses to auto-fire the skill.",
                 "severity": "high",
             })
+    return issues
+
+
+# Claude Code lists every skill/command name + description each turn under a
+# budget (1% of the context window); over budget it drops the descriptions of
+# the least-used entries, which then cannot phrase-trigger. Each entry is also
+# capped at 1,536 chars. Our caps are deliberately tighter than the harness.
+# Source: https://code.claude.com/docs/en/skills.md § "Skill descriptions are cut short".
+SKILL_LISTING_ITEM_CAP = 200
+SKILL_LISTING_TOTAL_BUDGET = 9000
+
+
+def check_skill_listing_budget(repo_root: Path | None = None) -> list[dict]:
+    """Keeper: skill + command `description:` text fits the harness listing budget.
+
+    Per-item cap `SKILL_LISTING_ITEM_CAP`, total `SKILL_LISTING_TOTAL_BUDGET`
+    across `.claude/skills/*/SKILL.md` + `.claude/commands/*.md`. A dropped
+    description cannot phrase-trigger its skill. Move prose into the body and
+    keep only the trigger phrases (skill-creator § Listing budget). Severity
+    `warning` (shadow); sibling of check_skill_format.
+    """
+    root = repo_root or REPO_ROOT
+    files = sorted((root / ".claude" / "skills").glob("*/SKILL.md")) + sorted(
+        (root / ".claude" / "commands").glob("*.md"))
+    issues: list[dict] = []
+    total = 0
+    for f in files:
+        try:
+            fm = _parse_frontmatter(f.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError):
+            continue
+        desc = (fm or {}).get("description", "")
+        rel = str(f.relative_to(root))
+        if desc[:1] in (">", "|"):
+            issues.append({
+                "product": "<harness>", "file": rel, "severity": "warning",
+                "issue": "description uses a YAML block scalar (`>`/`|`) — keep it a single-line string so its length is measurable.",
+            })
+            continue
+        total += len(desc)
+        if len(desc) > SKILL_LISTING_ITEM_CAP:
+            issues.append({
+                "product": "<harness>", "file": rel, "severity": "warning",
+                "issue": f"description is {len(desc)} chars (cap {SKILL_LISTING_ITEM_CAP}) — trim to the trigger phrases and move prose into the body; over-budget listings drop the description entirely.",
+            })
+    if total > SKILL_LISTING_TOTAL_BUDGET:
+        issues.append({
+            "product": "<harness>", "file": ".claude/skills + .claude/commands", "severity": "warning",
+            "issue": f"total description text is {total} chars (budget {SKILL_LISTING_TOTAL_BUDGET}) across {len(files)} entries — the harness drops descriptions of the least-used skills past its budget.",
+        })
     return issues
 
 

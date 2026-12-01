@@ -131,9 +131,9 @@ services:
       noctus-net:
         aliases: [waha]                # tunnel ingress -> http://waha:3000 (public access model: owner decision, runbook § 3)
     environment:
-      # Internal hop on noctus-net: independent of the public n8n edge / any Access policy on it.
-      WHATSAPP_HOOK_URL: http://n8n:5678/webhook/webhook
-      WHATSAPP_HOOK_EVENTS: message
+      # NO global webhook (owner 2026-11-28). Every line's events reach its product through the per-session
+      # `config.webhooks` (social-wiring sets its own HMAC-signed URL on session start). The old global hook to n8n
+      # had no active workflow (404 x15 retries per message) and would silently copy lead messages to a second system.
       # NOWEB auto-refreshes the pairing QR; GOWS expires it after ~20s and marks
       # the session FAILED (a hostile pairing UX). NOWEB is WAHA-Core-supported.
       WHATSAPP_DEFAULT_ENGINE: NOWEB

@@ -142,11 +142,12 @@ def test_no_escape_markers_left_for_the_images_that_can_be_pinned():
         assert "pin-ok" not in text and "image-pin-" not in text, rel
 
 
-def test_waha_services_pinned_internal_hook_and_username_is_a_plain_default():
+def test_waha_services_pinned_no_global_hook_and_username_is_a_plain_default():
     env = _compose("deploy/services/compose.services.yml")["services"]["waha"]["environment"]
     for key in ("WAHA_DASHBOARD_USERNAME", "WHATSAPP_SWAGGER_USERNAME"):
         assert env[key] == "${WAHA_DASHBOARD_USERNAME:-noc-admin}", key  # not a secret: committed default, overridable
-    assert env["WHATSAPP_HOOK_URL"].startswith("http://n8n:5678/")
+    # No global hook (owner 2026-11-28): events reach a product only through the session's own config.webhooks.
+    assert "WHATSAPP_HOOK_URL" not in env and "WHATSAPP_HOOK_EVENTS" not in env
     assert "@sha256:" in _compose("deploy/services/compose.services.yml")["services"]["waha"]["image"]
     infra = _compose("deploy/fleet/compose.infra.prod.yml")["services"]["waha"]["image"]
     assert "latest" not in infra

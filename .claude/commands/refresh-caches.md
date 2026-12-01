@@ -1,6 +1,8 @@
 ---
-description: Refresh all 5 keeper-mirror caches in one shot. Use after pulling many changes, switching branches, or warming up a fresh session. Composes the 3-leg mirror contract's eager + lazy legs into one explicit pass.
+description: Refresh all 5 keeper-mirror caches in one pass. Use after pulling many changes or switching branches.
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Refresh all 5 keeper-mirror caches in one shot. Use after pulling many changes, switching branches, or warming up a fresh session. Composes the 3-leg mirror contract's eager + lazy legs into one explicit pass.
 
 # /refresh-caches — orchestrated refresh of every keeper-mirror cache
 

@@ -56,3 +56,20 @@ instances:
     # step -- declaring it here pairs nothing.
     line_policy: {send: enabled, mark_online: false, full_sync: false, auto_repair: false}
     dashboard: false
+  # -- Team lines (project one-agentic-ops, owner 2026-11-30): each team member's OWN WhatsApp number, one container each.
+  # CORE = one session per container, so "one team WAHA with N sessions" is N containers (or WAHA Plus, a paid license).
+  # Declared only: nothing is paired and no session is started; the owner pairs each QR at a later, consented step.
+  # social-wiring sends from the member's line only when it is configured AND WORKING, otherwise from the main line
+  # (`shared`, the SDR/Julia line). KB § CONTEXT/INTEGRATIONS/whatsapp.md § 6b.
+  - name: one-juridico             # Marina (juridico) -> service waha-one-juridico, http://waha-one-juridico:3000, volume noctus-waha-one-juridico
+    product: social-wiring
+    session: default               # CORE: always `default`; the line's NAME is `one-juridico`
+    # A team member's work line: replies are sent (send on); presence + full history sync off (no backfill of the chats that
+    # were there before go-live -- flip deliberately); a human drives any re-pair; dashboard + Swagger off (they can send).
+    line_policy: {send: enabled, mark_online: false, full_sync: false, auto_repair: false}
+    dashboard: false
+  - name: one-adm                  # Tamires (administrativo) -> service waha-one-adm, http://waha-one-adm:3000, volume noctus-waha-one-adm
+    product: social-wiring
+    session: default
+    line_policy: {send: enabled, mark_online: false, full_sync: false, auto_repair: false}
+    dashboard: false

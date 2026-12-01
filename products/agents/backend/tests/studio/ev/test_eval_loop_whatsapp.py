@@ -7,11 +7,12 @@ from app.notification_kinds import KIND_EVAL_LOOP_CHECKPOINT, KIND_EVAL_LOOP_PAR
 from app.studio.eval_loop_whatsapp import texto_checkpoint, texto_parada
 
 
-def test_the_two_kinds_are_declared_for_whatsapp_and_in_app():
+def test_the_two_kinds_are_declared_for_email_and_in_app():
+    """Internal NoctusAI notices never go by WhatsApp (owner rule 2026-11-30): e-mail + in-app only."""
     assert PRODUCT == "agents"
     by = {k.kind: k for k in KINDS}
     assert set(by) == {KIND_EVAL_LOOP_PARADA, KIND_EVAL_LOOP_CHECKPOINT} == {"eval_loop_parada", "eval_loop_checkpoint"}
-    assert all(k.canais == ("whatsapp", "in_app") and k.titulo and k.descricao and k.gatilho for k in KINDS)
+    assert all(k.canais == ("email", "in_app") and k.titulo and k.descricao and k.gatilho for k in KINDS)
     assert {k.kind for k in declared_kinds("agents")} >= set(by)
 
 

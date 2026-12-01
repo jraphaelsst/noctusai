@@ -19,6 +19,8 @@ from typing import Any, Mapping, Optional
 
 OBS_VENDA = "ObsVenda"
 OBS_LOCACAO = "ObsLocacao"
+#: the client (cliente) twin of `ObsVenda`: same dated-line pattern (vista.md § 4.8, client edits).
+OBS_CLIENTE = "Observacoes"
 _DATADA = re.compile(r"^\s*\d{2}/\d{2}/\d{2,4}")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 _TEL = re.compile(r"\+?\d[\d\s().-]{8,}\d")
@@ -72,11 +74,31 @@ def compor_campos(
     conversa_url: Optional[str] = None, rotulos: Optional[Mapping[str, str]] = None, hoje: Optional[date] = None,
 ) -> tuple[dict[str, Any], str]:
     """`(fields to PUT, the note line)`: `campos` plus the updated Obs field, built from `atual` (the CURRENT detalhes record)."""
+    return compor_campos_em(
+        campo_obs(finalidade), campos, atual, fonte=fonte, canal=canal, motivo=motivo, autor=autor, conversa_url=conversa_url,
+        rotulos=rotulos, hoje=hoje)
+
+
+def compor_campos_em(
+    campo_nota: str, campos: Mapping[str, Any], atual: Mapping[str, Any], *, fonte: str, canal: str, motivo: str, autor: str,
+    conversa_url: Optional[str] = None, rotulos: Optional[Mapping[str, str]] = None, hoje: Optional[date] = None,
+) -> tuple[dict[str, Any], str]:
+    """`compor_campos` for an explicit note field (`ObsVenda` / `ObsLocacao` / clientes `Observacoes`)."""
     exigir_motivo(motivo, autor)
-    obs = campo_obs(finalidade)
     partes = [f"{(rotulos or {}).get(k, k)} {_limpo(atual.get(k)) or '—'} → {_limpo(v) or '—'}" for k, v in campos.items()]
     linha = _linha_multipla(partes, fonte, canal, motivo, autor, conversa_url, hoje)
-    return {**campos, obs: inserir_linha(atual.get(obs), linha)}, linha
+    return {**campos, campo_nota: inserir_linha(atual.get(campo_nota), linha)}, linha
+
+
+def compor_nota(
+    atual: Optional[str], descricao: str, *, fonte: str, canal: str, motivo: str, autor: str,
+    conversa_url: Optional[str] = None, hoje: Optional[date] = None,
+) -> tuple[str, str]:
+    """`(the note field's new text, the line)` for a change that is not a field edit (e.g. `fotos +2 (foto1, foto2)`)."""
+    if not _limpo(descricao):
+        raise ValueError("compor_nota needs a non-empty `descricao` of what changed")
+    linha = _linha_multipla([_limpo(descricao)], fonte, canal, motivo, autor, conversa_url, hoje)
+    return inserir_linha(atual, linha), linha
 
 
 def _linha_multipla(partes: list[str], fonte: str, canal: str, motivo: str, autor: str, conversa_url: Optional[str], hoje: Optional[date]) -> str:

@@ -1,8 +1,10 @@
 ---
 name: noc-archive-absorb
-description: Use at EVERY teardown / archive / close-out moment — triggers "archive this project", "close out findings.md", "delete the worktree", "we're done with this project", "clean up the project folder", "absorb the findings", "end idle agents", "stop the background agents", "free some space", "kill that agent", "this session is ending". The two-leg gate — absorption (learnings → durable homes) + recovery pointer — BEFORE anything is archived or deleted.
+description: Use at every teardown or archive moment — "archive this project", "close out findings.md", "delete the worktree", "stop the background agents", "this session is ending".
 version: 1.0.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use at EVERY teardown / archive / close-out moment — triggers "archive this project", "close out findings.md", "delete the worktree", "we're done with this project", "clean up the project folder", "absorb the findings", "end idle agents", "stop the background agents", "free some space", "kill that agent", "this session is ending". The two-leg gate — absorption (learnings → durable homes) + recovery pointer — BEFORE anything is archived or deleted.
 
 # noc-archive-absorb — nothing durable dies in an archive
 

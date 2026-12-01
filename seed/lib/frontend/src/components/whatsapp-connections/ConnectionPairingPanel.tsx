@@ -35,6 +35,9 @@ export function ConnectionStatusBadge({ status, paired }: { status: string | nul
   );
 }
 
+/** A session WAHA gave up on (e.g. the phone removed the linked device): restart cannot revive it, only recover can. */
+const DEAD_STATUSES = new Set(['FAILED', 'STOPPED']);
+
 const DEFAULT_LOGOUT_TEXT = 'A linha será desconectada do WhatsApp e precisará ser pareada de novo com um QR.';
 
 export interface ConnectionPairingPanelProps {
@@ -72,7 +75,8 @@ export function ConnectionPairingPanel({
   const recover = hooks.useRecoverConnection();
 
   const paired = !!status.data?.paired;
-  const showQr = canManage && !borrowed && !paired && !!connectionId;
+  const dead = !paired && DEAD_STATUSES.has(String(status.data?.status ?? '').toUpperCase());
+  const showQr = canManage && !borrowed && !paired && !!connectionId && !dead;
   // Called unconditionally; `enabled` stops its polling once paired / hidden.
   const qr = hooks.useConnectionQr(connectionId ?? null, enabled && showQr);
 
@@ -154,6 +158,21 @@ export function ConnectionPairingPanel({
         </div>
       )}
 
+      {dead && !borrowed && (
+        <div
+          role="alert"
+          className="grid gap-1 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm"
+          data-testid="wa-dead-session"
+        >
+          <p className="font-medium text-destructive">O WhatsApp desconectou este aparelho.</p>
+          <p className="text-muted-foreground">
+            {canManage
+              ? 'Clique em Recuperar conexão e leia o novo QR em Aparelhos conectados no celular da empresa. Enquanto isso, nenhuma mensagem é recebida ou enviada por este número.'
+              : 'Peça a um owner ou admin da organização para recuperar a conexão. Enquanto isso, nenhuma mensagem é recebida ou enviada por este número.'}
+          </p>
+        </div>
+      )}
+
       {borrowed && (
         <p className="rounded-md border bg-muted/30 p-2 text-xs text-muted-foreground" data-testid="wa-borrowed-note">
           Esta conexão usa a sessão de WhatsApp de outro app. Parear, reiniciar e desconectar são feitos por quem é
@@ -175,12 +194,17 @@ export function ConnectionPairingPanel({
 
       {(canManage || borrowed) && (
         <div className="flex flex-wrap gap-2" data-testid="wa-pairing-actions">
-          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => actions.start.mutate(connectionId)}>
-            {actions.start.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Iniciar'}
-          </Button>
-          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => actions.restart.mutate(connectionId)}>
-            {actions.restart.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Reiniciar'}
-          </Button>
+          {/* A dead session is only revived by the recover ladder: Iniciar/Reiniciar would re-try the dead credentials. */}
+          {!dead && (
+            <>
+              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => actions.start.mutate(connectionId)}>
+                {actions.start.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Iniciar'}
+              </Button>
+              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => actions.restart.mutate(connectionId)}>
+                {actions.restart.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Reiniciar'}
+              </Button>
+            </>
+          )}
           <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void onLogout()}>
             {actions.logout.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Desconectar'}
           </Button>

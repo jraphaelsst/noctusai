@@ -16,7 +16,10 @@
  * pt-BR copy preserved.
  */
 import { createProductApp, createProductLayout } from "@noctusai/seed";
-import infra from '@noctusai/seed/infra';
+import type { ComponentProps } from "react";
+import { WhatsAppChatDockProvider } from "@/features/whatsapp-chat/WhatsAppChatDock";
+import infra, { api } from '@noctusai/seed/infra';
+import type { FrontsMe } from '@noctusai/lib';
 import { useSocialWiringLayoutEnrichment } from "@/hooks/useLayoutEnrichment";
 import { NAV_GROUPS, NAV_FALLBACK, STANDALONE_ITEMS, STANDALONE_FALLBACK } from "@/nav/navGroups";
 import { JULIA_PAGES } from "@/nav/julia";
@@ -90,6 +93,7 @@ const ClientesBoard = lazyWithReload(() => import("@/pages/clientes/ClientesBoar
 const RevisaoFila = lazyWithReload(() => import("@/pages/clientes/RevisaoFila"));
 const PessoaPage = lazyWithReload(() => import("@/pages/PessoaPage"));
 const Agendamentos = lazyWithReload(() => import("@/pages/scheduling/Agendamentos"));
+const Agenda = lazyWithReload(() => import("@/pages/agenda/Agenda"));
 const EmailPainel = lazyWithReload(() => import("@/pages/email/Painel"));
 const EmailCampanhasNoc = lazyWithReload(() => import("@/pages/email/Campanhas"));
 const EmailContatosNoc = lazyWithReload(() => import("@/pages/email/Contatos"));
@@ -160,9 +164,13 @@ const AtendimentoBlocos = lazyWithReload(() => import("@/pages/AtendimentoBlocos
 const Supervisao = lazyWithReload(() => import("@/pages/Supervisao"));
 // Guia de documentos — status_pagina `guia_documentos` (migration 309).
 const GuiaDocumentos = lazyWithReload(() => import("@/pages/GuiaDocumentos"));
+// Inbox per team WhatsApp line (sw-whatsapp-chat-janela) — status_pagina `conversas_*` (migration 381).
+const ConversasJuridico = lazyWithReload(() => import("@/features/whatsapp-chat/pages/ConversasJuridico"));
+const ConversasAdministrativo = lazyWithReload(() => import("@/features/whatsapp-chat/pages/ConversasAdministrativo"));
+const ConversasMarketing = lazyWithReload(() => import("@/features/whatsapp-chat/pages/ConversasMarketing"));
 
 
-const Layout = createProductLayout({
+const BaseLayout = createProductLayout({
   brandIcon: Share2,
   brandTitle: "Social Wiring",
   navGroups: NAV_GROUPS,
@@ -172,7 +180,15 @@ const Layout = createProductLayout({
   ...infra.appConfig,
   NotificationBell: infra.NotificationBell,
   useLayoutEnrichment: useSocialWiringLayoutEnrichment,
+  fetchFronts: () => api.get<FrontsMe>('/api/frentes/me'),
 });
+
+// The floating WhatsApp windows (`<WhatsAppButton/>` anywhere opens one) live above every page: ONE dock, mounted here.
+const Layout = (props: ComponentProps<typeof BaseLayout>) => (
+  <WhatsAppChatDockProvider>
+    <BaseLayout {...props} />
+  </WhatsAppChatDockProvider>
+);
 
 export default createProductApp({
   routes: [
@@ -213,6 +229,9 @@ export default createProductApp({
     { path: "/portal-roi", component: PortalRoi },
     { path: "/atendimento-blocos", component: AtendimentoBlocos },
     { path: "/supervisao", component: Supervisao },
+    { path: "/conversas/juridico", component: ConversasJuridico },
+    { path: "/conversas/administrativo", component: ConversasAdministrativo },
+    { path: "/conversas/marketing", component: ConversasMarketing },
     { path: "/certidoes", component: Certidoes },
     { path: "/matriculas", component: Matriculas },
     { path: "/agentes-financeiros", component: AgentesFinanceiros },
@@ -265,6 +284,7 @@ export default createProductApp({
     { path: "/permutas", component: Permutas },
     { path: "/condominios", component: Condominios },
     { path: "/agendamentos", component: Agendamentos },
+    { path: "/agenda", component: Agenda },
     { path: "/email", component: EmailPainel },
     { path: "/email/campanhas", component: EmailCampanhasNoc },
     { path: "/email/contatos", component: EmailContatosNoc },

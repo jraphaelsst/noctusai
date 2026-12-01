@@ -297,7 +297,7 @@ services:
       # The shared `waha` host + every other social-wiring line (e.g. `sw-vendas`) are DECLARED in deploy/fleet/waha-instances.yml;
       # this value is DERIVED from it (`"*"` = the shared host, a URL key = a dedicated line) and keeper-checked
       # (check_waha_instances_render_sync) -- never hand-edit. The api key + HMAC secret NAMES per line: seed `DECLARED_LINES`.
-      WAHA_LINE_POLICIES: '{"*":{"send":"enabled","mark_online":true,"full_sync":true,"auto_repair":true},"http://waha-sw-vendas:3000":{"send":"enabled","mark_online":false,"full_sync":false,"auto_repair":false}}'
+      WAHA_LINE_POLICIES: '{"*":{"send":"enabled","mark_online":true,"full_sync":true,"auto_repair":true},"http://waha-one-adm:3000":{"send":"enabled","mark_online":false,"full_sync":false,"auto_repair":false},"http://waha-one-juridico:3000":{"send":"enabled","mark_online":false,"full_sync":false,"auto_repair":false},"http://waha-sw-vendas:3000":{"send":"enabled","mark_online":false,"full_sync":false,"auto_repair":false}}'
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8011/api/health"]
       interval: 30s

@@ -271,9 +271,10 @@ export type {
 // Chat organ — provider-agnostic 2-pane chat window (thread list + thread
 // panel + composer), driven by an `adapter` hooks bag (WhatsApp + Instagram
 // DMs are the first two consumers; see `KB § PATTERNS/frontend/frontend.md`).
-export { ChatWindow } from "./chat";
+export { ChatWindow, ChatThreadPanel } from "./chat";
 export type {
   ChatWindowProps,
+  ChatThreadPanelProps,
   ChatWindowAdapter,
   ChatThread,
   ChatMessage,

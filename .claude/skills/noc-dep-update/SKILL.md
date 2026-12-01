@@ -1,8 +1,10 @@
 ---
 name: noc-dep-update
-description: Use for ANY npm dependency change — triggers "bump X", "update dependency", "dependabot PR", "CVE / security alert", "this PR can't go green", "migrate to vN", "pin this version", "upgrade react-router / postcss / vite". Four decision gates that stop the two recurring traps — freezing the fleet with an exact `overrides` pin, and mistaking a self-inflicted block for upstream incompatibility.
+description: Use for ANY npm dependency change — "bump X", "dependabot PR", "CVE alert", "this PR can't go green", "pin this version", "upgrade vite". Four decision gates.
 version: 1.0.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use for ANY npm dependency change — triggers "bump X", "update dependency", "dependabot PR", "CVE / security alert", "this PR can't go green", "migrate to vN", "pin this version", "upgrade react-router / postcss / vite". Four decision gates that stop the two recurring traps — freezing the fleet with an exact `overrides` pin, and mistaking a self-inflicted block for upstream incompatibility.
 
 # noc-dep-update — how to change a dependency without freezing the fleet
 

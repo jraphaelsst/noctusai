@@ -49,7 +49,7 @@ import {
 import type { LogoutScope, NavGroup, NavItem } from "@noctusai/lib/design-system";
 import {
   resolveEffectiveSSOContext, isTrial, subscriptionDaysRemaining, licenseDaysRemaining,
-  usePageStatus, filterNavByPageStatus, stripNavRoutes, env, ORG_ROLE_LABELS, endSessionLocally, leaveProduct, dropProductCookieSession,
+  usePageStatus, filterNavByPageStatus, useFronts, filterNavByFronts, stripNavRoutes, env, ORG_ROLE_LABELS, endSessionLocally, leaveProduct, dropProductCookieSession,
   useOrgScopeEpoch, useOrgSwapInFlight,
 } from "@noctusai/lib";
 import type { NavGroupWithRoute, NavItemWithRoute, StatusPagina } from "@noctusai/lib";
@@ -222,6 +222,8 @@ export interface ProductLayoutConfig {
    * theme persistence, role labels, loading state.
    */
   useLayoutEnrichment?: () => LayoutEnrichment;
+  /** `GET /api/frentes/me` fetcher; products tagging nav with `frente` pass it (omitted ⇒ nav unfiltered). */
+  fetchFronts?: () => Promise<import("@noctusai/lib").FrontsMe>;
   /**
    * Cookie-session auth overrides — the sibling of `supabase` for
    * products on `createSessionAuthProvider`. See `LayoutSessionAuth` for
@@ -292,6 +294,10 @@ function useNoStatusPaginas(): { data?: StatusPagina[] } {
   return { data: undefined };
 }
 
+function hasFrenteTag(groups: ReadonlyArray<{ items: ReadonlyArray<{ frente?: string }>; groups?: any[]; frente?: string }>): boolean {
+  return groups.some((g) => !!g.frente || g.items.some((i) => !!i.frente) || (g.groups ? hasFrenteTag(g.groups) : false));
+}
+
 export function createProductLayout(config: ProductLayoutConfig) {
   const {
     brandIcon,
@@ -310,7 +316,10 @@ export function createProductLayout(config: ProductLayoutConfig) {
     brandSubtitleOverride,
     useLayoutEnrichment,
     helpChat,
+    fetchFronts,
   } = config;
+  // Fronts: only products tagging nav items with `frente` call GET /api/frentes/me.
+  const hasFrenteItems = hasFrenteTag(navGroupsWithRoutes);
 
   if (!sessionAuth && !supabase) {
     throw new Error(
@@ -362,6 +371,8 @@ export function createProductLayout(config: ProductLayoutConfig) {
       !sessionAuth && !!user && !!supabase,
     );
     const { data: sessionStatusPaginas } = useSessionStatusPaginas();
+    // Fronts (one-agentic-ops): only fetched when some nav item declares `frente`; pending = show all.
+    const { fronts } = useFronts(fetchFronts, hasFrenteItems);
     const statusPaginas = sessionAuth ? sessionStatusPaginas : supabaseStatusPaginas;
 
     // Staff behind the org picker (or a pending entry): org-scoped header widgets are not
@@ -403,9 +414,9 @@ export function createProductLayout(config: ProductLayoutConfig) {
     const allNavFallback = enrichment.extraNavGroups?.length
       ? [...navGroupsFallback, ...stripNavRoutes(enrichment.extraNavGroups) as NavGroup[]]
       : navGroupsFallback;
-    const navGroups = (statusPaginas?.length
+    const navGroups = filterNavByFronts((statusPaginas?.length
       ? filterNavByPageStatus(allNavGroups, statusPaginas, effectiveRole)
-      : allNavFallback) as NavGroup[];
+      : allNavFallback) as any[], fronts) as NavGroup[];
 
     // Standalone items
     const standaloneItems: NavItem[] = standaloneWithRoutes?.length

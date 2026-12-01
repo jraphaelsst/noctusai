@@ -50,7 +50,7 @@ study). Everything we built under that name is Julia: code `julia_*`, tables `ju
 - **Agent tools**: `POST /api/julia/ferramentas/{nome}` (product token, scope `social-wiring:lais-tools`, issuer `agents`). The scope string and the Meta template-name prefix `lais_<id>` are identities stored outside SW and keep their old spelling (`NOC-REMEDIATE[rename-lais-tools-scope]`, `[rename-lais-meta-template-prefix]`). Tools: `buscar_imoveis` (structured query, `similar_a`, `excluir_codigos`, `limite` 1..5, one-axis-at-a-time widening reported as `relaxado`, `restantes_estimados`; standard item keys — `itens_essenciais` / `caracteristicas` / `itens_desejaveis` — map to catalogue predicates via `ITENS_PADRAO` in `julia_busca_imoveis.py` (e.g. `jardim_quintal` = quintal/jardim but not jardiminverno, `terreo_sem_escadas` = a house with `pavimentos = 1`); items the catalogue cannot verify (pets, proximidades, terreo on a non-house) never filter or rank and come back as `itens_nao_verificaveis`), `imovel_campanha`, `detalhes_imovel`, `horarios_visita`, `consultar_empreendimento`. Stage list for the Envio comparator: `GET /api/julia/qualificacao/estagios` (proxy of agents).
 - **Opt-in by construction**: nothing sends until an admin turns Julia on per connection (`agente_leads_ativo`; the HMAC secret and the privacy notice are required, authorized numbers are not); defaults are off. Julia pages are the only UI. FE (julia-v2 + Julia-line S10a): SW's `/julia/agente` holds the org's ONE WhatsApp line (card `id="whatsapp"`, seed `ConnectionPairingPanel`, `useJuliaLinhaWhatsapp`), the READ-ONLY platform connection (`AgentsLinkCard`/`ConexaoPlataforma`, masked token, status per `conexao_plataforma`, "Testar conexão"; the Configurações `agents` api-key row is `read_only` and renders the same card), the business specs (`EspecificacoesCard`, `useJuliaEspecificacoes`, `GET|PUT /api/julia/especificacoes`) and line routing (hooks `useJuliaRoteamento`, `RoteamentoCard`); behaviour, prompts, rules, questions and knowledge are maintained by the platform team (the agents app is internal) and NEVER rendered or typed in SW's FE (IP); SW users only provide business specifications. No Julia page links to the agents app (guard test `noAgentsApp.guard.test.ts`, which also scans the `useJulia*` hooks). `/julia/perguntas` and `/julia/conhecimento` redirect to `/julia/agente`; empty-state links to pair the line go to `/julia/agente#whatsapp`. The thread header state comes from agents' GET with its `fonte` (`agents` | `espelho` stale | `nenhuma`) — the FE never decides a Julia state itself; the stage chip is label + score only; the handoff notification shows masked identity only (`lib/mascaraIdentidade.ts`). Envio's rule is `estagio_minimo` (dropdown over agents' ordered stages, `GET /api/julia/qualificacao/estagios`); never send `grupos`.
 - **The "One Chat" WhatsApp operator bot is RETIRED** (owner 2026-11-04, julia-line): Julia (leads) and staff notifications share the org's ONE line and the webhook has no operator path, authorized-number list, bound chats, group gate or denial reply; the legacy global `/api/whatsapp/webhook` is deleted (only `/api/whatsapp/webhook/{token}`, HMAC-verified). `authorized_numbers` / `auto_reply_enabled` / `bound_chats` are dead columns until SW-B. The YouTube upload chat below survives on the platform web chat only.
-- **"Vídeos Prontos" group -> YouTube** (2026-11-27, migration 372): the editor's group is an extra entry point to the existing upload (no upload/classification logic of its own): code + Drive folder paired per sender, 8 s debounce, `UploadService` fan-out, one automatic retry of the failed videos, the first 16:9 video fills the property's YouTube field, owner notified of every outcome, the group only of problems. Uploads `public` by default. **Remake replaces, identical file skipped, dedup per file** (owner 2026-11-28): a repeated code + folder is never refused; a Drive file (id + size, `upload_jobs.source_file_id`) already published for the property is not uploaded again (all of them -> `ja_publicado`, owner told "nada novo"); a new file is uploaded and THEN the property's previous videos of the same kind are set private (`app/modules/youtube/services/video_lifecycle.py`; refusals recorded, never raised) and the field moves to the new standard video. **Never private a video another property of the org still uses** (another `imovel_video_youtube` row or another code's published upload; one batched check per supersede): it stays public (`mantido_compartilhado`, count + examples evented and in the owner notice); a failed check privates nothing (`nao_verificado`). Off per org until `julia_videos_prontos_config.ativo`. See README.
+- **"Vídeos Prontos" group -> YouTube** (2026-11-27, migration 372): the editor's group is an extra entry point to the existing upload (no upload/classification logic of its own): code + Drive folder paired per sender, 8 s debounce, `UploadService` fan-out, one automatic retry of the failed videos, the first 16:9 video fills the property's YouTube field, owner notified of every outcome, the group only of problems. Uploads `public` by default. **Remake replaces, identical file skipped, dedup per file** (owner 2026-11-28): a repeated code + folder is never refused; a Drive file (id + size, `upload_jobs.source_file_id`) already published for the property is not uploaded again (all of them -> `ja_publicado`, owner told "nada novo"); a new file is uploaded and THEN the property's previous videos of the same kind are set private (`app/modules/youtube/services/video_lifecycle.py`; refusals recorded, never raised) and the field moves to the new standard video. **Never private a video another property of the org still uses** (another `imovel_video_youtube` row or another code's published upload; one batched check per supersede): it stays public (`mantido_compartilhado`, count + examples evented and in the owner notice); a failed check privates nothing (`nao_verificado`). Off per org until `julia_videos_prontos_config.ativo`, switched by an org admin on Julia > Configurações (`GET|PUT /api/julia/videos-prontos/config`, `julia_videos_prontos_config_service.py`; event `video_pronto_config_alterado`). See README.
 - **The upload chat routes code first, model last** (owner 2026-10-27; WhatsApp leg retired 2026-11-04, the web chat remains): the web chat (`/api/chat/message`, `web:` sessions) share ONE router, `conversation_module.route_inbound` — pending command confirmation → upload state machine (sim/não, título, escolha de vídeo) → typed command (`app/services/youtube_chat_commands.py`: `ONE… titulo|descricao|privacidade|apagar|tentar de novo|status`, `ajuda`; `apagar` asks SIM) → code + attached video → code + Drive link → the LLM only for the rest. The LLM is Anthropic (`ChatbotService`, `settings.chatbot_llm_model`, a model priced in the seed catalog), paid by the org's key from Configurações → Chaves de API — the chat and the logo detector pass the intake's `org_id`, without which the resolver never reads that key; the command grammar's one home is `HELP_TEXT`, which the prompt quotes. On a `web:` session the intake's `_reply` writes to the conversation memory + the request's `web_reply_sink`, never WAHA; the UI polls `/api/chat/history` while it returns `pending`.
 - **Drive folder upload by orientation** (owner 2026-10-27): landscape (and "unknown") → normal video, portrait → Short (the worker stamps `target_format` and adds `#Shorts`); both are uploaded, never one dropped. An orientation group with 2+ videos is an exclusive listing: the copy carrying the One logo watermark is ours, the clean one is the partners' and is not uploaded. `app/modules/youtube/services/watermark.py` grabs 2 ffmpeg stills per video and asks `settings.watermark_vision_model` (Sonnet) in one request per group against `app/assets/one_consultoria_logo.webp`; anything but one confident hit asks the operator (the `awaiting_video_choice` menu), never guesses. ffmpeg/ffprobe come from the seed media base (`FROM noctus-seed-backend-media-base`, the one-line opt-in in the product Dockerfile) and are driven through `noctusai_lib.integrations.media` (`extract_frames`, `probe_video`; a missing binary raises `FfmpegNotInstalled`, never a silent "unknown").
 - **Atendimento blocks + Maya** (`app/modules/atendimento_blocos`, `app/modules/supervisao`, contract `projects/maya-blocks/CONTRACT.md`): a closed list of blocks (`sdr` = Julia, then atendimento, negociação, jurídico, financeiro, contador), per-org config (off by default), recorded handoffs, and Maya's nightly scorecards (`sdr.v2`: first response split agent/human; only human acts take a handoff over; the accept's handoff is T3, recorded even with no actor) / handoff sweep / owner-only report. Every swallowed supervision error calls `supervisao.alertas.alertar` (event `supervisao_falha`, owner-only notification, day flagged `dados_incompletos`). The per-turn `contexto` sent to agents is data only and filtered to the keys its schema accepts (`ESTADO_CHAVES_AGENTS`); a 422 raises the owner alert `agents_contrato_invalido`. Studio key `julia` (legacy `lead-imob` is read as `julia`).
@@ -68,6 +68,8 @@ study). Everything we built under that name is Julia: code `julia_*`, tables `ju
 - **Contract: Crednet companies and seller obligations** (migration 299, deal 857): a company read off a seller's Serasa Crednet enters the generated contract (with its certidões) only once someone confirms the participação on the card's Empresas section (`PATCH /api/clientes/{cliente_id}/empresas/{empresa_id}/participacao`, `confirmar | descartar | reabrir`; "Não é do vendedor" survives a Crednet re-read). Until then the readiness list names it as the non-blocking aviso `EMPRESA_CREDNET_NAO_CONFIRMADA`. The typed seller obligations print in the ÔNUS clause by default, or — per deal, `termos.obrigacoes_vendedor_local='certidoes'` — as one lettered paragraph "a) …; b) …." inside DAS CERTIDÕES E DOCUMENTOS, right after the seller's last person group (before any company group; no such group ⇒ before the imóvel's).
 - **LGPD sweeps, page visibility, snapshot times** (migration 311, 2026-10-30): the imóvel-documents sweep and the matrícula text purge run nightly as `lgpd_retention_sweep_imovel_matricula` (`app/services/retention_sweep_scheduler.py`, 03:40, every org, per-org errors logged and skipped); deleting a client document unlinks any Crednet-backed certidão that borrowed it (`certidoes.service.desvincular_arquivo_crednet` nulls `arquivo_url`/`arquivo_nome`/`fonte_cliente_documento_id`, keeps the reading); `status_pagina` rows `clientes_revisao`, `campanhas`, `atendimento_blocos`, `supervisao`, `portal_roi` are `producao`; social snapshots run at 06:00 and 18:00 (YouTube :00, Instagram :05, Meta Ads :10, Meta IG :15).
 
+- **WhatsApp chat window + team inboxes** (`app/modules/whatsapp_chat`, `/api/whatsapp-chat`, migration 381): a `<WhatsAppButton contact=.../>` beside a lead / cliente / corretor opens a floating window (history + send). The line resolver picks the principal's own WAHA session (`whatsapp_linhas`, data per org, health probed with a 60 s TTL, history in the seed `transition_log` `whatsapp_linha_events`) and falls back to the main SDR (Julia) line; a human send on Julia's line pauses Julia for that contact (the existing takeover; the window shows "Julia pausada" + resume). Opt-out is refused with its reason (`contato_opt_out`, 409). Every send attempt is one row of the append-only `whatsapp_chat_envios` (ids + outcome, never text or phone); the message body lives only in `conversation_messages` behind `whatsapp_chat.repository`. Inbox pages per line frente (`/conversas/juridico`, `/conversas/administrativo`, `/conversas/marketing`; a new line row with a `frente` = a new inbox), with a fallback list of the principal's SDR-line conversations while the area has no line.
+
 ## Architecture
 
 **Born from the seed framework.** App shell, auth, layout, routing, notifications, health, team
@@ -76,18 +78,210 @@ and LLM access come from the factory; SW owns domain modules and its frontend.
 ### Backend (`products/social-wiring/backend/app/`)
 
 ```
-main.py        → create_product_app("Social Wiring", "social_wiring", settings); MODULES list assembles
-                 module routers; LegacyLaisPathAlias is the outermost middleware
-config.py      → ProductSettings subclass
-modules/       → leads · pipeline · card_hub · portal_leads · imovel_hub · condominios · permutas ·
-                 empresas · matriculas · certidoes · agentes_financeiros · meta_ads · instagram · simec ·
-                 media_creation · transcricoes · edicao_fotos · email_marketing · mailchimp · scheduling ·
-                 youtube · n8n · atendimento_blocos · supervisao
-routers/       → product-level routers (whatsapp*, chat, clientes, imoveis, campanhas, marcas, settings, …)
-                 and the julia_* routers
-services/      → julia_* services and the other product services
-clients/       → agents.py (the agents channel client)
-migrations/    → numbered SQL, applied with noctus.dev.migrate_product; migrations-applied.json is the ledger
+products/social-wiring/backend/app/
+  main.py              → create_product_app() with domain routers
+  config.py            → ProductSettings extension
+  database.py          → create_database_module()
+  dependencies.py      → create_dependencies()
+  routers/
+    _dm_gateway.py
+    _meta_common.py
+    _oauth_state.py
+    assinatura_webhook_router.py
+    calendar_router.py
+    campanhas_crud_router.py
+    campanhas_router.py
+    chat_router.py
+    clientes_router.py
+    criacao_ferramentas_router.py
+    custos_router.py
+    google_router.py
+    identificadores_router.py
+    imoveis_router.py
+    imovel_divergencias_router.py
+    imovel_video_youtube_router.py
+    imovel_videos_vista_import_router.py
+    intake_monitor_router.py
+    integracao_vista_router.py
+    integration_accounts_router.py
+    julia_agente_router.py
+    julia_avaliacoes_router.py
+    julia_captacao_router.py
+    julia_catalogo_router.py
+    julia_cloud_router.py
+    julia_conhecimento_editor_router.py
+    julia_conhecimento_router.py
+    julia_contatos_setoriais_router.py
+    julia_conversas_router.py
+    julia_credito_router.py
+    julia_envio_router.py
+    julia_equipe_whatsapp_router.py
+    julia_equipes_router.py
+    julia_especificacoes_router.py
+    julia_ferramentas_router.py
+    julia_notificacoes_router.py
+    julia_onboarding_router.py
+    julia_opt_outs_router.py
+    julia_painel_router.py
+    julia_perguntas_router.py
+    julia_post_instagram_router.py
+    julia_protecao_router.py
+    julia_qualificacao_router.py
+    julia_reengajamento_router.py
+    julia_relatorio_destino_router.py
+    julia_relatorios_router.py
+    julia_roteamento_router.py
+    julia_videos_prontos_router.py
+    julia_visitas_router.py
+    limites_geracao_router.py
+    marcas_router.py
+    meta_comments_router.py
+    meta_content_router.py
+    meta_context_router.py
+    meta_dms_router.py
+    meta_insights_router.py
+    painel_router.py
+    portal_roi_router.py
+    settings_router.py
+    vitrine_exclusivos_router.py
+    whatsapp_connections_router.py
+    whatsapp_router.py
+  services/
+    account_credentials.py
+    api_keys_store.py
+    app_config_store.py
+    campanhas_service.py
+    campanhas_veiculacao_service.py
+    campo_conflitos.py
+    chat_cliente_link.py
+    chatbot_service.py
+    clientes_backfill_job.py
+    clientes_inactivity_service.py
+    clientes_service.py
+    conjuge_vinculo.py
+    conversation_module.py
+    corretores_enriquecimento.py
+    credential_vault.py
+    criacao_ferramentas_service.py
+    divergencia_resolucao.py
+    documento_intake_service.py
+    documento_retencao.py
+    documento_store.py
+    email_service.py
+    estado_civil_canonico.py
+    extracao_job.py
+    extracao_retentativa.py
+    extracao_varredura.py
+    extraction_sweep.py
+    gdrive_service.py
+    google_scopes.py
+    identidade_mascara.py
+    identidade_service.py
+    identificadores.py
+    identificadores_backfill.py
+    identificadores_revisao.py
+    imobiliarias_service.py
+    imoveis_atualizacao_service.py
+    imoveis_descoberta.py
+    imoveis_service.py
+    imoveis_sync_scheduler.py
+    imovel_historico_service.py
+    imovel_ref_avisos.py
+    imovel_video_youtube_service.py
+    imovel_videos_vista_import_service.py
+    integration_account_service.py
+    integration_providers.py
+    julia_acesso.py
+    julia_acoes_service.py
+    julia_agente_service.py
+    julia_avaliacao_service.py
+    julia_avaliacoes_service.py
+    julia_aviso_service.py
+    julia_busca_imoveis.py
+    julia_capi_service.py
+    julia_captacao_service.py
+    julia_catalogo_service.py
+    julia_conhecimento_service.py
+    julia_conhecimento_specs_service.py
+    julia_contatos_service.py
+    julia_contatos_setoriais_service.py
+    julia_contexto_service.py
+    julia_conversas_service.py
+    julia_credito_provider.py
+    julia_credito_service.py
+    julia_disparos_service.py
+    julia_edicao.py
+    julia_envio_criterios.py
+    julia_envio_gate.py
+    julia_envio_service.py
+    julia_equipes_service.py
+    julia_espelho_service.py
+    julia_eventos_service.py
+    julia_ferramentas_service.py
+    julia_grant_sink.py
+    julia_imovel_confirmado.py
+    julia_imovel_instagram.py
+    julia_imovel_referencia.py
+    julia_lead_dispatcher.py
+    julia_lead_turn_service.py
+    julia_leads_service.py
+    julia_linha.py
+    julia_modelos_service.py
+    julia_nota_lead.py
+    julia_notificacoes_service.py
+    julia_onboarding_service.py
+    julia_opt_out_service.py
+    julia_origem_service.py
+    julia_painel_service.py
+    julia_perguntas_service.py
+    julia_portal_primeiro_contato_service.py
+    julia_primeiro_contato_service.py
+    julia_proprietarios_service.py
+    julia_protecao_service.py
+    julia_reengajamento_service.py
+    julia_reengajamento_worker.py
+    julia_relatorio_service.py
+    julia_relatorios_service.py
+    julia_reviews_provider.py
+    julia_slots_sensiveis.py
+    julia_solicitacoes_titular_service.py
+    julia_staff_service.py
+    julia_thread_service.py
+    julia_transporte.py
+    julia_videos_prontos_config_service.py
+    julia_videos_prontos_service.py
+    julia_videos_prontos_worker.py
+    julia_visitas_service.py
+    legacy_adoption.py
+    marcas_service.py
+    media_service.py
+    message_store.py
+    meta_leads_realtime.py
+    notification_kinds.py
+    notification_service.py
+    portal_roi_service.py
+    retention_sweep_scheduler.py
+    snapshot_runs.py
+    sync_lease.py
+    table_reads.py
+    vista_credenciais.py
+    vista_divergencias.py
+    vitrine_exclusivos_service.py
+    waha_response_registry.py
+    whatsapp_backfill.py
+    whatsapp_chat_store.py
+    whatsapp_chatbot_service.py
+    whatsapp_connection_store.py
+    whatsapp_entrada.py
+    whatsapp_identity.py
+    whatsapp_intake_service.py
+    whatsapp_outbound.py
+    whatsapp_realtime.py
+    youtube_chat_commands.py
+  schemas/
+    settings.py
+    whatsapp.py
+    whatsapp_connection.py
 ```
 
 ### Frontend (`products/social-wiring/frontend/src/`)
@@ -99,6 +293,7 @@ Financeiro) · CoreStudio (incl. ImobShotAI — Imóveis · Nova edição de fot
 item. URLs never move. NOC-REMEDIATE[sw-nav-extend-seed-modules]: switch to `extendModule` when seed W2-6 lands.
 A page's nav item is gated by its `status_pagina` row (`julia_<page>` keys for the Julia group).
 Julia pages live in `pages/julia/`, components in `components/julia/`, hooks `useJulia*`.
+Agenda + Tarefas (`/agenda`, `pages/agenda/Agenda.tsx`) is a thin consumer of the seed organ `@noctusai/lib/calendar` (`AgendaApp`, `createRestAgendaApi`); the grid/editor/tasks UI is seed code, the page only maps view/date/mode to the URL and fills the guest-row WhatsApp slot.
 
 ### Database
 
@@ -154,9 +349,16 @@ cd products/social-wiring/frontend && npx vite build   # must build clean
 - Backend: `noctusai_lib` + `noctusai_seed`; Frontend: `@noctusai/lib` + `@noctusai/seed`
 - Runtime peer: `agents` (`/api/channels/*`)
 
+## Agenda + Tarefas (2026-11-30, migration 376)
+
+`app/modules/agenda` (`/api/agenda`, tier org) is the platform's own agenda + task lists, modelled on Google Calendar + Google Tasks — the platform is the source of truth (Vista has no agenda write API). Calendars and task lists belong to the org or to one user (a personal one is visible only to its owner); events carry RRULE + EXDATE + per-instance overrides (edit/delete scope `este` | `seguintes` | `todos`), guests with RSVP, reminders `[{metodo, minutos}]`, conference link, visibility and busy/free; tasks carry due date + optional time, subtasks, fractional position, starred. A dated task owns exactly one linked event and an event owns one task (both directions kept in step in the same transaction). Every write is ONE call of the `agenda_aplicar(p_org, p_ops)` RPC (org-pinned rows, optimistic `versao` → 409, one transaction per intent) with its `agenda_eventos` row (append-only intent log).
+Google Calendar sync is two-way, per org AND per user: a connection (`agenda_google_conexoes`, OAuth through `calendar_router`'s consent flow with an `agenda.<escopo>.<user>` state marca; credential `google_calendar` or `google_calendar:usuario:<uuid>`) and mirrors (`agenda_google_vinculos`: app calendar ↔ Google calendar, `bidirecional|enviar|receber`, `sendUpdates`). Pushes go through the `agenda_sync_pendencias` outbox (backoff, dead after 8 attempts, etag conflicts resolved newest-wins), pulls use the syncToken (full window on 410); jobs `agenda_google_push` (*/2), `agenda_google_pull` (*/10), `agenda_lembretes_horizonte` (daily). The seed's `noctusai_lib.integrations.google_calendar` `CalendarSyncClient` (Fake + OAuth Real) is the only Google seam. Reminders are never sent here: they are requested from the `NotificationScheduler` seam (`lembretes.registrar_notification_scheduler`), `tipo` `agenda.lembrete` | `tarefa.lembrete` — until a dispatcher registers, each request is logged at WARNING (NOC-REMEDIATE[agenda-notification-dispatcher]). Google Tasks is not synced (no tasks scope granted — NOC-REMEDIATE[agenda-google-tasks]).
+
 ## Ad-lead intake (2026-11-09)
 
 A Meta form lead is followed by `ad_lead_intake_service.tentar_intake` (never raises): Vista refresh of the lead's property code, `imoveis`/registry upsert, `leads.imovel_ref_id`, interesse with `lead_id` + `meta_ads_lead_id`, property corretores (`imovel_corretores`) + `lead_corretor_divergencias`, `leads.qualificacao_form`. Outcome per lead in `lead_imovel_intakes` (retryable). See `projects/ad-lead-intake-CONTRACT.md`.
+
+**Meta Ads — Controle de campanhas** (owner 2026-11-30): `meta_ads/services/controle_campanhas.montar_controle` is the ONE builder of the campaign-control view — campanha AND anúncio status filtered SERVER-SIDE on Meta's `effective_status` grouped into ativo/pausado/em_analise/com_problema/encerrado (ads inherit `CAMPAIGN_PAUSED`/`ADSET_PAUSED`, so "Ativa" never lists a paused ad), budget (campaign CBO, else the sum of active ad sets), spend + leads from campaign snapshots, change history from `ads_activity_events`, and the imóveis resolved via `campanha_veiculacoes` → `campanha_imoveis` (ad → adset → campaign; never guessed from names). Missing links / never-synced history come back as `lacunas`. `GET /api/meta/ads/controle` + `/controle/planilha?formato=xlsx|csv` (one sheet, period + generated-at header); the drill-down `GET /api/meta/ads/objects/{id}/children?status=<grupo>` filters ads the same way. `relatorio_periodico(dias)` is the seam for a future scheduled routine (not scheduled). FE: subtab "Controle" in the Meta dashboard (`pages/meta/AdsControle.tsx`).
 Corretor warnings are three `tipo`s (`fora_dos_corretores`, `nao_e_principal`, `lead_sem_corretor`; migration 332), one open row + one in-app warning per (lead, imóvel, tipo); `ad_lead_intake_retry_job` drains `pendente_retry` intakes with backoff under a per-org sync lease.
 The Vista sync never erases our data: a ref Vista no longer has is PAUSED (sticky `exibir_no_site=false`) with a `ref_sumiu_no_vista` notice and one in-app warning per run (resolve: restaurar / confirmar_sumiu); a new ref is a `ref_nova_no_vista` notice (`imovel_ref_avisos`, migration 333; `/api/leads/ad-intake/ref-avisos`).
 Vista clientes enrich our lead people (`clientes`, the canonical person layer) FILL-EMPTY-ONLY (`vista_clientes_sync`, migration 337, CONTRACT § 8): a Vista value fills an empty column, a different one is a pending `vista_cliente_avisos` notice (never overwritten), ambiguous matches warn without writing, unmatched Vista clientes are only counted (never created), nothing is written to Vista, CPF/RG sit behind a default-OFF `importar_identidade` flag, an explicit allowlist excludes SenhaWeb/UsuarioWeb/bank/credit fields. `/api/leads/vista-clientes/*` (org admin; dry-run default, bounded + resumable, manual only) / MCP `noctus.sw.vista_clientes_sync`. Every Vista call is paced per org (`vista:<org_id>` bucket, `vista_rps`) with bounded backoff on 429/5xx.

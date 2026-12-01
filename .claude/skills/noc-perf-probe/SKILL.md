@@ -1,8 +1,10 @@
 ---
 name: noc-perf-probe
-description: Use when the owner wants performance analyzed or an improvement evaluated - "analyze performance of X", "how fast is this app", "before/after performance", "is it faster now", "waterfall", "duplicate requests", "perf probe", "profile this page". Scoped browser-side capture of a product or third-party app, templated and stored, then report or compare.
+description: Use when performance must be analyzed — "analyze performance of X", "how fast is this app", "before/after performance", "waterfall", "perf probe".
 version: 1.0.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when the owner wants performance analyzed or an improvement evaluated - "analyze performance of X", "how fast is this app", "before/after performance", "is it faster now", "waterfall", "duplicate requests", "perf probe", "profile this page". Scoped browser-side capture of a product or third-party app, templated and stored, then report or compare.
 
 # noc-perf-probe - scoped client-side performance analysis
 

@@ -6,7 +6,7 @@ exactly what triggers it. Imported by ``app/main.py`` at boot so the kinds regis
 """
 from __future__ import annotations
 
-from noctusai_lib.domain.notification_catalog import NotificationKind, declare_kinds
+from noctusai_lib.domain.notification_catalog import AUDIENCIA_INTERNO, NotificationKind, declare_kinds
 
 PRODUCT = "core"
 
@@ -17,9 +17,11 @@ KINDS: tuple[NotificationKind, ...] = (
         kind=KIND_SKILL_SCOUT_NOVO_SKILL,
         titulo="Skill nova encontrada pelo skill-scout",
         descricao="Aviso de que o skill-scout achou uma skill externa que pode servir à plataforma: nome, resumo de uma "
-                  "linha e o link da fonte. Só chega por WhatsApp — nada por e-mail nem pelo sino.",
+                  "linha e o link da fonte. Aviso interno da NoctusAI: só por e-mail, do remetente noreply da "
+                  "plataforma — nunca por WhatsApp nem pelo sino.",
         gatilho="O skill-scout termina uma busca e recomenda uma skill nova (uma mensagem por skill recomendada).",
-        canais=("whatsapp",),
+        canais=("email",),
+        audiencia=AUDIENCIA_INTERNO,
     ),
 )
 

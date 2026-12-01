@@ -225,13 +225,108 @@ export interface AdsSyncStatus {
 
 export type AdsLevel = "campaign" | "adset" | "ad";
 
+// ─── Campaign-control sheet (`/controle`) ───────────────────────────────────
+/** Server-side status groups (backend `controle_campanhas.STATUS_GRUPOS`). */
+export type AdsStatusGrupo =
+  | "ativo"
+  | "pausado"
+  | "em_analise"
+  | "com_problema"
+  | "encerrado"
+  | "outro";
+export type AdsStatusFiltro = AdsStatusGrupo | "todos";
+
+export const ADS_STATUS_ROTULO: Record<AdsStatusFiltro, string> = {
+  ativo: "Ativo",
+  pausado: "Pausado",
+  em_analise: "Em análise",
+  com_problema: "Com problema",
+  encerrado: "Encerrado",
+  outro: "Outro",
+  todos: "Todos",
+};
+
+export interface AdsControleAlteracao {
+  quando: string;
+  o_que: string;
+  nivel: string | null;
+  de: string | null;
+  para: string | null;
+  quem: string | null;
+}
+export interface AdsControleCampanha {
+  object_id: string;
+  nome: string;
+  status: AdsStatusGrupo;
+  orcamento_diario_cents: number | null;
+  orcamento_fonte: "campanha" | "conjuntos" | null;
+  orcamento_total_cents: number | null;
+  gasto_cents: number;
+  leads: number;
+  custo_por_lead_cents: number | null;
+  anuncios_no_filtro: number;
+  anuncios_total: number;
+  imoveis: string[];
+  alteracoes: AdsControleAlteracao[];
+}
+export interface AdsControleImovel {
+  codigo: string;
+  titulo: string;
+  campanha_id: string;
+  campanha_nome: string;
+  status_campanha: AdsStatusGrupo;
+  status_anuncio: AdsStatusGrupo;
+  anuncios_no_filtro: number;
+  anuncios_total: number;
+  primeiro_gasto: string | null;
+}
+export interface AdsControle {
+  since: string;
+  until: string;
+  gerado_em: string;
+  status_campanha: AdsStatusFiltro;
+  status_anuncio: AdsStatusFiltro;
+  sincronizado_em: string | null;
+  campanhas: AdsControleCampanha[];
+  imoveis: AdsControleImovel[];
+  lacunas: string[];
+}
+export interface AdsControleFiltros {
+  since: string;
+  until: string;
+  statusCampanha: AdsStatusFiltro;
+  statusAnuncio: AdsStatusFiltro;
+  busca?: string;
+}
+
+function controleQs(f: AdsControleFiltros, extra: Record<string, string> = {}): string {
+  return qs({
+    since: f.since,
+    until: f.until,
+    status_campanha: f.statusCampanha,
+    status_anuncio: f.statusAnuncio,
+    busca: f.busca?.trim() || undefined,
+    ...extra,
+  });
+}
+
 // ─── Query keys ─────────────────────────────────────────────────────────────
 const K = {
   account: ["meta-ads", "account"] as const,
   campaigns: (status?: string, objective?: string) =>
     ["meta-ads", "campaigns", status ?? "", objective ?? ""] as const,
-  children: (objectId: string, level: string) =>
-    ["meta-ads", "children", objectId, level] as const,
+  children: (objectId: string, level: string, status: string) =>
+    ["meta-ads", "children", objectId, level, status] as const,
+  controle: (f: AdsControleFiltros) =>
+    [
+      "meta-ads",
+      "controle",
+      f.since,
+      f.until,
+      f.statusCampanha,
+      f.statusAnuncio,
+      f.busca ?? "",
+    ] as const,
   series: (id: string, level: string, since: string, until: string, bd?: string) =>
     ["meta-ads", "series", id, level, since, until, bd ?? ""] as const,
   compare: (id: string, level: string, since: string, until: string) =>
@@ -265,16 +360,20 @@ export function useAdsCampaigns(status?: string, objective?: string) {
   });
 }
 
+/** Children of a campaign/ad set. `status` (a server-side status GROUP —
+ *  see {@link AdsStatusGrupo}) filters on each child's OWN effective status,
+ *  so an "Ativa" campaign no longer lists its paused ads. */
 export function useAdsChildren(
   objectId: string | null,
   level: "adset" | "ad",
+  status: AdsStatusFiltro = "todos",
 ) {
   return useQuery<AdsObjectsList>({
-    queryKey: K.children(objectId ?? "", level),
+    queryKey: K.children(objectId ?? "", level, status),
     queryFn: () =>
       api.get<AdsObjectsList>(
         `/api/meta/ads/campaigns/${encodeURIComponent(objectId ?? "")}/children${qs(
-          { level },
+          { level, status: status === "todos" ? undefined : status },
         )}`,
       ),
     enabled: !!objectId,
@@ -390,6 +489,44 @@ export function useAdsActivities(
   });
 }
 
+/** Campaigns + the imóveis they carry, filtered SERVER-SIDE at both levels
+ *  (campaign status AND ad status). DB-only on the backend — never a live
+ *  Meta call. Refreshed by `useAdsSync` (it invalidates every `meta-ads` key). */
+export function useAdsControle(f: AdsControleFiltros) {
+  return useQuery<AdsControle>({
+    queryKey: K.controle(f),
+    queryFn: () => api.get<AdsControle>(`/api/meta/ads/controle${controleQs(f)}`),
+    enabled: !!f.since && !!f.until,
+    // Filters drive the key: keep the previous table on screen while the
+    // new one loads (the page shows an "Atualizando" hint, never a blank).
+    placeholderData: (prev) => prev,
+  });
+}
+
+function saveBlob(blob: Blob, filename: string): void {
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = href;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(href);
+}
+
+/** "Baixar planilha" / "Gerar relatório": the same sheet as a file
+ *  (xlsx; CSV fallback), with the SAME filters the screen shows. */
+export function useBaixarPlanilhaControle() {
+  return useMutation<void, Error, AdsControleFiltros & { formato: "xlsx" | "csv" }>({ // noc-allow: invalidate-only — a file download: it reads and writes nothing any cached query shows
+    mutationFn: async ({ formato, ...f }) => {
+      const blob = await api.download(
+        `/api/meta/ads/controle/planilha${controleQs(f, { formato })}`,
+      );
+      saveBlob(blob, `controle-campanhas_${f.since}_${f.until}.${formato}`);
+    },
+  });
+}
+
 /** Download the per-campaign period report (CSV or PDF). The export
  *  endpoint returns a file, not JSON, so it can't go through the `api`
  *  client — this does an authenticated raw fetch (Bearer from the Supabase
@@ -407,15 +544,7 @@ export async function downloadAdsExport(
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   if (!resp.ok) throw new Error(`Falha ao exportar (${resp.status})`);
-  const blob = await resp.blob();
-  const href = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = href;
-  a.download = `anuncios_${since}_${until}.${format}`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(href);
+  saveBlob(await resp.blob(), `anuncios_${since}_${until}.${format}`);
 }
 
 /** Lead-gen (Instant Form) inventory + field schema + volume metrics —

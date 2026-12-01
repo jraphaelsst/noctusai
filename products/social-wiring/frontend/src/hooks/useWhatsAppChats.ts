@@ -96,7 +96,8 @@ export interface ChatReadResult {
 }
 
 const chatsKey = (connId: string | null) => [...CONN_KEY, connId, "chats"] as const;
-const messagesKey = (connId: string | null, chatId: string | null) =>
+/** Exported for the floating chat window (features/whatsapp-chat), which writes its sends into the same entry. */
+export const messagesKey = (connId: string | null, chatId: string | null) =>
   [...CONN_KEY, connId, "chats", chatId, "messages"] as const;
 
 // ─── Conversation list ───────────────────────────────────────────────────────

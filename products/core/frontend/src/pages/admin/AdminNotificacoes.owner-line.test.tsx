@@ -26,8 +26,14 @@ function fake(routes: Record<string, Route>) {
 }
 
 const R = '/api/admin/notifications/recipients';
-const A = { id: 'a1', numero: '+5511999998888', nome: 'Raphael', ativo: true, created_at: '2026-11-10T10:00:00Z' };
-const B = { id: 'b2', numero: '+5521988887777', nome: null, ativo: false, created_at: '2026-11-10T11:00:00Z' };
+const A = {
+  id: 'a1', numero: '+5511999998888', nome: 'Raphael', email: 'dono@example.test', ativo: true,
+  canais_cliente: ['whatsapp'], canais_interno: ['email'], created_at: '2026-11-10T10:00:00Z',
+};
+const B = {
+  id: 'b2', numero: '+5521988887777', nome: null, email: null, ativo: false,
+  canais_cliente: ['whatsapp'], canais_interno: [], created_at: '2026-11-10T11:00:00Z',
+};
 const LINE_OFF = () => ({ data: { configurada: false, instancia: null } });
 
 function wrap(f: ReturnType<typeof fake>, ui: ReactNode) {
@@ -87,7 +93,10 @@ describe('Quem recebe os avisos', () => {
   });
 
   it('add appends the server row while the refetch is still pending', async () => {
-    const C = { id: 'c3', numero: '+5531977776666', nome: 'Ana', ativo: true, created_at: '2026-11-10T12:00:00Z' };
+    const C = {
+      id: 'c3', numero: '+5531977776666', nome: 'Ana', email: null, ativo: true,
+      canais_cliente: ['whatsapp'], canais_interno: [], created_at: '2026-11-10T12:00:00Z',
+    };
     const f = fake(base({ [`POST ${R}`]: () => ({ data: C }) }));
     render(wrap(f, <AdminNotificacoes />));
     await screen.findByText('+55 11 99999-8888');
@@ -96,7 +105,9 @@ describe('Quem recebe os avisos', () => {
     fireEvent.change(screen.getByLabelText('Nome (opcional)'), { target: { value: 'Ana' } });
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
     expect(await screen.findByText('+55 31 97777-6666')).toBeInTheDocument();
-    expect(f.calls.find((c) => c.method === 'POST')!.body).toEqual({ numero: '(31) 97777-6666', nome: 'Ana' });
+    expect(f.calls.find((c) => c.method === 'POST')!.body).toEqual({
+      numero: '(31) 97777-6666', nome: 'Ana', canais_cliente: ['whatsapp'], canais_interno: [],
+    });
     expect(screen.getByLabelText('Número (WhatsApp)')).toHaveValue('');
   });
 
@@ -135,5 +146,123 @@ describe('Quem recebe os avisos', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remover' }));
     await waitFor(() => expect(screen.queryByText('+55 11 99999-8888')).not.toBeInTheDocument());
     expect(screen.getByText('+55 21 98888-7777')).toBeInTheDocument();
+  });
+
+  it('channel switches per audience: client WhatsApp/e-mail, internal e-mail only (never WhatsApp)', async () => {
+    const f = fake(base({ [`PATCH ${R}/a1`]: (body) => ({ data: { ...A, ...(body as object) } }) }));
+    render(wrap(f, <AdminNotificacoes />));
+    await screen.findByText('+55 11 99999-8888');
+    const wa = screen.getByRole('switch', { name: 'Raphael — avisos do cliente: WhatsApp' });
+    expect(wa).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Raphael — avisos do cliente: E-mail' })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Raphael — avisos internos NoctusAI: E-mail' })).toBeChecked();
+    expect(screen.queryByRole('switch', { name: /avisos internos NoctusAI: WhatsApp/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('switch', { name: 'Raphael — avisos do cliente: E-mail' }));
+    await waitFor(() => expect(f.calls.some((c) => c.method === 'PATCH')).toBe(true));
+    expect(f.calls.find((c) => c.method === 'PATCH')!.body).toEqual({ canais_cliente: ['whatsapp', 'email'] });
+  });
+
+  it('a channel without its address cannot be switched on', async () => {
+    render(wrap(fake(base()), <AdminNotificacoes />));
+    await screen.findByText('+55 21 98888-7777');
+    expect(screen.getByRole('switch', { name: '+55 21 98888-7777 — avisos do cliente: E-mail' })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: '+55 21 98888-7777 — avisos internos NoctusAI: E-mail' })).toBeDisabled();
+  });
+
+  it('adds an e-mail-only person with internal e-mail on by default', async () => {
+    const D = {
+      id: 'd4', numero: null, nome: 'Ops', email: 'ops@example.test', ativo: true,
+      canais_cliente: [], canais_interno: ['email'], created_at: '2026-11-10T13:00:00Z',
+    };
+    let items: unknown[] = [A, B];
+    const f = fake(base({
+      [`GET ${R}`]: () => ({ data: { items } }),
+      [`POST ${R}`]: () => {
+        items = [A, B, D];
+        return { data: D };
+      },
+    }));
+    render(wrap(f, <AdminNotificacoes />));
+    await screen.findByText('+55 11 99999-8888');
+    fireEvent.change(screen.getByLabelText('E-mail (opcional)'), { target: { value: 'ops@example.test' } });
+    fireEvent.change(screen.getByLabelText('Nome (opcional)'), { target: { value: 'Ops' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
+    expect(await screen.findByText('Ops')).toBeInTheDocument();
+    expect(f.calls.find((c) => c.method === 'POST')!.body).toEqual({
+      email: 'ops@example.test', nome: 'Ops', canais_cliente: [], canais_interno: ['email'],
+    });
+  });
+
+  it('neither a number nor an e-mail is refused client-side', async () => {
+    const f = fake(base());
+    render(wrap(f, <AdminNotificacoes />));
+    await screen.findByText('+55 11 99999-8888');
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
+    expect(await screen.findByText('Informe um WhatsApp (com DDD) ou um e-mail.')).toBeInTheDocument();
+    expect(f.calls.some((c) => c.method === 'POST')).toBe(false);
+  });
+});
+
+describe('Quem recebe — per kind × person × channel', () => {
+  const counts = { sent: 0, partial: 0, failed: 0, suppressed: 0, no_recipient: 0 };
+  const kindRow = (product: string, k: string, canais: string[], audiencia: string) => ({
+    product, kind: k, titulo: `Título ${k}`, descricao: 'd', gatilho: 'g', canais, audiencia, enabled: true,
+    toggled_at: null, registered_at: null, last_seen_at: null, counts_30d: counts, last_dispatch: null, last_sent_at: null,
+  });
+  const catalog = () => ({
+    data: {
+      window_days: 30, sends_truncated: false,
+      products: [
+        { product: 'social-wiring', kinds: [kindRow('social-wiring', 'lead', ['whatsapp', 'email'], 'cliente')], enabled_count: 1, total: 1, declared: true },
+        { product: 'core', kinds: [kindRow('core', 'skill_scout_novo_skill', ['email'], 'interno')], enabled_count: 1, total: 1, declared: true },
+      ],
+    },
+  });
+  const KP = `${R}/a1/kinds/social-wiring/lead`;
+
+  it('a client kind shows each person with the audience default, and a toggle saves a per-kind choice', async () => {
+    let a1: Record<string, unknown> = { ...A, canais_por_tipo: [] };
+    const f = fake(base({
+      'GET /api/admin/notifications': catalog,
+      [`GET ${R}`]: () => ({ data: { items: [a1, B] } }),
+      [`PUT ${KP}`]: (body) => {
+        a1 = { ...A, canais_por_tipo: [{ product: 'social-wiring', kind: 'lead', ...(body as object) }] };
+        return { data: a1 };
+      },
+    }));
+    render(wrap(f, <AdminNotificacoes />));
+    const card = (await screen.findByText('Título lead')).closest('li')!;
+    fireEvent.click(within(card as HTMLElement).getByRole('button', { name: 'Quem recebe' }));
+    const wa = await screen.findByRole('switch', { name: 'WhatsApp de Raphael para "Título lead"' });
+    expect(wa).toBeChecked();
+    const mail = screen.getByRole('switch', { name: 'e-mail de Raphael para "Título lead"' });
+    expect(mail).not.toBeChecked();
+    fireEvent.click(wa);
+    await waitFor(() => expect(f.calls.some((c) => c.method === 'PUT')).toBe(true));
+    expect(f.calls.find((c) => c.method === 'PUT')).toMatchObject({ path: KP, body: { canais: [] } });
+    expect(await screen.findByRole('button', { name: 'Usar padrão' })).toBeInTheDocument();
+  });
+
+  it('an internal kind offers e-mail only — never WhatsApp — and "Usar padrão" clears the choice', async () => {
+    const choice = { product: 'core', kind: 'skill_scout_novo_skill', canais: [] };
+    const IP = `${R}/a1/kinds/core/skill_scout_novo_skill`;
+    let a1 = { ...A, canais_por_tipo: [choice] };
+    const f = fake(base({
+      'GET /api/admin/notifications': catalog,
+      [`GET ${R}`]: () => ({ data: { items: [a1, B] } }),
+      [`DELETE ${IP}`]: () => {
+        a1 = { ...A, canais_por_tipo: [] };
+        return { data: a1 };
+      },
+    }));
+    render(wrap(f, <AdminNotificacoes />));
+    const card = (await screen.findByText('Título skill_scout_novo_skill')).closest('li')!;
+    fireEvent.click(within(card as HTMLElement).getByRole('button', { name: 'Quem recebe' }));
+    const mail = await screen.findByRole('switch', { name: 'e-mail de Raphael para "Título skill_scout_novo_skill"' });
+    expect(mail).not.toBeChecked();
+    expect(screen.queryByRole('switch', { name: /WhatsApp de .* para "Título skill_scout_novo_skill"/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Usar padrão' }));
+    await waitFor(() => expect(f.calls.some((c) => c.method === 'DELETE' && c.path === IP)).toBe(true));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'e-mail de Raphael para "Título skill_scout_novo_skill"' })).toBeChecked());
   });
 });

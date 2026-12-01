@@ -22,12 +22,31 @@ from datetime import date
 from typing import Any, Mapping, Optional
 
 from noctusai_lib.integrations.vista.client import (
+    VistaError,
     VistaNotFound,
     VistaPermissionDenied,
     VistaRecordUnpublished,
+    validate_cliente_update_payload,
+    validate_fotos_payload,
     validate_imovel_update_payload,
+    validate_lead_payload,
 )
-from noctusai_lib.integrations.vista.observacoes import campo_obs, compor_campos, exigir_motivo
+from noctusai_lib.integrations.vista.escritas import (
+    FotosCadastradas,
+    LeadEnviado,
+    descricao_fotos as _descricao_fotos,
+    exigir_um_criterio as _exigir_um_criterio,
+    parse_fotos_resposta,
+    parse_lead_resposta,
+)
+from noctusai_lib.integrations.vista.observacoes import (
+    OBS_CLIENTE,
+    campo_obs,
+    compor_campos,
+    compor_campos_em,
+    compor_nota,
+    exigir_motivo,
+)
 from noctusai_lib.domain.real_estate import (
     Imovel,
     ImovelFoto,
@@ -126,6 +145,14 @@ class FakeVistaAdapter:
         # The `Video` relation, raw (dict-keyed or list, Vista's shape) + per-code errors (unpublished / unknown / 404).
         self._videos: dict[str, Any] = {}
         self._erros_videos: dict[str, Exception] = {}
+        # The outbox-handler writes (lead / fotos / cliente): recorded, never sent; per-operation seeded errors.
+        self._erros_escrita: dict[str, Exception] = {}
+        self._leads: list[dict[str, Any]] = []
+        self._lead_sem_codigo = False
+        self._proximo_cliente = 90001
+        self._fotos_enviadas: list[tuple[str, dict[str, str]]] = []
+        self._fotos_falhas: set[str] = set()
+        self._clientes_atualizados: list[tuple[str, dict[str, Any]]] = []
 
     # ── PropertyData surface ──
 
@@ -257,6 +284,123 @@ class FakeVistaAdapter:
 
     async def pode_atualizar_imovel(self) -> Optional[bool]:
         return self._escrita_permitida
+
+    # ── Writes for the outbox handler (2026-11-30): lead / fotos / cliente ──
+
+    def falhar_escrita(self, operacao: str, erro: Optional[Exception]) -> None:
+        """Make ONE write raise `erro` (`enviar_lead` / `cadastrar_fotos_imovel` / `anotar_fotos` (the note after the photos) /
+        `atualizar_cliente` / `buscar_clientes`); None clears it."""
+        if erro is None:
+            self._erros_escrita.pop(operacao, None)
+        else:
+            self._erros_escrita[operacao] = erro
+
+    def _talvez_falhar(self, operacao: str) -> None:
+        if operacao in self._erros_escrita:
+            raise self._erros_escrita[operacao]
+
+    def lead_sem_codigo(self, ativo: bool = True) -> None:
+        """Model a `/lead` reply that does not echo `Codigo` (the caller must resolve the client by search)."""
+        self._lead_sem_codigo = ativo
+
+    @property
+    def leads(self) -> list[dict[str, Any]]:
+        """Every lead that would have reached `POST /lead`."""
+        return self._leads
+
+    @property
+    def fotos_cadastradas(self) -> list[tuple[str, dict[str, str]]]:
+        """Every `POST /imoveis/fotos` that would have reached Vista: `(code, fotos)`."""
+        return self._fotos_enviadas
+
+    @property
+    def clientes_atualizados(self) -> list[tuple[str, dict[str, Any]]]:
+        """Every `PUT /clientes/detalhes` that would have reached Vista: `(codigo, campos incl. the Observacoes note)`."""
+        return self._clientes_atualizados
+
+    def falhar_fotos(self, chaves: list[str]) -> None:
+        """Make these photo keys fail (Vista could not fetch the URL -> a 207 for that key)."""
+        self._fotos_falhas = set(chaves)
+
+    def _cliente_por(self, *, email: Optional[str], fone: Optional[str]) -> Optional[dict[str, Any]]:
+        alvo_fone = "".join(ch for ch in (fone or "") if ch.isdigit())
+        for c in self._clientes:
+            if email and str(c.get("EmailResidencial") or "").strip().lower() == email.strip().lower():
+                return c
+            if alvo_fone and "".join(ch for ch in str(c.get("Celular") or "") if ch.isdigit()) == alvo_fone:
+                return c
+        return None
+
+    async def enviar_lead(self, lead: Mapping[str, Any]) -> LeadEnviado:
+        validate_lead_payload(lead)  # same validator as the Real
+        self._talvez_falhar("enviar_lead")
+        self._leads.append(dict(lead))
+        existente = self._cliente_por(email=lead.get("email"), fone=lead.get("fone"))
+        if existente is None:  # Vista creates the client from the lead
+            existente = {"Codigo": str(self._proximo_cliente), "Nome": lead.get("nome"),
+                         "EmailResidencial": lead.get("email"), "Celular": lead.get("fone")}
+            self._proximo_cliente += 1
+            self._clientes.append(existente)
+            mensagem = "Ok."
+        else:
+            mensagem = "O cadastro foi encontrado."
+        corpo: dict[str, Any] = {"status": 200, "message": mensagem, "Corretor": 1}
+        if not self._lead_sem_codigo:
+            corpo["Codigo"] = int(existente["Codigo"])
+        return parse_lead_resposta(corpo)
+
+    async def cadastrar_fotos_imovel(
+        self, code: str, fotos: Mapping[str, str], *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        finalidade: str = "venda",
+    ) -> FotosCadastradas:
+        validate_fotos_payload(code, fotos)
+        exigir_motivo(motivo, autor)
+        obs = campo_obs(finalidade)
+        if code not in self._imoveis:
+            raise VistaNotFound(404, f"imovel {code!r} does not exist", "/imoveis/detalhes")
+        if self._erro_leitura is not None:  # the note is read FIRST: a failed read sends nothing
+            raise self._erro_leitura
+        self._talvez_falhar("cadastrar_fotos_imovel")
+        self._fotos_enviadas.append((code, dict(fotos)))
+        falhas = {k: ["Erro ao resgatar imagem %s (http_code: 0)" % fotos[k]] for k in fotos if k in self._fotos_falhas}
+        corpo = {"Fotos": {k: falhas.get(k) or {"CodigoFoto": str(i + 1)} for i, k in enumerate(fotos)}}
+        resultado = parse_fotos_resposta(207 if falhas else 200, corpo, list(fotos))
+        if not resultado.ok:
+            return resultado
+        try:
+            self._talvez_falhar("anotar_fotos")
+            atual = self._registros.get(code, {})
+            texto, linha = compor_nota(
+                atual.get(obs), _descricao_fotos(resultado), fonte=fonte, canal=canal, motivo=motivo, autor=autor)
+        except (VistaError, ValueError) as exc:  # mirrors the Real: the photos landed, the note did not -> surfaced, not raised
+            return FotosCadastradas(resultado.status, resultado.ok, resultado.falhas, None, f"{type(exc).__name__}: {exc}"[:300])
+        self._registros[code] = {**atual, obs: texto}
+        self._atualizacoes.append((code, {obs: texto}))
+        return FotosCadastradas(resultado.status, resultado.ok, resultado.falhas, linha, None)
+
+    async def atualizar_cliente(
+        self, codigo: str, campos: Mapping[str, Any], *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        conversa_url: Optional[str] = None, rotulos: Optional[Mapping[str, str]] = None,
+    ) -> str:
+        validate_cliente_update_payload(codigo, campos)
+        exigir_motivo(motivo, autor)
+        cliente = next((c for c in self._clientes if str(c.get("Codigo")) == str(codigo)), None)
+        if cliente is None:
+            raise VistaNotFound(404, f"cliente {codigo!r} does not exist", "/clientes/detalhes")
+        self._talvez_falhar("atualizar_cliente")
+        a_enviar, linha = compor_campos_em(
+            OBS_CLIENTE, campos, cliente, fonte=fonte, canal=canal, motivo=motivo, autor=autor, conversa_url=conversa_url, rotulos=rotulos)
+        cliente.update(a_enviar)
+        self._clientes_atualizados.append((str(codigo), a_enviar))
+        return linha
+
+    async def buscar_clientes(
+        self, *, email: Optional[str] = None, fone: Optional[str] = None, limite: int = 5
+    ) -> list[dict[str, Any]]:
+        _exigir_um_criterio(email, fone)
+        self._talvez_falhar("buscar_clientes")
+        achado = self._cliente_por(email=email, fone=fone)
+        return [{"Codigo": str(achado["Codigo"]), "Nome": achado.get("Nome")}][:limite] if achado else []
 
     def set_destaques(self, codes: list[str]) -> None:
         self._destaques = list(codes)

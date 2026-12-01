@@ -129,7 +129,12 @@ export function ConversasPanel({ connectionId }: Props) {
               onSelectThread={setSelecionado}
             />
           </ThreadsFeedContext.Provider>
-          {atual && <div className="hidden lg:flex"><ClienteColumn key={atual.contato_id} contatoId={atual.contato_id} nome={atual.nome} etiquetas={atual.etiquetas ?? []} credito={atual.credito ?? null} /></div>}
+          {atual && atual.contato_id && <div className="hidden lg:flex"><ClienteColumn key={atual.contato_id} contatoId={atual.contato_id} nome={atual.nome} etiquetas={atual.etiquetas ?? []} credito={atual.credito ?? null} /></div>}
+          {atual && !atual.contato_id && (
+            <aside className="hidden w-72 shrink-0 border-l p-4 text-xs text-muted-foreground lg:block" data-testid="sem-contato-aviso">
+              A Julia ainda não atendeu esta conversa, por isso ela não tem ficha de cliente, notas nem etiquetas. Você pode responder normalmente pelo chat.
+            </aside>
+          )}
         </div>
         </>
       )}

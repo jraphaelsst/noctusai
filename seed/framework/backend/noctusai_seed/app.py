@@ -432,19 +432,38 @@ def create_product_app(
     # 3c-bis. Owner line (2026-11-10): NoctusAI's OWN WhatsApp number (L3) sends every owner notification; recipients
     #     come from core `public.notification_owner_recipients`. Unset NOC_OWNER_LINE_WAHA_URL ⇒ transport-less line
     #     (a send records `failed`/`linha_noc_nao_configurada`, logged ERROR). Never fatal; Fakes under pytest.
+    #     2026-11-30: + the platform no-reply e-mail (RESEND_API_KEY; internal kinds go ONLY by e-mail) and the seed
+    #     notification pacer (>= 10 s per sending line; Redis when REDIS_URL is set so every process shares the gap).
     #     → noctusai_lib.domain.notification_catalog.owner_line · projects/noc-whatsapp-lines/owner-line-CONTRACT.md
     try:
         from noctusai_lib.domain.notification_catalog import (
+            FakeOwnerEmailTransport,
             FakeOwnerLineTransport,
             FakeOwnerRecipientSource,
+            configure_notification_pacer,
             configure_owner_line,
+            make_notification_pacer,
+            make_owner_email_transport,
             make_owner_line,
             register_owner_line_policy,
         )
 
         if _under_pytest():
-            configure_owner_line(recipients=FakeOwnerRecipientSource(), transport=FakeOwnerLineTransport())
+            configure_owner_line(recipients=FakeOwnerRecipientSource(), transport=FakeOwnerLineTransport(),
+                                 email_transport=FakeOwnerEmailTransport())
         else:
+            _pace_redis_url = (getattr(settings, "redis_url", None) or os.environ.get("REDIS_URL", "")).strip()
+            _pace_client: list = []
+
+            def _pace_redis():
+                if not _pace_client:
+                    from noctusai_lib.integrations.redis import make_redis_client
+
+                    _pace_client.append(make_redis_client(_pace_redis_url))
+                return _pace_client[0]
+
+            configure_notification_pacer(make_notification_pacer(_pace_redis if _pace_redis_url else None))
+            _ol_email, _ol_email_reason = make_owner_email_transport()
             _ol_url = os.environ.get("NOC_OWNER_LINE_WAHA_URL", "").strip()
             _ol_session = os.environ.get("NOC_OWNER_LINE_WAHA_SESSION", "").strip() or "default"
             _ol_key = os.environ.get("NOC_OWNER_LINE_WAHA_API_KEY", "").strip() or None
@@ -470,6 +489,7 @@ def create_product_app(
             configure_owner_line(
                 recipients=_line.recipients, transport=_line.transport,
                 transport_reason=_ol_refused or _line.transport_reason,
+                email_transport=_ol_email, email_reason=_ol_email_reason,
             )
     except Exception:  # noqa: BLE001 — loud, never fatal (startup-hook-must-not-be-fatal)
         logger.error("owner line install failed for %s — owner notifications will record failed", _product_slug,

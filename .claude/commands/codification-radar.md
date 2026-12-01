@@ -1,6 +1,8 @@
 ---
-description: Run the codification radar against the live auto-improvement.ndjson; surface s1/s2 → s3 promotion candidates that are ready for codification.
+description: Run the codification radar on the auto-improvement ledger to surface promotion candidates.
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Run the codification radar against the live auto-improvement.ndjson; surface s1/s2 → s3 promotion candidates that are ready for codification.
 
 # /codification-radar — surface promotion candidates
 

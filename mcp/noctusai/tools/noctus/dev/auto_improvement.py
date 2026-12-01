@@ -66,6 +66,7 @@ from .cache_backend import (
     cache_path as _cache_path,
 )
 from ._ledger_store import Ledger, merge_ndjson_text, open_ledger, read_dual
+from . import _learning_lifecycle as _ll
 
 CACHE_DIR = _cache_dir()
 CACHE_PATH = _cache_path("auto-improvement")
@@ -87,7 +88,9 @@ TRIAL_KINDS = frozenset({"trial", "trial-obs", "trial-verdict"})
 # rows follow the same precedent: they carry an optional `source={tool, ref}`
 # link back to where the learning came from.
 LEARNING_KINDS = frozenset({"phase-learning", "finding"})
-KINDS = frozenset({"drift", "improvement"}) | TRIAL_KINDS | LEARNING_KINDS
+# `learning-event` rows (confidence lifecycle: expired/revived/confirmed) are
+# append-only intent-named events written by the sweep — never workable.
+KINDS = frozenset({"drift", "improvement", _ll.LIFECYCLE_KIND}) | TRIAL_KINDS | LEARNING_KINDS
 # Aging: an s1 row older than this that sits in no radar cluster is `stale-s1`
 # (decide: promote, close or keep). Advisory only — never fails a gate.
 STALE_S1_DAYS = 14
@@ -102,7 +105,7 @@ def is_workable(row: dict, *, verdicted_refs=frozenset(), include_trial_heads: b
     trials at all (radar clustering, reconcile) pass ``include_trial_heads=False``.
     """
     kind = row.get("kind")
-    if kind in ("trial-obs", "trial-verdict"):
+    if kind in ("trial-obs", "trial-verdict", _ll.LIFECYCLE_KIND):
         return False
     if kind == "trial":
         return include_trial_heads and row.get("source_ref") not in verdicted_refs
@@ -527,6 +530,8 @@ def query(
     limit: int = 200,
     skip_reconcile: bool = False,
     worktree_path: str | None = None,
+    include_expired: bool = False,
+    now: datetime | None = None,
 ) -> list[dict]:
     """Consult the cache before editing a doc/agent.
 
@@ -550,7 +555,15 @@ def query(
     + commit, but the surface is correct on every read). Set
     `skip_reconcile=True` to get the raw not-closed set (the ledger's literal
     state — used by the reconcile apply path + tests). Graceful: a reconcile
-    failure logs a warning and falls back to the unfiltered set."""
+    failure logs a warning and falls back to the unfiltered set.
+
+    **Learning lifecycle (open_only).** Each returned row carries `confidence`,
+    `last_confirmed`, `confirmations`, `lifecycle` (live|expired|exempt) and
+    `group_key`, derived from real recurrences (`_learning_lifecycle`). The
+    result is ranked by confidence (then recency), an s1 row whose recurrence
+    group is `expired` is excluded (`include_expired=True` keeps it), and
+    duplicate rows of one recurrence group collapse to the latest row (which
+    carries the group's `confirmations`)."""
     ledger_path = _ledger_path_for(worktree_path)
     sha_now = _source_sha(ledger_path)
     if not _cache_file(worktree_path).exists():
@@ -597,7 +610,7 @@ def query(
     if open_only:
         verdicted = {r[0] for r in conn.execute(
             "SELECT source_ref FROM auto_improvement WHERE kind='trial-verdict'")}
-        out = [r for r in out if is_workable(r, verdicted_refs=verdicted)][:limit]
+        out = [r for r in out if is_workable(r, verdicted_refs=verdicted)]
     conn.close()
     for r in out:
         for col in ("trial", "source"):
@@ -619,7 +632,41 @@ def query(
             logging.getLogger(__name__).warning(
                 "auto_improvement.query open_only reconcile-filter skipped: %s", e
             )
+    if open_only:
+        out = _apply_lifecycle(out, ledger_path, include_expired=include_expired,
+                               now=now or datetime.now(timezone.utc))[:limit]
     return out
+
+
+def _apply_lifecycle(rows: list[dict], ledger_path: Path, *, include_expired: bool,
+                     now: datetime) -> list[dict]:
+    """Annotate open rows with confidence, drop expired s1 rows, fold duplicate
+    recurrence rows to the latest, rank by confidence desc then ts desc."""
+    text, _err = merged_text(ledger_path)
+    entries = _parse_lines(text)
+    groups = _ll.fold(entries, now)
+    full = {_entry_key(e): e for e in entries}  # cache rows lack class_key/resolve_when
+    kept: list[dict] = []
+    latest: dict[str, dict] = {}
+    for r in rows:
+        st = _ll.row_state(full.get(_entry_key(r), r), groups)
+        if st is None:
+            kept.append(r)
+            continue
+        if st["lifecycle"] == "expired" and r.get("status") == "s1-emergent" and not include_expired:
+            continue
+        r.update(st)
+        gk = st["group_key"]
+        if r.get("status") == "s1-emergent":
+            cur = latest.get(gk)
+            if cur is None or r.get("ts", "") > cur.get("ts", ""):
+                latest[gk] = r
+        else:
+            kept.append(r)
+    kept.extend(latest.values())
+    kept.sort(key=lambda r: (r.get("confidence") is not None, r.get("confidence") or 0.0, r.get("ts", "")),
+              reverse=True)
+    return kept
 
 
 def list_targets() -> list[str]:
@@ -665,8 +712,12 @@ def _entry_key(e: dict) -> tuple[str, str, str]:
 
 def _load_entries() -> list[dict]:
     """Parse the (dual-read) ledger into valid entry dicts (malformed lines skipped)."""
-    out: list[dict] = []
     text, _err = merged_text()
+    return _parse_lines(text)
+
+
+def _parse_lines(text: str) -> list[dict]:
+    out: list[dict] = []
     for line in text.splitlines():
         line = line.strip()
         if not line:
@@ -879,9 +930,13 @@ def stale_s1_rows(
     consulted: age-only candidates)."""
     now = now or datetime.now(timezone.utc)
     out: list[dict] = []
+    groups = _ll.fold(entries, now)
     for e in entries:
         if e.get("status") != "s1-emergent" or not is_workable(e, include_trial_heads=False):
             continue
+        st = _ll.row_state(e, groups)
+        if st and st["lifecycle"] == "expired":
+            continue  # already has an exit — not part of the "decide" queue
         d = _parse_ts(e.get("ts", ""))
         if d is None or (now - d).days <= days:
             continue
@@ -916,6 +971,10 @@ def summary(*, now: datetime | None = None, use_radar: bool = False) -> dict:
     by_status: dict[str, int] = {}
     for e in entries:
         by_status[e.get("status", "?")] = by_status.get(e.get("status", "?"), 0) + 1
+    groups = _ll.fold(entries, now or datetime.now(timezone.utc))
+    open_rows = [e for e in open_rows
+                 if not ((_ll.row_state(e, groups) or {}).get("lifecycle") == "expired"
+                         and e.get("status") == "s1-emergent")]
     return {
         "total": len(entries),
         "by_status": by_status,
@@ -923,7 +982,95 @@ def summary(*, now: datetime | None = None, use_radar: bool = False) -> dict:
         "open_without_resolve_when": sum(1 for e in open_rows if not e.get("resolve_when")),
         "stale_s1": len(stale),
         "stale_s1_radar_checked": keys is not None,
+        "lifecycle": lifecycle_counts(entries, now=now),
     }
+
+
+def lifecycle_counts(entries: list[dict] | None = None, *, now: datetime | None = None) -> dict:
+    """Telemetry: live/expired/exempt groups, decayed + would-expire counts and
+    the standing expired/revived EVENT totals (for harness-status and /gc)."""
+    entries = _load_entries() if entries is None else entries
+    now = now or datetime.now(timezone.utc)
+    plan = _ll.sweep_plan(entries, now)
+    ev = {"expired": 0, "revived": 0, "confirmed": 0}
+    for e in entries:
+        if e.get("kind") == _ll.LIFECYCLE_KIND:
+            n = (e.get("learning_event") or {}).get("event")
+            if n in ev:
+                ev[n] += 1
+    return {"live_groups": plan["live"], "exempt_groups": plan["exempt"],
+            "expired_groups": plan["expired_standing"], "decayed_groups": plan["decayed"],
+            "pending_expire": len(plan["expire"]), "pending_revive": len(plan["revive"]),
+            "events": ev}
+
+
+def sweep_learnings(*, confirm: bool = False, now: datetime | None = None) -> dict:
+    """Confidence-lifecycle sweep. DRY-RUN unless ``confirm``: appends one
+    `expired` event (with reason) per recurrence group below the confidence
+    floor / past the age limit, and one `revived` event per expired group that
+    has recurred since. Learning rows are NEVER edited or deleted.
+
+    Returns `{ok, dry_run, expired, revived, decayed, live, ...}` — the counts
+    are the telemetry; `would_expire` lists the first 10 groups."""
+    now = now or datetime.now(timezone.utc)
+    entries = _load_entries()
+    plan = _ll.sweep_plan(entries, now)
+    by_reason: dict[str, int] = {}
+    for _gk, g in plan["expire"]:
+        by_reason[g["expire_reason"]] = by_reason.get(g["expire_reason"], 0) + 1
+    rows = [_ll.event_row(_ll.EVENT_EXPIRED, gk, g, g["expire_reason"], now) for gk, g in plan["expire"]]
+    rows += [_ll.event_row(_ll.EVENT_REVIVED, gk, g, "recurrence_after_expiry", now) for gk, g in plan["revive"]]
+    out = {
+        "ok": True, "dry_run": not confirm,
+        "expired": len(plan["expire"]), "revived": len(plan["revive"]),
+        "expired_by_reason": by_reason, "decayed": plan["decayed"], "live": plan["live"],
+        "exempt": plan["exempt"], "already_expired": plan["expired_standing"],
+        "rows_to_append": len(rows),
+        "would_expire": [{"target": g["target"], "confidence": g["confidence"],
+                          "last_confirmed": g["last_confirmed"].isoformat(), "reason": g["expire_reason"]}
+                         for _gk, g in plan["expire"][:10]],
+    }
+    if not confirm or not rows:
+        return out
+    pub = _ledger().append([json.dumps(r, ensure_ascii=False) for r in rows],
+                           message=f"auto-improvement learning sweep: {len(plan['expire'])} expired, "
+                                   f"{len(plan['revive'])} revived"[:160])
+    out["publish"] = pub
+    if not pub.get("ok"):
+        out["ok"] = False
+        out["error"] = f"sweep rows not published (spooled for the next flush): {pub.get('error')}"
+        return out
+    try:
+        refresh()
+    except Exception as exc:  # noqa: BLE001 — lazy rebuild remains the fallback
+        logging.getLogger(__name__).warning("sweep_learnings: eager refresh skipped (%s)", exc)
+    return out
+
+
+def revive_learning(*, group_key: str, reason: str, confirm: bool = False,
+                    now: datetime | None = None) -> dict:
+    """Manual reversal path: append a `revived` event for an expired group
+    (reason required). Recurrence revives automatically; this is for a human
+    who judges the learning still valid."""
+    if not reason or len(reason.strip()) < 10:
+        return {"ok": False, "refused": "reason_required", "error": "revive needs a reason of 10+ chars"}
+    now = now or datetime.now(timezone.utc)
+    groups = _ll.fold(_load_entries(), now)
+    g = groups.get(group_key)
+    if g is None:
+        return {"ok": False, "error": f"unknown group_key {group_key!r}"}
+    if g["state"] != "expired":
+        return {"ok": False, "error": f"group is {g['state']}, not expired — nothing to revive"}
+    row = _ll.event_row(_ll.EVENT_REVIVED, group_key, g, f"manual: {reason.strip()}", now)
+    if not confirm:
+        return {"ok": True, "dry_run": True, "would_append": row}
+    pub = _ledger().append([json.dumps(row, ensure_ascii=False)], message=f"auto-improvement revive {group_key}")
+    if pub.get("ok"):
+        try:
+            refresh()
+        except Exception as exc:  # noqa: BLE001
+            logging.getLogger(__name__).warning("revive_learning: eager refresh skipped (%s)", exc)
+    return {"ok": bool(pub.get("ok")), "dry_run": False, "publish": pub, "entry": row}
 
 
 def reconcile(dry_run: bool = True, repo_root: Path | None = None, *,
@@ -1173,6 +1320,31 @@ def register(server) -> None:
     def _reconcile(dry_run: bool = True) -> dict:
         return reconcile(dry_run=dry_run)
 
+    @server.tool(
+        name="noctus.dev.auto_improvement_sweep",
+        description=(
+            "Learning-lifecycle sweep of the auto-improvement ledger (the exit path for s1 "
+            "learnings). Confidence is derived from real recurrences (never self-rated), decays "
+            "0.02/week since last_confirmed; an unpromoted s1 group below the 0.35 floor or "
+            "unconfirmed >90 days is EXPIRED by appending a `learning-event` row with a reason "
+            "(nothing is deleted; query open_only hides it, include_expired=True shows it). A "
+            "recurrence after expiry revives the group (the sweep appends the `revived` event). "
+            "action='sweep' (default) is a DRY-RUN returning expired/revived/decayed/live counts; "
+            "confirm=True appends. action='revive' group_key=<gk> reason=<10+ chars> confirm=True "
+            "is the manual reversal. action='status' returns the telemetry only. "
+            "KB § PATTERNS/common/methodology-codification-pipeline.md (Stage 2 lifecycle)."
+        ),
+    )
+    def _sweep(action: str = "sweep", confirm: bool = False, group_key: str | None = None,
+               reason: str | None = None) -> dict:
+        if action == "status":
+            return {"ok": True, **lifecycle_counts()}
+        if action == "revive":
+            return revive_learning(group_key=group_key or "", reason=reason or "", confirm=confirm)
+        if action != "sweep":
+            return {"ok": False, "error": "action must be sweep|revive|status"}
+        return sweep_learnings(confirm=confirm)
+
 
 __all__ = [
     "CACHE_PATH",
@@ -1191,6 +1363,9 @@ __all__ = [
     "stale_s1_rows",
     "summary",
     "propose_resolve_when",
+    "sweep_learnings",
+    "revive_learning",
+    "lifecycle_counts",
     "LEARNING_KINDS",
     "register",
 ]

@@ -13,14 +13,15 @@ import { AdminNotificacoes } from './AdminNotificacoes';
 afterEach(cleanup);
 
 const counts = { sent: 0, partial: 0, failed: 0, suppressed: 0, no_recipient: 0 };
-const kind = (product: string, k: string, canais: string[] = ['whatsapp']) => ({
-  product, kind: k, titulo: `Título ${k}`, descricao: 'd', gatilho: 'g', canais, enabled: true, toggled_at: null,
+const kind = (product: string, k: string, canais: string[] = ['whatsapp'], audiencia = 'cliente') => ({
+  product, kind: k, titulo: `Título ${k}`, descricao: 'd', gatilho: 'g', canais, audiencia, enabled: true, toggled_at: null,
   registered_at: null, last_seen_at: null, counts_30d: counts, last_dispatch: null, last_sent_at: null,
 });
 const CATALOG = {
   window_days: 30, sends_truncated: false,
   products: [
-    { product: 'core', kinds: [kind('core', 'skill_scout_novo_skill')], enabled_count: 1, total: 1, declared: true },
+    { product: 'core', kinds: [kind('core', 'skill_scout_novo_skill', ['email'], 'interno')], enabled_count: 1, total: 1, declared: true },
+    { product: 'social-wiring', kinds: [kind('social-wiring', 'lead', ['whatsapp', 'email'])], enabled_count: 1, total: 1, declared: true },
     { product: 'nosnolimiar', kinds: [], enabled_count: 0, total: 0, declared: false },
   ],
 };
@@ -61,12 +62,15 @@ describe('catalog covers every live product', () => {
     for (const b of section.querySelectorAll('button')) expect(b).toBeDisabled();
   });
 
-  it('shows the WhatsApp-only channel of the skill-scout kind and no e-mail or bell badge', async () => {
+  it("shows each kind's audience: skill-scout is an internal NoctusAI notice by e-mail, the lead a client notice", async () => {
     render_(BASE);
-    expect(await screen.findByText('Título skill_scout_novo_skill')).toBeInTheDocument();
-    expect(screen.getAllByText('WhatsApp').length).toBeGreaterThan(0);
-    expect(screen.queryByText('e-mail')).toBeNull();
-    expect(screen.queryByText('sino')).toBeNull();
+    const scout = (await screen.findByText('Título skill_scout_novo_skill')).closest('li') as HTMLElement;
+    expect(scout).toHaveTextContent('Aviso interno NoctusAI');
+    expect(scout).toHaveTextContent('e-mail');
+    expect(scout).not.toHaveTextContent('WhatsApp');
+    expect(scout).not.toHaveTextContent('sino');
+    const lead = screen.getByText('Título lead').closest('li') as HTMLElement;
+    expect(lead).toHaveTextContent('Aviso do cliente');
   });
 
   it('flips a kind at once and rolls it back when the server refuses (never a silent failure)', async () => {
@@ -82,9 +86,10 @@ describe('catalog covers every live product', () => {
   });
 });
 
-describe('one owner number', () => {
-  it('tells the admin this list is the single owner number every product reads', async () => {
+describe('one shared recipient list', () => {
+  it('tells the admin this is the one list for every notice, internal ones never by WhatsApp', async () => {
     render_(BASE);
-    expect(await screen.findByText(/único cadastro de números do dono/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Uma única lista para todos os avisos/i)).toBeInTheDocument();
+    expect(screen.getByText(/só por e-mail, do remetente noreply da plataforma — nunca por WhatsApp/)).toBeInTheDocument();
   });
 });

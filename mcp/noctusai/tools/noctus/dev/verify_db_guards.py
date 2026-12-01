@@ -6576,7 +6576,8 @@ END;
 
 
 def _owner_recipient_probe(*, probe_id: str, guard_name: str, setup_sql: str, op_sql: str, fragment: str,
-                           what: str, rationale: str) -> GuardProbe:
+                           what: str, rationale: str,
+                           migrations: tuple[str, ...] = ("118_notification_owner_recipients.sql",)) -> GuardProbe:
     """Probe on the recipients/events pair: `setup_sql` runs as the probe owner, `op_sql` is the refused operation."""
     fragment_lit = _sql_lit(fragment)
     what_lit = _sql_lit(what)
@@ -6605,7 +6606,7 @@ END;
 """)
     return GuardProbe(
         id=probe_id, product="core", schema="public", guard_name=guard_name, kind="write_refusal",
-        migrations=("118_notification_owner_recipients.sql",), sql=sql, rationale=rationale,
+        migrations=migrations, sql=sql, rationale=rationale,
     )
 
 
@@ -6830,6 +6831,156 @@ _AGENTS_SW_CANAL_EVENTOS_PROBES: tuple[GuardProbe, ...] = (
 )
 
 
+# Core migration 125 (2026-11-30): audiences on the catalog + per-audience channels on the shared recipient list.
+_M125 = ("117_notification_catalog.sql", "118_notification_owner_recipients.sql",
+         "125_notification_audiences_channels.sql")
+_INS_RECIPIENT = ("    INSERT INTO public.notification_owner_recipients (numero, email, canais_cliente, canais_interno, "
+                  "alterado_por, alterado_em)\n    VALUES ({numero}, {email}, {cliente}, {interno}, gen_random_uuid(), now())"
+                  " RETURNING id INTO v_id;")
+
+
+def _m125_insert(*, numero: str = "'+5500000000001'", email: str = "NULL", cliente: str = "ARRAY[]::TEXT[]",
+                 interno: str = "ARRAY[]::TEXT[]") -> str:
+    return _INS_RECIPIENT.format(numero=numero, email=email, cliente=cliente, interno=interno)
+
+
+def _m125_probe(*, probe_id: str, guard_name: str, op_sql: str, what: str, rationale: str,
+                setup_sql: str = "    NULL;") -> GuardProbe:
+    return _owner_recipient_probe(probe_id=probe_id, guard_name=guard_name, setup_sql=setup_sql, op_sql=op_sql,
+                                  fragment=guard_name, what=what, rationale=rationale, migrations=_M125)
+
+
+_NOTIF_AUDIENCE_PROBES: tuple[GuardProbe, ...] = (
+    _m125_probe(
+        probe_id="notification_kinds.audiencia_unknown_refused", guard_name="notification_kinds_audiencia_check",
+        op_sql=("    INSERT INTO public.notification_kinds (product, kind, titulo, descricao, gatilho, audiencia)\n"
+                "    VALUES ('noc_probe', 'noc_probe', 't', 'd', 'g', 'todos');"),
+        what="a kind declared for an audience that does not exist",
+        rationale="The audience decides whether a notice may ever go by WhatsApp; an unknown one would route nowhere.",
+    ),
+    _m125_probe(
+        probe_id="notification_owner_recipients.email_malformed_refused",
+        guard_name="notification_owner_recipients_email_check",
+        op_sql=_m125_insert(email="'Not An Email'"),
+        what="a recipient e-mail that is not a lower-case address",
+        rationale="The no-reply sender would fail on it, silently losing the internal notices for that person.",
+    ),
+    _m125_probe(
+        probe_id="notification_owner_recipients.no_contact_refused",
+        guard_name="notification_owner_recipients_contato_check",
+        op_sql=_m125_insert(numero="NULL"),
+        what="a recipient with neither WhatsApp nor e-mail",
+        rationale="A person with no address receives nothing while the page shows them as a recipient.",
+    ),
+    _m125_probe(
+        probe_id="notification_owner_recipients.unknown_client_channel_refused",
+        guard_name="notification_owner_recipients_canais_cliente_check",
+        op_sql=_m125_insert(cliente="ARRAY['sms']::TEXT[]"),
+        what="a client-notice channel outside whatsapp/email",
+        rationale="An unknown channel would be stored as chosen and never delivered.",
+    ),
+    _m125_probe(
+        probe_id="notification_owner_recipients.internal_whatsapp_refused",
+        guard_name="notification_owner_recipients_canais_interno_check",
+        op_sql=_m125_insert(interno="ARRAY['whatsapp']::TEXT[]"),
+        what="internal (NoctusAI) notices by WhatsApp",
+        rationale="Owner rule 2026-11-30: internal notices never go by WhatsApp, not even to the owner.",
+    ),
+    _m125_probe(
+        probe_id="notification_owner_recipients.duplicate_email_refused",
+        guard_name="notification_owner_recipients_email_key",
+        setup_sql=_m125_insert(email="'noc-probe@example.test'"),
+        op_sql=_m125_insert(numero="'+5500000000002'", email="'noc-probe@example.test'"),
+        what="the same e-mail on two recipients",
+        rationale="Two rows for one mailbox would double every e-mail and split its channel choices.",
+    ),
+    _m125_probe(
+        probe_id="notification_owner_recipient_events.unknown_event_refused",
+        guard_name="notification_owner_recipient_events_evento_check",
+        setup_sql=_m125_insert(),
+        op_sql=("    INSERT INTO public.notification_owner_recipient_events (recipient_id, evento, ator)\n"
+                "    VALUES (v_id, 'noc_bogus', gen_random_uuid());"),
+        what="an owner-recipient event of an unknown kind",
+        rationale="The event enum is what the history can say; an unknown event is unreadable history.",
+    ),
+    _m125_probe(
+        probe_id="notification_owner_recipient_events.channels_event_without_audience_refused",
+        guard_name="notification_owner_recipient_events_audiencia_check",
+        setup_sql=_m125_insert(),
+        op_sql=("    INSERT INTO public.notification_owner_recipient_events (recipient_id, evento, ator)\n"
+                "    VALUES (v_id, 'canais_alterados', gen_random_uuid());"),
+        what="a channel-change event that does not say which audience changed to what",
+        rationale="A channel change without the audience and the new channels cannot answer who received what, when.",
+    ),
+    _m125_probe(
+        probe_id="notification_owner_recipient_events.kind_event_without_kind_refused",
+        guard_name="notification_owner_recipient_events_tipo_check",
+        setup_sql=_m125_insert(),
+        op_sql=("    INSERT INTO public.notification_owner_recipient_events (recipient_id, evento, ator, canais)\n"
+                "    VALUES (v_id, 'canais_tipo_alterados', gen_random_uuid(), ARRAY['email']::TEXT[]);"),
+        what="a per-kind channel event that does not name the product and kind",
+        rationale="A per-kind change that does not say which kind cannot answer who received what, when.",
+    ),
+    _m125_probe(
+        probe_id="notification_recipient_kind_canais.internal_kind_whatsapp_refused",
+        guard_name="notification_recipient_kind_canais_guard",
+        setup_sql=(_m125_insert() + "\n"
+                   "    INSERT INTO public.notification_kinds (product, kind, titulo, descricao, gatilho, canais, audiencia)\n"
+                   "    VALUES ('noc_probe', 'noc_probe_interno', 't', 'd', 'g', ARRAY['email']::TEXT[], 'interno');"),
+        op_sql=("    INSERT INTO public.notification_recipient_kind_canais (recipient_id, product, kind, canais, alterado_por)\n"
+                "    VALUES (v_id, 'noc_probe', 'noc_probe_interno', ARRAY['whatsapp']::TEXT[], gen_random_uuid());"),
+        what="an internal (NoctusAI) kind chosen for WhatsApp on one recipient",
+        rationale="Owner rule 2026-11-30: internal notices never go by WhatsApp, not even per kind, not even to the owner.",
+    ),
+    _m125_probe(
+        probe_id="notification_recipient_kind_canais.unknown_channel_refused",
+        guard_name="notification_recipient_kind_canais_canais_check",
+        setup_sql=(_m125_insert() + "\n"
+                   "    INSERT INTO public.notification_kinds (product, kind, titulo, descricao, gatilho, canais, audiencia)\n"
+                   "    VALUES ('noc_probe', 'noc_probe_x', 't', 'd', 'g', ARRAY['whatsapp']::TEXT[], 'cliente');"),
+        op_sql=("    INSERT INTO public.notification_recipient_kind_canais (recipient_id, product, kind, canais, alterado_por)\n"
+                "    VALUES (v_id, 'noc_probe', 'noc_probe_x', ARRAY['sms']::TEXT[], gen_random_uuid());"),
+        what="a per-kind choice of a channel outside whatsapp/email",
+        rationale="An unknown channel would be stored as chosen and never delivered.",
+    ),
+    _m125_probe(
+        probe_id="notification_recipient_kind_canais.duplicate_choice_refused",
+        guard_name="notification_recipient_kind_canais_key",
+        setup_sql=(_m125_insert() + "\n"
+                   "    INSERT INTO public.notification_kinds (product, kind, titulo, descricao, gatilho, canais, audiencia)\n"
+                   "    VALUES ('noc_probe', 'noc_probe_dup', 't', 'd', 'g', ARRAY['whatsapp']::TEXT[], 'cliente');\n"
+                   "    INSERT INTO public.notification_recipient_kind_canais (recipient_id, product, kind, canais, alterado_por)\n"
+                   "    VALUES (v_id, 'noc_probe', 'noc_probe_dup', ARRAY['whatsapp']::TEXT[], gen_random_uuid());"),
+        op_sql=("    INSERT INTO public.notification_recipient_kind_canais (recipient_id, product, kind, canais, alterado_por)\n"
+                "    VALUES (v_id, 'noc_probe', 'noc_probe_dup', ARRAY['email']::TEXT[], gen_random_uuid());"),
+        what="two per-kind choices for the same person and kind",
+        rationale="Two rows for one person x kind would make what they receive depend on read order.",
+    ),
+    _m125_probe(
+        probe_id="notification_recipient_kind_canais.unknown_kind_refused",
+        guard_name="notification_recipient_kind_canais_guard",
+        setup_sql=_m125_insert(),
+        op_sql=("    INSERT INTO public.notification_recipient_kind_canais (recipient_id, product, kind, canais, alterado_por)\n"
+                "    VALUES (v_id, 'noc_probe', 'noc_probe_inexistente', ARRAY['email']::TEXT[], gen_random_uuid());"),
+        what="a per-kind choice for a kind no product declared",
+        rationale="A choice for a kind that does not exist can never apply and hides a typo in the kind key.",
+    ),
+    _m125_probe(
+        probe_id="notification_recipient_kind_canais.plain_delete_refused",
+        guard_name="notification_recipient_kind_canais_record_event",
+        setup_sql=(_m125_insert() + "\n"
+                   "    INSERT INTO public.notification_kinds (product, kind, titulo, descricao, gatilho, canais, audiencia)\n"
+                   "    VALUES ('noc_probe', 'noc_probe_cliente', 't', 'd', 'g', ARRAY['whatsapp']::TEXT[], 'cliente');\n"
+                   "    INSERT INTO public.notification_recipient_kind_canais (recipient_id, product, kind, canais, alterado_por)\n"
+                   "    VALUES (v_id, 'noc_probe', 'noc_probe_cliente', ARRAY['whatsapp']::TEXT[], gen_random_uuid());\n"
+                   "    PERFORM set_config('noc.ator', '', true);"),
+        op_sql="    DELETE FROM public.notification_recipient_kind_canais WHERE recipient_id = v_id;",
+        what="clearing a per-kind choice without naming the admin",
+        rationale="Going back to the default changes who receives what; without the actor it is an unattributed change.",
+    ),
+)
+
+
 _OWNER_RECIPIENT_EVENTS_PROBES: tuple[GuardProbe, ...] = (
     _owner_recipient_events_probe(
         probe_id="notification_owner_recipient_events.update_refused",
@@ -6875,7 +7026,9 @@ _OWNER_RECIPIENT_EVENTS_PROBES: tuple[GuardProbe, ...] = (
         probe_id="notification_owner_recipients.truncate_refused",
         guard_name="notification_owner_recipients_touch",
         setup_sql="    NULL;",
-        op_sql="    TRUNCATE public.notification_owner_recipients;",
+        # CASCADE: since core 125 a per-kind table references the recipients, so a bare TRUNCATE dies on the FK
+        # before the guard (an ambiguous refusal). CASCADE reaches the statement trigger, which is what this proves.
+        op_sql="    TRUNCATE public.notification_owner_recipients CASCADE;",
         fragment="is append-only",
         what="TRUNCATE of the owner-notice recipients",
         rationale="TRUNCATE skips row triggers: wiping the recipients would leave no removido events at all.",
@@ -14507,6 +14660,343 @@ _SW_373_PROBES: tuple[GuardProbe, ...] = (
     ),
 )
 
+
+_M_WA_CHAT = "381_whatsapp_chat_janela.sql"
+_T_WA_CHAT = (f"{_S}.whatsapp_linhas", f"{_S}.whatsapp_chat_envios")
+
+
+def _wc_probe(probe_id: str, *, guard_name: str, rationale: str, ops_sql: str, cond: str, what: str) -> GuardProbe:
+    # `guard_name=` stays a keyword literal at each call: the keeper reads a branch's probes from the syntax tree
+    return _sw_junction_probe(
+        probe_id=f"whatsapp_chat.{probe_id}", guard_name=guard_name, migration=_M_WA_CHAT, rationale=rationale,
+        fixtures=("conexao",), ops_sql=ops_sql, sqlstate_condition=cond, what=what, tabelas=_T_WA_CHAT,
+    )
+
+
+def _wc_linha_ins(container: str = "'waha-equipe'", session: str = "'noc-probe'", extra_cols: str = "",
+                  extra_vals: str = "") -> str:
+    return (f"    INSERT INTO {_S}.whatsapp_linhas (org_id, user_id, container, session{extra_cols})\n"
+            f"    VALUES (v_org, '00000000-0000-4000-8000-00000000c0de', {container}, {session}{extra_vals});")
+
+
+def _wc_envio_ins(col: str = "", val: str = "") -> str:
+    base_cols = "org_id, user_id, contato_tipo, contato_ref, frente, resultado"
+    base_vals = "v_org, '00000000-0000-4000-8000-00000000c0de', 'lead', 'noc-probe', 'leads_followup', 'enviado'"
+    vals = dict(zip([c.strip() for c in base_cols.split(",")], [v.strip() for v in base_vals.split(",")]))
+    if col:
+        vals[col] = val
+    return (f"    INSERT INTO {_S}.whatsapp_chat_envios ({', '.join(vals)})\n"
+            f"    VALUES ({', '.join(vals.values())});")
+
+
+def _wc_append_only_probe(probe_id: str, *, guard_name: str, tabela: str, setup_sql: str, rationale: str) -> GuardProbe:
+    """An UPDATE on an append-only ledger must raise the table's own trigger error (matched by its text)."""
+    fragment = f"{tabela} is append-only"
+    return GuardProbe(
+        id=f"whatsapp_chat.{probe_id}", product="social-wiring", schema=_SW_SCHEMA, guard_name=guard_name,
+        kind="write_refusal", migrations=(_M_WA_CHAT,), rationale=rationale,
+        sql=_do_block(f"""
+DECLARE
+  v_org uuid; v_conexao uuid;
+BEGIN
+{"".join(_table_fixture_check(t) for t in _T_WA_CHAT)}  SELECT org_id, id INTO v_org, v_conexao FROM {_S}.whatsapp_connections LIMIT 1;
+  IF v_conexao IS NULL THEN
+    RAISE EXCEPTION 'NOC_PROBE:no_fixture: no row for the conexao fixture';
+  END IF;
+{setup_sql}
+  BEGIN
+    UPDATE {_S}.{tabela} SET org_id = org_id WHERE org_id = v_org;
+    RAISE EXCEPTION 'NOC_PROBE:permitted: an UPDATE on {tabela} succeeded - the guard did not fire';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
+      RAISE;
+    ELSIF SQLERRM LIKE '%{fragment}%' THEN
+      RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
+    ELSE
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
+    END IF;
+  END;
+END;
+"""),
+    )
+
+
+#: Migration 381 -- the WhatsApp chat window (sw-whatsapp-chat-janela): line config + the send ledger (the line
+#: history is the seed transition log, whose rendered guards the seed proves).
+_SW_381_PROBES: tuple[GuardProbe, ...] = (
+    _wc_probe("linhas.container_valido", guard_name="whatsapp_linhas_container_valido",
+              rationale="The container names a declared WAHA instance; a free-form value would route sends nowhere.",
+              ops_sql=_wc_linha_ins(container="'Bad Container!'"), cond=_CHECK, what="a line on a malformed container"),
+    _wc_probe("linhas.session_valida", guard_name="whatsapp_linhas_session_valida",
+              rationale="The session is a WAHA path segment; a malformed one breaks every send on the line.",
+              ops_sql=_wc_linha_ins(session="'bad session/..'"), cond=_CHECK, what="a line on a malformed session"),
+    _wc_probe("linhas.rotulo_tamanho", guard_name="whatsapp_linhas_rotulo_tamanho",
+              rationale="The label is shown in the chat window header; it is bounded.",
+              ops_sql=_wc_linha_ins(extra_cols=", rotulo", extra_vals=", repeat('x', 81)"), cond=_CHECK,
+              what="a line label over 80 characters"),
+    _wc_probe("linhas.frente_valida", guard_name="whatsapp_linhas_frente_valida",
+              rationale="The frente places the line's inbox page; an unknown one is an inbox no page shows.",
+              ops_sql=_wc_linha_ins(extra_cols=", frente", extra_vals=", 'noc_probe_bogus'"), cond=_CHECK,
+              what="a line with an unknown frente"),
+    _wc_probe("linhas.saude_valida", guard_name="whatsapp_linhas_saude_valida",
+              rationale="The resolver trusts only `working`; an unknown health value must not exist.",
+              ops_sql=_wc_linha_ins(extra_cols=", saude", extra_vals=", 'noc_probe_bogus'"), cond=_CHECK,
+              what="a line with an unknown health value"),
+    _wc_probe("linhas.saude_status_tamanho", guard_name="whatsapp_linhas_saude_status_tamanho",
+              rationale="The raw WAHA status is bounded (it is never free text from the vendor).",
+              ops_sql=_wc_linha_ins(extra_cols=", saude_status", extra_vals=", repeat('x', 41)"), cond=_CHECK,
+              what="a health status over 40 characters"),
+    _wc_probe("linhas.um_por_usuario", guard_name="whatsapp_linhas_um_por_usuario",
+              rationale="One line per principal: two rows would make the resolver's choice arbitrary.",
+              ops_sql=_wc_linha_ins() + "\n" + _wc_linha_ins(session="'noc-probe-2'"), cond=_UNIQ,
+              what="two lines for the same principal"),
+    _wc_probe("envios.tipo_valido", guard_name="whatsapp_chat_envios_tipo_valido",
+              rationale="The subject kind decides the frente; an unknown one is an unattributable send.",
+              ops_sql=_wc_envio_ins("contato_tipo", "'noc_probe_bogus'"), cond=_CHECK, what="a send to an unknown subject kind"),
+    _wc_probe("envios.ref_tamanho", guard_name="whatsapp_chat_envios_ref_tamanho",
+              rationale="The subject is referenced by id (bounded), never by a free-form value such as a phone list.",
+              ops_sql=_wc_envio_ins("contato_ref", "repeat('x', 81)"), cond=_CHECK, what="a send with an oversized subject ref"),
+    _wc_probe("envios.frente_valida", guard_name="whatsapp_chat_envios_frente_valida",
+              rationale="Sends are counted per frente; an unknown frente is a send no front owns.",
+              ops_sql=_wc_envio_ins("frente", "'noc_probe_bogus'"), cond=_CHECK, what="a send with an unknown frente"),
+    _wc_probe("envios.linha_valida", guard_name="whatsapp_chat_envios_linha_valida",
+              rationale="The fallback rate is propria vs sdr; an unknown line kind breaks it.",
+              ops_sql=_wc_envio_ins("linha", "'noc_probe_bogus'"), cond=_CHECK, what="a send on an unknown line kind"),
+    _wc_probe("envios.motivo_linha_valido", guard_name="whatsapp_chat_envios_motivo_linha_valido",
+              rationale="The fallback reason is the resolver's closed enum; anything else is an unexplained fallback.",
+              ops_sql=_wc_envio_ins("motivo_linha", "'noc_probe_bogus'"), cond=_CHECK, what="a send with an unknown line reason"),
+    _wc_probe("envios.resultado_valido", guard_name="whatsapp_chat_envios_resultado_valido",
+              rationale="The outcome is the metric (sent / opt-out refusal / failure / no line); it is a closed enum.",
+              ops_sql=_wc_envio_ins("resultado", "'noc_probe_bogus'"), cond=_CHECK, what="a send with an unknown outcome"),
+    _wc_append_only_probe(
+        "envios.append_only", guard_name="whatsapp_chat_envios_append_only", tabela="whatsapp_chat_envios",
+        setup_sql=_wc_envio_ins().replace("    ", "  ", 1),
+        rationale="The send ledger is the measurement of the window; a sent / refused row is never rewritten.",
+    ),
+)
+
+
+# ---------------------------------------------------------------------------
+# Migration 376 -- Agenda + Tarefas (one-agentic-ops, frente agenda). Every probe owns its org and its parent rows
+# (calendar, event, list, task, Google connection + mirror), all inside the rollback-only transaction; the guard is
+# proven only when the refusing constraint / index (CONSTRAINT_NAME) or the trigger function's message names it.
+# Unapplied migration -> no_fixture.
+# ---------------------------------------------------------------------------
+
+_M_AGENDA = "376_agenda_tarefas.sql"
+_AG_TABELAS = (
+    "agenda_calendarios", "agenda_compromissos", "agenda_compromisso_convidados", "agenda_listas", "agenda_tarefas",
+    "agenda_eventos", "agenda_google_conexoes", "agenda_google_vinculos", "agenda_compromisso_google", "agenda_sync_pendencias",
+)
+_AG_USER = "'a0000000-0000-4000-8000-0000000a6e0d'::uuid"
+_AG_BASE: dict[str, dict[str, str]] = {
+    "agenda_calendarios": {"org_id": "v_org", "dono_tipo": "'org'", "nome": "'noc probe'"},
+    "agenda_compromissos": {"org_id": "v_org", "calendario_id": "v_cal", "titulo": "'noc probe'", "inicio": "now()",
+                            "fim": "now() + interval '1 hour'"},
+    "agenda_compromisso_convidados": {"org_id": "v_org", "compromisso_id": "v_comp", "email": "'noc-probe@x.invalid'"},
+    "agenda_listas": {"org_id": "v_org", "dono_tipo": "'org'", "nome": "'noc probe'"},
+    "agenda_tarefas": {"org_id": "v_org", "lista_id": "v_lista", "titulo": "'noc probe'"},
+    "agenda_eventos": {"org_id": "v_org", "entidade": "'tarefa'", "entidade_id": "v_tarefa", "intencao": "'tarefa_criada'",
+                       "ator_tipo": "'sistema'"},
+    "agenda_google_conexoes": {"org_id": "v_org", "escopo": "'usuario'", "user_id": "gen_random_uuid()", "credencial_chave": "'noc-probe'"},
+    "agenda_google_vinculos": {"org_id": "v_org", "conexao_id": "v_conexao", "calendario_id": "v_cal", "google_calendar_id": "'noc-probe-2'"},
+    "agenda_compromisso_google": {"id": "gen_random_uuid()", "org_id": "v_org", "compromisso_id": "v_comp", "vinculo_id": "v_vinculo",
+                                  "google_event_id": "'noc-probe-ev'"},
+    "agenda_sync_pendencias": {"id": "gen_random_uuid()", "org_id": "v_org", "vinculo_id": "v_vinculo", "compromisso_id": "v_comp",
+                               "operacao": "'enviar'", "versao": "1"},
+}
+
+
+def _ag_ins(tabela: str, **valores: str) -> str:
+    """One INSERT into an agenda table: the base row of that table with ``valores`` overriding / adding columns."""
+    row = {**_AG_BASE[tabela], **valores}
+    return f"    INSERT INTO {_S}.{tabela} ({', '.join(row)}) VALUES ({', '.join(row.values())});"
+
+
+def _ag_probe(probe_id: str, *, guard_name: str, rationale: str, ops_sql: str, what: str) -> GuardProbe:
+    # `guard_name=` stays a keyword literal at each call: the keeper reads a branch's probes from the syntax tree
+    t = {k: f"{_S}.{k}" for k in _AG_TABELAS}
+    setup = "".join(_table_fixture_check(q) for q in t.values()) + _probe_own_org_sql("v_org") + f"""\
+  INSERT INTO {t['agenda_calendarios']} (org_id, dono_tipo, nome) VALUES (v_org, 'org', 'noc probe parent') RETURNING id INTO v_cal;
+  INSERT INTO {t['agenda_compromissos']} (org_id, calendario_id, titulo, inicio, fim)
+  VALUES (v_org, v_cal, 'noc probe parent', now(), now() + interval '1 hour') RETURNING id INTO v_comp;
+  INSERT INTO {t['agenda_listas']} (org_id, dono_tipo, nome) VALUES (v_org, 'org', 'noc probe parent') RETURNING id INTO v_lista;
+  INSERT INTO {t['agenda_tarefas']} (org_id, lista_id, titulo) VALUES (v_org, v_lista, 'noc probe parent') RETURNING id INTO v_tarefa;
+  INSERT INTO {t['agenda_google_conexoes']} (org_id, escopo, user_id, credencial_chave)
+  VALUES (v_org, 'usuario', gen_random_uuid(), 'noc-probe') RETURNING id INTO v_conexao;
+  INSERT INTO {t['agenda_google_vinculos']} (org_id, conexao_id, calendario_id, google_calendar_id)
+  VALUES (v_org, v_conexao, v_cal, 'noc-probe@group') RETURNING id INTO v_vinculo;
+"""
+    what_lit, guard_lit = _sql_lit(what), _sql_lit(guard_name)
+    return GuardProbe(
+        id=f"agenda.{probe_id}", product="social-wiring", schema=_SW_SCHEMA, guard_name=guard_name, kind="write_refusal",
+        migrations=(_M_AGENDA,), rationale=rationale,
+        sql=_do_block(f"""
+DECLARE
+  v_org uuid; v_cal uuid; v_comp uuid; v_lista uuid; v_tarefa uuid; v_conexao uuid; v_vinculo uuid; v_constraint text;
+BEGIN
+{setup}  BEGIN
+{ops_sql}
+    RAISE EXCEPTION 'NOC_PROBE:permitted: {what_lit} succeeded — the guard did not fire';
+  EXCEPTION
+    WHEN check_violation OR unique_violation THEN
+      GET STACKED DIAGNOSTICS v_constraint = CONSTRAINT_NAME;
+      IF v_constraint = '{guard_lit}' THEN
+        RAISE EXCEPTION 'NOC_PROBE:refused: % refused by %', '{what_lit}', v_constraint;
+      END IF;
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: refused by an unexpected constraint %', v_constraint;
+    WHEN OTHERS THEN
+      IF SQLERRM LIKE 'NOC_PROBE:%' THEN
+        RAISE;
+      ELSIF SQLERRM LIKE '%{guard_lit}%' THEN
+        RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
+      END IF;
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
+  END;
+END;
+"""),
+    )
+
+
+_AG_ENUM = "An unknown value is a state nobody handles: the UI, the sync and the metrics read a closed enum."
+_AG_DONO = "A personal row without its owner is visible to nobody and editable by everybody's default lookup."
+_AG_PADRAO = "Exactly one default per owner: the task<->event link and first-touch defaults pick 'the' default."
+
+_SW_376_PROBES: tuple[GuardProbe, ...] = (
+    # calendars
+    _ag_probe("calendario.dono_tipo", guard_name="agenda_calendarios_dono_tipo_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_calendarios", dono_tipo="'noc_probe_bogus'"), what="a calendar with an unknown owner type"),
+    _ag_probe("calendario.nome", guard_name="agenda_calendarios_nome_nao_vazio", rationale="A calendar without a name cannot be told apart.",
+              ops_sql=_ag_ins("agenda_calendarios", nome="'   '"), what="a calendar with a blank name"),
+    _ag_probe("calendario.criado_por", guard_name="agenda_calendarios_criado_por_tipo_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_calendarios", criado_por_tipo="'noc_probe_bogus'"), what="a calendar with an unknown creator type"),
+    _ag_probe("calendario.dono_usuario", guard_name="agenda_calendarios_dono_usuario", rationale=_AG_DONO,
+              ops_sql=_ag_ins("agenda_calendarios", dono_tipo="'usuario'"), what="a personal calendar without its user"),
+    _ag_probe("calendario.padrao_unico", guard_name="agenda_calendarios_padrao_uq", rationale=_AG_PADRAO,
+              ops_sql=_ag_ins("agenda_calendarios", dono_tipo="'usuario'", dono_user_id=_AG_USER, padrao="true") + "\n"
+              + _ag_ins("agenda_calendarios", dono_tipo="'usuario'", dono_user_id=_AG_USER, padrao="true"),
+              what="two default calendars for one user"),
+    # events
+    _ag_probe("compromisso.visibilidade", guard_name="agenda_compromissos_visibilidade_valida", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_compromissos", visibilidade="'noc_probe_bogus'"), what="an event with an unknown visibility"),
+    _ag_probe("compromisso.disponibilidade", guard_name="agenda_compromissos_disponibilidade_valida", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_compromissos", disponibilidade="'noc_probe_bogus'"), what="an event with an unknown busy/free"),
+    _ag_probe("compromisso.lembretes", guard_name="agenda_compromissos_lembretes_lista",
+              rationale="Reminders are planned by iterating a list: an object would plan none, silently.",
+              ops_sql=_ag_ins("agenda_compromissos", lembretes="'{}'::jsonb"), what="an event whose reminders are not a list"),
+    _ag_probe("compromisso.status", guard_name="agenda_compromissos_status_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_compromissos", status="'noc_probe_bogus'"), what="an event with an unknown status"),
+    _ag_probe("compromisso.criado_por", guard_name="agenda_compromissos_criado_por_tipo_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_compromissos", criado_por_tipo="'noc_probe_bogus'"), what="an event with an unknown creator type"),
+    _ag_probe("compromisso.origem", guard_name="agenda_compromissos_origem_valida", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_compromissos", origem="'noc_probe_bogus'"), what="an event with an unknown origin"),
+    _ag_probe("compromisso.intervalo", guard_name="agenda_compromissos_intervalo",
+              rationale="An event ending before it starts breaks the range query and every view's layout.",
+              ops_sql=_ag_ins("agenda_compromissos", fim="now() - interval '1 hour'"), what="an event ending before it starts"),
+    _ag_probe("compromisso.override_par", guard_name="agenda_compromissos_override_par",
+              rationale="An override is (series, original start) or nothing: half of it replaces no instance.",
+              ops_sql=_ag_ins("agenda_compromissos", original_inicio="now()"), what="an override without its series"),
+    _ag_probe("compromisso.override_sem_rrule", guard_name="agenda_compromissos_override_sem_rrule",
+              rationale="An override is one instance: a rule on it would make a series inside a series.",
+              ops_sql=_ag_ins("agenda_compromissos", serie_id="v_comp", original_inicio="now()", rrule="'RRULE:FREQ=DAILY'"),
+              what="an override carrying its own recurrence rule"),
+    _ag_probe("compromisso.override_unico", guard_name="agenda_compromissos_override_uq",
+              rationale="Two live overrides of one instance would render the instance twice.",
+              ops_sql=_ag_ins("agenda_compromissos", serie_id="v_comp", original_inicio="'2026-12-07T12:00:00Z'") + "\n"
+              + _ag_ins("agenda_compromissos", serie_id="v_comp", original_inicio="'2026-12-07T12:00:00Z'"),
+              what="two overrides of the same instance"),
+    # guests
+    _ag_probe("convidado.resposta", guard_name="agenda_convidados_resposta_valida", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_compromisso_convidados", resposta="'noc_probe_bogus'"), what="a guest with an unknown RSVP"),
+    _ag_probe("convidado.email_unico", guard_name="agenda_convidados_email_uq",
+              rationale="One guest per address per event: a duplicate would get every invitation twice.",
+              ops_sql=_ag_ins("agenda_compromisso_convidados") + "\n"
+              + _ag_ins("agenda_compromisso_convidados", email="'NOC-PROBE@x.invalid'"), what="the same guest twice (case-insensitive)"),
+    # lists
+    _ag_probe("lista.dono_tipo", guard_name="agenda_listas_dono_tipo_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_listas", dono_tipo="'noc_probe_bogus'"), what="a list with an unknown owner type"),
+    _ag_probe("lista.nome", guard_name="agenda_listas_nome_nao_vazio", rationale="A list without a name cannot be told apart.",
+              ops_sql=_ag_ins("agenda_listas", nome="''"), what="a list with a blank name"),
+    _ag_probe("lista.criado_por", guard_name="agenda_listas_criado_por_tipo_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_listas", criado_por_tipo="'noc_probe_bogus'"), what="a list with an unknown creator type"),
+    _ag_probe("lista.dono_usuario", guard_name="agenda_listas_dono_usuario", rationale=_AG_DONO,
+              ops_sql=_ag_ins("agenda_listas", dono_tipo="'usuario'"), what="a personal list without its user"),
+    _ag_probe("lista.padrao_unico", guard_name="agenda_listas_padrao_uq", rationale=_AG_PADRAO,
+              ops_sql=_ag_ins("agenda_listas", dono_tipo="'usuario'", dono_user_id=_AG_USER, padrao="true") + "\n"
+              + _ag_ins("agenda_listas", dono_tipo="'usuario'", dono_user_id=_AG_USER, padrao="true"),
+              what="two default lists for one user"),
+    # tasks
+    _ag_probe("tarefa.duracao", guard_name="agenda_tarefas_duracao_positiva",
+              rationale="The linked event's end is start + duration: zero or negative makes an empty or inverted event.",
+              ops_sql=_ag_ins("agenda_tarefas", duracao_minutos="0"), what="a task with a zero duration"),
+    _ag_probe("tarefa.lembretes", guard_name="agenda_tarefas_lembretes_lista",
+              rationale="Reminders are planned by iterating a list: an object would plan none, silently.",
+              ops_sql=_ag_ins("agenda_tarefas", lembretes="'{}'::jsonb"), what="a task whose reminders are not a list"),
+    _ag_probe("tarefa.criado_por", guard_name="agenda_tarefas_criado_por_tipo_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_tarefas", criado_por_tipo="'noc_probe_bogus'"), what="a task with an unknown creator type"),
+    _ag_probe("tarefa.hora_exige_data", guard_name="agenda_tarefas_hora_exige_data",
+              rationale="A time without a day places the task (and its event) nowhere.",
+              ops_sql=_ag_ins("agenda_tarefas", hora="'10:00'"), what="a task with a time but no date"),
+    _ag_probe("tarefa.nao_e_propria_mae", guard_name="agenda_tarefas_nao_e_propria_mae",
+              rationale="A task that is its own parent loops every subtask walk.",
+              ops_sql=f"    UPDATE {_S}.agenda_tarefas SET pai_id = id WHERE id = v_tarefa;", what="a task made its own parent"),
+    _ag_probe("tarefa.compromisso_unico", guard_name="agenda_tarefas_compromisso_uq",
+              rationale="The task<->event link is 1:1: two tasks on one event would diverge on every edit.",
+              ops_sql=_ag_ins("agenda_tarefas", compromisso_id="v_comp") + "\n" + _ag_ins("agenda_tarefas", compromisso_id="v_comp"),
+              what="two tasks linked to the same event"),
+    # intent log
+    _ag_probe("evento.entidade", guard_name="agenda_eventos_entidade_valida", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_eventos", entidade="'noc_probe_bogus'"), what="an intent on an unknown entity"),
+    _ag_probe("evento.intencao", guard_name="agenda_eventos_intencao_valida", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_eventos", intencao="'noc_probe_bogus'"), what="an unknown intent"),
+    _ag_probe("evento.origem", guard_name="agenda_eventos_origem_valida", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_eventos", origem="'noc_probe_bogus'"), what="an intent with an unknown origin"),
+    _ag_probe("evento.ator_tipo", guard_name="agenda_eventos_ator_tipo_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_eventos", ator_tipo="'noc_probe_bogus'"), what="an intent by an unknown actor type"),
+    _ag_probe("evento.append_only", guard_name="agenda_eventos_somente_insercao",
+              rationale="The intent log is the agenda's measured history: an intent is never rewritten or deleted.",
+              ops_sql=_ag_ins("agenda_eventos") + f"\n    UPDATE {_S}.agenda_eventos SET dados = '{{}}'::jsonb WHERE org_id = v_org;",
+              what="an intent row updated in place"),
+    # Google connections / mirrors / mapping / outbox
+    _ag_probe("conexao.escopo", guard_name="agenda_google_conexoes_escopo_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_google_conexoes", escopo="'noc_probe_bogus'"), what="a Google connection with an unknown scope"),
+    _ag_probe("conexao.status", guard_name="agenda_google_conexoes_status_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_google_conexoes", status="'noc_probe_bogus'"), what="a Google connection with an unknown status"),
+    _ag_probe("conexao.usuario", guard_name="agenda_google_conexoes_usuario",
+              rationale="A personal Google connection without its user would sync someone's calendar into no one's agenda.",
+              ops_sql=_ag_ins("agenda_google_conexoes", user_id="NULL"), what="a personal Google connection without its user"),
+    _ag_probe("conexao.dono_unico", guard_name="agenda_google_conexoes_dono_uq",
+              rationale="One Google account per owner: two connections would push every event twice.",
+              ops_sql=_ag_ins("agenda_google_conexoes", user_id=_AG_USER) + "\n" + _ag_ins("agenda_google_conexoes", user_id=_AG_USER),
+              what="two Google connections for one user"),
+    _ag_probe("vinculo.direcao", guard_name="agenda_google_vinculos_direcao_valida", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_google_vinculos", direcao="'noc_probe_bogus'"), what="a mirror with an unknown direction"),
+    _ag_probe("vinculo.convites", guard_name="agenda_google_vinculos_convites_validos",
+              rationale="The value is sent verbatim as Google's sendUpdates: an unknown one fails every push.",
+              ops_sql=_ag_ins("agenda_google_vinculos", enviar_convites="'noc_probe_bogus'"), what="a mirror with an unknown sendUpdates"),
+    _ag_probe("vinculo.unico", guard_name="agenda_google_vinculos_uq",
+              rationale="One mirror per (connection, Google calendar): two would push and pull every event twice.",
+              ops_sql=_ag_ins("agenda_google_vinculos") + "\n" + _ag_ins("agenda_google_vinculos"), what="the same Google calendar mirrored twice"),
+    _ag_probe("mapa.par_unico", guard_name="agenda_compromisso_google_par_uq",
+              rationale="One Google event per (event, mirror): a second mapping would duplicate the event in Google.",
+              ops_sql=_ag_ins("agenda_compromisso_google") + "\n" + _ag_ins("agenda_compromisso_google", google_event_id="'noc-probe-ev-2'"),
+              what="an event mapped twice into one mirror"),
+    _ag_probe("mapa.gid_unico", guard_name="agenda_compromisso_google_gid_uq",
+              rationale="One Google event maps to one agenda event: two would apply every pulled change to both.",
+              ops_sql=_ag_ins("agenda_compromisso_google") + "\n"
+              + f"    INSERT INTO {_S}.agenda_compromissos (org_id, calendario_id, titulo, inicio, fim)\n"
+              "    VALUES (v_org, v_cal, 'noc probe 2', now(), now() + interval '1 hour') RETURNING id INTO v_comp;\n"
+              + _ag_ins("agenda_compromisso_google"), what="one Google event mapped to two agenda events"),
+    _ag_probe("pendencia.operacao", guard_name="agenda_sync_pendencias_operacao_valida", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_sync_pendencias", operacao="'noc_probe_bogus'"), what="a push with an unknown operation"),
+    _ag_probe("pendencia.convites", guard_name="agenda_sync_pendencias_convites_validos",
+              rationale="The value is sent verbatim as Google's sendUpdates: an unknown one fails the push.",
+              ops_sql=_ag_ins("agenda_sync_pendencias", enviar_convites="'noc_probe_bogus'"), what="a push with an unknown sendUpdates"),
+    _ag_probe("pendencia.status", guard_name="agenda_sync_pendencias_status_valido", rationale=_AG_ENUM,
+              ops_sql=_ag_ins("agenda_sync_pendencias", status="'noc_probe_bogus'"), what="a push with an unknown status"),
+)
+
+
 DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_MATRICULA_PROBES,
     _ASSISTANT_EVENTOS_APPEND_ONLY_PROBE,
@@ -14587,6 +15077,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_IGIG_PROBES,
     *_CORE_AUDIT_LOGS_PROBES,
     *_OWNER_RECIPIENT_EVENTS_PROBES,
+    *_NOTIF_AUDIENCE_PROBES,
     *_AGENTS_EVAL_LOOP_EVENTOS_PROBES,
     *_AGENTS_EVAL_LOOP_REFINO_PROBES,
     *_AGENTS_EVAL_LOOP_REFINO_ENDURECIMENTO_PROBES,
@@ -14651,6 +15142,8 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_SW_371_PROBES,
     *_SW_JULIA_ENVIO_PROBES,
     *_SW_372_PROBES,
+    *_SW_376_PROBES,
+    *_SW_381_PROBES,
     *_SW_JULIA_CAPTACAO_PROBES,
     *_SW_JULIA_CREDITO_PROBES,
     *_SW_JULIA_STAFF_PROT_PROBES,

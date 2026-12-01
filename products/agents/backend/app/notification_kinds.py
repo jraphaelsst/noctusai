@@ -6,7 +6,7 @@ exactly what triggers it. Imported by ``app/main.py`` at boot so the kinds regis
 """
 from __future__ import annotations
 
-from noctusai_lib.domain.notification_catalog import NotificationKind, declare_kinds
+from noctusai_lib.domain.notification_catalog import AUDIENCIA_INTERNO, NotificationKind, declare_kinds
 
 PRODUCT = "agents"
 
@@ -21,14 +21,16 @@ KINDS: tuple[NotificationKind, ...] = (
                   "orçamento atingido, rodadas esgotadas ou parada manual), a melhor nota, o gasto e o link para o painel.",
         gatilho="Um loop de avaliação (comportamento ou mecanismo) é encerrado pelas regras do portão: nota 100%, duas "
                 "rodadas seguidas sem melhora, orçamento (US$ 20) atingido, rodadas planejadas esgotadas ou parada manual.",
-        canais=("whatsapp", "in_app"),
+        canais=("email", "in_app"),
+        audiencia=AUDIENCIA_INTERNO,
     ),
     NotificationKind(
         kind=KIND_EVAL_LOOP_CHECKPOINT,
         titulo="Checkpoint de loop de avaliação",
         descricao="Resumo de andamento de um loop de avaliação ainda ativo: rodada atual, notas, gasto e rodadas sem melhora.",
         gatilho="Um loop de avaliação ativo conclui uma rodada que atinge um checkpoint (rodadas 5, 10 e 15, dentro do planejado).",
-        canais=("whatsapp", "in_app"),
+        canais=("email", "in_app"),
+        audiencia=AUDIENCIA_INTERNO,
     ),
 )
 

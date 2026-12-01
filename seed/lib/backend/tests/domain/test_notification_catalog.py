@@ -20,7 +20,7 @@ P = "catalog-test-product"
 
 
 def _kind(kind: str = "aviso", titulo: str = "Aviso") -> NotificationKind:
-    return NotificationKind(kind=kind, titulo=titulo, descricao="O que chega.", gatilho="Quando dispara.")
+    return NotificationKind(kind=kind, titulo=titulo, descricao="O que chega.", gatilho="Quando dispara.", audiencia="cliente")
 
 
 @pytest.fixture(autouse=True)
@@ -74,11 +74,11 @@ class _Db:
 
 def test_kind_validates_slug_texts_and_channels():
     with pytest.raises(ValueError):
-        NotificationKind(kind="Bad-Kind", titulo="t", descricao="d", gatilho="g")
+        NotificationKind(kind="Bad-Kind", titulo="t", descricao="d", gatilho="g", audiencia="cliente")
     with pytest.raises(ValueError):
-        NotificationKind(kind="ok", titulo=" ", descricao="d", gatilho="g")
+        NotificationKind(kind="ok", titulo=" ", descricao="d", gatilho="g", audiencia="cliente")
     with pytest.raises(ValueError):
-        NotificationKind(kind="ok", titulo="t", descricao="d", gatilho="g", canais=("sms",))
+        NotificationKind(kind="ok", titulo="t", descricao="d", gatilho="g", canais=("sms",), audiencia="cliente")
 
 
 def test_declaring_twice_same_is_noop_different_raises():
@@ -146,3 +146,24 @@ def test_send_row_and_status_for():
 
 def test_factory_without_core_is_the_fake():
     assert isinstance(make_notification_gate(P, None), FakeNotificationGate)
+
+
+def test_audience_is_required_and_interno_never_whatsapp():
+    with pytest.raises(ValueError, match="audiencia"):
+        NotificationKind(kind="ok", titulo="t", descricao="d", gatilho="g")
+    with pytest.raises(ValueError, match="audiencia"):
+        NotificationKind(kind="ok", titulo="t", descricao="d", gatilho="g", audiencia="todos")
+    with pytest.raises(ValueError, match="WhatsApp"):
+        NotificationKind(kind="ok", titulo="t", descricao="d", gatilho="g", canais=("whatsapp", "email"),
+                         audiencia="interno")
+    ok = NotificationKind(kind="ok", titulo="t", descricao="d", gatilho="g", canais=("email",), audiencia="interno")
+    assert ok.audiencia == "interno"
+
+
+def test_kind_row_carries_the_audience():
+    from datetime import datetime, timezone
+
+    from noctusai_lib.domain.notification_catalog import kind_row
+
+    row = kind_row(P, _kind(), seen_at=datetime.now(timezone.utc))
+    assert row["audiencia"] == "cliente" and "enabled" not in row

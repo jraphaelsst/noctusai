@@ -1,8 +1,10 @@
 ---
 name: noc-refs-sheet
-description: Use when filling a midiasone reference spreadsheet from the Drive — triggers "update the Cindy spreadsheet", "feed the Priscila sheet", "fetch the reference links", "atualizar a planilha", "ONExxxxx links", "refs spreadsheet". Resolves each ONExxxxx reference to a Drive folder, counts its videos and writes link + Vídeos count (an Observação for every warning the reader must know: price changes, Vista-unpublished, repeated code, missing code — never a description); on EVERY run also fixes every Código to canonical `ONE<digits>` and fills/normalizes `Imóvel / Valor` (`Condomínio - Preço`) from the Vista CRM — a price that changed in Vista is UPDATED with a dated `valor atualizado…` Observação. The link TARGET differs per sheet — getting that wrong means redoing every row.
+description: Use when filling a midiasone reference spreadsheet from Drive — "update the Cindy/Priscila sheet", "ONExxxxx links", "atualizar a planilha". Link target differs per sheet.
 version: 1.5.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when filling a midiasone reference spreadsheet from the Drive — triggers "update the Cindy spreadsheet", "feed the Priscila sheet", "fetch the reference links", "atualizar a planilha", "ONExxxxx links", "refs spreadsheet". Resolves each ONExxxxx reference to a Drive folder, counts its videos and writes link + Vídeos count (an Observação for every warning the reader must know: price changes, Vista-unpublished, repeated code, missing code — never a description); on EVERY run also fixes every Código to canonical `ONE<digits>` and fills/normalizes `Imóvel / Valor` (`Condomínio - Preço`) from the Vista CRM — a price that changed in Vista is UPDATED with a dated `valor atualizado…` Observação. The link TARGET differs per sheet — getting that wrong means redoing every row.
 
 # noc-refs-sheet — ONExxxxx references into a midiasone spreadsheet
 

@@ -31,7 +31,18 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 from uuid import UUID
 
-from noctusai_lib.domain.notification_catalog import get_notification_gate, status_for
+from noctusai_lib.domain.notification_catalog import (
+    AUDIENCIA_CLIENTE,
+    AUDIENCIA_INTERNO,
+    get_notification_gate,
+    get_owner_line,
+    merge_shared_recipients,
+    notify_owner,
+    org_line_key,
+    pace_notification_async,
+    require_declared,
+    status_for,
+)
 from noctusai_lib.integrations.whatsapp import (
     chat_id_for_phone,
     get_whatsapp_client,
@@ -129,6 +140,8 @@ class NotificationService:
         email_service_factory: "Callable[..., EmailService] | None" = None,
         whatsapp_client_factory: "Callable[..., Any] | None" = None,
         gmail_sender_factory: "Callable[..., Any] | None" = None,
+        shared_recipients: "Callable[[], list] | None" = None,
+        notify_owner_fn: "Callable[..., Any] | None" = None,
     ):
         self._admin = admin_supabase
         self._smtp_host = smtp_host
@@ -166,6 +179,14 @@ class NotificationService:
         self._gmail_sender_factory: "Callable[..., Any] | None" = (
             gmail_sender_factory
         )
+        # DI seams for the platform's shared recipient list (core `notification_owner_recipients`, read through the
+        # seed owner line) and for the seed `notify_owner` that delivers internal (NoctusAI) kinds. Owner rule
+        # 2026-11-30: a client notice follows each shared person's `canais_cliente`; an internal one never touches
+        # this org's roster or line -- e-mail from the platform no-reply sender only.
+        self._shared_recipients: "Callable[[], list]" = (
+            shared_recipients or (lambda: get_owner_line().recipients.active())
+        )
+        self._notify_owner: "Callable[..., Any]" = notify_owner_fn or notify_owner
 
     async def notify_upload(self, *, job_id: UUID) -> DispatchOutcome:
         """Fan-out alerts for a published upload job.
@@ -657,6 +678,27 @@ class NotificationService:
         )
         return DispatchOutcome()
 
+    async def _notify_interno(self, *, kind: str, org_id: UUID, message: dict[str, str]) -> DispatchOutcome:
+        """An internal kind goes through the seed `notify_owner` (switch, shared list, e-mail only, ledger)."""
+        d = await asyncio.to_thread(
+            self._notify_owner, _CATALOG_PRODUCT, kind, message["text"], assunto=message["subject"], org_id=org_id,
+        )
+        return DispatchOutcome(attempted=d.recipients, succeeded=d.delivered, failed=d.recipients - d.delivered,
+                               recipients=d.recipients)
+
+    async def _with_shared(self, kind: str, recipients: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """The roster after the shared list's channel choices (seed `merge_shared_recipients`). A read failure keeps
+        the roster as-is and says so -- a notice is never dropped because the shared list was unreadable."""
+        if not recipients:
+            return recipients
+        try:
+            shared = await asyncio.to_thread(self._shared_recipients)
+        except Exception:  # noqa: BLE001 -- loud, then the roster alone
+            logger.error("notification (%s): shared recipient list unreadable -- org roster only", kind, exc_info=True)
+            return recipients
+        return merge_shared_recipients(recipients, list(shared or []), audiencia=AUDIENCIA_CLIENTE,
+                                       product=_CATALOG_PRODUCT, kind=kind)
+
     async def _dispatch(
         self,
         *,
@@ -677,6 +719,10 @@ class NotificationService:
         ``upload_job_id`` stays the only structured link back to a
         triggering row and is ``None`` for non-upload callers.
         """
+        # Audience (owner rule 2026-11-30, data on the catalog): an internal kind never uses this org's roster or line.
+        if require_declared(_CATALOG_PRODUCT, kind).audiencia == AUDIENCIA_INTERNO:
+            return await self._notify_interno(kind=kind, org_id=org_id, message=message)
+        recipients = await self._with_shared(kind, recipients)
         outcome = DispatchOutcome(recipients=len(recipients))
         # Owner switch (core admin "Notificações") + send ledger. An undeclared kind raises here — declare it in
         # notification_kinds.py. Off => nothing is sent and the ledger says so (the page shows it was suppressed).
@@ -793,6 +839,8 @@ class NotificationService:
             )
             return False
         try:
+            # seed rule: notifications on one sending line leave >= 10 s apart (pacing.py)
+            await pace_notification_async(org_line_key(org_id, "email"))
             await email_service.send_email(
                 to=recipient["email"],
                 subject=message["subject"],
@@ -834,6 +882,8 @@ class NotificationService:
     ) -> bool:
         try:
             chat_id = chat_id_for_phone(recipient["whatsapp_number"])
+            # seed rule: no WhatsApp bursts -- this org's line sends one notification per >= 10 s (pacing.py)
+            await pace_notification_async(org_line_key(org_id, "whatsapp"))
             await whatsapp_client.send_text(chat_id, message["text"])
         except Exception as exc:
             self._log(

@@ -172,6 +172,8 @@ class TestAuthBoundary:
             "/api/meta/ads/leads/records?form_id=f1",
             "/api/meta/ads/export?format=csv&since=2026-07-01&until=2026-07-02",
             "/api/meta/ads/activities?since=2026-07-01&until=2026-07-02",
+            "/api/meta/ads/controle?since=2026-07-01&until=2026-07-02",
+            "/api/meta/ads/controle/planilha?since=2026-07-01&until=2026-07-02",
         ],
     )
     def test_no_session_returns_strict_401(self, client, path):
@@ -714,6 +716,234 @@ class TestListChildren:
         data = resp.json()["data"]
         assert data[0]["object_id"] == "ad_1"
         assert data[0]["creative_id"] == "creative_1"
+
+    def test_ad_status_filter_drops_paused_ads_server_side(self, client):
+        """Owner bug: "Ativa" listed paused ads. The ad level now has its
+        own server-side filter on the ad's OWN effective_status."""
+        tc, _mock_sb, _caching = client
+        adapter = FakeMetaAdapter()
+        acct = f"act_{_ACT_ID}"
+        paused = Ad(id="ad_p", name="Pausado", status="PAUSED",
+                    effective_status="PAUSED", adset_id="adset_1")
+        inherited = Ad(id="ad_c", name="Campanha pausada", status="ACTIVE",
+                       effective_status="CAMPAIGN_PAUSED", adset_id="adset_1")
+        adapter.seed(ads_by_account={acct: [_ad(), paused, inherited]})
+        _override_adapter(_ORG_A, adapter)
+        resp = tc.get("/api/meta/ads/campaigns/adset_1/children?level=ad&status=ativo")
+        assert resp.status_code == 200, resp.text
+        assert [d["object_id"] for d in resp.json()["data"]] == ["ad_1"]
+        resp = tc.get("/api/meta/ads/campaigns/adset_1/children?level=ad&status=pausado")
+        assert sorted(d["object_id"] for d in resp.json()["data"]) == ["ad_c", "ad_p"]
+        resp = tc.get("/api/meta/ads/campaigns/adset_1/children?level=ad")
+        assert len(resp.json()["data"]) == 3  # default "todos" keeps the old contract
+
+
+# ─── GET /controle (campaign-control sheet) ───────────────────────────
+_CAMP_ATIVA = "camp_a"
+_CAMP_PAUSADA = "camp_p"
+_C1 = "11111111-1111-4111-8111-111111111111"
+_C2 = "22222222-2222-4222-8222-222222222222"
+_C3 = "33333333-3333-4333-8333-333333333333"
+
+
+def _seed_controle(caching, *, org: str = _ORG_A) -> None:
+    sw = caching.schema("social_wiring")
+    sw.set_table_data("ads_objects", [
+        {"id": "o1", "org_id": org, "object_id": _CAMP_ATIVA, "level": "campaign",
+         "parent_id": None, "name": "Lançamento Jardins", "effective_status": "ACTIVE",
+         "daily_budget_cents": 10000, "lifetime_budget_cents": None,
+         "synced_at": "2026-11-29T21:10:00+00:00"},
+        {"id": "o2", "org_id": org, "object_id": _CAMP_PAUSADA, "level": "campaign",
+         "parent_id": None, "name": "Campanha antiga", "effective_status": "PAUSED",
+         "daily_budget_cents": None, "lifetime_budget_cents": None,
+         "synced_at": "2026-11-29T21:10:00+00:00"},
+        {"id": "o3", "org_id": org, "object_id": "as_a", "level": "adset",
+         "parent_id": _CAMP_ATIVA, "name": "Conjunto", "effective_status": "ACTIVE",
+         "daily_budget_cents": None},
+        {"id": "o4", "org_id": org, "object_id": "as_p", "level": "adset",
+         "parent_id": _CAMP_PAUSADA, "name": "Conjunto P",
+         "effective_status": "CAMPAIGN_PAUSED", "daily_budget_cents": 3000},
+        # Active campaign: AP100's ad runs, AP200's ad is paused.
+        {"id": "o5", "org_id": org, "object_id": "ad_100", "level": "ad",
+         "parent_id": "as_a", "name": "Anúncio AP100", "effective_status": "ACTIVE"},
+        {"id": "o6", "org_id": org, "object_id": "ad_200", "level": "ad",
+         "parent_id": "as_a", "name": "Anúncio AP200", "effective_status": "PAUSED"},
+        {"id": "o7", "org_id": org, "object_id": "ad_300", "level": "ad",
+         "parent_id": "as_p", "name": "Anúncio AP300", "effective_status": "CAMPAIGN_PAUSED"},
+        # An active ad on NO registered object: never matched to an imóvel by name.
+        {"id": "o8", "org_id": org, "object_id": "ad_x", "level": "ad",
+         "parent_id": "as_a", "name": "AP999 sem vínculo", "effective_status": "ACTIVE"},
+    ])
+    sw.set_table_data("campanhas", [
+        {"id": _C1, "org_id": org, "nome": "Jardins", "deleted_at": None,
+         "created_at": "2026-11-01T00:00:00+00:00"},
+        {"id": _C2, "org_id": org, "nome": "Jardins 2", "deleted_at": None,
+         "created_at": "2026-11-01T00:00:00+00:00"},
+        {"id": _C3, "org_id": org, "nome": "Antiga", "deleted_at": None,
+         "created_at": "2026-10-01T00:00:00+00:00"},
+    ])
+    sw.set_table_data("campanha_veiculacoes", [
+        {"id": "v1", "org_id": org, "campanha_id": _C1, "canal": "meta_ads",
+         "nivel": "ad", "ref_codigo": "ad_100"},
+        {"id": "v2", "org_id": org, "campanha_id": _C2, "canal": "meta_ads",
+         "nivel": "ad", "ref_codigo": "ad_200"},
+        {"id": "v3", "org_id": org, "campanha_id": _C3, "canal": "meta_ads",
+         "nivel": "campaign", "ref_codigo": _CAMP_PAUSADA},
+    ])
+    sw.set_table_data("campanha_imoveis", [
+        {"org_id": org, "campanha_id": _C1, "imovel_ref_id": "r100"},
+        {"org_id": org, "campanha_id": _C2, "imovel_ref_id": "r200"},
+        {"org_id": org, "campanha_id": _C3, "imovel_ref_id": "r300"},
+    ])
+    sw.set_table_data("imovel_registry", [
+        {"id": "r100", "org_id": org, "codigo_canonical": "AP100",
+         "codigo_display": "AP100", "snap_titulo": "Apto Jardins 100"},
+        {"id": "r200", "org_id": org, "codigo_canonical": "AP200",
+         "codigo_display": "AP200", "snap_titulo": "Apto Jardins 200"},
+        {"id": "r300", "org_id": org, "codigo_canonical": "AP300",
+         "codigo_display": "AP300", "snap_titulo": "Casa 300"},
+    ])
+    sw.set_table_data("ads_insight_snapshots", [
+        {"id": "s1", "org_id": org, "object_id": _CAMP_ATIVA, "level": "campaign",
+         "date": "2026-11-20", "breakdown_key": None, "spend_cents": 15000,
+         "actions": {"onsite_conversion.lead": 3.0}},
+        {"id": "s2", "org_id": org, "object_id": _CAMP_ATIVA, "level": "campaign",
+         "date": "2026-11-21", "breakdown_key": None, "spend_cents": 5000,
+         "actions": {"onsite_conversion.lead": 1.0}},
+        {"id": "s0", "org_id": org, "object_id": _CAMP_ATIVA, "level": "campaign",
+         "date": "2026-10-02", "breakdown_key": None, "spend_cents": 900,
+         "actions": {}},
+    ])
+    sw.set_table_data("ads_activity_events", [
+        {"id": "e1", "org_id": org, "object_id": "ad_200", "object_level": "ad",
+         "event_type": "update_ad_run_status",
+         "occurred_at": "2026-11-22T13:00:00+00:00", "actor_name": "Gestor",
+         "old_value": "ACTIVE", "new_value": "PAUSED"},
+    ])
+
+
+class TestControle:
+    _Q = "/api/meta/ads/controle?since=2026-11-01&until=2026-11-30"
+
+    def test_default_ativa_ativo_hides_paused_ads_and_paused_campaigns(self, client):
+        """RED-FIRST for the owner bug "filtering Ativa still shows paused
+        ads": default = Campanha Ativo AND Anúncio Ativo, both server-side."""
+        tc, _mock_sb, caching = client
+        _override_session_org(_ORG_A)
+        _seed_controle(caching)
+        resp = tc.get(self._Q)
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert [c["object_id"] for c in body["campanhas"]] == [_CAMP_ATIVA]
+        assert [(i["codigo"], i["status_anuncio"]) for i in body["imoveis"]] == [
+            ("AP100", "ativo")
+        ]
+        camp = body["campanhas"][0]
+        assert camp["anuncios_no_filtro"] == 2 and camp["anuncios_total"] == 3
+        assert camp["imoveis"] == ["AP100", "AP200"]
+        assert camp["gasto_cents"] == 20000 and camp["leads"] == 4.0
+        assert camp["custo_por_lead_cents"] == 5000
+        assert camp["orcamento_diario_cents"] == 10000
+        assert body["imoveis"][0]["primeiro_gasto"] == "2026-10-02"
+
+    def test_campaign_active_ad_paused(self, client):
+        tc, _mock_sb, caching = client
+        _override_session_org(_ORG_A)
+        _seed_controle(caching)
+        body = tc.get(self._Q + "&status_campanha=ativo&status_anuncio=pausado").json()
+        assert [(i["codigo"], i["status_anuncio"]) for i in body["imoveis"]] == [
+            ("AP200", "pausado")
+        ]
+
+    def test_paused_campaign_counts_inherited_ad_pause(self, client):
+        tc, _mock_sb, caching = client
+        _override_session_org(_ORG_A)
+        _seed_controle(caching)
+        body = tc.get(self._Q + "&status_campanha=pausado&status_anuncio=pausado").json()
+        assert [c["object_id"] for c in body["campanhas"]] == [_CAMP_PAUSADA]
+        assert [i["codigo"] for i in body["imoveis"]] == ["AP300"]
+        # ABO rollup sums ACTIVE ad sets only: the paused one contributes nothing.
+        assert body["campanhas"][0]["orcamento_diario_cents"] is None
+
+    def test_unlinked_ad_is_never_guessed_from_its_name(self, client):
+        tc, _mock_sb, caching = client
+        _override_session_org(_ORG_A)
+        _seed_controle(caching)
+        body = tc.get(self._Q + "&status_campanha=todos&status_anuncio=todos").json()
+        assert "AP999" not in {i["codigo"] for i in body["imoveis"]}
+
+    def test_change_history_rolled_up_to_campaign(self, client):
+        tc, _mock_sb, caching = client
+        _override_session_org(_ORG_A)
+        _seed_controle(caching)
+        camp = tc.get(self._Q).json()["campanhas"][0]
+        assert len(camp["alteracoes"]) == 1
+        alt = camp["alteracoes"][0]
+        assert (alt["o_que"], alt["de"], alt["para"]) == ("Status", "ACTIVE", "PAUSED")
+
+    def test_search_matches_imovel_code(self, client):
+        tc, _mock_sb, caching = client
+        _override_session_org(_ORG_A)
+        _seed_controle(caching)
+        assert tc.get(self._Q + "&busca=ap100").json()["campanhas"]
+        assert tc.get(self._Q + "&busca=nada-disso").json()["campanhas"] == []
+
+    def test_gap_reported_when_campaign_has_no_imovel(self, client):
+        tc, _mock_sb, caching = client
+        _override_session_org(_ORG_A)
+        _seed_controle(caching)
+        caching.schema("social_wiring").set_table_data("campanha_veiculacoes", [])
+        body = tc.get(self._Q).json()
+        assert body["imoveis"] == []
+        assert any("sem imóvel vinculado" in g for g in body["lacunas"])
+
+    def test_org_scoped(self, client):
+        tc, _mock_sb, caching = client
+        _override_session_org(_ORG_B)
+        _seed_controle(caching, org=_ORG_A)
+        body = tc.get(self._Q + "&status_campanha=todos&status_anuncio=todos").json()
+        assert body["campanhas"] == [] and body["imoveis"] == []
+
+    def test_invalid_status_is_422(self, client):
+        tc, _mock_sb, _caching = client
+        _override_session_org(_ORG_A)
+        assert tc.get(self._Q + "&status_campanha=ACTIVE").status_code == 422
+
+    def test_planilha_xlsx_is_one_clean_sheet(self, client):
+        from io import BytesIO
+
+        from openpyxl import load_workbook
+
+        tc, _mock_sb, caching = client
+        _override_session_org(_ORG_A)
+        _seed_controle(caching)
+        resp = tc.get("/api/meta/ads/controle/planilha?since=2026-11-01&until=2026-11-30")
+        assert resp.status_code == 200, resp.text
+        assert "spreadsheetml" in resp.headers["content-type"]
+        assert ".xlsx" in resp.headers["content-disposition"]
+        wb = load_workbook(BytesIO(resp.content))
+        assert wb.sheetnames == ["Controle"]
+        cells = [
+            c for row in wb["Controle"].iter_rows(values_only=True) for c in row
+            if c is not None
+        ]
+        assert "Período: 01/11/2026 a 30/11/2026" in cells
+        assert any(str(c).startswith("Gerado em: ") for c in cells)
+        assert "Lançamento Jardins" in cells and "AP100" in cells
+        assert "Apto Jardins 200" not in cells  # the paused ad's imóvel row is filtered out
+        assert 200.0 in cells  # R$ 200,00 spend as a real number, not text
+
+    def test_planilha_csv_fallback(self, client):
+        tc, _mock_sb, caching = client
+        _override_session_org(_ORG_A)
+        _seed_controle(caching)
+        resp = tc.get(
+            "/api/meta/ads/controle/planilha?since=2026-11-01&until=2026-11-30&formato=csv"
+        )
+        assert resp.status_code == 200, resp.text
+        assert "text/csv" in resp.headers["content-type"]
+        assert "Lançamento Jardins;Ativo" in resp.text
+        assert "AP100;Apto Jardins 100" in resp.text
 
 
 # ─── GET /insights/series ─────────────────────────────────────────────

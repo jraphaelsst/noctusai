@@ -5,9 +5,10 @@
  *   import { ChatWindow } from "@noctusai/lib/design-system";
  *   import type { ChatWindowAdapter, ChatThread, ChatMessage } from "@noctusai/lib/design-system";
  */
-export { ChatWindow } from "./ChatWindow";
+export { ChatWindow, ChatThreadPanel } from "./ChatWindow";
 export type {
   ChatWindowProps,
+  ChatThreadPanelProps,
   ChatWindowAdapter,
   ChatThread,
   ChatMessage,

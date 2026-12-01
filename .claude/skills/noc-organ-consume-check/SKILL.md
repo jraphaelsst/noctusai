@@ -1,6 +1,6 @@
 ---
 name: noc-organ-consume-check
-description: Check the canonical organ catalog before building any FE component; prevent silent re-forks of validated seed organs.
+description: Check the canonical organ catalog before building any FE component a product might re-implement.
 triggers:
   - "before scaffolding a product"
   - "is this component canonical"

@@ -26,11 +26,19 @@ import logging
 from urllib.parse import urljoin
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 
 from app.config import settings
-from app.routers._oauth_state import sign_oauth_state, verify_oauth_state
+from noctusai_lib.security.oauth import OAuthStateStore
+
+from app.routers._oauth_state import (
+    bind_browser,
+    binding_from,
+    consume_state,
+    get_oauth_state_store,
+    issue_oauth_state,
+)
 from app.dependencies import (
     coerce_org_uuid,
     get_admin_client,
@@ -131,9 +139,16 @@ def _pkce_redis_client():
         return None
 
 
+#: The `provider` key of this (single-account, settings-page) flow in the OAuth state store -- distinct from the
+#: multi-account `youtube` flow so a state minted for one callback is refused at the other.
+OAUTH_PROVIDER = "youtube_settings"
+
+
 @router.get("/youtube/auth-url", response_model=YouTubeAuthURL)
 def get_youtube_auth_url(
+    response: Response,
     auth: tuple = Depends(get_current_user_org),
+    states: OAuthStateStore = Depends(get_oauth_state_store),
 ) -> YouTubeAuthURL:
     """Build the consent URL the user should be redirected to.
 
@@ -151,11 +166,17 @@ def get_youtube_auth_url(
     ``KB § PATTERNS/absorbed-product-seed-shape-seam.md`` (the seed-
     shape-seam pattern; PKCE is the N=3 instance).
     """
-    _user, token, raw_org = auth
+    user, token, raw_org = auth
     org_id = coerce_org_uuid(raw_org)
     supabase = get_user_client(token)
     yt = _build_youtube_service(supabase)
-    state = sign_oauth_state(org_id)
+    # Browser-bound single-use state (seed OAuthStateStore): the callback refuses any other browser.
+    issued = issue_oauth_state(
+        states, provider=OAUTH_PROVIDER, org_id=org_id, user_id=str(user.id),
+        redirect_uri=settings.youtube_redirect_uri,
+    )
+    bind_browser(response, OAUTH_PROVIDER, issued)
+    state = issued.state
     auth_url, code_verifier = yt.get_auth_url(state=state)
     redis_client = _pkce_redis_client()
     if redis_client is not None and code_verifier:
@@ -193,9 +214,11 @@ def disconnect_youtube(
 
 @oauth_router.get("/callback")
 def youtube_oauth_callback(
+    request: Request,
     code: str | None = Query(default=None),
     state: str | None = Query(default=None),
     error: str | None = Query(default=None),
+    states: OAuthStateStore = Depends(get_oauth_state_store),
 ):
     """Google's redirect target. Exchanges ``code`` → tokens, fetches
     channel metadata, persists encrypted, then redirects to the frontend
@@ -221,8 +244,8 @@ def youtube_oauth_callback(
             detail="OAuth callback missing code or state.",
         )
 
-    # Verify-then-use: the org comes ONLY from a state WE signed at oauth/start (login-CSRF guard).
-    org_id = verify_oauth_state(state)
+    # Verify-then-use: the org comes ONLY from a state WE issued at auth-url TO THIS BROWSER, once (login-CSRF guard).
+    org_id, _ = consume_state(states, state, provider=OAUTH_PROVIDER, binding=binding_from(request, OAUTH_PROVIDER))
 
     yt = _build_youtube_service(supabase)
     store = _build_credential_store(supabase)

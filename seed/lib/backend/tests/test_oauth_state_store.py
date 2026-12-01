@@ -146,3 +146,21 @@ def test_real_store_refuses_an_expired_row_and_a_wrong_key():
 def test_factory_picks_real_only_with_client_and_key():
     assert isinstance(make_oauth_state_store(), FakeOAuthStateStore)
     assert isinstance(make_oauth_state_store(client=_Client(), fernet_key=generate_key()), SupabaseOAuthStateStore)
+
+
+def test_context_round_trips_server_side_and_defaults_to_empty(store):
+    state, nonce = _issue_pair(store, context="marca-123")
+    assert store.consume(state, provider="google", binding=nonce).context == "marca-123"
+    state, nonce = _issue_pair(store)
+    assert store.consume(state, provider="google", binding=nonce).context == ""
+
+
+def test_real_store_writes_no_context_column_when_none_is_given():
+    """A consumer table created before `context` existed keeps working: the column is only written when used."""
+    client = _Client()
+    real = SupabaseOAuthStateStore(client, generate_key())
+    _issue_pair(real)
+    (row,) = client.tables["oauth_states"]
+    assert "context" not in row
+    _issue_pair(real, user_id="u2", context="c")
+    assert client.tables["oauth_states"][-1]["context"] == "c"

@@ -31,7 +31,7 @@ from pydantic import BaseModel
 
 from app.dependencies import get_grant_store_dep, get_org_directory_dep, require_platform_admin
 from app.grants.orgs import ORG_LIST_MAX, OrgDirectory
-from app.grants.registry import get_grant_product
+from app.grants.registry import get_grant_entry
 from app.grants.store import LIVE_STATUSES, Grant, GrantStore
 from app.routers.studio_agents_router import get_studio_definition_store_dep, http_error
 from app.routers.studio_conteudo_router import aplicar_org_specs, get_spec_validacao_dep, ler_org_specs
@@ -68,8 +68,7 @@ def _status_efetivo(g: Grant) -> str:
 
 
 def _produto(key: str, product: str) -> None:
-    spec = get_grant_product(product)
-    if spec is None or key not in spec.agent_keys:
+    if get_grant_entry(product, key) is None:
         raise http_error(404, "produto_desconhecido", "Este agente não é concedido a este produto.")
 
 

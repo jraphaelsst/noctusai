@@ -1,8 +1,10 @@
 ---
 name: noc-branch-dispatch
-description: Use when parallelizing work across multiple engineers — triggers "dispatch agents", "branch this in parallel", "run these in parallel", "branch + dispatch", "branch yourself and dispatch N agents". The architect/tech-lead decomposes into file-disjoint slices, dispatches isolated engineers, enqueues each slice to the CI merge queue.
+description: Use when parallelizing across engineers — "dispatch agents", "branch this in parallel", "run these in parallel". File-disjoint slices to the merge queue.
 version: 1.0.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when parallelizing work across multiple engineers — triggers "dispatch agents", "branch this in parallel", "run these in parallel", "branch + dispatch", "branch yourself and dispatch N agents". The architect/tech-lead decomposes into file-disjoint slices, dispatches isolated engineers, enqueues each slice to the CI merge queue.
 
 # noc-branch-dispatch — parallel engineer orchestration
 

@@ -16,6 +16,14 @@ Shape (same as the scheduler run ledger, `domain/scheduler_runs`):
 * Before a send, the product asks ``gate.allowed(kind)``; after it, ``gate.record(...)`` writes one row to
   ``public.notification_sends`` (status + counts + short reason, never message text or phone numbers).
 
+AUDIENCE (owner, 2026-11-30) — every kind declares WHO it is for, as data on the catalog (``audiencia``):
+
+* ``cliente`` — the client org's own notices (One Consultoria's leads, conflicts, videos ...). Leave from the org's own
+  line / mailbox and may go by WhatsApp and/or e-mail, per recipient (core "Notificações" → Destinatários).
+* ``interno`` — NoctusAI platform/ops notices (eval loops, skill-scout, integration failures). E-MAIL ONLY, from the
+  platform no-reply sender — never WhatsApp, not even to the owner. Enforced here (an ``interno`` kind cannot declare
+  ``whatsapp``) and again at send time (``owner_line.notify_owner``) and in the DB (core migration 125).
+
 Failure posture — fail toward WARNING the owner: when the switch cannot be read (core down, table missing) the gate
 logs an ERROR and answers ``True``. A notification the owner did not want is a nuisance; a warning that silently
 never arrived is the bug this module exists to end.
@@ -38,6 +46,14 @@ KINDS_TABLE = "notification_kinds"
 SENDS_TABLE = "notification_sends"
 SEND_STATUSES = ("sent", "partial", "failed", "suppressed", "no_recipient")
 CHANNELS = ("whatsapp", "email", "in_app")
+AUDIENCIA_CLIENTE = "cliente"
+AUDIENCIA_INTERNO = "interno"
+AUDIENCES = (AUDIENCIA_CLIENTE, AUDIENCIA_INTERNO)
+#: The delivery channels a recipient may receive per audience (in_app is the product bell, not a recipient channel).
+AUDIENCE_CHANNELS: dict[str, tuple[str, ...]] = {
+    AUDIENCIA_CLIENTE: ("whatsapp", "email"),
+    AUDIENCIA_INTERNO: ("email",),
+}
 SWITCH_TTL_SECONDS = 60.0
 REASON_MAX_CHARS = 300
 _KIND_RE = re.compile(r"^[a-z0-9_]{1,80}$")
@@ -52,7 +68,8 @@ class NotificationKind:
     """One owner-facing notification a product can send.
 
     ``titulo`` / ``descricao`` / ``gatilho`` are pt-BR and shown verbatim on the admin page: say what the owner
-    receives and exactly what triggers it, so he can judge whether it behaves as intended.
+    receives and exactly what triggers it, so he can judge whether it behaves as intended. ``audiencia`` is REQUIRED
+    (``cliente`` | ``interno``, see the module docstring) — an unclassified kind is refused at declaration.
     """
 
     kind: str
@@ -60,6 +77,7 @@ class NotificationKind:
     descricao: str
     gatilho: str
     canais: tuple[str, ...] = ("whatsapp",)
+    audiencia: str = ""
 
     def __post_init__(self) -> None:
         if not _KIND_RE.match(self.kind):
@@ -70,6 +88,12 @@ class NotificationKind:
         unknown = set(self.canais) - set(CHANNELS)
         if not self.canais or unknown:
             raise ValueError(f"notification kind {self.kind!r}: canais must be a non-empty subset of {CHANNELS}")
+        if self.audiencia not in AUDIENCES:
+            raise ValueError(f"notification kind {self.kind!r}: audiencia must be one of {AUDIENCES} "
+                             "(cliente = the client org's notices, interno = NoctusAI platform/ops notices)")
+        if self.audiencia == AUDIENCIA_INTERNO and "whatsapp" in self.canais:
+            raise ValueError(f"notification kind {self.kind!r}: an interno notice never goes by WhatsApp "
+                             "(owner rule 2026-11-30) — declare canais without 'whatsapp'")
 
 
 # ── declarations (process-wide; one product per process in prod, several in tests) ─────────────────────────────
@@ -116,6 +140,7 @@ def kind_row(product: str, k: NotificationKind, *, seen_at: datetime) -> dict:
         "descricao": k.descricao,
         "gatilho": k.gatilho,
         "canais": list(k.canais),
+        "audiencia": k.audiencia,
         "last_seen_at": seen_at.isoformat(),
     }
 
@@ -288,6 +313,10 @@ def reset_declarations_for_tests(product: Optional[str] = None) -> None:
 
 
 __all__: Sequence[str] = (
+    "AUDIENCES",
+    "AUDIENCE_CHANNELS",
+    "AUDIENCIA_CLIENTE",
+    "AUDIENCIA_INTERNO",
     "CHANNELS",
     "KINDS_TABLE",
     "SENDS_TABLE",

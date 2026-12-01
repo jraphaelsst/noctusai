@@ -1,8 +1,10 @@
 ---
 name: noc-ship
-description: Use for the in-repo release/deploy gates — triggers "ship to main", "bless this", "merge to main", "promote to prod", "release", "deploy these changes", "deploy the latest", "redeploy", "pull the code to the VPS". `main` is production; everyday work lands on `dev`.
+description: Use for the release/deploy gates — "ship to main", "bless this", "promote to prod", "release", "deploy the latest", "redeploy". `main` is production.
 version: 1.5.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use for the in-repo release/deploy gates — triggers "ship to main", "bless this", "merge to main", "promote to prod", "release", "deploy these changes", "deploy the latest", "redeploy", "pull the code to the VPS". `main` is production; everyday work lands on `dev`.
 
 # noc-ship — release · bless · promote · deploy
 

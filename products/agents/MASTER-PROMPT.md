@@ -86,8 +86,14 @@ products/agents/backend/app/
   only). Create = mint the channel token (agents schema, target org) + the tools token (product schema, secret kept in the
   per-org encrypted store) + a 5-minute delivery token, `GrantDelivery.deliver`, revoke the delivery token; any failure
   revokes everything minted and leaves the grant `falhou`. Rotate overlaps; revoke kills both and tells the product.
-  Grantable products are the `GRANT_PRODUCTS` registry rows: `social-wiring` (julia) and `assistant` (`assistente-pessoal`, the owner's
-  personal WhatsApp line). A `GrantProduct` has a tools token only when its three `tools_*` fields are set (all-or-none, `has_tools`): `assistant`
+  The registry is keyed by `(product, agent_key)` (`GRANT_ENTRIES`, one `GrantEntry` each, own tools scope + stored secret):
+  `social-wiring` x `julia` (`social-wiring:lais-tools`, `social_wiring_lais_tools_token`), x `diretor-de-criacao`
+  (`social-wiring:criacao-tools`, `social_wiring_criacao_tools_token`) and x each `PROCESSO_AGENT_KEYS` key (shared scope
+  `social-wiring:processo-tools`, secret `social_wiring_tools_token:<agent_key>`, tools token bound to the agent via
+  `principal_agent_id`); `assistant` x `assistente-pessoal` (the owner's personal WhatsApp line). A product whose receiver keeps
+  ONE credential row (`GrantProduct.receiver_multi_agent=False`, SW today) is granted only its `legacy_receiver_row` entry; any
+  other is 409 `receptor_sem_multiagente`, and revoke sends a product `DELETE` only for that legacy entry
+  (`NOC-REMEDIATE[grant-revoke-agent-key]`). A `GrantEntry` has a tools token only when its three `tools_*` fields are set (all-or-none, `has_tools`): `assistant`
   only RECEIVES the channel token (channel issuer `assistant`, in `CHANNEL_ALLOWED_ISSUERS`), so no tools token is minted, stored or revoked
   and `product_token_id` stays null.
   Nobody pastes a token: `PUT /api/channels/ferramentas-token` is gone. Never log or return a secret. README section

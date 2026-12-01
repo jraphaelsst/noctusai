@@ -21,7 +21,6 @@ from unittest.mock import MagicMock, patch
 from app.services.integration_account_service import (
     IntegrationAccountService,
 )
-from app.routers._oauth_state import sign_oauth_state, verify_oauth_state_full
 from app.sqlite_client import SQLiteClient
 
 _ORG_A = "00000000-0000-4000-8000-000000000001"
@@ -67,7 +66,7 @@ def ia_service(sqlite_db, fernet_key):
 
 
 @pytest.fixture
-def client(ia_service):
+def client(ia_service, oauth_states):
     from noctusai_lib.testing import MockSupabaseClient, MockUser, MockUserResponse, bind_consent_module_to_mock
     from app.routers.integration_accounts_router import get_account_service
 
@@ -259,7 +258,7 @@ class TestSyncEndpoint:
 # ─── OAuth callback writes channel_info + status ─────────────────────────────
 
 class TestOAuthCallbackChannelInfo:
-    def test_callback_writes_channel_info_and_status(self, client, ia_service):
+    def test_callback_writes_channel_info_and_status(self, client, ia_service, oauth_states):
         """OAuth callback must write channel_info + status=validated."""
         from app.dependencies import get_settings
         from app.config import settings as _settings
@@ -300,10 +299,11 @@ class TestOAuthCallbackChannelInfo:
         prev = {k: app.dependency_overrides.get(k) for k in overrides}
         app.dependency_overrides.update(overrides)
         try:
-            state = sign_oauth_state(UUID(_ORG_A))
+            state, _ck = oauth_states.issue(_ORG_A, "youtube")
             resp = client.get(
                 "/api/integrations/accounts/youtube/oauth/callback"
                 f"?code=auth-code&state={state}",
+                headers=_ck,
                 follow_redirects=False,
             )
         finally:

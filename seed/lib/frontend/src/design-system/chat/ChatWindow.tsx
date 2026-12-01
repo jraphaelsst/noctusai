@@ -807,6 +807,21 @@ function MessageBubble({
 
 // ─── Thread panel ─────────────────────────────────────────────────────────────
 
+/** The single-conversation half of the organ (header + messages + load-more + composer), with NO thread list.
+ *  Exported as `ChatThreadPanel` for a surface that already knows its one thread (a floating chat window next to a
+ *  person): same adapter contract minus the list-only hooks. Mount it with `key={thread.id}` (mark-read and composer
+ *  focus run once per mount). `onBack` renders the narrow-screen back button only when given. */
+export interface ChatThreadPanelProps {
+  scopeId: string | null;
+  thread: ChatThread;
+  adapter: Omit<ChatWindowAdapter, "useThreads" | "useRenameThread"> & Partial<Pick<ChatWindowAdapter, "useThreads">>;
+  onBack?: () => void;
+}
+
+export function ChatThreadPanel(props: ChatThreadPanelProps) {
+  return <ThreadPanel {...props} adapter={props.adapter as ChatWindowAdapter} />;
+}
+
 function ThreadPanel({
   scopeId,
   thread,
@@ -816,7 +831,7 @@ function ThreadPanel({
   scopeId: string | null;
   thread: ChatThread;
   adapter: ChatWindowAdapter;
-  onBack: () => void;
+  onBack?: () => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLInputElement>(null);
@@ -886,15 +901,17 @@ function ThreadPanel({
     <div className="flex h-full flex-col" data-testid="chat-thread-panel">
       {/* Header */}
       <div className="flex items-center gap-2 border-b bg-background px-3 py-2">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7 md:hidden"
-          onClick={onBack}
-          aria-label="Voltar"
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </Button>
+        {onBack && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 md:hidden"
+            onClick={onBack}
+            aria-label="Voltar"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+        )}
         <AvatarInitials name={thread.title} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{thread.title}</p>

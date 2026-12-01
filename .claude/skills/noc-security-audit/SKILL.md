@@ -1,8 +1,10 @@
 ---
 name: noc-security-audit
-description: Use to run the repeatable exposure and security audit across noc products, agents and routes — triggers "security audit", "exposure audit", "can someone read our prompt", "leak check", "safety check", "audit routes", "is X protected", and after any new product, agent or route batch. Thin runner: dispatches the security + agents-security advisors over the canon's exposure steps, then the tech lead fixes on branches.
+description: Use to run the repeatable security and exposure audit — "security audit", "leak check", "audit routes", "is X protected", after any new product or route batch.
 version: 2.0.0
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use to run the repeatable exposure and security audit across noc products, agents and routes — triggers "security audit", "exposure audit", "can someone read our prompt", "leak check", "safety check", "audit routes", "is X protected", and after any new product, agent or route batch. Thin runner: dispatches the security + agents-security advisors over the canon's exposure steps, then the tech lead fixes on branches.
 
 # noc-security-audit — thin runner (depth lives in KB)
 

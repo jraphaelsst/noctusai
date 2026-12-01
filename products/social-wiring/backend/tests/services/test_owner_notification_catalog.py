@@ -8,10 +8,20 @@ from uuid import uuid4
 
 import pytest
 
+from functools import partial
+
 from noctusai_lib.domain.notification_catalog import (
     FakeNotificationGate,
+    FakeOwnerEmailTransport,
+    FakeOwnerLineTransport,
+    FakeOwnerRecipientSource,
+    NotificationKind,
+    OwnerRecipient,
     configure_notification_gate,
+    declare_kinds,
     declared_kinds,
+    notify_owner,
+    reset_declarations_for_tests,
 )
 
 from app.services import imoveis_atualizacao_service as atualizacao
@@ -76,9 +86,148 @@ async def test_delisting_warning_reaches_whatsapp_and_names_exclusives(gate):
 async def test_no_recipient_is_ledgered_not_silent(gate):
     admin = _MockSupabase()
     admin.set_select(data=[])
-    out = await _service(admin).notify_imoveis_sync_falhou(org_id=uuid4(), status="falhou", motivo="Timeout")
+    out = await _service(admin).notify_imoveis_delistados(org_id=uuid4(), codigos=["ONE1"], exclusivos=[])
     assert out == DispatchOutcome()
     assert gate.sends[-1]["status"] == "no_recipient"
+
+
+# ── audiences (owner rule 2026-11-30): internal never WhatsApp; client follows the shared list ─────────────────────
+DONO = OwnerRecipient("+5511999990000", "Dono", email="dono@example.test", canais_cliente=("whatsapp",),
+                      canais_interno=("email",))
+SAC = OwnerRecipient("+5511999990003", "SAC", canais_cliente=("whatsapp",), canais_interno=())
+
+
+def _owner_fn(gate, shared, wa, mail):
+    return partial(notify_owner, gate=gate, recipients=FakeOwnerRecipientSource(shared), transport=wa,
+                   email_transport=mail)
+
+
+@pytest.fixture
+def interno_kind():
+    """A temporary INTERNAL kind on the product: SW declares none today (every One notice is the client's), but the
+    guard in `_dispatch` must keep routing one through the platform e-mail if a product adds it."""
+    saved = declared_kinds(PRODUCT)
+    declare_kinds(PRODUCT, [NotificationKind(kind="noc_teste_interno", titulo="t", descricao="d", gatilho="g",
+                                             canais=("email",), audiencia="interno")])
+    yield "noc_teste_interno"
+    reset_declarations_for_tests(PRODUCT)
+    declare_kinds(PRODUCT, saved)
+
+
+@pytest.mark.asyncio
+async def test_internal_kind_goes_by_platform_email_only_never_the_org_roster_or_line(gate, interno_kind):
+    admin = _MockSupabase()
+    _roster(admin)
+    org_wa = MagicMock()
+    org_wa.send_text = AsyncMock()
+    owner_wa, mail = FakeOwnerLineTransport(), FakeOwnerEmailTransport()
+    svc = _service(admin, whatsapp_client_factory=lambda *a, **k: org_wa,
+                   notify_owner_fn=_owner_fn(gate, [DONO, SAC], owner_wa, mail))
+    out = await svc._dispatch(kind=interno_kind, org_id=uuid4(), recipients=[{"id": "r", "whatsapp_number": "+5511999990000",
+                                                                              "email": "dono@example.test"}],
+                              message={"subject": "S", "text": "T"})
+    org_wa.send_text.assert_not_called()
+    assert owner_wa.sent == []
+    assert [e for e, _, _ in mail.sent] == ["dono@example.test"]
+    assert (out.recipients, out.succeeded) == (1, 1)
+    assert admin.inserted_payloads == []  # the org's notification_log is not this send's ledger
+    assert gate.sends[-1]["status"] == "sent"
+
+
+@pytest.mark.asyncio
+async def test_internal_kind_with_nobody_on_email_is_no_recipient(gate, interno_kind):
+    svc = _service(_MockSupabase(), notify_owner_fn=_owner_fn(gate, [SAC], FakeOwnerLineTransport(),
+                                                               FakeOwnerEmailTransport()))
+    await svc._dispatch(kind=interno_kind, org_id=uuid4(), recipients=[], message={"subject": "S", "text": "T"})
+    assert gate.sends[-1]["status"] == "no_recipient"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("call", ["sync_falhou", "listar_vazio"])
+async def test_vista_alerts_are_one_notices_on_whatsapp_to_the_owner_and_the_sac(gate, call):
+    """Owner 2026-11-30: imoveis_vista_listar_vazio (and the sync failure) are One notices — WhatsApp, owner + SAC."""
+    admin = _MockSupabase()
+    admin.set_select(data=[{"id": str(uuid4()), "name": "Dono", "email": "dono@example.test",
+                            "whatsapp_number": "+5511999990000", "is_active": True}])
+    wa = MagicMock()
+    wa.send_text = AsyncMock()
+    mail = MagicMock()
+    mail.send_email = AsyncMock()
+    svc = _service(admin, whatsapp_client_factory=lambda *a, **k: wa, email_service_factory=lambda **_k: mail,
+                   shared_recipients=lambda: [DONO, SAC])
+    if call == "sync_falhou":
+        await svc.notify_imoveis_sync_falhou(org_id=uuid4(), status="falhou", motivo="Timeout")
+    else:
+        await svc.notify_imoveis_listar_vazio(org_id=uuid4(), texto="Vista vazio")
+    mail.send_email.assert_not_called()
+    assert sorted(c.args[0] for c in wa.send_text.await_args_list) == ["5511999990000@c.us", "5511999990003@c.us"]
+
+
+@pytest.mark.asyncio
+async def test_a_per_kind_choice_switches_one_kind_off_for_one_person(gate):
+    admin = _MockSupabase()
+    admin.set_select(data=[{"id": str(uuid4()), "name": "Dono", "email": "dono@example.test",
+                            "whatsapp_number": "+5511999990000", "is_active": True}])
+    wa = MagicMock()
+    wa.send_text = AsyncMock()
+    sac_off = OwnerRecipient(SAC.numero, "SAC", canais_cliente=("whatsapp",),
+                             canais_por_tipo=((PRODUCT, "imoveis_delistados", ()),))
+    svc = _service(admin, whatsapp_client_factory=lambda *a, **k: wa, shared_recipients=lambda: [DONO, sac_off])
+    await svc.notify_imoveis_delistados(org_id=uuid4(), codigos=["ONE1"], exclusivos=[])
+    assert [c.args[0] for c in wa.send_text.await_args_list] == ["5511999990000@c.us"]
+
+
+@pytest.mark.asyncio
+async def test_client_kind_owner_whatsapp_only_and_the_sac_is_added_on_the_owners_org(gate):
+    admin = _MockSupabase()
+    admin.set_select(data=[{"id": str(uuid4()), "name": "Dono", "email": "dono@example.test",
+                            "whatsapp_number": "+5511999990000", "is_active": True}])
+    wa = MagicMock()
+    wa.send_text = AsyncMock()
+    mail = MagicMock()
+    mail.send_email = AsyncMock()
+    svc = _service(admin, whatsapp_client_factory=lambda *a, **k: wa, email_service_factory=lambda **_k: mail,
+                   shared_recipients=lambda: [DONO, SAC])
+    out = await svc.notify_imoveis_delistados(org_id=uuid4(), codigos=["ONE1"], exclusivos=[])
+    mail.send_email.assert_not_called()  # One's notices no longer reach the owner by e-mail
+    numeros = sorted(c.args[0] for c in wa.send_text.await_args_list)
+    assert numeros == ["5511999990000@c.us", "5511999990003@c.us"]
+    assert (out.recipients, out.succeeded) == (2, 2)
+    assert [p["recipient_id"] is None for p in admin.inserted_payloads].count(True) == 1  # the SAC's log row
+
+
+@pytest.mark.asyncio
+async def test_client_kind_on_an_org_without_the_owner_does_not_reach_the_sac(gate):
+    admin = _MockSupabase()
+    admin.set_select(data=[{"id": str(uuid4()), "name": "Outro", "email": None,
+                            "whatsapp_number": "+5521977776666", "is_active": True}])
+    wa = MagicMock()
+    wa.send_text = AsyncMock()
+    svc = _service(admin, whatsapp_client_factory=lambda *a, **k: wa, shared_recipients=lambda: [DONO, SAC])
+    await svc.notify_imoveis_delistados(org_id=uuid4(), codigos=["X1"], exclusivos=[])
+    assert [c.args[0] for c in wa.send_text.await_args_list] == ["5521977776666@c.us"]
+
+
+@pytest.mark.asyncio
+async def test_unreadable_shared_list_keeps_the_roster_and_says_so(gate, caplog):
+    admin = _MockSupabase()
+    _roster(admin)
+    wa = MagicMock()
+    wa.send_text = AsyncMock()
+
+    def boom():
+        raise RuntimeError("core down")
+
+    svc = _service(admin, whatsapp_client_factory=lambda *a, **k: wa, shared_recipients=boom)
+    out = await svc.notify_imoveis_delistados(org_id=uuid4(), codigos=["ONE1"], exclusivos=[])
+    assert out.succeeded == 1 and "shared recipient list unreadable" in caplog.text
+
+
+def test_audiences_are_classified():
+    # every notice social-wiring sends is the client's (One): WhatsApp-capable, routed by the shared list
+    assert {k.audiencia for k in KINDS} == {"cliente"}
+    assert all("whatsapp" in k.canais for k in KINDS if k.kind in ("lead", "imoveis_novos_vista", "imoveis_delistados",
+                                                                  "visita_feedback", "imoveis_vista_listar_vazio"))
 
 
 class _Tabela:

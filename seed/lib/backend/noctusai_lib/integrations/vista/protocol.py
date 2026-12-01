@@ -27,6 +27,7 @@ from datetime import date
 from typing import Any, Mapping, Optional, Protocol
 
 from noctusai_lib.domain.real_estate import Imovel, ImovelFoto, ImovelPage, ImovelVideo, PropertyData
+from noctusai_lib.integrations.vista.escritas import FotosCadastradas, LeadEnviado
 
 
 class VistaCRMAdapter(Protocol):
@@ -108,7 +109,7 @@ class VistaCRMAdapter(Protocol):
         self, *, page: int = 1, page_size: int = 50, fields: Optional[list[str]] = None
     ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         """One page of Vista's clients (`/clientes/listar`, 50 per page max): `(raw items, pagination)`, same shape as
-        `list_corretores`. READ-ONLY (there is no client write on this Protocol). Items are Vista's own dicts; `fields` is the
+        `list_corretores`. READ-ONLY (the client writes are `atualizar_cliente` / `enviar_lead`, below). Items are Vista's own dicts; `fields` is the
         projection asked (a field the key rejects is dropped and the page re-asked -- the item then lacks it). LGPD: this is
         third-party personal data -- ask only for the fields the caller will use. A transport / auth failure raises."""
         ...
@@ -173,4 +174,38 @@ class VistaCRMAdapter(Protocol):
 
     async def pode_atualizar_imovel(self) -> Optional[bool]:
         """Non-mutating: may this key `PUT /imoveis/detalhes`? `True` permitted / `False` denied / `None` unknown."""
+        ...
+
+    # -- writes added 2026-11-30 (project one-agentic-ops S3: the outbox Vista handler) ---------------------------------
+    # Every write keeps the owner rule (2026-11-04): a non-empty `motivo` + `autor`, and a dated note left behind.
+
+    async def enviar_lead(self, lead: Mapping[str, Any]) -> LeadEnviado:
+        """`POST /lead` (vista.md § 4.7): Vista creates -- or, matching by e-mail/phone, finds -- the CLIENT the lead lands on and
+        answers its `Codigo`. This is the ONLY way to create a client on Vista (there is no client-create route). Required:
+        `nome`, `mensagem`, `veiculo`, `email` or `fone` (refused before any call). LGPD: writes a third party's personal data
+        into the agency's CRM -- the caller holds the legal basis. Raises the typed Vista error on any refusal."""
+        ...
+
+    async def cadastrar_fotos_imovel(
+        self, code: str, fotos: Mapping[str, str], *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        finalidade: str = "venda",
+    ) -> FotosCadastradas:
+        """Attach photos BY URL (`POST /imoveis/fotos`, Vista pulls and re-hosts them) and leave a dated note in
+        `ObsVenda`/`ObsLocacao`. The current note is read FIRST (a failed read writes nothing); per-key verdicts come back in
+        `FotosCadastradas` (a 207 is a partial success, not an error). NOT idempotent: a re-send attaches the photos again."""
+        ...
+
+    async def atualizar_cliente(
+        self, codigo: str, campos: Mapping[str, Any], *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        conversa_url: Optional[str] = None, rotulos: Optional[Mapping[str, str]] = None,
+    ) -> str:
+        """Set fields on an EXISTING client (`PUT /clientes/detalhes?cliente=`, vista.md § 4.8) and leave a dated note in its
+        `Observacoes` (read right before the PUT; a failed read writes nothing). Returns the note line."""
+        ...
+
+    async def buscar_clientes(
+        self, *, email: Optional[str] = None, fone: Optional[str] = None, limite: int = 5
+    ) -> list[dict[str, Any]]:
+        """Clients matching an e-mail (`EmailResidencial`) or a phone (`Celular`) -- `Codigo` + `Nome` only (LGPD: the minimum).
+        Resolves the client a `POST /lead` landed on when Vista did not echo its `Codigo`. Exactly one of `email` / `fone`."""
         ...

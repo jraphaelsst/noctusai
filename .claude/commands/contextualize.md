@@ -1,6 +1,8 @@
 ---
-description: Fresh-agent orientation on NoctusAI — pulls a graph-shaped overview of the platform (code + KB + memory + harness) via the noc-graph cache, then routes the agent to the right depth on demand. Use when you're a fresh/clean-context agent OR when an agent says "I don't know this platform".
+description: Fresh-agent orientation on NoctusAI via the noc-graph cache; routes to the right depth. Use when you don't know this platform.
 ---
+
+> **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Fresh-agent orientation on NoctusAI — pulls a graph-shaped overview of the platform (code + KB + memory + harness) via the noc-graph cache, then routes the agent to the right depth on demand. Use when you're a fresh/clean-context agent OR when an agent says "I don't know this platform".
 
 # /contextualize — graph-shaped fresh-agent orientation
 
