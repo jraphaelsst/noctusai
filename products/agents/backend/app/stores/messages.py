@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Any, Protocol, Sequence
 from uuid import UUID, uuid4
 
-from app.stores._util import utcnow
+from app.stores._util import db_ts, utcnow
 from app.stores.errors import NotFound
 
 __all__ = [
@@ -29,6 +29,15 @@ _TABLE = "messages"
 #: human attendant's message in a lead thread, ``evento`` a thread event (a
 #: hand-off, a pause, ...). Neither is model input of the pre-v2 history.
 ROLES = ("user", "assistant", "system", "humano", "evento")
+
+
+
+def _dt(v: Any) -> datetime:
+    """PostgREST hands an ISO string, the Fake a datetime: every row mapper parses through ``db_ts``."""
+    parsed = db_ts(v)
+    if parsed is None:
+        raise ValueError("timestamptz obrigatorio veio vazio")
+    return parsed
 
 
 @dataclass(frozen=True)
@@ -604,8 +613,8 @@ class SupabaseMessageStore:
             texto=row["texto"],
             blocks=list(row.get("blocks") or []),
             token_usage=row.get("token_usage"),
-            created_at=row["created_at"],
-            updated_at=row["updated_at"],
+            created_at=_dt(row["created_at"]),
+            updated_at=_dt(row["updated_at"]),
             version_id=UUID(str(row["version_id"])) if row.get("version_id") else None,
             compiled_hash=row.get("compiled_hash"),
             contexto_hash=row.get("contexto_hash"),

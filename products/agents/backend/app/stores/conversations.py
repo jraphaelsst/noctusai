@@ -16,7 +16,7 @@ from typing import Any, Protocol
 from uuid import UUID, uuid4
 
 from app.stores._db_errors import StudioConflict, exec_query
-from app.stores._util import utcnow, utcnow_iso
+from app.stores._util import db_ts, utcnow, utcnow_iso
 from app.stores.errors import NotFound
 
 __all__ = [
@@ -476,9 +476,9 @@ class FakeConversationStore:
             titulo=row["titulo"],
             sdk_session_id=row["sdk_session_id"],
             status=row["status"],
-            last_message_at=row["last_message_at"],
-            created_at=row["created_at"],
-            updated_at=row["updated_at"],
+            last_message_at=db_ts(row["last_message_at"]),
+            created_at=db_ts(row["created_at"]),
+            updated_at=db_ts(row["updated_at"]),
             version_id=row["version_id"],
             client_id=row["client_id"],
             channel=row.get("channel"),
@@ -486,7 +486,7 @@ class FakeConversationStore:
             contact=dict(row["contact"]) if row.get("contact") is not None else None,
             tipo=row.get("tipo", "chat"),
             lead_ref_id=row.get("lead_ref_id"),
-            ultima_mensagem_lead_em=row.get("ultima_mensagem_lead_em"),
+            ultima_mensagem_lead_em=db_ts(row.get("ultima_mensagem_lead_em")),
         )
 
 
@@ -789,9 +789,9 @@ class SupabaseConversationStore:
             titulo=row.get("titulo"),
             sdk_session_id=row.get("sdk_session_id"),
             status=row.get("status", "ativa"),
-            last_message_at=row.get("last_message_at"),
-            created_at=row["created_at"],
-            updated_at=row["updated_at"],
+            last_message_at=db_ts(row.get("last_message_at")),
+            created_at=db_ts(row["created_at"]),
+            updated_at=db_ts(row["updated_at"]),
             version_id=UUID(str(row["version_id"])) if row.get("version_id") else None,
             client_id=UUID(str(row["client_id"])) if row.get("client_id") else None,
             channel=row.get("channel"),
@@ -799,7 +799,7 @@ class SupabaseConversationStore:
             contact=row.get("contact"),
             tipo=row.get("tipo") or "chat",
             lead_ref_id=UUID(str(row["lead_ref_id"])) if row.get("lead_ref_id") else None,
-            ultima_mensagem_lead_em=row.get("ultima_mensagem_lead_em"),
+            ultima_mensagem_lead_em=db_ts(row.get("ultima_mensagem_lead_em")),
         )
 
 
