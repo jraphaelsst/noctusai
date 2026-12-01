@@ -64,12 +64,32 @@ def _canonico_vocabulario(norm: str) -> str:
     return ", ".join(dict.fromkeys(_forma_vocabulario(i) for i in dividir_itens(norm)))
 
 
+def _host_do_social_wiring() -> str | None:
+    """The public host of social-wiring, derived from the product URL roster (``PRODUCT_URL_SOCIAL_WIRING`` /
+    ``PRODUCT_URL_PATTERN`` -- the same source the SW client uses). The org's privacy notice is SW's own public page
+    (``/privacidade/<slug>``, Julia-line CONTRACT), so a ``url`` spec may always point there; deriving it means no
+    deploy has to repeat the host in ``SPEC_HOSTS_PUBLICOS`` by hand (the 2026-12-01 go-live was blocked by exactly
+    that gap). ``None`` when the roster does not name social-wiring here: only the explicit setting then applies."""
+    from urllib.parse import urlsplit
+
+    from noctusai_lib.config.product_urls import resolve_product_url
+
+    try:
+        url = resolve_product_url("social-wiring")
+    except ValueError:
+        return None
+    return (urlsplit(url).hostname or "").lower() or None
+
+
 def config_atual() -> ConfigValidacao:
-    """The deployment's settings, read at call time."""
+    """The deployment's settings, read at call time: ``SPEC_HOSTS_PUBLICOS`` plus social-wiring's own public host."""
     from app.config import settings
 
-    hosts = tuple(h.strip().lower() for h in settings.spec_hosts_publicos.split(",") if h.strip())
-    return ConfigValidacao(modo=settings.spec_validation_mode, hosts_publicos=hosts)
+    hosts = [h.strip().lower() for h in settings.spec_hosts_publicos.split(",") if h.strip()]
+    sw = _host_do_social_wiring()
+    if sw and sw not in hosts:
+        hosts.append(sw)
+    return ConfigValidacao(modo=settings.spec_validation_mode, hosts_publicos=tuple(hosts))
 
 
 @dataclass(frozen=True)
