@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration 375 · social_wiring: Meta Ads per-property report (roadmap meta-ads-analytics-2026-11, slice S2b)
+-- Migration 382 · social_wiring: Meta Ads per-property report (roadmap meta-ads-analytics-2026-11, slice S2b)
 -- ============================================================================
 -- WHY
 -- ---
@@ -38,7 +38,7 @@ SET search_path = social_wiring, public;
 DO $guard$
 BEGIN
   IF to_regclass('social_wiring.ads_objects') IS NULL THEN
-    RAISE EXCEPTION 'Migration 375 requires social_wiring.ads_objects (migration 030) -- apply it first';
+    RAISE EXCEPTION 'Migration 382 requires social_wiring.ads_objects (migration 030) -- apply it first';
   END IF;
 END
 $guard$;

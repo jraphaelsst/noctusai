@@ -356,7 +356,7 @@ Google Calendar sync is two-way, per org AND per user: a connection (`agenda_goo
 
 ## Ad-lead intake (2026-11-09)
 
-Meta Ads per-property report (migration 375): ad-level daily rows live in `ads_insight_snapshots` (`level='ad'`, `raw` = the Graph row) and each ad's lifetime aggregate in `ads_insight_windows` (refreshed when >6h old, owning org only); `services/property_report_service.py` feeds both to the seed engine `ads_kpis.build_property_report` and never computes a KPI itself. Routes `GET /api/meta/ads/properties` and `/properties/{code}/report` are tier org via `require_org_admin_or_platform_service` (org admin, or the platform service key + `org_id`). Stale `ads_objects` get `missing_since`, never a delete.
+Meta Ads per-property report (migration 382): ad-level daily rows live in `ads_insight_snapshots` (`level='ad'`, `raw` = the Graph row) and each ad's lifetime aggregate in `ads_insight_windows` (refreshed when >6h old, owning org only); `services/property_report_service.py` feeds both to the seed engine `ads_kpis.build_property_report` and never computes a KPI itself. Routes `GET /api/meta/ads/properties` and `/properties/{code}/report` are tier org via `require_org_admin_or_platform_service` (org admin, or the platform service key + `org_id`). Stale `ads_objects` get `missing_since`, never a delete.
 
 A Meta form lead is followed by `ad_lead_intake_service.tentar_intake` (never raises): Vista refresh of the lead's property code, `imoveis`/registry upsert, `leads.imovel_ref_id`, interesse with `lead_id` + `meta_ads_lead_id`, property corretores (`imovel_corretores`) + `lead_corretor_divergencias`, `leads.qualificacao_form`. Outcome per lead in `lead_imovel_intakes` (retryable). See `projects/ad-lead-intake-CONTRACT.md`.
 

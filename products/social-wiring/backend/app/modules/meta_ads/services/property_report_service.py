@@ -92,11 +92,11 @@ class PropertyReportService:
         )
 
     def _rows_for(self, table: str, org_id: UUID, ids: list[str], *, select: str,
-                  extra: Callable[[Any], Any]) -> list[dict[str, Any]]:
+                  refine: Callable[[Any], Any]) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
         for batch in _batched(sorted(set(ids))):
             out.extend(self._paged(
-                lambda b=batch: extra(
+                lambda b=batch: refine(
                     self._sw.table(table).select(select)
                     .eq("org_id", str(org_id)).in_("object_id", b)
                 ),
@@ -106,7 +106,7 @@ class PropertyReportService:
 
     def _daily(self, org_id: UUID, ad_ids: list[str], *, since: date | None = None,
                until: date | None = None) -> list[dict[str, Any]]:
-        def extra(q: Any) -> Any:
+        def refine_daily(q: Any) -> Any:
             q = q.eq("level", "ad").is_("breakdown_key", "null")
             if since is not None:
                 q = q.gte("date", since.isoformat())
@@ -116,14 +116,14 @@ class PropertyReportService:
 
         return self._rows_for(
             "ads_insight_snapshots", org_id, ad_ids,
-            select="id,object_id,date,spend_cents,raw", extra=extra,
+            select="id,object_id,date,spend_cents,raw", refine=refine_daily,
         )
 
     def _lifetime(self, org_id: UUID, ad_ids: list[str]) -> list[dict[str, Any]]:
         return self._rows_for(
             "ads_insight_windows", org_id, ad_ids,
             select="id,object_id,captured_at,raw",
-            extra=lambda q: q.eq("window_kind", "lifetime"),
+            refine=lambda q: q.eq("window_kind", "lifetime"),
         )
 
     # ─── GET /properties ─────────────────────────────────────────────────
@@ -259,7 +259,7 @@ class PropertyReportService:
             "ads_activity_events", org_id, object_ids,
             select="id,event_key,object_id,object_level,event_type,occurred_at,"
                    "actor_name,actor_id,old_value,new_value,raw",
-            extra=lambda q: q.gte("occurred_at", lo).lt("occurred_at", hi),
+            refine=lambda q: q.gte("occurred_at", lo).lt("occurred_at", hi),
         )
         events = [
             AdActivity(

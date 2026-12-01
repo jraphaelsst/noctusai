@@ -1426,14 +1426,14 @@ END;
 
 def _ads_insight_windows_check_probe(*, probe_id: str, guard_name: str, level: str, window_kind: str,
                                      rationale: str) -> GuardProbe:
-    """SW 375 `ads_insight_windows` CHECK enums: a throwaway row in a probe-owned org (no FK on the table)."""
+    """SW 382 `ads_insight_windows` CHECK enums: a throwaway row in a probe-owned org (no FK on the table)."""
     return GuardProbe(
         id=probe_id,
         product="social-wiring",
         schema=_SW_SCHEMA,
         guard_name=guard_name,
         kind="write_refusal",
-        migrations=("375_meta_ads_ad_insights.sql",),
+        migrations=("382_meta_ads_ad_insights.sql",),
         rationale=rationale,
         sql=_do_block(f"""
 DECLARE
