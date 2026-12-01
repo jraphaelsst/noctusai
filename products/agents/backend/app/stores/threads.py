@@ -1211,7 +1211,7 @@ class SupabaseThreadStore:
             conv = r.get("conversations") or {}
             out.append(ThreadAberto(
                 thread_id=UUID(str(r["thread_id"])), agent_id=UUID(str(r["agent_id"])),
-                entrou_em=r["entrou_em"], ultima_mensagem_lead_em=conv.get("ultima_mensagem_lead_em"),
+                entrou_em=_dt(r["entrou_em"]), ultima_mensagem_lead_em=db_ts(conv.get("ultima_mensagem_lead_em")),
             ))
         return out
 
@@ -1260,8 +1260,8 @@ class SupabaseThreadStore:
             id=UUID(str(row["id"])), org_id=UUID(str(row["org_id"])), produto=row["produto"],
             ref_externa=row["ref_externa"],
             crm_lead_id=UUID(str(row["crm_lead_id"])) if row.get("crm_lead_id") else None,
-            contato=row.get("contato"), created_at=row["created_at"], updated_at=row["updated_at"],
-            opt_in_em=row.get("opt_in_em"), opt_in_origem=row.get("opt_in_origem"), opt_out_em=row.get("opt_out_em"),
+            contato=row.get("contato"), created_at=_dt(row["created_at"]), updated_at=_dt(row["updated_at"]),
+            opt_in_em=db_ts(row.get("opt_in_em")), opt_in_origem=row.get("opt_in_origem"), opt_out_em=db_ts(row.get("opt_out_em")),
         )
 
     @staticmethod
@@ -1284,9 +1284,9 @@ class SupabaseThreadStore:
         return ParticipanteRecord(
             thread_id=UUID(str(row["thread_id"])), agent_id=UUID(str(row["agent_id"])),
             org_id=UUID(str(row["org_id"])), estado=row.get("estado", "ativo"),
-            entrou_em=row.get("entrou_em") or utcnow_iso(), saiu_em=row.get("saiu_em"),
-            motivo=row.get("motivo"), ultimo_turno_em=row.get("ultimo_turno_em"),
-            pausado_ate=row.get("pausado_ate"), fecha_inativo_min=row.get("fecha_inativo_min"),
+            entrou_em=db_ts(row.get("entrou_em")) or utcnow(), saiu_em=db_ts(row.get("saiu_em")),
+            motivo=row.get("motivo"), ultimo_turno_em=db_ts(row.get("ultimo_turno_em")),
+            pausado_ate=db_ts(row.get("pausado_ate")), fecha_inativo_min=row.get("fecha_inativo_min"),
         )
 
     @staticmethod
@@ -1295,7 +1295,7 @@ class SupabaseThreadStore:
             id=UUID(str(row["id"])), org_id=UUID(str(row["org_id"])), thread_id=UUID(str(row["thread_id"])),
             agent_id=UUID(str(row["agent_id"])), de=row.get("de"), para=row["para"],
             ator_tipo=row["ator_tipo"], ator_id=UUID(str(row["ator_id"])) if row.get("ator_id") else None,
-            motivo=row.get("motivo"), created_at=row["created_at"], ate=row.get("ate"),
+            motivo=row.get("motivo"), created_at=_dt(row["created_at"]), ate=db_ts(row.get("ate")),
         )
 
     @staticmethod
@@ -1314,8 +1314,8 @@ class SupabaseThreadStore:
             identificacao_completa=bool(row.get("identificacao_completa")),
             identificacao_mascarada=row.get("identificacao_mascarada") or {},
             perguntas_abertas=list(row.get("perguntas_abertas") or []),
-            compromissos=list(row.get("compromissos") or []), created_at=row["created_at"],
-            aceito_em=row.get("aceito_em"), aceito_por=_u(row.get("aceito_por")),
+            compromissos=list(row.get("compromissos") or []), created_at=_dt(row["created_at"]),
+            aceito_em=db_ts(row.get("aceito_em")), aceito_por=_u(row.get("aceito_por")),
         )
 
 

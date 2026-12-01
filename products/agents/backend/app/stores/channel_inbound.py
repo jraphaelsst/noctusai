@@ -21,7 +21,7 @@ from typing import Any, Protocol
 from uuid import UUID
 
 from app.stores._db_errors import StudioConflict, exec_query
-from app.stores._util import utcnow, utcnow_iso
+from app.stores._util import db_ts, utcnow, utcnow_iso
 from app.stores.errors import Conflict
 
 __all__ = [
@@ -179,8 +179,8 @@ class SupabaseChannelInboundStore:
             conversation_id=UUID(str(row["conversation_id"])),
             texto_sha256=row["texto_sha256"],
             reply=row.get("reply"),
-            replied_at=row.get("replied_at"),
-            created_at=row["created_at"],
+            replied_at=db_ts(row.get("replied_at")),
+            created_at=db_ts(row["created_at"]),
         )
 
 
