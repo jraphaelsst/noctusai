@@ -119,13 +119,15 @@ services:
         condition: service_healthy
 
   waha:
-    # Pinned by DIGEST (2026-11-05) to the image actually running in prod
-    # (container noctus-services-waha-1, image id == this digest; it is the
-    # `latest` pull of 2026-07-29, rev 79233e09e348; the image carries no
-    # semver label). A floating `latest` re-pulls a different WAHA on any
-    # recreate. Bump deliberately: pull a tagged <engine>-<version>, verify,
-    # replace this digest (KB INTEGRATIONS/whatsapp.md).
-    image: devlikeapro/waha@sha256:65e593e30bb702f891550b9da5d65e9e0eff8a926f5451fac6a582db84d3a323
+    # Pinned by tag + DIGEST. 2026-12-01: moved from the 2026-07-29 `latest` pull (no semver label,
+    # WA client 2.3000.1043857760) to noweb-2026.10.1 (published 2026-10-28; manifest-list digest below)
+    # because WhatsApp refused the old client's registration ("Connection Failure" loop, no QR) and Julia's
+    # line (5511992694172) went down. A frozen pin silently ages until WhatsApp refuses it, so
+    # check_waha_image_freshness (compliance.py) fails any WAHA pin older than 90 days and any ref without a
+    # version tag. Bump = pull a newer noweb-<YYYY.M.N>, verify, replace tag AND digest, and keep
+    # deploy/fleet/waha-instances.yml on the same tag (the keeper checks parity). KB INTEGRATIONS/whatsapp.md.
+    # NOC-REMEDIATE[waha-single-version-source]: compose cannot read waha-instances.yml; derive this tag from it (render step) — 2026-12-01
+    image: devlikeapro/waha:noweb-2026.10.1@sha256:0d64cce14a922f61bb9a620474086d1f5695f2522e7e1088704e6eca3a085d0c
     restart: unless-stopped
     networks:
       noctus-net:

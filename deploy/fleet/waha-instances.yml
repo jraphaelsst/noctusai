@@ -13,7 +13,7 @@
 #   dashboard: bool          # default true.  false = WAHA dashboard + Swagger OFF (and no dashboard password key)
 # `send: disabled` REQUIRES edge_deny_writes: true and dashboard: false. A line with no policy is refused by the seed
 # (fail-closed). The product receives the policy as <PRODUCT>_WAHA_LINE_POLICY (`plan` prints it) and registers it at boot.
-image: devlikeapro/waha:noweb-2026.9.2   # WAHA tags are <engine>-<version>; verified pullable on the VPS 2026-10-27. Bump deliberately
+image: devlikeapro/waha:noweb-2026.10.1   # WAHA tags are <engine>-<YYYY.M.N>; 2026.10.1 published 2026-10-28. Bump deliberately; check_waha_image_freshness fails a pin older than 90 days (KB INTEGRATIONS/whatsapp.md)
 platform: linux/amd64
 engine: NOWEB                      # chat list / history backfill; the store itself is enabled per session by the product's start call
 mem_limit: 512m                    # measured ~208 MB RSS idle on the first instance; headroom for the NOWEB store

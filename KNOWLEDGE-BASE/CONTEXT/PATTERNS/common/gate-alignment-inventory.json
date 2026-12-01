@@ -3259,6 +3259,15 @@
    "class": "never-fires",
    "telemetry": "cli exit wrapper -> guard-events.ndjson"
   },
+  "keeper:check-waha-image-freshness": {
+   "mechanism": "KB § CONTEXT/INTEGRATIONS/whatsapp.md § 6c (bump procedure; tag+digest pin; waha-instances.yml is the one image source for per-number lines)",
+   "owner": "devops-engineer",
+   "placement": "warn",
+   "standard": "",
+   "new": true,
+   "declared": "2026-12-01",
+   "source": "Julia WhatsApp line outage 2026-12-01 (digest-frozen WAHA aged until WhatsApp refused registration); KB § CONTEXT/INTEGRATIONS/whatsapp.md § 6c"
+  },
   "keeper:check-waha-instances-render-sync": {
    "severity": "",
    "kind": "keeper",
@@ -4002,6 +4011,18 @@
    "branch": "pending:keeper:check-skill-listing-budget",
    "gates": [
     "keeper:check-skill-listing-budget"
+   ]
+  },
+  {
+   "id": "D47",
+   "decision": "What executes is pinned AND current: a WAHA pin carries a version tag and is bumped before WhatsApp refuses the client",
+   "home": "Julia WhatsApp line outage 2026-12-01 (digest-frozen WAHA aged until WhatsApp refused registration); KB § CONTEXT/INTEGRATIONS/whatsapp.md § 6c",
+   "construction": "KB § CONTEXT/INTEGRATIONS/whatsapp.md § 6c (bump procedure; tag+digest pin; waha-instances.yml is the one image source for per-number lines)",
+   "gate": "keeper:check-waha-image-freshness",
+   "telemetry": "cli exit wrapper -> guard-events.ndjson",
+   "branch": "pending:keeper:check-waha-image-freshness",
+   "gates": [
+    "keeper:check-waha-image-freshness"
    ]
   }
  ]

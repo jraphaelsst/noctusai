@@ -462,3 +462,52 @@ class TestImagePin:
         text = (ROOT / ".github/dependabot.yml").read_text(encoding="utf-8")
         for d in ("fleet", "services", "legacy", "tunnel"):
             assert re.search(rf'package-ecosystem: "docker-compose"\n    directory: "/deploy/{d}"', text), d
+
+
+# ── keeper: check_waha_image_freshness (Julia line, 2026-12-01) ────────────
+class TestWahaImageFreshness:
+    DIGEST = "sha256:" + "a" * 64
+
+    @staticmethod
+    def _tree(tmp_path, services_ref, fleet_ref="devlikeapro/waha:noweb-2026.10.1"):
+        (tmp_path / "deploy/services").mkdir(parents=True)
+        (tmp_path / "deploy/fleet").mkdir(parents=True)
+        (tmp_path / "deploy/services/compose.services.yml").write_text(f"services:\n  waha:\n    image: {services_ref}\n")
+        (tmp_path / "deploy/fleet/compose.waha.yml").write_text(f"services:\n  w:\n    image: {fleet_ref}\n")
+        return tmp_path
+
+    def test_real_tree_is_versioned_and_one_tag(self):
+        """CI backstop for the age-independent halves (a date-dependent assert would turn the whole queue red on a
+        calendar day; the age gate is the keeper CLI + pre-commit)."""
+        import datetime
+        from tools.noctus.dev.compliance import check_waha_image_freshness
+        out = check_waha_image_freshness(today=datetime.date(2026, 12, 1))
+        assert all(i["severity"] == "warning" for i in out), out
+
+    def test_fresh_tagged_digest_passes(self, tmp_path):
+        import datetime
+        from tools.noctus.dev.compliance import check_waha_image_freshness
+        root = self._tree(tmp_path, f"devlikeapro/waha:noweb-2026.10.1@{self.DIGEST}")
+        assert check_waha_image_freshness(root, today=datetime.date(2026, 10, 30)) == []
+
+    def test_bare_digest_and_latest_are_refused(self, tmp_path):
+        import datetime
+        from tools.noctus.dev.compliance import check_waha_image_freshness
+        for i, ref in enumerate((f"devlikeapro/waha@{self.DIGEST}", "devlikeapro/waha:latest", "devlikeapro/waha")):
+            root = self._tree(tmp_path / str(i), ref)
+            out = check_waha_image_freshness(root, today=datetime.date(2026, 10, 30))
+            assert any("no `<engine>-YYYY.M.N` version tag" in x["issue"] for x in out), ref
+
+    def test_age_warns_then_fails(self, tmp_path):
+        import datetime
+        from tools.noctus.dev.compliance import check_waha_image_freshness
+        root = self._tree(tmp_path, "devlikeapro/waha:noweb-2026.10.1")
+        assert {i["severity"] for i in check_waha_image_freshness(root, today=datetime.date(2026, 12, 5))} == {"warning"}
+        assert {i["severity"] for i in check_waha_image_freshness(root, today=datetime.date(2027, 2, 1))} == {"high"}
+
+    def test_version_disagreement_is_refused(self, tmp_path):
+        import datetime
+        from tools.noctus.dev.compliance import check_waha_image_freshness
+        root = self._tree(tmp_path, "devlikeapro/waha:noweb-2026.10.1", fleet_ref="devlikeapro/waha:noweb-2026.9.2")
+        out = check_waha_image_freshness(root, today=datetime.date(2026, 10, 30))
+        assert any("disagree on the version" in i["issue"] for i in out)
