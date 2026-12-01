@@ -20,6 +20,11 @@ Two sides, one table:
     through this module, and ONLY `modo == "ligado"` and not platform-killed may start a conversation (`recusa_para_falar_primeiro`).
     `drenando` is NOT enough: a new lead is exactly what draining refuses. The regua's re-engagement TEMPLATE (no agents turn
     either) is held to the same rule (`recusa_para_falar_primeiro`): it re-speaks to a lead, it does not answer one.
+    So is every other PUSH to a contact that no agents turn decides: the mass dispatch (`julia_disparos_service.disparar`), the owner
+    request (`solicitar_proprietario`), the review ask (`julia_avaliacoes_service.executar_pedido`) and the visit notice to a lead
+    (`julia_visitas_service.avisar_lead`) -- operator-triggered or not, a push needs a `ligado` Julia. Notices to the org's OWN team
+    (report / alerts / own-team groups) and a message a person types in Conversas are not Julia talking to a contact: exempt.
+    The keeper `tests/services/test_julia_envio_gate_keeper.py` classifies every send site against this rule.
 
 FAIL CLOSED: no agents client, an unreadable status or an unknown mode is never "ligado" -> `agents_indisponivel` (nothing sent).
 
@@ -103,6 +108,29 @@ async def recusa_para_falar_primeiro(agents: Optional[AgentsClient], agent_key: 
     return recusa_do_status(st)
 
 
+async def recusa_da_conexao(
+    agents: Optional[AgentsClient], client: Any, org_id: UUID | str, connection_id: Any,
+) -> Optional[Recusa]:
+    """`recusa_para_falar_primeiro` for a sender that holds only the org + the connection id (a job at fire time): reads the
+    line's agent key (`whatsapp_connections.agente_leads_key`, default `julia`) and asks that agent's live status. A line that
+    cannot be read is `agents_indisponivel` (fail closed) -- never "assume the default agent is on"."""
+    from app.services.julia_agente_service import DEFAULT_AGENT_KEY
+
+    if not connection_id:
+        return Recusa(STATUS_AGENTS_INDISPONIVEL, "sem_conexao")
+    try:
+        rows = (
+            client.table(julia_envio_gate.T_CONEXOES).select("agente_leads_key").eq("org_id", str(org_id))
+            .eq("id", str(connection_id)).limit(1).execute().data or []
+        )
+    except Exception as exc:  # noqa: BLE001 -- fail closed on ANY failure, named in the log
+        logger.warning("julia: connection unreadable (%s) org=%s -- nothing is sent", type(exc).__name__, org_id)
+        return Recusa(STATUS_AGENTS_INDISPONIVEL, type(exc).__name__)
+    if not rows:
+        return Recusa(STATUS_AGENTS_INDISPONIVEL, "sem_conexao")
+    return await recusa_para_falar_primeiro(agents, rows[0].get("agente_leads_key") or DEFAULT_AGENT_KEY)
+
+
 def ja_recusado(client: Any, org_id: UUID | str, tipo_evento: str, origem_lead_id: Any) -> bool:
     """Was THIS lead already refused (`STATUS_RECUSADOS`) by an opener of event type `tipo_evento`? A redelivery of a lead that
     arrived while Julia was off must not be greeted after she is switched back on. Looks at the org's newest events of that type
@@ -138,5 +166,5 @@ def registrar_bloqueio(
 __all__ = [
     "MODOS", "MODO_DESLIGADO", "MODO_DRENANDO", "MODO_LIGADO", "MOTIVO_MODO_DESCONHECIDO", "MOTIVO_PLATAFORMA",
     "MOTIVO_RECUSADA_ANTES", "Recusa", "STATUS_AGENTS_INDISPONIVEL", "STATUS_NAO_LIGADA", "STATUS_RECUSADOS",
-    "ja_recusado", "recusa_do_status", "recusa_para_falar_primeiro", "registrar_bloqueio",
+    "ja_recusado", "recusa_da_conexao", "recusa_do_status", "recusa_para_falar_primeiro", "registrar_bloqueio",
 ]

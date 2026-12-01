@@ -40,7 +40,7 @@ from noctusai_lib.primitives.exceptions import AppException
 
 from app.clients.agents import AgentsClient
 from app.modules.scheduling.engine import SchedulingRuleDefaults, build_engine, build_rules
-from app.services import julia_envio_gate
+from app.services import julia_envio_gate, julia_modo_service
 from app.services import julia_eventos_service as eventos
 
 logger = logging.getLogger(__name__)
@@ -483,7 +483,9 @@ async def avisar_lead(client: Any, org_id: UUID | str, visita: dict[str, Any], t
     """Send `texto` over the contato's own WAHA line. False (logged) when it could not go out --
     the state change stands, the response says the message did not leave. A lead who asked to stop (agents'
     opt-out) is not messaged either (`envio_bloqueado` event, fluxo `aviso_visita`); an unreadable consent state
-    refuses the same way."""
+    refuses the same way. MODE (owner 2026-12-01, `julia_modo_service`): a notice PUSHES a message to a lead, so only a LIGADO
+    Julia sends it -- drenando / desligado / the platform kill / an unreadable status refuse (False + an `envio_bloqueado`
+    event); the state change stands and the notice is never sent later."""
     contato = _contato(client, org_id, visita["contato_id"])
     if not contato.get("connection_id") or not contato.get("chat_id"):
         logger.warning("julia visitas: contato %s has no chat to message", visita.get("contato_id"))
@@ -491,6 +493,10 @@ async def avisar_lead(client: Any, org_id: UUID | str, visita: dict[str, Any], t
     motivo_oo = await julia_envio_gate.motivo_opt_out(agents, contato["id"])
     if motivo_oo is not None:
         julia_envio_gate.registrar_bloqueio_opt_out(client, org_id, contato["id"], "aviso_visita", motivo_oo, contato.get("connection_id"))
+        return False
+    recusa = await julia_modo_service.recusa_da_conexao(agents, client, org_id, contato["connection_id"])
+    if recusa is not None:
+        julia_modo_service.registrar_bloqueio(client, org_id, contato["id"], "aviso_visita", recusa, contato["connection_id"])
         return False
     try:
         record = store.get_connection(connection_id=UUID(str(contato["connection_id"])), org_id=UUID(str(org_id)), decrypt=True)

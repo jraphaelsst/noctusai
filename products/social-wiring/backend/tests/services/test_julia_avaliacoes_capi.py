@@ -14,7 +14,7 @@ import pytest
 from noctusai_lib.domain.jobs import FakeJobRepository
 from noctusai_lib.primitives.exceptions import AppException
 
-from app.clients.agents import FakeAgentsClient, JuliaAction, ResumoResult, TurnResult
+from app.clients.agents import AgentsTimeout, FakeAgentsClient, JuliaAction, ResumoResult, TurnResult
 from app.services import julia_acoes_service as acoes
 from app.services import julia_avaliacoes_service as av
 from app.services import julia_capi_service as capi
@@ -522,3 +522,45 @@ def test_julia_event_names_never_collide_with_the_agency_crm_stages():
     from app.services import julia_capi_service as capi
 
     assert not set(capi.EVENTO_META.values()) & capi.EVENTOS_DE_TERCEIROS
+
+
+# ── owner rule 2026-12-01: Julia's mode governs the review ask (`julia_modo_service`) ─────────────────────────
+def _agents_modo(modo_, *, plataforma=None, erro=None):
+    from app.clients.agents import AgentStatus
+
+    if erro is not None:
+        return FakeAgentsClient(status_error=erro)
+    return FakeAgentsClient(status=AgentStatus(
+        agent_key="julia", nome="Julia", ativo=True, versao_ativa=1, provider="openai", model="m", llm_configurado=True,
+        modo=modo_, desligado_plataforma=plataforma))
+
+
+class TestModoDoPedido:
+    """A review ask PUSHES a message to a lead after the conversation closed: only a LIGADO Julia sends it; a refusal is terminal."""
+
+    def test_ligado_asks(self, world):
+        config(world)
+        c = contato(world)
+        i = interacao(world, c)
+        out = Saida()
+        agents = _agents_modo("ligado")
+        assert run(av.executar_pedido(job(c, i), client=world.sw, enviar=out, agora=AGORA, agents=agents)) == "enviado"
+        assert agents.status_calls == ["julia"] and len(out.enviados) == 1
+
+    @pytest.mark.parametrize("agents,esperado", [
+        (_agents_modo("drenando"), "bloqueado:julia_nao_ligada"), (_agents_modo("desligado"), "bloqueado:julia_nao_ligada"),
+        (_agents_modo("ligado", plataforma=True), "bloqueado:julia_nao_ligada"),
+        (_agents_modo(None, erro=AgentsTimeout("down")), "bloqueado:agents_indisponivel"), (None, "bloqueado:agents_indisponivel"),
+    ])
+    def test_not_ligada_or_unreadable_asks_nobody_and_is_never_retried_later(self, world, agents, esperado):
+        config(world)
+        c = contato(world)
+        i = interacao(world, c)
+        out = Saida()
+        assert run(av.executar_pedido(job(c, i), client=world.sw, enviar=out, agora=AGORA, agents=agents)) == esperado
+        assert out.enviados == [] and world.rows(av.T_PEDIDOS) == []
+        (ev,) = [e for e in world.rows("julia_eventos") if e["tipo"] == "envio_bloqueado"]
+        assert ev["payload"]["fluxo"] == "avaliacao"
+        # a later fire of the SAME job after she is switched back on is a new fire of a stale ask: only a fresh close re-asks;
+        # the refused one left no pending row and no queued retry (the job returned a terminal outcome)
+        assert world.rows(av.T_PEDIDOS) == []

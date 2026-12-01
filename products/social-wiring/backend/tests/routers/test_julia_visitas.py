@@ -15,7 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 from noctusai_lib.testing import TEST_USER_ID, MockUser, MockUserResponse, bind_consent_module_to_mock
 
-from app.clients.agents import JuliaAction, TurnResult
+from app.clients.agents import AgentsTimeout, AgentStatus, FakeAgentsClient, JuliaAction, TurnResult
 from app.services import julia_acoes_service as acoes
 from app.services import julia_contatos_service as contatos
 from app.services import julia_visitas_service as svc
@@ -232,6 +232,12 @@ class TestPedidoVisita:
 class Scene:
     def __init__(self, tc, world, contato):
         self.tc, self.w, self.contato = tc, world, contato
+        self.agents = FakeAgentsClient()  # Julia's live status (ligado by default)
+
+    def modo(self, modo_, *, plataforma=None, erro=None):
+        self.agents = FakeAgentsClient(status_error=erro) if erro is not None else FakeAgentsClient(status=AgentStatus(
+            agent_key="julia", nome="Julia", ativo=True, versao_ativa=1, provider="openai", model="m", llm_configurado=True,
+            modo=modo_, desligado_plataforma=plataforma))
 
     def get(self, url, **kw):
         return self.tc.get(url, headers=H, **kw)
@@ -258,12 +264,15 @@ def _scene(override_settings_factory, *, role, lead=False):
         patch("noctusai_seed.database.DatabaseModule.get_admin_client", return_value=w.admin),
     ):
         from app.main import app
-        from app.routers.whatsapp_connections_router import get_waha_client_factory
+        from app.routers.whatsapp_connections_router import get_agents_client_factory, get_waha_client_factory
 
         bind_consent_module_to_mock(w.root)
         app.dependency_overrides[get_waha_client_factory] = lambda: (lambda **kw: w.waha)
         override_settings_factory(encryption_key=ENCRYPTION_KEY)
-        yield Scene(TestClient(app), w, contato)
+        cena = Scene(TestClient(app), w, contato)
+        app.dependency_overrides[get_agents_client_factory] = lambda: (lambda org_id: cena.agents)
+        yield cena
+        app.dependency_overrides.pop(get_agents_client_factory, None)
         app.dependency_overrides.pop(get_waha_client_factory, None)
 
 
@@ -376,6 +385,21 @@ class TestTransitions:
         (ag,) = s.w.rows("atendimento_agendamentos")
         assert ag["tipo"] == "visita" and ag["atendimento_id"] == s.w.atend_id and ag["id"] == d["agendamento_id"]
         assert any("Visita confirmada" in t for t in s.w.sent_texts())
+
+    @pytest.mark.parametrize("modo_,plataforma,erro", [
+        ("drenando", None, None), ("desligado", None, None), ("ligado", True, None), (None, None, AgentsTimeout("down"))])
+    def test_the_visit_notice_to_the_lead_needs_julia_ligada_and_is_never_sent_later(self, admin_lead, modo_, plataforma, erro):
+        """Owner rule 2026-12-01: a visit notice PUSHES a message to a lead -- only a LIGADO Julia sends it (fail closed); the state
+        change stands, the response says the message did not leave, and switching her back on sends nothing."""
+        s = admin_lead
+        s.modo(modo_, plataforma=plataforma, erro=erro)
+        v = s.pedir()
+        d = s.post(f"{BASE}/{v['id']}/confirmar").json()["data"]
+        assert d["status"] == "confirmada" and d["mensagem_enviada"] is False
+        assert s.w.sent_texts() == []
+        assert [e for e in s.w.rows("julia_eventos") if e["tipo"] == "envio_bloqueado" and e["payload"]["fluxo"] == "aviso_visita"]
+        s.modo("ligado")
+        assert s.w.sent_texts() == []
 
     def test_confirm_without_a_card_keeps_agendamento_null_and_says_so(self, admin):
         v = admin.pedir()

@@ -294,3 +294,94 @@ def test_the_staff_report_sender_is_gated_with_the_interno_flow_and_is_not_a_lis
     assert "julia_envio_gate.Fluxo.INTERNO" in fonte and "Fluxo.RESPOSTA" not in fonte
     arquivos = {rel for rel, _ in _arquivos()}
     assert "services/julia_relatorio_service.py" in arquivos
+
+
+# ── Julia's MODE governs every send to a contact (owner rule 2026-12-01, `julia_modo_service`) ────────────────────
+# ligado = everything; drenando = ONLY replies inside conversations already open (decided by agents on the inbound turn,
+# `controles.decidir`); desligado / platform kill = nothing to leads, owners or any external contact. Anything that STARTS or
+# PUSHES a contact must ask the mode first and refuse terminally (fail closed). Every send site found by the scan is CLASSIFIED
+# here -- a new send with no classification fails the build, so a new modality cannot slip past the mode.
+#:   modo      -- starts / pushes a contact: the guard below must ask `julia_modo_service` before it
+#:   agents    -- an agents turn (inbound reply, re-engagement / regua TURN): agents decides per thread (`controles.decidir`)
+#:   staff     -- a notice to the org's OWN team (not a lead / owner / external contact): exempt, recorded here with why
+#:   humano    -- a person types it in the UI (not the bot): exempt
+#:   transporte-- the transport implementation: every caller is classified
+CLASSE_DO_ENVIO: dict[tuple[str, str], str] = {
+    ("services/julia_avaliacoes_service.py", "enviador_padrao.enviar.enviar_um"): "modo",       # review ask (executar_pedido)
+    ("services/julia_disparos_service.py", "_enviar_um"): "modo",                              # mass dispatch + owner request
+    ("services/julia_disparos_service.py", "primeiro_contato_meta"): "modo",                   # Meta first-contact template
+    ("services/julia_portal_primeiro_contato_service.py", "iniciar.enviar_bloco"): "modo",     # portal opener
+    ("services/julia_reengajamento_service.py", "_enviar_template"): "modo",                   # regua / re-engagement TEMPLATE
+    ("services/julia_visitas_service.py", "avisar_lead"): "modo",                              # visit notice to the lead
+    ("services/julia_lead_turn_service.py", "LeadSender.send_reply"): "agents",
+    ("services/julia_lead_turn_service.py", "_deliver"): "agents",
+    ("services/julia_relatorio_service.py", "InternoSender.send_reply"): "staff",
+    ("services/julia_relatorio_service.py", "_enviar_texto"): "staff",
+    ("services/julia_videos_prontos_service.py", "enviar_no_grupo"): "staff",                  # the org's own team group
+    ("services/notification_service.py", "NotificationService._send_whatsapp_logged"): "staff",
+    ("modules/edicao_fotos/services/notifier.py", "MultiChannelBatchReadyNotifier._send_whatsapp_logged"): "staff",
+    ("services/vista_divergencias.py", "enviador_padrao.enviar"): "staff",
+    ("services/whatsapp_intake_service.py", "WhatsAppIntakeService._reply"): "staff",           # upload flow, the staff uploader
+    ("services/whatsapp_intake_service.py", "WhatsAppIntakeService._run_upload"): "staff",
+    ("services/conversation_module.py", "route_inbound"): "staff",                              # platform web chat (never WhatsApp)
+    ("routers/whatsapp_connections_router.py", "send_message"): "humano",
+    ("modules/whatsapp_chat/service.py", "enviar"): "humano",
+    ("routers/settings_router.py", "send_waha_test"): "humano",
+    ("services/julia_transporte.py", "WahaTransporte.enviar_texto"): "transporte",
+    ("services/julia_transporte.py", "CloudApiTransporte.enviar_texto"): "transporte",
+    ("services/julia_transporte.py", "CloudApiTransporte.enviar_template"): "transporte",
+}
+
+#: Where the mode is asked for the "modo" sends: `(file, function) -> calls it must contain`. The sender itself is a transport
+#: closure in several of these, so the guard sits in the function that decides to send (or the helper it calls).
+MODO_EXIGIDO: dict[tuple[str, str], frozenset[str]] = {
+    ("services/julia_modo_service.py", "recusa_da_conexao"): frozenset({"recusa_para_falar_primeiro"}),
+    ("services/julia_avaliacoes_service.py", "executar_pedido"): frozenset({"recusa_da_conexao"}),
+    ("services/julia_disparos_service.py", "_recusa_de_modo"): frozenset({"recusa_para_falar_primeiro"}),
+    ("services/julia_disparos_service.py", "disparar"): frozenset({"_recusa_de_modo"}),
+    ("services/julia_disparos_service.py", "solicitar_proprietario"): frozenset({"_recusa_de_modo"}),
+    ("services/julia_disparos_service.py", "primeiro_contato_meta"): frozenset({"recusa_para_falar_primeiro"}),
+    ("services/julia_portal_primeiro_contato_service.py", "_recusa_de_modo"): frozenset({"recusa_para_falar_primeiro"}),
+    ("services/julia_portal_primeiro_contato_service.py", "iniciar"): frozenset({"_recusa_de_modo"}),
+    ("services/julia_reengajamento_service.py", "_recusa_de_modo_do_template"): frozenset({"recusa_para_falar_primeiro"}),
+    ("services/julia_reengajamento_service.py", "executar_tentativa"): frozenset({"_recusa_de_modo_do_template"}),
+    ("services/julia_visitas_service.py", "avisar_lead"): frozenset({"recusa_da_conexao"}),
+}
+
+
+def test_every_send_site_is_classified_against_the_julia_mode():
+    """A send not in `CLASSE_DO_ENVIO` fails: a new outbound modality must be put on one side of the mode rule on purpose."""
+    sites = {(rel, q) for rel, a in _arquivos() for q, _, _ in _chamadas_de_envio(a)}
+    assert sites - set(CLASSE_DO_ENVIO) == set(), (
+        "a WhatsApp send is not classified against Julia's mode (owner rule 2026-12-01): add it to CLASSE_DO_ENVIO -- 'modo' "
+        "(starts/pushes a contact: ask julia_modo_service first and list the guard in MODO_EXIGIDO), 'agents', 'staff', 'humano'")
+    assert set(CLASSE_DO_ENVIO) - sites == set(), "stale CLASSE_DO_ENVIO entries -- remove them"
+
+
+def _chamadas_por_funcao() -> dict[tuple[str, str], set[str]]:
+    achados: dict[tuple[str, str], set[str]] = {}
+    for rel, arvore in _arquivos():
+        for fn in ast.walk(arvore):
+            if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                achados.setdefault((rel, fn.name), set()).update(
+                    n.func.attr if isinstance(n.func, ast.Attribute) else n.func.id
+                    for n in _corpo_proprio(fn)
+                    if isinstance(n, ast.Call) and isinstance(n.func, (ast.Attribute, ast.Name)))
+    return achados
+
+
+def test_every_push_to_a_contact_asks_the_julia_mode_first():
+    achados = _chamadas_por_funcao()
+    assert set(MODO_EXIGIDO) <= set(achados), f"a listed mode guard no longer exists: {sorted(set(MODO_EXIGIDO) - set(achados))}"
+    faltando = {k: sorted(v - achados[k]) for k, v in MODO_EXIGIDO.items() if v - achados[k]}
+    assert faltando == {}, f"a push to a contact lost its Julia-mode check: {faltando}"
+    # every file with a "modo" send has at least one listed guard (the guard can not silently go missing with the send)
+    arquivos_modo = {rel for (rel, _), c in CLASSE_DO_ENVIO.items() if c == "modo"}
+    assert arquivos_modo <= {rel for rel, _ in MODO_EXIGIDO}
+
+
+class TestTheModeDetector:
+    def test_a_send_site_missing_from_the_classification_is_seen(self):
+        src = "async def novo(t, tel):\n    await t.enviar_texto(tel, 'x')\n"
+        sites = {("services/novo.py", q) for q, _, _ in _chamadas_de_envio(ast.parse(src))}
+        assert sites - set(CLASSE_DO_ENVIO) == {("services/novo.py", "novo")}

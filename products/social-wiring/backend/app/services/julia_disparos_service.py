@@ -342,12 +342,22 @@ async def disparar(
 ) -> dict[str, Any]:
     """Send every pending target as the modelo's Cloud template. 409 order: transport -> status -> modelo ->
     cap. A lead target who opted out (agents' consent state) is NOT sent: its row ends `erro` with the refusal as
-    `erro` (`lead_opt_out` / `opt_out_nao_verificavel`) and an `envio_bloqueado` event. Returns the refreshed disparo with `alvos_por_status`."""
+    `erro` (`lead_opt_out` / `opt_out_nao_verificavel`) and an `envio_bloqueado` event. MODE (owner 2026-12-01,
+    `julia_modo_service`): a mass dispatch PUSHES a message to many contacts, so only a LIGADO Julia sends it; otherwise
+    (drenando / desligado / platform kill / status unreadable = fail closed) NOTHING leaves and the disparo ends TERMINALLY
+    (`erro`, every pending target `erro` = the mode) -- it is never re-sent after she is switched back on. Returns the refreshed
+    disparo with `alvos_por_status`."""
     exigir_cloud(connection)
     agora = _agora(agora)
     d = obter(db, org_id, disparo_id)
     if d["status"] not in MUTAVEIS:
         raise AppException("disparo_nao_disparavel", "Este disparo já foi enviado ou cancelado.", status_code=409)
+    recusa = await _recusa_de_modo(db, org_id, connection, agents, None, "disparo")
+    if recusa is not None:
+        for alvo in [a for a in _materializar(db, org_id, d, agora) if a["status"] == "pendente"]:
+            db.table(T_ALVOS).update({"status": "erro", "erro": recusa.status}).eq("org_id", str(org_id)).eq("id", alvo["id"]).execute()
+        db.table(T_DISPAROS).update({"status": "erro", "updated_at": agora.isoformat()}).eq("org_id", str(org_id)).eq("id", d["id"]).execute()
+        return detalhe(db, org_id, disparo_id)
     modelo = _modelo_aprovado(db, org_id, d)
     pendentes = [a for a in _materializar(db, org_id, d, agora) if a["status"] == "pendente"]
     _checar_limite(db, org_id, len(pendentes), agora)
@@ -363,6 +373,18 @@ async def disparar(
     final = "enviado" if enviados or not pendentes else "erro"
     db.table(T_DISPAROS).update({"status": final, "updated_at": _agora().isoformat()}).eq("org_id", str(org_id)).eq("id", d["id"]).execute()
     return detalhe(db, org_id, disparo_id)
+
+
+async def _recusa_de_modo(
+    db: Any, org_id: UUID | str, connection: Any, agents: Optional[AgentsClient], contato_id: Any, fluxo: str,
+) -> Optional[julia_modo_service.Recusa]:
+    """The mode leg of every outbound that STARTS a contact (mass dispatch, owner request): None = agents says `ligado`; else the
+    refusal, already logged + recorded as an `envio_bloqueado` event (no PII)."""
+    recusa = await julia_modo_service.recusa_para_falar_primeiro(
+        agents, getattr(connection, "agente_leads_key", None) or DEFAULT_AGENT_KEY)
+    if recusa is not None:
+        julia_modo_service.registrar_bloqueio(db, org_id, contato_id, fluxo, recusa, getattr(connection, "id", None))
+    return recusa
 
 
 async def _enviar_um(
@@ -403,13 +425,20 @@ async def _enviar_um(
 async def solicitar_proprietario(
     db: Any, org_id: UUID | str, proprietario: dict[str, Any], *, connection: Any, transporte: Transporte,
     modelo_id: Optional[UUID | str] = None, contexto: Optional[dict[str, str]] = None, agora: Optional[datetime] = None,
+    agents: Optional[AgentsClient] = None,
 ) -> dict[str, Any]:
     """Ask ONE owner to confirm status/price now: a single-target `atualizacao_anuncios` disparo (audit trail
-    included), sent as an approved Cloud template. Gate order: transport -> opt-out -> modelo."""
+    included), sent as an approved Cloud template. Gate order: transport -> opt-out -> mode -> modelo. MODE (owner
+    2026-12-01, `julia_modo_service`): asking an owner PUSHES a message to a third party, so only a LIGADO Julia sends it
+    (`julia_nao_ligada` / `agents_indisponivel`, 409, nothing created or sent, nothing queued for later)."""
     exigir_cloud(connection)
     agora = _agora(agora)
     if proprietario.get("opt_out"):
         raise AppException("proprietario_opt_out", "O proprietário pediu para não ser contatado.", status_code=409)
+    recusa = await _recusa_de_modo(db, org_id, connection, agents, None, "solicitar_proprietario")
+    if recusa is not None:
+        raise AppException(recusa.status, "A Julia não está ligada: nenhuma solicitação foi enviada.", status_code=409,
+                           details={"motivo": recusa.motivo})
     if modelo_id is None:
         aprovados = [m for m in db.table("julia_modelos").select("*").eq("org_id", str(org_id)).eq("status", "aprovado").eq(
             "categoria", "administrativo").limit(100).execute().data or []]

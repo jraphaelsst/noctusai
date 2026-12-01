@@ -501,6 +501,7 @@ async def solicitar_proprietario(
     store: WhatsAppConnectionStore = Depends(get_connection_store), db: Any = Depends(get_cloud_db),
     nome_agente: Optional[str] = Depends(get_nome_agente),
     fabrica: Callable[[Any], julia_transporte.Transporte] = Depends(get_transporte_factory),
+    agents_factory: Any = Depends(get_agents_client_factory),
 ) -> dict[str, Any]:
     """Ask this owner to confirm status/price now (an approved Cloud template). 409 unless Cloud."""
     org_id = await run_blocking(_admin, auth, request, "julia proprietarios")
@@ -508,9 +509,10 @@ async def solicitar_proprietario(
     conexao = await run_blocking(_conexao, store, org_id, None)
     contexto = await run_blocking(_contexto_envio, db, org_id, nome_agente)
     julia_disparos_service.exigir_cloud(conexao)
+    agents = await run_blocking(agents_factory, org_id)
     return {"data": await julia_disparos_service.solicitar_proprietario(
         db, org_id, p, connection=conexao, transporte=fabrica(conexao),
-        modelo_id=body.template_id if body else None, contexto=contexto,
+        modelo_id=body.template_id if body else None, contexto=contexto, agents=agents,
     )}
 
 
