@@ -14,8 +14,9 @@ The API cannot do this (`api.md` trap 3); the UI can, and only the UI writes his
 3. UI: Clientes → Pesquisar; search by Código (one batch at a time) with Status widened if
    inactive clients are included. Select rows (click the first td). Check the count.
 4. Toolbar arrow menu → **Repassar clientes a outro corretor** → choose the target broker.
-5. On the confirmation screen read "Corretores afetados". For a client that must stay with its
-   co-broker, set **Ignorar** for that co-broker. Note the count of negócios that change.
+5. On the confirmation screen read "Corretores afetados". To keep a co-broker linked, set
+   **Ignorar** for it (the client still moves to the target; the co-broker is not removed —
+   `ui-map.md`). Note the count of negócios that change.
 6. Confirm (per-action consent given for this exact batch). Wait for completion.
 7. **Read back by API**: for every code in the batch, `CorretorCliente` == target. Record
    mismatches (e.g. cases deliberately ignored) — do not retry blindly.
@@ -65,7 +66,15 @@ the distribution rule and writes nothing to history (cost: ~897 clients moved un
    account: inactivate → reactivate → **rename** it (e.g. into a shared support account)
    instead of deleting; the owner sets the password/invite (never the agent).
 
-## 6. Leads without a broker
+## 6. Cleaning one broker's remaining clients (2026-12-01 run)
+
+Per client, by API: open negócios (`listar_negocios(codigo_cliente=…)`, status "Em aberto") and
+imóveis owned (`listar_imoveis(filter_={"CodigoProprietario": k})` — the filter works). Clients
+with neither → Inativado (§3 runbook, per-code log for reversal); clients with imóveis or open
+negócios → Repassar (§1) to the person who will evaluate them case by case. Exclude known
+duplicates and fresh leads (leave them for normal routing). Result: 96 inactivated, 25 repassed.
+
+## 7. Leads without a broker
 
 Query clients created in the window with no broker, review, then repassar to the intake
 broker (code 107 in the 2026-11 run). Expect some codes to vanish (merged/deleted) — report

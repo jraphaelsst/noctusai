@@ -22,8 +22,14 @@ Not exhaustive: only the surfaces the operator used. Add as you learn.
 ## Repassar confirmation screen
 
 - Lists **"Corretores afetados"** (co-brokers of the selected clients) with an **"Ignorar"** toggle
-  per co-broker and the number of **negócios** that will change. **"Ignorar" leaves that client
-  with the co-broker** (the client is not moved). [observado]
+  per co-broker and the number of **negócios** that will change. [observado]
+- **"Ignorar" keeps that co-broker on the client; the client still moves to the target.** After
+  confirming, the target is added and the ignored co-broker stays linked (2026-12-01: 25 clients
+  repassed, 25/25 had the target, 11 kept their ignored co-brokers). Clicking Ignorar flips the
+  row label to "Ignorado". JS `.click()` on the toggle did not register; a real (coordinate) click
+  did. [observado]
+- The header's negócios count can be non-zero while every listed broker row says "Nenhum
+  negócio": the negócios still move with the clients (16 moved in the 2026-12-01 run). [observado]
 
 ## Client record
 
