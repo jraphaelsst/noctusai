@@ -229,7 +229,7 @@ def test_social_wirings_public_host_is_always_allowed_for_url_specs(monkeypatch)
                   armazenados={"dominios_permitidos": "imobiliaria.com.br"}, config=cfg)
     assert res.ok
     # a host the roster does not name stays refused
-    other = validar(decl, {"aviso_privacidade_url": "https://bit.ly/x"},
+    other = validar(decl, {"aviso_privacidade_url": "https://outrosite.com.br/privacidade"},
                     armazenados={"dominios_permitidos": "imobiliaria.com.br"}, config=cfg)
     assert other.violacoes[0].codigo == "spec_dominio_nao_permitido"
 
