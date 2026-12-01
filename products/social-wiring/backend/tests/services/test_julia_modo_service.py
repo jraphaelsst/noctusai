@@ -75,3 +75,40 @@ class TestJaRecusado:
                 raise RuntimeError("boom")
 
         assert modo.ja_recusado(Quebrado(), ORG, "primeiro_contato_portal", "L1") is False
+
+
+class TestRecusaDaConexao:
+    """The rule for a sender that only knows the org + the connection id (the review ask, the visit notice)."""
+
+    def _db(self, **linha):
+        db = MockSupabaseClient()
+        db.set_table_data("whatsapp_connections", [{"id": "C1", "org_id": ORG, **linha}])
+        return db
+
+    def test_reads_the_lines_own_agent_key_live(self):
+        agents = FakeAgentsClient(status=_status("ligado"))
+        assert asyncio.run(modo.recusa_da_conexao(agents, self._db(agente_leads_key="maya"), ORG, "C1")) is None
+        assert agents.status_calls == ["maya"]
+
+    def test_a_line_without_a_key_uses_the_default_agent(self):
+        agents = FakeAgentsClient(status=_status("ligado"))
+        assert asyncio.run(modo.recusa_da_conexao(agents, self._db(), ORG, "C1")) is None
+        assert agents.status_calls == ["julia"]
+
+    def test_not_ligada_is_refused(self):
+        r = asyncio.run(modo.recusa_da_conexao(FakeAgentsClient(status=_status("drenando")), self._db(), ORG, "C1"))
+        assert (r.status, r.motivo) == ("julia_nao_ligada", "drenando")
+
+    @pytest.mark.parametrize("conn", [None, "OUTRA"])
+    def test_no_or_unknown_line_fails_closed(self, conn):
+        agents = FakeAgentsClient(status=_status("ligado"))
+        r = asyncio.run(modo.recusa_da_conexao(agents, self._db(), ORG, conn))
+        assert r.status == "agents_indisponivel" and agents.status_calls == []
+
+    def test_an_unreadable_connection_fails_closed(self):
+        class Quebrado:
+            def table(self, *_):
+                raise RuntimeError("boom")
+
+        r = asyncio.run(modo.recusa_da_conexao(FakeAgentsClient(status=_status("ligado")), Quebrado(), ORG, "C1"))
+        assert r.status == "agents_indisponivel"

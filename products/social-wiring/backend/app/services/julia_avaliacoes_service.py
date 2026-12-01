@@ -29,7 +29,7 @@ from noctusai_lib.integrations.persistence.paging import iter_paged_rows
 from noctusai_lib.primitives.exceptions import AppException
 
 from app.clients.agents import AgentsClient
-from app.services import julia_acesso, julia_envio_gate
+from app.services import julia_acesso, julia_envio_gate, julia_modo_service
 from app.services import julia_contatos_service as contatos
 from app.services import julia_painel_service as painel_svc
 from app.services.julia_envio_service import telefone_do_contato
@@ -274,6 +274,14 @@ async def executar_pedido(
         )
     except julia_envio_gate.EnvioBloqueado as exc:
         return f"bloqueado:{exc.motivo}"
+    # MODE (owner 2026-12-01, `julia_modo_service`): a review ask PUSHES a message to a lead after the conversation closed, so
+    # only a LIGADO Julia sends it (drenando / desligado / platform kill / unreadable status refuse, fail closed). Terminal:
+    # the skipped ask writes nothing and the job is done -- it is never sent after she is switched back on.
+    recusa = await julia_modo_service.recusa_da_conexao(agents, client, org_id, contato.get("connection_id"))
+    if recusa is not None:
+        julia_modo_service.registrar_bloqueio(
+            client, org_id, contato_id, julia_envio_gate.Fluxo.AVALIACAO.value, recusa, contato.get("connection_id"))
+        return f"bloqueado:{recusa.status}"
     try:
         await julia_envio_gate.exigir_sem_opt_out(
             client, org_id, contato.get("connection_id"), julia_envio_gate.Fluxo.AVALIACAO, contato_id=contato_id, agents=agents,

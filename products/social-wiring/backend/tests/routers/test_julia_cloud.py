@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from noctusai_lib.integrations.whatsapp import FakeMetaCloudClient
 from noctusai_lib.testing import TEST_USER_ID, MockUser, MockUserResponse, bind_consent_module_to_mock
 
+from app.clients.agents import AgentsTimeout, AgentStatus, FakeAgentsClient
 from app.services import julia_conhecimento_service as conhecimento
 from app.services import julia_disparos_service as disparos
 from app.services import julia_envio_gate
@@ -33,6 +34,13 @@ SEM = "00000000-0000-4000-8000-0000000000ff"
 class Scene:
     def __init__(self, tc: TestClient, world: World, meta: FakeMetaCloudClient):
         self.tc, self.w, self.meta = tc, world, meta
+        self.agents = FakeAgentsClient()  # Julia's live status (ligado by default); tests switch it via `modo`
+
+    def modo(self, modo_, *, plataforma=None, erro=None):
+        """Script what agents says Julia's mode is RIGHT NOW (or that the status cannot be read)."""
+        self.agents = FakeAgentsClient(status_error=erro) if erro is not None else FakeAgentsClient(status=AgentStatus(
+            agent_key="julia", nome="Julia", ativo=True, versao_ativa=1, provider="openai", model="m", llm_configurado=True,
+            modo=modo_, desligado_plataforma=plataforma))
 
     def call(self, method, url, body=None, headers=H):
         kw = {"json": body} if body is not None else {}
@@ -89,7 +97,7 @@ def _scene(role="owner"):
         from app.main import app
         from app.routers import julia_cloud_router as r
         from app.routers.julia_conhecimento_router import get_conhecimento_client, get_nome_agente
-        from app.routers.whatsapp_connections_router import get_connection_store
+        from app.routers.whatsapp_connections_router import get_agents_client_factory, get_connection_store
         from app.services.imoveis_service import build_imoveis_service
         from app.services.whatsapp_connection_store import build_whatsapp_connection_store
 
@@ -108,7 +116,10 @@ def _scene(role="owner"):
         app.dependency_overrides[r.get_imoveis_service] = lambda: build_imoveis_service(world.admin)
         app.dependency_overrides[r.get_transporte_factory] = lambda: (
             lambda conn: tr.transporte_da_conexao(conn, waha_factory=lambda **kw: world.waha, cloud_client_factory=lambda **kw: meta))
-        yield Scene(TestClient(app), world, meta)
+        cena = Scene(TestClient(app), world, meta)
+        app.dependency_overrides[get_agents_client_factory] = lambda: (lambda org_id: cena.agents)
+        yield cena
+        app.dependency_overrides.pop(get_agents_client_factory, None)
         for dep in (r.get_cloud_db, get_conhecimento_client, get_nome_agente, get_connection_store,
                     r.get_imoveis_service, r.get_transporte_factory, get_platform_admin_check):
             app.dependency_overrides.pop(dep, None)
@@ -537,3 +548,59 @@ def test_positional_conversion_and_registry():
     assert list(modelos.CATEGORIAS) == [
         "administrativo", "campanha", "cobranca", "documentacao", "primeiro_contato", "reativacao", "visita", "outros"]
     assert proprietarios.eh_parar("PARAR") and proprietarios.eh_parar(" pare. ") and not proprietarios.eh_parar("não vou parar de pagar")
+
+
+# ── owner rule 2026-12-01: Julia's mode governs every PUSH (`julia_modo_service`) ────────────────────────────────
+MODOS_QUE_RECUSAM = [
+    ("drenando", None, None, "julia_nao_ligada"), ("desligado", None, None, "julia_nao_ligada"),
+    ("ligado", True, None, "julia_nao_ligada"), (None, None, AgentsTimeout("down"), "agents_indisponivel"),
+]
+
+
+class TestModoDosDisparos:
+    """A mass dispatch / an owner request STARTS a contact: only a LIGADO Julia sends it. Refusal is terminal and records no PII."""
+
+    def _alvos(self, admin):
+        admin.cloud()
+        admin.contatos()
+        m = admin.modelo()
+        return admin.call("post", "/disparos", {"nome": "R", "tipo": "remarketing", "segmento": "leads_3_15", "template_id": m["id"]}).json()["data"]
+
+    def test_ligado_sends_and_reads_the_status_live(self, admin):
+        d = self._alvos(admin)
+        assert admin.call("post", f"/disparos/{d['id']}/enviar").json()["data"]["status"] == "enviado"
+        assert admin.agents.status_calls and len(admin.meta.sent_templates) == 2
+
+    @pytest.mark.parametrize("modo_,plataforma,erro,status", MODOS_QUE_RECUSAM)
+    def test_a_mass_dispatch_is_refused_terminally_when_julia_is_not_ligada(self, admin, modo_, plataforma, erro, status):
+        d = self._alvos(admin)
+        admin.modo(modo_, plataforma=plataforma, erro=erro)
+        data = admin.call("post", f"/disparos/{d['id']}/enviar").json()["data"]
+        assert data["status"] == "erro" and set(data["alvos_por_status"]) == {"erro"}
+        assert admin.meta.sent_templates == [] and admin.w.waha.sent_messages == []
+        assert {a["erro"] for a in admin.call("get", f"/disparos/{d['id']}/alvos").json()["data"]} == {status}
+        (ev,) = [e for e in admin.w.sw.table("julia_eventos").select("*").execute().data if e["tipo"] == "envio_bloqueado"]
+        assert ev["payload"]["fluxo"] == "disparo" and ev["payload"]["motivo"].startswith(status)
+        # NOT retroactive: switching her back on does not send what was refused
+        admin.modo("ligado")
+        assert admin.call("post", f"/disparos/{d['id']}/enviar").json()["error"]["code"] == "disparo_nao_disparavel"
+        assert admin.meta.sent_templates == []
+
+    @pytest.mark.parametrize("modo_,plataforma,erro,status", MODOS_QUE_RECUSAM)
+    def test_asking_an_owner_is_refused_when_julia_is_not_ligada(self, admin, modo_, plataforma, erro, status):
+        admin.cloud()
+        admin.modelo(categoria="administrativo", conteudo="Olá {{nome_pessoa}}")
+        p = TestProprietarios()._dono(admin)
+        admin.modo(modo_, plataforma=plataforma, erro=erro)
+        r = admin.call("post", f"/proprietarios/{p['id']}/solicitar")
+        assert r.status_code == 409 and r.json()["error"]["code"] == status
+        assert admin.meta.sent_templates == [] and admin.call("get", "/disparos").json()["data"] == []
+        admin.modo("ligado")  # nothing was queued: switching on sends nothing by itself
+        assert admin.meta.sent_templates == []
+        assert admin.call("post", f"/proprietarios/{p['id']}/solicitar").status_code == 200
+
+    def test_no_agents_client_fails_closed(self, admin):
+        d = self._alvos(admin)
+        admin.agents = None
+        data = admin.call("post", f"/disparos/{d['id']}/enviar").json()["data"]
+        assert data["status"] == "erro" and admin.meta.sent_templates == []
