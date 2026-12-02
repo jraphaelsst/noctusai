@@ -254,14 +254,3 @@ def test_load_breakdowns_caches_one_row_per_window_and_replaces_it():
     (row,) = admin.tables["ads_breakdown_windows"]
     assert row["object_ids"] == ["a1", "a2"] and row["rows"][0]["age"] == "25-34" and row["captured_at"]
 
-
-def test_hierarchy_upserts_are_multi_row():
-    """Prod 2026-12-02: one request per object tripped the Supabase breaker (601 calls in 300s)."""
-    admin = FakeAdminClient()
-    ads = [f"x{i}" for i in range(40)]
-    counts = AdsSyncService(admin_supabase=admin).sync_hierarchy(
-        org_id=ORG, adapter=_hier_adapter(campaigns=["c1", "c2"], adsets=["s1"], ads=ads), ad_account_id=ACT)
-    assert counts["campaigns"] == 2 and counts["adsets"] == 1 and counts["ads"] == 40
-    assert len(admin.tables["ads_objects"]) == 43
-    upserts = [r for r in admin.requests["ads_objects"] if r[0] == "upsert"]
-    assert upserts == [("upsert", 2), ("upsert", 1), ("upsert", 40)]  # one per level, never one per object

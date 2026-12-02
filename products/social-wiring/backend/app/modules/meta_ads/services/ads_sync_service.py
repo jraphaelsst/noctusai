@@ -223,10 +223,11 @@ class AdsSyncService:
         counts = {"campaigns": 0, "adsets": 0, "ads": 0}
 
         campaigns = adapter.list_ad_campaigns(ad_account_id)
-        self._upsert_objects(
-            [self._campaign_row(camp, org_id=org_id, act_id=acct, synced_at=now_iso) for camp in campaigns]
-        )
-        counts["campaigns"] = len(campaigns)
+        for camp in campaigns:
+            self._upsert_object(
+                self._campaign_row(camp, org_id=org_id, act_id=acct, synced_at=now_iso)
+            )
+            counts["campaigns"] += 1
         if len(campaigns) < self.LIST_PAGE_CEILING:
             # A listing at the page ceiling may be truncated: marking from it
             # would flag live campaigns as missing.
@@ -242,11 +243,14 @@ class AdsSyncService:
             per_parent=lambda cid: adapter.list_ad_sets(ad_account_id, campaign_id=cid),
             ad_account_id=ad_account_id,
         )
-        self._upsert_objects([
-            self._adset_row(aset, org_id=org_id, act_id=acct, parent_id=aset.campaign_id, synced_at=now_iso)
-            for aset in adsets
-        ])
-        counts["adsets"] = len(adsets)
+        for aset in adsets:
+            self._upsert_object(
+                self._adset_row(
+                    aset, org_id=org_id, act_id=acct,
+                    parent_id=aset.campaign_id, synced_at=now_iso,
+                )
+            )
+            counts["adsets"] += 1
         counts["adsets_missing"] = self._mark_missing(
             org_id=org_id, act_id=acct, level="adset",
             seen={a.id for a in adsets}, now_iso=now_iso,
@@ -259,11 +263,14 @@ class AdsSyncService:
             per_parent=lambda sid: adapter.list_ads(ad_account_id, adset_id=sid),
             ad_account_id=ad_account_id,
         )
-        self._upsert_objects([
-            self._ad_row(ad, org_id=org_id, act_id=acct, parent_id=ad.adset_id, synced_at=now_iso)
-            for ad in ads
-        ])
-        counts["ads"] = len(ads)
+        for ad in ads:
+            self._upsert_object(
+                self._ad_row(
+                    ad, org_id=org_id, act_id=acct,
+                    parent_id=ad.adset_id, synced_at=now_iso,
+                )
+            )
+            counts["ads"] += 1
         counts["ads_missing"] = self._mark_missing(
             org_id=org_id, act_id=acct, level="ad",
             seen={a.id for a in ads}, now_iso=now_iso,
@@ -891,13 +898,13 @@ class AdsSyncService:
             "raw": asdict(ad),
         }
 
-    def _upsert_objects(self, rows: list[dict[str, Any]]) -> None:
-        """Multi-row: prod 2026-12-02 the per-object upsert (~650 ads + their sets and
-        campaigns, one request each) tripped the Supabase breaker's 600-calls-in-300s
-        alert on every daily run. Deduped by object id (last wins): one multi-row
-        ``ON CONFLICT DO UPDATE`` may not touch the same row twice."""
-        unique = list({r["object_id"]: r for r in rows}.values())
-        self._upsert_batched("ads_objects", unique, on_conflict="org_id,object_id")
+    def _upsert_object(self, row: dict[str, Any]) -> None:
+        (
+            self._sw
+            .table("ads_objects")
+            .upsert(row, on_conflict="org_id,object_id")
+            .execute()
+        )
 
 
 #: Days per ad-filtered daily call of a report's on-demand load: the call carries only
