@@ -50,14 +50,23 @@ function renderCard(seed?: VideosProntosConfig) {
   return qc;
 }
 
+// what GET /config answers (the "server" state); a successful PUT moves it, like the real API
+let configNoServidor: VideosProntosConfig | undefined;
+
 const sw = () => screen.getByRole("switch") as HTMLButtonElement;
 const cached = (qc: QueryClient) => qc.getQueryData(juliaVideosProntosKeys.config()) as VideosProntosConfig;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  configNoServidor = undefined;
   h.admin = true;
-  // the latest-submission read (`/ultima`): nothing yet unless a test says otherwise
-  api.get.mockResolvedValue({ data: null });
+  // the latest-submission read (`/ultima`): nothing yet unless a test says otherwise. Routed BY URL: the save's
+  // settle re-reads `/config`, and a blanket `null` there would wipe the config the test just saved.
+  api.get.mockImplementation(async (url: string) => {
+    if (url.endsWith("/ultima")) return { data: null };
+    if (url.endsWith("/config")) return { data: configNoServidor ?? base() };
+    throw new Error(`unexpected GET ${url}`);
+  });
 });
 afterEach(cleanup);
 
@@ -79,7 +88,7 @@ describe("VideosProntosCard", () => {
   });
 
   it("turning it on saves the group + privacy and writes the server answer into the cache", async () => {
-    api.put.mockResolvedValue({ data: salvo(true) });
+    api.put.mockImplementation(async () => ((configNoServidor = salvo(true)), { data: salvo(true) }));
     const qc = renderCard(base());
     fireEvent.change(screen.getByTestId("vp-privacidade"), { target: { value: "unlisted" } });
     expect(api.put).not.toHaveBeenCalled(); // not configured yet: the choice waits for the switch
@@ -94,7 +103,9 @@ describe("VideosProntosCard", () => {
   });
 
   it("configured: changing the group saves at once", async () => {
-    api.put.mockResolvedValue({ data: { ...salvo(true), config: { ...salvo(true).config!, chat_id: OUTRO } } });
+    const novo = { ...salvo(true), config: { ...salvo(true).config!, chat_id: OUTRO } };
+    api.put.mockImplementation(async () => ((configNoServidor = novo), { data: novo }));
+    configNoServidor = salvo(true);
     const qc = renderCard(salvo(true));
     fireEvent.change(screen.getByTestId("vp-grupo"), { target: { value: `c1|${OUTRO}` } });
     await waitFor(() =>
@@ -107,6 +118,7 @@ describe("VideosProntosCard", () => {
 
   it("a refusal is shown under the card, toasted, and the cache rolls back", async () => {
     api.put.mockRejectedValue(new Error("A configuração dos Vídeos Prontos restrito a administradores."));
+    configNoServidor = salvo(true);
     const qc = renderCard(salvo(true));
     fireEvent.click(sw());
     expect(await screen.findByTestId("vp-erro")).toBeTruthy();
