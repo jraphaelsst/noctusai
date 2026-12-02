@@ -1732,9 +1732,15 @@ def create_property_run(
             actor_id=actor_id, actor_kind=actor_kind, event_id=body.client_event_id,
         )
     except ReportRunError as exc:
-        status_code = (status.HTTP_409_CONFLICT if exc.code == "idempotency_conflict"
-                       else status.HTTP_500_INTERNAL_SERVER_ERROR)
-        raise HTTPException(status_code=status_code, detail=f"report run not stored ({exc.code})") from exc
+        if exc.code == "idempotency_conflict":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="report run not stored: client_event_id already used for a different run",
+            ) from exc
+        logger.exception("report run not stored (org=%s code=%s reason=%s)", org_id, code, exc.code)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="report run not stored",
+        ) from exc
     return ReportRunOut(**run, replayed=replayed)
 
 
