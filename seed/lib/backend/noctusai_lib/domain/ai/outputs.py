@@ -64,6 +64,9 @@ class AIOutput:
     model_version: Optional[str] = None
     prompt_version: Optional[str] = None
     metadata: dict[str, Any] = field(default_factory=dict)
+    # The owning org. ``None`` = let the table's column default resolve it from the caller's JWT (a user request);
+    # a service-role writer (a worker, a webhook) has no org claim and MUST pass it, or the NOT NULL column refuses the row.
+    org_id: Optional[str] = None
     id: Optional[str] = None  # set by DB on insert
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
@@ -91,6 +94,10 @@ class AIOutput:
         d = asdict(self)
         for k in ("id", "created_at", "updated_at"):
             d.pop(k, None)
+        if d.get("org_id") is None:
+            d.pop("org_id", None)  # the column default (the JWT's org) decides
+        else:
+            d["org_id"] = str(d["org_id"])
         return d
 
 
@@ -152,6 +159,7 @@ def safe_persist_indicator(
     ref_id: str,
     out: dict,
     logger: Optional[logging.Logger] = None,
+    org_id: Optional[str] = None,
 ) -> dict:
     """Build an `AIOutput` from an AI-service dict + persist it; on failure,
     return the would-have-inserted payload with ``id=None`` and a
@@ -176,6 +184,9 @@ def safe_persist_indicator(
             downstream merging without affecting persistence.
         logger: optional logger; on persist failure a `WARNING` is emitted.
             Pass the product's module logger to keep the warning scoped.
+        org_id: the owning org. Required for a service-role writer (no JWT org
+            claim, so the column default resolves to NULL); omit it on a user
+            request and the column default fills it.
 
     Returns:
         On success — the persisted row dict (with ``id`` + DB-set timestamps).
@@ -198,6 +209,7 @@ def safe_persist_indicator(
         confidence=out.get("confidence"),
         model_version=out.get("model_version"),
         prompt_version=out.get("prompt_version"),
+        org_id=org_id,
     )
     try:
         return persist_output(db, schema=schema, output=output)

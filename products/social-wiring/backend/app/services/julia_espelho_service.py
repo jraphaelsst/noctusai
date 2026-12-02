@@ -88,8 +88,11 @@ def aplicar_valores(client: Any, org_id: UUID | str, contato: dict[str, Any], va
     return patch
 
 
-def registrar_estagio(client: Any, contato_id: UUID | str, resumo: Optional[QualificacaoResumo]) -> bool:
-    """`ai_outputs` row for a CHANGED computed stage/score. True = a row was written."""
+def registrar_estagio(
+    client: Any, contato_id: UUID | str, resumo: Optional[QualificacaoResumo], *, org_id: UUID | str,
+) -> bool:
+    """`ai_outputs` row for a CHANGED computed stage/score. True = a row was written. `org_id` is explicit: this runs on
+    the service-role client (the Julia worker), which carries no org claim for the column default to read."""
     if resumo is None or not resumo.estagio:
         return False
     try:
@@ -102,7 +105,7 @@ def registrar_estagio(client: Any, contato_id: UUID | str, resumo: Optional[Qual
                 "kind": "score", "label": resumo.estagio, "score": resumo.score, "chip": resumo.estagio[:20],
                 "prompt_version": resumo.versao,
             },
-            logger=logger,
+            logger=logger, org_id=str(org_id),
         )
         return out.get("id") is not None
     except Exception as exc:
@@ -145,7 +148,7 @@ async def espelhar_apos_turno(
                                                 estagios=estado.estagios)
         if valores is not None:
             aplicar_valores(client, org_id, contato, valores, interacao)
-        registrar_estagio(client, contato["id"], resumo)
+        registrar_estagio(client, contato["id"], resumo, org_id=org_id)
     except Exception as exc:
         logger.error("julia: qualification mirror failed contato=%s (the reply IS out) (%s)", contato.get("id"), type(exc).__name__)
     return resumo
