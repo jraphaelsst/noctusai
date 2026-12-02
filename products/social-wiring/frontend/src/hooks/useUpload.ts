@@ -7,10 +7,12 @@
  * token pulled from supabase.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { api, supabase } from "@noctusai/seed/infra";
-import { toast } from "sonner";
+import { jobPolling } from "@noctusai/lib";
 
 import { apiUrl } from "@/lib/apiBase";
+import { isUploadActive, type UploadStage } from "@/lib/uploadProgress";
 
 // ─── Types (mirror backend schemas) ────────────────────────────────────
 export type PrivacyStatus = "public" | "unlisted" | "private";
@@ -41,15 +43,27 @@ export interface UploadJob {
   title: string;
   file_name: string;
   file_size_bytes?: number | null;
-  source_type: "browser" | "gdrive";
+  /** gdrive_folder_file = a Drive-folder child (staged; re-downloaded by its Drive id when the copy is gone) */
+  source_type: "browser" | "gdrive" | "gdrive_folder_file";
   source_url?: string | null;
   youtube_video_id?: string | null;
   error_message?: string | null;
   privacy_status: PrivacyStatus;
   notify_recipient_count: number;
   product_code?: string | null;
+  target_format?: "youtube" | "shorts" | "unknown" | null;
+  batch_id?: string | null;
   created_at: string;
   updated_at: string;
+  // progress (migration 383)
+  stage?: UploadStage;
+  stage_bytes_done?: number | null;
+  stage_bytes_total?: number | null;
+  throughput_bps?: number | null;
+  eta_seconds?: number | null;
+  queue_position?: number | null;
+  progress_at?: string | null;
+  stage_started_at?: string | null;
 }
 
 interface UploadJobCreated {
@@ -216,28 +230,24 @@ export function useUploadStatus(jobId: string | null, intervalMs = 2000) {
 }
 
 // ─── History ───────────────────────────────────────────────────────────
+export const uploadKeys = {
+  all: ["sw", "videos", "upload"] as const,
+  history: (limit: number) => [...uploadKeys.all, "history", limit] as const,
+};
+
+/** Polls only while some listed upload is still in flight (the bars move); idle otherwise. */
+export const HISTORY_POLL_MS = 4000;
+
+export function historyHasActive(data: UploadJob[] | undefined): boolean {
+  return !!data && data.some(isUploadActive);
+}
+
 export function useUploadHistory(limit = 25) {
-  const [data, setData] = useState<UploadJob[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    try {
-      const list = await api.get<UploadJob[]>(
-        `/api/videos/upload/history?limit=${limit}`,
-      );
-      setData(list);
-    } catch (err: any) {
-      console.error("upload history load failed", err);
-      toast.error(err?.message ?? "Falha ao carregar historico");
-    } finally {
-      setLoading(false);
-    }
-  }, [limit]);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  return { data, loading, refresh };
+  return useQuery({
+    queryKey: uploadKeys.history(limit),
+    queryFn: () => api.get<UploadJob[]>(`/api/videos/upload/history?limit=${limit}`),
+    // poll-budget: 4s while >=1 listed upload is active (seed jobPolling: 15s after 2 min, stops + says so at
+    // 30 min; hidden tab pauses); 1 call/tick; idle=0
+    ...jobPolling(historyHasActive, HISTORY_POLL_MS),
+  });
 }

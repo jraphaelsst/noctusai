@@ -93,6 +93,7 @@ MOTIVO_CATALOGO_INDISPONIVEL = "catalogo_indisponivel"
 MOTIVO_YOUTUBE_INDISPONIVEL = "youtube_indisponivel"
 MOTIVO_UPLOAD_FALHOU = "upload_falhou"
 MOTIVO_ERRO_INTERNO = "erro_interno"
+MOTIVO_UPLOAD_INTERROMPIDO = "upload_interrompido"
 ERROS: dict[str, str] = {
     MOTIVO_FALTOU_CODIGO: "faltou o código do imóvel",
     MOTIVO_FALTOU_LINK: "faltou o link da pasta do Drive",
@@ -104,7 +105,17 @@ ERROS: dict[str, str] = {
     MOTIVO_YOUTUBE_INDISPONIVEL: "o YouTube da organização não está conectado/configurado",
     MOTIVO_UPLOAD_FALHOU: "o envio ao YouTube falhou",
     MOTIVO_ERRO_INTERNO: "erro interno ao processar",
+    MOTIVO_UPLOAD_INTERROMPIDO: "o envio foi interrompido por um reinício do servidor",
 }
+
+#: `upload_jobs.status` values a child never leaves on its own.
+TERMINAIS_UPLOAD: frozenset[str] = PUBLISHED_STATUSES | {"failed"}
+#: A submission `processando` with NO batch yet (the folder fan-out) is judged interrupted after this quiet period.
+PARADA_SEM_LOTE_S = 30 * 60
+#: The columns of a batch's `upload_jobs` rows (the aggregate + the per-video progress of `ultima`).
+COLUNAS_LOTE = ("id,status,youtube_video_id,target_format,file_name,title,created_at,error_message,stage,"
+                "progress_percent,eta_seconds,queue_position,progress_at,stage_started_at,throughput_bps,"
+                "stage_bytes_done,stage_bytes_total,worker_instance")
 
 #: `upload_jobs.status` values that mean the video is on YouTube (the YouTube module's own set).
 PUBLICADOS: frozenset[str] = PUBLISHED_STATUSES
@@ -170,6 +181,7 @@ class SubmissoesRepo(Protocol):
                      ator_id: Optional[str] = None) -> bool: ...
     def jobs_do_lote(self, batch_id: Any) -> list[dict]: ...
     def listar(self, org_id: Any, limite: int) -> list[dict]: ...
+    def processando(self) -> list[dict]: ...
 
 
 class UploadPort(Protocol):
@@ -179,6 +191,7 @@ class UploadPort(Protocol):
                                   drive_folder_url: str, skip_published_for_product: bool = False) -> Any: ...
     def run_upload_job(self, *, job_id: UUID) -> None: ...
     def retry_failed_job(self, *, job_id: UUID, org_id: UUID) -> dict: ...
+    def fail_interrupted_job(self, *, job_id: UUID) -> bool: ...
 
 
 class ImovelVideoPort(Protocol):
@@ -265,6 +278,7 @@ class JuliaVideosProntosService:
         wait_seconds: float,
         retry_delay_seconds: float,
         agora: Callable[[], datetime] = _agora,
+        job_vivo: Optional[Callable[[dict], bool]] = None,
     ) -> None:
         self.repo = repo
         self.jobs = jobs
@@ -278,6 +292,8 @@ class JuliaVideosProntosService:
         self.wait_seconds = float(wait_seconds)
         self.retry_delay_seconds = float(retry_delay_seconds)
         self._agora = agora
+        # Is this in-flight `upload_jobs` row still owned by a live process? (default: its instance key in Redis)
+        self._job_vivo = job_vivo or _job_vivo_padrao
 
     # ── pairing ────────────────────────────────────────────────────────────
     async def receber(self, *, org_id: Any, connection_id: Any, chat_id: str, remetente: str,
@@ -374,6 +390,9 @@ class JuliaVideosProntosService:
     async def processar(self, submissao_id: Any, versao: int) -> str:
         """The debounced job. Only the CURRENT version of a still-waiting slot runs; anything else is a no-op."""
         row = self.repo.obter(submissao_id)
+        if row is not None and row.get("status") == PROCESSANDO and int(row.get("versao") or 0) == int(versao):
+            # This job claimed the slot and its process died (the worker re-delivered it): never orphan it.
+            return await self.recuperar_interrompida(row)
         if row is None or row.get("status") != AGUARDANDO or int(row.get("versao") or 0) != int(versao):
             return "obsoleto"
         claimed = await self._reivindicar(row)
@@ -385,8 +404,10 @@ class JuliaVideosProntosService:
         """`JOB_EXECUTAR`: the upload of a slot already claimed by `_fechar`. Runs once: a batch already queued is
         never fanned out again."""
         row = self.repo.obter(submissao_id)
-        if row is None or row.get("status") != PROCESSANDO or row.get("batch_id") or int(row.get("tentativas_retry") or 0):
+        if row is None or row.get("status") != PROCESSANDO:
             return "obsoleto"
+        if row.get("batch_id") or int(row.get("tentativas_retry") or 0):
+            return await self.recuperar_interrompida(row)  # a re-delivery: its first run already fanned out
         return await self._executar(row, tentativa=0)
 
     async def _reivindicar(self, row: dict) -> "dict | str":
@@ -545,7 +566,8 @@ class JuliaVideosProntosService:
 
     async def _finalizar(self, row: dict, para: str, *, motivo: Optional[str], tentativa: int,
                          resultado: Optional[Resultado] = None, detalhe: Optional[str] = None,
-                         ignorados: Optional[list] = None, substituidos: Optional[list] = None) -> str:
+                         ignorados: Optional[list] = None, substituidos: Optional[list] = None,
+                         evento: Optional[str] = None) -> str:
         dados = {"motivo": motivo, "tentativa": tentativa}
         if ignorados:
             dados["ignorados"] = len(ignorados)
@@ -554,7 +576,8 @@ class JuliaVideosProntosService:
             dados["substituicao_recusada"] = sum(1 for s in substituidos if s.result == RESULTADO_RECUSADO)
             dados["mantidos_compartilhados"] = sum(1 for s in substituidos if s.result == RESULTADO_COMPARTILHADO)
             dados["substituicao_nao_verificada"] = sum(1 for s in substituidos if s.result == RESULTADO_NAO_VERIFICADO)
-        if not self.repo.transicionar(row["org_id"], row["id"], de=PROCESSANDO, para=para, evento=para, dados=dados):
+        if not self.repo.transicionar(row["org_id"], row["id"], de=PROCESSANDO, para=para, evento=evento or para,
+                                      dados=dados):
             logger.error("videos prontos: could not close submissao=%s as %s (state moved)", row["id"], para)
             return "obsoleto"
         return await self._encerrar({**row, "status": para}, para, motivo=motivo, tentativa=tentativa,
@@ -586,6 +609,59 @@ class JuliaVideosProntosService:
             await self.agendar_retry(row, tentativa=1, atraso_s=self.retry_delay_seconds)
         return para
 
+    # ── recovery (a process died mid-upload) ───────────────────────────────
+    async def recuperar_interrompida(self, row: dict) -> str:
+        """Close a submission its process left ``processando``. A child still owned by a live process means the
+        run is alive: nothing is touched (``em_andamento``). Else the dead children are failed ("interrompido por
+        reinício"), and the submission closes from the rows -- every child published -> the normal close; else
+        ``parcial``/``falhou`` with event ``upload_interrompido`` and the automatic retry armed (the retry only
+        re-sends failed children: a published video is never uploaded again)."""
+        row = self.repo.obter(row["id"]) or row
+        if row.get("status") != PROCESSANDO:
+            return "obsoleto"
+        lote = row.get("batch_id")
+        filhos = self.repo.jobs_do_lote(lote) if lote else []
+        if any(j.get("status") not in TERMINAIS_UPLOAD and self._job_vivo(j) for j in filhos):
+            return "em_andamento"
+        if not lote and not self._parada(row):
+            return "em_andamento"  # the fan-out may still be listing the folder
+        mortos = [j for j in filhos if j.get("status") not in TERMINAIS_UPLOAD]
+        if mortos:
+            upload = self._upload_factory()
+            for j in mortos:
+                await asyncio.to_thread(upload.fail_interrupted_job, job_id=UUID(str(j["id"])))
+        tentativa = int(row.get("tentativas_retry") or 0)
+        resultado = agregar(self.repo.jobs_do_lote(lote)) if lote else None
+        if resultado is not None and resultado.status == CONCLUIDO:
+            return await self._concluir(row, tentativa=tentativa)
+        para = PARCIAL if resultado is not None and resultado.publicados else FALHOU
+        logger.warning("videos prontos: submissao=%s interrupted by a restart -> %s (%d child(ren) failed)",
+                       row["id"], para, len(mortos))
+        return await self._finalizar(row, para, motivo=MOTIVO_UPLOAD_INTERROMPIDO, tentativa=tentativa,
+                                     resultado=resultado, evento=MOTIVO_UPLOAD_INTERROMPIDO)
+
+    def _parada(self, row: dict) -> bool:
+        raw = row.get("updated_at")
+        if not raw:
+            return True  # the real table has it NOT NULL; a row without it cannot show life
+        try:
+            quando = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+        except ValueError:
+            logger.error("videos prontos: unreadable updated_at %r on submissao=%s", raw, row.get("id"))
+            return False
+        return (self._agora() - quando).total_seconds() >= PARADA_SEM_LOTE_S
+
+    # ── the Upload card: the latest submission + its per-video progress ────
+    def ultima(self, org_id: Any) -> Optional[dict]:
+        rows = self.repo.listar(org_id, 1)
+        if not rows:
+            return None
+        row = rows[0]
+        videos = self.repo.jobs_do_lote(row["batch_id"]) if row.get("batch_id") else []
+        for v in videos:
+            v.pop("worker_instance", None)
+        return {"submissao": row, "videos": videos}
+
     # ── retry ──────────────────────────────────────────────────────────────
     async def agendar_retry(self, row: dict, *, tentativa: int, atraso_s: float, ator_id: Optional[str] = None) -> Any:
         return await self.jobs.enqueue(
@@ -597,6 +673,9 @@ class JuliaVideosProntosService:
 
     async def retry(self, submissao_id: Any, tentativa: int, ator_id: Optional[str] = None) -> str:
         row = self.repo.obter(submissao_id)
+        if (row is not None and row.get("status") == PROCESSANDO
+                and int(row.get("tentativas_retry") or 0) == int(tentativa)):
+            return await self.recuperar_interrompida(row)  # this retry's own run died with its process
         if (row is None or row.get("status") not in RETENTAVEIS
                 or int(row.get("tentativas_retry") or 0) >= int(tentativa)):
             return "obsoleto"
@@ -822,8 +901,13 @@ class SupabaseSubmissoesRepo:
         return False
 
     def jobs_do_lote(self, batch_id: Any) -> list[dict]:
-        res = (self.db.table(T_UPLOAD_JOBS).select("id,status,youtube_video_id,target_format,file_name,created_at")
+        res = (self.db.table(T_UPLOAD_JOBS).select(COLUNAS_LOTE)
                .eq("batch_id", str(batch_id)).order("created_at").execute())
+        return list(res.data or [])
+
+    def processando(self) -> list[dict]:
+        """Every submission still `processando` (all orgs: the service-role recovery sweep)."""
+        res = self.db.table(T_SUBMISSOES).select("*").eq("status", PROCESSANDO).limit(200).execute()
         return list(res.data or [])
 
     def listar(self, org_id: Any, limite: int) -> list[dict]:
@@ -931,6 +1015,27 @@ def _emitir_padrao(org_id: Any, tipo: str, payload: dict) -> Any:
     from app.services import julia_eventos_service
 
     return julia_eventos_service.emitir(_scoped(), org_id, tipo, None, payload)
+
+
+_redis_vivo: Any = None
+
+
+def _job_vivo_padrao(job: dict) -> bool:
+    """Production liveness of an in-flight child: its owning process still beats in Redis."""
+    global _redis_vivo
+    from app.modules.youtube.services.upload_recovery import job_in_flight_alive
+
+    if _redis_vivo is None:
+        try:
+            from noctusai_lib.integrations.redis import make_redis_client
+
+            from app.config import settings
+
+            _redis_vivo = make_redis_client(settings.redis_url, decode_responses=True)
+        except Exception as exc:
+            logger.error("videos prontos: Redis unavailable (%s) -- child judged alive", type(exc).__name__)
+            return True
+    return job_in_flight_alive(_redis_vivo, job)
 
 
 def _jobs_padrao() -> JobsPort:

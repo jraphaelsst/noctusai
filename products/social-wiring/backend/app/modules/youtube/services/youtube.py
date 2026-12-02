@@ -20,7 +20,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Callable
 from uuid import UUID
 
 from google.auth.transport.requests import Request
@@ -626,9 +626,11 @@ class YouTubeService:
         tags: list[str],
         privacy_status: str = "private",
         category_id: str = "22",  # People & Blogs
+        on_progress: Callable[[int, int], None] | None = None,
     ) -> str:
         """Resumable upload via ``videos.insert``. Returns the YouTube
-        video ID on success.
+        video ID on success. ``on_progress(bytes_sent, bytes_total)`` is
+        forwarded to the seed client (per chunk; the Upload page's bar).
 
         Quota cost: 1600 units (the heaviest call in the API; corrected
         from prior docstring's "100").
@@ -667,6 +669,7 @@ class YouTubeService:
                     tags=tags or None,
                     privacy_status=privacy_status,  # type: ignore[arg-type]
                     category_id=category_id,
+                    on_progress=on_progress,
                 )
             )
         except HttpError as exc:

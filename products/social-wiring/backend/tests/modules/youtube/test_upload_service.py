@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from unittest.mock import MagicMock
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -63,6 +63,9 @@ class _MockSupabase:
         return self
 
     def eq(self, *_a, **_k):
+        return self
+
+    def in_(self, *_a, **_k):
         return self
 
     def execute(self):
@@ -884,3 +887,160 @@ class TestNotificationHook:
         assert "published" in statuses
         assert "notified" not in statuses
         assert "failed" not in statuses
+
+
+# ─── queue recovery + progress (2026-12-01 incident: an upload waited forever behind a dead head) ──────────────
+class TestQueueAndProgress:
+    """The service over the real `UploadQueue` (fake Redis + its clock) and the seed FakeTransitionLog."""
+
+    def _svc(self, upload_dir, yt_mock, rows, *, max_wait=4 * 3600):
+        from noctusai_lib.domain.transition_log import make_transition_log
+
+        from app.modules.youtube.services import upload_progress as prog
+        from tests.modules.youtube.test_upload_queue import Clock, FakeRedis
+
+        clock = Clock()
+        redis = FakeRedis(clock)
+        log = make_transition_log("fake", cfg=prog.transition_log_config())
+        for r in rows:
+            log.put_state_row(r["org_id"], {"id": r["id"], "stage": r.get("stage") or prog.NA_FILA})
+        admin = _MockSupabase(select_response=rows)
+        svc = UploadService(
+            user_supabase=_MockSupabase(), admin_supabase=admin, upload_dir=upload_dir, youtube_service=yt_mock,
+            redis_client=redis, stage_log=log, queue_sleep=clock.advance, max_queue_wait_seconds=max_wait,
+        )
+        return svc, admin, redis, clock, log
+
+    def _job(self, upload_dir, **extra):
+        job_id = uuid4()
+        (upload_dir / f"{job_id}__video.mp4").write_bytes(b"\x00" * 1024)
+        return {"id": str(job_id), "org_id": str(uuid4()), "title": "V", "description": "", "tags": [],
+                "privacy_status": "private", "category_id": "22", "source_type": "browser", "source_url": None,
+                "file_name": "video.mp4", "status": "queued", **extra}
+
+    def test_a_dead_head_with_no_row_is_dropped_and_the_job_runs(self, upload_dir, yt_mock):
+        from app.modules.youtube.services.upload_queue import UploadQueue
+
+        job = self._job(upload_dir)
+        svc, admin, redis, clock, _log = self._svc(upload_dir, yt_mock, [job])
+        UploadQueue(redis, clock=clock).enqueue("ghost-of-july")  # leased, but no live upload_jobs row
+        svc.run_upload_job(job_id=UUID(job["id"]))
+        yt_mock.upload_video.assert_called_once()
+        assert UploadQueue(redis, clock=clock).job_ids() == []  # ghost pruned, own entry released
+
+    def test_the_wait_is_bounded_and_fails_the_job_honestly(self, upload_dir, yt_mock):
+        from app.modules.youtube.services.upload_queue import UploadQueue
+
+        job = self._job(upload_dir)
+        head = self._job(upload_dir, status="uploading")
+        svc, admin, redis, clock, log = self._svc(upload_dir, yt_mock, [job, head], max_wait=0)
+        UploadQueue(redis, clock=clock).enqueue(head["id"])
+        svc.run_upload_job(job_id=UUID(job["id"]))
+        yt_mock.upload_video.assert_not_called()
+        failed = [p for p in admin.updated_payloads if p.get("status") == "failed"]
+        assert failed and "fila" in failed[-1]["error_message"]
+        assert log.state_row(job["org_id"], job["id"])["stage"] == "falhou"
+        assert UploadQueue(redis, clock=clock).position(job["id"]) == 0
+
+    def test_stages_are_recorded_and_byte_progress_reaches_the_row(self, upload_dir, yt_mock):
+        job = self._job(upload_dir)
+
+        def upload(**kw):
+            kw["on_progress"](512, 1024)
+            kw["on_progress"](1024, 1024)
+            return "yt_ok"
+
+        yt_mock.upload_video.side_effect = upload
+        svc, admin, _redis, _clock, log = self._svc(upload_dir, yt_mock, [job])
+        svc.run_upload_job(job_id=UUID(job["id"]))
+        stages = [e["to_state"] for e in log.history(job["org_id"], job["id"])]
+        assert stages[-3:] == ["enviando", "finalizando", "publicado"]
+        assert any(p.get("stage_bytes_done") == 1024 for p in admin.updated_payloads)
+        assert any(p.get("worker_instance") for p in admin.updated_payloads)
+
+    def test_a_published_job_is_never_uploaded_again(self, upload_dir, yt_mock):
+        job = self._job(upload_dir, status="published", stage="publicado")
+        svc, *_ = self._svc(upload_dir, yt_mock, [job])
+        svc.run_upload_job(job_id=UUID(job["id"]))
+        yt_mock.upload_video.assert_not_called()
+
+    def test_a_crash_inside_the_pipeline_fails_the_row_instead_of_leaving_it_running(self, upload_dir, yt_mock):
+        job = self._job(upload_dir)
+        svc, admin, *_ = self._svc(upload_dir, yt_mock, [job])
+        yt_mock.get_processing_status.side_effect = KeyError("boom")
+        svc.run_upload_job(job_id=UUID(job["id"]))
+        assert any(p.get("status") == "failed" for p in admin.updated_payloads)
+
+
+# ─── root cause 5 (2026-12-02): a Drive-folder child must survive the tmp wipe of a restart ──────────────────
+class TestDriveFolderChildIsRefetchable:
+    _FOLDER_URL = "https://drive.google.com/drive/folders/1abc23DEF456ghi789JKL012mno345PQ"
+
+    def test_fanout_child_with_a_drive_id_is_marked_refetchable(self, upload_dir, yt_mock, monkeypatch):
+        import sys
+        import types
+
+        def fake_download_folder(*, id, output, quiet, skip_download=False, **_kw):
+            target = Path(output) / "drive-folder-root" / "clip.mp4"
+            if skip_download:
+                return [types.SimpleNamespace(id="1DriveFileIdAbcdefghijklmnop", local_path=str(target))]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(b"x" * 10)
+            return [str(target)]
+
+        monkeypatch.setitem(sys.modules, "gdown", types.SimpleNamespace(download_folder=fake_download_folder))
+        sb = _CountingMockSupabase()
+        svc = UploadService(user_supabase=sb, admin_supabase=_MockSupabase(), upload_dir=upload_dir,
+                            youtube_service=yt_mock)
+        svc.queue_drive_folder_upload(org_id=uuid4(), created_by=None, metadata=_make_metadata(),
+                                      drive_folder_url=self._FOLDER_URL)
+        payload = sb.inserted_payloads[0]
+        assert payload["source_type"] == "gdrive_folder_file"
+        assert payload["source_file_id"] == "1DriveFileIdAbcdefghijklmnop"
+
+    def _row(self, job_id, **extra):
+        return {"id": str(job_id), "org_id": str(uuid4()), "title": "V", "description": "", "tags": [],
+                "privacy_status": "private", "category_id": "22", "source_type": "gdrive_folder_file",
+                "source_url": self._FOLDER_URL, "source_file_id": "1DriveFileIdAbcdefghijklmnop",
+                "file_name": "clip.mp4", "status": "failed", **extra}
+
+    def test_retry_after_the_staged_file_is_wiped_redownloads_it_by_id_and_publishes(self, upload_dir, yt_mock):
+        from app.services.gdrive_service import DownloadResult
+
+        job_id = uuid4()
+        staged = upload_dir / f"{job_id}__clip.mp4"
+        staged.write_bytes(b"x" * 10)
+        staged.unlink()  # the restart wiped the container tmp
+        calls: list[str] = []
+
+        def drive_download(*, drive_url, target_dir, on_progress=None, **_kw):
+            calls.append(drive_url)
+            target_dir.mkdir(parents=True, exist_ok=True)
+            out = target_dir / "clip.mp4"
+            out.write_bytes(b"y" * 20)
+            if on_progress:
+                on_progress(20, 20)
+            return DownloadResult(local_path=out, file_name="clip.mp4", file_size_bytes=20)
+
+        admin = _MockSupabase(select_response=[self._row(job_id)])
+        svc = UploadService(user_supabase=_MockSupabase(), admin_supabase=admin, upload_dir=upload_dir,
+                            youtube_service=yt_mock, drive_download=drive_download)
+        svc.run_upload_job(job_id=job_id)
+
+        assert calls == ["https://drive.google.com/file/d/1DriveFileIdAbcdefghijklmnop/view"]
+        yt_mock.upload_video.assert_called_once()
+        assert yt_mock.upload_video.call_args.kwargs["file_path"] == str(upload_dir / f"{job_id}__clip.mp4")
+        assert any(p.get("status") == "downloading" for p in admin.updated_payloads)  # "baixando do Drive"
+        assert any(p.get("status") == "published" for p in admin.updated_payloads)
+
+    def test_a_missing_genuine_browser_upload_still_fails_honestly(self, upload_dir, yt_mock):
+        job_id = uuid4()
+        calls: list[str] = []
+        admin = _MockSupabase(select_response=[self._row(job_id, source_type="browser", source_url=None)])
+        svc = UploadService(user_supabase=_MockSupabase(), admin_supabase=admin, upload_dir=upload_dir,
+                            youtube_service=yt_mock, drive_download=lambda **kw: calls.append(kw["drive_url"]))
+        svc.run_upload_job(job_id=job_id)
+        assert calls == []
+        yt_mock.upload_video.assert_not_called()
+        failed = [p for p in admin.updated_payloads if p.get("status") == "failed"]
+        assert failed and "missing" in failed[-1]["error_message"]

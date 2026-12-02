@@ -72,6 +72,10 @@ class GdriveUploadRequest(BaseModel):
         return self
 
 
+#: The upload's stage (migration 383 CHECK; `upload_progress.STAGES`).
+UploadStage = Literal["na_fila", "baixando", "classificando", "enviando", "finalizando", "publicado", "falhou"]
+
+
 class UploadJobOut(BaseModel):
     """Outbound shape for status polling + history list."""
 
@@ -81,7 +85,8 @@ class UploadJobOut(BaseModel):
     title: str
     file_name: str
     file_size_bytes: int | None = None
-    source_type: Literal["browser", "gdrive"]
+    # gdrive_folder_file = a Drive-folder fan-out child (staged; re-fetchable by its Drive file id)
+    source_type: Literal["browser", "gdrive", "gdrive_folder_file"]
     source_url: str | None = None
     youtube_video_id: str | None = None
     error_message: str | None = None
@@ -94,6 +99,15 @@ class UploadJobOut(BaseModel):
     batch_id: UUID | None = None
     created_at: datetime
     updated_at: datetime
+    # Progress the Upload page polls (migration 383; upload_progress.ProgressTracker writes them).
+    stage: UploadStage = "na_fila"
+    stage_bytes_done: int | None = None
+    stage_bytes_total: int | None = None
+    throughput_bps: int | None = None
+    eta_seconds: int | None = None
+    queue_position: int | None = None
+    progress_at: datetime | None = None
+    stage_started_at: datetime | None = None
 
     @property
     def youtube_url(self) -> str | None:

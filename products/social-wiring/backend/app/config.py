@@ -263,6 +263,10 @@ class SocialWiringSettings(ProductSettings):
     # Bump to 2-3 when traffic grows + YT per-channel concurrent limit
     # allows. Higher values risk quotaExceeded bursts.
     upload_max_concurrent: int = 1
+    # Bound of one upload's wait in the shared queue (seconds). Past it the job fails with an honest message
+    # instead of waiting forever (2026-12-01 incident). Dead entries are pruned by lease, so a healthy queue only
+    # waits behind live uploads.
+    upload_queue_max_wait_seconds: int = 4 * 3600
     # How long a cached Drive download stays usable for retry/resume,
     # in hours. After this, the file is re-downloaded fresh. Keep modest
     # — disk fills up otherwise. Cache also evicts when the local file
