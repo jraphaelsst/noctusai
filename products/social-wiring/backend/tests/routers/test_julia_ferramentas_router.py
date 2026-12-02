@@ -346,7 +346,8 @@ class TestRegistroDeConsultas:
 
     def test_without_an_interacao_the_lookup_is_stored_anonymous_and_empty_results_store_nothing(self, ok, mundo):
         ok.post("buscar_imoveis", {"operacao": "compra"})
-        ok.post("buscar_imoveis", {"operacao": "compra", "bairro": "nenhum-bairro"})
+        # an unknown region no longer empties a search (it widens, 2026-12-02): an impossible price does
+        ok.post("buscar_imoveis", {"operacao": "compra", "preco_max": 1})
         (ev,) = self._eventos(mundo)
         assert ev["contato_id"] is None
 

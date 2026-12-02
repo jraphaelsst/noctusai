@@ -45,13 +45,12 @@ async def _run(world: World, key: str) -> None:
     await process_lead_batch(key, world.buffer.memory_for(key), deps=world.deps())
 
 
-async def test_first_turn_sends_disclosure_then_recesso_then_the_reply(world):
+async def test_first_turn_sends_recesso_then_the_reply(world):
     _recesso(world, ativo=True)
     world.agents = FakeAgentsClient([_ok("Olá!")])
     await _run(world, buffer_lead(world, LEAD_CHAT, ["oi"], ids=["m1"]))
-    texts = world.sent_texts()
-    assert texts[0].startswith("Oi! Eu sou Julia,")  # `{agente}` resolved from agents' status name
-    assert texts[1:] == ["Estamos em recesso, voltamos logo.", "Olá!"]
+    # no system disclosure bubble (owner, 2026-12-02): the recesso notice, then the agent's own greeting
+    assert world.sent_texts() == ["Estamos em recesso, voltamos logo.", "Olá!"]
 
 
 async def test_second_turn_of_the_same_interacao_has_no_recesso_message(world):

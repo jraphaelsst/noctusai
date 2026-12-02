@@ -491,7 +491,7 @@ class TestUmaMensagemPorParagrafo:
         world.agents = FakeAgentsClient([_ok("Oi, Ana!\n\nVi que você quer comprar.\n\nQual o seu orçamento?", "Posso te mostrar alguns imóveis?")])
         await _run(world, buffer_lead(world, LEAD_CHAT, ["oi"]))
         textos = _para_lead(world)
-        assert textos[1:] == ["Oi, Ana!", "Vi que você quer comprar.", "Qual o seu orçamento?", "Posso te mostrar alguns imóveis?"]
+        assert textos == ["Oi, Ana!", "Vi que você quer comprar.", "Qual o seu orçamento?", "Posso te mostrar alguns imóveis?"]
         assert all("\n\n" not in t for t in textos)
 
 
