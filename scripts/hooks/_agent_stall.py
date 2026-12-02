@@ -279,7 +279,7 @@ def _tool_budget_base(name, inp: dict) -> float:
             return float(inp.get("timeout") or BASH_DEFAULT_TIMEOUT_S * 1000) / 1000.0
         except (TypeError, ValueError):
             return BASH_DEFAULT_TIMEOUT_S
-    return TOOL_DEFAULT_S
+    return 0.0  # no declared timeout: the TOOL_DEFAULT_S floor in threshold_s is its budget
 
 
 def threshold_s(snap: dict, stall_s: float | None = None) -> float | None:
@@ -294,7 +294,7 @@ def threshold_s(snap: dict, stall_s: float | None = None) -> float | None:
         # A tool call is the harness alive and working; on real transcripts Bash calls ran far past
         # their own timeout (hw-admission slot waits, PreToolUse rewrites), so a tool is only a
         # suspect past max(its timeout + grace, TOOL_DEFAULT_S).
-        return max(float(pend.get("timeout_s") or BASH_DEFAULT_TIMEOUT_S) + TOOL_GRACE_S, TOOL_DEFAULT_S)
+        return max(float(pend.get("timeout_s") or 0.0) + TOOL_GRACE_S, TOOL_DEFAULT_S)
     base = stall_s or STALL_S
     if snap.get("retries"):
         return min(base, RETRY_STALL_S)
