@@ -2,7 +2,7 @@
 
 > GENERATED next to `findings.ndjson` by `noctus.dev.findings_ledger` (`cli.py --findings-ledger-reconcile gate-walls`). Never edit by hand. Read your scope's open rows before you touch it. KB § PATTERNS/common/living-findings-ledgers.md.
 
-**38 open / in-progress**, 3 fixed, 24 accepted (65 total).
+**39 open / in-progress**, 3 fixed, 24 accepted (66 total).
 
 | scope | open | critical | high | medium | in-progress | fixed |
 |---|---:|---:|---:|---:|---:|---:|
@@ -12,6 +12,7 @@
 | feat/julia-turn-redesign | 4 | 0 | 0 | 4 | 0 | 0 |
 | frontend-engineer | 2 | 0 | 0 | 2 | 0 | 0 |
 | keeper:check-applied-md-ledger-parity | 1 | 0 | 0 | 1 | 0 | 0 |
+| keeper:check-learning-ledger-lifecycle | 1 | 0 | 0 | 1 | 0 | 0 |
 | keeper:check-skill-listing-budget | 1 | 0 | 0 | 1 | 0 | 0 |
 | keeper:check-waha-image-freshness | 1 | 0 | 0 | 1 | 0 | 0 |
 | tooling-engineer | 19 | 0 | 6 | 13 | 0 | 3 |
@@ -43,6 +44,7 @@
 | GW-cd69d7a7 | frontend-engineer | `keeper:check-mutation-invalidate-only` | wall | medium | open | keeper 2026-11-06 |
 | GW-f78f6b18 | frontend-engineer | `keeper:check-silent-refusal` | wall | medium | open | keeper 2026-11-06 |
 | GW-cea8cd06 | keeper:check-applied-md-ledger-parity | `D45/branch` | matrix-pending | medium | open | keeper 2026-11-19 |
+| GW-d5001cdc | keeper:check-learning-ledger-lifecycle | `D48/branch` | matrix-pending | medium | open | agent 2026-12-02 |
 | GW-70c25281 | keeper:check-skill-listing-budget | `D46/branch` | matrix-pending | medium | open | agent 2026-11-28 |
 | GW-57d15264 | keeper:check-waha-image-freshness | `D47/branch` | matrix-pending | medium | open | agent 2026-12-01 |
 | GW-5393b752 | tooling-engineer | `keeper:check-branch-tree-mirror` | refusal-class | medium | open | tooling-engineer 2026-11-18 |

@@ -407,32 +407,30 @@ def log_entry(
 def upsert_class_row(*, key: str, count: int | None = None, sessions: int = 0, target: str,
                      description: str, agent: str | None = None, kind: str = "drift",
                      status: str = "s1-emergent", source_ref: str | None = None) -> dict:
-    """ONE live row per refusal class `key`; a repeat updates `count`/`last_seen` IN PLACE instead of
-    appending (the 786 duplicate s1 rows). `count=None` increments. The row closes itself via
+    """ONE live row per refusal class `key`; a repeat appends a `confirmed` learning-event carrying the
+    new absolute `count`/`sessions` (the row stays immutable; the 786 duplicate s1 rows stay folded). `count=None` increments. The row closes itself via
     `resolve_when: gate_quiet:<key>:7d` once the class has been quiet for 7 days.
     Returns `{ok, action: created|updated, count}`."""
     now = _now_iso()
     live = [e for e in _load_entries()
             if e.get("class_key") == key and e.get("status") not in TERMINAL_STATUSES]
     if live:
-        target_key = _entry_key(live[-1])
-        seen: dict = {}
-
-        def _mutate(entry: dict) -> dict:
-            if _entry_key(entry) != target_key:
-                return entry
-            n = int(count) if count is not None else int(entry.get("count", 1)) + 1
-            seen["n"] = n
-            entry.update({"count": n, "sessions": max(int(entry.get("sessions", 0)), int(sessions)),
-                          "last_seen": now})
-            return entry
-
-        _rewrite_ledger(_mutate)
+        # EOA: the confirmation is an APPENDED `confirmed` learning-event (absolute count/sessions as
+        # of now); the class row is never edited. Readers overlay it via `_ll.class_state`.
+        row = live[-1]
+        cur = _ll.class_state(row, _load_entries())
+        n = int(count) if count is not None else cur["count"] + 1
+        ev = _ll.confirmed_row(_ll.group_key(row), row.get("target", ""), class_key=key, count=n,
+                               sessions=max(cur["sessions"], int(sessions)), now=datetime.now(timezone.utc))
+        pub = _ledger().append([json.dumps(ev, ensure_ascii=False)],
+                               message=f"auto-improvement class confirmed {key}"[:160])
+        if not pub.get("ok"):
+            return {"ok": False, "error": f"confirmation not published (spooled): {pub.get('error')}", "publish": pub}
         try:
             refresh()
         except Exception as exc:  # noqa: BLE001 - lazy rebuild remains the fallback
             logging.getLogger(__name__).warning("upsert_class_row: eager refresh skipped (%s)", exc)
-        return {"ok": True, "action": "updated", "count": seen.get("n"), "publish": {"ok": True}}
+        return {"ok": True, "action": "updated", "count": n, "publish": pub}
     n = int(count) if count is not None else 1
     r = log_entry(scope="scoped", kind=kind, target=target, description=description, agent=agent,
                   status=status, source_ref=source_ref, resolve_when=f"gate_quiet:{key}:7d",
@@ -729,6 +727,10 @@ def _parse_lines(text: str) -> list[dict]:
     return out
 
 
+# NOC-REMEDIATE[eoa-inplace-ledger]: _rewrite_ledger still edits rows in place for STATUS changes (reconcile
+# closure + codification promote). Class-row confirmation (count/last_seen) is already an appended event; moving
+# status to events means every status reader (query, radar, stale_s1_rows, reconcile) must fold a status stream, a
+# multi-reader migration that is its own project. — 2026-12-02
 def _rewrite_ledger(mutate) -> int:
     """By-entry rewrite of the ledger. `mutate(entry)` returns the (possibly
     modified) entry dict; an entry is counted changed when its dict differs.
@@ -879,7 +881,8 @@ def _eval_predicate(pred: str, all_entries: list[dict], this_entry: dict, repo_r
         try:
             from tools.noctus.dev import gate_alignment as ga
             days = int(m.group(1))
-            last = ga._parse_ts(this_entry.get("last_seen") or this_entry.get("ts"))
+            eff = _ll.class_state(this_entry, all_entries) if this_entry.get("class_key") else this_entry
+            last = ga._parse_ts(eff.get("last_seen") or this_entry.get("ts"))
             fresh_row = last is not None and (datetime.now(timezone.utc) - last).days < days
             quiet = ga.gate_quiet(key, days) and not fresh_row
         except Exception as exc:  # noqa: BLE001 - loud, never silently True

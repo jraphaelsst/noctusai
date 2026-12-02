@@ -21,7 +21,7 @@ That is the lesson, stated precisely:
 
 ## Learning-ledger sweep — the exit for s1 learnings
 
-`/gc` also runs the learning-lifecycle sweep: `noctus.dev.auto_improvement_sweep` (dry-run, then `confirm=True`; CLI `--auto-improvement-sweep [--apply]`). It expires unpromoted s1 groups whose recurrence-derived confidence decayed below the floor or that went 90 days unconfirmed, by APPENDING a reasoned `learning-event` (never editing or deleting a row — learn-before-archive holds), and appends `revived` for any expired group that recurred. Report the expired / decayed / revived counts. Ripe, still-confirmed learnings are not expired: they rank first in `auto_improvement_query open_only` and route to `/codify`. Lifecycle spec: `KB § PATTERNS/common/methodology-codification-pipeline.md` (Stage 2).
+`/gc` also runs the learning-lifecycle sweep: `noctus.dev.auto_improvement_sweep` (dry-run, then `confirm=True`; CLI `--auto-improvement-sweep [--apply]`). It expires unpromoted s1 groups whose recurrence-derived confidence decayed below the 0.40 floor (an unconfirmed singleton lives ~30-35 days; owner decision 2026-12-02) or that went 90 days unconfirmed, by APPENDING a reasoned `learning-event` (never editing or deleting a row — learn-before-archive holds), and appends `revived` for any expired group that recurred. Report the expired / decayed / revived counts. Ripe, still-confirmed learnings are not expired: they rank first in `auto_improvement_query open_only` and route to `/codify`. Lifecycle spec: `KB § PATTERNS/common/methodology-codification-pipeline.md` (Stage 2).
 
 ## Family consolidation — the §1 exhaust
 

@@ -49,6 +49,12 @@ class TestConfidence:
         assert ll.confidence(0, NOW, NOW) == 0.5
         assert ll.confidence(0, NOW - timedelta(weeks=5), NOW) == 0.4
 
+    def test_floor_is_040_singleton_expires_after_five_weeks(self):
+        assert ll.FLOOR == 0.40
+        assert ll.decide_expiry(ll.confidence(0, NOW - timedelta(days=30), NOW), NOW - timedelta(days=30), NOW) is None
+        old = NOW - timedelta(days=36)
+        assert ll.decide_expiry(ll.confidence(0, old, NOW), old, NOW) == "below_confidence_floor"
+
     def test_each_confirmation_adds_and_caps(self):
         assert ll.confidence(2, NOW, NOW) == 0.7
         assert ll.confidence(50, NOW, NOW) == ll.CAP
