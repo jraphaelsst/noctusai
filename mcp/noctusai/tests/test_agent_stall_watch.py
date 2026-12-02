@@ -91,9 +91,9 @@ def test_stream_retry_shortens_the_threshold():
 
 
 def test_running_tool_is_not_a_stall_within_its_budget():
-    s = snap([api(), tool("t1", command="sleep 500", timeout=600000), hook_att()])
+    s = snap([api(), tool("t1", command="sleep 1100", timeout=1200000), hook_att()])
     assert s["phase"] == "tool_running"
-    assert S.threshold_s(s) == 720  # its own 600s timeout + 120 grace
+    assert S.threshold_s(s) == 1320  # its own 1200s timeout + 120 grace
     assert thr([api(), tool("t2", command="ls")]) == S.TOOL_DEFAULT_S == 900  # generous floor
     assert thr([api(), tool("t3", name="mcp__noctusai__noctus_dev_gate_sweep")]) == 900
 
@@ -176,14 +176,14 @@ def test_scan_counts_silence_from_the_last_wake(tmp_path, monkeypatch):
 
 def test_scan_skips_agent_notified_after_its_last_write_but_not_a_resumed_one(tmp_path, monkeypatch):
     _env(monkeypatch, tmp_path)
-    _agent(tmp_path, "failed", GEN, age=900)
+    _agent(tmp_path, "dead", GEN, age=900)
     _agent(tmp_path, "resumed", GEN, age=300)
     def ts(age):
         return time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() - age))
     leader = tmp_path / "leader.jsonl"
     leader.write_text("".join(json.dumps(x) + "\n" for x in [
         {"type": "user", "timestamp": ts(800),
-         "message": {"content": "<task-notification>\n<task-id>failed</task-id>\n<status>failed</status>"}},
+         "message": {"content": "<task-notification>\n<task-id>dead</task-id>\n<status>failed</status>"}},
         {"type": "user", "timestamp": ts(1200),   # the failure was BEFORE the resumed agent's last write
          "message": {"content": "<task-notification>\n<task-id>resumed</task-id>\n<status>failed</status>"}},
     ]))

@@ -62,7 +62,7 @@ TAIL_MAX_BYTES = 8 << 20
 
 _WT_RE = re.compile(r"(/[^\s'\"`;|&()<>]*?/\.claude/worktrees/[A-Za-z0-9._-]+)")
 _RUN_ENDING_TOOLS = ("SubagentHandback",)
-_TS_RE = re.compile(rb'"timestamp":"([0-9T:.\-]+Z?)"')
+_TS_RE = re.compile(rb'"timestamp":\s*"([0-9T:.\-]+Z?)"')
 
 
 def tasks_dirs(session_id: str) -> list[Path]:
