@@ -51,7 +51,7 @@ def _falhou(vp: VPWorld) -> dict:
 
 
 class TestAuth:
-    @pytest.mark.parametrize("method,url", [("get", ""), ("post", f"/{SEM}/retry")])
+    @pytest.mark.parametrize("method,url", [("get", ""), ("get", "/ultima"), ("post", f"/{SEM}/retry")])
     def test_no_token_is_exactly_401(self, cena, method, url):
         tc, _ = cena
         assert getattr(tc, method)(f"{BASE}{url}").status_code == 401
@@ -65,6 +65,21 @@ class TestListar:
         r = tc.get(BASE, headers=H)
         assert r.status_code == 200
         assert [s["id"] for s in r.json()["data"]] == [row["id"]]
+
+
+class TestUltima:
+    def test_ultima_com_os_videos_do_lote(self, cena):
+        tc, vp = cena
+        row = _falhou(vp)
+        r = tc.get(f"{BASE}/ultima", headers=H)
+        assert r.status_code == 200, r.text
+        data = r.json()["data"]
+        assert data["submissao"]["id"] == row["id"] and len(data["videos"]) == 1
+
+    def test_sem_submissao_e_null(self, cena):
+        tc, _ = cena
+        r = tc.get(f"{BASE}/ultima", headers=H)
+        assert r.status_code == 200 and r.json()["data"] is None
 
 
 class TestRetry:

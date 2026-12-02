@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 import time
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Callable
 
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
@@ -234,6 +234,33 @@ def _is_transient_network_error(exc: BaseException) -> bool:
 
 
 # ---- RealYoutubeClient -----------------------------------------------------
+
+
+
+#: Chunk size of a resumable upload whose caller watches the progress (`on_progress`).
+#: A multiple of 256 KiB, as the resumable protocol requires.
+PROGRESS_CHUNK_SIZE = 16 * 1024 * 1024
+
+
+def _report_progress(
+    on_progress: Callable[[int, int], None],
+    status: Any,
+    response: Any,
+    log_label: str,
+) -> None:
+    """Feed `(bytes_sent, bytes_total)` to the caller; never let it fail the upload."""
+    try:
+        if response is not None:
+            total = int(getattr(status, "total_size", 0) or 0) if status is not None else 0
+            on_progress(total, total)
+            return
+        if status is None:
+            return
+        sent = int(getattr(status, "resumable_progress", 0) or 0)
+        total = int(getattr(status, "total_size", 0) or 0)
+        on_progress(sent, total)
+    except Exception:
+        logger.exception("youtube.%s.progress_callback_failed", log_label)
 
 
 class RealYoutubeClient:
@@ -727,6 +754,7 @@ class RealYoutubeClient:
         tags: list[str] | None = None,
         privacy_status: PrivacyStatus = "private",
         category_id: str = "22",
+        on_progress: Callable[[int, int], None] | None = None,
     ) -> VideoUpload:
         """**1600 quota units** (`videos.insert`, resumable).
 
@@ -772,7 +800,14 @@ class RealYoutubeClient:
         if tags:
             body["snippet"]["tags"] = tags
 
-        media = MediaFileUpload(file_path, resumable=True)
+        if on_progress is None:
+            media = MediaFileUpload(file_path, resumable=True)
+        else:
+            # Smaller chunks only when someone watches the progress: the library's
+            # default (100 MiB) would move a bar once or twice per video.
+            media = MediaFileUpload(
+                file_path, resumable=True, chunksize=PROGRESS_CHUNK_SIZE
+            )
         request = (
             self._service()
             .videos()
@@ -780,7 +815,9 @@ class RealYoutubeClient:
         )
 
         response = self._drive_resumable_upload(
-            request, log_label=f"upload_video title={clipped_title!r}"
+            request,
+            log_label=f"upload_video title={clipped_title!r}",
+            on_progress=on_progress,
         )
 
         video_id = response.get("id", "")
@@ -992,7 +1029,11 @@ class RealYoutubeClient:
         )
 
     def _drive_resumable_upload(
-        self, request: Any, *, log_label: str
+        self,
+        request: Any,
+        *,
+        log_label: str,
+        on_progress: Callable[[int, int], None] | None = None,
     ) -> dict[str, Any]:
         """Drive a googleapiclient resumable upload to completion with
         per-chunk retry on transient failures.
@@ -1021,6 +1062,8 @@ class RealYoutubeClient:
             try:
                 _status, response = request.next_chunk()
                 attempts_this_chunk = 0  # reset on chunk success
+                if on_progress is not None:
+                    _report_progress(on_progress, _status, response, log_label)
             except HttpError as exc:
                 if _is_quota_exceeded(exc):
                     logger.warning(

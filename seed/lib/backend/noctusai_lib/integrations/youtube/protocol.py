@@ -13,7 +13,7 @@ consumer reading the surface picks the cheap path by default.
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import Callable, Protocol
 
 from noctusai_lib.integrations.youtube.types import (
     Channel,
@@ -235,6 +235,7 @@ class YoutubeClient(Protocol):
         tags: list[str] | None = None,
         privacy_status: PrivacyStatus = "private",
         category_id: str = "22",
+        on_progress: Callable[[int, int], None] | None = None,
     ) -> VideoUpload:
         """Upload a local video file to YouTube (resumable `videos.insert`).
 
@@ -260,6 +261,13 @@ class YoutubeClient(Protocol):
                 `"unlisted"` / `"public"`.
             category_id: `snippet.categoryId`. Default `"22"`
                 (People & Blogs) — a safe always-available category.
+            on_progress: optional `(bytes_sent, bytes_total)` callback,
+                called after every transferred chunk and once at the end
+                (`bytes_sent == bytes_total`). When given, the Real adapter
+                sends 16 MiB chunks (instead of the library's single 100 MiB
+                default) so a progress bar actually moves. Exceptions it
+                raises are logged and swallowed — progress never fails an
+                upload.
 
         Returns a `VideoUpload` with the new `video_id`, canonical
         watch `url`, and `quota_units_consumed=1600`."""

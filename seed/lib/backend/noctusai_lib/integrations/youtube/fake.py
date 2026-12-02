@@ -33,6 +33,8 @@ assert against it after a sequence of calls.
 
 from __future__ import annotations
 
+from typing import Callable
+
 from noctusai_lib.integrations.youtube.types import (
     TITLE_MAX_LEN,
     UPLOAD_QUOTA_UNITS,
@@ -56,6 +58,8 @@ class FakeYoutubeClient:
     videos in the order they expect to see them paginated)."""
 
     PAGE_SIZE: int = 2
+    fake_upload_size: int = 1000
+    """Bytes the fake `upload_video` reports to `on_progress` (half, then all)."""
 
     def __init__(
         self,
@@ -290,6 +294,7 @@ class FakeYoutubeClient:
         tags: list[str] | None = None,
         privacy_status: PrivacyStatus = "private",
         category_id: str = "22",
+        on_progress: Callable[[int, int], None] | None = None,
     ) -> VideoUpload:
         """1600 quota units (mirrors `videos.insert`).
 
@@ -300,6 +305,10 @@ class FakeYoutubeClient:
         `self.uploaded` for post-hoc assertions. `file_path` is not
         read — the fake never touches the filesystem."""
         self._charge(UPLOAD_QUOTA_UNITS)
+        if on_progress is not None:
+            # Two deterministic ticks (half, then done) over `fake_upload_size`.
+            on_progress(self.fake_upload_size // 2, self.fake_upload_size)
+            on_progress(self.fake_upload_size, self.fake_upload_size)
         self._upload_seq += 1
         video_id = f"fake-upload-{self._upload_seq}"
         result = VideoUpload(

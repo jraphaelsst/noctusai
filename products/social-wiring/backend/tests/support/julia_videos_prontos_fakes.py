@@ -104,6 +104,9 @@ class FakeRepo:
     def listar(self, org_id, limite):
         return [dict(r) for r in self.rows.values() if r["org_id"] == str(org_id)][:limite]
 
+    def processando(self):
+        return [dict(r) for r in self.rows.values() if r["status"] == svc.PROCESSANDO]
+
 
 class FakeJobs:
     def __init__(self) -> None:
@@ -134,6 +137,10 @@ class Video:
         return self.file_id or f"drv_{self.nome}"
 
 
+class MorteDoProcesso(BaseException):
+    """The container restart: the thread running the upload is gone (no `except Exception` ever sees it)."""
+
+
 class FakeUpload:
     """The `UploadService` slice: one `upload_jobs` row per video of the folder; `run_upload_job` publishes it (with
     the worker's `target_format`) or flips it to failed, as scripted."""
@@ -146,6 +153,8 @@ class FakeUpload:
         self.retentados: list[str] = []
         self.fanouts = 0
         self.skip_pedido: list[bool] = []
+        self.interrompidos: list[str] = []
+        self.morrer_em: set[str] = set()  # video names whose run dies with the process (mid-upload)
         self._seq = 0
 
     def _novo_job(self, **campos) -> dict:
@@ -193,11 +202,24 @@ class FakeUpload:
         jid = str(job_id)
         self.execucoes.append(jid)
         v = self.roteiro[jid]
+        if v.nome in self.morrer_em:
+            self.morrer_em.discard(v.nome)
+            self.jobs[jid]["status"] = "uploading"
+            raise MorteDoProcesso(v.nome)
         if v.falhas > 0:
             v.falhas -= 1
             self.jobs[jid].update(status="failed", target_format=v.formato)
             return
         self.jobs[jid].update(status="published", youtube_video_id=f"yt_{v.nome}", target_format=v.formato)
+
+    def fail_interrupted_job(self, *, job_id):
+        """The restart-recovery fail: only an in-flight row moves (a published child is never touched)."""
+        jid = str(job_id)
+        if self.jobs[jid]["status"] in ("published", "notified", "failed"):
+            return False
+        self.interrompidos.append(jid)
+        self.jobs[jid].update(status="failed", error_message="interrompido por reinício")
+        return True
 
     def retry_failed_job(self, *, job_id, org_id):
         jid = str(job_id)
@@ -322,6 +344,7 @@ class World:
             notificar=self._notificar, enviar_grupo=self._grupo,
             emitir=lambda org, tipo, payload: self.eventos.append((tipo, payload)),
             wait_seconds=8.0, retry_delay_seconds=120.0, agora=self.relogio,
+            job_vivo=lambda job: bool(job.get("vivo")),  # a test marks the child whose process still beats
         )
 
     def _resolver(self, org_id, codigo, privacy):
