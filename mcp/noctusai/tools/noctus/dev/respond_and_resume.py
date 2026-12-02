@@ -66,7 +66,7 @@ def _update_surface_status(surface_path: Path, new_status: str) -> None:
     surface_path.write_text(updated, encoding="utf-8")
 
 
-def _read_brief_ledger_excerpt(wt_slug: str) -> str | None:
+def _read_brief_ledger_excerpt(wt_slug: str, warnings: list[str] | None = None) -> str | None:
     """Try to pull the most recent brief for this worktree slug from the brief ledger."""
     try:
         from .brief_ledger import query
@@ -79,7 +79,9 @@ def _read_brief_ledger_excerpt(wt_slug: str) -> str | None:
                 f"{e.get('full_brief_excerpt', e.get('description', '(no excerpt available)'))}"
             )
     except Exception as exc:
-        logger.debug("respond_and_resume: brief_ledger query failed: %s", exc)
+        logger.warning("respond_and_resume: brief_ledger query failed: %s", exc)
+        if warnings is not None:
+            warnings.append(f"brief_ledger unreadable ({type(exc).__name__}: {exc}); original_brief_excerpt is omitted")
     return None
 
 
@@ -150,7 +152,8 @@ def respond_and_resume(
     wt_slug = Path(worktree).name
 
     # Try brief ledger for original brief
-    original_brief_excerpt = _read_brief_ledger_excerpt(wt_slug)
+    warnings: list[str] = []
+    original_brief_excerpt = _read_brief_ledger_excerpt(wt_slug, warnings)
 
     # Write response file
     ts = _now_iso_readable()
@@ -225,6 +228,8 @@ ts: {ts}
         surface_id, decision, response_path,
     )
 
+    if warnings:
+        resume_bundle["warnings"] = warnings
     return resume_bundle
 
 
