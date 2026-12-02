@@ -16,15 +16,29 @@ Inputs, all org-scoped:
 - the property's ads / ad sets / campaigns: ``ads_objects`` (ads named with the
   exact property code, ``ads_kpis.parse_property``); objects Meta no longer
   returns (``missing_since``) are left out of the ad-set pool counts;
-- activity: ``ads_activity_events`` of the property's ads and ad sets inside the
-  window.
+- activity: the org's ``ads_activity_events`` inside the window that touch the property's
+  ads, ad sets or CAMPAIGNS (a campaign-level ``update_campaign_run_status`` is part of the
+  property's story), or whose Meta ``object_name`` carries the exact code -- the same
+  selection the live MCP tool makes, so both return the same events;
+- breakdowns: ``ads_breakdown_windows`` (migration 384), Meta's breakdown rows of the
+  property's ads over the report window, one row per dimension set in ``BREAKDOWNS``
+  (refreshed through the live source when missing / older than ``BREAKDOWN_TTL``);
+- coverage: the ``ads_history_loads`` ledger says which window days are loaded; a window
+  day not loaded is pulled on demand (owning org only, bounded by
+  ``REPORT_LOAD_MAX_DAYS``) and whatever stays missing is reported in ``coverage``,
+  never served as silent zeros.
+
+Daily rows fed to the engine are the property's WHOLE stored daily history, not only the
+window: the engine cuts the window itself and its fatigue reads the first days of delivery
+(the live MCP tool feeds lifetime daily rows the same way).
 
 ``activity`` / ``adsets`` are ``dataclasses.asdict`` of the seed ``AdActivity`` /
 ``AdSet``, so the MCP tool's live path (which builds the same dataclasses from the
 adapter) matches by construction.
 
-DI seam: ``PropertyReportService(admin_supabase=..., now=...)`` (Class-B,
-``KB § PATTERNS/backend/di-test-seam.md``).
+DI seams: ``PropertyReportService(admin_supabase=..., now=...)`` (Class-B,
+``KB § PATTERNS/backend/di-test-seam.md``) and the ``live`` argument of ``report`` (a
+:class:`PropertyLiveSource`, ``None`` = no Meta pull for this org).
 """
 from __future__ import annotations
 
@@ -32,13 +46,21 @@ import logging
 from collections import defaultdict
 from dataclasses import asdict, fields
 from datetime import date, datetime, time, timedelta, timezone
-from typing import Any, Callable, Iterable
+from typing import Any, Callable, Iterable, Protocol
 from uuid import UUID
 
 from noctusai_lib.integrations.meta import AdActivity, AdSet
 from noctusai_lib.integrations.meta.ads_kpis import build_property_report, parse_property_code
 from noctusai_lib.integrations.meta.mappers import parse_graph_datetime
 from noctusai_lib.integrations.persistence import iter_paged_rows
+
+from app.modules.meta_ads.services.history_coverage import (
+    DayRange,
+    coverage_status,
+    covered_ranges,
+    history_since,
+    missing_ranges,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -48,8 +70,44 @@ _IN_BATCH = 100
 #: A lifetime aggregate older than this is refreshed before the report is built.
 LIFETIME_TTL = timedelta(hours=6)
 
-#: ``refresh(ad_ids) -> rows written``; ``None`` = no live source for this org.
-LifetimeRefresh = Callable[[list[str]], int]
+#: A cached breakdown older than this is refreshed before the report is built.
+BREAKDOWN_TTL = timedelta(hours=6)
+#: The breakdowns the report reads -- the SAME list the live MCP tool pulls
+#: (``mcp/noctusai/tools/noctus/sw/meta_ads_report.py`` BREAKDOWNS; kpis.md §5) and the
+#: CHECK enum of ``ads_breakdown_windows.dims``.
+BREAKDOWNS = (
+    "age,gender",
+    "publisher_platform,platform_position",
+    "region",
+    "device_platform",
+    "hourly_stats_aggregated_by_advertiser_time_zone",
+)
+#: Most window days one report request pulls on demand (Meta call budget per request);
+#: the rest stays missing and is reported in ``coverage``.
+REPORT_LOAD_MAX_DAYS = 93
+
+
+class PropertyLiveSource(Protocol):
+    """What the report may pull from Meta, scoped to ONE org that owns the ad account.
+    Every method writes storage (the report then reads storage), never returns rows."""
+
+    def refresh_lifetime(self, ad_ids: list[str]) -> int: ...
+
+    def load_daily(self, ad_ids: list[str], span: DayRange) -> int: ...
+
+    def load_breakdowns(self, scope_key: str, ad_ids: list[str], dims: str, span: DayRange) -> int: ...
+
+
+def _engine_history_kwargs(history_since_day: date | None) -> dict[str, Any]:
+    """Extra ``build_property_report`` kwargs describing how far back the daily history goes.
+
+    NOC-REMEDIATE[meta-ads-history-since]: the seed engine is gaining a ``history_since``
+    argument (slice feat/meta-ads-p2r-seed) so fatigue / first-days KPIs can say "history
+    starts late" instead of reading a late first stored day as the first day of delivery.
+    When it is on dev, return ``{"history_since": history_since_day.isoformat()}`` here
+    (value already computed and served in ``coverage.history_since``). -- 2026-12-02
+    """
+    return {}
 
 
 def _batched(values: list[str], size: int = _IN_BATCH) -> Iterable[list[str]]:
@@ -176,9 +234,13 @@ class PropertyReportService:
         code: str,
         since: date,
         until: date,
-        refresh: LifetimeRefresh | None,
+        live: PropertyLiveSource | None,
     ) -> dict[str, Any] | None:
-        """The report payload, or ``None`` when no stored ad carries ``code``."""
+        """The report payload, or ``None`` when no stored ad carries ``code``.
+
+        ``live`` is the Meta source of the org that OWNS the ad account (``None`` for any
+        other org: a Graph pull for it would copy the operator's ad data into it). With it,
+        missing window days, stale lifetime rows and stale breakdowns are pulled first."""
         code = code.upper()
         objects = self._objects(org_id)
         ads = [o for o in objects if o.get("level") == "ad"
@@ -187,9 +249,20 @@ class PropertyReportService:
             return None
         ad_ids = sorted(a["object_id"] for a in ads)
         adset_ids = sorted({a["parent_id"] for a in ads if a.get("parent_id")})
+        campaign_ids = sorted({
+            o["parent_id"] for o in objects
+            if o.get("level") == "adset" and o["object_id"] in adset_ids and o.get("parent_id")
+        })
+        window = DayRange(since, until)
 
-        daily = self._daily(org_id, ad_ids, since=since, until=until)
-        lifetime = self._fresh_lifetime(org_id, ad_ids, daily, refresh)
+        loaded_now = self._ensure_window(org_id, ad_ids, window, live)
+        covered = covered_ranges(self._loads(org_id), ad_ids)
+        missing = missing_ranges(window, covered)
+        first_day = history_since(covered, until=until)
+
+        daily = self._daily(org_id, ad_ids)
+        lifetime = self._fresh_lifetime(org_id, ad_ids, daily, live)
+        breakdowns = self._fresh_breakdowns(org_id, code, ad_ids, window, live)
 
         by_parent: dict[str, list[dict[str, Any]]] = defaultdict(list)
         for o in objects:
@@ -207,28 +280,79 @@ class PropertyReportService:
             property_code=code,
             window_since=since.isoformat(),
             window_until=until.isoformat(),
+            breakdown_rows={dims: rows for dims, rows in breakdowns.items()},
             adset_siblings={sid: by_parent.get(sid, []) for sid in adset_ids},
             campaign_objectives=campaign_objectives,
+            **_engine_history_kwargs(first_day),
         ).to_dict()
 
         captured = [c for c in (_parse_ts(r.get("captured_at")) for r in lifetime) if c]
         return {
             "report": report,
-            "activity": self._activity(org_id, ad_ids + adset_ids, since, until),
+            "activity": self._activity(
+                org_id, code, set(ad_ids) | set(adset_ids) | set(campaign_ids), since, until,
+            ),
             "adsets": [
                 asdict(self._adset(o)) for o in objects
                 if o.get("level") == "adset" and o["object_id"] in adset_ids
             ],
             # The OLDEST lifetime capture the report used: the honest freshness.
             "captured_at": min(captured).isoformat() if captured else None,
+            "coverage": {
+                "status": coverage_status(window, covered),
+                # first day ad-level daily history is guaranteed for these ads (NULL = none)
+                "history_since": first_day.isoformat() if first_day else None,
+                "window_missing": [{"since": m.since.isoformat(), "until": m.until.isoformat()}
+                                   for m in missing],
+                "window_missing_days": sum(m.days for m in missing),
+                "days_loaded_now": loaded_now,
+                "breakdowns_missing": sorted(set(BREAKDOWNS) - set(breakdowns)),
+                "live_source": live is not None,
+            },
         }
+
+    def _loads(self, org_id: UUID) -> list[dict[str, Any]]:
+        return self._paged(
+            lambda: (
+                self._sw.table("ads_history_loads")
+                .select("id,date_since,date_until,object_ids,source")
+                .eq("org_id", str(org_id))
+                .eq("level", "ad")
+            ),
+            label="ads_history_loads",
+        )
+
+    def _ensure_window(self, org_id: UUID, ad_ids: list[str], window: DayRange,
+                       live: PropertyLiveSource | None) -> int:
+        """Pull the window days the ledger does not show as loaded for ``ad_ids``, newest
+        first, at most ``REPORT_LOAD_MAX_DAYS`` days per request. Returns the days pulled."""
+        missing = missing_ranges(window, covered_ranges(self._loads(org_id), ad_ids))
+        if not missing:
+            return 0
+        if live is None:
+            logger.info(
+                "ads report: %d window day(s) not loaded for org=%s and no live source - "
+                "served as missing (coverage)", sum(m.days for m in missing), org_id,
+            )
+            return 0
+        budget = REPORT_LOAD_MAX_DAYS
+        pulled = 0
+        for gap in reversed(missing):
+            if budget <= 0:
+                break
+            span = DayRange(max(gap.since, gap.until - timedelta(days=budget - 1)), gap.until)
+            live.load_daily(ad_ids, span)
+            pulled += span.days
+            budget -= span.days
+        logger.info("ads report: pulled %d window day(s) on demand for org=%s", pulled, org_id)
+        return pulled
 
     def _fresh_lifetime(
         self,
         org_id: UUID,
         ad_ids: list[str],
         daily: list[dict[str, Any]],
-        refresh: LifetimeRefresh | None,
+        live: PropertyLiveSource | None,
     ) -> list[dict[str, Any]]:
         """Lifetime rows of the property's ads, refreshed first when an ad that
         delivered has none or the oldest one is past ``LIFETIME_TTL``. Without
@@ -241,26 +365,74 @@ class PropertyReportService:
         stale = [t for t in targets if have.get(t) is None or have[t] < cutoff]
         if not stale:
             return lifetime
-        if refresh is None:
+        if live is None:
             logger.info(
                 "ads report: %d lifetime row(s) missing/stale for org=%s and no live "
                 "source - serving the stored ones", len(stale), org_id,
             )
             return lifetime
-        written = refresh(targets)
+        written = live.refresh_lifetime(targets)
         logger.info("ads report: refreshed %d lifetime row(s) for org=%s", written, org_id)
         return self._lifetime(org_id, ad_ids)
 
-    def _activity(self, org_id: UUID, object_ids: list[str], since: date,
+    def _breakdown_rows(self, org_id: UUID, code: str, window: DayRange) -> list[dict[str, Any]]:
+        return self._paged(
+            lambda: (
+                self._sw.table("ads_breakdown_windows")
+                .select("id,dims,object_ids,rows,captured_at")
+                .eq("org_id", str(org_id))
+                .eq("scope_key", code)
+                .eq("date_since", window.since.isoformat())
+                .eq("date_until", window.until.isoformat())
+            ),
+            label="ads_breakdown_windows",
+        )
+
+    def _fresh_breakdowns(self, org_id: UUID, code: str, ad_ids: list[str], window: DayRange,
+                          live: PropertyLiveSource | None) -> dict[str, list[dict[str, Any]]]:
+        """``{dims: Graph rows}`` of every cached breakdown of the window; each missing one,
+        one older than ``BREAKDOWN_TTL`` or one pulled for a different ad set is pulled
+        first when ``live`` is given. A dimension still absent is left out (reported in
+        ``coverage.breakdowns_missing``), never an empty bucket list posing as data."""
+        cached = {r["dims"]: r for r in self._breakdown_rows(org_id, code, window)}
+        cutoff = self._now() - BREAKDOWN_TTL
+        stale = [
+            dims for dims in BREAKDOWNS
+            if dims not in cached
+            or sorted(cached[dims].get("object_ids") or []) != ad_ids
+            or (_parse_ts(cached[dims].get("captured_at")) or cutoff) <= cutoff
+        ]
+        if stale and live is not None:
+            for dims in stale:
+                live.load_breakdowns(code, ad_ids, dims, window)
+            cached = {r["dims"]: r for r in self._breakdown_rows(org_id, code, window)}
+        elif stale:
+            logger.info(
+                "ads report: %d breakdown(s) missing/stale for org=%s %s and no live source - "
+                "serving the stored ones", len(stale), org_id, code,
+            )
+        return {dims: list(cached[dims].get("rows") or []) for dims in BREAKDOWNS if dims in cached}
+
+    def _activity(self, org_id: UUID, code: str, object_ids: set[str], since: date,
                   until: date) -> list[dict[str, Any]]:
         lo = datetime.combine(since, time.min, tzinfo=timezone.utc).isoformat()
         hi = datetime.combine(until + timedelta(days=1), time.min, tzinfo=timezone.utc).isoformat()
-        rows = self._rows_for(
-            "ads_activity_events", org_id, object_ids,
-            select="id,event_key,object_id,object_level,event_type,occurred_at,"
-                   "actor_name,actor_id,old_value,new_value,raw",
-            refine=lambda q: q.gte("occurred_at", lo).lt("occurred_at", hi),
+        rows = self._paged(
+            lambda: (
+                self._sw.table("ads_activity_events")
+                .select("id,event_key,object_id,object_level,event_type,occurred_at,"
+                        "actor_name,actor_id,old_value,new_value,raw")
+                .eq("org_id", str(org_id))
+                .gte("occurred_at", lo)
+                .lt("occurred_at", hi)
+            ),
+            label="ads_activity_events",
         )
+        rows = [
+            r for r in rows
+            if str(r.get("object_id")) in object_ids
+            or parse_property_code(str((r.get("raw") or {}).get("object_name") or "")) == code
+        ]
         events = [
             AdActivity(
                 id=r["event_key"],
@@ -299,4 +471,5 @@ class PropertyReportService:
         return AdSet(**raw)
 
 
-__all__ = ["LIFETIME_TTL", "LifetimeRefresh", "PropertyReportService"]
+__all__ = ["BREAKDOWNS", "BREAKDOWN_TTL", "LIFETIME_TTL", "PropertyLiveSource", "PropertyReportService",
+           "REPORT_LOAD_MAX_DAYS"]
