@@ -1,7 +1,7 @@
 """Meta Ads per-property report — read side (roadmap meta-ads-analytics-2026-11, S2b).
 
 Feeds the seed engine ``noctusai_lib.integrations.meta.ads_kpis`` from storage and
-returns its ``noctus.meta-ads-kpis/v1`` dict untouched. ZERO KPI arithmetic here:
+returns its ``noctus.meta-ads-kpis/v1.1`` dict untouched. ZERO KPI arithmetic here:
 the app and the MCP tool (S3) read identical numbers because both call
 ``build_property_report`` over the same Graph-shaped rows.
 

@@ -52,6 +52,7 @@ from noctusai_lib.integrations.meta.credentials import MetaCredentialResolver
 from noctusai_lib.integrations.meta.mappers import (
     AD_ANALYTICS_BASE_FIELDS,
     AD_ANALYTICS_VIDEO_FIELDS,
+    DEFAULT_ATTRIBUTION_WINDOWS,
     ad_analytics_row_from_body,
     split_breakdowns,
     business_discovery_fields_param,
@@ -138,9 +139,16 @@ _AD_CAMPAIGN_FIELDS = (
     "id,name,objective,status,effective_status,"
     "daily_budget,lifetime_budget"
 )
+# Delivery settings ride the same listing call (no per-ad-set round-trip):
+# attribution, learning stage, bid, destination, schedule and the parent
+# campaign's budget via the nested `campaign{...}` expansion (CBO = budget on
+# the campaign). All verified live on v25 2026-12-02.
 _AD_SET_FIELDS = (
     "id,name,status,effective_status,campaign_id,"
-    "daily_budget,billing_event,optimization_goal,targeting"
+    "daily_budget,lifetime_budget,billing_event,optimization_goal,targeting,"
+    "bid_strategy,bid_amount,destination_type,attribution_spec,"
+    "learning_stage_info,start_time,end_time,"
+    "campaign{id,name,objective,daily_budget,lifetime_budget,bid_strategy}"
 )
 _AD_ACCOUNT_FIELDS = (
     "id,name,currency,timezone_name,amount_spent,balance,spend_cap,"
@@ -1246,10 +1254,10 @@ class MetaOAuthAdapter:
         — JSON-encoded per Graph's documented array-param shape.
 
         **Pagination:** a 12-month daily pull at ad level can exceed a
-        single Graph page — this requests a large per-page `limit`
-        AND raises `graph_paged`'s `max_pages` well above its 5-page
-        default so the full window is collected, never silently
-        truncated mid-series.
+        single Graph page — this requests a large per-page `limit` and
+        `graph_paged` follows every page; a result past its safety
+        ceiling raises `MetaPagingTruncated`, never a silent partial
+        series.
 
         **Production gate:** `ads_read` is App-Review-gated; absent it
         the call raises `MetaGraphError` with `requires_app_review`
@@ -1284,7 +1292,6 @@ class MetaOAuthAdapter:
             access_token=self._user_token(),
             params=params,
             version=self._version,
-            max_pages=50,
         )
         return AdInsightsSeries(
             object_id=object_id,
@@ -1307,13 +1314,14 @@ class MetaOAuthAdapter:
         date_preset: str | None = None,
         time_increment: int | str = "all_days",
         breakdowns: list[str] | None = None,
-        attribution_windows: Sequence[str] = ("7d_click", "1d_view"),
+        attribution_windows: Sequence[str] = DEFAULT_ATTRIBUTION_WINDOWS,
     ) -> list[AdAnalyticsRow]:
         """Ad-analytics insights on the AD ACCOUNT edge
         (`GET act_{id}/insights`) at `level` ad / adset / campaign — the
         retention-aware pull the ads-analytics engine (`meta.ads_kpis`)
         computes over. Every row Graph returns, typed (`AdAnalyticsRow`),
-        across all pages.
+        across ALL pages (`MetaPagingTruncated` past the transport's safety
+        ceiling — never a silently partial list).
 
         - `object_ids` filters server-side (`<level>.id IN [...]`);
           `name_contains` filters `<level>.name CONTAIN <s>` — note CONTAIN
@@ -1328,7 +1336,11 @@ class MetaOAuthAdapter:
           video fields (Graph rejects the combination) and returns
           reach/frequency as 0.
         - `attribution_windows` -> `action_attribution_windows`; every action
-          keeps its per-window values (`ActionValue.windows`).
+          keeps its per-window values (`ActionValue.windows`). Default
+          `("1d_click", "7d_click", "1d_view")` = every window an ad set's
+          attribution setting can use, so `ads_kpis` can compare leads across
+          ad sets whose setting differs (or changed). `ActionValue.value`
+          stays the ad set's OWN setting (what Ads Manager shows).
 
         Throttle: the transport paces on the `meta` bucket and backs off on
         Graph throttle codes (4/17/32/613, 80000 ads-insights BUC) honouring
@@ -1385,7 +1397,6 @@ class MetaOAuthAdapter:
             access_token=self._user_token(),
             params=params,
             version=self._version,
-            max_pages=50,
         )
         return [
             ad_analytics_row_from_body(r, level=level, breakdown_keys=dims)

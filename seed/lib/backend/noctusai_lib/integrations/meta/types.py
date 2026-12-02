@@ -362,6 +362,12 @@ class AdInsightsSeries:
     rows: list[AdInsightsRow] = field(default_factory=list)
 
 
+# The attribution windows `ad_account_insights` requests by default: every
+# window an ad set's attribution setting can use (1-day click, 7-day click,
+# 1-day view). Each action keeps its per-window value (`ActionValue.windows`),
+# so `meta.ads_kpis` can compare leads across ad sets with different settings.
+DEFAULT_ATTRIBUTION_WINDOWS: tuple[str, ...] = ("1d_click", "7d_click", "1d_view")
+
 # ─── Ad analytics (account-edge insights with retention fields) ───────────
 #
 # `ad_account_insights(...)` returns these. They model the field set the
@@ -543,6 +549,109 @@ class AdSet:
     billing_event: str | None = None
     optimization_goal: str | None = None
     targeting: dict[str, Any] = field(default_factory=dict)
+    # ─── delivery settings (additive 2026-12-02, read by `meta.ads_kpis`
+    #     `adsets` section; live-verified on Graph v25 for ONE10449) ───
+    lifetime_budget: int | None = None
+    bid_strategy: str | None = None
+    bid_amount: int | None = None
+    destination_type: str | None = None
+    attribution_spec: tuple["AttributionSetting", ...] = ()
+    learning_stage: "LearningStageInfo | None" = None
+    placements: "PlacementSummary | None" = None
+    audience: "AudienceSummary | None" = None
+    start_time: datetime | None = None
+    end_time: datetime | None = None
+    campaign: "AdSetCampaignBudget | None" = None
+
+    @property
+    def attribution_windows(self) -> tuple[str, ...]:
+        """The ad set's attribution setting as `action_attribution_windows`
+        keys (`("7d_click", "1d_view")`), in Graph's order. `()` = unknown."""
+        return tuple(a.window for a in self.attribution_spec if a.window)
+
+
+@dataclass(frozen=True)
+class AttributionSetting:
+    """One entry of `adset.attribution_spec` (`{"event_type": "CLICK_THROUGH",
+    "window_days": 7}`). `window` is the matching `action_attribution_windows`
+    key (`7d_click`, `1d_view`, `1d_ev` for ENGAGED_VIDEO_VIEW), `None` for an
+    event type we do not map."""
+
+    event_type: str
+    window_days: int | None = None
+
+    @property
+    def window(self) -> str | None:
+        suffix = {"CLICK_THROUGH": "click", "VIEW_THROUGH": "view", "ENGAGED_VIDEO_VIEW": "ev"}.get(
+            self.event_type
+        )
+        if suffix is None or self.window_days is None:
+            return None
+        return f"{self.window_days}d_{suffix}"
+
+
+@dataclass(frozen=True)
+class LearningStageInfo:
+    """`adset.learning_stage_info`. `status` is `LEARNING` | `SUCCESS` | `FAIL`
+    — Graph v25 OMITS `status` and `conversions` for some ad sets (seen live
+    2026-12-02 on two ACTIVE ad sets: only `attribution_windows` +
+    `last_sig_edit_ts` came back), so both stay `None` then, never guessed.
+    `last_significant_edit` = `last_sig_edit_ts` (unix seconds, UTC)."""
+
+    status: str | None = None
+    conversions: int | None = None
+    last_significant_edit: datetime | None = None
+    attribution_windows: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class PlacementSummary:
+    """Where the ad set may deliver, from `targeting`. `automatic=True` when
+    targeting names no `publisher_platforms` (Advantage+ placements: Meta
+    picks). `positions` maps a platform to its `<platform>_positions` list
+    (empty tuple = every position of that platform). `device_platforms` is
+    `targeting.device_platforms` (`mobile` / `desktop`; empty = both)."""
+
+    automatic: bool
+    publisher_platforms: tuple[str, ...] = ()
+    positions: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    device_platforms: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class AudienceSummary:
+    """Who the ad set targets, from `targeting`: age band, gender
+    (`all` | `male` | `female`; Graph `genders` 1 = male, 2 = female, absent
+    or `[0]` = all), whether Advantage+ audience may widen it, and the
+    geo KINDS used (`countries`, `regions`, `cities`, `custom_locations`,
+    ...) with counts — never the coordinates/addresses themselves."""
+
+    age_min: int | None = None
+    age_max: int | None = None
+    genders: str = "all"
+    advantage_audience: bool | None = None
+    geo: dict[str, int] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class AdSetCampaignBudget:
+    """The parent campaign as expanded on the ad set listing
+    (`campaign{id,name,objective,daily_budget,lifetime_budget,bid_strategy}`).
+    Budgets in MINOR units like `AdSet.daily_budget`; `None` = unset (Graph's
+    `"0"` for an unset budget is mapped to `None`). `cbo` = Campaign Budget
+    Optimization (Advantage campaign budget): the budget lives on the campaign,
+    so ad-set budgets are `None`/0 and spend is shared across its ad sets."""
+
+    id: str | None = None
+    name: str | None = None
+    objective: str | None = None
+    daily_budget: int | None = None
+    lifetime_budget: int | None = None
+    bid_strategy: str | None = None
+
+    @property
+    def cbo(self) -> bool:
+        return bool(self.daily_budget or self.lifetime_budget)
 
 
 @dataclass(frozen=True)
@@ -1072,7 +1181,7 @@ class MetaAdapter(Protocol):
         date_preset: str | None = None,
         time_increment: int | str = "all_days",
         breakdowns: list[str] | None = None,
-        attribution_windows: Sequence[str] = ("7d_click", "1d_view"),
+        attribution_windows: Sequence[str] = DEFAULT_ATTRIBUTION_WINDOWS,
     ) -> list[AdAnalyticsRow]: ...
 
     def list_activities(
@@ -1212,6 +1321,12 @@ class MetaAdapter(Protocol):
 __all__ = [
     "Ad",
     "AdCampaign",
+    "AdSetCampaignBudget",
+    "DEFAULT_ATTRIBUTION_WINDOWS",
+    "AttributionSetting",
+    "AudienceSummary",
+    "LearningStageInfo",
+    "PlacementSummary",
     "AdCreative",
     "AdCreativeSpec",
     "AdInsights",

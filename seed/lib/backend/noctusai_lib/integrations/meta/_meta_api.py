@@ -4,7 +4,8 @@ Lifted verbatim-in-spirit from the live-validated workspace
 `_meta_api.py`. Carries:
 
 - `graph_get` / `graph_paged` — typed GET helpers (paged follows
-  `paging.next` up to `max_pages`).
+  every `paging.next`; past `MAX_PAGES_SAFETY` it raises
+  `MetaPagingTruncated`, never a silently truncated list).
 - `MetaGraphError` — typed exception with `is_auth_error` /
   `is_rate_limited` classifiers (consumers branch on these, never on
   raw codes).
@@ -125,6 +126,12 @@ IG_CODE_EXCHANGE_BASE = "https://api.instagram.com"
 # genuine hang past 30s now surfaces as a clean MetaGraphError (see
 # `_graph_request`), never a raw 500.
 DEFAULT_TIMEOUT_SECONDS = 30.0
+# `graph_paged` follows EVERY page; this is only the safety valve against a
+# runaway cursor (1000 pages = 100k listing rows at limit=100, 500k insights
+# rows at limit=500). Hitting it raises `MetaPagingTruncated`, never a silent
+# cut. `DEFAULT_MAX_PAGES` (the old silent 5-page cap) is kept as a name only
+# for callers that loop themselves (`InstagramLoginAdapter.list_stories`).
+MAX_PAGES_SAFETY = 1000
 DEFAULT_MAX_PAGES = 5
 
 # Auth-error Graph codes — token expired / revoked / wrong scope.
@@ -296,6 +303,23 @@ class MetaRetryLater(MetaGraphError, rate_limit.RetryLater):
         self._set_retry_later(bucket, delay, original)
 
 
+class MetaPagingTruncated(MetaGraphError):
+    """`graph_paged` stopped at its page ceiling while Graph still had a next
+    page: the result would be INCOMPLETE. Raised instead of returning a
+    silently truncated list. `rows` = what was read (for a caller that wants
+    to report it), `pages` = pages read, `path` = the Graph edge."""
+
+    def __init__(self, path: str, *, pages: int, rows: list[dict[str, Any]]) -> None:
+        super().__init__(
+            f"Graph paging for {path!r} stopped after {pages} pages "
+            f"({len(rows)} rows) with more pages available - result incomplete",
+            http_status=None,
+        )
+        self.path = path
+        self.pages = pages
+        self.rows = list(rows)
+
+
 def _meta_retry_later(exc: BaseException, bucket: str, delay: float) -> MetaRetryLater:
     return MetaRetryLater(exc, bucket, delay)  # type: ignore[arg-type] — only MetaGraphError is retryable here
 
@@ -442,20 +466,46 @@ def graph_get(
 
 
 @_meta_paced_retry
+def _graph_get_url(url: str, *, timeout: float) -> dict[str, Any]:
+    """GET one absolute `paging.next` URL (it already carries the token and
+    every query param). Its own retry layer: a throttle mid-pagination retries
+    THIS page, never restarts the walk from page 1."""
+    resp = _graph_request("GET", url, timeout=timeout)
+    body = _parse_json(resp)
+    _raise_for_graph_error(body, http_status=resp.status_code, headers=getattr(resp, "headers", None))
+    if not isinstance(body, dict):
+        raise MetaGraphError(
+            f"Expected JSON object from a paging.next URL, got {type(body).__name__}",
+            http_status=resp.status_code,
+        )
+    return body
+
+
 def graph_paged(
     path: str,
     *,
     access_token: str,
     params: dict[str, Any] | None = None,
     version: str = DEFAULT_GRAPH_VERSION,
-    max_pages: int = DEFAULT_MAX_PAGES,
+    max_pages: int = MAX_PAGES_SAFETY,
     limit: int | None = None,
     timeout: float = DEFAULT_TIMEOUT_SECONDS,
     base: str = GRAPH_BASE,
 ) -> list[dict[str, Any]]:
-    """Follow `paging.next` and accumulate `data` rows, up to
-    `max_pages`. `limit` (when set) truncates the accumulated list.
-    `base` selects the host (`GRAPH_BASE` vs `IG_GRAPH_BASE`)."""
+    """Follow `paging.next` and accumulate `data` rows until Graph has no next
+    page, or `limit` rows are collected (then it stops paging; the list is cut
+    to `limit`). `base` selects the host (`GRAPH_BASE` vs `IG_GRAPH_BASE`).
+
+    Truncation is never silent: when `max_pages` pages were read and Graph
+    still has a next page (and `limit` is not yet met), it raises
+    `MetaPagingTruncated` (a `MetaGraphError`) carrying the rows read so far.
+    `max_pages` is a safety valve against a runaway cursor, not a result
+    size; default `MAX_PAGES_SAFETY`.
+
+    One retry layer: each HTTP request (the first page via `graph_get`, every
+    next page via `_graph_get_url`) is retried on a Meta throttle on its own;
+    this function is NOT wrapped again (2026-12-02: it was, so a throttle
+    nested two backoff loops and restarted the whole walk)."""
 
     q: dict[str, Any] = dict(params or {})
     rows: list[dict[str, Any]] = []
@@ -466,12 +516,10 @@ def graph_paged(
     rows.extend(body.get("data") or [])
     pages = 1
     next_url = (body.get("paging") or {}).get("next")
-    while next_url and pages < max_pages:
-        resp = _graph_request("GET", next_url, timeout=timeout)
-        nb = _parse_json(resp)
-        _raise_for_graph_error(nb, http_status=resp.status_code, headers=getattr(resp, "headers", None))
-        if not isinstance(nb, dict):
-            break
+    while next_url and (limit is None or len(rows) < limit):
+        if pages >= max_pages:
+            raise MetaPagingTruncated(path, pages=pages, rows=rows)
+        nb = _graph_get_url(next_url, timeout=timeout)
         rows.extend(nb.get("data") or [])
         next_url = (nb.get("paging") or {}).get("next")
         pages += 1
@@ -1012,6 +1060,8 @@ def resolve_oauth_scopes(
 __all__ = [
     "DEFAULT_GRAPH_VERSION",
     "DEFAULT_MAX_PAGES",
+    "MAX_PAGES_SAFETY",
+    "MetaPagingTruncated",
     "GRAPH_BASE",
     "IG_AUTHORIZE_BASE",
     "IG_CODE_EXCHANGE_BASE",
