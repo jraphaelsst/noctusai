@@ -44,7 +44,7 @@ def _report(**kw):
     return K.build_property_report(LIVE["lifetime_ad"], LIVE["daily_ad"], **args)
 
 
-def _day(d, ad="1", spend=10.0, impr=100, leads=0, adset="s1", camp="c1", name="ONE1 A"):
+def _day(d, ad="1", spend=10.0, impr=100, leads=0, adset="s1", camp="c1", name="ONE1001 A"):
     return {"ad_id": ad, "ad_name": name, "adset_id": adset, "campaign_id": camp,
             "date_start": d, "date_stop": d, "spend": str(spend), "impressions": str(impr),
             "reach": str(impr), "inline_link_clicks": "1",
@@ -93,7 +93,7 @@ class TestCoverage:
     rows = [_day("2026-11-10"), _day("2026-11-12")]
 
     def test_history_before_window_is_complete_and_fills_zero_days(self):
-        rep = K.build_property_report(self.rows, self.rows, property_code="ONE1", window_since="2026-11-09",
+        rep = K.build_property_report(self.rows, self.rows, property_code="ONE1001", window_since="2026-11-09",
                                       window_until="2026-11-12", history_since="2026-11-01")
         assert rep.coverage.status == "complete" and rep.coverage.days_with_rows == 2
         assert [(p.date, p.has_rows) for p in rep.daily] == [
@@ -105,7 +105,7 @@ class TestCoverage:
         assert c.status == "partial" and c.covered_since == "2026-11-10" and c.window_days == 12
 
     def test_no_rows_is_not_loaded_never_zero(self):
-        rep = K.build_property_report(self.rows, [], property_code="ONE1", window_since="2026-11-01",
+        rep = K.build_property_report(self.rows, [], property_code="ONE1001", window_since="2026-11-01",
                                       window_until="2026-11-05")
         assert rep.coverage.status == "not_loaded"
         assert rep.objectives_window == () and rep.daily == ()

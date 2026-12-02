@@ -642,7 +642,7 @@ def _learning_stage(value: Any) -> LearningStageInfo | None:
         status=value.get("status"),
         conversions=_safe_int(value.get("conversions")),
         last_significant_edit=(
-            datetime.fromtimestamp(ts, tz=timezone.utc) if ts else None
+            datetime.fromtimestamp(ts, tz=timezone.utc) if ts is not None else None
         ),
         attribution_windows=tuple(str(w) for w in value.get("attribution_windows") or []),
     )
