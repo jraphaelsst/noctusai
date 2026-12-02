@@ -16,94 +16,98 @@ from noctusai_lib.integrations.meta import Ad, AdCampaign, AdSet, MetaGraphError
 from app.modules.meta_ads import scheduler as sched
 from app.modules.meta_ads.services import ads_sync_service as mod
 from app.modules.meta_ads.services.ads_sync_service import AdsSyncService, AdsSyncServiceError
-from tests.support.meta_ads_fakes import FakeAdminClient
+from app.modules.meta_ads.services.history_coverage import DayRange
+from tests.support.meta_ads_fakes import FakeAdminClient, ScriptedAdapter, graph_row as _graph_row
 
 ORG = UUID("6dd73140-74a4-41c6-aeff-bc94b5312b53")
 ACT = "act_123"
 TODAY = date(2026, 11, 20)
 
 
-def _graph_row(ad_id: str, day: date | None, *, spend="10.00", impressions="1000",
-               name="ONE1234 | carrossel") -> dict:
-    row = {
-        "ad_id": ad_id, "ad_name": name, "adset_id": "as1", "campaign_id": "c1",
-        "spend": spend, "impressions": impressions, "reach": "800", "frequency": "1.25",
-        "clicks": "12", "ctr": "1.2", "cpm": "10.0", "cpc": "0.83", "inline_link_clicks": "9",
-        "actions": [{"action_type": "lead", "value": "2"}],
-        "video_p25_watched_actions": [{"action_type": "video_view", "value": "300"}],
-    }
-    if day is not None:
-        row["date_start"] = row["date_stop"] = day.isoformat()
-    else:
-        row["date_start"], row["date_stop"] = "2026-08-01", TODAY.isoformat()
-    return row
-
-
-class ScriptedAdapter:
-    """Daily calls: one row per (ad, day) inside the asked range (or `daily_rows`).
-    Lifetime calls (`time_increment='all_days'`): one row per asked ad."""
-
-    def __init__(self, ads=("a1", "a2"), *, daily_rows=None):
-        self.ads = ads
-        self.calls: list[dict] = []
-        self.daily_rows = daily_rows
-
-    def ad_account_insights(self, ad_account_id, *, level, object_ids=None, time_range=None,
-                            time_increment="all_days", **_k):
-        self.calls.append({"level": level, "object_ids": object_ids, "time_range": time_range,
-                           "time_increment": time_increment})
-        if time_increment == "all_days":
-            return [ad_analytics_row_from_body(_graph_row(a, None), level="ad") for a in (object_ids or [])]
-        if self.daily_rows is not None:
-            return self.daily_rows
-        lo, hi = time_range
-        out, d = [], lo
-        while d <= hi:
-            out += [ad_analytics_row_from_body(_graph_row(a, d), level="ad") for a in self.ads]
-            d += timedelta(days=1)
-        return out
-
-
 def _daily_calls(adapter):
     return [c for c in adapter.calls if c["time_increment"] == 1]
 
 
-def test_first_run_backfills_90_days_in_chunks_then_lifetime():
+def _ledger(admin):
+    return sorted(
+        ((r["date_since"], r["date_until"], r["source"]) for r in admin.tables.get("ads_history_loads", [])),
+        reverse=True,
+    )
+
+
+def test_first_run_resyncs_then_backfills_newest_first_in_bounded_chunks():
     admin = FakeAdminClient()
     adapter = ScriptedAdapter()
     out = AdsSyncService(admin_supabase=admin).sync_ad_insights(
         org_id=ORG, adapter=adapter, ad_account_id=ACT, today=TODAY,
     )
-    assert out["backfill"] is True
     daily = _daily_calls(adapter)
-    assert all(c["level"] == "ad" for c in daily)
-    assert daily[0]["time_range"][0] == TODAY - timedelta(days=89)
-    assert daily[-1]["time_range"][1] == TODAY
-    assert all((c["time_range"][1] - c["time_range"][0]).days < mod.AD_BACKFILL_CHUNK_DAYS for c in daily)
-    assert len(daily) == 9
+    assert all(c["level"] == "ad" and c["object_ids"] is None for c in daily)
+    # The resync first, then the history NEWEST first, capped per run.
+    assert daily[0]["time_range"] == (TODAY - timedelta(days=2), TODAY)
+    backfill = daily[1:]
+    assert len(backfill) == mod.AD_BACKFILL_MAX_CHUNKS_PER_RUN
+    assert backfill[0]["time_range"][1] == TODAY - timedelta(days=3)
+    assert all(b["time_range"][1] < a["time_range"][0] for a, b in zip(backfill, backfill[1:]))
+    assert all((c["time_range"][1] - c["time_range"][0]).days < mod.AD_BACKFILL_CHUNK_DAYS for c in backfill)
+    loaded_days = 3 + mod.AD_BACKFILL_MAX_CHUNKS_PER_RUN * mod.AD_BACKFILL_CHUNK_DAYS
+    assert out["backfill"] is True and out["backfill_chunks"] == mod.AD_BACKFILL_MAX_CHUNKS_PER_RUN
+    assert out["backfill_days_pending"] == mod.AD_BACKFILL_DAYS - loaded_days
+    assert out["history_since"] == (TODAY - timedelta(days=loaded_days - 1)).isoformat()
+    # One ledger row per call that landed, account-wide (object_ids NULL).
+    led = admin.tables["ads_history_loads"]
+    assert len(led) == len(daily) and all(r["object_ids"] is None for r in led)
+    assert {r["source"] for r in led} == {"daily_sync", "backfill"}
     rows = admin.tables["ads_insight_snapshots"]
-    assert len(rows) == 90 * 2 and {r["level"] for r in rows} == {"ad"}
+    assert len(rows) == loaded_days * 2 and {r["level"] for r in rows} == {"ad"}
     # The full Graph row is kept: the report feeds it to ads_kpis as is.
     assert rows[0]["raw"]["video_p25_watched_actions"][0]["value"] == "300"
     assert rows[0]["spend_cents"] == 1000
     life = admin.tables["ads_insight_windows"]
     assert sorted(r["object_id"] for r in life) == ["a1", "a2"]
     assert {r["window_kind"] for r in life} == {"lifetime"} and all(r["captured_at"] for r in life)
-    # Multi-row upserts: 90 days of rows are a handful of requests, never one per row.
+    # Multi-row upserts: a chunk of rows is one request, never one per row.
     assert len(admin.requests["ads_insight_snapshots"]) == len(daily)
 
 
-def test_later_run_repulls_last_3_days_idempotently():
+def test_backfill_resumes_across_runs_until_the_90_days_are_covered():
     admin = FakeAdminClient()
     svc = AdsSyncService(admin_supabase=admin)
-    svc.sync_ad_insights(org_id=ORG, adapter=ScriptedAdapter(), ad_account_id=ACT, today=TODAY)
+    outs = [svc.sync_ad_insights(org_id=ORG, adapter=ScriptedAdapter(), ad_account_id=ACT, today=TODAY)
+            for _ in range(3)]
+    assert outs[-1]["backfill_days_pending"] == 0
+    assert outs[-1]["history_since"] == (TODAY - timedelta(days=mod.AD_BACKFILL_DAYS - 1)).isoformat()
     adapter = ScriptedAdapter()
     out = svc.sync_ad_insights(org_id=ORG, adapter=adapter, ad_account_id=ACT, today=TODAY)
     assert out["backfill"] is False
-    (call,) = _daily_calls(adapter)
+    (call,) = _daily_calls(adapter)  # covered: only the attribution re-pull
     assert call["time_range"] == (TODAY - timedelta(days=2), TODAY)
-    assert len(admin.tables["ads_insight_snapshots"]) == 90 * 2  # upserted over, not duplicated
+    assert len(admin.tables["ads_insight_snapshots"]) == mod.AD_BACKFILL_DAYS * 2  # upserted over, never duplicated
     assert len(admin.tables["ads_insight_windows"]) == 2
+
+
+class _TimesOutOnThirdBackfillCall(ScriptedAdapter):
+    def ad_account_insights(self, ad_account_id, **kw):
+        if kw.get("time_increment") == 1 and len(_daily_calls(self)) == 3:
+            self.calls.append({"level": kw["level"], "object_ids": None, "time_range": kw["time_range"],
+                               "time_increment": 1})
+            raise MetaGraphError("Graph API request timed out")
+        return super().ad_account_insights(ad_account_id, **kw)
+
+
+def test_a_graph_timeout_mid_backfill_keeps_the_loaded_chunks_and_the_next_run_fills_the_gap():
+    """Prod 2026-12-02: the one-shot backfill timed out at Graph every run and left nothing."""
+    admin = FakeAdminClient()
+    svc = AdsSyncService(admin_supabase=admin)
+    with pytest.raises(MetaGraphError):
+        svc.sync_ad_insights(org_id=ORG, adapter=_TimesOutOnThirdBackfillCall(), ad_account_id=ACT, today=TODAY)
+    # resync + 2 backfill chunks landed and are recorded; the lifetime of the resync ads too.
+    assert [s for *_x, s in _ledger(admin)] == ["daily_sync", "backfill", "backfill"]
+    assert sorted(r["object_id"] for r in admin.tables["ads_insight_windows"]) == ["a1", "a2"]
+    adapter = ScriptedAdapter()
+    svc.sync_ad_insights(org_id=ORG, adapter=adapter, ad_account_id=ACT, today=TODAY)
+    resumed = _daily_calls(adapter)[1]["time_range"]
+    assert resumed[1] == TODAY - timedelta(days=3 + 2 * mod.AD_BACKFILL_CHUNK_DAYS)
 
 
 def test_lifetime_only_for_ads_that_delivered_and_in_batches():
@@ -224,3 +228,40 @@ def test_scheduler_ad_insights_failure_is_logged(caplog):
                              service_factory=lambda **_: svc, adapter_factory=lambda **_: MagicMock(),
                              leads_service_factory=lambda **_: leads)
     assert any("ad insights FAILED" in r.getMessage() for r in caplog.records)
+
+
+def test_scheduler_runs_ad_insights_even_when_the_console_step_failed(caplog):
+    """The console/leads block used to `return` on any failure, silently skipping the report's data."""
+    svc = _svc()
+    svc.sync_accounts.side_effect = MetaGraphError("Graph API request timed out")
+    svc.sync_ad_insights.return_value = _AD_RESULT
+    with caplog.at_level("WARNING", logger=sched.logger.name):
+        sched._sync_job_sync(cfg=_Cfg(), admin_client_factory=lambda: MagicMock(),
+                             service_factory=lambda **_: svc, adapter_factory=lambda **_: MagicMock(),
+                             leads_service_factory=lambda **_: MagicMock())
+    assert svc.sync_ad_insights.called
+    assert any("sync FAILED" in r.getMessage() for r in caplog.records)
+
+
+def test_load_breakdowns_caches_one_row_per_window_and_replaces_it():
+    admin = FakeAdminClient()
+    svc = AdsSyncService(admin_supabase=admin)
+    span = DayRange(TODAY - timedelta(days=6), TODAY)
+    for _ in range(2):
+        n = svc.load_breakdowns(org_id=ORG, adapter=ScriptedAdapter(), ad_account_id=ACT, scope_key="ONE1234",
+                                ad_ids=["a2", "a1"], dims="age,gender", span=span)
+    assert n == 2
+    (row,) = admin.tables["ads_breakdown_windows"]
+    assert row["object_ids"] == ["a1", "a2"] and row["rows"][0]["age"] == "25-34" and row["captured_at"]
+
+
+def test_hierarchy_upserts_are_multi_row():
+    """Prod 2026-12-02: one request per object tripped the Supabase breaker (601 calls in 300s)."""
+    admin = FakeAdminClient()
+    ads = [f"x{i}" for i in range(40)]
+    counts = AdsSyncService(admin_supabase=admin).sync_hierarchy(
+        org_id=ORG, adapter=_hier_adapter(campaigns=["c1", "c2"], adsets=["s1"], ads=ads), ad_account_id=ACT)
+    assert counts["campaigns"] == 2 and counts["adsets"] == 1 and counts["ads"] == 40
+    assert len(admin.tables["ads_objects"]) == 43
+    upserts = [r for r in admin.requests["ads_objects"] if r[0] == "upsert"]
+    assert upserts == [("upsert", 2), ("upsert", 1), ("upsert", 40)]  # one per level, never one per object

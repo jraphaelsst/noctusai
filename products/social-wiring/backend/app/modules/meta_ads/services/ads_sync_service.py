@@ -44,6 +44,13 @@ from noctusai_lib.integrations.meta._meta_api import DEFAULT_MAX_PAGES
 from noctusai_lib.integrations.meta.types import AdAnalyticsRow
 from noctusai_lib.integrations.persistence import iter_paged_rows
 
+from app.modules.meta_ads.services.history_coverage import (
+    DayRange,
+    chunked,
+    covered_ranges,
+    history_since,
+    missing_ranges,
+)
 from app.modules.meta_ads.services.money import (
     cents_from_major_unit_float,
     cents_from_minor_unit_string,
@@ -59,14 +66,20 @@ _SCHEMA = "social_wiring"
 #: last days; the upsert on (org, object, date, breakdown) makes the re-pull
 #: idempotent.
 AD_INSIGHTS_RESYNC_DAYS = 3
-#: One-time ad-level history, pulled the first time an org has no ad-level row.
+#: Ad-level history kept guaranteed (account-wide), filled progressively from the
+#: ``ads_history_loads`` ledger until every one of these days is loaded.
 AD_BACKFILL_DAYS = 90
-#: Backfill window per Graph call. Quota (development_access tier) is
-#: 600 + 400 x active ads per account per hour; a 90-day backfill is
-#: ceil(90 / 10) = 9 insights calls + ceil(delivered ads / LIFETIME_BATCH)
-#: lifetime calls (~13 for 600 ads), far below even the 600 floor. The seed
-#: transport paces on the `meta` bucket and backs off on throttle codes.
-AD_BACKFILL_CHUNK_DAYS = 10
+#: Backfill window per Graph call. Prod 2026-12-02: an account-level level=ad
+#: 10-day call on the pilot account (~600 ads) timed out at Graph on every run,
+#: so the calls are smaller. Quota (development_access tier) is
+#: 600 + 400 x active ads per account per hour; a full 90-day backfill is
+#: ceil(90 / 5) = 18 insights calls + ceil(delivered ads / LIFETIME_BATCH)
+#: lifetime calls, far below even the 600 floor. The seed transport paces on
+#: the `meta` bucket and backs off on throttle codes.
+AD_BACKFILL_CHUNK_DAYS = 5
+#: Backfill calls per daily run (twice a day): 6 x 5 = 30 days a run, so the
+#: 90 days land in 3 runs and a slow Graph day costs at most this many calls.
+AD_BACKFILL_MAX_CHUNKS_PER_RUN = 6
 #: Ad ids per lifetime pull (`ad.id IN [...]`), keeping the filter URL short.
 LIFETIME_BATCH = 50
 #: `MetaOAuthAdapter.ad_account_insights` stops after 50 pages of 500 rows
@@ -210,11 +223,10 @@ class AdsSyncService:
         counts = {"campaigns": 0, "adsets": 0, "ads": 0}
 
         campaigns = adapter.list_ad_campaigns(ad_account_id)
-        for camp in campaigns:
-            self._upsert_object(
-                self._campaign_row(camp, org_id=org_id, act_id=acct, synced_at=now_iso)
-            )
-            counts["campaigns"] += 1
+        self._upsert_objects(
+            [self._campaign_row(camp, org_id=org_id, act_id=acct, synced_at=now_iso) for camp in campaigns]
+        )
+        counts["campaigns"] = len(campaigns)
         if len(campaigns) < self.LIST_PAGE_CEILING:
             # A listing at the page ceiling may be truncated: marking from it
             # would flag live campaigns as missing.
@@ -230,14 +242,11 @@ class AdsSyncService:
             per_parent=lambda cid: adapter.list_ad_sets(ad_account_id, campaign_id=cid),
             ad_account_id=ad_account_id,
         )
-        for aset in adsets:
-            self._upsert_object(
-                self._adset_row(
-                    aset, org_id=org_id, act_id=acct,
-                    parent_id=aset.campaign_id, synced_at=now_iso,
-                )
-            )
-            counts["adsets"] += 1
+        self._upsert_objects([
+            self._adset_row(aset, org_id=org_id, act_id=acct, parent_id=aset.campaign_id, synced_at=now_iso)
+            for aset in adsets
+        ])
+        counts["adsets"] = len(adsets)
         counts["adsets_missing"] = self._mark_missing(
             org_id=org_id, act_id=acct, level="adset",
             seen={a.id for a in adsets}, now_iso=now_iso,
@@ -250,14 +259,11 @@ class AdsSyncService:
             per_parent=lambda sid: adapter.list_ads(ad_account_id, adset_id=sid),
             ad_account_id=ad_account_id,
         )
-        for ad in ads:
-            self._upsert_object(
-                self._ad_row(
-                    ad, org_id=org_id, act_id=acct,
-                    parent_id=ad.adset_id, synced_at=now_iso,
-                )
-            )
-            counts["ads"] += 1
+        self._upsert_objects([
+            self._ad_row(ad, org_id=org_id, act_id=acct, parent_id=ad.adset_id, synced_at=now_iso)
+            for ad in ads
+        ])
+        counts["ads"] = len(ads)
         counts["ads_missing"] = self._mark_missing(
             org_id=org_id, act_id=acct, level="ad",
             seen={a.id for a in ads}, now_iso=now_iso,
@@ -424,65 +430,164 @@ class AdsSyncService:
         ad_account_id: str,
         today: date | None = None,
         force_backfill: bool = False,
+        max_backfill_chunks: int = AD_BACKFILL_MAX_CHUNKS_PER_RUN,
     ) -> dict[str, Any]:
         """The daily ad-level step the per-property report reads.
 
-        1. Daily rows (``level=ad``, ``time_increment=1``) for the last
-           ``AD_INSIGHTS_RESYNC_DAYS`` days, or, the first time the org has no
-           ad-level row at all (or ``force_backfill``), ``AD_BACKFILL_DAYS``
-           of history in ``AD_BACKFILL_CHUNK_DAYS``-day calls.
-        2. The LIFETIME row of every ad that delivered in what was just
-           pulled (``refresh_ad_lifetime``): reach, frequency and the video
-           curve/averages are not additive, so they come from Meta's own
-           aggregate, never from summing days.
+        1. The last ``AD_INSIGHTS_RESYNC_DAYS`` days (attribution settles), always.
+        2. The LIFETIME row of every ad that delivered in them (``refresh_ad_lifetime``):
+           reach, frequency and the video curve/averages are not additive, so they come from
+           Meta's own aggregate, never from summing days.
+        3. History: the days of the last ``AD_BACKFILL_DAYS`` that the ``ads_history_loads``
+           ledger does not show as loaded account-wide, NEWEST first, at most
+           ``max_backfill_chunks`` chunks of ``AD_BACKFILL_CHUNK_DAYS`` per run. Every chunk
+           is recorded as it lands, so a Graph timeout keeps what was loaded and the next
+           run resumes (prod 2026-12-02: the one-shot 90-day backfill in 10-day calls timed
+           out at Graph on every run and, being all-or-nothing, never left a single day).
+           ``force_backfill`` re-pulls the whole span regardless of the ledger.
 
-        One account-level call per window covers every ad (Graph only returns
-        rows with delivery). A ``MetaGraphError`` propagates."""
+        One account-level call per window covers every ad (Graph only returns rows with
+        delivery). A ``MetaGraphError`` propagates."""
         today = today or datetime.now(timezone.utc).date()
-        backfill = force_backfill or not self.has_ad_level_history(org_id=org_id)
-        days = AD_BACKFILL_DAYS if backfill else AD_INSIGHTS_RESYNC_DAYS
-        start = today - timedelta(days=days - 1)
-        chunk = AD_BACKFILL_CHUNK_DAYS if backfill else days
-        daily = 0
-        delivered: set[str] = set()
-        cursor = start
-        while cursor <= today:
-            until = min(cursor + timedelta(days=chunk - 1), today)
-            rows = adapter.ad_account_insights(
-                ad_account_id, level="ad", time_range=(cursor, until), time_increment=1,
-            )
-            self._refuse_possible_truncation(rows, what=f"ad daily {cursor}..{until}")
-            batch = [self._ad_daily_row(org_id=org_id, row=row) for row in rows]
-            self._upsert_batched(
-                "ads_insight_snapshots", batch,
-                on_conflict="org_id,object_id,date,breakdown_key_norm",
-            )
-            daily += len(batch)
-            delivered.update(r.ad_id for r in rows if r.ad_id and (r.spend or r.impressions))
-            cursor = until + timedelta(days=1)
-        lifetime = self.refresh_ad_lifetime(
+        resync = DayRange(today - timedelta(days=AD_INSIGHTS_RESYNC_DAYS - 1), today)
+        loaded = self.load_ad_daily(
             org_id=org_id, adapter=adapter, ad_account_id=ad_account_id,
-            ad_ids=sorted(delivered),
+            span=resync, source="daily_sync", chunk_days=AD_INSIGHTS_RESYNC_DAYS,
         )
+        daily = loaded["rows"]
+        delivered: set[str] = set(loaded["delivered"])
+        lifetime = self.refresh_ad_lifetime(
+            org_id=org_id, adapter=adapter, ad_account_id=ad_account_id, ad_ids=sorted(delivered),
+        )
+
+        target = DayRange(today - timedelta(days=AD_BACKFILL_DAYS - 1), today)
+        if force_backfill:
+            gaps = missing_ranges(target, [resync])
+        else:
+            gaps = missing_ranges(target, covered_ranges(self.history_loads(org_id=org_id)))
+        chunks = [c for g in reversed(gaps) for c in chunked(g, AD_BACKFILL_CHUNK_DAYS, newest_first=True)]
+        run_chunks = chunks[:max(0, max_backfill_chunks)]
+        backfill_delivered: set[str] = set()
+        for chunk in run_chunks:
+            got = self.load_ad_daily(
+                org_id=org_id, adapter=adapter, ad_account_id=ad_account_id,
+                span=chunk, source="backfill", chunk_days=AD_BACKFILL_CHUNK_DAYS,
+            )
+            daily += got["rows"]
+            backfill_delivered.update(got["delivered"])
+        if backfill_delivered - delivered:
+            lifetime += self.refresh_ad_lifetime(
+                org_id=org_id, adapter=adapter, ad_account_id=ad_account_id,
+                ad_ids=sorted(backfill_delivered - delivered),
+            )
+        delivered |= backfill_delivered
+        covered = covered_ranges(self.history_loads(org_id=org_id))
+        since = history_since(covered, until=today)
         return {
-            "backfill": backfill,
-            "since": start.isoformat(),
+            "backfill": bool(run_chunks),
+            "backfill_chunks": len(run_chunks),
+            "backfill_days_pending": sum(m.days for m in missing_ranges(target, covered)),
+            "since": min([resync.since, *(c.since for c in run_chunks)]).isoformat(),
             "until": today.isoformat(),
+            "history_since": since.isoformat() if since else None,
             "daily_rows": daily,
             "ads_delivered": len(delivered),
             "lifetime_rows": lifetime,
         }
 
-    def has_ad_level_history(self, *, org_id: UUID) -> bool:
-        resp = (
-            self._sw.table("ads_insight_snapshots")
-            .select("id")
-            .eq("org_id", str(org_id))
-            .eq("level", "ad")
-            .range(0, 0)
-            .execute()
+    # ─── meta-ads-p2r — the history ledger (ads_history_loads, migration 384) ──
+
+    def history_loads(self, *, org_id: UUID, level: str = "ad") -> list[dict[str, Any]]:
+        """Every ``ads_history_loads`` row of the org (the coverage derivation's input)."""
+        return list(iter_paged_rows(
+            lambda start, end: (
+                self._sw.table("ads_history_loads")
+                .select("id,date_since,date_until,object_ids,source")
+                .eq("org_id", str(org_id))
+                .eq("level", level)
+                .order("id")
+                .range(start, end)
+                .execute()
+                .data
+            ),
+            label="ads_history_loads",
+        ))
+
+    def load_ad_daily(
+        self,
+        *,
+        org_id: UUID,
+        adapter: MetaAdapter,
+        ad_account_id: str,
+        span: DayRange,
+        source: str,
+        object_ids: list[str] | None = None,
+        chunk_days: int = AD_BACKFILL_CHUNK_DAYS,
+    ) -> dict[str, Any]:
+        """Pull ad-level daily rows (``time_increment=1``) for ``span`` in ``chunk_days``
+        calls (newest first), optionally filtered to ``object_ids``, upsert them into
+        ``ads_insight_snapshots`` and append ONE ``ads_history_loads`` row per call that
+        landed. A possibly truncated call is refused (raised) before anything of it is
+        stored; a ``MetaGraphError`` propagates, keeping the chunks already recorded."""
+        ids = sorted(set(object_ids)) if object_ids is not None else None
+        rows_total = 0
+        delivered: set[str] = set()
+        for chunk in chunked(span, chunk_days, newest_first=True):
+            rows = adapter.ad_account_insights(
+                ad_account_id, level="ad", object_ids=ids,
+                time_range=(chunk.since, chunk.until), time_increment=1,
+            )
+            self._refuse_possible_truncation(rows, what=f"ad daily {chunk.since}..{chunk.until}")
+            batch = [self._ad_daily_row(org_id=org_id, row=row) for row in rows]
+            self._upsert_batched(
+                "ads_insight_snapshots", batch,
+                on_conflict="org_id,object_id,date,breakdown_key_norm",
+            )
+            self._sw.table("ads_history_loads").insert({
+                "org_id": str(org_id),
+                "level": "ad",
+                "date_since": chunk.since.isoformat(),
+                "date_until": chunk.until.isoformat(),
+                "object_ids": ids,
+                "rows_loaded": len(batch),
+                "source": source,
+            }).execute()
+            rows_total += len(batch)
+            delivered.update(r.ad_id for r in rows if r.ad_id and (r.spend or r.impressions))
+        return {"rows": rows_total, "delivered": sorted(delivered)}
+
+    def load_breakdowns(
+        self,
+        *,
+        org_id: UUID,
+        adapter: MetaAdapter,
+        ad_account_id: str,
+        scope_key: str,
+        ad_ids: list[str],
+        dims: str,
+        span: DayRange,
+    ) -> int:
+        """Pull Meta's ``dims`` breakdown of ``ad_ids`` over ``span`` (one call, aggregated over
+        the window) and replace the cached ``ads_breakdown_windows`` row of
+        (org, scope_key, dims, span) with a fresh ``captured_at``. Returns the rows cached.
+        A possibly truncated pull is refused; a ``MetaGraphError`` propagates."""
+        ids = sorted(set(ad_ids))
+        rows = adapter.ad_account_insights(
+            ad_account_id, level="ad", object_ids=ids, breakdowns=[dims],
+            time_range=(span.since, span.until),
         )
-        return bool(resp.data)
+        self._refuse_possible_truncation(rows, what=f"ad breakdown {dims} {span.since}..{span.until}")
+        self._sw.table("ads_breakdown_windows").upsert({
+            "org_id": str(org_id),
+            "scope_key": scope_key,
+            "dims": dims,
+            "date_since": span.since.isoformat(),
+            "date_until": span.until.isoformat(),
+            "object_ids": ids,
+            "rows": [dict(r.raw) for r in rows],
+            "captured_at": datetime.now(timezone.utc).isoformat(),
+        }, on_conflict="org_id,scope_key,dims,date_since,date_until").execute()
+        return len(rows)
 
     def refresh_ad_lifetime(
         self,
@@ -527,12 +632,14 @@ class AdsSyncService:
             written += len(batch)
         return written
 
-    def _upsert_batched(self, table: str, rows: list[dict[str, Any]], *, on_conflict: str) -> None:
+    def _upsert_batched(self, table: str, rows: list[dict[str, Any]], *, on_conflict: str,
+                        ignore_duplicates: bool = False) -> None:
         """Multi-row upserts (one request per ``_UPSERT_BATCH`` rows): a
         90-day backfill is thousands of rows, never thousands of requests."""
         for i in range(0, len(rows), _UPSERT_BATCH):
             self._sw.table(table).upsert(
                 rows[i:i + _UPSERT_BATCH], on_conflict=on_conflict,
+                ignore_duplicates=ignore_duplicates,
             ).execute()
 
     def _refuse_possible_truncation(self, rows: list[AdAnalyticsRow], *, what: str) -> None:
@@ -600,9 +707,9 @@ class AdsSyncService:
         activities: list[AdActivity] = adapter.list_activities(
             ad_account_id, since_epoch, until_epoch
         )
-        count = 0
+        rows: list[dict[str, Any]] = []
         for act in activities:
-            row = {
+            rows.append({
                 "org_id": str(org_id),
                 "event_key": act.id,
                 "object_id": act.object_id,
@@ -614,15 +721,12 @@ class AdsSyncService:
                 "old_value": act.old_value,
                 "new_value": act.new_value,
                 "raw": dict(act.raw),
-            }
-            (
-                self._sw
-                .table("ads_activity_events")
-                .upsert(row, on_conflict="org_id,event_key", ignore_duplicates=True)
-                .execute()
-            )
-            count += 1
-        return count
+            })
+        # Multi-row, insert-if-absent: an ingested audit-log row is never overwritten.
+        self._upsert_batched(
+            "ads_activity_events", rows, on_conflict="org_id,event_key", ignore_duplicates=True,
+        )
+        return len(rows)
 
     # ─── W2.3 — 12-month backfill ────────────────────────────────────────
 
@@ -787,13 +891,55 @@ class AdsSyncService:
             "raw": asdict(ad),
         }
 
-    def _upsert_object(self, row: dict[str, Any]) -> None:
-        (
-            self._sw
-            .table("ads_objects")
-            .upsert(row, on_conflict="org_id,object_id")
-            .execute()
+    def _upsert_objects(self, rows: list[dict[str, Any]]) -> None:
+        """Multi-row: prod 2026-12-02 the per-object upsert (~650 ads + their sets and
+        campaigns, one request each) tripped the Supabase breaker's 600-calls-in-300s
+        alert on every daily run. Deduped by object id (last wins): one multi-row
+        ``ON CONFLICT DO UPDATE`` may not touch the same row twice."""
+        unique = list({r["object_id"]: r for r in rows}.values())
+        self._upsert_batched("ads_objects", unique, on_conflict="org_id,object_id")
+
+
+#: Days per ad-filtered daily call of a report's on-demand load: the call carries only
+#: one property's ads (a handful), so a month per call stays far below the row ceiling.
+REPORT_LOAD_CHUNK_DAYS = 31
+
+
+class AdsLiveSource:
+    """The per-property report's Meta source for ONE org (``PropertyLiveSource``): every
+    pull lands in storage through :class:`AdsSyncService` (ledger, upserts, the 25k-row
+    truncation refusal), the report then reads storage. The adapter is built on first use,
+    so a report that needs nothing from Meta never resolves a token."""
+
+    def __init__(self, *, sync: AdsSyncService, org_id: UUID, ad_account_id: str,
+                 adapter_factory: Callable[[], MetaAdapter]) -> None:
+        self._sync = sync
+        self._org_id = org_id
+        self._acct = ad_account_id
+        self._factory = adapter_factory
+        self._adapter: MetaAdapter | None = None
+
+    def _meta(self) -> MetaAdapter:
+        if self._adapter is None:
+            self._adapter = self._factory()
+        return self._adapter
+
+    def refresh_lifetime(self, ad_ids: list[str]) -> int:
+        return self._sync.refresh_ad_lifetime(
+            org_id=self._org_id, adapter=self._meta(), ad_account_id=self._acct, ad_ids=ad_ids,
+        )
+
+    def load_daily(self, ad_ids: list[str], span: DayRange) -> int:
+        return self._sync.load_ad_daily(
+            org_id=self._org_id, adapter=self._meta(), ad_account_id=self._acct, span=span,
+            source="report_window", object_ids=ad_ids, chunk_days=REPORT_LOAD_CHUNK_DAYS,
+        )["rows"]
+
+    def load_breakdowns(self, scope_key: str, ad_ids: list[str], dims: str, span: DayRange) -> int:
+        return self._sync.load_breakdowns(
+            org_id=self._org_id, adapter=self._meta(), ad_account_id=self._acct,
+            scope_key=scope_key, ad_ids=ad_ids, dims=dims, span=span,
         )
 
 
-__all__ = ["AdsSyncService", "AdsSyncServiceError"]
+__all__ = ["AdsLiveSource", "AdsSyncService", "AdsSyncServiceError", "REPORT_LOAD_CHUNK_DAYS"]
