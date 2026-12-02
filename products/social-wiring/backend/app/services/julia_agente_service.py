@@ -355,15 +355,14 @@ def public_privacy_link(aviso_row: dict[str, Any]) -> str:
 
 
 def mensagem_inicial_pronta(aviso_row: dict[str, Any], agente_nome: Optional[str] = None, *, texto: Optional[str] = None) -> str:
-    """11.3: the deterministic disclosure bubble, placeholders filled by SW. `{agente}` is the agent's own status name
+    """11.3: the deterministic opener (portal first contact), placeholders filled by SW. `{agente}` is the agent's own status name
     (the per-org swappable persona); `texto` overrides the org's `mensagem_inicial` (portal first contact); a text that names `{agente}` while the name is unknown is NOT sent (raises) -- the
     disclosure must never go out with a hole in it. The text itself is the org's `mensagem_inicial` row (seeded from
     `julia_textos_padrao`); there is no default text in code."""
     if texto is not None and texto.strip():
-        # An org-specific opener (the portal first contact): it replaces the standard text but never the disclosure --
-        # without `{link}` the privacy notice would not go out, so it is refused rather than sent.
-        if not julia_aviso_service.contem_link(texto):
-            raise AppException("aviso_incompleto", "A mensagem do primeiro contato precisa conter {link} (aviso de privacidade).", status_code=409)
+        # An org-specific opener (the portal first contact) replaces the standard text. `{link}` is optional (owner,
+        # 2026-12-02: the privacy notice link goes when the lead asks for it); when present it is filled below.
+        pass
     else:
         texto = aviso_row.get("mensagem_inicial") or ""
     if not texto.strip():
@@ -595,20 +594,45 @@ class SlidingWindowLimiter:
         self._r.expire(key, window_s + 60)
         return True
 
+    def espera(self, key: str, *, limit: int, window_s: int) -> float:
+        """Seconds until one more event fits in the window (0.0 = it fits now). Counts nothing."""
+        now = self._clock()
+        current = self._r.zrangebyscore(key, now - window_s, "+inf")
+        if len(current) < limit:
+            return 0.0
+        # the window frees a slot when its (len - limit + 1)-th oldest event ages out; a member is "<ts>:<nonce>" (the
+        # Protocol surface has no WITHSCORES, so the timestamp is read back from the member itself)
+        scores = sorted(float(str(m).split(":", 1)[0]) for m in current)
+        return max(scores[len(scores) - limit] + window_s - now, 0.0)
 
-def permitir_turno(redis: Any, *, connection_id: UUID, chat_id: str, cfg: Any) -> bool:
-    """Per-chat (about 10/hour) and per-connection (N/minute) limits, BEFORE agents."""
+    def registrar(self, key: str, *, window_s: int) -> None:
+        """Count one event unconditionally (the caller already checked `espera`)."""
+        now = self._clock()
+        stale = self._r.zrangebyscore(key, "-inf", now - window_s)
+        if stale:
+            self._r.zrem(key, *stale)
+        self._r.zadd(key, {f"{now}:{uuid.uuid4().hex[:8]}": now})
+        self._r.expire(key, window_s + 60)
+
+
+def espera_para_turno(redis: Any, *, connection_id: UUID, chat_id: str, cfg: Any) -> float:
+    """M4 limits, BEFORE agents: per chat (``julia_agente_max_turns_per_chat_hour``) and per connection (N/minute).
+
+    Returns the seconds the batch must WAIT (0.0 = run it now; then this turn is counted on both windows). Over a limit
+    nothing is counted and nothing is dropped: the caller re-queues the batch, the lead's messages keep accumulating in the
+    buffer, and ONE later turn answers them all (owner, 2026-12-02: a dropped turn left a live lead unanswered for an hour).
+    Both windows are checked before either is counted, so a turn refused by the connection limit burns no chat budget."""
     limiter = SlidingWindowLimiter(redis)
-    por_chat = limiter.allow(
-        f"julia:rl:chat:{connection_id}:{chat_id}",
-        limit=cfg.julia_agente_max_turns_per_chat_hour, window_s=3600,
+    chave_chat, chave_conn = f"julia:rl:chat:{connection_id}:{chat_id}", f"julia:rl:conn:{connection_id}"
+    espera = max(
+        limiter.espera(chave_chat, limit=cfg.julia_agente_max_turns_per_chat_hour, window_s=3600),
+        limiter.espera(chave_conn, limit=cfg.julia_agente_max_turns_per_connection_minute, window_s=60),
     )
-    if not por_chat:
-        return False
-    return limiter.allow(
-        f"julia:rl:conn:{connection_id}",
-        limit=cfg.julia_agente_max_turns_per_connection_minute, window_s=60,
-    )
+    if espera > 0:
+        return espera
+    limiter.registrar(chave_chat, window_s=3600)
+    limiter.registrar(chave_conn, window_s=60)
+    return 0.0
 
 
 # ── 10.1 L3 / 10.2 B4: Julia's own echo vs a human typing from the phone ────
@@ -795,7 +819,7 @@ __all__ = [
     "is_group_chat", "is_lid",
     "lead_key", "limpar_erro_link", "ler_erro_link",
     "marcar_envio_em_curso", "mensagem_inicial_pronta", "reiniciar_janela_de_eco", "motivo_codigo_do_handoff", "notificar_handoff", "origem_e_eco_proprio", "parse_lead_key",
-    "permitir_turno", "phone_digits", "public_privacy_link",
+    "espera_para_turno", "phone_digits", "public_privacy_link",
     "registrar_erro_link", "resolve_agents_client", "sanitize_motivo",
     "usuario_e_admin_da_org",
 ]

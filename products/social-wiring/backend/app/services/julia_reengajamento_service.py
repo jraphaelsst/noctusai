@@ -168,16 +168,11 @@ def validar_horario(abertura: Any, fechamento: Any, dias: Any) -> Horario:
 
 
 def validar_portal_texto(texto: Any) -> Optional[str]:
-    """The portal opener text: blank = None (fall back to the org's `mensagem_inicial`). Else it must carry `{link}` (the LGPD
-    disclosure is not optional), fit `PORTAL_TEXTO_MAX` and use only the known placeholders."""
+    """The portal opener text: blank = None (fall back to the org's `mensagem_inicial`). Else it must fit `PORTAL_TEXTO_MAX` and use
+    only the known placeholders (`{link}` optional: owner, 2026-12-02 -- the privacy link goes when the lead asks)."""
     if texto is None or not str(texto).strip():
         return None
     t = str(texto).strip()
-    if "{link}" not in t:
-        raise AppException(
-            "portal_texto_sem_link",
-            "A mensagem do primeiro contato precisa conter {link}: é o link do aviso de privacidade (LGPD).", status_code=422,
-        )
     if len(t) > PORTAL_TEXTO_MAX:
         raise AppException("portal_texto_longo", f"A mensagem pode ter no máximo {PORTAL_TEXTO_MAX} caracteres.", status_code=422)
     desconhecidos = sorted({m for m in re.findall(r"\{[^{}]*\}", t) if m not in PORTAL_TEXTO_TOKENS})

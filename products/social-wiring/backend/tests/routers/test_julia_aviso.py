@@ -151,10 +151,10 @@ class TestLazyDefault:
 
 
 class TestPut:
-    def test_requires_link_placeholder(self, admin_client):
-        r = admin_client.put(ADMIN, json=_body(mensagem_inicial="Oi sem link"), headers=_h())
-        assert r.status_code == 422
-        assert "link_obrigatorio" in r.text
+    def test_the_link_placeholder_is_optional(self, admin_client):
+        """Owner, 2026-12-02: the privacy link goes when the lead asks, so the opener may omit it."""
+        r = admin_client.put(ADMIN, json=_body(mensagem_inicial="Oi! Aqui é a Julia, da {empresa} 😊"), headers=_h())
+        assert r.status_code == 200, r.text
 
     def test_versao_increments_and_slug_is_stable(self, admin_client):
         first = admin_client.get(ADMIN, headers=_h()).json()["data"]

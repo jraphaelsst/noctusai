@@ -579,3 +579,5 @@ opens a chat of `onboarding-imob` bound to the company; its `onboarding` tool gr
 `registrar_resposta`, `importar_configuracao`, `revisar_e_aplicar`) records every answer as an append-only event
 (`agents.onboarding_eventos`, migration 089) and the tab polls the folded progress. Deferred:
 `NOC-REMEDIATE[onboarding-import-prose]`, `[onboarding-agent-rows]`, `[onboarding-evals-mecanismo-studio]`.
+
+- **Models (2026-12-02).** `claude-sonnet-5-5` joins the three model allowlists (migration 095; `app/studio/models.py` `ANTHROPIC_MODELS` / `EVAL_RUN_MODEL_ALLOWLIST`; the FE lists). Offer tools answer `sem_resultado` (optional text `ferramenta.resultado.sem_resultado`) when a search finds nothing for a lead never offered anything, distinct from `esgotado`.
