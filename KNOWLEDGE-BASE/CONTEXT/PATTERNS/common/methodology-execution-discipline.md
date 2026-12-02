@@ -335,6 +335,12 @@ tsc | tail -5 && echo "$?"` row above) stays out of a tree-walking
 predicate's reach by construction — `gate_sweep` addresses that half
 structurally (no channel to misread) rather than by detection. — 2026-09-17
 
+**Silence is not a pass: a test runner that never ran also exits 0 (2026-12-02, N=2).** Under the hardware gate
+(`bash -c '<cmd>'`) a missing/pytest-less interpreter plus a pipe or `|| fallback` returned 0 with zero tests run.
+A verdict needs POSITIVE evidence (`N passed`), not the absence of a failure; the gate now refuses a missing pytest
+(78), enforces `pipefail`, and rewrites a verdict-less rc 0 to 76. Exit 75 means "not run", never "pass".
+→ `KB § PATTERNS/devops/hardware-admission-budget.md` § 6a.
+
 ### 7. A stale interpreter is verdict-channel integrity ONE LEVEL UP — the code you are JUDGING must be the code on disk
 
 Principle 6 says the exit code you read must belong to what you are judging.

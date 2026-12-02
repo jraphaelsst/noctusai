@@ -46,6 +46,8 @@ import os
 import platform
 import re
 import resource
+import shlex
+import shutil
 import socket
 import subprocess
 import sys
@@ -969,6 +971,103 @@ def stream_process(proc: Any, log_path: Path, *, out: Any = None, err: Any = Non
     return rc
 
 
+# ── verdict-channel integrity for a gated pytest run (2026-12-02, N=2) ───────────────────────────────────────────
+# The gate runs `bash -c '<whole command>'`. Three ways that returned exit 0 with NO test having run:
+#   1. a pipe / `|| fallback` inside the script: bash reports the LAST stage (`pytest | tail` = tail's 0);
+#   2. the child resolved `python`/`pytest` from the caller's PATH: a system python without pytest said
+#      "No module named pytest" and a pipe or `||` fallback swallowed it;
+#   3. a run that collected nothing / skipped everything behind a wrapper that hid its own exit code.
+# By construction now: the child PATH leads with the project venv; a missing interpreter/pytest REFUSES before the
+# command runs (EX_NOPYTEST); `bash -c` gets `-o pipefail`; an rc 0 whose output carries no passed test becomes
+# EX_NOVERDICT. Silence is not a pass. KB § PATTERNS/common/methodology-execution-discipline.md
+EX_NOVERDICT = 76   # the command exited 0 but no pytest verdict (>=1 passed) was observed
+EX_NOPYTEST = 78    # EX_CONFIG: the interpreter/pytest the command would use is missing; the command did not run
+_PASSED = re.compile(r"\b[1-9]\d* passed\b")
+_QQ = re.compile(r"(?:^|\s)-qq\b|\s-q\s+-q\b")
+
+
+def project_venv_bin(start: Path | None = None) -> Path | None:
+    """`<root>/mcp/noctusai/.venv/bin` of this tree, else of the PRIMARY (a linked worktree's `.git` file names it)."""
+    override = os.environ.get("NOCTUS_HW_VENV_BIN")  # seam: a directory, or "" for "no project venv"
+    if override is not None:
+        return Path(override) if override and (Path(override) / "python").is_file() else None
+    root = start or Path(__file__).resolve().parents[5]
+    roots = [root]
+    try:
+        dot_git = root / ".git"
+        if dot_git.is_file():
+            gitdir = Path(dot_git.read_text(encoding="utf-8").split("gitdir:", 1)[1].strip())
+            if ".git" in gitdir.parts:
+                roots.append(Path(*gitdir.parts[: gitdir.parts.index(".git")]))
+    except (OSError, IndexError, ValueError):
+        pass
+    for r in roots:
+        cand = r / "mcp" / "noctusai" / ".venv" / "bin"
+        if (cand / "python").is_file():
+            return cand
+    return None
+
+
+def child_env(base: dict[str, str] | None = None, venv_bin: Path | None = None) -> dict[str, str]:
+    """The child's environment: the project venv leads PATH so `python`/`pytest` are the venv's, never the system's."""
+    env = dict(os.environ if base is None else base)
+    vb = venv_bin if venv_bin is not None else project_venv_bin()
+    if vb is not None:
+        env["PATH"] = f"{vb}{os.pathsep}{env.get('PATH', '')}"
+    return env
+
+
+def _script_of(argv: list[str]) -> str:
+    if len(argv) >= 3 and os.path.basename(argv[0]) in {"bash", "sh", "zsh"} and argv[1] == "-c":
+        return argv[2]
+    return shlex.join(argv)
+
+
+def pytest_invocations(argv: list[str]) -> list[list[str]]:
+    """Every pytest command (its words) inside `argv`, found with the heavy-run guard's own parser (bash -c recursed)."""
+    found: list[tuple[str, list[str], dict[str, str]]] = []
+    _sibling("heavy_run_guard")._scan(_script_of(argv), found)
+    return [w for kind, w, _e in found
+            if kind == "pytest" and "unittest" not in w and (os.path.basename(w[0]) in {"pytest", "py.test"} or "-m" in w)]
+
+
+def with_pipefail(argv: list[str]) -> list[str]:
+    """`bash -c S` -> `bash -o pipefail -c S`: a failing test stage is not hidden by `| tail`."""
+    if len(argv) >= 3 and os.path.basename(argv[0]) in {"bash", "zsh"} and argv[1] == "-c":
+        return [argv[0], "-o", "pipefail", *argv[1:]]
+    return argv
+
+
+def preflight_pytest(argv: list[str], env: dict[str, str]) -> str | None:
+    """None when every pytest command in `argv` can start under `env`; else the reason (the command is NOT run)."""
+    for words in pytest_invocations(argv):
+        exe = words[0]
+        found = exe if os.sep in exe else shutil.which(exe, path=env.get("PATH"))
+        if not found or not os.path.exists(found):
+            return f"{exe!r} not found on PATH (project venv: {project_venv_bin() or 'none found'})"
+        if os.path.basename(found) in {"pytest", "py.test"}:
+            continue
+        probe = subprocess.run([found, "-c", "import pytest"], capture_output=True, text=True, env=env, check=False)
+        if probe.returncode != 0:
+            tail = (probe.stderr or "").strip().splitlines()[-1:] or ["?"]
+            return f"{found} cannot import pytest ({tail[0]})"
+    return None
+
+
+def judge_pytest_verdict(argv: list[str], rc: int, log_text: str) -> tuple[int, str | None]:
+    """(rc, reason). An rc 0 pytest run with no `N passed` line, or one that printed `No module named pytest`, is
+    EX_NOVERDICT: it proved nothing. A non-zero rc is never softened."""
+    if rc != 0 or not pytest_invocations(argv):
+        return rc, None
+    if "No module named pytest" in log_text:
+        return EX_NOVERDICT, "output says `No module named pytest`: a test run never started"
+    if _QQ.search(_script_of(argv)):
+        return rc, None  # -qq drops the summary line by design
+    if not _PASSED.search(log_text):
+        return EX_NOVERDICT, "exit 0 but no `N passed` verdict in the output (0 collected, all skipped, or pytest never ran)"
+    return rc, None
+
+
 def run_streamed(job: str, argv: list[str]) -> int:
     """Run `argv`, streaming per `stream_process`; the log path is printed first."""
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", job) or "job"
@@ -976,14 +1075,31 @@ def run_streamed(job: str, argv: list[str]) -> int:
     d.mkdir(parents=True, exist_ok=True)
     log_path = d / f"{safe}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.log"
     print(f"HW-RUN START job={job} log={log_path}", file=sys.stderr, flush=True)
-    env = {**os.environ, "PYTHONUNBUFFERED": os.environ.get("PYTHONUNBUFFERED", "1")}
+    env = {**child_env(), "PYTHONUNBUFFERED": os.environ.get("PYTHONUNBUFFERED", "1")}
+    try:
+        no_pytest = preflight_pytest(argv, env)
+    except Exception as exc:  # unmeasurable is never a pass  # noqa: BLE001
+        no_pytest = f"preflight could not run: {exc!r}"
+    if no_pytest:
+        print(f"HW-RUN REFUSED rc={EX_NOPYTEST}: {no_pytest}. The command did NOT run; this is not a pass.",
+              file=sys.stderr, flush=True)
+        return EX_NOPYTEST
+    argv = with_pipefail(argv)
     try:
         proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, bufsize=1, env=env, errors="replace")
     except OSError as exc:
         print(format_verdict(127, 0, str(log_path)) + f" error={exc}", file=sys.stderr)
         return 127
-    return stream_process(proc, log_path)
+    rc = stream_process(proc, log_path)
+    try:
+        text = log_path.read_text(encoding="utf-8", errors="replace")[-400_000:]
+    except OSError:
+        text = ""
+    rc, why = judge_pytest_verdict(argv, rc, text)
+    if why:
+        print(f"HW-RUN NO-VERDICT rc={rc}: {why}. Silence is not a pass.", file=sys.stderr, flush=True)
+    return rc
 
 
 def _sibling(name: str):
@@ -1014,6 +1130,8 @@ def run_command(job: str, argv: list[str], wait_s: float | None = None, backend:
     with heavy_slot(job, wait_s=wait_s, job_workers=jw) as adm:
         if not adm.admitted:
             print(json.dumps({"hw_admission": adm.as_dict()}), file=sys.stderr)
+            print("HW-RUN NOT RUN (exit 75): nothing in this command executed, including any setup before the test "
+                  "(a heredoc that writes the test file, a cd, an install). 75 is not a pass.", file=sys.stderr, flush=True)
             return 75
         code = run_streamed(job, capped)
         adm.outcome["exit_code"] = code

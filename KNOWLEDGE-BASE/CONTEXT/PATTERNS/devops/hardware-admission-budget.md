@@ -282,6 +282,17 @@ hook script was retired into it; fail-closed via
   feeds `bash`/`sh`/`zsh`. Newlines outside quotes separate commands (`cd x⏎pytest` is judged).
   Before this, writing a test-runner script was refused as an ungated run, and an apostrophe
   in any heredoc body made the whole command "unparseable" and refused.
+- **A gated pytest run proves a test ran, or it fails (2026-12-02, N=2).** The rewrite wraps the whole command in
+  `bash -c`, so its exit code was the LAST pipeline stage's and its `python`/`pytest` came from the caller's PATH:
+  `python3 -m pytest x | tail` or `... || true` under a pytest-less system python exited 0 with
+  `No module named pytest`. `hw_admission.run_streamed` now: (1) leads the child PATH with the project venv
+  (`project_venv_bin`: this tree, else the primary's; seam `NOCTUS_HW_VENV_BIN`); (2) REFUSES before running
+  (exit 78, `HW-RUN REFUSED`) when a pytest command's interpreter is missing or cannot `import pytest`;
+  (3) runs `bash -o pipefail -c`; (4) turns an rc 0 with no `N passed` line, or one printing
+  `No module named pytest`, into exit 76 (`HW-RUN NO-VERDICT`; `-qq` exempt). Exit 75 additionally prints
+  `HW-RUN NOT RUN`: nothing in the command executed, including a heredoc that writes the test file. The
+  rewrite chain (bg_run -> hw_admission -> command) preserves the status; only the inner shell lost it.
+  Tests: `mcp/noctusai/tests/test_hw_admission_verdict.py`.
 - **Self-gating tools are untouched:** `task_branch` integrate, `gate_sweep` and
   `predeploy_check` spawn their gates inside the MCP server process; a PreToolUse hook only
   sees the agent's own tool calls, never an MCP server's subprocesses.
