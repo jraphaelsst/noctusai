@@ -14630,6 +14630,7 @@ _SW_361_PROBES: tuple[GuardProbe, ...] = (
 _SW_362_MIGRATION = "362_cs_criacao_posts.sql"
 _SW_363_MIGRATION = "363_cs_criacao_jobs.sql"
 _SW_365_MIGRATION = "365_cs_consentimentos_voz.sql"
+_SW_385_MIGRATION = "385_cs_criacao_jobs_fx_null_safe.sql"
 _SW_366_MIGRATION = "366_cs_criacao_cotas.sql"
 _SW362 = _SW_SCHEMA
 _SW363_GUC_ON = "    PERFORM set_config('social_wiring.cs_criacao_jobs_registrar', 'on', true);\n"
@@ -14697,10 +14698,11 @@ def _sw362_post(probe_id: str, guard_name: str, set_clause: str, permitted_msg: 
     )
 
 
-def _sw363_job(probe_id: str, guard_name: str, set_clause: str, permitted_msg: str, rationale: str) -> GuardProbe:
+def _sw363_job(probe_id: str, guard_name: str, set_clause: str, permitted_msg: str, rationale: str,
+               migration: str = _SW_363_MIGRATION) -> GuardProbe:
     return _sw362_probe(
         probe_id=probe_id, guard_name=guard_name, permitted_msg=permitted_msg, rationale=rationale,
-        migration=_SW_363_MIGRATION, with_job=True,
+        migration=migration, with_job=True,
         statements=_SW363_GUC_ON + f"    UPDATE {_SW362}.cs_criacao_jobs SET {set_clause} WHERE id = v_job;",
     )
 
@@ -14752,7 +14754,8 @@ _SW_362_PROBES: tuple[GuardProbe, ...] = (
                "a negative cost was stored", "A negative cost would silently reduce the month's spend and the quota check."),
     _sw363_job("sw363_job_brl_exige_fx_ok", "cs_criacao_jobs_fx_check", "custo_brl = 1",
                "a BRL cost was stored without an ok exchange rate",
-               "BRL is derived from USD at a known rate; without fx_status ok the figure is an estimate, which the ledger refuses."),
+               "BRL is derived from USD at a known rate; without fx_status ok the figure is an estimate, which the ledger refuses.",
+               migration=_SW_385_MIGRATION),
     _sw363_job("sw363_job_json_objeto", "cs_criacao_jobs_json_check", "unidades = '[]'::jsonb",
                "vendor units were stored as a non-object", "unidades / medicoes / resultado are read as key-value objects."),
     _sw363_job("sw363_job_nao_medido_coerente", "cs_criacao_jobs_nao_medido_check", "nao_medido = ARRAY['inventado']",

@@ -29,7 +29,7 @@ from tests.test_migration_cs_unified_chat import pytestmark  # noqa: F401 - same
 
 NAMES = (
     "cs_criacao_posts", "cs_criacao_jobs", "cs_post_eventos_criacao", "cs_consentimentos_voz", "cs_criacao_cotas",
-    "cs_post_criacao_transicionar",
+    "cs_post_criacao_transicionar", "cs_criacao_jobs_fx_null_safe",
 )
 FILES = {n: migration_path(BACKEND, n) for n in NAMES}
 
@@ -225,6 +225,15 @@ SCENARIOS: dict[str, str] = {
         + "r := cs_criacao_passo_registrar(o, p, 2, 'tts', 'pendente', '{}'::jsonb);"
         + expect("count(*) FROM cs_criacao_jobs WHERE post_id = p AND passo = 'tts'", "2", "second round is a new row")
         + sqlstate("INSERT INTO cs_criacao_jobs (org_id, post_id, rodada, passo) VALUES (o, p, 3, 'tts')", "raise_exception")
+    ),
+    "M-B: a BRL cost needs an ok exchange rate -- a NULL fx_status is refused too (NULL-safe CHECK)": (
+        passo("tts", "em_andamento")
+        + "PERFORM set_config('social_wiring.cs_criacao_jobs_registrar', 'on', true);"
+        + sqlstate("UPDATE cs_criacao_jobs SET custo_brl = 1 WHERE post_id = p AND passo = 'tts'", "check_violation")
+        + sqlstate("UPDATE cs_criacao_jobs SET custo_brl = 1, fx_status = 'indisponivel' WHERE post_id = p AND passo = 'tts'", "check_violation")
+        + "UPDATE cs_criacao_jobs SET custo_brl = 1, fx_status = 'ok' WHERE post_id = p AND passo = 'tts';"
+        + expect("custo_brl::text FROM cs_criacao_jobs WHERE post_id = p AND passo = 'tts'", "1.000000", "ok rate admits BRL")
+        + expect("convalidated::text FROM pg_constraint WHERE conname = 'cs_criacao_jobs_fx_check'", "true", "validated when no row violates")
     ),
     "M-B: the ledger is append-only and written only through the RPC (direct write and delete refused)": (
         passo("tts", "em_andamento")
