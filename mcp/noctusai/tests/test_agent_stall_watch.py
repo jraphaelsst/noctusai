@@ -146,6 +146,7 @@ def _env(monkeypatch, tmp):
     monkeypatch.setenv("NOCTUS_AGENT_TASKS_DIR", str(tmp / "proj" / SID / "tasks"))
     monkeypatch.setenv("NOCTUS_BG_AGENT_STATE", str(tmp / "st.json"))
     monkeypatch.setenv("NOCTUS_GUARD_EVENT_LOG", str(tmp / "ev.ndjson"))
+    monkeypatch.setenv("NOCTUS_AGENT_WAKE_EPOCH", "0")  # the host's real wake time must not move the fixtures
 
 
 GEN = [tool("t1", command="ls"), result("t1"), api()]
@@ -169,6 +170,8 @@ def test_scan_counts_silence_from_the_last_wake(tmp_path, monkeypatch):
     _env(monkeypatch, tmp_path)
     _agent(tmp_path, "stall", GEN, age=3000)
     assert S.scan(SID, None, wake=time.time() - 30, with_git=False)["suspects"] == []
+    monkeypatch.setenv("NOCTUS_AGENT_WAKE_EPOCH", str(time.time() - 30))
+    assert S.last_wake() > 0 and S.scan(SID, None, with_git=False)["suspects"] == []
 
 
 def test_scan_skips_agent_notified_after_its_last_write_but_not_a_resumed_one(tmp_path, monkeypatch):
@@ -215,7 +218,7 @@ def test_worktree_from_meta_and_task_branch_slug(tmp_path):
     wt.mkdir(parents=True)
     assert S.resolve_worktree({"worktreePath": str(wt)}, {"cwd": None, "worktree_hints": []}) == str(wt)
     hint = {"cwd": str(tmp_path / "r"), "worktree_hints": ["slug:s1"]}
-    assert S.resolve_worktree({}, hint) is None  # cwd is the primary, not a worktree path
+    assert S.resolve_worktree({}, hint) == str(wt)  # task_branch slug under the primary's worktrees/
     sn = snap([asst([], cwd=str(wt / "sub")), tool("t", name="mcp__noctusai__noctus_dev_task_branch",
                                                     action="start", slug="s1")])
     assert S.resolve_worktree({}, sn) == str(wt)
@@ -286,7 +289,7 @@ def test_watch_times_out_bounded():
     scan, calls = _scans(*[{"running": [RUN], "suspects": []}] * 100)
     c = _Clock()
     r = W.agent_watch(session_id=SID, scan=scan, sleep=c.sleep, clock=c, poll_s=30, max_runtime_s=95)
-    assert r["status"] == "timeout" and len(calls) == 3 and c.t <= 95
+    assert r["status"] == "timeout" and len(calls) == 4 and c.t == 90
 
 
 def test_watch_nothing_to_watch_is_not_ok_and_no_session_is_not_configured(monkeypatch):

@@ -354,7 +354,13 @@ def worktree_dirty(path: str, timeout: float = 2.0) -> dict | None:
 
 def last_wake() -> float:
     """Epoch of the machine's last wake from sleep (0.0 when unknown / not macOS): a laptop asleep
-    is not an agent stalled, so silence is only counted from the wake."""
+    is not an agent stalled, so silence is only counted from the wake. NOCTUS_AGENT_WAKE_EPOCH pins it."""
+    pinned = os.environ.get("NOCTUS_AGENT_WAKE_EPOCH")
+    if pinned:
+        try:
+            return float(pinned)
+        except ValueError:
+            pass
     try:
         out = subprocess.run(["sysctl", "-n", "kern.waketime"], capture_output=True, text=True, timeout=0.5).stdout
         m = re.search(r"sec = (\d+)", out)
