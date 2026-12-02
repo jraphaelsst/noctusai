@@ -2230,3 +2230,48 @@ async def test_fake_delete_video_idempotent_on_missing_id() -> None:
     # Should not raise; records the id and charges quota regardless.
     await fake.delete_video("ghost-del")
     assert "ghost-del" in fake.deleted_video_ids
+
+
+# ─── on_progress (social-wiring upload progress bar, 2026-12-02) ─────────────
+@pytest.mark.asyncio
+async def test_fake_upload_video_reports_progress_half_then_done() -> None:
+    fake = FakeYoutubeClient()
+    seen: list[tuple[int, int]] = []
+    await fake.upload_video(file_path="/tmp/x.mp4", title="t", on_progress=lambda a, b: seen.append((a, b)))
+    assert seen == [(500, 1000), (1000, 1000)]
+
+
+@pytest.mark.asyncio
+async def test_real_upload_video_reports_chunk_progress_and_uses_progress_chunks() -> None:
+    """With `on_progress`, every chunk reports (sent, total), the final response reports (total, total), and the
+    media is built with PROGRESS_CHUNK_SIZE; a raising callback never fails the upload."""
+    from noctusai_lib.integrations.youtube.real import PROGRESS_CHUNK_SIZE
+
+    creds = MagicMock()
+    service = MagicMock()
+    insert_request = MagicMock()
+
+    def st(sent: int) -> MagicMock:
+        s = MagicMock()
+        s.resumable_progress = sent
+        s.total_size = 300
+        return s
+
+    insert_request.next_chunk.side_effect = [(st(100), None), (st(200), None), (st(300), {"id": "vidP"})]
+    service.videos.return_value.insert.return_value = insert_request
+    seen: list[tuple[int, int]] = []
+
+    def cb(a: int, b: int) -> None:
+        seen.append((a, b))
+        if len(seen) == 1:
+            raise RuntimeError("progress sink down")
+
+    with patch("noctusai_lib.integrations.youtube.real.build", return_value=service), patch(
+        "noctusai_lib.integrations.youtube.real.MediaFileUpload"
+    ) as media_mock, patch("noctusai_lib.integrations.youtube.real.time.sleep"):
+        client = RealYoutubeClient(oauth_credentials=creds)
+        result = await client.upload_video(file_path="/tmp/v.mp4", title="p", on_progress=cb)
+
+    assert result.video_id == "vidP"
+    assert seen == [(100, 300), (200, 300), (300, 300)]
+    media_mock.assert_called_once_with("/tmp/v.mp4", resumable=True, chunksize=PROGRESS_CHUNK_SIZE)
