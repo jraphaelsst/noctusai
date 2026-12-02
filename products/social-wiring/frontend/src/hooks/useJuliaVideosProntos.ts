@@ -8,9 +8,11 @@
  * on success, rollback on error) — never invalidate-only. Loading reads `isPending` / `data`, never `isLoading`.
  */
 import { useQuery } from "@tanstack/react-query";
+import { jobPolling } from "@noctusai/lib";
 import { useCacheWriteMutation } from "@noctusai/lib/cache-writes";
 
 import { api } from "@/lib/api";
+import { isUploadActive, type UploadProgressFields } from "@/lib/uploadProgress";
 
 export type PrivacidadeVideo = "public" | "unlisted" | "private";
 
@@ -47,7 +49,51 @@ export interface VideosProntosConfigIn {
 export const juliaVideosProntosKeys = {
   all: ["sw", "julia", "videos-prontos"] as const,
   config: () => [...juliaVideosProntosKeys.all, "config"] as const,
+  ultima: () => [...juliaVideosProntosKeys.all, "ultima"] as const,
 };
+
+export type StatusSubmissao =
+  | "aguardando"
+  | "incompleto"
+  | "processando"
+  | "concluido"
+  | "parcial"
+  | "falhou"
+  | "no_videos_found"
+  | "ja_publicado";
+
+export interface SubmissaoVideosProntos {
+  id: string;
+  codigo: string | null;
+  status: StatusSubmissao;
+  erro: string | null;
+  tentativas_retry: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface VideoDoLote extends UploadProgressFields {
+  id: string;
+  file_name: string | null;
+  title?: string | null;
+  target_format?: "youtube" | "shorts" | "unknown" | null;
+  youtube_video_id?: string | null;
+  error_message?: string | null;
+}
+
+export interface UltimaSubmissao {
+  submissao: SubmissaoVideosProntos;
+  videos: VideoDoLote[];
+}
+
+/** The latest submission is "in flight" while it waits / runs or any of its videos still moves. */
+export function ultimaEmAndamento(d: UltimaSubmissao | null | undefined): boolean {
+  if (!d) return false;
+  if (d.submissao.status === "aguardando" || d.submissao.status === "processando") return true;
+  return d.videos.some(isUploadActive);
+}
+
+export const ULTIMA_POLL_MS = 5000;
 
 const URL = "/api/julia/videos-prontos/config";
 
@@ -70,5 +116,16 @@ export function useSalvarVideosProntosConfig() {
         commit: (_old: VideosProntosConfig | undefined, result) => result,
       },
     ],
+  });
+}
+
+/** GET /api/julia/videos-prontos/ultima — the latest submission + per-video progress; polls only while active. */
+export function useVideosProntosUltima() {
+  return useQuery({
+    queryKey: juliaVideosProntosKeys.ultima(),
+    queryFn: async () => (await api.get<{ data: UltimaSubmissao | null }>("/api/julia/videos-prontos/ultima")).data,
+    // poll-budget: 5s while the latest submission is aguardando/processando or a video moves (seed jobPolling:
+    // 15s after 2 min, stops + says so at 30 min; hidden tab pauses); 1 call/tick; idle=0
+    ...jobPolling(ultimaEmAndamento, ULTIMA_POLL_MS),
   });
 }

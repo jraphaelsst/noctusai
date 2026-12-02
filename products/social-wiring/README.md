@@ -123,7 +123,10 @@ that one file by `source_file_id`. Progress the Upload page and the Vídeos Pron
 (na_fila -> baixando -> classificando -> enviando -> finalizando -> publicado | falhou; every change an
 `upload_job_events` row via the seed transition log), percent, bytes, measured throughput + `eta_seconds`,
 `queue_position`, `progress_at` (old -> the UI says "sem progresso há X min"); writes throttled to 1 per 2.5 s per job
-(`upload_progress.py`). `GET /api/julia/videos-prontos/ultima` = the latest submission + its videos' progress.
+(`upload_progress.py`). `GET /api/julia/videos-prontos/ultima` = the latest submission + its videos' progress. Frontend: one shared bar,
+`components/upload/UploadJobProgress.tsx` (+ pt-BR helpers `lib/uploadProgress.ts`), in "Histórico recente"
+(`useUploadHistory`, TanStack + seed `jobPolling`, polls only while an upload is active) and in the Vídeos Prontos
+card's "Último envio" (`useVideosProntosUltima`).
 
 **"Vídeos Prontos" group (Julia, 2026-11-27, migration 372)**: the editor posts, in the org's WhatsApp group, a
 property code (`ONE10898`, optionally `(EXCLUSIVIDADE)`) and the Drive folder link, in either order or in one

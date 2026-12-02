@@ -56,6 +56,8 @@ const cached = (qc: QueryClient) => qc.getQueryData(juliaVideosProntosKeys.confi
 beforeEach(() => {
   vi.clearAllMocks();
   h.admin = true;
+  // the latest-submission read (`/ultima`): nothing yet unless a test says otherwise
+  api.get.mockResolvedValue({ data: null });
 });
 afterEach(cleanup);
 
@@ -123,5 +125,34 @@ describe("VideosProntosCard", () => {
     renderCard(base({ grupos: [], grupo_sugerido: null }));
     expect(screen.getByTestId("vp-sem-grupos")).toBeTruthy();
     expect(sw().disabled).toBe(true);
+  });
+});
+
+describe("VideosProntosCard — último envio (progress)", () => {
+  const ultima = {
+    submissao: { id: "s1", codigo: "ONE11175", status: "processando", erro: null, tentativas_retry: 0,
+                 created_at: "2026-12-02T10:00:00Z", updated_at: "2026-12-02T10:00:00Z" },
+    videos: [
+      { id: "v1", file_name: "sala.mp4", status: "uploading", stage: "enviando", progress_percent: 60,
+        eta_seconds: 300, progress_at: new Date().toISOString() },
+      { id: "v2", file_name: "story.mp4", status: "queued", stage: "na_fila", progress_percent: 0,
+        queue_position: 2, progress_at: new Date().toISOString(), target_format: "shorts" },
+    ],
+  };
+
+  it("shows the latest submission with one bar per video, the ETA and the queue position", async () => {
+    api.get.mockImplementation(async (url: string) => (url.endsWith("/ultima") ? { data: ultima } : { data: null }));
+    renderCard(salvo(true));
+    expect(await screen.findByTestId("vp-ultimo-envio")).toBeTruthy();
+    expect(screen.getByTestId("vp-ultimo-status").textContent).toBe("Enviando");
+    expect(screen.getAllByTestId("vp-video")).toHaveLength(2);
+    expect(screen.getByText("~5 min restantes")).toBeTruthy();
+    expect(screen.getByText(/Posição 2 na fila/)).toBeTruthy();
+  });
+
+  it("nothing posted yet: no section", async () => {
+    renderCard(salvo(true));
+    await waitFor(() => expect(api.get).toHaveBeenCalled());
+    expect(screen.queryByTestId("vp-ultimo-envio")).toBeNull();
   });
 });
