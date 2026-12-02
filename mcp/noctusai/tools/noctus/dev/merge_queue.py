@@ -1273,14 +1273,17 @@ def watch_live(interval: float = 60, run: Runner = _default_run, workdir: str | 
         hooks = {"idle_fn": lambda: True}
     watch(lambda: queue_snapshot(repo, run=run, workdir=wd),
           lambda sha: read_status(repo, sha, run=run), interval=interval,
-          batches_fn=lambda: completed_candidate_runs(run=run, workdir=wd), **hooks)
+          batches_fn=lambda: completed_candidate_runs(run=run, workdir=wd, repo=repo), **hooks)
 
 
 def completed_candidate_runs(run: Runner = _default_run, workdir: str | None = None,
-                             limit: int = 40) -> list[dict[str, Any]]:
+                             limit: int = 40, repo: str = "") -> list[dict[str, Any]]:
     """The completed `mq-candidate/*` test runs among the newest `limit` runs. Raises on a
     failed read, so `watch` reports it instead of mistaking silence for a green queue."""
-    rc, out, err = run(["gh", "run", "list", "-L", str(limit), "--json",
+    # -R explicit: without it gh shells out to `git remote -v`, which fails transiently under load.
+    repo = repo or _repo_from_remote(run, workdir or os.getcwd())
+    repo_args = ["-R", repo] if repo else []
+    rc, out, err = run(["gh", "run", "list", *repo_args, "-L", str(limit), "--json",
                         "databaseId,headBranch,status,conclusion,url"], cwd=workdir)
     if rc != 0:
         raise RuntimeError(f"gh run list failed: {(err or out or '').strip()[:200]}")
