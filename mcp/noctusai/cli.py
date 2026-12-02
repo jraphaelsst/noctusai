@@ -890,6 +890,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--platform-service-key-product", default="social-wiring", help="With --platform-service-key: the product whose api_tokens holds the key.")
     parser.add_argument("--platform-service-key-confirm", action="store_true", help="With --platform-service-key: apply (a write). Without it, dry-run only.")
     parser.add_argument("--platform-service-key-allow-stale-toolkit", action="store_true", help="With --platform-service-key: bypass the toolkit-staleness fresh-subprocess hop (escape hatch).")
+    parser.add_argument("--agent-watch", action="store_true", help="Poll THIS session's background agents; exit on the first stall suspect / all finished / timeout (launch in the background after dispatch). MCP: noctus.dev.agent_watch.")
+    parser.add_argument("--agent-watch-session-id", default=None, help="With --agent-watch: session id (default CLAUDE_CODE_SESSION_ID).")
+    parser.add_argument("--agent-watch-ids", default="", help="With --agent-watch: comma-separated agent ids to watch (default: every running agent).")
+    parser.add_argument("--agent-watch-poll-s", type=float, default=30.0, help="With --agent-watch: seconds between scans (5-300).")
+    parser.add_argument("--agent-watch-max-runtime-s", type=float, default=3600.0, help="With --agent-watch: exit with status=timeout after this many seconds (max 4h).")
+    parser.add_argument("--agent-watch-stall-s", type=float, default=None, help="With --agent-watch: override the generating-phase stall threshold (default 240, env NOCTUS_AGENT_STALL_S).")
+    parser.add_argument("--agent-watch-once", action="store_true", help="With --agent-watch: one snapshot, no polling.")
     return parser
 
 
@@ -5376,6 +5383,21 @@ def main():
             scopes=[x.strip() for x in args.platform_service_key_scopes.split(",") if x.strip()] or None,
             expires_in_days=args.platform_service_key_expires_in_days, product=args.platform_service_key_product,
             confirm=bool(args.platform_service_key_confirm), allow_stale_toolkit=bool(args.platform_service_key_allow_stale_toolkit))
+        print(json.dumps(r, indent=2, default=str))
+        sys.exit(0 if r.get("ok") else 1)
+
+    elif args.agent_watch:
+        from tools.noctus.dev.agent_watch import agent_watch as _agent_watch
+        r = _agent_watch(
+            session_id=args.agent_watch_session_id,
+            agent_ids=[i.strip() for i in args.agent_watch_ids.split(",") if i.strip()] or None,
+            poll_s=args.agent_watch_poll_s,
+            max_runtime_s=args.agent_watch_max_runtime_s,
+            stall_s=args.agent_watch_stall_s,
+            once=args.agent_watch_once,
+        )
+        if r.get("report"):
+            print(r["report"])
         print(json.dumps(r, indent=2, default=str))
         sys.exit(0 if r.get("ok") else 1)
 
