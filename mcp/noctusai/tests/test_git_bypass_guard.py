@@ -249,7 +249,25 @@ def test_env_var_escape_hatch_is_separate_from_the_primary_write_one():
 
 # ── plumbing form of the bypass: write-tree + commit-tree + update-ref (2026-11-15) ─────────────────────────────
 
-REPO = str(Path(__file__).resolve().parents[3])  # a real, non-tmp checkout
+def _non_tmp_checkout() -> str:
+    """A cwd the guard must treat as a REAL checkout (not under the system temp area). Normally this repo; but the
+    release-steward CI-parity leg runs the suite from an export under `tempfile.mkdtemp()`, where the repo root IS a
+    temp path and the guard (correctly) exempts it -> the refusal tests went false-red. The guard judges by PATH only,
+    so fall back to the first existing non-tmp dir (HOME, then `/`); nothing of the guard is patched."""
+    from tools.noctus.dev.primary_write_guard import _under_tmp
+    for cand in (Path(__file__).resolve().parents[3], Path.home(), Path("/")):
+        if cand.is_dir() and not _under_tmp(str(cand)):
+            return str(cand)
+    raise RuntimeError("no non-tmp directory available to stand in for a real checkout")
+
+
+REPO = _non_tmp_checkout()  # a real, non-tmp checkout (or a non-tmp stand-in when the suite itself runs from /tmp)
+
+
+def test_repo_stand_in_is_never_a_temp_path():
+    """Regression (ci-parity export under mkdtemp): REPO must never be under the temp area, wherever the suite runs."""
+    from tools.noctus.dev.primary_write_guard import _under_tmp
+    assert not _under_tmp(REPO)
 
 
 def _forge(command, cwd):
