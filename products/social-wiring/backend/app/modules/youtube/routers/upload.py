@@ -190,6 +190,14 @@ def _row_to_out(row: dict[str, Any]) -> UploadJobOut:
         batch_id=UUID(raw_batch_id) if raw_batch_id else None,
         created_at=row["created_at"],
         updated_at=row["updated_at"],
+        stage=row.get("stage") or "na_fila",
+        stage_bytes_done=row.get("stage_bytes_done"),
+        stage_bytes_total=row.get("stage_bytes_total"),
+        throughput_bps=row.get("throughput_bps"),
+        eta_seconds=row.get("eta_seconds"),
+        queue_position=row.get("queue_position"),
+        progress_at=row.get("progress_at"),
+        stage_started_at=row.get("stage_started_at"),
     )
 
 

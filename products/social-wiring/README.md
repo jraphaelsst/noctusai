@@ -109,6 +109,22 @@ a Short; in an exclusive listing (two copies per orientation) the copy with the
 One logo watermark is detected by `app/modules/youtube/services/watermark.py`
 and the clean partner copy is skipped.
 
+**Upload queue, restart recovery + progress (2026-12-02, migration 383)**: every upload (browser, Drive, chat,
+Vídeos Prontos) waits in ONE Redis FIFO (`app/modules/youtube/services/upload_queue.py`). Each entry holds a lease
+(120 s) its waiter and, while the pipeline runs, a heartbeat thread renew; a lease-less, lease-expired or
+terminal/missing-row entry is pruned by both the sync and async waits, and the wait is bounded
+(`UPLOAD_QUEUE_MAX_WAIT_SECONDS`, 4 h) -> the job fails with an honest message. Every process beats
+`upload:instance:<id>` and `upload_jobs.worker_instance` names the owner; the recovery sweeper
+(`upload_recovery.py`, deployed container only, first sweep ~2 min after boot, then every 10 min) fails rows of dead
+processes ("interrompido por reinício") and closes Vídeos Prontos submissions left `processando` (event
+`upload_interrompido`, the automatic retry armed; published videos are never re-uploaded). A Drive-folder child is
+`source_type=gdrive_folder_file`: when its staged copy in the container tmp is gone (a restart), the worker re-downloads
+that one file by `source_file_id`. Progress the Upload page and the Vídeos Prontos card poll: `upload_jobs.stage`
+(na_fila -> baixando -> classificando -> enviando -> finalizando -> publicado | falhou; every change an
+`upload_job_events` row via the seed transition log), percent, bytes, measured throughput + `eta_seconds`,
+`queue_position`, `progress_at` (old -> the UI says "sem progresso há X min"); writes throttled to 1 per 2.5 s per job
+(`upload_progress.py`). `GET /api/julia/videos-prontos/ultima` = the latest submission + its videos' progress.
+
 **"Vídeos Prontos" group (Julia, 2026-11-27, migration 372)**: the editor posts, in the org's WhatsApp group, a
 property code (`ONE10898`, optionally `(EXCLUSIVIDADE)`) and the Drive folder link, in either order or in one
 message. `app/services/julia_videos_prontos_service.py` pairs them per sender (one open `aguardando` slot), waits

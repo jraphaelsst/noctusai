@@ -23,7 +23,7 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -178,9 +178,12 @@ def download_from_drive(
     target_dir: Path,
     max_bytes: int = DEFAULT_MAX_BYTES,
     httpx_client: httpx.Client | None = None,
+    on_progress: Callable[[int, int | None], None] | None = None,
 ) -> DownloadResult:
     """Download a Drive file to ``target_dir``. Returns the local path +
-    filename + size.
+    filename + size. ``on_progress(bytes_written, content_length_or_None)``
+    fires per streamed chunk on the direct path (the gdown fallback has
+    no byte callback -- the UI shows that stage as indeterminate).
 
     The ``httpx_client`` parameter is a test seam — production callers
     don't pass it and a fresh client is built per call (request-scoped,
@@ -222,7 +225,13 @@ def download_from_drive(
             validate_video_filename(file_name)
             local_path = target_dir / file_name
 
-            written = _stream_to_file(response.iter_bytes(), local_path, max_bytes)
+            written = _stream_to_file(
+                response.iter_bytes(),
+                local_path,
+                max_bytes,
+                on_progress=on_progress,
+                total=int(content_length) if content_length else None,
+            )
 
             return DownloadResult(
                 local_path=local_path,
@@ -240,6 +249,9 @@ def _stream_to_file(
     chunks: Iterable[bytes],
     path: Path,
     max_bytes: int,
+    *,
+    on_progress: Callable[[int, int | None], None] | None = None,
+    total: int | None = None,
 ) -> int:
     """Write a byte stream to disk + enforce the size cap mid-stream.
 
@@ -253,6 +265,11 @@ def _stream_to_file(
                 continue
             fh.write(chunk)
             written += len(chunk)
+            if on_progress is not None:
+                try:
+                    on_progress(written, total)
+                except Exception:
+                    logger.exception("drive download: progress callback failed (download continues)")
             if written > max_bytes:
                 fh.close()
                 path.unlink(missing_ok=True)

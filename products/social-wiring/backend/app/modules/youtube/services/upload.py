@@ -27,6 +27,7 @@ import asyncio
 import logging
 import shutil
 import tempfile
+import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -35,6 +36,15 @@ from typing import Any, Callable, Iterator, TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from app.modules.youtube.schemas.upload import UploadMetadata
+from app.modules.youtube.services import upload_progress as prog
+from app.modules.youtube.services.upload_queue import (
+    LeaseHeartbeat,
+    QueueError,
+    QueueWaitTimeout,
+    UploadQueue,
+    beat_instance,
+    instance_id,
+)
 from app.services import gdrive_service
 from app.modules.youtube.services.youtube import (
     YouTubeNotConnected,
@@ -53,6 +63,17 @@ _TABLE = "upload_jobs"
 _SCHEMA = "social_wiring"
 #: `upload_jobs.status` values that mean the video is on YouTube (`notified` = published + the recipients were told).
 PUBLISHED_STATUSES: frozenset[str] = frozenset({"published", "notified"})
+#: `upload_jobs.status` values a job never leaves on its own (everything else is in flight).
+TERMINAL_STATUSES: frozenset[str] = PUBLISHED_STATUSES | {"failed"}
+#: `upload_jobs.source_type` of a Drive-folder fan-out child: staged on disk, re-fetchable by `source_file_id`.
+SOURCE_DRIVE_FOLDER_FILE = "gdrive_folder_file"
+#: Source types whose file is staged at ``upload_dir/<job_id>__<file_name>`` before the worker runs.
+STAGED_SOURCE_TYPES: frozenset[str] = frozenset({"browser", SOURCE_DRIVE_FOLDER_FILE})
+#: The honest pt-BR reason of a job whose queue wait hit its bound (`upload_queue_max_wait_seconds`).
+MSG_FILA_ESGOTADA = (
+    "Tempo de espera na fila de envio esgotado ({minutos} min, ainda na posição {posicao}). "
+    "A fila não andou -- tente de novo; se repetir, avise o suporte."
+)
 
 #: Where browser-uploaded multipart bodies and Drive downloads are staged -- ONE path for every entry point (the
 #: upload router, the chat router, Julia's Vídeos Prontos worker): `run_upload_job` / the dashboard retry find a
@@ -145,6 +166,10 @@ class UploadService:
         notification_service: "NotificationService | None" = None,
         redis_client: Any = None,
         classifier: Callable[[Path], str] | None = None,
+        stage_log: Any = None,
+        queue_sleep: Callable[[float], None] | None = None,
+        max_queue_wait_seconds: float | None = None,
+        drive_download: Callable[..., Any] | None = None,
     ):
         self._user = user_supabase
         self._admin = admin_supabase
@@ -168,7 +193,40 @@ class UploadService:
         # browser uploads, dashboard retries, and WhatsApp triggers all
         # share the same FIFO + bounded-parallel budget.
         self._redis_client = redis_client
+        # DI seams for the stage transition log (`upload_job_events`, migration 383), the queue wait's sleep and
+        # its bound. Defaults: the Supabase transition log over the admin client, `time.sleep`, settings.
+        self._stage_log_override = stage_log
+        self._stage_log_cache: Any = None
+        self._queue_sleep = queue_sleep
+        self._max_queue_wait_seconds = max_queue_wait_seconds
+        # The Drive single-file download (seam; default the gdrive_service one -- no new client).
+        self._drive_download = drive_download or gdrive_service.download_from_drive
         self._upload_dir.mkdir(parents=True, exist_ok=True)
+
+    def _stage_log(self) -> Any:
+        """The `upload_job` transition log (stage changes = events). Built once, lazily; None (logged) if not."""
+        if self._stage_log_override is not None:
+            return self._stage_log_override
+        if self._stage_log_cache is None:
+            try:
+                from noctusai_lib.domain.transition_log import make_transition_log
+
+                self._stage_log_cache = make_transition_log(
+                    "supabase", cfg=prog.transition_log_config(), client=self._admin.schema(_SCHEMA)
+                )
+            except Exception:
+                logger.exception("upload: stage transition log unavailable -- stages will not be recorded")
+                return None
+        return self._stage_log_cache
+
+    def _tracker(self, job_id: UUID, job: dict[str, Any]) -> prog.ProgressTracker:
+        return prog.ProgressTracker(
+            job_id=job_id,
+            org_id=job["org_id"],
+            write_row=lambda row: self._update_row(job_id, **row),
+            stage_log=self._stage_log(),
+            initial_stage=job.get("stage") or prog.NA_FILA,
+        )
 
     # ─── Queue (RLS-bounded; runs synchronously in the request) ────────
     def queue_browser_upload(
@@ -269,6 +327,9 @@ class UploadService:
             "product_code": metadata.product_code or None,
             "thumbnail_url": metadata.thumbnail_url,
             "created_by": str(created_by) if created_by else None,
+            # The process that will run this job (BackgroundTasks / the Vídeos Prontos worker run it in the SAME
+            # process). The recovery sweeper fails rows whose process stopped beating (upload_recovery).
+            "worker_instance": instance_id(),
         }
         # youtube-drive-folder-fanout columns — omitted from payload when
         # None so legacy callers + the single-file paths don't accidentally
@@ -385,10 +446,11 @@ class UploadService:
                     org_id=org_id,
                     created_by=created_by,
                     metadata=metadata,
-                    source_type="browser",
-                    # source_url records the original folder for audit
-                    # — it is NOT what `_materialise_source` looks at
-                    # (the worker uses the canonical on-disk path).
+                    # A child with its Drive file id is RE-FETCHABLE: the staged copy lives in the container's tmp,
+                    # which every restart/deploy wipes, so a retry re-downloads that one file by id (root cause 5,
+                    # 2026-12-02). Without an id (gdown's listing gave none) it is a plain staged file.
+                    source_type=SOURCE_DRIVE_FOLDER_FILE if ref.drive_file_id else "browser",
+                    # source_url records the original folder (audit); the worker reads the staged path first.
                     source_url=drive_folder_url,
                     file_name=ref.file_name,
                     file_size_bytes=ref.file_size_bytes,
@@ -429,6 +491,7 @@ class UploadService:
                 self._mark_failed(
                     queued.job_id,
                     f"failed to stage Drive file on disk: {exc}",
+                    org_id=org_id,
                 )
                 continue
 
@@ -515,52 +578,141 @@ class UploadService:
         if job is None:
             logger.error("run_upload_job: job_id=%s not found", job_id)
             return
+        if job.get("status") in PUBLISHED_STATUSES:
+            # Never upload a published file again (a re-delivered trigger / a retry of the wrong row).
+            logger.warning("run_upload_job: job %s is already %s -- not uploading again", job_id, job.get("status"))
+            return
 
-        queue_token = self._acquire_queue_slot(job_id)
+        tracker = self._tracker(job_id, job)
+        # This process owns the row from now on (the recovery sweeper's liveness signal).
+        self._update_row(job_id, worker_instance=instance_id())
+        if tracker.stage != prog.NA_FILA:
+            # A retried / re-run job starts over in the queue (`falhou -> na_fila` is an event too).
+            tracker.set_stage(prog.NA_FILA, dados={"motivo": "reexecucao"})
+
         try:
-            self._do_upload_pipeline(job_id, job)
+            queue_token = self._acquire_queue_slot(job_id, tracker)
+        except QueueWaitTimeout as exc:
+            self._release_queue_slot(True, job_id)
+            self._mark_failed(
+                job_id,
+                MSG_FILA_ESGOTADA.format(minutos=int(exc.waited_s // 60), posicao=exc.position),
+                tracker,
+            )
+            return
+
+        heartbeat = (
+            LeaseHeartbeat(
+                UploadQueue(self._redis_client),
+                str(job_id),
+                last_activity=tracker.last_activity,
+                on_beat=lambda: beat_instance(self._redis_client),
+            )
+            if queue_token
+            else None
+        )
+        try:
+            if heartbeat is not None:
+                heartbeat.__enter__()
+            self._do_upload_pipeline(job_id, job, tracker)
+        except Exception as exc:
+            # The background worker has no other error surface: a crash anywhere in the pipeline fails the row
+            # honestly instead of leaving it `processing` forever.
+            logger.exception("run_upload_job: pipeline crashed for job_id=%s", job_id)
+            self._mark_failed(job_id, f"Falha inesperada no envio: {type(exc).__name__}: {exc}", tracker)
         finally:
+            if heartbeat is not None:
+                heartbeat.__exit__(None, None, None)
             self._release_queue_slot(queue_token, job_id)
 
-    def _acquire_queue_slot(self, job_id: UUID) -> bool:
-        """Enqueue + block until the job is within the run band.
+    def fail_interrupted_job(self, *, job_id: UUID) -> bool:
+        """Fail an in-flight row whose process died (restart): "interrompido por reinício", stage ``falhou``, queue
+        entry dropped. Compare-and-set on status + owner -- a row a live process just took is left alone."""
+        from app.modules.youtube.services.upload_recovery import fail_dead_job
 
-        Returns True when the queue is enabled (release should fire),
-        False when the Redis client is None (no-op).
+        response = (
+            self._admin.schema(_SCHEMA).table(_TABLE)
+            .select("id,org_id,status,stage,worker_instance").eq("id", str(job_id)).limit(1).execute()
+        )
+        row = (response.data or [None])[0]
+        if row is None or row.get("status") in TERMINAL_STATUSES:
+            return False
+        return fail_dead_job(
+            self._admin, self._redis_client, self._stage_log(), row,
+            now_iso=lambda: datetime.now(timezone.utc).isoformat(),
+        )
+
+    def _queue_max_wait(self) -> float:
+        if self._max_queue_wait_seconds is not None:
+            return float(self._max_queue_wait_seconds)
+        from app.config import settings
+        from app.modules.youtube.services.upload_queue import DEFAULT_MAX_WAIT_SECONDS
+
+        return float(getattr(settings, "upload_queue_max_wait_seconds", DEFAULT_MAX_WAIT_SECONDS))
+
+    def _live_job_ids(self, job_ids: list[str]) -> set[str]:
+        """The queue's ghost check: of ``job_ids``, those whose `upload_jobs` row exists and is NOT terminal."""
+        if not job_ids:
+            return set()
+        response = (
+            self._admin
+            .schema(_SCHEMA)
+            .table(_TABLE)
+            .select("id,status")
+            .in_("id", list(job_ids))
+            .execute()
+        )
+        return {str(r["id"]) for r in (response.data or []) if r.get("status") not in TERMINAL_STATUSES}
+
+    def _acquire_queue_slot(self, job_id: UUID, tracker: prog.ProgressTracker | None = None) -> bool:
+        """Enqueue + block (bounded) until the job is within the run band.
+
+        Returns True when the queue is enabled (release should fire), False when the Redis client is None or
+        Redis failed (the upload proceeds without the queue -- logged). Raises :class:`QueueWaitTimeout` when the
+        wait hit its bound (the caller fails the job honestly). Every tick renews this job's lease and prunes
+        dead entries (lease expired / row terminal or missing) -- the sync wait used to prune nothing.
         """
         if self._redis_client is None:
             return False
         from app.config import settings
-        from app.modules.youtube.services.upload_queue import UploadQueue
 
         queue = UploadQueue(self._redis_client)
         max_concurrent = max(1, getattr(settings, "upload_max_concurrent", 1))
         job_key = str(job_id)
-        try:
-            queue.enqueue(job_key)
-        except Exception:
-            logger.exception(
-                "upload_queue.enqueue failed for job %s — proceeding without queue", job_id
-            )
-            return False
+        sleep = self._queue_sleep or time.sleep
 
-        # Blocking sync wait — we're already inside an asyncio.to_thread call
-        # (or a BackgroundTasks worker thread), so sleeping here is fine.
-        # The outer asyncio loop stays free for other requests.
-        import time
-        # poll-budget: 3s tick while this upload waits for its queue turn (blocking thread); 0 Supabase calls/tick (Redis queue position only); worst 28800/day per upload waiting nonstop (bounded by the queue wait); idle=fixed
-        while True:
+        def on_poll(pos: int) -> None:
+            if tracker is not None:
+                tracker.queue_waiting(pos)
+
+        for attempt in (1, 2):
             try:
-                pos = queue.position(job_key)
+                queue.enqueue(job_key)
+                beat_instance(self._redis_client)
             except Exception:
-                logger.exception(
-                    "upload_queue.position failed for job %s — proceeding without wait",
-                    job_id,
+                logger.exception("upload_queue.enqueue failed for job %s -- proceeding without queue", job_id)
+                return False
+            try:
+                # Blocking wait -- we run inside asyncio.to_thread / a BackgroundTasks worker thread.
+                queue.wait_for_turn_blocking(
+                    job_key,
+                    max_concurrent=max_concurrent,
+                    max_wait_seconds=self._queue_max_wait(),
+                    is_live_job=self._live_job_ids,
+                    on_poll=on_poll,
+                    sleep=sleep,
                 )
                 return True
-            if pos == 0 or pos <= max_concurrent:
+            except QueueWaitTimeout:
+                raise
+            except QueueError:
+                # Our own entry vanished (its lease lapsed while this thread was starved). Re-join at the back once.
+                logger.warning("upload_queue: entry of job %s vanished while waiting (attempt %d)", job_id, attempt)
+                continue
+            except Exception:
+                logger.exception("upload_queue wait failed for job %s -- proceeding without wait", job_id)
                 return True
-            time.sleep(3.0)
+        return True
 
     def _release_queue_slot(self, was_acquired: bool, job_id: UUID) -> None:
         """Release the queue slot. Safe to call when acquisition failed."""
@@ -573,22 +725,27 @@ class UploadService:
         except Exception:
             logger.exception("upload_queue.release failed for job %s", job_id)
 
-    def _do_upload_pipeline(self, job_id: UUID, job: dict[str, Any]) -> None:
-        """Inner pipeline — runs AFTER the queue slot is acquired.
+    def _do_upload_pipeline(
+        self, job_id: UUID, job: dict[str, Any], tracker: prog.ProgressTracker | None = None
+    ) -> None:
+        """Inner pipeline -- runs AFTER the queue slot is acquired.
 
-        Split from ``run_upload_job`` so the queue acquire/release is a
-        clean outer wrapper. Behavior unchanged from the pre-queue
-        version below this point.
+        Every stage change goes through ``tracker`` (a transition-log event + the progress row); byte progress of
+        the Drive download and the YouTube resumable upload feeds the bar + ETA (throttled writes).
         """
+        if tracker is None:
+            tracker = self._tracker(job_id, job)
         try:
-            local_path = self._materialise_source(job)
+            local_path = self._materialise_source(job, tracker)
         except gdrive_service.GoogleDriveError as exc:
-            self._mark_failed(job_id, f"Drive download failed: {exc}")
+            self._mark_failed(job_id, f"Drive download failed: {exc}", tracker)
             return
 
         # youtube-drive-folder-fanout Phase 4 — classify + stamp
         # target_format AFTER the file is on disk. Skipped on retries
         # where the row already carries a value (idempotent).
+        if not job.get("target_format"):
+            tracker.set_stage(prog.CLASSIFICANDO)
         target_format = self._classify_and_stamp_target_format(
             job_id=job_id,
             local_path=local_path,
@@ -605,7 +762,15 @@ class UploadService:
         )
 
         try:
-            self._update_status(job_id, status="uploading", progress_percent=20)
+            size = local_path.stat().st_size
+        except OSError:
+            size = None
+        try:
+            tracker.set_stage(
+                prog.ENVIANDO,
+                bytes_total=size,
+                extra={"status": "uploading", "updated_at": datetime.now(timezone.utc).isoformat()},
+            )
             video_id = self._youtube.upload_video(
                 org_id=UUID(job["org_id"]),
                 file_path=str(local_path),
@@ -614,7 +779,9 @@ class UploadService:
                 tags=job.get("tags") or [],
                 privacy_status=job.get("privacy_status") or "private",
                 category_id=job.get("category_id") or "22",
+                on_progress=tracker.bytes_progress,
             )
+            tracker.flush()
         except YouTubeNotConnected as exc:
             # NO cleanup on failure — keep the file on disk so the
             # dashboard retry button can re-run the upload without
@@ -624,17 +791,28 @@ class UploadService:
                 job_id,
                 f"YouTube not connected for this org: {exc}. "
                 "Reconnect via Settings → YouTube before retrying.",
+                tracker,
             )
             return
         except YouTubeServiceError as exc:
-            self._mark_failed(job_id, f"YouTube upload failed: {exc}")
+            self._mark_failed(job_id, f"YouTube upload failed: {exc}", tracker)
             return
         except Exception as exc:
             # Catch-all because the background worker has no other error
             # surface — let the user SEE the failure on the job row.
             logger.exception("upload_video raised unexpected error for job_id=%s", job_id)
-            self._mark_failed(job_id, f"Unexpected upload failure: {exc}")
+            self._mark_failed(job_id, f"Unexpected upload failure: {exc}", tracker)
             return
+
+        # The bytes are on YouTube: from here on, every failure path keeps the video id on the row.
+        tracker.set_stage(
+            prog.FINALIZANDO,
+            extra={
+                "status": "processing",
+                "youtube_video_id": video_id,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            },
+        )
 
         # Thumbnail upload (S4-2) — best-effort. The video stays up even
         # if the thumbnail fails; YT picks a frame from the video as the
@@ -648,33 +826,26 @@ class UploadService:
                 thumbnail_url=thumbnail_url,
             )
 
-        # YT-side processing. The insert call returns once YT has
-        # received the bytes, but the video isn't immediately playable —
-        # YT still has to transcode it. Mark "processing" then poll
-        # ``get_processing_status`` until ``upload_status == "processed"``
-        # so the completion notification arrives only when the operator
-        # can actually share the URL. Bounded by ``YT_PROCESSING_TIMEOUT_S``
-        # so a stuck-processing video doesn't block the pipeline forever.
-        self._update_status(
-            job_id,
-            status="processing",
-            progress_percent=99,
-            youtube_video_id=video_id,
-        )
-        self._wait_for_yt_processing(
-            job_id=job_id, org_id=UUID(job["org_id"]), video_id=video_id
-        )
+        # YT-side processing: poll until playable, bounded by YT_PROCESSING_TIMEOUT_S.
+        try:
+            self._wait_for_yt_processing(
+                job_id=job_id, org_id=UUID(job["org_id"]), video_id=video_id, tracker=tracker
+            )
+        except YouTubeServiceError as exc:
+            self._mark_failed(job_id, str(exc), tracker)
+            return
 
         # Success path — mark published + cleanup the local file. The
         # cleanup runs HERE (not in a finally) so failure paths keep the
-        # file for retry. Both gdrive- and browser-sourced jobs cleanup
-        # the same way; the router writes browser uploads with a
-        # job-id-prefixed name so cleanup is unambiguous either way.
-        self._update_status(
-            job_id,
-            status="published",
-            progress_percent=100,
-            youtube_video_id=video_id,
+        # file for retry.
+        tracker.set_stage(
+            prog.PUBLICADO,
+            dados={"youtube_video_id": video_id},
+            extra={
+                "status": "published",
+                "youtube_video_id": video_id,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            },
         )
         try:
             gdrive_service.cleanup(local_path)
@@ -686,12 +857,7 @@ class UploadService:
             )
 
         # ─── Phase 4: notification dispatch ────────────────────────────
-        # Stays at 'published' when:
-        #   - notify_recipients[] is empty (opt-out path)
-        #   - all dispatch attempts fail (preserves auditability —
-        #     'notified' should only fire when at least one recipient
-        #     actually heard about the new video)
-        # Transitions to 'notified' when ≥1 send succeeded.
+        # Stays at 'published' when notify_recipients[] is empty or every send failed; 'notified' when ≥1 succeeded.
         notify_ids = job.get("notify_recipients") or []
         if self._notification_service and notify_ids:
             self._dispatch_notifications(job_id)
@@ -829,7 +995,37 @@ class UploadService:
             return None
         return response.data[0]
 
-    def _materialise_source(self, job: dict[str, Any]) -> Path:
+    def _refetch_drive_file(
+        self, job: dict[str, Any], local_path: Path, tracker: prog.ProgressTracker | None
+    ) -> Path:
+        """A Drive-folder child whose staged copy is gone (the container tmp was wiped by a restart/deploy):
+        download THAT file again by its Drive id and stage it at the canonical path (a later retry reuses it)."""
+        file_id = job["source_file_id"]
+        logger.warning("upload: staged file of job %s is gone -- re-downloading Drive file %s", job["id"], file_id)
+        if tracker is not None:
+            tracker.set_stage(
+                prog.BAIXANDO,
+                dados={"motivo": "arquivo_local_ausente"},
+                extra={"status": "downloading", "updated_at": datetime.now(timezone.utc).isoformat()},
+            )
+        result = self._drive_download(
+            drive_url=f"https://drive.google.com/file/d/{file_id}/view",
+            target_dir=self._upload_dir / "drive" / str(job["id"]),
+            on_progress=tracker.bytes_progress if tracker is not None else None,
+        )
+        if tracker is not None:
+            tracker.flush()
+        try:
+            return rename_for_job(
+                result.local_path, UUID(str(job["id"])), job["file_name"], target_dir=self._upload_dir
+            )
+        except OSError:
+            logger.exception("upload: could not stage the re-downloaded file of job %s -- using it in place", job["id"])
+            return result.local_path
+
+    def _materialise_source(
+        self, job: dict[str, Any], tracker: prog.ProgressTracker | None = None
+    ) -> Path:
         """Return a local file path that ``upload_video`` can read.
 
         Browser uploads already live at ``upload_dir/<job_id>__<file_name>``;
@@ -839,18 +1035,26 @@ class UploadService:
         Phase 5: folder URLs route through ``pick_youtube_video`` which
         downloads all files, classifies them (YT vs REELS), picks the
         YouTube-format one, and cleans up the rest."""
-        if job["source_type"] == "browser":
+        if job["source_type"] in STAGED_SOURCE_TYPES:
             local_path = self._upload_dir / f"{job['id']}__{job['file_name']}"
-            if not local_path.exists():
-                raise gdrive_service.GoogleDriveError(
-                    f"browser-uploaded file missing: {local_path}. "
-                    "It may have been cleaned up before the worker ran."
-                )
-            return local_path
+            if local_path.exists():
+                return local_path
+            if job["source_type"] == SOURCE_DRIVE_FOLDER_FILE and job.get("source_file_id"):
+                return self._refetch_drive_file(job, local_path, tracker)
+            raise gdrive_service.GoogleDriveError(
+                f"browser-uploaded file missing: {local_path}. "
+                "It may have been cleaned up before the worker ran."
+            )
 
         # gdrive — single file or folder
         source_url = job["source_url"]
-        self._update_status(UUID(job["id"]), status="downloading", progress_percent=5)
+        if tracker is not None:
+            tracker.set_stage(
+                prog.BAIXANDO,
+                extra={"status": "downloading", "updated_at": datetime.now(timezone.utc).isoformat()},
+            )
+        else:
+            self._update_status(UUID(job["id"]), status="downloading", progress_percent=5)
 
         if gdrive_service.is_folder_url(source_url):
             # Folder path: download all files, classify, pick YT
@@ -866,10 +1070,13 @@ class UploadService:
             return folder_result.local_path
         else:
             # Single file path
-            result = gdrive_service.download_from_drive(
+            result = self._drive_download(
                 drive_url=source_url,
                 target_dir=self._upload_dir / "drive",
+                on_progress=tracker.bytes_progress if tracker is not None else None,
             )
+            if tracker is not None:
+                tracker.flush()
             self._update_row(
                 UUID(job["id"]),
                 file_name=result.file_name,
@@ -971,8 +1178,12 @@ class UploadService:
         job_id: UUID,
         org_id: UUID,
         video_id: str,
+        tracker: prog.ProgressTracker | None = None,
     ) -> None:
         """Poll YT's processingDetails until the video is playable.
+
+        Raises :class:`YouTubeServiceError` when YouTube reports the video failed / was rejected (the caller
+        fails the job). ``tracker.touch()`` on every poll keeps the row's sign of life fresh.
 
         Polls every ``YT_PROCESSING_POLL_S`` seconds, up to
         ``YT_PROCESSING_TIMEOUT_S`` total. Each poll costs 1 quota unit
@@ -1019,8 +1230,10 @@ class UploadService:
             if up in {"failed", "rejected", "deleted"} or proc == "failed" or proc == "terminated":
                 msg = f"YouTube processing failed: upload_status={up} processing_status={proc}"
                 logger.error("yt-processing: %s (video_id=%s)", msg, video_id)
-                self._mark_failed(job_id, msg)
                 raise YouTubeServiceError(msg)
+
+            if tracker is not None:
+                tracker.touch()
 
             # Periodic visibility log (every ~60s) so the operator can
             # see we're still polling, without spamming.
@@ -1098,13 +1311,30 @@ class UploadService:
         self._update_row(job_id, target_format=target)
         return target
 
-    def _mark_failed(self, job_id: UUID, error_message: str) -> None:
-        self._update_row(
-            job_id,
-            status="failed",
-            error_message=error_message,
-            updated_at=datetime.now(timezone.utc).isoformat(),
-        )
+    def _mark_failed(
+        self,
+        job_id: UUID,
+        error_message: str,
+        tracker: prog.ProgressTracker | None = None,
+        *,
+        org_id: Any = None,
+        de_stage: str = prog.NA_FILA,
+    ) -> None:
+        """status ``failed`` + the reason, and the stage ``-> falhou`` event (through ``tracker`` when the job ran,
+        else straight through the transition log from ``de_stage``)."""
+        row = {
+            "status": "failed",
+            "error_message": error_message,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "eta_seconds": None,
+        }
+        if tracker is not None:
+            tracker.set_stage(prog.FALHOU, dados={"erro": error_message[:200]}, extra=row)
+            return
+        self._update_row(job_id, **row)
+        if org_id is not None:
+            prog.transition_stage(self._stage_log(), org_id=org_id, job_id=job_id, de=de_stage, para=prog.FALHOU,
+                                  dados={"erro": error_message[:200]})
 
     # ─── Retry surface (dashboard "🔄 Tentar de novo" button) ───────────
     def retry_failed_job(
@@ -1162,7 +1392,17 @@ class UploadService:
             status="queued",
             error_message=None,
             progress_percent=0,
+            stage_bytes_done=None,
+            stage_bytes_total=None,
+            throughput_bps=None,
+            eta_seconds=None,
+            queue_position=None,
+            progress_at=datetime.now(timezone.utc).isoformat(),
             updated_at=datetime.now(timezone.utc).isoformat(),
+        )
+        prog.transition_stage(
+            self._stage_log(), org_id=org_id, job_id=job_id, de=row.get("stage") or prog.FALHOU,
+            para=prog.NA_FILA, dados={"motivo": "retry"},
         )
         refreshed = self.get_job(job_id=job_id, org_id=org_id)
         return refreshed or row

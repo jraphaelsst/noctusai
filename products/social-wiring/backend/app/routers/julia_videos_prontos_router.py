@@ -88,6 +88,15 @@ def listar(
     return {"data": service.listar(coerce_org_uuid(auth[2]), limite)}
 
 
+@router.get("/ultima")
+def ultima(
+    auth: tuple = Depends(get_current_user_org),
+    service: svc.JuliaVideosProntosService = Depends(get_videos_prontos_service),
+) -> dict[str, Any]:
+    """The latest submission of the org + its per-video upload progress (the Upload card polls this while active)."""
+    return {"data": service.ultima(coerce_org_uuid(auth[2]))}
+
+
 @router.post("/{submissao_id}/retry", status_code=202)
 async def retry(
     submissao_id: UUID,
