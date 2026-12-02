@@ -19,6 +19,7 @@ A skill = `.claude/skills/<name>/SKILL.md`: frontmatter (`name` + `description`,
 3. **Body = a thin WORKFLOW**, not a doc: numbered steps + which MCP tools to call in sequence + a `## Guardrails` + a `## Depth` pointer to the KB home.
 4. **Never restate KB.** The skill carries the *procedure*; KB carries the *depth*. A skill that copy-pastes a KB body is a new drift generator — point, don't copy (`→ KB § …`).
 5. **DRY on creation (user mandate):** when a procedure moves INTO a skill, DELETE it from its old home (CLAUDE.md §2/§3 routing rows, duplicated memory). Re-home, don't duplicate.
+7. **Routing corpus rows:** a new skill or command adds >= 2 labelled prompts (pt-BR and/or English, one near-verbatim trigger + one natural paraphrase) to `mcp/noctusai/tests/fixtures/skill_routing/corpus.jsonl` in the same commit; run `python mcp/noctusai/cli.py --skill-routing-report` (lexical proxy, not the model) and fix a description that loses its route. The test fails on an entry with < 2 rows. → `KB § PATTERNS/common/claude-md-router-discipline.md`
 6. **Register intent:** new noc skills expand the CLAUDE.md skills keep-list — note it (a methodology decision), don't silently add.
 
 ## Vendoring an external skill (bring-in-home, never depend)

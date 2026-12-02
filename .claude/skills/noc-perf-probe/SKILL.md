@@ -1,6 +1,6 @@
 ---
 name: noc-perf-probe
-description: Use when performance must be analyzed — "analyze performance of X", "how fast is this app", "before/after performance", "waterfall", "perf probe".
+description: Use when performance must be analyzed — "analyze performance of X", "how fast is this app", "profile this page", "duplicate requests", "before/after performance", "waterfall", "perf probe".
 version: 1.0.0
 ---
 
