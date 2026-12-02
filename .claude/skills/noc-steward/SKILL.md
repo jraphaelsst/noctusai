@@ -1,6 +1,6 @@
 ---
 name: noc-steward
-description: Use when this session is the release steward — "you are the steward", "watch the queue", "drain the inbox", "batch red", "entry ejected", or a peer request in your inbox.
+description: Use when this session is the release steward — "you are the steward", "watch the queue", "is the queue moving?", "drain the inbox", "batch red", "entry ejected", or a peer request in your inbox.
 version: 1.0.0
 ---
 

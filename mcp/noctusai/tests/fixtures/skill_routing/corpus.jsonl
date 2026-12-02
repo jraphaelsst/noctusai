@@ -1,0 +1,186 @@
+{"id": "agent-architecture-audit-1", "prompt": "o agente piorou depois do deploy, não sei qual camada quebrou", "expected": ["agent-architecture-audit"]}
+{"id": "agent-architecture-audit-2", "prompt": "the tool is flaky and the agent skipped the tool call, which layer is broken?", "expected": ["agent-architecture-audit"]}
+{"id": "agent-architecture-audit-3", "prompt": "works in the playground but not in our wrapper", "expected": ["agent-architecture-audit"]}
+{"id": "click-path-audit-1", "prompt": "o botão Salvar não faz nada, mas o handler funciona", "expected": ["click-path-audit"]}
+{"id": "click-path-audit-2", "prompt": "this toggle does nothing, the handler undoes itself after the store refactor", "expected": ["click-path-audit"]}
+{"id": "click-path-audit-3", "prompt": "the final UI state is wrong after clicking, state reset by another action", "expected": ["click-path-audit"]}
+{"id": "edicao-video-audio-1", "prompt": "normaliza o áudio desse vídeo pra -14 LUFS", "expected": ["edicao-video-audio"]}
+{"id": "edicao-video-audio-2", "prompt": "abaixa a música quando eu falo, deixa a música de fundo mais baixa", "expected": ["edicao-video-audio"]}
+{"id": "edicao-video-audio-3", "prompt": "the audio is too quiet, can you fix the loudness and add a sound effect?", "expected": ["edicao-video-audio"]}
+{"id": "edicao-video-checagem-de-gancho-1", "prompt": "checa o gancho do meu reel, o início está fraco", "expected": ["edicao-video-checagem-de-gancho"]}
+{"id": "edicao-video-checagem-de-gancho-2", "prompt": "how strong is the hook in the first seconds of this video?", "expected": ["edicao-video-checagem-de-gancho"]}
+{"id": "edicao-video-checagem-de-gancho-3", "prompt": "analisa os primeiros segundos, primeiro quadro está preto", "expected": ["edicao-video-checagem-de-gancho"]}
+{"id": "edicao-video-corte-e-legenda-1", "prompt": "tira os silêncios e coloca legenda nesse vídeo", "expected": ["edicao-video-corte-e-legenda"]}
+{"id": "edicao-video-corte-e-legenda-2", "prompt": "corta as pausas e deixa só a última tomada", "expected": ["edicao-video-corte-e-legenda"]}
+{"id": "edicao-video-corte-e-legenda-3", "prompt": "remove the pauses and mistakes, then add captions: a simple cleanup cut", "expected": ["edicao-video-corte-e-legenda"]}
+{"id": "edicao-video-escolha-de-estilo-1", "prompt": "qual estilo usar pra um tour do imóvel?", "expected": ["edicao-video-escolha-de-estilo"]}
+{"id": "edicao-video-escolha-de-estilo-2", "prompt": "me sugere um estilo mais dinâmico pra esse vídeo", "expected": ["edicao-video-escolha-de-estilo"]}
+{"id": "edicao-video-escolha-de-estilo-3", "prompt": "which preset fits a before and after video?", "expected": ["edicao-video-escolha-de-estilo"]}
+{"id": "edicao-video-inserts-e-broll-1", "prompt": "coloca b-roll quando eu falo do bairro", "expected": ["edicao-video-inserts-e-broll"]}
+{"id": "edicao-video-inserts-e-broll-2", "prompt": "insere a imagem do imóvel enquanto eu descrevo a sala", "expected": ["edicao-video-inserts-e-broll"]}
+{"id": "edicao-video-inserts-e-broll-3", "prompt": "add a card with the price number and a punch-in zoom on the cut", "expected": ["edicao-video-inserts-e-broll"]}
+{"id": "edicao-video-legenda-por-palavra-1", "prompt": "quero legenda palavra por palavra estilo karaokê", "expected": ["edicao-video-legenda-por-palavra"]}
+{"id": "edicao-video-legenda-por-palavra-2", "prompt": "a legenda está dessincronizada, corrigir sincronia", "expected": ["edicao-video-legenda-por-palavra"]}
+{"id": "edicao-video-legenda-por-palavra-3", "prompt": "highlight the spoken word in the caption, synced lettering", "expected": ["edicao-video-legenda-por-palavra"]}
+{"id": "edicao-video-preparo-de-midia-1", "prompt": "o render ficou com cor estranha, vídeo do iPhone em HDR", "expected": ["edicao-video-preparo-de-midia"]}
+{"id": "edicao-video-preparo-de-midia-2", "prompt": "arquivo muito grande para transcrever, dividir o áudio", "expected": ["edicao-video-preparo-de-midia"]}
+{"id": "edicao-video-preparo-de-midia-3", "prompt": "probe this clip with ffprobe and fix the variable frame rate", "expected": ["edicao-video-preparo-de-midia"]}
+{"id": "edicao-video-referencia-para-preset-1", "prompt": "faz no estilo desse vídeo de referência e salva meu estilo", "expected": ["edicao-video-referencia-para-preset"]}
+{"id": "edicao-video-referencia-para-preset-2", "prompt": "analisa esse vídeo e cria um preset a partir dele", "expected": ["edicao-video-referencia-para-preset"]}
+{"id": "edicao-video-referencia-para-preset-3", "prompt": "copy the style of this reference video and turn it into a preset", "expected": ["edicao-video-referencia-para-preset"]}
+{"id": "edicao-video-zona-segura-1", "prompt": "a legenda some atrás do botão do Instagram, checar zona segura", "expected": ["edicao-video-zona-segura"]}
+{"id": "edicao-video-zona-segura-2", "prompt": "texto cortado no reel, checar posição do texto", "expected": ["edicao-video-zona-segura"]}
+{"id": "edicao-video-zona-segura-3", "prompt": "is the caption inside the safe zone for TikTok?", "expected": ["edicao-video-zona-segura"]}
+{"id": "loop-design-check-1", "prompt": "quero desenhar um loop pro agente rodar a noite toda", "expected": ["loop-design-check"]}
+{"id": "loop-design-check-2", "prompt": "review this loop: an agent that fixes failing tests on a schedule", "expected": ["loop-design-check"]}
+{"id": "loop-design-check-3", "prompt": "will this loop run away? agent runs overnight", "expected": ["loop-design-check"]}
+{"id": "noc-absorb-product-1", "prompt": "absorb the clinica workspace into noc as a product", "expected": ["noc-absorb-product"]}
+{"id": "noc-absorb-product-2", "prompt": "traz o repo irmão pra dentro do noc como produto", "expected": ["noc-absorb-product"]}
+{"id": "noc-absorb-product-3", "prompt": "fold the sibling seed-workspace into noc", "expected": ["noc-absorb-product"]}
+{"id": "noc-archive-absorb-1", "prompt": "archive this project and close out findings.md", "expected": ["noc-archive-absorb"]}
+{"id": "noc-archive-absorb-2", "prompt": "vamos encerrar o projeto, arquiva e absorve os aprendizados", "expected": ["noc-archive-absorb"]}
+{"id": "noc-archive-absorb-3", "prompt": "stop the background agents, this session is ending", "expected": ["noc-archive-absorb"]}
+{"id": "noc-branch-dispatch-1", "prompt": "dispatch agents to build these four slices in parallel", "expected": ["noc-branch-dispatch"]}
+{"id": "noc-branch-dispatch-2", "prompt": "branch yourself and dispatch 3 engineers on file-disjoint slices", "expected": ["noc-branch-dispatch"]}
+{"id": "noc-branch-dispatch-3", "prompt": "roda isso em paralelo com vários engenheiros", "expected": ["noc-branch-dispatch"]}
+{"id": "noc-cache-writes-1", "prompt": "add a useMutation hook for creating a lead", "expected": ["noc-cache-writes"]}
+{"id": "noc-cache-writes-2", "prompt": "a lista só atualiza depois de um segundo, fica velha depois do Salvar", "expected": ["noc-cache-writes"]}
+{"id": "noc-cache-writes-3", "prompt": "invalidateQueries is not enough, the list stays stale after the job starts", "expected": ["noc-cache-writes"]}
+{"id": "noc-container-debug-1", "prompt": "the container won't go healthy", "expected": ["noc-container-debug"]}
+{"id": "noc-container-debug-2", "prompt": "meu fix não foi aplicado, rebuild do container", "expected": ["noc-container-debug"]}
+{"id": "noc-container-debug-3", "prompt": "the build is broken and containers are out of sync", "expected": ["noc-container-debug"]}
+{"id": "noc-contextualize-1", "prompt": "contextualize", "expected": ["noc-contextualize", "/contextualize"]}
+{"id": "noc-contextualize-2", "prompt": "please contextualize, I don't know what this platform is", "expected": ["noc-contextualize"]}
+{"id": "noc-contextualize-3", "prompt": "contextualiza esse projeto pra mim", "expected": ["noc-contextualize"]}
+{"id": "noc-contract-first-1", "prompt": "wire the frontend to the backend for the new endpoint", "expected": ["noc-contract-first"]}
+{"id": "noc-contract-first-2", "prompt": "conecta o front com o endpoint novo, contract-first", "expected": ["noc-contract-first"]}
+{"id": "noc-contract-first-3", "prompt": "build the API and the UI for this feature", "expected": ["noc-contract-first"]}
+{"id": "noc-council-1", "prompt": "convene the council on this plan", "expected": ["noc-council"]}
+{"id": "noc-council-2", "prompt": "roda o conselho nessa decisão antes de travar", "expected": ["noc-council"]}
+{"id": "noc-council-3", "prompt": "challenge this plan with the five lenses", "expected": ["noc-council"]}
+{"id": "noc-daily-ops-1", "prompt": "bom dia", "expected": ["noc-daily-ops"]}
+{"id": "noc-daily-ops-2", "prompt": "good morning, what needs my attention?", "expected": ["noc-daily-ops"]}
+{"id": "noc-daily-ops-3", "prompt": "anything broken on the platform today?", "expected": ["noc-daily-ops"]}
+{"id": "noc-dep-update-1", "prompt": "bump vite to the latest version", "expected": ["noc-dep-update"]}
+{"id": "noc-dep-update-2", "prompt": "dependabot PR can't go green, CVE alert on postcss", "expected": ["noc-dep-update"]}
+{"id": "noc-dep-update-3", "prompt": "upgrade react-router and pin this version", "expected": ["noc-dep-update"]}
+{"id": "noc-fast-responses-1", "prompt": "this page is slow, p95 is bad", "expected": ["noc-fast-responses"]}
+{"id": "noc-fast-responses-2", "prompt": "tem N+1 nessa query, a rota demora segundos", "expected": ["noc-fast-responses"]}
+{"id": "noc-fast-responses-3", "prompt": "adding a new endpoint, check the latency budget", "expected": ["noc-fast-responses"]}
+{"id": "noc-hygiene-1", "prompt": "run a hygiene scan before I leave", "expected": ["noc-hygiene"]}
+{"id": "noc-hygiene-2", "prompt": "any duplication to absorb? dead code sweep", "expected": ["noc-hygiene"]}
+{"id": "noc-hygiene-3", "prompt": "tem worktree velha ocupando disco, o que limpar?", "expected": ["noc-hygiene"]}
+{"id": "noc-ig-analysis-1", "prompt": "analyse this instagram reel and its comments", "expected": ["noc-ig-analysis"]}
+{"id": "noc-ig-analysis-2", "prompt": "analisar os reels dessa conta, aprender com o criador", "expected": ["noc-ig-analysis"]}
+{"id": "noc-ig-analysis-3", "prompt": "study this profile's reels and extract the patterns", "expected": ["noc-ig-analysis"]}
+{"id": "noc-iterate-1", "prompt": "refine the agent, run the eval loop", "expected": ["noc-iterate"]}
+{"id": "noc-iterate-2", "prompt": "fix the failing evals for agente-base", "expected": ["noc-iterate"]}
+{"id": "noc-iterate-3", "prompt": "rodada de refino do Julia, por que não melhorou?", "expected": ["noc-iterate"]}
+{"id": "noc-learn-refine-1", "prompt": "let's learn while we implement this", "expected": ["noc-learn-refine"]}
+{"id": "noc-learn-refine-2", "prompt": "aprender enquanto a gente constrói, refina ao longo do caminho", "expected": ["noc-learn-refine"]}
+{"id": "noc-learn-refine-3", "prompt": "evaluate this method as we go and refine", "expected": ["noc-learn-refine"]}
+{"id": "noc-mcp-tool-1", "prompt": "write a script to automate this report", "expected": ["noc-mcp-tool"]}
+{"id": "noc-mcp-tool-2", "prompt": "new scripts/ file for syncing the data", "expected": ["noc-mcp-tool"]}
+{"id": "noc-mcp-tool-3", "prompt": "make a tool that exports the ledger", "expected": ["noc-mcp-tool"]}
+{"id": "noc-meta-ads-report-1", "prompt": "analyse the ONE1234 campaign", "expected": ["noc-meta-ads-report"]}
+{"id": "noc-meta-ads-report-2", "prompt": "relatório de campanha dos anúncios da semana", "expected": ["noc-meta-ads-report"]}
+{"id": "noc-meta-ads-report-3", "prompt": "how are our meta ads doing, hook rate of the ads?", "expected": ["noc-meta-ads-report"]}
+{"id": "noc-new-agent-1", "prompt": "create a new agent like Julia", "expected": ["noc-new-agent"]}
+{"id": "noc-new-agent-2", "prompt": "criar agente novo para SDR", "expected": ["noc-new-agent"]}
+{"id": "noc-new-agent-3", "prompt": "is this agent ready to publish? what is missing", "expected": ["noc-new-agent"]}
+{"id": "noc-new-product-1", "prompt": "scaffold a new product for a client", "expected": ["noc-new-product"]}
+{"id": "noc-new-product-2", "prompt": "criar um produto novo no noc para a clínica", "expected": ["noc-new-product"]}
+{"id": "noc-new-product-3", "prompt": "new store product built from the seed", "expected": ["noc-new-product"]}
+{"id": "noc-organ-consume-check-1", "prompt": "before I build a credentials list component, does a canonical organ exist?", "expected": ["noc-organ-consume-check"]}
+{"id": "noc-organ-consume-check-2", "prompt": "vou criar um componente de login no produto, já existe organ?", "expected": ["noc-organ-consume-check"]}
+{"id": "noc-organ-consume-check-3", "prompt": "check the organ catalog for a digest card before re-implementing", "expected": ["noc-organ-consume-check"]}
+{"id": "noc-perf-probe-1", "prompt": "analyze the performance of this app, show the waterfall", "expected": ["noc-perf-probe"]}
+{"id": "noc-perf-probe-2", "prompt": "how fast is the page now, compare before and after", "expected": ["noc-perf-probe"]}
+{"id": "noc-perf-probe-3", "prompt": "profile this page for duplicate requests", "expected": ["noc-perf-probe"]}
+{"id": "noc-questionnaire-1", "prompt": "me entrevista antes de decidir, não assuma nada", "expected": ["noc-questionnaire"]}
+{"id": "noc-questionnaire-2", "prompt": "act as a questionnaire, interview me about the scope", "expected": ["noc-questionnaire"]}
+{"id": "noc-questionnaire-3", "prompt": "ask me along the way, never assume", "expected": ["noc-questionnaire"]}
+{"id": "noc-refs-sheet-1", "prompt": "atualizar a planilha da Cindy com os links do Drive", "expected": ["noc-refs-sheet"]}
+{"id": "noc-refs-sheet-2", "prompt": "feed the Priscila sheet with the ONE1234 reference links", "expected": ["noc-refs-sheet"]}
+{"id": "noc-refs-sheet-3", "prompt": "preencher a planilha de referências", "expected": ["noc-refs-sheet"]}
+{"id": "noc-research-1", "prompt": "pesquise o que os especialistas dizem sobre isso", "expected": ["noc-research"]}
+{"id": "noc-research-2", "prompt": "research reliable sources on this topic", "expected": ["noc-research"]}
+{"id": "noc-research-3", "prompt": "what does the internet say about it? fontes confiáveis", "expected": ["noc-research"]}
+{"id": "noc-reverse-engineer-1", "prompt": "reverse engineer this SaaS so we can build our own", "expected": ["noc-reverse-engineer"]}
+{"id": "noc-reverse-engineer-2", "prompt": "engenharia reversa desse app, mapeia tudo", "expected": ["noc-reverse-engineer"]}
+{"id": "noc-reverse-engineer-3", "prompt": "map everything in this app, understand how it works", "expected": ["noc-reverse-engineer"]}
+{"id": "noc-roadmap-1", "prompt": "create a roadmap with trigger conditions for phase 2", "expected": ["noc-roadmap"]}
+{"id": "noc-roadmap-2", "prompt": "monta um roadmap multi-sessão", "expected": ["noc-roadmap"]}
+{"id": "noc-roadmap-3", "prompt": "plan this multi-session initiative, Phase 1 and Phase 2 deferred", "expected": ["noc-roadmap"]}
+{"id": "noc-security-audit-1", "prompt": "run a security audit on the new routes", "expected": ["noc-security-audit"]}
+{"id": "noc-security-audit-2", "prompt": "can someone read our prompt? leak check", "expected": ["noc-security-audit"]}
+{"id": "noc-security-audit-3", "prompt": "is this endpoint protected? audit routes after the new product", "expected": ["noc-security-audit"]}
+{"id": "noc-self-branch-1", "prompt": "branch yourself and implement this change", "expected": ["noc-self-branch"]}
+{"id": "noc-self-branch-2", "prompt": "vou mexer em código, isola antes, não trabalha no dev", "expected": ["noc-self-branch"]}
+{"id": "noc-self-branch-3", "prompt": "start a task that edits files, self-branch", "expected": ["noc-self-branch"]}
+{"id": "noc-ship-1", "prompt": "ship to main", "expected": ["noc-ship"]}
+{"id": "noc-ship-2", "prompt": "bless this and promote to prod", "expected": ["noc-ship"]}
+{"id": "noc-ship-3", "prompt": "deploy the latest, redeploy to the VPS", "expected": ["noc-ship"]}
+{"id": "noc-steward-1", "prompt": "you are the steward, watch the queue", "expected": ["noc-steward"]}
+{"id": "noc-steward-2", "prompt": "a entrada foi ejetada, batch red, drain the inbox", "expected": ["noc-steward"]}
+{"id": "noc-steward-3", "prompt": "is the merge queue moving?", "expected": ["noc-steward"]}
+{"id": "noc-tax-params-1", "prompt": "atualizar parâmetros fiscais vencidos", "expected": ["noc-tax-params"]}
+{"id": "noc-tax-params-2", "prompt": "mudou a alíquota, re-verify tax params", "expected": ["noc-tax-params"]}
+{"id": "noc-tax-params-3", "prompt": "nova resolução CGSN saiu", "expected": ["noc-tax-params"]}
+{"id": "noc-triage-1", "prompt": "divergence found, should we accept this?", "expected": ["noc-triage"]}
+{"id": "noc-triage-2", "prompt": "is this a one-off or a pattern? F/R/A", "expected": ["noc-triage"]}
+{"id": "noc-triage-3", "prompt": "this came up again, what's the verdict?", "expected": ["noc-triage"]}
+{"id": "noc-verify-seed-1", "prompt": "is the seed ready for this adapter before I dispatch?", "expected": ["noc-verify-seed"]}
+{"id": "noc-verify-seed-2", "prompt": "vamos consumir o seed X, verifica se já existe", "expected": ["noc-verify-seed"]}
+{"id": "noc-verify-seed-3", "prompt": "build a seed for payments, does it already exist?", "expected": ["noc-verify-seed"]}
+{"id": "noc-wiring-audit-1", "prompt": "dashboard all zeros, is this page wired?", "expected": ["noc-wiring-audit"]}
+{"id": "noc-wiring-audit-2", "prompt": "the route exists but there is no data, wiring audit", "expected": ["noc-wiring-audit"]}
+{"id": "noc-wiring-audit-3", "prompt": "essa página gerencia os próprios dados? page-scoped CRUD", "expected": ["noc-wiring-audit"]}
+{"id": "noc-wrap-up-1", "prompt": "are we done? anything else?", "expected": ["noc-wrap-up"]}
+{"id": "noc-wrap-up-2", "prompt": "wrap up, what's left before I push?", "expected": ["noc-wrap-up"]}
+{"id": "noc-wrap-up-3", "prompt": "fechando a tarefa, falta alguma coisa?", "expected": ["noc-wrap-up"]}
+{"id": "skill-creator-1", "prompt": "create a skill for this procedure", "expected": ["skill-creator"]}
+{"id": "skill-creator-2", "prompt": "write a new skill and vendor this one in-home", "expected": ["skill-creator"]}
+{"id": "skill-creator-3", "prompt": "criar uma skill nova", "expected": ["skill-creator"]}
+{"id": "ui-ux-rules-1", "prompt": "UI review of this screen", "expected": ["ui-ux-rules"]}
+{"id": "ui-ux-rules-2", "prompt": "is this screen usable? UX audit", "expected": ["ui-ux-rules"]}
+{"id": "ui-ux-rules-3", "prompt": "revisar a tela antes de entregar", "expected": ["ui-ux-rules"]}
+{"id": "baselines-1", "prompt": "show the kb and code baselines", "expected": ["/baselines"]}
+{"id": "baselines-2", "prompt": "/baselines", "expected": ["/baselines"]}
+{"id": "baselines-3", "prompt": "status dos baselines de ratificação", "expected": ["/baselines"]}
+{"id": "codification-radar-1", "prompt": "run the codification radar", "expected": ["/codification-radar"]}
+{"id": "codification-radar-2", "prompt": "/codification-radar", "expected": ["/codification-radar"]}
+{"id": "codification-radar-3", "prompt": "quais candidatos a promoção no ledger de auto-improvement?", "expected": ["/codification-radar"]}
+{"id": "codify-1", "prompt": "/codify", "expected": ["/codify"]}
+{"id": "codify-2", "prompt": "should this rule become a mechanical gate? codify it", "expected": ["/codify"]}
+{"id": "codify-3", "prompt": "drena o pipeline de codificação", "expected": ["/codify"]}
+{"id": "contextualize-1", "prompt": "/contextualize", "expected": ["/contextualize"]}
+{"id": "contextualize-2", "prompt": "orienta o agente novo no noc-graph, não conheço a plataforma", "expected": ["/contextualize"]}
+{"id": "contextualize-3", "prompt": "fresh agent orientation via the graph", "expected": ["/contextualize"]}
+{"id": "cost-report-1", "prompt": "/cost-report", "expected": ["/cost-report"]}
+{"id": "cost-report-2", "prompt": "quanto gastamos em embeddings por namespace?", "expected": ["/cost-report"]}
+{"id": "cost-report-3", "prompt": "vector cost breakdown per period", "expected": ["/cost-report"]}
+{"id": "gc-1", "prompt": "/gc", "expected": ["/gc"]}
+{"id": "gc-2", "prompt": "methodology garbage collection, measure the always-on budgets", "expected": ["/gc"]}
+{"id": "gc-3", "prompt": "retire stale memory index lines", "expected": ["/gc"]}
+{"id": "refresh-caches-1", "prompt": "/refresh-caches", "expected": ["/refresh-caches"]}
+{"id": "refresh-caches-2", "prompt": "refresh all 5 caches after pulling many changes", "expected": ["/refresh-caches"]}
+{"id": "refresh-caches-3", "prompt": "atualiza todos os caches de uma vez", "expected": ["/refresh-caches"]}
+{"id": "vector-status-1", "prompt": "/vector-status", "expected": ["/vector-status"]}
+{"id": "vector-status-2", "prompt": "how healthy are the vector caches, row counts and freshness?", "expected": ["/vector-status"]}
+{"id": "vector-status-3", "prompt": "estado da plataforma de vetores", "expected": ["/vector-status"]}
+{"id": "verify-pass-1", "prompt": "/verify-pass", "expected": ["/verify-pass"]}
+{"id": "verify-pass-2", "prompt": "scaffold a verify pass for this infra slice", "expected": ["/verify-pass"]}
+{"id": "verify-pass-3", "prompt": "criar Pass-A e Pass-B para o slice de infra", "expected": ["/verify-pass"]}
+{"id": "neg-1", "prompt": "what is the capital of France?", "expected": []}
+{"id": "neg-2", "prompt": "escreve um poema sobre o mar", "expected": []}
+{"id": "neg-3", "prompt": "explain what this Python list comprehension does", "expected": []}
+{"id": "neg-4", "prompt": "traduz esse parágrafo para inglês", "expected": []}
+{"id": "neg-5", "prompt": "quanto é 17 vezes 23?", "expected": []}
+{"id": "neg-6", "prompt": "me conta uma piada", "expected": []}
+{"id": "neg-7", "prompt": "what's a good recipe for brigadeiro?", "expected": []}
+{"id": "neg-8", "prompt": "rename this variable to snake_case", "expected": []}
+{"id": "neg-9", "prompt": "resume esse texto em três linhas", "expected": []}
+{"id": "neg-10", "prompt": "what time zone is Lisbon in?", "expected": []}
+{"id": "neg-11", "prompt": "qual a melhor posição para dormir?", "expected": []}
+{"id": "neg-12", "prompt": "fix the typo in the README title", "expected": []}

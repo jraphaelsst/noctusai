@@ -1,6 +1,6 @@
 ---
 name: agent-architecture-audit
-description: Use when an agent misbehaves and the failing layer is unknown — "the agent got worse", "tool is flaky", "agente piorou", "which layer is broken". Walks 12 layers.
+description: Use when an agent misbehaves, failing layer unknown — "agent got worse", "agente piorou", "tool is flaky", "works in the playground but not in our wrapper". Walks 12 layers.
 license: MIT (see LICENSE; vendored, adapted)
 metadata:
   version: "1.0.0"

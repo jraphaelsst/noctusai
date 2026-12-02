@@ -1,6 +1,6 @@
 ---
 name: noc-mcp-tool
-description: Use when authoring ANY new repo automation — "write a script for X", "automate this", "new scripts/ file". Default is a noctus.dev.* MCP tool, not a script.
+description: Use when authoring ANY new repo automation — "write a script for X", "make a tool that…", "automate this", "new scripts/ file". Default is a noctus.dev.* MCP tool, not a script.
 version: 1.0.0
 ---
 

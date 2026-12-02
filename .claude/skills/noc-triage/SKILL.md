@@ -1,6 +1,6 @@
 ---
 name: noc-triage
-description: Use at every divergence or discovery decision — "should we accept this?", "divergence found", "is this a one-off?", "F/R/A". Tools count recurrence; human ratifies.
+description: Use at every divergence or discovery decision — "should we accept this?", "this came up", "divergence found", "is this a one-off?", "F/R/A". Tools count recurrence; human ratifies.
 version: 1.0.0
 ---
 
