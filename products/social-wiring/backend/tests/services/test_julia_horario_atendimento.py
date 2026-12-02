@@ -119,7 +119,8 @@ class TestConfig:
         assert world.sw.table("julia_eventos").select("*").execute().data == []
 
     def test_portal_text_needs_known_placeholders_and_the_link_is_optional(self, world):
-        assert svc.salvar_config(world.sw, ORG, {"portal_primeiro_contato_texto": "Oi, sou a Julia"}) is not None
+        assert svc.salvar_config(world.sw, ORG, {"portal_primeiro_contato_texto": "Oi, sou a Julia"})["portal_primeiro_contato_texto"] == "Oi, sou a Julia"
+        svc.salvar_config(world.sw, ORG, {"portal_primeiro_contato_texto": ""})
         for ruim, codigo in (("Oi {nome} {link}", "portal_texto_marcador_invalido"),
                              ("{link} " + "x" * 1030, "portal_texto_longo")):
             with pytest.raises(AppException) as exc:

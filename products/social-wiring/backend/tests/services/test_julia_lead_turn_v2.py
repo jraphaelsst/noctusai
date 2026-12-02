@@ -175,23 +175,14 @@ class TestTabelaDeStatus:
         row = world.chat_row()
         assert (row["agente_thread_id"], row["agente_conversation_id"], row["agente_estado"]) == (THREAD_ID, THREAD_ID, "ativo")
 
-    async def test_a_silent_first_turn_does_not_mirror_the_thread_so_the_disclosure_is_not_burnt(self, world):
+    async def test_a_silent_first_turn_does_not_mirror_the_thread(self, world):
         world.agents = FakeAgentsClient([_ok(status="silencio"), _ok("agora sim")])
         k = buffer_lead(world, LEAD_CHAT, ["..."], ids=["m1"])
         await _run(world, k)
         assert world.chat_row()["agente_thread_id"] is None
         buffer_lead(world, LEAD_CHAT, ["oi"], ids=["m2"])
         await _run(world, k)
-        assert "assistente virtual" in world.sent_texts()[0]
-
-    async def test_the_disclosure_names_the_agent_from_its_status_not_from_code(self, world):
-        from app.clients.agents import AgentStatus
-
-        world.agents = FakeAgentsClient(
-            [_ok("oi!")], status=AgentStatus(agent_key="julia", nome="Bia da Casa", ativo=True, versao_ativa=1, provider="openai",
-                                             model="m", llm_configurado=True))
-        await _run(world, buffer_lead(world, LEAD_CHAT, ["oi"]))
-        assert world.sent_texts()[0].startswith("Oi! Eu sou Bia da Casa, assistente virtual da Empresa Exemplo.")
+        assert world.sent_texts() == ["agora sim"]  # no system disclosure bubble (owner, 2026-12-02): the agent greets
 
 
 # ── fail closed ──────────────────────────────────────────────────────────────

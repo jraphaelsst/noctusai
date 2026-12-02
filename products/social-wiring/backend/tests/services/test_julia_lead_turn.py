@@ -122,7 +122,7 @@ class TestFirstReply:
         rows = [m for m in world.messages() if m["direction"] == "outbound"]
         assert [m["body"] for m in rows] == ["oi!"]
         assert {m["origem"] for m in rows} == {"julia"}  # her echo is recognised by the durable origem (L3), not a Redis key
-        assert [e for e, _ in world.bus_events()].count("message.new") == 2
+        assert [e for e, _ in world.bus_events()].count("message.new") == 1
 
 
 def _avisos_de_handoff(world):
@@ -393,9 +393,9 @@ class TestLimits:
         assert [m.get("text") for m in unprocessed_run(world.buffer.memory_for(key))] == ["msg 4"], "the message is still pending"
 
     def test_the_default_per_chat_limit_fits_a_real_conversation(self):
-        from app.config import Settings
+        from app.config import SocialWiringSettings
 
-        assert Settings.model_fields["julia_agente_max_turns_per_chat_hour"].default >= 40
+        assert SocialWiringSettings.model_fields["julia_agente_max_turns_per_chat_hour"].default >= 40
 
     async def test_per_connection_limit_applies_across_chats(self, world):
         world.cfg = world.cfg.model_copy(update={"julia_agente_max_turns_per_connection_minute": 2})
