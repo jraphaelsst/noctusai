@@ -118,8 +118,9 @@ class TestConfig:
         svc.salvar_config(world.sw, ORG, {"horario_abertura": "08:00"})
         assert world.sw.table("julia_eventos").select("*").execute().data == []
 
-    def test_portal_text_needs_the_privacy_link_and_known_placeholders(self, world):
-        for ruim, codigo in (("Oi, sou a Julia", "portal_texto_sem_link"), ("Oi {nome} {link}", "portal_texto_marcador_invalido"),
+    def test_portal_text_needs_known_placeholders_and_the_link_is_optional(self, world):
+        assert svc.salvar_config(world.sw, ORG, {"portal_primeiro_contato_texto": "Oi, sou a Julia"}) is not None
+        for ruim, codigo in (("Oi {nome} {link}", "portal_texto_marcador_invalido"),
                              ("{link} " + "x" * 1030, "portal_texto_longo")):
             with pytest.raises(AppException) as exc:
                 svc.salvar_config(world.sw, ORG, {"portal_primeiro_contato_texto": ruim})
@@ -147,10 +148,10 @@ class TestTextoDoPrimeiroContato:
         out = agente.mensagem_inicial_pronta(self.ROW, "Julia", texto="Oi! {agente} (IA) da {empresa}. {link}")
         assert out == "Oi! Julia (IA) da Imob. https://sw.example.test/privacidade/imob"
 
-    def test_a_text_without_the_link_is_refused_never_sent(self):
-        with pytest.raises(AppException) as exc:
-            agente.mensagem_inicial_pronta(self.ROW, "Julia", texto="Oi, sou assistente virtual.")
-        assert exc.value.code == "aviso_incompleto"
+    def test_a_text_without_the_link_is_sent_as_written(self):
+        """Owner, 2026-12-02: the privacy link goes when the lead asks; the opener may omit it."""
+        assert agente.mensagem_inicial_pronta(self.ROW, "Julia", texto="Oi! Aqui é a {agente}, da {empresa} 😊") == (
+            "Oi! Aqui é a Julia, da Imob 😊")
 
 
 class TestAberturaPortal:

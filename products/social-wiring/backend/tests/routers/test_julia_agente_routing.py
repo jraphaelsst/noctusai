@@ -592,7 +592,7 @@ class TestPauseAtTheDoor:
 
 # ── end to end: webhook -> buffer -> worker -> Fake agents -> WAHA ──────────
 class TestEndToEnd:
-    def test_webhook_to_the_leads_phone_with_the_disclosure_first(self, rt):
+    def test_webhook_to_the_leads_phone_with_the_agents_reply_only(self, rt):
         _julia_scene(rt)
         rt.w.seed_chat(created_at="2026-10-10T00:00:00+00:00")
         rt.post(_msg(mid="e2e-1", body="Oi, vi o anúncio do apê"), signed=True)
@@ -600,8 +600,7 @@ class TestEndToEnd:
         deps = rt.w.deps(buffer=rt.module.buffer)
         asyncio.run(process_lead_batch(LEAD_KEY, memory, deps=deps))
         texts = [m["text"] for m in rt.w.waha.sent_messages]
-        assert texts[0].startswith("Oi! Eu sou Julia, assistente virtual da Empresa Exemplo.")
-        assert texts[1:] == list(rt.w.agents.DEFAULT_PARTES)
+        assert texts == list(rt.w.agents.DEFAULT_PARTES)  # no system disclosure bubble (owner, 2026-12-02)
         assert [m.provider_message_id for m in rt.w.agents.turns[0].messages] == ["e2e-1"]
         assert rt.w.agents.turns[0].messages[0].texto == "Oi, vi o anúncio do apê"
         assert rt.w.chat_row()["agente_conversation_id"]

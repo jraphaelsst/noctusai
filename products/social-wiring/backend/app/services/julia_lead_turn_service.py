@@ -70,7 +70,7 @@ from app.services import julia_protecao_service as protecao
 from app.services import julia_equipes_service  # registers the `estado.atendente_nome` provider on import
 from app.services import julia_espelho_service, julia_relatorio_service, julia_thread_service
 from app.services import julia_agente_service as julia
-from app.services import julia_aviso_service, julia_capi_service, julia_envio_gate, julia_envio_service, julia_eventos_service, julia_notificacoes_service
+from app.services import julia_capi_service, julia_envio_gate, julia_envio_service, julia_eventos_service, julia_notificacoes_service
 from app.services.message_store import DuplicateMessage, MessageStore
 from app.services.whatsapp_chat_store import WhatsAppChatStore
 from app.services.whatsapp_connection_store import WhatsAppConnectionRecord
@@ -532,7 +532,7 @@ async def process_lead_batch(key: str, memory: list[dict[str, Any]], *, deps: Le
     # Pacing (owner rule): the previous series to this chat ended less than `julia_intervalo_entre_series_s` ago -> do NOT run
     # the turn and do NOT sleep: re-queue the key for the remaining time. The run stays unprocessed, so whatever the lead
     # sends meanwhile accumulates in the buffer and ONE later turn answers it all (a new inbound re-arms the 8 s debounce;
-    # the check simply runs again then). Before `permitir_turno` so a deferred batch burns no rate-limit budget.
+    # the check simply runs again then). Before `espera_para_turno` so a deferred batch burns no rate-limit budget.
     restante = ritmo.restante_da_serie(deps.redis, connection.id, chat_id, cfg=deps.cfg, agora=deps.agora)
     if restante > 0:
         logger.info("julia: series cooldown conn=%s chat=%s -- batch re-queued in %.1fs", connection.id, ref_log(chat_id), restante)
@@ -543,9 +543,11 @@ async def process_lead_batch(key: str, memory: list[dict[str, Any]], *, deps: Le
     # (controls, per-conversation pause, another agent's thread, opt-out) and a not-served status sends nothing.
     state = chat_store.get_agente_state(connection_id=connection.id, chat_id=chat_id)
 
-    if not julia.permitir_turno(deps.buffer.redis, connection_id=connection.id, chat_id=chat_id, cfg=deps.cfg):
-        logger.warning("julia: rate limit hit conn=%s chat=%s -- turn dropped (M4)", connection.id, ref_log(chat_id))
-        close_run(deps.buffer, key, run)
+    espera = julia.espera_para_turno(deps.buffer.redis, connection_id=connection.id, chat_id=chat_id, cfg=deps.cfg)
+    if espera > 0:
+        # M4 over: NEVER drop -- same shape as the series cooldown above (the run stays unprocessed, later messages join it)
+        logger.warning("julia: rate limit hit conn=%s chat=%s -- batch re-queued in %.0fs (M4)", connection.id, ref_log(chat_id), espera)
+        _requeue(deps, key, espera)
         return
 
     client = deps.agents_client_factory(org_id)
@@ -922,10 +924,9 @@ async def _deliver(
     fresh = chat_store.get_agente_state(connection_id=connection.id, chat_id=chat_id)
 
     handoff = result.handoff
-    primeira = not (julia_thread_service.thread_id_do_estado(state) or julia_thread_service.thread_id_do_estado(fresh))
     partes = list(result.partes)
     if julia_turn is not None and julia_turn.avisos:
-        # Wave 1: the deterministic recesso notice goes first (after the privacy disclosure, inserted below).
+        # Wave 1: the deterministic recesso notice goes first.
         partes[0:0] = julia_turn.avisos
     if not partes and handoff is None:
         await _pos_turno(deps, enviou=False, **pos)  # silence can still carry actions
@@ -959,22 +960,12 @@ async def _deliver(
     waha = deps.waha_factory(base_url=connection.base_url or None, api_key=connection.api_key, session=connection.session_name)
     sender = LeadSender(connection=connection, waha=waha, deps=deps, liberacao=liberacao)
 
-    if primeira:
-        # 11.3: the disclosure is deterministic and goes BEFORE Julia's first reply. Its text is the org's row; the
-        # agent's name comes from agents' own status (never a name in SW code).
-        try:
-            nome_agente = await julia.nome_do_agente(agents_client) if agents_client is not None else None
-            disclosure = julia.mensagem_inicial_pronta(
-                julia_aviso_service.obter_ou_criar(deps.scoped, deps.core_client, connection.org_id), nome_agente,
-            )
-        except Exception as exc:
-            logger.error("julia: cannot build the privacy disclosure for org=%s -- reply NOT sent (%s)", connection.org_id, type(exc).__name__)
-            close_run(deps.buffer, key, run)
-            return False
-        partes.insert(0, disclosure)
+    # No deterministic disclosure bubble before the first reply (owner, 2026-12-02): it made the greeting robotic and
+    # doubled it ("Oi! Eu sou a Julia..." twice). The agent greets in its own words; the privacy notice link is sent when the
+    # lead asks for it (the agent's org spec `aviso_privacidade_url`), and the notice page stays public.
 
     # One WhatsApp message per paragraph, `julia_intervalo_entre_blocos_s` apart (owner rule, `julia_ritmo_service`); the end of
-    # the series starts the per-chat cooldown the next lead batch waits out. The greeting (`primeira`) is part of this series.
+    # the series starts the per-chat cooldown the next lead batch waits out.
     julia.marcar_envio_em_curso(deps.redis, connection.id, chat_id)
     try:
         serie = await ritmo.enviar_serie(

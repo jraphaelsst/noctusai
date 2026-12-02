@@ -137,12 +137,7 @@ def put_aviso(
     user, _token, _raw = auth
     # The privacy notice text is NoctusAI's to write (owner 2026-11-04); an org admin only reads it.
     exigir_admin_da_plataforma(e_admin_da_plataforma, auth, "aviso")
-    if not svc.contem_link(payload.mensagem_inicial):
-        raise AppException(
-            "link_obrigatorio",
-            "A mensagem inicial deve conter {link} (link do aviso de privacidade).",
-            status_code=422,
-        )
+    # `{link}` is optional in the opener (owner, 2026-12-02): the privacy notice link goes when the lead asks for it.
     _validar_blocos(payload.secoes)
     row, client, (_u, org_id) = _admin_row(auth)
     dados = payload.model_dump(mode="json")

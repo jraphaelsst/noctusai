@@ -120,7 +120,6 @@ class TestConfig:
         for corpo, codigo in (
             ({"horario_abertura": "19:00"}, "horario_invalido"),            # opens after the stored 18:30 closing
             ({"dias_atendimento": []}, "dias_invalidos"),
-            ({"portal_primeiro_contato_texto": "Oi, sou a Julia"}, "portal_texto_sem_link"),
         ):
             r = admin.call("put", "/config", corpo)
             assert r.status_code == 422 and r.json()["error"]["code"] == codigo
