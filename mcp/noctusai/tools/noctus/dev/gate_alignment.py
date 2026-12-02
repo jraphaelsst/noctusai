@@ -742,7 +742,16 @@ def declare_gate(gate: str, mechanism: str, owner: str, *, standard: str = "",
                      "branch": branch or f"pending:{gate}", "gates": [gate]}
         inv.setdefault("decisions", []).append(row_added)
     _write_inventory(root, inv)
-    return {"ok": True, "gate": gate, "row": row, "decision_row": row_added}
+    # Declaring changes what the gate-walls scanner sees (a new decision row's `pending:<gate>` leg is a finding):
+    # reconcile the ledger in the same call so a declared gate never leaves the ledger out of sync.
+    from tools.noctus.dev import findings_ledger as gl
+    from tools.noctus.dev import gate_wall_findings
+    rec = gl.reconcile(gate_wall_findings.NAME, root)
+    out = {"ok": True, "gate": gate, "row": row, "decision_row": row_added, "ledger_reconcile": rec}
+    if not rec.get("ok"):
+        out["warnings"] = [f"gate-walls ledger NOT reconciled ({rec.get('error')}); run `noctus.dev.findings_ledger "
+                           "action=reconcile ledger=gate-walls` before committing."]
+    return out
 
 
 def _write_inventory(root: Path, inv: dict) -> None:
