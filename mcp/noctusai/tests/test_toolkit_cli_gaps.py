@@ -144,6 +144,34 @@ def test_completed_candidate_runs_filters_and_raises_on_failed_read():
         raise AssertionError("a failed gh read must raise, never read as an empty queue")
 
 
+def test_completed_candidate_runs_passes_repo_explicitly():
+    """gh must get -R: without it gh infers the repo via `git remote -v`, which fails under load."""
+    seen = []
+
+    def run(cmd, cwd=None):
+        seen.append(cmd)
+        return 0, "[]", ""
+
+    mq.completed_candidate_runs(run=run, repo="o/r")
+    gh = [c for c in seen if c[:3] == ["gh", "run", "list"]]
+    assert gh and gh[0][3:5] == ["-R", "o/r"]
+    assert not [c for c in seen if c[0] == "git"], "an explicit repo needs no git call"
+
+
+def test_completed_candidate_runs_falls_back_to_the_origin_remote():
+    seen = []
+
+    def run(cmd, cwd=None):
+        seen.append(cmd)
+        if cmd[:2] == ["git", "remote"]:
+            return 0, "git@github.com:o/r.git\n", ""
+        return 0, "[]", ""
+
+    mq.completed_candidate_runs(run=run, workdir=".")
+    gh = [c for c in seen if c[:3] == ["gh", "run", "list"]]
+    assert gh[0][3:5] == ["-R", "o/r"]
+
+
 def test_queue_report_failure_is_a_json_error_object():
     def run(cmd, cwd=None, check=False):
         return 1, "", "fatal: could not read from remote"

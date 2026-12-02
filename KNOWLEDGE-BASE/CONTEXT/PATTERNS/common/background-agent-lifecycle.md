@@ -25,6 +25,28 @@
 - **Telemetry:** one row per reported agent in `guard-events.ndjson` (gitignored, under the primary's .claude/cache) (`guard=background-agent-idle`, `agent_id`, `idle_s`); recurrence = `jq -r 'select(.guard=="background-agent-idle")' guard-events.ndjson | wc -l`. Falling to ~0 is the success measure; a persistent count means the dispatcher step is skipped.
 - **Limits:** TaskStop outcomes are not observable beyond the leader transcript; a stopped agent is recognised only by its `TaskStop` line (the transcript path must be in the payload). Delivery of PostToolUse `additionalContext` to the leader is the documented hook contract but was not observable from inside this build; the stderr line is the fallback and the telemetry counts regardless.
 
+## Stall watch - catch a stalled RUNNING agent early, lose nothing, resume cheaply (2026-12-02)
+
+**Incident.** A background `integrations-engineer` died with "Agent stalled: no progress for 600s (stream watchdog did not recover)" holding ~1,600 staged-but-uncommitted lines; the leader learned at the failure notification, 10+ min late. The stall itself is upstream (the model stream), so the fix is to DETECT it early and make it cheap: nothing uncommitted, a resume by message.
+
+- **Prevention (construction).** `product-engineer.md` §3 commit cadence: WIP-commit after each finished item, never more than ~200 changed lines uncommitted, several `Edit`s rather than one giant `Write` (a 100 KB `Write` streamed silently for 4-5 min on real transcripts - the likeliest stall).
+- **Detection core** `scripts/hooks/_agent_stall.py` (stdlib; shared by the hook and the tool). A running agent = no `finished` in its meta AND no `<task-notification>` / `TaskStop` / hand-back line for its id in the leader transcript NEWER than its last write (a failed agent has no `finished` key; a `SendMessage` resume writes again, so the mark goes stale by itself). Its phase is a fold over the transcript tail:
+
+| Phase (last state) | Suspect when silent >= | Why |
+|---|---|---|
+| `generating` (after a tool_result / message / `api-request`, or mid-message) | 240 s (`NOCTUS_AGENT_STALL_S`) | successful generations were silent <= ~330 s (thinking, a 105 KB Write) |
+| `generating` after a stream RETRY (2+ `api-request` rows, no output) | 120 s (`NOCTUS_AGENT_RETRY_STALL_S`) | the watchdog already restarted a dead stream once |
+| `generating` at >= 340 k context tokens (`NOCTUS_AGENT_COMPACT_CTX`) | 600 s (`NOCTUS_AGENT_COMPACT_STALL_S`) | auto-compaction is silent 5-10 min (~30 gaps at 345-367 k) |
+| `tool_running` (a `tool_use` without its result) | max(call timeout + 120 s, 900 s) | the harness is alive; Bash ran far past its own timeout while hw-admission held it |
+| `turn_ended` (`end_turn`, or a `SubagentHandback`) | never | waiting on its own background children / done |
+
+Silence counts from max(last write, the machine's last wake - `kern.waketime`): a laptop asleep is not a stall. **Researched** on 918 real subagent transcripts (`~/.claude/projects/*/*/subagents/`): replaying the fold, 54 gaps crossed a threshold and ended in a stream retry/failure (true), 22 ended in normal output (false: long generations, a few compactions under 340 k, 5 tools > 900 s), i.e. ~2 % of agents ever see a false alarm, and each costs one leader turn (a WIP commit is harmless). The incident agent would have been named at minute 4 of its silence, ~8 min before the failure.
+- **Report** (both surfaces): agent, phase + silence vs threshold, retries, last tool, its worktree (meta `worktreePath` -> a `/.claude/worktrees/<slug>` cwd -> worktree paths / `task_branch` slug in its tool inputs) and that worktree's uncommitted files/lines, then the drill.
+- **Drill (salvage -> resume).** (1) `git -C <wt> add -A && git -C <wt> commit -m "wip: salvage stalled agent <id>"` (hooks on, never `--no-verify`); (2) `SendMessage` the agent id: "you stalled; your work is WIP-committed as <sha>; continue from there, commit after each item" - a FAILED agent resumes the same way; (3) relaunch the watch.
+- **Surface 1 - hook** `claude-guard-background-agent-idle.py` stall leg: fires while the leader makes tool calls (45 s scan throttle, re-reminds a suspect every 5 min, 2.5 s deadline, fail-open).
+- **Surface 2 - `noctus.dev.agent_watch`** for a WAITING leader (the hook never fires then): `noc-branch-dispatch` step 4b launches `python mcp/noctusai/cli.py --agent-watch` in the background right after dispatch; it scans every 30 s (`--agent-watch-poll-s`, 5-300) and EXITS - waking the leader through the background-task notification - on the first suspect (`stall_suspect`), when every watched agent finished (`all_finished`), or at 1 h (`timeout`: relaunch). `--agent-watch-once` / the MCP form (once=True) = one snapshot. No running agent = `nothing_to_watch` (ok=false).
+- **Telemetry:** `guard-events.ndjson` rows `guard=background-agent-idle, leg=stall` (`agent_id`, `phase`, `silent_s`, `threshold_s`, `retries`, `dirty_lines`). Success = suspects caught with `dirty_lines` ~0 (the cadence rule holds) and no work lost to a stall.
+
 ## Background processes - they end AT RUNTIME (owner decisions 2026-11-14)
 
 **Measured problem.** 8 cores / 8 GB, 5 GB of swap, load ~130: sessions left retry/poll loops (`until grep ...; sleep`), stuck deliverable checks and test runs whose owner went away; 11 zsh poll loops ran 16-17 h; one retry script ran 4 h unnoticed. An idle watcher (45 min without CPU or output) was REJECTED: any lifetime cap or idle timer can kill long in-flight work. **There is no max lifetime, no idle timer and no auto-report of idle processes anywhere** (a test pins that). The second owner correction: "should be killed as soon as its done, not caught by wrap up commands ... they live no longer than they were meant to, instead of being swept on a command someone remembers to call." **The end happens at runtime; the session-end sweep is a backstop only, and every process it has to stop is counted as an escape (a bug in the legs below).**
@@ -62,8 +84,10 @@ Tests: `mcp/noctusai/tests/test_bg_process.py` (fake `ps` + fake kill; never a r
 |---|---|
 | Agent text | `.claude/agents/product-engineer.md` §4 (all executors inherit it) |
 | Dispatcher text | `.claude/skills/noc-branch-dispatch/SKILL.md` step 5b |
-| Backstop + telemetry | `scripts/hooks/claude-guard-background-agent-idle.py` -> `guard-events.ndjson` |
-| Tests | `mcp/noctusai/tests/test_background_agent_lifecycle_hooks.py` (fixture tasks dirs + transcripts) · `test_bg_process.py` (background processes) |
+| Backstop + telemetry | `scripts/hooks/claude-guard-background-agent-idle.py` (idle + stall legs) -> `guard-events.ndjson` |
+| Stall core + watch | `scripts/hooks/_agent_stall.py` · `noctus.dev.agent_watch` (`cli.py --agent-watch`), launched by `noc-branch-dispatch` step 4b |
+| Commit cadence | `.claude/agents/product-engineer.md` §3 |
+| Tests | `mcp/noctusai/tests/test_background_agent_lifecycle_hooks.py` (fixture tasks dirs + transcripts) · `test_agent_stall_watch.py` (stall phases, scan, hook leg, watch loop) · `test_bg_process.py` (background processes) |
 
 The executor-dispatch guard was considered for appending an "end when done" clause to briefs and rejected: it denies/allows, it does not rewrite briefs, and the standing protocol every executor already references carries the clause once, in one place.
 

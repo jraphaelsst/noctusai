@@ -118,6 +118,7 @@ fi'''
         "cli_argparse_line": argparse_line,
         "cli_dispatch_block": cli_block,
         "precommit_block": precommit_block,
+        "writes": "nothing (pure emit); `declare_command` writes the inventory row + decision row and reconciles the gate-walls ledger itself (no manual reconcile)",
         "note": (
             f"Paste detector before `def register` in compliance.py; add "
             f"argparse line + dispatch block to cli.py; add the pre-commit "

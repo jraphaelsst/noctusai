@@ -26,6 +26,30 @@ def codes(res):
     return [r["codigo"] for r in res.linhas]
 
 
+class TestRegionMatch:
+    """A lead names a street, a condominium, a bairro or a km range -- the catalogue spells them its own way."""
+
+    @pytest.mark.parametrize("logradouro", ["São Camilo", "Av São Camilo", "Av. São Camilo", "Avenida Sao Camilo,"])
+    def test_a_street_matches_whatever_way_the_listing_spells_it(self, logradouro):
+        res = b.buscar([row("A", bairro="Granja Viana", logradouro=logradouro)], q(regioes=("Avenida São Camilo",)), limite=1)
+        assert codes(res) == ["A"] and res.relaxado == []
+
+    def test_a_street_does_not_match_a_different_street(self):
+        assert b._casa_regiao(row("A", logradouro="Rua das Flores"), {"avenida sao camilo"}) is False
+        assert b._casa_regiao(row("A", logradouro="Rua"), {"rua"}) is False, "a bare street type is no street"
+
+    @pytest.mark.parametrize("regiao", ["km 21-23", "km 21 a 23", "do km 21 ao km 23", "Km 23", "km 21 até 23"])
+    def test_a_km_range_matches_a_bairro_naming_a_km_inside_it(self, regiao):
+        rows = [row("K23", bairro="Golf Village - Km 23"), row("K28", bairro="Nova Higienópolis - Km 28"), row("SEM", bairro="Vintage")]
+        res = b.buscar(rows, q(regioes=(regiao,)), limite=5)
+        assert codes(res)[0] == "K23" and "K23" in codes(res)
+        assert b._casa_regiao(rows[1], {b.norm(regiao)}) is False and b._casa_regiao(rows[2], {b.norm(regiao)}) is False
+
+    def test_bairro_and_condominium_still_match_as_before(self):
+        assert b._casa_regiao(row("A", bairro="Granja Viana II"), {"granja viana"}) is True
+        assert b._casa_regiao(row("A", bairro="X", empreendimento="Palos Verdes"), {"palos verdes"}) is True
+
+
 class TestHardFilters:
     def test_tipo_quartos_vagas_regiao_are_hard(self):
         rows = [row("OK"), row("APT", categoria="Apartamento"), row("Q2", dormitorios=2), row("V1", vagas=1),
@@ -87,7 +111,8 @@ class TestWideningOrder:
     def test_2_regiao_adjacente_only_when_the_org_configured_it(self):
         rows = [row("DENTRO"), row("VIZ", bairro="Vila Vizinha")]
         sem = b.buscar(rows, q(regioes=("Granja Viana",)), limite=2)
-        assert codes(sem) == ["DENTRO"] and sem.relaxado == []  # no adjacency configured => nothing to widen
+        # no adjacency configured => that step has nothing to widen; the region itself widens last, in-region first
+        assert codes(sem) == ["DENTRO", "VIZ"] and sem.relaxado == ["regiao"]
         com = b.buscar(rows, q(regioes=("Granja Viana",), adjacentes={"granja viana": ("vila vizinha",)}), limite=2)
         assert codes(com) == ["DENTRO", "VIZ"] and com.relaxado == ["regiao_adjacente"]
 
@@ -96,7 +121,17 @@ class TestWideningOrder:
         res = b.buscar(rows, q(preco_max=1_000_000), limite=3)
         assert res.relaxado == ["preco"] and sorted(codes(res)) == ["DENTRO", "PERTO"]
 
-    def test_4_tipologia_drops_tipo_and_lowers_quartos_by_one(self):
+    def test_4_regiao_stops_filtering_when_nothing_in_the_region_fits_and_in_region_ranks_first(self):
+        """2026-12-02: a region that matched no bairro zeroed every search; Julia said "nada disponível" with 846 houses
+        in stock. The region widens before the typology (an apartment elsewhere beats a house on the asked street)."""
+        rows = [row("FORA1", bairro="Alphaville"), row("FORA2", bairro="Cotia Centro")]
+        res = b.buscar(rows, q(regioes=("Rua Inexistente",)), limite=2)
+        assert sorted(codes(res)) == ["FORA1", "FORA2"] and res.relaxado == ["regiao"]
+        rows = [row("CASA_NA_RUA", logradouro="Av. São Camilo"), row("APT_FORA", categoria="Apartamento", bairro="Alphaville")]
+        res = b.buscar(rows, q(tipo="apartamento", regioes=("Avenida São Camilo",)), limite=1)
+        assert codes(res) == ["APT_FORA"] and res.relaxado == ["regiao"]
+
+    def test_5_tipologia_drops_tipo_and_lowers_quartos_by_one(self):
         rows = [row("CASA3"), row("APT3", categoria="Apartamento"), row("CASA2", dormitorios=2), row("APT1", categoria="Apartamento", dormitorios=1)]
         res = b.buscar(rows, q(tipo="casa", quartos_min=3), limite=4)
         assert res.relaxado == ["tipologia"] and sorted(codes(res)) == ["APT3", "CASA2", "CASA3"]
@@ -106,7 +141,8 @@ class TestWideningOrder:
         alvo = row("ALVO", categoria="Apartamento", bairro="Vila Vizinha", valor_venda=1_150_000, dormitorios=2)
         res = b.buscar([alvo], q(tipo="casa", quartos_min=3, preco_max=1_000_000, regioes=("Granja Viana",),
                                  desejaveis=("piscina",), adjacentes={"granja viana": ("vila vizinha",)}), limite=1)
-        assert codes(res) == ["ALVO"] and res.relaxado == ["desejaveis", "regiao_adjacente", "preco", "tipologia"]
+        assert codes(res) == ["ALVO"] and res.relaxado == ["desejaveis", "regiao_adjacente", "preco", "tipologia"], (
+            "the region step was tried but the adjacent one already covers ALVO: not reported")
 
     def test_stops_at_the_first_axis_that_fills_the_lote(self):
         rows = [row("A"), row("B", caracteristicas=[]), row("CARO", valor_venda=1_150_000)]

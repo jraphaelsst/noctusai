@@ -12,8 +12,13 @@ the ad-insights and property-report suites needed the same double (N=2).
 """
 from __future__ import annotations
 
+from datetime import date, timedelta
 from types import SimpleNamespace
 from typing import Any
+
+from noctusai_lib.domain.transition_log import FakeTransitionLog
+from noctusai_lib.integrations.meta import ad_analytics_row_from_body
+from noctusai_lib.integrations.meta.ads_kpis import split_breakdowns
 
 
 class FakeTable:
@@ -78,6 +83,12 @@ class FakeTable:
         self._ignore_duplicates = ignore_duplicates
         return self
 
+    def insert(self, payload, **_k):
+        self._mode = "insert"
+        self._payloads = [dict(p) for p in payload] if isinstance(payload, list) else [dict(payload)]
+        self.requests.append(("insert", len(self._payloads)))
+        return self
+
     def update(self, payload):
         self._mode = "update"
         self._payload = dict(payload)
@@ -88,6 +99,10 @@ class FakeTable:
             return self._do_upsert()
         if self._mode == "update":
             return self._do_update()
+        if self._mode == "insert":
+            for payload in self._payloads:
+                self._store.append({"id": f"row-{len(self._store) + 1}", **payload})
+            return SimpleNamespace(data=[dict(p) for p in self._payloads])
         return self._do_select()
 
     def _matches_conflict(self, row: dict) -> bool:
@@ -170,4 +185,106 @@ class FakeAdminClient:
         return FakeTable(self.tables[name], self.requests.setdefault(name, []))
 
 
-__all__ = ["FakeAdminClient", "FakeTable"]
+# ─── Meta side ───────────────────────────────────────────────────────────
+
+#: The lifetime span the scripted lifetime rows report.
+LIFETIME_SINCE, LIFETIME_UNTIL = "2026-08-01", "2026-11-20"
+
+
+def graph_row(ad_id: str, day: date | None, *, spend="10.00", impressions="1000",
+              name="ONE1234 | carrossel", breakdown: dict[str, str] | None = None) -> dict:
+    """A Graph ``act_<id>/insights`` level=ad row (daily when ``day``, else lifetime)."""
+    row = {
+        "ad_id": ad_id, "ad_name": name, "adset_id": "as1", "campaign_id": "c1",
+        "spend": spend, "impressions": impressions, "reach": "800", "frequency": "1.25",
+        "clicks": "12", "ctr": "1.2", "cpm": "10.0", "cpc": "0.83", "inline_link_clicks": "9",
+        "actions": [{"action_type": "lead", "value": "2"}],
+        "video_p25_watched_actions": [{"action_type": "video_view", "value": "300"}],
+        **(breakdown or {}),
+    }
+    if day is not None:
+        row["date_start"] = row["date_stop"] = day.isoformat()
+    else:
+        row["date_start"], row["date_stop"] = LIFETIME_SINCE, LIFETIME_UNTIL
+    return row
+
+
+#: One bucket per breakdown dimension set (the keys Graph returns for it).
+BREAKDOWN_BUCKETS = {
+    "age,gender": {"age": "25-34", "gender": "female"},
+    "publisher_platform,platform_position": {"publisher_platform": "instagram", "platform_position": "feed"},
+    "region": {"region": "Sao Paulo (state)"},
+    "device_platform": {"device_platform": "mobile_app"},
+    "hourly_stats_aggregated_by_advertiser_time_zone": {
+        "hourly_stats_aggregated_by_advertiser_time_zone": "20:00:00 - 20:59:59"},
+}
+
+
+class ScriptedAdapter:
+    """``ad_account_insights`` like Graph: daily calls (``time_increment=1``) answer one row per
+    (ad, day) inside ``time_range`` (or ``daily_rows`` verbatim), filtered by ``object_ids``;
+    lifetime calls one row per asked ad; breakdown calls one bucket row per ad. Every call is
+    recorded (``level``, ``object_ids``, ``time_range``, ``time_increment``, ``breakdowns``)."""
+
+    def __init__(self, ads=("a1", "a2"), *, daily_rows=None, names: dict[str, str] | None = None):
+        self.ads = ads
+        self.calls: list[dict] = []
+        self.daily_rows = daily_rows
+        self.names = names or {}
+
+    def _name(self, ad_id: str) -> str:
+        return self.names.get(ad_id, "ONE1234 | carrossel")
+
+    def ad_account_insights(self, ad_account_id, *, level, object_ids=None, time_range=None,
+                            time_increment="all_days", breakdowns=None, **_k):
+        self.calls.append({"level": level, "object_ids": object_ids, "time_range": time_range,
+                           "time_increment": time_increment, "breakdowns": breakdowns})
+        ads = [a for a in self.ads if not object_ids or a in object_ids]
+        if breakdowns:
+            (dims,) = breakdowns
+            keys = split_breakdowns([dims])
+            return [ad_analytics_row_from_body(
+                graph_row(a, None, name=self._name(a), breakdown=BREAKDOWN_BUCKETS[dims]),
+                level="ad", breakdown_keys=keys) for a in ads]
+        if time_increment == "all_days":
+            return [ad_analytics_row_from_body(graph_row(a, None, name=self._name(a)), level="ad")
+                    for a in (object_ids or [])]
+        if self.daily_rows is not None:
+            return self.daily_rows
+        lo, hi = time_range
+        out, d = [], lo
+        while d <= hi:
+            out += [ad_analytics_row_from_body(graph_row(a, d, name=self._name(a)), level="ad") for a in ads]
+            d += timedelta(days=1)
+        return out
+
+
+class MirroredRunLog(FakeTransitionLog):
+    """The seed ``FakeTransitionLog`` whose ``create`` also lands the state row in the
+    ``FakeAdminClient`` table -- what the real ``<agg>_create`` RPC does in Postgres (state row
+    + event in one transaction), so the service's table reads see the run."""
+
+    def __init__(self, cfg, admin: FakeAdminClient) -> None:
+        super().__init__(cfg)
+        self._admin = admin
+        self._tick = 0
+
+    def create(self, org_id, row, **kw):
+        # `created_at DEFAULT now()`: strictly increasing, so "newest first" is assertable.
+        self._tick += 1
+        self.state_defaults["created_at"] = f"2026-12-02T12:00:{self._tick:02d}+00:00"
+        out = super().create(org_id, row, **kw)
+        if out.status == "ok":
+            state = self.state_row(org_id, out.event["entity_id"])
+            self._admin.tables.setdefault(self.cfg.state_table, []).append(state)
+        return out
+
+
+__all__ = [
+    "BREAKDOWN_BUCKETS",
+    "FakeAdminClient",
+    "FakeTable",
+    "MirroredRunLog",
+    "ScriptedAdapter",
+    "graph_row",
+]

@@ -220,8 +220,10 @@ class SocialWiringSettings(ProductSettings):
     julia_youtube_retry_delay_seconds: float = Field(120.0, validation_alias=_com_legado('julia_youtube_retry_delay_seconds'))
     # Julia (lead agent, contract 10.1 M4): limits applied by SW BEFORE a
     # turn is sent to agents. A flood on one chat, or on one number, must not
-    # become LLM spend. Over a limit the turn is dropped (logged), never queued.
-    julia_agente_max_turns_per_chat_hour: int = Field(10, validation_alias=_com_legado('julia_agente_max_turns_per_chat_hour'))
+    # become LLM spend. Over a limit the batch WAITS (re-queued until a slot frees; later messages join it): never
+    # dropped -- a dropped turn left a live lead unanswered for an hour (2026-12-02). 40/h: the 30 s series pacing
+    # already bounds a chat to ~120/h, so this only stops a flood.
+    julia_agente_max_turns_per_chat_hour: int = Field(40, validation_alias=_com_legado('julia_agente_max_turns_per_chat_hour'))
     julia_agente_max_turns_per_connection_minute: int = Field(30, validation_alias=_com_legado('julia_agente_max_turns_per_connection_minute'))
     # One debounced batch is capped at this many characters in total (oldest
     # messages dropped first) -- agents' BATCH_MAX_CHARS is 6000 and its MESSAGE_MAX_CHARS 2000 (GUARDRAILS B5).

@@ -59,8 +59,18 @@ def test_registrar_estagio_writes_on_change_only():
     w.sw.set_table_data("ai_outputs", [])
     c = _contato(w)
     q = QualificacaoResumo(versao="imob-lead@3", estagio="qualificado", score=61)
-    assert espelho.registrar_estagio(w.sw, c["id"], q) is True
-    assert espelho.registrar_estagio(w.sw, c["id"], q) is False
-    assert espelho.registrar_estagio(w.sw, c["id"], QualificacaoResumo(estagio="qualificado", score=70)) is True
+    assert espelho.registrar_estagio(w.sw, c["id"], q, org_id=ORG) is True
+    assert espelho.registrar_estagio(w.sw, c["id"], q, org_id=ORG) is False
+    assert espelho.registrar_estagio(w.sw, c["id"], QualificacaoResumo(estagio="qualificado", score=70), org_id=ORG) is True
     assert [(r["label"], r["score"]) for r in w.rows("ai_outputs")] == [("qualificado", 61), ("qualificado", 70)]
-    assert espelho.registrar_estagio(w.sw, c["id"], None) is False
+    assert espelho.registrar_estagio(w.sw, c["id"], None, org_id=ORG) is False
+
+
+def test_registrar_estagio_names_the_org_on_the_row():
+    """The worker writes with the service role: no JWT org claim, so `ai_outputs.org_id`'s column default resolves to
+    NULL and the NOT NULL constraint refused EVERY row in prod (2026-12-02, code 23502). The row must carry the org."""
+    w = World()
+    w.sw.set_table_data("ai_outputs", [])
+    c = _contato(w)
+    assert espelho.registrar_estagio(w.sw, c["id"], QualificacaoResumo(estagio="perfil_basico", score=25), org_id=ORG)
+    assert [r["org_id"] for r in w.rows("ai_outputs")] == [str(ORG)]

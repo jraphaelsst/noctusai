@@ -48,8 +48,10 @@ from noctusai_lib.api.access_tiers import access_tier
 
 from app.config import settings
 from app.dependencies import (
+    AuthContext,
     coerce_org_uuid,
     get_admin_client,
+    get_auth_context,
     get_current_user_org,
     require_org_admin_or_platform_service,
 )
@@ -1529,12 +1531,16 @@ class PropertyReportOut(BaseModel):
     """``report`` is ``ads_kpis.build_property_report(...).to_dict()`` verbatim
     (schema ``noctus.meta-ads-kpis/v1``, money in major units as the engine
     contract says); ``activity`` / ``adsets`` are ``asdict`` of the seed
-    ``AdActivity`` / ``AdSet``; ``captured_at`` = the oldest lifetime capture used."""
+    ``AdActivity`` / ``AdSet``; ``captured_at`` = the oldest lifetime capture used;
+    ``coverage`` = which window days are backed by loaded ad-level history
+    (``status`` complete|partial|no_history, ``history_since``, ``window_missing`` ranges,
+    ``breakdowns_missing``) so an empty section is never a silent zero."""
 
     report: dict[str, Any]
     activity: list[dict[str, Any]]
     adsets: list[dict[str, Any]]
     captured_at: str | None = None
+    coverage: dict[str, Any] | None = None
 
 
 def get_property_report_service():
@@ -1542,6 +1548,13 @@ def get_property_report_service():
     from app.modules.meta_ads.services.property_report_service import PropertyReportService
 
     return PropertyReportService(admin_supabase=get_admin_client())
+
+
+def get_report_run_service():
+    """Seam (Class-B): the report-history service (seed transition log over the admin client)."""
+    from app.modules.meta_ads.services.report_runs_service import ReportRunService
+
+    return ReportRunService(admin_supabase=get_admin_client())
 
 
 def get_ads_owner_org() -> UUID | None:
@@ -1553,18 +1566,49 @@ def get_ads_owner_org() -> UUID | None:
     return _target_org_id()
 
 
-def get_ads_lifetime_refresher():
-    """Seam: ``(org_id, ad_ids) -> rows written`` - pulls Meta's lifetime
-    aggregate for ``ad_ids`` into ``ads_insight_windows``."""
+def get_ads_live_source():
+    """Seam: ``(org_id) -> PropertyLiveSource | None`` -- the report's Meta source
+    (lifetime refresh, on-demand window days, window breakdowns), every pull landing in
+    storage through ``AdsSyncService``. ``None`` when no ad account is configured (the
+    report is then served from storage, ``coverage.live_source = false``)."""
+    from app.modules.meta_ads.services.ads_sync_service import AdsLiveSource
+    from app.services.app_config_store import resolve_meta_ads_config
 
-    def _refresh(org_id: UUID, ad_ids: list[str]) -> int:
-        ad_account_id = _require_ad_account_id()
-        adapter = get_meta_adapter(org_id=str(org_id))
-        return AdsSyncService(admin_supabase=get_admin_client()).refresh_ad_lifetime(
-            org_id=org_id, adapter=adapter, ad_account_id=ad_account_id, ad_ids=ad_ids,
+    def _make(org_id: UUID):
+        _token, ad_account_id, _org = resolve_meta_ads_config(settings=settings)
+        if not ad_account_id:
+            logger.warning("ads report: no ad account configured - serving storage only for org=%s", org_id)
+            return None
+        return AdsLiveSource(
+            sync=AdsSyncService(admin_supabase=get_admin_client()),
+            org_id=org_id,
+            ad_account_id=ad_account_id,
+            adapter_factory=lambda: get_meta_adapter(org_id=str(org_id)),
         )
 
-    return _refresh
+    return _make
+
+
+def _live_for(org_id: UUID, owner_org: UUID | None, make_live: Any) -> Any:
+    """The live source only for the org that owns the ad account (never a cross-tenant pull)."""
+    return make_live(org_id) if owner_org == org_id else None
+
+
+def _window(since: date, until: date | None) -> date:
+    until = until or datetime.now(timezone.utc).date()
+    if until < since:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="until must be on or after since",
+        )
+    return until
+
+
+def _no_property(code: str) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail=f"no ad named with property code {code.upper()}",
+    )
 
 
 @router.get("/properties", response_model=PropertiesListOut)
@@ -1589,27 +1633,147 @@ def get_property_report(
     org_id: UUID = Depends(require_org_admin_or_platform_service),
     service: Any = Depends(get_property_report_service),
     owner_org: UUID | None = Depends(get_ads_owner_org),
-    refresher: Any = Depends(get_ads_lifetime_refresher),
+    make_live: Any = Depends(get_ads_live_source),
 ):
-    until = until or datetime.now(timezone.utc).date()
-    if until < since:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="until must be on or after since",
-        )
-    refresh = (lambda ids: refresher(org_id, ids)) if owner_org == org_id else None
+    until = _window(since, until)
     try:
         payload = service.report(
-            org_id=org_id, code=code, since=since, until=until, refresh=refresh,
+            org_id=org_id, code=code, since=since, until=until,
+            live=_live_for(org_id, owner_org, make_live),
         )
     except MetaGraphError as exc:
         return handle_meta_graph_error(exc)
     if payload is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"no ad named with property code {code.upper()}",
-        )
+        raise _no_property(code)
     return PropertyReportOut(**payload)
+
+
+# ─── Report history (runs) ───────────────────────────────────────────────
+#
+# One run = one computed report kept as it was (``ads_report_runs``, migration 384),
+# created with its ``created`` event in one transaction by the seed transition-log RPC.
+# Same tier and auth as the report. The diff between two runs is the seed engine's
+# (``ads_kpis.diff_reports``, pending: NOC-REMEDIATE[meta-ads-run-diff] in
+# ``services/report_runs_service.py``) -- no local diff logic.
+
+
+class ReportRunIn(StrictHttpModel):
+    since: date
+    until: date | None = None
+    #: Idempotency key: a retried POST with the same key returns the first run, writes nothing.
+    client_event_id: UUID | None = None
+
+
+class ReportRunSummaryOut(BaseModel):
+    id: UUID
+    scope_kind: Literal["property", "campaign"]
+    scope_key: str
+    window_since: date
+    window_until: date
+    schema_version: str
+    source: str
+    coverage_status: Literal["complete", "partial", "no_history"]
+    history_since: date | None = None
+    created_by: UUID | None = None
+    created_by_kind: Literal["user", "integration", "system"]
+    created_at: datetime
+
+
+class ReportRunsListOut(BaseModel):
+    data: list[ReportRunSummaryOut]
+
+
+class ReportRunOut(ReportRunSummaryOut):
+    """``report`` = the report endpoint's body as it was at run time (``PropertyReportOut``)."""
+
+    report: dict[str, Any]
+    replayed: bool = False
+
+
+def _actor(ctx: AuthContext) -> tuple[UUID | None, str]:
+    """Who asked: a person (``user``) or the platform service key (``integration``, its token id)."""
+    if ctx.caller_kind == "product":
+        return ctx.api_token_id, "integration"
+    return ctx.user_id, "user"
+
+
+@router.post("/properties/{code}/runs", response_model=ReportRunOut, status_code=status.HTTP_201_CREATED)
+@access_tier("org", reason=_REPORT_TIER_REASON)
+def create_property_run(
+    body: ReportRunIn,
+    code: str = Path(..., pattern=_PROPERTY_CODE_PATTERN),
+    org_id: UUID = Depends(require_org_admin_or_platform_service),
+    ctx: AuthContext = Depends(get_auth_context),
+    service: Any = Depends(get_property_report_service),
+    runs: Any = Depends(get_report_run_service),
+    owner_org: UUID | None = Depends(get_ads_owner_org),
+    make_live: Any = Depends(get_ads_live_source),
+):
+    """Compute the property's report over the window (exactly as ``GET .../report``) and
+    keep it as a new run. Returns the stored run (``replayed`` = an earlier POST with the
+    same ``client_event_id``)."""
+    from app.modules.meta_ads.services.report_runs_service import ReportRunError
+
+    until = _window(body.since, body.until)
+    try:
+        payload = service.report(
+            org_id=org_id, code=code, since=body.since, until=until,
+            live=_live_for(org_id, owner_org, make_live),
+        )
+    except MetaGraphError as exc:
+        return handle_meta_graph_error(exc)
+    if payload is None:
+        raise _no_property(code)
+    actor_id, actor_kind = _actor(ctx)
+    try:
+        run, replayed = runs.record(
+            org_id=org_id, scope_kind="property", scope_key=code.upper(), since=body.since, until=until,
+            payload=PropertyReportOut(**payload).model_dump(mode="json"),
+            actor_id=actor_id, actor_kind=actor_kind, event_id=body.client_event_id,
+        )
+    except ReportRunError as exc:
+        if exc.code == "idempotency_conflict":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="report run not stored: client_event_id already used for a different run",
+            ) from exc
+        logger.exception("report run not stored (org=%s code=%s reason=%s)", org_id, code, exc.code)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="report run not stored",
+        ) from exc
+    return ReportRunOut(**run, replayed=replayed)
+
+
+@router.get("/runs", response_model=ReportRunsListOut)
+@access_tier("org", reason=_REPORT_TIER_REASON)
+def list_report_runs(
+    scope_key: str = Query(..., min_length=1, max_length=40, description="e.g. ONE10449"),
+    scope_kind: Literal["property", "campaign"] = Query("property"),
+    limit: int = Query(50, ge=1, le=200),
+    org_id: UUID = Depends(require_org_admin_or_platform_service),
+    runs: Any = Depends(get_report_run_service),
+):
+    """The scope's runs, newest first, without the report body."""
+    key = scope_key.upper() if scope_kind == "property" else scope_key
+    return ReportRunsListOut(
+        data=[ReportRunSummaryOut(**r) for r in runs.list(
+            org_id=org_id, scope_kind=scope_kind, scope_key=key, limit=limit,
+        )]
+    )
+
+
+@router.get("/runs/{run_id}", response_model=ReportRunOut)
+@access_tier("org", reason=_REPORT_TIER_REASON)
+def get_report_run(
+    run_id: UUID,
+    org_id: UUID = Depends(require_org_admin_or_platform_service),
+    runs: Any = Depends(get_report_run_service),
+):
+    """One run with its stored report (404 when absent or another org's)."""
+    run = runs.get(org_id=org_id, run_id=run_id)
+    if run is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="report run not found")
+    return ReportRunOut(**run)
 
 
 __all__ = ["router"]

@@ -277,6 +277,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--check-memory-md-index", action="store_true", help="Keeper: MEMORY.md auto-loaded-index discipline (sibling of --check-claude-md-router) — every `- [Title](file.md)` entry stays under the per-line cap and the whole file under the KB budget. MEMORY.md is OUT-OF-REPO (Claude-Code per-project store), so this gates at `validate` + this CLI flag, NOT at git commit. Silent skip if the per-project memory dir isn't configured. MCP keeper check_memory_md_index; sibling KB § PATTERNS/claude-md-router-discipline.md.")
     parser.add_argument("--check-skill-format", action="store_true", help="Keeper: every .claude/skills/<name>/SKILL.md has valid required frontmatter (name: matching dir + non-empty description: with trigger phrases). Harness-layer authoring discipline.")
     parser.add_argument("--check-learning-ledger-lifecycle", action="store_true", help="Keeper (warn): learning-ledger groups past expiry while the last lifecycle sweep is >35 days old. Fix: noctus.dev.auto_improvement_sweep. KB § PATTERNS/common/methodology-codification-pipeline.md.")
+    parser.add_argument("--skill-routing-report", action="store_true", help="Report: offline lexical (BM25) routing score of the prompt corpus against skill + command descriptions (top-1/top-3 + confusions). A proxy for the model's routing, never a gate. KB § PATTERNS/common/claude-md-router-discipline.md.")
     parser.add_argument("--check-skill-listing-budget", action="store_true", help="Keeper (warn): skill + command descriptions fit the harness skill-listing budget (per-item cap + total); an over-budget description is dropped from the listing and cannot phrase-trigger. KB § PATTERNS/common/claude-md-router-discipline.md.")
     parser.add_argument("--check-agent-format", action="store_true", help="Keeper: every .claude/agents/<name>.md has valid required frontmatter (name: matching filename + description: + EXPLICIT tools:). Omitting `tools:` inherits ~400 deferred tool names (KB § PATTERNS/dispatch-engineer-tuning.md).")
     parser.add_argument("--check-agent-archetype-contract", action="store_true", help="Keeper: advisor agents (architect/security/compliance-reviewer) declare NO Edit/Write in tools: (read-only contract enforced at the tool layer). Executor agents (backend-engineer/frontend-engineer/devops-engineer/product-engineer) body references `product-engineer` protocol.")
@@ -891,6 +892,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--platform-service-key-product", default="social-wiring", help="With --platform-service-key: the product whose api_tokens holds the key.")
     parser.add_argument("--platform-service-key-confirm", action="store_true", help="With --platform-service-key: apply (a write). Without it, dry-run only.")
     parser.add_argument("--platform-service-key-allow-stale-toolkit", action="store_true", help="With --platform-service-key: bypass the toolkit-staleness fresh-subprocess hop (escape hatch).")
+    parser.add_argument("--agent-watch", action="store_true", help="Poll THIS session's background agents; exit on the first stall suspect / all finished / timeout (launch in the background after dispatch). MCP: noctus.dev.agent_watch.")
+    parser.add_argument("--agent-watch-session-id", default=None, help="With --agent-watch: session id (default CLAUDE_CODE_SESSION_ID).")
+    parser.add_argument("--agent-watch-ids", default="", help="With --agent-watch: comma-separated agent ids to watch (default: every running agent).")
+    parser.add_argument("--agent-watch-poll-s", type=float, default=30.0, help="With --agent-watch: seconds between scans (5-300).")
+    parser.add_argument("--agent-watch-max-runtime-s", type=float, default=3600.0, help="With --agent-watch: exit with status=timeout after this many seconds (max 4h).")
+    parser.add_argument("--agent-watch-stall-s", type=float, default=None, help="With --agent-watch: override the generating-phase stall threshold (default 240, env NOCTUS_AGENT_STALL_S).")
+    parser.add_argument("--agent-watch-once", action="store_true", help="With --agent-watch: one snapshot, no polling.")
     return parser
 
 
@@ -3623,6 +3631,11 @@ def main():
         # severity=warning (shadow) — advisory, never blocks.
         sys.exit(0)
 
+    elif args.skill_routing_report:
+        from tools.noctus.dev import skill_routing_eval
+        print(skill_routing_eval.format_report(skill_routing_eval.evaluate(skill_routing_eval.load_entries(), skill_routing_eval.load_corpus())))
+        sys.exit(0)
+
     elif args.check_skill_listing_budget:
         from tools.noctus.dev.compliance import check_skill_listing_budget
         issues = check_skill_listing_budget()
@@ -5388,6 +5401,21 @@ def main():
             scopes=[x.strip() for x in args.platform_service_key_scopes.split(",") if x.strip()] or None,
             expires_in_days=args.platform_service_key_expires_in_days, product=args.platform_service_key_product,
             confirm=bool(args.platform_service_key_confirm), allow_stale_toolkit=bool(args.platform_service_key_allow_stale_toolkit))
+        print(json.dumps(r, indent=2, default=str))
+        sys.exit(0 if r.get("ok") else 1)
+
+    elif args.agent_watch:
+        from tools.noctus.dev.agent_watch import agent_watch as _agent_watch
+        r = _agent_watch(
+            session_id=args.agent_watch_session_id,
+            agent_ids=[i.strip() for i in args.agent_watch_ids.split(",") if i.strip()] or None,
+            poll_s=args.agent_watch_poll_s,
+            max_runtime_s=args.agent_watch_max_runtime_s,
+            stall_s=args.agent_watch_stall_s,
+            once=args.agent_watch_once,
+        )
+        if r.get("report"):
+            print(r["report"])
         print(json.dumps(r, indent=2, default=str))
         sys.exit(0 if r.get("ok") else 1)
 

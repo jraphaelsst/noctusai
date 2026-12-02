@@ -202,8 +202,10 @@ class TestFiltrosVista:
         f = cat.filtros_vista(busca.Consulta(operacao="compra", preco_min=1000))[0]
         assert f["ValorVenda"] == [">=", 850.0]
 
-    def test_regions_one_query_each_and_none_when_too_many(self):
-        assert len(cat.filtros_vista(busca.Consulta(operacao="compra", regioes=("A", "B")))) == 2
+    def test_regions_one_query_each_plus_one_without_region_and_none_when_too_many(self):
+        fs = cat.filtros_vista(busca.Consulta(operacao="compra", regioes=("A", "B")))
+        assert [f.get("Bairro") for f in fs] == [["like", "%A%"], ["like", "%B%"], None], (
+            "the region-less query feeds street / km matches and the `regiao` widening step")
         assert len(cat.filtros_vista(busca.Consulta(operacao="compra", regioes=("A", "B", "C", "D")))) == 1
         assert "Bairro" not in cat.filtros_vista(busca.Consulta(operacao="compra", regioes=("A", "B", "C", "D")))[0]
 

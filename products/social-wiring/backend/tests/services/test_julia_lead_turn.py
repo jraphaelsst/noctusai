@@ -1,7 +1,7 @@
 """The Julia lead worker (`julia_lead_turn_service.process_lead_batch`).
 
-Covers: contract 3.1's whole error table on the SW side, 11.3 (disclosure bubble first,
-only on the first turn), 11.4 (handoff target + notification), 10.1 L3 (post-turn
+Covers: contract 3.1's whole error table on the SW side, 11.3 (revised: no deterministic disclosure bubble;
+the agent greets, the privacy link goes when asked), 11.4 (handoff target + notification), 10.1 L3 (post-turn
 re-check) / M4 (limits, batch cap) / H3 re-check / M5 (no inbound message deletes anything), and the B2 run
 semantics (an inbound that lands during a turn is NOT swallowed).
 
@@ -76,35 +76,24 @@ def _ok(*partes: str, status: str = "respondido", actions=(), cid: str = "111111
     return TurnResult(conversation_id=cid, partes=tuple(partes), status=status, actions=tuple(actions))
 
 
-# ── 11.3: the disclosure bubble ─────────────────────────────────────────────
-class TestDisclosure:
-    async def test_first_turn_sends_the_disclosure_BEFORE_the_reply_bubbles(self, world):
-        world.agents = FakeAgentsClient([_ok("Prazer, Ana!", "Comprar ou alugar?")])
-        key = buffer_lead(world, LEAD_CHAT, ["Oi, vi um anúncio"])
-        await _run(world, key)
-        texts = world.sent_texts()
-        assert len(texts) == 3
-        assert texts[0].startswith("Oi! Eu sou Julia, assistente virtual da Empresa Exemplo.")
-        assert "https://sw.example.test/privacidade/" in texts[0]
-        assert "{link}" not in texts[0] and "{empresa}" not in texts[0]
-        assert texts[1:] == ["Prazer, Ana!", "Comprar ou alugar?"]
+# ── 11.3 (revised 2026-12-02): no deterministic disclosure bubble ─────────────
+class TestFirstReply:
+    """Owner, 2026-12-02: the system bubble ("Oi! Eu sou ..., assistente virtual ... Como tratamos seus dados: <link>")
+    made the greeting robotic and doubled it. The agent greets in its own words; the privacy link goes when asked."""
 
-    async def test_later_turns_carry_no_disclosure(self, world):
-        world.agents = FakeAgentsClient([_ok("um"), _ok("dois")])
-        k = buffer_lead(world, LEAD_CHAT, ["oi"], ids=["m1"])
-        await _run(world, k)
-        buffer_lead(world, LEAD_CHAT, ["quero comprar"], ids=["m2"])
-        await _run(world, k)
+    async def test_the_first_turn_sends_only_the_agents_own_reply(self, world):
+        world.agents = FakeAgentsClient([_ok("Oi! Aqui é a Julia 😊", "Comprar ou alugar?")])
+        await _run(world, buffer_lead(world, LEAD_CHAT, ["Oi, vi um anúncio"]))
         texts = world.sent_texts()
-        assert sum("assistente virtual" in t for t in texts) == 1
-        assert texts[-1] == "dois"
+        assert texts == ["Oi! Aqui é a Julia 😊", "Comprar ou alugar?"]
+        assert not any("/privacidade/" in t for t in texts)
 
-    async def test_conversation_id_is_stored_once_the_disclosure_and_reply_went_out(self, world):
+    async def test_conversation_id_is_stored_once_the_reply_went_out(self, world):
         world.agents = FakeAgentsClient([_ok("oi!", cid="22222222-2222-4222-8222-222222222222")])
         await _run(world, buffer_lead(world, LEAD_CHAT, ["oi"]))
         assert world.chat_row()["agente_conversation_id"] == "22222222-2222-4222-8222-222222222222"
 
-    async def test_a_silent_first_turn_sends_nothing_and_does_not_burn_the_disclosure(self, world):
+    async def test_a_silent_first_turn_sends_nothing_and_stores_no_thread(self, world):
         world.agents = FakeAgentsClient([_ok(status="silencio"), _ok("agora sim")])
         k = buffer_lead(world, LEAD_CHAT, ["..."], ids=["m1"])
         await _run(world, k)
@@ -112,28 +101,28 @@ class TestDisclosure:
         assert world.chat_row()["agente_conversation_id"] is None
         buffer_lead(world, LEAD_CHAT, ["oi"], ids=["m2"])
         await _run(world, k)
-        assert "assistente virtual" in world.sent_texts()[0]  # the disclosure still goes with the first REAL reply
+        assert world.sent_texts() == ["agora sim"]
 
-    async def test_the_disclosure_failing_to_build_sends_no_reply(self, world, monkeypatch):
+    async def test_the_reply_does_not_depend_on_the_privacy_link_resolving(self, world, monkeypatch):
         monkeypatch.delenv("PRODUCT_URL_SOCIAL_WIRING")
         monkeypatch.delenv("PRODUCT_URL_PATTERN", raising=False)
+        world.agents = FakeAgentsClient([_ok("oi!")])
         await _run(world, buffer_lead(world, LEAD_CHAT, ["oi"]))
-        assert world.sent_texts() == []
+        assert world.sent_texts() == ["oi!"]
 
     async def test_bubbles_are_spaced_by_the_configured_delay(self, world):
         world.cfg = world.cfg.model_copy(update={"julia_intervalo_entre_blocos_s": 1.5})
         world.agents = FakeAgentsClient([_ok("a", "b")])
         await _run(world, buffer_lead(world, LEAD_CHAT, ["oi"]))
-        assert world.slept == [1.5, 1.5]  # disclosure | a | b => two gaps
+        assert world.slept == [1.5]  # a | b => one gap
 
     async def test_outbound_bubbles_are_recorded_published_and_marked_as_Julias_own(self, world):
         world.agents = FakeAgentsClient([_ok("oi!")])
         await _run(world, buffer_lead(world, LEAD_CHAT, ["oi"]))
         rows = [m for m in world.messages() if m["direction"] == "outbound"]
-        assert [m["body"] for m in rows][-1] == "oi!"
-        assert len(rows) == 2
+        assert [m["body"] for m in rows] == ["oi!"]
         assert {m["origem"] for m in rows} == {"julia"}  # her echo is recognised by the durable origem (L3), not a Redis key
-        assert [e for e, _ in world.bus_events()].count("message.new") == 2
+        assert [e for e, _ in world.bus_events()].count("message.new") == 1
 
 
 def _avisos_de_handoff(world):
@@ -387,15 +376,26 @@ class TestGuards:
 
 # ── M4: limits + batch cap ──────────────────────────────────────────────────
 class TestLimits:
-    async def test_per_chat_limit_is_10_turns_an_hour_and_the_11th_is_dropped_before_agents(self, world):
+    async def test_over_the_per_chat_limit_the_batch_WAITS_and_is_never_dropped(self, world):
+        """Owner, 2026-12-02: the 11th turn used to be dropped -- a live lead got an hour of silence and four lost messages.
+        Over the limit the batch is re-queued for when a slot frees; nothing reaches agents yet, nothing is lost."""
+        world.cfg = world.cfg.model_copy(update={"julia_agente_max_turns_per_chat_hour": 3})
         key = julia.lead_key(CONNECTION_ID, LEAD_CHAT)
-        for i in range(10):
+        for i in range(3):
             buffer_lead(world, LEAD_CHAT, [f"msg {i}"], ids=[f"m{i}"])
             await _run(world, key)
-        assert len(world.agents.turns) == 10
-        buffer_lead(world, LEAD_CHAT, ["msg 11"], ids=["m11"])
+        assert len(world.agents.turns) == 3
+        buffer_lead(world, LEAD_CHAT, ["msg 4"], ids=["m4"])
         await _run(world, key)
-        assert len(world.agents.turns) == 10, "the 11th never reached agents"
+        assert len(world.agents.turns) == 3, "over the limit: agents is not called yet"
+        due = world.buffer.redis.zscore(world.buffer.due_set_key, key)
+        assert due is not None, "the batch is re-queued, not dropped"
+        assert [m.get("text") for m in unprocessed_run(world.buffer.memory_for(key))] == ["msg 4"], "the message is still pending"
+
+    def test_the_default_per_chat_limit_fits_a_real_conversation(self):
+        from app.config import SocialWiringSettings
+
+        assert SocialWiringSettings.model_fields["julia_agente_max_turns_per_chat_hour"].default >= 40
 
     async def test_per_connection_limit_applies_across_chats(self, world):
         world.cfg = world.cfg.model_copy(update={"julia_agente_max_turns_per_connection_minute": 2})

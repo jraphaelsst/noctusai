@@ -697,6 +697,15 @@ def _msg_esgotado(t: Any) -> dict[str, str]:
         return {}
 
 
+def _msg_sem_resultado(t: Any) -> dict[str, str]:
+    """The optional instruction row for a search that found NOTHING for a lead who was never offered anything (not an
+    exhausted catalogue: "não tenho MAIS opções" is false there -- 2026-12-02). Missing row = the bare flag."""
+    try:
+        return {"mensagem": t.texto("ferramenta.resultado.sem_resultado")}
+    except TextoAusente:  # optional row the version has not written
+        return {}
+
+
 #: Refusal classes. CORRECTABLE = a procedural precondition the model can satisfy by a DIFFERENT call in the same turn
 #: (open the skill, use the search mode when there is no campaign code, offer before reacting): guidance, not abuse, so it
 #: does not spend ``max_recusas_por_turno`` -- the per-tool / per-turn call caps still bound a loop of them.
@@ -1052,6 +1061,8 @@ def construir_toolset(t: JuliaTurno) -> LlmToolset:
             return _falha_sw(t)
         itens = [i for i in busca.itens if reenvio or str(i["codigo"]) not in ja][:limite]
         if not itens:
+            if not ja:  # nothing was ever offered: the search found nothing -- a different instruction than "exhausted"
+                return _ok(sem_resultado=True, **_msg_sem_resultado(t))
             return _ok(esgotado=True, **_msg_esgotado(t))
         chave_lista, allow = ("opcoes", texto_seguro.ALLOW_OPCAO) if generico else ("imoveis", texto_seguro.ALLOW_OFERTA)
 

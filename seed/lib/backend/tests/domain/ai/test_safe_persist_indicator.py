@@ -269,3 +269,26 @@ class TestSafePersistIndicatorValidation:
                 ref_id="a-1",
                 out={"kind": "flag"},  # no label
             )
+
+
+# ---------------------------------------------------------------------------
+# org_id — a service-role writer names the org; a user request lets the
+# column default (the JWT's org) decide.
+# ---------------------------------------------------------------------------
+
+
+class TestSafePersistIndicatorOrg:
+    def test_org_id_is_sent_when_given(self):
+        """A worker on the service role has no org claim: without an explicit org_id the NOT NULL column refuses the
+        row (social-wiring Julia, 2026-12-02)."""
+        from noctusai_lib.domain.ai.outputs import AIOutput
+
+        payload = AIOutput(ref_type="c", ref_id="r", kind="score", label="x", org_id="o-1").to_insert_payload()
+        assert payload["org_id"] == "o-1"
+
+    def test_org_id_is_omitted_when_not_given(self):
+        """Omitted (not sent as null): the column default fills it from the caller's JWT."""
+        from noctusai_lib.domain.ai.outputs import AIOutput
+
+        payload = AIOutput(ref_type="c", ref_id="r", kind="score", label="x").to_insert_payload()
+        assert "org_id" not in payload

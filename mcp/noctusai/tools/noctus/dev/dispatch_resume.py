@@ -122,6 +122,7 @@ def dispatch_resume_brief(surface_id: str) -> dict[str, Any]:
     # Try brief ledger for original goal
     wt_slug = Path(worktree).name
     original_goal_section = ""
+    warnings: list[str] = []
     try:
         from .brief_ledger import query
         entries = query(slug_substring=wt_slug, limit=1)
@@ -136,7 +137,8 @@ def dispatch_resume_brief(surface_id: str) -> dict[str, Any]:
 ---
 """
     except Exception as exc:
-        logger.debug("dispatch_resume_brief: brief_ledger query failed: %s", exc)
+        logger.warning("dispatch_resume_brief: brief_ledger query failed: %s", exc)
+        warnings.append(f"brief_ledger unreadable ({type(exc).__name__}: {exc}); the original goal is omitted from the brief")
 
     # Build the composed brief
     brief_text = f"""# RESUMED DISPATCH — surface-and-resume round-trip
@@ -215,6 +217,7 @@ proceed past a genuine blocker, do NOT use `--no-verify` as a shortcut.
 
     return {
         "ok": True,
+        **({"warnings": warnings} if warnings else {}),
         "surface_id": surface_id,
         "decision": decision,
         "worktree_path": worktree,

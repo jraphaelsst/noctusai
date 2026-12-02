@@ -21,14 +21,23 @@ as soon as enough listings pass, and name every axis that was relaxed so Julia c
     1. desejaveis          the nice-to-haves stop ranking-and-filtering (`itens_desejaveis` + `caracteristicas`)
     2. regiao_adjacente    the region set grows by the org's adjacent regions
     3. preco               the upper bound goes from +10% to +20% of `preco_max`
-    4. tipologia           `tipo` is dropped and `quartos_min` lowered by one
+    4. regiao              the region stops filtering (it still ranks: in-region listings come first) -- a lead's
+                           region that matches nothing must not zero the search (2026-12-02: "Avenida São Camilo"
+                           and "km 21-23" matched no bairro, so Julia answered "nada disponível" with 846 houses in stock)
+    5. tipologia           `tipo` is dropped and `quartos_min` lowered by one
+
+REGION MATCH: a region the lead names matches a listing's bairro, empreendimento OR street (`logradouro`; the street
+type -- "Av.", "Avenida", "Rua", ... -- and punctuation are ignored on both sides), and a km mention ("km 23",
+"km 21-23", "km 21 a 23", "do km 21 ao 23") matches a bairro / empreendimento that names any km in that range
+("Golf Village - Km 23").
 
 An axis with nothing to relax (no nice-to-haves, no adjacent regions configured, no price ceiling, no tipo and
-no quartos_min), or one the result did not need, is skipped and NOT reported. `must-haves` (`itens_essenciais`, `vagas_min`, the price floor)
+no quartos_min, no region), or one the result did not need, is skipped and NOT reported. `must-haves` (`itens_essenciais`, `vagas_min`, the price floor)
 are never relaxed.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field, replace
 from typing import Any, Iterable, Optional
 
@@ -38,7 +47,7 @@ from noctusai_lib.primitives.accents import fold_accents
 BANDA_PRECO_ABAIXO = 0.85
 BANDA_PRECO_ACIMA = 1.10
 BANDA_PRECO_ACIMA_LARGA = 1.20
-ORDEM_AFROUXAMENTO = ("desejaveis", "regiao_adjacente", "preco", "tipologia")
+ORDEM_AFROUXAMENTO = ("desejaveis", "regiao_adjacente", "preco", "regiao", "tipologia")
 
 
 def norm(valor: Any) -> str:
@@ -194,6 +203,7 @@ class Folgas:
     desejaveis: bool = False
     regiao_adjacente: bool = False
     preco: bool = False
+    regiao: bool = False
     tipologia: bool = False
 
 
@@ -224,9 +234,51 @@ def _regioes_efetivas(q: Consulta, folgas: Folgas) -> tuple[set[str], set[str]]:
     return base, extra - base
 
 
+#: Street-type words ignored when a region is compared with a listing's street (folded, without the dot).
+_TIPOS_LOGRADOURO = ("avenida", "av", "rua", "r", "estrada", "estr", "est", "alameda", "al", "rodovia", "rod", "travessa", "tv", "praca", "pca")
+_KM = re.compile(r"\bkm\s*(\d{1,3})(?:\s*(?:-|a|ao|ate|e)\s*(?:km\s*)?(\d{1,3}))?")
+_KM_LISTING = re.compile(r"\bkm\s*(\d{1,3})")
+_KM_FAIXA_MAX = 15
+
+
+def _sem_pontuacao(texto: str) -> str:
+    return " ".join(re.sub(r"[^\w\s-]", " ", texto).split())
+
+
+def _rua(texto: str) -> str:
+    """A folded street name without its type word and punctuation ("Av. São Camilo," -> "sao camilo")."""
+    partes = _sem_pontuacao(texto).split()
+    while partes and partes[0] in _TIPOS_LOGRADOURO:
+        partes = partes[1:]
+    return " ".join(partes)
+
+
+def _faixa_km(regiao: str) -> Optional[set[int]]:
+    """The kms a region names ("km 21-23" -> {21, 22, 23}); None when it names none."""
+    m = _KM.search(regiao)
+    if m is None:
+        return None
+    a = int(m.group(1))
+    b = int(m.group(2)) if m.group(2) else a
+    lo, hi = min(a, b), max(a, b)
+    if hi - lo > _KM_FAIXA_MAX:  # not a range a lead means ("km 2 a 300"): only the named ends
+        return {lo, hi}
+    return set(range(lo, hi + 1))
+
+
+def _casa_uma_regiao(row: dict[str, Any], regiao: str) -> bool:
+    bairro_emp = f"{norm(row.get('bairro'))} | {norm(row.get('empreendimento'))}"
+    kms = _faixa_km(regiao)
+    if kms is not None:
+        return any(int(k) in kms for k in _KM_LISTING.findall(bairro_emp))
+    if regiao in bairro_emp:
+        return True
+    rua_pedida, rua_linha = _rua(regiao), _rua(norm(row.get("logradouro")))
+    return bool(rua_pedida) and bool(rua_linha) and (rua_pedida == rua_linha or f" {rua_pedida} " in f" {rua_linha} ")
+
+
 def _casa_regiao(row: dict[str, Any], regioes: set[str]) -> bool:
-    alvo = f"{norm(row.get('bairro'))} | {norm(row.get('empreendimento'))}"
-    return any(r in alvo for r in regioes)
+    return any(_casa_uma_regiao(row, r) for r in regioes)
 
 
 def _limites_preco(q: Consulta, folgas: Folgas) -> tuple[Optional[float], Optional[float]]:
@@ -253,7 +305,7 @@ def passa(row: dict[str, Any], q: Consulta, folgas: Folgas) -> bool:
     if q.cidade and norm(q.cidade) not in norm(row.get("cidade")):
         return False
     base, extra = _regioes_efetivas(q, folgas)
-    if base and not _casa_regiao(row, base | extra):
+    if base and not folgas.regiao and not _casa_regiao(row, base | extra):
         return False
     if q.tipo and not folgas.tipologia and not casa_tipo(q.tipo, row.get("categoria")):
         return False
@@ -286,6 +338,8 @@ def _aplicavel(eixo: str, q: Consulta) -> bool:
         return any(q.adjacentes.get(norm(r)) for r in q.regioes)
     if eixo == "preco":
         return bool(q.preco_max)
+    if eixo == "regiao":
+        return any(norm(r) for r in q.regioes)
     return bool(q.tipo) or bool(q.quartos_min)
 
 
@@ -336,12 +390,15 @@ def buscar(rows: list[dict[str, Any]], q: Consulta, *, limite: int, excluir: Ite
         folgas = replace(folgas, **{eixo: True})
         aplicados.append(eixo)
         passam = [r for r in candidatos if passa(r, q, folgas)]
-    # Report only the axes the result actually NEEDED: un-relaxing an axis must lose at least one listing. (An
-    # axis that was tried and added nothing is not "widened"; axes that are only useful together all show up.)
-    relaxado = [
-        e for e in aplicados
-        if sum(1 for r in candidatos if passa(r, q, replace(folgas, **{e: False}))) < len(passam)
-    ]
+    # Report only the axes the result actually NEEDED: walk the applied axes back, newest first, and un-relax each one
+    # that loses no listing. (An axis that was tried and added nothing is not "widened"; an axis a broader later one
+    # subsumes -- `regiao_adjacente` under `regiao` -- is kept only when the broader one turned out unnecessary.)
+    for eixo in reversed(aplicados):
+        tentativa = replace(folgas, **{eixo: False})
+        if sum(1 for r in candidatos if passa(r, q, tentativa)) >= len(passam):
+            folgas = tentativa
+    relaxado = [e for e in aplicados if getattr(folgas, e)]
+    passam = [r for r in candidatos if passa(r, q, folgas)]
     passam.sort(key=lambda r: _pontuar(r, q, folgas))
     linhas = passam[:limite]
     return Resultado(linhas=linhas, relaxado=relaxado, restantes=max(len(passam) - limite, 0),

@@ -145,6 +145,12 @@ def _sync_job_sync(
     logger.info("meta_ads scheduler: running daily sync for org=%s", org_id)
     try:
         adapter = make_adapter(org_id=str(org_id))
+    except Exception as exc:
+        logger.warning(
+            "meta_ads scheduler: no Meta adapter for org=%s: %s", org_id, exc, exc_info=True,
+        )
+        return
+    try:
         svc.sync_accounts(org_id=org_id, adapter=adapter)
         svc.sync_hierarchy(org_id=org_id, adapter=adapter, ad_account_id=ad_account_id)
         snapshot_count = svc.snapshot_campaign_insights(
@@ -185,30 +191,32 @@ def _sync_job_sync(
         logger.warning(
             "meta_ads scheduler: sync FAILED for org=%s: %s", org_id, exc,
         )
-        return
     except Exception as exc:
         logger.warning(
             "meta_ads scheduler: unexpected error for org=%s: %s",
             org_id, exc, exc_info=True,
         )
-        return
 
     # Ad-level insights for the per-property report (roadmap
-    # meta-ads-analytics-2026-11, S2b): the last 3 days re-pulled (attribution
-    # settles), plus the lifetime aggregate of every ad that delivered; the
-    # first run for an org backfills 90 days. Its OWN step after leads, so a
-    # Graph failure here (it is the heaviest pull) can never suppress lead
-    # ingest; the failure is logged, never swallowed into a fake success.
+    # meta-ads-analytics-2026-11, S2b + p2r): the last 3 days re-pulled
+    # (attribution settles), the lifetime aggregate of every ad that delivered,
+    # and the next bounded slice of the 90-day history the ledger
+    # (`ads_history_loads`) does not show as loaded yet. Its OWN step: it runs
+    # even when the console/leads step above failed (that failure used to
+    # `return` here and silently skip the report's data), and a Graph failure
+    # here (the heaviest pull) can never suppress lead ingest; the failure is
+    # logged, never swallowed into a fake success.
     try:
         result = svc.sync_ad_insights(
             org_id=org_id, adapter=adapter, ad_account_id=ad_account_id,
         )
         logger.info(
             "meta_ads scheduler: org=%s ad insights %s..%s%s — daily=%s "
-            "delivered_ads=%s lifetime=%s",
+            "delivered_ads=%s lifetime=%s history_since=%s backfill_days_pending=%s",
             org_id, result["since"], result["until"],
-            " (90-day backfill)" if result["backfill"] else "",
+            f" (backfill: {result.get('backfill_chunks')} chunk(s))" if result["backfill"] else "",
             result["daily_rows"], result["ads_delivered"], result["lifetime_rows"],
+            result.get("history_since"), result.get("backfill_days_pending"),
         )
     except MetaGraphError as exc:
         logger.warning(
@@ -292,7 +300,7 @@ def configure() -> None:
         (one DB read; Graph only for rows that actually failed), so it can
         run often enough that a transient blip costs minutes, not a day.
     """
-    # poll-budget: twice daily; ~70 Graph calls + 1 forms read + 2 batched reads per form with leads (unchanged rows are NOT rewritten); + ad insights: 1 Graph call (3 days, level=ad) + ceil(delivered ads/50) lifetime calls, ~1 upsert per ad-day + per delivered ad (~3x100 + 100 = ~400 DB writes/run at 100 delivering ads); worst ~250 + ~800 = ~1050 DB calls/day; max added delay 0 (cadence unchanged); idle=fixed
+    # poll-budget: twice daily; ~70 Graph calls + 1 forms read + 2 batched reads per form with leads (unchanged rows are NOT rewritten); hierarchy + activities are multi-row upserts (~1 request per 500 rows); + ad insights: 1 Graph call (3 days, level=ad) + up to 6 history-backfill calls (5 days each, only while the ledger shows gaps) + ceil(delivered ads/50) lifetime calls, 1 multi-row upsert + 1 ledger insert per call + 1-2 ledger reads; worst ~250 + ~60 = ~310 DB calls/day; max added delay 0 (cadence unchanged); idle=fixed
     seed_scheduler.register(
         "meta_ads_daily_sync",
         meta_ads_daily_sync_job,

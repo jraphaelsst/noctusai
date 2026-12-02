@@ -1479,6 +1479,161 @@ _ADS_INSIGHT_WINDOWS_PROBES = (
 )
 
 
+_M_384 = "384_meta_ads_report_runs.sql"
+
+#: Valid rows of the three 384 tables (each a format string over ``{org}`` = the probe-owned org variable).
+_HL_OK = ("org_id, level, date_since, date_until, object_ids, rows_loaded, source",
+          "{org}, 'ad', DATE '2026-11-01', DATE '2026-11-05', NULL, 0, 'backfill'")
+_BW_OK = ("org_id, scope_key, dims, date_since, date_until, object_ids, rows",
+          "{org}, 'ONE1234', 'region', DATE '2026-11-01', DATE '2026-11-05', ARRAY['noc-probe-ad']::text[], "
+          "'[]'::jsonb")
+_RR_OK = ("org_id, scope_kind, scope_key, window_since, window_until, schema_version, source, coverage_status, "
+          "report, created_by_kind",
+          "{org}, 'property', 'ONE1234', DATE '2026-11-01', DATE '2026-11-05', 'noctus.meta-ads-kpis/v1', 'app', "
+          "'complete', '{{}}'::jsonb, 'system'")
+
+
+def _r384_insert(table: str, cols_vals: tuple[str, str], **override: str) -> str:
+    """An INSERT of a valid row of ``table`` with ``override`` columns replaced by (bad) SQL literals."""
+    cols = [c.strip() for c in cols_vals[0].split(",")]
+    vals: list[str] = []
+    depth, cur = 0, ""
+    for ch in cols_vals[1].format(org="v_org"):
+        if ch == "," and depth == 0:
+            vals.append(cur.strip())
+            cur = ""
+            continue
+        depth += ch in "([" and 1 or 0
+        depth -= ch in ")]" and 1 or 0
+        cur += ch
+    vals.append(cur.strip())
+    row = dict(zip(cols, vals))
+    row.update(override)
+    return f"INSERT INTO {_SW_SCHEMA}.{table} ({', '.join(row)}) VALUES ({', '.join(row.values())})"
+
+
+def _r384_probe(probe_id: str, *, table: str, guard_name: str, rationale: str, setup_sql: str, op_sql: str,
+                match: str, what: str) -> GuardProbe:
+    """SW 384 guard: ``setup_sql`` (may be empty) lands valid rows in a probe-owned org, ``op_sql`` is the operation
+    the guard must refuse, ``match`` the fragment of the guard's own error."""
+    return GuardProbe(
+        id=probe_id,
+        product="social-wiring",
+        schema=_SW_SCHEMA,
+        guard_name=guard_name,
+        kind="write_refusal",
+        migrations=(_M_384,),
+        rationale=rationale,
+        sql=_do_block(f"""
+DECLARE
+  v_org uuid;
+BEGIN
+{_table_fixture_check(f"{_SW_SCHEMA}.{table}")}{_PROBE_ORG_SETUP}{setup_sql}
+  BEGIN
+    {op_sql};
+    RAISE EXCEPTION 'NOC_PROBE:permitted: {what} was accepted - {guard_name} did not fire';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
+      RAISE;
+    ELSIF SQLERRM LIKE '%{match}%' THEN
+      RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
+    ELSE
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
+    END IF;
+  END;
+END;
+"""),
+    )
+
+
+def _r384_check(probe_id: str, table: str, cols_vals: tuple[str, str], *, guard_name: str, rationale: str,
+                **override: str) -> GuardProbe:
+    return _r384_probe(probe_id, table=table, guard_name=guard_name, rationale=rationale, setup_sql="",
+                       op_sql=_r384_insert(table, cols_vals, **override), match=guard_name,
+                       what="an out-of-contract row")
+
+
+#: Migration 384 (meta-ads-p2r): the ad-level history ledger, the window-breakdown cache and the report runs. The
+#: run events + RPCs are the seed transition log, whose rendered guards the seed proves.
+_SW_384_PROBES: tuple[GuardProbe, ...] = (
+    _r384_check("ads_history_loads.level.allowed_values", "ads_history_loads", _HL_OK,
+                guard_name="ads_history_loads_level_valido", level="'campaign'",
+                rationale="Coverage is derived per level; only ad-level loads exist, a stray level would be counted as "
+                          "ad history by nothing and confuse the derivation."),
+    _r384_check("ads_history_loads.source.allowed_values", "ads_history_loads", _HL_OK,
+                guard_name="ads_history_loads_source_valido", source="'noc-probe'",
+                rationale="`source` says which path loaded the days (daily_sync|backfill|report_window); free text "
+                          "breaks the per-path load metrics."),
+    _r384_check("ads_history_loads.interval.valid", "ads_history_loads", _HL_OK,
+                guard_name="ads_history_loads_intervalo_valido", date_until="DATE '2026-10-01'",
+                rationale="An inverted range would be merged into coverage as if days were loaded."),
+    _r384_check("ads_history_loads.rows.non_negative", "ads_history_loads", _HL_OK,
+                guard_name="ads_history_loads_rows_nao_negativo", rows_loaded="-1",
+                rationale="rows_loaded is a count; a negative one corrupts the load-volume metric."),
+    _r384_probe("ads_history_loads.append_only", table="ads_history_loads",
+                guard_name="ads_history_loads_append_only",
+                rationale="The ledger IS the coverage truth: an edited or deleted row silently changes how far back "
+                          "history is claimed to be guaranteed.",
+                setup_sql=f"  {_r384_insert('ads_history_loads', _HL_OK)};\n",
+                op_sql=f"UPDATE {_SW_SCHEMA}.ads_history_loads SET rows_loaded = 1 WHERE org_id = v_org",
+                match="ads_history_loads is append-only", what="an UPDATE on ads_history_loads"),
+    _r384_check("ads_breakdown_windows.dims.allowed_values", "ads_breakdown_windows", _BW_OK,
+                guard_name="ads_breakdown_windows_dims_valido", dims="'country'",
+                rationale="The report reads exactly the five breakdowns the live tool pulls; another dims value is a "
+                          "cache row no report reads."),
+    _r384_check("ads_breakdown_windows.scope.format", "ads_breakdown_windows", _BW_OK,
+                guard_name="ads_breakdown_windows_scope_valido", scope_key="'one 1234'",
+                rationale="The scope is a property code (ONE + digits, upper-case); a malformed one is never found "
+                          "by the report's exact-match read."),
+    _r384_check("ads_breakdown_windows.rows.is_array", "ads_breakdown_windows", _BW_OK,
+                guard_name="ads_breakdown_windows_rows_array", rows="'{}'::jsonb",
+                rationale="`rows` is fed to the KPI engine as a list of Graph rows; an object would crash it."),
+    _r384_check("ads_breakdown_windows.interval.valid", "ads_breakdown_windows", _BW_OK,
+                guard_name="ads_breakdown_windows_intervalo_valido", date_until="DATE '2026-10-01'",
+                rationale="An inverted window is a breakdown of no day."),
+    _r384_probe("ads_breakdown_windows.unique_window", table="ads_breakdown_windows",
+                guard_name="ads_breakdown_windows_unico",
+                rationale="One cached row per (org, property, dims, window): the upsert target; a duplicate makes the "
+                          "report pick an arbitrary (possibly stale) breakdown.",
+                setup_sql=f"  {_r384_insert('ads_breakdown_windows', _BW_OK)};\n",
+                op_sql=_r384_insert("ads_breakdown_windows", _BW_OK),
+                match="ads_breakdown_windows_unico", what="a duplicate (org, scope, dims, window) row"),
+    _r384_check("ads_report_runs.scope_kind.allowed_values", "ads_report_runs", _RR_OK,
+                guard_name="ads_report_runs_scope_kind_valido", scope_kind="'account'",
+                rationale="Runs are listed per (scope_kind, scope_key); an unknown kind is a run no list returns."),
+    _r384_check("ads_report_runs.coverage.allowed_values", "ads_report_runs", _RR_OK,
+                guard_name="ads_report_runs_coverage_valido", coverage_status="'ok'",
+                rationale="coverage_status is the run's state in its transition log and a metric enum "
+                          "(complete|partial|no_history)."),
+    _r384_check("ads_report_runs.report.is_object", "ads_report_runs", _RR_OK,
+                guard_name="ads_report_runs_report_objeto", report="'[]'::jsonb",
+                rationale="`report` is the report endpoint's body (an object); the diff and the UI read its keys."),
+    _r384_check("ads_report_runs.window.valid", "ads_report_runs", _RR_OK,
+                guard_name="ads_report_runs_janela_valida", window_until="DATE '2026-10-01'",
+                rationale="An inverted window is a report of no day."),
+    _r384_check("ads_report_runs.scope_key.length", "ads_report_runs", _RR_OK,
+                guard_name="ads_report_runs_scope_key_tamanho", scope_key="''",
+                rationale="An empty scope key is a run no list (scope_key = ...) ever returns."),
+    _r384_check("ads_report_runs.schema_version.length", "ads_report_runs", _RR_OK,
+                guard_name="ads_report_runs_schema_tamanho", schema_version="''",
+                rationale="schema_version tells the diff which engine contract the stored report follows; empty = "
+                          "an uncomparable run."),
+    _r384_check("ads_report_runs.source.allowed_values", "ads_report_runs", _RR_OK,
+                guard_name="ads_report_runs_source_valido", source="'mcp'",
+                rationale="Only the app computes stored runs today; another source would be a run whose numbers no "
+                          "code path in the app produced."),
+    _r384_check("ads_report_runs.created_by_kind.allowed_values", "ads_report_runs", _RR_OK,
+                guard_name="ads_report_runs_created_by_kind_valido", created_by_kind="'anon'",
+                rationale="Who asked for a run is an enum (user|integration|system), matching the run event's "
+                          "actor_kind; free text breaks the per-actor run metric."),
+    _r384_probe("ads_report_runs.immutable", table="ads_report_runs", guard_name="ads_report_runs_immutable",
+                rationale="A run is history as it was computed; an edited run makes every later run-over-run diff "
+                          "lie about what changed.",
+                setup_sql=f"  {_r384_insert('ads_report_runs', _RR_OK)};\n",
+                op_sql=f"UPDATE {_SW_SCHEMA}.ads_report_runs SET scope_key = scope_key WHERE org_id = v_org",
+                match="ads_report_runs is immutable", what="an UPDATE on ads_report_runs"),
+)
+
 _JULIA_POST_INSTAGRAM_SHORTCODE_PROBE = GuardProbe(
     id="julia_post_instagram_imovel.shortcode.check",
     product="social-wiring",
@@ -15081,6 +15236,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     _JULIA_RELATORIO_DESTINO_USUARIO_PROBE,
     _JULIA_POST_INSTAGRAM_SHORTCODE_PROBE,
     *_ADS_INSIGHT_WINDOWS_PROBES,
+    *_SW_384_PROBES,
     _JULIA_RELATORIO_CHAVE_UNIQUE_PROBE,
     _ORG_MEMBERSHIP_ENDED_IFF_REMOVED_PROBE,
     _NOCTUS_USERS_TELEFONE_E164_PROBE,

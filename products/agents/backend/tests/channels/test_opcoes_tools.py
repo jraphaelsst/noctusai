@@ -104,6 +104,14 @@ class TestOferecerOpcoes:
         r = m.chamar("oferecer_opcoes", modo="similares")
         assert r["ok"] is True and r["esgotado"] is True and "dados_catalogo" not in r
 
+    def test_a_search_that_finds_nothing_before_any_offer_is_sem_resultado_not_esgotado(self):
+        """2026-12-02: with nothing ever offered, "esgotado" made Julia say "não tenho MAIS opções" -- false, and it
+        steered her to offer the hand-off instead of widening the search. An empty first search is its own result."""
+        vazio = FixtureCatalogo()
+        vazio._itens = []  # an empty fixture (the constructor falls back to the default options on an empty list)
+        r = Mundo(fixo=vazio).chamar("oferecer_opcoes", modo="similares")
+        assert r["ok"] is True and r.get("sem_resultado") is True and "esgotado" not in r and "dados_catalogo" not in r
+
     def test_the_limit_argument_narrows_the_batch(self):
         r = Mundo(lote=3).chamar("oferecer_opcoes", modo="similares", limite=1)
         assert len(r["dados_catalogo"]["opcoes"]) == 1

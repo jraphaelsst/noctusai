@@ -61,7 +61,7 @@ Totals by class: **?** 49, **never-fires** 41, **new (shadow)** 2, **new (unmeas
 | `ci:test` |  | none (independent verdict on the merged tree; the construction legs live in the keepers it | devops-engineer | 0 (0) | never-fires |
 | `guard:absorption-source` |  | tool:absorption_log (stage absorb_only + canon is the single registry the guard derives fr | tooling-engineer | 0 (0) | ? |
 | `guard:advisor-write` |  | .claude/agents/product-manager.md | tooling-engineer | 0 (0) | ? |
-| `guard:background-agent-idle` |  | KB § PATTERNS/common/background-agent-lifecycle.md (product-engineer hand-back clause + no | tooling-engineer | 0 (0) | ? |
+| `guard:background-agent-idle` |  | KB § PATTERNS/common/background-agent-lifecycle.md (product-engineer hand-back clause + co | tooling-engineer | 0 (0) | ? |
 | `guard:background-launch` |  | scripts/bg_run.py launch wrapper, applied BY CONSTRUCTION: the guard rewrites every non-in | tooling-engineer | 0 (0) | ? |
 | `guard:bash-rewrite` |  | mcp/noctusai/tools/noctus/dev/bash_rewrite_chain.py (the ONE composed rewrite: heavy-run w | tooling-engineer | 0 (0) | ? |
 | `guard:council-read` |  | mcp/noctusai/tools/noctus/dev/council_ledger.py (neutral recorder: tool-assigned labels, s | tooling-engineer | 0 (0) | ? |

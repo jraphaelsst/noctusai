@@ -23,8 +23,9 @@ TOOL ARG -> VISTA `filter` (server-side narrowing; `julia_busca_imoveis` still a
   quartos_min                 Dormitorios [">=", quartos_min - 1]  (the tipologia widening lowers it by one)
   vagas_min                   Vagas [">=", n]
   cidade                      Cidade ["like", "%cidade%"]
-  bairro(s)                   Bairro ["like", "%bairro%"], one query per region (<= MAX_REGIOES_SERVIDOR); the Python
-                              match (bairro OR empreendimento, accent/case folded) decides what passes
+  bairro(s)                   Bairro ["like", "%bairro%"], one query per region (<= MAX_REGIOES_SERVIDOR), PLUS one
+                              without the region; the Python match (bairro / empreendimento / street / km range,
+                              accent/case folded) decides what passes
   tipo                        NOT sent: `tipo` is a catalogue-vocabulary stem match and the tipologia widening drops it
   excluir_codigos             NOT sent: applied in Python (a `!=` filter holds one value)
   similar_a                   `um(codigo)` (detalhes); bairro / price band derived exactly as for the mirror
@@ -163,7 +164,9 @@ def filtros_vista(q: busca.Consulta) -> list[dict[str, Any]]:
         base["Cidade"] = ["like", f"%{q.cidade.strip()}%"]
     regioes = [r.strip() for r in q.regioes if r and r.strip()]
     if regioes and len(regioes) <= MAX_REGIOES_SERVIDOR:
-        return [{**base, "Bairro": ["like", f"%{r}%"]} for r in regioes]
+        # the per-region queries bring the in-region listings even past FETCH_BUSCA; the region-less one feeds what the
+        # Bairro `like` cannot see (a street, a km range) and the `regiao` widening step
+        return [*({**base, "Bairro": ["like", f"%{r}%"]} for r in regioes), base]
     return [base]
 
 

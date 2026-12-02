@@ -33,13 +33,9 @@ def test_seed_registry_prices_it_for_anthropic():
     assert entry.provider == "anthropic" and entry.kind == "chat" and is_priced(entry)
 
 
-def test_migration_checks_match_python_lists():
-    pers = SQL[SQL.index("ADD CONSTRAINT agent_personas_model_check"):]
-    assert _in(pers[: pers.index(";")]) == set(SOURCE)
-    ver = SQL[SQL.index("ADD CONSTRAINT agent_versions_model_check"):]
-    ver = ver[: ver.index(");")]
-    for provider, models in MODELS_BY_PROVIDER.items():
-        m = re.search(rf"provider = '{provider}'\s+AND model IN \(([^)]*)\)", ver)
-        assert m and _in(m.group(1)) == set(models), provider
-    ev = SQL[SQL.index("ADD CONSTRAINT eval_runs_modelo_geracao_check"):]
-    assert _in(ev[: ev.index(";")]) == set(EVAL_RUN_MODEL_ALLOWLIST)
+def test_migration_091_adds_it_to_every_check():
+    """091 is history: a later migration (095, sonnet-5-5) re-states the same CHECKs with the CURRENT lists
+    (`test_sonnet_5_5_model.py` matches those to Python). Here: 091 itself names haiku-5-5 in all three."""
+    for nome in ("agent_personas_model_check", "agent_versions_model_check", "eval_runs_modelo_geracao_check"):
+        trecho = SQL[SQL.index(f"ADD CONSTRAINT {nome}"):]
+        assert NEW in _in(trecho[: trecho.index(";")]), nome

@@ -265,3 +265,5 @@ A product is a platform-grant target only when it has a `GrantProduct` row, a `G
 (agent `julia`, channel token + tools token; `diretor-de-criacao` and process agents are entries too, refused 409 `receptor_sem_multiagente` until
 the SW sink keeps a credential per agent) and `assistant` (agent `assistente-pessoal`, the owner's personal WhatsApp line; **channel token only** -- the tools fields are
 all-or-none and `assistant` has none, so `product_token_id` is null). Connect from Studio, Conexoes da plataforma.
+
+- **Models (2026-12-02).** `claude-sonnet-5-5` joins the three model allowlists (migration 095; `app/studio/models.py` `ANTHROPIC_MODELS` / `EVAL_RUN_MODEL_ALLOWLIST`; the FE lists). Offer tools answer `sem_resultado` (optional text `ferramenta.resultado.sem_resultado`) when a search finds nothing for a lead never offered anything, distinct from `esgotado`.

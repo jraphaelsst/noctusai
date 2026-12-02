@@ -1,6 +1,6 @@
 ---
 name: noc-contract-first
-description: Use BEFORE connected BE/FE work — "wire the frontend to the backend", "connect this endpoint", "contract-first". Author the endpoint contract once.
+description: Use BEFORE connected BE/FE work — "wire the frontend to the backend", "build the API and the UI", "connect this endpoint", "contract-first". Author the endpoint contract once.
 version: 1.0.0
 ---
 

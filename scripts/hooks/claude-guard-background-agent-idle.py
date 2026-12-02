@@ -1,6 +1,16 @@
 #!/usr/bin/env python3
 """PostToolUse + UserPromptSubmit hook — surface background agents of THIS session
-that handed back but are still held by the harness (the idle-agent footer).
+that handed back but are still held by the harness (the idle-agent footer), AND running
+agents that look STALLED (no transcript progress past their phase budget).
+
+**Stall leg (2026-12-02).** A background engineer died "Agent stalled: no progress for 600s"
+with ~1,600 staged-but-uncommitted lines and the leader learned 10+ min late. Running agents
+whose transcript has not grown past their phase budget (`_agent_stall`: generating >= 240s,
+120s after a stream retry, 600s when likely compacting; a running tool gets >= 900s; an agent
+whose turn ended to wait for its children is never a suspect) are reported with their last
+tool, their worktree's uncommitted size, the salvage step (WIP commit) and the resume step
+(`SendMessage`). This hook only fires while the leader makes tool calls - a WAITING leader is
+woken by `noctus.dev.agent_watch` (same core) launched in the background after dispatch.
 
 **Why (2026-11-07).** The leader's footer showed 4 subagents + 23 shells "running"
 ~1h20m after each agent had handed back: the harness keeps a finished background
@@ -23,7 +33,6 @@ Telemetry: one `guard-events.ndjson` row per reported agent (guard=background-ag
 """
 from __future__ import annotations
 
-import glob
 import json
 import os
 import signal
@@ -38,7 +47,8 @@ GRACE_S = 180          # a just-finished agent still gets its hand-back read + s
 MAX_AGE_S = 24 * 3600  # older leftovers belong to a previous session's cleanup
 SCAN_EVERY_S = 45      # throttle: the hook runs after every tool call
 REMIND_S = 20 * 60     # re-report a still-unstopped agent
-DEADLINE_S = 1.5
+STALL_REMIND_S = 5 * 60  # re-report a still-silent stall suspect
+DEADLINE_S = 2.5        # the stall leg may run `git status` on a suspect's worktree
 
 
 def _state_path() -> Path:
@@ -47,21 +57,7 @@ def _state_path() -> Path:
                 or _primary_root() / ".claude" / "cache" / "background-agent-idle-state.json")
 
 
-def tasks_dirs(session_id: str) -> list[Path]:
-    override = os.environ.get("NOCTUS_AGENT_TASKS_DIR")
-    if override:
-        return [Path(override)]
-    uid = os.getuid()
-    pats = [f"/private/tmp/claude-{uid}/*/{session_id}/tasks", f"/tmp/claude-{uid}/*/{session_id}/tasks"]
-    seen: set[str] = set()
-    out: list[Path] = []
-    for pat in pats:  # /tmp and /private/tmp are one directory (macOS symlink): dedupe by realpath
-        for p in sorted(glob.glob(pat)):
-            rp = os.path.realpath(p)
-            if rp not in seen:
-                seen.add(rp)
-                out.append(Path(p))
-    return out
+from _agent_stall import format_stall_report, scan as stall_scan, tasks_dirs  # noqa: E402  (stdlib sibling)
 
 
 def stopped_ids(transcript_path: str | None, ids: list[str]) -> set[str]:
@@ -166,6 +162,14 @@ def run(payload: dict, now: float | None = None) -> str | None:
             if now - float(reported.get(c["agent_id"], 0)) >= REMIND_S]
     for c in idle:
         reported[c["agent_id"]] = now
+    stalled = []
+    try:
+        stalled = [r for r in stall_scan(sid, payload.get("transcript_path"), now)["suspects"]
+                   if now - float(reported.get("stall:" + r["agent_id"], 0)) >= STALL_REMIND_S]
+    except Exception as exc:  # noqa: BLE001 - the stall leg is advisory: never cost the idle leg
+        print(f"claude-guard-{GUARD}: stall scan unavailable ({type(exc).__name__})", file=sys.stderr)
+    for r in stalled:
+        reported["stall:" + r["agent_id"]] = now
     state[sid] = mine
     try:
         sp.parent.mkdir(parents=True, exist_ok=True)
@@ -174,15 +178,23 @@ def run(payload: dict, now: float | None = None) -> str | None:
         os.replace(tmp, sp)
     except OSError as exc:
         print(f"claude-guard-{GUARD}: state write failed ({exc})", file=sys.stderr)
-    if not idle:
+    if not idle and not stalled:
         return None
     from _guard_failclosed import log_event
+    for r in stalled:
+        log_event(GUARD, "warn", f"{r['agent_id']} stall suspect: {r['phase']} silent {r['silent_s']}s", payload,
+                  extra={"kind": "advisory", "leg": "stall", "owner": "tooling-engineer",
+                         "source": "KB § PATTERNS/common/background-agent-lifecycle.md",
+                         "agent_id": r["agent_id"], "agent_type": r.get("agent_type"), "phase": r["phase"],
+                         "silent_s": r["silent_s"], "threshold_s": r["threshold_s"], "retries": r.get("retries"),
+                         "dirty_lines": (r.get("dirty") or {}).get("lines")})
     for c in idle:
         log_event(GUARD, "warn", f"{c['agent_id']} idle {c['idle_s']}s after hand-back", payload,
                   extra={"kind": "advisory", "owner": "tooling-engineer",
                          "source": "KB § PATTERNS/common/background-agent-lifecycle.md",
                          "agent_id": c["agent_id"], "agent_type": c.get("agent_type"), "idle_s": c["idle_s"]})
-    return format_report(idle)
+    return "\n".join(t for t in (format_stall_report(stalled, GUARD) if stalled else "",
+                                  format_report(idle) if idle else "") if t)
 
 
 def main() -> int:
