@@ -25,6 +25,8 @@ never grows" by omission.
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -176,7 +178,6 @@ class _SpyMetaAdapter(FakeMetaAdapter):
     def __init__(self) -> None:
         super().__init__()
         self.calls: list[tuple[str, str | None]] = []
-        self.ads_override: list[Ad] | None = None
 
     def list_ad_campaigns(self, ad_account_id):
         self.calls.append(("campaigns", None))
@@ -188,8 +189,6 @@ class _SpyMetaAdapter(FakeMetaAdapter):
 
     def list_ads(self, ad_account_id, adset_id=None):
         self.calls.append(("ads", adset_id))
-        if self.ads_override is not None and adset_id is None:
-            return list(self.ads_override)
         return super().list_ads(ad_account_id, adset_id=adset_id)
 
 
@@ -290,6 +289,36 @@ class TestSyncHierarchy:
         assert adapter.calls == [
             ("campaigns", None), ("adsets", None), ("ads", None),
         ]
+
+    def test_hierarchy_upserts_are_multi_row_one_request_per_batch(self):
+        """2026-12-02 prod: one upsert per object = 601 Supabase calls in
+        300s, the request breaker tripped. Pin ONE request per level per
+        `_UPSERT_BATCH` rows, and the JSON-safe `raw` (AdSet v1.1 carries a
+        datetime)."""
+        from datetime import datetime, timezone
+
+        from noctusai_lib.integrations.meta import LearningStageInfo
+
+        from app.modules.meta_ads.services import ads_sync_service as mod
+
+        batch = mod._UPSERT_BATCH
+        aset = replace(_adset("s1"), learning_stage=LearningStageInfo(
+            status=None, conversions=None,
+            last_significant_edit=datetime(2026, 11, 13, tzinfo=timezone.utc),
+            attribution_windows=("1d_click",)), lifetime_budget=5000)
+        ads = [_ad(f"a{i}", "s1") for i in range(batch + 3)] + [_ad("a0", "s1")]  # dup id
+        adapter = _hierarchy_adapter(campaigns=[_campaign(), _campaign("camp_2")],
+                                     adsets=[aset], ads=ads)
+        admin = _FakeAdminClient()
+        counts = AdsSyncService(admin_supabase=admin).sync_hierarchy(
+            org_id=ORG_ID, adapter=adapter, ad_account_id=_ACT_ID)
+
+        upserts = [n for kind, n in admin.requests["ads_objects"] if kind == "upsert"]
+        assert upserts == [2, 1, batch, 3]  # campaigns, adsets, ads in 2 chunks
+        assert counts["ads"] == batch + 3
+        row = next(r for r in admin.tables["ads_objects"] if r["object_id"] == "s1")
+        assert row["raw"]["learning_stage"]["last_significant_edit"] == "2026-11-13T00:00:00+00:00"
+        assert row["lifetime_budget_cents"] == 5000
 
     def test_truncated_listing_propagates_and_marks_nothing_missing(self):
         """The seed listings page to completion or raise MetaPagingTruncated

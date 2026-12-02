@@ -25,6 +25,7 @@ Supabase-shaped admin client; production code passes the real
 from __future__ import annotations
 
 import calendar
+import json
 import logging
 from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
@@ -74,6 +75,13 @@ LIFETIME_BATCH = 50
 AD_INSIGHTS_ROW_CEILING = 50 * 500
 #: Object ids per IN() batch when marking missing objects.
 _MARK_BATCH = 100
+
+
+def _raw(obj: Any) -> dict[str, Any]:
+    """`asdict` made JSON-safe for the `raw` jsonb column: the seed `AdSet`
+    carries datetimes (`learning_stage.last_significant_edit`) since v1.1;
+    they go as ISO strings."""
+    return json.loads(json.dumps(asdict(obj), default=lambda v: v.isoformat() if hasattr(v, "isoformat") else str(v)))
 #: Rows per multi-row upsert request.
 _UPSERT_BATCH = 500
 
@@ -195,11 +203,10 @@ class AdsSyncService:
         counts = {"campaigns": 0, "adsets": 0, "ads": 0}
 
         campaigns = adapter.list_ad_campaigns(ad_account_id)
-        for camp in campaigns:
-            self._upsert_object(
-                self._campaign_row(camp, org_id=org_id, act_id=acct, synced_at=now_iso)
-            )
-            counts["campaigns"] += 1
+        counts["campaigns"] = self._upsert_objects([
+            self._campaign_row(camp, org_id=org_id, act_id=acct, synced_at=now_iso)
+            for camp in campaigns
+        ])
         # The seed listings page to completion or raise MetaPagingTruncated
         # (a MetaGraphError, propagated) - a returned listing is complete, so
         # marking missing from it is safe (2026-12-02, was a page ceiling).
@@ -209,28 +216,26 @@ class AdsSyncService:
         )
 
         adsets = adapter.list_ad_sets(ad_account_id)
-        for aset in adsets:
-            self._upsert_object(
-                self._adset_row(
-                    aset, org_id=org_id, act_id=acct,
-                    parent_id=aset.campaign_id, synced_at=now_iso,
-                )
+        counts["adsets"] = self._upsert_objects([
+            self._adset_row(
+                aset, org_id=org_id, act_id=acct,
+                parent_id=aset.campaign_id, synced_at=now_iso,
             )
-            counts["adsets"] += 1
+            for aset in adsets
+        ])
         counts["adsets_missing"] = self._mark_missing(
             org_id=org_id, act_id=acct, level="adset",
             seen={a.id for a in adsets}, now_iso=now_iso,
         )
 
         ads = adapter.list_ads(ad_account_id)
-        for ad in ads:
-            self._upsert_object(
-                self._ad_row(
-                    ad, org_id=org_id, act_id=acct,
-                    parent_id=ad.adset_id, synced_at=now_iso,
-                )
+        counts["ads"] = self._upsert_objects([
+            self._ad_row(
+                ad, org_id=org_id, act_id=acct,
+                parent_id=ad.adset_id, synced_at=now_iso,
             )
-            counts["ads"] += 1
+            for ad in ads
+        ])
         counts["ads_missing"] = self._mark_missing(
             org_id=org_id, act_id=acct, level="ad",
             seen={a.id for a in ads}, now_iso=now_iso,
@@ -679,7 +684,7 @@ class AdsSyncService:
             "creative_thumbnail_url": None,
             "synced_at": synced_at,
             "missing_since": None,
-            "raw": asdict(camp),
+            "raw": _raw(camp),
         }
 
     def _adset_row(
@@ -698,15 +703,14 @@ class AdsSyncService:
             # `AdSet.daily_budget` is already Meta's minor-unit int (see
             # `money.py` module docstring) — no conversion needed.
             "daily_budget_cents": aset.daily_budget,
-            # The seed's `AdSet` type does not expose a lifetime-budget
-            # field — NULL, honestly, until it does.
-            "lifetime_budget_cents": None,
+            # Minor units like daily; the seed maps Graph's "0" (unset) to None.
+            "lifetime_budget_cents": aset.lifetime_budget,
             "optimization_goal": aset.optimization_goal,
             "creative_id": None,
             "creative_thumbnail_url": None,
             "synced_at": synced_at,
             "missing_since": None,
-            "raw": asdict(aset),
+            "raw": _raw(aset),
         }
 
     def _ad_row(
@@ -729,16 +733,19 @@ class AdsSyncService:
             "creative_thumbnail_url": ad.creative_thumbnail_url,
             "synced_at": synced_at,
             "missing_since": None,
-            "raw": asdict(ad),
+            "raw": _raw(ad),
         }
 
-    def _upsert_object(self, row: dict[str, Any]) -> None:
-        (
-            self._sw
-            .table("ads_objects")
-            .upsert(row, on_conflict="org_id,object_id")
-            .execute()
-        )
+    def _upsert_objects(self, rows: list[dict[str, Any]]) -> int:
+        """ONE multi-row upsert per ``_UPSERT_BATCH`` rows of a level (was one
+        request per object: 2026-12-02 09:17 prod, 601 Supabase calls in
+        300s tripped the request breaker). Rows of a level share one key set
+        (PostgREST multi-row requirement); a repeated object id keeps its
+        last row, since one statement cannot upsert the same key twice.
+        Returns the rows sent."""
+        unique = list({r["object_id"]: r for r in rows}.values())
+        self._upsert_batched("ads_objects", unique, on_conflict="org_id,object_id")
+        return len(unique)
 
 
 __all__ = ["AdsSyncService", "AdsSyncServiceError"]
