@@ -50,12 +50,23 @@ function renderCard(seed?: VideosProntosConfig) {
   return qc;
 }
 
+// what GET /config answers (the "server" state); a successful PUT moves it, like the real API
+let configNoServidor: VideosProntosConfig | undefined;
+
 const sw = () => screen.getByRole("switch") as HTMLButtonElement;
 const cached = (qc: QueryClient) => qc.getQueryData(juliaVideosProntosKeys.config()) as VideosProntosConfig;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  configNoServidor = undefined;
   h.admin = true;
+  // the latest-submission read (`/ultima`): nothing yet unless a test says otherwise. Routed BY URL: the save's
+  // settle re-reads `/config`, and a blanket `null` there would wipe the config the test just saved.
+  api.get.mockImplementation(async (url: string) => {
+    if (url.endsWith("/ultima")) return { data: null };
+    if (url.endsWith("/config")) return { data: configNoServidor ?? base() };
+    throw new Error(`unexpected GET ${url}`);
+  });
 });
 afterEach(cleanup);
 
@@ -77,7 +88,7 @@ describe("VideosProntosCard", () => {
   });
 
   it("turning it on saves the group + privacy and writes the server answer into the cache", async () => {
-    api.put.mockResolvedValue({ data: salvo(true) });
+    api.put.mockImplementation(async () => ((configNoServidor = salvo(true)), { data: salvo(true) }));
     const qc = renderCard(base());
     fireEvent.change(screen.getByTestId("vp-privacidade"), { target: { value: "unlisted" } });
     expect(api.put).not.toHaveBeenCalled(); // not configured yet: the choice waits for the switch
@@ -92,7 +103,9 @@ describe("VideosProntosCard", () => {
   });
 
   it("configured: changing the group saves at once", async () => {
-    api.put.mockResolvedValue({ data: { ...salvo(true), config: { ...salvo(true).config!, chat_id: OUTRO } } });
+    const novo = { ...salvo(true), config: { ...salvo(true).config!, chat_id: OUTRO } };
+    api.put.mockImplementation(async () => ((configNoServidor = novo), { data: novo }));
+    configNoServidor = salvo(true);
     const qc = renderCard(salvo(true));
     fireEvent.change(screen.getByTestId("vp-grupo"), { target: { value: `c1|${OUTRO}` } });
     await waitFor(() =>
@@ -105,6 +118,7 @@ describe("VideosProntosCard", () => {
 
   it("a refusal is shown under the card, toasted, and the cache rolls back", async () => {
     api.put.mockRejectedValue(new Error("A configuração dos Vídeos Prontos restrito a administradores."));
+    configNoServidor = salvo(true);
     const qc = renderCard(salvo(true));
     fireEvent.click(sw());
     expect(await screen.findByTestId("vp-erro")).toBeTruthy();
@@ -123,5 +137,34 @@ describe("VideosProntosCard", () => {
     renderCard(base({ grupos: [], grupo_sugerido: null }));
     expect(screen.getByTestId("vp-sem-grupos")).toBeTruthy();
     expect(sw().disabled).toBe(true);
+  });
+});
+
+describe("VideosProntosCard — último envio (progress)", () => {
+  const ultima = {
+    submissao: { id: "s1", codigo: "ONE11175", status: "processando", erro: null, tentativas_retry: 0,
+                 created_at: "2026-12-02T10:00:00Z", updated_at: "2026-12-02T10:00:00Z" },
+    videos: [
+      { id: "v1", file_name: "sala.mp4", status: "uploading", stage: "enviando", progress_percent: 60,
+        eta_seconds: 300, progress_at: new Date().toISOString() },
+      { id: "v2", file_name: "story.mp4", status: "queued", stage: "na_fila", progress_percent: 0,
+        queue_position: 2, progress_at: new Date().toISOString(), target_format: "shorts" },
+    ],
+  };
+
+  it("shows the latest submission with one bar per video, the ETA and the queue position", async () => {
+    api.get.mockImplementation(async (url: string) => (url.endsWith("/ultima") ? { data: ultima } : { data: null }));
+    renderCard(salvo(true));
+    expect(await screen.findByTestId("vp-ultimo-envio")).toBeTruthy();
+    expect(screen.getByTestId("vp-ultimo-status").textContent).toBe("Enviando");
+    expect(screen.getAllByTestId("vp-video")).toHaveLength(2);
+    expect(screen.getByText("~5 min restantes")).toBeTruthy();
+    expect(screen.getByText(/Posição 2 na fila/)).toBeTruthy();
+  });
+
+  it("nothing posted yet: no section", async () => {
+    renderCard(salvo(true));
+    await waitFor(() => expect(api.get).toHaveBeenCalled());
+    expect(screen.queryByTestId("vp-ultimo-envio")).toBeNull();
   });
 });

@@ -12,12 +12,17 @@ import { Loader2 } from "lucide-react";
 
 import { Youtube } from "@noctusai/lib/brand-icons";
 
-import { Card, ErrorState, Select, Switch, useIsOrgAdmin } from "@noctusai/lib/design-system";
+import { Badge, Card, ErrorState, Select, Switch, useIsOrgAdmin } from "@noctusai/lib/design-system";
+
+import { UploadJobProgress } from "@/components/upload/UploadJobProgress";
 
 import { mensagemErroJulia } from "@/hooks/useJuliaAgente";
 import {
   useSalvarVideosProntosConfig,
   useVideosProntosConfig,
+  useVideosProntosUltima,
+  type StatusSubmissao,
+  type UltimaSubmissao,
   type PrivacidadeVideo,
   type VideosProntosConfig,
   type VideosProntosConfigIn,
@@ -170,6 +175,69 @@ function Corpo({ dados, isAdmin }: { dados: VideosProntosConfig; isAdmin: boolea
   );
 }
 
+const ROTULO_SUBMISSAO: Record<StatusSubmissao, string> = {
+  aguardando: "Aguardando",
+  incompleto: "Incompleto",
+  processando: "Enviando",
+  concluido: "Concluído",
+  parcial: "Parcial",
+  falhou: "Falhou",
+  no_videos_found: "Pasta sem vídeos",
+  ja_publicado: "Já publicado",
+};
+
+function varianteSubmissao(s: StatusSubmissao): "default" | "destructive" | "muted" | "outline" {
+  if (s === "falhou" || s === "parcial" || s === "incompleto") return "destructive";
+  if (s === "concluido" || s === "ja_publicado") return "default";
+  return "muted";
+}
+
+function UltimoEnvio({ ultima }: { ultima: UltimaSubmissao }) {
+  const { submissao, videos } = ultima;
+  return (
+    <div className="space-y-3 border-t pt-4" data-testid="vp-ultimo-envio">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-medium">
+          Último envio{submissao.codigo ? ` · ${submissao.codigo}` : ""}
+        </span>
+        <Badge variant={varianteSubmissao(submissao.status)} data-testid="vp-ultimo-status">
+          {ROTULO_SUBMISSAO[submissao.status] ?? submissao.status}
+        </Badge>
+      </div>
+      {submissao.erro && <p className="text-xs text-destructive">{submissao.erro}</p>}
+      {videos.length === 0 ? (
+        submissao.status === "processando" || submissao.status === "aguardando" ? (
+          <p className="text-xs text-muted-foreground">Lendo a pasta do Drive...</p>
+        ) : null
+      ) : (
+        <ul className="space-y-3">
+          {videos.map((v) => (
+            <li key={v.id} className="space-y-1" data-testid="vp-video">
+              <p className="truncate text-xs text-muted-foreground">
+                {v.file_name ?? v.title ?? "vídeo"}
+                {v.target_format === "shorts" ? " · Shorts" : ""}
+              </p>
+              <UploadJobProgress job={v} />
+              {v.status === "failed" && v.error_message && (
+                <p className="text-xs text-destructive">{v.error_message}</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function UltimoEnvioSecao() {
+  const ultima = useVideosProntosUltima();
+  if (ultima.isPending) return null; // the config above already shows the card is loading
+  if (ultima.isError) {
+    return <ErrorState message="Não foi possível carregar o último envio. Recarregue a página." />;
+  }
+  return ultima.data ? <UltimoEnvio ultima={ultima.data} /> : null;
+}
+
 export function VideosProntosCard() {
   const isAdmin = useIsOrgAdmin();
   const { data, isPending, isError } = useVideosProntosConfig();
@@ -191,7 +259,10 @@ export function VideosProntosCard() {
       ) : isError || !data ? (
         <ErrorState message="Não foi possível carregar a configuração dos Vídeos Prontos. Recarregue a página." />
       ) : (
-        <Corpo dados={data} isAdmin={isAdmin} />
+        <>
+          <Corpo dados={data} isAdmin={isAdmin} />
+          <UltimoEnvioSecao />
+        </>
       )}
     </Card>
   );

@@ -166,6 +166,7 @@ def _register_media_wiring() -> ModuleRegistration:
     from app.routers.julia_conhecimento_editor_router import router as julia_conhecimento_editor_router
     from app.services import julia_reengajamento_worker
     from app.services import julia_videos_prontos_worker
+    from app.modules.youtube.services import upload_recovery
     from app.routers.settings_router import router as settings_router
     from app.routers.limites_geracao_router import router as limites_geracao_router
     from app.routers.whatsapp_router import router as whatsapp_router
@@ -350,8 +351,10 @@ def _register_media_wiring() -> ModuleRegistration:
             custos_router,
         ],
         standard_routers=("health", "notificacoes", "team"),
-        startup=[julia_reengajamento_worker.startup_hook, julia_videos_prontos_worker.startup_hook],
-        shutdown=[julia_reengajamento_worker.stop_worker, julia_videos_prontos_worker.stop_worker],
+        startup=[julia_reengajamento_worker.startup_hook, julia_videos_prontos_worker.startup_hook,
+                 upload_recovery.startup_hook],
+        shutdown=[julia_reengajamento_worker.stop_worker, julia_videos_prontos_worker.stop_worker,
+                  upload_recovery.shutdown_hook],
     )
 
 

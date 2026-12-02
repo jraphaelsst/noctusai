@@ -34,7 +34,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import {
   Select,
@@ -49,6 +48,7 @@ import ChatPanel from "@/components/ChatPanel";
 import { UploadZone } from "@/components/UploadZone";
 import {
   isTerminal,
+  uploadKeys,
   useUploadHistory,
   useUploadMutations,
   useUploadStatus,
@@ -60,7 +60,11 @@ import {
 import { useRecipients, type Recipient } from "@/hooks/useSettings";
 import { useIntegrationAccounts } from "@/hooks/useIntegrationAccounts";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
+import { handOffToPolling } from "@noctusai/lib";
 import { QueryErrorState } from "@noctusai/lib/components";
+import { UploadJobProgress } from "@/components/upload/UploadJobProgress";
+import { isUploadActive } from "@/lib/uploadProgress";
 
 // ─── Helpers ───────────────────────────────────────────────────────────
 const PRIVACY_OPTIONS: { value: PrivacyStatus; label: string; help: string }[] = [
@@ -193,10 +197,7 @@ function ProgressCard({ jobId, onClose }: { jobId: string; onClose: () => void }
         <CardDescription>{job.file_name}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <Progress value={job.progress_percent} />
-        <div className="text-xs text-muted-foreground">
-          {job.progress_percent}% — {STATUS_LABELS[job.status]}
-        </div>
+        <UploadJobProgress job={job} />
         <Stepper job={job} />
         {failed && job.error_message && (
           <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
@@ -641,8 +642,13 @@ function HistoryRow({ job }: { job: UploadJob }) {
         {job.error_message && (
           <div className="truncate text-xs text-destructive">{job.error_message}</div>
         )}
+        {isUploadActive(job) && (
+          <div className="mt-2">
+            <UploadJobProgress job={job} />
+          </div>
+        )}
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         <StatusBadge status={job.status} />
         {url && (
           <Button asChild variant="ghost" size="icon">
@@ -657,13 +663,13 @@ function HistoryRow({ job }: { job: UploadJob }) {
 }
 
 function HistoryCard({ activeJobId }: { activeJobId: string | null }) {
-  const { data, loading, refresh } = useUploadHistory(25);
-  const { job: active } = useUploadStatus(activeJobId);
+  const qc = useQueryClient();
+  const history = useUploadHistory(25);
+  // A new upload was just queued: keep polling the list until it has SEEN that job active and settled.
   useEffect(() => {
-    if (active && isTerminal(active.status)) {
-      void refresh();
-    }
-  }, [active?.status, refresh]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (activeJobId) handOffToPolling(qc, uploadKeys.history(25));
+  }, [activeJobId, qc]);
+  const data = history.data ?? [];
 
   return (
     <Card>
@@ -672,10 +678,12 @@ function HistoryCard({ activeJobId }: { activeJobId: string | null }) {
         <CardDescription>Os 25 envios mais recentes desta organizacao</CardDescription>
       </CardHeader>
       <CardContent>
-        {loading ? (
+        {history.isPending ? (
           <div className="flex items-center justify-center p-6">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
+        ) : history.isError ? (
+          <QueryErrorState query={history} variant="inline" title="Não foi possível carregar o histórico." />
         ) : data.length === 0 ? (
           <div className="flex flex-col items-center gap-2 p-6 text-center text-sm text-muted-foreground">
             <UploadCloud className="h-8 w-8" />

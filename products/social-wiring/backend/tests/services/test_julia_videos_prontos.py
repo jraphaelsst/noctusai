@@ -14,7 +14,7 @@ import pytest
 from app.services import gdrive_service
 from app.services import julia_videos_prontos_service as svc
 from tests.support.julia_videos_prontos_fakes import (
-    CONN, EDITOR, GRUPO, ID_A, ID_B, ORG, OUTRO, PASTA_A, PASTA_B, Video, World, run,
+    CONN, EDITOR, GRUPO, ID_A, ID_B, ORG, OUTRO, PASTA_A, PASTA_B, MorteDoProcesso, Video, World, run,
 )
 
 
@@ -579,3 +579,83 @@ class TestHandlers:
         job = w.jobs.do_tipo(svc.JOB_PROCESSAR)[0]
         run(h[svc.JOB_PROCESSAR](J(job["payload"])))
         assert w.unica()["status"] == svc.CONCLUIDO
+
+
+# ─── recovery after a restart (2026-12-01: the submission stayed `processando`, its job re-claimed -> obsoleto) ──
+class TestRecuperacaoAposReinicio:
+    def _morre_no_meio(self, w: World) -> dict:
+        w.upload.pastas[ID_A] = [Video("a", "youtube"), Video("b", "shorts")]
+        w.upload.morrer_em.add("b")
+        w.msg(f"ONE10898 {PASTA_A}")
+        w.relogio.avancar(8)
+        with pytest.raises(MorteDoProcesso):
+            w.drenar()
+        r = w.unica()
+        assert r["status"] == svc.PROCESSANDO and r["batch_id"]
+        return r
+
+    def test_job_reentregue_fecha_a_submissao_e_arma_o_retry(self):
+        w = World()
+        r = self._morre_no_meio(w)
+        assert run(w.service.processar(r["id"], r["versao"])) == svc.PARCIAL
+        assert w.repo.dados_de(r["id"], svc.PARCIAL)["motivo"] == svc.MOTIVO_UPLOAD_INTERROMPIDO
+        assert len(w.upload.interrompidos) == 1
+        assert [j["payload"]["tentativa"] for j in w.jobs.do_tipo(svc.JOB_RETRY)] == [1]
+
+    def test_o_retry_reenvia_so_o_interrompido_nunca_o_publicado(self):
+        w = World()
+        r = self._morre_no_meio(w)
+        run(w.service.processar(r["id"], r["versao"]))
+        execucoes_antes = list(w.upload.execucoes)
+        w.relogio.avancar(121)
+        assert w.drenar() == [svc.CONCLUIDO]
+        novas = w.upload.execucoes[len(execucoes_antes):]
+        assert novas == w.upload.interrompidos  # only the dead child ran again
+
+    def test_filho_ainda_vivo_nao_e_tocado(self):
+        w = World()
+        r = self._morre_no_meio(w)
+        for j in w.upload.jobs.values():
+            if j["status"] == "uploading":
+                j["vivo"] = True
+        assert run(w.service.processar(r["id"], r["versao"])) == "em_andamento"
+        assert w.unica()["status"] == svc.PROCESSANDO and w.upload.interrompidos == []
+
+    def test_executar_reentregue_tambem_recupera(self):
+        w = World()
+        r = self._morre_no_meio(w)
+        assert run(w.service.executar(r["id"])) == svc.PARCIAL
+
+    def test_tudo_publicado_so_faltou_fechar_conclui_normalmente(self):
+        w = World()
+        r = self._morre_no_meio(w)
+        for j in w.upload.jobs.values():
+            if j["status"] == "uploading":
+                j.update(status="published", youtube_video_id="yt_b")
+        assert run(w.service.processar(r["id"], r["versao"])) == svc.CONCLUIDO
+        assert w.upload.interrompidos == []
+
+    def test_sem_lote_recente_espera_e_antigo_falha(self):
+        w = World()
+        w.upload.pastas[ID_A] = [Video("a", "youtube")]
+        w.msg(f"ONE10898 {PASTA_A}")
+        r = w.unica()
+        w.repo.transicionar(ORG, r["id"], de=svc.AGUARDANDO, para=svc.PROCESSANDO, evento="upload_iniciado", dados={})
+        w.repo.atualizar(r["id"], {"updated_at": w.relogio.t.isoformat()})
+        assert run(w.service.recuperar_interrompida(r)) == "em_andamento"
+        w.relogio.avancar(svc.PARADA_SEM_LOTE_S + 1)
+        assert run(w.service.recuperar_interrompida(r)) == svc.FALHOU
+        assert w.jobs.do_tipo(svc.JOB_RETRY)
+
+    def test_varredura_recupera_as_submissoes_paradas(self):
+        from app.modules.youtube.services.upload_recovery import recover_videos_prontos
+
+        w = World()
+        r = self._morre_no_meio(w)
+        assert run(recover_videos_prontos(w.service)) == [(r["id"], svc.PARCIAL)]
+
+    def test_ultima_traz_a_submissao_e_os_videos(self):
+        w = World()
+        r = self._morre_no_meio(w)
+        out = w.service.ultima(ORG)
+        assert out["submissao"]["id"] == r["id"] and len(out["videos"]) == 2
