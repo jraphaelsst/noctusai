@@ -25,6 +25,12 @@ from noctusai_lib.integrations.meta.types import (
     ActionValue,
     VideoMetrics,
     AdSet,
+    AdSetCampaignBudget,
+    AttributionSetting,
+    DEFAULT_ATTRIBUTION_WINDOWS,
+    AudienceSummary,
+    LearningStageInfo,
+    PlacementSummary,
     BusinessDiscoveryMedia,
     BusinessDiscoveryPage,
     Conversation,
@@ -610,22 +616,126 @@ def lead_from_body(body: dict[str, Any]) -> Lead:
     )
 
 
+def _budget(value: Any) -> int | None:
+    """A Graph budget (minor units, numeric string). Graph sends `"0"` for an
+    UNSET budget (seen live on `adset.lifetime_budget` next to a set
+    `daily_budget`), so 0 -> `None`: "no budget here", never "R$0"."""
+    n = _safe_int(value)
+    return n if n else None
+
+
+def _attribution_spec(value: Any) -> tuple[AttributionSetting, ...]:
+    if not isinstance(value, list):
+        return ()
+    return tuple(
+        AttributionSetting(event_type=str(e["event_type"]), window_days=_safe_int(e.get("window_days")))
+        for e in value
+        if isinstance(e, dict) and e.get("event_type")
+    )
+
+
+def _learning_stage(value: Any) -> LearningStageInfo | None:
+    if not isinstance(value, dict) or not value:
+        return None
+    ts = _safe_int(value.get("last_sig_edit_ts"))
+    return LearningStageInfo(
+        status=value.get("status"),
+        conversions=_safe_int(value.get("conversions")),
+        last_significant_edit=(
+            datetime.fromtimestamp(ts, tz=timezone.utc) if ts else None
+        ),
+        attribution_windows=tuple(str(w) for w in value.get("attribution_windows") or []),
+    )
+
+
+_PLATFORM_POSITION_KEYS = {
+    "facebook": "facebook_positions",
+    "instagram": "instagram_positions",
+    "audience_network": "audience_network_positions",
+    "messenger": "messenger_positions",
+    "threads": "threads_positions",
+}
+
+
+def placement_summary(targeting: dict[str, Any] | None) -> PlacementSummary | None:
+    """`PlacementSummary` from an ad set's `targeting` (`None` when the
+    targeting was not fetched)."""
+    if not targeting:
+        return None
+    platforms = tuple(str(p) for p in targeting.get("publisher_platforms") or [])
+    return PlacementSummary(
+        automatic=not platforms,
+        publisher_platforms=platforms,
+        positions={
+            p: tuple(str(x) for x in targeting.get(_PLATFORM_POSITION_KEYS.get(p, f"{p}_positions")) or [])
+            for p in platforms
+        },
+        device_platforms=tuple(str(d) for d in targeting.get("device_platforms") or []),
+    )
+
+
+def audience_summary(targeting: dict[str, Any] | None) -> AudienceSummary | None:
+    """`AudienceSummary` from an ad set's `targeting` (`None` when absent).
+    Geo is reduced to kinds + counts: custom locations carry coordinates /
+    addresses, which never leave the adapter's `targeting` dict."""
+    if not targeting:
+        return None
+    genders = {int(g) for g in targeting.get("genders") or [] if str(g).isdigit()} - {0}
+    automation = targeting.get("targeting_automation")
+    adv = automation.get("advantage_audience") if isinstance(automation, dict) else None
+    geo = targeting.get("geo_locations") if isinstance(targeting.get("geo_locations"), dict) else {}
+    return AudienceSummary(
+        age_min=_safe_int(targeting.get("age_min")),
+        age_max=_safe_int(targeting.get("age_max")),
+        genders={frozenset({1}): "male", frozenset({2}): "female"}.get(frozenset(genders), "all"),
+        advantage_audience=None if adv is None else bool(_safe_int(adv)),
+        geo={k: len(v) for k, v in sorted(geo.items()) if isinstance(v, list) and v},
+    )
+
+
 def ad_set_from_body(body: dict[str, Any]) -> AdSet:
     """Map one row of `GET act_{id}/adsets` to `AdSet`. `daily_budget`
     arrives as a Graph numeric-as-string field; coerced via
     `_safe_int` (`None` on a missing/unparseable value, never a
-    silent 0)."""
+    silent 0). The delivery settings (attribution, learning stage, bid,
+    destination, placement + audience summaries, the parent campaign's
+    budget from the nested `campaign{...}` expansion) are `None`/empty when
+    the listing did not request them."""
 
+    targeting = dict(body.get("targeting") or {})
+    camp = body.get("campaign")
     return AdSet(
         id=str(body["id"]),
         name=body.get("name"),
         status=body.get("status"),
         effective_status=body.get("effective_status"),
-        campaign_id=body.get("campaign_id"),
+        campaign_id=body.get("campaign_id") or (camp.get("id") if isinstance(camp, dict) else None),
         daily_budget=_safe_int(body.get("daily_budget")),
         billing_event=body.get("billing_event"),
         optimization_goal=body.get("optimization_goal"),
-        targeting=dict(body.get("targeting") or {}),
+        targeting=targeting,
+        lifetime_budget=_budget(body.get("lifetime_budget")),
+        bid_strategy=body.get("bid_strategy"),
+        bid_amount=_safe_int(body.get("bid_amount")),
+        destination_type=body.get("destination_type"),
+        attribution_spec=_attribution_spec(body.get("attribution_spec")),
+        learning_stage=_learning_stage(body.get("learning_stage_info")),
+        placements=placement_summary(targeting),
+        audience=audience_summary(targeting),
+        start_time=parse_graph_datetime(body.get("start_time")),
+        end_time=parse_graph_datetime(body.get("end_time")),
+        campaign=(
+            AdSetCampaignBudget(
+                id=camp.get("id"),
+                name=camp.get("name"),
+                objective=camp.get("objective"),
+                daily_budget=_budget(camp.get("daily_budget")),
+                lifetime_budget=_budget(camp.get("lifetime_budget")),
+                bid_strategy=camp.get("bid_strategy"),
+            )
+            if isinstance(camp, dict) and camp
+            else None
+        ),
     )
 
 

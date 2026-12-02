@@ -26,6 +26,7 @@ from noctusai_lib.integrations.meta._meta_api import (
 from noctusai_lib.integrations.meta.mappers import (
     business_discovery_fields_param,
     normalize_ig_handle,
+    DEFAULT_ATTRIBUTION_WINDOWS,
     split_breakdowns,
 )
 from noctusai_lib.integrations.meta.types import (
@@ -600,15 +601,19 @@ class FakeMetaAdapter:
         date_preset: str | None = None,
         time_increment: int | str = "all_days",
         breakdowns: list[str] | None = None,
-        attribution_windows: Sequence[str] = ("7d_click", "1d_view"),
+        attribution_windows: Sequence[str] = DEFAULT_ATTRIBUTION_WINDOWS,
     ) -> list[AdAnalyticsRow]:
         # Seeded, not computed — but the server-side FILTERS are applied so a
         # consumer exercising them sees the Real adapter's shape: rows of the
         # requested `level`, `object_ids` (IN) / `name_contains` (CONTAIN,
-        # case-insensitive like Graph) and the requested breakdown dimensions
-        # (rows seeded without a breakdown answer breakdown-less calls).
-        # time_range / date_preset / time_increment / attribution_windows are
-        # accepted for parity and ignored. Same validation as the Real one.
+        # case-insensitive like Graph), the requested breakdown dimensions
+        # (rows seeded without a breakdown answer breakdown-less calls), and
+        # the granularity: `time_increment=1` serves the DAILY rows
+        # (date_start == date_stop) inside `time_range`; any other increment
+        # serves the aggregate rows (date_start != date_stop, or undated).
+        # date_preset / attribution_windows are accepted for parity and
+        # ignored (seed rows already carry their windows). Same validation as
+        # the Real one.
         if level not in {"ad", "adset", "campaign"}:
             raise ValueError(f"level must be ad|adset|campaign, got {level!r}")
         if time_range is not None and date_preset:
@@ -620,12 +625,24 @@ class FakeMetaAdapter:
         dims = set(split_breakdowns(breakdowns))
         ids = set(object_ids or [])
         needle = (name_contains or "").lower()
+        daily = str(time_increment) == "1"
+        since, until = (
+            (time_range[0].isoformat(), time_range[1].isoformat()) if time_range else (None, None)
+        )
+
+        def _grain_ok(r: AdAnalyticsRow) -> bool:
+            is_daily = bool(r.date_start) and r.date_start == r.date_stop
+            if not daily:
+                return not is_daily
+            return is_daily and (since is None or since <= r.date_start <= until)
+
         return [
             r for r in rows
             if r.level == level
             and (not ids or r.object_id in ids)
             and (not needle or needle in (r.object_name or "").lower())
             and set(r.breakdown) == dims
+            and (dims or _grain_ok(r))
         ]
 
     def list_activities(

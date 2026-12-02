@@ -1527,7 +1527,7 @@ class PropertiesListOut(BaseModel):
 
 class PropertyReportOut(BaseModel):
     """``report`` is ``ads_kpis.build_property_report(...).to_dict()`` verbatim
-    (schema ``noctus.meta-ads-kpis/v1``, money in major units as the engine
+    (schema ``noctus.meta-ads-kpis/v1.1``, money in major units as the engine
     contract says); ``activity`` / ``adsets`` are ``asdict`` of the seed
     ``AdActivity`` / ``AdSet``; ``captured_at`` = the oldest lifetime capture used."""
 

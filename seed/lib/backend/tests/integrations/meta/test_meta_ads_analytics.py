@@ -183,7 +183,7 @@ class TestRealAdAccountInsights:
             {"field": "ad.id", "operator": "IN", "value": ["a1", "a2"]},
             {"field": "ad.name", "operator": "CONTAIN", "value": "10341"},
         ]
-        assert json.loads(params["action_attribution_windows"]) == ["7d_click", "1d_view"]
+        assert json.loads(params["action_attribution_windows"]) == ["1d_click", "7d_click", "1d_view"]
         fields = params["fields"].split(",")
         assert "video_play_curve_actions" in fields and "results" in fields
         assert "video_continuous_2_sec_watched_actions" not in fields
@@ -481,16 +481,24 @@ class TestContract:
             adset_siblings=P41["adset_siblings"], campaign_objectives=P41["campaign_objectives"],
         )
         d = json.loads(json.dumps(rep.to_dict()))
-        assert d["schema"] == "noctus.meta-ads-kpis/v1"
+        assert d["schema"] == "noctus.meta-ads-kpis/v1.1"
         assert set(d) == {"schema", "property_code", "window", "ads", "objectives_lifetime",
-                          "objectives_window", "daily", "breakdowns", "fatigue", "pools"}
+                          "objectives_window", "daily", "breakdowns", "fatigue", "pools",
+                          # v1.1
+                          "scope", "coverage", "attribution_windows", "adsets", "by_property", "notes"}
+        assert d["scope"] == {"kind": "property", "id": "ONE10341"}
+        assert set(d["coverage"]) == {"window_since", "window_until", "window_days", "days_with_rows",
+                                      "first_row_date", "last_row_date", "history_since",
+                                      "covered_since", "status", "note"}
         assert d["window"] == {"since": "2026-10-27", "until": None}
         assert set(d["ads"][0]) == {
             "ad_id", "ad_name", "property_code", "variant", "campaign_id", "adset_id", "objective",
             "date_start", "date_stop", "spend", "impressions", "reach", "frequency", "cpm", "clicks",
             "ctr_pct", "link_clicks", "link_ctr_pct", "cost_per_link_click", "outbound_clicks",
             "form_leads", "cpl", "click_to_lead_pct", "qualified", "cost_per_qualified", "result",
-            "rankings", "video"}
+            "rankings", "video",
+            "label", "query_since", "query_until", "first_delivery", "last_delivery",
+            "form_leads_by_window", "attribution_setting", "effective_status", "unavailable"}
         assert d["ads"][0]["ad_name"] == "ONE10341 - Golden November"  # spend desc
         assert set(d["ads"][0]["video"]) == {
             "views_3s", "plays", "thruplay", "views_6s", "views_30s", "hook_rate_pct", "hold_rate_pct",
@@ -498,12 +506,13 @@ class TestContract:
         assert set(d["objectives_window"][0]) == {
             "objective", "ads", "spend", "impressions", "cpm", "link_clicks", "link_ctr_pct",
             "form_leads", "cpl", "click_to_lead_pct", "qualified", "cost_per_qualified",
-            "qualified_share_pct", "other_results"}
-        assert set(d["daily"][0]) == {"date", "spend", "impressions", "link_clicks", "form_leads", "cpm"}
+            "qualified_share_pct", "other_results", "form_leads_by_window", "coverage_status"}
+        assert set(d["daily"][0]) == {"date", "spend", "impressions", "link_clicks", "form_leads", "cpm", "has_rows"}
         assert set(next(iter(d["breakdowns"].values()))[0]) == {
             "bucket", "dims", "spend", "share_pct", "impressions", "link_clicks", "form_leads", "cpm"}
         f = d["fatigue"][0]
-        assert set(f) == {"ad_id", "ad_name", "sufficient_history", "baseline", "recent", "change_pct", "signals"}
+        assert set(f) == {"ad_id", "ad_name", "sufficient_history", "baseline", "recent", "change_pct", "signals",
+                          "label", "reason", "first_delivery", "last_delivery"}
         assert set(f["baseline"]) == {"start", "end", "days_with_delivery", "spend", "impressions",
                                       "frequency", "link_ctr_pct", "cpm", "form_leads", "cpl"}
         assert set(next(iter(d["pools"].values()))) == {"kind", "ads", "other_ads", "other_active"}

@@ -9,7 +9,7 @@ Two sources, ONE engine (``noctusai_lib.integrations.meta.ads_kpis``), so both r
 
 Result (both sources)::
 
-    {"report": <PropertyReport.to_dict(), schema noctus.meta-ads-kpis/v1>,
+    {"report": <PropertyReport.to_dict(), schema noctus.meta-ads-kpis/v1.1>,
      "activity": [asdict(AdActivity)], "adsets": [asdict(AdSet)], "captured_at": <iso>, "source": "live" | "app"}
 
 ``since`` / ``until`` (``YYYY-MM-DD``) are the window: the window funnel, the daily series and the breakdowns cover it;
@@ -239,7 +239,7 @@ def register(server) -> None:
         name="noctus.sw.meta_ads_report",
         description=(
             "Read-only per-property Meta Ads report (code=ONExxxxx; the code lives in the AD name). Returns "
-            "{report (schema noctus.meta-ads-kpis/v1: per-ad KPIs + video retention, lifetime and window funnels per "
+            "{report (schema noctus.meta-ads-kpis/v1.1: per-ad KPIs + video retention, lifetime and window funnels per "
             "objective, daily series, breakdowns, fatigue, shared-pool status), activity, adsets, captured_at, source}. "
             "since/until=YYYY-MM-DD is the window (until empty = today UTC, resolved once for both sources; no since = no "
             "window, lifetime breakdowns, live only). "

@@ -38,26 +38,33 @@ denominator is 0 or its numerator is absent):
 Percentages are 0-100 floats (`*_pct`); money is major units; nothing is
 rounded (formatting is the consumer's job).
 
-## The `to_dict()` contract — `noctus.meta-ads-kpis/v1`
+## The `to_dict()` contract — `noctus.meta-ads-kpis/v1.1`
 
-`PropertyReport.to_dict()` (what S2b serves and S3 returns)::
+`PropertyReport.to_dict()` (what S2b serves and S3 returns) — one shape for
+every scope (`build_property_report` / `build_campaign_report` / `build_report`)::
 
     {
-      "schema": "noctus.meta-ads-kpis/v1",
+      "schema": "noctus.meta-ads-kpis/v1.1",
+      "scope": {"kind": "property" | "campaign" | "all", "id": str | null},   # v1.1
       "property_code": "ONE10449" | null,
       "window": {"since": "YYYY-MM-DD", "until": "YYYY-MM-DD" | null} | null,
+      "coverage": Coverage,                  # v1.1
+      "attribution_windows": ["1d_click", "7d_click", "1d_view"],  # v1.1, seen on the rows
       "ads": [AdKpis],                       # lifetime rows, spend desc
       "objectives_lifetime": [ObjectiveFunnel],
       "objectives_window": [ObjectiveFunnel], # [] without a window
-      "daily": [DayPoint],                   # all property ads, date asc
+      "daily": [DayPoint],                   # all scope ads, date asc
       "breakdowns": {"<dims>": [BreakdownBucket]},  # e.g. "age,gender"
       "fatigue": [FatigueReport],
-      "pools": {"<adset_id>": PoolStatus}
+      "pools": {"<adset_id>": PoolStatus},   # property scope only
+      "adsets": {"<adset_id>": AdSetSettings},       # v1.1, every in-scope ad set
+      "by_property": [PropertySplit],        # v1.1
+      "notes": [Note]                        # v1.1
     }
 
     AdKpis = {
       "ad_id", "ad_name", "property_code", "variant", "campaign_id",
-      "adset_id", "objective", "date_start", "date_stop",
+      "adset_id", "objective", "date_start", "date_stop",   # = query range, see below
       "spend", "impressions", "reach", "frequency", "cpm",
       "clicks", "ctr_pct", "link_clicks", "link_ctr_pct",
       "cost_per_link_click", "outbound_clicks",
@@ -72,16 +79,29 @@ rounded (formatting is the consumer's job).
         "quartiles": {"p25", "p50", "p75", "p95", "p100"},
         "curve_points": {"1": int, "3", "5", "10", "14"} | null,
         "curve": [22 ints] | null
-      } | null                               # null = no video data at all
+      } | null,                              # null = no video data at all
+      # v1.1:
+      "label",                               # unique in the report (name + id suffix on collisions)
+      "query_since", "query_until",          # = date_start/date_stop: the PULL's range, not delivery
+      "first_delivery", "last_delivery",     # from daily rows (null without them)
+      "form_leads_by_window": {"1d_click": n, "7d_click": n, "1d_view": n},
+      "attribution_setting",                 # the ad set's own, e.g. "1d_click" | null
+      "effective_status",                    # from ad_statuses | null
+      "unavailable": {field: reason_code}    # why a value is null (UNAVAILABLE_REASONS)
     }
 
     ObjectiveFunnel = {
       "objective", "ads", "spend", "impressions", "cpm", "link_clicks",
       "link_ctr_pct", "form_leads", "cpl", "click_to_lead_pct",
       "qualified", "cost_per_qualified", "qualified_share_pct",
-      "other_results"
+      "other_results",
+      "form_leads_by_window", "coverage_status"            # v1.1
     }
-    DayPoint = {"date", "spend", "impressions", "link_clicks", "form_leads", "cpm"}
+    Coverage = {"window_since", "window_until", "window_days", "days_with_rows",
+                "first_row_date", "last_row_date", "history_since",
+                "covered_since", "status": "complete"|"partial"|"not_loaded", "note"}
+    DayPoint = {"date", "spend", "impressions", "link_clicks", "form_leads", "cpm",
+                "has_rows"}                  # v1.1: False = covered day, real zero
     BreakdownBucket = {
       "bucket", "dims": {dim: value}, "spend", "share_pct", "impressions",
       "link_clicks", "form_leads", "cpm"
@@ -90,32 +110,76 @@ rounded (formatting is the consumer's job).
       "ad_id", "ad_name", "sufficient_history",
       "baseline": Period, "recent": Period,
       "change_pct": {"frequency", "link_ctr", "cpm", "cpl"},
-      "signals": ["frequency_up" | "link_ctr_down" | "cpm_up" | "cpl_up"]
+      "signals": ["frequency_up" | "link_ctr_down" | "cpm_up" | "cpl_up"],
+      "label", "reason", "first_delivery", "last_delivery"  # v1.1
     }
     Period = {"start", "end", "days_with_delivery", "spend", "impressions",
               "frequency", "link_ctr_pct", "cpm", "form_leads", "cpl"}
+              # v1.1: start/end = first/last delivery day inside; null = empty
     PoolStatus = {"kind": "exclusive" | "shared" | "unknown", "ads",
                   "other_ads", "other_active"}
+    AdSetSettings = {"adset_id", "settings_loaded", "name", "effective_status",
+      "optimization_goal", "billing_event", "bid_strategy", "bid_amount_minor",
+      "destination_type", "daily_budget_minor", "lifetime_budget_minor",
+      "attribution": {"spec": [{"event_type", "window_days"}], "windows", "setting"} | null,
+      "learning": {"status", "conversions", "last_significant_edit", "attribution_windows"} | null,
+      "placements": {"automatic", "publisher_platforms", "positions", "device_platforms"} | null,
+      "audience": {"age_min", "age_max", "genders", "advantage_audience", "geo": {kind: count}} | null,
+      "campaign": {"id", "name", "objective", "daily_budget_minor",
+                   "lifetime_budget_minor", "cbo", "bid_strategy"} | null}
+    PropertySplit = {"property_code", "objective", "ads", "spend", "impressions",
+                     "link_clicks", "link_ctr_pct", "form_leads", "cpl"}
+    Note = {"code", "message", ...}   # codes: coverage_partial, coverage_not_loaded,
+      # mixed_attribution, adset_settings_missing, duplicate_ad_names,
+      # field_unavailable, single_bucket_breakdown, fatigue_insufficient_history
 
 Every key is always present; a value that cannot be computed is `null`.
-Adding a key is a minor change; renaming/removing one bumps the schema.
+Adding a key is a minor change (v1 -> v1.1); renaming/removing one bumps the
+major. `diff_reports(previous, current)` compares two `to_dict()`s
+(`noctus.meta-ads-kpis-diff/v1`, see its docstring).
 """
 
 from __future__ import annotations
 
 import re
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from typing import Any, Iterable, Mapping, Sequence
 
 from noctusai_lib.integrations.meta.mappers import (
     ad_analytics_row_from_body,
+    ad_set_from_body,
     split_breakdowns,
 )
-from noctusai_lib.integrations.meta.types import AdAnalyticsRow
+from noctusai_lib.integrations.meta.types import (
+    DEFAULT_ATTRIBUTION_WINDOWS,
+    AdAnalyticsRow,
+    AdSet,
+)
 
-SCHEMA = "noctus.meta-ads-kpis/v1"
+SCHEMA = "noctus.meta-ads-kpis/v1.1"
+DIFF_SCHEMA = "noctus.meta-ads-kpis-diff/v1"
+COVERAGE_STATUSES = ("complete", "partial", "not_loaded")
+# Why a per-ad value is `null` (AdKpis.unavailable). Live-verified on Graph
+# v25 for ONE10449 on 2026-12-02 — see KB § INTEGRATIONS/meta.md.
+UNAVAILABLE_REASONS: dict[str, str] = {
+    "omitted_by_graph": (
+        "Graph omits outbound_clicks when the ad had no click to an off-Meta "
+        "destination (instant-form lead ads and profile-visit ads mostly have "
+        "none) - or the field was not requested; read it as 0 only if you "
+        "know the pull requested it"
+    ),
+    "not_returned_by_graph": (
+        "Graph v25 returns no `results`/`cost_per_result` for lead-form ads "
+        "(optimization QUALITY_LEAD / LEAD_GENERATION) even when requested; "
+        "use form_leads / cpl"
+    ),
+    "not_measured": (
+        "the ad set does not optimise for a conversion-leads (CRM) event, so "
+        "Meta reports no qualified result - not zero"
+    ),
+}
 LEAD_ACTION = "onsite_conversion.lead_grouped"
 QUALIFIED_INDICATOR_PREFIX = "conversion_leads"
 VIEW_3S_ACTION = "video_view"
@@ -215,6 +279,36 @@ def _f(v: float | None) -> float:
     return v or 0.0
 
 
+def _iso(d: date | str | None) -> str | None:
+    """`date` | ISO string | None -> ISO string | None."""
+    if d is None or d == "":
+        return None
+    return d.isoformat() if isinstance(d, date) else str(d)[:10]
+
+
+def _delivered(r: AdAnalyticsRow) -> bool:
+    return _f(r.impressions) > 0 or _f(r.spend) > 0
+
+
+def attribution_windows_seen(rows: Iterable[RowLike]) -> tuple[str, ...]:
+    """Every attribution window present on any action of `rows` (a window
+    shows up only when the pull requested it), canonical order first."""
+    seen: set[str] = set()
+    for r in as_rows(rows):
+        for a in r.actions.values():
+            seen.update(a.windows)
+    seen.discard("value")
+    ordered = [w for w in DEFAULT_ATTRIBUTION_WINDOWS if w in seen]
+    return tuple(ordered + sorted(seen - set(ordered)))
+
+
+def form_leads_by_window(row: AdAnalyticsRow, windows: Sequence[str]) -> dict[str, float]:
+    """Form leads per requested attribution window. Graph omits a window (and
+    the whole action) when it is 0, so absent = 0 for a REQUESTED window."""
+    a = row.actions.get(LEAD_ACTION)
+    return {w: (a.windows.get(w, 0.0) if a is not None else 0.0) for w in windows}
+
+
 # ─── per ad ───────────────────────────────────────────────────────────────
 
 
@@ -286,6 +380,14 @@ def video_kpis(row: AdAnalyticsRow) -> VideoKpis | None:
 
 @dataclass(frozen=True)
 class AdKpis:
+    """Per-ad KPIs over ONE row (lifetime in the report).
+
+    `date_start` / `date_stop` are the row's QUERY range (a lifetime pull
+    echoes the account's whole `maximum` range for every ad), NOT the ad's
+    delivery — kept for v1 compatibility and duplicated as `query_since` /
+    `query_until`; the ad's real delivery is `first_delivery` /
+    `last_delivery` (from the daily rows; `null` without them)."""
+
     ad_id: str | None
     ad_name: str | None
     property_code: str | None
@@ -314,12 +416,25 @@ class AdKpis:
     result: dict[str, Any] | None
     rankings: dict[str, str | None]
     video: VideoKpis | None
+    # v1.1 (additive)
+    label: str | None = None
+    query_since: str | None = None
+    query_until: str | None = None
+    first_delivery: str | None = None
+    last_delivery: str | None = None
+    form_leads_by_window: dict[str, float] = field(default_factory=dict)
+    attribution_setting: str | None = None
+    effective_status: str | None = None
+    unavailable: dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        out = {k: getattr(self, k) for k in self.__dataclass_fields__ if k not in ("video", "result", "rankings")}
+        out = {k: getattr(self, k) for k in self.__dataclass_fields__
+               if k not in ("video", "result", "rankings", "form_leads_by_window", "unavailable")}
         out["result"] = dict(self.result) if self.result is not None else None
         out["rankings"] = dict(self.rankings)
         out["video"] = self.video.to_dict() if self.video is not None else None
+        out["form_leads_by_window"] = dict(self.form_leads_by_window)
+        out["unavailable"] = dict(self.unavailable)
         return out
 
 
@@ -332,12 +447,31 @@ def _objective(r: AdAnalyticsRow, campaign_objectives: Mapping[str, str] | None)
     return r.objective
 
 
-def ad_kpis(row: RowLike, *, campaign_objectives: Mapping[str, str] | None = None) -> AdKpis:
-    """Every per-ad number of the report for ONE row (lifetime or a window)."""
+def _unavailable(r: AdAnalyticsRow, q: float | None) -> dict[str, str]:
+    out: dict[str, str] = {}
+    if r.outbound_clicks is None:
+        out["outbound_clicks"] = "omitted_by_graph"
+    if r.result is None:
+        out["result"] = "not_returned_by_graph"
+    if q is None:
+        out["qualified"] = "not_measured"
+    return out
+
+
+def ad_kpis(
+    row: RowLike,
+    *,
+    campaign_objectives: Mapping[str, str] | None = None,
+    windows: Sequence[str] | None = None,
+) -> AdKpis:
+    """Every per-ad number of the report for ONE row (lifetime or a window).
+    `windows` = the attribution windows to report `form_leads_by_window` for
+    (default: the windows present on this row's actions)."""
     r = as_row(row)
     leads = form_leads(r)
     q = qualified(r)
     code, variant = parse_property(r.ad_name)
+    wins = tuple(windows) if windows is not None else attribution_windows_seen([r])
     return AdKpis(
         ad_id=r.ad_id,
         ad_name=r.ad_name,
@@ -379,7 +513,54 @@ def ad_kpis(row: RowLike, *, campaign_objectives: Mapping[str, str] | None = Non
             "conversion_rate": r.conversion_rate_ranking,
         },
         video=video_kpis(r),
+        label=r.ad_name or r.ad_id,
+        query_since=r.date_start,
+        query_until=r.date_stop,
+        form_leads_by_window=form_leads_by_window(r, wins),
+        unavailable=_unavailable(r, q),
     )
+
+
+def unique_labels(ads: Iterable[tuple[str | None, str | None]]) -> dict[str | None, str]:
+    """`{ad_id: label}` unique within the set. A name used by ONE ad is its
+    label; names that collide case-insensitively (`Carrossel` x2,
+    `MESCLADO`/`Mesclado`) get the shortest ad_id suffix that separates them
+    (`"ONE10449 Tour · 0937"`). A nameless ad is labelled by its id."""
+    pairs = {ad_id: name for ad_id, name in ads}
+    groups: dict[str, list[str | None]] = defaultdict(list)
+    for ad_id, name in pairs.items():
+        groups[(name or "").casefold()].append(ad_id)
+    out: dict[str | None, str] = {}
+    for key, ids in groups.items():
+        if len(ids) == 1:
+            ad_id = ids[0]
+            out[ad_id] = pairs[ad_id] or str(ad_id)
+            continue
+        width = 4
+        while width < 32:
+            suffixes = {str(i or "")[-width:] for i in ids}
+            if len(suffixes) == len(ids):
+                break
+            width += 2
+        for ad_id in ids:
+            name = pairs[ad_id]
+            out[ad_id] = f"{name} · {str(ad_id or '')[-width:]}" if name else str(ad_id)
+    return out
+
+
+def delivery_span(daily_rows: Iterable[RowLike]) -> dict[str | None, tuple[str, str]]:
+    """`{ad_id: (first_delivery, last_delivery)}` over days with impressions
+    or spend."""
+    span: dict[str | None, tuple[str, str]] = {}
+    for r in as_rows(daily_rows):
+        if not r.date_start or not _delivered(r):
+            continue
+        cur = span.get(r.ad_id)
+        span[r.ad_id] = (
+            (r.date_start, r.date_start) if cur is None
+            else (min(cur[0], r.date_start), max(cur[1], r.date_start))
+        )
+    return span
 
 
 # ─── per objective (lifetime + window) ────────────────────────────────────
@@ -401,18 +582,34 @@ class ObjectiveFunnel:
     cost_per_qualified: float | None
     qualified_share_pct: float | None
     other_results: float
+    # v1.1 (additive). `coverage_status`: lifetime = "complete"; window =
+    # the report's Coverage.status; `null` = window_funnel called directly
+    # without one (not assessed).
+    form_leads_by_window: dict[str, float] = field(default_factory=dict)
+    coverage_status: str | None = "complete"
 
     def to_dict(self) -> dict[str, Any]:
-        return {k: getattr(self, k) for k in self.__dataclass_fields__}
+        out = {k: getattr(self, k) for k in self.__dataclass_fields__}
+        out["form_leads_by_window"] = dict(self.form_leads_by_window)
+        return out
 
 
-def _funnel(objective: str, rows: list[AdAnalyticsRow]) -> ObjectiveFunnel:
+def _funnel(
+    objective: str,
+    rows: list[AdAnalyticsRow],
+    windows: Sequence[str] = (),
+    coverage_status: str | None = "complete",
+) -> ObjectiveFunnel:
     spend = sum(_f(r.spend) for r in rows)
     impr = sum(_f(r.impressions) for r in rows)
     lc = sum(_f(r.inline_link_clicks) for r in rows)
     leads = sum(form_leads(r) for r in rows)
     qs = [q for q in (qualified(r) for r in rows) if q is not None]
     q = sum(qs) if qs else None
+    by_window: dict[str, float] = {w: 0.0 for w in windows}
+    for r in rows:
+        for w, v in form_leads_by_window(r, windows).items():
+            by_window[w] += v
     return ObjectiveFunnel(
         objective=objective,
         ads=len({r.object_id for r in rows}),
@@ -428,23 +625,33 @@ def _funnel(objective: str, rows: list[AdAnalyticsRow]) -> ObjectiveFunnel:
         cost_per_qualified=ratio(spend, q),
         qualified_share_pct=pct(q, leads),
         other_results=sum(_other_result(r) for r in rows),
+        form_leads_by_window=by_window,
+        coverage_status=coverage_status,
     )
 
 
 def _by_objective(
-    rows: list[AdAnalyticsRow], campaign_objectives: Mapping[str, str] | None
+    rows: list[AdAnalyticsRow],
+    campaign_objectives: Mapping[str, str] | None,
+    windows: Sequence[str] | None = None,
+    coverage_status: str | None = "complete",
 ) -> list[ObjectiveFunnel]:
+    wins = tuple(windows) if windows is not None else attribution_windows_seen(rows)
     groups: dict[str, list[AdAnalyticsRow]] = defaultdict(list)
     for r in rows:
         groups[_objective(r, campaign_objectives) or "?"].append(r)
-    return [_funnel(k, v) for k, v in sorted(groups.items())]
+    return [_funnel(k, v, wins, coverage_status) for k, v in sorted(groups.items())]
 
 
 def objective_rollup(
-    lifetime_rows: Iterable[RowLike], *, campaign_objectives: Mapping[str, str] | None = None
+    lifetime_rows: Iterable[RowLike],
+    *,
+    campaign_objectives: Mapping[str, str] | None = None,
+    windows: Sequence[str] | None = None,
 ) -> list[ObjectiveFunnel]:
-    """Lifetime funnel per objective (never blend objectives)."""
-    return _by_objective(as_rows(lifetime_rows), campaign_objectives)
+    """Lifetime funnel per objective (never blend objectives). A lifetime
+    pull is complete by construction (`coverage_status="complete"`)."""
+    return _by_objective(as_rows(lifetime_rows), campaign_objectives, windows)
 
 
 def _in_window(r: AdAnalyticsRow, since: str | None, until: str | None) -> bool:
@@ -458,13 +665,109 @@ def window_funnel(
     until: str | None = None,
     *,
     campaign_objectives: Mapping[str, str] | None = None,
+    windows: Sequence[str] | None = None,
+    coverage_status: str | None = None,
 ) -> list[ObjectiveFunnel]:
     """Funnel per objective over the ads that DELIVERED (spend > 0) in
     [since, until], summed from their daily rows (daily sums reconcile to
-    lifetime exactly; zero-delivery days have no row)."""
-    rows = [r for r in as_rows(daily_rows) if _in_window(r, since, until)]
+    lifetime exactly; zero-delivery days have no row). `coverage_status` is
+    stamped on every funnel (`build_report` passes the window's coverage)
+    so a partial window never reads as a complete one."""
+    rows = [r for r in as_rows(daily_rows) if _in_window(r, _iso(since), _iso(until))]
     delivered = {r.object_id for r in rows if _f(r.spend) > 0}
-    return _by_objective([r for r in rows if r.object_id in delivered], campaign_objectives)
+    return _by_objective(
+        [r for r in rows if r.object_id in delivered], campaign_objectives, windows, coverage_status
+    )
+
+
+# ─── data coverage ────────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class Coverage:
+    """Which days of the window the daily rows can speak for.
+
+    `history_since` is the earliest date the CALLER guarantees ad-level daily
+    rows were loaded from (the app: its sync start; live: the pull's since).
+    From it on, a day without a row is a real zero (Graph sends no row for a
+    zero-delivery day); before it, a day without a row is UNKNOWN.
+
+    status: `complete` = every window day is covered; `partial` = some are
+    not (aggregates are a lower bound); `not_loaded` = no window day is
+    covered and no row exists (aggregates are absent, never R$0)."""
+
+    window_since: str | None
+    window_until: str | None
+    window_days: int | None
+    days_with_rows: int
+    first_row_date: str | None
+    last_row_date: str | None
+    history_since: str | None
+    covered_since: str | None
+    status: str
+    note: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {k: getattr(self, k) for k in self.__dataclass_fields__}
+
+
+def coverage(
+    daily_rows: Iterable[RowLike],
+    *,
+    window_since: date | str | None = None,
+    window_until: date | str | None = None,
+    history_since: date | str | None = None,
+) -> Coverage:
+    """Coverage of `[window_since, window_until]` by `daily_rows`.
+
+    Without `window_until` the window ends on the last row date (the engine
+    has no clock — pass `window_until` for an exact answer). Without a window
+    the span is `[history_since or first row, last row]`."""
+    rows = [r for r in as_rows(daily_rows) if r.date_start]
+    dates = sorted({r.date_start[:10] for r in rows})
+    hist = _iso(history_since)
+    since = _iso(window_since) or hist or (dates[0] if dates else None)
+    until = _iso(window_until) or (dates[-1] if dates else since)
+    if since is None or until is None:
+        return Coverage(None, None, None, 0, None, None, hist, None, "not_loaded",
+                        "no daily rows and no window: daily data not loaded")
+    in_win = [d for d in dates if since <= d <= until]
+    n_days = (date.fromisoformat(until) - date.fromisoformat(since)).days + 1
+    first, last = (in_win[0], in_win[-1]) if in_win else (None, None)
+    if n_days <= 0:
+        return Coverage(since, until, 0, 0, None, None, hist, None, "not_loaded",
+                        "empty window (until before since)")
+    if hist is not None:
+        covered_since = max(since, hist)
+        if hist <= since:
+            status, note = "complete", (
+                f"daily rows guaranteed since {hist}: a day without a row is a real zero")
+        elif hist <= until:
+            status, note = "partial", (
+                f"daily rows guaranteed only since {hist}: {since}..{_day_before(hist)} "
+                "is unknown, window totals are a lower bound")
+        else:
+            covered_since = None
+            status, note = (("partial", f"history_since {hist} is after the window; only "
+                             f"{len(in_win)} day(s) with rows, the rest unknown")
+                            if in_win else
+                            ("not_loaded", f"history_since {hist} is after the window: "
+                             "no daily data for it"))
+    else:
+        covered_since = None
+        if not in_win:
+            status, note = "not_loaded", "no daily rows in the window: not loaded, not zero"
+        elif len(in_win) == n_days:
+            status, note = "complete", "a row on every window day"
+        else:
+            status, note = "partial", (
+                f"rows on {len(in_win)} of {n_days} days and no history_since: days "
+                "without rows are unknown (zero delivery or not loaded)")
+    return Coverage(since, until, n_days, len(in_win), first, last, hist, covered_since, status, note)
+
+
+def _day_before(iso: str) -> str:
+    return (date.fromisoformat(iso) - timedelta(days=1)).isoformat()
 
 
 # ─── daily series ─────────────────────────────────────────────────────────
@@ -478,15 +781,24 @@ class DayPoint:
     link_clicks: float
     form_leads: float
     cpm: float | None
+    # v1.1: False = a COVERED day with no row (a real zero, filled in)
+    has_rows: bool = True
 
     def to_dict(self) -> dict[str, Any]:
         return {k: getattr(self, k) for k in self.__dataclass_fields__}
 
 
 def daily_series(
-    daily_rows: Iterable[RowLike], since: str | None = None, until: str | None = None
+    daily_rows: Iterable[RowLike],
+    since: str | None = None,
+    until: str | None = None,
+    *,
+    covered_since: str | None = None,
 ) -> list[DayPoint]:
-    """Spend / impressions / link clicks / leads per day across the rows."""
+    """Spend / impressions / link clicks / leads per day across the rows.
+    With `covered_since` (and `until`), every covered day without a row is
+    emitted as a zero point (`has_rows=False`); uncovered days stay absent."""
+    since, until = _iso(since), _iso(until)
     acc: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0, 0.0, 0.0])
     for r in as_rows(daily_rows):
         if not r.date_start or not _in_window(r, since, until):
@@ -496,11 +808,20 @@ def daily_series(
         a[1] += _f(r.impressions)
         a[2] += _f(r.inline_link_clicks)
         a[3] += form_leads(r)
-    return [
+    points = [
         DayPoint(date=d, spend=a[0], impressions=a[1], link_clicks=a[2], form_leads=a[3],
                  cpm=ratio(1000.0 * a[0], a[1]))
-        for d, a in sorted(acc.items())
+        for d, a in acc.items()
     ]
+    if covered_since and until:
+        d = date.fromisoformat(max(covered_since, since or covered_since))
+        end = date.fromisoformat(until)
+        while d <= end:
+            if d.isoformat() not in acc:
+                points.append(DayPoint(date=d.isoformat(), spend=0.0, impressions=0.0,
+                                       link_clicks=0.0, form_leads=0.0, cpm=None, has_rows=False))
+            d += timedelta(days=1)
+    return sorted(points, key=lambda p: p.date)
 
 
 # ─── breakdowns ───────────────────────────────────────────────────────────
@@ -563,6 +884,10 @@ def breakdown_aggregate(
 
 @dataclass(frozen=True)
 class Period:
+    """A fatigue period. `start`/`end` are the first/last DELIVERY day inside
+    it (never a date past the ad's last delivery); both `null` when the period
+    is empty (history too short to have a separate recent period)."""
+
     start: str | None
     end: str | None
     days_with_delivery: int
@@ -587,6 +912,11 @@ class FatigueReport:
     recent: Period
     change_pct: dict[str, float | None]
     signals: tuple[str, ...]
+    # v1.1 (additive)
+    label: str | None = None
+    reason: str | None = None
+    first_delivery: str | None = None
+    last_delivery: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -597,18 +927,30 @@ class FatigueReport:
             "recent": self.recent.to_dict(),
             "change_pct": dict(self.change_pct),
             "signals": list(self.signals),
+            "label": self.label,
+            "reason": self.reason,
+            "first_delivery": self.first_delivery,
+            "last_delivery": self.last_delivery,
         }
 
 
+_EMPTY_PERIOD = Period(None, None, 0, 0.0, 0.0, None, None, None, 0.0, None)
+
+
 def _period(rows: list[AdAnalyticsRow], start: str, end: str) -> Period:
+    if end < start:
+        return _EMPTY_PERIOD
     sel = [r for r in rows if start <= (r.date_start or "") <= end]
+    days = sorted({r.date_start for r in sel if _delivered(r)})
+    if not days:
+        return _EMPTY_PERIOD
     spend = sum(_f(r.spend) for r in sel)
     impr = sum(_f(r.impressions) for r in sel)
     reach = sum(_f(r.reach) for r in sel)
     lc = sum(_f(r.inline_link_clicks) for r in sel)
     leads = sum(form_leads(r) for r in sel)
     return Period(
-        start=start, end=end,
+        start=days[0], end=days[-1],
         days_with_delivery=sum(1 for r in sel if _f(r.impressions) > 0),
         spend=spend, impressions=impr, frequency=ratio(impr, reach),
         link_ctr_pct=pct(lc, impr), cpm=ratio(1000.0 * spend, impr),
@@ -622,26 +964,43 @@ def fatigue(
     baseline_days: int = 7,
     recent_days: int = 7,
     threshold_pct: float = 20.0,
+    until: date | str | None = None,
+    labels: Mapping[str | None, str] | None = None,
 ) -> list[FatigueReport]:
-    """Per ad: last `recent_days` vs the first `baseline_days` of delivery.
-    A signal fires when the change passes `threshold_pct` in the bad
-    direction. Periods that overlap (history shorter than both windows) give
-    `sufficient_history=False` and no signals."""
+    """Per ad: the last `recent_days` vs the first `baseline_days` of its
+    delivery (calendar days from the first / back from the last delivery
+    day). A signal fires when the change passes `threshold_pct` in the bad
+    direction.
+
+    Periods are clamped to real delivery and NEVER overlap: when the span
+    first..last delivery is shorter than `baseline_days + recent_days`, the
+    recent period starts the day after the baseline ends (empty when nothing
+    is left), `sufficient_history=False`, no signals, and `reason` says why.
+    `until` (the report's window end) cuts rows after it, so a report "as of
+    until" never reads later days."""
+    cut = _iso(until)
     by_ad: dict[str | None, list[AdAnalyticsRow]] = defaultdict(list)
     for r in as_rows(daily_rows):
-        if r.date_start:
+        if r.date_start and (cut is None or r.date_start <= cut):
             by_ad[r.ad_id].append(r)
     out: list[FatigueReport] = []
     for ad_id, rows in sorted(by_ad.items(), key=lambda kv: str(kv[0])):
-        delivered = sorted(r.date_start for r in rows if _f(r.impressions) > 0)
+        delivered = sorted({r.date_start for r in rows if _f(r.impressions) > 0})
         if not delivered:
             continue
         first, last = date.fromisoformat(delivered[0]), date.fromisoformat(delivered[-1])
-        b_end = first + timedelta(days=baseline_days - 1)
-        r_start = last - timedelta(days=recent_days - 1)
+        b_end = min(first + timedelta(days=baseline_days - 1), last)
+        r_start_nominal = last - timedelta(days=recent_days - 1)
+        sufficient = r_start_nominal > b_end and (last - first).days + 1 >= baseline_days + recent_days
+        r_start = r_start_nominal if sufficient else b_end + timedelta(days=1)
         base = _period(rows, first.isoformat(), b_end.isoformat())
         rec = _period(rows, r_start.isoformat(), last.isoformat())
-        sufficient = r_start > b_end
+        span = (last - first).days + 1
+        reason = None if sufficient else (
+            f"delivery spans {span} day(s) ({first.isoformat()}..{last.isoformat()}); "
+            f"{baseline_days}+{recent_days} are needed for non-overlapping baseline and recent "
+            "periods" + ("" if rec.start else " - no days left for a recent period")
+        )
         change = {
             "frequency": _change_pct(rec.frequency, base.frequency),
             "link_ctr": _change_pct(rec.link_ctr_pct, base.link_ctr_pct),
@@ -661,6 +1020,8 @@ def fatigue(
         out.append(FatigueReport(
             ad_id=ad_id, ad_name=rows[0].ad_name, sufficient_history=sufficient,
             baseline=base, recent=rec, change_pct=change, signals=tuple(signals),
+            label=(labels or {}).get(ad_id) or rows[0].ad_name or ad_id,
+            reason=reason, first_delivery=delivered[0], last_delivery=delivered[-1],
         ))
     return out
 
@@ -701,11 +1062,116 @@ def pool_status(property_code: str, sibling_ads: Iterable[Any] | None) -> PoolSt
     return PoolStatus(kind=kind, ads=len(sibs), other_ads=len(other), other_active=len(active))
 
 
+# ─── ad-set settings ──────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class AdSetSettings:
+    """The delivery settings of one in-scope ad set (from `AdSet`).
+    `settings_loaded=False` = the caller passed no settings for it (every
+    other field `null`) — the section never silently drops an ad set.
+    Budgets are MINOR units (cents), as Graph sends them."""
+
+    adset_id: str
+    settings_loaded: bool
+    name: str | None = None
+    effective_status: str | None = None
+    optimization_goal: str | None = None
+    billing_event: str | None = None
+    bid_strategy: str | None = None
+    bid_amount_minor: int | None = None
+    destination_type: str | None = None
+    daily_budget_minor: int | None = None
+    lifetime_budget_minor: int | None = None
+    attribution: dict[str, Any] | None = None
+    learning: dict[str, Any] | None = None
+    placements: dict[str, Any] | None = None
+    audience: dict[str, Any] | None = None
+    campaign: dict[str, Any] | None = None
+
+    @property
+    def attribution_setting(self) -> str | None:
+        return (self.attribution or {}).get("setting")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {k: getattr(self, k) for k in self.__dataclass_fields__}
+
+
+def adset_settings(aset: AdSet | Mapping[str, Any]) -> AdSetSettings:
+    """`AdSet` (or a Graph `adsets` row) -> the report's settings record."""
+    a = aset if isinstance(aset, AdSet) else ad_set_from_body(dict(aset))
+    wins = a.attribution_windows
+    ls = a.learning_stage
+    pl = a.placements
+    au = a.audience
+    c = a.campaign
+    return AdSetSettings(
+        adset_id=a.id,
+        settings_loaded=True,
+        name=a.name,
+        effective_status=a.effective_status,
+        optimization_goal=a.optimization_goal,
+        billing_event=a.billing_event,
+        bid_strategy=a.bid_strategy or (c.bid_strategy if c else None),
+        bid_amount_minor=a.bid_amount,
+        destination_type=a.destination_type,
+        daily_budget_minor=a.daily_budget or None,
+        lifetime_budget_minor=a.lifetime_budget,
+        attribution=(
+            {
+                "spec": [{"event_type": x.event_type, "window_days": x.window_days}
+                         for x in a.attribution_spec],
+                "windows": list(wins),
+                "setting": "+".join(wins) if wins else None,
+            }
+            if a.attribution_spec else None
+        ),
+        learning=(
+            {
+                "status": ls.status,
+                "conversions": ls.conversions,
+                "last_significant_edit": (
+                    ls.last_significant_edit.isoformat() if ls.last_significant_edit else None),
+                "attribution_windows": list(ls.attribution_windows),
+            }
+            if ls is not None else None
+        ),
+        placements=(
+            {
+                "automatic": pl.automatic,
+                "publisher_platforms": list(pl.publisher_platforms),
+                "positions": {k: list(v) for k, v in pl.positions.items()},
+                "device_platforms": list(pl.device_platforms),
+            }
+            if pl is not None else None
+        ),
+        audience=(
+            {
+                "age_min": au.age_min, "age_max": au.age_max, "genders": au.genders,
+                "advantage_audience": au.advantage_audience, "geo": dict(au.geo),
+            }
+            if au is not None else None
+        ),
+        campaign=(
+            {
+                "id": c.id, "name": c.name, "objective": c.objective,
+                "daily_budget_minor": c.daily_budget, "lifetime_budget_minor": c.lifetime_budget,
+                "cbo": c.cbo, "bid_strategy": c.bid_strategy,
+            }
+            if c is not None else None
+        ),
+    )
+
+
 # ─── the report ───────────────────────────────────────────────────────────
 
 
 @dataclass(frozen=True)
 class PropertyReport:
+    """The one report shape for every scope (`property` = ads named
+    `ONE<code>`, `campaign` = every ad of one campaign); the name is kept
+    for v1 compatibility."""
+
     property_code: str | None
     window_since: str | None
     window_until: str | None
@@ -716,15 +1182,26 @@ class PropertyReport:
     breakdowns: dict[str, tuple[BreakdownBucket, ...]] = field(default_factory=dict)
     fatigue: tuple[FatigueReport, ...] = ()
     pools: dict[str, PoolStatus] = field(default_factory=dict)
+    # v1.1 (additive)
+    scope_kind: str = "property"
+    scope_id: str | None = None
+    coverage: Coverage | None = None
+    adsets: dict[str, AdSetSettings] = field(default_factory=dict)
+    by_property: tuple[dict[str, Any], ...] = ()
+    attribution_windows: tuple[str, ...] = ()
+    notes: tuple[dict[str, Any], ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "schema": SCHEMA,
+            "scope": {"kind": self.scope_kind, "id": self.scope_id},
             "property_code": self.property_code,
             "window": (
                 {"since": self.window_since, "until": self.window_until}
                 if self.window_since else None
             ),
+            "coverage": self.coverage.to_dict() if self.coverage is not None else None,
+            "attribution_windows": list(self.attribution_windows),
             "ads": [a.to_dict() for a in self.ads],
             "objectives_lifetime": [o.to_dict() for o in self.objectives_lifetime],
             "objectives_window": [o.to_dict() for o in self.objectives_window],
@@ -732,7 +1209,191 @@ class PropertyReport:
             "breakdowns": {k: [b.to_dict() for b in v] for k, v in self.breakdowns.items()},
             "fatigue": [f.to_dict() for f in self.fatigue],
             "pools": {k: v.to_dict() for k, v in self.pools.items()},
+            "adsets": {k: v.to_dict() for k, v in self.adsets.items()},
+            "by_property": [dict(p) for p in self.by_property],
+            "notes": [dict(n) for n in self.notes],
         }
+
+
+def _by_property(
+    rows: list[AdAnalyticsRow], campaign_objectives: Mapping[str, str] | None
+) -> list[dict[str, Any]]:
+    """Lifetime totals per (property code, objective) — the split of a
+    campaign that spans many properties (shared traffic campaigns). Ads
+    without a code group under `null`."""
+    acc: dict[tuple[str | None, str], list[AdAnalyticsRow]] = defaultdict(list)
+    for r in rows:
+        acc[(parse_property_code(r.ad_name), _objective(r, campaign_objectives) or "?")].append(r)
+    out = []
+    for (code, obj), rs in sorted(acc.items(), key=lambda kv: (-sum(_f(r.spend) for r in kv[1]), str(kv[0]))):
+        spend = sum(_f(r.spend) for r in rs)
+        impr = sum(_f(r.impressions) for r in rs)
+        lc = sum(_f(r.inline_link_clicks) for r in rs)
+        leads = sum(form_leads(r) for r in rs)
+        out.append({
+            "property_code": code, "objective": obj, "ads": len({r.ad_id for r in rs}),
+            "spend": spend, "impressions": impr, "link_clicks": lc,
+            "link_ctr_pct": pct(lc, impr), "form_leads": leads, "cpl": ratio(spend, leads),
+        })
+    return out
+
+
+def _notes(
+    *,
+    cov: Coverage,
+    has_window: bool,
+    ads: Sequence[AdKpis],
+    labels: Mapping[str | None, str],
+    adsets: Mapping[str, AdSetSettings],
+    breakdowns: Mapping[str, Sequence[BreakdownBucket]],
+    fat: Sequence[FatigueReport],
+) -> list[dict[str, Any]]:
+    notes: list[dict[str, Any]] = []
+    if cov.status != "complete" and (has_window or cov.status == "not_loaded"):
+        notes.append({"code": f"coverage_{cov.status}", "message": cov.note})
+    settings: dict[str, list[str]] = defaultdict(list)
+    for sid, s in sorted(adsets.items()):
+        if s.attribution_setting:
+            settings[s.attribution_setting].append(sid)
+    if len(settings) > 1:
+        notes.append({
+            "code": "mixed_attribution",
+            "message": "ad sets in scope use different attribution settings; compare leads "
+                       "with ads[].form_leads_by_window on ONE window, not form_leads",
+            "settings": {k: v for k, v in sorted(settings.items())},
+        })
+    missing = sorted(sid for sid, s in adsets.items() if not s.settings_loaded)
+    if missing:
+        notes.append({"code": "adset_settings_missing",
+                      "message": "no settings passed for these in-scope ad sets", "adset_ids": missing})
+    dup = sorted({labels[a.ad_id] for a in ads if a.ad_id in labels and labels[a.ad_id] != (a.ad_name or a.ad_id)})
+    if dup:
+        notes.append({"code": "duplicate_ad_names",
+                      "message": "ads share a name; use ads[].label (name + ad id suffix)", "labels": dup})
+    counts: dict[str, int] = defaultdict(int)
+    for a in ads:
+        for f in a.unavailable:
+            counts[f] += 1
+    for f, n in sorted(counts.items()):
+        code = next(c for a in ads for k, c in a.unavailable.items() if k == f)
+        notes.append({"code": "field_unavailable", "field": f, "ads": n, "reason": code,
+                      "message": UNAVAILABLE_REASONS[code]})
+    for dims, buckets in sorted(breakdowns.items()):
+        if len(buckets) == 1:
+            notes.append({"code": "single_bucket_breakdown", "breakdown": dims, "bucket": buckets[0].bucket,
+                          "message": "every impression fell in one bucket - usually the targeting "
+                                     "(one region / mobile-only placements), not a mapping gap"})
+    short = [f.label for f in fat if not f.sufficient_history]
+    if short:
+        notes.append({"code": "fatigue_insufficient_history", "ads": short,
+                      "message": "too little delivery for non-overlapping fatigue periods; see fatigue[].reason"})
+    return notes
+
+
+def build_report(
+    lifetime_rows: Iterable[RowLike],
+    daily_rows: Iterable[RowLike] = (),
+    *,
+    scope_kind: str,
+    scope_id: str | None,
+    window_since: date | str | None = None,
+    window_until: date | str | None = None,
+    history_since: date | str | None = None,
+    breakdown_rows: Mapping[str, Iterable[RowLike]] | None = None,
+    adset_siblings: Mapping[str, Iterable[Any]] | None = None,
+    campaign_objectives: Mapping[str, str] | None = None,
+    adsets: Iterable[AdSet | Mapping[str, Any]] | None = None,
+    ad_statuses: Mapping[str, str] | None = None,
+    fatigue_baseline_days: int = 7,
+    fatigue_recent_days: int = 7,
+) -> PropertyReport:
+    """Assemble the report for one scope. `scope_kind`: `property` (rows cut
+    to ads named exactly `ONE<code>` = `scope_id`) | `campaign` (rows cut to
+    `campaign_id == scope_id`) | `all` (rows as given). Prefer the thin
+    wrappers `build_property_report` / `build_campaign_report`.
+
+    Breakdown buckets are restricted to the window's delivering ads when a
+    window is given (pull the breakdowns over the window too — lifetime
+    breakdowns silently mix in old delivery)."""
+    if scope_kind not in ("property", "campaign", "all"):
+        raise ValueError(f"scope_kind must be property|campaign|all, got {scope_kind!r}")
+    since, until = _iso(window_since), _iso(window_until)
+    code = scope_id.upper() if scope_kind == "property" and scope_id else None
+
+    def cut(rows: Iterable[AdAnalyticsRow]) -> list[AdAnalyticsRow]:
+        if scope_kind == "property" and code:
+            return [r for r in rows if parse_property_code(r.ad_name) == code]
+        if scope_kind == "campaign" and scope_id:
+            return [r for r in rows if r.campaign_id == str(scope_id)]
+        return list(rows)
+
+    life = cut(as_rows(lifetime_rows))
+    daily = cut(as_rows(daily_rows))
+    cov = coverage(daily, window_since=since, window_until=until, history_since=history_since)
+    windows = attribution_windows_seen(life + daily)
+    window_ads: set[str | None] | None = None
+    if since:
+        window_ads = {r.object_id for r in daily if _in_window(r, since, until) and _f(r.spend) > 0}
+    bds: dict[str, tuple[BreakdownBucket, ...]] = {}
+    for dims, rows in (breakdown_rows or {}).items():
+        brows = cut(as_rows(rows, breakdown_keys=split_breakdowns([dims])))
+        bds[dims] = tuple(breakdown_aggregate(
+            brows, [dims], ad_ids=[a for a in window_ads if a] if window_ads is not None else None,
+        ))
+    pools = {
+        adset_id: pool_status(code, sibs)
+        for adset_id, sibs in (adset_siblings or {}).items()
+    } if code else {}
+    labels = unique_labels(
+        [(r.ad_id, r.ad_name) for r in life] + [(r.ad_id, r.ad_name) for r in daily]
+    )
+    span = delivery_span(daily)
+    given = {s.adset_id: s for s in (adset_settings(a) for a in (adsets or ()))}
+    in_scope = sorted({r.adset_id for r in life + daily if r.adset_id})
+    settings = {sid: given.get(sid) or AdSetSettings(adset_id=sid, settings_loaded=False) for sid in in_scope}
+    statuses = ad_statuses or {}
+    ads = tuple(sorted(
+        (
+            replace(
+                k,
+                label=labels.get(k.ad_id, k.label),
+                first_delivery=span.get(k.ad_id, (None, None))[0],
+                last_delivery=span.get(k.ad_id, (None, None))[1],
+                attribution_setting=settings[k.adset_id].attribution_setting if k.adset_id in settings else None,
+                effective_status=statuses.get(k.ad_id or ""),
+            )
+            for k in (ad_kpis(r, campaign_objectives=campaign_objectives, windows=windows) for r in life)
+        ),
+        key=lambda a: -_f(a.spend),
+    ))
+    fat = tuple(fatigue(daily, baseline_days=fatigue_baseline_days, recent_days=fatigue_recent_days,
+                        until=until, labels=labels))
+    win_status = cov.status if since else "complete"
+    return PropertyReport(
+        property_code=code,
+        window_since=since,
+        window_until=until,
+        ads=ads,
+        objectives_lifetime=tuple(objective_rollup(life, campaign_objectives=campaign_objectives, windows=windows)),
+        objectives_window=(
+            tuple(window_funnel(daily, since, until, campaign_objectives=campaign_objectives,
+                                windows=windows, coverage_status=win_status))
+            if since else ()
+        ),
+        daily=tuple(daily_series(daily, since, (until or cov.window_until) if since else until,
+                                 covered_since=cov.covered_since if since else None)),
+        breakdowns=bds,
+        fatigue=fat,
+        pools=pools,
+        scope_kind=scope_kind,
+        scope_id=code if scope_kind == "property" else (str(scope_id) if scope_id else None),
+        coverage=cov,
+        adsets=settings,
+        by_property=tuple(_by_property(life, campaign_objectives)),
+        attribution_windows=windows,
+        notes=tuple(_notes(cov=cov, has_window=bool(since), ads=ads, labels=labels, adsets=settings,
+                           breakdowns=bds, fat=fat)),
+    )
 
 
 def build_property_report(
@@ -740,63 +1401,188 @@ def build_property_report(
     daily_rows: Iterable[RowLike] = (),
     *,
     property_code: str | None = None,
-    window_since: str | None = None,
-    window_until: str | None = None,
+    window_since: date | str | None = None,
+    window_until: date | str | None = None,
     breakdown_rows: Mapping[str, Iterable[RowLike]] | None = None,
     adset_siblings: Mapping[str, Iterable[Any]] | None = None,
     campaign_objectives: Mapping[str, str] | None = None,
+    history_since: date | str | None = None,
+    adsets: Iterable[AdSet | Mapping[str, Any]] | None = None,
+    ad_statuses: Mapping[str, str] | None = None,
 ) -> PropertyReport:
-    """Assemble the whole report. With `property_code`, rows are first cut
-    to the exact code. Breakdown buckets are restricted to the window's
-    delivering ads when a window is given (pull the breakdowns over the window
-    too — lifetime breakdowns silently mix in old delivery)."""
-    life = as_rows(lifetime_rows)
-    daily = as_rows(daily_rows)
-    if property_code:
-        life = filter_property_rows(life, property_code)
-        daily = filter_property_rows(daily, property_code)
-    window_ads: set[str | None] | None = None
-    if window_since:
-        window_ads = {
-            r.object_id for r in daily if _in_window(r, window_since, window_until) and _f(r.spend) > 0
-        }
-    bds: dict[str, tuple[BreakdownBucket, ...]] = {}
-    for dims, rows in (breakdown_rows or {}).items():
-        brows = as_rows(rows, breakdown_keys=split_breakdowns([dims]))
-        if property_code:
-            brows = [r for r in brows if parse_property_code(r.ad_name) == property_code.upper()]
-        bds[dims] = tuple(breakdown_aggregate(
-            brows, [dims], ad_ids=[a for a in window_ads if a] if window_ads is not None else None,
-        ))
-    pools = {
-        adset_id: pool_status(property_code, sibs)
-        for adset_id, sibs in (adset_siblings or {}).items()
-    } if property_code else {}
-    return PropertyReport(
-        property_code=property_code.upper() if property_code else None,
-        window_since=window_since,
-        window_until=window_until,
-        ads=tuple(sorted(
-            (ad_kpis(r, campaign_objectives=campaign_objectives) for r in life),
-            key=lambda a: -_f(a.spend),
-        )),
-        objectives_lifetime=tuple(objective_rollup(life, campaign_objectives=campaign_objectives)),
-        objectives_window=(
-            tuple(window_funnel(daily, window_since, window_until, campaign_objectives=campaign_objectives))
-            if window_since else ()
-        ),
-        daily=tuple(daily_series(daily, window_since, window_until)),
-        breakdowns=bds,
-        fatigue=tuple(fatigue(daily)),
-        pools=pools,
+    """The property scope: rows cut to ads named exactly `property_code`
+    (no code = the rows as given). Signature is v1-compatible; v1.1 args are
+    keyword-only with defaults (see `build_report`)."""
+    return build_report(
+        lifetime_rows, daily_rows,
+        scope_kind="property" if property_code else "all",
+        scope_id=property_code,
+        window_since=window_since, window_until=window_until, history_since=history_since,
+        breakdown_rows=breakdown_rows, adset_siblings=adset_siblings,
+        campaign_objectives=campaign_objectives, adsets=adsets, ad_statuses=ad_statuses,
     )
+
+
+def build_campaign_report(
+    lifetime_rows: Iterable[RowLike],
+    daily_rows: Iterable[RowLike] = (),
+    *,
+    campaign_id: str,
+    window_since: date | str | None = None,
+    window_until: date | str | None = None,
+    history_since: date | str | None = None,
+    breakdown_rows: Mapping[str, Iterable[RowLike]] | None = None,
+    campaign_objectives: Mapping[str, str] | None = None,
+    adsets: Iterable[AdSet | Mapping[str, Any]] | None = None,
+    ad_statuses: Mapping[str, str] | None = None,
+) -> PropertyReport:
+    """The campaign scope: every ad of `campaign_id` (e.g. a shared traffic
+    campaign spanning many properties; `by_property` splits it). Same engine,
+    same contract; `pools` is empty (a property notion)."""
+    if not campaign_id:
+        raise ValueError("campaign_id is required")
+    return build_report(
+        lifetime_rows, daily_rows, scope_kind="campaign", scope_id=str(campaign_id),
+        window_since=window_since, window_until=window_until, history_since=history_since,
+        breakdown_rows=breakdown_rows, campaign_objectives=campaign_objectives,
+        adsets=adsets, ad_statuses=ad_statuses,
+    )
+
+
+# ─── run-over-run diff ────────────────────────────────────────────────────
+
+DIFF_AD_METRICS = ("spend", "form_leads", "cpl", "cpm", "link_ctr_pct", "hook_rate_pct", "hold_rate_pct")
+DIFF_OBJECTIVE_METRICS = ("spend", "form_leads", "cpl", "cpm", "link_ctr_pct", "qualified", "cost_per_qualified")
+
+
+def _metric(d: Mapping[str, Any] | None, key: str) -> float | None:
+    if not d:
+        return None
+    if key in ("hook_rate_pct", "hold_rate_pct"):
+        return (d.get("video") or {}).get(key)
+    v = d.get(key)
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def _delta(prev: float | None, cur: float | None) -> dict[str, float | None]:
+    return {
+        "previous": prev,
+        "current": cur,
+        "delta": (cur - prev) if prev is not None and cur is not None else None,
+        "delta_pct": _change_pct(cur, prev),
+    }
+
+
+def _cov_status(rep: Mapping[str, Any]) -> str:
+    """A report's window coverage status; v1 reports (no `coverage`) are
+    `unknown`."""
+    cov = rep.get("coverage")
+    return (cov or {}).get("status") or "unknown"
+
+
+def _ad_key(a: Mapping[str, Any]) -> str:
+    return str(a.get("ad_id") or a.get("label") or a.get("ad_name"))
+
+
+def diff_reports(previous: Mapping[str, Any], current: Mapping[str, Any]) -> dict[str, Any]:
+    """Run-over-run diff of two `to_dict()` reports of the SAME scope (pure;
+    the app persists runs and calls this, the skill compares by hand).
+
+    - `ads`: per ad (by `ad_id`) the lifetime deltas of DIFF_AD_METRICS
+      (`previous`, `current`, `delta`, `delta_pct`); `change` = `new` |
+      `removed` | `continuing`. A lifetime `spend` delta is what the ad spent
+      between the two runs.
+    - `new_ads`, `removed_ads`, `paused_ads` (effective_status ACTIVE ->
+      anything else, when both runs carry statuses), `stopped_delivering`
+      (last_delivery unchanged although the current run reaches past it).
+    - `objectives_lifetime` deltas always; `objectives_window` deltas only
+      when BOTH windows are covered (`complete`/`partial`, flagged
+      `partial`). A `not_loaded` window is never diffed as zero: its entries
+      carry `comparable=False` + `reason`.
+    """
+    prev_scope, cur_scope = previous.get("scope"), current.get("scope")
+    notes: list[dict[str, Any]] = []
+    if prev_scope and cur_scope and prev_scope != cur_scope:
+        notes.append({"code": "scope_mismatch", "message": f"previous scope {prev_scope} != current {cur_scope}"})
+    p_ads = {_ad_key(a): a for a in previous.get("ads") or []}
+    c_ads = {_ad_key(a): a for a in current.get("ads") or []}
+    ads_out = []
+    for key in sorted(set(p_ads) | set(c_ads), key=lambda k: -float((c_ads.get(k) or p_ads.get(k) or {}).get("spend") or 0)):
+        p, c = p_ads.get(key), c_ads.get(key)
+        ads_out.append({
+            "ad_id": (c or p).get("ad_id"),
+            "label": (c or p).get("label") or (c or p).get("ad_name"),
+            "change": "new" if p is None else "removed" if c is None else "continuing",
+            "deltas": {m: _delta(_metric(p, m), _metric(c, m)) for m in DIFF_AD_METRICS},
+        })
+    new_ads = sorted(k for k in c_ads if k not in p_ads)
+    removed = sorted(k for k in p_ads if k not in c_ads)
+    paused = sorted(
+        k for k in set(p_ads) & set(c_ads)
+        if (p_ads[k].get("effective_status") == "ACTIVE"
+            and c_ads[k].get("effective_status") not in (None, "ACTIVE"))
+    )
+    cur_end = (current.get("coverage") or {}).get("window_until") or (current.get("window") or {}).get("until")
+    stopped = sorted(
+        k for k in set(p_ads) & set(c_ads)
+        if p_ads[k].get("last_delivery") and p_ads[k].get("last_delivery") == c_ads[k].get("last_delivery")
+        and cur_end and cur_end > p_ads[k]["last_delivery"]
+    )
+
+    def obj_diff(key: str, comparable: bool, reason: str | None, partial: bool) -> list[dict[str, Any]]:
+        po = {o.get("objective"): o for o in previous.get(key) or []}
+        co = {o.get("objective"): o for o in current.get(key) or []}
+        out = []
+        for obj in sorted(set(po) | set(co), key=str):
+            row: dict[str, Any] = {"objective": obj, "comparable": comparable, "partial": partial}
+            if comparable:
+                row["deltas"] = {m: _delta(_metric(po.get(obj), m), _metric(co.get(obj), m))
+                                 for m in DIFF_OBJECTIVE_METRICS}
+            else:
+                row["deltas"] = None
+                row["reason"] = reason
+            out.append(row)
+        return out
+
+    ps, cs = _cov_status(previous), _cov_status(current)
+    has_windows = bool(previous.get("window")) and bool(current.get("window"))
+    if not has_windows:
+        w_ok, w_reason = False, "one of the runs has no window"
+    elif "not_loaded" in (ps, cs):
+        w_ok, w_reason = False, f"window not loaded (previous={ps}, current={cs}) - not diffed as zero"
+    else:
+        w_ok, w_reason = True, None
+    w_partial = w_ok and (ps != "complete" or cs != "complete")
+    if w_partial:
+        notes.append({"code": "window_partial",
+                      "message": f"window coverage previous={ps}, current={cs}: window deltas are lower bounds"})
+    if not w_ok and has_windows:
+        notes.append({"code": "window_not_comparable", "message": w_reason})
+    return {
+        "schema": DIFF_SCHEMA,
+        "scope": cur_scope or prev_scope,
+        "previous": {"window": previous.get("window"), "coverage_status": ps},
+        "current": {"window": current.get("window"), "coverage_status": cs},
+        "ads": ads_out,
+        "new_ads": new_ads,
+        "removed_ads": removed,
+        "paused_ads": paused,
+        "stopped_delivering": stopped,
+        "objectives_lifetime": obj_diff("objectives_lifetime", True, None, False),
+        "objectives_window": obj_diff("objectives_window", w_ok, w_reason, w_partial),
+        "notes": notes,
+    }
 
 
 __all__ = [
     "AdKpis",
+    "AdSetSettings",
     "BreakdownBucket",
+    "COVERAGE_STATUSES",
     "CURVE_BUCKET_LABELS",
     "CURVE_POINTS",
+    "Coverage",
+    "DIFF_SCHEMA",
     "DayPoint",
     "FATIGUE_SIGNALS",
     "FatigueReport",
@@ -807,17 +1593,26 @@ __all__ = [
     "PropertyReport",
     "QUALIFIED_INDICATOR_PREFIX",
     "SCHEMA",
+    "UNAVAILABLE_REASONS",
     "VideoKpis",
     "ad_kpis",
+    "adset_settings",
     "as_row",
     "as_rows",
+    "attribution_windows_seen",
     "breakdown_aggregate",
+    "build_campaign_report",
     "build_property_report",
+    "build_report",
+    "coverage",
     "curve_points",
     "daily_series",
+    "delivery_span",
+    "diff_reports",
     "fatigue",
     "filter_property_rows",
     "form_leads",
+    "form_leads_by_window",
     "objective_rollup",
     "parse_property",
     "parse_property_code",
@@ -825,6 +1620,7 @@ __all__ = [
     "pool_status",
     "qualified",
     "ratio",
+    "unique_labels",
     "video_kpis",
     "window_funnel",
 ]

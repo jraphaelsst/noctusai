@@ -14,7 +14,7 @@ compares itself with the previous one and grades the last report's recommendatio
 **Read first:** `KNOWLEDGE-BASE/CONTEXT/PRODUCTS/social-wiring/META-ADS-MANAGER-MAP.md` (hierarchy and
 metric traps) and `kpis.md` in this folder (every formula). The numbers come from ONE engine,
 `noctusai_lib.integrations.meta.ads_kpis` (its docstring is the result contract, schema
-`noctus.meta-ads-kpis/v1`); the tool only fetches. Run snapshots live in
+`noctus.meta-ads-kpis/v1.1`); the tool only fetches. Run snapshots live in
 `~/.noctusai/meta-ads/runs/` (outside git). Reports go to
 `products/social-wiring/projects/meta-ads-snapshots/reports/`.
 

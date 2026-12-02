@@ -291,34 +291,32 @@ class TestSyncHierarchy:
             ("campaigns", None), ("adsets", None), ("ads", None),
         ]
 
-    def test_page_ceiling_completes_ads_per_adset_loudly(self, caplog):
-        """The seed list call stops at a fixed page count. A result that
-        fills it may be truncated (prod has 646 ads, above the ceiling), so
-        the sync completes the level per parent AND says so at WARNING,
-        never a silently partial hierarchy."""
-        ceiling = AdsSyncService.LIST_PAGE_CEILING
-        adsets = [_adset("s1"), _adset("s2")]
-        truncated = [_ad(f"a{i}", "s1") for i in range(ceiling)]
-        full = truncated + [_ad("late_1", "s2"), _ad("late_2", "s2")]
-        adapter = _hierarchy_adapter(
-            campaigns=[_campaign()], adsets=adsets, ads=full,
+    def test_truncated_listing_propagates_and_marks_nothing_missing(self):
+        """The seed listings page to completion or raise MetaPagingTruncated
+        (2026-12-02, replaces the 500-row page ceiling + per-parent
+        completion): a truncated listing must never reach `_mark_missing`
+        and flag live ads as gone."""
+        from noctusai_lib.integrations.meta import MetaPagingTruncated
+
+        class _Truncated(_SpyMetaAdapter):
+            def list_ads(self, ad_account_id, adset_id=None):
+                raise MetaPagingTruncated(f"act_{ad_account_id}/ads", pages=1000, rows=[])
+
+        adapter = _Truncated()
+        adapter.seed(
+            ad_campaigns_by_account={f"act_{_ACT_ID}": [_campaign()]},
+            ad_sets_by_account={f"act_{_ACT_ID}": [_adset()]},
         )
-        adapter.ads_override = truncated  # account-level call hits the ceiling
         admin = _FakeAdminClient()
+        admin.tables.setdefault("ads_objects", []).append(
+            {"id": 1, "org_id": str(ORG_ID), "object_id": "live_ad", "level": "ad",
+             "act_id": f"act_{_ACT_ID}", "missing_since": None})
         svc = AdsSyncService(admin_supabase=admin)
 
-        with caplog.at_level("WARNING"):
-            counts = svc.sync_hierarchy(
-                org_id=ORG_ID, adapter=adapter, ad_account_id=_ACT_ID
-            )
-
-        ids = {
-            r["object_id"] for r in admin.tables["ads_objects"] if r["level"] == "ad"
-        }
-        assert {"late_1", "late_2"} <= ids
-        assert counts["ads"] == len(full)
-        assert ("ads", "s1") in adapter.calls and ("ads", "s2") in adapter.calls
-        assert any("page ceiling" in r.getMessage() for r in caplog.records)
+        with pytest.raises(MetaGraphError):
+            svc.sync_hierarchy(org_id=ORG_ID, adapter=adapter, ad_account_id=_ACT_ID)
+        live = next(r for r in admin.tables["ads_objects"] if r["object_id"] == "live_ad")
+        assert live["missing_since"] is None
 
     def test_meta_graph_error_on_ads_propagates(self):
         class _Boom(_SpyMetaAdapter):
