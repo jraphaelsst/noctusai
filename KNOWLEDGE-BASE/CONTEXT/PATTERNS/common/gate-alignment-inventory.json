@@ -140,13 +140,13 @@
    ]
   },
   "guard:background-agent-idle": {
-   "mechanism": "KB § PATTERNS/common/background-agent-lifecycle.md (product-engineer hand-back clause + noc-branch-dispatch step 5b); advisory backstop, never blocks",
+   "mechanism": "KB § PATTERNS/common/background-agent-lifecycle.md (product-engineer hand-back clause + commit-cadence rule; noc-branch-dispatch steps 4b agent_watch launch + 5b); stall core scripts/hooks/_agent_stall.py shared with noctus.dev.agent_watch; advisory backstop, never blocks",
    "owner": "tooling-engineer",
    "placement": "warn",
    "standard": "",
-   "new": true,
-   "declared": "2026-11-07",
-   "source": "Claude Code hooks reference (code.claude.com/docs/en/hooks: PostToolUse/UserPromptSubmit additionalContext, SubagentStop); owner rule 2026-11-07; verified against 33 real subagent transcripts+meta.json"
+   "new": false,
+   "declared": "2026-12-02",
+   "source": "Claude Code hooks reference (code.claude.com/docs/en/hooks: PostToolUse/UserPromptSubmit additionalContext, SubagentStop); owner rule 2026-11-07; verified against 33 real subagent transcripts+meta.json; stall leg 2026-12-02 researched on 918 real subagent transcripts (thresholds + false-alarm rate in the KB)"
   },
   "guard:background-launch": {
    "mechanism": "scripts/bg_run.py launch wrapper, applied BY CONSTRUCTION: the guard rewrites every non-infra run_in_background command into it (purpose + done-condition, ends when the child exits / done-when holds / the producer is dead / the owning session dies, salvage on exit, tree-stop); structural shell judge scripts/hooks/_bg_shell.py (invoked scripts opened and scanned); noctus.dev.bg_process stop (logs escaped-runtime-end) + session_end_sweep clean_wrap leg as backstop; KB § PATTERNS/common/background-agent-lifecycle.md",
