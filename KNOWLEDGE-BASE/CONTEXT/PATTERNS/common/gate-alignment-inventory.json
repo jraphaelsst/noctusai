@@ -3251,6 +3251,15 @@
     "note": "Fires 10x/7 sessions = wall by threshold; construction leg missing (seed upload-route factory). NOC-REMEDIATE[gate-wall]."
    }
   },
+  "keeper:check-vendored-skill-register": {
+   "mechanism": "tool: noctus.dev.skill_vet_scan + KB § PATTERNS/common/vendored-skills.md §7 adaptation recipe (provenance comment + LICENSE + evals + §6a row in one commit)",
+   "owner": "skill-scout",
+   "placement": "warn",
+   "standard": "",
+   "new": true,
+   "declared": "2026-12-03",
+   "source": "KB § PATTERNS/common/vendored-skills.md §4-§7; OWASP LLM03:2025 supply chain; Apache-2.0 §4"
+  },
   "keeper:check-version-bump": {
    "severity": "",
    "kind": "keeper",
@@ -4044,6 +4053,18 @@
    "branch": "pending:keeper:check-learning-ledger-lifecycle",
    "gates": [
     "keeper:check-learning-ledger-lifecycle"
+   ]
+  },
+  {
+   "id": "D49",
+   "decision": "A vendored skill pins its origin SHA, ships LICENSE + >=3 evals and has a §6a register row; every VENDOR row has its skill (no row = not vendored)",
+   "home": "KB § PATTERNS/common/vendored-skills.md §4-§7; OWASP LLM03:2025 supply chain; Apache-2.0 §4",
+   "construction": "tool: noctus.dev.skill_vet_scan + KB § PATTERNS/common/vendored-skills.md §7 adaptation recipe (provenance comment + LICENSE + evals + §6a row in one commit)",
+   "gate": "keeper:check-vendored-skill-register",
+   "telemetry": "cli exit wrapper -> guard-events.ndjson",
+   "branch": "pending:keeper:check-vendored-skill-register",
+   "gates": [
+    "keeper:check-vendored-skill-register"
    ]
   }
  ]

@@ -275,6 +275,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--check-claude-md-router", action="store_true", help="Keeper: CLAUDE.md router discipline — §1 rules are ONE line (rule + `→` pointer, no inlined bodies) and the whole file stays under the word budget. Exits 1 on any violation. Pre-commit gate when CLAUDE.md is staged. MCP keeper check_claude_md_router; KB § PATTERNS/claude-md-router-discipline.md.")
     parser.add_argument("--check-detector-has-regression-test", action="store_true", help="Keeper: every check_* detector in compliance.py has a `class Test<DetectorCamel>` regression test. Exits 1 on any detector without one. Pre-commit gate when compliance.py or a mcp/noctusai/tests/test_check_*.py is staged (it used to block only at integrate). MCP keeper check_detector_has_regression_test; KB § PATTERNS/compliance/testing.md § Regression-test-the-detector.")
     parser.add_argument("--check-memory-md-index", action="store_true", help="Keeper: MEMORY.md auto-loaded-index discipline (sibling of --check-claude-md-router) — every `- [Title](file.md)` entry stays under the per-line cap and the whole file under the KB budget. MEMORY.md is OUT-OF-REPO (Claude-Code per-project store), so this gates at `validate` + this CLI flag, NOT at git commit. Silent skip if the per-project memory dir isn't configured. MCP keeper check_memory_md_index; sibling KB § PATTERNS/claude-md-router-discipline.md.")
+    parser.add_argument("--check-vendored-skill-register", action="store_true", help="Keeper: every vendored .claude/skills/<name>/ (SKILL.md opens a `<!-- vendored: -->` comment) pins its origin at a 40-hex SHA, ships LICENSE + evals.md (>=3 scenarios) and has a VENDOR row in the vendored-skills.md §6a register; every VENDOR row has its skill. KB § PATTERNS/common/vendored-skills.md. WARN-first shadow at pre-commit.")
     parser.add_argument("--check-skill-format", action="store_true", help="Keeper: every .claude/skills/<name>/SKILL.md has valid required frontmatter (name: matching dir + non-empty description: with trigger phrases). Harness-layer authoring discipline.")
     parser.add_argument("--check-learning-ledger-lifecycle", action="store_true", help="Keeper (warn): learning-ledger groups past expiry while the last lifecycle sweep is >35 days old. Fix: noctus.dev.auto_improvement_sweep. KB § PATTERNS/common/methodology-codification-pipeline.md.")
     parser.add_argument("--skill-routing-report", action="store_true", help="Report: offline lexical (BM25) routing score of the prompt corpus against skill + command descriptions (top-1/top-3 + confusions). A proxy for the model's routing, never a gate. KB § PATTERNS/common/claude-md-router-discipline.md.")
@@ -899,6 +900,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--agent-watch-max-runtime-s", type=float, default=3600.0, help="With --agent-watch: exit with status=timeout after this many seconds (max 4h).")
     parser.add_argument("--agent-watch-stall-s", type=float, default=None, help="With --agent-watch: override the generating-phase stall threshold (default 240, env NOCTUS_AGENT_STALL_S).")
     parser.add_argument("--agent-watch-once", action="store_true", help="With --agent-watch: one snapshot, no polling.")
+    parser.add_argument("--skill-vet-scan", metavar="DIR", default=None, help="Static pre-scan of a DOWNLOADED, untrusted skill/agent/framework candidate DIR for vendored-skills §3 red flags + footprint inventory; never executes. No hits is NOT safe. MCP: noctus.dev.skill_vet_scan.")
     return parser
 
 
@@ -3647,6 +3649,16 @@ def main():
         # severity=warning (shadow) — advisory, never blocks commits.
         sys.exit(0)
 
+    elif args.check_vendored_skill_register:
+        from tools.noctus.dev.compliance import check_vendored_skill_register
+        issues = check_vendored_skill_register()
+        if not issues:
+            print(f"  {GREEN}✓ vendored_skill_register clean.{RESET}"); sys.exit(0)
+        print(f"  {RED}✗ {len(issues)} vendored_skill_register issue(s):{RESET}")
+        for i in issues:
+            print(f"    {RED}[{i['severity']}]{RESET} {i['file']} — {i['issue']}")
+        sys.exit(1)
+
     elif args.check_skill_format or args.check_agent_format or args.check_agent_archetype_contract or args.check_agent_names_resolve:
         from tools.noctus.dev.compliance import (
             check_skill_format, check_agent_format, check_agent_archetype_contract,
@@ -5416,6 +5428,12 @@ def main():
         )
         if r.get("report"):
             print(r["report"])
+        print(json.dumps(r, indent=2, default=str))
+        sys.exit(0 if r.get("ok") else 1)
+
+    elif args.skill_vet_scan:
+        from tools.noctus.dev.skill_vet_scan import skill_vet_scan as _skill_vet_scan
+        r = _skill_vet_scan(args.skill_vet_scan)
         print(json.dumps(r, indent=2, default=str))
         sys.exit(0 if r.get("ok") else 1)
 

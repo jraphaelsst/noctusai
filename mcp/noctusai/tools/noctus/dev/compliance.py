@@ -20670,6 +20670,7 @@ def check_all_products() -> tuple[int, list]:
     # authoring discipline on .claude/skills + .claude/agents so new surfaces
     # conform by construction (sibling of check_claude_md_router/check_memory_md_index).
     all_issues.extend(check_skill_format())
+    all_issues.extend(check_vendored_skill_register())
     all_issues.extend(check_skill_listing_budget())
     all_issues.extend(check_agent_format())
     all_issues.extend(check_agent_archetype_contract())
@@ -21494,6 +21495,81 @@ def _parse_frontmatter(text: str) -> dict[str, str] | None:
             if key == key.lstrip():
                 fm[key.strip()] = val.strip()
     return None  # no closing delimiter — malformed
+
+
+_VENDORED_COMMENT_RE = re.compile(r"<!--\s*vendored:\s*(?P<body>.*?)-->", re.S)
+_PINNED_SHA_RE = re.compile(r"@[0-9a-f]{40}\b")
+_REGISTER_REL = "KNOWLEDGE-BASE/CONTEXT/PATTERNS/common/vendored-skills.md"
+
+
+def _vendored_register_rows(register_text: str) -> dict[str, str]:
+    """§6a register rows → {skill name: verdict cell}. A row's first cell names one
+    or more skills in backticks; only rows of the §6a table are read."""
+    rows: dict[str, str] = {}
+    m = re.search(r"^### 6a\b.*?(?=^### |\Z)", register_text, re.S | re.M)
+    if not m:
+        return rows
+    for line in m.group(0).splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 5 or not line.lstrip().startswith("|"):
+            continue
+        for name in re.findall(r"`([a-z0-9][a-z0-9-]*)`", cells[0]):
+            rows[name] = cells[4]
+    return rows
+
+
+def check_vendored_skill_register(paths: list[Path] | None = None, repo_root: Path | None = None) -> list[dict]:
+    """Keeper: a vendored skill carries its provenance — every `.claude/skills/<name>/`
+    whose SKILL.md opens a `<!-- vendored: … -->` comment pins the origin at a 40-hex
+    commit SHA, ships a `LICENSE` (unless the comment names a CC-BY licence, where the
+    comment IS the attribution), ships an `evals.md` with >= 3 scenarios, and has a
+    VENDOR/VENDOR-PARTIAL row in the vendored-skills.md §6a register; and every such
+    register row points at a skill dir that carries the comment.
+    KB § PATTERNS/common/vendored-skills.md §4-§7. Return shape mirrors
+    check_phase_state_consistency: [{"file": rel, "issue": str, "severity": str}]."""
+    root = repo_root or REPO_ROOT
+    if paths is not None:
+        rels = [str(p) for p in paths]
+        if rels and not any(r.startswith(".claude/skills/") or r == _REGISTER_REL for r in rels):
+            return []
+    issues: list[dict] = []
+    reg_path = root / _REGISTER_REL
+    register_rows = _vendored_register_rows(reg_path.read_text(encoding="utf-8")) if reg_path.is_file() else {}
+    skills_dir = root / ".claude" / "skills"
+    vendored_dirs: set[str] = set()
+    for skill_md in sorted(skills_dir.glob("*/SKILL.md")) if skills_dir.is_dir() else []:
+        name = skill_md.parent.name
+        rel = f".claude/skills/{name}/SKILL.md"
+        m = _VENDORED_COMMENT_RE.search(skill_md.read_text(encoding="utf-8"))
+        if not m:
+            continue
+        vendored_dirs.add(name)
+        body = m.group("body")
+        if not _PINNED_SHA_RE.search(body):
+            issues.append({"file": rel, "severity": "high", "issue": (
+                "vendored provenance comment does not pin the origin at a 40-hex commit SHA "
+                "(`<origin>@<sha>`): a branch can change between vetting and copying (vendored-skills.md §2).")})
+        if not re.search(r"CC-BY", body) and not (skill_md.parent / "LICENSE").is_file():
+            issues.append({"file": rel, "severity": "high", "issue": (
+                "vendored skill has no LICENSE file in its dir: MIT/BSD/Apache require the notice to travel "
+                "with the copy (vendored-skills.md §4).")})
+        evals = skill_md.parent / "evals.md"
+        n_scen = len(re.findall(r"^\|\s*\d+\s*\|", evals.read_text(encoding="utf-8"), re.M)) if evals.is_file() else 0
+        if n_scen < 3:
+            issues.append({"file": rel, "severity": "high", "issue": (
+                f"vendored skill has {n_scen} evaluation scenario(s) in evals.md; >= 3 required before "
+                "adoption (vendored-skills.md §5).")})
+        verdict = register_rows.get(name, "")
+        if not verdict.startswith("VENDOR"):
+            issues.append({"file": rel, "severity": "high", "issue": (
+                f"vendored skill `{name}` has no VENDOR/VENDOR-PARTIAL row in the §6a register "
+                f"({_REGISTER_REL}): no row means not vendored (§6).")})
+    for name, verdict in sorted(register_rows.items()):
+        if verdict.startswith("VENDOR") and name not in vendored_dirs:
+            issues.append({"file": _REGISTER_REL, "severity": "high", "issue": (
+                f"§6a register row `{name}` says {verdict.split(' ')[0]} but `.claude/skills/{name}/SKILL.md` "
+                "is missing or carries no `<!-- vendored: … -->` provenance comment (§7 step 5).")})
+    return issues
 
 
 def check_skill_format(repo_root: Path | None = None) -> list[dict]:

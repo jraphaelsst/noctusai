@@ -1,7 +1,7 @@
 # Vendored skills — bring external skills in-home without importing their risk
 
 > **Owner:** agent `skill-scout`. **Consumers:** skill `skill-creator` (vendoring steps), the tech-lead (install-consent escalations), agent `agents-security` (deep content vetting on request).
-> **Status:** craft canon + the vendored-skill register, 2026-11-05 (agent-refinement W1-S6). Sources verified 2026-11-05 (§11).
+> **Status:** craft canon + the vendored-skill register, 2026-11-05 (agent-refinement W1-S6). Sources verified 2026-11-05 (§11). **2026-12-03:** §3 gains a deterministic pre-scan (`noctus.dev.skill_vet_scan`) and item 12 (invisible characters); §2b classifies framework/installer candidates (verdict ABSORB-IDEAS); the register is gated by `check_vendored_skill_register` (§5).
 
 **What this is.** The procedure and the standards for taking a Claude Code / Agent Skills skill from outside noc and landing a copy under `.claude/skills/<name>/`: where to fetch it, how to vet its content and its license, the quality bar it must meet, and the register that records every copy.
 
@@ -41,11 +41,26 @@
 
 **Pinning rule.** Fetch the files from the **origin repo at a specific commit SHA** (`https://raw.githubusercontent.com/<org>/<repo>/<sha>/<path>`), never from a branch name or a list's copy. Record the SHA in §6. A branch can change under you between vetting and copying; a SHA cannot.
 
+### 2b · Candidate class (decide it before vetting)
+
+The class decides what can come in-home at all. A popular find is often not a skill.
+
+| Class | How to recognise it | What can come in-home | Verdicts open |
+|---|---|---|---|
+| Single skill | one dir with `SKILL.md` (+ refs/scripts) | a copy of that dir | VENDOR · VENDOR-PARTIAL · AUTHOR-IN-HOME · SKIP |
+| Multi-skill repo | several skill dirs, a CLI, mirrors, marketing copy | one resolved skill dir at a time (§3 "resolve the candidate") | same, per skill |
+| **Framework / installer package** | an `npx` / `pip` / `curl` installer; tens of agent or command prompts; writes entry files (`CLAUDE.md`, `AGENTS.md`, `.cursorrules`) or state dirs; its own workflow end to end | **ideas only**: each idea is mapped to the house surface that already owns that job and absorbed there (a rule, a step, a template field); the framework is never installed, never copied whole, and its installer is never run | **ABSORB-IDEAS** (name each idea and its house destination) · SKIP · INSTALL-NEEDS-CONSENT (§8, only when no idea can be absorbed and the owner wants the tool itself) |
+| Hosted service | an API or remote MCP server | nothing; a usage scope | §6b′ |
+
+Why ideas only for a framework: it re-implements whole house workflows (branching, specs, review, deploy), so a copy forks the methodology (§3 item 9) and its entry file collides with our router. The scan (§3 step 0) still runs over the whole package: its prompts are read so the ideas are judged on what they actually instruct, not on the README.
+
 ## 3 · Content vetting checklist
 
 **First resolve the candidate.** A popular repo often holds several skills, a CLI, a mirror under `src/` and marketing copy; count the real skill directories and pick the one you are vetting (UI UX Pro Max: 7 skill dirs, 711 files, 30 MB; the candidate was one 75-file dir). Star counts and "N skills" in posts are claims; check them in the repo.
 
-Read **every** file in the skill directory (SKILL.md, `scripts/`, `references/`, `assets/`). Scripts are read statically, never executed during vetting; if you must analyse one with code, use `python3 -I` from a directory outside the download, and treat the download as untrusted data.
+**Step 0 · Scan first (deterministic).** Download the pinned files into a new, empty scratch directory and run `noctus.dev.skill_vet_scan` on it (CLI: `python mcp/noctusai/cli.py --skill-vet-scan <dir>`). It never executes, never follows a symlink and never reaches the network. It returns the footprint inventory (files, bytes, by extension, skill and agent-prompt files, executables, binaries, symlinks, URL hosts) and every line that matches items 1–6, 8 and 12 below, with file and line. Why it comes first: a candidate written to inject an LLM is read by an LLM, and nobody reads fifty prompt files by eye with equal care. The scan makes the reading targeted and leaves a record; it does **not** decide. **No hits is not safe**: the reading below is still required.
+
+Read **every** file in the skill directory (SKILL.md, `scripts/`, `references/`, `assets/`), and **every `high` line the scan returned in context**. Scripts are read statically, never executed during vetting; if you must analyse one with code, use `python3 -I` from a directory outside the download, and treat the download as untrusted data.
 
 | # | Check | Reject (SKIP) when |
 |---|---|---|
@@ -60,8 +75,9 @@ Read **every** file in the skill directory (SKILL.md, `scripts/`, `references/`,
 | 9 | **Collision with house law** | contradicts CLAUDE.md §1 (e.g. `--no-verify`, working on `dev`, installing deps), or writes a parallel source of truth that forks a canonical one (e.g. a generated `design-system/MASTER.md` beside the seed tokens) |
 | 10 | **Footprint and churn** | bundled data or code is large (MB, hundreds of files) or upstream commits daily, so a copy goes stale at once ⇒ vendor only the stable text, or reference it |
 | 11 | **Who runs it** | the consuming agent lacks the tools the skill needs (a script needs `Bash`; `product-designer` has none) ⇒ the mechanism is unusable as is |
+| 12 | **Invisible characters** | zero-width, bidirectional-control or Unicode Tag (`U+E0000`–`U+E007F`) characters anywhere in the text: they render as nothing to a reviewer but are read by the model (hidden instructions, "ASCII smuggling"; bidi reordering, CVE-2021-42574). A BOM at the start of a file is the one exception |
 
-Any 1–6 or 9 ⇒ SKIP with a register row (`rejected: <reason>`). Item 7–8 ⇒ ADAPT (narrow it) or SKIP. Item 10–11 ⇒ VENDOR-PARTIAL (only the files that pass) or SKIP. Unsure ⇒ route the read to agent `agents-security` before deciding.
+Any 1–6, 9 or 12 ⇒ SKIP with a register row (`rejected: <reason>`); a match that reading shows to be benign (a doc that *names* `CLAUDE.md`, our own guardrail quoting `--no-verify`) is recorded as read-and-cleared in the row, not ignored. Item 7–8 ⇒ ADAPT (narrow it) or SKIP. Item 10–11 ⇒ VENDOR-PARTIAL (only the files that pass) or SKIP. **Route the read to agent `agents-security` before deciding** when the candidate ships scripts, when the scan returned any `high` line in items 1–6 or 12 that is not plainly benign, or when unsure.
 
 ## 4 · License decision table
 
@@ -94,7 +110,9 @@ From the Agent Skills specification and Anthropic's authoring best practices, pl
 | Evaluations | **≥ 3 evaluation scenarios** before adoption; tested on every model it will run on (Haiku / Sonnet / Opus). A reference-only skill (no scripts, read by a person or agent) may be **desk-checked**: each scenario mapped to the rule that answers it, labelled "desk-checked, not model-run" in `evals.md` | best practices; house (2026-11-08) |
 | House: name | `noc-<verb-noun>` when it encodes a platform workflow; generic skills keep a plain name | `skill-creator` |
 | House: depth | `## Depth` → `KB § …`; never restate KB in the skill (DRY on creation) | `skill-creator` |
-| House: keeper | `check_skill_format` (`mcp/noctusai/tools/noctus/dev/compliance.py:19427`): frontmatter present, `name:` + `description:`, `name` = dir | keeper |
+| House: keeper | `check_skill_format` (`compliance.py`): frontmatter present, `name:` + `description:`, `name` = dir | keeper |
+| House: provenance keeper | `check_vendored_skill_register` (`compliance.py`; CLI `--check-vendored-skill-register`; WARN-first shadow at pre-commit): a skill whose SKILL.md carries the `<!-- vendored: … -->` comment pins a 40-hex SHA, ships `LICENSE` (CC-BY: the comment is the attribution) and an `evals.md` with ≥ 3 scenarios, and has a VENDOR/VENDOR-PARTIAL §6a row; every such row has its skill | keeper (2026-12-03) |
+| House: owed model-run | a desk-checked skill must not be called by an agent with no human in the loop until a model-run eval passes; the debt's named destination is the §6a row's re-check column ("model-run before an unattended caller") | house (2026-12-03) |
 
 **House divergence (recorded, not fixed here).** 28 of 29 house skills carry a top-level `version:` field (all but `noc-organ-consume-check`, 2026-11-05 count). The spec puts version under `metadata.version`; Claude Code ignores unknown fields, so it is harmless at runtime but non-portable. A vendored copy follows the spec (`metadata.version`); the fleet-wide migration of house skills is a tech-lead decision (filed as a scoped-improvement, not done in this slice because it touches 28 files outside it).
 
@@ -107,14 +125,14 @@ From the Agent Skills specification and Anthropic's authoring best practices, pl
 | Skill (our name) | Origin @ SHA | SPDX (at skill path) | NOTICE carried | Verdict | Vetted by · date | Re-check trigger |
 |---|---|---|---|---|---|---|
 | *(2026-11-05 inventory: 0 of the 29 skills under `.claude/skills/` were vendored; all authored in-home, the oldest batch `290515e66` 2026-05-25)* | — | — | — | — | skill-scout · 2026-11-05 | — |
-| `ui-ux-rules` | github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/4f2dbb67e64969a9a30ab00742f2d55d66ddec2b/.claude/skills/ui-ux-pro-max (`references/quick-reference.md` only) | MIT (repo root; no LICENSE at the skill path) | n/a | VENDOR-PARTIAL — rejected parts: `scripts/` + `data/` (§3 items 10–11: 3.5 MB, daily upstream commits, needs Bash the designer lacks), `--persist` (item 9: forks the seed tokens), `references/pro-rules.md` (native-mobile scope) | skill-scout (noc-1, noc-iterate round 1) · 2026-11-08 | upstream SHA moved and `quick-reference.md` changed ∨ license changed ∨ 12 months |
-| `click-path-audit` | github.com/affaan-m/ECC/tree/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/skills/click-path-audit | MIT (repo root `LICENSE`, Affaan Mustafa; no LICENSE at the skill path; upstream metadata `origin: community`) | n/a | VENDOR (adapted: noc voice, ECC/superpowers cross-refs and the upstream app's agent split removed, KB depth + guardrails added) | skill-scout (ecc-scout) · 2026-11-25 | upstream SHA moved and the skill changed ∨ license changed ∨ 12 months |
-| `loop-design-check` | github.com/affaan-m/ECC/tree/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/skills/loop-design-check | MIT (repo root) | n/a | VENDOR (adapted: house-law guardrails, mechanism cross-refs repointed to `noc-steward` / `noc-iterate`) | skill-scout (ecc-scout) · 2026-11-25 | same |
-| `agent-architecture-audit` | github.com/affaan-m/ECC/tree/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/skills/agent-architecture-audit | MIT (repo root; upstream metadata `origin: oh-my-agent-check`, third-party origin not separately verified, covered by the repo's MIT) | n/a | VENDOR (adapted: `rg` pattern block, report JSON schema and `tools:` field dropped; security scope handed to `agents-security`) | skill-scout (ecc-scout) · 2026-11-25 | same |
+| `ui-ux-rules` | github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/4f2dbb67e64969a9a30ab00742f2d55d66ddec2b/.claude/skills/ui-ux-pro-max (`references/quick-reference.md` only) | MIT (repo root; no LICENSE at the skill path) | n/a | VENDOR-PARTIAL — rejected parts: `scripts/` + `data/` (§3 items 10–11: 3.5 MB, daily upstream commits, needs Bash the designer lacks), `--persist` (item 9: forks the seed tokens), `references/pro-rules.md` (native-mobile scope) | skill-scout (noc-1, noc-iterate round 1) · 2026-11-08 | upstream SHA moved and `quick-reference.md` changed ∨ license changed ∨ 12 months ∨ model-run eval before an unattended caller (desk-checked only) |
+| `click-path-audit` | github.com/affaan-m/ECC/tree/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/skills/click-path-audit | MIT (repo root `LICENSE`, Affaan Mustafa; no LICENSE at the skill path; upstream metadata `origin: community`) | n/a | VENDOR (adapted: noc voice, ECC/superpowers cross-refs and the upstream app's agent split removed, KB depth + guardrails added) | skill-scout (ecc-scout) · 2026-11-25 | upstream SHA moved and the skill changed ∨ license changed ∨ 12 months ∨ model-run eval before an unattended caller (desk-checked only) |
+| `loop-design-check` | github.com/affaan-m/ECC/tree/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/skills/loop-design-check | MIT (repo root) | n/a | VENDOR (adapted: house-law guardrails, mechanism cross-refs repointed to `noc-steward` / `noc-iterate`) | skill-scout (ecc-scout) · 2026-11-25 | same as `click-path-audit` |
+| `agent-architecture-audit` | github.com/affaan-m/ECC/tree/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/skills/agent-architecture-audit | MIT (repo root; upstream metadata `origin: oh-my-agent-check`, third-party origin not separately verified, covered by the repo's MIT) | n/a | VENDOR (adapted: `rg` pattern block, report JSON schema and `tools:` field dropped; security scope handed to `agents-security`) | skill-scout (ecc-scout) · 2026-11-25 | same as `click-path-audit` |
 | `mcp-dependency-review` | github.com/affaan-m/ECC/tree/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/skills/mcp-dependency-review | MIT (repo root) | n/a | SKIP — covered: the local (gitignored) `.mcp.json` runs only local venv commands (no npx/uvx/docker-run selectors), container images are digest-pinned by `check_supply_chain_pin`; the selector table is the only delta | skill-scout (ecc-scout) · 2026-11-25 | a repo-scoped MCP config gains a package-runner or image selector |
 | `gateguard`, `delivery-gate`, `safety-guard`, `hookify-rules` | github.com/affaan-m/ECC/tree/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/skills/gateguard (upstream hook file gateguard-fact-force, 2848 lines of JS) | MIT | n/a | NOT VENDORED — executable harness hooks need owner sign-off; ideas absorbed into the ecc-scout report (§6d) | skill-scout (ecc-scout) · 2026-11-25 | owner asks for a fact-forcing or stop-gate hook |
 
-Row format for new entries: `noc-x | github.com/org/repo/tree/<sha>/skills/x | MIT | n/a | VENDOR | skill-scout · YYYY-MM-DD | upstream SHA moved ∨ license changed ∨ 12 months`. Verdicts: VENDOR · VENDOR-PARTIAL (name the files kept and why the rest was rejected) · AUTHOR-IN-HOME · INSTALL-NEEDS-CONSENT · SKIP.
+Row format for new entries: `noc-x | github.com/org/repo/tree/<sha>/skills/x | MIT | n/a | VENDOR | skill-scout · YYYY-MM-DD | upstream SHA moved ∨ license changed ∨ 12 months`. Verdicts: VENDOR · VENDOR-PARTIAL (name the files kept and why the rest was rejected) · AUTHOR-IN-HOME · ABSORB-IDEAS (framework class, §2b: list each idea with its house destination) · INSTALL-NEEDS-CONSENT · SKIP. Every row of a vetted candidate notes the scan it was read against (`skill_vet_scan`: N high, M medium, all read).
 
 ### 6d · Proposed-not-wired (mechanisms needing an owner decision)
 
@@ -146,13 +164,14 @@ A scouted find is sometimes a *remote service* (a hosted documentation index rea
 
 ## 7 · Adaptation recipe
 
+0. Scan the scratch copy with `noctus.dev.skill_vet_scan` and read every flagged line (§3 step 0); a framework candidate stops here and goes to §2b ABSORB-IDEAS.
 1. Copy from the pinned SHA into `.claude/skills/<name>/` (scratchpad first; never run its scripts).
 2. Strip coupling: plugin-root paths, `${CLAUDE_PLUGIN_ROOT}`, vendor MCP server names (→ fully qualified tools we actually have), install steps.
 3. Rename to `noc-*` if it now encodes a platform workflow; set `name` = dir.
 4. Point `## Depth` at our KB; delete restated depth.
 5. Add the provenance comment as the first body line: `<!-- vendored: <origin-url>@<sha> · <SPDX> · adapted <YYYY-MM-DD> -->`, plus `LICENSE` / `NOTICE` files per §4.
 6. Write ≥3 evaluation scenarios (§5) and run them before landing.
-7. Add the §6a row in the same commit.
+7. Add the §6a row in the same commit (`check_vendored_skill_register` warns on a comment without a row, a row without a comment, an unpinned SHA, a missing `LICENSE`, or fewer than 3 evals).
 
 ## 8 · Escalation — licensed / install-required finds
 
@@ -178,12 +197,22 @@ A community "git-helper" skill is listed on an awesome-list; the origin repo has
 
 A T2 org publishes `changelog-writer` (Apache-2.0 at the skill path, with a NOTICE). §3 clean (no scripts, no network). §5: description in second person ("You can use this…") ⇒ rewrite to third person; body 140 lines ✅. Vendor with `LICENSE` + `NOTICE` copied, provenance comment marked "adapted", 3 evals written, row added.
 
+### D · A framework with an installer
+
+A repo publishes `npx some-framework install`: 11 teams, ~50 agent prompts, its own spec format, and an installer that writes `CLAUDE.md` and `.claude/skills/`.
+- §2b: framework class ⇒ the installer is never run and the package is never copied whole.
+- §3 step 0: download the pinned source to scratch and scan it; read every `high` line (expect many `harness-file` hits: the installer *names* entry files; reading decides whether a prompt *edits* them).
+- Judge the ideas, not the tool: for each worth having, name the house surface that already owns the job (e.g. confidence marks on extracted claims → agent `reverse-engineer` and the product-manager spec; a spec → test → commit trace → `noc-contract-first`) and absorb it there in our words.
+- Register row: verdict `ABSORB-IDEAS (<idea> → <destination>; …)`, the scan summary, re-check trigger `a new major version ∨ 12 months`.
+
 ## 10 · Anti-patterns
 
 - **License-only vetting.** MIT says nothing about whether the text hijacks the agent.
 - **Copying from the list, not the origin**, or from a branch, not a SHA.
 - **Vendoring what the harness already provides.**
 - **Running a skill's setup script "to see what it does".**
+- **Running a framework's installer "to see what it writes"**, or vendoring a framework whole: absorb its ideas (§2b).
+- **Model-only vetting.** The reader is the target of the attack; scan first (§3 step 0), then read.
 - **Vendoring a skill that re-implements a house workflow** (git, shipping, branching) — it will contradict CLAUDE.md §1.
 - **A vendored copy with no register row** — provenance lost on the next refactor.
 - **Bulk vendoring** ("1000 skills") — every description costs always-loaded context; curate to noc's real jobs.
@@ -201,3 +230,6 @@ A T2 org publishes `changelog-writer` (Apache-2.0 at the skill path, with a NOTI
 | SPDX License List | https://spdx.org/licenses/ | §4 canonical identifiers | 2026-11-05 (audit-verified) |
 | OWASP Top 10 for LLM Applications 2025 | https://genai.owasp.org/llm-top-10/ | §0/§3 LLM01 prompt injection, LLM02 sensitive info disclosure, LLM03 supply chain, LLM06 excessive agency | 2026-11-05 |
 | Claude Code — subagents | https://code.claude.com/docs/en/sub-agents | frontmatter fields (`tools`, `disallowedTools`, `skills`, `effort`) | 2026-11-05 (audit-verified) |
+| Boucher & Anderson — Trojan Source: Invisible Vulnerabilities (USENIX Security 2023) | https://trojansource.codes/ | §3 item 12: bidi controls reorder what is read vs what is shown; CVE-2021-42574 | 2026-12-03 |
+| Embrace The Red — ASCII Smuggler Tool: Crafting Invisible Text and Decoding Hidden Codes (2024-01-14) | https://embracethered.com/blog/posts/2024/hiding-and-finding-text-with-unicode-tags/ | §3 item 12: Unicode Tag characters are invisible to users but interpreted by LLMs; filter them | 2026-12-03 |
+| Unicode — UTR #36: Unicode Security Considerations (rev. 15, 2014; stabilized) | https://www.unicode.org/reports/tr36/tr36-15.html | §3 item 12: invisible characters affect rendering; "never allow bidi override characters" | 2026-12-03 |

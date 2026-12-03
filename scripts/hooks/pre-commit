@@ -377,6 +377,18 @@ if have_py; then
     fi
 fi
 
+# ─── 4a-bis. Vendored-skill register (WARN-first SHADOW, when skills or the register staged) ─
+# A vendored skill (SKILL.md opens `<!-- vendored: … -->`) pins its origin SHA,
+# ships LICENSE + evals.md (>=3) and has a §6a register row; every VENDOR row
+# has its skill. Promote to blocking only after the shadow record
+# (gate_alignment walls). KB § PATTERNS/common/vendored-skills.md §4-§7.
+if have_py; then
+    STAGED_VENDORED=$(git diff --cached --name-only --diff-filter=ACMR 2>/dev/null | grep -E '^(\.claude/skills/|KNOWLEDGE-BASE/CONTEXT/PATTERNS/common/vendored-skills\.md$)' || true)
+    if [[ -n "$STAGED_VENDORED" ]]; then
+        "$PY" "$CLI" --check-vendored-skill-register || echo "[pre-commit] WARNING (shadow): vendored_skill_register — see the fix it names." >&2
+    fi
+fi
+
 # ─── 4b. Containerization propagation drift (blocking, when seed staged) ─
 # The seed at products/seed/ is canonical; per-product Dockerfiles +
 # composes + overrides are GENERATED. If the canonical seed is staged
