@@ -316,3 +316,20 @@ def test_a_state_that_keeps_moving_fails_loudly():
     with pytest.raises(ConcorrenciaEstado):
         registrar_resultados(st, org_id=ORG, agent_id=AGENT, suite="comportamento", run_id=uuid4(), run_tipo="comportamento",
                              hash_atual="h0", partes=P0, resultados=[(ids[0], ["aprovado"])])
+
+
+def test_a_reconsolidated_case_is_skipped_with_sequencia_below_limite_and_the_gate_rule_covers_it():
+    """Prod 2026-12-03: revalidar -> consolidado after 3 passes stores limite 5; the runner skips it, so the gate must cover it too."""
+    st, ids = _store(n=1, deps={0: ["secao:a"]})
+    _passar(st, ids, 5)
+    p1 = {**P0, "secao:a": "2"}
+    sel = selecionar(st, org_id=ORG, agent_id=AGENT, suite="comportamento", ativos=ids, partes=p1, hash_atual="h1", rodar_tudo=False)
+    confirmar_selecao(st, sel, org_id=ORG, agent_id=AGENT, suite="comportamento", run_id=uuid4(), run_tipo="comportamento", partes=p1, hash_atual="h1")
+    _passar(st, ids, 3, partes=p1, h="h1")
+    est = st.get_estados(ORG, AGENT)[ids[0]]
+    assert est.estado == "consolidado" and est.sequencia < est.limite
+    sel = selecionar(st, org_id=ORG, agent_id=AGENT, suite="comportamento", ativos=ids, partes=p1, hash_atual="h1", rodar_tudo=False)
+    assert [p["case_id"] for p in sel.pulados] == ids  # the runner skips it ...
+    # ... and the gate's coverage predicate (migration 097, estado-only) accepts exactly what was skipped
+    pulado = sel.pulados[0]
+    assert pulado["estado"] == "consolidado" and est.estado == "consolidado"

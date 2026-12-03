@@ -46,3 +46,11 @@ def test_proposal_never_overwrites_a_human_decision():
 def test_runs_carry_the_per_part_hashes_for_both_suites():
     assert SQL.count("ADD COLUMN IF NOT EXISTS partes JSONB NULL") == 2
     assert "ALTER TABLE agents.eval_mecanismo_runs" in SQL and "ALTER TABLE agents.eval_runs" in SQL
+
+
+def test_coverage_rule_matches_the_runner_skip_rule_estado_only():
+    """The gate must cover exactly what the runner skips: `consolidado` (reconsolidation stores sequencia < limite by design)."""
+    sql = migration_sql(Path(__file__).resolve().parents[1], "eval_cobertura_consolidado_paridade")
+    corpo = sql[sql.index("FUNCTION agents.eval_run_cobre_casos"):]
+    assert "p.estado = 'consolidado' AND s.estado = 'consolidado'" in corpo
+    assert "sequencia >=" not in corpo.split("REVOKE")[0]
