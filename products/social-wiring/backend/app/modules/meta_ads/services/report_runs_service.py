@@ -33,7 +33,8 @@ _SCHEMA = "social_wiring"
 _TABLE = "ads_report_runs"
 #: The intent of a run's creation event (``data.intent``); the primitive's event type is ``created``.
 RUN_RECORDED_INTENT = "ads_report_run_recorded"
-SCOPE_KINDS = ("property", "campaign")
+#: ``account`` = the whole ad account (migration 386); its ``scope_key`` is ``ACCOUNT_SCOPE_KEY``.
+SCOPE_KINDS = ("property", "campaign", "account")
 ACTOR_KINDS = ("user", "integration", "system")
 #: Runs one list call returns at most.
 MAX_LIST = 200
