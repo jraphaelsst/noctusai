@@ -112,6 +112,7 @@
     "366_cs_criacao_cotas.sql": "ed08912aca3a34e9173a0531d180d0982e52d14e2f6cf79f9a1d73635b3fdf7d",
     "367_cs_chat_proposta_publicacoes.sql": "9c27b96b2de5a79fb40b758f722258e5413fce8dcfe67dbaea6f0ca82209640e",
     "369_cs_post_criacao_transicionar.sql": "c6a82d35b8124195dbf6c7f6ef868f06f9fa6d685b0a7ad15d044e76995767aa",
-    "370_cs_chat_hardening.sql": "a4d137b262c34e9bd40eb3e681ce82dd30cc18d85614e6d0793988aa25832fc1"
+    "370_cs_chat_hardening.sql": "a4d137b262c34e9bd40eb3e681ce82dd30cc18d85614e6d0793988aa25832fc1",
+    "385_cs_criacao_jobs_fx_null_safe.sql": "e26303f141e97fd8154142a8c066aaddcdc6b43ef88e69d723ed3a6efb876c18"
   }
 }
