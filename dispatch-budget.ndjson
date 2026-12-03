@@ -486,3 +486,4 @@
 {"ts": "2026-12-03T14:00:15.655647+00:00", "slug": "agents-publish-refusal-panel", "agent": "frontend-engineer", "duration_minutes": 0.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
 {"ts": "2026-12-03T14:01:34.677430+00:00", "slug": "agents-mecanismo-run-stuck", "agent": "backend-engineer", "duration_minutes": 0.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
 {"ts": "2026-12-03T14:41:27.466733+00:00", "slug": "agents-mecanismo-budget-config", "agent": "backend-engineer", "duration_minutes": 0.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
+{"ts": "2026-12-03T16:42:09.898476+00:00", "slug": "reversa-ideas-absorb", "agent": "product-engineer", "duration_minutes": 4.4, "estimated_tokens": 236241, "outcome": "landed", "notes": "4 doc items in one commit 9092a38b9; reused C/I/U over circles (symbology); pending scoped + enqueue via Recovery steward"}
