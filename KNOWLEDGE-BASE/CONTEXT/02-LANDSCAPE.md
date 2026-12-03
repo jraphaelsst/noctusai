@@ -56,13 +56,13 @@ Architecture, stack, tenant isolation, and shared packages: see `03-SEED-ARCHITE
 | Igig | 23 | 26 | 33 | 27 | 44 | 978 |
 | P Studio | 8 | 10 | 12 | 1 | 20 | 331 |
 | Academia De Reciclagem | 10 | 0 | 28 | 10 | 25 | 191 |
-| Agents | 37 | 1 | 86 | 55 | 274 | 3,726 |
+| Agents | 37 | 1 | 86 | 55 | 274 | 3,727 |
 | Community | 23 | 29 | 49 | 30 | 58 | 657 |
 | Store | 4 | 5 | 12 | 1 | 13 | 117 |
 | Commerce | 3 | 0 | 40 | 7 | 8 | 64 |
 | Nosnolimiar | 2 | 1 | 15 | 0 | 9 | 50 |
 | Assistant | 3 | 7 | 18 | 0 | 19 | 186 |
-| **Total** | **373** | **459** | **944** | **561** | **1776** | **25,313** |
+| **Total** | **373** | **459** | **944** | **561** | **1776** | **25,314** |
 <!-- kb-counts:end:inventory -->
 
 ## Database
