@@ -261,6 +261,7 @@ def test_report_is_the_seed_engine_output_over_the_same_rows():
     assert body["coverage"] == {
         "status": "complete", "history_since": "2026-10-01", "window_missing": [], "window_missing_days": 0,
         "days_loaded_now": 0, "breakdowns_missing": [], "live_source": True,
+        "lifetime": {"status": "not_loaded", "ads_total": 2, "ads_missing": 2},
     }
 
 

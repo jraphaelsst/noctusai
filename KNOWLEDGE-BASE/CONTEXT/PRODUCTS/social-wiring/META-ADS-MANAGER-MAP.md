@@ -120,6 +120,13 @@ inside the tab, **read-only**, returning exactly what the UI shows. That is the 
   Check `adset.ads{name}` before attributing ad set numbers to a property.
 - **Breakdowns over `date_preset=maximum` are lifetime.** For a recent window, pull them again with
   `time_range` (stored as `<bd>@<since>`).
+- **The API budget is the ad-account score, not a per-hour count** (2026-12-03). Code 17 / subcode
+  2446079 "User request limit reached" = Marketing API "Ad Account Level API-Level Limits": read = 1
+  point, write = 3, decay 300 s; development tier max score 60 → the account is blocked 300 s (Full:
+  9000 → 60 s). It is shared by everything on the account (the app's sync, the MCP tool, Ads
+  Manager integrations of ours). The seed paces Ads API calls on the `meta_ads` bucket below it and
+  reports the block as `MetaRetryLater` with the documented wait. Multi-property views read the
+  stored data (`source="app"`); live calls are spot checks.
 
 ---
 

@@ -1051,6 +1051,7 @@ class MetaOAuthAdapter:
             processing_duration_ms=processing_ms,
         )
 
+    @_meta_api.ads_api_call
     def list_ad_campaigns(self, ad_account_id: str) -> list[AdCampaign]:
         """List ad campaigns under an ad account (reads — `ads_read`).
 
@@ -1073,6 +1074,7 @@ class MetaOAuthAdapter:
         )
         return [campaign_from_body(r) for r in rows if r.get("id")]
 
+    @_meta_api.ads_api_call
     def ad_insights(
         self,
         object_id: str,
@@ -1116,6 +1118,7 @@ class MetaOAuthAdapter:
     # ─── Ads-read surface, W1 completion (additive — `list_ad_campaigns`
     #    / `ad_insights` above unchanged) ────────────────────────────
 
+    @_meta_api.ads_api_call
     def list_ad_accounts(self) -> list[AdAccount]:
         """List the ad accounts the authenticated identity can access
         (`me/adaccounts`) — the missing discovery path for
@@ -1137,6 +1140,7 @@ class MetaOAuthAdapter:
         )
         return [ad_account_from_body(r) for r in rows if r.get("id")]
 
+    @_meta_api.ads_api_call
     def list_ad_sets(
         self, ad_account_id: str, campaign_id: str | None = None
     ) -> list[AdSet]:
@@ -1175,6 +1179,7 @@ class MetaOAuthAdapter:
         )
         return [ad_set_from_body(r) for r in rows if r.get("id")]
 
+    @_meta_api.ads_api_call
     def list_ads(
         self, ad_account_id: str, adset_id: str | None = None
     ) -> list[Ad]:
@@ -1210,6 +1215,7 @@ class MetaOAuthAdapter:
         )
         return [ad_from_body(r) for r in rows if r.get("id")]
 
+    @_meta_api.ads_api_call
     def ad_insights_series(
         self,
         object_id: str,
@@ -1303,6 +1309,7 @@ class MetaOAuthAdapter:
             ],
         )
 
+    @_meta_api.ads_api_call
     def ad_account_insights(
         self,
         ad_account_id: str,
@@ -1342,7 +1349,7 @@ class MetaOAuthAdapter:
           ad sets whose setting differs (or changed). `ActionValue.value`
           stays the ad set's OWN setting (what Ads Manager shows).
 
-        Throttle: the transport paces on the `meta` bucket and backs off on
+        Throttle: the transport paces on the `meta_ads` bucket (the ad-account score) and backs off on
         Graph throttle codes (4/17/32/613, 80000 ads-insights BUC) honouring
         the regain-access header. Quota on the `development_access` tier =
         600 + 400 x active ads per account per hour.
@@ -1404,6 +1411,7 @@ class MetaOAuthAdapter:
             if isinstance(r, dict)
         ]
 
+    @_meta_api.ads_api_call
     def list_activities(
         self, ad_account_id: str, since: int, until: int
     ) -> list[AdActivity]:
@@ -1621,6 +1629,7 @@ class MetaOAuthAdapter:
     #     unchanged; mutations use the App-Review-gated
     #     ``ads_management`` scope, distinct from ``ads_read``) ───────
 
+    @_meta_api.ads_api_call
     def create_ad_campaign(
         self, ad_account_id: str, spec: CampaignSpec
     ) -> AdCampaign:
@@ -1668,6 +1677,7 @@ class MetaOAuthAdapter:
             status=spec.status,
         )
 
+    @_meta_api.ads_api_call
     def create_ad_set(
         self, ad_account_id: str, spec: AdSetSpec
     ) -> AdSet:
@@ -1715,6 +1725,7 @@ class MetaOAuthAdapter:
             targeting=dict(spec.targeting),
         )
 
+    @_meta_api.ads_api_call
     def create_ad_creative(
         self, ad_account_id: str, spec: AdCreativeSpec
     ) -> AdCreative:
@@ -1753,6 +1764,7 @@ class MetaOAuthAdapter:
             object_story_spec=dict(spec.object_story_spec),
         )
 
+    @_meta_api.ads_api_call
     def create_ad(self, ad_account_id: str, spec: AdSpec) -> Ad:
         """Create an ad under an ad account (graph leaf — binds an
         `adset_id` to a `creative_id`).
@@ -1790,6 +1802,7 @@ class MetaOAuthAdapter:
             creative_id=spec.creative_id,
         )
 
+    @_meta_api.ads_api_call
     def update_campaign_status(
         self, campaign_id: str, status: str
     ) -> AdCampaign:
@@ -1818,6 +1831,7 @@ class MetaOAuthAdapter:
             body = {**body, "id": campaign_id}
         return campaign_from_body(body)
 
+    @_meta_api.ads_api_call
     def update_ad_set_budget(
         self, ad_set_id: str, daily_budget: int
     ) -> AdSet:

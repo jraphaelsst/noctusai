@@ -308,6 +308,8 @@ class PropertyReportService:
                 "days_loaded_now": loaded_now,
                 "breakdowns_missing": sorted(set(BREAKDOWNS) - set(breakdowns)),
                 "live_source": live is not None,
+                # lifetime aggregate + daily history of EVERY coded ad, backfilled once (ads_lifetime_loads)
+                "lifetime": self._lifetime_coverage(org_id, ad_ids),
             },
         }
 
@@ -321,6 +323,20 @@ class PropertyReportService:
             ),
             label="ads_history_loads",
         )
+
+    def _lifetime_coverage(self, org_id: UUID, ad_ids: list[str]) -> dict[str, Any]:
+        """``complete`` when the lifetime backfill ledger covers every ad of the property (an ad Meta
+        had no row for counts: that is a recorded fact), ``partial`` / ``not_loaded`` otherwise -- the
+        report is then a floor and says so."""
+        loaded: set[str] = set()
+        for r in self._paged(
+            lambda: self._sw.table("ads_lifetime_loads").select("id,object_ids").eq("org_id", str(org_id)),
+            label="ads_lifetime_loads",
+        ):
+            loaded.update(r.get("object_ids") or [])
+        missing = [a for a in ad_ids if a not in loaded]
+        status = "complete" if not missing else "not_loaded" if len(missing) == len(ad_ids) else "partial"
+        return {"status": status, "ads_total": len(ad_ids), "ads_missing": len(missing)}
 
     def _ensure_window(self, org_id: UUID, ad_ids: list[str], window: DayRange,
                        live: PropertyLiveSource | None) -> int:
