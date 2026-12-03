@@ -48,6 +48,7 @@
 | `⭐` | recommended / preferred |
 | `⚠️` | warning / caution |
 | `🟢` `🟡` `🔴` | severity (green/yellow/red) |
+| `🟢` `🟡` `🔴` on a spec claim / `Confidence:` line | confidence: confirmed / inferred / gap (`KB § PATTERNS/common/reverse-engineering-craft.md` §3a) |
 
 ### Code & pipeline
 | Symbol | Meaning | Example |

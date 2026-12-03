@@ -55,18 +55,18 @@ A study is worth running when the owner is deciding whether and what to build, a
 
 ### 3a · The same marks on a spec (product-manager specs, rebuilds of absorbed products)
 
-The C/I/U scale is not only for studies of someone else's app. A product-manager spec, and the spec for rebuilding a product we absorbed, marks every claim the same way. One vocabulary, read the same by the tech-lead, the engineer and the owner:
+The C/I/U scale is not only for studies of someone else's app. A product-manager spec, and the spec for rebuilding a product we absorbed, marks every claim on the same scale, written as colour circles (owner decision, 2026-12-03): 🟢 = C, 🟡 = I, 🔴 = U. One vocabulary, read the same by the tech-lead, the engineer and the owner:
 
 | Mark | Meaning on a spec | Evidence it needs |
 |---|---|---|
-| **C** confirmed | a fact about the code, the data or the owner's intent | `file:line`, a query result, or "owner said, <date>" |
-| **I** inferred | a reasonable reading nobody has confirmed | the reasoning in one clause; it becomes a question for the owner |
-| **U** gap | nobody knows yet | none: it is written as an open question, never as a value |
+| 🟢 confirmed (C) | a fact about the code, the data or the owner's intent | `file:line`, a query result, or "owner said, <date>" |
+| 🟡 inferred (I) | a reasonable reading nobody has confirmed | the reasoning in one clause; it becomes a question for the owner |
+| 🔴 gap (U) | nobody knows yet | none: it is written as an open question, never as a value |
 
-- **Count line at the top:** `Confidence: C 14 · I 5 · U 3 (claims)`, recomputed when the spec changes. A spec with any **U** on an acceptance criterion is not ready for dispatch.
-- **No evidence means a gap, not a guess.** A claim you cannot point at is written as **U** and sent to the owner; you never fill it with a plausible value. A plausible value reads as **C** to the next agent and ships.
-- **Only C feeds a contract.** Same rule as a study: I claims are interview questions, U claims are owner questions.
-- **Letters, not colour glyphs.** The colour circles are reserved for severity in `KB § PATTERNS/common/doc-symbology.md`; reusing them for confidence would give one glyph two meanings.
+- **Count line at the top:** `Confidence: 🟢 14 · 🟡 5 · 🔴 3 (claims)`, recomputed when the spec changes. A spec with any 🔴 on an acceptance criterion is not ready for dispatch.
+- **No evidence means a gap, not a guess.** A claim you cannot point at is written as 🔴 and sent to the owner; you never fill it with a plausible value. A plausible value reads as 🟢 to the next agent and ships.
+- **Only 🟢 feeds a contract.** Same rule as a study: 🟡 claims are interview questions, 🔴 claims are owner questions.
+- **Circles on a spec, letters in a study's machine fields.** On a spec claim or its `Confidence:` line the circles mean confidence; everywhere else they keep their severity meaning (`KB § PATTERNS/common/doc-symbology.md`). Study artefacts keep the letters where a parser reads them (`x-evidence: C|I|U`).
 
 Idea absorbed from sandeco/reversa @ `0d4e01d` (MIT), re-expressed on the existing scale (`KB § PATTERNS/common/vendored-skills.md` §6a).
 

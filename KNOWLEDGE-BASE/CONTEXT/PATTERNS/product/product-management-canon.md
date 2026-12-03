@@ -48,6 +48,20 @@ Written to the scratchpad or `projects/<slug>/spec/` as one file per feature. Se
 
 "It feels fast" is not acceptance; "P95 below 200 ms on the `/me` endpoint" is (charter :64, :75). Use Given/When/Then or a measurable threshold. Every criterion must be testable by a named layer (unit, contract, e2e, measured), and **each has at least one test asserting it**, with the criterion id as the traceability link (the `test-engineer` rule, from `dev_team` `qa_engineer.md`:11; `compliance-reviewer` checks it pre-merge). A criterion nobody can test is rewritten or marked "judged by the owner at review".
 
+**Wording audit, before the spec leaves you.** Re-read every requirement and criterion once, as the engineer who will test it, and fix what you find before the hand-off to `noc-contract-first`:
+
+| Smell | Example | Fix |
+|---|---|---|
+| Vague adjective or adverb | "fast", "easy", "adequate", "user-friendly", "robust" | a number with a unit, or "judged by the owner at review" |
+| Open quantity | "some", "several", "etc.", "and so on" | the full list, or the rule that generates it |
+| Unbounded time | "eventually", "as soon as possible", "in real time" | a deadline or a latency budget (`noc-fast-responses`) |
+| Hidden actor | "it is notified", "the data is updated" | who does it, and to whom |
+| Two criteria in one | "creates and sends the invoice" | split, one id each |
+| Contradiction | criterion 3 allows what criterion 7 forbids | ask the owner which one wins |
+| Untestable negative | "never fails", "always works" | the failure the user would see, and what must happen instead |
+
+A criterion that still cannot become a test after the audit is a 🔴 gap (`KB § PATTERNS/common/reverse-engineering-craft.md` §3a), not a criterion. Step idea absorbed from sandeco/reversa @ `0d4e01d` (MIT), re-expressed in house terms (`KB § PATTERNS/common/vendored-skills.md` §6a).
+
 ## 5 · The success metric (the target side)
 
 "What observable signal proves it works in production" (charter :12, :22). Name: the metric, its definition, the baseline, the target and the date it is read. The data side (the rows, events and enums that make the metric computable, one derivation per metric) is `measurement-by-design.md` §2 and goes in the contract's "Records / Metrics" section (the architect and tech-lead). After ship, `product-analyst` reads it and judges met, not met or inconclusive. A feature whose spec names no target is asked "so how will we know it works?" before it is built.
@@ -64,6 +78,7 @@ An ordered list when the work decomposes into more than one shippable slice, per
 
 - [ ] Job and users stated in the user's words; no solution disguised as a need.
 - [ ] Every acceptance criterion testable and numbered; metric target has a number, baseline and read date.
+- [ ] Wording audit run (§4): no vague adjective, open quantity, unbounded time, hidden actor, merged criterion, contradiction or untestable negative left.
 - [ ] Scope in and out; creep log current; each addition has a named trade-off and an owner decision.
 - [ ] Data categories listed and pointed at `lgpd.md` §3; handling left to security and legal.
 - [ ] Catalog read; no work scoped on an asleep product.
