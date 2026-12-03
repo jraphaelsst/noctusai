@@ -17,6 +17,13 @@ The owner asked for:
    reference is the owner's imovelweb listings panel (`/panel/avisos`), studied for layout, effects,
    transitions, icons and widgets. We take the patterns, not the brand.
 
+## Evolution — Meta Ads Intelligence (2026-12-03)
+
+The owner widened the goal: a complete analysis tool from the whole account down to the ad set,
+creative and the video's script structure, with summaries, insights, references, experiments and the
+funnel closed through to visit and sale. The working prompt (source of truth for that scope) is
+[`meta-ads-intelligence-PROMPT.md`](meta-ads-intelligence-PROMPT.md).
+
 ## Phases
 
 | # | Phase | Status | Exit criteria |
