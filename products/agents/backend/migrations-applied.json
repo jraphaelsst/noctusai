@@ -73,6 +73,7 @@
     "093_eval_loop_refino_endurecimento.sql": "a21604b31ecf0bbf7aa4ef019c15d826cbf3068a32cbce5133c364e57f69f080",
     "094_eval_loop_refino_camada_base_escopo.sql": "d3fb98470ec8ce08e314dcccb0c5e794d3f332e4c0c0718f2d1fbb44baedd41f",
     "095_sonnet_5_5_model.sql": "3c43847aa2089676c79a620903e4e7b0e92e29535eefee3bf8b25bef7705aefc",
-    "096_mecanismo_orcamento_config.sql": "3ebc10aae2e7ad15a48d2cbdd29014f85256578c6609388a9e133bd4d060d000"
+    "096_mecanismo_orcamento_config.sql": "3ebc10aae2e7ad15a48d2cbdd29014f85256578c6609388a9e133bd4d060d000",
+    "097_eval_cobertura_consolidado_paridade.sql": "19bf1571ec0aded9bfe2ca89dca8da5950d1fd6b1151674049b6525bc424e441"
   }
 }
