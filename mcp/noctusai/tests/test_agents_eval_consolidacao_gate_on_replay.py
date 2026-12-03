@@ -1,8 +1,9 @@
 """Agents 072: the DB publish gate accepts CONSOLIDATED COVERAGE (owner decision 2026-11-09), on the REAL chain on PGlite.
 
 A version is publishable when every active case is either (a) executed and passed in the run the publish names / the newest live
-mechanism run, or (b) `consolidado` and recorded as skipped (`eval_casos_pulados`) by that run. A `revalidar` / `em_validacao` case, a
-critical case below its 10-pass threshold, or an uncovered case never counts. Direct DB publish must enforce this, not only the router.
+mechanism run, or (b) `consolidado` and recorded as skipped (`eval_casos_pulados`) by that run. A `revalidar` / `em_validacao` case (incl.
+a critical case still counting to its 10 passes) or an uncovered case never counts. Since 097 the streak counter is not part of the rule:
+a case reconsolidated from `revalidar` is `consolidado` below its limite by design and is covered, matching the runner's skip rule. Direct DB publish must enforce this, not only the router.
 """
 from __future__ import annotations
 
@@ -106,8 +107,12 @@ ASSERTIONS = [
     # ── judge suite ─────────────────────────────────────────────────────────────
     _step("judge_consolidado_case_is_covered", _judge(1, estado="consolidado", seq=5, limite=5) + _published(1, _id(4, 1))),
     _step("judge_critical_case_covered_only_after_its_10", _judge(2, estado="consolidado", seq=10, limite=10, crit="critico") + _published(2, _id(4, 2))),
-    _step("judge_critical_case_below_10_is_not_covered", _judge(3, estado="consolidado", seq=9, limite=10, crit="critico")
-          + _refused_with("eval_required", _publish(3, _id(4, 3)))),
+    # 097: "consolidado" is the state, not the counter. A critico case reconsolidates from revalidar after 6 passes and keeps
+    # limite 10, so consolidado 6/10 is a legitimate covered case; a critico case still counting to 10 is em_validacao.
+    _step("judge_critical_case_reconsolidated_below_10_is_covered", _judge(3, estado="consolidado", seq=6, limite=10, crit="critico")
+          + _published(3, _id(4, 3))),
+    _step("judge_critical_case_still_counting_to_10_is_not_covered", _judge(11, estado="em_validacao", seq=9, limite=10, crit="critico")
+          + _refused_with("eval_required", _publish(11, _id(4, 11)))),
     _step("judge_em_validacao_case_is_never_covered", _judge(4, estado="em_validacao", seq=4, limite=5)
           + _refused_with("eval_required", _publish(4, _id(4, 4)))),
     _step("judge_revalidar_case_is_never_covered", _judge(5, estado="revalidar", seq=2, limite=3)
