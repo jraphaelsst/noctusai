@@ -151,6 +151,8 @@ class FakeMecanismoStore:
         row = self.runs.get(run_id)
         if row is None or row["org_id"] != org_id:
             raise NotFound(f"mechanism run {run_id} not found")
+        if row["status"] != "executando":  # same as the Supabase store: a final run is never rewritten
+            return
         row.update(status="falhou", erro=erro, finished_at=utcnow())
 
     def latest_live_run(self, org_id: UUID, version_id: UUID) -> MecanismoGateRun | None:
