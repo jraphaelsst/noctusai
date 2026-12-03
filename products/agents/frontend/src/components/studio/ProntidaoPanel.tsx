@@ -41,10 +41,12 @@ function camadasDoItem(i: ProntidaoItem): CamadaBase[] {
 }
 
 export function contarBloqueantes(p: Prontidao): number {
-  return p.itens.filter((i) => i.severidade === "bloqueante").length;
+  return (p.itens ?? []).filter((i) => i.severidade === "bloqueante").length;
 }
 
-export function ProntidaoLista({ prontidao, agentKey }: { prontidao: Prontidao; agentKey?: string }) {
+export function ProntidaoLista({ prontidao: bruta, agentKey }: { prontidao: Prontidao; agentKey?: string }) {
+  // Defensive: a malformed payload degrades to an empty list, never crashes the page.
+  const prontidao: Prontidao = { ...bruta, itens: Array.isArray(bruta?.itens) ? bruta.itens : [] };
   const n = contarBloqueantes(prontidao);
   const pronto = prontidao.pronto_para_publicar && n === 0;
   const grupos = new Map<ProntidaoGrupo, ProntidaoItem[]>();

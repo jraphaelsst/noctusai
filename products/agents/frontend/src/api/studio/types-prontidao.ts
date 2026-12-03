@@ -41,6 +41,23 @@ export interface Prontidao {
   itens: ProntidaoItem[];
 }
 
+/**
+ * What a publish refusal (409) carries as `prontidao`: the backend sends the bare item list
+ * (`studio_agents_router.py` publish `prontidao()` -> `[i.to_dict() ...]`), `null` when the checklist
+ * could not be evaluated; the `Prontidao` object is accepted too.
+ */
+export type ProntidaoRecusa = ProntidaoItem[] | Prontidao | null;
+
+/**
+ * Normalise a refusal's `prontidao` into a `Prontidao`, or `null` when absent/malformed (the panel then
+ * keeps reading the server). A refusal is never "pronto", so a bare list maps to `pronto_para_publicar: false`.
+ */
+export function normalizarProntidao(raw: unknown): Prontidao | null {
+  if (Array.isArray(raw)) return { pronto_para_publicar: false, itens: raw as ProntidaoItem[] };
+  if (raw && typeof raw === "object" && Array.isArray((raw as Prontidao).itens)) return raw as Prontidao;
+  return null;
+}
+
 export const PRONTIDAO_GRUPO_LABEL: Record<ProntidaoGrupo, string> = {
   compilador: "Prompt compilado",
   conteudo: "Conteúdo",
