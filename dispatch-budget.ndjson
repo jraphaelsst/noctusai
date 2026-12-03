@@ -485,3 +485,4 @@
 {"ts": "2026-12-03T13:39:51.874665+00:00", "slug": "learning-ledger-followups-r2", "agent": "tooling-engineer", "duration_minutes": 60.0, "estimated_tokens": null, "outcome": "landed", "notes": "Same slice as learning-ledger-followups (landed in dev as 2bc82992e); recorded under the -r2 slug by the pre-push hook."}
 {"ts": "2026-12-03T14:00:15.655647+00:00", "slug": "agents-publish-refusal-panel", "agent": "frontend-engineer", "duration_minutes": 0.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
 {"ts": "2026-12-03T14:01:34.677430+00:00", "slug": "agents-mecanismo-run-stuck", "agent": "backend-engineer", "duration_minutes": 0.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
+{"ts": "2026-12-03T14:41:27.466733+00:00", "slug": "agents-mecanismo-budget-config", "agent": "backend-engineer", "duration_minutes": 0.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
