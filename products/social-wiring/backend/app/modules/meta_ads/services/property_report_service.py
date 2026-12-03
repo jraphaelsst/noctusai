@@ -413,11 +413,11 @@ class PropertyReportService:
             )
         return {dims: list(cached[dims].get("rows") or []) for dims in BREAKDOWNS if dims in cached}
 
-    def _activity(self, org_id: UUID, code: str, object_ids: set[str], since: date,
-                  until: date) -> list[dict[str, Any]]:
+    def _activity_rows(self, org_id: UUID, since: date, until: date) -> list[dict[str, Any]]:
+        """The org's change-log rows with ``occurred_at`` inside ``[since, until]`` (UTC days)."""
         lo = datetime.combine(since, time.min, tzinfo=timezone.utc).isoformat()
         hi = datetime.combine(until + timedelta(days=1), time.min, tzinfo=timezone.utc).isoformat()
-        rows = self._paged(
+        return self._paged(
             lambda: (
                 self._sw.table("ads_activity_events")
                 .select("id,event_key,object_id,object_level,event_type,occurred_at,"
@@ -428,11 +428,10 @@ class PropertyReportService:
             ),
             label="ads_activity_events",
         )
-        rows = [
-            r for r in rows
-            if str(r.get("object_id")) in object_ids
-            or parse_property_code(str((r.get("raw") or {}).get("object_name") or "")) == code
-        ]
+
+    @staticmethod
+    def _activity_dicts(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+        """``asdict(AdActivity)`` of stored rows, oldest first (the shape the live MCP tool returns)."""
         events = [
             AdActivity(
                 id=r["event_key"],
@@ -450,6 +449,15 @@ class PropertyReportService:
         ]
         events.sort(key=lambda e: (e.occurred_at or datetime.min.replace(tzinfo=timezone.utc), e.id))
         return [asdict(e) for e in events]
+
+    def _activity(self, org_id: UUID, code: str, object_ids: set[str], since: date,
+                  until: date) -> list[dict[str, Any]]:
+        rows = [
+            r for r in self._activity_rows(org_id, since, until)
+            if str(r.get("object_id")) in object_ids
+            or parse_property_code(str((r.get("raw") or {}).get("object_name") or "")) == code
+        ]
+        return self._activity_dicts(rows)
 
     @staticmethod
     def _adset(obj: dict[str, Any]) -> AdSet:
