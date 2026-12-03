@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration 386 -- ads_lifetime_loads: the lifetime-backfill ledger (roadmap meta-ads-analytics-2026-11, slice B)
+-- Migration 387 -- ads_lifetime_loads: the lifetime-backfill ledger (roadmap meta-ads-analytics-2026-11, slice B)
 --
 -- WHY. The ad-level sync pulled an ad's lifetime aggregate (`ads_insight_windows`, window_kind lifetime) only for ads
 -- that DELIVERED in the last 3 days or fell inside the progressive 90-day daily backfill; an ad that stopped
@@ -25,7 +25,7 @@ SET search_path = social_wiring, public;
 DO $guard$
 BEGIN
   IF to_regclass('social_wiring.ads_history_loads') IS NULL THEN
-    RAISE EXCEPTION 'Migration 386 requires social_wiring.ads_history_loads (migration 384) -- apply it first';
+    RAISE EXCEPTION 'Migration 387 requires social_wiring.ads_history_loads (migration 384) -- apply it first';
   END IF;
 END
 $guard$;

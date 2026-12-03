@@ -582,7 +582,7 @@ class AdsSyncService:
         return written
 
 
-    # ─── slice B — complete lifetime coverage (ads_lifetime_loads, migration 386) ──
+    # ─── slice B — complete lifetime coverage (ads_lifetime_loads, migration 387) ──
 
     def coded_ad_ids(self, *, org_id: UUID) -> list[str]:
         """Every ad of ``ads_objects`` whose name carries a property code (paused, archived, deleted and
