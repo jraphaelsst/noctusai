@@ -129,3 +129,4 @@
 {"ts": "2026-12-02T17:51:30.386269+00:00", "merge_sha": "MERGE_HEAD", "files": [], "dropped_count": 0, "mode": "shadow", "verdict": "clean"}
 {"ts": "2026-12-02T17:55:00.211875+00:00", "merge_sha": "MERGE_HEAD", "files": [], "dropped_count": 0, "mode": "shadow", "verdict": "clean"}
 {"ts": "2026-12-02T20:10:36.385721+00:00", "merge_sha": "MERGE_HEAD", "files": ["KNOWLEDGE-BASE/CONTEXT/PATTERNS/common/gate-alignment-inventory.json", "mcp/noctusai/cli.py"], "dropped_count": 0, "mode": "shadow", "verdict": "clean"}
+{"ts": "2026-12-03T14:23:56.574230+00:00", "merge_sha": "MERGE_HEAD", "files": ["products/agents/backend/app/routers/studio_agents_router.py", "products/agents/backend/app/studio/eval_mecanismo_service.py"], "dropped_count": 0, "mode": "shadow", "verdict": "clean"}
