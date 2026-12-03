@@ -228,6 +228,26 @@ def _sync_job_sync(
             org_id, exc, exc_info=True,
         )
 
+    # Lifetime coverage (roadmap meta-ads-analytics-2026-11, slice B): the one-off backfill of every coded
+    # ad the ledger (`ads_lifetime_loads`) does not show as done, bounded per run so it stays inside the
+    # ad-account-score budget; a no-op once complete (zero Graph calls). A throttle stops it cleanly and
+    # the next run resumes. Its OWN step: a failure never suppresses the steps above.
+    try:
+        lt = svc.backfill_lifetime(org_id=org_id, adapter=adapter, ad_account_id=ad_account_id)
+        if lt["calls"] or lt["stopped"]:
+            logger.info(
+                "meta_ads scheduler: org=%s lifetime backfill — asked=%s with_rows=%s daily_rows=%s calls=%s "
+                "pending=%s stopped=%s retry_at=%s",
+                org_id, lt["ads_asked"], lt["ads_with_rows"], lt["daily_rows"], lt["calls"],
+                lt["ads_pending"], lt["stopped"], lt["retry_at"],
+            )
+    except MetaGraphError as exc:
+        logger.warning("meta_ads scheduler: lifetime backfill FAILED for org=%s: %s", org_id, exc)
+    except Exception as exc:
+        logger.warning(
+            "meta_ads scheduler: lifetime backfill unexpected error for org=%s: %s", org_id, exc, exc_info=True,
+        )
+
 
 async def meta_ads_daily_sync_job() -> None:
     """Async wrapper — runs the sync body in a thread to avoid loop

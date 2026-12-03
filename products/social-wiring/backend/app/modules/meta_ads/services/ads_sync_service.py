@@ -41,7 +41,9 @@ from noctusai_lib.integrations.meta import (
     AdSet,
     MetaAdapter,
 )
+from noctusai_lib.integrations.meta.ads_kpis import parse_property_code
 from noctusai_lib.integrations.meta.types import AdAnalyticsRow
+from noctusai_lib.integrations.rate_limit import RetryLater
 from noctusai_lib.integrations.persistence import iter_paged_rows
 
 from app.modules.meta_ads.services.history_coverage import (
@@ -80,6 +82,11 @@ AD_BACKFILL_CHUNK_DAYS = 5
 #: Backfill calls per daily run (twice a day): 6 x 5 = 30 days a run, so the
 #: 90 days land in 3 runs and a slow Graph day costs at most this many calls.
 AD_BACKFILL_MAX_CHUNKS_PER_RUN = 6
+#: Graph calls per run of the one-off lifetime backfill: below the dev-tier ad-account-score budget
+#: (60 reads per ~300 s), so a scheduled run never walks into the 300 s block on its own.
+LIFETIME_BACKFILL_MAX_CALLS_PER_RUN = 50
+#: Days per ad-filtered daily call of the lifetime backfill (a batch of <= LIFETIME_BATCH ads).
+LIFETIME_BACKFILL_DAILY_CHUNK_DAYS = 31
 #: Ad ids per lifetime pull (`ad.id IN [...]`), keeping the filter URL short.
 LIFETIME_BATCH = 50
 #: `MetaOAuthAdapter.ad_account_insights` stops after 50 pages of 500 rows
@@ -97,6 +104,10 @@ def _raw(obj: Any) -> dict[str, Any]:
     return json.loads(json.dumps(asdict(obj), default=lambda v: v.isoformat() if hasattr(v, "isoformat") else str(v)))
 #: Rows per multi-row upsert request.
 _UPSERT_BATCH = 500
+
+
+class _RunStopped(Exception):
+    """Internal: the lifetime backfill hit its call budget mid-batch."""
 
 
 class AdsSyncServiceError(Exception):
@@ -566,28 +577,135 @@ class AdsSyncService:
                 time_increment="all_days",
             )
             self._refuse_possible_truncation(rows, what="ad lifetime")
-            captured = datetime.now(timezone.utc).isoformat()
-            batch = []
-            for row in rows:
-                if not row.ad_id:
-                    raise AdsSyncServiceError(
-                        f"ad lifetime row without ad_id (raw keys={sorted(row.raw)})"
-                    )
-                batch.append({
-                    "org_id": str(org_id),
-                    "object_id": row.ad_id,
-                    "level": "ad",
-                    "window_kind": "lifetime",
-                    "date_start": row.date_start,
-                    "date_stop": row.date_stop,
-                    "raw": dict(row.raw),
-                    "captured_at": captured,
-                })
-            self._upsert_batched(
-                "ads_insight_windows", batch, on_conflict="org_id,object_id,window_kind",
-            )
-            written += len(batch)
+            self._upsert_lifetime_rows(org_id=org_id, rows=rows)
+            written += len(rows)
         return written
+
+
+    # ─── slice B — complete lifetime coverage (ads_lifetime_loads, migration 386) ──
+
+    def coded_ad_ids(self, *, org_id: UUID) -> list[str]:
+        """Every ad of ``ads_objects`` whose name carries a property code (paused, archived, deleted and
+        ``missing_since`` ads included: their lifetime spend is still the property's spend)."""
+        rows = iter_paged_rows(
+            lambda start, end: (
+                self._sw.table("ads_objects").select("object_id,name,level")
+                .eq("org_id", str(org_id)).eq("level", "ad")
+                .order("id").range(start, end).execute().data
+            ),
+            label="ads_objects",
+        )
+        return sorted({r["object_id"] for r in rows if parse_property_code(r.get("name"))})
+
+    def lifetime_loaded_ids(self, *, org_id: UUID) -> set[str]:
+        """Ads already asked by a finished backfill batch (derived from the ledger)."""
+        out: set[str] = set()
+        for r in iter_paged_rows(
+            lambda start, end: (
+                self._sw.table("ads_lifetime_loads").select("object_ids")
+                .eq("org_id", str(org_id)).order("id").range(start, end).execute().data
+            ),
+            label="ads_lifetime_loads",
+        ):
+            out.update(r.get("object_ids") or [])
+        return out
+
+    def backfill_lifetime(
+        self,
+        *,
+        org_id: UUID,
+        adapter: MetaAdapter,
+        ad_account_id: str,
+        today: date | None = None,
+        max_calls: int = LIFETIME_BACKFILL_MAX_CALLS_PER_RUN,
+    ) -> dict[str, Any]:
+        """Backfill ONCE the lifetime aggregate + daily history of every coded ad (see ``coded_ad_ids``)
+        the ``ads_lifetime_loads`` ledger does not show as done; afterwards only delivering ads are kept
+        fresh (``sync_ad_insights``), dead ads are never re-pulled.
+
+        Cheapest Graph shape: per batch of ``LIFETIME_BATCH`` ads ONE account-level ``level=ad`` lifetime
+        call filtered by ad ids, then ad-filtered ``time_increment=1`` calls (``LIFETIME_BACKFILL_DAILY_CHUNK_DAYS``
+        days each) over the span Meta reported for the batch, minus the days the history ledger already covers.
+        Calls for N ads = ``ceil(N/50) + sum(ceil(span_days/31))``.
+
+        Resumable: the batch's ledger row is written LAST, so a stop mid-batch repeats at most its lifetime
+        call (idempotent upserts) and never its already-recorded daily chunks. A throttle
+        (``RetryLater``/``MetaRetryLater``) or the ``max_calls`` budget stops the run cleanly (``stopped`` +
+        ``retry_at``), never a busy retry. Any other ``MetaGraphError`` propagates."""
+        today = today or datetime.now(timezone.utc).date()
+        done = self.lifetime_loaded_ids(org_id=org_id)
+        pending = [a for a in self.coded_ad_ids(org_id=org_id) if a not in done]
+        result: dict[str, Any] = {
+            "ads_asked": 0, "ads_with_rows": 0, "daily_rows": 0, "calls": 0, "batches": 0,
+            "ads_pending": len(pending), "complete": not pending, "stopped": None, "retry_at": None,
+        }
+        calls = 0
+
+        def budget_left() -> bool:
+            return calls < max_calls
+
+        try:
+            for i in range(0, len(pending), LIFETIME_BATCH):
+                ids = pending[i:i + LIFETIME_BATCH]
+                if not budget_left():
+                    result["stopped"] = "call_budget"
+                    break
+                calls += 1
+                rows = adapter.ad_account_insights(
+                    ad_account_id, level="ad", object_ids=ids, time_increment="all_days",
+                )
+                self._refuse_possible_truncation(rows, what="ad lifetime backfill")
+                self._upsert_lifetime_rows(org_id=org_id, rows=rows)
+                with_rows = sorted({r.ad_id for r in rows if r.ad_id})
+                daily_rows = 0
+                starts = [r.date_start for r in rows if r.date_start]
+                stops = [r.date_stop for r in rows if r.date_stop]
+                if starts and stops:
+                    span = DayRange(min(date.fromisoformat(s[:10]) for s in starts),
+                                    min(max(date.fromisoformat(s[:10]) for s in stops), today))
+                    gaps = missing_ranges(span, covered_ranges(self.history_loads(org_id=org_id), ids))
+                    for gap in reversed(gaps):
+                        for chunk in chunked(gap, LIFETIME_BACKFILL_DAILY_CHUNK_DAYS, newest_first=True):
+                            if not budget_left():
+                                result["stopped"] = "call_budget"
+                                raise _RunStopped
+                            calls += 1
+                            daily_rows += self.load_ad_daily(
+                                org_id=org_id, adapter=adapter, ad_account_id=ad_account_id, span=chunk,
+                                source="backfill", object_ids=ids,
+                                chunk_days=LIFETIME_BACKFILL_DAILY_CHUNK_DAYS,
+                            )["rows"]
+                self._sw.table("ads_lifetime_loads").insert({
+                    "org_id": str(org_id), "object_ids": ids, "ads_with_rows": len(with_rows),
+                    "daily_rows": daily_rows, "source": "backfill",
+                }).execute()
+                result["ads_asked"] += len(ids)
+                result["ads_with_rows"] += len(with_rows)
+                result["daily_rows"] += daily_rows
+                result["batches"] += 1
+        except _RunStopped:
+            pass
+        except RetryLater as exc:
+            result["stopped"] = "throttled"
+            result["retry_at"] = exc.retry_at
+            logger.warning("ads lifetime backfill throttled org=%s: resume at %s", org_id, exc.retry_at)
+        result["calls"] = calls
+        result["ads_pending"] = len(pending) - result["ads_asked"]
+        result["complete"] = result["ads_pending"] == 0
+        return result
+
+    def _upsert_lifetime_rows(self, *, org_id: UUID, rows: list[AdAnalyticsRow]) -> None:
+        captured = datetime.now(timezone.utc).isoformat()
+        batch = []
+        for row in rows:
+            if not row.ad_id:
+                raise AdsSyncServiceError(f"ad lifetime row without ad_id (raw keys={sorted(row.raw)})")
+            batch.append({
+                "org_id": str(org_id), "object_id": row.ad_id, "level": "ad", "window_kind": "lifetime",
+                "date_start": row.date_start, "date_stop": row.date_stop, "raw": dict(row.raw),
+                "captured_at": captured,
+            })
+        self._upsert_batched("ads_insight_windows", batch, on_conflict="org_id,object_id,window_kind")
 
     def _upsert_batched(self, table: str, rows: list[dict[str, Any]], *, on_conflict: str,
                         ignore_duplicates: bool = False) -> None:
