@@ -16,7 +16,7 @@ from app.studio.eval_mecanismo import SuiteResultado, executar_suite
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["ORFA_ERRO", "varrer_runs_orfas", "SuiteVazia", "TodosConsolidados", "DriverSemTipo", "rodar_suite_mecanismo", "iniciar_suite_mecanismo", "concluir_suite_mecanismo"]
+__all__ = ["ORFA_ERRO", "FALHA_INTERNA_ERRO", "varrer_runs_orfas", "SuiteVazia", "TodosConsolidados", "DriverSemTipo", "rodar_suite_mecanismo", "iniciar_suite_mecanismo", "concluir_suite_mecanismo"]
 
 _TIPOS = ("live", "fake")
 #: The fixed ``erro`` of a run whose runner died with the process.
@@ -103,26 +103,37 @@ def iniciar_suite_mecanismo(
     return run_id, casos
 
 
+#: The fixed ``erro`` of a run whose runner broke AFTER the suite ran (storing the result failed, the task was cancelled).
+FALHA_INTERNA_ERRO = "Falha interna do executor da suíte de mecanismo."
+
+
 async def concluir_suite_mecanismo(
     store: Any, driver: EvalTurnDriver, casos: Sequence, *, org_id: UUID, run_id: UUID,
     limite_usd: float | None, parar_no_primeiro_erro: bool = True, consolidacao: Any = None,
-    agent_id: UUID | None = None, compiled_hash: str | None = None,
+    agent_id: UUID | None = None, compiled_hash: str | None = None, turno_timeout_s: float | None = None,
 ) -> SuiteResultado:
-    """Execute the booked run and stamp it (``concluida``); a crash marks it ``falhou`` (fixed text) and re-raises."""
+    """Execute the booked run and stamp it (``concluida``). EVERY way out leaves the run in a final state: a crash while
+    executing, a failure storing the result and a cancelled task all mark it ``falhou`` (fixed text) and re-raise -- a run
+    row never stays ``executando`` behind a runner that is gone (2026-12-03 run 8b5b28d0).
+    ``turno_timeout_s`` bounds each driver turn (see :func:`executar_suite`)."""
     try:
         resultado = await executar_suite(
             casos, driver, limite_usd=limite_usd, parar_no_primeiro_erro=parar_no_primeiro_erro,
+            turno_timeout_s=turno_timeout_s,
         )
+        harness = resultado.erro_de_harness
+        if harness is not None:  # nothing was judged: the run FAILED (a harness error), it is not a 0/N score for the agent
+            logger.error("agents.eval.mecanismo_harness_error org_id=%s run_id=%s %s", org_id, run_id, harness)
+            store.fail_run(org_id, run_id, erro=harness[:300])
+            return resultado
+        store.finish_run(org_id, run_id, resultado, driver=driver.tipo)
     except BaseException:
         logger.exception("agents.eval.mecanismo_run_crashed org_id=%s run_id=%s", org_id, run_id)
-        store.fail_run(org_id, run_id, erro="Falha interna do executor da suíte de mecanismo.")
+        try:
+            store.fail_run(org_id, run_id, erro=FALHA_INTERNA_ERRO)  # only moves a run still `executando`
+        except Exception:  # noqa: BLE001 -- the original crash is what propagates; the sweep frees a row we could not
+            logger.exception("agents.eval.mecanismo_fail_run_falhou org_id=%s run_id=%s", org_id, run_id)
         raise
-    harness = resultado.erro_de_harness
-    if harness is not None:  # nothing was judged: the run FAILED (a harness error), it is not a 0/N score for the agent
-        logger.error("agents.eval.mecanismo_harness_error org_id=%s run_id=%s %s", org_id, run_id, harness)
-        store.fail_run(org_id, run_id, erro=harness[:300])
-        return resultado
-    store.finish_run(org_id, run_id, resultado, driver=driver.tipo)
     _registrar_consolidacao(consolidacao, resultado, org_id=org_id, agent_id=agent_id, run_id=run_id,
                             compiled_hash=compiled_hash, driver=driver.tipo)
     return resultado
@@ -160,11 +171,12 @@ async def rodar_suite_mecanismo(
     started_by: UUID,
     limite_usd: float | None,
     parar_no_primeiro_erro: bool = True,
+    turno_timeout_s: float | None = None,
 ) -> tuple[UUID, SuiteResultado]:
     run_id, casos = iniciar_suite_mecanismo(
         store, driver, org_id=org_id, agent_id=agent_id, version_id=version_id, compiled_hash=compiled_hash,
         started_by=started_by, limite_usd=limite_usd)
     resultado = await concluir_suite_mecanismo(
         store, driver, casos, org_id=org_id, run_id=run_id, limite_usd=limite_usd,
-        parar_no_primeiro_erro=parar_no_primeiro_erro)
+        parar_no_primeiro_erro=parar_no_primeiro_erro, turno_timeout_s=turno_timeout_s)
     return run_id, resultado

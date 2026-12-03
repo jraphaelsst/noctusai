@@ -1447,7 +1447,7 @@ async def iniciar_run_mecanismo(
             await anyio.to_thread.run_sync(lambda: loops.abrir(
                 ctx.org_id, loop_id, run_id=run_id, run_tipo="mecanismo", compiled_hash=compiled.hash,
                 partes=dict(compiled.partes) or None))
-        except Exception:
+        except BaseException:  # a cancelled request too: the run is booked, nobody would execute it
             mecanismo.fail_run(ctx.org_id, run_id, erro="loop_indisponivel")
             raise
 
@@ -1456,7 +1456,7 @@ async def iniciar_run_mecanismo(
         try:
             await anyio.to_thread.run_sync(lambda: reserve_run(
                 ceiling, org_id=ctx.org_id, kind=KIND_MECANISMO_RUN, run_id=run_id, amount_usd=limite))
-        except Exception:
+        except BaseException:  # a cancelled request too: the run is booked, nobody would execute it
             mecanismo.fail_run(ctx.org_id, run_id, erro="Limite diário de custo atingido.")
             await anyio.to_thread.run_sync(_fechar_loop)
             raise
@@ -1465,7 +1465,7 @@ async def iniciar_run_mecanismo(
         try:
             resultado = await concluir_suite_mecanismo(
                 mecanismo, driver, casos, org_id=ctx.org_id, run_id=run_id, limite_usd=limite, consolidacao=consolidacao,
-                agent_id=agent.id, compiled_hash=compiled.hash)
+                agent_id=agent.id, compiled_hash=compiled.hash, turno_timeout_s=float(settings.turn_timeout_seconds))
             await anyio.to_thread.run_sync(_fechar_loop)  # G3/G4/G5/G7: close the round, stop + notify when a rule fires
             if resultado.erro_de_harness is None:  # a crashed/harness-failed run keeps its cap counting
                 settle_run(ceiling, kind=KIND_MECANISMO_RUN, run_id=run_id, actual_usd=float(resultado.custo_usd or 0.0))
