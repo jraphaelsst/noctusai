@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Button, Dialog, DialogBody, DialogFooter, DialogHeader } from "@noctusai/lib/design-system";
 import { OVERRIDE_REASON_MIN, type CompileWarning, type PublishErrorBody, type VersionSummary } from "@/api/studio/types";
 import { ProntidaoPanel } from "@/components/studio/ProntidaoPanel";
-import type { Prontidao } from "@/api/studio/types-prontidao";
+import { normalizarProntidao, type Prontidao } from "@/api/studio/types-prontidao";
 import { PromptMarkdownField } from "@/components/studio/PromptMarkdownField";
 import { shortHash } from "@/components/studio/compiledSegments";
 import { useCompiled } from "@/hooks/studio/useCompiled";
@@ -65,7 +65,7 @@ export function PublishDraftDialog({
     } catch (err) {
       if (err instanceof ApiError && err.status === 409 && err.body && typeof err.body === "object") {
         const body = err.body as PublishErrorBody;
-        if (body.prontidao) setProntidaoServer(body.prontidao);
+        setProntidaoServer(normalizarProntidao(body.prontidao));
         if (body.code === "eval_required" || body.code === "compile_blocked") setServerGate(body);
         if (body.code === "draft_changed") {
           // The draft's hash moved between the gating eval run and this
