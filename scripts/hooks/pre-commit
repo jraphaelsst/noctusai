@@ -385,7 +385,7 @@ fi
 if have_py; then
     STAGED_VENDORED=$(git diff --cached --name-only --diff-filter=ACMR 2>/dev/null | grep -E '^(\.claude/skills/|KNOWLEDGE-BASE/CONTEXT/PATTERNS/common/vendored-skills\.md$)' || true)
     if [[ -n "$STAGED_VENDORED" ]]; then
-        "$PY" "$CLI" --check-vendored-skill-register || echo "[pre-commit] WARNING (shadow): vendored_skill_register — see the fix it names." >&2
+        "$PY" "$CLI" --check-vendored-skill-register --worktree-path "$REPO_ROOT" || echo "[pre-commit] WARNING (shadow): vendored_skill_register — see the fix it names." >&2
     fi
 fi
 
