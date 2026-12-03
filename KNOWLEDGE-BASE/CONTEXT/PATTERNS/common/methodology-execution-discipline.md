@@ -53,6 +53,16 @@ would have shipped fleet-wide with a full green suite vouching for it.
 
 ⇒ **A passing new guard is a hypothesis until you have seen it fail on purpose.**
 
+**The same rule for a new feature.** An acceptance criterion is a guard on behaviour that does not exist yet, so it gets the same treatment as a bug fix:
+1. write the test for the criterion (its AC id in the test name, `KB § PATTERNS/architect/fe-be-contract-first-dispatch.md` § AC ↔ test ↔ commit);
+2. run it before writing the implementation and watch it fail for the right reason (an assertion about the missing behaviour, not an import error or a typo);
+3. implement until it passes;
+4. quote the red output (the failing assertion line) next to the green result in the return, one pair per criterion.
+
+A test written after the code and never seen red cannot tell "proves the criterion" apart from "passes whatever the code does". When the red is genuinely impossible (a criterion met by configuration alone, an existing behaviour now only documented), say so in the return instead of quoting one.
+
+This is a rule, not a gate. Making a quoted red mandatory at enqueue would be a new gate and goes through the build triad: construction, backstop and telemetry in one change (`KB § PATTERNS/common/gate-methodology-sync.md`). Idea absorbed from sandeco/reversa @ `0d4e01d` (MIT; `KB § PATTERNS/common/vendored-skills.md` §6a).
+
 ### 5. Search for prior art BEFORE designing a fix — source-of-truth applies to solutions
 
 "Codebase is source of truth" is usually read as *verify facts against the tree*. It applies just as

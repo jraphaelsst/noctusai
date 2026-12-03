@@ -39,7 +39,7 @@ git fetch origin && git rev-parse HEAD origin/dev
 
 **Craft — how the slice is worked** (one line each; depth → `KB § PATTERNS/common/engineer-operating-discipline.md`):
 - **Restate the ask before the first edit.** Acceptance + every load-bearing qualifier (latest · only · per X · ordering · window) with your chosen meaning; echo it as the `interpretation:` return line. → `KB § PATTERNS/common/engineer-operating-discipline.md` §2
-- **Red first.** A bug gets a failing test before the fix; a guard is proven by watching it refuse. → `KB § PATTERNS/common/methodology-execution-discipline.md` §4, §8
+- **Red first.** A bug gets a failing test before the fix; a guard is proven by watching it refuse; each acceptance criterion of a new feature gets a test seen red before the implementation, the red output quoted in the return. → `KB § PATTERNS/common/methodology-execution-discipline.md` §4, §8
 - **Test through the seam, never patch our own module.** DI kwarg · `inserted_payloads` · external boundary only. → `KB § PATTERNS/compliance/testing.md` § No self-monkeypatching
 - **Wire what you add.** Keeper → hook + regression test; tool param → `toolkit_freshness._MAPPED_PARAMS`; flag → CLI; page hook → harness stub. → `KB § PATTERNS/common/gate-methodology-sync.md` · `KB § PATTERNS/common/engineer-operating-discipline.md` §5
 - **Touching a seed/lib export? List consumers first** (`noctus.graph.neighbors` / `refs`); additive or expand/contract; pilots first. → `KB § PATTERNS/common/engineer-operating-discipline.md` §5

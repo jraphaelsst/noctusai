@@ -44,6 +44,26 @@ The discriminator: a **stateless data-fetch** endpoint is fully captured by shap
 4. **Each side's tests assert against the contract** (not against a private mock of a guessed shape).
 5. **Close the loop with ONE E2E-shape check** — a real-endpoint curl or a contract test that hits the live route and asserts the FE-consumed shape. Mocked-hook tests never catch BE↔FE drift. ([[framework-consume-wire-and-apply-gap]])
 
+## AC ↔ test ↔ commit — one chain, existing tools
+
+Every numbered acceptance criterion in the spec is traceable to the test that proves it and to the commit that delivers it. No new mechanism: each link already exists, this section names how they join.
+
+| Link | Where it lives | Who writes it | Audited by |
+|---|---|---|---|
+| AC id | the spec's `## Acceptance criteria` numbered list, or `AC-<id>:` lines | `product-manager` (canon §4) | `noctus.dev.decision_log action=audit spec=<path>` parses the ids (`spec_criteria`) |
+| test | the AC id in the test name or a comment on it (`test_ac3_…`) | the slice engineer, seen red first; `test-engineer` | `git grep` (below) |
+| commit | `AC: <id>` trailer (also `AC-Ref:`), with `Spec: <path>` | the slice engineer | `decision_log action=audit`: an `AC:` naming no criterion is `ac_unknown` (block); a changed file with no row and no valid `AC:`/`Assigned:`/`Decisions:` trailer is reported |
+
+**Which AC has no test** (read-only, from the worktree):
+
+```bash
+# ids from the spec (same parse the audit uses), then look for each in the test trees
+for id in 1 2 3; do git grep -qiE "ac[-_ ]?0*$id([^0-9]|$)" -- '*test*' '*spec.ts' || echo "AC-$id: no test"; done
+git log origin/dev..HEAD --format='%h %(trailers:key=AC,valueonly,separator=%x2C)'   # which commit claims which AC
+```
+
+The test-side link is a grep, not a tool, on purpose: making "every AC has a test" refuse a merge is a new gate and goes through the build triad (`KB § PATTERNS/common/gate-methodology-sync.md`). Idea absorbed from sandeco/reversa @ `0d4e01d` (MIT; `KB § PATTERNS/common/vendored-skills.md` §6a).
+
 ## Default vs carve-out
 - **Default:** any task touching API endpoints + a UI that consumes them (i.e. most product-organ features).
 - **Carve-out (justify + log):** a trivial single-side change that does not alter the contract (pure BE refactor behind a stable shape; pure CSS/copy FE tweak).
