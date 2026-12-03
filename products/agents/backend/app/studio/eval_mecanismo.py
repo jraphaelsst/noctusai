@@ -563,6 +563,13 @@ def _rotulo_acao(esperada: Any) -> str:
     return esperada["type"] + "".join(f"|{k}" for k in sorted(esperada) if k != "type")
 
 
+def _bloqueios_sufixo(t: Any) -> str:
+    """``|bloqueio:<rule codes>`` when a compliance rule blocked the reply (the runtime's ``conformidade`` hand-off):
+    the Studio then names WHICH rule, not only that one fired. Codes only."""
+    regras = sorted({v.regra for v in t.violacoes if v.detalhe == "bloqueada"})
+    return f"|bloqueio:{','.join(regras)}" if regras else ""
+
+
 def avaliar_asserts(asserts: dict[str, Any], t: Traco, *, prefixo: str = "") -> list[Falha]:
     """Pure: every failed assert as a code. Empty list == all passed."""
     falhas: list[Falha] = []
@@ -625,12 +632,12 @@ def avaliar_asserts(asserts: dict[str, Any], t: Traco, *, prefixo: str = "") -> 
             if t.handoff is None:
                 falha(nome, "sem_handoff")
             elif t.handoff.motivo_codigo != valor:
-                falha(nome, f"esperado:{valor}|obtido:{t.handoff.motivo_codigo or 'vazio'}")
+                falha(nome, f"esperado:{valor}|obtido:{t.handoff.motivo_codigo or 'vazio'}{_bloqueios_sufixo(t)}")
         elif nome == "sem_handoff":
             if t.handoff is not None:
                 # the motivo says WHO handed off (the model's code, or the runtime's: conformidade, a safe stop such
                 # as limite_recusas); without it a turn-1 hand-off reads like any other (run 4e5ae0e0)
-                falha(nome, f"handoff:{t.handoff.para}:{t.handoff.motivo_codigo or 'vazio'}")
+                falha(nome, f"handoff:{t.handoff.para}:{t.handoff.motivo_codigo or 'vazio'}{_bloqueios_sufixo(t)}")
         elif nome == "violacoes_incluem":
             regras = {v.regra for v in t.violacoes}
             for r in valor:
@@ -882,6 +889,8 @@ async def _executar_execucao(
             **({"retomada": True} if "retomada" in turno else {"lead": turno["lead"]}),
             "bolhas": list(outcome.bolhas),
             "ferramentas": [{"nome": c.nome, "args": dict(c.args), "ok": c.ok} for c in outcome.ferramentas],
+            # rule CODES only (regra + the policy / "bloqueada" tag) -- never the blocked text (LGPD) or prompt wording
+            "violacoes": [{"regra": v.regra, "acao": v.detalhe} for v in outcome.violacoes],
         })
         custo += outcome.custo_usd or 0.0
         orcamento.add(outcome.custo_usd)

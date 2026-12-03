@@ -596,3 +596,18 @@ async def test_erro_execution_keeps_the_partial_transcript_up_to_the_failing_tur
     e = (await executar_suite([caso], driver)).casos[0].execucoes[0]
     assert e.status == "erro"
     assert [x["lead"] for x in e.transcricao] == ["a"] and e.transcricao[0]["bolhas"] == ["resposta 1"]
+
+
+def test_conformidade_handoff_failure_names_the_blocking_rule_codes():
+    t = _traco(handoff=Handoff("dono_org", motivo_codigo="conformidade"),
+               violacoes=[Violation("regra_x", "bloqueada"), Violation("regra_x", "bloqueada"), Violation("y", "registrar")])
+    assert _codes({"handoff_motivo": "pedido_visita"}, t) == ["esperado:pedido_visita|obtido:conformidade|bloqueio:regra_x"]
+    assert _codes({"sem_handoff": True}, t) == ["handoff:dono_org:conformidade|bloqueio:regra_x"]
+
+
+@pytest.mark.asyncio
+async def test_transcricao_records_violation_codes_only():
+    caso = _caso({}, k=1)
+    driver = FakeEvalTurnDriver([_turno(bolhas=("texto bloqueado secreto",), violacoes=(Violation("regra_x", "bloqueada"),))])
+    t = (await executar_suite([caso], driver)).casos[0].execucoes[0].transcricao
+    assert t[0]["violacoes"] == [{"regra": "regra_x", "acao": "bloqueada"}]
