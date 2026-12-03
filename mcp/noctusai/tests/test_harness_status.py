@@ -181,7 +181,12 @@ class TestEventUpsertsPerClass:
         rs = [hs.harness_event(payload) for _ in range(3)]
         assert [r["action"] for r in rs] == ["created", "updated", "updated"] and rs[-1]["count"] == 3
         rows = [json.loads(l) for l in ai_ledger.read_text().splitlines() if l.strip()]
-        assert len(rows) == 1 and rows[0]["count"] == 3
+        classes = [r for r in rows if r.get("class_key")]
+        assert len(classes) == 1 and classes[0]["count"] == 1  # the class row is immutable (EOA)
+        evs = [r for r in rows if r["kind"] == "learning-event"]
+        assert [e["learning_event"]["count"] for e in evs] == [2, 3]  # confirmations carry the absolute count
+        assert ai._ll.class_state(classes[0], rows)["count"] == 3
+        rows = classes
         assert rows[0]["resolve_when"] == f"gate_quiet:{rs[0]['class']}:7d"
         other = hs.harness_event({**payload, "target": "other_guard"})
         assert other["action"] == "created"

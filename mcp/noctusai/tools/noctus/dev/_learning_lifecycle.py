@@ -25,8 +25,8 @@ Event model (append-only, EOA)
 
 Defaults (measured on the 2026-11-28 ledger, 2262 groups, 98% singletons)
     BASE 0.50 · CONFIRM_STEP 0.10 (a recurrence is rare, so strong evidence) ·
-    CAP 0.95 · DECAY 0.02/week since last_confirmed (ECC's rate) · FLOOR 0.35
-    (an unconfirmed singleton expires after ~7.5 weeks = two /gc cycles) ·
+    CAP 0.95 · DECAY 0.02/week since last_confirmed (ECC's rate) · FLOOR 0.40
+    (owner decision 2026-12-02: an unconfirmed singleton expires after ~5 weeks, ~30-35 days) ·
     MAX_AGE 90 days since last_confirmed regardless of confidence.
 
 KB § PATTERNS/common/methodology-codification-pipeline.md (Stage 2 lifecycle).
@@ -46,7 +46,7 @@ CONFIRM_STEP = 0.10
 CONFIRM_CAP = 5            # confirmations beyond this add nothing
 CAP = 0.95
 DECAY_PER_WEEK = 0.02
-FLOOR = 0.35
+FLOOR = 0.40
 MAX_AGE_DAYS = 90
 
 # Rows that carry a learning (trial rows close by verdict; events are not learnings).
@@ -145,7 +145,12 @@ def fold(entries: list[dict], now: datetime) -> dict[str, dict]:
             continue
         g = groups[gk]
         if name == EVENT_CONFIRMED:
-            g["extra_conf"] += 1
+            # a class-row confirmation carries the ABSOLUTE count (it replaces the old in-place
+            # count bump); a plain confirmation (no count) is one more recurrence.
+            if isinstance(p.get("count"), int):
+                g["extra_conf"] = max(g["extra_conf"], max(0, p["count"] - 1))
+            else:
+                g["extra_conf"] += 1
             if et > g["last_confirmed"]:
                 g["last_confirmed"] = et
         else:
@@ -212,3 +217,38 @@ def row_state(e: dict, groups: dict[str, dict]) -> dict | None:
         return None
     return {"confidence": g["confidence"], "last_confirmed": g["last_confirmed"].isoformat(),
             "confirmations": g["confirmations"], "lifecycle": g["state"], "group_key": group_key(e)}
+
+
+def confirmed_row(gk: str, target: str, *, class_key: str | None, count: int, sessions: int,
+                  now: datetime, reason: str = "class_recurrence") -> dict:
+    """Append-only confirmation of a class row (EOA: replaces the in-place count/last_seen bump).
+    ``count``/``sessions`` are absolute values as of ``now``; the learning row itself is untouched."""
+    return {
+        "ts": now.isoformat(), "agent": "learning-lifecycle", "scope": "broad", "kind": LIFECYCLE_KIND,
+        "target": target or "*", "description": f"confirmed {gk}: {reason}",
+        "status": "closed", "source_ref": "upsert_class_row",
+        "learning_event": {"event": EVENT_CONFIRMED, "group_key": gk, "reason": reason,
+                           "class_key": class_key, "count": int(count), "sessions": int(sessions)},
+    }
+
+
+def class_state(row: dict, entries: list[dict]) -> dict:
+    """Effective ``{count, sessions, last_seen}`` of a class row: the row's own values (legacy
+    in-place updates stay valid) overlaid by the latest ``confirmed`` event of its group."""
+    gk = group_key(row)
+    out = {"count": int(row.get("count", 1) or 1), "sessions": int(row.get("sessions", 0) or 0),
+           "last_seen": row.get("last_seen") or row.get("ts")}
+    best = None
+    for e in entries:
+        if e.get("kind") != LIFECYCLE_KIND:
+            continue
+        p = e.get("learning_event") or {}
+        if p.get("event") == EVENT_CONFIRMED and p.get("group_key") == gk and isinstance(p.get("count"), int):
+            if best is None or e.get("ts", "") >= best.get("ts", ""):
+                best = e
+    if best is not None:
+        p = best["learning_event"]
+        out["count"] = p["count"]
+        out["sessions"] = max(out["sessions"], int(p.get("sessions", 0) or 0))
+        out["last_seen"] = max(str(out["last_seen"] or ""), best["ts"])
+    return out

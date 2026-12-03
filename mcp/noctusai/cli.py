@@ -276,6 +276,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--check-detector-has-regression-test", action="store_true", help="Keeper: every check_* detector in compliance.py has a `class Test<DetectorCamel>` regression test. Exits 1 on any detector without one. Pre-commit gate when compliance.py or a mcp/noctusai/tests/test_check_*.py is staged (it used to block only at integrate). MCP keeper check_detector_has_regression_test; KB § PATTERNS/compliance/testing.md § Regression-test-the-detector.")
     parser.add_argument("--check-memory-md-index", action="store_true", help="Keeper: MEMORY.md auto-loaded-index discipline (sibling of --check-claude-md-router) — every `- [Title](file.md)` entry stays under the per-line cap and the whole file under the KB budget. MEMORY.md is OUT-OF-REPO (Claude-Code per-project store), so this gates at `validate` + this CLI flag, NOT at git commit. Silent skip if the per-project memory dir isn't configured. MCP keeper check_memory_md_index; sibling KB § PATTERNS/claude-md-router-discipline.md.")
     parser.add_argument("--check-skill-format", action="store_true", help="Keeper: every .claude/skills/<name>/SKILL.md has valid required frontmatter (name: matching dir + non-empty description: with trigger phrases). Harness-layer authoring discipline.")
+    parser.add_argument("--check-learning-ledger-lifecycle", action="store_true", help="Keeper (warn): learning-ledger groups past expiry while the last lifecycle sweep is >35 days old. Fix: noctus.dev.auto_improvement_sweep. KB § PATTERNS/common/methodology-codification-pipeline.md.")
     parser.add_argument("--skill-routing-report", action="store_true", help="Report: offline lexical (BM25) routing score of the prompt corpus against skill + command descriptions (top-1/top-3 + confusions). A proxy for the model's routing, never a gate. KB § PATTERNS/common/claude-md-router-discipline.md.")
     parser.add_argument("--check-skill-listing-budget", action="store_true", help="Keeper (warn): skill + command descriptions fit the harness skill-listing budget (per-item cap + total); an over-budget description is dropped from the listing and cannot phrase-trigger. KB § PATTERNS/common/claude-md-router-discipline.md.")
     parser.add_argument("--check-agent-format", action="store_true", help="Keeper: every .claude/agents/<name>.md has valid required frontmatter (name: matching filename + description: + EXPLICIT tools:). Omitting `tools:` inherits ~400 deferred tool names (KB § PATTERNS/dispatch-engineer-tuning.md).")
@@ -3617,6 +3618,17 @@ def main():
         for i in issues:
             print(f"    {YELLOW}[{i['severity']}]{RESET} {i.get('file','?')} — {i['issue'][:120]}")
         # severity=warning only — advisory, never blocks commits.
+        sys.exit(0)
+
+    elif args.check_learning_ledger_lifecycle:
+        from tools.noctus.dev.compliance import check_learning_ledger_lifecycle
+        issues = check_learning_ledger_lifecycle()
+        if not issues:
+            print(f"  {GREEN}✓ learning_ledger_lifecycle clean.{RESET}"); sys.exit(0)
+        print(f"  {YELLOW}⚠ {len(issues)} learning_ledger_lifecycle finding(s) (advisory):{RESET}")
+        for i in issues:
+            print(f"    {YELLOW}[{i['severity']}]{RESET} {i['file']} — {i['issue']}")
+        # severity=warning (shadow) — advisory, never blocks.
         sys.exit(0)
 
     elif args.skill_routing_report:

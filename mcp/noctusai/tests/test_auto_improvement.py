@@ -745,8 +745,13 @@ class TestRefusalClassRows:
         b = ai.upsert_class_row(key="g:x", count=5, sessions=3, target="g", description="d", agent="t")
         c = ai.upsert_class_row(key="g:x", target="g", description="d")  # no count: increments
         assert (a["action"], b["action"], c["action"]) == ("created", "updated", "updated")
-        (row,) = self._rows()
-        assert row["class_key"] == "g:x" and row["count"] == 6 and row["sessions"] == 3
+        rows = self._rows()
+        row = [r for r in rows if r.get("class_key") == "g:x" and r["kind"] == "drift"][0]
+        assert row["count"] == 2 and row["sessions"] == 1  # the learning row is never edited (EOA)
+        evs = [r for r in rows if r["kind"] == "learning-event"]
+        assert [e["learning_event"]["event"] for e in evs] == ["confirmed", "confirmed"]
+        eff = ai._ll.class_state(row, rows)
+        assert eff["count"] == 6 and eff["sessions"] == 3
         assert row["resolve_when"] == "gate_quiet:g:x:7d" and row["kind"] == "drift"
 
     def test_gate_quiet_predicate_closes_when_quiet_and_holds_when_refusing(self, tmp_repo, monkeypatch):

@@ -29041,6 +29041,45 @@ def check_waha_image_freshness(repo_root: Path | None = None, today: "datetime.d
     return issues
 
 
+LEARNING_SWEEP_MAX_AGE_DAYS = 35
+
+
+def check_learning_ledger_lifecycle(entries: list[dict] | None = None, now=None,
+                                    repo_root: Path | None = None) -> list[dict]:
+    """Keeper (warning, shadow): the auto-improvement ledger's learnings must have an exit.
+
+    Fires when the lifecycle sweep has pending expiries (`pending_expire > 0`) AND the last
+    sweep event (`learning-event` expired/revived) is older than `LEARNING_SWEEP_MAX_AGE_DAYS`
+    (or there never was one). Fix: `noctus.dev.auto_improvement_sweep` (dry-run, then
+    `confirm=True`). `entries`/`now` are injectable for tests; default reads the live ledger.
+    KB § PATTERNS/common/methodology-codification-pipeline.md (Stage 2 lifecycle).
+    """
+    from datetime import datetime, timedelta, timezone
+    from tools.noctus.dev import _learning_lifecycle as ll
+    from tools.noctus.dev import auto_improvement as ai
+    now = now or datetime.now(timezone.utc)
+    try:
+        rows = ai._load_entries() if entries is None else entries
+    except Exception as exc:  # noqa: BLE001 - unmeasurable is reported, never silently green
+        return [{"file": "project-history/auto-improvement.ndjson", "severity": "warning",
+                 "issue": f"learning ledger unreadable, lifecycle unmeasured ({exc})"}]
+    pending = len(ll.sweep_plan(rows, now)["expire"])
+    if not pending:
+        return []
+    swept = [t for t in (ll.parse_ts(e.get("ts", "")) for e in rows
+                         if e.get("kind") == ll.LIFECYCLE_KIND
+                         and (e.get("learning_event") or {}).get("event") in (ll.EVENT_EXPIRED, ll.EVENT_REVIVED))
+             if t is not None]
+    last = max(swept) if swept else None
+    if last is not None and now - last <= timedelta(days=LEARNING_SWEEP_MAX_AGE_DAYS):
+        return []
+    when = "never" if last is None else f"{(now - last).days} days ago"
+    return [{"file": "project-history/auto-improvement.ndjson", "severity": "warning",
+             "issue": f"{pending} learning group(s) are past expiry and the last lifecycle sweep ran {when} "
+                      f"(limit {LEARNING_SWEEP_MAX_AGE_DAYS} days) — run `noctus.dev.auto_improvement_sweep` "
+                      "(dry-run, then confirm=True)."}]
+
+
 def register(server) -> None:
     desc_validate = "Check seed compliance for all products. Returns score 0-100."
 

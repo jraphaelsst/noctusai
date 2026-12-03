@@ -1550,6 +1550,15 @@
    "class": "unmeasured",
    "telemetry": "NONE yet - runs in the validate/CI sweep (NOC-REMEDIATE[gate-telemetry]: per-run events)"
   },
+  "keeper:check-learning-ledger-lifecycle": {
+   "mechanism": "tool: noctus.dev.auto_improvement_sweep (run by /gc and noc-daily-ops)",
+   "owner": "tooling-engineer",
+   "placement": "warn",
+   "standard": "",
+   "new": true,
+   "declared": "2026-12-02",
+   "source": "KB § PATTERNS/common/methodology-codification-pipeline.md"
+  },
   "keeper:check-ledger-drain-after-settle": {
    "severity": "",
    "kind": "keeper",
@@ -4023,6 +4032,18 @@
    "branch": "pending:keeper:check-waha-image-freshness",
    "gates": [
     "keeper:check-waha-image-freshness"
+   ]
+  },
+  {
+   "id": "D48",
+   "decision": "learning ledger rows must have an exit: expire sweep is run at least every 35 days",
+   "home": "KB § PATTERNS/common/methodology-codification-pipeline.md",
+   "construction": "tool: noctus.dev.auto_improvement_sweep (run by /gc and noc-daily-ops)",
+   "gate": "keeper:check-learning-ledger-lifecycle",
+   "telemetry": "cli exit wrapper -> guard-events.ndjson",
+   "branch": "pending:keeper:check-learning-ledger-lifecycle",
+   "gates": [
+    "keeper:check-learning-ledger-lifecycle"
    ]
   }
  ]
