@@ -33,7 +33,7 @@ from app.dependencies import (
     get_approval_broker_dep,
     get_llm_runtime_dep,
     require_admin,
-    require_publish_write,
+    require_evals_run_access,
 )
 from app.routers.studio_agents_router import (
     get_compiled_hash_provider,
@@ -95,11 +95,11 @@ def studio_knowledge_catalog(knowledge=Depends(get_studio_knowledge_store_dep)) 
 
 def studio_eval_scheduler(
     request: Request,
-    # Same guard as the route it serves (POST .../evals/runs): a human admin OR a
-    # `studio:publish` token on a dev-advisor (the route then enforces the kind).
-    # Was `require_admin` (user-only) — invisible to tests that fake this seam,
-    # it refused every token in production (2026-10-04).
-    ctx: AuthContext = Depends(require_publish_write),
+    # Same guard as the route it serves (POST .../evals/runs): `require_evals_run_access` -- a platform
+    # admin, the platform-issued `studio:evals-run` token, or a dev-advisor `studio:publish` token (the
+    # route enforces the kind). Was `require_admin` (user-only), then `require_publish_write`: invisible
+    # to tests that fake this seam, each refused a legitimate token in production (2026-10-04, 2026-12-03).
+    ctx: AuthContext = Depends(require_evals_run_access),
     evals=Depends(get_eval_store_dep),
     runs=Depends(get_eval_run_writer_dep),
     ceiling=Depends(get_spend_ceiling_dep),

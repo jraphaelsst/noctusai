@@ -17,6 +17,7 @@ prompt content (IP, CONTRACT 0.4).
 """
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 import functools
 import logging
@@ -820,6 +821,10 @@ class _Orcamento:
             self.excedido = True
 
 
+#: the ``Falha`` code of a driver turn that outlived its deadline (``erro_turno<N>:turno_timeout``).
+TURNO_TIMEOUT = "turno_timeout"
+
+
 def _estado_inicial(roteiro: dict[str, Any]) -> Estado:
     raw = dict(roteiro.get("estado_inicial") or {})
     if "lotes" in raw:
@@ -830,7 +835,7 @@ def _estado_inicial(roteiro: dict[str, Any]) -> Estado:
 
 
 async def _executar_execucao(
-    caso: Caso, driver: EvalTurnDriver, indice: int, orcamento: _Orcamento,
+    caso: Caso, driver: EvalTurnDriver, indice: int, orcamento: _Orcamento, turno_timeout_s: float | None = None,
 ) -> ExecucaoResultado:
     inicio = time.monotonic()
     reiniciar(driver)
@@ -858,15 +863,20 @@ async def _executar_execucao(
 
     for i, turno in enumerate(roteiro["turnos"]):
         try:
-            if "retomada" in turno:
-                outcome = await driver.executar_retomada(thread, retomada_do_turno(roteiro, turno))
-            else:
-                outcome = await driver.executar_turno(thread, turno["lead"])
+            # The turn's own deadline (the judge runner and the conversation turn have the same one): a driver await
+            # that never returns (a provider stream stalled with no data) must end THIS execution as an `erro`, or the
+            # whole sequential suite -- and its `executando` run row -- waits on it forever (2026-12-03 run 8b5b28d0).
+            async with asyncio.timeout(turno_timeout_s) as prazo:
+                if "retomada" in turno:
+                    outcome = await driver.executar_retomada(thread, retomada_do_turno(roteiro, turno))
+                else:
+                    outcome = await driver.executar_turno(thread, turno["lead"])
         except Exception as exc:  # a driver failure is a RESULT (erro), never swallowed or re-raised as a pass
             # The result keeps only the class name (it is shown to admins); the traceback goes to the log, or a
             # prod-only failure is undiagnosable (2026-11-06: 61/61 `erro_turno1:TypeError`, no trace anywhere).
             logger.exception("eval_mecanismo: driver falhou no turno %d (execucao %d)", i + 1, indice)
-            falhas.append(Falha("driver", f"erro_turno{i + 1}:{type(exc).__name__}"))
+            motivo = TURNO_TIMEOUT if isinstance(exc, TimeoutError) and prazo.expired() else type(exc).__name__
+            falhas.append(Falha("driver", f"erro_turno{i + 1}:{motivo}"))
             return pronto("erro")
         transcricao.append({
             **({"retomada": True} if "retomada" in turno else {"lead": turno["lead"]}),
@@ -900,12 +910,16 @@ async def executar_suite(
     *,
     limite_usd: float | None = None,
     parar_no_primeiro_erro: bool = True,
+    turno_timeout_s: float | None = None,
 ) -> SuiteResultado:
     """Run every case k times through ``driver``. Cost cap: once ``limite_usd`` is reached no new execution
     starts; the rest are ``pulado`` and the suite is NOT complete (so never approved).
 
     ``parar_no_primeiro_erro``: after the first failed execution of a case the remaining ones are skipped (the
     case cannot pass pass^k anymore) -- that is not an incomplete suite, the verdict is already final.
+
+    ``turno_timeout_s``: the deadline of ONE driver turn; past it the execution ends ``erro`` / ``erro_turno<N>:turno_timeout``
+    (``None`` = unbounded, only for a caller that has no config -- the HTTP path always passes ``turn_timeout_seconds``).
     """
     orcamento = _Orcamento(limite_usd)
     resultados: list[CasoResultado] = []
@@ -921,7 +935,7 @@ async def executar_suite(
                 execs.append(ExecucaoResultado(indice=n, status="pulado"))
                 completo = False
                 continue
-            res = await _executar_execucao(caso, driver, n, orcamento)
+            res = await _executar_execucao(caso, driver, n, orcamento, turno_timeout_s)
             execs.append(res)
             if res.status != "aprovado":
                 condenado = True

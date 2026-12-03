@@ -18,7 +18,7 @@
  *   - Timestamps are ISO-8601 strings; UUIDs are strings.
  */
 import type { ConteudoStatusDetail } from "./types-geracao";
-import type { Prontidao } from "./types-prontidao";
+import type { ProntidaoRecusa } from "./types-prontidao";
 
 
 // ── Enumerations (contract §B1 CHECKs / §A10 allowlist) ───────────────────────
@@ -388,8 +388,8 @@ export interface PublishErrorBody {
   hash_atual?: string;
   ultima_execucao?: GateLastRun | null;
   avisos?: CompileWarning[];
-  /** Publish 409s may carry the readiness checklist (same shape as `GET .../prontidao`). */
-  prontidao?: Prontidao;
+  /** Publish 409s carry the readiness items as a bare list (or null); see `normalizarProntidao`. */
+  prontidao?: ProntidaoRecusa;
 }
 
 // ── §D2 · Clients ─────────────────────────────────────────────────────────────
