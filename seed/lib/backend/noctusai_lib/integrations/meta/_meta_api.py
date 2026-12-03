@@ -23,12 +23,14 @@ layer, not part of the package's public surface.
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import functools
 import json
 import logging
 import time
 from dataclasses import dataclass
-from typing import Any, Callable, TypeVar
+from typing import Any, Callable, Iterator, TypeVar
 from urllib.parse import urlencode
 
 import httpx
@@ -37,6 +39,61 @@ from noctusai_lib.integrations import rate_limit
 from noctusai_lib.integrations.meta.types import TokenBundle
 
 _T = TypeVar("_T")
+
+# ─── Ads API pacing (the ad-account SCORE limit) ─────────────────────────────
+#
+# Meta's Marketing API "Ad Account Level API-Level Limits" are score-based and
+# PER AD ACCOUNT: a read is 1 point, a write 3; the score decays over 300 s;
+# at the development (now "limited") tier the maximum score is 60 and reaching
+# it blocks the account for 300 s (full tier: 9000, blocked 60 s). The error is
+# code 17 / subcode 2446079, "User request limit reached".
+#
+# Ads calls therefore pace on their own bucket, `ADS_BUCKET`, sized to the
+# dev-tier score (rate_limit._DEFAULTS["meta_ads"]); every other Graph call
+# (Pages, Instagram, Lead Gen) keeps the faster shared "meta" bucket. The
+# adapter's Ads API methods enter `ads_api_pacing()` (via `ads_api_call`).
+# 2026-12-03: a 5-property live report batch hit the block after the first
+# property: on the "meta" bucket (3 req/s) 60 reads take ~20 s.
+ADS_BUCKET = "meta_ads"
+_PACING_BUCKET: contextvars.ContextVar[str] = contextvars.ContextVar("meta_pacing_bucket", default="meta")
+
+# Code 17 / subcode 2446079 = the ad-account score block (see above).
+_ACCOUNT_SCORE_BLOCK = (17, 2446079)
+# The documented block length per access tier, in seconds. Unknown tier ⇒ the
+# longer dev-tier block: retrying early is scored and extends the block.
+_ACCOUNT_SCORE_BLOCK_SECONDS = {"development_access": 300.0, "limited_access": 300.0}
+_ACCOUNT_SCORE_BLOCK_DEFAULT = 300.0
+_ACCOUNT_SCORE_BLOCK_FULL = 60.0
+
+
+def current_pacing_bucket() -> str:
+    """The rate-limit bucket the next Graph call in this context paces on."""
+    return _PACING_BUCKET.get()
+
+
+@contextlib.contextmanager
+def ads_api_pacing() -> Iterator[None]:
+    """Pace every Graph call inside the block on `ADS_BUCKET` (the ad-account
+    score), restoring the previous bucket on exit."""
+    token = _PACING_BUCKET.set(ADS_BUCKET)
+    try:
+        yield
+    finally:
+        _PACING_BUCKET.reset(token)
+
+
+def ads_api_call(fn: Callable[..., _T]) -> Callable[..., _T]:
+    """Decorator for an adapter method that reads/writes the Ads API: its Graph
+    calls pace on `ADS_BUCKET`."""
+
+    @functools.wraps(fn)
+    def wrapper(*args: Any, **kwargs: Any) -> _T:
+        with ads_api_pacing():
+            return fn(*args, **kwargs)
+
+    wrapper.__meta_ads_api__ = True  # type: ignore[attr-defined] — read by the census test
+    return wrapper
+
 
 
 def parse_buc_regain_seconds(header_value: Any) -> float | None:
@@ -85,14 +142,15 @@ def _is_meta_rate_limited(exc: BaseException) -> bool:
 def _meta_paced_retry(fn: Callable[..., _T]) -> Callable[..., _T]:
     """Wrap a `graph_*` function with backoff-on-throttle: on a Meta
     rate-limit error, wait (exponential backoff + jitter, bounded) and
-    retry, up to the "meta" bucket's `max_retries`. Pacing itself lives in
+    retry, up to the pacing bucket's `max_retries` (`current_pacing_bucket()`:
+    "meta", or `ADS_BUCKET` inside `ads_api_pacing()`). Pacing itself lives in
     `_graph_request` (acquired on every attempt, including retries)."""
 
     @functools.wraps(fn)
     def wrapper(*args: Any, **kwargs: Any) -> _T:
         return rate_limit.retry_with_backoff(
             lambda: fn(*args, **kwargs),
-            bucket="meta",
+            bucket=_PACING_BUCKET.get(),
             is_retryable=_is_meta_rate_limited,
             retry_after=_meta_retry_after,
             retry_later_factory=_meta_retry_later,
@@ -344,17 +402,64 @@ def is_business_discovery_not_found(exc: MetaGraphError) -> bool:
     return exc.code in _BUSINESS_DISCOVERY_NOT_FOUND_CODES
 
 
-def _retry_hint(headers: Any) -> float | None:
-    """Wait hint from response headers: BUC regain time and/or Retry-After,
-    whichever is longer (never retry before either says it is safe)."""
-    if headers is None:
+def _ad_account_reset_seconds(header_value: Any) -> float | None:
+    """`reset_time_duration` (seconds until the ad-account score resets) from
+    the `X-Ad-Account-Usage` header (JSON `{acc_id_util_pct,
+    reset_time_duration, ads_api_access_tier}`); None when absent/unparseable."""
+    if not header_value:
         return None
-    hints = [
-        h for h in (
-            parse_buc_regain_seconds(headers.get("x-business-use-case-usage")),
-            rate_limit.parse_retry_after(headers.get("retry-after")),
-        ) if h is not None
-    ]
+    try:
+        data = json.loads(header_value)
+        seconds = float(data.get("reset_time_duration") or 0) if isinstance(data, dict) else 0.0
+    except (TypeError, ValueError):
+        return None
+    return seconds or None
+
+
+def _ads_access_tier(headers: Any) -> str | None:
+    """`ads_api_access_tier` from the BUC or ad-account usage header, if sent."""
+    for name in ("x-business-use-case-usage", "x-ad-account-usage", "x-fb-ads-insights-throttle"):
+        raw = headers.get(name) if headers is not None else None
+        if not raw:
+            continue
+        try:
+            data = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        entries = [data] if isinstance(data, dict) and "ads_api_access_tier" in data else [
+            e for v in (data.values() if isinstance(data, dict) else []) for e in (v if isinstance(v, list) else [])
+        ]
+        for entry in entries:
+            if isinstance(entry, dict) and entry.get("ads_api_access_tier"):
+                return str(entry["ads_api_access_tier"])
+    return None
+
+
+def _account_score_block_seconds(headers: Any) -> float:
+    """The documented block for the ad-account score at this app's tier."""
+    tier = _ads_access_tier(headers)
+    if tier is None:
+        return _ACCOUNT_SCORE_BLOCK_DEFAULT
+    return _ACCOUNT_SCORE_BLOCK_SECONDS.get(tier, _ACCOUNT_SCORE_BLOCK_FULL)
+
+
+def _retry_hint(headers: Any, *, code: Any = None, subcode: Any = None) -> float | None:
+    """Wait hint from response headers: BUC regain time, ad-account score
+    reset time and/or Retry-After, whichever is longer (never retry before
+    any says it is safe). For the ad-account score block (17/2446079) the
+    documented block length is the floor: v25 sends no wait for it, and a
+    retry inside the block is scored and extends it (2026-12-03)."""
+    hints: list[float] = []
+    if headers is not None:
+        hints = [
+            h for h in (
+                parse_buc_regain_seconds(headers.get("x-business-use-case-usage")),
+                _ad_account_reset_seconds(headers.get("x-ad-account-usage")),
+                rate_limit.parse_retry_after(headers.get("retry-after")),
+            ) if h is not None
+        ]
+    if (code, subcode) == _ACCOUNT_SCORE_BLOCK:
+        hints.append(_account_score_block_seconds(headers))
     return max(hints) if hints else None
 
 
@@ -383,7 +488,7 @@ def _raise_for_graph_error(
         error_type=err.get("type"),
         fbtrace_id=err.get("fbtrace_id"),
         http_status=http_status,
-        retry_after=_retry_hint(headers),
+        retry_after=_retry_hint(headers, code=err.get("code"), subcode=err.get("error_subcode")),
     )
 
 
@@ -407,12 +512,13 @@ def _graph_request(method: str, url: str, **kwargs: Any) -> httpx.Response:
     the endpoint). Timeouts and transport errors are the ONLY thing
     caught here — a Graph *error envelope* (even at HTTP 200) is still
     parsed + raised by the callers via ``_raise_for_graph_error``."""
-    # Pace every outbound Graph call against the shared "meta" bucket so a
+    # Pace every outbound Graph call against its bucket (the shared "meta" one,
+    # or `ADS_BUCKET` inside `ads_api_pacing()`) so a
     # loop (e.g. the ads backfill) can't burst past Meta's user-level limit
     # and get us throttled. Blocks only when we're going too fast; a single
     # call at rest returns immediately. Backoff-on-throttle is layered on the
     # `graph_*` functions via `@_meta_paced_retry`.
-    rate_limit.acquire("meta")
+    rate_limit.acquire(_PACING_BUCKET.get())
     # Dispatch to the per-method httpx functions (not httpx.request) so the
     # transport stays interceptable via `patch.object(httpx, "get")` etc. —
     # the shape every existing test double relies on.
