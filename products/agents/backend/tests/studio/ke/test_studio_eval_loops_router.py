@@ -105,8 +105,20 @@ class TestLoopConfig:
         assert ke_client.get(CONFIG).json()["rodadas_max"] == 20
         (evento,) = ke_client.stores.loop_config.eventos
         assert evento[0] == "loop_config_alterada"
-        assert evento[1] == {"alvo": 0.95, "orcamento_usd": 5.0, "rodadas_max": 10}
-        assert evento[2] == {"alvo": 0.9, "orcamento_usd": 8.5, "rodadas_max": 20}
+        assert evento[1] == {"alvo": 0.95, "orcamento_usd": 5.0, "rodadas_max": 10, "mecanismo_orcamento_usd": 20.0}
+        assert evento[2] == {"alvo": 0.9, "orcamento_usd": 8.5, "rodadas_max": 20, "mecanismo_orcamento_usd": 20.0}  # omitted = kept
+
+    def test_the_mechanism_run_cap_is_part_of_the_config_default_derived_and_editable(self, ke_client):
+        seed_org_role(ke_client, role="owner")
+        assert ke_client.get(CONFIG).json()["mecanismo_orcamento_usd"] == 20.0
+        put = ke_client.put(CONFIG, json={"alvo": 0.95, "orcamento_usd": 5, "rodadas_max": 10, "mecanismo_orcamento_usd": 12.5})
+        assert put.status_code == 200, put.text
+        assert put.json()["mecanismo_orcamento_usd"] == 12.5 and ke_client.get(CONFIG).json()["mecanismo_orcamento_usd"] == 12.5
+        (evento,) = ke_client.stores.loop_config.eventos
+        assert evento[2]["mecanismo_orcamento_usd"] == 12.5
+        for bad in (0, 501):
+            body = {"alvo": 0.95, "orcamento_usd": 5, "rodadas_max": 10, "mecanismo_orcamento_usd": bad}
+            assert ke_client.put(CONFIG, json=body).status_code == 422
 
     def test_an_unchanged_put_records_no_event(self, ke_client):
         seed_org_role(ke_client, role="owner")

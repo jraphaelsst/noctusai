@@ -98,7 +98,7 @@ def construir_driver(app: Any, event_loop: asyncio.AbstractEventLoop) -> LoopDri
                 mecanismo=R(agentes.get_mecanismo_store_dep), catalog=R(agentes.get_knowledge_catalog_dep),
                 driver=get_eval_turn_driver(), ceiling=R(get_spend_ceiling_dep),
                 consolidacao=R(agentes.get_consolidacao_store_dep), loops=servico(), evals=R(agentes.get_eval_store_dep),
-                loop_id=rec.id, preflight=preflight_mecanismo)
+                config=R(agentes.get_eval_loop_config_store_dep), loop_id=rec.id, preflight=preflight_mecanismo)
             return res.run_id
 
         def reservar():

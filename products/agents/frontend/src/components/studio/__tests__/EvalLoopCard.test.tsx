@@ -14,7 +14,7 @@ const mockProgresso = vi.fn();
 const mockConfig = vi.fn();
 const mockConfigSave = vi.fn();
 const mockPlatformAdmin = vi.fn();
-const CONFIG = { alvo: 0.95, orcamento_usd: 5, rodadas_max: 10, alterado_por: null, alterado_em: null };
+const CONFIG = { alvo: 0.95, orcamento_usd: 5, rodadas_max: 10, mecanismo_orcamento_usd: 20, alterado_por: null, alterado_em: null };
 vi.mock("@/hooks/studio/useEvalLoops", async () => {
   const actual = await vi.importActual<typeof import("@/hooks/studio/useEvalLoops")>("@/hooks/studio/useEvalLoops");
   return {
@@ -110,7 +110,28 @@ describe("EvalLoopCard", () => {
     rerender(<EvalLoopCard agentKey="isaia" versionId="v1" />);
     fireEvent.change(screen.getByTestId("loop-config-rodadas"), { target: { value: "8" } });
     fireEvent.click(screen.getByTestId("loop-config-salvar"));
-    await waitFor(() => expect(mockConfigSave).toHaveBeenCalledWith({ alvo: 0.95, orcamento_usd: 5, rodadas_max: 8 }));
+    await waitFor(() => expect(mockConfigSave).toHaveBeenCalledWith({ alvo: 0.95, orcamento_usd: 5, rodadas_max: 8, mecanismo_orcamento_usd: 20 }));
+  });
+
+  it("config editor: the mechanism-suite cost cap field renders its value and saves the edited number", async () => {
+    mockPlatformAdmin.mockReturnValue(true);
+    mockConfigSave.mockResolvedValue({ ...CONFIG, mecanismo_orcamento_usd: 25.5 });
+    render(<EvalLoopCard agentKey="isaia" versionId="v1" />);
+    const campo = screen.getByTestId("loop-config-mecanismo") as HTMLInputElement;
+    expect(campo.value).toBe("20");
+    expect(screen.getByText(/Custo máximo da suíte de mecanismo/)).toBeTruthy();
+    fireEvent.change(campo, { target: { value: "25.5" } });
+    fireEvent.click(screen.getByTestId("loop-config-salvar"));
+    await waitFor(() => expect(mockConfigSave).toHaveBeenCalledWith({ alvo: 0.95, orcamento_usd: 5, rodadas_max: 10, mecanismo_orcamento_usd: 25.5 }));
+  });
+
+  it("config editor: a mechanism-suite cost cap of zero is refused locally, nothing is saved", async () => {
+    mockPlatformAdmin.mockReturnValue(true);
+    render(<EvalLoopCard agentKey="isaia" versionId="v1" />);
+    fireEvent.change(screen.getByTestId("loop-config-mecanismo"), { target: { value: "0" } });
+    fireEvent.click(screen.getByTestId("loop-config-salvar"));
+    expect(await screen.findByText(/deve estar entre US\$ 0,01 e US\$ 500/)).toBeTruthy();
+    expect(mockConfigSave).not.toHaveBeenCalled();
   });
 
   it("surfaces the server's refusal detail when starting (409 loop_ativo_existente)", async () => {

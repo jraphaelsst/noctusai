@@ -501,6 +501,8 @@ export interface EvalLoopConfig {
   alvo: number;
   orcamento_usd: number;
   rodadas_max: number;
+  /** Per-RUN cost cap of the mechanism suite (US$); frozen on each run when it starts (migration 096). */
+  mecanismo_orcamento_usd: number;
   alterado_por: string | null;
   alterado_em: string | null;
 }

@@ -109,7 +109,9 @@ from app.studio.eval_driver import get_eval_turn_driver
 from app.studio.eval_mecanismo import decidir_portao
 from app.studio.eval_mecanismo_service import (
     DriverSemTipo,
+    OrcamentoInsuficiente,
     SuiteVazia,
+    conferir_orcamento,
     concluir_suite_mecanismo,
     TodosConsolidados,
     iniciar_suite_mecanismo,
@@ -1384,12 +1386,40 @@ class MecanismoRunListOut(BaseModel):
     items: list[MecanismoRunResumoOut]
 
 
+def _custo_medido_por_execucao(mecanismo, store, org_id: UUID, agent_id: UUID, modelo: str) -> float | None:
+    """Per-execution cost of the newest finished LIVE run of this agent whose version ran ``modelo`` (cost / executions that ran), or
+    ``None`` (no such run, or the history is unreadable: logged, the estimate falls back to the price-scaled reference)."""
+    try:
+        for r in mecanismo.list_runs(org_id, agent_id, limit=20):
+            if r.get("driver") != "live" or r.get("status") != "concluida" or not r.get("custo_usd"):
+                continue
+            if store.get_version(org_id, UUID(str(r["version_id"]))).model != modelo:
+                continue
+            ran = [e for e in mecanismo.list_execucoes(org_id, UUID(str(r["id"]))) if e.get("status") != "pulado"]
+            if ran:
+                return float(r["custo_usd"]) / len(ran)
+    except Exception:  # noqa: BLE001 -- an estimate input, never a blocker: the price-scaled reference stands in
+        logger.warning("agents.eval.mecanismo_historico_ilegivel agent_id=%s", agent_id, exc_info=True)
+    return None
+
+
+def _pre_voo_orcamento(store, mecanismo, ctx: AuthContext, agent, draft, casos, *, limite: float, nome_teto: str) -> None:
+    from app.stores.studio_definitions import OPENAI_MODELS
+
+    provider = "openai" if draft.model in OPENAI_MODELS else "anthropic"
+    conferir_orcamento(
+        casos, provider=provider, modelo=draft.model, limite=limite, nome_teto=nome_teto,
+        custo_medido=_custo_medido_por_execucao(mecanismo, store, ctx.org_id, agent.id, draft.model))
+
+
 async def iniciar_run_mecanismo(
-    ctx: AuthContext, key: str, app_state: Any, *, store, mecanismo, catalog, driver, ceiling, consolidacao, loops, evals,
+    ctx: AuthContext, key: str, app_state: Any, *, store, mecanismo, catalog, driver, ceiling, consolidacao, loops, evals, config,
     rodar_tudo: bool = False, loop_id: UUID | None = None, preflight=None,
 ) -> MecanismoRunIniciadaOut:
     """Book + start (in the background) one mechanism-suite run; shared by the route and the eval-loop driver. ``preflight``
-    refuses, with the turn's own code, an agent whose turn cannot even start -- before a run is booked."""
+    refuses, with the turn's own code, an agent whose turn cannot even start -- before a run is booked. The run's cost cap is the
+    platform-admin CONFIG ``mecanismo_orcamento_usd`` read NOW (so it is frozen on the run as its ``limite_usd``), clamped by the
+    shared daily ceiling for a token caller and by the loop's remaining budget; a suite whose estimate exceeds it is refused up front."""
     agent = resolve_agent(store, ctx.org_id, key)
     require_user_or_dev_advisor(ctx, agent, evals_token_ok=True)
     draft = resolve_draft(store, ctx.org_id, agent)
@@ -1408,16 +1438,23 @@ async def iniciar_run_mecanismo(
                 await anyio.to_thread.run_sync(lambda: loops.store.registrar_evento(
                     ctx.org_id, loop_id, "preflight_recusado", detalhe={"codigo": (exc.detail or {}).get("code")}))
             raise
-    limite = settings.studio_mecanismo_run_budget_usd
+    limite = float((await anyio.to_thread.run_sync(config.get)).config.mecanismo_orcamento_usd)
+    nome_teto = "custo máximo da suíte de mecanismo"
+    if ctx.caller_kind == "product" and settings.daily_spend_ceiling_usd < limite:
+        # a token-started run reserves its cap under the shared rolling-24h ceiling: a cap above it could never be reserved
+        limite, nome_teto = float(settings.daily_spend_ceiling_usd), "limite diário de custo das execuções por token"
     await anyio.to_thread.run_sync(lambda: guard_um_por_usuario(
         ctx, agent, suite="mecanismo", loop_id=loop_id, runs=evals, mecanismo=mecanismo, loops=loops.store, defs=store,
         fase="tudo" if loop_id is None else "em_andamento"))
     if loop_id is not None:
         # G6/G7: refuses a closed loop, an open round, a spent budget and an unchanged hash with nothing to consolidate;
         # the run's cost cap is clamped to what the loop budget has left.
+        antes = limite
         limite = (await anyio.to_thread.run_sync(lambda: loops.admitir(
             ctx.org_id, agent.id, loop_id, suite="mecanismo", compiled_hash=compiled.hash, limite_usd=limite,
             ler_resumo=lambda rid: resumo_mecanismo(mecanismo, ctx.org_id, agent.id, rid)))).limite_usd
+        if limite < antes - 1e-9:
+            nome_teto = "orçamento restante do loop"
         await anyio.to_thread.run_sync(lambda: guard_um_por_usuario(
             ctx, agent, suite="mecanismo", loop_id=loop_id, runs=evals, mecanismo=mecanismo, loops=loops.store, defs=store,
             fase="loop"))
@@ -1426,7 +1463,11 @@ async def iniciar_run_mecanismo(
             run_id, casos = iniciar_suite_mecanismo(
                 mecanismo, driver, org_id=ctx.org_id, agent_id=agent.id, version_id=draft.id,
                 compiled_hash=compiled.hash, started_by=actor_id(ctx), limite_usd=limite,
-                consolidacao=consolidacao, partes=dict(compiled.partes) or None, rodar_tudo=rodar_tudo)
+                consolidacao=consolidacao, partes=dict(compiled.partes) or None, rodar_tudo=rodar_tudo,
+                pre_voo=lambda casos_: _pre_voo_orcamento(
+                    store, mecanismo, ctx, agent, draft, casos_, limite=limite, nome_teto=nome_teto))
+    except OrcamentoInsuficiente as exc:
+        raise http_error(409, "orcamento_mecanismo_insuficiente", exc.mensagem, estimativa_usd=exc.estimativa, teto_usd=exc.teto) from exc
     except TodosConsolidados as exc:
         raise http_error(
             409, "todos_consolidados",
@@ -1497,6 +1538,7 @@ async def run_mecanismo_suite(
     rodar_tudo: bool = Query(False),
     loop_id: UUID | None = Query(None, description="Eval-loop gate: book this run as the next round of the loop (G1-G7)."),
     preflight=Depends(get_mecanismo_preflight_dep),
+    config=Depends(get_eval_loop_config_store_dep),
 ) -> MecanismoRunIniciadaOut:
     """Book a mechanism-suite run against the CURRENT draft hash and execute it IN THE BACKGROUND (a live suite takes
     minutes: it must not hold an HTTP request). Platform admin only (the suite is platform IP). 202 + the run id;
@@ -1505,7 +1547,8 @@ async def run_mecanismo_suite(
     ``driver_indisponivel`` when none is configured); the cost cap comes from settings. Replies carry codes only."""
     return await iniciar_run_mecanismo(
         ctx, key, request.app.state, store=store, mecanismo=mecanismo, catalog=catalog, driver=driver, ceiling=ceiling,
-        consolidacao=consolidacao, loops=loops, evals=evals, rodar_tudo=rodar_tudo, loop_id=loop_id, preflight=preflight)
+        consolidacao=consolidacao, loops=loops, evals=evals, config=config, rodar_tudo=rodar_tudo, loop_id=loop_id,
+        preflight=preflight)
 
 
 @router.get("/agents/{key}/mecanismo-runs", response_model=MecanismoRunListOut, include_in_schema=False)

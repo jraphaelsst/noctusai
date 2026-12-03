@@ -222,6 +222,7 @@ config_router = APIRouter(prefix="/api/studio/plataforma", tags=["studio-eval-lo
 def _config_out(rec: ConfigRegistrada) -> EvalLoopConfigOut:
     return EvalLoopConfigOut(
         alvo=rec.config.alvo, orcamento_usd=rec.config.orcamento_usd, rodadas_max=rec.config.rodadas_max,
+        mecanismo_orcamento_usd=rec.config.mecanismo_orcamento_usd,
         alterado_por=rec.alterado_por, alterado_em=rec.alterado_em)
 
 
@@ -240,7 +241,11 @@ def put_eval_loop_config(
     ctx: AuthContext = Depends(require_platform_admin),
     config=Depends(get_eval_loop_config_store_dep),
 ) -> EvalLoopConfigOut:
-    """Replace the config (records a ``loop_config_alterada`` event). Loops already open keep the values they started with."""
+    """Replace the config, target / loop budget cap / max rounds / mechanism-run cap (records a ``loop_config_alterada`` event). Loops already open keep the values they started with."""
+    mecanismo = payload.mecanismo_orcamento_usd
+    if mecanismo is None:
+        mecanismo = config.get().config.mecanismo_orcamento_usd
     return _config_out(config.set(
-        EvalLoopConfig(alvo=payload.alvo, orcamento_usd=payload.orcamento_usd, rodadas_max=payload.rodadas_max),
+        EvalLoopConfig(alvo=payload.alvo, orcamento_usd=payload.orcamento_usd, rodadas_max=payload.rodadas_max,
+                       mecanismo_orcamento_usd=mecanismo),
         actor=actor_id(ctx)))

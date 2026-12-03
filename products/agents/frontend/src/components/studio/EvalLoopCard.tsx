@@ -587,12 +587,14 @@ function StartForm({ agentKey, suites, config }: { agentKey: string; suites: Eva
   );
 }
 
-/** Platform admins edit the config every loop uses (target, budget cap, max rounds). */
+/** Platform admins edit the config every loop uses (target, budget cap, max rounds) and the cost cap of ONE mechanism-suite run
+ * (a pricier agent model needs a higher one: a suite whose estimate exceeds it is refused before it starts). */
 function ConfigEditor({ config }: { config: EvalLoopConfig }) {
   const update = useUpdateLoopConfig();
   const [alvo, setAlvo] = useState(String(Math.round(config.alvo * 100)));
   const [orc, setOrc] = useState(String(config.orcamento_usd));
   const [rod, setRod] = useState(String(config.rodadas_max));
+  const [mec, setMec] = useState(String(config.mecanismo_orcamento_usd));
   const [error, setError] = useState<unknown>(null);
   const [local, setLocal] = useState<string | null>(null);
 
@@ -603,11 +605,13 @@ function ConfigEditor({ config }: { config: EvalLoopConfig }) {
     const a = Number(alvo);
     const o = Number(orc.replace(",", "."));
     const r = Number(rod);
+    const m = Number(mec.replace(",", "."));
     if (!Number.isFinite(a) || a <= 0 || a > 100) return setLocal("O alvo deve estar entre 1% e 100%.");
     if (!Number.isFinite(o) || o <= 0) return setLocal("O orçamento deve ser maior que zero.");
     if (!Number.isInteger(r) || r < 1) return setLocal("As rodadas máximas devem ser um número inteiro de 1 ou mais.");
+    if (!Number.isFinite(m) || m <= 0 || m > 500) return setLocal("O custo máximo da suíte de mecanismo deve estar entre US$ 0,01 e US$ 500.");
     try {
-      await update.mutateAsync({ alvo: a / 100, orcamento_usd: o, rodadas_max: r });
+      await update.mutateAsync({ alvo: a / 100, orcamento_usd: o, rodadas_max: r, mecanismo_orcamento_usd: m });
       toast.success("Configuração dos loops salva.");
     } catch (err) {
       setError(err);
@@ -619,7 +623,7 @@ function ConfigEditor({ config }: { config: EvalLoopConfig }) {
       <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">Configuração dos loops</summary>
       <form onSubmit={submit} noValidate className="mt-2 space-y-2">
         <FormError message={local} />
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid gap-2 sm:grid-cols-4">
           <Field label="Alvo (%)">
             <Input type="number" min={1} max={100} step={1} value={alvo} onChange={(e) => setAlvo(e.target.value)} data-testid="loop-config-alvo" />
           </Field>
@@ -628,6 +632,9 @@ function ConfigEditor({ config }: { config: EvalLoopConfig }) {
           </Field>
           <Field label="Rodadas máximas">
             <Input type="number" min={1} step={1} value={rod} onChange={(e) => setRod(e.target.value)} data-testid="loop-config-rodadas" />
+          </Field>
+          <Field label="Custo máximo da suíte de mecanismo (US$)">
+            <Input type="number" min="0.01" max="500" step="0.01" value={mec} onChange={(e) => setMec(e.target.value)} data-testid="loop-config-mecanismo" />
           </Field>
         </div>
         {error != null && <RefusalNote error={error} />}

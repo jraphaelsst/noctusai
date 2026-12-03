@@ -205,12 +205,15 @@ class EvalLoopConfigIn(StrictHttpModel):
     alvo: float = Field(gt=0, le=1)
     orcamento_usd: float = Field(gt=0, le=LOOP_ORCAMENTO_USD_MAX)
     rodadas_max: int = Field(ge=1, le=100)
+    #: the mechanism suite's per-run cost cap (096); omitted (an older client) = keep the stored value.
+    mecanismo_orcamento_usd: float | None = Field(default=None, gt=0, le=LOOP_ORCAMENTO_USD_MAX)
 
 
 class EvalLoopConfigOut(BaseModel):
     alvo: float
     orcamento_usd: float
     rodadas_max: int
+    mecanismo_orcamento_usd: float
     #: the platform admin who last saved it / when (``None`` while the defaults have never been edited)
     alterado_por: UUID | None = None
     alterado_em: datetime | None = None

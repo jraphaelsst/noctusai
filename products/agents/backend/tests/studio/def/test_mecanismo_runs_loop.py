@@ -60,7 +60,7 @@ def test_the_loop_budget_clamps_the_run_cap_and_a_concluded_loop_refuses(studio)
     _, _, _, _, rec = _loop(studio, orcamento=3.0)
     resp = _start(studio, rec.id)
     run = store.runs[UUID(resp.json()["run_id"])]
-    assert run["limite_usd"] == 3.0  # min(settings 5.0, what the loop has left)
+    assert run["limite_usd"] == 3.0  # min(config cap 20.0, what the loop has left)
     _poll(studio, resp.json()["run_id"])  # 100%: the loop concluded
     refused = _start(studio, rec.id)
     assert refused.status_code == 409 and refused.json()["code"] == "loop_encerrado"

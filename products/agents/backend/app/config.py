@@ -257,9 +257,12 @@ class SeedSettings(ProductSettings):
     # migration 014 CHECK) or lower per-run value.
     studio_eval_run_budget_usd: float = 2.00
     # Cost cap for `POST .../draft/mecanismo-runs` (the multi-turn mechanism suite, LIVE model).
-    # `STUDIO_MECANISMO_RUN_BUDGET_USD` env override. A run that reaches it is cut short and never
-    # opens the publish gate.
-    studio_mecanismo_run_budget_usd: float = 5.00
+    # NOT the cap any more (owner 2026-12-03): the cap is the platform-admin config `mecanismo_orcamento_usd`
+    # (agents.runtime_settings, edited in Studio "Configuração dos loops", frozen on each run at start). This env
+    # (`STUDIO_MECANISMO_RUN_BUDGET_USD`) only SEEDS that config's default while it was never edited; unset (None)
+    # = the default derived from the model prices (app/studio/eval_mecanismo_orcamento.py, US$ 20). A run that
+    # reaches the cap is cut short and never opens the publish gate.
+    studio_mecanismo_run_budget_usd: float | None = None
     # Eval-loop gate (migration 076/086): target / budget CAP / max rounds are the platform-admin CONFIG (agents.runtime_settings),
     # not env: see app/studio/eval_loop_config.py.
     # The rolling-24h per-org ceiling on token-started runs (eval + mecanismo) is the SEED setting

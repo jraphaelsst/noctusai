@@ -112,7 +112,7 @@ def test_a_run_is_executed_recorded_and_reported_as_codes_only(studio):
     assert body["status"] == "concluida" and body["aprovado"] and body["completo"] and body["driver"] == "live"
     assert body["casos"][0]["slug"] == "m0" and [e["status"] for e in body["casos"][0]["execucoes"]] == ["aprovado", "aprovado"]
     run = store.runs[UUID(body["run_id"])]
-    assert run["compiled_hash"] == body["compiled_hash"] and run["driver"] == "live" and run["limite_usd"] == 5.0
+    assert run["compiled_hash"] == body["compiled_hash"] and run["driver"] == "live" and run["limite_usd"] == 20.0  # the config default (derived, 096)
 
 
 def test_failures_are_reported_as_assert_and_code(studio):
@@ -332,7 +332,7 @@ class TestSharedDailyCeiling:
     def test_an_eval_spend_plus_a_token_mecanismo_run_crossing_10_is_429(self, studio):
         store = _setup(studio, driver=_Live(_ok()))
         c = self._ceiling(studio)
-        self._eval_spend(c, studio.org_id, 6.0)  # + the mecanismo cap (5.0) = 11.0 > 10.0
+        self._eval_spend(c, studio.org_id, 6.0)  # + the mecanismo cap (the config 20.0, clamped to the ceiling 10.0) = 16.0 > 10.0
         self._token(studio)
         resp = studio.raw.post(URL)
         assert resp.status_code == 429 and resp.json()["code"] == "daily_spend_ceiling_exceeded"
@@ -341,13 +341,13 @@ class TestSharedDailyCeiling:
     def test_under_the_ceiling_a_token_mecanismo_run_reserves_and_settles_to_its_cost(self, studio):
         _setup(studio, driver=_Live(_ok()))
         c = self._ceiling(studio)
-        self._eval_spend(c, studio.org_id, 4.0)  # 4.0 + 5.0 = 9.0 <= 10.0
+        # a token run reserves its cap, clamped to the daily ceiling (the config cap 20.0 > 10.0): with nothing else spent it fits
         self._token(studio)
         resp = studio.raw.post(URL)
         assert resp.status_code == 202, resp.text
         _poll(studio, resp.json()["run_id"])
-        # settled to the actual (fake driver, ~0 cost): the 5.0 cap no longer counts, so another 5.0 fits
-        self._eval_spend(c, studio.org_id, 5.0)
+        # settled to the actual (fake driver, ~0 cost): the reserved 10.0 no longer counts, so another 10.0 fits
+        self._eval_spend(c, studio.org_id, 10.0)
 
     def test_a_failed_lookup_refuses_the_token_run_with_a_503(self, studio):
         _setup(studio, driver=_Live(_ok()))

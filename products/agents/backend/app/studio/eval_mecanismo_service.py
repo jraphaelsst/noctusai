@@ -16,7 +16,7 @@ from app.studio.eval_mecanismo import SuiteResultado, executar_suite
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["ORFA_ERRO", "varrer_runs_orfas", "SuiteVazia", "TodosConsolidados", "DriverSemTipo", "rodar_suite_mecanismo", "iniciar_suite_mecanismo", "concluir_suite_mecanismo"]
+__all__ = ["OrcamentoInsuficiente", "conferir_orcamento", "ORFA_ERRO", "varrer_runs_orfas", "SuiteVazia", "TodosConsolidados", "DriverSemTipo", "rodar_suite_mecanismo", "iniciar_suite_mecanismo", "concluir_suite_mecanismo"]
 
 _TIPOS = ("live", "fake")
 #: The fixed ``erro`` of a run whose runner died with the process.
@@ -44,6 +44,38 @@ class TodosConsolidados(RuntimeError):
     """Every active mechanism case is consolidated and unaffected: a default run would execute nothing (use ``rodar_tudo``)."""
 
 
+class OrcamentoInsuficiente(RuntimeError):
+    """The estimated cost of the suite exceeds the run's cost cap: refused BEFORE a run is booked (owner 2026-12-03). ``mensagem`` is the
+    pt-BR text shown to the admin."""
+
+    def __init__(self, mensagem: str, *, estimativa: float, teto: float) -> None:
+        super().__init__(mensagem)
+        self.mensagem, self.estimativa, self.teto = mensagem, estimativa, teto
+
+
+def conferir_orcamento(
+    casos: Sequence[Any], *, provider: str, modelo: str, custo_medido: float | None, limite: float, nome_teto: str,
+) -> float | None:
+    """Estimate the suite (``sum(k)`` executions x the per-execution cost: the last measured run of this agent+model, else the measured
+    reference run scaled by the model price) and raise :class:`OrcamentoInsuficiente` when it exceeds ``limite``. Returns the estimate,
+    or ``None`` when the model is unpriced AND unmeasured (nothing to estimate from; logged, the run's hard cap still applies)."""
+    from app.studio.eval_mecanismo_orcamento import custo_por_execucao_referencia, estimar_custo_usd, mensagem_recusa
+
+    por_exec, origem = custo_medido, "medido na última execução deste agente com este modelo"
+    if not por_exec:
+        por_exec, origem = custo_por_execucao_referencia(provider, modelo), "preço do modelo sobre a execução de referência medida"
+    if not por_exec:
+        logger.warning("agents.eval.mecanismo_sem_estimativa modelo=%s (sem preço no catálogo e sem execução medida)", modelo)
+        return None
+    execucoes = sum(int(c.k) for c in casos)
+    estimativa = estimar_custo_usd(execucoes, por_exec)
+    if estimativa > limite:
+        raise OrcamentoInsuficiente(mensagem_recusa(
+            estimativa=estimativa, execucoes=execucoes, por_execucao=por_exec, modelo=modelo, origem=origem, teto=limite,
+            nome_teto=nome_teto), estimativa=estimativa, teto=limite)
+    return estimativa
+
+
 class DriverSemTipo(RuntimeError):
     """The driver does not declare ``tipo`` in ('live','fake'): refuse rather than guess (fail closed)."""
 
@@ -61,13 +93,16 @@ def iniciar_suite_mecanismo(
     consolidacao: Any = None,
     partes: Any = None,
     rodar_tudo: bool = False,
+    pre_voo: Any = None,
 ) -> tuple[UUID, list]:
     """Validate the driver, load the active cases and book the run (``executando``). Returns ``(run_id, casos)``.
     The first half of a run: the HTTP trigger does this synchronously (so a refusal is a 409 at once) and hands the
     execution to :func:`concluir_suite_mecanismo` in the background.
 
     ``consolidacao`` (eval consolidation store): a default run (not ``rodar_tudo``) drops the cases that are consolidated and
-    unaffected and records them as skipped against the run; the publish gate then counts those still-consolidated cases as covered."""
+    unaffected and records them as skipped against the run; the publish gate then counts those still-consolidated cases as covered.
+
+    ``pre_voo(casos)`` (optional) is called with the cases that will run, BEFORE the run is booked; it may raise to refuse."""
     tipo = getattr(driver, "tipo", None)
     if tipo not in _TIPOS:
         raise DriverSemTipo("driver.tipo must be 'live' or 'fake'")
@@ -86,6 +121,8 @@ def iniciar_suite_mecanismo(
         if sel.pulados:
             quer = set(sel.rodar)
             casos = [c for c in casos if c.id in quer]
+    if pre_voo is not None:
+        pre_voo(casos)  # the cost pre-flight, on the cases that WILL run: refuses before anything is booked
     run_id = store.start_run(
         org_id, agent_id, version_id, compiled_hash=compiled_hash, driver=tipo,
         limite_usd=limite_usd, started_by=started_by, total_casos=len(casos),
