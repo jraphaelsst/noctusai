@@ -137,11 +137,19 @@ Every key is always present; a value that cannot be computed is `null`.
 Adding a key is a minor change (v1 -> v1.1); renaming/removing one bumps the
 major. `diff_reports(previous, current)` compares two `to_dict()`s
 (`noctus.meta-ads-kpis-diff/v1`, see its docstring).
+
+## The account report — `noctus.meta-ads-account/v1`
+
+`build_account_report(...)` is the weekly-brief view over EVERY ad of the account
+(totals per objective, one row per property, uncoded-ad spend, daily series, campaign
+status changes, deterministic flags); `diff_account_reports` is its run-over-run diff.
+The contract is in the function's docstring; thresholds are the named constants above it.
 """
 
 from __future__ import annotations
 
 import re
+import statistics
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
@@ -1574,7 +1582,438 @@ def diff_reports(previous: Mapping[str, Any], current: Mapping[str, Any]) -> dic
     }
 
 
+# ─── account report (the weekly brief) ────────────────────────────────────
+
+ACCOUNT_SCHEMA = "noctus.meta-ads-account/v1"
+ACCOUNT_DIFF_SCHEMA = "noctus.meta-ads-account-diff/v1"
+#: The objective whose CPL is THE account CPL (spend of those ads / their form leads);
+#: never blended with another objective.
+LEADS_OBJECTIVE = "OUTCOME_LEADS"
+#: Activity `event_type` marker of a status flip (`update_campaign_run_status`, `update_ad_run_status`, ...).
+STATUS_EVENT_MARKER = "run_status"
+
+# Flag thresholds (named so a consumer can quote the rule; echoed in `thresholds`).
+CPL_RISE_PCT = 50.0                  # window CPL >= lifetime CPL by this many %
+CPL_MIN_WINDOW_LEADS = 3             # window leads needed to trust the window CPL
+CPL_MIN_LIFETIME_LEADS = 5           # lifetime leads needed to trust the lifetime CPL
+CLICK_TO_LEAD_LOW_RATIO = 0.5        # click->lead <= this x the account median
+CLICK_TO_LEAD_MIN_CLICKS = 100       # link clicks a property needs to be judged (and to enter the median)
+CLICK_TO_LEAD_MIN_PROPERTIES = 3     # properties needed to have a median
+ZERO_LEAD_DAYS = 3                   # trailing delivery days with spend and 0 leads
+QUALIFIED_SHARE_HIGH_PCT = 90.0      # qualified / form leads >= this = CRM sends an early stage
+QUALIFIED_MIN_LEADS = 5              # form leads needed to read the share
+UNCODED_SPEND_SHARE_PCT = 1.0        # spend of ads without a ONE code >= this % of the total
+FLAG_SEVERITIES = ("critical", "warning", "info")
+
+ACCOUNT_THRESHOLDS: dict[str, float | int | str] = {
+    "leads_objective": LEADS_OBJECTIVE,
+    "cpl_rise_pct": CPL_RISE_PCT,
+    "cpl_min_window_leads": CPL_MIN_WINDOW_LEADS,
+    "cpl_min_lifetime_leads": CPL_MIN_LIFETIME_LEADS,
+    "click_to_lead_low_ratio": CLICK_TO_LEAD_LOW_RATIO,
+    "click_to_lead_min_clicks": CLICK_TO_LEAD_MIN_CLICKS,
+    "click_to_lead_min_properties": CLICK_TO_LEAD_MIN_PROPERTIES,
+    "zero_lead_days": ZERO_LEAD_DAYS,
+    "qualified_share_high_pct": QUALIFIED_SHARE_HIGH_PCT,
+    "qualified_min_leads": QUALIFIED_MIN_LEADS,
+    "uncoded_spend_share_pct": UNCODED_SPEND_SHARE_PCT,
+}
+
+_FUNNEL_KEYS = (
+    "objective", "ads", "spend", "impressions", "cpm", "link_clicks", "link_ctr_pct", "form_leads",
+    "cpl", "click_to_lead_pct", "qualified", "cost_per_qualified", "qualified_share_pct",
+)
+
+
+def _brief(f: ObjectiveFunnel | None) -> dict[str, Any] | None:
+    return {k: getattr(f, k) for k in _FUNNEL_KEYS} if f is not None else None
+
+
+def _leads_funnel(funnels: Iterable[ObjectiveFunnel]) -> ObjectiveFunnel | None:
+    return next((f for f in funnels if f.objective == LEADS_OBJECTIVE), None)
+
+
+def _hook_pct(rows: Sequence[AdAnalyticsRow]) -> float | None:
+    """Window 3 s hook: 3 s views / impressions over the rows that report video views at all."""
+    vid = [r for r in rows if r.video.views_3s is not None]
+    return pct(sum(_f(r.video.views_3s) for r in vid), sum(_f(r.impressions) for r in vid))
+
+
+def _zero_lead_run(rows: Sequence[AdAnalyticsRow]) -> tuple[int, float]:
+    """(delivery days, spend) since the last day with a lead, over daily `rows` (a day without
+    spend is skipped, a day with a lead ends the run)."""
+    by_day: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
+    for r in rows:
+        if r.date_start:
+            by_day[r.date_start][0] += _f(r.spend)
+            by_day[r.date_start][1] += form_leads(r)
+    days, spend = 0, 0.0
+    for d in sorted(by_day, reverse=True):
+        s, leads = by_day[d]
+        if leads > 0:
+            break
+        if s > 0:
+            days, spend = days + 1, spend + s
+    return days, spend
+
+
+def _when(v: Any) -> str | None:
+    if v is None:
+        return None
+    return v.isoformat() if hasattr(v, "isoformat") else str(v)
+
+
+def _status_changes(
+    activities: Iterable[Any], names: Mapping[str, str], since: str | None, until: str | None,
+) -> list[dict[str, Any]]:
+    """Status flips from the account change log, oldest first. Never carries the actor (a person)."""
+    out = []
+    for a in activities:
+        etype = str(_get(a, "event_type") or "")
+        if STATUS_EVENT_MARKER not in etype:
+            continue
+        at = _when(_get(a, "occurred_at"))
+        if at is None or (since and at[:10] < since) or (until and at[:10] > until):
+            continue
+        oid = _get(a, "object_id")
+        raw = _get(a, "raw") or {}
+        out.append({
+            "occurred_at": at,
+            "object_level": _get(a, "object_level"),
+            "object_id": oid,
+            "object_name": names.get(str(oid)) or raw.get("object_name"),
+            "event_type": etype,
+            "old_value": _get(a, "old_value"),
+            "new_value": _get(a, "new_value"),
+        })
+    return sorted(out, key=lambda c: (c["occurred_at"], str(c["object_id"]), c["event_type"]))
+
+
+def _flag(code: str, severity: str, scope_kind: str, scope_id: str | None, message: str,
+          numbers: Mapping[str, Any]) -> dict[str, Any]:
+    return {"code": code, "severity": severity, "scope": {"kind": scope_kind, "id": scope_id},
+            "message": message, "numbers": dict(numbers)}
+
+
+def _account_flags(
+    *, props: Sequence[Mapping[str, Any]], totals: Mapping[str, Any], uncoded: Mapping[str, Any],
+    cov: Coverage, campaigns_total: int, active_campaigns: int | None,
+) -> list[dict[str, Any]]:
+    flags: list[dict[str, Any]] = []
+    if campaigns_total and active_campaigns == 0:
+        flags.append(_flag(
+            "all_campaigns_paused", "critical", "account", None,
+            "no campaign is ACTIVE now; nothing delivers until one is reactivated",
+            {"campaigns_total": campaigns_total, "active_campaigns": 0},
+        ))
+    if cov.status != "complete":
+        flags.append(_flag(
+            "coverage_incomplete", "warning", "account", None,
+            f"daily data covers the window {cov.status}: spend and leads are lower bounds",
+            {"status": cov.status, "days_with_rows": cov.days_with_rows, "window_days": cov.window_days},
+        ))
+    lo = totals.get("leads_objective")
+    if lo and lo["spend"] > 0 and lo["form_leads"] == 0:
+        flags.append(_flag(
+            "objective_without_leads", "warning", "account", LEADS_OBJECTIVE,
+            f"{LEADS_OBJECTIVE} ads spent {lo['spend']:.2f} in the window and produced no form lead",
+            {"spend": lo["spend"], "form_leads": 0, "link_clicks": lo["link_clicks"]},
+        ))
+    if lo and (lo.get("qualified_share_pct") or 0) >= QUALIFIED_SHARE_HIGH_PCT and lo["form_leads"] >= QUALIFIED_MIN_LEADS:
+        flags.append(_flag(
+            "qualified_share_high", "info", "account", LEADS_OBJECTIVE,
+            f"qualified leads are {lo['qualified_share_pct']:.0f}% of form leads: the CRM is probably sending an early stage",
+            {"qualified": lo["qualified"], "form_leads": lo["form_leads"],
+             "qualified_share_pct": lo["qualified_share_pct"]},
+        ))
+    if uncoded["spend"] > 0 and (uncoded["share_pct"] or 0) >= UNCODED_SPEND_SHARE_PCT:
+        flags.append(_flag(
+            "uncoded_spend", "warning", "account", None,
+            f"{len(uncoded['ads'])} ad(s) without a ONE code spent {uncoded['spend']:.2f} "
+            f"({uncoded['share_pct']:.1f}% of the total): their results belong to no property",
+            {"spend": uncoded["spend"], "share_pct": uncoded["share_pct"], "ads": len(uncoded["ads"]),
+             "form_leads": uncoded["form_leads"]},
+        ))
+    rated = [p for p in props if p["link_clicks"] and p["link_clicks"] >= CLICK_TO_LEAD_MIN_CLICKS
+             and p["click_to_lead_pct"] is not None]
+    median = (statistics.median(p["click_to_lead_pct"] for p in rated)
+              if len(rated) >= CLICK_TO_LEAD_MIN_PROPERTIES else None)
+    for p in props:
+        code = p["property_code"]
+        lo_w, lo_l = p["leads_objective"], p["lifetime_leads_objective"]
+        if lo_w and lo_l and p["cpl"] and p["lifetime_cpl"] and p["form_leads"] >= CPL_MIN_WINDOW_LEADS \
+                and lo_l["form_leads"] >= CPL_MIN_LIFETIME_LEADS:
+            rise = _change_pct(p["cpl"], p["lifetime_cpl"])
+            if rise is not None and rise >= CPL_RISE_PCT:
+                flags.append(_flag(
+                    "cpl_up_vs_lifetime", "warning", "property", code,
+                    f"{code}: window CPL {p['cpl']:.2f} is {rise:.0f}% above its lifetime CPL {p['lifetime_cpl']:.2f}",
+                    {"cpl": p["cpl"], "lifetime_cpl": p["lifetime_cpl"], "change_pct": rise,
+                     "window_leads": p["form_leads"], "lifetime_leads": lo_l["form_leads"],
+                     "window_spend": lo_w["spend"]},
+                ))
+        if median and p in rated and p["click_to_lead_pct"] <= CLICK_TO_LEAD_LOW_RATIO * median:
+            flags.append(_flag(
+                "click_to_lead_low", "warning", "property", code,
+                f"{code}: click->lead {p['click_to_lead_pct']:.2f}% is far below the account median {median:.2f}%",
+                {"click_to_lead_pct": p["click_to_lead_pct"], "account_median_pct": median,
+                 "link_clicks": p["link_clicks"], "form_leads": p["form_leads"], "properties_in_median": len(rated)},
+            ))
+        if p["zero_lead_days"] >= ZERO_LEAD_DAYS:
+            flags.append(_flag(
+                "spend_without_leads", "warning", "property", code,
+                f"{code}: {p['zero_lead_days']} delivery day(s) in a row with spend {p['zero_lead_spend']:.2f} and no lead",
+                {"days": p["zero_lead_days"], "spend": p["zero_lead_spend"], "window_leads": p["form_leads"]},
+            ))
+        if lo_w and (lo_w.get("qualified_share_pct") or 0) >= QUALIFIED_SHARE_HIGH_PCT \
+                and lo_w["form_leads"] >= QUALIFIED_MIN_LEADS:
+            flags.append(_flag(
+                "qualified_share_high", "info", "property", code,
+                f"{code}: qualified leads are {lo_w['qualified_share_pct']:.0f}% of form leads: the CRM is probably sending an early stage",
+                {"qualified": lo_w["qualified"], "form_leads": lo_w["form_leads"],
+                 "qualified_share_pct": lo_w["qualified_share_pct"]},
+            ))
+    order = {s: i for i, s in enumerate(FLAG_SEVERITIES)}
+    return sorted(flags, key=lambda f: (order[f["severity"]], f["code"], str(f["scope"]["id"])))
+
+
+def build_account_report(
+    lifetime_rows: Iterable[RowLike],
+    daily_rows: Iterable[RowLike] = (),
+    *,
+    window_since: date | str,
+    window_until: date | str | None = None,
+    history_since: date | str | None = None,
+    campaign_objectives: Mapping[str, str] | None = None,
+    campaigns: Iterable[Mapping[str, Any]] | None = None,
+    activities: Iterable[Any] = (),
+    object_names: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """The account-level weekly brief (`noctus.meta-ads-account/v1`) over EVERY ad of the account.
+
+    Same numbers as the per-property reports by construction: each property row is the
+    `window_funnel` / `objective_rollup` / `coverage` of ITS ads (the helpers `build_report` uses).
+    Never blends objectives: spend is summed across objectives, every rate belongs to ONE objective;
+    the headline CPL is the `LEADS_OBJECTIVE` ads' spend / their form leads.
+
+    Inputs: Graph-shaped lifetime + daily ad rows (daily rows of the window at least);
+    `campaigns` = `[{id, name, objective, effective_status}]` (the current state: active count, the
+    all-paused flag); `activities` = account change log (`AdActivity` or its dict); `object_names` =
+    `{object_id: name}` for the change log. Contract::
+
+        {"schema", "window": {since, until}, "coverage": Coverage, "attribution_windows",
+         "thresholds": ACCOUNT_THRESHOLDS,
+         "totals": {"spend", "impressions", "link_clicks", "form_leads",      # all objectives, summed
+                    "by_objective": [funnel], "leads_objective": funnel | null,
+                    "lifetime_leads_objective": funnel | null,
+                    "properties": n, "campaigns": n | null, "active_campaigns": n | null},
+         "properties": [{"property_code", "ads", "spend", "last_delivery",   # spend = all objectives
+                         "objectives": [funnel], "leads_objective": funnel | null,
+                         "lifetime_leads_objective": funnel | null,
+                         # headline = the leads-objective funnel (null without one):
+                         "form_leads", "cpl", "lifetime_cpl", "link_clicks", "link_ctr_pct",
+                         "click_to_lead_pct", "cpm", "qualified_share_pct",
+                         "hook_3s_pct",                    # window, ads reporting video views
+                         "coverage_status", "zero_lead_days", "zero_lead_spend"}],
+         "uncoded": {"spend", "share_pct", "form_leads", "ads": [{ad_id, ad_name, campaign_name,
+                     objective, spend, form_leads}]},
+         "daily": [DayPoint], "campaigns": [{id, name, objective, effective_status}],
+         "status_changes": [{occurred_at, object_level, object_id, object_name, event_type,
+                             old_value, new_value}],      # no actor
+         "flags": [{code, severity, scope: {kind, id}, message, numbers}]}
+
+    `funnel` = `ObjectiveFunnel` reduced to objective/ads/spend/impressions/cpm/link_clicks/
+    link_ctr_pct/form_leads/cpl/click_to_lead_pct/qualified/cost_per_qualified/qualified_share_pct.
+    Flags (thresholds above) always cite the numbers and sample they used."""
+    since, until = _iso(window_since), _iso(window_until)
+    if since is None:
+        raise ValueError("window_since is required")
+    life = as_rows(lifetime_rows)
+    daily = as_rows(daily_rows)
+    cov = coverage(daily, window_since=since, window_until=until, history_since=history_since)
+    until = until or cov.window_until
+    windows = attribution_windows_seen(life + daily)
+    win = [r for r in daily if _in_window(r, since, until)]
+
+    def funnels(rows: list[AdAnalyticsRow]) -> list[ObjectiveFunnel]:
+        return window_funnel(rows, since, until, campaign_objectives=campaign_objectives,
+                             windows=windows, coverage_status=cov.status)
+
+    by_code: dict[str | None, dict[str, list[AdAnalyticsRow]]] = defaultdict(lambda: {"life": [], "win": []})
+    for r in life:
+        by_code[parse_property_code(r.ad_name)]["life"].append(r)
+    for r in win:
+        by_code[parse_property_code(r.ad_name)]["win"].append(r)
+
+    props: list[dict[str, Any]] = []
+    for code, g in by_code.items():
+        if code is None:
+            continue
+        fs = funnels(g["win"])
+        lead_f = _leads_funnel(fs)
+        life_f = _leads_funnel(objective_rollup(g["life"], campaign_objectives=campaign_objectives, windows=windows))
+        pcov = coverage(g["win"], window_since=since, window_until=until, history_since=history_since)
+        zl_days, zl_spend = _zero_lead_run([r for r in g["win"]
+                                            if _objective(r, campaign_objectives) == LEADS_OBJECTIVE])
+        dates = sorted(r.date_start for r in g["win"] if _f(r.spend) > 0 and r.date_start)
+        props.append({
+            "property_code": code,
+            "ads": len({r.ad_id for r in g["life"] or g["win"]}),
+            "spend": sum(f.spend for f in fs),
+            "last_delivery": dates[-1] if dates else None,
+            "objectives": [_brief(f) for f in fs],
+            "leads_objective": _brief(lead_f),
+            "lifetime_leads_objective": _brief(life_f),
+            "form_leads": lead_f.form_leads if lead_f else None,
+            "cpl": lead_f.cpl if lead_f else None,
+            "lifetime_cpl": life_f.cpl if life_f else None,
+            "link_clicks": lead_f.link_clicks if lead_f else None,
+            "link_ctr_pct": lead_f.link_ctr_pct if lead_f else None,
+            "click_to_lead_pct": lead_f.click_to_lead_pct if lead_f else None,
+            "cpm": lead_f.cpm if lead_f else None,
+            "qualified_share_pct": lead_f.qualified_share_pct if lead_f else None,
+            "hook_3s_pct": _hook_pct([r for r in g["win"] if _f(r.spend) > 0]),
+            "coverage_status": pcov.status if win else cov.status,
+            "zero_lead_days": zl_days,
+            "zero_lead_spend": zl_spend,
+        })
+    props.sort(key=lambda p: (-p["spend"], p["property_code"]))
+
+    all_f = funnels(win)
+    lead_all = _leads_funnel(all_f)
+    life_all = _leads_funnel(objective_rollup(life, campaign_objectives=campaign_objectives, windows=windows))
+    total_spend = sum(f.spend for f in all_f)
+
+    ugroup = by_code.get(None, {"life": [], "win": []})
+    ads: dict[str, dict[str, Any]] = {}
+    for r in ugroup["win"]:
+        a = ads.setdefault(r.ad_id or "?", {
+            "ad_id": r.ad_id, "ad_name": r.ad_name, "campaign_name": r.campaign_name,
+            "objective": _objective(r, campaign_objectives), "spend": 0.0, "form_leads": 0.0})
+        a["spend"] += _f(r.spend)
+        a["form_leads"] += form_leads(r)
+    unc_ads = sorted((a for a in ads.values() if a["spend"] > 0), key=lambda a: (-a["spend"], str(a["ad_id"])))
+    unc_spend = sum(a["spend"] for a in unc_ads)
+    uncoded = {"spend": unc_spend, "share_pct": pct(unc_spend, total_spend),
+               "form_leads": sum(a["form_leads"] for a in unc_ads), "ads": unc_ads}
+
+    camps = [{"id": c.get("id"), "name": c.get("name"), "objective": c.get("objective"),
+              "effective_status": c.get("effective_status")} for c in (campaigns or ())]
+    camps.sort(key=lambda c: (str(c["name"]), str(c["id"])))
+    active = sum(1 for c in camps if c["effective_status"] == "ACTIVE") if campaigns is not None else None
+    names = {**{str(c["id"]): c["name"] for c in camps if c["name"]}, **(object_names or {})}
+    totals = {
+        "spend": total_spend,
+        "impressions": sum(f.impressions for f in all_f),
+        "link_clicks": sum(f.link_clicks for f in all_f),
+        "form_leads": sum(f.form_leads for f in all_f),
+        "by_objective": [_brief(f) for f in all_f],
+        "leads_objective": _brief(lead_all),
+        "lifetime_leads_objective": _brief(life_all),
+        "properties": len(props),
+        "campaigns": len(camps) if campaigns is not None else None,
+        "active_campaigns": active,
+    }
+    return {
+        "schema": ACCOUNT_SCHEMA,
+        "window": {"since": since, "until": until},
+        "coverage": cov.to_dict(),
+        "attribution_windows": list(windows),
+        "thresholds": dict(ACCOUNT_THRESHOLDS),
+        "totals": totals,
+        "properties": props,
+        "uncoded": uncoded,
+        "daily": [d.to_dict() for d in daily_series(win, since, until, covered_since=cov.covered_since)],
+        "campaigns": camps,
+        "status_changes": _status_changes(activities, names, since, until),
+        "flags": _account_flags(props=props, totals=totals, uncoded=uncoded, cov=cov,
+                                campaigns_total=len(camps), active_campaigns=active),
+    }
+
+
+DIFF_ACCOUNT_PROPERTY_METRICS = ("spend", "form_leads", "cpl", "link_ctr_pct", "click_to_lead_pct", "cpm", "hook_3s_pct")
+DIFF_ACCOUNT_TOTAL_METRICS = ("spend", "form_leads", "link_clicks", "active_campaigns")
+
+
+def _flag_key(f: Mapping[str, Any]) -> tuple[str, str, str]:
+    s = f.get("scope") or {}
+    return str(f.get("code")), str(s.get("kind")), str(s.get("id"))
+
+
+def diff_account_reports(previous: Mapping[str, Any], current: Mapping[str, Any]) -> dict[str, Any]:
+    """Run-over-run diff of two `build_account_report` dicts (`noctus.meta-ads-account-diff/v1`).
+
+    Windows of different length are diffed but flagged (`window_length_differs`: totals scale
+    with the days). A `not_loaded` window is never diffed as zero (`comparable=False` + reason).
+    `properties`: per code `change` new | removed | continuing + the deltas of
+    DIFF_ACCOUNT_PROPERTY_METRICS; `totals`: DIFF_ACCOUNT_TOTAL_METRICS + the leads-objective CPL;
+    `new_flags` / `resolved_flags` by (code, scope); `campaign_status_changes` = the current run's
+    status flips (the history is the window's, not a delta)."""
+    ps, cs = _cov_status(previous), _cov_status(current)
+    notes: list[dict[str, Any]] = []
+    comparable, reason = True, None
+    if "not_loaded" in (ps, cs):
+        comparable, reason = False, f"window not loaded (previous={ps}, current={cs}) - not diffed as zero"
+        notes.append({"code": "window_not_comparable", "message": reason})
+    elif "partial" in (ps, cs):
+        notes.append({"code": "window_partial",
+                      "message": f"window coverage previous={ps}, current={cs}: deltas are lower bounds"})
+
+    def span(r: Mapping[str, Any]) -> int | None:
+        w = r.get("window") or {}
+        try:
+            return (date.fromisoformat(w["until"]) - date.fromisoformat(w["since"])).days + 1
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    lp, lc = span(previous), span(current)
+    if lp != lc:
+        notes.append({"code": "window_length_differs",
+                      "message": f"previous window {lp} day(s), current {lc}: compare rates, not sums"})
+
+    pt, ct = previous.get("totals") or {}, current.get("totals") or {}
+    totals: dict[str, Any] = {m: (_delta(_metric(pt, m), _metric(ct, m)) if comparable else None)
+                              for m in DIFF_ACCOUNT_TOTAL_METRICS}
+    totals["leads_objective_cpl"] = (
+        _delta(_metric(pt.get("leads_objective"), "cpl"), _metric(ct.get("leads_objective"), "cpl"))
+        if comparable else None)
+    pp = {p["property_code"]: p for p in previous.get("properties") or []}
+    cp = {p["property_code"]: p for p in current.get("properties") or []}
+    props = []
+    for code in sorted(set(pp) | set(cp), key=lambda k: -float((cp.get(k) or pp.get(k) or {}).get("spend") or 0)):
+        p, c = pp.get(code), cp.get(code)
+        props.append({
+            "property_code": code,
+            "change": "new" if p is None else "removed" if c is None else "continuing",
+            "comparable": comparable,
+            "deltas": ({m: _delta(_metric(p, m), _metric(c, m)) for m in DIFF_ACCOUNT_PROPERTY_METRICS}
+                       if comparable else None),
+        })
+    pf = {_flag_key(f): f for f in previous.get("flags") or []}
+    cf = {_flag_key(f): f for f in current.get("flags") or []}
+    return {
+        "schema": ACCOUNT_DIFF_SCHEMA,
+        "previous": {"window": previous.get("window"), "coverage_status": ps},
+        "current": {"window": current.get("window"), "coverage_status": cs},
+        "comparable": comparable,
+        "reason": reason,
+        "totals": totals,
+        "properties": props,
+        "new_flags": [cf[k] for k in sorted(set(cf) - set(pf))],
+        "resolved_flags": [pf[k] for k in sorted(set(pf) - set(cf))],
+        "campaign_status_changes": [c for c in current.get("status_changes") or []
+                                    if str(c.get("object_level") or "").lower().startswith("campaign")],
+        "notes": notes,
+    }
+
+
 __all__ = [
+    "diff_account_reports",
+    "build_account_report",
+    "LEADS_OBJECTIVE",
+    "ACCOUNT_THRESHOLDS",
+    "ACCOUNT_SCHEMA",
+    "ACCOUNT_DIFF_SCHEMA",
     "AdKpis",
     "AdSetSettings",
     "BreakdownBucket",
