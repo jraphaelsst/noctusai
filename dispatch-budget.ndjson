@@ -480,3 +480,4 @@
 {"ts": "2026-12-02T21:24:16.935372+00:00", "slug": "sw-cs-criacao-fx-null-safe", "agent": "backend-engineer", "duration_minutes": 12.0, "estimated_tokens": null, "outcome": "landed", "notes": "NULL-safe fx_check via forward migration 385 (NOT VALID + conditional VALIDATE), probe repointed, 34+93 tests green; prod violator check done by steward"}
 {"ts": "2026-12-02T22:42:23.175739+00:00", "slug": "hook-guard-test-tmp-export", "agent": "engineer", "duration_minutes": 0.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
 {"ts": "2026-12-03T00:39:18.001084+00:00", "slug": "learning-ledger-followups", "agent": "tooling-engineer", "duration_minutes": 0.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
+{"ts": "2026-12-03T13:26:37.715498+00:00", "slug": "agents-evals-run-scope-behaviour", "agent": "backend-engineer", "duration_minutes": 0.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
