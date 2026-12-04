@@ -42,6 +42,20 @@
 
 name: noctusai-infra-prod
 
+# Log retention (LGPD gap L6, 2026-12-04): json-file rotates by SIZE only, so the cap is declared here in git
+# (the host /etc/docker/daemon.json is not versioned and applies only to containers created after a daemon
+# restart). Quiet infra logs ~tens of KB/day, so 2 MB x 3 = 6 MB holds weeks, not years; WAHA 5 MB x 3.
+x-logging-small: &logging-small
+  driver: json-file
+  options:
+    max-size: "2m"
+    max-file: "3"
+x-logging-waha: &logging-waha
+  driver: json-file
+  options:
+    max-size: "5m"
+    max-file: "3"
+
 services:
   redis:
     # Pinned 2026-11-15 to the digest PROD IS RUNNING (was floating 7-alpine), so the pin is a no-op recreate.
@@ -59,6 +73,7 @@ services:
     networks:
       - noctus-net
     restart: unless-stopped
+    logging: *logging-small
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 30s
@@ -104,6 +119,7 @@ services:
       - no-new-privileges:true
     read_only: true
     restart: unless-stopped
+    logging: *logging-small
     healthcheck:
       # `healthcheck` ACL user: nopass, +ping only (the default user is off). Reveals liveness, nothing else.
       test: ["CMD-SHELL", "redis-cli --no-auth-warning --user healthcheck --pass x ping | grep -q PONG"]
@@ -145,6 +161,7 @@ services:
       - no-new-privileges:true
     read_only: true
     restart: unless-stopped
+    logging: *logging-small
     healthcheck:
       test: ["CMD-SHELL", "redis-cli --no-auth-warning --user healthcheck --pass x ping | grep -q PONG"]
       interval: 30s
@@ -191,6 +208,7 @@ services:
       retries: 3
       start_period: 30s
     restart: unless-stopped
+    logging: *logging-small
     profiles:
       - cache
       - full
@@ -228,6 +246,7 @@ services:
     networks:
       - noctus-net
     restart: unless-stopped
+    logging: *logging-waha
     profiles:
       - waha
       - full
