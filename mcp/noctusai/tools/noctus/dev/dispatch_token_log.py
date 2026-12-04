@@ -1,29 +1,29 @@
-"""dispatch_token_log — manual per-dispatch token-budget logging.
+"""dispatch_token_log — per-dispatch completion logging (dispatch-budget + slice-scores).
 
 Why this exists
     The original diagnostic wanted automatic per-dispatch token tracking:
     "per-dispatch tokens consumed, time-to-completion, did it land?"
-
-    Claude Code's harness does NOT expose dispatch lifecycle hooks we
-    can attach to. Automatic logging requires harness-side support we
-    don't control.
-
-    This module ships the MANUAL log path: the architect (after each
-    dispatch) logs the slug + duration + estimated tokens + outcome.
-    Trend analysis is the architect's responsibility for now; when the
-    harness exposes hooks, swap the manual call for an automatic one.
 
 What it logs
     Each entry: ts, slug, agent, duration_minutes, estimated_tokens,
     outcome (landed | drift-found | failed | escalated), notes.
 
 Where it lives
-    `project-history/dispatch-budget.ndjson` (committed; trend history
-    is shared methodology signal).
+    `dispatch-budget.ndjson` on the orphan `origin/ledgers` branch (via
+    `_ledger_store`). The `project-history/dispatch-budget.ndjson` copy on
+    `dev` is the frozen pre-2026-09-24 legacy copy (1 row) that the dual-read
+    merges in; it is NOT the ledger — read with `read_ledger_text` /
+    `dispatch_completion_summary`, never `cat` (roadmap
+    `ledgers-off-dev-2026-09.md` S4 deletes the dev copies).
 
-Status
-    Manual-instrument path. The automatic path is a future enhancement
-    deferred until harness exposes session lifecycle hooks.
+Status (2026-12-04)
+    The ROW is automatic: `task_branch` integrate/enqueue refuses an
+    unscored engineer slice (slice-score gate) and, given `score=`, calls
+    `log_completion` itself — 490 rows on origin/ledgers by 2026-12-03. A
+    score's `tokens` / `wall_s_measured` now fill this row's
+    `estimated_tokens` / a zero `duration_minutes`.
+    The TOKEN COUNT is still caller-supplied (null in ~73% of rows).
+    NOC-REMEDIATE[dispatch-token-autofill]: fill estimated_tokens from the subagent transcript (usage_eval already parses <session>/subagents/agent-<id>.jsonl usage per message id); blocker = no recorded join from a slice slug to its agent id - record it at dispatch (SubagentStart hook payload carries agent_id) then read it at integrate — 2026-12-04
 
 KB § CONTEXT/PATTERNS/common/dispatch-token-log.md.
 """
@@ -173,6 +173,12 @@ def log_completion(
         if not built.get("ok"):
             return built
         score_row = built["row"]
+    # The score= payload (the integrate/enqueue path) already carries measured tokens and wall
+    # time: they fill this row when the caller passed no estimate / a zero duration (2026-12-04).
+    if estimated_tokens is None and score_row is not None and score_row.get("tokens"):
+        estimated_tokens = score_row["tokens"]
+    if not duration_minutes and score_row is not None and score_row.get("wall_s_measured"):
+        duration_minutes = round(float(score_row["wall_s_measured"]) / 60, 1)
     entry = {
         "ts": _now_iso(),
         "slug": slug.strip(),

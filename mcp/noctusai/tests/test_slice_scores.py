@@ -47,6 +47,28 @@ class _FakeAI:
         return {"ok": True, "entry": {"ts": f"2026-11-04T00:00:0{len(self.calls)}+00:00"}}
 
 
+class TestDispatchBudgetRowFromScore:
+    """The integrate/enqueue `score=` path writes the dispatch-budget row by itself; the tokens and
+    wall time it already carries must reach that row (2026-12-04: 22 rows on origin/ledgers had
+    tokens in slice-scores and null estimated_tokens in dispatch-budget)."""
+
+    def test_score_tokens_fill_a_missing_estimate(self, ledgers):
+        r = dtl.log_completion("s", "backend-engineer", 10, score=_score(tokens=123_456))
+        assert r["ok"] and r["entry"]["estimated_tokens"] == 123_456
+
+    def test_explicit_estimate_wins(self, ledgers):
+        r = dtl.log_completion("s", "backend-engineer", 10, estimated_tokens=7, score=_score(tokens=9))
+        assert r["entry"]["estimated_tokens"] == 7
+
+    def test_measured_wall_time_fills_a_zero_duration(self, ledgers):
+        r = dtl.log_completion("s", "backend-engineer", 0, score=_score(wall_s_measured=600))
+        assert r["entry"]["duration_minutes"] == 10.0
+
+    def test_no_score_keeps_nulls_honest(self, ledgers):
+        r = dtl.log_completion("s", "backend-engineer", 0)
+        assert r["entry"]["estimated_tokens"] is None and r["entry"]["duration_minutes"] == 0.0
+
+
 class TestSchema:
     def test_weights_sum_to_one(self):
         assert sum(dtl.RUBRIC_V1["weights"].values()) == pytest.approx(1.0)

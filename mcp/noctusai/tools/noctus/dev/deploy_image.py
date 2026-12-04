@@ -66,11 +66,16 @@ or `seed/` changed). The CATALOG-SCOPE GUARD above is what actually closes
 this: an `inativo`/`dev`-scope product can no longer reach this function's
 deploy path at all, so its permanently-stale image can never be pulled onto
 prod in the first place. No redundant second ancestry-style check was added.
+
+DEPLOY LEDGER (2026-12-04): the public `deploy_image` appends one `deploys.ndjson` row per
+confirmed run through `_deploy_ledger` (origin/ledgers) and returns `ledger_status`; a ledger
+failure is reported there and never changes the deploy result. KB § PATTERNS/devops/sre-craft-canon.md §8.
 """
 from __future__ import annotations
 
 import contextvars
 import datetime as _dt
+import inspect
 import re
 import subprocess
 import time as _time
@@ -82,6 +87,7 @@ from typing import Any, Callable
 from env_bootstrap import redact_secrets_in_text
 
 from . import _catalog_scope_guard
+from . import _deploy_ledger
 from . import _http
 from . import release_steward as _steward
 from . import _redis_auth_compose as _redis_auth
@@ -923,11 +929,35 @@ def _deploy_image_impl(
 _RA_META: contextvars.ContextVar = contextvars.ContextVar("deploy_image_redis_auth_meta", default=None)
 
 
-def deploy_image(*args, **kwargs) -> dict:
+_IMPL_SIG = inspect.signature(_deploy_image_impl)
+
+
+def _ledger_args(args: tuple, kwargs: dict) -> dict[str, Any]:
+    """product/tag/source/confirm as the impl will see them (defaults applied)."""
+    own = {k: v for k, v in kwargs.items() if k in _IMPL_SIG.parameters}
+    try:
+        bound = _IMPL_SIG.bind_partial(*args, **own)
+        bound.apply_defaults()
+        got = dict(bound.arguments)
+    except TypeError:
+        got = {}
+    return {"product": got.get("product") or (args[0] if args else kwargs.get("product")),
+            "tag": got.get("tag", "latest"), "source": got.get("source", "pull"),
+            "confirm": bool(got.get("confirm", False))}
+
+
+def deploy_image(*args, ledger=None, **kwargs) -> dict:
     """Public entry (same parameters as `_deploy_image_impl`). Adds `redis_auth` (mode, override files, listed
     services, recorded-flag) to EVERY returned payload, success included, so an operator can always see which
-    compose files the call used."""
+    compose files the call used.
+
+    DEPLOY LEDGER (2026-12-04): every confirmed run appends ONE row to `deploys.ndjson` on origin/ledgers
+    (`_deploy_ledger`, outcome deployed|rolled_back|rollback_failed|up_to_date|refused|unverified) and the
+    payload carries `ledger_status` + `ledger`. A ledger failure never changes the deploy result; it shows
+    there. `ledger` is a test seam (a `_ledger_store.Ledger`); it is popped here, so the stale-toolkit gate
+    never sees it."""
     meta: dict = {}
+    started = _time.monotonic()
     token = _RA_META.set(meta)  # a ContextVar, NOT a kwarg: an injected kwarg reaches the stale-toolkit gate's
     try:                         # bound-arguments check and made every stale confirm=True refuse (queue RED, run 42908512292)
         result = _deploy_image_impl(*args, **kwargs)
@@ -935,6 +965,11 @@ def deploy_image(*args, **kwargs) -> dict:
         _RA_META.reset(token)
     if isinstance(result, dict) and meta:
         result.setdefault("redis_auth", meta)
+    if isinstance(result, dict):
+        a = _ledger_args(args, kwargs)
+        result.update(_deploy_ledger.record(
+            result, product=a["product"], tag=a["tag"], source=a["source"], confirm=a["confirm"],
+            duration_s=_time.monotonic() - started, ledger=ledger))
     return result
 
 
@@ -994,6 +1029,11 @@ def register(server) -> None:
             "allow_stale_toolkit=True is the escape hatch (almost always "
             "wrong) that stays fully in-process. See "
             "noctus.dev.toolkit_freshness. "
+            "DEPLOY LEDGER (2026-12-04): every confirm=True run appends ONE row to deploys.ndjson on "
+            "origin/ledgers (outcome deployed | rolled_back | rollback_failed | up_to_date | refused | unverified; "
+            "dry runs write none); the result carries ledger_status (written | pending | spooled | skipped | "
+            "error | unknown) + ledger, and a ledger failure never changes the deploy result. DORA from the "
+            "rows: noctus.dev.deploy_dora. "
             "See KB § GUIDES/production-deploy.md § 2a (C2) · "
             "KB § PATTERNS/architect/product-working-scope.md."
         ),

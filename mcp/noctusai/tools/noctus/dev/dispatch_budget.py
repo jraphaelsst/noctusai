@@ -25,12 +25,13 @@ Usage (manual log path — orchestrator calls after each engineer dispatch)
         source_ref="session:2026-05-28",
     )
 
-Auto-capture deferred
-    The harness does not yet expose pre/post-dispatch lifecycle hooks for
-    automatic token accounting. Until those hooks land (roadmap F11 open
-    question), the orchestrator MANUALLY calls `log_dispatch` after each
-    engineer dispatch, reading token counts from the agent's task JSONL
-    (or from the `usage` block in the engineer's first-message response).
+Auto-capture (2026-12-04)
+    The per-slice ROW is written automatically by the integrate/enqueue path
+    (`task_branch` slice-score gate -> `dispatch_token_log.log_completion`,
+    same ledger, the completion schema). `log_dispatch` (this input/output
+    token schema) has written no row on origin/ledgers; the token auto-fill
+    is tracked by NOC-REMEDIATE[dispatch-token-autofill] in
+    `dispatch_token_log.py`.
 
 NDJSON schema (one line per dispatch):
     {
