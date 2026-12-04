@@ -21,6 +21,7 @@ The procedure lives in `escola/PRODUCAO.md` (pt-BR). The course's visual identit
 8. **Learn:** any new lesson → `PRODUCAO.md` §5 with the lesson it came from; a design change → bump the JSON `versao`, update `LINHA-DE-DESIGN.md` §9 with the lessons now out of line (re-render reuses the narration, no TTS).
 
 ## Guardrails
+- Captions are word-synced and generated from the FINAL word timings (after speed + trim), verbatim, with the reading-speed ceiling derived from the speech itself — never a fixed cps that forces cutting words. Changing voice speed regenerates captions in the same render; run the sync check (≤ 0.05 s).
 - Media and third-party material never enter git (public repo).
 - Lessons are dynamic, never slow: voice sped up (pitch kept) and silences trimmed to the JSON caps, never inserted; target 165–185 wpm; no shot static > ~4 s. The interactive pause points are the thinking pauses.
 - Animation stays on the stage (above the caption band); burned captions never cover on-screen text.

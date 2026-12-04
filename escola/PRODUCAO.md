@@ -30,7 +30,7 @@ exatamente o que fez a 0.2 ganhar seis tamanhos de fonte soltos. Isso não se re
 | 6 | **Storyboard** | `storyboard.md`: uma cena por bloco TELA, cada batida ancorada a um id de palavra | todo texto de tela está no roteiro |
 | 7 | **Cenas** | `cenas.py` usando só sprites do kit | sem cor, fonte ou tamanho fora da linha |
 | 8 | **Prévia** | quadros-chave + folha de contato | olho humano (ou agente) confere a folha antes do render completo |
-| 9 | **Legendas** | `.srt` / `.vtt` | 0 violações, ou cada uma listada no relatório |
+| 9 | **Legendas** | `.srt` / `.vtt`, gerados dos tempos finais (sempre depois do passo 5) | checagem de sincronia (cada legenda a ≤ 0,05 s das suas palavras) + 0 violações das regras da linha |
 | 10 | **Render + áudio** | `aula-N.M.mp4` + `-legendado.mp4` | LUFS, pico, duração e ritmo **medidos** |
 | 11 | **Capítulos e pausas** | `capitulos.txt`, `pontos-de-pausa.json` | 1 capítulo por seção; 2 pausas no meio + 1 no fim |
 | 12 | **Relatório** | `relatorio.md` com tabela medida e itens para o dono ouvir | nenhum número sem medição |
@@ -88,5 +88,9 @@ mudou em relação à anterior.
   - o primeiro ponto de pausa caiu em 88 s porque só havia uma troca de seção entre o
     conceito e o exemplo. Ao escrever um roteiro, as seções são distribuídas de modo a
     dar uma checagem a cada 1,5–2,5 min.
+- **0.2 v2 (aprovada):** a 175 ppm a própria fala passa de 17 caracteres/s, então o teto
+  fixo da Netflix gerava 16 "violações" que só se resolviam cortando palavras. O dono
+  pediu a correção na raiz: legenda sincronizada por palavra, gerada dos tempos finais,
+  com teto derivado da fala. Mudar a velocidade regenera as legendas no mesmo render.
 
 Uma lição nova entra aqui com a aula de onde veio. Se mudar o padrão, sobe a versão.

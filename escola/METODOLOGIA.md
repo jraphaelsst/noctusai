@@ -112,8 +112,10 @@ em `video-edit-spec.md`.
   ≤ 0,30 s, seção ≤ 0,80 s); nunca se insere silêncio. Alvo: 165 a 185 palavras por
   minuto. Quem quer pensar pausa o player; as checagens interativas são as pausas.
 - **Legendas:** fechadas (o aluno liga e desliga) no player do curso; cópia com legenda
-  fixa só para redes sociais. No máximo 42 caracteres por linha, 2 linhas, 17 caracteres
-  por segundo.
+  fixa só para redes sociais. Sincronizadas por palavra e geradas dos tempos finais da voz:
+  se a velocidade da fala mudar, as legendas mudam junto (decisão do dono, 2026-12-04).
+  Texto verbatim; até 42 caracteres por linha e 2 linhas; o teto de leitura é derivado
+  da própria fala, não um número fixo.
 - **Áudio:** −16 LUFS ±1, pico ≤ −1 dBTP. Sem música e sem efeitos sob a narração.
 - **Visual:** movimento contínuo, nenhum quadro parado mais de ~4 s; transições de
   200 a 400 ms, nunca acima de 500 ms; sem zoom grande nem
