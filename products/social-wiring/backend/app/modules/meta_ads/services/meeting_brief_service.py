@@ -47,7 +47,13 @@ METRIC_NAMES = ("cpl_cents", "leads", "frequency_period", "link_ctr_pct", "hook_
 
 
 class WeekError(ValueError):
-    """The requested week is not a meeting week (wrong weekday, or in the future)."""
+    """The requested week is not a meeting week (wrong weekday, or in the future).
+
+    ``public`` is the author-written message (a date and a weekday number only), safe to return to the caller."""
+
+    def __init__(self, public: str) -> None:
+        super().__init__(public)
+        self.public = public
 
 
 def week_end_of(start: date) -> date:

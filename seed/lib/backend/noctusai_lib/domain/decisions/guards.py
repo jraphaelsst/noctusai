@@ -32,8 +32,7 @@ def decisions_guard_probes(schema: str, *, prefix: str = "dec_") -> tuple[OrganG
         "subjects": base + f"\nINSERT INTO {t['subjects']} (org_id, decision_id, subject_kind, subject_ref) VALUES (v_org, v_dec, 'a', 'b');",
         "events": base + "\n" + event("opened"),
     }
-    requires = {"sessions": ("sessions",), "participants": ("participants",), "decisions": ("decisions",), "subjects": ("subjects",),
-                "events": ("events",)}
+    requires = {name: (f"{p}{name}",) for name in ("sessions", "participants", "decisions", "subjects", "events")}
 
     probes = [
         OrganGuardProbe(
