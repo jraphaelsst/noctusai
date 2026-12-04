@@ -498,3 +498,4 @@
 {"ts": "2026-12-04T14:38:32.884557+00:00", "slug": "ac-matrix-tool", "agent": "tooling-engineer", "duration_minutes": 12.0, "estimated_tokens": null, "outcome": "landed", "notes": "0d48255c3; ac_matrix reuses decision_log parser; red-first was a stub TypeError (wrong-reason red); stdout-banner claim in return is incorrect (banner is stderr, verified 2026-12-03)"}
 {"ts": "2026-12-04T15:27:47.439875+00:00", "slug": "release-steward-ancestor-and-train-ci", "agent": "tooling-engineer", "duration_minutes": 45.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
 {"ts": "2026-12-04T15:28:03.597951+00:00", "slug": "seed-decisions-organ", "agent": "backend-engineer", "duration_minutes": 60.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
+{"ts": "2026-12-04T15:28:17.559988+00:00", "slug": "meta-ads-reach-and-key", "agent": "integrations-engineer", "duration_minutes": 60.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
