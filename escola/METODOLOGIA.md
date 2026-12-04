@@ -107,14 +107,16 @@ em `video-edit-spec.md`.
 - **Animação:** uma cena por bloco TELA, cada cena e cada elemento presos à palavra em
   que aparecem. As peças recorrentes do curso mantêm o mesmo ícone e a mesma cor.
   Texto na tela só do roteiro.
-- **Pausas:** silêncio inserido nas fronteiras das palavras, sem desacelerar a voz:
-  frase ≥ 0,7 s · fim de parágrafo ≥ 1,4 s · depois de pergunta ≥ 1,8 s · troca de seção
-  ≥ 2,5 s · antes de frase-chave ≥ 1,0 s.
+- **Ritmo dinâmico (decisão do dono, 2026-12-04):** aula lenta e parada cansa. A voz é
+  acelerada (1,10×, tom preservado) e os silêncios são **aparados** até um teto (frase
+  ≤ 0,30 s, seção ≤ 0,80 s); nunca se insere silêncio. Alvo: 165 a 185 palavras por
+  minuto. Quem quer pensar pausa o player; as checagens interativas são as pausas.
 - **Legendas:** fechadas (o aluno liga e desliga) no player do curso; cópia com legenda
   fixa só para redes sociais. No máximo 42 caracteres por linha, 2 linhas, 17 caracteres
   por segundo.
 - **Áudio:** −16 LUFS ±1, pico ≤ −1 dBTP. Sem música e sem efeitos sob a narração.
-- **Visual:** transições de 200 a 400 ms, nunca acima de 500 ms; sem zoom grande nem
+- **Visual:** movimento contínuo, nenhum quadro parado mais de ~4 s; transições de
+  200 a 400 ms, nunca acima de 500 ms; sem zoom grande nem
   piscar mais de 3 vezes por segundo.
 - **Capítulos e pontos de pausa:** um capítulo por seção, e 2 pontos de checagem no meio
   da aula, colocados nas pausas de seção, mais 1 no final. Eles viram as checagens

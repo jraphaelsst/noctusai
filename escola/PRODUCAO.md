@@ -26,7 +26,7 @@ exatamente o que fez a 0.2 ganhar seis tamanhos de fonte soltos. Isso não se re
 | 2 | **Extrair a narração** | `narracao.txt` (só os blocos NARRAÇÃO) | nada de ficha, teste, exercício ou glossário |
 | 3 | **Peças novas?** | lista das peças que a aula usa | toda peça está no registro da linha; uma peça nova é registrada **antes** (cor + ícone + estreia) |
 | 4 | **Voz: uma chamada de TTS** | `aula-N.M-narracao.mp3` + timings | a voz da linha; falhou → parar e relatar, sem repetir em loop |
-| 5 | **Espaçamento** | narração espaçada + timings | mínimos de pausa da linha; voz sem desaceleração; corte em ≤ −60 dBFS |
+| 5 | **Ritmo** | narração acelerada e aparada + timings | velocidade e tetos de pausa da linha; nada de silêncio inserido; corte em ≤ −60 dBFS; ppm medido dentro do alvo |
 | 6 | **Storyboard** | `storyboard.md`: uma cena por bloco TELA, cada batida ancorada a um id de palavra | todo texto de tela está no roteiro |
 | 7 | **Cenas** | `cenas.py` usando só sprites do kit | sem cor, fonte ou tamanho fora da linha |
 | 8 | **Prévia** | quadros-chave + folha de contato | olho humano (ou agente) confere a folha antes do render completo |
@@ -58,7 +58,7 @@ exatamente o que fez a 0.2 ganhar seis tamanhos de fonte soltos. Isso não se re
 
 | Mudou | Refazer | Não refazer |
 |---|---|---|
-| só o visual (linha nova, cena corrigida) | passos 6–12 | voz (reusa a narração) |
+| só o visual ou o ritmo (linha nova, cena corrigida, velocidade) | passos 5–12 | chamada de TTS (reusa a narração gerada) |
 | texto de tela sem mudar a fala | passos 6–12 | voz |
 | a fala (o roteiro mudou) | **passos 1–14 inteiros**: nova narração, sem emendar trechos de voz | — |
 | aula nova no meio do curso | fluxo inteiro; a numeração e os capítulos do módulo são atualizados | — |
@@ -79,8 +79,10 @@ mudou em relação à anterior.
     central), e daí nasceram o JSON da linha e o kit único;
   - suprimir a legenda fixa quando a frase-chave já está grande na tela evita texto
     duplicado;
-  - o ritmo-alvo de 130–160 ppm e as pausas mínimas brigam com esta voz; as pausas
-    venceram (127,9 ppm);
+  - **pausas longas deixaram a aula lenta e parada (0.1 v2 a 130 ppm, 0.2 v1 a 128).
+    O dono inverteu a regra:** voz 1,10×, pausas aparadas até um teto, alvo de 165–185
+    ppm e movimento contínuo na tela. A pausa para pensar é a checagem interativa, não o
+    silêncio no vídeo;
   - um número enviado em algarismos ("998") arrisca leitura errada, então números vão
     por extenso no texto da narração;
   - o primeiro ponto de pausa caiu em 88 s porque só havia uma troca de seção entre o
