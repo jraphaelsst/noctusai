@@ -283,7 +283,24 @@ def _git_resolve_head(branch: str) -> str | None:
     except (OSError, subprocess.SubprocessError):
         return None
     sha = out.stdout.strip()
-    return sha if out.returncode == 0 and re.fullmatch(r"[0-9a-f]{7,40}", sha) else None
+    if not (out.returncode == 0 and re.fullmatch(r"[0-9a-f]{7,40}", sha)):
+        return None
+    return _remote_head_if_ahead(branch, sha) or sha
+
+
+def _remote_head_if_ahead(branch: str, local: str) -> str | None:
+    """origin's head of `branch` when the local ref is a strict ancestor of it (an engineer pushed from an agent worktree)."""
+    def git(*a: str) -> tuple[int, str, str]:
+        r = subprocess.run(["git", *a], capture_output=True, text=True, timeout=30, check=False)
+        return r.returncode, r.stdout, r.stderr
+    try:
+        rc, o, _e = git("ls-remote", "--heads", "origin", f"refs/heads/{branch}")
+        remote_sha = o.split()[0] if rc == 0 and o.strip() else None
+        if remote_sha and _strict_ancestor(git, local, remote_sha, "origin", branch):
+            return remote_sha
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return None
 
 
 def git_landed_check(cwd: Path | str | None = None, base: str = "origin/dev") -> Callable[[str, str | None], dict[str, Any]]:
@@ -757,6 +774,10 @@ class StewardStore:
         # after the fact, 65/91 refusals). Only possible for one branch with a runner configured.
         multi = bool(branches and len(branches) > 1)
         auto_ci = (not run_scoped and not (verdict_ref or "").strip() and self._ci_resolve is not None and not multi)
+        auto_ci_train = (not run_scoped and not (verdict_ref or "").strip() and self._ci_resolve is not None and multi)
+        rider_refs: dict[str, str] = {}
+        rider_heads: dict[str, str] = {}
+        rider_ci: dict[str, dict[str, Any]] = {}
         auto_scoped = (not run_scoped and not (verdict_ref or "").strip() and self._scoped_check is not None
                        and not multi and self._ci_resolve is None)
         ci_run: dict[str, Any] | None = None
@@ -769,6 +790,19 @@ class StewardStore:
             if not ci_run.get("ok"):
                 return _err(f"{ci_run.get('error')} (run_scoped=true runs the local CI-parity check instead)")
             verdict_ref = ci_run["ref"]
+        if auto_ci_train:
+            # A train has no composed head to judge before it exists (the queue composes it on GitHub): judge EACH rider's own
+            # head with the same find-or-dispatch gh-run a single branch gets; the drain then merges only green riders.
+            for b in branches:
+                h = self.resolve_head(b)
+                if not h:
+                    return _err(f"cannot resolve {b}'s head to judge on GitHub CI (is the branch local?)")
+                res = self._ci_resolve(b, h)  # type: ignore[misc]
+                if not res.get("ok"):
+                    return _err(f"{b}: {res.get('error')} (run_scoped=true runs the local CI-parity check instead)")
+                rider_refs[b], rider_heads[b], rider_ci[b] = res["ref"], h, res
+            head_sha = rider_heads[branch]
+            verdict_ref = rider_refs[branch]
         if run_scoped or auto_scoped:
             # NEVER silently ignored: run it, or refuse with the reason.
             if branches and len(branches) > 1:
@@ -788,9 +822,10 @@ class StewardStore:
                             "items": [{"n": 5, "name": "scoped_green", "ok": False, "detail": scoped_run.get("detail", "")}]}
         if contract is None and self._deliverable_check is not None:
             for b in (branches or [branch]):
-                contract = self._deliverable_check(b, head_sha if b == branch else None, verdict_ref)
-                if not contract.get("ok"):
-                    break
+                contract = self._deliverable_check(b, rider_heads.get(b) or (head_sha if b == branch else None),
+                                                   rider_refs.get(b) or verdict_ref)
+                if not contract.get("ok") and contract.get("verdict") != "pending_ci":
+                    break   # a rider whose run is merely still running does not hide the next rider's verdict
         if contract is not None and contract.get("verdict") == "pending_ci":
             contract = {**contract, "ok": True}  # only item 5 is pending on a running GitHub run: filed, not refused
         if contract is not None and not contract.get("ok"):
@@ -831,6 +866,8 @@ class StewardStore:
             "scoped": ({"ok": scoped_run.get("ok"), "detail": scoped_run.get("detail"), "verdict_ref": scoped_run.get("verdict_ref")}
                        if scoped_run is not None else None),
             "ci": ({k: ci_run.get(k) for k in ("ref", "state", "detail", "dispatched")} if ci_run is not None else None),
+            "ci_riders": ({b: {k: r.get(k) for k in ("ref", "state", "detail", "dispatched")} for b, r in rider_ci.items()}
+                          if rider_ci else None),
             "updated_head": bool(before) and before.get("head_sha") != after.get("head_sha"),
             "steward": holder if holder and holder["state"] == "live" else None,
             "next": "KEEP BUILDING the remaining work; do not wait. release_steward action=mine shows the outcome.",
@@ -3186,6 +3223,18 @@ def export_ci_parity_check(cwd: str | Path | None = None, *, python: str | None 
     return check
 
 
+def _strict_ancestor(git: GitFn, local: str, remote_sha: str, remote: str, branch: str, fetch: bool = True) -> bool:
+    """True when `local` is a STRICT ancestor of `remote_sha` (nothing local-only). Fetches the remote object when absent."""
+    if local == remote_sha:
+        return False
+    if git("cat-file", "-e", f"{remote_sha}^{{commit}}")[0] != 0:
+        if not fetch or git("fetch", "--quiet", "--no-write-fetch-head", remote, f"refs/heads/{branch}")[0] != 0:
+            return False
+        if git("cat-file", "-e", f"{remote_sha}^{{commit}}")[0] != 0:
+            return False
+    return git("merge-base", "--is-ancestor", local, remote_sha)[0] == 0
+
+
 def deliverable(branch: str, *, git: GitFn | None = None, cwd: str | Path | None = None,
                 remote: str = "origin", dev_branch: str = "dev", head_sha: str | None = None,
                 verdict_ref: str | None = None, fetch: bool = True,
@@ -3226,19 +3275,18 @@ def deliverable(branch: str, *, git: GitFn | None = None, cwd: str | Path | None
         if not head:
             problems.append(f"branch {branch} does not exist locally")
         else:
-            if head_sha:
-                # FULL-sha equality (an abbreviation is expanded first): a 7-char prefix is forgeable by grinding
-                rc_h, full_h, _e = git("rev-parse", "--verify", "--quiet", f"{head_sha}^{{commit}}")
-                if rc_h != 0 or full_h.strip() != head:
-                    problems.append(f"the request names head {head_sha[:9]} but {branch} is at {head[:9]} (re-request)")
             rc, o, e = git("ls-remote", "--heads", remote, f"refs/heads/{branch}")
             remote_sha = o.split()[0] if rc == 0 and o.strip() else None
+            behind_remote: str | None = None   # remote head when the local ref is a STRICT ancestor of it
             if rc != 0:
                 problems.append(f"cannot read {remote}/{branch} ({(e or o).strip()[:120]})")
             elif not remote_sha:
                 problems.append(f"{branch} is not pushed to {remote}")
             elif remote_sha != head:
-                problems.append(f"unpushed: local {branch} is {head[:9]}, {remote}/{branch} is {remote_sha[:9]}")
+                if _strict_ancestor(git, head, remote_sha, remote, branch, fetch):
+                    behind_remote = remote_sha   # nothing local-only: judged below, once the worktree is known clean
+                else:
+                    problems.append(f"unpushed: local {branch} is {head[:9]}, {remote}/{branch} is {remote_sha[:9]}")
             wt = _worktree_of(git, branch)
             if wt:
                 rc, o, e = git("--no-optional-locks", "status", "--porcelain", cwd=wt)
@@ -3253,6 +3301,20 @@ def deliverable(branch: str, *, git: GitFn | None = None, cwd: str | Path | None
                         notes.append(f"worktree clean ({len(benign)} benign artifact(s), {untracked} untracked, none part of the head)")
             else:
                 notes.append("no worktree holds the branch (nothing to dirty)")
+            if behind_remote and not problems:
+                # An engineer pushed `HEAD:<branch>` from an agent worktree; the start worktree's local ref is still at the
+                # base. Nothing is local-only and the tree is clean, so origin's head IS the delivery: judge it (read-only).
+                notes.append(f"local {branch} ({head[:9]}) is a strict ancestor of {remote}/{branch}: judging {remote}'s head")
+                head = behind_remote
+                out["head_sha"] = head
+            elif behind_remote:
+                problems.append(f"unpushed: local {branch} is {head[:9]}, {remote}/{branch} is {behind_remote[:9]} "
+                                "(local is behind but the worktree is not clean)")
+            if head_sha:
+                # FULL-sha equality (an abbreviation is expanded first): a 7-char prefix is forgeable by grinding
+                rc_h, full_h, _e = git("rev-parse", "--verify", "--quiet", f"{head_sha}^{{commit}}")
+                if rc_h != 0 or full_h.strip() != head:
+                    problems.append(f"the request names head {head_sha[:9]} but {branch} is at {head[:9]} (re-request)")
         items.append(_item(1, DELIVERABLE_ITEMS[0], not problems,
                            "; ".join(problems) if problems else f"{head[:9]} is pushed to {remote}; " + "; ".join(notes)))
     except Exception as exc:  # noqa: BLE001 - an unmeasurable item fails, loudly

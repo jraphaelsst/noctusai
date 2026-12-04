@@ -241,6 +241,48 @@ def test_unpushed_head_fails_item_one(world):
     assert d["verdict"] == "needs_resync" and not one["ok"] and one["n"] == 1 and "unpushed" in one["detail"]
 
 
+def _push_from_agent_worktree(world, wt):
+    """An engineer pushes HEAD:feat/x from ITS OWN worktree; the start worktree's local feat/x stays at the base."""
+    agent = world.repo / ".claude" / "worktrees" / "agent"
+    sh(world.repo, "git", "worktree", "add", "-q", "--detach", str(agent), "origin/dev")
+    (agent / "src" / "b.txt").write_text("b\n")
+    world.set_counts(agent)
+    head = world.commit(agent, "feat: b")
+    sh(agent, "git", "push", "-q", "origin", "HEAD:refs/heads/feat/x")
+    return head
+
+
+def test_stale_local_branch_behind_origin_judges_origins_head(world):
+    wt = world.worktree()
+    head = _push_from_agent_worktree(world, wt)
+    assert sh(world.repo, "git", "rev-parse", "feat/x") != head
+    ref = RS.record_verdict(world.verdict_store, head=head, tree=sh(world.repo, "git", "rev-parse", f"{head}^{{tree}}"),
+                            workflow_blob="0" * 40, interpreter="test", flags=["--check-x"], tests=["t::t"], ok=True)
+    d = RS.deliverable("feat/x", cwd=world.repo, derived_check=world.derived, verdict_store=world.verdict_store,
+                       verdict_ref=ref)
+    one = item(d, "head_pushed_clean")
+    assert one["ok"], one
+    assert d["head_sha"] == head and "strict ancestor" in one["detail"]
+
+
+def test_stale_local_behind_but_dirty_worktree_is_still_refused(world):
+    wt = world.worktree()
+    _push_from_agent_worktree(world, wt)
+    (wt / "src" / "a.txt").write_text("uncommitted\n")
+    one = item(world.deliverable(), "head_pushed_clean")
+    assert not one["ok"] and "unpushed" in one["detail"]
+
+
+def test_local_commits_not_on_origin_are_never_papered_over(world):
+    wt = world.worktree()
+    (wt / "src" / "l.txt").write_text("local\n")
+    world.set_counts(wt)
+    world.commit(wt, "feat: local only")
+    _push_from_agent_worktree(world, wt)  # origin/feat/x diverges from local
+    one = item(world.deliverable(), "head_pushed_clean")
+    assert not one["ok"] and "unpushed" in one["detail"]
+
+
 def test_a_branch_that_was_never_pushed_fails_item_one(world):
     world.worktree()
     d = world.deliverable()
