@@ -1,5 +1,7 @@
 # Aula 0.1 — O que é system design (e o que não é)
 
+## Ficha técnica (documentação interna, não exibida ao aluno)
+
 | Campo | Valor |
 |---|---|
 | Módulo | 0 · Como pensar em sistemas |
@@ -7,7 +9,9 @@
 | Objetivo | Ao final, o aluno sabe o que é system design, o que não é, e quais são as 3 perguntas que um arquiteto faz sobre qualquer sistema. |
 | Pré-requisito | nenhum |
 | Fontes (internas, não narradas) | DDIA cap. 1 (pp. 1–4, 20) · vídeo S2 (K1, K4, K8) · S3 L05 (encerramento do arquiteto de soluções) |
-| Status | v0, rascunho para o primeiro aluno testar |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Produção (vídeo) | v2 de teste (2026-12-04): 5:59, voz sintética de banco (ElevenLabs "Eduardo"), 16:9, versão limpa + legendada, −16 LUFS, 8 capítulos, 2 pontos de pausa. Arquivos fora do git: `_private-studies/system-design/producao/aula-0.1/`. Aguardando o dono ouvir. |
 
 ---
 

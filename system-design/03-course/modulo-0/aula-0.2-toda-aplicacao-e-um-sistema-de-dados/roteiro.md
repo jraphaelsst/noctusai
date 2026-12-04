@@ -1,5 +1,7 @@
 # Aula 0.2 — Toda aplicação é um sistema de dados
 
+## Ficha técnica (documentação interna, não exibida ao aluno)
+
 | Campo | Valor |
 |---|---|
 | Módulo | 0 · Como pensar em sistemas |
@@ -7,7 +9,9 @@
 | Objetivo | Ao final, o aluno descreve qualquer aplicação como dados que entram, são guardados, consultados, transformados e enviados, e separa o dado original do dado derivado. |
 | Pré-requisito | Aula 0.1 |
 | Fontes (internas, não narradas) | DDIA cap. 1 (p. 1, "data-intensive") · S2 K1, K9 · S3 insight I2-30 |
-| Status | v0, rascunho para o primeiro aluno testar |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Produção (vídeo) | não produzida |
 
 ---
 
