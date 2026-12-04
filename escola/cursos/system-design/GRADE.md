@@ -88,39 +88,39 @@ Nível 3 · ARQUITETO             → quem projeta (equivale a "sênior → arqu
 ### Módulo 1 — Como o computador e a rede funcionam
 | Aula | Objetivo | Fontes |
 |---|---|---|
-| 1.1 Computador, memória e processador | Explicar por que memória é rápida e disco é lento, e o que isso muda num sistema. | S3 L03 |
-| 1.2 Sistema operacional, processos e threads | Saber o que é um processo, uma thread, e por que o número de conexões tem limite. | S3 L03 (G5) |
-| 1.3 Concorrência vs paralelismo | Diferenciar as duas coisas e reconhecer onde elas aparecem num servidor. | S3 L04 (G5) |
-| 1.4 Cliente e servidor | Desenhar o caminho de um clique até o banco de dados e de volta. | S3 L03 |
-| 1.5 Internet: IP, DNS, TCP e UDP | Explicar o que acontece entre digitar um endereço e a página chegar. | S3 L03 |
-| 1.6 HTTP em 10 minutos | Ler uma requisição e uma resposta: métodos, status, cabeçalhos, cache HTTP. | S3 L03 |
-| 1.7 Latência é física | Entender por que distância e número de idas e voltas custam tempo. | S1 cap. 1 |
+| 1.1 Computador, memória e processador ✅ *roteiro v0 pronto* | Explicar por que memória é rápida e disco é lento, e o que isso muda num sistema. | S3 L03 |
+| 1.2 Sistema operacional, processos e threads ✅ *roteiro v0 pronto* | Saber o que é um processo, uma thread, e por que o número de conexões tem limite. | S3 L03 (G5) |
+| 1.3 Concorrência vs paralelismo ✅ *roteiro v0 pronto* | Diferenciar as duas coisas e reconhecer onde elas aparecem num servidor. | S3 L04 (G5) |
+| 1.4 Cliente e servidor ✅ *roteiro v0 pronto* | Desenhar o caminho de um clique até o banco de dados e de volta. | S3 L03 |
+| 1.5 Internet: IP, DNS, TCP e UDP ✅ *roteiro v0 pronto* | Explicar o que acontece entre digitar um endereço e a página chegar. | S3 L03 |
+| 1.6 HTTP em 10 minutos ✅ *roteiro v0 pronto* | Ler uma requisição e uma resposta: métodos, status, cabeçalhos, cache HTTP. | S3 L03 |
+| 1.7 Latência é física ✅ *roteiro v0 pronto* | Entender por que distância e número de idas e voltas custam tempo. | S1 cap. 1 |
 
 ### Módulo 2 — APIs: o contrato do sistema
 | Aula | Objetivo | Fontes |
 |---|---|---|
-| 2.1 O que é uma API e por que ela é um contrato | Ver a API como a fronteira que o resto do sistema promete respeitar. | S3 L03 (G1) |
-| 2.2 REST na prática | Modelar recursos, verbos e status corretos para um caso real. | S3 L03 |
-| 2.3 Paginação, filtro e ordenação | Decidir como devolver listas grandes sem derrubar o servidor. | S3 L03 |
-| 2.4 Versionamento de API | Mudar uma API sem quebrar quem já usa. | S3 L03 · S1 cap. 4 |
-| 2.5 REST, gRPC, GraphQL: quando cada um | Escolher o estilo pelo problema, não pela moda. | S3 L03 |
+| 2.1 O que é uma API e por que ela é um contrato ✅ *roteiro v0 pronto* | Ver a API como a fronteira que o resto do sistema promete respeitar. | S3 L03 (G1) |
+| 2.2 REST na prática ✅ *roteiro v0 pronto* | Modelar recursos, verbos e status corretos para um caso real. | S3 L03 |
+| 2.3 Paginação, filtro e ordenação ✅ *roteiro v0 pronto* | Decidir como devolver listas grandes sem derrubar o servidor. | S3 L03 |
+| 2.4 Versionamento de API ✅ *roteiro v0 pronto* | Mudar uma API sem quebrar quem já usa. | S3 L03 · S1 cap. 4 |
+| 2.5 REST, gRPC, GraphQL: quando cada um ✅ *roteiro v0 pronto* | Escolher o estilo pelo problema, não pela moda. | S3 L03 |
 
 ### Módulo 3 — Dados: o básico que ninguém pode pular
 | Aula | Objetivo | Fontes |
 |---|---|---|
-| 3.1 Onde mora o estado | Distinguir o que é guardado (banco), o que é calculado (servidor) e o que é temporário (memória, cache). | S1 cap. 1 |
-| 3.2 Banco relacional e SQL | Saber quando tabelas e relações são a escolha certa. | S3 L03 · S1 cap. 2 |
-| 3.3 Transações e ACID na vida real | Explicar o problema que cada letra resolve. | S3 L03 · S1 cap. 7 |
-| 3.4 Índices: como o banco acha as coisas rápido | Explicar o custo e o benefício de um índice. | S1 cap. 3 |
-| 3.5 O problema N+1 | Reconhecer e corrigir o erro de desempenho mais comum entre app e banco. | S3 L04 |
+| 3.1 Onde mora o estado ✅ *roteiro v0 pronto* | Distinguir o que é guardado (banco), o que é calculado (servidor) e o que é temporário (memória, cache). | S1 cap. 1 |
+| 3.2 Banco relacional e SQL ✅ *roteiro v0 pronto* | Saber quando tabelas e relações são a escolha certa. | S3 L03 · S1 cap. 2 |
+| 3.3 Transações e ACID na vida real ✅ *roteiro v0 pronto* | Explicar o problema que cada letra resolve. | S3 L03 · S1 cap. 7 |
+| 3.4 Índices: como o banco acha as coisas rápido ✅ *roteiro v0 pronto* | Explicar o custo e o benefício de um índice. | S1 cap. 3 |
+| 3.5 O problema N+1 ✅ *roteiro v0 pronto* | Reconhecer e corrigir o erro de desempenho mais comum entre app e banco. | S3 L04 |
 
 ### Módulo 4 — Segurança básica (todo sistema precisa)
 | Aula | Objetivo | Fontes |
 |---|---|---|
-| 4.1 Autenticação vs autorização | Separar "quem é você" de "o que você pode fazer". | S3 L03 (G2) |
-| 4.2 HTTPS e TLS | Explicar o que a criptografia em trânsito protege e o que ela não protege. | S3 L03 |
-| 4.3 Senhas, sessões e tokens | Guardar senha do jeito certo e escolher entre sessão e token. | S3 L03 |
-| 4.4 CORS e fronteiras de confiança | Saber quem pode chamar sua API, e de onde. | S3 L03 |
+| 4.1 Autenticação vs autorização ✅ *roteiro v0 pronto* | Separar "quem é você" de "o que você pode fazer". | S3 L03 (G2) |
+| 4.2 HTTPS e TLS ✅ *roteiro v0 pronto* | Explicar o que a criptografia em trânsito protege e o que ela não protege. | S3 L03 |
+| 4.3 Senhas, sessões e tokens ✅ *roteiro v0 pronto* | Guardar senha do jeito certo e escolher entre sessão e token. | S3 L03 |
+| 4.4 CORS e fronteiras de confiança ✅ *roteiro v0 pronto* | Saber quem pode chamar sua API, e de onde. | S3 L03 |
 
 > **Prova do Nível 1:** desenhar a arquitetura atual de um app conhecido (cliente, API,
 > banco), com o caminho de uma requisição e onde mora cada dado.

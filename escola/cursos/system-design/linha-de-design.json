@@ -338,5 +338,35 @@
     "flash_luma": 25.5,
     "alpha_visivel": 0.35,
     "sincronia_legenda_tol_s": 0.05
+  },
+  "pecas_propostas": {
+    "_status": "PROPOSTA, aguardando o dono; registrar em 'pecas' quando aprovada (antes do primeiro render que as use)",
+    "_nomes": "um nome por conceito em todo o curso; os roteiros dos módulos 1–4 já usam estes nomes",
+    "cliente": {
+      "rotulo": "Cliente",
+      "cor": "#3AA0D8",
+      "icone": "tela (celular ou navegador como detalhe)",
+      "estreia": "1.4"
+    },
+    "servidor": {
+      "rotulo": "Servidor (API)",
+      "rotulo_alternativo": "API (quando o foco é o contrato, módulo 2)",
+      "cor": "#8C6A3F",
+      "icone": "caixa com { }",
+      "estreia": "1.4"
+    },
+    "dns": {
+      "rotulo": "DNS",
+      "cor": "#E0708A",
+      "icone": "agenda/catálogo de endereços",
+      "estreia": "1.5"
+    },
+    "rede": {
+      "rotulo": "Rede",
+      "cor": "linha (#B8BEC7)",
+      "icone": "não é tile: linha/nuvem cinza entre as peças, com o ponto 'luz' correndo",
+      "estreia": "1.4"
+    },
+    "_elementos_de_cena": "Processador, Memória, Disco (módulo 1), cadeado, atacante (cor alerta), provedor de identidade, fronteira de confiança (linha cinza contínua), árvore de índice: elementos de cena, não peças; promover se voltarem em 2+ módulos"
   }
 }
