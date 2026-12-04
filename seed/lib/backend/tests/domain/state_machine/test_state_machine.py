@@ -12,7 +12,6 @@ from noctusai_lib.domain.state_machine import (
     StateMachine,
     StateMachineError,
     assert_machine_exhaustive,
-    render_edge_sql,
 )
 
 
@@ -202,27 +201,34 @@ def test_unreachable_states_derivation():
     assert m.unreachable_states(initial=("a",)) == frozenset({"orphan"})
 
 
-def test_sql_renderer_is_deterministic_data():
-    sql = render_edge_sql(_machine(), table="transition_edges", schema="platform")
-    assert sql == render_edge_sql(_machine(), table="transition_edges", schema="platform")
-    assert sql.startswith("INSERT INTO platform.transition_edges (machine, from_state, event, to_state)")
-    assert "('doc', NULL, 'created', 'draft')" in sql
-    assert "('doc', 'review', 'approved', 'done')" in sql
-    assert sql.rstrip().endswith("ON CONFLICT DO NOTHING;")
-    assert sql.count("('doc',") == 7
-
-
-def test_sql_renderer_escapes_quotes():
-    m = StateMachine("o'x", states=("a", "b"), edges=(Edge("go", "a", "b"),))
-    assert "('o''x', 'a', 'go', 'b')" in render_edge_sql(m, table="t")
-
-
-@pytest.mark.parametrize("bad", ["t; drop table x", "T t", "", "1t"])
-def test_sql_renderer_refuses_unsafe_identifiers(bad):
+def test_decide_refuses_a_fact_that_is_no_declared_guard():
     with pytest.raises(StateMachineError):
-        render_edge_sql(_machine(), table=bad)
+        _machine().decide("review", "approved", grants={"review"}, facts={"not_author", "typo_guard"})
 
 
-def test_sql_renderer_refuses_unsafe_schema():
+def test_unknown_state_is_distinct_everywhere():
+    m = _machine()
+    d = m.decide("nope", "submitted")
+    assert d.allowed is False and d.code is Code.UNKNOWN_STATE
+    assert m.can_transition("nope", "submitted") is False
+    with pytest.raises(StateMachineError) as exc:
+        m.apply("nope", "submitted")
+    assert not isinstance(exc.value, InvalidTransition)
+
+
+def test_creation_edge_must_be_named_created():
     with pytest.raises(StateMachineError):
-        render_edge_sql(_machine(), table="t", schema="a b")
+        StateMachine("x", states=("a",), edges=(Edge("born", None, "a"),))
+    assert StateMachine("x", states=("a",), edges=(Edge("created", None, "a"),)).apply(None, "created") == "a"
+
+
+def test_from_pairs_tags_every_edge_legacy_pair_and_names_creation_created():
+    m = StateMachine.from_pairs("j", [(None, "a"), ("a", "b")])
+    assert all("legacy_pair" in e.tags for e in m.edges)
+    assert m.edge(None, "created") is not None
+    assert m.apply(None, "created") == "a"
+
+
+def test_render_edge_sql_is_not_part_of_this_slice():
+    import noctusai_lib.domain.state_machine as pkg
+    assert not hasattr(pkg, "render_edge_sql")

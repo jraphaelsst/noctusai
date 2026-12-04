@@ -150,6 +150,7 @@ Current E2 picks (owner decisions 2026-11-07):
 | Construction | `transition_log_migration`, event store, projections | Queued with the steward; not on `dev` yet |
 | Backstop | `check_transition_log_hand_written`; `verify_db_guards` probes | Ships with E1 |
 | Telemetry | `noctus.dev.projection_reconcile` | On `dev` (P0) |
+| Edge declaration | `noctusai_lib.domain.state_machine` (edges named by past-tense event type); fitness keeper `NOC-REMEDIATE[state-machine-hand-written-table]` | Primitive queued 2026-12-04; no organ adopted; keeper not built |
 
 Until E1 lands on `dev`, this doc is the declared target and the keeper is not yet blocking. That is stated here so nobody reads the declaration as already enforced.
 

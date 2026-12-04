@@ -25,6 +25,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Iterable, Mapping
 
+from noctusai_lib.domain.transition_log.config import CREATED_EVENT
+
 __all__ = [
     "Code", "Decision", "Edge", "InvalidTransition", "StateMachine", "StateMachineError",
 ]
@@ -48,6 +50,7 @@ class Code(str, Enum):
     ILLEGAL_TRANSITION = "illegal_transition"
     MISSING_GRANT = "missing_grant"
     GUARD_FAILED = "guard_failed"
+    UNKNOWN_STATE = "unknown_state"
 
 
 def _val(x: Any) -> Any:
@@ -128,6 +131,10 @@ class StateMachine:
         known = set(sts)
         by_key: dict[tuple[str | None, str], Edge] = {}
         for e in eds:
+            if e.source is None and e.event != CREATED_EVENT:
+                raise StateMachineError(
+                    f"{name}: a creation edge (source=None) must be named {CREATED_EVENT!r}, got {e.event!r}"
+                )
             if e.target is None or e.target not in known:
                 raise StateMachineError(f"{name}: edge {e.event!r} targets undeclared state {e.target!r}")
             if e.source is not None and e.source not in known:
@@ -147,10 +154,15 @@ class StateMachine:
 
     @classmethod
     def from_pairs(cls, name: str, pairs: Iterable[tuple[Any, Any]]) -> "StateMachine":
-        """Adopt a legacy ``(from, to)`` table. Events are synthesised as ``<from>__<to>``.
+        """Adopt a legacy ``(from, to)`` table. Events are synthesised as ``<from>__<to>`` (a creation
+        pair is named ``created``) and every edge is tagged ``legacy_pair``.
 
-        A migration aid: it keeps today's behaviour bit-for-bit, but a real event name
-        (``payment_confirmed``) is the goal; rename the edges when the organ adopts the machine.
+        A migration aid: it keeps today's behaviour bit-for-bit. A ``legacy_pair`` event name must
+        NEVER be written to an events table; rename the edges to real past-tense event types when the
+        organ adopts the machine.
+
+        NOC-REMEDIATE[state-machine-legacy-pair-record]: refuse a ``legacy_pair`` event at record time
+        (a future TransitionLog integration) — 2026-12-04
         """
         plist = [(_state(a), _state(b)) for a, b in pairs]
         states: list[str] = []
@@ -158,7 +170,7 @@ class StateMachine:
             for s in (a, b):
                 if s is not None and s not in states:
                     states.append(s)
-        edges = tuple(Edge(f"{'' if a is None else a}__{b}", a, b) for a, b in plist)
+        edges = tuple(Edge("created" if a is None else f"{a}__{b}", a, b, tags=("legacy_pair",)) for a, b in plist)
         return cls(name, states=states, edges=edges)
 
     # -- derived views ------------------------------------------------------------------------------------------
@@ -203,8 +215,15 @@ class StateMachine:
         s = self._check_state(state)
         return frozenset(e.target for e in self.edges if e.source == s)
 
+    def _known(self, state: Any) -> bool:
+        s = _state(state)
+        return s is None or s in self.states
+
     def apply(self, state: Any, event: Any) -> str:
-        """The state after ``event``, or ``InvalidTransition``."""
+        """The state after ``event``; ``InvalidTransition`` for an undeclared move, ``StateMachineError``
+        for a state the machine does not have."""
+        if not self._known(state):
+            raise StateMachineError(f"{self.name}: unknown state {_state(state)!r}")
         e = self.edge(state, event)
         if e is None:
             raise InvalidTransition(self.name, _state(state), str(_val(event)))
@@ -230,8 +249,15 @@ class StateMachine:
         grants: Iterable[Any] = (),
         facts: Iterable[Any] = (),
     ) -> Decision:
-        """Allow/deny ONE attempt. Order (first failure wins): unknown event, illegal
-        transition, missing grant, failed guard."""
+        """Allow/deny ONE attempt. Order (first failure wins): unknown state, unknown event, illegal
+        transition, missing grant, failed guard. A ``facts`` entry that is no declared guard raises
+        ``StateMachineError`` (a typo would otherwise silently fail or pass a guard)."""
+        have = set(_strs(facts))
+        declared = {g for e in self.edges for g in e.guards}
+        if have - declared:
+            raise StateMachineError(f"{self.name}: facts name no declared guard: {sorted(have - declared)!r}")
+        if not self._known(state):
+            return Decision(False, Code.UNKNOWN_STATE, detail=f"unknown state {_state(state)!r}")
         ev = str(_val(event))
         if ev not in self.events:
             return Decision(False, Code.UNKNOWN_EVENT, detail=f"unknown event {ev!r}")
@@ -240,7 +266,6 @@ class StateMachine:
             return Decision(False, Code.ILLEGAL_TRANSITION, detail=f"{ev!r} is not legal from {_state(state)!r}")
         if e.requires is not None and e.requires not in set(_strs(grants)):
             return Decision(False, Code.MISSING_GRANT, edge=e, detail=f"{ev!r} needs {e.requires!r}")
-        have = set(_strs(facts))
         for g in e.guards:
             if g not in have:
                 return Decision(False, Code.GUARD_FAILED, edge=e, failed_guard=g, detail=f"{ev!r} needs {g!r}")
