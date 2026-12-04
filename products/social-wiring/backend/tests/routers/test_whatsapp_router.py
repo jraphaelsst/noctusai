@@ -725,7 +725,7 @@ class TestInboundMessage:
         import redis as redis_lib
 
         redis_lib.from_url(settings.redis_url, decode_responses=True).delete(
-            f"whatsapp:msg_seen:{msg_id}"
+            f"whatsapp:msg_seen:{_CONNECTION_ID}:{msg_id}"
         )
 
 
