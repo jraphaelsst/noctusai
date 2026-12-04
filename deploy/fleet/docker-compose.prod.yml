@@ -106,6 +106,18 @@ x-prod-env: &prod-env
   # `NOCTUSAI_JSON_LOGS=0` instead, which changes format ONLY.
   DEBUG: "false"
 
+# Log retention (LGPD gap L6, 2026-12-04): the Docker json-file driver rotates by SIZE only, so the
+# bound lives here, in git, not only in the host /etc/docker/daemon.json (which a rebuilt host loses, and
+# which only applies to containers created after a daemon restart). Measured 2026-12-04 on prod: an
+# idle product logs ~3.2 MB/day (a /api/health probe every 30 s x 3 lines x ~370 B), so 10 MB x 3 = 30 MB
+# holds ~9 days of an idle app and less under traffic: every product log is gone in well under 30 days.
+# Logs carry no message text (phones masked; see log_safety.py). Change the size, not the shape.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 # Shared per-service prod defaults (YAML anchor — DRY across the fleet).
 # env_file the root .env (one source of runtime config + secrets);
 # environment is the *prod-env block above; restart unless-stopped;
@@ -115,6 +127,7 @@ x-prod-defaults: &prod-defaults
     - ../../.env
   environment: *prod-env
   restart: unless-stopped
+  logging: *default-logging
   networks:
     - noctus-net
 
@@ -779,6 +792,7 @@ services:
     image: ghcr.io/jraphaelsst/noctus-transcriber:${TRANSCRIBER_IMAGE_TAG:-latest}
     container_name: noctus-transcriber
     restart: unless-stopped
+    logging: *default-logging
     expose:
       - "9000"
     networks:
