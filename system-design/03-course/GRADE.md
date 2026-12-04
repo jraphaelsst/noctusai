@@ -54,6 +54,26 @@ de quem trabalha com arquitetura. Isso é ouro e entra no curso, reescrito por n
 - **Os visuais servem de referência, nunca de cópia.** Os cadernos visuais privados
   mostram como o Renato explica com diagramas. A gente desenha os nossos.
 
+## Documentação técnica do curso (interna, não exibida ao aluno)
+
+Decisão do dono (2026-12-04): **todo o curso é documentado e especificado**, em três
+camadas. Nada disso aparece para o aluno; é a documentação técnica do curso.
+
+| Camada | Onde fica | O que tem |
+|---|---|---|
+| Curso | este arquivo (`GRADE.md`) | formato, princípios, níveis, todos os módulos e aulas com objetivo e fontes |
+| Módulo | `modulo-N/README.md` | ficha técnica do módulo (nível, objetivo, pré-requisito, duração, fontes, fio condutor, status) + tabela das aulas + termos introduzidos + decisões |
+| Aula | topo de cada `roteiro.md`, seção "Ficha técnica" | módulo, duração-alvo, objetivo, pré-requisito, fontes, teste da aula, status do roteiro, produção (vídeo) |
+
+Regras:
+- A ficha do módulo nasce junto com o primeiro roteiro do módulo. Antes disso, a seção do
+  módulo neste arquivo é a especificação dele.
+- Toda mudança numa aula atualiza a ficha da aula, a tabela do módulo e, se mudar
+  objetivo ou status, a linha da aula neste arquivo, no mesmo commit.
+- A produção de cada aula (versão do vídeo, duração medida, voz, loudness, capítulos)
+  fica registrada na linha "Produção (vídeo)" da ficha; os arquivos de mídia ficam fora
+  do git.
+
 ## Estrutura: 3 níveis, 16 módulos
 
 ```

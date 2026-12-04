@@ -1,5 +1,7 @@
 # Aula 0.4 — Não existe solução perfeita, existe trade-off
 
+## Ficha técnica (documentação interna, não exibida ao aluno)
+
 | Campo | Valor |
 |---|---|
 | Módulo | 0 · Como pensar em sistemas |
@@ -7,7 +9,9 @@
 | Objetivo | Ao final, o aluno explica qualquer escolha técnica dizendo o que ganha, o que perde e por quê, em vez de procurar "a melhor tecnologia". |
 | Pré-requisito | Aulas 0.1 a 0.3 |
 | Fontes (internas, não narradas) | DDIA cap. 1 (Twitter, pp. 9–11) · S2 K6, K7 · S3 insights I2-47, I2-58 |
-| Status | v0, rascunho para o primeiro aluno testar |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Produção (vídeo) | não produzida |
 
 ---
 
