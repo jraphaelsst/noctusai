@@ -22,6 +22,7 @@ from noctusai_lib.domain.payments import FakeEventInbox
 from noctusai_lib.integrations.fx import FakeFxRateAdapter
 from noctusai_lib.integrations.payments import FakePaymentGateway
 from noctusai_lib.integrations.payments.checkout import FakeHostedCheckout
+from noctusai_lib.integrations.payments.customer_billing import FakeCustomerBilling
 from noctusai_lib.integrations.payments.types import PaymentGatewayName
 from noctusai_lib.security.app_config import FakeAppConfigStore
 
@@ -65,6 +66,7 @@ class Fakes:
     fx: FakeFxRateAdapter
     store: FakeAppConfigStore
     gateway_requests: list[tuple[str, str]] = field(default_factory=list)
+    customer_billing: FakeCustomerBilling = field(default_factory=FakeCustomerBilling)
 
 
 def default_secrets() -> dict[str, str]:
@@ -187,6 +189,7 @@ def make_ctx(
         inbox=fakes.inbox,
         fx=fakes.fx,
         clock=clock,
+        customer_billing_factory=lambda gateway_mode: fakes.customer_billing,
     )
     return ctx, fakes
 

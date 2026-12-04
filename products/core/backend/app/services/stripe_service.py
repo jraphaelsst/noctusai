@@ -1,32 +1,68 @@
 """
-NoctusAI Core — Stripe SDK wrapper.
+NoctusAI Core — Stripe wrapper over the seed `CustomerBilling` seam.
 
-Thin abstraction over the Stripe Python SDK. Every function here maps to
-a single Stripe API call so the billing service (and tests) never import
-stripe directly.
+Thin abstraction: every function here maps to a single Stripe operation so
+the billing service (and tests) never import the vendor SDK. The SDK lives
+behind `noctusai_lib.integrations.payments.customer_billing`; this module
+only resolves the configured key, builds the seam, and translates its
+`PaymentGatewayError` into the HTTP errors the routers already return.
+
+Webhook signature verification is NOT here: it is the seed's
+`parse_webhook_event` (see `app/services/billing_webhooks.py`).
 """
 import logging
-from typing import Optional, List
+from typing import Callable, List, Optional
 
-import stripe
 from fastapi import HTTPException
+from noctusai_lib.integrations.payments.customer_billing import (
+    CardOnFile,
+    CustomerBilling,
+    GatewayInvoice,
+    HostedSession,
+    make_customer_billing,
+)
+from noctusai_lib.integrations.payments.errors import PaymentGatewayError
+from noctusai_lib.integrations.payments.types import GatewayCustomer
 
 from app.config import settings
 
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# SDK configuration — key is set lazily so tests can override settings
+# Seam resolution — the key is read lazily so tests can override settings.
+# `set_billing_factory` is the DI seam tests use to hand in the Fake.
 # ---------------------------------------------------------------------------
 
-def _ensure_api_key() -> None:
-    """Set the module-level Stripe API key from settings. Raises if missing."""
+_billing_factory: Optional[Callable[[], CustomerBilling]] = None
+
+
+def _default_billing() -> CustomerBilling:
+    """Production: the Real Stripe adapter for the configured key (503 if none)."""
     if not settings.stripe_secret_key:
         raise HTTPException(
             status_code=503,
             detail="Serviço de pagamento indisponível. Configure STRIPE_SECRET_KEY.",
         )
-    stripe.api_key = settings.stripe_secret_key
+    return make_customer_billing(stripe_api_key=settings.stripe_secret_key)
+
+
+def set_billing_factory(
+    factory: Optional[Callable[[], CustomerBilling]],
+) -> Optional[Callable[[], CustomerBilling]]:
+    """Install a `() -> CustomerBilling` factory (None = production default).
+    Returns the previous one so a test fixture can restore it."""
+    global _billing_factory
+    previous, _billing_factory = _billing_factory, factory
+    return previous
+
+
+def is_configured() -> bool:
+    """True when a Stripe key resolves (or a factory was injected)."""
+    return _billing_factory is not None or bool(settings.stripe_secret_key)
+
+
+def _billing() -> CustomerBilling:
+    return (_billing_factory or _default_billing)()
 
 
 # ---------------------------------------------------------------------------
@@ -38,18 +74,14 @@ def create_customer(
     email: str,
     name: str,
     metadata: Optional[dict] = None,
-) -> stripe.Customer:
-    """Create a Stripe Customer and return the full object."""
-    _ensure_api_key()
+) -> GatewayCustomer:
+    """Create a Stripe Customer; `.id_at_gateway` is the Stripe id."""
+    billing = _billing()
     try:
-        customer = stripe.Customer.create(
-            email=email,
-            name=name,
-            metadata=metadata or {},
-        )
-        logger.info("Stripe customer created: %s", customer.id)
+        customer = billing.create_customer(email=email, name=name, metadata=metadata)
+        logger.info("Stripe customer created: %s", customer.id_at_gateway)
         return customer
-    except stripe.StripeError as exc:
+    except PaymentGatewayError as exc:
         logger.error("Stripe create_customer error: %s", exc)
         raise HTTPException(
             status_code=502,
@@ -68,22 +100,20 @@ def create_checkout_session(
     success_url: str,
     cancel_url: str,
     metadata: Optional[dict] = None,
-) -> stripe.checkout.Session:
+) -> HostedSession:
     """Create a Stripe Checkout Session in subscription mode."""
-    _ensure_api_key()
+    billing = _billing()
     try:
-        session = stripe.checkout.Session.create(
-            customer=customer_id,
-            mode="subscription",
-            payment_method_types=["card"],
-            line_items=[{"price": price_id, "quantity": 1}],
+        session = billing.create_subscription_checkout(
+            customer_id=customer_id,
+            price_id=price_id,
             success_url=success_url,
             cancel_url=cancel_url,
-            metadata=metadata or {},
+            metadata=metadata,
         )
-        logger.info("Checkout session created: %s for customer %s", session.id, customer_id)
+        logger.info("Checkout session created: %s for customer %s", session.id_at_gateway, customer_id)
         return session
-    except stripe.StripeError as exc:
+    except PaymentGatewayError as exc:
         logger.error("Stripe create_checkout_session error: %s", exc)
         raise HTTPException(
             status_code=502,
@@ -99,17 +129,14 @@ def create_portal_session(
     *,
     customer_id: str,
     return_url: str,
-) -> stripe.billing_portal.Session:
+) -> HostedSession:
     """Create a Stripe Customer Portal session so the customer can manage billing."""
-    _ensure_api_key()
+    billing = _billing()
     try:
-        session = stripe.billing_portal.Session.create(
-            customer=customer_id,
-            return_url=return_url,
-        )
+        session = billing.create_portal_session(customer_id=customer_id, return_url=return_url)
         logger.info("Portal session created for customer %s", customer_id)
         return session
-    except stripe.StripeError as exc:
+    except PaymentGatewayError as exc:
         logger.error("Stripe create_portal_session error: %s", exc)
         raise HTTPException(
             status_code=502,
@@ -125,23 +152,16 @@ def cancel_subscription(
     stripe_subscription_id: str,
     *,
     at_period_end: bool = True,
-) -> stripe.Subscription:
+) -> None:
     """Cancel a Stripe Subscription (at period end by default)."""
-    _ensure_api_key()
+    billing = _billing()
     try:
-        if at_period_end:
-            sub = stripe.Subscription.modify(
-                stripe_subscription_id,
-                cancel_at_period_end=True,
-            )
-        else:
-            sub = stripe.Subscription.cancel(stripe_subscription_id)
+        billing.cancel_subscription(stripe_subscription_id, at_period_end=at_period_end)
         logger.info(
             "Stripe subscription %s canceled (at_period_end=%s)",
             stripe_subscription_id, at_period_end,
         )
-        return sub
-    except stripe.StripeError as exc:
+    except PaymentGatewayError as exc:
         logger.error("Stripe cancel_subscription error: %s", exc)
         raise HTTPException(
             status_code=502,
@@ -150,20 +170,19 @@ def cancel_subscription(
 
 
 # ---------------------------------------------------------------------------
-# Invoices
+# Invoices, upcoming invoice, card on file
 # ---------------------------------------------------------------------------
 
 def get_invoices(
     customer_id: str,
     *,
     limit: int = 24,
-) -> List[stripe.Invoice]:
+) -> List[GatewayInvoice]:
     """Return recent invoices for a Stripe customer."""
-    _ensure_api_key()
+    billing = _billing()
     try:
-        invoices = stripe.Invoice.list(customer=customer_id, limit=limit)
-        return invoices.data
-    except stripe.StripeError as exc:
+        return billing.list_invoices(customer_id, limit=limit)
+    except PaymentGatewayError as exc:
         logger.error("Stripe get_invoices error: %s", exc)
         raise HTTPException(
             status_code=502,
@@ -171,40 +190,21 @@ def get_invoices(
         ) from exc
 
 
-# ---------------------------------------------------------------------------
-# Webhook signature verification
-# ---------------------------------------------------------------------------
-
-def construct_webhook_event(
-    payload: bytes,
-    sig_header: str,
-) -> stripe.Event:
-    """Verify the Stripe webhook signature and return the parsed Event.
-
-    Raises HTTPException 400 on invalid signature so the router can return
-    an appropriate response to Stripe.
-    """
-    if not settings.stripe_webhook_secret:
-        raise HTTPException(
-            status_code=503,
-            detail="Webhook secret não configurado.",
-        )
+def get_upcoming_invoice(customer_id: str) -> Optional[GatewayInvoice]:
+    """The customer's next invoice, or None when there is nothing upcoming."""
+    billing = _billing()
     try:
-        event = stripe.Webhook.construct_event(
-            payload,
-            sig_header,
-            settings.stripe_webhook_secret,
-        )
-        return event
-    except stripe.SignatureVerificationError as exc:
-        logger.warning("Webhook signature verification failed: %s", exc)
-        raise HTTPException(
-            status_code=400,
-            detail="Assinatura do webhook inválida.",
-        ) from exc
-    except ValueError as exc:
-        logger.warning("Webhook payload decode error: %s", exc)
-        raise HTTPException(
-            status_code=400,
-            detail="Payload do webhook inválido.",
-        ) from exc
+        return billing.get_upcoming_invoice(customer_id)
+    except PaymentGatewayError as exc:
+        logger.error("Stripe get_upcoming_invoice error: %s", exc)
+        raise HTTPException(status_code=502, detail="Erro ao buscar próxima fatura.") from exc
+
+
+def get_default_card(customer_id: str) -> Optional[CardOnFile]:
+    """The customer's default card, or None."""
+    billing = _billing()
+    try:
+        return billing.get_default_card(customer_id)
+    except PaymentGatewayError as exc:
+        logger.error("Stripe get_default_card error: %s", exc)
+        raise HTTPException(status_code=502, detail="Erro ao buscar método de pagamento.") from exc

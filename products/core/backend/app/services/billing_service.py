@@ -74,11 +74,11 @@ def ensure_customer(org_id: str) -> str:
     # Persist customer id on the subscription (if one exists)
     if sub.data:
         db.table("subscriptions").update(
-            {"stripe_customer_id": customer.id}
+            {"stripe_customer_id": customer.id_at_gateway}
         ).eq("id", sub.data[0]["id"]).execute()
 
-    logger.info("Stripe customer %s ensured for org %s", customer.id, org_id)
-    return customer.id
+    logger.info("Stripe customer %s ensured for org %s", customer.id_at_gateway, org_id)
+    return customer.id_at_gateway
 
 
 # ---------------------------------------------------------------------------
@@ -139,7 +139,7 @@ def start_subscription(
 
     logger.info(
         "Checkout session %s created for org=%s plan=%s cycle=%s",
-        session.id, org_id, plan_id, billing_cycle,
+        session.id_at_gateway, org_id, plan_id, billing_cycle,
     )
     return session.url
 
@@ -227,14 +227,11 @@ def get_billing_status(org_id: str) -> Dict[str, Any]:
 
     # Enrich with Stripe data if we have IDs
     stripe_customer_id = status["stripe_customer_id"]
-    if stripe_customer_id and settings.stripe_secret_key:
+    if stripe_customer_id and stripe_service.is_configured():
         try:
-            import stripe as _stripe
-            _stripe.api_key = settings.stripe_secret_key
-
-            # Upcoming invoice
-            try:
-                upcoming = _stripe.Invoice.upcoming(customer=stripe_customer_id)
+            # Upcoming invoice (None when the customer has nothing upcoming)
+            upcoming = stripe_service.get_upcoming_invoice(stripe_customer_id)
+            if upcoming is not None:
                 status["next_invoice"] = {
                     "amount_due": upcoming.amount_due,
                     "currency": upcoming.currency,
@@ -242,22 +239,16 @@ def get_billing_status(org_id: str) -> Dict[str, Any]:
                     "period_end": format_stripe_timestamp(upcoming.period_end),
                     "next_payment_attempt": format_stripe_timestamp(upcoming.next_payment_attempt),
                 }
-            except _stripe.InvalidRequestError as exc:
-                # No upcoming invoice (e.g. free plan, no active sub).
-                logger.debug("billing_service: no upcoming Stripe invoice for customer=%s (%s)", stripe_customer_id, exc)
 
             # Default payment method
-            customer = _stripe.Customer.retrieve(stripe_customer_id)
-            pm_id = customer.invoice_settings.default_payment_method if customer.invoice_settings else None
-            if pm_id:
-                pm = _stripe.PaymentMethod.retrieve(pm_id)
-                if pm.card:
-                    status["payment_method"] = {
-                        "brand": pm.card.brand,
-                        "last4": pm.card.last4,
-                        "exp_month": pm.card.exp_month,
-                        "exp_year": pm.card.exp_year,
-                    }
+            card = stripe_service.get_default_card(stripe_customer_id)
+            if card is not None:
+                status["payment_method"] = {
+                    "brand": card.brand,
+                    "last4": card.last4,
+                    "exp_month": card.exp_month,
+                    "exp_year": card.exp_year,
+                }
         except Exception as exc:
             logger.warning("Failed to enrich billing status from Stripe: %s", exc)
 

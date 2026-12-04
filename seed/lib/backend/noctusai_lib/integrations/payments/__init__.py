@@ -11,10 +11,11 @@ one factory call, not by hunting down every `if provider == "stripe"`.
 
 **What it is deliberately NOT.**
 
-* Not `products/core`'s billing — Core's `stripe_service.py` /
-  `billing_service.py` are LIVE with real customers and are untouched by
-  this package. This organ ships ALONGSIDE Core; migrating Core onto it
-  is a separate, separately-consented slice.
+* Not a replacement for `products/core`'s billing logic — Core keeps its
+  own orchestration (`billing_service.py`), but reaches Stripe only through
+  this package: `PaymentGateway` / `HostedCheckout` for managed
+  subscriptions and `customer_billing.CustomerBilling` (portal, invoices,
+  upcoming invoice, card on file, cancel at period end, legacy checkout).
 * Not `products/p-studio`'s `ProvedorCobranca` family — that is one-off
   receivables (Pix/boleto/card charges against a real-estate ledger),
   not recurring subscriptions. Different domain, different Protocol;
