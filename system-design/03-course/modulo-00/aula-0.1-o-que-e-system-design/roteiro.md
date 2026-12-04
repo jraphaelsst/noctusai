@@ -3,10 +3,10 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 0 · Como pensar em sistemas |
-| Duração-alvo | ~5 min de narração (≈ 720 palavras a ~140 palavras/min) |
+| Duração-alvo | ~5,5 min de narração (≈ 790 palavras a ~140 palavras/min) |
 | Objetivo | Ao final, o aluno sabe o que é system design, o que não é, e quais são as 3 perguntas que um arquiteto faz sobre qualquer sistema. |
 | Pré-requisito | nenhum |
-| Fontes (internas, não narradas) | DDIA cap. 1 (pp. 1–4, 20) · vídeo S2 (K1, K4) |
+| Fontes (internas, não narradas) | DDIA cap. 1 (pp. 1–4, 20) · vídeo S2 (K1, K4, K8) · S3 L05 (encerramento do arquiteto de soluções) |
 | Status | v0, rascunho para o primeiro aluno testar |
 
 ---
@@ -93,6 +93,16 @@ Agora o lado que ninguém conta: cada peça nova tem um preço.
 O restaurante mudou o preço da pizza de cinquenta para cinquenta e cinco reais. O banco já sabe. Mas o cache ainda mostra cinquenta.
 Quem garante que os dois vão concordar? Nenhuma ferramenta faz isso por você. Essa garantia agora é sua.
 Essa é a primeira lição de arquitetura: **toda peça que você adiciona resolve um problema e cria uma responsabilidade.** Ganhar velocidade com um cache custa o trabalho de manter o cache certo. Não existe peça de graça.
+
+### 5b. Da prática (≈ 30 s)
+
+**TELA:** logos genéricos de "big tech" com diagramas enormes atrás; um aviso aparece por cima: "o problema deles ≠ o seu".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: não copie a arquitetura das grandes empresas.
+O desenho delas parece complicado porque resolve problemas que talvez você nunca tenha: milhões de acessos por segundo, times espalhados pelo mundo.
+Começar com as peças delas sem ter os problemas delas é pagar o preço sem levar o benefício.
+Comece pelas perguntas, que vêm a seguir.
 
 ### 6. As três perguntas (≈ 1 min)
 
