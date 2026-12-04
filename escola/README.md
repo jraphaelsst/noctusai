@@ -21,6 +21,7 @@ mas o aluno escolhe a IA que quiser e consegue acompanhar com qualquer uma.
 | Arquivo / pasta | O que tem |
 |---|---|
 | [`METODOLOGIA.md`](METODOLOGIA.md) | O método que vale para **todo** curso: formato interativo, formato da aula, teste opcional, documentação técnica, produção e edição. |
+| [`PRODUCAO.md`](PRODUCAO.md) | Como produzir uma aula (em lote ou sozinha) e como editá-la depois, sempre na linha de design do curso. |
 | [`PROCEDIMENTO.md`](PROCEDIMENTO.md) | O passo a passo para montar um curso, das fontes até a aula produzida, aprendido no piloto. |
 | [`pesquisa/`](pesquisa/) | Pesquisas da escola como negócio e produto: modelo de negócio, produto e experiência do aluno, o que a plataforma já tem para reusar. |
 | `cursos/<curso>/` | Um curso: `GRADE.md` (a grade e as decisões do curso), `APLICACOES-DE-REFERENCIA.md` (qual app real ilustra cada conteúdo), `modulo-N/` (ficha do módulo + uma pasta por aula com `roteiro.md` e `diario-do-aluno.md`). |

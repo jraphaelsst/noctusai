@@ -1,0 +1,273 @@
+{
+  "versao": "1.0.0",
+  "curso": "system-design",
+  "atualizado_em": "2026-12-04",
+  "origem": "aprendido nas aulas 0.1 (v2) e 0.2 (v1); toda aula do curso lê este arquivo, nunca copia os valores",
+  "formato": {
+    "largura": 1920,
+    "altura": 1080,
+    "fps": 30,
+    "perfil_editor": "curso"
+  },
+  "fonte": {
+    "familia": "Avenir Next",
+    "arquivo_macos": "/System/Library/Fonts/Avenir Next.ttc",
+    "pesos_indice": {
+      "bold": 0,
+      "demi": 2,
+      "italic": 4,
+      "medium": 5,
+      "regular": 7,
+      "heavy": 8
+    },
+    "superamostragem": 2
+  },
+  "cores": {
+    "fundo": "#F5F3EE",
+    "tinta": "#1F2A37",
+    "cinza": "#8A93A0",
+    "cinza_claro": "#C9CDD3",
+    "linha": "#B8BEC7",
+    "cartao": "#FFFFFF",
+    "chip_fundo": "#E8E5DE",
+    "alerta": "#D23C3C",
+    "acento": "#C2410C",
+    "luz": "#F2C14E",
+    "derivado": "#6B7684",
+    "sucesso": "#4E9A47",
+    "_regras": [
+      "acento = o app do aluno e a ênfase de texto; nunca é cor de peça",
+      "alerta só para erro, risco ou custo; nunca decorativo",
+      "luz = o dado em movimento (ponto amarelo)",
+      "derivado = cópias e dados derivados: contorno tracejado neutro"
+    ]
+  },
+  "pecas": {
+    "_regras": [
+      "uma peça = um conceito de arquitetura recorrente; mesmo ícone, mesma cor e mesmo rótulo em todo o curso",
+      "peça nova entra aqui ANTES de ser desenhada, com a aula em que estreia; cor nova não pode colidir com acento, alerta nem com outra peça",
+      "peça apagada = cinza_claro com rótulo cinza (ainda não existe ou foi desligada)"
+    ],
+    "banco": {
+      "rotulo": "Banco de dados",
+      "cor": "#3B6FD8",
+      "icone": "cilindro",
+      "estreia": "0.1"
+    },
+    "cache": {
+      "rotulo": "Cache",
+      "cor": "#E09A2D",
+      "icone": "chip",
+      "estreia": "0.1"
+    },
+    "busca": {
+      "rotulo": "Busca",
+      "cor": "#1F9E8F",
+      "icone": "lupa",
+      "estreia": "0.1"
+    },
+    "fila": {
+      "rotulo": "Fila",
+      "cor": "#7B5EA7",
+      "icone": "fila",
+      "estreia": "0.1"
+    },
+    "lote": {
+      "rotulo": "Processamento em lote",
+      "cor": "#4E9A47",
+      "icone": "lote",
+      "estreia": "0.1"
+    },
+    "arquivos": {
+      "rotulo": "Armazenamento de arquivos",
+      "cor": "#B04A8E",
+      "icone": "pasta",
+      "estreia": "0.2"
+    }
+  },
+  "tile": {
+    "lado_px": 132,
+    "raio_px": 30,
+    "rotulo_px": 27,
+    "rotulo_peso": "demi",
+    "gap_rotulo_px": 10
+  },
+  "tipografia": {
+    "escala_px": [
+      24,
+      27,
+      30,
+      40,
+      56,
+      64
+    ],
+    "titulo_cena": {
+      "px": 64,
+      "peso": "heavy"
+    },
+    "frase_chave": {
+      "px": 56,
+      "peso": "heavy",
+      "enfase": "acento por palavra (texto_rico)"
+    },
+    "cartao": {
+      "px": 40,
+      "peso": "demi"
+    },
+    "secundario": {
+      "px": 30,
+      "peso": "demi",
+      "variante": "heavy para número ou palavra destacada"
+    },
+    "rotulo": {
+      "px": 27,
+      "peso": "demi"
+    },
+    "chip": {
+      "px": 24,
+      "peso": "demi"
+    },
+    "cabecalho": {
+      "px": 24,
+      "peso": "medium",
+      "cor": "cinza"
+    },
+    "nota": {
+      "px": 24,
+      "peso": "italic",
+      "cor": "cinza",
+      "uso": "'valores de exemplo' e observações"
+    },
+    "_regras": [
+      "só tamanhos da escala; 0.1 e 0.2 usaram 58, 60, 62 e 66 px soltos: nas próximas aulas, arredondar para 56 ou 64",
+      "todo texto na tela vem do roteiro (bloco TELA ou NARRAÇÃO); número ilustrativo leva a nota 'valores de exemplo'"
+    ]
+  },
+  "layout": {
+    "zona_segura": {
+      "x0": 96,
+      "x1": 1824,
+      "y0": 54,
+      "y1": 950
+    },
+    "palco": {
+      "y0": 110,
+      "y1": 790,
+      "_regra": "toda a animação fica no palco; abaixo dele é a faixa de legenda"
+    },
+    "faixa_legenda": {
+      "y0": 790,
+      "base_px": 940
+    },
+    "moldura": {
+      "chip_secao": "canto superior esquerdo da zona segura: nome da seção em pílula (chip_fundo, tinta, 24 px)",
+      "cabecalho": "canto superior direito: 'Aula N.M · Título' em cinza, 24 px"
+    },
+    "linha_de_pecas": {
+      "y": 330,
+      "x": [
+        330,
+        645,
+        960,
+        1275,
+        1590
+      ],
+      "ordem": [
+        "banco",
+        "cache",
+        "busca",
+        "fila",
+        "lote"
+      ]
+    }
+  },
+  "movimento": {
+    "entrada": {
+      "dur_s": 0.35,
+      "sobe_px": 18,
+      "escala_inicial": 0.94,
+      "curva": "ease-out"
+    },
+    "transicao_cena_s": 0.3,
+    "transicao_limites_s": [
+      0.2,
+      0.4
+    ],
+    "maximo_s": 0.5,
+    "piscadas_max_por_s": 3,
+    "ancora": "cada elemento entra na palavra (id) em que é falado; nada aparece antes de ser dito",
+    "dado_em_movimento": "ponto 'luz' de 11–13 px correndo pela linha entre peças"
+  },
+  "legendas": {
+    "fechada": {
+      "car_linha": 42,
+      "linhas": 2,
+      "cps_max": 17,
+      "dur_s": [
+        0.83,
+        7.0
+      ],
+      "gap_s": "0 ou >= 1.0",
+      "atravessa_corte": false
+    },
+    "queimada": {
+      "px": 44,
+      "peso": "medium",
+      "cor": "#FFFFFF",
+      "fundo": "rgba(20,26,36,0.87)",
+      "raio_px": 14,
+      "posicao": "faixa_legenda, centrada, base em y=940",
+      "suprimir_quando": "o mesmo texto já está grande na tela (frase-chave)"
+    }
+  },
+  "voz": {
+    "provedor": "ElevenLabs",
+    "voz": "Eduardo - Streamer, Brazilian",
+    "voice_id": "R2wd0DF39XU6eENe9jkF",
+    "regra": "voz de banco; voz clonada só com termo assinado que cubra o curso",
+    "chamadas_por_aula": 1,
+    "modelo": "eleven_multilingual_v2",
+    "configuracao": "padrão da voz"
+  },
+  "espacamento_s": {
+    "frase": 0.7,
+    "linha": 1.4,
+    "pergunta": 1.8,
+    "secao": 2.5,
+    "chave": 1.0,
+    "cauda": 1.0,
+    "metodo": "silêncio inserido no ponto de menor energia da pausa, rampa de 10 ms; a voz nunca é desacelerada"
+  },
+  "audio": {
+    "lufs": -16,
+    "tolerancia_lu": 1,
+    "pico_dbtp": -1.0,
+    "passa_altas_hz": 75,
+    "musica": false,
+    "sfx": false
+  },
+  "ritmo": {
+    "ppm_referencia": [
+      130,
+      160
+    ],
+    "duracao_max_s": 360,
+    "_regra": "as pausas mínimas mandam; o ppm é consequência. Com a voz Eduardo (~158 ppm sem pausas), a aula fecha perto de 128 ppm (0.2: 127,9). Abaixo de 130 por causa das pausas está dentro da linha; nunca encurtar pausa para chegar a 130."
+  },
+  "entregaveis": [
+    "aula-N.M.mp4 (limpo)",
+    "aula-N.M-legendado.mp4",
+    ".srt",
+    ".vtt",
+    "capitulos.txt",
+    "pontos-de-pausa.json (2 no meio + 1 no fim)",
+    "spec.json",
+    "storyboard.md",
+    "relatorio.md",
+    "folha-de-contato.png",
+    "medicoes.ndjson"
+  ],
+  "numeros": {
+    "_regra": "números escritos por extenso no texto da narração (ex.: 'novecentos e noventa e oito'), para a voz não errar a leitura; na tela, em algarismos"
+  }
+}

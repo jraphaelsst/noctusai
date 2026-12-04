@@ -93,6 +93,10 @@ Regras:
 
 ## 6 · Produção da aula (piloto)
 
+> **Como produzir** (em lote ou sozinha, e como editar depois): [`PRODUCAO.md`](PRODUCAO.md).
+> **A cara de cada curso** (cores, peças, tipografia, layout, voz): `cursos/<curso>/LINHA-DE-DESIGN.md`
+> + `linha-de-design.json`. Toda aula de um curso segue a linha desse curso.
+
 Medido na aula 0.1 do piloto (v1 → v2, 2026-12-04). Detalhe técnico no editor:
 `KNOWLEDGE-BASE/CONTEXT/PATTERNS/media/script-to-media-production.md` e o perfil `curso`
 em `video-edit-spec.md`.

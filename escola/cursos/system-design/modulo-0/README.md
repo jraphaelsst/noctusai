@@ -20,7 +20,7 @@
 | Aula | Título | Objetivo (resumo) | Narração | Status do roteiro | Produção |
 |---|---|---|---|---|---|
 | [0.1](aula-0.1-o-que-e-system-design/roteiro.md) | O que é system design (e o que não é) | as 5 peças e as 3 perguntas (falha, cresce, muda) | ~5,5 min | v0 | v2 de teste (5:59) |
-| [0.2](aula-0.2-toda-aplicacao-e-um-sistema-de-dados/roteiro.md) | Toda aplicação é um sistema de dados | o ciclo do dado; dado original × derivado | ~3,7 min | v0 | não produzida |
+| [0.2](aula-0.2-toda-aplicacao-e-um-sistema-de-dados/roteiro.md) | Toda aplicação é um sistema de dados | o ciclo do dado; dado original × derivado | ~3,7 min | v0 | v1 de teste, 4:07 |
 | [0.3](aula-0.3-arquitetura-e-comportamento/roteiro.md) | Arquitetura é comportamento | as 4 situações: cresce, falha, pressão, evolui | ~3,2 min | v0 | não produzida |
 | [0.4](aula-0.4-nao-existe-solucao-perfeita/roteiro.md) | Não existe solução perfeita, existe trade-off | o que se ganha e o que se paga; o feed do Twitter | ~3,5 min | v0 | não produzida |
 | [0.5](aula-0.5-kiss-e-yagni/roteiro.md) | Não construa o que você não precisa (KISS e YAGNI) | projetar para a carga real; registrar atalhos | ~3,5 min | v0 | não produzida |

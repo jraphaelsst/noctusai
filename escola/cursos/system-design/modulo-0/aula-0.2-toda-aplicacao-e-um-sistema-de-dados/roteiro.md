@@ -12,7 +12,7 @@
 | Aplicação de referência | iFood · Instagram (foto entra, é guardada, vira feed), reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Produção (vídeo) | não produzida |
+| Produção (vídeo) | v1 (2026-12-04): 4:07, 127,9 ppm, voz de banco ElevenLabs "Eduardo" (1 chamada), 16:9, versão limpa + legendada, −16,0 LUFS / −1,8 dBTP, 0 violações de legenda em 59, legenda fixa sem cobrir a tela (faixa abaixo do palco), 6 capítulos, 2 pontos de pausa + fim. Estreia a peça "Armazenamento de arquivos". Arquivos fora do git: `_private-studies/system-design/producao/aula-0.2/`. Aguardando o dono ouvir. |
 
 ---
 
