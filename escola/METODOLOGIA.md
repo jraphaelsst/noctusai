@@ -72,6 +72,12 @@ histórias que os livros não contam. Isso entra no curso, **reescrito por nós*
   precisa e diz por quê;
 - os visuais das fontes servem de referência, nunca de cópia.
 
+**O especialista é a primeira fonte, não uma fonte inquestionável (decisão do dono,
+2026-12-04).** Para cada solução, ferramenta ou caminho que ele propõe, a pergunta é: é a
+melhor opção para esse problema hoje? Se existe uma alternativa melhor, registramos a
+escolha e o porquê (em que contexto o caminho dele vence, em que contexto a alternativa
+vence), e a aula ensina o caminho dele, a alternativa ou os dois, com a regra de decisão.
+
 **Ordem das fontes (decisão do dono, 2026-12-04):** o conteúdo do especialista do curso
 vem primeiro, porque traz conselho, experiência real e visão de mercado. Livros e
 documentação oficial entram só onde o especialista não cobre o assunto, ou para corrigir
