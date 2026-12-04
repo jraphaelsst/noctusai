@@ -15,18 +15,23 @@ from noctusai_lib.domain.metas import status as metas_status
 from noctusai_lib.domain.state_machine import Edge, StateMachine, assert_machine_exhaustive
 
 
+#: Editorial's actions are imperative; the machine's event names are past tense (adoption renames them).
+_PAST = {"create": "created", "edit": "edited", "submit": "submitted", "approve_editorial": "editorial_approved",
+         "approve_security": "security_approved", "publish": "published", "send_back": "sent_back", "archive": "archived"}
+
+
 def _editorial_edge(t: Transition) -> Edge:
     guards = [n for n in ("not_author", "not_editorial_approver", "needs_security_signoff", "needs_motivo") if getattr(t, n)]
-    return Edge(t.action, t.from_state, t.to_state, requires=t.grant, guards=guards,
+    return Edge(_PAST[t.action.value], t.from_state, t.to_state, requires=t.grant, guards=guards,
                 tags=("creates_version",) if t.creates_version else ())
 
 
 def test_editorial_with_actor_guards_and_creation_edge():
     m = StateMachine("editorial", states=sorted({t.to_state.value for t in DEFAULT_TRANSITIONS}),
                      edges=[_editorial_edge(t) for t in DEFAULT_TRANSITIONS])
-    expected = {(t.from_state.value if t.from_state else None, t.action.value): t.to_state.value for t in DEFAULT_TRANSITIONS}
+    expected = {(t.from_state.value if t.from_state else None, _PAST[t.action.value]): t.to_state.value for t in DEFAULT_TRANSITIONS}
     assert_machine_exhaustive(m, expected=expected)
-    d = m.decide("revisao_seguranca", "publish", grants={"editorial:publicar"}, facts={"not_author"})
+    d = m.decide("revisao_seguranca", "published", grants={"editorial:publicar"}, facts={"not_author"})
     assert d.failed_guard == "needs_security_signoff"
 
 
