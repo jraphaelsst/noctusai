@@ -50,10 +50,11 @@ from typing import Any, Callable, Iterable, Protocol
 from uuid import UUID
 
 from noctusai_lib.integrations.meta import AdActivity, AdSet
-from noctusai_lib.integrations.meta.ads_kpis import build_property_report, parse_property_code
+from noctusai_lib.integrations.meta.ads_kpis import build_property_report
 from noctusai_lib.integrations.meta.mappers import parse_graph_datetime
 from noctusai_lib.integrations.persistence import iter_paged_rows
 
+from app.modules.meta_ads.services.ad_keys import ONE_KEY, property_code as parse_property_code
 from app.modules.meta_ads.services.history_coverage import (
     DayRange,
     coverage_status,
@@ -278,6 +279,7 @@ class PropertyReportService:
             [r["raw"] for r in lifetime if r.get("raw")],
             [r["raw"] for r in daily if r.get("raw")],
             property_code=code,
+            key_of=ONE_KEY,
             window_since=since.isoformat(),
             window_until=until.isoformat(),
             breakdown_rows={dims: rows for dims, rows in breakdowns.items()},

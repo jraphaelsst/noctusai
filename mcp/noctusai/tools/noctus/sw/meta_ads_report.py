@@ -38,6 +38,7 @@ from typing import Any
 import httpx
 
 from tools.noctus.dev._http import bounded_client
+from tools.noctus.sw._ad_keys import one_key
 from tools.noctus.sw._config import sw_config
 
 SOURCES = ("live", "app")
@@ -153,6 +154,7 @@ def _live(codigo: str, d_since: date | None, d_until: date | None, ad_account_id
     from noctusai_lib.integrations.meta import MetaGraphError, get_meta_adapter
     from noctusai_lib.integrations.meta import ads_kpis as K
 
+    key_of = one_key()  # One's `ONE<digits>` convention, injected: the seed engine has none
     token = os.environ.get(TOKEN_ENV, "").strip()
     acct = (ad_account_id or os.environ.get(ACCOUNT_ENV, "")).strip()
     if adapter is None and not token:
@@ -164,7 +166,8 @@ def _live(codigo: str, d_since: date | None, d_until: date | None, ad_account_id
     today = now.date()
     window = (d_since, d_until or today) if d_since else None
     try:
-        life = K.filter_property_rows(meta.ad_account_insights(acct, level="ad", name_contains=codigo[3:]), codigo)
+        life = K.filter_property_rows(meta.ad_account_insights(acct, level="ad", name_contains=codigo[3:]), codigo,
+                                    key_of=key_of)
         if not life:
             return _error("sem_anuncios", f"Nenhum anúncio com {codigo} no nome na conta {acct}.")
         ad_ids = sorted({r.ad_id for r in life if r.ad_id})
@@ -182,13 +185,13 @@ def _live(codigo: str, d_since: date | None, d_until: date | None, ad_account_id
         to_epoch = lambda d: int(datetime(d.year, d.month, d.day, tzinfo=timezone.utc).timestamp())  # noqa: E731
         ids = set(ad_ids) | camp_ids | set_ids
         activity = [a for a in meta.list_activities(acct, to_epoch(start), to_epoch(stop))
-                    if str(a.object_id) in ids or K.parse_property_code(str((a.raw or {}).get("object_name") or "")) == codigo]
+                    if str(a.object_id) in ids or key_of(K.AdRef(None, str((a.raw or {}).get("object_name") or ""))) == codigo]
     except MetaGraphError as exc:
         return _graph_error(exc, token)
     except httpx.HTTPError as exc:
         return _error("erro_de_rede", type(exc).__name__)  # never the request (the token rides in it)
     report = K.build_property_report(
-        life, daily, property_code=codigo,
+        life, daily, property_code=codigo, key_of=key_of,
         window_since=d_since.isoformat() if d_since else None, window_until=d_until.isoformat() if d_until else None,
         breakdown_rows=bds, adset_siblings=siblings, campaign_objectives=objectives,
     ).to_dict()

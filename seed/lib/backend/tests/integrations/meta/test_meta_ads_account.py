@@ -12,6 +12,7 @@ import pytest
 
 from noctusai_lib.integrations.meta import AdActivity
 from noctusai_lib.integrations.meta import ads_kpis as K
+from tests.integrations.meta._one_key import ONE_KEY
 
 FX = json.loads((Path(__file__).parents[2] / "fixtures" / "meta" / "ads_insights_golden.json").read_text())
 LEAD = K.LEAD_ACTION
@@ -70,7 +71,7 @@ CAMPS = [{"id": "c1", "name": "Leads", "objective": "OUTCOME_LEADS", "effective_
 
 def _report(**kw):
     life, daily = _world()
-    args = dict(window_since=W[0], window_until=W[1], history_since="2026-08-01", campaign_objectives=OBJ,
+    args = dict(key_of=ONE_KEY, key_label="ONE code", window_since=W[0], window_until=W[1], history_since="2026-08-01", campaign_objectives=OBJ,
                 campaigns=CAMPS)
     args.update(kw)
     return K.build_account_report(life, daily, **args)
@@ -100,7 +101,7 @@ class TestTotals:
         life, daily = _world()
         rep = _report()
         row = next(p for p in rep["properties"] if p["property_code"] == "ONE1001")
-        prop = K.build_property_report(life, daily, property_code="ONE1001", window_since=W[0], window_until=W[1],
+        prop = K.build_property_report(life, daily, key_of=ONE_KEY, property_code="ONE1001", window_since=W[0], window_until=W[1],
                                        history_since="2026-08-01", campaign_objectives=OBJ).to_dict()
         for ours, theirs in zip(row["objectives"], prop["objectives_window"]):
             assert {k: theirs[k] for k in ours} == ours
@@ -149,7 +150,7 @@ class TestStatusChanges:
 
     def test_only_status_flips_in_the_window_and_never_the_actor(self):
         life, daily = _world()
-        rep = K.build_account_report(life, daily, window_since="2026-11-24", window_until="2026-12-03",
+        rep = K.build_account_report(life, daily, key_of=ONE_KEY, key_label="ONE code", window_since="2026-11-24", window_until="2026-12-03",
                                      history_since="2026-08-01", campaign_objectives=OBJ, campaigns=CAMPS,
                                      activities=self._acts())
         (c,) = rep["status_changes"]
@@ -177,7 +178,7 @@ class TestFlags:
     def test_cpl_flag_needs_a_minimum_sample(self):
         life, daily = _world()
         daily = [r for r in daily if not (r["ad_id"] == "a2" and r["date_start"] in DAYS[1:3])]  # 1 window lead left
-        rep = K.build_account_report(life, daily, window_since=W[0], window_until=W[1], history_since="2026-08-01",
+        rep = K.build_account_report(life, daily, key_of=ONE_KEY, key_label="ONE code", window_since=W[0], window_until=W[1], history_since="2026-08-01",
                                      campaign_objectives=OBJ)
         assert not [f for f in _flags(rep, "cpl_up_vs_lifetime") if f["scope"]["id"] == "ONE1002"]
 
@@ -206,7 +207,7 @@ class TestFlags:
         none = [r for r in daily if r["campaign_id"] == "c1"]
         for r in none:
             r["actions"] = []
-        rep = K.build_account_report(life, none, window_since=W[0], window_until=W[1], history_since="2026-08-01",
+        rep = K.build_account_report(life, none, key_of=ONE_KEY, key_label="ONE code", window_since=W[0], window_until=W[1], history_since="2026-08-01",
                                      campaign_objectives=OBJ)
         (f,) = _flags(rep, "objective_without_leads")
         assert f["numbers"]["form_leads"] == 0 and f["numbers"]["spend"] == 1260
@@ -214,7 +215,7 @@ class TestFlags:
         for r in daily2:
             if r["ad_name"].startswith("ONE1001 A"):
                 r["results"] = [{"indicator": "conversion_leads:conversion_lead", "values": [{"value": "2"}]}]
-        rep2 = K.build_account_report(life, daily2, window_since=W[0], window_until=W[1],
+        rep2 = K.build_account_report(life, daily2, key_of=ONE_KEY, key_label="ONE code", window_since=W[0], window_until=W[1],
                                       history_since="2026-08-01", campaign_objectives=OBJ)
         q = [f for f in _flags(rep2, "qualified_share_high") if f["scope"]["kind"] == "property"]
         assert [f["scope"]["id"] for f in q] == ["ONE1001"] and q[0]["numbers"]["qualified_share_pct"] >= 90
@@ -230,7 +231,7 @@ class TestFlags:
 
     def test_window_is_required(self):
         with pytest.raises(ValueError):
-            K.build_account_report([], [], window_since=None)
+            K.build_account_report([], [], key_of=ONE_KEY, key_label="ONE code", window_since=None)
 
 
 class TestDiff:
@@ -240,7 +241,7 @@ class TestDiff:
         for r in daily:
             if r["ad_name"].startswith("ONE1003"):
                 r["actions"] = [{"action_type": LEAD, "value": "1", "7d_click": "1"}]
-        cur = K.build_account_report(life, daily, window_since=W[0], window_until=W[1], history_since="2026-08-01",
+        cur = K.build_account_report(life, daily, key_of=ONE_KEY, key_label="ONE code", window_since=W[0], window_until=W[1], history_since="2026-08-01",
                                      campaign_objectives=OBJ,
                                      campaigns=[{**c, "effective_status": "PAUSED"} for c in CAMPS])
         d = K.diff_account_reports(prev, cur)
@@ -251,13 +252,13 @@ class TestDiff:
         assert "all_campaigns_paused" in [f["code"] for f in d["new_flags"]]
         assert ("spend_without_leads", "property", "ONE1003") in {
             (f["code"], f["scope"]["kind"], f["scope"]["id"]) for f in d["resolved_flags"]}
-        shorter = K.build_account_report(life, daily, window_since="2026-11-28", window_until=W[1],
+        shorter = K.build_account_report(life, daily, key_of=ONE_KEY, key_label="ONE code", window_since="2026-11-28", window_until=W[1],
                                          history_since="2026-08-01", campaign_objectives=OBJ)
         assert [n["code"] for n in K.diff_account_reports(prev, shorter)["notes"]] == ["window_length_differs"]
 
     def test_not_loaded_window_is_never_diffed_as_zero(self):
         life, _ = _world()
-        empty = K.build_account_report(life, [], window_since=W[0], window_until=W[1], campaign_objectives=OBJ)
+        empty = K.build_account_report(life, [], key_of=ONE_KEY, key_label="ONE code", window_since=W[0], window_until=W[1], campaign_objectives=OBJ)
         assert empty["coverage"]["status"] == "not_loaded"
         d = K.diff_account_reports(_report(), empty)
         assert d["comparable"] is False and d["totals"]["spend"] is None
@@ -267,7 +268,7 @@ class TestDiff:
         life, daily = _world()
         life = [r for r in life if not r["ad_name"].startswith("ONE1004")]
         cur = K.build_account_report(life, [r for r in daily if not r["ad_name"].startswith("ONE1004")],
-                                     window_since=W[0], window_until=W[1], history_since="2026-08-01",
+                                     key_of=ONE_KEY, key_label="ONE code", window_since=W[0], window_until=W[1], history_since="2026-08-01",
                                      campaign_objectives=OBJ)
         d = K.diff_account_reports(_report(), cur)
         assert next(p for p in d["properties"] if p["property_code"] == "ONE1004")["change"] == "removed"
@@ -275,7 +276,7 @@ class TestDiff:
     def test_a_property_with_lifetime_rows_but_no_window_delivery_stays_a_zero_row(self):
         life, daily = _world()
         cur = K.build_account_report(life, [r for r in daily if not r["ad_name"].startswith("ONE1004")],
-                                     window_since=W[0], window_until=W[1], history_since="2026-08-01",
+                                     key_of=ONE_KEY, key_label="ONE code", window_since=W[0], window_until=W[1], history_since="2026-08-01",
                                      campaign_objectives=OBJ)
         row = next(p for p in cur["properties"] if p["property_code"] == "ONE1004")
         assert row["spend"] == 0 and row["objectives"] == [] and row["cpl"] is None and row["last_delivery"] is None
@@ -284,9 +285,9 @@ class TestDiff:
 def test_golden_fixture_parity_with_property_engine():
     """Real-shaped Graph rows (golden fixture): the account view of a one-property account is that property's funnel."""
     p = FX["ONE10341"]
-    rep = K.build_account_report(p["lifetime_ad"], p["daily_ad"], window_since=p["window_since"],
+    rep = K.build_account_report(p["lifetime_ad"], p["daily_ad"], key_of=ONE_KEY, key_label="ONE code", window_since=p["window_since"],
                                  window_until="2026-11-26", campaign_objectives=p["campaign_objectives"])
-    prop = K.build_property_report(p["lifetime_ad"], p["daily_ad"], property_code="ONE10341",
+    prop = K.build_property_report(p["lifetime_ad"], p["daily_ad"], key_of=ONE_KEY, property_code="ONE10341",
                                    window_since=p["window_since"], window_until="2026-11-26",
                                    campaign_objectives=p["campaign_objectives"]).to_dict()
     row = rep["properties"][0]

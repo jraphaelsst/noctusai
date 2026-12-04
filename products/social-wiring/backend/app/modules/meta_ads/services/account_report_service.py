@@ -26,6 +26,7 @@ from uuid import UUID
 
 from noctusai_lib.integrations.meta.ads_kpis import build_account_report
 
+from app.modules.meta_ads.services.ad_keys import ONE_KEY, ONE_KEY_LABEL
 from app.modules.meta_ads.services.history_coverage import (
     DayRange,
     coverage_status,
@@ -61,6 +62,8 @@ class AccountReportService(PropertyReportService):
         report = build_account_report(
             [r["raw"] for r in lifetime if r.get("raw")],
             [r["raw"] for r in daily if r.get("raw")],
+            key_of=ONE_KEY,
+            key_label=ONE_KEY_LABEL,
             window_since=since.isoformat(),
             window_until=until.isoformat(),
             history_since=first_day.isoformat() if first_day else None,
