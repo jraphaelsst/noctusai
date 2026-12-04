@@ -488,3 +488,4 @@
 {"ts": "2026-12-03T14:41:27.466733+00:00", "slug": "agents-mecanismo-budget-config", "agent": "backend-engineer", "duration_minutes": 0.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
 {"ts": "2026-12-03T16:42:09.898476+00:00", "slug": "reversa-ideas-absorb", "agent": "product-engineer", "duration_minutes": 4.4, "estimated_tokens": 236241, "outcome": "landed", "notes": "4 doc items in one commit 9092a38b9; reused C/I/U over circles (symbology); pending scoped + enqueue via Recovery steward"}
 {"ts": "2026-12-03T21:53:16.120096+00:00", "slug": "agents-mecanismo-violacoes-registro", "agent": "ai-engineer", "duration_minutes": 9.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
+{"ts": "2026-12-04T01:05:46.610157+00:00", "slug": "metodologia-sandeco", "agent": "orchestrator", "duration_minutes": 35.0, "estimated_tokens": null, "outcome": "landed", "notes": "inline methodology slice: Sandeco review P4/P5/P6 docs"}
