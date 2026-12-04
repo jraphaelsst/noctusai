@@ -243,3 +243,8 @@ _private-studies/
 
 # perf-probe captures (third-party app data must never enter git)
 .noc-perf/
+
+# system-design/ raw third-party sources (purchased ebook, paid-course and video transcripts).
+# Copyrighted: this repo is PUBLIC, so they stay local-only (mirror: ../_private-studies/system-design/).
+# Only OUR synthesis under system-design/ is tracked. See system-design/README.md.
+system-design/00-sources/private/
