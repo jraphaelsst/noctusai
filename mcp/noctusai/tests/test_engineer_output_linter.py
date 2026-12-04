@@ -219,7 +219,7 @@ class TestRedEvidenceTruePositives:
 
     def test_a_live_fire_records_a_warn_event(self):
         eol.lint_return(_BEHAVIOUR + _FOOT)
-        ev = [e for e in _read_events() if e.get("gate") == eol.RED_EVIDENCE_GATE]
+        ev = [e for e in _read_events() if e.get("guard") == eol.RED_EVIDENCE_GATE]
         assert ev and ev[-1]["outcome"] == "warn"
 
     def test_shadow_never_changes_ok(self):
@@ -273,7 +273,7 @@ class TestRedEvidenceFalsePositives:
 
     def test_no_event_when_compliant(self):
         eol.lint_return(_BEHAVIOUR + "red-evidence: n/a - doc-only change, no behaviour\n" + _FOOT)
-        assert not [e for e in _read_events() if e.get("gate") == eol.RED_EVIDENCE_GATE]
+        assert not [e for e in _read_events() if e.get("guard") == eol.RED_EVIDENCE_GATE]
 
     def test_inline_scoped_improvement_counts_as_the_leg(self):
         # the product-engineer §4 template writes `scoped-improvement: (none surfaced)` inline
