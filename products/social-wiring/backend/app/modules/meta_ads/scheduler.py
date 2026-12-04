@@ -248,6 +248,23 @@ def _sync_job_sync(
             "meta_ads scheduler: lifetime backfill unexpected error for org=%s: %s", org_id, exc, exc_info=True,
         )
 
+    # Unique reach per period (F1-C1, migration 389): the current partial week (once per local day) and the
+    # missing closed Fri->Thu weeks, one account-level level=ad call each, stopping on the first throttle. Its OWN
+    # step. A seed adapter without `ad_period_reach` raises (logged below with the traceback), never a silent skip.
+    try:
+        pr = svc.sync_period_reach(org_id=org_id, adapter=adapter, ad_account_id=ad_account_id)
+        if pr["calls"] or pr["stopped"]:
+            logger.info(
+                "meta_ads scheduler: org=%s period reach — calls=%s rows=%s pending=%s stopped=%s retry_at=%s",
+                org_id, pr["calls"], pr["rows"], pr["pending"], pr["stopped"], pr["retry_at"],
+            )
+    except MetaGraphError as exc:
+        logger.warning("meta_ads scheduler: period reach FAILED for org=%s: %s", org_id, exc)
+    except Exception as exc:
+        logger.warning(
+            "meta_ads scheduler: period reach unexpected error for org=%s: %s", org_id, exc, exc_info=True,
+        )
+
 
 async def meta_ads_daily_sync_job() -> None:
     """Async wrapper — runs the sync body in a thread to avoid loop
@@ -320,7 +337,7 @@ def configure() -> None:
         (one DB read; Graph only for rows that actually failed), so it can
         run often enough that a transient blip costs minutes, not a day.
     """
-    # poll-budget: twice daily; ~70 Graph calls + 1 forms read + 2 batched reads per form with leads (unchanged rows are NOT rewritten); hierarchy + activities are multi-row upserts (~1 request per 500 rows); + ad insights: 1 Graph call (3 days, level=ad) + up to 6 history-backfill calls (5 days each, only while the ledger shows gaps) + ceil(delivered ads/50) lifetime calls, 1 multi-row upsert + 1 ledger insert per call + 1-2 ledger reads; worst ~250 + ~60 = ~310 DB calls/day; max added delay 0 (cadence unchanged); idle=fixed
+    # poll-budget: twice daily; ~70 Graph calls + 1 forms read + 2 batched reads per form with leads (unchanged rows are NOT rewritten); hierarchy + activities are multi-row upserts (~1 request per 500 rows); + ad insights: 1 Graph call (3 days, level=ad) + up to 6 history-backfill calls (5 days each, only while the ledger shows gaps) + ceil(delivered ads/50) lifetime calls, 1 multi-row upsert + 1 ledger insert per call + 1-2 ledger reads; + period reach: <= 6 Graph calls per run (partial-week refresh + missing closed weeks, then none) with 1 stored-periods read + 1 account read + 1 multi-row upsert per call, + 3 observation reads and <= 3 inserts in the hierarchy sync (rows only for changed objects); worst ~250 + ~60 + ~30 = ~340 DB calls/day; max added delay 0 (cadence unchanged); idle=fixed
     seed_scheduler.register(
         "meta_ads_daily_sync",
         meta_ads_daily_sync_job,

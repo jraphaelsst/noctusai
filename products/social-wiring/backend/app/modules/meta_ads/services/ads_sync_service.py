@@ -25,12 +25,14 @@ Supabase-shaped admin client; production code passes the real
 from __future__ import annotations
 
 import calendar
+import hashlib
 import json
 import logging
 from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from noctusai_lib.integrations.meta import (
     Ad,
@@ -95,6 +97,46 @@ LIFETIME_BATCH = 50
 AD_INSIGHTS_ROW_CEILING = 50 * 500
 #: Object ids per IN() batch when marking missing objects.
 _MARK_BATCH = 100
+
+
+#: Unique-reach step (migration 389): closed weeks (Fri -> Thu, ad-account timezone) kept, and the Graph calls
+#: one run may spend on it (partial week + missing closed weeks), far below the 60-reads/300 s dev-tier budget.
+PERIOD_REACH_WEEKS = 4
+PERIOD_REACH_MAX_CALLS_PER_RUN = 6
+#: Thursday (`date.weekday()`): the last day of the Friday -> Thursday week.
+_WEEK_END_WEEKDAY = 3
+#: Attributes whose change makes a new `ads_object_observations` row (migration 388).
+_OBSERVED = (
+    "parent_id", "name", "status", "effective_status", "daily_budget_cents", "lifetime_budget_cents",
+    "bid_strategy", "optimization_goal", "attribution_setting", "creative_id", "video_id",
+)
+
+
+def closed_weeks(now: datetime, timezone_name: str, count: int) -> list[tuple[date, date]]:
+    """The last ``count`` CLOSED Friday -> Thursday weeks (newest first) as of ``now`` in the ad account's
+    timezone. A week closes when the local day after its Thursday begins."""
+    today = now.astimezone(ZoneInfo(timezone_name)).date()
+    delta = (today.weekday() - _WEEK_END_WEEKDAY) % 7 or 7
+    last_end = today - timedelta(days=delta)
+    return [(last_end - timedelta(days=7 * i + 6), last_end - timedelta(days=7 * i)) for i in range(count)]
+
+
+def observation_hash(attrs: dict[str, Any]) -> str:
+    """sha256 of the observed attribute set (stable key order): equal hash = nothing changed."""
+    payload = {k: attrs.get(k) for k in _OBSERVED}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def _video_id(spec: dict[str, Any] | None) -> str | None:
+    """Video id of an ad creative's object story spec, when the listing already carried one."""
+    spec = spec or {}
+    vid = (spec.get("video_data") or {}).get("video_id") or (spec.get("link_data") or {}).get("video_id")
+    return str(vid) if vid else None
+
+
+def _attribution_setting(aset: AdSet) -> str | None:
+    parts = [f"{a.event_type}:{a.window_days}" for a in (aset.attribution_spec or ())]
+    return ",".join(parts) or None
 
 
 def _raw(obj: Any) -> dict[str, Any]:
@@ -227,6 +269,12 @@ class AdsSyncService:
         counts = {"campaigns": 0, "adsets": 0, "ads": 0}
 
         campaigns = adapter.list_ad_campaigns(ad_account_id)
+        self._record_observations(org_id=org_id, observed_at=now_iso, observations=[
+            {"object_id": c.id, "level": "campaign", "parent_id": None, "name": c.name, "status": c.status,
+             "effective_status": c.effective_status, "daily_budget_cents": c.daily_budget,
+             "lifetime_budget_cents": c.lifetime_budget}
+            for c in campaigns
+        ])
         counts["campaigns"] = self._upsert_objects([
             self._campaign_row(camp, org_id=org_id, act_id=acct, synced_at=now_iso)
             for camp in campaigns
@@ -240,6 +288,13 @@ class AdsSyncService:
         )
 
         adsets = adapter.list_ad_sets(ad_account_id)
+        self._record_observations(org_id=org_id, observed_at=now_iso, observations=[
+            {"object_id": a.id, "level": "adset", "parent_id": a.campaign_id, "name": a.name, "status": a.status,
+             "effective_status": a.effective_status, "daily_budget_cents": a.daily_budget,
+             "lifetime_budget_cents": a.lifetime_budget, "bid_strategy": a.bid_strategy,
+             "optimization_goal": a.optimization_goal, "attribution_setting": _attribution_setting(a)}
+            for a in adsets
+        ])
         counts["adsets"] = self._upsert_objects([
             self._adset_row(
                 aset, org_id=org_id, act_id=acct,
@@ -253,6 +308,12 @@ class AdsSyncService:
         )
 
         ads = adapter.list_ads(ad_account_id)
+        self._record_observations(org_id=org_id, observed_at=now_iso, observations=[
+            {"object_id": a.id, "level": "ad", "parent_id": a.adset_id, "name": a.name, "status": a.status,
+             "effective_status": a.effective_status, "creative_id": a.creative_id,
+             "video_id": _video_id(a.creative_object_story_spec)}
+            for a in ads
+        ])
         counts["ads"] = self._upsert_objects([
             self._ad_row(
                 ad, org_id=org_id, act_id=acct,
@@ -692,6 +753,134 @@ class AdsSyncService:
         result["calls"] = calls
         result["ads_pending"] = len(pending) - result["ads_asked"]
         result["complete"] = result["ads_pending"] == 0
+        return result
+
+    # --- F1-C1: append-only structure history (ads_object_observations, migration 388) ----------------
+
+    def _latest_observation_hashes(self, *, org_id: UUID, level: str) -> dict[str, str]:
+        """object_id -> content_hash of its newest observation (the baseline a new sight is compared with)."""
+        rows = iter_paged_rows(
+            lambda start, end: (
+                self._sw.table("ads_object_observations").select("object_id,content_hash,observed_at")
+                .eq("org_id", str(org_id)).eq("level", level)
+                .order("observed_at").range(start, end).execute().data
+            ),
+            label=f"ads_object_observations[{level}]",
+        )
+        latest: dict[str, str] = {}
+        for r in rows:  # ascending by observed_at: the last write per object wins
+            latest[r["object_id"]] = r["content_hash"]
+        return latest
+
+    def _record_observations(self, *, org_id: UUID, observed_at: str, observations: list[dict[str, Any]]) -> int:
+        """Append one row per object of ONE level whose observed attributes changed since its latest observation
+        (first sight = baseline). Built from the listing the sync already fetched: no Graph call. Returns rows added."""
+        if not observations:
+            return 0
+        level = observations[0]["level"]
+        latest = self._latest_observation_hashes(org_id=org_id, level=level)
+        fresh: list[dict[str, Any]] = []
+        for obs in observations:
+            digest = observation_hash(obs)
+            if latest.get(obs["object_id"]) == digest:
+                continue
+            fresh.append({
+                "org_id": str(org_id), "object_id": obs["object_id"], "level": level, "observed_at": observed_at,
+                **{k: obs.get(k) for k in _OBSERVED}, "content_hash": digest,
+            })
+        for i in range(0, len(fresh), _UPSERT_BATCH):
+            self._sw.table("ads_object_observations").insert(fresh[i:i + _UPSERT_BATCH]).execute()
+        return len(fresh)
+
+    # --- F1-C1: unique reach per period (ads_period_reach, migration 389) -------------------------------
+
+    def _account_timezone(self, *, org_id: UUID, ad_account_id: str) -> str:
+        rows = (
+            self._sw.table("ads_accounts").select("timezone_name")
+            .eq("org_id", str(org_id)).eq("act_id", _acct_prefixed(ad_account_id)).execute().data
+        )
+        name = rows[0].get("timezone_name") if rows else None
+        if not name:
+            raise AdsSyncServiceError(
+                f"period reach: no timezone_name stored for {ad_account_id} (run sync_accounts first) - the week "
+                "boundaries are the ad account's, never a guessed default"
+            )
+        return name
+
+    def _reach_periods_stored(self, *, org_id: UUID, level: str, since: date) -> set[tuple[str, str, str]]:
+        rows = iter_paged_rows(
+            lambda start, end: (
+                self._sw.table("ads_period_reach").select("period_kind,date_start,date_stop")
+                .eq("org_id", str(org_id)).eq("level", level).gte("date_start", since.isoformat())
+                .order("id").range(start, end).execute().data
+            ),
+            label="ads_period_reach",
+        )
+        return {(r["period_kind"], str(r["date_start"])[:10], str(r["date_stop"])[:10]) for r in rows}
+
+    def load_period_reach(
+        self, *, org_id: UUID, adapter: Any, ad_account_id: str, since: date, until: date,
+        level: str = "ad", ids: list[str] | None = None, period_kind: str = "custom",
+        timezone_name: str | None = None,
+    ) -> int:
+        """ONE Graph call (``adapter.ad_period_reach``: unique reach of the exact window, never a sum of days) and
+        upsert on (org, level, object, since, until). Works for any since/until. Returns rows written."""
+        fetch = getattr(adapter, "ad_period_reach", None)
+        if fetch is None:
+            raise AdsSyncServiceError(
+                f"{type(adapter).__name__} has no ad_period_reach: the seed adapter method this step needs is "
+                "missing - refusing to fall back to summing daily reach (non-additive)"
+            )
+        rows = fetch(ad_account_id, level=level, since=since, until=until, ids=ids)
+        captured = datetime.now(timezone.utc).isoformat()
+        batch = [{
+            "org_id": str(org_id), "level": r.get("level", level), "object_id": str(r["id"]),
+            "period_kind": period_kind, "date_start": since.isoformat(), "date_stop": until.isoformat(),
+            "timezone_name": timezone_name, "reach": int(r["reach"]), "impressions": int(r["impressions"]),
+            "frequency": None if r.get("frequency") is None else float(r["frequency"]), "captured_at": captured,
+        } for r in rows]
+        self._upsert_batched("ads_period_reach", batch, on_conflict="org_id,level,object_id,date_start,date_stop")
+        return len(batch)
+
+    def sync_period_reach(
+        self, *, org_id: UUID, adapter: Any, ad_account_id: str, now: datetime | None = None,
+        weeks: int = PERIOD_REACH_WEEKS, max_calls: int = PERIOD_REACH_MAX_CALLS_PER_RUN,
+    ) -> dict[str, Any]:
+        """Scheduled step: the current PARTIAL week (refreshed once per local day) and every missing CLOSED
+        Friday -> Thursday week of the last ``weeks`` (fetched once, immutable), each ONE account-level
+        ``level=ad`` call (Graph answers only ads with delivery). Bounded by ``max_calls``; the first throttle
+        (``RetryLater``) stops the step cleanly (``stopped`` + ``retry_at``), like ``backfill_lifetime``."""
+        if getattr(adapter, "ad_period_reach", None) is None:
+            raise AdsSyncServiceError(
+                f"{type(adapter).__name__} has no ad_period_reach: the seed adapter method this step needs is missing"
+            )
+        now = now or datetime.now(timezone.utc)
+        tz = self._account_timezone(org_id=org_id, ad_account_id=ad_account_id)
+        today = now.astimezone(ZoneInfo(tz)).date()
+        closed = closed_weeks(now, tz, weeks)
+        partial_start = closed[0][1] + timedelta(days=1)
+        stored = self._reach_periods_stored(org_id=org_id, level="ad", since=closed[-1][0])
+        todo: list[tuple[str, date, date]] = []
+        if ("partial_week", partial_start.isoformat(), today.isoformat()) not in stored:
+            todo.append(("partial_week", partial_start, today))
+        todo += [("week", a, b) for a, b in closed if ("week", a.isoformat(), b.isoformat()) not in stored]
+        result: dict[str, Any] = {"calls": 0, "rows": 0, "pending": len(todo), "stopped": None, "retry_at": None}
+        for kind, a, b in todo:
+            if result["calls"] >= max_calls:
+                result["stopped"] = "call_budget"
+                break
+            result["calls"] += 1
+            try:
+                result["rows"] += self.load_period_reach(
+                    org_id=org_id, adapter=adapter, ad_account_id=ad_account_id, since=a, until=b,
+                    period_kind=kind, timezone_name=tz,
+                )
+            except RetryLater as exc:
+                result["stopped"] = "throttled"
+                result["retry_at"] = exc.retry_at
+                logger.warning("ads period reach throttled org=%s: resume at %s", org_id, exc.retry_at)
+                break
+            result["pending"] -= 1
         return result
 
     def _upsert_lifetime_rows(self, *, org_id: UUID, rows: list[AdAnalyticsRow]) -> None:
