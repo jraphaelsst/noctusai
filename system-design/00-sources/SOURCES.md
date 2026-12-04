@@ -5,7 +5,7 @@ This index is the tracked record of what we have and how far we got.
 
 | # | Source | Author | Format | Raw file (local only) | Extraction status |
 |---|---|---|---|---|---|
-| S1 | *Designing Data-Intensive Applications* (DDIA), O'Reilly | Martin Kleppmann | ebook PDF (purchased) | `private/book/Designing-Data-Intensive-Applications.pdf` | not started; chapter-by-chapter as the owner reads |
+| S1 | *Designing Data-Intensive Applications* (DDIA), O'Reilly | Martin Kleppmann | ebook PDF (purchased) | `private/book/Designing-Data-Intensive-Applications.pdf` | ch. 1 done (`../01-knowledge/s1-ddia-ch01-*.md`); rest chapter by chapter |
 | S2 | YouTube video "O LIVRO QUE TODO PROGRAMADOR PRECISA LER!" (21:27), https://youtu.be/i98cIh6x_CI | Renato Augusto | auto captions (pt) | `private/youtube/i98cIh6x_CI-*.txt` | done, synthesized in `../01-knowledge/s2-renato-ddia-review.md` |
 | S3 | Course "O Mapa do Arquiteto: Um Guia de Carreira Completo" (Hotmart Club, product 5683152; access until 2027-11-02) | Renato Augusto | ~5h of video + a Miro roadmap board | `private/course/` | blocked: see "S3 extraction" below |
 
