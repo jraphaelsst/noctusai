@@ -87,7 +87,7 @@ describe("RunProgressPanel", () => {
     render(<RunProgressView p={{ ...base, suite: "mecanismo", indeterminado: true, concluidos: null, aprovados: null, reprovados: null, erros: null, pulados: null, score_parcial: null, eta_s: null }} />);
     expect(screen.getByTestId("run-progress-contagem").textContent).toBe("Medindo a suíte…");
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBeNull();
-    expect(screen.getByTestId("run-progress-indeterminado").textContent).toMatch(/só grava os resultados quando termina/);
+    expect(screen.getByTestId("run-progress-indeterminado").textContent).toMatch(/ainda não tem os números/);
     expect(screen.queryByTestId("run-progress-numeros")).toBeNull();
   });
 

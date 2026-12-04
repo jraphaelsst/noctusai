@@ -1595,22 +1595,22 @@ def get_mecanismo_run(
         raise http_error(404, "run_not_found", "Execução não encontrada.")
     audit_definition_read(store, ctx, agent, "mecanismo_run", UUID(str(run["version_id"])))
     casos: list[MecanismoCasoOut] = []
-    if run["status"] == "concluida":
-        slugs = {str(c.id): c.slug for c in mecanismo.list_active_cases(ctx.org_id, agent.id)}
-        por_caso: dict[str, list[dict]] = {}
-        for e in mecanismo.list_execucoes(ctx.org_id, run_id):
-            por_caso.setdefault(str(e["case_id"]), []).append(e)
-        for cid, execs in por_caso.items():
-            execs.sort(key=lambda e: e["indice"])
-            aprov = sum(1 for e in execs if e["status"] == "aprovado")
-            casos.append(MecanismoCasoOut(
-                slug=slugs.get(cid, cid[:8]), passou=aprov == len(execs), taxa=round(aprov / len(execs), 3),
-                execucoes=[
-                    MecanismoExecucaoOut(
-                        indice=e["indice"], status=e["status"], transcricao=e.get("transcricao") or [],
-                        falhas=[MecanismoFalhaOut(assert_=f["assert"], codigo=f["codigo"]) for f in (e.get("falhas") or [])])
-                    for e in execs
-                ]))
+    # every status: cases are stored as they finish, so an executing/failed run shows what was measured
+    slugs = {str(c.id): c.slug for c in mecanismo.list_active_cases(ctx.org_id, agent.id)}
+    por_caso: dict[str, list[dict]] = {}
+    for e in mecanismo.list_execucoes(ctx.org_id, run_id):
+        por_caso.setdefault(str(e["case_id"]), []).append(e)
+    for cid, execs in por_caso.items():
+        execs.sort(key=lambda e: e["indice"])
+        aprov = sum(1 for e in execs if e["status"] == "aprovado")
+        casos.append(MecanismoCasoOut(
+            slug=slugs.get(cid, cid[:8]), passou=aprov == len(execs), taxa=round(aprov / len(execs), 3),
+            execucoes=[
+                MecanismoExecucaoOut(
+                    indice=e["indice"], status=e["status"], transcricao=e.get("transcricao") or [],
+                    falhas=[MecanismoFalhaOut(assert_=f["assert"], codigo=f["codigo"]) for f in (e.get("falhas") or [])])
+                for e in execs
+            ]))
     custo = run.get("custo_usd")
     return MecanismoRunOut(
         run_id=run_id, version_id=UUID(str(run["version_id"])), compiled_hash=run["compiled_hash"],
@@ -1628,8 +1628,8 @@ def get_mecanismo_run_progresso(
     store=Depends(get_studio_definition_store_dep),
     mecanismo=Depends(get_mecanismo_store_dep),
 ):
-    """Live progress of a mechanism run (same shape as ``GET .../evals/runs/{id}/progresso``). The suite stores its executions
-    only when it ends, so while it executes the numbers are ``indeterminado`` (status, elapsed time, cost cap): never invented."""
+    """Live progress of a mechanism run (same shape as ``GET .../evals/runs/{id}/progresso``). Each case is stored as it
+    finishes, so the numbers are exact mid-run (cases done, passed, cost so far, ETA from the pace)."""
     from app.schemas.studio_eval_loops import RunProgressoOut
     from app.studio.eval_progresso import progresso_mecanismo
 
@@ -1638,7 +1638,7 @@ def get_mecanismo_run_progresso(
     run = mecanismo.get_run(ctx.org_id, run_id)
     if run is None or str(run["agent_id"]) != str(agent.id):
         raise http_error(404, "run_not_found", "Execução não encontrada.")
-    return RunProgressoOut(**progresso_mecanismo(run, run_id))
+    return RunProgressoOut(**progresso_mecanismo(run, run_id, mecanismo.list_execucoes(ctx.org_id, run_id)))
 
 
 # ── prompts by hash ─────────────────────────────────────────────────────────
