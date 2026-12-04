@@ -22,6 +22,8 @@ Este arquivo guarda só o que é deste curso.
   (Instagram, YouTube, Twitter/X, WhatsApp, Mercado Livre, iFood, Uber e outras), no estilo
   dos vídeos de clone do YouTube, com roteiro, código e visual nossos. Cada tipo de app e
   de arquitetura tem 1 ou mais exemplos.
+- A produção de toda aula segue a [`LINHA-DE-DESIGN.md`](LINHA-DE-DESIGN.md) do curso e o padrão de
+  [`../../PRODUCAO.md`](../../PRODUCAO.md).
 - Todo conteúdo teórico aponta para uma aplicação de referência, real ou simulada e
   verossímil: o mapa completo, aula por aula, está em
   [`APLICACOES-DE-REFERENCIA.md`](APLICACOES-DE-REFERENCIA.md). Por enquanto é só o mapa;
