@@ -1,45 +1,45 @@
 {
- "npm:motion": {
-  "job": "scroll-in reveal + staggered cascade + reduced-motion handling for marketing/landing organs (@noctusai/lib/marketing)",
-  "in_repo_alternative": "Tailwind transition/animate-in utilities + a hand-rolled IntersectionObserver hook (as in JourneyWizard, CSS-only)",
-  "metrics": {
-   "gzip_bytes_initial_chunk_m_lazymotion_useInView_useReducedMotion": 8001,
-   "gzip_bytes_lazy_domAnimation_features_chunk": 22779,
-   "authenticated_app_entry_chunk_gzip_bytes_added": 0,
-   "orchestration_primitives_covered_of_4_needed_stagger_inview_reduced_motion_csp_nonce": 4,
-   "same_primitives_covered_by_css_only_alternative_of_4": 1
+  "npm:motion": {
+    "job": "scroll-in reveal + staggered cascade + reduced-motion handling for marketing/landing organs (@noctusai/lib/marketing)",
+    "in_repo_alternative": "Tailwind transition/animate-in utilities + a hand-rolled IntersectionObserver hook (as in JourneyWizard, CSS-only)",
+    "metrics": {
+      "gzip_bytes_initial_chunk_m_lazymotion_useInView_useReducedMotion": 8001,
+      "gzip_bytes_lazy_domAnimation_features_chunk": 22779,
+      "authenticated_app_entry_chunk_gzip_bytes_added": 0,
+      "orchestration_primitives_covered_of_4_needed_stagger_inview_reduced_motion_csp_nonce": 4,
+      "same_primitives_covered_by_css_only_alternative_of_4": 1
+    },
+    "decision": "adopt",
+    "date": "2026-11-07"
   },
-  "decision": "adopt",
-  "date": "2026-11-07"
- },
- "npm:@tailwindcss/postcss": {
-  "job": "Tailwind CSS v4 PostCSS integration for the seed entry stylesheet (replaces the v3 `tailwindcss` PostCSS plugin + autoprefixer)",
-  "in_repo_alternative": "none",
-  "reason": "Tailwind v4 moved its PostCSS plugin into this package; it is the upstream replacement, not a new capability. The alternative @tailwindcss/vite would change the shared vite factory as well; PostCSS keeps the existing seed postcss.config re-export shape untouched.",
-  "metrics": {
-   "lockfile_packages_products_seed_v3": 643,
-   "lockfile_packages_products_seed_v4": 612,
-   "lockfile_packages_social_wiring_v3": 634,
-   "lockfile_packages_social_wiring_v4": 603,
-   "css_gzip_bytes_products_seed_v3": 12709,
-   "css_gzip_bytes_products_seed_v4": 15612,
-   "css_gzip_bytes_social_wiring_v3": 14960,
-   "css_gzip_bytes_social_wiring_v4": 18100,
-   "classes_with_visual_diff_after_pinning_of_1248_social_wiring": 0
+  "npm:@tailwindcss/postcss": {
+    "job": "Tailwind CSS v4 PostCSS integration for the seed entry stylesheet (replaces the v3 `tailwindcss` PostCSS plugin + autoprefixer)",
+    "in_repo_alternative": "none",
+    "reason": "Tailwind v4 moved its PostCSS plugin into this package; it is the upstream replacement, not a new capability. The alternative @tailwindcss/vite would change the shared vite factory as well; PostCSS keeps the existing seed postcss.config re-export shape untouched.",
+    "metrics": {
+      "lockfile_packages_products_seed_v3": 643,
+      "lockfile_packages_products_seed_v4": 612,
+      "lockfile_packages_social_wiring_v3": 634,
+      "lockfile_packages_social_wiring_v4": 603,
+      "css_gzip_bytes_products_seed_v3": 12709,
+      "css_gzip_bytes_products_seed_v4": 15612,
+      "css_gzip_bytes_social_wiring_v3": 14960,
+      "css_gzip_bytes_social_wiring_v4": 18100,
+      "classes_with_visual_diff_after_pinning_of_1248_social_wiring": 0
+    },
+    "decision": "adopt",
+    "date": "2026-11-09"
   },
-  "decision": "adopt",
-  "date": "2026-11-09"
- },
- "pip:opentelemetry-api": {
-  "job": "Upper bound on an already-transitive dependency (fastapi telemetry -> opentelemetry-api) in the MCP toolkit set; adds no capability and no package to the install",
-  "in_repo_alternative": "none (constraint on an upstream transitive dep, not a new mechanism)",
-  "reason": "opentelemetry-api 1.46.0 (2026-12-04 17:20Z) changed opentelemetry._logs.get_logger to one argument; fastapi 0.165's telemetry module still passes three, so every TestClient request raised TypeError and the merge queue ejected every candidate. A range (<1.46), not a pin, lifted when fastapi ships the fix.",
-  "metrics": {
-   "packages_added": 0,
-   "repro_fastapi_0_165_1_otel_1_46_0_status": "TypeError",
-   "repro_fastapi_0_165_1_otel_1_45_3_status": 200
-  },
-  "decision": "adopt",
-  "date": "2026-12-04"
- }
+  "pip:opentelemetry-api": {
+    "job": "Upper bound on an already-transitive dependency (fastapi telemetry -> opentelemetry-api) in the MCP toolkit set; adds no capability and no package to the install",
+    "in_repo_alternative": "none (constraint on an upstream transitive dep, not a new mechanism)",
+    "reason": "opentelemetry-api 1.46.0 (2026-12-04 17:20Z) changed opentelemetry._logs.get_logger to one argument; fastapi 0.165's telemetry module still passes three, so every TestClient request raised TypeError and the merge queue ejected every candidate. A range (<1.46), not a pin, lifted when fastapi ships the fix.",
+    "metrics": {
+      "packages_added": 0,
+      "repro_fastapi_0_165_1_otel_1_46_0_status": "TypeError",
+      "repro_fastapi_0_165_1_otel_1_45_3_status": 200
+    },
+    "decision": "adopt",
+    "date": "2026-12-04"
+  }
 }
