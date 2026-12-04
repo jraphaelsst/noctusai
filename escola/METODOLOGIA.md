@@ -72,6 +72,13 @@ histórias que os livros não contam. Isso entra no curso, **reescrito por nós*
   precisa e diz por quê;
 - os visuais das fontes servem de referência, nunca de cópia.
 
+**Ordem das fontes (decisão do dono, 2026-12-04):** o conteúdo do especialista do curso
+vem primeiro, porque traz conselho, experiência real e visão de mercado. Livros e
+documentação oficial entram só onde o especialista não cobre o assunto, ou para corrigir
+uma simplificação. Antes de escrever os roteiros de um nível, todo o material público do
+especialista é mapeado: transcrições e **visuais** (cadernos de quadros com a fala de cada
+momento), guardados fora do git e usados como referência para as nossas telas.
+
 ## 5 · Documentação técnica do curso (interna, não exibida ao aluno)
 
 Decisão do dono (2026-12-04): **todo curso é documentado e especificado**, em três
