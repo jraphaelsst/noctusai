@@ -15,6 +15,7 @@ from typing import Any, Callable, Optional
 from noctusai_lib.domain.payments import EventInbox, make_event_inbox
 from noctusai_lib.integrations.fx import FxRateAdapter, get_fx_rate_adapter
 from noctusai_lib.integrations.payments import make_payment_gateway
+from noctusai_lib.integrations.payments.customer_billing import CustomerBilling, make_customer_billing
 from noctusai_lib.integrations.payments.checkout import HostedCheckout, make_hosted_checkout
 from noctusai_lib.integrations.payments.protocol import PaymentGateway
 
@@ -48,12 +49,23 @@ class BillingContext:
     #: AI credit wallet writer (migration 093). None = production `RpcCreditLedger(db)`;
     #: tests pass `FakeCreditLedger(db)`.
     credit_ledger: Optional[CreditLedger] = None
+    #: `(mode) -> CustomerBilling` (Stripe account-side calls: cancel at period
+    #: end). None = production, keyed from `config`; tests pass the Fake.
+    customer_billing_factory: Optional[Callable[[str], CustomerBilling]] = None
 
     def gateway(self, gateway: str, mode: str) -> PaymentGateway:
         return self.gateway_factory(gateway, mode)
 
     def checkout(self, gateway: str, mode: str) -> HostedCheckout:
         return self.checkout_factory(gateway, mode)
+
+    def customer_billing(self, mode: str) -> CustomerBilling:
+        if self.customer_billing_factory is not None:
+            return self.customer_billing_factory(mode)
+        key = self.config.get_secret("stripe", "secret_key", mode)
+        if not key:
+            raise GatewayNotConfigured(f"Stripe sem chave para o modo '{mode}'.")
+        return make_customer_billing(stripe_api_key=key)
 
     def credits(self) -> CreditLedger:
         """The `CreditLedger` every credit movement goes through."""

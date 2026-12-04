@@ -440,7 +440,7 @@ are explicit and load-bearing:
 ### Stripe SDK is the canonical verifier — don't wrap, don't reinvent
 
 **Use:** `stripe.Webhook.construct_event(payload, sig_header, secret)`
-inside `core/backend/app/services/stripe_service.construct_webhook_event`.
+inside `noctusai_lib/integrations/payments/webhook_events.py` (`_parse_stripe_event`).
 
 **Don't:** call `verify_hmac_sha256` against `Stripe-Signature`. Stripe's
 header is multi-version (`t=<ts>,v1=<sig>,v0=<legacy>`), the signed

@@ -25,8 +25,8 @@ Five patterns cover every inbound webhook NoctusAI receives:
 
 5. **Vendor SDK** — Stripe ships its own verifier
    (`stripe.Webhook.construct_event`). Don't wrap it. Don't reinvent it.
-   See `core/backend/app/services/stripe_service.construct_webhook_event`
-   for the call shape.
+   See `noctusai_lib/integrations/payments/webhook_events.py`
+   (`_parse_stripe_event`) for the call shape.
 
 All checks use `hmac.compare_digest` so verification time is independent
 of where two signatures diverge — no timing-side-channel bug.

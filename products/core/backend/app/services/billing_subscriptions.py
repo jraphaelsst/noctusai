@@ -536,16 +536,10 @@ def cancel(ctx: BillingContext, row: dict[str, Any], *, at_period_end: bool) -> 
 
 
 def schedule_stripe_cancel(ctx: BillingContext, mode: str, gateway_subscription_id: str) -> None:
-    """`cancel_at_period_end` on Stripe (not in the seed Protocol)."""
-    import stripe
-
-    key = ctx.config.get_secret("stripe", "secret_key", mode)
-    if not key:
-        raise GatewayNotConfigured(f"Stripe sem chave para o modo '{mode}'.")
-    try:
-        stripe.Subscription.modify(gateway_subscription_id, cancel_at_period_end=True, api_key=key)
-    except stripe.StripeError as exc:
-        raise PaymentGatewayError("stripe", str(exc), status=getattr(exc, "http_status", None)) from exc
+    """`cancel_at_period_end` on Stripe (not in the seed `PaymentGateway`
+    Protocol; it is a `CustomerBilling` operation). A vendor failure surfaces
+    as `PaymentGatewayError("stripe", ...)`, as before."""
+    ctx.customer_billing(mode).cancel_subscription(gateway_subscription_id, at_period_end=True)
 
 
 # ── payments ────────────────────────────────────────────────────────────
