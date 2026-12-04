@@ -43,8 +43,9 @@ Stage 5 before stage 6 is deliberate: the owner judges the visuals while the voi
 5. **Safe zone** — every beat and caption box (union across animation) inside the zone table.
 6. **Source hash** — roteiro sha256 unchanged from spec creation to render.
 7. **Course/explainer profile (`curso`, 16:9): extra checks on every render.** Measured on aula 0.1 (v1 → v2, 2026-12-04):
-   - **Speech spacing:** insert silence at word boundaries (sentence ≥ 0.7 s, narration line ≥ 1.4 s, after "?" ≥ 1.8 s, `###` section ≥ 2.5 s, before each bold key sentence ≥ 1.0 s). Cut at the lowest-energy 10 ms window inside the original gap, with 10 ms ramps on both sides (no clicks), and shift word times by the inserted total. Aula 0.1: 74 gaps raised, +71.4 s, 163 → 130 wpm. Two TELA beats of one `###` section count as a line end, not a section. (pesquisa P2–P7)
-   - **Total < 6:00** (Guo 2014). Refuse when inserted pauses push past it, and report the duration.
+   - **Speech pacing (dynamic):** speed the voice up 1.10× with pitch preserved (`atempo`, no new TTS call), then trim silences at word boundaries to caps (sentence ≤ 0.30 s, narration line ≤ 0.45 s, after "?" ≤ 0.60 s, `###` section ≤ 0.80 s, before a bold key sentence ≤ 0.40 s, floor 0.12 s; never insert). Cut at the lowest-energy 10 ms window, 10 ms ramps, shift word times. Target 165–185 wpm. Two TELA beats of one `###` section count as a line end. History: aula 0.1 v2 first INSERTED minimum pauses (+71.4 s, 163 → 130 wpm); the owner judged it slow and static and reversed the rule (2026-12-04).
+   - **Total < 6:00** (Guo 2014); report the duration and the effective wpm.
+   - **Visual dynamism:** no shot holds static longer than ~4 s — keep subtle continuous motion (stage drift/scale ≤ 3 % per scene, the data dot moving, the next element entering on its word); element entrance 0.25 s, scene fade 0.25 s.
    - **Captions:** the same verifier for every render: ≤ 42 chars/line, ≤ 2 lines, ≤ 17 cps, 0.83–7 s, gap 0 or ≥ 1 s, no caption across a scene cut. Report violations before → after. Speech faster than 17 cps inside a sentence cannot always be fixed by re-segmenting; list those cues, never hide them. (Netflix pt-BR TTSG; BBC §4.5, §6.3)
    - **Two deliverables from one frame pass:** clean (`-v2.mp4`, closed captions .srt/.vtt) + burned (`-legendado.mp4`, social cuts).
    - **Loudness −16 LUFS ±1 / ≤ −1 dBTP**, measured on the encoded mp4 after the mono→stereo pan; a gentle high-pass (75 Hz) is allowed. (Apple Podcasts; AES TD1008)
@@ -69,7 +70,7 @@ First implementation: the round's `lote.py` (ledger `producao/medicoes.ndjson`, 
 - Mid-video CTAs become a paper tag ("salve" / "compartilhe") without changing scene; one "interior" (dark) scene per video at the most intimate moment.
 - Carousel text is an adaptation of spoken text ("esse vídeo" is dropped) → needs the owner's ok.
 - Caption groups: 3–5 words, ≤ 26 chars, never across a sentence, function words carried to the next group.
-- **Course video ≠ reel.** The reel preset's −14 LUFS, burned 1-line captions and pause compression are wrong for a lesson: the lesson wants −16 LUFS, closed captions and pauses ADDED at idea boundaries. Pick the profile from the destination before planning (`video-edit-spec.md` §6b).
+- **Course video ≠ reel.** The reel preset's −14 LUFS, burned 1-line captions and pause compression are wrong for a lesson: the lesson wants −16 LUFS and closed captions; pacing is tight (faster voice, trimmed pauses — see the pacing rule above), and the interactive pause POINTS are player stops, not silence in the video. Pick the profile from the destination before planning (`video-edit-spec.md` §6b).
 - **Key sentences:** show the bold statements of the roteiro as a large card. In the burned version the caption pauses while the same sentence is on screen (redundancy, Mayer d = 0.10); the .srt keeps every line.
 
 ## 7 · Open (named destinations)
