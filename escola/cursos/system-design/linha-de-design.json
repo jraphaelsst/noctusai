@@ -1,8 +1,8 @@
 {
-  "versao": "1.1.0",
+  "versao": "1.2.0",
   "curso": "system-design",
   "atualizado_em": "2026-12-04",
-  "origem": "aprendido nas aulas 0.1 (v2) e 0.2 (v1); toda aula do curso lê este arquivo, nunca copia os valores",
+  "origem": "aulas 0.1 (v2) e 0.2 (v1, v2 aprovada pelo dono em 2026-12-04); toda aula do curso lê este arquivo, nunca copia os valores",
   "formato": {
     "largura": 1920,
     "altura": 1080,
@@ -40,7 +40,9 @@
       "alerta só para erro, risco ou custo; nunca decorativo",
       "luz = o dado em movimento (ponto amarelo)",
       "derivado = cópias e dados derivados: contorno tracejado neutro"
-    ]
+    ],
+    "placeholder": "#E6E8EC",
+    "_ilustracao": "paleta de ilustração (24 cores) vive em _kit/linha.py como proposta; promover para cá quando a 0.1 v3 confirmar"
   },
   "pecas": {
     "_regras": [
@@ -90,7 +92,8 @@
     "raio_px": 30,
     "rotulo_px": 27,
     "rotulo_peso": "demi",
-    "gap_rotulo_px": 10
+    "gap_rotulo_px": 10,
+    "destaque_lado_px": 150
   },
   "tipografia": {
     "escala_px": [
@@ -106,13 +109,14 @@
       "peso": "heavy"
     },
     "frase_chave": {
-      "px": 56,
+      "px": 64,
       "peso": "heavy",
-      "enfase": "acento por palavra (texto_rico)"
+      "enfase": "acento por palavra (texto_rico)",
+      "alternativa": "56 quando a frase passa de 2 linhas"
     },
     "cartao": {
       "px": 40,
-      "peso": "demi"
+      "peso": "heavy"
     },
     "secundario": {
       "px": 30,
@@ -141,7 +145,11 @@
     "_regras": [
       "só tamanhos da escala; 0.1 e 0.2 usaram 58, 60, 62 e 66 px soltos: nas próximas aulas, arredondar para 56 ou 64",
       "todo texto na tela vem do roteiro (bloco TELA ou NARRAÇÃO); número ilustrativo leva a nota 'valores de exemplo'"
-    ]
+    ],
+    "entrelinha": {
+      "texto": 1.25,
+      "texto_rico": 1.3
+    }
   },
   "layout": {
     "zona_segura": {
@@ -198,19 +206,47 @@
     "ancora": "cada elemento entra na palavra (id) em que é falado; nada aparece antes de ser dito",
     "dado_em_movimento": "ponto 'luz' de 11–13 px correndo pela linha entre peças",
     "quadro_estatico_max_s": 4,
-    "movimento_continuo": "deriva/escala suave do palco (≤ 3% por cena), ponto de dado correndo, próximo elemento entrando na sua palavra"
+    "movimento_continuo": "deriva/escala suave do palco (≤ 3% por cena), ponto de dado correndo, próximo elemento entrando na sua palavra",
+    "deriva_palco": 0.025,
+    "ponto_luz_px": [
+      11,
+      13
+    ],
+    "ponto_rede_px": 7,
+    "acende": {
+      "pop": 0.12,
+      "pop_s": 0.35,
+      "brilho_s": 0.5
+    },
+    "piscada_hz": 1.4,
+    "_regra_estatica": "a deriva do palco conta como movimento contínuo; um fechamento com só a deriva (0.2 v2: 9,5 s) foi aceito pelo dono"
   },
   "legendas": {
     "fechada": {
+      "sincronia": "palavra",
+      "fonte_dos_tempos": "timings finais das palavras, DEPOIS de velocidade e aparo de pausas; nunca tempos de uma etapa anterior",
+      "inicio": "início da primeira palavra do grupo",
+      "fim": "fim da última palavra do grupo + permanece_apos_fala_s, limitado ao início do próximo grupo",
+      "permanece_apos_fala_s": 0.4,
+      "texto": "verbatim (toda palavra falada aparece; nada é cortado para caber)",
       "car_linha": 42,
       "linhas": 2,
-      "cps_max": 17,
       "dur_s": [
         0.83,
         7.0
       ],
-      "gap_s": "0 ou >= 1.0",
-      "atravessa_corte": false
+      "gap_s": {
+        "colado": 0.0,
+        "minimo_se_separado": 1.0
+      },
+      "atravessa_corte": false,
+      "cps_max": "derivado: cps da própria fala no trecho × 1,10 (folga); nunca um número fixo",
+      "_regras": [
+        "a legenda acompanha o ritmo da voz: mudou a velocidade ou o aparo, as legendas são regeneradas dos novos tempos, no mesmo render",
+        "violação = legenda fora de sincronia com as suas palavras (> 0,05 s), mais rápida que a própria fala + folga, ou mais curta que 0,83 s",
+        "17 cps (Netflix) deixou de ser o teto: com a fala a ~175 ppm a própria fala passa de 17 cps, e cortar palavras quebra a sincronia",
+        "no player, velocidade de reprodução escala voz e legenda juntas (o .vtt é relativo ao tempo do vídeo); por isso a sincronia vale em qualquer velocidade"
+      ]
     },
     "queimada": {
       "px": 44,
@@ -219,8 +255,14 @@
       "fundo": "rgba(20,26,36,0.87)",
       "raio_px": 14,
       "posicao": "faixa_legenda, centrada, base em y=940",
-      "suprimir_quando": "o mesmo texto já está grande na tela (frase-chave)"
-    }
+      "suprimir_quando": "o mesmo texto já está grande na tela (frase-chave)",
+      "padding_px": [
+        26,
+        12
+      ],
+      "entrelinha": 1.28
+    },
+    "vtt_linha_pct": 85
   },
   "voz": {
     "provedor": "ElevenLabs",
@@ -237,7 +279,11 @@
     "pico_dbtp": -1.0,
     "passa_altas_hz": 75,
     "musica": false,
-    "sfx": false
+    "sfx": false,
+    "normaliza_tp_dbtp": -2.0,
+    "lra": 11,
+    "aac_kbps": 192,
+    "taxa_hz": 48000
   },
   "ritmo": {
     "velocidade_voz": 1.1,
@@ -260,7 +306,8 @@
     ],
     "duracao_max_s": 360,
     "metodo": "voz acelerada com o tom preservado (atempo, sem nova chamada de TTS) e silêncios APARADOS até o teto, no ponto de menor energia, rampa de 10 ms; silêncio nunca é inserido",
-    "_historico": "v1.0 inseria pausas mínimas (0.1 v2: +71 s, 130 ppm; 0.2 v1: 127,9 ppm). O dono achou lento e estático e inverteu a regra em 2026-12-04."
+    "_historico": "v1.0 inseria pausas mínimas (0.1 v2: +71 s, 130 ppm; 0.2 v1: 127,9 ppm). O dono achou lento e estático e inverteu a regra em 2026-12-04.",
+    "rampa_s": 0.01
   },
   "entregaveis": [
     "aula-N.M.mp4 (limpo)",
@@ -277,5 +324,19 @@
   ],
   "numeros": {
     "_regra": "números escritos por extenso no texto da narração (ex.: 'novecentos e noventa e oito'), para a voz não errar a leitura; na tela, em algarismos"
+  },
+  "render": {
+    "x264": {
+      "preset": "medium",
+      "crf": 18,
+      "tune": "animation"
+    }
+  },
+  "checagens": {
+    "leitura_s_por_palavra": 0.33,
+    "leitura_s_base": 1.0,
+    "flash_luma": 25.5,
+    "alpha_visivel": 0.35,
+    "sincronia_legenda_tol_s": 0.05
   }
 }

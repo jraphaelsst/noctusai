@@ -1,6 +1,6 @@
 # Linha de design do curso System Design
 
-> v1.1, 2026-12-04, aprendida nas aulas 0.1 (v2) e 0.2 (v1). **Toda aula deste curso segue
+> v1.2, 2026-12-04, aprendida nas aulas 0.1 (v2) e 0.2 (v1). **Toda aula deste curso segue
 > esta linha**, em lote ou sozinha, na primeira produção ou numa edição depois.
 > Os valores exatos ficam em [`linha-de-design.json`](linha-de-design.json): o kit de
 > produção **lê** esse arquivo e não copia os valores. Este documento explica o porquê de
@@ -61,8 +61,8 @@ Avenir Next, desenhada a 2× e reduzida. Os tamanhos seguem uma escala fixa
 | Uso | Tamanho e peso |
 |---|---|
 | frase grande / título de cena | 64 heavy |
-| frase-chave (com palavras no acento) | 56 heavy |
-| cartão | 40 demi |
+| frase-chave (com palavras no acento) | 64 heavy (56 se passar de 2 linhas) |
+| cartão | 40 heavy |
 | texto secundário, número | 30 demi ou heavy |
 | rótulo de peça | 27 demi |
 | chip de seção, cabeçalho | 24 demi / 24 medium em cinza |
@@ -109,7 +109,7 @@ y=950  └───────────────────────�
 
 | Item | Regra |
 |---|---|
-| Legenda fechada | até 42 caracteres por linha, 2 linhas, até 17 caracteres/s, de 0,83 a 7 s na tela, intervalo de 0 ou de pelo menos 1 s, nunca atravessando um corte de cena |
+| Legenda fechada | **sincronizada por palavra e gerada dos tempos finais** (depois da velocidade e do aparo): começa na primeira palavra do grupo e termina na última + 0,4 s. Texto verbatim, nada cortado para caber. Até 42 caracteres por linha, 2 linhas, de 0,83 a 7 s, intervalo 0 ou ≥ 1 s, nunca atravessa um corte. **O teto de velocidade de leitura é derivado da própria fala** (cps da fala × 1,10), não um número fixo: mudou a velocidade da voz, as legendas são regeneradas no mesmo render e seguem o ritmo. No player, acelerar o vídeo acelera voz e legenda juntas |
 | Legenda fixa (só no `-legendado`) | 44 px medium, branca sobre caixa escura a 87%, centrada na faixa (base y = 940); some quando a mesma frase já está grande na tela |
 | Voz | ElevenLabs "Eduardo - Streamer, Brazilian" (voz de banco), **uma chamada por aula** |
 | Ritmo (dinâmico) | voz acelerada 1,10× com o tom preservado (sem nova chamada de TTS) e silêncios **aparados** até o teto: frase ≤ 0,30 s · fim de linha ≤ 0,45 s · depois de pergunta ≤ 0,60 s · troca de seção ≤ 0,80 s · antes de frase-chave ≤ 0,40 s · cauda 0,6 s · nunca abaixo de 0,12 s. Silêncio nunca é inserido. Alvo: 165 a 185 palavras por minuto, menos de 6:00 |
@@ -131,6 +131,7 @@ com cópia em `~/Downloads/aula-N.M-system-design/`. Na ficha técnica da aula f
 
 | Versão | Mudança | Aulas fora da linha |
 |---|---|---|
+| 1.2 (2026-12-04) | **0.2 v2 aprovada**; valores escolhidos no kit fixados no JSON; cartão em heavy; frase-chave 64 px; **legendas sincronizadas por palavra com teto derivado da fala** | 0.2 v2 → v2.1 (só legendas) · 0.1 v2 → v3 |
 | 1.1 (2026-12-04) | **ritmo invertido** (decisão do dono): voz 1,10×, pausas aparadas até um teto, alvo de 165–185 ppm, entradas e fades de 0,25 s, nenhum quadro parado > 4 s | **0.1 v2 e 0.2 v1** (lentas: 130 e 128 ppm) → re-render com a narração existente, sem TTS |
 | 1.0 (2026-12-04) | primeira versão: registro de peças, palco/faixa, escala tipográfica | **0.1 v2**: a animação usa o quadro inteiro (a legenda fixa cobre rótulos) e alguns tamanhos estão soltos → re-renderizar com o kit do curso, sem nova chamada de TTS · **0.2 v1**: tamanhos soltos (cosmético) |
 
