@@ -17,7 +17,7 @@ The noc process had no sanctioned middle. Work either paid the full process (spe
 | Spec, AC ids, red-first, quality keepers | required as usual | not required |
 | Safety invariants (secrets, `--no-verify` and hooks-bypass bans, primary-write guard, prod/data/consent exposure) | apply | **apply, unchanged** |
 | Timebox | none | 2 working days by default; the brief or the owner may set another |
-| Lands on `dev` | via the merge queue | **never**. The backstop, `task_branch` refusing to enqueue, integrate or train a `spike/*` branch, is being built in `feat/spec-trace-gates`; until it lands this line is a rule |
+| Lands on `dev` | via the merge queue | **never**: `task_branch` refuses to enqueue, integrate or train a `spike/*` branch and `release_steward` refuses to file one (gate `merge-path:spike-track`, each refusal a `deny` event naming the three exits) |
 | Deploy | via `noc-ship` | never |
 
 **Exits (exactly one, recorded on the pointer's `notes` when the spike ends):**
@@ -30,13 +30,9 @@ The noc process had no sanctioned middle. Work either paid the full process (spe
 ## Starting and ending one
 
 ```bash
-# start (task_branch start creates feat/<slug>; spikes are started by hand for now)
-git fetch origin dev
-git worktree add .claude/worktrees/spike-<slug> -b spike/<slug> origin/dev
-python mcp/noctusai/cli.py --branch-pointer-append --bp-branch spike/<slug> \
-  --bp-base "origin/dev@$(git rev-parse --short origin/dev)" --bp-commit "$(git rev-parse origin/dev)" \
-  --bp-role engineer --bp-agent spike --bp-parent dev --bp-paths <the area it explores> \
-  --bp-status on_going --bp-brief "spike: <the question this spike answers>"
+# start: a worktree on spike/<slug> off origin/dev, with its pointer
+python mcp/noctusai/cli.py --task-branch start --task-branch-slug <slug> \
+  --task-branch-branch spike/<slug> --task-branch-confirm
 
 # end: record the exit on the pointer, then remove the worktree and the branch
 python mcp/noctusai/cli.py --branch-pointer-update --bp-branch spike/<slug> --bp-status shipped \
@@ -47,7 +43,7 @@ The brief of a spike is a question ("can WAHA send a carousel?", "is library X f
 
 ## Anti-patterns
 
-- **"It's basically done, just merge the spike."** The rule forbids it (and `task_branch` refuses it once the backstop lands). Write the feature test-first in a `feat/` branch.
+- **"It's basically done, just merge the spike."** The queue refuses it. Write the feature test-first in a `feat/` branch.
 - **A spike that lives for weeks.** Past the timebox it is either a feature without a spec or forgotten work. End it with one of the three exits.
 - **A spike used to dodge a gate on real work.** That is the bypass rationalization in a new costume (`KB § PATTERNS/common/bypass-rationalization-anti-patterns.md`).
 - **A spike touching prod, real customer data or consent.** The safety invariants never relax on this track.
