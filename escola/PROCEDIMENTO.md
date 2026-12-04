@@ -1,0 +1,28 @@
+# Procedimento — como montar um curso da escola
+
+> v0, 2026-12-04, aprendido no piloto (System Design). Cada passo diz o que sai dele e
+> quem aprova. Quando este procedimento rodar no segundo curso, ele vira uma skill
+> (`.claude/skills/`), como manda a regra de procedimento repetido.
+
+| # | Passo | O que sai | Quem aprova | Onde o piloto está |
+|---|---|---|---|---|
+| 1 | **Contexto e fontes.** O dono diz o objetivo, o público e as fontes (livros, cursos, vídeos). Fontes protegidas vão para fora do git. | `SOURCES.md` com cada fonte e onde está guardada | dono | `system-design/00-sources/SOURCES.md` |
+| 2 | **Extração.** Cada fonte vira uma síntese nossa, por capítulo ou aula. Conselhos práticos viram um banco de insights numerado. | arquivos de conhecimento + banco de insights | — | `system-design/01-knowledge/` |
+| 3 | **Grade.** Níveis, módulos e aulas, cada aula com objetivo e fontes; lacunas das fontes listadas. | `cursos/<curso>/GRADE.md` | dono | `cursos/system-design/GRADE.md` |
+| 4 | **Aulas-piloto.** As primeiras 3 a 5 aulas no formato da `METODOLOGIA.md` §3, com ficha técnica e diário do aluno. Elas definem a forma do curso. | `modulo-N/README.md` + `aula-*/roteiro.md` + `diario-do-aluno.md` | dono | `cursos/system-design/modulo-0/` |
+| 5 | **Revisão do dono.** Os roteiros vão para um documento comentável; cada comentário volta para o repositório e é respondido na conversa. | roteiros revisados | dono | documento de revisão do Módulo 0 |
+| 6 | **Produção-piloto de uma aula.** Narração sintética + animação por bloco TELA + edição no perfil `curso`. | vídeo limpo + vídeo legendado + legendas + capítulos + pontos de pausa + relatório | dono ouve e aprova | aula 0.1, v2 |
+| 7 | **Mockups das telas interativas.** Das aulas-piloto, com as checagens nos pontos de pausa. | mockups clicáveis | dono | pendente |
+| 8 | **Replicar.** As demais aulas seguem a forma validada; cada lição aprendida volta para `METODOLOGIA.md`. | o curso completo | dono, por módulo | pendente |
+| 9 | **Produto.** A escola vira produto da plataforma quando o piloto estiver validado. | produto | dono | pendente |
+
+## O que já aprendemos no piloto
+
+- Escrever 5 aulas antes de produzir qualquer uma: a forma se define comparando aulas,
+  não olhando uma só.
+- Duração: o roteiro estima mal; a duração real sai da narração gerada mais as pausas
+  (aula 0.1: ~5,5 min de roteiro, 5:59 produzida).
+- Uma voz clonada de cliente não pode narrar curso da escola sem um termo que cubra esse
+  uso (o termo da Mônica proíbe narrar conteúdo da própria NoctusAI).
+- Edição de aula não é edição de reel: o perfil `curso` (pausas inseridas, −16 LUFS,
+  legenda fechada) é diferente do perfil de rede social.

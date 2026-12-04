@@ -1,0 +1,108 @@
+# Metodologia da escola — vale para todo curso
+
+> v0, 2026-12-04. Nasceu do piloto (curso de System Design). Cada regra traz a data da
+> decisão do dono ou a fonte. Regra marcada **(piloto)** ainda está sendo testada no
+> primeiro curso e pode mudar.
+
+## 1 · Formato de entrega: telas interativas (decisão do dono, 2026-12-04)
+
+Os cursos são **telas interativas dentro do produto**, não vídeos estáticos. Narração,
+animação e legenda continuam, mas a aula conversa com o aluno:
+
+- pausas de checagem ("está fazendo sentido até aqui?", "alguma dúvida?");
+- o tutor responde a dúvida e volta para a aula, ou segue em frente se estiver tudo bem;
+- quizzes, checkboxes e exercícios com retorno ao longo da aula.
+
+**Ordem de trabalho:** primeiro os roteiros (conteúdo e forma), depois os mockups das
+telas para validar a interação, depois o produto. Os blocos **TELA** dos roteiros são a
+base de cada tela. As pausas de seção do vídeo são os lugares das checagens interativas
+(§6).
+
+## 2 · Princípios de toda aula
+
+- **Aulas curtas:** de 5 a 10 minutos, um conceito por aula. Se precisar de mais, vira
+  duas aulas. Cada vídeo fica abaixo de 6 minutos (Guo, Kim e Rubin, 2014).
+- **Simples sem ser raso:** linguagem de quem começa do zero, mas o termo técnico certo
+  aparece sempre e é explicado na hora.
+- **Tom profissional:** nada de promessa. O raciocínio do especialista, mostrado passo a passo.
+- **Dois públicos, uma trilha:** iniciantes e quem já sabe seguem a mesma trilha; quem já
+  sabe pula pela prova de nível (se o curso tiver níveis).
+- **O teste da aula é opcional (decisão do dono, 2026-12-04):** 3 perguntas no **final**
+  da aula, só para consolidar e para o aluno se autoavaliar, se quiser. Responder ou
+  acertar nunca é obrigatório e não bloqueia o avanço. Não existe teste no início para
+  pular a aula. Por enquanto, nenhum teste barra ninguém.
+
+## 3 · Formato da aula
+
+Toda aula segue a mesma ordem:
+
+1. Uma pergunta de abertura.
+2. O conceito.
+3. Um exemplo real.
+4. "O que você abre mão" (o custo ou a troca daquela ideia).
+5. **"Da prática"**: um conselho de quem já viveu aquilo (§4).
+6. Fechamento com a frase-resumo.
+7. O teste da aula: 3 perguntas opcionais, para autoavaliação.
+8. Um exercício curto, aplicado a algo real.
+9. Glossário da aula.
+
+O roteiro alterna blocos **NARRAÇÃO** (o texto da voz) e **TELA** (o que a animação ou a
+tela interativa mostra).
+
+## 4 · A camada "Da prática"
+
+Fontes de quem trabalha na área (aulas, palestras, entrevistas) trazem conselhos e
+histórias que os livros não contam. Isso entra no curso, **reescrito por nós**:
+
+- os conselhos são extraídos para um **banco de insights** numerado, e cada insight diz em
+  que módulo e aula entra;
+- na aula, vira um bloco de 30 a 60 segundos, em nossas palavras, nunca uma citação;
+- opinião é marcada como opinião; onde a fonte simplifica demais, a aula ensina a versão
+  precisa e diz por quê;
+- os visuais das fontes servem de referência, nunca de cópia.
+
+## 5 · Documentação técnica do curso (interna, não exibida ao aluno)
+
+Decisão do dono (2026-12-04): **todo curso é documentado e especificado**, em três
+camadas. Nada disso aparece para o aluno.
+
+| Camada | Onde fica | O que tem |
+|---|---|---|
+| Curso | `cursos/<curso>/GRADE.md` | público, níveis, todos os módulos e aulas com objetivo e fontes, princípios específicos, decisões |
+| Módulo | `cursos/<curso>/modulo-N/README.md` | ficha técnica do módulo (nível, objetivo, pré-requisito, duração, fontes, fio condutor, status) + tabela das aulas + termos introduzidos + decisões |
+| Aula | topo de cada `roteiro.md`, seção "Ficha técnica" | módulo, duração-alvo, objetivo, pré-requisito, fontes, teste da aula, status do roteiro, produção (vídeo) |
+
+Regras:
+- A ficha do módulo nasce junto com o primeiro roteiro do módulo. Antes disso, a seção
+  do módulo na `GRADE.md` é a especificação dele.
+- Toda mudança numa aula atualiza a ficha da aula, a tabela do módulo e, se mudar
+  objetivo ou status, a linha da aula na `GRADE.md`, no mesmo commit.
+- A produção de cada aula (versão do vídeo, duração medida, voz, loudness, capítulos)
+  fica na linha "Produção (vídeo)" da ficha; os arquivos de mídia ficam fora do git.
+
+## 6 · Produção da aula (piloto)
+
+Medido na aula 0.1 do piloto (v1 → v2, 2026-12-04). Detalhe técnico no editor:
+`KNOWLEDGE-BASE/CONTEXT/PATTERNS/media/script-to-media-production.md` e o perfil `curso`
+em `video-edit-spec.md`.
+
+- **Voz:** narração sintética a partir do texto NARRAÇÃO, palavra por palavra. Voz de
+  banco (sem pessoa real) ou voz clonada **só com termo de consentimento assinado que
+  cubra o curso**. Um termo feito para outro uso não vale.
+- **Animação:** uma cena por bloco TELA, cada cena e cada elemento presos à palavra em
+  que aparecem. As peças recorrentes do curso mantêm o mesmo ícone e a mesma cor.
+  Texto na tela só do roteiro.
+- **Pausas:** silêncio inserido nas fronteiras das palavras, sem desacelerar a voz:
+  frase ≥ 0,7 s · fim de parágrafo ≥ 1,4 s · depois de pergunta ≥ 1,8 s · troca de seção
+  ≥ 2,5 s · antes de frase-chave ≥ 1,0 s.
+- **Legendas:** fechadas (o aluno liga e desliga) no player do curso; cópia com legenda
+  fixa só para redes sociais. No máximo 42 caracteres por linha, 2 linhas, 17 caracteres
+  por segundo.
+- **Áudio:** −16 LUFS ±1, pico ≤ −1 dBTP. Sem música e sem efeitos sob a narração.
+- **Visual:** transições de 200 a 400 ms, nunca acima de 500 ms; sem zoom grande nem
+  piscar mais de 3 vezes por segundo.
+- **Capítulos e pontos de pausa:** um capítulo por seção, e 2 pontos de checagem no meio
+  da aula, colocados nas pausas de seção, mais 1 no final. Eles viram as checagens
+  interativas (§1).
+- **Revisão do dono:** os roteiros vão para um documento de revisão comentável; o dono
+  comenta parte por parte, e cada comentário volta para o roteiro no repositório.

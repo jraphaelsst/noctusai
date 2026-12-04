@@ -12,7 +12,7 @@ five stages:
 1. **Extract** the sources into our own organized knowledge (`01-knowledge/`).
 2. **Turn it into methodologies**: principles, checklists, decision patterns and trade-offs (`02-methodologies/`).
 3. **Feed NoctusAI's architect agents** with those methodologies (they land as KB patterns owned by the `architect` agent).
-4. **Build a course** from beginner to professional (`03-course/`). The owner is the first student.
+4. **Build a course** from beginner to professional. It lives at `../escola/cursos/system-design/`: it is the FIRST course of the NoctusAI digital school and the pilot of its interactive methodology (`../escola/`). The owner is the first student.
 5. **Produce and sell it**: narrated, captioned, animated video lessons first; a conversational avatar later.
 
 ## Layout
@@ -22,7 +22,7 @@ five stages:
 | `00-sources/` | `SOURCES.md` index (what each source is, where it lives). Raw files go in `00-sources/private/`, **gitignored**. | English |
 | `01-knowledge/` | OUR synthesis, one concept or source per file. | English |
 | `02-methodologies/` | Principles, checklists, decision trees and trade-off tables, written so an agent can apply them. | English |
-| `03-course/` | Curriculum, lesson scripts, exercises, the student journal. | **pt-BR** (translated to other languages later) |
+| `../escola/cursos/system-design/` | The course: curriculum, lesson scripts, exercises, the student journal (moved out 2026-12-04, when the course became the digital school's pilot). | **pt-BR** (translated to other languages later) |
 
 The knowledge base and methodologies are in English because they feed agents and the
 KB. The course is in Brazilian Portuguese first.

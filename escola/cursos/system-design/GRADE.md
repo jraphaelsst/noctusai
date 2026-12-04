@@ -5,44 +5,28 @@
 > O primeiro aluno é o dono da NoctusAI, que está começando.
 > O que mudou desde a v0 está no fim deste arquivo.
 
-## Formato de entrega (decisão do dono, 2026-12-04)
+## Metodologia da escola (vale para este e para todo curso)
 
-O curso vai ser **telas interativas dentro do produto**, não vídeos estáticos iguais aos
-de todo mundo. Narração, animação e legenda continuam, mas a aula conversa com o aluno:
+Este é o **primeiro curso da escola digital** e o piloto da metodologia. O que vale para
+qualquer curso (formato interativo, formato da aula, teste opcional, documentação técnica
+em três camadas, produção e edição) está em [`../../METODOLOGIA.md`](../../METODOLOGIA.md);
+o passo a passo para montar um curso está em [`../../PROCEDIMENTO.md`](../../PROCEDIMENTO.md).
+Este arquivo guarda só o que é deste curso.
 
-- pausas de checagem ("está fazendo sentido até aqui?", "alguma dúvida?");
-- o tutor responde a dúvida e volta para a aula, ou segue em frente se estiver tudo bem;
-- quizzes, checkboxes e exercícios com retorno ao longo da aula.
+## Princípios específicos deste curso
 
-**Ordem de trabalho:** primeiro os roteiros (conteúdo e forma, a partir das aulas 0.1–0.5
-validadas pelo dono), depois os mockups das telas para validar a interação, depois o
-produto. Os blocos **TELA** dos roteiros já são a base de cada tela.
-
-## Princípios da grade
-
-- **Aulas curtas:** de 5 a 10 minutos, com um conceito por aula. Se precisar de mais, vira duas aulas.
-- **Simples sem ser raso:** a linguagem é de quem começa do zero, mas o termo técnico certo aparece sempre e é explicado na hora.
-- **Tom profissional:** nada de "hack", nada de promessa. É o raciocínio de um arquiteto, mostrado passo a passo.
-- **Dois públicos, uma trilha:** cada aula termina com um **teste da aula** de 3 perguntas, **opcional**: serve só para consolidar e para o aluno se autoavaliar, se quiser. Responder ou acertar nunca é obrigatório e não bloqueia o avanço (decisão do dono, 2026-12-04: sem teste para pular aula no início; por enquanto, nenhum teste barra ninguém). Quem já trabalha na área pula pela **prova de nível**, que existe em cada nível.
+- **Tom de arquiteto:** nada de "hack", nada de promessa. É o raciocínio de um arquiteto, mostrado passo a passo.
 - **Decidir com números, não com nomes de tecnologia:** nenhuma ferramenta aparece antes do problema que ela resolve.
-- **Toda aula tem o mesmo formato:**
-  1. Uma pergunta de abertura.
-  2. O conceito.
-  3. Um exemplo real.
-  4. "O que você abre mão" (o trade-off).
-  5. **"Da prática"**: um conselho de quem já viveu aquilo (ver abaixo).
-  6. O teste da aula: 3 perguntas opcionais, no final, para autoavaliação.
-  7. Um exercício curto.
-  8. Uma frase-resumo.
 - **Exercício aplicado:** sempre que der, o exercício usa um sistema real (um app que o aluno conhece, ou o exemplo do curso).
+- **Prova de nível:** cada um dos 3 níveis tem uma prova de nível para quem já trabalha na área pular o nível.
 
 ## A camada "Da prática"
 
 As aulas gravadas do S3 trazem, além dos tópicos, muitos conselhos, opiniões e histórias
 de quem trabalha com arquitetura. Isso é ouro e entra no curso, reescrito por nós:
 
-- **Banco de insights:** `../01-knowledge/s3-insights-part1.md` (I1-01…I1-111) e
-  `../01-knowledge/s3-insights-part2.md` (I2-01…I2-81). Cada insight já diz em que
+- **Banco de insights:** `../../../system-design/01-knowledge/s3-insights-part1.md` (I1-01…I1-111) e
+  `../../../system-design/01-knowledge/s3-insights-part2.md` (I2-01…I2-81). Cada insight já diz em que
   módulo/aula ele entra.
 - **Na aula:** um bloco de 30 a 60 segundos, em **nossas palavras**, que responde "o que
   quem já fez isso sabe e o livro não conta". Nunca é uma citação do curso.
@@ -53,26 +37,6 @@ de quem trabalha com arquitetura. Isso é ouro e entra no curso, reescrito por n
   - 86,4 ms/dia de indisponibilidade são seis noves, não cinco.
 - **Os visuais servem de referência, nunca de cópia.** Os cadernos visuais privados
   mostram como o Renato explica com diagramas. A gente desenha os nossos.
-
-## Documentação técnica do curso (interna, não exibida ao aluno)
-
-Decisão do dono (2026-12-04): **todo o curso é documentado e especificado**, em três
-camadas. Nada disso aparece para o aluno; é a documentação técnica do curso.
-
-| Camada | Onde fica | O que tem |
-|---|---|---|
-| Curso | este arquivo (`GRADE.md`) | formato, princípios, níveis, todos os módulos e aulas com objetivo e fontes |
-| Módulo | `modulo-N/README.md` | ficha técnica do módulo (nível, objetivo, pré-requisito, duração, fontes, fio condutor, status) + tabela das aulas + termos introduzidos + decisões |
-| Aula | topo de cada `roteiro.md`, seção "Ficha técnica" | módulo, duração-alvo, objetivo, pré-requisito, fontes, teste da aula, status do roteiro, produção (vídeo) |
-
-Regras:
-- A ficha do módulo nasce junto com o primeiro roteiro do módulo. Antes disso, a seção do
-  módulo neste arquivo é a especificação dele.
-- Toda mudança numa aula atualiza a ficha da aula, a tabela do módulo e, se mudar
-  objetivo ou status, a linha da aula neste arquivo, no mesmo commit.
-- A produção de cada aula (versão do vídeo, duração medida, voz, loudness, capítulos)
-  fica registrada na linha "Produção (vídeo)" da ficha; os arquivos de mídia ficam fora
-  do git.
 
 ## Estrutura: 3 níveis, 16 módulos
 
