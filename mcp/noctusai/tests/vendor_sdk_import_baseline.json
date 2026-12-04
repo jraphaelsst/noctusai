@@ -1,0 +1,12 @@
+{
+  "_doc": "Per-file count of direct vendor-SDK imports (stripe/resend/googleapiclient/google.oauth2/facebook_business/boto3) in active products' backend app code (check_no_direct_vendor_sdk_import). Ratchet: may only go down. KB § PATTERNS/common/gate-methodology-sync.md",
+  "arquivos": {
+    "products/core/backend/app/services/billing_service.py": 1,
+    "products/core/backend/app/services/billing_subscriptions.py": 1,
+    "products/core/backend/app/services/email_service.py": 1,
+    "products/core/backend/app/services/stripe_service.py": 1,
+    "products/social-wiring/backend/app/modules/youtube/services/youtube.py": 2,
+    "products/social-wiring/backend/app/routers/integration_accounts_router.py": 5,
+    "products/social-wiring/backend/app/services/drive_api/__init__.py": 1
+  }
+}

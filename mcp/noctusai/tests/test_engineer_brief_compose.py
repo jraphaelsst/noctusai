@@ -426,6 +426,14 @@ def test_brief_carries_mandatory_before_returning_block():
     assert "FULL suite" in brief
 
 
+def test_before_returning_block_asks_for_the_outbox_on_dual_writes():
+    from tools.noctus.dev.engineer_brief_compose import BEFORE_RETURNING_BLOCK
+    item5 = BEFORE_RETURNING_BLOCK.split("\n5. ", 1)[1]
+    assert "outbox" in item5 and "SAME transaction" in item5 and "dual write" in item5
+    # the red-evidence leg stays item 4 (the gate inventory cites it by number)
+    assert "\n4. Commit everything" in BEFORE_RETURNING_BLOCK
+
+
 def test_product_engineer_points_at_the_single_source_block():
     text = (Path(__file__).resolve().parents[3] / ".claude/agents/product-engineer.md").read_text()
     assert "BEFORE_RETURNING_BLOCK" in text

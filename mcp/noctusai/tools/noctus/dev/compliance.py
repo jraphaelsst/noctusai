@@ -13016,6 +13016,151 @@ def check_no_direct_llm_sdk_import(repo_root: Path | None = None) -> list[dict]:
 
 
 
+# -- W2-C: vendor SDKs (non-LLM) only behind the seed seams: WARN-first, shrink-only baseline --------------------------
+# Sibling of `check_no_direct_llm_sdk_import` (kept untouched, blocking, zero baseline): the same rule widened to the
+# payment / email / Google / Meta / AWS SDKs. Each has a seed seam (Fake + Real + factory) that records the call, applies
+# the org's credentials and normalises vendor errors; a product that imports the SDK itself bypasses all of it.
+_VENDOR_SDK_PREFIXES: tuple[str, ...] = (
+    "stripe", "resend", "googleapiclient", "google.oauth2", "facebook_business", "boto3",
+)
+_VENDOR_SDK_SEVERITY = "warning"
+_VENDOR_SDK_ESCAPE_RE = re.compile(r"#.*vendor-sdk-direct-ok:\s*\S")
+_VENDOR_SDK_ESCAPE_WINDOW = 3
+_VENDOR_SDK_BASELINE = ("mcp", "noctusai", "tests", "vendor_sdk_import_baseline.json")
+
+
+def _vendor_sdk_match(dotted: str) -> str | None:
+    for prefix in _VENDOR_SDK_PREFIXES:
+        if dotted == prefix or dotted.startswith(prefix + "."):
+            return prefix
+    return None
+
+
+def _vendor_sdk_targets(node: ast.AST) -> list[str]:
+    """Vendor-SDK prefixes an AST node imports (static, `from google import oauth2`, or a literal
+    `importlib.import_module("...")` / `__import__("...")`). One import statement yields at most one hit."""
+    dotted: list[str] = []
+    if isinstance(node, ast.Import):
+        dotted = [a.name for a in node.names]
+    elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+        dotted = [node.module] + [f"{node.module}.{a.name}" for a in node.names]
+    elif isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant):
+        func = node.func
+        name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+        if name in ("import_module", "__import__") and isinstance(node.args[0].value, str):
+            dotted = [node.args[0].value]
+    for d in dotted:
+        m = _vendor_sdk_match(d)
+        if m:
+            return [m]
+    return []
+
+
+def vendor_sdk_import_counts(root: Path) -> dict[str, list[tuple[int, str]]]:
+    """``{relative file: [(line, vendor)]}`` of un-escaped direct vendor-SDK imports in active products' backend app code."""
+    out: dict[str, list[tuple[int, str]]] = {}
+    products = root / "products"
+    if not products.is_dir():
+        return out
+    for product_dir in _active_product_dirs(products):
+        backend = product_dir / "backend"
+        if not backend.is_dir():
+            continue
+        for path in sorted(backend.rglob("*.py")):
+            rel_parts = path.relative_to(backend).parts
+            if (rel_parts and rel_parts[0] == "tests") or any(p in _POSTGREST_QUALIFIED_EXCLUDED_PARTS for p in path.parts):
+                continue
+            try:
+                content = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as exc:
+                logger.debug("compliance: cannot read %s (%s)", path, exc)
+                continue
+            if not any(v.split(".")[0] in content for v in _VENDOR_SDK_PREFIXES):
+                continue
+            try:
+                tree = ast.parse(content)
+            except SyntaxError as exc:
+                logger.debug("compliance: cannot parse %s (%s)", path, exc)
+                continue
+            lines = content.splitlines()
+            for node in ast.walk(tree):
+                for vendor in _vendor_sdk_targets(node):
+                    line_no = getattr(node, "lineno", 1)
+                    window = lines[max(0, line_no - 1 - _VENDOR_SDK_ESCAPE_WINDOW):line_no]
+                    if any(_VENDOR_SDK_ESCAPE_RE.search(ln) for ln in window):
+                        continue
+                    out.setdefault(str(path.relative_to(root)), []).append((line_no, vendor))
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def _vendor_sdk_load_baseline(root: Path) -> dict[str, int]:
+    try:
+        raw = json.loads(root.joinpath(*_VENDOR_SDK_BASELINE).read_text(encoding="utf-8"))
+        return {k: int(v) for k, v in dict(raw.get("arquivos", {})).items()}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def check_no_direct_vendor_sdk_import(repo_root: Path | None = None) -> list[dict]:
+    """WARN-first: product backends import `stripe` / `resend` / `googleapiclient` / `google.oauth2` /
+    `facebook_business` / `boto3` only behind a seed seam (W2-C, the non-LLM widening of D26).
+
+    Ratchet against `mcp/noctusai/tests/vendor_sdk_import_baseline.json` (per-file counts; a file may carry fewer,
+    never more; `--lower-vendor-sdk-import-baseline` lowers). Severity `warning` until the shadow record supports
+    promotion. Escape hatch: `# vendor-sdk-direct-ok: <the seed gap>` on the import line or one of the 3 before it.
+    Scope: active products' `backend/` app code (tests and `seed/**` excluded, as for the LLM keeper).
+    KB § PATTERNS/common/gate-methodology-sync.md.
+    """
+    root = repo_root or REPO_ROOT
+    current = vendor_sdk_import_counts(root)
+    baseline = _vendor_sdk_load_baseline(root)
+    baseline_rel = "/".join(_VENDOR_SDK_BASELINE)
+    issues: list[dict] = []
+    for rel in sorted(set(current) | set(baseline)):
+        hits = current.get(rel, [])
+        have, allowed = len(hits), baseline.get(rel, 0)
+        if have > allowed:
+            where = ", ".join(f"{v}@{ln}" for ln, v in hits)
+            issues.append({
+                "file": rel, "severity": _VENDOR_SDK_SEVERITY,
+                "issue": (
+                    f"{have} direct vendor-SDK import(s) ({where}); baseline allows {allowed}. Go through the seed "
+                    f"seam for that vendor (Fake + Real + factory under `noctusai_lib.integrations`), or, for a "
+                    f"surface the seed does not wrap yet, annotate `# vendor-sdk-direct-ok: <seed gap>`. "
+                    f"Per `KB § PATTERNS/common/gate-methodology-sync.md`."
+                ),
+            })
+        elif have < allowed:
+            issues.append({
+                "file": rel, "severity": _VENDOR_SDK_SEVERITY,
+                "issue": (
+                    f"{have} direct vendor-SDK import(s) left but the baseline still allows {allowed}: lower `{rel}` in "
+                    f"{baseline_rel} (`--lower-vendor-sdk-import-baseline`; the ratchet only shrinks)."
+                ),
+            })
+    return issues
+
+
+def lower_vendor_sdk_import_baseline(repo_root: Path | None = None, *, init: bool = False) -> dict[str, int]:
+    """Lower the baseline to min(current, baseline) per file; `init=True` writes the current counts as-is."""
+    root = repo_root or REPO_ROOT
+    current = {rel: len(h) for rel, h in vendor_sdk_import_counts(root).items()}
+    old = _vendor_sdk_load_baseline(root)
+    new = current if init else {rel: min(n, old[rel]) for rel, n in current.items() if rel in old}
+    path = root.joinpath(*_VENDOR_SDK_BASELINE)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps({
+            "_doc": "Per-file count of direct vendor-SDK imports (stripe/resend/googleapiclient/google.oauth2/"
+                    "facebook_business/boto3) in active products' backend app code (check_no_direct_vendor_sdk_import). "
+                    "Ratchet: may only go down. KB § PATTERNS/common/gate-methodology-sync.md",
+            "arquivos": dict(sorted(new.items())),
+        }, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    return new
+
+
 def _no_metadata_authz_receiver_is_metadata(node: ast.AST) -> bool:
     try:
         src = ast.unparse(node).lower()

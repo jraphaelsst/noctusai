@@ -404,7 +404,12 @@ def _create_team_router(
 
     @router.get("/accept/validate")
     @access_tier('public', reason='invite landing: one-time invitation token is the credential', category='auth')
-    async def validate_invite(token: str = Query(...)):
+    async def validate_invite(
+        # pii-query-ok: accepted by the owner 2026-12-04 (accept-with-rationale). The invite token is single-use (status flips to
+        # accepted, validate_invitation refuses non-pending), expires (expires_at, 7 days) and is kept out of logs (uvicorn.access
+        # off, req_timing logs the route template, Sentry drops the query string). It must be a link the invitee can click from an email.
+        token: str = Query(...),  # pii-query-ok: accepted invite-link token, see the note above
+    ):
         admin = deps.get_admin_client()
         result = validate_invitation(admin, _INVITATIONS_TABLE, token)
         if not result:
