@@ -5,13 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 1 · Como o computador e a rede funcionam |
-| Duração-alvo | ~3,7 min de narração (≈ 650 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~3,9 min de narração (≈ 684 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno desenha o caminho de um clique até o banco de dados e de volta (cliente, rede, servidor, banco, resposta) e diz quem decide o quê em cada etapa. |
 | Pré-requisito | Aulas 1.1 a 1.3 |
-| Fontes (internas, não narradas) | S3 L03 (fase 1, tópico 11: cliente e servidor) · S3 insight I1-26 · conhecimento consolidado de arquitetura web (modelo cliente e servidor, servidor sem confiança no cliente, atualização otimista) · as "falácias da computação distribuída" (L. P. Deutsch e outros), como referência para "a rede não é uma função local" |
+| Fontes (internas, não narradas) | S3 L03 (fase 1, tópico 11: cliente e servidor) · S3 insight I1-26 · conhecimento consolidado de arquitetura web (modelo cliente e servidor, servidor sem confiança no cliente, atualização otimista) · as "falácias da computação distribuída" (L. P. Deutsch e outros), como referência para "a rede não é uma função local" · Renato Augusto, YouTube `qMPfjCH3qQU` [10:30–11:30] (ponte: o dono do pedido vem do token, não do corpo da requisição; a checagem de dono é aprofundada na 4.1) · OWASP API Security Top 10 2023 (API1, BOLA) · MDN (modelo cliente-servidor) |
 | Aplicação de referência | o toque em "curtir" no Instagram, real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
-| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Status do roteiro | v1, rascunho para o primeiro aluno testar |
+| Mudanças | v1 (2026-12-04): no passo 3, a ponte "quem pediu vem da credencial verificada, nunca do corpo da requisição" |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -43,12 +44,13 @@ E por que a curtida não fica só no seu celular? Porque outras pessoas precisam
 
 ### 3. Exemplo real: o caminho da curtida (≈ 1 min 25 s)
 
-**TELA:** o caminho se monta em cinco passos numerados: (1) o Cliente monta a requisição "curtir foto 42" com uma credencial; (2) a requisição atravessa a Rede; (3) o Servidor (API) confere "quem é você?" e "essa foto existe?"; (4) o Banco de dados grava uma linha "pessoa 7 curtiu foto 42"; (5) a resposta "ok" volta e o coração fica confirmado. Num segundo momento, o coração fica vermelho já no passo 1, com o rótulo "otimista", e no passo 5 aparece "confirmado". Por fim, a peça **Cache** surge ao lado do Banco de dados guardando "curtidas da foto 42: 1.204". Nota: "valores de exemplo".
+**TELA:** o caminho se monta em cinco passos numerados: (1) o Cliente monta a requisição "curtir foto 42" com uma credencial; (2) a requisição atravessa a Rede; (3) o Servidor (API) confere "quem é você?" e "essa foto existe?"; (4) o Banco de dados grava uma linha "pessoa 7 curtiu foto 42"; (5) a resposta "ok" volta e o coração fica confirmado. No passo 3, um cartão compara duas origens do "quem": "usuário: 9" escrito no corpo, riscado com uma marca de falha, e "pessoa 7" vinda da credencial verificada, com um ✓. Num segundo momento, o coração fica vermelho já no passo 1, com o rótulo "otimista", e no passo 5 aparece "confirmado". Por fim, a peça **Cache** surge ao lado do Banco de dados guardando "curtidas da foto 42: 1.204". Nota: "valores de exemplo".
 
 **NARRAÇÃO:**
 Um: o app monta uma requisição. Ela diz o que você quer fazer, curtir, em qual foto, e leva uma credencial que prova quem você é.
 Dois: a requisição atravessa a rede até os servidores da empresa. Na frente deles, normalmente, há um balanceador, que escolhe qual das muitas máquinas vai atender. Isso fica para o módulo seis.
 Três: o servidor da aplicação, a **API**, confere a credencial e confere se a foto existe e se você pode vê-la. O servidor nunca confia no cliente só porque ele pediu: qualquer pessoa consegue montar uma requisição.
+Por isso, quem curtiu sai da credencial verificada, nunca de um campo "usuário" escrito no corpo do pedido. O corpo, quem escreve é o cliente, e ele pode escrever o nome de outra pessoa.
 Quatro: o servidor grava a curtida no banco de dados, uma linha dizendo "esta pessoa curtiu esta foto". O banco confirma.
 Cinco: o servidor devolve a resposta, "deu certo". O app recebe e mantém o coração vermelho.
 Agora um detalhe que engana. Em muitos apps, o coração fica vermelho **antes** de a resposta chegar. O app aposta que vai dar certo e mostra na hora. Se a resposta vier com erro, ele desfaz. Isso se chama **atualização otimista**: a tela se adianta, mas quem decide se a curtida existe é o servidor.

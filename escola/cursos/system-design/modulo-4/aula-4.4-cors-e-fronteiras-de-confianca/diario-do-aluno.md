@@ -11,5 +11,5 @@
 | Algum termo apareceu sem explicação? | |
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
-| Resposta do exercício (lista de origens + fronteira desenhada + erro provocado) | |
+| Resposta do exercício (lista de origens + fronteira desenhada + erro provocado + login seguro no projeto-espinha) | |
 | Uma frase: o que você leva desta aula? | |

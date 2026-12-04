@@ -1,0 +1,127 @@
+# Aula 12.3 — O que dá errado em sistemas distribuídos
+
+## Ficha técnica (documentação interna, não exibida ao aluno)
+
+| Campo | Valor |
+|---|---|
+| Módulo | 12 · Dados distribuídos II: consistência, transações e consenso |
+| Duração-alvo | ~3,7 min de narração (≈ 642 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno lista o que dá errado quando o sistema vira várias máquinas (rede que perde ou atrasa, relógios que discordam, processos que pausam ou morrem) e diz, para cada um, a defesa de projeto. |
+| Pré-requisito | Aula 12.1 · Aula 11.3 (replicação síncrona × assíncrona) · Aula 7.4 (retry e timeout) |
+| Fontes (internas, não narradas) | Renato Augusto, YouTube `voeWcHeYzLI` [07:00–13:01] (o processo que morre entre gravar e publicar), [15:00] (a inconsistência que não aparece no código) · Renato Augusto, YouTube `qMPfjCH3qQU` [38:30–40:00] (sincronização pelo horário do arquivo) · Renato Augusto, YouTube `m_anIoKW7Jg` [41:30–43:00] (contador de IDs num cache replicado) · DDIA cap. 8 (falha parcial, rede não confiável, relógio de parede × monotônico, pausas de processo, token de cerca) |
+| Precisão ensinada (⚠) | sincronizar pelo horário do cliente perde alterações: o cursor vem do servidor e só cresce; um contador num cache com réplica assíncrona pode **reemitir** IDs depois de um failover (sequência durável, blocos de IDs ou IDs estilo Snowflake) |
+| Aplicação de referência | sincronização de arquivos de um drive (real; desenho genérico) · gerador de IDs de um encurtador de URL (real; desenho genérico) · relógios de servidores diferentes (simulado) — ver `../../APLICACOES-DE-REFERENCIA.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Produção (vídeo) | não produzida |
+
+---
+
+
+## Roteiro
+
+> Formato: **NARRAÇÃO** é o texto que vai para a voz. **TELA** é o que a animação mostra.
+
+### 1. Abertura: a falha pela metade (≈ 30 s)
+
+**TELA:** à esquerda, uma peça **Servidor (API)** sozinha, que alterna entre "funciona" e "parou" (dois estados, padrão P7). À direita, quatro peças ligadas por linhas de **Rede**: duas acesas, uma apagada, uma com um ponto de interrogação.
+
+**NARRAÇÃO:**
+Num computador só, as coisas costumam funcionar ou parar. Quando ele trava, você percebe.
+Quando o sistema vira várias máquinas conversando pela rede, aparece um tipo novo de problema: a **falha parcial**. Uma parte funciona, outra não, e você não sabe qual.
+São três fontes de problema: a rede, os relógios e os processos. Vamos ver uma de cada vez.
+
+### 2. A rede: silêncio não diz nada (≈ 1 min 10 s)
+
+**TELA:** linhas de vida (padrão P13): **Servidor (API)** à esquerda, um "serviço de pagamento" (caixa cinza) à direita. Um pedido sai e não volta resposta. Quatro quadros, um por possibilidade: "o pedido se perdeu" · "o serviço caiu" · "o serviço fez e a resposta se perdeu" · "o serviço está lento". Os quatro parecem iguais do lado esquerdo: um relógio contando até "timeout".
+
+**NARRAÇÃO:**
+Você manda um pedido para outro serviço e não chega resposta. O que aconteceu?
+Quatro possibilidades. O pedido se perdeu no caminho. O serviço caiu. O serviço **fez o trabalho** e a resposta se perdeu. Ou o serviço só está lento.
+Do seu lado, as quatro parecem iguais: silêncio. A única ferramenta é o **timeout**, um prazo para desistir de esperar. Mas o timeout não diz o que aconteceu do outro lado. Se o pagamento foi feito e a resposta se perdeu, tentar de novo cobra duas vezes. É por isso que a idempotência, da aula sete ponto cinco, não é opcional.
+E existe o caso parecido dentro do seu próprio código: o processo **morre entre dois efeitos**. Gravou no banco, morreu antes de avisar o outro sistema. O primeiro efeito aconteceu, o segundo não. Esse problema ganha uma aula inteira daqui a pouco.
+
+### 3. Os relógios: cada máquina tem o seu (≈ 1 min)
+
+**TELA:** três relógios de parede genéricos, cada um com um horário um pouco diferente: "14:32:45", "14:32:47", "14:32:41" (valores de exemplo). Depois, um cliente de sincronização pergunta ao servidor "o que mudou depois de 14:32:45?", usando o horário do próprio aparelho, que está adiantado. Um arquivo criado "14:32:43" pelo relógio do servidor fica de fora, em alerta. No quadro seguinte, o horário vira um número que só cresce: "cursor 1041 → 1042 → 1043".
+
+**NARRAÇÃO:**
+Cada máquina tem o próprio relógio, e eles **discordam**. Um adianta, outro atrasa. Um serviço de rede corrige, mas a correção pode até fazer o relógio voltar para trás.
+Um caso que aparece em projetos de sincronização de arquivos: o aplicativo pergunta ao servidor "o que mudou depois da minha última sincronização?", usando o horário do aparelho. Se o relógio do aparelho estiver adiantado, os arquivos criados nesse intervalo **nunca chegam**, e ninguém vê erro nenhum.
+A defesa: não use o horário de uma máquina para ordenar o que aconteceu em outra. Use um **cursor** que o servidor entrega e que só cresce, como um número de versão. E, para medir duração, use o relógio monotônico, que nunca volta.
+
+### 4. Os processos: pausam e morrem (≈ 1 min 10 s)
+
+**TELA:** uma peça **Servidor (API)** com o rótulo "dono da trava até 10:00:10". Um ícone de pausa cobre a peça por "15 s" (valor de exemplo). Enquanto isso, outra peça Servidor assume a trava. A primeira volta, ainda achando que é dona, e grava: ✗ em alerta. No quadro seguinte: cada dono recebe um número crescente, "token 33" e "token 34", e a peça **Banco de dados** recusa a escrita com o token 33.
+Depois, um segundo exemplo: a peça **Cache** com o rótulo "contador de IDs: 1001", e a sua réplica tracejada em "1000". A peça principal cai, a réplica assume e entrega "1001" de novo, em alerta.
+
+**NARRAÇÃO:**
+Um processo pode **pausar** sem aviso: a máquina virtual congelou, o coletor de lixo parou tudo. Por alguns segundos ele não faz nada, e depois volta como se nada tivesse acontecido.
+Imagine que ele era o dono de uma trava com prazo. Durante a pausa, o prazo venceu e outro processo assumiu. Ele volta e grava, achando que ainda é o dono. A defesa tem nome: **token de cerca**. Cada novo dono recebe um número maior, e o banco recusa escrita com número velho.
+E um processo pode **morrer** no meio de uma troca. Exemplo real de projeto de encurtador de URL: um contador num cache gera os identificadores. Para não ter ponto único de falha, ele ganha uma réplica. Só que a réplica copia **depois**. O principal entrega o número mil e um e cai antes de copiar. A réplica assume, ainda no mil, e entrega mil e um de novo. Dois links com o mesmo código.
+A defesa: uma sequência durável no banco, blocos de números reservados por servidor, ou identificadores que já nascem únicos por máquina.
+
+### 5. O que você abre mão (≈ 20 s)
+
+**TELA:** a balança. Prato "projetar para a falha": "mais código, mais testes, mais raciocínio". Prato "ignorar": "incidentes raros e difíceis de reproduzir".
+
+**NARRAÇÃO:**
+A troca: projetar para essas falhas custa código, teste e raciocínio. Ignorá-las custa incidentes raros, difíceis de reproduzir e quase sempre caros.
+
+### 6. Da prática (≈ 35 s)
+
+**TELA:** um bloco de código genérico, limpo, com o selo "parece certo". Ao lado, um gráfico de produção com pontos soltos na cor de alerta: "dado no banco, mensagem não enviada".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: esse tipo de erro **não aparece lendo o código**. O código parece certo, o teste passa, e em produção surgem dados que não batem, de vez em quando, sem padrão.
+Por isso, a pergunta de revisão é sempre a mesma, linha por linha: **e se o processo morrer aqui? E se a resposta não voltar?** Quem faz essa pergunta antes de ir para produção economiza noites de investigação depois.
+
+### 7. Fechamento (≈ 15 s)
+
+**TELA:** a frase-resumo aparece sozinha.
+
+**NARRAÇÃO:**
+Resumindo: a rede pode perder ou atrasar, os relógios discordam e os processos pausam ou morrem. Projete cada passo perguntando o que acontece se ele falhar pela metade.
+Na próxima aula: consistência. Quando um dado pode chegar atrasado, e quando não pode.
+
+---
+
+## Teste da aula (opcional, para se autoavaliar)
+
+> No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
+
+1. Você chamou o serviço de pagamento e estourou o timeout. Dá para saber se a cobrança foi feita? O que isso exige de quem tenta de novo?
+2. Por que sincronizar arquivos pelo horário do aparelho pode perder alterações sem dar erro?
+3. Para que serve um token de cerca?
+
+<details><summary>Respostas</summary>
+
+1. Não. O pedido pode ter se perdido, o serviço pode ter caído, ou ter feito a cobrança e a resposta ter se perdido. Por isso a nova tentativa precisa ser idempotente (aula 7.5): repetir não pode cobrar de novo.
+2. Porque o relógio do aparelho pode estar adiantado ou atrasado em relação ao do servidor; o que foi criado nesse intervalo fica fora da pergunta. O certo é um cursor entregue pelo servidor, que só cresce.
+3. Para impedir que um processo que pausou e perdeu a trava grave como se ainda fosse o dono: cada dono novo recebe um número maior, e o banco recusa escrita com número velho.
+</details>
+
+---
+
+## Exercício (≈ 15 min, fora do vídeo)
+
+1. Pegue um fluxo do projeto-espinha (ou da loja do aluno) que fala com outro sistema: pagamento, e-mail, nota fiscal. Desenhe os passos numa linha e marque, em cada um, **"e se o processo morrer aqui?"** e **"e se a resposta não voltar?"**.
+2. Procure no seu código um lugar que ordena ou filtra por horário vindo de outra máquina (do aparelho, de outro serviço). Troque por um cursor do servidor, no papel.
+3. Com a sua IA: cole um trecho do seu código no Claude Code, ou na IA que você usa, e peça para ela apontar cada linha em que uma falha parcial deixaria o sistema pela metade. Confira cada apontamento: ele é real ou a IA inventou um risco que não existe?
+
+## Frase-resumo
+
+> **A rede perde ou atrasa, os relógios discordam, os processos pausam ou morrem. Projete cada passo perguntando o que acontece se ele falhar pela metade.**
+
+## Glossário da aula
+
+| Termo | Em uma linha |
+|---|---|
+| Falha parcial | uma parte do sistema funciona e outra não, sem que você saiba qual |
+| Timeout | prazo para desistir de esperar uma resposta; não diz o que aconteceu do outro lado |
+| Relógio de parede | o horário do dia de uma máquina; pode adiantar, atrasar e até voltar |
+| Relógio monotônico | contador que só anda para frente; serve para medir duração, não para dizer a hora |
+| Cursor | marcador entregue pelo servidor, que só cresce, para pedir "o que mudou depois daqui" |
+| Pausa de processo | o processo congela por segundos (máquina virtual, coletor de lixo) e volta sem saber |
+| Token de cerca (*fencing token*) | número crescente dado a cada dono de uma trava; o armazenamento recusa números velhos |
+| Failover | uma réplica assume quando a principal cai; com cópia assíncrona, o que não foi copiado se perde |

@@ -5,13 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 4 · Segurança básica (todo sistema precisa) |
-| Duração-alvo | ~3,6 min de narração (≈ 626 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~3,6 min de narração (≈ 622 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe quem pode chamar a sua API e de onde: entende que o CORS é uma regra do navegador para ler respostas de outra origem (não uma proteção da API), configura a lista de origens permitidas e trata tudo que vem do cliente como não confiável. |
 | Pré-requisito | Aula 1.6 (HTTP: métodos e cabeçalhos) · Aulas 4.1 a 4.3 |
-| Fontes (internas, não narradas) | S3 L03 52:00 · S3 insights I1-37, I1-111 (CORS como pergunta clássica), I2-69 (segurança como requisito) · WHATWG Fetch Standard (seção CORS: requisição simples, preflight, credenciais) · RFC 6454 (conceito de origem) · MDN "Cross-Origin Resource Sharing (CORS)" e "Same-origin policy" · OWASP API Security Top 10 2023 |
+| Fontes (internas, não narradas) | S3 L03 52:00 · S3 insights I1-37, I1-111 (CORS como pergunta clássica), I2-69 (segurança como requisito) · WHATWG Fetch Standard (seção CORS: requisição simples, preflight, credenciais) · RFC 6454 (conceito de origem) · MDN "Cross-Origin Resource Sharing (CORS)" e "Same-origin policy" · OWASP API Security Top 10 2023 · sem material do Renato Augusto neste tema: o "Da prática" é experiência nossa |
 | Aplicação de referência | o front-end do clone chamando a API em outro domínio, real (clone) (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
-| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Status do roteiro | v1, rascunho para o primeiro aluno testar |
+| Mudanças | v1 (2026-12-04): "Da prática" marcado como experiência nossa; exercício fecha o módulo com a capacidade nova do projeto-espinha |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -72,7 +73,7 @@ Existe outro caminho: servir o front e a API **na mesma origem**, com a API num 
 **TELA:** um bloco de configuração genérico com "Access-Control-Allow-Origin: *" e o rótulo "copiado da internet", marcado na cor de alerta. Ele é substituído por uma lista curta de origens explícitas, com ✓.
 
 **NARRAÇÃO:**
-Um conselho de quem trabalha com isso: o CORS é uma das perguntas mais comuns em entrevista, justamente porque muita gente usa sem entender.
+Da nossa experiência: o CORS é uma das perguntas mais comuns em entrevista, justamente porque muita gente usa sem entender.
 O erro clássico é ver o aviso vermelho e colar da internet a configuração que libera **qualquer origem**. O aviso some e o problema fica.
 Se você pedir ajuda à sua IA para resolver o erro, leia a solução antes de aceitar. Se ela liberar tudo, peça a lista explícita das suas origens.
 E se a API usa cookie de login, o próprio padrão proíbe combinar "qualquer origem" com credenciais. É um sinal de que a lista precisa ser explícita.
@@ -109,6 +110,7 @@ Com isso, fecha o nível de fundamentos. O próximo passo é a prova do nível: 
 1. Para o clone, escreva a **lista de origens** que a API deve aceitar: produção, testes e o endereço do seu computador (ex.: "http://localhost:5173", valor de exemplo).
 2. Desenhe a **fronteira de confiança** do clone: o que fica fora (o que você não controla) e o que fica dentro. Em cima da linha, escreva as três checagens que a API faz em todo pedido.
 3. Com a sua IA: provoque um erro de CORS de propósito (chame a API a partir de uma origem que não está na lista) e cole a mensagem do console no Claude Code, ou na IA que você usa. Peça para ela explicar **por que** o navegador bloqueou. Depois corrija a configuração você mesmo, sem liberar qualquer origem.
+4. **Projeto-espinha (fecha o módulo 4):** dê à sua loja, ou ao seu projeto, a capacidade nova do módulo: **login seguro de ponta a ponta**. Senha com Argon2id, sessão em cookie `Secure` e `HttpOnly`, toda rota conferindo que o recurso é de quem pede, HTTPS e uma lista explícita de origens. Anote, numa linha cada, as quatro perguntas do módulo e como a sua loja responde a elas.
 
 ## Frase-resumo
 

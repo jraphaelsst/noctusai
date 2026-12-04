@@ -1,0 +1,80 @@
+# Módulo 9 — Evolução: mudar sem quebrar
+
+## Ficha técnica do módulo (documentação interna, não exibida ao aluno)
+
+| Campo | Valor |
+|---|---|
+| Nível | 2 · Sistemas que aguentam (último módulo do nível) |
+| Objetivo do módulo | Ao final, o aluno trata a capacidade de mudar como requisito: mede a manutenibilidade, muda formatos e banco sem derrubar quem usa a versão antiga (incluindo faixas de valor e premissas), registra a dívida que escolhe e paga a que herdou com técnicas que têm nome, e começa pelo monólito modular sabendo quando extrair um serviço. |
+| Pré-requisito | Aula 0.5 (KISS, YAGNI, registrar atalhos) · Aula 2.4 (versionamento de API) · Aula 7.7 (deploy sem parar o sistema) · Módulo 8 |
+| Aulas | 4 |
+| Duração total de narração | ≈ 14,8 min de roteiro (soma das fichas: 603 + 658 + 614 + 722 = 2.597 palavras a ~175 palavras/min), mais as pausas de interação |
+| Aplicações de referência | sistema interno de comissões, simulado (9.1) · app antigo no celular × API nova e o Ariane 5 (9.2) · sistema central de um banco × app novo (9.3) · Shopify, Netflix e Prime Video (9.4) — ver `../APLICACOES-DE-REFERENCIA.md` |
+| Fontes principais | DDIA cap. 1 (manutenibilidade) e cap. 4 (codificação e evolução) · Robert C. Martin (2000) · relatório do Ariane 5 (Lions, 1996) · Cunningham (1992) · Feathers (2004) · Fowler: StranglerFigApplication (2004), MonolithFirst (2015) · Tilkov (2015) · blogs públicos do Shopify (2019–2020) e do Prime Video (2023) · documentação do Protocol Buffers · vídeos do Renato Augusto (lista abaixo) |
+| Fio condutor | o Ariane 5 atravessa o módulo: dado novo num componente velho (9.2), decisão sem registro (9.3); e o sistema de comissões que ninguém quer tocar (9.1) é o tipo de legado que a 9.3 ensina a pagar |
+| Fios que atravessam módulos | "decida por números" (extrair serviço quando um número ou um time pedir, 9.4) · escala na ordem certa (monólito modular primeiro) · registro de decisão (0.5 → 8.5 → 9.3) |
+| Projeto-espinha | capacidade nova no exercício da 9.4: fronteiras de módulo verificadas automaticamente, com a porta pública de cada módulo, registro de dívida e uma mudança de esquema por expandir e contrair; fecha com uma frase de decisão e violações de fronteira = 0. Escada completa em `../APLICACOES-DE-REFERENCIA.md` |
+| Próximo módulo | Prova do Nível 2; depois, Módulo 10 · Decompor sistemas: domínio e fronteiras |
+| Status | roteiros v0 das 4 aulas prontos (2026-12-04); aguardando o primeiro aluno e a revisão do dono |
+
+## Aulas
+
+| Aula | Título | Objetivo (resumo) | Narração | Status do roteiro | Produção |
+|---|---|---|---|---|---|
+| [9.1](aula-9.1-manutenibilidade/roteiro.md) | Manutenibilidade: operar, simplificar, evoluir | os três pilares; os quatro sintomas; requisito de manutenibilidade com número | ~3,4 min | v0 | não produzida |
+| [9.2](aula-9.2-formatos-de-dados-e-compatibilidade/roteiro.md) | Formatos de dados e compatibilidade | para trás e para frente; regras de formato; expandir e contrair; faixa de valor e premissa como contrato (Ariane 5) | ~3,8 min | v0 | não produzida |
+| [9.3](aula-9.3-divida-tecnica-e-sistemas-legados/roteiro.md) | Dívida técnica e sistemas legados | dívida intencional registrada × apodrecimento; caracterização, costuras, estrangulamento; biblioteca antes de serviço | ~3,5 min | v0 | não produzida |
+| [9.4](aula-9.4-monolito-monolito-modular-microsservicos/roteiro.md) | Monólito, monólito modular, microsserviços | monólito modular primeiro; monólito distribuído; Prime Video na versão precisa; quando e como extrair | ~4,1 min | v0 | não produzida |
+
+## Termos que o módulo introduz
+
+manutenibilidade · operabilidade · complexidade acidental · evolutividade · rigidez ·
+fragilidade · imobilidade · viscosidade · compatibilidade para trás · compatibilidade para
+frente · publicação gradual (*rolling deploy*) · Protocol Buffers / Avro · número de campo ·
+expandir e contrair (retomado da 7.7) · estouro (*overflow*) · premissa · sistema legado · dívida técnica ·
+dívida intencional · apodrecimento · teste de caracterização · costura (*seam*) ·
+estrangulamento (*strangler fig*) · monólito · monólito modular · microsserviços ·
+monólito distribuído · porta pública · granularidade · extrair um serviço · monólito
+primeiro (*MonolithFirst*). A definição de cada um está no glossário da aula que o
+apresenta.
+
+## Decisões do módulo
+
+- 2026-12-04: a 9.2 ensina os dois (decisão #15 do mapa): evolução de esquema (DDIA cap. 4) **e** compatibilidade de faixas de valor e premissas (Ariane 5). A compatibilidade de contrato de API já foi coberta na 2.4; a 9.2 trata do formato do dado (o que se grava, o que vai para a fila, o que fica no banco) e do banco em etapas.
+- 2026-12-04: o Ariane 5 entra na versão precisa do relatório oficial: o estouro na conversão de 64 bits de ponto flutuante para inteiro de 16 bits com sinal; o valor crescia cerca de cinco vezes mais rápido no começo do voo (não "cinco vezes a velocidade"); a exceção desligou a unidade; a reserva, com o mesmo software, já tinha caído; o computador de bordo leu o diagnóstico como dado de voo. A redundância de modo comum é da aula 7.2 e não é repetida aqui.
+- 2026-12-04: a 9.3 ensina os dois (decisão #38): dívida intencional registrada (a nossa) × apodrecimento diagnosticado pelos quatro sintomas (a dele). Flag ensinado: reuso primeiro por módulo ou biblioteca, serviço só por necessidade de execução; as saídas dele ganham os nomes das técnicas (caracterização, costuras, estrangulamento). Os quatro sintomas são creditados a Robert Martin (2000).
+- 2026-12-04: a 9.4 mantém o nosso: monólito modular primeiro (decisão §2.6). Flags ensinados: microsserviço se define por publicação e manutenção independentes, não pela contagem; o Prime Video foi um componente com granularidade errada (decisão #14); o mesmo programa escala por papel. A exceção do especialista ("sistema que já nasce grande") vira regra: carga grande medida no dia 1 + domínio conhecido + time que já opera sistemas distribuídos, as três juntas (soma com o contraponto de Tilkov). Particionar não exige quebrar em microsserviços antes (decisão #15 da seção (d) do estudo).
+- 2026-12-04: o "Da prática" da 9.4 soma ao dele o portão automático de importações ("pasta não impede importação").
+- 2026-12-04: a 9.4 fecha o Nível 2 e aponta para a prova do nível, como diz a `GRADE.md`. O exercício dela carrega a capacidade do projeto-espinha deste módulo (G14).
+- 2026-12-04: pré-requisito "deploy sem parar o sistema" referido como 7.7, pela renumeração G4 (idempotência entra como 7.5 e o resto do módulo 7 desce uma posição).
+- 2026-12-04: **S5**: "expandir e contrair" é da 7.7 (deploy sem parar o sistema); a 9.2 o retoma para formatos de dados, e o glossário da 9.2 aponta para a 7.7.
+- 2026-12-04: **O7, variante "Monólito modular"** (aplicada por recomendação (dono avalia)): o Servidor (API) com compartimentos e uma linha de cerca vira variante registrada na linha de design v1.5, com estreia na 9.4.
+
+## Peças novas propostas
+
+Nenhuma. O módulo usa **Servidor (API)** (o monólito com compartimentos, os serviços
+separados, a camada de estrangulamento), **Banco de dados** (inteiro ou dividido em esquemas
+coloridos por módulo), **Fila** e **Cliente**.
+
+Elementos de cena que **não** são peças: o quadro de luz (9.1), os foguetes genéricos sem
+marca e as dezesseis caixinhas de bit (9.2, P6), as ferramentas de pagar dívida (9.3), o mapa
+com dois caminhos e o portão de importações (9.4). O "compartimento de módulo" dentro do
+Servidor (API) agora é a variante **Monólito modular** do Servidor (API), registrada na
+linha de design v1.5 (compartimentos com uma linha de cerca; estreia na 9.4).
+
+## Aplicações de referência
+
+| Aula | Aplicação | Tipo | Como a aula usa |
+|---|---|---|---|
+| 9.1 | sistema interno de comissões que ninguém quer tocar | sim | os três pilares e os quatro sintomas com casos de desconto, frete e impostos |
+| 9.2 | app antigo no celular × API nova · Ariane 5 (1996) | real | versões que convivem; o componente reaproveitado que recebeu uma faixa de entrada nova |
+| 9.3 | sistema central de um banco × app novo | real | o legado que fatura; estrangulamento por uma API na frente do sistema central |
+| 9.4 | Shopify · Netflix · Prime Video | real | monólito modular em escala; microsserviços com centenas de times; granularidade errada num componente |
+
+Nenhuma marca, logo ou tela real é desenhada: os apps e o foguete aparecem só na narração, e a TELA usa formas genéricas.
+
+## Fontes do Renato
+
+Vídeos usados no módulo (crédito só nas fichas, nunca narrado nem citado):
+`S2mMFopw_ww` (9.1, 9.3, 9.4) · `s8g32ePcPps` (9.1) · `fybymNqbzLg` (9.2, 9.3) · `TREjh6d5fLg` (9.3) · `JXeJUfBCg4U` (9.4) · `8xFBQc1A4B8` (9.4) · `xJllDyCIyws` (9.4).
+O mapa também aponta `sspJOwT9_Mo` (PRAZO) e `oDXDYjksMds` (COLAPSO) para a 9.3; não foram usados nesta versão, porque a aula ficou no ponto sem eles.

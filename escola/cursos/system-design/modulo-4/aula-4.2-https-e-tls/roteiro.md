@@ -5,13 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 4 · Segurança básica (todo sistema precisa) |
-| Duração-alvo | ~3,6 min de narração (≈ 627 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~4,0 min de narração (≈ 703 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno explica o que a criptografia em trânsito protege (sigilo, integridade e a identidade do servidor) e o que ela não protege (o dado antes e depois do caminho, os metadados e a honestidade do site). |
 | Pré-requisito | Aula 1.5 (IP, DNS, TCP) e aula 1.6 (HTTP) · Aula 4.1 |
-| Fontes (internas, não narradas) | S3 L03 48:30–51:00 · S3 insight I1-34 · RFC 9110 (HTTP semântica, esquema https) · RFC 8446 (TLS 1.3: handshake de uma ida e volta, propriedades de segurança) · RFC 6797 (HSTS) · MDN "Transport Layer Security" e "Strict-Transport-Security" |
+| Fontes (internas, não narradas) | S3 L03 48:30–51:00 · S3 insight I1-34 · RFC 9110 (HTTP semântica, esquema https) · RFC 8446 (TLS 1.3: handshake de uma ida e volta, propriedades de segurança) · RFC 6797 (HSTS) · MDN "Transport Layer Security" e "Strict-Transport-Security" · fecho da seção 7: exemplo genérico nosso (notebook ou servidor com disco cifrado, desligado × ligado e desbloqueado; volta na 14.4) |
 | Aplicação de referência | app de banco no Wi-Fi público, real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
-| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Status do roteiro | v1, rascunho para o primeiro aluno testar |
+| Mudanças | v1 (2026-12-04): novo fecho de 30 s "e o dado parado?": a cifra do dado guardado só protege enquanto a chave não está carregada na memória (servidor desligado × rodando) · exemplo trocado por um genérico (decisão do dono), 2026-12-04: o fecho usa um notebook ou servidor genérico com disco cifrado |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -80,7 +81,15 @@ E um ponto de arquitetura: pergunte **onde o TLS termina**. Em muitos sistemas, 
 Na nossa opinião, a regra mais segura é cifrar também por dentro, porque a rede interna não é tão confiável quanto parece.
 Para sites, há um cabeçalho chamado **HSTS** que avisa ao navegador: "aqui, só HTTPS, sempre". Assim ninguém consegue rebaixar a conexão para o HTTP puro.
 
-### 7. Fechamento (≈ 15 s)
+### 7. E o dado parado? (≈ 30 s)
+
+**TELA:** dois tiles lado a lado, mesmo desenho, só um detalhe muda. À esquerda, "desligado": a peça **Banco de dados** com um cadeado fechado e a chave **fora**, num cofre ao lado. À direita, "rodando": o mesmo Banco de dados, e a chave **dentro** de um retângulo "memória", com o cadeado aberto. Abaixo, uma seta aponta para "módulo 14".
+
+**NARRAÇÃO:**
+Uma última fronteira. Cifrar o dado **guardado** também tem limite. Pense num notebook ou num servidor com o disco inteiro cifrado. Desligado, ele está protegido: quem rouba o disco só vê dados embaralhados.
+Mas, depois que ele é ligado e desbloqueado, a chave fica carregada na memória. Quem consegue entrar na máquina ligada lê os dados, como o próprio sistema lê. A cifra protege o disco roubado, não a máquina rodando. Isso volta no módulo catorze.
+
+### 8. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -133,3 +142,4 @@ Bônus, com a sua IA: peça ao Claude Code, ou à IA que você usa, para explica
 | Handshake | a conversa inicial em que cliente e servidor conferem o certificado e combinam a chave da conexão |
 | Onde o TLS termina | o ponto em que a conexão cifrada é aberta; dali em diante o dado precisa de outra proteção |
 | HSTS | cabeçalho que manda o navegador usar só HTTPS naquele site |
+| Criptografia do dado guardado (*em repouso*) | cifrar o dado no disco; protege o disco levado embora, não o sistema que está rodando com a chave carregada |

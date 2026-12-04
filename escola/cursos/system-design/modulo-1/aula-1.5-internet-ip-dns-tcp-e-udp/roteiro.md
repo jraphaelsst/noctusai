@@ -5,13 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 1 · Como o computador e a rede funcionam |
-| Duração-alvo | ~4,0 min de narração (≈ 708 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~4,6 min de narração (≈ 806 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno explica o que acontece entre digitar um endereço e a página chegar: DNS, endereço IP, porta, conexão TCP (e quando UDP), criptografia e o pedido HTTP. |
 | Pré-requisito | Aula 1.4 |
-| Fontes (internas, não narradas) | S3 L03 (fase 1, tópico 11: internet, DNS, URL, portas, TCP/UDP) · S3 insights I1-30, I1-31, I1-33, I1-45 · RFC 791 (IP), RFC 9293 (TCP), RFC 768 (UDP), RFC 1034/1035 (DNS), RFC 9000 (QUIC), RFC 9114 (HTTP/3), RFC 8446 (TLS 1.3) · MDN, "How the web works". Endereços IP de exemplo tirados das faixas reservadas para documentação (RFC 5737). |
+| Fontes (internas, não narradas) | S3 L03 (fase 1, tópico 11: internet, DNS, URL, portas, TCP/UDP) · S3 insights I1-30, I1-31, I1-33, I1-45 · RFC 791 (IP), RFC 9293 (TCP), RFC 768 (UDP), RFC 1034/1035 (DNS), RFC 9000 (QUIC), RFC 9114 (HTTP/3), RFC 8446 (TLS 1.3) · MDN, "How the web works". Endereços IP de exemplo tirados das faixas reservadas para documentação (RFC 5737). · Renato Augusto, YouTube `hhy6EDDjy-o` [13:30–16:01] (camadas 4 e 7 aplicadas ao balanceador) · versão precisa: o TLS fica acima do TCP (não na camada 4, como o vídeo agrupa); o ganho do L4 é não abrir o conteúdo, e o L7 precisa terminar o TLS para ler o HTTP · documentação do nginx e do HAProxy (modos TCP e HTTP) |
 | Aplicação de referência | abrir youtube.com · uma chamada de vídeo (UDP), reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
-| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Status do roteiro | v1, rascunho para o primeiro aluno testar |
+| Mudanças | v1 (2026-12-04): "Da prática" ganha o gancho do balanceador de camada 4 × camada 7, com o TLS no lugar certo (acima do TCP) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -68,13 +69,15 @@ Um detalhe atual: o YouTube e muitos sites grandes já usam o **HTTP três**, a 
 O TCP garante entrega e ordem, e cobra por isso: o aperto de mão antes de começar e a espera quando um pacote se perde, porque tudo o que vem depois aguarda o reenvio.
 O UDP não espera, e por isso não garante nada. Qualquer garantia, a aplicação precisa construir por conta própria.
 
-### 6. Da prática (≈ 25 s)
+### 6. Da prática (≈ 50 s)
 
-**TELA:** uma lista de verificação com o título "digitei e apertei Enter": endereço → DNS → IP → porta → TCP → TLS → HTTP → resposta. Cada item ganha um ✓; depois, um item fica vermelho e a pergunta "onde parou?" aparece.
+**TELA:** uma lista de verificação com o título "digitei e apertei Enter": endereço → DNS → IP → porta → TCP → TLS → HTTP → resposta. Cada item ganha um ✓; depois, um item fica vermelho e a pergunta "onde parou?" aparece. Em seguida, um bolo de camadas, de baixo para cima: "IP" · "TCP / UDP" · "TLS" · "HTTP". Só duas fatias acendem: "TCP / UDP" com a etiqueta "camada 4: vê endereço e porta" e "HTTP" com a etiqueta "camada 7: lê o pedido". A peça **Balanceador** aparece ao lado, primeiro encostada na fatia 4, depois na fatia 7, abrindo o cadeado do TLS para chegar ao HTTP.
 
 **NARRAÇÃO:**
 Um conselho de quem trabalha com isso: saiba explicar, passo a passo, o que acontece depois do Enter. É uma pergunta clássica de entrevista, e com razão: ela mostra se as peças da base se encaixam na sua cabeça.
 E quando um site "não abre", essa lista vira diagnóstico. O nome foi resolvido? A conexão abriu? O servidor respondeu? Cada etapa falha de um jeito diferente, e saber qual falhou já é metade da solução.
+As camadas também explicam uma peça que você vai encontrar no módulo seis: o **balanceador**, que reparte os pedidos entre vários servidores. Um balanceador de **camada quatro** olha só endereço e porta e repassa a conexão inteira, sem abrir o conteúdo. É simples e rápido. Um de **camada sete** lê o pedido HTTP e pode decidir pelo caminho: o que é vídeo vai para um lado, o que é login vai para outro.
+Repare onde o TLS fica: acima do TCP, abaixo do HTTP. Para ler o pedido, o balanceador de camada sete precisa decifrar a conexão primeiro.
 
 ### 7. Fechamento (≈ 15 s)
 
@@ -131,3 +134,5 @@ Faça o caminho do Enter no terminal.
 | Porta | o número que identifica qual serviço da máquina recebe a conexão (443 para HTTPS) |
 | TLS | a camada de criptografia por cima da conexão (módulo 4) |
 | QUIC e HTTP/3 | transporte confiável construído sobre UDP, e a versão do HTTP que roda nele |
+| Balanceador | peça que reparte os pedidos entre vários servidores (módulo 6) |
+| Camada 4 × camada 7 | balanceador que vê só endereço e porta × balanceador que lê o pedido HTTP |

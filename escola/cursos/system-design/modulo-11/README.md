@@ -1,0 +1,90 @@
+# Módulo 11 — Dados distribuídos I: replicação e particionamento
+
+## Ficha técnica do módulo (documentação interna, não exibida ao aluno)
+
+| Campo | Valor |
+|---|---|
+| Nível | 3 · Arquiteto |
+| Objetivo do módulo | Ao final, o aluno sabe quando uma máquina de banco deixa de bastar e sobe a escada antes de distribuir; explica réplicas e o dado atrasado que elas trazem, separando leitura de decisão de leitura de exibição; escolhe entre replicação síncrona e assíncrona por dado; reconhece multi-líder e sem líder, com a conta do quórum e o que ela não garante; escolhe a chave de partição (faixa × hash) e prevê e alivia pontos quentes, rebalanceando sem mover quase tudo. |
+| Pré-requisito | Módulo 3 (3.2 chaves, 3.3 transações, 3.4 índices, 3.5 N+1) · Módulo 6 (6.4 escalar na vertical primeiro, 6.6 cache) · Módulo 7 (7.2 redundância e failover) |
+| Aulas | 6 (numeração sem mudança: as mudanças G1–G4 e G6–G15 da GRADE não tocam este módulo) |
+| Duração total de narração | ≈ 25,0 min de roteiro (soma das fichas, ≈ 4.378 palavras a ~175 palavras/min), mais as pausas de interação |
+| Aplicações de referência | Instagram (de um banco para vários; perfil e réplicas) · banco × contador de curtidas · editor de documentos sem rede e mensagens do Discord · SaaS multi-tenant (sim) · celebridade (usuário-estrela genérico) e Black Friday — ver `../APLICACOES-DE-REFERENCIA.md` |
+| Fontes principais | DDIA cap. 5 (replicação) e cap. 6 (particionamento) · vídeos do Renato Augusto (lista abaixo) · S3 insights I2-48, I2-51, I2-52, I2-54, I2-55 · blogs públicos de engenharia do Instagram (2012) e do Discord · documentação oficial do PostgreSQL, MySQL, Cassandra, DynamoDB, Cosmos DB, MongoDB, Elasticsearch e Citus · Karger et al. (1997) |
+| Fontes do Renato | `xJllDyCIyws` (sharding) · `bhw4-Kq_RPs` (escolher um banco, CAP, quórum) · `8Z8JAtEEan0` (CQRS: réplica de leitura não é CQRS) · `9g7twJrXqoY` (do zero a um milhão: réplicas) · `GwK9hxNS7l4` (placar ao vivo: chave de partição no log) · `m_anIoKW7Jg` (encurtador de URL: chave de partição num banco wide-column) |
+| Fio condutor | o quadro "arquitetura atual" do banco crescendo um degrau por vez: um banco só (11.1) → primária com réplicas tracejadas (11.2–11.3) → outros modelos de réplica (11.4) → o banco partido em P0, P1, P2 (11.5) → a partição quente e o anel (11.6) |
+| Fios que atravessam o curso | escada de escalar (11.1 retoma a 6.4 e termina no sharding); decidir com números (11.1, 11.3, 11.6); "nunca confira saldo numa réplica nem num cache" (11.2, 11.3, 11.4) antecipa o módulo 12; o log particionado da 11.5 prepara o módulo 13 e o placar da 15.4a |
+| Projeto-espinha | a 11.6 fecha o módulo: o projeto do aluno ganha a capacidade "ler no lugar certo e saber como se dividiria" (leituras de decisão × exibição, replicação por dado, chave de partição, ponto quente previsto) |
+| Próximo módulo | 12 · Dados distribuídos II: consistência, transações e consenso |
+| Status | roteiros v0 das 6 aulas prontos (2026-12-04); aguardando o primeiro aluno |
+
+## Aulas
+
+| Aula | Título | Objetivo (resumo) | Narração | Status do roteiro | Produção |
+|---|---|---|---|---|---|
+| [11.1](aula-11.1-por-que-distribuir/roteiro.md) | Por que distribuir: quando uma máquina não basta | a escada antes de distribuir; os três sinais (escrita, tamanho, disponibilidade e distância) | ~4,6 min | v0 | não produzida |
+| [11.2](aula-11.2-replicas-de-leitura-e-atraso/roteiro.md) | Réplicas de leitura e atraso de replicação | primária e réplicas; atraso; leitura de decisão × exibição; ler as próprias escritas | ~4,1 min | v0 | não produzida |
+| [11.3](aula-11.3-replicacao-sincrona-vs-assincrona/roteiro.md) | Replicação síncrona vs assíncrona | durabilidade × latência; síncrona para uma ou um quórum, assíncrona para o resto | ~3,7 min | v0 | não produzida |
+| [11.4](aula-11.4-multi-lider-e-quorum/roteiro.md) | Multi-líder e sem líder (quórum) | conflitos; R + W > RF; régua ONE / QUORUM / ALL; o que o quórum não garante | ~4,0 min | v0 | não produzida |
+| [11.5](aula-11.5-particionamento-sharding/roteiro.md) | Particionamento (sharding) | chave de partição; faixa × hash (`% N`); consultas entre partições | ~4,6 min | v0 | não produzida |
+| [11.6](aula-11.6-hot-spots-e-rebalanceamento/roteiro.md) | Hot spots e rebalanceamento | de onde vem o ponto quente; três alívios; `% N` × anel × partições fixas | ~4,1 min | v0 | não produzida |
+
+## Termos que o módulo introduz
+
+escala vertical · escala horizontal · replicação · réplica de leitura · particionamento
+(*sharding*) · shard lógico · ponto único de falha · primária (líder) · réplica
+(seguidora) · log de mudanças · atraso de replicação · consistência eventual · leitura de
+decisão · leitura de exibição · ler as próprias escritas · leituras monotônicas ·
+replicação síncrona · replicação assíncrona · semissíncrona · durabilidade · failover ·
+zona · multi-líder · conflito de escrita · o último vence · sem líder · fator de
+replicação · quórum · nível de consistência (ONE / QUORUM / ALL) · linearizabilidade
+(nomeada; aprofundada no módulo 12) · partição · chave de partição · cardinalidade ·
+partição por faixa · partição por hash · módulo (`%`) · roteador · consulta entre
+partições · multi-tenant · ponto quente (*hot spot*) · distribuição desigual (*skew*) ·
+chave quente · sufixo aleatório · partição dedicada · rebalanceamento · hashing
+consistente · partição lógica. A definição de cada um está no glossário da aula que o
+apresenta.
+
+## Decisões do módulo
+
+- 2026-12-04: numeração do módulo 11 sem mudança. Nenhuma das mudanças G1–G4 e G6–G15 da GRADE (mapa v2, §3) mexe nas aulas 11.1–11.6.
+- 2026-12-04: 11.1 adota a escada do Renato (vertical → índices e consultas → cache → réplicas → partição) como esqueleto (decisão 30 do mapa) e completa com os três sinais do DDIA, porque a fonte não dá números. Exemplo real: os shards lógicos do Instagram, contados no blog público deles.
+- 2026-12-04: 11.2 ensina a regra que falta na fonte (mapa, "saldo em réplica": alternativa como regra): **leitura de decisão vai à primária, dentro da transação; leitura de exibição pode ir à réplica. Nunca confira saldo numa réplica nem num cache.** A regra volta na 11.3 e na 11.4.
+- 2026-12-04: 11.2 usa "primária e réplica" e cita "mestre e escravo" só como nomes antigos que o aluno vai encontrar. Atraso normal: milissegundos a poucos segundos; minutos é sinal de problema.
+- 2026-12-04: 11.3 mostra o espantalho "síncrona para todas as réplicas" e ensina a configuração usual: síncrona para uma réplica ou qualquer uma de um grupo (quórum), assíncrona para o resto; escolha por dado e, quando o banco deixa, por transação.
+- 2026-12-04: 11.4 usa RF = 3 e QUORUM = 2 (a fonte usa RF = 10). Diz em voz alta que R + W > RF não dá linearizabilidade; o nome aparece só no glossário e a garantia forte fica para o módulo 12. Multi-líder vem do DDIA (a fonte não cobre).
+- 2026-12-04: 11.5 fica **neutra entre faixa e hash** (decisão 21 do mapa: manter o nosso). O Renato trata hash como padrão e faixa como rara; a aula registra a divergência no "Da prática" e ensina a regra: escolha pela consulta que mais importa. Partição por tempo é o caso comum de faixa; tenant é a chave natural em SaaS, sem precisar quebrar em microsserviços antes (mapa, divergência 15).
+- 2026-12-04: 11.5 mostra o hash com o ponto de dado que sempre cai na mesma partição (padrão P8); a 11.6 repete o P8 no anel de hashing consistente, com o ponto que continua no mesmo servidor quando um servidor novo entra.
+- 2026-12-04: 11.6 ensina os dois alívios da chave quente (mapa, "chave quente": os dois): a partição dedicada do Renato **e** o sufixo aleatório do DDIA, mais a regra "leitura quente → cache e réplicas". A celebridade é um tile genérico de usuário-estrela, nunca uma pessoa real.
+- 2026-12-04: 11.6 corrige "consistent hashing é como todo NoSQL faz": anel nos bancos estilo Dynamo; faixas que se dividem sozinhas ou número fixo de partições em outros.
+- 2026-12-04: a conta `% 3 → % 5` da 11.6 foi refeita: só 3 de cada 15 chaves ficam no lugar (80% se movem).
+
+## Peças novas propostas
+
+Nenhuma. O módulo usa só peças registradas e as variantes da linha de design v1.4:
+
+| Peça ou variante | Onde aparece |
+|---|---|
+| Banco de dados | todas as aulas; "primária" é um rótulo, não uma peça nova |
+| réplica (Banco com contorno tracejado, cinza "derivado") | 11.1, 11.2, 11.3, 11.4 (líderes e nós), 11.6 |
+| partição (Banco com fatia e rótulo P0, P1…) | 11.1, 11.5, 11.6 |
+| log/tópico (Fila como slots numerados) | 11.5 (o log de eventos particionado) |
+| worker (Servidor com engrenagem) | 11.5 (um consumidor por partição) |
+| Cache · Cliente · Servidor (API) · Balanceador · Rede | 11.1 (quadro "arquitetura atual"), 11.2, 11.5, 11.6 |
+
+Elementos de cena (não são peças recorrentes, não pedem cor): o cronômetro do atraso
+(11.2), as cartas registrada e simples (11.3), o anel de nós e a régua de consistência P18
+(11.4), a máquina `hash(chave) % N` (11.5), o anel de hashing consistente e os quadradinhos
+das partições lógicas (11.1, 11.6), o tile de usuário-estrela (11.6). Se o anel voltar no
+módulo 12 (12.6 usa a régua P18), vale avaliar se ele vira elemento padronizado da linha.
+
+## Aplicações de referência
+
+| Aula | Exemplo prático | Tipo | Como entra |
+|---|---|---|---|
+| 11.1 | Instagram passando de um banco só para vários | real | só o que o blog público de 2012 conta: PostgreSQL, milhares de shards lógicos em poucas máquinas |
+| 11.2 | "postei e não apareceu no meu perfil" | real | só comportamento observável; a correção "ler as próprias escritas" é apresentada como técnica comum, não como o desenho interno do app |
+| 11.3 | transferência num banco (síncrona) × curtida (assíncrona) | real | comportamento e configurações públicas dos bancos |
+| 11.4 | editor de documentos sem rede (estilo Google Docs offline) · mensagens do Discord num banco wide-column | real | multi-líder como modelo mental do editor; Discord só pelo que o blog público conta |
+| 11.5 | mensagens do Discord particionadas por canal + janela de tempo · SaaS multi-tenant (empresa como chave) | real · sim | a chave do Discord vem do blog público de 2017 |
+| 11.6 | post de celebridade (usuário-estrela genérico) · produto da Black Friday | real | sem pessoa real nem logo; Black Friday como calor de leitura (cache e réplicas) |

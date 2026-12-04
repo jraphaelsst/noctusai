@@ -1,0 +1,137 @@
+# Aula 12.8 — Saga: compensar, pivô e reexecutar
+
+## Ficha técnica (documentação interna, não exibida ao aluno)
+
+| Campo | Valor |
+|---|---|
+| Módulo | 12 · Dados distribuídos II: consistência, transações e consenso |
+| Duração-alvo | ~4,0 min de narração (≈ 702 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno coordena uma operação que atravessa serviços com passos compensáveis, um pivô e passos reexecutáveis, e escolhe entre a saga dentro da requisição e o orquestrador durável pela regra: quem sobrevive a uma requisição grava o cursor e tem passos idempotentes. |
+| Pré-requisito | Aula 12.6 (o tudo ou nada acaba entre bancos) · Aula 12.7 (outbox) · Aula 7.4 (retry) · Aula 7.5 (idempotência) |
+| Fontes (internas, não narradas) | Renato Augusto, YouTube `wfcEM5GNOaE` [04:01–07:31] (o checkout dividido; a ação compensatória), [05:30–06:31] (cancelar × "pagamento pendente"), [12:30–15:30] (compensável, pivô, reexecutável no checkout), [16:00–17:00] (o orquestrador grava onde parou), [17:30–27:30] (coreografia; orquestração × coreografia) · Renato Augusto, YouTube `xJllDyCIyws` [34:30–37:02] (a transferência entre dois bancos) · Garcia-Molina e Salem, *Sagas*, 1987 · DDIA cap. 7 e 9 (2PC e os seus custos: participantes em dúvida seguram travas enquanto o coordenador está fora) · Portal da NF-e, SEFAZ (a NF-e de mercadoria é autorizada pela SEFAZ do estado; a NFS-e, da prefeitura, é só para serviços) · Richardson, *Microservices Patterns*, cap. 4 (tipos de transação na saga; contramedidas para a falta de isolamento) |
+| Precisão ensinada (⚠) | compensar não é desfazer: é uma operação nova e visível (estorno, devolução), e ela também precisa ser idempotente; a saga não tem o "I": outros enxergam o estado do meio, e a contramedida é um estado "pendente" explícito; orquestração × coreografia e síncrono × assíncrono são **dois eixos** diferentes; a transação distribuída existe (2PC) e é a alternativa rejeitada, por travar e acoplar; o orquestrador não é ponto único de falha inerente: motores duráveis gravam o estado e retomam |
+| Decisão "os dois + regra" | **saga dentro da requisição** (o handler orquestra e grava o estado de cada passo no banco) × **orquestrador durável** (motor que grava o cursor e retoma depois de uma queda). Regra: se a saga pode durar mais que uma requisição (espera um Pix, tenta por horas, precisa sobreviver a uma queda), use o orquestrador durável; se ela cabe numa requisição, orquestre no código, mas grave o estado de cada passo. Nos dois casos, passos e compensações idempotentes |
+| Aplicação de referência | checkout de e-commerce: pedido → estoque → pagamento (pivô) → nota fiscal → aviso (real; desenho genérico); a viagem voo + hotel + carro fica como visual opcional — ver `../../APLICACOES-DE-REFERENCIA.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 |
+| Produção (vídeo) | não produzida |
+
+---
+
+
+## Roteiro
+
+> Formato: **NARRAÇÃO** é o texto que vai para a voz. **TELA** é o que a animação mostra.
+
+### 1. Abertura: o checkout que quebrou no meio (≈ 40 s)
+
+**TELA:** cinco peças **Servidor (API)** em linha, cada uma com a sua peça **Banco de dados** embaixo: "pedido", "estoque", "pagamento", "nota fiscal", "aviso". O ponto de dado anda: pedido ✓, estoque ✓ ("console reservado"), pagamento ✗ (padrão P14, rótulo "cartão recusado"). Os dois ✓ anteriores ficam acesos, sem moldura comum.
+
+**NARRAÇÃO:**
+Na aula seis, o checkout foi dividido em serviços, cada um com o próprio banco. Agora veja o que acontece.
+O pedido foi criado. O estoque reservou o último console. O pagamento foi **recusado**.
+Num banco só, a transação desfaria tudo. Aqui, o pedido e o estoque já confirmaram, cada um no seu banco. Não existe "desfazer" que atravesse os dois.
+O padrão para isso é a **saga**: uma sequência de transações locais, em que cada passo que pode precisar voltar atrás tem uma **compensação**.
+
+### 2. Compensar não é desfazer (≈ 1 min)
+
+**TELA:** a seta de volta, tracejada, sai do pagamento ✗ e passa por "estoque: devolver 1" e "pedido: pagamento pendente". Ao lado, um segundo cliente olha o mesmo console e vê "esgotado" durante a janela, com uma etiqueta "ele viu o estado do meio". Um cartão: "estoque: disponível → **reservado** → vendido".
+
+**NARRAÇÃO:**
+Compensar **não é apagar**. É uma operação nova, que fica registrada: devolver o item ao estoque, estornar uma cobrança, cancelar uma reserva.
+E, enquanto a saga anda, o resto do mundo enxerga o meio do caminho. Durante aquele minuto, outro cliente viu o console como esgotado. A saga **não tem o "I" do ACID**.
+A defesa é tornar o meio do caminho explícito. O estoque não vai direto para "vendido": vai para "**reservado**". O pedido fica "**aguardando pagamento**". Assim, quem olha sabe que aquilo ainda pode mudar.
+E dá para compensar melhor: em vez de cancelar o pedido porque o cartão foi recusado, deixe-o pendente e ofereça "tentar outro cartão".
+
+### 3. O pivô: o ponto sem volta (≈ 1 min 15 s)
+
+**TELA:** linha com o ponto de não retorno (padrão P11): cinco tiles T1 a T5. T1 "pedido" e T2 "estoque" com a etiqueta "compensável" e uma seta tracejada de desfazer à esquerda. T3 "pagamento" aceso no meio com a etiqueta "pivô". T4 "nota fiscal" e T5 "aviso" com a etiqueta "reexecutável" e um laço de retry à direita, terminando numa caixa "fila manual". O sistema de nota fiscal cai: o laço gira, a nota sai na terceira tentativa.
+
+**NARRAÇÃO:**
+Agora a ideia que separa quem conhece saga de quem só ouviu falar: nem todo passo pode voltar atrás.
+Os passos **antes do pivô** são **compensáveis**: pedido e estoque. Se algo der errado, compense e encerre.
+O **pivô** é o ponto sem volta. No checkout, é o **pagamento aprovado**. Passou dele, a venda vai acontecer.
+Os passos **depois do pivô** são **reexecutáveis**: emitir a nota fiscal, avisar o cliente. Imagine que o sistema da SEFAZ, que autoriza a nota fiscal eletrônica, caiu. Você vai cancelar uma venda paga por causa disso? Não. Você **tenta de novo**, com espera crescente. Se mesmo assim não der, o passo vai para uma **fila manual**, e uma pessoa resolve.
+Daí sai uma regra de desenho: tudo o que pode falhar por motivo de negócio, como falta de estoque ou cartão recusado, vem **antes** do pivô. Depois dele, só passos que, cedo ou tarde, dão certo.
+
+### 4. Quem coordena e onde mora o estado (≈ 1 min 20 s)
+
+**TELA:** primeiro, dois eixos cruzados: horizontal "quem guarda o fluxo: um orquestrador × cada serviço reage a eventos (coreografia)"; vertical "síncrono × assíncrono". Depois, uma escada de três degraus (padrão P19): "1. uma transação (sistema único)" · "2. saga dentro da requisição, estado gravado a cada passo" · "3. orquestrador durável, grava o cursor e retoma". O orquestrador do degrau 3 é uma peça **Servidor** com engrenagem e a sua própria peça Banco de dados; ele cai depois do pagamento, volta, lê "parei em T3 ✓" e segue para T4.
+
+**NARRAÇÃO:**
+Quem conduz a saga? Existem duas formas. Na **orquestração**, um coordenador diz a cada serviço o que fazer. Na **coreografia**, não há coordenador: cada serviço reage ao evento do anterior.
+Cuidado com um erro comum: orquestração não quer dizer síncrona. O orquestrador também pode mandar comandos por fila. São dois eixos diferentes: **quem guarda o fluxo**, e **se a conversa espera resposta ou não**.
+E onde mora o estado da saga? Aqui ensinamos os dois caminhos, com uma regra.
+Se a saga **cabe numa requisição**, o próprio código pode orquestrar. Mas grave no banco o estado de cada passo, para que uma queda deixe um "pendente" visível, que uma rotina resolve depois.
+Se a saga **pode durar mais que uma requisição**, porque espera a confirmação de um Pix, tenta por horas ou precisa sobreviver a uma queda, use um **orquestrador durável**: ele grava onde parou e, quando volta, continua dali.
+Nos dois casos, um passo pode rodar **duas vezes**: o processo chamou o pagamento e caiu antes de anotar. Por isso **cada passo e cada compensação são idempotentes**.
+
+### 5. O que você abre mão (≈ 25 s)
+
+**TELA:** a balança. Prato "saga": "sem travar ninguém, serviços independentes". Prato oposto: "estado do meio visível, compensações para escrever, rastrear o fluxo é difícil". No canto, um cartão riscado: "transação distribuída (2PC): trava e acopla".
+
+**NARRAÇÃO:**
+A troca: a saga não trava ninguém e deixa cada serviço independente. Em troca, o estado do meio fica visível, você escreve cada compensação e acompanhar o fluxo fica mais difícil.
+A alternativa existe, a transação distribuída em duas fases. Ela é rejeitada quase sempre por causa do bloqueio: se o coordenador cai no meio, os participantes ficam em dúvida e seguram as travas até ele voltar.
+
+### 6. Da prática (≈ 40 s)
+
+**TELA:** a linha T1 a T5 volta, menor, com o pivô aceso. Um balão de entrevista: "e se a nota fiscal falhar?". A resposta se monta embaixo: "não cancela: tenta de novo → fila manual".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com e-commerce: em entrevista, quase todo mundo diz "se algo falhar, desfaz tudo". Pouca gente fala do pivô. Mencione os três tipos de passo e diga onde está o seu pivô. É isso que mostra experiência.
+E na vida real: depois que o dinheiro entrou, o problema muda de natureza. Não é mais "como desfazer". É **como garantir que o resto aconteça**, nem que seja com uma pessoa terminando o trabalho à mão.
+
+### 7. Fechamento (≈ 15 s)
+
+**TELA:** a frase-resumo aparece sozinha.
+
+**NARRAÇÃO:**
+Resumindo: compense antes do pivô, reexecute depois dele, grave o estado de cada passo e faça todos idempotentes.
+Na próxima aula: como várias máquinas concordam sobre um valor. O consenso, com o Raft.
+
+---
+
+## Teste da aula (opcional, para se autoavaliar)
+
+> No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
+
+1. No checkout pedido → estoque → pagamento → nota fiscal → aviso, qual é o pivô, quais passos são compensáveis e quais são reexecutáveis?
+2. A emissão da nota fiscal falhou depois de o pagamento ser aprovado. O que a saga faz?
+3. Por que cada passo e cada compensação precisam ser idempotentes, mesmo com um orquestrador que grava onde parou?
+
+<details><summary>Respostas</summary>
+
+1. Pivô: o pagamento aprovado. Compensáveis: pedido e estoque (antes do pivô). Reexecutáveis: nota fiscal e aviso (depois do pivô).
+2. Não cancela a venda. Tenta de novo, com espera crescente; se mesmo assim não der, manda o passo para uma fila manual.
+3. Porque o processo pode executar um passo e cair antes de anotar que executou. Ao voltar, ele repete o passo; se o passo não for idempotente, cobra ou devolve duas vezes.
+</details>
+
+---
+
+## Exercício (≈ 20 min, fora do vídeo)
+
+1. Desenhe o checkout do projeto-espinha (ou da loja do aluno) como uma linha de passos. Marque **compensável**, **pivô** e **reexecutável**. Para cada compensável, escreva a compensação (uma operação nova, não "apagar").
+2. Escreva os estados intermediários que o mundo vai enxergar: "aguardando pagamento", "reservado". Onde hoje o seu sistema vai direto ao estado final?
+3. Aplique a regra: a sua saga cabe numa requisição ou pode durar mais? Escreva, em duas linhas, onde o estado dela vai morar.
+4. Com a sua IA: peça ao Claude Code, ou à IA que você usa, para implementar a saga. Antes de aceitar, confira: o pagamento é o pivô? Existe passo que pode falhar por regra de negócio **depois** dele? Cada passo é idempotente?
+
+## Frase-resumo
+
+> **Compense antes do pivô, reexecute depois dele. Grave o estado de cada passo e faça todos idempotentes.**
+
+## Glossário da aula
+
+| Termo | Em uma linha |
+|---|---|
+| Saga | sequência de transações locais em que cada passo compensável tem uma operação de compensação |
+| Compensação | operação nova que anula o efeito de um passo (devolver ao estoque, estornar); não apaga o passado |
+| Passo compensável | passo antes do pivô, que pode ser compensado se algo der errado |
+| Pivô | o ponto sem volta da saga; no checkout, o pagamento aprovado |
+| Passo reexecutável | passo depois do pivô, que é tentado de novo até dar certo ou ir para a fila manual |
+| Estado pendente | estado intermediário explícito ("reservado", "aguardando pagamento") que avisa que algo ainda pode mudar |
+| Orquestração | um coordenador diz a cada serviço o que fazer |
+| Coreografia | não há coordenador; cada serviço reage ao evento do anterior |
+| Orquestrador durável | coordenador que grava onde parou e retoma depois de uma queda |
+| Transação distribuída (2PC) | confirmação em duas fases entre vários bancos; trava todos enquanto espera |

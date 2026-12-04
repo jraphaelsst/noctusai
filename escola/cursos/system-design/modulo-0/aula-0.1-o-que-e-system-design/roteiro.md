@@ -13,6 +13,7 @@
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | **v3 (2026-12-04), kit do curso, linha v1.2:** 4:20, 180,7 ppm (voz 1,10×, pausas aparadas), −16,0 LUFS / −1,8 dBTP, 0 violações de legenda em 79 (legendas sincronizadas por palavra), 0 quadros com legenda sobre o desenho (eram 3.034 na v2). Aguardando o dono. Histórico: v2 5:59 (pausas inseridas, abandonada). Arquivos fora do git: `_private-studies/system-design/producao/aula-0.1/`. |
+| Pendente para a próxima re-produção | passo 6 (adaptação ao Renato), 2026-12-04: a história curta da crise do software, com uma linha do tempo de 4 marcos escritos à mão (Renato Augusto, YouTube `oDXDYjksMds` [01:34–12:54]), entra só quando a aula for re-produzida. Não foi aplicada agora porque a aula já está produzida e nenhuma flag de precisão exige mudar a narração (a aula não cita SOLID; se um dia citar: princípios reunidos por Robert Martin, sigla de Michael Feathers). Roteiro sem mudança; nada a re-produzir por enquanto |
 
 ---
 

@@ -5,13 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 2 · APIs: o contrato do sistema |
-| Duração-alvo | ~4,0 min de narração (≈ 708 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~4,4 min de narração (≈ 765 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno modela recursos, verbos e status corretos para um caso real (o clone de Twitter): nomeia recursos com substantivos, escolhe o método HTTP pelo efeito (seguro, idempotente) e devolve o código de status que diz ao cliente o que fazer. |
-| Pré-requisito | Aula 2.1 · Aula 1.6 (HTTP em 10 minutos) |
-| Fontes (internas, não narradas) | S3 L03 (coluna 13: REST vs RESTful, métodos, famílias de status, HATEOAS; lacuna G1) · S3 insights I1-39, I1-40, I1-111 · RFC 9110 (HTTP Semantics: métodos seguros e idempotentes, §9.2; códigos de status, §15) · R. Fielding, tese de doutorado (2000), cap. 5 (o estilo REST) |
-| Aplicação de referência | API do clone de Twitter do curso (posts, seguidores), real/clone; primeiro contato com o clone (ver `../../APLICACOES-DE-REFERENCIA.md`) |
+| Pré-requisito | Aula 2.1 · Aula 1.6 (HTTP: ler uma requisição e uma resposta) |
+| Fontes (internas, não narradas) | S3 L03 (coluna 13: REST vs RESTful, métodos, famílias de status, HATEOAS; lacuna G1) · S3 insights I1-39, I1-40, I1-111 · RFC 9110 (HTTP Semantics: métodos seguros e idempotentes, §9.2; códigos de status, §15) · R. Fielding, tese de doutorado (2000), cap. 5 (o estilo REST) · cartões de endpoint dos casos, refeitos com substantivos: Renato Augusto, YouTube `m_anIoKW7Jg` [06:01–07:31] (encurtador: criar e redirecionar, 201) · Renato Augusto, YouTube `3XSijmIZxXU` [12:31–14:00] (ingressos: ver e buscar evento) · Renato Augusto, YouTube `qMPfjCH3qQU` [09:30–11:30] (arquivos: pastas com pai, envio, download, mudanças) |
+| Aplicação de referência | API do clone de Twitter do curso (posts, seguidores), real/clone; primeiro contato com o clone · encurtador, venda de ingressos e serviço de arquivos como cartões de endpoint (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
-| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Status do roteiro | v1, rascunho para o primeiro aluno testar |
+| Mudanças | v1 (2026-12-04): entram três cartões de endpoint dos casos de entrevista (encurtador, ingressos, arquivos), com recursos nomeados por substantivos |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -29,7 +30,7 @@
 Neste curso a gente vai construir um clone do Twitter. O app precisa publicar um post, mostrar um post, apagar, seguir alguém e listar seguidores.
 Cada uma dessas ações vira um pedido para a API. A pergunta é: como dar nome a esses pedidos de um jeito que qualquer pessoa que programa entenda, sem ler um manual de cem páginas?
 
-### 2. Recursos e endereços (≈ 1 min)
+### 2. Recursos e endereços (≈ 1 min 20 s)
 
 **TELA:** a peça **API** no centro. Saem dela três "gavetas" com rótulos: "posts", "usuários", "seguidores". Embaixo de cada gaveta, o endereço aparece letra por letra: `/posts`, `/posts/42`, `/usuarios/7/seguidores`. Um endereço riscado em vermelho: `/criarPost`.
 
@@ -38,6 +39,11 @@ O jeito mais usado na web se chama **REST**. É um estilo de arquitetura descrit
 A ideia central: a API expõe **recursos**, coisas que têm nome. Posts, usuários, seguidores. Cada recurso tem um endereço, a URL.
 O endereço posts, sozinho, é a coleção de todos os posts. Posts barra quarenta e dois é um post específico. Usuários barra sete barra seguidores são os seguidores do usuário sete.
 Repare na regra: o endereço nomeia **coisas**, com substantivos. Não nomeia ações. Um endereço chamado "criar post" é um sinal de que alguém fugiu do estilo.
+
+**TELA:** três cartões de endpoint entram lado a lado, cada um com um título genérico. "Encurtador de links": `POST /links` · `GET /{codigo}`. "Venda de ingressos": `GET /eventos/{id}` · `GET /eventos?busca=show&de=…&ate=…`. "Arquivos na nuvem": `POST /pastas` · `POST /arquivos` · `GET /arquivos/{id}`. Um cartão riscado ao lado: `POST /encurtar`. Nota: "valores de exemplo".
+
+**NARRAÇÃO:**
+O mesmo molde serve para os casos clássicos de entrevista. Um encurtador de links tem dois pedidos: criar um link curto e abrir um link. Uma venda de ingressos: ver um evento e buscar eventos, com a busca como filtro na coleção. Um serviço de arquivos: criar pastas e enviar arquivos. Primeiro os recursos, depois o resto.
 Então, quem diz a ação?
 
 ### 3. Os verbos: o método diz a ação (≈ 1 min 10 s)

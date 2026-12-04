@@ -1,0 +1,69 @@
+# Módulo 16 — Projeto final
+
+## Ficha técnica do módulo (documentação interna, não exibida ao aluno)
+
+| Campo | Valor |
+|---|---|
+| Nível | 3 · Arquiteto (último módulo) |
+| Objetivo do módulo | Ao final, o aluno registra decisões em ADRs com premissa e gatilho de revisão e redesenha o seu projeto-espinha de ponta a ponta com o roteiro da 15.1, justificando cada peça com um número e conferindo os fios do curso. |
+| Pré-requisito | Módulos 0 a 15; em especial 0.4 (trade-off), 0.5 (YAGNI), 9.3 (dívida técnica) e 15.1 (roteiro da entrevista) |
+| Aulas | 2 |
+| Duração total de narração | ≈ 8,1 min de roteiro (soma das fichas: 720 + 703 = 1.423 palavras a ~175 palavras/min), mais as pausas de interação; o exercício da 16.2 é o projeto final (6 a 10 horas fora do vídeo) |
+| Aplicações de referência | o projeto-espinha do aluno; na tela, a agenda de uma rede de clínicas como exemplo trabalhado (simulado) · Ariane 5, voo 501 (real, por fontes públicas) — ver `../APLICACOES-DE-REFERENCIA.md` |
+| Fontes principais | canal do Renato Augusto (ver "Fontes do Renato") · Michael Nygard, "Documenting Architecture Decisions" (2011) · relatório público da comissão de investigação do voo 501 do Ariane 5 (1996) · S3 insights I1-72, I2-03, I2-71, I2-74, I2-76 · mapa de necessidades v2 (G8, G14, regras §6) |
+| Fio condutor | o projeto-espinha que nasceu na 00.1: a 16.1 escreve os ADRs dele; a 16.2 o redesenha inteiro. O exemplo da tela é a mesma agenda de clínicas nas duas aulas (o ADR-007 da 16.1 reaparece na 16.2) |
+| Próximo módulo | Prova do Nível 3 (entrevista de system design simulada, com a rubrica do Módulo 15); fim do curso |
+| Status | roteiros v0 das 2 aulas prontos (2026-12-04); aguardando o primeiro aluno e a revisão do dono |
+
+## Aulas
+
+| Aula | Título | Objetivo (resumo) | Narração | Status do roteiro | Produção |
+|---|---|---|---|---|---|
+| [16.1](aula-16.1-registro-de-decisao-adr/roteiro.md) | Registro de decisão (ADR) | contexto com números, opções, decisão, o que se abre mão, dívida, **premissa** e **gatilho de revisão**; o caso do Ariane 5 | ~4,1 min | v0 | não produzida |
+| [16.2](aula-16.2-projeto-final/roteiro.md) | Projeto final | redesenho do projeto-espinha pelo roteiro da 15.1; desenho ingênuo → problemas → correções; checklist dos fios; "não entrou, e por quê" | ~4,0 min | v0 | não produzida |
+
+## Termos que o módulo introduz
+
+ADR (registro de decisão de arquitetura) · status do ADR (proposta, aceita, substituída) ·
+premissa · gatilho de revisão · dívida técnica registrada · apodrecimento do código ·
+triângulo de ferro · documento de design · "o que o problema testa" · desenho ingênuo ·
+pivô (revisto) · chave de idempotência (revista) · tabela de leitura (revista) · gatilho
+de entrada de uma peça. A definição de cada um está no glossário da aula que o apresenta.
+
+## Decisões do módulo
+
+- 2026-12-04: a numeração segue a `GRADE.md` (16.1 ADR, 16.2 Projeto final); nenhuma mudança G1–G15 mexe neste módulo. G14 muda o objetivo da 16.2: o sistema redesenhado é o **projeto-espinha** do aluno (ou, se ele não fez, um app do catálogo ou o sistema em que trabalha).
+- 2026-12-04: o ADR do curso tem os campos de Nygard (título, status, contexto, decisão, consequências) mais **opções**, **dívida assumida**, **premissa** e **gatilho de revisão**. Os dois últimos vêm da lição do Ariane 5 e ligam o ADR à regra "decidir com números": o gatilho é sempre um número que um painel consegue vigiar.
+- 2026-12-04: **flag de precisão (16.1):** o especialista conta as três variáveis sem proteção do Ariane 5 como decisão "por motivo desconhecido". A versão precisa, do relatório público: houve análise, e a justificativa era que no Ariane 4 aqueles valores ficavam fisicamente limitados ou com margem grande, somada a uma meta de carga do processador; o que faltava era essa justificativa **junto do código**, de modo que ninguém revisou a premissa quando o contexto mudou (trajetória do Ariane 5, com velocidade horizontal bem maior). A aula ensina essa versão porque é ela que justifica o campo "premissa".
+- 2026-12-04: **solução dele × alternativa (16.1, Da prática):** para convencer a liderança, ele recomenda comunicação e persuasão; a aula mantém o conselho e acrescenta, marcado como opinião nossa, que o que sobrevive a uma reunião difícil é o número: ADR com resumo de três linhas (problema, custo de não fazer medido, pedido). Regra: retórica para quem já concorda, número medido para quem não concorda.
+- 2026-12-04: dívida técnica em duas formas (decisão #38 do mapa v2): **registrada** (escolhida, com motivo, dono e gatilho) × **apodrecimento** (não registrada). Reescrever do zero é tratada como a decisão que mais pede ADR (reescrever sem plano troca um problema por outro).
+- 2026-12-04: a 16.2 aplica o objetivo novo da 15.1 (G8): o que o problema testa → perguntas → estimativa do que pode machucar → entidades (metadado × arquivo) → API → um fluxo por requisito → desenho ingênuo, problemas e correções → trade-offs. O banco é escolhido depois do padrão de acesso (decisão #6).
+- 2026-12-04: os **fios do curso** viram o checklist da 16.2: número por peça; "todo padrão assíncrono termina com quem consome é idempotente"; o degrau de cada escada (busca, tempo real, CQRS, escala, saga) e o número que faz subir (a da saga: transação local (3.3) → outbox (12.7) → saga na requisição com estado gravado → orquestrador durável (12.8)); consistência por tipo de dado; o sistema mede o que faz. E uma seção obrigatória **"não entrou, e por quê"**, com o gatilho de cada peça ausente.
+- 2026-12-04: o exemplo trabalhado (agenda de uma rede de clínicas) foi escolhido porque a estimativa mostra **volume pequeno** e o que dói é a **disputa** pelo mesmo horário e as chamadas externas: ensina a regra §6.1 (nomear a escala antes de importar a solução) e a §6.4 (a correção mora no invariante, no banco; fila, busca e tabela de leitura são experiência).
+- 2026-12-04: **O1, a clínica fica no Módulo 16 como contraste de propósito** (aplicada por recomendação (dono avalia)): a 00.1 passou a mostrar a loja do aluno como exemplo de projeto-espinha, e a agenda de clínicas deixou de ser o exemplo do curso. Aqui ela continua, de propósito: o aluno redesenha a loja dele, e a tela mostra **outro** sistema, com outro problema (disputa de horário, volume pequeno), para que o exemplo trabalhado não vire gabarito do exercício.
+- 2026-12-04: posição nossa (mapa v2 §2.6: clones publicados com ADR, números de carga e trade-offs): o aluno publica o **raciocínio** (documento, números, ADRs, o que ficou de fora), não só o repositório; marcada como posição nossa na narração.
+
+## Peças novas propostas
+
+Nenhuma nova. A 16.2 usa as peças registradas (**Cliente**, **Servidor (API)**, **Banco de
+dados**, **Busca**, **Fila**), a peça nova **Balanceador** e a variante **worker** (Servidor
+com engrenagem). Elementos de cena que não são peças: a ficha do ADR (papel claro, tinta;
+os campos "premissa" e "revisar quando" com contorno de acento), o triângulo de ferro, o
+trilho de etapas (P15), a lista de problemas riscados (P16), a linha com o ponto de não
+retorno (P11), a escada de busca (P19), a tabela de leitura tracejada no cinza "derivado"
+e a restrição de unicidade desenhada dentro do cilindro do banco.
+
+## Aplicações de referência
+
+| Aula | Aplicação | Tipo | Como a aula usa |
+|---|---|---|---|
+| 16.1 | Ariane 5, voo 501 (1996) | real | a decisão que tinha motivo, mas não tinha premissa registrada perto do código |
+| 16.1 | ADR-007 da agenda de clínicas: busca de profissionais com a busca de texto do banco | simulado | um ADR completo, com números, opções em escada, dívida, premissa e gatilho |
+| 16.2 | agenda de uma rede de clínicas (2 mil clínicas, 100 mil agendamentos/dia, valores de exemplo) | simulado | o redesenho completo pelo roteiro da 15.1, com seis problemas corrigidos e três peças que ficaram de fora |
+| 16.2 | o projeto-espinha do aluno | real (do aluno) | o exercício: documento de design, desenho em camadas, checklist dos fios, ADRs, apresentação de 10 min |
+
+## Fontes do Renato
+
+Vídeos usados (créditos com timestamp na ficha de cada aula): `fybymNqbzLg` ·
+`sspJOwT9_Mo` · `S2mMFopw_ww` · `mKIltWid_L0` · `EaD3st7Sdus` · `1HdiNu28djk` ·
+`JBivKeZVex0` · `qMPfjCH3qQU` (os dois últimos indiretamente, pelo roteiro da 15.1).

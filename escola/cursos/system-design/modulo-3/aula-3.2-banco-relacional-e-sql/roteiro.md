@@ -5,13 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 3 · Dados: o básico que ninguém pode pular |
-| Duração-alvo | ~4,0 min de narração (≈ 697 palavras a ~175 palavras/min), mais as pausas de interação |
-| Objetivo | Ao final, o aluno sabe quando tabelas e relações são a escolha certa: dados ligados entre si, regras que o banco precisa garantir e perguntas que ainda não se conhecem. |
+| Duração-alvo | ~4,7 min de narração (≈ 827 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno sabe quando tabelas e relações são a escolha certa: dados ligados entre si, regras que o banco precisa garantir e perguntas que ainda não se conhecem; e escolhe o tipo de coluna certo para dinheiro (centavos inteiros ou decimal, nunca ponto flutuante). |
 | Pré-requisito | Aula 3.1 |
-| Fontes (internas, não narradas) | S3 L03 (bancos relacionais: CRUD, relacionamentos e cardinalidade; insights I1-26, I1-28, I1-46, I1-47) · DDIA cap. 2 (modelo relacional, SQL declarativo, joins, relacional vs documento) · conhecimento de livro-texto: chaves primária e estrangeira, normalização, migrações de esquema |
-| Aplicação de referência | pedidos do iFood (cliente, restaurante, itens), real (ver `../../APLICACOES-DE-REFERENCIA.md`). A consulta mostrada é ilustrativa; não afirma nada sobre o banco interno do app. |
+| Fontes (internas, não narradas) | S3 L03 (bancos relacionais: CRUD, relacionamentos e cardinalidade; insights I1-26, I1-28, I1-46, I1-47) · DDIA cap. 2 (modelo relacional, SQL declarativo, joins, relacional vs documento) · conhecimento de livro-texto: chaves primária e estrangeira, normalização, migrações de esquema · IEEE 754 (0,1 sem representação binária exata) · documentação do PostgreSQL (`numeric`; tipos inteiros de 8 bytes; o tipo `money` depende da configuração de localidade e não guarda a moeda) · Renato Augusto, YouTube `vFBUWtrzz48` [00:01–01:31], [05:01–05:30], [08:31–11:30] (float × dinheiro; centavos inteiros; bibliotecas decimais; precisão × velocidade). Versões precisas ensinadas: decimal é inteiro + escala em base 10, não texto; float64 e int64 têm os mesmos 8 bytes (o ganho do float é velocidade de hardware); construir decimal a partir de texto; arredondamento definido; moeda junto; `numeric` ou centavos `bigint`, nunca `money`; dinheiro em JSON como texto ou centavos |
+| Aplicação de referência | pedidos do iFood (cliente, restaurante, itens), real (ver `../../APLICACOES-DE-REFERENCIA.md`). A consulta mostrada é ilustrativa; não afirma nada sobre o banco interno do app. Dinheiro: R$ 10,99 → 1099 centavos, genérico. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
-| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Status do roteiro | v1, rascunho para o primeiro aluno testar |
+| Mudanças | v1 (2026-12-04): "Da prática" trocado pelo tipo da coluna do dinheiro (ponto flutuante × centavos × decimal, com a versão precisa); o conselho do ORM e do SQLite foi para o exercício. |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -69,14 +70,16 @@ O esquema é rígido de propósito. Para acrescentar um campo, você muda a tabe
 Juntar muitas tabelas a cada leitura também tem custo. Se a sua tela sempre lê um bloco inteiro de dados que quase não se liga a nada, um modelo de **documento** pode servir melhor. Esse é o assunto do módulo oito.
 E quando uma máquina só não aguenta mais, espalhar um banco relacional por várias dá mais trabalho do que em alguns outros tipos de banco. Mas, para a grande maioria dos sistemas, esse dia demora muito a chegar.
 
-### 5. Da prática (≈ 40 s)
+### 5. Da prática: o tipo da coluna do dinheiro (≈ 1 min 15 s)
 
-**TELA:** duas tabelas com a seta "1 → N" em destaque. Ao lado, uma linha de código de framework, `pedido.restaurante.nome`, se abre como uma tampa e revela por baixo o SQL que ela gera. Depois, um único arquivo com o rótulo "banco.sqlite" aparece numa pasta, sem nenhum servidor em volta.
+**TELA:** uma conta aparece: "0,1 + 0,2 = 0,30000000000000004", com o último 4 em amarelo. Ao lado, a fração 1/3 virando "0,3333…" sem fim, com o rótulo "assim como 1/3 não cabe em decimal, 0,1 não cabe em binário". Depois, duas saídas lado a lado: "centavos inteiros: R$ 10,99 → 1099"; e "decimal: 1099 com escala 2", com as partes anotadas em cores ("número inteiro" · "casas depois da vírgula"). Embaixo, dois cartões do mesmo tamanho: "ponto flutuante: 8 bytes, rápido" e "inteiro: 8 bytes". Por fim, uma lista de três itens que se marcam um a um: "criar a partir de texto", "regra de arredondamento", "moeda junto do valor"; e um ✗ sobre a etiqueta "tipo money".
 
 **NARRAÇÃO:**
-Um conselho de quem trabalha com isso: não pule o básico de relações e cardinalidade. Muita gente vai direto para um framework que cria as tabelas sozinho, e só descobre o que é um para muitos quando o sistema fica lento.
-Junto com o framework vem o **ORM**, uma camada que transforma tabelas em objetos do código. Ele ajuda, mas esconde o SQL. A opinião de quem dá esse conselho: escreva SQL à mão de vez em quando, porque é em SQL que uma consulta lenta é investigada.
-E, para começar, um banco pequeno como o **SQLite**, que fica num único arquivo e não precisa de um servidor de banco instalado, deixa você focar só no SQL.
+Um conselho de quem trabalha com isso: o tipo da coluna também protege o dado. E o caso clássico é dinheiro.
+Some zero vírgula um com zero vírgula dois num número de **ponto flutuante**, o tipo que as linguagens usam para números quebrados. Não dá zero vírgula três exato: lá na décima sétima casa aparece um quatro. Não é defeito da linguagem. Zero vírgula um não cabe exato em binário, assim como um terço não cabe exato em decimal. Num sistema que soma milhões de pagamentos, esses restos viram diferença no caixa.
+Tem duas saídas. A primeira: guardar **centavos em inteiro**. Dez reais e noventa e nove viram mil e noventa e nove. A segunda: o tipo **decimal**, que no PostgreSQL se chama numeric. Ele guarda um número inteiro e quantas casas ficam depois da vírgula, em base dez. Por isso é exato.
+E o preço? Não é espaço: um inteiro e um ponto flutuante comuns ocupam os mesmos oito bytes. O ponto flutuante ganha em velocidade, porque o processador faz a conta direto. O decimal é mais lento. Para dinheiro, exatidão vence.
+Três cuidados que costumam faltar. Crie o decimal a partir de texto, nunca de um ponto flutuante, que já chega errado. Defina a regra de arredondamento, porque cem reais divididos por três não fecham. E guarde a moeda junto do valor. Evite o tipo money do PostgreSQL, que depende da configuração do servidor; e, na API, mande o valor como texto ou em centavos.
 
 ### 6. Fechamento (≈ 20 s)
 
@@ -94,13 +97,13 @@ Na próxima aula: o que fazer quando duas operações precisam dar certo juntas,
 
 1. Por que a tabela de pedidos guarda o identificador do restaurante, e não o nome dele?
 2. Um pedido tem vários pratos e um prato aparece em vários pedidos. Como isso fica em tabelas?
-3. Cite duas situações em que tabelas e relações são a escolha certa.
+3. Por que uma coluna de preço não deve ser de ponto flutuante, e quais são as duas saídas?
 
 <details><summary>Respostas</summary>
 
 1. Para o nome morar num lugar só: se ele mudar, muda numa linha. E a chave estrangeira impede um pedido de apontar para um restaurante que não existe.
 2. Com uma tabela no meio (itens do pedido), que liga pedido e prato e guarda a quantidade: uma relação de muitos para muitos.
-3. Quando os dados são ligados entre si; quando o banco precisa garantir regras (tipos, chaves); quando ainda não se conhecem todas as perguntas que serão feitas aos dados.
+3. Porque 0,1 não cabe exato em binário e os restos se acumulam nas somas. Saídas: centavos em inteiro (R$ 10,99 → 1099) ou tipo decimal (`numeric` no PostgreSQL), criado a partir de texto, com regra de arredondamento e a moeda guardada junto.
 </details>
 
 ---
@@ -113,6 +116,8 @@ Modele os pedidos de um app de delivery (ou de outro app que você usa).
 2. Ao lado de cada ligação, escreva a **cardinalidade**: um para muitos ou muitos para muitos.
 3. Peça à IA que você usa (no curso, o Claude Code serve de exemplo) para transformar o seu modelo em comandos SQL para **SQLite** e escrever duas consultas: "os pedidos de um cliente, com o nome do restaurante" e "os restaurantes com mais pedidos".
 4. Revise o que a IA escreveu: algum nome está repetido em duas tabelas? Toda ligação tem chave estrangeira? Se você tiver como rodar, tente inserir um pedido para um restaurante que não existe e veja o banco recusar. Atenção: no SQLite, a checagem de chave estrangeira vem desligada e precisa do comando `PRAGMA foreign_keys = ON;`. Se a IA não mencionou isso, pergunte por quê.
+5. **Dinheiro:** confira o tipo que a IA deu à coluna do total. Se for ponto flutuante (`REAL`, `FLOAT`), troque por centavos em inteiro e explique a troca com as suas palavras. Na linguagem que você usa, rode `0.1 + 0.2` e veja o resultado.
+6. Uma dica de quem trabalha com isso: frameworks geram o SQL por você (o ORM), mas é em SQL que uma consulta lenta é investigada. Escreva as duas consultas do passo 3 à mão antes de comparar com as da IA. O SQLite, que fica num único arquivo, basta para isso.
 
 ## Frase-resumo
 
@@ -131,4 +136,7 @@ Modele os pedidos de um app de delivery (ou de outro app que você usa).
 | JOIN | juntar linhas de duas tabelas pela chave que as liga |
 | Esquema | a estrutura das tabelas e as regras que o banco garante (tipos, chaves, restrições) |
 | Migração | mudança controlada no esquema de um banco que já tem dados |
+| Ponto flutuante (*float*) | tipo para números quebrados, rápido e aproximado; 0,1 não cabe exato |
+| Decimal (`numeric`) | número guardado como inteiro mais uma escala em base dez; exato, mais lento |
+| Centavos em inteiro | guardar dinheiro como número inteiro de centavos (R$ 10,99 → 1099) |
 | ORM | camada do framework que transforma tabelas em objetos do código e gera o SQL por baixo |

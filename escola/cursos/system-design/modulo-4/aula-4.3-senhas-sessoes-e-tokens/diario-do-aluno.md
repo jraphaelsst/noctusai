@@ -11,5 +11,5 @@
 | Algum termo apareceu sem explicação? | |
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
-| Resposta do exercício (como a senha é guardada + revisão do código da IA + sessão ou token) | |
+| Resposta do exercício (a escada em cinco tabelas + revisão do código da IA + sessão ou token) | |
 | Uma frase: o que você leva desta aula? | |

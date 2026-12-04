@@ -11,5 +11,5 @@
 | Algum termo apareceu sem explicação? | |
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
-| Resposta do exercício (tempo da busca e da inserção, sem e com índice) | |
+| Resposta do exercício (tempo da busca e da inserção, sem e com índice + a chave estrangeira sem índice) | |
 | Uma frase: o que você leva desta aula? | |

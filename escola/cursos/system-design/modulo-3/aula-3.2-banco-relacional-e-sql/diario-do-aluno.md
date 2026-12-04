@@ -11,5 +11,5 @@
 | Algum termo apareceu sem explicação? | |
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
-| Resposta do exercício (tabelas, chaves e cardinalidades + o que você corrigiu no SQL da IA) | |
+| Resposta do exercício (tabelas, chaves e cardinalidades + o que você corrigiu no SQL da IA + o tipo da coluna do total) | |
 | Uma frase: o que você leva desta aula? | |
