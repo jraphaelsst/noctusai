@@ -20,6 +20,14 @@ from uuid import UUID
 _TABLE = "ads_meeting_configs"
 
 
+class ConfigError(ValueError):
+    """An invalid threshold override. ``public`` is the author-written message, safe to return to the caller."""
+
+    def __init__(self, public: str) -> None:
+        super().__init__(public)
+        self.public = public
+
+
 @dataclass(frozen=True)
 class MeetingConfig:
     #: week = Friday -> Thursday (``date.weekday()``: Monday = 0, Friday = 4); the dates are the ad account's own.
@@ -45,23 +53,23 @@ class MeetingConfig:
 
     def validate(self) -> "MeetingConfig":
         if not 0 <= self.week_start_weekday <= 6:
-            raise ValueError("week_start_weekday must be 0..6")
+            raise ConfigError("week_start_weekday must be 0..6")
         if not 0 < self.frequency_warn <= self.frequency_red:
-            raise ValueError("frequency_warn must be > 0 and <= frequency_red")
+            raise ConfigError("frequency_warn must be > 0 and <= frequency_red")
         for name in ("days_in_group_warn", "min_spend_cents", "min_days_in_group", "decisions_lookback_days"):
             v = getattr(self, name)
             if isinstance(v, bool) or not isinstance(v, int) or v < 0:
-                raise ValueError(f"{name} must be a non-negative integer")
+                raise ConfigError(f"{name} must be a non-negative integer")
         for name in ("spend_share_group_pct", "hook_rate_min_pct"):
             if not 0 <= float(getattr(self, name)) <= 100:
-                raise ValueError(f"{name} must be 0..100")
+                raise ConfigError(f"{name} must be 0..100")
         if self.cpl_target_cents is not None and (isinstance(self.cpl_target_cents, bool) or self.cpl_target_cents <= 0):
-            raise ValueError("cpl_target_cents must be positive or null")
+            raise ConfigError("cpl_target_cents must be positive or null")
         for code, cents in self.cpl_target_by_code.items():
             if not isinstance(code, str) or not code.strip() or isinstance(cents, bool) or not isinstance(cents, int) or cents <= 0:
-                raise ValueError("cpl_target_by_code: {CODE: positive cents}")
+                raise ConfigError("cpl_target_by_code: {CODE: positive cents}")
         if not self.leads_objective:
-            raise ValueError("leads_objective is required")
+            raise ConfigError("leads_objective is required")
         return self
 
     def to_dict(self) -> dict[str, Any]:
@@ -79,8 +87,13 @@ class MeetingConfig:
         known = {f.name for f in fields(self)}
         unknown = sorted(set(overrides) - known)
         if unknown:
-            raise ValueError(f"unknown config field(s): {', '.join(unknown)}")
-        return replace(self, **dict(overrides)).validate()
+            raise ConfigError(f"unknown config field(s): {', '.join(unknown)}")
+        try:
+            return replace(self, **dict(overrides)).validate()
+        except ConfigError:
+            raise
+        except (TypeError, ValueError) as exc:  # a wrong-typed value (e.g. a string where a number goes)
+            raise ConfigError("a config value has the wrong type") from exc
 
 
 DEFAULT_CONFIG = MeetingConfig()
@@ -104,7 +117,7 @@ class MeetingConfigStore:
 
     def append(self, org_id: UUID, overrides: Mapping[str, Any], *, created_by: UUID | None) -> tuple[MeetingConfig, int]:
         """Validate ``overrides`` over the CURRENT resolved config and store the result as the next version (full snapshot of the
-        overridden fields: a version is readable alone). Raises ``ValueError`` on an unknown / invalid field."""
+        overridden fields: a version is readable alone). Raises ``ConfigError`` on an unknown / invalid field."""
         current, version = self.latest(org_id)
         merged = current.with_overrides(overrides)
         self._sw.table(_TABLE).insert({
@@ -114,4 +127,4 @@ class MeetingConfigStore:
         return merged, version + 1
 
 
-__all__ = ["DEFAULT_CONFIG", "MeetingConfig", "MeetingConfigStore"]
+__all__ = ["DEFAULT_CONFIG", "ConfigError", "MeetingConfig", "MeetingConfigStore"]

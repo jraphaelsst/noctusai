@@ -21,6 +21,7 @@ from noctusai_lib.api.access_tiers import access_tier
 
 from app.dependencies import AuthContext, get_admin_client, get_auth_context, require_org_admin_or_platform_service
 from app.modules.meta_ads.services.meeting_brief_service import WeekError
+from app.modules.meta_ads.services.meeting_config import ConfigError
 from app.modules.meta_ads.services.meeting_service import NOTE_MAX, MeetingService
 
 router = APIRouter(prefix="/api/meta/ads/meetings", tags=["meta-ads-meetings"])
@@ -45,7 +46,7 @@ def _week(call: Any) -> Any:
     try:
         return call()
     except WeekError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=exc.public) from exc  # detail-safe: author-written validation text (date/weekday or field name), no infra text
 
 
 # ─── request bodies ──────────────────────────────────────────────────────
@@ -123,8 +124,8 @@ def put_config(
     """Append the next config version (append-only; the latest wins). Unknown / invalid field -> 422."""
     try:
         cfg, version = service.brief_service._config_store.append(org_id, body.overrides, created_by=_actor(ctx))
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    except ConfigError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=exc.public) from exc  # detail-safe: author-written validation text (date/weekday or field name), no infra text
     return {"version": version, "fingerprint": cfg.fingerprint(), "thresholds": cfg.to_dict()}
 
 

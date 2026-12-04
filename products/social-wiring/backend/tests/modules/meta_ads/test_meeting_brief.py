@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from noctusai_lib.domain.decisions import DecisionService, build_decisions_store
 
 from app.modules.meta_ads.services.meeting_brief_service import WeekError
+from app.modules.meta_ads.services.meeting_config import ConfigError
 from app.modules.meta_ads.services.meeting_service import MeetingService
 from app.modules.meta_ads.services.meeting_vocab import decisions_config
 from tests.modules.meta_ads.test_property_report_router import ORG, OTHER, PESSOA, _chave
@@ -472,9 +473,9 @@ def test_config_is_versioned_append_only_and_its_fingerprint_rides_on_the_snapsh
 
 
 @pytest.mark.parametrize("bad", [{"nope": 1}, {"frequency_warn": 3.0, "frequency_red": 2.0}, {"hook_rate_min_pct": 150},
-                                 {"cpl_target_by_code": {"ONE1": -5}}])
+                                 {"cpl_target_by_code": {"ONE1": -5}}, {"hook_rate_min_pct": "abc"}])
 def test_config_refuses_unknown_and_invalid_values(bad):
-    with pytest.raises(ValueError):
+    with pytest.raises(ConfigError):
         service().brief_service._config_store.append(ORG, bad, created_by=None)
 
 
@@ -563,4 +564,6 @@ def test_contract_flow_over_http():
         assert detail["meeting"]["id"] == mid and len(detail["decisions"]) == 1 and detail["feedback"]["ONE10341"]["quality"] == "ruim"
         assert c.put(f"{BASE}/config", json={"overrides": {"frequency_warn": 1.6}}).json()["version"] == 1
         assert c.put(f"{BASE}/config", json={"overrides": {"bogus": 1}}).status_code == 422
+        typed = c.put(f"{BASE}/config", json={"overrides": {"hook_rate_min_pct": "abc"}})
+        assert typed.status_code == 422 and "a config value has the wrong type" in typed.text and "could not convert" not in typed.text
         assert c.get(f"{BASE}/config").json()["thresholds"]["frequency_warn"] == 1.6
