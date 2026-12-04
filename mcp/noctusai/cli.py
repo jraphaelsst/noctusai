@@ -332,7 +332,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--staged", action="store_true", help="With --check-council-ledger-schema: also enforce append-only against the git index.")
     parser.add_argument("--council-ledger", dest="council_ledger", metavar="ACTION", help="Council ledger (open_session|record_objection|record_verdict|record_event|blind_view|full_view|report|status); args as JSON via --cl-args. MCP: noctus.dev.council_ledger.")
     parser.add_argument("--check-decision-log-schema", action="store_true", help="Offline pre-commit gate: every project-history/decisions/**/*.ndjson row validates against the decision-log contract (tier >= its criteria floor, sequential ids) and a staged diff only appends at EOF. --paths scopes to staged files; --staged enforces append-only against the index. Contract: project-history/assistant-chatbot/contracts/decision-log.md.")
-    parser.add_argument("--decision-log", dest="decision_log", metavar="ACTION", help="Decision log (record|review|list|audit|report); args as JSON via --dl-args. MCP: noctus.dev.decision_log.")
+    parser.add_argument("--decision-log", dest="decision_log", metavar="ACTION", help="Decision log (record|review|list|audit|report|ac_trace); args as JSON via --dl-args. MCP: noctus.dev.decision_log.")
     parser.add_argument("--dl-args", dest="dl_args", metavar="JSON", default=None, help="With --decision-log: JSON object of the action's arguments.")
     parser.add_argument("--cl-args", dest="cl_args", metavar="JSON", default=None, help="With --council-ledger: JSON object of the action's arguments.")
     parser.add_argument("--check-measurable-by-design", action="store_true", help="BLOCKING DELTA gate (owner rule 2026-11-09, measurement-by-design): a NEW migration's domain table needs a creation timestamp, and a lifecycle/status column needs an append-only transition capture (*_eventos table / audit trigger / transition-log organ). Warns on free-text outcomes, missing updated_at, event tables with no actor. Escape: `-- measurable: <reason>` (recorded to gate telemetry). --paths scopes to staged ADDED migrations; omitted = migrations added vs origin/dev. KB § PATTERNS/architect/measurement-by-design.md.")
@@ -698,6 +698,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--bp-inline-note", default=None, dest="bp_inline_note", help="With --bp-inline-reason: >=10 chars saying why.")
     parser.add_argument("--check-orchestrator-inline-over-cutoff", action="store_true", help="Keeper (WARN-first shadow, never blocks): branch-tree pointers of inline agents (self-branch|tech-lead|orchestrator) landed on/after 2026-11-07 whose delivery is >=100 LoC or >=3 files with no recorded inline_reason. Names the specialists to dispatch. --inline-cutoff-log files one auto-improvement drift row per branch; --inline-cutoff-replay-days N is the false-alarm research mode. KB § PATTERNS/architect/parallelization-first-orchestration.md (Enforcement).")
     parser.add_argument("--inline-cutoff-log", action="store_true", help="With --check-orchestrator-inline-over-cutoff: file one auto-improvement drift row per finding (target orchestrator_inline_over_cutoff:<branch>).")
+    parser.add_argument("--check-ac-test-trace", action="store_true", help="Keeper (WARN-first shadow since 2026-12-04, pre-push): when the branch's commits carry a `Spec: <path>` trailer, every acceptance-criterion id of that spec (parsed by decision_log.spec_criteria) must appear in a test file the branch changes (regex ac[-_ ]?0*<id>([^0-9]|$), files *test* / *spec.ts). Exits 1 on a missing id or an unmeasurable trace; no Spec trailer = n/a (exit 0). Same trace as `noctus.dev.decision_log action=ac_trace` and the `ac_test_trace` field of task_branch enqueue. KB § PATTERNS/architect/fe-be-contract-first-dispatch.md.")
+    parser.add_argument("--ac-trace-base", default="origin/dev", help="With --check-ac-test-trace: the base ref of the branch range (default origin/dev).")
     parser.add_argument("--inline-cutoff-replay-days", type=int, default=None, help="With --check-orchestrator-inline-over-cutoff: research mode, evaluate pointers since N days ago instead of the shadow start date (report only).")
     parser.add_argument("--steward-outcome", default=None, choices=["enqueued", "landed", "ejected", "deployed", "withdrawn", "needs_resync"], help="With --release-steward ack: the request's new outcome.")
     parser.add_argument("--steward-dev-sha", default=None, help="With --release-steward ack: the dev sha it landed as.")
@@ -3554,6 +3556,17 @@ def main():
         for i in issues:
             print(f"    [{i['severity']}] {i['issue']}")
         sys.exit(0)
+
+    elif args.check_ac_test_trace:
+        from tools.noctus.dev.compliance import check_ac_test_trace
+        issues = check_ac_test_trace(base=args.ac_trace_base)
+        if not issues:
+            print(f"  {GREEN}\u2713 ac-test-trace: every cited acceptance criterion has a changed test (or no Spec: trailer).{RESET}")
+            sys.exit(0)
+        print(f"  {YELLOW}\u26a0 {len(issues)} ac-test-trace issue(s) (shadow until promoted):{RESET}")
+        for i in issues:
+            print(f"    [{i['severity']}] {i['file']} \u2014 {i['issue']}")
+        sys.exit(1)
 
     elif args.check_guard_hooks_registered:
         from tools.noctus.dev.compliance import check_guard_hooks_registered

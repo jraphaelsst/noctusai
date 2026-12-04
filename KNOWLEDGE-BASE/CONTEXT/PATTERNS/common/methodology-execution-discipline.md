@@ -61,7 +61,7 @@ would have shipped fleet-wide with a full green suite vouching for it.
 
 A test written after the code and never seen red cannot tell "proves the criterion" apart from "passes whatever the code does". When the red is genuinely impossible (a criterion met by configuration alone, an existing behaviour now only documented), say so in the return instead of quoting one.
 
-This is a rule, not a gate. Making a quoted red mandatory at enqueue would be a new gate and goes through the build triad: construction, backstop and telemetry in one change (`KB § PATTERNS/common/gate-methodology-sync.md`). Idea absorbed from sandeco/reversa @ `0d4e01d` (MIT; `KB § PATTERNS/common/vendored-skills.md` §6a).
+Half of this is gated, half is still a rule. Step 1 has a **shadow** gate since 2026-12-04: when a branch cites a spec (`Spec:` trailer), every criterion id must appear in a test the branch changes (`noctus.dev.decision_log action=ac_trace`; keeper `--check-ac-test-trace` warns at pre-push, `task_branch enqueue` reports it and still queues; it hardens to a refusal after at least 7 shadow days, see `KB § PATTERNS/architect/fe-be-contract-first-dispatch.md` § AC ↔ test ↔ commit). Steps 2 and 4, the red seen and quoted, stay a rule: no tool can tell whether a test was run before the code existed, so the quoted red in the return is the evidence the reviewer checks (`KB § PATTERNS/common/gate-methodology-sync.md`). Idea absorbed from sandeco/reversa @ `0d4e01d` (MIT; `KB § PATTERNS/common/vendored-skills.md` §6a).
 
 ### 5. Search for prior art BEFORE designing a fix — source-of-truth applies to solutions
 

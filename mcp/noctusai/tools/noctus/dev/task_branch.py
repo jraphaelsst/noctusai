@@ -104,6 +104,7 @@ from tools.noctus.dev import toolkit_freshness as _toolkit_freshness
 from tools.noctus.dev import release_steward as _steward
 from tools.noctus.dev import gate_budget as _gate_budget
 from tools.noctus.dev import task_branch_train as _train
+from tools.noctus.dev import spec_trace as _spec_trace
 
 logger = logging.getLogger(__name__)
 
@@ -2866,6 +2867,12 @@ def _enqueue(git, runner, *, base: dict[str, Any], slug: str, branch: str, confi
                                     **(deliverable_kwargs or {}))
     plan["deliverable"] = contract
     plan["introduced_migrations"] = contract.get("introduced_migrations", [])
+    # AC <-> test trace (spec_trace): SHADOW - reported in every plan from here on, never refuses (AC_TEST_MODE).
+    try:
+        plan["ac_test_trace"] = _spec_trace.trace(ro_git, base=dev, head=head)
+    except Exception as exc:  # noqa: BLE001 - unmeasurable is reported, never a pass
+        plan["ac_test_trace"] = {"mode": _spec_trace.AC_TEST_MODE, "status": "inconclusive", "error": str(exc)[:200]}
+    _spec_trace.record(plan["ac_test_trace"], source="enqueue")
     qref = f"{MQ_PREFIX}{slug}--{head[:7]}"
     if contract.get("verdict") == "pending_ci":  # item 5 = a GitHub test.yml run still going: stay queued, retry next round
         return {**plan, "status": "pending_ci", "exit_code": 1, "failing": contract["failing"],
@@ -3275,6 +3282,8 @@ def task_branch(
     wt_path = f"{worktrees_dir}/{slug}" if slug else None
     explicit_branch = branch
     branch = f"{branch_prefix}{slug}" if slug else None
+    if action == "start" and slug and explicit_branch == f"{_spec_trace.SPIKE_PREFIX}{slug}":
+        branch = explicit_branch  # spike track construction leg: start spike/<slug> (never enqueued, see spec_trace)
     branch_note: dict[str, Any] = {}
     if slug and action in {"integrate", "enqueue", "landed", "cleanup"}:
         # The branch a slug names is NOT always feat/<slug> (docs/ fix/ ... branches
@@ -3295,6 +3304,12 @@ def task_branch(
     base: dict[str, Any] = {"ok": True, "action": action, "remote": remote,
                             "slug": slug, "branch": branch, "worktree": wt_path,
                             "worktree_resolved_from": wt_resolved_from, **branch_note}
+    if slug and action in {"enqueue", "integrate"}:
+        _spike = _spec_trace.spike_refusal(branch, action)
+        if _spike:
+            return {**base, **_spike}
+    if action == "start" and _spec_trace.is_spike(branch):
+        base["spike_track"] = _spec_trace.spike_message(str(branch), "enqueue/integrate/train")
     if slug and action == "enqueue":
         return _enqueue(
             git, runner, base=base, slug=slug, branch=branch, confirm=confirm, remote=remote,
@@ -4300,7 +4315,11 @@ def register(server) -> None:
             "straight to origin/dev — never switching the shared checkout under a "
             "sibling (§9a). action='status' (default) lists active self-branch "
             "worktrees + ahead/behind vs origin/dev (read-only); action='start' "
-            "slug= forks a worktree on feat/<slug> off origin/dev; action="
+            "slug= forks a worktree on feat/<slug> off origin/dev (branch='spike/<slug>' "
+            "starts a SPIKE instead: a throwaway exploration that enqueue/integrate/train "
+            "always refuse; exits = learning note, spec draft on a normal branch, or "
+            "dropped); every enqueue plan also carries ac_test_trace (shadow: each "
+            "acceptance criterion of the `Spec:` spec named by a changed test); action="
             "'enqueue' slug= [branch=] [verdict_ref=] (THE DEFAULT LANDING PATH, "
             "2026-11-05; a PURE PUSH since 2026-11-10) verifies the delivery "
             "contract READ-ONLY (release_steward deliverable: head pushed + tree "

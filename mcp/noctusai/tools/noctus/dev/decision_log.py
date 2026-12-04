@@ -826,7 +826,10 @@ def run(action: str, *, root: Path | None = None, **kw: Any) -> dict:
                                        seed=kw.get("seed"), spec=kw.get("spec"))
     if action == "report":
         return report(root)
-    return _err(f"action must be one of record|review|list|audit|report; got {action!r}")
+    if action == "ac_trace":
+        from .spec_trace import subprocess_git, trace  # lazy: spec_trace imports this module
+        return trace(subprocess_git(root), base=kw.get("base") or "origin/dev", spec=kw.get("spec"))
+    return _err(f"action must be one of record|review|list|audit|report|ac_trace; got {action!r}")
 
 
 def register(server) -> None:  # noqa: ANN001
@@ -850,6 +853,10 @@ def register(server) -> None:  # noqa: ANN001
             "without it that check is reported unmeasured), seed, spec (repo-relative spec file whose numbered acceptance criteria validate AC:/Assigned: trailers; else a `Spec:` commit trailer). Contract §6 findings (block/warn) + the 1-in-5 recheck "
             "sample and every class=other row.\n"
             "  report — per class uses/vetoed/reclassified + demote/promote PROPOSALS (the owner ratifies).\n"
+            "  ac_trace — base (default origin/dev), optional spec: every acceptance-criterion id of the branch's "
+            "`Spec:` spec named by a test the branch changes (`test_ac<id>_...` or an `AC-<id>` comment). Status "
+            "clear|missing|inconclusive|n/a; the same trace task_branch enqueue reports (shadow) and keeper "
+            "--check-ac-test-trace runs at pre-push.\n"
             "worktree_path pins the tree."
         ),
     )
