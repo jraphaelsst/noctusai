@@ -1,12 +1,15 @@
 """A bearer token in a path (approval link, webhook routing token) never reaches the audit row (round 3, R4)."""
 from __future__ import annotations
 
+import re
+
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from noctusai_lib.api.audit.middleware import AuditMiddleware
 from noctusai_lib.api.audit.sink import FakeAuditSink, _to_row
-from noctusai_lib.api.audit.types import redact_path_params
+from noctusai_lib.api.audit.types import configure_audit_pii_key, redact_path_params, resolve_audit_pii_key
 from noctusai_lib.api.token_link import token_fingerprint
 
 RAW = "s3cr3t-approval-token-0123456789abcdef"
@@ -62,3 +65,72 @@ def test_secret_shaped_names_are_redacted():
              "webhook_secret", "signature", "sig", "hmac", "password", "api_key", "service_role_key", "secret_key", "private_key")
     out = redact_path_params({n: RAW for n in names})
     assert all(v == token_fingerprint(RAW) for v in out.values()), out
+
+
+# ── a phone-derived chat id never reaches the audit row in clear (data-retention gap L5) ─────────────────────────────
+# `audit_logs.path_params` is append-only and kept 400 days; a WhatsApp `chat_id` IS a phone number. It is stored as a KEYED
+# hash: joinable for a security investigation (hash the id you are looking for with the same key), useless without the key.
+
+PHONE_CHAT = "5511987654321@c.us"
+DIGITS = "5511987654321"
+
+
+@pytest.fixture(autouse=True)
+def _pii_key():
+    configure_audit_pii_key("k-one")
+    yield
+    configure_audit_pii_key(None)
+
+
+def test_chat_id_is_stored_as_a_keyed_hash_not_in_clear():
+    out = redact_path_params({"connection_id": "c-1", "chat_id": PHONE_CHAT})
+    assert out["connection_id"] == "c-1"
+    assert DIGITS not in out["chat_id"] and "@c.us" not in out["chat_id"]
+    assert re.fullmatch(r"chat:[0-9a-f]{16}", out["chat_id"]), out
+
+
+def test_the_chat_hash_is_stable_per_key_and_differs_per_key_and_per_chat():
+    a = redact_path_params({"chat_id": PHONE_CHAT})["chat_id"]
+    assert redact_path_params({"chat_id": PHONE_CHAT})["chat_id"] == a  # joinable: same chat, same key, same value
+    assert redact_path_params({"chat_id": "5511900000000@c.us"})["chat_id"] != a
+    configure_audit_pii_key("k-two")
+    assert redact_path_params({"chat_id": PHONE_CHAT})["chat_id"] != a  # an unkeyed/guessed hash cannot match
+
+
+def test_the_chat_hash_is_idempotent():
+    once = redact_path_params({"chat_id": PHONE_CHAT})
+    assert redact_path_params(once) == once
+
+
+def test_other_phone_shaped_names_are_hashed_too():
+    out = redact_path_params({"phone": "+5511987654321", "telefone": DIGITS, "chat_jid": PHONE_CHAT})
+    assert all(v.startswith("chat:") for v in out.values()), out
+
+
+def test_without_a_configured_key_the_chat_id_is_still_never_stored_in_clear():
+    configure_audit_pii_key(None)
+    out = redact_path_params({"chat_id": PHONE_CHAT})
+    assert DIGITS not in repr(out) and out["chat_id"] == "chat:unkeyed"
+
+
+def test_the_audit_row_of_a_chat_route_carries_no_phone():
+    sink = FakeAuditSink()
+    app = FastAPI()
+    app.add_middleware(AuditMiddleware, sink=sink, product_slug="p", enabled=True)
+
+    @app.post("/api/conexoes/{connection_id}/chats/{chat_id:path}/apagar-dados")
+    async def erase(connection_id: str, chat_id: str):
+        return {"ok": True}
+
+    TestClient(app).post(f"/api/conexoes/c-1/chats/{PHONE_CHAT}/apagar-dados")
+    (entry,) = sink.entries
+    row = _to_row(entry)
+    assert DIGITS not in repr(entry) and DIGITS not in repr(row)
+    assert row["path_params"]["chat_id"].startswith("chat:")
+
+
+def test_the_key_comes_from_settings_with_a_domain_separated_fallback():
+    assert resolve_audit_pii_key(audit_pii_hash_key="explicit", jwt_secret="jwt") == "explicit"
+    derived = resolve_audit_pii_key(audit_pii_hash_key="", jwt_secret="jwt")
+    assert derived and derived != "jwt"  # never the signing secret itself
+    assert resolve_audit_pii_key(audit_pii_hash_key="", jwt_secret="") is None
