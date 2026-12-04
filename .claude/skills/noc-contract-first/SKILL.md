@@ -18,7 +18,7 @@ version: 1.0.0
 3. **Embed the contract verbatim in BOTH briefs** — BE builds *to* it, FE consumes *to* it. No rediscovery tax, no divergent assumptions.
 4. **Dispatch BE + FE in parallel** (file-disjoint → C1 per the orchestration family). Wall-clock = `max`, not `sum`.
 5. **Each side's tests assert against the contract** — never against a private mock of a guessed shape.
-5a. **Each numbered acceptance criterion names the test that proves it** (the AC id in the test name, e.g. `test_ac3_refuses_expired_token`), and the commit that satisfies it carries `AC: <id>` plus `Spec: <path>`. Audit the chain → `KB § PATTERNS/architect/fe-be-contract-first-dispatch.md` § AC ↔ test ↔ commit.
+5a. **Each numbered acceptance criterion names the test that proves it** (the AC id in the test name, e.g. `test_ac3_refuses_expired_token`), and the commit that satisfies it carries `AC: <id>` plus `Spec: <path>`. Audit the chain with `noctus.dev.ac_matrix` (spec path → per-AC tests + commits, `untested`/`uncommitted`/`orphans`) → `KB § PATTERNS/architect/fe-be-contract-first-dispatch.md` § AC ↔ test ↔ commit.
 6. **Close with ONE E2E-shape check** — a real-endpoint curl or contract test hitting the live route asserting the FE-consumed shape. Mocked-hook tests never catch BE↔FE drift.
 
 ## Guardrails

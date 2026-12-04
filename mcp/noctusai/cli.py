@@ -901,6 +901,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--agent-watch-stall-s", type=float, default=None, help="With --agent-watch: override the generating-phase stall threshold (default 240, env NOCTUS_AGENT_STALL_S).")
     parser.add_argument("--agent-watch-once", action="store_true", help="With --agent-watch: one snapshot, no polling.")
     parser.add_argument("--skill-vet-scan", metavar="DIR", default=None, help="Static pre-scan of a DOWNLOADED, untrusted skill/agent/framework candidate DIR for vendored-skills §3 red flags + footprint inventory; never executes. No hits is NOT safe. MCP: noctus.dev.skill_vet_scan.")
+    parser.add_argument("--ac-matrix", metavar="SPEC_PATH", default=None, help="AC <-> test <-> commit matrix for the spec at SPEC_PATH (repo-relative): tests and AC: commits per criterion + untested/uncommitted/orphans. Report only, exit 0. MCP: noctus.dev.ac_matrix.")
+    parser.add_argument("--ac-matrix-range", metavar="GIT_RANGE", default=None, help="With --ac-matrix: git range to read commits from (default: origin/dev commits carrying `Spec: <spec>`).")
     return parser
 
 
@@ -5436,6 +5438,12 @@ def main():
         r = _skill_vet_scan(args.skill_vet_scan)
         print(json.dumps(r, indent=2, default=str))
         sys.exit(0 if r.get("ok") else 1)
+
+    elif args.ac_matrix:
+        from tools.noctus.dev.ac_matrix import ac_matrix as _ac_matrix
+        r = _ac_matrix(args.ac_matrix, range=args.ac_matrix_range, worktree_path=args.worktree_path)
+        print(json.dumps(r, indent=2, default=str))
+        sys.exit(0)  # a report, not a gate
 
     else:
         # Default: validate + analyze
