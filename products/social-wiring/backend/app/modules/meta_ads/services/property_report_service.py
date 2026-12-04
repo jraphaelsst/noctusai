@@ -50,10 +50,11 @@ from typing import Any, Callable, Iterable, Protocol
 from uuid import UUID
 
 from noctusai_lib.integrations.meta import AdActivity, AdSet
-from noctusai_lib.integrations.meta.ads_kpis import build_property_report, parse_property_code
+from noctusai_lib.integrations.meta.ads_kpis import build_property_report
 from noctusai_lib.integrations.meta.mappers import parse_graph_datetime
 from noctusai_lib.integrations.persistence import iter_paged_rows
 
+from app.modules.meta_ads.services.ad_keys import ONE_KEY, property_code as parse_property_code
 from app.modules.meta_ads.services.history_coverage import (
     DayRange,
     coverage_status,
@@ -278,6 +279,7 @@ class PropertyReportService:
             [r["raw"] for r in lifetime if r.get("raw")],
             [r["raw"] for r in daily if r.get("raw")],
             property_code=code,
+            key_of=ONE_KEY,
             window_since=since.isoformat(),
             window_until=until.isoformat(),
             breakdown_rows={dims: rows for dims, rows in breakdowns.items()},
@@ -308,6 +310,8 @@ class PropertyReportService:
                 "days_loaded_now": loaded_now,
                 "breakdowns_missing": sorted(set(BREAKDOWNS) - set(breakdowns)),
                 "live_source": live is not None,
+                # lifetime aggregate + daily history of EVERY coded ad, backfilled once (ads_lifetime_loads)
+                "lifetime": self._lifetime_coverage(org_id, ad_ids),
             },
         }
 
@@ -321,6 +325,20 @@ class PropertyReportService:
             ),
             label="ads_history_loads",
         )
+
+    def _lifetime_coverage(self, org_id: UUID, ad_ids: list[str]) -> dict[str, Any]:
+        """``complete`` when the lifetime backfill ledger covers every ad of the property (an ad Meta
+        had no row for counts: that is a recorded fact), ``partial`` / ``not_loaded`` otherwise -- the
+        report is then a floor and says so."""
+        loaded: set[str] = set()
+        for r in self._paged(
+            lambda: self._sw.table("ads_lifetime_loads").select("id,object_ids").eq("org_id", str(org_id)),
+            label="ads_lifetime_loads",
+        ):
+            loaded.update(r.get("object_ids") or [])
+        missing = [a for a in ad_ids if a not in loaded]
+        status = "complete" if not missing else "not_loaded" if len(missing) == len(ad_ids) else "partial"
+        return {"status": status, "ads_total": len(ad_ids), "ads_missing": len(missing)}
 
     def _ensure_window(self, org_id: UUID, ad_ids: list[str], window: DayRange,
                        live: PropertyLiveSource | None) -> int:
@@ -413,11 +431,11 @@ class PropertyReportService:
             )
         return {dims: list(cached[dims].get("rows") or []) for dims in BREAKDOWNS if dims in cached}
 
-    def _activity(self, org_id: UUID, code: str, object_ids: set[str], since: date,
-                  until: date) -> list[dict[str, Any]]:
+    def _activity_rows(self, org_id: UUID, since: date, until: date) -> list[dict[str, Any]]:
+        """The org's change-log rows with ``occurred_at`` inside ``[since, until]`` (UTC days)."""
         lo = datetime.combine(since, time.min, tzinfo=timezone.utc).isoformat()
         hi = datetime.combine(until + timedelta(days=1), time.min, tzinfo=timezone.utc).isoformat()
-        rows = self._paged(
+        return self._paged(
             lambda: (
                 self._sw.table("ads_activity_events")
                 .select("id,event_key,object_id,object_level,event_type,occurred_at,"
@@ -428,11 +446,10 @@ class PropertyReportService:
             ),
             label="ads_activity_events",
         )
-        rows = [
-            r for r in rows
-            if str(r.get("object_id")) in object_ids
-            or parse_property_code(str((r.get("raw") or {}).get("object_name") or "")) == code
-        ]
+
+    @staticmethod
+    def _activity_dicts(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+        """``asdict(AdActivity)`` of stored rows, oldest first (the shape the live MCP tool returns)."""
         events = [
             AdActivity(
                 id=r["event_key"],
@@ -450,6 +467,15 @@ class PropertyReportService:
         ]
         events.sort(key=lambda e: (e.occurred_at or datetime.min.replace(tzinfo=timezone.utc), e.id))
         return [asdict(e) for e in events]
+
+    def _activity(self, org_id: UUID, code: str, object_ids: set[str], since: date,
+                  until: date) -> list[dict[str, Any]]:
+        rows = [
+            r for r in self._activity_rows(org_id, since, until)
+            if str(r.get("object_id")) in object_ids
+            or parse_property_code(str((r.get("raw") or {}).get("object_name") or "")) == code
+        ]
+        return self._activity_dicts(rows)
 
     @staticmethod
     def _adset(obj: dict[str, Any]) -> AdSet:

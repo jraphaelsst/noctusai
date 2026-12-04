@@ -18,7 +18,9 @@ pixel), and don't rely on `results`, which is absent for lead ads under the syst
 | KPI | Formula | Why | Notes |
 |---|---|---|---|
 | Spend · Impressions · Reach | `spend` · `impressions` · `reach` | base | Reach is estimated and **not additive** across ads or days |
-| Frequency | `impressions / reach` | fatigue | Recompute it; never average it |
+| Frequency (lifetime / one row) | `impressions / reach` of that row | fatigue | Recompute it; never average it. Engine field `frequency` (unique reach over the row's query range) |
+| **Frequency of a period** (`frequency_period`) | `impressions / UNIQUE reach` over the period | **rotation rule** (alert 1.8, red 2.0) | Ads Manager's number. Needs its OWN read: `MetaOAuthAdapter.ad_period_reach(acct, level=, since=, until=, ids=)` (`time_range`, no `time_increment`). Per ad = level `ad`; per property across its creatives = level `account` + `ids` (people reached by that SET of ads). Null until supplied; never derived |
+| Average daily frequency (`frequency_daily_avg`) | `sum(impressions) / sum(DAILY reach)` | trend between periods | NOT the period's frequency: typically 1.0-1.3 in lead ads, so it can never reach 1.8. Never shown under the name `frequency` of a period; reach, frequency and retention are never summed across days or ads |
 | CPM | `1000 × spend / impressions` | auction cost | Placement and age drive it more than creative does |
 | Link CTR | `inline_link_clicks / impressions` | real intent | `ctr` (all clicks) is inflated by expanding the ad and opening the profile. Report it, but don't judge by it |
 | Cost per link click | `cost_per_inline_link_click` | | `inline_link_clicks` uses a fixed 1-day-click window |
@@ -53,7 +55,7 @@ pixel), and don't rely on `results`, which is absent for lead ads under the syst
 
 | Signal | Rule | Notes |
 |---|---|---|
-| Fatigue | Over the ad's own daily series: frequency ↑, link CTR ↓, CPM ↑, CPL ↑, each versus its first 7 days | Meta's `creative_fatigue` webhook (ad_account) reports LOW / MEDIUM / HIGH and could be a push alert in-app |
+| Fatigue | Over the ad's own daily series: average daily frequency ↑ (`Period.frequency_daily_avg`; `Period.frequency_period` is the unique one, filled only from a matching `ad_period_reach` row), link CTR ↓, CPM ↑, CPL ↑, each versus its first 7 days | Meta's `creative_fatigue` webhook (ad_account) reports LOW / MEDIUM / HIGH and could be a push alert in-app |
 | Rankings | `quality_ranking`, `engagement_rate_ranking`, `conversion_rate_ranking` | `UNKNOWN` under ~500 impressions per ad. They still work on v27 |
 | Learning | ad set `learning_stage_info` (status, attribution windows, last significant edit) | Every pause, new ad or targeting edit resets it. "50 events in 7 days" is unverified folklore |
 
@@ -89,3 +91,12 @@ mix in old delivery.
 - Days with zero delivery return no daily row (that's not missing data).
 - Meta also hosts an **Ads MCP server** (`https://mcp.facebook.com/ads`, OAuth per user). It is useful
   for ad-hoc agent queries; our in-app path stays the system-user token + seed `MetaAdapter`.
+
+## Grouping key (property / pool / account rows)
+
+The seed engine has no client convention. Every grouping (`property` scope, `pool_status`, `by_property`, the
+account report's property rows and `uncoded`) takes an injected `key_of(AdRef) -> key | None`; build one from a
+name regex with `ads_kpis.key_extractor_from_regex(pattern, flags=...)` (group 1 = key, optional group 2 =
+variant) or from a resolved `ad_id -> key` map. One Consultoria's `\b(ONE\d{3,6})\b\s*(.*)$` (IGNORECASE) is
+passed explicitly by the callers (social-wiring `services/ad_keys.py`, MCP `tools/noctus/sw/_ad_keys.py`).
+Without `key_of` ads simply have no `property_code`; the `property` scope and `build_account_report` require it.

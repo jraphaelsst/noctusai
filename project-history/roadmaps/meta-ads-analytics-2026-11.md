@@ -87,7 +87,7 @@ thin consumers, so the numbers are identical by construction.
 | # | Trigger | Signal | Why |
 |---|---|---|---|
 | T1 | ✅ Phase 1 validated on 2 properties | two reports in `projects/meta-ads-snapshots/reports/` dated 2026-11-26 | method stable enough to code |
-| T2 | Insights quota pressure | `x-fb-ads-insights-throttle` `acc_id_util_pct` > 50 or error 4/17/613 | apply for **standard/advanced access** (Full tier quota is 190000 + 400 × ads per hour) |
+| T2 | Insights quota pressure — **FIRED 2026-12-03** (17/2446079 blocked a 5-property live batch; seed now paces ads calls to the dev-tier ad-account score) | `x-fb-ads-insights-throttle` `acc_id_util_pct` > 50 or error 4/17/613 | owner: App Review → "Marketing API Access Tier" → **Upgrade** to Full access (needs 500+ Marketing API calls in the past 15 days and an error rate below 15% over the last 500; Full = ad-account score 9000 with a 60 s block, ads_insights 190000 + 400 × active ads per hour). Then raise `NOC_RL_META_ADS_RPS` / `_BURST` |
 | T3 | CRM stage mapping confirmed | owner says which CRM stage is sent as `conversion_lead` | "qualified" becomes trustworthy; cost per qualified lead becomes a headline KPI |
 | T4 | Owner wants push alerts | request | subscribe the `creative_fatigue` ad_account webhook |
 

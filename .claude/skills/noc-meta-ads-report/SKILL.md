@@ -1,7 +1,7 @@
 ---
 name: noc-meta-ads-report
 description: Use when the owner wants a Meta Ads campaign analysed — "analyse the ONExxxxx campaign", "meta ads report", "relatório de campanha", "ad performance".
-version: 0.4.0
+version: 0.6.0
 ---
 
 > **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when the owner wants a Meta Ads campaign, ad set or property analysed — triggers "analyse the ONExxxxx campaign", "how is ONExxxxx doing", "meta ads report", "campaign report", "weekly ads report", "relatório de campanha", "analisar campanha", "como está o anúncio do ONE…", "ad performance", "retention / hook rate of our ads", "compare this run with the last one". Tool-first — `noctus.sw.meta_ads_report` (live Graph via the seed MetaAdapter, or the social-wiring app endpoint; one KPI engine) → saved run JSON → run-over-run report with a scorecard of past recommendations.
@@ -36,9 +36,17 @@ metric traps) and `kpis.md` in this folder (every formula). The numbers come fro
    (`until` empty = today). `source="live"` (default) reads Graph with the System-User token;
    `source="app"` reads the social-wiring endpoint (stored daily insights) — same engine, same numbers.
    A result with `error` is a stop: `meta_graph_error` with `rate_limited: true` means wait
-   `retry_after` seconds (our app is on the development tier — never run several properties in
-   parallel); anything else, report it. Check `len(report.ads)` against Ads Manager. Save the whole
-   result as `~/.noctusai/meta-ads/runs/<CODE>-<date>.json`.
+   `retry_after` seconds; anything else, report it. Check `len(report.ads)` against Ads Manager. Save
+   the whole result as `~/.noctusai/meta-ads/runs/<CODE>-<date>.json`.
+   **Several properties (a meeting brief, a weekly sweep):** read them with `source="app"` (no Graph
+   quota, seconds each; `org_id` is required with the service key) and spot-check the biggest ones
+   `live`, one after the other. The live budget is Meta's **ad-account score**: at our development
+   tier, 60 reads per ~300 s per ad account, and hitting it blocks the account for 300 s (code 17 /
+   subcode 2446079), the app's own sync included. One live report costs ~11 reads (more with several
+   ad sets), and the seed paces ads calls to stay under the score, so a live batch is slow by design
+   (~1–2 min per property after the first two). On the first `rate_limited` error, **stop the
+   whole batch** and wait `retry_after` before any other live call: every call inside the block is
+   scored and extends it.
 
 3. **Lifetime breakdowns (only if needed).** With a window, `report.breakdowns` covers the window only
    (lifetime breakdowns silently mix in old delivery). For lifetime placement / age, call the tool again
@@ -92,6 +100,20 @@ metric traps) and `kpis.md` in this folder (every formula). The numbers come fro
 `load_bundle.py` (SQLite) in `products/social-wiring/projects/meta-ads-snapshots/`. It has no KPI pack
 any more; read its numbers through the canon doc's field map.
 
+## Account brief (the weekly meeting)
+
+One call replaces the per-property loop and the hand-written SQL: `noctus.sw.meta_ads_account_report(since=<monday>, save_run=True)`
+(`source="app"`, stored data, seconds, no Graph quota; `org_id` defaults to env `META_ADS_ORG_ID`). Read it
+top-down: `totals` (spend; **CPL = Leads-objective spend ÷ its form leads**, never blended; active campaigns now) →
+`flags` (worst first; each cites its numbers and sample; thresholds in `report.thresholds`) → `status_changes`
+(campaign pauses/reactivations in the window, the #1 meeting topic; no actor) → `properties` (window vs
+lifetime CPL, link CTR, click→lead, CPM, hook 3 s, coverage) → `uncoded` (spend of ads without a ONE code).
+`save_run=True` keeps the run, so next week's brief diffs against it (`ads_kpis.diff_account_reports`).
+**Spot-check** the 2–3 biggest or most flagged properties with the per-property tool, `source="live"`, one after
+the other (stop the batch on the first `rate_limited`). `coverage.status` other than `complete` means the numbers
+are lower bounds: say so in the brief. `source="live"` on the account tool is for when stored data is stale: 4
+account-wide reads, and the first Graph error returns `error` + `incomplete: true` with no report.
+
 ## Guardrails
 
 - **Read-only.** GET requests only. Never change campaigns. Recommendations are for the owner to apply.
@@ -125,3 +147,13 @@ any more; read its numbers through the canon doc's field map.
   report and the in-app numbers can no longer disagree. Gaps vs the old pack, still open: the ad set's
   attribution setting, learning stage and bid strategy, and the campaign (CBO) budget are not in
   `adsets` yet (the seed `AdSet` does not carry them) — read them in Ads Manager until it does.
+- 2026-12-03 (Senseys brief, 13 properties): a 5-property live batch was blocked after the first
+  property: code 17 / subcode 2446079 "User request limit reached" = the **ad-account score** limit
+  (Marketing API "Ad Account Level API-Level Limits": read = 1 point, decay 300 s, dev tier max 60,
+  300 s block). Our transport paced all Graph calls at 3/s, read no wait for this error (v25 sends
+  no Retry-After) and retried 6 times INTO the block, then the next property started at once. Fixed
+  in the seed: Ads API calls pace on their own `meta_ads` bucket sized to the score, and 17/2446079
+  carries the documented block as its wait (`MetaRetryLater`, never retried inline). Method lesson:
+  multi-property views come from `source="app"`; live is for spot checks. The live check also found
+  that the app's lifetime numbers miss ads that stopped delivering (ONE10341: app R$ 1.686 / 60 leads
+  vs Meta R$ 2.332 / 76): lifetime from `app` is a floor until older ads are backfilled.

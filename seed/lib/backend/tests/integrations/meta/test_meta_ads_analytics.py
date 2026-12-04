@@ -33,6 +33,7 @@ from noctusai_lib.integrations.meta import (
     ad_analytics_row_from_body,
 )
 from noctusai_lib.integrations.meta import ads_kpis as K
+from tests.integrations.meta._one_key import ONE_KEY
 from noctusai_lib.integrations.meta._meta_api import DEFAULT_GRAPH_VERSION
 from noctusai_lib.integrations.meta.mappers import AD_ANALYTICS_VIDEO_FIELDS
 from noctusai_lib.integrations.meta.oauth_adapter import MetaOAuthAdapter
@@ -280,7 +281,7 @@ class TestFakeAdAccountInsights:
 
 class TestGoldenOne10449:
     def test_host_v2_per_ad(self):
-        k = K.ad_kpis(_ad(P49["lifetime_ad"], "ONE10449 Host v2"))
+        k = K.ad_kpis(_ad(P49["lifetime_ad"], "ONE10449 Host v2"), key_of=ONE_KEY)
         assert k.property_code == "ONE10449" and k.variant == "Host v2"
         assert k.spend == 103.98 and k.form_leads == 1 and k.cpl == pytest.approx(103.98)
         assert k.frequency == pytest.approx(1.26, abs=0.005)
@@ -376,7 +377,7 @@ class TestGoldenOne10341:
 
     def test_window_placement_breakdown(self):
         rep = K.build_property_report(
-            P41["lifetime_ad"], P41["daily_ad"], property_code="ONE10341",
+            P41["lifetime_ad"], P41["daily_ad"], key_of=ONE_KEY, property_code="ONE10341",
             window_since=P41["window_since"], breakdown_rows=P41["breakdowns_window"],
             campaign_objectives=P41["campaign_objectives"],
         )
@@ -390,7 +391,7 @@ class TestGoldenOne10341:
         assert b["instagram|feed"].spend == pytest.approx(31.46, abs=0.005) and b["instagram|feed"].form_leads == 0
 
     def test_pools_are_shared(self):
-        rep = K.build_property_report(P41["lifetime_ad"], property_code="ONE10341",
+        rep = K.build_property_report(P41["lifetime_ad"], key_of=ONE_KEY, property_code="ONE10341",
                                       adset_siblings=P41["adset_siblings"])
         assert rep.pools and all(p.kind == "shared" for p in rep.pools.values())
         assert all(p.other_ads > 0 for p in rep.pools.values())
@@ -399,29 +400,33 @@ class TestGoldenOne10341:
 # ─── ads_kpis units ───────────────────────────────────────────────────────
 
 
+def _code(name):
+    return ONE_KEY.parse(name)[0]
+
+
 class TestPropertyCode:
     def test_exact_code_token(self):
-        assert K.parse_property("ONE10449 Larissa v2") == ("ONE10449", "Larissa v2")
-        assert K.parse_property("one10647") == ("ONE10647", None)
-        assert K.parse_property_code("ONE104490 x") == "ONE104490"
-        assert K.parse_property_code("Público One") is None
+        assert ONE_KEY.parse("ONE10449 Larissa v2") == ("ONE10449", "Larissa v2")
+        assert ONE_KEY.parse("one10647") == ("ONE10647", None)
+        assert _code("ONE104490 x") == "ONE104490"
+        assert _code("Público One") is None
 
     def test_filter_property_rows_drops_contain_false_positives(self):
         rows = [{"ad_id": "1", "ad_name": "ONE10449 a"}, {"ad_id": "2", "ad_name": "ONE104490 b"}]
-        assert [r.ad_id for r in K.filter_property_rows(rows, "one10449")] == ["1"]
+        assert [r.ad_id for r in K.filter_property_rows(rows, "one10449", key_of=ONE_KEY)] == ["1"]
 
 
 class TestPoolStatus:
     def test_exclusive_shared_unknown(self):
-        assert K.pool_status("ONE101", [{"name": "ONE101 a"}, {"name": "ONE101 b"}]).kind == "exclusive"
+        assert K.pool_status("ONE101", [{"name": "ONE101 a"}, {"name": "ONE101 b"}], key_of=ONE_KEY).kind == "exclusive"
         s = K.pool_status("ONE101", [{"name": "ONE101"}, {"name": "ONE102", "effective_status": "ACTIVE"},
-                                   {"name": "ONE103", "effective_status": "PAUSED"}])
+                                   {"name": "ONE103", "effective_status": "PAUSED"}], key_of=ONE_KEY)
         assert (s.kind, s.ads, s.other_ads, s.other_active) == ("shared", 3, 2, 1)
-        assert K.pool_status("ONE101", None).kind == "unknown"
-        assert K.pool_status("ONE101", []).kind == "unknown"
+        assert K.pool_status("ONE101", None, key_of=ONE_KEY).kind == "unknown"
+        assert K.pool_status("ONE101", [], key_of=ONE_KEY).kind == "unknown"
 
     def test_prefix_code_is_not_the_same_property(self):
-        assert K.pool_status("ONE1044", [{"name": "ONE10449"}]).kind == "shared"
+        assert K.pool_status("ONE1044", [{"name": "ONE10449"}], key_of=ONE_KEY).kind == "shared"
 
 
 class TestCurve:
@@ -476,16 +481,18 @@ class TestBreakdownAggregate:
 class TestContract:
     def test_report_to_dict_is_json_and_matches_documented_keys(self):
         rep = K.build_property_report(
-            P41["lifetime_ad"], P41["daily_ad"], property_code="ONE10341",
+            P41["lifetime_ad"], P41["daily_ad"], key_of=ONE_KEY, property_code="ONE10341",
             window_since=P41["window_since"], breakdown_rows=P41["breakdowns_window"],
             adset_siblings=P41["adset_siblings"], campaign_objectives=P41["campaign_objectives"],
         )
         d = json.loads(json.dumps(rep.to_dict()))
-        assert d["schema"] == "noctus.meta-ads-kpis/v1.1"
+        assert d["schema"] == "noctus.meta-ads-kpis/v1.2"
         assert set(d) == {"schema", "property_code", "window", "ads", "objectives_lifetime",
                           "objectives_window", "daily", "breakdowns", "fatigue", "pools",
                           # v1.1
-                          "scope", "coverage", "attribution_windows", "adsets", "by_property", "notes"}
+                          "scope", "coverage", "attribution_windows", "adsets", "by_property", "notes",
+                          # v1.2
+                          "frequency"}
         assert d["scope"] == {"kind": "property", "id": "ONE10341"}
         assert set(d["coverage"]) == {"window_since", "window_until", "window_days", "days_with_rows",
                                       "first_row_date", "last_row_date", "history_since",
@@ -498,7 +505,8 @@ class TestContract:
             "form_leads", "cpl", "click_to_lead_pct", "qualified", "cost_per_qualified", "result",
             "rankings", "video",
             "label", "query_since", "query_until", "first_delivery", "last_delivery",
-            "form_leads_by_window", "attribution_setting", "effective_status", "unavailable"}
+            "form_leads_by_window", "attribution_setting", "effective_status", "unavailable",
+            "frequency_period", "reach_period", "frequency_daily_avg"}
         assert d["ads"][0]["ad_name"] == "ONE10341 - Golden November"  # spend desc
         assert set(d["ads"][0]["video"]) == {
             "views_3s", "plays", "thruplay", "views_6s", "views_30s", "hook_rate_pct", "hold_rate_pct",
@@ -514,5 +522,6 @@ class TestContract:
         assert set(f) == {"ad_id", "ad_name", "sufficient_history", "baseline", "recent", "change_pct", "signals",
                           "label", "reason", "first_delivery", "last_delivery"}
         assert set(f["baseline"]) == {"start", "end", "days_with_delivery", "spend", "impressions",
-                                      "frequency", "link_ctr_pct", "cpm", "form_leads", "cpl"}
+                                      "frequency", "link_ctr_pct", "cpm", "form_leads", "cpl",
+                                      "frequency_daily_avg", "frequency_period"}
         assert set(next(iter(d["pools"].values()))) == {"kind", "ads", "other_ads", "other_active"}

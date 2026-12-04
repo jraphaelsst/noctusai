@@ -22,7 +22,8 @@ one window pull per breakdown in ``BREAKDOWNS`` · the campaigns (objective per 
 each one's ads (shared-pool check) · the account activity since the window start (default ``ACTIVITY_DEFAULT_DAYS``).
 
 Config (env, repo-root ``.env``): live = ``META_SYSTEM_USER_TOKEN`` + ``META_AD_ACCOUNT_ID`` (``ad_account_id``
-overrides); app = ``NOCTUS_SW_URL`` + ``NOCTUS_SW_SERVICE_KEY`` (fallback ``NOCTUS_SW_TOKEN``) via ``_config.sw_config``.
+overrides); app = ``NOCTUS_SW_URL`` + ``NOCTUS_SW_SERVICE_KEY`` (fallback ``NOCTUS_SW_TOKEN``) via ``_config.sw_config``;
+the org of an app read defaults to ``META_ADS_ORG_ID`` when ``org_id`` is not passed.
 No secret is ever logged, returned or put in an error.
 """
 from __future__ import annotations
@@ -37,6 +38,7 @@ from typing import Any
 import httpx
 
 from tools.noctus.dev._http import bounded_client
+from tools.noctus.sw._ad_keys import one_key
 from tools.noctus.sw._config import sw_config
 
 SOURCES = ("live", "app")
@@ -51,6 +53,8 @@ BREAKDOWNS = (
 ACTIVITY_DEFAULT_DAYS = 30
 TOKEN_ENV = "META_SYSTEM_USER_TOKEN"
 ACCOUNT_ENV = "META_AD_ACCOUNT_ID"
+#: The org the app source reads when `org_id` is not passed (the service key carries no org; One Consultoria's).
+ORG_ENV = "META_ADS_ORG_ID"
 _CODE_RE = re.compile(r"^ONE\d{3,6}$")
 
 
@@ -80,6 +84,20 @@ def _parse_date(valor: str | None) -> date | None | dict[str, Any]:
         return _error("data_invalida", f"{valor!r} não é uma data YYYY-MM-DD.")
 
 
+def _validate_org(source: str, org_id: str | None) -> dict[str, Any] | None:
+    """The `org_id` rules both report tools share: app only, and a UUID."""
+    if not org_id:
+        return None
+    if source != "app":
+        return _error("org_id_so_no_app", "org_id só vale para source=app (o live lê a conta de anúncios do token).")
+    try:
+        if str(uuid.UUID(org_id)) != org_id.lower():
+            raise ValueError
+    except ValueError:
+        return _error("org_id_invalido", "org_id precisa ser um UUID.")
+    return None
+
+
 def _validate(code: str, since: str | None, until: str | None, source: str, org_id: str | None):
     codigo = (code or "").strip().upper()
     if not _CODE_RE.match(codigo):
@@ -94,15 +112,25 @@ def _validate(code: str, since: str | None, until: str | None, source: str, org_
         return _error("janela_invalida", "until sem since: a janela começa em since.")
     if d_since and d_until and d_until < d_since:
         return _error("janela_invalida", "until antes de since.")
-    if org_id:
-        if source != "app":
-            return _error("org_id_so_no_app", "org_id só vale para source=app (o live lê a conta de anúncios do token).")
-        try:
-            if str(uuid.UUID(org_id)) != org_id.lower():
-                raise ValueError
-        except ValueError:
-            return _error("org_id_invalido", "org_id precisa ser um UUID.")
+    err = _validate_org(source, org_id)
+    if err:
+        return err
     return codigo, d_since, d_until
+
+
+def default_org_id(org_id: str | None) -> tuple[str | None, dict[str, Any] | None]:
+    """``(org_id, None)``: the one passed, else ``META_ADS_ORG_ID`` when set (a UUID, else an error), else ``None``."""
+    if org_id:
+        return org_id, None
+    env = os.environ.get(ORG_ENV, "").strip()
+    if not env:
+        return None, None
+    try:
+        if str(uuid.UUID(env)) != env.lower():
+            raise ValueError
+    except ValueError:
+        return None, _error("org_id_env_invalido", f"{ORG_ENV} precisa ser um UUID.")
+    return env, None
 
 
 # ─── live ───────────────────────────────────────────────────────────────────
@@ -126,6 +154,7 @@ def _live(codigo: str, d_since: date | None, d_until: date | None, ad_account_id
     from noctusai_lib.integrations.meta import MetaGraphError, get_meta_adapter
     from noctusai_lib.integrations.meta import ads_kpis as K
 
+    key_of = one_key()  # One's `ONE<digits>` convention, injected: the seed engine has none
     token = os.environ.get(TOKEN_ENV, "").strip()
     acct = (ad_account_id or os.environ.get(ACCOUNT_ENV, "")).strip()
     if adapter is None and not token:
@@ -137,7 +166,8 @@ def _live(codigo: str, d_since: date | None, d_until: date | None, ad_account_id
     today = now.date()
     window = (d_since, d_until or today) if d_since else None
     try:
-        life = K.filter_property_rows(meta.ad_account_insights(acct, level="ad", name_contains=codigo[3:]), codigo)
+        life = K.filter_property_rows(meta.ad_account_insights(acct, level="ad", name_contains=codigo[3:]), codigo,
+                                    key_of=key_of)
         if not life:
             return _error("sem_anuncios", f"Nenhum anúncio com {codigo} no nome na conta {acct}.")
         ad_ids = sorted({r.ad_id for r in life if r.ad_id})
@@ -155,13 +185,13 @@ def _live(codigo: str, d_since: date | None, d_until: date | None, ad_account_id
         to_epoch = lambda d: int(datetime(d.year, d.month, d.day, tzinfo=timezone.utc).timestamp())  # noqa: E731
         ids = set(ad_ids) | camp_ids | set_ids
         activity = [a for a in meta.list_activities(acct, to_epoch(start), to_epoch(stop))
-                    if str(a.object_id) in ids or K.parse_property_code(str((a.raw or {}).get("object_name") or "")) == codigo]
+                    if str(a.object_id) in ids or key_of(K.AdRef(None, str((a.raw or {}).get("object_name") or ""))) == codigo]
     except MetaGraphError as exc:
         return _graph_error(exc, token)
     except httpx.HTTPError as exc:
         return _error("erro_de_rede", type(exc).__name__)  # never the request (the token rides in it)
     report = K.build_property_report(
-        life, daily, property_code=codigo,
+        life, daily, property_code=codigo, key_of=key_of,
         window_since=d_since.isoformat() if d_since else None, window_until=d_until.isoformat() if d_until else None,
         breakdown_rows=bds, adset_siblings=siblings, campaign_objectives=objectives,
     ).to_dict()
@@ -230,6 +260,9 @@ def meta_ads_report(
             return _error("ad_account_id_so_no_live", "ad_account_id só vale para source=live (o app usa a conta da org).")
         if d_since is None:
             return _error("since_obrigatorio_no_app", "source=app precisa de since (o endpoint do app sempre tem janela).")
+        org_id, org_err = default_org_id(org_id)
+        if org_err:
+            return org_err
         return _app(codigo, d_since.isoformat(), d_until.isoformat(), org_id, _transport)
     return _live(codigo, d_since, d_until, ad_account_id, _adapter, agora)
 
@@ -246,7 +279,7 @@ def register(server) -> None:
             "source=live (default): seed MetaAdapter on META_SYSTEM_USER_TOKEN + META_AD_ACCOUNT_ID (ad_account_id "
             "overrides), sequential quota-aware Graph reads; Graph errors come back as error.codigo=meta_graph_error "
             "(code, rate_limited, retry_after). source=app: GET the social-wiring endpoint (NOCTUS_SW_URL + "
-            "NOCTUS_SW_SERVICE_KEY; org_id targets an org). Same engine either way; KPIs are never computed by the tool."
+            "NOCTUS_SW_SERVICE_KEY; org_id targets an org, default env META_ADS_ORG_ID). Same engine either way; KPIs are never computed by the tool."
         ),
     )
     def _meta_ads_report(code: str, since: str | None = None, until: str | None = None, source: str = "live",
@@ -255,4 +288,4 @@ def register(server) -> None:
                                ad_account_id=ad_account_id)
 
 
-__all__ = ["BREAKDOWNS", "meta_ads_report", "register"]
+__all__ = ["BREAKDOWNS", "default_org_id", "meta_ads_report", "register"]
