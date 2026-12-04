@@ -11,22 +11,6 @@
 
 ---
 
-## Teste de entrada (para pular a aula)
-
-> Acertou as 3? Pode ir para o Módulo 1.
-
-1. O que significam KISS e YAGNI?
-2. Uma startup com 200 usuários vai começar com microsserviços e várias filas de mensagens "para já nascer escalável". Qual é o problema?
-3. Você decidiu pular uma proteção porque o produto ainda é pequeno. O que você precisa fazer com essa decisão?
-
-<details><summary>Respostas</summary>
-
-1. KISS: *Keep It Simple* (mantenha simples). YAGNI: *You Aren't Gonna Need It* (você não vai precisar disso, pelo menos não agora).
-2. Ela paga hoje o custo de uma complexidade feita para um problema que talvez nunca chegue, e perde velocidade justo quando mais precisa dela.
-3. Registrar: o que foi pulado, por quê, e qual sinal faz a gente rever (por exemplo, "quando passar de 10 mil usuários").
-</details>
-
----
 
 ## Roteiro
 
@@ -89,6 +73,23 @@ Num sistema único, corrigir uma fronteira é mover código. Em microsserviços,
 **NARRAÇÃO:**
 Resumindo: projete para o problema que você tem, não para o que você imagina. Mantenha simples, e registre cada atalho com o motivo e a hora de rever.
 Com isso, você fecha o Módulo 0. No próximo módulo, a gente desce para a base: como o computador e a rede funcionam de verdade.
+
+---
+
+## Teste da aula (3 perguntas)
+
+> Feito ao final da aula, depois do fechamento. Acertou as 3? A aula está fixada. Errou alguma? Volte ao trecho do roteiro que responde a ela antes de seguir.
+
+1. O que significam KISS e YAGNI?
+2. Uma startup com 200 usuários vai começar com microsserviços e várias filas de mensagens "para já nascer escalável". Qual é o problema?
+3. Você decidiu pular uma proteção porque o produto ainda é pequeno. O que você precisa fazer com essa decisão?
+
+<details><summary>Respostas</summary>
+
+1. KISS: *Keep It Simple* (mantenha simples). YAGNI: *You Aren't Gonna Need It* (você não vai precisar disso, pelo menos não agora).
+2. Ela paga hoje o custo de uma complexidade feita para um problema que talvez nunca chegue, e perde velocidade justo quando mais precisa dela.
+3. Registrar: o que foi pulado, por quê, e qual sinal faz a gente rever (por exemplo, "quando passar de 10 mil usuários").
+</details>
 
 ---
 

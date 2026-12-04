@@ -11,22 +11,6 @@
 
 ---
 
-## Teste de entrada (para pular a aula)
-
-> Acertou as 3? Pode ir para a aula 0.2.
-
-1. "Aquele app tem um system design bonito" está se referindo às telas e cores do app. **Certo ou errado?**
-2. Cite as 3 perguntas que um arquiteto faz sobre qualquer sistema.
-3. Você colocou um cache na frente do banco de dados. Que nova responsabilidade passou a ser sua?
-
-<details><summary>Respostas</summary>
-
-1. Errado. Isso é design de interface. System design é como as peças por trás das telas se organizam.
-2. O que acontece quando ele **falha**? Quando ele **cresce**? Quando ele **muda**?
-3. Garantir que o cache não mostre dado velho depois que o banco mudou: manter os dois em sincronia.
-</details>
-
----
 
 ## Roteiro
 
@@ -123,6 +107,23 @@ Cada uma dessas palavras vai ganhar aulas próprias. Por enquanto, guarde as per
 **NARRAÇÃO:**
 Resumindo: system design não é sobre telas, nem sobre framework, nem sobre caixinhas. É sobre escolher peças, ligar essas peças, e saber responder o que acontece quando o sistema falha, cresce e muda.
 Na próxima aula, a gente olha para qualquer aplicação de um jeito novo: como um sistema de dados.
+
+---
+
+## Teste da aula (3 perguntas)
+
+> Feito ao final da aula, depois do fechamento. Acertou as 3? A aula está fixada. Errou alguma? Volte ao trecho do roteiro que responde a ela antes de seguir.
+
+1. "Aquele app tem um system design bonito" está se referindo às telas e cores do app. **Certo ou errado?**
+2. Cite as 3 perguntas que um arquiteto faz sobre qualquer sistema.
+3. Você colocou um cache na frente do banco de dados. Que nova responsabilidade passou a ser sua?
+
+<details><summary>Respostas</summary>
+
+1. Errado. Isso é design de interface. System design é como as peças por trás das telas se organizam.
+2. O que acontece quando ele **falha**? Quando ele **cresce**? Quando ele **muda**?
+3. Garantir que o cache não mostre dado velho depois que o banco mudou: manter os dois em sincronia.
+</details>
 
 ---
 
