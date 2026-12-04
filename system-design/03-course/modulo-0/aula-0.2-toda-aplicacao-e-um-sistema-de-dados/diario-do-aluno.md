@@ -6,7 +6,7 @@
 | Pergunta | Resposta |
 |---|---|
 | Data | |
-| Fez o teste de entrada? Quantas acertou? | |
+| Fez o teste da aula (no final)? Quantas acertou? | |
 | Onde travou ou precisou reler? | |
 | Algum termo apareceu sem explicação? | |
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |

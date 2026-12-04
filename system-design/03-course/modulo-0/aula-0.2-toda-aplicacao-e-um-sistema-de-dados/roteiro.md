@@ -11,22 +11,6 @@
 
 ---
 
-## Teste de entrada (para pular a aula)
-
-> Acertou as 3? Pode ir para a aula 0.3.
-
-1. Na maioria das aplicações modernas, o que costuma ser o problema mais difícil: a velocidade do processador ou os dados?
-2. O que é um **dado derivado**? Dê um exemplo.
-3. Se o número de curtidas mostrado num post estiver diferente do número real, qual dos dois está certo?
-
-<details><summary>Respostas</summary>
-
-1. Os dados: o volume, a complexidade e a velocidade com que eles mudam. O processador raramente é o limite.
-2. Um dado calculado ou copiado a partir de outro, para servir um uso específico. Exemplos: o contador de curtidas, o relatório de vendas, as recomendações.
-3. O dado original, a fonte da verdade. O contador é derivado e pode estar atrasado.
-</details>
-
----
 
 ## Roteiro
 
@@ -99,6 +83,23 @@ Um conselho de quem trabalha com isso: a grande virada de quem vira arquiteto é
 **NARRAÇÃO:**
 Resumindo: toda aplicação é um sistema de dados. Siga o dado, ache a fonte da verdade e trate o resto como cópia.
 Na próxima aula, a gente vê como um arquiteto julga um sistema: pelo comportamento dele.
+
+---
+
+## Teste da aula (3 perguntas)
+
+> Feito ao final da aula, depois do fechamento. Acertou as 3? A aula está fixada. Errou alguma? Volte ao trecho do roteiro que responde a ela antes de seguir.
+
+1. Na maioria das aplicações modernas, o que costuma ser o problema mais difícil: a velocidade do processador ou os dados?
+2. O que é um **dado derivado**? Dê um exemplo.
+3. Se o número de curtidas mostrado num post estiver diferente do número real, qual dos dois está certo?
+
+<details><summary>Respostas</summary>
+
+1. Os dados: o volume, a complexidade e a velocidade com que eles mudam. O processador raramente é o limite.
+2. Um dado calculado ou copiado a partir de outro, para servir um uso específico. Exemplos: o contador de curtidas, o relatório de vendas, as recomendações.
+3. O dado original, a fonte da verdade. O contador é derivado e pode estar atrasado.
+</details>
 
 ---
 

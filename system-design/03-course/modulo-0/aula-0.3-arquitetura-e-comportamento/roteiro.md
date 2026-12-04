@@ -11,22 +11,6 @@
 
 ---
 
-## Teste de entrada (para pular a aula)
-
-> Acertou as 3? Pode ir para a aula 0.4.
-
-1. Um sistema funciona perfeitamente hoje. Isso garante que ele está bem projetado? Por quê?
-2. Cite as 4 situações em que um arquiteto examina o comportamento de um sistema.
-3. Num app de delivery, onde vale mais a pena gastar esforço de arquitetura: na tela de "sobre nós" ou no pagamento? Por quê?
-
-<details><summary>Respostas</summary>
-
-1. Não. Um bom desenho se prova quando o sistema cresce, falha, sofre pressão e muda, não num dia tranquilo.
-2. Quando ele cresce, quando ele falha, quando ele sofre pressão (picos) e quando ele evolui com o tempo.
-3. No pagamento: envolve dinheiro, integração com terceiros e consequências sérias se der errado.
-</details>
-
----
 
 ## Roteiro
 
@@ -90,6 +74,23 @@ Saber onde **não** gastar esforço também é arquitetura.
 **NARRAÇÃO:**
 Resumindo: um sistema se prova quando cresce, falha, sofre pressão e evolui. Julgue pelo comportamento e gaste esforço onde o erro custa caro.
 Na próxima aula: por que nunca existe a solução perfeita.
+
+---
+
+## Teste da aula (3 perguntas)
+
+> Feito ao final da aula, depois do fechamento. Acertou as 3? A aula está fixada. Errou alguma? Volte ao trecho do roteiro que responde a ela antes de seguir.
+
+1. Um sistema funciona perfeitamente hoje. Isso garante que ele está bem projetado? Por quê?
+2. Cite as 4 situações em que um arquiteto examina o comportamento de um sistema.
+3. Num app de delivery, onde vale mais a pena gastar esforço de arquitetura: na tela de "sobre nós" ou no pagamento? Por quê?
+
+<details><summary>Respostas</summary>
+
+1. Não. Um bom desenho se prova quando o sistema cresce, falha, sofre pressão e muda, não num dia tranquilo.
+2. Quando ele cresce, quando ele falha, quando ele sofre pressão (picos) e quando ele evolui com o tempo.
+3. No pagamento: envolve dinheiro, integração com terceiros e consequências sérias se der errado.
+</details>
 
 ---
 

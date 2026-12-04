@@ -23,7 +23,7 @@ produto. Os blocos **TELA** dos roteiros já são a base de cada tela.
 - **Aulas curtas:** de 5 a 10 minutos, com um conceito por aula. Se precisar de mais, vira duas aulas.
 - **Simples sem ser raso:** a linguagem é de quem começa do zero, mas o termo técnico certo aparece sempre e é explicado na hora.
 - **Tom profissional:** nada de "hack", nada de promessa. É o raciocínio de um arquiteto, mostrado passo a passo.
-- **Dois públicos, uma trilha:** cada aula abre com um **teste de entrada** de 3 perguntas. Quem acerta as três pula a aula. Cada nível também tem uma **prova de nível** para quem já trabalha na área.
+- **Dois públicos, uma trilha:** cada aula termina com um **teste da aula** de 3 perguntas, para fixar o conteúdo (decisão do dono, 2026-12-04: não há teste para pular aula no início). Quem já trabalha na área pula pela **prova de nível**, que existe em cada nível.
 - **Decidir com números, não com nomes de tecnologia:** nenhuma ferramenta aparece antes do problema que ela resolve.
 - **Toda aula tem o mesmo formato:**
   1. Uma pergunta de abertura.
@@ -31,8 +31,9 @@ produto. Os blocos **TELA** dos roteiros já são a base de cada tela.
   3. Um exemplo real.
   4. "O que você abre mão" (o trade-off).
   5. **"Da prática"**: um conselho de quem já viveu aquilo (ver abaixo).
-  6. Um exercício curto.
-  7. Uma frase-resumo.
+  6. O teste da aula: 3 perguntas, no final.
+  7. Um exercício curto.
+  8. Uma frase-resumo.
 - **Exercício aplicado:** sempre que der, o exercício usa um sistema real (um app que o aluno conhece, ou o exemplo do curso).
 
 ## A camada "Da prática"
@@ -67,7 +68,7 @@ Nível 3 · ARQUITETO             → quem projeta (equivale a "sênior → arqu
 
 | Aula | Objetivo (ao final, o aluno consegue…) | Fontes |
 |---|---|---|
-| 00.1 Como este curso funciona | Usar o teste de entrada, a prova de nível e o mapa do curso. | — |
+| 00.1 Como este curso funciona | Usar o teste da aula, a prova de nível e o mapa do curso. | — |
 | 00.2 Como estudar sem travar | Seguir em frente quando trava, voltar depois, aprender fazendo, usar documentação oficial e IA como tutor. | S3 insights A (método de estudo) |
 | 00.3 Os papéis: dev, arquiteto de software, arquiteto de soluções | Saber o que cada papel decide: design de baixo nível vs alto nível, requisitos funcionais vs não funcionais. | S3 L05 (G23) |
 

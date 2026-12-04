@@ -11,22 +11,6 @@
 
 ---
 
-## Teste de entrada (para pular a aula)
-
-> Acertou as 3? Pode ir para a aula 0.5.
-
-1. "Qual é o melhor banco de dados?" Por que essa pergunta não tem resposta?
-2. No caso do feed de uma rede social, o que significa "fazer o trabalho na leitura" e "fazer o trabalho na escrita"?
-3. Complete: uma escolha técnica só está bem justificada quando você diz o que ganha **e** ______.
-
-<details><summary>Respostas</summary>
-
-1. Porque "melhor" depende do problema: cada banco é bom numa coisa e paga um preço em outra.
-2. Na leitura: montar o feed na hora em que a pessoa abre o app. Na escrita: montar o feed de cada seguidor já no momento em que alguém posta.
-3. O que perde (o que você aceita sofrer).
-</details>
-
----
 
 ## Roteiro
 
@@ -95,6 +79,23 @@ Se a resposta for "não sei", você ainda não está pronto para escolher.
 **NARRAÇÃO:**
 Resumindo: não existe solução perfeita. Existe a troca certa para o seu problema, e quem decide são os números e os requisitos, não a moda.
 Na próxima aula: o erro oposto, que é construir o que você ainda não precisa.
+
+---
+
+## Teste da aula (3 perguntas)
+
+> Feito ao final da aula, depois do fechamento. Acertou as 3? A aula está fixada. Errou alguma? Volte ao trecho do roteiro que responde a ela antes de seguir.
+
+1. "Qual é o melhor banco de dados?" Por que essa pergunta não tem resposta?
+2. No caso do feed de uma rede social, o que significa "fazer o trabalho na leitura" e "fazer o trabalho na escrita"?
+3. Complete: uma escolha técnica só está bem justificada quando você diz o que ganha **e** ______.
+
+<details><summary>Respostas</summary>
+
+1. Porque "melhor" depende do problema: cada banco é bom numa coisa e paga um preço em outra.
+2. Na leitura: montar o feed na hora em que a pessoa abre o app. Na escrita: montar o feed de cada seguidor já no momento em que alguém posta.
+3. O que perde (o que você aceita sofrer).
+</details>
 
 ---
 
