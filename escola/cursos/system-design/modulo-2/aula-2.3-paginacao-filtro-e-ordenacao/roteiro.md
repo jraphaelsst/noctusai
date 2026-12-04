@@ -5,13 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 2 · APIs: o contrato do sistema |
-| Duração-alvo | ~4,0 min de narração (≈ 695 palavras a ~175 palavras/min), mais as pausas de interação |
-| Objetivo | Ao final, o aluno decide como devolver listas grandes sem derrubar o servidor: põe limite em toda lista, escolhe entre paginação por deslocamento e por cursor pelo tipo de tela, e faz filtro e ordenação no servidor, só nos campos que o banco consegue atender bem. |
+| Duração-alvo | ~4,8 min de narração (≈ 834 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno decide como devolver listas grandes sem derrubar o servidor: põe limite em toda lista, escolhe entre paginação por deslocamento (offset) e por cursor pelo tipo de tela, sabe que o cursor é emitido pelo servidor (nunca o horário do cliente), e faz filtro e ordenação no servidor, só nos campos que o banco consegue atender bem. |
 | Pré-requisito | Aulas 2.1 e 2.2 |
-| Fontes (internas, não narradas) | S3 L03 (coluna 13: paginação, filtro/ordenação; exemplo do marketplace) · S3 insights I1-41, I1-42 · conhecimento consolidado sobre paginação por deslocamento (OFFSET/LIMIT) vs por chave/cursor (*keyset pagination*): custo de percorrer e descartar linhas, deslocamento de itens com inserções, desempate por chave única · documentação pública de APIs com paginação por cursor (ex.: GitHub, Stripe) |
-| Aplicação de referência | feed infinito do Instagram (cursor) · lista de produtos do Mercado Livre (páginas numeradas, filtro e ordenação), reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
+| Fontes (internas, não narradas) | S3 L03 (coluna 13: paginação, filtro/ordenação; exemplo do marketplace) · S3 insights I1-41, I1-42 · conhecimento consolidado sobre paginação por deslocamento (OFFSET/LIMIT) vs por chave/cursor (*keyset pagination*): custo de percorrer e descartar linhas, deslocamento de itens com inserções, desempate por chave única · documentação pública de APIs com paginação por cursor (ex.: GitHub, Stripe) · 2º exemplo do "Da prática" (sincronização por horário do cliente), corrigido: Renato Augusto, YouTube `qMPfjCH3qQU` [38:00–40:00] (o agente local pergunta "o que mudou desde" com o horário do último arquivo). Versão precisa ensinada: relógio do cliente diverge do servidor, horários iguais empatam e uma gravação confirmada depois de um horário já lido fica invisível; o cursor é um número crescente emitido pelo servidor na ordem de confirmação (log de mudanças, com exclusões como lápides), como nos cursores de mudança de APIs públicas de arquivos |
+| Aplicação de referência | feed infinito do Instagram (cursor) · lista de produtos do Mercado Livre (páginas numeradas, filtro e ordenação), reais · sincronização de arquivos de um drive na nuvem (simulado, 2º exemplo) (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
-| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Status do roteiro | v1, rascunho para o primeiro aluno testar |
+| Mudanças | v1 (2026-12-04): "Da prática" mantido e ganha o 2º exemplo, a sincronização por horário do cliente corrigida para um cursor emitido pelo servidor |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -78,7 +79,7 @@ Mas lembre da aula dois ponto um: a API é um contrato. Cada filtro e cada orden
 Paginar passa trabalho para o cliente: vários pedidos, guardar o cursor, tratar o fim da lista.
 E até o total tem preço. Contar milhões de linhas a cada pedido é caro, por isso muitos sites mostram "mais de mil resultados" em vez do número exato.
 
-### 7. Da prática (≈ 45 s)
+### 7. Da prática (≈ 1 min 30 s)
 
 **TELA:** um endpoint "listar pedidos" funciona com dez linhas em teste. Corta para produção: a mesma chamada encontra um milhão de linhas e o servidor fica vermelho. Depois, o mesmo endpoint com o selo "limite" desde o primeiro dia.
 
@@ -86,6 +87,13 @@ E até o total tem preço. Contar milhões de linhas a cada pedido é caro, por 
 Quem já operou sistemas conhece esta história: o endpoint que lista tudo funciona no teste, com dez registros, e derruba o servidor em produção, quando alguém pede a lista completa.
 O conselho: ponha o limite e a paginação desde o primeiro dia, mesmo com a lista pequena. Agora custa quase nada. Depois, é uma mudança no contrato, e todo cliente que esperava a lista inteira quebra.
 Uma boa revisão para fazer com uma IA: mostre seus endpoints e pergunte quais devolvem listas sem limite.
+
+**TELA:** dois relógios lado a lado: "computador do usuário · 14:32:45" e "servidor · 14:33:10" (valores de exemplo), com os ponteiros discordando. Três cartões de mudança caem entre os horários e um deles some por uma fresta. Depois, o mesmo quadro vira uma fileira de slots numerados, "mudança 1041, 1042, 1043", e um ponteiro do Cliente marca "cursor: 1042". Uma mudança "apagado" ocupa o seu slot como as outras.
+
+**NARRAÇÃO:**
+Um segundo caso, de quem desenha sincronização de arquivos, mostra de onde o cursor deve vir. Um app de computador pergunta de tempos em tempos: o que mudou desde tal horário? E manda o horário do último arquivo que ele tem.
+Parece um cursor, mas falha de três jeitos. O relógio do computador pode estar adiantado ou atrasado em relação ao servidor. Duas mudanças podem ter o mesmo horário, e uma fica para trás. E uma gravação que começou antes, mas só foi confirmada depois, recebe um horário que o cliente já passou: ninguém nunca a vê.
+A correção: o servidor numera cada mudança, na ordem em que é confirmada, inclusive as exclusões, e devolve esse número como cursor. O cliente só repete o que recebeu. **O cursor é emitido pelo servidor, nunca tirado do relógio de quem pede.**
 
 ### 8. Fechamento (≈ 20 s)
 
@@ -138,4 +146,5 @@ Bônus com IA: peça a uma IA (o Claude Code ou a que você usa) para escrever o
 | Paginação por cursor | "me dê os próximos depois deste item": custo estável, sem saltar páginas |
 | Cursor | marcador do último item entregue, que o cliente devolve no próximo pedido |
 | Desempate | um campo único (como o identificador) que garante uma ordem sem empates |
+| Cursor emitido pelo servidor | número crescente que o servidor dá a cada mudança, na ordem em que ela é confirmada; o cliente só devolve o que recebeu |
 | Filtro e ordenação | escolher e ordenar os itens no servidor, usando os índices do banco |

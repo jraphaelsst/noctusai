@@ -5,13 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 1 · Como o computador e a rede funcionam |
-| Duração-alvo | ~3,6 min de narração (≈ 627 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~4,1 min de narração (≈ 722 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno diferencia concorrência de paralelismo e reconhece onde cada um aparece num servidor: concorrência para esperar muitas coisas, paralelismo para calcular mais rápido. |
 | Pré-requisito | Aula 1.2 |
-| Fontes (internas, não narradas) | S3 L04 (tópico 8c; lacuna G5) · S3 insight I1-22 · conhecimento consolidado de sistemas operacionais e programação concorrente (núcleos, laço de eventos, condição de corrida, lei de Amdahl) · documentação do Node.js (laço de eventos) · relato público da equipe do WhatsApp (2012: mais de 2 milhões de conexões TCP simultâneas num servidor, com Erlang) |
-| Aplicação de referência | WhatsApp (milhões de conexões abertas), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
+| Fontes (internas, não narradas) | S3 L04 (tópico 8c; lacuna G5) · S3 insight I1-22 · conhecimento consolidado de sistemas operacionais e programação concorrente (núcleos, laço de eventos, condição de corrida, lei de Amdahl) · documentação do Node.js (laço de eventos) · relato público da equipe do WhatsApp (2012: mais de 2 milhões de conexões TCP simultâneas num servidor, com Erlang) · Renato Augusto, YouTube `VW2mywTTz80` [22:06–26:32] (paralelismo de CPU e GPU como arma de quem quebra senhas; a conta de tentativas do vídeo é ilustrativa, não medida, e não ensinamos que o bcrypt "deixou de ser seguro": ver 4.3) · versão precisa: trava otimista quase não custa com pouca contenção · OWASP Password Storage Cheat Sheet (funções que exigem memória, como Argon2id, limitam o ataque paralelo) |
+| Aplicação de referência | WhatsApp (milhões de conexões abertas), real · quebra de uma base de senhas vazada (sem marca), simulada (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
-| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Status do roteiro | v1, rascunho para o primeiro aluno testar |
+| Mudanças | v1 (2026-12-04): "Da prática" ganha o paralelismo do atacante (núcleos e placa de vídeo testando senhas); proteção contra corrida "quase não custa com pouca disputa" |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -65,17 +66,18 @@ Concorrência para as milhões de esperas, paralelismo para usar a máquina inte
 **TELA:** duas tarefas leem a mesma caixa "estoque: 1" ao mesmo tempo. As duas veem "1", as duas vendem, as duas gravam "0". Resultado: dois itens vendidos, um em estoque. Rótulo: "condição de corrida". Depois, uma barra de trabalho com um trecho que não se divide: mais núcleos não encurtam esse trecho.
 
 **NARRAÇÃO:**
-O preço da concorrência: quando duas tarefas mexem no mesmo dado em momentos que se misturam, o resultado pode sair errado. Dois compradores leem o mesmo estoque, de um item só, e os dois conseguem comprar. Isso se chama **condição de corrida**, e vai voltar várias vezes neste curso.
+O preço da concorrência: quando duas tarefas mexem no mesmo dado em momentos que se misturam, o resultado pode sair errado. Dois compradores leem o mesmo estoque, de um item só, e os dois conseguem comprar. Isso se chama **condição de corrida**, e vai voltar várias vezes neste curso. A boa notícia: quando a disputa pelo mesmo dado é rara, a proteção quase não custa.
 E o paralelismo tem teto. A parte do trabalho que não dá para dividir continua em sequência, e núcleo a mais não acelera essa parte.
 
-### 6. Da prática (≈ 20 s)
+### 6. Da prática (≈ 45 s)
 
-**TELA:** uma pergunta no centro: "o servidor está esperando ou calculando?". Duas setas: "esperando → concorrência" e "calculando → paralelismo".
+**TELA:** uma pergunta no centro: "o servidor está esperando ou calculando?". Duas setas: "esperando → concorrência" e "calculando → paralelismo". Depois, o quadro muda para o lado de quem ataca: uma fileira de 16 núcleos, cada um testando uma senha ("tentativa 1", "tentativa 2"…), e em seguida uma placa de vídeo com milhares de núcleos pequenos em grade, todos acesos. Um contador "senhas testadas por segundo" dispara. Nota: "conta ilustrativa, valores de exemplo".
 
 **NARRAÇÃO:**
-Um conselho de quem trabalha com isso: concorrência parece difícil para quem pulou a base. Para quem já entende processo, thread e processador, ela fica quase óbvia.
-E antes de sair adicionando threads, faça uma pergunta: o meu servidor está esperando ou está calculando? Se está esperando, a resposta é concorrência. Se está calculando, é paralelismo.
-Errar essa leitura gasta máquina sem ganhar velocidade.
+Um conselho de quem trabalha com isso: antes de sair adicionando threads, pergunte se o servidor está esperando ou calculando. Esperando, a resposta é concorrência. Calculando, é paralelismo. Errar essa leitura gasta máquina sem ganhar velocidade.
+E um caso que mostra o paralelismo do outro lado: quem rouba uma base de senhas. Testar senhas é conta pura, sem nenhuma espera, e cada tentativa é independente das outras. É o trabalho perfeito para dividir.
+Um processador comum tem dezesseis núcleos. Uma placa de vídeo tem milhares de núcleos pequenos. Cada núcleo a mais é mais tentativas por segundo.
+É por isso que senhas são guardadas com funções lentas de propósito, que também exigem muita memória por tentativa: a memória é o que a placa de vídeo não tem para todos os núcleos ao mesmo tempo. Isso volta na aula de senhas, no módulo quatro.
 
 ### 7. Fechamento (≈ 15 s)
 
@@ -128,3 +130,4 @@ Na próxima aula: o caminho completo de um clique, do celular até o banco de da
 | Laço de eventos | modelo em que uma thread dispara as esperas e segue atendendo, sem ficar parada |
 | Condição de corrida | erro em que o resultado depende da ordem em que tarefas concorrentes mexem no mesmo dado |
 | Erlang | linguagem com processos próprios, muito leves, feita para muitas conexões ao mesmo tempo |
+| Placa de vídeo (GPU) | processador com milhares de núcleos pequenos, ótimo para conta repetida e independente |

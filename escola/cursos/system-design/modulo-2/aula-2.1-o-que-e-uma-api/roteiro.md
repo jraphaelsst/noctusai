@@ -5,13 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 2 · APIs: o contrato do sistema |
-| Duração-alvo | ~4,0 min de narração (≈ 707 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~4,4 min de narração (≈ 770 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno vê a API como a fronteira que o resto do sistema promete respeitar: sabe o que um contrato de API define (pedidos, dados de entrada, respostas, erros) e por que o lado de dentro pode mudar e a fronteira não. |
-| Pré-requisito | Módulo 1 (em especial 1.4 Cliente e servidor e 1.6 HTTP em 10 minutos) |
-| Fontes (internas, não narradas) | S3 L03 (coluna 13, "APIs & integrations"; lacuna G1) · documentação pública da API do Stripe (valores na menor unidade da moeda, erros tipados) · "lei de Hyrum" (observação de engenharia, H. Wright, hyrumslaw.com) · S3 insight I1-30 (conceito antes da mecânica) |
-| Aplicação de referência | Stripe / Mercado Pago (APIs públicas de pagamento, estáveis por anos), reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
+| Pré-requisito | Módulo 1 (em especial 1.4 Cliente e servidor e 1.6 HTTP: ler uma requisição e uma resposta) |
+| Fontes (internas, não narradas) | S3 L03 (coluna 13, "APIs & integrations"; lacuna G1) · documentação pública da API do Stripe (valores na menor unidade da moeda, erros tipados) · "lei de Hyrum" (observação de engenharia, H. Wright, hyrumslaw.com) · S3 insight I1-30 (conceito antes da mecânica) · Renato Augusto, YouTube `8xFBQc1A4B8` [15:30–17:31] (serviço de pedidos que conhece os contratos de estoque, nota fiscal e entrega; mudar um endpoint quebra todos os chamadores) · Renato Augusto, YouTube `wfcEM5GNOaE` [25:30–26:31] (orquestrador acoplado aos contratos que chama) |
+| Aplicação de referência | Stripe / Mercado Pago (APIs públicas de pagamento, estáveis por anos), reais, no exemplo e no fecho · serviço de pedidos de um marketplace (simulado) no "Da prática" (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
-| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Status do roteiro | v1, rascunho para o primeiro aluno testar |
+| Mudanças | v1 (2026-12-04): "Da prática" trocado em parte pelo caso do serviço que conhece três contratos; a lei de Hyrum vira o fecho, ligada aos serviços de pagamento |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -70,15 +71,16 @@ Empresas assim mantêm o contrato estável por anos, porque milhares de lojas de
 O preço do contrato é perder liberdade justamente na fronteira. Depois que alguém começa a usar a sua API, cada campo publicado vira uma promessa difícil de desfazer.
 Por isso, desenhar uma API pede cuidado antes de publicar: o nome dos campos, o formato dos valores, os erros possíveis. Errar dentro do servidor custa uma correção. Errar no contrato custa a confiança de quem depende de você.
 
-### 6. Da prática (≈ 50 s)
+### 6. Da prática (≈ 1 min)
 
-**TELA:** duas colunas. À esquerda, "o que está escrito no contrato". À direita, "o que o cliente usa de verdade", que tem itens a mais: "a ordem da lista", "o tempo de resposta", "o texto da mensagem de erro".
+**TELA:** a peça **Servidor (API)** "pedidos" no centro, ligada por três setas a três outras peças Servidor (API): "estoque", "nota fiscal", "entrega". Um rótulo pequeno: "pedidos conhece 3 contratos". Depois, o endereço da "nota fiscal" muda de rótulo (`/notas` → `/documentos-fiscais`, valores de exemplo). Três chamadores dela, "pedidos", "devoluções" e "relatórios", ganham ao mesmo tempo o halo de alerta. Por fim, as setas que sobram se afinam: cada uma vira uma etiqueta "dependência".
 
 **NARRAÇÃO:**
-Duas coisas que quem mantém APIs aprende cedo.
-A primeira: escreva o contrato antes do código. Liste os pedidos, os campos e os erros, mostre para quem vai usar, e só depois implemente. Dá para fazer isso junto com uma IA, como o Claude Code ou a IA que você usa: você descreve o caso, ela propõe o contrato, e você revisa campo por campo.
-A segunda é uma observação conhecida entre quem trabalha com isso: com usuários suficientes, alguém vai depender de tudo o que a sua API faz, não só do que está escrito. A ordem em que a lista volta. O texto de uma mensagem de erro.
-Então trate qualquer comportamento visível como parte do contrato, mesmo o que você nunca prometeu.
+Um caso que aparece muito quando o sistema é dividido em vários serviços. Imagine o serviço de pedidos de um marketplace. Para fechar uma compra, ele chama o estoque, a nota fiscal e a entrega. Ou seja: ele conhece três contratos de cor.
+Um dia, o time da nota fiscal muda um endereço. O pedido quebra. E não só ele: todo serviço que chamava a nota fiscal quebra junto. Você mexe num lugar e precisa consertar vários.
+O mesmo vale para um coordenador central de fluxo, que você vai ver no nível três, na aula de saga: cada contrato que ele chama e que muda obriga a mudar o coordenador também.
+A lição não é "nunca chame outro serviço". É esta: **cada contrato que você conhece é uma dependência**. Conheça só os que precisa, e trate os seus como promessa.
+E uma observação conhecida entre quem mantém APIs: com usuários suficientes, alguém vai depender de tudo o que a sua API faz, até do que você nunca prometeu, como a ordem da lista. É por isso que os serviços de pagamento do começo da aula mudam tão devagar.
 
 ### 7. Fechamento (≈ 20 s)
 

@@ -8,7 +8,7 @@
 | Duração-alvo | ~3,9 min de narração (≈ 691 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno reconhece o problema N+1 (uma consulta para a lista e mais uma por item) e o corrige com JOIN ou busca em lote, garantindo que o número de consultas não cresça com a lista. |
 | Pré-requisito | Aulas 3.2 e 3.4 · aula 1.7 (latência e idas e voltas) |
-| Fontes (internas, não narradas) | S3 L04 (SQL tuning; N+1 corrigido com JOIN e chaves estrangeiras; insights I1-24, I1-28, I1-52, I1-53) · conhecimento de livro-texto e documentação de ORMs: carregamento preguiçoso vs antecipado, busca em lote com `IN`, contagem agregada, teste de número de consultas |
+| Fontes (internas, não narradas) | S3 L04 (SQL tuning; N+1 corrigido com JOIN e chaves estrangeiras; insights I1-24, I1-28, I1-52, I1-53) · conhecimento de livro-texto e documentação de ORMs: carregamento preguiçoso vs antecipado, busca em lote com `IN`, contagem agregada, teste de número de consultas · "Da prática" com experiência nossa: o canal do Renato Augusto não cobre N+1 (mapa de necessidades v2, §1) |
 | Aplicação de referência | tela de feed listando posts com autor e curtidas (clone de Instagram), real (clone) (ver `../../APLICACOES-DE-REFERENCIA.md`). No exercício, o aluno provoca e corrige o problema. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
@@ -129,6 +129,18 @@ Provoque e corrija o problema num clone pequeno, com a ajuda da IA que você usa
 5. Anote numa tabela: consultas antes, consultas depois, e o tempo da tela em cada versão.
 
 Se não puder rodar nada: escreva, em pseudocódigo, a tela "meus pedidos" da aula 3.2 com o problema N+1, e depois a versão corrigida com JOIN.
+
+## Exercício: fechamento do módulo no projeto-espinha (≈ 60 min, fora do vídeo)
+
+**Capacidade nova do módulo 3: o modelo de dados.** Use o seu projeto do curso. Se não tem um, use o padrão, a loja do aluno.
+
+1. **O esquema** (aulas 3.1 e 3.2): escreva as tabelas, com chaves primárias e estrangeiras (ex.: clientes, produtos, pedidos, itens do pedido). Diga onde mora cada estado do projeto.
+2. **A transação do pedido** (3.3): escreva a transação que cria o pedido e os itens e baixa o estoque. Diga o que acontece se ela falhar no meio e o que fica fora dela.
+3. **Os índices** (3.4): para cada consulta importante (página do produto, "meus pedidos"), diga o índice que ela usa e o custo dele na escrita.
+4. **Nenhum N+1** (esta aula): escreva a consulta da página do produto e conte as consultas por página. Escreva um teste que falhe se esse número passar de 2.
+5. **A decisão com número.** Feche com uma frase: "a página do produto faz ___ consultas (1 ou 2), porque ___".
+
+Peça à IA que você usa (no curso, o Claude Code serve de exemplo) para gerar as migrações do esquema. Antes de aceitar, explique por que cada índice existe.
 
 ## Frase-resumo
 

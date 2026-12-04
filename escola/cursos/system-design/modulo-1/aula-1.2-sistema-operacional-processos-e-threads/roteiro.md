@@ -5,13 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 1 · Como o computador e a rede funcionam |
-| Duração-alvo | ~3,9 min de narração (≈ 676 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~4,3 min de narração (≈ 750 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe o que é um processo e o que é uma thread, e explica por que o número de conexões que um servidor ou um banco aceita tem limite. |
 | Pré-requisito | Aula 1.1 |
-| Fontes (internas, não narradas) | S3 L03 (fase 1, tópicos 2 a 4; lacuna G5) · S3 insights I1-18, I1-21 · conhecimento consolidado de sistemas operacionais (processo, thread, escalonador, troca de contexto, descritores de arquivo) · documentação do PostgreSQL (um processo por conexão; `max_connections` padrão 100) · documentação do Linux (`ulimit -n`, limite flexível padrão comum de 1.024) |
-| Aplicação de referência | servidor web local recebendo muitas conexões, simulado; o aluno mede no próprio computador (ver `../../APLICACOES-DE-REFERENCIA.md`) |
+| Fontes (internas, não narradas) | S3 L03 (fase 1, tópicos 2 a 4; lacuna G5) · S3 insights I1-18, I1-21 · conhecimento consolidado de sistemas operacionais (processo, thread, escalonador, troca de contexto, descritores de arquivo) · documentação do PostgreSQL (um processo por conexão; `max_connections` padrão 100) · documentação do Linux (`ulimit -n`, limite flexível padrão comum de 1.024) · Renato Augusto, YouTube `uiT4oK19hu4` [33:31–35:01] (uma conexão com o Redis por requisição × uma conexão compartilhada pelo processo) · versão precisa: a instância única dona da raiz de composição, sem estado mutável por requisição, é certa; o acesso global é o problema (o vídeo chama de Singleton) · documentação do Redis (multiplexação de clientes) |
+| Aplicação de referência | servidor web local recebendo muitas conexões, simulado; o aluno mede no próprio computador · tela de tempo real que abre uma conexão com o cache por usuário, simulada (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
-| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Status do roteiro | v1, rascunho para o primeiro aluno testar |
+| Mudanças | v1 (2026-12-04): "Da prática" trocado para "uma conexão por processo, não por cliente", com a regra da instância única; o container foi para a seção 2 |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -39,6 +40,7 @@ O **sistema operacional** é a ponte entre o hardware e os programas. Linux, Win
 Quando você abre um programa, o sistema operacional cria um **processo**: o programa em execução, com uma área de memória só dele. Um processo não enxerga a memória do outro. Se o navegador trava, o editor de texto continua de pé.
 Dentro de um processo existem uma ou mais **threads**. Uma thread é uma linha de execução: uma sequência de instruções sendo executada. As threads de um mesmo processo dividem a mesma memória. Isso deixa a conversa entre elas barata, mas também deixa uma atrapalhar a outra.
 E quem decide quem usa o processador? O **escalonador**, uma parte do sistema operacional. Ele dá a cada thread uma fatia curta de tempo e troca para a próxima. Essa troca se chama **troca de contexto**, e ela tem custo: o processador guarda o estado de uma thread e carrega o estado de outra.
+Aliás, um container, como os do Docker, não é uma máquina virtual: é um processo comum, que o sistema operacional isola para que ele pareça sozinho na máquina.
 
 ### 3. Por que as conexões têm limite (≈ 55 s)
 
@@ -57,8 +59,7 @@ E um mito comum: "o limite é o número de portas". Não é. Todas as conexões 
 
 **NARRAÇÃO:**
 Dá para ver isso no seu próprio computador: um servidor web pequeno, rodando local, e uma ferramenta que abre conexões contra ele.
-Com poucas conexões, tudo responde rápido. Conforme elas sobem, o monitor de atividade mostra mais threads, mais memória e, em algum momento, os primeiros erros.
-Não foi o código da sua página que ficou lento. É o custo de manter cada conexão viva.
+Conforme as conexões sobem, o monitor de atividade mostra mais threads, mais memória e, em algum momento, os primeiros erros. Não foi o código que ficou lento. É o custo de manter cada conexão viva.
 Por isso servidores sérios usam um **pool de conexões**: um número fixo de conexões com o banco, reaproveitadas por todas as requisições, em vez de abrir uma nova a cada pedido.
 
 ### 5. O que você abre mão (≈ 25 s)
@@ -70,14 +71,14 @@ Processo ou thread? Processos isolam: se um cai, os outros seguem. Mas custam ma
 Threads são leves e dividem a memória. Só que um erro grave numa thread pode derrubar o processo inteiro, e duas threads mexendo no mesmo dado ao mesmo tempo podem estragar esse dado.
 Você troca isolamento por leveza. Não existe a escolha certa para todo caso.
 
-### 6. Da prática (≈ 25 s)
+### 6. Da prática (≈ 45 s)
 
-**TELA:** um processo comum dentro de uma caixa tracejada com o rótulo "container". Dentro da caixa, ele "vê" uma máquina só para ele. Fora da caixa, outros processos, todos sobre o mesmo sistema operacional.
+**TELA:** à esquerda, cem pontos (usuários) chegam ao Servidor (API); de cada um sai uma linha nova até a peça **Cache**, que ganha um halo na cor de alerta: "100 usuários = 100 conexões". À direita, o mesmo desenho, mas o Servidor (API) tem uma única linha grossa até o Cache, rotulada "1 conexão do processo, criada na partida"; os cem pontos entram por ela. Embaixo, dois cartões: "uma instância criada na partida e passada a quem usa ✓" e "acesso global + estado de cada requisição guardado nela ✗". Nota: "valores de exemplo".
 
 **NARRAÇÃO:**
-Um conselho de quem trabalha com isso: muita gente programa há anos sem entender o sistema operacional. Entender é o que separa quem sabe o que o próprio sistema está fazendo.
-Um exemplo: um container, como os do Docker, não é uma máquina virtual. É um processo comum, que o sistema operacional isola para que ele acredite estar sozinho na máquina, com limites de memória e de processador.
-Quem sabe o que é um processo entende containers muito mais rápido.
+Um erro clássico de quem trabalha com isso aparece em telas de tempo real. Cada usuário que abre a página faz o servidor abrir uma conexão nova com o cache. Cem usuários, cem conexões. Num dia de pico, o cache cai antes do servidor.
+A correção é inverter a conta: **uma conexão por processo, não uma por cliente**. O processo abre a conexão na partida e todas as requisições passam por ela, ou por um pool pequeno. Ferramentas como o Redis foram feitas para muitos pedidos dividirem a mesma conexão.
+Um cuidado de nome: isso é uma instância única, criada na partida e entregue a quem precisa. Ela é certa enquanto não guarda nada de uma requisição específica. O que dá problema é o objeto global, que qualquer parte do código acessa e altera.
 
 ### 7. Fechamento (≈ 15 s)
 
@@ -133,3 +134,4 @@ Bônus: procure na documentação oficial do PostgreSQL o parâmetro `max_connec
 | Arquivo aberto (descritor) | o registro que o sistema operacional mantém para cada arquivo ou conexão em uso |
 | Pool de conexões | um conjunto fixo de conexões reaproveitadas, em vez de abrir uma nova a cada pedido |
 | Container | um processo isolado pelo sistema operacional para parecer sozinho na máquina |
+| Instância única | um só objeto (uma conexão, por exemplo) criado na partida e entregue a quem precisa; não guarda dado de nenhuma requisição |

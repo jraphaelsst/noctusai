@@ -5,13 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 3 · Dados: o básico que ninguém pode pular |
-| Duração-alvo | ~3,8 min de narração (≈ 658 palavras a ~175 palavras/min), mais as pausas de interação |
-| Objetivo | Ao final, o aluno explica o problema que cada letra de ACID resolve (falha no meio, dado inválido, acesso simultâneo, perda do que foi confirmado) e o que commit e rollback fazem. |
+| Duração-alvo | ~4,6 min de narração (≈ 812 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno explica o problema que cada letra de ACID resolve (falha no meio, dado inválido, acesso simultâneo, perda do que foi confirmado) o que commit e rollback fazem, e onde a transação acaba: o que fica fora do banco (uma fila, um gateway) fica fora dela. |
 | Pré-requisito | Aulas 3.1 e 3.2 |
-| Fontes (internas, não narradas) | S3 L03 (ACID, commit/rollback; insights I1-23, I1-48) · DDIA cap. 7 (significado preciso de cada letra; o C depende da aplicação; isolamento serializável vs níveis fracos; durabilidade não é absoluta) · S3 part 2 §8 (o C de ACID ≠ o C de CAP) · conhecimento de livro-texto: atualização perdida com leitura-e-escrita sob *read committed*, `SELECT … FOR UPDATE`, transações curtas sem chamada externa |
-| Aplicação de referência | transferência via Pix, real (ver `../../APLICACOES-DE-REFERENCIA.md`). Simplificação declarada na aula: as duas contas no mesmo banco. Pix entre instituições atravessa sistemas e fica para a aula 12.8. |
+| Fontes (internas, não narradas) | S3 L03 (ACID, commit/rollback; insights I1-23, I1-48) · DDIA cap. 7 (significado preciso de cada letra; o C depende da aplicação; isolamento serializável vs níveis fracos; durabilidade não é absoluta) · S3 part 2 §8 (o C de ACID ≠ o C de CAP) · conhecimento de livro-texto: atualização perdida com leitura-e-escrita sob *read committed*, `SELECT … FOR UPDATE`, transações curtas sem chamada externa · Renato Augusto, YouTube `wfcEM5GNOaE` [01:30–03:30] (checkout de um monólito numa transação só: atomicidade dando tudo ou nada) · Renato Augusto, YouTube `voeWcHeYzLI` [11:01–13:01] (publicar na fila antes do commit; o commit falha e a mensagem já saiu: a fila fica fora da transação) |
+| Aplicação de referência | transferência via Pix, real (ver `../../APLICACOES-DE-REFERENCIA.md`). Simplificação declarada na aula: as duas contas no mesmo banco. Pix entre instituições atravessa sistemas e fica para as aulas 12.7 (escrita dupla e caixa de saída) e 12.8 (saga). Da prática: checkout de loja num banco só (pedido, estoque, pagamento) e cadastro com e-mail de boas-vindas, simulados. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
-| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Status do roteiro | v1, rascunho para o primeiro aluno testar |
+| Mudanças | v1 (2026-12-04): "Da prática" trocado pelo checkout numa transação só e por onde a transação acaba (fila e gateway fora da moldura); objetivo novo da GRADE; teste e exercício ajustados. |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -50,29 +51,31 @@ As garantias que um banco de dados dá às transações têm uma sigla famosa: *
 **I, de isolamento.** O problema: duas transações ao mesmo tempo. Você tem cem reais e dispara dois Pix de oitenta quase no mesmo instante. Se cada um lê o saldo, vê cem e segue em frente, os dois passam, e a conta fica com sessenta reais negativos. Isolamento é a garantia de que transações simultâneas não se atrapalham. Atenção: o nível de isolamento padrão de muitos bancos **não** bloqueia esse caso sozinho. Você precisa pedir, travando a linha do saldo, ou fazendo a checagem e o débito numa operação só. Os níveis de isolamento têm uma aula inteira no módulo doze.
 **D, de durabilidade.** O problema: perder o que já foi confirmado. Depois que o banco respondeu "confirmado", a transferência sobrevive mesmo que o servidor desligue no segundo seguinte, porque já foi gravada em armazenamento permanente. Mas durabilidade não é imortalidade: se o disco for destruído e não houver cópia, nenhum banco salva o dado. Por isso existem réplicas e backups.
 
-### 4. O que você abre mão (≈ 20 s)
+### 4. O que você abre mão (≈ 15 s)
 
-**TELA:** várias transações numa fila diante de uma linha com cadeado; a primeira segura o cadeado e as outras esperam. Um relógio corre e um medidor "operações por segundo" desce. Depois, dois bancos separados, cada um com a sua caixa "transação", e uma seta entre eles que nenhuma das duas caixas cobre.
+**TELA:** várias transações numa fila diante de uma linha com cadeado; a primeira segura o cadeado e as outras esperam. Um relógio corre e um medidor "operações por segundo" desce.
 
 **NARRAÇÃO:**
 Garantia custa. Para isolar, o banco às vezes faz uma transação **esperar** a outra terminar. Quanto mais longa a transação, mais gente fica na fila, e menos operações por segundo o banco aguenta.
-E a garantia vale dentro de um banco de dados. Quando a operação atravessa sistemas diferentes, uma transação só não alcança tudo, e é preciso outra técnica.
 
-### 5. Da prática (≈ 40 s)
+### 5. Da prática: onde a transação acaba (≈ 1 min 10 s)
 
-**TELA:** uma caixa "transação" aberta; de dentro dela, uma seta sai para a peça Servidor (API) de um "gateway de pagamento" externo e fica girando. Atrás, outras transações se acumulam esperando o cadeado. Depois a cena se refaz: a chamada ao gateway acontece fora da caixa, e a transação fica curta, só com as gravações.
+**TELA:** padrão "antes/depois com posições fixas" (P4) e "moldura de transação" (P20). Antes: uma peça Servidor (API) com o rótulo "checkout" e uma peça Banco de dados com três gavetas: "pedidos", "estoque", "pagamentos". Uma moldura tracejada em tinta envolve as três gavetas, com o rótulo "uma transação". Uma das gavetas falha e as três voltam juntas ao estado de antes. Depois, a cena do cadastro: a moldura envolve só a gaveta "usuários"; do lado de fora da moldura, a peça Fila recebe a mensagem "enviar boas-vindas". A mensagem sai, a gravação ganha um ✗ na cor de alerta com o nome "commit falhou", e um envelope chega a uma pessoa cujo cadastro não existe. Por fim, o "antes/depois": as mesmas três gavetas viram três peças Banco de dados separadas, sem moldura comum, com a etiqueta "módulo 12".
 
 **NARRAÇÃO:**
-Dois conselhos de quem trabalha com isso.
-O primeiro é de carreira: ACID é uma das perguntas mais comuns em entrevista técnica, e muita gente não consegue explicar letra por letra. E quem pula ACID agora volta para ele depois, porque toda a discussão de consistência em sistemas distribuídos é feita em comparação com essas garantias.
-O segundo é técnico: **mantenha a transação curta**. Não deixe uma transação aberta esperando um serviço externo, como um gateway de pagamento. Se ele demorar trinta segundos, a linha fica travada por trinta segundos, e todo mundo que precisa dela espera junto. Chame o serviço externo fora da transação, e use a transação só para gravar o resultado.
+Agora, como isso aparece no trabalho.
+Pense no checkout de uma loja que roda num único sistema, com um banco só. Criar o pedido, baixar o estoque e registrar o pagamento são três gravações em três tabelas, dentro da mesma transação. Se o estoque não tem o produto, o rollback desfaz o pedido também. É a atomicidade fazendo o trabalho pesado, de graça. Por isso, enquanto tudo mora num banco só, o checkout é simples.
+O erro mais comum vem quando a operação precisa avisar alguém fora do banco. Um cadastro, por exemplo: gravar o usuário e publicar numa fila a mensagem "mande o e-mail de boas-vindas". O código abre a transação, grava, publica na fila, e só então pede o commit. Parece seguro, porque está tudo "dentro" da transação.
+Não está. **A transação só cobre o que está dentro do banco.** A fila é outro sistema. Se o commit falhar depois da publicação, porque a aplicação morreu ou a rede caiu, o banco desfaz o cadastro, mas a mensagem já foi. A pessoa recebe as boas-vindas e não consegue entrar, porque o usuário dela não existe.
+O mesmo vale para chamar um gateway de pagamento: ele também fica fora da moldura. E tem um custo extra, que é o da seção anterior: se você espera a resposta dele com a transação aberta, a linha fica travada esse tempo todo. **Mantenha a transação curta, só com gravações no banco.**
+Gravar no banco e avisar outro sistema com segurança tem nome, e tem aula própria no módulo doze: a escrita dupla e a caixa de saída. E quando cada parte do checkout ganha o próprio banco, a transação comum some de vez. Aí entra a saga.
 
 ### 6. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha, com os quatro cartões A, C, I, D embaixo.
 
 **NARRAÇÃO:**
-Resumindo: uma transação faz várias operações valerem como uma só. Atomicidade resolve a falha no meio, consistência protege as regras, isolamento resolve o acesso ao mesmo tempo, e durabilidade garante que o confirmado fica.
+Resumindo: uma transação faz várias operações valerem como uma só. Atomicidade resolve a falha no meio, consistência protege as regras, isolamento resolve o acesso ao mesmo tempo, e durabilidade garante que o confirmado fica. E ela só cobre o que está dentro do banco.
 Na próxima aula: como o banco acha uma linha entre bilhões sem olhar todas. Os índices.
 
 ---
@@ -83,13 +86,13 @@ Na próxima aula: como o banco acha uma linha entre bilhões sem olhar todas. Os
 
 1. O servidor cai entre o débito e o crédito de uma transferência. Qual letra de ACID impede que o dinheiro suma, e como?
 2. Dois Pix de R$ 80 saem ao mesmo tempo de uma conta com R$ 100. Qual letra trata disso, e por que só "usar uma transação" pode não bastar?
-3. Por que não é uma boa ideia chamar um gateway de pagamento de dentro de uma transação aberta?
+3. Um cadastro grava o usuário e publica "mande as boas-vindas" numa fila, tudo antes do commit. O commit falha. O que acontece, e por quê?
 
 <details><summary>Respostas</summary>
 
 1. A, de atomicidade: a transação não teve commit, então o banco desfaz o débito (rollback) e é como se nada tivesse acontecido.
 2. I, de isolamento. O nível de isolamento padrão de muitos bancos deixa as duas transações lerem o mesmo saldo; é preciso travar a linha ou fazer a checagem e o débito numa operação só (ou usar um nível de isolamento mais forte).
-3. Porque a transação fica aberta, segurando travas, enquanto espera o serviço externo; todo mundo que precisa daquelas linhas espera junto e o banco atende menos operações por segundo.
+3. O banco desfaz o cadastro, mas a mensagem já saiu: a pessoa recebe as boas-vindas e não existe no sistema. A transação só cobre o que está dentro do banco; a fila é outro sistema (o jeito seguro, a caixa de saída, vem no módulo 12).
 </details>
 
 ---
@@ -102,7 +105,8 @@ Veja uma transação acontecer de verdade, com a ajuda da IA que você usa (no c
 2. Abra uma transação (`BEGIN`), faça o débito e o crédito, e termine com `ROLLBACK`. Consulte os saldos: o que mudou?
 3. Repita terminando com `COMMIT`. Consulte de novo.
 4. Tente transferir R$ 150 da conta que tem R$ 100. Qual letra de ACID apareceu aqui, e quem escreveu a regra: você ou o banco?
-5. Pense num app que você usa: escreva uma ação dele que precisa ser **tudo ou nada**, e o que daria errado se ela parasse no meio.
+5. Peça à IA um trecho de código que grava um usuário e publica uma mensagem numa fila dentro da mesma transação. Marque com um X o ponto exato em que, se o commit falhar, a mensagem já saiu. Explique com as suas palavras antes de pedir à IA para conferir.
+6. Pense num app que você usa: escreva uma ação dele que precisa ser **tudo ou nada**, e o que daria errado se ela parasse no meio.
 
 ## Frase-resumo
 
@@ -120,4 +124,5 @@ Veja uma transação acontecer de verdade, com a ajuda da IA que você usa (no c
 | Isolamento | transações simultâneas não se atrapalham; o quanto, depende do nível escolhido |
 | Durabilidade | o que foi confirmado sobrevive a uma queda do servidor |
 | Restrição (*constraint*) | regra declarada no esquema que o banco recusa violar (ex.: saldo ≥ 0) |
+| Escrita dupla (*dual write*) | gravar em dois sistemas (banco e fila, por exemplo) sem uma transação comum; um pode dar certo e o outro não (módulo 12) |
 | Trava (*lock*) | marca que faz outras transações esperarem para mexer na mesma linha |

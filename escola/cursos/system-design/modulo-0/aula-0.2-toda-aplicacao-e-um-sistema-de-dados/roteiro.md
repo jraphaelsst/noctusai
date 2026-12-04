@@ -13,6 +13,7 @@
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | **v2.1 (2026-12-04), aprovada pelo dono (v2) + legendas sincronizadas por palavra:** 3:00, 174,7 ppm (voz 1,10×), −16,0 LUFS / −1,9 dBTP, 0 violações em 50 legendas, sincronia .srt/.vtt/queimada ok. Histórico: v1 4:07 (pausas inseridas). Arquivos fora do git: `_private-studies/system-design/producao/aula-0.2/`. |
+| Pendente para a próxima re-produção | passo 6 (adaptação ao Renato), 2026-12-04: o cartão de extrato em que o saldo é a soma das linhas (Renato Augusto, YouTube `jzMghF8n26E` [07:31–08:31]) entra só quando a aula for re-produzida; até lá, a ideia aparece na 3.1 e volta na 13.7 (event sourcing). Não foi aplicada agora porque a v2 foi aprovada pelo dono e nenhuma flag de precisão exige mudar a narração. A narração (≈ 523 palavras) fica abaixo da faixa nova de 600–850; aceita enquanto a aula produzida estiver aprovada. Roteiro sem mudança; nada a re-produzir por enquanto |
 
 ---
 

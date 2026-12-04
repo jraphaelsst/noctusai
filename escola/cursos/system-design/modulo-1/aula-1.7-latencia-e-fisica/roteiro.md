@@ -5,13 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 1 · Como o computador e a rede funcionam |
-| Duração-alvo | ~4,0 min de narração (≈ 695 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~4,6 min de narração (≈ 803 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno entende por que distância e número de idas e voltas custam tempo, calcula o piso físico de uma ida e volta e sabe as duas saídas: aproximar o dado de quem usa e cortar viagens. |
 | Pré-requisito | Aulas 1.4 a 1.6 |
-| Fontes (internas, não narradas) | DDIA cap. 1 (pp. 12–14: latência × tempo de resposta, filas, medir do lado do cliente) · S3 insight I1-20 (memória → cache, como raciocínio de física) · física da fibra óptica (luz a ~200.000 km/s, cerca de 2/3 de c) · distância geodésica São Paulo → norte da Virgínia, ~7.600 km · RFC 9293 (TCP) e RFC 8446 (TLS 1.3: 1 ida e volta no aperto de mão completo) · páginas públicas do Netflix Open Connect e do Google Global Cache (servidores de cache dentro dos provedores) |
-| Aplicação de referência | Netflix e YouTube servindo do Brasil vs dos EUA, reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
+| Fontes (internas, não narradas) | DDIA cap. 1 (pp. 12–14: latência × tempo de resposta, filas, medir do lado do cliente) · S3 insight I1-20 (memória → cache, como raciocínio de física) · física da fibra óptica (luz a ~200.000 km/s, cerca de 2/3 de c) · distância geodésica São Paulo → norte da Virgínia, ~7.600 km · RFC 9293 (TCP) e RFC 8446 (TLS 1.3: 1 ida e volta no aperto de mão completo) · páginas públicas do Netflix Open Connect e do Google Global Cache (servidores de cache dentro dos provedores) · Renato Augusto, YouTube `8xFBQc1A4B8` [06:30–07:31] (cadeia síncrona estoque → aviso → nota fiscal; o vídeo arredonda a soma para ~3,5 s, a conta dá 380 + 420 + 2.500 = 3.300 ms; a saída "em paralelo / depois da resposta" é nossa) · Renato Augusto, YouTube `3XSijmIZxXU` [45:31–46:30] (fila virtual: quem está perto do servidor chega antes) · documentação pública de filas virtuais (ex.: Cloudflare Waiting Room: posições sorteadas para quem chega antes da abertura) |
+| Aplicação de referência | marketplace fechando pedido com nota fiscal, simulado · fila de venda de ingressos, simulada · Netflix e YouTube servindo do Brasil vs dos EUA, reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
-| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Status do roteiro | v1, rascunho para o primeiro aluno testar |
+| Mudanças | v1 (2026-12-04): "Da prática" trocado: cadeia síncrona somando latência (corrigida para 3,3 s) e a vantagem de quem mora perto na fila de ingressos; fechamento nomeia as duas saídas · revisão de precisão (arquiteto), 2026-12-04 (nota fiscal de mercadoria: SEFAZ, não prefeitura) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -67,20 +68,23 @@ As duas empresas instalam servidores de cache dentro das redes dos provedores de
 Chegar perto tem preço. Mais lugares com servidor custam mais dinheiro e mais trabalho de operação. E toda cópia perto do usuário é só uma cópia: quando o original muda, ela pode ficar velha por um tempo.
 Para vídeo, que quase nunca muda, a troca é ótima. Para o saldo da sua conta, a conversa é outra, e ela volta no nível três do curso.
 
-### 6. Da prática (≈ 25 s)
+### 6. Da prática (≈ 1 min)
 
-**TELA:** uma lista curta com o título "antes de otimizar o código": "quantas idas e voltas?" · "de onde para onde?" · "medido onde?". Depois, dois relógios: o do servidor marca "10 ms"; o do celular de quem usa marca "500 ms". Nota: "valores de exemplo".
+**TELA:** um marketplace fechando um pedido. O Servidor (API) chama, uma depois da outra, três caixas: "estoque" (etiqueta "380 ms"), "aviso ao cliente" ("420 ms") e "nota fiscal → SEFAZ" ("2.500 ms"). Um relógio grande soma em cima da cadeia: "0,38 s" → "0,80 s" → **"3,3 s"**, e o Cliente fica com uma ampulheta. Depois, o mesmo desenho reorganizado: estoque e aviso saem lado a lado, ao mesmo tempo; a nota fiscal sai do caminho do usuário e vai para depois da resposta, tracejada. O relógio marca "≈ 0,42 s". Por fim, um mapa simples com a abertura de uma venda de ingressos: pontos perto do servidor chegam primeiro à fila; depois, as posições de quem chegou antes da abertura são embaralhadas. Nota: "valores de exemplo".
 
 **NARRAÇÃO:**
-Um conselho de quem trabalha com isso: quando uma tela está lenta, antes de mexer no código, conte as idas e voltas e veja de onde para onde elas vão. Muitas vezes a lentidão não é cálculo, é viagem.
-E meça do lado de quem usa. O servidor pode registrar que respondeu em dez milissegundos, enquanto a pessoa esperou meio segundo. A diferença estava no caminho e na fila, e só quem mede do lado do cliente enxerga.
+Dois casos de quem trabalha com isso mostram as duas saídas na prática.
+O primeiro é uma cadeia de chamadas. Um marketplace, ao fechar o pedido, consulta o estoque, que leva uns trezentos e oitenta milissegundos. Depois manda o aviso ao cliente, mais quatrocentos e vinte. Depois emite a nota fiscal, que depende da autorização da SEFAZ: dois segundos e meio. Uma atrás da outra, as esperas somam: mais de três segundos com o usuário parado.
+A saída é **cortar viagens do caminho**. O que é independente sai ao mesmo tempo, e o que é lento e não precisa acontecer antes da resposta vai para depois. A espera cai para menos de meio segundo.
+O segundo caso é a abertura de uma venda de ingressos. Quem mora perto do servidor tem a ida e volta mais curta e chega primeiro à fila. É a física escolhendo quem compra. Por isso, filas virtuais costumam sortear a posição de quem chegou antes da abertura.
+E, nos dois casos, meça do lado de quem usa: o servidor não enxerga a espera do caminho.
 
 ### 7. Fechamento (≈ 20 s)
 
 **TELA:** a frase-resumo aparece sozinha. Depois, as peças do módulo se alinham: Processador, Memória, Disco, Cliente, Rede, DNS, Servidor (API), Banco de dados.
 
 **NARRAÇÃO:**
-Resumindo: a latência tem um piso físico. Distância e número de idas e voltas custam tempo, e nenhuma máquina mais rápida compra esse tempo de volta. Aproxime os dados de quem usa e corte viagens.
+Resumindo: a latência tem um piso físico. Distância e número de idas e voltas custam tempo, e nenhuma máquina mais rápida compra esse tempo de volta. Por isso existem só duas saídas: aproximar os dados de quem usa e cortar viagens.
 Com isso, você já sabe o que acontece por baixo de um clique. No próximo módulo: as APIs, o contrato que o servidor oferece a quem chama.
 
 ---
@@ -108,6 +112,18 @@ Com isso, você já sabe o que acontece por baixo de um clique. No próximo mód
 2. **Medindo:** peça à IA que você usa (no piloto, o Claude Code) um comando `curl` que mostre o tempo de conexão, o tempo do aperto de mão TLS e o tempo até o primeiro byte. Rode contra um site hospedado no Brasil e contra um site hospedado longe. Anote os números.
 3. Explique **com as suas palavras** a diferença entre os dois resultados, usando a ideia de idas e voltas. Depois peça à IA para revisar a sua explicação, e confira o significado de cada medida na documentação do `curl`.
 
+## Exercício: fechamento do módulo no projeto-espinha (≈ 45 min, fora do vídeo)
+
+**Capacidade nova do módulo 1: o caminho de uma requisição, com orçamento de latência.** Use o seu projeto do curso. Se não tem um, use o padrão, a loja do aluno, e a ação "ver produto".
+
+1. **O caminho.** Desenhe a requisição da ação principal do seu projeto, passo a passo: DNS (aula 1.5) → conexão TCP e aperto de mão TLS (1.5) → pedido HTTP (1.6) → servidor (1.4) → banco → resposta.
+2. **As idas e voltas.** Para cada passo, anote quantas idas e voltas ele custa e quais se repetem só na primeira visita.
+3. **O orçamento.** Escolha onde fica o servidor (uma cidade). Calcule o piso da ida e volta entre o usuário e o servidor e some um tempo para o servidor e o banco (um chute, marcado como chute). Se der, meça com o `curl` do exercício acima.
+4. **Onde cortar.** Diga um passo que você cortaria ou aproximaria do usuário, e quanto isso economiza.
+5. **A decisão com número.** Feche com uma frase: "ver produto custa ___ ms de ida e volta, e o orçamento da página é ___ ms, porque ___".
+
+Peça à IA que você usa (no curso, o Claude Code serve de exemplo) para conferir a sua soma. Antes de aceitar, explique por que a segunda visita custa menos que a primeira.
+
 ## Frase-resumo
 
 > **A latência tem piso físico: distância e idas e voltas custam tempo. Aproxime os dados de quem usa e corte viagens.**
@@ -123,3 +139,5 @@ Com isso, você já sabe o que acontece por baixo de um clique. No próximo mód
 | Fibra óptica | cabo que leva os dados como luz, a cerca de dois terços da velocidade da luz no vácuo |
 | CDN | rede de servidores que guarda cópias do conteúdo perto de quem consome (módulo 6) |
 | Medir do lado do cliente | medir o tempo que a pessoa realmente esperou, não só o que o servidor registrou |
+| Cadeia síncrona | chamadas feitas uma depois da outra; as esperas se somam |
+| Fila virtual | sala de espera que admite as pessoas aos poucos numa venda concorrida |
