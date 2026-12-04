@@ -502,3 +502,4 @@
 {"ts": "2026-12-04T15:28:27.709773+00:00", "slug": "meta-ads-structure-history", "agent": "backend-engineer", "duration_minutes": 60.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
 {"ts": "2026-12-04T15:28:45.303099+00:00", "slug": "meta-ads-meeting-brief", "agent": "backend-engineer", "duration_minutes": 75.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
 {"ts": "2026-12-04T15:28:58.673957+00:00", "slug": "meta-ads-meeting-tab", "agent": "frontend-engineer", "duration_minutes": 60.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
+{"ts": "2026-12-04T15:29:17.339266+00:00", "slug": "meta-ads-reach-and-key", "agent": "integrations-engineer", "duration_minutes": 60.0, "estimated_tokens": null, "outcome": "landed", "notes": "re-log: first call's score row was refused by the ledger PII guard (an 11-digit GitHub run id read as a CPF); this call only adds the score row"}
