@@ -9,6 +9,7 @@
 | Objetivo | Ao final, o aluno descreve qualquer aplicação como dados que entram, são guardados, consultados, transformados e enviados, e separa o dado original do dado derivado. |
 | Pré-requisito | Aula 0.1 |
 | Fontes (internas, não narradas) | DDIA cap. 1 (p. 1, "data-intensive") · S2 K1, K9 · S3 insight I2-30 |
+| Aplicação de referência | iFood · Instagram (foto entra, é guardada, vira feed), reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |

@@ -9,6 +9,7 @@
 | Objetivo | Ao final, o aluno avalia um sistema pelas 4 situações em que o comportamento dele importa (crescer, falhar, sofrer pressão, evoluir) e sabe onde vale gastar esforço de arquitetura. |
 | Pré-requisito | Aulas 0.1 e 0.2 |
 | Fontes (internas, não narradas) | DDIA cap. 1 (pp. 4–8, 16) · S2 K2 · S3 insight I2-06 |
+| Aplicação de referência | iFood no almoço de domingo · Pix fora do ar, reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |

@@ -4,6 +4,17 @@
 > decisão do dono ou a fonte. Regra marcada **(piloto)** ainda está sendo testada no
 > primeiro curso e pode mudar.
 
+## 0 · Tudo com IA, com qualquer IA (decisão do dono, 2026-12-04)
+
+- **A escola ensina soluções digitais assistidas por IA.** Todo curso ensina a fazer com
+  um assistente de IA ao lado: o aluno pensa, decide e revisa; a IA ajuda a construir.
+- **O método é agnóstico de motor.** A aula pode mostrar uma ferramenta específica (no
+  piloto, Claude Code), mas nunca depende dela: o que se ensina é o raciocínio, as
+  perguntas e a revisão. O aluno escolhe a IA e consegue acompanhar com qualquer uma.
+  Quando um passo muda de uma ferramenta para outra, a aula diz o que muda.
+- **A IA não substitui o entendimento.** O aluno sempre explica a decisão com as próprias
+  palavras; o tutor da escola dá pistas, não a resposta pronta.
+
 ## 1 · Formato de entrega: telas interativas (decisão do dono, 2026-12-04)
 
 Os cursos são **telas interativas dentro do produto**, não vídeos estáticos. Narração,
@@ -69,8 +80,8 @@ camadas. Nada disso aparece para o aluno.
 | Camada | Onde fica | O que tem |
 |---|---|---|
 | Curso | `cursos/<curso>/GRADE.md` | público, níveis, todos os módulos e aulas com objetivo e fontes, princípios específicos, decisões |
-| Módulo | `cursos/<curso>/modulo-N/README.md` | ficha técnica do módulo (nível, objetivo, pré-requisito, duração, fontes, fio condutor, status) + tabela das aulas + termos introduzidos + decisões |
-| Aula | topo de cada `roteiro.md`, seção "Ficha técnica" | módulo, duração-alvo, objetivo, pré-requisito, fontes, teste da aula, status do roteiro, produção (vídeo) |
+| Módulo | `cursos/<curso>/modulo-N/README.md` | ficha técnica do módulo (nível, objetivo, pré-requisito, duração, fontes, fio condutor, aplicações de referência, status) + tabela das aulas + termos introduzidos + decisões |
+| Aula | topo de cada `roteiro.md`, seção "Ficha técnica" | módulo, duração-alvo, objetivo, pré-requisito, fontes, aplicação de referência, teste da aula, status do roteiro, produção (vídeo) |
 
 Regras:
 - A ficha do módulo nasce junto com o primeiro roteiro do módulo. Antes disso, a seção
@@ -106,3 +117,22 @@ em `video-edit-spec.md`.
   interativas (§1).
 - **Revisão do dono:** os roteiros vão para um documento de revisão comentável; o dono
   comenta parte por parte, e cada comentário volta para o roteiro no repositório.
+
+## 7 · Aplicação de referência para cada conteúdo (decisão do dono, 2026-12-04)
+
+Todo conteúdo teórico se apoia num exemplo prático real ou verossímil. Na elaboração de
+cada módulo, cada aula ganha a sua **aplicação de referência**:
+
+- de preferência um **app real** que o aluno conhece e que é um reflexo daquele conteúdo
+  (ex.: o feed do Twitter para leitura vs escrita, o YouTube para armazenamento e banda);
+  1 ou mais exemplos para cada tipo de aplicação e de arquitetura;
+- se nenhum app mostra bem o conteúdo, uma **solução simulada**, pequena e localizada
+  (ex.: a agenda de uma clínica pequena), desde que o problema seja verossímil.
+
+Os apps reais viram as **aulas práticas**: construir com IA uma versão "clone" do app, no
+estilo dos vídeos de clone que existem no YouTube. O roteiro, o código e o visual são
+nossos; não reproduzimos tutorial de terceiros nem usamos marca ou layout do original.
+
+Nesta etapa **só se mapeia** qual app serve para qual conteúdo, num arquivo
+`cursos/<curso>/APLICACOES-DE-REFERENCIA.md`. Estudar o funcionamento interno do app e
+construir o clone vêm depois, quando a aula prática for escrita.
