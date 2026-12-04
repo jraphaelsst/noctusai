@@ -22,7 +22,7 @@ The procedure lives in `escola/PRODUCAO.md` (pt-BR). The course's visual identit
 
 ## Guardrails
 - Media and third-party material never enter git (public repo).
-- Never shorten a pause minimum to hit a pace target; pauses win.
+- Lessons are dynamic, never slow: voice sped up (pitch kept) and silences trimmed to the JSON caps, never inserted; target 165–185 wpm; no shot static > ~4 s. The interactive pause points are the thinking pauses.
 - Animation stays on the stage (above the caption band); burned captions never cover on-screen text.
 - Never publish; the owner listens and approves.
 

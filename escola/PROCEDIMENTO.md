@@ -25,7 +25,7 @@
   (aula 0.1: ~5,5 min de roteiro, 5:59 produzida).
 - Uma voz clonada de cliente não pode narrar curso da escola sem um termo que cubra esse
   uso (o termo da Mônica proíbe narrar conteúdo da própria NoctusAI).
-- Edição de aula não é edição de reel: o perfil `curso` (pausas inseridas, −16 LUFS,
+- Edição de aula não é edição de reel: o perfil `curso` (ritmo dinâmico com pausas aparadas, −16 LUFS,
   legenda fechada) é diferente do perfil de rede social.
 - Exemplo real em cada conteúdo: o mapa de aplicações de referência entra logo depois da
   grade, antes de escrever aulas, para que todo exemplo dos roteiros já aponte para um app

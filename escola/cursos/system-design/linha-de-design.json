@@ -1,5 +1,5 @@
 {
-  "versao": "1.0.0",
+  "versao": "1.1.0",
   "curso": "system-design",
   "atualizado_em": "2026-12-04",
   "origem": "aprendido nas aulas 0.1 (v2) e 0.2 (v1); toda aula do curso lê este arquivo, nunca copia os valores",
@@ -183,12 +183,12 @@
   },
   "movimento": {
     "entrada": {
-      "dur_s": 0.35,
+      "dur_s": 0.25,
       "sobe_px": 18,
       "escala_inicial": 0.94,
       "curva": "ease-out"
     },
-    "transicao_cena_s": 0.3,
+    "transicao_cena_s": 0.25,
     "transicao_limites_s": [
       0.2,
       0.4
@@ -196,7 +196,9 @@
     "maximo_s": 0.5,
     "piscadas_max_por_s": 3,
     "ancora": "cada elemento entra na palavra (id) em que é falado; nada aparece antes de ser dito",
-    "dado_em_movimento": "ponto 'luz' de 11–13 px correndo pela linha entre peças"
+    "dado_em_movimento": "ponto 'luz' de 11–13 px correndo pela linha entre peças",
+    "quadro_estatico_max_s": 4,
+    "movimento_continuo": "deriva/escala suave do palco (≤ 3% por cena), ponto de dado correndo, próximo elemento entrando na sua palavra"
   },
   "legendas": {
     "fechada": {
@@ -229,15 +231,6 @@
     "modelo": "eleven_multilingual_v2",
     "configuracao": "padrão da voz"
   },
-  "espacamento_s": {
-    "frase": 0.7,
-    "linha": 1.4,
-    "pergunta": 1.8,
-    "secao": 2.5,
-    "chave": 1.0,
-    "cauda": 1.0,
-    "metodo": "silêncio inserido no ponto de menor energia da pausa, rampa de 10 ms; a voz nunca é desacelerada"
-  },
   "audio": {
     "lufs": -16,
     "tolerancia_lu": 1,
@@ -247,12 +240,27 @@
     "sfx": false
   },
   "ritmo": {
-    "ppm_referencia": [
-      130,
-      160
+    "velocidade_voz": 1.1,
+    "velocidade_faixa": [
+      1.05,
+      1.15
+    ],
+    "pausas_max_s": {
+      "frase": 0.3,
+      "linha": 0.45,
+      "pergunta": 0.6,
+      "secao": 0.8,
+      "chave": 0.4,
+      "cauda": 0.6
+    },
+    "pausa_min_s": 0.12,
+    "ppm_alvo": [
+      165,
+      185
     ],
     "duracao_max_s": 360,
-    "_regra": "as pausas mínimas mandam; o ppm é consequência. Com a voz Eduardo (~158 ppm sem pausas), a aula fecha perto de 128 ppm (0.2: 127,9). Abaixo de 130 por causa das pausas está dentro da linha; nunca encurtar pausa para chegar a 130."
+    "metodo": "voz acelerada com o tom preservado (atempo, sem nova chamada de TTS) e silêncios APARADOS até o teto, no ponto de menor energia, rampa de 10 ms; silêncio nunca é inserido",
+    "_historico": "v1.0 inseria pausas mínimas (0.1 v2: +71 s, 130 ppm; 0.2 v1: 127,9 ppm). O dono achou lento e estático e inverteu a regra em 2026-12-04."
   },
   "entregaveis": [
     "aula-N.M.mp4 (limpo)",

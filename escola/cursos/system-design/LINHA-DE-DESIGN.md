@@ -1,6 +1,6 @@
 # Linha de design do curso System Design
 
-> v1.0, 2026-12-04, aprendida nas aulas 0.1 (v2) e 0.2 (v1). **Toda aula deste curso segue
+> v1.1, 2026-12-04, aprendida nas aulas 0.1 (v2) e 0.2 (v1). **Toda aula deste curso segue
 > esta linha**, em lote ou sozinha, na primeira produção ou numa edição depois.
 > Os valores exatos ficam em [`linha-de-design.json`](linha-de-design.json): o kit de
 > produção **lê** esse arquivo e não copia os valores. Este documento explica o porquê de
@@ -11,7 +11,9 @@
 
 Fundo papel claro, tinta escura, **peças coloridas e fixas** para cada conceito de
 arquitetura, tudo desenhado por código. Sem foto, sem marca real, sem música. A voz
-explica, a tela mostra o que acabou de ser dito, e o aluno tem tempo de pensar.
+explica num ritmo vivo, a tela se mexe o tempo todo e mostra o que acabou de ser dito. A
+aula é dinâmica, nunca lenta nem parada; quem quer pensar pausa o player, e as checagens
+interativas são as pausas de verdade.
 
 ## 2 · Cores
 
@@ -94,8 +96,11 @@ y=950  └───────────────────────�
 
 - **Cada elemento entra na palavra em que é falado** (âncora por id de palavra). Nada
   aparece antes de ser dito.
-- Entrada padrão: 0,35 s, sobe 18 px, escala de 0,94 para 1, ease-out.
-- Troca de cena: fade de 0,3 s (limites de 0,2 a 0,4 s, nunca acima de 0,5 s).
+- Entrada padrão: 0,25 s, sobe 18 px, escala de 0,94 para 1, ease-out.
+- Troca de cena: fade de 0,25 s (limites de 0,2 a 0,4 s, nunca acima de 0,5 s).
+- **Nenhum quadro fica parado mais de ~4 s.** Sempre há movimento contínuo e suave: o palco
+  deriva ou cresce devagar (até 3% por cena), o ponto de dado corre, o próximo elemento
+  entra na palavra dele.
 - No máximo 3 piscadas por segundo. Sem zoom grande.
 - Dado em movimento: o ponto "luz" (11 a 13 px) corre pela linha entre as peças.
 - Ênfase: a peça "acende" (escala e anel), e as outras ficam apagadas.
@@ -107,8 +112,7 @@ y=950  └───────────────────────�
 | Legenda fechada | até 42 caracteres por linha, 2 linhas, até 17 caracteres/s, de 0,83 a 7 s na tela, intervalo de 0 ou de pelo menos 1 s, nunca atravessando um corte de cena |
 | Legenda fixa (só no `-legendado`) | 44 px medium, branca sobre caixa escura a 87%, centrada na faixa (base y = 940); some quando a mesma frase já está grande na tela |
 | Voz | ElevenLabs "Eduardo - Streamer, Brazilian" (voz de banco), **uma chamada por aula** |
-| Pausas inseridas | frase 0,7 s · fim de linha 1,4 s · depois de pergunta 1,8 s · troca de seção 2,5 s · antes de frase-chave 1,0 s · cauda 1,0 s; a voz nunca é desacelerada |
-| Ritmo e duração | menos de 6:00. As **pausas mínimas mandam**, e o ritmo é consequência: com esta voz (~158 ppm sem pausas), a aula fecha perto de 128 ppm (0.2: 127,9). Nunca encurtar uma pausa para chegar a 130 |
+| Ritmo (dinâmico) | voz acelerada 1,10× com o tom preservado (sem nova chamada de TTS) e silêncios **aparados** até o teto: frase ≤ 0,30 s · fim de linha ≤ 0,45 s · depois de pergunta ≤ 0,60 s · troca de seção ≤ 0,80 s · antes de frase-chave ≤ 0,40 s · cauda 0,6 s · nunca abaixo de 0,12 s. Silêncio nunca é inserido. Alvo: 165 a 185 palavras por minuto, menos de 6:00 |
 | Números na fala | por extenso no texto da narração (ex.: "novecentos e noventa e oito"), para a voz não errar a leitura; na tela, em algarismos |
 | Áudio | −16 LUFS ±1, pico ≤ −1 dBTP, passa-altas de 75 Hz, sem música e sem efeitos |
 
@@ -127,6 +131,7 @@ com cópia em `~/Downloads/aula-N.M-system-design/`. Na ficha técnica da aula f
 
 | Versão | Mudança | Aulas fora da linha |
 |---|---|---|
+| 1.1 (2026-12-04) | **ritmo invertido** (decisão do dono): voz 1,10×, pausas aparadas até um teto, alvo de 165–185 ppm, entradas e fades de 0,25 s, nenhum quadro parado > 4 s | **0.1 v2 e 0.2 v1** (lentas: 130 e 128 ppm) → re-render com a narração existente, sem TTS |
 | 1.0 (2026-12-04) | primeira versão: registro de peças, palco/faixa, escala tipográfica | **0.1 v2**: a animação usa o quadro inteiro (a legenda fixa cobre rótulos) e alguns tamanhos estão soltos → re-renderizar com o kit do curso, sem nova chamada de TTS · **0.2 v1**: tamanhos soltos (cosmético) |
 
 Quando a linha mudar, some a versão, diga o que mudou e liste as aulas que ficaram fora.
