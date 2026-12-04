@@ -2904,6 +2904,40 @@ def stage_error_record(label: str, r: Any, export: str) -> dict[str, Any]:
             "tail": "\n".join(lines[-STAGE_TAIL_LINES:])}
 
 
+FAILURE_EXCERPT_LINES = 40     # per failing test: the LAST lines of its pytest block (the error sits at the end)
+FAILURE_EXCERPT_CHARS = 4000
+FAILURE_EXCERPT_MAX = 20       # failing tests excerpted per verdict; the rest keep their name in `failing_tests`
+_PYTEST_HEADER_RE = re.compile(r"^_{3,} (.+?) _{3,}$")
+_PYTEST_SECTION_RE = re.compile(r"^={3,}")
+_PYTEST_PHASE_RE = re.compile(r"^ERROR at (?:setup|teardown|call) of ")
+
+
+def failure_excerpts(stdout: str | None, names: list[str]) -> list[dict[str, str]]:
+    """Per failing pytest node id, what a verdict must keep so a red can be diagnosed after the export is gone: the
+    test's own block from the FAILURES / ERRORS section (last FAILURE_EXCERPT_LINES lines, ANSI stripped) and its
+    `short test summary` line. A test whose block is absent (e.g. `--tb=no`) keeps its summary line and an empty
+    output - never another test's text."""
+    lines = _ANSI_RE.sub("", stdout or "").splitlines()
+    blocks: dict[str, list[str]] = {}
+    cur: list[str] | None = None
+    for ln in lines:
+        m = _PYTEST_HEADER_RE.match(ln.rstrip())
+        if m:
+            cur = blocks.setdefault(_PYTEST_PHASE_RE.sub("", m.group(1).strip()), [])
+        elif _PYTEST_SECTION_RE.match(ln):
+            cur = None
+        elif cur is not None:
+            cur.append(ln.rstrip())
+    out: list[dict[str, str]] = []
+    for name in names[:FAILURE_EXCERPT_MAX]:
+        headline = ".".join(name.split("::")[1:]) or name
+        block = blocks.get(headline) or blocks.get(headline.rsplit(".", 1)[-1]) or []
+        text = "\n".join([b for b in block if b.strip()][-FAILURE_EXCERPT_LINES:])[-FAILURE_EXCERPT_CHARS:]
+        summary = next((ln.strip() for ln in lines if re.match(rf"^(?:FAILED|ERROR) {re.escape(name)}(?:\s|$)", ln)), "")
+        out.append({"test": name, "summary": summary[:400], "output": text})
+    return out
+
+
 _MISSING_MOD_RE = re.compile(r"No module named '([\w.]+)'|toolkit deps \((\w+)\) not importable")
 
 
@@ -3073,6 +3107,7 @@ def export_ci_parity_check(cwd: str | Path | None = None, *, python: str | None 
             failed: list[str] = []
             failed_items: list[str] = []   # keeper flags / suite labels that went red (recorded on the verdict)
             failed_tests: list[str] = []   # the failing pytest node ids
+            excerpts: list[dict[str, str]] = []   # per failing id: its pytest block + summary line (failure_excerpts)
             missing_mods: set[str] = set()   # modules the INTERPRETER lacks: a harness problem, never a red on the code
             stage_errors: list[dict[str, Any]] = []   # a red stage that named NO failing test: rc + output tail + export
             unmeasured: list[str] = []   # real-Postgres proofs that SKIPPED (not run), named in the detail
@@ -3113,6 +3148,7 @@ def export_ci_parity_check(cwd: str | Path | None = None, *, python: str | None 
                 names = re.findall(r"^(?:FAILED|ERROR) (\S+)", r.stdout or "", flags=re.M)  # ERROR = setup/collection error
                 failed_items.append(label)
                 failed_tests.extend(names)
+                excerpts.extend(failure_excerpts(r.stdout, names))
                 missing_mods.update(harness_missing_modules((r.stdout or "") + chr(10) + (r.stderr or "")))
                 if not names:
                     stage_errors.append(stage_error_record(label, r, tree))
@@ -3193,7 +3229,8 @@ def export_ci_parity_check(cwd: str | Path | None = None, *, python: str | None 
             telemetry = {"suites_ran": ran_suites, "tests_ran": n_executed, "diff_scope": diff_scope,
                          "skipped": skipped, "partial": bool(partial), "warnings": warnings, "merge_tree": mtree,
                          "livetree_tests": len(live), "failing_items": list(failed_items),
-                         "failing_tests": list(failed_tests), "stage_errors": list(stage_errors)}
+                         "failing_tests": list(failed_tests), "failure_excerpts": excerpts[:FAILURE_EXCERPT_MAX],
+                         "stage_errors": list(stage_errors)}
             git = _subprocess_git(cwd)
             rc_t, head_tree, _e = git("rev-parse", "--verify", "--quiet", f"{head}^{{tree}}")
             rc_b, wf_blob, _e = git("rev-parse", "--verify", "--quiet", f"{head}:{CI_WORKFLOW_REL}")
