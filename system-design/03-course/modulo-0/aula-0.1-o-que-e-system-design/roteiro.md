@@ -110,9 +110,9 @@ Na próxima aula, a gente olha para qualquer aplicação de um jeito novo: como 
 
 ---
 
-## Teste da aula (3 perguntas)
+## Teste da aula (opcional, para se autoavaliar)
 
-> Feito ao final da aula, depois do fechamento. Acertou as 3? A aula está fixada. Errou alguma? Volte ao trecho do roteiro que responde a ela antes de seguir.
+> No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
 1. "Aquele app tem um system design bonito" está se referindo às telas e cores do app. **Certo ou errado?**
 2. Cite as 3 perguntas que um arquiteto faz sobre qualquer sistema.

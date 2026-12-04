@@ -86,9 +86,9 @@ Na próxima aula, a gente vê como um arquiteto julga um sistema: pelo comportam
 
 ---
 
-## Teste da aula (3 perguntas)
+## Teste da aula (opcional, para se autoavaliar)
 
-> Feito ao final da aula, depois do fechamento. Acertou as 3? A aula está fixada. Errou alguma? Volte ao trecho do roteiro que responde a ela antes de seguir.
+> No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
 1. Na maioria das aplicações modernas, o que costuma ser o problema mais difícil: a velocidade do processador ou os dados?
 2. O que é um **dado derivado**? Dê um exemplo.

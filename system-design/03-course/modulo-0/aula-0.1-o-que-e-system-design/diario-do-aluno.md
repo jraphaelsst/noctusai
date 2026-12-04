@@ -6,7 +6,7 @@
 | Pergunta | Resposta |
 |---|---|
 | Data | |
-| Fez o teste da aula (no final)? Quantas acertou? | |
+| Fez o teste opcional do final? Se sim, quantas acertou? | |
 | Onde travou ou precisou reler? | |
 | Algum termo apareceu sem explicação? | |
 | O exemplo da pizza funcionou? Outro exemplo seria melhor? | |
