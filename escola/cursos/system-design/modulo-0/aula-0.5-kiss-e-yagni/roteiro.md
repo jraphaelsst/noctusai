@@ -9,6 +9,7 @@
 | Objetivo | Ao final, o aluno reconhece over-engineering, projeta para a carga real e registra conscientemente os atalhos que toma. |
 | Pré-requisito | Aulas 0.1 a 0.4 |
 | Fontes (internas, não narradas) | DDIA cap. 1 (p. 8, cortar caminho com consciência; p. 16, produto inicial e carga hipotética) · S3 insights I1-56, I1-62, I1-63, I2-10, I2-31 |
+| Aplicação de referência | agenda de uma clínica pequena, simulada (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |

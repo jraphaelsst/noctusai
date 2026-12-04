@@ -13,6 +13,20 @@ em três camadas, produção e edição) está em [`../../METODOLOGIA.md`](../..
 o passo a passo para montar um curso está em [`../../PROCEDIMENTO.md`](../../PROCEDIMENTO.md).
 Este arquivo guarda só o que é deste curso.
 
+## Ensinado com IA, acompanhável com qualquer IA (decisão do dono, 2026-12-04)
+
+- O curso ensina arquitetura de software e desenvolvimento web **construindo com IA**. As
+  aulas mostram o trabalho no **Claude Code**, mas o método é agnóstico de motor: o aluno
+  escolhe a IA e acompanha com qualquer uma (`../../METODOLOGIA.md` §0).
+- As **aulas práticas** constroem versões "clone" de aplicações grandes e conhecidas
+  (Instagram, YouTube, Twitter/X, WhatsApp, Mercado Livre, iFood, Uber e outras), no estilo
+  dos vídeos de clone do YouTube, com roteiro, código e visual nossos. Cada tipo de app e
+  de arquitetura tem 1 ou mais exemplos.
+- Todo conteúdo teórico aponta para uma aplicação de referência, real ou simulada e
+  verossímil: o mapa completo, aula por aula, está em
+  [`APLICACOES-DE-REFERENCIA.md`](APLICACOES-DE-REFERENCIA.md). Por enquanto é só o mapa;
+  estudar cada app por dentro e construir os clones vem quando a aula prática for escrita.
+
 ## Princípios específicos deste curso
 
 - **Tom de arquiteto:** nada de "hack", nada de promessa. É o raciocínio de um arquiteto, mostrado passo a passo.

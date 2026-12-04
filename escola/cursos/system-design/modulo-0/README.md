@@ -9,6 +9,7 @@
 | Pré-requisito | nenhum (é o primeiro módulo do núcleo) |
 | Aulas | 5 |
 | Duração total de narração | ≈ 19 min de roteiro (soma das fichas); a aula 0.1 produzida ficou com 5:59 depois das pausas de edição |
+| Aplicações de referência | iFood (exemplo recorrente) · Instagram · WhatsApp · Twitter/X · Pix · agenda de clínica pequena (simulada) — ver `../APLICACOES-DE-REFERENCIA.md` |
 | Fontes principais | DDIA cap. 1 (S1) · vídeo do Renato (S2) · Mapa do Arquiteto (S3: L04, L05 e insights) |
 | Fio condutor | o app de delivery (aulas 0.1 e 0.3) e as cinco peças (banco, cache, busca, fila, lote) |
 | Próximo módulo | 1 · Como o computador e a rede funcionam |
