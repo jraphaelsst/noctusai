@@ -113,6 +113,24 @@ Before you commit a new IO-touching seed module, walk this:
 - [ ] Tests at `seed/lib/backend/tests/integrations/<name>/test_fake_adapter.py` — cover send/receive paths + Protocol conformance (`isinstance(client, <Name>Client)`)
 - [ ] Vendor SDK dep added to `seed/lib/backend/pyproject.toml` (lazy-loaded inside the real adapter)
 
+### Fake/Real contract checklist (pre, post, invariant)
+
+The Fake and the Real are two implementations of one contract; write the contract down per
+method and test both against it:
+
+- [ ] **Preconditions.** What the caller must supply (non-empty id, E.164 phone, amount > 0) and
+  what each side does when it is violated: the SAME typed error from Fake and Real, never a
+  silent default on one side.
+- [ ] **Postconditions.** What is true after a success (the returned value's shape, the state
+  the next read sees, what the Fake records) and what is guaranteed after a failure (nothing
+  half-written; the error type that signals retryable vs permanent).
+- [ ] **Invariants.** What holds across every call sequence: idempotency of a repeated key,
+  ordering, no cross-tenant visibility, a deleted thing stays deleted. State each so one
+  parametrised test can run it against the Fake and (over a mocked transport) the Real.
+- [ ] **Divergences are listed.** Anything the Fake cannot reproduce (rate limits, latency,
+  vendor-side validation) is named in the module docstring, so a green Fake run is not read as
+  proof about the Real.
+
 ---
 
 ## Authoring checklist for a NEW seed DOMAIN module that touches IO

@@ -19,6 +19,10 @@ Corollaries:
 - **The strongest gate wins.** A route behind `require_member` AND `require_platform_admin` is `platform`.
 - **Org-admin is not platform-admin.** `require_admin` (org owner/admin) never satisfies `platform`. A platform org has many ordinary members and end customers.
 
+**Tenant isolation extends to caches.** A server cache key carries the org (and connection)
+it belongs to; a key from an external id alone is shared across tenants. Rule 3 of
+`KB § PATTERNS/backend/request-path-latency.md` § Server cache contract.
+
 ## The public tier is a closed allowlist (owner, 2026-11-05)
 
 Public = landing/marketing pages + their navigation (`landing`) · login, signup, password reset/recovery (`auth`) · pricing, checkout, thank-you (`pricing-checkout`; the thank-you page shows no order/PII without a signed or one-time token) · privacy, terms, data deletion — seed-mounted, Meta/Google review need them (`legal-consent`) · lead forms and newsletter on those pages (`lead-capture`) · an unguessable link the org sent to ONE person — a content-approval or published-report link (`token-link`, owner 2026-11-10; controls below). **Every other route is access-level.** Declare with `@access_tier("public", reason=..., category=<one of the six>)`; any other category, or none, is refused by the guard and the keeper, and the catalog groups the public routes by category so the owner reads the whole list in one pass.
