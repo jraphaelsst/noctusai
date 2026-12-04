@@ -1,5 +1,5 @@
 {
-  "versao": "1.2.0",
+  "versao": "1.3.0",
   "curso": "system-design",
   "atualizado_em": "2026-12-04",
   "origem": "aulas 0.1 (v2) e 0.2 (v1, v2 aprovada pelo dono em 2026-12-04); toda aula do curso lê este arquivo, nunca copia os valores",
@@ -112,7 +112,8 @@
       "px": 64,
       "peso": "heavy",
       "enfase": "acento por palavra (texto_rico)",
-      "alternativa": "56 quando a frase passa de 2 linhas"
+      "alternativa": "56 quando a frase passa de 2 linhas",
+      "px_longa": 56
     },
     "cartao": {
       "px": 40,
@@ -246,7 +247,9 @@
         "violação = legenda fora de sincronia com as suas palavras (> 0,05 s), mais rápida que a própria fala + folga, ou mais curta que 0,83 s",
         "17 cps (Netflix) deixou de ser o teto: com a fala a ~175 ppm a própria fala passa de 17 cps, e cortar palavras quebra a sincronia",
         "no player, velocidade de reprodução escala voz e legenda juntas (o .vtt é relativo ao tempo do vídeo); por isso a sincronia vale em qualquer velocidade"
-      ]
+      ],
+      "cps_folga": 1.1,
+      "corte_de_cena": "o corte é um dissolve de 0,25 s que termina na primeira palavra da cena nova; a legenda pode terminar dentro do dissolve, nunca depois dele"
     },
     "queimada": {
       "px": 44,

@@ -1,6 +1,6 @@
 # Linha de design do curso System Design
 
-> v1.2, 2026-12-04, aprendida nas aulas 0.1 (v2) e 0.2 (v1). **Toda aula deste curso segue
+> v1.3, 2026-12-04, aprendida nas aulas 0.1 (v2) e 0.2 (v1). **Toda aula deste curso segue
 > esta linha**, em lote ou sozinha, na primeira produção ou numa edição depois.
 > Os valores exatos ficam em [`linha-de-design.json`](linha-de-design.json): o kit de
 > produção **lê** esse arquivo e não copia os valores. Este documento explica o porquê de
@@ -140,6 +140,7 @@ com cópia em `~/Downloads/aula-N.M-system-design/`. Na ficha técnica da aula f
 
 | Versão | Mudança | Aulas fora da linha |
 |---|---|---|
+| 1.3 (2026-12-04) | folga de cps 1,10, frase-chave longa 56 px, rampa 10 ms e regra do corte (dissolve) no JSON | — (0.1 v3 e 0.2 v2.1 já seguem) |
 | 1.2 (2026-12-04) | **0.2 v2 aprovada**; valores escolhidos no kit fixados no JSON; cartão em heavy; frase-chave 64 px; **legendas sincronizadas por palavra com teto derivado da fala** | 0.2 v2 → v2.1 (só legendas) · 0.1 v2 → v3 |
 | 1.1 (2026-12-04) | **ritmo invertido** (decisão do dono): voz 1,10×, pausas aparadas até um teto, alvo de 165–185 ppm, entradas e fades de 0,25 s, nenhum quadro parado > 4 s | **0.1 v2 e 0.2 v1** (lentas: 130 e 128 ppm) → re-render com a narração existente, sem TTS |
 | 1.0 (2026-12-04) | primeira versão: registro de peças, palco/faixa, escala tipográfica | **0.1 v2**: a animação usa o quadro inteiro (a legenda fixa cobre rótulos) e alguns tamanhos estão soltos → re-renderizar com o kit do curso, sem nova chamada de TTS · **0.2 v1**: tamanhos soltos (cosmético) |

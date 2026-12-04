@@ -12,7 +12,7 @@
 | Aplicação de referência | iFood (app de delivery), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Produção (vídeo) | v2 de teste (2026-12-04): 5:59, voz sintética de banco (ElevenLabs "Eduardo"), 16:9, versão limpa + legendada, −16 LUFS, 8 capítulos, 2 pontos de pausa. Arquivos fora do git: `_private-studies/system-design/producao/aula-0.1/`. Aguardando o dono ouvir. |
+| Produção (vídeo) | **v3 (2026-12-04), kit do curso, linha v1.2:** 4:20, 180,7 ppm (voz 1,10×, pausas aparadas), −16,0 LUFS / −1,8 dBTP, 0 violações de legenda em 79 (legendas sincronizadas por palavra), 0 quadros com legenda sobre o desenho (eram 3.034 na v2). Aguardando o dono. Histórico: v2 5:59 (pausas inseridas, abandonada). Arquivos fora do git: `_private-studies/system-design/producao/aula-0.1/`. |
 
 ---
 
