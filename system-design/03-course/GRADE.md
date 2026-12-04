@@ -5,6 +5,19 @@
 > O primeiro aluno é o dono da NoctusAI, que está começando.
 > O que mudou desde a v0 está no fim deste arquivo.
 
+## Formato de entrega (decisão do dono, 2026-12-04)
+
+O curso vai ser **telas interativas dentro do produto**, não vídeos estáticos iguais aos
+de todo mundo. Narração, animação e legenda continuam, mas a aula conversa com o aluno:
+
+- pausas de checagem ("está fazendo sentido até aqui?", "alguma dúvida?");
+- o tutor responde a dúvida e volta para a aula, ou segue em frente se estiver tudo bem;
+- quizzes, checkboxes e exercícios com retorno ao longo da aula.
+
+**Ordem de trabalho:** primeiro os roteiros (conteúdo e forma, a partir das aulas 0.1–0.5
+validadas pelo dono), depois os mockups das telas para validar a interação, depois o
+produto. Os blocos **TELA** dos roteiros já são a base de cada tela.
+
 ## Princípios da grade
 
 - **Aulas curtas:** de 5 a 10 minutos, com um conceito por aula. Se precisar de mais, vira duas aulas.
@@ -66,10 +79,10 @@ Nível 3 · ARQUITETO             → quem projeta (equivale a "sênior → arqu
 | Aula | Objetivo | Fontes |
 |---|---|---|
 | 0.1 O que é system design (e o que não é) ✅ *roteiro v0 pronto* | Diferenciar arquitetura de sistemas de design de interface e de "escolher framework". | S1 cap. 1 · S2 |
-| 0.2 Toda aplicação é um sistema de dados | Descrever um app como dados entrando, sendo guardados, consultados e transformados. | S1 cap. 1 · S2 K1 |
-| 0.3 Arquitetura é comportamento | Listar as 4 situações que um arquiteto examina: crescer, falhar, sofrer pressão, evoluir. | S1 cap. 1 · S2 K2 |
-| 0.4 Não existe solução perfeita, existe trade-off | Explicar uma escolha técnica dizendo o que se ganha e o que se perde. | S2 K6 · S3 L05 |
-| 0.5 Não construa o que você não precisa (KISS, YAGNI) | Reconhecer over-engineering e projetar para a carga real, não para uma imaginada. | S3 L04 · S1 cap. 1 (p. 16) |
+| 0.2 Toda aplicação é um sistema de dados ✅ *roteiro v0 pronto* | Descrever um app como dados entrando, sendo guardados, consultados e transformados. | S1 cap. 1 · S2 K1 |
+| 0.3 Arquitetura é comportamento ✅ *roteiro v0 pronto* | Listar as 4 situações que um arquiteto examina: crescer, falhar, sofrer pressão, evoluir. | S1 cap. 1 · S2 K2 |
+| 0.4 Não existe solução perfeita, existe trade-off ✅ *roteiro v0 pronto* | Explicar uma escolha técnica dizendo o que se ganha e o que se perde. | S2 K6 · S3 L05 |
+| 0.5 Não construa o que você não precisa (KISS, YAGNI) ✅ *roteiro v0 pronto* | Reconhecer over-engineering e projetar para a carga real, não para uma imaginada. | S3 L04 · S1 cap. 1 (p. 16) |
 
 ### Módulo 1 — Como o computador e a rede funcionam
 | Aula | Objetivo | Fontes |
