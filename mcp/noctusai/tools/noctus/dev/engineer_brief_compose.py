@@ -430,7 +430,10 @@ BEFORE_RETURNING_BLOCK = (
     "test_compliance.py::TestCheckDetectorHasRegressionTest` (needs a "
     "`class Test<DetectorCamel>`; the `keeper_meta` gate blocks integrate "
     "otherwise).\n"
-    "4. Commit everything; report the commands and results in your return."
+    "4. Commit everything; report the commands and results in your return, plus "
+    "the `red-evidence:` leg: per AC / fix / guard, the test id + the FAILED/assert "
+    "line you saw BEFORE implementing, or `n/a — <reason>` (doc-only, pure refactor). "
+    "`noctus.dev.engineer_output_lint` checks it (shadow)."
 )
 
 
@@ -578,7 +581,10 @@ def _render_brief(
         "",
         "**Leg 2 (return shape):** Commit your own worker branch (product-engineer §3), "
         "never push. Return short-form per product-engineer §4: commit SHAs, the scoped "
-        "check + pass/fail, the three footer legs. The architect integrates.",
+        "check + pass/fail, the three footer legs, and `red-evidence:` (the quoted "
+        "FAILED/assert line of each AC / fix test seen red before the implementation, "
+        "or `n/a — <reason>`; methodology-execution-discipline.md §4). The architect "
+        "integrates.",
         "",
         BEFORE_RETURNING_BLOCK,
     ]

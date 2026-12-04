@@ -173,3 +173,113 @@ class TestOutcomeTags:
         t = eol.parse_outcome_tag("x [deferred \u2192 owner-decision because pick a vendor first]")
         assert t["outcome"] == "deferred" and t["reason"] == "pick a vendor first"
         assert eol.parse_outcome_tag("x [fixed abc1234]") == {"outcome": "fixed", "ref": "abc1234"}
+
+
+# ── red-evidence leg (shadow gate, 2026-12-04) ───────────────────────────────
+# methodology-execution-discipline.md §4: every AC / fix / guard gets a test seen
+# red first, its red output quoted in the return's `red-evidence:` leg.
+
+_FOOT = "drift-found:\n- none\nscoped-improvement: (none surfaced)\n"
+_BEHAVIOUR = (
+    "Status: ready\nCommits: abc1234 fix(sw): lead card shows the corretor\n"
+    "Tests: pytest products/social-wiring/backend/tests/test_leads.py 12 passed\n"
+)
+
+
+def _read_events():
+    import json as _json
+    import os as _os
+    p = Path(_os.environ["NOCTUS_GUARD_EVENT_LOG"])
+    return [_json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
+
+
+class TestRedEvidenceTruePositives:
+    def test_behaviour_return_without_the_leg_warns(self):
+        r = eol.lint_return(_BEHAVIOUR + _FOOT)
+        assert r["red_evidence"]["required"] is True
+        assert r["red_evidence"]["status"] == "missing"
+        assert any("red-evidence" in w for w in r["warnings"])
+
+    def test_empty_leg_warns(self):
+        r = eol.lint_return(_BEHAVIOUR + "red-evidence:\n" + _FOOT)
+        assert r["red_evidence"]["status"] == "empty"
+
+    def test_bare_na_without_reason_warns(self):
+        r = eol.lint_return(_BEHAVIOUR + "red-evidence: n/a\n" + _FOOT)
+        assert r["red_evidence"]["status"] == "n/a-without-reason"
+
+    def test_a_claim_without_a_quoted_failure_warns(self):
+        r = eol.lint_return(_BEHAVIOUR + "red-evidence: yes, I saw it red before the fix\n" + _FOOT)
+        assert r["red_evidence"]["status"] == "unquoted"
+
+    def test_changed_code_files_require_the_leg_even_when_the_text_says_nothing(self):
+        r = eol.lint_return("Status: ready\n" + _FOOT, changed_files=["mcp/noctusai/tools/x.py"])
+        assert r["red_evidence"]["required"] is True
+        assert r["red_evidence"]["status"] == "missing"
+
+    def test_a_live_fire_records_a_warn_event(self):
+        eol.lint_return(_BEHAVIOUR + _FOOT)
+        ev = [e for e in _read_events() if e.get("gate") == eol.RED_EVIDENCE_GATE]
+        assert ev and ev[-1]["outcome"] == "warn"
+
+    def test_shadow_never_changes_ok(self):
+        assert eol.lint_return(_BEHAVIOUR + _FOOT)["ok"] is True
+
+
+class TestRedEvidenceFalsePositives:
+    def test_doc_only_return_does_not_require_the_leg(self):
+        t = "Status: ready\nCommits: abc1234 docs(kb): clarify §4\n" + _FOOT
+        r = eol.lint_return(t)
+        assert r["red_evidence"]["required"] is False
+        assert r["red_evidence"]["status"] == "not-required"
+        assert not any("red-evidence" in w for w in r["warnings"])
+
+    def test_doc_only_changed_files_do_not_require_it(self):
+        r = eol.lint_return(_BEHAVIOUR + _FOOT, changed_files=["KNOWLEDGE-BASE/CONTEXT/x.md", "README.md"])
+        assert r["red_evidence"]["required"] is False
+
+    @pytest.mark.parametrize("leg", [
+        "red-evidence: n/a - doc-only change, no behaviour",
+        "red-evidence: n/a — pure refactor, behaviour unchanged (suite green before and after)",
+        "**red-evidence:** N/A: configuration only, nothing to watch fail",
+    ])
+    def test_na_with_reason_is_accepted(self, leg):
+        r = eol.lint_return(_BEHAVIOUR + leg + "\n" + _FOOT)
+        assert r["red_evidence"]["status"] == "n/a"
+        assert not any("red-evidence" in w for w in r["warnings"])
+
+    @pytest.mark.parametrize("leg", [
+        # pytest short summary
+        "red-evidence:\n- AC1 FAILED tests/test_leads.py::test_card_shows_corretor - AssertionError: assert None == 'Ana'\n",
+        # pytest long form, assert line on its own
+        "red-evidence:\n  tests/test_x.py::test_refuses_empty\n  E   assert True is False\n",
+        # vitest
+        "red-evidence:\n- AC2 × LeadCard > renders the corretor badge\n  AssertionError: expected null to be 'Ana'\n",
+        # inline, one line
+        "red-evidence: FAILED mcp/noctusai/tests/test_a.py::test_b - assert 1 == 2\n",
+    ])
+    def test_quoted_red_is_accepted(self, leg):
+        r = eol.lint_return(_BEHAVIOUR + leg + _FOOT)
+        assert r["red_evidence"]["status"] == "present", r["red_evidence"]
+        assert not any("red-evidence" in w for w in r["warnings"])
+
+    def test_assertion_lines_do_not_end_the_leg_early(self):
+        leg = "red-evidence:\n  E   AssertionError: assert 0 == 1\n  tests/test_y.py::test_z\n"
+        assert eol.lint_return(_BEHAVIOUR + leg + _FOOT)["red_evidence"]["status"] == "present"
+
+    def test_mentioning_the_rule_in_prose_is_not_the_leg(self):
+        t = _BEHAVIOUR + "Note: the red-evidence: leg is new.\n" + _FOOT
+        assert eol.lint_return(t)["red_evidence"]["status"] == "missing"
+
+    def test_no_event_when_compliant(self):
+        eol.lint_return(_BEHAVIOUR + "red-evidence: n/a - doc-only change, no behaviour\n" + _FOOT)
+        assert not [e for e in _read_events() if e.get("gate") == eol.RED_EVIDENCE_GATE]
+
+    def test_inline_scoped_improvement_counts_as_the_leg(self):
+        # the product-engineer §4 template writes `scoped-improvement: (none surfaced)` inline
+        assert "scoped-improvement" not in eol.lint_return(_BEHAVIOUR + _FOOT)["missing"]
+
+    def test_a_scratch_path_outside_the_repo_is_not_behaviour(self):
+        # calibration FP (2026-12-04): an ops delivery citing `/tmp/init-noctus-cache.sql`
+        t = "Status: ready\nwrote SQL to /tmp/init-noctus-cache.sql on the VPS, then docker cp\n" + _FOOT
+        assert eol.lint_return(t)["red_evidence"]["required"] is False

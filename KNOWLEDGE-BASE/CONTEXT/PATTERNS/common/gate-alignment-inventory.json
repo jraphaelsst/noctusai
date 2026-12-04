@@ -3379,6 +3379,17 @@
    "telemetry": "cli exit wrapper -> guard-events.ndjson",
    "remediation": "NOC-REMEDIATE[gate-wall] destination: kb_sync already runs at integrate; add it to the pre-commit auto-fix path (regenerate + restage, then verify)."
   },
+  "lint:engineer-red-evidence": {
+   "mechanism": "template: .claude/agents/product-engineer.md §4 return template red-evidence leg + write-path: engineer_brief_compose.BEFORE_RETURNING_BLOCK item 4 (every composed brief asks for the quoted red)",
+   "owner": "tooling-engineer",
+   "placement": "warn",
+   "standard": "",
+   "new": true,
+   "declared": "2026-12-04",
+   "source": "KB § PATTERNS/common/methodology-execution-discipline.md §4 (red-first per AC/fix/guard); Beck, Test-Driven Development by Example (red-green-refactor); Sadowski et al. Tricorder ICSE 2015 (shadow admission, effective-FP <= 10%)",
+   "kind": "lint",
+   "note": "Shadow since 2026-12-04: warning + warn event only, never changes ok. Calibration: 14/14 real delivery notes required and each commit shipped code/tests (0 FP); text-only judgement vs diff on 223 dev commits: 3 FP / 192 predicted (1.6%), 17 FN closed by changed_files. Promote (dispatch_log_completion refusal) after >=7 days, >=10 fires, effective FP <=10% (methodology-execution-discipline.md §4)."
+  },
   "remote_test_default": {
    "mechanism": "tool:noctus.dev.hw_admission (mcp/noctusai/tools/noctus/dev/remote_test.py try_remote; heavy_run_guard rewrite funnels bare commands into it)",
    "owner": "tooling-engineer",
@@ -4065,6 +4076,18 @@
    "branch": "pending:keeper:check-vendored-skill-register",
    "gates": [
     "keeper:check-vendored-skill-register"
+   ]
+  },
+  {
+   "id": "D50",
+   "decision": "Every acceptance criterion, bug fix and guard gets a test seen red before the implementation; the engineer return quotes it in a red-evidence: leg (test id + FAILED/assert line) or says n/a with a reason",
+   "home": "KB § PATTERNS/common/methodology-execution-discipline.md §4 (red-first per AC/fix/guard); Beck, Test-Driven Development by Example (red-green-refactor); Sadowski et al. Tricorder ICSE 2015 (shadow admission, effective-FP <= 10%)",
+   "construction": "template: .claude/agents/product-engineer.md §4 return template red-evidence leg + write-path: engineer_brief_compose.BEFORE_RETURNING_BLOCK item 4 (every composed brief asks for the quoted red)",
+   "gate": "lint:engineer-red-evidence",
+   "telemetry": "engineer_output_linter -> gate_alignment.record_event(lint:engineer-red-evidence, warn) -> guard-events.ndjson",
+   "branch": "pending:lint:engineer-red-evidence",
+   "gates": [
+    "lint:engineer-red-evidence"
    ]
   }
  ]
