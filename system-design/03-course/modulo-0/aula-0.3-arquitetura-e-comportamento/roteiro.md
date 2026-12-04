@@ -1,0 +1,116 @@
+# Aula 0.3 — Arquitetura é comportamento
+
+| Campo | Valor |
+|---|---|
+| Módulo | 0 · Como pensar em sistemas |
+| Duração-alvo | ~3,2 min de narração (≈ 450 palavras a ~140 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno avalia um sistema pelas 4 situações em que o comportamento dele importa (crescer, falhar, sofrer pressão, evoluir) e sabe onde vale gastar esforço de arquitetura. |
+| Pré-requisito | Aulas 0.1 e 0.2 |
+| Fontes (internas, não narradas) | DDIA cap. 1 (pp. 4–8, 16) · S2 K2 · S3 insight I2-06 |
+| Status | v0, rascunho para o primeiro aluno testar |
+
+---
+
+## Teste de entrada (para pular a aula)
+
+> Acertou as 3? Pode ir para a aula 0.4.
+
+1. Um sistema funciona perfeitamente hoje. Isso garante que ele está bem projetado? Por quê?
+2. Cite as 4 situações em que um arquiteto examina o comportamento de um sistema.
+3. Num app de delivery, onde vale mais a pena gastar esforço de arquitetura: na tela de "sobre nós" ou no pagamento? Por quê?
+
+<details><summary>Respostas</summary>
+
+1. Não. Um bom desenho se prova quando o sistema cresce, falha, sofre pressão e muda, não num dia tranquilo.
+2. Quando ele cresce, quando ele falha, quando ele sofre pressão (picos) e quando ele evolui com o tempo.
+3. No pagamento: envolve dinheiro, integração com terceiros e consequências sérias se der errado.
+</details>
+
+---
+
+## Roteiro
+
+> Formato: **NARRAÇÃO** é o texto que vai para a voz. **TELA** é o que a animação mostra.
+
+### 1. Abertura (≈ 30 s)
+
+**TELA:** um painel de sistema todo verde, com o rótulo "terça-feira, 15h". Depois o relógio corre até "sexta, 20h, Black Friday" e os indicadores começam a ficar amarelos.
+
+**NARRAÇÃO:**
+Numa terça-feira à tarde, quase todo sistema funciona.
+O teste de verdade vem em outro dia: no pico de acessos, quando um servidor cai, quando o time precisa mudar uma regra às pressas.
+Arquitetura não é como o sistema parece no desenho. **Arquitetura é como o sistema se comporta.**
+
+### 2. O conceito: as quatro situações (≈ 2 min)
+
+**TELA:** quatro cartões aparecem em volta do sistema: Cresce · Falha · Sofre pressão · Evolui. Cada um acende quando é narrado.
+
+**NARRAÇÃO:**
+Um arquiteto olha para quatro situações.
+**Quando ele cresce.** Dez vezes mais usuários, dez vezes mais dados. A arquitetura que serve mil pessoas quase nunca serve um milhão do mesmo jeito.
+**Quando ele falha.** Um disco queima, um serviço de terceiros fica lento, alguém sobe uma configuração errada. E aqui vai um detalhe importante: um pedaço com defeito não precisa derrubar o sistema inteiro. Bons sistemas são feitos para que um defeito numa peça não vire uma falha para o usuário.
+**Quando ele sofre pressão.** Não é crescer devagar, é o pico: a Black Friday, a abertura das vendas de um show, um post que viralizou. A carga vem toda de uma vez.
+**Quando ele evolui.** Daqui a dois anos, outras pessoas vão mexer nesse sistema, com regras novas que ninguém imaginou. Ele vai aceitar a mudança ou vai virar uma bomba-relógio?
+Repare que nenhuma dessas perguntas é sobre tecnologia. São perguntas sobre comportamento. A tecnologia vem depois, como resposta.
+
+### 3. Exemplo real: um app de delivery na sexta à noite (≈ 1 min 30 s)
+
+**TELA:** o diagrama do app de delivery da aula 0.1 reaparece. Os quatro cartões vão sendo aplicados a ele, um por vez.
+
+**NARRAÇÃO:**
+Volta para o app de delivery.
+**Cresce:** a empresa abre em cinquenta cidades novas. O banco de dados que guardava todos os pedidos numa máquina só começa a sofrer.
+**Falha:** o serviço que calcula o frete cai. O app inteiro para, ou ele continua aceitando pedidos com um frete padrão e avisa o cliente?
+**Pressão:** sexta, oito da noite, jogo de futebol. Os pedidos triplicam em quinze minutos.
+**Evolui:** o governo muda a regra de impostos. Quantos lugares do código precisam mudar?
+O mesmo sistema, quatro provas diferentes. Um bom arquiteto pensa nas quatro antes que elas aconteçam.
+
+### 4. O que você abre mão (≈ 45 s)
+
+**TELA:** uma balança: de um lado "preparar para tudo", do outro "tempo e dinheiro". A balança pende para o lado do custo.
+
+**NARRAÇÃO:**
+Agora o lado honesto: preparar um sistema para tudo custa caro. Tempo, dinheiro, complexidade.
+Você não precisa que a tela de "sobre nós" aguente um milhão de acessos por segundo.
+Então a pergunta certa não é "como deixo tudo perfeito?". É "**em quais situações, e em quais partes, o comportamento importa mais?**".
+
+### 5. Da prática (≈ 40 s)
+
+**TELA:** o diagrama do app com quase tudo em cinza. Só o pagamento e a integração com o banco ficam em destaque.
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: as funcionalidades simples ficam com quem programa. O arquiteto entra quando a coisa envolve dinheiro, gateway de pagamento ou integração crítica com outro sistema.
+É ali que um erro custa caro, e é ali que vale gastar tempo pensando em falha, pico e evolução.
+Saber onde **não** gastar esforço também é arquitetura.
+
+### 6. Fechamento (≈ 20 s)
+
+**TELA:** a frase-resumo aparece sozinha.
+
+**NARRAÇÃO:**
+Resumindo: um sistema se prova quando cresce, falha, sofre pressão e evolui. Julgue pelo comportamento e gaste esforço onde o erro custa caro.
+Na próxima aula: por que nunca existe a solução perfeita.
+
+---
+
+## Exercício (≈ 10 min, fora do vídeo)
+
+Use o mesmo app que você escolheu na aula 0.1 (ou o da aula 0.2).
+
+1. Para cada uma das 4 situações (cresce, falha, pressão, evolui), escreva **uma** coisa que poderia dar errado nesse app.
+2. Qual dessas 4 situações você acha que esse app mais enfrenta na vida real? Por quê?
+3. Aponte **a parte do app** onde um erro custaria mais caro. É ali que um arquiteto gastaria mais tempo.
+
+## Frase-resumo
+
+> **Um sistema se prova quando cresce, falha, sofre pressão e evolui. Gaste esforço onde o erro custa caro.**
+
+## Glossário da aula
+
+| Termo | Em uma linha |
+|---|---|
+| Comportamento | como o sistema reage às situações reais, não como ele aparece no desenho |
+| Defeito (*fault*) | uma peça do sistema saindo do esperado |
+| Falha (*failure*) | o sistema inteiro deixando de atender o usuário |
+| Pico | carga que chega toda de uma vez, em pouco tempo |
+| Gateway de pagamento | serviço de terceiros que processa pagamentos |
