@@ -889,8 +889,10 @@ async def _executar_execucao(
             **({"retomada": True} if "retomada" in turno else {"lead": turno["lead"]}),
             "bolhas": list(outcome.bolhas),
             "ferramentas": [{"nome": c.nome, "args": dict(c.args), "ok": c.ok} for c in outcome.ferramentas],
-            # rule CODES only (regra + the policy / "bloqueada" tag) -- never the blocked text (LGPD) or prompt wording
+            # rule CODES only (regra + the policy / "bloqueada" tag); the blocked text rides in ``tentativas_bloqueadas`` below
             "violacoes": [{"regra": v.regra, "acao": v.detalhe} for v in outcome.violacoes],
+            # the text compliance BLOCKED per attempt: synthetic leads only (the driver collects it just for this suite)
+            "tentativas_bloqueadas": [dict(t) for t in outcome.tentativas_bloqueadas],
         })
         custo += outcome.custo_usd or 0.0
         orcamento.add(outcome.custo_usd)

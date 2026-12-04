@@ -140,6 +140,9 @@ class TurnOutcome:
     estado: Estado = field(default_factory=Estado)
     handoff: Handoff | None = None
     violacoes: tuple[Violation, ...] = ()
+    #: mechanism eval only (synthetic leads): the reply text compliance BLOCKED on each attempt of the turn,
+    #: ``{"tentativa", "texto", "regras"}``; a live channel turn has no such field
+    tentativas_bloqueadas: tuple[dict[str, Any], ...] = ()
     #: cost of THIS turn in USD (``None`` => unknown; the runner counts it as 0 and reports it)
     custo_usd: float | None = None
     #: the agent participant's state AFTER the turn (ativo | pausado | encerrado | ...); ``None`` => unknown

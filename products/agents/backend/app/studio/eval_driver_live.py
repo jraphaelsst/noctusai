@@ -467,14 +467,15 @@ class LiveEvalTurnDriver:
         slot = m.runtime.try_reserve()
         if slot is None:
             raise turno_mod.TurnoRecusado(429, "capacidade", "Capacidade esgotada.")
+        rascunhos: list[dict[str, Any]] = []
         try:
             res = await turno_mod.executar(
                 svc=m.svc, prep=prep, agent=m.agent, org_id=m.org_id, thread=th, runtime=m.runtime, slot=slot,
                 bus=m.bus, contexto=m.contexto, gatilho="mensagem", lote_lead=[mensagem_lead], ultima_resposta_em=agora,
-                agora=agora, nota_caso=thread.contexto_caso, origem="eval")
+                agora=agora, nota_caso=thread.contexto_caso, origem="eval", rascunhos_bloqueados=rascunhos)
         finally:
             await slot.release()
-        return self._outcome(m, th, res)
+        return self._outcome(m, th, res, tentativas_bloqueadas=tuple(rascunhos))
 
     async def _opt_out_em_recusa(self, m: _Mundo, th: Any, ctl: Any, mensagem_lead: str) -> Any:
         """``turno.opt_out_em_conversa_recusada`` over the eval world (None when the message is no stop word)."""

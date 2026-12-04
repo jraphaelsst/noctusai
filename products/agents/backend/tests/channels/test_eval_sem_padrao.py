@@ -3,6 +3,7 @@ a production channel turn still refuses it."""
 from __future__ import annotations
 
 import asyncio
+from uuid import UUID
 
 from noctusai_lib.integrations.llm import FakeProvider
 
@@ -49,3 +50,27 @@ class TestSemPadrao:
         _sem_padrao(chan, publish=True)
         resp = chan.turn()
         assert resp.status_code == 409 and resp.json()["code"] == "qualificacao_indisponivel"
+
+
+class TestRascunhosBloqueados:
+    """The mechanism eval reads the text compliance blocked on each attempt; a live channel turn never keeps it."""
+
+    LINK = "Veja https://site-externo-qualquer.example/oferta e me diga o bairro?"
+
+    def test_the_eval_driver_reports_each_blocked_attempt_with_its_number_and_rule_codes(self, chan):
+        _sem_padrao(chan)
+        provider = FakeProvider(tool_responses=[say(self.LINK), say(self.LINK)])
+        out = asyncio.run(_driver(chan, provider).executar_turno(ThreadState(), "oi"))
+        assert [t["tentativa"] for t in out.tentativas_bloqueadas] == [1, 2]
+        assert all(self.LINK in t["texto"] and t["regras"] for t in out.tentativas_bloqueadas)
+
+    def test_a_live_channel_turn_never_persists_or_logs_the_blocked_text(self, chan, caplog):
+        chan.seed_agent()
+        chan.use_provider(FakeProvider(tool_responses=[say(self.LINK), say(self.LINK)]))
+        body = chan.turn().json()
+        assert body["status"] == "handoff"
+        assert "site-externo-qualquer" not in repr(body)
+        assert "site-externo-qualquer" not in caplog.text
+        assert not any("site-externo-qualquer" in repr(v.detalhe) for v in chan.conformidade.listar_violacoes(chan.org_id, chan.agent.id))
+        rows = chan.rt.stores.messages.list(chan.org_id, UUID(body["thread_id"]), limite=50)
+        assert not any("site-externo-qualquer" in (m.texto or "") for m in rows)
