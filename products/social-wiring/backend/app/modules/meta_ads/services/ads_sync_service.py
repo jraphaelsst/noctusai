@@ -43,7 +43,7 @@ from noctusai_lib.integrations.meta import (
     AdSet,
     MetaAdapter,
 )
-from noctusai_lib.integrations.meta.ads_kpis import parse_property_code
+from app.modules.meta_ads.services.ad_keys import property_code as parse_property_code
 from noctusai_lib.integrations.meta.types import AdAnalyticsRow
 from noctusai_lib.integrations.rate_limit import RetryLater
 from noctusai_lib.integrations.persistence import iter_paged_rows

@@ -15210,6 +15210,56 @@ _SW_376_PROBES: tuple[GuardProbe, ...] = (
 )
 
 
+# ---------------------------------------------------------------------------
+# Registry — social_wiring meeting feedback / config CHECKs (391, F1-C2).
+# ---------------------------------------------------------------------------
+
+_MEETING_MIGRATION = ("391_ads_meeting_brief.sql",)
+_MEETING_FIXTURE_FROM = f"{_SW_SCHEMA}.dec_sessions"
+_MEETING_FIXTURE_DESC = f"no row in {_SW_SCHEMA}.dec_sessions to attach a probe meeting row to"
+
+
+def _meeting_probe(probe_id: str, guard_name: str, table: str, columns_sql: str, values_sql: str, rationale: str) -> GuardProbe:
+    return GuardProbe(
+        id=probe_id,
+        product="social-wiring",
+        schema=_SW_SCHEMA,
+        guard_name=guard_name,
+        kind="write_refusal",
+        migrations=_MEETING_MIGRATION,
+        rationale=rationale,
+        sql=_insert_check_probe(
+            schema=_SW_SCHEMA,
+            table=table,
+            columns_sql=columns_sql,
+            values_sql=values_sql,
+            fixture_from=_MEETING_FIXTURE_FROM,
+            fixture_description=_MEETING_FIXTURE_DESC,
+            guard_fragment=f'constraint "{guard_name}"',
+        ),
+    )
+
+
+_MEETING_FEEDBACK_COLS = "org_id, session_id, week_start, imovel_code, quality, reason"
+_MEETING_PROBES: tuple[GuardProbe, ...] = (
+    _meeting_probe(
+        "ads_meeting_feedback.quality.allowed_values", guard_name="ads_meeting_feedback_quality", table="ads_meeting_feedback",
+        columns_sql=_MEETING_FEEDBACK_COLS, values_sql="org_id, id, current_date, 'NOC_PROBE', 'otimo', 'outro'",
+        rationale="One's lead-quality verdict is the closed enum bom|misto|ruim: a free value would break every per-property quality metric.",
+    ),
+    _meeting_probe(
+        "ads_meeting_feedback.reason.allowed_values", guard_name="ads_meeting_feedback_reason", table="ads_meeting_feedback",
+        columns_sql=_MEETING_FEEDBACK_COLS, values_sql="org_id, id, current_date, 'NOC_PROBE', 'bom', 'texto livre'",
+        rationale="The quality reason is a closed enum: free text could carry lead data (LGPD) and cannot be aggregated.",
+    ),
+    _meeting_probe(
+        "ads_meeting_configs.version.positive", guard_name="ads_meeting_configs_positive", table="ads_meeting_configs",
+        columns_sql="org_id, version, config, fingerprint", values_sql="org_id, 0, '{}'::jsonb, 'NOC_PROBE'",
+        rationale="Config versions start at 1 (0 is the in-code default): a 0 row would shadow the defaults with an unreviewed snapshot.",
+    ),
+)
+
+
 DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_MATRICULA_PROBES,
     _ASSISTANT_EVENTOS_APPEND_ONLY_PROBE,
@@ -15229,6 +15279,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     _CERTIDAO_ACAO_CHECK_PROBE,
     *_ABERTURA_PROBES,
     _ABERTURA_UNIQUE_PROBE,
+    *_MEETING_PROBES,
     _IMOBILIARIA_CNPJ_UNIQUE_PROBE,
     _CLIENTE_ORIGEM_EXCLUIDA_UNIQUE_PROBE,
     _CS_RESEARCH_ITEM_UNIQUE_PROBE,
