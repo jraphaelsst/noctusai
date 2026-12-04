@@ -78,3 +78,58 @@ class TestGuardHooksRegistered:
 
     def test_registered_clean(self, tmp_path):
         test_all_registered_clean(tmp_path)
+
+
+class TestSliceScoredContainedWork:
+    """An unscored agent-branch pointer whose commit lives in a scored branch passes."""
+
+    def _setup(self, monkeypatch, tmp_path):
+        rows = [_row("feat/real", "backend-engineer"),
+                _row("worktree-agent-x", "pre-push-hook")]
+        rows[0]["commit"] = "scored1"
+        rows[1]["commit"] = "agent1"
+        monkeypatch.setattr(C, "_branch_tree_text",
+                            lambda root: "\n".join(json.dumps(r) for r in rows))
+        return json.dumps({"slug": "real"})
+
+    @staticmethod
+    def _runner(stdout, rc=0):
+        import subprocess
+        calls = []
+
+        def run(argv):
+            calls.append(argv)
+            return subprocess.CompletedProcess(argv, rc, stdout, "")
+        run.calls = calls
+        return run
+
+    def test_contained_in_scored_branch_passes(self, monkeypatch, tmp_path):
+        scores = self._setup(monkeypatch, tmp_path)
+        run = self._runner("- abc\n")
+        out = C.check_engineer_slice_scored(session="s1", repo_root=tmp_path,
+                                            scores_text=scores, runner=run)
+        assert out == []
+        assert run.calls == [["cherry", "scored1", "agent1"]]
+
+    def test_truly_unscored_stays_flagged(self, monkeypatch, tmp_path):
+        scores = self._setup(monkeypatch, tmp_path)
+        out = C.check_engineer_slice_scored(session="s1", repo_root=tmp_path, scores_text=scores,
+                                            runner=self._runner("+ abc\n"))
+        assert [i["issue"].split("'")[1] for i in out] == ["worktree-agent-x"]
+
+    def test_git_failure_stays_flagged(self, monkeypatch, tmp_path):
+        scores = self._setup(monkeypatch, tmp_path)
+        out = C.check_engineer_slice_scored(session="s1", repo_root=tmp_path, scores_text=scores,
+                                            runner=self._runner("", rc=128))
+        assert len(out) == 1
+
+    def test_other_session_scored_branch_not_consulted(self, monkeypatch, tmp_path):
+        scores = self._setup(monkeypatch, tmp_path)
+        rows = [_row("feat/real", "backend-engineer", session="s2"),
+                _row("worktree-agent-x", "pre-push-hook")]
+        monkeypatch.setattr(C, "_branch_tree_text",
+                            lambda root: "\n".join(json.dumps(r) for r in rows))
+        run = self._runner("- abc\n")
+        out = C.check_engineer_slice_scored(session="s1", repo_root=tmp_path,
+                                            scores_text=scores, runner=run)
+        assert len(out) == 1 and run.calls == []
