@@ -82,9 +82,9 @@ Na próxima aula: o erro oposto, que é construir o que você ainda não precisa
 
 ---
 
-## Teste da aula (3 perguntas)
+## Teste da aula (opcional, para se autoavaliar)
 
-> Feito ao final da aula, depois do fechamento. Acertou as 3? A aula está fixada. Errou alguma? Volte ao trecho do roteiro que responde a ela antes de seguir.
+> No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
 1. "Qual é o melhor banco de dados?" Por que essa pergunta não tem resposta?
 2. No caso do feed de uma rede social, o que significa "fazer o trabalho na leitura" e "fazer o trabalho na escrita"?

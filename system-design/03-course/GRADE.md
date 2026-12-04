@@ -23,7 +23,7 @@ produto. Os blocos **TELA** dos roteiros já são a base de cada tela.
 - **Aulas curtas:** de 5 a 10 minutos, com um conceito por aula. Se precisar de mais, vira duas aulas.
 - **Simples sem ser raso:** a linguagem é de quem começa do zero, mas o termo técnico certo aparece sempre e é explicado na hora.
 - **Tom profissional:** nada de "hack", nada de promessa. É o raciocínio de um arquiteto, mostrado passo a passo.
-- **Dois públicos, uma trilha:** cada aula termina com um **teste da aula** de 3 perguntas, para fixar o conteúdo (decisão do dono, 2026-12-04: não há teste para pular aula no início). Quem já trabalha na área pula pela **prova de nível**, que existe em cada nível.
+- **Dois públicos, uma trilha:** cada aula termina com um **teste da aula** de 3 perguntas, **opcional**: serve só para consolidar e para o aluno se autoavaliar, se quiser. Responder ou acertar nunca é obrigatório e não bloqueia o avanço (decisão do dono, 2026-12-04: sem teste para pular aula no início; por enquanto, nenhum teste barra ninguém). Quem já trabalha na área pula pela **prova de nível**, que existe em cada nível.
 - **Decidir com números, não com nomes de tecnologia:** nenhuma ferramenta aparece antes do problema que ela resolve.
 - **Toda aula tem o mesmo formato:**
   1. Uma pergunta de abertura.
@@ -31,7 +31,7 @@ produto. Os blocos **TELA** dos roteiros já são a base de cada tela.
   3. Um exemplo real.
   4. "O que você abre mão" (o trade-off).
   5. **"Da prática"**: um conselho de quem já viveu aquilo (ver abaixo).
-  6. O teste da aula: 3 perguntas, no final.
+  6. O teste da aula: 3 perguntas opcionais, no final, para autoavaliação.
   7. Um exercício curto.
   8. Uma frase-resumo.
 - **Exercício aplicado:** sempre que der, o exercício usa um sistema real (um app que o aluno conhece, ou o exemplo do curso).

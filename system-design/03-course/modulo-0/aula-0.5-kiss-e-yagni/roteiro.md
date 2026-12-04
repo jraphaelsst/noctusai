@@ -76,9 +76,9 @@ Com isso, você fecha o Módulo 0. No próximo módulo, a gente desce para a bas
 
 ---
 
-## Teste da aula (3 perguntas)
+## Teste da aula (opcional, para se autoavaliar)
 
-> Feito ao final da aula, depois do fechamento. Acertou as 3? A aula está fixada. Errou alguma? Volte ao trecho do roteiro que responde a ela antes de seguir.
+> No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
 1. O que significam KISS e YAGNI?
 2. Uma startup com 200 usuários vai começar com microsserviços e várias filas de mensagens "para já nascer escalável". Qual é o problema?
