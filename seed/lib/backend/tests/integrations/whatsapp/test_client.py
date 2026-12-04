@@ -289,7 +289,7 @@ from noctusai_lib.integrations.whatsapp.client import _session_config  # noqa: E
 def test_session_config_always_includes_noweb_store() -> None:
     cfg = _session_config()["config"]
     assert cfg["noweb"]["store"]["enabled"] is True
-    assert cfg["noweb"]["store"]["fullSync"] is True
+    assert cfg["noweb"]["store"]["fullSync"] is False
     assert "webhooks" not in cfg  # no webhooks unless asked
 
 
@@ -299,7 +299,7 @@ def test_session_config_with_webhooks_keeps_BOTH_webhooks_and_store() -> None:
     cfg = _session_config(webhooks=hooks)["config"]
     assert cfg["webhooks"] == hooks
     assert cfg["noweb"]["store"]["enabled"] is True
-    assert cfg["noweb"]["store"]["fullSync"] is True
+    assert cfg["noweb"]["store"]["fullSync"] is False
 
 
 def test_set_webhook_put_body_reasserts_noweb_store(
@@ -337,7 +337,7 @@ def test_set_webhook_put_body_reasserts_noweb_store(
     cfg = captured["json"]["config"]
     assert cfg["webhooks"][0]["url"] == "https://x/wh"
     assert cfg["noweb"]["store"]["enabled"] is True, "webhook PUT dropped the store!"
-    assert cfg["noweb"]["store"]["fullSync"] is True
+    assert cfg["noweb"]["store"]["fullSync"] is False
 
 
 def test_session_config_wire_key_is_camel_case_full_sync() -> None:
@@ -351,4 +351,34 @@ def test_session_config_wire_key_is_camel_case_full_sync() -> None:
     payload = _session_config()
     assert "fullSync" in payload["config"]["noweb"]["store"]
     assert "full_sync" not in payload["config"]["noweb"]["store"]
-    assert payload["config"]["noweb"]["store"]["fullSync"] is True
+    assert payload["config"]["noweb"]["store"]["fullSync"] is False
+
+
+# ── data retention (gap L3): history backfill is OFF by default for a NEW line; existing lines are untouched ──────────
+
+def test_a_new_line_without_a_declared_policy_does_not_backfill_history() -> None:
+    assert _session_config()["config"]["noweb"]["store"] == {"enabled": True, "fullSync": False}
+
+
+def test_a_declared_policy_that_turns_full_sync_on_still_does_(
+) -> None:
+    """The default moves; a line whose owner DECLARED `full_sync: true` keeps it (existing lines are not rewritten)."""
+    from noctusai_lib.integrations.whatsapp.line_policy import LinePolicy
+
+    on = LinePolicy("enabled", True, True, True)
+    assert _session_config(policy=on)["config"]["noweb"]["store"]["fullSync"] is True
+
+
+def test_an_existing_session_that_already_has_full_sync_on_keeps_it_when_merged() -> None:
+    from noctusai_lib.integrations.whatsapp.client import _merged_session_config
+
+    existing = {"noweb": {"markOnline": True, "store": {"enabled": True, "fullSync": True}}}
+    merged = _merged_session_config(existing, [], None)["config"]
+    assert merged["noweb"]["store"]["fullSync"] is True
+
+
+def test_a_session_config_with_no_full_sync_key_is_merged_with_it_off() -> None:
+    from noctusai_lib.integrations.whatsapp.client import _merged_session_config
+
+    merged = _merged_session_config({"noweb": {"store": {"enabled": True}}}, [], None)["config"]
+    assert merged["noweb"]["store"]["fullSync"] is False

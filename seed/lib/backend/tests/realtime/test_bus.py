@@ -308,3 +308,64 @@ async def test_redis_redact_reads_only_the_bounded_window() -> None:
     bus = RedisRealtimeBus(redis, maxlen=300)
     assert await bus.redact("s", lambda e: True) == 0
     assert redis.xrange_calls == [{"name": "rt:s", "count": 500}]
+
+
+# ── ttl: the retained window is bounded in TIME, not only in count (data-retention gap L4) ──────────
+
+@pytest.mark.asyncio
+async def test_fake_bus_ttl_drops_events_older_than_the_ttl_on_the_next_publish() -> None:
+    now = [1_700_000_000.0]
+    bus = FakeRealtimeBus(ttl_seconds=86_400, clock=lambda: now[0])
+    await bus.publish("s", "message.new", {"text": "antigo"})
+    now[0] += 86_400 + 60
+    await bus.publish("s", "message.new", {"text": "novo"})
+    seen: list[str] = []
+    await bus.redact("s", lambda e: seen.append(e.payload["text"]) or False)
+    assert seen == ["novo"]
+
+
+@pytest.mark.asyncio
+async def test_fake_bus_keeps_events_inside_the_ttl() -> None:
+    now = [1_700_000_000.0]
+    bus = FakeRealtimeBus(ttl_seconds=86_400, clock=lambda: now[0])
+    await bus.publish("s", "message.new", {"text": "a"})
+    now[0] += 3_600
+    await bus.publish("s", "message.new", {"text": "b"})
+    seen: list[str] = []
+    await bus.redact("s", lambda e: seen.append(e.payload["text"]) or False)
+    assert seen == ["a", "b"]
+
+
+@pytest.mark.asyncio
+async def test_redis_bus_sets_a_key_expiry_when_a_ttl_is_given() -> None:
+    redis = make_fake_redis_client()
+    bus = RedisRealtimeBus(redis, ttl_seconds=86_400)
+    await bus.publish("wa:conn:x", "message.new", {"text": "oi"})
+    remaining = redis.ttl("rt:wa:conn:x")
+    assert 86_000 < remaining <= 86_400  # an idle stream disappears whole 24 h after its last event
+
+
+@pytest.mark.asyncio
+async def test_redis_bus_drops_events_older_than_the_ttl_on_the_next_publish() -> None:
+    import time
+
+    bus = RedisRealtimeBus(make_fake_redis_client(), ttl_seconds=1)
+    await bus.publish("s", "message.new", {"text": "antigo"})
+    time.sleep(1.2)
+    await bus.publish("s", "message.new", {"text": "novo"})
+    seen: list[str] = []
+    await bus.redact("s", lambda e: seen.append(e.payload["text"]) or False)
+    assert seen == ["novo"]
+
+
+@pytest.mark.asyncio
+async def test_without_a_ttl_nothing_changes_for_the_redis_bus() -> None:
+    redis = _RecordingRedis()
+    bus = RedisRealtimeBus(redis)
+    await bus.publish("s", "e", {})
+    assert "minid" not in redis.xadd_calls[0] and bus.ttl_seconds is None
+
+
+def test_factory_passes_the_ttl_through() -> None:
+    assert get_realtime_bus(ttl_seconds=60).ttl_seconds == 60  # type: ignore[attr-defined]
+    assert get_realtime_bus(redis_client=make_fake_redis_client(), ttl_seconds=60).ttl_seconds == 60  # type: ignore[attr-defined]
