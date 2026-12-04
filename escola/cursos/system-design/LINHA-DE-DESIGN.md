@@ -43,6 +43,15 @@ em qualquer aula sem ler.
 | Processamento em lote | lote | `#4E9A47` | 0.1 |
 | Armazenamento de arquivos | pasta | `#B04A8E` | 0.2 |
 
+**Peças propostas (módulos 1–4, aguardando o dono)** — no JSON em `pecas_propostas`:
+
+| Peça | Ícone | Cor proposta | Estreia |
+|---|---|---|---|
+| Cliente | tela (celular ou navegador) | `#3AA0D8` | 1.4 |
+| Servidor (API) — rótulo "API" quando o foco é o contrato | caixa com `{ }` | `#8C6A3F` | 1.4 |
+| DNS | catálogo de endereços | `#E0708A` | 1.5 |
+| Rede | não é tile: linha cinza com o ponto de dado correndo | `#B8BEC7` | 1.4 |
+
 Regras:
 - **Uma peça nova entra no registro antes de ser desenhada**, com a aula de estreia, e a
   cor dela não pode colidir com o acento, o alerta ou outra peça. As próximas peças
