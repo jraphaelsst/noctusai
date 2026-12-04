@@ -21,6 +21,7 @@ from noctusai_lib.integrations.meta import ads_kpis as K  # noqa: E402
 from noctusai_lib.integrations.meta.mappers import ad_analytics_row_from_body  # noqa: E402
 
 from tools.noctus.sw import meta_ads_account_report as tool  # noqa: E402
+from tools.noctus.sw._ad_keys import ONE_KEY_LABEL, one_key  # noqa: E402
 from tools.noctus.sw import meta_ads_report as per_property  # noqa: E402
 
 REPO = MCP_ROOT.parents[1]
@@ -83,7 +84,7 @@ def _t(seen, status=200, corpo=None):
 def _engine(**kw) -> dict:
     p = _Adapter()
     return K.build_account_report(
-        p._life, p._daily, window_since=SINCE, window_until=NOW.date().isoformat(), history_since=SINCE,
+        p._life, p._daily, key_of=one_key(), key_label=ONE_KEY_LABEL, window_since=SINCE, window_until=NOW.date().isoformat(), history_since=SINCE,
         campaign_objectives=P41["campaign_objectives"],
         campaigns=[{"id": c.id, "name": c.name, "objective": c.objective, "effective_status": c.effective_status}
                    for c in CAMPS], **kw)

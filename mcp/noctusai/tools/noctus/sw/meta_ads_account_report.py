@@ -31,6 +31,7 @@ from typing import Any
 import httpx
 
 from tools.noctus.dev._http import bounded_client
+from tools.noctus.sw._ad_keys import ONE_KEY_LABEL, one_key
 from tools.noctus.sw._config import sw_config
 from tools.noctus.sw.meta_ads_report import (
     ACCOUNT_ENV,
@@ -99,7 +100,8 @@ def _live(d_since: date, d_until: date, ad_account_id: str | None, adapter: Any,
         out.update(incomplete=True, reads_completed=done)
         return out
     report = K.build_account_report(
-        life, daily, window_since=d_since.isoformat(), window_until=d_until.isoformat(),
+        life, daily, key_of=one_key(), key_label=ONE_KEY_LABEL,
+        window_since=d_since.isoformat(), window_until=d_until.isoformat(),
         history_since=d_since.isoformat(),  # the live pull covers the whole window: a day without a row is a real zero
         campaign_objectives={c.id: c.objective for c in campaigns if c.objective},
         campaigns=[{"id": c.id, "name": c.name, "objective": c.objective, "effective_status": c.effective_status}

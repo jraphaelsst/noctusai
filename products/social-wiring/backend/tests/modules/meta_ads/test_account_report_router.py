@@ -16,6 +16,8 @@ import pytest
 from fastapi.testclient import TestClient
 from noctusai_lib.integrations.meta.ads_kpis import build_account_report
 
+from app.modules.meta_ads.services.ad_keys import ONE_KEY, ONE_KEY_LABEL
+
 from app.modules.meta_ads.services.account_report_service import AccountReportService
 from app.modules.meta_ads.services.report_runs_service import RUN_LOG, ReportRunService
 from tests.modules.meta_ads.test_property_report_router import ADS, ORG, OTHER, PESSOA, _chave, _world
@@ -113,6 +115,7 @@ def test_report_is_the_seed_engine_output_over_the_same_rows():
     day = [d["raw"] for d in t["ads_insight_snapshots"] if "2026-11-01" <= d["date"] <= "2026-11-20"]
     expected = build_account_report(
         [w["raw"] for w in t["ads_insight_windows"]], day,
+        key_of=ONE_KEY, key_label=ONE_KEY_LABEL,
         window_since="2026-11-01", window_until="2026-11-20", history_since="2026-10-01",
         campaign_objectives={"c1": "OUTCOME_LEADS"},
         campaigns=[{"id": "c1", "name": "Camp", "objective": "OUTCOME_LEADS", "effective_status": "PAUSED"}],

@@ -26,6 +26,7 @@ from noctusai_lib.integrations.meta import (
 )
 from noctusai_lib.integrations.meta import _meta_api
 from noctusai_lib.integrations.meta import ads_kpis as K
+from tests.integrations.meta._one_key import ONE_KEY
 from noctusai_lib.integrations.meta.mappers import ad_set_from_body
 
 FX = json.loads((Path(__file__).parents[2] / "fixtures" / "meta" / "ads_insights_golden.json").read_text())
@@ -35,7 +36,7 @@ P49 = FX["ONE10449"]
 
 def _report(**kw):
     args = dict(
-        property_code="ONE10449", window_since="2026-11-01", window_until="2026-12-01",
+        key_of=ONE_KEY, property_code="ONE10449", window_since="2026-11-01", window_until="2026-12-01",
         history_since=LIVE["history_since"], breakdown_rows=LIVE["breakdowns_window"],
         campaign_objectives=LIVE["campaign_objectives"], adsets=LIVE["adsets"],
         ad_statuses={a["id"]: a["effective_status"] for a in LIVE["ads"]},
@@ -93,7 +94,7 @@ class TestCoverage:
     rows = [_day("2026-11-10"), _day("2026-11-12")]
 
     def test_history_before_window_is_complete_and_fills_zero_days(self):
-        rep = K.build_property_report(self.rows, self.rows, property_code="ONE1001", window_since="2026-11-09",
+        rep = K.build_property_report(self.rows, self.rows, key_of=ONE_KEY, property_code="ONE1001", window_since="2026-11-09",
                                       window_until="2026-11-12", history_since="2026-11-01")
         assert rep.coverage.status == "complete" and rep.coverage.days_with_rows == 2
         assert [(p.date, p.has_rows) for p in rep.daily] == [
@@ -105,7 +106,7 @@ class TestCoverage:
         assert c.status == "partial" and c.covered_since == "2026-11-10" and c.window_days == 12
 
     def test_no_rows_is_not_loaded_never_zero(self):
-        rep = K.build_property_report(self.rows, [], property_code="ONE1001", window_since="2026-11-01",
+        rep = K.build_property_report(self.rows, [], key_of=ONE_KEY, property_code="ONE1001", window_since="2026-11-01",
                                       window_until="2026-11-05")
         assert rep.coverage.status == "not_loaded"
         assert rep.objectives_window == () and rep.daily == ()
@@ -211,7 +212,7 @@ class TestUnavailable:
 
 class TestCampaignReport:
     def test_same_engine_cut_by_campaign(self):
-        rep = K.build_campaign_report(LIVE["lifetime_ad"], LIVE["daily_ad"], campaign_id="920021",
+        rep = K.build_campaign_report(LIVE["lifetime_ad"], LIVE["daily_ad"], key_of=ONE_KEY, campaign_id="920021",
                                       campaign_objectives=LIVE["campaign_objectives"], adsets=LIVE["adsets"],
                                       history_since=LIVE["history_since"], window_since="2026-11-01",
                                       window_until="2026-12-01")
