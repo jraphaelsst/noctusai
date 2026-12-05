@@ -11,7 +11,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCacheWriteMutation } from "@noctusai/lib/cache-writes";
 import { api } from "@/lib/api";
-import type { Controle, ControlePlataforma, ControlePlataformaUpdate, ControleUpdate } from "@/api/studio/types-julia";
+import type { Controle, ControlePlataforma, ControlePlataformaUpdate, ControleUpdate, ConversasTeste } from "@/api/studio/types-julia";
 import { keepWithinAgent, seg, studioKeys, toView } from "./keys";
 
 export function useControle(key: string, enabled = true) {
@@ -65,6 +65,28 @@ export function useSetControlePlataforma(key: string) {
   return useCacheWriteMutation<ControlePlataforma, ControlePlataformaUpdate>({
     mutationFn: (payload) => api.put<ControlePlataforma>(`/api/studio/plataforma/agentes/${seg(key)}/controle`, payload),
     targets: [{ queryKey: studioKeys.controlePlataforma(key), commit: (_old, saved) => saved }],
+    invalidate: [studioKeys.controle(key)],
+  });
+}
+
+/** The allow-listed test numbers and where each one's conversation stands (platform admin only; any other caller gets 403). */
+export function useConversasTeste(key: string, enabled: boolean) {
+  const q = useQuery<ConversasTeste>({
+    queryKey: studioKeys.conversasTeste(key),
+    queryFn: () => api.get<ConversasTeste>(`/api/studio/plataforma/agentes/${seg(key)}/conversas-de-teste`),
+    enabled: !!key && enabled,
+    retry: false,
+    placeholderData: keepWithinAgent<ConversasTeste>(key),
+  });
+  return toView(q);
+}
+
+/** "Retomar" / "Reiniciar teste": the server answers with the refreshed panel, which commits to the cache; the counters re-read. */
+export function useAcaoConversaTeste(key: string, acao: "retomar" | "reiniciar") {
+  return useCacheWriteMutation<ConversasTeste, { thread_id: string }>({
+    mutationFn: ({ thread_id }) =>
+      api.post<ConversasTeste>(`/api/studio/plataforma/agentes/${seg(key)}/conversas-de-teste/${seg(thread_id)}/${acao}`, {}),
+    targets: [{ queryKey: studioKeys.conversasTeste(key), commit: (_old, saved) => saved }],
     invalidate: [studioKeys.controle(key)],
   });
 }

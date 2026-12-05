@@ -9,6 +9,7 @@ import { env } from "@noctusai/lib";
 import { toast } from "sonner";
 import { Badge, Button, Dialog, DialogBody, DialogFooter, DialogHeader, Switch } from "@noctusai/lib/design-system";
 import type { Controle, ModoOperacao } from "@/api/studio/types-julia";
+import { ConversasDeTesteSection } from "@/components/studio/ConversasDeTesteSection";
 import { ContatosPermitidosSection } from "@/components/studio/ContatosPermitidosSection";
 import { StudioError, StudioLoading } from "@/components/studio/StudioStates";
 import { useControle, useControlePlataforma, useSetControle, useSetControlePlataforma } from "@/hooks/studio/useControle";
@@ -48,6 +49,8 @@ function Drenagem({ c }: { c: Controle }) {
     <div className="space-y-1 text-sm" data-testid="controle-drenagem">
       <p>
         <span className="font-semibold tabular-nums" data-testid="controle-abertas">{c.threads_abertas}</span> conversa(s) aberta(s)
+        {(c.threads_pausadas ?? 0) > 0 && <> · <span className="tabular-nums" data-testid="controle-pausadas">{c.threads_pausadas}</span> pausada(s)</>}
+        {(c.threads_concluidas ?? 0) > 0 && <> · <span className="tabular-nums" data-testid="controle-concluidas">{c.threads_concluidas}</span> concluída(s)</>}
         {d.ociosas > 0 && <> · <span className="tabular-nums">{d.ociosas}</span> ociosa(s) há {c.dreno_inatividade_dias}+ dias</>}
       </p>
       {c.modo === "drenando" && (
@@ -160,6 +163,7 @@ function ControlePlataformaSecao({ agentKey }: { agentKey: string }) {
 
 export function ControlesCard({ agentKey }: { agentKey: string }) {
   const isAdmin = useIsAdmin();
+  const platformAdmin = useIsPlatformAdmin();
   const q = useControle(agentKey);
   const set = useSetControle(agentKey);
   const [alvo, setAlvo] = useState<ModoOperacao | null>(null);
@@ -355,6 +359,8 @@ export function ControlesCard({ agentKey }: { agentKey: string }) {
       )}
 
       <ContatosPermitidosSection agentKey={agentKey} c={c} isAdmin={isAdmin} />
+
+      {platformAdmin && <ConversasDeTesteSection agentKey={agentKey} />}
 
       {isAdmin && (
         <div className="flex flex-wrap items-end gap-2">

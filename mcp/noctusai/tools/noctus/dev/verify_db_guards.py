@@ -4985,7 +4985,7 @@ _AGENTS_STUDIO_PROBES: tuple[GuardProbe, ...] = (
     ),
     # `conversations.channel_identity_unique` (uq_agents_conversations_channel_ref, migration 025) is retired:
     # migration 035 (Julia v2 M4) DROPS that per-agent index and replaces it with the per-thread identity
-    # `uq_agents_threads_channel` (org, channel, channel_ref) WHERE tipo = 'thread_lead', probed below as
+    # `uq_agents_threads_channel` (org, channel, channel_ref) WHERE tipo = 'thread_lead' (narrowed to active threads by 098 as `uq_agents_threads_channel_ativa`), probed below as
     # `conversations.one_thread_per_channel_ref`. Probing a guard a later migration removes on purpose fails
     # every DB that is past 035 (prod, 2026-10-21) while proving nothing.
     _agents_studio_probe(
@@ -5053,7 +5053,7 @@ def _m(nn: str) -> str:
         "039": "039_julia_v2_skills_compartilhadas.sql", "040": "040_julia_v2_pin_catalogo.sql",
         "042": "042_julia_v2_lead_opt_out_eventos.sql", "043": "043_julia_v2_lead_reativacao.sql",
         "046": "046_julia_v2_proveniencia_canario.sql", "053": "053_renata_cutover.sql",
-        "072": "072_eval_consolidacao.sql",
+        "072": "072_eval_consolidacao.sql", "098": "098_thread_arquivada_reinicio_teste.sql",
     }[nn]
 
 
@@ -5763,11 +5763,13 @@ _AGENTS_JULIA_V2_PROBES: tuple[GuardProbe, ...] = (
                   "rendered as nobody's turn.",
     ),
     _julia_v2_probe(
-        probe_id="conversations.one_thread_per_channel_ref", guard_name="uq_agents_threads_channel",
-        migrations=(_m("035"),), setup="\n    ".join((_JV2_AGENT, _JV2_LEAD, _jv2_thread())),
+        probe_id="conversations.one_thread_per_channel_ref", guard_name="uq_agents_threads_channel_ativa",
+        migrations=(_m("035"), _m("098")), setup="\n    ".join((_JV2_AGENT, _JV2_LEAD, _jv2_thread())),
         attack=_jv2_thread("v_thread2"),
-        fragments=("uq_agents_threads_channel",), what="a second thread for the same (org, channel, chat)",
-        rationale="One shared thread per lead chat (CONTRACT 6.1): two would split the history agents read.",
+        fragments=("uq_agents_threads_channel_ativa",), what="a second ACTIVE thread for the same (org, channel, chat)",
+        rationale="One shared ACTIVE thread per lead chat (CONTRACT 6.1): two would split the history agents read. Migration 098 "
+                  "narrowed the index to status='ativa' so a restarted test thread (arquivada) frees its chat; "
+                  "`uq_agents_threads_channel` (035) is dropped there.",
     ),
     _julia_v2_probe(
         probe_id="conversations.thread_has_a_lead", guard_name="conversations_thread_lead_check",

@@ -306,7 +306,8 @@ def find_thread(
         lead = threads.get_lead_ref_by_externa(ctx.org_id, lead_ref)
         if lead is not None:
             candidates = conv_store.list_threads_for_lead(ctx.org_id, lead.id)
-            candidates.sort(key=lambda t: t.last_message_at or t.created_at, reverse=True)
+            # an archived thread (a restarted test) never wins over the live one
+            candidates.sort(key=lambda t: (t.status == "ativa", t.last_message_at or t.created_at), reverse=True)
             found = candidates[0] if candidates else None
     if found is None:
         raise _err(404, "thread_not_found", "Conversa não encontrada.")
@@ -478,6 +479,7 @@ def _controle_out(
     drenagem = progresso_dreno(
         threads.list_abertos(org_id, agent.id), controle.dreno_inatividade_dias, utcnow()
     )
+    fora = threads.contar_fora_do_ar(org_id, agent.id)
     ids = [] if (ocultar_herdada and controle.avaliacao_herdada) else list(controle.avaliacao_usuarios)
     resolvidos, erro = _resolvidos(org_id, ids, usuarios, admin=admin) if usuarios is not None else ([], False)
     return ControleOut(
@@ -496,6 +498,8 @@ def _controle_out(
             (mascarar_telefone(n) or "") if (usuarios is not None and not admin) else n for n in controle.contatos_permitidos
         ],
         threads_abertas=drenagem["abertas"],
+        threads_pausadas=fora["pausado"],
+        threads_concluidas=fora["concluido"] + fora["transferido"],
         drenagem=DrenagemOut(**drenagem),
     )
 
