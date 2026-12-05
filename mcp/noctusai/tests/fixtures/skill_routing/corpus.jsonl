@@ -172,6 +172,8 @@
 {"id": "verify-pass-1", "prompt": "/verify-pass", "expected": ["/verify-pass"]}
 {"id": "verify-pass-2", "prompt": "scaffold a verify pass for this infra slice", "expected": ["/verify-pass"]}
 {"id": "verify-pass-3", "prompt": "criar Pass-A e Pass-B para o slice de infra", "expected": ["/verify-pass"]}
+{"id": "escola-producao-aula-1", "prompt": "produzir a aula 1.3 do curso de system design", "expected": ["escola-producao-aula"]}
+{"id": "escola-producao-aula-2", "prompt": "re-renderiza a aula 0.2 com a voz nova", "expected": ["escola-producao-aula"]}
 {"id": "neg-1", "prompt": "what is the capital of France?", "expected": []}
 {"id": "neg-2", "prompt": "escreve um poema sobre o mar", "expected": []}
 {"id": "neg-3", "prompt": "explain what this Python list comprehension does", "expected": []}
