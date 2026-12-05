@@ -7,8 +7,9 @@ Two AST detectors, delegated to from ``compliance.py`` (shim functions of the sa
   constant) to more than ``MAX_TTL_SECONDS`` and carries no reason kwarg. A signed URL is a bearer
   credential that lands in logs, history and referers; lifetime is the blast radius.
 * ``check_pii_query_params`` -- a FastAPI route/dependency parameter that becomes a URL query param
-  (explicit ``Query(...)`` default, or a plain scalar on a GET/DELETE handler) whose name is PII-like.
-  Query strings are logged by every proxy and CDN; PII belongs in a POST body.
+  (explicit ``Query(...)`` default, or a plain scalar on a GET/DELETE handler) whose name is PII-like or a
+  credential (``token``, ``access_token``, ``api_key``, ``jwt``; pagination cursors exempt).
+  Query strings are logged by every proxy and CDN; PII and credentials belong in a POST body / header.
 
 Both RATCHET against per-file baselines in ``mcp/noctusai/tests/`` (a file may carry fewer, never more;
 ``--lower-*-baseline`` lowers). Escapes carry a reason: ``ttl_reason=`` kwarg on the call;
@@ -160,6 +161,24 @@ _SCALARS = frozenset({"str", "int", "float", "bool", "UUID", "date", "datetime",
 _PII_OK = re.compile(r"#\s*pii-query-ok:\s*\S")
 
 
+# Credentials in the query string (RFC 6750 s2.3: a bearer token should not ride in the URI; the query is logged by
+# proxies/CDNs, kept in browser history and sent in Referer). Matching is on name TOKENS like PII: `access_token`,
+# `invite_token`, `jwt`, `api_key` match; pagination cursors (`page_token`, `next_token`) are opaque positions, not
+# credentials, and are exempt. Same escape marker as PII (`# pii-query-ok: <reason>`).
+_CRED_TOKENS = frozenset({"token", "jwt"})
+_CRED_PHRASES = ("api_key", "apikey")
+_CRED_NOT = frozenset({"page", "next", "prev", "previous", "cursor", "continuation", "pagination", "offset"})
+_CRED_ID_SUFFIX = frozenset({"id", "ids"})  # `api_key_id` names a key, it is not the key
+
+
+def is_credential_name(name: str) -> bool:
+    low = name.lower()
+    toks = [t for t in re.split(r"[_\W]+", low) if t]
+    if any(t in _CRED_NOT for t in toks) or (toks and toks[-1] in _CRED_ID_SUFFIX):
+        return False
+    return any(p in low for p in _CRED_PHRASES) or any(t in _CRED_TOKENS for t in toks)
+
+
 def is_pii_name(name: str) -> bool:
     low = name.lower()
     if low in _PII_EXACT:
@@ -223,7 +242,7 @@ def pii_query_param_hits(text: str) -> list[tuple[int, str, str]]:
         pairs = list(zip(pos, [None] * (len(pos) - len(a.defaults)) + list(a.defaults)))
         pairs += list(zip(a.kwonlyargs, a.kw_defaults))
         for arg, default in pairs:
-            if not is_pii_name(arg.arg) or arg.arg in path_params:
+            if not (is_pii_name(arg.arg) or is_credential_name(arg.arg)) or arg.arg in path_params:
                 continue
             kind = _default_kind(default)
             explicit = kind == "query" or (
@@ -317,7 +336,7 @@ def check_pii_query_params(repo_root: Path | None = None) -> list[dict]:
     def describe(rel: str) -> str:
         hits = pii_query_param_hits((root / rel).read_text(encoding="utf-8")) if (root / rel).is_file() else []
         where = ", ".join(f"{fn}({p})@{ln}" for ln, fn, p in hits)
-        return f"PII-named URL query param(s) ({where})"
+        return f"PII/credential-named URL query param(s) ({where})"
 
     return _ratchet(
         root, "pii", pii_query_param_counts(root), describe, "",
@@ -353,4 +372,4 @@ def lower_pii_query_params_baseline(repo_root: Path | None = None, *, init: bool
 
     root = repo_root or REPO_ROOT
     return _lower(root, "pii", pii_query_param_counts(root),
-                  "Per-file count of PII-named URL query params (check_pii_query_params).", init)
+                  "Per-file count of PII- or credential-named URL query params (check_pii_query_params).", init)

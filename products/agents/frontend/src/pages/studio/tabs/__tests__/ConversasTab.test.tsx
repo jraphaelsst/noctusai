@@ -71,11 +71,21 @@ describe("ConversasTab", () => {
     expect(screen.queryByTestId("optout-banner")).toBeNull();
   });
 
+  it("shows date and time on every message and last activity in the list", async () => {
+    installFetch([LIST, { method: "GET", path: `/api/studio/threads/${CONVERSA.id}/mensagens`, body: MSGS }]);
+    renderWith(<ConversasTab agentKey={KEY} />, `/?tab=conversas&conversa=${CONVERSA.id}`);
+    const lista = await screen.findByTestId("conversa-mensagens");
+    const datas = Array.from(lista.querySelectorAll("time")).map((t) => t.textContent);
+    expect(datas).toEqual(["10/10/2026, 07:00", "10/10/2026, 07:01", "10/10/2026, 07:02", "10/10/2026, 07:03"]);
+    expect(lista.querySelector("time")!.getAttribute("datetime")).toBe("2026-10-10T10:00:00Z");
+    expect(screen.getByTestId("conversa-ultima-atividade").textContent).toBe("Última atividade: 10/10/2026, 07:00");
+  });
+
   it("labels each line as lead / agente / humano / evento", async () => {
     installFetch([LIST, { method: "GET", path: `/api/studio/threads/${CONVERSA.id}/mensagens`, body: MSGS }]);
     renderWith(<ConversasTab agentKey={KEY} />, `/?tab=conversas&conversa=${CONVERSA.id}`);
     const lista = await screen.findByTestId("conversa-mensagens");
-    const rotulos = Array.from(lista.querySelectorAll("li[data-role]")).map((li) => li.querySelector("p")!.textContent);
+    const rotulos = Array.from(lista.querySelectorAll("li[data-role]")).map((li) => li.querySelector("p > span")!.textContent);
     expect(rotulos).toEqual(["Lead", "Agente · Agente X", "Humano", "Evento"]);
     expect(autorLabel({ role: "assistant", agent_nome: null })).toBe("Agente");
   });

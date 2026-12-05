@@ -6,9 +6,11 @@
 > **replication-to-seed lift** from two existing implementations —
 > `products/p-studio`'s Asaas one-off-receivables adapter and
 > `products/core`'s live Stripe billing (`stripe_service.py` +
-> `billing_service.py`). **Neither existing product was refactored.**
-> This organ ships ALONGSIDE both; migrating Core onto it is a separate,
-> separately-consented slice. First consumer: `products/store` (one-off
+> `billing_service.py`). **Neither existing product was refactored at lift time.**
+> Core's direct `stripe`/`resend` SDK imports moved onto seed seams in
+> `core-billing-seed-seams` (2026-12): `payments/customer_billing.py`
+> (`CustomerBilling`: portal, invoices, upcoming invoice, card on file,
+> cancel at period end, legacy checkout) and the email `ResendEmailSender`. First consumer: `products/store` (one-off
 > digital-product checkout, 2026-10-02) — see "One-off hosted checkout" below.
 
 ## What ships (seed)

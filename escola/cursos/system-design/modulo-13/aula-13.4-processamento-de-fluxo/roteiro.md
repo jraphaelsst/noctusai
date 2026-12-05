@@ -1,0 +1,133 @@
+# Aula 13.4 — Processamento de fluxo
+
+## Ficha técnica (documentação interna, não exibida ao aluno)
+
+| Campo | Valor |
+|---|---|
+| Módulo | 13 · Dados derivados: lote, fluxo e eventos |
+| Duração-alvo | ~3,6 min de narração (≈ 633 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno sabe quando processar na hora em que acontece: entrada sem fim, cada evento tratado ao chegar, janelas de tempo (fixa, deslizante, de sessão) para contar e somar, a diferença entre a hora do evento e a hora da chegada, e o custo de operar estado que precisa sobreviver a quedas. |
+| Pré-requisito | Aulas 13.2 (log de eventos) e 13.3 (lote) |
+| Fontes (internas, não narradas) | **Aula parcial no material do Renato:** ele mostra só o consumo de um log em tempo real, sem janelas nem agregação, em `GwK9hxNS7l4` [37:00–38:00] (um grupo de consumidores filtra gols, cartões e substituições e mantém o estado atual da partida num cache). Núcleo: DDIA cap. 11 (fluxos; hora do evento × hora do processamento; janelas fixas, deslizantes e de sessão; junção de fluxo com tabela; tolerância a falha com checkpoints; idempotência) · Akidau et al., *The Dataflow Model* (VLDB, 2015) (janelas, marcas d'água, eventos atrasados) · documentação do Apache Flink e do Kafka Streams (estado, checkpoints, a semântica "exatamente uma vez" dentro da ferramenta) |
+| Flags de precisão ensinadas | a aprovação de uma compra no cartão é uma chamada síncrona de milissegundos; o fluxo **mantém pronto** o que essa decisão consulta (contagens recentes por cartão), não decide no lugar dela · "exatamente uma vez" de uma ferramenta de fluxo vale para o estado dentro dela e para destinos transacionais (transações do Kafka, *sinks* do Flink com confirmação em duas fases); efeitos externos (e-mail, cobrança) continuam pedindo idempotência |
+| Aplicação de referência | antifraude de cartão de crédito · posição do entregador num app de delivery, reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 |
+| Produção (vídeo) | não produzida |
+
+---
+
+
+## Roteiro
+
+> Formato: **NARRAÇÃO** é o texto que vai para a voz. **TELA** é o que a animação mostra.
+
+### 1. Abertura (≈ 30 s)
+
+**TELA:** um cartão de crédito genérico passa numa maquininha, etiqueta "São Paulo · 14:02". Dois minutos depois, o mesmo cartão aparece num site, etiqueta "outro país · 14:04" (valores de exemplo). Antes de a segunda compra ser aprovada, um alerta acende na peça Cliente: "compra suspeita bloqueada".
+
+**NARRAÇÃO:**
+Seu cartão passa numa loja em São Paulo. Dois minutos depois, alguém tenta usar o mesmo cartão num site de outro país. O banco recusa a segunda compra e te manda um alerta.
+Se essa conta fosse feita num lote de madrugada, o alerta chegaria amanhã. Tarde demais. Aqui, a resposta perde valor a cada segundo.
+
+### 2. O conceito: uma entrada que não acaba (≈ 1 min)
+
+**TELA:** a variante log da peça Fila como uma fileira de slots numerados que não para de crescer para a direita. Um worker (a peça Servidor (API) com a engrenagem) lê cada slot assim que ele aparece e atualiza um cartão ao lado, "estado: compras recentes por cartão". A palavra "fim?" aparece no fim da fileira e é riscada.
+
+**NARRAÇÃO:**
+No **processamento de fluxo**, a entrada não tem fim. Os eventos chegam o tempo todo, e cada um é tratado assim que chega, em milissegundos ou segundos.
+Normalmente esses eventos vêm de um log, como o que você viu duas aulas atrás. O processador lê, faz a conta e grava o resultado em algum lugar: um alerta, um contador, um painel.
+Repare na diferença em relação ao lote. No lote, você sabia quando a entrada acabava. No fluxo, não existe "acabou". Então, se a pergunta é "quantas compras este cartão fez?", você precisa completar: **em que intervalo de tempo?**
+
+### 3. Janelas e a hora do evento (≈ 1 min 15 s)
+
+**TELA:** a fileira é cortada em janelas. Primeiro, blocos de 5 minutos lado a lado, rótulo "fixa". Depois, uma moldura de 5 minutos que desliza junto com os eventos, rótulo "deslizante". Depois, eventos agrupados por pausas, rótulo "sessão". Por fim, um evento com a etiqueta "aconteceu 14:03 · chegou 14:09" entra atrasado; ele cai na janela errada com halo de alerta e, em seguida, é movido para a janela certa, a das 14:00–14:05.
+
+**NARRAÇÃO:**
+Para isso existem as **janelas**. Uma janela fixa corta o tempo em blocos, por exemplo de cinco em cinco minutos. Uma janela deslizante olha sempre para os últimos cinco minutos. Uma janela de sessão agrupa eventos que vêm juntos e fecha depois de uma pausa.
+A regra antifraude vira algo como: "mais de três compras em cinco minutos, em cidades diferentes".
+Só que existe uma armadilha. Um celular passa por um túnel, perde o sinal e manda o evento seis minutos depois. Ele **aconteceu** às catorze e três, mas **chegou** às catorze e nove. Se você conta pela hora da chegada, ele cai na janela errada.
+Processadores sérios contam pela **hora do evento** e decidem quanto tempo esperar pelos atrasados antes de fechar a janela. Esperar mais deixa a conta mais certa; esperar menos deixa a resposta mais rápida.
+
+### 4. Exemplo real: o entregador no mapa (≈ 40 s)
+
+**TELA:** um mapa simples com um ícone genérico de moto emitindo um ponto de dado a cada poucos segundos. A tela da peça Cliente mostra só o último ponto. Ao lado, um painel "operações" com a lista "entregadores parados há mais de 10 min" (valores de exemplo), e um deles acende.
+
+**NARRAÇÃO:**
+No app de entrega, o celular do entregador manda a posição a cada poucos segundos. A tela do cliente só precisa da **última** posição. Já o time de operações quer saber quem está parado há mais de dez minutos.
+É a mesma entrada com duas contas diferentes, as duas feitas enquanto os eventos chegam. Uma guarda só o valor mais recente; a outra precisa de uma janela de tempo.
+E guardar só o último ponto também é uma escolha de custo: a tela não precisa do caminho inteiro de cada entregador, guardado para sempre.
+
+### 5. O que você abre mão (≈ 45 s)
+
+**TELA:** o worker guarda o cartão "estado". De tempos em tempos, uma cópia do estado é salva com o rótulo "checkpoint". O worker cai (✗); volta, carrega o último checkpoint e relê alguns slots do log. Um mesmo evento passa duas vezes; uma checagem "já contado?" impede a contagem em dobro.
+
+**NARRAÇÃO:**
+Fluxo é mais difícil de operar que lote. O processador guarda estado, como as compras recentes de cada cartão, e precisa salvar esse estado de tempos em tempos para sobreviver a uma queda. Quando volta, ele relê alguns eventos.
+Algumas ferramentas prometem processar "exatamente uma vez". Leia a letra miúda: isso vale para o estado dentro delas e para destinos que participam da transação, como outro tópico do log. Um e-mail ou uma cobrança disparados para fora continuam precisando de idempotência.
+E corrigir um erro custa mais. No lote, você roda de novo. No fluxo, você só reprocessa se o log ainda guarda os eventos antigos.
+
+### 6. Da prática (≈ 45 s)
+
+**TELA:** o placar ao vivo da aula 13.2: um grupo de consumidores lê o log de lances, ignora tudo que não é gol, cartão ou substituição, e grava o estado atual da partida na peça Cache. Nenhuma janela aparece. Depois, na cena do cartão de crédito, uma seta síncrona "aprovar?" vai do Servidor (API) até um cartão "contagens recentes deste cartão", que o fluxo mantém atualizado ao fundo.
+
+**NARRAÇÃO:**
+No placar ao vivo, o fluxo é simples: um grupo de consumidores lê os lances, filtra o que interessa e grava o estado atual da partida num cache. Não tem janela, não tem ferramenta especial. Muito fluxo na vida real é só isso, e está ótimo.
+Uma ferramenta de fluxo dedicada entra quando você precisa de janelas pela hora do evento, de juntar fluxos ou de guardar muito estado.
+E um detalhe sobre o antifraude: a aprovação da compra é uma chamada síncrona, de milissegundos. O fluxo não decide no lugar dela. Ele mantém pronto, atualizado, o que essa decisão consulta.
+
+### 7. Fechamento (≈ 20 s)
+
+**TELA:** a frase-resumo aparece sozinha, com a fileira de slots correndo e uma janela deslizante sobre ela.
+
+**NARRAÇÃO:**
+Resumindo: fluxo é processar na hora em que acontece. A entrada não acaba, então você conta em janelas, pela hora do evento, e paga o preço de operar estado.
+Na próxima aula: usar eventos para desacoplar serviços inteiros.
+
+---
+
+## Teste da aula (opcional, para se autoavaliar)
+
+> No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
+
+1. Por que, no processamento de fluxo, toda contagem precisa de uma janela de tempo?
+2. Um evento aconteceu às 14:03 e chegou às 14:09. Em qual janela de cinco minutos ele deve entrar, e por quê?
+3. A ferramenta de fluxo promete "exatamente uma vez". O e-mail de alerta de fraude ainda precisa ser idempotente? Por quê?
+
+<details><summary>Respostas</summary>
+
+1. Porque a entrada não tem fim: "quantas compras?" só tem resposta se você disser em que intervalo.
+2. Na janela das 14:00 às 14:05, porque a conta é feita pela hora do evento (quando aconteceu), não pela hora da chegada.
+3. Sim. A promessa vale para o estado dentro da ferramenta; um efeito externo, como o envio de um e-mail, pode se repetir depois de uma queda e precisa de idempotência.
+</details>
+
+---
+
+## Exercício (≈ 15 min, fora do vídeo)
+
+1. Para cada caso, escolha **lote** ou **fluxo** e diga quanto atraso é aceitável:
+   a) bloquear uma compra suspeita no cartão;
+   b) o relatório de vendas do mês;
+   c) mostrar ao cliente onde está o entregador;
+   d) recalcular as recomendações de produtos de cada cliente;
+   e) avisar o time quando a fila de pedidos passar de 500 (valor de exemplo).
+2. Para um caso de fluxo, escreva a regra com a janela: tipo de janela, tamanho e o que é contado.
+3. Peça à IA que você usa (no curso, o Claude Code serve de exemplo) para escrever um consumidor que conta pedidos por minuto lendo um log, pela hora do evento. Antes de aceitar, responda: o que ele faz com um evento que chega atrasado? E se ele cair e reler eventos?
+
+## Frase-resumo
+
+> **Fluxo é processar na hora em que acontece: a entrada não acaba, então você conta em janelas, pela hora do evento, e paga o preço de operar estado.**
+
+## Glossário da aula
+
+| Termo | Em uma linha |
+|---|---|
+| Processamento de fluxo | tratar cada evento assim que ele chega, numa entrada que não tem fim |
+| Janela | intervalo de tempo dentro do qual o fluxo conta ou soma eventos |
+| Janela fixa | blocos de tempo do mesmo tamanho, lado a lado, sem sobreposição |
+| Janela deslizante | intervalo que anda junto com o tempo ("os últimos cinco minutos") |
+| Janela de sessão | agrupa eventos próximos e fecha depois de uma pausa |
+| Hora do evento × hora da chegada | quando o fato aconteceu × quando o sistema recebeu a notícia dele |
+| Estado (no fluxo) | o que o processador guarda entre um evento e outro, como contagens recentes |
+| Checkpoint | cópia salva do estado, para o processador retomar depois de uma queda |

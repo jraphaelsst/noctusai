@@ -1,0 +1,142 @@
+# Aula 5.5 — Estimativas de guardanapo
+
+## Ficha técnica (documentação interna, não exibida ao aluno)
+
+| Campo | Valor |
+|---|---|
+| Módulo | 5 · Requisitos e estimativas: decidir com números |
+| Duração-alvo | ~4,1 min de narração (≈ 718 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno estima requisições por segundo, armazenamento e banda com contas simples, sempre com **fator de pico** e **tráfego de fundo**, e separa estimativa de capacidade (confiável em 10×) de estimativa de prazo. (Objetivo novo, G10.) |
+| Pré-requisito | Aulas 5.1 a 5.4 |
+| Fontes (internas, não narradas) | Renato Augusto, YouTube `m_anIoKW7Jg` [09:32–10:30] (proporção 10:1), [12:01–14:32] (a estimativa completa do encurtador: 100 milhões por dia, 10:1, 10 anos, 100 bytes) e [17:00–20:01] (tamanho do código, 62⁷) · Renato Augusto, YouTube `qMPfjCH3qQU` [05:01–06:32] (3 milhões de uploads por dia ≈ 35 escritas/s; "qualquer banco mediano resolve") · Renato Augusto, YouTube `JBivKeZVex0` [04:01–05:00] (visualizações por dia; armazenamento pelo tamanho máximo do upload) · Renato Augusto, YouTube `sspJOwT9_Mo` [03:30–09:30] (estimativa de prazo é probabilidade; falácia do planejamento), como contraste · S3 L05 §4 (estimativa a partir do tamanho máximo de arquivo; I2-74) · DDIA cap. 1 (média × extremos) · contas nossas: tráfego de fundo do armazenamento de arquivos (10 milhões de agentes ÷ 30 s ≈ 333 mil req/s); visualizações por segundo (500 milhões ÷ 86.400 ≈ 5,8 mil/s); banda como hipótese (≈ 1,7 milhão de espectadores simultâneos supondo 5 min por visualização × 3 Mbps ≈ 5 Tbps) |
+| Aplicação de referência | encurtador de URL (caso de entrevista, como o Bitly; estimativa completa) · YouTube (armazenamento e banda, real) · armazenamento de arquivos na nuvem (real, como o Google Drive; tráfego de fundo) — ver `../../APLICACOES-DE-REFERENCIA.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Produção (vídeo) | não produzida |
+
+---
+
+
+## Roteiro
+
+> Formato: **NARRAÇÃO** é o texto que vai para a voz. **TELA** é o que a animação mostra.
+
+### 1. Abertura (≈ 20 s)
+
+**TELA:** um guardanapo de papel sobre a mesa. Uma caneta escreve "100.000.000 por dia" e para. Rótulo em cima: "um banco só ou vários?".
+
+**NARRAÇÃO:**
+Você ainda não tem sistema, nem medição. Mas precisa decidir: um banco aguenta, ou vão ser vários?
+Para isso não é preciso precisão. É preciso a **ordem de grandeza** certa, e ela cabe num guardanapo.
+
+### 2. O método do guardanapo (≈ 1 min 5 s)
+
+**TELA:** o guardanapo ganha uma linha de etapas, da esquerda para a direita: **por dia → por segundo → × leitura → × retenção → × pico**. Embaixo, dois atalhos escritos à mão: "1 dia = 86.400 s ≈ 100.000 s" e "1.000.000 por dia ≈ 12 por segundo".
+
+**NARRAÇÃO:**
+A estimativa de guardanapo segue uma linha de etapas.
+Começa com um número **por dia**, que é como os requisitos costumam vir.
+Depois vira **por segundo**. Um dia tem oitenta e seis mil e quatrocentos segundos, quase cem mil. Um atalho que ajuda: um milhão por dia dá umas doze por segundo.
+Depois multiplica pela **proporção de leitura**: se para cada escrita há dez leituras, multiplica por dez.
+Depois multiplica pela **retenção**, para saber o volume guardado: quanto cada item ocupa, vezes quantos itens, vezes por quanto tempo eles ficam.
+E por último, o passo que mais se esquece: o **pico**.
+
+### 3. Exemplo: o encurtador de URL (≈ 1 min 10 s)
+
+**TELA:** o guardanapo preenchido linha por linha (enunciado de entrevista):
+- "100.000.000 links novos por dia ÷ 86.400 ≈ 1.160 escritas/s";
+- "× 10 leituras para cada escrita ≈ 11.600 leituras/s";
+- "100.000.000 × 365 × 10 anos = 365.000.000.000 links";
+- "× 100 bytes ≈ 36,5 TB";
+- "código: 62⁶ ≈ 57 bilhões (pouco) · 62⁷ ≈ 3,5 trilhões (cabe) → 7 caracteres".
+
+**NARRAÇÃO:**
+Um caso clássico de entrevista: o encurtador de URL. O enunciado diz: cem milhões de links novos por dia, dez leituras para cada escrita, cada link guardado por dez anos, ocupando uns cem bytes.
+Por segundo: cem milhões divididos por oitenta e seis mil e quatrocentos dão umas **mil cento e sessenta escritas por segundo**. Vezes dez, umas **onze mil e seiscentas leituras por segundo**.
+Em dez anos: cem milhões vezes trezentos e sessenta e cinco vezes dez dão **trezentos e sessenta e cinco bilhões de links**. Vezes cem bytes, uns **trinta e seis terabytes e meio**.
+E a mesma conta decide o tamanho do código curto. Com letras e números, são sessenta e dois símbolos. Seis caracteres dão uns cinquenta e sete bilhões de combinações, pouco. Sete dão três trilhões e meio. Sete caracteres bastam.
+
+### 4. Os dois números que faltam: pico e fundo (≈ 1 min 20 s)
+
+**TELA:** um gráfico de um dia: a média é uma linha reta; o tráfego real é uma onda com um pico à noite três vezes acima da média. Rótulo: "fator de pico: 2× a 10×". O número de leituras do encurtador muda para "≈ 35.000/s no pico" (fator 3, valor de exemplo). Depois, o caso do armazenamento de arquivos: "3.000.000 de uploads por dia ≈ 35 escritas/s" aparece pequeno; ao lado, entram muitos computadores com uma peça **Cliente** cada, todos perguntando "mudou algo?" a cada 30 s, e a conta "10.000.000 ÷ 30 s ≈ 333.000 req/s" cresce até cobrir a primeira (valores de exemplo).
+
+**NARRAÇÃO:**
+A conta por dia dá a **média**. Só que o tráfego não é plano: tem horário de pico, dia de promoção, um link que viraliza. Por isso todo número leva um **fator de pico**, normalmente entre duas e dez vezes a média. Com fator três, o encurtador precisa de umas trinta e cinco mil leituras por segundo, não onze mil.
+O segundo número esquecido é o **tráfego de fundo**: requisições que ninguém clicou. Pense num serviço de armazenamento de arquivos. Três milhões de uploads por dia são só umas trinta e cinco escritas por segundo. Parece pouco. Mas o programa de sincronização, instalado em dez milhões de computadores, pergunta ao servidor "mudou algo?" a cada trinta segundos. Isso dá uns **trezentos e trinta mil pedidos por segundo**, muito mais que os uploads.
+E um terceiro cuidado: estime pela **média, não pelo teto**. Se cada vídeo pode ter até duzentos e cinquenta e seis gigas, multiplicar um milhão de uploads pelo tamanho máximo dá um teto de pior caso, não uma estimativa.
+
+### 5. Capacidade não é prazo (≈ 45 s)
+
+**TELA:** dois guardanapos lado a lado. O da esquerda, "estimativa de **capacidade**": "365 bilhões de links → vários bancos" e o selo "certa dentro de 10×". O da direita, "estimativa de **prazo**": "a tarefa leva 2 dias?", e o número se abre numa faixa "provável: 3 dias · pessimista: 6 dias" (valores de exemplo).
+
+**NARRAÇÃO:**
+A mesma palavra, estimativa, serve para duas coisas muito diferentes.
+A **estimativa de capacidade** conta coisas contáveis: pessoas, cliques, bytes. Ela só precisa acertar a ordem de grandeza, dentro de dez vezes, porque a pergunta é qual **tipo** de solução usar.
+A **estimativa de prazo**, quanto tempo uma tarefa leva, é outra coisa. Ela é uma probabilidade, e a mente tende a imaginar o caminho sem problemas. Por isso prazo se dá em faixa, com um valor provável e um pessimista, depois de abrir o código e de comparar com tarefas parecidas que já foram feitas.
+
+### 6. O que você abre mão e da prática (≈ 1 min)
+
+**TELA:** o guardanapo do armazenamento de arquivos, com "35 escritas/s" circulado. Uma peça **Banco de dados** sozinha recebe um ✓. Ao lado, um cilindro cheio de partições, desenhado com as peças **partição**, fica cinza com o rótulo "não precisa". Depois, uma janela de conversa genérica: "Refaça esta estimativa e me diga onde ela pode errar em 10×."
+
+**NARRAÇÃO:**
+O que você abre mão: precisão. O guardanapo escolhe a classe da solução. O número exato vem depois, do teste de carga da aula anterior.
+E um conselho de quem faz isso em entrevista e no trabalho: **deixe a conta escolher, não o reflexo**. No caso do armazenamento de arquivos, trinta e cinco escritas por segundo cabem em qualquer banco mediano; sair escolhendo um banco distribuído ali é exagero. Já no encurtador, o que pede dividir o banco não é a vazão, é o volume: trezentos e sessenta e cinco bilhões de linhas e dezenas de terabytes, antes de contar as cópias.
+Para treinar, faça a conta você mesmo e depois peça à IA que você usa para refazê-la e apontar onde ela pode errar. Quando os números de vocês divergirem, a divergência ensina.
+
+### 7. Fechamento (≈ 20 s)
+
+**TELA:** a frase-resumo aparece sozinha.
+
+**NARRAÇÃO:**
+Resumindo: por dia, por segundo, vezes leitura, vezes retenção, vezes pico. E não esqueça o tráfego de fundo. Capacidade se estima pela ordem de grandeza; prazo se estima em faixa.
+Na próxima aula: o que fazer quando a leitura pesa muito mais que a escrita.
+
+---
+
+## Teste da aula (opcional, para se autoavaliar)
+
+> No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
+
+1. Um app recebe 50 milhões de pedidos por dia. Quantos por segundo em média, mais ou menos? E no pico, com fator 4?
+2. O que é tráfego de fundo? Dê um exemplo.
+3. Por que uma estimativa de capacidade pode errar por duas ou três vezes e ainda ser útil, mas uma estimativa de prazo deve vir em faixa?
+
+<details><summary>Respostas</summary>
+
+1. Uns 580 por segundo (50 milhões ÷ 86.400); no pico, uns 2.300 por segundo.
+2. Requisições que nenhuma pessoa clicou, mas que o sistema recebe mesmo assim: o programa de sincronização perguntando "mudou algo?" a cada 30 segundos, notificações, robôs, verificações de saúde.
+3. Porque a estimativa de capacidade só precisa acertar a ordem de grandeza para escolher o tipo de solução, e conta coisas contáveis. O prazo é uma probabilidade afetada por incertezas e pelo otimismo de quem estima; uma faixa (provável e pessimista) diz isso com honestidade.
+</details>
+
+---
+
+## Exercício (≈ 20 min, fora do vídeo)
+
+Estimativa de guardanapo de um YouTube simplificado (valores de exemplo do enunciado):
+100 milhões de pessoas por dia, 5 vídeos assistidos por pessoa, 1 milhão de uploads por dia, upload **médio** de 500 MB (o máximo é 256 GB).
+
+1. Visualizações por segundo, em média e no pico (escolha e justifique o fator).
+2. Armazenamento novo por dia, pela média. Compare com o teto (1 milhão × 256 GB): quantas vezes maior é o teto?
+3. Banda: suponha que cada visualização dura 5 minutos em média, a 3 Mbps. Quantas pessoas assistem ao mesmo tempo, e quantos bits por segundo saem? (Dica: visualizações por dia × minutos ÷ 1.440 minutos do dia.)
+4. Tráfego de fundo: liste duas fontes de requisições que ninguém clica nesse sistema.
+5. Peça à IA que você usa para refazer as contas. Onde vocês divergem, quem errou e por quê?
+
+Respostas de referência: ~5.800 visualizações/s em média; 500 TB/dia pela média contra 256 PB/dia de teto (~500× maior); ~1,7 milhão de pessoas ao mesmo tempo e ~5 Tbps (por isso o vídeo sai de uma CDN, assunto do módulo 6).
+
+## Frase-resumo
+
+> **Por dia → por segundo → × leitura → × retenção → × pico, e some o tráfego de fundo. Capacidade se estima pela ordem de grandeza; prazo, em faixa.**
+
+## Glossário da aula
+
+| Termo | Em uma linha |
+|---|---|
+| Estimativa de guardanapo | conta rápida que acerta a ordem de grandeza para escolher o tipo de solução |
+| Ordem de grandeza | o tamanho do número em potências de dez: dezenas, milhares, milhões |
+| Fator de pico | quantas vezes o pico passa da média (normalmente de 2× a 10×) |
+| Tráfego de fundo | requisições que ninguém clicou: sincronização, notificações, robôs, verificações de saúde |
+| Retenção | por quanto tempo o dado fica guardado |
+| Teto de pior caso | a conta com o valor máximo permitido; limita, mas não estima |
+| Estimativa de capacidade | estimar carga e volume (contáveis), certa dentro de 10× |
+| Estimativa de prazo | estimar quanto tempo uma tarefa leva: uma probabilidade, dada em faixa |
+| Falácia do planejamento | a tendência de imaginar a tarefa sem imprevistos e estimar prazo curto demais |

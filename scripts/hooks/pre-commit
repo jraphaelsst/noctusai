@@ -1656,6 +1656,14 @@ if [[ -n "$STAGED_BACKEND_PY" ]] && have_py; then
     fi
 fi
 
+# ─── 6g1c. No-direct-vendor-SDK gate (W2-C; WARN-first SHADOW, only when backend Python changed)
+# Keeper `check_no_direct_vendor_sdk_import`: stripe/resend/googleapiclient/google.oauth2/facebook_business/boto3 belong
+# behind the seed seams. Ratcheted per file (mcp/noctusai/tests/vendor_sdk_import_baseline.json); warn-only until the
+# shadow record supports blocking.
+if [[ -n "$STAGED_BACKEND_PY" ]] && have_py; then
+    "$PY" "$CLI" --check-no-direct-vendor-sdk-import --worktree-path "$REPO_ROOT" || echo "[pre-commit] WARNING (shadow, not blocking): no-direct-vendor-sdk-import - go through the seed seam, or annotate '# vendor-sdk-direct-ok: <seed gap>'." >&2
+fi
+
 # ─── 6g2. No-metadata-authz gate (blocking, only when backend Python changed) ─
 # Keeper `check_no_metadata_authz` + `KB § PATTERNS/backend/no-metadata-authz.md`.
 # `user_metadata.org_id|role|org_role` is USER-WRITABLE (`auth.updateUser`);

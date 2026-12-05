@@ -6,6 +6,8 @@ an :class:`AuditEntry` without pulling in the web-framework layer.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Literal, Mapping, Optional
@@ -26,12 +28,55 @@ def is_secret_param_name(name: str) -> bool:
     return lowered in _SECRET_KEY_NAMES or lowered.rsplit("_", 1)[-1] in _SECRET_LAST_SEGMENTS
 
 
+#: Path-parameter names that carry a PHONE-derived identifier (a WhatsApp `chat_id` is `<digits>@c.us`): the audit row is
+#: append-only and kept 400 days, so the value is stored as a KEYED hash, never in clear (data-retention gap L5). Whole name or
+#: last ``_`` segment: ``chat_id`` / ``chat_jid`` / ``phone`` / ``telefone`` / ``whatsapp_phone`` -- not ``chat_message_id``.
+_PHONE_PARAM_NAMES = frozenset({"chat_id", "chat_jid", "wa_id", "msisdn"})
+_PHONE_LAST_SEGMENTS = frozenset({"phone", "telefone", "msisdn"})
+_PII_PREFIX = "chat:"
+_PII_UNKEYED = "chat:unkeyed"
+_pii_key: Optional[bytes] = None
+
+
+def is_phone_param_name(name: str) -> bool:
+    lowered = str(name).lower()
+    return lowered in _PHONE_PARAM_NAMES or lowered.rsplit("_", 1)[-1] in _PHONE_LAST_SEGMENTS
+
+
+def configure_audit_pii_key(key: Optional[str]) -> None:
+    """Install (or clear, with ``None``) the process-wide key the audit trail hashes phone-derived path params with. Wired by
+    ``configure_app`` from settings; a product never calls it."""
+    global _pii_key
+    _pii_key = key.encode("utf-8") if key else None
+
+
+def resolve_audit_pii_key(*, audit_pii_hash_key: str = "", jwt_secret: str = "") -> Optional[str]:
+    """The explicit ``audit_pii_hash_key``; else a DOMAIN-SEPARATED derivation of ``jwt_secret`` (HMAC under a fixed label,
+    never the signing secret itself); else ``None`` (no key: values are recorded as ``chat:unkeyed``)."""
+    if audit_pii_hash_key:
+        return audit_pii_hash_key
+    if jwt_secret:
+        return hmac.new(jwt_secret.encode("utf-8"), b"noctus:audit-pii-hash:v1", hashlib.sha256).hexdigest()
+    return None
+
+
+def pii_fingerprint(value: str) -> str:
+    """``chat:<16 hex>`` = HMAC-SHA256(key, value). Joinable: hash the id you are investigating with the same key and match.
+    Not reversible without the key (a bare hash of a phone number would be: the space is small). No key -> ``chat:unkeyed``."""
+    if _pii_key is None:
+        return _PII_UNKEYED
+    return _PII_PREFIX + hmac.new(_pii_key, str(value).strip().lower().encode("utf-8"), hashlib.sha256).hexdigest()[:16]
+
+
 def redact_path_params(params: Mapping[str, Any]) -> dict[str, Any]:
-    """``params`` with every secret-named value replaced by ``token_fingerprint(value)`` (idempotent: a fingerprint stays)."""
+    """``params`` with every secret-named value replaced by ``token_fingerprint(value)`` and every phone-derived value by
+    ``pii_fingerprint(value)`` (idempotent: a fingerprint stays)."""
     out: dict[str, Any] = {}
     for name, value in dict(params or {}).items():
         if value is not None and is_secret_param_name(name) and not str(value).startswith("tok:"):
             out[name] = token_fingerprint(str(value))
+        elif value is not None and is_phone_param_name(name) and not str(value).startswith(_PII_PREFIX):
+            out[name] = pii_fingerprint(str(value))
         else:
             out[name] = value
     return out

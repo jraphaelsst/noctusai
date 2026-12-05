@@ -1,0 +1,139 @@
+# Aula 5.1 — Comece pelas perguntas, não pela tecnologia
+
+## Ficha técnica (documentação interna, não exibida ao aluno)
+
+| Campo | Valor |
+|---|---|
+| Módulo | 5 · Requisitos e estimativas: decidir com números |
+| Duração-alvo | ~3,7 min de narração (≈ 639 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno faz as perguntas certas antes de desenhar qualquer coisa: descobre o que o problema testa, pergunta o que falta e registra as suposições. |
+| Pré-requisito | Nível 1 completo (módulos 0 a 4) |
+| Fontes (internas, não narradas) | S2 K4 (arquitetura começa por perguntas) · S3 L05 (G22; insights I2-71, I2-74: cada resposta muda a arquitetura, um usuário × cinco milhões) · Renato Augusto, YouTube `m_anIoKW7Jg` [11:01–11:30] (em entrevista, pergunte o tráfego e a proporção) · Renato Augusto, YouTube `qMPfjCH3qQU` [42:30–43:01] (descobrir o foco do desafio) · `MAPA-DE-NECESSIDADES.md` decisão #35 (entrevista × cliente real) e passo 0 da decisão #6 |
+| Aplicação de referência | Uber (real: o que faz × quão rápido precisa achar o motorista) · armazenamento de arquivos na nuvem (real, como o Google Drive: o foco é a funcionalidade, não a escala) — ver `../../APLICACOES-DE-REFERENCIA.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Produção (vídeo) | não produzida |
+
+---
+
+
+## Roteiro
+
+> Formato: **NARRAÇÃO** é o texto que vai para a voz. **TELA** é o que a animação mostra.
+
+### 1. Abertura (≈ 25 s)
+
+**TELA:** um quadro em branco com o título "Projete um app de corridas". À esquerda, uma mão já começa a desenhar: peça **Cliente**, peça **Servidor (API)**, peça **Banco de dados**, uma peça **Fila**, um **Balanceador**. À direita, outra mão não desenha nada: escreve uma lista que começa com "Quantas pessoas usam?".
+
+**NARRAÇÃO:**
+Alguém pede: projete um app de corridas, como o Uber.
+Uma pessoa pega a caneta e começa a desenhar caixas: servidor, banco, fila, balanceador.
+Outra pessoa não desenha nada. Começa a perguntar.
+Quem está mais perto de uma boa arquitetura é a segunda. Esta aula mostra por quê.
+
+### 2. O conceito: perguntas antes do desenho (≈ 1 min 25 s)
+
+**TELA:** uma prancheta com o título **Antes do quadro**. Os itens entram um por um, cada um com uma caixa de marcar vazia:
+- 0. O que este problema testa?
+- 1. Quem usa, e quantos?
+- 2. Quais são as 2 ou 3 funções do núcleo?
+- 3. Quanto se lê e quanto se escreve?
+- 4. Quanto dado, e de que tamanho?
+- 5. Quão rápido precisa responder?
+- 6. Pode mostrar dado atrasado?
+- 7. Pode ficar fora do ar? Quanto?
+- 8. Quanto cresce em um ano?
+Ao lado, dois quadros pequenos: "1 usuário" com uma peça **Servidor (API)** e uma peça **Banco de dados**; "5.000.000 de usuários" com várias peças. Rótulo embaixo: "sistemas diferentes" (valores de exemplo).
+
+**NARRAÇÃO:**
+A arquitetura existe para responder a um problema. Sem conhecer o problema, qualquer desenho é chute.
+Por isso, antes de qualquer caixa, vem uma lista de perguntas. A primeira é a pergunta zero: **o que este problema testa?** Em alguns sistemas o difícil é o volume; em outros, é uma funcionalidade delicada, como não vender o mesmo assento duas vezes.
+Depois vêm as perguntas de sempre. Quem usa, e quantos? Quais são as duas ou três funções do núcleo, sem as quais o produto não existe? Quanto se lê e quanto se escreve? Quanto dado, e de que tamanho? Quão rápido precisa responder? Pode mostrar um dado alguns segundos atrasado? Pode ficar fora do ar, e por quanto tempo? Quanto cresce em um ano?
+**Cada resposta muda o desenho.** Um sistema para uma pessoa e um sistema para cinco milhões de pessoas não são o mesmo sistema maior: são sistemas diferentes.
+E perceba que nenhuma dessas perguntas tem nome de tecnologia. A tecnologia vem depois, como consequência das respostas.
+
+### 3. Exemplo real: o app de corridas (≈ 1 min)
+
+**TELA:** um mapa genérico com pontinhos de carro. Duas colunas aparecem: "o que ele faz" (pedir corrida, achar motorista, acompanhar o carro) e "quão rápido" (achar motorista em poucos segundos, posição nova a cada 4 s). Embaixo, uma conta escrita à mão: "100.000 motoristas ativos ÷ 4 s = 25.000 posições por segundo" (valores de exemplo). A seta da conta acende a pergunta 3 da prancheta.
+
+**NARRAÇÃO:**
+Vamos ao app de corridas. A pergunta zero: o que ele testa? Achar um motorista perto, rápido, com carros que não param de se mexer.
+Agora as perguntas de sempre. O que ele faz? O passageiro pede a corrida, o sistema acha um motorista e os dois acompanham o carro no mapa.
+E como precisa se comportar? Achar o motorista em poucos segundos. E cada celular de motorista manda a posição a cada poucos segundos.
+Repare no que essa resposta faz. Com cem mil motoristas ativos mandando a posição a cada quatro segundos, são vinte e cinco mil escritas por segundo, só de posição. Valores de exemplo, mas a ordem de grandeza é a que importa.
+Uma pergunta sobre o comportamento acabou de revelar a maior carga do sistema. E ela não é o pedido de corrida, que é raro perto disso.
+
+### 4. Entrevista ou cliente real? (≈ 40 s)
+
+**TELA:** o quadro se divide em dois. À esquerda, "entrevista": um enunciado pronto com os números já escritos, e só duas linhas em branco marcadas "falta". À direita, "cliente real": um enunciado de uma linha, "quero um app de pedidos", e a prancheta inteira em branco.
+
+**NARRAÇÃO:**
+Um cuidado: o lugar muda quantas perguntas você faz.
+Numa entrevista de system design, os requisitos costumam vir no enunciado, com números. Ali, pergunte **só o que falta**, e diga em voz alta as suposições que você fez para preencher o resto.
+Com um cliente real, quase nada vem pronto. Aí você esclarece tudo, e **escreve as respostas**. Elas viram os requisitos, que são o assunto da próxima aula.
+
+### 5. O que você abre mão (≈ 30 s)
+
+**TELA:** um relógio ao lado da prancheta, girando. Algumas caixas ficam marcadas, outras recebem a etiqueta "suposição: 1 milhão de usuários (confirmar)".
+
+**NARRAÇÃO:**
+O custo de perguntar é tempo. E existe o risco de nunca sair das perguntas.
+Você não vai saber tudo antes de começar. Quando uma resposta não existe, faça uma **suposição explícita**, anote e siga em frente. Uma suposição escrita pode ser corrigida depois; uma suposição escondida vira defeito de arquitetura.
+
+### 6. Da prática (≈ 50 s)
+
+**TELA:** o enunciado de um serviço de armazenamento de arquivos. Duas lentes passam por cima: a lente "escala" fica cinza; a lente "funcionalidade" acende "upload grande" e "retomar upload que caiu". Depois, uma janela de conversa genérica, sem marca: "Faça o papel de um cliente que quer um app de pedidos. Responda só ao que eu perguntar."
+
+**NARRAÇÃO:**
+Dois conselhos de quem faz isso todo dia.
+O primeiro: em entrevista, quando os números não vierem, pergunte. Qual é o tráfego por dia? Qual é a proporção entre leitura e escrita? É com esses números que a conta começa.
+O segundo: descubra o foco antes de gastar tempo. No desafio clássico de armazenamento de arquivos, como o Google Drive, o difícil não é a escala. É a funcionalidade: subir um arquivo enorme e retomar quando a conexão cai. Quem passa a entrevista desenhando réplicas e balanceadores perde o que importava.
+Para treinar, peça à IA que você usa para fazer o papel de um cliente que só responde ao que você perguntar. As perguntas que você esqueceu aparecem rápido.
+
+### 7. Fechamento (≈ 15 s)
+
+**TELA:** a frase-resumo aparece sozinha.
+
+**NARRAÇÃO:**
+Resumindo: antes de desenhar, pergunte o que o problema testa, faça as perguntas de sempre e anote as suposições.
+Na próxima aula: como transformar essas respostas em requisitos, separando o que o sistema faz de como ele precisa se comportar.
+
+---
+
+## Teste da aula (opcional, para se autoavaliar)
+
+> No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
+
+1. O que é a "pergunta zero", e por que ela vem antes das outras?
+2. No app de corridas, que pergunta revelou a maior carga do sistema, e qual era essa carga?
+3. Numa entrevista, o enunciado já traz quase todos os números. O que você faz com o que falta?
+
+<details><summary>Respostas</summary>
+
+1. "O que este problema testa?" Ela diz onde está a dificuldade (volume, ou uma funcionalidade delicada) e evita gastar tempo no que não importa.
+2. A pergunta sobre o comportamento: a cada quantos segundos o celular do motorista manda a posição. Com muitos motoristas, isso vira dezenas de milhares de escritas por segundo, bem mais que os pedidos de corrida.
+3. Pergunta só o que falta e diz em voz alta as suposições que fez para o resto.
+</details>
+
+---
+
+## Exercício (≈ 15 min, fora do vídeo)
+
+1. Escolha um app que você usa todo dia. Responda à pergunta zero: **o que esse sistema testa?** (volume, tempo real, uma funcionalidade delicada, outra coisa?)
+2. Escreva as oito perguntas da prancheta para ele e responda cada uma com um número ou uma faixa. Onde não souber, escreva "suposição:" e o valor que você assumiria.
+3. Com a IA que você usa (no curso, o Claude Code serve de exemplo): peça que ela faça o papel do dono desse app e responda **só ao que você perguntar**. Faça as suas perguntas. No fim, peça que ela diga quais perguntas importantes você não fez.
+4. Compare as respostas dela com as suas suposições. Qual suposição mais mudaria o desenho se estivesse errada?
+
+## Frase-resumo
+
+> **Antes de desenhar, pergunte: o que este problema testa, quem usa, quanto, quão rápido. Cada resposta muda o desenho; a tecnologia vem depois.**
+
+## Glossário da aula
+
+| Termo | Em uma linha |
+|---|---|
+| Pergunta zero | "o que este problema testa?": onde está a dificuldade real do sistema |
+| Requisito | o que o sistema precisa fazer ou cumprir, combinado antes de construir |
+| Suposição explícita | um valor que você assumiu por falta de resposta, anotado para ser confirmado depois |
+| Funções do núcleo | as duas ou três funções sem as quais o produto não existe |
+| Entrevista de system design | entrevista em que se projeta um sistema no quadro, a partir de um enunciado |

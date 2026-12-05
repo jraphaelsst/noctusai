@@ -15,6 +15,7 @@ from tests.support.julia_world import CONNECTION_ID, ENCRYPTION_KEY, LEAD_CHAT, 
 
 H = {"Authorization": "Bearer test-token"}
 DESTINO = "/api/julia/relatorio-destino"
+SEM_DESTINO = "/api/julia/relatorios-sem-destino"
 
 
 class Scene:
@@ -84,13 +85,13 @@ def member(override_settings_factory):
 
 
 class TestAuth:
-    @pytest.mark.parametrize("method,url", [("get", DESTINO), ("put", DESTINO), ("get", f"/api/julia/contatos/{uuid4()}/relatorios")])
+    @pytest.mark.parametrize("method,url", [("get", DESTINO), ("put", DESTINO), ("get", SEM_DESTINO), ("get", f"/api/julia/contatos/{uuid4()}/relatorios")])
     def test_no_session_is_strictly_401(self, admin, method, url):
         assert getattr(admin.tc, method)(url).status_code == 401
 
-    @pytest.mark.parametrize("method,body", [("get", None), ("put", {"modo": "usuario", "usuario_id": OWNER_ID})])
-    def test_a_member_is_403(self, member, method, body):
-        assert member.req(method, DESTINO, body).status_code == 403
+    @pytest.mark.parametrize("method,url,body", [("get", DESTINO, None), ("put", DESTINO, {"modo": "usuario", "usuario_id": OWNER_ID}), ("get", SEM_DESTINO, None)])
+    def test_a_member_is_403(self, member, method, url, body):
+        assert member.req(method, url, body).status_code == 403
 
     def test_a_member_who_does_not_own_the_lead_is_403_on_its_reports(self, member):
         c = member.contato()
@@ -105,8 +106,9 @@ class TestAuth:
 
 class TestDestino:
     def test_default_then_put_then_get_roundtrip(self, admin):
-        assert admin.req("get", DESTINO).json()["data"] == {
-            "modo": "usuario", "usuario_id": None, "usuario_nome": None, "telefone_resolvido": None, "atualizado_em": None}
+        d0 = admin.req("get", DESTINO).json()["data"]
+        d0.pop("candidatos")
+        assert d0 == {"modo": "usuario", "usuario_id": None, "usuario_nome": None, "telefone_resolvido": None, "atualizado_em": None}
         r = admin.req("put", DESTINO, {"modo": "usuario", "usuario_id": OWNER_ID})
         assert r.status_code == 200
         d = r.json()["data"]
@@ -114,6 +116,12 @@ class TestDestino:
         assert admin.req("get", DESTINO).json()["data"]["telefone_resolvido"] == OWNER_TELEFONE
         (row,) = admin.w.rows("julia_relatorio_destino")
         assert row["org_id"] == ORG_ID and row["updated_by"] == TEST_USER_ID and "numero_e164" not in row
+
+    def test_candidatos_list_owner_and_admin_with_phone_or_null_never_a_member(self, admin):
+        por_id = {c["id"]: c for c in admin.req("get", DESTINO).json()["data"]["candidatos"]}
+        assert por_id[OWNER_ID]["telefone"] == OWNER_TELEFONE
+        assert por_id[TEST_USER_ID]["telefone"] is None
+        assert MEMBER_ID not in por_id
 
     def test_a_user_without_a_phone_resolves_to_null(self, admin):
         admin.req("put", DESTINO, {"modo": "usuario", "usuario_id": TEST_USER_ID})
@@ -154,3 +162,34 @@ class TestRelatorios:
         assert set(data[0]) == {"id", "contato_id", "lead_id", "thread_id", "tipo", "texto", "dados", "destino_e164",
                                 "envio_status", "envio_erro", "created_at"}
         assert data[0]["tipo"] == "alerta" and data[0]["envio_status"] == "enviado"
+
+
+class TestBannerSemDestino:
+    """The persistent "undelivered reports" banner state (2026-12-05): shown while a report is stored `sem_destino` and the destination has no WhatsApp."""
+
+    def _sem_destino(self, scene, n, criado="2999-01-01T00:00:00+00:00"):
+        c = scene.contato()
+        for _ in range(n):
+            scene.w.sw.table("julia_relatorios").insert({
+                "id": str(uuid4()), "org_id": ORG_ID, "contato_id": c["id"], "tipo": "handoff", "texto": "t", "dados": {},
+                "destino_e164": None, "envio_status": "sem_destino", "created_at": criado}).execute()
+
+    def test_clean_org_shows_nothing(self, admin):
+        assert admin.req("get", SEM_DESTINO).json()["data"] == {"total": 0, "ultimo_em": None, "destino_com_whatsapp": False, "mostrar": False}
+
+    def test_undelivered_reports_with_no_whatsapp_show_the_banner_with_a_count(self, admin):
+        self._sem_destino(admin, 3)
+        d = admin.req("get", SEM_DESTINO).json()["data"]
+        assert d["total"] == 3 and d["mostrar"] is True and d["destino_com_whatsapp"] is False and d["ultimo_em"]
+
+    def test_setting_a_destination_with_a_whatsapp_clears_the_banner(self, admin):
+        self._sem_destino(admin, 2)
+        admin.req("put", DESTINO, {"modo": "usuario", "usuario_id": OWNER_ID})
+        d = admin.req("get", SEM_DESTINO).json()["data"]
+        assert d["total"] == 2 and d["destino_com_whatsapp"] is True and d["mostrar"] is False
+
+    def test_old_reports_and_delivered_ones_do_not_count(self, admin):
+        self._sem_destino(admin, 1, criado="2000-01-01T00:00:00+00:00")
+        c = admin.contato(chat_id="x@c.us")
+        admin.relatorio(c["id"], criado="2999-01-01T00:00:00+00:00")
+        assert admin.req("get", SEM_DESTINO).json()["data"]["total"] == 0

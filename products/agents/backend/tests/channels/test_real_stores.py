@@ -95,7 +95,7 @@ def test_find_channel_filters_org_agent_channel_and_ref():
     rec = SupabaseConversationStore(client).find_channel(org, agent, "whatsapp", row["channel_ref"])
     assert rec is not None
     eqs = {c[1][0] for c in client.log[0][1] if c[0] == "eq"}
-    assert eqs == {"org_id", "agent_id", "channel", "channel_ref"}
+    assert eqs == {"org_id", "agent_id", "channel", "channel_ref", "status"}  # active only: an archived (restarted) thread is never routed to
 
 
 def test_list_channel_is_org_scoped_non_user_rows_only_and_paged():

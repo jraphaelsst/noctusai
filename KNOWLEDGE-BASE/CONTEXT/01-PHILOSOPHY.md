@@ -74,6 +74,16 @@ Never commit a product with mismatched maturity between backend and frontend. If
 
 ---
 
+## An abstraction is not speculative when it wraps IO we do not control
+
+"Do not build for imagined needs" stands. The exception is a boundary we do not own: an
+abstraction (Protocol, adapter, port) is **not speculative** when it wraps IO we do not control
+(a vendor API, a provider SDK, the network, the clock) **and has two implementations today, the
+Fake counting as one**. The Fake is a real second implementation: it is what makes the code
+testable without the vendor. This is why seed IO ships Protocol + Fake + Real + factory
+(`KB § PATTERNS/backend/seed-fake-real-adapter.md`). An abstraction over code we fully own, with
+one implementation and no second in sight, is still speculative and is not built.
+
 ## No quick fixes
 
 Never patch symptoms. If your fix requires touching multiple products for the same reason, you're fixing a symptom, not the root cause. Step back. The fix belongs in one place (seed, lib, or a shared config) and propagates automatically.

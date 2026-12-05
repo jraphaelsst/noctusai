@@ -274,9 +274,9 @@ shape just changes when the decision moves.
 
 ### Stripe SDK is the canonical webhook verifier (not the seed-lib helper)
 - **Subject:** `noctusai_lib.security.webhook_signatures` covers patterns 1-3 (Hub-Signature / hex HMAC / Svix); pattern 4 (Stripe) is explicitly carved out.
-- **Decision:** core's `app/services/stripe_service.py::construct_webhook_event` keeps using `stripe.Webhook.construct_event(...)` instead of the seed-lib helper.
+- **Decision:** the seed's `payments/webhook_events.py::_parse_stripe_event` (core's only Stripe webhook path since `core-billing-seed-seams`, 2026-12) keeps using `stripe.Webhook.construct_event(...)` instead of the `webhook_signatures` helper.
 - **Reason:** Stripe's SDK does HMAC + 5-min timestamp tolerance internally; wrapping it would either re-implement the timestamp logic (drift risk) or just shadow the SDK call. Don't wrap, don't reinvent.
-- **Scope:** `products/core/backend/app/services/stripe_service.py`; `KB § PATTERNS/security/webhook-signatures.md § Pattern 4`.
+- **Scope:** `noctusai_lib/integrations/payments/webhook_events.py`; `KB § PATTERNS/security/webhook-signatures.md § Pattern 4`.
 - **Revisit trigger:** Stripe SDK changes verification API in a way that breaks our integration → re-evaluate.
 - **Recorded by:** `webhook-hmac-consolidation/PROJECT.md`; `KB § PATTERNS/security/webhook-signatures.md`.
 

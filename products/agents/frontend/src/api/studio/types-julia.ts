@@ -265,6 +265,9 @@ export interface Controle {
   aceita_novos_leads: boolean;
   dreno_inatividade_dias: number;
   threads_abertas: number;
+  /** Conversations the agent is NOT answering: paused, and concluded / handed off. Apart from `threads_abertas` (active only). */
+  threads_pausadas?: number;
+  threads_concluidas?: number;
   drenagem: Drenagem;
   /** Evaluation mode: with the agent on, it answers ONLY the WhatsApp of `avaliacao_usuarios`. */
   modo_avaliacao?: boolean;
@@ -397,4 +400,36 @@ export interface ControlePlataforma {
 export interface ControlePlataformaUpdate {
   desligado: boolean;
   motivo: string | null;
+}
+
+/** Test conversations of an agent in evaluation mode (platform admin; `plataforma_conversas_teste_router.py`). */
+export type EstadoParticipante = "ativo" | "pausado" | "concluido" | "encerrado" | "transferido";
+export interface NumeroTeste {
+  numero: string;
+  nome: string | null;
+  origem: "avaliador" | "contato";
+}
+export interface ConversaTeste {
+  numero: string;
+  org_id: string;
+  org_nome: string | null;
+  /** null = the number has no active conversation yet. */
+  thread_id: string | null;
+  nome: string | null;
+  estado: EstadoParticipante | null;
+  motivo: string | null;
+  motivo_rotulo: string | null;
+  desde: string | null;
+  pausado_ate: string | null;
+  ultima_mensagem_em: string | null;
+  /** Plain-language meaning, written by the server. */
+  significado: string;
+  pode_retomar: boolean;
+  pode_reiniciar: boolean;
+}
+export interface ConversasTeste {
+  agent_key: string;
+  numeros: NumeroTeste[];
+  conversas: ConversaTeste[];
+  resumo: { abertas: number; pausadas: number; concluidas: number; encerradas: number };
 }

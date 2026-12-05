@@ -464,6 +464,7 @@ where possible, a static detector — a test runner cannot catch a green.
 | `setdefault` env | ambient `.env` wins; may reach prod | `own_test_env` | `check_conftest_env_setdefault` |
 | retries turn red green | flaky becomes pass | §8 step 5 | closed by `failOnFlakyTests` (CI) |
 | "absent from ciphertext" with a short needle | chance | long distinctive needle | discipline |
+| "concurrency" test that calls twice in sequence | sequential calls never overlap, so a race or missing lock passes | release N callers together (barrier/event) on the same store; assert one winner and no duplicate rows | discipline (testing.md Rules) |
 | a poll helper that returns on timeout | the test asserts on a stale state | fail loudly on deadline | §13 |
 
 ---

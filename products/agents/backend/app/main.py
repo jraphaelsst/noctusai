@@ -76,6 +76,7 @@ from app.routers.editorial_router import router as editorial_router
 from app.routers.persona_router import router as persona_router
 from app.routers.plataforma_agentes_router import router as plataforma_agentes_router
 from app.routers.plataforma_controle_router import router as plataforma_controle_router
+from app.routers.plataforma_conversas_teste_router import router as plataforma_conversas_teste_router
 from app.routers.plataforma_grants_router import router as plataforma_grants_router
 from app.routers.plataforma_org_specs_router import router as plataforma_org_specs_router
 from app.routers.onboarding_router import router as onboarding_router
@@ -278,6 +279,7 @@ app = create_product_app(
         qualificacao_router,  # Julia v2 A-QUAL: the platform qualification standard + lead state
         plataforma_agentes_router,  # platform AI-call registry (prompt + model per call)
         plataforma_controle_router,  # Julia v3 §12.1: the platform kill switch
+        plataforma_conversas_teste_router,  # test conversations of the evaluation mode (see, resume, restart)
         plataforma_org_specs_router,  # staff-only org specs for any company (platform admin, audited)
         onboarding_router,  # staff-only client onboarding by interview (progress + import + apply)
         sw_canal_router,  # staff-only status + test of the onboarding channel to social-wiring (self-provisioned token)

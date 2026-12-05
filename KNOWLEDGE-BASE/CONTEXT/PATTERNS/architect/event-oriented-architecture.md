@@ -131,6 +131,17 @@ Current E2 picks (owner decisions 2026-11-07):
 7. **Events are not async by default.** EOA requires neither a broker nor eventual consistency (Fowler). The default is the same Postgres transaction. Kafka or another stream is never an event store (Dudycz, Microsoft).
 8. **Per market, per org.** Events key on canonical roles and slugs (e.g. stage `papel`), never on a market's labels. A role an org's funnel lacks is a declared no-op (`KB § PATTERNS/architect/vertical-seed.md`).
 
+9. **Projections and caches: decisions read the source of truth.** A projection, a cache entry
+   or a lock is an optimisation. Any decision that must be right (money, permission, "is this
+   slot taken", "may this transition happen") reads the authoritative rows, not the read model.
+   Losing a cache key, a stale projection or an expired lock may cost latency or a repeated
+   screen; it must never cost correctness. If a design only works when the cache is fresh, the
+   cache has become the source of truth and needs the §4 treatment instead.
+10. **Names model the trigger, not the producer.** An event is named for what happened in the
+    business (`visita_agendada`), not for the component that emitted it (`julia_enviou`) or the
+    column that changed. The producer can change (a bot, a form, an import) while the fact stays
+    the same; consumers subscribe to the fact. Extends rule 2.
+
 ## 6. What this means for each layer
 
 - **Seed:**
@@ -150,6 +161,7 @@ Current E2 picks (owner decisions 2026-11-07):
 | Construction | `transition_log_migration`, event store, projections | Queued with the steward; not on `dev` yet |
 | Backstop | `check_transition_log_hand_written`; `verify_db_guards` probes | Ships with E1 |
 | Telemetry | `noctus.dev.projection_reconcile` | On `dev` (P0) |
+| Edge declaration | `noctusai_lib.domain.state_machine` (edges named by past-tense event type); fitness keeper `NOC-REMEDIATE[state-machine-hand-written-table]` | Primitive queued 2026-12-04; no organ adopted; keeper not built |
 
 Until E1 lands on `dev`, this doc is the declared target and the keeper is not yet blocking. That is stated here so nobody reads the declaration as already enforced.
 

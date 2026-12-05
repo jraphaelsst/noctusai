@@ -132,6 +132,16 @@ def usuarios_da_org(core: Any, org_id: UUID | str, ids: list[Any]) -> dict[str, 
     }
 
 
+def candidatos_da_org(core: Any, org_id: UUID | str) -> list[dict[str, Any]]:
+    """Owner/admin users of the org a person can pick as a Julia destination: `[{id, nome, telefone E.164|None, org_role}]`
+    (owners first, then by name). Phones are personal data: callers expose this to org ADMINS only and never log it."""
+    rows = core.table(T_USUARIOS).select("id,org_id,org_role").eq("org_id", str(org_id)).execute().data or []
+    papeis = {str(r["id"]): r.get("org_role") for r in rows if r.get("org_role") in ("owner", "admin")}
+    pessoas = usuarios_da_org(core, org_id, list(papeis))
+    saida = [{**p, "org_role": papeis[i]} for i, p in pessoas.items()]
+    return sorted(saida, key=lambda p: (p["org_role"] != "owner", str(p.get("nome") or "").lower()))
+
+
 def obter_destino(client: Any, core: Any, org_id: UUID | str) -> dict[str, Any]:
     """The org's destination: `{modo, usuario_id, usuario_nome, telefone_resolvido}`. The destination is a USER of the org, never a
     typed number: the phone is read from that user's profile in noc at send time (`telefone_resolvido` is None until they set it)."""
@@ -531,6 +541,57 @@ def _conexao(servicos: Any, connection_id: UUID | str) -> Any:
     return servicos.connection_lookup(UUID(str(connection_id)))
 
 
+def _avisar_sem_destino(servicos: Any, org_id: UUID | str, contato: dict[str, Any], uid: Optional[str], *, imediato: bool) -> None:
+    """The in-app `julia_relatorio_sem_destino` notice. `imediato` (a hand-off / conclusion report): names the lead and links the
+    conversation, to the person in charge (who is told to set their WhatsApp) AND the org owners. Otherwise the generic notice."""
+    lead = _limpar_nome(contato.get("nome")) or "um lead"
+    if imediato:
+        try:
+            donos = notificacoes.donos_da_org(servicos.core_client, org_id) or notificacoes.admins_da_org(servicos.core_client, org_id)
+            if uid:
+                write_in_app(
+                    servicos.core_client, user_ids=[uid], kind=KIND_SEM_DESTINO, title="Relatório da Julia sem destino",
+                    message=f"O relatório de {lead} não foi enviado: {MSG_CADASTRAR_WHATSAPP}"[:500],
+                    metadata={"link": "/perfil", "julia": True, "contato_id": str(contato.get("id") or "") or None}, org_id=org_id)
+            outros = [d for d in donos if d != uid]
+            if outros:
+                chat_id = contato.get("chat_id")
+                write_in_app(
+                    servicos.core_client, user_ids=outros, kind=KIND_SEM_DESTINO, title="Relatório da Julia sem destino",
+                    message=(f"O relatório de {lead} foi gerado, mas ninguém com WhatsApp está definido para recebê-lo. "
+                             "Escolha a pessoa em Julia > Relatórios e alertas.")[:500],
+                    metadata={"link": f"/julia/conversas?chat={quote(chat_id, safe='')}" if chat_id else "/julia/relatorios-config",
+                              "julia": True, "contato_id": str(contato.get("id") or "") or None, "chat_id": chat_id}, org_id=org_id)
+        except Exception as exc:
+            logger.error("julia: no-destination notice not written org=%s (%s)", org_id, type(exc).__name__)
+        return
+    if uid:  # a person is in charge but has no WhatsApp in noc yet: tell THEM
+        try:
+            write_in_app(
+                servicos.core_client, user_ids=[uid], kind=KIND_SEM_DESTINO, title="Cadastre seu WhatsApp no noc",
+                message=MSG_CADASTRAR_WHATSAPP, metadata={"link": "/perfil", "julia": True}, org_id=org_id)
+        except Exception as exc:
+            logger.error("julia: no-phone notice not written org=%s (%s)", org_id, type(exc).__name__)
+    else:
+        avisar_in_app(
+            servicos, org_id=org_id, kind=KIND_SEM_DESTINO, so_donos=True, titulo="Relatório da Julia sem destino",
+            mensagem="A Julia gerou um relatório, mas ninguém está definido para recebê-lo. Escolha a pessoa em Julia > Relatórios.",
+            contato_id=contato.get("id"), chat_id=contato.get("chat_id"),
+        )
+
+
+def estado_sem_destino(client: Any, core: Any, org_id: UUID | str, *, dias: int = 30) -> dict[str, Any]:
+    """The persistent "undelivered reports" banner state: `{total, ultimo_em, destino_com_whatsapp, mostrar}`. `mostrar` while at least one
+    report of the last `dias` days is stored `sem_destino` AND the org's destination still has no WhatsApp (it clears itself once one is set)."""
+    desde = (_agora() - timedelta(days=dias)).isoformat()
+    rows = (client.table(T_RELATORIOS).select("id,created_at").eq("org_id", str(org_id)).eq("envio_status", "sem_destino")
+            .gte("created_at", desde).order("created_at", desc=True).limit(500).execute().data or [])
+    destino = obter_destino(client, core, org_id)
+    com_whatsapp = bool(destino.get("telefone_resolvido"))
+    return {"total": len(rows), "ultimo_em": rows[0]["created_at"] if rows else None,
+            "destino_com_whatsapp": com_whatsapp, "mostrar": bool(rows) and not com_whatsapp}
+
+
 async def entregar(servicos: Any, *, connection: Any, contato: dict[str, Any], row: dict[str, Any]) -> str:
     """Send the report/alert `row` to its destination from the org's Julia line; returns the final `envio_status`.
     A row with no destination is `sem_destino` + the in-app alert `julia_relatorio_sem_destino` (never silent). Every failure
@@ -541,20 +602,12 @@ async def entregar(servicos: Any, *, connection: Any, contato: dict[str, Any], r
     if not destino:
         _marcar(client, row, "sem_destino")
         uid = (row.get("dados") or {}).get("destino_usuario_id")
-        if _primeira_do_periodo(servicos, f"sem_destino_{uid or 'org'}", org_id):  # every report is stored; the person is told once a day
-            if uid:  # a person is in charge but has no WhatsApp in noc yet: tell THEM
-                try:
-                    write_in_app(
-                        servicos.core_client, user_ids=[uid], kind=KIND_SEM_DESTINO, title="Cadastre seu WhatsApp no noc",
-                        message=MSG_CADASTRAR_WHATSAPP, metadata={"link": "/perfil", "julia": True}, org_id=org_id)
-                except Exception as exc:
-                    logger.error("julia: no-phone notice not written org=%s (%s)", org_id, type(exc).__name__)
-            else:
-                avisar_in_app(
-                    servicos, org_id=org_id, kind=KIND_SEM_DESTINO, so_donos=True, titulo="Relatório da Julia sem destino",
-                    mensagem="A Julia gerou um relatório, mas ninguém está definido para recebê-lo. Escolha a pessoa em Julia > Relatórios.",
-                    contato_id=contato.get("id"), chat_id=contato.get("chat_id"),
-                )
+        # A hand-off / conclusion report is the lead's way to a person: it is raised EVERY time, for THAT report, with the lead's name
+        # and the conversation link (2026-12-05: a once-a-day notice drowned among 99+ notifications and a lead waited in silence).
+        # Only the generic alerts keep the once-a-day throttle (a flapping producer must not flood the owners).
+        imediato = row.get("tipo") in (TIPO_HANDOFF, TIPO_CONCLUSAO)
+        if imediato or _primeira_do_periodo(servicos, f"sem_destino_{uid or 'org'}", org_id):
+            _avisar_sem_destino(servicos, org_id, contato, uid, imediato=imediato)
         eventos.emitir(client, org_id, "relatorio_entregue", contato.get("id"), {"relatorio_id": row.get("id"), "tipo": row.get("tipo"), "status": "sem_destino"})
         return "sem_destino"
     if not _primeira_do_periodo(servicos, "staff_envios", org_id, limite=int(servicos.cfg.julia_staff_envios_por_hora), periodo="hora"):
@@ -989,6 +1042,6 @@ async def processar_documento(servicos: Any, *, connection: Any, contato: dict[s
 __all__ = [
     "ALERTA_ROTULOS", "InternoSender", "MODOS_DESTINO", "TIPOS", "avisar_in_app", "buscar_midia", "entregar",
     "entregar_relatorio_do_handoff", "listar_relatorios", "obter_destino", "processar_acoes",
-    "processar_documento", "registrar_relatorio", "resolver_destino", "alterar_destino", "usuarios_da_org", "sanitizar_para_staff", "ServicosInternos", "texto_do_alerta",
+    "processar_documento", "registrar_relatorio", "resolver_destino", "alterar_destino", "usuarios_da_org", "candidatos_da_org", "sanitizar_para_staff", "ServicosInternos", "texto_do_alerta",
     "texto_do_relatorio", "texto_deterministico",
 ]

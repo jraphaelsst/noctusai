@@ -1,0 +1,81 @@
+# Módulo 14 — Nuvem, custo e segurança de arquitetura
+
+## Ficha técnica do módulo (documentação interna, não exibida ao aluno)
+
+| Campo | Valor |
+|---|---|
+| Nível | 3 · Arquiteto |
+| Objetivo do módulo | Ao final, o aluno leva um desenho para a nuvem com custo e segurança na conta: traduz as peças em serviços e sabe como cada um cobra (14.1), paga pelo pico só enquanto ele dura (14.2), sabe quando uma função é a peça certa (14.3), protege rede, borda e disco (14.4) e monta as peças de microsserviços sabendo o custo de cada uma (14.5). |
+| Pré-requisito | Módulos 6 (desempenho), 7 (confiabilidade, em especial 7.4 e 7.5), 9 (evolução, em especial 9.4) e 10 (domínio e fronteiras) · Módulo 4 (segurança básica) |
+| Aulas | 5 (numeração final 14.1 a 14.5; as mudanças G1 a G15 da grade não mexem neste módulo) |
+| Duração total de narração | ≈ 18,8 min de roteiro (soma das fichas: 615 + 605 + 653 + 714 + 677 = 3.264 palavras a ~175 palavras/min), mais as pausas de interação |
+| Aplicações de referência | o clone traduzido em serviços (14.1) · e-commerce na Black Friday (14.2) · miniatura de foto (simulado) e retorno do conversor de vídeo (14.3) · sala de espera de ingressos e o DDoS público ao GitHub em 2018 (14.4) · Netflix e Uber (14.5) — ver `../APLICACOES-DE-REFERENCIA.md` |
+| Fontes principais | Canal do Renato Augusto (ver "Fontes do Renato" abaixo) · S3 L04 e L05 (lacunas G3, G15, G16, G20, G21; insights I1-90, I1-91, I2-34 a I2-40, I2-45, I2-69) · docs oficiais da AWS (EC2 Auto Scaling, Lambda, S3), do Google Cloud e do Azure · GitHub Engineering (incidente de DDoS, 2018) · Cloudflare Learning Center e AWS Shield (DDoS) · Apple Platform Security Guide · LGPD art. 6º, III · Netflix OSS (Zuul, Eureka) · Uber Engineering (arquitetura de microsserviços orientada a domínio, 2020) · Newman, *Building Microservices* |
+| Fio condutor | o desenho do clone sai do papel: ganha etiquetas de serviço e preço (14.1), uma sanfona de servidores (14.2), funções para o trabalho esporádico (14.3), muralhas e um portão só (14.4) e, se um dia se dividir, porteiro, lista telefônica e regra de conversa (14.5) |
+| Projeto-espinha | o exercício da 14.5 fecha o módulo: o projeto do aluno (padrão: a loja do aluno) ganha **o desenho traduzido em serviços de nuvem, com custo, auto-scaling e segurança de infraestrutura**, como plano no papel (inclui a decisão módulo × serviço pelo inventário de custo), fechando com uma frase de decisão e um número |
+| Próximo módulo | 15 · Projetando sistemas de ponta a ponta |
+| Status | roteiros v0 das 5 aulas prontos (2026-12-04); aguardando o primeiro aluno e a revisão do dono |
+
+## Aulas
+
+| Aula | Título | Objetivo (resumo) | Narração | Status do roteiro | Produção |
+|---|---|---|---|---|---|
+| [14.1](aula-14.1-o-mapa-dos-servicos-de-nuvem/roteiro.md) | O mapa dos serviços de nuvem | conceito primeiro; tabela AWS / Google Cloud / Azure; como cada peça cobra; responsabilidade compartilhada | ~3,5 min | v0 | não produzida |
+| [14.2](aula-14.2-elasticidade-e-auto-scaling/roteiro.md) | Elasticidade e auto-scaling | mínimo, máximo e métrica-alvo; o atraso da escala; pré-escala, margem e fila para o degrau | ~3,5 min | v0 | não produzida |
+| [14.3](aula-14.3-serverless/roteiro.md) | Serverless | função para trabalho curto, por evento, com carga irregular; limites; idempotência | ~3,7 min | v0 | não produzida |
+| [14.4](aula-14.4-seguranca-de-infraestrutura/roteiro.md) | Segurança de infraestrutura | rede privada, um portão público, segredos no cofre, WAF e DDoS na borda, cifra em repouso e o que ela não protege; minimização | ~4,1 min | v0 | não produzida |
+| [14.5](aula-14.5-microsservicos-na-pratica/roteiro.md) | Microsserviços na prática: gateway, descoberta, comunicação | as três peças de todo desenho de microsserviços e o inventário de custo antes de separar | ~3,9 min | v0 | não produzida |
+
+## Termos que o módulo introduz
+
+máquina virtual · contêiner gerenciado · função (serverless, FaaS) · serviço gerenciado ·
+responsabilidade compartilhada · transferência de saída (*egress*) · dependência do
+fornecedor (*lock-in*) · alerta de orçamento · elasticidade · auto-scaling · mínimo, máximo
+e métrica-alvo · pré-escala agendada · aquecimento · rampa × degrau · encerramento gracioso
+· gatilho · início a frio · concorrência · intermediário de conexões · rede privada (VPC) ·
+regra de acesso (grupo de segurança) · menor privilégio · VPN · cofre de segredos · DDoS ·
+WAF · sala de espera virtual · criptografia em repouso · minimização de dados · cópia
+derivada · gateway de API · limite de taxa · descoberta de serviços · comunicação síncrona
+e assíncrona · gRPC · rastreio distribuído · microsserviço · inventário de custo. A
+definição de cada um está no glossário da aula que o apresenta.
+
+## Decisões do módulo
+
+- 2026-12-04: 14.1 ensina **conceito primeiro**, com a tabela AWS / Google Cloud / Azure e os rótulos da AWS como padrão do curso, pelo mercado brasileiro (mapa v2, decisão #41). Nomes de serviços conferidos com as docs em 2026-12; reconferir antes da produção (nomes mudam, como Cloud Functions → Cloud Run functions).
+- 2026-12-04: ⚠ precisão na 14.1: a frase do fonte "o armazenamento escala até o limite do cartão" vira a lição de custo: escala, e a conta escala junto; alerta de orçamento antes do primeiro recurso. As regras da camada gratuita não são narradas como fixas.
+- 2026-12-04: ⚠ precisão na 14.2: o fonte afirma que o auto-scaling não responde a tempo na Black Friday e que escalar na horizontal "só adia o problema". O atraso é ensinado como real; a conclusão é corrigida: horizontal continua a base, combinada com pré-escala agendada, margem e fila. A segunda lição do mesmo caso (escalar tudo por causa de um serviço = acoplamento) entra como está.
+- 2026-12-04: ⚠ precisão na 14.3: "fácil, barata e escala para números astronômicos" vira "barata em volume baixo e irregular; a concorrência tem teto; com volume alto e constante, faça a conta"; liga ao caso Prime Video da 9.4. A 14.3 fecha com "e a função é idempotente" (fio "todo padrão assíncrono termina em consumidor idempotente").
+- 2026-12-04: ⚠ precisão na 14.4: o curso separa o espalhamento de cópias (proliferação de cópias derivadas) da minimização da LGPD (art. 6º, III: coletar só o necessário), e liga as duas. DDoS sem fonte do Renato: docs públicas de mitigação e o relatório público do GitHub (2018).
+- 2026-12-04: exemplos de casos reais sensíveis removidos; o curso usa exemplos genéricos (decisão do dono).
+- 2026-12-04: ⚠ precisão na 14.5: o fonte desenha o caso de ingressos com microsserviços e gateway "obrigatórios"; o curso mantém o nosso (mapa v2, decisão #14 da análise): serviços como módulos de um deploy, separação só com motivo (no caso, a busca); microsserviço = deploy e dono independentes, não quantidade de caixas.
+- 2026-12-04: segredos (14.4) em cofre do provedor, não só em variável de ambiente; o pepper do vídeo de senhas é citado só na ficha, a regra é geral.
+- 2026-12-04: **O7, variante "Função"** (aplicada por recomendação (dono avalia)): a função serverless é uma variante registrada do Servidor (API) na linha de design v1.5 (tile menor, glifo de raio, estreia na 14.1). Nenhuma peça nova.
+
+## Peças novas propostas
+
+Nenhuma peça com cor nova. O módulo usa as peças registradas e as variantes da linha v1.5:
+- **Balanceador** (14.1, 14.2, 14.4): peça nova da v1.4, já prevista;
+- **Gateway** (14.5): variante do **Servidor (API)**, mesma cor, portão no glifo — estreia aqui, como o mapa previa;
+- **worker** (14.1, 14.3): variante do Servidor (API) com engrenagem;
+- **CDN** (14.1, 14.4): variante tracejada do Armazenamento de arquivos;
+- **Função** (14.1, 14.3): **variante do Servidor (API)** registrada na linha de design v1.5 (tile menor com um raio no glifo; estreia na 14.1), não peça nova;
+- elementos de cena sem cor nova: muralha / rede privada e cofre de segredos (14.4, tinta e linha), registro de serviços como lista telefônica (14.5), tiles de cópias derivadas de um dado (14.4).
+
+## Aplicações de referência
+
+| Aula | Aplicação | Tipo | Como a aula usa |
+|---|---|---|---|
+| 14.1 | o desenho do clone | real (clone) | cada peça ganha a etiqueta do serviço AWS e a tabela de equivalência |
+| 14.2 | e-commerce na Black Friday | real | a sanfona de 2 a 7 servidores; o degrau das 20h e a pré-escala agendada |
+| 14.3 | miniatura de foto · retorno do conversor de vídeo | simulado · real | função disparada pelo armazenamento; função como cola após o conversor |
+| 14.4 | sala de espera de ingressos · DDoS ao GitHub (2018) · conta excluída que segue em backup, logs e cache | real · real · genérico | a borda que absorve; o portão único; o que a cifra em repouso não protege e as cópias derivadas |
+| 14.5 | Netflix · Uber | real | gateway e descoberta como código aberto da Netflix; a Uber agrupando serviços por domínio |
+
+Nomes de empresas aparecem só na narração; a tela desenha formas genéricas.
+
+## Fontes do Renato
+
+`FfigYiI2fKc` (14.1) · `JBivKeZVex0` (14.1, 14.3) · `9g7twJrXqoY` (14.2) · `8xFBQc1A4B8`
+(14.2) · `hhy6EDDjy-o` (14.4) · `3XSijmIZxXU` (14.4, 14.5) · `VW2mywTTz80` (14.4) ·
+`wfcEM5GNOaE` (14.5) · `JXeJUfBCg4U` (14.5). Timestamps na ficha de
+cada aula. Tudo em paráfrase nossa, nenhuma citação.

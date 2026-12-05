@@ -1,0 +1,114 @@
+# Módulo 1 — Como o computador e a rede funcionam
+
+## Ficha técnica do módulo (documentação interna, não exibida ao aluno)
+
+| Campo | Valor |
+|---|---|
+| Nível | 1 · Fundamentos |
+| Objetivo do módulo | Ao final, o aluno sabe o que acontece por baixo de um clique: onde o dado mora na máquina (memória × disco), como o sistema operacional reparte a máquina (processos, threads, conexões), como um servidor atende muita gente (concorrência × paralelismo), o caminho cliente → servidor → banco, a rede (IP, DNS, TCP, UDP), a língua da web (HTTP) e por que a distância custa tempo. |
+| Pré-requisito | Módulo 0 |
+| Aulas | 7 |
+| Duração total de narração | ≈ 31 min de roteiro (5.441 palavras a ~175 palavras/min, soma das fichas), mais as pausas de interação |
+| Aplicações de referência | buscador do Google · servidor web local (simulado) · WhatsApp · quebra de senhas (simulada) · Instagram ("curtir") · YouTube (abrir o site, API de vídeos) · encurtador e upload grande (simulados) · chamada de vídeo · marketplace com nota fiscal e fila de ingressos (simulados) · Netflix e YouTube servindo do Brasil — ver `../APLICACOES-DE-REFERENCIA.md` |
+| Fontes principais | S3 L03 e L04 (fase 1 do roadmap; lacuna G5) e insights I1-17, I1-18, I1-20, I1-21, I1-22, I1-26, I1-30 a I1-33, I1-39, I1-45, I1-110 · DDIA cap. 1 (S1: latência × tempo de resposta, medir do lado do cliente) · fontes primárias onde S1–S3 não cobrem: RFCs 768, 791, 1034/1035, 5737, 6585, 8446, 9000, 9110, 9111, 9114, 9293; MDN; documentação do PostgreSQL e do Linux; relato público da equipe do WhatsApp (2012); páginas públicas do Netflix Open Connect e do Google Global Cache |
+| Fio condutor | o caminho de um clique: da máquina (1.1–1.3) ao caminho cliente → servidor → banco (1.4), à rede por baixo dele (1.5–1.6) e ao custo de cada viagem (1.7). As peças Cache e Banco de dados do módulo 0 reaparecem como consequência da física (1.1, 1.7). |
+| Projeto-espinha | o exercício da 1.7 fecha o módulo: o projeto do aluno (padrão: a loja do aluno) ganha **o caminho da requisição "ver produto"** (DNS → TCP/TLS → HTTP → servidor → banco) com orçamento de latência; fecha com uma frase de decisão e a ida e volta em ms. Escada completa em `../APLICACOES-DE-REFERENCIA.md` |
+| Próximo módulo | 2 · APIs: o contrato do sistema |
+| Status | roteiros v1 das 7 aulas (2026-12-04): v0 adaptado com o material do Renato Augusto (passo 6); aguardando o primeiro aluno e a revisão do dono |
+| Fontes do Renato | YouTube `vFBUWtrzz48` · `fybymNqbzLg` · `4WCYIdJxTQw` (1.1) · `uiT4oK19hu4` (1.2, 1.6) · `VW2mywTTz80` (1.3) · `qMPfjCH3qQU` (1.4, 1.6) · `hhy6EDDjy-o` (1.5) · `m_anIoKW7Jg` · `JBivKeZVex0` (1.6) · `8xFBQc1A4B8` · `3XSijmIZxXU` (1.7). Crédito só aqui e nas fichas, com timestamp; nada narrado, nada citado. |
+
+## Aulas
+
+| Aula | Título | Objetivo (resumo) | Narração | Status do roteiro | Produção |
+|---|---|---|---|---|---|
+| [1.1](aula-1.1-computador-memoria-e-processador/roteiro.md) | Computador, memória e processador | memória rápida e volátil × disco lento e persistente; por que o cache existe; todo número tem tamanho (16 bits, contador de 8 bits) | ~4,9 min | v1 | não produzida |
+| [1.2](aula-1.2-sistema-operacional-processos-e-threads/roteiro.md) | Sistema operacional, processos e threads | processo × thread; por que conexões têm limite; pool; uma conexão por processo, não por cliente | ~4,3 min | v1 | não produzida |
+| [1.3](aula-1.3-concorrencia-vs-paralelismo/roteiro.md) | Concorrência vs paralelismo | organizar × executar ao mesmo tempo; servidor que espera × servidor que calcula; o paralelismo do atacante | ~4,1 min | v1 | não produzida |
+| [1.4](aula-1.4-cliente-e-servidor/roteiro.md) | Cliente e servidor | o caminho da curtida em 5 passos; papéis, não máquinas; quem pediu vem da credencial; atualização otimista | ~3,9 min | v1 | não produzida |
+| [1.5](aula-1.5-internet-ip-dns-tcp-e-udp/roteiro.md) | Internet: IP, DNS, TCP e UDP | o que acontece depois do Enter; TCP × UDP; HTTP/3 sobre QUIC; balanceador de camada 4 × 7 | ~4,6 min | v1 | não produzida |
+| [1.6](aula-1.6-http-em-10-minutos/roteiro.md) | HTTP: ler uma requisição e uma resposta | métodos, status, cabeçalhos, cache HTTP; 201 + Location, 301 × 302, 101, 413/408/504 | ~4,7 min | v1 | não produzida |
+| [1.7](aula-1.7-latencia-e-fisica/roteiro.md) | Latência é física | piso físico da ida e volta; banda ≠ latência; as duas saídas: aproximar o dado e cortar viagens (cadeia síncrona, fila de ingressos) | ~4,6 min | v1 | não produzida |
+
+## Termos que o módulo introduz
+
+processador (CPU) · memória (RAM) · disco (SSD, HD) · volátil × persistente · leitura
+sequencial · bit · estouro (*overflow*) · sistema operacional · processo · thread · escalonador · troca de contexto ·
+descritor (arquivo aberto) · pool de conexões · instância única · container · concorrência · paralelismo ·
+núcleo · laço de eventos · condição de corrida · placa de vídeo (GPU) · cliente · servidor · requisição ·
+resposta · API · credencial · atualização otimista · ponto a ponto · endereço IP ·
+pacote · roteador · DNS · resolvedor · TCP · UDP · aperto de mão · porta · TLS ·
+QUIC e HTTP/3 · balanceador · camada 4 × camada 7 · HTTP · método · idempotente · método seguro · cabeçalho · corpo ·
+código de status · JSON · `Cache-Control` · ETag e 304 · `Location` · 301 × 302 · 101 · 413/408/504 · sem estado · latência ·
+ida e volta (RTT) · tempo de resposta · banda · fibra óptica · CDN · cadeia síncrona · fila virtual · medir do lado do
+cliente. A definição de cada um está no glossário da aula que o apresenta.
+
+## Decisões do módulo
+
+- 2026-12-04: ritmo dinâmico. Todas as aulas foram escritas para ~175 palavras/min (alvo
+  de 600 a 850 palavras de narração); as estimativas de tempo de cada seção foram
+  calculadas a partir da contagem real de palavras.
+- 2026-12-04: números na NARRAÇÃO por extenso; na TELA, em dígitos e com a nota
+  "valores de exemplo" (ou "ordens de grandeza") quando ilustrativos. Endereços IP na
+  tela saem das faixas reservadas para documentação (RFC 5737), nunca de um serviço real.
+- 2026-12-04: latências de hardware e de rede são ensinadas como **ordem de grandeza**
+  (memória ~100 ns, SSD ~100 µs, HD ~10 ms; ida e volta São Paulo → EUA ~120 ms), não
+  como valores exatos, porque mudam com o equipamento e o caminho.
+- 2026-12-04: versões precisas onde a fonte (S3) simplifica: o limite de conexões não é
+  o número de portas (1.2); HTTP/3 roda sobre QUIC/UDP e é usado amplamente na web, não
+  "principalmente em IoT e VR", como afirma a fonte (I1-45, marcada como opinião dela)
+  (1.5); 4xx não se repete igual, com a exceção do 429 (1.6); latência ≠ tempo de
+  resposta (1.7, DDIA).
+- 2026-12-04: apps reais são citados na narração; na tela, só formas genéricas, sem
+  marca nem layout do original.
+- 2026-12-04: a aula 1.6 foi renomeada para "HTTP: ler uma requisição e uma resposta",
+  como na GRADE v2. A pasta continua `aula-1.6-http-em-10-minutos` **de propósito**: a
+  GRADE e outros arquivos apontam para ela, e trocar o slug quebraria esses links.
+- 2026-12-04 (passo 6, adaptação com o Renato Augusto): os "Da prática" de 1.2, 1.3, 1.5
+  e 1.7 usam casos dele, em nossas palavras; 1.1 ganha a seção "Todo número tem
+  tamanho"; 1.4 ganha a ponte "quem pediu vem da credencial, não do corpo"; 1.6 ganha
+  a seção "Três respostas que mudam o desenho". Versões precisas ensinadas: escada de
+  latências pela tabela padrão e cache pela rede em 0,1–0,5 ms (1.1); Ariane e Therac
+  pelos relatórios oficiais (1.1); instância única criada na partida e sem estado por
+  requisição é certa, o acesso global é o problema (1.2); a conta de GPU do vídeo é
+  ilustrativa e a proteção contra corrida quase não custa com pouca disputa (1.3); TLS
+  fica acima do TCP (1.5); 302 vence por medição e controle, `Cache-Control` ajusta,
+  307/308 existem, 504 vem do intermediário (1.6); a cadeia síncrona soma 3,3 s, não
+  3,5 s (1.7).
+- 2026-12-04: referências cruzadas conferidas com a GRADE v2 (G1–G4): este módulo não
+  cita aulas renumeradas (idempotência de negócio agora é a 7.5; módulo 12 com 12.7
+  dual write, 12.8 saga, 12.9 Raft).
+- 2026-12-04: **projeto-espinha, escada canônica** (revisão de estrutura, B1): a 1.7 ganha o bloco "Exercício: fechamento do módulo no projeto-espinha" (30 a 60 min, fecha com uma frase de decisão e um número). É só exercício: a narração não mudou. A escada completa está em `../APLICACOES-DE-REFERENCIA.md`.
+
+## Peças novas propostas
+
+Conceitos que aparecem na TELA deste módulo e ainda não estão no registro da
+`../LINHA-DE-DESIGN.md` §3. Os roteiros usam sempre estes nomes; **nenhuma cor foi
+escolhida**: cor e ícone ficam para quem mantém a linha de design.
+
+| Peça proposta | Nome usado na TELA | Estreia | Recorrência esperada |
+|---|---|---|---|
+| Cliente | **Cliente** (celular e navegador) | 1.4 | todo desenho de caminho de requisição (módulos 2, 4, 6, 15) |
+| Servidor / API | **Servidor (API)** | 1.4 (citado em 1.2) | quase todas as aulas a partir daqui; a linha já a lista como "provável" |
+| Rede | **Rede** | 1.4 | 1.5, 1.7, módulos 6, 11 e 12 |
+| DNS | **DNS** | 1.5 | 6.7 (CDN), 14 (nuvem) |
+
+Atualização 2026-12-04 (linha de design v1.4): Cliente, Servidor (API), DNS e Rede já
+estão registrados, e o **Balanceador** entrou como peça nova (aparece aqui na 1.5 e
+na 1.6, antes da estreia no módulo 6). Este módulo não propõe peça nova.
+
+Elementos de apoio deste módulo, que talvez não precisem virar peça recorrente (decisão
+da linha de design): **Processador (CPU)**, **Memória (RAM)** e **Disco (SSD ou HD)**
+(1.1, 1.2, 1.7). Voltam como referência em cache (6.6) e em armazenamento (8.3).
+Peças já registradas usadas aqui, com os mesmos nomes: Banco de dados, Cache, Busca.
+
+## Aplicações de referência
+
+| Aula | Aplicação | Tipo |
+|---|---|---|
+| 1.1 | buscador do Google (respostas vindas da memória) · script que lê um CSV grande · Ariane 5 e Therac-25 (número que não cabe) | real · simulada · real (histórico) |
+| 1.2 | servidor web local recebendo muitas conexões; o aluno mede no próprio computador · tela de tempo real com uma conexão ao cache por usuário | simulada |
+| 1.3 | WhatsApp (milhões de conexões abertas por servidor) · quebra de uma base de senhas vazada, sem marca | real · simulada |
+| 1.4 | o toque em "curtir" no Instagram | real |
+| 1.5 | abrir youtube.com · uma chamada de vídeo (UDP) · balanceador de camada 4 × 7 | real · simulada |
+| 1.6 | a API de um app de vídeos (lista de vídeos de um canal), desenhada com domínio de exemplo · encurtador de links (301 × 302) · upload de arquivo grande (413/408/504) | real · simulada |
+| 1.7 | Netflix e YouTube servindo do Brasil × dos EUA (cache dentro dos provedores) · marketplace fechando pedido com nota fiscal · abertura de venda de ingressos | real · simulada |

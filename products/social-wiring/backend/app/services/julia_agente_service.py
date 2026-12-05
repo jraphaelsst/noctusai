@@ -719,6 +719,7 @@ class ResultadoApagar:
     agents_ok: bool
     agents_apagou: bool
     julia_contatos: int = 0  # `julia_contatos` rows (+ interacoes/acoes/eventos) of the chat, contract 17
+    stream_ok: bool = True  # False = the realtime-stream purge failed (the stream still ages out within its 24 h retention)
 
 
 async def apagar_dados_do_chat(
@@ -729,9 +730,11 @@ async def apagar_dados_do_chat(
     agents_client: Optional[AgentsClient],
     agent_key: str,
     buffer: Any = None,
+    bus: Any = None,
 ) -> ResultadoApagar:
     """Remove SW's rows for the chat (messages, WhatsApp-sourced contact, inbox row,
-    debounce memory) AND ask agents to drop its conversation + contact.
+    debounce memory, and -- when `bus` is given -- the chat's events in the realtime inbox stream, message text
+    included) AND ask agents to drop its conversation + contact.
 
     SW's own rows are deleted regardless of what agents answers (the request is the
     data subject's); `agents_ok=False` tells the caller the agents half still has
@@ -804,10 +807,30 @@ async def apagar_dados_do_chat(
         return removed, contatos, julia_contatos
 
     removed, contatos, julia_contatos = await run_blocking(_apagar_no_sw)
+    stream_ok = await _limpar_stream_do_chat(bus, connection_id=connection.id, aliases=set(alias))
 
     logger.info(
         "julia: deletion on request done conn=%s chat=%s sw_messages=%s sw_contacts=%s julia_contatos=%s agents_ok=%s", connection.id, ref_log(chat_id), removed, contatos, julia_contatos, agents_ok)
-    return ResultadoApagar(removed, contatos, agents_ok, agents_apagou, julia_contatos)
+    return ResultadoApagar(removed, contatos, agents_ok, agents_apagou, julia_contatos, stream_ok)
+
+
+async def _limpar_stream_do_chat(bus: Any, *, connection_id: Any, aliases: set[str]) -> bool:
+    """Remove from the connection's inbox stream every event of the erased chat (`message.new` / `chat.upsert` carry the
+    message text). Delete, not rewrite: a stream entry cannot be edited and clients re-fetch from the database. Never
+    raises (type only in the log): the database erase above is the data subject's request and is already done;
+    False tells the caller the purge did not run (the stream still ages out inside its own retention)."""
+    if bus is None:
+        return True
+    from app.services.whatsapp_realtime import whatsapp_scope
+
+    try:
+        n = await bus.redact(whatsapp_scope(connection_id), lambda e: str(e.payload.get("chat_id") or "") in aliases)
+        if n:
+            logger.info("julia: %s realtime event(s) of the erased chat purged conn=%s", n, connection_id)
+        return True
+    except Exception as exc:  # noqa: BLE001 -- best-effort by contract: logged by type, reported via stream_ok
+        logger.error("julia: realtime purge on erase failed conn=%s (%s)", connection_id, type(exc).__name__)
+        return False
 
 
 __all__ = [
