@@ -285,7 +285,8 @@ def retention_events_table_ddl(schema: str, *, table: str = "conversation_retent
         if not ident.replace("_", "").isalnum():
             raise ValueError(f"unsafe SQL identifier {ident!r}")
     fn = ".".join((schema, f"guard_{table}_append_only"))  # DDL text, not a PostgREST table name
-    return f"""CREATE TABLE IF NOT EXISTS {schema}.{table} (
+    return f"""-- transition-log-ok: {table} run ledger of a scheduled job (counts per run/org), not the history of one state row; no state column to compare-and-set, so transition_log_migration does not fit
+CREATE TABLE IF NOT EXISTS {schema}.{table} (
     id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     run_id                UUID NOT NULL,
     scope                 TEXT NOT NULL CHECK (scope IN ('org', 'run')),

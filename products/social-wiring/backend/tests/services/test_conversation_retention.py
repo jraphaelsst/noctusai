@@ -140,6 +140,15 @@ def test_delete_removes_exactly_what_the_operator_erase_removes(world):
     assert world.agents is not None
 
 
+def test_agents_half_not_erased_counts_as_failed_not_erased(world):
+    store = build_whatsapp_connection_store(world.admin, encryption_key=ENCRYPTION_KEY)
+    eraser = cr.make_chat_eraser(world.sw, store=store, agents_client_factory=lambda org: None, buffer=world.buffer)
+    report = cr.run_conversation_retention_pass(client=world.sw, cfg=world.cfg, mode="delete", now=NOW, eraser=eraser)
+    assert (report.eligible_count, report.erased_count, report.failed_count) == (1, 0, 1)
+    run = [e for e in world.rows("conversation_retention_events") if e["scope"] == "run"]
+    assert (run[0]["erased_count"], run[0]["failed_count"]) == (0, 1)
+
+
 def test_delete_records_an_executed_event(world):
     _pass(world, "delete")
     run = [e for e in world.rows("conversation_retention_events") if e["scope"] == "run"]

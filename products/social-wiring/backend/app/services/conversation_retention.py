@@ -136,6 +136,10 @@ class _ConnectionRef:
     org_id: UUID
 
 
+class AgentsHalfNotErased(RuntimeError):
+    """`apagar_dados_do_chat` finished the SW half but not the agents half: counted as a failed erase."""
+
+
 def make_chat_eraser(client: Any, *, store: Any, agents_client_factory: Any, buffer: Any = None) -> ChatEraser:
     """The eraser = the operator's deletion (`apagar_dados_do_chat`), run from the job's worker thread."""
     from app.services import julia_agente_service as julia
@@ -150,8 +154,9 @@ def make_chat_eraser(client: Any, *, store: Any, agents_client_factory: Any, buf
             buffer=buffer,
         ))
         if not res.agents_ok:
-            # SW's own rows are gone (the request is the data subject's); agents applies its own 180-day purge to the rest.
-            logger.warning("conversation retention: agents half not done for a purged chat (org=%s)", chat.org_id)
+            # SW's own rows are gone but the agents half (the lead) is NOT: that is a FAILED erase, never an erased one,
+            # so the run's `failed_count` shows the owner exactly how many chats still hold data in agents.
+            raise AgentsHalfNotErased(f"agents half not erased (org={chat.org_id})")
 
     return erase
 

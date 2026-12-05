@@ -11,6 +11,7 @@
 -- measurable: this table IS the event record of a scheduled job (actor = the nightly retention job, no human); no actor column.
 SET search_path = social_wiring, public;
 
+-- transition-log-ok: conversation_retention_events run ledger of a scheduled job (counts per run/org), not the history of one state row; no state column to compare-and-set, so transition_log_migration does not fit
 CREATE TABLE IF NOT EXISTS social_wiring.conversation_retention_events (
     id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     run_id                UUID NOT NULL,
