@@ -5,14 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 9 · Evolução: mudar sem quebrar |
-| Duração-alvo | ~3,5 min de narração (≈ 614 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~4,6 min de narração (≈ 799 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno trata dívida como decisão registrada, não como acidente: separa dívida intencional (registrada, com gatilho para pagar) de apodrecimento (diagnosticado pelos quatro sintomas) e paga a dívida de um legado com técnicas que têm nome (testes de caracterização, costuras, estrangulamento), reusando por biblioteca antes de criar serviço. |
 | Pré-requisito | Aula 0.5 (registrar atalhos) · Aula 9.1 (os quatro sintomas) |
-| Fontes (internas, não narradas) | Ward Cunningham, relato no OOPSLA 1992 (a metáfora da dívida) · Michael Feathers, *Working Effectively with Legacy Code* (2004: testes de caracterização, costuras) · Martin Fowler, "StranglerFigApplication" (2004) · relatório do comitê de investigação do Ariane 5 (Lions, 1996, seção 2.2: sete conversões em risco, quatro protegidas, sem justificativa registrada no código para as outras três) · Renato Augusto, YouTube `S2mMFopw_ww` (núcleo: os sintomas e as saídas: testes nas áreas sensíveis, redesenho com estrangulamento, reescrita só com plano) [04:30–10:00] · Renato Augusto, YouTube `TREjh6d5fLg` [06:30–09:00] (legado é o que já fatura) · Renato Augusto, YouTube `fybymNqbzLg` [13:31–14:30] (as variáveis protegidas e as não protegidas) · S3 insights I1-71 a I1-73 · lacuna G9 |
+| Fontes (internas, não narradas) | Ward Cunningham, relato no OOPSLA 1992 (a metáfora da dívida) · Michael Feathers, *Working Effectively with Legacy Code* (2004: testes de caracterização, costuras) · Martin Fowler, "StranglerFigApplication" (2004) · relatório do comitê de investigação do Ariane 5 (Lions, 1996, seção 2.2: sete conversões em risco, quatro protegidas, sem justificativa registrada no código para as outras três) · E1, vídeo `E1:V46` (núcleo: os sintomas e as saídas: testes nas áreas sensíveis, redesenho com estrangulamento, reescrita só com plano) [04:30–10:00] · E1, vídeo `E1:V24` [06:30–09:00] (legado é o que já fatura) · E1, vídeo `E1:V30` [13:31–14:30] (as variáveis protegidas e as não protegidas) · S3 insights I1-71 a I1-73 · Ward Cunningham, vídeo "Debt Metaphor" (2009: a metáfora não é licença para código mal feito) · Adam Tornhill, *Your Code as a Crime Scene* (2015: pontos quentes = frequência de mudança × complexidade) · lacuna G9 |
 | Aplicação de referência | o sistema central antigo de um banco convivendo com o app novo, real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): precisão sobre a metáfora original de Cunningham (lançar com o entendimento do momento e reorganizar ao aprender; não é licença para código mal feito); priorizar a dívida que cobra juros (frequência de mudança × complexidade); bloco novo "Com a IA"; teste reescrito com cenários |
 
 ---
 
@@ -29,12 +30,13 @@
 Todo dev sonha com projeto novo, do zero. Mas repare onde passa o dinheiro: o app novo do banco é bonito, e cada transferência ainda atravessa um sistema central com décadas de idade.
 **Legado é o sistema que já tem cliente e já fatura.** Por isso mexer nele vale tanto, e por isso dá medo.
 
-### 2. Dívida técnica: escolhida ou acumulada (≈ 1 min 20 s)
+### 2. Dívida técnica: escolhida ou acumulada (≈ 1 min 40 s)
 
 **TELA:** um gráfico de juros compostos: uma linha "custo de cada mudança" que sobe devagar e depois dispara. Em seguida, a tela se divide em dois cartões. Cartão "dívida intencional": uma ficha de registro com quatro linhas: "o atalho", "por quê", "quando pagar", "o gatilho" (ex.: "quando passar de 10 lojas", valor de exemplo). Cartão "apodrecimento": a checklist dos quatro sintomas da aula 9.1, acendendo sozinha.
 
 **NARRAÇÃO:**
 A expressão **dívida técnica** foi criada por Ward Cunningham, no começo dos anos noventa. A ideia: um atalho no código é como um empréstimo. Você ganha tempo agora e paga juros depois, em cada mudança que fica mais cara. Se não paga, os juros crescem.
+Um detalhe de precisão: na ideia original, a dívida era lançar com o entendimento que se tinha naquele momento, e reorganizar o código conforme se aprende mais. Não era licença para escrever código mal feito.
 Existem dois tipos bem diferentes.
 **A dívida intencional** é uma decisão. "Vamos lançar com o cálculo simples de frete e trocar quando passarmos de dez lojas." Ela fica registrada: o atalho, o porquê, e o gatilho que manda pagar. Pode ser uma linha num arquivo de decisões, um marcador no código ou um cartão no quadro do time. O formato importa menos do que existir. Isso é engenharia.
 **O apodrecimento** ninguém decidiu. Ele se acumula, entrega após entrega, e você só percebe pelos quatro sintomas: rigidez, fragilidade, imobilidade e viscosidade.
@@ -68,15 +70,24 @@ Um cuidado de precisão: para reaproveitar uma parte presa no legado, o primeiro
 Estrangular é lento: por um tempo, você mantém dois sistemas e a camada da frente.
 A alternativa tentadora é reescrever tudo do zero. O risco: o sistema velho guarda regras que ninguém documentou, e a reescrita só descobre isso quando um cliente reclama.
 
-### 6. Da prática (≈ 40 s)
+### 6. Da prática (≈ 1 min 25 s)
 
-**TELA:** uma escada de saídas, do mais leve ao mais pesado: "testes nas áreas sensíveis" → "redesenho com estrangulamento" → "reescrita, só com plano". Ao lado de cada degrau, o nome técnico da aula entra como etiqueta.
+**TELA:** uma escada de saídas, do mais leve ao mais pesado (P19): "testes nas áreas sensíveis" → "redesenho com estrangulamento" → "reescrita, só com plano". Ao lado de cada degrau, o nome técnico da aula entra como etiqueta. Depois, um gráfico de pontos: eixo horizontal "quantas vezes o arquivo mudou no último ano", eixo vertical "complexidade". O canto de cima à direita acende na cor de alerta com o rótulo "pague aqui primeiro"; o canto de cima à esquerda, "feio, mas parado", fica cinza (valores de exemplo).
 
 **NARRAÇÃO:**
 Quem trabalha com isso propõe uma escada de saídas para um código que apodreceu. Começar com testes nas áreas mais sensíveis, como barreira de contenção. Depois, se a empresa topar, redesenhar com estrangulamento. E reescrever do zero só em último caso, e nunca sem um plano.
 A escada é boa. O que somamos é o nome de cada técnica, porque técnica com nome você pesquisa, aplica e ensina para o time.
+E somamos uma regra para escolher por onde começar: **pague a dívida que cobra juros**. Juros só existem onde o código muda. Um módulo feio que ninguém toca há três anos quase não cobra nada. Um arquivo complicado que aparece em boa parte das entregas cobra todo dia. O histórico de versões mostra os dois: cruze quantas vezes cada arquivo mudou com o quanto ele é complexo, e comece pelo canto onde os dois são altos.
 
-### 7. Fechamento (≈ 15 s)
+### 7. Com a IA (≈ 35 s)
+
+**TELA:** um cartão "peça à IA": "escreva testes de caracterização para este trecho: entradas e saídas como estão hoje, sem corrigir nada". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "teste que afirma o comportamento 'certo', e não o atual? ✗" e "'melhor reescrever do zero' como primeira sugestão? ✗".
+
+**NARRAÇÃO:**
+Com a IA, peça testes de caracterização e peça também o levantamento de quais arquivos mais mudam no histórico. As duas tarefas são rápidas para ela.
+E confira dois erros comuns. O assistente escreve o teste com o comportamento que ele acha certo, e não com o atual; aí o teste deixa de fotografar e passa a opinar. E propõe reescrever do zero logo de cara, sem conhecer as regras que o legado guarda.
+
+### 8. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -90,13 +101,13 @@ Na próxima aula: monólito, monólito modular e microsserviços.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Qual é a diferença entre dívida intencional e apodrecimento?
+1. Há dois anos, o time lançou um cálculo de frete fixo "só por enquanto", sem registrar nada. Hoje o frete aparece em metade das entregas e cada ajuste quebra algo. Isso começou como que tipo de dívida, o que faltou, e por que agora ela é prioridade?
 2. O que um teste de caracterização garante, e o que ele não garante?
 3. Você quer reaproveitar o cálculo de impostos que está preso no legado. Qual é o primeiro passo, e quando ele viraria um serviço separado?
 
 <details><summary>Respostas</summary>
 
-1. A dívida intencional foi decidida e registrada (o atalho, o porquê, o gatilho para pagar). O apodrecimento se acumulou sem decisão, e só aparece pelos sintomas.
+1. Começou como uma escolha, mas sem registro (o atalho, o porquê, o gatilho), então ninguém sabia quando pagar, e ela virou apodrecimento, visível pelos sintomas (fragilidade). Agora é prioridade porque cobra juros: o código muda muito e é complicado. Dívida intencional é decidida e registrada; apodrecimento se acumula sem decisão.
 2. Garante que você percebe quando mudou o comportamento atual sem querer. Não garante que o comportamento atual está certo.
 3. Extrair como módulo ou biblioteca, com testes de caracterização antes. Ele só viraria serviço se precisasse rodar separado (escala, time ou isolamento diferentes).
 </details>
@@ -120,6 +131,7 @@ Na próxima aula: monólito, monólito modular e microsserviços.
 | Sistema legado | sistema antigo que continua em uso, com clientes e receita |
 | Dívida técnica | atalho que economiza tempo agora e encarece as mudanças depois |
 | Dívida intencional | atalho escolhido e registrado, com o motivo e o gatilho para pagar |
+| Ponto quente (*hotspot*) | arquivo que muda muito e é complexo; é onde a dívida cobra mais juros |
 | Apodrecimento | piora acumulada do código sem decisão de ninguém |
 | Teste de caracterização | teste que fotografa o comportamento atual antes de mexer |
 | Costura (*seam*) | ponto onde dá para trocar um comportamento sem editar o resto do código |

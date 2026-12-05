@@ -11,5 +11,5 @@
 | Algum termo apareceu sem explicação? | |
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
-| Resposta do exercício (app escolhido + as 6 informações classificadas + onde a IA discordou) | |
+| Resposta do exercício (app escolhido + as 6 informações classificadas + de onde lê a decisão + onde a IA discordou) | |
 | Uma frase: o que você leva desta aula? | |

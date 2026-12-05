@@ -5,13 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 6 · Desempenho |
-| Duração-alvo | ~3,5 min de narração (≈ 617 palavras a ~175 palavras/min), mais as pausas de interação |
-| Objetivo | Ao final, o aluno acha o recurso que satura primeiro, olhando utilização, saturação e erros de cada recurso (incluindo os esquecidos: conexões com o banco, processos, travas), e sabe que cada correção move o gargalo para a próxima peça. |
+| Duração-alvo | ~4,8 min de narração (≈ 848 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno acha o recurso que satura primeiro, olhando utilização, saturação e erros de cada recurso (incluindo os esquecidos: conexões com o banco, processos, travas), e sabe que cada correção move o gargalo para a próxima peça; desconfia da média da máquina (núcleo a 100% numa CPU a 25%) e sabe que, quando faltam conexões com o banco, subir o limite quase sempre piora. |
 | Pré-requisito | Aulas 6.1 e 6.2 · Aula 3.4 (índices) |
-| Fontes (internas, não narradas) | Renato Augusto, YouTube `vRO0UfvsbDw` [03:30–05:00] (o banco como elo mais fraco: limite de conexões, fila, timeout no front) · `9g7twJrXqoY` [12:30–13:01] (depois de abrir a camada web, o banco é quem não aguenta) · `8Z8JAtEEan0` [07:31–08:00] (leituras caras competem com as escritas por memória, CPU, conexões e disco) · `xJllDyCIyws` [01:00–04:02] (as dores do crescimento descendo de camada) · DDIA cap. 1 · S3 L05; insights I2-44, I2-48 · método USE (Brendan Gregg) · teoria de filas, modelo M/M/1 (espera na fila = ρ/(1−ρ) × tempo de serviço) |
+| Fontes (internas, não narradas) | E1, vídeo `E1:V33` [03:30–05:00] (o banco como elo mais fraco: limite de conexões, fila, timeout no front) · `E1:V32` [12:30–13:01] (depois de abrir a camada web, o banco é quem não aguenta) · `E1:V04` [07:31–08:00] (leituras caras competem com as escritas por memória, CPU, conexões e disco) · `E1:V26` [01:00–04:02] (as dores do crescimento descendo de camada) · DDIA cap. 1 · S3 L05; insights I2-44, I2-48 · método USE (Brendan Gregg) · teoria de filas, modelo M/M/1 (espera na fila = ρ/(1−ρ) × tempo de serviço) · documentação do PostgreSQL e wiki "Number Of Database Connections" (mais conexões que núcleos e discos aumentam a disputa) · PgBouncer (intermediário de conexões) |
 | Aplicação de referência | o clone sob teste de carga, real (clone); a busca com `LIKE '%…%'` multiplicada pela carga (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -30,9 +31,9 @@ Você roda um teste de carga no clone. A partir de certo ponto, a latência disp
 A pergunta não é "o sistema está lento?". A pergunta é: **qual recurso acabou primeiro?**
 Esse recurso tem nome. É o **gargalo**. E achar o gargalo antes de mexer em qualquer coisa economiza dinheiro e semanas de trabalho no lugar errado.
 
-### 2. Gargalo, utilização e saturação (≈ 1 min 10 s)
+### 2. Gargalo, utilização e saturação (≈ 1 min 35 s)
 
-**TELA:** uma ampulheta: a parte de cima cheia de pontos, o gargalo estreito deixando passar um de cada vez. Depois, ao lado da peça **Servidor (API)**, uma lista de recursos com uma barrinha de uso cada: "CPU", "memória", "disco", "rede", "conexões com o banco", "processos", "travas". Por fim, três rótulos por recurso: "utilização", "saturação", "erros".
+**TELA:** uma ampulheta: a parte de cima cheia de pontos, o gargalo estreito deixando passar um de cada vez. Depois, ao lado da peça **Servidor (API)**, uma lista de recursos com uma barrinha de uso cada: "CPU", "memória", "disco", "rede", "conexões com o banco", "processos", "travas". Por fim, três rótulos por recurso: "utilização", "saturação", "erros". Depois, a barrinha "CPU 25%" se abre em quatro núcleos: um a 100% com o halo de alerta, três quase vazios (valores de exemplo).
 
 **NARRAÇÃO:**
 O gargalo é o recurso que limita a vazão do sistema inteiro. Como o gargalo da ampulheta: não importa quanta areia há em cima, passa o que o gargalo deixa.
@@ -42,6 +43,7 @@ A **utilização**: quanto do tempo ele está ocupado.
 A **saturação**: quanto trabalho está esperando porque ele está ocupado. É a fila na frente dele.
 E os **erros**: pedidos recusados, conexões negadas, tempo esgotado.
 Esse jeito de olhar tem nome, **método USE**, das iniciais em inglês. O recurso com fila crescendo é o gargalo. A utilização mostra que ele está ocupado; a saturação mostra que ele já não dá conta.
+E cuidado com a média, de novo. Um painel diz que o processador está em vinte e cinco por cento. Mas a máquina tem quatro núcleos, e o app roda num processo só, que usa um núcleo. Esse núcleo está em cem por cento, e o app não aguenta mais nada. Uma média de um minuto também esconde picos de poucos segundos. Olhe cada núcleo, e olhe a fila.
 
 ### 3. Por que cem por cento é tarde demais (≈ 40 s)
 
@@ -53,13 +55,15 @@ Num modelo simples de fila, a cinquenta por cento de utilização, cada pedido e
 Repare: o tempo de cada atendimento quase não mudou. O que cresceu foi a espera.
 Por isso se planeja com folga. E por isso a cauda da aula anterior é a primeira a sentir: ela é feita das esperas.
 
-### 4. O halo que desce (≈ 1 min 10 s)
+### 4. O halo que desce (≈ 1 min 40 s)
 
-**TELA:** de volta à "arquitetura atual" (P1 + P2). O **Servidor (API)** ganha o halo de alerta, rótulo "CPU 100%". Duas cópias do Servidor entram ao lado dele. O halo pula para o **Banco de dados**, rótulo "conexões: 100/100" (valores de exemplo), com uma fila de pontos na frente. Uma seta de volta ao Cliente ganha um ✗ com a palavra "timeout". Depois, dentro do banco, aparece a consulta "WHERE nome LIKE '%pizza%'" com o rótulo "varre a tabela inteira" e um contador "× 1.000 por segundo" (valores de exemplo).
+**TELA:** de volta à "arquitetura atual" (P1 + P2). O **Servidor (API)** ganha o halo de alerta, rótulo "CPU 100%". Duas cópias do Servidor entram ao lado dele. O halo pula para o **Banco de dados**, rótulo "conexões: 100/100" (valores de exemplo), com uma fila de pontos na frente. Um cartão faz a conta: "3 servidores × 50 conexões cada = 150 conexões pedidas · limite do banco = 100" (valores de exemplo); ao lado, a tentação "subir o limite para 300" ganha um ✗ (P14) com o nome "mais disputa pelos mesmos núcleos". Uma seta de volta ao Cliente ganha um ✗ com a palavra "timeout". Depois, dentro do banco, aparece a consulta "WHERE nome LIKE '%pizza%'" com o rótulo "varre a tabela inteira" e um contador "× 1.000 por segundo" (valores de exemplo).
 
 **NARRAÇÃO:**
 Agora siga a carga pelo desenho. Primeiro, o processador do servidor do app chega a cem por cento. Você coloca mais servidores. Resolvido?
 O gargalo não sumiu. Ele **desceu**. Agora são três servidores mandando consultas para o mesmo banco. O banco tem um limite de conexões simultâneas. Quando ele enche, os pedidos fazem fila, o app fica esperando, e o cliente recebe tempo esgotado.
+Faça a conta. Cada servidor do app abriu um grupo de cinquenta conexões. Três servidores pedem cento e cinquenta, e o banco aceita cem.
+A tentação é subir o limite do banco. Quase sempre piora: mais conexões disputando os mesmos núcleos e o mesmo disco deixam cada consulta mais lenta. O caminho é o contrário: grupos menores, um intermediário que compartilha poucas conexões entre todos os servidores, e consultas mais curtas, que devolvem a conexão mais cedo.
 Uma consulta que era inofensiva vira o problema. Uma busca com "LIKE" e porcentagem no começo varre a tabela inteira. Com dez usuários, ninguém percebe. Com mil buscas por segundo, ela come o processador do banco.
 Ela tem conserto, com um índice feito para texto, que o curso mostra no módulo de modelos de dados. Mas antes alguém precisa medir e descobrir que o problema é ela.
 É a regra desta aula: **cada correção move o gargalo para a próxima peça**. Escalar é seguir o halo.
@@ -81,7 +85,16 @@ Um conselho de quem trabalha com isso: quando o sistema cresce, **olhe para o ba
 E uma leitura cara não atrapalha só a si mesma. Ela disputa memória, processador, conexões e disco com as escritas, e o carrinho de compras fica lento por causa de uma tela de vitrine.
 Mas olhar primeiro não é concluir antes. Às vezes o gargalo está no app. Meça cada recurso e só então mexa.
 
-### 7. Fechamento (≈ 15 s)
+### 7. Com a IA (≈ 35 s)
+
+**TELA:** um cartão "peça à IA" com dois pedidos: "monte a tabela utilização, saturação e erros com estas métricas" e "qual é a hipótese para o gargalo?". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "aumente o limite de conexões ✗" e "CPU média de 25%: está sobrando ✗".
+
+**NARRAÇÃO:**
+Com a IA, cole as métricas do teste de carga e peça a tabela de utilização, saturação e erros, com uma hipótese para o gargalo. Depois confira duas respostas comuns.
+A primeira é a receita pronta: aumente o limite de conexões, aumente o grupo, coloque mais servidores. Pergunte qual medida mostra que esse é o gargalo. Sem a medida, é chute.
+A segunda é ler a média da máquina e concluir que sobra folga. Peça os números por núcleo e a fila de cada recurso.
+
+### 8. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -95,22 +108,22 @@ Na próxima aula: máquina maior ou mais máquinas.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Qual é a diferença entre utilização e saturação de um recurso?
+1. No teste de carga, a CPU do banco está em 95%, sem nenhum pedido esperando por ela. Já as conexões com o banco estão em 60%, na média do minuto, mas há pedidos esperando por uma conexão livre. Qual dos dois é o gargalo agora, e por que os 60% não tranquilizam?
 2. Você colocou mais três servidores de app e o sistema continua caindo no pico. Qual é o próximo lugar para olhar, e por quê?
-3. Por que um recurso a 90% de utilização já pode estar deixando os usuários esperando muito?
+3. Três servidores do app, cada um com um grupo de 50 conexões; o banco aceita 100. No pico, chegam erros de conexão recusada. Por que subir o limite do banco para 300 quase sempre não é a correção, e o que fazer?
 
 <details><summary>Respostas</summary>
 
-1. Utilização é quanto do tempo o recurso está ocupado. Saturação é quanto trabalho está esperando por ele (a fila).
+1. As conexões. Utilização é quanto do tempo o recurso está ocupado; saturação é a fila na frente dele, e é a fila que marca o gargalo. Uma CPU a 95% sem fila ainda está dando conta. E a média de 60% num minuto pode esconder segundos inteiros a 100%, que é exatamente quando a fila se forma.
 2. O banco de dados (ou outro recurso compartilhado por todos os servidores, como as conexões com ele): mais servidores de app mandam mais consultas para o mesmo banco, e o gargalo desce para ele.
-3. Porque a espera na fila cresce muito antes de 100%: num modelo simples, a 90% cada pedido espera em média nove vezes o tempo de um atendimento.
+3. Porque o banco não ganhou núcleos nem disco: 300 conexões disputando os mesmos recursos deixam cada consulta mais lenta, e cada conexão fica presa por mais tempo. O caminho é diminuir os grupos, colocar um intermediário que compartilha poucas conexões entre os servidores e encurtar as consultas, para cada conexão voltar mais cedo.
 </details>
 
 ---
 
 ## Exercício (≈ 20 min, fora do vídeo)
 
-1. Rode o teste de carga do clone até a latência disparar. Enquanto ele roda, olhe pelo menos quatro recursos: CPU e memória do app, CPU do banco e conexões abertas no banco.
+1. Rode o teste de carga do clone até a latência disparar. Enquanto ele roda, olhe pelo menos quatro recursos: CPU do app (por núcleo, não só a média) e memória do app, CPU do banco e conexões abertas no banco, comparadas com o tamanho do grupo de conexões do clone.
 2. Monte uma tabela com uma linha por recurso e três colunas: utilização, saturação (tem fila?) e erros. Marque o gargalo.
 3. Com a sua IA: mostre ao Claude Code, ou à IA que você usa, a rota mais lenta e o plano de execução da consulta dela (o `EXPLAIN` da aula 3.4). Peça uma hipótese de por que ela é o gargalo e, antes de aceitar, explique você mesmo a hipótese.
 4. Escreva uma linha: se você corrigir esse gargalo, qual peça você espera que vire o próximo?
@@ -127,5 +140,6 @@ Na próxima aula: máquina maior ou mais máquinas.
 | Utilização | quanto do tempo um recurso está ocupado |
 | Saturação | quanto trabalho espera por um recurso ocupado; a fila na frente dele |
 | Método USE | olhar, para cada recurso, utilização, saturação e erros (*Utilization, Saturation, Errors*) |
-| Limite de conexões | quantas conexões simultâneas o banco aceita; acabar com elas é um gargalo comum |
+| Limite de conexões | quantas conexões simultâneas o banco aceita; acabar com elas é um gargalo comum, e subir o limite quase nunca é a cura |
+| Intermediário de conexões (*connection pooler*) | processo entre os servidores do app e o banco que compartilha poucas conexões reais entre muitos clientes |
 | Teste de carga | mandar carga crescente e controlada a um sistema para achar onde ele satura |

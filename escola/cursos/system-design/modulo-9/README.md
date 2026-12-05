@@ -8,9 +8,9 @@
 | Objetivo do módulo | Ao final, o aluno trata a capacidade de mudar como requisito: mede a manutenibilidade, muda formatos e banco sem derrubar quem usa a versão antiga (incluindo faixas de valor e premissas), registra a dívida que escolhe e paga a que herdou com técnicas que têm nome, e começa pelo monólito modular sabendo quando extrair um serviço. |
 | Pré-requisito | Aula 0.5 (KISS, YAGNI, registrar atalhos) · Aula 2.4 (versionamento de API) · Aula 7.7 (deploy sem parar o sistema) · Módulo 8 |
 | Aulas | 4 |
-| Duração total de narração | ≈ 14,8 min de roteiro (soma das fichas: 603 + 658 + 614 + 722 = 2.597 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração total de narração | ≈ 19,4 min de roteiro (soma das fichas: 834 + 842 + 799 + 929 = 3.404 palavras a ~175 palavras/min), mais as pausas de interação |
 | Aplicações de referência | sistema interno de comissões, simulado (9.1) · app antigo no celular × API nova e o Ariane 5 (9.2) · sistema central de um banco × app novo (9.3) · Shopify, Netflix e Prime Video (9.4) — ver `../APLICACOES-DE-REFERENCIA.md` |
-| Fontes principais | DDIA cap. 1 (manutenibilidade) e cap. 4 (codificação e evolução) · Robert C. Martin (2000) · relatório do Ariane 5 (Lions, 1996) · Cunningham (1992) · Feathers (2004) · Fowler: StranglerFigApplication (2004), MonolithFirst (2015) · Tilkov (2015) · blogs públicos do Shopify (2019–2020) e do Prime Video (2023) · documentação do Protocol Buffers · vídeos do Renato Augusto (lista abaixo) |
+| Fontes principais | DDIA cap. 1 (manutenibilidade) e cap. 4 (codificação e evolução) · Robert C. Martin (2000) · relatório do Ariane 5 (Lions, 1996) · Cunningham (1992) · Feathers (2004) · Fowler: StranglerFigApplication (2004), MonolithFirst (2015) · Tilkov (2015) · blogs públicos do Shopify (2019–2020) e do Prime Video (2023) · documentação do Protocol Buffers · especificação do Avro · *Accelerate* (2018, números de entrega) · Tornhill (2015, pontos quentes) · Conway (1968) · vídeos do especialista (E1) (lista abaixo) |
 | Fio condutor | o Ariane 5 atravessa o módulo: dado novo num componente velho (9.2), decisão sem registro (9.3); e o sistema de comissões que ninguém quer tocar (9.1) é o tipo de legado que a 9.3 ensina a pagar |
 | Fios que atravessam módulos | "decida por números" (extrair serviço quando um número ou um time pedir, 9.4) · escala na ordem certa (monólito modular primeiro) · registro de decisão (0.5 → 8.5 → 9.3) |
 | Projeto-espinha | capacidade nova no exercício da 9.4: fronteiras de módulo verificadas automaticamente, com a porta pública de cada módulo, registro de dívida e uma mudança de esquema por expandir e contrair; fecha com uma frase de decisão e violações de fronteira = 0. Escada completa em `../APLICACOES-DE-REFERENCIA.md` |
@@ -21,20 +21,21 @@
 
 | Aula | Título | Objetivo (resumo) | Narração | Status do roteiro | Produção |
 |---|---|---|---|---|---|
-| [9.1](aula-9.1-manutenibilidade/roteiro.md) | Manutenibilidade: operar, simplificar, evoluir | os três pilares; os quatro sintomas; requisito de manutenibilidade com número | ~3,4 min | v0 | não produzida |
-| [9.2](aula-9.2-formatos-de-dados-e-compatibilidade/roteiro.md) | Formatos de dados e compatibilidade | para trás e para frente; regras de formato; expandir e contrair; faixa de valor e premissa como contrato (Ariane 5) | ~3,8 min | v0 | não produzida |
-| [9.3](aula-9.3-divida-tecnica-e-sistemas-legados/roteiro.md) | Dívida técnica e sistemas legados | dívida intencional registrada × apodrecimento; caracterização, costuras, estrangulamento; biblioteca antes de serviço | ~3,5 min | v0 | não produzida |
-| [9.4](aula-9.4-monolito-monolito-modular-microsservicos/roteiro.md) | Monólito, monólito modular, microsserviços | monólito modular primeiro; monólito distribuído; Prime Video na versão precisa; quando e como extrair | ~4,1 min | v0 | não produzida |
+| [9.1](aula-9.1-manutenibilidade/roteiro.md) | Manutenibilidade: operar, simplificar, evoluir | os três pilares; os quatro sintomas (viscosidade do desenho e do ambiente) como vocabulário de revisão; requisito de manutenibilidade com número (tempo de entrega e taxa de falha de mudança) | ~4,8 min | v0 | não produzida |
+| [9.2](aula-9.2-formatos-de-dados-e-compatibilidade/roteiro.md) | Formatos de dados e compatibilidade | para trás e para frente; regras de formato (número × nome × sem esquema); código antigo que regrava e apaga o campo novo; valor novo em lista fechada; expandir e contrair; faixa de valor e premissa como contrato (Ariane 5) | ~4,8 min | v0 | não produzida |
+| [9.3](aula-9.3-divida-tecnica-e-sistemas-legados/roteiro.md) | Dívida técnica e sistemas legados | dívida intencional registrada × apodrecimento (a metáfora original); caracterização, costuras, estrangulamento; biblioteca antes de serviço; pague a dívida que cobra juros (pontos quentes) | ~4,6 min | v0 | não produzida |
+| [9.4](aula-9.4-monolito-monolito-modular-microsservicos/roteiro.md) | Monólito, monólito modular, microsserviços | monólito modular primeiro; lei de Conway; monólito distribuído; o preço da rede em números; Prime Video na versão precisa; quando e como extrair | ~5,3 min | v0 | não produzida |
 
 ## Termos que o módulo introduz
 
 manutenibilidade · operabilidade · complexidade acidental · evolutividade · rigidez ·
-fragilidade · imobilidade · viscosidade · compatibilidade para trás · compatibilidade para
-frente · publicação gradual (*rolling deploy*) · Protocol Buffers / Avro · número de campo ·
+fragilidade · imobilidade · viscosidade · tempo de entrega da mudança · taxa de falha de mudança ·
+tempo para restaurar · compatibilidade para trás · compatibilidade para
+frente · publicação gradual (*rolling deploy*) · Protocol Buffers / Avro · número de campo · lista fechada (*enum*) ·
 expandir e contrair (retomado da 7.7) · estouro (*overflow*) · premissa · sistema legado · dívida técnica ·
-dívida intencional · apodrecimento · teste de caracterização · costura (*seam*) ·
+dívida intencional · apodrecimento · ponto quente (*hotspot*) · teste de caracterização · costura (*seam*) ·
 estrangulamento (*strangler fig*) · monólito · monólito modular · microsserviços ·
-monólito distribuído · porta pública · granularidade · extrair um serviço · monólito
+monólito distribuído · lei de Conway · porta pública · granularidade · extrair um serviço · monólito
 primeiro (*MonolithFirst*). A definição de cada um está no glossário da aula que o
 apresenta.
 
@@ -49,6 +50,9 @@ apresenta.
 - 2026-12-04: pré-requisito "deploy sem parar o sistema" referido como 7.7, pela renumeração G4 (idempotência entra como 7.5 e o resto do módulo 7 desce uma posição).
 - 2026-12-04: **S5**: "expandir e contrair" é da 7.7 (deploy sem parar o sistema); a 9.2 o retoma para formatos de dados, e o glossário da 9.2 aponta para a 7.7.
 - 2026-12-04: **O7, variante "Monólito modular"** (aplicada por recomendação (dono avalia)): o Servidor (API) com compartimentos e uma linha de cerca vira variante registrada na linha de design v1.5, com estreia na 9.4.
+
+- 2026-12-05 (revisão de conteúdo e enriquecimento, aplicada por recomendação, dono avalia): as 4 aulas ganham o bloco **"Com a IA"** (≈ 35 s, entre "Da prática" e o fechamento): o que pedir à IA e os 2 erros típicos de um assistente (regra copiada para mais um lugar × abstração para um futuro que não vem; renomear/apagar coluna na mesma publicação × coluna obrigatória sem padrão; teste de caracterização que opina × reescrever do zero; microsserviços para um cadastro simples × importação que fura a porta pública). Os testes da aula foram reescritos como cenários de decisão. Aulas ficaram entre 4,6 e 5,3 min.
+- 2026-12-05: correções de precisão: (9.2) JSON, Protocol Buffers e Avro compartilham os princípios, não o mecanismo (número de campo × nome, com esquema de escrita e de leitura × sem esquema), e há bibliotecas que rejeitam campo desconhecido por padrão; (9.3) a metáfora original de Cunningham não é licença para código mal feito; (9.4) o Shopify é uma plataforma com um monólito modular no centro, não "uma loja". Acréscimos de profundidade: viscosidade do desenho × do ambiente e os três números de entrega (pesquisa DORA) (9.1); regravação que apaga o campo novo e valor novo em lista fechada (9.2); pague a dívida que cobra juros, frequência de mudança × complexidade (9.3); lei de Conway e disponibilidade em série, 0,999¹⁰ ≈ 99,0% (9.4).
 
 ## Peças novas propostas
 
@@ -73,8 +77,8 @@ linha de design v1.5 (compartimentos com uma linha de cerca; estreia na 9.4).
 
 Nenhuma marca, logo ou tela real é desenhada: os apps e o foguete aparecem só na narração, e a TELA usa formas genéricas.
 
-## Fontes do Renato
+## Fontes do especialista (E1)
 
 Vídeos usados no módulo (crédito só nas fichas, nunca narrado nem citado):
-`S2mMFopw_ww` (9.1, 9.3, 9.4) · `s8g32ePcPps` (9.1) · `fybymNqbzLg` (9.2, 9.3) · `TREjh6d5fLg` (9.3) · `JXeJUfBCg4U` (9.4) · `8xFBQc1A4B8` (9.4) · `xJllDyCIyws` (9.4).
-O mapa também aponta `sspJOwT9_Mo` (PRAZO) e `oDXDYjksMds` (COLAPSO) para a 9.3; não foram usados nesta versão, porque a aula ficou no ponto sem eles.
+`E1:V46` (9.1, 9.3, 9.4) · `E1:V45` (9.1) · `E1:V30` (9.2, 9.3) · `E1:V24` (9.3) · `E1:V44` (9.4) · `E1:V21` (9.4) · `E1:V26` (9.4).
+O mapa também aponta `E1:V34` (PRAZO) e `E1:V36` (COLAPSO) para a 9.3; não foram usados nesta versão, porque a aula ficou no ponto sem eles.

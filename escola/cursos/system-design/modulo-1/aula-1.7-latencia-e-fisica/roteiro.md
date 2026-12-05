@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 1 · Como o computador e a rede funcionam |
-| Duração-alvo | ~4,6 min de narração (≈ 803 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~5,4 min de narração (≈ 947 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno entende por que distância e número de idas e voltas custam tempo, calcula o piso físico de uma ida e volta e sabe as duas saídas: aproximar o dado de quem usa e cortar viagens. |
 | Pré-requisito | Aulas 1.4 a 1.6 |
-| Fontes (internas, não narradas) | DDIA cap. 1 (pp. 12–14: latência × tempo de resposta, filas, medir do lado do cliente) · S3 insight I1-20 (memória → cache, como raciocínio de física) · física da fibra óptica (luz a ~200.000 km/s, cerca de 2/3 de c) · distância geodésica São Paulo → norte da Virgínia, ~7.600 km · RFC 9293 (TCP) e RFC 8446 (TLS 1.3: 1 ida e volta no aperto de mão completo) · páginas públicas do Netflix Open Connect e do Google Global Cache (servidores de cache dentro dos provedores) · Renato Augusto, YouTube `8xFBQc1A4B8` [06:30–07:31] (cadeia síncrona estoque → aviso → nota fiscal; o vídeo arredonda a soma para ~3,5 s, a conta dá 380 + 420 + 2.500 = 3.300 ms; a saída "em paralelo / depois da resposta" é nossa) · Renato Augusto, YouTube `3XSijmIZxXU` [45:31–46:30] (fila virtual: quem está perto do servidor chega antes) · documentação pública de filas virtuais (ex.: Cloudflare Waiting Room: posições sorteadas para quem chega antes da abertura) |
+| Fontes (internas, não narradas) | DDIA cap. 1 (pp. 12–14: latência × tempo de resposta, filas, medir do lado do cliente) · S3 insight I1-20 (memória → cache, como raciocínio de física) · física da fibra óptica (luz a ~200.000 km/s, cerca de 2/3 de c) · distância geodésica São Paulo → norte da Virgínia, ~7.600 km · RFC 9293 (TCP) e RFC 8446 (TLS 1.3: 1 ida e volta no aperto de mão completo) · páginas públicas do Netflix Open Connect e do Google Global Cache (servidores de cache dentro dos provedores) · E1, vídeo `E1:V21` [06:30–07:31] (cadeia síncrona estoque → aviso → nota fiscal; o vídeo arredonda a soma para ~3,5 s, a conta dá 380 + 420 + 2.500 = 3.300 ms; a saída "em paralelo / depois da resposta" é nossa) · E1, vídeo `E1:V17` [45:31–46:30] (fila virtual: quem está perto do servidor chega antes) · documentação pública de filas virtuais (ex.: Cloudflare Waiting Room: posições sorteadas para quem chega antes da abertura) · caso de livro "servidor perto, banco longe" (conta de exemplo nossa) · problema N+1 (documentação de ORMs; aula própria: 3.5) |
 | Aplicação de referência | marketplace fechando pedido com nota fiscal, simulado · fila de venda de ingressos, simulada · Netflix e YouTube servindo do Brasil vs dos EUA, reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" trocado: cadeia síncrona somando latência (corrigida para 3,3 s) e a vantagem de quem mora perto na fila de ingressos; fechamento nomeia as duas saídas · revisão de precisão (arquiteto), 2026-12-04 (nota fiscal de mercadoria: SEFAZ, não prefeitura) |
+| Mudanças | v1 (2026-12-04): "Da prática" trocado: cadeia síncrona somando latência (corrigida para 3,3 s) e a vantagem de quem mora perto na fila de ingressos; fechamento nomeia as duas saídas · revisão de precisão (arquiteto), 2026-12-04 (nota fiscal de mercadoria: SEFAZ, não prefeitura) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): "O que você abre mão" ganha a armadilha de aproximar só metade (servidor perto, banco longe: 50 × 120 ms); bloco novo "Com a IA" (apertos de mão esquecidos, chamadas paralelas somadas, consulta dentro de laço); teste reescrito com cenários e contas |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -60,13 +60,14 @@ E repare: **mais banda não resolve isso**. Banda é a largura do cano: quanto p
 As duas empresas instalam servidores de cache dentro das redes dos provedores de internet, inclusive aqui. Os vídeos mais vistos ficam guardados ali, perto de você. O play começa rápido, e o vídeo nem atravessa o oceano.
 É a ideia que você vai ver no módulo seis com o nome de **CDN**: levar cópias do conteúdo para perto de quem consome.
 
-### 5. O que você abre mão (≈ 20 s)
+### 5. O que você abre mão (≈ 45 s)
 
-**TELA:** uma balança. Num prato, "perto do usuário: rápido". No outro, "mais lugares para pagar e operar" e "cópias que podem ficar velhas". Embaixo, dois exemplos: "vídeo: quase nunca muda ✓" e "saldo bancário: muda o tempo todo ?".
+**TELA:** uma balança. Num prato, "perto do usuário: rápido". No outro, "mais lugares para pagar e operar" e "cópias que podem ficar velhas". Embaixo, dois exemplos: "vídeo: quase nunca muda ✓" e "saldo bancário: muda o tempo todo ?". Depois, o mapa: o Servidor (API) vai para São Paulo e o Banco de dados fica na Virgínia; cinquenta setas curtas entre os dois atravessam o oceano e um relógio marca "50 × 120 ms = 6 s", com o halo de alerta no caminho. Por fim, o Banco de dados vai para o lado do Servidor (API) e as setas encolhem. Nota: "valores de exemplo".
 
 **NARRAÇÃO:**
 Chegar perto tem preço. Mais lugares com servidor custam mais dinheiro e mais trabalho de operação. E toda cópia perto do usuário é só uma cópia: quando o original muda, ela pode ficar velha por um tempo.
 Para vídeo, que quase nunca muda, a troca é ótima. Para o saldo da sua conta, a conversa é outra, e ela volta no nível três do curso.
+E uma armadilha de quem aproxima só metade: levar o servidor para São Paulo e deixar o banco de dados nos Estados Unidos. Agora cada uma das cinquenta consultas da página atravessa o oceano: cinquenta vezes cento e vinte milissegundos, seis segundos. Aproxime o servidor do usuário, mas mantenha juntas as peças que conversam muito entre si.
 
 ### 6. Da prática (≈ 1 min)
 
@@ -79,7 +80,16 @@ A saída é **cortar viagens do caminho**. O que é independente sai ao mesmo te
 O segundo caso é a abertura de uma venda de ingressos. Quem mora perto do servidor tem a ida e volta mais curta e chega primeiro à fila. É a física escolhendo quem compra. Por isso, filas virtuais costumam sortear a posição de quem chegou antes da abertura.
 E, nos dois casos, meça do lado de quem usa: o servidor não enxerga a espera do caminho.
 
-### 7. Fechamento (≈ 20 s)
+### 7. Com a IA (≈ 30 s)
+
+**TELA:** um cartão "peça à IA": "monte o orçamento de latência desta página, passo a passo". Ao lado, um cartão "confira" com três itens que se acendem um de cada vez: "esqueceu os apertos de mão da conexão nova ✗", "somou chamadas que saem ao mesmo tempo ✗ (vale a mais lenta)" e "consulta dentro de um laço, uma por item ✗".
+
+**NARRAÇÃO:**
+Com a IA, peça o orçamento de latência da página, passo a passo, e confira a conta.
+É comum ela esquecer os apertos de mão de uma conexão nova, ou somar chamadas que saem ao mesmo tempo, quando o que vale é a mais lenta.
+E, no código, procure a consulta ao banco dentro de um laço, uma por item da lista. Funciona com dez itens no seu computador e vira centenas de idas e voltas com dados reais. Isso tem aula própria, a três ponto cinco.
+
+### 8. Fechamento (≈ 20 s)
 
 **TELA:** a frase-resumo aparece sozinha. Depois, as peças do módulo se alinham: Processador, Memória, Disco, Cliente, Rede, DNS, Servidor (API), Banco de dados.
 
@@ -93,15 +103,15 @@ Com isso, você já sabe o que acontece por baixo de um clique. No próximo mód
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Contratar uma internet com o dobro da banda reduz a latência até um servidor do outro lado do mundo? Por quê?
-2. Por que a primeira requisição a um servidor distante, numa conexão segura nova, é lenta mesmo antes de o servidor fazer qualquer trabalho?
-3. Uma página faz 30 consultas ao banco, uma depois da outra, cada uma com 2 ms de rede. Quanto tempo de espera isso soma, e como reduzir?
+1. Contratar uma internet com o dobro da banda reduz a latência até um servidor do outro lado do mundo? E reduz o tempo de baixar um arquivo de 2 GB? Por quê?
+2. Para ficar mais rápida no Brasil, uma empresa move só os servidores da API de Virgínia para São Paulo; o banco continua em Virgínia. Cada página faz 20 consultas em sequência. A página ficou mais rápida ou mais lenta? Faça a conta com uma ida e volta de 120 ms entre os dois.
+3. Ao fechar um pedido, o servidor chama, uma depois da outra, o estoque (300 ms), o frete (400 ms) e o e-mail de confirmação (500 ms). Qual é a espera hoje, e quanto ela pode cair? Diga o que você mudaria. (valores de exemplo)
 
 <details><summary>Respostas</summary>
 
-1. Não. Banda é quanto passa por segundo; latência é quanto demora para chegar, e ela depende da distância e do caminho.
-2. Porque são várias idas e voltas antes da resposta (aperto de mão do TCP, do TLS e o pedido), e cada uma paga a distância inteira.
-3. 30 × 2 ms = 60 ms só de espera. Reduz trazendo tudo numa consulta só (ou em poucas), em vez de uma por item.
+1. A latência, não: ela depende da distância e do caminho, e banda é só quanto passa por segundo. O arquivo grande, sim: ali o que pesa é o volume, e a banda maior encurta a transferência.
+2. Mais lenta. Antes, as 20 consultas eram quase locais (servidor e banco juntos) e só a ida e volta do usuário atravessava o oceano. Agora são 20 × 120 ms = 2,4 s de espera entre servidor e banco. Mantenha juntas as peças que conversam muito.
+3. Hoje: 300 + 400 + 500 = 1,2 s. Estoque e frete são independentes e podem sair ao mesmo tempo (vale o mais lento, 400 ms); o e-mail não precisa acontecer antes da resposta e vai para depois. A espera cai para perto de 0,4 s.
 </details>
 
 ---
@@ -140,4 +150,5 @@ Peça à IA que você usa (no curso, o Claude Code serve de exemplo) para confer
 | CDN | rede de servidores que guarda cópias do conteúdo perto de quem consome (módulo 6) |
 | Medir do lado do cliente | medir o tempo que a pessoa realmente esperou, não só o que o servidor registrou |
 | Cadeia síncrona | chamadas feitas uma depois da outra; as esperas se somam |
+| Consulta dentro de um laço (N+1) | uma consulta para a lista e mais uma para cada item; cada uma paga uma ida e volta (aula 3.5) |
 | Fila virtual | sala de espera que admite as pessoas aos poucos numa venda concorrida |

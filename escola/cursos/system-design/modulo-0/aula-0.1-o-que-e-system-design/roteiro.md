@@ -5,15 +5,16 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 0 · Como pensar em sistemas |
-| Duração-alvo | ~5,5 min de narração (≈ 790 palavras a ~140 palavras/min) |
+| Duração-alvo | ~5,7 min de narração (≈ 1.005 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe o que é system design, o que não é, e quais são as 3 perguntas que um arquiteto faz sobre qualquer sistema. |
 | Pré-requisito | nenhum |
-| Fontes (internas, não narradas) | DDIA cap. 1 (pp. 1–4, 20) · vídeo S2 (K1, K4, K8) · S3 L05 (encerramento do arquiteto de soluções) |
+| Fontes (internas, não narradas) | DDIA cap. 1 (pp. 1–4, 20) · vídeo S2 (K1, K4, K8) · S3 L05 (encerramento do arquiteto de soluções) · S3 insight I2-38 · E1, vídeo `E1:V36` [01:34–12:54] (por que a disciplina existe) · relatório da conferência de engenharia de software da OTAN (Garmisch, 1968) |
 | Aplicação de referência | iFood (app de delivery), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): entra a seção 3 "De onde vem essa disciplina" (a crise do software, 4 marcos, que estava pendente para a re-produção); "mostrar pode atrasar, cobrar não" no custo do cache; ordem das seções alinhada à METODOLOGIA §3 (as três perguntas antes do Da prática, que agora fecha apontando para elas); nova seção 9 "Com a IA"; a TELA do Da prática troca "logos genéricos" por tiles sem logo (linha de design, lista "evitar"); teste reescrito em cenários; exercício ganha o passo 5 com a IA; glossário ganha "crise do software"; duração recontada a ~175 palavras/min (a ficha usava 140). **A narração mudou: a v3 produzida ficou fora do roteiro e precisa de nova produção com TTS** |
 | Produção (vídeo) | **v3 (2026-12-04), kit do curso, linha v1.2:** 4:20, 180,7 ppm (voz 1,10×, pausas aparadas), −16,0 LUFS / −1,8 dBTP, 0 violações de legenda em 79 (legendas sincronizadas por palavra), 0 quadros com legenda sobre o desenho (eram 3.034 na v2). Aguardando o dono. Histórico: v2 5:59 (pausas inseridas, abandonada). Arquivos fora do git: `_private-studies/system-design/producao/aula-0.1/`. |
-| Pendente para a próxima re-produção | passo 6 (adaptação ao Renato), 2026-12-04: a história curta da crise do software, com uma linha do tempo de 4 marcos escritos à mão (Renato Augusto, YouTube `oDXDYjksMds` [01:34–12:54]), entra só quando a aula for re-produzida. Não foi aplicada agora porque a aula já está produzida e nenhuma flag de precisão exige mudar a narração (a aula não cita SOLID; se um dia citar: princípios reunidos por Robert Martin, sigla de Michael Feathers). Roteiro sem mudança; nada a re-produzir por enquanto |
+| Pendente para a próxima re-produção | aplicado em 2026-12-05: a crise do software (E1, vídeo `E1:V36` [01:34–12:54]; conferência de engenharia de software da OTAN, 1968) entrou na seção 3. A aula continua sem citar SOLID (se um dia citar: princípios reunidos por Robert Martin, sigla de Michael Feathers). **Re-produzir a aula inteira (nova narração)** |
 
 ---
 
@@ -22,7 +23,7 @@
 
 > Formato: **NARRAÇÃO** é o texto que vai para a voz. **TELA** é o que a animação mostra.
 
-### 1. Abertura (≈ 40 s)
+### 1. Abertura (≈ 25 s)
 
 **TELA:** um celular. Um dedo toca em "Fazer pedido" num app de delivery. A tela congela no toque.
 
@@ -31,7 +32,7 @@ Você abre um app de delivery, escolhe uma pizza e toca em "fazer pedido". Um se
 Agora a pergunta desta aula: o que aconteceu nesse um segundo?
 Quem programa há pouco tempo costuma responder "o app chamou a API e salvou no banco". Não está errado. Mas é só a ponta do iceberg. E é exatamente debaixo da água que mora o system design.
 
-### 2. O que system design NÃO é (≈ 50 s)
+### 2. O que system design NÃO é (≈ 30 s)
 
 **TELA:** três cartões riscados, um de cada vez: "Telas bonitas", "Escolher framework", "Desenhar caixinhas".
 
@@ -41,7 +42,16 @@ Primeira: system design não é design de interface. Cores, botões e telas são
 Segunda: não é escolher framework. Trocar uma linguagem por outra quase nunca resolve um problema de arquitetura.
 Terceira, e essa é a mais comum: não é sair desenhando caixinha de servidor, banco e balanceador de carga. Desenhar vem depois. Primeiro vêm as perguntas. A gente volta nisso daqui a pouco.
 
-### 3. O conceito (≈ 2 min)
+### 3. De onde vem essa disciplina (≈ 35 s)
+
+**TELA:** uma linha do tempo horizontal no papel claro, com 4 marcos escritos à mão, sem fotos, que entram um por vez: "anos 1960 · os programas crescem mais rápido que as equipes" → "1968 · a 'crise do software' ganha nome" → "anos 1970–1990 · módulos, programação estruturada, objetos" → "anos 2000 · milhões de pessoas no mesmo sistema". O último marco fica aceso, e dele sai uma seta para as palavras "dados · escala · falha".
+
+**NARRAÇÃO:**
+Essa preocupação não é nova. Nos anos sessenta, os computadores ficaram mais potentes, e os programas cresceram mais rápido do que as equipes conseguiam controlar: projetos atrasados, caros e cheios de defeitos.
+Em mil novecentos e sessenta e oito, uma conferência deu nome ao problema, a **crise do software**, e popularizou a expressão engenharia de software. Vieram os módulos, a programação estruturada, a orientação a objetos: jeitos de dividir a complexidade.
+Com a internet, chegou o problema de hoje: milhões de pessoas usando o mesmo sistema ao mesmo tempo, com dados que não podem se perder. É dele que o system design trata.
+
+### 4. O conceito (≈ 1 min 5 s)
 
 **TELA:** uma caixa de ferramentas se abre. Saem cinco peças, cada uma com um ícone e o nome: Banco de dados · Cache · Busca · Fila · Processamento em lote.
 
@@ -61,7 +71,7 @@ E aqui está a virada de chave: no momento em que você junta essas peças atrá
 Isso faz de você mais do que alguém que programa telas e endpoints. Você passa a ser quem projeta um sistema de dados.
 **System design é isso: decidir quais peças usar, como ligá-las, e o que o sistema garante para quem usa.**
 
-### 4. Exemplo real (≈ 1 min 30 s)
+### 5. Exemplo real (≈ 40 s)
 
 **TELA:** volta o toque em "Fazer pedido". Agora a câmera "mergulha" e mostra as peças acendendo em sequência.
 
@@ -74,27 +84,18 @@ Logo depois, uma mensagem entrou numa **fila**: avisar o restaurante, mandar a n
 E de madrugada, um **processamento em lote** junta todos os pedidos do dia para gerar o relatório de vendas do restaurante.
 Cinco peças, um toque. É assim que um sistema de verdade se parece por baixo.
 
-### 5. O que você abre mão (≈ 1 min)
+### 6. O que você abre mão (≈ 50 s)
 
-**TELA:** o preço da pizza muda no banco: R$ 50 → R$ 55. No cache, continua R$ 50. Um alerta vermelho pisca entre os dois.
+**TELA:** o preço da pizza muda no banco: R$ 50 → R$ 55. No cache, continua R$ 50. Um halo de alerta pisca entre os dois. Depois, duas setas saem do pedido: "mostrar o cardápio" aponta para o Cache, com a etiqueta "pode atrasar"; "cobrar" aponta para o Banco de dados, com a etiqueta "lê a fonte da verdade".
 
 **NARRAÇÃO:**
 Agora o lado que ninguém conta: cada peça nova tem um preço.
 O restaurante mudou o preço da pizza de cinquenta para cinquenta e cinco reais. O banco já sabe. Mas o cache ainda mostra cinquenta.
 Quem garante que os dois vão concordar? Nenhuma ferramenta faz isso por você. Essa garantia agora é sua.
 Essa é a primeira lição de arquitetura: **toda peça que você adiciona resolve um problema e cria uma responsabilidade.** Ganhar velocidade com um cache custa o trabalho de manter o cache certo. Não existe peça de graça.
+Na prática, a saída comum é separar mostrar de cobrar. O cardápio pode vir do cache, com alguns segundos de atraso. Na hora de fechar o pedido, o preço é lido do banco, e se mudou, o cliente vê o preço novo antes de confirmar. Mostrar pode atrasar. Cobrar, não.
 
-### 5b. Da prática (≈ 30 s)
-
-**TELA:** logos genéricos de "big tech" com diagramas enormes atrás; um aviso aparece por cima: "o problema deles ≠ o seu".
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: não copie a arquitetura das grandes empresas.
-O desenho delas parece complicado porque resolve problemas que talvez você nunca tenha: milhões de acessos por segundo, times espalhados pelo mundo.
-Começar com as peças delas sem ter os problemas delas é pagar o preço sem levar o benefício.
-Comece pelas perguntas, que vêm a seguir.
-
-### 6. As três perguntas (≈ 1 min)
+### 7. As três perguntas (≈ 40 s)
 
 **TELA:** três ícones grandes aparecem um a um: um raio (falha), uma seta subindo (cresce), um calendário virando páginas (muda).
 
@@ -106,7 +107,25 @@ Por três perguntas, que você vai carregar pelo curso inteiro.
 **O que acontece quando ele muda?** Daqui a dois anos, outras pessoas vão mexer nele. Vai ser fácil ou vai ser um pesadelo? Isso se chama **manutenibilidade**.
 Cada uma dessas palavras vai ganhar aulas próprias. Por enquanto, guarde as perguntas.
 
-### 7. Fechamento (≈ 20 s)
+### 8. Da prática (≈ 20 s)
+
+**TELA:** tiles genéricos de "empresa grande", sem logo, com diagramas enormes atrás; um aviso aparece por cima: "o problema deles ≠ o seu".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: não copie a arquitetura das grandes empresas.
+O desenho delas parece complicado porque resolve problemas que talvez você nunca tenha: milhões de acessos por segundo, times espalhados pelo mundo.
+Começar com as peças delas sem ter os problemas delas é pagar o preço sem levar o benefício.
+Comece pelas três perguntas, aplicadas ao seu problema, não ao delas.
+
+### 9. Com a IA (≈ 25 s)
+
+**TELA:** o tile neutro "IA" devolve um diagrama com as cinco peças acesas de uma vez. Uma a uma, cada peça ganha duas etiquetas em tinta: "resolve o quê?" e "cria que responsabilidade?". O Cache fica com a segunda etiqueta em branco e ganha o halo de alerta.
+
+**NARRAÇÃO:**
+Peça à IA para mapear um app que você usa nas cinco peças e responder às três perguntas.
+Repare em dois erros comuns. Ela desenha as caixinhas antes das perguntas: devolve todas as peças, sem dizer que problema cada uma resolve. E ela põe o cache sem dizer como ele fica certo quando o banco muda. Para cada peça, pergunte: resolve o quê, e cria que responsabilidade?
+
+### 10. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha na tela.
 
@@ -120,15 +139,15 @@ Na próxima aula, a gente olha para qualquer aplicação de um jeito novo: como 
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. "Aquele app tem um system design bonito" está se referindo às telas e cores do app. **Certo ou errado?**
-2. Cite as 3 perguntas que um arquiteto faz sobre qualquer sistema.
-3. Você colocou um cache na frente do banco de dados. Que nova responsabilidade passou a ser sua?
+1. Um colega diz: "o system design do nosso app é ótimo, a gente usa o framework mais moderno e as telas ficaram lindas". O que ele está confundindo?
+2. No app de delivery, o serviço que manda as notificações cai por dez minutos. Qual das três perguntas isso testa, e o que um bom desenho garante ao cliente nesse tempo?
+3. O cardápio mostra a pizza a R$ 50 (vindo do cache), mas o banco já tem R$ 55. O cliente toca em "fazer pedido". De onde o preço cobrado deve ser lido, e o que o cliente vê?
 
 <details><summary>Respostas</summary>
 
-1. Errado. Isso é design de interface. System design é como as peças por trás das telas se organizam.
-2. O que acontece quando ele **falha**? Quando ele **cresce**? Quando ele **muda**?
-3. Garantir que o cache não mostre dado velho depois que o banco mudou: manter os dois em sincronia.
+1. Telas são design de interface, e framework é ferramenta. System design é escolher as peças por trás das telas, ligá-las e saber o que acontece quando o sistema falha, cresce e muda.
+2. "O que acontece quando ele **falha**?" (confiabilidade). O pedido continua sendo aceito e gravado no banco; a notificação espera na fila e chega quando o serviço voltar.
+3. Do banco de dados, a fonte da verdade. Como o preço mudou, o cliente vê R$ 55 antes de confirmar. Mostrar pode atrasar; cobrar, não.
 </details>
 
 ---
@@ -141,6 +160,7 @@ Escolha um app que você usa todo dia (banco, rede social, transporte, delivery�
 2. Cite **1 coisa** que ele provavelmente guarda em cache (dica: o que aparece instantaneamente quando você abre).
 3. Cite **1 coisa** que ele faz "depois", por fila (dica: o que chega para você alguns segundos mais tarde).
 4. Responda numa frase cada uma das 3 perguntas para esse app: o que acontece se ele **falhar**, **crescer 10×** e **mudar**?
+5. **Com a IA:** peça ao Claude Code, ou à IA que você usa, o mesmo mapa das cinco peças para esse app. Compare com o seu: para cada peça que ela sugeriu e você não, ela disse que problema a peça resolve? Se não disse, pergunte.
 
 Não existe resposta exata: o objetivo é treinar o olhar.
 
@@ -160,3 +180,4 @@ Não existe resposta exata: o objetivo é treinar o olhar.
 | Confiabilidade | continuar funcionando certo mesmo quando algo dá errado |
 | Escalabilidade | ter como lidar com o crescimento |
 | Manutenibilidade | continuar fácil de entender e mudar com o passar do tempo |
+| Crise do software | nome dado, no fim dos anos 1960, a projetos de software que atrasavam, estouravam o custo e saíam cheios de defeitos |

@@ -11,5 +11,5 @@
 | Algum termo apareceu sem explicação? | |
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
-| Resposta do exercício (tabela utilização/saturação/erros + gargalo marcado + próximo gargalo previsto) | |
+| Resposta do exercício (tabela utilização/saturação/erros com CPU por núcleo e conexões × grupo + gargalo marcado + próximo gargalo previsto) | |
 | Uma frase: o que você leva desta aula? | |

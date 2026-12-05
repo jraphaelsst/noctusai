@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 4 · Segurança básica (todo sistema precisa) |
-| Duração-alvo | ~4,4 min de narração (≈ 764 palavras a ~175 palavras/min), mais as pausas de interação |
-| Objetivo | Ao final, o aluno separa "quem é você" (autenticação) de "o que você pode fazer" (autorização), sabe que a autorização é decidida no servidor a cada pedido (conferir que o recurso é daquele usuário, com a identidade tirada do token verificado e nunca do corpo do pedido) e reconhece o erro de checar só o login. |
+| Duração-alvo | ~5,6 min de narração (≈ 982 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno separa "quem é você" (autenticação) de "o que você pode fazer" (autorização), sabe que a autorização é decidida no servidor a cada pedido (conferir que o recurso é daquele usuário, com a identidade tirada do token verificado e nunca do corpo do pedido) e reconhece o erro de checar só o login. Sabe que link público usa código aleatório e longo (identificador enumerável não é chave) e testa a autorização com códigos exatos. |
 | Pré-requisito | Módulo 1 (cliente e servidor, HTTP) e Módulo 2 (API como contrato) |
-| Fontes (internas, não narradas) | S3 L03 51:30–52:00 (G2) · S3 insight I1-36 · RFC 9110 §15.5.2 e §15.5.4 (401 e 403) · OWASP API Security Top 10 2023, API1 (BOLA) · central de ajuda do Google Drive (papéis de compartilhamento: leitor, comentarista, editor) · RFC 7519 (JWT: assinado; o conteúdo é legível) · Renato Augusto, YouTube `zKkMquLXioI` [19:02–20:01] (segurança ofensiva como especialização; aqui virou a abertura "segurança de quem constrói") · Renato Augusto, YouTube `qMPfjCH3qQU` [10:30–11:30] (o id do usuário vem do token, não do corpo do pedido; a conferência de dono é nossa). Versão precisa ensinada: o JWT é assinado, não cifrado, e a identidade do token não basta sem a conferência de dono |
+| Fontes (internas, não narradas) | S3 L03 51:30–52:00 (G2) · S3 insight I1-36 · RFC 9110 §15.5.2 e §15.5.4 (401 e 403) · OWASP API Security Top 10 2023, API1 (BOLA) · central de ajuda do Google Drive (papéis de compartilhamento: leitor, comentarista, editor) · RFC 7519 (JWT: assinado; o conteúdo é legível) · E1, vídeo `E1:V23` [19:02–20:01] (segurança ofensiva como especialização; aqui virou a abertura "segurança de quem constrói") · E1, vídeo `E1:V15` [10:30–11:30] (o id do usuário vem do token, não do corpo do pedido; a conferência de dono é nossa). Versão precisa ensinada: o JWT é assinado, não cifrado, e a identidade do token não basta sem a conferência de dono · OWASP API Security Top 10 2023 (API1 BOLA: preferir identificadores aleatórios sem substituir a checagem; 404 para recurso alheio) · E1, caixa de ferramentas (privada): identificador público não enumerável; ofuscação não é proteção (URL [32:31–36:32]) |
 | Aplicação de referência | Google Drive: o login vs "quem pode ver este arquivo", real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): abertura "segurança de quem constrói"; Da prática com o dono vindo do token verificado + conferência de dono (BOLA); JWT assinado, não cifrado |
+| Mudanças | v1 (2026-12-04): abertura "segurança de quem constrói"; Da prática com o dono vindo do token verificado + conferência de dono (BOLA); JWT assinado, não cifrado · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): precisão: a prova acontece no login, mas a credencial é conferida a cada pedido; link público como chave (identificador enumerável × código aleatório longo; embaralhar não protege); 404 no lugar de 403 para não confirmar existência; bloco novo "Com a IA" (dono vindo do cliente, busca sem o dono, teste "401 ou 404" como falso verde; testes no mesmo endereço com o do dono provando que a rota existe); teste e exercício ajustados · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -22,7 +22,7 @@
 
 > Formato: **NARRAÇÃO** é o texto que vai para a voz. **TELA** é o que a animação mostra.
 
-### 1. Abertura (≈ 40 s)
+### 1. Abertura (≈ 45 s)
 
 **TELA:** duas colunas. À esquerda, "segurança ofensiva": uma lupa sobre um sistema que não é seu, com o rótulo "especialização". À direita, "segurança de quem constrói": as peças **Cliente**, **Servidor (API)** e **Banco de dados**, com quatro cadeados pequenos que acendem um por vez: "quem é", "o caminho", "a senha", "de onde vem". Depois, a cena muda: uma tela genérica de lista de arquivos, com o rótulo "logado como Ana". Ana clica num arquivo de outra pessoa. Aparece um cartão: "Você precisa de acesso".
 
@@ -33,7 +33,7 @@ Aí você abre o link de um arquivo de outra pessoa, e aparece: "você precisa d
 Se o sistema já sabe quem você é, por que ele não te deixa entrar?
 Porque saber quem você é e decidir o que você pode fazer são duas perguntas diferentes.
 
-### 2. O conceito: duas perguntas, duas respostas (≈ 55 s)
+### 2. O conceito: duas perguntas, duas respostas (≈ 1 min)
 
 **TELA:** duas portas em sequência entre a peça **Cliente** e a peça **Servidor (API)**. Na primeira porta, o rótulo "Quem é você?" e o termo **Autenticação**. Na segunda, "O que você pode fazer?" e o termo **Autorização**. Um pedido (o ponto amarelo) passa pela primeira porta e é parado na segunda.
 
@@ -41,13 +41,13 @@ Porque saber quem você é e decidir o que você pode fazer são duas perguntas 
 A primeira pergunta é: **quem é você?** Responder a ela se chama **autenticação**.
 Você prova que é você com algo que sabe, como uma senha; algo que tem, como o celular que recebe um código; ou algo que você é, como a digital. Usar dois desses juntos é a **autenticação em dois fatores**.
 A segunda pergunta é: **o que essa pessoa pode fazer, neste recurso, agora?** Responder a ela se chama **autorização**.
-A autenticação acontece uma vez, no login. A autorização acontece **a cada pedido**: abrir este arquivo, editar aquele, apagar outro.
-O próprio protocolo da web tem um código para cada falha. **Quatrocentos e um** quer dizer: eu não sei quem você é, faça login. **Quatrocentos e três** quer dizer: eu sei quem você é, e você não pode.
+A prova de quem você é acontece no login. Depois, cada pedido leva uma credencial, que o servidor confere de novo. E a autorização acontece **a cada pedido**: abrir este arquivo, editar aquele, apagar outro.
+Você viu na aula dois ponto dois que o protocolo da web tem um código para cada falha. **Quatrocentos e um** quer dizer: eu não sei quem você é, faça login. **Quatrocentos e três** quer dizer: eu sei quem você é, e você não pode.
 Um detalhe que confunde todo mundo: o nome oficial do quatrocentos e um, em inglês, quer dizer "não autorizado", mas ele fala de autenticação. É um nome histórico; o significado é o que vale.
 
-### 3. Exemplo real: o compartilhamento do Drive (≈ 40 s)
+### 3. Exemplo real: o compartilhamento do Drive (≈ 1 min)
 
-**TELA:** um arquivo no centro, com uma lista ao lado: "Ana · proprietária", "Bruno · editor", "Carla · leitor". Bruno e Carla tentam a mesma ação, "editar". Bruno passa com ✓; Carla recebe "403" (valores de exemplo). Depois aparece uma quarta linha: "qualquer pessoa com o link · leitor", e um visitante sem login abre o arquivo.
+**TELA:** um arquivo no centro, com uma lista ao lado: "Ana · proprietária", "Bruno · editor", "Carla · leitor". Bruno e Carla tentam a mesma ação, "editar". Bruno passa com ✓; Carla recebe "403" (valores de exemplo). Depois aparece uma quarta linha: "qualquer pessoa com o link · leitor", e um visitante sem login abre o arquivo. Por fim, dois links lado a lado: ".../arquivos/1001", em que o número muda para 1002, 1003 e cada um abre um arquivo (✗, na cor de alerta, "dá para adivinhar"); e ".../arquivos/k7Qm2xV9…" com o rótulo "aleatório, longo" (✓). Embaixo, uma faixa: "o link difícil de adivinhar não substitui a conferência de dono".
 
 **NARRAÇÃO:**
 No Drive, o login responde à primeira pergunta. Cada arquivo responde à segunda.
@@ -55,6 +55,7 @@ Todo arquivo tem uma lista de acesso: quem é dono, quem é editor, quem pode co
 Bruno e Carla estão logados, os dois. Os dois pedem para editar o mesmo documento. Bruno consegue, porque é editor. Carla não, porque é leitora. A autenticação foi igual para os dois. A autorização foi diferente.
 E repare no outro extremo: "qualquer pessoa com o link pode ler". Aqui o dono decidiu autorizar a leitura **sem exigir autenticação**.
 Isso mostra que as duas coisas são independentes. Você pode estar autenticado e não autorizado. E pode estar autorizado sem estar autenticado, quando o dono escolheu abrir o recurso.
+Nesse caso, o próprio link vira a chave. Então ele não pode ser adivinhado. Se o endereço fosse "arquivo mil e um", bastaria trocar para mil e dois para abrir o arquivo de outra pessoa. Link público usa um código aleatório e longo, impossível de chutar. E embaralhar o número sequencial não é proteção: quem descobre a regra desembaralha todos.
 
 ### 4. Onde a autorização mora (≈ 25 s)
 
@@ -73,17 +74,28 @@ Por isso o servidor confere, em todo pedido: quem está pedindo, qual recurso, q
 O custo: checar permissão a cada pedido é trabalho a mais. Às vezes é uma consulta a mais no banco de dados, às vezes uma regra a mais para manter.
 E quanto mais fina a regra, por arquivo, por pasta, por pessoa, mais difícil fica de testar e de explicar. Esse custo se paga; o contrário é vazar o dado de alguém.
 
-### 6. Da prática (≈ 50 s)
+### 6. Da prática (≈ 1 min 15 s)
 
 **TELA:** um cartão de pedido "POST /arquivos" com o corpo `{ "pasta": 7, "nome": "contrato.pdf", "dono": 99 }` (valores de exemplo). O campo "dono" ganha um ✗ na cor de alerta e sai do corpo; ele reaparece dentro de um cartão com selo, o token, com o rótulo "assinado pelo servidor". Depois, uma segunda checagem acende no Servidor (API): "a pasta 7 é de quem pede?". Por fim, o endereço "/pedidos/1001" muda para "/pedidos/1002" e a tela mostra o pedido de outra pessoa, com o aviso "dado de outro cliente".
 
 **NARRAÇÃO:**
 Um caso que aparece muito quando se desenha um serviço de arquivos. A rota que cria um arquivo recebe a pasta, o nome e o tamanho. E o dono? **Nunca no corpo do pedido.** O corpo quem escreve é o cliente, e o cliente pode mentir. O id de quem pede vem do token que o servidor verificou.
 Só que isso resolve metade. O token diz **quem** pede. Ele não diz se aquela pasta é dessa pessoa. E um cuidado: o token comum, o JWT, é **assinado, não cifrado**. A assinatura impede que alguém o altere, mas qualquer um lê o que está dentro.
-A outra metade é a conferência de dono. Sem ela, o sistema confere o login, devolve o pedido mil e um, você troca o número para mil e dois, e ele devolve o pedido de outra pessoa.
+A outra metade é a conferência de dono, que a aula dois ponto dois já anunciou. Sem ela, o sistema confere o login, devolve o pedido mil e um, você troca o número para mil e dois, e ele devolve o pedido de outra pessoa.
 Esse erro tem nome: **autorização quebrada no nível do objeto**. É o primeiro da lista de riscos de APIs da OWASP, uma organização aberta de segurança. A pergunta que o evita: **este recurso pertence a quem está pedindo?**
+E quando a resposta é não, muita API responde quatrocentos e quatro, "não encontrado", em vez de quatrocentos e três. Para quem não tem acesso, o recurso não existe. Assim, quem testa números não descobre nem quais pedidos existem.
 
-### 7. Fechamento (≈ 15 s)
+### 7. Com a IA (≈ 30 s)
+
+**TELA:** um cartão "peça à IA" com o pedido "escreva a rota que devolve um pedido pelo número, e o teste dela". Ao lado, um cartão "confira" com três itens que ganham ✗ um de cada vez: "`dono` lido do corpo ou do endereço", "busca só pelo número do pedido, sem o dono" e um teste com `assert status in (401, 404)`. No fim, aparecem os testes certos, no mesmo endereço: "sem login → 401", "A pede o seu pedido → 200" e "B pede o pedido de A → 404", cada um com ✓.
+
+**NARRAÇÃO:**
+A IA escreve rotas rápido, e costuma errar nos mesmos pontos. Confira três.
+De onde vem o usuário: do token verificado, ou de um campo que o cliente manda?
+A busca: ela filtra pelo número e pelo dono, ou só pelo número?
+E os testes, no mesmo endereço: sem login, exatamente quatrocentos e um; o dono recebe o pedido; outra pessoa recebe o código exato que a sua API escolheu. Um teste que aceita "quatrocentos e um ou quatrocentos e quatro" passa até quando a rota nem existe.
+
+### 8. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -98,13 +110,13 @@ Na próxima aula: o que protege os dados no caminho entre o seu celular e o serv
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
 1. Carla está logada no Drive, mas não consegue editar um documento. O problema é de autenticação ou de autorização? Qual código HTTP combina com isso?
-2. Um app esconde o botão "Excluir" para quem não é administrador. Isso basta para proteger a exclusão? Por quê?
+2. Um app de fotos gera links públicos como `/fotos/1001`, `/fotos/1002`. O time propõe trocar por um código "embaralhado" do mesmo número. Isso resolve? O que você faria?
 3. Uma rota recebe `{ "dono": 99 }` no corpo do pedido para criar um arquivo. O que está errado? E, com o id tirado do token, o que ainda falta checar?
 
 <details><summary>Respostas</summary>
 
 1. De autorização: o sistema sabe quem ela é, mas ela não tem permissão para editar. O código é 403.
-2. Não. O pedido pode ir direto para a API sem passar pela tela; a regra precisa estar no servidor.
+2. Não. O link público é a própria chave; se dá para adivinhar ou desembaralhar, qualquer um percorre todas as fotos. Use um código aleatório e longo, gerado para cada link, e só para o que o dono decidiu abrir. Nas rotas que exigem login, o servidor continua conferindo o dono em todo pedido; o código difícil de adivinhar não substitui essa checagem.
 3. O dono não pode vir do corpo, que o cliente escreve como quiser; vem do token verificado pelo servidor. E ainda falta conferir que a pasta (o recurso) pertence a quem pede, ou que essa pessoa tem permissão sobre ela.
 </details>
 
@@ -118,7 +130,7 @@ Escolha um app que você usa e que tem conteúdo compartilhado (Drive, um grupo 
 2. Liste **3 ações** do app e, para cada uma, **quem pode fazê-la** (ex.: "apagar uma mensagem do grupo: quem enviou e os administradores").
 3. Escolha uma dessas ações e escreva a pergunta que o servidor precisa responder antes de executá-la, no formato: "este ______ pertence a ______, e essa pessoa pode ______?".
 
-Bônus, com a sua IA: peça ao Claude Code, ou à IA que você usa, para gerar uma rota de API que devolve um pedido pelo número. Depois revise o código você mesmo: ele confere se o pedido pertence a quem está logado? Se não conferir, explique para a IA o que falta e por quê.
+Bônus, com a sua IA: peça ao Claude Code, ou à IA que você usa, para gerar uma rota de API que devolve um pedido pelo número. Depois revise o código você mesmo: ele confere se o pedido pertence a quem está logado? Se não conferir, explique para a IA o que falta e por quê. Por fim, peça três testes no mesmo endereço: sem login (exatamente 401), o dono abrindo o próprio pedido (200) e um segundo usuário tentando abrir o pedido do primeiro (o código exato que a sua API escolheu, 404 ou 403, nunca "um ou outro"). O teste do dono prova que a rota existe.
 
 ## Frase-resumo
 
@@ -138,3 +150,5 @@ Bônus, com a sua IA: peça ao Claude Code, ou à IA que você usa, para gerar u
 | JWT | token assinado pelo servidor: ninguém o altera sem ser percebido, mas qualquer um lê o conteúdo (não é cifrado) |
 | Autorização quebrada no nível do objeto (BOLA) | a API confere o login, mas não confere se o recurso pedido é de quem pede |
 | OWASP | organização aberta que publica guias e listas de riscos de segurança de software |
+| Identificador enumerável | identificador que dá para adivinhar contando (1001, 1002…); nunca serve sozinho como chave de acesso |
+| 404 no lugar de 403 | responder "não encontrado" a quem não tem acesso, para não confirmar que o recurso existe |

@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 13 · Dados derivados: lote, fluxo e eventos |
-| Duração-alvo | ~3,6 min de narração (≈ 633 palavras a ~175 palavras/min), mais as pausas de interação |
-| Objetivo | Ao final, o aluno sabe quando processar na hora em que acontece: entrada sem fim, cada evento tratado ao chegar, janelas de tempo (fixa, deslizante, de sessão) para contar e somar, a diferença entre a hora do evento e a hora da chegada, e o custo de operar estado que precisa sobreviver a quedas. |
+| Duração-alvo | ~4,8 min de narração (≈ 833 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno sabe quando processar na hora em que acontece: entrada sem fim, cada evento tratado ao chegar, janelas de tempo (fixa, deslizante, de sessão) para contar e somar, a diferença entre a hora do evento e a hora da chegada, a marca d'água com a tolerância escolhida pelo atraso medido (e a regra escrita para o evento atrasado), o custo de operar estado que precisa sobreviver a quedas e o atraso do consumidor como sinal de saúde. |
 | Pré-requisito | Aulas 13.2 (log de eventos) e 13.3 (lote) |
-| Fontes (internas, não narradas) | **Aula parcial no material do Renato:** ele mostra só o consumo de um log em tempo real, sem janelas nem agregação, em `GwK9hxNS7l4` [37:00–38:00] (um grupo de consumidores filtra gols, cartões e substituições e mantém o estado atual da partida num cache). Núcleo: DDIA cap. 11 (fluxos; hora do evento × hora do processamento; janelas fixas, deslizantes e de sessão; junção de fluxo com tabela; tolerância a falha com checkpoints; idempotência) · Akidau et al., *The Dataflow Model* (VLDB, 2015) (janelas, marcas d'água, eventos atrasados) · documentação do Apache Flink e do Kafka Streams (estado, checkpoints, a semântica "exatamente uma vez" dentro da ferramenta) |
+| Fontes (internas, não narradas) | **Aula parcial no material do especialista:** ele mostra só o consumo de um log em tempo real, sem janelas nem agregação, em `E1:V12` [37:00–38:00] (um grupo de consumidores filtra gols, cartões e substituições e mantém o estado atual da partida num cache). Núcleo: DDIA cap. 11 (fluxos; hora do evento × hora do processamento; janelas fixas, deslizantes e de sessão; junção de fluxo com tabela; tolerância a falha com checkpoints; idempotência) · Akidau et al., *The Dataflow Model* (VLDB, 2015) (janelas, marcas d'água, eventos atrasados) · documentação do Apache Flink e do Kafka Streams (estado, checkpoints, a semântica "exatamente uma vez" dentro da ferramenta; marcas d'água e *allowed lateness*) · documentação do Apache Kafka (monitorar o atraso do consumidor) |
 | Flags de precisão ensinadas | a aprovação de uma compra no cartão é uma chamada síncrona de milissegundos; o fluxo **mantém pronto** o que essa decisão consulta (contagens recentes por cartão), não decide no lugar dela · "exatamente uma vez" de uma ferramenta de fluxo vale para o estado dentro dela e para destinos transacionais (transações do Kafka, *sinks* do Flink com confirmação em duas fases); efeitos externos (e-mail, cobrança) continuam pedindo idempotência |
 | Aplicação de referência | antifraude de cartão de crédito · posição do entregador num app de delivery, reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -40,15 +40,17 @@ No **processamento de fluxo**, a entrada não tem fim. Os eventos chegam o tempo
 Normalmente esses eventos vêm de um log, como o que você viu duas aulas atrás. O processador lê, faz a conta e grava o resultado em algum lugar: um alerta, um contador, um painel.
 Repare na diferença em relação ao lote. No lote, você sabia quando a entrada acabava. No fluxo, não existe "acabou". Então, se a pergunta é "quantas compras este cartão fez?", você precisa completar: **em que intervalo de tempo?**
 
-### 3. Janelas e a hora do evento (≈ 1 min 15 s)
+### 3. Janelas e a hora do evento (≈ 1 min 30 s)
 
-**TELA:** a fileira é cortada em janelas. Primeiro, blocos de 5 minutos lado a lado, rótulo "fixa". Depois, uma moldura de 5 minutos que desliza junto com os eventos, rótulo "deslizante". Depois, eventos agrupados por pausas, rótulo "sessão". Por fim, um evento com a etiqueta "aconteceu 14:03 · chegou 14:09" entra atrasado; ele cai na janela errada com halo de alerta e, em seguida, é movido para a janela certa, a das 14:00–14:05.
+**TELA:** a fileira é cortada em janelas. Primeiro, blocos de 5 minutos lado a lado, rótulo "fixa". Depois, uma moldura de 5 minutos que desliza junto com os eventos, rótulo "deslizante". Depois, eventos agrupados por pausas, rótulo "sessão". Por fim, um evento com a etiqueta "aconteceu 14:03 · chegou 14:09" entra atrasado; ele cai na janela errada com halo de alerta e, em seguida, é movido para a janela certa, a das 14:00–14:05. Depois, uma linha vertical tracejada, "marca d'água", anda atrás dos eventos; quando ela passa das 14:05 mais a tolerância de 2 min, a janela 14:00–14:05 fecha com um cadeado. Um evento que chega depois do cadeado se divide em três setas: "descartar e contar", "corrigir o resultado" e "separar para análise". Ao lado, um histograma pequeno, "atraso medido": 99% abaixo de 2 min (valores de exemplo).
 
 **NARRAÇÃO:**
 Para isso existem as **janelas**. Uma janela fixa corta o tempo em blocos, por exemplo de cinco em cinco minutos. Uma janela deslizante olha sempre para os últimos cinco minutos. Uma janela de sessão agrupa eventos que vêm juntos e fecha depois de uma pausa.
 A regra antifraude vira algo como: "mais de três compras em cinco minutos, em cidades diferentes".
 Só que existe uma armadilha. Um celular passa por um túnel, perde o sinal e manda o evento seis minutos depois. Ele **aconteceu** às catorze e três, mas **chegou** às catorze e nove. Se você conta pela hora da chegada, ele cai na janela errada.
 Processadores sérios contam pela **hora do evento** e decidem quanto tempo esperar pelos atrasados antes de fechar a janela. Esperar mais deixa a conta mais certa; esperar menos deixa a resposta mais rápida.
+Essa espera tem nome: **marca d'água**. É a estimativa do processador de que "eventos mais antigos que tal hora já chegaram". Quando ela passa do fim da janela, a janela fecha.
+E o evento que chega depois disso? Você escolhe, e escreve a escolha: descartar e contar quantos foram, corrigir o resultado já enviado, ou separar para análise. Para escolher a tolerância, não chute: meça o atraso real. Se noventa e nove por cento chegam em menos de dois minutos, dois minutos é um bom começo.
 
 ### 4. Exemplo real: o entregador no mapa (≈ 40 s)
 
@@ -59,14 +61,15 @@ No app de entrega, o celular do entregador manda a posição a cada poucos segun
 É a mesma entrada com duas contas diferentes, as duas feitas enquanto os eventos chegam. Uma guarda só o valor mais recente; a outra precisa de uma janela de tempo.
 E guardar só o último ponto também é uma escolha de custo: a tela não precisa do caminho inteiro de cada entregador, guardado para sempre.
 
-### 5. O que você abre mão (≈ 45 s)
+### 5. O que você abre mão (≈ 1 min)
 
-**TELA:** o worker guarda o cartão "estado". De tempos em tempos, uma cópia do estado é salva com o rótulo "checkpoint". O worker cai (✗); volta, carrega o último checkpoint e relê alguns slots do log. Um mesmo evento passa duas vezes; uma checagem "já contado?" impede a contagem em dobro.
+**TELA:** o worker guarda o cartão "estado". De tempos em tempos, uma cópia do estado é salva com o rótulo "checkpoint". O worker cai (✗); volta, carrega o último checkpoint e relê alguns slots do log. Um mesmo evento passa duas vezes; uma checagem "já contado?" impede a contagem em dobro. Por fim, um mostrador sobre o worker: "atraso do consumidor: 3 s → 4 min" (valores de exemplo), com o halo de alerta.
 
 **NARRAÇÃO:**
 Fluxo é mais difícil de operar que lote. O processador guarda estado, como as compras recentes de cada cartão, e precisa salvar esse estado de tempos em tempos para sobreviver a uma queda. Quando volta, ele relê alguns eventos.
 Algumas ferramentas prometem processar "exatamente uma vez". Leia a letra miúda: isso vale para o estado dentro delas e para destinos que participam da transação, como outro tópico do log. Um e-mail ou uma cobrança disparados para fora continuam precisando de idempotência.
 E corrigir um erro custa mais. No lote, você roda de novo. No fluxo, você só reprocessa se o log ainda guarda os eventos antigos.
+O sinal de saúde de um fluxo é o **atraso do consumidor**: quanto tempo ele está atrás do evento mais novo. Vigie em segundos, não em número de mensagens. Um antifraude quatro minutos atrasado está funcionando, mas responde a perguntas que já passaram.
 
 ### 6. Da prática (≈ 45 s)
 
@@ -77,7 +80,16 @@ No placar ao vivo, o fluxo é simples: um grupo de consumidores lê os lances, f
 Uma ferramenta de fluxo dedicada entra quando você precisa de janelas pela hora do evento, de juntar fluxos ou de guardar muito estado.
 E um detalhe sobre o antifraude: a aprovação da compra é uma chamada síncrona, de milissegundos. O fluxo não decide no lugar dela. Ele mantém pronto, atualizado, o que essa decisão consulta.
 
-### 7. Fechamento (≈ 20 s)
+### 7. Com a IA (≈ 30 s)
+
+**TELA:** um cartão "peça à IA" com o pedido: "escreva um consumidor que conta pedidos por minuto, pela hora do evento, com tolerância de 2 min". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "usa a hora do relógio da máquina, e não a do evento? ✗" e "guarda a contagem só na memória, sem checkpoint? ✗".
+
+**NARRAÇÃO:**
+Com a IA, peça o consumidor com a janela, a hora do evento e a tolerância escritas no pedido. E confira duas coisas.
+Primeiro, de onde vem a hora. É muito comum o código usar a hora do relógio da máquina, que é a hora da chegada, mesmo quando você pediu a do evento.
+Segundo, onde fica o estado. Uma contagem guardada só na memória do processo some na primeira reinicialização.
+
+### 8. Fechamento (≈ 20 s)
 
 **TELA:** a frase-resumo aparece sozinha, com a fileira de slots correndo e uma janela deslizante sobre ela.
 
@@ -91,13 +103,13 @@ Na próxima aula: usar eventos para desacoplar serviços inteiros.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Por que, no processamento de fluxo, toda contagem precisa de uma janela de tempo?
+1. Um painel mostra "pedidos por minuto", e toda noite, quando os celulares sincronizam o que ficou sem sinal, o gráfico das horas anteriores fica errado. O que o processador está fazendo e o que você muda?
 2. Um evento aconteceu às 14:03 e chegou às 14:09. Em qual janela de cinco minutos ele deve entrar, e por quê?
 3. A ferramenta de fluxo promete "exatamente uma vez". O e-mail de alerta de fraude ainda precisa ser idempotente? Por quê?
 
 <details><summary>Respostas</summary>
 
-1. Porque a entrada não tem fim: "quantas compras?" só tem resposta se você disser em que intervalo.
+1. Está contando pela hora da chegada, ou fechando as janelas cedo demais. Conte pela hora do evento, escolha a tolerância medindo o atraso real (marca d'água) e decida, por escrito, o que fazer com quem chega depois: descartar e contar, corrigir o resultado ou separar.
 2. Na janela das 14:00 às 14:05, porque a conta é feita pela hora do evento (quando aconteceu), não pela hora da chegada.
 3. Sim. A promessa vale para o estado dentro da ferramenta; um efeito externo, como o envio de um e-mail, pode se repetir depois de uma queda e precisa de idempotência.
 </details>
@@ -131,3 +143,6 @@ Na próxima aula: usar eventos para desacoplar serviços inteiros.
 | Hora do evento × hora da chegada | quando o fato aconteceu × quando o sistema recebeu a notícia dele |
 | Estado (no fluxo) | o que o processador guarda entre um evento e outro, como contagens recentes |
 | Checkpoint | cópia salva do estado, para o processador retomar depois de uma queda |
+| Marca d'água | a estimativa de que eventos mais antigos que certa hora já chegaram; quando passa do fim da janela, ela fecha |
+| Evento atrasado | evento que chega depois de a janela dele fechar; a regra diz se é descartado, corrige o resultado ou é separado |
+| Atraso do consumidor | quanto tempo o processador está atrás do evento mais novo; o principal sinal de saúde do fluxo |

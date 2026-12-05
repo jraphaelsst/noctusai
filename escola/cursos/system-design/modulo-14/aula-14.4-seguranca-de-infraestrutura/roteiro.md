@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 14 · Nuvem, custo e segurança de arquitetura |
-| Duração-alvo | ~4,0 min de narração (≈ 706 palavras a ~175 palavras/min), mais as pausas de interação |
-| Objetivo | Ao final, o aluno usa rede privada (só o balanceador com IP público), regras de acesso entre peças, segredos num cofre, WAF e proteção contra DDoS na borda e criptografia em repouso; sabe o que a criptografia em repouso não protege e reduz o risco coletando só o necessário e controlando as cópias derivadas. |
+| Duração-alvo | ~5,6 min de narração (≈ 972 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno usa rede privada (só o balanceador com IP público), regras de acesso entre peças, segredos num cofre, WAF e proteção contra DDoS na borda e criptografia em repouso; sabe o que a criptografia em repouso não protege e que camadas protegem o servidor rodando; e reduz o risco coletando só o necessário e mantendo o inventário de cópias derivadas por categoria de dado. |
 | Pré-requisito | Módulo 4 (segurança básica; em especial 4.2, o que o TLS não protege, e 4.4, fronteira de confiança) · Aulas 6.5 (balanceador) e 14.1 |
-| Fontes (internas, não narradas) | Renato Augusto, YouTube `hhy6EDDjy-o` [06:31–07:10] (IP público só no balanceador; servidores numa rede privada) · Renato Augusto, YouTube `3XSijmIZxXU` [45:01–47:31] (sala de espera virtual: lotes, posição aleatória, robôs e vantagem geográfica) · Renato Augusto, YouTube `VW2mywTTz80` [35:02–36:01] (segredo fora do banco) · seção 5 é exemplo genérico nosso (exclusão de conta e cópias derivadas no servidor) · S3 L05 1:43:30 (insight I2-69) · LGPD, Lei 13.709/2018, art. 6º, III (princípio da necessidade) · GitHub Engineering, "February 28th DDoS Incident Report" (2018) · docs públicas de mitigação de DDoS (Cloudflare Learning Center; AWS Shield) · OWASP (WAF e Top 10) |
+| Fontes (internas, não narradas) | E1, vídeo `E1:V13` [06:31–07:10] (IP público só no balanceador; servidores numa rede privada) · E1, vídeo `E1:V17` [45:01–47:31] (sala de espera virtual: lotes, posição aleatória, robôs e vantagem geográfica) · E1, vídeo `E1:V19` [35:02–36:01] (segredo fora do banco) · seção 5 é exemplo genérico nosso (exclusão de conta e cópias derivadas no servidor) · S3 L05 1:43:30 (insight I2-69) · LGPD, Lei 13.709/2018, art. 6º, III (princípio da necessidade) · GitHub Engineering, "February 28th DDoS Incident Report" (2018) · docs públicas de mitigação de DDoS (Cloudflare Learning Center; AWS Shield) · OWASP (WAF e Top 10) · caixa de ferramentas do estudo privado, itens "ameaça AFU (a criptografia em repouso não protege o serviço rodando)" e "inventário de cópias derivadas por categoria de dado" (síntese nossa) · LGPD art. 16 (eliminação ao fim do tratamento) |
 | Aplicação de referência | sala de espera de venda de ingressos (real, caso dos ingressos) · ataque DDoS público ao GitHub em 2018 (real) (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · exemplo trocado por um genérico (decisão do dono), 2026-12-04: seção 5 virou um exemplo genérico de servidor (conta excluída, cópias derivadas, minimização e prazo de retenção) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · exemplo trocado por um genérico (decisão do dono), 2026-12-04: seção 5 virou um exemplo genérico de servidor (conta excluída, cópias derivadas, minimização e prazo de retenção) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o que protege o servidor rodando (credencial por serviço, vida curta, acesso por linha, cifra de campo) e a chave de serviço vazada; inventário de cópias por categoria de dado, eventos com identificador e backup que vence e reaplica exclusões; bloco novo "Com a IA"; teste 3 vira cenário; exercício 3 por categoria |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -50,20 +50,21 @@ Antes do portão fica a **borda**.
 Um **ataque de negação de serviço distribuído**, o DDoS, tenta derrubar o sistema por volume: milhares de máquinas mandando tráfego ao mesmo tempo. Em fevereiro de dois mil e dezoito, o GitHub recebeu um ataque de cerca de um vírgula três terabits por segundo. Ficou fora por poucos minutos, até um serviço de mitigação desviar o tráfego e absorver o volume.
 Ninguém aguenta isso com os próprios servidores. A defesa é a borda do provedor, ou uma CDN, espalhada pelo mundo, que absorve o volume antes de ele chegar até você.
 Os ataques mais espertos parecem pedidos normais. Para esses entra o **WAF**, um firewall de aplicação: ele lê cada pedido e barra padrões de ataque conhecidos, como injeção de SQL, além de limitar quantos pedidos cada origem faz por minuto.
-E, para picos legítimos e cheios de robôs, existe a **sala de espera virtual**. No caso de venda de ingressos que o Renato Augusto desenha, milhões de pessoas disputam poucos ingressos. A sala segura todo mundo do lado de fora, sorteia as posições e deixa entrar em lotes. O impacto cai na sala, não no seu sistema. E o sorteio tira a vantagem de quem tem robô ou mora perto do servidor.
+E, para picos legítimos e cheios de robôs, existe a **sala de espera virtual**. Na venda de ingressos de um show grande, milhões de pessoas disputam poucos ingressos. A sala segura todo mundo do lado de fora, sorteia as posições e deixa entrar em lotes. O impacto cai na sala, não no seu sistema. E o sorteio tira a vantagem de quem tem robô ou mora perto do servidor.
 
-### 4. O disco: criptografia em repouso (≈ 45 s)
+### 4. O disco: criptografia em repouso, e o que protege o servidor ligado (≈ 1 min 15 s)
 
-**TELA:** lado a lado, dois tiles de servidor. À esquerda, "desligado": o disco com um cadeado e a chave guardada fora, num cofre. À direita, "rodando": o mesmo disco, mas a chave está dentro da memória do servidor, e um tile de invasor dentro do servidor lê os dados com ✗ na cor de alerta.
+**TELA:** lado a lado, dois tiles de servidor. À esquerda, "desligado": o disco com um cadeado e a chave guardada fora, num cofre. À direita, "rodando": o mesmo disco, mas a chave está dentro da memória do servidor, e um tile de invasor dentro do servidor lê os dados com ✗ na cor de alerta. Um cartão ao lado: "chave de serviço do banco vazada: a cifra do disco não ajuda". Depois, quatro camadas se fecham em volta do servidor rodando: "credencial própria por serviço, só com o necessário" · "credenciais de vida curta" · "regras de acesso por linha no banco" · "campo sensível cifrado, chave no serviço de chaves, cada uso registrado".
 
 **NARRAÇÃO:**
 A última camada é a **criptografia em repouso**: o disco, o banco e os backups gravados cifrados, com as chaves num serviço de chaves do provedor.
 Ela protege contra o disco roubado, o backup que vazou, a mídia descartada.
-Mas repare no que ela **não** protege. Com o servidor rodando, a chave está carregada e o dado é legível. Quem invade o servidor ligado lê tudo, como o próprio sistema lê.
+Mas repare no que ela **não** protege. Com o servidor rodando, a chave está carregada e o dado é legível. Quem invade o servidor ligado lê tudo, como o próprio sistema lê. E uma chave de serviço do banco que vaze lê tudo também: a cifra do disco não ajuda em nada.
+Então, o que protege o sistema rodando? Outras camadas. Cada serviço com uma credencial própria, que alcança só o que ele precisa: a API não usa a senha-mestra do banco. Credenciais de vida curta, que vencem sozinhas. Regras de acesso por linha, no próprio banco. E, para os campos mais sensíveis, cifra no próprio campo, com a chave num serviço de chaves que registra cada uso. Um invasor dentro da API passa a ver só o que a API podia ver, e deixa rastro.
 
-### 5. Da prática: a conta apagada que continua por aí (≈ 1 min)
+### 5. Da prática: a conta apagada que continua por aí (≈ 1 min 30 s)
 
-**TELA:** um tile de cliente com o botão "excluir conta". No **Banco de dados**, a linha do cliente some e fica tracejada. Em volta, cinco tiles continuam acesos, cada um com o mesmo e-mail de exemplo: **backup da noite**, **logs da aplicação**, **Cache**, **índice de busca** e **exportação para análise**. Depois, uma tabela simples ao lado: "onde o dado é copiado" × "por quanto tempo fica" (valores de exemplo: backup 30 dias, logs 15 dias, cache 1 hora).
+**TELA:** um tile de cliente com o botão "excluir conta". No **Banco de dados**, a linha do cliente some e fica tracejada. Em volta, cinco tiles continuam acesos, cada um com o mesmo e-mail de exemplo: **backup da noite**, **logs da aplicação**, **Cache**, **índice de busca** e **exportação para análise**. Depois, uma tabela simples ao lado, agora por categoria de dado: linhas "contato", "documento", "financeiro", "saúde (sensível)"; colunas "onde é copiado" · "por quanto tempo" · "como se apaga dali" (valores de exemplo: backup 30 dias, logs 15 dias, cache 1 hora). Dois cartões embaixo: um evento "pedido 8812 criado" com ✓ ao lado de um evento com nome e endereço do cliente com ✗; e um backup com o rótulo "vence pelo prazo · ao restaurar, reaplicar as exclusões".
 
 **NARRAÇÃO:**
 Um caso comum em qualquer servidor. Um cliente pede para excluir a conta. Você apaga a linha dele no banco e acha que acabou.
@@ -71,6 +72,8 @@ Mas o dado dele continua no backup da noite, nos logs da aplicação, no cache, 
 Esse problema tem nome: **proliferação de cópias derivadas**. E cada cópia é mais um lugar de onde o dado pode vazar.
 A defesa tem outro nome: **minimização**, como diz a LGPD, coletar só o necessário. O que você não coleta não se espalha por logs, caches e backups.
 E, para o que você precisa coletar, mantenha uma lista de onde cada dado é copiado, com um prazo de retenção para cada lugar.
+Faça essa lista por **categoria de dado**, não por tabela: contato, documento, financeiro e os dados sensíveis, como os de saúde. Para cada categoria: onde ela é copiada, por quanto tempo fica e como se apaga dali.
+Dois cuidados práticos. Eventos e logs carregam o identificador, não o conteúdo: "pedido oito mil oitocentos e doze criado", e não o nome e o endereço do cliente. E backup não se edita: ele vence pelo prazo de retenção, e quem restaura um backup antigo reaplica a lista de exclusões feitas depois dele.
 
 ### 6. O que você abre mão (≈ 30 s)
 
@@ -80,7 +83,17 @@ E, para o que você precisa coletar, mantenha uma lista de onde cada dado é cop
 O custo: depurar fica mais trabalhoso, porque nada está aberto. As regras de rede precisam ser mantidas. O WAF às vezes barra um cliente legítimo e precisa de ajuste. E a mitigação de ataques grandes custa dinheiro.
 Em troca, a maior parte dos ataques nem chega a tocar no seu sistema.
 
-### 7. Fechamento (≈ 15 s)
+### 7. Com a IA (≈ 30 s)
+
+**TELA:** um cartão "peça à IA": "monte o inventário de cópias por categoria de dado e revise as regras de rede". Ao lado, um cartão "confira", com três itens: "log com o pedido inteiro, dados pessoais e tokens? ✗" · "regra de rede aberta para qualquer endereço, 'só para testar'? ✗" · "permissão com asterisco, acesso a tudo? ✗".
+
+**NARRAÇÃO:**
+Com a IA, peça o inventário de cópias por categoria de dado e uma revisão das regras de rede. E confira três erros frequentes no código e na configuração gerados.
+O log que grava o pedido inteiro, com dados pessoais e tokens.
+A regra de rede aberta para qualquer endereço, "só para testar", que fica.
+E a permissão com asterisco, que dá ao serviço acesso a tudo, o contrário do menor privilégio.
+
+### 8. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -96,13 +109,13 @@ Na próxima aula: as peças que todo desenho de microsserviços tem.
 
 1. No desenho do clone, que peça deve ter endereço público? E o banco, aceita conexão de quem?
 2. O banco é cifrado em repouso. Um invasor entra no servidor da API, que está rodando. A criptografia em repouso protege os dados nesse caso? Por quê?
-3. Qual é a diferença entre minimização de dados e proliferação de cópias derivadas?
+3. Um cliente pede a exclusão da conta e você apaga a linha dele no banco. Onde o dado dele provavelmente continua, o que você faz com cada lugar (inclusive o backup), e o que teria evitado parte do problema desde o começo?
 
 <details><summary>Respostas</summary>
 
 1. Só o balanceador. O banco aceita conexão apenas dos servidores da API, e só na porta do banco; servidores e banco ficam numa rede privada, sem endereço público.
-2. Não. Com o sistema rodando, a chave está carregada e o dado é legível para quem está dentro. A criptografia em repouso protege disco roubado, backup vazado e mídia descartada.
-3. Minimização (LGPD, art. 6º, III) é coletar só o necessário para a finalidade. Proliferação de cópias derivadas é o dado original se espalhando em backups, logs, caches, índices de busca e exportações. Coletar menos reduz o que pode se espalhar; para o resto, uma lista de onde cada dado é copiado, com prazo de retenção.
+2. Não. Com o sistema rodando, a chave está carregada e o dado é legível para quem está dentro. A criptografia em repouso protege disco roubado, backup vazado e mídia descartada. Contra o invasor dentro do servidor ligado, valem outras camadas: credencial própria por serviço com só o necessário, credenciais de vida curta, regras de acesso por linha no banco e cifra nos campos mais sensíveis, com a chave num serviço que registra cada uso.
+3. Continua nas cópias derivadas: logs, cache, índice de busca, exportações para análise, payloads de eventos e backups. Pelo inventário por categoria de dado, cada lugar tem um caminho: apagar no índice e no cache, esperar o prazo curto dos logs (ou apagar), pedir a exclusão na ferramenta de análise; o backup não se edita, vence pelo prazo de retenção, e quem restaurar reaplica a lista de exclusões. Desde o começo: minimização (LGPD, art. 6º, III, coletar só o necessário) e eventos e logs com identificadores, não com o conteúdo. A proliferação de cópias derivadas é o problema; a minimização e o inventário são as defesas.
 </details>
 
 ---
@@ -113,7 +126,7 @@ Use o desenho do seu projeto-espinha (ou da loja do aluno).
 
 1. Desenhe a **rede**: o que tem endereço público (idealmente só o balanceador) e o que fica na rede privada. Escreva a regra de acesso de cada peça ("aceita só de…, na porta…").
 2. Liste os **segredos** do projeto e onde cada um está hoje. Mova para um cofre o que estiver no código ou no repositório.
-3. Faça um **inventário de cópias**: para um dado pessoal do projeto (e-mail, telefone, documento), liste todos os lugares onde ele vai parar (banco, logs, cache, fila, backup, planilha exportada). Risque os que não precisam dele.
+3. Faça um **inventário de cópias por categoria de dado**: para cada categoria pessoal do projeto (contato, documento, financeiro), liste todos os lugares onde ela vai parar (banco, logs, cache, fila e payloads de eventos, backup, planilha exportada), por quanto tempo fica e como se apaga dali. Risque os lugares que não precisam dela e troque o conteúdo por um identificador onde der.
 4. Com a sua IA: peça ao Claude Code, ou à IA que você usa, para procurar no código onde dados pessoais são escritos em logs. Confira cada caso e decida: mascarar, remover ou manter com motivo registrado.
 
 ## Frase-resumo
@@ -135,3 +148,6 @@ Use o desenho do seu projeto-espinha (ou da loja do aluno).
 | Criptografia em repouso | dados gravados cifrados no disco, no banco e nos backups |
 | Minimização de dados | coletar só o necessário para a finalidade (LGPD, art. 6º, III) |
 | Cópia derivada | cópia de um dado em log, cache, índice de busca, exportação ou backup |
+| Inventário de cópias por categoria | lista, para cada categoria de dado (contato, documento, financeiro, sensível), de onde ela é copiada, por quanto tempo e como se apaga |
+| Credencial de vida curta | credencial que vence sozinha em minutos ou horas, para que um vazamento valha pouco |
+| Cifra de campo | um campo sensível cifrado pela aplicação, com a chave fora do banco; continua protegido mesmo com o banco aberto |

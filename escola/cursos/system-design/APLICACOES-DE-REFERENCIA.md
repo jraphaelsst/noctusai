@@ -1,7 +1,7 @@
 # Aplicações de referência — qual app real ilustra cada parte do curso
 
 > **v1, 2026-12-04: numeração da [`GRADE.md`](GRADE.md) v2 (105 aulas) e exemplos revistos depois do
-> canal do Renato Augusto** (`MAPA-DE-NECESSIDADES.md` §2.2). As trocas foram aplicadas por
+> canal do especialista (E1)** (`MAPA-DE-NECESSIDADES.md` §2.2). As trocas foram aplicadas por
 > recomendação; o dono avalia depois. Nos módulos 0–4 as trocas marcadas *(passo 6)* entram nos
 > roteiros na adaptação desses módulos.
 >

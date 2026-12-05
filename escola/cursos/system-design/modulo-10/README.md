@@ -8,23 +8,23 @@
 | Objetivo do módulo | Ao final, o aluno decompõe um sistema pelo negócio: acha o core (10.1), traça fronteiras onde a linguagem muda (10.2), descobre eventos e contextos num workshop (10.3), liga contextos sem contaminar um com o modelo do outro (10.4) e organiza o núcleo para que banco, framework e fornecedor sejam detalhes trocáveis (10.5). |
 | Pré-requisito | Módulo 9 (em especial 9.4, monólito modular primeiro) · Aula 0.5 (KISS e YAGNI) · Aula 3.3 (transações e restrições) |
 | Aulas | 5 (numeração final 10.1 a 10.5; as mudanças G1 a G15 da grade não mexem neste módulo) |
-| Duração total de narração | ≈ 19,0 min de roteiro (soma das fichas: 660 + 641 + 618 + 616 + 763 = 3.298 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração total de narração | ≈ 25,4 min de roteiro (soma das fichas: 876 + 851 + 828 + 857 + 1.030 = 4.442 palavras a ~175 palavras/min), mais as pausas de interação; antes da revisão de 2026-12-05, ≈ 19,0 min (3.298 palavras) |
 | Aplicações de referência | iFood (10.1, 10.2) · workshop do delivery, simulado (10.3) · integração com gateway de pagamento (10.4) · troca de gateway de pagamento no clone, com banco trocável em segundo (10.5) — ver `../APLICACOES-DE-REFERENCIA.md` |
-| Fontes principais | Canal do Renato Augusto (ver "Fontes do Renato" abaixo) · S3 L05 (lacunas G11, G12, G13; insights I2-10 a I2-29) · Khononov, *Learning Domain-Driven Design* (2021), lido antes de Evans · Evans, *Domain-Driven Design* (2003) · Brandolini, *Introducing EventStorming* · Cockburn, "Hexagonal Architecture" (2005) · Martin, *Clean Architecture* (2017) |
+| Fontes principais | Canal do especialista (E1) (ver "Fontes do especialista (E1)" abaixo) · S3 L05 (lacunas G11, G12, G13; insights I2-10 a I2-29) · Khononov, *Learning Domain-Driven Design* (2021), lido antes de Evans · Evans, *Domain-Driven Design* (2003) · Brandolini, *Introducing EventStorming* · Cockburn, "Hexagonal Architecture" (2005) · Martin, *Clean Architecture* (2017) |
 | Fio condutor | o app de delivery visto pelo negócio: as ilhas (10.1), as salas onde "pedido" muda de sentido (10.2), a parede de eventos que revela as salas (10.3), o tradutor na porta do pagamento (10.4) e a tomada que aceita qualquer gateway (10.5) |
 | Projeto-espinha | o exercício da 10.5 fecha o módulo: o projeto do aluno (padrão: a loja do aluno) ganha **mapa de subdomínios e contextos e a porta do gateway de pagamento com Fake + Real** (mais a fábrica e um invariante no lugar certo), fechando com uma frase de decisão e um número |
 | Próximo módulo | 11 · Dados distribuídos I: replicação e particionamento |
-| Status | roteiros v0 das 5 aulas prontos (2026-12-04); aguardando o primeiro aluno e a revisão do dono |
+| Status | roteiros v0 das 5 aulas prontos (2026-12-04); revisão de conteúdo e enriquecimento em 2026-12-05 (aplicada por recomendação, dono avalia); aguardando o primeiro aluno e a revisão do dono |
 
 ## Aulas
 
 | Aula | Título | Objetivo (resumo) | Narração | Status do roteiro | Produção |
 |---|---|---|---|---|---|
-| [10.1](aula-10.1-dominio-e-subdominios/roteiro.md) | Domínio e subdomínios (core, suporte, genérico) | achar o coração do negócio; construir o core, comprar o genérico, fazer o suporte simples | ~3,8 min | v0 | não produzida |
-| [10.2](aula-10.2-bounded-contexts-e-linguagem-ubiqua/roteiro.md) | Bounded contexts e linguagem ubíqua | a palavra que muda de sentido marca a fronteira; contexto é fronteira de modelo, não obrigatoriamente serviço | ~3,7 min | v0 | não produzida |
-| [10.3](aula-10.3-event-storming-na-pratica/roteiro.md) | Event Storming na prática | eventos no passado, comandos, atores, políticas e dúvidas numa parede; os contextos aparecem onde a linguagem muda | ~3,5 min | v0 | não produzida |
-| [10.4](aula-10.4-context-map-e-camada-anticorrupcao/roteiro.md) | Context map e camada anticorrupção | parceria, cliente-fornecedor, conformista e anticorrupção; adaptador × camada anticorrupção | ~3,5 min | v0 | não produzida |
-| [10.5](aula-10.5-arquitetura-limpa-e-hexagonal/roteiro.md) | Arquitetura limpa e hexagonal (visão de arquiteto) | a dependência aponta para dentro; a porta é do núcleo; quando criar porta; onde mora o invariante | ~4,4 min | v0 | não produzida |
+| [10.1](aula-10.1-dominio-e-subdominios/roteiro.md) | Domínio e subdomínios (core, suporte, genérico) | achar o coração do negócio; construir o core, comprar o genérico (com conciliação), fazer o suporte simples; a classificação decide o estilo do código | ~5,0 min | v0 | não produzida |
+| [10.2](aula-10.2-bounded-contexts-e-linguagem-ubiqua/roteiro.md) | Bounded contexts e linguagem ubíqua | a palavra que muda de sentido marca a fronteira; contexto é fronteira de modelo, não obrigatoriamente serviço; teste de prontidão para virar serviço | ~4,9 min | v0 | não produzida |
+| [10.3](aula-10.3-event-storming-na-pratica/roteiro.md) | Event Storming na prática | eventos no passado, comandos, atores, políticas e dúvidas numa parede; o caminho infeliz; os contextos aparecem onde a linguagem muda | ~4,7 min | v0 | não produzida |
+| [10.4](aula-10.4-context-map-e-camada-anticorrupcao/roteiro.md) | Context map e camada anticorrupção | parceria, cliente-fornecedor, conformista e anticorrupção (e o espelho: serviço aberto); adaptador × camada anticorrupção; três vazamentos clássicos | ~4,9 min | v0 | não produzida |
+| [10.5](aula-10.5-arquitetura-limpa-e-hexagonal/roteiro.md) | Arquitetura limpa e hexagonal (visão de arquiteto) | a dependência aponta para dentro; a porta é do núcleo e tem o nome da necessidade dele; quando criar porta; o contrato (suíte única no Fake e no real); onde mora o invariante | ~5,9 min | v0 | não produzida |
 
 ## Termos que o módulo introduz
 
@@ -34,7 +34,7 @@ Event Storming · evento de domínio · comando · ator · política · sistema 
 dúvida (*hotspot*) · context map · parceria · cliente-fornecedor · conformista · camada
 anticorrupção · padrão adaptador · webhook · arquitetura hexagonal (portas e adaptadores) ·
 arquitetura limpa · núcleo · porta · adaptador · Fake · fábrica · inversão de dependência ·
-invariante · entidade rica · caso de uso. A definição de cada um está no glossário da aula
+invariante · entidade rica · caso de uso · conciliação · porta pública (de um módulo) · teste de prontidão · caminho feliz / caminho infeliz · serviço aberto com linguagem publicada · estado desconhecido · contrato (de uma porta) · pré-condição · pós-condição · suíte de contrato · mock. A definição de cada um está no glossário da aula
 que o apresenta.
 
 ## Decisões do módulo
@@ -48,6 +48,9 @@ que o apresenta.
 - 2026-12-04: ⚠ precisão na 10.3: Event Storming é ferramenta de descoberta, útil mesmo sem mensageria; o fonte coloca o broker no centro de quase toda comunicação, o curso mantém "eventos gravados na mesma transação; broker só quando atravessa processos ou times" (mapa v2, decisão #26; aprofundado na 13.5).
 - 2026-12-04: 10.4 separa o padrão adaptador (muda a forma da chamada) da camada anticorrupção (traduz conceitos: estados, erros, eventos), usando a ponte do vídeo do adaptador; o embrulho do gateway do vídeo de inversão de dependência entra como "semente" da camada.
 - 2026-12-04: as pontes de padrões e SOLID (adaptador, fachada, getters e setters, Demeter, Liskov) entram com até 1 min cada, só onde servem ao raciocínio de arquiteto; o resto fica no apêndice "Leitura recomendada".
+- 2026-12-05: revisão de conteúdo e enriquecimento das 5 aulas (aplicada por recomendação, dono avalia). Contribuições: 10.1 comprar ≠ esquecer (conciliação) e "a classificação decide o estilo do código" (Khononov, cap. 10); 10.2 teste de prontidão para virar serviço (porta pública verificada por máquina, tabelas só do módulo, nenhuma transação entre módulos) e "três modelos não é a duplicação que o DRY condena"; 10.3 o caminho infeliz e "cada evento da parede vira uma linha gravada na mesma transação"; 10.4 serviço aberto com linguagem publicada e os três vazamentos clássicos da camada anticorrupção; 10.5 a porta tem o nome da necessidade do núcleo e o contrato (pré, pós, invariante) como uma suíte única rodando no Fake e no real. Perguntas do teste reescritas como cenários de decisão.
+- 2026-12-05: ⚠ precisão na 10.4: na tabela de tradução da tela, "canceled" do gateway é **cancelado**, não recusado (a recusa vem do erro `card_declined`); o valor é inteiro em centavos, nunca ponto flutuante.
+- 2026-12-05: bloco **"Com a IA"** (≈ 30 s, entre "Da prática" e "Fechamento") nas 5 aulas, aplicado por recomendação (dono avalia): o que pedir à IA em cada tema e os erros típicos que o aluno precisa pegar (crítico tratado como core e um microsserviço por subdomínio; fundir modelos de contextos diferentes "para remover duplicação"; eventos com cara de banco e só o caminho feliz; caso padrão da tradução devolvendo sucesso e dinheiro em ponto flutuante; mock no lugar de Fake, Fake que sempre aprova e tipos do fornecedor na assinatura da porta).
 - 2026-12-04: no Event Storming, a tela usa rótulo + ícone por tipo de cartão e as cores da linha do curso; as cores de post-it do workshop real (Brandolini) são só mencionadas na narração, para não abrir seis cores novas na paleta.
 
 ## Peças novas propostas
@@ -71,10 +74,10 @@ Nenhuma. O módulo usa peças registradas e elementos de cena sem cor própria:
 
 Nomes de empresas aparecem só na narração; a tela desenha formas genéricas.
 
-## Fontes do Renato
+## Fontes do especialista (E1)
 
-`JXeJUfBCg4U` (10.1, 10.2, 10.5) · `pEvc5sILvgo` (10.1) · `PXHqooNlkVM` (10.2, 10.5) ·
-`8xFBQc1A4B8` (10.3) · `zKkMquLXioI` (10.3) · `s8g32ePcPps` (10.4, 10.5) · `Fg1kEjaaBrs`
-(10.4, 10.5) · `4Aq9UHQ5f5Y` (10.5) · `KXaPJhG9yCk` (10.5) · `f6-5ANuTkys` (10.5) ·
-`wjtfJ9c4KdM` (10.5). Timestamps na ficha de cada aula. Tudo em paráfrase nossa, nenhuma
+`E1:V44` (10.1, 10.2, 10.5) · `E1:V10` (10.1) · `E1:V42` (10.2, 10.5) ·
+`E1:V21` (10.3) · `E1:V23` (10.3) · `E1:V45` (10.4, 10.5) · `E1:V62`
+(10.4, 10.5) · `E1:V60` (10.5) · `E1:V37` (10.5) · `E1:V54` (10.5) ·
+`E1:V47` (10.5). Timestamps na ficha de cada aula. Tudo em paráfrase nossa, nenhuma
 citação.

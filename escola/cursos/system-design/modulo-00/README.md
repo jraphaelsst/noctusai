@@ -8,27 +8,27 @@
 | Objetivo do módulo | Ao final, o aluno sabe como o curso funciona (níveis, formato da aula, teste opcional, prova de nível), escolheu o seu **projeto-espinha**, sabe estudar sem travar com uma IA como tutora ("explique antes de aceitar"), sabe em que ordem procurar as fontes e como questionar um especialista, e sabe o que cada papel decide num sistema. |
 | Pré-requisito | nenhum |
 | Aulas | 3 |
-| Duração total de narração | ≈ 13,3 min de roteiro (soma das fichas: 847 + 757 + 731 = 2.335 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração total de narração | ≈ 16,1 min de roteiro (soma das fichas: 967 + 939 + 905 = 2.811 palavras a ~175 palavras/min), mais as pausas de interação |
 | Aplicações de referência | o próprio curso e a escola (00.1) · o aluno com uma IA tutora no próprio projeto (00.2) · venda de ingressos de um show grande e o checkout de um e-commerce (00.3) — ver `../APLICACOES-DE-REFERENCIA.md` |
-| Fontes principais | canal do Renato Augusto (vídeos de estudo, carreira e papéis; ver "Fontes do Renato") · S3 insights I1-01 a I1-13, I1-92, I2-01 a I2-07, I2-79 · pesquisa sobre aprendizagem: Roediger e Karpicke (2006), Cepeda et al. (2006), Dunlosky et al. (2013) · `../../../METODOLOGIA.md` §0–§4 |
+| Fontes principais | canal do especialista (E1) (vídeos de estudo, carreira e papéis; ver "Fontes do especialista (E1)") · S3 insights I1-01 a I1-13 (I1-03 entra na 00.2 em 2026-12-05), I1-92, I2-01 a I2-07, I2-79 · pesquisa sobre aprendizagem: Roediger e Karpicke (2006), Cepeda et al. (2006), Dunlosky et al. (2013) · `../../../METODOLOGIA.md` §0–§4 |
 | Fio condutor | o **projeto-espinha** do aluno (tile na cor de acento, que a linha de design reserva para "o app do aluno"): nasce na 00.1, ganha um jeito de ser estudado na 00.2 e os primeiros requisitos na 00.3 |
 | Próximo módulo | 0 · Como pensar em sistemas |
-| Status | roteiros v0 das 3 aulas prontos (2026-12-04); aguardando o primeiro aluno e a revisão do dono |
+| Status | roteiros v0 das 3 aulas prontos (2026-12-04), revisados e enriquecidos em 2026-12-05 (aplicada por recomendação, dono avalia); aguardando o primeiro aluno e a revisão do dono |
 
 ## Aulas
 
 | Aula | Título | Objetivo (resumo) | Narração | Status do roteiro | Produção |
 |---|---|---|---|---|---|
-| [00.1](aula-00.1-como-este-curso-funciona/roteiro.md) | Como este curso funciona | três níveis, formato da aula, teste opcional, prova de nível; o projeto-espinha; com IA, qualquer IA | ~4,8 min | v0 | não produzida |
-| [00.2](aula-00.2-como-estudar-sem-travar/roteiro.md) | Como estudar sem travar | necessidade primeiro; fazer, quebrar, seguir em frente; prática de recuperação e repetição espaçada; ordem das fontes; "explique antes de aceitar" | ~4,3 min | v0 | não produzida |
-| [00.3](aula-00.3-os-papeis-dev-arquiteto-de-software-e-de-solucoes/roteiro.md) | Os papéis: dev, arquiteto de software, arquiteto de soluções | funcionais × não funcionais; baixo × alto nível; arquitetura é habilidade, não cargo; como questionar um especialista; certificação como nota lateral | ~4,2 min | v0 | não produzida |
+| [00.1](aula-00.1-como-este-curso-funciona/roteiro.md) | Como este curso funciona | três níveis (17 módulos + o 00), formato da aula com o bloco "Com a IA", teste opcional, prova de nível; o projeto-espinha; com IA, qualquer IA; a IA infla o projeto | ~5,5 min | v0 | não produzida |
+| [00.2](aula-00.2-como-estudar-sem-travar/roteiro.md) | Como estudar sem travar | necessidade primeiro; fazer, quebrar, seguir em frente; prática de recuperação, repetição espaçada e ilusão de fluência; ordem das fontes e material pelo momento; "explique antes de aceitar"; a IA como tutora (pista, não resposta; conferir na fonte) | ~5,4 min | v0 | não produzida |
+| [00.3](aula-00.3-os-papeis-dev-arquiteto-de-software-e-de-solucoes/roteiro.md) | Os papéis: dev, arquiteto de software, arquiteto de soluções | funcionais × não funcionais (atributos de qualidade, sempre com número); a fila de espera virtual; baixo × alto nível; arquitetura é habilidade, não cargo; como questionar um especialista; certificação como nota lateral; requisito × solução com a IA | ~5,2 min | v0 | não produzida |
 
 ## Termos que o módulo introduz
 
-nível · prova de nível · teste da aula · checagem · Da prática · projeto-espinha · assistente
-de IA · prática de recuperação · repetição espaçada · documentação oficial · blog de
+nível · prova de nível · teste da aula · checagem · Da prática · Com a IA · projeto-espinha · assistente
+de IA · prática de recuperação · repetição espaçada · ilusão de fluência · documentação oficial · blog de
 engenharia · IA tutora · "explique antes de aceitar" · fundamentos · requisito funcional ·
-requisito não funcional · dev · arquiteto de software · arquiteto de soluções · design de
+requisito não funcional (atributo de qualidade) · fila de espera virtual · dev · arquiteto de software · arquiteto de soluções · design de
 baixo nível · design de alto nível · certificação de nuvem. A definição de cada um está no
 glossário da aula que o apresenta.
 
@@ -45,6 +45,7 @@ glossário da aula que o apresenta.
   - 00.3: "arquiteto de software = baixo nível, de soluções = alto nível" é ensinado como convenção útil, com o aviso de que, em entrevista, "design de baixo nível" costuma ser modelagem de classes.
 - 2026-12-04: a **ordem das fontes** ensinada ao aluno é: a aula → documentação oficial (para ferramentas) → livros e blogs de engenharia (para profundidade). A IA é tutora, não fonte: o que ela afirma de importante se confere na documentação. Para questionar um especialista, três perguntas: em que contexto vale, a que carga (medida) responde, qual o custo (regra §6.1 do mapa v2).
 - 2026-12-04: certificação entra como **nota lateral** narrada de 20 s na 00.3 (decisão #41 do mapa v2), sem número de dias de estudo; nuvem continua no Módulo 14.
+- 2026-12-05: **revisão de conteúdo e enriquecimento** (aplicada por recomendação, dono avalia). Bloco **"Com a IA"** (≈ 30–45 s, entre o Da prática e o Fechamento) nas 3 aulas; no Módulo 00 ele é sobre **estudar e decidir com IA**, não sobre erros de código: 00.1, a IA infla o projeto e concorda com você; 00.2, três pedidos de tutora (perguntas sem resposta, só uma pista, apontar o que falta) e os dois erros (resposta pronta; afirmação sem fonte e concordância); 00.3, a IA inventa números e confunde requisito com solução. A 00.1 também passa a citar o bloco no formato da aula. Correção: a 00.1 dizia "dezessete módulos, contando este"; são dezessete nos três níveis, mais o 00. Acréscimos: ilusão de fluência e material pelo momento (I1-03) na 00.2; atributos de qualidade, requisito só com número e a fila de espera virtual na 00.3. Testes reescritos em cenários. Narração do módulo: 2.335 → 2.811 palavras.
 - 2026-12-04: "direção antes de velocidade" (00.2) é marcada como opinião na narração; a proporção de estudo em fundamentos que o especialista sugere não entra (regra §6.10: conselho sim, número sem base não).
 
 ### Capacidades do projeto-espinha por módulo
@@ -71,8 +72,8 @@ tutora" (cinza neutro), os tiles de pessoas (genéricos, sem rosto).
 | 00.2 | o aluno estudando com uma IA tutora no próprio projeto | simulado | a necessidade vem do projeto; a regra "explique antes de aceitar" é aplicada a uma estrutura gerada pela IA |
 | 00.3 | venda de ingressos de um show grande · checkout de e-commerce | real (desenhado com peças genéricas) | o pico que derruba o pagamento separa funcionais de não funcionais; o checkout aparece em baixo e em alto nível |
 
-## Fontes do Renato
+## Fontes do especialista (E1)
 
-Vídeos usados (créditos com timestamp na ficha de cada aula): `EaD3st7Sdus` · `Y4Tu8Sl0iK0`
-· `TREjh6d5fLg` · `zKkMquLXioI` · `yZRd_EWUs1g` · `1HdiNu28djk` · `oDXDYjksMds` ·
-`FfigYiI2fKc` · `mKIltWid_L0` · `pEvc5sILvgo`.
+Vídeos usados (créditos com timestamp na ficha de cada aula): `E1:V08` · `E1:V05`
+· `E1:V24` · `E1:V23` · `E1:V58` · `E1:V02` · `E1:V36` ·
+`E1:V31` · `E1:V48` · `E1:V10`.

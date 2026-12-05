@@ -11,5 +11,5 @@
 | Algum termo apareceu sem explicação? | |
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
-| Resposta do exercício (rodízio × menos conexões + tempo para tirar a cópia derrubada + onde mora o estado do login) | |
+| Resposta do exercício (rodízio × menos conexões + tempo para tirar a cópia derrubada + onde mora o estado do login + o que a rota de saúde faz com o banco lento) | |
 | Uma frase: o que você leva desta aula? | |

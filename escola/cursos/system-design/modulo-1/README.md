@@ -8,26 +8,26 @@
 | Objetivo do módulo | Ao final, o aluno sabe o que acontece por baixo de um clique: onde o dado mora na máquina (memória × disco), como o sistema operacional reparte a máquina (processos, threads, conexões), como um servidor atende muita gente (concorrência × paralelismo), o caminho cliente → servidor → banco, a rede (IP, DNS, TCP, UDP), a língua da web (HTTP) e por que a distância custa tempo. |
 | Pré-requisito | Módulo 0 |
 | Aulas | 7 |
-| Duração total de narração | ≈ 31 min de roteiro (5.441 palavras a ~175 palavras/min, soma das fichas), mais as pausas de interação |
+| Duração total de narração | ≈ 38,6 min de roteiro (6.763 palavras a ~175 palavras/min, soma das fichas; era ≈ 31 min antes da revisão de conteúdo de 2026-12-05), mais as pausas de interação |
 | Aplicações de referência | buscador do Google · servidor web local (simulado) · WhatsApp · quebra de senhas (simulada) · Instagram ("curtir") · YouTube (abrir o site, API de vídeos) · encurtador e upload grande (simulados) · chamada de vídeo · marketplace com nota fiscal e fila de ingressos (simulados) · Netflix e YouTube servindo do Brasil — ver `../APLICACOES-DE-REFERENCIA.md` |
 | Fontes principais | S3 L03 e L04 (fase 1 do roadmap; lacuna G5) e insights I1-17, I1-18, I1-20, I1-21, I1-22, I1-26, I1-30 a I1-33, I1-39, I1-45, I1-110 · DDIA cap. 1 (S1: latência × tempo de resposta, medir do lado do cliente) · fontes primárias onde S1–S3 não cobrem: RFCs 768, 791, 1034/1035, 5737, 6585, 8446, 9000, 9110, 9111, 9114, 9293; MDN; documentação do PostgreSQL e do Linux; relato público da equipe do WhatsApp (2012); páginas públicas do Netflix Open Connect e do Google Global Cache |
 | Fio condutor | o caminho de um clique: da máquina (1.1–1.3) ao caminho cliente → servidor → banco (1.4), à rede por baixo dele (1.5–1.6) e ao custo de cada viagem (1.7). As peças Cache e Banco de dados do módulo 0 reaparecem como consequência da física (1.1, 1.7). |
 | Projeto-espinha | o exercício da 1.7 fecha o módulo: o projeto do aluno (padrão: a loja do aluno) ganha **o caminho da requisição "ver produto"** (DNS → TCP/TLS → HTTP → servidor → banco) com orçamento de latência; fecha com uma frase de decisão e a ida e volta em ms. Escada completa em `../APLICACOES-DE-REFERENCIA.md` |
 | Próximo módulo | 2 · APIs: o contrato do sistema |
-| Status | roteiros v1 das 7 aulas (2026-12-04): v0 adaptado com o material do Renato Augusto (passo 6); aguardando o primeiro aluno e a revisão do dono |
-| Fontes do Renato | YouTube `vFBUWtrzz48` · `fybymNqbzLg` · `4WCYIdJxTQw` (1.1) · `uiT4oK19hu4` (1.2, 1.6) · `VW2mywTTz80` (1.3) · `qMPfjCH3qQU` (1.4, 1.6) · `hhy6EDDjy-o` (1.5) · `m_anIoKW7Jg` · `JBivKeZVex0` (1.6) · `8xFBQc1A4B8` · `3XSijmIZxXU` (1.7). Crédito só aqui e nas fichas, com timestamp; nada narrado, nada citado. |
+| Status | roteiros v1 das 7 aulas (2026-12-04): v0 adaptado com o material do especialista (E1) (passo 6); revisão de conteúdo e enriquecimento em 2026-12-05 (aplicada por recomendação); aguardando o primeiro aluno e a revisão do dono |
+| Fontes do especialista (E1) | YouTube `E1:V35` · `E1:V30` · `E1:V22` (1.1) · `E1:V11` (1.2, 1.6) · `E1:V19` (1.3) · `E1:V15` (1.4, 1.6) · `E1:V13` (1.5) · `E1:V27` · `E1:V20` (1.6) · `E1:V21` · `E1:V17` (1.7). Crédito só aqui e nas fichas, com timestamp; nada narrado, nada citado. |
 
 ## Aulas
 
 | Aula | Título | Objetivo (resumo) | Narração | Status do roteiro | Produção |
 |---|---|---|---|---|---|
-| [1.1](aula-1.1-computador-memoria-e-processador/roteiro.md) | Computador, memória e processador | memória rápida e volátil × disco lento e persistente; por que o cache existe; todo número tem tamanho (16 bits, contador de 8 bits) | ~4,9 min | v1 | não produzida |
-| [1.2](aula-1.2-sistema-operacional-processos-e-threads/roteiro.md) | Sistema operacional, processos e threads | processo × thread; por que conexões têm limite; pool; uma conexão por processo, não por cliente | ~4,3 min | v1 | não produzida |
-| [1.3](aula-1.3-concorrencia-vs-paralelismo/roteiro.md) | Concorrência vs paralelismo | organizar × executar ao mesmo tempo; servidor que espera × servidor que calcula; o paralelismo do atacante | ~4,1 min | v1 | não produzida |
-| [1.4](aula-1.4-cliente-e-servidor/roteiro.md) | Cliente e servidor | o caminho da curtida em 5 passos; papéis, não máquinas; quem pediu vem da credencial; atualização otimista | ~3,9 min | v1 | não produzida |
-| [1.5](aula-1.5-internet-ip-dns-tcp-e-udp/roteiro.md) | Internet: IP, DNS, TCP e UDP | o que acontece depois do Enter; TCP × UDP; HTTP/3 sobre QUIC; balanceador de camada 4 × 7 | ~4,6 min | v1 | não produzida |
-| [1.6](aula-1.6-http-em-10-minutos/roteiro.md) | HTTP: ler uma requisição e uma resposta | métodos, status, cabeçalhos, cache HTTP; 201 + Location, 301 × 302, 101, 413/408/504 | ~4,7 min | v1 | não produzida |
-| [1.7](aula-1.7-latencia-e-fisica/roteiro.md) | Latência é física | piso físico da ida e volta; banda ≠ latência; as duas saídas: aproximar o dado e cortar viagens (cadeia síncrona, fila de ingressos) | ~4,6 min | v1 | não produzida |
+| [1.1](aula-1.1-computador-memoria-e-processador/roteiro.md) | Computador, memória e processador | memória rápida e volátil × disco lento e persistente; por que o cache existe (em cada nível); todo número tem tamanho (16 bits, 8 bits, 32 × 64 bits) | ~5,9 min | v1 | não produzida |
+| [1.2](aula-1.2-sistema-operacional-processos-e-threads/roteiro.md) | Sistema operacional, processos e threads | processo × thread; por que conexões têm limite; a conta do pool (e cada cópia traz o seu); uma conexão por processo, não por cliente | ~5,5 min | v1 | não produzida |
+| [1.3](aula-1.3-concorrencia-vs-paralelismo/roteiro.md) | Concorrência vs paralelismo | organizar × executar ao mesmo tempo; nunca segurar o laço de eventos; corrida corrigida em um passo; Amdahl com número; o paralelismo do atacante | ~5,1 min | v1 | não produzida |
+| [1.4](aula-1.4-cliente-e-servidor/roteiro.md) | Cliente e servidor | o caminho da curtida em 5 passos; papéis, não máquinas; quem pediu vem da credencial; quando usar atualização otimista; três resultados de uma chamada (certo, erro, não sei) | ~5,2 min | v1 | não produzida |
+| [1.5](aula-1.5-internet-ip-dns-tcp-e-udp/roteiro.md) | Internet: IP, DNS, TCP e UDP | o que acontece depois do Enter; validade do DNS na migração; TCP × UDP; HTTP/3 sobre QUIC; balanceador de camada 4 × 7 | ~5,9 min | v1 | não produzida |
+| [1.6](aula-1.6-http-em-10-minutos/roteiro.md) | HTTP: ler uma requisição e uma resposta | métodos, status, cabeçalhos, cache HTTP; 201 + Location, 301 × 302, 101, 413/408/504; cache compartilhado e `private` | ~5,7 min | v1 | não produzida |
+| [1.7](aula-1.7-latencia-e-fisica/roteiro.md) | Latência é física | piso físico da ida e volta; banda ≠ latência; as duas saídas: aproximar o dado e cortar viagens (cadeia síncrona, fila de ingressos); não aproximar só metade | ~5,4 min | v1 | não produzida |
 
 ## Termos que o módulo introduz
 
@@ -40,7 +40,10 @@ pacote · roteador · DNS · resolvedor · TCP · UDP · aperto de mão · porta
 QUIC e HTTP/3 · balanceador · camada 4 × camada 7 · HTTP · método · idempotente · método seguro · cabeçalho · corpo ·
 código de status · JSON · `Cache-Control` · ETag e 304 · `Location` · 301 × 302 · 101 · 413/408/504 · sem estado · latência ·
 ida e volta (RTT) · tempo de resposta · banda · fibra óptica · CDN · cadeia síncrona · fila virtual · medir do lado do
-cliente. A definição de cada um está no glossário da aula que o apresenta.
+cliente · cache do processador · inteiro de 32 e de 64 bits · ponto flutuante (1.1) · intermediário de conexões (1.2) ·
+lei de Amdahl · chamada bloqueante (1.3) · resultado desconhecido (1.4) · validade do DNS (TTL) · bloqueio de cabeça de
+fila (1.5) · cache compartilhado · `private` e `no-store` (1.6) · consulta dentro de um laço (N+1, apresentada; aula
+própria em 3.5) (1.7). A definição de cada um está no glossário da aula que o apresenta.
 
 ## Decisões do módulo
 
@@ -63,7 +66,7 @@ cliente. A definição de cada um está no glossário da aula que o apresenta.
 - 2026-12-04: a aula 1.6 foi renomeada para "HTTP: ler uma requisição e uma resposta",
   como na GRADE v2. A pasta continua `aula-1.6-http-em-10-minutos` **de propósito**: a
   GRADE e outros arquivos apontam para ela, e trocar o slug quebraria esses links.
-- 2026-12-04 (passo 6, adaptação com o Renato Augusto): os "Da prática" de 1.2, 1.3, 1.5
+- 2026-12-04 (passo 6, adaptação com o especialista (E1)): os "Da prática" de 1.2, 1.3, 1.5
   e 1.7 usam casos dele, em nossas palavras; 1.1 ganha a seção "Todo número tem
   tamanho"; 1.4 ganha a ponte "quem pediu vem da credencial, não do corpo"; 1.6 ganha
   a seção "Três respostas que mudam o desenho". Versões precisas ensinadas: escada de
@@ -78,6 +81,9 @@ cliente. A definição de cada um está no glossário da aula que o apresenta.
   cita aulas renumeradas (idempotência de negócio agora é a 7.5; módulo 12 com 12.7
   dual write, 12.8 saga, 12.9 Raft).
 - 2026-12-04: **projeto-espinha, escada canônica** (revisão de estrutura, B1): a 1.7 ganha o bloco "Exercício: fechamento do módulo no projeto-espinha" (30 a 60 min, fecha com uma frase de decisão e um número). É só exercício: a narração não mudou. A escada completa está em `../APLICACOES-DE-REFERENCIA.md`.
+- 2026-12-05: **revisão de conteúdo e enriquecimento** (aplicada por recomendação, dono avalia). As 7 aulas cresceram de ~600–850 para ~890–1.040 palavras (teto de ~6 min por aula). Por aula: caches dentro do processador e identificadores/contadores em 64 bits, com o caso público do contador de visualizações (1.1); a conta do pool e a armadilha "cada cópia do servidor traz o seu pool" (1.2); nunca segurar o laço de eventos, corrida corrigida com gravação condicional e Amdahl com número (1.3); quando usar atualização otimista e os três resultados de uma chamada pela rede (1.4); validade do DNS na migração e QUIC sem bloqueio de cabeça de fila (1.5); idempotência é sobre o estado, não a resposta, e o cache compartilhado que serve dado de outra pessoa, com o caso público da Steam, 2015 (1.6); não aproximar só metade, servidor perto e banco longe (1.7). Os testes passaram de perguntas de memória para cenários de decisão.
+- 2026-12-05: **bloco "Com a IA"** (≈ 25–35 s, entre "Da prática" e "Fechamento") em todas as 7 aulas: o que pedir à IA sobre o tema e os 2–3 erros típicos de um assistente que o aluno precisa pegar (cache "em nanossegundos", 32 bits e ponto flutuante; conexão por requisição e transação aberta durante chamada externa; chamada bloqueante, corrida em três passos e teste em sequência; dono lido do corpo, otimismo em pagamento, repetição sem idempotência; desligar a verificação do TLS; 200 com erro, dado pessoal sem `private`, credencial no endereço; apertos de mão esquecidos, chamadas paralelas somadas, consulta dentro de laço). Aplicado por recomendação (dono avalia); nenhuma aula foi pulada, porque nenhuma é só conceitual.
+- 2026-12-05: precisões: "um processador comum tem 16 núcleos" virou "de 8 a 16" (1.3); "quem começa a conversa é sempre o cliente" ganhou a ressalva da conexão aberta e da notificação (1.4); a dica de DNS foi para a seção de conceito, para o "Da prática" da 1.5 ficar no limite de 60 s.
 
 ## Peças novas propostas
 

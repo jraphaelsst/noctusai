@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 8 · Modelos de dados e armazenamento |
-| Duração-alvo | ~4,4 min de narração (≈ 773 palavras a ~175 palavras/min), mais as pausas de interação |
-| Objetivo | Ao final, o aluno reconhece o problema que cada tipo de banco resolve (chave-valor, wide-column, grafo) e sobe a escada da busca na ordem certa: LIKE → busca de texto do próprio banco (com `pg_trgm` e `unaccent`) → motor de busca como projeção, alimentado por CDC. |
+| Duração-alvo | ~5,7 min de narração (≈ 998 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno reconhece o problema que cada tipo de banco resolve (chave-valor, wide-column, grafo) e sobe a escada da busca na ordem certa: LIKE → busca de texto do próprio banco (com `pg_trgm` e `unaccent`) → motor de busca como projeção, alimentado por CDC; e monta a receita do segundo degrau em português (configuração `portuguese` dos dois lados, pesos por campo, `websearch_to_tsquery`, `unaccent` por função imutável). |
 | Pré-requisito | Aula 3.4 (índices) · Aula 8.1 (relacional × documento) |
-| Fontes (internas, não narradas) | DDIA cap. 2 (modelos de grafo) e cap. 3 (índice invertido; famílias de colunas do Bigtable/Cassandra × armazenamento colunar analítico) · documentação do PostgreSQL (busca de texto: `tsvector`, `to_tsquery`, `ts_rank`, coluna gerada, índice GIN; extensões `pg_trgm` e `unaccent`) · documentação do Debezium (CDC lendo o WAL) · documentação do PostgreSQL (*replication slots*: o slot lógico retém WAL enquanto o consumidor atrasa; consumidor parado pode encher o disco da principal; `pg_trgm` com GIN indexa `LIKE '%x%'`; stemmer Snowball do português: "correndo"/"correr" → mesmo radical) · Renato Augusto, YouTube `UYOr-rpQs1I` (núcleo da busca; tabela LIKE × FTS em [32:31–34:30]) · Renato Augusto, YouTube `3XSijmIZxXU` [23:01–32:31] (LIKE em escala, índice invertido, motor de busca alimentado por CDC na venda de ingressos) · Renato Augusto, YouTube `8Z8JAtEEan0` [17:00–18:00] (limites do FTS levando ao motor de busca) · Renato Augusto, YouTube `jzMghF8n26E` [32:31–33:30] (projeção para o motor de busca) · Renato Augusto, YouTube `FfigYiI2fKc` [16:30] (chave-valor; o rótulo "colunar" corrigido) |
+| Fontes (internas, não narradas) | DDIA cap. 2 (modelos de grafo) e cap. 3 (índice invertido; famílias de colunas do Bigtable/Cassandra × armazenamento colunar analítico) · documentação do PostgreSQL (busca de texto: `tsvector`, `to_tsquery`, `ts_rank`, coluna gerada, índice GIN; extensões `pg_trgm` e `unaccent`) · documentação do Debezium (CDC lendo o WAL) · documentação do PostgreSQL (*replication slots*: o slot lógico retém WAL enquanto o consumidor atrasa; consumidor parado pode encher o disco da principal; `pg_trgm` com GIN indexa `LIKE '%x%'`; stemmer Snowball do português: "correndo"/"correr" → mesmo radical) · E1, vídeo `E1:V09` (núcleo da busca; tabela LIKE × FTS em [32:31–34:30]) · E1, vídeo `E1:V17` [23:01–32:31] (LIKE em escala, índice invertido, motor de busca alimentado por CDC na venda de ingressos) · E1, vídeo `E1:V04` [17:00–18:00] (limites do FTS levando ao motor de busca) · E1, vídeo `E1:V03` [32:31–33:30] (projeção para o motor de busca) · E1, vídeo `E1:V31` [16:30] (chave-valor; o rótulo "colunar" corrigido) · documentação do PostgreSQL (configurações de busca de texto, `setweight`, `websearch_to_tsquery`; colunas geradas exigem expressão imutável; `unaccent` não é imutável) · caixa de ferramentas (privada) item 8 (receita de busca pt-BR) |
 | Aplicação de referência | sessão de login (chave-valor) · "pessoas que você talvez conheça" (grafo) · busca de produto num marketplace como o Mercado Livre · venda de ingressos de um show grande (o degrau de escala), reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -40,9 +40,9 @@ Cada pergunta tem um formato. E, para alguns formatos, existe um tipo de banco f
 Um cuidado com o nome: wide-column **não** é banco colunar. O colunar guarda cada coluna separada, para relatórios. Esse é outro bicho, e aparece daqui a duas aulas.
 **Grafo** guarda pontos e ligações. Ele brilha quando a pergunta é sobre caminhos: amigos de amigos, quem indicou quem, a rota mais curta. É o tipo de pergunta por trás do "pessoas que você talvez conheça".
 
-### 3. A escada da busca (≈ 2 min)
+### 3. A escada da busca (≈ 2 min 20 s)
 
-**TELA:** padrão de escada (P19), com quatro degraus. Degrau 1: `LIKE '%tenis%'` com a tabela inteira sendo varrida, linha por linha. Degrau 2: a peça **Banco de dados** com um índice invertido ao lado: "tênis → linhas 1, 4" e "corrida → linhas 1, 7"; a linha 1 acende. Embaixo, os rótulos `tsvector` · `GIN` · `ts_rank` · `pg_trgm` · `unaccent`, e o par "José = Jose". Degrau 3: a peça **Busca**, com contorno tracejado de dado derivado, recebendo o dado do banco por uma linha que passa pelo log do banco, pela peça **Fila** (variante log/tópico) e por um worker. Degrau 4, apagado: "busca por significado (mais adiante no curso)".
+**TELA:** padrão de escada (P19), com quatro degraus. Degrau 1: `LIKE '%tenis%'` com a tabela inteira sendo varrida, linha por linha. Degrau 2: a peça **Banco de dados** com um índice invertido ao lado: "tênis → linhas 1, 4" e "corrida → linhas 1, 7"; a linha 1 acende. Embaixo, os rótulos `tsvector` · `GIN` · `ts_rank` · `pg_trgm` · `unaccent`, e o par "José = Jose". Degrau 3: a peça **Busca**, com contorno tracejado de dado derivado, recebendo o dado do banco por uma linha que passa pelo log do banco, pela peça **Fila** (variante log/tópico) e por um worker. Degrau 4, apagado: "busca por significado (mais adiante no curso)". Num balão ao lado do degrau 2, a receita em português, uma linha por vez: "idioma: portuguese (no texto e na pergunta)" · "nome pesa A, descrição pesa B" · "pergunta do usuário: websearch_to_tsquery".
 
 **NARRAÇÃO:**
 A busca de texto merece uma escada própria, porque quase todo app precisa dela.
@@ -50,6 +50,7 @@ A busca de texto merece uma escada própria, porque quase todo app precisa dela.
 **Segundo degrau: a busca de texto do próprio banco.** O banco quebra o texto em palavras, reduz cada uma ao radical, para que "correndo" e "correr" se encontrem, e monta um **índice invertido**: para cada palavra, a lista das linhas onde ela aparece. É o índice do fim do livro, aplicado ao seu catálogo.
 No PostgreSQL, a receita é uma coluna gerada do tipo tsvector, um índice GIN sobre ela e a ordenação por relevância com a função ts rank. Atenção: o filtro sozinho só diz se a linha combina. A ordem por relevância você pede.
 Para nomes, pedaços de palavra e erros de digitação, entra a extensão pg trgm, que, com um índice GIN, também faz o LIKE com curinga no começo usar índice. Para que José e Jose sejam a mesma pessoa, a extensão unaccent.
+Em português, três detalhes fazem a diferença. Use a configuração do idioma, a portuguese, dos dois lados: no texto guardado e na pergunta. Se um lado usa outra configuração, os radicais não batem e a busca volta vazia. Dê peso aos campos: a palavra no nome do produto vale mais que na descrição. E passe o que o usuário digitou por uma função feita para isso, a websearch to tsquery, que aceita aspas e sinal de menos sem quebrar a consulta.
 **Terceiro degrau: um motor de busca**, como o Elasticsearch ou o OpenSearch. Ele entra quando os números pedem: muito volume de busca, tolerância a erros, autocompletar, relevância fina. Mas ele entra como **projeção**: uma cópia derivada. A fonte da verdade continua no banco. Uma técnica chamada **CDC**, captura de mudanças, lê o log do banco e manda cada mudança para o índice de busca. E quem consome essas mudanças precisa ser idempotente: a mesma mudança pode chegar duas vezes.
 
 ### 4. O degrau de escala: venda de ingressos (≈ 40 s)
@@ -69,16 +70,23 @@ Já na loja média, o segundo degrau resolve com sobra.
 Cada tipo novo de banco é mais uma peça para operar, monitorar e manter em sincronia.
 O motor de busca cobra um atraso: o produto gravado agora aparece na busca daqui a alguns instantes. Quase sempre dá para viver com isso. Mas decida sabendo.
 
-### 6. Da prática (≈ 45 s)
+### 6. Da prática (≈ 55 s)
 
-**TELA:** a escada inteira, com uma seta subindo do degrau 1 ao 3 e o rótulo "suba quando um número pedir". Ao lado, três cartões separados: "radical", "sinônimo", "significado".
+**TELA:** a escada inteira, com uma seta subindo do degrau 1 ao 3 e o rótulo "suba quando um número pedir". Ao lado, três cartões separados: "radical", "sinônimo", "significado". Por fim, um gráfico simples "tempo da busca × tamanho do catálogo" com duas linhas: "LIKE" subindo reta e "busca do banco com GIN" quase plana; uma etiqueta: "meça com o seu volume antes de subir de degrau".
 
 **NARRAÇÃO:**
 Quem trabalha com isso ensina nessa ordem: saia do LIKE para a busca do próprio banco, e só suba para o motor de busca quando os limites aparecerem. No caso dos ingressos, em escala gigante, o salto é direto, e com CDC, que lê o log sem disputar as transações do banco. Só vigie o leitor: se ele parar, o banco guarda o log esperando por ele, e o disco da principal pode encher.
 Dois cuidados de precisão. Radical, sinônimo e significado são três ferramentas diferentes: o radical junta "correndo" e "correr"; sinônimo pede um dicionário configurado; e significado é busca semântica.
 E o LIKE com curinga varre a tabela, não o banco inteiro. É ruim o suficiente.
+E uma opinião nossa: antes de propor um motor de busca, gere dados de teste no tamanho que você espera para daqui a dois anos e meça a busca do banco com eles. Na maioria dos catálogos de loja, ela responde em poucos milissegundos, e um sistema a menos para operar vale muito.
 
-### 7. Fechamento (≈ 15 s)
+### 7. Com a IA (≈ 35 s)
+
+**TELA:** uma conversa genérica com uma IA. O pedido: "busca de produtos em português, sem acento, com relevância". A resposta mostra uma coluna gerada com "unaccent" dentro; um ✗ na cor de alerta acende com o erro do banco "a função precisa ser imutável". Uma segunda linha, "to_tsquery(texto do usuário)", ganha a etiqueta "quebra com aspas". Por fim, "EXPLAIN ANALYZE" acende ao lado, com "índice usado? ✓".
+**NARRAÇÃO:**
+A IA conhece essa receita, mas costuma errar em pontos previsíveis. Ela põe o unaccent direto na coluna gerada, e o banco recusa, porque a coluna gerada só aceita funções que dão sempre o mesmo resultado, e o unaccent não é declarado assim; a saída comum é uma função própria que embrulha o unaccent com o dicionário fixo. Ela passa o texto do usuário para uma função que quebra com aspas. E esquece de conferir o plano. Rode o EXPLAIN ANALYZE, com dados de verdade, e veja o índice sendo usado.
+
+### 8. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -92,15 +100,15 @@ Na próxima aula: como o banco grava no disco, e por que uns escrevem rápido e 
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Associe cada problema a um tipo de banco: (a) sessão de login; (b) "amigos dos meus amigos"; (c) bilhões de leituras de sensores, sempre lidas pelo sensor.
-2. Por que `LIKE '%tenis%'` é lento, e o que ele não entrega mesmo quando é rápido?
-3. Você adicionou um motor de busca ao app. Onde fica a fonte da verdade, e como o motor recebe as mudanças?
+1. Num app de entregas: (a) o carrinho do usuário, lido e gravado pela chave do usuário; (b) "restaurantes que seus amigos pediram na semana"; (c) a posição de cada entregador a cada 5 s, sempre lida por entregador e período. Qual tipo de banco cada um sugere, e qual deles você manteria no relacional mesmo assim, até um número pedir?
+2. Na loja, o cliente busca "sao paulo camiseta" e não acha a "Camiseta São Paulo"; quando acha algo, a ordem parece aleatória. A consulta é `LIKE '%sao paulo camiseta%'`. Explique os três problemas e a receita do segundo degrau que resolve cada um.
+3. A loja tem 5.000 produtos e cerca de 2 buscas por segundo no pico (valores de exemplo). Um colega propõe um motor de busca. O que você responde, e que números fariam você mudar de ideia? Se um dia ele entrar, onde fica a fonte da verdade e como o motor recebe as mudanças?
 
 <details><summary>Respostas</summary>
 
-1. (a) chave-valor; (b) grafo; (c) wide-column.
-2. O curinga no começo impede o índice comum, então o banco varre a tabela inteira. E, mesmo rápido, ele não ordena por relevância, não entende radical nem ignora acento.
-3. A fonte da verdade continua no banco. O motor é uma projeção, alimentada por CDC (captura de mudanças lendo o log do banco), com um consumidor idempotente.
+1. (a) chave-valor; (b) grafo; (c) wide-column (escrita massiva, lida pela chave do entregador e ordenada por horário). Na escala de um app pequeno ou médio, o (b) costuma ficar no relacional, com duas junções e um índice: o grafo só se paga quando os caminhos ficam longos ou a consulta, frequente demais.
+2. (a) O curinga no começo varre a tabela inteira. (b) Sem acento não acha com acento, e a frase inteira precisa aparecer igual, na mesma ordem. (c) Não há relevância. Receita: coluna tsvector gerada com a configuração portuguese e unaccent (por uma função imutável), índice GIN, a pergunta por websearch_to_tsquery na mesma configuração e ORDER BY ts_rank, com o nome pesando mais que a descrição.
+3. A busca do próprio banco resolve com sobra; meça com o volume esperado antes de subir. Mudaria com números como: centenas de buscas por segundo disputando o banco das vendas, catálogo de milhões de itens, ou necessidade real de tolerância a erro e autocompletar que o pg_trgm não cobre. Se entrar, a fonte da verdade continua no banco; o motor é uma projeção alimentada por CDC, com um consumidor idempotente.
 </details>
 
 ---
@@ -132,3 +140,6 @@ Na próxima aula: como o banco grava no disco, e por que uns escrevem rápido e 
 | Projeção | cópia do dado, montada para um tipo de leitura; a fonte da verdade fica em outro lugar |
 | CDC (*change data capture*) | captura de mudanças: ler o log do banco e enviar cada mudança para outro sistema |
 | Idempotente | que pode receber a mesma mensagem duas vezes sem efeito duplicado |
+| Configuração de idioma (`portuguese`) | as regras de radical e de palavras vazias de um idioma, que o texto e a pergunta precisam usar iguais |
+| Peso de campo (`setweight`) | marca de importância por campo, para a palavra no nome valer mais que na descrição |
+| `websearch_to_tsquery` | função do PostgreSQL que transforma o texto digitado pelo usuário numa pergunta de busca sem quebrar com aspas ou sinais |

@@ -5,14 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 12 · Dados distribuídos II: consistência, transações e consenso |
-| Duração-alvo | ~3,7 min de narração (≈ 642 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~4,9 min de narração (≈ 852 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno lista o que dá errado quando o sistema vira várias máquinas (rede que perde ou atrasa, relógios que discordam, processos que pausam ou morrem) e diz, para cada um, a defesa de projeto. |
 | Pré-requisito | Aula 12.1 · Aula 11.3 (replicação síncrona × assíncrona) · Aula 7.4 (retry e timeout) |
-| Fontes (internas, não narradas) | Renato Augusto, YouTube `voeWcHeYzLI` [07:00–13:01] (o processo que morre entre gravar e publicar), [15:00] (a inconsistência que não aparece no código) · Renato Augusto, YouTube `qMPfjCH3qQU` [38:30–40:00] (sincronização pelo horário do arquivo) · Renato Augusto, YouTube `m_anIoKW7Jg` [41:30–43:00] (contador de IDs num cache replicado) · DDIA cap. 8 (falha parcial, rede não confiável, relógio de parede × monotônico, pausas de processo, token de cerca) |
+| Fontes (internas, não narradas) | E1, vídeo `E1:V07` [07:00–13:01] (o processo que morre entre gravar e publicar), [15:00] (a inconsistência que não aparece no código) · E1, vídeo `E1:V15` [38:30–40:00] (sincronização pelo horário do arquivo) · E1, vídeo `E1:V27` [41:30–43:00] (contador de IDs num cache replicado) · DDIA cap. 8 (falha parcial, rede não confiável, relógio de parede × monotônico, pausas de processo, token de cerca) · Release It! (Nygard), cap. sobre timeouts e respostas lentas |
 | Precisão ensinada (⚠) | sincronizar pelo horário do cliente perde alterações: o cursor vem do servidor e só cresce; um contador num cache com réplica assíncrona pode **reemitir** IDs depois de um failover (sequência durável, blocos de IDs ou IDs estilo Snowflake) |
 | Aplicação de referência | sincronização de arquivos de um drive (real; desenho genérico) · gerador de IDs de um encurtador de URL (real; desenho genérico) · relógios de servidores diferentes (simulado) — ver `../../APLICACOES-DE-REFERENCIA.md` |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): como escolher o prazo (p99 com folga; lento dói mais que caído); terceira pergunta de revisão ("e se rodar duas vezes?") e injeção de falha no teste; bloco novo "Com a IA"; teste 3 vira cenário · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -31,14 +32,15 @@ Num computador só, as coisas costumam funcionar ou parar. Quando ele trava, voc
 Quando o sistema vira várias máquinas conversando pela rede, aparece um tipo novo de problema: a **falha parcial**. Uma parte funciona, outra não, e você não sabe qual.
 São três fontes de problema: a rede, os relógios e os processos. Vamos ver uma de cada vez.
 
-### 2. A rede: silêncio não diz nada (≈ 1 min 10 s)
+### 2. A rede: silêncio não diz nada (≈ 1 min 35 s)
 
-**TELA:** linhas de vida (padrão P13): **Servidor (API)** à esquerda, um "serviço de pagamento" (caixa cinza) à direita. Um pedido sai e não volta resposta. Quatro quadros, um por possibilidade: "o pedido se perdeu" · "o serviço caiu" · "o serviço fez e a resposta se perdeu" · "o serviço está lento". Os quatro parecem iguais do lado esquerdo: um relógio contando até "timeout".
+**TELA:** linhas de vida (padrão P13): **Servidor (API)** à esquerda, um "serviço de pagamento" (caixa cinza) à direita. Um pedido sai e não volta resposta. Quatro quadros, um por possibilidade: "o pedido se perdeu" · "o serviço caiu" · "o serviço fez e a resposta se perdeu" · "o serviço está lento". Os quatro parecem iguais do lado esquerdo: um relógio contando até "timeout". Depois, uma régua de tempo de resposta do serviço com o marcador "p99 = 800 ms" e, logo à direita, "prazo = 1,2 s" (valores de exemplo); à esquerda da régua, "curto demais: desiste do que ia dar certo"; à direita, "longo demais: servidores presos esperando".
 
 **NARRAÇÃO:**
 Você manda um pedido para outro serviço e não chega resposta. O que aconteceu?
 Quatro possibilidades. O pedido se perdeu no caminho. O serviço caiu. O serviço **fez o trabalho** e a resposta se perdeu. Ou o serviço só está lento.
 Do seu lado, as quatro parecem iguais: silêncio. A única ferramenta é o **timeout**, um prazo para desistir de esperar. Mas o timeout não diz o que aconteceu do outro lado. Se o pagamento foi feito e a resposta se perdeu, tentar de novo cobra duas vezes. É por isso que a idempotência, da aula sete ponto cinco, não é opcional.
+E como escolher o prazo? Pelo tempo que o serviço leva nos piores casos normais, o p noventa e nove da aula seis ponto dois, com uma folga. Curto demais, você desiste de pedidos que iam dar certo e repete trabalho. Longo demais, um serviço lento prende os seus servidores esperando. Por isso um serviço lento costuma doer mais que um caído: o caído pelo menos responde erro rápido.
 E existe o caso parecido dentro do seu próprio código: o processo **morre entre dois efeitos**. Gravou no banco, morreu antes de avisar o outro sistema. O primeiro efeito aconteceu, o segundo não. Esse problema ganha uma aula inteira daqui a pouco.
 
 ### 3. Os relógios: cada máquina tem o seu (≈ 1 min)
@@ -57,7 +59,7 @@ Depois, um segundo exemplo: a peça **Cache** com o rótulo "contador de IDs: 10
 
 **NARRAÇÃO:**
 Um processo pode **pausar** sem aviso: a máquina virtual congelou, o coletor de lixo parou tudo. Por alguns segundos ele não faz nada, e depois volta como se nada tivesse acontecido.
-Imagine que ele era o dono de uma trava com prazo. Durante a pausa, o prazo venceu e outro processo assumiu. Ele volta e grava, achando que ainda é o dono. A defesa tem nome: **token de cerca**. Cada novo dono recebe um número maior, e o banco recusa escrita com número velho.
+Imagine que ele era o dono de uma trava com prazo. Durante a pausa, o prazo venceu e outro processo assumiu. Ele volta e grava, achando que ainda é o dono. A defesa tem nome: **token de cerca**. Cada novo dono recebe um número maior, e o banco recusa escrita com número velho. É também o jeito de tirar de cena o principal antigo no cérebro dividido da aula sete ponto dois.
 E um processo pode **morrer** no meio de uma troca. Exemplo real de projeto de encurtador de URL: um contador num cache gera os identificadores. Para não ter ponto único de falha, ele ganha uma réplica. Só que a réplica copia **depois**. O principal entrega o número mil e um e cai antes de copiar. A réplica assume, ainda no mil, e entrega mil e um de novo. Dois links com o mesmo código.
 A defesa: uma sequência durável no banco, blocos de números reservados por servidor, ou identificadores que já nascem únicos por máquina.
 
@@ -68,15 +70,26 @@ A defesa: uma sequência durável no banco, blocos de números reservados por se
 **NARRAÇÃO:**
 A troca: projetar para essas falhas custa código, teste e raciocínio. Ignorá-las custa incidentes raros, difíceis de reproduzir e quase sempre caros.
 
-### 6. Da prática (≈ 35 s)
+### 6. Da prática (≈ 50 s)
 
-**TELA:** um bloco de código genérico, limpo, com o selo "parece certo". Ao lado, um gráfico de produção com pontos soltos na cor de alerta: "dado no banco, mensagem não enviada".
+**TELA:** um bloco de código genérico, limpo, com o selo "parece certo". Ao lado, um gráfico de produção com pontos soltos na cor de alerta: "dado no banco, mensagem não enviada". Depois, três perguntas presas à margem de cada linha do código: "e se morrer aqui?" · "e se a resposta não voltar?" · "e se rodar duas vezes?". Por último, um teste com um raio entre duas linhas: "mata o processo aqui, de propósito".
 
 **NARRAÇÃO:**
 Um conselho de quem trabalha com isso: esse tipo de erro **não aparece lendo o código**. O código parece certo, o teste passa, e em produção surgem dados que não batem, de vez em quando, sem padrão.
-Por isso, a pergunta de revisão é sempre a mesma, linha por linha: **e se o processo morrer aqui? E se a resposta não voltar?** Quem faz essa pergunta antes de ir para produção economiza noites de investigação depois.
+Por isso, a revisão faz sempre as mesmas perguntas, linha por linha: **e se o processo morrer aqui? E se a resposta não voltar? E se isto rodar duas vezes?** Quem faz essas perguntas antes de ir para produção economiza noites de investigação depois.
+E não confie só na leitura: provoque a falha no teste. Derrube o processo de propósito entre os dois efeitos, ou faça a dependência demorar mais que o prazo, e veja em que estado o sistema fica.
 
-### 7. Fechamento (≈ 15 s)
+### 7. Com a IA (≈ 35 s)
+
+**TELA:** um cartão "peça à IA": "marque cada linha em que uma falha parcial deixa o sistema pela metade". Ao lado, um cartão "confira", com três itens: "ordena ou sincroniza pelo horário de outra máquina? ✗" · "trava com prazo no cache, sem token de cerca? ✗" · "repete a chamada de pagamento depois do timeout, sem chave de idempotência? ✗".
+
+**NARRAÇÃO:**
+Com a IA, peça para ela marcar cada linha em que uma falha parcial deixaria o sistema pela metade. E confira três erros que assistentes cometem com frequência neste tema.
+Usar o horário de uma máquina para ordenar o que aconteceu em outra, como sincronizar por "alterado depois do horário do aparelho".
+Criar uma trava com prazo num cache e confiar nela sem token de cerca.
+E, quando a chamada estoura o prazo, repetir o pagamento sem chave de idempotência.
+
+### 8. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -92,13 +105,13 @@ Na próxima aula: consistência. Quando um dado pode chegar atrasado, e quando n
 
 1. Você chamou o serviço de pagamento e estourou o timeout. Dá para saber se a cobrança foi feita? O que isso exige de quem tenta de novo?
 2. Por que sincronizar arquivos pelo horário do aparelho pode perder alterações sem dar erro?
-3. Para que serve um token de cerca?
+3. Um worker pega uma trava de 30 segundos no cache para processar um pagamento. O coletor de lixo pausa o processo por 40 segundos; outro worker assume a trava. O primeiro volta e grava. O que pode dar errado, e qual é a defesa?
 
 <details><summary>Respostas</summary>
 
 1. Não. O pedido pode ter se perdido, o serviço pode ter caído, ou ter feito a cobrança e a resposta ter se perdido. Por isso a nova tentativa precisa ser idempotente (aula 7.5): repetir não pode cobrar de novo.
 2. Porque o relógio do aparelho pode estar adiantado ou atrasado em relação ao do servidor; o que foi criado nesse intervalo fica fora da pergunta. O certo é um cursor entregue pelo servidor, que só cresce.
-3. Para impedir que um processo que pausou e perdeu a trava grave como se ainda fosse o dono: cada dono novo recebe um número maior, e o banco recusa escrita com número velho.
+3. O primeiro worker ainda se acha dono e grava por cima do trabalho do segundo: dois donos ao mesmo tempo. A defesa é o token de cerca: cada dono novo recebe um número maior, e o banco recusa escrita com número velho. A trava com prazo, sozinha, não basta, porque o processo não percebe que pausou.
 </details>
 
 ---
@@ -118,7 +131,8 @@ Na próxima aula: consistência. Quando um dado pode chegar atrasado, e quando n
 | Termo | Em uma linha |
 |---|---|
 | Falha parcial | uma parte do sistema funciona e outra não, sem que você saiba qual |
-| Timeout | prazo para desistir de esperar uma resposta; não diz o que aconteceu do outro lado |
+| Timeout | prazo para desistir de esperar uma resposta; não diz o que aconteceu do outro lado; escolhido a partir do p99 da dependência, com folga |
+| Injeção de falha | provocar de propósito, num teste, a queda de um processo ou o atraso de uma dependência, para ver em que estado o sistema fica |
 | Relógio de parede | o horário do dia de uma máquina; pode adiantar, atrasar e até voltar |
 | Relógio monotônico | contador que só anda para frente; serve para medir duração, não para dizer a hora |
 | Cursor | marcador entregue pelo servidor, que só cresce, para pedir "o que mudou depois daqui" |

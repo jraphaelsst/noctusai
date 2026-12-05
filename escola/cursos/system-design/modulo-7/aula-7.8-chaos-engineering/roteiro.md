@@ -5,14 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 7 · Confiabilidade e operação |
-| Duração-alvo | ~3,6 min de narração (≈ 625 palavras a ~175 palavras/min), mais as pausas de interação |
-| Objetivo | Ao final, o aluno quebra o sistema de propósito, com método, para confiar na recuperação: define o estado normal por uma métrica, escreve uma hipótese, injeta um defeito real com raio de impacto pequeno e condição de parada, observa e corrige. |
+| Duração-alvo | ~4,7 min de narração (≈ 814 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno quebra o sistema de propósito, com método, para confiar na recuperação: define o estado normal por uma métrica, escreve uma hipótese, injeta um defeito real com raio de impacto pequeno e condição de parada, observa e corrige; inclui a lentidão (falha cinza), não só a queda, e mede o tempo e o ponto de recuperação restaurando o backup. |
 | Pré-requisito | Aulas 7.1 a 7.7 (fecha o módulo) |
-| Fontes (internas, não narradas) | Renato Augusto, YouTube `7rRp9H3ynBY` [18:01–19:30] (o livro *Chaos Engineering*: hipótese → injetar → observar → medir → fortalecer → repetir; o que se descobre: redundância mal projetada só duplica o problema, testes automatizados não pegam comportamento emergente, latência num serviço derruba outros em cascata) · Renato Augusto, YouTube `EaD3st7Sdus` [17:00–18:10] (o projeto próprio como laboratório; gerar carga artificial para estudar o que não se tem em escala real) · *Principles of Chaos Engineering* (principlesofchaos.org) · Rosenthal e Jones, *Chaos Engineering* (O'Reilly, 2020) · blog de tecnologia da Netflix: Chaos Monkey e "The Netflix Simian Army" (2011) · DDIA cap. 1 (injetar defeitos de propósito exercita o caminho de recuperação) · S3 insight I2-67 |
+| Fontes (internas, não narradas) | E1, vídeo `E1:V25` [18:01–19:30] (o livro *Chaos Engineering*: hipótese → injetar → observar → medir → fortalecer → repetir; o que se descobre: redundância mal projetada só duplica o problema, testes automatizados não pegam comportamento emergente, latência num serviço derruba outros em cascata) · E1, vídeo `E1:V08` [17:00–18:10] (o projeto próprio como laboratório; gerar carga artificial para estudar o que não se tem em escala real) · *Principles of Chaos Engineering* (principlesofchaos.org) · Rosenthal e Jones, *Chaos Engineering* (O'Reilly, 2020) · blog de tecnologia da Netflix: Chaos Monkey e "The Netflix Simian Army" (2011) · DDIA cap. 1 (injetar defeitos de propósito exercita o caminho de recuperação) · S3 insight I2-67 · *Principles of Chaos Engineering* · Huang et al., "Gray Failure" (HotOS 2017) · Google SRE cap. 26 (backup só vale com restauração testada; RTO e RPO) · caixa de ferramentas (privada) item 47 |
 | Precisão (⚠) | Chaos engineering não é "derrubar coisas aleatoriamente em produção": é experimento com hipótese, grupo de controle, raio de impacto pequeno e condição de parada, e pede observabilidade e rollback antes. Começa fora da produção. A frase "redundância mal projetada só duplica o problema" é ligada aqui ao modo comum da 7.2. |
 | Fio entre módulos | **Projeto-espinha (G14):** o exercício desta aula fecha o módulo com a capacidade nova do projeto do aluno: "o projeto aguenta uma queda e prova com dados". |
 | Aplicação de referência | Netflix (Chaos Monkey), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |
 
@@ -32,9 +33,9 @@ Neste módulo, o seu sistema ganhou réplica, failover, disjuntor, plano B e rol
 Mas aguenta mesmo? Você só vai saber quando um defeito acontecer, de madrugada, ou quando você mesmo causar um, de dia, com o time olhando.
 Quando a Netflix levou o serviço para a nuvem, por volta de dois mil e dez, ela fez a segunda opção. Criou uma ferramenta, o **Chaos Monkey**, que desligava servidores de produção ao acaso, em horário comercial. Quem escrevia um serviço sabia: uma máquina sua vai sumir, então o serviço precisa sobreviver a isso.
 
-### 2. O método: um experimento, não uma bagunça (≈ 1 min 20 s)
+### 2. O método: um experimento, não uma bagunça (≈ 1 min 40 s)
 
-**TELA:** um ciclo de cinco passos em volta do clone, um por vez: "1. estado normal: pedidos/min ≈ 1.200 (valor de exemplo)" → "2. hipótese: se o cache cair, os pedidos/min continuam" → "3. injetar: desligar o cache" → "4. observar: grupo de controle × grupo do experimento" → "5. corrigir e repetir". No passo 4, dois gráficos lado a lado; o do experimento cai um pouco e volta.
+**TELA:** um ciclo de cinco passos em volta do clone, um por vez: "1. estado normal: pedidos/min ≈ 1.200 (valor de exemplo)" → "2. hipótese: se o cache cair, os pedidos/min continuam" → "3. injetar: desligar o cache" → "4. observar: grupo de controle × grupo do experimento" → "5. corrigir e repetir". No passo 4, dois gráficos lado a lado; o do experimento cai um pouco e volta. Depois, duas versões do passo 3 lado a lado: "cache desligado" (a peça apaga, a checagem de saúde marca ✗ e o tráfego desvia em segundos) e "cache lento: +2 s (valor de exemplo)" (a peça continua acesa, a checagem marca ✓, e os bonequinhos de tarefa se acumulam no servidor até ele ganhar um halo de alerta). Rótulo: "lento engana mais que morto".
 
 **NARRAÇÃO:**
 Isso ganhou nome: **chaos engineering**, ou engenharia do caos. E o nome engana, porque o método é o oposto de bagunça. É o método científico aplicado ao seu sistema.
@@ -44,17 +45,18 @@ Terceiro, **injete** um defeito do mundo real: desligar uma máquina, atrasar um
 Quarto, **observe**, comparando com um grupo que não sofreu o defeito.
 Quinto, se a hipótese caiu, você achou um problema antes do usuário. Corrija, e repita. Depois, automatize, para o experimento rodar sempre.
 Repare que o defeito injetado é sempre um que acontece de verdade. Não se trata de inventar catástrofes: o que você quer provar é que as defesas que você construiu funcionam.
+E inclua sempre um experimento de lentidão, não só de queda. Uma peça desligada é fácil: a checagem de saúde percebe e o tráfego desvia. Uma peça que responde, só que em dois segundos, passa na checagem, segura as linhas de execução de quem chama e derruba o resto em cascata. É o experimento que mais acha defeito, porque testa os timeouts e o disjuntor da aula sete ponto quatro.
 
-### 3. Pequeno primeiro, com botão de parar (≈ 1 min)
+### 3. Pequeno primeiro, com botão de parar (≈ 1 min 20 s)
 
-**TELA:** um alvo com três anéis: "ambiente de teste", "1% da produção", "produção". Um ponto começa no anel de dentro e só vai para fora depois de um ✓. Ao lado, um botão grande "parar o experimento" ligado à linha do SLO: quando a linha do erro cruza o SLO, o botão se aperta sozinho. Embaixo, uma lista curta de pré-requisitos com ✓: "métricas e trace (7.6) · rollback (7.7) · time presente".
+**TELA:** um alvo com três anéis: "ambiente de teste", "1% da produção", "produção". Um ponto começa no anel de dentro e só vai para fora depois de um ✓. Ao lado, um botão grande "parar o experimento" ligado à linha do SLO: quando a linha do erro cruza o SLO, o botão se aperta sozinho. Embaixo, uma lista curta de pré-requisitos com ✓: "métricas e trace (7.6) · rollback (7.7) · time presente". No fim, um cartão "backup restaurado" com dois cronômetros: "voltou em: 47 min" e "dado mais recente: 6 h antes da queda" (valores de exemplo).
 
 **NARRAÇÃO:**
 Quebrar de propósito tem regras.
 Comece **pequeno**. O primeiro experimento roda num ambiente de teste. Depois, numa fatia pequena da produção. Esse tamanho tem nome: o **raio de impacto**.
 Tenha uma **condição de parada**: se o erro passar do SLO, o experimento para sozinho e o sistema volta ao normal.
 E tenha os pré-requisitos. Sem métricas, você não vê o que aconteceu. Sem rollback rápido, um experimento vira um incidente. Por isso esta aula fecha o módulo, e não abre.
-Muitos times começam com um **game day**: um dia marcado, com o time reunido, para derrubar uma peça e ver o que acontece. Um bom primeiro experimento é restaurar o backup do banco. Backup que nunca foi restaurado é uma esperança, não um backup.
+Muitos times começam com um **game day**: um dia marcado, com o time reunido, para derrubar uma peça e ver o que acontece. Um bom primeiro experimento é restaurar o backup do banco. Backup que nunca foi restaurado é uma esperança, não um backup. E cronometre: quanto tempo levou para voltar, o seu **tempo de recuperação**, o RTO, e de quando é o último dado que voltou, o seu **ponto de recuperação**, o RPO. Esses dois números, medidos, valem mais que qualquer promessa no papel.
 E anote cada experimento: a hipótese, o resultado, o que foi corrigido. Esse caderno vira a lista dos defeitos que o seu sistema comprovadamente tolera, aquela lista que a primeira aula do módulo pediu para você escrever.
 
 ### 4. O que você abre mão (≈ 20 s)
@@ -75,7 +77,14 @@ Testes automatizados não pegam o comportamento que só aparece quando as peças
 E latência num único serviço pode derrubar outros vinte em cascata, sem ninguém perceber de onde veio.
 E um conselho para quem está estudando: você não precisa de milhões de usuários para aprender isso. O seu próprio projeto é o laboratório. Gere carga artificial, encha o banco com dados de teste, desligue peças de propósito e veja o que quebra.
 
-### 6. Fechamento do módulo (≈ 20 s)
+### 6. Com a IA (≈ 30 s)
+
+**TELA:** uma conversa genérica com uma IA. O pedido: "proponha três experimentos de caos para o meu projeto e escreva o script do primeiro". O script aparece com uma linha "alvo: qualquer servidor"; a palavra "qualquer" ganha um halo na cor de alerta e é trocada por "ambiente: teste · alvo: 1 servidor". Ao lado, um cartão com três campos vazios, preenchidos pela mão do aluno: "hipótese · raio de impacto · condição de parada".
+
+**NARRAÇÃO:**
+A IA é boa para propor experimentos e escrever o script que injeta o defeito. Confira duas coisas antes de rodar. Se o script escolhe o alvo sem travar o ambiente: um seletor genérico demais acha a produção. E se o experimento tem hipótese, raio de impacto e condição de parada escritos por você. E quando a IA disser que a hipótese se confirmou, peça a comparação com o grupo de controle: sem ela, é só uma opinião.
+
+### 7. Fechamento do módulo (≈ 20 s)
 
 **TELA:** a frase-resumo aparece sozinha. Depois, um mapa de metrô com a estação "Módulo 7: aguenta quedas" acendendo no projeto do aluno.
 
@@ -90,15 +99,15 @@ No próximo módulo: onde e como guardar os dados.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Por que chaos engineering não é "derrubar coisas ao acaso em produção"?
-2. O que é o raio de impacto de um experimento, e por que ele começa pequeno?
-3. Cite dois pré-requisitos antes de rodar um experimento de caos em produção.
+1. Um colega propõe, para sexta à tarde, desligar o banco principal de produção "para ver o que acontece". Ainda não há painel com os sinais de ouro, e o rollback é manual. Reescreva a proposta como um experimento de verdade.
+2. O seu experimento de desligar o cache passou: a checagem de saúde tirou o cache e os pedidos seguiram. Por que isso não prova que o sistema aguenta um cache com problema, e qual experimento você rodaria em seguida?
+3. Você restaura o backup do banco num ambiente de teste: leva 3 h e o dado mais recente é de 24 h antes. O SLO da loja aceita 1 h fora do ar por mês, e o negócio diz que perder um dia de pedidos é inaceitável. O que esses números dizem, e o que muda no desenho?
 
 <details><summary>Respostas</summary>
 
-1. Porque é um experimento: tem estado normal medido, hipótese, defeito injetado de forma controlada, comparação com um grupo de controle e condição de parada.
-2. É quanto do sistema e dos usuários o experimento pode afetar. Começa pequeno (ambiente de teste, depois uma fatia da produção) para que, se a hipótese cair, o estrago seja pequeno.
-3. Observabilidade (métricas e traces para ver o que aconteceu) e rollback rápido. Também vale: um SLO para servir de condição de parada e o time presente.
+1. Primeiro os pré-requisitos: painel com os sinais de ouro e rollback rápido. Depois: estado normal medido (pedidos concluídos por minuto), hipótese ("se o primário cair, a réplica é promovida em menos de X min e os pedidos voltam ao normal"), raio de impacto pequeno (ambiente de teste antes da produção), condição de parada ligada ao SLO, time presente, e não numa sexta à tarde.
+2. Porque uma peça desligada é o caso fácil: a checagem de saúde percebe. O caso difícil é a peça lenta, que passa na checagem e segura as linhas de execução de quem chama. Próximo experimento: injetar latência no cache (por exemplo, +2 s) e conferir se o timeout e o disjuntor seguram a cascata.
+3. Tempo de recuperação medido: 3 h, três vezes o orçamento do mês num único incidente. Ponto de recuperação: 24 h, contra "perder um dia é inaceitável". O desenho precisa de backup contínuo (cópia do log de escritas, ou réplica), não só diário, e de um procedimento de restauração mais rápido, ensaiado de novo até caber nos números.
 </details>
 
 ---
@@ -134,3 +143,6 @@ Guarde as anotações: elas entram no redesenho do projeto final.
 | Raio de impacto | quanto do sistema e dos usuários o experimento pode afetar |
 | Condição de parada | a regra que encerra o experimento sozinha se o estrago passar do limite |
 | Game day | um dia marcado, com o time reunido, para derrubar peças de propósito e treinar a recuperação |
+| Falha cinza (peça lenta) | peça que continua respondendo, só que devagar ou com erros às vezes; passa na checagem de saúde e engana mais que uma peça caída |
+| Tempo de recuperação (*RTO*) | quanto tempo o sistema leva para voltar depois de uma queda |
+| Ponto de recuperação (*RPO*) | quanto dado se perde numa queda, medido em tempo (o dado mais recente que volta) |

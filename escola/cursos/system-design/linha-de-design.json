@@ -1,7 +1,7 @@
 {
-  "versao": "1.5.0",
+  "versao": "1.6.0",
   "curso": "system-design",
-  "atualizado_em": "2026-12-04",
+  "atualizado_em": "2026-12-05",
   "origem": "aulas 0.1 (v2) e 0.2 (v1, v2 aprovada pelo dono em 2026-12-04); toda aula do curso lê este arquivo, nunca copia os valores; v1.4.0 (2026-12-04): peças dos módulos 1–4 promovidas, balanceador, variantes e padrões de tela, aplicados por recomendação (dono avalia); v1.5.0 (2026-12-04): variantes Função e Monólito modular do Servidor (API), aplicadas por recomendação (dono avalia)",
   "formato": {
     "largura": 1920,
@@ -457,7 +457,8 @@
       "P18 régua de consistência",
       "P19 a escada de degraus",
       "P20 moldura de transação",
-      "P21 anel de contagem regressiva"
+      "P21 anel de contagem regressiva",
+      "P22 com a IA: pedido e conferência"
     ],
     "evitar": [
       "logo ou tela real de produto",

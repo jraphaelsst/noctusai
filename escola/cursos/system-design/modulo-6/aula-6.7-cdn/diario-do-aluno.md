@@ -11,5 +11,5 @@
 | Algum termo apareceu sem explicação? | |
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
-| Resposta do exercício (cinco cabeçalhos `Cache-Control` analisados + configuração do build + conta de banda) | |
+| Resposta do exercício (cinco cabeçalhos `Cache-Control` analisados + configuração do build, com a página de entrada em `no-cache` + conta de banda) | |
 | Uma frase: o que você leva desta aula? | |

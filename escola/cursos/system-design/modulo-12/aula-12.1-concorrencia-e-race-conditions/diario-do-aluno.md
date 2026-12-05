@@ -11,5 +11,5 @@
 | Algum termo apareceu sem explicação? | |
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
-| Resposta do exercício (fluxo de ler-checar-escrever achado + revisão do código da IA + teste com dois pedidos) | |
+| Resposta do exercício (fluxo de ler-checar-escrever achado + revisão do código da IA, inclusive com duas cópias da API + teste com dois pedidos) | |
 | Uma frase: o que você leva desta aula? | |

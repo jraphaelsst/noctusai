@@ -11,5 +11,5 @@
 | Algum termo apareceu sem explicação? | |
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
-| Resposta do exercício (app escolhido + as 3 respostas) | |
+| Resposta do exercício (app escolhido + as 3 respostas + os 3 testes da rota, se fez o bônus) | |
 | Uma frase: o que você leva desta aula? | |

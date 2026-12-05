@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 15 · Projetando sistemas de ponta a ponta |
-| Duração-alvo | ~4,1 min de narração (≈ 725 palavras a ~175 palavras/min), mais as pausas de interação |
-| Objetivo | Ao final, o aluno empurra o mesmo estado para milhões de telas: sobe a escada polling → long polling → SSE → WebSocket escolhendo pela direção da conversa, usa Pub/Sub sabendo que ele perde mensagem no reconectar (e por que o placar tolera), e calcula conexões por nó. |
+| Duração-alvo | ~5,5 min de narração (≈ 960 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno empurra o mesmo estado para milhões de telas: sobe a escada polling → long polling → SSE → WebSocket escolhendo pela direção da conversa, usa Pub/Sub sabendo que ele perde mensagem no reconectar (e por que o placar tolera), calcula conexões por nó e a banda de um gol, e reconhece SSE que virou polling sem querer. |
 | Pré-requisito | Aula 15.1 · 1.6 (HTTP, 101) · 6.5 (balanceador) · 6.6 (cache) · 7.5 (idempotência) · 13.2 (fila × log) |
-| Fontes (internas, não narradas) | Renato Augusto, YouTube `uiT4oK19hu4` [01:31–11:30] (os quatro transportes) e [33:31–35:01] (uma conexão com o Pub/Sub por processo, não por cliente) · `GwK9hxNS7l4` [00:31–01:30], [16:01–16:30], [40:31–46:00] (placar: estado completo no cache, Pub/Sub por partida, mapa de conexões na memória do servidor) · MDN, "Using server-sent events" e `EventSource` (formato `data:`/`event:`/`id:`/`retry:`, `Last-Event-ID`, limite de 6 conexões por origem no HTTP/1.1) · WHATWG HTML Living Standard, seção Server-sent events · RFC 6455 (WebSocket, `101 Switching Protocols`) · docs do Redis Pub/Sub (entrega no máximo uma vez) · docs do nginx (`X-Accel-Buffering`) · mapa v2, decisões #1, #36 e flags da 15.4 |
+| Fontes (internas, não narradas) | E1, vídeo `E1:V11` [01:31–11:30] (os quatro transportes) e [33:31–35:01] (uma conexão com o Pub/Sub por processo, não por cliente) · `E1:V12` [00:31–01:30], [16:01–16:30], [40:31–46:00] (placar: estado completo no cache, Pub/Sub por partida, mapa de conexões na memória do servidor) · MDN, "Using server-sent events" e `EventSource` (formato `data:`/`event:`/`id:`/`retry:`, `Last-Event-ID`, limite de 6 conexões por origem no HTTP/1.1) · WHATWG HTML Living Standard, seção Server-sent events · RFC 6455 (WebSocket, `101 Switching Protocols`) · docs do Redis Pub/Sub (entrega no máximo uma vez) · docs do nginx (`X-Accel-Buffering`) · mapa v2, decisões #1, #36 e flags da 15.4 · revisão 2026-12-05: caixa de ferramentas #44 (SSE que vira polling sem querer); conta de banda do gol nossa |
 | Aplicação de referência | placar ao vivo de uma Copa do Mundo (real); na tela, placar genérico "Time A × Time B", sem marcas (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -51,35 +51,48 @@ A regra: se só o servidor fala, SSE. Se os dois lados falam o tempo todo, WebSo
 Agora o desenho. O gol entra num log, em ordem. Um worker lê o evento e **recalcula o placar inteiro**: resultado, minuto, autores dos gols, com um número de versão.
 Ele faz duas coisas. Grava o placar pronto no cache, para quem abrir o app agora. E publica o mesmo placar num canal da partida, num serviço de **Pub/Sub**, publicar e assinar.
 Os servidores de SSE assinam esse canal. Cada um guarda na memória quais conexões estão olhando qual partida. Chegou mensagem da partida cento e vinte e três, ele empurra para essas conexões.
-E aqui mora um detalhe que separa este caso do próximo: **um Pub/Sub sem retenção, como o do Redis, não guarda mensagem**. Quem estava desconectado no momento do gol simplesmente não recebe.
+E aqui mora um detalhe que separa este caso do próximo: é o **publicar e esquecer** da aula treze ponto dois. **Um Pub/Sub sem retenção, como o do Redis, não guarda mensagem**. Quem estava desconectado no momento do gol simplesmente não recebe.
 O placar tolera isso porque cada mensagem é o **estado completo**. Perdeu uma, a próxima já traz tudo. E quem reconecta lê o placar do cache primeiro.
 O número de versão fecha a conta: a tela só aplica um placar mais novo do que o que já tem. Mensagem repetida ou atrasada não estraga nada. Como todo padrão assíncrono, este termina com **quem consome sendo idempotente**.
 
-### 4. Conexões por nó e os detalhes que derrubam (≈ 1 min)
+### 4. Conexões por nó e os detalhes que derrubam (≈ 1 min 20 s)
 
-**TELA:** um guardanapo (valores de exemplo): "10 milhões de conexões ÷ 50 a 100 mil por nó ≈ 100 a 200 nós". Os nós aparecem atrás de um **Balanceador**. Depois, uma lista de quatro etiquetas acende uma a uma: "HTTP/2 (6 conexões por origem no HTTP/1.1)" · "proxy sem buffer" · "batimento a cada 15 s" · "`id:` + `Last-Event-ID`". Por fim, uma URL com `?token=...` recebe um ✗ grande (P14), e ao lado aparecem "cookie HttpOnly" e "ticket curto de uso único".
+**TELA:** um guardanapo (valores de exemplo): "10 milhões de conexões ÷ 50 a 100 mil por nó ≈ 100 a 200 nós". Os nós aparecem atrás de um **Balanceador**. Uma segunda linha no guardanapo: "1 gol × 10 milhões × 1 KB ≈ 10 GB em ~2 s ≈ 40 Gbps no total ≈ 270 Mbps por nó"; do Pub/Sub saem só 150 setas, uma por nó, e cada nó se abre em milhares. Depois, uma lista de quatro etiquetas acende uma a uma: "HTTP/2 (6 conexões por origem no HTTP/1.1)" · "proxy sem buffer" · "batimento a cada 15 s" · "`id:` + `Last-Event-ID`". Por fim, uma URL com `?token=...` recebe um ✗ grande (P14), e ao lado aparecem "cookie HttpOnly" e "ticket curto de uso único".
 
 **NARRAÇÃO:**
 Quantos servidores? Faça a conta. Cada conexão aberta ocupa memória e um descritor. Um nó bem ajustado segura dezenas de milhares, talvez cem mil. Dez milhões de conexões dão algo como **cem a duzentos nós**. E cada nó assina o canal de toda partida que alguém nele está olhando.
+E a banda do gol? Dez milhões de mensagens de um quilobyte são dez gigabytes em um ou dois segundos: uns **quarenta gigabits por segundo** no total, menos de trezentos megabits por nó. Repare onde a multiplicação acontece: o Pub/Sub entrega só cento e cinquenta cópias, uma por nó. Quem multiplica por milhares são os nós.
 Quatro detalhes que derrubam SSE em produção. No HTTP um ponto um, o navegador abre no máximo seis conexões por origem; use HTTP dois. Proxies costumam segurar a resposta num buffer; desligue o buffer nessa rota. Mande um batimento de tempos em tempos, para a conexão não ser cortada por inatividade. E numere os eventos: ao reconectar, o navegador informa o último que recebeu.
 Por fim, autenticação: **nunca coloque o token na URL**. URL vaza em log e em histórico. Use cookie seguro, um ticket curto de uso único, ou um cliente de SSE que mande cabeçalho.
 
-### 5. O que você abre mão (≈ 20 s)
+### 5. O que você abre mão (≈ 35 s)
 
-**TELA:** os 150 nós de SSE (valores de exemplo); um deploy derruba um deles, e ~66 mil pontinhos (10 milhões ÷ 150) tentam reconectar ao mesmo tempo, com o halo de alerta. Depois, os reconectes se espalham no tempo (etiqueta "retry com espera aleatória").
+**TELA:** os 150 nós de SSE (valores de exemplo); um deploy derruba um deles, e ~66 mil pontinhos (10 milhões ÷ 150) tentam reconectar ao mesmo tempo, com o halo de alerta. Depois, os reconectes se espalham no tempo (etiqueta "retry com espera aleatória"), e a leitura do placar ao reconectar passa por uma pasta tracejada de **CDN** com a etiqueta "estado completo, cache de 1 s".
 
 **NARRAÇÃO:**
 Conexão aberta não é de graça. Você paga em memória e em operação: cada deploy derruba milhares de conexões, que voltam juntas. Espalhe a reconexão no tempo, ou o reconectar vira o próximo pico.
+E quem reconecta lê o placar primeiro. Se milhões fazem isso juntos, são milhões de leituras da mesma chave. Como o estado completo é igual para todos, ele pode sair de uma URL comum, guardada por um segundo na CDN.
 
-### 6. Da prática (≈ 35 s)
+### 6. Da prática (≈ 50 s)
 
-**TELA:** um mapa simples de entregador se movendo, com uma seta só para baixo, e a etiqueta "servidor → cliente". Depois, um processo de servidor com mil conexões de clientes e uma única linha saindo para o Pub/Sub.
+**TELA:** um mapa simples de entregador se movendo, com uma seta só para baixo, e a etiqueta "servidor → cliente". Depois, um processo de servidor com mil conexões de clientes e uma única linha saindo para o Pub/Sub. Por fim, um log de acesso rolando: a mesma rota `/stream` aparece dezenas de vezes seguidas com `200` e duração de poucos segundos (halo de alerta, etiqueta "virou polling sem querer"), ao lado da linha certa: uma requisição só, aberta há 40 minutos.
 
 **NARRAÇÃO:**
 Quem constrói isso na prática insiste: a maioria das necessidades de tempo real é de mão única. Placar, posição do entregador, status de pedido. SSE resolve, com menos infraestrutura que WebSocket.
 E um cuidado de implementação: cada processo abre **uma** conexão com o Pub/Sub e reparte as mensagens entre os seus clientes. Uma conexão por cliente esgota o Pub/Sub antes do servidor.
+E um sintoma para procurar no log: a rota do stream aparecendo dezenas de vezes seguidas, cada uma durando poucos segundos. É SSE que **virou polling sem querer**: um proxy corta a conexão, o navegador reconecta, e a tela parece funcionar. Uma aba aberta deveria ser uma requisição só, longa.
 
-### 7. Fechamento (≈ 15 s)
+### 7. Com a IA (≈ 35 s)
+
+**TELA:** uma janela de chat genérica, sem marca, devolve um servidor SSE. Três pontos ganham marca de falha (P14), um por vez: "`new EventSource('/stream?token=…')`" · "sem batimento, sem `id:`" · "uma assinatura no Pub/Sub por cliente". Ao lado, as correções: "cookie ou ticket curto" · "batimento + `id:`" · "uma assinatura por processo".
+
+**NARRAÇÃO:**
+Peça à IA que você usa o servidor SSE do placar, e revise três pontos.
+Como o EventSource do navegador não manda cabeçalho, a IA costuma resolver a autenticação com o **token na URL**. Troque por cookie, ticket curto ou cliente que mande cabeçalho.
+Ela costuma esquecer o batimento e o `id:` em cada evento: funciona na sua máquina e cai atrás do proxy.
+E costuma abrir uma assinatura no Pub/Sub para cada cliente. Peça uma por processo.
+
+### 8. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -93,13 +106,13 @@ Na próxima aula: o chat, onde perder uma mensagem não é tolerável.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Um app só precisa mostrar o status do pedido mudando. SSE ou WebSocket? Por quê?
+1. Um app só precisa mostrar o status do pedido mudando, e a equipe quer WebSocket "porque é mais rápido". O que você responde?
 2. Por que o placar pode usar um Pub/Sub sem retenção mesmo sabendo que uma tela desconectada perde a mensagem?
 3. Por que não colocar o token de acesso na URL da conexão SSE?
 
 <details><summary>Respostas</summary>
 
-1. SSE: só o servidor fala. WebSocket entra quando os dois lados falam o tempo todo; a latência, com a conexão aberta, é parecida.
+1. Com a conexão aberta, a latência dos dois é parecida; a diferença é a direção. Aqui só o servidor fala, então SSE resolve com menos infraestrutura. WebSocket entra quando os dois lados falam o tempo todo.
 2. Porque cada mensagem é o placar completo, com versão (e um Pub/Sub sem retenção, como o do Redis, não guarda nada para quem está fora): a próxima mensagem conserta a perdida, e quem reconecta lê o placar do cache.
 3. Porque a URL vaza em logs, no histórico e em cabeçalhos de referência; quem tem o token age como o usuário. Use cookie seguro, ticket curto de uso único ou cabeçalho.
 </details>
@@ -131,3 +144,4 @@ Na próxima aula: o chat, onde perder uma mensagem não é tolerável.
 | Estado completo (*snapshot*) | a mensagem traz tudo, não só a mudança; perder uma não estraga a tela |
 | `Last-Event-ID` | o número do último evento recebido, enviado pelo navegador ao reconectar |
 | Batimento (*heartbeat*) | mensagem vazia periódica que mantém a conexão viva |
+| Polling sem querer | SSE cortado e reaberto em sequência; no log, muitas requisições curtas no lugar de uma longa |

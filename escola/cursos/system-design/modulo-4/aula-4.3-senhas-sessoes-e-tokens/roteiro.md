@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 4 · Segurança básica (todo sistema precisa) |
-| Duração-alvo | ~4,8 min de narração (≈ 841 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~5,7 min de narração (≈ 996 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe guardar senha do jeito certo, entendendo cada degrau pela história do ataque (texto puro → hash rápido → sal → custo → Argon2id + pepper), e escolhe entre sessão no servidor e token assinado pelo que cada um custa, sobretudo na hora de revogar o acesso. |
 | Pré-requisito | Aula 4.1 (autenticação) · Aula 4.2 (HTTPS) · Aula 3.1 (onde mora o estado) |
-| Fontes (internas, não narradas) | S3 L03 51:00–51:30 · S3 insight I1-35 · Renato Augusto, YouTube `VW2mywTTz80` [02:02–37:00] (a escada de ataque inteira: texto puro, hash rápido, mesma senha na mesma linha, tabela pré-calculada de senhas vazadas, sal, fator de custo, GPU, Argon2id com custo de memória, pepper) · Renato Augusto, YouTube `uiT4oK19hu4` [35:31–36:00] (token na URL, usado aqui como anti-exemplo) · OWASP Password Storage Cheat Sheet (ordem: Argon2id; scrypt; bcrypt com custo ≥ 10 em legado; PBKDF2 quando FIPS é exigido; pepper por HMAC ou cifra do hash, chave num cofre de segredos; refazer o hash no login quando os parâmetros mudam) · OWASP Authentication Cheat Sheet (comparação em tempo constante, limite de tentativas, MFA) · formato PHC de string de hash (Argon2) e formato modular do bcrypt (`$2b$`, 22 caracteres de sal, 31 de hash; lê no máximo 72 bytes da entrada) · Oechslin (2003) (rainbow table: cadeias com funções de redução, diferente de uma tabela de consulta simples) · RFC 9106 (Argon2) · OWASP Session Management Cheat Sheet · RFC 6265 (cookies: HttpOnly, Secure) · RFC 7519 (JWT) · OpenID Connect Core 1.0 (ID token) · RFC 6749 (OAuth 2.0) |
+| Fontes (internas, não narradas) | S3 L03 51:00–51:30 · S3 insight I1-35 · E1, vídeo `E1:V19` [02:02–37:00] (a escada de ataque inteira: texto puro, hash rápido, mesma senha na mesma linha, tabela pré-calculada de senhas vazadas, sal, fator de custo, GPU, Argon2id com custo de memória, pepper) · E1, vídeo `E1:V11` [35:31–36:00] (token na URL, usado aqui como anti-exemplo) · OWASP Password Storage Cheat Sheet (ordem: Argon2id; scrypt; bcrypt com custo ≥ 10 em legado; PBKDF2 quando FIPS é exigido; pepper por HMAC ou cifra do hash, chave num cofre de segredos; refazer o hash no login quando os parâmetros mudam) · OWASP Authentication Cheat Sheet (comparação em tempo constante, limite de tentativas, MFA) · formato PHC de string de hash (Argon2) e formato modular do bcrypt (`$2b$`, 22 caracteres de sal, 31 de hash; lê no máximo 72 bytes da entrada) · Oechslin (2003) (rainbow table: cadeias com funções de redução, diferente de uma tabela de consulta simples) · RFC 9106 (Argon2) · OWASP Session Management Cheat Sheet · RFC 6265 (cookies: HttpOnly, Secure) · RFC 7519 (JWT) · OpenID Connect Core 1.0 (ID token) · RFC 6749 (OAuth 2.0) · OWASP Password Storage Cheat Sheet (piso para Argon2id: 19 MiB, 2 passadas, paralelismo 1) · OWASP Session Management e Authentication Cheat Sheets (novo identificador de sessão no login, fixação de sessão; mensagem de erro genérica, enumeração de contas) |
 | Aplicação de referência | uma base vazada com senhas em MD5 (genérica, sem marca) · "Entrar com Google" · o login do clone (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): reescrita sobre a escada de ataque (texto puro → hash rápido → sal → custo → Argon2id + pepper), com bcrypt aceitável, pepper como HMAC num cofre e token na URL como anti-exemplo; continua uma aula só (G5 não aplicada) |
+| Mudanças | v1 (2026-12-04): reescrita sobre a escada de ataque (texto puro → hash rápido → sal → custo → Argon2id + pepper), com bcrypt aceitável, pepper como HMAC num cofre e token na URL como anti-exemplo; continua uma aula só (G5 não aplicada) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): precisão ortográfica ("criptografia" minúsculo); piso de parâmetros da OWASP na tela; sessão: número novo a cada login (fixação) e apagar sessões ao sair ou trocar a senha; "Da prática" ganha a mensagem única de login (enumeração de contas); bloco novo "Com a IA" (hash rápido ou sal fixo, comparação com `==`, senha no log); checklist do exercício com log e mensagem de erro |
 | Versões precisas ensinadas | tabela de consulta ≠ rainbow table · bcrypt continua aceitável (custo ≥ 10) onde já existe; a conta de GPU da fonte é ilustrativa, não medida · pepper aplicado como chave de HMAC, guardado num cofre (concatenar pode passar dos 72 bytes que o bcrypt lê) · hash ≠ criptografia · JWT é credencial de portador: "não é segredo" vale para o conteúdo, não para o token |
 | Produção (vídeo) | não produzida |
 
@@ -31,17 +31,17 @@
 O banco de dados do seu app vazou. O atacante abre a tabela de usuários. Quanto tempo ele leva para descobrir as senhas?
 A resposta depende de um degrau por vez de uma escada. Cada degrau nasceu de um ataque que derrubou o anterior.
 
-### 2. Texto puro e hash rápido (≈ 55 s)
+### 2. Texto puro e hash rápido (≈ 1 min)
 
 **TELA:** primeiro quadro: a coluna "senha" mostra "123456", "amor2010", "123456" em texto aberto, com um ✗ na cor de alerta. Segundo quadro: a mesma coluna vira "hash MD5" com sequências embaralhadas; a linha de Ana e a de Carla mostram **o mesmo hash** e se acendem juntas. Ao lado, uma lista enorme "senhas vazadas → hash" (valores de exemplo) e um contador "bilhões de palpites por segundo".
 
 **NARRAÇÃO:**
 Degrau zero: a senha guardada em **texto puro**. Vazou o banco, vazaram as senhas, e quem repete senha em outros sites perde tudo.
-Degrau um: guardar um **hash**. Um hash é uma função de mão única: a mesma entrada sempre dá a mesma saída, e não existe caminho de volta. No login, o sistema calcula o hash do que a pessoa digitou e compara. E hash não é criptografia: Criptografia tem chave e volta; hash não volta.
+Degrau um: guardar um **hash**. Um hash é uma função de mão única: a mesma entrada sempre dá a mesma saída, e não existe caminho de volta. No login, o sistema calcula o hash do que a pessoa digitou e compara. E hash não é criptografia: criptografia tem chave e volta; hash não volta.
 Mas o hash rápido caiu por dois motivos. Primeiro, a mesma senha dá o mesmo hash: Ana e Carla aparecem iguais. Segundo, existem listas com bilhões de senhas reais, vindas de vazamentos antigos. O atacante calcula o hash de cada uma uma vez, numa **tabela de consulta**, e procura os hashes do seu banco nela. Com MD cinco ou SHA duzentos e cinquenta e seis, uma placa de vídeo testa bilhões por segundo.
 Muita gente chama isso de rainbow table; a rainbow table é uma variante comprimida, e a tabela simples já basta.
 
-### 3. Sal e custo (≈ 1 min)
+### 3. Sal e custo (≈ 45 s)
 
 **TELA:** terceiro quadro: a tabela ganha a coluna "sal", com um valor aleatório diferente por linha; os hashes de Ana e Carla deixam de ser iguais, e a lista pré-calculada ganha um ✗. Quarto quadro: a coluna "hash" vira uma string anotada por partes, cada parte com uma cor e uma seta: `$2b$` "algoritmo" · `12$` "custo" · 22 caracteres "sal" · 31 caracteres "hash". O contador de palpites cai para "poucos por segundo, por núcleo" (valores de exemplo). Depois, uma fileira de núcleos de placa de vídeo, cada um testando senhas em paralelo.
 
@@ -50,26 +50,26 @@ Degrau dois: o **sal**. Um valor aleatório, diferente para cada usuário, mistu
 Só que, com um hash rápido, linha por linha ainda é rápido. Daí o degrau três: o **custo**. Um hash feito para senha é **lento de propósito**. No bcrypt, o custo vai escrito na própria string, e cada ponto a mais dobra o tempo. Um quarto de segundo não pesa num login; pesa em bilhões de palpites.
 O atacante responde com paralelismo: uma placa de vídeo tem milhares de núcleos, cada um testando uma senha. O bcrypt usa pouca memória, então cabem muitos ao mesmo tempo.
 
-### 4. Argon2id e pepper (≈ 1 min)
+### 4. Argon2id e pepper (≈ 55 s)
 
-**TELA:** quinto quadro: a string vira `$argon2id$v=19$m=65536,t=3,p=4$<sal>$<hash>`, anotada: "versão", "memória (64 MiB)", "passadas", "paralelismo", "sal", "hash" (valores de exemplo). A fileira de núcleos agora esbarra numa barra "memória da placa", e só alguns acendem. Sexto quadro: aparece uma chave, "pepper", **fora** do Banco de dados, dentro de um cofre com o rótulo "cofre de segredos"; uma seta "HMAC" liga a chave ao cálculo. Embaixo, uma escada com quatro degraus: "Argon2id · scrypt · bcrypt (legado, custo ≥ 10) · PBKDF2 (quando a norma exige)".
+**TELA:** quinto quadro: a string vira `$argon2id$v=19$m=65536,t=3,p=4$<sal>$<hash>`, anotada: "versão", "memória (64 MiB)", "passadas", "paralelismo", "sal", "hash" (valores de exemplo). A fileira de núcleos agora esbarra numa barra "memória da placa", e só alguns acendem. Sexto quadro: aparece uma chave, "pepper", **fora** do Banco de dados, dentro de um cofre com o rótulo "cofre de segredos"; uma seta "HMAC" liga a chave ao cálculo. Embaixo, uma escada com quatro degraus: "Argon2id · scrypt · bcrypt (legado, custo ≥ 10) · PBKDF2 (quando a norma exige)". Num canto, uma etiqueta pequena: "piso de referência da OWASP para Argon2id: 19 MiB, 2 passadas, paralelismo 1".
 
 **NARRAÇÃO:**
 Degrau quatro: o **Argon dois i-dê**. Além de tempo, ele exige **memória**: dezenas de megabytes para cada hash. A placa de vídeo tem muitos núcleos, mas pouca memória para cada um, e o paralelismo do atacante encolhe. É a primeira escolha hoje. Depois vem o scrypt. O bcrypt continua aceitável onde já existe, com custo de pelo menos dez. E o PBKDF dois, quando uma norma exige.
 Degrau cinco, opcional: o **pepper**. É um segredo único do sistema, que **não** fica no banco. Ele entra como chave de um HMAC sobre a senha, e mora num cofre de segredos. Assim, quem leva só o banco não consegue nem começar. Não concatene o pepper à senha: o bcrypt só lê os primeiros setenta e dois bytes.
 Dois cuidados. Quando você sobe os parâmetros, ou troca o pepper, refaça o hash no próximo login. E compare sempre com a função da biblioteca, que leva o mesmo tempo para acertar ou errar.
 
-### 5. Depois do login: sessão ou token (≈ 1 min)
+### 5. Depois do login: sessão ou token (≈ 1 min 10 s)
 
 **TELA:** a tela se divide. À esquerda, "Sessão": o **Servidor (API)** guarda "número → Ana" na peça **Banco de dados** (ou **Cache**) e entrega o número ao **Cliente** num cookie com as etiquetas "Secure" e "HttpOnly". À direita, "Token": um cartão "quem: Ana · vale até: 10h15" com selo de assinatura (valores de exemplo). Depois, o mesmo cartão aparece colado num endereço, "…/eventos?token=…", e se espalha para três caixas na cor de alerta: "log do servidor", "histórico", "Referer".
 
 **NARRAÇÃO:**
 Para não pedir a senha a cada clique, o login entrega uma **credencial**.
-**A sessão:** um número aleatório, guardado no servidor e enviado num **cookie** que só viaja por HTTPS e fica fora do alcance do JavaScript da página. Para cortar o acesso, basta apagar a linha. O custo é uma consulta por pedido.
+**A sessão:** um número aleatório, guardado no servidor e enviado num **cookie** que só viaja por HTTPS e fica fora do alcance do JavaScript da página. Para cortar o acesso, basta apagar a linha. O custo é uma consulta por pedido. Dois cuidados: gere um número novo a cada login, para ninguém plantar um número conhecido antes; e apague as sessões quando a pessoa sai ou troca a senha.
 **O token assinado**, quase sempre um **JWT**: o servidor escreve "esta é a Ana, até tal hora" e assina. Qualquer servidor confere sem consultar nada. O custo aparece ao cortar o acesso: ele vale até vencer. Por isso dura minutos e é renovado por um segundo token que o servidor consegue cancelar.
 E nunca ponha o token no endereço. Você vai ver gente dizendo que o JWT não é segredo. O **conteúdo** não é, porque é assinado e não cifrado. Mas o token em si é uma credencial: quem tem, age como você. E endereço vaza em log, em histórico e no cabeçalho Referer. Use cookie, um ticket curto de uso único ou o cabeçalho de autorização.
 
-### 6. "Entrar com Google" e o que você abre mão (≈ 25 s)
+### 6. "Entrar com Google" e o que você abre mão (≈ 20 s)
 
 **TELA:** o Cliente do clone mostra o botão genérico "Entrar com provedor". Uma caixa cinza "provedor de identidade" pede a senha e devolve um cartão assinado "quem: ana@exemplo.com". Depois, uma balança: "hash lento: segundos de CPU e memória por login" × "o vazamento deixa de ser catástrofe".
 
@@ -77,15 +77,26 @@ E nunca ponha o token no endereço. Você vai ver gente dizendo que o JWT não �
 No "Entrar com Google", o seu app nem vê a senha. O provedor autentica e devolve um comprovante assinado, pelos padrões **OAuth dois** e **OpenID Connect**. A autorização continua sua.
 O preço da escada: cada login gasta processamento e memória do seu servidor. Calibre os parâmetros medindo na sua máquina.
 
-### 7. Da prática (≈ 25 s)
+### 7. Da prática (≈ 40 s)
 
-**TELA:** um bloco de código genérico "login caseiro" ganha um ✗. Ao lado, uma caixa "biblioteca de autenticação do framework ou provedor de identidade" ganha um ✓, com três etiquetas: "limite de tentativas", "segundo fator", "hash atualizado no login".
+**TELA:** um bloco de código genérico "login caseiro" ganha um ✗. Ao lado, uma caixa "biblioteca de autenticação do framework ou provedor de identidade" ganha um ✓, com três etiquetas: "limite de tentativas", "segundo fator", "hash atualizado no login". Depois, duas telas de login com mensagens diferentes, "e-mail não cadastrado" e "senha errada", ganham ✗; elas se fundem numa só, "e-mail ou senha incorretos", com ✓.
 
 **NARRAÇÃO:**
 Da nossa experiência: **não construa autenticação sozinho**. Use a biblioteca madura do seu framework ou um provedor de identidade. Por cima do hash, limite as tentativas de login e ofereça um segundo fator.
+E cuidado com o que a tela de login conta. "E-mail não cadastrado" e "senha errada" são mensagens diferentes, e com elas qualquer um descobre quais e-mails têm conta. Use uma mensagem só, "e-mail ou senha incorretos". O mesmo vale para o "esqueci minha senha".
 Na nossa opinião, a sessão em cookie é o ponto de partida mais simples para a maioria dos apps web. O token vale a pena quando muitos serviços conferem a identidade sem um lugar central.
 
-### 8. Fechamento (≈ 10 s)
+### 8. Com a IA (≈ 30 s)
+
+**TELA:** um cartão "peça à IA" com o pedido "cadastro e login com Argon2id, usando a biblioteca padrão da linguagem". Ao lado, um cartão "confira" com três itens que ganham ✗ um de cada vez: "`sha256(senha)` ou um sal fixo no código", "`if hash == hash_digitado`" e uma linha de log genérica com `"senha": "…"` no corpo do pedido.
+
+**NARRAÇÃO:**
+A IA escreve um login completo em segundos. Peça com Argon dois i-dê e a biblioteca padrão da sua linguagem, e confira três coisas.
+Se aparecer um hash rápido, como SHA duzentos e cinquenta e seis, ou um sal fixo no código, recuse.
+Se a comparação for feita na mão, com um sinal de igual, troque pela função de verificação da biblioteca.
+E procure os logs: é comum o código registrar o corpo inteiro do pedido, com a senha aberta dentro.
+
+### 9. Fechamento (≈ 15 s)
 
 **TELA:** a escada inteira, do texto puro ao Argon2id com pepper, e a frase-resumo.
 
@@ -121,6 +132,8 @@ Na próxima aula: quem pode chamar a sua API, e de onde.
    - a comparação usa a função de verificação da biblioteca, e não uma comparação de textos na mão?
    - os parâmetros (memória, passadas) estão na string e o login refaz o hash quando eles mudam?
    - se houver pepper, ele vem de um cofre de segredos, e não do código nem do banco?
+   - algum log grava o corpo do pedido de login (com a senha dentro)?
+   - a mensagem de erro é a mesma para e-mail inexistente e senha errada?
 3. Para o clone, escolha sessão ou token e justifique em duas linhas: o que você ganha e o que paga.
 
 Atenção: se abrir um JWT num decodificador on-line, use um token de teste, nunca um token real de produção.
@@ -151,6 +164,8 @@ Atenção: se abrir um JWT num decodificador on-line, use um token de teste, nun
 | Cookie (`Secure`, `HttpOnly`) | dado que o navegador guarda e devolve ao site; `Secure` = só HTTPS, `HttpOnly` = fora do alcance do JavaScript |
 | Token assinado (JWT) | cartão com quem é e até quando vale, assinado; o conteúdo é legível, o token é credencial de portador |
 | Revogar | cortar um acesso antes do prazo |
+| Fixação de sessão | ataque em que alguém planta um número de sessão conhecido antes do login; evita-se gerando um número novo a cada login |
+| Enumeração de contas | descobrir quais e-mails têm conta pelas mensagens ou pelo tempo de resposta do login e do "esqueci minha senha" |
 | Token de renovação (*refresh token*) | token de vida longa, cancelável pelo servidor, usado para pegar novos tokens curtos |
 | OAuth 2.0 / OpenID Connect | padrões abertos para delegar o login a outro provedor (ex.: "Entrar com Google") |
 | Provedor de identidade | o serviço que faz a autenticação no lugar do seu app |

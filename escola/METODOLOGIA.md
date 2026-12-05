@@ -52,10 +52,15 @@ Toda aula segue a mesma ordem:
 3. Um exemplo real.
 4. "O que você abre mão" (o custo ou a troca daquela ideia).
 5. **"Da prática"**: um conselho de quem já viveu aquilo (§4).
-6. Fechamento com a frase-resumo.
-7. O teste da aula: 3 perguntas opcionais, para autoavaliação.
-8. Um exercício curto, aplicado a algo real.
-9. Glossário da aula.
+6. **"Com a IA"** (≈ 30 s): o que pedir à IA sobre o tema e os 1–3 erros típicos de um
+   assistente de IA nesse assunto, que o aluno precisa pegar na revisão (§0: a IA executa,
+   você julga). Num tema de estudo ou de carreira, o bloco é sobre estudar e decidir com IA.
+   *(Piloto, 2026-12-05, aplicada por recomendação; dono avalia.)*
+7. Fechamento com a frase-resumo.
+8. O teste da aula: 3 perguntas opcionais, para autoavaliação. De preferência **cenários de
+   decisão** ("o que você faz quando…"), não perguntas de memória.
+9. Um exercício curto, aplicado a algo real.
+10. Glossário da aula.
 
 O roteiro alterna blocos **NARRAÇÃO** (o texto da voz) e **TELA** (o que a animação ou a
 tela interativa mostra).
@@ -71,6 +76,10 @@ histórias que os livros não contam. Isso entra no curso, **reescrito por nós*
 - opinião é marcada como opinião; onde a fonte simplifica demais, a aula ensina a versão
   precisa e diz por quê;
 - os visuais das fontes servem de referência, nunca de cópia.
+- **o especialista não é nomeado (decisão do dono, 2026-12-05):** nem na narração, nem na
+  documentação do curso no repositório. A fonte aparece como um código (E1, E2…) e cada vídeo
+  por apelido; a chave fica em `_private-studies/`, fora do git. O conselho é contado na nossa
+  voz ("um conselho de quem trabalha com isso…"), sem atribuição.
 
 **O especialista é a primeira fonte, não uma fonte inquestionável (decisão do dono,
 2026-12-04).** Para cada solução, ferramenta ou caminho que ele propõe, a pergunta é: é a

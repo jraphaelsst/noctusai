@@ -11,5 +11,5 @@
 | Algum termo apareceu sem explicação? | |
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
-| Resposta do exercício (os 3 defeitos, a cadeia de cada um e onde cortar) | |
+| Resposta do exercício (os 3 defeitos, a cadeia de cada um, onde cortar e o tratamento que engole o erro) | |
 | Uma frase: o que você leva desta aula? | |

@@ -1,4 +1,4 @@
-# S2 — Renato Augusto's DDIA review video: synthesis
+# S2 — the expert's (E1) DDIA review video: synthesis
 
 Source: S2 in `../00-sources/SOURCES.md`. Our synthesis, not a transcript.
 

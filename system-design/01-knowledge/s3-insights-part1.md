@@ -1,7 +1,7 @@
-# S3 — "O Mapa do Arquiteto", lessons 01–04: insights bank
+# S3 — S3 (curso pago do especialista), lessons 01–04: insights bank
 
 Source: S3 in `../00-sources/SOURCES.md`, lessons 01–04. Companion to
-`s3-mapa-do-arquiteto-part1.md` (which holds the topic list and resources).
+`s3-expert-course-part1.md` (which holds the topic list and resources).
 **Our synthesis, not a transcript.** Written 2026-12-04.
 
 This bank keeps the advice, opinions, judgment and real-experience stories. Sales talk

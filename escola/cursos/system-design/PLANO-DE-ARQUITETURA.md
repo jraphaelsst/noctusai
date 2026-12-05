@@ -179,7 +179,7 @@ sem tom de correção pessoal ("é comum ouvir… a versão precisa é…").
 
 As flags de cada módulo estão na §3; a lista completa por aula, na coluna "Da prática" do mapa.
 
-### 2.5 "A solução do Renato × a alternativa"
+### 2.5 "A solução do especialista × a alternativa"
 
 Postura da escola (`../../METODOLOGIA.md` §4): o especialista é a primeira fonte, não uma fonte
 inquestionável. Em cada solução dele a aula responde: é a melhor opção para **esse** problema
@@ -409,7 +409,7 @@ simulada) usa a rubrica da 15.1.
 Livros pela 1ª edição do DDIA (Kleppmann, 2017), que é a numeração usada em todo o curso.
 Fontes da web: só o que é público; nada é citado, tudo é paráfrase nossa.
 
-| Aula | Situação | Fontes (núcleo) | Gancho do Renato |
+| Aula | Situação | Fontes (núcleo) | Gancho do especialista |
 |---|---|---|---|
 | **15.8** Rate limiter | vazia | RFC 6585 §4 (429 Too Many Requests); RFC 9110 §10.2.3 (`Retry-After`); rascunho IETF `draft-ietf-httpapi-ratelimit-headers`; docs do GitHub "Rate limits for the REST API"; blog do Stripe "Scaling your API with rate limiters" (2017); blog da Cloudflare sobre rate limiting com janela deslizante (2017); docs do Redis (`INCR` e o padrão de rate limiter); Alex Xu, *System Design Interview* vol. 1, cap. 4 | TICKET [15:01] e LB [24:00] listam limite no gateway sem explicar |
 | **12.9** Raft | vazia | Ongaro e Ousterhout, "In Search of an Understandable Consensus Algorithm" (USENIX ATC 2014, versão estendida); raft.github.io (como referência de estudo; a animação não é reproduzida); DDIA cap. 9 ("Fault-Tolerant Consensus"); docs do etcd (FAQ e guia de operação); docs do Kubernetes "Operating etcd clusters" | BANCO [39:00] aponta para uma animação externa |
