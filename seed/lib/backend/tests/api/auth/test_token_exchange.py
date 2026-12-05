@@ -320,3 +320,29 @@ def test_factory_builds_real_with_supabase_creds():
         supabase_anon_key="anon-key",
     )
     assert isinstance(ex, SupabaseTokenExchanger)
+
+
+# ── owner-checked lock release (atomic compare-and-delete) ───────────
+
+
+def _release_case(stored: str):
+    client = _client()
+    ex = _make(None, client, refresh_fn=None)
+    key = ex._lock_key("sid-1")
+
+    async def go():
+        await client.set(key, stored, nx=True, ex=5)
+        await ex._release_lock("sid-1", "our-token")
+        return await client.get(key)
+
+    return _run(go())
+
+
+def test_release_with_other_token_leaves_lock_in_place():
+    pytest.importorskip("lupa", reason="fakeredis needs lupa to run Lua EVAL")
+    assert _release_case("their-token") == "their-token"
+
+
+def test_release_with_own_token_deletes_lock():
+    pytest.importorskip("lupa", reason="fakeredis needs lupa to run Lua EVAL")
+    assert _release_case("our-token") is None

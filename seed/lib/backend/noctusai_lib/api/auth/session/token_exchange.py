@@ -61,6 +61,11 @@ _DEFAULT_SKEW_SECONDS = 60
 # trip, short enough that a crashed refresher can't wedge a session for long.
 _DEFAULT_LOCK_TTL_SECONDS = 5
 _LOCK_KEY_PREFIX = "nai_lock:"
+# Atomic owner-checked release (the standard Redis SET NX lock release).
+_RELEASE_LOCK_LUA = (
+    "if redis.call('get', KEYS[1]) == ARGV[1] then "
+    "return redis.call('del', KEYS[1]) else return 0 end"
+)
 
 
 class TokenExchangeError(Exception):
@@ -258,18 +263,16 @@ class SupabaseTokenExchanger:
         return bool(acquired)
 
     async def _release_lock(self, session_id: str, lock_token: str) -> None:
-        """Compare-and-delete: only drop the lock if we still own it.
+        """Atomic compare-and-delete: only drop the lock if we still own it.
 
         If our refresh overran the lock TTL, another worker may now hold the
-        key — deleting it blindly would release THEIR lock. So we delete only
-        when the stored token still matches ours. (A rare check-then-delete
-        race remains but is bounded by the short TTL; the cost is at most one
-        extra refresh, never a wrongful unlock of a different session.)
+        key; deleting it blindly would release THEIR lock. The check and the
+        delete run as one Lua script, so no worker can take the key between.
         """
         try:
-            current = await self._lock.get(self._lock_key(session_id))
-            if current == lock_token:
-                await self._lock.delete(self._lock_key(session_id))
+            await self._lock.eval(
+                _RELEASE_LOCK_LUA, 1, self._lock_key(session_id), lock_token
+            )
         except Exception as exc:  # noqa: BLE001 — never fail a request on unlock
             logger.warning("failed to release refresh lock (will TTL-expire): %s", exc)
 
