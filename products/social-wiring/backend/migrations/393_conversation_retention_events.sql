@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration 392 · social_wiring: conversation retention events (sw-conversation-retention-dryrun, gap L1)
+-- Migration 393 · social_wiring: conversation retention events (sw-conversation-retention-dryrun, gap L1)
 -- ============================================================================
 -- The published Julia privacy notice promises 180 days of conversation data (julia_aviso_service.RETENCAO_DIAS); the
 -- time-based purge (seed noctusai_lib.integrations.whatsapp.inbox.retention) records what it would delete (dry_run, the

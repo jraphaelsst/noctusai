@@ -13406,7 +13406,7 @@ _SW_CONVERSATION_RETENTION_EVENTS_PROBES: tuple[GuardProbe, ...] = tuple(
     GuardProbe(
         id=f"social_wiring.conversation_retention_events.{op.lower()}_refused", product="social-wiring",
         schema="social_wiring", guard_name="guard_conversation_retention_events_append_only", kind="write_refusal",
-        migrations=("392_conversation_retention_events.sql",),
+        migrations=("393_conversation_retention_events.sql",),
         rationale=("The conversation-retention event log is the evidence of what the LGPD purge simulated and erased "
                    "(and the owner's basis for switching it from dry_run to delete): an UPDATE or DELETE would rewrite it."),
         sql=_do_block(f"""
