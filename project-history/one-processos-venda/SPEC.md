@@ -1,0 +1,321 @@
+# SPEC — Processos de venda da ONE + Assistente do Gilson
+
+> Status: **consolidado 2026-12-05** (owner interview, sessão noctusai-0e). Fonte viva com histórico das decisões:
+> https://claude.ai/artifact/Y9i5AdXgdKw3mgkJeeGeXh. Este arquivo é a versão que o build segue.
+> Nenhum nome de cliente, CPF ou transcrição entra aqui (dados de AMOSTRA apenas).
+
+## 1. Problema
+
+O Gilson (gestor comercial e dono da ONE Consultoria) conduz pessoalmente cada venda da proposta até o aceite, e o
+time leva o processo do contrato até as chaves. Hoje:
+
+- a proposta chega picada por WhatsApp, ligação e e-mail; o jurídico (Marina) leva ~1 h por contrato quando a
+  informação vem completa e até 1 dia quando não vem; ~15 processos correm em paralelo;
+- o contrato vai e volta até ~20 vezes, porque compradores e vendedores revisam com IA (cláusulas sem base no
+  Código Civil, que tiram garantias do vendedor); o Gilson perdeu 6–8 h num único caso;
+- ninguém sabe "com quem está a bola"; corretores e clientes ligam para o Gilson para saber o status;
+- o WhatsApp e o e-mail do Gilson estão lotados, e ele não sabe o que responder primeiro.
+
+Sinal de sucesso: o Gilson abre o celular e vê só o que espera decisão dele; o corretor acompanha sozinho; ninguém
+pergunta status por telefone; o contrato fecha em menos rodadas.
+
+## 2. Decisões (owner, 2026-12-05)
+
+| # | Decisão |
+|---|---|
+| D1 | Org: ONE Consultoria (org One). |
+| D2 | **Todas as telas no `assistant`** (mobile-first). O **agregado vive no social-wiring (SW)**; o assistant é cliente da API de comandos do SW. Cadeia de escrita: assistant → SW → Vista (outbox, motivo + nota datada). Na fase 1 o SW lê do Vista. |
+| D3 | Event-store (E2) por **negociação** (seed `es_*` + `execute()`), `imported_initial_state` no corte; quadro, ficha, Status e linha do tempo são projeções. |
+| D4 | Fonte da verdade por campo: processo (etapa, subetapa, campos de status, comentários, próxima ação) = nosso; cadastro (cliente, imóvel, valor de tabela) = Vista. |
+| D5 | O sistema começa em **"proposta recebida"**; leads e funil anterior não aparecem. |
+| D6 | O processo nasce quando o **corretor registra a proposta** (admins também podem abrir). |
+| D7 | Etapas **e subetapas**, com campos de status estruturados em todas. |
+| D8 | **Duas assinaturas**: financiado = contrato de compra e venda (CCV) + contrato do banco; à vista = CCV + escritura. |
+| D9 | Fim: … → chaves → nota fiscal → encerrado. |
+| D10 | Contrato: admin/Marina redige → Marina conclui e envia para aprovação → **Gilson revisa e aprova** (vira vigente) ou devolve com apontamentos → enviado às partes; cada pedido das partes vira apontamento e o ciclo se repete. Gilson valida tudo no final. |
+| D11 | Papéis: Gilson = dono (acesso total, MFA). Admins = Josi, Tami (secretárias), Marina (jurídico; contratos do negócio e do financiamento), Cindy (corretora com papel de admin aqui) — **todos os admins fazem tudo**, com log de quem fez o quê. Corretores = só os processos das casas deles, **só aba Status + registrar propostas**. |
+| D12 | Indicador **"não visto"** por usuário, como conversas não abertas do WhatsApp. |
+| D13 | Avisos: WhatsApp interno + e-mail + resumo diário do Gilson. |
+| D14 | Documentos: upload no sistema (bucket privado, URL assinada curta, acesso registrado) + "Baixar pasta do processo" (.zip) ao encerrar. Documentos pessoais apagáveis a pedido; certidões da venda ficam. |
+| D15 | Triagem IA: WhatsApp (WAHA, número atual, risco aceito por escrito) + Gmail (Workspace; app externo em produção não verificado, `gmail.modify`, admin do Workspace da ONE marca o app como confiável). |
+| D16 | Mockup interativo para o Gilson comentar; **o build segue em paralelo até prod** exatamente como o mockup; os comentários dele viram mudanças. |
+| D17 | assistant vai para produção (aprovado). O dono autorizou em chat, 2026-12-05: "eu autorizo deploy para produção de tudo" — registrar essa frase via `noctus.dev.prod_consent` em cada promoção. |
+
+## 3. Papéis e permissões
+
+| Papel | Quem | Vê | Faz |
+|---|---|---|---|
+| Dono | Gilson | todos os processos, tudo | tudo; aprova minuta; concede/revoga acessos; configura avisos |
+| Admin | Josi, Tami, Marina, Cindy | todos os processos, tudo | tudo exceto aprovar a minuta vigente e conceder papel de dono; registra campos, documentos, comentários, envia minuta para aprovação |
+| Corretor | cada corretor | só processos em que é participante; **só a aba Status** (linha do tempo didática) | registrar proposta/contraproposta e retornos na própria negociação; comentar na aba Status |
+
+- Participação é por processo: o corretor que registra a proposta vira participante automaticamente; o Gilson (ou
+  admin) adiciona/remove participantes. Concessões são eventos (`AcessoConcedido`/`AcessoRevogado`) projetados em
+  `processo_participantes`.
+- Checagem **no servidor** (SW) e por RLS em toda tabela e projeção, inclusive documentos e links diretos. Ids não
+  enumeráveis (uuid). Sem bucket público. Toda rota e tabela declara tier (`security/access-tiers.md`). Testes de auth
+  `== 401` / `== 403` estritos.
+- A visão do corretor é uma **projeção própria e mais estreita** (Status), não uma cópia filtrada da ficha: nunca
+  carrega CPF/RG, documentos, minuta, valores internos ou comentários internos.
+- "Senha master" = papel Dono com MFA, nunca senha compartilhada. Comandos do Dono (aprovar minuta, conceder acesso)
+  e a exportação .zip exigem **AAL2** no JWT (step-up), não só MFA cadastrado.
+
+**Controles obrigatórios (security, P0/P1):**
+
+- **P0 — RLS por participação.** As policies atuais do SW são org-wide `FOR ALL` e o corretor é `member`: hoje qualquer
+  corretor lê todos os processos via PostgREST. Substituir por policy por papel; corretor só lê
+  `processo_status_didatico` onde `EXISTS processo_participantes(ativo)`; revogar `authenticated` de ficha, detalhes,
+  linha do tempo e documentos. Toda tabela nova `tier:org` com REVOKE explícito. Prova: JWT do corretor B lendo ids do
+  caso A por PostgREST e pela API → 0 linhas / `== 403`; idem logo após `acesso_revogado`.
+- **P0 — sem confused deputy.** assistant = BFF (backend) → URL interna do SW com token de plataforma `noc_` escopo
+  `processos:*` + **identidade do usuário numa asserção assinada de vida curta**; o SW resolve papel e participação
+  sozinho (de `noctus_users`, nunca de `user_metadata`) e nunca confia num papel enviado pelo assistant; o front do
+  assistant nunca fala direto com o SW; o assistant não guarda a service key do SW. Testes `== 401/403` nos dois saltos.
+- **Documentos:** URL assinada só após checagem no servidor (papel + participação), TTL ≤ 60 s, caminho
+  `org/processo/uuid`, sem list no bucket, toda leitura registrada. Zip: só Dono/admin, gerado no servidor, AAL2 +
+  motivo, evento com hash do pacote, rate-limit.
+- **Avisos sem PII:** templates só com código do imóvel, etapa e link que exige login (teste de snapshot contra regex de
+  PII).
+- **Tokens:** refresh token do Gmail com field-crypto em tabela service-only; WAHA com API key, nunca exposto; o
+  Protocol do Gmail para triagem **não tem** `send`/`delete`.
+- **Injeção de prompt:** texto de entrada como dado delimitado; agente só emite comandos da allow-list; humano aprova
+  tudo que sai; revisão do `agents-security` antes da Wave 2.
+
+## 4. Fluxo: fase de proposta + trilhas paralelas
+
+O processo real **não é uma fila**: documentos correm junto com o contrato, e a simulação e o crédito do financiamento
+costumam começar antes da assinatura do CCV (noctusai-10, 2026-12-05). Por isso:
+
+- **Fase Proposta** (antes do aceite) — uma máquina só.
+- **No aceite abrem-se trilhas paralelas**, cada uma com a sua máquina e as suas subetapas: (T1) Documentos e
+  certidões · (T2) Contrato de compra e venda · (T3) Sinal · (T4) Financiamento **ou** Escritura (pela modalidade) ·
+  (T5) Fechamento (ITBI → Registro → Pagamento ao vendedor → Chaves → Nota fiscal).
+- **Etapa principal** (mostrada na lista e no Status) é **derivada** por regra declarada: a primeira trilha, na ordem
+  T1→T5, que ainda não terminou; empate → a que tem prazo mais próximo.
+- **Dependências são guardas**, não ordem: Registro exige "CCV assinado" ∧ "contrato do banco/escritura assinado";
+  Pagamento ao vendedor (financiado) exige Registro concluído; Chaves exige Pagamento (financiado) ou Escritura
+  assinada (à vista). Dentro de uma trilha, definir subetapa é permissivo (pula onde a realidade pula).
+- Cada trilha tem: subetapa atual, responsável pela próxima ação, próxima ação, prazo, campos próprios (abaixo),
+  comentários e anexos.
+
+A tabela abaixo lista as subetapas e os campos por trilha (a numeração antiga 1–10 vira Proposta + T1–T5).
+
+| Etapa | Subetapas (ordem típica) | Campos de status próprios |
+|---|---|---|
+| 1. Proposta | recebida → em avaliação (Gilson) → devolvida ao corretor · em negociação com o vendedor → contraproposta → **aceita** · recusada · desistência | valor proposto, forma (à vista / financiado / FGTS / permuta / parcelado), sinal proposto, condições, validade, rodada nº, quem propôs (comprador/vendedor), motivo de recusa |
+| 2. Documentos e certidões | solicitados → recebidos parcialmente → completos → certidões emitidas → certidão positiva em análise → aprovado pelo jurídico | checklist por parte (RG/CNH, estado civil, residência; FGTS se houver), matrícula, IPTU, certidões (vendedor, cônjuge, empresas, antigos proprietários < 5 anos), pendências |
+| 3. Contrato de compra e venda | em redação → aguardando aprovação do Gilson → devolvido pelo Gilson → **aprovado (vN vigente)** → enviado às partes → em revisão pelas partes (rodada N) → aguardando assinatura (D4Sign) → assinado | versão vigente, rodada, apontamentos abertos, modalidade de assinatura, link/estado D4Sign |
+| 4. Sinal | aguardando pagamento → pago | valor, data prevista, data paga, comprovante |
+| 5a. Financiamento (financiado) | documentação do comprador → simulação → análise de crédito (em análise / aprovado / reprovado) → avaliação do imóvel (vistoria agendada / laudo emitido) → análise jurídica / conformidade → contrato do banco (em confecção / enviado ao banco / em análise / aprovado / reprovado) → assinatura do contrato do banco agendada → assinado | banco (Caixa, Itaú, Santander, Bradesco…), contato no banco, valor financiado, uso de FGTS, previsão, pendências/exigências, documento faltante |
+| 5b. Escritura (à vista) | documentos da escritura → minuta com o escrevente → data agendada → escritura assinada | cartório, escrevente, data/hora, partes confirmadas, pendências |
+| 6. ITBI | guia solicitada → pago | valor, vencimento, comprovante |
+| 7. Registro | protocolado → em exigência → emolumentos pagos → registrado | cartório, protocolo, exigência, previsão (10–30 dias) |
+| 8. Pagamento ao vendedor | aguardando liberação do banco → pago | data prevista, data paga (financiado: após registro devolvido ao banco) |
+| 9. Chaves | agendada → entregue | data, quem entregou |
+| 10. Nota fiscal | a emitir → emitida | número, valor da comissão |
+| — | **Encerrado** · **Cancelado** (de qualquer etapa, com motivo) | motivo, data |
+
+Declaração **uma vez**, em `seed domain/real_estate` (configuração de imobiliária), sobre a `state_machine` da seed:
+uma máquina de processo (proposta → em andamento → encerrado | cancelado) + **uma máquina por trilha** com as
+subetapas. Os eventos são os **nomes das arestas** (`credito_aprovado`, `laudo_emitido`, `registro_concluido`,
+`chaves_entregues`…), para que políticas assinem o evento certo; uma aresta genérica `subetapa_corrigida{motivo}` só
+para correção manual. Guardas: papel via `grants=` (só o Dono aprova a minuta), participação via `facts=`, ambos
+resolvidos pelo SW na fonte da verdade. **Mudança de seed necessária:** a `state_machine` aceitar eventos de criação
+nomeados (`proposta_registrada`, `imported_initial_state`) — hoje só aceita `created` (architect B6). A lista final é
+validada pelo Gilson no mockup e pela Marina.
+
+### Mapeamento das 8 etapas atuais do SW (corte com `imported_initial_state`)
+
+| SW hoje (`processos_venda`) | Novo |
+|---|---|
+| — (proposta em `atendimento_propostas`) | 1. Proposta (status da proposta → subetapa) |
+| elaboracao_contrato | 3. CCV / em redação |
+| analise_partes | 2. Documentos e certidões |
+| revisao_contrato | 3. CCV / em revisão pelas partes |
+| assinatura | 3. CCV / aguardando assinatura · assinado (pela assinatura D4Sign) |
+| financiamento_escritura | 5a ou 5b conforme modalidade |
+| finalizacao | 6–8 (ITBI · Registro · Pagamento) — subetapa inferida dos detalhes, senão "6. ITBI / guia solicitada" |
+| entrega_chaves | 9. Chaves |
+| nota_fiscal | 10. Nota fiscal |
+
+Regras do corte (fim da Wave 1, **antes** do Gilson usar o sistema — architect; ~15 processos):
+
+- um `imported_initial_state` por `processos_venda.id` (stream_id = esse id), com os **ids das linhas de origem** para
+  auditoria e o **estado de cada trilha inferido** das tabelas de detalhe (documentos/contrato/financiamento), não só a
+  etapa atual;
+- propostas ainda abertas em `atendimento_propostas` entram como processos na fase Proposta;
+- processos cancelados/parados no SW entram como Cancelado com o motivo original;
+- `processo_id` nulo é **adicionado** às tabelas de detalhe (expand → migrate → contract), nunca renomeado.
+
+## 5. Contrato com versões (agregado próprio, ligado à negociação por id)
+
+- Base existente: `atendimento_contrato_versoes` (append-only, numerada), gerador PDF+docx, revisão jurídica, D4Sign.
+- Novo: **uma versão vigente** (flag pela aprovação do Gilson); **apontamentos por cláusula**: cláusula, quem pediu
+  (comprador/vendedor/advogado/interno), pedido, quem decide, decisão (aceito/recusado/ajustado), justificativa,
+  versão em que entrou, **reincidência** (o mesmo ponto voltou — liga ao apontamento anterior).
+- Telas: Minuta (vigente + cópia de trabalho editável) · Apontamentos · Histórico (lê qualquer versão desde a v01,
+  quem/quando).
+- Fluxo D10 com eventos `MinutaRedigida`, `MinutaEnviadaParaAprovacao`, `MinutaAprovada`, `MinutaDevolvida`,
+  `MinutaEnviadaAsPartes`, `ApontamentoRegistrado`, `ApontamentoDecidido`.
+- IA (só aponta; pessoa decide): **Comparar versões** (o que mudou entre vN e vM, em linguagem simples) e **Cláusulas
+  a revisar** (sem base, desequilibradas, tiram garantia do vendedor; referência: Código Civil) — recomenda advogado
+  quando relevante. Eventos guardam ids/metadados, nunca o texto da minuta.
+
+## 6. Telas (assistant, mobile-first 360 px → desktop)
+
+1. **Processos** — lista (não Kanban): imóvel · etapa/subetapa · com quem está · próxima ação · prazo; ponto/negrito
+   e contador de **não vistos**; filtros: Aguardando minha decisão · Comigo · Atrasados · Todos · por etapa; busca.
+   Contadores no topo. Botão "+ Registrar proposta".
+2. **Processo (ficha)** — cabeçalho (imóvel, código, modalidade, corretor, valor) · régua de etapas · abas:
+   Etapa atual (campos + próxima ação + responsável + prazo) · Documentos · Contrato · Comentários · Histórico
+   (auditoria) · **Status**.
+3. **Status** — linha do tempo didática, linguagem leiga, passo a passo, com datas e quem fez; o que falta; previsão.
+   Atualiza sozinha a cada registro. É a única aba do corretor. Desenhada para um dia poder ser compartilhada com
+   comprador/vendedor por link (não nesta fase).
+4. **Registrar proposta** (corretor e admin) — imóvel (Vista), comprador, valor, forma, sinal, condições, validade.
+5. **Contrato** — Minuta · Apontamentos · Histórico; botões conforme papel (Enviar para aprovação / Aprovar /
+   Devolver).
+6. **Acessos** (Dono/admin) — participantes do processo; adicionar/remover; papéis globais.
+7. **Triagem** (Gilson) — WhatsApp + e-mail: P1/P2/P3/Ignorar/Arquivar, etiqueta de etapa, resumo, rascunho, ações de
+   um clique, grupos à parte, "Analisar agora", horários configuráveis; cada item mostra o processo ligado (telefone
+   ou e-mail das partes).
+8. **Hoje** (início do Gilson) — aguardando minha decisão · prazos vencendo · P1 da triagem · não vistos.
+
+**Não visto (D12):** por usuário e processo, cursor da última versão do stream vista. Não visto = há evento visível
+**para aquele usuário** (a projeção dele), de outra pessoa, depois do cursor. Abrir a ficha (ou a aba Status, para o
+corretor) avança o cursor. Lista em negrito + ponto + contador; ícone do app com total. O cursor é estado de leitura
+(tabela), não evento de domínio; a métrica "tempo até visto" é registrada.
+
+## 7. Modelo de eventos (SW, EOA) — revisado pelo architect
+
+- **Streams:** `processo_venda/<uuid>` (um por negociação; id criado em `proposta_registrada`; não `negociacao`,
+  que colide com o slug de etapa renomeado na migration 060). Minuta: `minuta/<uuid>`. A "pasta por imóvel" é visão.
+- **Nomes de evento em snake_case no passado** (o `es_append` recusa outros — `event_store/config.py:15`) e iguais às
+  arestas das máquinas: `proposta_registrada`, `proposta_avaliada`, `proposta_devolvida_ao_corretor`,
+  `contraproposta_registrada`, `proposta_aceita{modalidade}`, `proposta_recusada`, `documentos_solicitados`,
+  `certidao_positiva_analisada`, `minuta_enviada_para_aprovacao`, `minuta_aprovada`, `minuta_devolvida`,
+  `minuta_enviada_as_partes`, `apontamento_registrado`, `apontamento_decidido`, `ccv_assinado`, `sinal_pago`,
+  `credito_aprovado`, `laudo_emitido`, `contrato_banco_aprovado`, `escritura_assinada`, `itbi_pago`,
+  `registro_concluido`, `vendedor_pago`, `chaves_entregues`, `nota_fiscal_emitida`, `processo_encerrado`,
+  `processo_cancelado{motivo}`, `subetapa_corrigida{motivo}`, `campos_da_trilha_atualizados{trilha, campos}` (tipado por
+  trilha, versionado para upcasters), `proxima_acao_definida{responsavel, prazo, texto_id}`, `comentario_adicionado
+  {comentario_id}`, `documento_anexado{documento_id}`, `acesso_concedido`, `acesso_revogado`,
+  `contrato_versao_gerada{versao_id}`, `imported_initial_state{origem_ids, trilhas}`. Todo evento leva o **ator**.
+- **Sem texto livre em evento** (LGPD: não dá para apagar por titular em store imutável): corpo de comentários,
+  pendências e textos de próxima ação vão em tabela mutável; o evento guarda só o id. Campos estruturados (banco,
+  valor, previsão) podem ir no payload. Teste de schema garante.
+- **Transação (architect B2):** o store grava por PostgREST, uma chamada por escrita — não há "evento + linha de detalhe
+  na mesma transação" a partir do Python. Por isso cada tabela é de um destes dois tipos (declarar por tabela no build):
+  (a) **dono = processo** (etapa, trilhas, campos, próxima ação, ponteiros de comentário, participantes) → **projeções
+  síncronas** do stream (`es_register_projection … mode=sync`), escritas dentro do `es_append`, nada mais escreve;
+  (b) **dono = outro subsistema** (`atendimento_contrato_versoes`, assinaturas D4Sign, certidões, documentos) → a linha é
+  a verdade e o comando anexa um **evento de referência** com `event_id` derivado do id da linha (retry = replay, não
+  duplicata); drift pego por `noctus.dev.projection_reconcile`.
+- **Acoplamento entre agregados:** `minuta_aprovada` (stream da minuta) move a trilha T2 por uma **política** que emite
+  comando ao processo, idempotente pelo id do evento; um handler nunca escreve dois streams.
+- **Autorização lê a fonte da verdade:** `processo_participantes` é projeção **síncrona** (ou fold do stream); nunca uma
+  projeção assíncrona — revogação vale na hora.
+- **Não visto:** cursor por usuário em tabela própria `processo_leitura(user_id, processo_id, ultima_versao_vista)`,
+  **fora do stream** (senão cada abertura disputaria `expected_version`); cada avanço também vira linha append-only em
+  `transition_log` (métrica "tempo até visto"). Não vistos = linhas da projeção de linha do tempo **com audiência do
+  usuário**, versão > cursor, ator ≠ usuário (o corretor só conta eventos que a visão dele mostra).
+- **Agentes = políticas de evento:** emitem comandos validados pelo agregado; rascunhos nunca auto-enviados; aprovação é
+  evento; correlation/causation id, limite de saltos, teto de custo por org.
+- **Projeções:** `processos_lista` (por usuário, com não vistos e etapa principal derivada), `processo_ficha`,
+  `processo_status_didatico` (templates determinísticos, endpoint próprio do corretor), `processo_linha_do_tempo`
+  (auditoria, com audiência), `pendencias_gilson`, `processo_participantes` (síncrona). Tabelas de projeção:
+  service-role only, RLS ligada sem policies, nunca expostas ao `authenticated` via PostgREST.
+
+## 8. Avisos (D13)
+
+| Gatilho | Para quem | Canal |
+|---|---|---|
+| Próxima ação muda de responsável | novo responsável | WhatsApp interno + e-mail |
+| Prazo vence hoje / venceu | responsável (+ Gilson se venceu há 2 dias) | WhatsApp + e-mail |
+| Minuta enviada para aprovação | Gilson | WhatsApp |
+| Proposta registrada | Gilson | WhatsApp |
+| Mudança de etapa da casa dele | corretor participante | WhatsApp |
+| Resumo diário (horário configurável) | Gilson | WhatsApp + e-mail |
+
+Pela linha interna da ONE, via `notification_dispatch` da seed (novos tipos no catálogo), respeitando as travas de
+envio (Julia/`interno`, teto por hora). Cada pessoa pode silenciar tipos.
+
+## 9. IA e automações (ordem de entrega)
+
+1. Status didático automático (determinístico) e não vistos.
+2. Avisos de responsável/prazo e resumo diário do Gilson.
+3. Triagem WhatsApp do Gilson, ligada aos processos.
+4. Comparar versões + cláusulas a revisar na minuta.
+5. Triagem Gmail (após o admin do Workspace confiar no app).
+6. Pendências extraídas das conversas (Marina: cobrança vai para ela, não para o cliente).
+7. Agente do Gilson (GILSON.md → Claude Project → runtime do produto agents).
+
+## 10. Integrações
+
+- **Vista**: leituras de negócios provadas (`/negocios/listar`, `/negocios/detalhes`). Escritas **não provadas**:
+  Fase 0 testa no sandbox `PUT /negocios/etapas`, observação em negócio e criação de negócio. Upserts idempotentes por
+  id do Vista; o mapeamento trilha/etapa ↔ pipe do Vista sai da Fase 0. Escrita no tenant de produção só depois de a
+  Fase 0 provar a rota (autorização de deploy do dono não cobre uma rota não testada).
+- **WhatsApp**: seed WhatsApp adapter; `archive_chat`/`mark_unread` entram na seed (Protocol+Fake+Real+factory).
+- **Gmail**: **o adapter da seed já existe** (`integrations/gmail`: history, watch, push) — estender com ações só de
+  rótulo (`modify`: arquivar = tirar INBOX, lida = tirar UNREAD) e uma capacidade de triagem **sem envio**. Piloto:
+  app externo em produção não verificado + admin do Workspace da ONE marca como confiável; polling de `history.list`;
+  push via Pub/Sub depois.
+- **D4Sign**: já integrado (seed `integrations.signature`).
+
+## 11. Métricas (measurement-by-design)
+
+Tempo por etapa e subetapa · rodadas de minuta por processo e reincidência de apontamentos · tempo aguardando o Gilson
+· tempo até visto · processos atrasados por responsável · taxa de aceite de propostas · acerto da triagem P1 (marcada
+vs respondida) · avisos enviados/silenciados.
+
+## 12. LGPD (legal-advisor; decisões finais com advogado/encarregado)
+
+- ONE = controladora; NoctusAI = operadora (adendo DPA ONE↔NoctusAI; fornecedor de LLM como suboperador).
+- **Retenção por prazo, não "para sempre"** (LGPD arts. 15–16): cadastro PLD (inclui RG/CPF/estado civil) ≥ 5 anos
+  após a conclusão (Lei 9.613, art. 10 §2º; Res. COFECI 1.336/2014 — prazo próprio a confirmar); contrato e certidões
+  10 anos após o encerramento (CC art. 205 — defesa em processo, art. 7º VI); depois apagar/anonimizar. Apagáveis a
+  pedido: o que não está nessas listas (rascunhos, triagem, dados de quem não fechou). Ao negar, informar o titular do
+  que ficou e por quê.
+- **Exportação .zip**: Dono/admin, AAL2, motivo, evento com hash; HD criptografado; a cópia segue a mesma retenção e é
+  responsabilidade da ONE; nada de exportação em lote fora do encerramento.
+- **Corretor**: Status com papéis (comprador/vendedor), sem nomes, valores, documentos ou comentários internos;
+  corretor autônomo = terceiro com dever de sigilo no contrato de parceria.
+- **IA na minuta**: só sinaliza para revisão humana; aviso fixo "Não é parecer jurídico; confirme com advogado"; não
+  reescreve cláusula com efeito vinculante nem dá nota de válida/inválida; decisão registrada com o nome de quem decidiu
+  (fora do art. 20; Lei 8.906 art. 1º II).
+- **Triagem WhatsApp/Gmail**: legítimo interesse (art. 7º IX) com teste de balanceamento escrito (art. 10) — o "risco
+  aceito por escrito" do D15 cita esse teste; filtrar dado sensível (art. 11); linha no ROPA (art. 37); `store=false`
+  **e** retenção zero/sem treino no contrato do fornecedor; transferência internacional por cláusulas-padrão da ANPD
+  (Res. CD/ANPD 19/2024, Anexo II) (art. 33); Limited Use do Google é condição adicional, não base legal.
+- **Aviso de privacidade da ONE** (art. 9º) na proposta, no contrato e na primeira mensagem de WhatsApp: finalidades
+  (incl. PLD e triagem com IA), prazos, transferência aos EUA, canal do encarregado (art. 41). Consentimento **não** é a
+  base.
+- Eventos sem conteúdo de documento/minuta/comentário; corretor nunca recebe dado pessoal das partes; triagem guarda
+  resumos, não texto bruto.
+
+## 13. Fases (architect + owner: build até prod sem esperar a validação do Gilson)
+
+- **Wave 0** — mockup de simulação completa (artifact) para o Gilson comentar; Fase 0 Vista (sandbox); pareceres feitos.
+- **Wave 1a (seed)** — nomes de criação na `state_machine`; organ `record_access` (participantes/concessões por
+  registro; N=2 com `thread_participante` do agents); organ `read_cursor` (compartilhado com o mark-read do
+  WhatsAppInbox); timeline do `card_hub` com filtro de audiência + templates determinísticos; declaração das trilhas em
+  `domain/real_estate`. Cada um com o seu keeper (fitness function).
+- **Wave 1b (SW)** — contrato primeiro (`noc-contract-first`); agregado `processo_venda`, projeções síncronas, API de
+  comandos e leituras, RLS por participação, documentos, minuta com aprovação, avisos (novos tipos no catálogo).
+- **Wave 1c (assistant)** — BFF + telas (Processos, Ficha/Trilhas, Status, Registrar proposta, Contrato, Acessos, Hoje,
+  não vistos), contra o contrato com Fake, em paralelo à 1b.
+- **Wave 1d** — corte `imported_initial_state` dos processos existentes + promoção a prod (`prod_consent` com a frase
+  do dono) **antes** do Gilson usar.
+- **Wave 2** — triagem WhatsApp; IA da minuta (com `agents-security`); comentários do Gilson no mockup aplicados.
+- **Wave 3** — triagem Gmail; escrita no Vista (se a Fase 0 provar); agente do Gilson.
+
+## 14. Em aberto (não bloqueiam o build)
+
+- [ ] Quem é admin do Google Workspace da ONE (para marcar o app como confiável).
+- [ ] Gilson aceitar por escrito o risco do WAHA no número atual.
+- [ ] Respostas das sessões 1 e 2 do questionário do Gilson (calibram triagem e GILSON.md).
+- [ ] Resultado da Fase 0 do Vista (escrita e mapeamento de etapas).
+- [ ] Validação da lista de trilhas/subetapas e campos pelo Gilson (no mockup) e pela Marina.
+- [ ] Advogado/encarregado: tabela final de retenção (prazo COFECI), teste de balanceamento da triagem, mecanismo do
+  art. 33 com o fornecedor de LLM, aviso de privacidade, aviso de não-parecer, cláusula de sigilo dos corretores, DPA.
