@@ -270,6 +270,8 @@ class StreamRedis(Protocol):
 
     def expire(self, name: str, time: int) -> Any: ...
 
+    def xtrim(self, name: str, maxlen: int | None = None, approximate: bool = True) -> Any: ...
+
     def xread(
         self,
         streams: dict[str, str],
@@ -347,21 +349,23 @@ class RedisRealtimeBus:
             "payload": json.dumps(payload, separators=(",", ":"), default=str),
         }
         key = self._key(scope)
-        extra: dict[str, Any] = {}
+        extra: dict[str, Any] = {"maxlen": self._maxlen}
         if self._ttl_seconds is not None:
             # Time bound, two layers: every publish trims what is older than the ttl (MINID), and the key itself
             # expires `ttl` after its last event so an idle scope leaves nothing behind.
+            # Redis refuses MAXLEN and MINID on one XADD, so the length cap moves to a follow-up XTRIM.
+            extra.pop("maxlen")
             extra["minid"] = f"{int(self._clock() * 1000) - self._ttl_seconds * 1000}-0"
         raw_id = await asyncio.to_thread(
             self._redis.xadd,
             key,
             fields,
             id="*",
-            maxlen=self._maxlen,
             approximate=True,
             **extra,
         )
         if self._ttl_seconds is not None:
+            await asyncio.to_thread(self._redis.xtrim, key, maxlen=self._maxlen, approximate=True)
             await asyncio.to_thread(self._redis.expire, key, self._ttl_seconds)
         return _decode(raw_id)
 
