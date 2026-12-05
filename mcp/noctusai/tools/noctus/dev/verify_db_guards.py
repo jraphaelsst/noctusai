@@ -1599,7 +1599,7 @@ _SW_384_PROBES: tuple[GuardProbe, ...] = (
                 op_sql=_r384_insert("ads_breakdown_windows", _BW_OK),
                 match="ads_breakdown_windows_unico", what="a duplicate (org, scope, dims, window) row"),
     _r384_check("ads_report_runs.scope_kind.allowed_values", "ads_report_runs", _RR_OK,
-                guard_name="ads_report_runs_scope_kind_valido", scope_kind="'account'",
+                guard_name="ads_report_runs_scope_kind_valido", scope_kind="'noc-probe-kind'",
                 rationale="Runs are listed per (scope_kind, scope_key); an unknown kind is a run no list returns."),
     _r384_check("ads_report_runs.coverage.allowed_values", "ads_report_runs", _RR_OK,
                 guard_name="ads_report_runs_coverage_valido", coverage_status="'ok'",
