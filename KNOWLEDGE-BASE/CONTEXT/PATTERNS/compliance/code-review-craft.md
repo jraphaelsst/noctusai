@@ -15,13 +15,13 @@
 2. What to look for: the 12 lenses
 3. Comment taxonomy and severity
 4. Review size and pacing
-5. Maintainability lens: ISO/IEC 25010, cognitive complexity, named refactorings
+5. Maintainability lens: ISO/IEC 25010, cognitive complexity, named refactorings (5a mechanical complexity backstop · 5b design-rot vocabulary)
 6. Test-strategy assessment: pyramid vs trophy, mutation, property tests
 7. Flaky tests
 8. Coverage as a signal
 9. Review checklist (copyable)
 10. Worked examples
-11. Anti-patterns
+11. Anti-patterns (11a style rules considered and rejected)
 12. Sources
 
 ## 0 · Standard term ↔ house term
@@ -125,6 +125,54 @@ passes when validation runs before auth; the test never proves auth. Assert `== 
 - [ ] Touched functions: did nesting or branch count jump? Name the refactoring.
 - [ ] Is a new abstraction used by ≥2 callers today? If not, speculative generality (`suggestion`).
 - [ ] Can the new code be tested without patching our own symbols?
+
+### 5a · Mechanical complexity backstop (review guidance, no keeper)
+
+**Principle.** Reading for complexity is judgement; a linter count is a cheap second opinion that catches
+the function the reviewer skimmed. Use it on the **diff only** and as a *delta*: a legacy file full of
+deep functions is not this change's fault, but a change that adds a level of nesting to one is.
+
+**How it applies here.** There is no ruff configuration in the tracked tree today (checked 2026-12-05:
+no `[tool.ruff]` in any `pyproject.toml`, no `ruff.toml`), so this is a reviewer-run command, not a
+gate. Run it on the changed Python files at the head and at the merge base, and report only findings
+that are new or whose line falls inside a changed hunk:
+
+```
+git diff --name-only --diff-filter=AM origin/dev...HEAD -- '*.py' \
+  | xargs uvx ruff check --isolated --preview --select C901,PLR0912,PLR1702 --output-format concise
+```
+
+- `C901` (McCabe complexity, `lint.mccabe.max-complexity`, default 10); `PLR0912` (too many branches,
+  default 12); `PLR1702` (too many nested blocks, `lint.pylint.max-nested-blocks`, default 5; preview
+  rule, hence `--preview`).
+- The count never blocks by itself; it points the reviewer at a function to read. The reviewer then
+  applies §5 (name the refactoring: *Replace Nested Conditional with Guard Clauses*, *Extract Function*,
+  *Split Phase*) and labels it per §3 — usually `suggestion`, `issue (blocking)` when the jump is large
+  or the depth hides a defect the reviewer can point to (an unreachable branch, an `except` that swallows).
+- Typical trigger: a webhook handler that parses, verifies, dedups and dispatches in one function
+  (`products/social-wiring/backend/app/routers/whatsapp_router.py` `whatsapp_webhook_by_token`) — a hunk
+  that adds a 5th nesting level there gets the *Split Phase* suggestion.
+
+**Why no keeper.** A repo-wide threshold would flag hundreds of untouched legacy functions on day one
+and train everyone to ignore it, and a ratchet baseline for a style-adjacent metric costs more upkeep
+than the defects it would catch. If the same complexity finding recurs at N≥3 reviews, it goes through
+the codification radar like any other candidate (`KB § PATTERNS/common/gate-methodology-sync.md`).
+
+### 5b · Design-rot vocabulary (name the smell, then measure it)
+
+Four words make a structural complaint reviewable, because each one has a number behind it on this
+platform. Use them in a finding instead of "this feels messy". The architect's canon carries the same
+terms for design decisions: `KB § PATTERNS/architect/architecture-craft-canon.md`.
+
+| Term | What it means here | How to measure it in the diff | Usual remedy |
+|---|---|---|---|
+| **Rigidity** | One rule change forces edits in many places | products (or files) touched for ONE reason; N ≥ 3 is the DRY trigger | move the rule to the seed behind a named seam (§1 "no quick fixes") |
+| **Fragility** | A change breaks something in an area it did not touch | regressions or red tests outside the changed paths (merged-tip failures in an untouched product) | find the hidden coupling (shared derived artifact, module singleton); make it explicit |
+| **Immobility** | Useful code cannot be lifted into the seed because it is tangled with one product | imports from `app.*` / product config inside the would-be organ; the absorption checklist fails | split the product-specific part behind a seam first, then absorb |
+| **Viscosity** | The hack is cheaper than the right way, so people take the hack | the canonical path needs more steps than the workaround (hand-written adapter vs the seed adapter) | make the right way the cheap one: a scaffolder or seed default (`KB § PATTERNS/architect/dev-toolkit-scaffolders.md`), before adding a keeper |
+
+**Example finding.** `suggestion (non-blocking): rigidity — this diff changes the same phone-normalisation
+rule in 4 products; the fourth instance is past the DRY line. Move it to the seed helper and consume it.`
 
 ## 6 · Test-strategy assessment
 
@@ -237,6 +285,19 @@ Not a block: the boundary itself is pinned. Filed as a proposal row with the des
 - **Asking for tests that already exist.** Read the suite (Example B) before asking.
 - **Unlabelled findings.** The author cannot tell a must-fix from a musing.
 
+### 11a · Style rules considered and rejected
+
+These come up in popular style guides and were deliberately **not** adopted. A reviewer does not raise
+them, even as `nitpick`, because each conflicts with a house rule or is already covered better.
+
+| Rule | Why we do not enforce it |
+|---|---|
+| "Never use `else`" | Guard clauses are already the §5 refactoring where nesting hurts; banning `else` outright makes simple two-way decisions harder to read and adds nothing a reviewer cannot judge case by case. |
+| Hard limit on function length (e.g. 50 lines) | Length is a weak proxy; §5a measures branching and nesting, which is what actually costs the reader. A long, linear migration helper or test is fine. |
+| At most two parameters per function | Pydantic models and keyword-only arguments already make wide signatures safe; *Introduce Parameter Object* is suggested when the parameters travel together, not by count. |
+| "Refactor only when necessary" | Conflicts with fix-on-contact: code we touch is left better (`KB § PATTERNS/common/drift-fix-on-contact.md`). |
+| "Never use an enum for a type" | Conflicts with measurable-by-design: outcomes and states are enums so they can be counted (`KB § PATTERNS/architect/measurement-by-design.md`). Behaviour that varies by kind gets a lookup table or a strategy, but the kind stays an enum. |
+
 ## 12 · Sources
 
 | Title | URL | Supports | Accessed |
@@ -254,4 +315,6 @@ Not a block: the boundary itself is pinned. Filed as a proposal row with the des
 | Stryker — Mutant states and metrics | https://stryker-mutator.io/docs/mutation-testing-elements/mutant-states-and-metrics/ | §6 states + score formula | 2026-11-05 |
 | mutmut documentation | https://mutmut.readthedocs.io/en/latest/ | §6 commands, incremental runs, config | 2026-11-05 |
 | Google Testing Blog — Flaky Tests at Google and How We Mitigate Them (Micco, 2016-05-27) | https://testing.googleblog.com/2016/05/ | §7 1.5% / 84% (confirmed via search excerpt of the post) | 2026-11-05 |
+| Ruff rules — complex-structure (C901), too-many-branches (PLR0912), too-many-nested-blocks (PLR1702) | https://docs.astral.sh/ruff/rules/ | §5a rule codes, defaults, PLR1702 preview status | 2026-12-05 |
+| Robert C. Martin — Design Principles and Design Patterns (2000) | https://web.archive.org/web/20150906155800/http://www.objectmentor.com/resources/articles/Principles_and_Patterns.pdf | §5b the four symptoms of rotting design (terms only; house definitions are our own) | 2026-12-05 (not fetched; terms only) |
 | Google Testing Blog — Code Coverage Best Practices (2020-08) | https://testing.googleblog.com/2020/08/code-coverage-best-practices.html | §8 60/75/90 guidelines; judgement over % (body not rendered; search-confirmed) | 2026-11-05 |
