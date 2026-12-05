@@ -17,15 +17,22 @@ Pure, I/O-free, never touches a database. Guards are *names* the caller satisfie
 * ``tags``: free labels carried on the edge (``creates_version``) for the consumer.
 
 ``None`` as a *source* means "the entity does not exist yet" (a creation edge). It is never
-a valid target and never a declared state.
+a valid target and never a declared state. A creation edge is named like any other event (an
+intent-named snake_case past-tense name the event store accepts: ``proposta_registrada``);
+``created`` is only the default for machines that do not name their creation. Several creation
+edges may coexist (one per way an entity can come into being).
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Iterable, Mapping
 
+from noctusai_lib.domain.event_store.config import EVENT_TYPE_PATTERN
 from noctusai_lib.domain.transition_log.config import CREATED_EVENT
+
+_EVENT_NAME_RE = re.compile(EVENT_TYPE_PATTERN)
 
 __all__ = [
     "Code", "Decision", "Edge", "InvalidTransition", "StateMachine", "StateMachineError",
@@ -131,9 +138,10 @@ class StateMachine:
         known = set(sts)
         by_key: dict[tuple[str | None, str], Edge] = {}
         for e in eds:
-            if e.source is None and e.event != CREATED_EVENT:
+            if e.source is None and not _EVENT_NAME_RE.match(e.event):
                 raise StateMachineError(
-                    f"{name}: a creation edge (source=None) must be named {CREATED_EVENT!r}, got {e.event!r}"
+                    f"{name}: a creation edge (source=None) must carry an intent-named snake_case event "
+                    f"({CREATED_EVENT!r} by default, e.g. 'proposta_registrada'), got {e.event!r}"
                 )
             if e.target is None or e.target not in known:
                 raise StateMachineError(f"{name}: edge {e.event!r} targets undeclared state {e.target!r}")

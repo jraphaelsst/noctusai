@@ -1,0 +1,387 @@
+"""Processo de venda -- the real-estate pack: the proposal phase + the five parallel tracks, as DATA.
+
+A sale is not a queue: documents run alongside the contract, financing often starts before the CCV is signed. So the
+declaration is one process machine (proposal phase -> in progress -> closed | cancelled | refused) plus ONE machine per
+track (T1 documents, T2 contract, T3 down payment, T4 financing OR deed, T5 closing). Edges are named by the EVENT
+that moves them (`credito_aprovado`, `registro_concluido`), the same name the event store records, so a policy
+subscribes to the right event. Declared once; nothing here branches on an org (a different agency swaps the pack).
+
+How a consumer uses it (SW wave 1b): one stream `processo_venda/<id>` holds the process events AND every track's
+events; the state of a track is the fold of the events carrying that `trilha`. Rules a machine cannot express
+live HERE as small pure functions, each for a stated reason:
+
+* `etapa_principal` -- the main stage shown in the list is DERIVED (first unfinished track in order, ties by nearest due date).
+* `correcao_valida` -- the manual `subetapa_corrigida{motivo}` jumps to ANY sub-stage; its target is data, and an edge
+  is `(source, event) -> one target`, so it cannot be an edge. Permissive inside a track, by the spec.
+* `estado_importado_valido` -- `imported_initial_state` puts a track in a sub-stage taken from the legacy card: the
+  machine only declares the process-level creation; track sub-stages are checked here.
+
+Guards are NAMES the caller satisfies (`facts=`), resolved by the product from its source of truth:
+`ccv_assinado`, `contrato_banco_ou_escritura_assinado`, `itbi_pago`, `registro_concluido_ou_nao_financiado`,
+`pagamento_ou_escritura_assinada`, `todas_as_trilhas_concluidas`, `tem_motivo`. Grants (`requires=`):
+`proposta.avaliar`, `minuta.aprovar` (the Owner or a role holding it -- the product resolves who).
+
+Event names are snake_case, past tense, free of text and personal data (events are immutable -- LGPD): text lives in a
+mutable table and the event carries its id. Names not in the SPEC §7 list are the pack's additions, marked
+`ADDITION` below, for the agency's operator to validate.
+"""
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass
+from datetime import date, timedelta
+from typing import Iterable, Mapping, Optional
+
+from noctusai_lib.domain.state_machine import Edge, StateMachine
+
+PROCESSO_VENDA_STREAM_TYPE = "processo_venda"
+MINUTA_STREAM_TYPE = "minuta"
+
+GRANT_AVALIAR_PROPOSTA = "proposta.avaliar"
+GRANT_APROVAR_MINUTA = "minuta.aprovar"
+
+#: Events common to every track (self-loops: they change data, not the sub-stage). The consumer appends them with the `trilha` key.
+CORRECAO_EVENT = "subetapa_corrigida"
+EVENTOS_DE_DADOS: tuple[str, ...] = (
+    "campos_da_trilha_atualizados", "proxima_acao_definida", "comentario_adicionado", "documento_anexado",
+)
+#: Process-level events that are not state edges (they never move the process machine).
+EVENTOS_TRANSVERSAIS: tuple[str, ...] = (
+    "acesso_concedido", "acesso_revogado", "documento_vinculado", "contrato_versao_gerada", "apontamento_registrado", "apontamento_decidido",
+)
+
+MODALIDADES: tuple[str, ...] = ("a_vista", "financiado", "fgts", "permuta", "parcelado")
+#: ADDITION (pack data, operator to validate): which modalities open the financing track vs the deed track.
+MODALIDADES_FINANCIAMENTO: frozenset[str] = frozenset({"financiado", "fgts"})
+MODALIDADES_ESCRITURA: frozenset[str] = frozenset({"a_vista", "permuta", "parcelado"})
+
+CAMPO_TIPOS: tuple[str, ...] = ("valor", "data", "inteiro", "booleano", "enum", "referencia")
+
+
+@dataclass(frozen=True)
+class CampoDef:
+    """A typed status field. There is NO free-text type: text goes to a mutable table and the field is a `referencia`."""
+
+    nome: str
+    tipo: str
+    opcoes: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.tipo not in CAMPO_TIPOS:
+            raise ValueError(f"campo {self.nome!r}: tipo {self.tipo!r} not in {CAMPO_TIPOS}")
+        if (self.tipo == "enum") != bool(self.opcoes):
+            raise ValueError(f"campo {self.nome!r}: options go with (and only with) the enum type")
+
+
+@dataclass(frozen=True)
+class TrilhaDef:
+    """One parallel track: its machine, order in the list, the fields it carries and who it applies to."""
+
+    chave: str
+    nome: str
+    ordem: int
+    machine: StateMachine
+    campos: tuple[CampoDef, ...]
+    modalidades: Optional[frozenset[str]] = None  # None = every modality
+
+    @property
+    def estados_finais(self) -> frozenset[str]:
+        return self.machine.terminal_states
+
+    @property
+    def estado_inicial(self) -> str:
+        return self.machine.apply(None, ABERTURA_DAS_TRILHAS)
+
+    def aplica(self, modalidade: str) -> bool:
+        return self.modalidades is None or modalidade in self.modalidades
+
+
+#: The creation edge of every track: accepting the proposal opens them (one event, every applicable track).
+ABERTURA_DAS_TRILHAS = "proposta_aceita"
+
+
+def _e(event: str, source: Optional[str], target: str, *, requires: Optional[str] = None, guards: Iterable[str] = ()) -> Edge:
+    return Edge(event, source, target, requires=requires, guards=tuple(guards))
+
+
+# --------------------------------------------------------------------------- the process (proposal phase)
+
+#: What one negotiation round carries (event data). Money is INTEGER CENTS, dates are ISO `YYYY-MM-DD`: `validar_campo`.
+PROPOSTA_CAMPOS: tuple[CampoDef, ...] = (
+    CampoDef("rodada", "inteiro"), CampoDef("quem_propos", "enum", ("comprador", "vendedor")),
+    CampoDef("valor", "valor"), CampoDef("forma", "enum", MODALIDADES), CampoDef("sinal", "valor"),
+    CampoDef("validade", "data"), CampoDef("condicoes", "referencia"), CampoDef("motivo_recusa", "referencia"),
+)
+
+_PROCESSO_ESTADOS = ("recebida", "em_avaliacao", "devolvida_ao_corretor", "em_negociacao", "contraproposta",
+                     "expirada", "em_andamento", "recusada", "preterida", "encerrado", "cancelado")
+_NEGOCIANDO = ("recebida", "em_avaliacao", "devolvida_ao_corretor", "em_negociacao", "contraproposta")
+_ABERTOS = (*_NEGOCIANDO, "expirada", "em_andamento")
+
+PROCESSO = StateMachine("processo_venda", states=_PROCESSO_ESTADOS, edges=(
+    _e("proposta_registrada", None, "recebida"),
+    _e("imported_initial_state", None, "em_andamento"),
+    _e("proposta_avaliacao_iniciada", "recebida", "em_avaliacao", requires=GRANT_AVALIAR_PROPOSTA),  # ADDITION
+    _e("proposta_avaliada", "em_avaliacao", "em_negociacao", requires=GRANT_AVALIAR_PROPOSTA),
+    _e("proposta_devolvida_ao_corretor", "em_avaliacao", "devolvida_ao_corretor", requires=GRANT_AVALIAR_PROPOSTA),
+    _e("proposta_reenviada", "devolvida_ao_corretor", "recebida"),  # ADDITION: the broker revises and resubmits
+    _e("contraproposta_registrada", "em_negociacao", "contraproposta"),
+    _e("contraproposta_registrada", "contraproposta", "contraproposta"),  # another round
+    # Negotiation ROUNDS (SPEC D22-D24): any number, from either side. A round is an event carrying `rodada` (integer),
+    # `valor` (integer cents), `forma`, `sinal` (integer cents), `validade` (ISO date): see PROPOSTA_CAMPOS. ADDITION: the
+    # two named events refine the generic `contraproposta_registrada`, which stays for the legacy/imported vocabulary.
+    _e("contraproposta_do_vendedor_registrada", "em_negociacao", "contraproposta"),
+    _e("contraproposta_do_vendedor_registrada", "contraproposta", "contraproposta"),
+    _e("contraproposta_do_comprador_registrada", "em_negociacao", "contraproposta"),
+    _e("contraproposta_do_comprador_registrada", "contraproposta", "contraproposta"),
+    # Expiry and renewal (ADDITION; operator to validate that a renewal goes back to evaluation, not to negotiation).
+    *[_e("proposta_expirada", src, "expirada") for src in _NEGOCIANDO],
+    _e("proposta_renovada", "expirada", "recebida"),
+    _e("proposta_recusada", "expirada", "recusada"),
+    # Competing proposals on one imovel are separate processes; accepting one retires the others (`concorrentes_a_preterir`).
+    *[_e("proposta_preterida", src, "preterida") for src in (*_NEGOCIANDO, "expirada")],
+    _e("proposta_aceita", "em_negociacao", "em_andamento"),
+    _e("proposta_aceita", "contraproposta", "em_andamento"),
+    _e("proposta_recusada", "em_avaliacao", "recusada"),
+    _e("proposta_recusada", "em_negociacao", "recusada"),
+    _e("proposta_recusada", "contraproposta", "recusada"),
+    _e("processo_encerrado", "em_andamento", "encerrado", guards=("todas_as_trilhas_concluidas",)),
+    *[_e("processo_cancelado", s, "cancelado", guards=("tem_motivo",)) for s in _ABERTOS],
+))
+
+# --------------------------------------------------------------------------- the tracks
+
+_T1 = StateMachine("trilha_documentos", states=(
+    "a_solicitar", "solicitados", "recebidos_parcialmente", "completos", "certidoes_emitidas",
+    "certidao_positiva_em_analise", "aprovado_pelo_juridico"), edges=(
+    _e(ABERTURA_DAS_TRILHAS, None, "a_solicitar"),
+    _e("documentos_solicitados", "a_solicitar", "solicitados"),
+    _e("documentos_recebidos_parcialmente", "solicitados", "recebidos_parcialmente"),  # ADDITION (edge names T1)
+    _e("documentos_completos", "solicitados", "completos"),
+    _e("documentos_completos", "recebidos_parcialmente", "completos"),
+    _e("certidoes_emitidas", "completos", "certidoes_emitidas"),
+    _e("certidao_positiva_encontrada", "certidoes_emitidas", "certidao_positiva_em_analise"),
+    _e("certidao_positiva_analisada", "certidao_positiva_em_analise", "certidoes_emitidas"),
+    _e("documentos_aprovados_pelo_juridico", "certidoes_emitidas", "aprovado_pelo_juridico"),
+))
+
+_T2 = StateMachine("trilha_contrato", states=(
+    "em_redacao", "aguardando_aprovacao", "devolvido_para_ajuste", "aprovado", "em_revisao_pelas_partes",
+    "aguardando_assinatura", "assinado"), edges=(
+    _e(ABERTURA_DAS_TRILHAS, None, "em_redacao"),
+    _e("minuta_enviada_para_aprovacao", "em_redacao", "aguardando_aprovacao"),
+    _e("minuta_enviada_para_aprovacao", "devolvido_para_ajuste", "aguardando_aprovacao"),
+    _e("minuta_devolvida", "aguardando_aprovacao", "devolvido_para_ajuste", requires=GRANT_APROVAR_MINUTA),
+    _e("minuta_devolvida", "em_revisao_pelas_partes", "devolvido_para_ajuste"),
+    _e("minuta_aprovada", "aguardando_aprovacao", "aprovado", requires=GRANT_APROVAR_MINUTA),
+    _e("minuta_enviada_as_partes", "aprovado", "em_revisao_pelas_partes"),
+    _e("ccv_enviado_para_assinatura", "em_revisao_pelas_partes", "aguardando_assinatura"),  # ADDITION (D4Sign)
+    _e("ccv_assinado", "aguardando_assinatura", "assinado"),
+))
+
+_T3 = StateMachine("trilha_sinal", states=("aguardando_pagamento", "pago"), edges=(
+    _e(ABERTURA_DAS_TRILHAS, None, "aguardando_pagamento"),
+    _e("sinal_pago", "aguardando_pagamento", "pago"),
+))
+
+#: ITBI is a sub-stage of T4 (SPEC D27), not of the closing: the guide is issued with the contract (the bank's or the deed)
+#: for the buyer to pay, has a legal due date (per municipality: `REGRAS_ITBI`, data), and the registry only protocols
+#: once it is paid. The same events serve both T4 variants (they are mutually exclusive by modality).
+ITBI_EVENTOS: tuple[str, ...] = ("itbi_guia_emitida", "itbi_pagamento_aguardado", "itbi_vencido", "itbi_pago")
+_ITBI_ESTADOS = ("itbi_guia_emitida", "itbi_aguardando_pagamento", "itbi_vencido", "itbi_pago")
+
+
+def _itbi_edges(antes: str) -> tuple[Edge, ...]:
+    """The ITBI run hanging off `antes`: guide issued -> awaiting payment -> paid (or overdue, then paid late)."""
+    return (
+        _e("itbi_guia_emitida", antes, "itbi_guia_emitida"),
+        _e("itbi_pagamento_aguardado", "itbi_guia_emitida", "itbi_aguardando_pagamento"),
+        _e("itbi_vencido", "itbi_aguardando_pagamento", "itbi_vencido"),
+        _e("itbi_pago", "itbi_aguardando_pagamento", "itbi_pago"),
+        _e("itbi_pago", "itbi_vencido", "itbi_pago"),
+    )
+
+
+_T4A = StateMachine("trilha_financiamento", states=(
+    "documentacao_do_comprador", "simulacao", "analise_de_credito", "credito_aprovado", "credito_reprovado",
+    "avaliacao_vistoria_agendada", "avaliacao_laudo_emitido", "analise_juridica", "contrato_banco_em_confeccao",
+    "contrato_banco_enviado_ao_banco", "contrato_banco_em_analise", "contrato_banco_aprovado",
+    *_ITBI_ESTADOS, "assinatura_banco_agendada", "assinado"), edges=(
+    _e(ABERTURA_DAS_TRILHAS, None, "documentacao_do_comprador"),
+    _e("simulacao_realizada", "documentacao_do_comprador", "simulacao"),
+    _e("simulacao_realizada", "credito_reprovado", "simulacao"),
+    _e("analise_de_credito_iniciada", "simulacao", "analise_de_credito"),
+    _e("credito_aprovado", "analise_de_credito", "credito_aprovado"),
+    _e("credito_reprovado", "analise_de_credito", "credito_reprovado"),
+    _e("vistoria_agendada", "credito_aprovado", "avaliacao_vistoria_agendada"),
+    _e("laudo_emitido", "avaliacao_vistoria_agendada", "avaliacao_laudo_emitido"),
+    _e("laudo_emitido", "credito_aprovado", "avaliacao_laudo_emitido"),
+    _e("analise_juridica_iniciada", "avaliacao_laudo_emitido", "analise_juridica"),
+    _e("analise_juridica_concluida", "analise_juridica", "contrato_banco_em_confeccao"),
+    _e("contrato_banco_enviado_ao_banco", "contrato_banco_em_confeccao", "contrato_banco_enviado_ao_banco"),
+    _e("contrato_banco_em_analise_pelo_banco", "contrato_banco_enviado_ao_banco", "contrato_banco_em_analise"),
+    _e("contrato_banco_aprovado", "contrato_banco_em_analise", "contrato_banco_aprovado"),
+    _e("contrato_banco_reprovado", "contrato_banco_em_analise", "contrato_banco_em_confeccao"),
+    *_itbi_edges("contrato_banco_aprovado"),  # ADDITION: where in T4 the ITBI sits (the guide comes with the bank contract)
+    _e("assinatura_banco_agendada", "itbi_pago", "assinatura_banco_agendada"),
+    _e("contrato_banco_assinado", "assinatura_banco_agendada", "assinado"),
+))
+
+_T4B = StateMachine("trilha_escritura", states=(
+    "documentos_da_escritura", "minuta_com_escrevente", *_ITBI_ESTADOS, "data_agendada", "escritura_assinada"), edges=(
+    _e(ABERTURA_DAS_TRILHAS, None, "documentos_da_escritura"),
+    _e("minuta_da_escritura_recebida", "documentos_da_escritura", "minuta_com_escrevente"),
+    *_itbi_edges("minuta_com_escrevente"),  # SPEC row 5b: minuta -> guia do ITBI emitida -> ITBI pago -> data agendada
+    _e("escritura_agendada", "itbi_pago", "data_agendada"),
+    _e("escritura_assinada", "data_agendada", "escritura_assinada"),
+))
+
+_T5 = StateMachine("trilha_fechamento", states=(
+    "registro_a_protocolar", "registro_protocolado", "registro_em_exigencia",
+    "registro_emolumentos_pagos", "registro_concluido", "pagamento_aguardando_liberacao", "vendedor_pago",
+    "chaves_agendadas", "chaves_entregues", "nota_fiscal_a_emitir", "nota_fiscal_emitida"), edges=(
+    _e(ABERTURA_DAS_TRILHAS, None, "registro_a_protocolar"),
+    # The registry only protocols once the CCV and the bank contract / deed are signed AND the ITBI is paid (D27).
+    _e("registro_protocolado", "registro_a_protocolar", "registro_protocolado",
+       guards=("ccv_assinado", "contrato_banco_ou_escritura_assinado", "itbi_pago")),
+    _e("registro_exigencia_registrada", "registro_protocolado", "registro_em_exigencia"),
+    _e("registro_exigencia_cumprida", "registro_em_exigencia", "registro_protocolado"),
+    _e("registro_emolumentos_pagos", "registro_protocolado", "registro_emolumentos_pagos"),
+    _e("registro_concluido", "registro_emolumentos_pagos", "registro_concluido"),
+    _e("liberacao_do_pagamento_aguardada", "registro_concluido", "pagamento_aguardando_liberacao"),
+    _e("vendedor_pago", "pagamento_aguardando_liberacao", "vendedor_pago", guards=("registro_concluido_ou_nao_financiado",)),
+    _e("chaves_agendadas", "vendedor_pago", "chaves_agendadas", guards=("pagamento_ou_escritura_assinada",)),
+    _e("chaves_entregues", "chaves_agendadas", "chaves_entregues"),
+    _e("nota_fiscal_solicitada", "chaves_entregues", "nota_fiscal_a_emitir"),
+    _e("nota_fiscal_emitida", "nota_fiscal_a_emitir", "nota_fiscal_emitida"),
+))
+
+
+def _c(nome: str, tipo: str, *opcoes: str) -> CampoDef:
+    return CampoDef(nome, tipo, tuple(opcoes))
+
+
+_BANCOS = ("itau", "caixa", "bradesco", "santander", "inter", "bb", "outro")
+
+TRILHAS: tuple[TrilhaDef, ...] = (
+    TrilhaDef("documentos", "Documentos e certidoes", 1, _T1, (
+        _c("matricula_anexada", "booleano"), _c("iptu_anexado", "booleano"), _c("fgts_aplicavel", "booleano"),
+        _c("pendencias", "referencia"))),
+    TrilhaDef("contrato", "Contrato de compra e venda", 2, _T2, (
+        _c("versao_vigente", "inteiro"), _c("rodada", "inteiro"), _c("apontamentos_abertos", "inteiro"),
+        _c("modalidade_de_assinatura", "enum", "d4sign", "presencial"), _c("assinatura_d4sign", "referencia"))),
+    TrilhaDef("sinal", "Sinal", 3, _T3, (
+        _c("valor", "valor"), _c("data_prevista", "data"), _c("data_paga", "data"), _c("comprovante", "referencia"))),
+    TrilhaDef("financiamento", "Financiamento", 4, _T4A, (
+        _c("banco", "enum", *_BANCOS), _c("contato_no_banco", "referencia"), _c("valor_financiado", "valor"),
+        _c("usa_fgts", "booleano"), _c("previsao", "data"), _c("itbi_municipio", "referencia"), _c("itbi_valor", "valor"), _c("itbi_data_emissao", "data"),
+        _c("itbi_prazo_legal", "data"), _c("itbi_data_paga", "data"), _c("itbi_guia", "referencia"),
+        _c("itbi_comprovante", "referencia"), _c("pendencias", "referencia"),
+        _c("origem_do_financiamento", "enum", "aprovado_em_outro_lugar", "com_a_one")),
+        modalidades=MODALIDADES_FINANCIAMENTO),
+    TrilhaDef("escritura", "Escritura", 4, _T4B, (
+        _c("cartorio", "referencia"), _c("escrevente", "referencia"), _c("data_hora", "data"),
+        _c("partes_confirmadas", "booleano"), _c("itbi_municipio", "referencia"), _c("itbi_valor", "valor"), _c("itbi_data_emissao", "data"),
+        _c("itbi_prazo_legal", "data"), _c("itbi_data_paga", "data"), _c("itbi_guia", "referencia"),
+        _c("itbi_comprovante", "referencia"), _c("pendencias", "referencia")),
+        modalidades=MODALIDADES_ESCRITURA),
+    TrilhaDef("fechamento", "Fechamento", 5, _T5, (
+        _c("cartorio", "referencia"), _c("data_entrada_cartorio", "data"), _c("protocolo", "referencia"),
+        _c("exigencia", "referencia"), _c("data_exigencia", "data"), _c("data_registro", "data"),
+        _c("previsao_registro", "data"), _c("pagamento_data_prevista", "data"), _c("pagamento_data_paga", "data"),
+        _c("chaves_data", "data"), _c("nota_fiscal_numero", "referencia"), _c("nota_fiscal_comissao", "valor"))),
+)
+_BY_CHAVE = {t.chave: t for t in TRILHAS}
+
+
+#: ITBI legal term, in days after the guide is issued, PER MUNICIPALITY. Pack DATA (SPEC D27): the agency fills it in;
+#: nothing in code knows a city. An unknown municipality is an error, never a guessed default.
+REGRAS_ITBI: Mapping[str, int] = {}
+
+
+def prazo_legal_itbi(municipio: str, emissao_iso: str, regras: Optional[Mapping[str, int]] = None) -> str:
+    """ISO due date of an ITBI guide: issue date + the municipality's legal term from `regras` (default `REGRAS_ITBI`)."""
+    tabela = REGRAS_ITBI if regras is None else regras
+    if municipio not in tabela:
+        raise KeyError(f"no ITBI term declared for municipality {municipio!r}; declared: {sorted(tabela)}")
+    return (date.fromisoformat(emissao_iso) + timedelta(days=tabela[municipio])).isoformat()
+
+
+def validar_campo(campo: CampoDef, valor: object) -> bool:
+    """Is `valor` a legal value for `campo`? `valor` = integer cents >= 0 (never float, never bool); `data` = ISO
+    `YYYY-MM-DD`; `inteiro` = int >= 0; `enum` = one of the options; `referencia` = a uuid string (never free text)."""
+    if campo.tipo in ("valor", "inteiro"):
+        return isinstance(valor, int) and not isinstance(valor, bool) and valor >= 0
+    if campo.tipo == "booleano":
+        return isinstance(valor, bool)
+    if campo.tipo == "enum":
+        return valor in campo.opcoes
+    if campo.tipo == "data":
+        try:
+            return isinstance(valor, str) and date.fromisoformat(valor).isoformat() == valor
+        except ValueError:
+            return False
+    if campo.tipo == "referencia":
+        try:
+            return isinstance(valor, str) and str(uuid.UUID(valor)) == valor.lower()
+        except ValueError:
+            return False
+    return False
+
+
+def concorrentes_a_preterir(abertas: Mapping[str, str], aceita: str) -> tuple[str, ...]:
+    """Competing proposals on one imovel: `abertas` = `{processo_id: estado}` for that imovel. When `aceita` is accepted,
+    every OTHER process still in the proposal phase gets `proposta_preterida` (sorted, deterministic)."""
+    return tuple(sorted(pid for pid, est in abertas.items() if pid != aceita and est in (*_NEGOCIANDO, "expirada")))
+
+
+def trilha(chave: str) -> TrilhaDef:
+    try:
+        return _BY_CHAVE[chave]
+    except KeyError:
+        raise KeyError(f"unknown track {chave!r}; declared: {sorted(_BY_CHAVE)}") from None
+
+
+def trilhas_para(modalidade: str) -> tuple[TrilhaDef, ...]:
+    """The tracks `proposta_aceita{modalidade}` opens, in list order."""
+    if modalidade not in MODALIDADES:
+        raise ValueError(f"unknown modalidade {modalidade!r}; declared: {MODALIDADES}")
+    return tuple(t for t in TRILHAS if t.aplica(modalidade))
+
+
+def todos_os_eventos() -> frozenset[str]:
+    """Every event name the pack can produce (edges + the data/cross-cutting events + the manual correction)."""
+    names = {e.event for m in (PROCESSO, *(t.machine for t in TRILHAS)) for e in m.edges}
+    return frozenset(names | set(EVENTOS_DE_DADOS) | set(EVENTOS_TRANSVERSAIS) | {CORRECAO_EVENT})
+
+
+def etapa_principal(estados: Mapping[str, str], prazos: Optional[Mapping[str, Optional[date]]] = None, *,
+                    trilhas: Iterable[TrilhaDef] = TRILHAS) -> Optional[str]:
+    """The derived main stage: the first track, in `ordem`, not yet in a final state; two tracks with the same `ordem`
+    -> the one with the nearest due date (no date sorts last, then by key). `estados` = `{trilha: sub-stage}` of the
+    OPEN tracks (a track not opened for this modality is simply absent). None when every open track is finished.
+    `trilhas` is the declaration to read (default: this pack); another agency passes its own."""
+    prazos = prazos or {}
+    by_key = {t.chave: t for t in trilhas}
+    abertas = [by_key[k] for k in estados if k in by_key and estados[k] not in by_key[k].estados_finais]
+    if not abertas:
+        return None
+    return min(abertas, key=lambda t: (t.ordem, prazos.get(t.chave) is None, prazos.get(t.chave) or date.max, t.chave)).chave
+
+
+def correcao_valida(chave: str, para_subetapa: str, tem_motivo: bool) -> bool:
+    """`subetapa_corrigida{motivo}`: permissive inside the track (any of ITS sub-stages), but never without a reason."""
+    return bool(tem_motivo) and para_subetapa in trilha(chave).machine.states
+
+
+def estado_importado_valido(chave: str, subetapa: str) -> bool:
+    """`imported_initial_state{trilhas}`: the sub-stage carried over from a legacy card must exist in the track."""
+    return subetapa in trilha(chave).machine.states
+
+
+__all__ = [
+    "ABERTURA_DAS_TRILHAS", "CAMPO_TIPOS", "CORRECAO_EVENT", "CampoDef", "EVENTOS_DE_DADOS", "EVENTOS_TRANSVERSAIS",
+    "GRANT_APROVAR_MINUTA", "GRANT_AVALIAR_PROPOSTA", "MINUTA_STREAM_TYPE", "MODALIDADES", "MODALIDADES_ESCRITURA",
+    "MODALIDADES_FINANCIAMENTO", "ITBI_EVENTOS", "REGRAS_ITBI", "PROCESSO", "PROPOSTA_CAMPOS", "PROCESSO_VENDA_STREAM_TYPE", "TRILHAS", "TrilhaDef", "concorrentes_a_preterir", "correcao_valida",
+    "estado_importado_valido", "etapa_principal", "todos_os_eventos", "prazo_legal_itbi", "trilha", "trilhas_para", "validar_campo",
+]

@@ -193,6 +193,10 @@ class WhatsAppChatStore(Protocol):
         before: Optional[str] = None, limit: int = 50,
     ) -> tuple[list[InboxMessage], bool]: ...
 
+    # NOC-REMEDIATE[inbox-read-cursor-convergence]: this is the 2nd read cursor on the platform, but a TIMESTAMP one (`last_read_at`,
+    # unread = inbound newer than it) while `domain.read_cursor` is a stream-VERSION cursor (`ultima_versao_vista`). Converge when the
+    # inbox becomes a stream: migration `whatsapp_chats` -> `read_cursor` (backfill `ultima_versao_vista` from `last_read_at`, drop
+    # `unread_count`), mark_read -> `ReadCursorStore.advance`, unread -> `read_cursor_unread_counts` — 2026-12-05
     def mark_read(self, *, org_id: UUID, connection_id: UUID, chat_id: str) -> Optional[InboxChat]: ...
 
     def set_agent_paused(
