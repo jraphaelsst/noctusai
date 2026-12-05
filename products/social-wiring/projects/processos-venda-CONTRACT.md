@@ -1,0 +1,447 @@
+# CONTRACT — `processo_venda` aggregate (ONE sales processes) · SW command/read API for the assistant BFF
+
+Status: **contract only** (Wave 1b step 1, `noc-contract-first`). No implementation in this slice. Built to by (BE) social-wiring
+Wave 1b and (FE) assistant Wave 1c in parallel; both sides' tests assert against THIS file (AC ids in § 12).
+Spec: `project-history/one-processos-venda/SPEC.md` (branch `docs/one-processos-venda`; D1-D17, §3 roles, §4 tracks, §5 minuta,
+§6 screens, §7 events, §8 notices, §13a allocation). UI: `.../mockup/index.html` (its controls and states are the FE contract).
+Owner authorized building to prod (D17). Scope = Processos + Ficha/Trilhas + Status + Registrar proposta + Contrato (minuta,
+apontamentos, histórico de versões) + Acessos + Avisos + Documentos. **Out of scope: Triagem (WhatsApp/Gmail)** — a separate,
+closed module (Gilson + Raphael only); nothing here reads, links or names it, and no response carries a triage field
+(a "há conversa ligada" badge is a Wave 2 addition to the ficha, and only for holders of `triagem.ler`).
+
+Prose is English; identifiers, enum values and user-facing messages are pt-BR (house habit).
+
+## 0. Shape of the system
+
+```
+browser ──► assistant FRONT ──► assistant BFF (backend) ──► SW  /api/assistant/processos/**  ──► event store (es_*) + projections
+                                   │ hop 1: platform `noc_` token (scope processos:*)               └─► notices via Julia staff-line seam
+                                   └ hop 2: signed user assertion (+ user JWT for AAL2 steps)       └─► Vista (read-only in phase 1)
+```
+
+* The assistant FRONT never talks to SW. The BFF never stores SW's service key in the browser and never sends a role: SW derives
+  role + participation itself from `noctus_users` (+ grants) and `processo_participantes` (sync projection), never from
+  `user_metadata`, never from anything the BFF asserts besides the user's identity.
+* The aggregate lives in SW (D2): stream `processo_venda/<uuid>` (one per negotiation) and `minuta/<uuid>` (SPEC §7). The
+  assistant holds no aggregate logic.
+
+## 1. Transport & conventions
+
+* Base path **`/api/assistant/processos`** (new; deliberately NOT under `/api/processos-venda`, which is the legacy 8-stage board
+  and keeps working until the Wave 1d cut — § 10). All routes are tier **`service`** (§ 2.5).
+* JSON, UTF-8. Ids: uuid v4 (never sequential). Instants: ISO-8601 UTC `2026-12-05T14:03:00Z`. Dates: `YYYY-MM-DD` (org tz
+  `America/Sao_Paulo` applies only to the computed `prazo_situacao`). Money: **integer centavos**, field suffix `_centavos`.
+* **Envelope** = house `success_response`: `{"data": <obj|list>, "total"?: int}`; list reads add `"meta": {...}` (§ 5.1). Writes
+  return `{"data": {...}}`. Errors are the seed "flat dict" shape: `{"detail": "<pt-BR message>", "code": "<machine_code>", ...extra}`
+  (`HTTPException(detail={"detail":..., "code":...})`; passed through verbatim by `http_exception_handler`). Framework body
+  validation failures stay FastAPI's 422 list shape (`{"detail":[{loc,msg,type}]}`); see § 7.
+* **Request bodies are strict** (`StrictHttpModel`, `extra="forbid"`): an unknown/misspelt field is 422, never ignored.
+  **Responses are additive**: the BFF must ignore fields it does not know.
+* **Idempotency:** every command (`POST .../comandos/*`, create, upload-init/confirm, exportar, visto excluded) REQUIRES header
+  `Idempotency-Key: <uuid>`. Same key + same body (hash) within 24 h ⇒ the ORIGINAL response is replayed with
+  `Idempotent-Replayed: true` and NO new event; same key + different body ⇒ 422 `idempotency_key_reuse`; missing ⇒ 422
+  `idempotency_key_obrigatoria`. Event ids derive from `(org, key)` so a crash-retry cannot duplicate an event.
+* **Optimistic concurrency:** `processo.versao` = the stream version (int, +1 per appended event; the create command yields 1).
+  Commands carry `expected_version` in the body. **Required** on every command that changes process state; **optional**
+  (`ANY`) only on the commutative ones marked `ev=opt` below (`comentario_adicionado`, `documento_anexado`, `apontamento_registrado`, `apontamento_decidido`); next-action and field edits are NOT commutative and stay `req`. Stale ⇒ **409 `versao_desatualizada`** `{versao_atual}` (nothing written). The
+  minuta has its own `versao_minuta` (stream `minuta/<uuid>`) used by the minuta commands. Reads return `versao` /
+  `versao_minuta` so the client always has the value to send back.
+* **Read-your-writes:** all projections the reads use are **synchronous** (written inside the append); a read issued after a
+  command's 2xx reflects it. Mirror/async projections are never used by this API (authorization MUST read the source of truth,
+  SPEC §7).
+* Command response (all commands): `{"data": {"processo_id", "versao", "eventos": [{"seq", "nome", "em"}], "visao": "ficha"|"status", "ficha"|"status": {...}}}` —
+  the refreshed view the CALLER is allowed (staff ⇒ the `ficha` of § 5.2; corretor ⇒ the `status` of § 5.3), so the BFF refreshes
+  every cache entry the write touches from one response (rule: a write fills every entry it touches). Minuta/doc commands
+  additionally return their own object (`minuta`, `documento`).
+* Pagination: `limit` (default 30, max 100) + opaque `cursor`; response `meta.proximo_cursor` (null at the end).
+* All writes record the **actor** (`user_id` from the assertion) on the event; machine actors (policies) are recorded as
+  `sistema:<policy>` (never accepted from the BFF).
+
+## 2. Authentication & identity (two hops, both required)
+
+### 2.1 Hop 1 — BFF → SW: platform service token
+`Authorization: Bearer noc_…` — a seed `noc_` product token (hash-only), **issuer `noctus-platform`**, scope `processos:*`
+(umbrella; narrower `processos:read` / `processos:write` are also minted so the BFF can run a read-only instance). Minted only by the
+operator tool `noctus.dev.platform_service_key` (the HTTP mint route refuses the reserved `processos:*` scopes, 422). The
+token names the org (`org_id` of the token) — the BFF never sends an org. Seed gate `require_platform_service_token(ctx, scope)`:
+unknown/revoked secret ⇒ **401**; valid but wrong scope ⇒ **403 `scope_missing`**; wrong issuer ⇒ **403 `issuer_not_allowed`**.
+`GET` routes need `processos:read` (or `*`); commands need `processos:write` (or `*`).
+
+### 2.2 Hop 2 — user assertion (anti confused-deputy)
+Header `X-Noctus-User-Assertion: <compact JWS>`, `alg=EdDSA` (Ed25519), `kid` header; the BFF signs, SW verifies with the
+public key registered for that `kid` (rotation = two live kids). Claims (all required):
+
+| claim | meaning |
+|---|---|
+| `iss` | `"assistant-bff"` |
+| `aud` | `"social-wiring"` |
+| `sub` | the user's Supabase `user_id` (uuid) |
+| `org` | org uuid — MUST equal the token's org, else 401 `assertion_invalida` |
+| `iat` / `exp` | `exp - iat <= 60 s`; clock skew tolerance 5 s |
+| `jti` | uuid; SW rejects a reused `jti` within its TTL (replay) — 401 `assertion_replay` |
+| `req` | `sha256(METHOD "\n" path-with-query "\n" sha256(body))` (hex) — binds the assertion to ONE request; mismatch ⇒ 401 `assertion_invalida`. Prevents a leaked assertion being replayed against another route/body. |
+| `aal` | `1` or `2` (informational; **never trusted for step-up** — § 2.4) |
+
+SW then resolves, per request and itself: the user's org role (`noctus_users`, trusted row — `owner`⇒`dono`, `admin`⇒`admin`,
+`member`⇒`corretor`; **assumption A1**, § 13), the grants (`minuta.aprovar`, held by Marina), `ativo` flag, and — for a
+corretor — `processo_participantes(ativo)` for the `{id}` in the path. A deactivated/unknown user ⇒ 403 `usuario_inativo`.
+Missing/malformed/expired/bad-signature assertion ⇒ **401** (`assertion_ausente` | `assertion_invalida` | `assertion_expirada` |
+`assertion_replay`). A valid token with NO assertion is 401 (there is no "service-only" mode on these routes).
+
+### 2.3 Role capabilities (resolved by SW, server side; § 3 matrix is the per-route view)
+`dono` = Gilson; `admin` = Josi, Tami, Marina, Cindy (all do everything, logged); capability `minuta.aprovar` = Gilson + Marina
+(Marina may approve a minuta she drafted — no second review); `corretor` = own cases only, Status + proposals only.
+
+### 2.4 Step-up (AAL2) — verified by SW, not asserted by the BFF
+AAL2-gated commands (§ 3, marked **A2**: `minuta_aprovada`, `pasta/exportar`, `papel` changes if exposed) require header
+`X-Noctus-User-Jwt: <the user's Supabase access token>` in addition to the assertion. SW verifies its signature (JWKS), that
+`sub` equals the assertion's `sub`, `aal == "aal2"` and that the session's AAL2 was achieved within **10 minutes**. Missing ⇒
+403 `aal2_obrigatorio` `{step_up: true}` (the front runs the MFA challenge, then retries with a fresh JWT). The forwarded JWT is
+never stored or logged. A claimed `aal=2` in the assertion alone does NOT satisfy the gate.
+
+### 2.5 Access tier (`KB § PATTERNS/security/access-tiers.md`)
+Every route here: dependency `require_assistant_bff(scope)` (new, SW `dependencies.py`; composes `get_auth_context` +
+`require_platform_service_token` + assertion verify) declared `@access_tier("service")` via `make_router(tier="service", guard=...)`.
+Nothing here is `public`, nothing is reachable with a person cookie/JWT alone (a person JWT without hop 1 ⇒ 401). Tables added
+(§ 8): all `tier:org`, RLS on, service-role only, `REVOKE ALL FROM PUBLIC, anon, authenticated`; projections never exposed
+through PostgREST. (The P0 RLS-by-participation fix for the EXISTING org-wide `FOR ALL` policies on legacy tables is a Wave 1b
+migration owned by the same slice, SPEC §3 — it is not an endpoint, but AC27 proves it.)
+
+## 3. Authorization matrix
+
+Legend: ✔ allowed · ✖ 403 · P = only on a case where the caller is an active participant (`sem_acesso` otherwise) ·
+M = needs capability `minuta.aprovar` (Dono, Marina; else 403 `papel_insuficiente`) · A2 = AAL2 step-up (§ 2.4).
+Strict assertions: no token / bad token / no or bad assertion ⇒ `== 401`; wrong scope ⇒ `== 403`; below-role ⇒ `== 403` (never 404/422).
+A corretor addressing a case id that does not exist gets `403 sem_acesso` (no existence oracle); staff get `404 processo_nao_encontrado`.
+
+| Endpoint | Dono | Admin | Corretor | Notes |
+|---|---|---|---|---|
+| `GET /catalogo` | ✔ | ✔ | ✔ | labels/fields; corretor gets the Proposta + public labels only (`visao`), no internal field catalog |
+| `GET /imoveis?q=` | ✔ | ✔ | ✔ | Vista-mirror property search for "Registrar proposta" |
+| `GET /equipe` | ✔ | ✔ | ✖ | pickers (corretores, responsáveis) |
+| `GET /` (lista) | ✔ all | ✔ all | P (own cases, restricted DTO) | filters differ by role (§ 5.1) |
+| `GET /{id}` (ficha) | ✔ | ✔ | ✖ `papel_insuficiente` if participant · `sem_acesso` if not | corretor never gets the ficha |
+| `GET /{id}/status` | ✔ | ✔ | P | the ONLY corretor read of a case |
+| `GET /{id}/historico` | ✔ | ✔ | ✖ | auditoria with before/after |
+| `GET /{id}/comentarios` | ✔ | ✔ | ✖ | corretor sees public comments inside `/status` |
+| `POST /{id}/visto` | ✔ | ✔ | P | advances the reading cursor (not a domain event) |
+| `POST /` (proposta_registrada) | ✔ | ✔ | ✔ (becomes participant) | corretor can only register as himself |
+| proposta commands: `contraproposta_registrada` | ✔ | ✔ | P | corretor registers the counterparty's return |
+| other proposta commands (`proposta_avaliada`, `proposta_devolvida_ao_corretor`, `negociacao_com_vendedor_iniciada`, `proposta_aceita`, `proposta_recusada`, `proposta_desistida`) | ✔ | ✔ | ✖ | |
+| trilha commands (`definir_subetapa` edges, `campos_da_trilha_atualizados`, `proxima_acao_definida`, `proxima_acao_removida`, `subetapa_corrigida`, `documentos_solicitados`, `certidao_positiva_analisada`) | ✔ | ✔ | ✖ | |
+| `comentario_adicionado` | ✔ | ✔ | P (always `visivel_no_status=true`) | |
+| `processo_encerrado`, `processo_cancelado`, `processo_reaberto` | ✔ | ✔ | ✖ | reabrir = Dono only |
+| minuta: `minuta_redigida`, `minuta_enviada_para_aprovacao`, `minuta_enviada_as_partes`, `ccv_enviado_para_assinatura`, `ccv_assinado`, `apontamento_registrado`, `apontamento_decidido` | ✔ | ✔ | ✖ | |
+| minuta: `minuta_aprovada` | ✔ M **A2** | ✔ only Marina (M) **A2**; other admins ✖ | ✖ | author may approve own draft |
+| minuta: `minuta_devolvida` | ✔ M | ✔ only Marina (M) | ✖ | no AAL2 (not a gate in SPEC §3) — see Q2 |
+| `GET /{id}/minuta`, `/versoes`, `/versoes/{n}`, `/apontamentos` | ✔ | ✔ | ✖ | |
+| documents: `GET /{id}/documentos` | ✔ | ✔ | ✖ | |
+| `POST /{id}/documentos/uploads` + `.../{doc}/confirmar` (`documento_anexado`) | ✔ | ✔ | ✖ | |
+| `POST /{id}/documentos/{doc}/acesso` (signed URL) | ✔ | ✔ | ✖ | logged |
+| `DELETE /{id}/documentos/{doc}` (apagar a pedido) | ✔ | ✔ | ✖ | personal-type docs only |
+| `POST /{id}/pasta/exportar`, `GET /{id}/pasta/{x}`, `POST /{id}/pasta/{x}/acesso` | ✔ **A2** | ✔ **A2** | ✖ | only when encerrado |
+| `GET /{id}/participantes` | ✔ | ✔ | ✖ | |
+| `acesso_concedido`, `acesso_revogado` | ✔ | ✔ | ✖ | only a `corretor`-role user can be added as participant |
+| `GET/PUT /avisos/preferencias` | own | own | own | one's own silenced kinds only |
+| `PUT /avisos/resumo-diario` | ✔ | ✖ | ✖ | Gilson's digest time |
+
+## 4. Vocabulary (served by `GET /catalogo`; the FE hard-codes none of it)
+
+The lists below are the SPEC §4 table made addressable. They live as DATA in the real-estate pack (`domain/real_estate`, never
+`if org == One`); `GET /catalogo` is the single source for labels, subetapas, fields and edge names, so Gilson/Marina's
+validation changes data, not code. Codes are stable snake_case; labels are pt-BR.
+
+* **Fase** `fase`: `proposta` | `em_andamento` | `encerrado` | `cancelado`. The process is born in `proposta` (D5/D6);
+  `proposta_aceita` moves it to `em_andamento` and **opens the five parallel trilhas** (D8: `modalidade` ∈ `financiado` | `a_vista`
+  picks `fin` vs `esc`).
+* **Trilhas** `trilha`: `docs` (T1 Documentos e certidões) · `ccv` (T2 Contrato de compra e venda) · `sinal` (T3) · `fin` (T4,
+  financiado) **or** `esc` (T4, à vista) · `fech` (T5 Fechamento: ITBI → Registro → Pagamento ao vendedor → Chaves → Nota fiscal).
+  Phase `proposta` is addressed as `trilha="proposta"`.
+* **Subetapas** (`subetapa`, code → each has an `evento`, its edge name, and a `rotulo`; `terminal=true` marks "done"):
+  * `proposta`: `recebida`, `em_avaliacao`, `devolvida_ao_corretor`, `em_negociacao_com_vendedor`, `contraproposta`, `aceita`✓, `recusada`✓, `desistencia`✓
+  * `docs`: `solicitados`, `recebidos_parcialmente`, `completos`, `certidoes_emitidas`, `certidao_positiva_em_analise`, `aprovado_pelo_juridico`✓
+  * `ccv`: `em_redacao`, `aguardando_aprovacao`, `devolvido_para_ajuste`, `aprovado_vigente`, `enviado_as_partes`, `em_revisao_pelas_partes`, `aguardando_assinatura`, `assinado`✓
+  * `sinal`: `aguardando_pagamento`, `pago`✓
+  * `fin`: `documentacao_comprador`, `simulacao`, `credito_em_analise`, `credito_aprovado`, `credito_reprovado`, `vistoria_agendada`, `laudo_emitido`, `analise_juridica`, `contrato_banco_em_confeccao`, `contrato_banco_enviado`, `contrato_banco_em_analise`, `contrato_banco_aprovado`, `contrato_banco_reprovado`, `assinatura_banco_agendada`, `assinado`✓
+  * `esc`: `documentos_da_escritura`, `minuta_com_escrevente`, `data_agendada`, `escritura_assinada`✓
+  * `fech`: `itbi_guia_solicitada`, `itbi_pago`, `registro_protocolado`, `registro_em_exigencia`, `registro_emolumentos_pagos`, `registro_concluido`, `pagamento_vendedor_aguardando`, `pagamento_vendedor_pago`, `chaves_agendada`, `chaves_entregues`, `nf_a_emitir`, `nf_emitida`✓
+* **Edge/event names** are snake_case past tense (the `es_append` rule) and equal the machine edges (`credito_aprovado`, `laudo_emitido`,
+  `contrato_banco_aprovado`, `escritura_assinada`, `itbi_pago`, `registro_concluido`, `vendedor_pago`, `chaves_entregues`,
+  `nota_fiscal_emitida`, `sinal_pago`, `ccv_assinado`, … — SPEC §7 list). Where the SPEC does not name an edge, the catalog names it by the same rule
+  (`evento` per subetapa); the final list is validated by Gilson (mockup) and Marina.
+* **Etapa principal** (list + Status) is DERIVED, never written: the first trilha in order `docs → ccv → sinal → fin|esc → fech` whose
+  `terminal` subetapa is not reached; ties → earliest `prazo` of its `proxima_acao`; while `fase=proposta` it is `proposta`; `encerrado`/`cancelado`
+  are their own. Returned as `etapa_principal: {trilha, rotulo, subetapa: {codigo, rotulo}}`.
+* **Guards** (a command refused with 409 `guarda_nao_satisfeita` `{guarda, faltando[]}` when unmet; inside one trilha moving subetapa is permissive —
+  it may skip forward/back where reality does): `registro_protocolado`+ needs `ccv=assinado` ∧ (`fin=contrato_banco_*assinado` | `esc=escritura_assinada`) ;
+  `pagamento_vendedor_*` (financiado) needs `registro_concluido`; `chaves_*` needs `pagamento_vendedor_pago` (financiado) or `escritura_assinada` (à vista);
+  `minuta_aprovada` needs minuta `aguardando_aprovacao` ∧ caller holds `minuta.aprovar` (+ A2); `processo_encerrado` needs `nf_emitida`
+  (or Dono override with `motivo`); `proposta_aceita` needs `fase=proposta`.
+* **Fields** (`campos`): per trilha, typed `{chave, rotulo, tipo, opcoes?}` with `tipo ∈ money|date|datetime|text|select|number|boolean|checklist`
+  (SPEC §4 "campos de status próprios"; the checklist for `docs` carries the parte-grouped items). `text` values are stored in a mutable table; the event
+  carries only ids (§ 8, LGPD: no free text in events).
+
+## 5. Endpoints
+
+Paths are relative to `/api/assistant/processos`. `{id}` = processo uuid. Every endpoint of § 5 requires hop 1 + hop 2.
+
+### 5.1 `GET /` — processos_lista (staff: complete; corretor: restricted)
+Query: `filtro` ∈ `decisao` (Aguardando minha decisão; only for holders of `minuta.aprovar` and Dono) | `comigo` | `atrasados` | `nao_vistos` | `todos` (default);
+`etapa` (trilha code, see § 4; `proposta`, `encerrado`); `q` (≤80 chars; imóvel título/código and — staff only — comprador/corretor name); `limit`, `cursor`.
+Corretor: only `todos` and `nao_vistos` (other filters ⇒ 422 `filtro_invalido`).
+`meta`: `{contadores: {decisao?, comigo?, atrasados?, nao_vistos, todos}, nao_vistos_total, proximo_cursor}` — counters are computed over the
+caller's whole visible set, independent of `filtro` (so the tab badges don't move when a filter is applied); `nao_vistos_total` feeds the app icon badge.
+Staff item (`visao:"completa"`): `{processo_id, versao, fase, modalidade|null, imovel:{codigo, titulo}, comprador_nome, corretor:{user_id,nome}, etapa_principal, com_quem:{user_id,nome,papel}|null, proxima_acao:{texto, responsavel:{user_id,nome}, prazo|null, trilha}|null, prazo_situacao ("sem_prazo"|"no_prazo"|"vence_hoje"|"atrasado"), nao_vistos:int, ultima_atividade_em}`.
+`proxima_acao` shown is the most urgent across open trilhas. "Atrasado" = any open `proxima_acao.prazo < today`. "Comigo" = caller is `responsavel` of any open proxima_acao.
+"Decisão" = minuta `aguardando_aprovacao`, or phase `proposta` with next action on Gilson in `{recebida, em_avaliacao, contraproposta}`.
+Corretor item (`visao:"status"`): `{processo_id, imovel:{codigo, titulo}, etapa_didatica:{rotulo}, nao_vistos:int, atualizado_em}` — no comprador name, values, responsible names or internal next action.
+Sort: `nao_vistos>0` first, then `ultima_atividade_em` desc. `total` = size of the filtered set.
+
+### 5.2 `GET /{id}` — processo_ficha (staff only)
+`data`: `{processo_id, versao, versao_minuta|null, fase, modalidade|null, cancelamento:{motivo, em, por}|null, imovel:{codigo, titulo, valor_tabela_centavos}, comprador:{nome}, vendedor:{nome}|null, corretor:{user_id,nome}, valor_proposto_centavos, etapa_principal, regua:[{trilha, rotulo, estado:"nao_iniciada"|"em_andamento"|"concluida", subetapa:{codigo,rotulo}|null}],
+trilhas:{<trilha>: {estado, subetapa:{codigo,rotulo}|null, campos:{<chave>: <valor|null>}, proxima_acao:{texto, responsavel:{user_id,nome}, prazo|null}|null, prazo_situacao, bloqueios:[{guarda, faltando:[...]}], acoes_permitidas:["definir_subetapa","campos_da_trilha_atualizados",...]}},
+proposta:{rodada, quem_propos, forma, sinal_centavos, validade, condicoes, valor_proposto_centavos, motivo}, participantes_total, nao_vistos, pode:{aprovar_minuta, exportar_pasta, conceder_acesso, encerrar}}`.
+`acoes_permitidas` and `pode.*` are the server's computed permissions for THIS caller (the FE disables controls from them; it never re-derives roles).
+Unknown processo: staff 404 `processo_nao_encontrado`.
+
+### 5.3 `GET /{id}/status` — processo_status_didatico (staff and participant corretor)
+A separate, narrower projection with deterministic pt-BR templates; never carries CPF/RG, documents, minuta, internal values, internal comments, or party NAMES
+(parties appear as "comprador"/"vendedor"). `data`: `{processo_id, versao, imovel:{codigo, titulo}, etapa_didatica:{rotulo, explicacao}, passos:[{trilha, rotulo_leigo, estado, subetapa_didatica|null, explicacao}], proximos_passos:[{texto_publico, responsavel_rotulo, prazo|null}], o_que_falta:[texto], previsao:{texto, data|null}, linha_do_tempo:[{seq, quando, quem:{nome, papel}, texto_publico}], nao_vistos}`.
+`linha_do_tempo` only lists events/comments flagged public (`visivel_no_status`) and is the audience-filtered projection used for the corretor's unread count. `quem` is the staff/corretor actor (never a party).
+Order: newest first; `limit/cursor` apply to `linha_do_tempo` only.
+
+### 5.4 `POST /{id}/visto` — advance the reading cursor (D12)
+Body `{ate_versao?: int}` (default: current version of the caller's audience view). Writes `processo_leitura(user_id, processo_id, ultima_versao_vista)` (monotonic: never moves back)
+and appends a `transition_log` row (measures "tempo até visto"). NOT a domain event, NOT versioned, no `expected_version`, no Idempotency-Key (idempotent by nature).
+`data`: `{processo_id, ultima_versao_vista, nao_vistos:0, nao_vistos_total}`. Opening the ficha (staff) or the Status tab (corretor) is when the BFF calls it. "Não visto" = an event in the
+**caller's audience** (staff: all; corretor: public only) with `seq > cursor` whose actor ≠ caller.
+
+### 5.5 `GET /{id}/historico` — auditoria (staff)
+Query `trilha?`, `limit`, `cursor`. Item: `{seq, quando, ator:{user_id|null, nome, papel}|{sistema:"<policy>"}, evento, trilha|null, titulo, antes:string|null, depois:string|null, motivo|null, correlation_id}`.
+Append-only, never edited. Text bodies are NOT here (ids only); comments are read from § 5.6.
+
+### 5.6 `GET /{id}/comentarios` (staff) · command `comentario_adicionado`
+Item `{comentario_id, trilha|null, texto, autor:{user_id,nome,papel}, em, visivel_no_status}`; query `trilha?`, `visiveis_no_status?`, `limit`, `cursor`.
+
+### 5.7 Commands — `POST /{id}/comandos/{evento}` and `POST /`
+Body always includes `expected_version` (`req` unless `opt`) plus the payload below. Path `{evento}` is a literal event name from the table (unknown name ⇒ 404
+`comando_desconhecido`; known name wrong for the current state ⇒ 409 `transicao_invalida` `{de, para}`). `visao` of the response follows § 1. "Side effects/state after" is the
+stateful-leg contract: after a 2xx, every listed fact is already true.
+
+| Command (`evento`) | Body payload | `ev` | State after / side effects | Notice (§ 9) |
+|---|---|---|---|---|
+| **`POST /`** `proposta_registrada` | `imovel_codigo`, `comprador_nome` (≤120), `valor_proposto_centavos` (>0), `forma` ∈ `a_vista`\|`financiado`\|`fgts`\|`permuta`\|`parcelado`, `sinal_centavos?`, `validade` (date ≥ today)`?`, `condicoes?` (text ≤2000), `corretor_user_id?` (staff only; corretor ⇒ himself, anything else 403) | n/a (creates, `versao=1`) | stream `processo_venda/<new uuid>` created, `fase=proposta`, subetapa `recebida`, rodada 1, `quem_propos=comprador`; registering corretor is `participante` (sync projection); next action = Gilson "avaliar proposta" (prazo = today+1); comprador_nome + condições in mutable tables; 201 | `proposta_registrada` → Gilson |
+| `proposta_avaliada` | `decisao`: `em_avaliacao`\|`em_negociacao_com_vendedor`, `nota?` | req | subetapa moves; next action cleared unless set in the same call | — |
+| `proposta_devolvida_ao_corretor` | `motivo` (text, required) | req | subetapa `devolvida_ao_corretor`; next action → corretor "ajustar proposta"; motivo in mutable table, public status line "Proposta devolvida para ajuste" | `etapa_mudou` → corretor |
+| `negociacao_com_vendedor_iniciada` | `valor_ofertado_centavos?` | req | subetapa `em_negociacao_com_vendedor`; rodada unchanged | — |
+| `contraproposta_registrada` | `quem_propos`: `comprador`\|`vendedor`, `valor_centavos`, `forma?`, `sinal_centavos?`, `validade?`, `condicoes?` | req | rodada += 1, subetapa `contraproposta`, `quem_propos` updated; next action → Gilson "avaliar contraproposta" | `proposta_atualizada` → Gilson |
+| `proposta_aceita` | `modalidade`: `financiado`\|`a_vista`, `valor_acordado_centavos` | req | `fase=em_andamento`; `modalidade` set (immutable afterwards except via `subetapa_corrigida`); trilhas `docs`,`ccv`,`sinal`,`fin`\|`esc`,`fech` OPENED (estado `nao_iniciada`, no subetapa); the minuta stream `minuta/<uuid>` is created (`versao_minuta=1`, estado `em_redacao`); T2 next action = Marina "redigir minuta" | `etapa_mudou` → corretor |
+| `proposta_recusada` | `motivo` (select + text) | req | `fase=cancelado` (`encerrado` is only for completed sales), subetapa `recusada`, `cancelamento.motivo` | `etapa_mudou` |
+| `proposta_desistida` | `motivo` | req | as `proposta_recusada`, subetapa `desistencia` | `etapa_mudou` |
+| `documentos_solicitados` | `partes`: `["comprador","vendedor","imovel","venda"]`, `prazo?` | req | trilha `docs` → `solicitados`; checklist marks requested | — |
+| `certidao_positiva_analisada` | `resultado`: `aprovada`\|`reprovada`, `nota?` | req | trilha `docs` leaves `certidao_positiva_em_analise` (→ `aprovado_pelo_juridico` on `aprovada`, else stays + pendência) | — |
+| **table-driven edges** (`credito_aprovado`, `laudo_emitido`, `contrato_banco_aprovado`, `escritura_assinada`, `sinal_pago`, `itbi_pago`, `registro_concluido`, `vendedor_pago`, `chaves_entregues`, `nota_fiscal_emitida`, and every other `evento` of the § 4 catalog) | `trilha`, `data?` (the edge's own typed fields, e.g. `{pago_em, comprovante_documento_id}`), `nota?` | req | trilha's subetapa = the edge's target; guards of § 4 enforced; `etapa_principal` re-derived in the same append; the matching `campos` written | `etapa_mudou` when `etapa_principal` changes (corretor) |
+| `subetapa_corrigida` | `trilha`, `subetapa` (any code of that trilha), `motivo` (required) | req | manual correction (backwards/out-of-edge); logged with motivo; guards NOT bypassed for forward edges that have named events | — |
+| `campos_da_trilha_atualizados` | `trilha`, `campos`: `{chave: valor|null}` (RFC 7396 merge: absent = untouched, `null` = clear), `visivel_no_status?` + `texto_publico?` | req | typed validation per catalog (422 `campo_invalido {chave}`); text-typed values go to the mutable table, event holds ids + structured values; versioned payload (`schema_v`) | — |
+| `proxima_acao_definida` | `trilha`, `responsavel_user_id`, `prazo` (date ≥ today)`?`, `texto` (≤300) | req | replaces the trilha's next action (one per trilha); `com_quem` re-derived; `prazo_situacao` recomputed | `responsavel_mudou` → new responsável (if ≠ caller) |
+| `proxima_acao_removida` | `trilha` | req | clears it | — |
+| `comentario_adicionado` | `trilha|null`, `texto` (1..2000), `visivel_no_status?` (corretor: forced `true`) | opt | row in `processo_comentarios`; event has `comentario_id` only | — |
+| `acesso_concedido` | `user_id` (must be a `corretor`-role user of the org) | req | `processo_participantes(ativo=true)` upserted **synchronously**; the corretor sees the case in the next list read | — |
+| `acesso_revogado` | `user_id`, `motivo?` | req | participant `ativo=false` **synchronously**; that user's very next read of the case ⇒ 403 `sem_acesso`; the registering corretor can be revoked | — |
+| `processo_encerrado` | `nota?` | req | `fase=encerrado` (requires `nf_emitida` unless Dono sets `motivo`); "Baixar pasta" becomes available | — |
+| `processo_cancelado` | `motivo` (required; select + text) | req | `fase=cancelado`, from any phase | `etapa_mudou` |
+| `processo_reaberto` (Dono) | `motivo` | req | terminal → previous `em_andamento`; | — |
+
+Notes: (a) `proposta_recusada`/`desistida` end in `cancelado` with their own subetapa so reports distinguish them; (b) proposals are never edited in place — each round is
+an event (`contraproposta_registrada`), the last values are the projection; (c) a terminal process (`encerrado`/`cancelado`) refuses every command but
+`comentario_adicionado`, `processo_reaberto`, `pasta/*`, `documentos` reads: 409 `processo_encerrado` | `processo_cancelado`.
+
+### 5.8 Minuta — contract with versions (stream `minuta/<uuid>`, SPEC §5/D10)
+The minuta's TEXT lives in `atendimento_contrato_versoes` + the working copy table; events carry ids/metadata only (never the text). Reads staff-only.
+
+* `GET /{id}/minuta` → `{minuta_id, versao_minuta, estado:"em_redacao"|"aguardando_aprovacao"|"devolvida", vigente:{versao_n, aprovada_por:{user_id,nome}, aprovada_em, redigida_por:{...}}|null, copia_de_trabalho:{versao_n, estado, clausulas_alteradas:[numero], redigida_por, atualizada_em}, rodada, assinada:bool, d4sign:{estado, link?}|null, clausulas:[{numero, titulo, texto, alterada:bool}], apontamentos_abertos:int, apontamentos_reincidentes:int, pode:{redigir, enviar_para_aprovacao, aprovar, devolver, enviar_as_partes, enviar_para_assinatura, marcar_assinada}}` (`clausulas` = the working copy when `?copia=true`, else the vigente).
+* `GET /{id}/minuta/versoes` → `{versao_n, estado:"vigente"|"substituida", redigida_por, redigida_em, aprovada_por, aprovada_em}` list, newest first (every version since v01).
+* `GET /{id}/minuta/versoes/{n}` → that version's `clausulas` + the same metadata (404 `minuta_versao_nao_encontrada`).
+* `GET /{id}/minuta/apontamentos?estado=aberto|decidido|todos` → `{apontamento_id, clausula:{numero,titulo}, quem_pediu:"comprador"|"vendedor"|"advogado_comprador"|"advogado_vendedor"|"interno", pedido, decide:{user_id,nome}, decisao:null|"aceito"|"recusado"|"ajustado", justificativa|null, decidido_por|null, decidido_em|null, versao_n_entrada, reincidente:bool, reincidencia_de:apontamento_id|null, criado_por, criado_em}`; `meta`: `{abertos, reincidentes, total}`.
+* `GET /{id}/minuta/comparar` and `.../clausulas-a-revisar` (IA) are **Wave 2** (not in this contract; reserved paths).
+
+Minuta commands — `POST /{id}/minuta/comandos/{evento}`; body includes `expected_version` = **`versao_minuta`** (`req`); responses as § 1 plus `minuta` (the object above):
+
+| `evento` | Payload | State after / side effects |
+|---|---|---|
+| `minuta_redigida` | `clausulas`: `[{numero, texto}]` (only changed ones; 1..200 000 chars each) | working copy updated; ONLY allowed when estado ≠ `aguardando_aprovacao` (409 `minuta_travada` — the copy is with the approver) and not assinada; `ccv` subetapa `em_redacao` if first draft; event has clause numbers + hash, not text |
+| `minuta_enviada_para_aprovacao` | `nota?` | estado `aguardando_aprovacao`; copy LOCKED for editing; `ccv` → `aguardando_aprovacao`; next action → Gilson/Marina "revisar e aprovar" (prazo today+1) → notice |
+| `minuta_aprovada` | `versao_n` (the copy being approved) | **M + A2**; allowed even when the caller drafted it; requires estado `aguardando_aprovacao` **or** `em_redacao` with changes (direct approve — D10 revised); 409 `minuta_versao_desatualizada` if `versao_n` ≠ current copy; the copy becomes the **vigente** `vN` (previous vigente → `substituida`, immutable); actor recorded; policy emits to the processo stream and `ccv` → `aprovado_vigente` (idempotent by event id); notice to Gilson+Marina+Raphael |
+| `minuta_devolvida` | `apontamentos`: `[{clausula, pedido}]` (≥1) | **M**; estado `devolvida`; one `apontamento_registrado` per item (`quem_pediu=interno`); `ccv` → `devolvido_para_ajuste`; next action → drafter ("ajustar conforme apontamentos") |
+| `minuta_enviada_as_partes` | `nota?` | requires a vigente; `rodada += 1`; `ccv` → `enviado_as_partes`; no new version; next action → Marina "recolher os pedidos das partes" (prazo today+3) |
+| `apontamento_registrado` | `clausula`, `quem_pediu` (enum above), `pedido` (≤2000), `decide_user_id?` (default Gilson) | `ev=opt`; `reincidente=true` + `reincidencia_de` when an apontamento for the same clause exists in an earlier version (server detects; not client-supplied); `ccv` → `em_revisao_pelas_partes` if it was `enviado_as_partes`; `pedido` text in mutable table, event has id |
+| `apontamento_decidido` | `apontamento_id`, `decisao`: `aceito`\|`recusado`\|`ajustado`, `justificativa?` | `ev=opt`; 409 `apontamento_ja_decidido`; `decisao=ajustado` expects a following `minuta_redigida` |
+| `ccv_enviado_para_assinatura` | `modalidade_assinatura`: `d4sign`\|`presencial` | requires a vigente; `ccv` → `aguardando_assinatura`; for `d4sign` the existing signature seam is called (idempotent by `(minuta, versao_n)`); response carries `d4sign.estado` |
+| `ccv_assinado` | `assinado_em?` | `ccv` → `assinado`, minuta frozen (`assinada=true`); also set by the D4Sign webhook policy (`sistema:d4sign`); guard source for Registro |
+
+### 5.9 Documents (SPEC §3 "Documentos", D14) — private bucket, never public
+* `GET /{id}/documentos` → `{documento_id, parte:"comprador"|"vendedor"|"imovel"|"venda", nome, tipo:"pessoal"|"certidao", tamanho_bytes, mime, enviado_por, enviado_em, trilha|null}` list (no URL).
+* `POST /{id}/documentos/uploads` `{parte, tipo, nome (≤200), mime, tamanho_bytes (≤ 50 MB; larger ⇒ 413 `arquivo_grande`), trilha?}` (Idempotency-Key) → `{documento_id, upload:{url, method:"PUT", headers, expires_at}}`; path `org/processo/<documento_id>`; mime allow-list (pdf, jpeg, png, heic, docx) else 415 `tipo_nao_permitido`; no `list` on the bucket; the URL TTL ≤ 60 s.
+* `POST /{id}/documentos/{documento_id}/confirmar` `{expected_version?}` → size/hash verified server-side (409 `upload_nao_confirmado` if the object is absent), event `documento_anexado{documento_id}` appended (`ev=opt`), checklist/`campos` unchanged (the user marks the checklist via `campos_da_trilha_atualizados`).
+* `POST /{id}/documentos/{documento_id}/acesso` → `{url, expires_at}` — **TTL ≤ 60 s**, issued only after server-side role+participation check; EVERY issuance appends a row to `processo_documento_acessos` (who, when, doc, IP-hash); rate limit 30/min/user ⇒ 429 `limite_de_taxa`. (POST because it writes the access log.)
+* `DELETE /{id}/documentos/{documento_id}` `{motivo}` (apagar a pedido; `tipo=pessoal` only, certidões da venda stay ⇒ 409 `documento_nao_apagavel`) → object deleted, row tombstoned (metadata kept: who/when/motivo), event `documento_removido_a_pedido{documento_id}`.
+* **Pasta (.zip)** — only when `fase=encerrado` (else 409 `processo_nao_encerrado`): `POST /{id}/pasta/exportar` `{motivo (≥10 chars)}` (**A2**, Dono/admin, rate-limit 3/h/user) → 202 `{exportacao_id, estado:"gerando"}`; `GET /{id}/pasta/{exportacao_id}` → `{estado:"gerando"|"pronta"|"falhou", n_arquivos, hash_pacote_sha256, expires_at}`; `POST /{id}/pasta/{exportacao_id}/acesso` → `{url, expires_at}` (TTL ≤ 60 s, logged). Event `pasta_exportada{exportacao_id, n_arquivos, hash_pacote}` (motivo in the mutable row). The package manifest lists the sha256 of every file.
+
+### 5.10 Acessos (D11, SPEC §3)
+* `GET /{id}/participantes` → `[{user_id, nome, papel:"corretor"|"admin"|"dono", registrou_proposta:bool, desde, ativo}]` (staff always appear implicitly as `papel` rows with `implicito:true`; only corretor rows are editable). `total`.
+* `GET /equipe` → `[{user_id, nome, papel, ativo, corretor:bool}]` for pickers (members of the caller's org; no e-mail/phone).
+* Grant/revoke = commands `acesso_concedido` / `acesso_revogado` (§ 5.7). Global role changes (Dono-only, AAL2) are **not** exposed by this API — see Q4.
+
+### 5.11 Catalogs & search
+* `GET /catalogo` → `{versao_catalogo, fases:[...], trilhas:[{chave, rotulo, rotulo_leigo, explicacao, ordem, condicao:"sempre"|"financiado"|"a_vista", subetapas:[{codigo, rotulo, rotulo_leigo, evento, terminal}], campos:[{chave, rotulo, tipo, opcoes?}], guardas:[...]}], formas_pagamento:[...], quem_pediu:[...], tipos_aviso:[{chave, rotulo, canais, quem_pode_silenciar}]}`. Cache key = `versao_catalogo`.
+* `GET /imoveis?q=&limit=` (≤20) → `[{codigo, titulo, bairro, valor_tabela_centavos|null, corretor_principal:{nome}|null}]` read from the Vista MIRROR (phase 1 is read-only; no live Vista call, no writes to Vista). Empty `q` ⇒ 422.
+
+### 5.12 Avisos (preferences only; sending is server-side policy, § 9)
+* `GET /avisos/preferencias` → `{tipos:[{chave, rotulo, canais, silenciado:bool, aplica_ao_papel:bool}]}` (own).
+* `PUT /avisos/preferencias` `{silenciados:[chave]}` (replace-set; unknown chave 422 `tipo_aviso_invalido`) → same shape.
+* `GET /avisos/resumo-diario` (Dono) / `PUT /avisos/resumo-diario` `{horario:"HH:MM", ativo:bool}` (Dono; others 403 `papel_insuficiente`) → `{horario, ativo, previa:string}` (the preview is the real PII-free template).
+
+## 6. Strictness, deprecations
+* **Strictness:** requests reject unknown fields (422); responses additive. `expected_version` omitted on a `req` command ⇒ 422 `expected_version_obrigatorio`.
+* **Does not change:** `/api/processos-venda` (legacy board, `processos_venda.etapa_id`, the 8 SW etapas) and `atendimento_propostas` keep working, untouched, until the Wave 1d cut.
+* **Made vestigial by the cut (not by this slice):** the 8-stage `etapa_id` as the source of process status (becomes a derived legacy mirror, then dropped by contract migration), `atendimento_propostas.status` as proposal state (→ `proposta`
+  trilha), the legacy board's manual `move_card`. Tables get `processo_id` ADDED (nullable), never renamed (expand → migrate → contract).
+
+## 7. Error taxonomy (`status → code → cause → message`)
+
+All errors: `{"detail": "<message>", "code": "<code>", ...extra}`. Messages pt-BR, user-presentable; `code` is what the BFF/FE branch on.
+
+| Status | `code` | Cause | Message (pt-BR) | Extra |
+|---|---|---|---|---|
+| 401 | `token_invalido` | missing/unknown/revoked `noc_` token | "Credencial inválida." | |
+| 401 | `assertion_ausente` | no `X-Noctus-User-Assertion` | "Identidade do usuário não informada." | |
+| 401 | `assertion_invalida` | bad signature/kid/aud/iss, `org` ≠ token org, `req` hash mismatch, `exp-iat>60s` | "Identidade do usuário inválida." | |
+| 401 | `assertion_expirada` | `exp` past | "Identidade do usuário expirada." | |
+| 401 | `assertion_replay` | `jti` reused | "Identidade já utilizada." | |
+| 403 | `scope_missing` | token lacks `processos:*`/`:read`/`:write` | "Credencial sem permissão para esta rota." | |
+| 403 | `issuer_not_allowed` | token not issued by `noctus-platform` | "Emissor da credencial não permitido." | |
+| 403 | `usuario_inativo` | user unknown/deactivated/not in the token's org | "Usuário sem acesso." | |
+| 403 | `papel_insuficiente` | role/capability below the route (admin approving, corretor on staff route) | "Você não tem permissão para esta ação." | `exige` |
+| 403 | `sem_acesso` | corretor not an active participant (or revoked), or unknown id for a corretor | "Você não tem acesso a este processo." | |
+| 403 | `aal2_obrigatorio` | step-up missing/stale/not AAL2 | "Confirme com o código do celular para continuar." | `step_up:true` |
+| 404 | `processo_nao_encontrado` | staff, unknown id | "Processo não encontrado." | |
+| 404 | `documento_nao_encontrado` · `minuta_versao_nao_encontrada` · `apontamento_nao_encontrado` · `usuario_nao_encontrado` · `exportacao_nao_encontrada` · `comando_desconhecido` | unknown sub-resource / unknown event name | "Não encontrado." | |
+| 409 | `versao_desatualizada` | `expected_version` ≠ stream version | "Este processo mudou enquanto você editava. Atualize e tente de novo." | `versao_atual` |
+| 409 | `minuta_versao_desatualizada` | `expected_version`/`versao_n` stale on the minuta | "A minuta mudou. Releia antes de aprovar." | `versao_minuta_atual` |
+| 409 | `transicao_invalida` | command not valid from the current state | "Esta ação não é possível neste momento." | `de`, `para` |
+| 409 | `guarda_nao_satisfeita` | a § 4 guard unmet | "Falta concluir uma etapa anterior." | `guarda`, `faltando[]` |
+| 409 | `minuta_travada` · `minuta_assinada` | edit while with the approver / after signing | "A minuta está com o aprovador." / "A minuta já foi assinada." | |
+| 409 | `apontamento_ja_decidido` | deciding twice | "Este apontamento já foi decidido." | |
+| 409 | `participante_ja_existe` | grant to an active participant | "Esta pessoa já acompanha o processo." | |
+| 409 | `processo_encerrado` · `processo_cancelado` | write on a terminal process | "Este processo está encerrado/cancelado." | |
+| 409 | `processo_nao_encerrado` | pasta before encerramento | "A pasta só pode ser baixada depois do encerramento." | |
+| 409 | `documento_nao_apagavel` · `upload_nao_confirmado` | delete a certidão · confirm without object | "…" | |
+| 413 | `arquivo_grande` | > 50 MB | "Arquivo grande demais." | `max_bytes` |
+| 415 | `tipo_nao_permitido` | mime not allowed | "Tipo de arquivo não permitido." | |
+| 422 | `idempotency_key_obrigatoria` · `idempotency_key_reuse` · `expected_version_obrigatorio` | header/body contract | "…" | |
+| 422 | `imovel_nao_encontrado` | code not in the Vista mirror | "Imóvel não encontrado." | |
+| 422 | `campo_invalido` | typed field validation | "Valor inválido para <campo>." | `chave` |
+| 422 | `filtro_invalido` · `tipo_aviso_invalido` · `participante_invalido` · `motivo_obrigatorio` · `prazo_no_passado` | | "…" | |
+| 422 | (framework) | unknown/missing/mistyped body field | FastAPI list shape | |
+| 429 | `limite_de_taxa` | doc access / zip / commands rate limit | "Muitas tentativas. Tente em instantes." | `Retry-After` header |
+| 503 | `servico_indisponivel` | event store / bucket down | "Serviço indisponível. Tente novamente." | `Retry-After` |
+
+Never 404/422 where a 401/403 applies (auth is evaluated before validation, and before existence for corretores).
+
+## 8. Records / Metrics (measurement-by-design)
+
+**Events (immutable, intent-named, actor on every one; stream `processo_venda`/`minuta`):** every command of § 5.7/5.8 appends exactly its named event(s)
+(`proposta_registrada` … `processo_reaberto`, `minuta_*`, `apontamento_*`, `ccv_*`, `acesso_*`, `documento_anexado`, `documento_removido_a_pedido`, `pasta_exportada`, `comentario_adicionado`, `proxima_acao_*`,
+`campos_da_trilha_atualizados`, `subetapa_corrigida`, plus the edge events). **No free text, no CPF/RG, no minuta/comment text in any payload** (schema test, AC24); structured values (valor, banco, previsão) allowed.
+Policies add `sistema:*` events (e.g. T2 move on `minuta_aprovada`, D4Sign `ccv_assinado`) with `correlation_id`/`causation_id`.
+
+**First-class dated tables (all `tier:org`; RLS on; service-role only; `REVOKE` from PUBLIC/anon/authenticated):** `processo_participantes` (sync projection),
+`processos_lista`, `processo_ficha`, `processo_status_didatico`, `processo_linha_do_tempo` (audience-tagged), `pendencias_gilson` (projections — written only inside `es_append`);
+`processo_comentarios`, `processo_comentario_texto`-style mutable bodies, `processo_pendencias_texto`, `processo_proxima_acao_texto`, `processo_partes` (comprador/vendedor names), `processo_documentos` (+tombstones),
+`processo_documento_acessos` (append-only: who/when/doc), `processo_pastas_exportacoes` (motivo, hash, n_arquivos), `processo_leitura` (cursor), `minuta_versoes`, `minuta_copia_trabalho`, `minuta_apontamentos`,
+`aviso_preferencias`, `aviso_envios` (append-only dispatch ledger: kind, recipient, channel, status, no text), `transition_log` rows for every cursor advance and every state change (seed organ, never hand-written).
+
+**Metrics this enables (each derived in ONE place, from the event timestamps/log):** tempo por etapa e subetapa (event diffs per trilha) · rodadas de minuta por processo = `rodada`, reincidência = `apontamentos.reincidente / total` ·
+tempo aguardando o Gilson (`minuta_enviada_para_aprovacao`→`minuta_aprovada|devolvida`; proposta `recebida`→`proposta_avaliada`) · tempo até visto (`transition_log` cursor advance − event time, per user) ·
+processos atrasados por responsável (`proxima_acao.prazo` vs today) · taxa de aceite de propostas (`proposta_aceita / proposta_registrada`; recusada/desistência by motivo) · avisos enviados/silenciados (`aviso_envios`, `aviso_preferencias`) ·
+acessos a documentos por pessoa (`processo_documento_acessos`) · exportações (`pasta_exportada`). (Acerto da triagem P1 is the triage module's metric — out of scope.)
+
+## 9. Notices (SPEC §8, D13) — server policies, not endpoints
+
+Triggered inside the SW by events (a handler never writes two streams; sends are idempotent by event id). **Channel WhatsApp = the Julia staff line**: the SW
+promotes the private `julia_relatorio_service._enviar_texto` to a public seam function (`julia_linha_equipe.enviar_aviso`, Wave 1b — no copy, no new sender), recipients resolved by the
+existing team list (`/api/julia/equipe-whatsapp`: `user_id` ↔ phone), outbound lock `interno`, pacing and hourly team cap preserved; in-app via `write_in_app`; e-mail via the seam's mailer. A recipient with no phone gets in-app + e-mail only and an
+`aviso_envios` row `status=sem_telefone` (never a silent drop). Muted kinds (§ 5.12) are skipped and logged as `silenciado`.
+
+| Kind (`chave`) | Event | Recipients | Channels |
+|---|---|---|---|
+| `responsavel_mudou` | `proxima_acao_definida` with a new responsável | that user | WhatsApp + e-mail |
+| `prazo_vence` | scheduled (daily, today/overdue); Gilson also when overdue ≥ 2 days | responsável (+ Gilson) | WhatsApp + e-mail |
+| `minuta_enviada` / `minuta_aprovada` | `minuta_enviada_para_aprovacao` / `minuta_aprovada` | Gilson, Marina, Raphael (org config `avisos_minuta_destinatarios`, **Q5**) | WhatsApp |
+| `proposta_registrada` | `proposta_registrada` | Gilson | WhatsApp |
+| `etapa_mudou` | `etapa_principal` changed | participant corretores of that case | WhatsApp |
+| `resumo_diario` | schedule at `horario` (§ 5.12) | Gilson | WhatsApp + e-mail |
+
+Templates carry ONLY `{codigo_imovel, etapa rotulo_leigo, link}`; the link requires login; the text never includes names, CPF, valor, comprador/vendedor, or comment/minuta text (snapshot test vs a PII regex, AC25).
+
+## 10. Coexistence with the legacy board (until Wave 1d)
+New and old coexist: nothing in this API writes the legacy tables; the Wave 1d cut emits one `imported_initial_state` per `processos_venda.id` (stream_id = that id, `origem_ids`, per-trilha state inferred from detail tables)
+and puts the legacy board read-only. Until then a case exists in exactly one of the two systems (no dual-write).
+
+## 11. Additions vs SPEC §7 event list (names proposed here; SPEC to be updated in the same slice)
+`negociacao_com_vendedor_iniciada`, `proposta_desistida`, `proxima_acao_removida`, `processo_reaberto`, `ccv_enviado_para_assinatura`, `documento_removido_a_pedido`, `pasta_exportada`, `subetapa` edges not named in the SPEC (derived by the § 4 rule).
+Rationale: every state change needs its own edge-named event (EOA); the SPEC list named the main ones only.
+
+## 12. Acceptance criteria (each names its proving test; commits carry `Spec:` + `AC:`; audit with `noctus.dev.ac_matrix`)
+
+Backend (`products/social-wiring/backend/tests/modules/processos_venda/`), assistant BFF contract test against a Fake SW generated from this file (`products/assistant/backend/tests/contract/`):
+
+| AC | Statement | Test |
+|---|---|---|
+| AC1 | Any route without a token ⇒ strictly 401 `token_invalido`; valid token, no assertion ⇒ 401 `assertion_ausente` | `test_ac1_no_token_and_no_assertion_are_401` |
+| AC2 | Bad/expired/replayed assertion, wrong `req` hash, wrong `org` ⇒ 401 with the § 7 code each | `test_ac2_assertion_failures_are_401_typed` |
+| AC3 | Token without `processos:*`/scope ⇒ 403 `scope_missing`; wrong issuer ⇒ 403 `issuer_not_allowed` | `test_ac3_scope_and_issuer_are_403` |
+| AC4 | Role is resolved from `noctus_users`; a `user_metadata.role=admin` on a member grants nothing | `test_ac4_role_never_from_user_metadata` |
+| AC5 | Corretor B reading corretor A's case: list excludes it, `/status` ⇒ 403 `sem_acesso`, `/{id}` ⇒ 403; unknown id for a corretor ⇒ 403 (no oracle); staff unknown id ⇒ 404 | `test_ac5_corretor_isolation_by_participation` |
+| AC6 | After `acesso_revogado` the revoked corretor's NEXT read ⇒ 403 (sync projection, no staleness) | `test_ac6_revocation_is_immediate` |
+| AC7 | Corretor never receives CPF/RG, documents, minuta, values, comprador name, internal comments, or `ficha` fields in list/status (schema-level allow-list test) | `test_ac7_corretor_dto_is_minimal` |
+| AC8 | `POST /` creates stream `processo_venda`, `versao=1`, registering corretor is participant, `proposta_registrada` recorded, Gilson notified | `test_ac8_register_proposal_creates_case` |
+| AC9 | `expected_version` stale ⇒ 409 `versao_desatualizada` with `versao_atual`; nothing written | `test_ac9_stale_version_409_writes_nothing` |
+| AC10 | Same Idempotency-Key+body replays the original response, no new event; different body ⇒ 422 `idempotency_key_reuse` | `test_ac10_idempotency_replay_and_reuse` |
+| AC11 | `proposta_aceita` opens the 5 trilhas by modalidade and creates the minuta stream; corretor ⇒ 403 | `test_ac11_accept_opens_parallel_tracks` |
+| AC12 | `etapa_principal` is derived by the § 4 rule (incl. tie → nearest prazo) and never written | `test_ac12_etapa_principal_is_derived` |
+| AC13 | Guards: Registro / Pagamento / Chaves refuse with 409 `guarda_nao_satisfeita` + `faltando` until predecessors are met | `test_ac13_dependency_guards` |
+| AC14 | `minuta_aprovada`: Dono ✔, Marina ✔ (own draft), other admin ⇒ 403 `papel_insuficiente`, no AAL2 ⇒ 403 `aal2_obrigatorio`, assertion `aal=2` alone insufficient | `test_ac14_minuta_approval_matrix` |
+| AC15 | Approval makes the copy the vigente, supersedes the previous, moves `ccv` → `aprovado_vigente` exactly once (policy idempotent) | `test_ac15_approval_sets_vigente_and_moves_track_once` |
+| AC16 | Editing while `aguardando_aprovacao` ⇒ 409 `minuta_travada`; stale `versao_n` ⇒ 409 `minuta_versao_desatualizada` | `test_ac16_minuta_lock_and_stale_version` |
+| AC17 | Apontamento recurrence on the same clause across versions sets `reincidente` + `reincidencia_de` server-side | `test_ac17_apontamento_recurrence_detected` |
+| AC18 | Every version since v01 is readable with who/when; vigente immutable | `test_ac18_version_history_readable` |
+| AC19 | Reading cursor is monotonic, not an event, not versioned; "não visto" counts only audience-visible events by others; list counters correct per filter | `test_ac19_unread_semantics` |
+| AC20 | Document signed URL: only after role+participation check, TTL ≤ 60 s, path `org/processo/uuid`, every issuance logged, no bucket list | `test_ac20_document_access_signed_ttl_and_log` |
+| AC21 | Zip: `fase=encerrado` only, Dono/admin only, AAL2 + motivo, event with package hash, rate-limited (429 + Retry-After) | `test_ac21_pasta_export_gates` |
+| AC22 | `acesso_concedido` accepts only corretor-role org users; duplicate ⇒ 409 | `test_ac22_grant_validation` |
+| AC23 | Tier: every route resolves to tier `service`, every new table carries `COMMENT 'tier:org'` and no `authenticated`/`anon` grant (`assert_tier_contract`, keepers) | `test_ac23_tier_declarations` |
+| AC24 | No event payload contains free text/PII (schema test over every event type) | `test_ac24_event_payloads_have_no_free_text` |
+| AC25 | Notices: recipient mapping per § 9, muted kinds skipped, missing phone ⇒ `aviso_envios.status=sem_telefone`, templates pass the PII regex snapshot; uses the Julia staff-line seam (no new sender) | `test_ac25_notice_policies_and_templates` |
+| AC26 | Command response includes the caller's refreshed view (`ficha` for staff, `status` for corretor) and all projections are read-your-writes | `test_ac26_command_returns_refreshed_view` |
+| AC27 | P0 RLS: corretor JWT via PostgREST reads 0 rows of ficha/detalhes/timeline/documentos of any case (also right after revocation) | `test_ac27_postgrest_rls_by_participation` |
+| AC28 | Strict body: unknown field ⇒ 422; missing `expected_version` on a `req` command ⇒ 422 `expected_version_obrigatorio` | `test_ac28_strict_bodies` |
+| AC29 | Unknown event ⇒ 404 `comando_desconhecido`; known event from a wrong state ⇒ 409 `transicao_invalida` | `test_ac29_unknown_and_invalid_transition` |
+| AC30 | BFF consumer contract: the assistant's real client against SW's real routes/guards (Fake store) reads the exact § 5 shapes and surfaces every § 7 code (E2E-shape check, noc-contract-first step 6) | `test_ac30_bff_client_vs_sw_routes` |
+
+## 13. Open questions
+
+**Assumptions the BE slice makes unless corrected (technical, tech-lead/architect):**
+A1 `owner`⇒Dono, `admin`⇒admin, `member`⇒corretor in `noctus_users`; Marina's `minuta.aprovar` is a row in `permission_grants`. A2 Assertion = Ed25519 JWS; keys per `kid` in SW config. A3 AAL2 proven by the forwarded Supabase JWT (§ 2.4), not by the BFF's word.
+A4 Prefix `/api/assistant/processos` (the legacy `/api/processos-venda` stays). A5 The § 11 event additions are accepted.
+
+**Product questions for the owner (not decided here):**
+* **Q1** Documents: is "Apagar a pedido" (personal docs) allowed to every admin, or Dono-only / needing step-up (AAL2)? The contract currently lets Dono + admin, no AAL2.
+* **Q2** `minuta_devolvida` (Gilson or Marina returning the minuta with apontamentos): any step-up, or approve-only AAL2 as written in SPEC §3?
+* **Q3** Corretor comments: may a corretor add a comment visible to other staff only (not shown in Status), or are all his comments public on the Status timeline (contract forces public)? And should the corretor see the staff comments flagged "visível no Status" (contract: yes)?
+* **Q4** Global role changes (Acessos → "Papéis no sistema", Dono-only, AAL2): confirmed to stay on the existing core team-management endpoint (assistant calls core) — i.e. this API exposes no role mutation? (Contract assumes yes.)
+* **Q5** Raphael's identity for minuta notices: which user/role does he have in the ONE org (only receives notices, no data access)? Needed for `avisos_minuta_destinatarios` and the DPA note (SPEC §14).
+* **Q6** `proposta_recusada` and `proposta_desistida` end as `cancelado` (own subetapa, with motivo). Should "recusada" instead be a distinct closed state for sales reporting?
+* **Q7** Can an admin/corretora (Cindy) register a proposal on behalf of another corretor, and should that corretor become participant automatically (contract: yes, `corretor_user_id`)?
+* **Q8** Encerramento requires nota fiscal emitida (Dono may override with motivo). Is the override wanted, or is it strictly "nota emitida → encerrado"?
+* **Q9** Zip export is only after encerramento (SPEC: "nada de exportação em lote fora do encerramento"); confirm there is no need for an on-demand per-case export of an OPEN case.
