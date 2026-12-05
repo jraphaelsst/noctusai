@@ -35,7 +35,7 @@ pergunta status por telefone; o contrato fecha em menos rodadas.
 | D10 | Contrato: admin/Marina redige → **Gilson ou Marina aprovam** (vira vigente) ou devolvem com apontamentos → enviado às partes; cada pedido das partes vira apontamento e o ciclo se repete. **Revisado 2026-12-05 (dono):** Marina também dá o aceite e **pode aprovar a minuta que ela mesma redigiu** (sem segunda revisão obrigatória); quem redige pode também "enviar para aprovação" para o outro revisar. Aviso de minuta enviada/aprovada vai para **Gilson, Marina e Raphael** (dono da NoctusAI). Substitui "só o Gilson aprova". |
 | D11 | Papéis: Gilson = dono (acesso total, MFA). Admins = Josi, Tami (secretárias), Marina (jurídico; contratos do negócio e do financiamento), Cindy (corretora com papel de admin aqui) — **todos os admins fazem tudo**, com log de quem fez o quê. Corretores = só os processos das casas deles, **só aba Status + registrar propostas**. |
 | D12 | Indicador **"não visto"** por usuário, como conversas não abertas do WhatsApp. |
-| D13 | Avisos: WhatsApp interno + e-mail + resumo diário do Gilson. |
+| D13 | Avisos: WhatsApp interno + e-mail + resumo diário do Gilson. **Revisado 2026-12-05 (dono):** o WhatsApp dos avisos usa a **seam da Julia** — mesmo número e mesma conexão da ONE, já em produção — então os avisos nascem funcionando. A conexão do WhatsApp do próprio Gilson (para a triagem, D15) é feita depois pela UI da plataforma e não é pré-requisito dos avisos. |
 | D14 | Documentos: upload no sistema (bucket privado, URL assinada curta, acesso registrado) + "Baixar pasta do processo" (.zip) ao encerrar. Documentos pessoais apagáveis a pedido; certidões da venda ficam. |
 | D15 | Triagem IA: WhatsApp (WAHA, número atual, risco aceito por escrito) + Gmail (Workspace; app externo em produção não verificado, `gmail.modify`, admin do Workspace da ONE marca o app como confiável). |
 | D16 | Mockup interativo para o Gilson comentar; **o build segue em paralelo até prod** exatamente como o mockup; os comentários dele viram mudanças. |
@@ -238,8 +238,17 @@ corretor) avança o cursor. Lista em negrito + ponto + contador; ícone do app c
 | Mudança de etapa da casa dele | corretor participante | WhatsApp |
 | Resumo diário (horário configurável) | Gilson | WhatsApp + e-mail |
 
-Pela linha interna da ONE, via `notification_dispatch` da seed (novos tipos no catálogo), respeitando as travas de
-envio (Julia/`interno`, teto por hora). Cada pessoa pode silenciar tipos.
+**Canal WhatsApp = a linha de equipe da Julia** (mesmo número/conexão da ONE, já funcionando). Caminho existente no SW:
+destinatário resolvido pela lista de equipe (`/api/julia/equipe-whatsapp`: `user_id` ↔ telefone), envio pelo mesmo
+emissor de equipe que a Julia já usa (`julia_relatorio_service._enviar_texto`: trava de saída `interno`, ritmo, teto
+por hora da equipe), in-app por `write_in_app`, evento intent-named registrado — **nunca um emissor novo** (molde:
+`julia_conversa_equipe_service.avisar_equipe`). Consequências:
+- Gilson, Marina, Josi, Tami, Cindy, corretores e Raphael precisam estar na **equipe da Julia** com telefone (um
+  número de equipe nunca é roteado para a Julia como lead) — conferir/cadastrar na Wave 1d.
+- Processos de venda é o 2º consumidor do emissor de equipe → promover `_enviar_texto` (privado) a uma função pública
+  da seam (ex.: `julia_linha_equipe.enviar_aviso`) na Wave 1b, sem copiar; tipos novos no catálogo, sem PII no texto.
+- Não depende da conexão do WhatsApp do Gilson (triagem, D15), que é feita depois pela UI.
+Cada pessoa pode silenciar tipos.
 
 ## 9. IA e automações (ordem de entrega)
 
@@ -338,7 +347,7 @@ vs respondida) · avisos enviados/silenciados.
 ## 14. Em aberto (não bloqueiam o build)
 
 - [ ] Quem é admin do Google Workspace da ONE (para marcar o app como confiável).
-- [ ] Gilson aceitar por escrito o risco do WAHA no número atual.
+- [ ] Gilson aceitar por escrito o risco do WAHA no número atual (só para a triagem; avisos usam a linha da Julia).
 - [ ] Respostas das sessões 1 e 2 do questionário do Gilson (calibram triagem e GILSON.md).
 - [ ] Resultado da Fase 0 do Vista (escrita e mapeamento de etapas).
 - [ ] Validação da lista de trilhas/subetapas e campos pelo Gilson (no mockup) e pela Marina.
