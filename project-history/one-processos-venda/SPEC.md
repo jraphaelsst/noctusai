@@ -179,7 +179,7 @@ Regras do corte (fim da Wave 1, **antes** do Gilson usar o sistema — architect
 7. **Triagem** (Gilson) — WhatsApp + e-mail: P1/P2/P3/Ignorar/Arquivar, etiqueta de etapa, resumo, rascunho, ações de
    um clique, grupos à parte, "Analisar agora", horários configuráveis; cada item mostra o processo ligado (telefone
    ou e-mail das partes).
-8. **Hoje** (início do Gilson) — aguardando minha decisão · prazos vencendo · P1 da triagem · não vistos.
+8. ~~Hoje~~ — **removida pelo dono (2026-12-05)**: tudo já está em Processos (filtros Aguardando minha decisão · Comigo · Atrasados · Não vistos); P1 fica na Triagem. Processos é a tela inicial.
 
 **Não visto (D12):** por usuário e processo, cursor da última versão do stream vista. Não visto = há evento visível
 **para aquele usuário** (a projeção dele), de outra pessoa, depois do cursor. Abrir a ficha (ou a aba Status, para o
@@ -303,7 +303,7 @@ vs respondida) · avisos enviados/silenciados.
   `domain/real_estate`. Cada um com o seu keeper (fitness function).
 - **Wave 1b (SW)** — contrato primeiro (`noc-contract-first`); agregado `processo_venda`, projeções síncronas, API de
   comandos e leituras, RLS por participação, documentos, minuta com aprovação, avisos (novos tipos no catálogo).
-- **Wave 1c (assistant)** — BFF + telas (Processos, Ficha/Trilhas, Status, Registrar proposta, Contrato, Acessos, Hoje,
+- **Wave 1c (assistant)** — BFF + telas (Processos, Ficha/Trilhas, Status, Registrar proposta, Contrato, Acessos,
   não vistos), contra o contrato com Fake, em paralelo à 1b.
 - **Wave 1d** — corte `imported_initial_state` dos processos existentes + promoção a prod (`prod_consent` com a frase
   do dono) **antes** do Gilson usar.
@@ -329,7 +329,7 @@ vs respondida) · avisos enviados/silenciados.
 | IA da minuta | `domain/ai` + `integrations/llm` via `prompt_registry`; referências do CC = pack | L1 + pack |
 | Agente pessoal | `integrations/agents` | L0 |
 
-- O assistant é cliente da API de comandos do SW: só telas e a "Hoje", nenhuma lógica de agregado.
+- O assistant é cliente da API de comandos do SW: só telas, nenhuma lógica de agregado.
 - A Esteira (commerce, `sw.pipeline.esteira`) é o 2º consumidor de stream + cursor + participantes + timeline +
   avisos + pasta/zip (N=2 → triagem); por isso essas peças nascem na seed agora. O `pipeline` organ não pode virar
   fork da nova state machine — convergência decidida pelo `architect` na Wave 1a.
