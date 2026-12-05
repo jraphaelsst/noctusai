@@ -433,7 +433,11 @@ BEFORE_RETURNING_BLOCK = (
     "4. Commit everything; report the commands and results in your return, plus "
     "the `red-evidence:` leg: per AC / fix / guard, the test id + the FAILED/assert "
     "line you saw BEFORE implementing, or `n/a — <reason>` (doc-only, pure refactor). "
-    "`noctus.dev.engineer_output_lint` checks it (shadow)."
+    "`noctus.dev.engineer_output_lint` checks it (shadow).\n"
+    "5. A change that writes to two systems (a database row plus a queue, a webhook, "
+    "an email, a cache or another service) publishes through the outbox in the SAME "
+    "transaction as the row; a second, separate write that can fail on its own is a "
+    "dual write - name the outbox event or say why this write is not one."
 )
 
 

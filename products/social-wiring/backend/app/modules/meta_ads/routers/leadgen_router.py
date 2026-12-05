@@ -108,7 +108,7 @@ async def _resolve_meta_app_secret(request: Request, body: bytes) -> ResolvedSec
 def leadgen_verify(
     request: Request,
     hub_mode: str | None = Query(default=None, alias="hub.mode"),
-    hub_verify_token: str | None = Query(default=None, alias="hub.verify_token"),
+    hub_verify_token: str | None = Query(default=None, alias="hub.verify_token"),  # pii-query-ok: Meta webhook handshake dictates hub.verify_token in the query (a shared handshake secret, constant answer on mismatch)
     hub_challenge: str | None = Query(default=None, alias="hub.challenge"),
 ):
     """Meta's one-time subscription handshake.

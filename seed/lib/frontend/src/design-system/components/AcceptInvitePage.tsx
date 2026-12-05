@@ -78,6 +78,8 @@ export function AcceptInvitePage({
 
     async function validateToken() {
       try {
+        // pii-query-ok: accepted by the owner 2026-12-04. The invite token is single-use, expires and is kept out of
+        // logs server-side; it must travel in the link the invitee clicks. Mirror of the route in noctusai_seed/routers.py.
         const res = await fetch(
           `${apiBaseUrl}${acceptEndpoint}/validate?token=${encodeURIComponent(token)}`,
         );
