@@ -105,8 +105,9 @@ class TestAuth:
 
 class TestDestino:
     def test_default_then_put_then_get_roundtrip(self, admin):
-        assert admin.req("get", DESTINO).json()["data"] == {
-            "modo": "usuario", "usuario_id": None, "usuario_nome": None, "telefone_resolvido": None, "atualizado_em": None}
+        d0 = admin.req("get", DESTINO).json()["data"]
+        d0.pop("candidatos")
+        assert d0 == {"modo": "usuario", "usuario_id": None, "usuario_nome": None, "telefone_resolvido": None, "atualizado_em": None}
         r = admin.req("put", DESTINO, {"modo": "usuario", "usuario_id": OWNER_ID})
         assert r.status_code == 200
         d = r.json()["data"]
@@ -114,6 +115,12 @@ class TestDestino:
         assert admin.req("get", DESTINO).json()["data"]["telefone_resolvido"] == OWNER_TELEFONE
         (row,) = admin.w.rows("julia_relatorio_destino")
         assert row["org_id"] == ORG_ID and row["updated_by"] == TEST_USER_ID and "numero_e164" not in row
+
+    def test_candidatos_list_owner_and_admin_with_phone_or_null_never_a_member(self, admin):
+        por_id = {c["id"]: c for c in admin.req("get", DESTINO).json()["data"]["candidatos"]}
+        assert por_id[OWNER_ID]["telefone"] == OWNER_TELEFONE
+        assert por_id[TEST_USER_ID]["telefone"] is None
+        assert MEMBER_ID not in por_id
 
     def test_a_user_without_a_phone_resolves_to_null(self, admin):
         admin.req("put", DESTINO, {"modo": "usuario", "usuario_id": TEST_USER_ID})

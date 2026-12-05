@@ -9,11 +9,10 @@ import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
-const h = vi.hoisted(() => ({ admin: true, team: { data: [] as unknown[], isError: false } }));
+const h = vi.hoisted(() => ({ admin: true }));
 const api = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), patch: vi.fn(), post: vi.fn() }));
 vi.mock("@/lib/api", () => ({ api }));
 vi.mock("@noctusai/lib/design-system", () => ({ useIsOrgAdmin: () => h.admin, useMeAccess: () => ({ data: undefined }) }));
-vi.mock("@/hooks/useTeam", () => ({ useTeamMembers: () => h.team }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import JuliaAgente from "./Agente";
@@ -76,7 +75,6 @@ function setup(agente: unknown = AGENTE, aviso: unknown = AVISO, roteamento: unk
 beforeEach(() => {
   Object.values(api).forEach((f) => f.mockReset());
   h.admin = true;
-  h.team = { data: [], isError: false };
 });
 afterEach(cleanup);
 
@@ -218,19 +216,22 @@ describe("Line list — routing switch and handoff target", () => {
   });
 
   it("handoff select defaults to the org owner, lists ONLY owner/admin members, and saves null for the default", async () => {
-    h.team = {
-      isError: false,
-      data: [
-        { id: "u1", nome: "Ana Dona", email: "a@x", org_role: "owner" },
-        { id: "u2", nome: "Beto Admin", email: "b@x", org_role: "admin" },
-        { id: "u3", nome: "Caio Moderador", email: "c@x", org_role: "moderador" },
-      ],
-    };
     api.put.mockResolvedValue({ data: {} });
-    setup(AGENTE, AVISO, { ...ROTEAMENTO, linhas: [{ ...LINHA, destino_handoff_user_id: "u2" }] });
+    setup(AGENTE, AVISO, {
+      ...ROTEAMENTO,
+      linhas: [{ ...LINHA, destino_handoff_user_id: "u2" }],
+      candidatos: [
+        { id: "u1", nome: "Ana Dona", telefone: "+5511974693365", org_role: "owner" },
+        { id: "u2", nome: "Beto Admin", telefone: null, org_role: "admin" },
+      ],
+    });
     const select = (await screen.findByLabelText(/avisar/)) as HTMLSelectElement;
     const options = within(select).getAllByRole("option").map((o) => o.textContent);
-    expect(options).toEqual(["Dono da organização (padrão)", "Ana Dona", "Beto Admin"]);
+    expect(options).toEqual([
+      "Dono da organização (padrão): Ana Dona — +55 11 97469-3365",
+      "Ana Dona — +55 11 97469-3365",
+      "Beto Admin — sem WhatsApp no noc",
+    ]);
     expect(select.value).toBe("u2");
     fireEvent.change(select, { target: { value: "" } });
     await waitFor(() =>
