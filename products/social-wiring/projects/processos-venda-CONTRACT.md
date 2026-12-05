@@ -173,25 +173,25 @@ validation changes data, not code. Codes are stable snake_case; labels are pt-BR
   `proposta_aceita` moves it to `em_andamento` and **opens the five parallel trilhas** (D8: `modalidade` ∈ `financiado` | `a_vista`
   picks `fin` vs `esc`).
 * **Trilhas** `trilha`: `docs` (T1 Documentos e certidões) · `ccv` (T2 Contrato de compra e venda) · `sinal` (T3) · `fin` (T4,
-  financiado) **or** `esc` (T4, à vista) · `fech` (T5 Fechamento: ITBI → Registro → Pagamento ao vendedor → Chaves → Nota fiscal).
+  financiado) **or** `esc` (T4, à vista) — **D27: ITBI now lives in T4** (after the banco contract / escritura steps) · `fech` (T5 Fechamento: Registro → Pagamento ao vendedor → Chaves → Nota fiscal).
   Phase `proposta` is addressed as `trilha="proposta"`.
 * **Subetapas** (`subetapa`, code → each has an `evento`, its edge name, and a `rotulo`; `terminal=true` marks "done"):
   * `proposta`: `recebida`, `em_avaliacao`, `devolvida_ao_corretor`, `em_negociacao_com_vendedor`, `contraproposta`, `aceita`✓, `recusada`✓, `desistencia`✓
   * `docs`: `solicitados`, `recebidos_parcialmente`, `completos`, `certidoes_emitidas`, `certidao_positiva_em_analise`, `aprovado_pelo_juridico`✓
   * `ccv`: `em_redacao`, `aguardando_aprovacao`, `devolvido_para_ajuste`, `aprovado_vigente`, `enviado_as_partes`, `em_revisao_pelas_partes`, `aguardando_assinatura`, `assinado`✓
   * `sinal`: `aguardando_pagamento`, `pago`✓
-  * `fin`: `documentacao_comprador`, `simulacao`, `credito_em_analise`, `credito_aprovado`, `credito_reprovado`, `vistoria_agendada`, `laudo_emitido`, `analise_juridica`, `contrato_banco_em_confeccao`, `contrato_banco_enviado`, `contrato_banco_em_analise`, `contrato_banco_aprovado`, `contrato_banco_reprovado`, `assinatura_banco_agendada`, `assinado`✓
-  * `esc`: `documentos_da_escritura`, `minuta_com_escrevente`, `data_agendada`, `escritura_assinada`✓
-  * `fech`: `itbi_guia_solicitada`, `itbi_pago`, `registro_protocolado`, `registro_em_exigencia`, `registro_emolumentos_pagos`, `registro_concluido`, `pagamento_vendedor_aguardando`, `pagamento_vendedor_pago`, `chaves_agendada`, `chaves_entregues`, `nf_a_emitir`, `nf_emitida`✓
+  * `fin`: `documentacao_comprador`, `simulacao`, `credito_em_analise`, `credito_aprovado`, `credito_reprovado`, `vistoria_agendada`, `laudo_emitido`, `analise_juridica`, `contrato_banco_em_confeccao`, `contrato_banco_enviado`, `contrato_banco_em_analise`, `contrato_banco_aprovado`, `contrato_banco_reprovado`, `assinatura_banco_agendada`, `assinado`✓ — then D27 ITBI substeps: `itbi_guia_emitida`, `itbi_pago` (the track's terminal remains `assinado`; ITBI substeps are tracked as part of T4 and are advisory-ordered)
+  * `esc`: `documentos_da_escritura`, `minuta_com_escrevente`, `data_agendada`, `escritura_assinada`✓ — D27 ITBI substeps after it: `itbi_guia_emitida`, `itbi_pago`
+  * `fech`: `registro_protocolado`, `registro_em_exigencia`, `registro_emolumentos_pagos`, `registro_concluido`, `pagamento_vendedor_aguardando`, `pagamento_vendedor_pago`, `chaves_agendada`, `chaves_entregues`, `nf_a_emitir`, `nf_emitida`✓
 * **Edge/event names** are snake_case past tense (the `es_append` rule) and equal the machine edges (`credito_aprovado`, `laudo_emitido`,
-  `contrato_banco_aprovado`, `escritura_assinada`, `itbi_pago`, `registro_concluido`, `vendedor_pago`, `chaves_entregues`,
+  `contrato_banco_aprovado`, `escritura_assinada`, `registro_concluido`, `vendedor_pago`, `chaves_entregues`,
   `nota_fiscal_emitida`, `sinal_pago`, `ccv_assinado`, … — SPEC §7 list). Where the SPEC does not name an edge, the catalog names it by the same rule
   (`evento` per subetapa); the final list is validated by Gilson (mockup) and Marina.
 * **Etapa principal** (list + Status) is DERIVED, never written: the first trilha in order `docs → ccv → sinal → fin|esc → fech` whose
   `terminal` subetapa is not reached; ties → earliest `prazo` of its `proxima_acao`; while `fase=proposta` it is `proposta`; `encerrado`/`cancelado`
   are their own. Returned as `etapa_principal: {trilha, rotulo, subetapa: {codigo, rotulo}}`.
 * **Guards** (a command refused with 409 `guarda_nao_satisfeita` `{guarda, faltando[]}` when unmet; inside one trilha moving subetapa is permissive —
-  it may skip forward/back where reality does): `registro_protocolado`+ needs `ccv=assinado` ∧ (`fin=contrato_banco_*assinado` | `esc=escritura_assinada`) ;
+  it may skip forward/back where reality does): `registro_protocolado`+ needs `ccv=assinado` ∧ (`fin=contrato_banco_*assinado` | `esc=escritura_assinada`) ∧ **`itbi_pago`** (D27) ;
   `pagamento_vendedor_*` (financiado) needs `registro_concluido`; `chaves_*` needs `pagamento_vendedor_pago` (financiado) or `escritura_assinada` (à vista);
   `minuta_aprovada` needs minuta `aguardando_aprovacao` ∧ caller holds `minuta.aprovar` (+ A2); `processo_encerrado` needs `nf_emitida`
   (D19: Dono may close without it, with a written `motivo`); `proposta_aceita` needs `fase=proposta`.
@@ -259,6 +259,11 @@ stateful-leg contract: after a 2xx, every listed fact is already true.
 | `proposta_desistida` | `motivo` | req | as `proposta_recusada`, subetapa `desistencia` | `etapa_mudou` |
 | `documentos_solicitados` | `partes`: `["comprador","vendedor","imovel","venda"]`, `prazo?` | req | trilha `docs` → `solicitados`; checklist marks requested | — |
 | `certidao_positiva_analisada` | `resultado`: `aprovada`\|`reprovada`, `nota?` | req | trilha `docs` leaves `certidao_positiva_em_analise` (→ `aprovado_pelo_juridico` on `aprovada`, else stays + pendência) | — |
+| **D27 ITBI (T4: `fin` or `esc`)** `guia_itbi_emitida` | `municipio` (code from the pack's município list), `valor_centavos` (>0), `emitida_em` (date), `prazo_legal` (date) — `prazo_legal` is **derived by the server from the per-município pack config** (rule: dias + contagem) and returned; a client-supplied value is accepted only as an override with `motivo` (never hard-coded in code) | req | T4 subetapa `itbi_guia_emitida`; fields `itbi_municipio`, `itbi_valor_centavos`, `itbi_emitida_em`, `itbi_prazo_legal`; derived flag `itbi_vencido` = `prazo_legal < today ∧ not itbi_pago` (computed, never written), exposed in ficha/list (`flags:["itbi_vencido"]`) and driving notice `itbi_vencido` | `itbi_vencido` → responsável + Gilson (scheduled) |
+| `itbi_pago` (T4) | `pago_em` (date ≤ today), `comprovante_documento_id?` | req | T4 subetapa `itbi_pago`; releases the Registro guard; clears `itbi_vencido` | — |
+| `registro_protocolado` (T5) | `data_entrada_cartorio` (date; protocolo/prenotação), `protocolo_numero` (≤40), `cartorio?` | req | T5 subetapa `registro_protocolado`; guard incl. `itbi_pago`; fields stored; 409 `guarda_nao_satisfeita{guarda:"itbi_pago"}` otherwise | — |
+| `registro_em_exigencia` (T5) | `exigencia` (text → mutable table; event holds id), `prazo?` | req | subetapa `registro_em_exigencia`; | — |
+| `registro_concluido` (T5) | `registrado_em` (date) | req | subetapa `registro_concluido`; unlocks Pagamento ao vendedor (financiado) | `etapa_mudou` |
 | **table-driven edges** (`credito_aprovado`, `laudo_emitido`, `contrato_banco_aprovado`, `escritura_assinada`, `sinal_pago`, `itbi_pago`, `registro_concluido`, `vendedor_pago`, `chaves_entregues`, `nota_fiscal_emitida`, and every other `evento` of the § 4 catalog) | `trilha`, `data?` (the edge's own typed fields, e.g. `{pago_em, comprovante_documento_id}`), `nota?` | req | trilha's subetapa = the edge's target; guards of § 4 enforced; `etapa_principal` re-derived in the same append; the matching `campos` written | `etapa_mudou` when `etapa_principal` changes (corretor) |
 | `subetapa_corrigida` | `trilha`, `subetapa` (any code of that trilha), `motivo` (required) | req | manual correction (backwards/out-of-edge); logged with motivo; guards NOT bypassed for forward edges that have named events | — |
 | `campos_da_trilha_atualizados` | `trilha`, `campos`: `{chave: valor|null}` (RFC 7396 merge: absent = untouched, `null` = clear), `texto_publico?` (non-null ⇒ line goes on the Status timeline) | req | typed validation per catalog (422 `campo_invalido {chave}`); text-typed values go to the mutable table, event holds ids + structured values; versioned payload (`schema_v`) | — |
@@ -416,6 +421,7 @@ existing team list (`/api/julia/equipe-whatsapp`: `user_id` ↔ phone), outbound
 | `prazo_vence` | scheduled (daily, today/overdue); Gilson also when overdue ≥ 2 days | responsável (+ Gilson) | WhatsApp + e-mail |
 | `minuta_enviada` / `minuta_aprovada` | `minuta_enviada_para_aprovacao` / `minuta_aprovada` | Gilson, Marina, Raphael (org config `avisos_minuta_destinatarios`, **Q5**) | WhatsApp |
 | `proposta_registrada` | `proposta_registrada` | Gilson | WhatsApp |
+| `itbi_vencido` | derived flag turns true (daily schedule; once per guia) | responsável + Gilson | WhatsApp + e-mail |
 | `etapa_mudou` | `etapa_principal` changed | participant corretores of that case | WhatsApp |
 | `resumo_diario` | schedule at `horario` (§ 5.12) | Gilson | WhatsApp + e-mail |
 
@@ -474,6 +480,7 @@ Backend (`products/social-wiring/backend/tests/modules/processos_venda/`), assis
 | AC38 | Float/string money, bad dates, non-E.164 phone, invalid CPF/CNPJ ⇒ 422; documents never in events/notices | `test_ac38_types_and_formats` |
 | AC39 | Versions list shows vigente/substituida/devolvida + who/when + `assinada`; any version readable; compare any two (either order) returns clause diffs; PDF only via signed URL TTL ≤ 60 s, logged | `test_ac39_minuta_versions_compare_pdf` |
 | AC40 | A document with `trilha`/`evidencia` appears once in `/documentos` (with categoria) and in its trilha card; track-flow upload links evidence atomically with the edge; mismatched evidência/trilha ⇒ 422 | `test_ac40_document_one_row_two_views` |
+| AC41 | ITBI in T4: `guia_itbi_emitida` derives `prazo_legal` from the município pack config (no hard-coded value), `itbi_vencido` is computed and notifies once; `registro_protocolado` refused without `itbi_pago`; registro stores `data_entrada_cartorio`, protocolo, exigência, `registrado_em` | `test_ac41_itbi_in_t4_and_registro_fields` |
 | AC30 | BFF consumer contract: the assistant's real client against SW's real routes/guards (Fake store) reads the exact § 5 shapes and surfaces every § 7 code (E2E-shape check, noc-contract-first step 6) | `test_ac30_bff_client_vs_sw_routes` |
 
 ## 13. Open questions
