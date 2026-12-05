@@ -262,6 +262,12 @@ def _register_media_wiring() -> ModuleRegistration:
 
     retention_sweep_scheduler.configure()
 
+    # LGPD conversation retention (03:50): idle >= 180 d and not card-linked. DRY-RUN by default
+    # (RETENTION_PURGE_MODE) -- records what it would delete, deletes nothing.
+    from app.services import conversation_retention_scheduler
+
+    conversation_retention_scheduler.configure()
+
     # ONE combined router (`/api/auth` + `/api/settings/api-tokens`) —
     # see the module docstring above for why this calls the factory
     # directly instead of opting into `standard_routers=["auth"]`.

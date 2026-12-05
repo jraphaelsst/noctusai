@@ -441,6 +441,12 @@ class SocialWiringSettings(ProductSettings):
     # LGPD retention (section 9.3, NOC-REMEDIATE closed 2026-10-10; the owner validates the number):
     # virais of a profile that is paused, or that no marca references, for this many days are purged.
     biblioteca_retencao_dias: int = 90
+    # LGPD conversation retention (gap L1): chats idle for this many days and NOT tied to a card are purged by the
+    # nightly job, in the mode below. 180 = the promise of the published Julia notice (`julia_aviso_service.RETENCAO_DIAS`;
+    # a test pins the equality). RETENTION_PURGE_MODE = off | dry_run | delete; DEFAULT dry_run (records, deletes nothing).
+    # Kept a plain string on purpose: a typo must not stop the app from booting -- the job then refuses to run (no delete).
+    conversation_retention_days: int = 180
+    retention_purge_mode: str = "dry_run"
     # ─── Estruturas: platform-wide library (estruturas-contract.md section 13, collision class C3) ───
     # The library tables have no org_id; ingestion, the Apify / Meta credentials, the daily caps above, the cost
     # ledger and the transcription lane are keyed on ONE org: the NoctusAI platform org (owner decision D10). Read

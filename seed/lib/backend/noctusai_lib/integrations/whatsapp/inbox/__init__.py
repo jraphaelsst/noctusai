@@ -11,6 +11,8 @@ Public surface:
   ``session.status``; fires ``on_new_chat`` exactly once per new non-group chat).
 - Backfill: ``backfill_connection`` / ``run_backfill_all`` /
   ``register_inbox_backfill_job`` (NOWEB store; single-flight per process).
+- Retention: ``run_conversation_retention`` (idle >= N days, not deal-linked; ``off|dry_run|delete``, dry_run
+  default; append-only events, no content) + ``retention_events_table_ddl``.
 - Realtime: ``InboxRealtime`` + ``build_inbox_realtime`` (Redis or explicit
   in-process) and the ``EVENT_*`` vocabulary.
 
@@ -56,6 +58,21 @@ from noctusai_lib.integrations.whatsapp.inbox.realtime import (
     build_inbox_realtime,
     inbox_scope,
 )
+from noctusai_lib.integrations.whatsapp.inbox.retention import (
+    ChatEraser,
+    FakeRetentionSource,
+    IdleChat,
+    InMemoryRetentionEventSink,
+    RetentionEvent,
+    RetentionEventSink,
+    RetentionMode,
+    RetentionRunReport,
+    RetentionSource,
+    chat_ref,
+    parse_retention_mode,
+    retention_events_table_ddl,
+    run_conversation_retention,
+)
 from noctusai_lib.integrations.whatsapp.inbox.store import (
     FakeWhatsAppChatStore,
     InboxStoreNotConfigured,
@@ -66,6 +83,19 @@ from noctusai_lib.integrations.whatsapp.inbox.store import (
 from noctusai_lib.integrations.whatsapp.inbox.types import ChatState, InboxChat, InboxMessage
 
 __all__ = [
+    "ChatEraser",
+    "FakeRetentionSource",
+    "IdleChat",
+    "InMemoryRetentionEventSink",
+    "RetentionEvent",
+    "RetentionEventSink",
+    "RetentionMode",
+    "RetentionRunReport",
+    "RetentionSource",
+    "chat_ref",
+    "parse_retention_mode",
+    "retention_events_table_ddl",
+    "run_conversation_retention",
     "BackfillReport",
     "ChatState",
     "EVENT_CHAT_DELETED",
