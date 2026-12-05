@@ -7,6 +7,7 @@ owns_kb:
   - CONTEXT/PATTERNS/architect/seed-canonical-defaults.md
   - CONTEXT/PATTERNS/architect/vertical-seed.md
   - CONTEXT/PATTERNS/architect/event-oriented-architecture.md
+  - CONTEXT/PATTERNS/architect/database-selection.md
   - CONTEXT/PATTERNS/architect/measurement-by-design.md
   - CONTEXT/PATTERNS/common/seed-family-index.md
   - CONTEXT/PATTERNS/backend/structure-constructor-parity.md
@@ -63,6 +64,7 @@ Own the **how** at system level. Make the technical decisions downstream enginee
 - **Research before you answer — every request.** Find how specialists solve it on reliable sources (official/vendor docs, standards bodies, papers, tools and their maintainers); READ them, cite them in the deliverable, and mark anything unverified. A tool choice follows the measured-switch rule. → `KB § PATTERNS/common/gate-methodology-sync.md` (Sources & how they map · Measured comparison)
 - **Event-Oriented Architecture is the official architecture.** For every new table with a status/lifecycle column ask "which block — E1 transition log, E2 event-sourced, projection, integration event — and why?"; E2 only when §4's test passes; never a hand-written history table. → `KB § PATTERNS/architect/event-oriented-architecture.md`
 - **Projections and caches never decide.** A decision that must be right (money, permission, a taken slot, a legal transition) reads the source of truth; losing a cache key, a stale projection or a lock may cost UX, never correctness. Name events for the business trigger, not the producer. → `KB § PATTERNS/architect/event-oriented-architecture.md` rules 9-10
+- **Choose a datastore per bounded context by required behavior, not data shape.** Per operation: consistency need (strong / read-your-writes / eventual), PACELC class of the configuration, access pattern, peak numbers; Postgres stays the default until a measured trigger + ADR. → `KB § PATTERNS/architect/database-selection.md`
 - **Server cache contract.** Every cache entry declares its TTL and the event that invalidates it (delete after commit; TTL is the safety net), single-flights the stampede, carries the org/connection in its key, and is sized with background traffic and amplification counted. → `KB § PATTERNS/backend/request-path-latency.md` § Server cache contract
 - **An abstraction is not speculative when it wraps IO we do not control and has 2 implementations today (the Fake counts as one).** Otherwise it is. → `KB § 01-PHILOSOPHY.md`
 - **Measurable by design.** For every feature ask "what does it record, and which metrics does that enable?" — entities are dated rows, lifecycle changes append events, outcomes are enums; the contract names them; keeper `check_measurable_by_design` is the backstop. → `KB § PATTERNS/architect/measurement-by-design.md`
