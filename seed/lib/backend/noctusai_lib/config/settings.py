@@ -65,6 +65,9 @@ class BaseAppSettings(BaseSettings):
     # JWT / SSO
     jwt_secret: str = ""
     jwt_algorithm: str = "HS256"
+    # Key for the audit trail's HASH of phone-derived path params (a WhatsApp `chat_id`): `audit_logs.path_params` stores
+    # `chat:<hmac>` instead of the number (data-retention gap L5). Empty -> derived from `jwt_secret` under a fixed label.
+    audit_pii_hash_key: str = ""
     # Optional dedicated signing secret for SSO bridge tokens (core-only).
     # When set, SSO tokens are signed with this secret instead of jwt_secret,
     # decoupling bridge-token signing from per-product session signing.

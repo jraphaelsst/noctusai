@@ -275,7 +275,7 @@ config-writing path routes through `client._session_config()`.
   The rest of the config is carried forward too (`_merged_session_config`).
   Only `webhooks` changes; the session owner's other keys stay as set
   (`noweb.markOnline`, `store.fullSync`, `metadata`, …). `store.enabled` is
-  forced on, and `fullSync` defaults to `true` only when absent. Rebuilding
+  forced on, and `fullSync` defaults to `false` only when absent (data retention, 2026-12-04: a line that never declared history sync does not pull up to a year of chats into the local WAHA store; a line whose policy says `full_sync: true`, and a session that already has the key, keep it). Rebuilding
   from `_session_config` defaults would have flipped the shared prod session's
   `markOnline: true, fullSync: false` (found 2026-10-15, before orbity first
   connected).
@@ -292,6 +292,7 @@ config-writing path routes through `client._session_config()`.
     report `"fullSync": true`. If it reports `false`, the value was dropped.
   - Generalize: for any vendor config you PUT and never read back, the vendor's
     own echo is the only proof it landed.
+- **Default is OFF for a new line (2026-12-04, retention gap L3).** `_session_config` / `_merged_session_config` without a declared line policy now send `fullSync: false`; a pairing then starts with an empty inbox history and the backfill (trap 1 below) has only what the store saw since pairing. A line that needs history declares `full_sync: true` in its line policy (owner decision per line). Existing lines' settings and stored history are untouched.
 - `fullSync` backfills history **at authentication**, so only a FRESH pairing
   (`logout` → `start` → scan) populates existing chats. Restarting an
   already-paired session will not re-pull history.
