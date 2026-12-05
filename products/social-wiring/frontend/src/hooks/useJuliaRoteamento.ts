@@ -27,6 +27,8 @@ export interface LinhaRoteamento {
 export interface Roteamento {
   linhas: LinhaRoteamento[];
   destino_handoff_padrao: { tipo: string; user_id: string | null };
+  /** Owner/admin people with their noc WhatsApp; empty for a non-admin (phones are admin-only). */
+  candidatos?: { id: string; nome: string | null; telefone: string | null; org_role?: string }[];
 }
 
 export interface LinhaUpdate {

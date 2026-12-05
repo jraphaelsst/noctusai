@@ -67,7 +67,8 @@ def get_destino(
     client: Any = Depends(get_relatorio_destino_client),
 ) -> dict[str, Any]:
     require_org_admin_for(get_core_client(), auth, request, "O destino dos relatórios da Julia")
-    return _resposta(svc.obter_destino(client, get_core_client(), coerce_org_uuid(auth[2])))
+    org_id = coerce_org_uuid(auth[2])
+    return _resposta({**svc.obter_destino(client, get_core_client(), org_id), "candidatos": svc.candidatos_da_org(get_core_client(), org_id)})
 
 
 @router.get("/relatorios-sem-destino")

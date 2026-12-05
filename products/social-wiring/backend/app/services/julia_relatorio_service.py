@@ -132,6 +132,16 @@ def usuarios_da_org(core: Any, org_id: UUID | str, ids: list[Any]) -> dict[str, 
     }
 
 
+def candidatos_da_org(core: Any, org_id: UUID | str) -> list[dict[str, Any]]:
+    """Owner/admin users of the org a person can pick as a Julia destination: `[{id, nome, telefone E.164|None, org_role}]`
+    (owners first, then by name). Phones are personal data: callers expose this to org ADMINS only and never log it."""
+    rows = core.table(T_USUARIOS).select("id,org_id,org_role").eq("org_id", str(org_id)).execute().data or []
+    papeis = {str(r["id"]): r.get("org_role") for r in rows if r.get("org_role") in ("owner", "admin")}
+    pessoas = usuarios_da_org(core, org_id, list(papeis))
+    saida = [{**p, "org_role": papeis[i]} for i, p in pessoas.items()]
+    return sorted(saida, key=lambda p: (p["org_role"] != "owner", str(p.get("nome") or "").lower()))
+
+
 def obter_destino(client: Any, core: Any, org_id: UUID | str) -> dict[str, Any]:
     """The org's destination: `{modo, usuario_id, usuario_nome, telefone_resolvido}`. The destination is a USER of the org, never a
     typed number: the phone is read from that user's profile in noc at send time (`telefone_resolvido` is None until they set it)."""
@@ -1032,6 +1042,6 @@ async def processar_documento(servicos: Any, *, connection: Any, contato: dict[s
 __all__ = [
     "ALERTA_ROTULOS", "InternoSender", "MODOS_DESTINO", "TIPOS", "avisar_in_app", "buscar_midia", "entregar",
     "entregar_relatorio_do_handoff", "listar_relatorios", "obter_destino", "processar_acoes",
-    "processar_documento", "registrar_relatorio", "resolver_destino", "alterar_destino", "usuarios_da_org", "sanitizar_para_staff", "ServicosInternos", "texto_do_alerta",
+    "processar_documento", "registrar_relatorio", "resolver_destino", "alterar_destino", "usuarios_da_org", "candidatos_da_org", "sanitizar_para_staff", "ServicosInternos", "texto_do_alerta",
     "texto_do_relatorio", "texto_deterministico",
 ]

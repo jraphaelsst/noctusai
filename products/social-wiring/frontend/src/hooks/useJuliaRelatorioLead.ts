@@ -20,6 +20,8 @@ export interface RelatorioDestino {
   usuario_nome: string | null;
   /** The chosen user's WhatsApp, read from noc (core). Null = the user has none registered. */
   telefone_resolvido: string | null;
+  /** Owner/admin people with their noc WhatsApp (admin-only endpoint). */
+  candidatos?: { id: string; nome: string | null; telefone: string | null; org_role?: string }[];
 }
 export interface RelatorioDestinoUpdate {
   modo: ModoRelatorioDestino;

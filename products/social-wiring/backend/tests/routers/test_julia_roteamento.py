@@ -19,6 +19,7 @@ from tests.support.julia_world import (
     ADMIN_ID,
     CONNECTION_ID,
     CORRETOR_ID,
+    ORG_ID,
     OTHER_ORG_ID,
     OWNER_ID,
 )
@@ -41,6 +42,27 @@ class TestAuth:
     def test_a_line_of_another_org_is_404(self, admin):
         admin.w.seed_connection(org_id=OTHER_ORG_ID)
         assert admin.put(LINHA, {"alimenta": False}).status_code == 404
+
+
+class TestCandidatos:
+    """The pickers show whose WhatsApp is whose: owner/admin people with their noc phone (E.164 or null); admins only."""
+
+    def test_an_admin_gets_owner_and_admin_with_phone_or_null_and_no_corretor(self, admin):
+        admin.w.seed_connection()
+        admin.w.core.set_table_data("noctus_users", [
+            {"id": OWNER_ID, "org_id": ORG_ID, "org_role": "owner", "nome": "Dono", "telefone": "+5511900001111"},
+        ] + [r for r in admin.w.core.table("noctus_users").select("*").execute().data if r["id"] != OWNER_ID])
+        por_id = {c["id"]: c for c in admin.get(BASE).json()["data"]["candidatos"]}
+        assert {OWNER_ID, ADMIN_ID} <= set(por_id)
+        assert por_id[OWNER_ID]["telefone"] == "+5511900001111" and por_id[OWNER_ID]["org_role"] == "owner"
+        assert por_id[ADMIN_ID]["telefone"] is None
+        assert CORRETOR_ID not in por_id
+
+    def test_a_member_gets_no_phones(self, member):
+        member.w.seed_connection()
+        r = member.get(BASE)
+        assert r.status_code == 200 and r.json()["data"]["candidatos"] == []
+        assert "+5511900001111" not in r.text
 
 
 class TestListar:
