@@ -5,13 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 10 · Decompor sistemas: domínio e fronteiras |
-| Duração-alvo | ~3,5 min de narração (≈ 618 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~4,7 min de narração (≈ 828 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno conduz um Event Storming simples: descobre os eventos de domínio no passado, os comandos e quem os dispara, as políticas e os pontos de dúvida, e usa a mudança de linguagem na parede para propor os contextos. |
 | Pré-requisito | Aulas 10.1 e 10.2 |
-| Fontes (internas, não narradas) | Renato Augusto, YouTube `8xFBQc1A4B8` [37:01–40:30] (eventos precisam ser modelados; eventos são do domínio; sem conhecer o domínio, não dá para distribuir) · Renato Augusto, YouTube `zKkMquLXioI` [24:01–24:31] (DDD e Event Storming como resposta para modelar) · S3 L05 0:15:30–0:16:00, 0:23:00–0:31:30 (insights I2-15, I2-16, I2-19, I2-21) · Brandolini, *Introducing EventStorming* (Leanpub) |
+| Fontes (internas, não narradas) | E1, vídeo `E1:V21` [37:01–40:30] (eventos precisam ser modelados; eventos são do domínio; sem conhecer o domínio, não dá para distribuir) · E1, vídeo `E1:V23` [24:01–24:31] (DDD e Event Storming como resposta para modelar) · S3 L05 0:15:30–0:16:00, 0:23:00–0:31:30 (insights I2-15, I2-16, I2-19, I2-21) · Brandolini, *Introducing EventStorming* (Leanpub) |
 | Aplicação de referência | workshop com o fluxo do delivery, simulado (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): seção "o caminho infeliz, e o que a parede vira" (eventos de falha; cada evento vira uma linha gravada na mesma transação); bloco "Com a IA"; perguntas do teste viraram cenários |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -51,7 +52,16 @@ Aí aparecem as políticas: sempre que o pagamento for aprovado, avise o restaur
 E surge a pergunta que ninguém tinha feito: e se o restaurante não aceitar em cinco minutos? Isso vira um ponto de dúvida, e provavelmente uma regra nova.
 No fim, olhe para a parede e procure onde a linguagem muda. No começo se fala de itens e total. No meio, de preparo. No fim, de coleta e trajeto. **Essas mudanças são os candidatos a contexto.**
 
-### 4. O que você abre mão (≈ 35 s)
+### 4. O caminho infeliz, e o que a parede vira (≈ 1 min)
+
+**TELA:** abaixo da linha do tempo feliz, uma segunda faixa se enche de eventos na cor de alerta: "Pagamento recusado", "Pedido recusado pelo restaurante", "Nenhum entregador encontrado", "Pedido cancelado pelo cliente", "Entrega atrasada". Cada um puxa um ponto de dúvida. Depois, os eventos da parede descem para uma tabela genérica "eventos" com três colunas, "o que aconteceu", "quando", "de qual pedido", e cada cartão vira uma linha.
+
+**NARRAÇÃO:**
+Agora o erro mais comum de um primeiro workshop: a parede só tem o caminho feliz.
+Pergunte, em cada evento: e se não acontecer? Pagamento recusado. Restaurante recusou. Nenhum entregador encontrado. Cliente cancelou. É nesses eventos que moram as regras de verdade: quem devolve o dinheiro, em quanto tempo, quem avisa o cliente. Um time costuma achar ali mais pontos de dúvida do que em todo o caminho feliz.
+E repare no que a parede já é. Cada evento de domínio, com o nome que o negócio deu, vira uma linha gravada junto com o dado, na mesma transação. É o histórico que mais tarde responde quanto tempo o restaurante leva para aceitar, ou quantos pedidos ficam sem entregador. Os módulos doze e treze voltam a isso.
+
+### 5. O que você abre mão (≈ 35 s)
 
 **TELA:** um relógio com "3 horas (valor de exemplo)" ao lado de seis tiles de pessoas. Depois, um sistema simples de cadastro, com o rótulo "três telas de formulário", e uma parede inteira para ele, marcada na cor de alerta.
 
@@ -61,16 +71,24 @@ E o resultado é uma hipótese, não uma planta final. A parede mostra o que o g
 Para um sistema simples, com meia dúzia de telas de cadastro, o workshop é exagero. Ele paga quando o processo é longo, envolve várias áreas e ninguém sozinho conhece tudo.
 E quando ele paga, uma dica de condução: deixe quem vive o negócio escrever os eventos. Quem programa pergunta, ordena e anota as dúvidas.
 
-### 5. Da prática (≈ 1 min)
+### 6. Da prática (≈ 1 min)
 
 **TELA:** à esquerda, uma fila com eventos soltos caindo dentro dela sem ordem, na cor de alerta: "salvou", "atualizou", "mudou status". À direita, a parede ordenada com eventos de domínio. Depois, uma parede antiga com um cartão "Concurso" isolado num contexto próprio; o cartão desliza para dentro do contexto "Apostas", com o rótulo "revisão".
 
 **NARRAÇÃO:**
-O Renato Augusto faz um alerta que vale ouro: sair disparando eventos numa fila, sem modelar, é pedir dor de cabeça. Evento bom é evento do domínio, com nome do negócio, como pagamento aprovado. Evento ruim é "registro atualizado". Para isso, ele aponta o design orientado a domínio e o Event Storming como as ferramentas certas.
+Um alerta que vale ouro: sair disparando eventos numa fila, sem modelar, é pedir dor de cabeça. Evento bom é evento do domínio, com nome do negócio, como pagamento aprovado. Evento ruim é "registro atualizado". É para isso que existem o design orientado a domínio e o Event Storming: modelar antes de publicar.
 Uma precisão nossa: o Event Storming não serve só para quem vai usar mensageria. Ele é uma ferramenta de descoberta. No curso, eventos são gravados na mesma transação do dado, e um intermediário de mensagens só entra quando o evento precisa atravessar processos ou times. Isso fica para o módulo treze.
 E uma história do mesmo autor: relendo a parede de um sistema de apostas, ele percebeu que "concurso" não era um contexto próprio. Fazia parte das apostas. **O primeiro recorte quase sempre erra. Revisar faz parte do método.**
 
-### 6. Fechamento (≈ 20 s)
+### 7. Com a IA (≈ 30 s)
+
+**TELA:** uma janela de conversa genérica devolve uma lista de eventos: "PedidoCriado", "PedidoAtualizado", "StatusAlterado", "PedidoEntregue". Os dois do meio ficam na cor de alerta. Um cartão de conferência aparece ao lado: "alguém do negócio diria esta frase?" e "e se não acontecer?". A lista ganha "Pagamento recusado" e "Nenhum entregador encontrado".
+
+**NARRAÇÃO:**
+A IA ajuda a preparar o workshop: descreva o fluxo e peça os eventos no passado, os comandos e as políticas.
+Confira dois vícios. A lista vem com cara de banco de dados: pedido criado, pedido atualizado, status alterado. Troque cada um pelo fato do negócio. E vem só com o caminho feliz. Peça, de forma explícita, os eventos de falha, de prazo vencido e de cancelamento. E lembre: a lista dela é rascunho, a parede é de quem vive o negócio.
+
+### 8. Fechamento (≈ 20 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -84,15 +102,15 @@ Na próxima aula: como esses contextos se relacionam, e como impedir que o model
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Por que os eventos são escritos no passado?
-2. Qual é a diferença entre um comando e uma política?
-3. "Status atualizado" é um bom evento de domínio? Por quê?
+1. A parede do seu time tem "Pedido salvo", "Status alterado" e "Pedido entregue". Quais você reescreve, e como?
+2. "Sempre que o pedido ficar pronto, procure um entregador." Isso é um comando ou uma política? Quem dispara, e o que acontece se nenhum entregador for encontrado?
+3. A parede do checkout tem sete eventos, todos do caminho feliz. Que três eventos você pediria ao grupo, e por que eles valem mais do que mais um evento feliz?
 
 <details><summary>Respostas</summary>
 
-1. Porque o evento é um fato que já aconteceu e importa para o negócio. O passado força a pensar em fatos, e cada fato puxa a pergunta "e depois, o que acontece?".
-2. O comando é uma intenção disparada por um ator (o cliente faz o pedido). A política é uma regra automática que reage a um evento e dispara o próximo comando (sempre que o pagamento for aprovado, avise o restaurante).
-3. Não. É genérico, não diz o que aconteceu no negócio. "Pedido aceito pelo restaurante" ou "pagamento recusado" dizem.
+1. "Pedido salvo" e "Status alterado" têm cara de banco de dados e não dizem o que aconteceu no negócio. Viram fatos com nome: "Pedido feito", "Pedido aceito pelo restaurante", "Pedido pronto". "Pedido entregue" já é um bom evento.
+2. É uma política: uma regra automática que reage ao evento "Pedido pronto" e dispara o comando "procurar entregador". Ninguém clica. Se nenhum entregador for encontrado, aparece um evento novo ("Nenhum entregador encontrado") e um ponto de dúvida: quanto tempo esperar, e quem avisa o cliente.
+3. Por exemplo: "Pagamento recusado", "Pedido cancelado pelo cliente" e "Estoque insuficiente". Os eventos de falha mostram as regras que ninguém escreveu (estorno, prazo, aviso), e é nelas que os sistemas quebram em produção.
 </details>
 
 ---
@@ -102,7 +120,7 @@ Na próxima aula: como esses contextos se relacionam, e como impedir que o model
 Use o seu projeto-espinha (ou a loja do aluno, o padrão do curso).
 
 1. Escolha **um fluxo** que começa com um usuário e termina com um resultado (ex.: da compra à entrega, do agendamento à consulta).
-2. Escreva de 8 a 15 eventos no passado e ordene-os numa linha do tempo (papel, quadro branco ou qualquer ferramenta de quadro).
+2. Escreva de 8 a 15 eventos no passado, **pelo menos 3 do caminho infeliz** (recusa, cancelamento, prazo vencido), e ordene-os numa linha do tempo (papel, quadro branco ou qualquer ferramenta de quadro).
 3. Acrescente pelo menos 3 comandos com seus atores, 2 políticas ("sempre que…, então…") e os pontos de dúvida.
 4. Marque onde a linguagem muda e proponha os contextos.
 5. Com a sua IA: descreva o fluxo em um parágrafo para o Claude Code, ou a IA que você usa, e peça a lista de eventos no passado. Compare com a sua. O que ela inventou que o seu negócio não faz? O que ela viu e você esqueceu?
@@ -122,3 +140,4 @@ Use o seu projeto-espinha (ou a loja do aluno, o padrão do curso).
 | Política | regra automática: sempre que um evento acontece, dispara um comando |
 | Sistema externo | sistema fora do seu controle que participa do fluxo (gateway de pagamento) |
 | Ponto de dúvida (*hotspot*) | pergunta que ninguém na sala sabe responder; vira pesquisa ou regra nova |
+| Caminho feliz / caminho infeliz | o fluxo em que tudo dá certo / os desvios: recusa, cancelamento, prazo vencido |

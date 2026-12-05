@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 12 · Dados distribuídos II: consistência, transações e consenso |
-| Duração-alvo | ~3,6 min de narração (≈ 628 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~4,7 min de narração (≈ 828 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe o que cada modelo promete (ACID: tudo ou nada, regras, isolamento e durabilidade dentro de um banco; BASE: disponível, estado que muda sozinho, consistência eventual) e escolhe por operação, não por empresa. |
 | Pré-requisito | Aula 3.3 (transações e ACID) · Aulas 12.2 e 12.4 |
-| Fontes (internas, não narradas) | Renato Augusto, YouTube `wfcEM5GNOaE` [01:30–03:30] (o checkout do monólito numa transação só; a atomicidade) e [05:01–06:31] (o checkout dividido entre serviços perde o tudo-ou-nada) · S3 insights I1-23, I2-60 · DDIA cap. 7 (o significado de cada letra; o C é da aplicação; "ACID" varia entre bancos) · Pritchett, *BASE: An Acid Alternative*, ACM Queue, 2008 |
+| Fontes (internas, não narradas) | E1, vídeo `E1:V01` [01:30–03:30] (o checkout do monólito numa transação só; a atomicidade) e [05:01–06:31] (o checkout dividido entre serviços perde o tudo-ou-nada) · S3 insights I1-23, I2-60 · DDIA cap. 7 (o significado de cada letra; o C é da aplicação; "ACID" varia entre bancos) · Pritchett, *BASE: An Acid Alternative*, ACM Queue, 2008 · Shapiro et al., *Conflict-free Replicated Data Types*, 2011 (contadores convergem com operações comutativas) · docs do Postgres, `synchronous_commit` |
 | Precisão ensinada (⚠) | o "C" do ACID é uma propriedade da aplicação (o banco só garante as regras que estiverem escritas como restrição); o "I" do ACID quase nunca é serializável por padrão (aula 12.2); BASE não é um padrão nem uma garantia técnica, é uma postura de projeto; a escolha é por operação, e um mesmo sistema usa os dois |
 | Aplicação de referência | contador de curtidas (BASE serve) × transferência entre contas (ACID) — ver `../../APLICACOES-DE-REFERENCIA.md` |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o D depende da configuração; BASE só converge com operações comutativas (o contador que lê e grava o total perde curtidas); bloco novo "Com a IA"; testes 1 e 2 viram cenários |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -31,19 +31,20 @@
 ACID e BASE costumam aparecer como rivais: bancos relacionais de um lado, bancos distribuídos do outro. Como se você escolhesse um time.
 Não é assim. Cada sigla é **uma lista de promessas**. E a pergunta útil não é "qual time?". É: **esta operação precisa de quais promessas?**
 
-### 2. O que o ACID promete (≈ 1 min 20 s)
+### 2. O que o ACID promete (≈ 1 min 35 s)
 
 **TELA:** a peça **Banco de dados** com uma moldura de transação tracejada em volta de três linhas (padrão P20): "criar pedido", "baixar estoque", "registrar pagamento". As quatro letras entram uma por vez, cada uma com uma frase:
 - A: "falhou no meio? nada fica"
 - C: "as regras da aplicação continuam valendo (com restrições escritas)"
 - I: "o que se vê das outras transações (o nível importa: aula 12.2)"
-- D: "confirmou? sobrevive a uma queda"
+- D: "confirmou? sobrevive a uma queda" (com uma nota pequena: "depende da configuração: gravação no disco antes de confirmar · réplica assíncrona na troca")
 
 **NARRAÇÃO:**
 **A, atomicidade.** Um grupo de escritas acontece inteiro ou não acontece. Se algo falhar no meio, o banco descarta tudo. Não sobra pedido criado sem estoque baixado.
 **C, consistência.** As regras do seu negócio continuam valendo depois da transação, como "estoque nunca negativo". Um detalhe importante: essas regras são **suas**. O banco só garante as que você escreveu como restrição. O resto depende do seu código.
 **I, isolamento.** O quanto uma transação enxerga das outras ao mesmo tempo. Você viu na aula dois que o padrão quase nunca é o nível mais forte. "Tem ACID" não quer dizer "não tem anomalia".
 **D, durabilidade.** Depois que o banco disse "confirmado", o dado sobrevive a uma queda da máquina.
+E até o D depende da configuração. Existem ajustes que confirmam antes de o dado chegar ao disco, para ganhar velocidade. E, como na aula anterior, uma troca para uma réplica assíncrona pode perder os últimos segundos confirmados.
 Uma condição atravessa as quatro letras: elas valem **dentro de um banco**. Quando a operação atravessa dois bancos, nenhuma delas vem de graça.
 
 ### 3. O que o BASE promete (≈ 1 min)
@@ -57,12 +58,13 @@ O **BASE** é outra lista, bem mais curta. O nome é um trocadilho com o ACID: e
 **Eventualmente consistente**: se as escritas pararem, as cópias ficam iguais, sem prazo definido.
 Repare no tom: quase não há garantia. E é de propósito. O BASE não é um padrão técnico. É uma **postura de projeto**: aceitar promessas fracas para ganhar disponibilidade e escala. O preço vai para o seu código, que precisa lidar com estado intermediário, conflito e nova tentativa.
 
-### 4. Escolher por operação (≈ 1 min)
+### 4. Escolher por operação (≈ 1 min 25 s)
 
-**TELA:** um único sistema de rede social com dois caminhos. "Curtir" vai para três réplicas tracejadas com a etiqueta "BASE serve". "Transferir saldo da carteira" vai para uma peça **Banco de dados** com a moldura de transação e a etiqueta "ACID". Depois, a moldura do checkout se quebra em três peças Banco de dados de três serviços, cada um com a sua moldura, e entre elas uma interrogação: "e o tudo ou nada?".
+**TELA:** um único sistema de rede social com dois caminhos. "Curtir" vai para três réplicas tracejadas com a etiqueta "BASE serve". "Transferir saldo da carteira" vai para uma peça **Banco de dados** com a moldura de transação e a etiqueta "ACID". Um zoom no contador: à esquerda, cada réplica recebe "+1" e todas chegam a 1.205 ✓; à direita, cada réplica lê "1.203", soma um e grava "1.204" por cima, e uma curtida some em alerta (valores de exemplo). Depois, a moldura do checkout se quebra em três peças Banco de dados de três serviços, cada um com a sua moldura, e entre elas uma interrogação: "e o tudo ou nada?".
 
 **NARRAÇÃO:**
 Um contador de curtidas pode ser BASE. Se a contagem ficar dois segundos atrás, ninguém perde nada, e o sistema aguenta picos enormes.
+Mas um detalhe faz o BASE funcionar: as escritas precisam **convergir sozinhas**. Um contador em que cada cópia recebe "mais um" converge, porque a ordem das somas não muda o total. Um contador que lê o total, soma um e grava o total de volta perde curtidas: é a atualização perdida da aula um, agora entre cópias. No BASE, prefira operações que dão o mesmo resultado em qualquer ordem.
 Uma transferência entre contas precisa de ACID. Ou o dinheiro sai de uma conta e entra na outra, ou nada acontece.
 E as duas coisas convivem **no mesmo sistema**. A escolha é por operação, não por empresa nem por produto.
 Agora a parte que leva às próximas aulas. Num sistema único, o checkout inteiro cabe numa transação. Quando ele é dividido em serviços, cada um com o próprio banco, a moldura se quebra em três. O tudo ou nada **acabou**, a não ser que um protocolo coordene os três, como você vai ver. Como gravar e avisar outro sistema sem perder nada, e como desfazer um checkout pela metade, são as duas próximas aulas.
@@ -84,7 +86,16 @@ Um conselho de quem trabalha com isso: num sistema único, o checkout inteiro é
 Quando a empresa divide isso em serviços, perde essa garantia de graça e passa a precisar de padrões inteiros para compensar.
 Na nossa opinião, isso é um bom motivo para manter juntos, no mesmo banco, os dados que **precisam mudar juntos**, enquanto der.
 
-### 7. Fechamento (≈ 15 s)
+### 7. Com a IA (≈ 35 s)
+
+**TELA:** um cartão "peça à IA": "marque cada operação como ACID ou BASE, com o motivo". Ao lado, um cartão "confira", com dois itens: "chamada de pagamento ou e-mail dentro da transação, como se fosse desfeita junto? ✗" e "trocar de banco 'para escalar' uma operação de dinheiro? ✗". A moldura de transação aparece com o envelope do e-mail do lado de fora.
+
+**NARRAÇÃO:**
+Com a IA, peça para ela marcar cada operação do seu sistema como ACID ou BASE, com o motivo. E confira dois erros comuns.
+O primeiro é a chamada externa dentro da transação: a IA abre a transação, grava, chama o pagamento ou manda o e-mail, e confirma, como se a chamada fosse desfeita junto se algo falhar. Não é. A moldura só cobre o banco.
+O segundo é sugerir trocar de banco "para escalar" uma operação de dinheiro. Antes de abrir mão do ACID, meça se o banco atual realmente não aguenta.
+
+### 8. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -98,14 +109,14 @@ Na próxima aula: o que acontece quando você precisa gravar no banco **e** avis
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Quem garante o "C" do ACID: o banco ou a aplicação?
-2. O que o "E" do BASE promete e o que ele não promete?
+1. A regra "estoque nunca negativo" está só num `if` do código. O banco tem ACID. Essa regra está garantida? O que muda se ela virar restrição?
+2. Um contador de visualizações roda em três réplicas, e cada réplica lê o total, soma um e grava o total de volta. Por que os números nunca batem, e como escrever esse contador no espírito do BASE?
 3. Por que dividir um checkout em três serviços com três bancos faz perder a atomicidade?
 
 <details><summary>Respostas</summary>
 
-1. A aplicação define as regras. O banco só garante as que estiverem escritas como restrição (por exemplo, `CHECK (estoque >= 0)` ou `UNIQUE`).
-2. Promete que as cópias ficam iguais se as escritas pararem. Não promete quando, nem que a leitura de agora mostra o valor mais novo.
+1. Não está garantida. O "C" é da aplicação: o banco só garante as regras escritas como restrição. Com o `if` sozinho, dois pedidos concorrentes podem passar (aula 12.1). Com `CHECK (estoque >= 0)`, o banco recusa o valor inválido, venha de onde vier.
+2. Porque "ler, somar e gravar o total" perde incrementos: duas réplicas leem o mesmo total e uma grava por cima da outra (atualização perdida). No BASE, cada cópia recebe "mais um", uma operação que dá o mesmo total em qualquer ordem, e as cópias convergem. O "E" só promete que ficam iguais se as escritas pararem, sem prazo.
 3. Porque a transação vale dentro de um banco. Com três bancos, cada um confirma a sua parte sozinho; se o terceiro falhar, os dois primeiros já confirmaram.
 </details>
 
@@ -132,3 +143,4 @@ Na próxima aula: o que acontece quando você precisa gravar no banco **e** avis
 | BASE | postura de projeto: basicamente disponível, estado flexível, eventualmente consistente |
 | Estado flexível (*soft state*) | o valor de uma cópia pode mudar sem nova escrita, enquanto as cópias se acertam |
 | Moldura de transação | o conjunto de escritas que entra na mesma transação; o que fica fora dela não tem tudo ou nada |
+| Operação comutativa | operação que dá o mesmo resultado em qualquer ordem, como "mais um"; é o que deixa as cópias convergirem no BASE |

@@ -11,5 +11,5 @@
 | Algum termo apareceu sem explicação? | |
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
-| Resposta do exercício (tabela de dependências: timeout, retry, plano B) | |
+| Resposta do exercício (tabela de dependências: timeout, retry, plano B, e a conta dos prazos) | |
 | Uma frase: o que você leva desta aula? | |

@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 4 · Segurança básica (todo sistema precisa) |
-| Duração-alvo | ~4,0 min de narração (≈ 703 palavras a ~175 palavras/min), mais as pausas de interação |
-| Objetivo | Ao final, o aluno explica o que a criptografia em trânsito protege (sigilo, integridade e a identidade do servidor) e o que ela não protege (o dado antes e depois do caminho, os metadados e a honestidade do site). |
+| Duração-alvo | ~5,2 min de narração (≈ 907 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno explica o que a criptografia em trânsito protege (sigilo, integridade e a identidade do servidor) e o que ela não protege (o dado antes e depois do caminho, os metadados e a honestidade do site). Sabe que a renovação do certificado precisa ser automática e que desligar a verificação derruba a garantia de identidade. |
 | Pré-requisito | Aula 1.5 (IP, DNS, TCP) e aula 1.6 (HTTP) · Aula 4.1 |
-| Fontes (internas, não narradas) | S3 L03 48:30–51:00 · S3 insight I1-34 · RFC 9110 (HTTP semântica, esquema https) · RFC 8446 (TLS 1.3: handshake de uma ida e volta, propriedades de segurança) · RFC 6797 (HSTS) · MDN "Transport Layer Security" e "Strict-Transport-Security" · fecho da seção 7: exemplo genérico nosso (notebook ou servidor com disco cifrado, desligado × ligado e desbloqueado; volta na 14.4) |
+| Fontes (internas, não narradas) | S3 L03 48:30–51:00 · S3 insight I1-34 · RFC 9110 (HTTP semântica, esquema https) · RFC 8446 (TLS 1.3: handshake de uma ida e volta, propriedades de segurança) · RFC 6797 (HSTS) · MDN "Transport Layer Security" e "Strict-Transport-Security" · fecho da seção 7: exemplo genérico nosso (notebook ou servidor com disco cifrado, desligado × ligado e desbloqueado; volta na 14.4) · CA/Browser Forum, Baseline Requirements (ballot SC-081: validade máxima de 200 dias a partir de 15/03/2026, 100 dias a partir de 15/03/2027, 47 dias a partir de 15/03/2029) · OWASP (certificate pinning: risco de quebra na rotação) |
 | Aplicação de referência | app de banco no Wi-Fi público, real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): novo fecho de 30 s "e o dado parado?": a cifra do dado guardado só protege enquanto a chave não está carregada na memória (servidor desligado × rodando) · exemplo trocado por um genérico (decisão do dono), 2026-12-04: o fecho usa um notebook ou servidor genérico com disco cifrado |
+| Mudanças | v1 (2026-12-04): novo fecho de 30 s "e o dado parado?": a cifra do dado guardado só protege enquanto a chave não está carregada na memória (servidor desligado × rodando) · exemplo trocado por um genérico (decisão do dono), 2026-12-04: o fecho usa um notebook ou servidor genérico com disco cifrado · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): custo da fixação de certificado (quebra na troca); validade máxima caindo (200 → 100 → 47 dias) e renovação automática obrigatória; "Da prática" ganha o servidor como cliente (TLS também nas chamadas de saída); bloco novo "Com a IA" (desligar a verificação de certificado como "correção"); pergunta 1 virou cenário |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -39,7 +39,7 @@ Qualquer uma delas consegue ler a sua senha? Consegue mudar o valor do Pix? E o 
 No HTTP puro, o pedido viaja como um cartão-postal. Todo mundo no caminho lê o que está escrito.
 E pior: quem está no meio pode **alterar** o conteúdo antes de entregar. Esse ataque tem nome: **homem no meio**, em inglês *man-in-the-middle*.
 
-### 3. O conceito: o que o TLS garante (≈ 1 min)
+### 3. O conceito: o que o TLS garante (≈ 1 min 15 s)
 
 **TELA:** o cartão entra num envelope lacrado com um cadeado. O caminho agora mostra o envelope fechado passando pelas caixas cinza. Três selos aparecem ao lado, um por vez: "Sigilo", "Integridade", "Identidade do servidor".
 
@@ -50,7 +50,7 @@ O TLS garante três coisas.
 **Integridade**: se alguém mexer em um único byte, o destino percebe e encerra a conexão.
 **Identidade do servidor**: antes de mandar qualquer dado, o app confere um **certificado digital**. É um documento que diz "este servidor responde pelo nome do banco", assinado por uma **autoridade certificadora** em que o seu aparelho já confia. Se o certificado não bate com o nome, a conexão para.
 Como isso começa? Com uma conversa rápida chamada **handshake**. Na versão atual, o TLS um ponto três, basta uma ida e volta: o cliente confere o certificado e os dois lados combinam uma chave nova, só daquela conexão. Daí em diante, tudo é cifrado com essa chave.
-Alguns apps de banco vão um passo além: só aceitam um certificado específico, definido de antemão dentro do próprio app. Isso se chama **fixação de certificado**, em inglês *pinning*.
+Alguns apps de banco vão um passo além: só aceitam um certificado específico, definido de antemão dentro do próprio app. Isso se chama **fixação de certificado**, em inglês *pinning*. Tem um preço: quando o certificado é trocado, quem não atualizou o app fica sem acesso. Por isso, os sites deixaram de usar, e os apps que usam planejam a troca com antecedência.
 
 ### 4. O que o TLS não protege (≈ 50 s)
 
@@ -63,15 +63,16 @@ Ele também não protege o aparelho. Um celular com programa malicioso lê o dad
 Ele não esconde tudo. Quem está no caminho ainda vê o endereço do servidor, a hora, o tamanho do tráfego e, em geral, o nome do site.
 E o cadeado não quer dizer que o site é honesto. Quer dizer só que você fala, de forma privada, com o dono daquele endereço. Um site falso, com um endereço parecido, também pode ter cadeado.
 
-### 5. O que você abre mão (≈ 20 s)
+### 5. O que você abre mão (≈ 40 s)
 
-**TELA:** uma balança. No prato "o que eu pago", três rótulos pequenos: "1 ida e volta a mais", "certificado para renovar", "um pouco de processamento". No prato "o que eu ganho", um rótulo grande: "o caminho deixa de ser um risco". A balança pende para o ganho.
+**TELA:** uma balança. No prato "o que eu pago", três rótulos pequenos: "1 ida e volta a mais", "certificado para renovar", "um pouco de processamento". No prato "o que eu ganho", um rótulo grande: "o caminho deixa de ser um risco". A balança pende para o ganho. Depois, uma régua de validade máxima de certificado encolhendo em três passos: "398 dias" → "200 dias (2026)" → "100 dias (2027)" → "47 dias (2029)", com o rótulo "renovação automática".
 
 **NARRAÇÃO:**
 O custo existe, mas é pequeno. A conexão ganha uma ida e volta a mais no começo. O servidor gasta um pouco de processamento para cifrar.
 E alguém precisa cuidar dos certificados: eles vencem. Um certificado vencido derruba o acesso de todo mundo de uma vez, e isso já tirou do ar serviços grandes.
+E o prazo está encurtando de propósito. Pelas regras do setor, a validade máxima caiu para duzentos dias em dois mil e vinte e seis e vai chegar a quarenta e sete dias em dois mil e vinte e nove. Renovar na mão deixou de ser opção: a renovação precisa ser automática, e monitorada.
 
-### 6. Da prática (≈ 35 s)
+### 6. Da prática (≈ 50 s)
 
 **TELA:** o diagrama: Cliente → envelope lacrado → uma caixa "entrada da rede" → Servidor (API) → Banco de dados. Depois da caixa "entrada da rede", o envelope vira cartão aberto, e o trecho é marcado com um contorno na cor de alerta.
 
@@ -79,6 +80,7 @@ E alguém precisa cuidar dos certificados: eles vencem. Um certificado vencido d
 Um conselho de quem trabalha com isso: hoje não existe motivo para um sistema na web sem HTTPS. Certificados gratuitos e renovados de forma automática existem há anos.
 E um ponto de arquitetura: pergunte **onde o TLS termina**. Em muitos sistemas, o envelope é aberto na entrada da rede, e dali para dentro o tráfego segue aberto.
 Na nossa opinião, a regra mais segura é cifrar também por dentro, porque a rede interna não é tão confiável quanto parece.
+E lembre que o seu servidor também é cliente. Quando ele chama o gateway de pagamento, outra API ou o banco de dados em outra máquina, esse caminho também precisa de TLS, com o certificado conferido.
 Para sites, há um cabeçalho chamado **HSTS** que avisa ao navegador: "aqui, só HTTPS, sempre". Assim ninguém consegue rebaixar a conexão para o HTTP puro.
 
 ### 7. E o dado parado? (≈ 30 s)
@@ -89,7 +91,16 @@ Para sites, há um cabeçalho chamado **HSTS** que avisa ao navegador: "aqui, s�
 Uma última fronteira. Cifrar o dado **guardado** também tem limite. Pense num notebook ou num servidor com o disco inteiro cifrado. Desligado, ele está protegido: quem rouba o disco só vê dados embaralhados.
 Mas, depois que ele é ligado e desbloqueado, a chave fica carregada na memória. Quem consegue entrar na máquina ligada lê os dados, como o próprio sistema lê. A cifra protege o disco roubado, não a máquina rodando. Isso volta no módulo catorze.
 
-### 8. Fechamento (≈ 15 s)
+### 8. Com a IA (≈ 30 s)
+
+**TELA:** um console genérico com o erro "certificado não confiável" na cor de alerta. Um cartão "sugestão da IA" mostra três formas genéricas da mesma ideia, cada uma com ✗: `verify=False`, `rejectUnauthorized: false`, `curl -k`, e o rótulo "conferência de identidade desligada". Ao lado, um cartão "confira" com o caminho certo, com ✓: "o nome bate com o certificado?", "a cadeia da autoridade está instalada?", "o relógio da máquina está certo?".
+
+**NARRAÇÃO:**
+Quando aparece um erro de certificado, a correção mais rápida que a IA costuma sugerir é desligar a conferência. O erro some, e junto some uma das três garantias: você passa a aceitar qualquer servidor, inclusive o homem no meio.
+Não aceite essa correção, nem "só para testar", porque ela costuma ir para produção.
+Peça à IA a causa do erro: o nome que não bate, a autoridade que falta instalar, o relógio errado da máquina. E corrija a causa.
+
+### 9. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -103,13 +114,13 @@ Na próxima aula: como guardar senhas e como o sistema lembra que você já fez 
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Quais são as três coisas que o TLS garante para o dado no caminho?
+1. Um colega cola na configuração do serviço de pagamento a opção que desliga a verificação de certificado, "porque estava dando erro". O que continua protegido e o que deixa de estar? O que você pediria para ele investigar?
 2. Um banco de dados com as informações dos clientes vazou. O sistema usava HTTPS em tudo. Por que o HTTPS não evitou o vazamento?
 3. Um site mostra o cadeado na barra do navegador. Isso garante que o site é de quem você pensa? O que o cadeado garante de fato?
 
 <details><summary>Respostas</summary>
 
-1. Sigilo (ninguém lê), integridade (ninguém altera sem ser percebido) e a identidade do servidor (o certificado prova que você fala com o dono daquele nome).
+1. A conexão continua cifrada, mas cai a garantia de identidade do servidor: qualquer um no caminho pode se passar pelo gateway e ler ou alterar tudo, porque o sigilo com o servidor errado não protege nada. Investigar a causa do erro: o nome do certificado, a cadeia da autoridade certificadora, o relógio da máquina.
 2. Porque o HTTPS protege o dado só no caminho. Guardado no servidor, o dado depende de outras camadas: controle de acesso, criptografia do dado guardado, segurança do próprio servidor.
 3. Não. Garante que a conexão é privada e que você fala com o dono daquele endereço. Um site falso com endereço parecido também pode ter cadeado.
 </details>
@@ -142,4 +153,5 @@ Bônus, com a sua IA: peça ao Claude Code, ou à IA que você usa, para explica
 | Handshake | a conversa inicial em que cliente e servidor conferem o certificado e combinam a chave da conexão |
 | Onde o TLS termina | o ponto em que a conexão cifrada é aberta; dali em diante o dado precisa de outra proteção |
 | HSTS | cabeçalho que manda o navegador usar só HTTPS naquele site |
+| Renovação automática de certificado | o servidor pede e instala um certificado novo antes do vencimento, sem ação humana; obrigatória com validades curtas |
 | Criptografia do dado guardado (*em repouso*) | cifrar o dado no disco; protege o disco levado embora, não o sistema que está rodando com a chave carregada |

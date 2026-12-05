@@ -30,7 +30,7 @@ KB. The course is in Brazilian Portuguese first.
 ## The copyright rule (load-bearing)
 
 This repo is **public**. The raw sources (the purchased DDIA ebook, the transcripts of
-Renato Augusto's paid course and of his videos) are copyrighted, so they never get
+the expert's (E1) paid course and of his videos) are copyrighted, so they never get
 committed:
 
 - in-repo, local only: `system-design/00-sources/private/` (gitignored)

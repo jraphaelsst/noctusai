@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 00 · Antes de começar: como estudar este curso |
-| Duração-alvo | ~4,8 min de narração (≈ 847 palavras a ~175 palavras/min), mais as pausas de interação |
-| Objetivo | Ao final, o aluno sabe como o curso está organizado (três níveis, dezessete módulos, uma aula por conceito), usa o teste opcional, a prova de nível e o mapa, escolhe o seu **projeto-espinha** e sabe que acompanha o curso com qualquer IA. |
+| Duração-alvo | ~5,5 min de narração (≈ 967 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno sabe como o curso está organizado (o Módulo 00 de abertura e dezessete módulos em três níveis, uma aula por conceito, com o bloco "Com a IA" em cada aula), usa o teste opcional, a prova de nível e o mapa, escolhe o seu **projeto-espinha** e sabe que acompanha o curso com qualquer IA. |
 | Pré-requisito | nenhum (é a primeira aula) |
-| Fontes (internas, não narradas) | Renato Augusto, YouTube `Y4Tu8Sl0iK0` [11:00–14:01] (o valor sai da execução e vai para o julgamento; "melhores práticas para quê?") · Renato Augusto, YouTube `EaD3st7Sdus` [14:31–19:30] (um projeto único que cresce e fabrica os próprios problemas) · S3 insights I1-02, I1-13, I2-79 · `../../GRADE.md` (níveis, provas) · `../../../../METODOLOGIA.md` §0–§3 · mapa de necessidades v2, decisão #9 e G14 |
+| Fontes (internas, não narradas) | E1, vídeo `E1:V05` [11:00–14:01] (o valor sai da execução e vai para o julgamento; "melhores práticas para quê?") · E1, vídeo `E1:V08` [14:31–19:30] (um projeto único que cresce e fabrica os próprios problemas) · S3 insights I1-02, I1-13, I2-79 · `../../GRADE.md` (níveis, provas) · `../../../../METODOLOGIA.md` §0–§3 · mapa de necessidades v2, decisão #9 e G14 |
 | Aplicação de referência | o próprio curso e a escola (real); o projeto-espinha do aluno, com "loja (exemplo)", a loja do aluno, como exemplo na tela (simulado) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | v0.1 (2026-12-04): exemplo do projeto-espinha trocado de "agenda de clínica" para "loja (exemplo)", o padrão do curso (O1, aplicada por recomendação (dono avalia)); a narração muda numa frase da seção 4 e foi recontada: 847 palavras |
+| Mudanças | v0.1 (2026-12-04): exemplo do projeto-espinha trocado de "agenda de clínica" para "loja (exemplo)", o padrão do curso (O1, aplicada por recomendação (dono avalia)); a narração muda numa frase da seção 4 e foi recontada: 847 palavras · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): correção da contagem de módulos (dezessete nos três níveis, mais o 00; a narração dizia "dezessete, contando este"); o formato da aula na seção 3 ganha o bloco "Com a IA"; nova seção 8 "Com a IA" (a IA infla o projeto e concorda com você); teste reescrito em cenários; glossário ganha "Com a IA"; marcadores de tempo recontados |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -22,7 +22,7 @@
 
 > Formato: **NARRAÇÃO** é o texto que vai para a voz. **TELA** é o que a animação mostra.
 
-### 1. Abertura (≈ 25 s)
+### 1. Abertura (≈ 20 s)
 
 **TELA:** uma folha em branco com o título em tinta "o sistema que você quer construir". Em volta, nomes de tecnologia caem e se empilham sem ordem: "cache", "fila", "microsserviços", "sharding", "nuvem". A pilha balança.
 
@@ -30,7 +30,7 @@
 Você quer aprender a projetar sistemas. Abre a internet e encontra uma pilha de nomes: cache, fila, microsserviços, sharding, nuvem. Tudo parece urgente, e nada parece ter um começo.
 Esta aula é o mapa. Em poucos minutos, você vai saber como o curso está organizado, como cada aula funciona e qual é o projeto que vai acompanhar você do primeiro ao último módulo.
 
-### 2. O mapa: três níveis, dezessete módulos (≈ 1 min)
+### 2. O mapa: três níveis, dezessete módulos (≈ 50 s)
 
 **TELA:** a pilha de nomes se desfaz e vira um mapa de metrô horizontal, em tinta e cinza (sem cores de peça). Uma plataforma de embarque com o rótulo "00". Depois, três linhas: "Nível 1 · Fundamentos" (estações 0 a 4), "Nível 2 · Sistemas que aguentam" (estações 5 a 9) e "Nível 3 · Arquiteto" (estações 10 a 16). No fim de cada linha, um portão com o rótulo "prova de nível". Uma seta curva sai de antes do primeiro portão e entra depois dele, com o rótulo "quem já sabe, pula".
 
@@ -39,23 +39,24 @@ O curso tem três níveis.
 O **Nível um, Fundamentos**, é para quem começa do zero: como pensar em sistemas, como o computador e a rede funcionam, APIs, dados e segurança básica.
 O **Nível dois, Sistemas que aguentam**, é para quem já programa: requisitos e estimativas, desempenho, confiabilidade, modelos de dados e evolução.
 O **Nível três, Arquiteto**, é para quem projeta: fronteiras de domínio, dados distribuídos, eventos, nuvem e projetos completos, de ponta a ponta.
-São dezessete módulos, contando este, e pouco mais de cem aulas curtas. Cada aula ensina **um conceito só**.
+São dezessete módulos nos três níveis, mais este de abertura, e pouco mais de cem aulas curtas. Cada aula ensina **um conceito só**.
 No fim de cada nível existe uma **prova de nível**. Ela serve para quem já trabalha na área: se você já domina os fundamentos, faz a prova do Nível um e pula direto para o dois. Para quem está começando, a prova fecha o nível e mostra se o conhecimento se juntou.
 
-### 3. Como cada aula funciona (≈ 1 min)
+### 3. Como cada aula funciona (≈ 1 min 5 s)
 
-**TELA:** uma aula em miniatura, como uma faixa de blocos em ordem: "pergunta" → "conceito" → "exemplo real" → "o que você abre mão" → "da prática" → "resumo". Entre alguns blocos, um pequeno marcador com o rótulo "checagem". Abaixo da faixa, três caixas menores: "teste (opcional)", "exercício", "glossário". A caixa do teste tem um cadeado aberto.
+**TELA:** uma aula em miniatura, como uma faixa de blocos em ordem: "pergunta" → "conceito" → "exemplo real" → "o que você abre mão" → "da prática" → "com a IA" → "resumo". Entre alguns blocos, um pequeno marcador com o rótulo "checagem". Abaixo da faixa, três caixas menores: "teste (opcional)", "exercício", "glossário". A caixa do teste tem um cadeado aberto.
 
 **NARRAÇÃO:**
 Toda aula segue a mesma ordem, para você não gastar energia descobrindo o formato.
 Começa com uma **pergunta**. Vem o **conceito** e, logo depois, um **exemplo real**, quase sempre um aplicativo que você conhece.
 Depois, **o que você abre mão**. Em arquitetura, toda ideia tem um custo, e a aula diz qual é.
 Aí entra a **Da prática**: o que quem já fez isso no trabalho sabe e o livro não conta. Quando for opinião, a aula avisa que é opinião.
+Depois, **Com a IA**: o que pedir à sua IA sobre aquele assunto e os erros que ela costuma cometer nele, para você pegar antes que entrem no seu projeto.
 E a aula fecha com uma frase-resumo.
 Em alguns pontos, a tela para e pergunta se está fazendo sentido. Se tiver dúvida, pergunte ali mesmo: o tutor responde, e a aula continua.
 No fim, há um **teste de três perguntas**. Ele é opcional: não bloqueia nada e não dá nota. Serve para você ver o que ficou. Depois vem um **exercício curto**, aplicado a um sistema de verdade, e um glossário com os termos da aula.
 
-### 4. O projeto-espinha (≈ 1 min 20 s)
+### 4. O projeto-espinha (≈ 1 min 10 s)
 
 **TELA:** na plataforma "00", surge um tile na cor de acento com o rótulo "seu projeto" e, embaixo, escrito à mão: "loja (exemplo)". O tile embarca no trem. A cada estação, ganha uma etiqueta: "1 · caminho da requisição", "3 · modelo de dados", "5 · números de carga", "6 · cache, se os números pedirem", "12 · estoque sem venda dupla". Na estação 16, o tile se abre num desenho completo com o rótulo "redesenho final". Por último, uma frase em tinta: "uma peça só entra com o problema que ela resolve".
 
@@ -67,7 +68,7 @@ No Módulo dezesseis, o último, você redesenha o projeto inteiro, com cada esc
 Por que um projeto só, e não um exercício solto por aula? Porque é convivendo com o mesmo sistema que as peças se ligam. O cache do Módulo seis mexe no modelo de dados do três, e você vê o sistema reagir.
 E uma regra para o projeto não virar um monstro: **uma peça só entra quando você tem o problema que ela resolve**. Ainda não tem o problema? Você pode fabricá-lo. Gere carga de teste, insira milhões de registros fictícios, derrube uma instância de propósito. Aí a peça entra com um número que a justifica.
 
-### 5. Com IA, qualquer IA (≈ 40 s)
+### 5. Com IA, qualquer IA (≈ 30 s)
 
 **TELA:** o tile do projeto no centro. À esquerda, o rótulo "você: pergunta, decide, revisa". À direita, um tile neutro em cinza com o rótulo "IA: ajuda a construir". Embaixo, três tiles genéricos, "IA A", "IA B", "IA C", e o rótulo "o método é o mesmo".
 
@@ -75,7 +76,7 @@ E uma regra para o projeto não virar um monstro: **uma peça só entra quando v
 Este curso ensina a construir **com uma IA ao lado**. Nas aulas práticas, você vai ver o trabalho feito no Claude Code, mas pode acompanhar com a IA que você já usa. O que se ensina não é a ferramenta: é o raciocínio, as perguntas certas e a revisão.
 A divisão é simples. A IA ajuda a escrever. **Você pergunta, decide e revisa.** E toda decisão que entra no seu projeto, você precisa conseguir explicar com as suas palavras. A próxima aula mostra como fazer isso.
 
-### 6. O que você abre mão (≈ 25 s)
+### 6. O que você abre mão (≈ 20 s)
 
 **TELA:** uma balança. No prato "o que eu ganho": "as peças se ligam" e "um sistema que eu sei defender". No prato "o que eu pago": "tempo fora do vídeo" e "escolher sozinho".
 
@@ -83,7 +84,7 @@ A divisão é simples. A IA ajuda a escrever. **Você pergunta, decide e revisa.
 O custo deste formato: o projeto-espinha pede tempo fora do vídeo. Um exercício leva de dez minutos a uma hora, e ninguém escolhe o sistema por você.
 O ganho é que, no fim, você não tem só um monte de aulas assistidas. Tem um sistema que você projetou e consegue defender, decisão por decisão.
 
-### 7. Da prática (≈ 45 s)
+### 7. Da prática (≈ 35 s)
 
 **TELA:** dois cartões lado a lado com o mesmo pedido para a IA: "implemente com as melhores práticas". No primeiro, o código aparece direto. No segundo, antes do código, surgem perguntas em tinta: "melhor para quê? latência? custo? consistência?" e "e se chegarem dois pedidos ao mesmo tempo?". O segundo cartão ganha o ✓.
 
@@ -92,7 +93,16 @@ Uma observação de quem trabalha com arquitetura há anos: a IA deixou o **faze
 Pedir "use as melhores práticas" não diz nada. Melhores para quê? Para responder rápido, para custar pouco, para nunca mostrar um dado errado? Cada uma melhora uma coisa e piora outra.
 Duas pessoas com a mesma IA chegam a resultados muito diferentes. A diferença está nas perguntas que elas fazem antes de aceitar a resposta. É isso que este curso treina.
 
-### 8. Fechamento (≈ 20 s)
+### 8. Com a IA (≈ 30 s)
+
+**TELA:** o tile do projeto, na cor de acento, com o rótulo "loja (exemplo)". Ao lado, um tile neutro "IA" despeja peças em volta dele: Fila, Cache, Busca e três cópias do Servidor (API). Cada peça ganha uma etiqueta em tinta, "que problema?". As peças sem resposta ficam apagadas, em cinza; o tile do projeto continua pequeno.
+
+**NARRAÇÃO:**
+No exercício desta aula, use a IA para testar o tamanho do projeto: peça que ela faça perguntas sobre ele, em vez de dar a resposta.
+E fique atento a dois erros comuns. O primeiro: a IA tende a inflar. Para uma loja que ainda não tem cliente, ela sugere microsserviços, filas e vários servidores. O segundo: ela tende a concordar com o que você propõe.
+Para os dois, vale a regra do projeto: cada peça sugerida precisa vir com o problema que ela resolve.
+
+### 9. Fechamento (≈ 10 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -106,15 +116,15 @@ Na próxima aula: como estudar sem travar.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Para que serve a prova de nível, para quem já trabalha na área e para quem está começando?
-2. O que é o projeto-espinha, e o que acontece com ele no fim de cada módulo?
-3. Complete a regra do projeto-espinha: uma peça só entra quando ______.
+1. Você trabalha há três anos com APIs e bancos de dados. Faz sentido assistir ao Nível 1 inteiro? O que o curso oferece para o seu caso?
+2. No Módulo 2, você tem vontade de pôr uma fila para os e-mails da loja, mas nenhum e-mail está lento ainda. O que a regra do projeto-espinha manda fazer?
+3. Para a sua loja, que ainda não tem cliente, a IA sugere microsserviços e três servidores. Antes de aceitar, que pergunta você faz para cada peça?
 
 <details><summary>Respostas</summary>
 
-1. Para quem já trabalha na área, é o jeito de pular um nível que já domina. Para quem está começando, fecha o nível e mostra se o conhecimento se juntou.
-2. É um sistema escolhido por você (um clone ou o sistema em que trabalha) que acompanha o curso inteiro. Cada módulo acrescenta uma capacidade nova a ele, e o Módulo 16 o redesenha por completo.
-3. Você tem o problema que ela resolve (ou fabricou esse problema, com carga de teste ou dados fictícios, e tem um número que justifica a peça).
+1. Não precisa. Faça a prova do Nível 1: se você já domina os fundamentos, ela mostra isso e você segue para o Nível 2. Se errar uma parte, volte só às aulas dela.
+2. Não colocar a fila ainda. Ou você espera ter o problema, ou o fabrica (por exemplo, dispara mil e-mails de teste e mede quanto o pedido demora) e coloca a fila com o número que a justifica.
+3. Que problema esta peça resolve, e que número mostra que eu já tenho esse problema? Sem resposta, a peça fica de fora por enquanto.
 </details>
 
 ---
@@ -144,6 +154,7 @@ Bônus, com a sua IA: cole a ficha no Claude Code, ou na IA que você usa, e pe�
 | Prova de nível | avaliação no fim de cada nível; quem já domina o conteúdo usa para pular o nível |
 | Teste da aula | três perguntas opcionais no fim da aula, só para autoavaliação; nunca bloqueia |
 | Checagem | pausa dentro da aula em que a tela pergunta se está fazendo sentido e o tutor responde dúvidas |
+| Com a IA | trecho da aula com o que pedir à IA sobre o assunto e os erros que ela costuma cometer nele |
 | Da prática | trecho da aula com o que quem já fez aquilo no trabalho sabe e o livro não conta |
 | Projeto-espinha | o sistema do aluno que atravessa o curso e ganha uma capacidade nova a cada módulo |
 | Assistente de IA | ferramenta que ajuda a escrever e explorar; quem pergunta, decide e revisa é você |

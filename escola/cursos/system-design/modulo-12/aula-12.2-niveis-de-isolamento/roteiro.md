@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 12 · Dados distribuídos II: consistência, transações e consenso |
-| Duração-alvo | ~3,8 min de narração (≈ 664 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~4,9 min de narração (≈ 859 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno escolhe o isolamento certo para cada caso: sabe o que o nível padrão deixa passar (leitura torta, atualização perdida, *write skew*) e quando subir o nível de uma transação, aceitando refazê-la. |
 | Pré-requisito | Aula 12.1 (condição de corrida) · Aula 3.3 (transações e ACID) |
-| Fontes (internas, não narradas) | **Lacuna do Renato** (ele só nomeia as letras do ACID); gancho: Renato Augusto, YouTube `3XSijmIZxXU` [11:01] (a confusão entre o "C" e o "I"). Núcleo: DDIA cap. 7 (read committed, snapshot isolation, atualização perdida, *write skew*, o caso dos médicos de plantão, fantasmas e materializar o conflito, SSI vs. 2PL) · docs do Postgres, *Transaction Isolation* (padrão READ COMMITTED; REPEATABLE READ implementado como snapshot; SERIALIZABLE com SSI e erro de serialização) · Berenson et al., *A Critique of ANSI SQL Isolation Levels*, 1995 (os nomes do padrão são ambíguos) |
+| Fontes (internas, não narradas) | **Lacuna do especialista** (ele só nomeia as letras do ACID); gancho: E1, vídeo `E1:V17` [11:01] (a confusão entre o "C" e o "I"). Núcleo: DDIA cap. 7 (read committed, snapshot isolation, atualização perdida, *write skew*, o caso dos médicos de plantão, fantasmas e materializar o conflito, SSI vs. 2PL) · docs do Postgres, *Transaction Isolation* (padrão READ COMMITTED; REPEATABLE READ implementado como snapshot; SERIALIZABLE com SSI e erro de serialização) · Berenson et al., *A Critique of ANSI SQL Isolation Levels*, 1995 (os nomes do padrão são ambíguos) · docs do Postgres, *Appendix A. PostgreSQL Error Codes* (40001 serialization_failure, 40P01 deadlock_detected) e a recomendação de refazer a transação inteira |
 | Precisão ensinada (⚠) | o nome do nível não diz o comportamento: o mesmo nome significa coisas diferentes em bancos diferentes (o REPEATABLE READ do Postgres é snapshot; o "serializable" de alguns bancos também é); o *write skew* passa até pelo snapshot, porque cada transação escreve numa linha diferente |
 | Aplicação de referência | carteira digital com duas contas (simulada) · escala de plantão médico, o *write skew* (simulada) — ver `../../APLICACOES-DE-REFERENCIA.md` |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o laço de nova tentativa com regras (transação inteira, poucas tentativas, só erro de serialização ou impasse, nada externo dentro); bloco novo "Com a IA"; teste 3 vira cenário |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -67,12 +67,14 @@ Cada transação pergunta: quantos estão de plantão? Dois. Então posso sair. 
 Repare que nenhuma linha foi escrita duas vezes. Cada um mudou a própria linha. Por isso o snapshot não percebe nada. Isso se chama ***write skew***: duas transações leem a mesma situação e escrevem em lugares diferentes, quebrando juntas uma regra que vale para o conjunto.
 Só o **serializável** pega esse caso. A alternativa é travar de propósito as linhas que você leu antes de decidir. Mas isso só funciona se as linhas já existem: se a regra conta linhas que ainda vão nascer, trave uma linha de contador criada para isso, ou use uma restrição.
 
-### 5. O que você abre mão (≈ 25 s)
+### 5. O que você abre mão (≈ 50 s)
 
-**TELA:** a balança. Prato "nível mais alto": "menos anomalias". Prato oposto: "transações canceladas, laço de nova tentativa, mais espera na disputa".
+**TELA:** a balança. Prato "nível mais alto": "menos anomalias". Prato oposto: "transações canceladas, laço de nova tentativa, mais espera na disputa". Depois, o laço desenhado como um anel com três etiquetas: "refaz a transação inteira" · "até 3 vezes, com espera curta e sorteada" (valores de exemplo) · "só para erro de serialização (no Postgres, código 40001) ou impasse". Um envelope "e-mail" tenta sair de dentro do anel e é barrado: "efeito externo só depois do commit".
 
 **NARRAÇÃO:**
 A troca: subir de nível compra correção e cobra em transações canceladas. Com serializável, a sua aplicação **precisa** de um laço que refaz a transação quando o banco a recusa. Sem esse laço, o usuário vê um erro que não é dele.
+E o laço tem regras. Ele refaz a transação **inteira**, desde a primeira leitura, porque a decisão foi tomada sobre dados que mudaram. Tenta poucas vezes, com uma espera curta e sorteada entre as tentativas. E só reage ao erro de serialização ou de impasse, que o banco sinaliza com um código próprio, não a qualquer erro.
+Um cuidado extra: nada que saia do banco, como um e-mail ou uma chamada a outro serviço, pode acontecer dentro de uma transação que pode ser refeita. Senão o e-mail sai duas vezes. Esse problema volta inteiro na aula sete deste módulo.
 
 ### 6. Da prática (≈ 40 s)
 
@@ -82,7 +84,16 @@ A troca: subir de nível compra correção e cobra em transações canceladas. C
 Aqui o conselho é nosso, vindo da literatura e de quem opera banco. Primeiro: **o nome do nível não garante o comportamento**. O mesmo nome significa coisas diferentes em bancos diferentes. Leia a documentação do seu banco e teste.
 Segundo, na nossa opinião: fique no padrão e feche os pontos críticos com escrita atômica ou restrição, como na aula anterior. Suba o nível só na transação que tem uma regra sobre o conjunto, como o plantão, e já com o laço de nova tentativa.
 
-### 7. Fechamento (≈ 15 s)
+### 7. Com a IA (≈ 35 s)
+
+**TELA:** um cartão "peça à IA": "roteiro com duas sessões que reproduz o plantão no meu banco + o que cada nível faz nele". Ao lado, um cartão "confira", com dois itens: "isolamento serializável ligado para o banco inteiro? ✗ (só na transação da regra)" e "laço que refaz só o último comando, tenta para sempre ou pega qualquer erro? ✗".
+
+**NARRAÇÃO:**
+Com a IA, peça o roteiro das duas sessões e peça para ela explicar, antes, o que o **seu** banco faz em cada nível. Depois confira duas coisas.
+Primeiro, se ela subiu o isolamento do banco inteiro para serializável, numa configuração global. A regra pede o nível alto só na transação que protege o conjunto.
+Segundo, o laço de nova tentativa. É comum a IA refazer só o último comando, tentar para sempre ou capturar qualquer erro. O certo é refazer a transação inteira, poucas vezes, e só para o erro de serialização ou de impasse.
+
+### 8. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -98,13 +109,13 @@ Na próxima aula: saímos de uma máquina só. O que dá errado quando o sistema
 
 1. Um relatório soma as duas contas de um cliente e, às vezes, mostra cem reais a menos. Que anomalia é essa e qual nível a resolve?
 2. Por que o caso do plantão passa até pelo snapshot?
-3. O que a sua aplicação precisa ter quando usa o nível serializável?
+3. Você subiu a transação "sair do plantão" para serializável. Agora, de vez em quando, um médico vê a mensagem "erro de serialização" na tela. O que falta no código, e que cuidados esse código precisa ter?
 
 <details><summary>Respostas</summary>
 
 1. Leitura torta (*read skew*): o relatório leu cada conta em um momento diferente. O snapshot resolve, porque o relatório inteiro lê a mesma foto.
 2. Porque cada transação escreve numa linha diferente; nenhuma linha é escrita duas vezes. A regra quebrada vale para o conjunto ("pelo menos um de plantão"). Só o serializável, ou travar as linhas lidas, pega o caso. Travar as linhas lidas só serve porque elas existem; se a regra conta linhas que ainda vão ser inseridas, é preciso travar uma linha de contador, usar o serializável ou uma restrição.
-3. Um laço de nova tentativa: quando não consegue garantir a ordem, o banco cancela uma transação (ou, em bancos que travam, faz uma esperar e às vezes cancela por impasse), e a aplicação refaz a cancelada.
+3. Falta o laço de nova tentativa: quando não consegue garantir a ordem, o banco cancela uma transação (ou, em bancos que travam, faz uma esperar e às vezes cancela por impasse), e a aplicação precisa refazê-la. Cuidados: refazer a transação inteira, desde a primeira leitura; poucas tentativas, com espera curta e sorteada; reagir só ao erro de serialização ou de impasse; e não disparar nada fora do banco (e-mail, chamada a outro serviço) dentro da transação que pode ser refeita.
 </details>
 
 ---
@@ -130,4 +141,6 @@ Na próxima aula: saímos de uma máquina só. O que dá errado quando o sistema
 | Leitura torta (*read skew*) | ler partes de um conjunto em momentos diferentes e ver um total que nunca existiu |
 | Atualização perdida (*lost update*) | duas escritas sobre a mesma leitura; uma apaga a outra |
 | *Write skew* | duas transações leem a mesma situação e escrevem em linhas diferentes, quebrando juntas uma regra do conjunto |
-| Laço de nova tentativa | código que refaz a transação quando o banco a cancela por conflito |
+| Laço de nova tentativa | código que refaz a transação inteira quando o banco a cancela por conflito; poucas tentativas, só para erro de serialização ou impasse |
+| Erro de serialização | aviso do banco de que não conseguiu garantir o resultado serializável e cancelou a transação (no Postgres, código `40001`) |
+| Impasse (*deadlock*) | duas transações esperando uma pela outra; o banco cancela uma delas |

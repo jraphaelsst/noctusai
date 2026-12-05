@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 6 · Desempenho |
-| Duração-alvo | ~4,3 min de narração (≈ 747 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~4,8 min de narração (≈ 840 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno usa cache-aside, sabe o que é write-through e TTL, e escreve o contrato de cada entrada do cache: quanto atraso ela aceita e que evento a invalida; protege o banco contra a avalanche; põe o tenant (`org_id`) em toda chave; e sabe que perder uma chave do cache pode custar experiência, nunca correção. |
 | Pré-requisito | Aulas 6.3 e 6.5 · Aula 1.1 (memória × disco) · Aula 3.3 (transações) |
-| Fontes (internas, não narradas) | Renato Augusto, YouTube `vRO0UfvsbDw` (vídeo inteiro, vira o laboratório do exercício: o fluxo em três passos [08:31–11:02], o dado velho [12:32–14:31], o TTL [24:00–26:32], os três testes antes de cachear [27:31–29:31]) · `3XSijmIZxXU` [19:30–21:01] (cache na frente da página do evento) · `m_anIoKW7Jg` [43:00–44:30] (os links mais acessados em cache) · ponte `el1MtIPXTqo` [08:00–17:01] (cache de relatório por um proxy, chave sem tenant) · S3 L04, L05 (G6); insights I1-78, I1-79 · docs do Redis (`SET` com `EX`, despejo `allkeys-lru`/`allkeys-lfu`) · RFC 5861 (`stale-while-revalidate`) · Nishtala et al., *Scaling Memcache at Facebook*, NSDI 2013 (a corrida do apagar e os *leases*) |
+| Fontes (internas, não narradas) | E1, vídeo `E1:V33` (vídeo inteiro, vira o laboratório do exercício: o fluxo em três passos [08:31–11:02], o dado velho [12:32–14:31], o TTL [24:00–26:32], os três testes antes de cachear [27:31–29:31]) · `E1:V17` [19:30–21:01] (cache na frente da página do evento) · `E1:V27` [43:00–44:30] (os links mais acessados em cache) · ponte `E1:V49` [08:00–17:01] (cache de relatório por um proxy, chave sem tenant) · S3 L04, L05 (G6); insights I1-78, I1-79 · docs do Redis (`SET` com `EX`, despejo `allkeys-lru`/`allkeys-lfu`) · RFC 5861 (`stale-while-revalidate`) · Nishtala et al., *Scaling Memcache at Facebook*, NSDI 2013 (a corrida do apagar e os *leases*) |
 | Precisão (⚠ do mapa) | LRU/LFU é **despejo**, não invalidação; write-through é estratégia de **escrita**; invalidação é TTL ou apagar no evento · apagar a chave **depois do commit**, que não fecha toda corrida (um leitor que buscou o valor antigo antes do commit pode gravá-lo depois do apagar): o TTL é a rede de segurança; *leases* ou gravação com versão fecham a corrida · avalanche (*stampede*) e a trava de voo único · velocidade: um `GET` no cache pela rede leva tipicamente 0,1–0,5 ms (RAM local é ~100 ns, mas o cache fica do outro lado da rede); o ganho contra uma consulta indexada é da ordem de 10×, mais o alívio do banco; o protocolo do Redis é mais leve que o HTTP, mas a ida e volta pela rede continua existindo |
 | Aplicação de referência | vitrine de e-commerce na Black Friday (as "categorias em destaque") · perfil de uma conta muito seguida, reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -62,13 +62,14 @@ Um dado vai bem no cache quando passa em três testes: é muito pedido, aceita a
 Daí sai a regra mais importante da aula: **perder uma chave do cache pode custar experiência, nunca correção.** Decisões, como aprovar um pagamento ou reservar um estoque, leem a fonte da verdade. O cache serve para mostrar. Se ele for apagado inteiro, o sistema fica mais lento, mas continua certo.
 E num sistema com vários clientes, **toda chave leva o identificador do cliente**. Um relatório guardado como "relatório quarenta e dois" pode ser servido à empresa errada. Guardado como "organização sete, relatório quarenta e dois", não.
 
-### 5. A avalanche (≈ 45 s)
+### 5. A avalanche (≈ 55 s)
 
-**TELA:** o anel de contagem regressiva da chave "destaques" chega a zero no meio do pico. No mesmo instante, cinco mil pontos (valores de exemplo) encontram o cache vazio e correm juntos para o Banco, que ganha o halo. Rebobina: agora só um ponto vai ao Banco com uma etiqueta "voo único", e os outros esperam na frente do Cache e recebem a mesma resposta.
+**TELA:** o anel de contagem regressiva da chave "destaques" chega a zero no meio do pico. No mesmo instante, cinco mil pontos (valores de exemplo) encontram o cache vazio e correm juntos para o Banco, que ganha o halo. Rebobina: agora só um ponto vai ao Banco com uma etiqueta "voo único", e os outros esperam na frente do Cache e recebem a mesma resposta. Por fim, pontos pedindo "produto 999999", que não existe, atravessam o cache vazio e batem no Banco; uma chave "produto 999999: não existe" entra no Cache com um anel curto, e os pontos param nela.
 
 **NARRAÇÃO:**
 Um risco que quase ninguém conta. A chave mais pedida vence no meio do pico. Milhares de pedidos chegam ao mesmo tempo, não encontram nada no cache e vão todos juntos ao banco. É a **avalanche**. Um TTL de dez segundos numa Black Friday gera uma avalanche a cada dez segundos.
 As defesas: deixar só um pedido buscar no banco enquanto os outros esperam o resultado dele, o chamado **voo único**. Renovar a chave um pouco antes de ela vencer. Ou servir a cópia velha por alguns segundos enquanto uma nova é buscada.
+E guarde também o "não existe", com um tempo de vida curto. Senão, quem pede o que não existe passa direto pelo cache e vai sempre ao banco.
 
 ### 6. O que você abre mão (≈ 15 s)
 
@@ -85,7 +86,16 @@ A troca: você alivia o banco e responde mais rápido, e paga com dado velho, co
 Um conselho de quem trabalha com isso: não saia colocando cache em tudo. Memória é cara e disputada. Comece pela consulta mais repetida que você mediu, escreva o contrato e só então ligue o cache.
 E provoque o dado velho de propósito: mude o banco por fora e cronometre quanto tempo a tela leva para mudar. É o jeito mais rápido de entender o seu TTL.
 
-### 8. Fechamento (≈ 15 s)
+### 8. Com a IA (≈ 30 s)
+
+**TELA:** um cartão "peça à IA" com o pedido: "implemente cache-aside nesta rota, com este contrato". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "chave sem o identificador do cliente? ✗" e "apaga a chave antes do commit, ou dentro da transação? ✗".
+
+**NARRAÇÃO:**
+Com a IA, entregue o contrato escrito e peça o cache-aside a partir dele. Ela escreve os três passos sem dificuldade. Confira duas coisas, que ela erra com frequência.
+Primeiro, a chave: falta o identificador do cliente com mais frequência do que parece.
+Segundo, o momento de apagar: muitas vezes vem antes do commit, ou dentro da transação. Leve o apagar para depois da confirmação.
+
+### 9. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -99,13 +109,13 @@ Na próxima aula: o cache levado para perto do usuário, a CDN.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Quais são as duas linhas do contrato de uma entrada do cache?
+1. Um colega implementou assim: ao salvar os destaques, o código apaga a chave do cache e, em seguida, faz o commit. De vez em quando, a vitrine fica com os destaques antigos até o TTL vencer. Por quê, e qual é a ordem certa?
 2. O LRU resolve o problema do dado velho? Por quê?
 3. Por que o saldo de uma conta não deve ser decidido a partir do cache, e o que acontece com o sistema se o cache for apagado inteiro?
 
 <details><summary>Respostas</summary>
 
-1. Quanto atraso ela aceita (o TTL) e que evento a invalida (apagar a chave quando o dado muda, depois do commit).
+1. Entre o apagar e o commit, outro pedido encontra o cache vazio, lê o valor antigo no banco (a transação ainda não confirmou) e grava esse valor de volta no cache, onde ele fica até o TTL vencer. A ordem certa é confirmar primeiro e apagar depois. O contrato da entrada tem as duas linhas: quanto atraso ela aceita (o TTL, a rede de segurança) e que evento a invalida.
 2. Não. O LRU é despejo: decide o que sai quando a memória enche. Uma entrada velha e muito pedida continua lá. Quem tira o dado velho é a invalidação (TTL ou apagar no evento).
 3. Porque o cache pode estar atrasado, e decisões leem a fonte da verdade. Se o cache for apagado, o sistema fica mais lento (a experiência piora), mas continua correto.
 </details>
@@ -137,6 +147,7 @@ Laboratório: o cache-aside no clone.
 | Invalidação | tirar do cache a cópia que ficou velha: por TTL ou apagando no evento de escrita |
 | Write-through | estratégia de escrita: grava no cache e no banco ao mesmo tempo |
 | Despejo (LRU, LFU) | o que sai quando a memória enche: o menos usado recentemente, ou o menos usado no total |
+| Cache de negativos | guardar também a resposta "não existe", com TTL curto, para pedidos de coisas inexistentes não irem sempre ao banco |
 | Avalanche (*cache stampede*) | muitos pedidos encontram a mesma chave vencida e vão juntos ao banco |
 | Voo único (*single flight*) | só um pedido busca no banco; os outros esperam o resultado dele |
 | Contrato da entrada | as duas linhas de cada chave: quanto atraso aceita e que evento a invalida |

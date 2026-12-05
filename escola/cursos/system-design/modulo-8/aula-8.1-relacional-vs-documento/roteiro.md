@@ -5,12 +5,13 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 8 · Modelos de dados e armazenamento |
-| Duração-alvo | ~3,7 min de narração (≈ 649 palavras a ~175 palavras/min), mais as pausas de interação |
-| Objetivo | Ao final, o aluno sabe quando um documento inteiro faz mais sentido que várias tabelas (dado em árvore, lido inteiro, com esquema que varia) e quando o relacional vence (dado que se liga a outros), e usa o JSONB como meio-termo. |
+| Duração-alvo | ~4,8 min de narração (≈ 845 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno sabe quando um documento inteiro faz mais sentido que várias tabelas (dado em árvore, lido inteiro, com esquema que varia) e quando o relacional vence (dado que se liga a outros), e usa o JSONB como meio-termo, sabendo o que nunca vai para dentro dele (o que se filtra, liga, soma ou garante, como preço e data) e conferindo com EXPLAIN se o índice serve à consulta. |
 | Pré-requisito | Aula 3.2 (banco relacional e SQL) · Aula 3.4 (índices) |
-| Fontes (internas, não narradas) | DDIA cap. 2 (o currículo do LinkedIn como documento; localidade; um-para-muitos × muitos-para-um; esquema na escrita × esquema na leitura) · documentação do PostgreSQL (tipos JSON e JSONB, índice GIN sobre JSONB) · Renato Augusto, YouTube `FfigYiI2fKc` [15:01–16:30] (atributos variados de catálogo levando a banco de documento) · Renato Augusto, YouTube `jzMghF8n26E` [10:00–11:01] (muitos tipos de operação com dados diferentes, uma tabela por tipo seria um pesadelo) |
+| Fontes (internas, não narradas) | DDIA cap. 2 (o currículo do LinkedIn como documento; localidade; um-para-muitos × muitos-para-um; esquema na escrita × esquema na leitura) · documentação do PostgreSQL (tipos JSON e JSONB, índice GIN sobre JSONB) · E1, vídeo `E1:V31` [15:01–16:30] (atributos variados de catálogo levando a banco de documento) · E1, vídeo `E1:V03` [10:00–11:01] (muitos tipos de operação com dados diferentes, uma tabela por tipo seria um pesadelo) · documentação do PostgreSQL (operadores e classes de operador GIN para JSONB: `jsonb_ops` atende `@>`, não `->>` com igualdade; TOAST e reescrita do valor inteiro) · RFC 8259 §6 (números JSON e precisão de ponto flutuante) · caixa de ferramentas (privada) item 26 (dinheiro nunca é float) |
 | Aplicação de referência | perfil do LinkedIn (o currículo como documento) · catálogo de loja com atributos variados (notebook × camiseta), reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |
 
@@ -51,9 +52,9 @@ No relacional, o banco confere a forma na hora de gravar. Isso é **esquema na e
 No documento, o banco aceita fichas de formatos diferentes, e quem lê precisa lidar com isso. Isso é **esquema na leitura**. Repare: o esquema continua existindo. Só mudou de lugar, do banco para o seu código.
 Essa liberdade ajuda quando os itens realmente têm formas diferentes. E atrapalha quando cada parte do código imagina uma forma diferente para o mesmo dado.
 
-### 4. O meio-termo: JSONB num catálogo de loja (≈ 1 min)
+### 4. O meio-termo: JSONB num catálogo de loja (≈ 1 min 25 s)
 
-**TELA:** uma tabela "produtos" com as colunas "preço", "estoque" e "categoria", iguais para todas as linhas. Uma quarta coluna, "atributos", mostra conteúdos diferentes: no notebook, `{memória, tela, processador}`; na camiseta, `{cor, tecido, tamanho}`. Valores de exemplo. Um índice aparece embaixo da coluna "atributos", com o rótulo "índice GIN".
+**TELA:** uma tabela "produtos" com as colunas "preço", "estoque" e "categoria", iguais para todas as linhas. Uma quarta coluna, "atributos", mostra conteúdos diferentes: no notebook, `{memória, tela, processador}`; na camiseta, `{cor, tecido, tamanho}`. Valores de exemplo. Um índice aparece embaixo da coluna "atributos", com o rótulo "índice GIN". Depois, uma régua com duas metades: "coluna de verdade: o que você filtra, liga, soma ou exige (preço, estoque, categoria, data)" e "JSONB: o detalhe que varia e só se mostra (memória, tecido)". Por fim, uma ficha JSONB grande com um campo pequeno "estoque" piscando; a cada mudança, a ficha inteira é copiada de novo, com o rótulo "reescreve tudo".
 
 **NARRAÇÃO:**
 Um caso clássico: o catálogo de uma loja. Um notebook tem memória, tela e processador. Uma camiseta tem cor, tecido e tamanho.
@@ -61,6 +62,7 @@ Criar uma coluna para cada atributo possível deixa a tabela cheia de campos vaz
 Muita gente conclui: então é caso de banco de documento. Existe um meio-termo, e ele resolve a maior parte dos casos.
 Os bancos relacionais atuais guardam documentos dentro de uma coluna. No PostgreSQL, o tipo se chama **JSONB**. O que todo produto tem, como preço e estoque, fica em colunas normais, com o banco conferindo. O que varia por categoria fica no JSONB. E dá para criar índice dentro do JSONB, para buscar, por exemplo, todos os notebooks com dezesseis gigas de memória.
 Você ganha a flexibilidade do documento sem perder as junções, as transações e as regras do relacional.
+Mas há uma linha que não se cruza. Tudo o que você filtra com frequência, liga a outra tabela, soma ou precisa garantir, como preço, estoque e data, fica em coluna de verdade, com tipo e regra. Dentro do JSONB, o banco não impede um preço negativo nem um preço escrito como texto. E um campo que muda muito, como o estoque, não mora dentro do documento: mudar um número pequeno faz o banco gravar o documento inteiro de novo.
 
 ### 5. O que você abre mão (≈ 30 s)
 
@@ -70,15 +72,21 @@ Você ganha a flexibilidade do documento sem perder as junções, as transaçõe
 A troca: o documento lê a árvore inteira de uma vez e aceita formas variadas, mas sofre quando o dado começa a se ligar, porque a junção vai parar no seu código, ou vira cópia.
 O relacional liga bem e protege a forma do dado, mas mudar essa forma pede migração.
 
-### 6. Da prática (≈ 45 s)
+### 6. Da prática (≈ 55 s)
 
 **TELA:** o cartão "frequência de acesso" com um ✗ na cor de alerta. Ao lado, dois cartões com ✓: "esquema que varia de verdade" e "leitura no formato da árvore". Embaixo, uma tabela "operações" com a coluna "tipo" (depósito, saque, Pix) e a coluna "dados" em JSONB.
 
 **NARRAÇÃO:**
 Quem trabalha com isso costuma indicar banco de documento para o catálogo com atributos variados, e o motivo é bom. Mas às vezes vem junto outro motivo, "o dado é acessado com muita frequência", e esse não serve. Frequência se resolve com índice e cache, em qualquer modelo. Os motivos de verdade são dois: o esquema varia de verdade, e a leitura acontece no formato da árvore.
-Outro caso da prática: uma conta com depósitos, saques e Pix, cada operação com dados diferentes. Uma tabela por tipo vira um emaranhado. Uma tabela só, com uma coluna de tipo e os detalhes no JSONB, resolve sem trocar de banco.
+Outro caso da prática: uma conta com depósitos, saques e Pix, cada operação com dados diferentes. Uma tabela por tipo vira um emaranhado. Uma tabela só, com uma coluna de tipo e os detalhes no JSONB, resolve sem trocar de banco. Com um cuidado: o valor, a data e a conta ficam em colunas normais, com o valor num tipo decimal exato. Dinheiro nunca vai solto no JSON, onde muita biblioteca lê o número como ponto flutuante e arredonda centavos.
 
-### 7. Fechamento (≈ 15 s)
+### 7. Com a IA (≈ 30 s)
+
+**TELA:** uma conversa genérica com uma IA. O pedido: "crie a tabela de produtos com atributos variáveis e a busca por memória". A resposta mostra a consulta "atributos → 'memoria' = '16'" e um "índice GIN" embaixo; um balão sai do índice: "não fui usado". Ao lado, a palavra "EXPLAIN" acende e mostra "varredura da tabela inteira".
+**NARRAÇÃO:**
+A IA monta essa tabela num instante. Confira duas coisas. Se ela pôs dentro do JSONB algo que deveria ser coluna, como o preço. E se o índice criado serve para a consulta escrita: o índice GIN comum atende a pergunta "este documento contém isto?", mas não uma comparação de um campo extraído como texto. O jeito de saber é pedir ao banco o plano da consulta, com o comando EXPLAIN, e ver se o índice aparece.
+
+### 8. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -93,13 +101,13 @@ Na próxima aula: os outros tipos de banco, e a escada da busca.
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
 1. Num perfil profissional, "cargos" e "empresa" são relações de tipos diferentes. Qual é um-para-muitos e qual é muitos-para-um? Qual das duas complica a vida do documento?
-2. "Banco de documento não tem esquema." Por que essa frase está errada?
+2. Na tabela de operações da conta, o time guardou tudo no JSONB, inclusive o valor e a data: `{"tipo": "pix", "valor": 10.1, "data": "..."}`. Cite dois problemas desse desenho e o que vai para coluna própria. E por que "não tem esquema" não descreve bem esse JSONB?
 3. Um colega quer trocar o banco relacional por um de documento "porque o catálogo é muito acessado". O que você responde?
 
 <details><summary>Respostas</summary>
 
 1. Os cargos de um perfil são um-para-muitos (pertencem só àquele perfil). A empresa é muitos-para-um (milhares de perfis apontam para ela). A muitos-para-um complica o documento: ou a junção vai para o código, ou o nome vira cópia em milhares de lugares.
-2. O esquema continua existindo, só que na leitura: quem garante a forma do dado é o código que lê, não o banco.
+2. (a) O banco não confere tipo nem regra dentro do JSONB: um valor negativo ou em texto entra sem aviso. (b) O valor no JSON pode ser lido como ponto flutuante e perder centavos; e somar ou filtrar por data e valor fica mais lento e sem índice simples. Valor (decimal exato), data e conta vão para colunas próprias; só o detalhe que varia por tipo fica no JSONB. O esquema continua existindo, só que na leitura: quem garante a forma passa a ser o código que lê, não o banco.
 3. Frequência de acesso se resolve com índice e cache. Os motivos para documento são esquema que varia de verdade e leitura no formato da árvore. E, se for só o catálogo variado, o JSONB resolve dentro do relacional.
 </details>
 
@@ -129,3 +137,4 @@ Na próxima aula: os outros tipos de banco, e a escada da busca.
 | Esquema na leitura | o banco aceita qualquer forma; o código que lê lida com ela |
 | JSONB | tipo de coluna do PostgreSQL que guarda um documento JSON de forma indexável |
 | Índice GIN | tipo de índice que acha valores dentro de um documento ou de uma lista |
+| EXPLAIN | comando que mostra o plano de uma consulta, inclusive se ela usa um índice ou varre a tabela |

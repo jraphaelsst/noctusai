@@ -11,5 +11,5 @@
 | Algum termo apareceu sem explicação? | |
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
-| Resposta do exercício (fluxo desenhado com estados + prova da idempotência + p95 e fila depois da mudança) | |
+| Resposta do exercício (fluxo desenhado com estados + prova da idempotência + p95 e fila depois da mudança, convertida em minutos de atraso) | |
 | Uma frase: o que você leva desta aula? | |

@@ -1,13 +1,18 @@
-# Grade do curso — System Design do zero ao profissional (v2)
+# Grade do curso — System Design do zero ao profissional (v2.2)
 
-> **v2, 2026-12-04: reavaliada depois do canal do Renato Augusto** (ver
+> **v2.2, 2026-12-05: revisão de conteúdo e enriquecimento das 105 aulas** (precisão, profundidade,
+> "Da prática", bloco novo "Com a IA", testes como cenários de decisão). Narração total ≈ 6,9 h → ≈ 9,0 h
+> (72.447 → 94.206 palavras; aulas de ≈ 3,0–4,9 min passaram a ≈ 4,1–6,0 min, nenhuma acima do teto de 6 min). Aplicada por
+> recomendação (dono avalia); detalhe no histórico ("v2.1 → v2.2").
+>
+> **v2, 2026-12-04: reavaliada depois do canal do especialista (E1)** (ver
 > [`MAPA-DE-NECESSIDADES.md`](MAPA-DE-NECESSIDADES.md) §2–§3). As mudanças G1–G4 e G6–G15 foram
 > **aplicadas por recomendação, a pedido do dono ("siga o caminho recomendado; avalio depois")**:
 > cada uma está marcada como *aplicada por recomendação (dono avalia)* no histórico do fim
 > deste arquivo e pode ser revertida. 105 aulas.
 >
 > v1, 2026-12-04. Reestruturada depois de extrair as três fontes: DDIA (S1, cap. 1 até
-> agora), o vídeo do Renato (S2) e o curso "O Mapa do Arquiteto" (S3: 7 aulas + o board).
+> agora), o vídeo do especialista (S2) e o curso S3 (curso pago do especialista) (S3: 7 aulas + o board).
 > O primeiro aluno é o dono da NoctusAI, que está começando.
 > O que mudou desde a v0 está no fim deste arquivo.
 
@@ -24,6 +29,12 @@ Este arquivo guarda só o que é deste curso.
 - O curso ensina arquitetura de software e desenvolvimento web **construindo com IA**. As
   aulas mostram o trabalho no **Claude Code**, mas o método é agnóstico de motor: o aluno
   escolhe a IA e acompanha com qualquer uma (`../../METODOLOGIA.md` §0).
+- **Bloco "Com a IA" em toda aula (v2.2, aplicada por recomendação; dono avalia):** entre o
+  "Da prática" e o fechamento, ≈ 30 s com o que pedir à IA sobre o tema e os 1–3 erros típicos
+  de um assistente de IA naquele assunto, que o aluno precisa pegar na revisão (chave de cache
+  sem o cliente, apagar o cache antes do commit, `float` para dinheiro, nova tentativa sem
+  idempotência…). No Módulo 00 o bloco é sobre estudar e decidir com IA. Visual: o padrão de
+  tela "Com a IA" da `LINHA-DE-DESIGN.md` §10.
 - As **aulas práticas** constroem versões "clone" de aplicações grandes e conhecidas
   (Instagram, YouTube, Twitter/X, WhatsApp, Mercado Livre, iFood, Uber e outras), no estilo
   dos vídeos de clone do YouTube, com roteiro, código e visual nossos. Cada tipo de app e
@@ -58,7 +69,7 @@ de quem trabalha com arquitetura. Isso é ouro e entra no curso, reescrito por n
   - O CAP não é "escolha 2 de 3".
   - 86,4 ms/dia de indisponibilidade são seis noves, não cinco.
 - **Os visuais servem de referência, nunca de cópia.** Os cadernos visuais privados
-  mostram como o Renato explica com diagramas. A gente desenha os nossos.
+  mostram como o especialista explica com diagramas. A gente desenha os nossos.
 
 ## Projeto-espinha (G14, aplicada por recomendação; dono avalia)
 
@@ -71,7 +82,7 @@ ganha e o número que fecha cada passo) está em
 [`APLICACOES-DE-REFERENCIA.md`](APLICACOES-DE-REFERENCIA.md), seção "Fio: o projeto-espinha";
 o jeito de usar está em [`PLANO-DE-ARQUITETURA.md`](PLANO-DE-ARQUITETURA.md) §1.3.
 
-## Estrutura: 3 níveis, 16 módulos
+## Estrutura: 3 níveis, 17 módulos (0 a 16) e a orientação 00
 
 ```
 Nível 1 · FUNDAMENTOS         → quem começa do zero (equivale a "zero → júnior")
@@ -88,7 +99,7 @@ propósito: o Módulo 00 vem antes do Nível 1 e é para todos; o Módulo 0 abre
 
 | Aula | Objetivo (ao final, o aluno consegue…) | Fontes |
 |---|---|---|
-| 00.1 Como este curso funciona | Usar o teste da aula, a prova de nível e o mapa do curso, e escolher o **projeto-espinha** que vai ganhar uma capacidade nova a cada módulo. | ESTUDO (Renato) · S3 insights A |
+| 00.1 Como este curso funciona | Usar o teste da aula, a prova de nível e o mapa do curso, conhecer o bloco "Com a IA" de cada aula e escolher o **projeto-espinha** que vai ganhar uma capacidade nova a cada módulo. | ESTUDO (E1) · S3 insights A |
 | 00.2 Como estudar sem travar | Seguir em frente quando trava, voltar depois, aprender fazendo, usar documentação oficial e IA como tutor. | S3 insights A (método de estudo) |
 | 00.3 Os papéis: dev, arquiteto de software, arquiteto de soluções | Saber o que cada papel decide: design de baixo nível vs alto nível, requisitos funcionais vs não funcionais. | S3 L05 (G23) |
 
@@ -100,7 +111,7 @@ propósito: o Módulo 00 vem antes do Nível 1 e é para todos; o Módulo 0 abre
 | Aula | Objetivo | Fontes |
 |---|---|---|
 | 0.1 O que é system design (e o que não é) ✅ *roteiro v0 pronto* | Diferenciar arquitetura de sistemas de design de interface e de "escolher framework". | S1 cap. 1 · S2 |
-| 0.2 Toda aplicação é um sistema de dados ✅ *roteiro v0 pronto* | Descrever um app como dados entrando, sendo guardados, consultados e transformados. | S1 cap. 1 · S2 K1 |
+| 0.2 Toda aplicação é um sistema de dados ✅ *roteiro v0 pronto* | Descrever um app como dados entrando, sendo guardados, consultados e transformados, e separar fonte de cópia com o teste "se apagar, dá para reconstruir?". | S1 cap. 1 · S2 K1 |
 | 0.3 Arquitetura é comportamento ✅ *roteiro v0 pronto* | Listar as 4 situações que um arquiteto examina: crescer, falhar, sofrer pressão, evoluir. | S1 cap. 1 · S2 K2 |
 | 0.4 Não existe solução perfeita, existe trade-off ✅ *roteiro v0 pronto* | Explicar uma escolha técnica dizendo o que se ganha e o que se perde. | S2 K6 · S3 L05 |
 | 0.5 Não construa o que você não precisa (KISS, YAGNI) ✅ *roteiro v0 pronto* | Reconhecer over-engineering e projetar para a carga real, não para uma imaginada. | S3 L04 · S1 cap. 1 (p. 16) |
@@ -108,10 +119,10 @@ propósito: o Módulo 00 vem antes do Nível 1 e é para todos; o Módulo 0 abre
 ### Módulo 1 — Como o computador e a rede funcionam
 | Aula | Objetivo | Fontes |
 |---|---|---|
-| 1.1 Computador, memória e processador ✅ *roteiro v0 pronto* | Explicar por que memória é rápida e disco é lento, e o que isso muda num sistema. | S3 L03 |
-| 1.2 Sistema operacional, processos e threads ✅ *roteiro v0 pronto* | Saber o que é um processo, uma thread, e por que o número de conexões tem limite. | S3 L03 (G5) |
+| 1.1 Computador, memória e processador ✅ *roteiro v0 pronto* | Explicar por que memória é rápida e disco é lento, e o que isso muda num sistema, e saber que todo número tem tamanho: 64 bits para identificadores e contadores. | S3 L03 |
+| 1.2 Sistema operacional, processos e threads ✅ *roteiro v0 pronto* | Saber o que é um processo, uma thread, e por que o número de conexões tem limite, e dimensionar um pool pela conta, somando todas as cópias do servidor. | S3 L03 (G5) |
 | 1.3 Concorrência vs paralelismo ✅ *roteiro v0 pronto* | Diferenciar as duas coisas e reconhecer onde elas aparecem num servidor. | S3 L04 (G5) |
-| 1.4 Cliente e servidor ✅ *roteiro v0 pronto* | Desenhar o caminho de um clique até o banco de dados e de volta. | S3 L03 |
+| 1.4 Cliente e servidor ✅ *roteiro v0 pronto* | Desenhar o caminho de um clique até o banco de dados e de volta, e saber que uma chamada pela rede tem três resultados (certo, erro, não sei). | S3 L03 |
 | 1.5 Internet: IP, DNS, TCP e UDP ✅ *roteiro v0 pronto* | Explicar o que acontece entre digitar um endereço e a página chegar. | S3 L03 |
 | 1.6 HTTP: ler uma requisição e uma resposta ✅ *roteiro v0 pronto* | Ler uma requisição e uma resposta: método, caminho, cabeçalhos, corpo, código de status e cache HTTP (validade e revalidação). | S3 L03 · RFC 9110, 9111 |
 | 1.7 Latência é física ✅ *roteiro v0 pronto* | Entender por que distância e número de idas e voltas custam tempo, e usar as duas saídas: aproximar o dado de quem usa e cortar viagens. | S1 cap. 1 |
@@ -120,27 +131,27 @@ propósito: o Módulo 00 vem antes do Nível 1 e é para todos; o Módulo 0 abre
 | Aula | Objetivo | Fontes |
 |---|---|---|
 | 2.1 O que é uma API e por que ela é um contrato ✅ *roteiro v0 pronto* | Ver a API como a fronteira que o resto do sistema promete respeitar. | S3 L03 (G1) |
-| 2.2 REST na prática ✅ *roteiro v0 pronto* | Modelar recursos, verbos e status corretos para um caso real. | S3 L03 |
+| 2.2 REST na prática ✅ *roteiro v0 pronto* | Modelar recursos, verbos e status corretos para um caso real, e conferir o dono a cada pedido (autorização por objeto). | S3 L03 |
 | 2.3 Paginação, filtro e ordenação ✅ *roteiro v0 pronto* | Decidir como devolver listas grandes sem derrubar o servidor: limite em toda lista e paginação por deslocamento (offset) × por cursor, escolhida pelo tipo de tela. | S3 L03 |
 | 2.4 Versionamento de API ✅ *roteiro v0 pronto* | Mudar uma API sem quebrar quem já usa: **aditiva primeiro** (acrescentar em vez de mudar); versão nova ao lado da antiga só quando a quebra é inevitável. | S3 L03 · S1 cap. 4 |
-| 2.5 REST, gRPC, GraphQL: quando cada um ✅ *roteiro v0 pronto* | Escolher o estilo pelo problema, não pela moda. | S3 L03 |
+| 2.5 REST, gRPC, GraphQL: quando cada um ✅ *roteiro v0 pronto* | Escolher o estilo pelo problema, não pela moda, tentando antes o degrau do próprio REST. | S3 L03 |
 
 ### Módulo 3 — Dados: o básico que ninguém pode pular
 | Aula | Objetivo | Fontes |
 |---|---|---|
 | 3.1 Onde mora o estado ✅ *roteiro v0 pronto* | Distinguir o que é guardado (banco), o que é calculado (servidor) e o que é temporário (memória, cache). | S1 cap. 1 |
-| 3.2 Banco relacional e SQL ✅ *roteiro v0 pronto* | Saber quando tabelas e relações são a escolha certa. | S3 L03 · S1 cap. 2 |
-| 3.3 Transações e ACID na vida real ✅ *roteiro v0 pronto* | Explicar o problema que cada letra resolve, e onde a transação acaba (o que fica fora dela). | S3 L03 · S1 cap. 7 |
-| 3.4 Índices: como o banco acha as coisas rápido ✅ *roteiro v0 pronto* | Explicar o custo e o benefício de um índice. | S1 cap. 3 |
-| 3.5 O problema N+1 ✅ *roteiro v0 pronto* | Reconhecer e corrigir o erro de desempenho mais comum entre app e banco. | S3 L04 |
+| 3.2 Banco relacional e SQL ✅ *roteiro v0 pronto* | Saber quando tabelas e relações são a escolha certa, declarar restrições (NOT NULL, UNIQUE, CHECK) e guardar identificadores (CPF, telefone) como texto numa forma canônica. | S3 L03 · S1 cap. 2 |
+| 3.3 Transações e ACID na vida real ✅ *roteiro v0 pronto* | Explicar o problema que cada letra resolve, e onde a transação acaba (o que fica fora dela), e fechar a corrida do saldo e recusar transições inválidas com uma atualização condicional (UPDATE … WHERE). | S3 L03 · S1 cap. 7 |
+| 3.4 Índices: como o banco acha as coisas rápido ✅ *roteiro v0 pronto* | Explicar o custo e o benefício de um índice e escolher a ordem das colunas de um índice composto pela consulta. | S1 cap. 3 |
+| 3.5 O problema N+1 ✅ *roteiro v0 pronto* | Reconhecer e corrigir o erro de desempenho mais comum entre app e banco, com lista limitada (paginação), e reconhecer o mesmo padrão entre o app e a API. | S3 L04 |
 
 ### Módulo 4 — Segurança básica (todo sistema precisa)
 | Aula | Objetivo | Fontes |
 |---|---|---|
-| 4.1 Autenticação vs autorização ✅ *roteiro v0 pronto* | Separar "quem é você" de "o que você pode fazer", sabendo que a autorização é decidida **no servidor**, a cada pedido (conferir que o recurso é daquele usuário). | S3 L03 (G2) |
+| 4.1 Autenticação vs autorização ✅ *roteiro v0 pronto* | Separar "quem é você" de "o que você pode fazer", sabendo que a autorização é decidida **no servidor**, a cada pedido (conferir que o recurso é daquele usuário), e criar link público com código aleatório longo, não enumerável. | S3 L03 (G2) |
 | 4.2 HTTPS e TLS ✅ *roteiro v0 pronto* | Explicar o que a criptografia em trânsito protege e o que ela não protege. | S3 L03 |
 | 4.3 Senhas, sessões e tokens ✅ *roteiro v0 pronto* | Guardar senha do jeito certo e escolher entre sessão e token. | S3 L03 |
-| 4.4 CORS e fronteiras de confiança ✅ *roteiro v0 pronto* | Saber quem pode chamar sua API, e de onde, sabendo que **CORS não protege a API**: é uma regra do navegador para ler respostas de outra origem. | S3 L03 · MDN · Fetch Standard |
+| 4.4 CORS e fronteiras de confiança ✅ *roteiro v0 pronto* | Saber quem pode chamar sua API, e de onde, sabendo que **CORS não protege a API**: é uma regra do navegador para ler respostas de outra origem; saber que a mesma origem não impede o pedido de sair (CSRF, SameSite) e usar consulta parametrizada na fronteira. | S3 L03 · MDN · Fetch Standard |
 
 > **Prova do Nível 1:** desenhar a arquitetura atual de um app conhecido (cliente, API,
 > banco), com o caminho de uma requisição e onde mora cada dado.
@@ -153,10 +164,10 @@ propósito: o Módulo 00 vem antes do Nível 1 e é para todos; o Módulo 0 abre
 | Aula | Objetivo | Fontes |
 |---|---|---|
 | 5.1 Comece pelas perguntas, não pela tecnologia | Fazer as perguntas certas antes de desenhar qualquer coisa. | S2 K4 · S3 L05 (G22) |
-| 5.2 Requisitos funcionais e não funcionais | Separar o que o sistema faz de como ele precisa se comportar. | S1 cap. 1 · S3 L05 |
+| 5.2 Requisitos funcionais e não funcionais | Separar o que o sistema faz de como ele precisa se comportar, e escrever cada requisito não funcional com um número que dá para medir (percentil no lugar da média, com a janela de medida). | S1 cap. 1 · S3 L05 |
 | 5.3 "Escalar o quê?": o perfil de carga | Nomear o parâmetro de carga que importa (usuários, requisições por segundo, volume, conexões). | S1 cap. 1 · S2 K3 |
 | 5.4 Capacity planning | Calcular RPS, concorrência, utilização, saturação e quantas instâncias o pico pede. | S3 L05 |
-| 5.5 Estimativas de guardanapo | Estimar requisições por segundo, armazenamento e banda com contas simples, sempre com **fator de pico** e **tráfego de fundo**, e separar estimativa de capacidade (confiável em 10×) de estimativa de prazo. | S3 L05 · S1 cap. 1 · URL, DRIVE, YT, PRAZO (Renato) |
+| 5.5 Estimativas de guardanapo | Estimar requisições por segundo, armazenamento e banda com contas simples, sempre com **fator de pico** e **tráfego de fundo**, e separar estimativa de capacidade (confiável em 10×) de estimativa de prazo. | S3 L05 · S1 cap. 1 · URL, DRIVE, YT, PRAZO (E1) |
 | 5.6 Leitura vs escrita (o caso Twitter) | Decidir se o trabalho é feito na leitura ou na escrita, a partir da proporção e da distribuição. | S1 cap. 1 |
 | 5.7 Custo é requisito | Comparar custo de nuvem vs servidor próprio e de elasticidade vs capacidade fixa. | S3 L03, L05 (G3, G16) |
 
@@ -166,11 +177,11 @@ propósito: o Módulo 00 vem antes do Nível 1 e é para todos; o Módulo 0 abre
 | 6.1 Throughput e latência | Diferenciar quanto o sistema aguenta de quanto ele demora. | S1 cap. 1 |
 | 6.2 Por que a média mente: percentis (p50, p95, p99) | Ler percentis, medir do lado do cliente e nunca tirar média de percentis. | S1 cap. 1 |
 | 6.3 Gargalos e saturação | Achar o recurso que satura primeiro. | S1 cap. 1 · S3 L05 |
-| 6.4 Escalar vertical vs horizontal | Escalar primeiro na vertical e saber quando a horizontal entra (e por que o banco é o último). | S1 cap. 1 · S3 L05 · LB (Renato) |
+| 6.4 Escalar vertical vs horizontal | Escalar primeiro na vertical, saber quando a horizontal entra (e por que o banco é o último) e reconhecer quando escalar não resolve: servir o recurso escasso com controle de admissão. | S1 cap. 1 · S3 L05 · LB (E1) |
 | 6.5 Balanceador de carga e serviços sem estado | Distribuir carga e entender por que guardar estado no servidor atrapalha. | S3 L05 |
 | 6.6 Cache: o que guardar e como invalidar | Usar cache-aside, write-through e TTL sabendo o risco de dado velho. | S3 L04, L05 (G6) |
 | 6.7 CDN | Saber o que vai para a borda e por quê. | S3 L04 (G6) |
-| 6.8 Trabalho assíncrono: aceitar agora, processar depois | Tirar trabalho lento da requisição com fila e worker (caso do checkout). | S3 L04 (G7) |
+| 6.8 Trabalho assíncrono: aceitar agora, processar depois | Tirar trabalho lento da requisição com fila e worker (caso do checkout), e escalar os workers pela profundidade da fila. | S3 L04 (G7) |
 | 6.9 Anti-padrões de desempenho | Reconhecer Busy Database, No Caching, Chatty I/O, Noisy Neighbor, Retry Storm, Improper Instantiation. | S3 L05 + board (G17) |
 
 ### Módulo 7 — Confiabilidade e operação
@@ -178,12 +189,12 @@ propósito: o Módulo 00 vem antes do Nível 1 e é para todos; o Módulo 0 abre
 |---|---|---|
 | 7.1 Falha vs defeito: falhas vão acontecer | Diferenciar falha de hardware, de software e humana, e como cada uma é tratada. | S1 cap. 1 |
 | 7.2 Redundância e failover | Manter o sistema de pé quando uma máquina cai, e reconhecer quando a redundância falha junto (modo comum). | S3 L05 · S1 cap. 1 · relatório do Ariane 5 |
-| 7.3 Disponibilidade, "noves" e SLAs | Converter 99,9% em minutos de indisponibilidade e escrever um SLO. | S3 L05 · S1 cap. 1 |
+| 7.3 Disponibilidade, "noves" e SLAs | Converter 99,9% em minutos, escrever o SLO como cláusula e alertar pela velocidade de gasto do orçamento. | S3 L05 · S1 cap. 1 |
 | 7.4 Degradação graciosa, retry com backoff e circuit breaker | Fazer o sistema perder uma parte sem perder tudo, sem que as novas tentativas piorem a queda. | S3 L05 + board (G15, G18) |
 | 7.5 Idempotência *(movida da 12.3)* | Fazer o botão "pagar" apertado três vezes cobrar uma vez só (chave de idempotência), e fazer quem consome uma fila ou um webhook aguentar a mesma mensagem duas vezes. | S3 L05 · docs do Stripe · RFC 9110 §9.2.2 |
 | 7.6 Observabilidade: logs, métricas e tracing | Provar que o sistema está bem e achar onde ele não está. | S3 L05 · S1 cap. 1 (G19) |
 | 7.7 Deploy sem parar o sistema | Entregar com containers, CI/CD, rollout gradual e rollback rápido. | S3 L03, L04, L05 (G4, G18) |
-| 7.8 Chaos engineering | Quebrar de propósito para confiar na recuperação. | S1 cap. 1 · S3 L05 |
+| 7.8 Chaos engineering | Quebrar de propósito, inclusive com lentidão, para confiar na recuperação, e medir RTO/RPO restaurando o backup. | S1 cap. 1 · S3 L05 |
 
 ### Módulo 8 — Modelos de dados e armazenamento
 | Aula | Objetivo | Fontes |
@@ -191,13 +202,13 @@ propósito: o Módulo 00 vem antes do Nível 1 e é para todos; o Módulo 0 abre
 | 8.1 Relacional vs documento | Saber quando um documento inteiro faz mais sentido que várias tabelas. | S1 cap. 2 · S3 L04 |
 | 8.2 Chave-valor, wide-column, grafos e busca | Reconhecer o problema que cada tipo de banco resolve, e subir a escada da busca (LIKE → busca do próprio banco → motor de busca como projeção). | S1 cap. 2–3 · S3 L04 (G10) |
 | 8.3 Como os dados vão para o disco | Entender por que alguns bancos escrevem rápido e outros leem rápido. | S1 cap. 3 |
-| 8.4 OLTP vs análise | Separar o banco que opera do banco que responde relatórios. | S1 cap. 3 |
+| 8.4 OLTP vs análise | Separar o banco que opera do que responde relatórios: réplica → tabela de resumo → armazém colunar. | S1 cap. 3 |
 | 8.5 Como escolher um banco | Responder "qual banco?" pela consistência e pelo acesso de que você precisa, não por "relacional ou não". | S3 L05 |
 
 ### Módulo 9 — Evolução: mudar sem quebrar
 | Aula | Objetivo | Fontes |
 |---|---|---|
-| 9.1 Manutenibilidade: operar, simplificar, evoluir | Explicar por que simplicidade e capacidade de evoluir também são requisitos. | S1 cap. 1 |
+| 9.1 Manutenibilidade: operar, simplificar, evoluir | Explicar por que simplicidade e capacidade de evoluir também são requisitos, e escrever um requisito de manutenibilidade que dá para medir (incluindo tempo de entrega da mudança e taxa de falha de mudança). | S1 cap. 1 |
 | 9.2 Formatos de dados e compatibilidade | Mudar um schema sem derrubar quem ainda usa a versão antiga. | S1 cap. 4 |
 | 9.3 Dívida técnica e sistemas legados | Tratar dívida como decisão registrada, não como acidente. | S3 L04 (G9) |
 | 9.4 Monólito, monólito modular, microsserviços | Saber por que começar pelo monólito modular, e quando (e como) extrair um serviço. | S3 L05 (G14) |
@@ -217,29 +228,29 @@ propósito: o Módulo 00 vem antes do Nível 1 e é para todos; o Módulo 0 abre
 | 10.2 Bounded contexts e linguagem ubíqua | Usar a mesma palavra com sentidos diferentes como sinal de fronteira. | S3 L05 (G11) |
 | 10.3 Event Storming na prática | Descobrir eventos, comandos e contextos num workshop. | S3 L05 (G12) |
 | 10.4 Context map e camada anticorrupção | Ligar contextos sem contaminar um com o modelo do outro. | S3 L05 (G11) |
-| 10.5 Arquitetura limpa e hexagonal (visão de arquiteto) | Saber por que o núcleo não depende do banco nem do framework. | S3 L05 (G13), apêndice opcional |
+| 10.5 Arquitetura limpa e hexagonal (visão de arquiteto) | Saber por que o núcleo não depende do banco nem do framework, e escrever o contrato da porta como uma suíte única que roda no Fake e no real. | S3 L05 (G13), apêndice opcional |
 
 ### Módulo 11 — Dados distribuídos I: replicação e particionamento
 | Aula | Objetivo | Fontes |
 |---|---|---|
-| 11.1 Por que distribuir | Saber o momento em que uma máquina não basta. | S1 cap. 5 |
+| 11.1 Por que distribuir | Saber o momento em que uma máquina não basta e subir a escada (vertical → índices → cache → ajuste de consulta → réplicas → partição na mesma máquina → sharding). | S1 cap. 5 |
 | 11.2 Réplicas de leitura e atraso de replicação | Explicar réplicas e o dado "velho" que elas causam. | S1 cap. 5 · S3 L05 |
 | 11.3 Replicação síncrona vs assíncrona | Escolher entre segurança e velocidade. | S1 cap. 5 |
 | 11.4 Multi-líder e sem líder (quórum) | Reconhecer quando cada modelo aparece. | S1 cap. 5 |
-| 11.5 Particionamento (sharding) | Dividir dados entre máquinas e escolher a chave de partição. | S1 cap. 6 |
-| 11.6 Hot spots e rebalanceamento | Prever o que acontece quando uma partição recebe tudo. | S1 cap. 6 |
+| 11.5 Particionamento (sharding) | Dividir dados entre máquinas, escolher a chave de partição e gerar identificadores sem o contador do banco. | S1 cap. 6 |
+| 11.6 Hot spots e rebalanceamento | Prever o que acontece quando uma partição recebe tudo, incluindo o cliente gigante de um SaaS. | S1 cap. 6 |
 
 ### Módulo 12 — Dados distribuídos II: consistência, transações e consenso
 | Aula | Objetivo | Fontes |
 |---|---|---|
-| 12.1 Concorrência e race conditions | Reconhecer uma condição de corrida num fluxo real (do Therac-25 a dois compradores e um item) e impedi-la com isolamento + restrição ou escrita atômica. | S1 cap. 7 · THERAC, TICKET (Renato) |
+| 12.1 Concorrência e race conditions | Reconhecer uma condição de corrida num fluxo real (do Therac-25 a dois compradores e um item) e impedi-la com isolamento + restrição ou escrita atômica. | S1 cap. 7 · THERAC, TICKET (E1) |
 | 12.2 Níveis de isolamento | Escolher o isolamento certo para cada caso. | S1 cap. 7 |
-| 12.3 O que dá errado em sistemas distribuídos | Listar rede, relógios e processos que param. | S1 cap. 8 · DUAL (Renato) |
+| 12.3 O que dá errado em sistemas distribuídos | Listar rede, relógios e processos que param. | S1 cap. 8 · DUAL (E1) |
 | 12.4 Consistência forte, fraca e eventual | Escolher a consistência **por tipo de dado** (vitrine pode atrasar, saldo não). | S1 cap. 9 · S3 L05 |
-| 12.5 CAP e PACELC (do jeito certo) | Usar a versão precisa dos teoremas para justificar uma escolha, classificando configurações, não produtos. | S1 cap. 9 · S3 L05 · BANCO (Renato) |
+| 12.5 CAP e PACELC (do jeito certo) | Usar a versão precisa dos teoremas para justificar uma escolha, classificando configurações (por caminho de leitura), não produtos, e declarar a falha aberta ou fechada de cada componente. | S1 cap. 9 · S3 L05 · BANCO (E1) |
 | 12.6 ACID vs BASE | Saber o que cada modelo promete. | S3 L05 |
-| 12.7 Escrever em dois lugares: dual write e outbox *(nova)* | Gravar no banco e avisar outro sistema sem perder nem inventar mensagens: por que o dual write falha e como a outbox resolve (com consumidor idempotente). | DUAL (Renato) · S1 cap. 11 |
-| 12.8 Saga: compensar, pivô e reexecutar | Coordenar uma operação que atravessa serviços com passos compensáveis, um pivô e passos reexecutáveis. | S1 cap. 7, 9 · S3 L05 (G15) · SAGA (Renato) |
+| 12.7 Escrever em dois lugares: dual write e outbox *(nova)* | Gravar no banco e avisar outro sistema sem perder nem inventar mensagens: por que o dual write falha e como a outbox resolve (com consumidor idempotente). | DUAL (E1) · S1 cap. 11 |
+| 12.8 Saga: compensar, pivô e reexecutar | Coordenar uma operação que atravessa serviços com passos compensáveis, um pivô o mais tarde possível e passos reexecutáveis, desenhando a corrida entre o prazo da reserva e o pagamento. | S1 cap. 7, 9 · S3 L05 (G15) · SAGA (E1) |
 | 12.9 Consenso (Raft) em linguagem simples | Entender como máquinas concordam sobre um valor. | S1 cap. 9 · Ongaro e Ousterhout (2014) |
 
 ### Módulo 13 — Dados derivados: lote, fluxo e eventos
@@ -249,37 +260,37 @@ propósito: o Módulo 00 vem antes do Nível 1 e é para todos; o Módulo 0 abre
 | 13.2 Fila para aliviar carga vs log de eventos | Saber que a mesma ferramenta tem dois propósitos de design diferentes. | S3 L04 (insight I1-83) |
 | 13.3 Processamento em lote | Saber quando processar depois, em volume. | S1 cap. 10 |
 | 13.4 Processamento de fluxo | Saber quando processar na hora em que acontece. | S1 cap. 11 |
-| 13.5 Arquitetura orientada a eventos | Desacoplar serviços com eventos, sabendo o custo. | S3 L05 · S1 cap. 11 |
-| 13.6 CQRS: a escada | Separar o modelo de escrita do de leitura no degrau certo: modelos separados → tabelas ou visões de leitura no mesmo banco → loja de leitura alimentada por CDC. | S3 L05 · S1 cap. 11–12 · CQRS (Renato) |
-| 13.7 Event sourcing: quando paga | Guardar o histórico como eventos só onde dinheiro, passado ou contenção pagam, sabendo o custo (concorrência otimista, snapshot, evento corretivo). | S3 L05 · S1 cap. 11 · ES (Renato) |
+| 13.5 Arquitetura orientada a eventos | Desacoplar serviços com eventos, sabendo o custo, com evento de nome de intenção e conteúdo mínimo (ids, versão). | S3 L05 · S1 cap. 11 |
+| 13.6 CQRS: a escada | Separar o modelo de escrita do de leitura no degrau certo: modelos separados → tabelas ou visões de leitura no mesmo banco → loja de leitura alimentada por CDC, com o gatilho numérico de cada degrau. | S3 L05 · S1 cap. 11–12 · CQRS (E1) |
+| 13.7 Event sourcing: quando paga | Guardar o histórico como eventos só onde dinheiro, passado ou contenção pagam, sabendo o custo (concorrência otimista, snapshot, evento corretivo). | S3 L05 · S1 cap. 11 · ES (E1) |
 
 ### Módulo 14 — Nuvem, custo e segurança de arquitetura
 | Aula | Objetivo | Fontes |
 |---|---|---|
-| 14.1 O mapa dos serviços de nuvem | Traduzir caixinhas do desenho em serviços reais (computação, banco, fila, armazenamento). | S3 L03, L05 (G3) |
+| 14.1 O mapa dos serviços de nuvem | Traduzir caixinhas do desenho em serviços reais (computação, banco, fila, armazenamento) e acompanhar toda proposta do seu custo mensal. | S3 L03, L05 (G3) |
 | 14.2 Elasticidade e auto-scaling | Pagar pelo pico só enquanto ele dura. | S3 L05 (G16) |
 | 14.3 Serverless | Saber quando funções sob demanda são a peça certa. | S3 L05 (G21) |
-| 14.4 Segurança de infraestrutura | Usar rede privada, WAF, proteção contra DDoS e criptografia em repouso. | S3 L05 (G20) |
+| 14.4 Segurança de infraestrutura | Usar rede privada, WAF, proteção contra DDoS e criptografia em repouso, sabendo o que protege o serviço rodando e mantendo o inventário de cópias derivadas por categoria de dado. | S3 L05 (G20) |
 | 14.5 Microsserviços na prática: gateway, descoberta, comunicação | Montar as peças que todo desenho de microsserviços tem. | S3 L05 (G15) |
 
 ### Módulo 15 — Projetando sistemas de ponta a ponta
 | Aula | Objetivo | Fontes |
 |---|---|---|
-| 15.1 O roteiro da entrevista de system design | Seguir as etapas: o que este problema testa? → perguntas → estimativa do que pode machucar → entidades → API → um fluxo por requisito → aprofundar → trade-offs; desenho ingênuo primeiro, depois os problemas e as correções. | S3 L05 (G22) · S2 · YT, DRIVE, URL (Renato) |
+| 15.1 O roteiro da entrevista de system design | Seguir as etapas: o que este problema testa? → perguntas → estimativa do que pode machucar → entidades → API → um fluxo por requisito → aprofundar → trade-offs; desenho ingênuo primeiro, depois os problemas e as correções. | S3 L05 (G22) · S2 · YT, DRIVE, URL (E1) |
 | 15.2 Projeto: encurtador de URL | Aplicar o roteiro num caso simples. | S3 L05 |
 | 15.3 Projeto: feed de rede social | Lidar com leitura pesada e o problema do "fan-out". | S1 cap. 1 |
-| 15.4a Projeto: tempo real por difusão (placar ao vivo) *(nova)* | Empurrar o mesmo estado para milhões de telas: escada polling → long polling → SSE → WebSocket, Pub/Sub e conexões por nó. | PLACAR, SSE (Renato) · MDN (SSE) |
+| 15.4a Projeto: tempo real por difusão (placar ao vivo) *(nova)* | Empurrar o mesmo estado para milhões de telas: escada polling → long polling → SSE → WebSocket, Pub/Sub e conexões por nó. | PLACAR, SSE (E1) · MDN (SSE) |
 | 15.4b Projeto: chat | Lidar com conversa bidirecional: WebSocket (ou POST + SSE), confirmação de entrega, ordem por conversa e histórico. | S3 L05 · S2 · RFC 6455 |
 | 15.5 Projeto: checkout de e-commerce na Black Friday | Combinar capacity planning, fila e idempotência. | S3 L04, L05 |
 | 15.6 Projeto: venda de ingressos | Lidar com concorrência extrema. | S2 |
-| 15.7 Projeto: plataforma de vídeo (YouTube) | Estimar armazenamento e banda, e separar upload de reprodução (multipart direto ao armazenamento, CDN). **Exercício:** armazenamento de arquivos (multipart e retomada); sincronização como aprofundamento opcional. | S3 L05 · S2 · YT, DRIVE (Renato) |
+| 15.7 Projeto: plataforma de vídeo (YouTube) | Estimar armazenamento e banda, e separar upload de reprodução (multipart direto ao armazenamento, CDN). **Exercício:** armazenamento de arquivos (multipart e retomada); sincronização como aprofundamento opcional. | S3 L05 · S2 · YT, DRIVE (E1) |
 | 15.8 Projeto: rate limiter | Proteger um serviço de abuso e de picos. | S3 L05 |
 
 ### Módulo 16 — Projeto final
 | Aula | Objetivo | Fontes |
 |---|---|---|
-| 16.1 Registro de decisão (ADR) | Escrever uma decisão com contexto, opções, o que se abre mão e a dívida assumida. | S3 (insights) · S1 |
-| 16.2 Projeto final | Redesenhar o **projeto-espinha** (ou um sistema real) com perfil de carga, desenho, trade-offs e ADRs. | todas · ESTUDO (Renato) |
+| 16.1 Registro de decisão (ADR) | Escrever uma decisão com contexto, opções passadas pelas perguntas fixas do arquiteto, o que se abre mão, a dívida assumida, a premissa e o gatilho de revisão, aberta pelo resumo de três linhas para quem decide (custo por mês, risco evitado com evidência, o que destrava). | S3 (insights) · S1 |
+| 16.2 Projeto final | Redesenhar o **projeto-espinha** (ou um sistema real) com perfil de carga, desenho, trade-offs, pré-mortem e ADRs. | todas · ESTUDO (E1) |
 
 > **Prova do Nível 3:** uma entrevista de system design simulada, avaliada com a rubrica
 > do módulo 15 (a "Rubrica da entrevista" da 15.1: uma linha por etapa do roteiro, de 0 a 3,
@@ -295,7 +306,7 @@ pontes de até 1 minuto dentro de uma aula.
 
 ### Apêndice: leitura recomendada (G15, aplicada por recomendação; dono avalia)
 
-A ordem segue o caminho de arquiteto (LIVROS, do Renato), com o DDIA como livro-base do
+A ordem segue o caminho de arquiteto (LIVROS, do especialista), com o DDIA como livro-base do
 curso inteiro:
 
 1. *The Pragmatic Programmer* (Hunt e Thomas): pragmatismo e ofício.
@@ -311,7 +322,7 @@ Opcionais, de código: *Clean Code* e *Clean Architecture* (Martin), *Refactorin
 
 ## Histórico de mudanças
 
-### v1 → v2 (2026-12-04): reavaliação depois do canal do Renato Augusto
+### v1 → v2 (2026-12-04): reavaliação depois do canal do especialista (E1)
 
 Todas as mudanças abaixo foram **aplicadas por recomendação (o dono avalia depois)** e podem
 ser revertidas uma a uma; a origem de cada uma está em `MAPA-DE-NECESSIDADES.md` §3.
@@ -348,6 +359,29 @@ ser revertidas uma a uma; a origem de cada uma está em `MAPA-DE-NECESSIDADES.md
 | 15.4 Chat | **15.4a** Difusão · **15.4b** Chat |
 
 **Contagem:** 102 → **105 aulas** (nível 1: 29 com o módulo 00 · nível 2: 33 · nível 3: 43).
+
+### v2.1 → v2.2 (2026-12-05): revisão de conteúdo e enriquecimento
+
+Pedido do dono: "revise o curso e acrescente contribuições valiosas; tudo bem se as aulas
+ficarem um pouco mais longas, se o conteúdo valer o tempo". Tudo **aplicado por recomendação
+(dono avalia)**; cada aula registra a mudança na linha "Mudanças" da ficha, e cada módulo na
+sua lista de decisões.
+
+| # | Mudança | Status |
+|---|---|---|
+| R1 | passe de precisão nas 105 aulas (números, definições, afirmações desatualizadas); as correções estão nas fichas e nos READMEs dos módulos | aplicada |
+| R2 | profundidade onde paga: 1–3 acréscimos por aula (exemplo com números, armadilha clássica, regra de decisão), muitos vindos da `caixa-de-ferramentas` do canal | aplicada |
+| R3 | "Da prática" mais rico com insights ainda não usados | aplicada |
+| R4 | bloco novo **"Com a IA"** em todas as aulas (ver "Ensinado com IA") e passo 6 da `../../METODOLOGIA.md` §3 | aplicada por recomendação (dono avalia) |
+| R5 | testes da aula reescritos como cenários de decisão, não de memória | aplicada |
+| R6 | objetivos da GRADE atualizados onde a aula cresceu (00.1, 0.2, 1.1, 1.2, 1.4, 2.2, 2.5, 3.2–3.5, 4.1, 4.4, 5.2, 6.4, 6.8, 7.3, 7.8, 8.4, 9.1, 10.5, 11.1, 11.5, 11.6, 12.5, 12.8, 13.5, 13.6, 14.1, 14.4, 16.1, 16.2) | aplicada |
+| R7 | escada de escalar com 6 degraus (entra "partição na mesma máquina" antes do sharding, 11.1) | aplicada |
+| R8 | passe de coerência entre aulas (referências para trás em vez de reensinar: retry, SLO, RPO/RTO, cérebro dividido, escrita dupla, reserva com prazo) | aplicada |
+| R9 | resumo de três linhas do ADR (16.1) passa a ser "custo por mês, risco evitado com evidência, o que destrava" | **aprovada pelo dono (2026-12-05)** |
+| R10 | 0.1 e 0.2 tiveram a narração alterada: precisam de nova produção (voz de banco), ver `LINHA-DE-DESIGN.md` §9 | pendente (produção) |
+| P1 | dividir 8.2 em 8.2a (chave-valor, wide-column, grafo) e 8.2b (a escada da busca) | **recusada pelo dono (2026-12-05): os temas estão ligados, a aula fica inteira** |
+| P2 | dividir 4.3 em 4.3a (senhas) e 4.3b (sessões e tokens), a G5 antiga | **recusada pelo dono (2026-12-05): os temas estão ligados, a aula fica inteira** |
+| R11 | **especialista anonimizado em todo o curso** (decisão do dono, 2026-12-05): nenhum nome, canal, título de vídeo, id de vídeo ou nome do curso pago dele no repositório. Nas fichas, a fonte aparece como **E1** e cada vídeo por apelido (`E1:SAGA`, `E1:V12`); o S3 é "o curso pago do especialista". A chave (quem é o E1, id de cada apelido, a lista de aulas do S3) fica só em `_private-studies/`, fora do git. Narrações que citavam o nome foram reescritas na nossa voz | aplicada |
 
 ### v2 → v2.1 (2026-12-04): revisão de estrutura do curso
 

@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 12 · Dados distribuídos II: consistência, transações e consenso |
-| Duração-alvo | ~3,9 min de narração (≈ 683 palavras a ~175 palavras/min), mais as pausas de interação |
-| Objetivo | Ao final, o aluno usa a versão precisa dos teoremas para justificar uma escolha, classificando **configurações**, não produtos: durante uma partição, disponibilidade ou consistência; sem partição, latência ou consistência. |
+| Duração-alvo | ~5,7 min de narração (≈ 996 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno usa a versão precisa dos teoremas para justificar uma escolha, classificando **configurações**, não produtos: durante uma partição, disponibilidade ou consistência; sem partição, latência ou consistência; classifica uma configuração real por caminho de leitura e declara, componente por componente, a falha aberta ou fechada. |
 | Pré-requisito | Aula 12.4 (consistência forte e eventual) · Aula 11.3 (replicação síncrona × assíncrona) |
-| Fontes (internas, não narradas) | Renato Augusto, YouTube `bhw4-Kq_RPs` [09:31–17:31] (o arco: saldo velho numa réplica → replicação síncrona derruba a disponibilidade → CAP → PACELC), [18:30–22:00] (curtidas × banco), [40:01–41:00] (consistência por operação) · Brewer, palestra na PODC, 2000 (a conjectura) · Gilbert e Lynch, *Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services*, 2002 (a prova; C = linearizabilidade) · Abadi, *Consistency Tradeoffs in Modern Distributed Database System Design*, IEEE Computer, 2012 (PACELC) · Brewer, *Spanner, TrueTime and the CAP Theorem*, 2017 · DDIA cap. 9 |
+| Fontes (internas, não narradas) | E1, vídeo `E1:V28` [09:31–17:31] (o arco: saldo velho numa réplica → replicação síncrona derruba a disponibilidade → CAP → PACELC), [18:30–22:00] (curtidas × banco), [40:01–41:00] (consistência por operação) · Brewer, palestra na PODC, 2000 (a conjectura) · Gilbert e Lynch, *Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services*, 2002 (a prova; C = linearizabilidade) · Abadi, *Consistency Tradeoffs in Modern Distributed Database System Design*, IEEE Computer, 2012 (PACELC) · Brewer, *Spanner, TrueTime and the CAP Theorem*, 2017 · DDIA cap. 9 · E1, vídeo `E1:V28` [22:30] (classificar o próprio banco) · docs do Postgres, *High Availability, Load Balancing, and Replication* (réplica assíncrona: perda de transações confirmadas na troca) · caixa de ferramentas do estudo privado, item "mapa PACELC da nossa configuração + falha aberta × fechada" (síntese nossa) |
 | Precisão ensinada (⚠) | nada de "escolha 2 de 3": o CAP só obriga a escolher **durante** uma partição; "CA" não é uma opção num sistema distribuído; Postgres numa máquina só não é sistema distribuído; o C do CAP é linearizabilidade, não o C do ACID; foi conjectura em 2000 e prova em 2002; PACELC é um quadro de análise, não um teorema; rótulos valem para **configurações** (o mesmo banco muda de letra conforme a replicação e o nível de leitura); "réplica síncrona + leitura na principal" **tende** a PC/EC, com brechas (um commit pode ficar visível na principal antes da réplica confirmar; uma ex-principal atrasada pode servir leituras depois de uma troca); quando há partição, cada lado escolhe, não "a máquina isolada"; um banco global como o Spanner continua CP, e a partição é rara pela rede privada redundante do Google, não pelo TrueTime (que dá consistência externa) |
 | Aplicação de referência | WhatsApp sem rede (mensagens ficam pendentes e chegam depois) · saldo bancário (prefere recusar a mostrar errado) — ver `../../APLICACOES-DE-REFERENCIA.md` |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): PACELC de uma configuração real (Postgres com réplica assíncrona e troca automática: letras por caminho de leitura, perda dos últimos segundos na troca); falha aberta × fechada declarada por componente; bloco novo "Com a IA"; teste reescrito com cenários; exercício ganha a coluna "se cair" |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -53,15 +53,19 @@ Ele diz: se há partição, escolha entre disponibilidade e consistência. **Sen
 Mesmo com a rede perfeita, garantir que todas as cópias têm o valor novo antes de responder custa espera. Quanto mais cópias, mais espera. Responder logo, e copiar depois, é rápido, mas abre a janela do dado velho.
 O PACELC não é um teorema. É uma forma de fazer a pergunta certa sobre o dia a dia, que é onde o sistema passa quase todo o tempo.
 
-### 4. Classifique configurações, não produtos (≈ 1 min)
+### 4. Classifique configurações, não produtos (≈ 1 min 40 s)
 
 **TELA:** o mesmo banco genérico aparece duas vezes, com etiquetas diferentes. Configuração 1: "réplicas assíncronas, leitura em qualquer réplica" → "PA/EL". Configuração 2: "réplica síncrona, leitura na principal" → "tende a PC/EC". Embaixo, um cartão "uma máquina só" com o rótulo "não é distribuído: CAP não se aplica". No fim, dois exemplos: "curtidas: PA/EL" e "saldo: PC/EC".
+Depois, uma configuração real, desenhada inteira: a peça **Banco de dados** "principal" numa zona e uma réplica tracejada "assíncrona" em outra zona, com a seta "troca automática". Dois caminhos de leitura saem do **Servidor (API)**: "telas → réplica" e "decisões → principal". Etiquetas por caminho: "sem partição: EL" (as duas) · "na partição: telas PA, decisões PC". Um cartão pequeno em alerta: "troca automática com cópia assíncrona: os últimos segundos confirmados podem se perder".
 
 **NARRAÇÃO:**
 Aqui está o erro mais comum: dar uma letra para um **produto**. "Esse banco é AP, aquele é CP."
 A letra é da **configuração**. O mesmo banco, com réplicas assíncronas e leitura em qualquer réplica, responde rápido e continua de pé numa partição: P-A, E-L. Com uma réplica síncrona e leitura só na principal, ele tende a esperar ou recusar: P-C, E-C. Tende, porque ainda sobram brechas, como uma principal antiga que segue respondendo depois de uma troca. E um banco numa máquina só nem é sistema distribuído. O CAP não fala dele.
 Agora aplique por dado, como na aula anterior. Curtidas: responda rápido e copie depois. Ninguém se prejudica com uma curtida que aparece dois segundos atrasada. Saldo: prefira esperar ou recusar a mostrar errado.
 O WhatsApp sem rede mostra isso no seu celular: a mensagem fica pendente e chega depois. O aplicativo do banco, sem rede, simplesmente não deixa pagar.
+Agora uma configuração que você vai encontrar muito: um Postgres gerenciado, com uma principal e uma réplica assíncrona em outra zona, e troca automática se a principal cair. As telas leem a réplica; as decisões leem a principal.
+Sem partição, a escrita não espera a réplica: E-L. Na partição, a réplica continua respondendo, com dado velho: para as telas, P-A. As decisões vão à principal, e quem não alcança a principal recebe erro, não um valor velho: para elas, P-C. Uma configuração, letras diferentes por caminho de leitura.
+E um preço escondido: como a cópia é assíncrona, uma troca automática pode perder os últimos segundos de escritas que já tinham sido confirmadas. Saiba disso antes de prometer ao negócio que nada se perde.
 
 ### 5. O que você abre mão (≈ 20 s)
 
@@ -70,16 +74,26 @@ O WhatsApp sem rede mostra isso no seu celular: a mensagem fica pendente e chega
 **NARRAÇÃO:**
 A troca, então: consistência custa espera no dia a dia e recusa durante a partição. Disponibilidade e latência baixa custam a chance de mostrar o passado. Você não escapa da troca. Você escolhe **onde** pagar, dado por dado.
 
-### 6. Da prática (≈ 40 s)
+### 6. Da prática (≈ 1 min 10 s)
 
-**TELA:** uma lista que se monta: "1. qual dado? · 2. o que acontece na partição? · 3. e sem partição? · 4. dá para ajustar por operação?". No fim, um globo genérico ligado por uma rede privada com caminhos duplicados e o rótulo "banco global: continua CP; a rede redundante torna a partição rara".
+**TELA:** uma lista que se monta: "1. qual dado? · 2. o que acontece na partição? · 3. e sem partição? · 4. dá para ajustar por operação?". No fim, um globo genérico ligado por uma rede privada com caminhos duplicados e o rótulo "banco global: continua CP; a rede redundante torna a partição rara". Depois, uma tabela curta de componentes com a coluna "se cair": "cache do limite de taxa → falha aberta (deixa passar)" · "checagem de permissão → falha fechada (recusa)" · "cache da vitrine → lê do banco, mais lento".
 
 **NARRAÇÃO:**
 Um conselho de quem trabalha com isso: o CAP serve para **argumentar uma escolha**, não para decorar letras. Em entrevista e na vida real, a pergunta boa é: para este dado, o que acontece na partição? E sem partição?
 E pergunte sempre: **dá para ajustar a consistência por operação?** Muitos bancos deixam. Aí uma configuração não precisa servir para tudo.
 Um último cuidado: bancos globais com relógios muito precisos não "derrotam" o CAP. Eles continuam escolhendo consistência. A partição fica rara por causa da rede privada e redundante do dono, não dos relógios.
+E um conselho de operação: a mesma escolha aparece nas dependências pequenas. Quando o cache que guarda o limite de taxa cai, o sistema deixa passar, a **falha aberta**, ou bloqueia tudo, a **falha fechada**? Para o limite de taxa, quase sempre aberta: melhor aceitar um abuso por alguns minutos que derrubar o site. Para a checagem de permissão, sempre fechada. O erro não é escolher uma ou outra. É não escolher, e deixar o comportamento para o tratamento de erro que o código tiver por acaso. Escreva, componente por componente, como cada um se degrada.
 
-### 7. Fechamento (≈ 15 s)
+### 7. Com a IA (≈ 35 s)
+
+**TELA:** um cartão "peça à IA": "tabela: dado · configuração · na partição · sem partição · se a dependência cair". Ao lado, um cartão "confira", com dois itens: "letra dada ao produto, não à configuração? ✗" e "capturar qualquer erro do cache e seguir (falha aberta que ninguém decidiu) ou deixar o erro derrubar a página (falha fechada por acaso)? ✗".
+
+**NARRAÇÃO:**
+Com a IA, peça uma tabela com o dado, a configuração, o comportamento na partição, sem partição, e quando cada dependência cai. Depois confira duas coisas.
+Se ela deu a letra para o produto, e não para a configuração.
+E o tratamento de erro do código que ela escreve em volta do cache e do limitador. "Capture qualquer erro e siga" é uma falha aberta que ninguém decidiu. Um erro que sobe sem tratamento é uma falha fechada que derruba o site junto com o cache. As duas precisam ser escolhas escritas, não acidentes.
+
+### 8. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -93,22 +107,22 @@ Na próxima aula: ACID e BASE, e o que cada um realmente promete.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Por que "escolha duas das três" engana?
-2. Sem nenhuma partição, que troca o PACELC diz que você ainda faz?
-3. "O banco X é CP." O que está faltando nessa frase?
+1. Numa entrevista, alguém justifica: "escolhemos CA, porque a nossa rede é confiável". O que você responde?
+2. A loja usa um Postgres com uma réplica assíncrona e troca automática; as telas leem a réplica e o checkout lê a principal. Classifique cada caminho de leitura no PACELC. E, se a principal cair, o que o negócio pode perder?
+3. O cache que guarda o limite de taxa da API caiu às 3 horas da manhã. O que o sistema deveria fazer? E se fosse o serviço que confere permissões?
 
 <details><summary>Respostas</summary>
 
-1. Porque a escolha só é obrigatória durante uma partição, e "consistência e disponibilidade sem tolerar partição" não é uma opção num sistema distribuído: a rede falha quando quer.
-2. Entre latência e consistência: esperar as cópias antes de responder (consistente, mais lento) ou responder logo e copiar depois (rápido, pode ler o passado).
-3. A configuração: como ele replica (síncrono ou assíncrono) e de onde lê (principal, qualquer réplica, maioria). O mesmo banco muda de letra conforme isso.
+1. Que "CA" não é uma opção num sistema distribuído: partição não se escolhe, a rede falha quando quer. A escolha (responder ou recusar) só é obrigatória durante a partição, e precisa ser feita mesmo assim. E, sem partição, ainda sobra a troca do PACELC: latência ou consistência. Por fim, a letra é da configuração, não do sistema inteiro.
+2. Sem partição, os dois caminhos são EL (a escrita não espera a réplica). Na partição, as telas são PA (a réplica responde, velha) e o checkout é PC (sem a principal, recusa). Como a cópia é assíncrona, a troca automática pode perder os últimos segundos de escritas já confirmadas.
+3. Para o limite de taxa, em geral falha aberta: deixa passar e avisa alguém, aceitando abuso por alguns minutos em vez de derrubar o site. Para permissões, falha fechada: recusa. O importante é que as duas escolhas estejam escritas, componente por componente, e não dependam do tratamento de erro que o código tiver por acaso.
 </details>
 
 ---
 
 ## Exercício (≈ 15 min, fora do vídeo)
 
-1. Escolha três dados do projeto-espinha (ou da loja do aluno): um da vitrine, um de estoque, um de pagamento. Para cada um, preencha: **na partição: A ou C? Sem partição: L ou C? Por quê?**
+1. Escolha três dados do projeto-espinha (ou da loja do aluno): um da vitrine, um de estoque, um de pagamento. Para cada um, preencha: **na partição: A ou C? Sem partição: L ou C? Por quê?** E, para cada cópia ou dependência por onde esse dado passa (cache, réplica, limitador), escreva o comportamento quando ela cai: **falha aberta ou falha fechada**, e por quê.
 2. Pegue o banco que você usa (ou pretende usar). Pela documentação oficial, descubra **como ajustar** a consistência: replicação síncrona ou assíncrona, leitura na principal ou em réplica, nível de escrita ou de leitura por operação.
 3. Com a sua IA: peça ao Claude Code, ou à IA que você usa, para classificar o seu banco no CAP. Se ela responder com uma letra para o **produto**, pergunte: "em qual configuração?". Anote se a resposta mudou.
 
@@ -126,3 +140,6 @@ Na próxima aula: ACID e BASE, e o que cada um realmente promete.
 | Consistência (no CAP) | consistência forte, a linearizabilidade; não é o C do ACID |
 | PACELC | quadro de análise: na partição, A ou C; senão (*else*), latência ou consistência |
 | Configuração | como o banco replica e de onde lê; é ela, não o produto, que recebe as letras |
+| Falha aberta (*fail-open*) | quando uma dependência cai, o componente deixa passar (ex.: o limite de taxa para de limitar) |
+| Falha fechada (*fail-closed*) | quando uma dependência cai, o componente recusa (ex.: sem checagem de permissão, nada é liberado) |
+| Comportamento degradado declarado | a escolha escrita, por componente, do que ele faz quando uma dependência cai |

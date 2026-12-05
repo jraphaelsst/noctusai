@@ -1,4 +1,4 @@
-# S3 — "O Mapa do Arquiteto" (Renato Augusto), lesson 05: synthesis
+# S3 — S3 (curso pago do especialista) (E1), lesson 05: synthesis
 
 Source: S3 in `../00-sources/SOURCES.md`, lesson 05 (phase 3: senior → software architect
 → solutions architect, plus the closing references). Companion insights bank:
@@ -143,7 +143,7 @@ non-functional requirements make no sense; copying big companies' microservices 
    white. It is not a Vernon book. Evans appears in the pt-BR edition (*Domain-Driven
    Design: Atacando as Complexidades no Coração do Software*).
 2. **The DDD repository.** **Resolved (board):** the DDD node links
-   <https://github.com/RenatoAugustoFS/ddd-starter-modelling-process>, a copy under the
+   <the expert's public GitHub repository (link in the private key)>, a copy under the
    author's own GitHub account of the DDD Crew's *DDD Starter Modelling Process*
    (upstream: <https://github.com/ddd-crew/ddd-starter-modelling-process>). The
    EventStorming card links <https://www.eventstorming.com/> (Brandolini).

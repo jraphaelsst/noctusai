@@ -5,13 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 7 · Confiabilidade e operação |
-| Duração-alvo | ~3,6 min de narração (≈ 627 palavras a ~175 palavras/min), mais as pausas de interação |
-| Objetivo | Ao final, o aluno converte uma porcentagem de disponibilidade (99,9%) em minutos de indisponibilidade por dia e por mês, separa SLI, SLO e SLA e escreve um SLO medível para um serviço. |
+| Duração-alvo | ~4,9 min de narração (≈ 862 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno converte uma porcentagem de disponibilidade (99,9%) em minutos de indisponibilidade por dia e por mês, separa SLI, SLO e SLA e escreve um SLO medível como cláusula (o que conta como ruim, o que não conta, onde se mede), com alarme pela velocidade de gasto do orçamento e política combinada para quando ele acaba. |
 | Pré-requisito | Aula 7.2 (redundância) · Aula 6.2 (percentis) |
-| Fontes (internas, não narradas) | Renato Augusto, YouTube `FfigYiI2fKc` [23:01–24:01] (a cláusula de 99,5% no contrato; o que conta como fora do ar) · Google, *Site Reliability Engineering* (2016), cap. 3 (orçamento de erro, 100% é o alvo errado) e cap. 4 (SLI, SLO, SLA) · DDIA cap. 1 · S3 insights I2-61 (noves como orçamento; quatro noves < 9 s por dia), I2-62 (banco não pode parar dias), I2-64 (deploy consome o orçamento) |
+| Fontes (internas, não narradas) | E1, vídeo `E1:V31` [23:01–24:01] (a cláusula de 99,5% no contrato; o que conta como fora do ar) · Google, *Site Reliability Engineering* (2016), cap. 3 (orçamento de erro, 100% é o alvo errado) e cap. 4 (SLI, SLO, SLA) · DDIA cap. 1 · S3 insights I2-61 (noves como orçamento; quatro noves < 9 s por dia), I2-62 (banco não pode parar dias), I2-64 (deploy consome o orçamento) · Google, *The Site Reliability Workbook* (2018), cap. 2 (SLO como documento, política do orçamento de erro) e cap. 5 (alerta por velocidade de gasto; 14,4× em 1 h ≈ 2% do orçamento de 30 dias) · caixa de ferramentas (privada) item 36 (SLO como cláusula) |
 | Precisão (⚠) | 99,5% dá **432 s = 7 min 12 s por dia**, não "18 s por dia" (SOLUC [23:31]); o número mensal do vídeo (~3 h 39 min) está certo para o mês médio de 30,4 dias. Na narração, a conta aparece em uma frase. Tabela (mês médio de 30,4 dias): 99% → 14 min 24 s/dia, ~7 h 18 min/mês · 99,5% → 7 min 12 s, ~3 h 39 min · 99,9% → 1 min 26 s, ~43 min 50 s · 99,99% → 8,6 s, ~4 min 23 s · 99,999% → 0,86 s, ~26 s. Composição em série: 0,999³ ≈ 0,997. Em paralelo, 1 − (1 − a)², **só se as cópias forem independentes** (ponte com o modo comum da 7.2). |
 | Aplicação de referência | página de status de um serviço de nuvem · contrato com SLA, reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |
 
@@ -24,19 +25,18 @@
 
 ### 1. Abertura (≈ 20 s)
 
-**TELA:** um contrato genérico em papel claro. Uma cláusula acende em tinta: "o sistema deve estar disponível em 99,5% do tempo". Embaixo, uma caixa vazia: "fora do ar permitido por dia: ___".
+**TELA:** um contrato genérico em papel claro. Uma cláusula acende em tinta: "o sistema deve estar disponível em 99,5% do tempo". Embaixo, uma caixa: "fora do ar permitido por dia: ___", que se preenche com "7 min 12 s" e um selo "você fez na 5.2".
 
 **NARRAÇÃO:**
-Sua empresa fecha um contrato grande. No meio dele, uma cláusula: o sistema precisa estar disponível noventa e nove vírgula cinco por cento do tempo.
-Parece quase cem. Mas quanto tempo fora do ar isso permite por dia? Pense num número antes de continuar.
+Lembra da cláusula da aula cinco ponto dois? O contrato pedia noventa e nove vírgula cinco por cento de disponibilidade.
+Parece quase cem. Quanto tempo fora do ar isso permite por dia? Você já fez essa conta na cinco ponto dois. Agora ela vira ferramenta de decisão.
 
 ### 2. Noves em minutos (≈ 1 min 10 s)
 
 **TELA:** a tabela de noves monta uma linha por vez, com duas colunas, "por dia" e "por mês": 99% · 14 min 24 s · ~7 h 18 min; 99,5% · 7 min 12 s · ~3 h 39 min; 99,9% · 1 min 26 s · ~44 min; 99,99% · 8,6 s · ~4 min 23 s; 99,999% · 0,86 s · ~26 s. Ao lado da linha de 99,5%, a conta: "0,5% × 86.400 s = 432 s". Uma seta ao longo das linhas, com o rótulo "cada nove: dez vezes menos tempo".
 
 **NARRAÇÃO:**
-A conta é simples. Um dia tem oitenta e seis mil e quatrocentos segundos. Meio por cento disso são quatrocentos e trinta e dois segundos: **sete minutos e doze segundos por dia**, ou cerca de três horas e trinta e nove minutos num mês.
-Talvez você já tenha visto um número bem menor para esse caso. Desconfie de número que você não refez: a conta leva dez segundos.
+Relembrando: meio por cento dos oitenta e seis mil e quatrocentos segundos do dia são **sete minutos e doze segundos por dia**, ou cerca de três horas e trinta e nove minutos num mês. Desconfie de número que você não refez: a conta leva dez segundos.
 Agora a escada. Noventa e nove vírgula nove, os famosos **três noves**, dá um minuto e vinte e seis segundos por dia, uns quarenta e quatro minutos por mês. Quatro noves: menos de nove segundos por dia. Cinco noves: menos de um segundo.
 Cada nove a mais divide o tempo permitido por dez. E, na prática, multiplica o custo para chegar lá: mais redundância, mais automação, gente de plantão.
 
@@ -52,7 +52,15 @@ O **SLO** é o objetivo interno: quanto desse indicador você quer. Por exemplo:
 O **SLA** é o contrato: o que você promete ao cliente, e o que paga se não cumprir, geralmente um desconto na fatura. O SLA fica abaixo do SLO, para que você perceba o problema antes de pagar por ele.
 E o que sobra entre cem por cento e o SLO tem nome: **orçamento de erro**. Com três noves, são uns quarenta e quatro minutos por mês. Deploys, quedas e experimentos gastam desse orçamento. Se ele acabar, as mudanças arriscadas param até ele voltar.
 
-### 4. A conta que ninguém faz: dependências (≈ 50 s)
+### 4. O SLO como cláusula, e o alarme pela velocidade (≈ 50 s)
+
+**TELA:** um cartão "SLO de criar pedido" escrito como cláusula, uma linha acendendo por vez: "conta como ruim: erro 5xx · resposta acima de 1 s · tempo esgotado"; "não conta: erro do próprio cliente (4xx)"; "medido em: balanceador + sonda externa"; "janela: 30 dias corridos" (valores de exemplo). Depois, ao lado da barra do orçamento, um velocímetro "velocidade de gasto": no normal, o ponteiro em 1×; numa queda, salta para "14× (valor típico)" e um sino toca; uma etiqueta: "nesse ritmo, o mês acaba em ~2 dias".
+
+**NARRAÇÃO:**
+Um SLO útil se escreve como uma cláusula de contrato, sem espaço para discussão no dia da queda. Ele diz o que conta como pedido ruim: erro do servidor, resposta acima de um segundo, tempo esgotado. Diz o que não conta: um erro causado pelo próprio cliente, como um formulário inválido. E diz onde se mede. Se você mede só dentro do servidor, o pedido que nem chegou até ele, por DNS ou rede, nunca aparece na conta.
+E o alarme não dispara a cada erro. Ele olha a **velocidade de gasto** do orçamento. Gastar no ritmo normal é uma vez por mês. Se, numa hora, você está gastando quatorze vezes mais rápido, o orçamento do mês acaba em uns dois dias: isso acorda alguém. Um erro isolado de madrugada, não.
+
+### 5. A conta que ninguém faz: dependências (≈ 50 s)
 
 **TELA:** o **Servidor (API)** do clone depende, em série, de três caixas: **Banco de dados**, **Cache** e "pagamento (externo)", cada uma com a etiqueta "99,9%". A conta aparece: "0,999 × 0,999 × 0,999 ≈ 99,7%". Depois, duas cópias em paralelo, com "1 − (0,001 × 0,001)" e um asterisco: "só se forem independentes".
 
@@ -61,23 +69,31 @@ Agora a conta que quase ninguém faz. Se o seu serviço precisa de três depend�
 Com cópias em paralelo, a conta melhora muito, mas só se as cópias caírem de forma independente. Lembre do modo comum da aula passada.
 Por isso, um serviço não promete mais do que as dependências em série deixam, a não ser que ele saiba funcionar sem alguma delas. Esse é o assunto da próxima aula.
 
-### 5. O que você abre mão (≈ 25 s)
+### 6. O que você abre mão (≈ 25 s)
 
 **TELA:** uma escada com cinco degraus de noves; cada degrau mais alto mostra uma pilha maior de moedas e um plantonista a mais. No topo, "100%" riscado.
 
 **NARRAÇÃO:**
 Cada nove custa caro, e cem por cento é o alvo errado. O usuário não percebe a diferença entre quatro e cinco noves, porque o próprio celular e a rede dele falham mais que isso. Escolha o número que o negócio precisa, não o maior que cabe na apresentação.
 
-### 6. Da prática (≈ 40 s)
+### 7. Da prática (≈ 55 s)
 
-**TELA:** uma página de status genérica, com cinco serviços em linhas e uma régua de 90 dias de quadradinhos; quase todos verdes, dois amarelos e um vermelho. Um balão sobre o vermelho: "lento também conta".
+**TELA:** uma página de status genérica, com cinco serviços em linhas e uma régua de 90 dias de quadradinhos; quase todos verdes, dois amarelos e um vermelho. Um balão sobre o vermelho: "lento também conta". Depois, uma folha "política do orçamento", assinada por duas mãos ("engenharia" e "produto"), com uma linha acesa: "orçamento zerado → só correções até ele voltar".
 
 **NARRAÇÃO:**
 Quem já assinou um contrato desses aprende rápido duas coisas.
 A primeira: o número da cláusula vira o centro do trabalho de arquitetura. Escalar, replicar, automatizar o deploy, tudo passa a ser justificado por ele.
 A segunda: tudo o que deixa o usuário sem resposta conta contra você. Servidor fora, lentidão crítica, tempo esgotado, banco com erro, DNS errado. E deploy também: um sistema que para por meia hora a cada entrega gasta o orçamento do mês inteiro em uma tarde.
+E uma opinião nossa: o SLO só muda decisões se o que acontece quando o orçamento acaba foi combinado antes, por escrito, entre engenharia e produto. Sem esse acordo, o número vira enfeite de painel.
 
-### 7. Fechamento (≈ 15 s)
+### 8. Com a IA (≈ 30 s)
+
+**TELA:** uma conversa genérica com uma IA. O pedido: "escreva a consulta do SLI de criar pedido a partir dos logs". A resposta mostra "média da latência < 300 ms"; a palavra "média" ganha um ✗ na cor de alerta e é trocada por "fração de pedidos bons". Uma segunda linha, "medido no servidor", ganha a etiqueta "e quem nem chegou?".
+
+**NARRAÇÃO:**
+Com a IA, peça a consulta que calcula o seu SLI a partir dos logs, e a tabela de noves. Depois confira dois erros comuns. O primeiro é medir a média da latência em vez da fração de pedidos bons: a média esconde a cauda, como você viu na aula de percentis. O segundo é contar só o que o servidor registrou, e esquecer o pedido que nem chegou. E refaça uma linha da tabela de noves: conta de porcentagem é onde a resposta errada parece mais confiante.
+
+### 9. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -91,15 +107,15 @@ Na próxima aula: como perder uma parte do sistema sem perder o todo.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Quanto tempo fora do ar por dia permite uma disponibilidade de 99,9%? Mostre a conta.
-2. Qual a diferença entre SLO e SLA, e por que o SLA costuma ser mais baixo?
-3. Seu serviço depende, ao mesmo tempo, de duas peças com 99,9% cada. O serviço pode prometer 99,9%?
+1. Um fornecedor oferece 99,95% de disponibilidade mensal. O seu deploy de hoje para o sistema por 15 minutos, uma vez por semana. Esse ritmo de deploy cabe no orçamento? Mostre a conta (mês de 30 dias).
+2. O seu SLO é 99,9% em 30 dias. Na primeira semana, uma queda gastou 35 dos ~43 minutos do mês. O time quer subir uma migração grande amanhã. O que o orçamento de erro diz, e o que precisava estar combinado antes?
+3. Seu serviço depende, ao mesmo tempo, de duas peças com 99,9% cada. O time propõe prometer 99,9% no contrato e medir só nos logs do próprio servidor. Aponte os problemas.
 
 <details><summary>Respostas</summary>
 
-1. 0,1% de 86.400 s = 86,4 s, cerca de 1 min 26 s por dia (uns 44 min por mês).
-2. O SLO é o objetivo interno; o SLA é a promessa em contrato, com consequência se não for cumprida. O SLA fica abaixo do SLO para o time perceber e corrigir antes de pagar a multa.
-3. Não, se precisa das duas: 0,999 × 0,999 ≈ 99,8%. Só promete mais se souber funcionar sem uma delas (degradação) ou se tiver cópias independentes delas.
+1. Não cabe. 0,05% de 30 dias = 0,0005 × 43.200 min ≈ 21,6 min por mês. Quatro deploys de 15 min somam 60 min: quase três vezes o orçamento, antes de qualquer queda de verdade. O caminho é o deploy sem parada (aula 7.7), não aceitar um número menor.
+2. Sobram ~8 min no mês: a mudança arriscada espera, ou sai de um jeito que gaste quase nada (canário com rollback rápido). Quem decide é a política do orçamento, combinada antes, por escrito, entre engenharia e produto; sem ela, a discussão acontece no pior momento.
+3. Primeiro: com as duas em série, o máximo é 0,999 × 0,999 ≈ 99,8%, abaixo do prometido; só promete mais quem funciona sem uma delas (degradação) ou tem cópias independentes. Segundo: medir só no servidor não vê o pedido que falhou antes de chegar (DNS, rede, balanceador); falta uma sonda externa ou a medida do balanceador. Terceiro: o SLA do contrato deveria ficar abaixo do SLO interno, não igual a ele.
 </details>
 
 ---
@@ -108,7 +124,7 @@ Na próxima aula: como perder uma parte do sistema sem perder o todo.
 
 1. Escolha um serviço do clone (ou de um app seu), por exemplo "criar pedido".
 2. Escreva o **SLI** em uma linha: o que conta como pedido bom (status e tempo máximo) e onde se mede.
-3. Escreva o **SLO**: a porcentagem e a janela. Converta o que sobra em **orçamento de erro** por mês, em minutos.
+3. Escreva o **SLO** como cláusula: a porcentagem, a janela, o que conta como ruim, o que não conta e onde se mede. Converta o que sobra em **orçamento de erro** por mês, em minutos, e escreva em uma linha o que acontece quando ele acaba.
 4. Liste as dependências em série desse serviço e faça a conta da disponibilidade máxima que elas deixam.
 5. Com a sua IA: peça ao Claude Code, ou à IA que você usa, para montar a tabela de noves por dia, por mês e por ano. Refaça você mesmo duas linhas com a calculadora e confira se bateu.
 
@@ -127,3 +143,5 @@ Na próxima aula: como perder uma parte do sistema sem perder o todo.
 | SLA (acordo de nível de serviço) | a promessa em contrato, com consequência se não for cumprida |
 | Orçamento de erro | o que sobra entre 100% e o SLO; o quanto se pode falhar no período |
 | Dependência em série | peça sem a qual o serviço não responde; as indisponibilidades se somam |
+| Velocidade de gasto (*burn rate*) | quantas vezes mais rápido que o normal o orçamento de erro está sendo gasto; é a base do alarme do SLO |
+| Política do orçamento de erro | o acordo escrito do que acontece quando o orçamento acaba (por exemplo, só correções até ele voltar) |

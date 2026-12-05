@@ -1,4 +1,4 @@
-# S3 — "O Mapa do Arquiteto" (Renato Augusto), lessons 01–04: synthesis
+# S3 — S3 (curso pago do especialista) (E1), lessons 01–04: synthesis
 
 Source: S3 in `../00-sources/SOURCES.md`, lessons 01 (welcome), 02 (how to use the
 roadmap), 03 (phase 1: zero → junior), 04 (phase 2: junior → mid/senior).

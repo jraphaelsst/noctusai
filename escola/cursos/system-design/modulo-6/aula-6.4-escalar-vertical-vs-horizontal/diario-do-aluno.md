@@ -11,5 +11,5 @@
 | Algum termo apareceu sem explicação? | |
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
-| Resposta do exercício (próximo passo vertical + comparação de preço + gatilho para a horizontal) | |
+| Resposta do exercício (próximo passo vertical com o que muda junto + comparação de preço + gatilho para a horizontal) | |
 | Uma frase: o que você leva desta aula? | |

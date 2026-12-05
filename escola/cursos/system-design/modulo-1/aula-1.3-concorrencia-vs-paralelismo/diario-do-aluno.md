@@ -11,5 +11,5 @@
 | Algum termo apareceu sem explicação? | |
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
-| Resposta do exercício (a classificação das 4 tarefas + os dois tempos dos scripts + a sua explicação) | |
+| Resposta do exercício (a classificação das 4 tarefas + os dois tempos dos scripts + a sua explicação + no bônus, quantas vendas cada versão aceitou) | |
 | Uma frase: o que você leva desta aula? | |

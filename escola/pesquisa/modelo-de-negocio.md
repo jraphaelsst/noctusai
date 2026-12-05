@@ -14,7 +14,7 @@
 3. **Freemium no topo do funil**: o Módulo 0 inteiro fica aberto, com tutor de IA limitado por número de perguntas. É a prova do método interativo. A referência é o Duolingo, que converte cerca de 9% dos usuários ativos mensais em pagantes (§3), mas o número é de app de consumo e não deve ser tomado como meta.
 4. **O diferencial é aprender fazendo, com tutor que guia em vez de dar a resposta.** A evidência é forte e revisada por pares: fazer rende mais de 6 vezes o ganho de assistir ou ler; a aprendizagem ativa reduz reprovação de 33,8% para 21,8%; um tutor de IA bem estruturado mais que dobrou o ganho mediano em um ensaio clínico randomizado de Harvard (§1.3). Dá para vender isso, mas sem prometer resultado.
 5. **Conclusão é a métrica-mãe.** Em MOOC, só 3% a 6% dos inscritos concluem. Entre os que pagam, a taxa sobe para 44% a 56% (§3). Meça desde o primeiro dia a conclusão por lição, por módulo e por nível, além dos aprendizes ativos por semana.
-6. **A aquisição deve ser orgânica e de comunidade**: conteúdo de system design no YouTube e no LinkedIn, aulas abertas e indicação. **Afiliados só depois** de a taxa de reembolso estar medida e baixa. Na Hotmart é o produtor quem define a comissão, em geral de 20% a 80% (§3), o que comprime a margem.
+6. **A aquisição deve ser orgânica e de comunidade**: conteúdo de system design no YouTube e no LinkedIn, aulas abertas e indicação. **Afiliados só depois** de a taxa de reembolso estar medida e baixa. Na plataforma do curso é o produtor quem define a comissão, em geral de 20% a 80% (§3), o que comprime a margem.
 7. **Venda B2B (licença por equipe) a partir da fase 2.** É o canal com melhor LTV e menor churn para conteúdo técnico. Os concorrentes (Coursera for Teams, Alura e Educative Enterprise) já operam esse modelo.
 8. **Cumpra a parte jurídica antes de vender** (§4): página com CNPJ, endereço e canal de atendimento; resumo do contrato antes da compra; arrependimento em 7 dias pelo mesmo meio da compra, com estorno imediato (CDC art. 49 + Decreto 7.962/2013); certificado de "curso livre" **sem** a expressão "reconhecido pelo MEC"; aviso de privacidade conforme a LGPD; **venda só para maiores de 18 anos na fase 1**, para não entrar no regime do ECA Digital (Lei 15.211/2025, em vigor desde março de 2026).
 9. **Defina o enquadramento tributário com contador antes da primeira nota.** Escola livre fica no Anexo III do Simples (LC 123, art. 18 §5º-B, I). Software segue outra regra, com Fator R. NFS-e no padrão nacional. A reforma tributária (IBS/CBS) está em transição (§4.5).
@@ -29,11 +29,11 @@
 | Indicador | Valor | Nível | Observação |
 |---|---|---|---|
 | E-learning no Brasil (IMARC) | US$ 8,0 bi (2025) → US$ 15,2 bi (2034), crescimento anual composto de 7,41% | B | ⚠️ Inclui K-12, ensino superior, corporativo e governo. A página tem erro de template. Outras consultorias publicam bases bem menores. **Não use como TAM** |
-| Creator economy BR (IMARC, citado pela Hotmart) | US$ 5,47 bi (2025) → US$ 33,58 bi (2034) | C | Dado de segunda mão via blog da Hotmart |
-| Produtos digitais movimentados no BR (Reglab, via Hotmart) | R$ 20 bi em 2024, alta de 43% sobre 2023 | C | ⚠️ Metodologia não exposta |
-| Ocupações geradas por produtos digitais (FGV + Hotmart, 2ª ed.) | 389 mil ou mais (2024) | B | Estudo encomendado pela Hotmart |
-| Receita média mensal do criador que vive de produto digital (FGV + Hotmart, 1ª ed.) | R$ 11.959 por mês (dados de 2023) | B | É receita, não lucro |
-| Produtores ativos na Hotmart | cerca de 250 mil (2025) | C | Dado da empresa, via blog |
+| Creator economy BR (IMARC, citado pela plataforma do curso) | US$ 5,47 bi (2025) → US$ 33,58 bi (2034) | C | Dado de segunda mão via blog da plataforma do curso |
+| Produtos digitais movimentados no BR (Reglab, via plataforma do curso) | R$ 20 bi em 2024, alta de 43% sobre 2023 | C | ⚠️ Metodologia não exposta |
+| Ocupações geradas por produtos digitais (FGV + plataforma do curso, 2ª ed.) | 389 mil ou mais (2024) | B | Estudo encomendado pela plataforma do curso |
+| Receita média mensal do criador que vive de produto digital (FGV + plataforma do curso, 1ª ed.) | R$ 11.959 por mês (dados de 2023) | B | É receita, não lucro |
+| Produtores ativos na plataforma do curso | cerca de 250 mil (2025) | C | Dado da empresa, via blog |
 
 **Leitura:** o mercado de infoprodutos no Brasil é grande, e o país já tem o hábito de comprar curso online, Pix e parcelado. Para uma escola técnica e nichada, o que importa é a demanda por habilidade técnica (§1.2), não o tamanho total do mercado.
 
@@ -57,7 +57,7 @@
 | **Educative** | Assinatura "Unlimited" | ⚠️ preço não exibido na página | A (recursos) | Texto interativo + IA: entrevista simulada, feedback de código, tutor |
 | **Scrimba** | Freemium + Pro | ⚠️ preço não exibido; tem **preço regional (PPP) automático** | A | "Screencast interativo", em que o aluno edita o código do vídeo |
 | **Brilliant** | Freemium + Premium | ⚠️ preço não exibido; varia por região | A | Tutor "Koji": 94% tentaram de novo após a dica, 66% acertaram sem ver a resposta (sinal de comportamento, não prova) |
-| **Hotmart / Kiwify / Eduzz** | Checkout + área de membros + afiliados | taxas em §3.4 | A/C | São infraestrutura de venda, não escola |
+| **plataforma do curso / Kiwify / Eduzz** | Checkout + área de membros + afiliados | taxas em §3.4 | A/C | São infraestrutura de venda, não escola |
 
 **O que diferencia as plataformas interativas** (Brilliant, Scrimba, Educative, Codecademy): o aluno **faz algo a cada poucos minutos** (manipula, responde, edita código), com feedback imediato. As mais recentes acrescentam um tutor de IA que dá pista em vez de entregar a resposta. Nenhuma delas publica dado auditado de conversão ou retenção. A evidência vem da pesquisa acadêmica:
 
@@ -85,7 +85,7 @@
 
 **Parcelamento e Pix**:
 - **Pix**: 154 milhões de pessoas físicas usuárias (89% dos adultos), cerca de 80 bilhões de transações em 2025 (+25,7%); compras de pessoa para empresa foram **45% das transações em outubro de 2026** (BCB via Agência Gov, nível A). Pix à vista com desconto (a Alura dá 5%) é o padrão.
-- **Parcelado sem juros**: ⚠️ cerca de 50% a mais de 60% das compras no cartão, com média de 7,5 parcelas no e-commerce (Febraban e GMattos, 2023, via imprensa, nível B/C, dado antigo). Ofereça **12x**. Defina quem paga os juros: a Hotmart deixa repassar ao comprador; no gateway próprio, o custo de antecipação é da NoctusAI.
+- **Parcelado sem juros**: ⚠️ cerca de 50% a mais de 60% das compras no cartão, com média de 7,5 parcelas no e-commerce (Febraban e GMattos, 2023, via imprensa, nível B/C, dado antigo). Ofereça **12x**. Defina quem paga os juros: a plataforma do curso deixa repassar ao comprador; no gateway próprio, o custo de antecipação é da NoctusAI.
 
 **Qual modelo serve para quem começa com 1 curso e cresce para N?** Pagamento único com acesso de 12 meses no começo. Com 3 ou mais cursos, acrescentar a assinatura "todos os cursos" sem tirar a compra avulsa: quem comprou avulso recebe crédito para migrar. O B2B corre em paralelo desde a fase 2. É o caminho que Rocketseat e DIO seguem hoje: acesso anual ou vitalício, mais conteúdo gratuito como funil.
 
@@ -109,21 +109,21 @@ Pagar é o maior previsor isolado de conclusão. 52% dos inscritos em MOOC nunca
 - Implicação: cerca de 5% ao mês dá uma vida média de cerca de 20 meses. O churn involuntário (cartão recusado) é um terço do total. Por isso, na assinatura, vale ter **recuperação de cobrança** e **Pix Automático**.
 
 ### 3.3 Reembolso
-- CDC art. 49: **7 dias** de arrependimento na compra fora do estabelecimento, com **devolução imediata e corrigida** (nível A). Concorrentes oferecem mais: Rocketseat dá 15 dias; a Hotmart deixa o produtor escolher 7, 15, 21 ou 30 dias (nível A, help center, conteúdo parcial).
+- CDC art. 49: **7 dias** de arrependimento na compra fora do estabelecimento, com **devolução imediata e corrigida** (nível A). Concorrentes oferecem mais: Rocketseat dá 15 dias; a plataforma do curso deixa o produtor escolher 7, 15, 21 ou 30 dias (nível A, help center, conteúdo parcial).
 - ⚠️ **Não achei benchmark público confiável de taxa de reembolso** para curso online no Brasil. Meça a sua própria por canal (afiliado costuma reembolsar mais, mas é hipótese, não dado).
 - Mitigação legítima: a primeira semana precisa entregar valor percebido (ativação, primeiro projeto). Não dá para limitar o direito de arrependimento.
 
 ### 3.4 Custo da venda (plataforma)
 | Plataforma | Taxa por venda | Liberação | Nível |
 |---|---|---|---|
-| Hotmart | **9,9% + R$ 2,49** (⚠️ a própria página também mostra R$ 1; o novo valor vale desde 21/09/2026, segundo um blog). Faixa de 6 dígitos: até 8,9%. Antecipação: 3,59% em 2 dias, 2,19% em 14 dias; padrão de 30 dias sem custo | 30 dias | A/C |
+| plataforma do curso | **9,9% + R$ 2,49** (⚠️ a própria página também mostra R$ 1; o novo valor vale desde 21/09/2026, segundo um blog). Faixa de 6 dígitos: até 8,9%. Antecipação: 3,59% em 2 dias, 2,19% em 14 dias; padrão de 30 dias sem custo | 30 dias | A/C |
 | Kiwify | 8,99% + R$ 2,49 | Cartão em 15 dias; Pix em 2 dias | C |
 | Eduzz (Básico) | 4,9% + R$ 2,49 (parcelamento 3,49%) | 30 dias | C |
 
-Num ingresso de R$ 497 na Hotmart, a taxa fica em cerca de R$ 51,70 (10,4%). ⚠️ **As taxas de gateway próprio** (Pagar.me, Mercado Pago, Stripe, Asaas) **não foram pesquisadas**: cotar antes de decidir. Como a NoctusAI tem plataforma própria de aulas interativas, a escolha é entre **checkout próprio** (mais margem, mais trabalho de antifraude e emissão de nota) e **Hotmart/Kiwify só como checkout e afiliados**. ⚠️ Confirmar se aceitam entrega em área de membros externa.
+Num ingresso de R$ 497 na plataforma do curso, a taxa fica em cerca de R$ 51,70 (10,4%). ⚠️ **As taxas de gateway próprio** (Pagar.me, Mercado Pago, Stripe, Asaas) **não foram pesquisadas**: cotar antes de decidir. Como a NoctusAI tem plataforma própria de aulas interativas, a escolha é entre **checkout próprio** (mais margem, mais trabalho de antifraude e emissão de nota) e **plataforma do curso/Kiwify só como checkout e afiliados**. ⚠️ Confirmar se aceitam entrega em área de membros externa.
 
 ### 3.5 CAC e canais
-- **Afiliados** (cultura Hotmart): o produtor define a comissão, em geral de 20% a 80%, e escolhe a regra de atribuição, por exemplo último clique (help center da Hotmart, nível A, e guia, nível C). É um canal de custo variável, mas atrai público de "lançamento" e pode puxar o reembolso para cima.
+- **Afiliados** (cultura plataforma do curso): o produtor define a comissão, em geral de 20% a 80%, e escolhe a regra de atribuição, por exemplo último clique (help center da plataforma do curso, nível A, e guia, nível C). É um canal de custo variável, mas atrai público de "lançamento" e pode puxar o reembolso para cima.
 - **Orgânico técnico** (YouTube, LinkedIn, comunidades, GitHub): é o canal que Rocketseat, DIO e Alura (programas de influenciadores) usam. ⚠️ Não há dado público de CAC por canal no Brasil. Meça o seu: CAC = (anúncios + comissões + conteúdo) / novos pagantes, por canal.
 - **LTV** (fase 1, pagamento único) = ticket líquido × (1 − reembolso) + vendas adicionais. Na assinatura: margem mensal / churn mensal. **Meta interna: LTV/CAC ≥ 3**, regra de mercado de SaaS, não de educação: trate como heurística.
 
@@ -175,7 +175,7 @@ Num ingresso de R$ 497 na Hotmart, a taxa fica em cerca de R$ 51,70 (10,4%). ⚠
 | Guerra de preço com catálogo | Alura e Rocketseat dão o catálogo inteiro pelo preço de um curso | Não competir por volume: competir por **profundidade e método** num tema de carreira |
 | Tutor de IA errando | Resposta errada com confiança destrói a credibilidade | Tutor ancorado no conteúdo da aula, que dá pista sem dar a resposta; avaliações de regressão; caminho para "não sei" |
 | Custo variável de IA | Cada pergunta custa | Teto por aluno; modelo menor por padrão; cache; medir custo por aprendiz ativo |
-| Dependência de plataforma | Hotmart ou Kiwify decidem taxa e regras | Plataforma própria e lista de alunos própria (com consentimento) |
+| Dependência de plataforma | plataforma do curso ou Kiwify decidem taxa e regras | Plataforma própria e lista de alunos própria (com consentimento) |
 
 **Fossos possíveis**: (1) o **método interativo + tutor** com evidência própria (testes antes e depois em cada módulo); (2) **avaliação crível**, com projeto corrigido e entrevista simulada, que dá valor ao certificado; (3) **comunidade** de alunos e ex-alunos; (4) **B2B**, com relatórios para o gestor; (5) **velocidade de produção e tradução**: a pipeline de IA permite atualizar e traduzir a custo baixo, coisa que escolas de vídeo gravado não conseguem.
 
@@ -188,7 +188,7 @@ Num ingresso de R$ 497 na Hotmart, a taxa fica em cerca de R$ 51,70 (10,4%). ⚠
 ### Fase 1: piloto com o curso 1 (0 a 6 meses)
 - Módulo 0 aberto; Nível 1 vendido como **acesso de 12 meses** (níveis 2 e 3 incluídos à medida que forem lançados: preço de "fundador").
 - 50 a 200 alunos em **turma fundadora** com data de início comum (o custo é baixo e a conclusão tende a subir).
-- Venda direta (checkout próprio ou Hotmart); **sem afiliados** até o reembolso medido ficar abaixo de cerca de 5% (meta interna, não benchmark).
+- Venda direta (checkout próprio ou plataforma do curso); **sem afiliados** até o reembolso medido ficar abaixo de cerca de 5% (meta interna, não benchmark).
 - Teste antes e depois por módulo, para gerar a evidência do método.
 
 ### Fase 2: 2 a 3 cursos (6 a 18 meses)
@@ -249,9 +249,9 @@ Critério de decisão: escolher o preço com **maior receita por visitante** que
 | 18 | IMARC, Brazil E-Learning Market: https://www.imarcgroup.com/brazil-e-learning-market | B ⚠️ |
 | 19 | Recurly, Churn rate benchmarks: https://recurly.com/research/churn-rate-benchmarks | B ⚠️ período |
 | 20 | Monitor Mercantil, parcelamento sem juros (2023; GMattos/Febraban): https://monitormercantil.com.br/cartao-parcelamento-sem-juros-chega-em-media-a-75-vezes/ | B/C ⚠️ antigo |
-| 21 | Hotmart, blog "Creator economy no Brasil" (cita FGV, IMARC e Reglab): https://www.hotmart.com/pt-br/blog/creator-economy-no-brasil | C |
-| 22 | Hotmart, página de taxas: https://hotmart.com/pt-br/taxa-hotmart | A (empresa) ⚠️ inconsistente |
-| 23 | Vini Ensina, taxas de Hotmart, Kiwify e Eduzz em 2026: https://viniensina.com.br/taxas-plataformas-infoproduto/ | C |
+| 21 | plataforma do curso, blog "Creator economy no Brasil" (cita FGV, IMARC e Reglab): https://www.plataforma do curso.com/pt-br/blog/creator-economy-no-brasil | C |
+| 22 | plataforma do curso, página de taxas: https://plataforma do curso.com/pt-br/taxa-plataforma do curso | A (empresa) ⚠️ inconsistente |
+| 23 | Vini Ensina, taxas de plataforma do curso, Kiwify e Eduzz em 2026: https://viniensina.com.br/taxas-plataformas-infoproduto/ | C |
 | 24 | Ruzuku, estudo de conclusão por turma contra ritmo próprio (2026): https://www.ruzuku.com/learn/articles/cohort-vs-self-paced-completion-study | C |
 | 25 | Alura, planos: https://www.alura.com.br/planos-cursos-online | A (empresa) |
 | 26 | Rocketseat, assinatura: https://www.rocketseat.com.br/assinatura | A (empresa) |

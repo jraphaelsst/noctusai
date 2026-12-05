@@ -8,27 +8,27 @@
 | Objetivo do módulo | Ao final, o aluno projeta um sistema conhecido de ponta a ponta com o roteiro da entrevista (o que o problema testa, perguntas, estimativa do que machuca, entidades, API, um fluxo por requisito, aprofundar, trade-offs), sempre do desenho ingênuo para as correções, e justifica cada peça com números; e sabe se avaliar pela **rubrica da entrevista** da 15.1 (uma linha por etapa, de 0 a 3, mais o critério "justificado com um número"), a mesma da prova do Nível 3. |
 | Pré-requisito | Módulos 5 a 14 |
 | Aulas | 9 (a 15.4 foi dividida em 15.4a e 15.4b) |
-| Duração total de narração | ≈ 34 min de roteiro (6.025 palavras a ~175 palavras/min, soma das fichas), mais as pausas de interação |
+| Duração total de narração | ≈ 46,5 min de roteiro (8.138 palavras a ~175 palavras/min, soma das fichas; revisão de 2026-12-05), mais as pausas de interação |
 | Aplicações de referência | YouTube, Google Drive e placar ao vivo (15.1) · Bitly · Twitter/X e Instagram · placar ao vivo da Copa · WhatsApp e Discord · Mercado Livre e Amazon na Black Friday · Sympla e a abertura de vendas de grandes shows · YouTube (exercício: Google Drive / Dropbox) · API do GitHub e o projeto-espinha — ver `../APLICACOES-DE-REFERENCIA.md` |
-| Fontes principais | vídeos de casos do Renato Augusto (lista no fim) · DDIA cap. 1 (feed) · RFC 6455, 6585, 9110, 8216 · MDN e WHATWG (SSE) · docs do Redis, do Postgres e do Amazon S3 · blogs públicos de engenharia do Discord, do Stripe e da Cloudflare · Alex Xu, *System Design Interview* vol. 1 · S3 L05 §4 e insights I1-81, I2-42, I2-59, I2-73 a I2-77 |
+| Fontes principais | vídeos de casos do especialista (E1) (lista no fim) · DDIA cap. 1 (feed) · RFC 6455, 6585, 9110, 8216 · MDN e WHATWG (SSE) · docs do Redis, do Postgres e do Amazon S3 · blogs públicos de engenharia do Discord, do Stripe e da Cloudflare · Alex Xu, *System Design Interview* vol. 1 · S3 L05 §4 e insights I1-81, I2-42, I2-59, I2-73 a I2-77 · revisão 2026-12-05: caixa de ferramentas #10, #19, #20, #26, #31, #44, #46; OWASP (força bruta e *credential stuffing*); docs do Amazon S3 (ciclo de vida de multipart) |
 | Fio condutor | o **trilho de etapas** da 15.1 no topo de toda aula (P15) e o **quadro que cresce** com a lista de problemas do desenho ingênuo (P1 + P16). Fios que atravessam o curso, reforçados aqui: "todo padrão assíncrono termina com um consumidor idempotente" (15.4a, 15.4b, 15.5); "decida por números" (15.1, 15.2, 15.3, 15.7, 15.8); as escadas de tempo real (15.4a) e de escala (15.5); a escada da saga, que fecha na 15.5: transação local (3.3) → outbox (12.7) → saga na requisição com estado gravado → orquestrador durável (12.8); "decisão lê a fonte da verdade, tela lê cópia" (15.6). |
 | Projeto-espinha | a capacidade nova do módulo é um **limitador de taxa medido** (exercício da 15.8): 429 + `Retry-After` provados por teste e limite somado entre instâncias; fecha com uma frase de decisão e o limite por cliente por janela. O status do pedido ao vivo por SSE é extensão opcional no exercício da 15.4a. Escada completa em `../APLICACOES-DE-REFERENCIA.md` |
 | Próximo módulo | 16 · Projeto final |
-| Status | roteiros v0 das 9 aulas prontos (2026-12-04); aguardando o primeiro aluno e a revisão do dono |
+| Status | roteiros v0 das 9 aulas prontos (2026-12-04), revisão de conteúdo e enriquecimento em 2026-12-05; aguardando o primeiro aluno e a revisão do dono |
 
 ## Aulas
 
 | Aula | Título | Objetivo (resumo) | Narração | Status do roteiro | Produção |
 |---|---|---|---|---|---|
-| [15.1](aula-15.1-o-roteiro-da-entrevista-de-system-design/roteiro.md) | O roteiro da entrevista de system design | o que testa → perguntas → estimar o que machuca → entidades → API → fluxos → aprofundar → trade-offs; ingênuo primeiro | ~4,3 min | v0 | não produzida |
-| [15.2](aula-15.2-encurtador-de-url/roteiro.md) | Projeto: encurtador de URL | tabela 62ⁿ; contador em base 62 × aleatório com insert condicional; 301 × 302 | ~4,1 min | v0 | não produzida |
-| [15.3](aula-15.3-feed-de-rede-social/roteiro.md) | Projeto: feed de rede social | fan-out na escrita × na leitura; o caminho híbrido para celebridades | ~3,5 min | v0 | não produzida |
-| [15.4a](aula-15.4a-tempo-real-por-difusao-placar-ao-vivo/roteiro.md) | Projeto: tempo real por difusão (placar ao vivo) | escada polling → long polling → SSE → WebSocket; Pub/Sub com estado completo; conexões por nó | ~4,1 min | v0 | não produzida |
-| [15.4b](aula-15.4b-chat/roteiro.md) | Projeto: chat | WebSocket ou POST + SSE; os três tiques; ordem por conversa; histórico e reconexão | ~3,6 min | v0 | não produzida |
-| [15.5](aula-15.5-checkout-na-black-friday/roteiro.md) | Projeto: checkout de e-commerce na Black Friday | pré-escalar; reservar no banco; aceitar agora e processar por fila; idempotência; saga com pivô | ~3,6 min | v0 | não produzida |
-| [15.6](aula-15.6-venda-de-ingressos/roteiro.md) | Projeto: venda de ingressos | sala de espera em lotes; trava com TTL fora do banco; o banco como barreira final | ~3,6 min | v0 | não produzida |
-| [15.7](aula-15.7-plataforma-de-video/roteiro.md) | Projeto: plataforma de vídeo (YouTube) | média × teto; banda; multipart direto ao armazenamento; segmentos, ABR e CDN; exercício do Drive | ~3,8 min | v0 | não produzida |
-| [15.8](aula-15.8-rate-limiter/roteiro.md) | Projeto: rate limiter | janela fixa, deslizante, balde de fichas; 429 + `Retry-After`; contador compartilhado e atômico | ~3,7 min | v0 | não produzida |
+| [15.1](aula-15.1-o-roteiro-da-entrevista-de-system-design/roteiro.md) | O roteiro da entrevista de system design | o que testa → perguntas → estimar o que machuca → entidades → API → fluxos → aprofundar → trade-offs; ingênuo primeiro; números de bolso, tempo por etapa, o número que muda a decisão | ~5,8 min | v0 | não produzida |
+| [15.2](aula-15.2-encurtador-de-url/roteiro.md) | Projeto: encurtador de URL | tabela 62ⁿ (e 8 caracteres com 10×); contador em base 62 × aleatório com insert condicional; 301 × 302; clique como evento, sem linha quente | ~5,5 min | v0 | não produzida |
+| [15.3](aula-15.3-feed-de-rede-social/roteiro.md) | Projeto: feed de rede social | fan-out na escrita × na leitura; o caminho híbrido para celebridades; a conta da memória; a lista como cópia derivada | ~4,9 min | v0 | não produzida |
+| [15.4a](aula-15.4a-tempo-real-por-difusao-placar-ao-vivo/roteiro.md) | Projeto: tempo real por difusão (placar ao vivo) | escada polling → long polling → SSE → WebSocket; Pub/Sub com estado completo; conexões por nó e banda do gol; SSE que vira polling sem querer | ~5,5 min | v0 | não produzida |
+| [15.4b](aula-15.4b-chat/roteiro.md) | Projeto: chat | a conta do chat; WebSocket ou POST + SSE; os três tiques; ordem por conversa; histórico, cursor por aparelho e queda do nó | ~5,0 min | v0 | não produzida |
+| [15.5](aula-15.5-checkout-na-black-friday/roteiro.md) | Projeto: checkout de e-commerce na Black Friday | pré-escalar; reservar no banco (e a linha quente do produto da vitrine); aceitar agora e processar por fila; idempotência; saga com pivô | ~4,9 min | v0 | não produzida |
+| [15.6](aula-15.6-venda-de-ingressos/roteiro.md) | Projeto: venda de ingressos | sala de espera em lotes (custo e ritmo do portão, com conta); trava com TTL fora do banco; o banco como barreira final | ~4,9 min | v0 | não produzida |
+| [15.7](aula-15.7-plataforma-de-video/roteiro.md) | Projeto: plataforma de vídeo (YouTube) | média × teto; banda; multipart direto ao armazenamento (e envios abandonados); segmentos, ABR e CDN; exercício do Drive | ~4,9 min | v0 | não produzida |
+| [15.8](aula-15.8-rate-limiter/roteiro.md) | Projeto: rate limiter | janela fixa, deslizante, balde de fichas; a chave certa (CGNAT, proxy de confiança, conta-alvo); 429 + `Retry-After`; contador compartilhado e atômico | ~5,1 min | v0 | não produzida |
 
 ## Termos que o módulo introduz
 
@@ -43,7 +43,9 @@ virtual · trava com TTL · `NX` · liberar conferindo o dono · barreira final 
 Sentinel × Cluster · upload em partes (*multipart*) · URL pré-assinada · retomada ·
 conversão (*transcoding*) · segmento · manifesto · bitrate adaptativo · teto de pior caso ·
 rate limiter · janela fixa · janela deslizante · balde de fichas · `Retry-After` ·
-descarte de carga. A definição de cada um está no glossário da aula que o apresenta.
+descarte de carga · números de bolso · gerador criptográfico · linha quente · cópia
+derivada · ranqueamento · polling sem querer · cursor por aparelho · ficha assinada ·
+controle de admissão · regra de ciclo de vida · CGNAT · limite por conta-alvo. A definição de cada um está no glossário da aula que o apresenta.
 
 ## Decisões do módulo
 
@@ -99,6 +101,30 @@ descarte de carga. A definição de cada um está no glossário da aula que o ap
   medido; o status do pedido ao vivo por SSE vira extensão opcional no exercício da 15.4a
   (e o upload de fotos em partes sai da escada).
 
+- 2026-12-05: **revisão de conteúdo e enriquecimento das 9 aulas**, aplicada por
+  recomendação (dono avalia). Cada caso ganhou as contas que faltavam (números de bolso
+  na 15.1; 10× na 15.2; memória das listas na 15.3; banda do gol na 15.4a; volume do
+  chat na 15.4b; custo e ritmo da sala de espera na 15.6; ano de originais na 15.7;
+  capacidade do próprio limitador na 15.8) e o cenário de falha que um sênior levanta
+  (link que vira golpe com 301 e contagem de cliques em linha quente; perda do cache das
+  listas; SSE que vira polling sem querer e reconexão em massa servida pela CDN; queda do
+  nó de conexão do chat; linha quente do produto da vitrine; envio multipart abandonado;
+  IP atrás de CGNAT e `X-Forwarded-For` forjado). Perguntas do teste trocadas por
+  cenários de decisão (uma ou mais por aula). Duração total sobe de ≈ 34 para ≈ 46,5 min;
+  todas as aulas seguem abaixo de 6 min.
+- 2026-12-05: **bloco "Com a IA" (≈ 35 s) em todas as 9 aulas**, entre "Da prática" e
+  "Fechamento", aplicado por recomendação (dono avalia): o que pedir à IA naquele caso e
+  os 2 ou 3 erros típicos que o aluno precisa pegar (desenho sem número e unidade trocada;
+  gerador não criptográfico e ler-antes-de-inserir; fan-out dentro da requisição e
+  paginação por deslocamento; token na URL do SSE; ordem pelo relógio do aparelho e avisar
+  antes de gravar; chave de idempotência nova a cada tentativa e dinheiro em float; trava
+  em dois comandos e venda sem condição; upload pela API e URL de dias; contador na
+  memória do processo, IP do cabeçalho e retry sem espera). Na 15.1, o treino com a IA
+  como entrevistador saiu do "Da prática" para esse bloco.
+- 2026-12-05: **correção**: o fechamento da 15.8 mostrava "as oito aulas do módulo"; são
+  nove (15.4a e 15.4b).
+- 2026-12-05: **coerência entre aulas** (aplicada por recomendação, dono avalia): 15.2 refere ao link adivinhável da 4.1; 15.4a nomeia o Pub/Sub sem retenção como o "publicar e esquecer" da 13.2; 15.6 reaproveita, por referência, a corrida prazo × pagamento e o estorno automático da 12.8.
+
 ## Peças novas propostas
 
 Nenhuma. O módulo usa só peças registradas ou já propostas na linha de design v1.4, com os
@@ -128,9 +154,9 @@ Papéis desenhados com peça existente e rótulo (sem cor nova):
 | 15.7 | YouTube; exercício: Google Drive / Dropbox | real |
 | 15.8 | API REST do GitHub + o limite medido no projeto-espinha | real + caso próprio |
 
-## Fontes do Renato
+## Fontes do especialista (E1)
 
-Vídeos usados (só id e timestamp nas fichas; nenhuma citação): `JBivKeZVex0` (YT) ·
-`qMPfjCH3qQU` (DRIVE) · `m_anIoKW7Jg` (URL) · `GwK9hxNS7l4` (PLACAR) · `uiT4oK19hu4`
-(SSE) · `3XSijmIZxXU` (TICKET) · `FfigYiI2fKc` (SOLUC) · `8xFBQc1A4B8` (EDA) ·
-`9g7twJrXqoY` (1M) · `wfcEM5GNOaE` (SAGA) · `xJllDyCIyws` (SHARD) · `hhy6EDDjy-o` (LB).
+Vídeos usados (só id e timestamp nas fichas; nenhuma citação): `E1:V20` (YT) ·
+`E1:V15` (DRIVE) · `E1:V27` (URL) · `E1:V12` (PLACAR) · `E1:V11`
+(SSE) · `E1:V17` (TICKET) · `E1:V31` (SOLUC) · `E1:V21` (EDA) ·
+`E1:V32` (1M) · `E1:V01` (SAGA) · `E1:V26` (SHARD) · `E1:V13` (LB).

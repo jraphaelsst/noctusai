@@ -5,14 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 5 · Requisitos e estimativas: decidir com números |
-| Duração-alvo | ~3,6 min de narração (≈ 622 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~4,4 min de narração (≈ 762 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno decide se o trabalho é feito na leitura ou na escrita, a partir da proporção entre leituras e escritas e da distribuição (os casos extremos). |
 | Pré-requisito | Aulas 5.3 a 5.5; a aula 0.4 apresentou o caso como trade-off |
-| Fontes (internas, não narradas) | DDIA cap. 1, "Describing load" (Twitter, nov. 2012: ~4,6 mil tweets/s em média, mais de 12 mil no pico; ~300 mil leituras de timeline/s; ~75 seguidores em média → ~345 mil entregas/s; contas com mais de 30 milhões de seguidores; meta de entrega em 5 s; solução híbrida) · S2 K3 · Renato Augusto, YouTube `8Z8JAtEEan0` [03:00–07:31] (assimetria de leitura e escrita; ⚠ abre dizendo que a maioria dos sistemas reais tem mais escrita, e no mesmo trecho mostra o contrário; a aula ensina "a maioria dos sistemas para usuário é de leitura pesada: meça") · Renato Augusto, YouTube `m_anIoKW7Jg` [09:32–10:30] (10 leituras para 1 escrita) · Renato Augusto, YouTube `3XSijmIZxXU` [04:31–05:30] (100 para 1) |
+| Fontes (internas, não narradas) | DDIA cap. 1, "Describing load" (Twitter, nov. 2012: ~4,6 mil tweets/s em média, mais de 12 mil no pico; ~300 mil leituras de timeline/s; ~75 seguidores em média → ~345 mil entregas/s; contas com mais de 30 milhões de seguidores; meta de entrega em 5 s; solução híbrida) · S2 K3 · E1, vídeo `E1:V04` [03:00–07:31] (assimetria de leitura e escrita; ⚠ abre dizendo que a maioria dos sistemas reais tem mais escrita, e no mesmo trecho mostra o contrário; a aula ensina "a maioria dos sistemas para usuário é de leitura pesada: meça") · E1, vídeo `E1:V27` [09:32–10:30] (10 leituras para 1 escrita) · E1, vídeo `E1:V17` [04:31–05:30] (100 para 1) · apresentações públicas da engenharia do Twitter (2013: linhas do tempo pré-montadas mantidas só para contas ativas), como fonte do desperdício com inativos |
 | Aplicação de referência | Twitter/X (o caso clássico do fan-out, real) · encurtador de URL (10:1) — ver `../../APLICACOES-DE-REFERENCIA.md` |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o desperdício de entregar para inativos; medir a proporção por tabela, não só pelo sistema; bloco novo "Com a IA"; teste reescrito com cenários |
 
 ---
 
@@ -63,26 +64,36 @@ Só que a média esconde o extremo. Uma conta com trinta milhões de seguidores 
 A saída foi **híbrida**: entrega na escrita para quase todo mundo; as contas gigantes ficam de fora e são juntadas na hora da leitura.
 A proporção escolheu o lado. **A distribuição** criou a exceção.
 
-### 4. O que você abre mão (≈ 35 s)
+### 4. O que você abre mão (≈ 1 min 10 s)
 
-**TELA:** do lado "trabalhar na escrita", aparecem três etiquetas em cor de alerta: "cópias ocupam espaço", "a entrega leva alguns segundos", "duas rotas para manter". Do lado "trabalhar na leitura", uma só: "cada leitura é lenta".
+**TELA:** do lado "trabalhar na escrita", aparecem quatro etiquetas em cor de alerta: "cópias ocupam espaço", "a entrega leva alguns segundos", "duas rotas para manter", "caixas de quem nunca abre". Algumas caixas de correio ficam cinza, com poeira, rótulo "sem acesso há 30 dias" (valor de exemplo). Do lado "trabalhar na leitura", uma só: "cada leitura é lenta".
 
 **NARRAÇÃO:**
 Trabalhar na escrita custa espaço, porque a mesma postagem existe em milhões de caixas. Custa tempo de entrega: o seguidor pode ver a postagem alguns segundos depois. E a saída híbrida custa complexidade, com duas rotas para manter.
+E existe um desperdício escondido: entregar na caixa de quem nunca abre. Se boa parte dos seguidores não entra há um mês, o trabalho feito para eles foi pago e ninguém leu. Por isso, sistemas assim costumam pular os inativos e montar a caixa deles na hora, se um dia voltarem.
 Trabalhar na leitura é mais simples, mas cada leitura fica cara. Não existe o lado grátis.
 
-### 5. Da prática: meça a proporção (≈ 55 s)
+### 5. Da prática: meça a proporção (≈ 1 min 10 s)
 
-**TELA:** três cartões de proporção: "encurtador de URL: 10 leituras : 1 escrita", "venda de ingressos: 100 : 1", "posição dos motoristas: muita escrita" (o exemplo da aula 5.1). Depois, uma janela de conversa genérica: "Escreva uma consulta que conte leituras e escritas por tabela no meu banco, na última semana."
+**TELA:** três cartões de proporção: "encurtador de URL: 10 leituras : 1 escrita", "venda de ingressos: 100 : 1", "posição dos motoristas: muita escrita" (o exemplo da aula 5.1). Depois, uma tabela de um mesmo sistema, linha por linha: "produtos: 200 : 1" e "registro de eventos: 0 : 1" (valores de exemplo). Depois, uma janela de conversa genérica: "Escreva uma consulta que conte leituras e escritas por tabela no meu banco, na última semana."
 
 **NARRAÇÃO:**
 Um conselho de quem projeta esses sistemas: **não presuma a proporção, meça**.
 A maioria dos sistemas usados por pessoas lê muito mais do que escreve. Num encurtador, são umas dez leituras para cada link criado. Num site de ingressos, umas cem: as pessoas olham tudo e compram pouco. Ainda assim, até gente experiente às vezes diz o contrário, de memória.
 E existem os sistemas que escrevem mais: sensores, registros de eventos, a posição dos motoristas da aula cinco ponto um.
+E meça por parte, não só pelo sistema inteiro. Um sistema que lê muito pode ter uma tabela que só recebe escritas, como um registro de eventos, e ela pede o desenho oposto.
 O seu banco provavelmente já guarda estatísticas de leitura e escrita por tabela. Peça à IA que você usa para escrever a consulta, e confira se o número faz sentido.
 Essa ideia de pré-calcular para a leitura vira uma escada inteira no módulo treze, com o nome de CQRS.
 
-### 6. Fechamento (≈ 20 s)
+### 6. Com a IA (≈ 35 s)
+
+**TELA:** um cartão "peça à IA": "calcule as entregas por segundo com a média de seguidores e com o caso extremo". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "pré-calcular tudo na escrita, sem olhar o caso extremo? ✗" e "'sistemas são de leitura pesada' sem nenhuma medição? ✗".
+
+**NARRAÇÃO:**
+Com a IA, peça a conta do fan-out duas vezes: com a média e com o caso extremo. A diferença entre as duas é o tamanho do problema.
+E confira dois erros comuns. Propor entrega na escrita para todo mundo, sem perguntar pelo usuário-estrela. E afirmar a proporção de memória, para qualquer lado. Proporção se mede.
+
+### 7. Fechamento (≈ 20 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -96,13 +107,13 @@ Na próxima aula: o requisito que quase sempre fica de fora da lista. O custo.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. O que é fan-out?
+1. Um app de grupos de estudo entrega cada mensagem na caixa de cada membro do grupo. A média é de 20 membros, mas o maior grupo tem 50.000. Onde está o fan-out, e o que você faria com o grupo gigante?
 2. Com 300 mil leituras por segundo contra 4.600 postagens, por que o Twitter passou a trabalhar na escrita?
 3. Por que as contas com dezenas de milhões de seguidores ficaram fora da entrega na escrita?
 
 <details><summary>Respostas</summary>
 
-1. Quando uma escrita vira muitas operações: uma postagem copiada para a caixa de cada seguidor.
+1. O fan-out é a mensagem que vira uma entrega por membro (uma escrita, muitas operações). Para quase todos os grupos, entregar na escrita é barato (20 entregas). O grupo de 50.000 é o usuário-estrela: cada mensagem dele vira 50.000 entregas. Solução híbrida: esse grupo fica fora da entrega e é lido na hora em que alguém abre a conversa.
 2. Porque as leituras eram muito mais frequentes (umas 65 vezes); pagar na escrita, com entregas baratas, deixou cada leitura barata.
 3. Por causa da distribuição: uma única postagem dessas contas viraria dezenas de milhões de entregas, longe da meta de poucos segundos. Elas são juntadas na hora da leitura (solução híbrida).
 </details>
@@ -128,4 +139,5 @@ Na próxima aula: o requisito que quase sempre fica de fora da lista. O custo.
 | Fan-out | uma escrita que vira muitas operações (uma postagem → uma entrega por seguidor) |
 | Proporção leitura : escrita | quantas leituras acontecem para cada escrita (10:1, 100:1) |
 | Distribuição | como a carga se espalha entre os casos; os extremos (a conta gigante) podem dominar |
+| Usuário inativo | quem não acessa há muito tempo; entregar na caixa dele é trabalho que ninguém lê |
 | Solução híbrida | usar um jeito para a maioria dos casos e outro para as exceções |

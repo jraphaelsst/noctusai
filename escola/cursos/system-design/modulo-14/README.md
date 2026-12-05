@@ -8,9 +8,9 @@
 | Objetivo do módulo | Ao final, o aluno leva um desenho para a nuvem com custo e segurança na conta: traduz as peças em serviços e sabe como cada um cobra (14.1), paga pelo pico só enquanto ele dura (14.2), sabe quando uma função é a peça certa (14.3), protege rede, borda e disco (14.4) e monta as peças de microsserviços sabendo o custo de cada uma (14.5). |
 | Pré-requisito | Módulos 6 (desempenho), 7 (confiabilidade, em especial 7.4 e 7.5), 9 (evolução, em especial 9.4) e 10 (domínio e fronteiras) · Módulo 4 (segurança básica) |
 | Aulas | 5 (numeração final 14.1 a 14.5; as mudanças G1 a G15 da grade não mexem neste módulo) |
-| Duração total de narração | ≈ 18,8 min de roteiro (soma das fichas: 615 + 605 + 653 + 714 + 677 = 3.264 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração total de narração | ≈ 24,7 min de roteiro (soma das fichas: 833 + 845 + 828 + 972 + 841 = 4.319 palavras a ~175 palavras/min), mais as pausas de interação; antes da revisão de conteúdo de 2026-12-05, ≈ 18,8 min |
 | Aplicações de referência | o clone traduzido em serviços (14.1) · e-commerce na Black Friday (14.2) · miniatura de foto (simulado) e retorno do conversor de vídeo (14.3) · sala de espera de ingressos e o DDoS público ao GitHub em 2018 (14.4) · Netflix e Uber (14.5) — ver `../APLICACOES-DE-REFERENCIA.md` |
-| Fontes principais | Canal do Renato Augusto (ver "Fontes do Renato" abaixo) · S3 L04 e L05 (lacunas G3, G15, G16, G20, G21; insights I1-90, I1-91, I2-34 a I2-40, I2-45, I2-69) · docs oficiais da AWS (EC2 Auto Scaling, Lambda, S3), do Google Cloud e do Azure · GitHub Engineering (incidente de DDoS, 2018) · Cloudflare Learning Center e AWS Shield (DDoS) · Apple Platform Security Guide · LGPD art. 6º, III · Netflix OSS (Zuul, Eureka) · Uber Engineering (arquitetura de microsserviços orientada a domínio, 2020) · Newman, *Building Microservices* |
+| Fontes principais | Canal do especialista (E1) (ver "Fontes do especialista (E1)" abaixo) · S3 L04 e L05 (lacunas G3, G15, G16, G20, G21; insights I1-90, I1-91, I2-34 a I2-40, I2-45, I2-69) · docs oficiais da AWS (EC2 Auto Scaling, Lambda, S3), do Google Cloud e do Azure · GitHub Engineering (incidente de DDoS, 2018) · Cloudflare Learning Center e AWS Shield (DDoS) · Apple Platform Security Guide · LGPD art. 6º, III · Netflix OSS (Zuul, Eureka) · Uber Engineering (arquitetura de microsserviços orientada a domínio, 2020) · Newman, *Building Microservices* |
 | Fio condutor | o desenho do clone sai do papel: ganha etiquetas de serviço e preço (14.1), uma sanfona de servidores (14.2), funções para o trabalho esporádico (14.3), muralhas e um portão só (14.4) e, se um dia se dividir, porteiro, lista telefônica e regra de conversa (14.5) |
 | Projeto-espinha | o exercício da 14.5 fecha o módulo: o projeto do aluno (padrão: a loja do aluno) ganha **o desenho traduzido em serviços de nuvem, com custo, auto-scaling e segurança de infraestrutura**, como plano no papel (inclui a decisão módulo × serviço pelo inventário de custo), fechando com uma frase de decisão e um número |
 | Próximo módulo | 15 · Projetando sistemas de ponta a ponta |
@@ -20,11 +20,11 @@
 
 | Aula | Título | Objetivo (resumo) | Narração | Status do roteiro | Produção |
 |---|---|---|---|---|---|
-| [14.1](aula-14.1-o-mapa-dos-servicos-de-nuvem/roteiro.md) | O mapa dos serviços de nuvem | conceito primeiro; tabela AWS / Google Cloud / Azure; como cada peça cobra; responsabilidade compartilhada | ~3,5 min | v0 | não produzida |
-| [14.2](aula-14.2-elasticidade-e-auto-scaling/roteiro.md) | Elasticidade e auto-scaling | mínimo, máximo e métrica-alvo; o atraso da escala; pré-escala, margem e fila para o degrau | ~3,5 min | v0 | não produzida |
-| [14.3](aula-14.3-serverless/roteiro.md) | Serverless | função para trabalho curto, por evento, com carga irregular; limites; idempotência | ~3,7 min | v0 | não produzida |
-| [14.4](aula-14.4-seguranca-de-infraestrutura/roteiro.md) | Segurança de infraestrutura | rede privada, um portão público, segredos no cofre, WAF e DDoS na borda, cifra em repouso e o que ela não protege; minimização | ~4,1 min | v0 | não produzida |
-| [14.5](aula-14.5-microsservicos-na-pratica/roteiro.md) | Microsserviços na prática: gateway, descoberta, comunicação | as três peças de todo desenho de microsserviços e o inventário de custo antes de separar | ~3,9 min | v0 | não produzida |
+| [14.1](aula-14.1-o-mapa-dos-servicos-de-nuvem/roteiro.md) | O mapa dos serviços de nuvem | conceito primeiro; tabela AWS / Google Cloud / Azure; como cada peça cobra (inclusive NAT, zonas, logs); custo mensal de uma mudança; responsabilidade compartilhada | ~4,8 min | v0 | não produzida |
+| [14.2](aula-14.2-elasticidade-e-auto-scaling/roteiro.md) | Elasticidade e auto-scaling | mínimo, máximo e métrica do gargalo; o atraso da escala; pré-escala, margem e fila para o degrau; a conta de horas de máquina | ~4,8 min | v0 | não produzida |
+| [14.3](aula-14.3-serverless/roteiro.md) | Serverless | função para trabalho curto, por evento, com carga irregular; limites; ponto de empate; fila de eventos que falharam; idempotência | ~4,7 min | v0 | não produzida |
+| [14.4](aula-14.4-seguranca-de-infraestrutura/roteiro.md) | Segurança de infraestrutura | rede privada, um portão público, segredos no cofre, WAF e DDoS na borda, cifra em repouso e as camadas que protegem o servidor rodando; minimização e inventário de cópias por categoria de dado | ~5,6 min | v0 | não produzida |
+| [14.5](aula-14.5-microsservicos-na-pratica/roteiro.md) | Microsserviços na prática: gateway, descoberta, comunicação | as três peças de todo desenho de microsserviços; disponibilidade em cadeia e amplificação de retry; o inventário de custo antes de separar | ~4,8 min | v0 | não produzida |
 
 ## Termos que o módulo introduz
 
@@ -36,7 +36,10 @@ e métrica-alvo · pré-escala agendada · aquecimento · rampa × degrau · enc
 regra de acesso (grupo de segurança) · menor privilégio · VPN · cofre de segredos · DDoS ·
 WAF · sala de espera virtual · criptografia em repouso · minimização de dados · cópia
 derivada · gateway de API · limite de taxa · descoberta de serviços · comunicação síncrona
-e assíncrona · gRPC · rastreio distribuído · microsserviço · inventário de custo. A
+e assíncrona · gRPC · rastreio distribuído · microsserviço · inventário de custo · zona de disponibilidade · gateway NAT · custo mensal
+de uma mudança · janela de espera para encolher · hora de máquina · fila de eventos que
+falharam · ponto de empate · inventário de cópias por categoria · credencial de vida curta ·
+cifra de campo · disponibilidade em cadeia · amplificação de retry · monólito distribuído. A
 definição de cada um está no glossário da aula que o apresenta.
 
 ## Decisões do módulo
@@ -45,11 +48,14 @@ definição de cada um está no glossário da aula que o apresenta.
 - 2026-12-04: ⚠ precisão na 14.1: a frase do fonte "o armazenamento escala até o limite do cartão" vira a lição de custo: escala, e a conta escala junto; alerta de orçamento antes do primeiro recurso. As regras da camada gratuita não são narradas como fixas.
 - 2026-12-04: ⚠ precisão na 14.2: o fonte afirma que o auto-scaling não responde a tempo na Black Friday e que escalar na horizontal "só adia o problema". O atraso é ensinado como real; a conclusão é corrigida: horizontal continua a base, combinada com pré-escala agendada, margem e fila. A segunda lição do mesmo caso (escalar tudo por causa de um serviço = acoplamento) entra como está.
 - 2026-12-04: ⚠ precisão na 14.3: "fácil, barata e escala para números astronômicos" vira "barata em volume baixo e irregular; a concorrência tem teto; com volume alto e constante, faça a conta"; liga ao caso Prime Video da 9.4. A 14.3 fecha com "e a função é idempotente" (fio "todo padrão assíncrono termina em consumidor idempotente").
-- 2026-12-04: ⚠ precisão na 14.4: o curso separa o espalhamento de cópias (proliferação de cópias derivadas) da minimização da LGPD (art. 6º, III: coletar só o necessário), e liga as duas. DDoS sem fonte do Renato: docs públicas de mitigação e o relatório público do GitHub (2018).
+- 2026-12-04: ⚠ precisão na 14.4: o curso separa o espalhamento de cópias (proliferação de cópias derivadas) da minimização da LGPD (art. 6º, III: coletar só o necessário), e liga as duas. DDoS sem fonte do especialista: docs públicas de mitigação e o relatório público do GitHub (2018).
 - 2026-12-04: exemplos de casos reais sensíveis removidos; o curso usa exemplos genéricos (decisão do dono).
 - 2026-12-04: ⚠ precisão na 14.5: o fonte desenha o caso de ingressos com microsserviços e gateway "obrigatórios"; o curso mantém o nosso (mapa v2, decisão #14 da análise): serviços como módulos de um deploy, separação só com motivo (no caso, a busca); microsserviço = deploy e dono independentes, não quantidade de caixas.
 - 2026-12-04: segredos (14.4) em cofre do provedor, não só em variável de ambiente; o pepper do vídeo de senhas é citado só na ficha, a regra é geral.
 - 2026-12-04: **O7, variante "Função"** (aplicada por recomendação (dono avalia)): a função serverless é uma variante registrada do Servidor (API) na linha de design v1.5 (tile menor, glifo de raio, estreia na 14.1). Nenhuma peça nova.
+- 2026-12-05: **revisão de conteúdo e enriquecimento das 5 aulas** (aplicada por recomendação, dono avalia): cada aula ganha o bloco **"Com a IA"** (≈ 30–35 s, entre o "Da prática" e o fechamento; na 14.4, depois do "O que você abre mão", que ali vem após o "Da prática"), testes reescritos como cenários e, por aula: 14.1 custos que surpreendem + custo mensal de uma mudança em três linhas; 14.2 métrica do gargalo + encolher devagar + conta de horas de máquina; 14.3 ponto de empate + fila de eventos que falharam; 14.4 camadas que protegem o servidor rodando + inventário por categoria de dado (eventos com identificador, backup que vence e reaplica exclusões); 14.5 disponibilidade em cadeia + amplificação de retry. Nenhuma aula passa de ~5,6 min de narração.
+- 2026-12-05: ⚠ precisão na 14.1: o Azure Cache for Redis está em aposentadoria anunciada; a tabela usa "Managed Redis (antes: Cache for Redis)". Reconferir nomes e preços antes da produção (a regra de 2026-12-04 continua valendo).
+- 2026-12-05: **coerência entre aulas** (aplicada por recomendação, dono avalia): 14.2 refere à 5.7 ("agende o aumento antes do pico") em vez de repetir; 14.5 refere à 6.9 para a conta 3³ = 27.
 
 ## Peças novas propostas
 
@@ -73,9 +79,9 @@ Nenhuma peça com cor nova. O módulo usa as peças registradas e as variantes d
 
 Nomes de empresas aparecem só na narração; a tela desenha formas genéricas.
 
-## Fontes do Renato
+## Fontes do especialista (E1)
 
-`FfigYiI2fKc` (14.1) · `JBivKeZVex0` (14.1, 14.3) · `9g7twJrXqoY` (14.2) · `8xFBQc1A4B8`
-(14.2) · `hhy6EDDjy-o` (14.4) · `3XSijmIZxXU` (14.4, 14.5) · `VW2mywTTz80` (14.4) ·
-`wfcEM5GNOaE` (14.5) · `JXeJUfBCg4U` (14.5). Timestamps na ficha de
+`E1:V31` (14.1) · `E1:V20` (14.1, 14.3) · `E1:V32` (14.2) · `E1:V21`
+(14.2) · `E1:V13` (14.4) · `E1:V17` (14.4, 14.5) · `E1:V19` (14.4) ·
+`E1:V01` (14.5) · `E1:V44` (14.5). Timestamps na ficha de
 cada aula. Tudo em paráfrase nossa, nenhuma citação.

@@ -11,5 +11,5 @@
 | Algum termo apareceu sem explicação? | |
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
-| Resposta do exercício (linha do checkout com compensável, pivô e reexecutável + estados intermediários + onde mora o estado da saga) | |
+| Resposta do exercício (linha do checkout com compensável, pivô e reexecutável + estados intermediários e o caminho prazo da reserva × pagamento + onde mora o estado da saga) | |
 | Uma frase: o que você leva desta aula? | |

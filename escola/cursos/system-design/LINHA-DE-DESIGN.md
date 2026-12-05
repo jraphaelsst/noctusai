@@ -1,5 +1,7 @@
 # Linha de design do curso System Design
 
+> **v1.6, 2026-12-05: padrão de tela P22 "Com a IA" registrado (o bloco novo de toda aula).
+> Aplicada por recomendação (dono avalia).**
 > **v1.5, 2026-12-04: variantes "Função" e "Monólito modular" do Servidor (API) registradas.
 > Aplicada por recomendação (o dono delegou; avalia depois).**
 > v1.4, 2026-12-04: **peças dos módulos 1–4 promovidas, balanceador, variantes, cor de sucesso
@@ -172,6 +174,7 @@ com cópia em `~/Downloads/aula-N.M-system-design/`. Na ficha técnica da aula f
 
 | Versão | Mudança | Aulas fora da linha |
 |---|---|---|
+| 1.6 (2026-12-05) | aplicada por recomendação (dono avalia): padrão de tela **P22 "Com a IA"** para o bloco novo de toda aula (revisão de conteúdo v2.2 da GRADE); nenhuma peça nem cor nova | — pela linha nenhuma; **pela revisão de conteúdo, 0.1 v3 e 0.2 v2.1 mudaram de narração → nova produção com TTS** (voz de banco), e o re-render cosmético da 0.2 (v1.4) deixa de ser necessário |
 | 1.5 (2026-12-04) | aplicada por recomendação (dono avalia), revisão de estrutura O7: variantes do Servidor (API) **Função** (tile menor, glifo de raio, estreia 14.1) e **Monólito modular** (compartimentos com linha de cerca, estreia 9.4); nenhuma cor nova | — (nenhuma aula produzida usa essas variantes) |
 | 1.4 (2026-12-04) | aplicada por recomendação (dono avalia): Cliente, Servidor (API), DNS e Rede promovidas; peça Balanceador `#2F5D50`; variantes (gateway, worker, réplica, partição, CDN, log); **sucesso `#4E9A47` → `#208860`** (colidia com a peça lote); checagem de cor; padrões de tela P1–P21 + lista "evitar" | **0.2 v2.1**: o ✓ e a borda da pílula "alguns segundos de atraso" usam a cor sucesso → re-render cosmético, sem TTS. 0.1 v3 não usa a cor sucesso (só a peça lote, que não mudou): segue na linha |
 | 1.3 (2026-12-04) | folga de cps 1,10, frase-chave longa 56 px, rampa 10 ms e regra do corte (dissolve) no JSON | — (0.1 v3 e 0.2 v2.1 já seguem) |
@@ -182,7 +185,7 @@ com cópia em `~/Downloads/aula-N.M-system-design/`. Na ficha técnica da aula f
 Quando a linha mudar, some a versão, diga o que mudou e liste as aulas que ficaram fora.
 O re-render reusa a narração já gerada: mudar o visual não gasta crédito de voz.
 
-## 10 · Padrões de tela (v1.4)
+## 10 · Padrões de tela (v1.4; v1.6 acrescenta P22)
 
 Padrões que os roteiros usam nos blocos TELA. Descrevem a forma, não o conteúdo; tudo é
 desenhado com as nossas peças, cores e o ponto de dado. Origem e aulas de cada um:
@@ -211,6 +214,7 @@ desenhado com as nossas peças, cores e o ponto de dado. Origem e aulas de cada 
 | P19 | A escada de degraus | cada degrau é uma solução com o seu custo; a aula sobe do primeiro |
 | P20 | Moldura de transação | retângulo tracejado em volta do que entra na mesma transação |
 | P21 | Anel de contagem regressiva | anel em volta da peça que esvazia até zero (TTL, reserva) |
+| P22 | Com a IA: pedido e conferência | dois cartões lado a lado, "peça à IA" (o pedido) e "confira" (os 1–3 erros típicos, acesos um por vez); variante: uma janela de chat genérica, sem marca, com a resposta da IA e marca de falha (P14) nas linhas com problema, ao lado da correção. A IA é o tile neutro "IA", nunca o logo de um produto |
 
 **Evitar:** logo ou tela real de produto; foto de arquivo; recorte de pessoa real (a
 "celebridade" vira um tile genérico de usuário-estrela); cartão escuro com palavra em

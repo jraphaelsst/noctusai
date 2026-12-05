@@ -11,5 +11,5 @@
 | Algum termo apareceu sem explicação? | |
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
-| Resposta do exercício (o que aconteceu no ROLLBACK, no COMMIT e na transferência de R$ 150 + o ponto em que a mensagem já saiu + a ação tudo ou nada do seu app) | |
+| Resposta do exercício (o que aconteceu no ROLLBACK, no COMMIT e na transferência de R$ 150, com e sem a condição no UPDATE + o ponto em que a mensagem já saiu + a ação tudo ou nada do seu app) | |
 | Uma frase: o que você leva desta aula? | |

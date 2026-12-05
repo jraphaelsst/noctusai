@@ -1,6 +1,6 @@
-# S3 — "O Mapa do Arquiteto", lesson 05: insights bank
+# S3 — S3 (curso pago do especialista), lesson 05: insights bank
 
-Companion to `s3-mapa-do-arquiteto-part2.md`. Every row is **our own wording** of an
+Companion to `s3-expert-course-part2.md`. Every row is **our own wording** of an
 opinion, judgment call, warning or story from lesson 05 (phase 3: senior → architect).
 Timestamps (`L05 h:mm:ss`) point into the owner's private transcript notebook.
 Written 2026-12-04. Sales talk and filler skipped.

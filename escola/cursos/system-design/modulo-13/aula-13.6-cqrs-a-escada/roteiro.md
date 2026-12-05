@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 13 · Dados derivados: lote, fluxo e eventos |
-| Duração-alvo | ~3,9 min de narração (≈ 690 palavras a ~175 palavras/min), mais as pausas de interação |
-| Objetivo | Ao final, o aluno separa o modelo de escrita do de leitura no degrau certo: modelos separados no código → tabelas ou visões de leitura no mesmo banco → loja de leitura alimentada por CDC; sabe que réplica de leitura não é CQRS, que CQRS exige só modelos separados, e que decisões leem o modelo de escrita. |
+| Duração-alvo | ~5,3 min de narração (≈ 934 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno separa o modelo de escrita do de leitura no degrau certo: modelos separados no código → tabelas ou visões de leitura no mesmo banco → loja de leitura alimentada por CDC; sabe que réplica de leitura não é CQRS (ela resolve falta de capacidade, não a forma da consulta), que CQRS exige só modelos separados e que decisões leem o modelo de escrita; sobe cada degrau pelo seu gatilho, um número; e alimenta a leitura por um feed de mudanças quando não há CDC (cursor no banco, transações abertas, marca de exclusão). |
 | Pré-requisito | Aulas 3.4 (índices), 6.4 (escalar vertical e horizontal), 11.2 (réplicas de leitura), 13.1 (fonte × derivado, CDC) |
-| Fontes (internas, não narradas) | Renato Augusto, YouTube `8Z8JAtEEan0` [03:00–07:31] (assimetria: muito mais leitura que escrita, e leitura muito mais cara, com a página de produto juntando dezenas de tabelas), [07:31–09:30] (crescer a máquina ajuda, mas consulta lenta continua lenta: a estrada com mais faixas), [10:01–11:30] (índice alivia a leitura e pesa na escrita), [13:30–14:30] (**réplica de leitura não é CQRS**, é a porta de entrada: separa só o acesso a dados), [19:31–24:30] (dois serviços, gateway roteando por verbo HTTP, banco de escrita como fonte da verdade, banco de leitura desnormalizado e descartável, CDC lendo o log do banco, fila e worker gravando no formato da leitura) · S3-P2 §2 #5, §8; insights I2-21, I2-58 (nota I2-54 atualizada: o Renato distingue réplica de CQRS no YouTube) · DDIA cap. 11–12 (visões materializadas, dados derivados, CDC) · Greg Young, *CQRS Documents* (2010) e Martin Fowler, "CQRS" (bliki), para a definição mínima · documentação do PostgreSQL (`CREATE MATERIALIZED VIEW`, `REFRESH MATERIALIZED VIEW CONCURRENTLY`) |
+| Fontes (internas, não narradas) | E1, vídeo `E1:V04` [03:00–07:31] (assimetria: muito mais leitura que escrita, e leitura muito mais cara, com a página de produto juntando dezenas de tabelas), [07:31–09:30] (crescer a máquina ajuda, mas consulta lenta continua lenta: a estrada com mais faixas), [10:01–11:30] (índice alivia a leitura e pesa na escrita), [13:30–14:30] (**réplica de leitura não é CQRS**, é a porta de entrada: separa só o acesso a dados), [19:31–24:30] (dois serviços, gateway roteando por verbo HTTP, banco de escrita como fonte da verdade, banco de leitura desnormalizado e descartável, CDC lendo o log do banco, fila e worker gravando no formato da leitura) · S3-P2 §2 #5, §8; insights I2-21, I2-58 (nota I2-54 atualizada: o especialista distingue réplica de CQRS no YouTube) · DDIA cap. 11–12 (visões materializadas, dados derivados, CDC) · Greg Young, *CQRS Documents* (2010) e Martin Fowler, "CQRS" (bliki), para a definição mínima · documentação do PostgreSQL (`CREATE MATERIALIZED VIEW`, `REFRESH MATERIALIZED VIEW CONCURRENTLY`; sequências atribuídas na inserção, fora da ordem de commit; `pg_snapshot_xmin`) · padrão de arquitetura orientada a eventos da casa (feed global paginado sem pular transação que termina tarde) · E1, `E1:V07` [20:31–22:00] (outbox lida por `ORDER BY id`; a precisão sobre a ordem de commit é nossa) |
 | Flags de precisão ensinadas | CQRS exige **só modelos separados**; banco separado é um degrau, não a definição · o desenho dele (dois serviços, dois bancos, gateway por verbo, CDC) é o **último degrau**, adotado por padrão só com carga medida que o pede · lojas de leitura defensáveis: motor de busca para busca, chave-valor para consulta por chave, documento ou tabela desnormalizada para telas · CQRS e event sourcing são independentes · a visão materializada do Postgres não se atualiza sozinha: precisa de `REFRESH MATERIALIZED VIEW` explícito ou agendado |
 | Aplicação de referência | página de produto de um marketplace (Mercado Livre), real (ver `../../APLICACOES-DE-REFERENCIA.md`; o mapa v2 usa a página de produto nesta aula e deixa o extrato bancário para a 13.7) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -57,11 +57,20 @@ E o que CQRS exige é só isso: modelos separados. Banco separado é um degrau p
 **NARRAÇÃO:**
 Então CQRS é uma escada, e cada degrau custa mais.
 **Degrau um: modelos separados no código.** Os comandos passam por uma camada que valida e grava. As consultas passam por outra, que devolve só o que a tela usa. Mesmo banco, nenhum atraso. Já organiza muito.
-**Degrau dois: tabelas de leitura no mesmo banco.** Você cria uma tabela no formato da página do produto e a atualiza na mesma transação da escrita. Ou usa uma visão materializada, que o banco recalcula quando você manda, na hora ou num agendamento. A leitura vira uma consulta simples, e o atraso é zero ou é você quem controla.
+**Degrau dois: tabelas de leitura no mesmo banco.** Você cria uma tabela no formato da página do produto e a atualiza na mesma transação da escrita. Ou usa uma visão materializada, que o banco recalcula quando você manda, na hora ou num agendamento. A leitura vira uma consulta simples, e o atraso é zero ou é você quem controla. A tabela de resumo da aula oito ponto quatro é este degrau.
 **Degrau três: uma loja de leitura separada.** O banco de escrita continua a fonte da verdade. O CDC lê o log dele, e um worker grava cada mudança no formato que a leitura quer: um motor de busca para buscar, um cache chave-valor para consultas por chave, um banco de documentos para montar telas. Aqui entra a **consistência eventual**: a leitura atrasa um pouco, e você opera mais peças.
-Suba só quando o degrau de baixo não aguenta mais, e com o número medido na mão.
 
-### 5. O que você abre mão (≈ 35 s)
+### 5. Quando subir, e como alimentar a leitura (≈ 1 min 15 s)
+
+**TELA:** a escada da seção anterior, menor, à esquerda; ao lado de cada degrau, um cartão de gatilho (valores de exemplo): degrau 1, "um comando com regras"; degrau 2, "p95 da tela acima de 300 ms por causa de junções · 100 leituras por escrita"; degrau 3, "precisa de outro motor (texto, chave a 50 mil/s) · ou outro time é dono da leitura". Fora da escada, a variante réplica com a etiqueta "mesma consulta, só mais capacidade". Depois, à direita, a tabela de eventos como fileira de slots: o worker carrega um marcador "cursor: 100", guardado dentro do Banco de dados. Os slots 101 e 102 aparecem; o 101 fica cinza, "transação ainda aberta", e o 102 acende primeiro. O cursor salta para 102 e o 101, ao acender, fica para trás com ✗ "nunca lido". A cena volta e o cursor para no 100 até o 101 fechar. Por fim, passa um slot "excluído: produto 55", e o item some da página.
+
+**NARRAÇÃO:**
+Cada degrau tem um gatilho, e ele é um número. O primeiro vale quase sempre que um comando tem regras. O segundo, quando uma tela passa do seu orçamento de tempo por causa das junções, e a leitura é muito mais frequente que a escrita. O terceiro, quando a leitura precisa de outro motor, como busca por texto, ou quando outro time passa a ser dono dela.
+E a réplica? Ela é a resposta certa quando a mesma consulta só precisa de mais capacidade. Mas não é um degrau do CQRS.
+Para alimentar a loja de leitura sem CDC, o worker pode ler a tabela de eventos como um feed, guardando um **cursor** no banco, na mesma transação em que atualiza a leitura. Dois cuidados. O número do evento é dado quando a linha é inserida, não quando a transação termina; quem avança o cursor sem esperar as transações abertas pula eventos para sempre. E apagar também é um evento: sem a **marca de exclusão**, o produto removido continua na página.
+Suba só com o número medido na mão.
+
+### 6. O que você abre mão (≈ 35 s)
 
 **TELA:** na raia de leitura, a página mostra "estoque: 1"; na raia de escrita, o estoque já é "0". O botão "comprar" tenta ler da raia de leitura; um ✗ na cor de alerta aparece sobre a seta, e ela é refeita indo ao modelo de escrita, que responde "esgotado".
 
@@ -69,7 +78,7 @@ Suba só quando o degrau de baixo não aguenta mais, e com o número medido na m
 Do degrau dois em diante, você mantém dois modelos do mesmo dado. Do degrau três em diante, eles discordam por um tempo.
 Por isso vale a regra da primeira aula do módulo: **decisões leem o modelo de escrita.** A página pode mostrar "resta uma unidade" atrasada. O botão de comprar confere o estoque na fonte, dentro da transação.
 
-### 6. Da prática (≈ 50 s)
+### 7. Da prática (≈ 50 s)
 
 **TELA:** o desenho do último degrau, completo: uma peça **Servidor (API)** na frente, com o rótulo "roteador", mandando "GET" para um "serviço de leitura" e "POST · PATCH · DELETE" para um "serviço de escrita"; cada um com o seu banco; o CDC no meio. O banco de leitura é apagado e trocado por outro, sem que a raia de escrita se mexa; etiqueta "aqui está o valor" no banco de escrita. Depois, a escada inteira aparece com esse desenho no topo, aceso, e os degraus 1 e 2 com a etiqueta "onde a maioria dos sistemas resolve".
 
@@ -79,7 +88,16 @@ O desenho que costuma aparecer nessas aulas tem dois serviços, um portão que m
 Esse desenho é bom. Ele é o último degrau. Para a maioria dos sistemas, o primeiro ou o segundo resolvem, sem consistência eventual e sem peça nova para operar.
 E um aviso para a próxima aula: CQRS costuma aparecer junto com event sourcing, mas um não exige o outro.
 
-### 7. Fechamento (≈ 20 s)
+### 8. Com a IA (≈ 30 s)
+
+**TELA:** um cartão "peça à IA" com dois pedidos: "proponha a tabela de leitura desta tela e diga quando ela é atualizada" e "escreva o worker que mantém a loja de leitura". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "chama de CQRS uma réplica com uma segunda conexão? ✗" e "lê 'id maior que o último' sem esperar as transações abertas? ✗".
+
+**NARRAÇÃO:**
+Com a IA, peça a tabela de leitura de uma tela pesada e o momento em que ela é atualizada. E confira duas coisas.
+Primeiro, o nome. Assistentes costumam chamar de CQRS uma réplica com duas conexões. É o mesmo modelo, copiado.
+Segundo, o worker. Se ele lê "eventos com número maior que o último" e avança o cursor sem esperar as transações abertas, alguns eventos nunca chegam à leitura.
+
+### 9. Fechamento (≈ 20 s)
 
 **TELA:** a frase-resumo aparece sozinha, com as duas raias e a escada ao fundo.
 
@@ -93,14 +111,14 @@ Na próxima aula: guardar o histórico como eventos, e quando isso paga.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Por que uma réplica de leitura não é CQRS?
-2. Em qual degrau da escada aparece a consistência eventual, e por quê?
+1. A página do produto leva novecentos milissegundos, com doze junções, e o banco principal está folgado. Um colega propõe uma réplica de leitura. Você aceita? Que degrau resolve, e com que número você decide?
+2. O worker que alimenta a busca lê "eventos com número maior que o último lido". De vez em quando, uma mudança de preço nunca aparece na busca, mesmo dias depois. Qual é a causa provável?
 3. A página mostra "resta 1 unidade". De onde o botão "comprar" deve ler o estoque?
 
 <details><summary>Respostas</summary>
 
-1. Porque a réplica copia o mesmo modelo: as mesmas tabelas e a mesma consulta pesada, só em outra máquina. CQRS é ter um modelo de leitura diferente do de escrita.
-2. No degrau três, a loja de leitura separada: ela é alimentada pelo CDC depois que a escrita acontece, então atrasa um pouco. Nos degraus um e dois (mesma transação), não há atraso, ou o atraso é controlado por você.
+1. Não resolve: a réplica copia o mesmo modelo, e a consulta de doze junções continua lenta em outra máquina; ela só ajudaria se faltasse capacidade, e o banco está folgado. O degrau dois resolve: uma tabela (ou visão materializada) no formato da página. O número é o p95 da página contra o orçamento de tempo, mais a proporção de leituras por escrita.
+2. O número do evento é dado na inserção, não no fim da transação. Uma transação mais lenta grava o evento 101 depois de o 102 já estar visível; o worker leu o 102, avançou o cursor e nunca mais volta ao 101. A correção é avançar o cursor só até onde não há transação aberta (ou reler uma janela de segurança), com o consumidor idempotente.
 3. Do modelo de escrita (a fonte da verdade), dentro da transação da compra. A página pode ler uma cópia atrasada; a decisão, não.
 </details>
 
@@ -132,3 +150,6 @@ Escolha uma tela pesada de um app que você usa, ou do seu projeto do curso (por
 | Visão materializada | consulta cujo resultado o banco guarda pronto e recalcula quando você pede |
 | Loja de leitura | banco separado, alimentado a partir do de escrita, só para leituras |
 | Consistência eventual | as cópias ficam iguais à fonte depois de um tempo, não na hora |
+| Feed de mudanças | ler uma tabela de eventos, só de inserções, em ordem, para alimentar as cópias |
+| Cursor (do consumidor) | a posição do último evento aplicado, guardada no banco junto com a atualização da leitura |
+| Marca de exclusão (*tombstone*) | evento que avisa que algo foi apagado, para que a leitura também apague (aula 13.1) |

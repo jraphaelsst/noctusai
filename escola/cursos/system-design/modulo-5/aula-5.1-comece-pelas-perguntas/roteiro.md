@@ -5,14 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 5 · Requisitos e estimativas: decidir com números |
-| Duração-alvo | ~3,7 min de narração (≈ 639 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~4,2 min de narração (≈ 741 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno faz as perguntas certas antes de desenhar qualquer coisa: descobre o que o problema testa, pergunta o que falta e registra as suposições. |
 | Pré-requisito | Nível 1 completo (módulos 0 a 4) |
-| Fontes (internas, não narradas) | S2 K4 (arquitetura começa por perguntas) · S3 L05 (G22; insights I2-71, I2-74: cada resposta muda a arquitetura, um usuário × cinco milhões) · Renato Augusto, YouTube `m_anIoKW7Jg` [11:01–11:30] (em entrevista, pergunte o tráfego e a proporção) · Renato Augusto, YouTube `qMPfjCH3qQU` [42:30–43:01] (descobrir o foco do desafio) · `MAPA-DE-NECESSIDADES.md` decisão #35 (entrevista × cliente real) e passo 0 da decisão #6 |
+| Fontes (internas, não narradas) | S2 K4 (arquitetura começa por perguntas) · S3 L05 (G22; insights I2-71, I2-74: cada resposta muda a arquitetura, um usuário × cinco milhões) · E1, vídeo `E1:V27` [11:01–11:30] (em entrevista, pergunte o tráfego e a proporção) · E1, vídeo `E1:V15` [42:30–43:01] (descobrir o foco do desafio) · `MAPA-DE-NECESSIDADES.md` decisão #35 (entrevista × cliente real) e passo 0 da decisão #6 |
 | Aplicação de referência | Uber (real: o que faz × quão rápido precisa achar o motorista) · armazenamento de arquivos na nuvem (real, como o Google Drive: o foco é a funcionalidade, não a escala) — ver `../../APLICACOES-DE-REFERENCIA.md` |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): escopo explícito ("o que fica de fora"); bloco novo "Com a IA"; teste reescrito com cenários |
 
 ---
 
@@ -63,14 +64,15 @@ E como precisa se comportar? Achar o motorista em poucos segundos. E cada celula
 Repare no que essa resposta faz. Com cem mil motoristas ativos mandando a posição a cada quatro segundos, são vinte e cinco mil escritas por segundo, só de posição. Valores de exemplo, mas a ordem de grandeza é a que importa.
 Uma pergunta sobre o comportamento acabou de revelar a maior carga do sistema. E ela não é o pedido de corrida, que é raro perto disso.
 
-### 4. Entrevista ou cliente real? (≈ 40 s)
+### 4. Entrevista ou cliente real? (≈ 1 min)
 
-**TELA:** o quadro se divide em dois. À esquerda, "entrevista": um enunciado pronto com os números já escritos, e só duas linhas em branco marcadas "falta". À direita, "cliente real": um enunciado de uma linha, "quero um app de pedidos", e a prancheta inteira em branco.
+**TELA:** o quadro se divide em dois. À esquerda, "entrevista": um enunciado pronto com os números já escritos, e só duas linhas em branco marcadas "falta". À direita, "cliente real": um enunciado de uma linha, "quero um app de pedidos", e a prancheta inteira em branco. Embaixo dos dois lados entra a mesma faixa: "fica de fora: pagamento parcelado, app de entregador, relatórios fiscais" (valores de exemplo).
 
 **NARRAÇÃO:**
 Um cuidado: o lugar muda quantas perguntas você faz.
 Numa entrevista de system design, os requisitos costumam vir no enunciado, com números. Ali, pergunte **só o que falta**, e diga em voz alta as suposições que você fez para preencher o resto.
 Com um cliente real, quase nada vem pronto. Aí você esclarece tudo, e **escreve as respostas**. Elas viram os requisitos, que são o assunto da próxima aula.
+Nos dois casos, escreva também **o que fica de fora**. Uma linha dizendo "nesta versão, não tem pagamento parcelado nem app de entregador" evita meses de discussão depois, e protege o desenho de crescer sem ninguém decidir.
 
 ### 5. O que você abre mão (≈ 30 s)
 
@@ -90,7 +92,15 @@ O primeiro: em entrevista, quando os números não vierem, pergunte. Qual é o t
 O segundo: descubra o foco antes de gastar tempo. No desafio clássico de armazenamento de arquivos, como o Google Drive, o difícil não é a escala. É a funcionalidade: subir um arquivo enorme e retomar quando a conexão cai. Quem passa a entrevista desenhando réplicas e balanceadores perde o que importava.
 Para treinar, peça à IA que você usa para fazer o papel de um cliente que só responde ao que você perguntar. As perguntas que você esqueceu aparecem rápido.
 
-### 7. Fechamento (≈ 15 s)
+### 7. Com a IA (≈ 35 s)
+
+**TELA:** um cartão "peça à IA": "antes de propor qualquer tecnologia, liste as perguntas que faltam e as suposições que você faria; marque quais respostas mudariam o desenho". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "já propôs fila, cluster e microsserviços sem perguntar nada? ✗" e "'1 milhão de usuários' escrito como fato, sem a etiqueta 'suposição'? ✗".
+
+**NARRAÇÃO:**
+Com a IA, use-a para montar a prancheta, e peça que ela marque quais respostas mudariam o desenho. Essas são as primeiras que você leva ao cliente.
+E confira dois erros comuns. Primeiro, o assistente pular direto para a tecnologia: fila, cluster, microsserviços, antes de saber quem usa. Segundo, número inventado apresentado como fato. Toda suposição da IA precisa da etiqueta "suposição", igual às suas.
+
+### 8. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -104,15 +114,15 @@ Na próxima aula: como transformar essas respostas em requisitos, separando o qu
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. O que é a "pergunta zero", e por que ela vem antes das outras?
+1. Você recebe o enunciado "projete a venda de ingressos de um grande show". Qual é a resposta provável da pergunta zero, e qual pergunta você faria primeiro por causa dela?
 2. No app de corridas, que pergunta revelou a maior carga do sistema, e qual era essa carga?
-3. Numa entrevista, o enunciado já traz quase todos os números. O que você faz com o que falta?
+3. Numa entrevista, o enunciado já traz quase todos os números, mas não diz quanto tempo um arquivo fica guardado. O que você faz, e o que muda se a sua suposição estiver errada?
 
 <details><summary>Respostas</summary>
 
-1. "O que este problema testa?" Ela diz onde está a dificuldade (volume, ou uma funcionalidade delicada) e evita gastar tempo no que não importa.
+1. O difícil não é listar shows: é não vender o mesmo assento duas vezes com muita gente tentando comprar no mesmo minuto. Por isso, a primeira pergunta é sobre esse momento: quantas pessoas entram na abertura das vendas, e para quantos assentos. A pergunta zero diz onde está a dificuldade e evita gastar tempo no que não importa.
 2. A pergunta sobre o comportamento: a cada quantos segundos o celular do motorista manda a posição. Com muitos motoristas, isso vira dezenas de milhares de escritas por segundo, bem mais que os pedidos de corrida.
-3. Pergunta só o que falta e diz em voz alta as suposições que fez para o resto.
+3. Pergunta só o que falta; se não houver resposta, assume um valor, diz em voz alta e anota ("suposição: guardado por 5 anos"). Se estiver errado, muda o volume guardado e, com ele, quantos bancos ou discos o desenho pede; por isso a suposição fica visível, para ser corrigida.
 </details>
 
 ---
@@ -136,4 +146,5 @@ Na próxima aula: como transformar essas respostas em requisitos, separando o qu
 | Requisito | o que o sistema precisa fazer ou cumprir, combinado antes de construir |
 | Suposição explícita | um valor que você assumiu por falta de resposta, anotado para ser confirmado depois |
 | Funções do núcleo | as duas ou três funções sem as quais o produto não existe |
+| Fora do escopo | o que a versão combinada não faz, escrito para ninguém presumir o contrário |
 | Entrevista de system design | entrevista em que se projeta um sistema no quadro, a partir de um enunciado |

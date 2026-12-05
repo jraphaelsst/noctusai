@@ -5,13 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 7 · Confiabilidade e operação |
-| Duração-alvo | ~4,2 min de narração (≈ 727 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~5,1 min de narração (≈ 900 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno separa defeito, erro e falha, classifica um defeito como de hardware, de software ou humano e diz como cada tipo é tratado. |
 | Pré-requisito | Aula 0.3 (defeito × falha, primeira vez) · Aula 1.1 (bits e números no computador) |
-| Fontes (internas, não narradas) | Renato Augusto, YouTube `fybymNqbzLg` (vídeo inteiro; [11:30–15:00] a conversão sem proteção e a decisão sem justificativa; [36:02] o código reaproveitado do Ariane 4) · Renato Augusto, YouTube `4WCYIdJxTQw` (vídeo inteiro; [08:00–09:00] a segurança que passou do hardware para o software) · Renato Augusto, YouTube `vFBUWtrzz48` [06:02–07:30] (Patriot) · DDIA cap. 1, "Reliability" (pp. 5–8: defeito × falha, hardware / software / humano, dez mil discos) · Relatório da comissão de inquérito do voo 501 do Ariane 5 (J. L. Lions, 1996) · Leveson e Turner, "An Investigation of the Therac-25 Accidents" (IEEE Computer, 1993) · GAO/IMTEC-92-26 (1992), Patriot em Dhahran · Avizienis et al. (2004), cadeia defeito → erro → falha · S3 insights: nenhum específico |
+| Fontes (internas, não narradas) | E1, vídeo `E1:V30` (vídeo inteiro; [11:30–15:00] a conversão sem proteção e a decisão sem justificativa; [36:02] o código reaproveitado do Ariane 4) · E1, vídeo `E1:V22` (vídeo inteiro; [08:00–09:00] a segurança que passou do hardware para o software) · E1, vídeo `E1:V35` [06:02–07:30] (Patriot) · DDIA cap. 1, "Reliability" (pp. 5–8: defeito × falha, hardware / software / humano, dez mil discos) · Relatório da comissão de inquérito do voo 501 do Ariane 5 (J. L. Lions, 1996) · Leveson e Turner, "An Investigation of the Therac-25 Accidents" (IEEE Computer, 1993) · GAO/IMTEC-92-26 (1992), Patriot em Dhahran · Avizienis et al. (2004), cadeia defeito → erro → falha · S3 insights: nenhum específico · Leveson e Turner (1993) também para a condição de corrida do Therac-25 (edição da prescrição em ~8 s) · caixa de ferramentas (privada) itens 17 e 43 (teste de concorrência em paralelo; conversão estreitando) |
 | Precisão (⚠) | Números refeitos das investigações oficiais, não do vídeo: Therac-25 com 6 acidentes conhecidos e 3 mortes; Patriot com registrador de **ponto fixo de 24 bits** (não "float"), deriva de ~0,34 s em 100 h e janela de rastreio deslocada ~687 m, 28 mortos; Ariane 5: o estouro foi o defeito, mas quem transformou o erro em falha foi a política de tratamento de exceção (desligar a unidade) e a interface (o computador de bordo leu o diagnóstico como dado de voo) |
 | Aplicação de referência | Ariane 5 · Therac-25 · Patriot, reais (o mapa v2 substitui as "quedas públicas" genéricas; ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |
 
@@ -63,17 +64,26 @@ O tratamento: interfaces que tornam o certo fácil, ambientes de teste parecidos
 Tolerar defeitos custa: máquinas a mais, testes mais longos, mais tempo de projeto. Ninguém tolera tudo.
 Então a troca é escolher **quais** defeitos você vai tolerar, e escrever quais você decidiu não tolerar, com o motivo.
 
-### 5. Da prática (≈ 50 s)
+### 5. Da prática (≈ 1 min 5 s)
 
-**TELA:** uma ficha de código com sete variáveis listadas; quatro ganham um escudo, três ficam sem nada. Ao lado, um balão vazio com o rótulo "por quê?". Depois, um carimbo "já voou dezenas de vezes" sobre uma caixa de código, e uma seta para um foguete maior.
+**TELA:** uma ficha de código com sete variáveis listadas; quatro ganham um escudo, três ficam sem nada. Ao lado, um balão vazio com o rótulo "por quê?". Depois, um carimbo "já voou dezenas de vezes" sobre uma caixa de código, e uma seta para um foguete maior. Por fim, duas setas, "tarefa do teclado" e "tarefa do feixe", chegam ao mesmo cartão "prescrição"; com um relógio "8 s (valor do relatório)", a ordem das setas se inverte e o cartão fica na cor de alerta. Embaixo, dois testes lado a lado: "um depois do outro: passa" e "os dois ao mesmo tempo: falha".
 
 **NARRAÇÃO:**
-Quem estudou esses casos a fundo costuma tirar duas lições deles.
+Quem estudou esses casos a fundo costuma tirar três lições deles.
 A primeira: no Ariane, a investigação achou sete conversões arriscadas. Quatro foram protegidas, três não, e não havia uma linha no código explicando por quê. Uma decisão sem justificativa escrita vira armadilha para quem vem depois.
 A segunda: "esse código já funcionou" não é argumento. O código que funcionou num sistema carrega as premissas daquele sistema. Mudou a faixa de valores, mudou o risco.
+A terceira vem do Therac. O defeito mais grave dele não era a mensagem críptica: era uma **condição de corrida**, duas partes do programa mexendo no mesmo dado ao mesmo tempo, com um resultado que depende de quem chega primeiro. Ela só aparecia quando um operador experiente editava a prescrição em poucos segundos. Nos testes, feitos no ritmo de quem está aprendendo, nunca apareceu. A lição prática: teste de concorrência dispara as operações **ao mesmo tempo**, nunca uma depois da outra. O módulo doze volta a esse caso.
 E um cuidado nosso: esses casos circulam com números errados, até em bons vídeos. Os números desta aula vêm das investigações oficiais, porque é nelas que o detalhe está certo.
 
-### 6. Fechamento (≈ 15 s)
+### 6. Com a IA (≈ 30 s)
+
+**TELA:** uma conversa genérica com uma IA. O pedido: "liste os modos de falha desta função e diga o que acontece em cada um". A resposta traz um trecho "except: devolve 0"; o "0" ganha um halo na cor de alerta e uma seta o leva até a caixa "relatório", com o rótulo "parece dado de verdade". Ao lado, um carimbo "você julga".
+
+**NARRAÇÃO:**
+Com a IA, um bom pedido é: liste os modos de falha desta função e diga o que o usuário veria em cada um.
+E confira duas coisas na resposta. Primeiro, se ela engole o erro: capturar a exceção e devolver zero, ou uma lista vazia, transforma um erro visível num dado falso que segue adiante. Foi o que o Ariane fez com o diagnóstico. Segundo, se ela escolhe um tipo estreito demais para um número que cresce. É o mesmo defeito, em outra linguagem.
+
+### 7. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -87,15 +97,15 @@ Na próxima aula: redundância, e o dia em que ela falha junto.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. No Ariane 5, qual foi o defeito, qual foi o erro e qual foi a falha?
-2. Por que defeitos de software são mais perigosos que defeitos de hardware num sistema com várias cópias?
-3. Um colega sobe uma configuração errada e o site cai. Que tipo de defeito é esse, e qual tratamento reduz o estrago?
+1. A função que lê o saldo de um cliente dá timeout no banco. O código captura a exceção e devolve saldo zero, e a tela mostra "R$ 0,00". Qual é o defeito, qual é o erro e qual é a falha? Onde a cadeia deveria ter sido cortada?
+2. Você tem três servidores idênticos e um deles começa a responder errado por causa de um bug que depende da data. Os outros dois salvam o sistema? Compare com um disco que queima num deles.
+3. Um teste clica "confirmar" duas vezes, uma depois da outra, e passa. Em produção, dois cliques quase simultâneos criam dois registros. Que tipo de defeito é esse, e como o teste deveria ter sido escrito?
 
 <details><summary>Respostas</summary>
 
-1. Defeito: a conversão de um número grande para um inteiro de 16 bits, sem proteção. Erro: o número não coube e o programa levantou uma exceção. Falha: as unidades de navegação desligaram e o computador de bordo leu o diagnóstico como dado de voo, desviando o foguete.
-2. Porque o mesmo defeito está em todas as cópias ao mesmo tempo: quando aparece, derruba todas juntas. Defeitos de hardware costumam ser independentes.
-3. Humano. Ajudam: uma interface que dificulte o erro, um ambiente de teste parecido com o real e, principalmente, voltar atrás rápido.
+1. Defeito: o tratamento que transforma "não sei o saldo" em "saldo zero" (e, por trás, a causa do timeout). Erro: o valor zero, falso, dentro do sistema. Falha: o cliente vê um saldo errado, o que é pior do que ver "não foi possível carregar". A cadeia deveria ter sido cortada no tratamento: mostrar a falha como falha, sem inventar dado. É o mesmo desenho do Ariane, em que o diagnóstico foi lido como dado de voo.
+2. Não com segurança: o bug é de software, sistemático, e está nas três cópias; quando a data chegar para um, chega para todos. O disco queimado é defeito de hardware, em geral independente, e aí as outras duas cópias assumem.
+3. Software: uma condição de corrida, que só aparece quando as duas operações se cruzam no tempo. O teste deveria disparar as duas ao mesmo tempo (em paralelo) e conferir que existe um registro só, como no caso do Therac-25.
 </details>
 
 ---
@@ -106,6 +116,7 @@ Na próxima aula: redundância, e o dia em que ela falha junto.
 2. Para cada um, escreva a cadeia em uma linha: **defeito → erro → falha que o usuário veria**.
 3. Para cada um, escreva onde a cadeia poderia ser cortada e qual dos três tratamentos serve.
 4. Com a sua IA: peça ao Claude Code, ou à IA que você usa, para "listar os modos de falha" de um trecho do seu código (por exemplo, a função que salva um pedido). Depois classifique você mesmo cada item como hardware, software ou humano, e risque o que a IA inventou sem base no código.
+5. Confira: procure no mesmo trecho um tratamento que engole o erro (captura a exceção e segue com um valor padrão). Se achar, escreva o que o usuário veria no lugar.
 
 ## Frase-resumo
 
@@ -122,3 +133,4 @@ Na próxima aula: redundância, e o dia em que ela falha junto.
 | Defeito sistemático | defeito presente em todas as cópias ao mesmo tempo (típico de software) |
 | Estouro (*overflow*) | valor grande demais para o espaço reservado a ele |
 | Exceção | sinal de que algo deu errado durante a execução, que o programa precisa tratar |
+| Condição de corrida (*race condition*) | duas partes do programa mexem no mesmo dado ao mesmo tempo, e o resultado depende de quem chega primeiro |

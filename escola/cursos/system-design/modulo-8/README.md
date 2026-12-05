@@ -8,9 +8,9 @@
 | Objetivo do módulo | Ao final, o aluno escolhe onde e como guardar cada dado: documento ou relacional (com o JSONB no meio), o tipo de banco para cada formato de pergunta, a escada da busca, a família de armazenamento no disco, a separação entre operação e análise e, por fim, o banco pela consistência, pelo acesso e pelos números com pico. |
 | Pré-requisito | Módulo 3 (dados: o básico, sobretudo 3.2 e 3.4) · Aula 5.5 (estimativas de guardanapo) |
 | Aulas | 5 |
-| Duração total de narração | ≈ 18,7 min de roteiro (soma das fichas: 649 + 736 + 635 + 611 + 635 = 3.266 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração total de narração | ≈ 25,2 min de roteiro (soma das fichas: 845 + 998 + 922 + 835 + 816 = 4.416 palavras a ~175 palavras/min), mais as pausas de interação; era ≈ 18,7 min antes da revisão de conteúdo de 2026-12-05 |
 | Aplicações de referência | perfil do LinkedIn e catálogo com atributos variados (8.1) · sessão, "pessoas que você talvez conheça", busca de produto e venda de ingressos (8.2) · métricas de sensores, simulado (8.3) · iFood e o painel da diretoria (8.4) · armazenamento de arquivos, YouTube e encurtador de URL (8.5) — ver `../APLICACOES-DE-REFERENCIA.md` |
-| Fontes principais | DDIA cap. 2 e 3 · documentação do PostgreSQL (JSONB, busca de texto, `pg_trgm`, `unaccent`, B-tree, WAL, réplicas) · wiki do RocksDB · O'Neil et al. (1996) · Abadi (2012, PACELC) · documentação do Cassandra e do MongoDB (níveis de consistência) · vídeos do Renato Augusto (lista abaixo) |
+| Fontes principais | DDIA cap. 2 e 3 · documentação do PostgreSQL (JSONB, busca de texto, `pg_trgm`, `unaccent`, B-tree, WAL, réplicas) · wiki do RocksDB · O'Neil et al. (1996) · Abadi (2012, PACELC) · documentação do Cassandra e do MongoDB (níveis de consistência) · vídeos do especialista (E1) (lista abaixo) |
 | Fio condutor | a pergunta "que formato tem esta leitura, e quantas vezes por segundo?"; a escada da busca (8.2) volta na 8.5 e no módulo 13 |
 | Fios que atravessam módulos | escada da busca (LIKE → FTS do banco → motor como projeção por CDC) · "todo padrão assíncrono termina com quem consome idempotente" (CDC da 8.2) · "decida por números" (8.5) · "relatório lê a cópia, decisão lê a fonte" (8.4) |
 | Projeto-espinha | capacidade nova no exercício da 8.5: a decisão de dados registrada com números, e a busca no degrau certo |
@@ -21,11 +21,11 @@
 
 | Aula | Título | Objetivo (resumo) | Narração | Status do roteiro | Produção |
 |---|---|---|---|---|---|
-| [8.1](aula-8.1-relacional-vs-documento/roteiro.md) | Relacional vs documento | árvore lida inteira × dado que se liga; esquema na escrita × na leitura; JSONB como meio-termo | ~3,7 min | v0 | não produzida |
-| [8.2](aula-8.2-chave-valor-wide-column-grafos-e-busca/roteiro.md) | Chave-valor, wide-column, grafos e busca | o problema de cada tipo; a escada da busca até o motor como projeção por CDC | ~4,2 min | v0 | não produzida |
-| [8.3](aula-8.3-como-os-dados-vao-para-o-disco/roteiro.md) | Como os dados vão para o disco | log, árvore B com WAL, árvore LSM com compactação; confirmar medindo | ~3,6 min | v0 | não produzida |
-| [8.4](aula-8.4-oltp-vs-analise/roteiro.md) | OLTP vs análise | duas cargas; réplica → armazém colunar; relatório lê a cópia, decisão lê a fonte | ~3,5 min | v0 | não produzida |
-| [8.5](aula-8.5-como-escolher-um-banco/roteiro.md) | Como escolher um banco | árvore de quatro perguntas + PACELC da configuração; decidir por números | ~3,6 min | v0 | não produzida |
+| [8.1](aula-8.1-relacional-vs-documento/roteiro.md) | Relacional vs documento | árvore lida inteira × dado que se liga; esquema na escrita × na leitura; JSONB como meio-termo e o que nunca vai para dentro dele | ~4,8 min | v0 | não produzida |
+| [8.2](aula-8.2-chave-valor-wide-column-grafos-e-busca/roteiro.md) | Chave-valor, wide-column, grafos e busca | o problema de cada tipo; a escada da busca com a receita em português, até o motor como projeção por CDC | ~5,7 min | v0 | não produzida |
+| [8.3](aula-8.3-como-os-dados-vao-para-o-disco/roteiro.md) | Como os dados vão para o disco | log, árvore B com WAL, amplificação de escrita e VACUUM, árvore LSM com compactação; agrupar em lotes; confirmar medindo | ~5,3 min | v0 | não produzida |
+| [8.4](aula-8.4-oltp-vs-analise/roteiro.md) | OLTP vs análise | duas cargas; réplica (e o limite dela) → tabela de resumo → armazém colunar; relatório lê a cópia, decisão lê a fonte | ~4,8 min | v0 | não produzida |
+| [8.5](aula-8.5-como-escolher-um-banco/roteiro.md) | Como escolher um banco | árvore de quatro perguntas + PACELC da configuração; decidir por números, com volume em disco; desempate pelo mais provado | ~4,7 min | v0 | não produzida |
 
 ## Termos que o módulo introduz
 
@@ -37,7 +37,11 @@ projeção · CDC · idempotente · log · escrita sequencial · WAL · árvore 
 filtro de Bloom · amplificação de escrita · OLTP · análise (OLAP) · réplica de leitura ·
 armazém analítico (*data warehouse*) · ETL · banco colunar · fonte da verdade ·
 padrão de acesso · consistência por operação · fator de pico · partição de rede · PACELC ·
-consistência ajustável · quórum · metadado · registro de decisão. A definição de cada um
+consistência ajustável · quórum · metadado · registro de decisão.
+Acrescentados na revisão de conteúdo de 2026-12-05: EXPLAIN (8.1) · configuração de idioma
+(`portuguese`) · peso de campo (`setweight`) · `websearch_to_tsquery` (8.2) · VACUUM · escrita em
+lote (8.3; a amplificação de escrita, que já estava no glossário, passa a ser narrada) · agregado
+pré-calculado (tabela de resumo) (8.4) · volume em disco (8.5). A definição de cada um
 está no glossário da aula que o apresenta.
 
 ## Decisões do módulo
@@ -45,10 +49,13 @@ está no glossário da aula que o apresenta.
 - 2026-12-04: a 8.2 foi renomeada para "Chave-valor, wide-column, grafos e busca" (G6 do mapa v2): "colunas" confundia wide-column com colunar analítico. A aula diz a diferença e a 8.4 mostra o colunar de verdade.
 - 2026-12-04: a busca é ensinada como escada (decisão #19 do mapa): LIKE → busca de texto do banco (coluna `tsvector` gerada + GIN + `ts_rank` + `pg_trgm` + `unaccent`) → motor de busca como projeção alimentada por CDC, com consumidor idempotente. A busca semântica fica só nomeada, como degrau apagado. O caso dos ingressos é o degrau de escala.
 - 2026-12-04: flags de precisão ensinados: frequência de acesso não é motivo para documento, JSONB é o meio-termo (8.1); Cassandra é wide-column, não colunar; o LIKE varre a tabela, não o banco; o filtro `@@` não ordena, a relevância se pede com `ts_rank`; radical, sinônimo e significado são ferramentas diferentes (8.2); rótulo de CAP/PACELC descreve a configuração, não o produto; "Postgres não serve para distribuído" é opinião, com contraexemplos públicos (8.5).
-- 2026-12-04: a 8.3 é lacuna do Renato: o núcleo vem do DDIA cap. 3 e das documentações; o único gancho dele é o WAL lido pelo CDC. O "Da prática" da 8.3 marca a outra frase como experiência nossa.
+- 2026-12-04: a 8.3 é lacuna do especialista: o núcleo vem do DDIA cap. 3 e das documentações; o único gancho dele é o WAL lido pelo CDC. O "Da prática" da 8.3 marca a outra frase como experiência nossa.
 - 2026-12-04: a 8.5 usa a contradição do especialista como lição (decisão #33 e regra 8 do mapa): ele faz a conta e escolhe Postgres no armazenamento de arquivos, mas escolhe Cassandra por padrão no vídeo e no encurtador. Os números foram refeitos com fator de pico (regra 6): vídeo ≈ 5.800 leituras/s de média, ≈ 17.000 no pico, que cabem em relacional com cache e réplicas; no encurtador, o que justifica particionar é o volume guardado (≈ 365 bilhões de linhas, ≈ 36,5 TB em 10 anos), não a vazão.
 - 2026-12-04: a escolha de banco fica depois do padrão de acesso (decisão #6 e #28): árvore de quatro perguntas, com PACELC como eixo da configuração e a pergunta "dá para ajustar a consistência por operação?".
 - 2026-12-04: o exercício da 8.5 carrega a capacidade do projeto-espinha deste módulo (G14).
+- 2026-12-05: **revisão de conteúdo e enriquecimento** das 5 aulas (aplicada por recomendação, dono avalia): passe de precisão, acréscimos de profundidade, "Da prática" mais rico, testes reescritos como cenários de decisão. Narração do módulo de ≈ 18,7 para ≈ 25,2 min; a 8.2 chega a 5,7 min (proposta de divisão no relatório ao orquestrador, não aplicada).
+- 2026-12-05: **bloco "Com a IA" (≈ 30 s)** nas 5 aulas, entre o "Da prática" e o fechamento (aplicada por recomendação, dono avalia): o que pedir à IA e os erros típicos dela (dinheiro e campos de filtro dentro do JSONB; índice GIN que não serve à consulta; `unaccent` direto na coluna gerada; `to_tsquery` com texto do usuário; inserção linha a linha com confirmação por linha; índices demais; relatório no primário e decisão na réplica; "qual banco?" respondido com um nome antes das contas).
+- 2026-12-05: precisões novas: a réplica de leitura não isola consulta longa no PostgreSQL (cancelamento por conflito, ou inchaço no primário com `hot_standby_feedback`) (8.4); a tabela de resumo entra como degrau entre a réplica e o armazém (8.4); o volume guardado se conta em disco, com índices e cópias (8.5); a busca em português usa a mesma configuração de idioma no texto e na pergunta (8.2).
 
 ## Peças novas propostas
 
@@ -74,7 +81,7 @@ escada (P19), os guardanapos de conta da 8.5, a árvore de decisão e as balanç
 
 Nenhuma marca, logo ou tela real é desenhada: os apps aparecem só na narração, e a TELA usa formas genéricas.
 
-## Fontes do Renato
+## Fontes do especialista (E1)
 
 Vídeos usados no módulo (crédito só nas fichas, nunca narrado nem citado):
-`UYOr-rpQs1I` (8.2, 8.5) · `3XSijmIZxXU` (8.2, 8.3) · `8Z8JAtEEan0` (8.2, 8.4) · `jzMghF8n26E` (8.1, 8.2) · `FfigYiI2fKc` (8.1, 8.2) · `bhw4-Kq_RPs` (8.5) · `qMPfjCH3qQU` (8.5) · `JBivKeZVex0` (8.5) · `m_anIoKW7Jg` (8.5).
+`E1:V09` (8.2, 8.5) · `E1:V17` (8.2, 8.3) · `E1:V04` (8.2, 8.4) · `E1:V03` (8.1, 8.2) · `E1:V31` (8.1, 8.2) · `E1:V28` (8.5) · `E1:V15` (8.5) · `E1:V20` (8.5) · `E1:V27` (8.5).

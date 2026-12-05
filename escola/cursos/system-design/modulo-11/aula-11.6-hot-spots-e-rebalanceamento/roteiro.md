@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 11 · Dados distribuídos I: replicação e particionamento |
-| Duração-alvo | ~4,1 min de narração (≈ 722 palavras a ~175 palavras/min), mais as pausas de interação |
-| Objetivo | Ao final, o aluno prevê o que acontece quando uma partição recebe tudo (chave quente, faixa de tempo, usuários novos), escolhe o alívio certo (partição dedicada, sufixo aleatório na chave, cache e réplicas para leitura quente) e compara os jeitos de rebalancear (`% N` que move quase tudo, anel de hashing consistente, número fixo de partições maior que o de máquinas). |
+| Duração-alvo | ~5,5 min de narração (≈ 969 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno prevê o que acontece quando uma partição recebe tudo (chave quente, faixa de tempo, usuários novos), escolhe o alívio certo (partição dedicada, sufixo aleatório na chave, cache e réplicas para leitura quente) e compara os jeitos de rebalancear (`% N` que move quase tudo, anel de hashing consistente, número fixo de partições maior que o de máquinas, com nós virtuais no anel); trata o cliente gigante de um SaaS (pedaço dedicado, chave composta, cota por cliente). |
 | Pré-requisito | Aulas 6.6 (cache), 11.2 e 11.5 |
-| Fontes (internas, não narradas) | Renato Augusto, YouTube `xJllDyCIyws` [15:30–18:01] (partição por ano: o pedaço do ano corrente pega fogo; baixa cardinalidade) e [18:01–20:00] (faixa por id de usuário: os usuários mais novos são os mais ativos) e [28:31–30:31] (mudar de 3 para 5 partições obriga a redistribuir; anel de hashing consistente; não implementar na mão) e [30:31–32:31] (a celebridade e a partição dedicada) · DDIA cap. 6 (*skew* e *hot spots*; sufixo aleatório na chave quente; rebalanceamento: por que não `hash % N`, número fixo de partições, partição dinâmica por faixa, rebalanceamento automático × manual) · Karger et al. (1997), hashing consistente · documentação pública do Cassandra (anel com nós virtuais), do MongoDB (divisão de faixas e balanceador) e do Elasticsearch (número fixo de *shards* primários) · blog público do Instagram (2012): milhares de shards lógicos em poucas máquinas · S1 (de passagem) |
+| Fontes (internas, não narradas) | E1, vídeo `E1:V26` [15:30–18:01] (partição por ano: o pedaço do ano corrente pega fogo; baixa cardinalidade) e [18:01–20:00] (faixa por id de usuário: os usuários mais novos são os mais ativos) e [28:31–30:31] (mudar de 3 para 5 partições obriga a redistribuir; anel de hashing consistente; não implementar na mão) e [30:31–32:31] (a celebridade e a partição dedicada) · DDIA cap. 6 (*skew* e *hot spots*; sufixo aleatório na chave quente; rebalanceamento: por que não `hash % N`, número fixo de partições, partição dinâmica por faixa, rebalanceamento automático × manual) · Karger et al. (1997), hashing consistente · documentação pública do Cassandra (anel com nós virtuais), do MongoDB (divisão de faixas e balanceador) e do Elasticsearch (número fixo de *shards* primários) · blog público do Instagram (2012): milhares de shards lógicos em poucas máquinas · S1 (de passagem) · DeCandia et al., "Dynamo" (SOSP 2007), nós virtuais · documentação pública do Citus (inquilino grande isolado num pedaço próprio) e guias públicos de arquitetura multi-tenant dos provedores de nuvem (vizinho barulhento, cotas por inquilino) |
 | Aplicação de referência | post de uma celebridade (usuário-estrela genérico) · produto da Black Friday, reais (ver `../../APLICACOES-DE-REFERENCIA.md`). A celebridade é um tile genérico de "usuário-estrela"; nada de pessoa real na tela. |
 | Precisão (METODOLOGIA §4) | (1) hashing consistente não é "como todo banco NoSQL faz": bancos no estilo Dynamo usam o anel; outros dividem faixas automaticamente ou usam um número fixo de partições e movem partições inteiras; (2) além da partição dedicada (o conselho da prática), a aula ensina o sufixo aleatório na chave quente, com leitura que junta os pedaços, e a regra de quando usar cada um; (3) a conta de `% 3 → % 5`: só 3 de cada 15 chaves ficam onde estavam (80% se movem). |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): seção "a celebridade do SaaS: o cliente gigante" (vizinho barulhento; pedaço dedicado + chave composta + cota por cliente); nós virtuais no anel; bloco "Com a IA"; pergunta 1 virou o cenário do cliente gigante |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -54,18 +54,28 @@ Há três saídas, e cada uma serve a um caso.
 **E se o calor é de leitura,** como a página de um produto na Black Friday, a partição nem é a ferramenta certa. Cache e réplicas resolvem antes.
 A regra: **leitura quente, cache e réplicas; escrita quente em poucas chaves, sufixo; um gigante conhecido, pedaço dedicado.**
 
-### 4. Rebalancear: mudar o número de pedaços (≈ 1 min 15 s)
+### 4. A celebridade do SaaS: o cliente gigante (≈ 1 min)
 
-**TELA:** quinze pontos de dado numerados de 0 a 14 distribuídos por `% 3` em três partições. A etiqueta muda para `% 5`: doze dos quinze pontos saltam para outra partição, e um contador mostra "12 de 15 = 80% mudaram de lugar". Depois, um anel (padrão P8): cinco servidores marcados no anel e os pontos de dado em volta; cada ponto anda no sentido do relógio até o primeiro servidor. O ponto "canal 42" cai sempre no mesmo servidor. Um sexto servidor entra no anel e só os pontos do arco vizinho mudam de dono; "canal 42" continua onde estava. Por fim, mil quadradinhos numerados sobre quatro máquinas; uma quinta máquina entra e recebe quadradinhos inteiros, sem que nenhum ponto mude de quadradinho.
+**TELA:** o quadro da aula 11.5: empresas clientes caindo inteiras em P0 a P3 pela chave "empresa_id". Uma empresa nova, desenhada como um tile de prédio bem maior, cai em P1, que acende com o halo de alerta e o rótulo "40% do tráfego (valores de exemplo)". As outras empresas de P1 ficam lentas, com o rótulo "vizinhos barulhentos". Duas saídas aparecem: o prédio grande ganha um cilindro só dele, "pedaço dedicado"; e, para a tabela maior dele, a chave vira "empresa_id + loja_id", espalhando essa tabela por vários pedaços. Um medidor "cota por cliente" aparece na frente do Balanceador.
+
+**NARRAÇÃO:**
+Num software vendido para empresas, a celebridade tem outra cara: um **cliente gigante**. A chave por empresa, que a aula passada recomendou, funciona enquanto cada cliente cabe num pedaço. Um dia entra uma rede com milhares de lojas, e um único cliente vira quarenta por cento do tráfego.
+O pedaço dele esquenta, e os outros clientes do mesmo pedaço sofrem junto. É o problema do **vizinho barulhento**.
+Três respostas, que costumam vir juntas. O gigante ganha um pedaço dedicado. As tabelas enormes dele ganham uma chave composta, empresa mais loja, para se espalharem por vários pedaços. E cada cliente ganha uma **cota**, um limite de requisições, para que nenhum consiga derrubar os vizinhos.
+
+### 5. Rebalancear: mudar o número de pedaços (≈ 1 min 35 s)
+
+**TELA:** quinze pontos de dado numerados de 0 a 14 distribuídos por `% 3` em três partições. A etiqueta muda para `% 5`: doze dos quinze pontos saltam para outra partição, e um contador mostra "12 de 15 = 80% mudaram de lugar". Depois, um anel (padrão P8): cinco servidores marcados no anel e os pontos de dado em volta; cada ponto anda no sentido do relógio até o primeiro servidor. O ponto "canal 42" cai sempre no mesmo servidor. Um sexto servidor entra no anel e só os pontos do arco vizinho mudam de dono; "canal 42" continua onde estava. Em seguida, cada servidor se espalha em várias marcas menores pelo anel, com o rótulo "nós virtuais", e os arcos ficam de tamanho parecido. Por fim, mil quadradinhos numerados sobre quatro máquinas; uma quinta máquina entra e recebe quadradinhos inteiros, sem que nenhum ponto mude de quadradinho.
 
 **NARRAÇÃO:**
 O sistema cresceu, e três pedaços viraram pouco. Você adiciona dois. O que acontece com o hash e o resto da divisão?
 Com três pedaços, o resto da divisão por três decidia o destino. Agora é por cinco, e o resto muda para quase todo mundo. A conta: só três de cada quinze chaves ficam onde estavam. **Oitenta por cento dos dados precisam mudar de máquina**, com o sistema no ar.
 Existem jeitos melhores.
 **O anel de hashing consistente.** Servidores e chaves viram pontos num círculo, e cada chave pertence ao primeiro servidor que aparece seguindo o sentido do relógio. A mesma chave sempre cai no mesmo servidor. Quando entra um servidor novo, ele só pega uma parte das chaves do vizinho. O resto não se mexe.
+Um detalhe que o desenho simples esconde: com poucos servidores, os arcos do anel saem de tamanhos muito diferentes, e um servidor fica com muito mais chaves. Por isso cada servidor real aparece no anel muitas vezes, como **nós virtuais**. Os arcos ficam parecidos, e um servidor novo pega um pouco de cada vizinho.
 **Muitos pedaços desde o início.** Você cria mil partições lógicas e coloca centenas em cada máquina. A chave nunca muda de partição; quando entra uma máquina, você move partições inteiras. É o que o Instagram fez, como vimos na primeira aula do módulo.
 
-### 5. O que você abre mão (≈ 30 s)
+### 6. O que você abre mão (≈ 30 s)
 
 **TELA:** uma partição sendo copiada para uma máquina nova, com uma barra de progresso e setas de leitura e escrita chegando ao mesmo tempo. Um medidor "rede" e um "latência" sobem.
 
@@ -73,7 +83,7 @@ Existem jeitos melhores.
 Rebalancear sempre custa. Mover dados ocupa rede e disco enquanto o sistema atende os usuários, e a latência sobe durante a mudança.
 Por isso a mudança se faz aos poucos, fora do pico, e medindo. E toda técnica de alívio que vimos, do sufixo ao pedaço dedicado, é complexidade a mais no código, que só se paga onde a carga foi medida.
 
-### 6. Da prática (≈ 45 s)
+### 7. Da prática (≈ 45 s)
 
 **TELA:** três cartões genéricos, sem logos: "anel" · "faixas que se dividem sozinhas" · "número fixo de partições". Depois, um alarme de "máquina lenta" disparando um rebalanceamento automático, que deixa outra máquina lenta, que dispara outro, com um ✗ e o rótulo "efeito cascata".
 
@@ -82,7 +92,15 @@ De quem já viveu isso: a celebridade é um problema real, e a partição dedica
 Um ajuste de precisão: nem todo banco usa o anel. Uns dividem faixas automaticamente quando elas crescem. Outros usam um número fixo de partições e movem partições inteiras.
 E um cuidado: rebalanceamento totalmente automático, disparado por uma máquina que parece lenta, pode piorar tudo em cascata. Muitos times preferem que uma pessoa aprove a mudança.
 
-### 7. Fechamento (≈ 25 s)
+### 8. Com a IA (≈ 30 s)
+
+**TELA:** uma janela de conversa genérica propõe "aplicar sufixo aleatório em todas as chaves" e "rebalancear automaticamente quando a CPU passar de 80%", os dois na cor de alerta. Ao lado, os cartões de conferência: "qual chave está quente? qual número?" e "uma pessoa aprova a mudança".
+
+**NARRAÇÃO:**
+Dê à IA as métricas por pedaço e por chave, e peça o diagnóstico: o calor é de leitura ou de escrita, de uma chave ou de uma faixa?
+Dois exageros comuns. Ela aplica o sufixo aleatório em todas as chaves, e toda leitura passa a juntar dez pedaços, para resolver um problema de três chaves. E ela propõe rebalanceamento automático disparado por uso de processador, a receita do efeito cascata. Alívio só onde a medida mostrou o calor.
+
+### 9. Fechamento (≈ 25 s)
 
 **TELA:** a frase-resumo aparece sozinha. Depois, o quadro "arquitetura atual" do módulo inteiro: primária com réplicas tracejadas, partições P0 a P3, e o anel ao lado.
 
@@ -96,13 +114,13 @@ Isso fecha o módulo. No próximo, a pergunta difícil: com tantas cópias e ped
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Um app particiona os posts por ano. Qual partição vai sofrer, e por quê?
+1. O seu SaaS particiona por empresa. Um cliente novo, uma rede de lojas, passa a gerar 40% do tráfego, e os outros clientes do mesmo pedaço reclamam de lentidão (valores de exemplo). O que está acontecendo, e o que você faz?
 2. A página de um produto recebe milhões de visitas na Black Friday. Sufixo aleatório na chave é a melhor saída? O que você usaria?
 3. Por que trocar `hash % 3` por `hash % 5` é tão caro, e o que o anel de hashing consistente muda nisso?
 
 <details><summary>Respostas</summary>
 
-1. A do ano corrente: quase toda leitura e escrita é do conteúdo novo. É uma chave de baixa cardinalidade e com a carga concentrada no fim da faixa.
+1. Um ponto quente causado por um cliente gigante, com vizinhos barulhentos no mesmo pedaço. Respostas: um pedaço dedicado para o gigante; chave composta (empresa mais loja) nas tabelas enormes dele, para espalhá-las; e uma cota de requisições por cliente, para nenhum derrubar os vizinhos.
 2. Não. O calor é de leitura: cache e réplicas resolvem antes. O sufixo serve para escrita quente em poucas chaves, e cobra na leitura (ler todos os pedaços e juntar).
 3. Porque o resto da divisão muda para quase todas as chaves (só 3 de cada 15 ficam no lugar), e os dados precisam mudar de máquina. No anel, cada chave vai ao próximo servidor no sentido do relógio; um servidor novo só pega parte das chaves do vizinho.
 </details>
@@ -136,3 +154,7 @@ Este exercício dá ao seu **projeto-espinha** a capacidade nova do módulo 11: 
 | Rebalanceamento | mover dados entre máquinas quando partições ou máquinas mudam |
 | Hashing consistente | chaves e servidores num anel; cada chave vai ao próximo servidor no sentido do relógio, e um servidor novo só pega parte das chaves do vizinho |
 | Partição lógica | pedaço pequeno e fixo dos dados; várias moram numa máquina e se movem inteiras |
+| Nós virtuais | cada servidor aparece várias vezes no anel, para os arcos ficarem de tamanho parecido |
+| Vizinho barulhento (*noisy neighbor*) | cliente que, dividindo recursos com outros, consome tanto que os outros ficam lentos |
+| Cota (por cliente) | limite de requisições ou de recursos que cada cliente pode usar num período |
+| Chave composta | chave de partição formada por mais de uma coluna (empresa + loja) |

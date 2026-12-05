@@ -11,5 +11,5 @@
 | Algum termo apareceu sem explicação? | |
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
-| Resposta do exercício (link ou resumo do documento de design + o que mudou desde o Módulo 1) | |
+| Resposta do exercício (link ou resumo do documento de design + o pré-mortem + o que mudou desde o Módulo 1) | |
 | Uma frase: o que você leva desta aula? | |

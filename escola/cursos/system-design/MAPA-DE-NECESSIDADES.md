@@ -7,7 +7,7 @@
 > citam a numeração v1, em que foram escritas (tabela de renumeração no histórico da GRADE).
 > O plano de construção está em [`PLANO-DE-ARQUITETURA.md`](PLANO-DE-ARQUITETURA.md).
 
-> v2, 2026-12-04. **Reavaliação depois de estudar o canal inteiro do Renato Augusto**
+> v2, 2026-12-04. **Reavaliação depois de estudar o canal inteiro do especialista (E1)**
 > (66 vídeos, cerca de 28 horas, com cadernos visuais de 31 deles). É o passo 3 da ordem
 > do dono: (1) mapear as necessidades em esqueleto ✓ · (2) aprender todo o material do
 > especialista ✓ · **(3) reavaliar o mapa e as decisões** ← este arquivo · (4) planejar a
@@ -15,7 +15,7 @@
 > Base: [`GRADE.md`](GRADE.md) v1 (102 aulas), [`APLICACOES-DE-REFERENCIA.md`](APLICACOES-DE-REFERENCIA.md),
 > [`LINHA-DE-DESIGN.md`](LINHA-DE-DESIGN.md) §3 e `../../METODOLOGIA.md` §4 e §7.
 >
-> **Postura** (`../../METODOLOGIA.md` §4): o Renato é a primeira fonte, não uma fonte
+> **Postura** (`../../METODOLOGIA.md` §4): o especialista é a primeira fonte, não uma fonte
 > inquestionável. Onde a experiência dele vence o livro, adotamos. Onde ele simplifica ou
 > existe alternativa melhor, ensinamos a versão precisa e dizemos por quê.
 >
@@ -25,7 +25,7 @@
 
 ## Legenda
 
-- **Da prática (fonte):** onde o Renato cobre o assunto, como `APELIDO [mm:ss]` (tabela de
+- **Da prática (fonte):** onde o especialista cobre o assunto, como `APELIDO [mm:ss]` (tabela de
   apelidos abaixo). Sem material dele, a célula começa com `—` e diz o **tipo de fonte
   substituta**: livro, documentação oficial, RFC, artigo ou blog de engenharia público.
   `⚑` = o bloco "Da prática" dos módulos 1–4 que hoje é nosso e foi reavaliado.
@@ -40,27 +40,27 @@
 
 | Apelido | Id | Assunto (nossas palavras) | Apelido | Id | Assunto |
 |---|---|---|---|---|---|
-| SAGA | `wfcEM5GNOaE` | saga no checkout | ES | `jzMghF8n26E` | event sourcing |
-| CQRS | `8Z8JAtEEan0` | CQRS a partir dos sintomas | DUAL | `voeWcHeYzLI` | dual write e outbox |
-| EDA | `8xFBQc1A4B8` | arquitetura orientada a eventos | BUSCA | `UYOr-rpQs1I` | busca de texto no banco |
-| PLACAR | `GwK9hxNS7l4` | placar ao vivo | TICKET | `3XSijmIZxXU` | venda de ingressos |
-| SSE | `uiT4oK19hu4` | transportes de tempo real | YT | `JBivKeZVex0` | plataforma de vídeo |
-| DRIVE | `qMPfjCH3qQU` | armazenamento de arquivos | URL | `m_anIoKW7Jg` | encurtador de URL |
-| LB | `hhy6EDDjy-o` | balanceamento de carga | SHARD | `xJllDyCIyws` | sharding |
-| BANCO | `bhw4-Kq_RPs` | escolher um banco, CAP | 1M | `9g7twJrXqoY` | do zero a um milhão |
-| CACHE | `vRO0UfvsbDw` | cache-aside (laboratório) | SENHA | `VW2mywTTz80` | senhas no banco |
-| FLOAT | `vFBUWtrzz48` | dinheiro e ponto flutuante | THERAC | `4WCYIdJxTQw` | acidente do Therac-25 |
-| ARIANE | `fybymNqbzLg` | falha do Ariane 5 | COLAPSO | `oDXDYjksMds` | história da crise do software |
-| PRAZO | `sspJOwT9_Mo` | estimativa de prazo | ESTUDO | `EaD3st7Sdus` | como estudar |
-| SOLUC | `FfigYiI2fKc` | arquiteto de soluções | POS | `pEvc5sILvgo` | pós-graduação |
-| 10ANOS | `TREjh6d5fLg` | lições de carreira | LIVROS | `7rRp9H3ynBY` | livros de arquitetura |
-| DESTAQUE | `1HdiNu28djk` | destacar-se no mercado | IA | `Y4Tu8Sl0iK0` | carreira e IA |
-| QA | `zKkMquLXioI` | perguntas e respostas | | | |
-| DDIA | `i98cIh6x_CI` | resenha do DDIA | MICRO | `JXeJUfBCg4U` | armadilha dos microsserviços |
-| DIP | `s8g32ePcPps` | inversão de dependência | PODRE | `S2mMFopw_ww` | código apodrecendo |
-| YAGNI | `wjtfJ9c4KdM` | YAGNI | ARQ5 | `mKIltWid_L0` | caminho para arquiteto |
-| PERFEITO | `yZRd_EWUs1g` | código perfeito | GO | `YzapWW6RK18` | linguagem Go |
-| ADAPTER · FACADE · STATE · OBSERVER · PROXY · GETSET · DEMETER · ISP · LSP · OCP | `Fg1kEjaaBrs` · `4Aq9UHQ5f5Y` · `OrCgWzpNszk` · `mv9JxI85Ac8` · `el1MtIPXTqo` · `PXHqooNlkVM` · `KXaPJhG9yCk` · `jHbI9ej5O1Y` · `f6-5ANuTkys` · `T6pF7BfAPIo` | vídeos de padrões e SOLID, só como **ponte** de até 1 min | | | |
+| SAGA | `E1:V01` | saga no checkout | ES | `E1:V03` | event sourcing |
+| CQRS | `E1:V04` | CQRS a partir dos sintomas | DUAL | `E1:V07` | dual write e outbox |
+| EDA | `E1:V21` | arquitetura orientada a eventos | BUSCA | `E1:V09` | busca de texto no banco |
+| PLACAR | `E1:V12` | placar ao vivo | TICKET | `E1:V17` | venda de ingressos |
+| SSE | `E1:V11` | transportes de tempo real | YT | `E1:V20` | plataforma de vídeo |
+| DRIVE | `E1:V15` | armazenamento de arquivos | URL | `E1:V27` | encurtador de URL |
+| LB | `E1:V13` | balanceamento de carga | SHARD | `E1:V26` | sharding |
+| BANCO | `E1:V28` | escolher um banco, CAP | 1M | `E1:V32` | do zero a um milhão |
+| CACHE | `E1:V33` | cache-aside (laboratório) | SENHA | `E1:V19` | senhas no banco |
+| FLOAT | `E1:V35` | dinheiro e ponto flutuante | THERAC | `E1:V22` | acidente do Therac-25 |
+| ARIANE | `E1:V30` | falha do Ariane 5 | COLAPSO | `E1:V36` | história da crise do software |
+| PRAZO | `E1:V34` | estimativa de prazo | ESTUDO | `E1:V08` | como estudar |
+| SOLUC | `E1:V31` | arquiteto de soluções | POS | `E1:V10` | pós-graduação |
+| 10ANOS | `E1:V24` | lições de carreira | LIVROS | `E1:V25` | livros de arquitetura |
+| DESTAQUE | `E1:V02` | destacar-se no mercado | IA | `E1:V05` | carreira e IA |
+| QA | `E1:V23` | perguntas e respostas | | | |
+| DDIA | `E1:V14` | resenha do DDIA | MICRO | `E1:V44` | armadilha dos microsserviços |
+| DIP | `E1:V45` | inversão de dependência | PODRE | `E1:V46` | código apodrecendo |
+| YAGNI | `E1:V47` | YAGNI | ARQ5 | `E1:V48` | caminho para arquiteto |
+| PERFEITO | `E1:V58` | código perfeito | GO | `E1:V16` | linguagem Go |
+| ADAPTER · FACADE · STATE · OBSERVER · PROXY · GETSET · DEMETER · ISP · LSP · OCP | `E1:V62` · `E1:V60` · `E1:V61` · `E1:V59` · `E1:V49` · `E1:V42` · `E1:V37` · `E1:V53` · `E1:V54` · `E1:V55` | vídeos de padrões e SOLID, só como **ponte** de até 1 min | | | |
 
 ---
 
@@ -195,7 +195,7 @@
 
 | Aula | Conceito | Da prática (fonte) | Visual | Exemplo real | Já temos | Cobertura | Prioridade |
 |---|---|---|---|---|---|---|---|
-| 11.1 Por que distribuir | a escada antes de distribuir | SHARD [04:02–07:01] (sem números: completar com DDIA cap. 5–6 e blogs públicos de engenharia) | máquina maior → índice → cache → réplicas → só então partição | Instagram | I2-48, I2-51 | média | alta |
+| 11.1 Por que distribuir | a escada antes de distribuir | SHARD [04:02–07:01] (sem números: completar com DDIA cap. 5–6 e blogs públicos de engenharia) | máquina maior → índice → cache → réplicas → só então partição (v2.2: partição na mesma máquina antes do sharding, 6 degraus) | Instagram | I2-48, I2-51 | média | alta |
 | 11.2 Réplicas e atraso | primária + réplicas; leitura de decisão × de exibição | CQRS [13:30–16:31]; BANCO [09:31–12:00]; 1M [14:00–18:32]; SHARD [05:01]. ⚠ primária/réplica; atraso normal é de ms a s; réplica escala leitura | primária com réplicas e o cronômetro do atraso | perfil do Instagram | S3-P2 §3 #2; I2-52, I2-54 | forte | média |
 | 11.3 Síncrona × assíncrona | durabilidade × latência | BANCO [13:01–15:00]. ⚠ síncrona para uma réplica ou quórum, nunca para todas | carta registrada × simples; o ponto esperando o ✓ × voltando logo | banco × curtidas | I2-55 | média | baixa |
 | 11.4 Multi-líder e quórum | conflitos; quórum ajustável | BANCO [28:00–37:31] quórum; multi-líder: livro DDIA cap. 5. ⚠ RF=3 e QUORUM=2; R + W > RF não dá linearizabilidade | votação; régua A ↔ C com ONE / QUORUM / ALL | Google Docs · banco wide-column | — (S2 só nomeia) | média | baixa |
@@ -263,13 +263,13 @@
 
 ## 1 · Lacunas e plano de fonte substituta
 
-**Antes:** 12 aulas sem cobertura. **Depois do Renato:** 4 preenchidas (15.6, 12.1, 15.2, 11.4
+**Antes:** 12 aulas sem cobertura. **Depois do especialista:** 4 preenchidas (15.6, 12.1, 15.2, 11.4
 em quórum), 3 parciais (15.4 só difusão, 12.4, 13.4) e **5 vazias**. Das 102 aulas, 90 têm
 material dele (29 fortes, 33 médias, 28 leves).
 
 ### Vazias (nada dele): fonte substituta
 
-| Aula | Prioridade | Fonte substituta | Caso real ou simulado | Gancho do Renato |
+| Aula | Prioridade | Fonte substituta | Caso real ou simulado | Gancho do especialista |
 |---|---|---|---|---|
 | 15.8 Rate limiter | média | RFC 6585 (429) + RFC 9110 (`Retry-After`); rascunho IETF dos cabeçalhos RateLimit; docs de limite da API do GitHub; blogs públicos do Stripe e da Cloudflare (janela deslizante); docs do Redis (contador atômico) | API do GitHub (real) + **caso próprio**: o limite da API do clone, medido | o gateway dos casos TICKET [15:01] e LB [24:00] lista limite de taxa sem explicar |
 | 12.9 Raft | baixa | Ongaro e Ousterhout (2014); raft.github.io (só como referência de estudo); DDIA cap. 9; docs do etcd | etcd no Kubernetes; cluster de 3 nós (sim) | BANCO [39:00] aponta para uma animação externa |
@@ -301,7 +301,7 @@ sendo nosso; a regra é marcá-lo como experiência nossa, não dele.
 
 ---
 
-## 2 · Decisões revisadas depois do Renato
+## 2 · Decisões revisadas depois do especialista
 
 Tipo de veredito: **adotar o dele** · **manter o nosso** (com o motivo) · **ensinar os dois**
 (com a regra que decide). A pergunta que decide quase todas: *a que carga, medida, isto
@@ -351,7 +351,7 @@ nosso. Quando vem de experiência que nos faltava, adotamos o dele.
 | 27 | 13.6 event sourcing só onde dinheiro, passado ou contenção pagam | mantém, com a escada tabela de histórico → log de transições → event store e uma seção "custo do ES" | ele apresenta ES sem "quando não usar" (ES [33:00]) | manter o nosso + ensinar os dois | aplicada por recomendação (dono avalia) |
 | 28 | 8.5: escolher pela consistência e pelo acesso | + eixo PACELC **da configuração** e a pergunta "dá para ajustar a consistência?" | lente de sistema distribuído (BANCO) | manter o nosso + adotar o eixo | aplicada por recomendação (dono avalia) |
 | 29 | 12.6 "do jeito certo" sem roteiro | arco narrativo dele (saldo velho → síncrono falha → CAP → PACELC → curtidas × banco), com os rótulos corrigidos | o arco é ótimo; os rótulos por produto não | adotar o arco dele | aplicada por recomendação (dono avalia) |
-| 30 | 11.1 "até onde vai um Postgres?" com números | a escada dele (vertical → índices → cache → consultas → réplicas → sharding) como esqueleto, números de outras fontes | ele não dá números (SHARD [04:02]) | adotar a escada | aplicada por recomendação (dono avalia) |
+| 30 | 11.1 "até onde vai um Postgres?" com números | a escada dele (vertical → índices → cache → consultas → réplicas → sharding) como esqueleto; v2.2 acrescenta "partição na mesma máquina" antes do sharding, números de outras fontes | ele não dá números (SHARD [04:02]) | adotar a escada | aplicada por recomendação (dono avalia) |
 | 31 | 15.2 relacional + cache, IDs sem posição | contador base62 (curto, enumerável, precisa de serviço de ID durável) **ao lado** de aleatório + insert condicional (impossível de adivinhar); banco justificado pelo armazenamento, não pela vazão | ele usa contador em cache + ofuscação (URL) | ensinar os dois, pela regra: link privado → aleatório | aplicada por recomendação (dono avalia) |
 | 32 | 15.7 estima armazenamento e banda | o fluxo é dele; os números são nossos, com banda e média | ele só estima o pior caso de armazenamento (YT) | manter o nosso + fluxo dele | aplicada por recomendação (dono avalia) |
 | 33 | Postgres por padrão; decidir por números | mantém; a contradição dele (banco wide-column por padrão em dois casos, desclassificado por números no terceiro) vira lição da 8.5 | DRIVE [06:32] × YT/URL | manter o nosso | aplicada por recomendação (dono avalia) |
@@ -381,7 +381,7 @@ nosso. Quando vem de experiência que nos faltava, adotamos o dele.
 
 | Antes (LINHA §3) | Depois | Por quê | Status |
 |---|---|---|---|
-| "próximas peças prováveis: servidor/API, balanceador, CDN, réplica e partição", cada uma com cor própria | só **balanceador** e **gateway** viram peça nova com cor; réplica, partição, CDN, log e worker viram **variantes** de peças existentes | quase tudo que o Renato desenha como peça nova é uma cópia ou um papel de peça que já temos; cor nova para cada um esgotaria a paleta (detalhe na §4) | aplicada por recomendação (dono avalia) |
+| "próximas peças prováveis: servidor/API, balanceador, CDN, réplica e partição", cada uma com cor própria | só **balanceador** e **gateway** viram peça nova com cor; réplica, partição, CDN, log e worker viram **variantes** de peças existentes | quase tudo que o especialista desenha como peça nova é uma cópia ou um papel de peça que já temos; cor nova para cada um esgotaria a paleta (detalhe na §4) | aplicada por recomendação (dono avalia) |
 
 ### 2.6 Decisões confirmadas sem mudança
 
@@ -495,7 +495,7 @@ quiser, gateway).
 ## 5 · Ajustes nos módulos 0–4 (o que o passo 6 vai mudar)
 
 Os roteiros v0 já existem. Esta tabela é a lista de trabalho do passo 6; o passo 6 também
-aplica as regras gerais: números do Renato refeitos antes de entrar, opinião marcada como
+aplica as regras gerais: números do especialista refeitos antes de entrar, opinião marcada como
 opinião, e "Da prática" sem nenhuma citação.
 
 | Aula | ⚑ / Da prática | Flags de precisão | Gancho ou visual novo |
@@ -503,7 +503,7 @@ opinião, e "Da prática" sem nenhuma citação.
 | 0.1 | entra a história curta da crise do software (COLAPSO [01:34–12:54]) | se SOLID for citado: princípios reunidos por Robert Martin, sigla de Michael Feathers | linha do tempo de 4 marcos escritos à mão |
 | 0.2 | entra o extrato: o saldo é reflexo das linhas (ES [07:31–08:31]) | — | cartão de extrato; prepara a aula de event sourcing |
 | 0.3 | entra "cada passo move o gargalo" (1M) | — | P1 + P2: "arquitetura atual" com o halo mudando de peça |
-| 0.4 | troca para o Renato: triângulo de ferro (PRAZO [17:01–19:00]), todo padrão tem custo (PERFEITO), precisão × velocidade (FLOAT [11:01]) | — | triângulo com o vértice que cede; hash lento de propósito como trade-off deliberado |
+| 0.4 | troca para o especialista: triângulo de ferro (PRAZO [17:01–19:00]), todo padrão tem custo (PERFEITO), precisão × velocidade (FLOAT [11:01]) | — | triângulo com o vértice que cede; hash lento de propósito como trade-off deliberado |
 | 0.5 | YAGNI inteiro + portão antes do muro + régua over × under (COLAPSO [13:54–19:00]) + carga medida (DRIVE [06:32]) | YAGNI vale para capacidade especulativa, não para adiar refatoração; sem "SINE"; sem a frase atribuída a Da Vinci | 8 conectores apagados e 1 aceso; regra "IO que não controlamos + 2 implementações hoje" |
 | 1.1 | entram o número que não cabe (FLOAT, ARIANE) e o contador de 8 bits (THERAC [26:04]) | escada de latências pela tabela padrão; Redis pela rede ≈ 0,1–0,5 ms | P6: 16 caixas com o bit de sinal; 254, 255, **0** |
 | 1.2 | entra "uma conexão por processo, não por cliente" (SSE [33:31–35:01]) | instância única dona da raiz de composição, sem estado mutável por requisição, é certa; acesso global é o problema | N requisições, 1 conexão |
