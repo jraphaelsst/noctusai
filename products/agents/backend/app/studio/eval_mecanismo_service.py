@@ -157,6 +157,9 @@ async def concluir_suite_mecanismo(
         resultado = await executar_suite(
             casos, driver, limite_usd=limite_usd, parar_no_primeiro_erro=parar_no_primeiro_erro,
             turno_timeout_s=turno_timeout_s,
+            # each case is stored as it finishes (executions + running counters): the run is observable while it executes
+            ao_terminar_caso=lambda cr, aprovados, custo: store.registrar_caso(
+                org_id, run_id, cr, casos_aprovados=aprovados, custo_usd=custo),
         )
         harness = resultado.erro_de_harness
         if harness is not None:  # nothing was judged: the run FAILED (a harness error), it is not a 0/N score for the agent

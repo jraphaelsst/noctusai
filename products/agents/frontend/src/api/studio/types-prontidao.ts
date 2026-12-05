@@ -106,7 +106,7 @@ export interface MecanismoCaso {
   execucoes: MecanismoExecucao[];
 }
 
-/** `GET /api/studio/agents/{key}/mecanismo-runs/{run_id}`; `casos` is filled once `concluida`. */
+/** `GET /api/studio/agents/{key}/mecanismo-runs/{run_id}`; `casos` fills in as cases finish (all of them once `concluida`). */
 export interface MecanismoRun {
   run_id: string;
   version_id: string;
