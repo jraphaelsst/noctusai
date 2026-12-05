@@ -26018,13 +26018,19 @@ def check_engineer_slice_scored(
     repo_root: Path | None = None,
     scores_text: str | None = None,
     since: str = _SLICE_SCORED_SINCE,
+    runner=None,
 ) -> list[dict]:
     """Landed engineer slices (branch-tree pointer agent not inline, status
     integrated/shipped, claimed on/after ``since``) with no row in
     slice-scores.ndjson. High (blocking) only for this session's own pointers;
-    peers get a warning. ``scores_text`` is an injection seam for tests."""
+    peers get a warning. A pointer whose commit is contained in (ancestor of, or
+    patch-equivalent to) a SCORED same-session pointer's work counts as scored: an
+    auto-recorded ``worktree-agent-*`` push pointer whose commits were merged into a
+    scored ``feat/*`` branch is the same work. ``scores_text`` / ``runner`` (argv ->
+    CompletedProcess, default ``git -C <root>``) are injection seams for tests."""
     import json
     import os
+    import subprocess
 
     from tools.noctus.dev import branch_pointer as bp
 
@@ -26062,7 +26068,31 @@ def check_engineer_slice_scored(
             scored.add(str(r["branch"]).removeprefix("feat/"))
     me = session if session is not None else os.environ.get("CLAUDE_CODE_SESSION_ID", "")
     issues: list[dict] = []
-    for branch, row in bp._latest_per_branch(_rows(text)).items():
+    latest = bp._latest_per_branch(_rows(text))
+    run = runner or (lambda a: subprocess.run(
+        ["git", "-C", str(root), *a], capture_output=True, text=True, timeout=60))
+
+    def _contained(row: dict) -> bool:
+        """Same-session scored pointers whose work already holds ``row``'s commit."""
+        commit = str(row.get("commit") or "")
+        if not commit:
+            return False
+        for b2, r2 in latest.items():
+            if b2 == row.get("branch") or r2.get("session") != row.get("session"):
+                continue
+            if not (b2.removeprefix("feat/") in scored or b2 in scored) or not r2.get("commit"):
+                continue
+            try:
+                p = run(["cherry", str(r2["commit"]), commit])
+            except (OSError, subprocess.SubprocessError):
+                continue
+            # `git cherry <upstream> <head>`: '-' = patch present upstream; empty =
+            # ancestor. Any '+' line (or a git error) leaves it unproven -> flagged.
+            if p.returncode == 0 and not any(ln.startswith("+") for ln in p.stdout.splitlines()):
+                return True
+        return False
+
+    for branch, row in latest.items():
         if row.get("status") not in _SLICE_LANDED_STATUSES:
             continue
         if (row.get("agent") or "") in _SLICE_INLINE_AGENTS or not row.get("agent"):
@@ -26071,6 +26101,8 @@ def check_engineer_slice_scored(
             continue
         slug = branch.removeprefix("feat/")
         if slug in scored or branch in scored:
+            continue
+        if _contained(row):
             continue
         own = bool(me) and row.get("session") == me
         issues.append({
