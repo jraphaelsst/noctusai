@@ -85,7 +85,7 @@ describe("ConversasTab", () => {
     installFetch([LIST, { method: "GET", path: `/api/studio/threads/${CONVERSA.id}/mensagens`, body: MSGS }]);
     renderWith(<ConversasTab agentKey={KEY} />, `/?tab=conversas&conversa=${CONVERSA.id}`);
     const lista = await screen.findByTestId("conversa-mensagens");
-    const rotulos = Array.from(lista.querySelectorAll("li[data-role]")).map((li) => li.querySelector("p")!.textContent);
+    const rotulos = Array.from(lista.querySelectorAll("li[data-role]")).map((li) => li.querySelector("p > span")!.textContent);
     expect(rotulos).toEqual(["Lead", "Agente · Agente X", "Humano", "Evento"]);
     expect(autorLabel({ role: "assistant", agent_nome: null })).toBe("Agente");
   });
