@@ -2,109 +2,307 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ONE · Processos de venda (protótipo)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
-:root{--bg:#f6f7f9;--sf:#fff;--sf2:#eef1f5;--tx:#172030;--mu:#4a5568;--bd:#cfd6df;--ac:#172b40;--acx:#fff;--acs:#e3e9f1;--ok:#1d6b3a;--okb:#e2f3e8;--wa:#7a4a00;--wab:#fdf0d9;--er:#b42318;--erb:#fde7e5;--in:#1f4f8a;--inb:#e4eefa;--fo:#2563eb;color-scheme:light}
-:root[data-theme=dark]{--bg:#0e141b;--sf:#16202b;--sf2:#1e2a37;--tx:#e8edf3;--mu:#a8b3c1;--bd:#34445a;--ac:#9cc0e6;--acx:#0e141b;--acs:#20334a;--ok:#7fd39b;--okb:#163222;--wa:#f2c46d;--wab:#3a2c10;--er:#ff9b8f;--erb:#3d1714;--in:#9cc3f5;--inb:#172a44;--fo:#93c5fd;color-scheme:dark}
+:root{--bg:#fafafa;--sf:#fff;--sf2:#f4f5f7;--tx:#16202c;--mu:#5d6672;--hl:#eceef1;--bd:#e1e4e8;--ib:#8c949e;--ac:#172b40;--acx:#fff;--acs:#eef2f6;--ok:#1d6b3a;--okb:#eaf5ee;--wa:#7a4a00;--wab:#fbf1de;--er:#b42318;--erb:#fdeceb;--fo:#2563eb;--sh:0 1px 2px rgba(16,24,40,.04),0 10px 28px rgba(16,24,40,.10);--r:12px;color-scheme:light}
+:root[data-theme=dark]{--bg:#0f1114;--sf:#16191d;--sf2:#1f2227;--tx:#e8eaed;--mu:#9da4ae;--hl:#24282e;--bd:#30343b;--ib:#6b727c;--ac:#9cc0e6;--acx:#0f1720;--acs:#1b2633;--ok:#7fd39b;--okb:#15261c;--wa:#f2c46d;--wab:#2e2412;--er:#ff9b8f;--erb:#321a18;--fo:#93c5fd;--sh:0 1px 2px rgba(0,0,0,.3),0 10px 28px rgba(0,0,0,.5);color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx);padding-bottom:84px}
-.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;z-index:99;background:var(--sf);padding:8px}
-:focus-visible{outline:3px solid var(--fo);outline-offset:2px}
-.top{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#172b40;color:#fff;flex-wrap:wrap}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.5;background:var(--bg);color:var(--tx);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+body.simon{padding-bottom:calc(320px + env(safe-area-inset-bottom))}
+h1,h2,h3{color:var(--tx);margin:0 0 8px}
+h1{font-size:24px;line-height:1.2;font-weight:600;letter-spacing:-.022em}
+h2{font-size:18px;line-height:1.3;font-weight:600;letter-spacing:-.012em}
+h3{font-size:16px;line-height:1.35;font-weight:600;letter-spacing:-.006em}
+p{margin:0 0 12px}
+b,strong{font-weight:600}
+ol,ul{margin:0 0 12px}
+.skip{position:absolute;left:-999px;top:8px;z-index:99;background:var(--sf);color:var(--tx);padding:10px 14px;border-radius:10px;box-shadow:var(--sh)}.skip:focus{left:8px}
+:focus-visible{outline:2px solid var(--fo);outline-offset:2px}
+[tabindex="-1"]:focus{outline:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tn,.meta,.cnt,.nb,.n,.kv dd,table,.sh,.st{font-variant-numeric:tabular-nums}
+
+/* header */
+.top{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:8px;height:60px;padding:0 12px;background:var(--sf);background:color-mix(in srgb,var(--sf) 86%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(14px);backdrop-filter:saturate(1.6) blur(14px);border-bottom:1px solid var(--hl)}
 .brand{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
-.logo{font-weight:800;letter-spacing:.08em;border:2px solid #fff;padding:2px 6px;border-radius:4px}
-.brand small{display:block;opacity:.9;font-size:12px}
-.top .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
-.viewas{display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--wab);overflow-x:auto;border-bottom:1px solid var(--bd)}
-.viewas>span{font-weight:700;white-space:nowrap}
-.viewas div{display:flex;gap:6px}
-.about{padding:0 16px;font-size:14px;background:var(--sf);border-bottom:1px solid var(--bd)}
-.about summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
-#simbar{position:sticky;top:0;z-index:30;background:#172b40;color:#fff;padding:10px 12px;border-bottom:3px solid #9cc0e6}
-#simbar .btn{background:#fff;color:#172b40;border-color:#fff}
-#simbar .btn.sec{background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
-#simbar p{margin:4px 0 8px}
-main{padding:14px;max-width:1000px;margin:0 auto;width:100%}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--sf);border-top:1px solid var(--bd);z-index:20}
-nav button{flex:1;min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:none;border:0;color:var(--mu);font:inherit;font-size:12px;position:relative;cursor:pointer}
-nav button[aria-current=page]{color:var(--ac);font-weight:700;box-shadow:inset 0 3px 0 var(--ac)}
-.nb{position:absolute;top:6px;left:calc(50% + 6px);background:#b42318;color:#fff;border-radius:10px;font-size:11px;font-weight:700;padding:0 6px;line-height:18px}
-@media(min-width:900px){body{padding-bottom:0;display:grid;grid-template-columns:210px 1fr;grid-template-areas:"h h" "v v" "a a" "s s" "n m"}.top{grid-area:h}.viewas{grid-area:v}.about{grid-area:a}#simbar{grid-area:s}nav{grid-area:n;position:sticky;top:0;align-self:start;flex-direction:column;border:0;border-right:1px solid var(--bd);min-height:80vh;padding:8px}nav button{flex:none;flex-direction:row;justify-content:flex-start;padding:0 12px;font-size:15px;min-height:48px;gap:10px;border-radius:8px}nav button[aria-current=page]{background:var(--acs);box-shadow:none}.nb{position:static;margin-left:auto}main{grid-area:m}}
-h1{font-size:22px;margin:4px 0 10px}h2{font-size:18px;margin:4px 0 8px}h3{font-size:16px;margin:0 0 6px}
-section>h2{margin-top:18px}
-.card{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
-.btn{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--bd);background:var(--sf);color:var(--tx);font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.logo{display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:9px;background:#172b40;color:#fff;font-size:13px;font-weight:700;letter-spacing:.02em;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.bt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.bt b{display:block;font-size:16px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bt small{display:block;font-size:13px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:520px){.bt{position:static;width:auto;height:auto;overflow:hidden;clip:auto;min-width:0;line-height:1.3}}
+.vas{font-size:13px;font-weight:500;color:var(--mu);white-space:nowrap}
+@media(max-width:639px){.vas{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+#vaSel{width:auto;max-width:min(190px,44vw);background-color:var(--sf2);border-color:transparent;font-weight:500}
+#vaSel:hover{border-color:var(--bd)}
+.ib{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--mu);font:inherit;font-size:16px;font-weight:500;cursor:pointer;flex:none}
+.ib:hover{background:var(--sf2);color:var(--tx)}
+.hm{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(min-width:640px){.hm{position:static;width:auto;height:auto;overflow:visible;clip:auto}.ib.wd{color:var(--tx)}}
+.i-sun{display:none}:root[data-theme=dark] .i-sun{display:block}:root[data-theme=dark] .i-moon{display:none}
+
+/* about line */
+.about{font-size:13px;color:var(--mu);padding:0 16px;max-width:1040px;margin:0 auto;width:100%}
+.about summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.about summary::-webkit-details-marker{display:none}
+.about summary u{color:var(--tx);text-decoration-color:var(--bd);text-underline-offset:3px}
+.about summary:hover u{text-decoration-color:currentColor}
+.ax{display:none}@media(min-width:480px){.ax{display:inline}}
+.about p{margin:0 0 10px;max-width:70ch;line-height:1.55}
+
+/* layout */
+main{padding:4px 16px 32px;max-width:1040px;margin:0 auto;width:100%;min-width:0;overflow-wrap:break-word}
+
+/* bottom tab bar / sidebar */
+nav{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;background:var(--sf);background:color-mix(in srgb,var(--sf) 90%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(14px);backdrop-filter:saturate(1.6) blur(14px);border-top:1px solid var(--hl);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;min-width:0;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 4px;background:none;border:0;color:var(--mu);font:inherit;font-size:13px;font-weight:500;position:relative;cursor:pointer}
+nav button .lb{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav button[aria-current=page]{color:var(--ac)}
+nav button[aria-current=page] .lb{font-weight:600}
+.nb{position:absolute;top:5px;left:calc(50% + 6px);min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--ac);color:var(--acx);font-size:13px;font-weight:600;line-height:20px;text-align:center;box-shadow:0 0 0 2px var(--sf)}
+@media(min-width:900px){
+ body,body.simon{padding-bottom:40px;display:grid;grid-template-columns:232px minmax(0,1fr);grid-template-rows:auto auto 1fr;grid-template-areas:"h h" "n a" "n m"}
+ body.simon{padding-bottom:280px}
+ .top{grid-area:h;padding:0 20px}
+ .about{grid-area:a;padding:0 32px}
+ main{grid-area:m;padding:4px 32px 40px}
+ nav{grid-area:n;position:sticky;top:60px;align-self:start;height:calc(100vh - 60px);flex-direction:column;gap:2px;padding:16px 12px;background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;border-top:0;border-right:1px solid var(--hl)}
+ nav button{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;min-height:44px;padding:0 12px;border-radius:10px;font-size:16px}
+ nav button:hover{background:var(--sf2);color:var(--tx)}
+ nav button[aria-current=page]{background:var(--acs);color:var(--ac)}
+ nav svg{width:20px;height:20px}
+ .nb{position:static;margin-left:auto;box-shadow:none}
+}
+
+/* simulation panel */
+#simbar{position:fixed;z-index:35;left:50%;transform:translateX(-50%);bottom:calc(70px + env(safe-area-inset-bottom));width:min(600px,calc(100vw - 16px));background:var(--sf);border:1px solid var(--bd);border-radius:14px;box-shadow:var(--sh);padding:12px 14px 8px}
+@media(min-width:900px){#simbar{left:calc(232px + (100vw - 232px)/2);width:min(640px,calc(100vw - 280px));bottom:20px}}
+.sh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:13px;color:var(--mu)}
+.sh b{color:var(--tx)}
+.sh .amo{margin-left:auto}
+.sp{height:3px;border-radius:2px;background:var(--hl);margin:10px 0;overflow:hidden}
+.sp i{display:block;height:100%;background:var(--ac);border-radius:2px;transition:width .25s}
+#simbar p{margin:0 0 6px;max-height:30vh;overflow:auto}
+.sa{display:flex;align-items:center;gap:4px}
+.sa #simNext{margin-left:auto}
+
+/* buttons */
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--bd);background:var(--sf);color:var(--tx);font:inherit;font-size:16px;font-weight:500;line-height:1.25;text-align:center;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;transition:background-color .15s,border-color .15s}
+.btn:hover{background:var(--sf2)}
 .btn.pri{background:var(--ac);color:var(--acx);border-color:var(--ac)}
-.btn.dan{color:var(--er);border-color:var(--er)}
+.btn.pri:hover{background:var(--ac);opacity:.9}
+.btn.dan{color:var(--er)}
 .btn.ghost{border-color:transparent;background:transparent}
-.btn[disabled]{opacity:.55;cursor:not-allowed}
-.btn.sm{font-size:14px;padding:0 12px}
+.btn.ghost:hover{background:var(--sf2)}
+.btn.sm{font-size:13px;font-weight:600;padding:6px 12px}
+.btn[disabled],.btn[disabled]:hover{opacity:.45;cursor:not-allowed;background:var(--sf)}
+.btn.pri[disabled]{background:var(--ac)}
+.btn.ghost[disabled]{background:transparent}
+.back{margin:0 0 4px -10px;color:var(--mu);padding-left:6px}
+.back:hover{color:var(--tx)}
 .flex{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.between{justify-content:space-between}
-.chip{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--bd);background:var(--sf);color:var(--tx);font:inherit;font-size:14px;white-space:nowrap;cursor:pointer}
-.chip[aria-pressed=true]{background:var(--ac);color:var(--acx);border-color:var(--ac);font-weight:700}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px}
-.badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--sf2);color:var(--tx)}
-.b-er{background:var(--erb);color:var(--er)}.b-wa{background:var(--wab);color:var(--wa)}.b-ok{background:var(--okb);color:var(--ok)}.b-in{background:var(--inb);color:var(--in)}
-.amo{font-size:11px;font-weight:800;letter-spacing:.06em;background:var(--wab);color:var(--wa);padding:2px 6px;border-radius:4px;vertical-align:middle}
-.list{display:flex;flex-direction:column;gap:8px}
-.row{display:block;width:100%;text-align:left;background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;color:var(--tx);font:inherit;cursor:pointer;min-height:44px}
-.row.unr{border-left:5px solid var(--ac)}.row.unr .t{font-weight:800}.row .t{font-weight:600}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--ac);display:inline-block;margin-right:4px}
-.cnt{background:var(--ac);color:var(--acx);border-radius:10px;padding:0 8px;font-size:12px;font-weight:700}
-.meta{color:var(--mu);font-size:14px;margin:2px 0}
-.late{color:var(--er);font-weight:700}
-.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px}
-@media(min-width:600px){.kpis{grid-template-columns:repeat(5,1fr)}}
-.kpi{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:10px;text-align:left;font:inherit;color:var(--tx);cursor:pointer;min-height:64px}
-.kpi b{font-size:24px;display:block}.kpi[aria-pressed=true]{border:2px solid var(--ac);background:var(--acs)}
-.tcs{display:inline-flex;gap:4px;flex-wrap:wrap;margin:4px 0}
-.tc{font-size:11px;font-weight:700;padding:1px 7px;border-radius:6px;border:1px solid var(--bd);color:var(--mu)}
-.tc.a{background:var(--inb);color:var(--in);border-color:var(--in)}.tc.d{background:var(--okb);color:var(--ok);border-color:var(--ok)}
-.tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--bd);margin-bottom:12px}
-.tabs button{min-height:44px;padding:0 12px;background:none;border:0;border-bottom:3px solid transparent;color:var(--mu);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
+.nw{flex-wrap:nowrap}
+.acts{margin-top:16px}
+.mt{margin-top:16px}
+.m0{margin:0}
+
+/* pills (filters) */
+.pills{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:12px -16px 4px;padding:0 16px}
+.pills::-webkit-scrollbar{display:none}
+.pill{position:relative;z-index:0;flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:0;background:none;color:var(--mu);font:inherit;font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer}
+.pill::before{content:"";position:absolute;inset:5px 0;z-index:-1;border-radius:999px;background:var(--sf);border:1px solid var(--bd);transition:background-color .15s}
+.pill:hover::before{background:var(--sf2)}
+.pill .n{color:var(--tx);font-weight:600}
+.pill[aria-pressed=true]{color:var(--acx)}
+.pill[aria-pressed=true]::before{background:var(--ac);border-color:var(--ac)}
+.pill[aria-pressed=true] .n{color:inherit}
+.pill:focus-visible{outline:none}
+.pill:focus-visible::before{outline:2px solid var(--fo);outline-offset:2px}
+
+/* page heads */
+.hd{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:12px 0 4px}
+.hd h1{margin:0}
+.lead{max-width:64ch}
+
+/* search row */
+.tools{display:flex;gap:8px;align-items:center;margin-top:8px}
+.srch{position:relative;flex:1;min-width:0}
+.srch svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mu);pointer-events:none}
+.srch input{padding-left:38px}
+.tools select{width:auto;max-width:46%;flex:none}
+.hint{margin:10px 0 16px}
+
+/* list rows */
+.list{background:var(--sf);border:1px solid var(--hl);border-radius:var(--r);overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:14px 16px;text-align:left;background:none;border:0;border-top:1px solid var(--hl);color:var(--tx);font:inherit;cursor:pointer;transition:background-color .15s}
+.row:first-child{border-top:0}
+.row:hover{background:var(--sf2)}
+.row:focus-visible{outline-offset:-2px}
+.rb{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.row .t{display:flex;align-items:center;gap:8px;font-weight:500;letter-spacing:-.006em}
+.row.unr .t{font-weight:700}
+.row .meta{display:block;margin:0}
+.re{display:flex;align-items:center;gap:8px;flex:none;color:var(--mu)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ac);flex:none;display:inline-block}
+.cnt{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:var(--ac);color:var(--acx);font-size:13px;font-weight:600}
+.empty{padding:32px 16px;text-align:center;color:var(--mu);font-size:13px}
+.stack{display:flex;flex-direction:column;gap:12px}
+
+/* progress indicator (5 fronts) */
+.prg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:13px;color:var(--mu)}
+.sg{display:inline-flex;gap:3px}
+.sg i{display:block;width:16px;height:4px;border-radius:2px;background:var(--bd)}
+.sg i.a{background:linear-gradient(90deg,var(--ac) 50%,var(--bd) 50%)}
+.sg i.d{background:var(--ac)}
+
+/* badges + status */
+.badge{display:inline-flex;align-items:center;font-size:13px;font-weight:500;line-height:1.3;padding:2px 9px;border-radius:999px;background:var(--sf2);color:var(--mu);white-space:nowrap;vertical-align:middle}
+.b-er{background:var(--erb);color:var(--er)}.b-wa{background:var(--wab);color:var(--wa)}.b-ok{background:var(--okb);color:var(--ok)}.b-in{background:var(--acs);color:var(--ac)}
+.amo{display:inline-block;font-size:13px;font-weight:600;line-height:1.4;padding:1px 8px;border-radius:999px;background:var(--wab);color:var(--wa);vertical-align:middle;white-space:nowrap}
+.st{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--mu);margin:0}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ib);flex:none}
+.st.ok::before{background:var(--ok)}.st.on::before{background:var(--ac)}.st.er::before{background:var(--er)}.st.wa::before{background:var(--wa)}
+.st.lg{font-size:16px;color:var(--tx)}
+p.st{display:flex;margin-top:4px}
+
+/* surfaces */
+.card{background:var(--sf);border:1px solid var(--hl);border-radius:var(--r);padding:20px;margin:0 0 16px;min-width:0}
+@media(max-width:599px){.card{padding:16px}}
+.card>:last-child{margin-bottom:0}
+.th{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.th>div{min-width:0}
+.th h2,.th h3{margin:0}
+.th .tg{margin:-8px -10px 0 0;color:var(--mu);flex:none}
+.meta{color:var(--mu);font-size:13px;line-height:1.5}
+.meta b{color:var(--tx)}
+.late{color:var(--er);font-weight:600}
+.big{font-size:18px;line-height:1.35;margin:0 0 8px;letter-spacing:-.01em}
+.note{background:var(--sf2);border-radius:10px;padding:12px 14px;margin:12px 0;font-size:13px;line-height:1.55}
+.note ul{padding-left:18px;margin:6px 0}.note p{margin:0 0 6px}
+.lock{font-size:13px;color:var(--wa);background:var(--wab);padding:8px 12px;border-radius:8px;margin:12px 0 0}
+.disc{font-size:13px;font-weight:500;color:var(--wa);background:var(--wab);padding:8px 12px;border-radius:8px;margin:8px 0 12px}
+.fz{border-top:1px solid var(--hl);margin-top:16px;padding-top:16px}
+.fz h3{margin-bottom:12px}
+.dz{margin:32px 0 0;padding-top:20px;border-top:1px solid var(--hl)}
+.row2{display:flex;gap:8px;flex-wrap:wrap}.row2 input{flex:1 1 200px;width:auto}
+.fh{display:flex;flex-direction:column;gap:8px;margin:4px 0 16px}
+.fht{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.fht h1{margin:0}
+.fh .meta{margin:0}
+.fst{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+
+/* key/value */
+.kv{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr);gap:8px 16px;margin:14px 0 0}
+.kv dt{color:var(--mu);font-size:13px;padding-top:2px}
+.kv dd{margin:0;min-width:0}
+
+/* tabs */
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--hl);margin:0 -16px 20px;padding:0 16px}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;min-height:44px;padding:0 10px;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;color:var(--mu);font:inherit;font-size:16px;font-weight:500;white-space:nowrap;cursor:pointer}
+.tabs button:hover{color:var(--tx)}
 .tabs button[aria-current=true]{color:var(--ac);border-bottom-color:var(--ac)}
+.tabs button:focus-visible{outline-offset:-2px}
+.tabs .tc{font-size:13px;color:var(--mu);font-weight:400}
+.tabs.sub{border-bottom:0;gap:6px;margin-bottom:16px}
+.tabs.sub button{font-size:13px;border:0;margin:0;border-radius:999px;padding:0 14px;position:relative;z-index:0}
+.tabs.sub button::before{content:"";position:absolute;inset:6px 0;z-index:-1;border-radius:999px}
+.tabs.sub button[aria-current=true]{color:var(--tx)}
+.tabs.sub button[aria-current=true]::before{background:var(--sf);border:1px solid var(--bd);box-shadow:0 1px 2px rgba(16,24,40,.05)}
+@media(min-width:900px){.tabs,.pills{margin-left:0;margin-right:0;padding-left:0;padding-right:0}}
+
+/* tracks */
 .trks{display:grid;gap:12px}
 @media(min-width:720px){.trks{grid-template-columns:1fr 1fr}.trk.op{grid-column:1/-1}}
-.trk{margin:0}.trk.dn{border-color:var(--ok)}
-.fld{display:flex;flex-direction:column;gap:4px;margin:0 0 12px;border:0;padding:0}
-label,legend{font-weight:600;font-size:14px}
-input,select,textarea{font:inherit;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid var(--mu);background:var(--sf);color:var(--tx);width:100%}
-input[type=checkbox]{width:22px;height:22px;min-height:0;flex:none}
-.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:400}
-.grid2{display:grid;gap:0 12px}.wide{grid-column:1/-1}
+.trk{margin:0;padding:16px 18px}
+
+/* forms */
+.fld{display:flex;flex-direction:column;gap:6px;margin:0 0 14px;border:0;padding:0;min-width:0}
+label,legend{font-size:13px;font-weight:500;color:var(--mu)}
+legend{padding:0;margin-bottom:6px}
+input,select,textarea{font:inherit;font-size:16px;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid var(--ib);background:var(--sf);color:var(--tx);width:100%;min-width:0;transition:border-color .15s}
+input:hover,select:hover,textarea:hover{border-color:var(--mu)}
+input:focus-visible,select:focus-visible,textarea:focus-visible{border-color:var(--ac)}
+textarea{min-height:88px;resize:vertical;line-height:1.5}
+select{-webkit-appearance:none;appearance:none;padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238c949e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:14px}
+input[type=search]{-webkit-appearance:none;appearance:none}
+input[type=checkbox]{width:20px;height:20px;min-height:0;flex:none;margin:0;accent-color:var(--ac)}
+input[type=file]{font-size:13px;padding:8px}
+.ck{display:flex;align-items:center;gap:12px;min-height:44px;font-size:16px;font-weight:400;color:var(--tx);cursor:pointer}
+.ck .meta{margin-left:-6px}
+.grid2{display:grid;gap:0 16px}.wide{grid-column:1/-1}
 @media(min-width:600px){.grid2{grid-template-columns:1fr 1fr}}
-.note{background:var(--inb);border-radius:10px;padding:10px 12px;font-size:14px;margin:8px 0}
-.lock{color:var(--wa);background:var(--wab);padding:6px 10px;border-radius:8px;font-size:14px;margin:6px 0}
-.disc{font-size:13px;font-weight:700;color:var(--wa);background:var(--wab);padding:6px 10px;border-radius:8px}
-.tl{list-style:none;padding:0;margin:0 0 0 8px;border-left:3px solid var(--bd)}
-.tl li{position:relative;padding:0 0 14px 16px}
-.tl li::before{content:"";position:absolute;left:-9px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--sf);border:3px solid var(--ac)}
-.big{font-size:18px;margin:4px 0}
-ul.plain{list-style:none;padding:0;margin:0}ul.plain>li{padding:8px 0;border-bottom:1px solid var(--bd)}
-table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--bd)}
-.cls{padding-left:20px}.cls li{margin-bottom:6px}
-.prog{height:10px;background:var(--sf2);border-radius:5px;overflow:hidden;margin-top:8px}.prog i{display:block;height:100%;background:var(--ac);width:0;transition:width .2s}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.err{color:var(--er);font-weight:600;min-height:1em}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:#172b40;color:#fff;padding:12px 16px;border-radius:10px;max-width:94vw;width:max-content;box-shadow:0 6px 20px rgba(0,0,0,.3);opacity:0;transition:opacity .2s;pointer-events:none;z-index:60;white-space:pre-line;font-size:14px}
-#toast.on{opacity:1}
-@media(min-width:900px){#toast{bottom:24px}}
-dialog{border:1px solid var(--bd);border-radius:12px;background:var(--sf);color:var(--tx);max-width:440px;width:92vw;padding:18px}
-dialog::backdrop{background:rgba(0,0,0,.55)}
-details.ver{border-top:1px solid var(--bd);padding:6px 0}details.ver summary{min-height:44px;cursor:pointer;padding-top:10px}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.fp{max-width:220px}
+.wauto{width:auto}
+.code{font-size:18px;letter-spacing:.3em;font-variant-numeric:tabular-nums}
+.cmf{margin-top:12px}
+fieldset.card{min-width:0}
+fieldset.card>legend{float:left;width:100%;margin:0 0 8px;font-size:16px;color:var(--tx)}
+fieldset.card>legend+*{clear:both}
+fieldset.card>legend b{font-weight:600}
+
+/* lists, tables, timeline */
+ul.plain{list-style:none;padding:0;margin:0}
+ul.plain>li{padding:12px 0;border-top:1px solid var(--hl)}
+ul.plain>li:first-child{border-top:0;padding-top:4px}
+ul.plain .meta{margin-bottom:2px}
+.dl{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.dn{flex:1 1 180px;min-width:0}.dn .meta{display:block}
+.lt{font-weight:500;margin-bottom:2px}
+.gh{margin:20px 0 4px;font-size:13px;color:var(--mu);font-weight:500;letter-spacing:0}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:10px 8px 10px 0;border-bottom:1px solid var(--hl);vertical-align:middle}
+th{font-size:13px;font-weight:500;color:var(--mu)}
+tr:last-child td{border-bottom:0}
+.cls{padding-left:20px;margin:12px 0 4px}.cls li{margin-bottom:8px;line-height:1.55}
+.prog{height:4px;background:var(--sf2);border-radius:2px;overflow:hidden;margin-top:12px}.prog i{display:block;height:100%;background:var(--ac);width:0;transition:width .2s}
+.runb{margin:0 0 4px}
+.tl{list-style:none;margin:8px 0 0;padding:0 0 0 20px;position:relative}
+.tl::before{content:"";position:absolute;left:4px;top:8px;bottom:12px;width:1px;background:var(--bd)}
+.tl li{position:relative;padding:0 0 16px}
+.tl li:last-child{padding-bottom:0}
+.tl li::before{content:"";position:absolute;left:-20px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--sf);border:2px solid var(--ac)}
+.tri h3{display:flex;align-items:center;gap:8px;font-weight:500}
+.tri.unr h3{font-weight:700}
+.sum{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer;font-weight:600}
+.sum::-webkit-details-marker{display:none}
+.sum::after{content:"";width:7px;height:7px;border-right:1.5px solid var(--mu);border-bottom:1.5px solid var(--mu);transform:rotate(45deg);flex:none;margin:0 4px 4px 0;transition:transform .15s}
+details[open]>.sum::after{transform:rotate(225deg);margin:4px 4px 0 0}
+details.card>.sum{margin:-10px 0}
+details.card[open]>.sum{margin-bottom:4px}
+details.ver{border-top:1px solid var(--hl)}
+details.ver>.sum{font-weight:400;font-size:13px;color:var(--mu);padding:10px 0}
+details.ver>.sum b{color:var(--tx);font-size:16px}
+.err{color:var(--er);font-size:13px;font-weight:500;min-height:1.3em;margin:0 0 8px}
+
+/* toast */
+#toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translate(-50%,8px);z-index:60;width:max-content;max-width:min(420px,calc(100vw - 24px));background:var(--tx);color:var(--bg);padding:10px 14px;border-radius:12px;box-shadow:var(--sh);font-size:13px;font-weight:500;line-height:1.5;white-space:pre-line;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+body.simon #toast{bottom:auto;top:72px}
+@media(min-width:900px){#toast{left:calc(232px + (100vw - 232px)/2);bottom:24px}}
+
+/* dialog */
+dialog{border:0;border-radius:16px;background:var(--sf);color:var(--tx);max-width:420px;width:calc(100vw - 32px);padding:24px;box-shadow:var(--sh)}
+dialog::backdrop{background:rgba(10,15,22,.5)}
+dialog h2{margin-bottom:6px}
+.dla{display:flex;gap:8px;margin-top:4px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Pular para o conteúdo</a>
 <header class="top">
-  <div class="brand"><span class="logo" aria-hidden="true">ONE</span><span><b>ONE Consultoria Imobiliária</b><small>Processos de venda · protótipo</small></span></div>
-  <button class="btn sm" data-a="simgo">Simular processo</button>
-  <button class="btn sm" id="themeBtn" data-a="theme" aria-pressed="false">Tema escuro</button>
+  <div class="brand"><span class="logo" aria-hidden="true">ONE</span><span class="bt"><b>Processos de venda</b><small>ONE Consultoria Imobiliária · protótipo</small></span></div>
+  <label class="vas" for="vaSel">Ver como</label><select id="vaSel" data-ch="as"></select>
+  <button class="ib wd" data-a="simgo"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10-6.5z"/></svg><span class="hm">Simular processo</span></button>
+  <button class="ib" id="themeBtn" data-a="theme" aria-pressed="false" aria-label="Tema escuro"><svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
 </header>
-<div class="viewas" role="group" aria-labelledby="vaL"><span id="vaL">Ver como:</span><div id="vaBtns"></div></div>
-<details class="about"><summary><span class="amo">AMOSTRA</span>&nbsp; Sobre este protótipo</summary>
+<details class="about"><summary><span class="amo">AMOSTRA</span><span class="ax">Dados fictícios, nada é salvo ·</span><u>Sobre este protótipo</u></summary>
 <p>Protótipo para o Gilson clicar e comentar. <b>Todos os dados são fictícios</b> (casas, compradores e valores de amostra). <b>Nada é salvo</b>: ao recarregar a página tudo volta ao início. Nenhum WhatsApp ou e-mail é enviado de verdade; os avisos aparecem como mensagens na tela.</p>
 <p>Use <b>Ver como</b> para enxergar o que cada pessoa vê, e <b>Simular processo</b> para acompanhar uma venda inteira, passo a passo. <b>Comente no artefato</b>: o que mudar, o que falta, o que sobra.</p></details>
 <div id="simbar" role="region" aria-label="Simulação guiada" hidden></div>
@@ -112,12 +310,12 @@ details.ver{border-top:1px solid var(--bd);padding:6px 0}details.ver summary{min
 <main id="main" tabindex="-1"></main>
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="dlg" aria-labelledby="dlgT"><form method="dialog" id="dlgF">
-<h2 id="dlgT">Confirmar com código</h2><p id="dlgD"></p>
+<h2 id="dlgT">Confirmar com código</h2><p id="dlgD" class="meta"></p>
 <div class="fld" id="dlgMW"><label for="dlgMo">Motivo</label><input id="dlgMo" autocomplete="off"></div>
-<div class="fld"><label for="dlgC">Código de 6 dígitos do app autenticador (MFA)</label><input id="dlgC" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div>
+<div class="fld"><label for="dlgC">Código de 6 dígitos do app autenticador (MFA)</label><input id="dlgC" class="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div>
 <p class="meta"><span class="amo">AMOSTRA</span> qualquer código de 6 dígitos funciona, por exemplo 123456.</p>
 <p id="dlgE" class="err" role="alert"></p><p id="dlgN" class="note" hidden></p>
-<div class="flex"><button class="btn pri" value="ok">Confirmar</button><button class="btn" value="cancel" formnovalidate>Cancelar</button></div>
+<div class="dla"><button class="btn pri" value="ok">Confirmar</button><button class="btn ghost" value="cancel" formnovalidate>Cancelar</button></div>
 </form></dialog>
 <script>
 "use strict";
@@ -142,7 +340,7 @@ const ROLE={dono:'Dono',admin:'Admin',corretor:'Corretor'};
 const INT=['gilson','josi','tami','marina','cindy'];
 const un=u=>USERS[u]?USERS[u].n:'não informado';
 const isB=(u=S.me)=>USERS[u].r==='corretor';
-const isDono=()=>S.me==='gilson';
+const isDono=()=>S.me==='gilson';const isAprov=()=>S.me==='gilson'||S.me==='marina';
 
 /* ---------- proposta + trilhas paralelas (§4 + correção) ---------- */
 const CHK=['Comprador: RG/CNH','Comprador: estado civil','Comprador: comprovante de residência','Comprador: FGTS (se houver)','Vendedor: RG/CNH','Vendedor: estado civil','Vendedor: comprovante de residência','Matrícula atualizada','IPTU','Certidões do vendedor','Certidões do cônjuge','Certidões de empresas','Certidões de antigos proprietários (< 5 anos)'];
@@ -152,7 +350,7 @@ subs:['recebida','em avaliação (Gilson)','devolvida ao corretor','em negociaç
 f:[['valor','Valor proposto','money'],['forma','Forma de pagamento','sel',['à vista','financiado','FGTS','permuta','parcelado']],['sinal','Sinal proposto','money'],['valid','Validade','date'],['rodada','Rodada nº','num'],['quem','Quem propôs por último','sel',['comprador','vendedor']],['cond','Condições','text'],['modal','Modalidade (definida no aceite)','sel',MOD],['motivo','Motivo de recusa ou devolução','text']]};
 const TR={
 docs:{n:'Documentos e certidões',sh:'Docs',lay:'Documentos e certidões',exp:'Juntamos os documentos de quem compra e de quem vende e as certidões que mostram que o imóvel pode ser vendido com segurança.',subs:['solicitados','recebidos parcialmente','completos','certidões emitidas','certidão positiva em análise','aprovado pelo jurídico'],done:'aprovado pelo jurídico',f:[['chk','Checklist por parte','chk',CHK],['pend','Pendências','text']]},
-ccv:{n:'Contrato (CCV)',sh:'CCV',lay:'Contrato de compra e venda',exp:'O jurídico escreve o contrato, o Gilson aprova e as partes revisam até todos assinarem.',subs:['em redação','aguardando aprovação do Gilson','devolvido pelo Gilson','aprovado (versão vigente)','enviado às partes','em revisão pelas partes','aguardando assinatura (D4Sign)','assinado'],done:'assinado',f:[['assin','Modalidade de assinatura','sel',['D4Sign (digital)','presencial']],['d4','Situação na D4Sign','sel',['não enviado','aguardando assinaturas','assinado por uma parte','concluído']]]},
+ccv:{n:'Contrato (CCV)',sh:'CCV',lay:'Contrato de compra e venda',exp:'O jurídico escreve o contrato, o Gilson ou a Marina aprovam e as partes revisam até todos assinarem.',subs:['em redação','aguardando aprovação','devolvido para ajuste','aprovado (versão vigente)','enviado às partes','em revisão pelas partes','aguardando assinatura (D4Sign)','assinado'],done:'assinado',f:[['assin','Modalidade de assinatura','sel',['D4Sign (digital)','presencial']],['d4','Situação na D4Sign','sel',['não enviado','aguardando assinaturas','assinado por uma parte','concluído']]]},
 sinal:{n:'Sinal',sh:'Sinal',lay:'Pagamento do sinal',exp:'O comprador paga o sinal combinado no contrato.',subs:['aguardando pagamento','pago'],done:'pago',f:[['valor','Valor do sinal','money'],['prev','Data prevista','date'],['pago','Data paga','date'],['comp','Comprovante (anexe em Documentos)','text']]},
 fin:{n:'Financiamento',sh:'Financ.',lay:'Financiamento no banco',exp:'O banco analisa o crédito, avalia o imóvel e prepara o contrato do banco. Pode começar antes de o contrato de compra e venda ser assinado.',subs:['documentação do comprador','simulação','análise de crédito: em análise','análise de crédito: aprovado','análise de crédito: reprovado','avaliação do imóvel: vistoria agendada','avaliação do imóvel: laudo emitido','análise jurídica / conformidade','contrato do banco: em confecção','contrato do banco: enviado ao banco','contrato do banco: em análise','contrato do banco: aprovado','contrato do banco: reprovado','assinatura do contrato do banco agendada','assinado'],done:'assinado',f:[['banco','Banco','sel',['Caixa','Itaú','Santander','Bradesco','Banco do Brasil','outro']],['contato','Contato no banco','text'],['vfin','Valor financiado','money'],['fgts','Usa FGTS?','sel',['sim','não']],['prev','Previsão','date'],['pend','Pendências / exigências do banco','text'],['falta','Documento faltante','text']]},
 esc:{n:'Escritura',sh:'Escrit.',lay:'Escritura no cartório',exp:'Na compra à vista, a venda é formalizada por escritura no cartório de notas.',subs:['documentos da escritura','minuta com o escrevente','data agendada','escritura assinada'],done:'escritura assinada',f:[['cart','Cartório','text'],['escr','Escrevente','text'],['dh','Data e hora','dt'],['partes','Partes confirmadas?','sel',['sim','parcial','não']],['pend','Pendências','text']]},
@@ -168,12 +366,14 @@ const allDone=c=>c.acc&&tks(c).every(k=>isDone(c,k));
 function subTxt(c,k){const T=getT(c,k);if(!T||!T.sub)return 'não iniciada';return k==='ccv'&&T.sub==='em revisão pelas partes'&&c.mn?`${T.sub} (rodada ${c.mn.rod})`:T.sub}
 function epKey(c){if(c.enc||c.canc)return 'enc';if(!c.acc)return 'p';return tks(c).find(k=>!isDone(c,k))||'enc'}
 function ep(c){if(c.enc)return 'Encerrado';if(c.canc)return 'Cancelado';const k=epKey(c);if(k==='enc')return 'Tudo concluído, falta encerrar';return `${TD(k).n} · ${subTxt(c,k)}`}
-function chips(c){if(!c.acc)return '';return `<span class="tcs">${tks(c).map(k=>{const d=isDone(c,k),a=c.t[k].sub;return `<span class="tc ${d?'d':a?'a':''}">${TR[k].sh}<span class="sr"> ${d?'concluída':a?'em andamento':'não iniciada'};</span></span>`}).join('')}</span>`}
+/* indicador compacto das 5 frentes: barra cheia = concluída, meia barra = em andamento, vazia = não iniciada */
+function chips(c){if(!c.acc)return '';const ks=tks(c),st=k=>isDone(c,k)?'d':c.t[k].sub?'a':'',nd=ks.filter(k=>st(k)==='d').length,na=ks.filter(k=>st(k)==='a').length;
+ return `<span class="prg"><span class="sg" aria-hidden="true">${ks.map(k=>`<i class="${st(k)}" title="${TR[k].n}"></i>`).join('')}</span><span aria-hidden="true">${nd} de ${ks.length} frentes${na?` · ${na} em andamento`:''}</span><span class="sr">Frentes: ${ks.map(k=>`${TR[k].n} ${st(k)==='d'?'concluída':st(k)==='a'?'em andamento':'não iniciada'}`).join('; ')}.</span></span>`}
 function allNx(c){if(c.enc||c.canc)return [];const ks=c.acc?tks(c):['p'];return ks.map(k=>{const T=getT(c,k);return T.nx&&!(k!=='p'&&isDone(c,k))?Object.assign({k},T.nx):null}).filter(Boolean).sort((a,b)=>(a.p||'9')<(b.p||'9')?-1:1)}
 const late=c=>allNx(c).some(n=>n.p&&n.p<HOJE);
 const soon=c=>allNx(c).some(n=>n.p&&n.p>=HOJE&&n.p<=addD(HOJE,2));
 const mine=(c,u)=>allNx(c).some(n=>n.r===u);
-function isDec(c,u){if(u!=='gilson'||c.enc||c.canc)return false;if(!c.acc)return !!(c.p.nx&&c.p.nx.r==='gilson'&&['recebida','em avaliação (Gilson)','contraproposta'].includes(c.p.sub));return c.t.ccv.sub==='aguardando aprovação do Gilson'}
+function isDec(c,u){if(!['gilson','marina'].includes(u)||c.enc||c.canc)return false;if(!c.acc)return u==='gilson'&& !!(c.p.nx&&c.p.nx.r==='gilson'&&['recebida','em avaliação (Gilson)','contraproposta'].includes(c.p.sub));return c.t.ccv.sub==='aguardando aprovação'}
 function prz(p){if(!p)return 'sem prazo';if(p<HOJE)return `<span class="late">atrasado desde ${fDs(p)}</span>`;if(p===HOJE)return '<b>vence hoje</b>';return 'até '+fDs(p)}
 const vis=(c,u)=>!isB(u)||c.part.includes(u);
 const visCases=()=>CS.filter(c=>vis(c,S.me));
@@ -193,11 +393,11 @@ function accept(c,mod,by){c.mod=mod;c.acc=true;c.p.f.modal=mod;c.p.nx=null;c.t={
 const CL=[[1,'Partes e objeto','As partes do quadro-resumo compram e vendem o imóvel descrito na matrícula indicada.'],[2,'Preço','O preço total é o do quadro-resumo, pago na forma da cláusula 3.'],[3,'Forma de pagamento','Sinal na assinatura; saldo por financiamento bancário ou à vista na escritura.'],[4,'Entrega das chaves','As chaves são entregues em até 30 dias após o registro.'],[5,'Documentos e certidões','O vendedor entrega as certidões negativas listadas no anexo.'],[6,'Condição de financiamento','Se o crédito for negado em 60 dias, o contrato se desfaz sem multa.'],[7,'Multa por desistência','Quem desistir paga multa de 20% do preço à outra parte.'],[8,'Despesas','ITBI, registro e escritura ficam a cargo do comprador.'],[9,'Natureza das arras','O sinal é confirmatório: não dá direito de desistir.']];
 const CLn=n=>CL[n-1][1];
 const clTx=(m,n,w)=>(w&&m.w.txt[n])||m.txt[n]||CL[n-1][2];
-function mnSend(c,by){const m=c.mn;m.w.est='aguardando';m.log.push({at:clk(),by,t:`${vn(m.w.n)} enviada para aprovação`});if(c.t.ccv)c.t.ccv.sub='aguardando aprovação do Gilson';addEv(c,{by,k:'Minuta enviada para aprovação',trk:'ccv',t:vn(m.w.n),b:'em redação',a:'aguardando aprovação do Gilson',pub:`O contrato (${vn(m.w.n)}) está com o Gilson para aprovação.`});if(c.t.ccv)c.t.ccv.nx={r:'gilson',t:`Revisar e aprovar a minuta ${vn(m.w.n)}`,p:addD(HOJE,1)}}
+function mnSend(c,by){const m=c.mn;m.w.est='aguardando';m.log.push({at:clk(),by,t:`${vn(m.w.n)} enviada para aprovação`});if(c.t.ccv)c.t.ccv.sub='aguardando aprovação';addEv(c,{by,k:'Minuta enviada para aprovação',trk:'ccv',t:vn(m.w.n),b:'em redação',a:'aguardando aprovação',pub:`O contrato (${vn(m.w.n)}) está em aprovação (Gilson ou Marina).`});if(c.t.ccv)c.t.ccv.nx={r:'gilson',t:`Revisar e aprovar a minuta ${vn(m.w.n)}`,p:addD(HOJE,1)}}
 function mnOk(c,by){const m=c.mn,w=m.w,at=clk();m.ver.forEach(v=>{if(v.st==='vigente')v.st='substituída'});m.ver.push({n:w.n,by:w.by||'marina',at:w.at||at,ap:by,apAt:at,st:'vigente'});m.vig=w.n;Object.assign(m.txt,w.txt);m.log.push({at,by,t:`${vn(w.n)} aprovada com MFA: virou a versão vigente`});
  if(c.t.ccv){c.t.ccv.sub='aprovado (versão vigente)';c.t.ccv.nx={r:'marina',t:`Enviar a ${vn(w.n)} às partes`,p:addD(HOJE,1)}}
- addEv(c,{by,at,k:'Minuta aprovada (MFA)',trk:'ccv',t:vn(w.n),b:'aguardando aprovação',a:'vigente',pub:`Contrato aprovado pelo Gilson: a ${vn(w.n)} é a versão vigente.`});m.w={n:w.n+1,est:'em_redacao',txt:{},by:null,at:null}}
-function mnDev(c,by,cl,ped){const m=c.mn;m.w.est='devolvida';m.log.push({at:clk(),by,t:`${vn(m.w.n)} devolvida: ${ped}`});addAp(c,by,cl,'interno (Gilson)',ped);if(c.t.ccv){c.t.ccv.sub='devolvido pelo Gilson';c.t.ccv.nx={r:'marina',t:'Ajustar a minuta conforme os apontamentos do Gilson',p:addD(HOJE,1)}}addEv(c,{by,k:'Minuta devolvida',trk:'ccv',t:vn(m.w.n),pub:'O Gilson devolveu o contrato ao jurídico para ajustes.'})}
+ addEv(c,{by,at,k:'Minuta aprovada (MFA)',trk:'ccv',t:vn(w.n),b:'aguardando aprovação',a:'vigente',pub:`Contrato aprovado por ${un(by)}: a ${vn(w.n)} é a versão vigente.`});m.w={n:w.n+1,est:'em_redacao',txt:{},by:null,at:null}}
+function mnDev(c,by,cl,ped){const m=c.mn;m.w.est='devolvida';m.log.push({at:clk(),by,t:`${vn(m.w.n)} devolvida: ${ped}`});addAp(c,by,cl,'interno (Gilson)',ped);if(c.t.ccv){c.t.ccv.sub='devolvido para ajuste';c.t.ccv.nx={r:'marina',t:'Ajustar a minuta conforme os apontamentos do Gilson',p:addD(HOJE,1)}}addEv(c,{by,k:'Minuta devolvida',trk:'ccv',t:vn(m.w.n),pub:'O Gilson devolveu o contrato ao jurídico para ajustes.'})}
 function mnParts(c,by){const m=c.mn;m.rod++;m.log.push({at:clk(),by,t:`${vn(m.vig)} enviada às partes (rodada ${m.rod})`});c.t.ccv.sub='em revisão pelas partes';c.t.ccv.nx={r:'marina',t:`Recolher os pedidos das partes (rodada ${m.rod})`,p:addD(HOJE,3)};addEv(c,{by,k:'Minuta enviada às partes',trk:'ccv',t:`${vn(m.vig)} · rodada ${m.rod}`,b:'aprovado',a:'em revisão pelas partes',pub:`Contrato enviado ao comprador e ao vendedor para revisão (rodada ${m.rod}).`})}
 let APN=100;
 function addAp(c,by,cl,quem,ped){const m=c.mn,prev=m.ap.filter(a=>a.cl===cl).pop(),a={id:'a'+(++APN),cl,quem,ped,dec:null,just:'',decide:'gilson',v:m.vig||m.w.n,rein:prev?prev.id:null};m.ap.push(a);addEv(c,{by,k:'Apontamento registrado',trk:'ccv',t:`Cláusula ${cl} (${CLn(cl)}) · pediu: ${quem}${prev?' · REINCIDENTE':''}`});return a}
@@ -268,68 +468,58 @@ let TRI=[
 {id:'t8',c:'em',de:'Newsletter imobiliária',p:'P3',cid:null,res:'Notícias do mercado da semana.',dr:'',lida:true,arq:false}];
 const GR=[['Corretores ONE','3 menções a você; uma pergunta sobre a comissão da Casa 7.'],['Condomínio Granja Viana','Aviso de obra na portaria; nada para responder.']];
 let TT=['08:00','12:30','18:00'],DU=true,DIG='07:30',TRN=0;
-const NT=[['resp','Próxima ação passou para você','WhatsApp + e-mail','int'],['prazo','Prazo vence hoje ou venceu (Gilson também, se venceu há 2 dias)','WhatsApp + e-mail','int'],['minuta','Minuta enviada para aprovação','WhatsApp','dono'],['prop','Proposta registrada','WhatsApp','dono'],['etapa','Mudança de etapa da casa dele','WhatsApp','cor'],['resumo','Resumo diário','WhatsApp + e-mail','dono']];
+const NT=[['resp','Próxima ação passou para você','WhatsApp + e-mail','int'],['prazo','Prazo vence hoje ou venceu (Gilson também, se venceu há 2 dias)','WhatsApp + e-mail','int'],['minuta','Minuta enviada para aprovação ou aprovada (Gilson, Marina e Raphael)','WhatsApp','dono'],['prop','Proposta registrada','WhatsApp','dono'],['etapa','Mudança de etapa da casa dele','WhatsApp','cor'],['resumo','Resumo diário','WhatsApp + e-mail','dono']];
 const AV={};Object.keys(USERS).forEach(u=>{AV[u]={};NT.forEach(t=>AV[u][t[0]]=true)});
 
 /* ---------- estado de tela ---------- */
-const S={me:'gilson',scr:'hoje',cid:null,tab:'trilhas',ctab:'minuta',trk:null,filt:'todos',etf:'',q:'',tc:'wa',tf:'todos',dev:false,ai:null,wcl:'1',pend:null,prog:null,acc:null,cf:''};
+const S={me:'gilson',scr:'proc',cid:null,tab:'trilhas',ctab:'minuta',trk:null,filt:'todos',etf:'',q:'',tc:'wa',tf:'todos',dev:false,ai:null,wcl:'1',pend:null,prog:null,acc:null,cf:''};
 let SIM={on:false};
 const cur=()=>CS.find(x=>x.id===S.cid);
-const IC={hoje:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',proc:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',tri:'<path d="M3 13l3-8h12l3 8v6H3zM3 13h5l1 3h6l1-3h5"/>',acc:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8"/>',av:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',novo:'<path d="M12 5v14M5 12h14"/>'};
-const svg=k=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
-function navItems(){const r=USERS[S.me].r;if(r==='corretor')return [['proc','Meus processos'],['novo','Nova proposta'],['av','Avisos']];const L=[['hoje','Hoje'],['proc','Processos']];if(r==='dono')L.push(['tri','Triagem']);L.push(['acc','Acessos'],['av','Avisos']);return L}
+const IC={proc:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',tri:'<path d="M3 13l3-8h12l3 8v6H3zM3 13h5l1 3h6l1-3h5"/>',acc:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8"/>',av:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',novo:'<path d="M12 5v14M5 12h14"/>',chr:'<path d="M9 6l6 6-6 6"/>',chl:'<path d="M15 6l-6 6 6 6"/>',chd:'<path d="M6 9l6 6 6-6"/>',chu:'<path d="M6 15l6-6 6 6"/>',srch:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'};
+const svg=(k,s=22)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${IC[k]}</svg>`;
+function navItems(){const r=USERS[S.me].r;if(r==='corretor')return [['proc','Meus processos'],['novo','Nova proposta'],['av','Avisos']];const L=[['proc','Processos']];if(r==='dono')L.push(['tri','Triagem']);L.push(['acc','Acessos'],['av','Avisos']);return L}
 function allowed(s){if(s==='ficha'||s==='sim'||s==='novo')return true;return navItems().some(x=>x[0]===s)}
 
 /* ---------- render ---------- */
-function render(f){const y=window.scrollY;if(!allowed(S.scr))S.scr=isB()?'proc':'hoje';
- const V={hoje:vHoje,proc:vProc,ficha:vFicha,novo:vNovo,acc:vAcc,tri:vTri,av:vAv,sim:vSim};
+function render(f){const y=window.scrollY;if(!allowed(S.scr))S.scr='proc';
+ const V={proc:vProc,ficha:vFicha,novo:vNovo,acc:vAcc,tri:vTri,av:vAv,sim:vSim};
  const html=V[S.scr]();
- $('#vaBtns').innerHTML=VIEW.map(([u,l])=>`<button class="chip" data-a="as" data-v="${u}" aria-pressed="${S.me===u}">${l}</button>`).join('');
+ const vs=$('#vaSel');if(!vs.options.length)vs.innerHTML=VIEW.map(([u,l])=>`<option value="${u}">${l}</option>`).join('');vs.value=S.me;
  const tot=visCases().reduce((a,c)=>a+(unr(c)?1:0),0);
  const curS=S.scr==='ficha'?'proc':S.scr;
- $('#nav').innerHTML=navItems().map(([k,l])=>`<button data-a="go" data-v="${k}" ${curS===k?'aria-current="page"':''}>${svg(k)}<span>${l}</span>${k==='proc'&&tot?`<span class="nb">${tot}<span class="sr"> processos com novidades</span></span>`:''}</button>`).join('');
+ $('#nav').innerHTML=navItems().map(([k,l])=>`<button data-a="go" data-v="${k}" ${curS===k?'aria-current="page"':''}>${svg(k)}<span class="lb">${l}</span>${k==='proc'&&tot?`<span class="nb">${tot}<span class="sr"> processos com novidades</span></span>`:''}</button>`).join('');
  $('#main').innerHTML=html;simBar();
  document.title=(tot?`(${tot}) `:'')+'ONE · Processos de venda';
  if(f==='h1'){window.scrollTo(0,0);const h=$('#main h1');if(h)h.focus({preventScroll:true})}else{if(f){const e=document.querySelector(f);if(e)e.focus({preventScroll:true})}window.scrollTo(0,y)}}
 
-function sec(t,list,empty,fn=caseRow){return `<section><h2>${t} <span class="badge">${list.length}</span></h2>${list.length?`<div class="list">${list.map(fn).join('')}</div>`:`<p class="meta">${empty}</p>`}</section>`}
 function caseRow(c){const n=unr(c),b=isB(),x=allNx(c),f=x[0];
- return `<button class="row ${n?'unr':''}" data-a="open" data-v="${c.id}"><span class="flex between"><span class="t">${n?'<span class="dot" aria-hidden="true"></span>':''}${esc(c.im)}${n?`<span class="sr"> (${n} novidade${n>1?'s':''} não vista${n>1?'s':''})</span>`:''}</span>${n?`<span class="cnt" aria-hidden="true">${n}</span>`:''}</span>
- <span class="meta" style="display:block">${c.cod} · <b>${esc(ep(c))}</b></span>${chips(c)}
- ${f?`<span class="meta" style="display:block">${b?'Próximo passo':'Próxima ação'} (${TD(f.k).sh}): ${esc(f.t)} · com <b>${un(f.r)}</b> · ${prz(f.p)}${x.length>1?` · +${x.length-1} outra${x.length>2?'s':''}`:''}</span>`:''}</button>`}
+ return `<button class="row ${n?'unr':''}" data-a="open" data-v="${c.id}"><span class="rb"><span class="t">${n?'<span class="dot" aria-hidden="true"></span>':''}<span>${esc(c.im)}</span>${n?`<span class="sr"> (${n} novidade${n>1?'s':''} não vista${n>1?'s':''})</span>`:''}</span>
+ <span class="meta">${c.cod} · ${esc(ep(c))}</span>${chips(c)}
+ ${f?`<span class="meta">${b?'Próximo passo':'Próxima ação'} (${TD(f.k).sh}): ${esc(f.t)} · com <b>${un(f.r)}</b> · ${prz(f.p)}${x.length>1?` · +${x.length-1} outra${x.length>2?'s':''}`:''}</span>`:''}</span>
+ <span class="re">${n?`<span class="cnt" aria-hidden="true">${n}</span>`:''}${svg('chr',18)}</span></button>`}
 
-function vHoje(){const me=S.me,cs=visCases(),d=isDono();
- const dec=cs.filter(c=>isDec(c,me)),com=cs.filter(c=>mine(c,me)&&!isDec(c,me)),pz=cs.filter(c=>late(c)||soon(c)),nv=cs.filter(c=>unr(c));
- let h=`<h1 tabindex="-1">Bom dia, ${un(me)}</h1><p class="meta">5 de dezembro de 2026 · <span class="amo">AMOSTRA</span></p>
- <div class="card"><h2>Simular um processo do começo ao fim</h2><p class="meta">Acompanhe uma venda inteira, passo a passo, vendo a tela de cada pessoa.</p><button class="btn pri" data-a="simgo">Começar a simulação</button></div>`;
- if(d)h+=sec('Aguardando minha decisão',dec,'Nada esperando sua decisão agora.');
- h+=sec(d?'Outras ações comigo':'Comigo',com,'Nenhuma ação com você.');
- h+=sec('Prazos vencendo ou vencidos',pz,'Nenhum prazo apertado.');
- if(d){const p1=TRI.filter(t=>t.p==='P1'&&!t.arq);h+=`<section><h2>P1 da triagem <span class="badge">${p1.length}</span></h2><div class="list">${p1.map(t=>`<button class="row ${t.lida?'':'unr'}" data-a="go" data-v="tri"><span class="t">${esc(t.de)}</span> <span class="badge">${t.c==='wa'?'WhatsApp':'E-mail'}</span><span class="meta" style="display:block">${esc(t.res)}</span></button>`).join('')}</div></section>`}
- h+=sec('Não vistos',nv,'Você está em dia.');return h}
-
-function FL(){if(isB())return [['todos','Meus processos'],['nv','Não vistos']];const L=isDono()?[['decisao','Aguardando minha decisão']]:[];return L.concat([['comigo','Comigo'],['atras','Atrasados'],['nv','Não vistos'],['todos','Todos']])}
+function FL(){if(isB())return [['todos','Meus processos'],['nv','Não vistos']];const L=isAprov()?[['decisao','Aguardando minha decisão']]:[];return L.concat([['comigo','Comigo'],['atras','Atrasados'],['nv','Não vistos'],['todos','Todos']])}
 const FF={decisao:c=>isDec(c,S.me),comigo:c=>mine(c,S.me),atras:late,nv:c=>unr(c)>0,todos:()=>true};
 function filtered(){let cs=visCases().filter(FF[S.filt]||FF.todos);if(S.etf)cs=cs.filter(c=>epKey(c)===S.etf);const q=S.q.trim().toLowerCase();if(q)cs=cs.filter(c=>(c.im+' '+c.cod+(isB()?'':' '+c.comp+' '+un(c.cor))).toLowerCase().includes(q));
  return cs.sort((a,b)=>(unr(b)?1:0)-(unr(a)?1:0)||(late(b)?1:0)-(late(a)?1:0)||((allNx(a)[0]||{}).p||'9').localeCompare((allNx(b)[0]||{}).p||'9'))}
-function listHtml(){const cs=filtered();return cs.length?`<div class="list">${cs.map(caseRow).join('')}</div>`:'<p class="meta">Nenhum processo neste filtro.</p>'}
+function listHtml(){const cs=filtered();return cs.length?`<div class="list">${cs.map(caseRow).join('')}</div>`:'<p class="empty">Nenhum processo neste filtro.</p>'}
 function vProc(){const cs=visCases(),b=isB();if(!FL().some(x=>x[0]===S.filt))S.filt='todos';
- return `<div class="flex between"><h1 tabindex="-1">${b?'Meus processos':'Processos'}</h1><button class="btn pri" data-a="go" data-v="novo">+ Registrar proposta</button></div>
- <div class="kpis" role="group" aria-label="Contadores e filtros">${FL().map(([k,l])=>`<button class="kpi" data-a="filt" data-v="${k}" aria-pressed="${S.filt===k}"><b>${cs.filter(FF[k]).length}</b>${l}</button>`).join('')}</div>
- <div class="grid2"><div class="fld"><label for="etf">Etapa principal</label><select id="etf" data-ch="etf"><option value="">Todas</option>${[['p','Proposta'],...Object.keys(TR).map(k=>[k,TR[k].n]),['enc','Encerrados']].map(([k,l])=>`<option value="${k}" ${S.etf===k?'selected':''}>${l}</option>`).join('')}</select></div>
- <div class="fld"><label for="q">Buscar</label><input id="q" type="search" value="${esc(S.q)}" placeholder="Imóvel, código${b?'':', comprador'}"></div></div>
- <p class="meta">Etapa principal = a primeira frente que ainda não terminou. As etiquetas mostram as 5 frentes: concluída, em andamento ou não iniciada.</p>
+ return `<div class="hd"><h1 tabindex="-1">${b?'Meus processos':'Processos'}</h1><button class="btn pri" data-a="go" data-v="novo">${svg('novo',18)}Registrar proposta</button></div>
+ <div class="pills" role="group" aria-label="Contadores e filtros">${FL().map(([k,l])=>`<button class="pill" data-a="filt" data-v="${k}" aria-pressed="${S.filt===k}">${l} <span class="n">${cs.filter(FF[k]).length}</span></button>`).join('')}</div>
+ <div class="tools"><div class="srch"><label for="q" class="sr">Buscar</label>${svg('srch',18)}<input id="q" type="search" value="${esc(S.q)}" placeholder="Buscar imóvel, código${b?'':', comprador'}"></div>
+ <label for="etf" class="sr">Etapa principal</label><select id="etf" data-ch="etf"><option value="">Todas as etapas</option>${[['p','Proposta'],...Object.keys(TR).map(k=>[k,TR[k].n]),['enc','Encerrados']].map(([k,l])=>`<option value="${k}" ${S.etf===k?'selected':''}>${l}</option>`).join('')}</select></div>
+ <p class="meta hint">Etapa principal = a primeira frente que ainda não terminou. O indicador mostra as 5 frentes: barra cheia é concluída, meia barra é em andamento, vazia é não iniciada.</p>
  <div id="plist">${listHtml()}</div>`}
 
 /* ---------- ficha ---------- */
 function vFicha(){const c=cur();if(!c||!vis(c,S.me)){S.scr='proc';if(c)toast('Você não tem mais acesso a este processo.');return vProc()}
  c.seen[S.me]=c.ev.length;const b=isB();if(b)S.tab='status';
  const tabs=[['trilhas',c.acc?'Trilhas':'Proposta'],['docs','Documentos'],['contrato','Contrato'],['cmt','Comentários'],['hist','Histórico'],['status','Status']];
- let h=`<button class="btn ghost sm" data-a="go" data-v="proc">← ${b?'Meus processos':'Processos'}</button>
- <div class="card"><div class="flex between"><h1 tabindex="-1">${esc(c.im)}</h1><span class="amo">AMOSTRA</span></div>
+ let h=`<button class="btn ghost sm back" data-a="go" data-v="proc">${svg('chl',18)}<span class="sr">Voltar para </span>${b?'Meus processos':'Processos'}</button>
+ <div class="fh"><div class="fht"><h1 tabindex="-1">${esc(c.im)}</h1><span class="amo">AMOSTRA</span></div>
  <p class="meta">${c.cod} · ${c.mod?esc(c.mod):'modalidade definida no aceite'} · corretor: ${un(c.cor)}${b?'':` · ${brl(c.valor)} · comprador: ${esc(c.comp)} · vendedor: ${esc(c.vend)}`}</p>
- <p style="margin:6px 0">Etapa principal: <span class="badge ${c.enc?'b-ok':c.canc?'b-er':'b-in'}">${esc(ep(c))}</span> ${late(c)?'<span class="badge b-er">Atrasado</span>':''}</p>${chips(c)}
- ${b?'':`<p style="margin:8px 0 0"><button class="btn sm" data-a="accgo">Acessos deste processo</button></p>`}</div>`;
+ <div class="fst"><span class="st lg ${c.enc?'ok':c.canc?'er':'on'}">Etapa principal: ${esc(ep(c))}</span>${late(c)?'<span class="badge b-er">Atrasado</span>':''}</div>${chips(c)}
+ ${b?'':`<div><button class="btn sm" data-a="accgo">Acessos deste processo</button></div>`}</div>`;
  if(!b)h+=`<div class="tabs" role="group" aria-label="Seções do processo">${tabs.map(([k,l])=>`<button data-a="tab" data-v="${k}" aria-current="${S.tab===k}">${l}</button>`).join('')}</div>`;
  return h+({trilhas:tTrilhas,docs:tDocs,contrato:tContrato,cmt:tCmt,hist:tHist,status:tStatus}[S.tab]||tTrilhas)(c)}
 
@@ -340,71 +530,72 @@ function fld(k,lab,ty,op,val){const id='f_'+k;
  return `<div class="fld"><label for="${id}">${lab}${ty==='money'?' (R$)':''}</label><input id="${id}" name="${k}" type="${t}" ${ty==='money'?'step="1000" min="0" inputmode="numeric"':''} value="${esc(val??'')}"></div>`}
 function trForm(c,k){const T=getT(c,k),D=TD(k),nx=T.nx||{},cms=c.cm.filter(m=>m.trk===k);
  const ccvI=k==='ccv'&&c.mn?`<div class="note">Versão vigente: <b>${c.mn.vig?vn(c.mn.vig):'nenhuma ainda'}</b> · rodada com as partes: <b>${c.mn.rod}</b> · apontamentos abertos: <b>${c.mn.ap.filter(a=>!a.dec).length}</b>. Enviar, aprovar e devolver a minuta ficam na aba Contrato.</div>`:'';
- return `<form data-f="fields" data-k="${k}" style="margin-top:12px"><p class="meta">${D.exp}</p>${ccvI}
+ return `<form data-f="fields" data-k="${k}" class="fz"><p class="meta">${D.exp}</p>${ccvI}
  <div class="fld"><label for="f_sub_${k}">Subetapa</label><select id="f_sub_${k}" name="sub">${k==='p'?'':'<option value="">não iniciada</option>'}${D.subs.map(o=>`<option ${o===T.sub?'selected':''}>${esc(o)}</option>`).join('')}</select></div>
  <div class="grid2">${D.f.map(([fk,l,t,o])=>fld(fk,l,t,o,T.f[fk])).join('')}</div><button class="btn pri">Salvar ${D.n.toLowerCase()}</button></form>
- <form data-f="next" data-k="${k}" style="margin-top:16px"><h3>Próxima ação</h3><div class="grid2">
+ <form data-f="next" data-k="${k}" class="fz"><h3>Próxima ação</h3><div class="grid2">
  <div class="fld"><label for="n_r_${k}">Responsável</label><select id="n_r_${k}" name="r">${[...INT,c.cor].map(u=>`<option value="${u}" ${u===nx.r?'selected':''}>${un(u)}${USERS[u].x?' ('+USERS[u].x+')':''}</option>`).join('')}</select></div>
  <div class="fld"><label for="n_p_${k}">Prazo</label><input id="n_p_${k}" type="date" name="p" value="${nx.p||''}"></div>
  <div class="fld wide"><label for="n_t_${k}">O que precisa ser feito</label><input id="n_t_${k}" name="t" value="${esc(nx.t||'')}" maxlength="120"></div></div><button class="btn pri">Salvar próxima ação</button></form>
- <div style="margin-top:16px"><h3>Comentários desta frente (${cms.length})</h3>${cmList(cms)}${cmForm(k)}</div>`}
+ <div class="fz"><h3>Comentários desta frente <span class="badge">${cms.length}</span></h3>${cmList(cms)}${cmForm(k)}</div>`}
 function trCard(c,k){const T=getT(c,k),D=TD(k),dn=isDone(c,k),op=S.trk===k;let lock='';
- if(k==='fech'){const f=[];if(!isDone(c,'ccv'))f.push('contrato (CCV) assinado');if(!isDone(c,bankK(c)))f.push(c.mod==='à vista'?'escritura assinada':'contrato do banco assinado');lock=f.length?`<p class="lock">Registro bloqueado até: ${f.join(' e ')}. O ITBI pode andar antes.</p>`:'<p class="meta">Registro liberado: contrato e '+(c.mod==='à vista'?'escritura':'contrato do banco')+' assinados.</p>'}
- return `<section class="card trk ${dn?'dn':''} ${op?'op':''}" aria-labelledby="h_${k}"><div class="flex between"><h3 id="h_${k}">${D.n}</h3><span class="badge ${dn?'b-ok':T.sub?'b-in':''}">${dn?'concluída':esc(subTxt(c,k))}</span></div>
- ${T.nx&&!(dn&&k!=='p')?`<p class="meta">Próxima ação: ${esc(T.nx.t)}<br>Com <b>${un(T.nx.r)}</b> · ${prz(T.nx.p)}</p>`:`<p class="meta">${dn?'Nada pendente.':'Sem próxima ação definida.'}</p>`}${lock}
- <button class="btn sm" data-a="trk" data-v="${k}" aria-expanded="${op}">${op?'Fechar':'Abrir campos'}</button>${op?trForm(c,k):''}</section>`}
+ if(k==='fech'){const f=[];if(!isDone(c,'ccv'))f.push('contrato (CCV) assinado');if(!isDone(c,bankK(c)))f.push(c.mod==='à vista'?'escritura assinada':'contrato do banco assinado');lock=f.length?`<p class="lock">Registro bloqueado até: ${f.join(' e ')}. O ITBI pode andar antes.</p>`:'<p class="meta mt">Registro liberado: contrato e '+(c.mod==='à vista'?'escritura':'contrato do banco')+' assinados.</p>'}
+ const hasNx=T.nx&&!(dn&&k!=='p');
+ return `<section class="card trk ${dn?'dn':''} ${op?'op':''}" aria-labelledby="h_${k}"><div class="th"><div><h3 id="h_${k}">${D.n}</h3><p class="st ${dn?'ok':T.sub?'on':''}">${dn?'concluída':esc(subTxt(c,k))}</p></div><button class="btn ghost sm tg" data-a="trk" data-v="${k}" aria-expanded="${op}">${op?'Fechar':'Abrir campos'}${svg(op?'chu':'chd',16)}</button></div>
+ ${hasNx?`<dl class="kv"><dt>Próxima ação</dt><dd>${esc(T.nx.t)}</dd><dt>Com</dt><dd><b>${un(T.nx.r)}</b></dd><dt>Prazo</dt><dd>${prz(T.nx.p)}</dd></dl>`:`<p class="meta mt">${dn?'Nada pendente.':'Sem próxima ação definida.'}</p>`}${lock}
+ ${op?trForm(c,k):''}</section>`}
 function tTrilhas(c){if(c.enc||c.canc)return `<div class="card"><h2>${c.enc?'Processo encerrado':'Processo cancelado'}</h2><p>${c.canc?'Motivo: '+esc(c.canc.m)+' · '+fDT(c.canc.at):'Todas as frentes foram concluídas. A pasta do processo pode ser baixada em Documentos.'}</p></div><div class="trks">${c.acc?tks(c).map(k=>trCard(c,k)).join(''):''}</div>`;
  let h='';
  if(!c.acc){S.trk='p';h+=`<div class="card"><h2>Proposta</h2><p class="meta">Subetapa atual: <b>${esc(c.p.sub)}</b>. Para aceitar, escolha a subetapa "aceita" e a modalidade (financiado ou à vista): as frentes abrem ao mesmo tempo.</p>${trForm(c,'p')}</div>`}
- else{h+=`<p class="meta">Depois do aceite, as frentes andam <b>ao mesmo tempo</b>. A etapa principal é a primeira que ainda não terminou.</p>${allDone(c)?'<div class="card"><p>Todas as frentes concluídas.</p><button class="btn pri" data-a="enc">Encerrar processo</button></div>':''}<div class="trks">${trCard(c,'p')}${tks(c).map(k=>trCard(c,k)).join('')}</div>`}
- h+=`<form class="card" data-f="cancel" style="margin-top:12px"><div class="fld"><label for="cx">Cancelar o processo (de qualquer etapa, com motivo)</label><input id="cx" name="m" placeholder="Motivo do cancelamento"></div><button class="btn dan">Cancelar processo</button></form>`;return h}
+ else{h+=`<p class="meta">Depois do aceite, as frentes andam <b>ao mesmo tempo</b>. A etapa principal é a primeira que ainda não terminou.</p>${allDone(c)?'<div class="card flex between"><p class="m0">Todas as frentes concluídas.</p><button class="btn pri" data-a="enc">Encerrar processo</button></div>':''}<div class="trks">${trCard(c,'p')}${tks(c).map(k=>trCard(c,k)).join('')}</div>`}
+ h+=`<form class="dz" data-f="cancel"><div class="fld m0"><label for="cx">Cancelar o processo (de qualquer etapa, com motivo)</label><div class="row2"><input id="cx" name="m" placeholder="Motivo do cancelamento"><button class="btn dan">Cancelar processo</button></div></div></form>`;return h}
 
-function cmList(l){return l.length?`<ul class="plain">${l.slice().reverse().map(m=>`<li><span class="meta">${fDT(m.at)} · ${un(m.by)} · ${m.trk?TD(m.trk).n:'Geral'}${m.pub?' · <span class="badge b-wa">visível no Status</span>':''}</span><br>${esc(m.t)}</li>`).join('')}</ul>`:'<p class="meta">Nenhum comentário.</p>'}
-function cmForm(k){const id='cm_'+(k||'g');return `<form data-f="cmt" data-k="${k||''}" style="margin-top:8px"><div class="fld"><label for="${id}">Novo comentário</label><textarea id="${id}" name="t" rows="2"></textarea></div><label class="ck"><input type="checkbox" name="pub">Mostrar também na aba Status (o corretor verá)</label><button class="btn pri">Comentar</button></form>`}
+function cmList(l){return l.length?`<ul class="plain">${l.slice().reverse().map(m=>`<li><div class="meta">${fDT(m.at)} · ${un(m.by)} · ${m.trk?TD(m.trk).n:'Geral'}${m.pub?' · <span class="badge b-wa">visível no Status</span>':''}</div>${esc(m.t)}</li>`).join('')}</ul>`:'<p class="meta">Nenhum comentário.</p>'}
+function cmForm(k){const id='cm_'+(k||'g');return `<form data-f="cmt" data-k="${k||''}" class="cmf"><div class="fld"><label for="${id}">Novo comentário</label><textarea id="${id}" name="t" rows="2"></textarea></div><label class="ck"><input type="checkbox" name="pub">Mostrar também na aba Status (o corretor verá)</label><button class="btn pri">Comentar</button></form>`}
 function tCmt(c){const l=S.cf?c.cm.filter(m=>(m.trk||'g')===S.cf):c.cm;const ks=['g','p',...(c.acc?tks(c):[])];
- return `<div class="card"><h2>Comentários</h2><p class="meta">Por processo e por frente. Comentários internos nunca aparecem para o corretor.</p><div class="fld"><label for="cf">Mostrar</label><select id="cf" data-ch="cf"><option value="">Todos</option>${ks.map(k=>`<option value="${k}" ${S.cf===k?'selected':''}>${k==='g'?'Geral':TD(k).n}</option>`).join('')}</select></div>${cmList(l)}
- <form data-f="cmt" data-k="" style="margin-top:12px"><div class="grid2"><div class="fld"><label for="cmk">Sobre</label><select id="cmk" name="trk">${ks.map(k=>`<option value="${k==='g'?'':k}">${k==='g'?'Geral':TD(k).n}</option>`).join('')}</select></div></div><div class="fld"><label for="cmg">Novo comentário</label><textarea id="cmg" name="t" rows="2"></textarea></div><label class="ck"><input type="checkbox" name="pub">Mostrar também na aba Status (o corretor verá)</label><button class="btn pri">Comentar</button></form></div>`}
-function tHist(c){return `<div class="card"><h2>Histórico (auditoria)</h2><p class="meta">Tudo o que aconteceu: quem, o quê, antes e depois, quando. Nada é apagado.</p><ul class="plain">${c.ev.slice().reverse().map(e=>`<li><span class="meta">${fDT(e.at)} · <b>${un(e.by)}</b>${e.trk?` · ${TD(e.trk).sh}`:''}</span><br>${esc(e.k)}${e.t?': '+esc(e.t):''}${e.b!==undefined||e.a!==undefined?`<br><span class="meta">Antes: ${esc(e.b??'—')} · Depois: ${esc(e.a??'—')}</span>`:''}</li>`).join('')}</ul></div>`}
+ return `<div class="card"><h2>Comentários</h2><p class="meta">Por processo e por frente. Comentários internos nunca aparecem para o corretor.</p><div class="fld fp"><label for="cf">Mostrar</label><select id="cf" data-ch="cf"><option value="">Todos</option>${ks.map(k=>`<option value="${k}" ${S.cf===k?'selected':''}>${k==='g'?'Geral':TD(k).n}</option>`).join('')}</select></div>${cmList(l)}
+ <form data-f="cmt" data-k="" class="fz"><div class="grid2"><div class="fld"><label for="cmk">Sobre</label><select id="cmk" name="trk">${ks.map(k=>`<option value="${k==='g'?'':k}">${k==='g'?'Geral':TD(k).n}</option>`).join('')}</select></div></div><div class="fld"><label for="cmg">Novo comentário</label><textarea id="cmg" name="t" rows="2"></textarea></div><label class="ck"><input type="checkbox" name="pub">Mostrar também na aba Status (o corretor verá)</label><button class="btn pri">Comentar</button></form></div>`}
+function tHist(c){return `<div class="card"><h2>Histórico (auditoria)</h2><p class="meta">Tudo o que aconteceu: quem, o quê, antes e depois, quando. Nada é apagado.</p><ul class="plain">${c.ev.slice().reverse().map(e=>`<li><div class="meta">${fDT(e.at)} · <b>${un(e.by)}</b>${e.trk?` · ${TD(e.trk).sh}`:''}</div>${esc(e.k)}${e.t?': '+esc(e.t):''}${e.b!==undefined||e.a!==undefined?`<div class="meta">Antes: ${esc(e.b??'—')} · Depois: ${esc(e.a??'—')}</div>`:''}</li>`).join('')}</ul></div>`}
 
 function tDocs(c){const g=['Comprador','Vendedor','Imóvel','Venda'],priv=!isB();
  let h=`<div class="card"><h2>Documentos</h2><p class="meta">Arquivos ficam em local privado. Cada abertura gera um link que vale 5 minutos e fica registrada no Histórico. O corretor não vê esta aba. Documentos pessoais podem ser apagados a pedido; certidões da venda ficam guardadas.</p>`;
- g.forEach(p=>{const L=c.docs.filter(d=>d.parte===p);if(!L.length)return;h+=`<h3 style="margin-top:12px">${p}</h3><ul class="plain">${L.map(d=>`<li class="flex between"><span>${esc(d.nome)}<br><span class="meta">${d.tipo==='pessoal'?'documento pessoal':'certidão / documento da venda'} · ${fDs(d.at)} · ${un(d.by)}</span></span><span class="flex"><button class="btn sm" data-a="docv" data-v="${d.id}">Ver</button>${d.tipo==='pessoal'?`<button class="btn sm dan" data-a="docdel" data-v="${d.id}">${S.pend===d.id?'Confirmar: apagar':'Apagar a pedido'}</button>`:''}</span></li>`).join('')}</ul>`});
- if(!c.docs.length)h+='<p>Nenhum documento ainda.</p>';
+ g.forEach(p=>{const L=c.docs.filter(d=>d.parte===p);if(!L.length)return;h+=`<h3 class="gh">${p}</h3><ul class="plain">${L.map(d=>`<li class="dl"><span class="dn">${esc(d.nome)}<span class="meta">${d.tipo==='pessoal'?'documento pessoal':'certidão / documento da venda'} · ${fDs(d.at)} · ${un(d.by)}</span></span><span class="flex"><button class="btn sm" data-a="docv" data-v="${d.id}">Ver</button>${d.tipo==='pessoal'?`<button class="btn sm dan" data-a="docdel" data-v="${d.id}">${S.pend===d.id?'Confirmar: apagar':'Apagar a pedido'}</button>`:''}</span></li>`).join('')}</ul>`});
+ if(!c.docs.length)h+='<p class="empty">Nenhum documento ainda.</p>';
  h+=`</div><form class="card" data-f="upl"><h2>Enviar documento</h2><div class="grid2"><div class="fld"><label for="u_p">De quem</label><select id="u_p" name="parte">${g.map(x=>`<option>${x}</option>`).join('')}</select></div><div class="fld"><label for="u_t">Tipo</label><select id="u_t" name="tipo"><option value="pessoal">Documento pessoal</option><option value="certidão">Certidão / documento da venda</option></select></div>
  <div class="fld"><label for="u_f">Arquivo</label><input id="u_f" name="file" type="file"></div><div class="fld"><label for="u_n">ou nome do arquivo (simulação)</label><input id="u_n" name="nome" placeholder="Ex.: Comprovante do sinal"></div></div><button class="btn pri">Enviar</button></form>
- <div class="card"><h2>Pasta do processo</h2><button class="btn ${c.enc?'pri':''}" data-a="zip" ${c.enc&&priv?'':'disabled'} aria-describedby="zipH">Baixar pasta (.zip)</button><p id="zipH" class="meta">${c.enc?'Só admins e o dono. Pede um motivo e o código do celular (MFA). O download fica registrado. Inclui hash; HD deve ser criptografado.':'Disponível quando o processo for encerrado.'}</p></div>`;return h}
+ <div class="card"><h2>Pasta do processo</h2><p id="zipH" class="meta">${c.enc?'Só admins e o dono. Pede um motivo e o código do celular (MFA). O download fica registrado. Inclui hash; HD deve ser criptografado.':'Disponível quando o processo for encerrado.'}</p><button class="btn ${c.enc?'pri':''}" data-a="zip" ${c.enc&&priv?'':'disabled'} aria-describedby="zipH">Baixar pasta (.zip)</button></div>`;return h}
 
 const AIX='Não é parecer jurídico; confirme com advogado. A IA só aponta; quem decide é uma pessoa.';
-function aiPanel(c){const m=c.mn;return `<div class="card"><h2>Ajuda da IA <span class="amo">AMOSTRA</span></h2><p class="disc">${AIX}</p><div class="flex"><button class="btn" data-a="ai" data-v="cmp" ${m.ver.length<2?'disabled':''}>Comparar versões</button><button class="btn" data-a="ai" data-v="rev">IA: cláusulas a revisar</button></div>${S.ai?`<div class="note">${S.ai==='cmp'?`<p><b>Da ${vn(m.vig-1)} para a ${vn(m.vig)}</b>, em linguagem simples:</p><ul><li>Cláusula 4 (entrega das chaves): prazo passou de 30 para 45 dias após o registro.</li><li>Cláusula 7 (multa): continua em 20%.</li><li>As demais cláusulas não mudaram.</li></ul>`:`<p><b>Cláusulas a revisar</b> (referência: Código Civil):</p><ul><li><b>Cláusula 7, multa por desistência:</b> reduzir a multa diminui a proteção do vendedor se o comprador desistir (arts. 408 a 416).</li><li><b>Cláusula 9, natureza das arras:</b> arras penitenciais deixam o comprador desistir perdendo só o sinal (art. 420). Tira garantia do vendedor. Recomenda-se ouvir advogado.</li><li><b>Cláusula 6, condição de financiamento:</b> confira se há prazo e consequência caso o crédito não saia.</li></ul>`}<p class="disc">${AIX}</p></div>`:''}</div>`}
-function tContrato(c){const m=c.mn;if(!m)return `<div class="card"><h2>Contrato</h2><p>A minuta começa quando a proposta é aceita.</p></div>`;
- return `<div class="tabs" role="group" aria-label="Seções do contrato">${[['minuta','Minuta'],['apont','Apontamentos'],['vhist','Histórico de versões']].map(([k,l])=>`<button data-a="ctab" data-v="${k}" aria-current="${S.ctab===k}">${l}</button>`).join('')}</div>`+({minuta:cMinuta,apont:cApont,vhist:cHist}[S.ctab]||cMinuta)(c)}
-const ESTW={em_redacao:'em redação',aguardando:'aguardando aprovação do Gilson',devolvida:'devolvida pelo Gilson'};
-function cMinuta(c){const m=c.mn,w=m.w,d=isDono(),vv=m.ver.find(v=>v.n===m.vig),cs=c.t.ccv?c.t.ccv.sub:'';
- let h=`<div class="card"><h2>Minuta</h2><p>Versão vigente: <b>${m.vig?vn(m.vig):'nenhuma aprovada ainda'}</b>${vv?` <span class="meta">(aprovada por ${un(vv.ap)} em ${fDT(vv.apAt)})</span>`:''}<br>Rodada com as partes: <b>${m.rod}</b></p>`;
- if(m.signed)h+=`<p class="note">Contrato assinado na ${vn(m.vig)}. Nada mais a editar.</p>`;
- else{const ne=Object.keys(w.txt).length;h+=`<p>Cópia de trabalho: <b>${vn(w.n)}</b> <span class="badge ${w.est==='devolvida'?'b-er':w.est==='aguardando'?'b-wa':'b-in'}">${ESTW[w.est]}</span>${ne?` · ${ne} cláusula${ne>1?'s':''} alterada${ne>1?'s':''}`:''}</p><div class="flex">`;
-  if(w.est!=='aguardando')h+=`<button class="btn pri" data-a="mn-send">Enviar ${vn(w.n)} para aprovação</button>`;
+function aiPanel(c){const m=c.mn;return `<div class="card"><div class="th"><h2>Ajuda da IA</h2><span class="amo">AMOSTRA</span></div><p class="disc">${AIX}</p><div class="flex"><button class="btn" data-a="ai" data-v="cmp" ${m.ver.length<2?'disabled':''}>Comparar versões</button><button class="btn" data-a="ai" data-v="rev">IA: cláusulas a revisar</button></div>${S.ai?`<div class="note">${S.ai==='cmp'?`<p><b>Da ${vn(m.vig-1)} para a ${vn(m.vig)}</b>, em linguagem simples:</p><ul><li>Cláusula 4 (entrega das chaves): prazo passou de 30 para 45 dias após o registro.</li><li>Cláusula 7 (multa): continua em 20%.</li><li>As demais cláusulas não mudaram.</li></ul>`:`<p><b>Cláusulas a revisar</b> (referência: Código Civil):</p><ul><li><b>Cláusula 7, multa por desistência:</b> reduzir a multa diminui a proteção do vendedor se o comprador desistir (arts. 408 a 416).</li><li><b>Cláusula 9, natureza das arras:</b> arras penitenciais deixam o comprador desistir perdendo só o sinal (art. 420). Tira garantia do vendedor. Recomenda-se ouvir advogado.</li><li><b>Cláusula 6, condição de financiamento:</b> confira se há prazo e consequência caso o crédito não saia.</li></ul>`}<p class="disc">${AIX}</p></div>`:''}</div>`}
+function tContrato(c){const m=c.mn;if(!m)return `<div class="card"><h2>Contrato</h2><p class="m0">A minuta começa quando a proposta é aceita.</p></div>`;
+ return `<div class="tabs sub" role="group" aria-label="Seções do contrato">${[['minuta','Minuta'],['apont','Apontamentos'],['vhist','Histórico de versões']].map(([k,l])=>`<button data-a="ctab" data-v="${k}" aria-current="${S.ctab===k}">${l}</button>`).join('')}</div>`+({minuta:cMinuta,apont:cApont,vhist:cHist}[S.ctab]||cMinuta)(c)}
+const ESTW={em_redacao:'em redação',aguardando:'aguardando aprovação',devolvida:'devolvida para ajuste'};
+function cMinuta(c){const m=c.mn,w=m.w,d=isAprov(),vv=m.ver.find(v=>v.n===m.vig),cs=c.t.ccv?c.t.ccv.sub:'';
+ let h=`<div class="card"><h2>Minuta</h2><dl class="kv"><dt>Versão vigente</dt><dd><b>${m.vig?vn(m.vig):'nenhuma aprovada ainda'}</b>${vv?`<div class="meta">aprovada por ${un(vv.ap)} em ${fDT(vv.apAt)}</div>`:''}</dd><dt>Rodada com as partes</dt><dd><b>${m.rod}</b></dd>`;
+ if(m.signed)h+=`</dl><p class="note">Contrato assinado na ${vn(m.vig)}. Nada mais a editar.</p>`;
+ else{const ne=Object.keys(w.txt).length;h+=`<dt>Cópia de trabalho</dt><dd><b>${vn(w.n)}</b> <span class="st ${w.est==='devolvida'?'er':w.est==='aguardando'?'wa':'on'}">${ESTW[w.est]}</span>${ne?`<div class="meta">${ne} cláusula${ne>1?'s':''} alterada${ne>1?'s':''}</div>`:''}</dd></dl><div class="flex acts">`;
+  if(w.est!=='aguardando')h+=(d?`<button class="btn pri" data-a="mn-ok">Aprovar ${vn(w.n)}</button>`:'')+`<button class="btn${d?'':' pri'}" data-a="mn-send">Enviar ${vn(w.n)} para aprovação</button>`;
   else h+=`<button class="btn pri" data-a="mn-ok" ${d?'':'disabled'} aria-describedby="okH">Aprovar ${vn(w.n)}</button>${d?`<button class="btn" data-a="mn-dev" aria-expanded="${S.dev}">Devolver com apontamentos</button>`:''}`;
   if(m.vig&&cs==='aprovado (versão vigente)')h+=`<button class="btn" data-a="mn-parts">Enviar ${vn(m.vig)} às partes</button>`;
   if(m.vig&&['aprovado (versão vigente)','enviado às partes','em revisão pelas partes'].includes(cs))h+=`<button class="btn" data-a="mn-sign">Enviar ${vn(m.vig)} para assinatura (D4Sign)</button>`;
   if(cs==='aguardando assinatura (D4Sign)')h+=`<button class="btn" data-a="mn-signed">Marcar como assinado</button>`;
-  h+=`</div><p id="okH" class="meta">${w.est==='aguardando'?(d?'Aprovar pede o código do seu celular (MFA).':'Só o Gilson aprova a minuta. Ele já foi avisado no WhatsApp.'):'Depois de enviar, o Gilson revisa e aprova (vira a versão vigente) ou devolve com apontamentos.'}</p>`;
+  h+=`</div><p id="okH" class="meta mt">${w.est==='aguardando'?(d?'Aprovar pede o código do seu celular (MFA).':'Gilson ou Marina aprovam a minuta. Os dois já foram avisados no WhatsApp.'):(d?'Você pode aprovar direto (vira a versão vigente; pede o código do celular) ou enviar para o outro aprovador revisar.':'Depois de enviar, Gilson ou Marina revisam e aprovam (vira a versão vigente) ou devolvem com apontamentos.')}</p>`;
   if(S.dev&&d&&w.est==='aguardando')h+=`<form data-f="dev" class="note"><div class="fld"><label for="dv_c">Cláusula</label><select id="dv_c" name="cl">${CL.map(([n,t])=>`<option value="${n}">${n}. ${t}</option>`).join('')}</select></div><div class="fld"><label for="dv_t">O que ajustar</label><textarea id="dv_t" name="ped" rows="2" required></textarea></div><button class="btn pri">Devolver à Marina</button></form>`}
  h+='</div>'+aiPanel(c);
- if(m.vig)h+=`<details class="card"><summary style="min-height:44px;cursor:pointer;font-weight:700">Ler a versão vigente ${vn(m.vig)}</summary><ol class="cls">${CL.map(([n,t])=>`<li><b>${t}.</b> ${esc(clTx(m,n))}</li>`).join('')}</ol></details>`;
+ if(m.vig)h+=`<details class="card"><summary class="sum">Ler a versão vigente ${vn(m.vig)}</summary><ol class="cls">${CL.map(([n,t])=>`<li><b>${t}.</b> ${esc(clTx(m,n))}</li>`).join('')}</ol></details>`;
  if(!m.signed&&w.est!=='aguardando')h+=`<form class="card" data-f="wcopy"><h2>Editar a cópia de trabalho ${vn(w.n)}</h2><div class="fld"><label for="wcl">Cláusula</label><select id="wcl" name="cl" data-ch="wcl">${CL.map(([n,t])=>`<option value="${n}" ${String(n)===S.wcl?'selected':''}>${n}. ${t}${w.txt[n]?' (alterada)':''}</option>`).join('')}</select></div><div class="fld"><label for="wtx">Texto da cláusula</label><textarea id="wtx" name="tx" rows="4">${esc(clTx(m,+S.wcl,true))}</textarea></div><button class="btn pri">Salvar na cópia de trabalho</button></form>`;
  else if(!m.signed)h+='<p class="note">A cópia está com o Gilson. A edição fica travada até ele aprovar ou devolver.</p>';
  return h}
 function cApont(c){const m=c.mn,ab=m.ap.filter(a=>!a.dec).length,re=m.ap.filter(a=>a.rein).length,itn=!isB();
- let h=`<div class="card"><h2>Apontamentos</h2><p>Abertos: <b>${ab}</b> · Reincidentes: <b>${re}</b> · Total: ${m.ap.length}</p><p class="meta">Cada pedido das partes vira um apontamento por cláusula. Quando o mesmo ponto volta, aparece como <b>reincidente</b>, ligado ao pedido anterior.</p></div>`+aiPanel(c);
- h+=m.ap.slice().reverse().map(a=>{const pv=a.rein&&m.ap.find(x=>x.id===a.rein);return `<article class="card"><div class="flex between"><h3>Cláusula ${a.cl}: ${CLn(a.cl)}</h3><span class="flex">${a.rein?'<span class="badge b-wa">Reincidente</span>':''}<span class="badge ${a.dec?'b-ok':'b-in'}">${a.dec||'aberto'}</span></span></div>
- <p><b>Pedido:</b> ${esc(a.ped)}</p><p class="meta">Pediu: ${esc(a.quem)} · entrou na ${vn(a.v)} · decide: ${un(a.decide)}${pv?` · já pedido na ${vn(pv.v)} (${pv.dec||'aberto'})`:''}</p>
- ${a.dec?`<p><b>Decisão:</b> ${a.dec}${a.just?': '+esc(a.just):''}</p>`:itn?`<form data-f="dec" data-id="${a.id}" class="grid2"><div class="fld"><label for="d_${a.id}">Decisão</label><select id="d_${a.id}" name="dec"><option>aceito</option><option>recusado</option><option>ajustado</option></select></div><div class="fld"><label for="j_${a.id}">Justificativa</label><input id="j_${a.id}" name="just"></div><div><button class="btn pri">Salvar decisão</button></div></form>`:''}</article>`}).join('');
+ let h=`<div class="card"><h2>Apontamentos</h2><p class="tn">Abertos <b>${ab}</b> · Reincidentes <b>${re}</b> · Total <b>${m.ap.length}</b></p><p class="meta">Cada pedido das partes vira um apontamento por cláusula. Quando o mesmo ponto volta, aparece como <b>reincidente</b>, ligado ao pedido anterior.</p></div>`+aiPanel(c);
+ h+=m.ap.slice().reverse().map(a=>{const pv=a.rein&&m.ap.find(x=>x.id===a.rein);return `<article class="card"><div class="th"><h3>Cláusula ${a.cl}: ${CLn(a.cl)}</h3><span class="flex nw">${a.rein?'<span class="badge b-wa">Reincidente</span>':''}<span class="badge ${a.dec?'b-ok':'b-in'}">${a.dec||'aberto'}</span></span></div>
+ <p class="mt"><b>Pedido:</b> ${esc(a.ped)}</p><p class="meta">Pediu: ${esc(a.quem)} · entrou na ${vn(a.v)} · decide: ${un(a.decide)}${pv?` · já pedido na ${vn(pv.v)} (${pv.dec||'aberto'})`:''}</p>
+ ${a.dec?`<p><b>Decisão:</b> ${a.dec}${a.just?': '+esc(a.just):''}</p>`:itn?`<form data-f="dec" data-id="${a.id}" class="grid2 fz"><div class="fld"><label for="d_${a.id}">Decisão</label><select id="d_${a.id}" name="dec"><option>aceito</option><option>recusado</option><option>ajustado</option></select></div><div class="fld"><label for="j_${a.id}">Justificativa</label><input id="j_${a.id}" name="just"></div><div><button class="btn pri">Salvar decisão</button></div></form>`:''}</article>`}).join('');
  if(itn)h+=`<form class="card" data-f="apt"><h2>Novo apontamento</h2><div class="grid2"><div class="fld"><label for="ap_c">Cláusula</label><select id="ap_c" name="cl">${CL.map(([n,t])=>`<option value="${n}">${n}. ${t}</option>`).join('')}</select></div><div class="fld"><label for="ap_q">Quem pediu</label><select id="ap_q" name="quem">${['comprador','vendedor','advogado do comprador','advogado do vendedor','interno'].map(x=>`<option>${x}</option>`).join('')}</select></div></div><div class="fld"><label for="ap_t">Pedido</label><textarea id="ap_t" name="ped" rows="2" required></textarea></div><button class="btn pri">Registrar apontamento</button></form>`;
  return h}
 function cHist(c){const m=c.mn;return `<div class="card"><h2>Histórico de versões</h2><p class="meta">Dá para ler qualquer versão desde a v01, com quem redigiu e quem aprovou. <span class="amo">AMOSTRA</span> textos de exemplo.</p>
- ${m.signed?'':`<p><b>${vn(m.w.n)}</b> · cópia de trabalho (${ESTW[m.w.est]})</p>`}${m.ver.slice().reverse().map(v=>`<details class="ver"><summary><b>${vn(v.n)}</b> · ${v.st} · redigida por ${un(v.by)} em ${fDT(v.at)} · aprovada por ${un(v.ap)} em ${fDT(v.apAt)}</summary><ol class="cls">${CL.map(([n,t])=>`<li><b>${t}.</b> ${esc(clTx(m,n))}</li>`).join('')}</ol></details>`).join('')||'<p>Nenhuma versão aprovada ainda.</p>'}
- ${m.log.length?`<h3 style="margin-top:12px">Envios, aprovações e devoluções</h3><ul class="plain">${m.log.slice().reverse().map(l=>`<li><span class="meta">${fDT(l.at)} · ${un(l.by)}</span><br>${esc(l.t)}</li>`).join('')}</ul>`:''}</div>`}
+ ${m.signed?'':`<p><b>${vn(m.w.n)}</b> <span class="meta">· cópia de trabalho (${ESTW[m.w.est]})</span></p>`}${m.ver.slice().reverse().map(v=>`<details class="ver"><summary class="sum"><span><b>${vn(v.n)}</b> · ${v.st} · redigida por ${un(v.by)} em ${fDT(v.at)} · aprovada por ${un(v.ap)} em ${fDT(v.apAt)}</span></summary><ol class="cls">${CL.map(([n,t])=>`<li><b>${t}.</b> ${esc(clTx(m,n))}</li>`).join('')}</ol></details>`).join('')||'<p class="empty">Nenhuma versão aprovada ainda.</p>'}
+ ${m.log.length?`<h3 class="mt">Envios, aprovações e devoluções</h3><ul class="plain">${m.log.slice().reverse().map(l=>`<li><div class="meta">${fDT(l.at)} · ${un(l.by)}</div>${esc(l.t)}</li>`).join('')}</ul>`:''}</div>`}
 
 function tStatus(c){const b=isB(),pubs=c.ev.filter(e=>e.pub).slice().reverse(),x=allNx(c);
  let h=`<div class="card"><h2>Onde estamos</h2>`;
@@ -412,17 +603,17 @@ function tStatus(c){const b=isB(),pubs=c.ev.filter(e=>e.pub).slice().reverse(),x
  else if(c.canc)h+=`<p class="big">Processo cancelado em ${fDs(c.canc.at)}.</p>`;
  else if(!c.acc)h+=`<p class="big"><b>Proposta</b>: ${esc(c.p.sub)}</p><p>${PROP.exp}</p>`;
  else h+=`<p class="big">Etapa principal: <b>${esc(ep(c))}</b></p><p class="meta">Depois do aceite, várias frentes andam ao mesmo tempo:</p>`;
- if(c.acc)h+=`<ul class="plain">${tks(c).map(k=>{const d=isDone(c,k),s=c.t[k].sub;return `<li><b>${TR[k].lay}</b><br>${d?'<span class="badge b-ok">concluído</span>':s?`<span class="badge b-in">em andamento</span> ${esc(subTxt(c,k))}`:'<span class="badge">ainda não começou</span>'}</li>`}).join('')}</ul>`;
- if(x.length)h+=`<h3 style="margin-top:12px">Próximos passos</h3><ul class="plain">${x.map(n=>`<li>${esc(n.t)}<br><span class="meta">${TD(n.k).n} · com ${un(n.r)} · ${prz(n.p)}</span></li>`).join('')}</ul>`;
- h+=`<p class="meta" style="margin-top:8px">Previsão de entrega das chaves: <b>${esc(c.prev)}</b> (estimativa; pode mudar).</p></div>`;
+ if(c.acc)h+=`<ul class="plain">${tks(c).map(k=>{const d=isDone(c,k),s=c.t[k].sub;return `<li><div class="lt">${TR[k].lay}</div>${d?'<span class="st ok">concluído</span>':s?`<span class="st on">em andamento · ${esc(subTxt(c,k))}</span>`:'<span class="st">ainda não começou</span>'}</li>`}).join('')}</ul>`;
+ if(x.length)h+=`<h3 class="mt">Próximos passos</h3><ul class="plain">${x.map(n=>`<li>${esc(n.t)}<div class="meta">${TD(n.k).n} · com ${un(n.r)} · ${prz(n.p)}</div></li>`).join('')}</ul>`;
+ h+=`<p class="meta mt">Previsão de entrega das chaves: <b>${esc(c.prev)}</b> (estimativa; pode mudar).</p></div>`;
  if(b&&!c.acc&&!c.enc&&!c.canc)h+=`<form class="card" data-f="ret"><h2>Registrar retorno ou contraproposta</h2><div class="fld"><label for="rt_t">Retorno do comprador ou do vendedor</label><textarea id="rt_t" name="t" rows="2" required></textarea></div><div class="fld"><label for="rt_v">Novo valor proposto, se houver (R$)</label><input id="rt_v" name="v" type="number" step="1000" min="0"></div><button class="btn pri">Registrar</button></form>`;
- h+=`<div class="card"><h2>Linha do tempo</h2><p class="meta">Atualiza sozinha a cada registro, juntando todas as frentes em ordem.${b?' Aqui aparecem só papéis (comprador, vendedor): sem nomes das partes, valores, documentos ou comentários internos.':' Esta é a única aba que o corretor vê.'}</p><ul class="tl">${pubs.map(e=>`<li><span class="meta">${fDT(e.at)} · ${un(e.by)}${e.trk?' · '+TD(e.trk).sh:''}</span><br>${esc(e.pub)}</li>`).join('')}</ul></div>
+ h+=`<div class="card"><h2>Linha do tempo</h2><p class="meta">Atualiza sozinha a cada registro, juntando todas as frentes em ordem.${b?' Aqui aparecem só papéis (comprador, vendedor): sem nomes das partes, valores, documentos ou comentários internos.':' Esta é a única aba que o corretor vê.'}</p><ul class="tl">${pubs.map(e=>`<li><div class="meta">${fDT(e.at)} · ${un(e.by)}${e.trk?' · '+TD(e.trk).sh:''}</div>${esc(e.pub)}</li>`).join('')}</ul></div>
  <form class="card" data-f="scmt"><div class="fld"><label for="sc">Comentar ${b?'(o time da ONE vê)':'(aparece aqui no Status; o corretor vê)'}</label><textarea id="sc" name="t" rows="2"></textarea></div><button class="btn pri">Comentar</button></form>`;
  return h}
 
 /* ---------- registrar proposta ---------- */
-function vNovo(){const b=isB();return `<button class="btn ghost sm" data-a="go" data-v="proc">← Voltar</button><h1 tabindex="-1">Registrar proposta</h1><p class="meta">A proposta abre um processo novo. O Gilson é avisado no WhatsApp na hora.</p>
- <form class="card" data-f="prop"><div class="fld"><label for="p_im">Imóvel (busca no Vista)</label><select id="p_im" name="im" required><option value="">Escolha o imóvel</option>${VISTA.map((v,i)=>`<option value="${i}">${esc(v.im)} · ${v.cod} · tabela ${brl(v.vt)}</option>`).join('')}</select></div>
+function vNovo(){const b=isB();return `<button class="btn ghost sm back" data-a="go" data-v="proc">${svg('chl',18)}Voltar</button><h1 tabindex="-1">Registrar proposta</h1><p class="meta">A proposta abre um processo novo. O Gilson é avisado no WhatsApp na hora.</p>
+ <form class="card mt" data-f="prop"><div class="fld"><label for="p_im">Imóvel (busca no Vista)</label><select id="p_im" name="im" required><option value="">Escolha o imóvel</option>${VISTA.map((v,i)=>`<option value="${i}">${esc(v.im)} · ${v.cod} · tabela ${brl(v.vt)}</option>`).join('')}</select></div>
  ${b?'':`<div class="fld"><label for="p_cor">Corretor</label><select id="p_cor" name="cor">${['corA','corB','corC'].map(u=>`<option value="${u}">${un(u)}</option>`).join('')}</select></div>`}
  <div class="fld"><label for="p_comp">Comprador</label><input id="p_comp" name="comp" required placeholder="Nome do comprador" autocomplete="off"></div>
  <div class="grid2">${fld('valor','Valor proposto','money')}${fld('forma','Forma de pagamento','sel',PROP.f[1][3])}${fld('sinal','Sinal proposto','money')}${fld('valid','Validade','date')}</div>
@@ -430,47 +621,47 @@ function vNovo(){const b=isB();return `<button class="btn ghost sm" data-a="go" 
 
 /* ---------- acessos ---------- */
 function vAcc(){const cs=visCases();const c=CS.find(x=>x.id===S.acc)||cs[0];S.acc=c.id;const d=isDono();const add=['corA','corB','corC'].filter(u=>!c.part.includes(u));
- return `<h1 tabindex="-1">Acessos</h1><div class="card"><div class="fld"><label for="accSel">Processo</label><select id="accSel" data-ch="acc">${cs.map(x=>`<option value="${x.id}" ${x.id===c.id?'selected':''}>${esc(x.im)} · ${x.cod}</option>`).join('')}</select></div>
- <h2>Corretores que acompanham este processo</h2><p class="meta">Dono e admins veem todos os processos. Corretores só veem os processos em que estão aqui, e só a aba Status. Remover tem efeito na hora.</p>
- <ul class="plain">${c.part.map(u=>`<li class="flex between"><span>${un(u)} <span class="badge">${ROLE[USERS[u].r]}</span>${u===c.cor?' <span class="meta">(registrou a proposta)</span>':''}</span><button class="btn sm dan" data-a="accrm" data-v="${u}">Remover acesso</button></li>`).join('')||'<li>Nenhum corretor.</li>'}</ul>
- ${add.length?`<form data-f="accadd" class="flex" style="margin-top:10px"><label for="acA" class="sr">Corretor</label><select id="acA" name="u" style="width:auto">${add.map(u=>`<option value="${u}">${un(u)}</option>`).join('')}</select><button class="btn pri">Dar acesso</button></form>`:''}</div>
+ return `<div class="hd"><h1 tabindex="-1">Acessos</h1></div><div class="card mt"><div class="fld"><label for="accSel">Processo</label><select id="accSel" data-ch="acc">${cs.map(x=>`<option value="${x.id}" ${x.id===c.id?'selected':''}>${esc(x.im)} · ${x.cod}</option>`).join('')}</select></div>
+ <h2 class="mt">Corretores que acompanham este processo</h2><p class="meta">Dono e admins veem todos os processos. Corretores só veem os processos em que estão aqui, e só a aba Status. Remover tem efeito na hora.</p>
+ <ul class="plain">${c.part.map(u=>`<li class="dl"><span>${un(u)} <span class="badge">${ROLE[USERS[u].r]}</span>${u===c.cor?' <span class="meta">(registrou a proposta)</span>':''}</span><button class="btn sm dan" data-a="accrm" data-v="${u}">Remover acesso</button></li>`).join('')||'<li class="meta">Nenhum corretor.</li>'}</ul>
+ ${add.length?`<form data-f="accadd" class="flex mt"><label for="acA" class="sr">Corretor</label><select id="acA" name="u" class="wauto">${add.map(u=>`<option value="${u}">${un(u)}</option>`).join('')}</select><button class="btn pri">Dar acesso</button></form>`:''}</div>
  <div class="card"><h2>Papéis no sistema</h2><p class="meta">${d?'Só você (dono) concede ou retira papéis. O dono entra com senha e código no celular (MFA), nunca senha compartilhada.':'Só o Gilson concede ou retira papéis.'}</p>
  <table><thead><tr><th scope="col">Pessoa</th><th scope="col">Papel</th></tr></thead><tbody>${Object.keys(USERS).map(u=>`<tr><td>${un(u)}${USERS[u].x?` <span class="meta">(${USERS[u].x})</span>`:''}</td><td>${d&&u!=='gilson'?`<label class="sr" for="ro_${u}">Papel de ${un(u)}</label><select id="ro_${u}" data-ch="role" data-v="${u}">${['admin','corretor'].map(r=>`<option value="${r}" ${USERS[u].r===r?'selected':''}>${ROLE[r]}</option>`).join('')}</select>`:ROLE[USERS[u].r]+(u==='gilson'?' · MFA ativo':'')}</td></tr>`).join('')}</tbody></table></div>`}
 
 /* ---------- triagem ---------- */
 function vTri(){const its=TRI.filter(t=>t.c===S.tc),F=S.tf,sh=its.filter(t=>F==='arq'?t.arq:!t.arq&&(F==='todos'||t.p===F)),cn=p=>its.filter(t=>!t.arq&&t.p===p).length;
- let h=`<h1 tabindex="-1">Triagem</h1><p class="meta">A IA lê suas conversas nos horários abaixo, liga cada uma ao processo (pelo telefone ou e-mail das partes), separa por prioridade e sugere uma resposta. <b>Nada é enviado sem você.</b> <span class="amo">AMOSTRA</span></p>
- <div class="tabs" role="group" aria-label="Canal">${[['wa','WhatsApp'],['em','E-mail']].map(([k,l])=>`<button data-a="tc" data-v="${k}" aria-current="${S.tc===k}">${l} (${TRI.filter(t=>t.c===k&&!t.lida&&!t.arq).length} novas)</button>`).join('')}</div>
+ let h=`<div class="hd"><h1 tabindex="-1">Triagem</h1><span class="amo">AMOSTRA</span></div><p class="meta lead">A IA lê suas conversas nos horários abaixo, liga cada uma ao processo (pelo telefone ou e-mail das partes), separa por prioridade e sugere uma resposta. <b>Nada é enviado sem você.</b></p>
+ <div class="tabs" role="group" aria-label="Canal">${[['wa','WhatsApp'],['em','E-mail']].map(([k,l])=>`<button data-a="tc" data-v="${k}" aria-current="${S.tc===k}">${l} <span class="tc">(${TRI.filter(t=>t.c===k&&!t.lida&&!t.arq).length} novas)</span></button>`).join('')}</div>
  ${S.tc==='em'?'<p class="note">E-mail: falta o admin do Google Workspace da ONE marcar o app como confiável. Até lá, esta aba é só demonstração.</p>':''}
- <div class="card"><button class="btn pri" data-a="trun" ${S.prog!==null?'disabled':''}>Analisar agora</button>${S.prog!==null?`<div class="prog" id="pg" role="progressbar" aria-label="Análise em andamento" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${S.prog}"><i id="pgi" style="width:${S.prog}%"></i></div><p id="pgt" class="meta">Lendo conversas novas…</p>`:''}</div>
- <div class="chips" role="group" aria-label="Filtrar por prioridade">${[['todos','Todas'],['P1',`P1 (${cn('P1')})`],['P2',`P2 (${cn('P2')})`],['P3',`P3 (${cn('P3')})`],['Ignorar','Ignorar'],['arq','Arquivadas']].map(([k,l])=>`<button class="chip" data-a="tf" data-v="${k}" aria-pressed="${S.tf===k}">${l}</button>`).join('')}</div><div class="list">`;
- h+=sh.map(t=>{const c=CS.find(x=>x.id===t.cid);return `<article class="card" style="${t.lida?'':'border-left:5px solid var(--ac)'}"><div class="flex between"><h3>${t.lida?'':'<span class="dot" aria-hidden="true"></span>'}${esc(t.de)}${t.lida?'':'<span class="sr"> (não lida)</span>'}</h3><span class="badge ${t.p==='P1'?'b-er':t.p==='P2'?'b-wa':''}">${t.p}</span></div>
+ <div class="runb"><button class="btn pri" data-a="trun" ${S.prog!==null?'disabled':''}>Analisar agora</button>${S.prog!==null?`<div class="prog" id="pg" role="progressbar" aria-label="Análise em andamento" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${S.prog}"><i id="pgi" style="width:${S.prog}%"></i></div><p id="pgt" class="meta">Lendo conversas novas…</p>`:''}</div>
+ <div class="pills" role="group" aria-label="Filtrar por prioridade">${[['todos','Todas',null],['P1','P1',cn('P1')],['P2','P2',cn('P2')],['P3','P3',cn('P3')],['Ignorar','Ignorar',null],['arq','Arquivadas',null]].map(([k,l,n])=>`<button class="pill" data-a="tf" data-v="${k}" aria-pressed="${S.tf===k}">${l}${n!==null?` <span class="n">${n}</span>`:''}</button>`).join('')}</div><div class="stack mt">`;
+ h+=sh.map(t=>{const c=CS.find(x=>x.id===t.cid);return `<article class="card tri ${t.lida?'':'unr'}"><div class="th"><h3>${t.lida?'':'<span class="dot" aria-hidden="true"></span>'}${esc(t.de)}${t.lida?'':'<span class="sr"> (não lida)</span>'}</h3><span class="badge ${t.p==='P1'?'b-er':t.p==='P2'?'b-wa':''}">${t.p}</span></div>
  <p class="meta">${c?`Processo: ${esc(c.im)} · etapa: ${esc(ep(c))}`:'Sem processo ligado'}</p><p>${esc(t.res)}</p>
- <div class="grid2"><div class="fld"><label for="tp_${t.id}">Prioridade</label><select id="tp_${t.id}" data-ch="tp" data-v="${t.id}">${['P1','P2','P3','Ignorar'].map(p=>`<option ${p===t.p?'selected':''}>${p}</option>`).join('')}</select></div></div>
+ <div class="fld fp"><label for="tp_${t.id}">Prioridade</label><select id="tp_${t.id}" data-ch="tp" data-v="${t.id}">${['P1','P2','P3','Ignorar'].map(p=>`<option ${p===t.p?'selected':''}>${p}</option>`).join('')}</select></div>
  ${t.dr?`<div class="fld"><label for="dr_${t.id}">Rascunho de resposta (você revisa antes)</label><textarea id="dr_${t.id}" rows="2">${esc(t.dr)}</textarea></div>`:''}
- <div class="flex">${t.dr?`<button class="btn sm pri" data-a="tcopy" data-v="${t.id}">Copiar rascunho</button>`:''}<button class="btn sm" data-a="tread" data-v="${t.id}" ${t.lida?'disabled':''}>Marcar como lida</button><button class="btn sm" data-a="tarq" data-v="${t.id}" ${t.arq?'disabled':''}>Arquivar</button><button class="btn sm" data-a="topen" data-v="${t.id}">${c?'Abrir processo':'Abrir conversa'}</button></div></article>`}).join('')||'<p class="meta">Nada neste filtro.</p>';
+ <div class="flex">${t.dr?`<button class="btn sm pri" data-a="tcopy" data-v="${t.id}">Copiar rascunho</button>`:''}<button class="btn sm" data-a="tread" data-v="${t.id}" ${t.lida?'disabled':''}>Marcar como lida</button><button class="btn sm" data-a="tarq" data-v="${t.id}" ${t.arq?'disabled':''}>Arquivar</button><button class="btn sm ghost" data-a="topen" data-v="${t.id}">${c?'Abrir processo':'Abrir conversa'}</button></div></article>`}).join('')||'<p class="empty">Nada neste filtro.</p>';
  h+='</div>';
- if(S.tc==='wa')h+=`<details class="card" open><summary style="min-height:44px;cursor:pointer;font-weight:700">Grupos (à parte)</summary><ul class="plain">${GR.map(g=>`<li><b>${g[0]}</b><br><span class="meta">${g[1]}</span></li>`).join('')}</ul></details>`;
- h+=`<div class="card"><h2>Horários da análise</h2><p class="meta">A IA analisa automaticamente nestes horários.</p><ul class="plain">${TT.map((t,i)=>`<li class="flex"><label class="sr" for="tt${i}">Horário ${i+1}</label><input id="tt${i}" type="time" value="${t}" data-ch="tt" data-i="${i}" style="width:auto"><button class="btn sm" data-a="ttrm" data-v="${i}" aria-label="Remover horário ${t}">Remover</button></li>`).join('')}</ul><div class="flex" style="margin-top:8px"><button class="btn sm" data-a="ttadd">+ Adicionar horário</button><label class="ck"><input type="checkbox" data-ch="du" ${DU?'checked':''}>Só em dias úteis</label></div></div>`;return h}
+ if(S.tc==='wa')h+=`<details class="card mt" open><summary class="sum">Grupos (à parte)</summary><ul class="plain">${GR.map(g=>`<li><div class="lt">${g[0]}</div><span class="meta">${g[1]}</span></li>`).join('')}</ul></details>`;
+ h+=`<div class="card${S.tc==='wa'?'':' mt'}"><h2>Horários da análise</h2><p class="meta">A IA analisa automaticamente nestes horários.</p><ul class="plain">${TT.map((t,i)=>`<li class="flex"><label class="sr" for="tt${i}">Horário ${i+1}</label><input id="tt${i}" type="time" value="${t}" data-ch="tt" data-i="${i}" class="wauto"><button class="btn sm ghost" data-a="ttrm" data-v="${i}" aria-label="Remover horário ${t}">Remover</button></li>`).join('')}</ul><div class="flex mt"><button class="btn sm" data-a="ttadd">+ Adicionar horário</button><label class="ck"><input type="checkbox" data-ch="du" ${DU?'checked':''}>Só em dias úteis</label></div></div>`;return h}
 
 /* ---------- avisos ---------- */
 const appl=(u,t)=>t[3]==='int'?!isB(u):t[3]==='dono'?u==='gilson':isB(u);
 function digest(){const dec=CS.filter(c=>isDec(c,'gilson')).length,lt=CS.filter(late).length,p1=TRI.filter(t=>t.p==='P1'&&!t.arq).length;return `Bom dia, Gilson! Hoje: ${dec} decisões esperando você, ${lt} processos atrasados e ${p1} conversas P1 na triagem. Abrir: link do app.`}
 function vAv(){const d=isDono(),ppl=d?Object.keys(USERS):[S.me];
- let h=`<h1 tabindex="-1">Avisos</h1><p class="meta">Os avisos saem pela linha interna de WhatsApp da ONE e por e-mail. As mensagens levam só o código do imóvel, a etapa e um link: nunca nomes, CPF ou valores. Cada pessoa pode silenciar o que não quer receber.</p>`;
- if(d)h+=`<div class="card"><h2>Resumo diário do Gilson</h2><div class="fld" style="max-width:200px"><label for="dig">Horário do resumo</label><input id="dig" type="time" value="${DIG}" data-ch="dig"></div><p class="note"><b>Prévia (${DIG}):</b> ${esc(digest())}</p></div>`;
- ppl.forEach(u=>{h+=`<fieldset class="card"><legend><b>${un(u)}</b> · ${ROLE[USERS[u].r]}</legend>${NT.filter(t=>appl(u,t)).map(t=>`<label class="ck"><input type="checkbox" data-ch="av" data-u="${u}" data-k="${t[0]}" ${AV[u][t[0]]?'checked':''}>${t[1]} <span class="meta">· ${t[2]}</span></label>`).join('')}</fieldset>`});
+ let h=`<div class="hd"><h1 tabindex="-1">Avisos</h1></div><p class="meta lead">Os avisos saem pela linha interna de WhatsApp da ONE e por e-mail. As mensagens levam só o código do imóvel, a etapa e um link: nunca nomes, CPF ou valores. Cada pessoa pode silenciar o que não quer receber.</p>`;
+ if(d)h+=`<div class="card"><h2>Resumo diário do Gilson</h2><div class="fld fp"><label for="dig">Horário do resumo</label><input id="dig" type="time" value="${DIG}" data-ch="dig"></div><p class="note"><b>Prévia (${DIG}):</b> ${esc(digest())}</p></div>`;
+ ppl.forEach(u=>{h+=`<fieldset class="card"><legend><b>${un(u)}</b> <span class="meta">· ${ROLE[USERS[u].r]}</span></legend>${NT.filter(t=>appl(u,t)).map(t=>`<label class="ck"><input type="checkbox" data-ch="av" data-u="${u}" data-k="${t[0]}" ${AV[u][t[0]]?'checked':''}><span>${t[1]} <span class="meta">· ${t[2]}</span></span></label>`).join('')}</fieldset>`});
  return h}
 
 /* ---------- simulação guiada ---------- */
-function vSim(){return `<h1 tabindex="-1">Simular um processo do começo ao fim</h1><p>Uma venda inteira, da proposta à nota fiscal. A cada passo, o "Ver como" muda sozinho para a pessoa que age, e você vê a tela dela. Os avisos de WhatsApp aparecem como mensagens na tela.</p><p class="meta"><span class="amo">AMOSTRA</span> Tudo fictício e nada é salvo. Você pode clicar livremente em cada passo; "Próximo" continua o roteiro.</p>
- <div class="list"><button class="row" data-a="simstart" data-v="fin"><span class="t">Venda financiada</span><span class="meta" style="display:block">Contrato com 3 versões e um apontamento reincidente, financiamento correndo em paralelo, registro e chaves. ${STEPS.filter(s=>s.m!=='vista').length} passos.</span></button>
- <button class="row" data-a="simstart" data-v="vista"><span class="t">Venda à vista (mais curta)</span><span class="meta" style="display:block">Escritura no lugar do financiamento. ${STEPS.filter(s=>s.m!=='fin').length} passos.</span></button></div>`}
+function vSim(){return `<div class="hd"><h1 tabindex="-1">Simular um processo do começo ao fim</h1></div><p class="lead">Uma venda inteira, da proposta à nota fiscal. A cada passo, o "Ver como" muda sozinho para a pessoa que age, e você vê a tela dela. Os avisos de WhatsApp aparecem como mensagens na tela.</p><p class="meta"><span class="amo">AMOSTRA</span> Tudo fictício e nada é salvo. Você pode clicar livremente em cada passo; "Próximo" continua o roteiro.</p>
+ <div class="list mt"><button class="row" data-a="simstart" data-v="fin"><span class="rb"><span class="t">Venda financiada</span><span class="meta">Contrato com 3 versões e um apontamento reincidente, financiamento correndo em paralelo, registro e chaves. ${STEPS.filter(s=>s.m!=='vista').length} passos.</span></span><span class="re">${svg('chr',18)}</span></button>
+ <button class="row" data-a="simstart" data-v="vista"><span class="rb"><span class="t">Venda à vista (mais curta)</span><span class="meta">Escritura no lugar do financiamento. ${STEPS.filter(s=>s.m!=='fin').length} passos.</span></span><span class="re">${svg('chr',18)}</span></button></div>`}
 function W(to,txt){return W2(SIM.c,to,txt)}
 const TV=(tab,trk,ctab)=>({scr:'ficha',tab,trk,ctab});
 const STEPS=[
 {w:'corA',v:TV('status'),x:'Corretor A registra a proposta pelo celular. O processo nasce aqui, na proposta.',r:c=>{CS.unshift(c);addEv(c,{by:'corA',k:'Proposta registrada',trk:'p',t:brl(c.p.f.valor),pub:'Proposta registrada por Corretor A.'})},n:[['Gilson','Proposta registrada']]},
-{w:'gilson',v:{scr:'hoje'},x:'Gilson abre o celular: a proposta nova aparece em "Aguardando minha decisão" e em "Não vistos", com ponto e em negrito (também em Processos).',r:c=>{}},
+{w:'gilson',v:{scr:'proc',filt:'decisao'},x:'Gilson abre o celular em Processos: a proposta nova aparece no filtro "Aguardando minha decisão" e em "Não vistos", com ponto e em negrito.',r:c=>{}},
 {w:'gilson',v:TV('trilhas','p'),x:'Gilson avalia e devolve ao corretor: o sinal proposto está baixo.',r:c=>{mv(c,'p','em avaliação (Gilson)','gilson');setF(c,'p',{motivo:'Sinal baixo: pedir pelo menos 10%'},'gilson');mv(c,'p','devolvida ao corretor','gilson','Proposta devolvida ao corretor para ajuste.');setNx(c,'p','corA','Conversar com o comprador sobre o sinal',addD(HOJE,1),'gilson')},n:[['Corretor A','Proposta devolvida']]},
 {w:'corA',v:TV('status'),x:'O corretor registra uma nova proposta (rodada 2), com sinal maior. Ele usa só a aba Status.',r:c=>{setF(c,'p',{valor:c.p.f.valor+30000,sinal:Math.round(c.p.f.valor*0.1),rodada:2,quem:'comprador'},'corA','Nova proposta registrada pelo corretor (rodada 2).');mv(c,'p','em avaliação (Gilson)','corA');setNx(c,'p','gilson','Avaliar a nova proposta',addD(HOJE,1),'corA')},n:[['Gilson','Nova proposta registrada']]},
 {w:'gilson',v:TV('trilhas','p'),x:'Gilson leva a proposta ao vendedor, que responde com uma contraproposta.',r:c=>{mv(c,'p','em negociação com o vendedor','gilson');setF(c,'p',{valor:c.p.f.valor+20000,rodada:3,quem:'vendedor'},'gilson','O vendedor fez uma contraproposta.');mv(c,'p','contraproposta','gilson');setNx(c,'p','corA','Levar a contraproposta ao comprador',addD(HOJE,1),'gilson')},n:[['Corretor A','Contraproposta do vendedor']]},
@@ -481,11 +672,11 @@ const STEPS=[
 {w:'marina',v:TV('trilhas','docs'),x:'A carta de anuência chega e Marina aprova: a frente de documentos termina.',r:c=>{setF(c,'docs',{pend:null},'marina');mv(c,'docs','aprovado pelo jurídico','marina');setNx(c,'docs',null)}},
 {m:'fin',w:'marina',v:TV('trilhas','fin'),x:'Em paralelo, o financiamento já anda: simulação e análise de crédito aprovada, ANTES de o contrato de compra e venda ser assinado.',r:c=>{mv(c,'fin','documentação do comprador','marina');setF(c,'fin',{banco:'Caixa',vfin:840000,fgts:'não'},'marina');mv(c,'fin','simulação','marina');mv(c,'fin','análise de crédito: em análise','marina');mv(c,'fin','análise de crédito: aprovado','marina','Financiamento: crédito aprovado pelo banco.');setNx(c,'fin','marina','Pedir a vistoria do imóvel ao banco',addD(HOJE,5),'marina')},n:[['Corretor A','Crédito aprovado']]},
 {m:'vista',w:'tami',v:TV('trilhas','esc'),x:'Em paralelo, a escritura começa: Tami junta os documentos da escritura com o cartório.',r:c=>{mv(c,'esc','documentos da escritura','tami');setF(c,'esc',{cart:'1º Tabelião de Notas (amostra)'},'tami');setNx(c,'esc','tami','Enviar documentos ao escrevente',addD(HOJE,4),'tami')}},
-{w:'marina',v:TV('contrato',null,'minuta'),x:'Marina redige o contrato (CCV) e envia para o Gilson aprovar.',r:c=>{mv(c,'ccv','em redação','marina');wEdit(c,'marina',4,'As chaves são entregues em até 30 dias após o registro.');mnSend(c,'marina')},n:[['Gilson','Minuta v01 aguardando sua aprovação']]},
+{w:'marina',v:TV('contrato',null,'minuta'),x:'Marina redige o contrato (CCV) e envia para aprovação. Gilson, Marina e Raphael são avisados.',r:c=>{mv(c,'ccv','em redação','marina');wEdit(c,'marina',4,'As chaves são entregues em até 30 dias após o registro.');mnSend(c,'marina')},n:[['Gilson, Marina e Raphael','Minuta v01 aguardando aprovação']]},
 {w:'gilson',mfa:'Aprovar a minuta v01',v:TV('contrato',null,'minuta'),x:'Gilson revisa e aprova a v01 com o código do celular (MFA). Ela vira a versão vigente.',r:c=>mnOk(c,'gilson'),n:[['Marina','Minuta aprovada']]},
 {w:'marina',v:TV('contrato',null,'apont'),ai:'rev',x:'Marina envia a v01 às partes. O advogado do comprador devolve 3 pedidos: cada um vira um apontamento por cláusula. A IA aponta o que merece atenção (só aponta).',r:c=>{mnParts(c,'marina');addAp(c,'marina',7,'advogado do comprador','Reduzir a multa por desistência de 20% para 5%.');addAp(c,'marina',9,'advogado do comprador','Arras penitenciais em vez de confirmatórias.');addAp(c,'marina',4,'advogado do comprador','Chaves em 60 dias após o registro.')}},
 {w:'marina',v:TV('contrato',null,'apont'),x:'Marina decide os pedidos (recusa 2, ajusta 1), ajusta a cláusula 4 e envia a v02 para aprovação.',r:c=>{const a=c.mn.ap;decAp(c,'marina',a[0],'recusado','Desequilibra a garantia do vendedor.');decAp(c,'marina',a[1],'recusado','Tira garantia do vendedor (CC art. 420).');decAp(c,'marina',a[2],'ajustado','Fica em 45 dias.');wEdit(c,'marina',4,'As chaves são entregues em até 45 dias após o registro.');mnSend(c,'marina')},n:[['Gilson','Minuta v02 aguardando sua aprovação']]},
-{w:'gilson',mfa:'Aprovar a minuta v02',v:TV('contrato',null,'minuta'),x:'Gilson aprova a v02 (MFA).',r:c=>mnOk(c,'gilson')},
+{w:'marina',mfa:'Aprovar a minuta v02',v:TV('contrato',null,'minuta'),x:'Marina também pode dar o aceite: ela mesma aprova a v02 (código do celular). Gilson e Raphael são avisados.',r:c=>mnOk(c,'marina'),n:[['Gilson e Raphael','Minuta v02 aprovada por Marina']]},
 {m:'fin',w:'marina',v:TV('contrato',null,'apont'),x:'Marina envia a v02 (rodada 2). O advogado volta a pedir a redução da multa: o sistema marca como REINCIDENTE. Marina recusa de novo e envia a v03.',r:c=>{mnParts(c,'marina');const a=addAp(c,'marina',7,'advogado do comprador','Reduzir a multa para 10%.');decAp(c,'marina',a,'recusado','Mesmo ponto já recusado na v01.');wEdit(c,'marina',7,'Quem desistir paga multa de 20% do preço; o valor do sinal é abatido.');mnSend(c,'marina')},n:[['Gilson','Minuta v03 aguardando sua aprovação']]},
 {m:'fin',w:'gilson',mfa:'Aprovar a minuta v03',v:TV('contrato',null,'minuta'),x:'Gilson aprova a v03 (MFA).',r:c=>mnOk(c,'gilson')},
 {w:'marina',v:TV('trilhas','ccv'),x:'Marina envia o contrato para assinatura digital na D4Sign.',r:c=>{setF(c,'ccv',{assin:'D4Sign (digital)',d4:'aguardando assinaturas'},'marina');mv(c,'ccv','aguardando assinatura (D4Sign)','marina','Contrato enviado para assinatura digital.');setNx(c,'ccv','tami','Acompanhar as assinaturas',addD(HOJE,2),'marina')}},
@@ -508,12 +699,12 @@ function simStart(mode){const fin=mode!=='vista',id='s'+(++TRN);const c={id,cod:
  SIM={on:true,mode,i:-1,st:STEPS.filter(s=>!s.m||s.m===(fin?'fin':'vista')),c,snaps:[]};simNext()}
 function simNext(){const j=SIM.i+1;if(j>=SIM.st.length)return simEnd();const s=SIM.st[j];
  const go=mo=>{s.r(SIM.c,mo);SIM.i=j;SIM.snaps[j]=JSON.stringify(SIM.c);simView(s);if(s.n)setTimeout(()=>toast(s.n.map(([to,t])=>W(to,t)).join('\n')),50)};
- if(s.mfa)mfa({t:s.mfa,d:s.zip?'Exportar a pasta pede um motivo e o código do celular.':'Aprovar a minuta pede o código do celular do Gilson (MFA).',motivo:!!s.zip,note:s.zip?'Inclui hash; HD deve ser criptografado.':'',cb:go});else go()}
+ if(s.mfa)mfa({t:s.mfa,d:s.zip?'Exportar a pasta pede um motivo e o código do celular.':'Aprovar a minuta pede o código do celular de quem aprova (MFA).',motivo:!!s.zip,note:s.zip?'Inclui hash; HD deve ser criptografado.':'',cb:go});else go()}
 function simBack(){if(SIM.i<=0)return;SIM.i--;const nc=JSON.parse(SIM.snaps[SIM.i]);const ix=CS.findIndex(x=>x.id===nc.id);CS[ix]=nc;SIM.c=nc;simView(SIM.st[SIM.i])}
 function simView(s){S.me=s.w;S.cid=SIM.c.id;Object.assign(S,{scr:'ficha',tab:'trilhas',ctab:'minuta',trk:null,ai:s.ai||null,dev:false,pend:null,filt:'todos',etf:'',q:''},s.v);render('#simNext')}
 function simEnd(){SIM={on:false};S.me='gilson';S.scr='proc';render('h1');toast('Simulação encerrada. O processo simulado continua na lista para você explorar.')}
-function simBar(){const b=$('#simbar');if(!SIM.on||SIM.i<0){b.hidden=true;b.innerHTML='';return}const s=SIM.st[SIM.i],n=SIM.st.length,nx=SIM.st[SIM.i+1];b.hidden=false;
- b.innerHTML=`<div><b>Passo ${SIM.i+1} de ${n}</b> · quem age: <b>${un(s.w)}</b> (${ROLE[USERS[s.w].r]}) <span class="amo">AMOSTRA</span></div><p aria-live="polite">${esc(s.x)}</p><div class="flex"><button class="btn sm sec" data-a="simback" ${SIM.i<=0?'disabled':''}>Voltar</button><button class="btn sm" id="simNext" data-a="simnext">${nx?'Próximo':'Concluir'}${nx&&nx.mfa?' (pede código)':''}</button><button class="btn sm sec" data-a="simexit">Sair</button></div>`}
+function simBar(){const b=$('#simbar');if(!SIM.on||SIM.i<0){b.hidden=true;b.innerHTML='';document.body.classList.remove('simon');return}const s=SIM.st[SIM.i],n=SIM.st.length,nx=SIM.st[SIM.i+1];b.hidden=false;document.body.classList.add('simon');
+ b.innerHTML=`<div class="sh"><span>Passo <b>${SIM.i+1}</b> de ${n}</span><span aria-hidden="true">·</span><span>quem age: <b>${un(s.w)}</b> (${ROLE[USERS[s.w].r]})</span><span class="amo">AMOSTRA</span></div><div class="sp" aria-hidden="true"><i style="width:${Math.round((SIM.i+1)/n*100)}%"></i></div><p aria-live="polite">${esc(s.x)}</p><div class="sa"><button class="btn ghost sm" data-a="simback" ${SIM.i<=0?'disabled':''}>Voltar</button><button class="btn ghost sm" data-a="simexit">Sair</button><button class="btn pri sm" id="simNext" data-a="simnext">${nx?'Próximo':'Concluir'}${nx&&nx.mfa?' (pede código)':''}</button></div>`}
 
 /* ---------- MFA step-up ---------- */
 let MFA_CB=null;
@@ -530,10 +721,11 @@ function applyTheme(){document.documentElement.dataset.theme=TH;$('#themeBtn').s
 function copy(t){const done=()=>toast('Rascunho copiado. Cole na conversa e ajuste se quiser.');const fb=()=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){ok=false}a.remove();if(ok)done();else toast('Não deu para copiar automaticamente: selecione o texto do rascunho e copie.')};if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(done,fb);else fb()}
 const sel=t=>`[data-a="${t.dataset.a}"]${t.dataset.v?`[data-v="${t.dataset.v}"]`:''}`;
 function W2(c,to,txt){return `WhatsApp para ${to}: ${c.cod} · ${txt} · link do processo`}
+/* "Ver como": seletor compacto no cabeçalho (antes eram botões data-a="as") */
+function asUser(v){if(!USERS[v])return;S.me=v;S.dev=false;S.ai=null;S.pend=null;S.filt='todos';S.scr='proc';render('h1');toast(`Agora você vê como ${un(v)} (${ROLE[USERS[v].r]}).`)}
 
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t||t.disabled)return;const a=t.dataset.a,v=t.dataset.v,c=cur();let r='keep';
  switch(a){
- case 'as':S.me=v;S.dev=false;S.ai=null;S.pend=null;S.filt='todos';S.scr='proc';r='h1';toast(`Agora você vê como ${un(v)} (${ROLE[USERS[v].r]}).`);break;
  case 'go':S.scr=v;S.dev=false;r='h1';break;
  case 'open':S.cid=v;S.scr='ficha';S.tab=isB()?'status':'trilhas';S.trk=null;S.ctab='minuta';S.dev=false;S.ai=null;r='h1';break;
  case 'tab':S.tab=v;S.ai=null;break;
@@ -543,8 +735,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t
  case 'theme':TH=TH==='dark'?'light':'dark';applyTheme();r=null;break;
  case 'enc':c.enc=true;addEv(c,{k:'Processo encerrado',pub:'Processo encerrado. Venda concluída!'});toast(W2(c,'Gilson','Processo encerrado'));break;
  case 'accgo':S.acc=c.id;S.scr='acc';r='h1';break;
- case 'mn-send':mnSend(c,S.me);toast(W2(c,'Gilson',`Minuta ${vn(c.mn.w.n)} aguardando sua aprovação`));break;
- case 'mn-ok':r=null;mfa({t:`Aprovar a minuta ${vn(c.mn.w.n)}`,d:'Aprovar a minuta pede o código do seu celular (MFA).',cb:()=>{mnOk(c,S.me);toast(W2(c,'Marina','Minuta aprovada'));render()}});break;
+ case 'mn-send':mnSend(c,S.me);toast(W2(c,'Gilson, Marina e Raphael',`Minuta ${vn(c.mn.w.n)} aguardando aprovação`));break;
+ case 'mn-ok':r=null;mfa({t:`Aprovar a minuta ${vn(c.mn.w.n)}`,d:'Aprovar a minuta pede o código do seu celular (MFA).',cb:()=>{mnOk(c,S.me);toast(W2(c,'Gilson, Marina e Raphael',`Minuta aprovada por ${un(S.me)}`));render()}});break;
  case 'mn-dev':S.dev=!S.dev;break;
  case 'mn-parts':mnParts(c,S.me);toast('Minuta enviada às partes (simulação).');break;
  case 'mn-sign':setF(c,'ccv',{assin:'D4Sign (digital)',d4:'aguardando assinaturas'},S.me);mv(c,'ccv','aguardando assinatura (D4Sign)',S.me,'Contrato enviado para assinatura digital.');toast('Enviado à D4Sign (simulação).');break;
@@ -576,7 +768,8 @@ function triRun(){if(S.prog!==null)return;S.prog=0;render('[data-a="trun"]');con
  if(S.prog>=100){clearInterval(iv);S.prog=null;TRI.unshift({id:'n'+(++TRN),c:S.tc,de:S.tc==='wa'?'Josi (time ONE)':'Cartório de Notas (amostra)',p:'P2',cid:'c5',res:'Cartório pediu uma nova certidão para a Casa 7.',dr:'Obrigado! Vamos providenciar ainda hoje.',lida:false,arq:false});toast('Análise concluída: 1 conversa nova (P2), ligada à Casa 7.');if(S.scr==='tri')render('[data-a="trun"]')}},250)}
 
 document.addEventListener('change',e=>{const t=e.target,k=t.dataset.ch;if(!k)return;
- if(k==='etf'){S.etf=t.value;$('#plist').innerHTML=listHtml()}
+ if(k==='as'){asUser(t.value)}
+ else if(k==='etf'){S.etf=t.value;$('#plist').innerHTML=listHtml()}
  else if(k==='tp'){TRI.find(x=>x.id===t.dataset.v).p=t.value;toast(`Prioridade alterada para ${t.value}. A IA aprende com a sua correção.`);render(`#tp_${t.dataset.v}`)}
  else if(k==='av'){AV[t.dataset.u][t.dataset.k]=t.checked;toast(t.checked?'Aviso ligado.':'Aviso silenciado.')}
  else if(k==='dig'){DIG=t.value||DIG;render('#dig');toast(`Resumo diário às ${DIG}.`)}

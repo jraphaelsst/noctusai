@@ -32,7 +32,7 @@ pergunta status por telefone; o contrato fecha em menos rodadas.
 | D7 | Etapas **e subetapas**, com campos de status estruturados em todas. |
 | D8 | **Duas assinaturas**: financiado = contrato de compra e venda (CCV) + contrato do banco; à vista = CCV + escritura. |
 | D9 | Fim: … → chaves → nota fiscal → encerrado. |
-| D10 | Contrato: admin/Marina redige → Marina conclui e envia para aprovação → **Gilson revisa e aprova** (vira vigente) ou devolve com apontamentos → enviado às partes; cada pedido das partes vira apontamento e o ciclo se repete. Gilson valida tudo no final. |
+| D10 | Contrato: admin/Marina redige → **Gilson ou Marina aprovam** (vira vigente) ou devolvem com apontamentos → enviado às partes; cada pedido das partes vira apontamento e o ciclo se repete. **Revisado 2026-12-05 (dono):** Marina também dá o aceite e **pode aprovar a minuta que ela mesma redigiu** (sem segunda revisão obrigatória); quem redige pode também "enviar para aprovação" para o outro revisar. Aviso de minuta enviada/aprovada vai para **Gilson, Marina e Raphael** (dono da NoctusAI). Substitui "só o Gilson aprova". |
 | D11 | Papéis: Gilson = dono (acesso total, MFA). Admins = Josi, Tami (secretárias), Marina (jurídico; contratos do negócio e do financiamento), Cindy (corretora com papel de admin aqui) — **todos os admins fazem tudo**, com log de quem fez o quê. Corretores = só os processos das casas deles, **só aba Status + registrar propostas**. |
 | D12 | Indicador **"não visto"** por usuário, como conversas não abertas do WhatsApp. |
 | D13 | Avisos: WhatsApp interno + e-mail + resumo diário do Gilson. |
@@ -46,7 +46,8 @@ pergunta status por telefone; o contrato fecha em menos rodadas.
 | Papel | Quem | Vê | Faz |
 |---|---|---|---|
 | Dono | Gilson | todos os processos, tudo | tudo; aprova minuta; concede/revoga acessos; configura avisos |
-| Admin | Josi, Tami, Marina, Cindy | todos os processos, tudo | tudo exceto aprovar a minuta vigente e conceder papel de dono; registra campos, documentos, comentários, envia minuta para aprovação |
+| Aprovadora (Marina, papel admin + permissão `minuta.aprovar`) | Marina | todos os processos, tudo | tudo do admin **+ aprova/devolve a minuta** (inclusive a que ela redigiu), com AAL2 |
+| Admin | Josi, Tami, Marina, Cindy | todos os processos, tudo | tudo exceto aprovar a minuta (salvo Marina, linha acima) e conceder papel de dono; registra campos, documentos, comentários, envia minuta para aprovação |
 | Corretor | cada corretor | só processos em que é participante; **só a aba Status** (linha do tempo didática) | registrar proposta/contraproposta e retornos na própria negociação; comentar na aba Status |
 
 - Participação é por processo: o corretor que registra a proposta vira participante automaticamente; o Gilson (ou
@@ -57,7 +58,7 @@ pergunta status por telefone; o contrato fecha em menos rodadas.
   `== 401` / `== 403` estritos.
 - A visão do corretor é uma **projeção própria e mais estreita** (Status), não uma cópia filtrada da ficha: nunca
   carrega CPF/RG, documentos, minuta, valores internos ou comentários internos.
-- "Senha master" = papel Dono com MFA, nunca senha compartilhada. Comandos do Dono (aprovar minuta, conceder acesso)
+- "Senha master" = papel Dono com MFA, nunca senha compartilhada. Aprovar minuta (Gilson ou Marina), conceder acesso (só Dono)
   e a exportação .zip exigem **AAL2** no JWT (step-up), não só MFA cadastrado.
 
 **Controles obrigatórios (security, P0/P1):**
@@ -104,7 +105,7 @@ A tabela abaixo lista as subetapas e os campos por trilha (a numeração antiga 
 |---|---|---|
 | 1. Proposta | recebida → em avaliação (Gilson) → devolvida ao corretor · em negociação com o vendedor → contraproposta → **aceita** · recusada · desistência | valor proposto, forma (à vista / financiado / FGTS / permuta / parcelado), sinal proposto, condições, validade, rodada nº, quem propôs (comprador/vendedor), motivo de recusa |
 | 2. Documentos e certidões | solicitados → recebidos parcialmente → completos → certidões emitidas → certidão positiva em análise → aprovado pelo jurídico | checklist por parte (RG/CNH, estado civil, residência; FGTS se houver), matrícula, IPTU, certidões (vendedor, cônjuge, empresas, antigos proprietários < 5 anos), pendências |
-| 3. Contrato de compra e venda | em redação → aguardando aprovação do Gilson → devolvido pelo Gilson → **aprovado (vN vigente)** → enviado às partes → em revisão pelas partes (rodada N) → aguardando assinatura (D4Sign) → assinado | versão vigente, rodada, apontamentos abertos, modalidade de assinatura, link/estado D4Sign |
+| 3. Contrato de compra e venda | em redação → aguardando aprovação → devolvido para ajuste → **aprovado (vN vigente)** → enviado às partes → em revisão pelas partes (rodada N) → aguardando assinatura (D4Sign) → assinado | versão vigente, rodada, apontamentos abertos, modalidade de assinatura, link/estado D4Sign |
 | 4. Sinal | aguardando pagamento → pago | valor, data prevista, data paga, comprovante |
 | 5a. Financiamento (financiado) | documentação do comprador → simulação → análise de crédito (em análise / aprovado / reprovado) → avaliação do imóvel (vistoria agendada / laudo emitido) → análise jurídica / conformidade → contrato do banco (em confecção / enviado ao banco / em análise / aprovado / reprovado) → assinatura do contrato do banco agendada → assinado | banco (Caixa, Itaú, Santander, Bradesco…), contato no banco, valor financiado, uso de FGTS, previsão, pendências/exigências, documento faltante |
 | 5b. Escritura (à vista) | documentos da escritura → minuta com o escrevente → data agendada → escritura assinada | cartório, escrevente, data/hora, partes confirmadas, pendências |
@@ -119,7 +120,7 @@ Declaração **uma vez**, em `seed domain/real_estate` (configuração de imobil
 uma máquina de processo (proposta → em andamento → encerrado | cancelado) + **uma máquina por trilha** com as
 subetapas. Os eventos são os **nomes das arestas** (`credito_aprovado`, `laudo_emitido`, `registro_concluido`,
 `chaves_entregues`…), para que políticas assinem o evento certo; uma aresta genérica `subetapa_corrigida{motivo}` só
-para correção manual. Guardas: papel via `grants=` (só o Dono aprova a minuta), participação via `facts=`, ambos
+para correção manual. Guardas: papel via `grants=` (Dono ou permissão `minuta.aprovar` — Marina — aprova a minuta), participação via `facts=`, ambos
 resolvidos pelo SW na fonte da verdade. **Mudança de seed necessária:** a `state_machine` aceitar eventos de criação
 nomeados (`proposta_registrada`, `imported_initial_state`) — hoje só aceita `created` (architect B6). A lista final é
 validada pelo Gilson no mockup e pela Marina.
@@ -150,7 +151,7 @@ Regras do corte (fim da Wave 1, **antes** do Gilson usar o sistema — architect
 ## 5. Contrato com versões (agregado próprio, ligado à negociação por id)
 
 - Base existente: `atendimento_contrato_versoes` (append-only, numerada), gerador PDF+docx, revisão jurídica, D4Sign.
-- Novo: **uma versão vigente** (flag pela aprovação do Gilson); **apontamentos por cláusula**: cláusula, quem pediu
+- Novo: **uma versão vigente** (flag pela aprovação de Gilson ou Marina; o evento guarda quem aprovou); **apontamentos por cláusula**: cláusula, quem pediu
   (comprador/vendedor/advogado/interno), pedido, quem decide, decisão (aceito/recusado/ajustado), justificativa,
   versão em que entrou, **reincidência** (o mesmo ponto voltou — liga ao apontamento anterior).
 - Telas: Minuta (vigente + cópia de trabalho editável) · Apontamentos · Histórico (lê qualquer versão desde a v01,
@@ -232,7 +233,7 @@ corretor) avança o cursor. Lista em negrito + ponto + contador; ícone do app c
 |---|---|---|
 | Próxima ação muda de responsável | novo responsável | WhatsApp interno + e-mail |
 | Prazo vence hoje / venceu | responsável (+ Gilson se venceu há 2 dias) | WhatsApp + e-mail |
-| Minuta enviada para aprovação | Gilson | WhatsApp |
+| Minuta enviada para aprovação / aprovada | Gilson, Marina, Raphael | WhatsApp |
 | Proposta registrada | Gilson | WhatsApp |
 | Mudança de etapa da casa dele | corretor participante | WhatsApp |
 | Resumo diário (horário configurável) | Gilson | WhatsApp + e-mail |
@@ -343,5 +344,6 @@ vs respondida) · avisos enviados/silenciados.
 - [ ] Validação da lista de trilhas/subetapas e campos pelo Gilson (no mockup) e pela Marina.
 - [ ] Dono: o Status nasce já compartilhável por link com comprador/vendedor (desenho de seed) ou só interno?
 - [ ] Dono: a Esteira migra para a mesma state machine numa wave futura ou fica no `pipeline`?
+- [ ] Raphael como destinatário de avisos de minuta: qual usuário/papel ele tem na org da ONE (só recebe aviso, sem acesso a dados?) e cobertura no DPA.
 - [ ] Advogado/encarregado: tabela final de retenção (prazo COFECI), teste de balanceamento da triagem, mecanismo do
   art. 33 com o fornecedor de LLM, aviso de privacidade, aviso de não-parecer, cláusula de sigilo dos corretores, DPA.
