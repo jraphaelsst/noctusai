@@ -81,6 +81,20 @@ class ModelEntry:
     # px; 32 MB per request; >20 images per request -> 2000 px per image.
     vision_max_edge_px: Optional[int] = None
     vision_max_visual_tokens: Optional[int] = None
+    # Anthropic prompt-cache multipliers on THIS model's base input rate. They
+    # differ per model (pricing doc, "Cache hits and refreshes": 0.025x Fable
+    # 5.2 / 5.1, 0.05x Opus 5.5 / Sonnet 5.5, 0.1x the rest), so they live on
+    # the catalog row, not in a constant. None = the documented standard
+    # (`usage.STANDARD_CACHE_READ_MULTIPLIER` / `..._WRITE_...`, the 5-minute
+    # write tier — nothing here requests the 1-hour tier).
+    cache_read_multiplier: Optional[float] = None
+    cache_write_multiplier: Optional[float] = None
+    # Long-context step (Haiku 5.5 only today): a request whose PROMPT — every
+    # input token, cache reads and writes included — exceeds this many tokens
+    # is billed, whole, at the long-context rates below. None = flat pricing.
+    long_context_threshold_tokens: Optional[int] = None
+    long_context_cost_per_1m_input_tokens: Optional[float] = None
+    long_context_cost_per_1m_output_tokens: Optional[float] = None
 
 
 MODELS: Tuple[ModelEntry, ...] = (
@@ -341,6 +355,7 @@ MODELS: Tuple[ModelEntry, ...] = (
         description="Anthropic current mid-tier — balanced accuracy and cost, 1M context.",
         cost_per_1m_input_tokens=2.00,
         cost_per_1m_output_tokens=10.00,
+        cache_read_multiplier=0.05,
     ),
     ModelEntry(
         id="claude-sonnet-5-5",
@@ -350,6 +365,7 @@ MODELS: Tuple[ModelEntry, ...] = (
         description="Same model used for vision — accepts image content blocks.",
         cost_per_1m_input_tokens=2.00,
         cost_per_1m_output_tokens=10.00,
+        cache_read_multiplier=0.05,
         vision_max_edge_px=2576,
         vision_max_visual_tokens=4784,
     ),
@@ -361,6 +377,11 @@ MODELS: Tuple[ModelEntry, ...] = (
         description="Anthropic current fast tier — prompts up to 100K tokens (higher rate beyond).",
         cost_per_1m_input_tokens=0.10,
         cost_per_1m_output_tokens=0.50,
+        # Pricing doc: a prompt over 100,000 tokens (cache reads/writes
+        # counted) is billed whole at $0.50 / $2.50; cache hit stays 0.1x.
+        long_context_threshold_tokens=100_000,
+        long_context_cost_per_1m_input_tokens=0.50,
+        long_context_cost_per_1m_output_tokens=2.50,
     ),
     #: Opus 5.5 is the document-escalation pin (`documents.providers.
     #: ESCALATION_OCR_MODELS`, owner decision 2026-10-13); Fable 5.1 is the
@@ -374,6 +395,7 @@ MODELS: Tuple[ModelEntry, ...] = (
         description="Anthropic top tier — highest run-to-run consistency on real document scans.",
         cost_per_1m_input_tokens=4.00,
         cost_per_1m_output_tokens=20.00,
+        cache_read_multiplier=0.05,
     ),
     ModelEntry(
         id="claude-opus-5-5",
@@ -383,6 +405,31 @@ MODELS: Tuple[ModelEntry, ...] = (
         description="Same model used for vision — accepts image content blocks.",
         cost_per_1m_input_tokens=4.00,
         cost_per_1m_output_tokens=20.00,
+        cache_read_multiplier=0.05,
+        vision_max_edge_px=2576,
+        vision_max_visual_tokens=4784,
+    ),
+    #: Fable 5.2 — $8 / $40 per 1M, cache hit 0.025x ($0.20). Unpriced it
+    #: recorded every call at $0 and the budget guard never saw the spend.
+    ModelEntry(
+        id="claude-fable-5-2",
+        label="Claude Fable 5.2",
+        provider="anthropic",
+        kind="chat",
+        description="Anthropic most capable model, current generation.",
+        cost_per_1m_input_tokens=8.00,
+        cost_per_1m_output_tokens=40.00,
+        cache_read_multiplier=0.025,
+    ),
+    ModelEntry(
+        id="claude-fable-5-2",
+        label="Claude Fable 5.2 (Vision)",
+        provider="anthropic",
+        kind="vision",
+        description="Same model used for vision — accepts image content blocks.",
+        cost_per_1m_input_tokens=8.00,
+        cost_per_1m_output_tokens=40.00,
+        cache_read_multiplier=0.025,
         vision_max_edge_px=2576,
         vision_max_visual_tokens=4784,
     ),
@@ -394,6 +441,7 @@ MODELS: Tuple[ModelEntry, ...] = (
         description="Anthropic most capable model — 0 wrong values on the real-document benchmark.",
         cost_per_1m_input_tokens=10.00,
         cost_per_1m_output_tokens=50.00,
+        cache_read_multiplier=0.025,
     ),
     ModelEntry(
         id="claude-fable-5-1",
@@ -403,6 +451,7 @@ MODELS: Tuple[ModelEntry, ...] = (
         description="Same model used for vision — accepts image content blocks.",
         cost_per_1m_input_tokens=10.00,
         cost_per_1m_output_tokens=50.00,
+        cache_read_multiplier=0.025,
         vision_max_edge_px=2576,
         vision_max_visual_tokens=4784,
     ),
@@ -412,8 +461,10 @@ MODELS: Tuple[ModelEntry, ...] = (
         provider="anthropic",
         kind="chat",
         description="Anthropic flagship — highest accuracy.",
-        cost_per_1m_input_tokens=15.00,
-        cost_per_1m_output_tokens=75.00,
+        # $5 / $25 per 1M (pricing doc, 2026-12-05). It was registered at the
+        # Opus 4.1 price ($15 / $75), over-counting every call 3x.
+        cost_per_1m_input_tokens=5.00,
+        cost_per_1m_output_tokens=25.00,
     ),
     ModelEntry(
         id="claude-sonnet-4-6",
