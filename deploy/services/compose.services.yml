@@ -50,7 +50,7 @@ services:
   postgres:
     # Pinned 2026-11-15 to the digest PROD IS RUNNING: a floating 16 can bump the debian base (glibc collation
     # change = index corruption on the existing pgdata volume). Upgrades are a deliberate bump, never a re-pull.
-    image: postgres:16@sha256:f992505e18f114c1e5102ac4dcf00f791b44462f6a423d899320f0bbf80e386f
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     restart: unless-stopped
     logging: *logging-small
     networks:
