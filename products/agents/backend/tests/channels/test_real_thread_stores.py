@@ -184,7 +184,7 @@ def test_find_thread_is_agent_agnostic():
     row = _conv_row(org, agent, tipo="thread_lead")
     client = ScriptedClient(SimpleNamespace(data=[row]))
     assert SupabaseConversationStore(client).find_thread(org, "whatsapp", row["channel_ref"]) is not None
-    assert set(_eqs(client.log[0][1])) == {"org_id", "tipo", "channel", "channel_ref"}
+    assert set(_eqs(client.log[0][1])) == {"org_id", "tipo", "channel", "channel_ref", "status"}  # only the ACTIVE thread (archived = restarted test)
 
 
 def test_link_lead_ref_only_links_an_unlinked_thread():

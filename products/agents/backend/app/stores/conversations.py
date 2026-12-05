@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any, Protocol
+from typing import Any, Protocol, Sequence
 from uuid import UUID, uuid4
 
 from app.stores._db_errors import StudioConflict, exec_query
@@ -162,7 +162,17 @@ class ChannelConversationStore(Protocol):
     ) -> ConversationRecord | None:
         """Julia v2: the lead's THREAD for ``(org, channel, channel_ref)`` —
         whichever agent opened it (the thread is shared, §6). ``None`` when the
-        lead was never served."""
+        lead was never served. An ARCHIVED thread (a restarted test, 098) is not found: the next
+        message opens a fresh one."""
+        ...
+
+    def arquivar_thread(self, org_id: UUID, id: UUID) -> ConversationRecord:
+        """Archive a lead thread (``status='arquivada'``; nothing is deleted). Idempotent. Raises :class:`NotFound`."""
+        ...
+
+    def list_threads_ativas_por_telefone(self, telefones: Sequence[str]) -> list[ConversationRecord]:
+        """Every ACTIVE lead thread, across orgs, whose ``contact.phone_e164`` is one of ``telefones`` (newest
+        activity first). Platform-admin reads only (the test-conversations panel)."""
         ...
 
     def create_channel(
@@ -341,7 +351,7 @@ class FakeConversationStore:
     ) -> ConversationRecord | None:
         for row in self._rows.values():
             if (
-                row["org_id"] == org_id and row["agent_id"] == agent_id
+                row["org_id"] == org_id and row["agent_id"] == agent_id and row["status"] == "ativa"
                 and row["channel"] == channel and row["channel_ref"] == channel_ref
             ):
                 return self._to_record(row)
@@ -352,11 +362,28 @@ class FakeConversationStore:
     ) -> ConversationRecord | None:
         matches = [
             r for r in self._rows.values()
-            if r["org_id"] == org_id and r["tipo"] == "thread_lead"
+            if r["org_id"] == org_id and r["tipo"] == "thread_lead" and r["status"] == "ativa"
             and r["channel"] == channel and r["channel_ref"] == channel_ref
         ]
         matches.sort(key=lambda r: r["created_at"])
         return self._to_record(matches[0]) if matches else None
+
+    def arquivar_thread(self, org_id: UUID, id: UUID) -> ConversationRecord:
+        row = self._rows.get(id)
+        if row is None or row["org_id"] != org_id or row["tipo"] != "thread_lead":
+            raise NotFound(f"thread {id} not found for org {org_id}")
+        row["status"] = "arquivada"
+        row["updated_at"] = utcnow()
+        return self._to_record(row)
+
+    def list_threads_ativas_por_telefone(self, telefones: Sequence[str]) -> list[ConversationRecord]:
+        alvo = set(telefones)
+        rows = [
+            r for r in self._rows.values()
+            if r["tipo"] == "thread_lead" and r["status"] == "ativa" and (r.get("contact") or {}).get("phone_e164") in alvo
+        ]
+        rows.sort(key=lambda r: r["last_message_at"] or r["created_at"], reverse=True)
+        return [self._to_record(r) for r in rows]
 
     def create_channel(
         self, org_id: UUID, agent_id: UUID, channel: str, channel_ref: dict[str, Any],
@@ -661,6 +688,7 @@ class SupabaseConversationStore:
             .select("*")
             .eq("org_id", str(org_id))
             .eq("agent_id", str(agent_id))
+            .eq("status", "ativa")
             .eq("channel", channel)
             .eq("channel_ref", json.dumps(channel_ref, sort_keys=True))
             .limit(1)
@@ -677,6 +705,7 @@ class SupabaseConversationStore:
             .select("*")
             .eq("org_id", str(org_id))
             .eq("tipo", "thread_lead")
+            .eq("status", "ativa")
             .eq("channel", channel)
             .eq("channel_ref", json.dumps(channel_ref, sort_keys=True))
             .order("created_at")
@@ -685,6 +714,29 @@ class SupabaseConversationStore:
         )
         rows = resp.data or []
         return self._record(rows[0]) if rows else None
+
+    def arquivar_thread(self, org_id: UUID, id: UUID) -> ConversationRecord:
+        resp = (
+            self._table()
+            .update({"status": "arquivada", "updated_at": utcnow_iso()})
+            .eq("id", str(id)).eq("org_id", str(org_id)).eq("tipo", "thread_lead")
+            .execute()
+        )
+        rows = resp.data or []
+        if not rows:
+            raise NotFound(f"thread {id} not found for org {org_id}")
+        return self._record(rows[0])
+
+    def list_threads_ativas_por_telefone(self, telefones: Sequence[str]) -> list[ConversationRecord]:
+        if not telefones:
+            return []
+        resp = (
+            self._table().select("*")
+            .eq("tipo", "thread_lead").eq("status", "ativa")
+            .in_("contact->>phone_e164", list(telefones))
+            .order("updated_at", desc=True).limit(200).execute()
+        )
+        return [self._record(r) for r in (resp.data or [])]
 
     def create_channel(
         self, org_id: UUID, agent_id: UUID, channel: str, channel_ref: dict[str, Any],
