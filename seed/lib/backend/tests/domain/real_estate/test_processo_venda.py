@@ -89,7 +89,7 @@ def test_fields_have_no_free_text_type_and_text_is_a_reference():
 def test_modalidade_picks_financing_or_deed_never_both():
     for mod in pv.MODALIDADES:
         keys = [t.chave for t in pv.trilhas_para(mod)]
-        assert keys.count("documentos") == keys.count("contrato") == keys.count("sinal") == keys.count("fechamento") == 1
+        assert keys.count("documentos") == keys.count("contrato") == keys.count("sinal") == keys.count("registro") == keys.count("encerramento") == 1
         assert ("financiamento" in keys) != ("escritura" in keys), (mod, keys)
     assert "financiamento" in [t.chave for t in pv.trilhas_para("financiado")]
     assert "escritura" in [t.chave for t in pv.trilhas_para("a_vista")]
@@ -98,7 +98,7 @@ def test_modalidade_picks_financing_or_deed_never_both():
 
 
 def test_registro_demands_ccv_and_bank_contract_or_deed():
-    m = pv.trilha("fechamento").machine
+    m = pv.trilha("registro").machine
     a = "registro_a_protocolar"
     d = m.decide(a, "registro_protocolado")
     assert d.code is Code.GUARD_FAILED and d.failed_guard == "ccv_assinado"
@@ -111,7 +111,7 @@ def test_registro_demands_ccv_and_bank_contract_or_deed():
 
 
 def test_payment_and_keys_are_guarded_not_ordered_by_the_list():
-    m = pv.trilha("fechamento").machine
+    m = pv.trilha("encerramento").machine
     assert m.decide("pagamento_aguardando_liberacao", "vendedor_pago").failed_guard == "registro_concluido_ou_nao_financiado"
     assert m.decide("vendedor_pago", "chaves_agendadas").failed_guard == "pagamento_ou_escritura_assinada"
 
@@ -142,13 +142,18 @@ def test_happy_path_of_the_contract_track_walks_to_signed():
 
 
 def test_etapa_principal_is_the_first_unfinished_track_in_order():
-    est = {"documentos": "aprovado_pelo_juridico", "contrato": "em_revisao_pelas_partes", "sinal": "aguardando_pagamento",
-           "financiamento": "simulacao", "fechamento": "registro_a_protocolar"}
-    assert pv.etapa_principal(est) == "contrato"
-    est["contrato"] = "assinado"
+    est = {"sinal": "aguardando_pagamento", "documentos": "solicitados", "contrato": "em_revisao_pelas_partes",
+           "financiamento": "simulacao", "registro": "registro_a_protocolar", "encerramento": "pagamento_aguardando_liberacao"}
+    assert [t.chave for t in sorted(pv.TRILHAS, key=lambda t: (t.ordem, t.chave))] == [
+        "sinal", "documentos", "contrato", "escritura", "financiamento", "registro", "encerramento"]  # D31
     assert pv.etapa_principal(est) == "sinal"
+    est["sinal"] = "pago"
+    assert pv.etapa_principal(est) == "documentos"
+    est["documentos"] = "aprovado_pelo_juridico"
+    assert pv.etapa_principal(est) == "contrato"
     assert pv.etapa_principal({"documentos": "aprovado_pelo_juridico", "contrato": "assinado", "sinal": "pago",
-                               "escritura": "escritura_assinada", "fechamento": "nota_fiscal_emitida"}) is None
+                               "escritura": "escritura_assinada", "registro": "registro_concluido",
+                               "encerramento": "nota_fiscal_emitida"}) is None
     assert pv.etapa_principal({}) is None
 
 
@@ -165,8 +170,8 @@ def test_manual_correction_is_permissive_inside_the_track_but_needs_a_reason():
     assert pv.correcao_valida("contrato", "assinado", True)
     assert not pv.correcao_valida("contrato", "assinado", False)
     assert not pv.correcao_valida("contrato", "itbi_pago", True)  # another track's sub-stage
-    assert pv.estado_importado_valido("fechamento", "registro_em_exigencia")
-    assert not pv.estado_importado_valido("fechamento", "inventado")
+    assert pv.estado_importado_valido("registro", "registro_em_exigencia")
+    assert not pv.estado_importado_valido("registro", "inventado")
     with pytest.raises(KeyError):
         pv.trilha("nao_existe")
 
@@ -184,7 +189,7 @@ def test_itbi_is_a_substage_of_t4_with_overdue_and_late_payment(chave, antes, de
 
 
 def test_itbi_is_not_in_the_closing_track_any_more():
-    f = pv.trilha("fechamento")
+    f = pv.trilha("registro")
     assert not any(st.startswith("itbi") for st in f.machine.states)
     assert not any(c.nome.startswith("itbi") for c in f.campos)
     assert {"data_entrada_cartorio", "protocolo"} <= {c.nome for c in f.campos}
@@ -198,3 +203,41 @@ def test_itbi_legal_term_is_pack_data_per_municipality_never_a_guess():
         pv.prazo_legal_itbi("cidade_b", "2026-12-01", {})
     with pytest.raises(KeyError):
         pv.prazo_legal_itbi("cidade_a", "2026-12-01")  # the shipped table is empty: the agency declares its own
+
+
+# ---------------------------------------------------------------- D28-D33: order, sinal due date, installments, versions
+
+def test_closing_is_split_into_registro_and_encerramento_tracks():
+    assert {t.chave for t in pv.TRILHAS} >= {"registro", "encerramento"} and "fechamento" not in {t.chave for t in pv.TRILHAS}
+    assert "registro_concluido" in pv.trilha("registro").estados_finais
+    assert pv.trilha("encerramento").estado_inicial == "pagamento_aguardando_liberacao"
+    nomes = {c.nome for c in pv.trilha("registro").campos}
+    assert "data_entrada_cartorio" in nomes and not any(n.startswith("nota_fiscal") for n in nomes)
+
+
+def test_sinal_has_a_due_date_kind_and_banks_are_the_declared_list():
+    c = {c.nome: c for c in pv.trilha("sinal").campos}
+    assert c["vencimento"].opcoes == ("na_assinatura", "ate_24h", "ate_48h", "data")
+    assert set(pv._BANCOS) == {"itau", "bradesco", "santander", "caixa", "bb", "c6", "inter", "outro"}
+
+
+def test_entradas_none_after_the_financing_signing_and_composition_adds_up():
+    ok = [{"valor": 5000000, "marco": "na_assinatura"},
+          {"valor": 3000000, "marco": "na_assinatura_do_contrato_de_financiamento"},
+          {"valor": 1000000, "marco": "data", "data": "2026-12-10"}]
+    assert pv.validar_entradas(ok, assinatura_financiamento="2026-12-20") == []
+    late = [*ok[:2], {"valor": 1000000, "marco": "data", "data": "2026-12-21"}]
+    assert any("after the financing" in p for p in pv.validar_entradas(late, assinatura_financiamento="2026-12-20"))
+    assert any("proposed value" in p for p in pv.validar_entradas(ok, valor_proposto=100, sinal=1))
+    assert pv.validar_entradas(ok, valor_proposto=20000000, sinal=1000000, saldo_financiado=10000000) == []
+    for bad in ({"valor": 12.5, "marco": "na_assinatura"}, {"valor": 1, "marco": "depois"}, {"valor": 1, "marco": "data"},
+                {"valor": 1, "marco": "na_assinatura", "data": "2026-12-01"}):
+        assert pv.validar_entradas([bad])
+
+
+def test_contract_versions_carry_number_and_a_timestamp_with_hour():
+    c = {c.nome: c for c in pv.trilha("contrato").campos}
+    assert pv.validar_campo(c["versao_vigente"], 4)
+    assert pv.validar_campo(c["versao_gerada_em"], "2026-12-05T14:32:10-03:00")
+    for bad in ("2026-12-05", "2026-12-05T14:32:10", "ontem", 1):
+        assert not pv.validar_campo(c["versao_gerada_em"], bad)
