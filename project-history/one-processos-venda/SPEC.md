@@ -40,6 +40,13 @@ pergunta status por telefone; o contrato fecha em menos rodadas.
 | D15 | Triagem IA: WhatsApp (WAHA, número atual, risco aceito por escrito) + Gmail (Workspace; app externo em produção não verificado, `gmail.modify`, admin do Workspace da ONE marca o app como confiável). **Acesso (dono, 2026-12-05): o módulo de WhatsApp/e-mail — conversas, análises, priorizações — é visível só para Gilson e Raphael.** Negociações e acompanhamento de contratos seguem acessíveis a todos conforme os papéis. |
 | D16 | Mockup interativo para o Gilson comentar; **o build segue em paralelo até prod** exatamente como o mockup; os comentários dele viram mudanças. |
 | D17 | assistant vai para produção (aprovado). O dono autorizou em chat, 2026-12-05: "eu autorizo deploy para produção de tudo" — registrar essa frase via `noctus.dev.prod_consent` em cada promoção. |
+| D18 | (2026-12-05) Admin pode registrar proposta em nome de um corretor; o corretor escolhido vira participante na hora. |
+| D19 | (2026-12-05) Encerrar exige NF emitida; o Gilson pode encerrar sem NF com motivo escrito (registrado). |
+| D20 | (2026-12-05) Apagar documento pessoal a pedido do cliente: Gilson e admins, com motivo e log, **sem** código do celular. |
+| D21 | (2026-12-05) Comentário de corretor: ele escolhe "visível no Status" ou "só equipe ONE". |
+| D22 | (2026-12-05, Mônica revisando o mockup) **Rodadas de negociação com valores**: proposta → contraproposta do vendedor → contra-contraproposta do comprador → … (quantas houver), cada rodada com quem propôs, valor, composição e resposta (aceita/recusada/contraproposta/expirada). O histórico de valores **nunca some** — é o que o Gilson olha para validar. |
+| D23 | (2026-12-05, Mônica) **Composição do pagamento estruturada** (não texto livre): valor do imóvel (tabela), valor proposto, sinal, entrada 1, entrada 2 (+ mais parcelas se houver), FGTS, saldo financiado; a soma é checada contra o valor proposto. Financiado ⇒ **banco** (Itaú, Caixa, Bradesco, Santander, Inter, BB, outro) + **origem do financiamento**: "já aprovado em outro lugar" ou "vai fazer com a ONE" (receita de correspondente — campo de métrica). |
+| D24 | (2026-12-05, dono + Mônica) **Formatação em todo campo**: dinheiro em BRL com máscara ao digitar (`1.290.000,00`, armazenado em centavos inteiros, nunca string/float); datas por seletor e `date` ISO no banco (exibidas `dd/mm/aaaa`), nunca string livre; percentuais, telefone, CPF/CNPJ, CEP com máscara e validação. Regra para mockup, API (tipos no contrato) e banco. |
 
 ## 3. Papéis e permissões
 
