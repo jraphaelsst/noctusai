@@ -183,7 +183,7 @@ def test_merge_overrides_existing_with_policy_but_wildcard_keeps_them():
     assert forced["markOnline"] is False and forced["store"]["fullSync"] is False
     kept = _merged_session_config(existing, [], None)["config"]["noweb"]
     assert kept["markOnline"] is True and kept["store"]["fullSync"] is True
-    assert _session_config()["config"]["noweb"]["store"]["fullSync"] is True  # legacy default untouched
+    assert _session_config()["config"]["noweb"]["store"]["fullSync"] is False  # new lines default off (retention)
 
 
 def test_set_webhook_on_a_policy_line_pins_presence_off():
