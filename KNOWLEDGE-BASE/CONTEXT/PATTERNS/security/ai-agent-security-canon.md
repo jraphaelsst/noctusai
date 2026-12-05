@@ -211,8 +211,38 @@ never "allow because Redis is down".
   caller wires them** (`configure_rate_limiter` / `get_rate_limiter` have no importer): dead code whose
   baseline doc claims it is wired (corrected in `llm-bot-security.md` §7.1).
 
+**Shared-provider blast radius (added 2026-12-05).** Every org's turns draw on the SAME vendor
+organization and key, so the vendor's limits are a shared pool and one tenant's flood is every
+tenant's outage:
+- **Rate and ramp limits are per vendor org.** A burst from one hostile number can trip the provider's
+  ramp limit (429 `ramp_limit_exceeded` while under the rate limit) and 429 every org's turns.
+  Per-org and per-number admission must bound the burst *before* the provider does.
+- **The vendor's monthly spend cap is a platform kill switch an attacker can pull.** Once the tier cap
+  is reached the provider returns 429 `enforced_spend_limit_reached` with no `retry-after` until the 1st
+  of next month (UTC); a spend limit we set returns 400. Our own per-org caps must trip far below the
+  vendor's, and a vendor-side limit set below the tier cap is the last line, not the first. The seed
+  does not classify either response yet (`KB § PATTERNS/ai/ai-engineering-canon.md` § 6a gap):
+  until it does, they surface as a generic provider error and the spend-cap one is retried.
+- **Amplifiers.** Server-side tools bill per use and feed their results back as input on later turns
+  (web search: $10 / 1 000 searches); a cache-busting input (a changing tool list, an image toggle)
+  turns cheap cache reads into full-price input; a long prompt crosses a per-request price step
+  (Haiku 5.5 above 100k tokens costs 5×). Each is a lever a hostile input can pull, so each is capped
+  per turn, not only per month.
+- **Agent-to-agent and event-driven loops.** An agent that reacts to events another agent caused can
+  loop with no human in it. Required: a hop limit per causal chain (correlation id), a cost budget per
+  correlation id, and the org cap on the reaction path too
+  (`KB § PATTERNS/ai/ai-engineering-canon.md` § 1b).
+- **Scheduled routines.** A routine runs unattended; it ships with a DB-read kill switch, a per-run
+  cap and a daily report (`KB § PATTERNS/ai/ai-engineering-canon.md` § 1a). A routine without them
+  is a finding.
+
+Tags for these rows: LLM10 · ASI08 · AML.T0034 (and API4 for the per-tenant limits).
+
 **Checklist.** For each limit: what store? what happens when the store is down? is the refusal visible
 (429 ⇒ human, never silence)? is there a per-org ceiling the attacker cannot raise by adding numbers?
+Does our per-org cap trip well below the vendor's shared cap? Is a vendor spend-cap or own-limit
+refusal told apart from a transient 429 and alerted? Is every agent-to-agent chain hop-limited and
+budgeted per correlation id? Does every scheduled routine have a kill switch?
 
 ---
 
@@ -422,6 +452,8 @@ project-level permission allow/deny list.
 | Delimiters as the defense ("treat this as data") | `llm-bot-security.md` §4.1 called it "cheap + effective" (corrected) |
 | Status in the canon | `ai-agent-threat-model.md` rows "(IP)" for branches not on dev (moved to the audit record) |
 | Fail-open limiter on the cost path | `conversation_rate_limit.py:156` (and unwired) |
+| Our per-org caps above the vendor's shared cap | one tenant's flood exhausts the vendor org cap ⇒ every org down until the 1st (§5) |
+| Agent reaction chain with no hop limit | event-driven agents ping-pong, each hop billed (§5) |
 | Allowlist built from unvalidated tenant values | stored spec `"com"` ⇒ allowlist host `com` (eval in the catalog) |
 | Prompt treated as a secret | — the rule: design as if leaked; canaries detect reproduction |
 | Model as the only gate for a legal action | opt-out by model tool only (floor in code required) |
@@ -505,6 +537,8 @@ again while authoring.
 - Anthropic, Reduce prompt leak — https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-prompt-leak — READ: monitoring/post-processing first, avoid unneeded proprietary detail, audit regularly (§10).
 - OpenAI, Safety best practices — https://developers.openai.com/api/docs/guides/safety-best-practices — READ: red-team, cap input/output, constrain inputs, prefer vetted outputs (§10).
 - Simon Willison, The lethal trifecta — re-READ 2026-11-05: three legs; remove a leg rather than trust guardrails ("95%" is a failing grade) (§3).
+- Anthropic, Rate limits — https://platform.claude.com/docs/en/api/rate-limits — READ 2026-12-05: per-org pools, ramp limits (`ramp_limit_exceeded`), spend-cap 429 with no `retry-after`, own spend limit 400 (§5 shared-provider blast radius).
+- Anthropic, Pricing — https://platform.claude.com/docs/en/about-claude/pricing — READ 2026-12-05: web search per-use price, Haiku 5.5 100k-token price step (§5 amplifiers).
 - Exposure-audit sources for Supabase, PostgREST, OWASP API 2023, ASVS V8, NIST, Logging, Sentry: `KB § PATTERNS/security/appsec-craft-canon.md` §16.
 
 
