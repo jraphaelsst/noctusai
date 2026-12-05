@@ -72,6 +72,7 @@ the stream's `maxlen` window.
   `maxlen` silently loses the oldest entries — same trade-off Redis Streams
   always make; a consumer that needs stronger durability persists messages
   to its own DB table and treats the bus as delivery, not storage.
+- **`ttl_seconds=` bounds the window in TIME too** (`get_realtime_bus(..., ttl_seconds=)`; Redis: `XADD MINID` trims on every publish + `EXPIRE` on the key so an idle scope vanishes whole; Fake: id-timestamp trim on publish). A stream that carries message text sets it: the WhatsApp inbox bus uses `DEFAULT_INBOX_TTL_SECONDS` (24 h), because the stream exists only for a browser's reconnect (LGPD retention inventory, gap L4). An erased chat also `redact`s its own events (`apagar_dados_do_chat(..., bus=)`).
 - **`redact(scope, predicate)` purges the retained window** (data minimisation
   after the fact): deletes matching entries (Redis: bounded `XRANGE` + `XDEL`;
   never a masked re-append, which would change ids/order for resuming clients).

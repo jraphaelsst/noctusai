@@ -37,6 +37,10 @@ logger = logging.getLogger(__name__)
 
 _DEFAULT_KEY_PREFIX = "rt:"
 _DEFAULT_STREAM_MAXLEN = 1000
+#: A retained event carries message text, so the window is also bounded in TIME when a consumer asks (`ttl_seconds`).
+#: The stream only exists so a browser can resume after a reconnect: a day is generous for that and is the retention the
+#: LGPD inventory states for the inbox stream (data-retention gap L4).
+DEFAULT_INBOX_TTL_SECONDS = 24 * 60 * 60
 _REDACT_SLACK = 200  # Redis approximate-MAXLEN overshoot allowance for `redact`
 _DEFAULT_POLL_BLOCK_MS = 20_000  # XREAD BLOCK per poll — bounds the leaked
 # background thread on disconnect (see RedisRealtimeBus docstring) while
@@ -137,12 +141,13 @@ class _MonotonicIdGenerator:
     required for Fake/Real parity tests to assert on id ORDERING, not
     just id presence."""
 
-    def __init__(self) -> None:
+    def __init__(self, clock: Callable[[], float] = time.time) -> None:
         self._last_ms = 0
         self._last_seq = -1
+        self._clock = clock
 
     def next_id(self) -> str:
-        ms = int(time.time() * 1000)
+        ms = int(self._clock() * 1000)
         if ms > self._last_ms:
             self._last_ms = ms
             self._last_seq = 0
@@ -162,11 +167,23 @@ class FakeRealtimeBus:
     yet — no busy-polling, matching `RedisRealtimeBus`'s `XREAD BLOCK`
     behavior (which sleeps inside Redis rather than spinning)."""
 
-    def __init__(self, *, maxlen: int = _DEFAULT_STREAM_MAXLEN) -> None:
+    def __init__(
+        self,
+        *,
+        maxlen: int = _DEFAULT_STREAM_MAXLEN,
+        ttl_seconds: int | None = None,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
         self._maxlen = maxlen
+        self._ttl_seconds = ttl_seconds
+        self._clock = clock
         self._streams: dict[str, list[RealtimeEvent]] = {}
         self._conditions: dict[str, asyncio.Condition] = {}
         self._id_generators: dict[str, _MonotonicIdGenerator] = {}
+
+    @property
+    def ttl_seconds(self) -> int | None:
+        return self._ttl_seconds
 
     def _condition_for(self, scope: str) -> asyncio.Condition:
         cond = self._conditions.get(scope)
@@ -178,7 +195,7 @@ class FakeRealtimeBus:
     def _id_generator_for(self, scope: str) -> _MonotonicIdGenerator:
         gen = self._id_generators.get(scope)
         if gen is None:
-            gen = _MonotonicIdGenerator()
+            gen = _MonotonicIdGenerator(self._clock)
             self._id_generators[scope] = gen
         return gen
 
@@ -191,6 +208,9 @@ class FakeRealtimeBus:
             buf.append(record)
             if len(buf) > self._maxlen:
                 del buf[: len(buf) - self._maxlen]
+            if self._ttl_seconds is not None:
+                horizon = int(self._clock() * 1000) - self._ttl_seconds * 1000
+                buf[:] = [e for e in buf if _parse_event_id(e.id)[0] >= horizon]
             cond.notify_all()
         return event_id
 
@@ -245,7 +265,10 @@ class StreamRedis(Protocol):
         id: str = "*",
         maxlen: int | None = None,
         approximate: bool = True,
+        minid: str | None = None,
     ) -> Any: ...
+
+    def expire(self, name: str, time: int) -> Any: ...
 
     def xread(
         self,
@@ -300,11 +323,20 @@ class RedisRealtimeBus:
         key_prefix: str = _DEFAULT_KEY_PREFIX,
         maxlen: int = _DEFAULT_STREAM_MAXLEN,
         poll_block_ms: int = _DEFAULT_POLL_BLOCK_MS,
+        ttl_seconds: int | None = None,
+        clock: Callable[[], float] = time.time,
     ) -> None:
         self._redis = redis_client
         self._prefix = key_prefix
         self._maxlen = maxlen
         self._poll_block_ms = poll_block_ms
+        self._ttl_seconds = ttl_seconds
+        self._clock = clock
+
+    @property
+    def ttl_seconds(self) -> int | None:
+        """Retention of an event, in seconds; `None` = bounded by `maxlen` only."""
+        return self._ttl_seconds
 
     def _key(self, scope: str) -> str:
         return f"{self._prefix}{scope}"
@@ -314,14 +346,23 @@ class RedisRealtimeBus:
             "event": event,
             "payload": json.dumps(payload, separators=(",", ":"), default=str),
         }
+        key = self._key(scope)
+        extra: dict[str, Any] = {}
+        if self._ttl_seconds is not None:
+            # Time bound, two layers: every publish trims what is older than the ttl (MINID), and the key itself
+            # expires `ttl` after its last event so an idle scope leaves nothing behind.
+            extra["minid"] = f"{int(self._clock() * 1000) - self._ttl_seconds * 1000}-0"
         raw_id = await asyncio.to_thread(
             self._redis.xadd,
-            self._key(scope),
+            key,
             fields,
             id="*",
             maxlen=self._maxlen,
             approximate=True,
+            **extra,
         )
+        if self._ttl_seconds is not None:
+            await asyncio.to_thread(self._redis.expire, key, self._ttl_seconds)
         return _decode(raw_id)
 
     async def redact(
@@ -417,6 +458,7 @@ def get_realtime_bus(
     key_prefix: str = _DEFAULT_KEY_PREFIX,
     maxlen: int = _DEFAULT_STREAM_MAXLEN,
     poll_block_ms: int = _DEFAULT_POLL_BLOCK_MS,
+    ttl_seconds: int | None = None,
 ) -> RealtimeBus:
     """Return `RedisRealtimeBus` when a Redis client/url is supplied;
     `FakeRealtimeBus` otherwise. Mirrors `get_webhook_dedup()`'s
@@ -436,9 +478,9 @@ def get_realtime_bus(
 
         client = make_redis_client(redis_url)
     if client is None:
-        return FakeRealtimeBus(maxlen=maxlen)
+        return FakeRealtimeBus(maxlen=maxlen, ttl_seconds=ttl_seconds)
     return RedisRealtimeBus(
-        client, key_prefix=key_prefix, maxlen=maxlen, poll_block_ms=poll_block_ms
+        client, key_prefix=key_prefix, maxlen=maxlen, poll_block_ms=poll_block_ms, ttl_seconds=ttl_seconds
     )
 
 

@@ -19,6 +19,7 @@ knowledge of WhatsApp, connections, or auth.
 """
 
 from noctusai_lib.realtime.bus import (
+    DEFAULT_INBOX_TTL_SECONDS,
     FakeRealtimeBus,
     RealtimeBus,
     RealtimeEvent,
@@ -46,6 +47,7 @@ from noctusai_lib.realtime.sse import (
 )
 
 __all__ = [
+    "DEFAULT_INBOX_TTL_SECONDS",
     "JOB_PROGRESS_EVENT",
     "JobProgress",
     "create_job_progress_router",

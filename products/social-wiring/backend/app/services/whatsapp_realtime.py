@@ -26,7 +26,7 @@ import logging
 from typing import Any, Final
 from uuid import UUID
 
-from noctusai_lib.realtime import RealtimeBus, get_realtime_bus
+from noctusai_lib.realtime import DEFAULT_INBOX_TTL_SECONDS, RealtimeBus, get_realtime_bus
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +81,7 @@ def get_whatsapp_bus(redis_url: str | None) -> RealtimeBus:
     if cached is not None:
         return cached
 
-    bus = get_realtime_bus(redis_url or None)
+    bus = get_realtime_bus(redis_url or None, ttl_seconds=DEFAULT_INBOX_TTL_SECONDS)
     if not redis_url:
         logger.warning(
             "WhatsApp realtime bus running in FAKE (in-process) mode — no "

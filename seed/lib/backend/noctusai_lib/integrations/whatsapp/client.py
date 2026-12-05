@@ -244,7 +244,8 @@ def _merged_session_config(
     ``markOnline: true, fullSync: false``, which a rebuild from
     ``_session_config`` defaults would have silently flipped). The NOWEB store
     invariant of ``_session_config`` still holds: ``store.enabled`` is forced
-    on, and ``fullSync`` defaults to ``True`` only when absent. With a line ``policy`` the policy is the authority:
+    on, and ``fullSync`` defaults to ``False`` only when absent (data retention, gap L3: a line that never declared history
+    sync does not pull a year of chats into the local WAHA store; a session that already HAS the key keeps it). With a line ``policy`` the policy is the authority:
     ``markOnline`` and ``fullSync`` are WRITTEN from it, overriding whatever the session had.
     """
     config = copy.deepcopy(existing) if existing else {}
@@ -257,7 +258,7 @@ def _merged_session_config(
         store = noweb["store"] = {}
     store["enabled"] = True
     if policy is None:
-        store.setdefault("fullSync", True)
+        store.setdefault("fullSync", False)  # data retention (L3): a session that never said otherwise does not backfill history
     else:
         noweb["markOnline"] = policy.mark_online
         store["fullSync"] = policy.full_sync
@@ -292,7 +293,7 @@ def _session_config(
     ``test_session_config_wire_key_is_camel_case_full_sync`` — it pins
     the exact wire-format key so this cannot regress silently again.
     """
-    store: dict[str, Any] = {"enabled": True, "fullSync": True if policy is None else policy.full_sync}
+    store: dict[str, Any] = {"enabled": True, "fullSync": False if policy is None else policy.full_sync}
     config: dict[str, Any] = {"noweb": {"store": store}}
     if policy is not None:
         # The line policy is the authority on presence + history sync (camelCase wire keys, see below).
@@ -768,8 +769,9 @@ class WahaClient(LinePolicyGuard):
         for our purposes, so we fall back to the current session state
         instead of raising.
 
-        The NOWEB store config is included so that WAHA maintains and syncs
-        chat/message history. Without ``store.enabled=true`` + ``fullSync=true``
+        The NOWEB store config is included so that WAHA maintains
+        chat/message history (history BACKFILL, ``fullSync``, is off unless the line policy turns it on: data retention L3).
+        Without ``store.enabled=true``
         the NOWEB engine keeps no history — ``GET /api/{session}/chats`` returns
         a 400 and the inbox stays empty until the first inbound webhook fires.
         This is the canonical fleet default: any chat-capable product needs the
