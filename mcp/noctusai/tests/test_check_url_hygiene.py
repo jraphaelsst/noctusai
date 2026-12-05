@@ -128,6 +128,12 @@ class TestPiiQueryParams:
         assert "pii-query-ok:" in route and "pii-query-ok:" in page
         assert uh.pii_query_param_hits(route) == []
 
+    def test_commerce_order_link_token_carries_the_marker(self):
+        """The guest-checkout `my_orders` signed-link token is accepted with a reasoned marker (owner, 2026-12-04)."""
+        src = (REPO_ROOT / "seed/lib/backend/noctusai_lib/domain/commerce/router.py").read_text(encoding="utf-8")
+        assert "pii-query-ok:" in src
+        assert [h for h in uh.pii_query_param_hits(src) if h[1] == "my_orders"] == []
+
     def test_escape_marker_needs_reason(self):
         ok = "def f(email: str = Query(None)):  # pii-query-ok: operator lookup, never logged\n    ...\n"
         bare = "def f(email: str = Query(None)):  # pii-query-ok:\n    ...\n"

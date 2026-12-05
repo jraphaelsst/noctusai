@@ -3,7 +3,6 @@
   "arquivos": {
     "products/social-wiring/backend/app/modules/card_hub/partes_router.py": 1,
     "products/social-wiring/backend/app/routers/julia_envio_router.py": 2,
-    "seed/lib/backend/noctusai_lib/domain/commerce/router.py": 1,
     "seed/lib/backend/noctusai_lib/domain/finance/router.py": 1
   }
 }
