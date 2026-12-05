@@ -114,3 +114,31 @@ class TestWaitingIsNotAPass:
         err = capsys.readouterr().err
         assert rc == 75 and not marker.exists()
         assert "HW-RUN NOT RUN (exit 75)" in err and "not a pass" in err
+
+
+class TestPreflightReadsTheCommandLikeTheGuard:
+    """2026-12-04, two false refusals (rc 78, the command never ran): a venv path relative to a leading `cd`, and a
+    python heredoc whose body held an apostrophe (`No closing quotation`). The preflight now scans with the guard's
+    own heredoc-aware scanner and resolves a relative interpreter against the `cd` before it."""
+
+    def test_a_relative_interpreter_after_cd_is_found(self, box, monkeypatch):
+        sub = box / "proj"
+        (sub / ".venv").mkdir(parents=True)
+        vb = _fake_venv(box, 'echo "1 passed in 0.01s"')
+        (sub / ".venv" / "bin").symlink_to(vb)
+        monkeypatch.chdir(box)
+        assert hw.preflight_pytest(["bash", "-c", "cd proj && .venv/bin/python -m pytest -q t.py"], hw.child_env()) is None
+        assert hw.run_streamed("p", ["bash", "-c", "cd proj && .venv/bin/python -m pytest -q t.py"]) == 0
+
+    def test_a_relative_interpreter_that_is_really_missing_still_refuses(self, box, monkeypatch):
+        (box / "proj").mkdir()
+        monkeypatch.chdir(box)
+        why = hw.preflight_pytest(["bash", "-c", "cd proj && .venv/bin/python -m pytest t.py"], hw.child_env())
+        assert why and ".venv/bin/python" in why
+
+    def test_a_heredoc_body_with_an_apostrophe_does_not_break_the_preflight(self, box, monkeypatch):
+        vb = _fake_venv(box, 'echo "2 passed in 0.01s"')
+        monkeypatch.setenv("NOCTUS_HW_VENV_BIN", str(vb))
+        cmd = "python - <<'EOF'\nx = 1  # don't\nEOF\npython -m pytest -q t.py"
+        assert hw.preflight_pytest(["bash", "-c", cmd], hw.child_env()) is None
+        assert hw.run_streamed("p", ["bash", "-c", cmd]) == 0

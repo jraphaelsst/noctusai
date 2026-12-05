@@ -223,3 +223,32 @@ class TestInputFrictions:
         r = dtl.build_score_row("s", "backend-engineer", _score(drifts=bad))
         assert r["ok"] is False
         assert r["error"].startswith("score.drifts")
+
+
+class TestChangedFilesReachTheRedEvidenceLeg:
+    """D50 promotion prerequisite: the completion path must hand the linter the slice's changed files, else the
+    red-evidence leg falls back to text signals and a docs-only slice is judged like a code slice."""
+
+    def test_explicit_changed_files_reach_the_linter(self, ledgers):
+        r = dtl.log_completion("s", "a", 1, score=_score(), engineer_return=FOOTER,
+                               ai_logger=_FakeAI().log_entry, changed_files=["KNOWLEDGE-BASE/x.md"])
+        assert r["ok"] and r["score_row"]["changed_files_source"] == "explicit"
+        assert r["score_row"]["red_evidence"] == "not-required"
+
+    def test_changed_files_are_derived_from_the_branch(self, ledgers):
+        calls = []
+
+        def git(*args):
+            calls.append(args)
+            return 0, "app/x.py\ntests/test_x.py\n", ""
+        r = dtl.log_completion("s", "a", 1, score=_score(branch="feat/s"), engineer_return=FOOTER,
+                               ai_logger=_FakeAI().log_entry, git=git)
+        assert calls == [("diff", "--name-only", "origin/dev...feat/s")]
+        assert r["score_row"]["changed_files_source"] == "branch:feat/s"
+        assert r["score_row"]["red_evidence"] == "missing"
+
+    def test_an_unresolvable_branch_is_named_never_silent(self, ledgers):
+        r = dtl.log_completion("s", "a", 1, score=_score(branch="feat/gone"), engineer_return=FOOTER,
+                               ai_logger=_FakeAI().log_entry, git=lambda *a: (128, "", "bad revision"))
+        assert r["ok"]
+        assert r["score_row"]["changed_files_source"].startswith("unavailable: git diff feat/gone")
