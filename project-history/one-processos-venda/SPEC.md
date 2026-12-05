@@ -208,14 +208,14 @@ corretor) avança o cursor. Lista em negrito + ponto + contador; ícone do app c
   que colide com o slug de etapa renomeado na migration 060). Minuta: `minuta/<uuid>`. A "pasta por imóvel" é visão.
 - **Nomes de evento em snake_case no passado** (o `es_append` recusa outros — `event_store/config.py:15`) e iguais às
   arestas das máquinas: `proposta_registrada`, `proposta_avaliada`, `proposta_devolvida_ao_corretor`,
-  `contraproposta_registrada`, `proposta_aceita{modalidade}`, `proposta_recusada`, `documentos_solicitados`,
+  `contraproposta_do_vendedor_registrada`, `contraproposta_do_comprador_registrada`, `proposta_expirada`, `proposta_renovada`, `proposta_aceita{modalidade}`, `proposta_recusada`, `documentos_solicitados`,
   `certidao_positiva_analisada`, `minuta_enviada_para_aprovacao`, `minuta_aprovada`, `minuta_devolvida`,
   `minuta_enviada_as_partes`, `apontamento_registrado`, `apontamento_decidido`, `ccv_assinado`, `sinal_pago`,
   `credito_aprovado`, `laudo_emitido`, `contrato_banco_aprovado`, `escritura_assinada`, `itbi_pago`,
   `registro_concluido`, `vendedor_pago`, `chaves_entregues`, `nota_fiscal_emitida`, `processo_encerrado`,
   `processo_cancelado{motivo}`, `subetapa_corrigida{motivo}`, `campos_da_trilha_atualizados{trilha, campos}` (tipado por
   trilha, versionado para upcasters), `proxima_acao_definida{responsavel, prazo, texto_id}`, `comentario_adicionado
-  {comentario_id}`, `documento_anexado{documento_id}`, `acesso_concedido`, `acesso_revogado`,
+  {comentario_id}`, `documento_anexado{documento_id}`, `documento_vinculado{documento_id,trilha,evidencia}`, `acesso_concedido`, `acesso_revogado`,
   `contrato_versao_gerada{versao_id}`, `imported_initial_state{origem_ids, trilhas}`. Todo evento leva o **ator**.
 - **Sem texto livre em evento** (LGPD: não dá para apagar por titular em store imutável): corpo de comentários,
   pendências e textos de próxima ação vão em tabela mutável; o evento guarda só o id. Campos estruturados (banco,
@@ -372,3 +372,5 @@ vs respondida) · avisos enviados/silenciados.
 - [ ] Raphael como destinatário de avisos de minuta: qual usuário/papel ele tem na org da ONE (só recebe aviso, sem acesso a dados?) e cobertura no DPA.
 - [ ] Advogado/encarregado: tabela final de retenção (prazo COFECI), teste de balanceamento da triagem, mecanismo do
   art. 33 com o fornecedor de LLM, aviso de privacidade, aviso de não-parecer, cláusula de sigilo dos corretores, DPA.
+
+> Contrato da API (fonte para tipos, rotas, erros e ACs): `products/social-wiring/projects/processos-venda-CONTRACT.md` (branch `feat/sw-processos-venda-contract`).
