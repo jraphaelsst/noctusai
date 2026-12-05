@@ -242,3 +242,80 @@ async def test_fake_store_persists_the_transcript_on_the_execution_row():
     store.finish_run(org, run, res, driver="fake")
     row = store.list_execucoes(org, run)[0]
     assert row["transcricao"][0]["lead"] == "oi" and row["transcricao"][0]["bolhas"]
+
+
+# ── per-case persistence (the run is observable while it executes) ────────────────────────────────────────
+
+
+def _casos(n):
+    from app.studio.eval_mecanismo import Caso
+
+    return [Caso(id=uuid4(), slug=f"c{i}", k=1, roteiro={"turnos": [{"lead": "oi"}]}, asserts={"sem_violacoes": True})
+            for i in range(n)]
+
+
+@pytest.mark.asyncio
+async def test_each_case_is_stored_as_it_finishes_and_finish_does_not_duplicate():
+    from app.studio.eval_mecanismo import executar_suite
+    from app.studio.eval_progresso import progresso_mecanismo
+
+    store = FakeMecanismoStore(FakeEvalStore())
+    org = uuid4()
+    casos = _casos(3)
+    run = store.start_run(org, uuid4(), uuid4(), compiled_hash="h", driver="fake", limite_usd=None,
+                          started_by=uuid4(), total_casos=3)
+    vistos = []
+
+    def sink(cr, aprovados, custo):
+        store.registrar_caso(org, run, cr, casos_aprovados=aprovados, custo_usd=custo)
+        vistos.append((len(store.list_execucoes(org, run)), store.get_run(org, run)["casos_aprovados"],
+                       progresso_mecanismo(store.get_run(org, run), run, store.list_execucoes(org, run))))
+
+    res = await executar_suite(casos, FakeEvalTurnDriver([_ok_turn()]), ao_terminar_caso=sink)
+    assert [v[0] for v in vistos] == [1, 2, 3]  # k=1: one execution per case, stored the moment the case ends
+    assert [v[1] for v in vistos] == [1, 2, 3]
+    mid = vistos[0][2]
+    assert (mid["concluidos"], mid["total"], mid["aprovados"], mid["indeterminado"], mid["ativo"]) == (1, 3, 1, False, True)
+    assert mid["eta_s"] is None or mid["eta_s"] >= 0
+    store.finish_run(org, run, res, driver="fake")
+    assert len(store.list_execucoes(org, run)) == 3  # no duplicates
+    final = progresso_mecanismo(store.get_run(org, run), run, store.list_execucoes(org, run))
+    assert (final["concluidos"], final["aprovados"], final["ativo"]) == (3, 3, False)
+
+
+@pytest.mark.asyncio
+async def test_a_failed_run_keeps_partial_executions_but_is_no_evidence():
+    from app.studio.eval_mecanismo import executar_suite
+
+    store = FakeMecanismoStore(FakeEvalStore())
+    org, agent, version = uuid4(), uuid4(), uuid4()
+    run = store.start_run(org, agent, version, compiled_hash="h", driver="live", limite_usd=None,
+                          started_by=uuid4(), total_casos=3)
+    n = []
+
+    def sink(cr, aprovados, custo):
+        store.registrar_caso(org, run, cr, casos_aprovados=aprovados, custo_usd=custo)
+        n.append(1)
+        if len(n) == 2:
+            raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError):
+        await executar_suite(_casos(3), FakeEvalTurnDriver([_ok_turn()]), ao_terminar_caso=sink)
+    store.fail_run(org, run, erro="x")
+    assert len(store.list_execucoes(org, run)) == 2  # real measurements are kept
+    row = store.get_run(org, run)
+    assert row["status"] == "falhou"
+    # ...but neither the gate reads nor the registrar of a late case treat it as a measurement
+    assert store.latest_live_run(org, version) is None and store.latest_run(org, version, "h") is None
+    store.registrar_caso(org, run, (await executar_suite(_casos(1), FakeEvalTurnDriver([_ok_turn()]))).casos[0],
+                         casos_aprovados=9, custo_usd=1.0)
+    assert len(store.list_execucoes(org, run)) == 2
+
+
+def test_consolidation_history_reads_only_concluded_live_runs():
+    import inspect
+
+    from app.stores.studio_eval_consolidacao import SupabaseConsolidacaoStore
+
+    src = inspect.getsource(SupabaseConsolidacaoStore.historico_mecanismo)
+    assert '.eq("status", "concluida")' in src and '.eq("driver", "live")' in src

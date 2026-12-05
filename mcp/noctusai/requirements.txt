@@ -21,6 +21,7 @@ PyYAML>=6.0  # organ_knowledge.py + find_reusable_component.py parse sidecar YAM
 numpy>=1.24  # graph/build.py SEMANTIC_NEIGHBOR (vectorized cosine); was only transitive via pgvector
 libcst>=1.1.0  # async_handlers_to_def.py (AST-first codemods) — imported at module top, so an undeclared libcst breaks server build
 email-validator>=2.0.0  # test_scaffold_overlay runs a scaffolded product backend here; noctusai_seed.auth_router uses EmailStr
+opentelemetry-api>=1.20,<1.46  # RANGE: 1.46.0 (2026-12-04 17:20Z) changed opentelemetry._logs.get_logger to one arg; fastapi's telemetry module (pulled here because mcp 2.x floats fastapi past the root pin) still passes 3 -> every TestClient call raises TypeError (merge-queue candidate 47406811199). Lift once fastapi ships the fix.
 # Editable install of the platform shared lib — gives MCP tools access to
 # `noctusai_lib.logging_config.auto_configure_for_cli(...)` so MCP CLI/server
 # output uses the same formatter as backend products. Path is relative to

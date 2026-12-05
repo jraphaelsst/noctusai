@@ -281,23 +281,54 @@ def _heavy_kind(words: list[str]) -> str | None:
     return None
 
 
-def _scan(command: str, found: list[tuple[str, list[str], dict[str, str]]], depth: int = 0) -> None:
+def _scan(command: str, found: list[tuple[str, list[str], dict[str, str]]], depth: int = 0,
+          state: dict[str, str] | None = None) -> None:
+    """Append every heavy command in `command`. `state` carries the last `cd <dir>` across segments and chunks;
+    a heavy command run after one records it as env `__cwd__` (a relative interpreter resolves against it)."""
+    state = {} if state is None else state
     for seg in _segments(command):
         words, env = _strip_prefix(seg)
         if not words:
             continue
         cmd = os.path.basename(words[0])
+        if cmd == "cd" and len(words) > 1:
+            state["__cwd__"] = os.path.join(state.get("__cwd__", ""), os.path.expanduser(words[1]))
+            continue
         if cmd in _SHELLS and depth < 3 and "-c" in words:
             idx = words.index("-c")
             if idx + 1 < len(words):
-                _scan(words[idx + 1], found, depth + 1)
+                _scan_text(words[idx + 1], found, depth + 1, state)
             continue
         if any(os.path.basename(w) == "hw_admission.py" for w in words[:3]):
             continue
         kind = _heavy_kind(words)
         if kind is None or any(a in _BENIGN for a in words[1:]):
             continue
-        found.append((kind, words, env))
+        found.append((kind, words, {**env, **state}))
+
+
+def scan_command(command: str) -> list[tuple[str, list[str], dict[str, str]]]:
+    """Every heavy command in a full Bash command, heredoc-aware: a body fed to a shell is scanned, a body fed to
+    `cat`/`python` is data. Raises ValueError on unparseable shell. The ONE scanner for the guard and the gate's
+    preflight (`hw_admission.pytest_invocations`), so the two never read a command differently."""
+    found: list[tuple[str, list[str], dict[str, str]]] = []
+    _scan_text(command, found, 0, {})
+    return found
+
+
+def _scan_text(command: str, found: list[tuple[str, list[str], dict[str, str]]], depth: int,
+               state: dict[str, str]) -> None:
+    """Heredoc-aware scan of one shell text (also the body of a nested `bash -c`)."""
+    text, bodies = _split_heredocs(command)
+    for chunk in _chunks(text):
+        _scan(chunk, found, depth, state)
+    for feeder, body in bodies:
+        # A body fed to a shell runs; a body fed to `cat >`/`tee`/python
+        # stdin is data (python stdin is a script, but it cannot spawn a
+        # suite through a word this scanner could see anyway).
+        if _feeds_a_shell(feeder):
+            for chunk in _chunks(body):
+                _scan(chunk, found, depth, state)
 
 
 def _suggest_job(kind: str, words: list[str], command: str) -> str:
@@ -320,17 +351,9 @@ def decide(payload: dict[str, Any]) -> dict[str, Any] | None:
     if not command.strip():
         return None
     found: list[tuple[str, list[str], dict[str, str]]] = []
-    text, bodies = _split_heredocs(command)
+    text, _bodies = _split_heredocs(command)
     try:
-        for chunk in _chunks(text):
-            _scan(chunk, found)
-        for feeder, body in bodies:
-            # A body fed to a shell runs; a body fed to `cat >`/`tee`/python
-            # stdin is data (python stdin is a script, but it cannot spawn a
-            # suite through a word this scanner could see anyway).
-            if _feeds_a_shell(feeder):
-                for chunk in _chunks(body):
-                    _scan(chunk, found)
+        found = scan_command(command)
     except ValueError:
         # Unparseable shell (unbalanced quotes): cannot judge; heavy words present => refuse.
         if re.search(r"\b(pytest|vitest|playwright test|vite build)\b", text):

@@ -23,7 +23,7 @@ export function MecanismoRunDetail({ agentKey, runId }: { agentKey: string; runI
       )}
       {r?.status === "executando" && (
         <p role="status" className="text-xs text-muted-foreground" data-testid="mecanismo-run-detail-andamento">
-          A suíte ainda está rodando. O resultado aparece aqui quando terminar.
+          A suíte ainda está rodando: {r.casos.length} de {r.total_casos} casos medidos até agora ({r.casos.filter((c) => c.passou).length} aprovados). O veredito sai quando terminar.
         </p>
       )}
       {r?.status === "falhou" && (

@@ -97,7 +97,7 @@ export function RunProgressView({ p }: { p: RunProgresso }) {
       </div>
       {p.indeterminado ? (
         <p className="text-xs text-muted-foreground" data-testid="run-progress-indeterminado">
-          A suíte de mecanismo só grava os resultados quando termina: aqui aparecem o tempo e o custo, e os números fechados
+          O servidor ainda não tem os números desta execução: aqui aparecem o tempo e o custo, e os números fechados
           chegam ao final.
         </p>
       ) : (

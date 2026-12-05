@@ -5,8 +5,8 @@ cases done / total, passed / failed / errored, the running score (errored cases 
 denominator), the cost so far against the cap, elapsed time and an ETA from the pace so far.
 
 The behaviour suite writes each case as it finishes (``eval_results``), so its progress is exact and the per-case rows
-appear live. The mechanism suite stores its executions only when the whole run ends, so its progress is ``indeterminado``:
-status, elapsed time, cost cap and (once finished) the final counters -- never an invented percentage.
+appear live. The mechanism suite now does the same (each case's executions are stored as it finishes, with running counters on the run
+row), so its progress is exact too. ``indeterminado`` stays in the contract but is never true here.
 """
 from __future__ import annotations
 
@@ -68,23 +68,32 @@ def progresso_comportamento(run: Any, resultados: Sequence[Any], *, agora: datet
     }
 
 
-def progresso_mecanismo(run: dict[str, Any], run_id: UUID, *, agora: datetime | None = None) -> dict[str, Any]:
-    """``run`` = the mechanism run row. Its executions are stored only when the run ends: while it executes the numbers are
-    unknown (``indeterminado``), never faked."""
+def progresso_mecanismo(
+    run: dict[str, Any], run_id: UUID, execucoes: Sequence[dict[str, Any]] = (), *, agora: datetime | None = None,
+) -> dict[str, Any]:
+    """``run`` = the mechanism run row; ``execucoes`` = its stored executions. Each case is stored the moment it finishes, so
+    mid-run the numbers are exact: cases done = distinct cases with stored executions, passed = the run's running
+    ``casos_aprovados``, cost so far = the run's running ``custo_usd``, ETA from the pace so far. Nothing is invented: a run
+    with no case stored yet shows 0 done and no ETA."""
     agora = agora or _agora()
     ativo = run["status"] == "executando"
     fim = run.get("finished_at") or (None if ativo else run.get("updated_at"))
     total = int(run.get("total_casos") or 0)
     aprovados = int(run.get("casos_aprovados") or 0)
-    final = not ativo and run["status"] == "concluida"
+    final = run["status"] == "concluida"
+    feitos = total if final else len({str(e["case_id"]) for e in execucoes})
     custo = run.get("custo_usd")
+    inicio = run.get("started_at") or run.get("created_at")
+    decorrido = _tempos(inicio, fim, agora)
+    eta = None
+    if ativo and decorrido is not None and 0 < feitos < total:
+        eta = round(decorrido / feitos * (total - feitos), 1)
     return {
-        "run_id": run_id, "suite": "mecanismo", "status": run["status"], "ativo": ativo, "indeterminado": ativo,
-        "total": total, "concluidos": total if final else None, "aprovados": aprovados if final else None,
-        "reprovados": total - aprovados if final else None, "erros": None, "pulados": None,
-        "score_parcial": (aprovados / total) if final and total else None,
+        "run_id": run_id, "suite": "mecanismo", "status": run["status"], "ativo": ativo, "indeterminado": False,
+        "total": total, "concluidos": feitos, "aprovados": aprovados, "reprovados": max(0, feitos - aprovados),
+        "erros": None, "pulados": None,
+        "score_parcial": (aprovados / feitos) if feitos else None,
         "custo_usd": float(custo) if custo is not None else None, "limite_usd": run.get("limite_usd"),
-        "started_at": run.get("started_at") or run.get("created_at"), "finished_at": fim,
-        "decorrido_s": _tempos(run.get("started_at") or run.get("created_at"), fim, agora), "eta_s": None,
+        "started_at": inicio, "finished_at": fim, "decorrido_s": decorrido, "eta_s": eta,
         "erro": run.get("erro"), "erro_codigo": "mecanismo_falhou" if run["status"] == "falhou" else None,
     }
