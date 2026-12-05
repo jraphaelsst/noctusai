@@ -351,6 +351,15 @@ ERROR with what a human must clean up. The reference implementation is team acce
 example C). Commerce compensates its ledger rows the same way
 (`domain/commerce/profile.py:8,186`; `fiscal.py:178,202`).
 
+**Classify every step** (microservices.io, "Saga"): *compensable* (it has a named undo),
+the *pivot* (the one step after which the saga can no longer be rolled back: it either decides
+the outcome or is the first non-undoable effect), and *retriable* (every step after the pivot;
+it must eventually succeed, so it is idempotent and retried, never compensated). Rules that
+follow: persist the **saga cursor** (which step finished, with the business key) in a row the
+orchestrator owns, so a restart resumes instead of guessing; before the pivot a failure runs the
+compensations backwards; after the pivot a failure only retries. A step order that puts a
+non-undoable effect before a compensable one has the pivot in the wrong place.
+
 ### 6.7 Graceful shutdown
 On SIGTERM uvicorn stops accepting, drains in-flight requests and runs lifespan shutdown. The seed
 runs `lifespan_shutdown` and logs (rather than raises) a failure (`app.py:495-510`). Workers take a
@@ -501,6 +510,14 @@ idempotent, runs twice on PGlite.
    then the side effect, then release on failure.
 5. A KB `INTEGRATIONS/<vendor>.md` page (owned by backend-engineer today).
 
+**New cross-system write (dual-write check).** Does this handler change our row AND tell
+another system (queue, webhook, provider, second store)?
+1. Never write both "side by side": a crash between them leaves one without the other.
+2. Publish in the same transaction: the message is a row in an outbox table written with the
+   state change; a relay sends it after commit (§ 6.4, jobs organ). The consumer dedups (§ 6.5).
+3. If the other system cannot join an outbox, it is a saga (§ 6.6): name the compensation, mark
+   the pivot, persist the cursor.
+
 **New background job.**
 1. Enqueue via `make_job_repository(...)` with a `dedupe_key` derived from the business identity.
 2. The handler is idempotent (it may run twice). It raises `DeadLetterError` for permanent failures
@@ -615,7 +632,7 @@ the invitation still `pending`, and no membership.
 - AWS Builders' Library — Timeouts, retries and backoff with jitter — https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter — single-layer retries, jitter (§ 6.2). Accessed 2026-11-05 (audit-verified).
 - Martin Fowler — CircuitBreaker — https://martinfowler.com/bliki/CircuitBreaker.html (§ 6.3). Accessed 2026-11-05 (audit-verified).
 - Chris Richardson — Transactional outbox — https://microservices.io/patterns/data/transactional-outbox.html (§ 6.4). Accessed 2026-11-05 (audit-verified).
-- Chris Richardson — Saga — https://microservices.io/patterns/data/saga.html — local transactions + compensations; orchestration vs choreography (§ 6.6, ex. C). Accessed 2026-11-05.
+- Chris Richardson — Saga — https://microservices.io/patterns/data/saga.html — local transactions + compensations; orchestration vs choreography; compensable / pivot / retriable steps (§ 6.6, ex. C, § 12 dual-write). Accessed 2026-11-05.
 - Tom Wilkie (Grafana Labs) — The RED Method — https://grafana.com/blog/2018/08/02/the-red-method-how-to-instrument-your-services/ (§ 7). Accessed 2026-11-05.
 - OpenTelemetry — Python — https://opentelemetry.io/docs/languages/python/ (§ 7). Accessed 2026-11-05 (audit-verified).
 - OpenTelemetry — Semantic conventions for HTTP spans — https://opentelemetry.io/docs/specs/semconv/http/http-spans/ — span name, attributes, 5xx-only server error status (§ 7). Accessed 2026-11-05.

@@ -10,6 +10,20 @@
 # Bring up:  docker compose --env-file .env.services -f compose.services.yml up -d
 name: noctus-services
 
+# Log retention (LGPD gap L6, 2026-12-04): json-file rotates by SIZE only, so the cap is declared here in git
+# (the host /etc/docker/daemon.json is not versioned and applies only to containers created after a daemon
+# restart). Quiet infra logs ~tens of KB/day, so 2 MB x 3 = 6 MB holds weeks, not years; WAHA 5 MB x 3.
+x-logging-small: &logging-small
+  driver: json-file
+  options:
+    max-size: "2m"
+    max-file: "3"
+x-logging-waha: &logging-waha
+  driver: json-file
+  options:
+    max-size: "5m"
+    max-file: "3"
+
 networks:
   noctus-net:
     external: true        # created once by the fleet (start.sh) — shared with products + tunnel
@@ -38,6 +52,7 @@ services:
     # change = index corruption on the existing pgdata volume). Upgrades are a deliberate bump, never a re-pull.
     image: postgres:16@sha256:f992505e18f114c1e5102ac4dcf00f791b44462f6a423d899320f0bbf80e386f
     restart: unless-stopped
+    logging: *logging-small
     networks:
       noctus-net:
         aliases: [postgres]            # other containers reach it as host `postgres`
@@ -63,6 +78,7 @@ services:
     # (n8n uses SQLite; legacy has its own Redis) — keeper test_services_redis_has_no_unauthenticated_clients.
     image: redis:latest@sha256:4d25e2fe601f7ffaeb4437cb6ced3518bc36edf34ebe98863c80836943d94529
     restart: unless-stopped
+    logging: *logging-small
     networks:
       noctus-net:
         aliases: [redis]
@@ -83,6 +99,7 @@ services:
     # never pin older than what runs). Bump deliberately: `noctus.dev.image_pin` resolves the new digest.
     image: n8nio/n8n:latest@sha256:b4ce485c070c95efae9f42fa39918623f821d70ea255cdf6467b02865db3a00e
     restart: unless-stopped
+    logging: *logging-small
     networks:
       noctus-net:
         aliases: [n8n]                 # tunnel ingress points n8n.noctusai.com -> http://n8n:5678
@@ -96,6 +113,14 @@ services:
       N8N_SECURE_COOKIE: "true"
       GENERIC_TIMEZONE: America/Sao_Paulo
       N8N_LOG_LEVEL: info
+      # Run-history retention (LGPD gap L7, 2026-12-04): declared, not left to the vendor default (14 d / 10k runs).
+      # A run's data can hold message text, so: prune on, 7 days (168 h), and never store successful runs' data.
+      # Failed runs keep data for debugging, for at most 7 days. SQLite does not return pruned space to the file
+      # without a VACUUM, so old rows would linger in free pages: VACUUM on startup (runs on the next recreate/restart).
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168"
+      EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
+      DB_SQLITE_VACUUM_ON_STARTUP: "true"
       N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE: "true"
       # Code/Function nodes + expressions cannot read the container env (the n8n 2.x default, made explicit so a
       # future image cannot flip it). `{{ $env.X }}` in workflows is therefore off: the PDF.co / Infosimples template
@@ -129,6 +154,7 @@ services:
     # NOC-REMEDIATE[waha-single-version-source]: compose cannot read waha-instances.yml; derive this tag from it (render step) — 2026-12-01
     image: devlikeapro/waha:noweb-2026.10.1@sha256:0d64cce14a922f61bb9a620474086d1f5695f2522e7e1088704e6eca3a085d0c
     restart: unless-stopped
+    logging: *logging-waha
     networks:
       noctus-net:
         aliases: [waha]                # tunnel ingress -> http://waha:3000 (public access model: owner decision, runbook § 3)

@@ -189,6 +189,10 @@ bus double that naturally terminates.
   belong to the product's `scope_resolver`.
 - **DON'T** ship `create_sse_router` without all three headers
   (`Cache-Control`/`Connection`/`X-Accel-Buffering`) — dev-green, prod-silent-broken.
+- **DON'T** authenticate the stream with the session token in the URL
+  (`/stream?token=...`). A native `EventSource` cannot set headers, but the URL then lands in
+  access logs and history. Use an authenticated call that returns a short-lived, single-use
+  ticket scoped to the stream, or a cookie. See `KB § PATTERNS/security/url-hygiene.md` rule 3.
 
 ## Composes with
 

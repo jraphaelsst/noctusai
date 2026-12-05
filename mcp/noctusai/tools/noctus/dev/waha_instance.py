@@ -349,6 +349,11 @@ def _edge_service(inst: dict) -> str:
       - waha_{n.replace('-', '_')}_edge
     mem_limit: 64m
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
 {_personal_label(inst)}    healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:3000/ping || exit 1"]
       interval: 30s
@@ -396,6 +401,11 @@ def _service(spec: dict, inst: dict) -> str:
       - {core_net}
     mem_limit: {spec['mem_limit']}
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
 {labels}    healthcheck:
       test: ["CMD-SHELL", "node -e \\"fetch('http://localhost:3000/ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\\""]
       interval: 30s
