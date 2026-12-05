@@ -151,10 +151,11 @@ A corretor addressing a case id that does not exist gets `403 sem_acesso` (no ex
 | minuta: `minuta_redigida`, `minuta_enviada_para_aprovacao`, `minuta_enviada_as_partes`, `ccv_enviado_para_assinatura`, `ccv_assinado`, `apontamento_registrado`, `apontamento_decidido` | ✔ | ✔ | ✖ | |
 | minuta: `minuta_aprovada` | ✔ M **A2** | ✔ only Marina (M) **A2**; other admins ✖ | ✖ | author may approve own draft |
 | minuta: `minuta_devolvida` | ✔ M | ✔ only Marina (M) | ✖ | no AAL2 (not a gate in SPEC §3) — see Q2 |
-| `GET /{id}/minuta`, `/versoes`, `/versoes/{n}`, `/apontamentos` | ✔ | ✔ | ✖ | |
+| `GET /{id}/minuta`, `/versoes`, `/versoes/{n}`, `/comparar`, `/apontamentos`; `POST /{id}/minuta/versoes/{n}/pdf` | ✔ | ✔ | ✖ | |
 | documents: `GET /{id}/documentos` | ✔ | ✔ | ✖ | |
 | `POST /{id}/documentos/uploads` + `.../{doc}/confirmar` (`documento_anexado`) | ✔ | ✔ | ✖ | |
 | `POST /{id}/documentos/{doc}/acesso` (signed URL) | ✔ | ✔ | ✖ | logged |
+| `POST /{id}/documentos/{doc}/vincular` | ✔ | ✔ | ✖ | D26 |
 | `DELETE /{id}/documentos/{doc}` (apagar a pedido) | ✔ | ✔ | ✖ | personal-type docs only |
 | `POST /{id}/pasta/exportar`, `GET /{id}/pasta/{x}`, `POST /{id}/pasta/{x}/acesso` | ✔ **A2** | ✔ **A2** | ✖ | only when encerrado |
 | `GET /{id}/participantes` | ✔ | ✔ | ✖ | |
@@ -291,10 +292,11 @@ Events: `proposta_registrada` (round 1, lado comprador) · `contraproposta_do_ve
 The minuta's TEXT lives in `atendimento_contrato_versoes` + the working copy table; events carry ids/metadata only (never the text). Reads staff-only.
 
 * `GET /{id}/minuta` → `{minuta_id, versao_minuta, estado:"em_redacao"|"aguardando_aprovacao"|"devolvida", vigente:{versao_n, aprovada_por:{user_id,nome}, aprovada_em, redigida_por:{...}}|null, copia_de_trabalho:{versao_n, estado, clausulas_alteradas:[numero], redigida_por, atualizada_em}, rodada, assinada:bool, d4sign:{estado, link?}|null, clausulas:[{numero, titulo, texto, alterada:bool}], apontamentos_abertos:int, apontamentos_reincidentes:int, pode:{redigir, enviar_para_aprovacao, aprovar, devolver, enviar_as_partes, enviar_para_assinatura, marcar_assinada}}` (`clausulas` = the working copy when `?copia=true`, else the vigente).
-* `GET /{id}/minuta/versoes` → `{versao_n, estado:"vigente"|"substituida", redigida_por, redigida_em, aprovada_por, aprovada_em}` list, newest first (every version since v01).
+* `GET /{id}/minuta/versoes` (D25) → `{versao_n, estado:"vigente"|"substituida"|"devolvida", assinada:bool, redigida_por:{user_id,nome}, redigida_em, aprovada_por:{user_id,nome}|null, aprovada_em|null, devolvida_por|null, devolvida_em|null, pdf_disponivel:bool}` list, newest first (every version since v01; `devolvida` = a copy returned with apontamentos and never made vigente; the version that was signed carries `assinada=true`, shown flagged in the UI).
 * `GET /{id}/minuta/versoes/{n}` → that version's `clausulas` + the same metadata (404 `minuta_versao_nao_encontrada`).
 * `GET /{id}/minuta/apontamentos?estado=aberto|decidido|todos` → `{apontamento_id, clausula:{numero,titulo}, quem_pediu:"comprador"|"vendedor"|"advogado_comprador"|"advogado_vendedor"|"interno", pedido, decide:{user_id,nome}, decisao:null|"aceito"|"recusado"|"ajustado", justificativa|null, decidido_por|null, decidido_em|null, versao_n_entrada, reincidente:bool, reincidencia_de:apontamento_id|null, criado_por, criado_em}`; `meta`: `{abertos, reincidentes, total}`.
-* `GET /{id}/minuta/comparar` and `.../clausulas-a-revisar` (IA) are **Wave 2** (not in this contract; reserved paths).
+* `GET /{id}/minuta/comparar?de=N&para=M` (D25) → compare ANY two versions (`N != M`, either order; unknown ⇒ 404 `minuta_versao_nao_encontrada`, equal ⇒ 422 `campo_invalido`): `{de, para, clausulas:[{numero, titulo, alterada:bool, texto_de, texto_para, diff:[{op:"igual"|"inserido"|"removido", texto}]}], resumo:{clausulas_alteradas:int, adicionadas:[numero], removidas:[numero]}}`. Deterministic text diff, NO AI (the plain-language AI summary `comparar` of SPEC §5 and `.../clausulas-a-revisar` remain **Wave 2**, reserved under `/minuta/ia/*`).
+* `POST /{id}/minuta/versoes/{n}/pdf` (D25) → `{url, expires_at, nome_arquivo, versao_n, assinada}` — PDF of that version via short-TTL signed URL (**TTL ≤ 60 s**, same rules/limits/access log as § 5.9 documents; role check server-side; rate-limited 429 `limite_de_taxa`). POST because it writes the access log. The signed version's PDF is the executed one (flagged `assinada`).
 
 Minuta commands — `POST /{id}/minuta/comandos/{evento}`; body includes `expected_version` = **`versao_minuta`** (`req`); responses as § 1 plus `minuta` (the object above):
 
@@ -311,8 +313,9 @@ Minuta commands — `POST /{id}/minuta/comandos/{evento}`; body includes `expect
 | `ccv_assinado` | `assinado_em?` | `ccv` → `assinado`, minuta frozen (`assinada=true`); also set by the D4Sign webhook policy (`sistema:d4sign`); guard source for Registro |
 
 ### 5.9 Documents (SPEC §3 "Documentos", D14) — private bucket, never public
-* `GET /{id}/documentos` → `{documento_id, parte:"comprador"|"vendedor"|"imovel"|"venda", nome, tipo:"pessoal"|"certidao", tamanho_bytes, mime, enviado_por, enviado_em, trilha|null}` list (no URL).
-* `POST /{id}/documentos/uploads` `{parte, tipo, nome (≤200), mime, tamanho_bytes (≤ 50 MB; larger ⇒ 413 `arquivo_grande`), trilha?}` (Idempotency-Key) → `{documento_id, upload:{url, method:"PUT", headers, expires_at}}`; path `org/processo/<documento_id>`; mime allow-list (pdf, jpeg, png, heic, docx) else 415 `tipo_nao_permitido`; no `list` on the bucket; the URL TTL ≤ 60 s.
+* `GET /{id}/documentos` → `{documento_id, parte:"comprador"|"vendedor"|"imovel"|"venda", categoria (D26, catalog `categorias_documento`), trilha|null, subetapa|null, evidencia|null, nome, tipo:"pessoal"|"certidao", tamanho_bytes, mime, enviado_por, enviado_em, trilha|null}` list (no URL).
+* **D26 — one document row, two views.** A document may be linked to a trilha (`trilha`, optional `subetapa` of that trilha) and flagged as the **evidência** of a step: `evidencia` ∈ `sinal_comprovante`\|`laudo`\|`contrato_banco`\|`itbi_comprovante`\|`matricula_registrada`\|`nota_fiscal` (catalog `evidencias`, each bound to a trilha+subetapa; mismatch ⇒ 422 `campo_invalido`). The same row is shown (a) in the trilha card (`ficha.trilhas.<t>.documentos:[{documento_id, evidencia, nome}]`) and (b) in `GET /{id}/documentos` with its `categoria`; there is never a second copy. `GET /{id}/documentos?trilha=&evidencia=&categoria=` filters. **Upload from the track command flow:** any table-driven edge command (§ 5.7) and `campos_da_trilha_atualizados` accept `documento_ids:[uuid]` (documents already confirmed, or created in the same flow via `uploads` + `confirmar` with `trilha/subetapa/evidencia` set); on success they link/replace evidence atomically with the edge (e.g. `sinal_pago` with the comprovante; `nota_fiscal_emitida` with the NF) and `documento_anexado` carries `trilha`/`evidencia`. A required evidência missing for an edge is NOT a guard (permissive), it shows in `faltando` as advisory. Linking an existing document later: `POST /{id}/documentos/{documento_id}/vincular` `{trilha, subetapa?, evidencia?}` (Idempotency-Key, `expected_version?`) ⇒ event `documento_vinculado{documento_id, trilha, evidencia}`.
+* `POST /{id}/documentos/uploads` `{parte, tipo, nome (≤200), mime, tamanho_bytes (≤ 50 MB; larger ⇒ 413 `arquivo_grande`), trilha?, subetapa?, evidencia?, categoria?}` (Idempotency-Key) → `{documento_id, upload:{url, method:"PUT", headers, expires_at}}`; path `org/processo/<documento_id>`; mime allow-list (pdf, jpeg, png, heic, docx) else 415 `tipo_nao_permitido`; no `list` on the bucket; the URL TTL ≤ 60 s.
 * `POST /{id}/documentos/{documento_id}/confirmar` `{expected_version?}` → size/hash verified server-side (409 `upload_nao_confirmado` if the object is absent), event `documento_anexado{documento_id}` appended (`ev=opt`), checklist/`campos` unchanged (the user marks the checklist via `campos_da_trilha_atualizados`).
 * `POST /{id}/documentos/{documento_id}/acesso` → `{url, expires_at}` — **TTL ≤ 60 s**, issued only after server-side role+participation check; EVERY issuance appends a row to `processo_documento_acessos` (who, when, doc, IP-hash); rate limit 30/min/user ⇒ 429 `limite_de_taxa`. (POST because it writes the access log.)
 * `DELETE /{id}/documentos/{documento_id}` `{motivo}` (apagar a pedido — D20: Dono + admins, motivo required, logged, **no AAL2**; `tipo=pessoal` only, certidões da venda stay ⇒ 409 `documento_nao_apagavel`) → object deleted, row tombstoned (metadata kept: who/when/motivo), event `documento_removido_a_pedido{documento_id}`.
@@ -385,7 +388,7 @@ Never 404/422 where a 401/403 applies (auth is evaluated before validation, and 
 ## 8. Records / Metrics (measurement-by-design)
 
 **Events (immutable, intent-named, actor on every one; stream `processo_venda`/`minuta`):** every command of § 5.7/5.8 appends exactly its named event(s)
-(`proposta_registrada` … `processo_reaberto`, `minuta_*`, `apontamento_*`, `ccv_*`, `acesso_*`, `documento_anexado`, `documento_removido_a_pedido`, `pasta_exportada`, `comentario_adicionado`, `proxima_acao_*`,
+(`proposta_registrada` … `processo_reaberto`, `minuta_*`, `minuta_pdf_acessado` (log row only), `apontamento_*`, `ccv_*`, `documento_vinculado`, `acesso_*`, `documento_anexado`, `documento_removido_a_pedido`, `pasta_exportada`, `comentario_adicionado`, `proxima_acao_*`,
 `campos_da_trilha_atualizados`, `subetapa_corrigida`, plus the edge events). **No free text, no CPF/RG, no minuta/comment text in any payload** (schema test, AC24); structured values (valor, banco, previsão) allowed.
 Policies add `sistema:*` events (e.g. T2 move on `minuta_aprovada`, D4Sign `ccv_assinado`) with `correlation_id`/`causation_id`.
 
@@ -469,6 +472,8 @@ Backend (`products/social-wiring/backend/tests/modules/processos_venda/`), assis
 | AC36 | Composition sum ⇒ 422 `composicao_nao_confere`; financiado requires banco+origem, all-cash forbids; integer cents | `test_ac36_composition_validation` |
 | AC37 | Accepting one proposal auto-recuses competitors with motivo, idempotently; double accept ⇒ 409 | `test_ac37_competing_proposals_auto_recused` |
 | AC38 | Float/string money, bad dates, non-E.164 phone, invalid CPF/CNPJ ⇒ 422; documents never in events/notices | `test_ac38_types_and_formats` |
+| AC39 | Versions list shows vigente/substituida/devolvida + who/when + `assinada`; any version readable; compare any two (either order) returns clause diffs; PDF only via signed URL TTL ≤ 60 s, logged | `test_ac39_minuta_versions_compare_pdf` |
+| AC40 | A document with `trilha`/`evidencia` appears once in `/documentos` (with categoria) and in its trilha card; track-flow upload links evidence atomically with the edge; mismatched evidência/trilha ⇒ 422 | `test_ac40_document_one_row_two_views` |
 | AC30 | BFF consumer contract: the assistant's real client against SW's real routes/guards (Fake store) reads the exact § 5 shapes and surfaces every § 7 code (E2E-shape check, noc-contract-first step 6) | `test_ac30_bff_client_vs_sw_routes` |
 
 ## 13. Open questions
