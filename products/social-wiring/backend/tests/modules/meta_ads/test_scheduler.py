@@ -181,6 +181,25 @@ def test_lead_sync_runs_after_the_ads_calls():
     assert order == ["accounts", "hierarchy", "insights", "activities", "leads"]
 
 
+def test_a_console_step_failure_never_suppresses_lead_ingest():
+    """2026-12-05 09:10 prod: a structure-history read raised inside `sync_hierarchy` and, sharing the
+    console step's `try`, silently skipped scheduled lead ingest. Leads are their own step now."""
+    ads = _ads_svc()
+    ads.sync_hierarchy.side_effect = ValueError("iter_paged_rows: row has no 'id' column")
+    leads = MagicMock()
+    leads.sync_all.return_value = _leads_result(forms=3, leads=2)
+
+    sched._sync_job_sync(
+        cfg=_Cfg(account="act_123", token="tok", org=_ORG),
+        admin_client_factory=lambda: MagicMock(),
+        service_factory=lambda **_: ads,
+        adapter_factory=lambda **_: MagicMock(),
+        leads_service_factory=lambda **_: leads,
+    )
+
+    assert leads.sync_all.call_count == 1
+
+
 def test_lead_sync_not_attempted_when_org_unset():
     """The fan-out guard covers the lead leg too — an unset org must not
     reach LeadsSyncService any more than it reaches AdsSyncService."""
