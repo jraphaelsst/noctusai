@@ -310,6 +310,30 @@ vs respondida) · avisos enviados/silenciados.
 - **Wave 2** — triagem WhatsApp; IA da minuta (com `agents-security`); comentários do Gilson no mockup aplicados.
 - **Wave 3** — triagem Gmail; escrita no Vista (se a Fase 0 provar); agente do Gilson.
 
+## 13a. Alocação função → organ (product-architect)
+
+| Função | Onde | Camada |
+|---|---|---|
+| Lista de processos + não vistos | projeção SW `processos_lista`; tela no assistant com peças do design system (lista, não kanban) | L2 + L0 UI |
+| Ficha | projeção SW `processo_ficha`; tela no assistant reusando badges/checklist do `card_hub` | L1 (seam) |
+| Trilhas, subetapas, campos tipados | `state_machine` + `event_store.execute()`; lista de trilhas e schemas de campos = **pack imobiliário** (dados, nunca `if org == One`) | L0 + pack |
+| Status didático | organ `Timeline` (FE) + projeção SW; templates determinísticos = pack | L0 UI + pack |
+| Participantes/concessões por caso | **novo na seed**: concessão por stream (event-sourced) + helper de RLS em `domain/permissions` | L0 |
+| Cursor de leitura (não visto) | **novo na seed**: cursor por (usuário, stream), não é evento de domínio | L0 |
+| Contrato versionado + aprovação | `domain/approvals` (`StaleVersion`) + `VersionDiff`/`VersionsTab`/`ContractTimeline`; comentário por cláusula = SW | L1 + L2 |
+| Upload / zip | `integrations/storage` + `resumable_uploads` + `UploadZone`; **zip de um caso = novo na seed** | L0 |
+| Avisos / resumo diário | `notification_catalog` (novos tipos = pack) + `notification_dispatch` + `domain/digest` | L0 |
+| Triagem WhatsApp | `integrations/whatsapp` + `whatsapp/inbox` (+ archive/mark_unread); classificação em `domain/ai`; vínculo mensagem↔caso = SW | L0 + L2 |
+| Triagem Gmail | `integrations/gmail` (estender: `history.list` + `modify`, sem send) | L0 |
+| Vista | `integrations/vista` + `domain/outbox` (escrita após Fase 0) | L2 |
+| IA da minuta | `domain/ai` + `integrations/llm` via `prompt_registry`; referências do CC = pack | L1 + pack |
+| Agente pessoal | `integrations/agents` | L0 |
+
+- O assistant é cliente da API de comandos do SW: só telas e a "Hoje", nenhuma lógica de agregado.
+- A Esteira (commerce, `sw.pipeline.esteira`) é o 2º consumidor de stream + cursor + participantes + timeline +
+  avisos + pasta/zip (N=2 → triagem); por isso essas peças nascem na seed agora. O `pipeline` organ não pode virar
+  fork da nova state machine — convergência decidida pelo `architect` na Wave 1a.
+
 ## 14. Em aberto (não bloqueiam o build)
 
 - [ ] Quem é admin do Google Workspace da ONE (para marcar o app como confiável).
@@ -317,5 +341,7 @@ vs respondida) · avisos enviados/silenciados.
 - [ ] Respostas das sessões 1 e 2 do questionário do Gilson (calibram triagem e GILSON.md).
 - [ ] Resultado da Fase 0 do Vista (escrita e mapeamento de etapas).
 - [ ] Validação da lista de trilhas/subetapas e campos pelo Gilson (no mockup) e pela Marina.
+- [ ] Dono: o Status nasce já compartilhável por link com comprador/vendedor (desenho de seed) ou só interno?
+- [ ] Dono: a Esteira migra para a mesma state machine numa wave futura ou fica no `pipeline`?
 - [ ] Advogado/encarregado: tabela final de retenção (prazo COFECI), teste de balanceamento da triagem, mecanismo do
   art. 33 com o fornecedor de LLM, aviso de privacidade, aviso de não-parecer, cláusula de sigilo dos corretores, DPA.
