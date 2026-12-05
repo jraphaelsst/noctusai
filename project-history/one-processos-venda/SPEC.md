@@ -49,6 +49,7 @@ pergunta status por telefone; o contrato fecha em menos rodadas.
 | D24 | (2026-12-05, dono + Mônica) **Formatação em todo campo**: dinheiro em BRL com máscara ao digitar (`1.290.000,00`, armazenado em centavos inteiros, nunca string/float); datas por seletor e `date` ISO no banco (exibidas `dd/mm/aaaa`), nunca string livre; percentuais, telefone, CPF/CNPJ, CEP com máscara e validação. Regra para mockup, API (tipos no contrato) e banco. |
 | D25 | (2026-12-05, dono) **Versionamento de contratos fácil de consultar**: lista de versões (vigente/substituída/devolvida, quem redigiu, quem aprovou, data), abrir qualquer versão em um toque, comparar quaisquer duas (vN × vM), PDF por versão, a assinada marcada; atalho "Contrato vigente: vN · ver versões" no topo da ficha. |
 | D26 | (2026-12-05, dono) **Upload na própria trilha**: comprovante do sinal anexado no formulário da trilha Sinal **e** visível em Documentos (um documento, dois lugares; categoria "Sinal / comprovantes"); mesmo padrão para laudo, contrato do banco, ITBI, matrícula registrada e NF. Documento ligado à trilha/subetapa por id. |
+| D27 | (2026-12-05, dono) **ITBI na trilha de Financiamento/Escritura (T4), não no Fechamento**: a guia é emitida junto com o contrato (do banco ou a escritura) para o comprador pagar; tem prazo legal (por município, configurável); o Registro só protocola com ITBI pago. Registro ganha **data de entrada no cartório**. |
 
 ## 3. Papéis e permissões
 
@@ -105,7 +106,7 @@ costumam começar antes da assinatura do CCV (noctusai-10, 2026-12-05). Por isso
 - **Fase Proposta** (antes do aceite) — uma máquina só.
 - **No aceite abrem-se trilhas paralelas**, cada uma com a sua máquina e as suas subetapas: (T1) Documentos e
   certidões · (T2) Contrato de compra e venda · (T3) Sinal · (T4) Financiamento **ou** Escritura (pela modalidade) ·
-  (T5) Fechamento (ITBI → Registro → Pagamento ao vendedor → Chaves → Nota fiscal).
+  (T5) Fechamento (Registro → Pagamento ao vendedor → Chaves → Nota fiscal). **ITBI fica dentro de T4** (D27).
 - **Etapa principal** (mostrada na lista e no Status) é **derivada** por regra declarada: a primeira trilha, na ordem
   T1→T5, que ainda não terminou; empate → a que tem prazo mais próximo.
 - **Dependências são guardas**, não ordem: Registro exige "CCV assinado" ∧ "contrato do banco/escritura assinado";
@@ -123,9 +124,9 @@ A tabela abaixo lista as subetapas e os campos por trilha (a numeração antiga 
 | 3. Contrato de compra e venda | em redação → aguardando aprovação → devolvido para ajuste → **aprovado (vN vigente)** → enviado às partes → em revisão pelas partes (rodada N) → aguardando assinatura (D4Sign) → assinado | versão vigente, rodada, apontamentos abertos, modalidade de assinatura, link/estado D4Sign |
 | 4. Sinal | aguardando pagamento → pago | valor, data prevista, data paga, comprovante |
 | 5a. Financiamento (financiado) | documentação do comprador → simulação → análise de crédito (em análise / aprovado / reprovado) → avaliação do imóvel (vistoria agendada / laudo emitido) → análise jurídica / conformidade → contrato do banco (em confecção / enviado ao banco / em análise / aprovado / reprovado) → assinatura do contrato do banco agendada → assinado | banco (Caixa, Itaú, Santander, Bradesco…), contato no banco, valor financiado, uso de FGTS, previsão, pendências/exigências, documento faltante |
-| 5b. Escritura (à vista) | documentos da escritura → minuta com o escrevente → data agendada → escritura assinada | cartório, escrevente, data/hora, partes confirmadas, pendências |
-| 6. ITBI | guia solicitada → pago | valor, vencimento, comprovante |
-| 7. Registro | protocolado → em exigência → emolumentos pagos → registrado | cartório, protocolo, exigência, previsão (10–30 dias) |
+| 5b. Escritura (à vista) | documentos da escritura → minuta com o escrevente → **guia do ITBI emitida → ITBI pago** → data agendada → escritura assinada | cartório, escrevente, data/hora, partes confirmadas, pendências |
+| 6. ITBI (**sub-etapa de T4**, D27) | guia emitida (junto com o contrato do banco / a escritura, para o comprador pagar) → aguardando pagamento → pago · **vencido** | município, valor (centavos), data de emissão, **prazo legal** (data; regra por município, configurável no pack — nunca fixa no código), data paga, guia e comprovante anexados na trilha (D26). Guarda: Registro só protocola com ITBI pago. Aviso de prazo a vencer/vencido. |
+| 7. Registro | protocolado → em exigência → emolumentos pagos → registrado | cartório, **data de entrada no cartório** (data do protocolo/prenotação, date), nº do protocolo, exigência (texto + data), data de registro, previsão (10–30 dias a partir da entrada) |
 | 8. Pagamento ao vendedor | aguardando liberação do banco → pago | data prevista, data paga (financiado: após registro devolvido ao banco) |
 | 9. Chaves | agendada → entregue | data, quem entregou |
 | 10. Nota fiscal | a emitir → emitida | número, valor da comissão |
@@ -150,7 +151,7 @@ validada pelo Gilson no mockup e pela Marina.
 | revisao_contrato | 3. CCV / em revisão pelas partes |
 | assinatura | 3. CCV / aguardando assinatura · assinado (pela assinatura D4Sign) |
 | financiamento_escritura | 5a ou 5b conforme modalidade |
-| finalizacao | 6–8 (ITBI · Registro · Pagamento) — subetapa inferida dos detalhes, senão "6. ITBI / guia solicitada" |
+| finalizacao | ITBI (em T4) · Registro · Pagamento — subetapa inferida dos detalhes, senão "7. Registro / protocolado" |
 | entrega_chaves | 9. Chaves |
 | nota_fiscal | 10. Nota fiscal |
 
