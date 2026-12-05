@@ -123,8 +123,17 @@ NOW = datetime(2026, 12, 3, 12, 0, tzinfo=ZoneInfo("UTC"))  # Thu 12-03 09:00 Sa
 
 def _admin_with_tz():
     admin = FakeAdminClient()
-    admin.tables["ads_accounts"] = [{"org_id": str(ORG), "act_id": ACT, "timezone_name": "America/Sao_Paulo"}]
+    # `sync_accounts` stores the Graph account's BARE id (prod row: act_id='873947475957808'), while callers
+    # pass the `act_`-prefixed one; the fixture keeps prod's shape (2026-12-05: a prefixed fixture hid the mismatch).
+    admin.tables["ads_accounts"] = [{"org_id": str(ORG), "act_id": ACT.removeprefix("act_"),
+                                     "timezone_name": "America/Sao_Paulo"}]
     return admin
+
+
+def test_account_timezone_is_found_whether_the_caller_passes_the_bare_or_prefixed_id():
+    svc = AdsSyncService(admin_supabase=_admin_with_tz())
+    assert svc._account_timezone(org_id=ORG, ad_account_id=ACT) == "America/Sao_Paulo"
+    assert svc._account_timezone(org_id=ORG, ad_account_id="123") == "America/Sao_Paulo"
 
 
 def test_period_reach_one_account_level_ad_call_per_closed_week_and_typed_rows():

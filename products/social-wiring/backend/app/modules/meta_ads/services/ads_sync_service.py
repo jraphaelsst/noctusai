@@ -650,7 +650,7 @@ class AdsSyncService:
         ``missing_since`` ads included: their lifetime spend is still the property's spend)."""
         rows = iter_paged_rows(
             lambda start, end: (
-                self._sw.table("ads_objects").select("object_id,name,level")
+                self._sw.table("ads_objects").select("id,object_id,name,level")
                 .eq("org_id", str(org_id)).eq("level", "ad")
                 .order("id").range(start, end).execute().data
             ),
@@ -663,7 +663,7 @@ class AdsSyncService:
         out: set[str] = set()
         for r in iter_paged_rows(
             lambda start, end: (
-                self._sw.table("ads_lifetime_loads").select("object_ids")
+                self._sw.table("ads_lifetime_loads").select("id,object_ids")
                 .eq("org_id", str(org_id)).order("id").range(start, end).execute().data
             ),
             label="ads_lifetime_loads",
@@ -761,9 +761,9 @@ class AdsSyncService:
         """object_id -> content_hash of its newest observation (the baseline a new sight is compared with)."""
         rows = iter_paged_rows(
             lambda start, end: (
-                self._sw.table("ads_object_observations").select("object_id,content_hash,observed_at")
+                self._sw.table("ads_object_observations").select("id,object_id,content_hash,observed_at")
                 .eq("org_id", str(org_id)).eq("level", level)
-                .order("observed_at").range(start, end).execute().data
+                .order("observed_at").order("id").range(start, end).execute().data
             ),
             label=f"ads_object_observations[{level}]",
         )
@@ -796,8 +796,10 @@ class AdsSyncService:
 
     def _account_timezone(self, *, org_id: UUID, ad_account_id: str) -> str:
         rows = (
+            # sync_accounts stores the Graph account's bare id; accept either form so a caller's prefix never matters.
             self._sw.table("ads_accounts").select("timezone_name")
-            .eq("org_id", str(org_id)).eq("act_id", _acct_prefixed(ad_account_id)).execute().data
+            .eq("org_id", str(org_id))
+            .in_("act_id", [_bare_account_id(ad_account_id), _acct_prefixed(ad_account_id)]).execute().data
         )
         name = rows[0].get("timezone_name") if rows else None
         if not name:
@@ -810,7 +812,7 @@ class AdsSyncService:
     def _reach_periods_stored(self, *, org_id: UUID, level: str, since: date) -> set[tuple[str, str, str]]:
         rows = iter_paged_rows(
             lambda start, end: (
-                self._sw.table("ads_period_reach").select("period_kind,date_start,date_stop")
+                self._sw.table("ads_period_reach").select("id,period_kind,date_start,date_stop")
                 .eq("org_id", str(org_id)).eq("level", level).gte("date_start", since.isoformat())
                 .order("id").range(start, end).execute().data
             ),
