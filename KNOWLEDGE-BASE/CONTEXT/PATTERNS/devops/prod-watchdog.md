@@ -143,6 +143,8 @@ echo '{"verify":true}' | ssh -i breaker-key breaker@<host>      # expect {"verif
 - **Schedules fire only from the default branch (`main`)** — the watchdog goes live at the next bless, not at merge to `dev`. Until then, run it by hand (`workflow_dispatch`) or locally.
 - **WAHA runs on the VPS** — when the host is down WhatsApp is down too. That is why DOWN routes to email first; DEGRADED (host still up) prefers WhatsApp.
 - **Not a metrics system** — it reads point-in-time values every 10 min; a spike between runs is invisible. Its job is "is the host alive and still keeping time", not capacity planning.
+- **It does not see job queues** — a worker pool can fall hours behind (a stuck WhatsApp-send or invoicing job type) while every `/api/health` answers 200 and CPU is idle. The signal is queue depth and oldest-due age per `job_type`, not CPU (`sre-craft-canon.md` §3). Named destination: a queue leg, reading `JobRepository.queue_stats` per job type through a read-only product endpoint or the host probe, DEGRADED when `due` keeps rising for N runs or `lease_expired`/`dead_letter` is non-zero; tracked in `ops-craft-canon.md` § Open.
+- **Up is not the same as within SLO** — a 2xx from `/api/health` is not a turn answered in time. Slow-is-down clauses (`sre-craft-canon.md` §2, e.g. the WhatsApp agent's reply time) are judged from the product's own per-turn events, not by this probe.
 - **State lives in the Actions cache** — if the cache is evicted the watchdog starts fresh (counters reset; a still-bad state alerts again once). Each run prunes its own superseded `prod-watchdog-state-*` caches after saving; `cache-cleanup.yml` would also keep only the newest (the decimal run-id suffix matches its hex-suffix strip).
 
 ## Related
