@@ -2,7 +2,7 @@
 
 A sale is not a queue: documents run alongside the contract, financing often starts before the CCV is signed. So the
 declaration is one process machine (proposal phase -> in progress -> closed | cancelled | refused) plus ONE machine per
-track (T1 documents, T2 contract, T3 down payment, T4 financing OR deed, T5 closing). Edges are named by the EVENT
+track, in the order of SPEC D31: down payment, documents, contract, financing OR deed (ITBI inside), registry, closing. Edges are named by the EVENT
 that moves them (`credito_aprovado`, `registro_concluido`), the same name the event store records, so a policy
 subscribes to the right event. Declared once; nothing here branches on an org (a different agency swaps the pack).
 
@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Iterable, Mapping, Optional
 
 from noctusai_lib.domain.state_machine import Edge, StateMachine
@@ -55,7 +55,14 @@ MODALIDADES: tuple[str, ...] = ("a_vista", "financiado", "fgts", "permuta", "par
 MODALIDADES_FINANCIAMENTO: frozenset[str] = frozenset({"financiado", "fgts"})
 MODALIDADES_ESCRITURA: frozenset[str] = frozenset({"a_vista", "permuta", "parcelado"})
 
-CAMPO_TIPOS: tuple[str, ...] = ("valor", "data", "inteiro", "booleano", "enum", "referencia")
+#: `instante` = an ISO-8601 date AND time with offset (contract versions show hour: several a day, D33).
+CAMPO_TIPOS: tuple[str, ...] = ("valor", "data", "instante", "inteiro", "booleano", "enum", "referencia")
+
+#: When the down payment falls due (SPEC D29): at signing, within 24h / 48h (a weekend), or on a date.
+SINAL_VENCIMENTOS: tuple[str, ...] = ("na_assinatura", "ate_24h", "ate_48h", "data")
+#: Milestones an installment ("entrada") can be tied to, in the order they happen (D29). `data` = a calendar date.
+MARCOS_DA_ENTRADA: tuple[str, ...] = (
+    "na_assinatura", "na_entrega_das_certidoes_dos_vendedores", "na_assinatura_do_contrato_de_financiamento", "data")
 
 
 @dataclass(frozen=True)
@@ -236,10 +243,9 @@ _T4B = StateMachine("trilha_escritura", states=(
     _e("escritura_assinada", "data_agendada", "escritura_assinada"),
 ))
 
-_T5 = StateMachine("trilha_fechamento", states=(
+_T5 = StateMachine("trilha_registro", states=(
     "registro_a_protocolar", "registro_protocolado", "registro_em_exigencia",
-    "registro_emolumentos_pagos", "registro_concluido", "pagamento_aguardando_liberacao", "vendedor_pago",
-    "chaves_agendadas", "chaves_entregues", "nota_fiscal_a_emitir", "nota_fiscal_emitida"), edges=(
+    "registro_emolumentos_pagos", "registro_concluido"), edges=(
     _e(ABERTURA_DAS_TRILHAS, None, "registro_a_protocolar"),
     # The registry only protocols once the CCV and the bank contract / deed are signed AND the ITBI is paid (D27).
     _e("registro_protocolado", "registro_a_protocolar", "registro_protocolado",
@@ -248,7 +254,13 @@ _T5 = StateMachine("trilha_fechamento", states=(
     _e("registro_exigencia_cumprida", "registro_em_exigencia", "registro_protocolado"),
     _e("registro_emolumentos_pagos", "registro_protocolado", "registro_emolumentos_pagos"),
     _e("registro_concluido", "registro_emolumentos_pagos", "registro_concluido"),
-    _e("liberacao_do_pagamento_aguardada", "registro_concluido", "pagamento_aguardando_liberacao"),
+))
+
+#: Closing (D31): payment to the seller, keys, invoice. Opens with the others; every step waits on a named fact.
+_T6 = StateMachine("trilha_encerramento", states=(
+    "pagamento_aguardando_liberacao", "vendedor_pago", "chaves_agendadas", "chaves_entregues",
+    "nota_fiscal_a_emitir", "nota_fiscal_emitida"), edges=(
+    _e(ABERTURA_DAS_TRILHAS, None, "pagamento_aguardando_liberacao"),
     _e("vendedor_pago", "pagamento_aguardando_liberacao", "vendedor_pago", guards=("registro_concluido_ou_nao_financiado",)),
     _e("chaves_agendadas", "vendedor_pago", "chaves_agendadas", guards=("pagamento_ou_escritura_assinada",)),
     _e("chaves_entregues", "chaves_agendadas", "chaves_entregues"),
@@ -261,17 +273,17 @@ def _c(nome: str, tipo: str, *opcoes: str) -> CampoDef:
     return CampoDef(nome, tipo, tuple(opcoes))
 
 
-_BANCOS = ("itau", "caixa", "bradesco", "santander", "inter", "bb", "outro")
+_BANCOS = ("itau", "bradesco", "santander", "caixa", "bb", "c6", "inter", "outro")
 
 TRILHAS: tuple[TrilhaDef, ...] = (
-    TrilhaDef("documentos", "Documentos e certidoes", 1, _T1, (
+    TrilhaDef("documentos", "Documentos e certidoes", 2, _T1, (
         _c("matricula_anexada", "booleano"), _c("iptu_anexado", "booleano"), _c("fgts_aplicavel", "booleano"),
         _c("pendencias", "referencia"))),
-    TrilhaDef("contrato", "Contrato de compra e venda", 2, _T2, (
-        _c("versao_vigente", "inteiro"), _c("rodada", "inteiro"), _c("apontamentos_abertos", "inteiro"),
+    TrilhaDef("contrato", "Contrato de compra e venda", 3, _T2, (
+        _c("versao_vigente", "inteiro"), _c("versao_gerada_em", "instante"), _c("rodada", "inteiro"), _c("apontamentos_abertos", "inteiro"),
         _c("modalidade_de_assinatura", "enum", "d4sign", "presencial"), _c("assinatura_d4sign", "referencia"))),
-    TrilhaDef("sinal", "Sinal", 3, _T3, (
-        _c("valor", "valor"), _c("data_prevista", "data"), _c("data_paga", "data"), _c("comprovante", "referencia"))),
+    TrilhaDef("sinal", "Sinal", 1, _T3, (
+        _c("valor", "valor"), _c("vencimento", "enum", *SINAL_VENCIMENTOS), _c("data_prevista", "data"), _c("data_paga", "data"), _c("comprovante", "referencia"))),
     TrilhaDef("financiamento", "Financiamento", 4, _T4A, (
         _c("banco", "enum", *_BANCOS), _c("contato_no_banco", "referencia"), _c("valor_financiado", "valor"),
         _c("usa_fgts", "booleano"), _c("previsao", "data"), _c("itbi_municipio", "referencia"), _c("itbi_valor", "valor"), _c("itbi_data_emissao", "data"),
@@ -285,11 +297,14 @@ TRILHAS: tuple[TrilhaDef, ...] = (
         _c("itbi_prazo_legal", "data"), _c("itbi_data_paga", "data"), _c("itbi_guia", "referencia"),
         _c("itbi_comprovante", "referencia"), _c("pendencias", "referencia")),
         modalidades=MODALIDADES_ESCRITURA),
-    TrilhaDef("fechamento", "Fechamento", 5, _T5, (
+    TrilhaDef("registro", "Registro", 5, _T5, (
         _c("cartorio", "referencia"), _c("data_entrada_cartorio", "data"), _c("protocolo", "referencia"),
         _c("exigencia", "referencia"), _c("data_exigencia", "data"), _c("data_registro", "data"),
-        _c("previsao_registro", "data"), _c("pagamento_data_prevista", "data"), _c("pagamento_data_paga", "data"),
-        _c("chaves_data", "data"), _c("nota_fiscal_numero", "referencia"), _c("nota_fiscal_comissao", "valor"))),
+        _c("previsao_registro", "data"))),
+    TrilhaDef("encerramento", "Encerramento", 6, _T6, (
+        _c("pagamento_data_prevista", "data"), _c("pagamento_data_paga", "data"), _c("chaves_data", "data"),
+        _c("chaves_entregue_por", "referencia"), _c("nota_fiscal_numero", "referencia"),
+        _c("nota_fiscal_comissao", "valor"))),
 )
 _BY_CHAVE = {t.chave: t for t in TRILHAS}
 
@@ -321,12 +336,47 @@ def validar_campo(campo: CampoDef, valor: object) -> bool:
             return isinstance(valor, str) and date.fromisoformat(valor).isoformat() == valor
         except ValueError:
             return False
+    if campo.tipo == "instante":
+        try:
+            return isinstance(valor, str) and "T" in valor and datetime.fromisoformat(valor).utcoffset() is not None
+        except ValueError:
+            return False
     if campo.tipo == "referencia":
         try:
             return isinstance(valor, str) and str(uuid.UUID(valor)) == valor.lower()
         except ValueError:
             return False
     return False
+
+
+def validar_entradas(entradas: Iterable[Mapping[str, object]], *, assinatura_financiamento: Optional[str] = None,
+                     valor_proposto: Optional[int] = None, sinal: int = 0, fgts: int = 0,
+                     saldo_financiado: int = 0) -> list[str]:
+    """Check a payment composition (SPEC D23/D29); returns the problems (empty = valid). Each entrada is
+    `{valor: cents, marco: MARCOS_DA_ENTRADA, data?: ISO}`. A `data` marco needs a date; no entrada may fall AFTER the
+    financing-contract signing (the bank contract has the force of a deed: no balance is paid after it) -- checked when
+    `assinatura_financiamento` (ISO date) is known; and, with `valor_proposto`, sinal + entradas + FGTS + financed
+    balance must add up to it exactly (integer cents)."""
+    problemas: list[str] = []
+    total = 0
+    for n, e in enumerate(entradas, 1):
+        v, marco, data = e.get("valor"), e.get("marco"), e.get("data")
+        if not (isinstance(v, int) and not isinstance(v, bool) and v > 0):
+            problemas.append(f"entrada {n}: valor must be integer cents > 0")
+            continue
+        total += v
+        if marco not in MARCOS_DA_ENTRADA:
+            problemas.append(f"entrada {n}: marco {marco!r} not in {MARCOS_DA_ENTRADA}")
+        elif marco == "data":
+            if not validar_campo(CampoDef("data", "data"), data):
+                problemas.append(f"entrada {n}: marco 'data' needs an ISO date")
+            elif assinatura_financiamento and str(data) > assinatura_financiamento:
+                problemas.append(f"entrada {n}: falls after the financing-contract signing ({assinatura_financiamento})")
+        elif data is not None:
+            problemas.append(f"entrada {n}: only the 'data' marco carries a date")
+    if valor_proposto is not None and sinal + total + fgts + saldo_financiado != valor_proposto:
+        problemas.append("composition does not add up to the proposed value")
+    return problemas
 
 
 def concorrentes_a_preterir(abertas: Mapping[str, str], aceita: str) -> tuple[str, ...]:
@@ -383,5 +433,5 @@ __all__ = [
     "ABERTURA_DAS_TRILHAS", "CAMPO_TIPOS", "CORRECAO_EVENT", "CampoDef", "EVENTOS_DE_DADOS", "EVENTOS_TRANSVERSAIS",
     "GRANT_APROVAR_MINUTA", "GRANT_AVALIAR_PROPOSTA", "MINUTA_STREAM_TYPE", "MODALIDADES", "MODALIDADES_ESCRITURA",
     "MODALIDADES_FINANCIAMENTO", "ITBI_EVENTOS", "REGRAS_ITBI", "PROCESSO", "PROPOSTA_CAMPOS", "PROCESSO_VENDA_STREAM_TYPE", "TRILHAS", "TrilhaDef", "concorrentes_a_preterir", "correcao_valida",
-    "estado_importado_valido", "etapa_principal", "todos_os_eventos", "prazo_legal_itbi", "trilha", "trilhas_para", "validar_campo",
+    "estado_importado_valido", "etapa_principal", "validar_entradas", "todos_os_eventos", "MARCOS_DA_ENTRADA", "SINAL_VENCIMENTOS", "prazo_legal_itbi", "trilha", "trilhas_para", "validar_campo",
 ]
