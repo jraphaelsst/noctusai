@@ -75,6 +75,22 @@ export function useRelatorioDestino() {
   });
 }
 
+export interface RelatoriosSemDestino {
+  total: number;
+  ultimo_em: string | null;
+  destino_com_whatsapp: boolean;
+  mostrar: boolean;
+}
+
+/** Reports stored `sem_destino` (last 30 days): nobody with a WhatsApp received them. Org admins only. */
+export function useRelatoriosSemDestino(enabled = true) {
+  return useQuery({
+    queryKey: ["julia", "relatorios-sem-destino"],
+    enabled,
+    queryFn: async () => (await api.get<{ data: RelatoriosSemDestino }>("/api/julia/relatorios-sem-destino")).data,
+  });
+}
+
 export function useSalvarRelatorioDestino() {
   return useCacheWriteMutation<{ data: RelatorioDestino }, RelatorioDestinoUpdate & { usuario_nome?: string | null }>({
     mutationFn: ({ modo, usuario_id }) => api.put<{ data: RelatorioDestino }>("/api/julia/relatorio-destino", { modo, usuario_id }),
