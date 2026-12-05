@@ -139,6 +139,8 @@ class SocialWiringSettings(ProductSettings):
     waha_webhook_hmac_secret: str = ""
     #: julia-v3 (CONTRACT §12.5): per-org cap on staff WhatsApp sends (reports + alerts) per hour; over it the report is stored `limitado`.
     julia_staff_envios_por_hora: int = 30
+    #: A lead who writes into a conversation owned by the team (Julia does not answer) is announced to the person in charge at most once per this many minutes per conversation.
+    julia_aviso_equipe_minutos: int = 30
 
     # ─── WhatsApp inbox history backfill (whatsapp-realtime-inbox W4.6) ──
     # Walks every connection's chats via the WAHA NOWEB store and persists

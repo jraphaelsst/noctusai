@@ -54,6 +54,8 @@ TIPOS_ALERTA_DONO: frozenset[str] = frozenset({"agents_contrato_invalido", "supe
 #: = the hand-off note reached its human target. None notifiable by vocabulary: each already has its own sink/page.
 #: `limite_para_humano` = agents did not serve a turn because a LIMIT stopped the lead (`limite_taxa` / `novo_lead_limitado` /
 #: `loop_detectado`) and SW routed it to the org's operators (payload `{status, motivo_codigo, notificado}`; once per lead/hour).
+#: `lead_sem_resposta_equipe` = the lead wrote into a conversation a person owns (agents answered `conversa_pausada` /
+#: `conversa_com_outro_responsavel`) and SW told the person in charge (payload `{status, notificado_in_app, enviado_whatsapp, throttled}`).
 #: `lead_opt_out` = the lead asked to stop and agents recorded the lead-level opt-out (payload `{origem, motivo,
 #: interacao_id}`): SW's own timeline record -- agents notifies the org admins itself, so it is NOT notifiable here.
 #: julia-v3 (CONTRACT §12): `relatorio_entregue` = a hand-off / conclusion report or an alert was delivered to the org's destination
@@ -61,7 +63,7 @@ TIPOS_ALERTA_DONO: frozenset[str] = frozenset({"agents_contrato_invalido", "supe
 #: `documento_identificacao` = the lead's ID document went to the intake (`{status, tipo_provavel, motivo?}`). Ids and statuses only;
 #: not notifiable (each failure raises its own in-app alert).
 TIPOS_JULIA_V2: frozenset[str] = frozenset({
-    "lead_pronto", "intencao_visita", "agente_nao_atendeu", "handoff_recebido", "lead_opt_out", "limite_para_humano",
+    "lead_pronto", "intencao_visita", "agente_nao_atendeu", "handoff_recebido", "lead_opt_out", "limite_para_humano", "lead_sem_resposta_equipe",
     "relatorio_entregue", "alerta_julia", "documento_identificacao", "opt_out_notificado",
 })
 #: Lais study (owner 2026-11-17): `configuracao_alterada` = an org admin changed a Julia setting (payload `{area, chaves, total?,
