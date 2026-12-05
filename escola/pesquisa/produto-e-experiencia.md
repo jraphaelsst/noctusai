@@ -8,6 +8,20 @@
 > (NN/g, relatórios de universidade, dados de experimento publicados pela própria empresa com método
 > descrito). **T3** = material de produto ou marketing (blog da empresa, números que ela mesma reporta, sem
 > método). Marcação **[incerto]** = evidência fraca, mista ou que não consegui confirmar no original.
+>
+> **Correções de 2026-12-05** (dossiê do professor, `professor/README.md` §5; as seções citadas estão em `professor/`):
+> 1. **GPT Tutor (Bastani 2025): sem dano E sem ganho.** Com as proteções, o dano no exame sumiu, mas o efeito na
+>    prova sem IA foi −0,004 (nenhum ganho), e os alunos superestimaram o que aprenderam (01 #28). Vale para §0 item 2,
+>    §1.4 proteção 2 e a tabela da §2.
+> 2. **Kestin 2025 ("mais que o dobro")** é pós-teste imediato de um par de aulas, sem medida de retenção, e o tutor
+>    tinha as soluções passo a passo no prompt (01 #31).
+> 3. **Os 6 min de Guo 2014** são tempo mediano assistido, um indicador de engajamento, não um limite de
+>    aprendizagem (03 #1–#3).
+> 4. **O "quiz de módulo" intercalado (§1.7)** serve para temas que precisam ser distinguidos, não para glossário ou
+>    vocabulário (intercalar inverteu para listas de palavras, g = −0,39) (02 #7).
+> 5. **"Socrático por padrão"** é escolha de design, não método com evidência própria (01 #17, #20).
+> 6. **"Interatividade antes da explicação"** é a questão contestada da falha produtiva, não padrão assentado
+>    (01 #4, 05 #1–#3).
 
 ---
 
