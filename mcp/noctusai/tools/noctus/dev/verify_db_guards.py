@@ -1599,7 +1599,7 @@ _SW_384_PROBES: tuple[GuardProbe, ...] = (
                 op_sql=_r384_insert("ads_breakdown_windows", _BW_OK),
                 match="ads_breakdown_windows_unico", what="a duplicate (org, scope, dims, window) row"),
     _r384_check("ads_report_runs.scope_kind.allowed_values", "ads_report_runs", _RR_OK,
-                guard_name="ads_report_runs_scope_kind_valido", scope_kind="'account'",
+                guard_name="ads_report_runs_scope_kind_valido", scope_kind="'noc-probe-kind'",
                 rationale="Runs are listed per (scope_kind, scope_key); an unknown kind is a run no list returns."),
     _r384_check("ads_report_runs.coverage.allowed_values", "ads_report_runs", _RR_OK,
                 guard_name="ads_report_runs_coverage_valido", coverage_status="'ok'",
@@ -13082,7 +13082,7 @@ _ASSISTANT_EVENTOS_APPEND_ONLY_PROBE = GuardProbe(
         "probe creates its own connection + intake row + event through `assistant.append_intake` inside the rolled-back "
         "transaction, borrowing only an existing org id."
     ),
-    sql=_do_block("""
+    sql=_do_block(f"""
 DECLARE
   v_org_id uuid;
   v_conn uuid;
@@ -13128,7 +13128,7 @@ _ASSISTANT_RESPOSTAS_EVENTOS_APPEND_ONLY_PROBE = GuardProbe(
         "Self-provisioning: the probe creates its own connection + intake row + event (`assistant.append_intake`, "
         "`assistant.registrar_resposta`) inside the rolled-back transaction, borrowing only an existing org id."
     ),
-    sql=_do_block("""
+    sql=_do_block(f"""
 DECLARE
   v_org_id uuid;
   v_conn uuid;
@@ -13138,7 +13138,7 @@ BEGIN
   VALUES (v_org_id, gen_random_uuid(), 'noc-probe', 'http://probe.invalid', 'x', 'noc-probe-' || gen_random_uuid()::text, now() - interval '1 day')
   RETURNING id INTO v_conn;
   PERFORM assistant.append_intake(v_org_id, v_conn, 'noc-probe-msg', 'noc-probe-ref', 'chat', 'oi', now());
-  SELECT r.id INTO v_ev FROM assistant.registrar_resposta(v_org_id, v_conn, 'noc-probe-msg', 'enviada', NULL, '{}'::jsonb) r;
+  SELECT r.id INTO v_ev FROM assistant.registrar_resposta(v_org_id, v_conn, 'noc-probe-msg', 'enviada', NULL, '{{}}'::jsonb) r;
   IF v_ev IS NULL THEN
     RAISE EXCEPTION 'NOC_PROBE:no_fixture: registrar_resposta produced no event row';
   END IF;
