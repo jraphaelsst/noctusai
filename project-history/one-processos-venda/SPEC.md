@@ -37,7 +37,7 @@ pergunta status por telefone; o contrato fecha em menos rodadas.
 | D12 | Indicador **"não visto"** por usuário, como conversas não abertas do WhatsApp. |
 | D13 | Avisos: WhatsApp interno + e-mail + resumo diário do Gilson. **Revisado 2026-12-05 (dono):** o WhatsApp dos avisos usa a **seam da Julia** — mesmo número e mesma conexão da ONE, já em produção — então os avisos nascem funcionando. A conexão do WhatsApp do próprio Gilson (para a triagem, D15) é feita depois pela UI da plataforma e não é pré-requisito dos avisos. |
 | D14 | Documentos: upload no sistema (bucket privado, URL assinada curta, acesso registrado) + "Baixar pasta do processo" (.zip) ao encerrar. Documentos pessoais apagáveis a pedido; certidões da venda ficam. |
-| D15 | Triagem IA: WhatsApp (WAHA, número atual, risco aceito por escrito) + Gmail (Workspace; app externo em produção não verificado, `gmail.modify`, admin do Workspace da ONE marca o app como confiável). |
+| D15 | Triagem IA: WhatsApp (WAHA, número atual, risco aceito por escrito) + Gmail (Workspace; app externo em produção não verificado, `gmail.modify`, admin do Workspace da ONE marca o app como confiável). **Acesso (dono, 2026-12-05): o módulo de WhatsApp/e-mail — conversas, análises, priorizações — é visível só para Gilson e Raphael.** Negociações e acompanhamento de contratos seguem acessíveis a todos conforme os papéis. |
 | D16 | Mockup interativo para o Gilson comentar; **o build segue em paralelo até prod** exatamente como o mockup; os comentários dele viram mudanças. |
 | D17 | assistant vai para produção (aprovado). O dono autorizou em chat, 2026-12-05: "eu autorizo deploy para produção de tudo" — registrar essa frase via `noctus.dev.prod_consent` em cada promoção. |
 
@@ -60,6 +60,12 @@ pergunta status por telefone; o contrato fecha em menos rodadas.
   carrega CPF/RG, documentos, minuta, valores internos ou comentários internos.
 - "Senha master" = papel Dono com MFA, nunca senha compartilhada. Aprovar minuta (Gilson ou Marina), conceder acesso (só Dono)
   e a exportação .zip exigem **AAL2** no JWT (step-up), não só MFA cadastrado.
+
+**Módulo de triagem = cofre de 2 pessoas.** Conversas do WhatsApp/e-mail do Gilson, análises e priorizações: só
+Gilson (Dono) e Raphael (grant explícito `triagem.ler`, conta própria com MFA). Admins (Josi, Tami, Marina, Cindy) e
+corretores **não** veem o menu, as rotas nem os dados; tabelas da triagem com RLS por `user_id` dono da conexão +
+grant, nunca por org; testes `== 403` para admin e corretor. Um vínculo "mensagem → processo" aparece na ficha só como
+"há conversa ligada" para quem não tem o grant, sem conteúdo.
 
 **Controles obrigatórios (security, P0/P1):**
 
@@ -177,7 +183,7 @@ Regras do corte (fim da Wave 1, **antes** do Gilson usar o sistema — architect
 5. **Contrato** — Minuta · Apontamentos · Histórico; botões conforme papel (Enviar para aprovação / Aprovar /
    Devolver).
 6. **Acessos** (Dono/admin) — participantes do processo; adicionar/remover; papéis globais.
-7. **Triagem** (Gilson) — WhatsApp + e-mail: P1/P2/P3/Ignorar/Arquivar, etiqueta de etapa, resumo, rascunho, ações de
+7. **Triagem** (só Gilson e Raphael) — WhatsApp + e-mail: P1/P2/P3/Ignorar/Arquivar, etiqueta de etapa, resumo, rascunho, ações de
    um clique, grupos à parte, "Analisar agora", horários configuráveis; cada item mostra o processo ligado (telefone
    ou e-mail das partes).
 8. ~~Hoje~~ — **removida pelo dono (2026-12-05)**: tudo já está em Processos (filtros Aguardando minha decisão · Comigo · Atrasados · Não vistos); P1 fica na Triagem. Processos é a tela inicial.
@@ -353,6 +359,7 @@ vs respondida) · avisos enviados/silenciados.
 - [ ] Validação da lista de trilhas/subetapas e campos pelo Gilson (no mockup) e pela Marina.
 - [ ] Dono: o Status nasce já compartilhável por link com comprador/vendedor (desenho de seed) ou só interno?
 - [ ] Dono: a Esteira migra para a mesma state machine numa wave futura ou fica no `pipeline`?
+- [ ] Raphael com acesso à triagem (conteúdo do WhatsApp/e-mail do Gilson): base legal e registro no DPA/ROPA (operador acessando conteúdo), aceite do Gilson por escrito.
 - [ ] Raphael como destinatário de avisos de minuta: qual usuário/papel ele tem na org da ONE (só recebe aviso, sem acesso a dados?) e cobertura no DPA.
 - [ ] Advogado/encarregado: tabela final de retenção (prazo COFECI), teste de balanceamento da triagem, mecanismo do
   art. 33 com o fornecedor de LLM, aviso de privacidade, aviso de não-parecer, cláusula de sigilo dos corretores, DPA.
