@@ -1,0 +1,542 @@
+"""`ProcessoServico` -- the application service behind `/api/assistant/processos` (blocking; the router runs it in a thread).
+
+Load -> authorize -> (idempotent replay) -> validate -> check version -> DECIDE (domain, pure) -> store text bodies -> APPEND
+(event store, optimistic) -> policies (competitors, NF rate freeze) -> notices -> refreshed view. A refusal is a `DomainError`
+(contract § 7). Authorization reads the SOURCE OF TRUTH: the role from `org_memberships`, the participation from the folded
+stream (a revoke is effective on the very next read, AC6) -- never a projection, never `user_metadata`, never what the BFF says.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import logging
+import uuid
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, timezone
+from typing import Any, Callable, Optional
+from zoneinfo import ZoneInfo
+
+from pydantic import ValidationError
+
+from noctusai_lib.domain.event_store import ANY_VERSION, NewEvent
+from noctusai_lib.domain.real_estate import processo_venda as pack
+
+from . import catalog, domain, views
+from .avisos import AvisoService, Pendente
+from .domain import AvisoPedido, Caller, Ctx, Decisao, Processo
+from .errors import DomainError, conflict, forbidden, invalid, lista_422
+from .identidade import Identidade
+from .repo import ProcessoRepo
+from . import schemas
+
+logger = logging.getLogger(__name__)
+
+STREAM = pack.PROCESSO_VENDA_STREAM_TYPE
+TZ = ZoneInfo("America/Sao_Paulo")
+MAX_FOLD = 200   # NOC-REMEDIATE[lista-projection]: the list folds up to this many streams per read; a list projection replaces it (2026-12-19)
+
+
+@dataclass
+class Resultado:
+    status: int
+    data: dict[str, Any]
+    replayed: bool = False
+    pendentes: list[Pendente] = field(default_factory=list)
+
+
+def corpo_hash(metodo: str, caminho: str, corpo: Any) -> str:
+    return hashlib.sha256(f"{metodo} {caminho}\n{json.dumps(corpo, sort_keys=True, separators=(',', ':'), default=str)}".encode()).hexdigest()
+
+
+def _erros_422(exc: ValidationError) -> Exception:
+    return lista_422(json.loads(exc.json(include_url=False, include_context=False)))   # FastAPI's own list shape
+
+
+class ProcessoServico:
+    def __init__(self, *, store: Any, cursor: Any, repo: ProcessoRepo, identidade: Identidade, avisos: AvisoService,
+                 regras_itbi: Optional[dict[str, int]] = None, clock: Optional[Callable[[], datetime]] = None) -> None:
+        self.store, self.cursor, self.repo, self.identidade, self.avisos = store, cursor, repo, identidade, avisos
+        self.regras_itbi = dict(regras_itbi if regras_itbi is not None else pack.REGRAS_ITBI)
+        self.clock = clock or (lambda: datetime.now(timezone.utc))
+
+    # ------------------------------------------------------------------ plumbing
+
+    def hoje(self) -> date:
+        return self.clock().astimezone(TZ).date()
+
+    def carregar(self, org_id: str, pid: str) -> Processo:
+        try:
+            pid = str(uuid.UUID(str(pid)))
+        except (ValueError, AttributeError):
+            return Processo(id=str(pid), org_id=org_id)
+        carregado = self.store.load(org_id, STREAM, pid)
+        return domain.fold(org_id, pid, carregado.events)
+
+    def exige_acesso(self, caller: Caller, pid: str) -> Processo:
+        """Staff: 404 for an unknown id. Corretor: 403 `sem_acesso` for an unknown id AND for a case he does not participate in
+        (no existence oracle)."""
+        p = self.carregar(caller.org_id, pid)
+        if caller.is_staff:
+            if not p.existe:
+                raise DomainError(404, "processo_nao_encontrado")
+            return p
+        if not p.existe or not p.eh_participante(caller.user_id):
+            raise forbidden("sem_acesso")
+        return p
+
+    def _nomes(self, org_id: str, ids: set[str]) -> dict[str, dict[str, Any]]:
+        return self.identidade.pessoas(org_id, sorted(i for i in ids if i))
+
+    def _ctx(self, caller: Caller, chave: str, *, codigo_imovel: Optional[str] = None, p: Optional[Processo] = None) -> Ctx:
+        agora = self.clock()
+        equipe = self.identidade.equipe(caller.org_id)
+        imovel = self.repo.ler_imovel(caller.org_id, codigo_imovel) if codigo_imovel else None
+        ocupado = False
+        if p is not None and p.imovel_codigo:
+            ocupado = any(r["processo_id"] != p.id and self.carregar(caller.org_id, r["processo_id"]).estado in ("em_andamento", "encerrado")
+                          for r in self.repo.listar_indice(caller.org_id, imovel_codigo=p.imovel_codigo))
+        return Ctx(hoje=agora.astimezone(TZ).date(), agora=agora, comando_id=chave,
+                   donos=tuple(m["user_id"] for m in equipe if m["papel"] == "dono"), imovel=imovel, regras_itbi=self.regras_itbi,
+                   corretores_da_org=frozenset(m["user_id"] for m in equipe if m["papel"] == "corretor"), outro_aceito_no_imovel=ocupado)
+
+    # ------------------------------------------------------------------ idempotency
+
+    def _replay(self, caller: Caller, chave: str, h: str) -> Optional[Resultado]:
+        prior = self.repo.ler_idempotencia(caller.org_id, chave)
+        if prior is None:
+            return None
+        if prior["body_hash"] != h:
+            raise invalid("idempotency_key_reuse")
+        return Resultado(int(prior["status"]), prior["resposta"], replayed=True)
+
+    def _guardar(self, caller: Caller, chave: str, h: str, res: Resultado) -> None:
+        self.repo.gravar_idempotencia(caller.org_id, chave, h, res.status, res.data)
+
+    # ------------------------------------------------------------------ commands
+
+    def criar(self, caller: Caller, corpo: dict[str, Any], chave: str, h: str) -> Resultado:
+        if (r := self._replay(caller, chave, h)) is not None:
+            return r
+        try:
+            body = schemas.PropostaRegistradaIn.model_validate(corpo).model_dump()
+        except ValidationError as exc:
+            raise _erros_422(exc) from None
+        schemas.validar_telefone(body.get("comprador_telefone"))
+        body["comprador_documento"] = schemas.validar_documento(body.get("comprador_documento"))
+        if body.get("corretor_user_id") is not None:
+            body["corretor_user_id"] = str(body["corretor_user_id"])
+        pid = str(uuid.uuid5(uuid.UUID(chave), "processo"))
+        ctx = self._ctx(caller, chave, codigo_imovel=body["imovel_codigo"])
+        dec = domain.decidir_criacao(body, caller, ctx, pid)
+        res = self._aplicar(caller, Processo(id=pid, org_id=caller.org_id), dec, chave, ctx, esperado=0, status=201)
+        self._guardar(caller, chave, h, res)
+        return res
+
+    def comando(self, caller: Caller, pid: str, evento: str, corpo: dict[str, Any], chave: str, h: str) -> Resultado:
+        p = self.exige_acesso(caller, pid)
+        domain.exige_papel(evento, caller, p)
+        if evento not in domain.eventos_conhecidos():
+            raise DomainError(404, "comando_desconhecido")
+        if (r := self._replay(caller, chave, h)) is not None:
+            return r
+        try:
+            body = schemas.modelo_do_comando(evento).model_validate(corpo).model_dump()
+        except ValidationError as exc:
+            raise _erros_422(exc) from None
+        esperado = body.pop("expected_version", None)
+        if esperado is None and evento not in schemas.VERSAO_OPCIONAL:
+            raise invalid("expected_version_obrigatorio")
+        if esperado is not None and esperado != p.versao:
+            raise conflict("versao_desatualizada", versao_atual=p.versao)
+        if body.get("user_id") is not None:
+            body["user_id"] = str(body["user_id"])
+        if body.get("responsavel_user_id") is not None:
+            body["responsavel_user_id"] = str(body["responsavel_user_id"])
+        ctx = self._ctx(caller, chave, p=p)
+        dec = domain.decidir(evento, body, p, caller, ctx)
+        res = self._aplicar(caller, p, dec, chave, ctx, esperado=p.versao if esperado is not None else ANY_VERSION)
+        self._guardar(caller, chave, h, res)
+        return res
+
+    def _aplicar(self, caller: Caller, p: Processo, dec: Decisao, chave: str, ctx: Ctx, *, esperado: int, status: int = 200) -> Resultado:
+        org, pid = caller.org_id, p.id
+        if dec.textos:
+            self.repo.gravar_textos(org, pid, dec.textos, caller.user_id)
+        if dec.comentario:
+            self.repo.gravar_comentario(org, pid, dec.comentario)
+        meta = {"actor_id": caller.user_id, "actor_kind": "user", "correlation_id": chave}
+        eventos = [NewEvent(t, d, event_id=str(uuid.uuid5(uuid.UUID(chave), f"ev{i}")), metadata=meta) for i, (t, d) in enumerate(dec.eventos)]
+        out = self.store.append(org, STREAM, pid, eventos, expected_version=esperado)
+        if out.status == "conflict":
+            raise conflict("versao_desatualizada", versao_atual=out.current_version)
+        if out.status == "refused":
+            logger.error("processos: append refused org=%s code=%s", org, out.code)
+            raise DomainError(422 if out.code in ("invalid_data", "invalid_event") else 503,
+                              "campo_invalido" if out.code in ("invalid_data", "invalid_event") else "servico_indisponivel")
+        recusadas, pendentes = self._preterir(caller, pid, eventos[0].event_id) if dec.preterir_concorrentes else ([], [])
+        if dec.congelar_aliquota:
+            self._congelar_aliquota(caller, pid)
+        pendentes += self.avisos.preparar(org, pid, eventos[0].event_id, dec.avisos, ator_id=caller.user_id)
+        novo = self.carregar(org, pid)
+        data = self._resposta(caller, novo, novo.eventos[-len(eventos):])
+        if recusadas:
+            data["recusadas_automaticamente"] = recusadas
+        return Resultado(status, data, pendentes=pendentes)
+
+    def _preterir(self, caller: Caller, pid: str, accept_event_id: str) -> tuple[list[str], list[Pendente]]:
+        """Policy: accepting one proposal retires every OTHER open one on the same imovel, in the same business operation
+        (idempotent: the competitor's event id derives from the accepting event id)."""
+        aceito = self.carregar(caller.org_id, pid)
+        feitas: list[str] = []
+        pendentes: list[Pendente] = []
+        abertas = {r["processo_id"]: self.carregar(caller.org_id, r["processo_id"]).estado
+                   for r in self.repo.listar_indice(caller.org_id, imovel_codigo=aceito.imovel_codigo)}
+        for outro in pack.concorrentes_a_preterir({k: v for k, v in abertas.items() if v}, pid):
+            q = self.carregar(caller.org_id, outro)
+            ev = NewEvent("proposta_preterida", {"de": q.estado, "para": "preterida", "motivo_codigo": "outra_proposta_aceita", "por_processo_id": pid,
+                                                 "proxima_acao": None},
+                          event_id=str(uuid.uuid5(uuid.UUID(accept_event_id), f"preterida:{outro}")),
+                          metadata={"actor_kind": "system", "correlation_id": accept_event_id, "causation_id": accept_event_id})
+            out = self.store.append(caller.org_id, STREAM, outro, [ev], expected_version=q.versao)
+            if out.status in ("ok", "replayed"):
+                feitas.append(outro)
+                if q.corretor_user_id:
+                    pendentes += self.avisos.preparar(caller.org_id, outro, ev.event_id, [AvisoPedido("etapa_mudou", (q.corretor_user_id,), q.imovel_codigo,
+                                                                                                       "Outra proposta aceita")], ator_id=caller.user_id)
+            else:
+                logger.error("processos: competitor %s not retired org=%s status=%s", outro, caller.org_id, out.status)
+        return feitas, pendentes
+
+    def _congelar_aliquota(self, caller: Caller, pid: str) -> None:
+        """D36: the NF tax rate in force the month the NF is issued is the one that counts -- freeze it on the deal."""
+        ali = self.repo.ler_aliquota(caller.org_id)
+        if ali is not None:
+            self.repo.congelar_aliquota(caller.org_id, pid, int(ali["aliquota_bps"]), caller.user_id)
+            self.repo.registrar_historico_financeiro(caller.org_id, pid, "aliquota_nf_congelada", None, None, None, caller.user_id)
+
+    # ------------------------------------------------------------------ views
+
+    def _audiencia(self, caller: Caller) -> Optional[tuple[str, ...]]:
+        return None if caller.is_staff else views.eventos_publicos()
+
+    def _nao_vistos(self, caller: Caller, pid: str) -> int:
+        u = self.cursor.unread(caller.org_id, caller.user_id, STREAM, pid, event_types=self._audiencia(caller))
+        return u.unread if u.status == "ok" else 0
+
+    def _resposta(self, caller: Caller, p: Processo, novos: list[Any]) -> dict[str, Any]:
+        base = {"processo_id": p.id, "versao": p.versao, "eventos": [{"seq": e.seq, "nome": e.tipo, "em": e.em} for e in novos]}
+        if caller.is_staff:
+            return {**base, "visao": "ficha", "ficha": self.ficha(caller, p)}
+        return {**base, "visao": "status", "status": self.status(caller, p)}
+
+    def _contexto_de_nomes(self, p: Processo) -> set[str]:
+        ids = {p.corretor_user_id or ""} | {x for x in p.participantes} | {e.ator_id or "" for e in p.eventos}
+        for t in p.trilhas.values():
+            if t.proxima_acao:
+                ids.add(t.proxima_acao.get("responsavel_user_id") or "")
+        if p.proxima_acao_proposta:
+            ids.add(p.proxima_acao_proposta.get("responsavel_user_id") or "")
+        ids.update(r.criado_por or "" for r in p.rodadas)
+        return ids
+
+    def ficha(self, caller: Caller, p: Processo) -> dict[str, Any]:
+        nomes = self._nomes(caller.org_id, self._contexto_de_nomes(p))
+        textos = self.repo.ler_textos(caller.org_id, sorted(views.ids_de_texto(p)))
+        concorrentes = []
+        for r in self.repo.listar_indice(caller.org_id, imovel_codigo=p.imovel_codigo):
+            if r["processo_id"] == p.id:
+                continue
+            q = self.carregar(caller.org_id, r["processo_id"])
+            if q.fase == "proposta":
+                concorrentes.append({"processo_id": q.id, "lado_atual": q.rodadas[-1].lado if q.rodadas else None,
+                                     "valor_proposto_centavos": q.valor_proposto_centavos})
+        return views.ficha(p, caller=caller, hoje=self.hoje(), nomes=nomes, textos=textos,
+                           imovel=self.repo.ler_imovel(caller.org_id, p.imovel_codigo) if p.imovel_codigo else None,
+                           concorrentes=concorrentes, nao_vistos=self._nao_vistos(caller, p.id))
+
+    def status(self, caller: Caller, p: Processo) -> dict[str, Any]:
+        nomes = self._nomes(caller.org_id, self._contexto_de_nomes(p))
+        textos = self.repo.ler_textos(caller.org_id, sorted(views.ids_de_texto(p)))
+        publicos = {c["comentario_id"]: c["texto"] for c in self.repo.listar_comentarios(caller.org_id, p.id) if c["visibilidade"] == "status"}
+        return views.status(p, caller=caller, hoje=self.hoje(), nomes=nomes, textos=textos, comentarios=publicos,
+                            imovel=self.repo.ler_imovel(caller.org_id, p.imovel_codigo) if p.imovel_codigo else None,
+                            nao_vistos=self._nao_vistos(caller, p.id))
+
+    def ler_ficha(self, caller: Caller, pid: str) -> dict[str, Any]:
+        if not caller.is_staff:
+            self.exige_acesso(caller, pid)   # 403 sem_acesso for a stranger, papel_insuficiente for a participant
+            raise forbidden("papel_insuficiente", exige="staff")
+        return self.ficha(caller, self.exige_acesso(caller, pid))
+
+    def ler_status(self, caller: Caller, pid: str) -> dict[str, Any]:
+        return self.status(caller, self.exige_acesso(caller, pid))
+
+    def ler_historico(self, caller: Caller, pid: str, trilha: Optional[str]) -> list[dict[str, Any]]:
+        p = self._staff(caller, pid)
+        textos = self.repo.ler_textos(caller.org_id, sorted(views.ids_de_texto(p)))
+        return views.historico(p, nomes=self._nomes(caller.org_id, self._contexto_de_nomes(p)), textos=textos, trilha=trilha)
+
+    def ler_comentarios(self, caller: Caller, pid: str, trilha: Optional[str], visibilidade: Optional[str]) -> list[dict[str, Any]]:
+        p = self._staff(caller, pid)
+        rows = [c for c in self.repo.listar_comentarios(caller.org_id, p.id) if (trilha is None or c.get("trilha") == trilha)
+                and (visibilidade is None or c["visibilidade"] == visibilidade)]
+        nomes = self._nomes(caller.org_id, {str(c["autor_user_id"]) for c in rows})
+        return [{"comentario_id": c["comentario_id"], "trilha": c.get("trilha"), "texto": c["texto"],
+                 "autor": {"user_id": str(c["autor_user_id"]), "nome": (nomes.get(str(c["autor_user_id"])) or {}).get("nome"),
+                           "papel": (nomes.get(str(c["autor_user_id"])) or {}).get("papel")},
+                 "em": str(c.get("criado_em")), "visibilidade": c["visibilidade"]} for c in rows]
+
+    def ler_propostas(self, caller: Caller, pid: str) -> list[dict[str, Any]]:
+        p = self._staff(caller, pid)
+        return views.propostas(p, self._nomes(caller.org_id, self._contexto_de_nomes(p)))
+
+    def ler_participantes(self, caller: Caller, pid: str) -> list[dict[str, Any]]:
+        p = self._staff(caller, pid)
+        return views.participantes(p, self._nomes(caller.org_id, self._contexto_de_nomes(p)), self.identidade.equipe(caller.org_id))
+
+    def _staff(self, caller: Caller, pid: str) -> Processo:
+        if not caller.is_staff:
+            if self.carregar(caller.org_id, pid).eh_participante(caller.user_id):
+                raise forbidden("papel_insuficiente", exige="staff")
+            raise forbidden("sem_acesso")
+        return self.exige_acesso(caller, pid)
+
+    def equipe(self, caller: Caller) -> list[dict[str, Any]]:
+        if not caller.is_staff:
+            raise forbidden("papel_insuficiente", exige="staff")
+        return [{**m, "corretor": m["papel"] == "corretor"} for m in self.identidade.equipe(caller.org_id)]
+
+    def imoveis(self, caller: Caller, q: str, limite: int) -> list[dict[str, Any]]:
+        if not q or not q.strip():
+            raise invalid("campo_invalido", "Informe o que buscar.", chave="q")
+        return self.repo.buscar_imoveis(caller.org_id, q.strip(), min(max(limite, 1), 20))
+
+    # ------------------------------------------------------------------ list
+
+    def lista(self, caller: Caller, *, filtro: str, etapa: Optional[str], q: Optional[str], limite: int, cursor: Optional[str]) -> dict[str, Any]:
+        filtros_staff = {"decisao", "comigo", "atrasados", "nao_vistos", "todos"}
+        if filtro not in filtros_staff or (not caller.is_staff and filtro not in ("todos", "nao_vistos")):
+            raise invalid("filtro_invalido")
+        if filtro == "decisao" and not caller.pode_aprovar_minuta:
+            raise invalid("filtro_invalido")
+        if q is not None and len(q) > 80:
+            raise invalid("campo_invalido", "A busca aceita até 80 caracteres.", chave="q")
+        if caller.is_staff:
+            ids = [r["processo_id"] for r in self.repo.listar_indice(caller.org_id, limite=MAX_FOLD)]
+        else:
+            ids = self.repo.ids_do_participante(caller.org_id, caller.user_id)[:MAX_FOLD]
+        procs = [p for p in (self.carregar(caller.org_id, i) for i in ids) if p.existe and (caller.is_staff or p.eh_participante(caller.user_id))]
+        naovistos: dict[str, int] = {}
+        for i in range(0, len(procs), 200):
+            lote = [p.id for p in procs[i:i + 200]]
+            naovistos.update(self.cursor.unread_counts(caller.org_id, caller.user_id, STREAM, lote, event_types=self._audiencia(caller)))
+        hoje = self.hoje()
+
+        def comigo(p: Processo) -> bool:
+            acoes = [t.proxima_acao for t in p.trilhas.values() if t.proxima_acao] + ([p.proxima_acao_proposta] if p.proxima_acao_proposta else [])
+            return any(a.get("responsavel_user_id") == caller.user_id for a in acoes)
+
+        def atrasado(p: Processo) -> bool:
+            if p.terminal:
+                return False
+            acoes = [t.proxima_acao for t in p.trilhas.values() if t.proxima_acao] + ([p.proxima_acao_proposta] if p.proxima_acao_proposta else [])
+            return any(domain.prazo_situacao(a, hoje) == "atrasado" for a in acoes)
+
+        def decisao(p: Processo) -> bool:
+            ccv = p.trilhas.get("contrato")
+            return bool((ccv and ccv.estado == "aguardando_aprovacao") or (p.estado in ("recebida", "em_avaliacao", "contraproposta")))
+
+        contadores: dict[str, int] = {"nao_vistos": sum(1 for p in procs if naovistos.get(p.id)), "todos": len(procs)}
+        if caller.is_staff:
+            contadores.update(comigo=sum(map(comigo, procs)), atrasados=sum(map(atrasado, procs)))
+            if caller.pode_aprovar_minuta:
+                contadores["decisao"] = sum(map(decisao, procs))
+        escolhidos = procs
+        if filtro == "comigo":
+            escolhidos = [p for p in procs if comigo(p)]
+        elif filtro == "atrasados":
+            escolhidos = [p for p in procs if atrasado(p)]
+        elif filtro == "decisao":
+            escolhidos = [p for p in procs if decisao(p)]
+        elif filtro == "nao_vistos":
+            escolhidos = [p for p in procs if naovistos.get(p.id)]
+        if etapa:
+            escolhidos = [p for p in escolhidos if domain.etapa_principal(p)["trilha"] == etapa]
+        imoveis = {c: self.repo.ler_imovel(caller.org_id, c) for c in {p.imovel_codigo for p in escolhidos if p.imovel_codigo}}
+        if q:
+            termo = q.lower()
+            textos_all = self.repo.ler_textos(caller.org_id, [p.comprador_texto_id for p in escolhidos if p.comprador_texto_id]) if caller.is_staff else {}
+            nomes_q = self._nomes(caller.org_id, {p.corretor_user_id or "" for p in escolhidos}) if caller.is_staff else {}
+
+            def casa(p: Processo) -> bool:
+                alvo = [p.imovel_codigo or "", (imoveis.get(p.imovel_codigo) or {}).get("titulo") or ""]
+                if caller.is_staff:
+                    alvo += [textos_all.get(p.comprador_texto_id or "", ""), (nomes_q.get(p.corretor_user_id or "") or {}).get("nome") or ""]
+                return any(termo in str(a).lower() for a in alvo)
+
+            escolhidos = [p for p in escolhidos if casa(p)]
+        escolhidos.sort(key=lambda p: (not naovistos.get(p.id), _neg(p.atualizado_em)))
+        inicio = _decode_cursor(cursor)
+        limite = min(max(limite, 1), 100)
+        pagina = escolhidos[inicio:inicio + limite]
+        proximo = _encode_cursor(inicio + limite) if inicio + limite < len(escolhidos) else None
+        if caller.is_staff:
+            nomes = self._nomes(caller.org_id, set().union(*(self._contexto_de_nomes(p) for p in pagina)) if pagina else set())
+            textos = self.repo.ler_textos(caller.org_id, sorted(set().union(*(views.ids_de_texto(p) for p in pagina)) if pagina else set()))
+            itens = [views.item_staff(p, hoje=hoje, nomes=nomes, textos=textos, imovel=imoveis.get(p.imovel_codigo), nao_vistos=naovistos.get(p.id, 0)) for p in pagina]
+        else:
+            itens = [views.item_corretor(p, imovel=imoveis.get(p.imovel_codigo), nao_vistos=naovistos.get(p.id, 0)) for p in pagina]
+        return {"data": itens, "total": len(escolhidos),
+                "meta": {"contadores": contadores, "nao_vistos_total": sum(naovistos.values()), "proximo_cursor": proximo}}
+
+    # ------------------------------------------------------------------ reading cursor
+
+    def visto(self, caller: Caller, pid: str, ate_versao: Optional[int]) -> dict[str, Any]:
+        p = self.exige_acesso(caller, pid)
+        out = self.cursor.advance(caller.org_id, caller.user_id, STREAM, p.id, p.versao if ate_versao is None else ate_versao)
+        if not out.ok:
+            raise DomainError(404 if caller.is_staff else 403, "processo_nao_encontrado" if caller.is_staff else "sem_acesso")
+        total = self._total_nao_vistos(caller)
+        return {"processo_id": p.id, "ultima_versao_vista": out.ultima_versao_vista, "nao_vistos": self._nao_vistos(caller, p.id), "nao_vistos_total": total}
+
+    def _total_nao_vistos(self, caller: Caller) -> int:
+        ids = ([r["processo_id"] for r in self.repo.listar_indice(caller.org_id, limite=MAX_FOLD)] if caller.is_staff
+               else self.repo.ids_do_participante(caller.org_id, caller.user_id)[:MAX_FOLD])
+        total = 0
+        for i in range(0, len(ids), 200):
+            total += sum(self.cursor.unread_counts(caller.org_id, caller.user_id, STREAM, ids[i:i + 200], event_types=self._audiencia(caller)).values())
+        return total
+
+    # ------------------------------------------------------------------ financeiro (OWNER ONLY, D30/D36/D37)
+
+    @staticmethod
+    def _exige_dono(caller: Caller) -> None:
+        if not caller.is_dono:
+            raise forbidden("papel_insuficiente", exige="dono")
+
+    def _calcular(self, caller: Caller, p: Processo, row: Optional[dict[str, Any]]) -> dict[str, Any]:
+        row = row or {}
+        base = p.valor_proposto_centavos or 0
+        venda = row.get("comissao_venda_centavos")
+        pct = row.get("comissao_venda_pct_bps")
+        if venda is None and pct is not None:
+            venda = (base * pct + 5000) // 10000
+        venda = venda or 0
+        fin = row.get("comissao_financiamento_centavos") or 0
+        total = venda + fin
+        ali = row.get("aliquota_nf_congelada_bps")
+        fonte = "congelada" if ali is not None else None
+        if ali is None:
+            atual = self.repo.ler_aliquota(caller.org_id)
+            ali, fonte = (int(atual["aliquota_bps"]), "do_mes") if atual else (None, None)
+        imposto = (total * ali + 5000) // 10000 if ali is not None else 0
+        outros = row.get("outros_custos_centavos") or 0
+        return {"comissao_venda": {"valor_centavos": venda, "pct_bps": pct}, "comissao_financiamento": {"valor_centavos": fin},
+                "outros_custos_centavos": row.get("outros_custos_centavos"), "aliquota_nf": {"bps": ali, "fonte": fonte},
+                "imposto_nf_centavos": imposto, "comissao_total_centavos": total, "liquido_centavos": total - imposto - outros}
+
+    def ler_financeiro(self, caller: Caller, pid: str) -> dict[str, Any]:
+        self._exige_dono(caller)
+        p = self.exige_acesso(caller, pid)
+        row = self.repo.ler_financeiro(caller.org_id, p.id)
+        return {"processo_id": p.id, **self._calcular(caller, p, row), "atualizado_em": (row or {}).get("atualizado_em"),
+                "atualizado_por": (row or {}).get("atualizado_por"), "versao_financeiro": (row or {}).get("versao_financeiro", 0)}
+
+    def gravar_financeiro(self, caller: Caller, pid: str, corpo: dict[str, Any], chave: str, h: str) -> Resultado:
+        self._exige_dono(caller)
+        p = self.exige_acesso(caller, pid)
+        if (r := self._replay(caller, chave, h)) is not None:
+            return r
+        try:
+            body = schemas.FinanceiroIn.model_validate(corpo).model_dump()
+        except ValidationError as exc:
+            raise _erros_422(exc) from None
+        base = p.valor_proposto_centavos or 0
+        venda, pct = body["comissao_venda_centavos"], body["comissao_venda_pct_bps"]
+        if venda is not None and pct is not None and abs((base * pct + 5000) // 10000 - venda) > 1:
+            raise invalid("campo_invalido", "O valor e o percentual da comissão de venda não conferem.", chave="comissao_venda")
+        antes = self.repo.ler_financeiro(caller.org_id, p.id)
+        novo = {k: body[k] for k in ("comissao_venda_centavos", "comissao_venda_pct_bps", "comissao_financiamento_centavos", "outros_custos_centavos")}
+        gravado = self.repo.gravar_financeiro(caller.org_id, p.id, novo, esperado=body["expected_version"], por=caller.user_id)
+        if gravado is None:
+            raise conflict("versao_desatualizada", versao_atual=(antes or {}).get("versao_financeiro", 0))
+        self.repo.registrar_historico_financeiro(caller.org_id, p.id, "financeiro_atualizado", _so_valores(antes), _so_valores(gravado),
+                                                 gravado["versao_financeiro"], caller.user_id)
+        # the processo's own log gets an AMOUNT-FREE marker (the history of the deal shows "Financeiro atualizado", nothing else)
+        self.store.append(caller.org_id, STREAM, p.id, [NewEvent("financeiro_atualizado", {"versao_financeiro": gravado["versao_financeiro"]},
+                          event_id=str(uuid.uuid5(uuid.UUID(chave), "fin")), metadata={"actor_id": caller.user_id, "actor_kind": "user", "correlation_id": chave})],
+                          expected_version=ANY_VERSION)
+        res = Resultado(200, {"processo_id": p.id, **self._calcular(caller, p, gravado), "atualizado_em": gravado["atualizado_em"],
+                              "atualizado_por": caller.user_id, "versao_financeiro": gravado["versao_financeiro"]})
+        self._guardar(caller, chave, h, res)
+        return res
+
+    def historico_financeiro(self, caller: Caller, pid: str, limite: int) -> list[dict[str, Any]]:
+        self._exige_dono(caller)
+        p = self.exige_acesso(caller, pid)
+        rows = self.repo.listar_historico_financeiro(caller.org_id, p.id, min(max(limite, 1), 200))
+        nomes = self._nomes(caller.org_id, {str(r["quem"]) for r in rows})
+        return [{"quando": str(r["quando"]), "quem": {"user_id": str(r["quem"]), "nome": (nomes.get(str(r["quem"])) or {}).get("nome")},
+                 "tipo": r["tipo"], "antes": r.get("antes"), "depois": r.get("depois"), "versao": r.get("versao")} for r in rows]
+
+    def ler_aliquota(self, caller: Caller) -> dict[str, Any]:
+        self._exige_dono(caller)
+        ali = self.repo.ler_aliquota(caller.org_id)
+        return {"aliquota_bps": int(ali["aliquota_bps"]) if ali else None, "competencia": str(ali["competencia"]) if ali else None}
+
+    def definir_aliquota(self, caller: Caller, corpo: dict[str, Any]) -> dict[str, Any]:
+        """D36: ONE org-level rate, set by the owner at the start of the month; it re-prices every OPEN deal's liquid at read time.
+        No rate history is kept (only who/when, D37)."""
+        self._exige_dono(caller)
+        try:
+            body = schemas.AliquotaIn.model_validate(corpo).model_dump()
+        except ValidationError as exc:
+            raise _erros_422(exc) from None
+        competencia = self.hoje().replace(day=1).isoformat()
+        self.repo.gravar_aliquota(caller.org_id, body["aliquota_bps"], competencia, caller.user_id)
+        self.repo.registrar_historico_financeiro(caller.org_id, None, "aliquota_nf_definida", None, None, None, caller.user_id)
+        return {"aliquota_bps": body["aliquota_bps"], "competencia": competencia}
+
+    # ------------------------------------------------------------------ notice preferences
+
+    def ler_preferencias(self, caller: Caller) -> dict[str, Any]:
+        sil = set(self.repo.ler_preferencias(caller.org_id, caller.user_id))
+        return {"tipos": [{"chave": t["chave"], "rotulo": t["rotulo"], "canais": t["canais"], "silenciado": t["chave"] in sil,
+                           "aplica_ao_papel": caller.papel in t["quem_pode_silenciar"]} for t in catalog.TIPOS_AVISO]}
+
+    def gravar_preferencias(self, caller: Caller, corpo: dict[str, Any]) -> dict[str, Any]:
+        try:
+            body = schemas.PreferenciasIn.model_validate(corpo).model_dump()
+        except ValidationError as exc:
+            raise _erros_422(exc) from None
+        if any(c not in catalog.CHAVES_AVISO for c in body["silenciados"]):
+            raise invalid("tipo_aviso_invalido")
+        self.repo.gravar_preferencias(caller.org_id, caller.user_id, body["silenciados"])
+        return self.ler_preferencias(caller)
+
+
+def _so_valores(row: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
+    if not row:
+        return None
+    return {k: row.get(k) for k in ("comissao_venda_centavos", "comissao_venda_pct_bps", "comissao_financiamento_centavos", "outros_custos_centavos")}
+
+
+def _neg(iso: Optional[str]) -> float:
+    try:
+        return -datetime.fromisoformat((iso or "").replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
+
+
+def _encode_cursor(n: int) -> str:
+    return base64.urlsafe_b64encode(f"o:{n}".encode()).decode()
+
+
+def _decode_cursor(c: Optional[str]) -> int:
+    if not c:
+        return 0
+    try:
+        return max(0, int(base64.urlsafe_b64decode(c.encode()).decode().split(":")[1]))
+    except (ValueError, IndexError):
+        raise invalid("campo_invalido", "Cursor inválido.", chave="cursor") from None
