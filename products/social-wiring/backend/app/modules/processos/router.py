@@ -56,8 +56,6 @@ async def _corpo(request: Request) -> dict[str, Any]:
 
 
 async def _responder(svc: ProcessoServico, res: Resultado) -> JSONResponse:
-    if not res.replayed:
-        await svc.avisos.enviar(res.pendentes)
     return JSONResponse({"data": res.data}, status_code=res.status, headers={"Idempotent-Replayed": "true"} if res.replayed else None)
 
 

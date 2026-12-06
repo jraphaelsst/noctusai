@@ -11,8 +11,10 @@ from typing import Any
 
 
 def register() -> Any:
-    """Return this module's :class:`~app.main.ModuleRegistration`."""
+    """Return this module's :class:`~app.main.ModuleRegistration` (also schedules the notice outbox consumer)."""
     from app.main import ModuleRegistration
     from app.modules.processos.router import router
+    from app.modules.processos.scheduler import configure as _configure_scheduler
 
+    _configure_scheduler()
     return ModuleRegistration(routers=[router])

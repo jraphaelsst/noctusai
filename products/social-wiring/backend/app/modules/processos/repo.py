@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import threading
+import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional, Protocol, Sequence
 
@@ -52,6 +53,9 @@ class ProcessoRepo(Protocol):
     def ler_preferencias(self, org_id: str, user_id: str) -> list[str]: ...
     def gravar_preferencias(self, org_id: str, user_id: str, silenciados: Sequence[str]) -> None: ...
     def registrar_envio(self, row: dict[str, Any]) -> bool: ...
+    def listar_pendentes(self, limite: int) -> list[dict[str, Any]]: ...
+    def reivindicar_envio(self, envio_id: str, tentativas: int) -> bool: ...
+    def concluir_envio(self, envio_id: str, status: str) -> None: ...
     def listar_envios(self, org_id: str, processo_id: Optional[str] = None) -> list[dict[str, Any]]: ...
 
 
@@ -197,8 +201,26 @@ class FakeProcessoRepo:
             chave = (row["event_id"], row["chave"], row["destinatario_user_id"], row["canal"])
             if any((e["event_id"], e["chave"], e["destinatario_user_id"], e["canal"]) == chave for e in self.envios):
                 return False
-            self.envios.append({**row, "criado_em": _agora()})
+            self.envios.append({"id": str(uuid.uuid4()), "tentativas": 0, **row, "criado_em": _agora()})
             return True
+
+    def listar_pendentes(self, limite):
+        with self._lock:
+            return [dict(e) for e in sorted(self.envios, key=lambda e: e["criado_em"]) if e["status"] == "pendente"][:limite]
+
+    def reivindicar_envio(self, envio_id, tentativas):
+        with self._lock:
+            for e in self.envios:
+                if e["id"] == envio_id and e["status"] == "pendente" and e["tentativas"] == tentativas:
+                    e["tentativas"] += 1
+                    return True
+            return False
+
+    def concluir_envio(self, envio_id, status):
+        with self._lock:
+            for e in self.envios:
+                if e["id"] == envio_id:
+                    e["status"] = status
 
     def listar_envios(self, org_id, processo_id=None):
         return [dict(e) for e in self.envios if e["org_id"] == org_id and (processo_id is None or e.get("processo_id") == processo_id)]
@@ -353,6 +375,17 @@ class SupabaseProcessoRepo:
     def registrar_envio(self, row):
         res = self._t(ENVIOS).upsert(row, on_conflict="event_id,chave,destinatario_user_id,canal", ignore_duplicates=True).execute().data or []
         return bool(res)
+
+    def listar_pendentes(self, limite):
+        return (self._t(ENVIOS).select("*").eq("status", "pendente").lt("tentativas", 3).order("criado_em").limit(limite).execute().data or [])
+
+    def reivindicar_envio(self, envio_id, tentativas):
+        res = (self._t(ENVIOS).update({"tentativas": tentativas + 1, "atualizado_em": _agora()}).eq("id", envio_id).eq("status", "pendente")
+               .eq("tentativas", tentativas).execute().data or [])
+        return bool(res)
+
+    def concluir_envio(self, envio_id, status):
+        self._t(ENVIOS).update({"status": status, "atualizado_em": _agora()}).eq("id", envio_id).execute()
 
     def listar_envios(self, org_id, processo_id=None):
         q = self._t(ENVIOS).select("*").eq("org_id", org_id)

@@ -23,7 +23,7 @@ from noctusai_lib.domain.event_store import ANY_VERSION, NewEvent
 from noctusai_lib.domain.real_estate import processo_venda as pack
 
 from . import catalog, domain, views
-from .avisos import AvisoService, Pendente
+from .avisos import AvisoService
 from .domain import AvisoPedido, Caller, Ctx, Decisao, Processo
 from .errors import DomainError, conflict, forbidden, invalid, lista_422
 from .identidade import Identidade
@@ -42,7 +42,6 @@ class Resultado:
     status: int
     data: dict[str, Any]
     replayed: bool = False
-    pendentes: list[Pendente] = field(default_factory=list)
 
 
 def corpo_hash(metodo: str, caminho: str, corpo: Any) -> str:
@@ -178,22 +177,21 @@ class ProcessoServico:
             logger.error("processos: append refused org=%s code=%s", org, out.code)
             raise DomainError(422 if out.code in ("invalid_data", "invalid_event") else 503,
                               "campo_invalido" if out.code in ("invalid_data", "invalid_event") else "servico_indisponivel")
-        recusadas, pendentes = self._preterir(caller, pid, eventos[0].event_id) if dec.preterir_concorrentes else ([], [])
+        recusadas = self._preterir(caller, pid, eventos[0].event_id) if dec.preterir_concorrentes else []
         if dec.congelar_aliquota:
             self._congelar_aliquota(caller, pid)
-        pendentes += self.avisos.preparar(org, pid, eventos[0].event_id, dec.avisos, ator_id=caller.user_id)
+        self.avisos.preparar(org, pid, eventos[0].event_id, dec.avisos, ator_id=caller.user_id)
         novo = self.carregar(org, pid)
         data = self._resposta(caller, novo, novo.eventos[-len(eventos):])
         if recusadas:
             data["recusadas_automaticamente"] = recusadas
-        return Resultado(status, data, pendentes=pendentes)
+        return Resultado(status, data)
 
-    def _preterir(self, caller: Caller, pid: str, accept_event_id: str) -> tuple[list[str], list[Pendente]]:
+    def _preterir(self, caller: Caller, pid: str, accept_event_id: str) -> list[str]:
         """Policy: accepting one proposal retires every OTHER open one on the same imovel, in the same business operation
         (idempotent: the competitor's event id derives from the accepting event id)."""
         aceito = self.carregar(caller.org_id, pid)
         feitas: list[str] = []
-        pendentes: list[Pendente] = []
         abertas = {r["processo_id"]: self.carregar(caller.org_id, r["processo_id"]).estado
                    for r in self.repo.listar_indice(caller.org_id, imovel_codigo=aceito.imovel_codigo)}
         for outro in pack.concorrentes_a_preterir({k: v for k, v in abertas.items() if v}, pid):
@@ -206,11 +204,11 @@ class ProcessoServico:
             if out.status in ("ok", "replayed"):
                 feitas.append(outro)
                 if q.corretor_user_id:
-                    pendentes += self.avisos.preparar(caller.org_id, outro, ev.event_id, [AvisoPedido("etapa_mudou", (q.corretor_user_id,), q.imovel_codigo,
+                    self.avisos.preparar(caller.org_id, outro, ev.event_id, [AvisoPedido("etapa_mudou", (q.corretor_user_id,), q.imovel_codigo,
                                                                                                        "Outra proposta aceita")], ator_id=caller.user_id)
             else:
                 logger.error("processos: competitor %s not retired org=%s status=%s", outro, caller.org_id, out.status)
-        return feitas, pendentes
+        return feitas
 
     def _congelar_aliquota(self, caller: Caller, pid: str) -> None:
         """D36: the NF tax rate in force the month the NF is issued is the one that counts -- freeze it on the deal."""

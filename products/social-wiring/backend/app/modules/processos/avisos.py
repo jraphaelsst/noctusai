@@ -5,16 +5,18 @@ gate flow `interno`, pacing, hourly team cap -- no new sender). A recipient with
 silent drop); a muted kind is `silenciado`; every attempt is one row of `aviso_envios` (kind, recipient, channel, status -- never
 text). Templates carry ONLY `{codigo_imovel, etapa, link}`: no name, CPF, value, party or comment text (snapshot-tested vs a PII regex).
 
-Sending is split in two so the request thread never blocks on WhatsApp: `preparar` (sync: preferences, phones, ledger rows for
-what will NOT be sent) -> `enviar` (async: the staff line; ledger rows for what was). In tests the sender is a Fake/dry-run.
+OUTBOX: the request path NEVER sends. `preparar` runs in the request, right after the event commit, and only writes ledger rows
+(`pendente` for what must go; `silenciado` / `sem_telefone` for what will not) -- idempotent on (event_id, chave, destinatario, canal),
+so a retried command cannot double-queue. The consumer `drenar` (a cron job, `scheduler.py`) reads the `pendente` rows, re-checks the
+recipient's mute + phone AT SEND TIME (no phone number is ever stored), sends through the staff line and records the outcome; a failed
+send is retried up to MAX_TENTATIVAS, then `falhou` (ERROR log). A crash between the send and the status write can repeat ONE notice
+(at-least-once; the text is idempotent information, never an action). In tests the sender is a Fake/dry-run.
 
-NOC-REMEDIATE[avisos-jobs-organ]: a notice is best-effort here (a failure is a `falhou` row + an ERROR log); the must-happen retry
-rides the jobs organ (dedupe_key = event_id, SKIP LOCKED, lease) -- 2026-12-19. E-mail channel: NOC-REMEDIATE[avisos-email] same date.
+NOC-REMEDIATE[avisos-email]: the e-mail channel -- 2026-12-19.
 """
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
 from typing import Any, Optional, Protocol
 
 from .domain import AvisoPedido
@@ -78,54 +80,59 @@ class JuliaStaffLineSender:
         return await julia_linha_equipe.enviar_aviso(self._factory(), org_id, telefone, texto)
 
 
-@dataclass(frozen=True)
-class Pendente:
-    org_id: str
-    processo_id: str
-    event_id: str
-    chave: str
-    user_id: str
-    telefone: str
-    texto: str
+MAX_TENTATIVAS = 3
 
 
 class AvisoService:
     def __init__(self, repo: ProcessoRepo, identidade: Identidade, sender: StaffLineSender, *, link_base: str = "/processos") -> None:
         self.repo, self.identidade, self.sender, self.link_base = repo, identidade, sender, link_base
 
-    def preparar(self, org_id: str, processo_id: str, event_id: str, pedidos: list[AvisoPedido], *, ator_id: Optional[str]) -> list[Pendente]:
-        pendentes: list[Pendente] = []
-        link = f"{self.link_base}/{processo_id}"
+    def preparar(self, org_id: str, processo_id: str, event_id: str, pedidos: list[AvisoPedido], *, ator_id: Optional[str]) -> int:
+        """Enqueue (ledger rows only). Returns how many rows are `pendente`."""
+        n = 0
         for pedido in pedidos:
             destinos = [u for u in dict.fromkeys(pedido.destinatarios) if u and u != ator_id]
             pessoas = self.identidade.pessoas(org_id, destinos)
             for uid in destinos:
-                base = {"org_id": org_id, "processo_id": processo_id, "chave": pedido.chave, "destinatario_user_id": uid, "event_id": event_id}
+                base = {"org_id": org_id, "processo_id": processo_id, "chave": pedido.chave, "destinatario_user_id": uid, "event_id": event_id,
+                        "canal": "whatsapp", "codigo_imovel": pedido.codigo_imovel, "etapa": pedido.etapa}
                 if pedido.chave in self.repo.ler_preferencias(org_id, uid):
-                    self.repo.registrar_envio({**base, "canal": "whatsapp", "status": "silenciado"})
-                    continue
-                telefone = (pessoas.get(uid) or {}).get("telefone")
-                if not telefone:
-                    self.repo.registrar_envio({**base, "canal": "whatsapp", "status": "sem_telefone"})
-                    continue
-                texto = texto_do_aviso(pedido.chave, codigo_imovel=pedido.codigo_imovel, etapa=pedido.etapa, link=link)
-                pendentes.append(Pendente(org_id, processo_id, event_id, pedido.chave, uid, telefone, texto))
-        return pendentes
+                    self.repo.registrar_envio({**base, "status": "silenciado"})
+                elif not (pessoas.get(uid) or {}).get("telefone"):
+                    self.repo.registrar_envio({**base, "status": "sem_telefone"})
+                else:
+                    n += int(self.repo.registrar_envio({**base, "status": "pendente"}))
+        return n
 
-    async def enviar(self, pendentes: list[Pendente]) -> None:
-        for p in pendentes:
-            base = {"org_id": p.org_id, "processo_id": p.processo_id, "chave": p.chave, "destinatario_user_id": p.user_id,
-                    "event_id": p.event_id, "canal": "whatsapp"}
-            try:
-                erro = await self.sender.enviar(p.org_id, p.telefone, p.texto)
-            except Exception as exc:  # noqa: BLE001 -- a notice never fails the command that fired it; the ledger records it
-                logger.error("processos: notice %s failed org=%s (%s)", p.chave, p.org_id, type(exc).__name__)
-                erro = f"excecao: {type(exc).__name__}"
-            if erro is None:
-                status = "enviado"
-            elif erro == "dry_run":
-                status = "simulado"
+    async def drenar(self, limite: int = 50) -> dict[str, int]:
+        """The outbox consumer: one pass over the pending rows. Returns a tally by outcome."""
+        tally: dict[str, int] = {}
+        for row in self.repo.listar_pendentes(limite):
+            if not self.repo.reivindicar_envio(row["id"], row["tentativas"]):
+                continue                                                    # another consumer took it
+            org, uid = row["org_id"], row["destinatario_user_id"]
+            if row["chave"] in self.repo.ler_preferencias(org, uid):
+                resultado = "silenciado"
             else:
-                status = "falhou"
-                logger.error("processos: notice %s not delivered org=%s: %s", p.chave, p.org_id, erro)
-            self.repo.registrar_envio({**base, "status": status})
+                telefone = (self.identidade.pessoas(org, [uid]).get(uid) or {}).get("telefone")
+                if not telefone:
+                    resultado = "sem_telefone"
+                else:
+                    texto = texto_do_aviso(row["chave"], codigo_imovel=row.get("codigo_imovel"), etapa=row.get("etapa"),
+                                           link=f"{self.link_base}/{row['processo_id']}")
+                    try:
+                        erro = await self.sender.enviar(org, telefone, texto)
+                    except Exception as exc:  # noqa: BLE001 -- one bad notice never stops the drain; the ledger + log record it
+                        logger.error("processos: notice %s raised org=%s (%s)", row["chave"], org, type(exc).__name__)
+                        erro = f"excecao: {type(exc).__name__}"
+                    if erro is None:
+                        resultado = "enviado"
+                    elif erro == "dry_run":
+                        resultado = "simulado"
+                    else:
+                        resultado = "falhou" if row["tentativas"] + 1 >= MAX_TENTATIVAS else "pendente"
+                        logger.error("processos: notice %s not delivered org=%s try=%s: %s", row["chave"], org, row["tentativas"] + 1, erro)
+            if resultado != "pendente":
+                self.repo.concluir_envio(row["id"], resultado)
+            tally[resultado] = tally.get(resultado, 0) + 1
+        return tally
