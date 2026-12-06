@@ -118,6 +118,8 @@ export interface ListaParams {
   etapa: string;
   /** staff only: filter by the corretor user id ("" = all). Sent to the API, never filtered client-side. */
   corretor?: string;
+  /** Opaque cursor of the page to load (`meta.proximo_cursor` of the previous one); absent = first page. */
+  cursor?: string;
   q: string;
 }
 

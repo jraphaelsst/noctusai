@@ -10,9 +10,10 @@ import { ChevronRight, Plus, Search } from "lucide-react";
 
 import { brl, fData, plural } from "@/processos/format";
 import { useEquipe, useLista, usePapel } from "@/processos/hooks";
+import type { ListaParams } from "@/processos/types";
 import type { FiltroLista, ProcessoItem, ProcessoItemCompleto } from "@/processos/types";
 import { Regua, reguaDeEtapa } from "@/processos/components/Regua";
-import { Chip, Estados, INPUT, Meta, Pill, Vazio, cx } from "@/processos/components/ui";
+import { Btn, Chip, Estados, INPUT, Meta, Pill, Vazio, cx } from "@/processos/components/ui";
 
 const ETAPAS: [string, string][] = [
   ["", "Todas as etapas"], ["proposta", "Proposta"], ["sinal", "Sinal"], ["docs", "Documentos"], ["ccv", "Contrato"],
@@ -165,7 +166,27 @@ export default function ProcessosLista() {
           </ul>
         )}
       </Estados>
-      {lista.data && lista.data.meta.proximo_cursor ? <Chip tone="info">Mostrando os primeiros {lista.data.data.length}; refine a busca para ver o restante.</Chip> : null}
+      {lista.data?.meta.proximo_cursor ? <MaisPaginas params={{ filtro, etapa, q, corretor: corretorId }} cursor={lista.data.meta.proximo_cursor} corretor={corretor} /> : null}
     </div>
+  );
+}
+
+/** "Carregar mais": one component per cursor page, chained (each page is its own cache entry, so command writes patch every loaded page). */
+function MaisPaginas({ params, cursor, corretor }: { params: ListaParams; cursor: string; corretor: boolean }) {
+  const [pedido, setPedido] = useState(false);
+  if (!pedido) return <Btn type="button" variant="outline" onClick={() => setPedido(true)}>Carregar mais</Btn>;
+  return <Pagina params={{ ...params, cursor }} corretor={corretor} />;
+}
+function Pagina({ params, corretor }: { params: ListaParams; corretor: boolean }) {
+  const page = useLista(params);
+  return (
+    <Estados q={page} isEmpty={(d) => d.data.length === 0} vazio={null} titleLoad="Não foi possível carregar mais processos.">
+      {(d) => (
+        <>
+          <ul className="space-y-2">{d.data.map((p) => <Linha key={p.processo_id} item={p} corretor={corretor} />)}</ul>
+          {d.meta.proximo_cursor ? <MaisPaginas params={params} cursor={d.meta.proximo_cursor} corretor={corretor} /> : null}
+        </>
+      )}
+    </Estados>
   );
 }

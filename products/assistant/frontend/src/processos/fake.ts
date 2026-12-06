@@ -192,7 +192,9 @@ export class FakeProcessosApi implements ProcessosApi {
       && (!p.corretor || ("corretor" in i && i.corretor.user_id === p.corretor))
       && (!p.etapa || ("etapa_principal" in i ? i.etapa_principal.trilha === p.etapa : i.etapa_didatica.rotulo.toLowerCase().includes(p.etapa))));
     const nv = items.filter((i) => i.nao_vistos > 0).length;
-    return { data: filtered, total: filtered.length, meta: { contadores: { ...(this.staff ? { decisao: 1, comigo: 1, atrasados: 0 } : {}), nao_vistos: nv, todos: items.length }, nao_vistos_total: nv, proximo_cursor: null,
+    const inicio = p.cursor ? Number(p.cursor) || 0 : 0;
+    const pagina = filtered.slice(inicio, inicio + 30);
+    return { data: pagina, total: filtered.length, meta: { proximo_cursor: inicio + 30 < filtered.length ? String(inicio + 30) : null, contadores: { ...(this.staff ? { decisao: 1, comigo: 1, atrasados: 0 } : {}), nao_vistos: nv, todos: items.length }, nao_vistos_total: nv,
       ...(this.opts.papel === "dono" ? { financeiro: { previsto_centavos: 4_500_000, previsto_n: 1, realizado_centavos: 0, realizado_n: 0 } } : {}) } };
   }
   async ficha(id: string) {

@@ -85,6 +85,25 @@ describe("lista", () => {
   });
 });
 
+describe("paginação", () => {
+  it("'Carregar mais' asks the API for the next cursor page and appends it", async () => {
+    const api = new FakeProcessosApi({ papel: "dono" });
+    const base = api.lista.bind(api);
+    const chamadas: (string | undefined)[] = [];
+    api.lista = async (p) => {
+      chamadas.push(p.cursor);
+      const r = await base({ ...p, cursor: undefined });
+      return p.cursor ? { ...r, data: r.data.slice(0, 1).map((i) => ({ ...i, processo_id: "33333333-3333-4333-8333-333333333333", imovel: { ...i.imovel, titulo: "Página dois" } })), meta: { ...r.meta, proximo_cursor: null } } : { ...r, meta: { ...r.meta, proximo_cursor: "30" } };
+    };
+    setProcessosApi(api);
+    mount("/processos");
+    await screen.findByTestId("lista-processos");
+    fireEvent.click(await screen.findByRole("button", { name: "Carregar mais" }));
+    expect(await screen.findByText("Página dois")).toBeInTheDocument();
+    expect(chamadas).toEqual([undefined, "30"]);
+  });
+});
+
 describe("ficha (staff)", () => {
   it("shows the proposal as v1..vn with 'Todas', and opening the case clears the unread dot", async () => {
     const qc = mount(`/processos/${P1}`);
