@@ -1,9 +1,8 @@
 /**
  * Typed errors of the processos BFF (contract § 7): `{detail, code, ...extra}`. The UI branches on `code`, never on the text.
- * `mensagemDoErro` is what the user reads (plain pt-BR: what happened + what to do); `toastErro` is the one place a failed
- * write becomes a toast (user-triggered result => toast, KB notification-classes).
+ * `mensagemDoErro` is what the user reads (plain pt-BR: what happened + what to do); `falhaDoUsuario` turns a failed write into text
+ * that stays NEXT TO the button (a refusal is never silent, never a toast far away).
  */
-import { toast } from "sonner";
 import { ApiError } from "@noctusai/lib";
 
 export class ProcessoError extends Error {
@@ -21,8 +20,10 @@ export class ProcessoError extends Error {
 }
 
 const FALLBACK: Record<string, string> = {
-  versao_desatualizada: "Este processo mudou enquanto você editava. Atualize e tente de novo.",
-  minuta_versao_desatualizada: "Há uma nova versão disponível do contrato. Atualize e confira antes de aprovar.",
+  versao_desatualizada: "Este processo mudou enquanto você mexia nele. Toque em “Atualizar” e tente de novo.",
+  org_sem_processos: "Esta organização não usa Processos de venda.",
+  campo_invalido: "Confira os campos marcados.",
+  minuta_versao_desatualizada: "Chegou uma versão nova do contrato. Toque em “Atualizar” e confira antes de aprovar.",
   sem_acesso: "Você não tem acesso a este processo.",
   papel_insuficiente: "Você não tem permissão para esta ação.",
   usuario_inativo: "Seu usuário está sem acesso. Fale com a equipe.",
@@ -36,7 +37,7 @@ const FALLBACK: Record<string, string> = {
   servico_indisponivel: "Serviço indisponível. Tente novamente.",
   bff_credencial_invalida: "Não foi possível falar com o serviço de processos. Avise o suporte.",
   arquivo_grande: "Arquivo grande demais (máximo 50 MB).",
-  tipo_nao_permitido: "Tipo de arquivo não permitido. Envie PDF, JPG, PNG, HEIC ou DOCX.",
+  tipo_nao_permitido: "Este tipo de arquivo não pode ser enviado. Use PDF, foto (JPG, PNG, HEIC) ou Word (DOCX).",
   processo_encerrado: "Este processo está encerrado.",
   processo_cancelado: "Este processo está cancelado.",
   imovel_ja_com_proposta_aceita: "Já existe proposta aceita para este imóvel.",
@@ -69,15 +70,24 @@ export function mensagemDoErro(e: unknown): string {
   return err.message || FALLBACK[err.code] || "Não foi possível concluir. Tente de novo; se continuar, avise o suporte.";
 }
 
-/** A failed user-triggered write. A stale version also says what to do (the screen is already refreshing). */
-export function toastErro(e: unknown, onRefresh?: () => void): void {
-  const err = toProcessoError(e);
-  if (err.code === "mfa_required") return; // the seed MFA dialog owns it (cancel = silence by choice)
-  toast.error(mensagemDoErro(e), (err.code === "versao_desatualizada" || err.code === "minuta_versao_desatualizada") && onRefresh ? { action: { label: err.code === "minuta_versao_desatualizada" ? "Ver nova versão" : "Atualizar", onClick: onRefresh } } : undefined);
+/** The org is not served by this module (`403 org_sem_processos`): a calm screen, never an error toast. */
+export const semProcessos = (e: unknown): boolean => toProcessoError(e).code === "org_sem_processos";
+
+export interface Falha {
+  mensagem: string;
+  /** `chave -> message` of the fields the server named (422 `campo_invalido`), so the screen can mark and focus them. */
+  campos: Record<string, string>;
+  /** The case changed under the user: the screen offers "Atualizar". */
+  desatualizado: boolean;
 }
 
-/** The field a 422 points at (`chave` on `campo_invalido`), for `setError`. */
-export function campoDoErro(e: unknown): string | null {
+/** What a failed user-triggered write says, and where. `mfa_required` returns null: the seed MFA dialog owns it. */
+export function falhaDoUsuario(e: unknown): Falha | null {
   const err = toProcessoError(e);
-  return typeof err.extra.chave === "string" ? err.extra.chave : null;
+  if (err.code === "mfa_required") return null;
+  const lista = Array.isArray(err.extra.campos) ? (err.extra.campos as { chave?: unknown; mensagem?: unknown }[]) : [];
+  const campos: Record<string, string> = {};
+  for (const c of lista) if (typeof c.chave === "string" && typeof c.mensagem === "string") campos[c.chave] = c.mensagem;
+  if (typeof err.extra.chave === "string" && !(err.extra.chave in campos)) campos[err.extra.chave] = err.message;
+  return { mensagem: mensagemDoErro(e), campos, desatualizado: err.code === "versao_desatualizada" || err.code === "minuta_versao_desatualizada" };
 }

@@ -1,134 +1,175 @@
 /**
- * `/processos/:id` -- the case. Staff: header + tabs (Trilhas|Proposta, Documentos, Contrato, Comentários, Histórico, Status).
- * Corretor: ONLY the Status (his single read of a case; the server refuses the ficha with 403). Opening the case advances
- * the reading cursor (`visto`): the unread dot goes away at once (optimistic) and the server confirms.
+ * `/processos/:id` -- ONE page, no tabs, in the order a person asks: (1) which property, who buys, for how much; (2) "O que fazer
+ * agora" with ONE big button (the others under "Outras opções"); (3) Etapas; (4) contract versions + documents; (5) Recados;
+ * (6) closed sections. Buttons, labels and what each asks for come from the server's `passos_possiveis`; the role from GET /eu.
+ * A corretor reads the same page from `/status` (the didactic view the server allows him).
  */
-import { useEffect, useRef } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
-import { Users } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useParams } from "react-router-dom";
+import { useBreadcrumbTrail } from "@noctusai/lib/design-system";
 
-import { brl, fPrazo, vn } from "@/processos/format";
-import { toProcessoError } from "@/processos/errors";
-import { useFicha, usePapel, useStatus, useVisto } from "@/processos/hooks";
-import type { ProcessoFicha } from "@/processos/types";
-import { Chip, ListSkeleton, Meta, Voltar, cx } from "@/processos/components/ui";
-import { QueryErrorState } from "@noctusai/lib";
-import FinanceiroCard from "./ficha/FinanceiroCard";
-import TabComentarios from "./ficha/TabComentarios";
-import TabContrato from "./ficha/TabContrato";
-import TabDocumentos from "./ficha/TabDocumentos";
-import TabHistorico from "./ficha/TabHistorico";
-import TabStatus from "./ficha/TabStatus";
-import TabTrilhas from "./ficha/TabTrilhas";
+import { brl, fData, fDataHora, hojeIso } from "@/processos/format";
+import { useCatalogo, useFicha, useStatus, useVisto, usePapel } from "@/processos/hooks";
+import type { Agora, Passo } from "@/processos/types";
+import { Arquivos, Etapas, FinanceiroSecao, Historico, QuemAcompanha, Recados, Secao } from "@/processos/components/CasoSecoes";
+import { PassoBotao } from "@/processos/components/Passos";
+import { Card, Chip, Estados, ListSkeleton, Meta, PAGE, cx, useAoAbrir } from "@/processos/components/ui";
 
-type Aba = "trilhas" | "docs" | "contrato" | "cmt" | "hist" | "status";
+/** The main button is the server's first suggestion (never a dangerous one); the rest go under "Outras opções". */
+function separar(passos: Passo[]): { principal: Passo | null; outros: Passo[] } {
+  const principal = passos.find((p) => p.tipo !== "perigo") ?? passos[0] ?? null;
+  return { principal, outros: passos.filter((p) => p !== principal) };
+}
 
-function Cabecalho({ f, onAba }: { f: ProcessoFicha; onAba: (a: Aba) => void }) {
-  const proxima = Object.entries(f.trilhas).map(([k, t]) => ({ k, t })).find((x) => x.t.proxima_acao && x.t.estado !== "concluida");
-  const atrasado = Object.values(f.trilhas).some((t) => t.prazo_situacao === "atrasado");
-  const ultima = f.proposta.ultima;
-  const tom = f.fase === "encerrado" ? "ok" : f.fase === "cancelado" ? "err" : "info";
+function CartaoAgora({ agora, principal, outros, processoId, catalogo, composicaoInicial, fechado, avisoInicial }: {
+  agora: Agora | null | undefined;
+  principal: Passo | null;
+  outros: Passo[];
+  processoId: string;
+  catalogo?: ReturnType<typeof useCatalogo>["data"];
+  composicaoInicial: Parameters<typeof PassoBotao>[0]["composicaoInicial"];
+  fechado: string | null;
+  avisoInicial?: string | null;
+}) {
+  const [aviso, setAviso] = useState<string | null>(avisoInicial ?? null);
+  const atrasado = !!agora?.prazo && agora.prazo < hojeIso();
   return (
-    <header className="space-y-2 rounded-lg border border-border bg-card p-4">
-      <h1 className="text-xl font-bold text-foreground" tabIndex={-1}>{f.imovel.titulo}</h1>
-      <Meta>
-        {f.imovel.codigo} · {f.modalidade === "financiado" ? "financiado" : f.modalidade === "a_vista" ? "à vista" : "forma definida no aceite"} · corretor: {f.corretor.nome} · tabela {brl(f.imovel.valor_tabela_centavos)}
-        {f.fase === "em_andamento" || f.fase === "encerrado" ? ` · fechado por ${brl(f.valor_proposto_centavos)}` : ultima ? ` · ${vn(ultima.rodada_n)} ${brl(ultima.composicao.valor_proposto_centavos)}` : ""}
-        {` · comprador: ${f.comprador.nome}`}{f.vendedor ? ` · vendedor: ${f.vendedor.nome}` : ""}
-      </Meta>
-      <div className="flex flex-wrap items-center gap-2">
-        <Chip tone={tom}>Etapa principal: {f.etapa_principal.rotulo}{f.etapa_principal.subetapa ? ` · ${f.etapa_principal.subetapa.rotulo}` : ""}</Chip>
-        {atrasado ? <Chip tone="err">Atrasado</Chip> : null}
-      </div>
-      {proxima?.t.proxima_acao ? (
-        <p className="text-sm">Próximo: {proxima.t.proxima_acao.texto} · com <b>{proxima.t.proxima_acao.responsavel.nome}</b> · {fPrazo(proxima.t.proxima_acao.prazo, proxima.t.prazo_situacao)}</p>
+    <section aria-labelledby="agora-h" className="space-y-4 rounded-xl border-4 border-primary bg-card p-5" data-testid="agora">
+      <h2 id="agora-h" className="text-2xl font-bold">O que fazer agora</h2>
+      {aviso ? <p role="status" className="rounded-lg border-2 border-green-700/50 bg-green-600/10 p-3 font-medium">{aviso} O que vem agora está logo abaixo.</p> : null}
+      <p className="text-xl font-semibold">{fechado ?? agora?.frase ?? "Nada para fazer por enquanto."}</p>
+      {agora && !fechado ? (
+        <p>
+          {agora.com_quem ? <><strong>Com:</strong> {agora.com_quem.nome}. </> : null}
+          {agora.prazo ? <>{atrasado ? <Chip tone="err">Atrasado</Chip> : null} <strong>Prazo:</strong> {fData(agora.prazo)}.</> : null}
+        </p>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        {f.proposta.rodadas.length > 1 ? <button type="button" onClick={() => onAba("trilhas")} className="min-h-11 rounded-md border border-border px-3 text-sm hover:bg-accent">Proposta: {f.proposta.rodadas.length} versões · ver todas</button> : null}
-        {f.versao_minuta != null ? <button type="button" onClick={() => onAba("contrato")} className="min-h-11 rounded-md border border-border px-3 text-sm hover:bg-accent">Contrato · ver versões</button> : null}
-        {f.pode.conceder_acesso ? (
-          <Link to={`/processos/acessos?processo=${f.processo_id}`} className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border px-3 text-sm hover:bg-accent"><Users className="h-4 w-4" aria-hidden="true" />Acessos ({f.participantes_total})</Link>
-        ) : null}
-      </div>
-    </header>
+      {principal ? <PassoBotao key={principal.comando} passo={principal} processoId={processoId} prefixo="agora" destaque catalogo={catalogo} composicaoInicial={composicaoInicial} onFeito={setAviso} /> : null}
+      {outros.length ? (
+        <details className="rounded-lg border-2 border-foreground/30 p-4">
+          <summary className="min-h-12 cursor-pointer text-lg font-semibold py-2.5">Outras opções</summary>
+          <div className="mt-3 space-y-5">
+            {outros.map((p) => <PassoBotao key={p.comando + (p.trilha ?? "")} passo={p} processoId={processoId} prefixo={`o-${p.comando}`} catalogo={catalogo} composicaoInicial={composicaoInicial} onFeito={setAviso} />)}
+          </div>
+        </details>
+      ) : null}
+    </section>
   );
 }
 
-function SemAcesso() {
-  return (
-    <div className="mx-auto max-w-xl space-y-3 rounded-lg border border-border p-6 text-center">
-      <p role="alert" className="font-medium">Você não tem acesso a este processo.</p>
-      <p className="text-sm text-muted-foreground">Se ele deveria aparecer para você, peça acesso à equipe da ONE.</p>
-      <Voltar to="/processos">Voltar para Processos</Voltar>
-    </div>
-  );
+function useMarcarVisto(id: string, naoVistos: number | undefined) {
+  const visto = useVisto(id);
+  const feito = useRef<string | null>(null);
+  useEffect(() => {
+    if (naoVistos && feito.current !== id) {
+      feito.current = id;
+      visto.mutate();
+    }
+    // `visto` is a stable mutation handle; the reading cursor moves once per opened case.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, naoVistos]);
 }
 
 export default function ProcessoFicha() {
   const { id = "" } = useParams();
   const papel = usePapel();
-  const staff = papel !== "corretor";
-  const [sp, setSp] = useSearchParams();
-  const aba = (staff ? (sp.get("aba") as Aba) : "status") || "trilhas";
-  const setAba = (a: Aba) => setSp((p) => { const n = new URLSearchParams(p); n.set("aba", a); return n; }, { replace: true });
+  const corretor = papel === "corretor";
+  const dono = papel === "dono";
+  const ficha = useFicha(id, !!papel && !corretor);
+  const status = useStatus(id, corretor);
+  const catalogo = useCatalogo();
+  const mensagemInicial = (useLocation().state as { mensagem?: string } | null)?.mensagem ?? null;
+  const titulo = (corretor ? status.data?.imovel.titulo : ficha.data?.imovel.titulo) ?? "";
+  useAoAbrir(titulo || "Processo");
+  useBreadcrumbTrail([{ label: "Processos", href: "/processos" }, { label: titulo || "Processo" }]);
+  useMarcarVisto(id, (corretor ? status.data?.nao_vistos : ficha.data?.nao_vistos));
 
-  const ficha = useFicha(id, staff);
-  const status = useStatus(id, !staff);
-  const visto = useVisto(id);
-  const marcado = useRef<string | null>(null);
-  const pronto = staff ? !!ficha.data : !!status.data;
-  const naoVistos = staff ? ficha.data?.nao_vistos : status.data?.nao_vistos;
-  useEffect(() => {
-    if (pronto && naoVistos && marcado.current !== id) {
-      marcado.current = id;
-      visto.mutate();
-    }
-  }, [pronto, naoVistos, id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!papel) {
+    // GET /eu pending (a skeleton, never a guessed role) or failed (the shell's page-level error is the query's; show the same states).
+    return <div className={PAGE}><ListSkeleton rows={3} /></div>;
+  }
 
-  const query = staff ? ficha : status;
-  const erro = query.isError && !query.data ? toProcessoError(query.error) : null;
-  if (erro && (erro.code === "sem_acesso" || erro.code === "usuario_inativo")) return <SemAcesso />;
-  if (erro && erro.code === "processo_nao_encontrado") return <div className="space-y-3"><Voltar to="/processos">Voltar</Voltar><p role="alert">Processo não encontrado.</p></div>;
-
-  const tabs: [Aba, string][] = [["trilhas", ficha.data?.fase === "proposta" ? "Proposta" : "Trilhas"], ["docs", "Documentos"], ["contrato", "Contrato"], ["cmt", "Comentários"], ["hist", "Histórico"], ["status", "Status"]];
+  if (corretor) {
+    return (
+      <div className={PAGE}>
+        <Estados q={status} skeletonRows={3} vazio={null}>
+          {(s) => {
+            const { principal, outros } = separar(s.passos_possiveis ?? []);
+            return (
+              <>
+                <header className="space-y-1">
+                  <h1 className="text-3xl font-bold">{s.imovel.titulo}</h1>
+                  <p>{s.etapa_didatica.rotulo}</p>
+                </header>
+                <CartaoAgora agora={s.agora} principal={principal} outros={outros} processoId={id} catalogo={catalogo.data} composicaoInicial={null} fechado={null} />
+                <section aria-labelledby="etapas-h" className="space-y-3">
+                  <h2 id="etapas-h" className="text-2xl font-bold">Etapas</h2>
+                  <ol className="space-y-2">
+                    {s.passos.map((p) => (
+                      <li key={p.trilha} className="rounded-xl border-2 border-foreground/30 bg-card p-4">
+                        <strong>{p.rotulo_leigo}</strong>: {p.estado === "concluida" ? "feita" : p.estado === "em_andamento" ? "agora" : "depois"}
+                        {p.explicacao ? <Meta>{p.explicacao}</Meta> : null}
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+                <Recados processoId={id} staff={false} />
+                <Secao titulo="O que já aconteceu">
+                  <ol className="space-y-2">
+                    {s.linha_do_tempo.map((l) => <li key={l.seq} className="rounded-lg border border-border p-3"><Meta>{fDataHora(l.quando)} · {l.quem.nome}</Meta><p>{l.texto_publico}</p></li>)}
+                  </ol>
+                </Secao>
+              </>
+            );
+          }}
+        </Estados>
+      </div>
+    );
+  }
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4" aria-busy={query.isRefreshing || undefined}>
-      <Voltar to="/processos">{staff ? "Processos" : "Meus processos"}</Voltar>
-      {query.showSkeleton ? <ListSkeleton rows={3} /> : null}
-      {query.isError && !query.data ? <QueryErrorState query={query} title="Não foi possível carregar o processo." /> : null}
+    <div className={PAGE} aria-busy={ficha.isRefreshing || undefined}>
+      <Estados q={ficha} skeletonRows={3} vazio={null}>
+        {(f) => {
+          const passos = f.passos_possiveis ?? [];
+          const { principal, outros } = separar(passos);
+          const naEtapa = new Set((f.regua ?? []).map((e) => e.trilha));
+          const deEtapa = outros.filter((p) => p.trilha && naEtapa.has(p.trilha));
+          const soltos = outros.filter((p) => !(p.trilha && naEtapa.has(p.trilha)));
+          const encerrado = f.fase === "encerrado" ? "Este processo foi encerrado." : f.fase === "cancelado" ? "Este processo foi cancelado." : null;
+          const etapaAtual = f.regua?.find((e) => e.estado === "em_andamento")?.trilha ?? null;
+          const composicaoInicial = f.proposta?.ultima?.composicao ?? null;
+          return (
+            <>
+              <header className="space-y-2">
+                <h1 className="text-3xl font-bold">{f.imovel.titulo}</h1>
+                <p><strong>Comprador:</strong> {f.comprador.nome}</p>
+                <p><strong>Valor da proposta:</strong> {brl(f.valor_proposto_centavos)}{f.modalidade ? ` · ${f.modalidade === "financiado" ? "financiamento" : "à vista"}` : ""}</p>
+                <p><strong>Corretor:</strong> {f.corretor.nome}</p>
+                {f.cancelamento ? <Card as="div"><p><strong>Motivo do cancelamento:</strong> {f.cancelamento.motivo}</p></Card> : null}
+              </header>
 
-      {!staff && status.data ? (
-        <>
-          <header className="space-y-1 rounded-lg border border-border bg-card p-4">
-            <h1 className="text-xl font-bold" tabIndex={-1}>{status.data.imovel.titulo}</h1>
-            <Meta>{status.data.imovel.codigo}</Meta>
-            <Chip tone="info">Etapa principal: {status.data.etapa_didatica.rotulo}</Chip>
-          </header>
-          <TabStatus processoId={id} corretor />
-        </>
-      ) : null}
+              <CartaoAgora agora={f.agora} principal={principal} outros={soltos} processoId={id} catalogo={catalogo.data}
+                composicaoInicial={composicaoInicial} fechado={encerrado} avisoInicial={mensagemInicial} />
 
-      {staff && ficha.data ? (
-        <>
-          <Cabecalho f={ficha.data} onAba={setAba} />
-          {papel === "dono" ? <FinanceiroCard processoId={id} baseCentavos={ficha.data.fase === "proposta" ? ficha.data.proposta.ultima?.composicao.valor_proposto_centavos ?? null : ficha.data.valor_proposto_centavos} /> : null}
-          <nav aria-label="Seções do processo" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-            {tabs.map(([k, l]) => (
-              <button key={k} type="button" aria-current={aba === k ? "page" : undefined} onClick={() => setAba(k)}
-                className={cx("min-h-11 shrink-0 rounded-full border px-4 text-sm font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring", aba === k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-accent")}>
-                {l}
-              </button>
-            ))}
-          </nav>
-          {aba === "trilhas" ? <TabTrilhas ficha={ficha.data} dono={papel === "dono"} /> : null}
-          {aba === "docs" ? <TabDocumentos processoId={id} podeExportar={ficha.data.pode.exportar_pasta} encerrado={ficha.data.fase === "encerrado"} /> : null}
-          {aba === "contrato" ? <TabContrato processoId={id} emProposta={ficha.data.fase === "proposta"} /> : null}
-          {aba === "cmt" ? <TabComentarios processoId={id} /> : null}
-          {aba === "hist" ? <TabHistorico processoId={id} /> : null}
-          {aba === "status" ? <TabStatus processoId={id} corretor={false} /> : null}
-        </>
-      ) : null}
+              <Etapas ficha={f} processoId={id} passos={deEtapa} catalogo={catalogo.data} composicaoInicial={composicaoInicial} />
+
+              <section aria-labelledby="arq-h" className="space-y-3">
+                <h2 id="arq-h" className="text-2xl font-bold">{f.regua?.some((e) => e.trilha === "contrato") ? "Contrato e documentos" : "Documentos"}</h2>
+                <Arquivos processoId={id} etapaAtual={etapaAtual} comContrato={!!f.regua?.some((e) => e.trilha === "contrato")} />
+              </section>
+
+              <Recados processoId={id} staff />
+
+              <div className={cx("space-y-3")}>
+                <Secao titulo="Quem acompanha"><QuemAcompanha processoId={id} /></Secao>
+                <Secao titulo="Histórico"><Historico processoId={id} /></Secao>
+                {dono ? <FinanceiroSecao processoId={id} base={f.valor_proposto_centavos} /> : null}
+              </div>
+            </>
+          );
+        }}
+      </Estados>
     </div>
   );
 }

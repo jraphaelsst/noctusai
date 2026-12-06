@@ -12,10 +12,11 @@ import infra from '@noctusai/seed/infra';
 import type { NavGroupWithRoute } from "@noctusai/lib";
 import type { NavGroup } from "@noctusai/lib/design-system";
 import {
-  LayoutDashboard, Users, Home, MessageCircle, MessageSquare, Smartphone, Settings, ClipboardCheck, ListChecks, Plus, Bell, UserCheck,
+  LayoutDashboard, Users, Home, MessageCircle, MessageSquare, Smartphone, Settings, ClipboardCheck, ListChecks, Plus,
 } from "lucide-react";
 
-import { usePapel } from "@/processos/hooks";
+import { useEu } from "@/processos/hooks";
+import { semProcessos } from "@/processos/errors";
 
 // Pages
 const Landing = lazy(() => import("@/pages/Landing"));
@@ -32,35 +33,22 @@ const Conexao = lazy(() => import("@/pages/Conexao"));
 // The owner's conversations (seed `WhatsAppInbox` organ).
 const Conversas = lazy(() => import("@/pages/Conversas"));
 const Avaliacao = lazy(() => import("@/pages/avaliacao/Avaliacao"));
-// Processos de venda (contract rev5): list, case, register proposal, access, notices. Triagem is NOT here (closed module, later).
+// Processos de venda (rev6): THREE screens -- the list, one case, Nova proposta. Acessos/Avisos left the menu (they redirect).
 const ProcessosLista = lazy(() => import("@/pages/processos/ProcessosLista"));
 const ProcessoFicha = lazy(() => import("@/pages/processos/ProcessoFicha"));
 const RegistrarProposta = lazy(() => import("@/pages/processos/RegistrarProposta"));
-const Acessos = lazy(() => import("@/pages/processos/Acessos"));
-const Avisos = lazy(() => import("@/pages/processos/Avisos"));
+const IrParaProcessos = lazy(() => Promise.resolve({ default: () => <Navigate to="/processos" replace /> }));
 
-// Nav (role-aware). The staff (owner/admin) keep the product's own pages plus the processos group; a corretor sees ONLY
-// Meus processos / Nova proposta / Avisos. UX only: the server decides what each role may read or do.
-const PROCESSOS_STAFF: NavGroupWithRoute = {
+// Nav: the module's own group (label beside the icon, the sidebar opens expanded) for everyone; the platform's group for staff.
+// UX only: the role comes from GET /eu and the server decides what each role may read or do.
+const PROCESSOS: NavGroupWithRoute = {
   key: "processos",
   label: "Processos de venda",
   icon: ListChecks,
   defaultOpen: true,
   items: [
     { name: "Processos", href: "/processos", icon: ListChecks, route: "processos" },
-    { name: "Acessos", href: "/processos/acessos", icon: UserCheck, route: "processos_acessos" },
-    { name: "Avisos", href: "/processos/avisos", icon: Bell, route: "processos_avisos" },
-  ],
-};
-const PROCESSOS_CORRETOR: NavGroupWithRoute = {
-  key: "processos",
-  label: "Processos de venda",
-  icon: ListChecks,
-  defaultOpen: true,
-  items: [
-    { name: "Meus processos", href: "/processos", icon: ListChecks, route: "processos" },
     { name: "Nova proposta", href: "/processos/novo", icon: Plus, route: "processos_novo" },
-    { name: "Avisos", href: "/processos/avisos", icon: Bell, route: "processos_avisos" },
   ],
 };
 const PRINCIPAL: NavGroupWithRoute = {
@@ -69,7 +57,7 @@ const PRINCIPAL: NavGroupWithRoute = {
   icon: Home,
   defaultOpen: true,
   items: [
-    { name: "Dashboard", href: "/", icon: LayoutDashboard, route: "dashboard" },
+    { name: "Painel", href: "/painel", icon: LayoutDashboard, route: "dashboard" },
     { name: "Conversas", href: "/conversas", icon: MessageSquare, route: "conversas" },
     { name: "Conexão", href: "/conexao", icon: Smartphone, route: "conexao" },
     { name: "Avaliação", href: "/avaliacao", icon: ClipboardCheck, route: "avaliacao" },
@@ -88,26 +76,33 @@ const toFallback = (groups: NavGroupWithRoute[]): NavGroup[] =>
     items: g.items.map((i) => ({ name: i.name, href: i.href, icon: i.icon })),
   }));
 
-const STAFF_GROUPS = [PROCESSOS_STAFF, PRINCIPAL];
-const CORRETOR_GROUPS = [PROCESSOS_CORRETOR];
+const STAFF_GROUPS = [PROCESSOS, PRINCIPAL];
+const CORRETOR_GROUPS = [PROCESSOS];
 
 const layoutBase = {
   brandIcon: MessageCircle,
   brandTitle: "Assistant",
+  railMode: "expanded" as const,
   ...infra.appConfig,
   NotificationBell: infra.NotificationBell,
 };
 const StaffLayout = createProductLayout({ ...layoutBase, navGroups: STAFF_GROUPS, navGroupsFallback: toFallback(STAFF_GROUPS) });
 const CorretorLayout = createProductLayout({ ...layoutBase, navGroups: CORRETOR_GROUPS, navGroupsFallback: toFallback(CORRETOR_GROUPS) });
 
+/** Staff nav for staff, and for an org this module does not serve (the platform's pages still work there); the restricted nav while the role is unknown. */
 function RoleLayout(props: any) {
-  return usePapel() === "corretor" ? <CorretorLayout {...props} /> : <StaffLayout {...props} />;
+  const eu = useEu();
+  const staff = (eu.data && eu.data.papel !== "corretor") || (eu.isError && semProcessos(eu.error));
+  return staff ? <StaffLayout {...props} /> : <CorretorLayout {...props} />;
 }
 const Layout = lazy(() => Promise.resolve({ default: RoleLayout }));
 
-/** The home of a corretor is his list; everyone else keeps the product's Dashboard. */
+/** `/` goes to Processos for the users of this module; an org it does not serve keeps the product's Painel. */
 function InicioImpl() {
-  return usePapel() === "corretor" ? <Navigate to="/processos" replace /> : <Dashboard />;
+  const eu = useEu();
+  if (eu.isError && semProcessos(eu.error)) return <Dashboard />;
+  if (eu.data) return <Navigate to="/processos" replace />;
+  return null;
 }
 const Inicio = lazy(() => Promise.resolve({ default: InicioImpl }));
 
@@ -116,8 +111,9 @@ export default createProductApp({
     { path: "/", component: Inicio },
     { path: "/processos", component: ProcessosLista },
     { path: "/processos/novo", component: RegistrarProposta },
-    { path: "/processos/acessos", component: Acessos },
-    { path: "/processos/avisos", component: Avisos },
+    { path: "/processos/acessos", component: IrParaProcessos },
+    { path: "/processos/avisos", component: IrParaProcessos },
+    { path: "/painel", component: Dashboard },
     { path: "/processos/:id", component: ProcessoFicha },
     { path: "/conversas", component: Conversas },
     { path: "/conexao", component: Conexao },

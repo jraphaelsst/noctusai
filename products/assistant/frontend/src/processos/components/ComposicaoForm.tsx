@@ -1,23 +1,28 @@
 /**
- * Structured payment conditions (D22/D23/D29): valor proposto = sinal + entradas + FGTS + saldo, all integer centavos, with a
- * LIVE sum check (the same rule the server enforces: 422 `composicao_nao_confere`). No entrada may fall after the financing
- * contract signing (the marcos offered stop at it; a `data` entrada is checked by the server against the scheduled date).
+ * Forma de pagamento (rev6): the user types the total, the down payment, the FGTS and (optionally) installments; the balance is
+ * CALCULATED (total - sinal - entradas - FGTS) and shown, never typed -- so "the sum does not match" cannot happen by hand.
+ * Every list of options (banks, installment milestones, down-payment due dates) comes from `GET /catalogo`. Money is integer
+ * centavos. `valor_tabela_centavos` is never part of the body (the SW model refuses it).
  */
 import { Plus, Trash2 } from "lucide-react";
 import { DateField, MoneyInput } from "@noctusai/lib/inputs";
 
 import { brl } from "../format";
-import type { Composicao, EntradaMarco, SinalVencimento } from "../types";
-import { Btn, Card, Field, INPUT, Meta, cx } from "./ui";
+import type { Catalogo, Composicao, Opcao } from "../types";
+import { Btn, Field, INPUT, Meta, campoProps, cx } from "./ui";
+
+/** The seed inputs ship 14 px labels and 12 px grey hints; this wrapper lifts them to the module's reading size. */
+export const SEED_GRANDE =
+  "[&_label]:text-lg [&_label]:font-semibold [&_p]:text-base [&_p]:text-foreground/80 [&_p[role=alert]]:font-medium [&_p[role=alert]]:text-foreground " +
+  "[&_input]:h-12 [&_input]:border-2 [&_input]:border-foreground/50 [&_input]:text-lg [&_input]:placeholder:text-foreground/60 [&_input]:focus-visible:ring-4";
 
 export interface ComposicaoState {
   valor: number | null;
   sinal: number | null;
-  sinalVenc: SinalVencimento;
+  sinalVenc: string;
   sinalData: string;
-  entradas: { valor: number | null; marco: EntradaMarco; data: string }[];
+  entradas: { valor: number | null; marco: string; data: string }[];
   fgts: number | null;
-  saldo: number | null;
   via: "financiamento_bancario" | "escritura";
   banco: string;
   bancoTexto: string;
@@ -25,94 +30,100 @@ export interface ComposicaoState {
 }
 
 export const composicaoVazia = (): ComposicaoState => ({
-  valor: null, sinal: null, sinalVenc: "ate_24h", sinalData: "", entradas: [], fgts: null, saldo: null,
-  via: "financiamento_bancario", banco: "", bancoTexto: "", origem: "",
+  valor: null, sinal: null, sinalVenc: "", sinalData: "", entradas: [], fgts: null, via: "financiamento_bancario", banco: "", bancoTexto: "", origem: "",
 });
 
-export const BANCOS: [string, string][] = [
-  ["itau", "Itaú"], ["bradesco", "Bradesco"], ["santander", "Santander"], ["caixa", "Caixa"], ["banco_do_brasil", "Banco do Brasil"],
-  ["c6", "C6"], ["inter", "Inter"], ["outro", "Outro"],
-];
-const SINAL_VENC: [SinalVencimento, string][] = [["na_assinatura", "Na assinatura"], ["ate_24h", "Em até 24 h"], ["ate_48h", "Em até 48 h"], ["data", "Em uma data"]];
-const MARCOS: [EntradaMarco, string][] = [
-  ["na_assinatura", "Na assinatura"], ["entrega_certidoes_vendedores", "Na entrega das certidões dos vendedores"],
-  ["assinatura_contrato_financiamento", "Na assinatura do contrato de financiamento"], ["data", "Em uma data"],
+const ORIGENS_PADRAO: Opcao[] = [
+  { valor: "ja_aprovado_fora", rotulo: "Já está aprovado" },
+  { valor: "vai_fazer_com_a_one", rotulo: "A ONE vai ajudar a conseguir" },
 ];
 
-export const somaDe = (s: ComposicaoState): number =>
-  (s.sinal ?? 0) + s.entradas.reduce((a, e) => a + (e.valor ?? 0), 0) + (s.fgts ?? 0) + (s.saldo ?? 0);
+/** Total minus what is already allocated: the balance that goes to the bank (or to the deed). */
+export const saldoDe = (s: ComposicaoState): number =>
+  (s.valor ?? 0) - (s.sinal ?? 0) - s.entradas.reduce((a, e) => a + (e.valor ?? 0), 0) - (s.fgts ?? 0);
 
-export type ErrosComposicao = Partial<Record<"valor" | "sinal" | "saldo" | "banco" | "bancoTexto" | "origem" | "sinalData" | "soma", string>> & { entradas?: Record<number, string> };
+export type ErrosComposicao = Partial<Record<"valor" | "sinal" | "sinalVenc" | "sinalData" | "saldo" | "banco" | "bancoTexto" | "origem" | "via", string>> & { entradas?: Record<number, string> };
 
 export function validarComposicao(s: ComposicaoState): ErrosComposicao {
   const e: ErrosComposicao = {};
-  if (!s.valor || s.valor <= 0) e.valor = "Informe o valor proposto.";
-  if (s.sinal == null) e.sinal = "Informe o valor do sinal (pode ser R$ 0,00 se não houver).";
-  if (s.sinalVenc === "data" && !s.sinalData) e.sinalData = "Informe a data do sinal.";
+  if (!s.valor || s.valor <= 0) e.valor = "Digite o valor total da proposta.";
+  if (!s.sinalVenc) e.sinalVenc = "Escolha quando o sinal será pago.";
+  if (s.sinalVenc === "data" && !s.sinalData) e.sinalData = "Digite a data do sinal.";
   s.entradas.forEach((en, i) => {
-    if (en.valor == null) (e.entradas ??= {})[i] = "Informe o valor da entrada.";
-    else if (en.marco === "data" && !en.data) (e.entradas ??= {})[i] = "Informe a data da entrada.";
+    if (en.valor == null) (e.entradas ??= {})[i] = "Digite o valor desta parcela.";
+    else if (en.marco === "data" && !en.data) (e.entradas ??= {})[i] = "Digite a data desta parcela.";
   });
-  if (s.saldo == null) e.saldo = "Informe o saldo (R$ 0,00 se não houver).";
+  if (s.valor && saldoDe(s) < 0) e.saldo = "Os valores somam mais que o total da proposta. Diminua o sinal, as parcelas ou o FGTS.";
   if (s.via === "financiamento_bancario") {
     if (!s.banco) e.banco = "Escolha o banco.";
-    if (s.banco === "outro" && !s.bancoTexto.trim()) e.bancoTexto = "Diga qual banco.";
-    if (!s.origem) e.origem = "Diga se o financiamento já está aprovado ou se será feito com a ONE.";
+    if (s.banco === "outro" && !s.bancoTexto.trim()) e.bancoTexto = "Diga qual é o banco.";
+    if (!s.origem) e.origem = "Diga como o financiamento será feito.";
   }
-  if (s.valor && !e.sinal && !e.saldo && somaDe(s) !== s.valor) e.soma = "A soma não confere com o valor proposto.";
   return e;
 }
-
 export const temErros = (e: ErrosComposicao): boolean => Object.keys(e).length > 0;
 
-export function toComposicao(s: ComposicaoState, valorTabela: number | null): Composicao {
+/** The wire body of the composition. Carries NO `valor_tabela_centavos`. */
+export function toComposicao(s: ComposicaoState): Composicao {
   const fin = s.via === "financiamento_bancario";
   return {
-    ...(valorTabela != null ? { valor_tabela_centavos: valorTabela } : {}),
     valor_proposto_centavos: s.valor ?? 0,
     sinal: { valor_centavos: s.sinal ?? 0, vencimento: s.sinalVenc, ...(s.sinalVenc === "data" ? { data: s.sinalData } : {}) },
     entradas: s.entradas.map((e) => ({ valor_centavos: e.valor ?? 0, marco: e.marco, ...(e.marco === "data" ? { data: e.data } : {}) })),
     fgts_centavos: s.fgts ?? 0,
-    saldo: { valor_centavos: s.saldo ?? 0, via: s.via },
-    ...(fin ? { banco: s.banco, ...(s.banco === "outro" ? { banco_texto: s.bancoTexto.trim() } : {}), origem_financiamento: s.origem as Composicao["origem_financiamento"] } : {}),
+    saldo: { valor_centavos: Math.max(0, saldoDe(s)), via: s.via },
+    ...(fin ? { banco: s.banco, ...(s.banco === "outro" ? { banco_texto: s.bancoTexto.trim() } : {}), origem_financiamento: s.origem } : {}),
   };
 }
 
-/** The state of an existing composition (to prefill a counter-proposal from the last round). */
+/** The state of an existing composition (to prefill a counter-proposal or an acceptance from the last round). */
 export function deComposicao(c: Composicao): ComposicaoState {
   return {
-    valor: c.valor_proposto_centavos, sinal: c.sinal.valor_centavos, sinalVenc: c.sinal.vencimento, sinalData: c.sinal.data ?? "",
+    valor: c.valor_proposto_centavos, sinal: c.sinal.valor_centavos || null, sinalVenc: c.sinal.vencimento, sinalData: c.sinal.data ?? "",
     entradas: c.entradas.map((e) => ({ valor: e.valor_centavos, marco: e.marco, data: e.data ?? "" })), fgts: c.fgts_centavos || null,
-    saldo: c.saldo.valor_centavos, via: c.saldo.via, banco: c.banco ?? "", bancoTexto: c.banco_texto ?? "", origem: c.origem_financiamento ?? "",
+    via: c.saldo.via, banco: c.banco ?? "", bancoTexto: c.banco_texto ?? "", origem: c.origem_financiamento ?? "",
   };
 }
 
-export function ComposicaoForm({ id, value, onChange, erros, valorTabela, travarVia }: {
+function Escolha({ id, label, value, onChange, opcoes, erro, dica }: { id: string; label: string; value: string; onChange: (v: string) => void; opcoes: Opcao[]; erro?: string; dica?: string }) {
+  return (
+    <Field id={id} label={label} erro={erro} hint={dica}>
+      <select {...campoProps(id, erro, dica)} className={INPUT} value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Escolha…</option>
+        {opcoes.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+      </select>
+    </Field>
+  );
+}
+
+export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia }: {
   id: string;
   value: ComposicaoState;
   onChange: (next: ComposicaoState) => void;
   erros: ErrosComposicao;
-  valorTabela?: number | null;
-  /** Accepting a proposal fixes the modalidade (financiado/à vista) on the process: the toggle is hidden. */
+  catalogo: Catalogo;
+  /** Accepting a proposal fixes how it is paid: the choice is hidden. */
   travarVia?: boolean;
 }) {
   const set = (patch: Partial<ComposicaoState>) => onChange({ ...value, ...patch });
-  const soma = somaDe(value);
-  const dif = (value.valor ?? 0) - soma;
-  const ok = value.valor != null && dif === 0;
   const fin = value.via === "financiamento_bancario";
+  const saldo = saldoDe(value);
+  const marcos = catalogo.marcos_da_entrada.filter((m) => fin || !m.valor.includes("financiamento"));
+  const setEntrada = (i: number, patch: Partial<ComposicaoState["entradas"][number]>) =>
+    set({ entradas: value.entradas.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
   return (
-    <div className="space-y-4">
-      {valorTabela != null ? <MoneyInput id={`${id}-tabela`} label="Valor de tabela (do Vista)" value={valorTabela} onChange={() => {}} readOnly hint="Vem do Vista e não muda aqui." /> : null}
-      <MoneyInput id={`${id}-valor`} label="Valor proposto" value={value.valor} onChange={(v) => set({ valor: v })} error={erros.valor} required />
+    <div className="space-y-5">
+      <div className={SEED_GRANDE}>
+        <MoneyInput id={`${id}-valor`} label="Valor total da proposta" value={value.valor} onChange={(v) => set({ valor: v })} error={erros.valor} />
+      </div>
 
       {!travarVia ? (
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">Como o saldo será pago</legend>
-          <div className="flex flex-wrap gap-4">
-            {([["financiamento_bancario", "Financiamento bancário"], ["escritura", "À vista (na escritura)"]] as const).map(([v, l]) => (
-              <label key={v} className="flex min-h-11 items-center gap-2 text-sm">
-                <input type="radio" name={`${id}-via`} checked={value.via === v} onChange={() => set({ via: v })} className="h-4 w-4" />
+          <legend className="text-lg font-semibold">Forma de pagamento</legend>
+          <div className="flex flex-wrap gap-x-8">
+            {([["financiamento_bancario", "Financiamento no banco"], ["escritura", "À vista"]] as const).map(([v, l]) => (
+              <label key={v} className="flex min-h-12 items-center gap-3 text-lg">
+                <input type="radio" name={`${id}-via`} checked={value.via === v} onChange={() => set({ via: v })} className="h-6 w-6" />
                 {l}
               </label>
             ))}
@@ -120,89 +131,61 @@ export function ComposicaoForm({ id, value, onChange, erros, valorTabela, travar
         </fieldset>
       ) : null}
 
-      <Card as="div" className="bg-muted/30">
-        <h3 className="text-sm font-semibold">Sinal</h3>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <MoneyInput id={`${id}-sinal`} label="Valor do sinal" value={value.sinal} onChange={(v) => set({ sinal: v })} error={erros.sinal} />
-          <Field id={`${id}-sinal-venc`} label="Vencimento do sinal">
-            <select id={`${id}-sinal-venc`} className={INPUT} value={value.sinalVenc} onChange={(e) => set({ sinalVenc: e.target.value as SinalVencimento })}>
-              {SINAL_VENC.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-          </Field>
-          {value.sinalVenc === "data" ? <DateField id={`${id}-sinal-data`} label="Data do sinal" value={value.sinalData} onChange={(v) => set({ sinalData: v })} error={erros.sinalData} /> : null}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className={SEED_GRANDE}>
+          <MoneyInput id={`${id}-sinal`} label="Sinal" value={value.sinal} onChange={(v) => set({ sinal: v })} error={erros.sinal} hint="Deixe vazio se não houver sinal." />
         </div>
-      </Card>
+        <Escolha id={`${id}-sinal-venc`} label="Quando o sinal é pago" value={value.sinalVenc} onChange={(v) => set({ sinalVenc: v })} opcoes={catalogo.sinal_vencimentos} erro={erros.sinalVenc} />
+        {value.sinalVenc === "data" ? (
+          <div className={SEED_GRANDE}><DateField id={`${id}-sinal-data`} label="Data do sinal" value={value.sinalData} onChange={(v) => set({ sinalData: v })} error={erros.sinalData} /></div>
+        ) : null}
+      </div>
 
-      <Card as="div" className="bg-muted/30">
-        <h3 className="text-sm font-semibold">Entradas</h3>
-        {fin ? <Meta>Nenhuma entrada pode ficar para depois da assinatura do contrato de financiamento.</Meta> : null}
-        {value.entradas.length === 0 ? <Meta>Sem entradas. Use “+ Entrada” se houver parcelas antes do saldo.</Meta> : null}
-        {value.entradas.map((en, i) => (
-          <div key={i} className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-2">
-            <MoneyInput id={`${id}-ent-${i}`} label={`Entrada ${i + 1}`} value={en.valor} error={erros.entradas?.[i]}
-              onChange={(v) => set({ entradas: value.entradas.map((x, j) => (j === i ? { ...x, valor: v } : x)) })} />
-            <Field id={`${id}-ent-${i}-marco`} label={`Quando paga a entrada ${i + 1}`}>
-              <select id={`${id}-ent-${i}-marco`} className={INPUT} value={en.marco}
-                onChange={(e) => set({ entradas: value.entradas.map((x, j) => (j === i ? { ...x, marco: e.target.value as EntradaMarco } : x)) })}>
-                {MARCOS.filter(([m]) => fin || m !== "assinatura_contrato_financiamento").map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </select>
-            </Field>
-            {en.marco === "data" ? (
-              <DateField id={`${id}-ent-${i}-data`} label={`Data da entrada ${i + 1}`} value={en.data}
-                onChange={(v) => set({ entradas: value.entradas.map((x, j) => (j === i ? { ...x, data: v } : x)) })} />
-            ) : null}
-            <Btn type="button" variant="ghost" className="justify-self-start" onClick={() => set({ entradas: value.entradas.filter((_, j) => j !== i) })}>
-              <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />Remover entrada {i + 1}
-            </Btn>
-          </div>
-        ))}
-        <Btn type="button" variant="outline" onClick={() => set({ entradas: [...value.entradas, { valor: null, marco: "na_assinatura", data: "" }] })}>
-          <Plus className="mr-2 h-4 w-4" aria-hidden="true" />Entrada
-        </Btn>
-      </Card>
-
-      <MoneyInput id={`${id}-fgts`} label="FGTS (se houver)" value={value.fgts} onChange={(v) => set({ fgts: v })} />
-      <MoneyInput id={`${id}-saldo`} label={fin ? "Saldo financiado" : "Saldo na escritura"} value={value.saldo} onChange={(v) => set({ saldo: v })} error={erros.saldo} />
+      <div className={SEED_GRANDE}>
+        <MoneyInput id={`${id}-fgts`} label="FGTS" value={value.fgts} onChange={(v) => set({ fgts: v })} hint="Deixe vazio se não houver." />
+      </div>
 
       {fin ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field id={`${id}-banco`} label="Banco do financiamento">
-            <select id={`${id}-banco`} className={INPUT} value={value.banco} aria-invalid={erros.banco ? true : undefined} onChange={(e) => set({ banco: e.target.value })}>
-              <option value="">Escolha o banco</option>
-              {BANCOS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-            {erros.banco ? <p role="alert" className="text-xs text-destructive">{erros.banco}</p> : null}
-          </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Escolha id={`${id}-banco`} label="Banco" value={value.banco} onChange={(v) => set({ banco: v })} opcoes={catalogo.bancos} erro={erros.banco} />
           {value.banco === "outro" ? (
-            <Field id={`${id}-banco-texto`} label="Qual banco">
-              <input id={`${id}-banco-texto`} className={INPUT} value={value.bancoTexto} onChange={(e) => set({ bancoTexto: e.target.value })} />
-              {erros.bancoTexto ? <p role="alert" className="text-xs text-destructive">{erros.bancoTexto}</p> : null}
+            <Field id={`${id}-banco-texto`} label="Qual banco" erro={erros.bancoTexto}>
+              <input {...campoProps(`${id}-banco-texto`, erros.bancoTexto)} className={INPUT} value={value.bancoTexto} onChange={(e) => set({ bancoTexto: e.target.value })} />
             </Field>
           ) : null}
-          <Field id={`${id}-origem`} label="Origem do financiamento">
-            <select id={`${id}-origem`} className={INPUT} value={value.origem} aria-invalid={erros.origem ? true : undefined} onChange={(e) => set({ origem: e.target.value })}>
-              <option value="">Escolha</option>
-              <option value="ja_aprovado_fora">Já aprovado fora da ONE</option>
-              <option value="vai_fazer_com_a_one">Vai fazer com a ONE</option>
-            </select>
-            {erros.origem ? <p role="alert" className="text-xs text-destructive">{erros.origem}</p> : null}
-          </Field>
+          <Escolha id={`${id}-origem`} label="Como o financiamento será feito" value={value.origem} onChange={(v) => set({ origem: v })} opcoes={catalogo.origens_financiamento ?? ORIGENS_PADRAO} erro={erros.origem} />
         </div>
       ) : null}
 
-      <p role="status" className={cx("rounded-md border p-3 text-sm", ok ? "border-green-600/40 bg-green-600/10 text-green-800 dark:text-green-300" : "border-amber-500/40 bg-amber-500/10")}>
-        {value.valor == null
-          ? "Informe o valor proposto para conferir a soma."
-          : ok
-            ? `A soma confere: ${brl(soma)}.`
-            : dif > 0
-              ? `Faltam ${brl(dif)} para fechar o valor proposto (soma atual ${brl(soma)}).`
-              : `Passou ${brl(-dif)} do valor proposto (soma atual ${brl(soma)}).`}
-        {!ok && value.valor != null && value.saldo != null && dif !== 0 ? (
-          <Btn type="button" variant="ghost" size="sm" className="ml-2 min-h-11" onClick={() => set({ saldo: Math.max(0, (value.saldo ?? 0) + dif) })}>Ajustar o saldo</Btn>
-        ) : null}
-      </p>
-      {erros.soma ? <p role="alert" className="text-sm text-destructive">{erros.soma}</p> : null}
+      <details className="rounded-lg border-2 border-foreground/30 p-4" open={value.entradas.length > 0}>
+        <summary className="min-h-12 cursor-pointer text-lg font-semibold py-2.5">Parcelas antes do saldo (se houver)</summary>
+        <div className="mt-3 space-y-4">
+          {value.entradas.map((en, i) => (
+            <div key={i} className="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2">
+              <div className={SEED_GRANDE}>
+                <MoneyInput id={`${id}-ent-${i}`} label={`Parcela ${i + 1}`} value={en.valor} error={erros.entradas?.[i]} onChange={(v) => setEntrada(i, { valor: v })} />
+              </div>
+              <Escolha id={`${id}-ent-${i}-marco`} label={`Quando a parcela ${i + 1} é paga`} value={en.marco} onChange={(v) => setEntrada(i, { marco: v })} opcoes={marcos} />
+              {en.marco === "data" ? (
+                <div className={SEED_GRANDE}><DateField id={`${id}-ent-${i}-data`} label={`Data da parcela ${i + 1}`} value={en.data} onChange={(v) => setEntrada(i, { data: v })} /></div>
+              ) : null}
+              <Btn type="button" variant="outline" className="justify-self-start" onClick={() => set({ entradas: value.entradas.filter((_, j) => j !== i) })}>
+                <Trash2 className="mr-2 h-5 w-5" aria-hidden="true" />Tirar a parcela {i + 1}
+              </Btn>
+            </div>
+          ))}
+          <Btn type="button" variant="outline" onClick={() => set({ entradas: [...value.entradas, { valor: null, marco: marcos[0]?.valor ?? "", data: "" }] })}>
+            <Plus className="mr-2 h-5 w-5" aria-hidden="true" />Adicionar parcela
+          </Btn>
+        </div>
+      </details>
+
+      <div role="status" data-testid="saldo" className={cx("rounded-lg border-2 p-4 text-lg", saldo < 0 ? "border-destructive bg-destructive/10" : "border-foreground/30 bg-muted/40")}>
+        <span className="font-semibold">{fin ? "Saldo que o banco financia" : "Saldo a pagar na escritura"}: </span>
+        {value.valor == null ? "—" : <strong>{brl(Math.max(0, saldo))}</strong>}
+        <Meta className="mt-1">Calculado: total menos sinal, parcelas e FGTS.</Meta>
+      </div>
+      {erros.saldo ? <p role="alert" className="text-lg font-medium">{erros.saldo}</p> : null}
     </div>
   );
 }

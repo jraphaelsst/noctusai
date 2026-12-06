@@ -9,7 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, createMemoryRouter, RouterProvider, useLocation } from "react-router-dom";
 import { Home } from "lucide-react";
 
-import { Breadcrumbs, BreadcrumbRegistryContext, type BreadcrumbRegistry } from "./Breadcrumbs";
+import { Breadcrumbs, BreadcrumbRegistryContext, useBreadcrumbTrail, type BreadcrumbRegistry } from "./Breadcrumbs";
 import { buildBreadcrumbTrail } from "./breadcrumb-trail";
 import type { NavGroup } from "./Sidebar";
 
@@ -219,6 +219,31 @@ describe("Breadcrumbs", () => {
 
       await user.click(within(nav).getByRole("button", { name: "…" }));
       expect(screen.getByRole("menu", { name: "…" })).toHaveTextContent("Administração");
+    });
+  });
+
+  describe("page-declared trail (useBreadcrumbTrail)", () => {
+    function Page({ nome }: { nome: string }) {
+      useBreadcrumbTrail([{ label: "Processos", href: "/processos" }, { label: nome }]);
+      return null;
+    }
+    it("replaces the derived trail with clickable ancestors and the current page, and restores the derived one on unmount", () => {
+      const registry: BreadcrumbRegistry = { navGroups: NAV };
+      const ui = (page: boolean) => (
+        <MemoryRouter initialEntries={["/admin/products"]}>
+          <BreadcrumbRegistryContext.Provider value={registry}>
+            {page ? <Page nome="Casa 5" /> : null}
+            <Breadcrumbs />
+          </BreadcrumbRegistryContext.Provider>
+        </MemoryRouter>
+      );
+      const { rerender } = render(ui(true));
+      const nav = screen.getByRole("navigation", { name: "Você está em" });
+      expect(within(nav).getByRole("link", { name: "Processos" })).toHaveAttribute("href", "/processos");
+      expect(within(nav).getByText("Casa 5")).toHaveAttribute("aria-current", "page");
+      expect(within(nav).queryByText("Administração")).toBeNull();
+      rerender(ui(false));
+      expect(within(screen.getByRole("navigation", { name: "Você está em" })).getByText("Produtos")).toHaveAttribute("aria-current", "page");
     });
   });
 });

@@ -39,8 +39,9 @@ The browser only calls this product: `/api/processos/*` (tier `org`, user JWT, s
 `/api/assistant/processos/*` with hop 1 = the platform `noc_` token (`ASSISTANT_SW_PROCESSOS_TOKEN`, scope `processos:*`) and hop 2 = a
 <=30 s Ed25519 assertion bound to the request (`ASSISTANT_SW_ASSERTION_PRIVATE_KEY` + `ASSISTANT_SW_ASSERTION_KID`; base URL
 `ASSISTANT_SW_BASE_URL`). The user's JWT is forwarded only for AAL2 steps; SW's `aal2_obrigatorio` is renamed `mfa_required` so the
-seed api client runs the MFA dialog. Any of the four empty => a declared 503. UI: `/processos` (list), `/processos/:id` (ficha; a
-corretor gets only the Status), `/processos/novo`, `/processos/acessos`, `/processos/avisos`. Triagem is a separate closed module, not here.
+seed api client runs the MFA dialog. Any of the four empty => a declared 503. UI (rev6, three screens): `/processos` (list), `/processos/:id` (one page, no tabs; a
+corretor reads the same page from `/status`), `/processos/novo`; `/processos/acessos` and `/processos/avisos` redirect to the list. Buttons come only from
+`passos_possiveis`, the role only from `GET /eu`. Triagem is a separate closed module, not here.
 Skipped in the MVP (marked `NOC-REMEDIATE`): zip export, AI panel, checklist field.
 
 ## Conversas (the owner's inbox, migration 022)

@@ -72,7 +72,7 @@ backend/app/
   services/intake.py      IntakeChatStore (the seam the seed ingest writes into) + chat_ref HMAC
   services/pairing.py     paired_at stamp/clear from WAHA session.status
 backend/migrations/       001-011 seed spine · 014/016 nav rows · 015 intake (connections, intake, events, writers) · 017 classifier (jobs, ai_outputs, enqueue trigger, record/sample RPCs) · 019 Google connection (oauth_credentials, oauth_states)
-frontend/src/pages/processos + src/processos/   Processos de venda UI (api.ts Real+Fake factory, hooks.ts key factory + cache writes)
+frontend/src/pages/processos + src/processos/   Processos de venda UI, rev6: three screens (list, one case, Nova proposta); api.ts is the BFF adapter (tests swap it via setProcessosApi, no fake), hooks.ts key factory + cache writes, components/Passos.tsx renders buttons from the server's passos_possiveis
 frontend/src/pages/       Conexao (seed WhatsAppConnectionsPage organ), Dashboard, Equipe, Configuracoes (+ the Google tab)
 ```
 

@@ -1,0 +1,168 @@
+{
+  "processo_id": "11111111-1111-4111-8111-111111111111",
+  "versao": 4,
+  "eventos": [
+    {
+      "seq": 5,
+      "nome": "proposta_aceita",
+      "em": "2026-12-06T10:00:00Z"
+    }
+  ],
+  "visao": "ficha",
+  "ficha": {
+    "processo_id": "11111111-1111-4111-8111-111111111111",
+    "versao": 4,
+    "versao_minuta": null,
+    "fase": "em_andamento",
+    "modalidade": "financiado",
+    "cancelamento": null,
+    "imovel": {
+      "codigo": "CA0005",
+      "titulo": "Casa 5 — Granja Viana",
+      "valor_tabela_centavos": 85000000
+    },
+    "comprador": {
+      "nome": "Ana Souza"
+    },
+    "vendedor": null,
+    "corretor": {
+      "user_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "nome": "Marina"
+    },
+    "valor_proposto_centavos": 80000000,
+    "etapa_principal": {
+      "trilha": "sinal",
+      "rotulo": "Sinal"
+    },
+    "regua": [
+      {
+        "trilha": "sinal",
+        "rotulo": "Sinal",
+        "estado": "em_andamento",
+        "subetapa": {
+          "codigo": "aguardando_pagamento",
+          "rotulo": "Aguardando o pagamento do sinal"
+        }
+      },
+      {
+        "trilha": "documentos",
+        "rotulo": "Documentos",
+        "estado": "nao_iniciada"
+      }
+    ],
+    "trilhas": {
+      "sinal": {
+        "estado": "em_andamento",
+        "subetapa": {
+          "codigo": "aguardando_pagamento",
+          "rotulo": "Aguardando o pagamento do sinal"
+        },
+        "campos": {
+          "valor_centavos": 2000000
+        },
+        "proxima_acao": null,
+        "prazo_situacao": "no_prazo",
+        "bloqueios": [],
+        "acoes_permitidas": []
+      }
+    },
+    "proposta": {
+      "rodada_atual": 1,
+      "ultima": {
+        "rodada_n": 1,
+        "lado": "comprador",
+        "composicao": {
+          "valor_proposto_centavos": 80000000,
+          "sinal": {
+            "valor_centavos": 2000000,
+            "vencimento": "ate_24h"
+          },
+          "entradas": [],
+          "fgts_centavos": 0,
+          "saldo": {
+            "valor_centavos": 78000000,
+            "via": "financiamento_bancario"
+          },
+          "banco": "itau",
+          "origem_financiamento": "ja_aprovado_fora"
+        },
+        "criado_em": "2026-12-04T10:00:00Z",
+        "criado_por": {
+          "nome": "Marina"
+        },
+        "resposta": null,
+        "respondida_em": null
+      },
+      "rodadas": [
+        {
+          "rodada_n": 1,
+          "lado": "comprador",
+          "composicao": {
+            "valor_proposto_centavos": 80000000,
+            "sinal": {
+              "valor_centavos": 2000000,
+              "vencimento": "ate_24h"
+            },
+            "entradas": [],
+            "fgts_centavos": 0,
+            "saldo": {
+              "valor_centavos": 78000000,
+              "via": "financiamento_bancario"
+            },
+            "banco": "itau",
+            "origem_financiamento": "ja_aprovado_fora"
+          },
+          "criado_em": "2026-12-04T10:00:00Z",
+          "criado_por": {
+            "nome": "Marina"
+          },
+          "resposta": null,
+          "respondida_em": null
+        }
+      ]
+    },
+    "concorrentes": [],
+    "participantes_total": 2,
+    "nao_vistos": 0,
+    "pode": {
+      "aprovar_minuta": false,
+      "exportar_pasta": false,
+      "conceder_acesso": true,
+      "encerrar": false
+    },
+    "agora": {
+      "frase": "Esperar o comprador pagar o sinal de R$ 20.000,00",
+      "com_quem": {
+        "user_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "nome": "Marina"
+      },
+      "prazo": "2026-12-20"
+    },
+    "passos_possiveis": [
+      {
+        "comando": "sinal_pago",
+        "trilha": "sinal",
+        "rotulo": "Sinal foi pago",
+        "tipo": "principal",
+        "bloqueado": null,
+        "aal2": false,
+        "pede": [
+          {
+            "chave": "valor_pago_centavos",
+            "rotulo": "Valor pago",
+            "tipo": "valor",
+            "onde": "data",
+            "obrigatorio": true
+          },
+          {
+            "chave": "data_pagamento",
+            "rotulo": "Dia do pagamento",
+            "tipo": "data",
+            "onde": "data",
+            "obrigatorio": false
+          }
+        ]
+      }
+    ]
+  }
+}

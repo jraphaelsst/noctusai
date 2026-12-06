@@ -8,22 +8,19 @@
  *
  * The screens never call the API directly; they go through `getProcessosApi()` here (Fake in tests / demos).
  */
-import { useRef } from "react";
-import { toast } from "sonner";
-import { useQuery, useQueryClient, type QueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { useQuery, useQueryClient, type QueryClient, type UseQueryOptions, type UseQueryResult } from "@tanstack/react-query";
 import { listOps, useCacheWriteMutation, optimisticId } from "@noctusai/lib/cache-writes";
-import { useEffectiveSSOContext } from "@noctusai/lib/design-system";
-import { isOrgAdmin } from "@noctusai/lib";
 
-import { toastErro } from "./errors";
+import { falhaDoUsuario, type Falha } from "./errors";
 import { getProcessosApi, newKey, type UploadBody, type VistoResposta } from "./api";
 import type {
-  Aliquota, ApontamentosResposta, ComandoResposta, Comentario, Documento, Financeiro, ListaParams, Lista, Papel, ProcessoFicha, ProcessoItem,
-  ProcessoStatus, TipoAviso,
+  Aliquota, ComandoResposta, Comentario, Documento, Financeiro, ListaParams, Lista, Papel, ProcessoFicha, ProcessoItem, ProcessoStatus,
 } from "./types";
 
 export const processoKeys = {
   all: ["processos"] as const,
+  eu: () => [...processoKeys.all, "eu"] as const,
   catalogo: () => [...processoKeys.all, "catalogo"] as const,
   imoveis: (q: string) => [...processoKeys.all, "imoveis", q] as const,
   equipe: () => [...processoKeys.all, "equipe"] as const,
@@ -38,13 +35,8 @@ export const processoKeys = {
   documentos: (id: string) => [...processoKeys.detail(id), "documentos"] as const,
   participantes: (id: string) => [...processoKeys.detail(id), "participantes"] as const,
   minuta: (id: string) => [...processoKeys.detail(id), "minuta"] as const,
-  versoes: (id: string) => [...processoKeys.detail(id), "minuta", "versoes"] as const,
-  comparar: (id: string, de: number, para: number) => [...processoKeys.detail(id), "minuta", "comparar", de, para] as const,
-  apontamentos: (id: string) => [...processoKeys.detail(id), "minuta", "apontamentos"] as const,
   financeiro: (id: string) => [...processoKeys.detail(id), "financeiro"] as const,
   aliquota: () => [...processoKeys.all, "aliquota"] as const,
-  avisos: () => [...processoKeys.all, "avisos"] as const,
-  resumo: () => [...processoKeys.all, "resumo-diario"] as const,
 };
 
 export type WithSignals<T> = UseQueryResult<T, Error> & { showSkeleton: boolean; isRefreshing: boolean };
@@ -52,81 +44,45 @@ export function withSignals<T>(q: UseQueryResult<T, Error>): WithSignals<T> {
   return Object.assign(q, { showSkeleton: q.isPending && !q.data, isRefreshing: q.isFetching && !!q.data });
 }
 
-const NO_FOCUS = { refetchOnWindowFocus: false } as const;
+/**
+ * Every read of this module: no global "Erro ao carregar dados" toast (the screen shows the failure itself, inline), and no
+ * retry of a 4xx (the seed's default policy retries only transient failures).
+ */
+const QUIET = { meta: { suppressErrorToast: true }, refetchOnWindowFocus: false } as const;
+function useRead<T>(queryKey: readonly unknown[], queryFn: () => Promise<T>, o: { enabled?: boolean; staleTime?: number; keepPrevious?: boolean } = {}): WithSignals<T> {
+  const options: UseQueryOptions<T, Error> = {
+    queryKey, queryFn, enabled: o.enabled, staleTime: o.staleTime, ...QUIET,
+    ...(o.keepPrevious ? { placeholderData: ((prev: T | undefined) => prev) as UseQueryOptions<T, Error>["placeholderData"] } : {}),
+  };
+  return withSignals<T>(useQuery<T, Error>(options));
+}
 
-/** The viewer's role, for UX only (the server decides what is served and allowed). */
-export function usePapel(): Papel {
-  const ctx = useEffectiveSSOContext();
-  if (ctx.org.role === "owner") return "dono";
-  return isOrgAdmin(ctx) ? "admin" : "corretor";
+/** Who the viewer is IN THIS MODULE (role from `GET /eu` only). While pending the role is unknown: callers show a skeleton. */
+export function useEu() {
+  return useRead(processoKeys.eu(), () => getProcessosApi().eu(), { staleTime: 5 * 60_000 });
+}
+export function usePapel(): Papel | undefined {
+  return useEu().data?.papel;
 }
 
 // ---- reads -----------------------------------------------------------------------------------------------------
-export function useCatalogo() {
-  return withSignals(useQuery({ queryKey: processoKeys.catalogo(), queryFn: () => getProcessosApi().catalogo(), staleTime: 10 * 60_000 }));
-}
+export const useCatalogo = () => useRead(processoKeys.catalogo(), () => getProcessosApi().catalogo(), { staleTime: 10 * 60_000 });
 export function useImoveis(q: string) {
   const termo = q.trim();
-  return withSignals(useQuery({ queryKey: processoKeys.imoveis(termo), queryFn: () => getProcessosApi().imoveis(termo), enabled: termo.length >= 2, staleTime: 60_000 }));
+  return useRead(processoKeys.imoveis(termo), () => getProcessosApi().imoveis(termo), { enabled: termo.length >= 2, staleTime: 60_000 });
 }
-export function useEquipe(enabled = true) {
-  return withSignals(useQuery({ queryKey: processoKeys.equipe(), queryFn: () => getProcessosApi().equipe(), enabled, staleTime: 5 * 60_000 }));
-}
-export function useLista(params: ListaParams) {
-  return withSignals(useQuery<Lista, Error>({
-    queryKey: processoKeys.list(params),
-    queryFn: () => getProcessosApi().lista(params),
-    placeholderData: (prev) => prev,
-    staleTime: 15_000,
-  }));
-}
-export function useFicha(id: string, enabled = true) {
-  return withSignals(useQuery<ProcessoFicha, Error>({ queryKey: processoKeys.ficha(id), queryFn: () => getProcessosApi().ficha(id), enabled, ...NO_FOCUS }));
-}
-export function useStatus(id: string, enabled = true) {
-  return withSignals(useQuery<ProcessoStatus, Error>({ queryKey: processoKeys.status(id), queryFn: () => getProcessosApi().status(id), enabled, ...NO_FOCUS }));
-}
-export function useHistorico(id: string, enabled = true) {
-  return withSignals(useQuery({ queryKey: processoKeys.historico(id), queryFn: () => getProcessosApi().historico(id), enabled }));
-}
-export function useComentarios(id: string, enabled = true) {
-  return withSignals(useQuery<Comentario[], Error>({ queryKey: processoKeys.comentarios(id), queryFn: () => getProcessosApi().comentarios(id), enabled }));
-}
-export function useDocumentos(id: string, enabled = true) {
-  return withSignals(useQuery<Documento[], Error>({ queryKey: processoKeys.documentos(id), queryFn: () => getProcessosApi().documentos(id), enabled }));
-}
-export function useParticipantes(id: string | null) {
-  return withSignals(useQuery({ queryKey: processoKeys.participantes(id ?? "-"), queryFn: () => getProcessosApi().participantes(id!), enabled: !!id }));
-}
-export function useMinuta(id: string, enabled = true) {
-  return withSignals(useQuery({ queryKey: processoKeys.minuta(id), queryFn: () => getProcessosApi().minuta(id), enabled, retry: false }));
-}
-export function useMinutaVersoes(id: string, enabled = true) {
-  return withSignals(useQuery({ queryKey: processoKeys.versoes(id), queryFn: () => getProcessosApi().minutaVersoes(id), enabled }));
-}
-export function useMinutaComparacao(id: string, de: number | null, para: number | null) {
-  return withSignals(useQuery({
-    queryKey: processoKeys.comparar(id, de ?? 0, para ?? 0),
-    queryFn: () => getProcessosApi().minutaComparar(id, de!, para!),
-    enabled: de != null && para != null && de !== para,
-    staleTime: Infinity, // versions are immutable
-  }));
-}
-export function useApontamentos(id: string, enabled = true) {
-  return withSignals(useQuery<ApontamentosResposta, Error>({ queryKey: processoKeys.apontamentos(id), queryFn: () => getProcessosApi().apontamentos(id), enabled }));
-}
-export function useFinanceiro(id: string, enabled: boolean) {
-  return withSignals(useQuery({ queryKey: processoKeys.financeiro(id), queryFn: () => getProcessosApi().financeiro(id), enabled, retry: false }));
-}
-export function useAliquota(enabled: boolean) {
-  return withSignals(useQuery({ queryKey: processoKeys.aliquota(), queryFn: () => getProcessosApi().aliquota(), enabled, retry: false, staleTime: 5 * 60_000 }));
-}
-export function useAvisos() {
-  return withSignals(useQuery({ queryKey: processoKeys.avisos(), queryFn: () => getProcessosApi().avisos() }));
-}
-export function useResumoDiario(enabled: boolean) {
-  return withSignals(useQuery({ queryKey: processoKeys.resumo(), queryFn: () => getProcessosApi().resumoDiario(), enabled, retry: false }));
-}
+export const useEquipe = (enabled = true) => useRead(processoKeys.equipe(), () => getProcessosApi().equipe(), { enabled, staleTime: 5 * 60_000 });
+export const useLista = (params: ListaParams) =>
+  useRead<Lista>(processoKeys.list(params), () => getProcessosApi().lista(params), { staleTime: 15_000, keepPrevious: true });
+export const useFicha = (id: string, enabled = true) => useRead<ProcessoFicha>(processoKeys.ficha(id), () => getProcessosApi().ficha(id), { enabled });
+export const useStatus = (id: string, enabled = true) => useRead<ProcessoStatus>(processoKeys.status(id), () => getProcessosApi().status(id), { enabled });
+export const useHistorico = (id: string, enabled = true) => useRead(processoKeys.historico(id), () => getProcessosApi().historico(id), { enabled });
+export const useComentarios = (id: string, enabled = true) => useRead<Comentario[]>(processoKeys.comentarios(id), () => getProcessosApi().comentarios(id), { enabled });
+export const useDocumentos = (id: string, enabled = true) => useRead<Documento[]>(processoKeys.documentos(id), () => getProcessosApi().documentos(id), { enabled });
+export const useParticipantes = (id: string, enabled = true) => useRead(processoKeys.participantes(id), () => getProcessosApi().participantes(id), { enabled });
+export const useMinuta = (id: string, enabled = true) => useRead(processoKeys.minuta(id), () => getProcessosApi().minuta(id), { enabled });
+export const useFinanceiro = (id: string, enabled: boolean) => useRead(processoKeys.financeiro(id), () => getProcessosApi().financeiro(id), { enabled });
+export const useAliquota = (enabled: boolean) => useRead(processoKeys.aliquota(), () => getProcessosApi().aliquota(), { enabled, staleTime: 5 * 60_000 });
 
 // ---- cache writes ----------------------------------------------------------------------------------------------
 /** The stream version the next command must carry (`expected_version`): whatever the screen last learned. */
@@ -137,9 +93,9 @@ export function versaoAtual(qc: QueryClient, id: string): number | undefined {
 /** The list-row fields a command response can refresh (derived server-side; the settle refetch converges the rest). */
 function patchRow(row: ProcessoItem, r: ComandoResposta): ProcessoItem {
   if (row.visao === "completa" && r.ficha) {
-    return { ...row, versao: r.ficha.versao, fase: r.ficha.fase, modalidade: r.ficha.modalidade, etapa_principal: r.ficha.etapa_principal, regua: r.ficha.regua, nao_vistos: r.ficha.nao_vistos };
+    return { ...row, versao: r.ficha.versao, fase: r.ficha.fase, modalidade: r.ficha.modalidade, etapa_principal: r.ficha.etapa_principal, agora: r.ficha.agora, nao_vistos: r.ficha.nao_vistos };
   }
-  if (row.visao === "status" && r.status) return { ...row, etapa_didatica: { rotulo: r.status.etapa_didatica.rotulo }, nao_vistos: r.status.nao_vistos };
+  if (row.visao === "status" && r.status) return { ...row, etapa_didatica: { rotulo: r.status.etapa_didatica.rotulo }, agora: r.status.agora ?? row.agora, nao_vistos: r.status.nao_vistos };
   return row;
 }
 
@@ -155,7 +111,7 @@ function respostaTargets(id: string) {
   ];
 }
 /** Derived views a command can change (history, counters): refreshed in the background, never awaited. */
-const derivados = (id: string) => [processoKeys.historico(id), processoKeys.comentarios(id), processoKeys.documentos(id), processoKeys.participantes(id), processoKeys.minuta(id), processoKeys.versoes(id), processoKeys.apontamentos(id)];
+const derivados = (id: string) => [processoKeys.historico(id), processoKeys.comentarios(id), processoKeys.documentos(id), processoKeys.participantes(id), processoKeys.minuta(id)];
 
 export interface ComandoVars {
   evento: string;
@@ -178,19 +134,13 @@ export function useComando(id: string) {
   });
 }
 
-export interface MinutaComandoVars {
-  evento: string;
-  payload?: Record<string, unknown>;
-  key?: string;
-}
-export function useMinutaComando(id: string) {
+/** A new contract version from an uploaded file: the answer refreshes the case, the version list is re-read in the background. */
+export function useNovaVersaoContrato(id: string) {
   const qc = useQueryClient();
-  return useCacheWriteMutation<ComandoResposta, MinutaComandoVars>({
-    mutationFn: ({ evento, payload = {}, key }) => {
-      const versaoMinuta = qc.getQueryData<{ versao_minuta: number }>(processoKeys.minuta(id))?.versao_minuta;
-      return getProcessosApi().minutaComando(id, evento, { expected_version: versaoMinuta, ...payload }, key ?? newKey());
-    },
-    targets: [...respostaTargets(id), { queryKey: processoKeys.minuta(id), commit: (old: unknown, r: ComandoResposta) => r.minuta ?? old }],
+  return useCacheWriteMutation<ComandoResposta, { documentoId: string; key?: string }>({
+    mutationFn: ({ documentoId, key }) =>
+      getProcessosApi().novaVersaoContrato(id, { documento_id: documentoId, expected_version: versaoAtual(qc, id) }, key ?? newKey()),
+    targets: respostaTargets(id),
     invalidate: derivados(id),
   });
 }
@@ -279,23 +229,6 @@ export function usePutFinanceiro(id: string) {
   });
 }
 
-export function usePutAvisos() {
-  return useCacheWriteMutation<TipoAviso[], string[]>({
-    mutationFn: (silenciados) => getProcessosApi().putAvisos(silenciados),
-    targets: [{
-      queryKey: processoKeys.avisos(),
-      optimistic: (old: TipoAviso[] | undefined, silenciados: string[]) => old?.map((t) => ({ ...t, silenciado: silenciados.includes(t.chave) })),
-      commit: (_old, r) => r,
-    }],
-  });
-}
-export function usePutResumoDiario() {
-  return useCacheWriteMutation({
-    mutationFn: (b: { horario: string; ativo: boolean }) => getProcessosApi().putResumoDiario(b),
-    targets: [{ queryKey: processoKeys.resumo(), commit: (_old: unknown, r: unknown) => r }],
-  });
-}
-
 /** One Idempotency-Key per distinct (action + payload): a retry of the SAME action replays it, a changed payload gets a new key. */
 export function useKeyFor(): (payload: unknown) => string {
   const keys = useRef(new Map<string, string>());
@@ -311,33 +244,35 @@ export function useKeyFor(): (payload: unknown) => string {
 }
 
 export interface RunOpts {
-  /** Toast shown on success (user-triggered result => toast.success). */
-  sucesso?: string;
   onSuccess?: (r: ComandoResposta) => void;
   onError?: (e: unknown) => void;
   semVersao?: boolean;
 }
 
 /**
- * The one way a screen sends a command: stable idempotency key per (event + payload + version), a typed error toast on
- * failure (stale version => "Atualizar" action that refetches), and the cache writes of `useComando`.
+ * The one way a screen sends a command: stable idempotency key per (event + payload + version), the cache writes of
+ * `useComando`, and a failure that is KEPT in `falha` (the screen draws it next to the button until the user fixes it).
  */
 export function useRodar(id: string) {
   const qc = useQueryClient();
   const comando = useComando(id);
   const keyFor = useKeyFor();
-  const refresh = () => { void qc.invalidateQueries({ queryKey: processoKeys.detail(id) }); };
+  const [falha, setFalha] = useState<Falha | null>(null);
   return {
     isPending: comando.isPending,
+    falha,
+    limpar: () => setFalha(null),
+    atualizar: () => {
+      setFalha(null);
+      void qc.invalidateQueries({ queryKey: processoKeys.detail(id) });
+    },
     run(evento: string, payload: Record<string, unknown> = {}, opts: RunOpts = {}) {
       const versao = opts.semVersao ? null : versaoAtual(qc, id);
+      setFalha(null);
       comando.mutate({ evento, payload, semVersao: opts.semVersao, key: keyFor({ evento, payload, versao }) }, {
-        onSuccess: (r) => {
-          if (opts.sucesso) toast.success(opts.sucesso);
-          opts.onSuccess?.(r);
-        },
+        onSuccess: (r) => opts.onSuccess?.(r),
         onError: (e) => {
-          toastErro(e, refresh);
+          setFalha(falhaDoUsuario(e));
           opts.onError?.(e);
         },
       });

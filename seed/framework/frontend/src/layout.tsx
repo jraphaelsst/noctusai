@@ -46,7 +46,7 @@ import {
   useMeAccess,
   endOrgSelectionBestEffort,
 } from "@noctusai/lib/design-system";
-import type { LogoutScope, NavGroup, NavItem } from "@noctusai/lib/design-system";
+import type { LogoutScope, NavGroup, NavItem, SidebarRailMode } from "@noctusai/lib/design-system";
 import {
   resolveEffectiveSSOContext, isTrial, subscriptionDaysRemaining, licenseDaysRemaining,
   usePageStatus, filterNavByPageStatus, useFronts, filterNavByFronts, stripNavRoutes, env, ORG_ROLE_LABELS, endSessionLocally, leaveProduct, dropProductCookieSession,
@@ -208,6 +208,8 @@ export interface ProductLayoutConfig {
   useAuthStore: () => { user: any };
   NotificationBell: React.ComponentType;
   standaloneItems?: NavItemWithRoute[];
+  /** Sidebar mode: default `"hover-expand"` (icon rail); `"expanded"` keeps the labels always visible. */
+  railMode?: SidebarRailMode;
   standaloneItemsFallback?: NavItem[];
   roleLabels?: Record<string, string>;
   defaultRoleLabel?: string;
@@ -500,6 +502,7 @@ export function createProductLayout(config: ProductLayoutConfig) {
       <>
       <OrgSelectionGate onSignOut={handleLogout} />
       <AppShell
+        railMode={config.railMode}
         // Route-mapping header: the Header's Breadcrumbs derive from the SAME
         // (status-filtered) nav the Sidebar renders — no second list.
         navGroups={navGroups}

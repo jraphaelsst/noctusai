@@ -1,0 +1,48 @@
+{
+  "processo_id": "11111111-1111-4111-8111-111111111111",
+  "versao": 3,
+  "imovel": {
+    "codigo": "CA0005",
+    "titulo": "Casa 5 — Granja Viana"
+  },
+  "etapa_didatica": {
+    "rotulo": "Proposta",
+    "explicacao": "A proposta está sendo avaliada."
+  },
+  "passos": [
+    {
+      "trilha": "proposta",
+      "rotulo_leigo": "Proposta",
+      "estado": "em_andamento",
+      "subetapa_didatica": null,
+      "explicacao": "Estamos avaliando."
+    }
+  ],
+  "proximos_passos": [],
+  "o_que_falta": [],
+  "previsao": {
+    "texto": "",
+    "data": null
+  },
+  "linha_do_tempo": [
+    {
+      "seq": 1,
+      "quando": "2026-12-04T10:00:00Z",
+      "quem": {
+        "nome": "Marina",
+        "papel": "corretor"
+      },
+      "texto_publico": "Proposta registrada."
+    }
+  ],
+  "nao_vistos": 0,
+  "agora": {
+    "frase": "Aguardando a avaliação da ONE",
+    "com_quem": {
+      "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "nome": "Gilson"
+    },
+    "prazo": null
+  },
+  "passos_possiveis": []
+}

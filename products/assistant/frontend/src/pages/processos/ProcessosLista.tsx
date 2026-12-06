@@ -1,24 +1,24 @@
 /**
- * `/processos` -- the list. Staff: filters (Aguardando minha decisão / Comigo / Atrasados / Não vistos / Todos) with counters,
- * search, etapa, unread dot + count, the 6-front progress, and (Dono only) the Financeiro line. Corretor: "Meus processos"
- * and "Não vistos" with a restricted row (no comprador, values or internal next action). Counters come from the server
- * (`meta.contadores`, independent of the active filter) so the badges do not move when a filter is applied.
+ * `/processos` -- the home of the module. A title, ONE big "Nova proposta", ONE search box, three filters, and a card per case:
+ * the property, "Agora: <what we are waiting for>", "Com: <who>", the deadline in words (red + the word "atrasado" only if late).
+ * Opening a case is one click; the card itself is the link. Everything shown comes from the server (`agora`, `com_quem`, `prazo`).
  */
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { ChevronRight, Plus, Search } from "lucide-react";
+import { useBreadcrumbTrail } from "@noctusai/lib/design-system";
 
-import { brl, fData, plural } from "@/processos/format";
-import { useEquipe, useLista, usePapel } from "@/processos/hooks";
-import type { ListaParams } from "@/processos/types";
-import type { FiltroLista, ProcessoItem, ProcessoItemCompleto } from "@/processos/types";
-import { Regua } from "@/processos/components/Regua";
-import { Btn, Chip, Estados, INPUT, Meta, Pill, Vazio, cx } from "@/processos/components/ui";
+import { fData, plural } from "@/processos/format";
+import { useLista } from "@/processos/hooks";
+import type { FiltroLista, ProcessoItem } from "@/processos/types";
+import { Chip, Estados, INPUT, PAGE, Pill, Vazio, cx, useAoAbrir } from "@/processos/components/ui";
 
-const ETAPAS: [string, string][] = [
-  ["", "Todas as etapas"], ["proposta", "Proposta"], ["sinal", "Sinal"], ["docs", "Documentos"], ["ccv", "Contrato"],
-  ["fin", "Financiamento"], ["esc", "Escritura"], ["registro", "Registro"], ["encerramento", "Encerramento"], ["encerrado", "Encerrados e cancelados"],
+const FILTROS: { chave: FiltroLista; rotulo: string }[] = [
+  { chave: "comigo", rotulo: "Para eu fazer" },
+  { chave: "todos", rotulo: "Todos" },
+  { chave: "encerrados", rotulo: "Encerrados" },
 ];
+const PASSO = 30;
 
 function useDebounced<T>(value: T, ms = 300): T {
   const [v, setV] = useState(value);
@@ -29,164 +29,111 @@ function useDebounced<T>(value: T, ms = 300): T {
   return v;
 }
 
-function Linha({ item, corretor }: { item: ProcessoItem; corretor: boolean }) {
-  const navigate = useNavigate();
+/** The deadline in words. */
+function prazoEmPalavras(prazo: string | null | undefined, situacao?: string): string {
+  if (!prazo) return "sem prazo marcado";
+  if (situacao === "atrasado") return `o prazo era ${fData(prazo)}`;
+  if (situacao === "vence_hoje") return "vence hoje";
+  return `até ${fData(prazo)}`;
+}
+
+function Cartao({ item }: { item: ProcessoItem }) {
+  const completa = item.visao === "completa" ? item : null;
+  const agora = item.agora ?? null;
+  const frase = agora?.frase ?? (completa ? completa.etapa_principal.rotulo : item.visao === "status" ? item.etapa_didatica.rotulo : "");
+  const atrasado = completa?.prazo_situacao === "atrasado";
   const n = item.nao_vistos;
-  const completa = item.visao === "completa" ? (item as ProcessoItemCompleto) : null;
-  const regua = completa ? completa.regua : null;
-  const etapa = completa ? completa.etapa_principal.rotulo : item.visao === "status" ? item.etapa_didatica.rotulo : "";
   return (
     <li>
-      <button
-        type="button"
-        onClick={() => navigate(`/processos/${item.processo_id}`)}
+      <Link
+        to={`/processos/${item.processo_id}`}
         className={cx(
-          "flex w-full min-h-11 items-start gap-3 rounded-lg border bg-card p-4 text-left hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
-          n ? "border-primary/50" : "border-border",
+          "flex min-h-16 items-start gap-3 rounded-xl border-2 bg-card p-5 hover:bg-accent focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-ring",
+          atrasado ? "border-destructive" : "border-foreground/30",
         )}
       >
         <span className="min-w-0 flex-1 space-y-1.5">
-          <span className="flex items-center gap-2 font-medium text-foreground">
-            {n ? <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary" /> : null}
-            <span className="truncate">{item.imovel.titulo}</span>
-            {n ? <span className="sr-only"> ({plural(n, "novidade não vista", "novidades não vistas")})</span> : null}
-          </span>
-          <Meta>
-            {item.imovel.codigo} · {etapa}
-            {completa && !corretor ? ` · ${completa.corretor.nome}` : ""}
-          </Meta>
-          {completa ? <Meta>Comprador: {completa.comprador_nome}</Meta> : null}
-          {regua && completa?.fase === "em_andamento" ? <Regua itens={regua} /> : null}
-          {completa?.proxima_acao ? (
-            <Meta>
-              Próxima ação{completa.proxima_acao.trilha ? ` (${completa.proxima_acao.trilha})` : ""}: {completa.proxima_acao.texto} · com{" "}
-              <b>{completa.proxima_acao.responsavel.nome}</b> · {completa.proxima_acao.prazo ? fData(completa.proxima_acao.prazo) : "sem prazo"}
-              {completa.prazo_situacao === "atrasado" ? <span className="ml-1 font-medium text-destructive">atrasado</span> : null}
-            </Meta>
+          <span className="block text-xl font-bold">{item.imovel.titulo}</span>
+          {completa ? <span className="block text-base text-foreground/80">Comprador: {completa.comprador_nome}</span> : null}
+          <span className="block"><strong>Agora:</strong> {frase}</span>
+          {agora?.com_quem ? <span className="block"><strong>Com:</strong> {agora.com_quem.nome}</span> : null}
+          {agora ? (
+            <span className={cx("block", atrasado && "font-semibold")}>
+              {atrasado ? <Chip tone="err">Atrasado</Chip> : null} {prazoEmPalavras(agora.prazo, completa?.prazo_situacao)}
+            </span>
           ) : null}
+          {n ? <span className="block"><Chip tone="info">{plural(n, "novidade", "novidades")}</Chip></span> : null}
         </span>
-        <span className="flex shrink-0 items-center gap-2 self-center">
-          {n ? <span aria-hidden="true" className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">{n}</span> : null}
-          <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-        </span>
-      </button>
+        <ChevronRight className="mt-1 h-6 w-6 shrink-0" aria-hidden="true" />
+      </Link>
     </li>
   );
 }
 
 export default function ProcessosLista() {
-  const papel = usePapel();
-  const corretor = papel === "corretor";
-  const [filtro, setFiltro] = useState<FiltroLista>("todos");
-  const [etapa, setEtapa] = useState("");
-  const [corretorId, setCorretorId] = useState("");
-  const equipe = useEquipe(!corretor);
+  useAoAbrir("Processos");
+  useBreadcrumbTrail([{ label: "Processos" }]);
+  const [filtro, setFiltro] = useState<FiltroLista>("comigo");
   const [busca, setBusca] = useState("");
+  const [limite, setLimite] = useState(PASSO);
   const q = useDebounced(busca);
-  const lista = useLista({ filtro, etapa, q, corretor: corretorId });
-  const c = lista.data?.meta.contadores;
-  const fin = papel === "dono" ? lista.data?.meta.financeiro : undefined;
-
-  const filtros: { chave: FiltroLista; rotulo: string; n?: number }[] = corretor
-    ? [{ chave: "todos", rotulo: "Meus processos", n: c?.todos }, { chave: "nao_vistos", rotulo: "Não vistos", n: c?.nao_vistos }]
-    : [
-        ...(c?.decisao !== undefined ? [{ chave: "decisao" as const, rotulo: "Aguardando minha decisão", n: c.decisao }] : []),
-        { chave: "comigo", rotulo: "Comigo", n: c?.comigo },
-        { chave: "atrasados", rotulo: "Atrasados", n: c?.atrasados },
-        { chave: "nao_vistos", rotulo: "Não vistos", n: c?.nao_vistos },
-        { chave: "todos", rotulo: "Todos", n: c?.todos },
-      ];
+  const lista = useLista({ filtro, q, limite });
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4" aria-busy={lista.isRefreshing || undefined}>
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-foreground">{corretor ? "Meus processos" : "Processos"}</h1>
-        <Link to="/processos/novo" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Registrar proposta
+    <div className={PAGE} aria-busy={lista.isRefreshing || undefined}>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-3xl font-bold">Processos</h1>
+        <Link
+          to="/processos/novo"
+          className="inline-flex min-h-14 items-center gap-2 rounded-lg bg-primary px-6 text-xl font-bold text-primary-foreground hover:bg-primary/90 focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          <Plus className="h-6 w-6" aria-hidden="true" />
+          Nova proposta
         </Link>
       </div>
 
-      {fin ? (
-        <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm" data-testid="financeiro-totais">
-          Financeiro — só você vê: comissão <b>{brl(fin.comissao_total_centavos)}</b>, imposto da NF <b>{brl(fin.imposto_nf_centavos)}</b>, líquido{" "}
-          <b>{brl(fin.liquido_centavos)}</b> em {plural(fin.processos_com_financeiro, "negócio", "negócios")} em andamento neste filtro.
-        </p>
-      ) : null}
-
-      <div role="group" aria-label="Contadores e filtros" className="flex flex-wrap gap-2">
-        {filtros.map((f) => (
-          <Pill key={f.chave} pressed={filtro === f.chave} count={f.n} onClick={() => setFiltro(f.chave)}>{f.rotulo}</Pill>
-        ))}
-      </div>
-
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <div className="relative flex-1">
-          <label htmlFor="proc-busca" className="sr-only">Buscar</label>
-          <Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          <input id="proc-busca" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} className={cx(INPUT, "pl-9")}
-            placeholder={corretor ? "Buscar imóvel, código" : "Buscar imóvel, código, comprador"} />
+      <div>
+        <label htmlFor="proc-busca" className="mb-1.5 block text-lg font-semibold">Procurar um processo</label>
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-3.5 h-5 w-5" aria-hidden="true" />
+          <input id="proc-busca" type="search" value={busca} onChange={(e) => { setBusca(e.target.value); setLimite(PASSO); }} className={cx(INPUT, "pl-11")}
+            placeholder="Nome do imóvel, código ou comprador" autoComplete="off" />
         </div>
-        <label htmlFor="proc-etapa" className="sr-only">Etapa principal</label>
-        <select id="proc-etapa" value={etapa} onChange={(e) => setEtapa(e.target.value)} className={cx(INPUT, "sm:w-60")}>
-          {ETAPAS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-        {!corretor ? (
-          <>
-            <label htmlFor="proc-corretor" className="sr-only">Corretor</label>
-            <select id="proc-corretor" value={corretorId} onChange={(e) => setCorretorId(e.target.value)} className={cx(INPUT, "sm:w-52")}>
-              <option value="">Todos os corretores</option>
-              {(equipe.data ?? []).filter((m) => m.corretor).map((m) => <option key={m.user_id} value={m.user_id}>{m.nome}</option>)}
-            </select>
-          </>
-        ) : null}
       </div>
-      <Meta>
-        Ordem: Proposta → Sinal → Documentos → Contrato → Financiamento ou Escritura → Registro → Encerramento. Etapa principal = a primeira que ainda não terminou.
-        O indicador mostra as 6 frentes depois do aceite: cheia é concluída, meia é em andamento, vazia é não iniciada.
-      </Meta>
+
+      <div role="group" aria-label="Quais processos mostrar" className="flex flex-wrap gap-3">
+        {FILTROS.map((f) => <Pill key={f.chave} pressed={filtro === f.chave} onClick={() => { setFiltro(f.chave); setLimite(PASSO); }}>{f.rotulo}</Pill>)}
+      </div>
 
       <Estados
         q={lista}
         isEmpty={(d) => d.data.length === 0}
-        titleLoad="Não foi possível carregar os processos."
         vazio={
           <Vazio>
-            {filtro !== "todos" || etapa || q
-              ? "Nenhum processo neste filtro. Limpe a busca ou escolha outro filtro."
-              : corretor
-                ? "Você ainda não tem processos. Registre uma proposta para começar a acompanhar."
-                : "Nenhum processo ainda. Registre a primeira proposta."}
+            {q
+              ? `Nenhum processo encontrado para “${q}”. Confira o que digitou ou escolha “Todos”.`
+              : filtro === "comigo"
+                ? "Nada para você fazer agora. Escolha “Todos” para ver todos os processos."
+                : filtro === "encerrados"
+                  ? "Nenhum processo encerrado ainda."
+                  : "Ainda não há processos. Toque em “Nova proposta” para começar."}
           </Vazio>
         }
       >
         {(d) => (
-          <ul className="space-y-2" data-testid="lista-processos">
-            {d.data.map((p) => <Linha key={p.processo_id} item={p} corretor={corretor} />)}
-          </ul>
+          <>
+            <ul className="space-y-3" data-testid="lista-processos">
+              {d.data.map((p) => <Cartao key={p.processo_id} item={p} />)}
+            </ul>
+            {d.total > d.data.length ? (
+              <button type="button" onClick={() => setLimite((l) => l + PASSO)}
+                className="min-h-12 w-full rounded-lg border-2 border-foreground/40 px-5 text-lg font-medium hover:bg-accent focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-ring">
+                Mostrar mais processos
+              </button>
+            ) : null}
+          </>
         )}
       </Estados>
-      {lista.data?.meta.proximo_cursor ? <MaisPaginas params={{ filtro, etapa, q, corretor: corretorId }} cursor={lista.data.meta.proximo_cursor} corretor={corretor} /> : null}
     </div>
-  );
-}
-
-/** "Carregar mais": one component per cursor page, chained (each page is its own cache entry, so command writes patch every loaded page). */
-function MaisPaginas({ params, cursor, corretor }: { params: ListaParams; cursor: string; corretor: boolean }) {
-  const [pedido, setPedido] = useState(false);
-  if (!pedido) return <Btn type="button" variant="outline" onClick={() => setPedido(true)}>Carregar mais</Btn>;
-  return <Pagina params={{ ...params, cursor }} corretor={corretor} />;
-}
-function Pagina({ params, corretor }: { params: ListaParams; corretor: boolean }) {
-  const page = useLista(params);
-  return (
-    <Estados q={page} isEmpty={(d) => d.data.length === 0} vazio={null} titleLoad="Não foi possível carregar mais processos.">
-      {(d) => (
-        <>
-          <ul className="space-y-2">{d.data.map((p) => <Linha key={p.processo_id} item={p} corretor={corretor} />)}</ul>
-          {d.meta.proximo_cursor ? <MaisPaginas params={params} cursor={d.meta.proximo_cursor} corretor={corretor} /> : null}
-        </>
-      )}
-    </Estados>
   );
 }

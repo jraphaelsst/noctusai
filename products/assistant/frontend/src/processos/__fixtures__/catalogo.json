@@ -1,0 +1,62 @@
+{
+  "bancos": [
+    {
+      "valor": "itau",
+      "rotulo": "Itaú"
+    },
+    {
+      "valor": "banco_do_brasil",
+      "rotulo": "Banco do Brasil"
+    },
+    {
+      "valor": "outro",
+      "rotulo": "Outro"
+    }
+  ],
+  "marcos_da_entrada": [
+    {
+      "valor": "na_assinatura",
+      "rotulo": "Na assinatura"
+    },
+    {
+      "valor": "na_entrega_das_certidoes_dos_vendedores",
+      "rotulo": "Na entrega das certidões dos vendedores"
+    },
+    {
+      "valor": "na_assinatura_do_contrato_de_financiamento",
+      "rotulo": "Na assinatura do contrato de financiamento"
+    },
+    {
+      "valor": "data",
+      "rotulo": "Em uma data"
+    }
+  ],
+  "sinal_vencimentos": [
+    {
+      "valor": "na_assinatura",
+      "rotulo": "Na assinatura"
+    },
+    {
+      "valor": "ate_24h",
+      "rotulo": "Em até 24 horas"
+    },
+    {
+      "valor": "data",
+      "rotulo": "Em uma data"
+    }
+  ],
+  "trilhas": [
+    {
+      "valor": "sinal",
+      "rotulo": "Sinal"
+    },
+    {
+      "valor": "documentos",
+      "rotulo": "Documentos"
+    },
+    {
+      "valor": "contrato",
+      "rotulo": "Contrato"
+    }
+  ]
+}

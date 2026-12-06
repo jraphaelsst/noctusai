@@ -13,7 +13,7 @@
  * 640px the trail collapses to "… / Parent / Current"; the ellipsis opens the
  * full path.
  */
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, matchPath, useInRouterContext, useLocation, UNSAFE_DataRouterStateContext } from "react-router-dom";
 
 import {
@@ -35,6 +35,38 @@ export interface BreadcrumbRegistry {
 }
 
 export const BreadcrumbRegistryContext = createContext<BreadcrumbRegistry | null>(null);
+
+// ---------------------------------------------------------------------------
+// Page-declared trail (additive named seam). A page that knows its own ancestors
+// -- and a label only its data knows (the property name of a case) -- declares
+// the whole trail; the header renders it instead of the nav-derived one. Cleared
+// when the page unmounts, so every other page keeps the derived trail.
+// ---------------------------------------------------------------------------
+export interface PageCrumb {
+  label: string;
+  /** Absent on the last crumb (the current page). */
+  href?: string;
+}
+let pageTrail: PageCrumb[] | null = null;
+const pageTrailListeners = new Set<() => void>();
+function setPageTrail(next: PageCrumb[] | null) {
+  pageTrail = next;
+  pageTrailListeners.forEach((l) => l());
+}
+function subscribePageTrail(l: () => void) {
+  pageTrailListeners.add(l);
+  return () => {
+    pageTrailListeners.delete(l);
+  };
+}
+/** Declare this page's breadcrumb trail (ancestors with `href`, the last one is the current page). */
+export function useBreadcrumbTrail(crumbs: PageCrumb[]): void {
+  const sig = JSON.stringify(crumbs);
+  useEffect(() => {
+    setPageTrail(JSON.parse(sig) as PageCrumb[]);
+    return () => setPageTrail(null);
+  }, [sig]);
+}
 
 const NARROW_QUERY = "(max-width: 639px)";
 
@@ -225,10 +257,16 @@ function RoutedBreadcrumbs({ className }: { className?: string }) {
   const handleCrumbs = useHandleCrumbs();
   const specCrumbs = useSpecCrumbs(registry?.routeCrumbs, pathname);
   const narrow = useIsNarrow();
+  const declared = useSyncExternalStore(subscribePageTrail, () => pageTrail, () => null);
 
   const trail = useMemo(
     () =>
-      registry
+      declared && declared.length > 0
+        ? declared.map((c, i): Crumb => {
+            const last = i === declared.length - 1;
+            return { key: `page:${i}`, label: c.label, ...(last ? { current: true } : { href: c.href }) };
+          })
+        : registry
         ? buildBreadcrumbTrail({
             navGroups: registry.navGroups,
             standaloneItems: registry.standaloneItems,
@@ -236,7 +274,7 @@ function RoutedBreadcrumbs({ className }: { className?: string }) {
             routeCrumbs: [...handleCrumbs, ...specCrumbs],
           })
         : [],
-    [registry, pathname, handleCrumbs, specCrumbs],
+    [registry, pathname, handleCrumbs, specCrumbs, declared],
   );
 
   if (trail.length === 0) return null;
@@ -283,7 +321,7 @@ function RoutedBreadcrumbs({ className }: { className?: string }) {
   });
 
   return (
-    <nav aria-label="Você está em" className={className ?? "min-w-0 text-[13px] text-muted-foreground"}>
+    <nav aria-label="Você está em" className={className ?? (declared ? "min-w-0 text-base text-foreground" : "min-w-0 text-[13px] text-muted-foreground")}>
       <ol className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">{parts}</ol>
     </nav>
   );

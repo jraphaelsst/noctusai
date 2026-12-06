@@ -1,33 +1,58 @@
 /**
- * `/processos/novo` -- Registrar proposta (D18/D23/D24/D29). A corretor registers as himself and becomes a participant at
- * once; an admin chooses the corretor. Payment conditions are structured (sinal + entradas + FGTS + saldo) with a live sum
- * check; money is integer centavos, dates ISO, phone E.164, CPF/CNPJ digits (check digits verified on screen).
+ * `/processos/novo` -- Nova proposta, three short blocks: imóvel, comprador, pagamento. The balance is calculated, never typed.
+ * Optional things sit behind "Mais detalhes". The corretor is preselected (himself). 10 fields to fill in the common case.
+ * Money = integer centavos, phone E.164, CPF/CNPJ digits (check digits verified here). The body carries NO `valor_tabela_centavos`.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { toast } from "sonner";
+import { useBreadcrumbTrail } from "@noctusai/lib/design-system";
 import { DateField, MaskedInput, isValidDocumento, toE164 } from "@noctusai/lib/inputs";
 
-import { hojeIso } from "@/processos/format";
-import { toastErro, toProcessoError } from "@/processos/errors";
-import { useEquipe, useImoveis, useKeyFor, usePapel, useRegistrarProposta } from "@/processos/hooks";
+import { falhaDoUsuario, type Falha } from "@/processos/errors";
+import { brl, hojeIso } from "@/processos/format";
+import { useCatalogo, useEquipe, useEu, useImoveis, useKeyFor, useRegistrarProposta } from "@/processos/hooks";
 import type { Imovel } from "@/processos/types";
 import {
-  ComposicaoForm, composicaoVazia, somaDe, temErros, toComposicao, validarComposicao, type ComposicaoState, type ErrosComposicao,
+  ComposicaoForm, SEED_GRANDE, composicaoVazia, toComposicao, validarComposicao, type ComposicaoState, type ErrosComposicao,
 } from "@/processos/components/ComposicaoForm";
-import { Btn, Card, Estados, Field, INPUT, Meta, TEXTAREA, Voltar, cx } from "@/processos/components/ui";
+import { Alerta, Btn, Card, Estados, Field, INPUT, ListSkeleton, Meta, PAGE, TEXTAREA, campoProps, useAoAbrir } from "@/processos/components/ui";
+
+type Erros = ErrosComposicao & { imovel?: string; corretor?: string; comprador?: string; tel?: string; doc?: string; validade?: string };
+
+/** Which server field belongs to which field on screen. */
+const CAMPO_DO_SERVIDOR: Record<string, keyof Erros> = {
+  imovel_codigo: "imovel", comprador_nome: "comprador", comprador_telefone: "tel", comprador_documento: "doc", validade: "validade",
+  banco: "banco", banco_texto: "bancoTexto", origem_financiamento: "origem", valor_proposto_centavos: "valor",
+};
+const ORDEM: [keyof Erros, string][] = [
+  ["imovel", "np-imovel-busca"], ["corretor", "np-corretor"], ["comprador", "np-comprador"], ["valor", "np-pag-valor"], ["sinalVenc", "np-pag-sinal-venc"],
+  ["sinalData", "np-pag-sinal-data"], ["banco", "np-pag-banco"], ["bancoTexto", "np-pag-banco-texto"], ["origem", "np-pag-origem"], ["tel", "p-tel"], ["doc", "p-doc"], ["validade", "p-validade"],
+];
+
+function useDebounced<T>(value: T, ms = 300): T {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
+}
 
 export default function RegistrarProposta() {
+  useAoAbrir("Nova proposta");
+  useBreadcrumbTrail([{ label: "Processos", href: "/processos" }, { label: "Nova proposta" }]);
   const navigate = useNavigate();
-  const papel = usePapel();
-  const staff = papel !== "corretor";
+  const eu = useEu();
+  const staff = eu.data ? eu.data.papel !== "corretor" : false;
+  const catalogo = useCatalogo();
   const registrar = useRegistrarProposta();
   const equipe = useEquipe(staff);
   const keyFor = useKeyFor();
 
   const [busca, setBusca] = useState("");
+  const termo = useDebounced(busca);
   const [imovel, setImovel] = useState<Imovel | null>(null);
-  const imoveis = useImoveis(imovel ? "" : busca);
+  const imoveis = useImoveis(imovel ? "" : termo);
   const [corretorId, setCorretorId] = useState("");
   const [comprador, setComprador] = useState("");
   const [tel, setTel] = useState("");
@@ -35,80 +60,84 @@ export default function RegistrarProposta() {
   const [comp, setComp] = useState<ComposicaoState>(composicaoVazia());
   const [validade, setValidade] = useState("");
   const [obs, setObs] = useState("");
-  const [erros, setErros] = useState<ErrosComposicao & { imovel?: string; comprador?: string; tel?: string; doc?: string; validade?: string }>({});
-  const [erroServidor, setErroServidor] = useState<string | null>(null);
+  const [erros, setErros] = useState<Erros>({});
+  const [falha, setFalha] = useState<Falha | null>(null);
 
-  function validar() {
-    const e: typeof erros = { ...validarComposicao(comp) };
-    if (!imovel) e.imovel = "Escolha o imóvel.";
-    if (!comprador.trim()) e.comprador = "Informe o nome do comprador.";
-    if (tel && !toE164(tel)) e.tel = "Telefone incompleto. Informe o DDD e o número.";
-    if (doc && !isValidDocumento(doc)) e.doc = "CPF ou CNPJ inválido. Confira os números.";
-    if (validade && validade < hojeIso()) e.validade = "A validade não pode estar no passado.";
-    setErros(e);
-    return !temErros(e);
+  const corretores = (equipe.data ?? []).filter((m) => m.corretor && m.ativo);
+  const euId = eu.data?.user_id ?? "";
+  const corretorEfetivo = corretorId || (corretores.some((m) => m.user_id === euId) ? euId : "");
+
+  function focar(e: Erros) {
+    const alvo = ORDEM.find(([k]) => e[k]);
+    if (alvo) requestAnimationFrame(() => document.getElementById(alvo[1])?.focus());
   }
 
   function enviar(ev: React.FormEvent) {
     ev.preventDefault();
-    setErroServidor(null);
-    if (!validar()) return;
+    setFalha(null);
+    const e: Erros = { ...validarComposicao(comp) };
+    if (!imovel) e.imovel = "Escolha o imóvel da proposta.";
+    if (!comprador.trim()) e.comprador = "Digite o nome do comprador.";
+    if (tel && !toE164(tel)) e.tel = "O telefone está incompleto. Digite o DDD e o número.";
+    if (doc && !isValidDocumento(doc)) e.doc = "O CPF ou CNPJ não confere. Confira os números.";
+    if (validade && validade < hojeIso()) e.validade = "A validade não pode ser uma data que já passou.";
+    setErros(e);
+    if (Object.keys(e).length) return focar(e);
     const body: Record<string, unknown> = {
       imovel_codigo: imovel!.codigo,
       comprador_nome: comprador.trim(),
       forma: comp.via === "financiamento_bancario" ? "financiado" : "a_vista",
-      composicao: toComposicao(comp, imovel!.valor_tabela_centavos),
+      composicao: toComposicao(comp),
       ...(validade ? { validade } : {}),
       ...(obs.trim() ? { condicoes: obs.trim() } : {}),
-      ...(staff && corretorId ? { corretor_user_id: corretorId } : {}),
+      ...(staff && corretorEfetivo ? { corretor_user_id: corretorEfetivo } : {}),
       ...(tel ? { comprador_telefone: toE164(tel) } : {}),
       ...(doc ? { comprador_documento: doc } : {}),
     };
     registrar.mutate({ body, key: keyFor(body) }, {
-      onSuccess: (r) => {
-        toast.success(staff ? "Proposta registrada como v1." : "Proposta registrada. A equipe da ONE já pode ver.");
-        navigate(`/processos/${r.processo_id}`);
-      },
-      onError: (e) => {
-        const err = toProcessoError(e);
-        if (err.code === "composicao_nao_confere" || err.code === "entrada_apos_financiamento") {
-          setErros((x) => ({ ...x, soma: err.message }));
-          setErroServidor(err.message);
-        } else if (err.code === "documento_invalido") setErros((x) => ({ ...x, doc: err.message }));
-        else if (err.code === "telefone_invalido") setErros((x) => ({ ...x, tel: err.message }));
-        else if (err.code === "imovel_nao_encontrado") setErros((x) => ({ ...x, imovel: err.message }));
-        else toastErro(e);
+      onSuccess: (r) => navigate(`/processos/${r.processo_id}`, { state: { mensagem: "Proposta registrada." } }),
+      onError: (err) => {
+        const f = falhaDoUsuario(err);
+        setFalha(f);
+        const dosCampos: Erros = {};
+        for (const [chave, msg] of Object.entries(f?.campos ?? {})) {
+          const k = CAMPO_DO_SERVIDOR[chave];
+          if (k) (dosCampos as Record<string, string>)[k] = msg;
+        }
+        if (Object.keys(dosCampos).length) {
+          setErros((x) => ({ ...x, ...dosCampos }));
+          focar(dosCampos);
+        }
       },
     });
   }
 
-  const corretores = (equipe.data ?? []).filter((m) => m.corretor && m.ativo);
-
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4">
-      <Voltar to="/processos">Voltar</Voltar>
-      <h1 className="text-2xl font-bold">Registrar proposta</h1>
-      <Meta>A proposta abre um processo novo como v1. A equipe da ONE vê na hora.</Meta>
-      <form onSubmit={enviar} noValidate className="space-y-4">
+    <div className={PAGE}>
+      <h1 className="text-3xl font-bold">Nova proposta</h1>
+      <Meta>Preencha os três blocos. A equipe da ONE vê a proposta assim que você registrar.</Meta>
+      {!eu.data && eu.showSkeleton ? <ListSkeleton rows={2} /> : null}
+      <form onSubmit={enviar} noValidate className="space-y-5">
         <Card as="div">
-          <Field id="p-imovel-busca" label="Imóvel (busca no Vista)">
+          <h2 className="text-2xl font-bold">1. Imóvel</h2>
+          <Field id="np-imovel-busca" label="Qual é o imóvel?" erro={erros.imovel} hint={imovel ? undefined : "Digite o nome ou o código e escolha na lista."}>
             {imovel ? (
-              <div className="flex items-center justify-between gap-2 rounded-md border border-border p-3">
-                <span className="text-sm"><b>{imovel.titulo}</b> · {imovel.codigo}</span>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-foreground/30 p-3">
+                <span><strong>{imovel.titulo}</strong> · {imovel.codigo}</span>
                 <Btn type="button" variant="outline" onClick={() => { setImovel(null); setBusca(""); }}>Trocar imóvel</Btn>
               </div>
             ) : (
               <>
-                <input id="p-imovel-busca" className={INPUT} value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Digite o código ou o nome do imóvel"
-                  aria-invalid={erros.imovel ? true : undefined} autoComplete="off" />
-                {busca.trim().length >= 2 ? (
-                  <Estados q={imoveis} skeletonRows={2} isEmpty={(d) => d.length === 0} vazio={<Meta>Nenhum imóvel encontrado para “{busca.trim()}”.</Meta>}>
+                <input {...campoProps("np-imovel-busca", erros.imovel, "dica")} className={INPUT} value={busca} onChange={(e) => setBusca(e.target.value)} autoComplete="off" />
+                {termo.trim().length >= 2 ? (
+                  <Estados q={imoveis} skeletonRows={1} isEmpty={(d) => d.length === 0} vazio={<Meta>Nenhum imóvel à venda encontrado para “{termo.trim()}”.</Meta>}>
                     {(d) => (
-                      <ul className="mt-2 space-y-1" aria-label="Imóveis encontrados">
+                      <ul className="mt-2 space-y-2" aria-label="Imóveis encontrados">
                         {d.map((i) => (
                           <li key={i.codigo}>
-                            <button type="button" className="min-h-11 w-full rounded-md border border-border px-3 text-left text-sm hover:bg-accent" onClick={() => { setImovel(i); setErros((x) => ({ ...x, imovel: undefined })); }}>
-                              {i.titulo} · {i.codigo}
+                            <button type="button" className="min-h-14 w-full rounded-lg border-2 border-foreground/30 px-4 text-left text-lg hover:bg-accent focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-ring"
+                              onClick={() => { setImovel(i); setErros((x) => ({ ...x, imovel: undefined })); }}>
+                              <strong>{i.titulo}</strong> · {i.codigo}{i.valor_tabela_centavos ? ` · ${brl(i.valor_tabela_centavos)}` : ""}
                             </button>
                           </li>
                         ))}
@@ -118,50 +147,50 @@ export default function RegistrarProposta() {
                 ) : null}
               </>
             )}
-            {erros.imovel ? <p role="alert" className="text-xs text-destructive">{erros.imovel}</p> : null}
           </Field>
-
           {staff ? (
-            <Field id="p-corretor" label="Corretor" hint="O corretor escolhido passa a acompanhar o processo na hora.">
-              <select id="p-corretor" className={INPUT} value={corretorId} onChange={(e) => setCorretorId(e.target.value)}>
-                <option value="">Escolha o corretor</option>
+            <Field id="np-corretor" label="Corretor" erro={erros.corretor}>
+              <select {...campoProps("np-corretor", erros.corretor)} className={INPUT} value={corretorEfetivo} onChange={(e) => setCorretorId(e.target.value)}>
+                <option value="">Escolha o corretor…</option>
                 {corretores.map((m) => <option key={m.user_id} value={m.user_id}>{m.nome}</option>)}
               </select>
             </Field>
           ) : null}
+        </Card>
 
-          <Field id="p-comprador" label="Comprador">
-            <input id="p-comprador" className={INPUT} value={comprador} maxLength={120} autoComplete="off" aria-invalid={erros.comprador ? true : undefined}
-              onChange={(e) => setComprador(e.target.value)} />
-            {erros.comprador ? <p role="alert" className="text-xs text-destructive">{erros.comprador}</p> : null}
+        <Card as="div">
+          <h2 className="text-2xl font-bold">2. Comprador</h2>
+          <Field id="np-comprador" label="Nome do comprador" erro={erros.comprador}>
+            <input {...campoProps("np-comprador", erros.comprador)} className={INPUT} value={comprador} maxLength={120} autoComplete="off" onChange={(e) => setComprador(e.target.value)} />
           </Field>
+        </Card>
 
-          <details className="rounded-md border border-border p-3">
-            <summary className="min-h-11 cursor-pointer text-sm font-medium leading-[2.75rem]">Contato e documento do comprador (opcional)</summary>
-            <div className="mt-2 grid gap-3 sm:grid-cols-2">
-              <MaskedInput id="p-tel" label="Telefone (WhatsApp)" kind="tel" value={tel} onChange={setTel} error={erros.tel} />
-              <MaskedInput id="p-doc" label="CPF ou CNPJ" kind="doc" value={doc} onChange={setDoc} error={erros.doc} />
+        <Card as="div">
+          <h2 className="text-2xl font-bold">3. Pagamento</h2>
+          {catalogo.data ? (
+            <ComposicaoForm id="np-pag" value={comp} onChange={setComp} erros={erros} catalogo={catalogo.data} />
+          ) : catalogo.showSkeleton ? <ListSkeleton rows={2} /> : <Alerta>Não consegui carregar as opções de pagamento. Atualize a página e tente de novo.</Alerta>}
+        </Card>
+
+        <details className="rounded-xl border-2 border-foreground/30 bg-card">
+          <summary className="min-h-14 cursor-pointer px-5 text-xl font-bold py-3.5">Mais detalhes (se quiser)</summary>
+          <div className="space-y-4 px-5 pb-5">
+            <div className={`grid gap-4 sm:grid-cols-2 ${SEED_GRANDE}`}>
+              <MaskedInput id="p-tel" label="Celular do comprador" kind="tel" value={tel} onChange={setTel} error={erros.tel} />
+              <MaskedInput id="p-doc" label="CPF ou CNPJ do comprador" kind="doc" value={doc} onChange={setDoc} error={erros.doc} />
             </div>
-            <Meta className="mt-2">Só a equipe ONE vê estes dados depois de registrados. CPF e CNPJ têm os dígitos conferidos.</Meta>
-          </details>
-        </Card>
+            <div className={SEED_GRANDE}><DateField id="p-validade" label="A proposta vale até" value={validade} onChange={setValidade} min={hojeIso()} error={erros.validade} /></div>
+            <Field id="p-obs" label="Observações">
+              <textarea id="p-obs" className={TEXTAREA} rows={3} maxLength={2000} value={obs} onChange={(e) => setObs(e.target.value)} />
+            </Field>
+          </div>
+        </details>
 
-        <Card as="div">
-          <h2 className="text-base font-semibold">Condições de pagamento</h2>
-          <ComposicaoForm id="np" value={comp} onChange={setComp} erros={erros} valorTabela={imovel?.valor_tabela_centavos ?? null} />
-        </Card>
-
-        <Card as="div">
-          <DateField id="p-validade" label="Validade da proposta" value={validade} onChange={setValidade} min={hojeIso()} error={erros.validade} />
-          <Field id="p-obs" label="Observações (opcional)">
-            <textarea id="p-obs" className={TEXTAREA} rows={2} maxLength={2000} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: comprador pede 60 dias para a vistoria do banco" />
-          </Field>
-        </Card>
-
-        {erroServidor ? <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">{erroServidor}</p> : null}
-        <Btn type="submit" variant="primary" className={cx("w-full sm:w-auto")} busy={registrar.isPending} data-soma={somaDe(comp)}>
+        {falha ? <Alerta onAtualizar={undefined}>{falha.mensagem}</Alerta> : null}
+        <Btn type="submit" variant="primary" className="min-h-16 w-full text-xl font-bold sm:w-auto" busy={registrar.isPending} disabled={!catalogo.data}>
           {registrar.isPending ? "Registrando…" : "Registrar proposta"}
         </Btn>
+        {Object.values(erros).some(Boolean) ? <Meta>Corrija os campos marcados acima para continuar.</Meta> : null}
       </form>
     </div>
   );
