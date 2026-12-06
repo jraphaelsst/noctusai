@@ -183,6 +183,10 @@ describe("cache writes", () => {
       week_start: "2026-11-27",
       captured_at: "2026-12-03T14:00:00Z",
       snapshot: true,
+      // A just-opened meeting is open: the lifecycle fields say so (close/reopen, 2026-12-06).
+      status: "aberta",
+      closed_at: null,
+      closed_by: null,
     });
   });
 
