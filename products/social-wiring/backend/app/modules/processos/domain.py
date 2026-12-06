@@ -1,0 +1,873 @@
+"""processo_venda domain core: FOLD the stream into a `Processo`, and DECIDE a command into events. Pure (no I/O).
+
+The state of a process is the fold of its stream `processo_venda/<id>` (the log IS the truth, SPEC D2/§7): every fact that
+changes it is an immutable, intent-named event whose payload carries structured values and ids only -- never free text or
+personal data (those live in mutable tables and the event holds their uuid). The structure (machines, guards, fields) is the
+real-estate PACK (`noctusai_lib.domain.real_estate.processo_venda`), data not code; this module adds what the pack cannot say:
+role rules, the negotiation ladder, payment composition (D22/D23/D29), the NF rule (D19/D34) and the derived views' inputs.
+
+`decide` returns a `Decisao` (events + text bodies to store + notices to send); the service appends it with the idempotency key
+and the optimistic version. A rule broken is a `DomainError` (the contract's § 7 taxonomy), never a bare exception.
+"""
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from typing import Any, Iterable, Mapping, Optional
+
+from noctusai_lib.domain.event_store import StoredEvent
+from noctusai_lib.domain.real_estate import processo_venda as pack
+from noctusai_lib.domain.record_access import Participant, fold_participants
+from noctusai_lib.domain.state_machine import Code
+
+from . import catalog
+from .errors import DomainError, conflict, forbidden, invalid
+
+PAPEL_PARTICIPANTE = "corretor"
+GRANT_AVALIAR = pack.GRANT_AVALIAR_PROPOSTA
+GRANT_APROVAR_MINUTA = pack.GRANT_APROVAR_MINUTA
+
+# --------------------------------------------------------------------------- caller + context
+
+
+@dataclass(frozen=True)
+class Caller:
+    """The authenticated user as SW resolved it (never as the BFF asserted it): `papel` from `noctus_users` (owner->dono,
+    admin->admin, member->corretor), `grants` from the permission grants, `aal2` from a VERIFIED forwarded JWT."""
+
+    user_id: str
+    org_id: str
+    papel: str
+    grants: frozenset[str] = frozenset()
+    aal2: bool = False
+
+    @property
+    def is_dono(self) -> bool:
+        return self.papel == "dono"
+
+    @property
+    def is_staff(self) -> bool:
+        return self.papel in ("dono", "admin")
+
+    @property
+    def pode_aprovar_minuta(self) -> bool:
+        return self.is_dono or GRANT_APROVAR_MINUTA in self.grants
+
+    def grants_do_dominio(self) -> set[str]:
+        out = set(self.grants)
+        if self.is_staff:
+            out.add(GRANT_AVALIAR)
+        if self.is_dono:
+            out.add(GRANT_APROVAR_MINUTA)
+        return out
+
+
+@dataclass
+class Ctx:
+    """What `decide` needs besides the state: the clock, who owns the org, the imovel, ITBI rules, a deterministic id source."""
+
+    hoje: date
+    agora: datetime
+    comando_id: str                      # the Idempotency-Key: every id derived from it makes a retried command a no-op
+    donos: tuple[str, ...] = ()          # the org's owner user ids (Gilson): the default responsavel of "avaliar proposta"
+    imovel: Optional[dict[str, Any]] = None
+    regras_itbi: Mapping[str, int] = field(default_factory=dict)
+    corretores_da_org: frozenset[str] = frozenset()   # user ids with the corretor role (grant validation)
+    outro_aceito_no_imovel: bool = False
+    _n: int = 0
+
+    def novo_id(self, nome: str) -> str:
+        return str(uuid.uuid5(uuid.UUID(self.comando_id), nome))
+
+
+@dataclass
+class TextoNovo:
+    id: str
+    tipo: str
+    texto: str
+
+
+@dataclass
+class AvisoPedido:
+    chave: str
+    destinatarios: tuple[str, ...]
+    codigo_imovel: Optional[str] = None
+    etapa: Optional[str] = None
+
+
+@dataclass
+class Decisao:
+    eventos: list[tuple[str, dict[str, Any]]] = field(default_factory=list)   # (event_type, data)
+    textos: list[TextoNovo] = field(default_factory=list)
+    avisos: list[AvisoPedido] = field(default_factory=list)
+    comentario: Optional[dict[str, Any]] = None                                  # row for processo_comentarios
+    preterir_concorrentes: bool = False
+    congelar_aliquota: bool = False                                              # NF emitted: freeze the month's NF tax rate (D36)
+    extra: dict[str, Any] = field(default_factory=dict)
+
+
+# --------------------------------------------------------------------------- state (the fold)
+
+
+@dataclass
+class TrilhaEstado:
+    chave: str
+    estado: str
+    campos: dict[str, Any] = field(default_factory=dict)
+    proxima_acao: Optional[dict[str, Any]] = None
+    itbi_pago: bool = False
+
+
+@dataclass
+class Rodada:
+    n: int
+    lado: str
+    composicao: dict[str, Any]
+    validade: Optional[str]
+    criado_em: str
+    criado_por: Optional[str]
+    resposta: Optional[str] = None
+    respondida_em: Optional[str] = None
+
+
+@dataclass
+class EventoVisto:
+    seq: int
+    tipo: str
+    em: str
+    ator_id: Optional[str]
+    ator_kind: str
+    data: dict[str, Any]
+
+
+@dataclass
+class Processo:
+    id: str
+    org_id: str
+    versao: int = 0
+    estado: Optional[str] = None
+    modalidade: Optional[str] = None
+    imovel_codigo: Optional[str] = None
+    corretor_user_id: Optional[str] = None
+    forma: Optional[str] = None
+    comprador_texto_id: Optional[str] = None
+    criado_em: Optional[str] = None
+    atualizado_em: Optional[str] = None
+    rodadas: list[Rodada] = field(default_factory=list)
+    trilhas: dict[str, TrilhaEstado] = field(default_factory=dict)
+    proxima_acao_proposta: Optional[dict[str, Any]] = None
+    composicao_final: Optional[dict[str, Any]] = None
+    cancelamento: Optional[dict[str, Any]] = None
+    encerramento: Optional[dict[str, Any]] = None
+    participantes: dict[str, Participant] = field(default_factory=dict)
+    eventos: list[EventoVisto] = field(default_factory=list)
+    minuta_versoes: list[dict[str, Any]] = field(default_factory=list)   # [{n, em, por}] -- the versions live in the stream
+    minuta_vigente: Optional[dict[str, Any]] = None                       # {n, em, por}: the version the approval pointed at
+
+    @property
+    def existe(self) -> bool:
+        return self.versao > 0
+
+    @property
+    def fase(self) -> Optional[str]:
+        return catalog.fase_do_estado(self.estado)
+
+    @property
+    def terminal(self) -> bool:
+        return self.estado in catalog.ESTADOS_TERMINAIS
+
+    def eh_participante(self, user_id: str) -> bool:
+        p = self.participantes.get(str(user_id))
+        return p is not None and p.active
+
+    @property
+    def valor_proposto_centavos(self) -> Optional[int]:
+        if self.composicao_final:
+            return self.composicao_final.get("valor_proposto_centavos")
+        return self.rodadas[-1].composicao.get("valor_proposto_centavos") if self.rodadas else None
+
+
+def _apply(p: Processo, e: StoredEvent) -> None:
+    t, d = e.event_type, e.data
+    p.versao = e.version
+    p.atualizado_em = e.occurred_at
+    ator = (e.metadata or {}).get("actor_id")
+    p.eventos.append(EventoVisto(e.version, t, e.occurred_at, ator, (e.metadata or {}).get("actor_kind", "user"), dict(d)))
+    if t == "proposta_registrada":
+        p.estado, p.imovel_codigo, p.corretor_user_id = d["para"], d["imovel_codigo"], d["corretor_user_id"]
+        p.forma, p.comprador_texto_id, p.criado_em = d.get("forma"), d.get("comprador_texto_id"), e.occurred_at
+        p.rodadas = [Rodada(1, "comprador", d["composicao"], d.get("validade"), e.occurred_at, ator)]
+        p.proxima_acao_proposta = d.get("proxima_acao")
+        return
+    if t == "contrato_versao_gerada":
+        p.minuta_versoes.append({"n": int(d["versao_n"]), "em": e.occurred_at, "por": ator})
+        return
+    if t == "minuta_aprovada" and d.get("versao_n") is not None:
+        p.minuta_vigente = {"n": int(d["versao_n"]), "em": e.occurred_at, "por": ator}
+    if d.get("trilha"):
+        _apply_trilha(p, t, d)
+        return
+    if t in ("contraproposta_do_vendedor_registrada", "contraproposta_do_comprador_registrada", "proposta_renovada"):
+        if p.rodadas:
+            ultima = p.rodadas[-1]
+            if ultima.resposta is None:
+                ultima.resposta, ultima.respondida_em = "contraproposta" if t != "proposta_renovada" else "expirada", e.occurred_at
+        p.rodadas.append(Rodada(len(p.rodadas) + 1, d["lado"], d["composicao"], d.get("validade"), e.occurred_at, ator))
+    elif t == "proposta_expirada" and p.rodadas:
+        p.rodadas[-1].resposta, p.rodadas[-1].respondida_em = "expirada", e.occurred_at
+    elif t == "proposta_aceita":
+        p.modalidade, p.composicao_final = d["modalidade"], d["composicao"]
+        if p.rodadas:
+            p.rodadas[-1].resposta, p.rodadas[-1].respondida_em = "aceita", e.occurred_at
+        for chave, estado in (d.get("trilhas") or {}).items():
+            p.trilhas[chave] = TrilhaEstado(chave, estado)
+    elif t in ("proposta_recusada", "proposta_desistida", "proposta_preterida", "processo_cancelado"):
+        resposta = {"proposta_recusada": "recusada", "proposta_desistida": "desistiu"}.get(t)
+        if resposta and p.rodadas:
+            p.rodadas[-1].resposta, p.rodadas[-1].respondida_em = resposta, e.occurred_at
+        p.cancelamento = {"motivo_texto_id": d.get("motivo_texto_id"), "motivo_codigo": d.get("motivo_codigo"), "em": e.occurred_at, "por": ator}
+    elif t == "processo_encerrado":
+        p.encerramento = {"sem_nota_fiscal": bool(d.get("sem_nota_fiscal")), "motivo_texto_id": d.get("motivo_texto_id"), "em": e.occurred_at, "por": ator}
+    elif t == "processo_reaberto":
+        p.encerramento = p.cancelamento = None
+    elif t == "proxima_acao_removida" or t.startswith(("acesso_", "comentario_", "financeiro_", "documento_")):
+        return
+    if "para" in d:
+        p.estado = d["para"]
+    if t in ("proposta_avaliacao_iniciada", "proposta_avaliada", "proposta_devolvida_ao_corretor", "proposta_reenviada",
+             "proposta_renovada", "contraproposta_do_vendedor_registrada", "contraproposta_do_comprador_registrada"):
+        p.proxima_acao_proposta = d.get("proxima_acao")
+
+
+def _apply_trilha(p: Processo, t: str, d: dict[str, Any]) -> None:
+    chave = d["trilha"]
+    if t == "proxima_acao_definida" and chave == "proposta":
+        p.proxima_acao_proposta = d.get("proxima_acao")
+        return
+    if t == "proxima_acao_removida" and chave == "proposta":
+        p.proxima_acao_proposta = None
+        return
+    tr = p.trilhas.get(chave)
+    if tr is None:
+        return
+    for k, v in (d.get("campos") or {}).items():
+        if v is None:
+            tr.campos.pop(k, None)
+        else:
+            tr.campos[k] = v
+    if "para" in d:
+        tr.estado = d["para"]
+    if t == "itbi_pago":
+        tr.itbi_pago = True
+    if t == "proxima_acao_definida":
+        tr.proxima_acao = d.get("proxima_acao")
+    elif t == "proxima_acao_removida":
+        tr.proxima_acao = None
+
+
+def fold(org_id: str, processo_id: str, events: Iterable[StoredEvent]) -> Processo:
+    evs = list(events)
+    p = Processo(id=str(processo_id), org_id=str(org_id))
+    for e in evs:
+        _apply(p, e)
+    p.participantes = fold_participants(evs)
+    return p
+
+
+# --------------------------------------------------------------------------- derived rules
+
+
+def fatos(p: Processo, *, sem_nf_autorizado: bool = False) -> set[str]:
+    """The named guard facts of the pack, resolved from the state (the pack only names them)."""
+    out: set[str] = set()
+    ccv = p.trilhas.get("contrato")
+    if ccv and ccv.estado == "assinado":
+        out.add("ccv_assinado")
+    fin, esc = p.trilhas.get("financiamento"), p.trilhas.get("escritura")
+    if (fin and fin.estado == "assinado") or (esc and esc.estado == "escritura_assinada"):
+        out.add("contrato_banco_ou_escritura_assinado")
+    if any(t.itbi_pago for t in (fin, esc) if t):
+        out.add("itbi_pago")
+    reg = p.trilhas.get("registro")
+    if fin is None or (reg and reg.estado == "registro_concluido"):
+        out.add("registro_concluido_ou_nao_financiado")
+    if fin is not None or (esc and esc.estado == "escritura_assinada"):
+        out.add("pagamento_ou_escritura_assinada")
+    enc = p.trilhas.get("encerramento")
+    if (enc and enc.estado == "nota_fiscal_emitida") or sem_nf_autorizado:
+        out.add("todas_as_trilhas_concluidas")
+    return out
+
+
+def prazo_de(proxima: Optional[Mapping[str, Any]]) -> Optional[date]:
+    if not proxima or not proxima.get("prazo"):
+        return None
+    return date.fromisoformat(proxima["prazo"])
+
+
+def prazo_situacao(proxima: Optional[Mapping[str, Any]], hoje: date) -> str:
+    pz = prazo_de(proxima)
+    if pz is None:
+        return "sem_prazo"
+    return "atrasado" if pz < hoje else ("vence_hoje" if pz == hoje else "no_prazo")
+
+
+def etapa_principal(p: Processo) -> dict[str, Any]:
+    """DERIVED, never written (contract § 4): the first unfinished track in order, ties by the nearest next-action due date."""
+    if p.estado in ("encerrado", "cancelado", "recusada", "desistida", "preterida"):
+        chave = "encerrado" if p.estado == "encerrado" else "cancelado"
+        return {"trilha": chave, "rotulo": catalog.humanizar(chave), "subetapa": {"codigo": p.estado, "rotulo": catalog.humanizar(p.estado)}}
+    if p.fase == "proposta":
+        return {"trilha": "proposta", "rotulo": catalog.rotulo_trilha("proposta"), "subetapa": {"codigo": p.estado, "rotulo": catalog.humanizar(p.estado)}}
+    estados = {k: t.estado for k, t in p.trilhas.items()}
+    prazos = {k: prazo_de(t.proxima_acao) for k, t in p.trilhas.items()}
+    chave = pack.etapa_principal(estados, prazos)
+    if chave is None:   # every track finished (waiting for the closing)
+        return {"trilha": "encerramento", "rotulo": catalog.rotulo_trilha("encerramento"), "subetapa": {"codigo": "concluida", "rotulo": "Concluída"}}
+    est = p.trilhas[chave].estado
+    return {"trilha": chave, "rotulo": catalog.rotulo_trilha(chave), "subetapa": {"codigo": est, "rotulo": catalog.humanizar(est)}}
+
+
+def proxima_acao_mais_urgente(p: Processo) -> Optional[tuple[str, dict[str, Any]]]:
+    """`(trilha, proxima_acao)` of the most urgent open next action (earliest prazo; no prazo last)."""
+    candidatas = [(k, t.proxima_acao) for k, t in p.trilhas.items() if t.proxima_acao and t.estado not in pack.trilha(k).estados_finais]
+    if p.proxima_acao_proposta and p.fase == "proposta":
+        candidatas.append(("proposta", p.proxima_acao_proposta))
+    if not candidatas:
+        return None
+    return min(candidatas, key=lambda kv: (prazo_de(kv[1]) is None, prazo_de(kv[1]) or date.max, kv[0]))
+
+
+# --------------------------------------------------------------------------- composition (D22/D23/D29)
+
+_VENCIMENTOS = set(pack.SINAL_VENCIMENTOS)
+_MARCOS = set(pack.MARCOS_DA_ENTRADA)
+_ORDEM_MARCOS = {m: i for i, m in enumerate(pack.MARCOS_DA_ENTRADA)}
+
+
+def _data_ok(v: Any) -> bool:
+    return pack.validar_campo(pack.CampoDef("d", "data"), v)
+
+
+def validar_composicao(comp: Mapping[str, Any], *, forma: Optional[str] = None) -> dict[str, Any]:
+    """Validate + normalise a payment composition (integer cents). Raises the contract's 422s:
+    `composicao_nao_confere` (D23 sum check), `entrada_apos_financiamento` (D29), `campo_invalido`."""
+    valor = comp["valor_proposto_centavos"]
+    sinal = dict(comp["sinal"])
+    entradas = [dict(e) for e in comp.get("entradas") or []]
+    fgts = comp.get("fgts_centavos") or 0
+    saldo = dict(comp["saldo"])
+    via = saldo["via"]
+    if via not in ("financiamento_bancario", "escritura"):
+        raise invalid("campo_invalido", "Valor inválido para saldo.via.", chave="saldo.via")
+    if valor <= 0:
+        raise invalid("campo_invalido", "Valor inválido para valor_proposto_centavos.", chave="valor_proposto_centavos")
+    if sinal.get("vencimento") not in _VENCIMENTOS:
+        raise invalid("campo_invalido", "Valor inválido para sinal.vencimento.", chave="sinal.vencimento")
+    if (sinal["vencimento"] == "data") != (sinal.get("data") is not None) or (sinal.get("data") is not None and not _data_ok(sinal["data"])):
+        raise invalid("campo_invalido", "A data do sinal é obrigatória (e só vale) quando o vencimento é uma data.", chave="sinal.data")
+    for i, e in enumerate(entradas):
+        if e.get("marco") not in _MARCOS:
+            raise invalid("campo_invalido", "Valor inválido para entrada.marco.", chave=f"entradas[{i}].marco")
+        if (e["marco"] == "data") != (e.get("data") is not None) or (e.get("data") is not None and not _data_ok(e["data"])):
+            raise invalid("campo_invalido", "A data da entrada é obrigatória (e só vale) quando o marco é uma data.", chave=f"entradas[{i}].data")
+        if e["valor_centavos"] <= 0:
+            raise invalid("campo_invalido", "Valor inválido para entrada.valor_centavos.", chave=f"entradas[{i}].valor_centavos")
+    soma = sinal["valor_centavos"] + sum(e["valor_centavos"] for e in entradas) + fgts + saldo["valor_centavos"]
+    if soma != valor:
+        raise invalid("composicao_nao_confere", esperado=valor, soma=soma, diferenca_centavos=valor - soma)
+    assinatura = comp.get("assinatura_financiamento_data")
+    if assinatura is not None and not _data_ok(assinatura):
+        raise invalid("campo_invalido", "Valor inválido para assinatura_financiamento_data.", chave="assinatura_financiamento_data")
+    financiado = via == "financiamento_bancario"
+    if financiado:
+        # The bank contract has the force of a deed: nothing is paid after it (D29). A milestone entrada is by definition at or
+        # before it; a DATED entrada must not fall after the scheduled signing when that date is known.
+        for i, e in enumerate(entradas):
+            if e["marco"] == "data" and assinatura is not None and e["data"] > assinatura:
+                raise invalid("entrada_apos_financiamento", entrada_indice=i)
+        if comp.get("banco") not in catalog.BANCOS:
+            raise invalid("campo_invalido", "Informe o banco do financiamento.", chave="banco")
+        if comp.get("banco") == "outro" and not comp.get("banco_texto"):
+            raise invalid("campo_invalido", "Informe qual é o banco.", chave="banco_texto")
+        if comp.get("origem_financiamento") not in catalog.ORIGENS_FINANCIAMENTO:
+            raise invalid("campo_invalido", "Informe a origem do financiamento.", chave="origem_financiamento")
+    else:
+        if comp.get("banco") or comp.get("origem_financiamento") or comp.get("banco_texto"):
+            raise invalid("campo_invalido", "Banco e origem só valem com financiamento.", chave="banco")
+        if assinatura is not None:
+            raise invalid("campo_invalido", "A data de assinatura do financiamento só vale com financiamento.", chave="assinatura_financiamento_data")
+    if forma is not None and (forma in pack.MODALIDADES_FINANCIAMENTO) != financiado:
+        raise invalid("campo_invalido", "A forma de pagamento não combina com o saldo informado.", chave="saldo.via")
+    out = {"valor_proposto_centavos": valor, "sinal": sinal, "entradas": entradas, "fgts_centavos": fgts, "saldo": saldo}
+    for k in ("banco", "origem_financiamento", "assinatura_financiamento_data"):
+        if comp.get(k) is not None:
+            out[k] = comp[k]
+    return out
+
+
+def _sem_texto_livre(comp: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in comp.items() if k != "banco_texto"}
+
+
+# --------------------------------------------------------------------------- authorization per event
+
+#: `staff`: dono/admin. `corretor_p`: staff OR a participant corretor. `dono`: only the owner. Everything else is staff.
+ACESSO_DO_EVENTO: dict[str, str] = {
+    "contraproposta_do_vendedor_registrada": "corretor_p", "contraproposta_do_comprador_registrada": "corretor_p",
+    "proposta_reenviada": "corretor_p", "comentario_adicionado": "corretor_p", "processo_reaberto": "dono",
+}
+
+
+def exige_papel(evento: str, caller: Caller, p: Processo) -> None:
+    nivel = ACESSO_DO_EVENTO.get(evento, "staff")
+    if caller.is_staff:
+        if nivel == "dono" and not caller.is_dono:
+            raise forbidden("papel_insuficiente", exige="dono")
+        return
+    if nivel == "corretor_p":
+        if not p.eh_participante(caller.user_id):
+            raise forbidden("sem_acesso")
+        return
+    raise forbidden("papel_insuficiente", exige="staff")
+
+
+# --------------------------------------------------------------------------- decide
+
+
+def _meta_proxima(responsavel: Optional[str], codigo: str, prazo: Optional[date]) -> Optional[dict[str, Any]]:
+    if not responsavel:
+        return None
+    return {"responsavel_user_id": responsavel, "codigo": codigo, "prazo": prazo.isoformat() if prazo else None}
+
+
+def _donos_ou_erro(ctx: Ctx) -> Optional[str]:
+    return ctx.donos[0] if ctx.donos else None
+
+
+def _texto(ctx: Ctx, d: Decisao, nome: str, tipo: str, texto: Optional[str]) -> Optional[str]:
+    if texto is None or not str(texto).strip():
+        return None
+    tid = ctx.novo_id(nome)
+    d.textos.append(TextoNovo(tid, tipo, str(texto)))
+    return tid
+
+
+def _check_estado(p: Processo, evento: str) -> None:
+    if p.terminal and evento not in ("comentario_adicionado", "processo_reaberto"):
+        raise conflict("processo_encerrado" if p.estado == "encerrado" else "processo_cancelado")
+
+
+def _edge(machine: Any, estado: Optional[str], evento: str, caller: Caller, fatos_: Iterable[str]) -> str:
+    dec = machine.decide(estado, evento, grants=caller.grants_do_dominio(), facts=_so_declaradas(machine, fatos_))
+    if dec.allowed:
+        return dec.to_state  # type: ignore[return-value]
+    if dec.code == Code.MISSING_GRANT:
+        raise forbidden("papel_insuficiente", exige=dec.edge.requires if dec.edge else None)
+    if dec.code == Code.GUARD_FAILED:
+        raise conflict("guarda_nao_satisfeita", guarda=dec.failed_guard, faltando=[dec.failed_guard])
+    if dec.code == Code.ILLEGAL_TRANSITION:
+        raise conflict("transicao_invalida", de=estado, para=None)
+    raise DomainError(404, "comando_desconhecido")
+
+
+def _so_declaradas(machine: Any, fatos_: Iterable[str]) -> list[str]:
+    declared = {g for e in machine.edges for g in e.guards}
+    return [f for f in fatos_ if f in declared]
+
+
+def decidir(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    """Decide ONE command on an EXISTING process (creation is `decidir_criacao`). `body` is already schema-validated."""
+    exige_papel(evento, caller, p)
+    _check_estado(p, evento)
+    handler = _HANDLERS.get(evento)
+    if handler is not None:
+        return handler(evento, body, p, caller, ctx)
+    trilha = _trilha_do_evento(evento, body.get("trilha"), p)
+    if trilha is None:
+        raise DomainError(404, "comando_desconhecido")
+    return _decidir_edge_da_trilha(evento, trilha, body, p, caller, ctx)
+
+
+def eventos_conhecidos() -> frozenset[str]:
+    nomes = set(_HANDLERS) | {e.event for t in pack.TRILHAS for e in t.machine.edges if e.source is not None}
+    return frozenset(nomes)
+
+
+# ---- creation
+
+
+def decidir_criacao(body: Mapping[str, Any], caller: Caller, ctx: Ctx, processo_id: str) -> Decisao:
+    if ctx.imovel is None:
+        raise invalid("imovel_nao_encontrado")
+    corretor = caller.user_id
+    if body.get("corretor_user_id") and str(body["corretor_user_id"]) != caller.user_id:
+        if not caller.is_staff:
+            raise forbidden("papel_insuficiente", exige="staff")
+        if str(body["corretor_user_id"]) not in ctx.corretores_da_org:
+            raise invalid("participante_invalido")
+        corretor = str(body["corretor_user_id"])
+    forma = body["forma"]
+    if forma not in pack.MODALIDADES:
+        raise invalid("campo_invalido", "Valor inválido para forma.", chave="forma")
+    if body.get("validade") and body["validade"] < ctx.hoje.isoformat():
+        raise invalid("campo_invalido", "A validade não pode ficar no passado.", chave="validade")
+    comp = validar_composicao(body["composicao"], forma=forma)
+    d = Decisao()
+    para = pack.PROCESSO.apply(None, "proposta_registrada")
+    comprador = _texto(ctx, d, "comprador", "comprador_nome", body["comprador_nome"])
+    condicoes = _texto(ctx, d, "condicoes", "condicoes", body.get("condicoes"))
+    _texto(ctx, d, "comprador_telefone", "comprador_telefone", body.get("comprador_telefone"))
+    _texto(ctx, d, "comprador_documento", "comprador_documento", body.get("comprador_documento"))
+    if comp.get("banco") == "outro":
+        _texto(ctx, d, "banco_texto", "banco_texto", body["composicao"].get("banco_texto"))
+    dono = _donos_ou_erro(ctx)
+    d.eventos.append(("proposta_registrada", {
+        "para": para, "imovel_codigo": ctx.imovel["codigo"], "corretor_user_id": corretor, "forma": forma,
+        "validade": body.get("validade"), "composicao": _sem_texto_livre(comp), "comprador_texto_id": comprador,
+        "condicoes_texto_id": condicoes, "origem": "corretor" if not caller.is_staff else "equipe",
+        "proxima_acao": _meta_proxima(dono, "avaliar_proposta", _mais_dias(ctx.hoje, 1)),
+    }))
+    d.eventos.append(("acesso_concedido", {"user_id": corretor, "papel": PAPEL_PARTICIPANTE}))
+    d.avisos.append(AvisoPedido("proposta_registrada", tuple(ctx.donos), ctx.imovel["codigo"]))
+    return d
+
+
+def _mais_dias(d: date, n: int) -> date:
+    from datetime import timedelta
+
+    return d + timedelta(days=n)
+
+
+# ---- proposal phase handlers
+
+
+def _h_edge_processo(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    para = _edge(pack.PROCESSO, p.estado, evento, caller, fatos(p))
+    d = Decisao()
+    data: dict[str, Any] = {"de": p.estado, "para": para}
+    if evento == "proposta_devolvida_ao_corretor":
+        if not str(body.get("motivo") or "").strip():
+            raise invalid("motivo_obrigatorio")
+        data["motivo_texto_id"] = _texto(ctx, d, "motivo", "motivo", body["motivo"])
+        data["proxima_acao"] = _meta_proxima(p.corretor_user_id, "ajustar_proposta", _mais_dias(ctx.hoje, 2))
+        d.avisos.append(AvisoPedido("etapa_mudou", (p.corretor_user_id,) if p.corretor_user_id else (), p.imovel_codigo, "Proposta"))
+    elif evento == "proposta_reenviada":
+        data["proxima_acao"] = _meta_proxima(_donos_ou_erro(ctx), "avaliar_proposta", _mais_dias(ctx.hoje, 1))
+    elif evento in ("proposta_avaliacao_iniciada", "proposta_avaliada"):
+        data["proxima_acao"] = None if body.get("proxima_acao_removida", True) else p.proxima_acao_proposta
+        if body.get("nota"):
+            data["nota_texto_id"] = _texto(ctx, d, "nota", "nota", body["nota"])
+    d.eventos.append((evento, data))
+    return d
+
+
+def _h_contraproposta(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    para = _edge(pack.PROCESSO, p.estado, evento, caller, fatos(p))
+    comp = validar_composicao(body["composicao"], forma=p.forma)
+    d = Decisao()
+    lado = "comprador" if evento.endswith("comprador_registrada") else (body.get("lado") or "vendedor")
+    if lado not in ("comprador", "vendedor", "gilson") or (lado == "gilson" and "vendedor" not in evento):
+        raise invalid("campo_invalido", "Valor inválido para lado.", chave="lado")
+    if body.get("condicoes"):
+        _texto(ctx, d, "condicoes", "condicoes", body["condicoes"])
+    if comp.get("banco") == "outro":
+        _texto(ctx, d, "banco_texto", "banco_texto", body["composicao"].get("banco_texto"))
+    d.eventos.append((evento, {
+        "de": p.estado, "para": para, "lado": lado, "composicao": _sem_texto_livre(comp), "validade": body.get("validade"),
+        "proxima_acao": _meta_proxima(_donos_ou_erro(ctx), "avaliar_contraproposta", _mais_dias(ctx.hoje, 1))}))
+    d.avisos.append(AvisoPedido("proposta_registrada", tuple(ctx.donos), p.imovel_codigo))
+    return d
+
+
+def _h_expirada(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    para = _edge(pack.PROCESSO, p.estado, evento, caller, fatos(p))
+    return Decisao(eventos=[(evento, {"de": p.estado, "para": para, "proxima_acao": None})])
+
+
+def _h_renovada(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    para = _edge(pack.PROCESSO, p.estado, evento, caller, fatos(p))
+    if body["nova_validade"] < ctx.hoje.isoformat():
+        raise invalid("campo_invalido", "A validade não pode ficar no passado.", chave="nova_validade")
+    base = p.rodadas[-1].composicao if p.rodadas else None
+    comp = validar_composicao(body["composicao"], forma=p.forma) if body.get("composicao") else base
+    lado = p.rodadas[-1].lado if p.rodadas else "comprador"
+    return Decisao(eventos=[(evento, {"de": p.estado, "para": para, "lado": lado, "composicao": comp, "validade": body["nova_validade"],
+                                       "proxima_acao": _meta_proxima(_donos_ou_erro(ctx), "avaliar_proposta", _mais_dias(ctx.hoje, 1))})])
+
+
+def _h_aceita(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    para = _edge(pack.PROCESSO, p.estado, evento, caller, fatos(p))
+    modalidade = body["modalidade"]
+    if modalidade not in pack.MODALIDADES:
+        raise invalid("campo_invalido", "Valor inválido para modalidade.", chave="modalidade")
+    comp = validar_composicao(body["composicao"], forma=modalidade)
+    if ctx.outro_aceito_no_imovel:
+        raise conflict("imovel_ja_com_proposta_aceita")
+    d = Decisao(preterir_concorrentes=True)
+    if comp.get("banco") == "outro":
+        _texto(ctx, d, "banco_texto", "banco_texto", body["composicao"].get("banco_texto"))
+    abertas = {t.chave: t.estado_inicial for t in pack.trilhas_para(modalidade)}
+    d.eventos.append((evento, {"de": p.estado, "para": para, "modalidade": modalidade, "composicao": _sem_texto_livre(comp),
+                               "trilhas": abertas, "proxima_acao": None}))
+    if p.corretor_user_id:
+        d.avisos.append(AvisoPedido("etapa_mudou", (p.corretor_user_id,), p.imovel_codigo, "Contrato"))
+    return d
+
+
+def _h_encerra_proposta(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    para = _edge(pack.PROCESSO, p.estado, evento, caller, fatos(p))
+    if not str(body.get("motivo") or "").strip():
+        raise invalid("motivo_obrigatorio")
+    d = Decisao()
+    d.eventos.append((evento, {"de": p.estado, "para": para, "motivo_texto_id": _texto(ctx, d, "motivo", "motivo", body["motivo"]),
+                               "motivo_codigo": body.get("motivo_codigo"), "proxima_acao": None}))
+    if p.corretor_user_id:
+        d.avisos.append(AvisoPedido("etapa_mudou", (p.corretor_user_id,), p.imovel_codigo, catalog.humanizar(para)))
+    return d
+
+
+# ---- process-level handlers
+
+
+def _h_encerrado(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    """D19: closing needs the NF emitted; ONLY the Dono may close without it, with a written motivo (>= 10 chars)."""
+    sem_nf = bool(body.get("sem_nota_fiscal"))
+    motivo = str(body.get("motivo") or "").strip()
+    if sem_nf:
+        if not caller.is_dono:
+            raise conflict("guarda_nao_satisfeita", guarda="nota_fiscal_emitida", faltando=["nota_fiscal_emitida"])
+        if len(motivo) < 10:
+            raise invalid("motivo_obrigatorio", "Para encerrar sem nota fiscal, escreva o motivo (mínimo 10 caracteres).")
+    para = _edge(pack.PROCESSO, p.estado, evento, caller, fatos(p, sem_nf_autorizado=sem_nf))
+    d = Decisao()
+    data: dict[str, Any] = {"de": p.estado, "para": para, "sem_nota_fiscal": sem_nf}
+    if sem_nf:
+        data["motivo_texto_id"] = _texto(ctx, d, "motivo", "motivo", motivo)
+    if body.get("nota"):
+        data["nota_texto_id"] = _texto(ctx, d, "nota", "nota", body["nota"])
+    d.eventos.append((evento, data))
+    return d
+
+
+def _h_cancelado(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    if not str(body.get("motivo") or "").strip():
+        raise invalid("motivo_obrigatorio")
+    d = Decisao()
+    para = _edge(pack.PROCESSO, p.estado, evento, caller, {*fatos(p), "tem_motivo"})
+    d.eventos.append((evento, {"de": p.estado, "para": para, "motivo_texto_id": _texto(ctx, d, "motivo", "motivo", body["motivo"]),
+                               "motivo_codigo": body.get("motivo_codigo")}))
+    if p.corretor_user_id:
+        d.avisos.append(AvisoPedido("etapa_mudou", (p.corretor_user_id,), p.imovel_codigo, "Cancelado"))
+    return d
+
+
+def _h_reaberto(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    if p.estado not in ("encerrado", "cancelado"):
+        raise conflict("transicao_invalida", de=p.estado, para="em_andamento")
+    if not p.trilhas:
+        raise conflict("transicao_invalida", de=p.estado, para=None)
+    if not str(body.get("motivo") or "").strip():
+        raise invalid("motivo_obrigatorio")
+    d = Decisao()
+    d.eventos.append((evento, {"de": p.estado, "para": "em_andamento", "motivo_texto_id": _texto(ctx, d, "motivo", "motivo", body["motivo"])}))
+    return d
+
+
+def _h_comentario(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    visib = body.get("visibilidade") or "equipe"
+    if visib not in ("status", "equipe"):
+        raise invalid("campo_invalido", "Valor inválido para visibilidade.", chave="visibilidade")
+    trilha = body.get("trilha")
+    if trilha is not None and trilha != "proposta" and trilha not in {t.chave for t in pack.TRILHAS}:
+        raise invalid("campo_invalido", "Valor inválido para trilha.", chave="trilha")
+    cid = ctx.novo_id("comentario")
+    d = Decisao(comentario={"comentario_id": cid, "trilha": trilha, "texto": str(body["texto"]), "visibilidade": visib,
+                            "autor_user_id": caller.user_id})
+    # Two event types so the "unread" audience filter (by TYPE) can tell a team-only note from one on the Status timeline.
+    d.eventos.append(("comentario_publicado" if visib == "status" else "comentario_adicionado",
+                      {"comentario_id": cid, "trilha_ref": trilha, "visibilidade": visib}))
+    return d
+
+
+def _h_acesso(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    uid = str(body["user_id"])
+    if evento == "acesso_concedido":
+        if uid not in ctx.corretores_da_org:
+            raise invalid("participante_invalido")
+        if p.eh_participante(uid):
+            raise conflict("participante_ja_existe")
+        return Decisao(eventos=[(evento, {"user_id": uid, "papel": PAPEL_PARTICIPANTE})])
+    if not p.eh_participante(uid):
+        raise invalid("participante_invalido")
+    d = Decisao()
+    data: dict[str, Any] = {"user_id": uid}
+    if body.get("motivo"):
+        data["motivo_texto_id"] = _texto(ctx, d, "motivo", "motivo", body["motivo"])
+    d.eventos.append((evento, data))
+    return d
+
+
+def _h_proxima_acao(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    chave = body["trilha"]
+    _exige_trilha_aberta(p, chave)
+    d = Decisao()
+    if evento == "proxima_acao_removida":
+        d.eventos.append((evento, {"trilha": chave}))
+        return d
+    prazo = body.get("prazo")
+    if prazo is not None and (not _data_ok(prazo) or prazo < ctx.hoje.isoformat()):
+        raise invalid("prazo_no_passado" if _data_ok(prazo) else "campo_invalido", chave="prazo")
+    tid = _texto(ctx, d, "proxima_acao", "proxima_acao", body["texto"])
+    proxima = {"responsavel_user_id": str(body["responsavel_user_id"]), "texto_id": tid, "prazo": prazo}
+    d.eventos.append((evento, {"trilha": chave, "proxima_acao": proxima}))
+    if str(body["responsavel_user_id"]) != caller.user_id:
+        d.avisos.append(AvisoPedido("responsavel_mudou", (str(body["responsavel_user_id"]),), p.imovel_codigo, catalog.rotulo_leigo_trilha(chave)))
+    return d
+
+
+def _exige_trilha_aberta(p: Processo, chave: str) -> None:
+    if chave == "proposta":
+        if p.fase != "proposta":
+            raise conflict("transicao_invalida", de=p.estado, para=None)
+        return
+    if chave not in p.trilhas:
+        raise invalid("campo_invalido", "Esta trilha não está aberta neste processo.", chave="trilha")
+
+
+def _validar_campos(chave: str, campos: Mapping[str, Any], ctx: Ctx, d: Decisao, prefixo: str) -> dict[str, Any]:
+    defs = {c.nome: c for c in pack.trilha(chave).campos}
+    out: dict[str, Any] = {}
+    for nome, valor in campos.items():
+        c = defs.get(nome)
+        if c is None:
+            raise invalid("campo_invalido", f"Campo desconhecido: {nome}.", chave=nome)
+        if valor is None:
+            out[nome] = None
+            continue
+        if c.tipo == "referencia" and isinstance(valor, str) and not pack.validar_campo(c, valor):
+            out[nome] = _texto(ctx, d, f"{prefixo}:{nome}", nome, valor)   # free text -> mutable table, the field holds the id
+            if out[nome] is None:
+                raise invalid("campo_invalido", chave=nome)
+            continue
+        if not pack.validar_campo(c, valor):
+            raise invalid("campo_invalido", f"Valor inválido para {nome}.", chave=nome)
+        out[nome] = valor
+    return out
+
+
+def _h_campos(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    chave = body["trilha"]
+    if chave == "proposta" or chave not in p.trilhas:
+        raise invalid("campo_invalido", "Esta trilha não está aberta neste processo.", chave="trilha")
+    d = Decisao()
+    campos = _validar_campos(chave, body["campos"], ctx, d, "campos")
+    data: dict[str, Any] = {"trilha": chave, "campos": campos, "schema_v": 1}
+    if body.get("texto_publico"):
+        data["texto_publico_id"] = _texto(ctx, d, "texto_publico", "texto_publico", body["texto_publico"])
+    d.eventos.append((evento, data))
+    return d
+
+
+def _h_correcao(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    chave = body["trilha"]
+    if chave not in p.trilhas:
+        raise invalid("campo_invalido", "Esta trilha não está aberta neste processo.", chave="trilha")
+    if not str(body.get("motivo") or "").strip():
+        raise invalid("motivo_obrigatorio")
+    if not pack.correcao_valida(chave, body["subetapa"], True):
+        raise invalid("campo_invalido", "Subetapa inexistente nesta trilha.", chave="subetapa")
+    d = Decisao()
+    d.eventos.append((evento, {"trilha": chave, "de": p.trilhas[chave].estado, "para": body["subetapa"],
+                               "motivo_texto_id": _texto(ctx, d, "motivo", "motivo", body["motivo"])}))
+    return d
+
+
+_HANDLERS = {
+    "proposta_avaliacao_iniciada": _h_edge_processo, "proposta_avaliada": _h_edge_processo,
+    "proposta_devolvida_ao_corretor": _h_edge_processo, "proposta_reenviada": _h_edge_processo,
+    "contraproposta_do_vendedor_registrada": _h_contraproposta, "contraproposta_do_comprador_registrada": _h_contraproposta,
+    "proposta_expirada": _h_expirada, "proposta_renovada": _h_renovada, "proposta_aceita": _h_aceita,
+    "proposta_recusada": _h_encerra_proposta, "proposta_desistida": _h_encerra_proposta,
+    "processo_encerrado": _h_encerrado, "processo_cancelado": _h_cancelado, "processo_reaberto": _h_reaberto,
+    "comentario_adicionado": _h_comentario, "acesso_concedido": _h_acesso, "acesso_revogado": _h_acesso,
+    "proxima_acao_definida": _h_proxima_acao, "proxima_acao_removida": _h_proxima_acao,
+    "campos_da_trilha_atualizados": _h_campos, pack.CORRECAO_EVENT: _h_correcao,
+}
+
+# --------------------------------------------------------------------------- table-driven track edges
+
+
+def _trilha_do_evento(evento: str, pedida: Optional[str], p: Processo) -> Optional[str]:
+    """The OPEN track whose machine has an edge named `evento` (the ITBI events exist in both T4 variants, which never coexist)."""
+    candidatas = [t.chave for t in pack.TRILHAS if any(e.event == evento and e.source is not None for e in t.machine.edges)]
+    if not candidatas:
+        return None
+    if pedida is not None:
+        return pedida if pedida in candidatas else None
+    abertas = [c for c in candidatas if c in p.trilhas]
+    return abertas[0] if abertas else candidatas[0]
+
+
+#: Per event: the typed fields the edge itself must/may carry (D27 ITBI, D34 NF, registro...), beyond the generic `data`.
+_OBRIGATORIOS: dict[str, tuple[str, ...]] = {
+    "itbi_guia_emitida": ("itbi_municipio", "itbi_valor", "itbi_data_emissao"),
+    "nota_fiscal_emitida": ("nota_fiscal_numero", "nota_fiscal_data_emissao"),
+    "registro_protocolado": ("data_entrada_cartorio", "protocolo"),
+}
+
+
+def _decidir_edge_da_trilha(evento: str, chave: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    if p.fase != "em_andamento":
+        raise conflict("transicao_invalida", de=p.estado, para=None)
+    tr = p.trilhas.get(chave)
+    if tr is None:
+        raise invalid("campo_invalido", "Esta trilha não está aberta neste processo.", chave="trilha")
+    trilha = pack.trilha(chave)
+    para = _edge(trilha.machine, tr.estado, evento, caller, fatos(p))
+    if evento == "minuta_aprovada" and not caller.aal2:   # AFTER the role check: a non-approver is 403 papel_insuficiente first
+        raise forbidden("aal2_obrigatorio", step_up=True)
+    d = Decisao()
+    campos = _validar_campos(chave, dict(body.get("data") or {}), ctx, d, evento)
+    faltando = [c for c in _OBRIGATORIOS.get(evento, ()) if campos.get(c) in (None, "")]
+    if faltando:
+        raise invalid("campo_invalido", f"Informe: {', '.join(faltando)}.", chave=faltando[0], faltando=faltando)
+    if evento == "itbi_guia_emitida":
+        municipio_id = campos["itbi_municipio"]
+        municipio = next((t.texto for t in d.textos if t.id == municipio_id), None)
+        if municipio is None or municipio not in ctx.regras_itbi:
+            if body.get("prazo_legal_override") and body.get("motivo"):
+                campos["itbi_prazo_legal"] = body["prazo_legal_override"]
+            else:
+                raise invalid("campo_invalido", "Município sem regra de prazo do ITBI cadastrada.", chave="itbi_municipio", codigo="municipio_sem_regra_itbi")
+        else:
+            campos["itbi_prazo_legal"] = pack.prazo_legal_itbi(municipio, campos["itbi_data_emissao"], ctx.regras_itbi)
+    data: dict[str, Any] = {"trilha": chave, "de": tr.estado, "para": para}
+    if campos:
+        data["campos"] = campos
+    if body.get("nota"):
+        data["nota_texto_id"] = _texto(ctx, d, "nota", "nota", body["nota"])
+    if body.get("versao_n") is not None:
+        data["versao_n"] = int(body["versao_n"])
+    if body.get("documento_ids"):
+        data["documento_ids"] = [str(x) for x in body["documento_ids"]]
+    d.eventos.append((evento, data))
+    d.congelar_aliquota = evento == "nota_fiscal_emitida"
+    # `etapa_mudou` goes to the corretor when the DERIVED main stage changes (contract § 9)
+    depois = _simular(p, evento, data)
+    if p.corretor_user_id and etapa_principal(depois)["trilha"] != etapa_principal(p)["trilha"]:
+        d.avisos.append(AvisoPedido("etapa_mudou", (p.corretor_user_id,), p.imovel_codigo, catalog.rotulo_leigo_trilha(etapa_principal(depois)["trilha"])))
+    if evento == "minuta_enviada_para_aprovacao":
+        d.avisos.append(AvisoPedido("minuta_enviada", tuple(ctx.donos), p.imovel_codigo))
+    elif evento == "minuta_aprovada":
+        d.avisos.append(AvisoPedido("minuta_aprovada", tuple(ctx.donos), p.imovel_codigo))
+    return d
+
+
+def _simular(p: Processo, evento: str, data: dict[str, Any]) -> Processo:
+    import copy
+
+    q = copy.deepcopy(p)
+    _apply_trilha(q, evento, data)
+    return q

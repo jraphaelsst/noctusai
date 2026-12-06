@@ -216,10 +216,20 @@ def test_unknown_state_is_distinct_everywhere():
     assert not isinstance(exc.value, InvalidTransition)
 
 
-def test_creation_edge_must_be_named_created():
-    with pytest.raises(StateMachineError):
-        StateMachine("x", states=("a",), edges=(Edge("born", None, "a"),))
+def test_creation_edge_may_carry_a_named_event_but_never_free_text():
+    for bad in ("Born!", "born now", "1born", ""):
+        with pytest.raises(StateMachineError):
+            StateMachine("x", states=("a",), edges=(Edge(bad, None, "a"),))
     assert StateMachine("x", states=("a",), edges=(Edge("created", None, "a"),)).apply(None, "created") == "a"
+    m = StateMachine("x", states=("a", "b"), edges=(
+        Edge("proposta_registrada", None, "a"), Edge("imported_initial_state", None, "b"),
+    ))
+    assert m.apply(None, "proposta_registrada") == "a"
+    assert m.apply(None, "imported_initial_state") == "b"
+    assert set(m.legal_events(None)) == {"proposta_registrada", "imported_initial_state"}
+    assert m.decide(None, "proposta_registrada").allowed is True
+    with pytest.raises(StateMachineError):  # same creation event twice stays deterministic
+        StateMachine("x", states=("a", "b"), edges=(Edge("born", None, "a"), Edge("born", None, "b")))
 
 
 def test_from_pairs_tags_every_edge_legacy_pair_and_names_creation_created():
