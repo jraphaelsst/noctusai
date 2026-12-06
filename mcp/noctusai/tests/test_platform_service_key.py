@@ -60,6 +60,13 @@ class TestMint:
         out = _mint(adm, scopes=["imoveis:write"])
         assert out["ok"] is False and out["status"] == "invalid_argument" and adm.rows == {}
 
+    def test_a_narrow_processos_key_carries_only_the_scope_asked_for(self):
+        adm = _admin()
+        out = _mint(adm, label="assistant-bff", scopes=["processos:*"])
+        assert out["status"] == "minted", out
+        [row] = adm.rows[SCHEMA]
+        assert row["scopes"] == ["processos:*"] and row["issuer"] == PLATFORM_TOKEN_ISSUER
+
     def test_label_and_org_are_required(self):
         assert _call(_admin(), "mint", confirm=True)["status"] == "invalid_argument"
         assert _call(_admin(), "mint", label="x", org_id="nope", confirm=True)["status"] == "invalid_argument"
