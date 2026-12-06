@@ -1,6 +1,6 @@
 """WHO is this user, in THIS org -- resolved by SW from the trusted rows, never from what the BFF (or `user_metadata`) says.
 
-`org_memberships` (status active) gives the role: `owner` -> dono, `admin` -> admin, `member` -> corretor (contract assumption A1);
+`org_memberships` (status active) gives the role: `owner` -> dono, `admin` -> admin, `member` and the market role `corretor` -> corretor;
 the capabilities (`minuta.aprovar`: Gilson + Marina) come from `social_wiring.processo_permissoes` (org-scoped; the global
 `public.user_permission_grants` has no org column, so it can never answer "in THIS org"). Names/phones come from `noctus_users`.
 Protocol + Fake + Supabase; the Fake backs every test.
@@ -13,7 +13,7 @@ from noctusai_lib.domain.org_memberships import get_membership, list_active_memb
 
 from .domain import GRANT_APROVAR_MINUTA
 
-_PAPEL_DO_ORG_ROLE = {"owner": "dono", "admin": "admin", "member": "corretor"}
+_PAPEL_DO_ORG_ROLE = {"owner": "dono", "admin": "admin", "member": "corretor", "corretor": "corretor"}
 CAPACIDADES = (GRANT_APROVAR_MINUTA,)
 
 
