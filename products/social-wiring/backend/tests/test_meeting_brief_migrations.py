@@ -19,3 +19,13 @@ def test_391_declares_tier_org_on_every_table_and_grants_no_update_or_delete():
         assert f"COMMENT ON TABLE social_wiring.{table} IS 'tier:org'" in SQL, table
     assert "GRANT SELECT, INSERT" in SQL and "UPDATE" not in SQL.split("GRANT")[-1].split(";")[0]
     assert "ENABLE ROW LEVEL SECURITY" in SQL
+
+
+def test_402_meeting_lifecycle_is_append_only_events_tiered_and_guarded():
+    sql = migration_path(PRODUCT_DIR, "ads_meeting_lifecycle").read_text()
+    assert "COMMENT ON TABLE social_wiring.ads_meeting_events IS 'tier:org'" in sql
+    assert "GRANT SELECT, INSERT ON TABLE social_wiring.ads_meeting_events TO service_role" in sql
+    assert "GRANT UPDATE" not in sql and "GRANT ALL" not in sql and "status" not in sql.split("CREATE TABLE")[1].split(");")[0].lower()
+    assert "event_type IN ('closed', 'reopened')" in sql and "ENABLE ROW LEVEL SECURITY" in sql
+    assert "ads_meeting_snapshots (migration 391)" in sql and "dec_sessions (migration 390)" in sql
+    assert "NOC-REMEDIATE[decisions-session-lifecycle]" in sql

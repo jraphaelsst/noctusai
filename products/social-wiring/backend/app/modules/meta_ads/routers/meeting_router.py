@@ -187,6 +187,31 @@ def open_meeting(
         org_id=org_id, week_start=body.week_start, participants=[p.model_dump() for p in body.participants], actor_id=_actor(ctx)))
 
 
+@router.post("/{meeting_id}/close")
+@access_tier("org", reason=_TIER_REASON)
+def close_meeting(
+    meeting_id: UUID,
+    org_id: UUID = Depends(require_org_admin_or_platform_service),
+    ctx: AuthContext = Depends(get_auth_context),
+    service: MeetingService = Depends(get_meeting_service),
+) -> dict[str, Any]:
+    """Close the meeting (who + when recorded). While closed, new decisions and feedback are 409 ``reuniao_encerrada``;
+    grading the outcome of past decisions stays open. Closing a closed meeting is 409 ``reuniao_ja_encerrada``."""
+    return service.close_meeting(org_id=org_id, meeting_id=str(meeting_id), actor_id=_actor(ctx))
+
+
+@router.post("/{meeting_id}/reopen")
+@access_tier("org", reason=_TIER_REASON)
+def reopen_meeting(
+    meeting_id: UUID,
+    org_id: UUID = Depends(require_org_admin_or_platform_service),
+    ctx: AuthContext = Depends(get_auth_context),
+    service: MeetingService = Depends(get_meeting_service),
+) -> dict[str, Any]:
+    """Reopen a closed meeting (closed by mistake). Reopening an open one is 409 ``reuniao_nao_encerrada``."""
+    return service.reopen_meeting(org_id=org_id, meeting_id=str(meeting_id), actor_id=_actor(ctx))
+
+
 @router.post("/{meeting_id}/decisions", status_code=status.HTTP_201_CREATED)
 @access_tier("org", reason=_TIER_REASON)
 def record_decision(

@@ -92,6 +92,7 @@ export function ImoveisTable({
   totalSpendCents,
   loading,
   meetingId,
+  meetingClosed = false,
   feedback,
 }: {
   properties: BriefProperty[];
@@ -99,6 +100,8 @@ export function ImoveisTable({
   totalSpendCents: number;
   loading: boolean;
   meetingId: string | null;
+  /** A closed meeting refuses new quality verdicts (reopen it to change them). */
+  meetingClosed?: boolean;
   feedback: Record<string, FeedbackEntry> | undefined;
 }) {
   const [sortKey, setSortKey] = useState<SortKey>("spend");
@@ -238,6 +241,7 @@ export function ImoveisTable({
                         weekDays={weekDays}
                         totalSpendCents={totalSpendCents}
                         meetingOpen={!!meetingId}
+                        meetingClosed={meetingClosed}
                         verdict={feedback?.[p.property_code]}
                         onRate={() => setRating(p.property_code)}
                       />
@@ -252,7 +256,7 @@ export function ImoveisTable({
           </>
         )}
       </CardContent>
-      {meetingId && ratingRow && (
+      {meetingId && !meetingClosed && ratingRow && (
         <FeedbackDialog
           key={ratingRow.property_code}
           meetingId={meetingId}
@@ -270,6 +274,7 @@ function PropertyRow({
   weekDays,
   totalSpendCents,
   meetingOpen,
+  meetingClosed,
   verdict,
   onRate,
 }: {
@@ -277,6 +282,7 @@ function PropertyRow({
   weekDays: number;
   totalSpendCents: number;
   meetingOpen: boolean;
+  meetingClosed: boolean;
   verdict: FeedbackEntry | undefined;
   onRate: () => void;
 }) {
@@ -343,10 +349,14 @@ function PropertyRow({
                 {QUALITY_LABEL[verdict.quality]}
               </StatusChip>
               <span className="text-xs text-muted-foreground">{QUALITY_REASON_LABEL[verdict.reason] ?? verdict.reason}</span>
-              <Button type="button" size="sm" variant="link" onClick={onRate} aria-label={`Alterar a avaliação de ${p.property_code}`}>
-                Alterar
-              </Button>
+              {!meetingClosed && (
+                <Button type="button" size="sm" variant="link" onClick={onRate} aria-label={`Alterar a avaliação de ${p.property_code}`}>
+                  Alterar
+                </Button>
+              )}
             </div>
+          ) : meetingClosed ? (
+            <span className="text-xs text-muted-foreground">reunião encerrada</span>
           ) : p.week.leads > 0 ? (
             <Button type="button" size="sm" variant="outline" onClick={onRate} aria-label={`Avaliar a qualidade dos leads de ${p.property_code}`}>
               Avaliar

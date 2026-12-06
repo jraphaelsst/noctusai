@@ -45,7 +45,8 @@ from app.modules.meta_ads.services.meeting_vocab import (
 
 logger = logging.getLogger(__name__)
 
-_SNAPSHOTS, _FEEDBACK = "ads_meeting_snapshots", "ads_meeting_feedback"
+_SNAPSHOTS, _FEEDBACK, _EVENTS = "ads_meeting_snapshots", "ads_meeting_feedback", "ads_meeting_events"
+STATUS_OPEN_MEETING, STATUS_CLOSED_MEETING = "aberta", "encerrada"
 _SNAP_COLS = "id,session_id,week_start,week_end,timezone_name,config_version,config_fingerprint,brief,captured_at"
 DEFINITION_VERSION = "meeting-brief/v1"
 OUTCOMES = {"done": "mark_done", "not_done": "mark_not_done", "cancelled": "cancel"}
@@ -127,7 +128,7 @@ class MeetingService:
         port = BriefMetricsPort(metrics, captured_at=snap["captured_at"] if snap else None)
         out = {**metrics, "meeting": None if snap is None else {
             "id": snap["session_id"], "week_start": str(snap["week_start"])[:10], "captured_at": snap["captured_at"],
-            "snapshot": True}}
+            "snapshot": True, **self._state(org_id, snap["session_id"])}}
         out["decisions"] = self._decisions_section(org_id, self._now().date(), port,
                                                    metrics["config"]["thresholds"]["decisions_lookback_days"])
         return out
@@ -205,6 +206,42 @@ class MeetingService:
             "housekeeping": {"graded": [s.id for s in graded], "flagged_overdue": [s.id for s in flagged]},
         }
 
+    # ─── lifecycle: close / reopen (append-only events; the state is the LATEST one) ──
+
+    def _state(self, org_id: UUID, session_id: str) -> dict[str, Any]:
+        """``aberta`` until a ``closed`` event is the latest; ``closed_at`` / ``closed_by`` come from that event."""
+        rows = (self._sw.table(_EVENTS).select("id,event_type,actor_id,created_at").eq("org_id", str(org_id))
+                .eq("session_id", str(session_id)).order("created_at").execute().data)
+        last = rows[-1] if rows else None  # the sort is stable: simultaneous events keep their insertion order
+        if last is None or last["event_type"] != "closed":
+            return {"status": STATUS_OPEN_MEETING, "closed_at": None, "closed_by": None}
+        return {"status": STATUS_CLOSED_MEETING, "closed_at": last["created_at"], "closed_by": last.get("actor_id")}
+
+    def _append_event(self, org_id: UUID, session_id: str, event_type: str, actor_id: UUID | None) -> None:
+        self._sw.table(_EVENTS).insert({
+            "org_id": str(org_id), "session_id": str(session_id), "event_type": event_type,
+            "actor_id": str(actor_id) if actor_id else None, "created_at": self._now().isoformat()}).execute()
+
+    def _require_open(self, org_id: UUID, meeting_id: str) -> None:
+        if self._state(org_id, meeting_id)["status"] == STATUS_CLOSED_MEETING:
+            raise _err("reuniao_encerrada", "A reunião está encerrada. Reabra a reunião para registrar.", 409, meeting_id=str(meeting_id))
+
+    def close_meeting(self, *, org_id: UUID, meeting_id: str, actor_id: UUID | None = None) -> dict[str, Any]:
+        """Close the meeting (who + when stay in the history). New decisions / feedback are refused until it is reopened."""
+        self._snapshot_for_session(org_id, meeting_id)
+        if self._state(org_id, meeting_id)["status"] == STATUS_CLOSED_MEETING:
+            raise _err("reuniao_ja_encerrada", "Esta reunião já foi encerrada.", 409, meeting_id=str(meeting_id))
+        self._append_event(org_id, meeting_id, "closed", actor_id)
+        return {"id": str(meeting_id), **self._state(org_id, meeting_id)}
+
+    def reopen_meeting(self, *, org_id: UUID, meeting_id: str, actor_id: UUID | None = None) -> dict[str, Any]:
+        """Undo a close (e.g. closed by mistake). Both events stay in the history."""
+        self._snapshot_for_session(org_id, meeting_id)
+        if self._state(org_id, meeting_id)["status"] != STATUS_CLOSED_MEETING:
+            raise _err("reuniao_nao_encerrada", "Esta reunião não está encerrada.", 409, meeting_id=str(meeting_id))
+        self._append_event(org_id, meeting_id, "reopened", actor_id)
+        return {"id": str(meeting_id), **self._state(org_id, meeting_id)}
+
     def list_meetings(self, *, org_id: UUID, limit: int = 30) -> list[dict[str, Any]]:
         rows = (self._sw.table(_SNAPSHOTS).select("session_id,week_start,week_end,captured_at,config_version,config_fingerprint")
                 .eq("org_id", str(org_id)).order("week_start", desc=True).range(0, max(1, min(limit, 100)) - 1).execute().data)
@@ -221,7 +258,7 @@ class MeetingService:
         return {
             "meeting": {"id": snap["session_id"], "week_start": str(snap["week_start"])[:10], "week_end": str(snap["week_end"])[:10],
                         "captured_at": snap["captured_at"], "config_version": snap["config_version"],
-                        "config_fingerprint": snap["config_fingerprint"]},
+                        "config_fingerprint": snap["config_fingerprint"], **self._state(org_id, str(meeting_id))},
             "decisions": [self._item(org_id, self._decisions.state(str(org_id), r["id"]), today, port) for r in rows],
             "feedback": self._feedback_latest(org_id, str(meeting_id)),
         }
@@ -235,6 +272,7 @@ class MeetingService:
         """Record a decision of ``meeting_id``. Subjects: the property (``imovel``) and its group (``grupo`` = ad set id) when named;
         a decision with neither is about the account (``conta``). The trigger is captured from the meeting's STORED brief."""
         snap = self._snapshot_for_session(org_id, meeting_id)
+        self._require_open(org_id, meeting_id)
         if text is not None and len(text) > NOTE_MAX:
             raise invalid("text", f"O texto da decisão tem no máximo {NOTE_MAX} caracteres.")
         brief = snap["brief"]
@@ -301,6 +339,7 @@ class MeetingService:
         if reason not in QUALITY_REASONS:
             raise invalid("reason", "Motivo fora do vocabulário.", "vocabulario_invalido")
         snap = self._snapshot_for_session(org_id, meeting_id)
+        self._require_open(org_id, meeting_id)
         code = property_code.strip().upper()
         leads = sum(p["week"]["leads"] for p in snap["brief"]["properties"] if p["property_code"] == code)
         if leads < 1:
@@ -328,7 +367,11 @@ class MeetingService:
         """The "pingos nos is": the composition of every group (who is where, with what share) and the decisions of the meeting."""
         data = self.meeting(org_id=org_id, meeting_id=meeting_id)
         brief = self._snapshot_for_session(org_id, meeting_id)["brief"]
-        return render_recap(brief, data["decisions"], data["feedback"])
+        text = render_recap(brief, data["decisions"], data["feedback"])
+        state = data["meeting"]
+        if state["status"] != STATUS_CLOSED_MEETING:
+            return text
+        return f"REUNIÃO ENCERRADA em {_br_moment(state['closed_at'])} (final)\n" + text
 
     def agenda_text(self, *, org_id: UUID, week_start: date) -> str:
         return render_agenda(self.brief(org_id=org_id, week_start=week_start))
@@ -343,6 +386,10 @@ def _day(value: Any) -> date | None:
 
 def _num(value: Any) -> float | None:
     return None if value is None else float(value)
+
+
+def _br_moment(iso: str | None) -> str:
+    return "—" if not iso else f"{iso[8:10]}/{iso[5:7]}/{iso[:4]} {iso[11:16]}"
 
 
 def _brl(cents: int | None) -> str:

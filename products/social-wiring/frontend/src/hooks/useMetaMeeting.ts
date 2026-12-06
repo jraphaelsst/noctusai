@@ -140,7 +140,17 @@ export interface DecisionsSection {
   items: DecisionItem[];
 }
 
-export interface MeetingRef {
+/** `aberta` until a close event is the latest one; a closed meeting refuses new decisions and feedback. */
+export type MeetingStatus = "aberta" | "encerrada";
+
+export interface MeetingState {
+  status: MeetingStatus;
+  closed_at: string | null;
+  /** The user id that closed it (no name is ever shown). null for an open meeting or a service-key close. */
+  closed_by: string | null;
+}
+
+export interface MeetingRef extends MeetingState {
   id: string;
   week_start: string;
   captured_at: string | null;
@@ -188,7 +198,7 @@ export interface FeedbackEntry {
 }
 
 export interface MeetingDetail {
-  meeting: Record<string, unknown>;
+  meeting: Partial<MeetingState> & Record<string, unknown>;
   decisions: DecisionItem[];
   feedback: Record<string, FeedbackEntry>;
 }
@@ -411,6 +421,9 @@ export function useOpenMeeting() {
                   week_start: saved.meeting.week_start,
                   captured_at: saved.meeting.held_at,
                   snapshot: true,
+                  status: "aberta",
+                  closed_at: null,
+                  closed_by: null,
                 },
               }
             : old,
@@ -431,6 +444,46 @@ export function useOpenMeeting() {
           ),
       },
     ],
+  });
+}
+
+function lifecycleTargets(meetingId: string) {
+  const put = (state: MeetingState) => ({
+    // Every brief that carries this meeting (any week) and its detail learn the new state at once.
+    briefs: (old: MeetingBrief | undefined) =>
+      old?.meeting && old.meeting.id === meetingId ? { ...old, meeting: { ...old.meeting, ...state } } : old,
+    detail: (old: MeetingDetail | undefined) => (old ? { ...old, meeting: { ...old.meeting, ...state } } : old),
+  });
+  return [
+    {
+      queryKey: meetingKeys.briefs(),
+      match: "prefix" as const,
+      commit: (old: MeetingBrief | undefined, saved: MeetingLifecycleSaved) => put(saved).briefs(old),
+    },
+    {
+      queryKey: meetingKeys.detail(meetingId),
+      commit: (old: MeetingDetail | undefined, saved: MeetingLifecycleSaved) => put(saved).detail(old),
+    },
+  ];
+}
+
+interface MeetingLifecycleSaved extends MeetingState {
+  id: string;
+}
+
+/** Close the meeting: the server records who/when; new decisions and feedback are then refused (409 `reuniao_encerrada`). */
+export function useCloseMeeting() {
+  return useCacheWriteMutation<MeetingLifecycleSaved, { meetingId: string }>({
+    mutationFn: ({ meetingId }) => api.post<MeetingLifecycleSaved>(`${BASE}/${meetingId}/close`),
+    targets: ({ meetingId }) => lifecycleTargets(meetingId),
+  });
+}
+
+/** Reopen a closed meeting (closed by mistake). Both the close and the reopen stay in the server's history. */
+export function useReopenMeeting() {
+  return useCacheWriteMutation<MeetingLifecycleSaved, { meetingId: string }>({
+    mutationFn: ({ meetingId }) => api.post<MeetingLifecycleSaved>(`${BASE}/${meetingId}/reopen`),
+    targets: ({ meetingId }) => lifecycleTargets(meetingId),
   });
 }
 

@@ -18,6 +18,14 @@ import { QueryErrorState } from "@noctusai/lib/components";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   addDays,
   agendaPath,
   fetchMeetingText,
@@ -25,10 +33,12 @@ import {
   meetingErrorCode,
   recapPath,
   saveText,
+  useCloseMeeting,
   useMeetingBrief,
   useMeetingConfig,
   useMeetingDetail,
   useOpenMeeting,
+  useReopenMeeting,
   weekStartContaining,
 } from "@/hooks/useMetaMeeting";
 import { AlertasCard } from "./semana/AlertasCard";
@@ -57,6 +67,10 @@ export default function AdsSemana() {
   const meetingId = data?.meeting?.id ?? null;
   const detail = useMeetingDetail(meetingId);
   const openMeeting = useOpenMeeting();
+  const closeMeeting = useCloseMeeting();
+  const reopenMeeting = useReopenMeeting();
+  const [confirmClose, setConfirmClose] = useState(false);
+  const closed = data?.meeting?.status === "encerrada";
   const pauta = usePautaDraft(weekStart);
 
   const [exporting, setExporting] = useState<"pauta" | "resumo" | null>(null);
@@ -111,6 +125,43 @@ export default function AdsSemana() {
           ),
       },
     );
+
+  const encerrarReuniao = () => {
+    if (!meetingId) return;
+    closeMeeting.mutate(
+      { meetingId },
+      {
+        onSuccess: () => {
+          setConfirmClose(false);
+          toast.success("Reunião encerrada. Novas decisões e avaliações ficam bloqueadas até reabrir.");
+        },
+        onError: (e) => {
+          setConfirmClose(false);
+          toast.error(
+            meetingErrorCode(e) === "reuniao_ja_encerrada"
+              ? "A reunião já estava encerrada. Atualizei a tela."
+              : `Não foi possível encerrar a reunião: ${e.message}`,
+          );
+        },
+      },
+    );
+  };
+
+  const reabrirReuniao = () => {
+    if (!meetingId) return;
+    reopenMeeting.mutate(
+      { meetingId },
+      {
+        onSuccess: () => toast.success("Reunião reaberta. Já dá para registrar decisões e avaliações."),
+        onError: (e) =>
+          toast.error(
+            meetingErrorCode(e) === "reuniao_nao_encerrada"
+              ? "A reunião já estava aberta. Atualizei a tela."
+              : `Não foi possível reabrir a reunião: ${e.message}`,
+          ),
+      },
+    );
+  };
 
   if (brief.isError && !data) {
     if (brief.error instanceof ApiError && brief.error.status === 403) {
@@ -214,13 +265,29 @@ export default function AdsSemana() {
           {loading ? (
             <span className="text-sm text-muted-foreground">Verificando a reunião da semana…</span>
           ) : data?.meeting ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <StatusChip tone="ok">Reunião aberta</StatusChip>
-              <span className="text-sm text-muted-foreground">
-                Números congelados em {fmtMoment(data.meeting.captured_at)}. Mudanças no Meta depois disso não alteram esta
-                tela.
-              </span>
-            </div>
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                {closed ? (
+                  <StatusChip tone="line">Reunião encerrada em {fmtMoment(data.meeting.closed_at)}</StatusChip>
+                ) : (
+                  <StatusChip tone="ok">Reunião aberta</StatusChip>
+                )}
+                <span className="text-sm text-muted-foreground">
+                  Números congelados em {fmtMoment(data.meeting.captured_at)}. Mudanças no Meta depois disso não alteram
+                  esta tela.
+                  {closed && " Encerrada: novas decisões e avaliações estão bloqueadas."}
+                </span>
+              </div>
+              {closed ? (
+                <Button type="button" variant="outline" disabled={reopenMeeting.isPending} onClick={reabrirReuniao}>
+                  {reopenMeeting.isPending ? "Reabrindo…" : "Reabrir reunião"}
+                </Button>
+              ) : (
+                <Button type="button" variant="outline" onClick={() => setConfirmClose(true)}>
+                  Encerrar reunião
+                </Button>
+              )}
+            </>
           ) : (
             <>
               <div className="text-sm">
@@ -304,6 +371,7 @@ export default function AdsSemana() {
         totalSpendCents={totals?.attributed_spend_cents ?? 0}
         loading={loading}
         meetingId={meetingId}
+        meetingClosed={closed}
         feedback={detail.data?.feedback}
       />
 
@@ -312,8 +380,29 @@ export default function AdsSemana() {
         properties={properties}
         weekEnd={data?.week.end ?? addDays(weekStart, 6)}
         meetingId={meetingId}
+        meetingClosed={closed}
         loading={loading}
       />
+
+      <Dialog open={confirmClose} onOpenChange={setConfirmClose}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Encerrar a reunião da semana?</DialogTitle>
+            <DialogDescription>
+              Fica registrado quem encerrou e quando. Depois disso não dá para registrar novas decisões nem avaliações de
+              qualidade, e o resumo para a Senseys sai marcado como encerrado. Um administrador pode reabrir a reunião.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setConfirmClose(false)}>
+              Cancelar
+            </Button>
+            <Button type="button" disabled={closeMeeting.isPending} onClick={encerrarReuniao}>
+              {closeMeeting.isPending ? "Encerrando…" : "Encerrar reunião"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {data && !loading && (
         <Card>

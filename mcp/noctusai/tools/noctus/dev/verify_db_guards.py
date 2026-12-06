@@ -15264,14 +15264,15 @@ _MEETING_FIXTURE_FROM = f"{_SW_SCHEMA}.dec_sessions"
 _MEETING_FIXTURE_DESC = f"no row in {_SW_SCHEMA}.dec_sessions to attach a probe meeting row to"
 
 
-def _meeting_probe(probe_id: str, guard_name: str, table: str, columns_sql: str, values_sql: str, rationale: str) -> GuardProbe:
+def _meeting_probe(probe_id: str, guard_name: str, table: str, columns_sql: str, values_sql: str, rationale: str,
+                   migrations: tuple[str, ...] = _MEETING_MIGRATION) -> GuardProbe:
     return GuardProbe(
         id=probe_id,
         product="social-wiring",
         schema=_SW_SCHEMA,
         guard_name=guard_name,
         kind="write_refusal",
-        migrations=_MEETING_MIGRATION,
+        migrations=migrations,
         rationale=rationale,
         sql=_insert_check_probe(
             schema=_SW_SCHEMA,
@@ -15301,6 +15302,12 @@ _MEETING_PROBES: tuple[GuardProbe, ...] = (
         "ads_meeting_configs.version.positive", guard_name="ads_meeting_configs_positive", table="ads_meeting_configs",
         columns_sql="org_id, version, config, fingerprint", values_sql="org_id, 0, '{}'::jsonb, 'NOC_PROBE'",
         rationale="Config versions start at 1 (0 is the in-code default): a 0 row would shadow the defaults with an unreviewed snapshot.",
+    ),
+    _meeting_probe(
+        "ads_meeting_events.event_type.allowed_values", guard_name="ads_meeting_events_type", table="ads_meeting_events",
+        columns_sql="org_id, session_id, event_type", values_sql="org_id, id, 'encerrar'",
+        rationale="A meeting's state is derived from its latest lifecycle event: only closed|reopened may exist, or the state is undefined.",
+        migrations=("402_ads_meeting_lifecycle.sql",),
     ),
 )
 
