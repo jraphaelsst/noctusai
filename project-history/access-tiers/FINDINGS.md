@@ -2,7 +2,7 @@
 
 > GENERATED next to `findings.ndjson` by `noctus.dev.findings_ledger` (`cli.py --findings-ledger-reconcile access-tier`). Never edit by hand. Read your scope's open rows before you touch it. KB § PATTERNS/common/living-findings-ledgers.md.
 
-**976 open / in-progress**, 364 fixed, 2 accepted (1342 total).
+**977 open / in-progress**, 364 fixed, 2 accepted (1343 total).
 
 | scope | open | critical | high | medium | in-progress | fixed |
 |---|---:|---:|---:|---:|---:|---:|
@@ -22,7 +22,7 @@
 | personal-finance | 41 | 0 | 0 | 41 | 0 | 0 |
 | pilates | 1 | 0 | 0 | 1 | 0 | 0 |
 | seed | 5 | 0 | 0 | 5 | 0 | 25 |
-| social-wiring | 232 | 0 | 0 | 232 | 0 | 115 |
+| social-wiring | 233 | 0 | 1 | 232 | 0 | 115 |
 | store | 14 | 0 | 0 | 14 | 0 | 0 |
 | therapy-platform | 162 | 0 | 0 | 162 | 0 | 0 |
 
@@ -31,6 +31,7 @@
 | id | scope | target | tier | class | sev | status | found |
 |---|---|---|---|---|---|---|---|
 | AT-847e83bb | erp-imobiliario | `schema erp served by the data API while erp-imobiliario is ativo=false` | none | inactive-schema-served | high | open | prod-scan 2026-11-05 (owner/coordinator) 2026-11-05 |
+| AT-9076557f | social-wiring | `social_wiring.record_access_participantes` | platform | policy | high | open | keeper 2026-12-05 |
 | AT-2c294215 | academia-de-reciclagem | `POST /api/public/interessados` | none | unclear | medium | open | access-tiers-gate (initial scan) 2026-11-05 |
 | AT-b291cdb1 | academia-de-reciclagem | `products/academia-de-reciclagem/backend/app/routers/content_router.py (1 routes)` | platform | platform-in-public-schema | medium | open | access-tiers-gate 2026-11-05 |
 | AT-15fa319f | academia-de-reciclagem | `products/academia-de-reciclagem/backend/app/routers/timeline_router.py (1 routes)` | platform | platform-in-public-schema | medium | open | access-tiers-gate 2026-11-05 |

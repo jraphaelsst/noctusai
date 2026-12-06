@@ -37,7 +37,7 @@ def test_every_machine_is_exhaustive_and_fully_reachable(m):
 def test_process_creation_edges_are_named_and_the_machine_is_one_process():
     assert pv.PROCESSO.apply(None, "proposta_registrada") == "recebida"
     assert pv.PROCESSO.apply(None, "imported_initial_state") == "em_andamento"
-    assert pv.PROCESSO.terminal_states == {"recusada", "preterida", "encerrado", "cancelado"}
+    assert pv.PROCESSO.terminal_states == {"recusada", "desistida", "preterida", "encerrado", "cancelado"}
 
 
 def test_the_whole_spec_7_vocabulary_is_declared():

@@ -522,3 +522,32 @@ A4 Prefix `/api/assistant/processos` (the legacy `/api/processos-venda` stays). 
 * **Q7** Can an admin/corretora (Cindy) register a proposal on behalf of another corretor, and should that corretor become participant automatically (contract: yes, `corretor_user_id`)?
 * **Q8** Encerramento requires nota fiscal emitida (Dono may override with motivo). Is the override wanted, or is it strictly "nota emitida → encerrado"?
 * **Q9 (STILL OPEN; default kept)** Zip export is only after encerramento (SPEC: "nada de exportação em lote fora do encerramento"); confirm there is no need for an on-demand per-case export of an OPEN case.
+
+---
+
+## Appendix — rev6 (implementation of Wave 1b, 2026-12-05): SPEC D34-D37 applied + divergences
+
+Implemented in `products/social-wiring/backend/app/modules/processos/` (migrations 394-397; tier `service`).
+
+**D34-D37 (supersede the rev5 text where they differ)**
+- NF fields = `nota_fiscal_numero` + `nota_fiscal_data_emissao` (a date). No valor. (`nota_fiscal_comissao` is gone from the pack.)
+- The corretor of a process sees values and dates on his own Status (`GET /{pid}/status`); a future date is labelled "previsao".
+- Financeiro is OWNER-ONLY (403 `papel_insuficiente` for admin/corretor, on every method): `GET|PUT /{pid}/financeiro` (comissao de venda as R$ OR bps, comissao de financiamento per deal, optional `outros_custos`, optimistic `expected_version`), `GET /{pid}/financeiro/historico` (who/what/when, owner-only), `GET|PUT /financeiro/aliquota` (ONE monthly org-level `aliquota_bps`, applied to every open deal's liquido at read time; no rate history). Emitting the NF freezes the rate in force on that deal. The deal's own event log carries only an amount-free `financeiro_atualizado` marker.
+- A "desistida" proposal: pack state `desistida` + edge `proposta_desistida`.
+
+**Divergences / deferrals (each NOC-REMEDIATE with a destination in the router)**
+- Typed `501 nao_implementado` for staff (403 for corretor): documentos, minuta text/versions/pdf/apontamentos, pasta/zip export, resumo-diario. The contrato-track edges still work via `/comandos`.
+- Vista write-back, AI minuta, D4Sign wiring beyond status, cutover import of legacy `processos_venda`: not built.
+- List folds up to 200 streams per request: `NOC-REMEDIATE[lista-projection]`.
+- Hop 2 keys come from the product setting `ASSISTANT_BFF_PUBLIC_KEYS` (JSON `{kid: key}`); empty = door shut (401). Notices: `PROCESSOS_AVISOS_MODE=dry_run` (default, ledger only) or `real` (Julia staff line).
+- Migration numbers 394-397 may need renumbering at merge.
+
+**rev6 additions after the first slice (frontend gaps + gaps closed):**
+- List: staff items carry `regua` (same shape as the ficha's); `meta.financeiro = {comissao_total_centavos, imposto_nf_centavos, liquido_centavos, processos_com_financeiro}` for the Dono ONLY (open deals of the current selection); `?corretor=<user_id>` filters staff lists (422 `filtro_invalido` for a corretor or a non-uuid).
+- Status: `propostas[].valor_centavos` (alias of `valor_proposto_centavos`, D35).
+- Financeiro: `outros_custos` accepted as an alias of `outros_custos_centavos` (both at once = 422); both echoed in the response.
+- Assertion `req`: sha256(METHOD "\n" exact request target as received, path + `?query`, trailing slash included "\n" sha256(body)); the collection answers on `/api/assistant/processos` AND `/api/assistant/processos/`.
+- Documents (5.9, staff only): `POST /documentos/uploads` -> `PUT /documentos/{id}/conteudo` (bytes through SW; the storage seam has no signed-upload verb) -> `POST /documentos/{id}/confirmar` (event `documento_anexado`, once) -> `GET /documentos` -> `POST /documentos/{id}/acesso` (<= 60 s URL, every issuance logged). DELETE / vincular stay 501.
+- Minuta (5.8, staff only): `GET /minuta`, `/minuta/versoes`, `/minuta/versoes/{n}`, `/minuta/comparar`, `POST /minuta/comandos/minuta_redigida`; `minuta_aprovada` carries `versao_n` (latest only; 409 `minuta_versao_desatualizada`). Apontamentos / pdf stay 501.
+- Notices: outbox (`aviso_envios.status=pendente`, cron consumer `processos_avisos_drenar`, 60 s).
+- Security review F1-F8: idempotency keys are per user (ledger PK `(org_id, user_id, chave)`, effective key `uuid5(uuid5(org,user), key)`, 24 h window, nightly purge); `minuta.aprovar` is org-scoped (`processo_permissoes`); search is quoted; scopes split (`processos:read|*` reads, `processos:write|*` writes); empty `ASSISTANT_BFF_PUBLIC_KEYS` logs an ERROR; financeiro updates org-filtered; a replayed append sends no notices; jti memory stays per-process (1 worker) with `NOC-REMEDIATE[jti-redis-seam]`.
