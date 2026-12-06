@@ -541,3 +541,12 @@ Implemented in `products/social-wiring/backend/app/modules/processos/` (migratio
 - List folds up to 200 streams per request: `NOC-REMEDIATE[lista-projection]`.
 - Hop 2 keys come from the product setting `ASSISTANT_BFF_PUBLIC_KEYS` (JSON `{kid: key}`); empty = door shut (401). Notices: `PROCESSOS_AVISOS_MODE=dry_run` (default, ledger only) or `real` (Julia staff line).
 - Migration numbers 394-397 may need renumbering at merge.
+
+**rev6 additions after the first slice (frontend gaps + gaps closed):**
+- List: staff items carry `regua` (same shape as the ficha's); `meta.financeiro = {comissao_total_centavos, imposto_nf_centavos, liquido_centavos, processos_com_financeiro}` for the Dono ONLY (open deals of the current selection); `?corretor=<user_id>` filters staff lists (422 `filtro_invalido` for a corretor or a non-uuid).
+- Status: `propostas[].valor_centavos` (alias of `valor_proposto_centavos`, D35).
+- Financeiro: `outros_custos` accepted as an alias of `outros_custos_centavos` (both at once = 422); both echoed in the response.
+- Assertion `req`: sha256(METHOD "\n" exact request target as received, path + `?query`, trailing slash included "\n" sha256(body)); the collection answers on `/api/assistant/processos` AND `/api/assistant/processos/`.
+- Documents (5.9, staff only): `POST /documentos/uploads` -> `PUT /documentos/{id}/conteudo` (bytes through SW; the storage seam has no signed-upload verb) -> `POST /documentos/{id}/confirmar` (event `documento_anexado`, once) -> `GET /documentos` -> `POST /documentos/{id}/acesso` (<= 60 s URL, every issuance logged). DELETE / vincular stay 501.
+- Minuta (5.8, staff only): `GET /minuta`, `/minuta/versoes`, `/minuta/versoes/{n}`, `/minuta/comparar`, `POST /minuta/comandos/minuta_redigida`; `minuta_aprovada` carries `versao_n` (latest only; 409 `minuta_versao_desatualizada`). Apontamentos / pdf stay 501.
+- Notices: outbox (`aviso_envios.status=pendente`, cron consumer `processos_avisos_drenar`, 60 s).

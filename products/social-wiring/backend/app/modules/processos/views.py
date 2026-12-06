@@ -229,7 +229,8 @@ def status(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappi
         # D35: his own process' values and dates (the commission itself is owner-only and never here)
         "valores": ({"valor_proposto_centavos": comp.get("valor_proposto_centavos"), "composicao": comp} if comp else None),
         "propostas": [{"rodada_n": r.n, "lado": r.lado, "criado_em": r.criado_em, "resposta": r.resposta,
-                       "valor_proposto_centavos": r.composicao.get("valor_proposto_centavos"), "composicao": r.composicao}
+                       "valor_proposto_centavos": r.composicao.get("valor_proposto_centavos"),
+                       "valor_centavos": r.composicao.get("valor_proposto_centavos"), "composicao": r.composicao}
                       for r in reversed(p.rodadas)],
         "datas": datas, "linha_do_tempo": linha, "nao_vistos": nao_vistos,
     }
@@ -254,7 +255,7 @@ def item_staff(p: Processo, *, hoje: date, nomes: Mapping[str, Mapping[str, Any]
         "visao": "completa", "processo_id": p.id, "versao": p.versao, "fase": p.fase, "modalidade": p.modalidade,
         "imovel": {"codigo": p.imovel_codigo, "titulo": (imovel or {}).get("titulo")},
         "comprador_nome": textos.get(p.comprador_texto_id or ""), "corretor": _pessoa(nomes, p.corretor_user_id),
-        "etapa_principal": etapa_principal(p),
+        "etapa_principal": etapa_principal(p), "regua": regua(p),
         "com_quem": ({"user_id": com_quem, "nome": _nome(nomes, com_quem), "papel": (nomes.get(str(com_quem)) or {}).get("papel")} if com_quem else None),
         "proxima_acao": proxima, "prazo_situacao": pior, "nao_vistos": nao_vistos, "ultima_atividade_em": p.atualizado_em, "flags": flags,
     }

@@ -197,6 +197,7 @@ class FinanceiroIn(StrictHttpModel):
     comissao_venda_pct_bps: Optional[StrictInt] = Field(default=None, ge=0, le=10000)
     comissao_financiamento_centavos: Optional[StrictInt] = Field(default=None, ge=0)
     outros_custos_centavos: Optional[StrictInt] = Field(default=None, ge=0)
+    outros_custos: Optional[StrictInt] = Field(default=None, ge=0)     # alias of outros_custos_centavos (the assistant frontend's name)
 
 
 class AliquotaIn(StrictHttpModel):

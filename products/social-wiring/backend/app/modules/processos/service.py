@@ -316,12 +316,20 @@ class ProcessoServico:
 
     # ------------------------------------------------------------------ list
 
-    def lista(self, caller: Caller, *, filtro: str, etapa: Optional[str], q: Optional[str], limite: int, cursor: Optional[str]) -> dict[str, Any]:
+    def lista(self, caller: Caller, *, filtro: str, etapa: Optional[str], q: Optional[str], limite: int, cursor: Optional[str],
+              corretor: Optional[str] = None) -> dict[str, Any]:
         filtros_staff = {"decisao", "comigo", "atrasados", "nao_vistos", "todos"}
         if filtro not in filtros_staff or (not caller.is_staff and filtro not in ("todos", "nao_vistos")):
             raise invalid("filtro_invalido")
         if filtro == "decisao" and not caller.pode_aprovar_minuta:
             raise invalid("filtro_invalido")
+        if corretor is not None:
+            try:
+                corretor = str(uuid.UUID(corretor))
+            except ValueError:
+                raise invalid("filtro_invalido") from None
+            if not caller.is_staff:
+                raise invalid("filtro_invalido")
         if q is not None and len(q) > 80:
             raise invalid("campo_invalido", "A busca aceita até 80 caracteres.", chave="q")
         if caller.is_staff:
@@ -365,6 +373,8 @@ class ProcessoServico:
             escolhidos = [p for p in procs if naovistos.get(p.id)]
         if etapa:
             escolhidos = [p for p in escolhidos if domain.etapa_principal(p)["trilha"] == etapa]
+        if corretor:
+            escolhidos = [p for p in escolhidos if p.corretor_user_id == corretor]
         imoveis = {c: self.repo.ler_imovel(caller.org_id, c) for c in {p.imovel_codigo for p in escolhidos if p.imovel_codigo}}
         if q:
             termo = q.lower()
@@ -389,8 +399,24 @@ class ProcessoServico:
             itens = [views.item_staff(p, hoje=hoje, nomes=nomes, textos=textos, imovel=imoveis.get(p.imovel_codigo), nao_vistos=naovistos.get(p.id, 0)) for p in pagina]
         else:
             itens = [views.item_corretor(p, imovel=imoveis.get(p.imovel_codigo), nao_vistos=naovistos.get(p.id, 0)) for p in pagina]
-        return {"data": itens, "total": len(escolhidos),
-                "meta": {"contadores": contadores, "nao_vistos_total": sum(naovistos.values()), "proximo_cursor": proximo}}
+        meta: dict[str, Any] = {"contadores": contadores, "nao_vistos_total": sum(naovistos.values()), "proximo_cursor": proximo}
+        if caller.is_dono:                      # D30/D36: the totals are OWNER-ONLY (open deals of the current selection)
+            meta["financeiro"] = self._totais_financeiros(caller, [p for p in escolhidos if not p.terminal])
+        return {"data": itens, "total": len(escolhidos), "meta": meta}
+
+    def _totais_financeiros(self, caller: Caller, abertos: list[Processo]) -> dict[str, int]:
+        # NOC-REMEDIATE[lista-projection]: one financeiro read per open deal (<= MAX_FOLD); a SQL aggregate replaces it with the list projection -- 2026-12-19
+        tot = {"comissao_total_centavos": 0, "imposto_nf_centavos": 0, "liquido_centavos": 0, "processos_com_financeiro": 0}
+        for p in abertos:
+            row = self.repo.ler_financeiro(caller.org_id, p.id)
+            if row is None:
+                continue
+            c = self._calcular(caller, p, row)
+            tot["comissao_total_centavos"] += c["comissao_total_centavos"]
+            tot["imposto_nf_centavos"] += c["imposto_nf_centavos"]
+            tot["liquido_centavos"] += c["liquido_centavos"]
+            tot["processos_com_financeiro"] += 1
+        return tot
 
     # ------------------------------------------------------------------ reading cursor
 
@@ -436,6 +462,7 @@ class ProcessoServico:
         outros = row.get("outros_custos_centavos") or 0
         return {"comissao_venda": {"valor_centavos": venda, "pct_bps": pct}, "comissao_financiamento": {"valor_centavos": fin},
                 "outros_custos_centavos": row.get("outros_custos_centavos"), "aliquota_nf": {"bps": ali, "fonte": fonte},
+                "outros_custos": row.get("outros_custos_centavos"),
                 "imposto_nf_centavos": imposto, "comissao_total_centavos": total, "liquido_centavos": total - imposto - outros}
 
     def ler_financeiro(self, caller: Caller, pid: str) -> dict[str, Any]:
@@ -454,6 +481,10 @@ class ProcessoServico:
             body = schemas.FinanceiroIn.model_validate(corpo).model_dump()
         except ValidationError as exc:
             raise _erros_422(exc) from None
+        if body.get("outros_custos") is not None:                    # the frontend's name for the same amount (centavos)
+            if body.get("outros_custos_centavos") is not None:
+                raise invalid("campo_invalido", "Informe outros_custos ou outros_custos_centavos, não os dois.", chave="outros_custos")
+            body["outros_custos_centavos"] = body["outros_custos"]
         base = p.valor_proposto_centavos or 0
         venda, pct = body["comissao_venda_centavos"], body["comissao_venda_pct_bps"]
         if venda is not None and pct is not None and abs((base * pct + 5000) // 10000 - venda) > 1:
