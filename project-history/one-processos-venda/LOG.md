@@ -14,8 +14,8 @@
 | Mockup v4 | `mockup/index.html`; artifact público (versão 1796512764-9380) | Publicado | Atualizar para D34–D36 (NF sem valor; corretor vê valores; financeiro R$/%, alíquota, outros custos) |
 | Contrato endpoint | `products/social-wiring/projects/processos-venda-CONTRACT.md`, branch `feat/sw-processos-venda-contract` | rev5, pushed (7f3710361); ACs até AC46 | Fechar Q2, Q4, Q5, Q6, Q9 |
 | Seed Wave 1a (record_access, read_cursor) | branch `feat/one-seed-wave1a` | Pushed (b6aa0d22d) | Rebase após o freeze; Wave 1b (`NOC-REMEDIATE[pack-events-keeper]`) |
-| MVP backend (SW processo_venda) | branch `feat/sw-processo-venda-mvp` | Em construção por agente (local 794bc5eca, não pushed) | Ao terminar: review de segurança → steward → prod |
-| MVP frontend + BFF assistant | branch `feat/assistant-processos-mvp` | Em construção por agente (sem commits ainda) | Idem |
+| MVP backend (SW processo_venda) | branch `feat/sw-processo-venda-mvp` | Completo, pushed (4f88c7e1b) | Na fila do steward (pedido `one-processos-venda-mvp`) |
+| MVP frontend + BFF assistant | branch `feat/assistant-processos-mvp` | Completo, pushed (d95a7c1f1) | Mesmo pedido; depois as configurações de produção |
 | Importação do legado `processos_venda` | — | Não despachado | Slice separado após o MVP |
 | Plano de sucessão | Claude Doc https://claude.ai/artifact/RPKnedtbBPR9NR3dYXmCJA ; snapshot `SUCCESSION-PLAN.md` | rev 11, completo | Decisões do João; conversa com o Gilson |
 | Refresh Instagram | Chrome logado como perfil PESSOAL do João | Feito para posts/comentários públicos (Gilson, 10 reels); DMs não legíveis | DMs exigem logar como @one_consultoria ou @gilson_tangerino |
@@ -43,6 +43,17 @@
 Q2 (devolver exige AAL2?), Q6 (recusada como estado próprio?), Q9 (zip de caso aberto?), papel do João na org ONE, Status compartilhável por link, migração da esteira do Vista, validação das adições ao pack (renovação volta a `recebida`; ITBI na T4; eventos dos sub-passos da T1; `ccv_enviado_para_assinatura`; mapeamento modalidade→trilha), permuta/parcelado direto, previsão de registro de 30 dias, itens jurídicos (guarda, COFECI, DPA), e as 14 decisões do `SUCCESSION-PLAN.md`.
 
 ## Diário
+
+### 2026-12-06 (~23h BRT) — MVP completo, pedido de deploy único na fila
+
+- Backend SW `feat/sw-processo-venda-mvp` @ 4f88c7e1b. Suíte completa: 16.806 passaram, 0 falharam (rodada local); módulo processos: 146 testes. Migrations 394–401.
+- Frontend + BFF `feat/assistant-processos-mvp` @ d95a7c1f1. BFF: 39 testes; vitest: 38; seed-lib: 47. `vite build` feito do zero numa cópia limpa: OK. Migration 024.
+- Revisão de segurança: nenhum P0/P1. As P2 (F1 idempotência por usuário; F2 grant por org) e F3–F8 foram corrigidas, cada uma com teste de prova.
+- Pedido de deploy único `one-processos-venda-mvp`, branches em ordem [SW, assistant], status `queued_for_steward`. Os pedidos avulsos anteriores foram retirados.
+- Configurações de produção pendentes (sem elas o módulo responde 401/503):
+  - no SW: `ASSISTANT_BFF_PUBLIC_KEYS` e `PROCESSOS_AVISOS_MODE` (padrão dry_run);
+  - no assistant: `ASSISTANT_SW_BASE_URL`, `ASSISTANT_SW_PROCESSOS_TOKEN` (processos:*), `ASSISTANT_SW_ASSERTION_PRIVATE_KEY` e `ASSISTANT_SW_ASSERTION_KID`.
+- Adiados com NOC-REMEDIATE: apagar e vincular documento, apontamentos e pdf da minuta, pasta zip, resumo diário, canal de e-mail, probe do CHECK de status, jti no Redis (SW roda 1 worker) e a projeção da lista (até 200 processos).
 
 ### 2026-12-05 (~22h) — conhecimento de system design aplicado ao MVP
 
