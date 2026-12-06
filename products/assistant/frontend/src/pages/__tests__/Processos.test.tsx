@@ -95,7 +95,7 @@ describe("processo", () => {
     expect(within(agora).getByText(/Avaliar a proposta de R\$ 800\.000,00/)).toBeInTheDocument();
     expect(within(agora).getByRole("button", { name: "Aceitar a proposta" })).toBeInTheDocument();
     const outras = within(agora).getByText("Outras opções").closest("details")!;
-    expect(within(outras).getByRole("button", { name: "Recusar a proposta" })).toBeInTheDocument();
+    expect(within(outras).getByRole("button", { name: "Recusar a proposta", hidden: true })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Casa 5 — Granja Viana" })).toBeInTheDocument();
     expect(screen.queryByRole("tab")).toBeNull(); // no tabs
   });
@@ -196,7 +196,9 @@ describe("nova proposta", () => {
     const { api, chamadas } = golden();
     setProcessosApi(api);
     mount("/processos/novo");
-    await user.click(await screen.findByRole("button", { name: "Registrar proposta" }));
+    const enviar = await screen.findByRole("button", { name: "Registrar proposta" });
+    await waitFor(() => expect(enviar).toBeEnabled()); // enabled once the catalogue (banks, due dates) has loaded
+    await user.click(enviar);
     const busca = screen.getByLabelText("Qual é o imóvel?");
     await waitFor(() => expect(busca).toHaveFocus());
     expect(screen.getByText("Escolha o imóvel da proposta.")).toBeInTheDocument();

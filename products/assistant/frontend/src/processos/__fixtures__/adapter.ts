@@ -26,13 +26,14 @@ export function recusa(status: number, body: unknown): ApiError {
 
 export function golden(opts: { papel?: "dono" | "corretor"; over?: Partial<ProcessosApi> } = {}) {
   const chamadas: Chamada[] = [];
+  let ficha: unknown = fichaRecebida; // like the server: after a command, reads return the new state
   const api = {
     eu: async () => (opts.papel === "corretor" ? euCorretor : euDono),
     catalogo: async () => catalogo,
     imoveis: async () => imoveis,
     equipe: async () => equipe,
     lista: async () => lista,
-    ficha: async () => fichaRecebida,
+    ficha: async () => ficha as typeof fichaRecebida,
     status: async () => statusCorretor,
     historico: async () => [],
     comentarios: async () => [],
@@ -44,7 +45,7 @@ export function golden(opts: { papel?: "dono" | "corretor"; over?: Partial<Proce
     putAliquota: async () => ({ aliquota_bps: null, competencia: null }),
     visto: async () => ({ processo_id: fichaRecebida.processo_id, ultima_versao_vista: 3, nao_vistos: 0, nao_vistos_total: 0 }),
     registrar: async (body: Record<string, unknown>, key: string) => { chamadas.push({ tipo: "registrar", body, key }); return comandoRegistrar; },
-    comando: async (_id: string, evento: string, body: Record<string, unknown>, key: string) => { chamadas.push({ tipo: "comando", evento, body, key }); return comandoAceita; },
+    comando: async (_id: string, evento: string, body: Record<string, unknown>, key: string) => { chamadas.push({ tipo: "comando", evento, body, key }); ficha = comandoAceita.ficha; return comandoAceita; },
     novaVersaoContrato: async () => comandoAceita,
     putFinanceiro: async () => { throw recusa(403, { code: "papel_insuficiente" }); },
     uploadIniciar: async () => { throw new Error("n/a"); },
