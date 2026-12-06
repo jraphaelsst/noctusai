@@ -373,6 +373,7 @@ from app.modules.media_creation import register as _register_media_creation
 from app.modules.meta_ads import register as _meta_ads
 from app.modules.n8n import register as _n8n
 from app.modules.pipeline import register as _pipeline
+from app.modules.processos import register as _processos
 from app.modules.portal_leads import register as _portal_leads
 from app.modules.scheduling import register as _scheduling
 from app.modules.agentes_financeiros import register as _agentes_financeiros
@@ -425,6 +426,7 @@ MODULES = [
     _leads,
     _meta_ads,
     _pipeline,
+    _processos,
     _n8n,
     _portal_leads,
     # The two workflows retired out of the ERP (the `emissoes` wave). Both sit
@@ -653,6 +655,8 @@ _MAX_BODY_PATH_OVERRIDES = {
     # `UploadFile` derivation does not need it, `tests/test_max_body_path_overrides.py` pins it.
     "/api/media-creation/estruturas/importacoes": 16 * 1024 * 1024,  # 16 MiB
     "/api/transcricoes": 15 * 1024 * 1024 + 512 * 1024,
+    # processo_venda documents: the assistant BFF streams the bytes (server to server), <= 50 MB per document (contract 5.9).
+    "/api/assistant/processos/*/documentos/*/conteudo": 50 * 1024 * 1024 + 64 * 1024,
     "/api/media-creation/cerebro/brains/*/answers/*/audio": 15 * 1024 * 1024 + 512 * 1024,
     # Chatbot platform-chat file staging (POST /api/chat/upload-file —
     # `chat_router.stage_chat_file`). No dynamic segment, plain prefix.

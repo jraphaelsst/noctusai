@@ -1,0 +1,20 @@
+name: MaskedInput
+path: seed/lib/frontend/src/inputs/MaskedInput.tsx
+phase: pilot-seed
+registered_at: '2026-12-05'
+validation_status: emerging
+known_facts:
+- "Live pt-BR mask for tel / cpf / cnpj / doc (CPF or CNPJ) / cep. The parent holds the normalised digits; CPF/CNPJ check digits are verified once complete (inline error, never a silent accept). `toE164` converts a national phone to E.164 for the wire."
+- "Masks + validators live in inputs/masks.ts (pure, no React) so non-React code shares them."
+errors_encountered: []
+drifts_surfaced: []
+alternatives_considered:
+- "A third-party mask lib -- rejected: 5 fixed pt-BR shapes do not justify a dependency in the shared lib."
+manual_validation_log: []
+integration_test_status: unknown
+e2e_test:
+  path: null
+  status: pending
+  last_run: null
+  runs_in_ci: false
+bugs_fixed_during_dev: []

@@ -33,6 +33,13 @@ class SocialWiringSettings(ProductSettings):
 
     cors_origins: str = "@registry:own:social-wiring"
 
+    # ─── processos de venda (ONE) -- the assistant BFF door ─────────────
+    # JSON `{"<kid>": "<PEM or base64 raw Ed25519 public key>"}`: the keys the BFF signs its user assertions with (two live
+    # kids = a rotation). Empty = every assertion is refused (401), i.e. the door is shut until the key is registered.
+    assistant_bff_public_keys: str = ""
+    # `dry_run` (default) records notices as `simulado` and sends nothing; `real` sends through the Julia staff line.
+    processos_avisos_mode: str = "dry_run"
+
     # ─── Audit trail (request-history middleware) ──────────────────────
     # Repo-level default ON for this product only (unlike the platform's
     # default-off `ProductSettings.audit_trail_enabled` — owner directive

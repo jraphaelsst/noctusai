@@ -1,0 +1,43 @@
+"""Python twin of the SQL sync projection `social_wiring.processo_indice_apply` (migration 397) -- the Fake event store runs THIS, the
+real one runs the SQL; `tests/modules/processos/test_projecao_gemea.py` feeds both the same events (reference = this function).
+"""
+from __future__ import annotations
+
+from typing import Any, MutableMapping, Sequence
+
+from noctusai_lib.domain.event_store import StoredEvent
+from noctusai_lib.domain.record_access import RecordAccessConfig, register_projection as register_record_access
+
+PROJECTION = "processo_indice"
+TABLE = "processo_indice"
+STREAM_TYPES = ("processo_venda",)
+_TERMINAIS = ("processo_encerrado", "processo_cancelado", "proposta_recusada", "proposta_preterida")
+
+
+def apply_indice(events: Sequence[StoredEvent], table: MutableMapping[Any, Any]) -> None:
+    for e in events:
+        if e.event_type == "proposta_registrada":
+            table.setdefault(e.stream_id, {
+                "org_id": e.org_id, "processo_id": e.stream_id, "imovel_codigo": e.data.get("imovel_codigo"),
+                "corretor_user_id": e.data.get("corretor_user_id"), "terminal": False, "versao": e.version,
+                "criado_em": e.occurred_at, "atualizado_em": e.occurred_at})
+            continue
+        row = table.get(e.stream_id)
+        if row is None:
+            continue
+        row["versao"], row["atualizado_em"] = max(row["versao"], e.version), e.occurred_at
+        if e.event_type in _TERMINAIS:
+            row["terminal"] = True
+        elif e.event_type == "processo_reaberto":
+            row["terminal"] = False
+
+
+def registrar_projecoes_fake(store: Any) -> None:
+    """Fake store only: the same two sync projections migration 397 registers on the real one."""
+    store.create_table(TABLE)
+    err = store.register_projection(PROJECTION, handler=apply_indice, target=TABLE, stream_types=STREAM_TYPES, mode="sync")
+    if err:
+        raise RuntimeError(f"processo_indice projection refused: {err}")
+    err = register_record_access(store, RecordAccessConfig(schema="social_wiring", stream_types=STREAM_TYPES))
+    if err:
+        raise RuntimeError(f"record_access projection refused: {err}")

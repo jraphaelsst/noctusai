@@ -1,0 +1,21 @@
+name: MoneyInput
+path: seed/lib/frontend/src/inputs/MoneyInput.tsx
+phase: pilot-seed
+registered_at: '2026-12-05'
+validation_status: emerging
+known_facts:
+- "BRL input over INTEGER CENTS: digits shift into the cents, live pt-BR mask, value/onChange are cents (null = empty, never 0). Wire format of every money field of the platform (`*_centavos`)."
+- "Promoted from the processos-de-venda mockup need (assistant) on day one because every product with money needs the same input; pairs with organ-kit/money formatCents."
+- "Bound label + aria-invalid/aria-describedby error (FieldShell); numeric keypad on mobile."
+errors_encountered: []
+drifts_surfaced: []
+alternatives_considered:
+- "parseMoneyToCents on a free-typed string (organ-kit/money) -- kept for pasted text, rejected for typing: ambiguous separators."
+manual_validation_log: []
+integration_test_status: unknown
+e2e_test:
+  path: null
+  status: pending
+  last_run: null
+  runs_in_ci: false
+bugs_fixed_during_dev: []
