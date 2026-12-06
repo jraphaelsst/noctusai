@@ -86,9 +86,21 @@ def get_minuta(svc: ProcessoServico = Depends(get_servico)) -> MinutaServico:
     return MinutaServico(svc)
 
 
+_AVISO_SEM_CHAVES: set[str] = set()
+
+
+def construir_verifier(raw_keys: str) -> AssertionVerifier:
+    """The verifier over `ASSISTANT_BFF_PUBLIC_KEYS`. An EMPTY set shuts the door (every assertion is 401) -- say so, once, loudly."""
+    keys = parse_keys(raw_keys or "")
+    if not keys and "x" not in _AVISO_SEM_CHAVES:
+        _AVISO_SEM_CHAVES.add("x")
+        logger.error("processos: ASSISTANT_BFF_PUBLIC_KEYS is empty -- /api/assistant/processos answers 401 to every request until a BFF key is registered")
+    return AssertionVerifier(keys)
+
+
 @lru_cache(maxsize=1)
 def _verifier_real() -> AssertionVerifier:
-    return AssertionVerifier(parse_keys(getattr(get_settings(), "assistant_bff_public_keys", "") or ""))
+    return construir_verifier(getattr(get_settings(), "assistant_bff_public_keys", "") or "")
 
 
 def get_verifier() -> AssertionVerifier:
@@ -132,14 +144,15 @@ def _hop1(ctx: AuthContext, escopos: tuple[str, ...]) -> AuthContext:
     return ctx
 
 
-async def guarda_hop1(ctx: AuthContext = Depends(require_scopes(SCOPE_UMBRELLA, get_auth_context=get_auth_context, restrict="product_only"))) -> AuthContext:
-    """Router-level guard (hop 1): a platform-issued product token carrying `processos:*` -- a person's session never passes."""
-    return _hop1(ctx, (SCOPE_UMBRELLA,))
+async def guarda_hop1(ctx: AuthContext = Depends(require_scopes(get_auth_context=get_auth_context, restrict="product_only"))) -> AuthContext:
+    """Router-level guard (hop 1): a platform-issued PRODUCT token (a person's session never passes) carrying SOME processos scope;
+    each route then asks for its own: `processos:read|*` for reads, `processos:write|*` for writes."""
+    return _hop1(ctx, (SCOPE_UMBRELLA, SCOPE_READ, SCOPE_WRITE))
 
 
 def require_assistant_bff(scope: str) -> Callable[..., Any]:
     """The full door for one route: `scope` is `"read"` (GET) or `"write"` (commands). Returns the resolved `Caller`."""
-    escopos = (SCOPE_UMBRELLA,)   # one door scope for the MVP; `scope` ("read"|"write") is kept for the per-route declaration
+    escopos = (SCOPE_UMBRELLA, SCOPE_READ if scope == "read" else SCOPE_WRITE)
 
     async def _dep(request: Request, ctx: AuthContext = Depends(get_auth_context), verifier: AssertionVerifier = Depends(get_verifier),
                    svc: ProcessoServico = Depends(get_servico), aal2: Callable[[str, str], bool] = Depends(get_aal2_verifier)) -> Caller:
@@ -154,7 +167,8 @@ def require_assistant_bff(scope: str) -> Callable[..., Any]:
             raise DomainError(403, "usuario_inativo")
         user_jwt = request.headers.get("X-Noctus-User-Jwt")
         ok_aal2 = bool(user_jwt) and await run_in_threadpool(aal2, user_jwt, a.user_id)
-        return Caller(user_id=a.user_id, org_id=org, papel=membro["papel"], grants=frozenset(membro["grants"]), aal2=ok_aal2)
+        grants = await run_in_threadpool(svc.repo.ler_permissoes, org, a.user_id)       # org-scoped capabilities (F2)
+        return Caller(user_id=a.user_id, org_id=org, papel=membro["papel"], grants=frozenset(grants), aal2=ok_aal2)
 
     return _dep
 

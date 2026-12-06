@@ -44,8 +44,15 @@ class Resultado:
     replayed: bool = False
 
 
-def corpo_hash(metodo: str, caminho: str, corpo: Any) -> str:
-    return hashlib.sha256(f"{metodo} {caminho}\n{json.dumps(corpo, sort_keys=True, separators=(',', ':'), default=str)}".encode()).hexdigest()
+def corpo_hash(metodo: str, caminho: str, corpo: Any, user_id: str) -> str:
+    """What a key is bound to: who sent it, to which route, with which body (a key reused for anything else is a 422)."""
+    return hashlib.sha256(f"{user_id} {metodo} {caminho}\n{json.dumps(corpo, sort_keys=True, separators=(',', ':'), default=str)}".encode()).hexdigest()
+
+
+def chave_efetiva(org_id: str, user_id: str, chave: str) -> str:
+    """The idempotency key a user's request really carries: uuid5(uuid5(org, user), key). Two users sending the same raw key get two
+    different effective keys, so neither the ledger row nor any derived event id can collide across users."""
+    return str(uuid.uuid5(uuid.uuid5(uuid.UUID(org_id), str(user_id)), chave))
 
 
 def _erros_422(exc: ValidationError) -> Exception:
@@ -102,7 +109,7 @@ class ProcessoServico:
     # ------------------------------------------------------------------ idempotency
 
     def _replay(self, caller: Caller, chave: str, h: str) -> Optional[Resultado]:
-        prior = self.repo.ler_idempotencia(caller.org_id, chave)
+        prior = self.repo.ler_idempotencia(caller.org_id, caller.user_id, chave)
         if prior is None:
             return None
         if prior["body_hash"] != h:
@@ -110,7 +117,7 @@ class ProcessoServico:
         return Resultado(int(prior["status"]), prior["resposta"], replayed=True)
 
     def _guardar(self, caller: Caller, chave: str, h: str, res: Resultado) -> None:
-        self.repo.gravar_idempotencia(caller.org_id, chave, h, res.status, res.data)
+        self.repo.gravar_idempotencia(caller.org_id, caller.user_id, chave, h, res.status, res.data)
 
     # ------------------------------------------------------------------ commands
 
@@ -173,6 +180,7 @@ class ProcessoServico:
         out = self.store.append(org, STREAM, pid, eventos, expected_version=esperado)
         if out.status == "conflict":
             raise conflict("versao_desatualizada", versao_atual=out.current_version)
+        replayed = out.status == "replayed"
         if out.status == "refused":
             logger.error("processos: append refused org=%s code=%s", org, out.code)
             raise DomainError(422 if out.code in ("invalid_data", "invalid_event") else 503,
@@ -180,7 +188,8 @@ class ProcessoServico:
         recusadas = self._preterir(caller, pid, eventos[0].event_id) if dec.preterir_concorrentes else []
         if dec.congelar_aliquota:
             self._congelar_aliquota(caller, pid)
-        self.avisos.preparar(org, pid, eventos[0].event_id, dec.avisos, ator_id=caller.user_id)
+        if not replayed:                                       # a replayed append already notified once
+            self.avisos.preparar(org, pid, eventos[0].event_id, dec.avisos, ator_id=caller.user_id)
         novo = self.carregar(org, pid)
         data = self._resposta(caller, novo, novo.eventos[-len(eventos):])
         if recusadas:

@@ -1,7 +1,8 @@
 """WHO is this user, in THIS org -- resolved by SW from the trusted rows, never from what the BFF (or `user_metadata`) says.
 
 `org_memberships` (status active) gives the role: `owner` -> dono, `admin` -> admin, `member` -> corretor (contract assumption A1);
-`public.user_permission_grants` gives the capabilities (`minuta.aprovar`: Gilson + Marina). Names/phones come from `noctus_users`.
+the capabilities (`minuta.aprovar`: Gilson + Marina) come from `social_wiring.processo_permissoes` (org-scoped; the global
+`public.user_permission_grants` has no org column, so it can never answer "in THIS org"). Names/phones come from `noctus_users`.
 Protocol + Fake + Supabase; the Fake backs every test.
 """
 from __future__ import annotations
@@ -31,26 +32,26 @@ class Identidade(Protocol):
 
 class FakeIdentidade:
     def __init__(self, org_id: str, membros: Optional[dict[str, dict[str, Any]]] = None) -> None:
-        # membros: user_id -> {papel, nome, grants?, telefone?, ativo?}
+        # membros: user_id -> {papel, nome, telefone?, ativo?}; `orgs` holds one such dict per org
         self.org_id = org_id
-        self.membros = membros or {}
+        self.orgs: dict[str, dict[str, dict[str, Any]]] = {org_id: membros or {}}
+
+    @property
+    def membros(self) -> dict[str, dict[str, Any]]:
+        return self.orgs[self.org_id]
 
     def membro(self, org_id, user_id):
-        m = self.membros.get(str(user_id))
-        if org_id != self.org_id or m is None or m.get("ativo", True) is False:
+        m = self.orgs.get(org_id, {}).get(str(user_id))
+        if m is None or m.get("ativo", True) is False:
             return None
-        return {"papel": m["papel"], "grants": frozenset(m.get("grants", ()))}
+        return {"papel": m["papel"], "grants": frozenset()}
 
     def pessoas(self, org_id, ids):
-        if org_id != self.org_id:
-            return {}
-        return {i: {"nome": self.membros[i].get("nome"), "telefone": self.membros[i].get("telefone"), "papel": self.membros[i]["papel"]}
-                for i in map(str, ids) if i in self.membros}
+        mem = self.orgs.get(org_id, {})
+        return {i: {"nome": mem[i].get("nome"), "telefone": mem[i].get("telefone"), "papel": mem[i]["papel"]} for i in map(str, ids) if i in mem}
 
     def equipe(self, org_id):
-        if org_id != self.org_id:
-            return []
-        return [{"user_id": i, "nome": m.get("nome"), "papel": m["papel"], "ativo": m.get("ativo", True)} for i, m in self.membros.items()]
+        return [{"user_id": i, "nome": m.get("nome"), "papel": m["papel"], "ativo": m.get("ativo", True)} for i, m in self.orgs.get(org_id, {}).items()]
 
 
 class SupabaseIdentidade:
@@ -66,9 +67,7 @@ class SupabaseIdentidade:
         papel = papel_do_org_role(m.get("org_role"))
         if papel is None:
             return None
-        rows = (self.core.table("user_permission_grants").select("permission").eq("user_id", str(user_id))
-                .in_("permission", list(CAPACIDADES)).execute().data or [])
-        return {"papel": papel, "grants": frozenset(r["permission"] for r in rows)}
+        return {"papel": papel, "grants": frozenset()}      # capabilities: `processo_permissoes` (org-scoped), read by the repo
 
     def pessoas(self, org_id, ids):
         ids = sorted({str(i) for i in ids if i})

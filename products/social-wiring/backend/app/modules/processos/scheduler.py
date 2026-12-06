@@ -10,6 +10,7 @@ from noctusai_lib.api import scheduler as seed_scheduler
 logger = logging.getLogger(__name__)
 
 JOB_AVISOS, CRON_AVISOS = "processos_avisos_drenar", "* * * * *"
+JOB_PURGA, CRON_PURGA = "processos_idempotencia_purgar", "17 3 * * *"
 
 
 async def drenar_avisos() -> None:
@@ -25,5 +26,20 @@ async def drenar_avisos() -> None:
         logger.info("processos avisos: %s", tally)
 
 
+async def purgar_idempotencia() -> None:
+    # poll-budget: cron once a day (03:17); 1 calls/tick (one DELETE of ledger rows older than 24 h); worst 1/day; idle=cron
+    import asyncio
+
+    from app.modules.processos.deps import get_servico
+
+    try:
+        n = await asyncio.to_thread(get_servico().repo.purgar_idempotencia, 24)
+    except Exception as exc:  # noqa: BLE001 -- logged loud; the next night retries (the window filter already ignores old rows)
+        logger.error("processos idempotencia: purge failed: %s", exc, exc_info=True)
+        return
+    logger.info("processos idempotencia: %d rows purged", n)
+
+
 def configure() -> None:
     seed_scheduler.register(JOB_AVISOS, drenar_avisos, cron=CRON_AVISOS)
+    seed_scheduler.register(JOB_PURGA, purgar_idempotencia, cron=CRON_PURGA)

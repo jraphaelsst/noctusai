@@ -8,7 +8,7 @@ from __future__ import annotations
 import copy
 import threading
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional, Protocol, Sequence
 
 TEXTOS, COMENTARIOS, IDEMP = "processo_textos", "processo_comentarios", "processo_idempotencia"
@@ -16,10 +16,20 @@ INDICE, FIN, FIN_HIST, ALIQUOTA = "processo_indice", "processo_financeiro", "pro
 ENVIOS, PREFS, IMOVEIS = "aviso_envios", "aviso_preferencias", "imoveis"
 DOCS, DOC_ACESSOS = "processo_documentos", "processo_documento_acessos"
 MINUTAS = "processo_minuta_versoes"
+PERMISSOES = "processo_permissoes"
 
 
 def _agora() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _antes(horas: int) -> str:
+    return (datetime.now(timezone.utc) - timedelta(hours=horas)).isoformat()
+
+
+def _pg_quote(v: str) -> str:
+    """A value inside a PostgREST `or=(...)` grammar: double-quoted, `\\` and `"` escaped -- commas/parens/dots inside stay DATA."""
+    return '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
 class ProcessoRepo(Protocol):
@@ -27,8 +37,10 @@ class ProcessoRepo(Protocol):
     def ler_textos(self, org_id: str, ids: Sequence[str]) -> dict[str, str]: ...
     def gravar_comentario(self, org_id: str, processo_id: str, row: dict[str, Any]) -> None: ...
     def listar_comentarios(self, org_id: str, processo_id: str) -> list[dict[str, Any]]: ...
-    def ler_idempotencia(self, org_id: str, chave: str) -> Optional[dict[str, Any]]: ...
-    def gravar_idempotencia(self, org_id: str, chave: str, body_hash: str, status: int, resposta: dict[str, Any]) -> None: ...
+    def ler_idempotencia(self, org_id: str, user_id: str, chave: str) -> Optional[dict[str, Any]]: ...
+    def gravar_idempotencia(self, org_id: str, user_id: str, chave: str, body_hash: str, status: int, resposta: dict[str, Any]) -> None: ...
+    def purgar_idempotencia(self, horas: int = 24) -> int: ...
+    def ler_permissoes(self, org_id: str, user_id: str) -> frozenset[str]: ...
     def listar_indice(self, org_id: str, *, imovel_codigo: Optional[str] = None, corretor_user_id: Optional[str] = None,
                       limite: int = 200) -> list[dict[str, Any]]: ...
     def ids_do_participante(self, org_id: str, user_id: str) -> list[str]: ...
@@ -70,7 +82,8 @@ class FakeProcessoRepo:
         self.es = event_store
         self.textos: dict[str, dict[str, Any]] = {}
         self.comentarios: list[dict[str, Any]] = []
-        self.idem: dict[tuple[str, str], dict[str, Any]] = {}
+        self.idem: dict[tuple[str, str, str], dict[str, Any]] = {}
+        self.permissoes: dict[tuple[str, str], set[str]] = {}
         self.imoveis = imoveis or []
         self.fin: dict[str, dict[str, Any]] = {}
         self.fin_hist: list[dict[str, Any]] = []
@@ -97,12 +110,23 @@ class FakeProcessoRepo:
     def listar_comentarios(self, org_id, processo_id):
         return [dict(c) for c in self.comentarios if c["org_id"] == org_id and c["processo_id"] == processo_id]
 
-    def ler_idempotencia(self, org_id, chave):
-        return copy.deepcopy(self.idem.get((org_id, chave)))
+    def ler_idempotencia(self, org_id, user_id, chave):
+        r = self.idem.get((org_id, user_id, chave))
+        if r is None or r["criado_em"] <= _antes(24):
+            return None                                   # the contract's 24 h window
+        return dict(r)
 
-    def gravar_idempotencia(self, org_id, chave, body_hash, status, resposta):
-        with self._lock:
-            self.idem.setdefault((org_id, chave), {"body_hash": body_hash, "status": status, "resposta": copy.deepcopy(resposta)})
+    def gravar_idempotencia(self, org_id, user_id, chave, body_hash, status, resposta):
+        self.idem.setdefault((org_id, user_id, chave), {"body_hash": body_hash, "status": status, "resposta": copy.deepcopy(resposta), "criado_em": _agora()})
+
+    def purgar_idempotencia(self, horas=24):
+        velhos = [k for k, r in self.idem.items() if r["criado_em"] <= _antes(horas)]
+        for k in velhos:
+            del self.idem[k]
+        return len(velhos)
+
+    def ler_permissoes(self, org_id, user_id):
+        return frozenset(self.permissoes.get((org_id, user_id), ()))
 
     def listar_indice(self, org_id, *, imovel_codigo=None, corretor_user_id=None, limite=200):
         rows = list((self.es.tables.get(INDICE) or {}).values()) if self.es is not None else []
@@ -257,13 +281,21 @@ class SupabaseProcessoRepo:
     def listar_comentarios(self, org_id, processo_id):
         return self._t(COMENTARIOS).select("*").eq("org_id", org_id).eq("processo_id", processo_id).order("criado_em").limit(500).execute().data or []
 
-    def ler_idempotencia(self, org_id, chave):
-        rows = self._t(IDEMP).select("body_hash,status,resposta").eq("org_id", org_id).eq("chave", chave).limit(1).execute().data or []
+    def ler_idempotencia(self, org_id, user_id, chave):
+        rows = (self._t(IDEMP).select("body_hash,status,resposta").eq("org_id", org_id).eq("user_id", user_id).eq("chave", chave)
+                .gt("criado_em", _antes(24)).limit(1).execute().data or [])
         return rows[0] if rows else None
 
-    def gravar_idempotencia(self, org_id, chave, body_hash, status, resposta):
-        self._t(IDEMP).upsert({"org_id": org_id, "chave": chave, "body_hash": body_hash, "status": status, "resposta": resposta},
-                              on_conflict="org_id,chave", ignore_duplicates=True).execute()
+    def gravar_idempotencia(self, org_id, user_id, chave, body_hash, status, resposta):
+        self._t(IDEMP).upsert({"org_id": org_id, "user_id": user_id, "chave": chave, "body_hash": body_hash, "status": status, "resposta": resposta},
+                              on_conflict="org_id,user_id,chave", ignore_duplicates=True).execute()
+
+    def purgar_idempotencia(self, horas=24):
+        return len(self._t(IDEMP).delete().lt("criado_em", _antes(horas)).execute().data or [])
+
+    def ler_permissoes(self, org_id, user_id):
+        rows = self._t(PERMISSOES).select("permissao").eq("org_id", org_id).eq("user_id", user_id).execute().data or []
+        return frozenset(r["permissao"] for r in rows)
 
     def listar_indice(self, org_id, *, imovel_codigo=None, corretor_user_id=None, limite=200):
         q = self._t(INDICE).select("*").eq("org_id", org_id)
@@ -284,16 +316,16 @@ class SupabaseProcessoRepo:
             self._t(FIN).insert({"org_id": org_id, "processo_id": processo_id, "versao_financeiro": 0, "atualizado_por": por,
                                  "aliquota_nf_congelada_bps": aliquota_bps}).execute()
         else:
-            self._t(FIN).update({"aliquota_nf_congelada_bps": aliquota_bps}).eq("processo_id", processo_id).execute()
+            self._t(FIN).update({"aliquota_nf_congelada_bps": aliquota_bps}).eq("org_id", org_id).eq("processo_id", processo_id).execute()
 
     def ler_imovel(self, org_id, codigo):
         rows = self._t(IMOVEIS).select("codigo,titulo,bairro,valor_venda,corretores").eq("org_id", org_id).eq("codigo", codigo).limit(1).execute().data or []
         return _imovel(rows[0]) if rows else None
 
     def buscar_imoveis(self, org_id, q, limite):
-        termo = q.replace("%", "").replace(",", " ").strip()
+        alvo = _pg_quote("%" + q.replace("%", "").strip() + "%")
         rows = (self._t(IMOVEIS).select("codigo,titulo,bairro,valor_venda,corretores").eq("org_id", org_id)
-                .or_(f"codigo.ilike.%{termo}%,titulo.ilike.%{termo}%").limit(limite).execute().data or [])
+                .or_(f"codigo.ilike.{alvo},titulo.ilike.{alvo}").limit(limite).execute().data or [])
         return [_imovel(r) for r in rows]
 
     def ler_financeiro(self, org_id, processo_id):
@@ -310,7 +342,7 @@ class SupabaseProcessoRepo:
             self._t(FIN).insert(novo).execute()
         else:
             # compare-and-set on the version: a concurrent writer that got there first leaves 0 rows updated
-            res = self._t(FIN).update(novo).eq("processo_id", processo_id).eq("versao_financeiro", versao).execute().data or []
+            res = self._t(FIN).update(novo).eq("org_id", org_id).eq("processo_id", processo_id).eq("versao_financeiro", versao).execute().data or []
             if not res:
                 return None
         return novo

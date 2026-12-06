@@ -64,7 +64,12 @@ def parse_keys(raw: str) -> dict[str, Ed25519PublicKey]:
 
 
 class ReplayGuard:
-    """Single-use `jti` memory with a TTL (bounded: expired entries are dropped on every check)."""
+    """Single-use `jti` memory with a TTL (bounded: expired entries are dropped on every check).
+
+    NOC-REMEDIATE[jti-redis-seam]: the memory is per PROCESS. SW runs ONE uvicorn worker (backend/Dockerfile CMD has no --workers, no
+    WEB_CONCURRENCY), so it is exact today; the day a second worker/replica exists it moves to the Redis seam
+    (`noctusai_lib.integrations.redis`, SET NX EX) -- 2026-12-19. The assertion's 60 s lifetime + `req` binding bound the damage meanwhile.
+    """
 
     def __init__(self, clock: Callable[[], float] = time.time, cap: int = 50_000) -> None:
         self._seen: dict[str, float] = {}

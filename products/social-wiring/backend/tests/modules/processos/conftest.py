@@ -29,6 +29,17 @@ from app.dependencies import get_auth_context
 from app.modules.processos import deps
 from app.modules.processos.assertion import AssertionVerifier, request_hash
 from app.modules.processos.avisos import AvisoService, FakeStaffLineSender
+
+
+class AvisosContados(AvisoService):
+    """The real enqueuer that also counts how many times a command asked it to run."""
+
+    rodadas = 0
+
+    def preparar(self, *a, **k):
+        self.rodadas += 1
+        return super().preparar(*a, **k)
+
 from app.modules.processos.identidade import FakeIdentidade
 from app.modules.processos.projecoes import registrar_projecoes_fake
 from app.modules.processos.repo import FakeProcessoRepo
@@ -79,15 +90,16 @@ class Mundo:
         ]
         self.repo = FakeProcessoRepo(self.es, self.imoveis)
         self.identidade = FakeIdentidade(ORG, {
-            GILSON: {"papel": "dono", "nome": "Gilson", "grants": ["minuta.aprovar"], "telefone": "+5511999990001"},
-            MARINA: {"papel": "admin", "nome": "Marina", "grants": ["minuta.aprovar"], "telefone": "+5511999990002"},
+            GILSON: {"papel": "dono", "nome": "Gilson", "telefone": "+5511999990001"},
+            MARINA: {"papel": "admin", "nome": "Marina", "telefone": "+5511999990002"},
             JOSI: {"papel": "admin", "nome": "Josi", "telefone": None},
             CORRETOR_A: {"papel": "corretor", "nome": "Corretor A", "telefone": "+5511999990004"},
             CORRETOR_B: {"papel": "corretor", "nome": "Corretor B", "telefone": "+5511999990005"},
             INATIVO: {"papel": "admin", "nome": "Inativo", "ativo": False},
         })
+        self.repo.permissoes[(ORG, MARINA)] = {"minuta.aprovar"}          # Marina approves minutas in THIS org
         self.sender = FakeStaffLineSender()
-        self.avisos = AvisoService(self.repo, self.identidade, self.sender)
+        self.avisos = AvisosContados(self.repo, self.identidade, self.sender)
         self.cursor = FakeReadCursorStore(self.es)
         self.servico = ProcessoServico(store=self.es, cursor=self.cursor, repo=self.repo, identidade=self.identidade, avisos=self.avisos,
                                        regras_itbi={"sao_paulo": 15})

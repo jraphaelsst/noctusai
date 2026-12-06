@@ -26,7 +26,7 @@ from .documentos import DocumentoServico
 from .minuta import MinutaServico
 from .domain import Caller
 from .errors import forbidden, invalid, lista_422
-from .service import ProcessoServico, Resultado, corpo_hash
+from .service import ProcessoServico, Resultado, chave_efetiva, corpo_hash
 
 router = make_router(tier="service", guard=guarda_hop1, prefix="/api/assistant/processos", tags=["assistant-processos"])
 
@@ -34,10 +34,11 @@ router = make_router(tier="service", guard=guarda_hop1, prefix="/api/assistant/p
 # --------------------------------------------------------------------------- helpers
 
 
-def _chave(request: Request) -> str:
+def _chave(request: Request, caller: Caller) -> str:
+    """The caller's EFFECTIVE idempotency key (see `service.chave_efetiva`); the raw header must be a uuid."""
     raw = request.headers.get("Idempotency-Key")
     try:
-        return str(uuid.UUID(str(raw)))
+        return chave_efetiva(caller.org_id, caller.user_id, str(uuid.UUID(str(raw))))
     except (ValueError, TypeError):
         raise invalid("idempotency_key_obrigatoria") from None
 
@@ -144,9 +145,9 @@ async def get_lista(filtro: str = Query("todos", max_length=20), etapa: Optional
 @router.post("/")
 @access_tier("service")
 async def post_criar(request: Request, caller: Caller = Depends(ESCREVER), svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
-    chave = _chave(request)
+    chave = _chave(request, caller)
     corpo = await _corpo(request)
-    res = await run_in_threadpool(svc.criar, caller, corpo, chave, corpo_hash("POST", request.url.path, corpo))
+    res = await run_in_threadpool(svc.criar, caller, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id))
     return await _responder(svc, res)
 
 
@@ -216,9 +217,9 @@ async def get_financeiro(pid: str, caller: Caller = Depends(LER), svc: ProcessoS
 @router.put("/{pid}/financeiro")
 @access_tier("service")
 async def put_financeiro(pid: str, request: Request, caller: Caller = Depends(ESCREVER), svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
-    chave = _chave(request)
+    chave = _chave(request, caller)
     corpo = await _corpo(request)
-    res = await run_in_threadpool(svc.gravar_financeiro, caller, pid, corpo, chave, corpo_hash("PUT", request.url.path, corpo))
+    res = await run_in_threadpool(svc.gravar_financeiro, caller, pid, corpo, chave, corpo_hash("PUT", request.url.path, corpo, caller.user_id))
     return await _responder(svc, res)
 
 
@@ -237,9 +238,9 @@ async def get_financeiro_historico(pid: str, limit: int = Query(50, ge=1, le=200
 @access_tier("service")
 async def post_comando(pid: str, evento: str, request: Request, caller: Caller = Depends(ESCREVER),
                        svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
-    chave = _chave(request)
+    chave = _chave(request, caller)
     corpo = await _corpo(request)
-    res = await run_in_threadpool(svc.comando, caller, pid, evento, corpo, chave, corpo_hash("POST", request.url.path, corpo))
+    res = await run_in_threadpool(svc.comando, caller, pid, evento, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id))
     return await _responder(svc, res)
 
 
@@ -258,9 +259,9 @@ async def get_documentos_lista(pid: str, trilha: Optional[str] = Query(None, max
 @access_tier("service")
 async def post_documento_uploads(pid: str, request: Request, caller: Caller = Depends(ESCREVER), docs: DocumentoServico = Depends(get_documentos),
                                  svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
-    chave = _chave(request)
+    chave = _chave(request, caller)
     corpo = await _corpo(request)
-    res = await run_in_threadpool(docs.iniciar, caller, pid, corpo, chave, corpo_hash("POST", request.url.path, corpo))
+    res = await run_in_threadpool(docs.iniciar, caller, pid, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id))
     return await _responder(svc, res)
 
 
@@ -276,7 +277,7 @@ async def put_documento_conteudo(pid: str, doc: str, request: Request, caller: C
 @access_tier("service")
 async def post_documento_confirmar(pid: str, doc: str, request: Request, caller: Caller = Depends(ESCREVER),
                                    docs: DocumentoServico = Depends(get_documentos)) -> dict[str, Any]:
-    chave = _chave(request)
+    chave = _chave(request, caller)
     return {"data": await run_in_threadpool(docs.confirmar, caller, pid, doc, chave)}
 
 
@@ -319,9 +320,9 @@ async def get_minuta_versao(pid: str, n: int, caller: Caller = Depends(LER), m: 
 @access_tier("service")
 async def post_minuta_redigida(pid: str, request: Request, caller: Caller = Depends(ESCREVER), m: MinutaServico = Depends(get_minuta),
                                svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
-    chave = _chave(request)
+    chave = _chave(request, caller)
     corpo = await _corpo(request)
-    res = await run_in_threadpool(m.redigir, caller, pid, corpo, chave, corpo_hash("POST", request.url.path, corpo))
+    res = await run_in_threadpool(m.redigir, caller, pid, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id))
     return await _responder(svc, res)
 
 
