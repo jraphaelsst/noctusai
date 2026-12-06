@@ -23,6 +23,7 @@
     "./retry": "./src/retry.ts",
     "./cache-writes": "./src/cache-writes.ts",
     "./upload-refusal": "./src/upload-refusal.ts",
+    "./inputs": "./src/inputs/index.ts",
     "./supabase": "./src/supabase.ts",
     "./components": "./src/components/index.ts",
     "./journey": "./src/journey/index.ts",
