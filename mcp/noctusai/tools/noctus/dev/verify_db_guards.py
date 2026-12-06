@@ -8794,19 +8794,10 @@ _SW_179_183_PROBES: tuple[GuardProbe, ...] = (
         sqlstate_condition=_CHECK,
         what="a cliente_imovel_interesses row with an out-of-vocabulary origem",
     ),
-    _sw_junction_probe(
-        probe_id="cliente_imovel_interesses.lead_unico",
-        guard_name="cliente_imovel_interesses_lead_unico",
-        migration=_M182,
-        rationale="An interest comes from at most one lead source (lead_id XOR meta_ads_lead_id).",
-        fixtures=_CLI_INT_FX,
-        ops_sql=(
-            f"    INSERT INTO {_S}.cliente_imovel_interesses (org_id, cliente_id, codigo, lead_id, meta_ads_lead_id)\n"
-            "    VALUES (v_org, v_cliente, v_codigo, gen_random_uuid(), 'noc_probe_meta_lead');"
-        ),
-        sqlstate_condition=_CHECK,
-        what="a cliente_imovel_interesses row with BOTH lead_id and meta_ads_lead_id",
-    ),
+    # NOTE: the 182 `cliente_imovel_interesses_lead_unico` CHECK (and its probe) were retired by SW migration 331 --
+    # an interesse may carry lead_id AND meta_ads_lead_id (the leads row is the Meta lead's mapped twin). With no
+    # CHECK left the probe's insert ran on into the lead_id FK and blocked the 2026-12-06 SW cut, so it is deleted.
+    # Guarded registry-wide by tests/test_db_guard_probe_not_retired.py.
     _sw_junction_probe(
         probe_id="cliente_imovel_interesses.one_live_per_codigo",
         guard_name="uq_sw_cliente_imovel_interesses_vivo",
