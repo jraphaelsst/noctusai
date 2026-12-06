@@ -90,6 +90,7 @@ Two-way doors in this codebase: an internal function name inside one product, a 
 Status: proposed | accepted | superseded by ADR-MMMM | deprecated     Date: YYYY-MM-DD
 Deciders: <owner / tech-lead / architect>      Tier: T2 | T3 (§2)
 
+## Owner summary                      <- 3 lines, measured: cost per month · risk avoided (with evidence) · what it unlocks
 ## Context and problem statement      <- facts, neutral; the forces and their tension
 ## Decision drivers                   <- the quality attributes at stake (§4), named
 ## Considered options                 <- at least two, including "do nothing" when real
@@ -104,6 +105,7 @@ Deciders: <owner / tech-lead / architect>      Tier: T2 | T3 (§2)
 
 **Checklist.**
 - Every T2/T3 recommendation carries an ADR-shaped block, even when the folder does not exist yet.
+- The record opens with a **3-line owner summary**, from measured data, readable without the rest: (1) cost per month (R$, container RAM, Supabase tier, LLM spend); (2) the risk it avoids, with the evidence (an incident, a `latency_report` p95, a finding); (3) what it unlocks. Example, a cache for a social-wiring list: "R$ 0/month, +60 MB RAM in the existing container · list p95 900 ms → budget 300 ms (`latency_report`, 7 days) · unblocks the Julia inbox screen". The owner approves T2/T3 decisions and is not a reviewer of the body.
 - Context is facts with file:line, not opinion. Considered options include the cheapest viable one.
 - Confirmation names a real keeper (§7 map) or a `NOC-REMEDIATE[<class>]` destination (`KB § PATTERNS/common/remediation-markers.md`).
 - Superseding: write a new record and mark the old one superseded; never edit an accepted record's decision.
@@ -130,6 +132,12 @@ Deciders: <owner / tech-lead / architect>      Tier: T2 | T3 (§2)
 | Evolvability | seed change | A seed engineer · changes a seed export · all awake products · dev · pilots go green first, then fan-out · change lands in 1 seed edit, 0 per-product edits | H/M |
 | Privacy (LGPD) | erasure / portability | A data subject · requests export or erasure · org-scoped tables + storage · prod · per-org export / delete · completes for every table and bucket the org owns | H/H |
 | Operability | diagnose a failure | The owner · sees a failing product in the morning brief · container logs + watchdog · prod · cause found from logs without SSH archaeology · minutes, not hours | M/M |
+
+**The fixed questions** (ask them on every recommendation, in this order):
+1. **Better for what?** Name the quality attribute the option improves. "Better" without an attribute is taste.
+2. **Too much for the load, or too little for what it touches?** Over-engineering is judged against the measured load; under-engineering against the money, state or personal data the code touches. A broker for 200 events a day is too much; a cache in front of a balance is too little care.
+3. **What does it cost per month?** RAM and CPU on the VPS, a new container, a Supabase tier, vendor fees, LLM tokens, and the operator's time. A Redis proposal states its RAM; an outbox plus `LISTEN/NOTIFY` in the existing Postgres is compared before any new broker.
+4. **Tie-breaker: the older, proven option.** When two options meet the scenarios, prefer the one with the longer production record (the Lindy effect, Taleb, *Antifragile*): Postgres before a new store, a cron job before a workflow engine, HTTP before gRPC.
 
 **Sensitivity and trade-off points** (ATAM terms, §5). A *sensitivity point* is a property of one component that a quality attribute depends on (RLS policy shape ⇒ isolation; PostgREST round-trip count ⇒ latency). A *trade-off point* is a property that affects two attributes in opposite directions. Recurring trade-off points here:
 
@@ -165,6 +173,17 @@ Deciders: <owner / tech-lead / architect>      Tier: T2 | T3 (§2)
 | 6. For each risk: mitigation, fitness function (§7), or accept with a revisit trigger | 3 | actions |
 
 Run the seed-first lens inside step 3: the 4-question test (`KB § 03-SEED-ARCHITECTURE.md` :51), verify-the-seed-ships-it (:62), the recurrence scan (`project-execution.md` §2.7, :437).
+
+**Design-rot vocabulary for reviews.** Name maintainability problems with four terms (Robert C. Martin, *Design Principles and Design Patterns*, 2000), each tied to a signal we can measure:
+
+| Term | Meaning | House signal |
+|---|---|---|
+| Rigidity | one change forces edits in many places | one rule changed in N products ⇒ it belongs in the seed (replication-to-seed; `scan_recurrence`) |
+| Fragility | a change breaks something it did not touch | a regression in an untouched product after a seed change; merge-queue ejections on unrelated suites |
+| Immobility | a useful part cannot be lifted out for reuse | friction extracting a product module to the seed (absorption findings, accept-with-rationale entries that cite coupling) |
+| Viscosity | the workaround is cheaper than the canonical path | agents hand-writing what a scaffolder should emit; repeated `-- …-ok:` escapes for the same reason |
+
+Cure viscosity by making the right path the cheap one: improve the scaffolder (`scaffold_seed_adapter`, `scaffold_migration`) before adding a keeper that blocks the workaround.
 
 **Risk storming variant.** When several specialists are involved, ask each lens (security, backend, devops, frontend) to mark the riskiest part of the container view (§6) independently, then compare. Disagreement is the finding.
 
@@ -273,6 +292,7 @@ Sources for the container view: one VPS, slim `runtime` images from GHCR, Cloudf
 - **Noisy neighbour / per-tenant cost (compute and DB)** — LLM spend IS covered: the llm seam records each call "attributed and priced" into `public.ai_usage` and "enforces the per-org budget guard", and `check_no_direct_llm_sdk_import` keeps every call on that seam (compliance.py:12151-12160). Compute and database load per org have no bound and no guard. Destination: architect, with `devops-engineer` (container limits) — candidate scenario in §4.
 - **Tenant export / erasure completeness** — no fitness function that every org-owned table and bucket is covered. Destination: `security` (LGPD) with backend, flagged in the canon §11.
 - **Shared-DB expand/contract** — no keeper that a column rename or drop has a preceding expand migration. Destination: §10 rule; candidate keeper only at N≥3 recurrence.
+- **Internal import contract** — no keeper forbids one product importing another product's modules or an organ importing another organ's internals (§9). Destination: `tooling-engineer`, as a declared-contract keeper when the first violation is found or when a module extraction is proposed.
 - **Fleet RLS behaviour (dynamic)** — the RLS keepers are static. A cross-org read probe per product (the first scenario in §4) is the dynamic counterpart. Destination: candidate for `verify_db_guards`' registry.
 
 **Checklist.**
@@ -305,12 +325,18 @@ Sources for the container view: one VPS, slim `runtime` images from GHCR, Cloudf
 - **Link, never merge** is an ACL / customer-supplier decision. Example: ERP parties vs commerce customers (§15.3).
 - Cross-organ calls go through a declared Protocol seam (`FinanceBooking`), never through another organ's tables. The finance bridge says so in its own header (`seed/lib/backend/noctusai_lib/domain/commerce/finance_bridge.py` :1).
 
+**Seam shape: capability-sized protocols, enums dispatched once.**
+- A vendor seam is split by capability, not mirrored from the vendor SDK (interface segregation, Martin). WhatsApp: `SendsText` (WAHA and Meta) and `SendsTemplate` (Meta only); payments: `GeneratesPixQr`, `GeneratesBoleto` only where the provider supports them. A consumer depends on the capability it uses; a provider that lacks it does not implement it. A fat Protocol whose adapters raise `NotImplementedError` turns a design question into a runtime failure.
+- A closed set of kinds lives in the data as an enum (`CHECK ... IN (...)` or a Postgres enum: `metodo_pagamento`, `visita.status`) and is dispatched in ONE place: a registry or a `match`, with a test that every enum value has a handler (`assert_machine_exhaustive` is the state-machine instance, `KB § PATTERNS/backend/state-machine.md`). `if tipo == ...` scattered across services is the shape to refuse.
+
 **Ubiquitous language.** Domain terms are pt-BR and cross products: `negocios` (deals), `captacoes` (shoot bookings), `producoes` (production jobs) in p-studio (`KB § 02-LANDSCAPE.md` :22); `imóveis`, `clientes`, `contratos` in the real-estate products; `status_pagina` with `producao` / `desenvolvimento` everywhere. The same word can mean different things in two contexts — a `cliente` in p-studio is a payer; in `commerce` the customer is `commerce_customers`; in the ERP organ a customer is a party with role `customer` (`vertical-seed.md` :50). A context's glossary belongs in that product's guide (`KNOWLEDGE-BASE/CONTEXT/PRODUCTS/<slug>/`); a vertical's shared terms belong in the vertical spec (`vertical-seed.md` §5). Code identifiers keep the language of their context — never translate a pt-BR domain term into English in one module and keep it pt-BR in the next.
 
 **Checklist.**
 - Classify the subdomain before the layer: core work does not belong in L0; generic work does not belong in L2.
 - Name the context-map relationship of every new cross-product or cross-organ dependency.
 - Same word, two meanings ⇒ two contexts; record it in both glossaries.
+
+**Reference.** Vlad Khononov's *Learning Domain-Driven Design* is the working reference for this section: heuristics for telling core, supporting and generic subdomains apart, and for choosing the integration pattern per context-map relationship. Cite the subdomain type when reviewing a product boundary.
 
 **Anti-patterns.** One model for everything ("the customer table every product reads"). Integrating through a shared table instead of a seam. Building a generic subdomain as if it were core (re-implementing auth per product — the house's `check_canonical_organ_consumption` exists because of this).
 
@@ -332,6 +358,10 @@ So products are *independently deployed* but *not independently versioned in cod
 2. **Rolling schema change.** A migration applies to the shared DB while containers running the old image still read it. Every shared-schema change must be compatible with both the old and the new image (§10 expand → migrate → contract).
 
 **When a product earns its own database (silo).** Only when one of these holds: a regulatory or contractual demand for physical separation; a noisy-neighbour profile the pool cannot bound (§11); a release cadence or extension set the shared project cannot host; a client paying for L3 dedicated isolation (`vertical-seed.md` :84). Cost of the move: Supabase Pro ≈ US$25/month if separate, every deploy and migration ×N (`vertical-seed.md` :84).
+
+**Module boundaries are a contract, and a gate.** Inside the modular monolith, a module's public surface is its package `__init__` exports (or its Protocol). Allowed import directions: product → `noctusai_lib` / `noctusai_seed`; organ → another organ only through that organ's declared Protocol (the finance bridge); never one product's code importing another product's modules, never an organ → another organ's `sql.py`/`store.py` internals. Declared import contracts of the import-linter kind (layers, forbidden, independence) are the fitness function; today only third-party declarations are gated (`check_product_declared_imports`, `check_seed_declared_imports`), so the internal-import contract is an open gap (§7).
+
+**Service-extraction readiness test.** A module may become its own service only when both hold: (1) the boundary is already visible in code: it is reached only through its public surface, owns its tables, and the import contract above is green for it; (2) the need is measured: a runtime dependency, compute profile, failure isolation or release cadence that the shared container cannot meet, with numbers. Moving the agents runtime to its own container, for example, needs an ADR with the measured CPU/latency and failure data. A module that fails (1) is extracted as a distributed monolith.
 
 **When a module earns its own container.** Different runtime dependencies, heavy compute, or an independent release cadence — the same triggers as a pack outgrowing the shared process (`vertical-seed.md` :76). `transcriber` is the in-tree example of a sanctioned non-product service (`deploy/fleet/services.txt`).
 
@@ -397,6 +427,12 @@ The platform-level data model is itself a bridge: **schema per product** (19 sch
 - **User-writable metadata is not an org claim** (`check_no_metadata_authz`).
 - **An exposed schema plus an org-only policy is no defence when the caller may be a member of any org** — the agents studio finding C2 (`database-rls.md` :673).
 
+**Scale the pool before distributing it.** Before proposing a separate database, a replica or sharding for performance, walk the ladder in order and record which rung failed, with the measurement: (1) a bigger instance (Supabase compute tier); (2) indexes, read from `EXPLAIN (ANALYZE, BUFFERS)`; (3) a cache with the server cache contract; (4) query and round-trip tuning (`latency_report`); (5) a read replica, for reads that tolerate staleness; (6) partitioning large append-only tables by time (PostgreSQL declarative partitioning); (7) sharding or a distributed store, last. Each rung is cheaper to undo than the next.
+
+**The "celebrity tenant" is the silo trigger.** When one org's volume or burst profile dominates the pool (its jobs set the p95 for everyone, or its row count dwarfs the rest), that org moves up the isolation ladder (L3 dedicated instance) before the whole platform is redesigned for it. The pool stays sized for typical tenants.
+
+**IDs that survive a move.** Entities that may change store (an org moving pool → silo, an export/import between projects, a future split) use application-generated UUIDs, never a per-database sequence that collides on import. Prefer UUIDv7 (RFC 9562: time-ordered, so B-tree inserts stay local) for new high-insert tables; it is generated in the app (Python 3.14 `uuid.uuid7()`, or a vetted library) or by `uuidv7()` on PostgreSQL 18+. Human-facing numbers (protocolo, pedido) are a separate per-org column, not the key and not a Redis `INCR`: Redis is never the system of record for identifiers. A UUIDv7 leaks its creation time, so it is not used where creation time is sensitive.
+
 **What the pool still owes** (gaps from the audit; destinations named):
 
 | Concern | State | Destination |
@@ -453,6 +489,8 @@ The platform-level data model is itself a bridge: **schema per product** (19 sch
 | Silo by default | a dedicated instance where a setting would do | `vertical-seed.md` :87 lowest level |
 | Gate as wall | the normal flow keeps hitting a gate | `gate-methodology-sync.md` § Walls |
 | Diagram drift | a hand-maintained topology list | §6 derive from registry |
+| Fat vendor protocol | one Protocol per vendor SDK, adapters raising `NotImplementedError` | §8 capability-sized protocols |
+| Premature distribution | replica, shard or new store before the cheaper rungs were measured | §11 scaling ladder |
 
 ---
 
@@ -464,14 +502,14 @@ Use this on every design review and every T2/T3 recommendation.
 2. **Tier.** T0-T3 (§2). T2+ ⇒ continue through every step; T0 ⇒ stop after step 4.
 3. **Prior art.** Cache-first search (`kb_search`, `code_search`, `noctus.graph.*`, `keeper_pattern_lookup`) — is this already solved or already decided (accept-with-rationale register, this doc's §15)?
 4. **Seed-first.** The 4 questions (`03-SEED-ARCHITECTURE.md` :51); verify-the-seed-ships-it (:62); recurrence N (`project-execution.md` §2.7).
-5. **Quality attributes.** Which attributes are optimized, which are spent; ≥1 scenario with a measure (§4).
+5. **Quality attributes.** Which attributes are optimized, which are spent; ≥1 scenario with a measure; the fixed questions: better for what, cost per month, Lindy tie-break (§4).
 6. **Options.** ≥2 considered options, including the cheapest; the trade-off points (§5).
 7. **Context map.** New cross-context links and their relationship (§8).
 8. **Unit and data.** Container or not; schema; cross-schema access through the owner's function only (§9).
 9. **Tenancy.** Lowest ladder level; noisy-neighbour and erasure story (§11).
 10. **Evolution.** Additive or expand/contract; consumer list; pilots; retirement marker (§10).
 11. **Fitness function.** The keeper or probe that goes red if this erodes, or its named destination (§7).
-12. **Record.** ADR-shaped block (§3) or `[F]/[R]/[A]` for a divergence; revisit trigger.
+12. **Record.** ADR-shaped block opening with the 3-line owner summary (§3), or `[F]/[R]/[A]` for a divergence; revisit trigger.
 
 ---
 
@@ -671,6 +709,15 @@ Accessed 2026-11-05. Each URL was fetched and confirmed for the agent-refinement
 - Fowler et al., *Patterns of Legacy Displacement* — https://martinfowler.com/articles/patterns-legacy-displacement/ (§10).
 - Hyrum's Law — https://www.hyrumslaw.com/ — every observable behaviour gets depended on (§10). ✅
 
+**Design quality and module boundaries**
+- Robert C. Martin, *Design Principles and Design Patterns* (2000) — rigidity, fragility, immobility, viscosity; interface segregation (§5, §8).
+- import-linter documentation, *Contract types* — https://import-linter.readthedocs.io/en/stable/contract_types.html — layers, forbidden, independence contracts (§9).
+
+**Identifiers and scaling**
+- RFC 9562, *Universally Unique IDentifiers (UUIDs)* — https://www.rfc-editor.org/rfc/rfc9562 — UUIDv7 (§11).
+- PostgreSQL, *Table Partitioning* — https://www.postgresql.org/docs/current/ddl-partitioning.html (§11).
+- PostgreSQL, *Using EXPLAIN* — https://www.postgresql.org/docs/current/using-explain.html (§11).
+
 **Multi-tenancy**
 - AWS SaaS Lens, *Silo, Pool, and Bridge Models* — https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/silo-pool-and-bridge-models.html (§11). ✅
 - AWS, *SaaS Architecture Fundamentals* — https://docs.aws.amazon.com/whitepapers/latest/saas-architecture-fundamentals/saas-architecture-fundamentals.html (§11).
@@ -689,6 +736,8 @@ Accessed 2026-11-05. Each URL was fetched and confirmed for the agent-refinement
 - Neal Ford, Mark Richards, Pramod Sadalage, Zhamak Dehghani, *Software Architecture: The Hard Parts*, O'Reilly, 2021, ISBN 978-1-492-08689-5 (§9).
 - Neal Ford, Rebecca Parsons, Patrick Kua, Pramod Sadalage, *Building Evolutionary Architectures*, 2nd ed., O'Reilly, 2022, ISBN 978-1-492-09754-9 (§7).
 - Eric Evans, *Domain-Driven Design*, Addison-Wesley, 2003, ISBN 978-0-321-12521-7 (§8).
+- Vlad Khononov, *Learning Domain-Driven Design*, O'Reilly, 2021, ISBN 978-1-098-10013-1 (§8).
+- Nassim Nicholas Taleb, *Antifragile*, Random House, 2012, ISBN 978-1-4000-6782-4 — the Lindy effect (§4).
 - Matthew Skelton, Manuel Pais, *Team Topologies*, IT Revolution, 2019, ISBN 978-1-942788-81-2 (§12).
 
 ## Composes with

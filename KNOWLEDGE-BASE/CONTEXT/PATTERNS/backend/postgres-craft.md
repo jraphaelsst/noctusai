@@ -55,11 +55,15 @@ on top, never the only guard.
 - [ ] Primary key; every FK has an index on the referencing column and an explicit `ON DELETE`.
 - [ ] `timestamptz` (never `timestamp`), `created_at DEFAULT now()`.
 - [ ] Money = `numeric(…)` or `bigint` cents; enums = `CHECK (col IN (…))` or a lookup table.
+- [ ] A state is a `boolean` or an enum, never a counter read as a flag; a counter that only grows
+  (messages, tokens, summed cents) is `bigint`. `integer` stops at 2 147 483 647, which is only
+  R$ 21.4 million in cents or a few months of token usage for one busy org.
 - [ ] Uniqueness the business relies on is a (partial) UNIQUE index, not an app-side pre-check.
 - [ ] Browser-readable? Default is service-role-only (`database-rls.md` § Service-role-only content tables).
 
 **Anti-patterns.** App-only validation of an invariant ("we check before insert" — races);
-`float` money; `text` timestamps; a nullable tenant key "for now".
+`float` money; `text` timestamps; a nullable tenant key "for now"; `integer` for a running total
+(the overflow arrives years later, on the biggest tenant, as an error on an ordinary write).
 
 ---
 
@@ -183,13 +187,52 @@ you can prove is small (state the row count in the file header, as 035 does at :
   PostgREST calls (`seed/framework/backend/noctusai_seed/routers.py:499-568`) — see canon worked
   example C.
 
+**The anomalies, named — and the fix for each** (DDIA ch. 7; Postgres "Transaction Isolation").
+
+| Anomaly | What happens | House fix |
+|---|---|---|
+| Lost update | two writers read the same value, both write `value + n`, one increment vanishes | an atomic `UPDATE t SET n = n + 1 WHERE …`, or `SELECT … FOR UPDATE` first; never read-modify-write in Python |
+| Write skew | two writers each check a condition over *other* rows, both pass, together they break it (two bookings in one slot, the last two admins both demote themselves) | a constraint that sees both rows (UNIQUE, exclusion), or `FOR UPDATE` on the rows the check reads, or Serializable with a `40001` retry |
+| Phantom | the check reads "no row matches", a concurrent insert creates one | `FOR UPDATE` cannot lock a row that does not exist yet, so use a UNIQUE/exclusion constraint, or lock a parent row that every writer must touch, or Serializable |
+
+Under Repeatable Read Postgres already prevents the lost update for rows the second writer
+`UPDATE`s (it fails with `40001`); it does not prevent write skew. Only Serializable, a
+constraint, or explicit row locks do.
+
+**Holds and reservations (a slot, a seat, a visit time).** A hold is a short promise made
+*before* the commit, so it needs two parts and a way back:
+1. **The temporary hold lives outside the table**, with a TTL: Redis `SET key <owner-token> NX
+   PX <ttl>` (Redis docs, `SET`). Release only if you still own it: compare the token and delete
+   in one atomic step (a Lua script, per the Redis "Distributed locks" page). A plain GET then
+   DEL can delete someone else's hold if yours expired in between. The house already uses the
+   `NX` + owner-token shape for the session refresh lock
+   (`seed/lib/backend/noctusai_lib/api/auth/session/token_exchange.py:253-275`; its release is
+   the two-step GET/DEL form).
+2. **The commit is a conditional write inside Postgres**, so the database is still the judge
+   when the TTL lied: `UPDATE slots SET status = 'booked', booked_by = $1 WHERE id = $2 AND
+   status = 'free' RETURNING id` (0 rows = someone else won), or an exclusion constraint for
+   time ranges: `EXCLUDE USING gist (resource_id WITH =, during WITH &&)` (needs `btree_gist`;
+   Postgres "Constraints § Exclusion Constraints"). A TTL is a hint for the UI, never the
+   guarantee.
+3. **A refund path for the TTL × payment race.** Payment can succeed after the hold expired and
+   the slot went to someone else. The conditional write then returns 0 rows, and the handler
+   must refund through the payments seam (`ChargeOperations.refund_charge`,
+   `KB § INTEGRATIONS/payments.md`) with an idempotency key, and record the outcome as an
+   event. Design this branch on day one; it is the one that reaches a customer's bank statement.
+
+Trigger: a therapy-platform appointment slot or an erp-imobiliario visit time. Picking a
+consultant for a lead is a different problem (no hold, a fair choice) → `KB §
+PATTERNS/backend/assignment-organ.md`.
+
 **Decision rule.** Invariant spans >1 row or >1 table ⇒ one plpgsql function (`SECURITY DEFINER`
 only when it must cross RLS; then `SET search_path` + `REVOKE EXECUTE … FROM PUBLIC, anon,
 authenticated`). Spans Postgres + an external system (GoTrue admin API, Stripe, WAHA) ⇒ a saga
 with named compensations (canon § 6.5).
 
 **Checklist.** [ ] named the invariant · [ ] it is enforced by a constraint or lives in one RPC ·
-[ ] no Python read-modify-write on a contended row · [ ] Serializable/Repeatable Read callers retry `40001`.
+[ ] no Python read-modify-write on a contended row · [ ] Serializable/Repeatable Read callers retry `40001` ·
+[ ] for a check over other rows (write skew / phantom), named the constraint or lock that sees them ·
+[ ] a hold has a TTL, an owner-checked release, a conditional commit and a refund branch.
 
 ---
 
@@ -285,3 +328,21 @@ generated body carries a hint comment about both directives.
   file with its own `BEGIN;…COMMIT;`. It fires: a waiter on a `pg_advisory_xact_lock` held 8s by
   another request, under `noc:lock-timeout 2s`, was cancelled with `55P03 canceling statement due
   to lock timeout`.
+
+---
+
+## Sources
+
+All accessed 2026-12-05. (This section was referenced by the header and by the canon but was
+missing; restored with the primary sources the sections rely on.)
+- PostgreSQL — Transaction Isolation — https://www.postgresql.org/docs/current/transaction-iso.html — Read Committed default, Repeatable Read / Serializable, `40001` retry, anomaly table (§ 5).
+- PostgreSQL — Explicit Locking — https://www.postgresql.org/docs/current/explicit-locking.html — table lock modes and conflicts, row locks (§ 4, § 5).
+- PostgreSQL — SELECT, The Locking Clause — https://www.postgresql.org/docs/current/sql-select.html#SQL-FOR-UPDATE-SHARE — `FOR UPDATE`, `SKIP LOCKED` for queue-like tables (§ 5).
+- PostgreSQL — Constraints, Exclusion Constraints — https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-EXCLUSION — `EXCLUDE USING gist` (§ 5 holds).
+- PostgreSQL — Numeric Types — https://www.postgresql.org/docs/current/datatype-numeric.html — `integer` range, `numeric` exactness, floating-point inexactness (§ 1).
+- PostgreSQL — ALTER TABLE · CREATE INDEX (CONCURRENTLY, invalid index) · EXPLAIN · Partial Indexes — https://www.postgresql.org/docs/current/sql-altertable.html · https://www.postgresql.org/docs/current/sql-createindex.html · https://www.postgresql.org/docs/current/sql-explain.html · https://www.postgresql.org/docs/current/indexes-partial.html (§ 2, § 4, § 6).
+- PostgREST — Transactions — https://docs.postgrest.org/en/stable/references/transactions.html — one request = one transaction (§ 5).
+- Supabase — RLS performance recommendations — https://supabase.com/docs/guides/database/postgres/row-level-security#rls-performance-recommendations (§ 3).
+- Redis — SET (NX, PX) and Distributed locks — https://redis.io/docs/latest/commands/set/ · https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/ — owner token, atomic compare-and-delete (§ 5 holds).
+- Martin Kleppmann, *Designing Data-Intensive Applications* (O'Reilly, 2017), ch. 7 "Transactions" — lost update, write skew, phantoms (§ 5).
+- Martin Fowler / Danilo Sato — Parallel Change — https://martinfowler.com/bliki/ParallelChange.html — expand → migrate → contract (§ 6.1).

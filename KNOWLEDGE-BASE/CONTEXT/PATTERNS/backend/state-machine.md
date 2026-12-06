@@ -33,9 +33,11 @@ ORDER = StateMachine("order", states=OrderStatus, edges=(
   or the producer): it is the same name the append-only event row records
   (`KB § PATTERNS/architect/event-oriented-architecture.md`). `(source, event)` is unique, so an
   event is deterministic from a given state; the same event may leave several states.
-- **`source=None`** means "does not exist yet" (a creation edge). Its event MUST be
-  `transition_log`'s `CREATED_EVENT` (`created`); construction refuses any other name. `None` is never
-  a target and never a declared state.
+- **`source=None`** means "does not exist yet" (a creation edge). Its event is named like any other:
+  an intent-named snake_case past-tense name the event store accepts (`proposta_registrada`,
+  `imported_initial_state`); `created` is only the default for machines that do not name their creation
+  (2026-12-05, was: must be `created`). Several creation edges may coexist (one per way in); construction
+  refuses a name that is not a valid event type. `None` is never a target and never a declared state.
 - **Self-loops** are real edges (`running -> running` for a lease heartbeat, a partial refund).
 - **Enums and strings are interchangeable;** everything is stored and returned as `str`.
 - **Construction refuses** a duplicate `(source, event)`, an edge touching an undeclared state, and

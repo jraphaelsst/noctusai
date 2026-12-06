@@ -4,7 +4,9 @@
 > prompt and context engineering, tool design, structured outputs, model routing and cost, retrieval,
 > observability, failure modes, production readiness), mapped onto the house mechanisms that already
 > implement it. Owner: `ai-engineer` (`.claude/agents/ai-engineer.md`). Authored 2026-11-05
-> (agent-refinement W2-S1). The eval discipline has its own doc: `KB § PATTERNS/ai/agent-evals.md`.
+> (agent-refinement W2-S1); 2026-12-05 added the automation lifecycle (§ 1a), the agent-side event view
+> (§ 1b), rate limits and retries (§ 6a) and cost observability (§ 6b). The eval discipline has its own doc:
+> `KB § PATTERNS/ai/agent-evals.md`.
 >
 > **Why it exists.** The agents product (`products/agents/`) already encodes hard-won rules: a compiled
 > prompt with a content hash, a judge that never decides pass/fail, a pass^k mechanism suite, a
@@ -94,6 +96,88 @@ rules are code and which are prompt?
 **Anti-patterns.** Agent-shaped code for a fixed pipeline. A framework that hides the prompt and the
 response (Anthropic advises starting with direct API calls). Folding a second stage into Julia.
 Privileged tools in a lead-facing agent.
+
+---
+
+## 1a · Automation lifecycle — trigger, then routine
+
+**Principle.** A new AI automation (a digest, a curator, a follow-up writer, a report) earns autonomy
+in two phases, and the evidence for the second phase is produced by the first.
+
+1. **Manual trigger.** A human starts each run. Every run produces a **draft**, never a send. The owner
+   approves or rejects it, and a rejection carries a **reason from a closed list plus free text**
+   (wrong facts, off-tone, duplicate, legal, other). Each verdict is an event, so the approval rate,
+   the rejection reasons and time-to-approve are measured, not remembered.
+2. **Promotion to a routine** is an explicit decision taken on that data (e.g. N consecutive runs
+   approved, no rejection for a legal or factual reason in the window), recorded as its own event.
+   The routine then runs on a schedule, fully automatic, with three things that ship with it:
+   - a **kill switch** read from the database before every send (not an env var, not a deploy);
+   - a **daily report** to the owner: runs, items sent, items skipped and why, cost in US$;
+   - the run's **cost cap** (§ 6) and the outbound rate limit of the channel.
+3. **Demotion** is one click and reversible: a spike of corrections or a guardrail trip puts the
+   automation back in trigger mode, as an event with the reason.
+
+**Legal guardrails are toggles, not code branches.** Each guardrail the domain needs (re-verify a
+price right before posting, an ad/affiliate disclosure line, a timestamp on any quoted figure, an
+evidence record per post) is a per-org setting, default ON. Turning one off is a recorded event with
+who and why: the owner can accept a risk, but never silently. `legal-advisor` names which guardrails a
+domain needs; this section only fixes their shape.
+
+**How it applies here.** Agents already follow the shape: a new channel agent starts `desligado` and
+publish is a human act (§ 10); the platform kill switch is a DB read that stops the agent for every
+org with no model call (`A:routers/plataforma_controle_router.py:6`). The seed outbox's per-org
+**switch** holds every message `retido` until it is on (`seed/lib/backend/noctusai_lib/domain/outbox/service.py:1-15`),
+which is the send-side kill switch for free. A reusable trigger ⇒ draft ⇒ routine seam does not exist
+yet: the first product that needs it builds it in the seed, never per product (CLAUDE.md §1
+replication-to-seed).
+
+**Checklist.** Does a run produce a draft and not a send? Is a rejection reason a closed value? Is the
+promotion rule written down and recorded when it fires? Is the kill switch a DB read on the send
+path? Does a daily report exist before the routine's first unattended run?
+
+**Anti-patterns.** Shipping straight to a schedule. A rejection with no reason. A kill switch that
+needs a deploy. A legal guardrail hard-coded off "for now".
+
+---
+
+## 1b · Agents in an event-oriented system (the agent-side view)
+
+The platform architecture is EOA (`KB § PATTERNS/architect/event-oriented-architecture.md`, owned by
+`architect`, including its section on agents as event policies). This section is what an agent author
+must do inside it.
+
+- **An agent emits commands, never writes.** Its tool asks the owning module to do something
+  (`concluir_qualificacao`, `avaliar_lead`); the module validates, changes state and records the
+  event in the same transaction. The agent never updates a row of another context, so every effect it
+  has goes through the owner's rules and leaves an event. Julia's tools already call SW routers with
+  the org taken from the token (`SW:routers/julia_ferramentas_router.py`).
+- **A draft is never auto-sent; approval is an event.** Where a human is in the loop (§ 1a, staff
+  suggestions, outbound campaigns), the agent writes a draft; `aprovado` / `rejeitado(motivo)` is a
+  recorded event by a named actor, and only the approval event can lead to a send.
+- **Sends go through an outbox.** The send is enqueued in the same transaction as the decision and
+  delivered by a relay with an idempotency key, at least once, with retries and a dead state (seed
+  `domain/outbox`). A crash between "decided" and "sent" then never loses or doubles a message.
+- **Correlation and causation ids on everything.** Every event, command, LLM call and tool span an
+  agent run produces carries the conversation's correlation id and the id of the event that caused it
+  (EOA extensions `correlation_id` / causation; § 8 trace ids). "Why did the agent send this?" is then
+  a query, not an investigation.
+- **Hop limit.** When agents react to events other agents caused (supervisor over blocks, agent A's
+  event triggers agent B), each causal chain carries a hop count and stops at a small fixed limit,
+  with the stop recorded. Without it two agents can ping-pong forever, each turn costing money.
+- **Per-org cost cap on every reaction,** not only on lead-facing turns: an event-driven agent runs
+  with nobody watching. Denial of wallet through event storms is `agents-security`'s
+  (`KB § PATTERNS/security/ai-agent-security-canon.md` §5).
+- **Recorded events are the eval set.** Because inputs and outcomes are events, a past window can be
+  replayed against a new agent version (with sends stubbed) and its decisions diffed against what
+  happened, alongside the synthetic suites (`KB § PATTERNS/ai/agent-evals.md`). Fixtures from real
+  events are de-identified first; PII is refused, not scrubbed (evals §2).
+
+**Checklist.** Does any tool write another context's table directly? Can anything send without an
+approval event or an outbox row? Does every event the agent causes carry correlation + causation ids?
+Is there a hop limit on agent-to-agent chains? Is the reaction path under the org's cost cap?
+
+**Anti-patterns.** An agent with a raw DB write tool. "Send now" from inside the model loop. A
+reaction chain with no hop count. Evals that only ever see synthetic cases when real events exist.
 
 ---
 
@@ -272,13 +356,22 @@ the server owns (the 2026-09-21 mislabel, § 13 WE-2). Treating a parse failure 
 ## 6 · Model routing, cost and caching
 
 **Principle.** Pick the smallest model that meets the success criteria on *your* distribution,
-measured, and spend more only where the measurement says so. Anthropic's current lineup: Opus 5.5
-(`claude-opus-5-5`, $4/$20 per MTok in/out, the default start "for most workloads"), Sonnet 5.5
-(`claude-sonnet-5-5`, $2/$10, speed + intelligence), Haiku 5.5 (`claude-haiku-5-5`, from $0.10/$0.50,
-classification, extraction, routing), Fable 5.1 (`claude-fable-5-1`, $10/$50, demanding reasoning).
-Batch API: 50% off, results within 24 h (most within 1 h), up to 100 000 requests or 256 MB per batch,
-results kept 29 days, not ZDR-eligible. Prompt-cache reads cost 10% of base input (5% on Opus 5.5 /
-Sonnet 5.5).
+measured, and spend more only where the measurement says so. Anthropic's current lineup (re-checked
+2026-12-05): Opus 5.5 (`claude-opus-5-5`, $4/$20 per MTok in/out, the default start "for most
+workloads"), Sonnet 5.5 (`claude-sonnet-5-5`, $2/$10, speed + intelligence), Haiku 5.5
+(`claude-haiku-5-5`, $0.10/$0.50 for prompts up to 100 000 tokens and $0.50/$2.50 above, classification,
+extraction, routing), Fable 5.2 (`claude-fable-5-2`, $8/$40, demanding reasoning and long-horizon
+agentic work; it replaces Fable 5.1 at $10/$50). Every current id is a pinned snapshot, dateless from
+the 4.6 generation on. Batch API: 50% off, results within 24 h (most within 1 h), up to 100 000 requests
+or 256 MB per batch, results kept 29 days, not ZDR-eligible, no ramp limits. Prompt-cache reads cost 10%
+of base input on most models, 5% on Opus 5.5 / Sonnet 5.5, 2.5% on Fable 5.x. The discounts stack
+(batch × cache × the 1.1× US-only `inference_geo` multiplier).
+- **Haiku 5.5 is priced per request by prompt length:** above 100 000 input tokens (cache reads and
+  writes included) the whole request costs 5×. A Haiku call that drags a long transcript or document
+  crosses that line silently, so count before routing (§ 6a token counting).
+- **The tokenizer changed at Opus 4.7:** the same text is ~30% more tokens on 4.7 and later (all 5.x).
+  A cost or context-fit estimate measured on an older model is wrong after a swap; recount with the
+  target model id.
 
 **How the house routes today (the code is the truth).**
 - **Agents: routing is data with a DB CHECK.** `agent_versions.provider/model` must be one of
@@ -304,22 +397,42 @@ Sonnet 5.5).
 
 **Recommending tiers (canon, for new work).** Classification / routing / extraction / short replies ⇒
 start at `claude-haiku-5-5`; conversational agents with tools ⇒ `claude-sonnet-5-5`; hard
-reasoning, generators, judges of complex behaviour ⇒ `claude-opus-5-5`; escalate further only on
-evidence. In this house a *new* id means: a pricing-catalog entry in `LLM:models.py` (already present
-for `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-opus-5-5`, `claude-fable-5-1`), a migration
+reasoning, generators, judges of complex behaviour ⇒ `claude-opus-5-5`; escalate to `claude-fable-5-2`
+only on evidence that Opus 5.5 at higher effort still falls short. In this house a *new* id means: a
+pricing-catalog entry in `LLM:models.py` (present for `claude-sonnet-5-5`, `claude-haiku-5-5`,
+`claude-opus-5-5`, `claude-fable-5-1`; **`claude-fable-5-2` is missing** as of 2026-12-05, so a call on
+it would be recorded `unpriced`), a migration
 widening `agent_versions_model_check` and (for eval iteration) `EVAL_RUN_MODEL_ALLOWLIST` + its
 migration CHECK, then the § 12 model-swap checklist. Never pin a dated id beside its alias: a second,
 unpriced spelling of the same model (`DOC:providers.py:56-60`).
 
 **Prompt caching.** The cache key is the exact prefix in order `tools ⇒ system ⇒ messages`; a change
 at a level invalidates it and everything after; default TTL 5 min (1 h at 2× write cost); writes cost
-1.25×, reads 0.1× base (0.05× on Opus 5.5 / Sonnet 5.5). Minimum cacheable prefix depends on the model:
-512 tokens (Opus 5.5, Sonnet 5.5, Haiku 5.5), 1 024 (Sonnet 5), **4 096 (Haiku 4.5)**; shorter prefixes
-are silently not cached. House helper: `build_cached_messages` puts stable content first and marks
-the system message `cache_control: ephemeral` for Anthropic (`LLM:chat.py:215-272`).
+1.25×, reads 0.1× base (0.05× on Opus 5.5 / Sonnet 5.5, 0.025× on Fable 5.x). A 5-min write pays back
+after one read, a 1-h write after two. Minimum cacheable prefix depends on the model: 512 tokens (every
+5.x model, Haiku 5.5 included), 1 024 (Sonnet 5, Sonnet 4.6, Opus 4.8), 2 048 (Opus 4.7), **4 096 (Haiku
+4.5, Opus 4.6)**; shorter prefixes are silently not cached (no error; both cache usage fields read 0).
+House helper: `build_cached_messages` puts stable content first and marks the system message
+`cache_control: ephemeral` for Anthropic (`LLM:chat.py:215-272`).
+- **Mechanics that decide hit or miss.** At most 4 breakpoints per request. A top-level `cache_control`
+  ("automatic caching") moves the breakpoint forward as a conversation grows and uses one of the 4
+  slots. A breakpoint only finds entries earlier requests wrote within the last **20 blocks**; a turn
+  that adds 20+ blocks (a long tool loop) misses unless a second breakpoint sits closer. Put the
+  breakpoint on the last block that is identical across requests, never on a block carrying a
+  timestamp or the incoming message. An entry exists only once the first response has started, so a
+  parallel fan-out of N calls on a cold prefix pays N writes: send one, then the rest.
+- **What invalidates it.** Changing tool definitions invalidates everything; toggling web search or
+  citations, or switching `speed`, invalidates system + messages; changing `tool_choice`, adding or
+  removing an image anywhere, the thinking configuration or `effort` invalidates the message cache (and
+  on some models more). So a per-turn `tool_choice` flip or a per-org tool list kills the hit rate:
+  keep the tool set and settings stable per agent version. Caches are isolated per organization and
+  per workspace, never shared across them.
 - **Gap to surface:** the helper warns below ~1 024 tokens (`LLM:chat.py:26-30`), which is wrong in
-  both directions now: Haiku 4.5 needs 4 096, the 5.5 family only 512. A per-model threshold belongs in
+  both directions now: Haiku 4.5 needs 4 096, the 5.x family only 512. A per-model threshold belongs in
   the seed (proposal).
+- **Gap to surface:** `LLM:usage.py:254` prices every Anthropic cache read at a flat 0.1×, so the
+  ledger overstates cache-read cost 2× on Opus 5.5 / Sonnet 5.5 and 4× on Fable 5.x; the 1-h write tier
+  (2×) is not modelled. A per-model multiplier in the catalog row is the seed fix (proposal).
 - Usage accounting: Anthropic's `input_tokens` *excludes* cached tokens; total input =
   `input_tokens + cache_read + cache_creation`. The judge cost leg does not surface cache reads today
   (`A:studio/evals.py:310-313`).
@@ -352,6 +465,94 @@ model's cache minimum? Cap in place before the first live call?
 
 **Anti-patterns.** "Upgrade to the bigger model" without a failing eval. Auto-failover between vendors.
 A model id hard-coded beside the routing table. A cost claim with no ledger number.
+
+---
+
+## 6a · Rate limits, errors and retries — read the refusal before you retry
+
+**Principle.** A provider refusal is one of several different facts, and each wants a different
+reaction. Retrying them all the same way either hammers a limit that will not lift for weeks or gives
+up on a blip that clears in a second. Anthropic's model (re-checked 2026-12-05):
+
+- **Rate limits are per organization, per model class,** measured as RPM, ITPM (input tokens/min) and
+  OTPM (output tokens/min) with a token bucket (refills continuously, so a burst can trip a per-second
+  slice of a per-minute limit). Every inference geography shares one pool.
+- **ITPM is cache-aware:** only uncached input + cache writes count; cache reads do not. At an 80% hit
+  rate a 2M ITPM limit carries ~10M total input tokens/min. Caching (§ 6) is a throughput lever, not
+  only a cost one. **OTPM counts tokens actually produced,** not `max_tokens`, so a generous
+  `max_tokens` costs no rate headroom.
+- **Ramp limits:** a sharp rise in usage can 429 below the rate limit (`error.details.error_code =
+  ramp_limit_exceeded`). Start scheduled and bulk jobs slow, spread them, and grow one step a minute.
+  The Batch API has its own limits and no ramp limit: bulk, non-urgent work belongs there.
+- **Token counting** (`/v1/messages/count_tokens`) is free, has its own RPM (independent of Messages),
+  returns an estimate, ignores caching, and refuses server tools and URL/file sources. Use it for
+  worst-case pre-call estimates, routing on length (the Haiku 5.5 100k line, § 6) and context fit.
+
+| Response | What it means | Reaction |
+|---|---|---|
+| 429 `rate_limit_error` + `retry-after` | rate or ramp limit | wait at least `retry-after`, then retry with a bounded budget |
+| 429, `error_code = enforced_spend_limit_reached`, **no** `retry-after` | the org hit its tier's monthly spend cap | **never retry**: it fails until the 1st of next month (UTC). Stop the caller, page a human |
+| 400 `invalid_request_error`, message "You have reached your specified (workspace) API usage limits" | a spend limit WE set | never retry; a human raises it or waits |
+| 529 `overloaded_error` | provider-wide load, not our quota | transient: jittered backoff, bounded attempts, then a visible failure (never a silent vendor swap, § 6) |
+| 500 `api_error` | provider fault | follow `x-should-retry`; without it, backoff + limit |
+| 400 / 402 credit balance too low (`billing_error`) | prepaid balance empty | never retry; `ProviderQuotaExhausted` |
+
+**House state.** The OpenAI provider builds its client with `max_retries=0` and retries through the
+seed `rate_limit.retry_with_backoff_async` (transient only, honours `Retry-After`, quota never)
+(`LLM:providers/openai_provider.py:60-100`). The Anthropic provider uses the SDK default (2 retries,
+which follow `x-should-retry` / `retry-after`) and maps only "credit balance is too low" /
+`billing_error` to `ProviderQuotaExhausted` (`LLM:providers/anthropic_provider.py:70-92`).
+- **Gap to surface:** neither the spend-cap 429 (`enforced_spend_limit_reached`) nor our own
+  spend-limit 400 is classified, so both read as a generic `LLMAPIError` and the spend-cap one is
+  retried. Both are platform-wide outages for every org on that key (see `agents-security`'s
+  `KB § PATTERNS/security/ai-agent-security-canon.md` §5): they want the `ProviderQuotaExhausted`
+  path plus an admin alert. Seed fix, one place (proposal).
+
+**Checklist.** Is every retry bounded and does it honour `retry-after`? Is a permanent refusal
+(spend cap, own limit, credit) told apart from a transient one by code, not by message text guessing?
+Does a bulk or scheduled job start slow or go through Batch? Was the worst case counted before a
+large call?
+
+**Anti-patterns.** Retrying every 429. A retry loop with no attempt cap. Treating 529 as "our quota".
+Firing a cold fan-out of identical prompts at once.
+
+---
+
+## 6b · Cost observability — every token by type, every spend attributed
+
+**Principle (generic, vendor-neutral).** LLM spend is only governable if each call is recorded with:
+(1) **tokens by type**, never one "input" number: uncached input, cache write (by TTL), cache read,
+output, because they are priced 0.025× to 2× apart; (2) **server-side tool uses** (e.g. web search is
+billed per search, $10/1 000 on Anthropic, and its results come back as input tokens on later turns)
+and any runtime charge, as separate cost types; (3) **attribution** to org, product/feature, agent and
+the credential (key) that paid; (4) the **batch / service tier** flag, since the same tokens cost half.
+Every cost screen shows **when its data was last refreshed** (a vendor report lags; a number with no
+as-of time reads as live). Limits and alerts sit at the level that can act: per org and per
+product/surface, with thresholds before the hard stop.
+
+**How the house does it.**
+
+| Lesson | House mechanism |
+|---|---|
+| tokens by type | `ai_usage.input_tokens / output_tokens / cache_read_tokens / cache_write_tokens / image_*` (core 091); the vendor snapshot adds `cache_write_5m` / `cache_write_1h` / `web_search_requests` (core 112) |
+| attribution | `ai_usage` org / feature / `agent_key` / `conversation_id` via `llm_usage_context` (§ 8) |
+| batch flag | `ai_usage.batch` |
+| data-refresh time | `data_refreshed_at` + `synced_at` on the vendor snapshot tables behind core `/admin/uso` (core 112; contract `products/core/docs/ai-usage-contract.md`) |
+| two sources, never summed | our ledger vs the vendor's report are shown side by side; a gap between them is a finding (unmetered path or mispriced row), never averaged away |
+| limits + alerts | per-org monthly budget + daily cap; agents admission alerts at 50/80/100% (`A:channels/admissao.py:101`); seed spend guard per surface (§ 6) |
+
+- **Gaps to surface:** our own ledger does not split cache writes by TTL nor count server-tool uses,
+  so an agent that turns on web search spends with no ledger trace beyond the extra input tokens.
+  One vendor key per product (or per surface) makes the vendor's own per-key breakdown and limits line
+  up with ours and contains a runaway to one product (proposal for the platform owner).
+- **Cache hit rate is a metric,** not a guess: `cache_read / (input + cache_read + cache_write)` per
+  agent version. A drop after a release means something in the prefix started changing (§ 6).
+
+**Checklist.** Can you split last week's spend by token type, by org and by agent from the ledger
+alone? Does each cost screen show its as-of time? Does a server tool's use land as its own cost line?
+
+**Anti-patterns.** One "tokens" column. A dashboard with no refresh time. Summing the vendor report
+and our ledger. A spend alert that fires only at 100%.
 
 ---
 
@@ -607,7 +808,9 @@ decides pass/fail · asking the model to echo server-known labels · unbounded t
 "because it is better" · auto-failover between vendors · pinning on a synthetic one-run benchmark ·
 a cost claim without a ledger number · inlining knowledge instead of just-in-time retrieval · folding
 a later stage into Julia · privileged tools in a lead-facing agent · re-implementing a security
-control instead of consulting `agents-security`.
+control instead of consulting `agents-security` · an automation shipped straight to a schedule (§ 1a) ·
+an agent tool that writes another context's rows, or sends outside the outbox (§ 1b) · retrying every
+429 (§ 6a) · a cost screen with no as-of time (§ 6b).
 
 ## Sources
 
@@ -621,6 +824,14 @@ control instead of consulting `agents-security`.
 - Anthropic — Tool use overview — https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview — client vs server tools, the loop, `tool_choice`, strict tool use, tool token overhead (§ 4). Accessed 2026-11-05.
 - Anthropic — Models overview — https://platform.claude.com/docs/en/about-claude/models/overview — current ids, prices, "start with Opus 5.5", cache-read discounts (§ 6). Accessed 2026-11-05.
 - Anthropic — Batch processing — https://platform.claude.com/docs/en/build-with-claude/batch-processing — 50% off, 100 000 requests / 256 MB, 24 h, 29-day results, not ZDR (§ 6). Accessed 2026-11-05.
+- Anthropic — Pricing — https://platform.claude.com/docs/en/about-claude/pricing — per-model rates, cache-hit multipliers (0.1× / 0.05× / 0.025×), Haiku 5.5 100k-token price step, batch, web search $10/1 000, tokenizer +30% from Opus 4.7 (§ 6, § 6b). Accessed 2026-12-05.
+- Anthropic — Prompt caching (re-read) — https://platform.claude.com/docs/en/build-with-claude/prompt-caching — automatic caching, 4 breakpoints, 20-block lookback, invalidation table, per-model minimums, entry available after first response, org/workspace isolation (§ 6). Accessed 2026-12-05.
+- Anthropic — Rate limits — https://platform.claude.com/docs/en/api/rate-limits — RPM/ITPM/OTPM, cache-aware ITPM, OTPM on actual tokens, ramp limits, spend cap 429 with no `retry-after`, own spend limit 400, batch limits (§ 6a). Accessed 2026-12-05.
+- Anthropic — Errors — https://platform.claude.com/docs/en/api/errors — status/type table (429, 529 `overloaded_error`, 500 + `x-should-retry`), SDK retry defaults (§ 6a). Accessed 2026-12-05.
+- Anthropic — Token counting — https://platform.claude.com/docs/en/build-with-claude/token-counting — free, separate RPM, estimate, no server tools, recount per model (§ 6a). Accessed 2026-12-05.
+- Anthropic — Models overview (re-read) — https://platform.claude.com/docs/en/about-claude/models/overview — Fable 5.2 id and price, pinned snapshot ids (§ 6). Accessed 2026-12-05.
+- Chris Richardson — Transactional outbox — https://microservices.io/patterns/data/transactional-outbox.html — enqueue the message in the same transaction as the state change, relay at least once (§ 1b).
+- Martin Kleppmann — Designing Data-Intensive Applications (O'Reilly, 2017), ch. 11 — event logs replayed to rebuild state and to test new consumers (§ 1b replay-as-eval).
 - Lewis et al. — Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks (NeurIPS 2020) — https://arxiv.org/abs/2005.11401 — parametric + non-parametric memory, provenance, updating knowledge (§ 7). Accessed 2026-11-05.
 - Hamel Husain — Your AI Product Needs Evals (2024-03-29) — https://hamel.dev/blog/posts/evals/ — look at your data, log traces (§ 8). Accessed 2026-11-05.
 - OpenTelemetry — GenAI semantic conventions (moved repo, status Development) — https://github.com/open-telemetry/semantic-conventions-genai — upstream pages docs/gen-ai/anthropic.md, gen-ai-agent-spans.md, gen-ai-metrics.md in that repo (§ 8). Accessed 2026-11-05. (The old `opentelemetry.io/docs/specs/semconv/gen-ai/` pages now only point here.)
@@ -631,4 +842,5 @@ control instead of consulting `agents-security`.
 `KB § PATTERNS/ai/agent-evals.md` (eval discipline) · `KB § PATTERNS/security/ai-agent-security-canon.md`
 (agents-security) · `KB § GUIDES/agent-creation.md` + skill `noc-new-agent` · `KB § PATTERNS/backend/llm-usage.md` ·
 `KB § PATTERNS/backend/llm-provider-selection.md` · `KB § PATTERNS/backend/llm-tool-audit.md` ·
-`KB § PATTERNS/backend/document-extraction-learnings.md` · `KB § PATTERNS/backend/backend-craft-canon.md` §9 · `KB § PATTERNS/backend/retrieval-organ.md`.
+`KB § PATTERNS/backend/document-extraction-learnings.md` · `KB § PATTERNS/backend/backend-craft-canon.md` §9 · `KB § PATTERNS/backend/retrieval-organ.md` ·
+`KB § PATTERNS/architect/event-oriented-architecture.md` (§ 1b).

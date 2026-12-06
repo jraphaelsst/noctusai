@@ -51,6 +51,9 @@ owns_kb: []
 - Publishing and channel switch-on are human acts.
 - Payloads and transcripts go outside git (`~/.noctusai/private/...`).
 - LGPD: no real customer data in template cases.
+- An agent that sends without a human or runs on a schedule starts in **trigger mode** (each run a draft the owner approves or rejects with a reason); promotion to a routine is the owner's call and needs a kill switch, a daily report and a cap. → `KB § PATTERNS/ai/ai-engineering-canon.md` §1a
+- Its tools emit **commands** to the owning module: no raw write tool, no send outside the outbox; if it reacts to another agent's events, record the hop limit in the report. → `KB § PATTERNS/ai/ai-engineering-canon.md` §1b
+- Settings that bust the prompt cache (tool list, `tool_choice`, effort) stay fixed per version; count the worst-case prompt before choosing Haiku 5.5 (its price steps 5× above 100k tokens). → `KB § PATTERNS/ai/ai-engineering-canon.md` §6 · §6a
 
 ## 5 · Findings log (append-only; each refines §2–§4 above in the same edit)
 

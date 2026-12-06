@@ -113,6 +113,41 @@ the wrong behaviour — use the org-only resolver or the `CredentialStore` bridg
 the Real adapter directly at N call sites instead of one factory (Vista today, § 11.1). Fake as the
 silent default when a key is missing.
 
+### 1.3 Cross-cutting wrappers around a Protocol — composed in the factory
+
+**Principle.** Retry, metering, rate limiting, caching and tracing are the same for every vendor
+behind a seam. Put each in a **wrapper that implements the same Protocol and holds an inner
+instance** (the Decorator pattern; a caching or access-checking wrapper is its Proxy cousin). The
+factory composes them once, so every consumer gets the stack and no Real adapter re-implements it:
+
+```
+get_<x>_client(...)  →  Metered(RateLimited(Retrying(Real<X>(...))))     # Fake stacks the same way in tests
+```
+
+**Rules.**
+- **The wrapper satisfies the Protocol exactly** (same methods, same typed errors), so a consumer
+  cannot tell wrapped from unwrapped, and the Fake/Real contract suite (test canon § 5) runs
+  against the composed stack too.
+- **Order is a decision, written in the factory docstring.** Metering sits outside retry when
+  the bill counts attempts the user asked for, inside when it must count every vendor call.
+  Rate limit sits inside retry, so each attempt waits for a token.
+- **Exactly one retry wrapper per call path** (§ 4; backend canon § 6.2). If the SDK or the jobs
+  `Worker` already retries, the stack has no `Retrying`.
+- **Wrappers hold no vendor knowledge.** Classifying a vendor's throttle code is the Real's job
+  (it raises our typed retryable error); the wrapper only reacts to our types.
+- **House state.** The pieces exist as functions, not yet as Protocol wrappers: `rate_limit` is
+  called inside each seed client (§ 4.1), and LLM metering is `usage.metered_call`
+  (`seed/lib/backend/noctusai_lib/integrations/llm/usage.py:492`), wrapped around each provider
+  call. A new cross-cutting concern on an existing seam is the moment to lift it into a
+  wrapper in the seed, never a copy in each Real.
+
+**Anti-patterns.** A retry loop pasted into every Real adapter. A metering call in each product
+router. A wrapper that adds a method the Protocol lacks (consumers start depending on the wrapper).
+
+**DI is not DIP here either.** A consumer that types its parameter as the concrete Real
+(`VistaRESTAdapter`, `StripePaymentGateway`) is still coupled to the vendor even though it was
+injected; type it against the Protocol and take it from the factory (backend canon § 2.4).
+
 ---
 
 ## 2 · Authorization — OAuth 2.0 / OIDC
@@ -696,4 +731,5 @@ All accessed 2026-11-05 (fetched by W2-S6 unless marked).
 - YouTube Data API — Getting started — https://developers.google.com/youtube/v3/getting-started and Quota calculator — https://developers.google.com/youtube/v3/determine_quota_cost (§ 7).
 - Stripe — Webhooks — https://docs.stripe.com/webhooks — duplicates, ordering, 2xx fast, async queue, 5-min tolerance, 3-day retries, secret rolling (§ 3).
 - Stripe — Idempotent requests — https://docs.stripe.com/api/idempotent_requests (§ 5; audit-verified via backend canon).
+- Refactoring.Guru — Decorator · Proxy — https://refactoring.guru/design-patterns/decorator · https://refactoring.guru/design-patterns/proxy — wrapper implementing the same interface (§ 1.3). Accessed 2026-12-05.
 - Asaas — Sobre os webhooks — https://docs.asaas.com/docs/sobre-os-webhooks — at-least-once, event id, `asaas-access-token`, 15-failure pause, 14-day retention (§ 3).

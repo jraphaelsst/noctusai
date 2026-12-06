@@ -60,6 +60,10 @@
 
 Also report the golden signals briefly when they explain the verdict: latency over budget (`latency_report`), errors (watchdog failure reasons), saturation (MemAvailable, swap).
 
+**Judge against the SLO clause, not against "it answered".** Each SLO says what counts as a bad event, and slow counts as down (`sre-craft-canon.md` §2). A product whose health check is green while its WhatsApp turns take a minute is **burning**, not within. If the per-turn data behind a clause does not exist yet, that SLO is `inconclusive`; never substitute the health probe for it.
+
+**Async saturation is a queue, per job type.** For products with background jobs, the saturation line in the brief is the job queue: per `job_type`, `due` now vs yesterday, the oldest due job's age when available, and any `lease_expired` or `dead_letter` (`JobRepository.queue_stats`, `sre-craft-canon.md` §3). A queue that grew since the last brief with nothing in `dead_letter` is an Exception; a non-zero `dead_letter` or a send-type queue (WhatsApp, invoicing) stuck for over an hour is Today. High CPU alone is not an event. Until a tool reads the queues on a schedule, report this line as `inconclusive` (§ Open).
+
 **Prerequisite — the budget ledger (design).** The watchdog keeps only its current state in the Actions cache (`KB § PATTERNS/devops/prod-watchdog.md` §8), so a 30-day budget cannot be computed today. Until a per-run history exists, every budget verdict is `inconclusive`, and the brief says so rather than reporting "up" as "healthy".
 
 Proposed record, one row per watchdog run, appended by the watchdog itself to `watchdog-runs.ndjson` on `origin/ledgers` (`KB § PATTERNS/common/ledger-store.md`):
@@ -189,7 +193,7 @@ Every review ends in the same output shape as the brief: **Today (≤ 3 items)**
 
 | Cadence | Checks (in addition to the previous level) | Owner decisions it may produce |
 |---|---|---|
-| **Daily** (session start; 07:00 brief) | reminders · health verdict per product (§2) · watchdog state and heartbeat/journald age · failed or missing scheduler runs, including the brief's own dead-man · LLM spend anomalies · backup age vs RPO (§6) · unclassified alerts from the last 24 h (§3) · debt top-5 | classify alert outcomes (batched pick-one) |
+| **Daily** (session start; 07:00 brief) | reminders · health verdict per product (§2) · job-queue depth per job type (§2) · watchdog state and heartbeat/journald age · failed or missing scheduler runs, including the brief's own dead-man · LLM spend anomalies · backup age vs RPO (§6) · unclassified alerts from the last 24 h (§3) · debt top-5 | classify alert outcomes (batched pick-one) |
 | **Weekly** (Monday) | `supabase_advisors` · `latency_report` · `detect_stale_caches` · skill `noc-hygiene` · alert-class acted-on % over 4 weeks (§3) · toil counts and thresholds (§5) · open problem records (§4) · sysstat memory trend (`sre-craft-canon.md` §9) | prune / fold / retune an alert class |
 | **Monthly** (first Monday) | SLO report per product: budget used, incidents, burn alerts · DORA five (`sre-craft-canon.md` §8) · cost per product and month-over-month delta (`sre-craft-canon.md` §12) · toil budget (§5) · days since the last restore drill (§6) · autonomy promotions/demotions due (§8) · postmortem action items still open | ratify SLO/budget changes · promote/demote an action · spend decisions |
 | **Quarterly** | restore drill for the rotation's store (`sre-craft-canon.md` §5) · one game day (`sre-craft-canon.md` §11) · access review: who holds which keys (deploy keys, watchdog key, GHCR token, Supabase service role) and whether each is still needed · review the starter SLOs | SLO targets for the next quarter · keys to rotate or revoke |
@@ -220,6 +224,9 @@ The monthly and quarterly levels are new here. The skill `noc-daily-ops` (v1.1.0
 - **Unbounded toil.** "It only takes a minute", every day.
 - **Backups trusted on faith.** No age check, no drill, no off-host copy.
 - **An L2 action taken under L3 cover.** Deploys, customer messages, data deletion and prod schema are never L3.
+- **Up read as healthy.** A green health check reported as "within SLO" when the clause counts slow responses as down.
+- **CPU as the backlog signal.** Reporting "load is fine" while a job type's queue grows behind a slow vendor.
+- **Restarting a container to clear a queue.** It drops leases and retries the same stuck call; the queue is a problem record for `devops-engineer`, not an L3 restart.
 
 ---
 
@@ -263,6 +270,7 @@ Why not simply automate the restart: automating the restart would hide the cause
 
 - **Tooling slice** (agent `tooling-engineer`): one shared append helper on `origin/ledgers` for `alert-outcomes.ndjson`, `ops-actions.ndjson`, `problems.ndjson` and `watchdog-runs.ndjson`, exposed as `noctus.dev.*` tools, so the steward can write through a tool without gaining Write/Edit.
 - **Skill sync:** done 2026-11-05 — skill `noc-daily-ops` v1.1.0 carries the monthly/quarterly levels (§7), alert classification (§3, `inconclusive` until the outcome log exists) and the backup-age check (§6). Its step 5 wording (`branch_pointer action=list`) stays as it is until the git redesign settles branch-debt semantics.
+- **Queue-depth leg** (agent `devops-engineer`, added 2026-12-05): a scheduled read of `queue_stats` per `job_type` for each active product with jobs, plus the oldest-due age, feeding the watchdog (DEGRADED rule, `prod-watchdog.md` §8) and the brief (§2). Until it exists the brief's queue line is `inconclusive`.
 - **tmp-cleanup ownership** — RESOLVED 2026-11-05: ops-steward runs it weekly (orchestrator-operator retired). It used to be claimed twice (owner-operations §2 vs the retired orchestrator-operator).
 
 ---
