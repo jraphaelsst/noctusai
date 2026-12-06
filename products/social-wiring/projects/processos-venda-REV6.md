@@ -93,3 +93,25 @@ Principle: a screen answers "where are we?" and "what do I do now?". One primary
 Primary reads for decisions, read-your-writes; events never dual-written; every mutation idempotent; authn != authz (the server decides, the
 UI only shows); filter/sort/paginate in the API; core free of framework; one "what we give up" line per non-obvious choice; no speculative
 scale.
+
+## 5. Server notes (backend build, 2026-12-06): additive details the frontend needs
+
+Nothing below contradicts §§ 0-4; it pins what the first build decided where rev6 was silent. Goldens in
+`products/assistant/frontend/src/processos/__goldens__/` are the truth of every shape.
+
+1. `pede[].padrao` (optional, additive): the value to send when the user has no reason to change it. Today only `versao_n` of `minuta_aprovada`
+   (the latest version). `onde: "motivo"` -> `body.motivo`; `onde: "raiz"` -> `body[chave]`; `onde: "data"` -> `body.data[chave]`.
+2. Accepting needs no typing: `proposta_aceita` takes optional `modalidade` and `composicao`; by default the LAST round's terms and the proposal's
+   form of payment. `pede` is `[]`.
+3. Counters (`contraproposta_do_*_registrada`) take an optional `forma` (the buyer may switch financed <-> cash mid-negotiation); `pede` lists it.
+4. `GET /catalogo`: every enumeration is `[{valor,rotulo}]` (including `formas_pagamento`, `origens_financiamento`, `quem_pediu`); `trilhas[]`
+   carries `valor` (= `chave`), `subetapas[]` no longer has `evento`, `campos[].tipo` is the wire type, `guardas[]` is `[{valor,rotulo}]`.
+5. `POST /{id}/minuta/versoes` answers `201` with the refreshed ficha view (like every command) plus `versao_n`, `criada_em`, `documento_id`.
+   A document for the contract is uploaded with `tipo: "contrato"` (migration 403). `GET /minuta` versions carry `documento_id` and `nome`.
+   Same file twice in a row -> `409 versao_ja_registrada`. A contract version can be added only while the contract is `em_redacao` or
+   `devolvido_para_ajuste` (`409 minuta_travada` otherwise).
+6. Files: SW accepts PDF, JPEG, PNG, WebP, HEIC, Word (`422 tipo_arquivo_nao_aceito` otherwise) and up to 50 MB (`413 arquivo_grande`).
+7. `GET /` : `meta.contadores.encerrados`; `etapa=encerrado` lists ONLY terminal cases; the default list never shows them.
+8. 422 body: `{code:"campo_invalido", detail, campos:[{chave,mensagem}]}` where `chave` is the dotted path (`composicao.sinal.valor_centavos`).
+9. `403 org_sem_processos` is raised for a valid assertion whose org the platform token does not serve (any route, including `/eu`).
+10. The BFF forwards the user's JWT (AAL2) on `POST /{id}/comandos/minuta_aprovada` (the real route; the old pattern named a deferred 501 route).

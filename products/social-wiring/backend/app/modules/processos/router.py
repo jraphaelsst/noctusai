@@ -68,6 +68,13 @@ def _staff(caller: Caller) -> None:
 # --------------------------------------------------------------------------- catalogs, pickers, notice preferences (literal paths first)
 
 
+@router.get("/eu")
+@access_tier("service")
+async def get_eu(caller: Caller = Depends(LER), svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    """Who the SERVER says this user is in this module: `{user_id, nome, papel, capacidades}` (rev6 § 1.1)."""
+    return {"data": await run_in_threadpool(svc.eu, caller)}
+
+
 @router.get("/catalogo")
 @access_tier("service")
 async def get_catalogo(caller: Caller = Depends(LER)) -> dict[str, Any]:
@@ -314,6 +321,16 @@ async def get_minuta_comparar(pid: str, de: int = Query(..., ge=1), para: int = 
 @access_tier("service")
 async def get_minuta_versao(pid: str, n: int, caller: Caller = Depends(LER), m: MinutaServico = Depends(get_minuta)) -> dict[str, Any]:
     return {"data": await run_in_threadpool(m.versao, caller, pid, n)}
+
+
+@router.post("/{pid}/minuta/versoes")
+@access_tier("service")
+async def post_minuta_versao(pid: str, request: Request, caller: Caller = Depends(ESCREVER), m: MinutaServico = Depends(get_minuta),
+                             svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
+    chave = _chave(request, caller)
+    corpo = await _corpo(request)
+    res = await run_in_threadpool(m.criar_versao, caller, pid, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id))
+    return await _responder(svc, res)
 
 
 @router.post("/{pid}/minuta/comandos/minuta_redigida")

@@ -74,6 +74,7 @@ class MotivoIn(Base):
 
 class ContrapropostaIn(Base):
     composicao: ComposicaoIn
+    forma: Optional[StrictStr] = None            # the buyer may switch the form of payment mid-negotiation (financed -> cash -> financed)
     lado: Optional[Literal["vendedor", "gilson", "comprador"]] = None
     validade: Data = None
     condicoes: Optional[StrictStr] = Field(default=None, max_length=2000)
@@ -89,8 +90,9 @@ class RenovadaIn(Base):
 
 
 class AceitaIn(Base):
-    modalidade: StrictStr
-    composicao: ComposicaoIn
+    """Both optional: the default is the last round's terms and the proposal's form of payment (one-button acceptance)."""
+    modalidade: Optional[StrictStr] = None
+    composicao: Optional[ComposicaoIn] = None
 
 
 class EncerradoIn(Base):
@@ -179,7 +181,7 @@ class MinutaRedigidaIn(Base):
 class DocumentoIn(StrictHttpModel):
     """POST /{id}/documentos/uploads (D26): metadata of ONE document, optionally tied to a track step as its evidence."""
     parte: Literal["comprador", "vendedor", "imovel", "venda"]
-    tipo: Literal["pessoal", "certidao"]
+    tipo: Literal["pessoal", "certidao", "contrato"]
     nome: StrictStr = Field(min_length=1, max_length=200)
     mime: StrictStr = Field(min_length=3, max_length=100, pattern=r"^[\w.+-]+/[\w.+-]+$")
     tamanho_bytes: StrictInt = Field(ge=1)
@@ -202,6 +204,11 @@ class FinanceiroIn(StrictHttpModel):
 
 class AliquotaIn(StrictHttpModel):
     aliquota_bps: StrictInt = Field(ge=0, le=10000)
+
+
+class VersaoDoContratoIn(Base):
+    """POST /{id}/minuta/versoes (rev6 § 1.10): the contract is FILES -- one confirmed, uploaded document becomes version n."""
+    documento_id: UUID
 
 
 class VistoIn(StrictHttpModel):

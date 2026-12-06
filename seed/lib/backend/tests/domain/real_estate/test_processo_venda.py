@@ -218,7 +218,7 @@ def test_closing_is_split_into_registro_and_encerramento_tracks():
 def test_sinal_has_a_due_date_kind_and_banks_are_the_declared_list():
     c = {c.nome: c for c in pv.trilha("sinal").campos}
     assert c["vencimento"].opcoes == ("na_assinatura", "ate_24h", "ate_48h", "data")
-    assert set(pv._BANCOS) == {"itau", "bradesco", "santander", "caixa", "bb", "c6", "inter", "outro"}
+    assert set(pv._BANCOS) == {"itau", "bradesco", "santander", "caixa", "banco_do_brasil", "c6", "inter", "outro"}
 
 
 def test_entradas_none_after_the_financing_signing_and_composition_adds_up():
@@ -241,3 +241,19 @@ def test_contract_versions_carry_number_and_a_timestamp_with_hour():
     assert pv.validar_campo(c["versao_gerada_em"], "2026-12-05T14:32:10-03:00")
     for bad in ("2026-12-05", "2026-12-05T14:32:10", "ontem", 1):
         assert not pv.validar_campo(c["versao_gerada_em"], bad)
+
+
+def test_rev6_the_owner_decides_straight_from_recebida_and_em_avaliacao():
+    """Live defect 2: no proposal could be accepted because the pack had no edge out of `recebida` / `em_avaliacao`."""
+    for src in ("recebida", "em_avaliacao"):
+        assert pv.PROCESSO.decide(src, "proposta_aceita").to_state == "em_andamento"
+        assert pv.PROCESSO.decide(src, "proposta_recusada").to_state == "recusada"
+        for ev in ("contraproposta_do_vendedor_registrada", "contraproposta_do_comprador_registrada"):
+            assert pv.PROCESSO.decide(src, ev).to_state == "contraproposta"
+
+
+def test_rev6_bank_spelling_is_the_catalog_one_and_bb_is_only_an_alias():
+    assert "banco_do_brasil" in pv.BANCOS and "bb" not in pv.BANCOS
+    assert pv.BANCO_ALIAS == {"bb": "banco_do_brasil"}
+    campo = next(c for c in pv.trilha("financiamento").campos if c.nome == "banco")
+    assert campo.opcoes == pv.BANCOS

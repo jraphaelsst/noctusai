@@ -80,7 +80,7 @@ async def fake_get_auth_context(request: Request) -> AuthContext:
 class Mundo:
     """Everything a test needs: the client, the stores, a signer and call helpers."""
 
-    def __init__(self) -> None:
+    def __init__(self, clock=None, regras_itbi=None) -> None:
         self.chave_privada = Ed25519PrivateKey.generate()
         self.es = FakeEventStore()
         registrar_projecoes_fake(self.es)
@@ -102,7 +102,7 @@ class Mundo:
         self.avisos = AvisosContados(self.repo, self.identidade, self.sender)
         self.cursor = FakeReadCursorStore(self.es)
         self.servico = ProcessoServico(store=self.es, cursor=self.cursor, repo=self.repo, identidade=self.identidade, avisos=self.avisos,
-                                       regras_itbi={"sao_paulo": 15})
+                                       regras_itbi={"sao_paulo": 15} if regras_itbi is None else regras_itbi, clock=clock)
         self.storage = FakeStorageBackend()
         self.aal2_ok: set[str] = set()
         self.verifier = AssertionVerifier({KID: self.chave_privada.public_key()})

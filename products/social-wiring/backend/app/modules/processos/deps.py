@@ -30,7 +30,7 @@ from .assertion import AssertionVerifier, parse_keys
 from .avisos import AvisoService, DryRunStaffLineSender, JuliaStaffLineSender
 from .domain import Caller
 from .errors import DomainError
-from .identidade import SupabaseIdentidade
+from .identidade import SupabaseIdentidade, resolver_papel
 from .repo import SupabaseProcessoRepo
 from .service import ProcessoServico
 from .documentos import DocumentoServico
@@ -168,7 +168,8 @@ def require_assistant_bff(scope: str) -> Callable[..., Any]:
         user_jwt = request.headers.get("X-Noctus-User-Jwt")
         ok_aal2 = bool(user_jwt) and await run_in_threadpool(aal2, user_jwt, a.user_id)
         grants = await run_in_threadpool(svc.repo.ler_permissoes, org, a.user_id)       # org-scoped capabilities (F2)
-        return Caller(user_id=a.user_id, org_id=org, papel=membro["papel"], grants=frozenset(grants), aal2=ok_aal2)
+        papel = resolver_papel(membro["papel"], grants)             # org owner => dono; org admin HOLDING processos.dono => dono
+        return Caller(user_id=a.user_id, org_id=org, papel=papel, grants=frozenset(grants), aal2=ok_aal2)
 
     return _dep
 

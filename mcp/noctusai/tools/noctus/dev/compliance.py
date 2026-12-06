@@ -16781,6 +16781,20 @@ _GUARD_UNIQUE_INDEX_RE = re.compile(
 #: plausible, not yet built). NOC-REMEDIATE[rls-guard-probes]: build a role/
 #: JWT-impersonation seam for RLS-policy behaviour probes — 2026-09-18.
 _GUARD_PROBE_ALLOWLIST: tuple[tuple[str, str, str], ...] = (
+    # social-wiring 403 (processos rev6): two vocabulary-only CHECKs WIDENED (permissao += 'processos.dono', documento tipo += 'contrato').
+    # Pure value lists written from the service's fixed literals (identidade.CAPACIDADES / schemas.DocumentoIn); the constraint is
+    # re-created by lookup in the file and pinned by tests/modules/processos/test_rev6_regras.py::test_migration_403_*; unapplied, so
+    # there is no live constraint to probe yet.
+    (
+        "products/social-wiring/backend/migrations/403_processo_rev6_dono_e_contrato.sql",
+        "processo_permissoes_permissao_check",
+        "Vocabulary-only CHECK widened with 'processos.dono'; values pinned by test_migration_403_widens_the_checks_by_lookup_and_is_rerunnable; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/social-wiring/backend/migrations/403_processo_rev6_dono_e_contrato.sql",
+        "processo_documentos_tipo_check",
+        "Vocabulary-only CHECK widened with 'contrato'; values pinned by test_migration_403_widens_the_checks_by_lookup_and_is_rerunnable and DocumentoIn.tipo; unapplied, so no live constraint to probe yet.",
+    ),
     # agents 088 (eval errors + loop driver): three status/reason VOCABULARY CHECKs re-created with the new values ('erro',
     # 'parcial_com_erros', the stop reason 'erro'). Pure value lists (no cross-column logic) written only by our own runner /
     # loop service from the code constants; the migration pins them to those constants (tests/test_migration_eval_erro_e_loop_driver.py

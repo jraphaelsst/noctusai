@@ -30,6 +30,9 @@ logger = logging.getLogger(__name__)
 
 BUCKET = "social-wiring-documentos"          # existing private bucket (migration 057); key = {org}/processos/{processo}/{documento}
 MAX_BYTES = 50 * 1024 * 1024
+#: What a sale folder holds: PDF, photos/scans and Word files. Anything else (an executable, a script, an archive) is refused at the metadata step.
+MIMES_ACEITOS = frozenset({"application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic", "application/msword",
+                           "application/vnd.openxmlformats-officedocument.wordprocessingml.document"})
 URL_TTL_S = 60
 
 
@@ -68,6 +71,8 @@ class DocumentoServico:
             raise lista_422(json.loads(exc.json(include_url=False, include_context=False))) from None
         if body["tamanho_bytes"] > MAX_BYTES:
             raise DomainError(413, "arquivo_grande", "O arquivo passa de 50 MB.")
+        if body["mime"] not in MIMES_ACEITOS:
+            raise DomainError(422, "tipo_arquivo_nao_aceito", "Este tipo de arquivo não é aceito. Envie PDF, foto (JPG, PNG) ou Word.")
         if body["trilha"] is not None:
             try:
                 pack.trilha(body["trilha"])

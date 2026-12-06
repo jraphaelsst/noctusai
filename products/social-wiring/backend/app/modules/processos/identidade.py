@@ -11,10 +11,19 @@ from typing import Any, Optional, Protocol, Sequence
 
 from noctusai_lib.domain.org_memberships import get_membership, list_active_memberships, profiles_by_id
 
-from .domain import GRANT_APROVAR_MINUTA
+from .domain import GRANT_APROVAR_MINUTA, GRANT_DONO
 
-_PAPEL_DO_ORG_ROLE = {"owner": "dono", "admin": "admin", "member": "corretor", "corretor": "corretor"}
-CAPACIDADES = (GRANT_APROVAR_MINUTA,)
+#: Org role -> the base papel of this module. `juridico` is an `admin` here (no financeiro); an unmapped role stays refused (None).
+_PAPEL_DO_ORG_ROLE = {"owner": "dono", "admin": "admin", "juridico": "admin", "member": "corretor", "corretor": "corretor"}
+CAPACIDADES = (GRANT_APROVAR_MINUTA, GRANT_DONO)
+
+
+def resolver_papel(papel_base: Optional[str], grants: "frozenset[str] | set[str]") -> Optional[str]:
+    """The papel in THIS module: an org `admin` HOLDING `processos.dono` is `dono`. The capability alone never lifts a corretor
+    (nor an unmapped role): it only widens an admin, so a stray grant row cannot make anybody an owner."""
+    if papel_base == "admin" and GRANT_DONO in grants:
+        return "dono"
+    return papel_base
 
 
 def papel_do_org_role(org_role: Optional[str]) -> Optional[str]:

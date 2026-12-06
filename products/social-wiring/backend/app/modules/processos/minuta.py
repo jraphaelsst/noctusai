@@ -42,10 +42,12 @@ class MinutaServico:
             return "vigente"
         return "substituida" if vigente is not None and n < vigente else "rascunho"
 
-    def _meta(self, p: Processo, v: dict[str, Any], nomes: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    def _meta(self, p: Processo, v: dict[str, Any], nomes: dict[str, dict[str, Any]], caller: Optional[Caller] = None) -> dict[str, Any]:
         por = v.get("por")
+        doc = (self.base.repo.ler_documento(caller.org_id, p.id, v["documento_id"]) if caller and v.get("documento_id") else None) or {}
         return {"versao_n": v["n"], "estado": self._estado(p, v["n"]), "criada_em": v["em"],
-                "redigida_por": {"user_id": por, "nome": (nomes.get(por or "") or {}).get("nome")}}
+                "redigida_por": {"user_id": por, "nome": (nomes.get(por or "") or {}).get("nome")},
+                "documento_id": v.get("documento_id"), "nome": doc.get("nome")}
 
     def _nomes(self, caller: Caller, p: Processo) -> dict[str, dict[str, Any]]:
         return self.base._nomes(caller.org_id, {v.get("por") or "" for v in p.minuta_versoes} | {(p.minuta_vigente or {}).get("por") or ""})
@@ -53,27 +55,68 @@ class MinutaServico:
     def versoes(self, caller: Caller, pid: str) -> list[dict[str, Any]]:
         p = self._staff(caller, pid)
         nomes = self._nomes(caller, p)
-        return [self._meta(p, v, nomes) for v in sorted(p.minuta_versoes, key=lambda v: -v["n"])]
+        return [self._meta(p, v, nomes, caller) for v in sorted(p.minuta_versoes, key=lambda v: -v["n"])]
 
     def _versao(self, caller: Caller, p: Processo, n: int) -> dict[str, Any]:
         v = next((x for x in p.minuta_versoes if x["n"] == n), None)
         row = self.base.repo.ler_minuta_versao(caller.org_id, p.id, n) if v else None
-        if v is None or row is None:
-            raise DomainError(404, "minuta_versao_nao_encontrada", "Versão da minuta não encontrada.")
-        return {**self._meta(p, v, self._nomes(caller, p)), "clausulas": row["clausulas"]}
+        if v is None or (row is None and not v.get("documento_id")):
+            raise DomainError(404, "minuta_versao_nao_encontrada", "Versão do contrato não encontrada.")
+        return {**self._meta(p, v, self._nomes(caller, p), caller), "clausulas": (row or {}).get("clausulas", [])}
 
     def versao(self, caller: Caller, pid: str, n: int) -> dict[str, Any]:
         return self._versao(caller, self._staff(caller, pid), n)
 
     def atual(self, caller: Caller, pid: str) -> dict[str, Any]:
+        """`GET /{id}/minuta` (rev6 § 1.10): `{estado, vigente, versoes}` -- the contract is a list of FILES, newest first."""
         p = self._staff(caller, pid)
         nomes = self._nomes(caller, p)
-        ultima = max(p.minuta_versoes, key=lambda v: v["n"], default=None)
         vig = p.minuta_vigente
-        return {"versao_minuta": p.versao, "total_versoes": len(p.minuta_versoes),
+        trilha = p.trilhas.get("contrato")
+        return {"estado": trilha.estado if trilha else None,
                 "vigente": ({"versao_n": vig["n"], "aprovada_em": vig["em"], "aprovada_por": {"user_id": vig["por"], "nome": (nomes.get(vig["por"] or "") or {}).get("nome")}} if vig else None),
-                "ultima": self._versao(caller, p, ultima["n"]) if ultima else None,
-                "estado": (p.trilhas.get("contrato").estado if p.trilhas.get("contrato") else None)}
+                "versoes": [self._meta(p, v, nomes, caller) for v in sorted(p.minuta_versoes, key=lambda v: -v["n"])]}
+
+    def criar_versao(self, caller: Caller, pid: str, corpo: dict[str, Any], chave: str, h: str) -> Resultado:
+        """`POST /{id}/minuta/versoes {documento_id, expected_version}`: one CONFIRMED uploaded file becomes version n of the contract
+        (`contrato_versao_gerada`, time-stamped by the event, idempotent by key; the same file never becomes two versions in a row)."""
+        p = self._staff(caller, pid)
+        if (r := self.base._replay(caller, chave, h)) is not None:
+            return r
+        try:
+            body = schemas.VersaoDoContratoIn.model_validate(corpo).model_dump()
+        except ValidationError as exc:
+            raise lista_422(json.loads(exc.json(include_url=False, include_context=False))) from None
+        if body.get("expected_version") is None:
+            raise invalid("expected_version_obrigatorio")
+        if body["expected_version"] != p.versao:
+            raise conflict("versao_desatualizada", versao_atual=p.versao)
+        trilha = p.trilhas.get("contrato")
+        if p.fase != "em_andamento" or trilha is None:
+            raise conflict("transicao_invalida", de=p.estado, para=None)
+        if trilha.estado not in ESTADOS_EDITAVEIS:
+            raise conflict("minuta_travada")
+        doc_id = str(body["documento_id"])
+        doc = self.base.repo.ler_documento(caller.org_id, p.id, doc_id)
+        if doc is None or doc["estado"] == "removido":
+            raise DomainError(404, "documento_nao_encontrado", "Documento não encontrado.")
+        if doc["estado"] != "confirmado":
+            raise DomainError(409, "upload_nao_confirmado", "O arquivo ainda não foi confirmado.")
+        ultima = max(p.minuta_versoes, key=lambda v: v["n"], default=None)
+        if ultima is not None and ultima.get("documento_id") == doc_id:
+            raise conflict("versao_ja_registrada", versao_n=ultima["n"])
+        n = len(p.minuta_versoes) + 1
+        ev = NewEvent("contrato_versao_gerada", {"versao_n": n, "documento_id": doc_id}, event_id=str(uuid.uuid5(uuid.UUID(chave), "minuta")),
+                      metadata={"actor_id": caller.user_id, "actor_kind": "user", "correlation_id": chave})
+        out = self.base.store.append(caller.org_id, STREAM, p.id, [ev], expected_version=p.versao)
+        if out.status == "conflict":
+            raise conflict("versao_desatualizada", versao_atual=out.current_version)
+        if out.status not in ("ok", "replayed"):
+            raise DomainError(503, "servico_indisponivel")
+        novo = self.base.carregar(caller.org_id, p.id)
+        res = Resultado(201, {**self.base._resposta(caller, novo, novo.eventos[-1:]), "versao_n": n, "criada_em": novo.minuta_versoes[-1]["em"], "documento_id": doc_id})
+        self.base._guardar(caller, chave, h, res)
+        return res
 
     def comparar(self, caller: Caller, pid: str, de: int, para: int) -> dict[str, Any]:
         if de == para:

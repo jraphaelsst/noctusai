@@ -16,7 +16,7 @@ from typing import Any, Iterable, Mapping, Optional
 from noctusai_lib.domain.real_estate import processo_venda as pack
 from noctusai_lib.domain.state_machine import Code
 
-from . import catalog
+from . import catalog, rotulos
 from .domain import (
     Caller, Processo, Rodada, etapa_principal, fatos, prazo_situacao, proxima_acao_mais_urgente,
 )
@@ -107,7 +107,7 @@ def _bloqueios(p: Processo, chave: str) -> list[dict[str, Any]]:
     for ev in t.machine.legal_events(tr.estado):
         d = t.machine.decide(tr.estado, ev, grants={pack.GRANT_AVALIAR_PROPOSTA, pack.GRANT_APROVAR_MINUTA}, facts=fts)
         if d.code == Code.GUARD_FAILED:
-            out.append({"guarda": d.failed_guard, "evento": ev, "faltando": [d.failed_guard]})
+            out.append({"guarda": d.failed_guard, "evento": ev, "rotulo": rotulos.rotulo_evento(ev), "faltando": [rotulos.FALTA.get(d.failed_guard or "", d.failed_guard)]})
     return out
 
 
@@ -142,7 +142,7 @@ def ficha(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappin
         "corretor": _pessoa(nomes, p.corretor_user_id), "valor_proposto_centavos": p.valor_proposto_centavos,
         "etapa_principal": ep, "regua": regua(p), "trilhas": trilhas,
         "proposta": {"rodada_atual": ult.n if ult else None, "ultima": _rodada(ult, nomes) if ult else None,
-                     "rodadas": [_rodada(r, nomes) for r in reversed(p.rodadas)], "forma": p.forma, "validade": ult.validade if ult else None,
+                     "rodadas": [_rodada(r, nomes) for r in p.rodadas], "forma": p.forma, "validade": ult.validade if ult else None,
                      "proxima_acao": _proxima(p.proxima_acao_proposta, nomes, textos, hoje) if p.fase == "proposta" else None},
         "concorrentes": concorrentes, "participantes_total": sum(1 for x in p.participantes.values() if x.active), "nao_vistos": nao_vistos,
         "pode": {"aprovar_minuta": caller.pode_aprovar_minuta, "exportar_pasta": caller.is_staff and p.fase == "encerrado",
@@ -231,7 +231,7 @@ def status(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappi
         "propostas": [{"rodada_n": r.n, "lado": r.lado, "criado_em": r.criado_em, "resposta": r.resposta,
                        "valor_proposto_centavos": r.composicao.get("valor_proposto_centavos"),
                        "valor_centavos": r.composicao.get("valor_proposto_centavos"), "composicao": r.composicao}
-                      for r in reversed(p.rodadas)],
+                      for r in p.rodadas],
         "datas": datas, "linha_do_tempo": linha, "nao_vistos": nao_vistos,
     }
 
@@ -275,7 +275,7 @@ def item_corretor(p: Processo, *, imovel: Optional[Mapping[str, Any]], nao_visto
 
 
 def _titulo(e: Any) -> str:
-    return catalog.humanizar(e.tipo)
+    return rotulos.rotulo_evento(e.tipo)
 
 
 def historico(p: Processo, *, nomes: Mapping[str, Mapping[str, Any]], textos: Mapping[str, str], trilha: Optional[str] = None) -> list[dict[str, Any]]:
@@ -291,13 +291,13 @@ def historico(p: Processo, *, nomes: Mapping[str, Mapping[str, Any]], textos: Ma
                                 else {"user_id": e.ator_id, "nome": _nome(nomes, e.ator_id), "papel": (nomes.get(str(e.ator_id)) or {}).get("papel")})
         titulo = "Financeiro atualizado" if e.tipo == "financeiro_atualizado" else _titulo(e)
         out.append({"seq": e.seq, "quando": e.em, "ator": ator, "evento": e.tipo, "trilha": t, "titulo": titulo,
-                    "antes": catalog.humanizar(d["de"]) if d.get("de") else None, "depois": catalog.humanizar(d["para"]) if d.get("para") else None,
+                    "antes": rotulos.rotulo_estado(d["de"]) if d.get("de") else None, "depois": rotulos.rotulo_estado(d["para"]) if d.get("para") else None,
                     "motivo": textos.get(d.get("motivo_texto_id") or "") or None, "correlation_id": None})
     return out
 
 
 def propostas(p: Processo, nomes: Mapping[str, Mapping[str, Any]]) -> list[dict[str, Any]]:
-    return [_rodada(r, nomes) for r in reversed(p.rodadas)]
+    return [_rodada(r, nomes) for r in p.rodadas]       # ascending by rodada_n; the last one is the current
 
 
 def participantes(p: Processo, nomes: Mapping[str, Mapping[str, Any]], equipe: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:

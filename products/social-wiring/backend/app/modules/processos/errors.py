@@ -4,7 +4,6 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import HTTPException
-from fastapi.exceptions import RequestValidationError
 
 #: code -> default pt-BR message (user-presentable); the `code` is what the BFF/FE branch on.
 MENSAGENS: dict[str, str] = {
@@ -14,6 +13,7 @@ MENSAGENS: dict[str, str] = {
     "assertion_expirada": "Identidade do usuário expirada.",
     "assertion_replay": "Identidade já utilizada.",
     "usuario_inativo": "Usuário sem acesso.",
+    "org_sem_processos": "Esta organização não usa Processos de venda.",
     "papel_insuficiente": "Você não tem permissão para esta ação.",
     "sem_acesso": "Você não tem acesso a este processo.",
     "aal2_obrigatorio": "Confirme com o código do celular para continuar.",
@@ -40,6 +40,7 @@ MENSAGENS: dict[str, str] = {
     "participante_invalido": "Esta pessoa não pode ser adicionada ao processo.",
     "motivo_obrigatorio": "Informe o motivo.",
     "prazo_no_passado": "O prazo não pode ficar no passado.",
+    "tipo_arquivo_nao_aceito": "Este tipo de arquivo não é aceito.",
     "nao_implementado": "Recurso ainda não disponível.",
     "servico_indisponivel": "Serviço indisponível. Tente novamente.",
 }
@@ -66,6 +67,24 @@ def invalid(code: str = "campo_invalido", detail: str | None = None, **extra: An
     return DomainError(422, code, detail, **extra)
 
 
-def lista_422(erros: list[dict[str, Any]]) -> RequestValidationError:
-    """FastAPI's own 422 shape (`{"detail": [{loc, msg, type}]}`) for a body that failed schema validation."""
-    return RequestValidationError(erros)
+_MENSAGEM_DO_TIPO: dict[str, str] = {
+    "missing": "Campo obrigatório.", "extra_forbidden": "Campo não reconhecido.", "json_invalid": "JSON inválido.",
+    "dict_type": "Esperado um objeto JSON.", "string_too_short": "Texto curto demais.", "string_too_long": "Texto longo demais.",
+    "greater_than": "O valor precisa ser maior.", "greater_than_equal": "O valor não pode ser negativo.", "less_than_equal": "O valor passa do limite.",
+    "int_type": "Informe um número inteiro.", "string_type": "Informe um texto.", "bool_type": "Informe sim ou não.",
+    "uuid_parsing": "Identificador inválido.", "literal_error": "Valor não permitido.", "too_long": "Itens demais.",
+    "string_pattern_mismatch": "Formato inválido.", "list_type": "Informe uma lista.", "model_type": "Informe um objeto.",
+}
+
+
+def lista_422(erros: list[dict[str, Any]]) -> DomainError:
+    """The 422 of a body that failed schema validation (rev6 § 1.13): `{code: campo_invalido, detail: <pt-BR>, campos: [{chave, mensagem}]}`.
+    A pt-BR message per pydantic error type (never its English text), the field path in `chave` (`composicao.sinal.valor_centavos`)."""
+    campos = []
+    for e in erros:
+        chave = ".".join(str(x) for x in (e.get("loc") or ()) if x != "body")
+        campos.append({"chave": chave, "mensagem": _MENSAGEM_DO_TIPO.get(str(e.get("type")), "Valor inválido.")})
+    detalhe = campos[0]["mensagem"] if len(campos) == 1 else "Há campos com valor inválido."
+    if len(campos) == 1 and campos[0]["chave"]:
+        detalhe = f"{campos[0]['mensagem'][:-1]} em {campos[0]['chave']}."
+    return DomainError(422, "campo_invalido", detalhe, campos=campos)

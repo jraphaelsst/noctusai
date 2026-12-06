@@ -10,6 +10,8 @@ from typing import Any, Optional
 
 from noctusai_lib.domain.real_estate import processo_venda as pack
 
+from . import rotulos
+
 #: Fase (phase) of the process, derived from the process machine's state.
 FASES: tuple[str, ...] = ("proposta", "em_andamento", "encerrado", "cancelado")
 _FASE_DO_ESTADO = {
@@ -61,12 +63,16 @@ _LEIGO: dict[str, str] = {
 
 
 def humanizar(codigo: Optional[str]) -> str:
+    """The accented pt-BR label of a state / event code (`rotulos`); an unknown code falls back to humanised snake_case."""
     if not codigo:
         return ""
+    if codigo in rotulos.ESTADOS:
+        return rotulos.ESTADOS[codigo][0]
+    if codigo in rotulos.EVENTOS:
+        return rotulos.EVENTOS[codigo]
     if codigo in _ROTULOS_ESTADO:
         return _ROTULOS_ESTADO[codigo]
-    texto = codigo.replace("_", " ").strip()
-    return texto[:1].upper() + texto[1:]
+    return rotulos.rotulo_estado(codigo)
 
 
 def rotulo_trilha(chave: str) -> str:
@@ -84,15 +90,15 @@ def explicacao_trilha(chave: str) -> str:
 def subetapa_leiga(estado: Optional[str]) -> Optional[str]:
     if not estado:
         return None
-    return _LEIGO.get(estado, humanizar(estado) + ".")
+    return _LEIGO.get(estado) or rotulos.frase_agora(estado) or humanizar(estado) + "."
 
 
 #: Notice kinds (contract § 9). `quem_pode_silenciar`: roles that may mute the kind.
 TIPOS_AVISO: tuple[dict[str, Any], ...] = (
     {"chave": "responsavel_mudou", "rotulo": "Você virou responsável por uma etapa", "canais": ["whatsapp"], "quem_pode_silenciar": ["dono", "admin"]},
     {"chave": "prazo_vence", "rotulo": "Prazo vencendo ou vencido", "canais": ["whatsapp"], "quem_pode_silenciar": ["dono", "admin"]},
-    {"chave": "minuta_enviada", "rotulo": "Minuta enviada para aprovação", "canais": ["whatsapp"], "quem_pode_silenciar": ["dono", "admin"]},
-    {"chave": "minuta_aprovada", "rotulo": "Minuta aprovada", "canais": ["whatsapp"], "quem_pode_silenciar": ["dono", "admin"]},
+    {"chave": "minuta_enviada", "rotulo": "Contrato enviado para aprovação", "canais": ["whatsapp"], "quem_pode_silenciar": ["dono", "admin"]},
+    {"chave": "minuta_aprovada", "rotulo": "Contrato aprovado", "canais": ["whatsapp"], "quem_pode_silenciar": ["dono", "admin"]},
     {"chave": "proposta_registrada", "rotulo": "Nova proposta registrada", "canais": ["whatsapp"], "quem_pode_silenciar": ["dono"]},
     {"chave": "itbi_vencido", "rotulo": "ITBI vencido", "canais": ["whatsapp"], "quem_pode_silenciar": ["dono", "admin"]},
     {"chave": "etapa_mudou", "rotulo": "A etapa do seu processo mudou", "canais": ["whatsapp"], "quem_pode_silenciar": ["corretor"]},
@@ -101,18 +107,37 @@ TIPOS_AVISO: tuple[dict[str, Any], ...] = (
 CHAVES_AVISO: frozenset[str] = frozenset(t["chave"] for t in TIPOS_AVISO)
 
 FORMAS_PAGAMENTO: tuple[str, ...] = pack.MODALIDADES
-BANCOS: tuple[str, ...] = ("itau", "bradesco", "santander", "caixa", "banco_do_brasil", "c6", "inter", "outro")
+BANCOS: tuple[str, ...] = pack.BANCOS                      # ONE spelling with the pack; `bb` is read as an alias
+BANCO_ALIAS = dict(pack.BANCO_ALIAS)
+
+
+def banco_canonico(valor: Any) -> Any:
+    return BANCO_ALIAS.get(valor, valor) if isinstance(valor, str) else valor
+
 ORIGENS_FINANCIAMENTO: tuple[str, ...] = ("ja_aprovado_fora", "vai_fazer_com_a_one")
 QUEM_PEDIU: tuple[str, ...] = ("comprador", "vendedor", "advogado_comprador", "advogado_vendedor", "interno")
-VERSAO_CATALOGO = "2026-12-05.1"
+VERSAO_CATALOGO = "2026-12-06.1"
+
+
+def _vr(codigos: Any) -> list[dict[str, str]]:
+    """`[{valor, rotulo}]`: the wire shape of EVERY enumeration of the catalog (the UI hardcodes none)."""
+    return [{"valor": c, "rotulo": rotulos.rotulo_opcao(c)} for c in codigos]
+
+
+#: pack field type -> wire type (rev6 § 1.6): a `referencia` that holds text is served and accepted as `texto`.
+TIPO_NO_FIO = {"referencia": "texto"}
+
+
+def tipo_no_fio(tipo: str) -> str:
+    return TIPO_NO_FIO.get(tipo, tipo)
 
 
 def catalogo(*, completo: bool) -> dict[str, Any]:
     """`GET /catalogo`. A corretor gets the Proposta-facing vocabulary only (no internal field catalog / guards)."""
     base: dict[str, Any] = {
-        "versao_catalogo": VERSAO_CATALOGO, "fases": list(FASES), "formas_pagamento": list(FORMAS_PAGAMENTO),
-        "bancos": list(BANCOS), "origens_financiamento": list(ORIGENS_FINANCIAMENTO),
-        "sinal_vencimentos": list(pack.SINAL_VENCIMENTOS), "marcos_da_entrada": list(pack.MARCOS_DA_ENTRADA),
+        "versao_catalogo": VERSAO_CATALOGO, "fases": list(FASES), "formas_pagamento": _vr(FORMAS_PAGAMENTO),
+        "bancos": _vr(BANCOS), "origens_financiamento": _vr(ORIGENS_FINANCIAMENTO),
+        "sinal_vencimentos": _vr(pack.SINAL_VENCIMENTOS), "marcos_da_entrada": _vr(pack.MARCOS_DA_ENTRADA),
         "tipos_aviso": [dict(t) for t in TIPOS_AVISO],
     }
     if not completo:
@@ -120,14 +145,14 @@ def catalogo(*, completo: bool) -> dict[str, Any]:
     trilhas = []
     for t in pack.TRILHAS:
         trilhas.append({
-            "chave": t.chave, "rotulo": rotulo_trilha(t.chave), "rotulo_leigo": rotulo_leigo_trilha(t.chave),
+            "valor": t.chave, "chave": t.chave, "rotulo": rotulo_trilha(t.chave), "rotulo_leigo": rotulo_leigo_trilha(t.chave),
             "explicacao": explicacao_trilha(t.chave), "ordem": t.ordem,
             "condicao": "sempre" if t.modalidades is None else ("financiado" if "financiado" in t.modalidades else "a_vista"),
-            "subetapas": [{"codigo": s, "rotulo": humanizar(s), "rotulo_leigo": subetapa_leiga(s) or "", "terminal": s in t.estados_finais,
-                           "evento": next((e.event for e in t.machine.edges if e.target == s), None)} for s in t.machine.states],
-            "campos": [{"chave": c.nome, "rotulo": humanizar(c.nome), "tipo": c.tipo, **({"opcoes": list(c.opcoes)} if c.opcoes else {})}
-                       for c in t.campos],
-            "guardas": sorted({g for e in t.machine.edges for g in e.guards}),
+            "subetapas": [{"codigo": s, "rotulo": humanizar(s), "rotulo_leigo": subetapa_leiga(s) or "", "terminal": s in t.estados_finais}
+                          for s in t.machine.states],
+            "campos": [{"chave": c.nome, "rotulo": rotulos.rotulo_campo(c.nome), "tipo": tipo_no_fio(c.tipo),
+                        **({"opcoes": _vr(c.opcoes)} if c.opcoes else {})} for c in t.campos],
+            "guardas": [{"valor": g, "rotulo": rotulos.FALTA.get(g, g)} for g in sorted({g for e in t.machine.edges for g in e.guards})],
         })
-    base.update(trilhas=trilhas, quem_pediu=list(QUEM_PEDIU))
+    base.update(trilhas=trilhas, quem_pediu=_vr(QUEM_PEDIU))
     return base

@@ -71,7 +71,6 @@ def test_ac2_assertion_failures_are_401_typed(mundo):
 
     assert code(assertion="nao.e.um.jws") == "assertion_invalida"
     assert code(ttl=-120) == "assertion_expirada"
-    assert code(org=OUTRA_ORG) == "assertion_invalida"                 # org != the token's org
     assert code(aud="outro") == "assertion_invalida"
     assert code(iss="alguem") == "assertion_invalida"
     assert code(ttl=3600) == "assertion_invalida"                      # exp - iat > 60 s
@@ -97,8 +96,14 @@ def test_ac2_assertion_bound_to_one_request_and_single_use(mundo):
 
 
 def test_token_of_another_org_cannot_assert_a_user_of_this_org(mundo):
+    """rev6 § 1.3: a VALID signature for an org the platform token does not serve is `403 org_sem_processos` (the BFF passes it through
+    and the screen says so calmly), never a 401 the BFF would turn into a 503 and endless skeletons."""
     r = mundo.get("/catalogo", token="tok_outra_org")
-    assert r.status_code == 401 and r.json()["code"] == "assertion_invalida"
+    assert r.status_code == 403 and r.json()["code"] == "org_sem_processos" and r.json()["detail"] == "Esta organização não usa Processos de venda."
+    r = mundo.get("/eu", org=OUTRA_ORG)                      # the assertion names the other org, the token serves ORG
+    assert r.status_code == 403 and r.json()["code"] == "org_sem_processos"
+    # a BAD signature is still a 401 (the org of an unverified token is never read)
+    assert mundo.get("/eu", assertion="nao.e.um.jws").status_code == 401
 
 
 def test_ac4_role_comes_from_the_membership_never_from_the_caller(mundo):
