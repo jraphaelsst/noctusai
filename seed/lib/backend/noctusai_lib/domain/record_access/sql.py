@@ -64,7 +64,7 @@ CREATE TABLE IF NOT EXISTS {s}.{t} (
     revogado_por  UUID,
     PRIMARY KEY (stream_type, stream_id, user_id)
 );
-COMMENT ON TABLE {s}.{t} IS 'tier:platform -- sync projection of acesso_concedido / acesso_revogado (record_access organ)';
+COMMENT ON TABLE {s}.{t} IS 'tier:platform';
 CREATE INDEX IF NOT EXISTS idx_{t}_user_ativo ON {s}.{t} (user_id, stream_type) WHERE revogado_em IS NULL;
 CREATE INDEX IF NOT EXISTS idx_{t}_org ON {s}.{t} (org_id);
 

@@ -133,7 +133,7 @@ CREATE TABLE IF NOT EXISTS {s}.{c} (
     atualizado_em       TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (user_id, stream_type, stream_id)
 );
-COMMENT ON TABLE {s}.{c} IS 'tier:platform -- per-user read cursor of a stream (read_cursor organ); not a domain event';
+COMMENT ON TABLE {s}.{c} IS 'tier:platform';
 ALTER TABLE {s}.{c} ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "service_role_bypass" ON {s}.{c};
 CREATE POLICY "service_role_bypass" ON {s}.{c} FOR ALL TO service_role USING (true) WITH CHECK (true);
@@ -150,7 +150,7 @@ CREATE TABLE IF NOT EXISTS {s}.{a} (
     para_versao INTEGER     NOT NULL CHECK (para_versao > de_versao),
     ocorrido_em TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE {s}.{a} IS 'tier:platform -- append-only log of cursor advances (read_cursor organ); measures time-until-seen';
+COMMENT ON TABLE {s}.{a} IS 'tier:platform';
 CREATE INDEX IF NOT EXISTS idx_{a}_stream ON {s}.{a} (stream_type, stream_id, ocorrido_em);
 ALTER TABLE {s}.{a} ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "service_role_bypass" ON {s}.{a};

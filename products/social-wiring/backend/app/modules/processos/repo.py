@@ -1,0 +1,433 @@
+"""Persistence beside the event store: text bodies, comments, the idempotency ledger, the process index, the OWNER-ONLY financeiro,
+notice ledger/preferences and the imovel mirror read. Protocol + Fake + Supabase (house shape); the Fake backs every test.
+
+Everything here is service-role only (migration 397): the API is the only door. Money is integer centavos, ids are uuids.
+"""
+from __future__ import annotations
+
+import copy
+import threading
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Any, Optional, Protocol, Sequence
+
+TEXTOS, COMENTARIOS, IDEMP = "processo_textos", "processo_comentarios", "processo_idempotencia"
+INDICE, FIN, FIN_HIST, ALIQUOTA = "processo_indice", "processo_financeiro", "processo_financeiro_historico", "financeiro_aliquota_nf"
+ENVIOS, PREFS, IMOVEIS = "aviso_envios", "aviso_preferencias", "imoveis"
+DOCS, DOC_ACESSOS = "processo_documentos", "processo_documento_acessos"
+MINUTAS = "processo_minuta_versoes"
+PERMISSOES = "processo_permissoes"
+
+
+def _agora() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _antes(horas: int) -> str:
+    return (datetime.now(timezone.utc) - timedelta(hours=horas)).isoformat()
+
+
+def _pg_quote(v: str) -> str:
+    """A value inside a PostgREST `or=(...)` grammar: double-quoted, `\\` and `"` escaped -- commas/parens/dots inside stay DATA."""
+    return '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+class ProcessoRepo(Protocol):
+    def gravar_textos(self, org_id: str, processo_id: str, textos: Sequence[Any], por: Optional[str]) -> None: ...
+    def ler_textos(self, org_id: str, ids: Sequence[str]) -> dict[str, str]: ...
+    def gravar_comentario(self, org_id: str, processo_id: str, row: dict[str, Any]) -> None: ...
+    def listar_comentarios(self, org_id: str, processo_id: str) -> list[dict[str, Any]]: ...
+    def ler_idempotencia(self, org_id: str, user_id: str, chave: str) -> Optional[dict[str, Any]]: ...
+    def gravar_idempotencia(self, org_id: str, user_id: str, chave: str, body_hash: str, status: int, resposta: dict[str, Any]) -> None: ...
+    def purgar_idempotencia(self, horas: int = 24) -> int: ...
+    def ler_permissoes(self, org_id: str, user_id: str) -> frozenset[str]: ...
+    def listar_indice(self, org_id: str, *, imovel_codigo: Optional[str] = None, corretor_user_id: Optional[str] = None,
+                      limite: int = 200) -> list[dict[str, Any]]: ...
+    def ids_do_participante(self, org_id: str, user_id: str) -> list[str]: ...
+    def congelar_aliquota(self, org_id: str, processo_id: str, aliquota_bps: int, por: str) -> None: ...
+    def ler_imovel(self, org_id: str, codigo: str) -> Optional[dict[str, Any]]: ...
+    def buscar_imoveis(self, org_id: str, q: str, limite: int) -> list[dict[str, Any]]: ...
+    def ler_financeiro(self, org_id: str, processo_id: str) -> Optional[dict[str, Any]]: ...
+    def gravar_financeiro(self, org_id: str, processo_id: str, row: dict[str, Any], *, esperado: Optional[int], por: str) -> Optional[dict[str, Any]]: ...
+    def listar_historico_financeiro(self, org_id: str, processo_id: Optional[str], limite: int) -> list[dict[str, Any]]: ...
+    def registrar_historico_financeiro(self, org_id: str, processo_id: Optional[str], tipo: str, antes: Any, depois: Any,
+                                       versao: Optional[int], quem: str) -> None: ...
+    def ler_aliquota(self, org_id: str) -> Optional[dict[str, Any]]: ...
+    def gravar_aliquota(self, org_id: str, aliquota_bps: int, competencia: str, por: str) -> None: ...
+    def gravar_documento(self, org_id: str, row: dict[str, Any]) -> None: ...
+    def ler_documento(self, org_id: str, processo_id: str, documento_id: str) -> Optional[dict[str, Any]]: ...
+    def listar_documentos(self, org_id: str, processo_id: str) -> list[dict[str, Any]]: ...
+    def marcar_documento(self, org_id: str, documento_id: str, estado: str) -> None: ...
+    def registrar_acesso_documento(self, org_id: str, processo_id: str, documento_id: str, user_id: str) -> None: ...
+    def listar_acessos_documento(self, org_id: str, documento_id: str) -> list[dict[str, Any]]: ...
+    def gravar_minuta_versao(self, org_id: str, processo_id: str, versao_n: int, clausulas: list[dict[str, Any]], por: str) -> None: ...
+    def ler_minuta_versao(self, org_id: str, processo_id: str, versao_n: int) -> Optional[dict[str, Any]]: ...
+    def ler_preferencias(self, org_id: str, user_id: str) -> list[str]: ...
+    def gravar_preferencias(self, org_id: str, user_id: str, silenciados: Sequence[str]) -> None: ...
+    def registrar_envio(self, row: dict[str, Any]) -> bool: ...
+    def listar_pendentes(self, limite: int) -> list[dict[str, Any]]: ...
+    def reivindicar_envio(self, envio_id: str, tentativas: int) -> bool: ...
+    def concluir_envio(self, envio_id: str, status: str) -> None: ...
+    def listar_envios(self, org_id: str, processo_id: Optional[str] = None) -> list[dict[str, Any]]: ...
+
+
+# --------------------------------------------------------------------------- Fake
+
+
+class FakeProcessoRepo:
+    """In-memory twin. `event_store` is the FakeEventStore whose `processo_indice` read model the sync projection fills."""
+
+    def __init__(self, event_store: Any = None, imoveis: Optional[list[dict[str, Any]]] = None) -> None:
+        self._lock = threading.RLock()
+        self.es = event_store
+        self.textos: dict[str, dict[str, Any]] = {}
+        self.comentarios: list[dict[str, Any]] = []
+        self.idem: dict[tuple[str, str, str], dict[str, Any]] = {}
+        self.permissoes: dict[tuple[str, str], set[str]] = {}
+        self.imoveis = imoveis or []
+        self.fin: dict[str, dict[str, Any]] = {}
+        self.fin_hist: list[dict[str, Any]] = []
+        self.aliquota: dict[str, dict[str, Any]] = {}
+        self.prefs: dict[tuple[str, str], list[str]] = {}
+        self.envios: list[dict[str, Any]] = []
+        self.docs: dict[str, dict[str, Any]] = {}
+        self.minutas: dict[tuple[str, int], dict[str, Any]] = {}
+        self.doc_acessos: list[dict[str, Any]] = []
+
+    def gravar_textos(self, org_id, processo_id, textos, por):
+        with self._lock:
+            for t in textos:
+                self.textos[t.id] = {"id": t.id, "org_id": org_id, "processo_id": processo_id, "tipo": t.tipo, "texto": t.texto, "criado_por": por}
+
+    def ler_textos(self, org_id, ids):
+        return {i: self.textos[i]["texto"] for i in ids if i in self.textos and self.textos[i]["org_id"] == org_id}
+
+    def gravar_comentario(self, org_id, processo_id, row):
+        with self._lock:
+            if not any(c["comentario_id"] == row["comentario_id"] for c in self.comentarios):
+                self.comentarios.append({**row, "org_id": org_id, "processo_id": processo_id, "criado_em": _agora()})
+
+    def listar_comentarios(self, org_id, processo_id):
+        return [dict(c) for c in self.comentarios if c["org_id"] == org_id and c["processo_id"] == processo_id]
+
+    def ler_idempotencia(self, org_id, user_id, chave):
+        r = self.idem.get((org_id, user_id, chave))
+        if r is None or r["criado_em"] <= _antes(24):
+            return None                                   # the contract's 24 h window
+        return dict(r)
+
+    def gravar_idempotencia(self, org_id, user_id, chave, body_hash, status, resposta):
+        self.idem.setdefault((org_id, user_id, chave), {"body_hash": body_hash, "status": status, "resposta": copy.deepcopy(resposta), "criado_em": _agora()})
+
+    def purgar_idempotencia(self, horas=24):
+        velhos = [k for k, r in self.idem.items() if r["criado_em"] <= _antes(horas)]
+        for k in velhos:
+            del self.idem[k]
+        return len(velhos)
+
+    def ler_permissoes(self, org_id, user_id):
+        return frozenset(self.permissoes.get((org_id, user_id), ()))
+
+    def listar_indice(self, org_id, *, imovel_codigo=None, corretor_user_id=None, limite=200):
+        rows = list((self.es.tables.get(INDICE) or {}).values()) if self.es is not None else []
+        out = [r for r in rows if r["org_id"] == org_id and (imovel_codigo is None or r.get("imovel_codigo") == imovel_codigo)
+               and (corretor_user_id is None or r.get("corretor_user_id") == corretor_user_id)]
+        return sorted(out, key=lambda r: r["atualizado_em"], reverse=True)[:limite]
+
+    def ids_do_participante(self, org_id, user_id):
+        rows = (self.es.tables.get("record_access_participantes") or {}).values() if self.es is not None else []
+        return sorted(r["stream_id"] for r in rows if r["org_id"] == org_id and r["user_id"] == user_id
+                      and r["stream_type"] == "processo_venda" and r["revogado_em"] is None)
+
+    def congelar_aliquota(self, org_id, processo_id, aliquota_bps, por):
+        with self._lock:
+            atual = self.fin.setdefault(processo_id, {"org_id": org_id, "processo_id": processo_id, "versao_financeiro": 0,
+                                                       "atualizado_em": _agora(), "atualizado_por": por})
+            atual["aliquota_nf_congelada_bps"] = aliquota_bps
+
+    def ler_imovel(self, org_id, codigo):
+        return next((dict(i) for i in self.imoveis if i["org_id"] == org_id and i["codigo"] == codigo), None)
+
+    def buscar_imoveis(self, org_id, q, limite):
+        q = q.lower()
+        return [dict(i) for i in self.imoveis if i["org_id"] == org_id and (q in str(i.get("codigo", "")).lower() or q in str(i.get("titulo", "")).lower())][:limite]
+
+    def ler_financeiro(self, org_id, processo_id):
+        r = self.fin.get(processo_id)
+        return dict(r) if r and r["org_id"] == org_id else None
+
+    def gravar_financeiro(self, org_id, processo_id, row, *, esperado, por):
+        with self._lock:
+            atual = self.fin.get(processo_id)
+            versao = atual["versao_financeiro"] if atual else 0
+            if (esperado or 0) != versao:
+                return None
+            novo = {**row, "org_id": org_id, "processo_id": processo_id, "versao_financeiro": versao + 1, "atualizado_em": _agora(), "atualizado_por": por}
+            if atual and "aliquota_nf_congelada_bps" not in row:
+                novo["aliquota_nf_congelada_bps"] = atual.get("aliquota_nf_congelada_bps")
+            self.fin[processo_id] = novo
+            return dict(novo)
+
+    def listar_historico_financeiro(self, org_id, processo_id, limite):
+        rows = [h for h in self.fin_hist if h["org_id"] == org_id and (processo_id is None or h["processo_id"] == processo_id)]
+        return [dict(h) for h in sorted(rows, key=lambda h: h["quando"], reverse=True)[:limite]]
+
+    def registrar_historico_financeiro(self, org_id, processo_id, tipo, antes, depois, versao, quem):
+        self.fin_hist.append({"org_id": org_id, "processo_id": processo_id, "tipo": tipo, "antes": copy.deepcopy(antes),
+                              "depois": copy.deepcopy(depois), "versao": versao, "quem": quem, "quando": _agora()})
+
+    def ler_aliquota(self, org_id):
+        r = self.aliquota.get(org_id)
+        return dict(r) if r else None
+
+    def gravar_aliquota(self, org_id, aliquota_bps, competencia, por):
+        self.aliquota[org_id] = {"org_id": org_id, "aliquota_bps": aliquota_bps, "competencia": competencia, "atualizado_por": por, "atualizado_em": _agora()}
+
+    def gravar_documento(self, org_id, row):
+        self.docs[row["documento_id"]] = {**row, "org_id": org_id, "criado_em": _agora()}
+
+    def ler_documento(self, org_id, processo_id, documento_id):
+        d = self.docs.get(documento_id)
+        return dict(d) if d and d["org_id"] == org_id and d["processo_id"] == processo_id else None
+
+    def listar_documentos(self, org_id, processo_id):
+        return sorted((dict(d) for d in self.docs.values() if d["org_id"] == org_id and d["processo_id"] == processo_id and d["estado"] != "removido"),
+                      key=lambda d: d["criado_em"])
+
+    def marcar_documento(self, org_id, documento_id, estado):
+        self.docs[documento_id]["estado"] = estado
+        if estado == "confirmado":
+            self.docs[documento_id]["confirmado_em"] = _agora()
+
+    def registrar_acesso_documento(self, org_id, processo_id, documento_id, user_id):
+        self.doc_acessos.append({"org_id": org_id, "processo_id": processo_id, "documento_id": documento_id, "user_id": user_id, "em": _agora()})
+
+    def listar_acessos_documento(self, org_id, documento_id):
+        return [dict(a) for a in self.doc_acessos if a["org_id"] == org_id and a["documento_id"] == documento_id]
+
+    def gravar_minuta_versao(self, org_id, processo_id, versao_n, clausulas, por):
+        # overwrite: a row whose event never landed (lost race) is an orphan; the stream decides which versions exist
+        self.minutas[(processo_id, versao_n)] = {"org_id": org_id, "processo_id": processo_id, "versao_n": versao_n,
+                                                 "clausulas": copy.deepcopy(clausulas), "redigida_por": por, "criada_em": _agora()}
+
+    def ler_minuta_versao(self, org_id, processo_id, versao_n):
+        v = self.minutas.get((processo_id, versao_n))
+        return copy.deepcopy(v) if v and v["org_id"] == org_id else None
+
+    def ler_preferencias(self, org_id, user_id):
+        return list(self.prefs.get((org_id, user_id), []))
+
+    def gravar_preferencias(self, org_id, user_id, silenciados):
+        self.prefs[(org_id, user_id)] = sorted(set(silenciados))
+
+    def registrar_envio(self, row):
+        with self._lock:
+            chave = (row["event_id"], row["chave"], row["destinatario_user_id"], row["canal"])
+            if any((e["event_id"], e["chave"], e["destinatario_user_id"], e["canal"]) == chave for e in self.envios):
+                return False
+            self.envios.append({"id": str(uuid.uuid4()), "tentativas": 0, **row, "criado_em": _agora()})
+            return True
+
+    def listar_pendentes(self, limite):
+        with self._lock:
+            return [dict(e) for e in sorted(self.envios, key=lambda e: e["criado_em"]) if e["status"] == "pendente"][:limite]
+
+    def reivindicar_envio(self, envio_id, tentativas):
+        with self._lock:
+            for e in self.envios:
+                if e["id"] == envio_id and e["status"] == "pendente" and e["tentativas"] == tentativas:
+                    e["tentativas"] += 1
+                    return True
+            return False
+
+    def concluir_envio(self, envio_id, status):
+        with self._lock:
+            for e in self.envios:
+                if e["id"] == envio_id:
+                    e["status"] = status
+
+    def listar_envios(self, org_id, processo_id=None):
+        return [dict(e) for e in self.envios if e["org_id"] == org_id and (processo_id is None or e.get("processo_id") == processo_id)]
+
+
+# --------------------------------------------------------------------------- Supabase (schema-scoped service-role client)
+
+
+class SupabaseProcessoRepo:
+    """PostgREST over the schema-scoped service client (bare table names, never `client.schema()` on the shared client)."""
+
+    def __init__(self, client: Any) -> None:
+        self.c = client
+
+    def _t(self, name: str) -> Any:
+        return self.c.table(name)
+
+    def gravar_textos(self, org_id, processo_id, textos, por):
+        rows = [{"id": t.id, "org_id": org_id, "processo_id": processo_id, "tipo": t.tipo, "texto": t.texto, "criado_por": por} for t in textos]
+        if rows:
+            self._t(TEXTOS).upsert(rows, on_conflict="id").execute()
+
+    def ler_textos(self, org_id, ids):
+        out: dict[str, str] = {}
+        ids = [i for i in ids if i]
+        for i in range(0, len(ids), 100):
+            rows = self._t(TEXTOS).select("id,texto").eq("org_id", org_id).in_("id", ids[i:i + 100]).execute().data or []
+            out.update({str(r["id"]): r["texto"] for r in rows})
+        return out
+
+    def gravar_comentario(self, org_id, processo_id, row):
+        self._t(COMENTARIOS).upsert({**row, "org_id": org_id, "processo_id": processo_id}, on_conflict="comentario_id").execute()
+
+    def listar_comentarios(self, org_id, processo_id):
+        return self._t(COMENTARIOS).select("*").eq("org_id", org_id).eq("processo_id", processo_id).order("criado_em").limit(500).execute().data or []
+
+    def ler_idempotencia(self, org_id, user_id, chave):
+        rows = (self._t(IDEMP).select("body_hash,status,resposta").eq("org_id", org_id).eq("user_id", user_id).eq("chave", chave)
+                .gt("criado_em", _antes(24)).limit(1).execute().data or [])
+        return rows[0] if rows else None
+
+    def gravar_idempotencia(self, org_id, user_id, chave, body_hash, status, resposta):
+        self._t(IDEMP).upsert({"org_id": org_id, "user_id": user_id, "chave": chave, "body_hash": body_hash, "status": status, "resposta": resposta},
+                              on_conflict="org_id,user_id,chave", ignore_duplicates=True).execute()
+
+    def purgar_idempotencia(self, horas=24):
+        return len(self._t(IDEMP).delete().lt("criado_em", _antes(horas)).execute().data or [])
+
+    def ler_permissoes(self, org_id, user_id):
+        rows = self._t(PERMISSOES).select("permissao").eq("org_id", org_id).eq("user_id", user_id).execute().data or []
+        return frozenset(r["permissao"] for r in rows)
+
+    def listar_indice(self, org_id, *, imovel_codigo=None, corretor_user_id=None, limite=200):
+        q = self._t(INDICE).select("*").eq("org_id", org_id)
+        if imovel_codigo is not None:
+            q = q.eq("imovel_codigo", imovel_codigo)
+        if corretor_user_id is not None:
+            q = q.eq("corretor_user_id", corretor_user_id)
+        return q.order("atualizado_em", desc=True).limit(limite).execute().data or []
+
+    def ids_do_participante(self, org_id, user_id):
+        rows = (self._t("record_access_participantes").select("stream_id").eq("org_id", org_id).eq("user_id", user_id)
+                .eq("stream_type", "processo_venda").is_("revogado_em", "null").limit(1000).execute().data or [])
+        return [str(r["stream_id"]) for r in rows]
+
+    def congelar_aliquota(self, org_id, processo_id, aliquota_bps, por):
+        atual = self.ler_financeiro(org_id, processo_id)
+        if atual is None:
+            self._t(FIN).insert({"org_id": org_id, "processo_id": processo_id, "versao_financeiro": 0, "atualizado_por": por,
+                                 "aliquota_nf_congelada_bps": aliquota_bps}).execute()
+        else:
+            self._t(FIN).update({"aliquota_nf_congelada_bps": aliquota_bps}).eq("org_id", org_id).eq("processo_id", processo_id).execute()
+
+    def ler_imovel(self, org_id, codigo):
+        rows = self._t(IMOVEIS).select("codigo,titulo,bairro,valor_venda,corretores").eq("org_id", org_id).eq("codigo", codigo).limit(1).execute().data or []
+        return _imovel(rows[0]) if rows else None
+
+    def buscar_imoveis(self, org_id, q, limite):
+        alvo = _pg_quote("%" + q.replace("%", "").strip() + "%")
+        rows = (self._t(IMOVEIS).select("codigo,titulo,bairro,valor_venda,corretores").eq("org_id", org_id)
+                .or_(f"codigo.ilike.{alvo},titulo.ilike.{alvo}").limit(limite).execute().data or [])
+        return [_imovel(r) for r in rows]
+
+    def ler_financeiro(self, org_id, processo_id):
+        rows = self._t(FIN).select("*").eq("org_id", org_id).eq("processo_id", processo_id).limit(1).execute().data or []
+        return rows[0] if rows else None
+
+    def gravar_financeiro(self, org_id, processo_id, row, *, esperado, por):
+        atual = self.ler_financeiro(org_id, processo_id)
+        versao = atual["versao_financeiro"] if atual else 0
+        if (esperado or 0) != versao:
+            return None
+        novo = {**row, "org_id": org_id, "processo_id": processo_id, "versao_financeiro": versao + 1, "atualizado_em": _agora(), "atualizado_por": por}
+        if atual is None:
+            self._t(FIN).insert(novo).execute()
+        else:
+            # compare-and-set on the version: a concurrent writer that got there first leaves 0 rows updated
+            res = self._t(FIN).update(novo).eq("org_id", org_id).eq("processo_id", processo_id).eq("versao_financeiro", versao).execute().data or []
+            if not res:
+                return None
+        return novo
+
+    def listar_historico_financeiro(self, org_id, processo_id, limite):
+        q = self._t(FIN_HIST).select("*").eq("org_id", org_id)
+        if processo_id is not None:
+            q = q.eq("processo_id", processo_id)
+        return q.order("quando", desc=True).limit(limite).execute().data or []
+
+    def registrar_historico_financeiro(self, org_id, processo_id, tipo, antes, depois, versao, quem):
+        self._t(FIN_HIST).insert({"org_id": org_id, "processo_id": processo_id, "tipo": tipo, "antes": antes, "depois": depois,
+                                  "versao": versao, "quem": quem}).execute()
+
+    def ler_aliquota(self, org_id):
+        rows = self._t(ALIQUOTA).select("*").eq("org_id", org_id).limit(1).execute().data or []
+        return rows[0] if rows else None
+
+    def gravar_aliquota(self, org_id, aliquota_bps, competencia, por):
+        self._t(ALIQUOTA).upsert({"org_id": org_id, "aliquota_bps": aliquota_bps, "competencia": competencia, "atualizado_por": por,
+                                  "atualizado_em": _agora()}, on_conflict="org_id").execute()
+
+    def gravar_documento(self, org_id, row):
+        self._t(DOCS).upsert({**row, "org_id": org_id}, on_conflict="documento_id").execute()
+
+    def ler_documento(self, org_id, processo_id, documento_id):
+        rows = self._t(DOCS).select("*").eq("org_id", org_id).eq("processo_id", processo_id).eq("documento_id", documento_id).limit(1).execute().data or []
+        return rows[0] if rows else None
+
+    def listar_documentos(self, org_id, processo_id):
+        return (self._t(DOCS).select("*").eq("org_id", org_id).eq("processo_id", processo_id).neq("estado", "removido")
+                .order("criado_em").limit(500).execute().data or [])
+
+    def marcar_documento(self, org_id, documento_id, estado):
+        patch: dict[str, Any] = {"estado": estado}
+        if estado == "confirmado":
+            patch["confirmado_em"] = _agora()
+        self._t(DOCS).update(patch).eq("org_id", org_id).eq("documento_id", documento_id).execute()
+
+    def registrar_acesso_documento(self, org_id, processo_id, documento_id, user_id):
+        self._t(DOC_ACESSOS).insert({"org_id": org_id, "processo_id": processo_id, "documento_id": documento_id, "user_id": user_id}).execute()
+
+    def listar_acessos_documento(self, org_id, documento_id):
+        return self._t(DOC_ACESSOS).select("*").eq("org_id", org_id).eq("documento_id", documento_id).order("em", desc=True).limit(200).execute().data or []
+
+    def gravar_minuta_versao(self, org_id, processo_id, versao_n, clausulas, por):
+        self._t(MINUTAS).upsert({"org_id": org_id, "processo_id": processo_id, "versao_n": versao_n, "clausulas": clausulas, "redigida_por": por},
+                                on_conflict="processo_id,versao_n").execute()
+
+    def ler_minuta_versao(self, org_id, processo_id, versao_n):
+        rows = (self._t(MINUTAS).select("*").eq("org_id", org_id).eq("processo_id", processo_id).eq("versao_n", versao_n).limit(1).execute().data or [])
+        return rows[0] if rows else None
+
+    def ler_preferencias(self, org_id, user_id):
+        rows = self._t(PREFS).select("silenciados").eq("org_id", org_id).eq("user_id", user_id).limit(1).execute().data or []
+        return list(rows[0]["silenciados"]) if rows else []
+
+    def gravar_preferencias(self, org_id, user_id, silenciados):
+        self._t(PREFS).upsert({"org_id": org_id, "user_id": user_id, "silenciados": sorted(set(silenciados)), "atualizado_em": _agora()},
+                              on_conflict="org_id,user_id").execute()
+
+    def registrar_envio(self, row):
+        res = self._t(ENVIOS).upsert(row, on_conflict="event_id,chave,destinatario_user_id,canal", ignore_duplicates=True).execute().data or []
+        return bool(res)
+
+    def listar_pendentes(self, limite):
+        return (self._t(ENVIOS).select("*").eq("status", "pendente").lt("tentativas", 3).order("criado_em").limit(limite).execute().data or [])
+
+    def reivindicar_envio(self, envio_id, tentativas):
+        res = (self._t(ENVIOS).update({"tentativas": tentativas + 1, "atualizado_em": _agora()}).eq("id", envio_id).eq("status", "pendente")
+               .eq("tentativas", tentativas).execute().data or [])
+        return bool(res)
+
+    def concluir_envio(self, envio_id, status):
+        self._t(ENVIOS).update({"status": status, "atualizado_em": _agora()}).eq("id", envio_id).execute()
+
+    def listar_envios(self, org_id, processo_id=None):
+        q = self._t(ENVIOS).select("*").eq("org_id", org_id)
+        if processo_id is not None:
+            q = q.eq("processo_id", processo_id)
+        return q.order("criado_em", desc=True).limit(500).execute().data or []
+
+
+def _imovel(r: dict[str, Any]) -> dict[str, Any]:
+    valor = r.get("valor_venda")
+    return {"codigo": r["codigo"], "titulo": r.get("titulo"), "bairro": r.get("bairro"),
+            "valor_tabela_centavos": int(round(float(valor) * 100)) if valor is not None else None,
+            "corretor_principal": ({"nome": (r.get("corretores") or [{}])[0].get("nome")} if r.get("corretores") else None)}

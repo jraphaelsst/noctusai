@@ -121,7 +121,7 @@ PROPOSTA_CAMPOS: tuple[CampoDef, ...] = (
 )
 
 _PROCESSO_ESTADOS = ("recebida", "em_avaliacao", "devolvida_ao_corretor", "em_negociacao", "contraproposta",
-                     "expirada", "em_andamento", "recusada", "preterida", "encerrado", "cancelado")
+                     "expirada", "em_andamento", "recusada", "desistida", "preterida", "encerrado", "cancelado")
 _NEGOCIANDO = ("recebida", "em_avaliacao", "devolvida_ao_corretor", "em_negociacao", "contraproposta")
 _ABERTOS = (*_NEGOCIANDO, "expirada", "em_andamento")
 
@@ -152,6 +152,8 @@ PROCESSO = StateMachine("processo_venda", states=_PROCESSO_ESTADOS, edges=(
     _e("proposta_recusada", "em_avaliacao", "recusada"),
     _e("proposta_recusada", "em_negociacao", "recusada"),
     _e("proposta_recusada", "contraproposta", "recusada"),
+    # ADDITION (contract rev5 5.7): the buyer/broker gives up; own end state so reports tell it from a refusal.
+    *[_e("proposta_desistida", src, "desistida") for src in (*_NEGOCIANDO, "expirada")],
     _e("processo_encerrado", "em_andamento", "encerrado", guards=("todas_as_trilhas_concluidas",)),
     *[_e("processo_cancelado", s, "cancelado", guards=("tem_motivo",)) for s in _ABERTOS],
 ))
@@ -304,7 +306,8 @@ TRILHAS: tuple[TrilhaDef, ...] = (
     TrilhaDef("encerramento", "Encerramento", 6, _T6, (
         _c("pagamento_data_prevista", "data"), _c("pagamento_data_paga", "data"), _c("chaves_data", "data"),
         _c("chaves_entregue_por", "referencia"), _c("nota_fiscal_numero", "referencia"),
-        _c("nota_fiscal_comissao", "valor"))),
+        # D34: the invoice carries its number + issue date and NO value (the value is the commission: owner-only financeiro).
+        _c("nota_fiscal_data_emissao", "data"))),
 )
 _BY_CHAVE = {t.chave: t for t in TRILHAS}
 
