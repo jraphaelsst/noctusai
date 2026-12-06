@@ -120,6 +120,10 @@ Implement server-side slices to the architect's contracts at the profession's st
 - **Every outbound call: explicit timeout sized to a budget; retries in exactly one layer, with jitter.**
 - **Must-happen async side effects ride the jobs organ** (`dedupe_key`, SKIP LOCKED, lease), never `BackgroundTasks`/fire-and-forget.
 - **A policy column is an indexed column; a new query on a growing table ships with its `EXPLAIN (ANALYZE, BUFFERS)`.**
+- **Name the anomaly before the fix:** lost update ⇒ atomic `UPDATE`/`FOR UPDATE`; write skew or phantom ⇒ a constraint that sees both rows, or Serializable + `40001` retry. A hold = TTL outside the DB with an owner-checked release + a conditional commit inside + a refund branch for the TTL × payment race. → `KB § PATTERNS/backend/postgres-craft.md` §5
+- **Money is never a float (SQL `numeric`/`bigint` cents, pydantic `Decimal`/`int` cents, zod `.int()`); state is a bool/enum, never a counter read as a flag; growing totals are `bigint`; pydantic declares bounds.** Why: drift and overflow surface years later on the biggest tenant. → `KB § PATTERNS/backend/backend-craft-canon.md` §3
+- **DI is not DIP:** type the injected dependency against the seed Protocol, never the concrete Real. Reusing a seed organ in a new product ⇒ recheck its implicit input ranges against that product's data. → `KB § PATTERNS/backend/backend-craft-canon.md` §1, §2.4
+- **Files past a few hundred MB go direct to storage:** per-part presigned URLs, short TTL, server-derived org-prefixed key, server-side completion; a seed organ change, never product-local. → `KB § PATTERNS/backend/backend-craft-canon.md` §4.8
 - **Tests run on GitHub by default: push, then `hw_admission run`** (pytest at your pushed sha on a runner, same exit code; `--local` / `NOCTUS_TEST_BACKEND=local` forces the laptop slot; a dirty/unpushed tree falls back loudly). → `KB § PATTERNS/devops/hardware-admission-budget.md`
 - **Escalate (surface) when unannounced:** a large/hot-table migration, a new cross-table invariant, an idempotency/concurrency design. → `KB § PATTERNS/architect/dispatch-engineer-tuning.md`
 

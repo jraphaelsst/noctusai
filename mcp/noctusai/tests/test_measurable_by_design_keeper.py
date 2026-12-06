@@ -195,14 +195,14 @@ class TestConstructionRoundTrip:
         mig = products / "demo" / "backend" / "migrations"
         mig.mkdir(parents=True)
         (mig / "001_seed.sql").write_text("-- placeholder\n")
-        # the scaffolded table has no lifecycle column; add one the way an engineer would, then require the events
         res = sm.scaffold_migration("demo", "visitas", with_table="visitas", with_eventos=True,
                                     products_dir=products, skip_fetch=True)
         assert res.get("created"), res
         sql = Path(res["path"]).read_text()
-        assert "visitas_eventos" in sql and "actor_id" in sql and "append-only" in sql
-        sql += "\nALTER TABLE demo.visitas ADD COLUMN status text NOT NULL DEFAULT 'agendada' CHECK (status IN ('agendada','realizada'));\n"
-        Path(res["path"]).write_text(sql)
+        # EOA rule 5.1: events come from the seed transition_log primitive, never a hand-written <entity>_eventos table
+        assert "visitas_events" in sql and "visitas_eventos" not in sql
+        assert "transition_log" in sql.lower() and "append-only" in sql.lower()
+        assert "org_id uuid NOT NULL" in sql and "status text NOT NULL" in sql
         rel = f"products/demo/backend/migrations/{Path(res['path']).name}"
         out = check_measurable_by_design(repo_root=tmp_path, paths=[rel])
         assert [i for i in out if i["severity"] != "warning"] == [], out

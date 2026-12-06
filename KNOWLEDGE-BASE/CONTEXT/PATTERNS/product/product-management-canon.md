@@ -85,6 +85,55 @@ An ordered list when the work decomposes into more than one shippable slice, per
 - [ ] No implementation detail (libraries, columns); no "per-product X".
 - [ ] Open questions numbered with options, at most four per batch.
 - [ ] Every decision labelled the owner's; the spec is a recommendation.
+- [ ] New product or large feature: live spec with a dated decisions table and CONFLICT lines (§9); anything automatic names its trigger → routine exit (§10).
+- [ ] Parity rebuild: gap matrix with checked-how evidence, cut-over priority and a dependency-ordered critical path (§12).
+
+## 9 · The live spec — a questionnaire that writes its own record
+
+For a new product or a large feature, the spec is written **while** the owner is interviewed, not after. One file, four blocks, kept current every round:
+
+1. **Decisions table** — `| Date | Decision | Chosen |`, one row per closed question, newest answers appended, never rewritten. A reversed decision is a new dated row that names the one it replaces. Why: the table is the audit trail of the owner's choices; prose loses which answer came when.
+2. **Research facts** — what agents found (vendor terms, legal and tax constraints, what the seed already ships), each with its source and a 🟢/🟡/🔴 mark (§3 + `reverse-engineering-craft.md` §3a).
+3. **Open items** — checkboxes for what still needs the owner or an outside party (a written question to a partner, a licensed professional's call).
+4. **Plan** — waves and gates (verify-seed → contract-first → scaffold → owner "go").
+
+**Conflicts are written down, not resolved by the agent.** When a research fact contradicts a decision (for example, a partner programme that approves only accounts with a public page, against a decision to build admin-only first), add a CONFLICT line and put it to the owner in the next batch. The live spec stays in the scratchpad or `projects/<slug>/spec/` until the owner says "go"; then it is promoted into the product's project folder in one commit.
+
+## 10 · Manual trigger first, routine after validation
+
+Anything that runs on its own (a digest, a poster, a collector, an agent follow-up) ships in two phases, and the spec names both:
+
+| Phase | How it runs | What is recorded | Exit to the next phase |
+|---|---|---|---|
+| **Trigger** | a person starts each run; the output is a draft | every approve / reject with its reason (an event, per measurement-by-design) | the owner-set approval rate over an owner-set number of runs |
+| **Routine** | scheduled and automatic | the same events, plus a daily report | — |
+| Always | a kill switch and editable schedule/config in the UI | each config change and each kill-switch flip as an event | — |
+
+Why: a routine nobody has watched produces confident errors at volume; the trigger phase turns the owner's judgement into data that later proves the routine is safe. The approval rate is the success metric of the trigger phase (§5). Reuse one run-lifecycle seam across products; never a per-product copy.
+
+## 11 · Admin surfaces first, public surfaces after
+
+Sequence a new business as: the admin apps where the business actually runs (content, audience/channels, relationships, money) first; public pages later. Exception: a minimal public page early when an outside gate requires it (a partner's approval, a store review, a legal disclosure); spec it as the smallest page that clears that gate. Why: the admin side is where the owner validates the operation; a public page before that is a promise the back office cannot keep yet. Two businesses that look alike (two products from one study) get separate schemas and no shared tables; shared parts go to seed seams.
+
+## 12 · Parity rebuilds — the gap matrix and the critical path
+
+When we rebuild something a team already uses (an absorbed product, a client's current tool), the spec is a **gap matrix**: one row per capability a user can see.
+
+| Capability | Reference behaviour | Ours today | Gap | Defect refs | Decision | P |
+|---|---|---|---|---|---|---|
+
+- **Decision** is one of COPY · COPY+HARDEN (build it, fixing the cited defects) · REDESIGN · SKIP · ALREADY-AHEAD.
+- **Say how "ours today" was checked.** Code-read and live-verified are different evidence; mark which, and never write "have" from a grep alone.
+- **Priority is by cut-over need**, not by defect severity: P0 = needed for the team to run a normal day on ours, or a security/data-loss item on something shipped at cut-over. A security constraint on a later feature keeps that feature's priority but blocks it from shipping until met.
+- **Write the critical path in dependency order.** Cross-cutting integrity rules come first (one label registry, one date-only rule, dirty-field writes with a concurrency check, atomic multi-row writes) because every module below depends on them.
+- **List identity blockers** when the rebuild will be white-labelled: every place the reference hard-codes its own name, number, tracking or policy.
+- **Defects become a hardening backlog** fixed by construction, generated from the findings register, never hand-maintained (`reverse-engineering-craft.md` §8a).
+
+## 13 · Options, not decisions — and inventory before triage
+
+- A synthesis ends in **options with a cost each** (harvest the playbook only · build the missing organs · build the product · a vertical twist), never in a chosen plan. The owner chooses.
+- When the input is a body of knowledge (a study, a content library, a competitor's catalogue), deliver the **inventory first**: what it contains, item by item, with a recommendation per item, and decide nothing until the owner triages it. Why: deciding keep/discard before the inventory is complete discards things nobody has read.
+- **Name the pricing unit early** (seat, conversation, credit, listing, project). It decides the limits the UI shows (`design-craft-canon.md` §4.8 P9), the metering events and the upgrade path. A free tier that hands over a real work product is a strong pattern only if that product renders reliably: a broken free sample is worse than none.
 
 ## Sources
 

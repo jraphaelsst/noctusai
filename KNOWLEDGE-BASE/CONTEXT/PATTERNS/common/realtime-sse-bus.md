@@ -194,6 +194,20 @@ bus double that naturally terminates.
   (`/stream?token=...`). A native `EventSource` cannot set headers, but the URL then lands in
   access logs and history. Use an authenticated call that returns a short-lived, single-use
   ticket scoped to the stream, or a cookie. See `KB § PATTERNS/security/url-hygiene.md` rule 3.
+- **DON'T** read "the stream returns 200" as "the stream works". A healthy SSE
+  endpoint is **one** long request per open tab, lasting minutes. Many short
+  consecutive 200s on a stream route from the same client mean the stream has
+  silently degraded into polling by reconnect: a proxy closing it early (a
+  hop's idle timeout below the heartbeat interval, or buffering), a server that
+  ends the response after one frame, or a client that reconnects on every
+  frame. It looks green on every status-code check while costing a full
+  request (auth, snapshot read) per reconnect. Check it in `latency_report` /
+  skill `noc-perf-probe`: request count and median duration per stream route;
+  a stream route whose median duration is seconds rather than minutes has
+  regressed. Related: a frame that carries the full state survives a lost
+  frame, a delta frame does not, which is why this bus resumes from
+  `Last-Event-ID` instead of using fire-and-forget pub/sub. Hop timeouts and
+  long-connection balancing: `KB § PATTERNS/devops/sre-craft-canon.md` §9.
 
 ## Composes with
 

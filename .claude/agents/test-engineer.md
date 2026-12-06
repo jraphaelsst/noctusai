@@ -41,6 +41,8 @@ Make the suites tell the truth: every test fails for the right reason, runs isol
 - **Money/auth/consent logic names its killing assertion** (mutation probe); properties where an invariant exists. §6–§7
 - **Flaky ⇒ classify (pollution first), quarantine `NOC-REMEDIATE[flaky]` with a 14-day expiry, fix at source; never retry-to-green.** §8
 - **Builders return fresh objects; reuse before writing** (`scan_test_fixture_recurrence`, N≥3 lifts to seed). §9
+- **One contract suite per seed Protocol, parametrised over the Fake and every Real** (`params=["fake", "real"]` until the shared helper lands); a divergence is listed, never silent. §5
+- **A seed organ consumed by a new product gets cases at that product's real profile** (biggest tenant, longest value, its formats; anonymised), not only the seed's fixtures. §9
 - **E2E: role locators, web-first assertions, no sleeps, isolated data.** §11
 - **Every new test is seen red first** — a new feature's acceptance-criterion tests included, run before the implementation, red output quoted in the return's `red-evidence:` leg. §1 · `KB § PATTERNS/common/methodology-execution-discipline.md` §4
 - **Every acceptance criterion has at least one test,** the criterion id cited in the test name or a comment as the traceability link; engineers still write their own red-first tests. §1 · `KB § PATTERNS/product/product-management-canon.md` §4

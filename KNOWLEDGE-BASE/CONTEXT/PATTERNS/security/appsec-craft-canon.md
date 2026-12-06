@@ -37,7 +37,7 @@
 
 **Section index.** §1 scope · §2 threat modeling · §3 reference DFD · §4 severity · §5 standards map ·
 §6 fail-closed doctrine · §7 authN/authZ · §8 Supabase/Postgres · §9 input/output · §10 secrets + supply
-chain · §11 edge + containers · §12 security testing · §13 anti-patterns · §14 decision checklists ·
+chain (§10b secret verifiers · §10c encryption at rest) · §11 edge + containers · §12 security testing · §13 anti-patterns · §14 decision checklists ·
 §15 worked examples · §16 sources.
 
 ---
@@ -187,7 +187,7 @@ and the empty cells are the review plan.
 | V8 Authorization | §7; RLS; no-metadata authz | `check_no_metadata_authz`, `check_org_role_without_org_id`, `check_hand_copied_org_admin`, `check_admin_endpoint_service_role_bypass` | BOLA on service-role reads is manual |
 | V9 Self-contained Tokens | SSO JWT verify (`seed/lib/backend/noctusai_lib/api/auth/__init__.py:1120-1145`) | — | audience not product-bound (NOC-REMEDIATE there) |
 | V10 OAuth and OIDC | `KB § INTEGRATIONS/oauth-patterns.md` + RFC 9700 rules §7 | — | manual |
-| V11 Cryptography | stdlib `hmac.compare_digest`; weak hashes only non-security | `check_hashlib_usedforsecurity` | — |
+| V11 Cryptography | stdlib `hmac.compare_digest`; weak hashes only non-security; verifiers by entropy (§10b) | `check_hashlib_usedforsecurity` | `==` on a secret is review-only |
 | V12 Secure Communication | TLS terminates at Cloudflare; tunnel to origin | — | HSTS only when deploy context |
 | V13 Configuration | env manifest, fail-closed config (§6) | `check_prod_compose_env_manifest_sync`, `check_conftest_env_setdefault`, `check_dockerfile_vite_supabase_args` | — |
 | V14 Data Protection | `KB § PATTERNS/security/lgpd.md` | `check_ledger_pii`, `check_lgpd_entry_removal` | no RIPD/ROPA program |
@@ -432,6 +432,16 @@ role.
   byte caps streamed (`products/social-wiring/backend/app/services/media_service.py`). The BYOK key
   testers call **fixed** vendor URLs (`products/agents/backend/app/credentials/api_key_testers.py:57,64`) —
   safe while constant; a user-supplied base-URL field would turn them into an SSRF/exfil oracle.
+  - **A credential-bearing fetch is the worst SSRF shape** — the attacker gets our key, not just a
+    request. A webhook payload's `media.url` is sender-controlled text (and unsigned webhooks still exist,
+    §6), so the WAHA `X-Api-Key` may only travel to the org's own WAHA host: `url_de_midia_permitida`
+    refuses any other host before a request is made, and `_download` sends the key only after that check
+    (`media_service.py:863-912`). Review rule: any `headers=` carrying a key next to a URL that came from
+    a payload needs a host check on the same code path.
+  - **Prefer IDs to URLs.** When a vendor has an SDK keyed by object id (Google Drive file/folder ids),
+    reduce a pasted URL to the id and call the SDK, so we never fetch the URL itself. Reference shape:
+    `parse_drive_url` then the Drive v3 client in `products/knowledge-extractor/backend/app/integrations/google_drive/drive_v3_adapter.py:202-205`
+    (asleep product; the shape is what to copy).
 - **File upload:** per-route body ceiling (`check_upload_route_body_override`); verify content type by
   magic bytes, not the header; storage key generated server-side; never public.
 - **XSS (React):** JSX escapes by default; the sinks are `dangerouslySetInnerHTML`, `href`/`src` with
@@ -470,6 +480,19 @@ role.
   vault ⇒ redeploy via `noctus.dev.deploy_image` ⇒ verify (`predeploy_check`, smoke) ⇒ search logs and
   git history for the old value (gitleaks) ⇒ record in the incident register if it was exposed
   (`KB § PATTERNS/security/incident-response-playbook.md`).
+- **Rotation triggers (not only exposure).** Rotate when a secret was exposed, when a person with access
+  leaves, when a vendor reports a breach, and before a key that signs or verifies anything is reused for a
+  second purpose (one secret per provider per environment, `KB § PATTERNS/security/webhook-signatures.md`).
+  A secret nobody can rotate without an outage is a finding in itself: write the order down before it is
+  needed.
+- **Rotate without a gap: overlap, then retire.** An inbound webhook secret or an HMAC verifier key must
+  be accepted in two versions for a bounded window (new + previous), then the old one is removed on a
+  date. Today's seed verifiers (`seed/lib/backend/noctusai_lib/security/webhook_signatures.py`) take ONE
+  secret, so rotating a provider that cannot dual-sign means a short window of refused (retried)
+  deliveries; plan it in a quiet hour, or extend the resolver to a key list at the seed — never per
+  product. Stored hashes and blind indexes carry a key version so a rotation is a lookup over accepted
+  versions, not a mass rewrite (the field-crypto shape: `indices_cegos_aceitos`,
+  `KB § PATTERNS/security/field-crypto.md`).
 
 **Supply chain (A03:2025, SLSA).**
 - **Pin by digest, prove by provenance.** GitHub Actions pinned to a full-length commit SHA (GitHub's
@@ -490,6 +513,53 @@ role.
 
 **Anti-patterns.** Tag-pinning a security scanner. Exact-pin `overrides` "for safety" (freezes the
 fleet). Rotating a secret without searching where the old one went.
+
+### 10b · Verifying secrets we hold (passwords, PINs, keys, tokens)
+
+**Principle.** A secret we only ever *check* is stored as a verifier, never as plaintext or reversible
+ciphertext. The verifier's cost must match the secret's entropy: slow for guessable secrets, fast and
+keyed for random ones. A secret we must *send* (an outbound vendor key) is not a verifier; it is
+encrypted at rest (`seed/lib/backend/noctusai_lib/security/encrypted_tokens.py`).
+
+| Secret | Verifier | Why |
+|---|---|---|
+| User password | **Delegated to GoTrue — we store none.** GoTrue hashes new passwords with bcrypt at Go's `bcrypt.DefaultCost` (10) and can also verify imported Argon2 (argon2i/argon2id v19) and Firebase-scrypt hashes (`supabase/auth` `internal/crypto/password.go`, read 2026-12-05). The local SQLite dev seed's bcrypt (`seed/framework/backend/noctusai_seed/apply_sqlite_migrations.py:100`) is dev-only. | Cost 10 is OWASP's bcrypt floor; bcrypt ignores input past 72 bytes. Re-read the file on a GoTrue major bump and record the change here. |
+| Low-entropy product secret we verify (PIN, short code, user-chosen passphrase) | **Argon2id**, per-row salt, stored as the self-describing PHC string so parameters can be raised and the hash upgraded on the next successful verify. Floor: OWASP minimum (m = 19 MiB, t = 2, p = 1); RFC 9106 §4 gives the stronger profiles. | Guessable space; a slow, memory-hard hash makes a leaked table expensive to crack. |
+| ↳ same, online | **Attempt limit + lockout/backoff** (`noctusai_lib.integrations.rate_limit`) | A 6-digit PIN has 10⁶ values: no hash protects it from online guessing; only the limiter does. |
+| High-entropy token we issue (API key `pk_…`, a webhook secret we generate; ≥128 random bits from `secrets`) | A fast digest, looked up by equality. Today: plain SHA-256 (`hash_token`, `seed/lib/backend/noctusai_lib/api/auth/session/api_tokens.py:36-50`) — acceptable. **New verifiers prefer HMAC-SHA256 with a server key kept outside the database**, with a key version (§10 rotation). | A slow KDF buys nothing against 2¹²⁸. The key adds that a database write alone (SQL injection, a leaked service role) cannot mint a valid token by inserting the digest of a token the attacker chose, and a leaked dump is useless without it. |
+| Low-entropy identifier hashed for dedup/lookup (CPF, phone) | Keyed HMAC blind index, never an unkeyed hash (`KB § PATTERNS/security/field-crypto.md`) | ~10⁹–10¹¹ values: an unkeyed hash is reversed by enumeration in minutes. |
+
+**Constant-time compare.** Comparing a secret, MAC or digest in Python uses `hmac.compare_digest`
+(`secrets.compare_digest`), never `==`, which can return early on the first differing byte. A database
+equality lookup on a digest is fine (the caller cannot steer the digest's prefix). Keeper
+`check_hashlib_usedforsecurity` (§5a V11) covers weak hashes, not `==` on secrets: that stays a review item.
+
+**Checklist.** New stored secret: do we need it back (encrypt) or only check it (verifier)? What is its
+entropy? Where does the HMAC key live, and does it have a version? Online guessing limited? Compare
+constant-time?
+
+**Anti-patterns.** SHA-256 of a PIN or phone number "because it is hashed". Encrypting a password
+"so support can read it". Hand-rolled salt+SHA loops instead of Argon2id.
+
+### 10c · What encryption at rest does not cover
+
+**Principle.** Disk encryption protects data from someone holding the *storage* while the keys are not
+loaded. It does nothing against a process that is running with the keys loaded. Mobile platforms make
+this explicit: Apple's "Protected Until First User Authentication" class keeps its key in memory after
+the first unlock, so the data stays readable while the device is locked; Android's credential-encrypted
+storage is likewise readable once the user has unlocked after boot. A server is permanently in that
+"after first unlock" state.
+
+**How it applies here.** Supabase encrypts customer data at rest (AES-256), but Postgres, PostgREST and
+every container holding a service-role key read plaintext. Encryption at rest does **not** address: a
+leaked service-role key, SQL injection, a compromised container or dependency, an over-broad RLS policy,
+or an exported backup. The controls that do are the ones in this canon: least-privilege keys (no service
+role on a path a user can steer, §7/§8), RLS on every route to the data (§8), application-level
+encryption with keys outside the database (`KB § PATTERNS/security/field-crypto.md`, `encrypted_tokens.py`)
+so a database-only compromise yields ciphertext, and keyed verifiers (§10b).
+
+**Review rule.** "It is encrypted at rest" never closes a finding about a running service. Ask which
+process holds the key and what else that process can be made to do.
 
 ---
 
@@ -576,6 +646,10 @@ granted to browsers unless the FE reads it · retention answer · access log if 
 **New webhook.** `webhook_endpoint(...)` with the right scheme · per-request secret resolver ·
 fail-closed in prod (§6) · rate limit · idempotency on the provider event id · replay window when the
 provider sends a timestamp · status-pinned tests · append to the adopters list only after checking pins.
+**Replay when the provider signs no timestamp** (Meta's `X-Hub-Signature-256` signs the body only): a
+captured request verifies forever, so the replay defense IS the dedup on the provider event/message id —
+a permanent DB UNIQUE (`noctusai_lib.integrations.whatsapp.dedup`), not a short TTL cache that expires
+before the attacker replays. A receiver with neither a timestamp window nor durable dedup is a finding.
 
 **New integration (egress).** credential via resolution chain · least-scope token · SSRF rules if any URL
 is input-influenced · data minimization · LGPD destination + international-transfer note · timeout +
@@ -675,6 +749,14 @@ again while authoring.
 - OWASP ASVS 5.0 V8 Authorization — https://github.com/OWASP/ASVS/blob/master/5.0/en/0x17-V8-Authorization.md — READ: requirement ids 8.1.x-8.4.x in §5c-bis.
 - NIST SP 800-53 r5 OSCAL catalog — https://github.com/usnistgov/oscal-content (SP800-53 rev5 JSON) — READ: AC-3, AC-6, AC-6.5, AC-6.9 statements (§5c-bis).
 - OWASP Logging Cheat Sheet — https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html — READ: tokens, session ids, connection strings, keys, sensitive PII must be removed/masked/hashed before logging (checklist §10).
+- OWASP Password Storage Cheat Sheet — https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html — READ 2026-12-05: Argon2id floor m=19 MiB t=2 p=1, bcrypt cost ≥10 and 72-byte limit, pepper as HMAC (§10b).
+- RFC 9106 Argon2 — https://www.rfc-editor.org/rfc/rfc9106 — Argon2id as the recommended variant, §4 parameter choice (§10b).
+- NIST SP 800-63B — https://pages.nist.gov/800-63-4/sp800-63b.html — memorized secrets stored salted and hashed with a cost factor; throttling of online guessing (§10b).
+- Supabase auth source, `internal/crypto/password.go` — https://github.com/supabase/auth/blob/master/internal/crypto/password.go — READ 2026-12-05: bcrypt `DefaultCost` for new hashes; Argon2 and Firebase-scrypt verify (§10b).
+- Python `hmac.compare_digest` — https://docs.python.org/3/library/hmac.html#hmac.compare_digest — constant-time compare (§10b).
+- Apple Platform Security, Data Protection classes — https://support.apple.com/guide/security/data-protection-classes-secb010e978a/web — READ 2026-12-05: "Protected Until First User Authentication" key stays in memory after first unlock (§10c).
+- Android file-based encryption — https://source.android.com/docs/security/features/encryption/file-based — READ 2026-12-05: credential-encrypted storage available after the user unlocks (§10c).
+- Supabase Security — https://supabase.com/security — READ 2026-12-05: customer data encrypted at rest with AES-256 (§10c).
 - Sentry, scrubbing sensitive data — https://docs.sentry.io/security-legal-pii/scrubbing/ — READ: documents server-side/advanced scrubbing only; SDK-side `before_send`/`send_default_pii` live in the SDK docs (NOT read; verify when auditing telemetry).
 
 

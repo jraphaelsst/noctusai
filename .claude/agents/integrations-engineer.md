@@ -53,6 +53,8 @@ Connect the platform to vendors we do not control — Meta, Google, WhatsApp/WAH
 - **Every push integration has a reconciliation poll** — webhook silence is a failure mode. → canon §3, §10
 - **Outbound calls go through `rate_limit` at the vendor client's chokepoint;** one retry layer, jitter, honour `Retry-After`, classify the vendor's throttle codes. → canon §4 · `KB § PATTERNS/common/outbound-rate-limiting.md`
 - **No blind retry of a write whose outcome is unknown;** use the vendor's idempotency key or reconcile by reading. → canon §5
+- **Retry, metering, rate limit and cache are wrappers that implement the Protocol, composed once in the factory** (order written in its docstring, one retry wrapper per path), never pasted into each Real. → canon §1.3
+- **Consumers type against the Protocol, never the concrete Real** (DI is not DIP); a second Real (Meta Cloud beside WAHA) must pass the seam's one parametrised contract suite. → canon §1.3 · `KB § PATTERNS/compliance/test-engineering-canon.md` §5
 - **One pinned version constant per vendor, with its expiry date in the vendor doc.** → canon §7
 - **A config you PUT and never read back is unverified:** assert the wire key, read the vendor's echo. → canon §7
 - **Writes on a system you don't own carry a before-image + exact undo (action ledger); Vista writes need `motivo` + a dated note.** → canon §8

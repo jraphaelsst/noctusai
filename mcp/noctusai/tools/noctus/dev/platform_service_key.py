@@ -2,7 +2,7 @@
 
 A platform service key is the seed's ``noc_`` product token (``<schema>.api_tokens``: SHA-256 hash + prefix only, label,
 scopes, created_at, last_used_at, revoked_at, expires_at) minted with ``issuer='noctus-platform'`` and the reserved scope
-``platform:admin``. The product's ``require_platform_admin_or_service`` routes accept it in place of a platform admin's
+``platform:admin`` (default) or the narrow ``processos:*`` family. For ``platform:admin``, the product's ``require_platform_admin_or_service`` routes accept it in place of a platform admin's
 session (actor ``service:<label>``). The HTTP mint route refuses the reserved scope and the HTTP rotate refuses a platform-issued
 token, so THIS tool (service role, operator machine) is the only issuer.
 
@@ -38,7 +38,9 @@ from . import toolkit_freshness as _toolkit_freshness
 
 ACTIONS = ("list", "mint", "revoke", "rotate")
 #: The only scopes a platform key may carry (a strict allow-list, whatever the process-global registry says).
-PLATFORM_KEY_SCOPES = TokenScopeAllowList([PLATFORM_ADMIN_SCOPE])
+#: The ``processos:*`` family is the assistant BFF's least-privilege key (processos-venda-CONTRACT.md § 2.1 names this tool its issuer).
+PROCESSOS_SCOPES = ("processos:*", "processos:read", "processos:write")
+PLATFORM_KEY_SCOPES = TokenScopeAllowList([PLATFORM_ADMIN_SCOPE, *PROCESSOS_SCOPES])
 DEFAULT_PRODUCT = "social-wiring"
 
 
@@ -179,7 +181,7 @@ def register(server) -> None:
         name="noctus.dev.platform_service_key",
         description=(
             "Operator issuance of a PLATFORM SERVICE KEY: a noc_ product token (hash-only, issuer noctus-platform, scope "
-            "platform:admin) in a product's api_tokens, accepted by its platform-admin-or-service routes (actor service:<label>). "
+            "platform:admin by default, or scopes=[processos:*]) in a product's api_tokens, accepted by its platform-admin-or-service routes (actor service:<label>). "
             "action=list (read-only, no secrets) | mint org_id label [expires_in_days] | revoke org_id token_id | rotate org_id "
             "token_id. WRITE - confirm=False plans, confirm=True applies; mint/rotate return the secret ONCE (set it as "
             "NOCTUS_SW_SERVICE_KEY for noctus.sw.*). product default social-wiring. Needs SUPABASE_URL + "
