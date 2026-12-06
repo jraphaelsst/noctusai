@@ -38,6 +38,7 @@ class SwCall:
     idempotency_key: str | None = None
     user_jwt: str | None = None  # forwarded ONLY for AAL2 steps (§ 2.4); never stored or logged
     aal: int = 1
+    content_type: str | None = None  # only the raw file PUT (`documentos/{id}/conteudo`) carries one; everything else is JSON
 
 
 class SwClient(Protocol):
@@ -70,7 +71,7 @@ class HttpSwClient:
             "Accept": "application/json",
         }
         if call.body:
-            headers["Content-Type"] = "application/json"
+            headers["Content-Type"] = call.content_type or "application/json"
         if call.idempotency_key:
             headers["Idempotency-Key"] = call.idempotency_key
         if call.user_jwt:

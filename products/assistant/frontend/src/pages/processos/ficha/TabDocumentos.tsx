@@ -10,7 +10,7 @@ import { UploadErro, useUploadDocumento } from "@noctusai/lib";
 import { fData, fTamanho } from "@/processos/format";
 import { toastErro } from "@/processos/errors";
 import { getProcessosApi } from "@/processos/api";
-import { useAnexarDocumento, useDocumentos } from "@/processos/hooks";
+import { useAnexarDocumento, useDocumentos, useEquipe } from "@/processos/hooks";
 import type { Documento } from "@/processos/types";
 import { Btn, Card, Estados, Field, INPUT, Meta, Vazio } from "@/processos/components/ui";
 
@@ -22,6 +22,8 @@ const MAX = 50 * 1024 * 1024;
 export default function TabDocumentos({ processoId, podeExportar, encerrado }: { processoId: string; podeExportar: boolean; encerrado: boolean }) {
   const docs = useDocumentos(processoId);
   const anexar = useAnexarDocumento(processoId);
+  const equipe = useEquipe(true);
+  const quem = (uid: string) => equipe.data?.find((m) => m.user_id === uid)?.nome ?? "—";
   const [parte, setParte] = useState<Documento["parte"]>("comprador");
   const [categoria, setCategoria] = useState(CATEGORIAS[0]);
   const [tipo, setTipo] = useState<Documento["tipo"]>("pessoal");
@@ -56,7 +58,7 @@ export default function TabDocumentos({ processoId, podeExportar, encerrado }: {
                 <li key={x.documento_id} className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
                   <span className="min-w-0 text-sm">
                     <span className="block truncate font-medium">{x.nome}</span>
-                    <Meta>{x.categoria ?? "Sem categoria"} · {PARTES.find(([k]) => k === x.parte)?.[1]} · {fTamanho(x.tamanho_bytes)} · {fData(x.enviado_em)} · {x.enviado_por}</Meta>
+                    <Meta>{x.categoria ?? "Sem categoria"} · {PARTES.find(([k]) => k === x.parte)?.[1]} · {fTamanho(x.tamanho_bytes)} · {fData(x.criado_em)} · {quem(x.enviado_por)}</Meta>
                   </span>
                   <Btn type="button" variant="outline" busy={abrindo === x.documento_id} onClick={() => void ver(x)} aria-label={`Ver ${x.nome}`}>Ver</Btn>
                 </li>

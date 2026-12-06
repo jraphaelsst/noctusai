@@ -22,6 +22,7 @@ export class ProcessoError extends Error {
 
 const FALLBACK: Record<string, string> = {
   versao_desatualizada: "Este processo mudou enquanto você editava. Atualize e tente de novo.",
+  minuta_versao_desatualizada: "Há uma nova versão disponível do contrato. Atualize e confira antes de aprovar.",
   sem_acesso: "Você não tem acesso a este processo.",
   papel_insuficiente: "Você não tem permissão para esta ação.",
   usuario_inativo: "Seu usuário está sem acesso. Fale com a equipe.",
@@ -57,6 +58,7 @@ export function toProcessoError(e: unknown): ProcessoError {
 
 export function mensagemDoErro(e: unknown): string {
   const err = toProcessoError(e);
+  if (err.code === "minuta_versao_desatualizada") return FALLBACK.minuta_versao_desatualizada; // the screen-specific wording, not the server's generic one
   if (err.code === "sem_conexao") return "Sem conexão. Verifique a internet e tente de novo.";
   if (err.code === "composicao_nao_confere" && typeof err.extra.diferenca_centavos === "number") {
     return `${err.message} Diferença de ${(Math.abs(err.extra.diferenca_centavos as number) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}.`;
@@ -71,7 +73,7 @@ export function mensagemDoErro(e: unknown): string {
 export function toastErro(e: unknown, onRefresh?: () => void): void {
   const err = toProcessoError(e);
   if (err.code === "mfa_required") return; // the seed MFA dialog owns it (cancel = silence by choice)
-  toast.error(mensagemDoErro(e), err.code === "versao_desatualizada" && onRefresh ? { action: { label: "Atualizar", onClick: onRefresh } } : undefined);
+  toast.error(mensagemDoErro(e), (err.code === "versao_desatualizada" || err.code === "minuta_versao_desatualizada") && onRefresh ? { action: { label: err.code === "minuta_versao_desatualizada" ? "Ver nova versão" : "Atualizar", onClick: onRefresh } } : undefined);
 }
 
 /** The field a 422 points at (`chave` on `campo_invalido`), for `setError`. */

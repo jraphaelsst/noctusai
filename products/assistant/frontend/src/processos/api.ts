@@ -9,7 +9,7 @@
 import { api } from "@/lib/api";
 import { FakeProcessosApi } from "./fake";
 import type {
-  ApontamentosResposta, Catalogo, ComandoResposta, Comentario, Documento, Financeiro, HistoricoItem, Imovel, Lista, ListaParams,
+  ApontamentosResposta, Catalogo, ComandoResposta, Comentario, Aliquota, Documento, Financeiro, HistoricoItem, Imovel, Lista, ListaParams,
   Membro, Minuta, MinutaComparacao, MinutaVersao, Participante, ProcessoFicha, ProcessoStatus, ResumoDiario, TipoAviso, UploadInit,
 } from "./types";
 
@@ -26,8 +26,10 @@ export interface UploadBody {
   mime: string;
   tamanho_bytes: number;
   categoria?: string;
+  /** Ties the file to a track step as its evidence (D26), e.g. `{trilha: "sinal", evidencia: "sinal_comprovante"}`. */
   trilha?: string;
-  evidencia?: string;
+  subetapa?: string;
+  evidencia?: "sinal_comprovante" | "laudo" | "contrato_banco" | "itbi_comprovante" | "matricula" | "outro";
 }
 
 export interface ProcessosApi {
@@ -47,6 +49,8 @@ export interface ProcessosApi {
   minutaComparar(id: string, de: number, para: number): Promise<MinutaComparacao>;
   apontamentos(id: string): Promise<ApontamentosResposta>;
   financeiro(id: string): Promise<Financeiro>;
+  aliquota(): Promise<Aliquota>;
+  putAliquota(aliquotaBps: number, key: string): Promise<Aliquota>;
   visto(id: string): Promise<VistoResposta>;
   registrar(body: Record<string, unknown>, key: string): Promise<ComandoResposta>;
   comando(id: string, evento: string, body: Record<string, unknown>, key: string): Promise<ComandoResposta>;
@@ -57,9 +61,9 @@ export interface ProcessosApi {
   resumoDiario(): Promise<ResumoDiario>;
   putResumoDiario(body: { horario: string; ativo: boolean }): Promise<ResumoDiario>;
   uploadIniciar(id: string, body: UploadBody, key: string): Promise<UploadInit>;
-  uploadEnviar(init: UploadInit, file: Blob): Promise<void>;
-  uploadConfirmar(id: string, documentoId: string, key: string): Promise<ComandoResposta>;
-  documentoAcesso(id: string, documentoId: string): Promise<{ url: string; expires_at: string }>;
+  uploadEnviar(id: string, init: UploadInit, file: Blob): Promise<void>;
+  uploadConfirmar(id: string, documentoId: string, key: string): Promise<Documento>;
+  documentoAcesso(id: string, documentoId: string): Promise<{ url: string; expires_at: string; nome?: string }>;
   minutaPdf(id: string, versaoN: number): Promise<{ url: string; expires_at: string; nome_arquivo: string }>;
 }
 
@@ -89,6 +93,9 @@ export class HttpProcessosApi implements ProcessosApi {
   minutaComparar = (id: string, de: number, para: number) => this.data<MinutaComparacao>(`/${id}/minuta/comparar`, { de, para });
   apontamentos = (id: string) => this.get<ApontamentosResposta>(`/${id}/minuta/apontamentos`, { estado: "todos" });
   financeiro = (id: string) => this.data<Financeiro>(`/${id}/financeiro`);
+  aliquota = () => this.data<Aliquota>("/financeiro/aliquota");
+  putAliquota = async (aliquotaBps: number, key: string) =>
+    (await api.put<{ data: Aliquota }>(`${BASE}/financeiro/aliquota`, { aliquota_bps: aliquotaBps }, idem(key))).data;
   visto = async (id: string) => (await api.post<{ data: VistoResposta }>(`${BASE}/${id}/visto`, {})).data;
   registrar = async (body: Record<string, unknown>, key: string) =>
     (await api.post<{ data: ComandoResposta }>(`${BASE}/`, body, idem(key))).data;
@@ -105,15 +112,17 @@ export class HttpProcessosApi implements ProcessosApi {
     (await api.put<{ data: ResumoDiario }>(`${BASE}/avisos/resumo-diario`, body)).data;
   uploadIniciar = async (id: string, body: UploadBody, key: string) =>
     (await api.post<{ data: UploadInit }>(`${BASE}/${id}/documentos/uploads`, body, idem(key))).data;
-  uploadEnviar = async (init: UploadInit, file: Blob) => {
-    // Straight to the signed (<=60 s) storage URL: the file never passes through the BFF or carries our credentials.
-    const res = await fetch(init.upload.url, { method: init.upload.method, headers: init.upload.headers, body: file });
-    if (!res.ok) throw new Error(`upload_falhou_${res.status}`);
+  uploadEnviar = async (id: string, init: UploadInit, file: Blob) => {
+    // The bytes go through the BFF (the storage seam has no signed-upload verb): raw body, the SAME mime declared at init
+    // (SW refuses a mismatch), refused above 50 MB. The browser never sees SW or storage.
+    const putRaw = api.putRaw;
+    if (!putRaw) throw new Error("api.putRaw indisponível");
+    await putRaw.call(api, `${BASE}/${id}/documentos/${init.documento_id}/conteudo`, file, { contentType: init.upload.content_type });
   };
   uploadConfirmar = async (id: string, documentoId: string, key: string) =>
-    (await api.post<{ data: ComandoResposta }>(`${BASE}/${id}/documentos/${documentoId}/confirmar`, {}, idem(key))).data;
+    (await api.post<{ data: Documento }>(`${BASE}/${id}/documentos/${documentoId}/confirmar`, {}, idem(key))).data;
   documentoAcesso = async (id: string, documentoId: string) =>
-    (await api.post<{ data: { url: string; expires_at: string } }>(`${BASE}/${id}/documentos/${documentoId}/acesso`, {})).data;
+    (await api.post<{ data: { url: string; expires_at: string; nome?: string } }>(`${BASE}/${id}/documentos/${documentoId}/acesso`, {})).data;
   minutaPdf = async (id: string, versaoN: number) =>
     (await api.post<{ data: { url: string; expires_at: string; nome_arquivo: string } }>(`${BASE}/${id}/minuta/versoes/${versaoN}/pdf`, {})).data;
 }

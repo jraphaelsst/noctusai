@@ -151,6 +151,31 @@ describe("ficha (staff)", () => {
   });
 });
 
+describe("upload e erros tipados", () => {
+  it("uploads the sinal comprovante from the track step and the confirmed row lands in the documentos cache", async () => {
+    const api = new FakeProcessosApi({ papel: "dono" });
+    setProcessosApi(api);
+    mount(`/processos/${P2}?aba=trilhas`);
+    const campo = await screen.findByLabelText("Comprovante do sinal");
+    const arquivo = new File(["%PDF-1.7"], "comprovante.pdf", { type: "application/pdf" });
+    fireEvent.change(campo, { target: { files: [arquivo] } });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("“comprovante.pdf” enviado."));
+    const docs = await api.documentos(P2);
+    expect(docs[0]).toMatchObject({ nome: "comprovante.pdf", evidencia: "sinal_comprovante", trilha: "sinal", estado: "confirmado" });
+  });
+
+  it("a stale minuta on approve says a new version is available and offers to refresh", async () => {
+    const { toastErro, ProcessoError } = await import("@/processos/errors");
+    const atualizar = vi.fn();
+    toastErro(new ProcessoError(409, "minuta_versao_desatualizada", "x"), atualizar);
+    const [msg, opts] = vi.mocked(toast.error).mock.calls[0] as [string, { action: { label: string; onClick: () => void } }];
+    expect(msg).toMatch(/nova versão disponível/);
+    expect(opts.action.label).toBe("Ver nova versão");
+    opts.action.onClick();
+    expect(atualizar).toHaveBeenCalled();
+  });
+});
+
 describe("ficha (corretor)", () => {
   it("opens ONLY the Status: no tabs, no financeiro, no internal data", async () => {
     papel.value = "corretor";

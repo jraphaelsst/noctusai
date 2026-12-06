@@ -233,7 +233,7 @@ export interface ApiClient {
    * turns a Blob into `{}` — the resumable-upload part route needs the bytes as-is. Optional on the interface so
    * existing hand-built `ApiClient` stubs stay valid; `createApiClient` always provides it.
    */
-  putRaw?<T = any>(path: string, body: Blob, options?: { signal?: AbortSignal }): Promise<T>;
+  putRaw?<T = any>(path: string, body: Blob, options?: { signal?: AbortSignal; contentType?: string }): Promise<T>;
 }
 
 export interface CreateApiClientOptions {
@@ -672,9 +672,9 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
       return handleResponse<T>(response);
     },
 
-    async putRaw<T = any>(path: string, body: Blob, options?: { signal?: AbortSignal }): Promise<T> {
+    async putRaw<T = any>(path: string, body: Blob, options?: { signal?: AbortSignal; contentType?: string }): Promise<T> {
       const headers = await buildHeaders();
-      headers['Content-Type'] = 'application/octet-stream';
+      headers['Content-Type'] = options?.contentType ?? 'application/octet-stream';
       const base = getBaseUrl();
       const response = await fetcher(`${base}${path}`, { method: 'PUT', headers, body, signal: options?.signal });
       return handleResponse<T>(response);

@@ -76,7 +76,8 @@ class SeedSettings(ProductSettings):
     # -- Processos de venda BFF (contract rev5, `processos-venda-CONTRACT.md`) ------------------------------------------
     # Hop 1: base URL of social-wiring + the platform `noc_` token (issuer `noctus-platform`, scope `processos:*`; minted by
     # the operator tool `noctus.dev.platform_service_key`). Hop 2: the Ed25519 private key (PEM) that signs the <=60 s user
-    # assertion + its `kid` (SW holds the public half). Any of the four empty => the routes answer a declared 503.
+    # assertion + its `kid` (SW holds the public half in its `ASSISTANT_BFF_PUBLIC_KEYS` JSON `{kid: key}`; empty there = door shut). The token must
+    # carry `processos:*` (SW also accepts the split `processos:read` + `processos:write`). Any of the four empty => the routes answer a declared 503.
     assistant_sw_base_url: str = ""
     assistant_sw_processos_token: str = ""
     assistant_sw_assertion_private_key: str = ""

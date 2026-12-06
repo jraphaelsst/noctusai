@@ -10,7 +10,8 @@ import { toast } from "sonner";
 import { fDataHora, vn } from "@/processos/format";
 import { toastErro } from "@/processos/errors";
 import { getProcessosApi } from "@/processos/api";
-import { useApontamentos, useKeyFor, useMinuta, useMinutaComando, useMinutaComparacao, useMinutaVersoes } from "@/processos/hooks";
+import { useQueryClient } from "@tanstack/react-query";
+import { processoKeys, useApontamentos, useKeyFor, useMinuta, useMinutaComando, useMinutaComparacao, useMinutaVersoes } from "@/processos/hooks";
 import type { Apontamento, Minuta, MinutaComparacao, QuemPediu } from "@/processos/types";
 import { Btn, Card, Chip, Estados, Field, INPUT, Meta, Pill, TEXTAREA, Vazio } from "@/processos/components/ui";
 
@@ -46,6 +47,7 @@ export function ClauseDiff({ cmp }: { cmp: MinutaComparacao }) {
 
 function Acoes({ id, m }: { id: string; m: Minuta }) {
   const cmd = useMinutaComando(id);
+  const qc = useQueryClient();
   const keyFor = useKeyFor();
   const [forma, setForma] = useState<null | "redigir" | "devolver" | "assinatura">(null);
   const [num, setNum] = useState(String(m.clausulas[0]?.numero ?? 1));
@@ -56,7 +58,7 @@ function Acoes({ id, m }: { id: string; m: Minuta }) {
   const copia = m.copia_de_trabalho;
 
   const run = (evento: string, payload: Record<string, unknown>, sucesso: string, done?: () => void) =>
-    cmd.mutate({ evento, payload, key: keyFor({ evento, payload, v: m.versao_minuta }) }, { onSuccess: () => { toast.success(sucesso); done?.(); }, onError: (e) => toastErro(e) });
+    cmd.mutate({ evento, payload, key: keyFor({ evento, payload, v: m.versao_minuta }) }, { onSuccess: () => { toast.success(sucesso); done?.(); }, onError: (e) => toastErro(e, () => void qc.invalidateQueries({ queryKey: processoKeys.minuta(id) })) });
 
   const botoes = [
     m.pode.redigir && { k: "redigir", l: `Editar a cópia de trabalho ${vn(copia.versao_n)}`, f: () => setForma(forma === "redigir" ? null : "redigir") },
@@ -175,6 +177,7 @@ function Versoes({ id }: { id: string }) {
 function Apontamentos({ id, m }: { id: string; m: Minuta }) {
   const q = useApontamentos(id);
   const cmd = useMinutaComando(id);
+  const qc = useQueryClient();
   const keyFor = useKeyFor();
   const [cl, setCl] = useState(String(m.clausulas[0]?.numero ?? 1));
   const [quem, setQuem] = useState<QuemPediu>("comprador");
@@ -182,7 +185,7 @@ function Apontamentos({ id, m }: { id: string; m: Minuta }) {
   const [erro, setErro] = useState<string | null>(null);
   const [dec, setDec] = useState<Record<string, { decisao: string; justificativa: string }>>({});
   const run = (evento: string, payload: Record<string, unknown>, sucesso: string, done?: () => void) =>
-    cmd.mutate({ evento, payload, key: keyFor({ evento, payload }) }, { onSuccess: () => { toast.success(sucesso); done?.(); }, onError: (e) => toastErro(e) });
+    cmd.mutate({ evento, payload, key: keyFor({ evento, payload }) }, { onSuccess: () => { toast.success(sucesso); done?.(); }, onError: (e) => toastErro(e, () => void qc.invalidateQueries({ queryKey: processoKeys.minuta(id) })) });
   const decidir = (a: Apontamento) => {
     const d = dec[a.apontamento_id];
     if (!d?.decisao) return toast.error("Escolha a decisão antes de salvar.");

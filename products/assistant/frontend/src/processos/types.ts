@@ -86,10 +86,8 @@ export interface ProcessoItemCompleto {
   prazo_situacao: PrazoSituacao;
   nao_vistos: number;
   ultima_atividade_em: string;
-  /** Additive: the six fronts of the progress indicator (when the server sends it; else derived from `etapa_principal`). */
-  regua?: ReguaItem[];
-  /** Dono only: forecast net commission (centavos), when the server sends it. */
-  liquido_previsto_centavos?: number | null;
+  /** The six fronts of the progress indicator (staff items; same shape as the ficha's). */
+  regua: ReguaItem[];
 }
 export interface ProcessoItemStatus {
   visao: "status";
@@ -106,7 +104,7 @@ export interface ListaMeta {
   nao_vistos_total: number;
   proximo_cursor: string | null;
   /** Dono only (additive): totals for the Financeiro line. */
-  financeiro?: { previsto_centavos: number; previsto_n: number; realizado_centavos: number; realizado_n: number };
+  financeiro?: { comissao_total_centavos: number; imposto_nf_centavos: number; liquido_centavos: number; processos_com_financeiro: number };
 }
 export interface Lista {
   data: ProcessoItem[];
@@ -202,7 +200,7 @@ export interface ProcessoStatus {
   linha_do_tempo: LinhaTempoPublica[];
   nao_vistos: number;
   /** Additive (D35): what the corretor sees of the negotiation; values/dates are "previsão" when future. */
-  propostas?: { rodada_n: number; lado: string; criado_em: string; resposta: RespostaRodada; valor_centavos?: number | null }[];
+  propostas?: { rodada_n: number; lado: string; criado_em: string; resposta: RespostaRodada; valor_centavos: number | null }[];
 }
 
 // ---- historico / comentarios -----------------------------------------------------------------------------------
@@ -238,12 +236,17 @@ export interface Documento {
   tipo: "pessoal" | "certidao";
   tamanho_bytes: number;
   mime: string;
+  estado: "pendente" | "confirmado";
+  /** user id of whoever sent it (resolve the name with the team list). */
   enviado_por: string;
-  enviado_em: string;
+  criado_em: string;
+  confirmado_em: string | null;
 }
 export interface UploadInit {
   documento_id: string;
-  upload: { url: string; method: "PUT"; headers: Record<string, string>; expires_at: string };
+  estado: "pendente";
+  /** SW's own path/mime echo; the browser PUTs the bytes to the BFF path of this document (never to SW). */
+  upload: { method: "PUT"; path: string; content_type: string; expires_at: string };
 }
 
 // ---- minuta ----------------------------------------------------------------------------------------------------
@@ -358,15 +361,21 @@ export interface ResumoDiario {
   previa: string;
 }
 export interface Financeiro {
-  comissao_venda: { valor_centavos: number | null; pct_bps: number | null };
-  comissao_financiamento: { valor_centavos: number | null };
-  imposto_comissao_venda: { valor_centavos: number | null; pct_bps: number | null };
-  outros_custos?: { valor_centavos: number | null };
+  processo_id: string;
+  comissao_venda: { valor_centavos: number; pct_bps: number | null };
+  comissao_financiamento: { valor_centavos: number };
+  outros_custos_centavos: number | null;
+  /** The monthly rate in force for this deal: `congelada` once the NF was emitted, else `do_mes`; null before any rate is set. */
+  aliquota_nf: { bps: number | null; fonte: "congelada" | "do_mes" | null };
+  imposto_nf_centavos: number;
+  comissao_total_centavos: number;
+  /** Derived server-side (venda + financiamento - imposto - outros); never sent. */
   liquido_centavos: number;
-  atualizado_em: string;
-  atualizado_por: string;
+  atualizado_em: string | null;
+  atualizado_por: string | null;
   versao_financeiro: number;
 }
+export interface Aliquota { aliquota_bps: number | null; competencia: string | null }
 
 // ---- commands --------------------------------------------------------------------------------------------------
 export interface ComandoResposta {

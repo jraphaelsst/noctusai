@@ -31,15 +31,16 @@ _WORD = r"[a-z][a-z0-9_]{0,63}"
 # Closed grammar of every route in contract § 5 (relative to the base path). Anything else is a 404 here.
 _ALLOWED = re.compile(
     "^(?:"
-    r"catalogo|imoveis|equipe|avisos/preferencias|avisos/resumo-diario"
+    r"catalogo|imoveis|equipe|avisos/preferencias|avisos/resumo-diario|financeiro/aliquota"
     f"|{_UUID}"
-    f"|{_UUID}/(?:status|historico|comentarios|visto|financeiro|propostas|participantes|minuta|documentos|pasta/exportar)"
+    f"|{_UUID}/(?:status|historico|comentarios|visto|financeiro|financeiro/historico|propostas|participantes|minuta|documentos|pasta/exportar)"
     f"|{_UUID}/propostas/\\d{{1,4}}"
     f"|{_UUID}/comandos/{_WORD}"
     f"|{_UUID}/minuta/(?:versoes|apontamentos|comparar)"
     f"|{_UUID}/minuta/versoes/\\d{{1,4}}(?:/pdf)?"
     f"|{_UUID}/minuta/comandos/{_WORD}"
     f"|{_UUID}/documentos/uploads"
+    f"|{_UUID}/documentos/{_UUID}/conteudo"
     f"|{_UUID}/documentos/{_UUID}(?:/(?:confirmar|acesso|vincular))?"
     f"|{_UUID}/pasta/{_UUID}(?:/acesso)?"
     ")$"
@@ -47,6 +48,9 @@ _ALLOWED = re.compile(
 # AAL2 step-up (contract § 2.4): the user's JWT travels to SW only for these.
 _AAL2 = re.compile(f"^{_UUID}/(?:minuta/comandos/minuta_aprovada|pasta/exportar)$")
 _MAX_BODY = 1_000_000  # minuta clauses can be long (200 000 chars each); bigger than that is not this API
+# The ONE route that carries raw bytes: the file of a document (contract § 5.9: <= 50 MB, SW enforces the mime allow-list + size).
+_UPLOAD = re.compile(f"^{_UUID}/documentos/{_UUID}/conteudo$")
+_MAX_UPLOAD = 50 * 1024 * 1024
 _METHODS = ["GET", "POST", "PUT", "DELETE"]
 
 
@@ -61,8 +65,13 @@ async def proxy(request: Request, path: str, auth: Any = Depends(get_current_use
     path = path.strip("/")
     if path and not _ALLOWED.match(path):
         raise HTTPException(status_code=404, detail={"detail": "Não encontrado.", "code": "rota_desconhecida"})
+    upload = bool(_UPLOAD.match(path))
+    limite = _MAX_UPLOAD if upload else _MAX_BODY
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > limite:  # refuse before reading it into memory
+        raise HTTPException(status_code=413, detail={"detail": "Arquivo grande demais.", "code": "arquivo_grande"})
     body = await request.body()
-    if len(body) > _MAX_BODY:
+    if len(body) > limite:
         raise HTTPException(status_code=413, detail={"detail": "Arquivo grande demais.", "code": "arquivo_grande"})
     user, token, org_id = auth[0], auth[1], auth[2]
     aal2 = bool(_AAL2.match(path))
@@ -76,6 +85,7 @@ async def proxy(request: Request, path: str, auth: Any = Depends(get_current_use
         idempotency_key=request.headers.get("idempotency-key"),
         user_jwt=(token if isinstance(token, str) and token else _bearer(request)) if aal2 else None,
         aal=2 if aal2 else 1,
+        content_type=request.headers.get("content-type") if upload else None,
     ))
     if resp.status == 401:
         raise HTTPException(status_code=503, detail={

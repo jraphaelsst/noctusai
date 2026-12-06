@@ -18,7 +18,7 @@ import { isOrgAdmin } from "@noctusai/lib";
 import { toastErro } from "./errors";
 import { getProcessosApi, newKey, type UploadBody, type VistoResposta } from "./api";
 import type {
-  ApontamentosResposta, ComandoResposta, Comentario, Documento, Financeiro, ListaParams, Lista, Papel, ProcessoFicha, ProcessoItem,
+  Aliquota, ApontamentosResposta, ComandoResposta, Comentario, Documento, Financeiro, ListaParams, Lista, Papel, ProcessoFicha, ProcessoItem,
   ProcessoStatus, TipoAviso,
 } from "./types";
 
@@ -42,6 +42,7 @@ export const processoKeys = {
   comparar: (id: string, de: number, para: number) => [...processoKeys.detail(id), "minuta", "comparar", de, para] as const,
   apontamentos: (id: string) => [...processoKeys.detail(id), "minuta", "apontamentos"] as const,
   financeiro: (id: string) => [...processoKeys.detail(id), "financeiro"] as const,
+  aliquota: () => [...processoKeys.all, "aliquota"] as const,
   avisos: () => [...processoKeys.all, "avisos"] as const,
   resumo: () => [...processoKeys.all, "resumo-diario"] as const,
 };
@@ -116,6 +117,9 @@ export function useApontamentos(id: string, enabled = true) {
 }
 export function useFinanceiro(id: string, enabled: boolean) {
   return withSignals(useQuery({ queryKey: processoKeys.financeiro(id), queryFn: () => getProcessosApi().financeiro(id), enabled, retry: false }));
+}
+export function useAliquota(enabled: boolean) {
+  return withSignals(useQuery({ queryKey: processoKeys.aliquota(), queryFn: () => getProcessosApi().aliquota(), enabled, retry: false, staleTime: 5 * 60_000 }));
 }
 export function useAvisos() {
   return withSignals(useQuery({ queryKey: processoKeys.avisos(), queryFn: () => getProcessosApi().avisos() }));
@@ -246,15 +250,24 @@ export function useComentar(id: string, autor: { nome: string; papel: string }) 
 }
 
 export function useAnexarDocumento(id: string) {
-  return useCacheWriteMutation<ComandoResposta, { file: File; meta: Omit<UploadBody, "nome" | "mime" | "tamanho_bytes"> }>({
+  return useCacheWriteMutation<Documento, { file: File; meta: Omit<UploadBody, "nome" | "mime" | "tamanho_bytes"> }>({
     mutationFn: async ({ file, meta }) => {
       const api = getProcessosApi();
       const init = await api.uploadIniciar(id, { ...meta, nome: file.name, mime: file.type || "application/octet-stream", tamanho_bytes: file.size }, newKey());
-      await api.uploadEnviar(init, file);
+      await api.uploadEnviar(id, init, file);
       return api.uploadConfirmar(id, init.documento_id, newKey());
     },
-    targets: [{ queryKey: processoKeys.documentos(id), commit: (old: Documento[] | undefined, r) => (r.documento && old ? listOps.replace(old, r.documento.documento_id, r.documento, "prepend", "documento_id") : old) }],
+    targets: [{ queryKey: processoKeys.documentos(id), commit: (old: Documento[] | undefined, r) => (old ? listOps.replace(old, r.documento_id, r, "prepend", "documento_id") : old) }],
     invalidate: [processoKeys.historico(id), processoKeys.ficha(id)],
+  });
+}
+
+/** The monthly rate (Dono, org-level): commit the server's answer, then re-read the nets it re-prices (every financeiro + the list totals). */
+export function usePutAliquota() {
+  return useCacheWriteMutation<Aliquota, { bps: number; key?: string }>({
+    mutationFn: ({ bps, key }) => getProcessosApi().putAliquota(bps, key ?? newKey()),
+    targets: [{ queryKey: processoKeys.aliquota(), commit: (_old, r) => r }],
+    invalidate: [processoKeys.lists(), processoKeys.details()],
   });
 }
 

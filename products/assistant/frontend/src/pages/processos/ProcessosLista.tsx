@@ -12,7 +12,7 @@ import { brl, fData, plural } from "@/processos/format";
 import { useEquipe, useLista, usePapel } from "@/processos/hooks";
 import type { ListaParams } from "@/processos/types";
 import type { FiltroLista, ProcessoItem, ProcessoItemCompleto } from "@/processos/types";
-import { Regua, reguaDeEtapa } from "@/processos/components/Regua";
+import { Regua } from "@/processos/components/Regua";
 import { Btn, Chip, Estados, INPUT, Meta, Pill, Vazio, cx } from "@/processos/components/ui";
 
 const ETAPAS: [string, string][] = [
@@ -33,7 +33,7 @@ function Linha({ item, corretor }: { item: ProcessoItem; corretor: boolean }) {
   const navigate = useNavigate();
   const n = item.nao_vistos;
   const completa = item.visao === "completa" ? (item as ProcessoItemCompleto) : null;
-  const regua = completa ? completa.regua ?? reguaDeEtapa(completa.etapa_principal, completa.modalidade, completa.fase) : null;
+  const regua = completa ? completa.regua : null;
   const etapa = completa ? completa.etapa_principal.rotulo : item.visao === "status" ? item.etapa_didatica.rotulo : "";
   return (
     <li>
@@ -109,8 +109,8 @@ export default function ProcessosLista() {
 
       {fin ? (
         <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm" data-testid="financeiro-totais">
-          Financeiro — só você vê: líquido previsto <b>{brl(fin.previsto_centavos)}</b> em {plural(fin.previsto_n, "negócio", "negócios")} em andamento · realizado{" "}
-          <b>{brl(fin.realizado_centavos)}</b> em {plural(fin.realizado_n, "encerrado", "encerrados")}.
+          Financeiro — só você vê: comissão <b>{brl(fin.comissao_total_centavos)}</b>, imposto da NF <b>{brl(fin.imposto_nf_centavos)}</b>, líquido{" "}
+          <b>{brl(fin.liquido_centavos)}</b> em {plural(fin.processos_com_financeiro, "negócio", "negócios")} em andamento neste filtro.
         </p>
       ) : null}
 

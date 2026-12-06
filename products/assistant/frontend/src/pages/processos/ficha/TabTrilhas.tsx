@@ -13,6 +13,7 @@ import type { CampoCatalogo, ProcessoFicha, TrilhaCatalogo, TrilhaFicha } from "
 import { PropostaPanel } from "@/processos/components/PropostaPanel";
 import { Btn, Card, Chip, Field, INPUT, Meta, TEXTAREA, cx } from "@/processos/components/ui";
 import { ComentarioForm, ComentarioLista } from "./TabComentarios";
+import { EvidenciaTrilha } from "./EvidenciaTrilha";
 
 const ROTULO: Record<string, string> = { sinal: "Sinal", docs: "Documentos e certidões", ccv: "Contrato de compra e venda", fin: "Financiamento", esc: "Escritura", registro: "Registro", encerramento: "Encerramento" };
 
@@ -110,6 +111,7 @@ function TrilhaCard({ ficha, chave, trilha, cat }: { ficha: ProcessoFicha; chave
           </>
         ) : null}
       </dl>
+      <EvidenciaTrilha processoId={ficha.processo_id} chave={chave} trilha={trilha} podeEditar={podeEditar} />
       {trilha.bloqueios.map((b) => <p key={b.guarda} className="rounded-md bg-amber-500/10 p-2 text-sm">Bloqueado até: {b.faltando.join(", ")}.</p>)}
 
       {aberta ? (

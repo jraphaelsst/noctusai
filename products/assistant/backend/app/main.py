@@ -50,12 +50,17 @@ async def stop_worker_and_replies() -> None:
 # credential is not config: it is the platform grant (no grant = the reply refuses to answer, declared, per org).
 assert_live_reply_config(settings)
 
+# The ONE route that carries a file: `PUT /api/processos/{processo}/documentos/{doc}/conteudo` (<= 50 MB, contract § 5.9). The
+# platform cap stays 1 MB everywhere else; the router repeats the 50 MB bound as its own defence.
+_MAX_BODY_PATH_OVERRIDES = {"/api/processos/*/documentos/*/conteudo": 50 * 1024 * 1024}
+
 app = create_product_app(
     name="Assistant",
     schema="assistant",
     settings=settings,
     version="0.1.0",
     limiter=limiter,
+    max_body_path_overrides=_MAX_BODY_PATH_OVERRIDES,
     standard_routers=["health", "notificacoes", "team"],
     # A deploy without these refuses to boot: the Fernet key (WAHA api key at rest), the webhook HMAC secret (plan
     # item 10) and the identity key (no raw third-party phone is stored).

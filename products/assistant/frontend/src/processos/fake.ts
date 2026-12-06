@@ -7,7 +7,7 @@
 import { ProcessoError } from "./errors";
 import type { ProcessosApi, UploadBody, VistoResposta } from "./api";
 import type {
-  ApontamentosResposta, Catalogo, ComandoResposta, Comentario, Composicao, Documento, EstadoTrilha, Financeiro, HistoricoItem, Imovel,
+  ApontamentosResposta, Catalogo, ComandoResposta, Comentario, Composicao, Documento, EstadoTrilha, Aliquota, Financeiro, HistoricoItem, Imovel,
   Lista, ListaParams, Membro, Minuta, MinutaComparacao, MinutaVersao, Papel, Participante, ProcessoFicha, ProcessoItem, ProcessoStatus,
   ReguaItem, ResumoDiario, Rodada, TipoAviso, TrilhaCatalogo, TrilhaFicha, UploadInit,
 } from "./types";
@@ -195,7 +195,7 @@ export class FakeProcessosApi implements ProcessosApi {
     const inicio = p.cursor ? Number(p.cursor) || 0 : 0;
     const pagina = filtered.slice(inicio, inicio + 30);
     return { data: pagina, total: filtered.length, meta: { proximo_cursor: inicio + 30 < filtered.length ? String(inicio + 30) : null, contadores: { ...(this.staff ? { decisao: 1, comigo: 1, atrasados: 0 } : {}), nao_vistos: nv, todos: items.length }, nao_vistos_total: nv,
-      ...(this.opts.papel === "dono" ? { financeiro: { previsto_centavos: 4_500_000, previsto_n: 1, realizado_centavos: 0, realizado_n: 0 } } : {}) } };
+      ...(this.opts.papel === "dono" ? { financeiro: { comissao_total_centavos: 4_500_000, imposto_nf_centavos: 270_000, liquido_centavos: 4_230_000, processos_com_financeiro: 1 } } : {}) } };
   }
   async ficha(id: string) {
     this.need(true);
@@ -204,7 +204,8 @@ export class FakeProcessosApi implements ProcessosApi {
   async status(id: string) { return this.statusOf(this.proc(id)); }
   async historico(id: string) { this.need(true); return this.proc(id).historico.slice().reverse(); }
   async comentarios(id: string) { this.need(true); return this.proc(id).comentarios.slice().reverse(); }
-  async documentos(): Promise<Documento[]> { this.need(true); return []; }
+  private docs = new Map<string, Documento[]>();
+  async documentos(id: string): Promise<Documento[]> { this.need(true); this.proc(id); return [...(this.docs.get(id) ?? [])]; }
   async participantes(id: string): Promise<Participante[]> { this.need(true); return structuredClone(this.proc(id).participantes); }
   async minuta(): Promise<Minuta> { throw new ProcessoError(404, "minuta_versao_nao_encontrada", "Não encontrado."); }
   async minutaVersoes(): Promise<MinutaVersao[]> { return []; }
@@ -213,8 +214,27 @@ export class FakeProcessosApi implements ProcessosApi {
   async financeiro(id: string): Promise<Financeiro> {
     if (this.opts.papel !== "dono") throw new ProcessoError(403, "papel_insuficiente", "Você não tem permissão para esta ação.", { exige: "dono" });
     this.proc(id);
-    return this.fin.get(id) ?? { comissao_venda: { valor_centavos: null, pct_bps: null }, comissao_financiamento: { valor_centavos: null }, imposto_comissao_venda: { valor_centavos: null, pct_bps: null },
-      liquido_centavos: 0, atualizado_em: "", atualizado_por: "", versao_financeiro: 0 };
+    return this.fin.get(id) ?? this.calc(id, {}, 0, null);
+  }
+  private aliq: Aliquota = { aliquota_bps: 600, competencia: "2026-12-01" };
+  async aliquota(): Promise<Aliquota> { this.donoOnly(); return this.aliq; }
+  async putAliquota(aliquotaBps: number): Promise<Aliquota> { this.donoOnly(); this.aliq = { aliquota_bps: aliquotaBps, competencia: "2026-12-01" }; return this.aliq; }
+  private donoOnly() {
+    if (this.opts.papel !== "dono") throw new ProcessoError(403, "papel_insuficiente", "Você não tem permissão para esta ação.", { exige: "dono" });
+  }
+  /** Mirrors SW's derivation: liquido = venda + financiamento - imposto(NF at the month's rate) - outros. */
+  private calc(id: string, b: Record<string, any>, versao: number, quando: string | null): Financeiro {
+    const base = this.proc(id).ficha.valor_proposto_centavos ?? 0;
+    const pct = typeof b.comissao_venda_pct_bps === "number" ? b.comissao_venda_pct_bps : null;
+    const venda = typeof b.comissao_venda_centavos === "number" ? b.comissao_venda_centavos : pct != null ? Math.round((base * pct) / 10000) : 0;
+    const fin = typeof b.comissao_financiamento_centavos === "number" ? b.comissao_financiamento_centavos : 0;
+    const outros = typeof b.outros_custos_centavos === "number" ? b.outros_custos_centavos : typeof b.outros_custos === "number" ? b.outros_custos : null;
+    const total = venda + fin;
+    const bps = this.aliq.aliquota_bps;
+    const imposto = bps != null ? Math.round((total * bps) / 10000) : 0;
+    return { processo_id: id, comissao_venda: { valor_centavos: venda, pct_bps: pct }, comissao_financiamento: { valor_centavos: fin }, outros_custos_centavos: outros,
+      aliquota_nf: { bps, fonte: bps != null ? "do_mes" : null }, imposto_nf_centavos: imposto, comissao_total_centavos: total, liquido_centavos: total - imposto - (outros ?? 0),
+      atualizado_em: quando, atualizado_por: quando ? "u-dono" : null, versao_financeiro: versao };
   }
   async visto(id: string): Promise<VistoResposta> {
     const p = this.proc(id);
@@ -323,9 +343,8 @@ export class FakeProcessosApi implements ProcessosApi {
     await this.financeiro(id);
     const prev = this.fin.get(id);
     if (prev && body.expected_version !== prev.versao_financeiro) throw new ProcessoError(409, "versao_desatualizada", "Este processo mudou enquanto você editava. Atualize e tente de novo.", { versao_atual: prev.versao_financeiro });
-    const v = (x: any) => (typeof x === "number" ? x : 0);
-    const liq = v(body.comissao_venda?.valor_centavos) + v(body.comissao_financiamento?.valor_centavos) - v(body.imposto_comissao_venda?.valor_centavos) - v(body.outros_custos?.valor_centavos);
-    const next: Financeiro = { ...(body as Financeiro), liquido_centavos: liq, atualizado_em: new Date().toISOString(), atualizado_por: "Gilson", versao_financeiro: (prev?.versao_financeiro ?? 0) + 1 };
+    if (body.outros_custos != null && body.outros_custos_centavos != null) throw new ProcessoError(422, "campo_invalido", "Informe outros_custos ou outros_custos_centavos, não os dois.");
+    const next = this.calc(id, body, (prev?.versao_financeiro ?? 0) + 1, new Date().toISOString());
     this.fin.set(id, next);
     return next;
   }
@@ -338,9 +357,25 @@ export class FakeProcessosApi implements ProcessosApi {
   async putAvisos(silenciados: string[]) { this.silenciados = new Set(silenciados); return this.tipos(); }
   async resumoDiario() { return this.resumo; }
   async putResumoDiario(b: { horario: string; ativo: boolean }) { this.resumo = { ...this.resumo, ...b }; return this.resumo; }
-  async uploadIniciar(_id: string, _b: UploadBody): Promise<UploadInit> { return { documento_id: `d-${++this.seq}`, upload: { url: "about:blank", method: "PUT", headers: {}, expires_at: "" } }; }
+  private pendentes = new Map<string, Documento>();
+  async uploadIniciar(id: string, b: UploadBody): Promise<UploadInit> {
+    this.need(true);
+    this.proc(id);
+    if (b.tamanho_bytes > 50 * 1024 * 1024) throw new ProcessoError(413, "arquivo_grande", "O arquivo passa de 50 MB.");
+    const documento_id = `d-${++this.seq}`;
+    this.pendentes.set(documento_id, { documento_id, parte: b.parte, categoria: b.categoria ?? null, trilha: b.trilha ?? null, subetapa: b.subetapa ?? null, evidencia: b.evidencia ?? null,
+      nome: b.nome, tipo: b.tipo, tamanho_bytes: b.tamanho_bytes, mime: b.mime, estado: "pendente", enviado_por: this.opts.userId ?? "u-me", criado_em: new Date().toISOString(), confirmado_em: null });
+    return { documento_id, estado: "pendente", upload: { method: "PUT", path: `/${id}/documentos/${documento_id}/conteudo`, content_type: b.mime, expires_at: "" } };
+  }
   async uploadEnviar() { /* nothing leaves the device in the Fake */ }
-  async uploadConfirmar(id: string) { return this.view(this.proc(id)); }
-  async documentoAcesso() { return { url: "about:blank", expires_at: "" }; }
+  async uploadConfirmar(id: string, documentoId: string): Promise<Documento> {
+    const d = this.pendentes.get(documentoId);
+    if (!d) throw new ProcessoError(404, "documento_nao_encontrado", "Não encontrado.");
+    const ok: Documento = { ...d, estado: "confirmado", confirmado_em: new Date().toISOString() };
+    this.pendentes.delete(documentoId);
+    this.docs.set(id, [ok, ...(this.docs.get(id) ?? [])]);
+    return ok;
+  }
+  async documentoAcesso(_id: string, _d: string) { return { url: "about:blank", expires_at: "", nome: "arquivo" }; }
   async minutaPdf() { return { url: "about:blank", expires_at: "", nome_arquivo: "minuta.pdf" }; }
 }
