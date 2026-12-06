@@ -1,0 +1,60 @@
+# ONE — Processos de venda + sucessão do Gilson · LOG
+
+> Diário de retomada. Se a sessão cair, leia este arquivo primeiro, depois `SPEC.md` (decisões D1–D37)
+> e `SUCCESSION-PLAN.md` (plano de sucessão). Entrada nova no TOPO de "Diário"; "Estado atual" é
+> reescrito a cada entrada. Sem nomes de clientes, CPFs, telefones ou transcrições (gate ledger-pii).
+
+## Estado atual (2026-12-05, ~23h)
+
+### Frentes
+
+| Frente | Onde | Estado | Próximo passo |
+| --- | --- | --- | --- |
+| SPEC (D1–D37) | `SPEC.md`, branch `docs/one-processos-venda` | Pushed (c4198d08a) | Registrar decisões novas como D38+ |
+| Mockup v4 | `mockup/index.html`; artifact público (versão 1796512764-9380) | Publicado | Atualizar para D34–D36 (NF sem valor; corretor vê valores; financeiro R$/%, alíquota, outros custos) |
+| Contrato endpoint | `products/social-wiring/projects/processos-venda-CONTRACT.md`, branch `feat/sw-processos-venda-contract` | rev5, pushed (7f3710361); ACs até AC46 | Fechar Q2, Q4, Q5, Q6, Q9 |
+| Seed Wave 1a (record_access, read_cursor) | branch `feat/one-seed-wave1a` | Pushed (b6aa0d22d) | Rebase após o freeze; Wave 1b (`NOC-REMEDIATE[pack-events-keeper]`) |
+| MVP backend (SW processo_venda) | branch `feat/sw-processo-venda-mvp` | Em construção por agente (local 794bc5eca, não pushed) | Ao terminar: review de segurança → steward → prod |
+| MVP frontend + BFF assistant | branch `feat/assistant-processos-mvp` | Em construção por agente (sem commits ainda) | Idem |
+| Importação do legado `processos_venda` | — | Não despachado | Slice separado após o MVP |
+| Plano de sucessão | Claude Doc https://claude.ai/artifact/RPKnedtbBPR9NR3dYXmCJA ; snapshot `SUCCESSION-PLAN.md` | rev 11, completo | Decisões do João; conversa com o Gilson |
+| Refresh Instagram | Chrome logado como perfil PESSOAL do João | Posts/comentários públicos em andamento; DMs não legíveis | Ver Diário |
+| WhatsApp pessoal do João | — | Não conectado (só a sessão `default` = número da ONE) | Aguardando o .zip exportado ou WhatsApp Web |
+
+### Freeze do dev e rebase
+
+- O `dev` está congelado: o force-push do steward é bloqueado por uma regra do repositório que só o dono libera.
+- Depois do DONE do steward, rebasear cada branch: `git rebase --onto <novo-dev> cf10dc47d <branch>` (dev-clean = 6abb915b8).
+- Enfileirar sempre via `release_steward action=request` (enqueue de `task_branch` é só do steward).
+
+### Restrições permanentes (do dono)
+
+- Nunca assumir: toda dúvida vira pergunta, em rodadas de AskUserQuestion.
+- Nomes de clientes, CPFs e transcrições nunca entram no git nem em relatórios.
+- Nada é enviado à Mônica, ao Gilson ou a corretores sem o João aprovar o texto.
+- Vista: só sandbox, nunca escrita em produção.
+- Deploy em prod autorizado: "eu autorizo deploy para produção de tudo" (registrar prod_consent com a frase).
+- Nunca `--no-verify`. Nunca parear o número real do Gilson nem enviar pela linha dele sem perguntar.
+- A triagem (WhatsApp/priorizações) é fechada: só Gilson e João. Negociações/contratos: todos, com filtro por corretor.
+- Fontes da ONE incluem SEMPRE os estudos do Instagram e dossiês (`_private-studies/gilson-avatar/`, `_private-studies/psimonicatangerino/agente/`, `~/Downloads/Dossie_Gilson…pdf`, `Super Auditoria do Gilson.html`, `ONE-atribuicoes-Tamires-Josi.pdf`).
+
+### Perguntas abertas ao dono
+
+Q2 (devolver exige AAL2?), Q6 (recusada como estado próprio?), Q9 (zip de caso aberto?), papel do João na org ONE, Status compartilhável por link, migração da esteira do Vista, validação das adições ao pack (renovação volta a `recebida`; ITBI na T4; eventos dos sub-passos da T1; `ccv_enviado_para_assinatura`; mapeamento modalidade→trilha), permuta/parcelado direto, previsão de registro de 30 dias, itens jurídicos (guarda, COFECI, DPA), e as 14 decisões do `SUCCESSION-PLAN.md`.
+
+## Diário
+
+### 2026-12-05 (noite) — sucessão + refresh do Instagram
+
+- Plano de sucessão escrito no Claude Doc (9 seções) e enriquecido com os estudos do Instagram e dossiês (regras do Gilson, checklist antes do sinal, cláusulas obrigatórias, gaps novos, contradições). Snapshot em `SUCCESSION-PLAN.md`.
+- Correção: o financiamento é da Marina de ponta a ponta; a Mônica é reserva (a parte de financiamento do questionário da Mônica foi respondida pela Marina). Memória do checkpoint corrigida.
+- O questionário do Gilson está SEM resposta; a parte da Mônica no dela também.
+- Refresh do Instagram (Chrome logado como perfil pessoal do João → DMs fora de alcance):
+  - @gilson_tangerino: 10 reels de 17/11 a 01/12. Destaque: 30/11 (juros baixos x momento de comprar) com ~20,7 mil plays, 638 curtidas, 37 comentários. Comentários dos 10 sendo coletados.
+  - @psimonicatangerino: 12 reels de 17/11 a 03/12. Destaque: 30/11 "Por que tão longe???" com ~72 mil plays, ~4 mil curtidas e ~2,8 mil comentários (fora do padrão; checar se é CTA por palavra-chave). Pouco relevante para a operação da ONE.
+- MVP: agentes de backend e frontend rodando; steward segue ligado e entrega em prod quando verde.
+- Servidor MCP `noctusai` desconectado: usar `python mcp/noctusai/cli.py` como fallback.
+
+### 2026-12-05 (dia) — decisões D28–D37 e mockup v4
+
+- Ver `SPEC.md` (D28–D37) e o histórico de commits desta branch.
