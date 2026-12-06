@@ -44,6 +44,21 @@ Q2 (devolver exige AAL2?), Q6 (recusada como estado próprio?), Q9 (zip de caso 
 
 ## Diário
 
+### 2026-12-05 (~22h) — conhecimento de system design aplicado ao MVP
+
+- Pergunta do João: as lições do curso do especialista estavam nos blocos de implementação? Não estava. Passa a estar.
+- Checklist enviado aos dois agentes (fontes: `system-design/01-knowledge/s3-insights-part{1,2}.md` e `KB § PATTERNS/architect/database-selection.md`):
+  - perfil de carga primeiro e YAGNI: ~15 processos e ~10 usuários, então só Postgres, sem cache e sem fila;
+  - consistência por operação: aprovação, financeiro e transições usam o primário; o cliente lê o que acabou de gravar;
+  - avisos como consumidores dos eventos (outbox), nunca gravação dupla;
+  - mutações idempotentes;
+  - autenticação não é autorização;
+  - filtro, ordenação e paginação na API;
+  - núcleo livre de framework;
+  - uma linha de "o que abrimos mão" por escolha não óbvia.
+- Gate antes do deploy: a revisão de segurança e arquitetura confere esse checklist no relatório dos agentes.
+- Pendente (fix durável): promover os candidatos de `system-design/02-methodologies/README.md` (intake por requisitos, perfil de carga, registro de trade-off) a padrões do KB que pertencem ao `architect`.
+
 ### 2026-12-05 (~21h45) — decisões D38–D40 (WhatsApp com a Mônica, 20:49–20:56; confirmadas pelo João)
 
 - D38: o Gilson não preenche nada; as secretárias e a Marina preenchem tudo. O Gilson vê e decide. As telas precisam ser simples e "afiadinhas" para ele.
