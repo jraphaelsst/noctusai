@@ -66,7 +66,7 @@ export default function RegistrarProposta() {
     };
     registrar.mutate({ body, key: keyFor(body) }, {
       onSuccess: (r) => {
-        toast.success(staff ? "Proposta registrada como v1." : "Proposta registrada. O Gilson foi avisado.");
+        toast.success(staff ? "Proposta registrada como v1." : "Proposta registrada. A equipe da ONE já pode ver.");
         navigate(`/processos/${r.processo_id}`);
       },
       onError: (e) => {
@@ -88,7 +88,7 @@ export default function RegistrarProposta() {
     <div className="mx-auto w-full max-w-2xl space-y-4">
       <Voltar to="/processos">Voltar</Voltar>
       <h1 className="text-2xl font-bold">Registrar proposta</h1>
-      <Meta>A proposta abre um processo novo como v1. O Gilson é avisado no WhatsApp na hora.</Meta>
+      <Meta>A proposta abre um processo novo como v1. A equipe da ONE vê na hora.</Meta>
       <form onSubmit={enviar} noValidate className="space-y-4">
         <Card as="div">
           <Field id="p-imovel-busca" label="Imóvel (busca no Vista)">

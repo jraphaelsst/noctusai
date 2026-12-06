@@ -46,7 +46,7 @@ export default function Avisos() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4">
       <h1 className="text-2xl font-bold">Avisos</h1>
-      <Meta className="text-sm">Os avisos saem pela linha interna de WhatsApp da ONE e por e-mail. As mensagens levam só o código do imóvel, a etapa e um link: nunca nomes, CPF ou valores.</Meta>
+      <Meta className="text-sm">O envio de avisos ainda não está ligado: suas escolhas ficam salvas para quando estiver. As mensagens levarão só o código do imóvel, a etapa e um link: nunca nomes, CPF ou valores.</Meta>
       {papel === "dono" ? <Resumo /> : null}
       <Estados q={q} isEmpty={(d) => d.filter((t) => t.aplica_ao_papel).length === 0} skeletonRows={2} vazio={<Vazio>Nenhum aviso se aplica ao seu perfil.</Vazio>}>
         {(tipos) => {
