@@ -1,0 +1,147 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/propostas",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "rodada_n": 1,
+          "lado": "comprador",
+          "composicao": {
+            "valor_proposto_centavos": 100000000,
+            "sinal": {
+              "valor_centavos": 5000000,
+              "vencimento": "ate_48h",
+              "data": null
+            },
+            "entradas": [
+              {
+                "valor_centavos": 15000000,
+                "marco": "na_assinatura",
+                "data": null
+              }
+            ],
+            "fgts_centavos": 5000000,
+            "saldo": {
+              "valor_centavos": 75000000,
+              "via": "financiamento_bancario"
+            },
+            "banco": "caixa",
+            "origem_financiamento": "vai_fazer_com_a_one"
+          },
+          "validade": "2026-12-17",
+          "criado_em": "2026-12-01T12:00:00+00:00",
+          "criado_por": {
+            "nome": "Corretor A"
+          },
+          "resposta": "contraproposta",
+          "respondida_em": "2026-12-01T12:00:01+00:00"
+        },
+        {
+          "rodada_n": 2,
+          "lado": "vendedor",
+          "composicao": {
+            "valor_proposto_centavos": 100000000,
+            "sinal": {
+              "valor_centavos": 5000000,
+              "vencimento": "ate_48h",
+              "data": null
+            },
+            "entradas": [
+              {
+                "valor_centavos": 15000000,
+                "marco": "na_assinatura",
+                "data": null
+              }
+            ],
+            "fgts_centavos": 5000000,
+            "saldo": {
+              "valor_centavos": 75000000,
+              "via": "financiamento_bancario"
+            },
+            "banco": "caixa",
+            "origem_financiamento": "vai_fazer_com_a_one"
+          },
+          "validade": null,
+          "criado_em": "2026-12-01T12:00:01+00:00",
+          "criado_por": {
+            "nome": "Gilson"
+          },
+          "resposta": "contraproposta",
+          "respondida_em": "2026-12-01T12:00:02+00:00"
+        },
+        {
+          "rodada_n": 3,
+          "lado": "comprador",
+          "composicao": {
+            "valor_proposto_centavos": 97000000,
+            "sinal": {
+              "valor_centavos": 5000000,
+              "vencimento": "ate_48h",
+              "data": null
+            },
+            "entradas": [
+              {
+                "valor_centavos": 15000000,
+                "marco": "na_assinatura",
+                "data": null
+              }
+            ],
+            "fgts_centavos": 5000000,
+            "saldo": {
+              "valor_centavos": 72000000,
+              "via": "financiamento_bancario"
+            },
+            "banco": "caixa",
+            "origem_financiamento": "vai_fazer_com_a_one"
+          },
+          "validade": null,
+          "criado_em": "2026-12-01T12:00:02+00:00",
+          "criado_por": {
+            "nome": "Corretor A"
+          },
+          "resposta": "expirada",
+          "respondida_em": "2026-12-01T12:00:03+00:00"
+        },
+        {
+          "rodada_n": 4,
+          "lado": "comprador",
+          "composicao": {
+            "valor_proposto_centavos": 97000000,
+            "sinal": {
+              "valor_centavos": 5000000,
+              "vencimento": "ate_48h",
+              "data": null
+            },
+            "entradas": [
+              {
+                "valor_centavos": 15000000,
+                "marco": "na_assinatura",
+                "data": null
+              }
+            ],
+            "fgts_centavos": 5000000,
+            "saldo": {
+              "valor_centavos": 72000000,
+              "via": "financiamento_bancario"
+            },
+            "banco": "caixa",
+            "origem_financiamento": "vai_fazer_com_a_one"
+          },
+          "validade": "2026-12-17",
+          "criado_em": "2026-12-01T12:00:04+00:00",
+          "criado_por": {
+            "nome": "Gilson"
+          },
+          "resposta": "aceita",
+          "respondida_em": "2026-12-01T12:00:05+00:00"
+        }
+      ],
+      "total": 4
+    }
+  }
+}

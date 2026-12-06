@@ -75,7 +75,7 @@ def test_command_forwards_idempotency_key_and_body(client, fake_sw):
     assert call.user_jwt is None
 
 
-@pytest.mark.parametrize("rota", [f"/api/processos/{PID}/minuta/comandos/minuta_aprovada", f"/api/processos/{PID}/pasta/exportar"])
+@pytest.mark.parametrize("rota", [f"/api/processos/{PID}/comandos/minuta_aprovada", f"/api/processos/{PID}/pasta/exportar"])
 def test_the_users_jwt_is_forwarded_only_on_aal2_steps(client, fake_sw, rota):
     client.post(rota, json={"expected_version": 1}, headers={"Idempotency-Key": "k-2"})
     (call,) = fake_sw.calls
@@ -92,8 +92,8 @@ def test_sw_error_is_passed_through_verbatim(client, fake_sw):
 
 
 def test_aal2_refusal_becomes_the_seeds_mfa_required(client, fake_sw):
-    rota = f"/api/processos/{PID}/minuta/comandos/minuta_aprovada"
-    fake_sw.responses[("POST", f"{PID}/minuta/comandos/minuta_aprovada")] = SwResponse(
+    rota = f"/api/processos/{PID}/comandos/minuta_aprovada"          # the REAL route (the minuta/comandos one is a deferred 501)
+    fake_sw.responses[("POST", f"{PID}/comandos/minuta_aprovada")] = SwResponse(
         403, {"detail": "Confirme com o código do celular para continuar.", "code": "aal2_obrigatorio", "step_up": True})
     resp = client.post(rota, json={"expected_version": 1, "versao_n": 2}, headers={"Idempotency-Key": "k"})
     assert resp.status_code == 403
@@ -213,3 +213,25 @@ def test_the_collection_digest_keeps_its_trailing_slash():
     assert target_of(SwCall(user_id="u", org_id="o", method="GET", path="", query="filtro=comigo")) == "/api/assistant/processos/?filtro=comigo"
     expected = hashlib.sha256(b"GET\n/api/assistant/processos/?filtro=comigo\n" + hashlib.sha256(b"").hexdigest().encode()).hexdigest()
     assert request_digest("GET", "/api/assistant/processos/?filtro=comigo", b"") == expected
+
+
+def test_eu_is_on_the_allow_list_and_the_role_comes_from_sw(client, fake_sw):
+    fake_sw.responses[("GET", "eu")] = SwResponse(200, {"data": {"user_id": "u", "nome": "Ana", "papel": "dono", "capacidades": []}})
+    resp = client.get("/api/processos/eu")
+    assert resp.status_code == 200 and resp.json()["data"]["papel"] == "dono"
+    (call,) = fake_sw.calls
+    assert call.path == "eu"
+
+
+def test_org_sem_processos_403_reaches_the_browser_as_is(client, fake_sw):
+    erro = {"detail": "Esta organização não usa Processos de venda.", "code": "org_sem_processos"}
+    fake_sw.responses[("GET", "eu")] = SwResponse(403, erro)
+    resp = client.get("/api/processos/eu")
+    assert resp.status_code == 403 and resp.json() == erro
+
+
+def test_contract_versions_post_is_in_the_grammar(client, fake_sw):
+    resp = client.post(f"/api/processos/{PID}/minuta/versoes", json={"documento_id": DOC, "expected_version": 4}, headers={"Idempotency-Key": "k-v"})
+    assert resp.status_code == 200
+    (call,) = fake_sw.calls
+    assert (call.method, call.path) == ("POST", f"{PID}/minuta/versoes") and call.user_jwt is None

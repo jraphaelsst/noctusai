@@ -65,6 +65,10 @@ Freezes the brief, holds the session, grades due decisions from stored metrics, 
 ### GET `` -> `{data:[{id, week_start, week_end, captured_at, config_version, config_fingerprint}]}` (newest first, `limit` 1..100)
 ### GET `/{meeting_id}` -> `{meeting, decisions:[DecisionItem], feedback:{<property_code>:{id, quality, reason, created_at}}}`; unknown -> 404
 
+### POST `/{meeting_id}/close` -> 200 `{id, status:"encerrada", closed_at, closed_by}`; already closed -> 409 `reuniao_ja_encerrada`; unknown -> 404
+### POST `/{meeting_id}/reopen` -> 200 `{id, status:"aberta", closed_at:null, closed_by:null}`; not closed -> 409 `reuniao_nao_encerrada`
+Lifecycle = append-only `ads_meeting_events` (`closed` / `reopened`, actor, time; migration 402); the state is the LATEST event, never a column. `meeting` in the brief / detail carries `status: aberta|encerrada`, `closed_at`, `closed_by`. While `encerrada`: new decisions and feedback -> 409 `reuniao_encerrada`; `recap.txt` starts with `REUNIÃO ENCERRADA em <data>`. Outcomes of decisions already made are NOT blocked (grading happens in later meetings).
+
 ### POST `/{meeting_id}/decisions` -> 201 DecisionItem
 Body: `{kind, reason_code, owner_party: senseys|one|ambos, owner_role?, property_code?, group_id?, due_on?, text? (<=500), trigger_metric?}`.
 Kinds: manter, trocar_imovel, trocar_criativo, mover_grupo, pausar, mudar_verba, novo_grupo, testar_formato, pedir_material, pedir_acesso,
@@ -88,7 +92,7 @@ overdue, follow_up_flagged, due_for_review, grade:{grade, delta, delta_pct, afte
 `grade_preview` is a read-only evaluation shown only for a done decision past its review date; the persisted grade is written when a meeting opens.
 
 ## Side effects
-Only `POST` routes write: open (session, snapshot, grading/flag events), decision (decision + opened event), outcome (event), feedback (row), PUT config (row). No call to Meta. No notification.
+Only `POST` routes write: open (session, snapshot, grading/flag events), close/reopen (lifecycle event), decision (decision + opened event), outcome (event), feedback (row), PUT config (row). No call to Meta. No notification.
 
 ## Frontend notes
 Order of use in the tab: GET brief -> (meeting day) POST open -> POST decisions during the meeting -> outcomes as work completes -> feedback by One -> recap/agenda text for Senseys.

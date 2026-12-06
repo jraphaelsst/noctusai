@@ -490,6 +490,7 @@ ROUTES = [
     ("post", f"{BASE}/{SOME}/decisions", {"kind": "manter", "reason_code": "outro", "owner_party": "one"}),
     ("post", f"{BASE}/decisions/{SOME}/outcome", {"outcome": "done"}),
     ("post", f"{BASE}/{SOME}/feedback", {"property_code": "ONE1", "quality": "bom", "reason": "outro"}),
+    ("post", f"{BASE}/{SOME}/close", None), ("post", f"{BASE}/{SOME}/reopen", None),
 ]
 
 

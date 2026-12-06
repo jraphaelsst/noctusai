@@ -1,0 +1,29 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/minuta",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "estado": "em_redacao",
+        "vigente": null,
+        "versoes": [
+          {
+            "versao_n": 1,
+            "estado": "rascunho",
+            "criada_em": "2026-12-01T12:00:00+00:00",
+            "redigida_por": {
+              "user_id": "00000000-0000-4000-8000-000000000002",
+              "nome": "Gilson"
+            },
+            "documento_id": "00000000-0000-4000-8000-000000000003",
+            "nome": "contrato-v1.pdf"
+          }
+        ]
+      }
+    }
+  }
+}

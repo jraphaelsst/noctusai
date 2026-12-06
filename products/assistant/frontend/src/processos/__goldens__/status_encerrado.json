@@ -1,0 +1,713 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/status",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "processo_id": "00000000-0000-4000-8000-000000000001",
+        "versao": 54,
+        "imovel": {
+          "codigo": "AP001",
+          "titulo": "Apartamento 1"
+        },
+        "etapa_didatica": {
+          "rotulo": "Encerrado",
+          "explicacao": ""
+        },
+        "passos": [
+          {
+            "trilha": "proposta",
+            "rotulo_leigo": "Proposta",
+            "estado": "concluida",
+            "subetapa_didatica": null,
+            "explicacao": "A proposta está sendo avaliada e negociada."
+          },
+          {
+            "trilha": "documentos",
+            "rotulo_leigo": "Documentos",
+            "estado": "concluida",
+            "subetapa_didatica": "Documentos aprovados pelo jurídico.",
+            "explicacao": "Reunimos e conferimos os documentos e as certidões do imóvel e das partes."
+          },
+          {
+            "trilha": "contrato",
+            "rotulo_leigo": "Contrato",
+            "estado": "concluida",
+            "subetapa_didatica": "Assinado.",
+            "explicacao": "O contrato é redigido, aprovado e assinado pelas partes."
+          },
+          {
+            "trilha": "sinal",
+            "rotulo_leigo": "Sinal",
+            "estado": "concluida",
+            "subetapa_didatica": "Sinal pago.",
+            "explicacao": "O comprador paga o sinal para reservar o imóvel."
+          },
+          {
+            "trilha": "financiamento",
+            "rotulo_leigo": "Financiamento",
+            "estado": "concluida",
+            "subetapa_didatica": "Assinado.",
+            "explicacao": "O banco analisa o crédito e prepara o contrato do financiamento."
+          },
+          {
+            "trilha": "registro",
+            "rotulo_leigo": "Registro",
+            "estado": "concluida",
+            "subetapa_didatica": "Imóvel registrado.",
+            "explicacao": "O cartório registra o imóvel no nome do comprador."
+          },
+          {
+            "trilha": "encerramento",
+            "rotulo_leigo": "Encerramento",
+            "estado": "concluida",
+            "subetapa_didatica": "Nota fiscal emitida.",
+            "explicacao": "Pagamento ao vendedor, entrega das chaves e nota fiscal."
+          }
+        ],
+        "proximos_passos": [],
+        "o_que_falta": [],
+        "previsao": {
+          "texto": "previsão",
+          "data": "2026-12-22"
+        },
+        "valores": {
+          "valor_proposto_centavos": 97000000,
+          "composicao": {
+            "valor_proposto_centavos": 97000000,
+            "sinal": {
+              "valor_centavos": 5000000,
+              "vencimento": "ate_48h",
+              "data": null
+            },
+            "entradas": [
+              {
+                "valor_centavos": 15000000,
+                "marco": "na_assinatura",
+                "data": null
+              }
+            ],
+            "fgts_centavos": 5000000,
+            "saldo": {
+              "valor_centavos": 72000000,
+              "via": "financiamento_bancario"
+            },
+            "banco": "caixa",
+            "origem_financiamento": "vai_fazer_com_a_one"
+          }
+        },
+        "propostas": [
+          {
+            "rodada_n": 1,
+            "lado": "comprador",
+            "criado_em": "2026-12-01T12:00:00+00:00",
+            "resposta": "contraproposta",
+            "valor_proposto_centavos": 100000000,
+            "valor_centavos": 100000000,
+            "composicao": {
+              "valor_proposto_centavos": 100000000,
+              "sinal": {
+                "valor_centavos": 5000000,
+                "vencimento": "ate_48h",
+                "data": null
+              },
+              "entradas": [
+                {
+                  "valor_centavos": 15000000,
+                  "marco": "na_assinatura",
+                  "data": null
+                }
+              ],
+              "fgts_centavos": 5000000,
+              "saldo": {
+                "valor_centavos": 75000000,
+                "via": "financiamento_bancario"
+              },
+              "banco": "caixa",
+              "origem_financiamento": "vai_fazer_com_a_one"
+            }
+          },
+          {
+            "rodada_n": 2,
+            "lado": "vendedor",
+            "criado_em": "2026-12-01T12:00:01+00:00",
+            "resposta": "contraproposta",
+            "valor_proposto_centavos": 100000000,
+            "valor_centavos": 100000000,
+            "composicao": {
+              "valor_proposto_centavos": 100000000,
+              "sinal": {
+                "valor_centavos": 5000000,
+                "vencimento": "ate_48h",
+                "data": null
+              },
+              "entradas": [
+                {
+                  "valor_centavos": 15000000,
+                  "marco": "na_assinatura",
+                  "data": null
+                }
+              ],
+              "fgts_centavos": 5000000,
+              "saldo": {
+                "valor_centavos": 75000000,
+                "via": "financiamento_bancario"
+              },
+              "banco": "caixa",
+              "origem_financiamento": "vai_fazer_com_a_one"
+            }
+          },
+          {
+            "rodada_n": 3,
+            "lado": "comprador",
+            "criado_em": "2026-12-01T12:00:02+00:00",
+            "resposta": "expirada",
+            "valor_proposto_centavos": 97000000,
+            "valor_centavos": 97000000,
+            "composicao": {
+              "valor_proposto_centavos": 97000000,
+              "sinal": {
+                "valor_centavos": 5000000,
+                "vencimento": "ate_48h",
+                "data": null
+              },
+              "entradas": [
+                {
+                  "valor_centavos": 15000000,
+                  "marco": "na_assinatura",
+                  "data": null
+                }
+              ],
+              "fgts_centavos": 5000000,
+              "saldo": {
+                "valor_centavos": 72000000,
+                "via": "financiamento_bancario"
+              },
+              "banco": "caixa",
+              "origem_financiamento": "vai_fazer_com_a_one"
+            }
+          },
+          {
+            "rodada_n": 4,
+            "lado": "comprador",
+            "criado_em": "2026-12-01T12:00:03+00:00",
+            "resposta": "aceita",
+            "valor_proposto_centavos": 97000000,
+            "valor_centavos": 97000000,
+            "composicao": {
+              "valor_proposto_centavos": 97000000,
+              "sinal": {
+                "valor_centavos": 5000000,
+                "vencimento": "ate_48h",
+                "data": null
+              },
+              "entradas": [
+                {
+                  "valor_centavos": 15000000,
+                  "marco": "na_assinatura",
+                  "data": null
+                }
+              ],
+              "fgts_centavos": 5000000,
+              "saldo": {
+                "valor_centavos": 72000000,
+                "via": "financiamento_bancario"
+              },
+              "banco": "caixa",
+              "origem_financiamento": "vai_fazer_com_a_one"
+            }
+          }
+        ],
+        "datas": [
+          {
+            "trilha": "sinal",
+            "rotulo": "Data paga",
+            "data": "2026-12-07",
+            "previsao": false
+          },
+          {
+            "trilha": "financiamento",
+            "rotulo": "Itbi data emissao",
+            "data": "2026-12-07",
+            "previsao": false
+          },
+          {
+            "trilha": "financiamento",
+            "rotulo": "Itbi prazo legal",
+            "data": "2026-12-22",
+            "previsao": true
+          },
+          {
+            "trilha": "registro",
+            "rotulo": "Data entrada cartorio",
+            "data": "2026-12-07",
+            "previsao": false
+          },
+          {
+            "trilha": "encerramento",
+            "rotulo": "Chaves data",
+            "data": "2026-12-07",
+            "previsao": false
+          },
+          {
+            "trilha": "encerramento",
+            "rotulo": "Nota fiscal data emissao",
+            "data": "2026-12-07",
+            "previsao": false
+          },
+          {
+            "trilha": "encerramento",
+            "rotulo": "Pagamento data paga",
+            "data": "2026-12-07",
+            "previsao": false
+          }
+        ],
+        "linha_do_tempo": [
+          {
+            "seq": 54,
+            "quando": "2026-12-01T12:00:04+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Processo encerrado."
+          },
+          {
+            "seq": 53,
+            "quando": "2026-12-01T12:00:05+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Encerramento: Nota fiscal emitida."
+          },
+          {
+            "seq": 52,
+            "quando": "2026-12-01T12:00:06+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Encerramento: Falta emitir a nota fiscal."
+          },
+          {
+            "seq": 51,
+            "quando": "2026-12-01T12:00:07+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Encerramento: Chaves entregues."
+          },
+          {
+            "seq": 50,
+            "quando": "2026-12-01T12:00:08+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Encerramento: Entrega das chaves agendada."
+          },
+          {
+            "seq": 49,
+            "quando": "2026-12-01T12:00:09+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Encerramento: Vendedor pago, falta combinar as chaves."
+          },
+          {
+            "seq": 48,
+            "quando": "2026-12-01T12:00:10+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Registro: Imóvel registrado."
+          },
+          {
+            "seq": 47,
+            "quando": "2026-12-01T12:00:11+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Registro: Taxas do registro pagas, esperando concluir."
+          },
+          {
+            "seq": 46,
+            "quando": "2026-12-01T12:00:12+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Registro: Registro protocolado no cartório."
+          },
+          {
+            "seq": 45,
+            "quando": "2026-12-01T12:00:13+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Financiamento: Assinado."
+          },
+          {
+            "seq": 44,
+            "quando": "2026-12-01T12:00:14+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Financiamento: Assinatura do contrato do banco agendada."
+          },
+          {
+            "seq": 43,
+            "quando": "2026-12-01T12:00:15+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Financiamento: ITBI pago."
+          },
+          {
+            "seq": 42,
+            "quando": "2026-12-01T12:00:16+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Financiamento: Esperando o pagamento do ITBI."
+          },
+          {
+            "seq": 41,
+            "quando": "2026-12-01T12:00:17+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Financiamento: Guia do ITBI emitida, falta mandar para pagamento."
+          },
+          {
+            "seq": 40,
+            "quando": "2026-12-01T12:00:18+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Financiamento: Contrato do banco aprovado, falta a guia do ITBI."
+          },
+          {
+            "seq": 39,
+            "quando": "2026-12-01T12:00:19+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Financiamento: O banco está analisando o contrato."
+          },
+          {
+            "seq": 38,
+            "quando": "2026-12-01T12:00:20+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Financiamento: Contrato enviado ao banco."
+          },
+          {
+            "seq": 37,
+            "quando": "2026-12-01T12:00:21+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Financiamento: Preparando o contrato do banco."
+          },
+          {
+            "seq": 36,
+            "quando": "2026-12-01T12:00:22+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Financiamento: O banco está fazendo a análise jurídica."
+          },
+          {
+            "seq": 35,
+            "quando": "2026-12-01T12:00:23+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Financiamento: Laudo da avaliação emitido, falta a análise jurídica."
+          },
+          {
+            "seq": 34,
+            "quando": "2026-12-01T12:00:24+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Financiamento: Vistoria do imóvel agendada."
+          },
+          {
+            "seq": 33,
+            "quando": "2026-12-01T12:00:25+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Financiamento: Crédito aprovado pelo banco."
+          },
+          {
+            "seq": 32,
+            "quando": "2026-12-01T12:00:26+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Financiamento: Banco analisando o crédito."
+          },
+          {
+            "seq": 31,
+            "quando": "2026-12-01T12:00:27+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Financiamento: Simulação feita, falta pedir a análise de crédito."
+          },
+          {
+            "seq": 30,
+            "quando": "2026-12-01T12:00:28+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Contrato: Assinado."
+          },
+          {
+            "seq": 29,
+            "quando": "2026-12-01T12:00:29+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Contrato: Aguardando assinatura do contrato."
+          },
+          {
+            "seq": 28,
+            "quando": "2026-12-01T12:00:30+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Contrato: Contrato com as partes para revisão."
+          },
+          {
+            "seq": 27,
+            "quando": "2026-12-01T12:00:31+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Contrato: Contrato aprovado."
+          },
+          {
+            "seq": 26,
+            "quando": "2026-12-01T12:00:32+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Contrato: Contrato aguardando aprovação."
+          },
+          {
+            "seq": 25,
+            "quando": "2026-12-01T12:00:33+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Documentos: Documentos aprovados pelo jurídico."
+          },
+          {
+            "seq": 24,
+            "quando": "2026-12-01T12:00:34+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Documentos: Certidões emitidas, falta o jurídico aprovar."
+          },
+          {
+            "seq": 23,
+            "quando": "2026-12-01T12:00:35+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Documentos: Documentos completos."
+          },
+          {
+            "seq": 22,
+            "quando": "2026-12-01T12:00:36+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Documentos: Documentos solicitados."
+          },
+          {
+            "seq": 21,
+            "quando": "2026-12-01T12:00:37+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Sinal: Sinal pago."
+          },
+          {
+            "seq": 19,
+            "quando": "2026-12-01T12:00:38+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Nova versão do contrato."
+          },
+          {
+            "seq": 15,
+            "quando": "2026-12-01T12:00:39+00:00",
+            "quem": {
+              "nome": "Josi",
+              "papel": "admin"
+            },
+            "texto_publico": "O contrato está em preparo."
+          },
+          {
+            "seq": 13,
+            "quando": "2026-12-01T12:00:40+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Proposta aceita. O processo está em andamento."
+          },
+          {
+            "seq": 12,
+            "quando": "2026-12-01T12:00:41+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Em avaliação."
+          },
+          {
+            "seq": 11,
+            "quando": "2026-12-01T12:00:03+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Recebida."
+          },
+          {
+            "seq": 10,
+            "quando": "2026-12-01T12:00:42+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Expirada."
+          },
+          {
+            "seq": 9,
+            "quando": "2026-12-01T12:00:02+00:00",
+            "quem": {
+              "nome": "Corretor A",
+              "papel": "corretor"
+            },
+            "texto_publico": "Contraproposta."
+          },
+          {
+            "seq": 8,
+            "quando": "2026-12-01T12:00:01+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Contraproposta."
+          },
+          {
+            "seq": 7,
+            "quando": "2026-12-01T12:00:43+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Em negociação."
+          },
+          {
+            "seq": 6,
+            "quando": "2026-12-01T12:00:44+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Em avaliação."
+          },
+          {
+            "seq": 5,
+            "quando": "2026-12-01T12:00:45+00:00",
+            "quem": {
+              "nome": "Corretor A",
+              "papel": "corretor"
+            },
+            "texto_publico": "Recebida."
+          },
+          {
+            "seq": 4,
+            "quando": "2026-12-01T12:00:46+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Proposta devolvida para ajuste."
+          },
+          {
+            "seq": 3,
+            "quando": "2026-12-01T12:00:47+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Em avaliação."
+          },
+          {
+            "seq": 1,
+            "quando": "2026-12-01T12:00:00+00:00",
+            "quem": {
+              "nome": "Corretor A",
+              "papel": "corretor"
+            },
+            "texto_publico": "Proposta registrada."
+          }
+        ],
+        "nao_vistos": 45,
+        "passos_possiveis": [],
+        "agora": {
+          "frase": "Venda concluída.",
+          "com_quem": null,
+          "prazo": null
+        }
+      }
+    }
+  }
+}

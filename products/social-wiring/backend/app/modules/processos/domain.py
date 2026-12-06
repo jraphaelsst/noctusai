@@ -27,6 +27,7 @@ from .errors import DomainError, conflict, forbidden, invalid
 PAPEL_PARTICIPANTE = "corretor"
 GRANT_AVALIAR = pack.GRANT_AVALIAR_PROPOSTA
 GRANT_APROVAR_MINUTA = pack.GRANT_APROVAR_MINUTA
+GRANT_DONO = "processos.dono"      # rev6: lifts an org admin to `dono` in this module (identidade.resolver_papel)
 
 # --------------------------------------------------------------------------- caller + context
 
@@ -201,7 +202,7 @@ def _apply(p: Processo, e: StoredEvent) -> None:
         p.proxima_acao_proposta = d.get("proxima_acao")
         return
     if t == "contrato_versao_gerada":
-        p.minuta_versoes.append({"n": int(d["versao_n"]), "em": e.occurred_at, "por": ator})
+        p.minuta_versoes.append({"n": int(d["versao_n"]), "em": e.occurred_at, "por": ator, "documento_id": d.get("documento_id")})
         return
     if t == "minuta_aprovada" and d.get("versao_n") is not None:
         p.minuta_vigente = {"n": int(d["versao_n"]), "em": e.occurred_at, "por": ator}
@@ -214,6 +215,8 @@ def _apply(p: Processo, e: StoredEvent) -> None:
             if ultima.resposta is None:
                 ultima.resposta, ultima.respondida_em = "contraproposta" if t != "proposta_renovada" else "expirada", e.occurred_at
         p.rodadas.append(Rodada(len(p.rodadas) + 1, d["lado"], d["composicao"], d.get("validade"), e.occurred_at, ator))
+        if d.get("forma"):
+            p.forma = d["forma"]
     elif t == "proposta_expirada" and p.rodadas:
         p.rodadas[-1].resposta, p.rodadas[-1].respondida_em = "expirada", e.occurred_at
     elif t == "proposta_aceita":
@@ -350,9 +353,10 @@ def _data_ok(v: Any) -> bool:
     return pack.validar_campo(pack.CampoDef("d", "data"), v)
 
 
-def validar_composicao(comp: Mapping[str, Any], *, forma: Optional[str] = None) -> dict[str, Any]:
+def validar_composicao(comp: Mapping[str, Any], *, forma: Optional[str] = None, exige_texto_do_banco: bool = True) -> dict[str, Any]:
     """Validate + normalise a payment composition (integer cents). Raises the contract's 422s:
     `composicao_nao_confere` (D23 sum check), `entrada_apos_financiamento` (D29), `campo_invalido`."""
+    comp = {**comp, "banco": catalog.banco_canonico(comp.get("banco"))}      # legacy `bb` is read as `banco_do_brasil`
     valor = comp["valor_proposto_centavos"]
     sinal = dict(comp["sinal"])
     entradas = [dict(e) for e in comp.get("entradas") or []]
@@ -389,7 +393,7 @@ def validar_composicao(comp: Mapping[str, Any], *, forma: Optional[str] = None) 
                 raise invalid("entrada_apos_financiamento", entrada_indice=i)
         if comp.get("banco") not in catalog.BANCOS:
             raise invalid("campo_invalido", "Informe o banco do financiamento.", chave="banco")
-        if comp.get("banco") == "outro" and not comp.get("banco_texto"):
+        if comp.get("banco") == "outro" and exige_texto_do_banco and not comp.get("banco_texto"):
             raise invalid("campo_invalido", "Informe qual é o banco.", chave="banco_texto")
         if comp.get("origem_financiamento") not in catalog.ORIGENS_FINANCIAMENTO:
             raise invalid("campo_invalido", "Informe a origem do financiamento.", chave="origem_financiamento")
@@ -565,7 +569,10 @@ def _h_edge_processo(evento: str, body: Mapping[str, Any], p: Processo, caller: 
 
 def _h_contraproposta(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
     para = _edge(pack.PROCESSO, p.estado, evento, caller, fatos(p))
-    comp = validar_composicao(body["composicao"], forma=p.forma)
+    forma = body.get("forma") or p.forma
+    if forma not in pack.MODALIDADES:
+        raise invalid("campo_invalido", "Valor inválido para forma.", chave="forma")
+    comp = validar_composicao(body["composicao"], forma=forma)
     d = Decisao()
     lado = "comprador" if evento.endswith("comprador_registrada") else (body.get("lado") or "vendedor")
     if lado not in ("comprador", "vendedor", "gilson") or (lado == "gilson" and "vendedor" not in evento):
@@ -575,7 +582,7 @@ def _h_contraproposta(evento: str, body: Mapping[str, Any], p: Processo, caller:
     if comp.get("banco") == "outro":
         _texto(ctx, d, "banco_texto", "banco_texto", body["composicao"].get("banco_texto"))
     d.eventos.append((evento, {
-        "de": p.estado, "para": para, "lado": lado, "composicao": _sem_texto_livre(comp), "validade": body.get("validade"),
+        "de": p.estado, "para": para, "lado": lado, "composicao": _sem_texto_livre(comp), "validade": body.get("validade"), "forma": forma,
         "proxima_acao": _meta_proxima(_donos_ou_erro(ctx), "avaliar_contraproposta", _mais_dias(ctx.hoje, 1))}))
     d.avisos.append(AvisoPedido("proposta_registrada", tuple(ctx.donos), p.imovel_codigo))
     return d
@@ -599,14 +606,18 @@ def _h_renovada(evento: str, body: Mapping[str, Any], p: Processo, caller: Calle
 
 def _h_aceita(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
     para = _edge(pack.PROCESSO, p.estado, evento, caller, fatos(p))
-    modalidade = body["modalidade"]
+    # Accepting needs no typing: the terms are those of the LAST round and the form of payment is the proposal's (rev6: one button).
+    modalidade = body.get("modalidade") or p.forma
     if modalidade not in pack.MODALIDADES:
         raise invalid("campo_invalido", "Valor inválido para modalidade.", chave="modalidade")
-    comp = validar_composicao(body["composicao"], forma=modalidade)
+    padrao = body.get("composicao") is None
+    if padrao and not p.rodadas:
+        raise invalid("campo_invalido", "Informe a composição.", chave="composicao")
+    comp = validar_composicao(body["composicao"] if not padrao else p.rodadas[-1].composicao, forma=modalidade, exige_texto_do_banco=not padrao)
     if ctx.outro_aceito_no_imovel:
         raise conflict("imovel_ja_com_proposta_aceita")
     d = Decisao(preterir_concorrentes=True)
-    if comp.get("banco") == "outro":
+    if comp.get("banco") == "outro" and not padrao:
         _texto(ctx, d, "banco_texto", "banco_texto", body["composicao"].get("banco_texto"))
     abertas = {t.chave: t.estado_inicial for t in pack.trilhas_para(modalidade)}
     d.eventos.append((evento, {"de": p.estado, "para": para, "modalidade": modalidade, "composicao": _sem_texto_livre(comp),
@@ -746,6 +757,8 @@ def _validar_campos(chave: str, campos: Mapping[str, Any], ctx: Ctx, d: Decisao,
         if valor is None:
             out[nome] = None
             continue
+        if nome == "banco":
+            valor = catalog.banco_canonico(valor)
         if c.tipo == "referencia" and isinstance(valor, str) and not pack.validar_campo(c, valor):
             out[nome] = _texto(ctx, d, f"{prefixo}:{nome}", nome, valor)   # free text -> mutable table, the field holds the id
             if out[nome] is None:
@@ -838,6 +851,8 @@ def _decidir_edge_da_trilha(evento: str, chave: str, body: Mapping[str, Any], p:
         municipio = next((t.texto for t in d.textos if t.id == municipio_id), None)
         if municipio is None or municipio not in ctx.regras_itbi:
             if body.get("prazo_legal_override") and body.get("motivo"):
+                if not _data_ok(body["prazo_legal_override"]):
+                    raise invalid("campo_invalido", "Valor inválido para o prazo legal.", chave="prazo_legal_override")
                 campos["itbi_prazo_legal"] = body["prazo_legal_override"]
             else:
                 raise invalid("campo_invalido", "Município sem regra de prazo do ITBI cadastrada.", chave="itbi_municipio", codigo="municipio_sem_regra_itbi")
@@ -848,6 +863,8 @@ def _decidir_edge_da_trilha(evento: str, chave: str, body: Mapping[str, Any], p:
         data["campos"] = campos
     if body.get("nota"):
         data["nota_texto_id"] = _texto(ctx, d, "nota", "nota", body["nota"])
+    if str(body.get("motivo") or "").strip():                      # the reason of a return / of an own deadline: text in the table, id in the event
+        data["motivo_texto_id"] = _texto(ctx, d, "motivo", "motivo", body["motivo"])
     if body.get("versao_n") is not None:
         data["versao_n"] = int(body["versao_n"])
     if body.get("documento_ids"):

@@ -1,0 +1,307 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "processo_id": "00000000-0000-4000-8000-000000000001",
+        "versao": 3,
+        "versao_minuta": null,
+        "fase": "proposta",
+        "estado": "em_avaliacao",
+        "modalidade": null,
+        "cancelamento": null,
+        "imovel": {
+          "codigo": "AP001",
+          "titulo": "Apartamento 1",
+          "valor_tabela_centavos": 100000000
+        },
+        "comprador": {
+          "nome": "Helena Vasconcelos Teste"
+        },
+        "vendedor": null,
+        "corretor": {
+          "user_id": "00000000-0000-4000-8000-000000000002",
+          "nome": "Corretor A"
+        },
+        "valor_proposto_centavos": 100000000,
+        "etapa_principal": {
+          "trilha": "proposta",
+          "rotulo": "Proposta",
+          "subetapa": {
+            "codigo": "em_avaliacao",
+            "rotulo": "Em avaliação"
+          }
+        },
+        "regua": [],
+        "trilhas": {},
+        "proposta": {
+          "rodada_atual": 1,
+          "ultima": {
+            "rodada_n": 1,
+            "lado": "comprador",
+            "composicao": {
+              "valor_proposto_centavos": 100000000,
+              "sinal": {
+                "valor_centavos": 5000000,
+                "vencimento": "ate_48h",
+                "data": null
+              },
+              "entradas": [
+                {
+                  "valor_centavos": 15000000,
+                  "marco": "na_assinatura",
+                  "data": null
+                }
+              ],
+              "fgts_centavos": 5000000,
+              "saldo": {
+                "valor_centavos": 75000000,
+                "via": "financiamento_bancario"
+              },
+              "banco": "caixa",
+              "origem_financiamento": "vai_fazer_com_a_one"
+            },
+            "validade": "2026-12-17",
+            "criado_em": "2026-12-01T12:00:00+00:00",
+            "criado_por": {
+              "nome": "Corretor A"
+            },
+            "resposta": null,
+            "respondida_em": null
+          },
+          "rodadas": [
+            {
+              "rodada_n": 1,
+              "lado": "comprador",
+              "composicao": {
+                "valor_proposto_centavos": 100000000,
+                "sinal": {
+                  "valor_centavos": 5000000,
+                  "vencimento": "ate_48h",
+                  "data": null
+                },
+                "entradas": [
+                  {
+                    "valor_centavos": 15000000,
+                    "marco": "na_assinatura",
+                    "data": null
+                  }
+                ],
+                "fgts_centavos": 5000000,
+                "saldo": {
+                  "valor_centavos": 75000000,
+                  "via": "financiamento_bancario"
+                },
+                "banco": "caixa",
+                "origem_financiamento": "vai_fazer_com_a_one"
+              },
+              "validade": "2026-12-17",
+              "criado_em": "2026-12-01T12:00:00+00:00",
+              "criado_por": {
+                "nome": "Corretor A"
+              },
+              "resposta": null,
+              "respondida_em": null
+            }
+          ],
+          "forma": "financiado",
+          "validade": "2026-12-17",
+          "proxima_acao": null
+        },
+        "concorrentes": [],
+        "participantes_total": 1,
+        "nao_vistos": 2,
+        "pode": {
+          "aprovar_minuta": true,
+          "exportar_pasta": false,
+          "conceder_acesso": true,
+          "encerrar": false,
+          "reabrir": false,
+          "ver_financeiro": true
+        },
+        "passos_possiveis": [
+          {
+            "comando": "proposta_aceita",
+            "trilha": null,
+            "rotulo": "Aceitar a proposta",
+            "tipo": "principal",
+            "pede": [],
+            "bloqueado": null,
+            "aal2": false
+          },
+          {
+            "comando": "contraproposta_do_vendedor_registrada",
+            "trilha": null,
+            "rotulo": "Fazer contraproposta do vendedor",
+            "tipo": "secundario",
+            "pede": [
+              {
+                "chave": "composicao",
+                "rotulo": "Nova proposta de pagamento",
+                "tipo": "composicao",
+                "onde": "raiz",
+                "obrigatorio": true
+              },
+              {
+                "chave": "forma",
+                "rotulo": "Forma de pagamento",
+                "tipo": "enum",
+                "onde": "raiz",
+                "obrigatorio": false,
+                "opcoes": [
+                  {
+                    "valor": "a_vista",
+                    "rotulo": "À vista"
+                  },
+                  {
+                    "valor": "financiado",
+                    "rotulo": "Financiado"
+                  },
+                  {
+                    "valor": "fgts",
+                    "rotulo": "Com FGTS"
+                  },
+                  {
+                    "valor": "permuta",
+                    "rotulo": "Permuta"
+                  },
+                  {
+                    "valor": "parcelado",
+                    "rotulo": "Parcelado"
+                  }
+                ]
+              }
+            ],
+            "bloqueado": null,
+            "aal2": false
+          },
+          {
+            "comando": "contraproposta_do_comprador_registrada",
+            "trilha": null,
+            "rotulo": "Registrar contraproposta do comprador",
+            "tipo": "secundario",
+            "pede": [
+              {
+                "chave": "composicao",
+                "rotulo": "Nova proposta de pagamento",
+                "tipo": "composicao",
+                "onde": "raiz",
+                "obrigatorio": true
+              },
+              {
+                "chave": "forma",
+                "rotulo": "Forma de pagamento",
+                "tipo": "enum",
+                "onde": "raiz",
+                "obrigatorio": false,
+                "opcoes": [
+                  {
+                    "valor": "a_vista",
+                    "rotulo": "À vista"
+                  },
+                  {
+                    "valor": "financiado",
+                    "rotulo": "Financiado"
+                  },
+                  {
+                    "valor": "fgts",
+                    "rotulo": "Com FGTS"
+                  },
+                  {
+                    "valor": "permuta",
+                    "rotulo": "Permuta"
+                  },
+                  {
+                    "valor": "parcelado",
+                    "rotulo": "Parcelado"
+                  }
+                ]
+              }
+            ],
+            "bloqueado": null,
+            "aal2": false
+          },
+          {
+            "comando": "proposta_avaliada",
+            "trilha": null,
+            "rotulo": "Seguir para a negociação",
+            "tipo": "secundario",
+            "pede": [],
+            "bloqueado": null,
+            "aal2": false
+          },
+          {
+            "comando": "proposta_devolvida_ao_corretor",
+            "trilha": null,
+            "rotulo": "Devolver ao corretor",
+            "tipo": "secundario",
+            "pede": [
+              {
+                "chave": "motivo",
+                "rotulo": "Motivo",
+                "tipo": "texto",
+                "onde": "motivo",
+                "obrigatorio": true
+              }
+            ],
+            "bloqueado": null,
+            "aal2": false
+          },
+          {
+            "comando": "proposta_expirada",
+            "trilha": null,
+            "rotulo": "Marcar como expirada",
+            "tipo": "secundario",
+            "pede": [],
+            "bloqueado": null,
+            "aal2": false
+          },
+          {
+            "comando": "proposta_recusada",
+            "trilha": null,
+            "rotulo": "Recusar a proposta",
+            "tipo": "perigo",
+            "pede": [
+              {
+                "chave": "motivo",
+                "rotulo": "Motivo",
+                "tipo": "texto",
+                "onde": "motivo",
+                "obrigatorio": true
+              }
+            ],
+            "bloqueado": null,
+            "aal2": false
+          },
+          {
+            "comando": "proposta_desistida",
+            "trilha": null,
+            "rotulo": "Comprador desistiu",
+            "tipo": "perigo",
+            "pede": [
+              {
+                "chave": "motivo",
+                "rotulo": "Motivo",
+                "tipo": "texto",
+                "onde": "motivo",
+                "obrigatorio": true
+              }
+            ],
+            "bloqueado": null,
+            "aal2": false
+          }
+        ],
+        "agora": {
+          "frase": "Proposta em avaliação.",
+          "com_quem": null,
+          "prazo": null
+        }
+      }
+    }
+  }
+}

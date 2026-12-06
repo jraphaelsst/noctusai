@@ -26,6 +26,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const OPEN = { status: "aberta", closed_at: null, closed_by: null } as const;
+
 const DEC: DecisionItem = {
   id: "d1",
   session_id: "m1",
@@ -181,7 +183,7 @@ describe("AdsSemana", () => {
     route();
     mockPost.mockImplementation(async () => {
       // The server now holds the meeting: the settle refetch must agree with the cache write.
-      server.brief = { ...server.brief, meeting: { id: "m1", week_start: "2026-11-27", captured_at: "2026-12-03T14:00:00Z", snapshot: true } };
+      server.brief = { ...server.brief, meeting: { id: "m1", week_start: "2026-11-27", captured_at: "2026-12-03T14:00:00Z", snapshot: true, ...OPEN } };
       return {
         meeting: { id: "m1", week_start: "2026-11-27", week_end: "2026-12-03", held_at: "2026-12-03T14:00:00Z", config_version: 0, config_fingerprint: "f" },
         housekeeping: { graded: [], flagged_overdue: [] },
@@ -199,8 +201,63 @@ describe("AdsSemana", () => {
 
   function opened() {
     route();
-    server.brief = { ...server.brief, meeting: { id: "m1", week_start: "2026-11-27", captured_at: "2026-12-03T14:00:00Z", snapshot: true } };
+    server.brief = { ...server.brief, meeting: { id: "m1", week_start: "2026-11-27", captured_at: "2026-12-03T14:00:00Z", snapshot: true, ...OPEN } };
   }
+
+  const CLOSED = { status: "encerrada", closed_at: "2026-12-03T18:30:00Z", closed_by: "u1" } as const;
+
+  it("closes the meeting after a confirm dialog and the page locks decisions and verdicts at once", async () => {
+    opened();
+    mockPost.mockImplementation(async () => {
+      server.brief = { ...server.brief, meeting: { ...server.brief.meeting!, ...CLOSED } };
+      return { id: "m1", ...CLOSED };
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("R$ 1.580,00");
+    expect(screen.getByRole("button", { name: "Registrar decisão" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Encerrar reunião" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(mockPost).not.toHaveBeenCalled(); // nothing is written before the confirm
+    await user.click(within(dialog).getByRole("button", { name: "Encerrar reunião" }));
+    expect(mockPost).toHaveBeenCalledWith("/api/meta/ads/meetings/m1/close");
+    expect(await screen.findByText(/Reunião encerrada em/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reabrir reunião" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Registrar decisão" })).toBeNull();
+    expect(screen.getByText(/Reunião encerrada: não dá para registrar novas decisões/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Avaliar a qualidade dos leads/ })).toBeNull();
+    // Grading earlier decisions stays possible.
+    expect(screen.getByRole("button", { name: "Feita" })).toBeTruthy();
+  });
+
+  it("reopens a closed meeting and the controls come back", async () => {
+    route();
+    server.brief = { ...server.brief, meeting: { id: "m1", week_start: "2026-11-27", captured_at: "2026-12-03T14:00:00Z", snapshot: true, ...CLOSED } };
+    mockPost.mockImplementation(async () => {
+      server.brief = { ...server.brief, meeting: { ...server.brief.meeting!, ...OPEN } };
+      return { id: "m1", ...OPEN };
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText(/Reunião encerrada em/);
+    expect(screen.queryByRole("button", { name: "Encerrar reunião" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Reabrir reunião" }));
+    expect(mockPost).toHaveBeenCalledWith("/api/meta/ads/meetings/m1/reopen");
+    expect(await screen.findByText("Reunião aberta")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Registrar decisão" })).toBeTruthy();
+  });
+
+  it("says so when the server refuses to close (already closed elsewhere)", async () => {
+    opened();
+    const { toast } = await import("sonner");
+    mockPost.mockRejectedValue(new ApiError(409, "já", { code: "reuniao_ja_encerrada" }));
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("R$ 1.580,00");
+    await user.click(screen.getByRole("button", { name: "Encerrar reunião" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Encerrar reunião" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("A reunião já estava encerrada. Atualizei a tela."));
+  });
 
   it("registers a decision without ever sending a metric value, and it shows in the table", async () => {
     opened();
@@ -240,7 +297,7 @@ describe("AdsSemana", () => {
 
   it("asks for the group when the property sits in several", async () => {
     const multi = brief({
-      meeting: { id: "m1", week_start: "2026-11-27", captured_at: null, snapshot: true },
+      meeting: { id: "m1", week_start: "2026-11-27", captured_at: null, snapshot: true, ...OPEN },
       properties: [
         prop() as never,
         prop({ group: { campaign_id: "c1", campaign_name: "Camp", adset_id: "a9", adset_name: "Grupo Z", properties_in_group: 2 } }) as never,

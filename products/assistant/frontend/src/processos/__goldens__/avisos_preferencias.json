@@ -1,0 +1,88 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/avisos/preferencias",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "tipos": [
+          {
+            "chave": "responsavel_mudou",
+            "rotulo": "Você virou responsável por uma etapa",
+            "canais": [
+              "whatsapp"
+            ],
+            "silenciado": false,
+            "aplica_ao_papel": true
+          },
+          {
+            "chave": "prazo_vence",
+            "rotulo": "Prazo vencendo ou vencido",
+            "canais": [
+              "whatsapp"
+            ],
+            "silenciado": false,
+            "aplica_ao_papel": true
+          },
+          {
+            "chave": "minuta_enviada",
+            "rotulo": "Contrato enviado para aprovação",
+            "canais": [
+              "whatsapp"
+            ],
+            "silenciado": false,
+            "aplica_ao_papel": true
+          },
+          {
+            "chave": "minuta_aprovada",
+            "rotulo": "Contrato aprovado",
+            "canais": [
+              "whatsapp"
+            ],
+            "silenciado": false,
+            "aplica_ao_papel": true
+          },
+          {
+            "chave": "proposta_registrada",
+            "rotulo": "Nova proposta registrada",
+            "canais": [
+              "whatsapp"
+            ],
+            "silenciado": false,
+            "aplica_ao_papel": true
+          },
+          {
+            "chave": "itbi_vencido",
+            "rotulo": "ITBI vencido",
+            "canais": [
+              "whatsapp"
+            ],
+            "silenciado": false,
+            "aplica_ao_papel": true
+          },
+          {
+            "chave": "etapa_mudou",
+            "rotulo": "A etapa do seu processo mudou",
+            "canais": [
+              "whatsapp"
+            ],
+            "silenciado": false,
+            "aplica_ao_papel": false
+          },
+          {
+            "chave": "resumo_diario",
+            "rotulo": "Resumo diário",
+            "canais": [
+              "whatsapp"
+            ],
+            "silenciado": false,
+            "aplica_ao_papel": true
+          }
+        ]
+      }
+    }
+  }
+}

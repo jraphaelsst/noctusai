@@ -147,9 +147,14 @@ PROCESSO = StateMachine("processo_venda", states=_PROCESSO_ESTADOS, edges=(
     _e("proposta_recusada", "expirada", "recusada"),
     # Competing proposals on one imovel are separate processes; accepting one retires the others (`concorrentes_a_preterir`).
     *[_e("proposta_preterida", src, "preterida") for src in (*_NEGOCIANDO, "expirada")],
+    # rev6: the owner decides straight from `recebida` / `em_avaliacao` (no forced detour through `em_negociacao`): accept, refuse
+    # or counter. Who may do it is unchanged (the product gates it by role); these edges only make the moves LEGAL.
+    *[_e(ev, src, tgt) for src in ("recebida", "em_avaliacao")
+      for ev, tgt in (("proposta_aceita", "em_andamento"), ("proposta_recusada", "recusada"),
+                      ("contraproposta_do_vendedor_registrada", "contraproposta"),
+                      ("contraproposta_do_comprador_registrada", "contraproposta"))],
     _e("proposta_aceita", "em_negociacao", "em_andamento"),
     _e("proposta_aceita", "contraproposta", "em_andamento"),
-    _e("proposta_recusada", "em_avaliacao", "recusada"),
     _e("proposta_recusada", "em_negociacao", "recusada"),
     _e("proposta_recusada", "contraproposta", "recusada"),
     # ADDITION (contract rev5 5.7): the buyer/broker gives up; own end state so reports tell it from a refusal.
@@ -275,7 +280,10 @@ def _c(nome: str, tipo: str, *opcoes: str) -> CampoDef:
     return CampoDef(nome, tipo, tuple(opcoes))
 
 
-_BANCOS = ("itau", "bradesco", "santander", "caixa", "bb", "c6", "inter", "outro")
+#: One spelling with the product catalog (rev6): `banco_do_brasil`. Legacy `bb` is read as an alias (`BANCO_ALIAS`), never written.
+BANCOS: tuple[str, ...] = ("itau", "bradesco", "santander", "caixa", "banco_do_brasil", "c6", "inter", "outro")
+BANCO_ALIAS: Mapping[str, str] = {"bb": "banco_do_brasil"}
+_BANCOS = BANCOS
 
 TRILHAS: tuple[TrilhaDef, ...] = (
     TrilhaDef("documentos", "Documentos e certidoes", 2, _T1, (
@@ -435,6 +443,6 @@ def estado_importado_valido(chave: str, subetapa: str) -> bool:
 __all__ = [
     "ABERTURA_DAS_TRILHAS", "CAMPO_TIPOS", "CORRECAO_EVENT", "CampoDef", "EVENTOS_DE_DADOS", "EVENTOS_TRANSVERSAIS",
     "GRANT_APROVAR_MINUTA", "GRANT_AVALIAR_PROPOSTA", "MINUTA_STREAM_TYPE", "MODALIDADES", "MODALIDADES_ESCRITURA",
-    "MODALIDADES_FINANCIAMENTO", "ITBI_EVENTOS", "REGRAS_ITBI", "PROCESSO", "PROPOSTA_CAMPOS", "PROCESSO_VENDA_STREAM_TYPE", "TRILHAS", "TrilhaDef", "concorrentes_a_preterir", "correcao_valida",
+    "MODALIDADES_FINANCIAMENTO", "ITBI_EVENTOS", "BANCOS", "BANCO_ALIAS", "REGRAS_ITBI", "PROCESSO", "PROPOSTA_CAMPOS", "PROCESSO_VENDA_STREAM_TYPE", "TRILHAS", "TrilhaDef", "concorrentes_a_preterir", "correcao_valida",
     "estado_importado_valido", "etapa_principal", "validar_entradas", "todos_os_eventos", "MARCOS_DA_ENTRADA", "SINAL_VENCIMENTOS", "prazo_legal_itbi", "trilha", "trilhas_para", "validar_campo",
 ]

@@ -60,5 +60,6 @@ def test_dry_run_sender_records_simulado(mundo):
 
     mundo.avisos.sender = DryRunStaffLineSender()
     mundo.registrar(CORRETOR_A)
-    assert drenar(mundo) == {"simulado": 1} and mundo.repo.envios[0]["status"] == "simulado"
+    # born FINAL: a dry-run notice is never `pendente`, so a later switch to the real sender cannot send it; the drain finds nothing
+    assert mundo.repo.envios[0]["status"] == "simulado" and drenar(mundo) == {}
     assert isinstance(mundo.sender, FakeStaffLineSender) and AvisoService

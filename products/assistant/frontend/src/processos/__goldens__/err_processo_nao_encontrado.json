@@ -1,0 +1,14 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001",
+    "body": null
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "detail": "Processo não encontrado.",
+      "code": "processo_nao_encontrado"
+    }
+  }
+}

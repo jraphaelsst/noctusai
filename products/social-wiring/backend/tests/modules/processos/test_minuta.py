@@ -30,7 +30,7 @@ def test_versions_are_numbered_timestamped_kept_and_merge_changed_clauses(mundo)
     for e in mundo.servico.carregar(ORG, pid).eventos:
         assert "Preco" not in str(e.data) and "Objeto" not in str(e.data)
     atual = mundo.get(f"/{pid}/minuta").json()["data"]
-    assert atual["total_versoes"] == 2 and atual["vigente"] is None and atual["ultima"]["versao_n"] == 2
+    assert atual["vigente"] is None and [v["versao_n"] for v in atual["versoes"]] == [2, 1]      # rev6: {estado, vigente, versoes} newest first
 
 
 def test_redigir_is_idempotent_versioned_and_strict(mundo):
@@ -66,7 +66,7 @@ def test_approval_points_at_the_latest_version_with_grant_and_aal2(mundo):
     lista = {v["versao_n"]: v["estado"] for v in mundo.get(f"/{pid}/minuta/versoes").json()["data"]}
     assert lista == {2: "vigente", 1: "substituida"}
     atual = mundo.get(f"/{pid}/minuta").json()["data"]
-    assert atual["vigente"]["versao_n"] == 2 and atual["vigente"]["aprovada_por"]["nome"] == "Marina"
+    assert atual["vigente"]["versao_n"] == 2 and atual["vigente"]["aprovada_por"]["nome"] == "Marina" and atual["estado"] == "aprovado"
 
 
 def test_minuta_is_staff_only_and_unknown_processo_is_404(mundo):

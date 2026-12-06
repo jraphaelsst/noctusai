@@ -22,11 +22,11 @@ from pydantic import ValidationError
 from noctusai_lib.domain.event_store import ANY_VERSION, NewEvent
 from noctusai_lib.domain.real_estate import processo_venda as pack
 
-from . import catalog, domain, views
+from . import catalog, domain, passos, views
 from .avisos import AvisoService
 from .domain import AvisoPedido, Caller, Ctx, Decisao, Processo
 from .errors import DomainError, conflict, forbidden, invalid, lista_422
-from .identidade import Identidade
+from .identidade import Identidade, resolver_papel
 from .repo import ProcessoRepo
 from . import schemas
 
@@ -92,18 +92,36 @@ class ProcessoServico:
         return p
 
     def _nomes(self, org_id: str, ids: set[str]) -> dict[str, dict[str, Any]]:
-        return self.identidade.pessoas(org_id, sorted(i for i in ids if i))
+        """Names + the papel IN THIS MODULE (an org admin holding `processos.dono` is reported as `dono`)."""
+        pessoas = self.identidade.pessoas(org_id, sorted(i for i in ids if i))
+        if pessoas:
+            grants = self.repo.listar_permissoes(org_id)
+            pessoas = {u: {**v, "papel": resolver_papel(v.get("papel"), grants.get(u, frozenset()))} for u, v in pessoas.items()}
+        return pessoas
+
+    def _equipe(self, org_id: str) -> list[dict[str, Any]]:
+        """Every active member with the papel resolved for this module. One extra read of the org's few capability rows per call
+        (what we give up: it is not cached, so a grant is effective on the very next request)."""
+        grants = self.repo.listar_permissoes(org_id)
+        return [{**m, "papel": resolver_papel(m["papel"], grants.get(m["user_id"], frozenset()))} for m in self.identidade.equipe(org_id)]
+
+    @staticmethod
+    def donos_de(equipe: list[dict[str, Any]], grants: dict[str, frozenset[str]]) -> tuple[str, ...]:
+        """Who decides in the business: the holders of `processos.dono` first; the org owners only when nobody holds it."""
+        donos = [m["user_id"] for m in equipe if m["papel"] == "dono"]
+        titulares = [u for u in donos if domain.GRANT_DONO in grants.get(u, frozenset())]
+        return tuple(titulares or donos)
 
     def _ctx(self, caller: Caller, chave: str, *, codigo_imovel: Optional[str] = None, p: Optional[Processo] = None) -> Ctx:
         agora = self.clock()
-        equipe = self.identidade.equipe(caller.org_id)
+        equipe = self._equipe(caller.org_id)
         imovel = self.repo.ler_imovel(caller.org_id, codigo_imovel) if codigo_imovel else None
         ocupado = False
         if p is not None and p.imovel_codigo:
             ocupado = any(r["processo_id"] != p.id and self.carregar(caller.org_id, r["processo_id"]).estado in ("em_andamento", "encerrado")
                           for r in self.repo.listar_indice(caller.org_id, imovel_codigo=p.imovel_codigo))
         return Ctx(hoje=agora.astimezone(TZ).date(), agora=agora, comando_id=chave,
-                   donos=tuple(m["user_id"] for m in equipe if m["papel"] == "dono"), imovel=imovel, regras_itbi=self.regras_itbi,
+                   donos=self.donos_de(equipe, self.repo.listar_permissoes(caller.org_id)), imovel=imovel, regras_itbi=self.regras_itbi,
                    corretores_da_org=frozenset(m["user_id"] for m in equipe if m["papel"] == "corretor"), outro_aceito_no_imovel=ocupado)
 
     # ------------------------------------------------------------------ idempotency
@@ -262,17 +280,23 @@ class ProcessoServico:
             if q.fase == "proposta":
                 concorrentes.append({"processo_id": q.id, "lado_atual": q.rodadas[-1].lado if q.rodadas else None,
                                      "valor_proposto_centavos": q.valor_proposto_centavos})
-        return views.ficha(p, caller=caller, hoje=self.hoje(), nomes=nomes, textos=textos,
-                           imovel=self.repo.ler_imovel(caller.org_id, p.imovel_codigo) if p.imovel_codigo else None,
-                           concorrentes=concorrentes, nao_vistos=self._nao_vistos(caller, p.id))
+        out = views.ficha(p, caller=caller, hoje=self.hoje(), nomes=nomes, textos=textos,
+                          imovel=self.repo.ler_imovel(caller.org_id, p.imovel_codigo) if p.imovel_codigo else None,
+                          concorrentes=concorrentes, nao_vistos=self._nao_vistos(caller, p.id))
+        out["passos_possiveis"] = passos.passos_possiveis(p, caller, regras_itbi=self.regras_itbi)
+        out["agora"] = passos.agora(p, hoje=self.hoje(), nomes=nomes, mostrar_quem=True)
+        return out
 
     def status(self, caller: Caller, p: Processo) -> dict[str, Any]:
         nomes = self._nomes(caller.org_id, self._contexto_de_nomes(p))
         textos = self.repo.ler_textos(caller.org_id, sorted(views.ids_de_texto(p)))
         publicos = {c["comentario_id"]: c["texto"] for c in self.repo.listar_comentarios(caller.org_id, p.id) if c["visibilidade"] == "status"}
-        return views.status(p, caller=caller, hoje=self.hoje(), nomes=nomes, textos=textos, comentarios=publicos,
-                            imovel=self.repo.ler_imovel(caller.org_id, p.imovel_codigo) if p.imovel_codigo else None,
-                            nao_vistos=self._nao_vistos(caller, p.id))
+        out = views.status(p, caller=caller, hoje=self.hoje(), nomes=nomes, textos=textos, comentarios=publicos,
+                           imovel=self.repo.ler_imovel(caller.org_id, p.imovel_codigo) if p.imovel_codigo else None,
+                           nao_vistos=self._nao_vistos(caller, p.id))
+        out["passos_possiveis"] = passos.passos_possiveis(p, caller, regras_itbi=self.regras_itbi)      # limited to what THIS caller may do
+        out["agora"] = passos.agora(p, hoje=self.hoje(), nomes=nomes, mostrar_quem=caller.is_staff)
+        return out
 
     def ler_ficha(self, caller: Caller, pid: str) -> dict[str, Any]:
         if not caller.is_staff:
@@ -304,7 +328,7 @@ class ProcessoServico:
 
     def ler_participantes(self, caller: Caller, pid: str) -> list[dict[str, Any]]:
         p = self._staff(caller, pid)
-        return views.participantes(p, self._nomes(caller.org_id, self._contexto_de_nomes(p)), self.identidade.equipe(caller.org_id))
+        return views.participantes(p, self._nomes(caller.org_id, self._contexto_de_nomes(p)), self._equipe(caller.org_id))
 
     def _staff(self, caller: Caller, pid: str) -> Processo:
         if not caller.is_staff:
@@ -313,10 +337,15 @@ class ProcessoServico:
             raise forbidden("sem_acesso")
         return self.exige_acesso(caller, pid)
 
+    def eu(self, caller: Caller) -> dict[str, Any]:
+        """`GET /eu`: who the SERVER says this user is in this module -- the screen takes its role ONLY from here."""
+        pessoa = self.identidade.pessoas(caller.org_id, [caller.user_id]).get(caller.user_id) or {}
+        return {"user_id": caller.user_id, "nome": pessoa.get("nome"), "papel": caller.papel, "capacidades": sorted(caller.grants)}
+
     def equipe(self, caller: Caller) -> list[dict[str, Any]]:
         if not caller.is_staff:
             raise forbidden("papel_insuficiente", exige="staff")
-        return [{**m, "corretor": m["papel"] == "corretor"} for m in self.identidade.equipe(caller.org_id)]
+        return [{**m, "corretor": m["papel"] == "corretor"} for m in self._equipe(caller.org_id)]
 
     def imoveis(self, caller: Caller, q: str, limite: int) -> list[dict[str, Any]]:
         if not q or not q.strip():
@@ -345,7 +374,10 @@ class ProcessoServico:
             ids = [r["processo_id"] for r in self.repo.listar_indice(caller.org_id, limite=MAX_FOLD)]
         else:
             ids = self.repo.ids_do_participante(caller.org_id, caller.user_id)[:MAX_FOLD]
-        procs = [p for p in (self.carregar(caller.org_id, i) for i in ids) if p.existe and (caller.is_staff or p.eh_participante(caller.user_id))]
+        todos_ = [p for p in (self.carregar(caller.org_id, i) for i in ids) if p.existe and (caller.is_staff or p.eh_participante(caller.user_id))]
+        encerrados = [p for p in todos_ if p.terminal]
+        # rev6 § 1.12: terminal cases are hidden by default; `etapa=encerrado` lists them (and only them)
+        procs = encerrados if etapa == "encerrado" else [p for p in todos_ if not p.terminal]
         naovistos: dict[str, int] = {}
         for i in range(0, len(procs), 200):
             lote = [p.id for p in procs[i:i + 200]]
@@ -366,7 +398,7 @@ class ProcessoServico:
             ccv = p.trilhas.get("contrato")
             return bool((ccv and ccv.estado == "aguardando_aprovacao") or (p.estado in ("recebida", "em_avaliacao", "contraproposta")))
 
-        contadores: dict[str, int] = {"nao_vistos": sum(1 for p in procs if naovistos.get(p.id)), "todos": len(procs)}
+        contadores: dict[str, int] = {"nao_vistos": sum(1 for p in procs if naovistos.get(p.id)), "todos": len(procs), "encerrados": len(encerrados)}
         if caller.is_staff:
             contadores.update(comigo=sum(map(comigo, procs)), atrasados=sum(map(atrasado, procs)))
             if caller.pode_aprovar_minuta:
@@ -380,7 +412,7 @@ class ProcessoServico:
             escolhidos = [p for p in procs if decisao(p)]
         elif filtro == "nao_vistos":
             escolhidos = [p for p in procs if naovistos.get(p.id)]
-        if etapa:
+        if etapa and etapa != "encerrado":
             escolhidos = [p for p in escolhidos if domain.etapa_principal(p)["trilha"] == etapa]
         if corretor:
             escolhidos = [p for p in escolhidos if p.corretor_user_id == corretor]
@@ -405,9 +437,11 @@ class ProcessoServico:
         if caller.is_staff:
             nomes = self._nomes(caller.org_id, set().union(*(self._contexto_de_nomes(p) for p in pagina)) if pagina else set())
             textos = self.repo.ler_textos(caller.org_id, sorted(set().union(*(views.ids_de_texto(p) for p in pagina)) if pagina else set()))
-            itens = [views.item_staff(p, hoje=hoje, nomes=nomes, textos=textos, imovel=imoveis.get(p.imovel_codigo), nao_vistos=naovistos.get(p.id, 0)) for p in pagina]
+            itens = [{**views.item_staff(p, hoje=hoje, nomes=nomes, textos=textos, imovel=imoveis.get(p.imovel_codigo), nao_vistos=naovistos.get(p.id, 0)),
+                      "agora": passos.agora(p, hoje=hoje, nomes=nomes, mostrar_quem=True)} for p in pagina]
         else:
-            itens = [views.item_corretor(p, imovel=imoveis.get(p.imovel_codigo), nao_vistos=naovistos.get(p.id, 0)) for p in pagina]
+            itens = [{**views.item_corretor(p, imovel=imoveis.get(p.imovel_codigo), nao_vistos=naovistos.get(p.id, 0)),
+                      "agora": passos.agora(p, hoje=hoje, nomes={}, mostrar_quem=False)} for p in pagina]
         meta: dict[str, Any] = {"contadores": contadores, "nao_vistos_total": sum(naovistos.values()), "proximo_cursor": proximo}
         if caller.is_dono:                      # D30/D36: the totals are OWNER-ONLY (open deals of the current selection)
             meta["financeiro"] = self._totais_financeiros(caller, [p for p in escolhidos if not p.terminal])

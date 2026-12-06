@@ -110,8 +110,12 @@ class AssertionVerifier:
             raise DomainError(401, "assertion_invalida") from None
         except (ValueError, TypeError):
             raise DomainError(401, "assertion_invalida") from None
-        if str(claims["org"]) != str(org_id) or int(claims["exp"]) - int(claims["iat"]) > MAX_TTL_S:
+        if int(claims["exp"]) - int(claims["iat"]) > MAX_TTL_S:
             raise DomainError(401, "assertion_invalida")
+        if str(claims["org"]) != str(org_id):
+            # A VALID signature for another org than the one this platform token serves: the BFF is fine, the org simply does not use
+            # this module (the token serves ONE org). 403 with its own code so the screen can say so, never a generic 401/503.
+            raise DomainError(403, "org_sem_processos")
         if claims["req"] != request_hash(method, path_with_query, body):
             raise DomainError(401, "assertion_invalida")
         ttl = max(0.0, float(claims["exp"]) - self.clock())

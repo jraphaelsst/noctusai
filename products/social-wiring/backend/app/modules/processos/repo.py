@@ -41,6 +41,7 @@ class ProcessoRepo(Protocol):
     def gravar_idempotencia(self, org_id: str, user_id: str, chave: str, body_hash: str, status: int, resposta: dict[str, Any]) -> None: ...
     def purgar_idempotencia(self, horas: int = 24) -> int: ...
     def ler_permissoes(self, org_id: str, user_id: str) -> frozenset[str]: ...
+    def listar_permissoes(self, org_id: str) -> dict[str, frozenset[str]]: ...
     def listar_indice(self, org_id: str, *, imovel_codigo: Optional[str] = None, corretor_user_id: Optional[str] = None,
                       limite: int = 200) -> list[dict[str, Any]]: ...
     def ids_do_participante(self, org_id: str, user_id: str) -> list[str]: ...
@@ -128,6 +129,13 @@ class FakeProcessoRepo:
     def ler_permissoes(self, org_id, user_id):
         return frozenset(self.permissoes.get((org_id, user_id), ()))
 
+    def listar_permissoes(self, org_id):
+        out: dict[str, set[str]] = {}
+        for (org, user), caps in self.permissoes.items():
+            if org == org_id and caps:
+                out.setdefault(user, set()).update(caps)
+        return {u: frozenset(c) for u, c in out.items()}
+
     def listar_indice(self, org_id, *, imovel_codigo=None, corretor_user_id=None, limite=200):
         rows = list((self.es.tables.get(INDICE) or {}).values()) if self.es is not None else []
         out = [r for r in rows if r["org_id"] == org_id and (imovel_codigo is None or r.get("imovel_codigo") == imovel_codigo)
@@ -150,7 +158,9 @@ class FakeProcessoRepo:
 
     def buscar_imoveis(self, org_id, q, limite):
         q = q.lower()
-        return [dict(i) for i in self.imoveis if i["org_id"] == org_id and (q in str(i.get("codigo", "")).lower() or q in str(i.get("titulo", "")).lower())][:limite]
+        # only properties FOR SALE (`valor_venda > 0`): a rental has no price to propose on (rev6 § 1.11) -- the same filter as the Supabase twin
+        return [dict(i) for i in self.imoveis if i["org_id"] == org_id and (i.get("valor_tabela_centavos") or 0) > 0
+                and (q in str(i.get("codigo", "")).lower() or q in str(i.get("titulo", "")).lower())][:limite]
 
     def ler_financeiro(self, org_id, processo_id):
         r = self.fin.get(processo_id)
@@ -297,6 +307,13 @@ class SupabaseProcessoRepo:
         rows = self._t(PERMISSOES).select("permissao").eq("org_id", org_id).eq("user_id", user_id).execute().data or []
         return frozenset(r["permissao"] for r in rows)
 
+    def listar_permissoes(self, org_id):
+        rows = self._t(PERMISSOES).select("user_id,permissao").eq("org_id", org_id).limit(1000).execute().data or []
+        out: dict[str, set[str]] = {}
+        for r in rows:
+            out.setdefault(str(r["user_id"]), set()).add(r["permissao"])
+        return {u: frozenset(c) for u, c in out.items()}
+
     def listar_indice(self, org_id, *, imovel_codigo=None, corretor_user_id=None, limite=200):
         q = self._t(INDICE).select("*").eq("org_id", org_id)
         if imovel_codigo is not None:
@@ -325,7 +342,7 @@ class SupabaseProcessoRepo:
     def buscar_imoveis(self, org_id, q, limite):
         alvo = _pg_quote("%" + q.replace("%", "").strip() + "%")
         rows = (self._t(IMOVEIS).select("codigo,titulo,bairro,valor_venda,corretores").eq("org_id", org_id)
-                .or_(f"codigo.ilike.{alvo},titulo.ilike.{alvo}").limit(limite).execute().data or [])
+                .gt("valor_venda", 0).or_(f"codigo.ilike.{alvo},titulo.ilike.{alvo}").limit(limite).execute().data or [])
         return [_imovel(r) for r in rows]
 
     def ler_financeiro(self, org_id, processo_id):

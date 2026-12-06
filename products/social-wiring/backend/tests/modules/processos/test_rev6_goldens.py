@@ -1,0 +1,236 @@
+"""rev6 § 2 -- anti-drift proof. The REAL HTTP app (Fakes behind it) is walked through whole sales and EVERY request body and response is
+written as a golden to `products/assistant/frontend/src/processos/__goldens__/*.json`; the assistant's vitest renders its screens FROM them
+and asserts that the bodies the UI builds deep-equal the golden requests. This suite FAILS when a golden on disk is stale (or missing, or
+orphaned): regenerate with `NOC_UPDATE_GOLDENS=1 pytest tests/modules/processos/test_rev6_goldens.py` and commit the files.
+
+Golden = `{"request": {method, path, body}, "response": {status, body}}`; `path` is the BROWSER's (`/api/processos/...`, what the BFF takes).
+Names: one per read (`eu`, `catalogo`, `lista_staff`, ...), `ficha_<estado>` / `status_<estado>` per state, `ficha_<etapa>__<subetapa>` per step
+state, `cmd_<evento>` per command, `err_<code>` per refusal. Ids and instants are DETERMINISTIC: every uuid / ISO instant is replaced by its
+ordinal in the golden (`...0001`, `2026-12-01T12:00:01+00:00`); dates come from a fixed clock; the people are invented."""
+from __future__ import annotations
+
+import json
+import os
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional
+
+from .conftest import CORRETOR_A, CORRETOR_B, GILSON, JOSI, ORG, Mundo, composicao_a_vista, composicao_financiada, proposta
+from .jornada import Jornada, fx
+
+RAIZ = Path(__file__).resolve().parents[6]
+PASTA = RAIZ / "products" / "assistant" / "frontend" / "src" / "processos" / "__goldens__"
+CLOCK = datetime(2026, 12, 7, 15, 0, 0, tzinfo=timezone.utc)
+
+_UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+_ISO = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)?$")
+
+
+def _normalizar(valor: Any) -> Any:
+    ids: dict[str, str] = {}
+    tempos: dict[str, str] = {}
+
+    def s(txt: str) -> str:
+        if _ISO.match(txt):
+            tempos.setdefault(txt, f"2026-12-01T12:{len(tempos) // 60:02d}:{len(tempos) % 60:02d}+00:00")
+            return tempos[txt]
+        return _UUID.sub(lambda m: ids.setdefault(m.group(0).lower(), f"00000000-0000-4000-8000-{len(ids) + 1:012d}"), txt)
+
+    def rec(v: Any) -> Any:
+        if isinstance(v, dict):
+            return {s(k) if isinstance(k, str) else k: rec(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [rec(x) for x in v]
+        return s(v) if isinstance(v, str) else v
+
+    return rec(valor)
+
+
+def _golden(resp: Any) -> dict[str, Any]:
+    req = resp.request
+    corpo = json.loads(req.content) if req.content and "json" in (req.headers.get("content-type") or "") else None
+    caminho = req.url.path.replace("/api/assistant/processos", "/api/processos") + (f"?{req.url.query.decode()}" if req.url.query else "")
+    try:
+        resposta = resp.json()
+    except ValueError:
+        resposta = None
+    return {"request": {"method": req.method, "path": caminho, "body": corpo}, "response": {"status": resp.status_code, "body": resposta}}
+
+
+class Colecao:
+    def __init__(self) -> None:
+        self.itens: dict[str, dict[str, Any]] = {}
+
+    def cap(self, nome: str, resp: Any, *, sobrescrever: bool = False) -> None:
+        if nome not in self.itens or sobrescrever:
+            self.itens[nome] = _normalizar(_golden(resp))
+
+
+def _percorrer() -> Colecao:
+    c = Colecao()
+    m = Mundo(clock=lambda: CLOCK, regras_itbi={"sao_paulo": 15})
+    m.imoveis.append({"org_id": ORG, "codigo": "AP003", "titulo": "Sobrado 3", "bairro": "Vila Nova", "valor_tabela_centavos": 120_000_000, "corretor_principal": None})
+    vistos_proc: set[str] = set()
+    vistos_trilha: set[tuple[str, str]] = set()
+
+    def estado(j: Jornada, *, trilhas: bool = True) -> None:
+        f = j.ficha()
+        if f["estado"] not in vistos_proc:
+            vistos_proc.add(f["estado"])
+            c.cap(f"ficha_{f['estado']}", m.get(f"/{j.pid}", GILSON))
+            c.cap(f"status_{f['estado']}", m.get(f"/{j.pid}/status", CORRETOR_A))
+        if trilhas:
+            for k, t in f["trilhas"].items():
+                par = (k, t["subetapa"]["codigo"])
+                if par not in vistos_trilha:
+                    vistos_trilha.add(par)
+                    c.cap(f"ficha_{k}__{par[1]}", m.get(f"/{j.pid}", GILSON))
+
+    def cmd(j: Jornada, comando: str, user: str = GILSON, **kw: Any) -> Any:
+        r = j.enviar(comando, user, **kw)
+        assert r.status_code == 200, f"{comando}: {r.status_code} {r.text}"
+        c.cap(f"cmd_{comando}", r)
+        estado(j)
+        return r
+
+    def cmd_direto(j: Jornada, comando: str, corpo: dict[str, Any], user: str = GILSON, **kw: Any) -> Any:
+        v = m.servico.carregar(ORG, j.pid).versao
+        r = m.post(f"/{j.pid}/comandos/{comando}", {"expected_version": v, **corpo}, user, **kw)
+        assert r.status_code == 200, f"{comando}: {r.status_code} {r.text}"
+        c.cap(f"cmd_{comando}", r)
+        estado(j)
+        return r
+
+    def registrar(imovel: str, forma: str, user: str = CORRETOR_A) -> Jornada:
+        comp = composicao_financiada() if forma in ("financiado", "fgts") else composicao_a_vista()
+        r = m.post("", proposta(imovel_codigo=imovel, forma=forma, validade=fx(10), composicao=comp, comprador_nome="Helena Vasconcelos Teste"), user)
+        assert r.status_code == 201, r.text
+        c.cap("cmd_proposta_registrada", r)
+        j = Jornada(m, r.json()["data"]["processo_id"], forma)
+        estado(j)
+        return j
+
+    c.cap("eu", m.get("/eu", GILSON))
+    c.cap("eu_corretor", m.get("/eu", CORRETOR_A))
+    c.cap("catalogo", m.get("/catalogo", GILSON))
+    c.cap("catalogo_corretor", m.get("/catalogo", CORRETOR_A))
+    c.cap("equipe", m.get("/equipe", GILSON))
+    c.cap("imoveis", m.get("/imoveis?q=ap", GILSON))
+    c.cap("avisos_preferencias", m.get("/avisos/preferencias", GILSON))
+
+    # ---- P1: financed, a long negotiation, then every step to closed
+    j = registrar("AP001", "financiado")
+    cmd(j, "proposta_avaliacao_iniciada")
+    cmd(j, "proposta_devolvida_ao_corretor")
+    cmd(j, "proposta_reenviada", CORRETOR_A)
+    cmd(j, "proposta_avaliacao_iniciada")
+    cmd(j, "proposta_avaliada")
+    cmd(j, "contraproposta_do_vendedor_registrada")
+    cmd_direto(j, "contraproposta_do_comprador_registrada",
+               {"composicao": composicao_financiada(valor_proposto_centavos=97_000_000, saldo={"valor_centavos": 72_000_000, "via": "financiamento_bancario"})}, CORRETOR_A)
+    cmd(j, "proposta_expirada")
+    cmd(j, "proposta_renovada")
+    cmd(j, "proposta_avaliacao_iniciada")
+    cmd(j, "proposta_aceita")
+    c.cap("propostas", m.get(f"/{j.pid}/propostas", GILSON))
+    m.post(f"/{j.pid}/comandos/comentario_adicionado", {"trilha": "contrato", "texto": "Cliente pediu o contrato revisado pela manhã.", "visibilidade": "equipe"}, JOSI)
+    r = m.post(f"/{j.pid}/comandos/comentario_adicionado", {"texto": "O contrato está em preparo.", "visibilidade": "status", "expected_version": m.servico.carregar(ORG, j.pid).versao}, JOSI)
+    assert r.status_code == 200, r.text
+    c.cap("cmd_comentario_adicionado", r)
+    c.cap("comentarios", m.get(f"/{j.pid}/comentarios", GILSON))
+    r = m.post(f"/{j.pid}/comandos/acesso_concedido", {"user_id": CORRETOR_B, "expected_version": m.servico.carregar(ORG, j.pid).versao}, GILSON)
+    assert r.status_code == 200, r.text
+    c.cap("cmd_acesso_concedido", r)
+    c.cap("participantes", m.get(f"/{j.pid}/participantes", GILSON))
+    r = m.post(f"/{j.pid}/comandos/acesso_revogado", {"user_id": CORRETOR_B, "expected_version": m.servico.carregar(ORG, j.pid).versao}, GILSON)
+    assert r.status_code == 200, r.text
+    c.cap("cmd_acesso_revogado", r)
+    # the contract is files
+    v = j.enviar_arquivo_do_contrato(nome="contrato-v1.pdf")
+    c.cap("minuta", m.get(f"/{j.pid}/minuta", GILSON))
+    c.cap("documentos", m.get(f"/{j.pid}/documentos", GILSON))
+    m.chamar("PUT", "/financeiro/aliquota", GILSON, {"aliquota_bps": 1000})
+    r = m.chamar("PUT", f"/{j.pid}/financeiro", GILSON, {"expected_version": 0, "comissao_venda_centavos": 5_000_000})
+    assert r.status_code == 200, r.text
+    c.cap("financeiro_gravado", r)
+    c.cap("financeiro", m.get(f"/{j.pid}/financeiro", GILSON))
+    assert v["versao_n"] == 1
+    for _ in range(120):
+        itens = j.passos(GILSON)
+        escolha: Optional[dict[str, Any]] = None
+        from app.modules.processos.passos import CAMINHO_FELIZ, SEM_VERSAO
+        for it in itens:
+            if it["comando"] == "processo_encerrado" and it["bloqueado"] is None:
+                escolha = it
+                break
+            if it["trilha"] and it["comando"] in CAMINHO_FELIZ.get(it["trilha"], ()) and it["bloqueado"] in (None, SEM_VERSAO):
+                escolha = it
+                break
+        assert escolha is not None, [i["comando"] for i in itens]
+        if escolha["bloqueado"] == SEM_VERSAO:
+            j.enviar_arquivo_do_contrato(nome="contrato-final.pdf")
+            continue
+        cmd(j, escolha["comando"], trilha=escolha["trilha"])
+        if escolha["comando"] == "processo_encerrado":
+            break
+    assert j.ficha()["estado"] == "encerrado"
+    c.cap("historico", m.get(f"/{j.pid}/historico", GILSON))
+
+    # ---- P2: cash, expiry-free, cancelled then reopened
+    j2 = registrar("AP002", "a_vista")
+    cmd(j2, "proposta_aceita")
+    estado(j2)
+    cmd(j2, "processo_cancelado")
+    cmd(j2, "processo_reaberto")
+    # ---- P3 refused, P4 gave up, P5 retired by another acceptance
+    j3 = registrar("AP003", "financiado")
+    cmd(j3, "proposta_recusada")
+    j4 = registrar("AP003", "financiado")
+    cmd(j4, "proposta_desistida")
+    j5, j6 = registrar("AP003", "financiado"), registrar("AP003", "financiado", CORRETOR_B)
+    cmd(j6, "proposta_aceita")
+    estado(j5)
+    c.cap("status_preterida", m.get(f"/{j5.pid}/status", CORRETOR_A), sobrescrever=True)
+    c.cap("lista_staff", m.get("", GILSON))
+    c.cap("lista_corretor", m.get("", CORRETOR_A))
+    c.cap("lista_encerrados", m.get("?etapa=encerrado", GILSON))
+
+    # ---- refusals, each with its code
+    v = m.servico.carregar(ORG, j2.pid).versao
+    c.cap("err_versao_desatualizada", m.post(f"/{j2.pid}/comandos/proposta_expirada", {"expected_version": v - 1}, GILSON))
+    c.cap("err_campo_invalido", m.post("", {**proposta(), "composicao": {**composicao_financiada(), "valor_tabela_centavos": 1}}, CORRETOR_A))
+    c.cap("err_composicao_nao_confere", m.post("", proposta(composicao=composicao_financiada(fgts_centavos=1)), CORRETOR_A))
+    c.cap("err_transicao_invalida", m.post(f"/{j2.pid}/comandos/proposta_avaliada", {"expected_version": v}, GILSON))
+    c.cap("err_papel_insuficiente", m.post(f"/{j2.pid}/comandos/processo_cancelado", {"expected_version": v, "motivo": "x"}, CORRETOR_A))
+    c.cap("err_sem_acesso", m.get(f"/{j2.pid}/status", CORRETOR_B))
+    c.cap("err_org_sem_processos", m.get("/eu", GILSON, org="00000000-0000-4000-8000-0000000000b2"))
+    c.cap("err_processo_nao_encontrado", m.get("/00000000-0000-4000-8000-0000000000ff", GILSON))
+    j7 = registrar("AP001", "financiado")
+    v7 = m.servico.carregar(ORG, j7.pid).versao
+    c.cap("err_imovel_ja_com_proposta_aceita", m.post(f"/{j7.pid}/comandos/proposta_aceita", {"expected_version": v7}, GILSON))
+    c.cap("err_motivo_obrigatorio", m.post(f"/{j7.pid}/comandos/proposta_recusada", {"expected_version": v7, "motivo": "  "}, GILSON))
+    c.cap("err_idempotency_key_obrigatoria", m.post(f"/{j7.pid}/comandos/proposta_avaliacao_iniciada", {"expected_version": v7}, GILSON, chave=None))
+    return c
+
+
+def test_goldens_estao_em_dia():
+    gerados = _percorrer().itens
+    assert len(gerados) >= 60, f"poucos goldens ({len(gerados)}): o percurso nao cobriu a venda inteira"
+    if os.environ.get("NOC_UPDATE_GOLDENS") == "1":
+        PASTA.mkdir(parents=True, exist_ok=True)
+        for f in PASTA.glob("*.json"):
+            f.unlink()
+        for nome, g in gerados.items():
+            (PASTA / f"{nome}.json").write_text(json.dumps(g, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return
+    em_disco = {f.stem: f for f in PASTA.glob("*.json")} if PASTA.is_dir() else {}
+    dica = "regenere: NOC_UPDATE_GOLDENS=1 pytest tests/modules/processos/test_rev6_goldens.py (e faca commit dos arquivos)"
+    assert set(em_disco) == set(gerados), f"goldens fora de sincronia: faltam {sorted(set(gerados) - set(em_disco))}, sobram {sorted(set(em_disco) - set(gerados))}. {dica}"
+    velhos = [n for n, g in gerados.items() if json.loads(em_disco[n].read_text(encoding="utf-8")) != g]
+    assert not velhos, f"goldens velhos: {velhos[:10]}. {dica}"
+
+
+def test_goldens_sao_deterministicos():
+    a, b = _percorrer().itens, _percorrer().itens
+    assert a == b

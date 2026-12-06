@@ -60,11 +60,11 @@ def test_ac10_idempotency_replay_and_reuse(mundo):
 def test_ac28_strict_bodies(mundo):
     pid = mundo.registrar()
     r = mundo.comando(pid, "proposta_avaliacao_iniciada", {"nota_errada": "x"})
-    assert r.status_code == 422 and isinstance(r.json()["detail"], list)      # unknown field -> FastAPI list shape
+    assert r.status_code == 422 and r.json()["code"] == "campo_invalido" and r.json()["campos"] == [{"chave": "nota_errada", "mensagem": "Campo não reconhecido."}]
     r = mundo.post(f"/{pid}/comandos/proposta_avaliacao_iniciada", {})
     assert r.status_code == 422 and r.json()["code"] == "expected_version_obrigatorio"
     r = mundo.post("", proposta(extra="x"), CORRETOR_A)
-    assert r.status_code == 422 and isinstance(r.json()["detail"], list)
+    assert r.status_code == 422 and r.json()["code"] == "campo_invalido" and r.json()["campos"][0]["chave"] == "extra"
 
 
 def test_ac29_unknown_event_404_and_wrong_state_409(mundo):
@@ -181,14 +181,15 @@ def test_ac35_ac43_proposal_versions_unbounded_and_values_hidden_to_status_only_
         comp = composicao_financiada(valor_proposto_centavos=valor, fgts_centavos=5_000_000 - (i + 1) * 500_000)
         d = mundo.ok(pid, ev, {"composicao": comp})
     rodadas = d["ficha"]["proposta"]["rodadas"]
-    assert [r["rodada_n"] for r in rodadas] == [8, 7, 6, 5, 4, 3, 2, 1]        # newest first, nothing deleted
-    assert rodadas[-1]["resposta"] == "contraproposta" and rodadas[0]["resposta"] is None
-    assert rodadas[0]["lado"] == "vendedor" and rodadas[1]["lado"] == "comprador"
+    assert [r["rodada_n"] for r in rodadas] == [1, 2, 3, 4, 5, 6, 7, 8]        # ASCENDING (rev6 § 1.9), nothing deleted
+    assert rodadas[0]["resposta"] == "contraproposta" and rodadas[-1]["resposta"] is None
+    assert rodadas[-1]["lado"] == "vendedor" and rodadas[-2]["lado"] == "comprador"
+    assert d["ficha"]["proposta"]["ultima"]["rodada_n"] == 8
     r = mundo.get(f"/{pid}/propostas")
     assert r.json()["total"] == 8
     # D35: the corretor of THIS process sees the versions with their values on his Status
     st = mundo.get(f"/{pid}/status", CORRETOR_A).json()["data"]
-    assert [p["rodada_n"] for p in st["propostas"]][0] == 8 and st["propostas"][0]["valor_proposto_centavos"] == 96_500_000
+    assert [p["rodada_n"] for p in st["propostas"]][-1] == 8 and st["propostas"][-1]["valor_proposto_centavos"] == 96_500_000
 
 
 

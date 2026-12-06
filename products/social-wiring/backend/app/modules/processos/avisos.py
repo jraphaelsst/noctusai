@@ -28,8 +28,8 @@ logger = logging.getLogger(__name__)
 TEMPLATES: dict[str, str] = {
     "responsavel_mudou": "Você virou responsável por uma etapa do imóvel {codigo_imovel} ({etapa}). Acesse: {link}",
     "prazo_vence": "Há um prazo vencendo ou vencido no imóvel {codigo_imovel}. Acesse: {link}",
-    "minuta_enviada": "A minuta do imóvel {codigo_imovel} foi enviada para aprovação. Acesse: {link}",
-    "minuta_aprovada": "A minuta do imóvel {codigo_imovel} foi aprovada. Acesse: {link}",
+    "minuta_enviada": "O contrato do imóvel {codigo_imovel} foi enviado para aprovação. Acesse: {link}",
+    "minuta_aprovada": "O contrato do imóvel {codigo_imovel} foi aprovado. Acesse: {link}",
     "proposta_registrada": "Há uma nova movimentação de proposta no imóvel {codigo_imovel}. Acesse: {link}",
     "itbi_vencido": "O ITBI do imóvel {codigo_imovel} está vencido. Acesse: {link}",
     "etapa_mudou": "O processo do imóvel {codigo_imovel} avançou para: {etapa}. Acesse: {link}",
@@ -61,7 +61,11 @@ class FakeStaffLineSender:
 
 
 class DryRunStaffLineSender:
-    """Production default until `PROCESSOS_AVISOS_MODE=real`: logs the intent (no text), sends nothing; the ledger says `simulado`."""
+    """Production default until `PROCESSOS_AVISOS_MODE=real`: logs the intent (no text), sends nothing; the ledger says `simulado`.
+    `simulado = True` makes the enqueuer write the row as FINAL (`simulado`) at enqueue time -- a notice born in dry-run is never `pendente`,
+    so switching the mode to `real` later can never send it."""
+
+    simulado = True
 
     async def enviar(self, org_id, telefone, texto):
         logger.info("processos: notice not sent (dry-run) org=%s", org_id)
@@ -100,6 +104,8 @@ class AvisoService:
                     self.repo.registrar_envio({**base, "status": "silenciado"})
                 elif not (pessoas.get(uid) or {}).get("telefone"):
                     self.repo.registrar_envio({**base, "status": "sem_telefone"})
+                elif getattr(self.sender, "simulado", False):
+                    self.repo.registrar_envio({**base, "status": "simulado"})           # dry-run: final, never goes out later
                 else:
                     n += int(self.repo.registrar_envio({**base, "status": "pendente"}))
         return n

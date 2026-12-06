@@ -1,0 +1,279 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/comandos/proposta_expirada",
+    "body": {
+      "expected_version": 9
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "processo_id": "00000000-0000-4000-8000-000000000001",
+        "versao": 10,
+        "eventos": [
+          {
+            "seq": 10,
+            "nome": "proposta_expirada",
+            "em": "2026-12-01T12:00:00+00:00"
+          }
+        ],
+        "visao": "ficha",
+        "ficha": {
+          "processo_id": "00000000-0000-4000-8000-000000000001",
+          "versao": 10,
+          "versao_minuta": null,
+          "fase": "proposta",
+          "estado": "expirada",
+          "modalidade": null,
+          "cancelamento": null,
+          "imovel": {
+            "codigo": "AP001",
+            "titulo": "Apartamento 1",
+            "valor_tabela_centavos": 100000000
+          },
+          "comprador": {
+            "nome": "Helena Vasconcelos Teste"
+          },
+          "vendedor": null,
+          "corretor": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Corretor A"
+          },
+          "valor_proposto_centavos": 97000000,
+          "etapa_principal": {
+            "trilha": "proposta",
+            "rotulo": "Proposta",
+            "subetapa": {
+              "codigo": "expirada",
+              "rotulo": "Expirada"
+            }
+          },
+          "regua": [],
+          "trilhas": {},
+          "proposta": {
+            "rodada_atual": 3,
+            "ultima": {
+              "rodada_n": 3,
+              "lado": "comprador",
+              "composicao": {
+                "valor_proposto_centavos": 97000000,
+                "sinal": {
+                  "valor_centavos": 5000000,
+                  "vencimento": "ate_48h",
+                  "data": null
+                },
+                "entradas": [
+                  {
+                    "valor_centavos": 15000000,
+                    "marco": "na_assinatura",
+                    "data": null
+                  }
+                ],
+                "fgts_centavos": 5000000,
+                "saldo": {
+                  "valor_centavos": 72000000,
+                  "via": "financiamento_bancario"
+                },
+                "banco": "caixa",
+                "origem_financiamento": "vai_fazer_com_a_one"
+              },
+              "validade": null,
+              "criado_em": "2026-12-01T12:00:01+00:00",
+              "criado_por": {
+                "nome": "Corretor A"
+              },
+              "resposta": "expirada",
+              "respondida_em": "2026-12-01T12:00:00+00:00"
+            },
+            "rodadas": [
+              {
+                "rodada_n": 1,
+                "lado": "comprador",
+                "composicao": {
+                  "valor_proposto_centavos": 100000000,
+                  "sinal": {
+                    "valor_centavos": 5000000,
+                    "vencimento": "ate_48h",
+                    "data": null
+                  },
+                  "entradas": [
+                    {
+                      "valor_centavos": 15000000,
+                      "marco": "na_assinatura",
+                      "data": null
+                    }
+                  ],
+                  "fgts_centavos": 5000000,
+                  "saldo": {
+                    "valor_centavos": 75000000,
+                    "via": "financiamento_bancario"
+                  },
+                  "banco": "caixa",
+                  "origem_financiamento": "vai_fazer_com_a_one"
+                },
+                "validade": "2026-12-17",
+                "criado_em": "2026-12-01T12:00:02+00:00",
+                "criado_por": {
+                  "nome": "Corretor A"
+                },
+                "resposta": "contraproposta",
+                "respondida_em": "2026-12-01T12:00:03+00:00"
+              },
+              {
+                "rodada_n": 2,
+                "lado": "vendedor",
+                "composicao": {
+                  "valor_proposto_centavos": 100000000,
+                  "sinal": {
+                    "valor_centavos": 5000000,
+                    "vencimento": "ate_48h",
+                    "data": null
+                  },
+                  "entradas": [
+                    {
+                      "valor_centavos": 15000000,
+                      "marco": "na_assinatura",
+                      "data": null
+                    }
+                  ],
+                  "fgts_centavos": 5000000,
+                  "saldo": {
+                    "valor_centavos": 75000000,
+                    "via": "financiamento_bancario"
+                  },
+                  "banco": "caixa",
+                  "origem_financiamento": "vai_fazer_com_a_one"
+                },
+                "validade": null,
+                "criado_em": "2026-12-01T12:00:03+00:00",
+                "criado_por": {
+                  "nome": "Gilson"
+                },
+                "resposta": "contraproposta",
+                "respondida_em": "2026-12-01T12:00:01+00:00"
+              },
+              {
+                "rodada_n": 3,
+                "lado": "comprador",
+                "composicao": {
+                  "valor_proposto_centavos": 97000000,
+                  "sinal": {
+                    "valor_centavos": 5000000,
+                    "vencimento": "ate_48h",
+                    "data": null
+                  },
+                  "entradas": [
+                    {
+                      "valor_centavos": 15000000,
+                      "marco": "na_assinatura",
+                      "data": null
+                    }
+                  ],
+                  "fgts_centavos": 5000000,
+                  "saldo": {
+                    "valor_centavos": 72000000,
+                    "via": "financiamento_bancario"
+                  },
+                  "banco": "caixa",
+                  "origem_financiamento": "vai_fazer_com_a_one"
+                },
+                "validade": null,
+                "criado_em": "2026-12-01T12:00:01+00:00",
+                "criado_por": {
+                  "nome": "Corretor A"
+                },
+                "resposta": "expirada",
+                "respondida_em": "2026-12-01T12:00:00+00:00"
+              }
+            ],
+            "forma": "financiado",
+            "validade": null,
+            "proxima_acao": {
+              "texto": "Avaliar contraproposta",
+              "responsavel": {
+                "user_id": "00000000-0000-4000-8000-000000000003",
+                "nome": "Gilson"
+              },
+              "prazo": "2026-12-08",
+              "prazo_situacao": "no_prazo"
+            }
+          },
+          "concorrentes": [],
+          "participantes_total": 1,
+          "nao_vistos": 4,
+          "pode": {
+            "aprovar_minuta": true,
+            "exportar_pasta": false,
+            "conceder_acesso": true,
+            "encerrar": false,
+            "reabrir": false,
+            "ver_financeiro": true
+          },
+          "passos_possiveis": [
+            {
+              "comando": "proposta_renovada",
+              "trilha": null,
+              "rotulo": "Renovar a proposta",
+              "tipo": "principal",
+              "pede": [
+                {
+                  "chave": "nova_validade",
+                  "rotulo": "Nova validade",
+                  "tipo": "data",
+                  "onde": "raiz",
+                  "obrigatorio": true
+                }
+              ],
+              "bloqueado": null,
+              "aal2": false
+            },
+            {
+              "comando": "proposta_recusada",
+              "trilha": null,
+              "rotulo": "Recusar a proposta",
+              "tipo": "perigo",
+              "pede": [
+                {
+                  "chave": "motivo",
+                  "rotulo": "Motivo",
+                  "tipo": "texto",
+                  "onde": "motivo",
+                  "obrigatorio": true
+                }
+              ],
+              "bloqueado": null,
+              "aal2": false
+            },
+            {
+              "comando": "proposta_desistida",
+              "trilha": null,
+              "rotulo": "Comprador desistiu",
+              "tipo": "perigo",
+              "pede": [
+                {
+                  "chave": "motivo",
+                  "rotulo": "Motivo",
+                  "tipo": "texto",
+                  "onde": "motivo",
+                  "obrigatorio": true
+                }
+              ],
+              "bloqueado": null,
+              "aal2": false
+            }
+          ],
+          "agora": {
+            "frase": "A validade da proposta acabou.",
+            "com_quem": {
+              "user_id": "00000000-0000-4000-8000-000000000003",
+              "nome": "Gilson"
+            },
+            "prazo": "2026-12-08"
+          }
+        }
+      }
+    }
+  }
+}

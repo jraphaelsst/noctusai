@@ -71,12 +71,15 @@ export function DecisoesCard({
   properties,
   weekEnd,
   meetingId,
+  meetingClosed = false,
   loading,
 }: {
   items: DecisionItem[];
   properties: BriefProperty[];
   weekEnd: string;
   meetingId: string | null;
+  /** A closed meeting refuses new decisions; grading earlier decisions stays possible. */
+  meetingClosed?: boolean;
   loading: boolean;
 }) {
   return (
@@ -121,7 +124,12 @@ export function DecisoesCard({
             </table>
           </div>
         )}
-        {meetingId ? (
+        {meetingId && meetingClosed ? (
+          <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+            Reunião encerrada: não dá para registrar novas decisões. Reabra a reunião (botão no topo) se precisar. Marcar o
+            resultado de decisões anteriores continua liberado.
+          </p>
+        ) : meetingId ? (
           <DecisionForm meetingId={meetingId} properties={properties} weekEnd={weekEnd} />
         ) : (
           !loading && (
