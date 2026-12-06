@@ -191,7 +191,8 @@ export interface ApiClient {
   /** `options.headers` = extra request headers (e.g. an `Idempotency-Key`); never overrides auth/org headers. */
   post<T = any>(path: string, body?: unknown, options?: { headers?: Record<string, string> }): Promise<T>;
   patch<T = any>(path: string, body?: unknown): Promise<T>;
-  put<T = any>(path: string, body?: unknown): Promise<T>;
+  /** `options.headers` = extra request headers (e.g. an `Idempotency-Key`); never overrides auth/org headers. */
+  put<T = any>(path: string, body?: unknown, options?: { headers?: Record<string, string> }): Promise<T>;
   /**
    * DELETE, optionally with a JSON body.
    *
@@ -660,8 +661,8 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
       return handleResponse<T>(response);
     },
 
-    async put<T = any>(path: string, body?: unknown): Promise<T> {
-      const headers = await buildHeaders();
+    async put<T = any>(path: string, body?: unknown, options?: { headers?: Record<string, string> }): Promise<T> {
+      const headers = { ...(options?.headers ?? {}), ...(await buildHeaders()) };
       const base = getBaseUrl();
       const response = await fetcher(`${base}${path}`, {
         method: 'PUT',
