@@ -44,6 +44,14 @@ Q2 (devolver exige AAL2?), Q6 (recusada como estado próprio?), Q9 (zip de caso 
 
 ## Diário
 
+### 2026-12-05 (~21h45) — decisões D38–D40 (WhatsApp com a Mônica, 20:49–20:56; confirmadas pelo João)
+
+- D38: o Gilson não preenche nada; as secretárias e a Marina preenchem tudo. O Gilson vê e decide. As telas precisam ser simples e "afiadinhas" para ele.
+- D39: a liberação para a equipe é feita em pequenas etapas, e depois se conecta tudo ("vai liberando pequenas etapas").
+- D40: a entrada é em alto nível: primeiro a lista de processos e a etapa atual de cada um.
+- Entrega: o João prometeu o MVP inteiro para a manhã de 06/12, então vai tudo junto para prod. Os agentes commitam por etapa (1: lista, caso, trilha, upload e histórico; 2: versões e aprovação; 3: financeiro e avisos) como fallback se o tempo acabar.
+- Andamento: o backend tem as migrations em 794bc5eca; o frontend tem MoneyInput, DateField e MaskedInput em 590000ac5 (os dois ainda não foram enviados ao remoto).
+
 ### 2026-12-05 (noite) — sucessão + refresh do Instagram
 
 - Plano de sucessão escrito no Claude Doc (9 seções) e enriquecido com os estudos do Instagram e dossiês (regras do Gilson, checklist antes do sinal, cláusulas obrigatórias, gaps novos, contradições). Snapshot em `SUCCESSION-PLAN.md`.
