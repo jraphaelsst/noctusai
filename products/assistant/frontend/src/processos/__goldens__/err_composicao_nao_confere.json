@@ -1,0 +1,43 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/processos",
+    "body": {
+      "imovel_codigo": "AP001",
+      "comprador_nome": "Maria Compradora",
+      "forma": "financiado",
+      "validade": "2026-12-16",
+      "condicoes": "Aceita mobília",
+      "composicao": {
+        "valor_proposto_centavos": 100000000,
+        "sinal": {
+          "valor_centavos": 5000000,
+          "vencimento": "ate_48h"
+        },
+        "entradas": [
+          {
+            "valor_centavos": 15000000,
+            "marco": "na_assinatura"
+          }
+        ],
+        "fgts_centavos": 1,
+        "saldo": {
+          "valor_centavos": 75000000,
+          "via": "financiamento_bancario"
+        },
+        "banco": "caixa",
+        "origem_financiamento": "vai_fazer_com_a_one"
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "detail": "A soma da composição não confere com o valor proposto.",
+      "code": "composicao_nao_confere",
+      "esperado": 100000000,
+      "soma": 95000001,
+      "diferenca_centavos": 4999999
+    }
+  }
+}

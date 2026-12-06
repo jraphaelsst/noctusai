@@ -1,0 +1,42 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "visao": "status",
+          "processo_id": "00000000-0000-4000-8000-000000000001",
+          "imovel": {
+            "codigo": "AP002",
+            "titulo": "Casa 2"
+          },
+          "etapa_didatica": {
+            "rotulo": "Sinal"
+          },
+          "nao_vistos": 2,
+          "atualizado_em": "2026-12-01T12:00:00+00:00",
+          "agora": {
+            "frase": "Esperando o pagamento do sinal.",
+            "com_quem": null,
+            "prazo": null
+          }
+        }
+      ],
+      "total": 1,
+      "meta": {
+        "contadores": {
+          "nao_vistos": 1,
+          "todos": 1,
+          "encerrados": 4
+        },
+        "nao_vistos_total": 2,
+        "proximo_cursor": null
+      }
+    }
+  }
+}

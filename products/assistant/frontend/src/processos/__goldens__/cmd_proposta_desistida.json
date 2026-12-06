@@ -1,0 +1,158 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/comandos/proposta_desistida",
+    "body": {
+      "expected_version": 2,
+      "motivo": "Texto de motivo"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "processo_id": "00000000-0000-4000-8000-000000000001",
+        "versao": 3,
+        "eventos": [
+          {
+            "seq": 3,
+            "nome": "proposta_desistida",
+            "em": "2026-12-01T12:00:00+00:00"
+          }
+        ],
+        "visao": "ficha",
+        "ficha": {
+          "processo_id": "00000000-0000-4000-8000-000000000001",
+          "versao": 3,
+          "versao_minuta": null,
+          "fase": "cancelado",
+          "estado": "desistida",
+          "modalidade": null,
+          "cancelamento": {
+            "motivo": "Texto de motivo",
+            "em": "2026-12-01T12:00:00+00:00",
+            "por": {
+              "user_id": "00000000-0000-4000-8000-000000000002",
+              "nome": "Gilson"
+            }
+          },
+          "imovel": {
+            "codigo": "AP003",
+            "titulo": "Sobrado 3",
+            "valor_tabela_centavos": 120000000
+          },
+          "comprador": {
+            "nome": "Helena Vasconcelos Teste"
+          },
+          "vendedor": null,
+          "corretor": {
+            "user_id": "00000000-0000-4000-8000-000000000003",
+            "nome": "Corretor A"
+          },
+          "valor_proposto_centavos": 100000000,
+          "etapa_principal": {
+            "trilha": "cancelado",
+            "rotulo": "Cancelado",
+            "subetapa": {
+              "codigo": "desistida",
+              "rotulo": "Desistência"
+            }
+          },
+          "regua": [],
+          "trilhas": {},
+          "proposta": {
+            "rodada_atual": 1,
+            "ultima": {
+              "rodada_n": 1,
+              "lado": "comprador",
+              "composicao": {
+                "valor_proposto_centavos": 100000000,
+                "sinal": {
+                  "valor_centavos": 5000000,
+                  "vencimento": "ate_48h",
+                  "data": null
+                },
+                "entradas": [
+                  {
+                    "valor_centavos": 15000000,
+                    "marco": "na_assinatura",
+                    "data": null
+                  }
+                ],
+                "fgts_centavos": 5000000,
+                "saldo": {
+                  "valor_centavos": 75000000,
+                  "via": "financiamento_bancario"
+                },
+                "banco": "caixa",
+                "origem_financiamento": "vai_fazer_com_a_one"
+              },
+              "validade": "2026-12-17",
+              "criado_em": "2026-12-01T12:00:01+00:00",
+              "criado_por": {
+                "nome": "Corretor A"
+              },
+              "resposta": "desistiu",
+              "respondida_em": "2026-12-01T12:00:00+00:00"
+            },
+            "rodadas": [
+              {
+                "rodada_n": 1,
+                "lado": "comprador",
+                "composicao": {
+                  "valor_proposto_centavos": 100000000,
+                  "sinal": {
+                    "valor_centavos": 5000000,
+                    "vencimento": "ate_48h",
+                    "data": null
+                  },
+                  "entradas": [
+                    {
+                      "valor_centavos": 15000000,
+                      "marco": "na_assinatura",
+                      "data": null
+                    }
+                  ],
+                  "fgts_centavos": 5000000,
+                  "saldo": {
+                    "valor_centavos": 75000000,
+                    "via": "financiamento_bancario"
+                  },
+                  "banco": "caixa",
+                  "origem_financiamento": "vai_fazer_com_a_one"
+                },
+                "validade": "2026-12-17",
+                "criado_em": "2026-12-01T12:00:01+00:00",
+                "criado_por": {
+                  "nome": "Corretor A"
+                },
+                "resposta": "desistiu",
+                "respondida_em": "2026-12-01T12:00:00+00:00"
+              }
+            ],
+            "forma": "financiado",
+            "validade": "2026-12-17",
+            "proxima_acao": null
+          },
+          "concorrentes": [],
+          "participantes_total": 1,
+          "nao_vistos": 2,
+          "pode": {
+            "aprovar_minuta": true,
+            "exportar_pasta": false,
+            "conceder_acesso": true,
+            "encerrar": false,
+            "reabrir": true,
+            "ver_financeiro": true
+          },
+          "passos_possiveis": [],
+          "agora": {
+            "frase": "O comprador desistiu da proposta.",
+            "com_quem": null,
+            "prazo": null
+          }
+        }
+      }
+    }
+  }
+}

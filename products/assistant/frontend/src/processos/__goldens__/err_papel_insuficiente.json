@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/comandos/processo_cancelado",
+    "body": {
+      "expected_version": 5,
+      "motivo": "x"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "detail": "Você não tem permissão para esta ação.",
+      "code": "papel_insuficiente",
+      "exige": "staff"
+    }
+  }
+}

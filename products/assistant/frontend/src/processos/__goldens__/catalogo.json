@@ -1,0 +1,1014 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/catalogo",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "versao_catalogo": "2026-12-06.1",
+        "fases": [
+          "proposta",
+          "em_andamento",
+          "encerrado",
+          "cancelado"
+        ],
+        "formas_pagamento": [
+          {
+            "valor": "a_vista",
+            "rotulo": "À vista"
+          },
+          {
+            "valor": "financiado",
+            "rotulo": "Financiado"
+          },
+          {
+            "valor": "fgts",
+            "rotulo": "Com FGTS"
+          },
+          {
+            "valor": "permuta",
+            "rotulo": "Permuta"
+          },
+          {
+            "valor": "parcelado",
+            "rotulo": "Parcelado"
+          }
+        ],
+        "bancos": [
+          {
+            "valor": "itau",
+            "rotulo": "Itaú"
+          },
+          {
+            "valor": "bradesco",
+            "rotulo": "Bradesco"
+          },
+          {
+            "valor": "santander",
+            "rotulo": "Santander"
+          },
+          {
+            "valor": "caixa",
+            "rotulo": "Caixa"
+          },
+          {
+            "valor": "banco_do_brasil",
+            "rotulo": "Banco do Brasil"
+          },
+          {
+            "valor": "c6",
+            "rotulo": "C6 Bank"
+          },
+          {
+            "valor": "inter",
+            "rotulo": "Inter"
+          },
+          {
+            "valor": "outro",
+            "rotulo": "Outro"
+          }
+        ],
+        "origens_financiamento": [
+          {
+            "valor": "ja_aprovado_fora",
+            "rotulo": "Já aprovado fora"
+          },
+          {
+            "valor": "vai_fazer_com_a_one",
+            "rotulo": "Vai fazer com a imobiliária"
+          }
+        ],
+        "sinal_vencimentos": [
+          {
+            "valor": "na_assinatura",
+            "rotulo": "Na assinatura"
+          },
+          {
+            "valor": "ate_24h",
+            "rotulo": "Em até 24 horas"
+          },
+          {
+            "valor": "ate_48h",
+            "rotulo": "Em até 48 horas"
+          },
+          {
+            "valor": "data",
+            "rotulo": "Em uma data"
+          }
+        ],
+        "marcos_da_entrada": [
+          {
+            "valor": "na_assinatura",
+            "rotulo": "Na assinatura"
+          },
+          {
+            "valor": "na_entrega_das_certidoes_dos_vendedores",
+            "rotulo": "Na entrega das certidões dos vendedores"
+          },
+          {
+            "valor": "na_assinatura_do_contrato_de_financiamento",
+            "rotulo": "Na assinatura do contrato do financiamento"
+          },
+          {
+            "valor": "data",
+            "rotulo": "Em uma data"
+          }
+        ],
+        "tipos_aviso": [
+          {
+            "chave": "responsavel_mudou",
+            "rotulo": "Você virou responsável por uma etapa",
+            "canais": [
+              "whatsapp"
+            ],
+            "quem_pode_silenciar": [
+              "dono",
+              "admin"
+            ]
+          },
+          {
+            "chave": "prazo_vence",
+            "rotulo": "Prazo vencendo ou vencido",
+            "canais": [
+              "whatsapp"
+            ],
+            "quem_pode_silenciar": [
+              "dono",
+              "admin"
+            ]
+          },
+          {
+            "chave": "minuta_enviada",
+            "rotulo": "Contrato enviado para aprovação",
+            "canais": [
+              "whatsapp"
+            ],
+            "quem_pode_silenciar": [
+              "dono",
+              "admin"
+            ]
+          },
+          {
+            "chave": "minuta_aprovada",
+            "rotulo": "Contrato aprovado",
+            "canais": [
+              "whatsapp"
+            ],
+            "quem_pode_silenciar": [
+              "dono",
+              "admin"
+            ]
+          },
+          {
+            "chave": "proposta_registrada",
+            "rotulo": "Nova proposta registrada",
+            "canais": [
+              "whatsapp"
+            ],
+            "quem_pode_silenciar": [
+              "dono"
+            ]
+          },
+          {
+            "chave": "itbi_vencido",
+            "rotulo": "ITBI vencido",
+            "canais": [
+              "whatsapp"
+            ],
+            "quem_pode_silenciar": [
+              "dono",
+              "admin"
+            ]
+          },
+          {
+            "chave": "etapa_mudou",
+            "rotulo": "A etapa do seu processo mudou",
+            "canais": [
+              "whatsapp"
+            ],
+            "quem_pode_silenciar": [
+              "corretor"
+            ]
+          },
+          {
+            "chave": "resumo_diario",
+            "rotulo": "Resumo diário",
+            "canais": [
+              "whatsapp"
+            ],
+            "quem_pode_silenciar": [
+              "dono"
+            ]
+          }
+        ],
+        "trilhas": [
+          {
+            "valor": "documentos",
+            "chave": "documentos",
+            "rotulo": "Documentos e certidões",
+            "rotulo_leigo": "Documentos",
+            "explicacao": "Reunimos e conferimos os documentos e as certidões do imóvel e das partes.",
+            "ordem": 2,
+            "condicao": "sempre",
+            "subetapas": [
+              {
+                "codigo": "a_solicitar",
+                "rotulo": "A solicitar",
+                "rotulo_leigo": "Vamos pedir os documentos.",
+                "terminal": false
+              },
+              {
+                "codigo": "solicitados",
+                "rotulo": "Solicitados",
+                "rotulo_leigo": "Documentos solicitados.",
+                "terminal": false
+              },
+              {
+                "codigo": "recebidos_parcialmente",
+                "rotulo": "Recebidos em parte",
+                "rotulo_leigo": "Chegou parte dos documentos, falta o resto.",
+                "terminal": false
+              },
+              {
+                "codigo": "completos",
+                "rotulo": "Completos",
+                "rotulo_leigo": "Documentos completos.",
+                "terminal": false
+              },
+              {
+                "codigo": "certidoes_emitidas",
+                "rotulo": "Certidões emitidas",
+                "rotulo_leigo": "Certidões emitidas, falta o jurídico aprovar.",
+                "terminal": false
+              },
+              {
+                "codigo": "certidao_positiva_em_analise",
+                "rotulo": "Certidão positiva em análise",
+                "rotulo_leigo": "Uma certidão veio com apontamento e está em análise.",
+                "terminal": false
+              },
+              {
+                "codigo": "aprovado_pelo_juridico",
+                "rotulo": "Aprovados pelo jurídico",
+                "rotulo_leigo": "Documentos aprovados pelo jurídico.",
+                "terminal": true
+              }
+            ],
+            "campos": [
+              {
+                "chave": "matricula_anexada",
+                "rotulo": "Matrícula anexada",
+                "tipo": "booleano"
+              },
+              {
+                "chave": "iptu_anexado",
+                "rotulo": "IPTU anexado",
+                "tipo": "booleano"
+              },
+              {
+                "chave": "fgts_aplicavel",
+                "rotulo": "Usa FGTS",
+                "tipo": "booleano"
+              },
+              {
+                "chave": "pendencias",
+                "rotulo": "Pendências",
+                "tipo": "texto"
+              }
+            ],
+            "guardas": []
+          },
+          {
+            "valor": "contrato",
+            "chave": "contrato",
+            "rotulo": "Contrato de compra e venda",
+            "rotulo_leigo": "Contrato",
+            "explicacao": "O contrato é redigido, aprovado e assinado pelas partes.",
+            "ordem": 3,
+            "condicao": "sempre",
+            "subetapas": [
+              {
+                "codigo": "em_redacao",
+                "rotulo": "Em redação",
+                "rotulo_leigo": "Contrato em redação.",
+                "terminal": false
+              },
+              {
+                "codigo": "aguardando_aprovacao",
+                "rotulo": "Aguardando aprovação",
+                "rotulo_leigo": "Contrato aguardando aprovação.",
+                "terminal": false
+              },
+              {
+                "codigo": "devolvido_para_ajuste",
+                "rotulo": "Devolvido para ajuste",
+                "rotulo_leigo": "Contrato devolvido para ajuste.",
+                "terminal": false
+              },
+              {
+                "codigo": "aprovado",
+                "rotulo": "Aprovado",
+                "rotulo_leigo": "Contrato aprovado.",
+                "terminal": false
+              },
+              {
+                "codigo": "em_revisao_pelas_partes",
+                "rotulo": "Em revisão pelas partes",
+                "rotulo_leigo": "Contrato com as partes para revisão.",
+                "terminal": false
+              },
+              {
+                "codigo": "aguardando_assinatura",
+                "rotulo": "Aguardando assinatura",
+                "rotulo_leigo": "Aguardando assinatura do contrato.",
+                "terminal": false
+              },
+              {
+                "codigo": "assinado",
+                "rotulo": "Assinado",
+                "rotulo_leigo": "Assinado.",
+                "terminal": true
+              }
+            ],
+            "campos": [
+              {
+                "chave": "versao_vigente",
+                "rotulo": "Versão em vigor",
+                "tipo": "inteiro"
+              },
+              {
+                "chave": "versao_gerada_em",
+                "rotulo": "Versão gerada em",
+                "tipo": "instante"
+              },
+              {
+                "chave": "rodada",
+                "rotulo": "Rodada",
+                "tipo": "inteiro"
+              },
+              {
+                "chave": "apontamentos_abertos",
+                "rotulo": "Apontamentos abertos",
+                "tipo": "inteiro"
+              },
+              {
+                "chave": "modalidade_de_assinatura",
+                "rotulo": "Forma de assinatura",
+                "tipo": "enum",
+                "opcoes": [
+                  {
+                    "valor": "d4sign",
+                    "rotulo": "Assinatura eletrônica"
+                  },
+                  {
+                    "valor": "presencial",
+                    "rotulo": "Presencial"
+                  }
+                ]
+              },
+              {
+                "chave": "assinatura_d4sign",
+                "rotulo": "Código da assinatura eletrônica",
+                "tipo": "texto"
+              }
+            ],
+            "guardas": []
+          },
+          {
+            "valor": "sinal",
+            "chave": "sinal",
+            "rotulo": "Sinal",
+            "rotulo_leigo": "Sinal",
+            "explicacao": "O comprador paga o sinal para reservar o imóvel.",
+            "ordem": 1,
+            "condicao": "sempre",
+            "subetapas": [
+              {
+                "codigo": "aguardando_pagamento",
+                "rotulo": "Aguardando pagamento",
+                "rotulo_leigo": "Aguardando o pagamento do sinal.",
+                "terminal": false
+              },
+              {
+                "codigo": "pago",
+                "rotulo": "Pago",
+                "rotulo_leigo": "Sinal pago.",
+                "terminal": true
+              }
+            ],
+            "campos": [
+              {
+                "chave": "valor",
+                "rotulo": "Valor",
+                "tipo": "valor"
+              },
+              {
+                "chave": "vencimento",
+                "rotulo": "Vencimento",
+                "tipo": "enum",
+                "opcoes": [
+                  {
+                    "valor": "na_assinatura",
+                    "rotulo": "Na assinatura"
+                  },
+                  {
+                    "valor": "ate_24h",
+                    "rotulo": "Em até 24 horas"
+                  },
+                  {
+                    "valor": "ate_48h",
+                    "rotulo": "Em até 48 horas"
+                  },
+                  {
+                    "valor": "data",
+                    "rotulo": "Em uma data"
+                  }
+                ]
+              },
+              {
+                "chave": "data_prevista",
+                "rotulo": "Data prevista",
+                "tipo": "data"
+              },
+              {
+                "chave": "data_paga",
+                "rotulo": "Data do pagamento",
+                "tipo": "data"
+              },
+              {
+                "chave": "comprovante",
+                "rotulo": "Comprovante",
+                "tipo": "texto"
+              }
+            ],
+            "guardas": []
+          },
+          {
+            "valor": "financiamento",
+            "chave": "financiamento",
+            "rotulo": "Financiamento",
+            "rotulo_leigo": "Financiamento",
+            "explicacao": "O banco analisa o crédito e prepara o contrato do financiamento.",
+            "ordem": 4,
+            "condicao": "financiado",
+            "subetapas": [
+              {
+                "codigo": "documentacao_do_comprador",
+                "rotulo": "Documentos do comprador",
+                "rotulo_leigo": "Reunindo os documentos do comprador para o banco.",
+                "terminal": false
+              },
+              {
+                "codigo": "simulacao",
+                "rotulo": "Simulação feita",
+                "rotulo_leigo": "Simulação feita, falta pedir a análise de crédito.",
+                "terminal": false
+              },
+              {
+                "codigo": "analise_de_credito",
+                "rotulo": "Análise de crédito",
+                "rotulo_leigo": "Banco analisando o crédito.",
+                "terminal": false
+              },
+              {
+                "codigo": "credito_aprovado",
+                "rotulo": "Crédito aprovado",
+                "rotulo_leigo": "Crédito aprovado pelo banco.",
+                "terminal": false
+              },
+              {
+                "codigo": "credito_reprovado",
+                "rotulo": "Crédito reprovado",
+                "rotulo_leigo": "O banco reprovou o crédito.",
+                "terminal": false
+              },
+              {
+                "codigo": "avaliacao_vistoria_agendada",
+                "rotulo": "Vistoria agendada",
+                "rotulo_leigo": "Vistoria do imóvel agendada.",
+                "terminal": false
+              },
+              {
+                "codigo": "avaliacao_laudo_emitido",
+                "rotulo": "Laudo emitido",
+                "rotulo_leigo": "Laudo da avaliação emitido, falta a análise jurídica.",
+                "terminal": false
+              },
+              {
+                "codigo": "analise_juridica",
+                "rotulo": "Análise jurídica",
+                "rotulo_leigo": "O banco está fazendo a análise jurídica.",
+                "terminal": false
+              },
+              {
+                "codigo": "contrato_banco_em_confeccao",
+                "rotulo": "Contrato do banco em preparo",
+                "rotulo_leigo": "Preparando o contrato do banco.",
+                "terminal": false
+              },
+              {
+                "codigo": "contrato_banco_enviado_ao_banco",
+                "rotulo": "Contrato enviado ao banco",
+                "rotulo_leigo": "Contrato enviado ao banco.",
+                "terminal": false
+              },
+              {
+                "codigo": "contrato_banco_em_analise",
+                "rotulo": "Contrato em análise no banco",
+                "rotulo_leigo": "O banco está analisando o contrato.",
+                "terminal": false
+              },
+              {
+                "codigo": "contrato_banco_aprovado",
+                "rotulo": "Contrato do banco aprovado",
+                "rotulo_leigo": "Contrato do banco aprovado, falta a guia do ITBI.",
+                "terminal": false
+              },
+              {
+                "codigo": "itbi_guia_emitida",
+                "rotulo": "Guia do ITBI emitida",
+                "rotulo_leigo": "Guia do ITBI emitida, falta mandar para pagamento.",
+                "terminal": false
+              },
+              {
+                "codigo": "itbi_aguardando_pagamento",
+                "rotulo": "ITBI aguardando pagamento",
+                "rotulo_leigo": "Esperando o pagamento do ITBI.",
+                "terminal": false
+              },
+              {
+                "codigo": "itbi_vencido",
+                "rotulo": "ITBI vencido",
+                "rotulo_leigo": "O prazo do ITBI venceu.",
+                "terminal": false
+              },
+              {
+                "codigo": "itbi_pago",
+                "rotulo": "ITBI pago",
+                "rotulo_leigo": "ITBI pago.",
+                "terminal": false
+              },
+              {
+                "codigo": "assinatura_banco_agendada",
+                "rotulo": "Assinatura no banco agendada",
+                "rotulo_leigo": "Assinatura do contrato do banco agendada.",
+                "terminal": false
+              },
+              {
+                "codigo": "assinado",
+                "rotulo": "Assinado",
+                "rotulo_leigo": "Assinado.",
+                "terminal": true
+              }
+            ],
+            "campos": [
+              {
+                "chave": "banco",
+                "rotulo": "Banco",
+                "tipo": "enum",
+                "opcoes": [
+                  {
+                    "valor": "itau",
+                    "rotulo": "Itaú"
+                  },
+                  {
+                    "valor": "bradesco",
+                    "rotulo": "Bradesco"
+                  },
+                  {
+                    "valor": "santander",
+                    "rotulo": "Santander"
+                  },
+                  {
+                    "valor": "caixa",
+                    "rotulo": "Caixa"
+                  },
+                  {
+                    "valor": "banco_do_brasil",
+                    "rotulo": "Banco do Brasil"
+                  },
+                  {
+                    "valor": "c6",
+                    "rotulo": "C6 Bank"
+                  },
+                  {
+                    "valor": "inter",
+                    "rotulo": "Inter"
+                  },
+                  {
+                    "valor": "outro",
+                    "rotulo": "Outro"
+                  }
+                ]
+              },
+              {
+                "chave": "contato_no_banco",
+                "rotulo": "Contato no banco",
+                "tipo": "texto"
+              },
+              {
+                "chave": "valor_financiado",
+                "rotulo": "Valor financiado",
+                "tipo": "valor"
+              },
+              {
+                "chave": "usa_fgts",
+                "rotulo": "Usa FGTS",
+                "tipo": "booleano"
+              },
+              {
+                "chave": "previsao",
+                "rotulo": "Previsão",
+                "tipo": "data"
+              },
+              {
+                "chave": "itbi_municipio",
+                "rotulo": "Município do ITBI",
+                "tipo": "texto"
+              },
+              {
+                "chave": "itbi_valor",
+                "rotulo": "Valor do ITBI",
+                "tipo": "valor"
+              },
+              {
+                "chave": "itbi_data_emissao",
+                "rotulo": "Data de emissão da guia",
+                "tipo": "data"
+              },
+              {
+                "chave": "itbi_prazo_legal",
+                "rotulo": "Prazo legal do ITBI",
+                "tipo": "data"
+              },
+              {
+                "chave": "itbi_data_paga",
+                "rotulo": "Data do pagamento do ITBI",
+                "tipo": "data"
+              },
+              {
+                "chave": "itbi_guia",
+                "rotulo": "Guia do ITBI",
+                "tipo": "texto"
+              },
+              {
+                "chave": "itbi_comprovante",
+                "rotulo": "Comprovante do ITBI",
+                "tipo": "texto"
+              },
+              {
+                "chave": "pendencias",
+                "rotulo": "Pendências",
+                "tipo": "texto"
+              },
+              {
+                "chave": "origem_do_financiamento",
+                "rotulo": "Origem do financiamento",
+                "tipo": "enum",
+                "opcoes": [
+                  {
+                    "valor": "aprovado_em_outro_lugar",
+                    "rotulo": "Já aprovado em outro lugar"
+                  },
+                  {
+                    "valor": "com_a_one",
+                    "rotulo": "Vai fazer com a imobiliária"
+                  }
+                ]
+              }
+            ],
+            "guardas": []
+          },
+          {
+            "valor": "escritura",
+            "chave": "escritura",
+            "rotulo": "Escritura",
+            "rotulo_leigo": "Escritura",
+            "explicacao": "A escritura é preparada e assinada no cartório.",
+            "ordem": 4,
+            "condicao": "a_vista",
+            "subetapas": [
+              {
+                "codigo": "documentos_da_escritura",
+                "rotulo": "Documentos da escritura",
+                "rotulo_leigo": "Reunindo os documentos da escritura.",
+                "terminal": false
+              },
+              {
+                "codigo": "minuta_com_escrevente",
+                "rotulo": "Escritura com o cartório",
+                "rotulo_leigo": "Escritura em preparo no cartório.",
+                "terminal": false
+              },
+              {
+                "codigo": "itbi_guia_emitida",
+                "rotulo": "Guia do ITBI emitida",
+                "rotulo_leigo": "Guia do ITBI emitida, falta mandar para pagamento.",
+                "terminal": false
+              },
+              {
+                "codigo": "itbi_aguardando_pagamento",
+                "rotulo": "ITBI aguardando pagamento",
+                "rotulo_leigo": "Esperando o pagamento do ITBI.",
+                "terminal": false
+              },
+              {
+                "codigo": "itbi_vencido",
+                "rotulo": "ITBI vencido",
+                "rotulo_leigo": "O prazo do ITBI venceu.",
+                "terminal": false
+              },
+              {
+                "codigo": "itbi_pago",
+                "rotulo": "ITBI pago",
+                "rotulo_leigo": "ITBI pago.",
+                "terminal": false
+              },
+              {
+                "codigo": "data_agendada",
+                "rotulo": "Data agendada",
+                "rotulo_leigo": "Escritura agendada.",
+                "terminal": false
+              },
+              {
+                "codigo": "escritura_assinada",
+                "rotulo": "Escritura assinada",
+                "rotulo_leigo": "Escritura assinada.",
+                "terminal": true
+              }
+            ],
+            "campos": [
+              {
+                "chave": "cartorio",
+                "rotulo": "Cartório",
+                "tipo": "texto"
+              },
+              {
+                "chave": "escrevente",
+                "rotulo": "Escrevente",
+                "tipo": "texto"
+              },
+              {
+                "chave": "data_hora",
+                "rotulo": "Data e hora",
+                "tipo": "data"
+              },
+              {
+                "chave": "partes_confirmadas",
+                "rotulo": "Partes confirmadas",
+                "tipo": "booleano"
+              },
+              {
+                "chave": "itbi_municipio",
+                "rotulo": "Município do ITBI",
+                "tipo": "texto"
+              },
+              {
+                "chave": "itbi_valor",
+                "rotulo": "Valor do ITBI",
+                "tipo": "valor"
+              },
+              {
+                "chave": "itbi_data_emissao",
+                "rotulo": "Data de emissão da guia",
+                "tipo": "data"
+              },
+              {
+                "chave": "itbi_prazo_legal",
+                "rotulo": "Prazo legal do ITBI",
+                "tipo": "data"
+              },
+              {
+                "chave": "itbi_data_paga",
+                "rotulo": "Data do pagamento do ITBI",
+                "tipo": "data"
+              },
+              {
+                "chave": "itbi_guia",
+                "rotulo": "Guia do ITBI",
+                "tipo": "texto"
+              },
+              {
+                "chave": "itbi_comprovante",
+                "rotulo": "Comprovante do ITBI",
+                "tipo": "texto"
+              },
+              {
+                "chave": "pendencias",
+                "rotulo": "Pendências",
+                "tipo": "texto"
+              }
+            ],
+            "guardas": []
+          },
+          {
+            "valor": "registro",
+            "chave": "registro",
+            "rotulo": "Registro",
+            "rotulo_leigo": "Registro",
+            "explicacao": "O cartório registra o imóvel no nome do comprador.",
+            "ordem": 5,
+            "condicao": "sempre",
+            "subetapas": [
+              {
+                "codigo": "registro_a_protocolar",
+                "rotulo": "A protocolar",
+                "rotulo_leigo": "Falta protocolar o registro no cartório.",
+                "terminal": false
+              },
+              {
+                "codigo": "registro_protocolado",
+                "rotulo": "Protocolado",
+                "rotulo_leigo": "Registro protocolado no cartório.",
+                "terminal": false
+              },
+              {
+                "codigo": "registro_em_exigencia",
+                "rotulo": "Em exigência",
+                "rotulo_leigo": "Cartório fez uma exigência; estamos resolvendo.",
+                "terminal": false
+              },
+              {
+                "codigo": "registro_emolumentos_pagos",
+                "rotulo": "Taxas pagas",
+                "rotulo_leigo": "Taxas do registro pagas, esperando concluir.",
+                "terminal": false
+              },
+              {
+                "codigo": "registro_concluido",
+                "rotulo": "Registrado",
+                "rotulo_leigo": "Imóvel registrado.",
+                "terminal": true
+              }
+            ],
+            "campos": [
+              {
+                "chave": "cartorio",
+                "rotulo": "Cartório",
+                "tipo": "texto"
+              },
+              {
+                "chave": "data_entrada_cartorio",
+                "rotulo": "Data de entrada no cartório",
+                "tipo": "data"
+              },
+              {
+                "chave": "protocolo",
+                "rotulo": "Número do protocolo",
+                "tipo": "texto"
+              },
+              {
+                "chave": "exigencia",
+                "rotulo": "Exigência do cartório",
+                "tipo": "texto"
+              },
+              {
+                "chave": "data_exigencia",
+                "rotulo": "Data da exigência",
+                "tipo": "data"
+              },
+              {
+                "chave": "data_registro",
+                "rotulo": "Data do registro",
+                "tipo": "data"
+              },
+              {
+                "chave": "previsao_registro",
+                "rotulo": "Previsão do registro",
+                "tipo": "data"
+              }
+            ],
+            "guardas": [
+              {
+                "valor": "ccv_assinado",
+                "rotulo": "Falta assinar o contrato de compra e venda."
+              },
+              {
+                "valor": "contrato_banco_ou_escritura_assinado",
+                "rotulo": "Falta assinar o contrato do banco ou a escritura."
+              },
+              {
+                "valor": "itbi_pago",
+                "rotulo": "Falta pagar o ITBI."
+              }
+            ]
+          },
+          {
+            "valor": "encerramento",
+            "chave": "encerramento",
+            "rotulo": "Encerramento",
+            "rotulo_leigo": "Encerramento",
+            "explicacao": "Pagamento ao vendedor, entrega das chaves e nota fiscal.",
+            "ordem": 6,
+            "condicao": "sempre",
+            "subetapas": [
+              {
+                "codigo": "pagamento_aguardando_liberacao",
+                "rotulo": "Pagamento aguardando liberação",
+                "rotulo_leigo": "Falta liberar o pagamento ao vendedor.",
+                "terminal": false
+              },
+              {
+                "codigo": "vendedor_pago",
+                "rotulo": "Vendedor pago",
+                "rotulo_leigo": "Vendedor pago, falta combinar as chaves.",
+                "terminal": false
+              },
+              {
+                "codigo": "chaves_agendadas",
+                "rotulo": "Chaves agendadas",
+                "rotulo_leigo": "Entrega das chaves agendada.",
+                "terminal": false
+              },
+              {
+                "codigo": "chaves_entregues",
+                "rotulo": "Chaves entregues",
+                "rotulo_leigo": "Chaves entregues.",
+                "terminal": false
+              },
+              {
+                "codigo": "nota_fiscal_a_emitir",
+                "rotulo": "Nota fiscal a emitir",
+                "rotulo_leigo": "Falta emitir a nota fiscal.",
+                "terminal": false
+              },
+              {
+                "codigo": "nota_fiscal_emitida",
+                "rotulo": "Nota fiscal emitida",
+                "rotulo_leigo": "Nota fiscal emitida.",
+                "terminal": true
+              }
+            ],
+            "campos": [
+              {
+                "chave": "pagamento_data_prevista",
+                "rotulo": "Data prevista do pagamento ao vendedor",
+                "tipo": "data"
+              },
+              {
+                "chave": "pagamento_data_paga",
+                "rotulo": "Data do pagamento ao vendedor",
+                "tipo": "data"
+              },
+              {
+                "chave": "chaves_data",
+                "rotulo": "Data das chaves",
+                "tipo": "data"
+              },
+              {
+                "chave": "chaves_entregue_por",
+                "rotulo": "Chaves entregues por",
+                "tipo": "texto"
+              },
+              {
+                "chave": "nota_fiscal_numero",
+                "rotulo": "Número da nota fiscal",
+                "tipo": "texto"
+              },
+              {
+                "chave": "nota_fiscal_data_emissao",
+                "rotulo": "Data de emissão da nota",
+                "tipo": "data"
+              }
+            ],
+            "guardas": [
+              {
+                "valor": "pagamento_ou_escritura_assinada",
+                "rotulo": "Falta assinar o contrato do banco ou a escritura."
+              },
+              {
+                "valor": "registro_concluido_ou_nao_financiado",
+                "rotulo": "Falta concluir o registro do imóvel."
+              }
+            ]
+          }
+        ],
+        "quem_pediu": [
+          {
+            "valor": "comprador",
+            "rotulo": "Comprador"
+          },
+          {
+            "valor": "vendedor",
+            "rotulo": "Vendedor"
+          },
+          {
+            "valor": "advogado_comprador",
+            "rotulo": "Advogado do comprador"
+          },
+          {
+            "valor": "advogado_vendedor",
+            "rotulo": "Advogado do vendedor"
+          },
+          {
+            "valor": "interno",
+            "rotulo": "Equipe interna"
+          }
+        ]
+      }
+    }
+  }
+}

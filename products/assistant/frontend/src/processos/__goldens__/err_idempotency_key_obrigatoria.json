@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/comandos/proposta_avaliacao_iniciada",
+    "body": {
+      "expected_version": 2
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "detail": "Informe o cabeçalho Idempotency-Key.",
+      "code": "idempotency_key_obrigatoria"
+    }
+  }
+}

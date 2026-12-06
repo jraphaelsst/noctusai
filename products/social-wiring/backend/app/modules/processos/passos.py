@@ -157,7 +157,7 @@ def _das_trilhas(p: Processo, caller: Caller, regras: Mapping[str, int], ultima_
         eventos = sorted(base, key=lambda e: (feliz.index(e) if e in feliz else len(feliz) + base.index(e)))
         for i, ev in enumerate(eventos):
             dec = t.machine.decide(tr.estado, ev, grants=caller.grants_do_dominio(), facts=declaradas)
-            if dec.code == Code.MISSING_GRANT or dec.code not in (Code.OK, Code.GUARD_FAILED):
+            if dec.code == Code.MISSING_GRANT or dec.code not in (Code.OK, Code.GUARD_FAILED) or not _pode(ev, caller, p):
                 continue
             bloqueado = _falta(dec.failed_guard) if dec.code == Code.GUARD_FAILED else None
             if ev in ("minuta_enviada_para_aprovacao", "minuta_aprovada") and ultima_versao is None and bloqueado is None:

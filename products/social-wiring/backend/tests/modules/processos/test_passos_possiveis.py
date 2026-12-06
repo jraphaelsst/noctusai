@@ -44,6 +44,10 @@ def _aplicar(j: Jornada, passo: tuple[str, Optional[str], str]) -> None:
     assert r.status_code == 200, f"{comando} ({papel}): {r.status_code} {r.text}"
 
 
+def comando_novo(passo: tuple[str, Optional[str], str]) -> bool:
+    return passo[0] == "__versao__"
+
+
 def _caminhar(forma: str, regras: dict[str, int]) -> dict[str, Any]:
     verificados: set[tuple] = set()
     vistos: set[tuple[str, str, str]] = set()
@@ -61,7 +65,7 @@ def _caminhar(forma: str, regras: dict[str, int]) -> dict[str, Any]:
         itens = [("staff", i) for i in ficha["passos_possiveis"]]
         itens += [("corretor", i) for i in j.m.get(f"/{j.pid}/status", CORRETOR_A).json()["data"]["passos_possiveis"]]
         contrato = ficha["trilhas"].get("contrato", {}).get("subetapa", {}).get("codigo")
-        if contrato in ("em_redacao", "devolvido_para_ajuste"):
+        if contrato in ("em_redacao", "devolvido_para_ajuste") and ficha["estado"] not in ("encerrado", "cancelado"):
             itens.append(("staff", {"comando": "__versao__", "trilha": "contrato", "bloqueado": None, "pede": [], "aal2": False}))
         for papel, it in itens:
             if it["bloqueado"] is not None:
@@ -77,7 +81,7 @@ def _caminhar(forma: str, regras: dict[str, int]) -> dict[str, Any]:
             _aplicar(j2, passo)                              # <- the property: ACCEPTED (200 / 201)
             nova = j2.ficha()
             sig = _assinatura(nova)
-            if not sig <= vistos:
+            if not sig <= vistos or comando_novo(passo):    # sending the contract file changes no label but unlocks the approval steps
                 vistos |= sig
                 if nova["estado"] not in ("recusada", "desistida", "preterida"):
                     fila.append(caminho + [passo])
@@ -90,6 +94,12 @@ def _caminhar(forma: str, regras: dict[str, int]) -> dict[str, Any]:
                 r = j.m.post(f"/{j.pid}/comandos/{it['comando']}", corpo_do_item(it, ficha["versao"], forma=forma), GILSON, aal2=it["aal2"])
                 assert r.status_code in (409, 422), f"{it['comando']} bloqueado mas aceito: {r.status_code} {r.text}"
                 bloqueados_recusados += 1
+    # The deep tail (records, invoice, closing) needs many tracks done together, which a label-novelty search does not reach: walk the
+    # likeliest path to the end through the same API, each step taken being one the list offered (ate_encerrar takes ONLY listed items).
+    m, j = _novo(forma, regras)
+    _aplicar(j, ("proposta_aceita", None, "staff"))
+    for feito in j.ate_encerrar():
+        verificados.add(("caminho_feliz", "", "", feito, "staff"))
     return {"nos": nos, "verificados": verificados, "bloqueados_recusados": bloqueados_recusados}
 
 

@@ -1,0 +1,14 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/status",
+    "body": null
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "detail": "Você não tem acesso a este processo.",
+      "code": "sem_acesso"
+    }
+  }
+}

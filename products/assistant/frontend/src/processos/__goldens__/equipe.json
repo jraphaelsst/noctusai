@@ -1,0 +1,57 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/equipe",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "user_id": "00000000-0000-4000-8000-000000000001",
+          "nome": "Gilson",
+          "papel": "dono",
+          "ativo": true,
+          "corretor": false
+        },
+        {
+          "user_id": "00000000-0000-4000-8000-000000000002",
+          "nome": "Marina",
+          "papel": "admin",
+          "ativo": true,
+          "corretor": false
+        },
+        {
+          "user_id": "00000000-0000-4000-8000-000000000003",
+          "nome": "Josi",
+          "papel": "admin",
+          "ativo": true,
+          "corretor": false
+        },
+        {
+          "user_id": "00000000-0000-4000-8000-000000000004",
+          "nome": "Corretor A",
+          "papel": "corretor",
+          "ativo": true,
+          "corretor": true
+        },
+        {
+          "user_id": "00000000-0000-4000-8000-000000000005",
+          "nome": "Corretor B",
+          "papel": "corretor",
+          "ativo": true,
+          "corretor": true
+        },
+        {
+          "user_id": "00000000-0000-4000-8000-000000000006",
+          "nome": "Inativo",
+          "papel": "admin",
+          "ativo": false,
+          "corretor": false
+        }
+      ],
+      "total": 6
+    }
+  }
+}
