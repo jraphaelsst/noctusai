@@ -18,7 +18,7 @@
 | MVP frontend + BFF assistant | branch `feat/assistant-processos-mvp` | Em construção por agente (sem commits ainda) | Idem |
 | Importação do legado `processos_venda` | — | Não despachado | Slice separado após o MVP |
 | Plano de sucessão | Claude Doc https://claude.ai/artifact/RPKnedtbBPR9NR3dYXmCJA ; snapshot `SUCCESSION-PLAN.md` | rev 11, completo | Decisões do João; conversa com o Gilson |
-| Refresh Instagram | Chrome logado como perfil PESSOAL do João | Posts/comentários públicos em andamento; DMs não legíveis | Ver Diário |
+| Refresh Instagram | Chrome logado como perfil PESSOAL do João | Feito para posts/comentários públicos (Gilson, 10 reels); DMs não legíveis | DMs exigem logar como @one_consultoria ou @gilson_tangerino |
 | WhatsApp pessoal do João | — | Não conectado (só a sessão `default` = número da ONE) | Aguardando o .zip exportado ou WhatsApp Web |
 
 ### Freeze do dev e rebase
@@ -50,7 +50,9 @@ Q2 (devolver exige AAL2?), Q6 (recusada como estado próprio?), Q9 (zip de caso 
 - Correção: o financiamento é da Marina de ponta a ponta; a Mônica é reserva (a parte de financiamento do questionário da Mônica foi respondida pela Marina). Memória do checkpoint corrigida.
 - O questionário do Gilson está SEM resposta; a parte da Mônica no dela também.
 - Refresh do Instagram (Chrome logado como perfil pessoal do João → DMs fora de alcance):
-  - @gilson_tangerino: 10 reels de 17/11 a 01/12. Destaque: 30/11 (juros baixos x momento de comprar) com ~20,7 mil plays, 638 curtidas, 37 comentários. Comentários dos 10 sendo coletados.
+  - @gilson_tangerino: 10 reels de 17/11 a 01/12. Destaque: 30/11 (juros baixos x momento de comprar) com ~20,7 mil plays, 638 curtidas, 37 comentários. Comentários: 245 no total, 114 do público (top-level); 85 respondidos pela equipe (~75%, melhor que na auditoria de 22/11). Duas dúvidas reais sem resposta:
+    renegociar/portar o financiamento se os juros caírem em 2027; e multa de 2% na promessa de compra se a Caixa não aprovar o crédito.
+    A segunda confirma a cláusula de condição de crédito do modelo da ONE (SUCCESSION-PLAN.md) como dor recorrente do público.
   - @psimonicatangerino: 12 reels de 17/11 a 03/12. Destaque: 30/11 "Por que tão longe???" com ~72 mil plays, ~4 mil curtidas e ~2,8 mil comentários (fora do padrão; checar se é CTA por palavra-chave). Pouco relevante para a operação da ONE.
 - MVP: agentes de backend e frontend rodando; steward segue ligado e entrega em prod quando verde.
 - Servidor MCP `noctusai` desconectado: usar `python mcp/noctusai/cli.py` como fallback.
