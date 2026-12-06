@@ -21,7 +21,8 @@ from pydantic import ValidationError
 from noctusai_lib.api.access_tiers import access_tier, make_router
 
 from . import catalog
-from .deps import ESCREVER, LER, get_servico, guarda_hop1
+from .deps import ESCREVER, LER, get_documentos, get_servico, guarda_hop1
+from .documentos import DocumentoServico
 from .domain import Caller
 from .errors import forbidden, invalid, lista_422
 from .service import ProcessoServico, Resultado, corpo_hash
@@ -242,10 +243,53 @@ async def post_comando(pid: str, evento: str, request: Request, caller: Caller =
     return await _responder(svc, res)
 
 
+# --------------------------------------------------------------------------- documents (staff only; contract 5.9)
+
+
+@router.get("/{pid}/documentos")
+@access_tier("service")
+async def get_documentos_lista(pid: str, trilha: Optional[str] = Query(None, max_length=40), evidencia: Optional[str] = Query(None, max_length=40),
+                               caller: Caller = Depends(LER), docs: DocumentoServico = Depends(get_documentos)) -> dict[str, Any]:
+    itens = await run_in_threadpool(docs.listar, caller, pid, trilha, evidencia)
+    return {"data": itens, "total": len(itens)}
+
+
+@router.post("/{pid}/documentos/uploads")
+@access_tier("service")
+async def post_documento_uploads(pid: str, request: Request, caller: Caller = Depends(ESCREVER), docs: DocumentoServico = Depends(get_documentos),
+                                 svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
+    chave = _chave(request)
+    corpo = await _corpo(request)
+    res = await run_in_threadpool(docs.iniciar, caller, pid, corpo, chave, corpo_hash("POST", request.url.path, corpo))
+    return await _responder(svc, res)
+
+
+@router.put("/{pid}/documentos/{doc}/conteudo")
+@access_tier("service")
+async def put_documento_conteudo(pid: str, doc: str, request: Request, caller: Caller = Depends(ESCREVER),
+                                 docs: DocumentoServico = Depends(get_documentos)) -> dict[str, Any]:
+    dados = await request.body()
+    return {"data": await run_in_threadpool(docs.conteudo, caller, pid, doc, dados, request.headers.get("content-type"))}
+
+
+@router.post("/{pid}/documentos/{doc}/confirmar")
+@access_tier("service")
+async def post_documento_confirmar(pid: str, doc: str, request: Request, caller: Caller = Depends(ESCREVER),
+                                   docs: DocumentoServico = Depends(get_documentos)) -> dict[str, Any]:
+    chave = _chave(request)
+    return {"data": await run_in_threadpool(docs.confirmar, caller, pid, doc, chave)}
+
+
+@router.post("/{pid}/documentos/{doc}/acesso")
+@access_tier("service")
+async def post_documento_acesso(pid: str, doc: str, caller: Caller = Depends(ESCREVER), docs: DocumentoServico = Depends(get_documentos)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(docs.acesso, caller, pid, doc)}
+
+
 # --------------------------------------------------------------------------- deferred (typed 501)
 
 _DESTINOS = {
-    "documentos": "NOC-REMEDIATE[processo-documentos]: private bucket + signed URLs (TTL<=60s) + access log (contract 5.9) -- 2026-12-12",
+    "documentos": "NOC-REMEDIATE[processo-documento-remocao]: DELETE a pedido (D20) + ligar documento existente a etapa (contract 5.9) -- 2026-12-19",
     "minuta": "NOC-REMEDIATE[processo-minuta]: minuta text/versions/compare/pdf/apontamentos (contract 5.8) -- 2026-12-12; the contrato track edges work via /comandos",
     "pasta": "NOC-REMEDIATE[processo-pasta-zip]: .zip export of an encerrado case, AAL2 (contract 5.9) -- 2026-12-19",
     "resumo-diario": "NOC-REMEDIATE[resumo-diario]: owner's daily digest (contract 5.12) -- 2026-12-19",
@@ -258,7 +302,6 @@ def _adiado(caller: Caller, recurso: str, *, dono: bool = False) -> JSONResponse
     return JSONResponse({"detail": "Recurso ainda não disponível.", "code": "nao_implementado", "recurso": recurso}, status_code=501)
 
 
-@router.get("/{pid}/documentos")
 @router.get("/{pid}/minuta")
 @router.get("/{pid}/minuta/versoes")
 @router.get("/{pid}/minuta/versoes/{n}")
@@ -271,9 +314,6 @@ async def get_adiado(request: Request, pid: str, caller: Caller = Depends(LER)) 
     return _adiado(caller, "minuta" if "/minuta" in path else ("pasta" if "/pasta" in path else "documentos"))
 
 
-@router.post("/{pid}/documentos/uploads")
-@router.post("/{pid}/documentos/{doc}/confirmar")
-@router.post("/{pid}/documentos/{doc}/acesso")
 @router.post("/{pid}/documentos/{doc}/vincular")
 @router.post("/{pid}/minuta/versoes/{n}/pdf")
 @router.post("/{pid}/minuta/comandos/{evento}")

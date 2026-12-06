@@ -22,6 +22,7 @@ from noctusai_lib.api.auth.session import AuthContext, require_scopes
 from noctusai_lib.api.auth.session.token_policy import PLATFORM_TOKEN_ISSUER
 from noctusai_lib.domain.event_store import make_event_store
 from noctusai_lib.domain.read_cursor import make_read_cursor_store
+from noctusai_lib.integrations.storage import make_storage_backend
 
 from app.dependencies import get_admin_client, get_auth_context, get_core_client, get_scoped_admin_client, get_settings
 
@@ -32,6 +33,7 @@ from .errors import DomainError
 from .identidade import SupabaseIdentidade
 from .repo import SupabaseProcessoRepo
 from .service import ProcessoServico
+from .documentos import DocumentoServico
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +65,20 @@ def _servico_real() -> ProcessoServico:
 def get_servico() -> ProcessoServico:
     """DI seam: the application service over the real stores."""
     return _servico_real()
+
+
+@lru_cache(maxsize=1)
+def _storage_real() -> Any:
+    return make_storage_backend(kind="supabase", client=get_admin_client())
+
+
+def get_storage() -> Any:
+    """DI seam: the private blob store (the seed `StorageBackend`; bucket `social-wiring-documentos`)."""
+    return _storage_real()
+
+
+def get_documentos(svc: ProcessoServico = Depends(get_servico), storage: Any = Depends(get_storage)) -> DocumentoServico:
+    return DocumentoServico(svc, storage)
 
 
 @lru_cache(maxsize=1)

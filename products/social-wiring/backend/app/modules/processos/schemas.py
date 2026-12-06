@@ -165,6 +165,19 @@ def modelo_do_comando(evento: str) -> type[Base]:
     return MODELOS.get(evento, EdgeIn)
 
 
+class DocumentoIn(StrictHttpModel):
+    """POST /{id}/documentos/uploads (D26): metadata of ONE document, optionally tied to a track step as its evidence."""
+    parte: Literal["comprador", "vendedor", "imovel", "venda"]
+    tipo: Literal["pessoal", "certidao"]
+    nome: StrictStr = Field(min_length=1, max_length=200)
+    mime: StrictStr = Field(min_length=3, max_length=100, pattern=r"^[\w.+-]+/[\w.+-]+$")
+    tamanho_bytes: StrictInt = Field(ge=1)
+    trilha: Optional[StrictStr] = Field(default=None, max_length=40)
+    subetapa: Optional[StrictStr] = Field(default=None, max_length=60)
+    evidencia: Optional[Literal["sinal_comprovante", "laudo", "contrato_banco", "itbi_comprovante", "matricula", "outro"]] = None
+    categoria: Optional[StrictStr] = Field(default=None, max_length=60)
+
+
 class FinanceiroIn(StrictHttpModel):
     """PUT /{id}/financeiro (owner-only, D36): the sale commission as R$ OR %, the financing commission typed per deal, optional costs.
     `liquido` is DERIVED -- sending it is a 422 (unknown field)."""

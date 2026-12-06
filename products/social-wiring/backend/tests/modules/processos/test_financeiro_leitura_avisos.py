@@ -144,10 +144,11 @@ def test_notices_are_ledgered_dry_and_respect_silencing(mundo):
 
 def test_deferred_resources_answer_typed_501_to_staff_and_403_to_corretor(mundo):
     a = mundo.registrar(CORRETOR_A)
-    r = mundo.get(f"/{a}/documentos", GILSON)
+    r = mundo.get(f"/{a}/pasta/x", GILSON)
     assert r.status_code == 501 and r.json()["code"] == "nao_implementado"
     assert mundo.post(f"/{a}/pasta/exportar", {}, GILSON).status_code == 501
-    assert mundo.get(f"/{a}/documentos", CORRETOR_A).status_code == 403
+    assert mundo.get(f"/{a}/pasta/x", CORRETOR_A).status_code == 403
+    assert mundo.get("/avisos/resumo-diario", GILSON).status_code == 501
 
 
 def test_list_filters_search_and_pagination(mundo):

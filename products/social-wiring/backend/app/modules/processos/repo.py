@@ -13,6 +13,7 @@ from typing import Any, Optional, Protocol, Sequence
 TEXTOS, COMENTARIOS, IDEMP = "processo_textos", "processo_comentarios", "processo_idempotencia"
 INDICE, FIN, FIN_HIST, ALIQUOTA = "processo_indice", "processo_financeiro", "processo_financeiro_historico", "financeiro_aliquota_nf"
 ENVIOS, PREFS, IMOVEIS = "aviso_envios", "aviso_preferencias", "imoveis"
+DOCS, DOC_ACESSOS = "processo_documentos", "processo_documento_acessos"
 
 
 def _agora() -> str:
@@ -39,6 +40,12 @@ class ProcessoRepo(Protocol):
                                        versao: Optional[int], quem: str) -> None: ...
     def ler_aliquota(self, org_id: str) -> Optional[dict[str, Any]]: ...
     def gravar_aliquota(self, org_id: str, aliquota_bps: int, competencia: str, por: str) -> None: ...
+    def gravar_documento(self, org_id: str, row: dict[str, Any]) -> None: ...
+    def ler_documento(self, org_id: str, processo_id: str, documento_id: str) -> Optional[dict[str, Any]]: ...
+    def listar_documentos(self, org_id: str, processo_id: str) -> list[dict[str, Any]]: ...
+    def marcar_documento(self, org_id: str, documento_id: str, estado: str) -> None: ...
+    def registrar_acesso_documento(self, org_id: str, processo_id: str, documento_id: str, user_id: str) -> None: ...
+    def listar_acessos_documento(self, org_id: str, documento_id: str) -> list[dict[str, Any]]: ...
     def ler_preferencias(self, org_id: str, user_id: str) -> list[str]: ...
     def gravar_preferencias(self, org_id: str, user_id: str, silenciados: Sequence[str]) -> None: ...
     def registrar_envio(self, row: dict[str, Any]) -> bool: ...
@@ -63,6 +70,8 @@ class FakeProcessoRepo:
         self.aliquota: dict[str, dict[str, Any]] = {}
         self.prefs: dict[tuple[str, str], list[str]] = {}
         self.envios: list[dict[str, Any]] = []
+        self.docs: dict[str, dict[str, Any]] = {}
+        self.doc_acessos: list[dict[str, Any]] = []
 
     def gravar_textos(self, org_id, processo_id, textos, por):
         with self._lock:
@@ -141,6 +150,28 @@ class FakeProcessoRepo:
 
     def gravar_aliquota(self, org_id, aliquota_bps, competencia, por):
         self.aliquota[org_id] = {"org_id": org_id, "aliquota_bps": aliquota_bps, "competencia": competencia, "atualizado_por": por, "atualizado_em": _agora()}
+
+    def gravar_documento(self, org_id, row):
+        self.docs[row["documento_id"]] = {**row, "org_id": org_id, "criado_em": _agora()}
+
+    def ler_documento(self, org_id, processo_id, documento_id):
+        d = self.docs.get(documento_id)
+        return dict(d) if d and d["org_id"] == org_id and d["processo_id"] == processo_id else None
+
+    def listar_documentos(self, org_id, processo_id):
+        return sorted((dict(d) for d in self.docs.values() if d["org_id"] == org_id and d["processo_id"] == processo_id and d["estado"] != "removido"),
+                      key=lambda d: d["criado_em"])
+
+    def marcar_documento(self, org_id, documento_id, estado):
+        self.docs[documento_id]["estado"] = estado
+        if estado == "confirmado":
+            self.docs[documento_id]["confirmado_em"] = _agora()
+
+    def registrar_acesso_documento(self, org_id, processo_id, documento_id, user_id):
+        self.doc_acessos.append({"org_id": org_id, "processo_id": processo_id, "documento_id": documento_id, "user_id": user_id, "em": _agora()})
+
+    def listar_acessos_documento(self, org_id, documento_id):
+        return [dict(a) for a in self.doc_acessos if a["org_id"] == org_id and a["documento_id"] == documento_id]
 
     def ler_preferencias(self, org_id, user_id):
         return list(self.prefs.get((org_id, user_id), []))
@@ -266,6 +297,29 @@ class SupabaseProcessoRepo:
     def gravar_aliquota(self, org_id, aliquota_bps, competencia, por):
         self._t(ALIQUOTA).upsert({"org_id": org_id, "aliquota_bps": aliquota_bps, "competencia": competencia, "atualizado_por": por,
                                   "atualizado_em": _agora()}, on_conflict="org_id").execute()
+
+    def gravar_documento(self, org_id, row):
+        self._t(DOCS).upsert({**row, "org_id": org_id}, on_conflict="documento_id").execute()
+
+    def ler_documento(self, org_id, processo_id, documento_id):
+        rows = self._t(DOCS).select("*").eq("org_id", org_id).eq("processo_id", processo_id).eq("documento_id", documento_id).limit(1).execute().data or []
+        return rows[0] if rows else None
+
+    def listar_documentos(self, org_id, processo_id):
+        return (self._t(DOCS).select("*").eq("org_id", org_id).eq("processo_id", processo_id).neq("estado", "removido")
+                .order("criado_em").limit(500).execute().data or [])
+
+    def marcar_documento(self, org_id, documento_id, estado):
+        patch: dict[str, Any] = {"estado": estado}
+        if estado == "confirmado":
+            patch["confirmado_em"] = _agora()
+        self._t(DOCS).update(patch).eq("org_id", org_id).eq("documento_id", documento_id).execute()
+
+    def registrar_acesso_documento(self, org_id, processo_id, documento_id, user_id):
+        self._t(DOC_ACESSOS).insert({"org_id": org_id, "processo_id": processo_id, "documento_id": documento_id, "user_id": user_id}).execute()
+
+    def listar_acessos_documento(self, org_id, documento_id):
+        return self._t(DOC_ACESSOS).select("*").eq("org_id", org_id).eq("documento_id", documento_id).order("em", desc=True).limit(200).execute().data or []
 
     def ler_preferencias(self, org_id, user_id):
         rows = self._t(PREFS).select("silenciados").eq("org_id", org_id).eq("user_id", user_id).limit(1).execute().data or []

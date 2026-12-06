@@ -22,6 +22,7 @@ from fastapi.testclient import TestClient
 from noctusai_lib.api.auth.session import AuthContext
 from noctusai_lib.domain.event_store import FakeEventStore
 from noctusai_lib.domain.read_cursor import FakeReadCursorStore
+from noctusai_lib.integrations.storage import FakeStorageBackend
 from noctusai_lib.primitives.exceptions import http_exception_handler
 
 from app.dependencies import get_auth_context
@@ -90,6 +91,7 @@ class Mundo:
         self.cursor = FakeReadCursorStore(self.es)
         self.servico = ProcessoServico(store=self.es, cursor=self.cursor, repo=self.repo, identidade=self.identidade, avisos=self.avisos,
                                        regras_itbi={"sao_paulo": 15})
+        self.storage = FakeStorageBackend()
         self.aal2_ok: set[str] = set()
         self.verifier = AssertionVerifier({KID: self.chave_privada.public_key()})
         app = FastAPI()
@@ -98,6 +100,7 @@ class Mundo:
         app.dependency_overrides[get_auth_context] = fake_get_auth_context
         app.dependency_overrides[deps.get_servico] = lambda: self.servico
         app.dependency_overrides[deps.get_verifier] = lambda: self.verifier
+        app.dependency_overrides[deps.get_storage] = lambda: self.storage
         app.dependency_overrides[deps.get_aal2_verifier] = lambda: (lambda jwt_, uid: jwt_ == f"aal2:{uid}" and uid in self.aal2_ok)
         self.app = app
         self.client = TestClient(app, raise_server_exceptions=False)

@@ -655,6 +655,8 @@ _MAX_BODY_PATH_OVERRIDES = {
     # `UploadFile` derivation does not need it, `tests/test_max_body_path_overrides.py` pins it.
     "/api/media-creation/estruturas/importacoes": 16 * 1024 * 1024,  # 16 MiB
     "/api/transcricoes": 15 * 1024 * 1024 + 512 * 1024,
+    # processo_venda documents: the assistant BFF streams the bytes (server to server), <= 50 MB per document (contract 5.9).
+    "/api/assistant/processos/*/documentos/*/conteudo": 50 * 1024 * 1024 + 64 * 1024,
     "/api/media-creation/cerebro/brains/*/answers/*/audio": 15 * 1024 * 1024 + 512 * 1024,
     # Chatbot platform-chat file staging (POST /api/chat/upload-file —
     # `chat_router.stage_chat_file`). No dynamic segment, plain prefix.
