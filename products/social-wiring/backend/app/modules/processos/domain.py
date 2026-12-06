@@ -162,6 +162,8 @@ class Processo:
     encerramento: Optional[dict[str, Any]] = None
     participantes: dict[str, Participant] = field(default_factory=dict)
     eventos: list[EventoVisto] = field(default_factory=list)
+    minuta_versoes: list[dict[str, Any]] = field(default_factory=list)   # [{n, em, por}] -- the versions live in the stream
+    minuta_vigente: Optional[dict[str, Any]] = None                       # {n, em, por}: the version the approval pointed at
 
     @property
     def existe(self) -> bool:
@@ -198,6 +200,11 @@ def _apply(p: Processo, e: StoredEvent) -> None:
         p.rodadas = [Rodada(1, "comprador", d["composicao"], d.get("validade"), e.occurred_at, ator)]
         p.proxima_acao_proposta = d.get("proxima_acao")
         return
+    if t == "contrato_versao_gerada":
+        p.minuta_versoes.append({"n": int(d["versao_n"]), "em": e.occurred_at, "por": ator})
+        return
+    if t == "minuta_aprovada" and d.get("versao_n") is not None:
+        p.minuta_vigente = {"n": int(d["versao_n"]), "em": e.occurred_at, "por": ator}
     if d.get("trilha"):
         _apply_trilha(p, t, d)
         return
@@ -841,6 +848,8 @@ def _decidir_edge_da_trilha(evento: str, chave: str, body: Mapping[str, Any], p:
         data["campos"] = campos
     if body.get("nota"):
         data["nota_texto_id"] = _texto(ctx, d, "nota", "nota", body["nota"])
+    if body.get("versao_n") is not None:
+        data["versao_n"] = int(body["versao_n"])
     if body.get("documento_ids"):
         data["documento_ids"] = [str(x) for x in body["documento_ids"]]
     d.eventos.append((evento, data))

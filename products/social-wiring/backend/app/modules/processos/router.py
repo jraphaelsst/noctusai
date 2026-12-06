@@ -21,8 +21,9 @@ from pydantic import ValidationError
 from noctusai_lib.api.access_tiers import access_tier, make_router
 
 from . import catalog
-from .deps import ESCREVER, LER, get_documentos, get_servico, guarda_hop1
+from .deps import ESCREVER, LER, get_documentos, get_minuta, get_servico, guarda_hop1
 from .documentos import DocumentoServico
+from .minuta import MinutaServico
 from .domain import Caller
 from .errors import forbidden, invalid, lista_422
 from .service import ProcessoServico, Resultado, corpo_hash
@@ -286,11 +287,50 @@ async def post_documento_acesso(pid: str, doc: str, caller: Caller = Depends(ESC
     return {"data": await run_in_threadpool(docs.acesso, caller, pid, doc)}
 
 
+# --------------------------------------------------------------------------- minuta (staff only; D25/D33)
+
+
+@router.get("/{pid}/minuta")
+@access_tier("service")
+async def get_minuta_atual(pid: str, caller: Caller = Depends(LER), m: MinutaServico = Depends(get_minuta)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(m.atual, caller, pid)}
+
+
+@router.get("/{pid}/minuta/versoes")
+@access_tier("service")
+async def get_minuta_versoes(pid: str, caller: Caller = Depends(LER), m: MinutaServico = Depends(get_minuta)) -> dict[str, Any]:
+    itens = await run_in_threadpool(m.versoes, caller, pid)
+    return {"data": itens, "total": len(itens)}
+
+
+@router.get("/{pid}/minuta/comparar")
+@access_tier("service")
+async def get_minuta_comparar(pid: str, de: int = Query(..., ge=1), para: int = Query(..., ge=1), caller: Caller = Depends(LER),
+                              m: MinutaServico = Depends(get_minuta)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(m.comparar, caller, pid, de, para)}
+
+
+@router.get("/{pid}/minuta/versoes/{n}")
+@access_tier("service")
+async def get_minuta_versao(pid: str, n: int, caller: Caller = Depends(LER), m: MinutaServico = Depends(get_minuta)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(m.versao, caller, pid, n)}
+
+
+@router.post("/{pid}/minuta/comandos/minuta_redigida")
+@access_tier("service")
+async def post_minuta_redigida(pid: str, request: Request, caller: Caller = Depends(ESCREVER), m: MinutaServico = Depends(get_minuta),
+                               svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
+    chave = _chave(request)
+    corpo = await _corpo(request)
+    res = await run_in_threadpool(m.redigir, caller, pid, corpo, chave, corpo_hash("POST", request.url.path, corpo))
+    return await _responder(svc, res)
+
+
 # --------------------------------------------------------------------------- deferred (typed 501)
 
 _DESTINOS = {
     "documentos": "NOC-REMEDIATE[processo-documento-remocao]: DELETE a pedido (D20) + ligar documento existente a etapa (contract 5.9) -- 2026-12-19",
-    "minuta": "NOC-REMEDIATE[processo-minuta]: minuta text/versions/compare/pdf/apontamentos (contract 5.8) -- 2026-12-12; the contrato track edges work via /comandos",
+    "minuta": "NOC-REMEDIATE[processo-minuta-apontamentos]: apontamentos + pdf da versao + envio as partes (contract 5.8) -- 2026-12-19; versions/compare/approval are live",
     "pasta": "NOC-REMEDIATE[processo-pasta-zip]: .zip export of an encerrado case, AAL2 (contract 5.9) -- 2026-12-19",
     "resumo-diario": "NOC-REMEDIATE[resumo-diario]: owner's daily digest (contract 5.12) -- 2026-12-19",
 }
@@ -302,10 +342,6 @@ def _adiado(caller: Caller, recurso: str, *, dono: bool = False) -> JSONResponse
     return JSONResponse({"detail": "Recurso ainda não disponível.", "code": "nao_implementado", "recurso": recurso}, status_code=501)
 
 
-@router.get("/{pid}/minuta")
-@router.get("/{pid}/minuta/versoes")
-@router.get("/{pid}/minuta/versoes/{n}")
-@router.get("/{pid}/minuta/comparar")
 @router.get("/{pid}/minuta/apontamentos")
 @router.get("/{pid}/pasta/{x}")
 @access_tier("service")

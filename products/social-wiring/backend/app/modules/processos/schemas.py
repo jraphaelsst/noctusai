@@ -144,6 +144,7 @@ class EdgeIn(Base):
     nota: Optional[StrictStr] = Field(default=None, max_length=2000)
     documento_ids: Optional[list[UUID]] = Field(default=None, max_length=20)
     prazo_legal_override: Data = None
+    versao_n: Optional[StrictInt] = Field(default=None, ge=1)   # minuta_aprovada: the version being approved (D25)
     motivo: Optional[StrictStr] = Field(default=None, max_length=2000)
 
 
@@ -163,6 +164,16 @@ VERSAO_OPCIONAL: frozenset[str] = frozenset({"comentario_adicionado"})
 
 def modelo_do_comando(evento: str) -> type[Base]:
     return MODELOS.get(evento, EdgeIn)
+
+
+class ClausulaIn(StrictHttpModel):
+    numero: StrictStr = Field(min_length=1, max_length=20)
+    texto: StrictStr = Field(min_length=1, max_length=200_000)
+
+
+class MinutaRedigidaIn(Base):
+    """`minuta_redigida`: only the clauses that CHANGED; the new version is the previous one with these replaced (D25)."""
+    clausulas: list[ClausulaIn] = Field(min_length=1, max_length=300)
 
 
 class DocumentoIn(StrictHttpModel):

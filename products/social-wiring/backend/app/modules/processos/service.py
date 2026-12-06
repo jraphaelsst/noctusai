@@ -155,6 +155,10 @@ class ProcessoServico:
             body["responsavel_user_id"] = str(body["responsavel_user_id"])
         ctx = self._ctx(caller, chave, p=p)
         dec = domain.decidir(evento, body, p, caller, ctx)
+        if evento == "minuta_aprovada":                       # AFTER the grant/AAL2 checks (403 first); then the version it points at
+            from .minuta import MinutaServico
+
+            MinutaServico(self).antes_de_aprovar(caller, p, body)
         res = self._aplicar(caller, p, dec, chave, ctx, esperado=p.versao if esperado is not None else ANY_VERSION)
         self._guardar(caller, chave, h, res)
         return res

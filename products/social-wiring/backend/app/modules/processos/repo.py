@@ -14,6 +14,7 @@ TEXTOS, COMENTARIOS, IDEMP = "processo_textos", "processo_comentarios", "process
 INDICE, FIN, FIN_HIST, ALIQUOTA = "processo_indice", "processo_financeiro", "processo_financeiro_historico", "financeiro_aliquota_nf"
 ENVIOS, PREFS, IMOVEIS = "aviso_envios", "aviso_preferencias", "imoveis"
 DOCS, DOC_ACESSOS = "processo_documentos", "processo_documento_acessos"
+MINUTAS = "processo_minuta_versoes"
 
 
 def _agora() -> str:
@@ -46,6 +47,8 @@ class ProcessoRepo(Protocol):
     def marcar_documento(self, org_id: str, documento_id: str, estado: str) -> None: ...
     def registrar_acesso_documento(self, org_id: str, processo_id: str, documento_id: str, user_id: str) -> None: ...
     def listar_acessos_documento(self, org_id: str, documento_id: str) -> list[dict[str, Any]]: ...
+    def gravar_minuta_versao(self, org_id: str, processo_id: str, versao_n: int, clausulas: list[dict[str, Any]], por: str) -> None: ...
+    def ler_minuta_versao(self, org_id: str, processo_id: str, versao_n: int) -> Optional[dict[str, Any]]: ...
     def ler_preferencias(self, org_id: str, user_id: str) -> list[str]: ...
     def gravar_preferencias(self, org_id: str, user_id: str, silenciados: Sequence[str]) -> None: ...
     def registrar_envio(self, row: dict[str, Any]) -> bool: ...
@@ -71,6 +74,7 @@ class FakeProcessoRepo:
         self.prefs: dict[tuple[str, str], list[str]] = {}
         self.envios: list[dict[str, Any]] = []
         self.docs: dict[str, dict[str, Any]] = {}
+        self.minutas: dict[tuple[str, int], dict[str, Any]] = {}
         self.doc_acessos: list[dict[str, Any]] = []
 
     def gravar_textos(self, org_id, processo_id, textos, por):
@@ -172,6 +176,15 @@ class FakeProcessoRepo:
 
     def listar_acessos_documento(self, org_id, documento_id):
         return [dict(a) for a in self.doc_acessos if a["org_id"] == org_id and a["documento_id"] == documento_id]
+
+    def gravar_minuta_versao(self, org_id, processo_id, versao_n, clausulas, por):
+        # overwrite: a row whose event never landed (lost race) is an orphan; the stream decides which versions exist
+        self.minutas[(processo_id, versao_n)] = {"org_id": org_id, "processo_id": processo_id, "versao_n": versao_n,
+                                                 "clausulas": copy.deepcopy(clausulas), "redigida_por": por, "criada_em": _agora()}
+
+    def ler_minuta_versao(self, org_id, processo_id, versao_n):
+        v = self.minutas.get((processo_id, versao_n))
+        return copy.deepcopy(v) if v and v["org_id"] == org_id else None
 
     def ler_preferencias(self, org_id, user_id):
         return list(self.prefs.get((org_id, user_id), []))
@@ -320,6 +333,14 @@ class SupabaseProcessoRepo:
 
     def listar_acessos_documento(self, org_id, documento_id):
         return self._t(DOC_ACESSOS).select("*").eq("org_id", org_id).eq("documento_id", documento_id).order("em", desc=True).limit(200).execute().data or []
+
+    def gravar_minuta_versao(self, org_id, processo_id, versao_n, clausulas, por):
+        self._t(MINUTAS).upsert({"org_id": org_id, "processo_id": processo_id, "versao_n": versao_n, "clausulas": clausulas, "redigida_por": por},
+                                on_conflict="processo_id,versao_n").execute()
+
+    def ler_minuta_versao(self, org_id, processo_id, versao_n):
+        rows = (self._t(MINUTAS).select("*").eq("org_id", org_id).eq("processo_id", processo_id).eq("versao_n", versao_n).limit(1).execute().data or [])
+        return rows[0] if rows else None
 
     def ler_preferencias(self, org_id, user_id):
         rows = self._t(PREFS).select("silenciados").eq("org_id", org_id).eq("user_id", user_id).limit(1).execute().data or []

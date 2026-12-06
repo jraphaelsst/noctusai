@@ -34,6 +34,7 @@ from .identidade import SupabaseIdentidade
 from .repo import SupabaseProcessoRepo
 from .service import ProcessoServico
 from .documentos import DocumentoServico
+from .minuta import MinutaServico
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +80,10 @@ def get_storage() -> Any:
 
 def get_documentos(svc: ProcessoServico = Depends(get_servico), storage: Any = Depends(get_storage)) -> DocumentoServico:
     return DocumentoServico(svc, storage)
+
+
+def get_minuta(svc: ProcessoServico = Depends(get_servico)) -> MinutaServico:
+    return MinutaServico(svc)
 
 
 @lru_cache(maxsize=1)
