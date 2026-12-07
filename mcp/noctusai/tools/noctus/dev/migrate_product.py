@@ -1743,7 +1743,7 @@ def migrate_product(
     # migrations: render_organ_migration / assert_organ_migration_current). Best-effort: the DDL
     # already ran, so a write failure is surfaced, never fatal.
     # The record is persisted through an ISOLATED branch (record_applied_migrations: task_branch
-    # start -> write -> commit -> integrate) -- never into the tree this call read from, so the
+    # start -> write -> commit -> push -> CI merge queue) -- never into the tree this call read from, so the
     # primary checkout stays clean. `record_persister` is the test seam.
     applied_record: dict[str, Any] = {"path": None, "error": None, "files": {}}
     rec_files = {f.name: c for f, _sql, c in pending_sql if f.name in newly_applied}

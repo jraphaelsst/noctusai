@@ -7,15 +7,16 @@ migrations). Writing that file into whatever tree the tool reads from dirtied th
 (b) later blocked ``task_branch integrate``'s primary fast-forward on the same paths.
 
 Root fix: the record NEVER touches the caller's tree. This tool opens a ``task_branch`` worktree off
-``origin/dev``, merges the rows in with ``record_applied``, commits on that branch and integrates it
-(the integrate's own primary fast-forward then lands it). Semantics kept: the DDL already ran, so a
+``origin/dev``, merges the rows in with ``record_applied``, commits on that branch, pushes it and files
+it with the release steward: the CI merge queue lands it. Until 2026-12-07 it ran ``task_branch integrate``,
+which ran the product's WHOLE suite on this machine for a JSON row (owner: GitHub does the testing).
+``status='queued'`` means filed, not landed yet. Semantics kept: the DDL already ran, so a
 persist failure is REPORTED (``status='error'`` + ``error``), never raised -- the rows stay in the
 result (``files``) so the call can be retried by hand with this tool.
 
-A CONFLICT on integrate is re-derived, never left for a human (b5 finding 2026-11-11: two applied-record
-branches for agents, 072/074 and 073, raced on the same JSON and the second was "kept for manual
-integrate"). The ledger is DATA, not a diff: the rows are re-merged with ``record_applied`` onto a fresh
-``origin/dev`` and the commit is re-made, up to ``_INTEGRATE_ATTEMPTS`` times.
+Two records racing on the same JSON (b5 finding 2026-11-11): the queue ejects the second. The ledger is
+DATA, not a diff, so never resolve that by hand: call this tool again with the same ``files`` and it
+re-merges the rows onto the fresh ``origin/dev`` in a new branch.
 
 KB § PATTERNS/backend/migrate-product-mcp-tool.md · KB § PATTERNS/common/branching.md
 """
@@ -35,7 +36,6 @@ _COMMIT_TRAILER = (
     "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 )
 _SAFE = re.compile(r"[^a-z0-9]+")
-_INTEGRATE_ATTEMPTS = 3
 
 
 def _default_git(wt: str, *args: str) -> tuple[int, str, str]:
@@ -67,23 +67,27 @@ def record_applied_migrations(
     git_fn: Callable[..., tuple[int, str, str]] | None = None,
     primary_root: str | None = None,
     slug_suffix: str | None = None,
+    file_request: Callable[..., dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Returns ``{status, product, files, slug, path, commit, integrate, error}``.
+    """Returns ``{status, product, files, slug, path, commit, request, error}``.
 
-    status: recorded | nothing_to_record | error. ``files`` is ``{filename: sha256}``.
+    status: queued (filed for the merge queue) | nothing_to_record | error. ``files`` is ``{filename: sha256}``.
     """
     result: dict[str, Any] = {"product": product, "files": dict(files), "error": None}
     if not files:
         return {**result, "status": "nothing_to_record"}
     tb = task_branch_fn or _task_branch
     git = git_fn or _default_git
+    file_request = file_request or (lambda **kw: _steward.steward_call(action="request", **kw))
     rel = f"products/{product}/backend/migrations-applied.json"
     rel_md = f"products/{product}/backend/migrations/{_applied_md.APPLIED_MD}"
     slug = f"applied-record-{_SAFE.sub('-', product.lower()).strip('-')}-" \
            f"{slug_suffix or time.strftime('%Y%m%d-%H%M%S')}"
     result["slug"] = slug
     root_kw = {"primary_root": primary_root} if primary_root else {}
-    started = False
+    started = committed = False
+    branch = f"feat/{slug}"
+    kept = f" -- branch {branch} kept; fix the cause, then push it and file it with release_steward action=request"
     try:
         start = tb(action="start", slug=slug, confirm=True, wire_env=False, paths=[rel, rel_md],
                    brief=f"record applied migrations for {product}", **root_kw)
@@ -100,43 +104,33 @@ def record_applied_migrations(
         msg = (f"chore({product}): record applied migrations ({', '.join(sorted(files))})\n\n"
                f"Written by noctus.dev.record_applied_migrations from an isolated branch "
                f"(migrate_product never writes the primary).\n\n{_COMMIT_TRAILER}")
-        integ: dict[str, Any] = {}
-        for attempt in range(1, _INTEGRATE_ATTEMPTS + 1):
-            if attempt > 1:
-                # dev moved under us (another applied-record landed). Re-derive: fresh dev + our rows.
-                for args in (("fetch", "-q", "origin", "dev"), ("reset", "-q", "--hard", "origin/dev")):
-                    rc, _o, err = git(wt, *args)
-                    if rc != 0:
-                        return {**result, "status": "error", "attempts": attempt,
-                                "error": f"re-derive after integrate conflict: git {args[0]} failed: {err[:300]}"
-                                         f" -- branch feat/{slug} kept"}
-            path = record_applied(Path(wt) / "products" / product / "backend", files)
-            result["path"] = str(path)
-            # Same commit: derive APPLIED.md's headings from the ledger just written (one fact, one source).
-            md_changed = _applied_md.sync_backend(Path(wt) / "products" / product / "backend")
-            result["applied_md_synced"] = md_changed
-            for args in (("add", "--", rel, *((rel_md,) if md_changed else ())), ("commit", "-q", "-m", msg)):
-                rc, _o, err = git(wt, *args)
-                if rc != 0:
-                    _cleanup_failed(tb, slug, root_kw)
-                    return {**result, "status": "error", "error": f"git {args[0]} failed: {err[:300]}"}
-            rc, sha, _e = git(wt, "rev-parse", "--short", "HEAD")
-            result["commit"] = sha if rc == 0 else None
-            integ = tb(action="integrate", slug=slug, confirm=True, **root_kw)
-            result["integrate"] = {k: integ.get(k) for k in ("status", "message", "error")}
-            result["attempts"] = attempt
-            if integ.get("status") != "conflict":
-                break
-        if integ.get("status") not in ("integrated", "up_to_date"):
+        path = record_applied(Path(wt) / "products" / product / "backend", files)
+        result["path"] = str(path)
+        # Same commit: derive APPLIED.md's headings from the ledger just written (one fact, one source).
+        md_changed = _applied_md.sync_backend(Path(wt) / "products" / product / "backend")
+        result["applied_md_synced"] = md_changed
+        for args in (("add", "--", rel, *((rel_md,) if md_changed else ())), ("commit", "-q", "-m", msg)):
+            rc, _o, err = git(wt, *args)
+            if rc != 0:
+                _cleanup_failed(tb, slug, root_kw)
+                return {**result, "status": "error", "error": f"git {args[0]} failed: {err[:300]}"}
+        committed = True
+        rc, sha, _e = git(wt, "rev-parse", "--short", "HEAD")
+        result["commit"] = sha if rc == 0 else None
+        rc, _o, err = git(wt, "push", "-q", "-u", "origin", branch)
+        if rc != 0:
+            return {**result, "status": "error", "error": f"git push failed: {err[-300:]}{kept}"}
+        filed = file_request(slug=slug, branch=branch, products=[product],
+                             notes=f"applied-migrations record for {product}: {', '.join(sorted(files))}")
+        result["request"] = {k: filed.get(k) for k in ("status", "failing", "error")}
+        if not filed.get("ok"):
             return {**result, "status": "error",
-                    "error": f"task_branch integrate: {integ.get('status')} {integ.get('error') or ''}"
-                             f" after {result.get('attempts')} attempt(s)"
-                             f" -- branch feat/{slug} kept for manual integrate"}
-        return {**result, "status": "recorded"}
+                    "error": f"steward request: {filed.get('status')} {filed.get('error') or ''}{kept}"}
+        return {**result, "status": "queued"}
     except Exception as exc:  # noqa: BLE001 -- DDL already ran: report, never raise
-        if started:
+        if started and not committed:
             _cleanup_failed(tb, slug, root_kw)
-        suffix = f" -- cleanup of feat/{slug} attempted" if started else ""
+        suffix = kept if committed else f" -- cleanup of {branch} attempted" if started else ""
         return {**result, "status": "error", "error": f"{type(exc).__name__}: {exc}{suffix}"}
 
 
@@ -145,10 +139,10 @@ def register(server) -> None:
         name="noctus.dev.record_applied_migrations",
         description=(
             "Persist {filename: sha256} rows into products/<p>/backend/migrations-applied.json via an "
-            "ISOLATED task_branch (start -> write -> commit -> integrate); never writes the caller's / "
-            "primary tree. migrate_product confirm=True calls this itself; call it directly to retry "
+            "ISOLATED task_branch (start -> write -> commit -> push -> file for the CI merge queue); never "
+            "writes the caller's / primary tree and runs no suite here. migrate_product confirm=True calls this itself; call it directly to retry "
             "after a reported record failure (rows are in migrate_product's applied_record.files). "
-            "status: recorded|nothing_to_record|error. "
+            "status: queued (filed, not landed yet)|nothing_to_record|error. "
             "KB § PATTERNS/backend/migrate-product-mcp-tool.md."
         ),
     )

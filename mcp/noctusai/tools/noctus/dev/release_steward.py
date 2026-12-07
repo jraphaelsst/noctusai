@@ -1566,7 +1566,7 @@ def classify_tool(tool_name: str, tool_input: dict[str, Any] | None) -> Gated | 
         stage = args.get("stage") or "status"
         return Gated(f"release {stage}") if stage in _RELEASE_GATED and confirm else None
     if key == "noctus.dev.record_applied_migrations":
-        return Gated("record_applied_migrations")  # always a write (it integrates to dev)
+        return Gated("record_applied_migrations")  # always a write (it pushes + files a delivery to dev)
     if key == "noctus.dev.supabase_breaker":
         # F11b (2026-11-10): re-arming/tripping the prod Supabase breaker - incl. the fleet key that stops every
         # product's background workers - is a prod mutation. Applied = guardian-only; status and plans stay open. The
