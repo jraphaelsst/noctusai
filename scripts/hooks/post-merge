@@ -98,14 +98,14 @@ if have_py; then
     # fresh in-session. KB § PATTERNS/architect/branch-tree-tracking.md §3.
 
     # ─── auto-improvement cache (blocking on failure — it's high-severity)
-    if echo "$CHANGED" | grep -qE '^project-history/auto-improvement\.ndjson$'; then
+    if grep -qE '^project-history/auto-improvement\.ndjson$' <<< "$CHANGED"; then
         echo "[post-merge] auto-improvement.ndjson changed — refreshing cache..."
         "$PY" "$CLI" --refresh-auto-improvement-cache 2>&1 | tail -2 || \
             echo "[post-merge]   ↳ auto-improvement refresh failed — investigate." >&2
     fi
 
     # ─── agent-context cache
-    if echo "$CHANGED" | grep -qE '^\.claude/agents/.+\.md$|^KNOWLEDGE-BASE/'; then
+    if grep -qE '^\.claude/agents/.+\.md$|^KNOWLEDGE-BASE/' <<< "$CHANGED"; then
         echo "[post-merge] Agent/owned-KB content changed — refreshing agent-context cache..."
         "$PY" "$CLI" --refresh-agent-context-cache 2>&1 | tail -2 || \
             echo "[post-merge]   ↳ agent-context refresh skipped (advisory)."
@@ -115,7 +115,7 @@ if have_py; then
     # cache-timing note above). Intentionally NOT rebuilt on intermediate merges.
 
     # ─── keeper-patterns cache
-    if echo "$CHANGED" | grep -qE '^mcp/noctusai/tools/noctus/dev/compliance\.py$'; then
+    if grep -qE '^mcp/noctusai/tools/noctus/dev/compliance\.py$' <<< "$CHANGED"; then
         echo "[post-merge] compliance.py changed — refreshing keeper-patterns cache..."
         "$PY" "$CLI" --refresh-keeper-cache 2>&1 | tail -2 || \
             echo "[post-merge]   ↳ keeper-patterns refresh failed — investigate." >&2
