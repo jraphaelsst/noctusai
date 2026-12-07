@@ -1000,7 +1000,7 @@ class RealSupabaseJobRepository:
 def _is_missing_function(exc: BaseException) -> bool:
     """PostgREST "no such function / no function matching these named arguments"
     (PGRST202, or Postgres 42883 surfaced by the client)."""
-    code = str(getattr(exc, "code", "") or "")
+    code = str(getattr(exc, "code", "") or getattr(exc, "pgcode", "") or "")
     if code in ("PGRST202", "42883"):
         return True
     text = str(exc)
