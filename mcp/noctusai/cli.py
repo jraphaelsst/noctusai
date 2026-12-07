@@ -676,6 +676,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--task-branch-brief", default=None, help="With --task-branch action=start: the branch-tree pointer's brief text.")
     parser.add_argument("--task-branch-paths", default=None, help="With --task-branch action=start: comma-separated collision-zone paths for the branch-tree pointer.")
     parser.add_argument("--task-branch-agent", default=None, help="With --task-branch action=start: the branch-tree pointer's agent.")
+    parser.add_argument("--task-branch-spike-exit", default=None, metavar="NOTE", help="With --task-branch cleanup of a spike/* branch: 'learning|spec|dropped: <note>'. The note is saved on the pointer, then the spike's worktree, local and remote branch are discarded.")
     parser.add_argument("--task-branch-role", default=None, help="With --task-branch action=start: the branch-tree pointer's role.")
     parser.add_argument("--task-branch-parent", default=None, help="With --task-branch action=start: the branch-tree pointer's parent branch.")
     parser.add_argument("--task-branch-no-wire-env", action="store_true", help="With --task-branch action=start: skip the §5a verification-env auto-wiring (default is to wire it).")
@@ -4878,6 +4879,7 @@ def main():
             agent=getattr(args, "task_branch_agent", None),
             role=getattr(args, "task_branch_role", None),
             parent=getattr(args, "task_branch_parent", None),
+            spike_exit=getattr(args, "task_branch_spike_exit", None),
         )
         print(json.dumps(r, indent=2, default=str))
         sys.exit(int(r.get("exit_code", 0)))

@@ -126,7 +126,7 @@ def spike_message(branch: str, action: str) -> str:
             f"so `{action}` is refused. Its exits: (1) a learning note (learning ledger / findings row), (2) a spec "
             "draft carried by a normal branch (task_branch action=start slug=<slug> -> feat/<slug>; spike code is "
             "rewritten there test-first, never cherry-picked), or (3) dropped, with one line saying why. Record the "
-            "exit on the spike's branch pointer, then remove it (task_branch action=cleanup).")
+            "exit and discard it in one call: task_branch action=cleanup spike_exit='learning|spec|dropped: ...'.")
 
 
 def spike_refusal(branch: str | None, action: str) -> dict[str, Any] | None:
@@ -143,5 +143,39 @@ def spike_refusal(branch: str | None, action: str) -> dict[str, Any] | None:
     return {"status": "refused", "exit_code": 1, "refused": "spike_track", "error": msg}
 
 
-__all__ = ["trace", "record", "ac_test_pattern", "subprocess_git", "is_spike", "spike_refusal", "spike_message",
+SPIKE_TIMEBOX_DAYS = 2
+_SPIKE_EXIT_RE = re.compile(r"^(learning|spec|dropped):\s*(\S.{9,})$", re.IGNORECASE | re.DOTALL)
+
+
+def spike_exit_problem(exit_note: str | None) -> str | None:
+    """``None`` when the note is a usable exit; else what to pass. The note is all that survives a spike."""
+    if exit_note and _SPIKE_EXIT_RE.match(exit_note.strip()):
+        return None
+    return ("a spike is discarded only after its exit is recorded (the learning is all that is kept): pass spike_exit="
+            "'learning: <what we learned + where it is written>' | 'spec: <path + why>' | 'dropped: <why>' "
+            "(10+ characters after the colon).")
+
+
+def expired_spikes(git: GitFn, *, dev: str, remote: str = "origin", now: float) -> list[dict[str, Any]]:
+    """Local and remote spikes older than the timebox, oldest first. Age = the first commit that is not on ``dev``
+    (a spike with no commit yet is dated by the dev commit it sits on). Raises ValueError when unmeasurable."""
+    rc, out, err = git("for-each-ref", "--format=%(refname)", f"refs/heads/{SPIKE_PREFIX}",
+                       f"refs/remotes/{remote}/{SPIKE_PREFIX}")
+    if rc != 0:
+        raise ValueError(f"git for-each-ref failed: {(err or '').strip()[:160]}")
+    found: dict[str, dict[str, Any]] = {}
+    for ref in out.split():
+        name = ref.removeprefix("refs/heads/").removeprefix(f"refs/remotes/{remote}/")
+        rc, times, _e = git("log", "--format=%ct", f"{dev}..{ref}")
+        if rc == 0 and not times.strip():
+            rc, times, _e = git("log", "-1", "--format=%ct", ref)
+        if rc != 0 or not times.split():
+            raise ValueError(f"cannot date {name}")
+        age = (now - int(times.split()[-1])) / 86400
+        if age > SPIKE_TIMEBOX_DAYS:
+            found[name] = {"branch": name, "age_days": max(round(age, 1), found.get(name, {}).get("age_days", 0))}
+    return sorted(found.values(), key=lambda r: -r["age_days"])
+
+
+__all__ = ["SPIKE_TIMEBOX_DAYS", "spike_exit_problem", "expired_spikes", "trace", "record", "ac_test_pattern", "subprocess_git", "is_spike", "spike_refusal", "spike_message",
            "GATE_AC", "GATE_SPIKE", "AC_TEST_MODE", "SHADOW_SINCE", "SPIKE_PREFIX"]

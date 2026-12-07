@@ -14,7 +14,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tests.test_guardian_pure_push_enqueue import World, sh  # noqa: E402
+from tests.test_guardian_pure_push_enqueue import _ENV as _WORLD_ENV, World, sh  # noqa: E402
 from tests.test_task_branch import FakeGit, _anc_pairs  # noqa: E402
 from tools.noctus.dev import release_steward as RS  # noqa: E402
 from tools.noctus.dev import spec_trace as ST  # noqa: E402
@@ -108,3 +108,87 @@ def test_enqueue_reports_the_ac_trace_in_shadow_and_still_queues(world):
     assert res["enqueued_sha"] == head
     ev = [e for e in _events() if e["guard"] == ST.GATE_AC]
     assert ev and ev[-1]["outcome"] == "warn"
+
+
+# -- discard: keep the learning, throw the code away (owner, 2026-12-07) ----------------------------------------
+
+class _Pointers:
+    """The PointerOps seam: an open pointer whose update succeeds or fails."""
+
+    def __init__(self, ok: bool = True) -> None:
+        self.ok, self.notes = ok, []
+
+    def latest(self, branch):
+        return {"branch": branch, "status": "on_going"}
+
+    def latest_checked(self, branch):
+        return self.latest(branch), {"store_ok": True}
+
+    def update(self, **kw):
+        self.notes.append(kw)
+        return {"ok": self.ok, "row": {}, "push": {"ok": self.ok}, "error": "ledger down"}
+
+
+def _discard(world, ops, *, confirm=True, branch="spike/x", slug="spike-x",
+             spike_exit="learning: carousels need a template, see FINDINGS"):
+    return T.task_branch(action="cleanup", slug=slug, branch=branch, confirm=confirm, run=world.runner(),
+                         primary_root=str(world.repo), pointer_ops=ops, spike_exit=spike_exit)
+
+
+def _refs(world) -> str:
+    return sh(world.repo, "git", "for-each-ref") + sh(world.origin, "git", "for-each-ref")
+
+
+def test_discard_saves_the_exit_then_removes_worktree_local_and_remote(world):
+    wt, ops = _spike(world), _Pointers()
+    (wt / "scratch.txt").write_text("uncommitted\n")
+    res = _discard(world, ops)
+    assert res["status"] == "cleaned", res
+    assert not wt.exists() and "spike/x" not in _refs(world)
+    assert ops.notes[0]["status"] == "canceled" and "carousels need a template" in ops.notes[0]["notes"]
+
+
+@pytest.mark.parametrize("bad", [None, "", "done", "learning:", "learning: short"])
+def test_discard_without_a_real_exit_deletes_nothing(world, bad):
+    wt, ops = _spike(world), _Pointers()
+    res = _discard(world, ops, spike_exit=bad)
+    assert res["status"] == "blocked" and res["refused"] == "spike_exit", res
+    assert wt.exists() and _refs(world).count("spike/x") == 3 and ops.notes == []
+
+
+def test_discard_deletes_nothing_when_the_learning_was_not_saved(world):
+    wt = _spike(world)
+    res = _discard(world, _Pointers(ok=False))
+    assert res["status"] == "blocked" and res["refused"] == "spike_exit_not_saved", res
+    assert wt.exists() and _refs(world).count("spike/x") == 3
+
+
+def test_discard_dry_run_deletes_nothing(world):
+    wt, ops = _spike(world), _Pointers()
+    res = _discard(world, ops, confirm=False)
+    assert res["status"] == "planned" and wt.exists() and ops.notes == []
+
+
+def test_spike_exit_never_unlocks_an_unmerged_normal_branch(world):
+    wt = world.worktree()
+    (wt / "src" / "b.txt").write_text("b\n")
+    world.commit(wt, "feat: real work")
+    res = _discard(world, _Pointers(), slug="x", branch="feat/x")
+    assert res["status"] == "blocked" and wt.exists(), res
+
+
+def _start_second(world):
+    return T.task_branch(action="start", slug="y", branch="spike/y", confirm=False, run=world.runner(),
+                         primary_root=str(world.repo), wire_env=False)
+
+
+def test_start_is_blocked_while_a_spike_is_past_its_timebox(world, monkeypatch):
+    monkeypatch.setitem(_WORLD_ENV, "GIT_COMMITTER_DATE", "2020-01-01T00:00:00+0000")
+    _spike(world)
+    res = _start_second(world)
+    assert res["status"] == "blocked" and res["expired_spikes"][0]["branch"] == "spike/x", res
+
+
+def test_start_is_allowed_while_the_other_spike_is_fresh(world):
+    _spike(world)
+    assert _start_second(world)["status"] == "planned"

@@ -490,6 +490,8 @@ def _tool_cli_argv(tool_name: str, kwargs: dict[str, Any]) -> list[str] | None:
             argv.append(f"--task-branch-slugs={','.join(str(g) for g in kwargs['slugs'])}")
         if kwargs.get("order") and kwargs["order"] != "given":
             argv.append(f"--task-branch-train-order={kwargs['order']}")
+        if kwargs.get("spike_exit"):
+            argv.append(f"--task-branch-spike-exit={kwargs['spike_exit']}")
         return argv
 
     if tool_name == "release_steward":

@@ -16,7 +16,7 @@ The noc process had no sanctioned middle. Work either paid the full process (spe
 | Base | `origin/dev` | `origin/dev` |
 | Spec, AC ids, red-first, quality keepers | required as usual | not required |
 | Safety invariants (secrets, `--no-verify` and hooks-bypass bans, primary-write guard, prod/data/consent exposure) | apply | **apply, unchanged** |
-| Timebox | none | 2 working days by default; the brief or the owner may set another |
+| Timebox | none | 2 days; past it, no new spike can start until this one is discarded |
 | Lands on `dev` | via the merge queue | **never**: `task_branch` refuses to enqueue, integrate or train a `spike/*` branch and `release_steward` refuses to file one (gate `merge-path:spike-track`, each refusal a `deny` event naming the three exits) |
 | Deploy | via `noc-ship` | never |
 
@@ -34,10 +34,14 @@ The noc process had no sanctioned middle. Work either paid the full process (spe
 python mcp/noctusai/cli.py --task-branch start --task-branch-slug <slug> \
   --task-branch-branch spike/<slug> --task-branch-confirm
 
-# end: record the exit on the pointer, then remove the worktree and the branch
-python mcp/noctusai/cli.py --branch-pointer-update --bp-branch spike/<slug> --bp-status shipped \
-  --bp-notes "exit: learning|spec|dropped — <pointer or reason>"
+# end: saves the exit on the pointer, then discards the worktree, the local and the remote branch
+python mcp/noctusai/cli.py --task-branch cleanup --task-branch-slug <slug> --task-branch-branch spike/<slug> \
+  --task-branch-spike-exit "learning|spec|dropped: <note or pointer>" --task-branch-confirm
 ```
+
+**Only the learning is kept (owner, 2026-12-07).** Cleanup refuses a spike with no exit note, and deletes nothing if the note cannot be saved. Once saved, the code goes for good, uncommitted files included. Spikes cannot pile up: `task_branch start` refuses a new one while another is older than 2 days (calendar days since its first commit), and the session-end sweep lists every open spike with its cleanup command.
+
+**Blocking from day one (owner, 2026-12-07).** The merge refusal skips the usual shadow period: it fires only on a branch deliberately named `spike/`.
 
 The brief of a spike is a question ("can WAHA send a carousel?", "is library X fast enough for Y?"), not a feature. When the answer is known, the spike ends, even before the timebox runs out.
 
