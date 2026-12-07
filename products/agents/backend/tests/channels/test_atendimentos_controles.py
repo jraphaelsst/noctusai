@@ -347,11 +347,33 @@ def test_a_service_reopened_out_of_an_ended_conversation_is_not_a_hand_off_and_k
     assert w.run("reengajamento").status == "normal"
 
 
-@pytest.mark.parametrize("abertura", ["concluido", "transferido", "pausado"])
-def test_the_single_switch_lifts_it_later(monkeypatch, abertura):
+def test_a_lead_handed_to_the_team_once_never_gets_a_follow_up_however_the_later_services_ended(w):
+    t = w.thread()
+    w.mover(t, "concluido", motivo="qualificacao_concluida")
+    assert w.run().prosseguir  # service 2, reopened after the hand-off
+    w.mover(t, "encerrado", ator="sistema", motivo="inatividade")
+    assert w.run().prosseguir  # service 3, reopened out of `encerrado`: the hand-off of service 1 still counts
+    assert w.run("reengajamento").status == "reengajamento_ignorado"
+
+
+def test_a_hand_off_pause_somebody_resumed_still_blocks_the_follow_ups(w):
+    t = w.thread()
+    w.mover(t, "pausado", ator="usuario", motivo="atendente_assumiu")
+    w.mover(t, "ativo", ator="usuario", motivo="retomado", de=("pausado",))
+    assert w.run("reengajamento").status == "reengajamento_ignorado"
+
+
+def test_an_expired_timed_pause_does_not_lift_the_follow_up_block():
+    part = ParticipanteView("pausado", AGORA - timedelta(days=5), AGORA - timedelta(days=2),
+                            AGORA - timedelta(hours=1), ja_entregue=True)
+    thread = ThreadView(ultima_mensagem_lead_em=AGORA - timedelta(hours=2))
+    assert decidir("ligado", thread, part, "reengajamento", AGORA).status == "reengajamento_ignorado"
+
+
+def test_the_single_switch_lifts_it_later(monkeypatch):
     from app.channels import controles
 
-    part = ParticipanteView("ativo", AGORA - timedelta(days=5), reaberto_apos_entrega=True)
+    part = ParticipanteView("ativo", AGORA - timedelta(days=5), ja_entregue=True)
     thread = ThreadView(ultima_mensagem_lead_em=AGORA)
     assert decidir("ligado", thread, part, "reengajamento", AGORA).status == "reengajamento_ignorado"
     monkeypatch.setattr(controles, "REENGAJAR_APOS_ENTREGA", True)

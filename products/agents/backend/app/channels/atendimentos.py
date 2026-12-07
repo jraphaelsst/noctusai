@@ -32,6 +32,7 @@ __all__ = [
     "derivar_atendimentos",
     "entrega_a_equipe",
     "inicio_do_atendimento_atual",
+    "ja_entregue",
     "motivo_do_reinicio",
     "numero_do_proximo",
 ]
@@ -85,6 +86,11 @@ def _e_fim(ev: Any) -> bool:
     if para in _ESTADOS_DE_FIM:
         return True
     return para == "pausado" and entrega_a_equipe(_get(ev, "ator_tipo"), _get(ev, "motivo"))
+
+
+def ja_entregue(eventos: Sequence[Any], agent_id: UUID | None = None) -> bool:
+    """Was this conversation EVER handed to the team (concluded, transferred, a hand-off pause), in any service?"""
+    return any(_e_fim(e) and _get(e, "para") != "encerrado" for e in _ordenados(eventos, agent_id))
 
 
 @dataclass(frozen=True)
