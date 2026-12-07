@@ -1,0 +1,16 @@
+[importlinter]
+root_package = loja
+
+[importlinter:contract:direcao]
+name = Direção: app usa pedidos, pedidos usa catálogo e estoque, nunca ao contrário
+type = layers
+layers =
+    loja.app
+    loja.pedidos
+    loja.catalogo | loja.estoque
+    loja.banco
+    loja.erros
+
+[importlinter:contract:porta]
+name = Porta da frente: ninguém importa o _interno de outro módulo
+type = private_modules
