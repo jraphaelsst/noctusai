@@ -1,4 +1,4 @@
-import uuid
+import logging, uuid
 
 from loja import catalogo, estoque
 from loja.banco import transacao
@@ -6,7 +6,7 @@ from loja.erros import Conflito, Indisponivel, NaoExiste
 
 
 def preparar(con):
-    con.execute("""CREATE TABLE pedidos_pedidos (id TEXT PRIMARY KEY, cliente TEXT CHECK (length(cliente) > 0),
+    con.execute("""CREATE TABLE IF NOT EXISTS pedidos_pedidos (id TEXT PRIMARY KEY, cliente TEXT CHECK (length(cliente) > 0),
                    sku TEXT, qtd INT, total_centavos INT, status TEXT)""")
 
 
@@ -61,12 +61,17 @@ def reconciliar():
     with transacao() as con:
         sql = "SELECT * FROM pedidos_pedidos WHERE status IN ('pendente', 'cancelando')"
         abertos = con.execute(sql).fetchall()
+    retomados = 0
     for p in abertos:
-        if p["status"] == "pendente":
-            _tentar_confirmar(p["id"], p["sku"], p["qtd"])
-        else:
-            _tentar_devolver(p["id"])
-    return len(abertos)
+        try:
+            if p["status"] == "pendente":
+                _tentar_confirmar(p["id"], p["sku"], p["qtd"])
+            else:
+                _tentar_devolver(p["id"])
+            retomados += 1
+        except Exception:  # um pedido com problema não pode impedir os outros
+            logging.exception("reconciliar: pedido %s falhou", p["id"])
+    return retomados
 
 
 def ver(id):

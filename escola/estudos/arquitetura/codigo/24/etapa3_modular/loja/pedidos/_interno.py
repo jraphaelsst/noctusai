@@ -6,7 +6,7 @@ from loja.erros import Conflito, NaoExiste
 
 
 def preparar(con):
-    con.execute("""CREATE TABLE pedidos_pedidos (id TEXT PRIMARY KEY, cliente TEXT CHECK (length(cliente) > 0),
+    con.execute("""CREATE TABLE IF NOT EXISTS pedidos_pedidos (id TEXT PRIMARY KEY, cliente TEXT CHECK (length(cliente) > 0),
                    sku TEXT, qtd INT, total_centavos INT, status TEXT)""")
 
 

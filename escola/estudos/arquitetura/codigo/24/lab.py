@@ -43,15 +43,24 @@ class Sistema:
         self.processos = []
 
     def ligar(self, dados):
+        self.dados = dados
         ambiente = {"DADOS": dados, "PYTHONDONTWRITEBYTECODE": "1"}
         if self.distribuido:
             self.p_estoque, url = subir(self.pasta, "servico_estoque.app:app", ambiente)
             self.processos.append(self.p_estoque)
             ambiente["URL_ESTOQUE"] = url
             self.estoque = httpx.Client(base_url=url, timeout=10)
-        p, url = subir(self.pasta, self.alvo, ambiente)
-        self.processos.append(p)
-        self.loja = httpx.Client(base_url=url, timeout=10)
+        self.ambiente = ambiente
+        self.ligar_loja()
+
+    def ligar_loja(self):
+        self.p_loja, self.url_loja = subir(self.pasta, self.alvo, self.ambiente)
+        self.processos.append(self.p_loja)
+        self.loja = httpx.Client(base_url=self.url_loja, timeout=10)
+
+    def matar_loja(self):
+        self.p_loja.kill()
+        self.p_loja.wait()
 
     def desligar(self):
         for p in self.processos:

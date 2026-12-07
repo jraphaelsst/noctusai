@@ -46,6 +46,7 @@ def reservar(i: Item):
 def devolver(i: Item):
     with conectar() as con:
         con.execute("UPDATE saldos SET saldo = saldo + ? WHERE sku = ?", (i.qtd, i.sku))
+    _atrasar()
     return {"ok": True}
 
 

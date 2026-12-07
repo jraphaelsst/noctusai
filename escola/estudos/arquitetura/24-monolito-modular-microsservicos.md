@@ -13,73 +13,59 @@ Quatro palavras que o capítulo inteiro usa:
 - **Monólito:** um sistema com uma única unidade de deploy. Muda uma linha, publica tudo. A palavra não diz se o código é bagunçado ou limpo [54].
 - **Serviço:** uma parte do sistema que roda em processo próprio e conversa com as outras pela rede. **Microsserviços** é o estilo em que o sistema inteiro é um conjunto de serviços pequenos, organizados por assunto do negócio e publicados de forma independente [11].
 
-O fio do capítulo é uma loja com três operações: ver um produto, comprar e cancelar. Ela começa num arquivo só e chega a dois programas na rede. Os mesmos testes passam em todas as etapas. No fim, a versão distribuída quebra de um jeito que a anterior não podia quebrar, e consertamos.
+O fio do capítulo é uma loja com três operações: ver um produto, comprar e cancelar. Ela começa num arquivo só e chega a dois programas na rede. Ela se comporta igual em todas as etapas, nos seis casos testados. No fim, a versão distribuída quebra de um jeito que a anterior não podia quebrar, e consertamos.
 
 ## 2. História e evolução
 
-Duas perguntas se repetem há mais de cinquenta anos: **onde cortar** o programa e **se o corte deve passar pela rede**. (Na tabela, a última coluna é nossa leitura.)
-
-| Quando | O que aconteceu | O que doía antes | O que criou de novo |
-|---|---|---|---|
-| 1964 | IBM System/360 | trocar de máquina era reescrever os programas [4] | software que sobrevive à máquina, e portanto envelhece |
-| 1968 | Dijkstra contra o `go to` | impossível acompanhar a execução lendo o texto [3] | programas em blocos; falta dizer como agrupar os blocos |
-| 1968 | Conway publica sua observação | ninguém explicava por que os sistemas saem com a forma que saem | a organização do time vira parte da arquitetura [2] |
-| 1972 | Parnas: esconder decisões | dividir por passos espalhava cada mudança [1] | um critério para cortar, sem ferramenta que o imponha |
-| 1974 | *Structured Design*: coesão e acoplamento | faltava vocabulário para comparar cortes [6] | as duas palavras que usamos até hoje |
-| anos 90 | cliente-servidor, três camadas, objetos distribuídos | cada programa falava direto com o banco [5] | a ideia perigosa de que a rede pode ser invisível [9] |
-| 1997 | "Big ball of mud" | a bagunça era comum e não tinha nome | vocabulário para falar dela [7] |
-| anos 2000 | SOA e barramentos | integrar sistemas grandes entre si | inteligência demais no meio do caminho [11] |
-| 2014 | artigo *Microservices* | SOA queria dizer coisas demais [11] | um nome claro, e uma moda |
-| 2015 | *Monolith First* | times adotando microsserviços cedo demais [13] | um debate que continua [14] |
-| 2018–2023 | voltas documentadas | o custo de operar muitas peças [15][16][17] | a pergunta passa a ser caso a caso |
+Duas perguntas se repetem há mais de cinquenta anos: **onde cortar** o programa e **se o corte deve passar pela rede**. Os subtítulos formam a linha do tempo.
 
 ### 1964–1974: aprender a cortar
 
-Antes do System/360, lançado em 7 de abril de 1964, comprar um computador novo obrigava a jogar fora os programas. Nele, o software escrito para uma máquina da linha rodava nas outras [4]. O programa deixou de morrer com a máquina.
+Em 1964, o IBM System/360 permitiu que o software de uma máquina rodasse nas outras da linha; antes, trocar de máquina era jogar fora os programas [4]. O programa passou a durar, e a precisar ser mudado.
 
-Em 1968, Edsger Dijkstra publicou a carta que ficou famosa como "Go To Statement Considered Harmful". O argumento: com saltos livres para qualquer linha, perde-se a ligação entre o texto do programa e o que acontece quando ele roda. Estruturas como condição, repetição e procedimento mantêm essa ligação [3].
+Em 1968, Edsger Dijkstra mostrou que saltos livres (`go to`) cortam a ligação entre o texto do programa e o que acontece quando ele roda. Condição, repetição e procedimento a preservam [3].
 
-Faltava o critério de agrupamento. Em 1972, **David Parnas** pegou um programa pequeno, um gerador de índice, e o dividiu de dois jeitos [1]:
+Faltava um critério para agrupar. Em 1972, **David Parnas** pegou um programa pequeno, um gerador de índice, e o dividiu de dois jeitos [1]:
 
 - **Pelo fluxograma:** um módulo por passo (ler, deslocar, ordenar, imprimir). É o jeito intuitivo. Os módulos compartilham o formato dos dados na memória.
 - **Por decisão escondida:** cada módulo guarda uma decisão que pode mudar, e ninguém de fora a conhece.
 
-Depois perguntou: e se mudar o jeito de guardar as linhas na memória? Na primeira divisão, **todos os módulos mudam**. Na segunda, **um** [1]. Ele conclui que começar pelo fluxograma é quase sempre errado, e propõe começar por uma lista das decisões difíceis ou prováveis de mudar: cada módulo esconde uma. Isso se chama **ocultação de informação** (*information hiding*). Parnas já avisava do custo: se cada acesso virar uma chamada de rotina, a versão boa tende a ser menos eficiente [1].
+Depois perguntou: e se mudar o jeito de guardar as linhas na memória? Na primeira divisão, **todos os módulos mudam**. Na segunda, **um** [1]. Ele conclui que começar pelo fluxograma é quase sempre errado, e propõe começar por uma lista das decisões difíceis ou prováveis de mudar: cada módulo esconde uma. Isso se chama **ocultação de informação** (*information hiding*).
 
 **Nossa leitura:** guarde essa ideia. Muito serviço mal cortado hoje é um corte pelo fluxograma, com rede no meio.
 
 ### 1968: Conway e o organograma
 
-Melvin Conway enviou o artigo à *Harvard Business Review* em 1967. Foi recusado por não provar a tese, e saiu na revista *Datamation* em abril de 1968 [2]. A tese: uma organização que projeta um sistema produz um desenho que copia a estrutura de comunicação dela mesma. Conway diz que o nome "lei de Conway" veio de Fred Brooks [2]; o dicionário de pioneiros da IEEE diz que foi George Mealy, num simpósio de julho de 1968 [6]. As fontes divergem.
+Em abril de 1968, Melvin Conway publicou uma tese: uma organização que projeta um sistema produz um desenho que copia a estrutura de comunicação dela mesma [2]. (Sobre quem chamou isso de "lei de Conway", as fontes divergem: Brooks, segundo Conway [2]; Mealy, segundo a IEEE [6].)
 
 A consequência prática aparece décadas depois, com um nome: **manobra inversa de Conway**, que é dividir os times primeiro para que o software saia dividido do mesmo jeito [47].
 
 ### Anos 90: a rede entra em cena
 
-**Cliente-servidor** é o arranjo em que o programa na mesa do usuário pede dados a um servidor. Um documento interno da Amazon, de 1998 e publicado em 2022, descreve a dor: as aplicações acessavam o banco direto e carregavam dentro de si o modelo de dados. Mudar uma tabela obrigava a mudar programas, mesmo sem mudar a função. A proposta era passar a três camadas, com uma interface entre quem usa e o dado [5].
+**Cliente-servidor** é o arranjo em que o programa do usuário pede dados a um servidor. Um documento interno da Amazon, de 1998, descreve a dor: as aplicações acessavam o banco direto, e mudar uma tabela obrigava a mudar programas. A proposta era pôr uma interface no meio [5].
 
-**Três camadas** (ou *n-tier*) separa apresentação, regra e dados, podendo pôr cada parte em máquinas diferentes. Separar em máquinas ajuda a escalar e custa latência [51].
+**Três camadas** (ou *n-tier*) separa apresentação, regra e dados. Pôr cada parte em uma máquina ajuda a escalar e custa latência [51].
 
-Ao mesmo tempo vieram os **objetos distribuídos**. O CORBA, padrão da OMG (fundada em 1989), permitia que programas de fabricantes e linguagens diferentes trabalhassem juntos pela rede [8]. A promessa de tecnologias como essa era a **transparência**: o código chamaria um objeto sem saber se ele estava na mesma memória ou em outra máquina [10].
+Os **objetos distribuídos**, como o padrão CORBA [8], prometiam **transparência**: o código chamaria um objeto sem saber se ele estava na mesma memória ou em outra máquina [10].
 
-Em 1994, quatro engenheiros explicaram por que isso não se sustenta [9]. A chamada remota difere da local em quatro pontos: latência, acesso à memória, concorrência e **falha parcial**. O último é o que importa: numa rede, uma parte pode quebrar e a outra seguir viva, **sem ninguém que saiba dizer o que aconteceu**. A queda do cabo é indistinguível da queda da máquina do outro lado. Na mesma memória isso não existe: a função pode dar erro, mas sempre termina, e não há dúvida sobre quanto dela rodou. Martin Fowler resumiu o conselho na "primeira lei dos objetos distribuídos": não distribua seus objetos [10].
+Em 1994, quatro engenheiros explicaram por que isso não se sustenta [9]. A chamada remota difere da local em quatro pontos: latência, acesso à memória, concorrência e **falha parcial**. O último é o que importa: numa rede, uma parte pode quebrar e a outra seguir viva, **sem ninguém que saiba dizer o que aconteceu**. A queda do cabo é indistinguível da queda da máquina do outro lado. Entre funções na mesma memória, dizem os autores, essa dúvida não existe. Martin Fowler resumiu o conselho na "primeira lei dos objetos distribuídos": não distribua seus objetos [10].
 
 ### 1997: o nome da bagunça
 
-Brian Foote e Joseph Yoder chamaram de **big ball of mud** (grande bola de lama) o sistema de estrutura casual, guiado mais pela pressa que pelo projeto [7]. O artigo não zomba: lista as forças que levam até lá. Falta tempo, arquitetura custa agora e paga depois, no começo ninguém entende o domínio, e qualidade interna não se vê. Código descartável funciona, e por funcionar, fica.
+Brian Foote e Joseph Yoder descreveram e popularizaram a **big ball of mud** (grande bola de lama); o nome, contam eles, foi sugerido por Brian Marick [7]. É o sistema de estrutura casual, guiado mais pela pressa que pelo projeto [7]. As forças que levam até lá: falta tempo, arquitetura custa agora e paga depois, e código descartável que funciona acaba ficando.
 
 ### Anos 2000: SOA, barramentos e as primeiras empresas de serviços
 
-**SOA** quer dizer arquitetura orientada a serviços. Segundo Lewis e Fowler, o rótulo cobria coisas demais, e na maioria das vezes significava integrar monólitos com um **ESB** (*enterprise service bus*, barramento corporativo): um programa no meio que roteia, transforma mensagens e até aplica regras de negócio. O problema: a complexidade ficava escondida no meio [11]. Não confirmamos quem cunhou o termo SOA, então deixamos o nome de fora.
+**SOA** quer dizer arquitetura orientada a serviços. Segundo Lewis e Fowler, o rótulo cobria coisas demais, e na maioria das vezes significava integrar monólitos com um **ESB** (barramento corporativo): um programa no meio que roteia mensagens e até aplica regras de negócio, escondendo ali a complexidade [11].
 
 Dois casos de quem foi para serviços por necessidade:
 
 - **Amazon:** o manifesto de 1998 iniciou a saída do monólito para serviços [5][17].
-- **Netflix:** em 2008, uma corrupção de banco deixou a empresa três dias sem enviar DVDs. Ela decidiu abandonar pontos únicos de falha e migrou para a nuvem, passando de um monólito a centenas de microsserviços. Levou cerca de **sete anos** e terminou em janeiro de 2016 [12].
+- **Netflix:** depois de uma corrupção de banco em 2008, migrou para a nuvem e foi de um monólito a centenas de microsserviços. Levou cerca de **sete anos** [12].
 
 ### 2014–2015: o nome e o contra-ataque
 
-O termo "microservice" foi discutido num encontro de arquitetos perto de Veneza em maio de 2011 e adotado pelo mesmo grupo em maio de 2012. O artigo de James Lewis e Martin Fowler é de março de 2014 [11]. Uma das características que ele lista é o oposto do ESB: **pontas inteligentes e canos burros**. A lógica fica nos serviços; a rede só transporta.
+O artigo *Microservices*, de James Lewis e Martin Fowler, é de março de 2014; o termo circulava desde 2011 [11]. Uma das características que ele lista é o oposto do ESB: **pontas inteligentes e canos burros**. A lógica fica nos serviços; a rede só transporta.
 
 Um ano depois, Fowler publicou *Monolith First*: quase todo caso de sucesso que ele conhecia começou como monólito e foi dividido; os que nasceram distribuídos costumavam se complicar. Ele mesmo avisa que a evidência é limitada e anedótica [13].
 
@@ -92,12 +78,12 @@ Essas histórias costumam ser recontadas como "empresa X abandonou os microsserv
 | Caso | O que de fato mudou | Por quê | O que perderam (dito por eles) |
 |---|---|---|---|
 | **Segment**, 2018 [15] | só a parte que envia dados a destinos externos: mais de 140 serviços viraram um | bibliotecas comuns divergiam entre serviços; a carga de operação crescia a cada destino novo | um erro num destino pode derrubar todos; o cache em memória rende menos |
-| **Istio**, 2020 [16] | o plano de controle (a parte que configura a malha): vários programas viraram um | uma equipe só operava tudo, e tudo saía sempre na mesma versão | o texto só cita ganhos |
+| **Istio**, 2020 [16] | o *plano de controle*: o Istio é uma **malha de serviços** (cuida da comunicação entre programas), e essa é a parte que a configura. Vários programas viraram um | a divisão seguia os times que desenvolviam o Istio, mas, na grande maioria das instalações, uma equipe só operava tudo; e tudo saía na mesma versão | o texto só cita ganhos |
 | **Prime Video**, 2023 [17] | uma ferramenta de monitoramento de transmissões; as transmissões ao vivo continuaram distribuídas | a análise do time apontou para isso | não conseguimos abrir o post original, então não repetimos os números dele |
 
 E o caso de quem **não saiu**: a **Shopify**, cujo monólito já passou pelas mãos de mais de mil pessoas. Em 2016 os problemas passaram dos benefícios. Ela avaliou microsserviços e preferiu dividir por dentro: um **monólito modular** [18].
 
-**Nossa leitura.** Segment e Istio concordam num ponto: rede sem independência é custo sem retorno. No Istio, nada era independente. Na Segment, a biblioteca comum amarrava tudo.
+**Nossa leitura.** Na Segment e no Istio, a independência que pagaria a rede não apareceu. São dois casos, não uma lei: o próprio texto do Istio elogia microsserviços quando há times separados, ou quando publicar e escalar à parte vale mais que o custo de coordenar [16].
 
 ## 3. Como funciona por dentro
 
@@ -108,7 +94,9 @@ flowchart LR
   I["0 · Ideia<br/>papel, planilha"] -->|"alguém usa<br/>toda semana"| S["1 · Script<br/>um arquivo"]
   S -->|"medo de mexer"| O["2 · Organizado<br/>pastas por tipo"]
   O -->|"mudar A<br/>quebra B"| M["3 · Monólito modular<br/>fronteiras vigiadas"]
+  M -->|"um trabalho pesado<br/>atrapalha o resto"| C["Modular + outro processo<br/>(opção C, seção 9)"]
   M -->|"uma parte precisa ser<br/>independente, com número"| V["4 · Um serviço extraído"]
+  C -->|"ainda não basta"| V
   V -->|"muitos times<br/>se esperando"| D["Microsserviços"]
   V -.->|"a independência<br/>não veio"| M
   D -.->|"idem"| M
@@ -128,16 +116,16 @@ Pular etapas tem um custo específico: **mover uma fronteira dentro de um proces
 
 ### 3.2 Coesão, acoplamento e conascência
 
-**Coesão** é o quanto as coisas dentro de um módulo pertencem umas às outras [21]. **Acoplamento** é o quanto um módulo depende dos outros. As duas ideias são de Larry Constantine, dos anos 60 [6]. O objetivo: coesão alta, acoplamento baixo. Um teste prático: *quando o negócio pede uma mudança, quantas pastas eu abro?*
+**Coesão** é o quanto as coisas dentro de um módulo pertencem umas às outras [21]. **Acoplamento** é o quanto um módulo depende dos outros. As duas ideias são de Larry Constantine, publicadas em 1968 e retomadas em 1974 [6]. O objetivo: coesão alta, acoplamento baixo. Um teste prático: *quando o negócio pede uma mudança, quantas pastas eu abro?*
 
-Só "acoplado" é vago. **Conascência** (*connascence*) dá graus. O termo foi usado por Meilir Page-Jones em 1992: duas partes são conascentes quando precisam **concordar** em algo [20]. Na loja:
+Só "acoplado" é vago. **Conascência** (*connascence*) dá graus. O termo foi usado por Meilir Page-Jones em 1992: duas partes são conascentes quando precisam **concordar** em algo [20]. Na loja, cujo código aparece na seção 4:
 
 | Elas precisam concordar em… | Nome | Na loja (etapa 1) | Como enfraquecer |
 |---|---|---|---|
 | um nome | de nome | `total_centavos` no JSON | é a forma mais fraca; aceite |
 | o significado de um valor | de significado | `st = 1` quer dizer confirmado | usar o texto `'confirmado'` |
 | uma ordem | de posição | `r[3]` é a quantidade | acessar pelo nome da coluna |
-| a ordem de execução | de execução | reservar antes de gravar | pôr os dois passos atrás de uma função |
+| a ordem de execução | de execução | gravar "pendente" antes de chamar o estoque (etapa 5) | pôr os dois passos atrás de uma função, `criar` |
 | o tempo | de tempo | o prazo do cliente e a demora do servidor (etapa 4) | tornar a repetição inofensiva |
 
 Três medidas dizem se preocupa [20]: **força** (o quanto é difícil achar e refatorar), **grau** (quantos concordam) e **localidade** (estão perto ou longe no código). A regra que sai daí: **conascência forte só entre vizinhos**. Dentro da mesma função, `r[3]` é feio. Entre dois serviços, um valor mágico é uma bomba. Extrair um serviço pega conascências que eram locais e as deixa distantes: por isso o capítulo insiste em arrumar antes de separar.
@@ -178,7 +166,7 @@ Promessa sem vigia não dura. O próprio Fowler admite que nada impede um monól
 sequenceDiagram
   participant P as pedidos
   participant E as estoque
-  Note over P,E: Mesmo processo: 2 resultados possíveis
+  Note over P,E: Entre módulos, mesmo processo: 2 resultados
   P->>E: reservar()
   E-->>P: deu certo, ou deu erro
   Note over P,E: Pela rede: 3 resultados possíveis
@@ -188,18 +176,18 @@ sequenceDiagram
   Note over P: prazo esgotado: gravou ou não gravou?
 ```
 
-O terceiro resultado é o **"não sei"**. A AWS escreve isso sem rodeio: um prazo estourado ou uma falha não significa que o efeito não aconteceu [31]. Tudo o que a distribuição acrescenta nasce daí ou da distância:
+O terceiro resultado é o **"não sei"**. (Ele já existe entre o navegador e a loja, em todas as etapas: se a resposta se perde e o comprador clica de novo, saem dois pedidos. Extrair um serviço põe o mesmo problema **dentro** do sistema.) A AWS escreve isso sem rodeio: um prazo estourado ou uma falha não significa que o efeito não aconteceu [31]. Tudo o que a distribuição acrescenta nasce daí ou da distância:
 
 | Acréscimo | No monólito | Com serviços |
 |---|---|---|
 | **Falha parcial** | não existe entre módulos [9] | o outro pode cair sozinho, ou só parecer que caiu |
-| **Latência** | 0,08 µs por chamada [E5] | ~500 µs na mesma máquina [E5]; mais entre máquinas |
+| **Latência** | fração de µs, para uma função mínima [E5] | centenas de µs na mesma máquina [E5]; mais entre máquinas |
 | **Dado dividido** | uma transação cobre tudo | transação distribuída é difícil; aceita-se **consistência eventual** (os dados batem depois de um tempo) e compensa-se o erro [11] |
-| **Versões** | tudo sobe junto | a versão velha e a nova convivem; o contrato precisa aceitar as duas [36] |
+| **Versões** | tudo sobe junto | a versão velha e a nova convivem; o **contrato** (o formato combinado entre elas) precisa aceitar as duas [36] |
 | **Deploy** | um | um por serviço, automatizado [46] |
 | **Observabilidade** (enxergar por fora o que se passa dentro) | um log | rastreio distribuído, que segue o pedido entre serviços [53] |
-| **Custo** | um processo | mais processos, mais bancos, mais plantão [15] |
-| **Time** | qualquer estrutura serve | só rende se os serviços espelharem times reais [16] |
+| **Custo** | um processo | mais processos, mais bancos, mais **plantão** (alguém acionado quando cai) [15] |
+| **Time** | qualquer estrutura serve | rende mais quando serviços correspondem a times diferentes, ou quando publicar e escalar à parte compensa [16] |
 
 **Transação** é um grupo de gravações que vale inteiro ou não vale (capítulo 13). Perder isso é o preço menos visível, e é o que vamos quebrar na seção 4.
 
@@ -258,7 +246,7 @@ def criar(cliente, sku, qtd):
 
 Repare no `con` passado adiante: é a conexão com o banco. Ela faz a reserva e o pedido caírem **na mesma transação**. É confortável, e é a primeira coisa que a rede vai tirar.
 
-**O vigia.** O **import-linter** é uma ferramenta que lê os `import` do projeto e reprova os proibidos [22]. O arquivo [`.importlinter`](codigo/24/etapa3_modular/.importlinter) declara dois contratos:
+**O vigia.** O **import-linter** é uma ferramenta que lê os `import` do projeto e reprova os proibidos [22]. O arquivo [`.importlinter`](codigo/24/etapa3_modular/.importlinter) declara dois contratos (aqui, regras que a ferramenta confere):
 
 ```ini
 [importlinter:contract:direcao]
@@ -310,6 +298,8 @@ pedidos usa a porta pública:
  t
 ```
 
+**E a transação única?** Um usuário por módulo não a impede, desde que haja **uma conexão só**: quem começa a operação (`pedidos`) abre a conexão com o próprio usuário, grava o pedido e chama a função `estoque.reservar` ali mesmo. A função entra na transação de quem chamou: se o pedido falha, a reserva se desfaz junto. O roteiro ganhou essa prova, *ainda não executada*. O preço: a porta do módulo vira função SQL.
+
 A função é `SECURITY DEFINER`: roda com os direitos do dono, não de quem chama. Por isso fixa o `search_path`, como a documentação manda, para ninguém trocar o que ela enxerga [27].
 
 ### 4.4 Etapa 4: o estoque vira um serviço (do jeito ingênuo)
@@ -344,6 +334,8 @@ Parece código responsável: tem prazo e nova tentativa.
 
 ### 4.5 Os mesmos testes, cinco vezes
 
+> **Atenção.** As saídas abaixo, e as das seções 4.6, 4.7 e 5.2, são de execuções completas, mas anteriores à revisão do código. Falta rodar de novo. O que nunca rodou está marcado *não executado*.
+
 [`testes/test_comportamento.py`](codigo/24/testes/test_comportamento.py) só conhece a API HTTP. Ele sobe cada etapa de verdade e roda os mesmos seis testes, 6 × 5 = 30 [E1]:
 
 ```text
@@ -374,7 +366,7 @@ Um por um:
 - **A: a transação sumiu.** O pedido foi recusado pelo banco da loja. Na etapa 3, a reserva foi desfeita junto. Na 4, a reserva já tinha sido gravada em outro banco: **um café evaporou**.
 - **B: a nova tentativa cobrou duas vezes.** O serviço gravou, a resposta atrasou, o cliente repetiu. O pedido de 1 baixou **2**, e o comprador viu "confirmado". É o pior caso: **nada pareceu dar errado**.
 - **C: sumiram dois cafés e não há pedido.** O cliente desistiu sem saber que as duas tentativas tinham valido.
-- **D: o lado bom.** Com o estoque fora do ar não se compra, mas ver pedidos antigos e a vitrine continua funcionando. Isolar falhas é um benefício real, e só existe porque o código trata a ausência (`"disponivel": None`).
+- **D: o lado bom.** Com o estoque fora do ar não se compra, mas ver pedidos antigos e a vitrine continua funcionando. Isolar falhas é um benefício real, e só existe porque o código trata a ausência (`"disponivel": None`). **Mas D é o caso mais gentil:** a conexão é recusada na hora, com um comprador só. Se o serviço ficar **lento**, a história muda (acidente E, seção 4.8).
 
 ```mermaid
 sequenceDiagram
@@ -443,13 +435,34 @@ ETAPA 5   (saldo inicial do café: 5; cada acidente compra 1)
   D. serviço fora do ar: ver pedido antigo       HTTP 200  pedido=confirmado  saldo do café=None
 ```
 
-Todos os saldos corretos. E veja o que custou: um status novo que o comprador enxerga, uma tabela nova, uma tarefa de reconciliação, e a resposta `202`, "aceitei, ainda não sei". **A rede não deixou a loja manter a mesma promessa; mudou o produto.** Isso é conversa com o dono do negócio, não detalhe técnico.
+Nestes quatro acidentes, os saldos ficaram certos. Um cuidado ao ler o A: na etapa 5 o pedido é recusado **antes** de qualquer chamada de rede. Ele mostra o ganho de anotar primeiro, mas não testa uma queda depois da reserva; isso é o acidente F. E veja o que custou: um status novo que o comprador enxerga, uma tabela nova, uma tarefa de reconciliação, e a resposta `202`, "aceitei, ainda não sei". **A rede não deixou a loja manter a mesma promessa; mudou o produto.** Isso é conversa com o dono do negócio, não detalhe técnico.
 
-O que a etapa 5 **não** tem: autenticação entre os programas, agendador, alerta para pedido parado em `pendente`. As formas gerais dessa solução (saga, outbox) estão no capítulo 25.
+O que a etapa 5 **não** tem: autenticação entre os programas, agendador, limite de tentativas na reconciliação, alerta para pedido parado em `pendente`, e uma chave enviada **pelo comprador**: repetir o `POST /pedidos` ainda cria dois pedidos. As formas gerais dessa solução (saga, outbox) estão no capítulo 25.
+
+### 4.8 Três acidentes mais duros
+
+*Não executado.* [`falha/provocar_mais.py`](codigo/24/falha/provocar_mais.py) compara as etapas 4 e 5. Abaixo está o que **esperamos** pela leitura do código:
+
+| Acidente | Etapa 4 | Etapa 5 |
+|---|---|---|
+| **E. Estoque lento, seis compradores** | a loja trava, até para ver pedido antigo | ver pedido continua rápido; compras ficam pendentes |
+| **F. A loja morre depois de reservar** | café reservado, nenhum pedido | pedido `pendente`; reconciliar confirma, sem baixar de novo |
+| **G. Cancelar, duas respostas perdidas** | devolve dois cafés, e o pedido segue `confirmado` | fica `cancelando`; reconciliar conclui, devolvendo um |
+
+O E vem de uma linha fora do lugar. A etapa 4 chama a rede **dentro** da transação:
+
+```python
+    with transacao() as con:             # BEGIN IMMEDIATE: trava o banco da loja
+        total = ...
+        estoque.reservar(sku, qtd)       # até 1 segundo esperando a rede, com a trava na mão
+        con.execute("INSERT ...")
+```
+
+No nosso código, até as leituras pedem essa trava. A lentidão do vizinho vira lentidão da loja inteira. A etapa 5 fecha a transação **antes** de chamar. Regra: **nunca espere a rede segurando uma trava**.
 
 ## 5. Arquitetura
 
-### 5.1 Migrar sem parar: quatro padrões
+### 5.1 Migrar aos poucos: quatro padrões
 
 **Figueira estranguladora** (*strangler fig*): crescer o novo em volta do velho até o velho poder sair. Fowler tirou o nome de uma planta que viu na Austrália em 2001 [34]. Passo a passo:
 
@@ -466,8 +479,6 @@ flowchart LR
   F -->|"/estoque"| N[serviço novo]
 ```
 
-Cuidado: a fachada não pode virar gargalo nem ponto único de falha [34].
-
 **Ramo por abstração** (*branch by abstraction*): a mesma ideia **dentro** do código, quando não há rota para desviar [35].
 
 1. Crie uma abstração na frente da peça a trocar. Na loja, as funções `reservar/devolver/disponivel`.
@@ -478,7 +489,7 @@ Cuidado: a fachada não pode virar gargalo nem ponto único de falha [34].
 
 Foi o caminho da etapa 3 para a 4, com uma lição: a abstração "vazou" (o `con` precisou sair). Uma boa interface interna nem sempre é uma boa interface de rede [11].
 
-**Execução paralela** (*parallel run*): rodar o velho e o novo com o mesmo pedido, **responder com o velho** e comparar. O GitHub publicou a biblioteca Scientist para isso: devolve sempre o resultado do código original, e registra tempo e diferenças do candidato [37]. Serve para leituras. Para **escrita**, rodar os dois repete o efeito: a recomendação da própria biblioteca é gravar nos dois lados de forma controlada e conferir na leitura [37].
+**Execução paralela** (*parallel run*): rodar o velho e o novo com o mesmo pedido, **responder com o velho** e comparar. O GitHub publicou a biblioteca Scientist para isso: devolve sempre o resultado do código original, e registra tempo e diferenças do candidato [37]. Serve para leituras. Para **escrita**, rodar os dois repete o efeito: a biblioteca sugere gravar nos dois sistemas e conferir na leitura [37]. **Isso conflita com a seção 5.2**, que pede uma só cópia gravável [38]. Nossa escolha, ao separar bancos: execução paralela só para leitura. Duas gravações sem transação comum repetem o acidente A.
 
 **Expandir e contrair** (*expand-contract*, ou *parallel change*): mudar um contrato sem quebrar quem usa [36]. Exemplo: renomear `preco` para `preco_centavos`.
 
@@ -507,7 +518,7 @@ flowchart TB
   E --> F["6 · Dias depois: apagar o antigo"]
 ```
 
-A ordem segue a linha do roteiro de Praful Todkar, que detalha nove passos [38]. O nosso [`banco/dividir.sh`](codigo/24/banco/dividir.sh) executa os seis de verdade, entre dois bancos Postgres [E7]:
+Praful Todkar detalha nove passos, com uma diferença importante: **primeiro** sobe o serviço novo ainda ligado às tabelas do monólito, leva todos os clientes para ele, e **só depois** troca o banco [38]. É mais seguro, porque muda uma coisa por vez. O nosso roteiro mostra só a segunda metade, a do dado; num sistema real, faça a primeira antes. O [`banco/dividir.sh`](codigo/24/banco/dividir.sh) executa os seis passos, entre dois bancos Postgres [E7]:
 
 ```text
 [3. ligar a captura de mudanças (antigo -> novo)]
@@ -529,25 +540,38 @@ ERROR:  permission denied for table saldos
   novo:   cafe=2 caneca=10
 ```
 
-Três detalhes que decidem se a virada é segura:
+**Não é "sem parar".** Entre o `REVOKE` no antigo e o `GRANT` no novo, ninguém grava estoque: as compras falham ou esperam. A janela dura o que a cópia levar para alcançar. Escolha um horário calmo, ou aceite pedidos como `pendente`.
+
+**A volta, e o ponto sem volta:**
+
+| Momento | Como voltar |
+|---|---|
+| até a conferência do passo 5 | `GRANT` de novo no antigo, que ainda tem tudo |
+| novo aberto, **antes** da primeira gravação | fechar o novo e reabrir o antigo |
+| **depois da primeira gravação no novo: ponto sem volta do nosso roteiro** | só copiando as gravações novas para trás |
+| depois de apagar a tabela antiga | restaurar e reaplicar tudo o que mudou |
+
+O padrão da Microsoft adia esse ponto: mantém a tabela antiga e a sincronização vivas por um tempo, e só apaga no fim [34]. Para dado que vale dinheiro, faça isso.
+
+Três detalhes da virada:
 
 - **Fechar a escrita é um `REVOKE`, não um aviso.** O programa esquecido leva um erro, em vez de gravar no lugar errado em silêncio.
-- **Esperar quem já estava escrevendo.** O script trava a tabela por um instante em modo `SHARE`, que conflita com gravações em andamento [40].
-- **Sequências não são copiadas.** Na replicação lógica do Postgres 16, o contador de ids automáticos não vem junto; é preciso acertá-lo antes da virada [40]. O nosso exemplo usa chave de texto, por isso não sofre.
+- **Esperar quem já estava escrevendo.** O roteiro trava a tabela por um instante em modo `SHARE`, que conflita com gravações em andamento [40].
+- **Conferir precisa poder parar.** A primeira versão do roteiro imprimia "iguais" quando batia e **seguia em frente quando não batia**. A atual cancela a virada e reabre o antigo; `dividir.sh sabotar` força esse caso (*não executado*).
+
+E se a tabela tem id automático: na replicação lógica do Postgres 16 o contador não vem junto; acerte-o antes [40].
 
 O passo 1 é onde dói. Um `JOIN` entre os dois lados vira duas consultas; uma chave estrangeira vira uma regra que ninguém mais garante. Se esse passo parecer impossível, a fronteira está no lugar errado.
 
 ### 5.3 As peças que aparecem quando há muitos serviços
 
-Cada peça responde a uma pergunta. Sem a pergunta, não traga a peça. (Custos sem referência são nossa leitura.)
+Cada peça responde a uma pergunta. Sem a pergunta, não traga a peça.
 
-| Pergunta | Peça | O que faz | Custo |
-|---|---|---|---|
-| "O navegador precisa conhecer 12 endereços?" | **gateway de API** | uma porta só; roteia, e pode juntar várias respostas e conferir acesso [42] | mais uma peça para publicar, mais um salto de rede [42] |
-| "O celular e o site precisam de respostas diferentes?" | **BFF** (*backend for frontend*) | um servidor por tipo de tela, mantido pelo time daquela tela [43] | um servidor a mais por tela |
-| "Os endereços mudam toda hora; para onde ligo?" | **descoberta de serviços** | um registro que sabe onde cada cópia está [42] | a chamada passa a depender do registro |
-| "Cada serviço reimplementa criptografia e métricas?" | **malha de serviços** (*service mesh*) | uma camada de infraestrutura faz isso sem mudar o código [44] | mais infraestrutura para operar |
-| "Um serviço lento está travando os que o chamam?" | **disjuntor** (*circuit breaker*) | após muitas falhas, recusa na hora em vez de esperar [45] | decidir o que responder enquanto está aberto |
+- **Gateway de API:** uma porta só para quem está fora. Custa uma peça e um salto de rede a mais [42].
+- **BFF** (*backend for frontend*): um servidor por tipo de tela, mantido pelo time da tela [43].
+- **Descoberta de serviços:** um registro que sabe onde está cada cópia, quando os endereços mudam [42].
+- **Malha de serviços:** criptografia e métricas numa camada de infraestrutura, sem mudar o código [44].
+- **Disjuntor** (*circuit breaker*): depois de muitas falhas, recusa na hora em vez de esperar [45].
 
 ## 6. Tecnologias e frameworks comparados
 
@@ -557,13 +581,13 @@ Cada peça responde a uma pergunta. Sem a pergunta, não traga a peça. (Custos 
 |---|---|---|---|---|
 | **import-linter** [22] | Python | imports entre módulos: camadas, proibidos, privados, ciclos | SQL [E2] | `ignore_imports` lista exceções |
 | **Packwerk** [23] | Ruby | referências a constantes de pacotes não declarados | código carregado por outros meios, inicializadores, rotas [19] | `package_todo.yml`, que só deve diminuir |
-| **Spring Modulith** [24] | Java | ciclos, acesso a pacote interno, dependência não permitida | não verificamos | módulo "aberto", como transição |
-| **ArchUnit** [25] | Java | regras que você escreve sobre o código compilado | não verificamos | "congela" as violações atuais e acusa só as novas |
-| **schemas e `GRANT`** [26] | Postgres | quem lê e escreve cada tabela | chamadas de função entre módulos | não verificamos |
+| **schemas e `GRANT`** [26] | Postgres | quem lê e escreve cada tabela | chamadas de função entre módulos | conceder o acesso antigo e retirar aos poucos (nossa leitura) |
+
+Em Java, Spring Modulith [24] e ArchUnit [25] fazem papel parecido; não os testamos.
 
 A coluna da dívida é a que permite adotar num sistema já bagunçado: congele o que existe, proíba o novo, reduza com o tempo.
 
-**A lição da Shopify, que muda o conselho.** Em 2019 ela apresentava a divisão por domínio e a imposição de fronteiras como o caminho [18]. Em 2024, publicou uma retrospectiva dura da própria ferramenta: a checagem de "privacidade" distraiu do que importava, o grafo de dependências, e acabou removida na versão 3.0; as fronteiras por nome de domínio não refletiam como o código funciona; um pacote podia ter zero violações e ainda falhar ao rodar [19]. A conclusão deles: código rodando é melhor sinal de progresso que a métrica da ferramenta. Em resumo: **use o vigia para impedir piora, não como placar**.
+**A lição da Shopify.** Em 2019 ela defendia impor fronteiras por domínio [18]. Em 2024, publicou uma retrospectiva dura: a checagem de "privacidade" distraiu do que importava, o grafo de dependências, e foi removida; e um pacote podia ter zero violações e ainda falhar ao rodar [19]. **Use o vigia para impedir piora, não como placar.**
 
 ### Formas de guardar o dado
 
@@ -571,7 +595,7 @@ A coluna da dívida é a que permite adotar num sistema já bagunçado: congele 
 |---|---|---|
 | banco compartilhado, todos leem tudo [28] | transação simples, um banco para operar | mudança de tabela exige combinar com todos; uma trava de um atrasa outro |
 | tabelas privadas por módulo [28] | dono claro, custo quase zero | só disciplina segura |
-| schema e usuário por módulo [28] | o banco impõe a fronteira [E3] | `JOIN` entre módulos precisa de permissão ou de uma porta |
+| schema e usuário por módulo [28] | o banco impõe a fronteira [E3]; a transação única continua possível (4.3) | `JOIN` entre módulos precisa de permissão ou de uma porta |
 | servidor de banco por serviço [28] | independência total | sem transação nem `JOIN` entre eles; mais bancos para operar |
 
 ## 7. Otimização e números
@@ -591,13 +615,15 @@ rede ÷ função = 6,434 vezes
 100 saldos, 1 chamada em lote                  p50    1107.29 µs   p99    7095.75 µs
 ```
 
-*Máquina: Apple M2, macOS 27.2.1, Python 3.13.13, FastAPI 0.165.2, httpx 0.29.0. A máquina estava ocupada com outros trabalhos. Mostramos a mais rápida de três rodadas; nas outras duas a razão foi de 7 mil e 9 mil vezes. Use a ordem de grandeza, não o número. (1 µs é um milionésimo de segundo; o programa escreve os milhares com vírgula.)* **p50** é o tempo que metade das chamadas não passa; **p99**, o que 99% não passam.
+*Máquina: Apple M2, macOS 27.2.1, Python 3.13.13, FastAPI 0.165.2, httpx 0.29.0. A máquina estava ocupada com outros trabalhos. Mostramos a mais rápida de três rodadas; nas outras duas a razão foi de 7 mil e 9 mil vezes. Use a ordem de grandeza, não o número. (1 µs é um milionésimo de segundo; o programa escreve os milhares com vírgula.)* **p50** é o tempo que metade das chamadas não passa; **p95** e **p99**, o que 95% e 99% não passam.
+
+**Limites desta medição.** Ela exagera de três jeitos: (a) compara a consulta a um dicionário, a função mais barata que existe, com HTTP, FastAPI e JSON juntos; numa função que consulta o banco, a razão cai muito; (b) só a linha "conexão reaproveitada" tem 2.000 amostras; nas de 100 amostras, o "p99" é, na prática, o pior caso; (c) "Client novo" soma o custo de montar o cliente ao de abrir a conexão, e não separamos os dois.
 
 Três leituras:
 
-1. **A rede custa milhares de vezes a função, e isso sem sair da máquina.** Aqui não há cabo: só o trabalho de montar, enviar, interpretar e responder HTTP. Em 1994, o artigo sobre objetos distribuídos falava em quatro a cinco ordens de grandeza [9].
+1. **A rede custa milhares de vezes uma função mínima, e isso sem sair da máquina.** Aqui não há cabo: só o trabalho de montar, enviar, interpretar e responder HTTP. Em 1994, o artigo sobre objetos distribuídos falava em quatro a cinco ordens de grandeza [9].
 2. **Uma chamada em lote bate cem chamadas em fila por larga margem.** É o problema **N+1** (muitas consultas pequenas no lugar de uma), agora entre serviços. Converter chamadas de memória em chamadas de rede, uma a uma, gera comunicação tagarela e lenta; a interface remota precisa ser mais grossa [10][11].
-3. **Reaproveite a conexão.** Um cliente HTTP novo a cada chamada sai muito mais caro. A documentação do httpx diz o mesmo: o `Client` reaproveita a conexão, e as chamadas avulsas, não [50].
+3. **Reaproveite a conexão.** Um cliente HTTP novo a cada chamada saiu mais caro, com a ressalva (c). A documentação do httpx diz o mesmo: o `Client` reaproveita a conexão, e as chamadas avulsas, não [50].
 
 ### 7.2 A conta da disponibilidade
 
@@ -616,7 +642,7 @@ Disponibilidade de uma compra que precisa de N serviços, todos no ar (99,9% cad
 
 ### 7.3 A cauda da latência
 
-A **cauda** são as poucas respostas lentas. O exemplo clássico de Dean e Barroso: um servidor responde em 10 ms, mas 1% das vezes leva 1 segundo. Sozinho, incomoda 1 em 100 pedidos. Se o pedido depende de 100 deles em paralelo, **63%** passam de 1 segundo [29]. Nossa simulação, com menos serviços [E6]:
+A **cauda** são as poucas respostas lentas. O exemplo clássico de Dean e Barroso: um servidor responde em 10 ms, mas 1% das vezes leva 1 segundo. Sozinho, incomoda 1 em 100 pedidos. Se o pedido depende de 100 deles em paralelo, **63%** passam de 1 segundo [29]. Nossa simulação, com menos serviços (a última coluna conta 1 segundo **ou mais**) [E6]:
 
 ```text
 Simulação: 100.000 compras, cada serviço responde em 10 ms (99%) ou 1.000 ms (1%):
@@ -643,6 +669,7 @@ E o prazo, de onde vem? A prática da Amazon é escolher quantos falsos alarmes 
 | **Monólito distribuído** | para publicar um serviço, é preciso publicar outros dois | separou o programa sem separar o dado ou o contrato; um sinal típico é vários serviços no mesmo banco [49] | juntar de volta, ou dividir o dado (5.2) e usar expandir-contrair |
 | **Efeito duplicado** | estoque ou cobrança em dobro, sem nenhum erro no log | nova tentativa sem idempotência [E4, B] | chave de idempotência |
 | **Efeito órfão** | reserva sem pedido | a transação única morreu na extração [E4, A e C] | anotar a intenção antes; reconciliar |
+| **Vizinho lento trava tudo** | um serviço lento, e até telas que não o usam param | chamada de rede dentro da transação (4.8) | fechar a transação antes; prazo curto |
 | **Serviço tagarela** | tela lenta, muitas chamadas pequenas | interface de memória transplantada para a rede [11] | chamada em lote; talvez juntar os dois módulos |
 | **Tempestade de tentativas** | uma lentidão pequena vira queda geral | várias camadas repetindo [31] | tentar em uma camada; disjuntor |
 | **Fronteira só no papel** | "são módulos", mas A importa B e B importa A | sem vigia automático [E8] | congelar, proibir o novo, reduzir |
@@ -658,8 +685,6 @@ O monólito distribuído merece um teste de três perguntas. **Nossa leitura:** 
 
 ## 9. Como decidir
 
-Esta seção é para decidir, e para discutir com uma IA que proponha uma arquitetura.
-
 ### 9.1 As opções
 
 Células sem referência são **nossa leitura** das seções anteriores.
@@ -672,7 +697,7 @@ Células sem referência são **nossa leitura** das seções anteriores.
 | **D. Um serviço extraído** (etapas 4–5) | aquela parte escala, falha e publica sozinha | a transação entre as partes | **menor sem trabalho extra**: exige idempotência e reconciliação | pior por chamada [E5]; melhor se a parte precisava de máquina própria | dois deploys, dois bancos, monitoramento | falha parcial |
 | **E. Microsserviços** | muitos times trabalhando sem se esperar | simplicidade | eventual [11] | a cauda cresce com a cadeia [E6] | o maior: exige provisionar rápido, monitorar e publicar rápido [46] | operação madura |
 
-Sobre a letra E, Fowler diz duas coisas: há um **prêmio** de custo e risco que só compensa em sistema complexo, e, se der para manter o sistema simples o bastante para não precisar deles, mantenha [47].
+Sobre a letra E, Fowler: há um **prêmio** de custo e risco que só compensa em sistema complexo [47].
 
 Um argumento **errado** a favor de D e E: "no monólito não dá para escalar". Dá, rodando várias cópias dele atrás de um balanceador [11]. E para dar mais máquina só ao trabalho pesado existe a opção C, sem separar código nem banco.
 
@@ -682,7 +707,7 @@ Um argumento **errado** a favor de D e E: "no monólito não dá para escalar". 
 |---|---|---|
 | descobrir se o produto presta | A | reescrever depois |
 | **dado sempre certo** (dinheiro, estoque) | B | tudo publica junto |
-| **resposta rápida**, mesmo que a confirmação venha depois | C | um estado "pendente" visível, e às vezes um "desculpe, acabou" |
+| **resposta rápida**, mesmo que a confirmação venha depois | C: grava o pedido e um segundo processo confirma | um estado "pendente" visível, e às vezes um "desculpe, acabou" |
 | um trabalho pesado não derrubar o resto | C; depois D | um processo a mais |
 | isolar risco (arquivo não confiável, segredo) | D | contrato e rede |
 | vários times publicando sem se esperar | D, depois E | plataforma e plantão |
@@ -692,8 +717,8 @@ Um argumento **errado** a favor de D e E: "no monólito não dá para escalar". 
 
 | Jeito | O comprador sente | Risco |
 |---|---|---|
-| Esperar o estoque confirmar (etapa 3) | espera; a resposta é definitiva | se o estoque atrasa, a compra atrasa |
-| Aceitar e confirmar depois (etapa 5, quando o estoque some) | resposta imediata, "pendente" | às vezes será preciso cancelar |
+| Reservar e gravar numa transação (B, etapa 3) | a resposta é definitiva | compras disputam o mesmo banco; no pico, formam fila |
+| Aceitar e confirmar depois (C; a etapa 5, que é D, faz isso só quando o estoque não responde) | resposta imediata, "pendente" | às vezes será preciso cancelar |
 | Responder com um saldo guardado em cache | muito rápido | pode vender o que não tem |
 
 Nenhum é o certo. Para um curso digital, que não acaba, o segundo é ótimo. Para o último ingresso de um show, o primeiro.
@@ -724,7 +749,46 @@ Nenhum é o certo. Para um curso digital, que não acaba, o segundo é ótimo. P
 - *"Prefiro custo baixo: um processo só. Diga qual sinal me faria mudar de ideia."*
 - *"Quero isolar esse trabalho, mas sem rede no meio da compra: outro processo, mesmo código, tarefa em fila."*
 
-### 9.4 Gatilhos para extrair, e para voltar
+### 9.4 Um caso inteiro: "a IA propôs um serviço de estoque"
+
+*Os números são inventados para o exercício.*
+
+**A situação.** Uma pessoa cuida da loja: 400 pedidos por dia, um processo, um banco. Às 14h, uma importação da planilha do fornecedor roda por 10 minutos e o site fica lento. A IA propõe: *"Extraia o estoque para um microsserviço com banco próprio. Assim ele escala de forma independente e as falhas ficam isoladas."*
+
+**Passo 1: pedir evidência.**
+
+| Pergunta | Resposta ruim | Resposta boa |
+|---|---|---|
+| Qual é o p95 da compra? | "fica lento às vezes" | "180 ms no dia; 2.400 ms durante a importação; a meta é 500" |
+| O que consome nesses 10 minutos? | "o estoque" | "a CPU do processo vai a 100%; consultas esperando trava: zero" |
+| Quantas publicações o estoque esperou? | "microsserviços publicam à parte" | "12 no mês, 3 mexeram em estoque, nenhuma esperou" |
+| Quantas quedas vieram do estoque? | "isolar é boa prática" | "uma em 90 dias: a importação esgotou a memória" |
+
+As respostas ruins descrevem microsserviços em geral. As boas descrevem **esta loja**, e mudam o problema: não é o estoque, é **a importação**.
+
+**Passo 2: comparar.**
+
+| Opção | O que muda | Resolve os 2.400 ms? | Custo a mais |
+|---|---|---|---|
+| **B.** Ficar, e importar em lotes de madrugada | uma tarefa agendada | sim, se puder ser de madrugada | zero de servidor; cerca de 1 dia de trabalho |
+| **C.** Importação em outro processo | mesmo código, mesmo banco | sim: a CPU é outra | 1 processo (memória dele na conta mensal); 2 a 3 dias |
+| **D.** Serviço de estoque | rede no meio de **toda** compra | sim, mas porque tira a importação do processo, o que C já faz | 1 processo, 1 banco, 1 deploy, alertas; semanas; e para sempre o "não sei" |
+
+Para ter reais, pergunte o preço de um processo e de um banco na sua hospedagem e multiplique.
+
+**Passo 3: escolher.** O fornecedor só manda a planilha às 14h, o que elimina B. **Escolha: C.** D pagaria com a transação da compra por um ganho que C já dá.
+
+**Passo 4: escrever o que viraria a decisão.**
+
+- A espera era por **trava no banco**, não CPU: C não ajuda, porque o banco é o mesmo. Volte a B, com lotes pequenos.
+- Outro time assume o estoque, ou um segundo sistema (loja física) precisa dele: D ganha motivo.
+- Depois de C, o p95 às 14h continua acima de 500 ms por um mês: reabra a conversa.
+
+**Passo 5: o pedido que contraria a IA.**
+
+> *"Não vamos extrair o estoque. Os dados mostram CPU da importação, sem espera por trava, e nenhuma publicação travada. Mova só a importação para outro processo, com o mesmo código e o mesmo banco, retomável se cair. A compra continua numa transação só: prefiro o dado certo a escalar à parte. Meça o p95 da compra às 14h antes e depois; a meta é 500 ms. Se não atingir, mostre o que está consumindo antes de propor serviço."*
+
+### 9.5 Gatilhos para extrair, e para voltar
 
 Os limites numéricos são **proposta nossa**, para começar a conversa. Calibre com o seu caso.
 
@@ -743,17 +807,17 @@ Comece por algo simples e pouco acoplado, para aprender a operar com risco baixo
 |---|---|
 | a independência não veio | em 3 de 4 publicações, os dois sobem juntos |
 | a rede virou o gargalo | mais de metade do tempo da tela é chamada entre os dois |
-| o time é o mesmo | uma pessoa opera os dois, sempre na mesma versão (foi o caso do Istio [16]) |
+| o time é o mesmo | uma equipe opera os dois, sempre na mesma versão (como na maioria das instalações do Istio [16]) |
 
 ## 10. Na NoctusAI
 
 **Onde estamos, sem enfeite: monólitos modulares publicados em contêineres separados, sobre um banco compartilhado.** O nosso próprio documento de arquitetura usa quase essas palavras (`KNOWLEDGE-BASE/CONTEXT/PATTERNS/architect/architecture-craft-canon.md`, §9). Não são microsserviços. O que conferimos no código em 7/12/2026:
 
-**Código compartilhado.** Os produtos Python instalam a mesma biblioteca e o mesmo framework (`-e seed/lib/backend` e `-e seed/framework/backend` em `products/agents/backend/requirements.txt`). Ganho: consertar uma vez conserta em todos. Preço: é a "biblioteca comum que amarra" da Segment [15], pago de outro jeito, com um repositório só e uma versão só. Foi a saída que a própria Segment adotou [15].
+**Código compartilhado.** Os produtos Python instalam a mesma biblioteca e o mesmo framework (`-e seed/lib/backend` e `-e seed/framework/backend` em `products/agents/backend/requirements.txt`). Ganho: consertar uma vez conserta em todos. Preço: é a "biblioteca comum que amarra" da Segment [15], pago de outro jeito, com um repositório só e uma versão só. A Segment também fez isso, e foi além: juntou tudo num serviço só [15]. Nós não.
 
-**Deploy separado.** Cada produto tem o seu contêiner em `deploy/fleet/docker-compose.prod.yml`. Um cai, os outros ficam.
+**Deploy separado.** Cada produto tem o seu contêiner em `deploy/fleet/docker-compose.prod.yml`. Se o programa de um cai, os outros ficam. Mas a independência é parcial: máquina e banco são comuns, e se um deles cai, caem todos.
 
-**Banco compartilhado.** Os produtos dividem o mesmo Postgres, cada um com o seu schema. A fronteira de dados depende de disciplina: é o assunto do furo 3.
+**Banco compartilhado.** Os produtos dividem o mesmo Postgres, e cada produto usa o seu schema; a separação entre eles é tema do capítulo 40.
 
 **Um produto grande está entre as etapas 2 e 3.** O `social-wiring` tem 29 pastas em `app/modules/`. Rodamos o nosso contador [E8]:
 
@@ -763,14 +827,14 @@ imports que entram num submódulo do outro: 115
 pares que dependem um do outro nos dois sentidos: 9
 ```
 
-Nove pares se importam mutuamente: pelo critério da seção 3.3, são um módulo só com dois nomes. O caso mais didático é `card_hub` e `certidoes`. O texto no topo de `products/social-wiring/backend/app/modules/certidoes/matriz_custom_rows.py` diz que a dependência tem um sentido só, e, para mantê-lo, lê a tabela em vez de importar o código. Mas `certidoes/service.py`, linha 82, importa `card_hub`. A regra estava escrita; ninguém a vigiava. O documento de arquitetura já reconhece essa falta como pendência (§9, "open gap"): o import-linter não está instalado.
+Nove pares se importam mutuamente: pelo critério da seção 3.3, são um módulo só com dois nomes. Exemplo: o texto no topo de `certidoes/matriz_custom_rows.py` diz que a dependência com `card_hub` tem um sentido só, mas `certidoes/service.py`, linha 82, o importa. A regra estava escrita; ninguém a vigiava. O documento de arquitetura já registra essa pendência (§9, "open gap").
 
 **Onde extraímos bem.** Dois exemplos seguem a seção 9, e estão no mesmo `docker-compose.prod.yml`:
 
 - **`social-wiring-criacao` é a opção C:** a mesma imagem (o pacote pronto do programa), outro processo, para que gerar vídeo não deixe o atendimento lento. Se morrer, a tarefa é retomada.
-- **`transcriber` é a opção D:** um serviço separado por risco e recurso. Processa arquivos não confiáveis, não recebe credenciais além do próprio token, fica numa rede sem saída e tem limites de CPU e memória.
+- **`transcriber` é a opção D:** um serviço separado por risco e recurso. É o caso fácil: recebe um áudio e devolve texto, sem guardar dado, então não havia transação a perder. Processa arquivos não confiáveis, não recebe credenciais além do próprio token, fica numa rede sem saída e tem limites de CPU e memória.
 
-**Onde já somos distribuídos.** O `agents` chama o `social-wiring` por HTTP em `products/agents/backend/app/clients/social_wiring.py`. O arquivo trata bem a falha: prazo de 8 segundos e, em qualquer erro, uma resposta "indisponível", sem derrubar a conversa. Um ponto a observar: ele cria um cliente HTTP novo a cada chamada, o caso caro da seção 7.1.
+**Onde já somos distribuídos.** O `agents` chama o `social-wiring` por HTTP em `products/agents/backend/app/clients/social_wiring.py`. O arquivo trata bem a falha nas leituras: prazo de 8 segundos e, em qualquer erro, uma resposta "indisponível", sem derrubar a conversa. Um ponto a observar: ele cria um cliente HTTP novo a cada chamada, o caso caro da seção 7.1.
 
 **O que faríamos primeiro (nossa leitura).** Nada de serviço novo. Ligar o import-linter no `social-wiring` com as violações atuais listadas como exceção e proibir as novas. É o passo mais barato do capítulo.
 
@@ -799,7 +863,7 @@ diff -ru etapa3_modular/loja etapa4_servico/loja
 diff -ru etapa4_servico etapa5_corrigido
 ```
 
-*Procure:* onde sumiu o `con`? Quantas linhas mudaram em `pedidos` em cada diferença?
+*Procure:* onde sumiu o `con`? Quanto mudou em `pedidos`? *Resposta:* da 3 para a 4, só as duas chamadas ao estoque (4.4). Da 4 para a 5, `criar` e `cancelar` foram reescritas: lidar com o "não sei" custou mais que extrair.
 
 **3. Fure a fronteira.**
 
@@ -807,7 +871,7 @@ diff -ru etapa4_servico etapa5_corrigido
 ./provar_fronteira.sh
 ```
 
-*Esperado:* os furos 1 e 2 dão `BROKEN`; o 3 passa. Explique por quê antes de seguir.
+*Esperado:* os furos 1 e 2 dão `BROKEN`; o 3 passa. Por quê? *Resposta:* a ferramenta lê `import`, e um `SELECT` é só texto.
 
 **4. Provoque os acidentes.** Antes de rodar, escreva que saldo espera em cada linha.
 
@@ -815,7 +879,7 @@ diff -ru etapa4_servico etapa5_corrigido
 python falha/provocar.py
 ```
 
-*Esperado:* a saída das seções 4.6 e 4.7.
+*Esperado:* a saída das seções 4.6 e 4.7. Depois rode `python falha/provocar_mais.py` e compare com a tabela da 4.8 (*não executado por nós*).
 
 *Desafio:* em `etapa5_corrigido/servico_estoque/app.py`, apague o `SELECT` que preenche `antes` e todo o bloco `if antes:`. Rode de novo. **O que obtivemos:** o saldo continua certo (4), porque a chave primária de `reservas` recusa a segunda gravação e desfaz a baixa junto. Mas o pedido fica `pendente` para sempre, até depois de reconciliar. A restrição do banco protegeu o dado; só o código devolve a resposta certa. Desfaça a mudança.
 
@@ -833,7 +897,7 @@ bash banco/fronteira.sh
 bash banco/dividir.sh
 ```
 
-*Esperado:* a saída da seção 5.2. *Pergunta:* o que aconteceria se o `REVOKE` viesse **depois** do `GRANT` no banco novo?
+*Esperado:* a saída da seção 5.2. *Pergunta:* o que aconteceria se o `REVOKE` viesse **depois** do `GRANT` no banco novo? *Resposta:* por um instante os dois bancos aceitariam escrita, e o que entrasse no antigo depois da cópia se perderia. Rode também `bash banco/dividir.sh sabotar`: a virada deve ser cancelada (*não executado por nós*).
 
 **7. Meça.**
 
@@ -843,60 +907,40 @@ python medir/cauda.py
 python medir/acoplamento.py etapa3_modular/loja loja
 ```
 
-*Esperado:* números diferentes dos nossos na primeira, com a rede milhares de vezes mais cara; saída igual nas outras. Depois aponte o `acoplamento.py` para um projeto seu.
+*Esperado:* números diferentes dos nossos na primeira, com a rede milhares de vezes mais cara; na segunda, os números das seções 7.2 a 7.4 e uma tabela a mais. Na terceira, leia a última linha: quantos pares dependem um do outro nos dois sentidos? Depois aponte o `acoplamento.py` para um projeto seu.
 
 ## 12. Autoavaliação
 
 Responda antes de abrir.
 
-<details><summary>1. Um sistema bem organizado, com um deploy só, é um monólito?</summary>
-
-Sim. Monólito é sobre unidade de deploy, não sobre bagunça. "Monólito" e "bola de lama" são coisas diferentes: existe monólito limpo e existe microsserviço enlameado.
-</details>
-
-<details><summary>2. Dividi o sistema em serviços "receber pedido", "validar", "cobrar", "enviar". O que Parnas diria?</summary>
+<details><summary>1. Dividi o sistema em serviços "receber pedido", "validar", "cobrar", "enviar". O que Parnas diria?</summary>
 
 Que foi um corte pelo fluxograma: cada passo virou um módulo. Uma mudança no formato do pedido atravessa os quatro. Ele sugeriria cortar por decisão que pode mudar: quem sabe como se cobra, quem sabe como se guarda o estoque.
 </details>
 
-<details><summary>3. Por que os testes da etapa 4 passaram, se ela está errada?</summary>
+<details><summary>2. Por que os testes da etapa 4 passaram, se ela está errada?</summary>
 
 Eles verificam o comportamento com a rede funcionando. O defeito está no terceiro resultado, "não sei", que nenhum teste provocava. Em sistema distribuído, é preciso testar a falha de propósito.
 </details>
 
-<details><summary>4. No acidente B, qual foi o erro: o prazo curto ou a nova tentativa?</summary>
-
-Nenhum dos dois isolado. Prazo e nova tentativa são necessários. O erro foi repetir uma operação não idempotente. Aumentar o prazo só deixaria o defeito mais raro, e mais difícil de achar.
-</details>
-
-<details><summary>5. O import-linter está verde. Posso extrair o módulo com segurança?</summary>
+<details><summary>3. O import-linter está verde. Posso extrair o módulo com segurança?</summary>
 
 Ainda não. Ele não vê SQL. Confira se alguém lê ou grava as tabelas do módulo, se há chave estrangeira ou JOIN cruzando, e quais transações envolvem os dois lados.
 </details>
 
-<details><summary>6. Dois serviços com 99,9% cada. A compra que usa os dois tem 99,8%?</summary>
-
-Pela conta, sim, se ambos forem indispensáveis e falharem de forma independente. Na prática é uma ordem de grandeza. E pode ser melhor: se um deles for dependência mole, a queda dele não derruba a compra.
-</details>
-
-<details><summary>7. "A Segment abandonou os microsserviços." Corrija a frase.</summary>
+<details><summary>4. "A Segment abandonou os microsserviços." Corrija a frase.</summary>
 
 A Segment juntou num serviço os mais de 140 que enviavam dados a destinos externos. Foi uma parte do sistema, e ela registrou o que perdeu: isolamento de falhas e eficiência do cache.
 </details>
 
-<details><summary>8. A IA propõe um serviço de notificações com banco próprio. Você está sozinho no projeto. O que pergunta?</summary>
+<details><summary>5. A IA propõe um serviço de notificações com banco próprio. Você está sozinho no projeto. O que pergunta?</summary>
 
 Que número o módulo interno não atende? Se o medo é o envio lento travar a tela, a opção C resolve: outro processo, mesmo código, tarefa em fila. Banco próprio só se houver motivo de risco, recurso ou time.
 </details>
 
-<details><summary>9. Por que gravar o pedido como "pendente" antes de chamar o estoque?</summary>
+<details><summary>6. Por que gravar o pedido como "pendente" antes de chamar o estoque?</summary>
 
 Para sobrar rastro se o programa morrer no meio, e para já existir a chave (o id) que torna a repetição segura. Sem isso, ninguém sabe que há algo a reconciliar.
-</details>
-
-<details><summary>10. Nossos produtos são microsserviços?</summary>
-
-Não. O deploy é separado, mas o código comum é único e o banco também, com a fronteira por convenção. É uma posição legítima para o tamanho do time; o risco é achar que ela dá uma independência que não dá.
 </details>
 
 ## 13. Ligação com o curso
@@ -906,12 +950,10 @@ Não. O deploy é separado, mas o código comum é único e o banco também, com
 | **9.4** Monólito, monólito modular, microsserviços | é o capítulo inteiro: a aula dá o mapa; aqui há código, medição e a falha |
 | **14.5** Microsserviços na prática | seção 5.3 (gateway, descoberta) e a lista de custos |
 | **0.5** KISS e YAGNI | seções 3.1 e 9: cada etapa só com sintoma |
-| **2.4** Versionamento de API · **9.2** Formatos e compatibilidade | expandir e contrair (5.1) |
 | **7.3** Disponibilidade e noves | a conta da seção 7.2, com a ressalva da própria AWS |
 | **7.4** Retry e circuit breaker · **7.5** Idempotência | a falha e a correção (4.6 e 4.7) |
-| **6.2** Percentis | a cauda (7.3) |
-| **9.3** Dívida técnica e legados | padrões de migração (5.1) |
-| **12.3** O que dá errado em sistemas distribuídos | falha parcial (3.4) |
+
+Também: 2.4 e 9.2 (compatibilidade, 5.1), 6.2 (percentis, 7.3), 9.3 (legados, 5.1), 12.3 (falha parcial, 3.4).
 
 Capítulos vizinhos: 13 (transações), 22 (DDD: achar as fronteiras), 23 (camadas), 25 (eventos, saga, outbox), 28 (sistemas distribuídos), 29 (resiliência), 30 (Kubernetes).
 
@@ -926,7 +968,7 @@ Rodados em 7/12/2026 num Apple M2, macOS 27.2.1, Python 3.13.13, PostgreSQL 16.1
 | E1 | os mesmos testes nas cinco etapas | `codigo/24/testes/test_comportamento.py` |
 | E2 | três furos na fronteira | `codigo/24/provar_fronteira.sh` |
 | E3 | schema e usuário por módulo | `codigo/24/banco/fronteira.sh` |
-| E4 | quatro acidentes | `codigo/24/falha/provocar.py` |
+| E4 | quatro acidentes (os outros três, em `provocar_mais.py`, não foram executados) | `codigo/24/falha/provocar.py` |
 | E5 | custo da chamada | `codigo/24/medir/chamada.py` |
 | E6 | disponibilidade, cauda e tentativas | `codigo/24/medir/cauda.py` |
 | E7 | divisão do banco | `codigo/24/banco/dividir.sh` |
