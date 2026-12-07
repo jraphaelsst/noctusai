@@ -278,6 +278,16 @@ class MessageStore:
         )
         return (rows[0].get("origem") or None) if rows else None
 
+    def entrada_gravada(self, *, connection_id: UUID, provider_message_id: str) -> StoredMessage | None:
+        """The INBOUND row of this message on THIS line, or None. Scoped to the line: a group message has the same provider id on every
+        line of the group, and another line's row is not ours. A read failure RAISES."""
+        rows = (
+            self._admin.schema(_SCHEMA).table(_TABLE).select("*")
+            .eq("org_id", str(self._org_id)).eq("connection_id", str(connection_id)).eq("direction", "inbound")
+            .eq("provider_message_id", provider_message_id).limit(1).execute().data or []
+        )
+        return self._to_stored_message(rows[0]) if rows else None
+
     def registrar_interno_enviado(
         self,
         *,
