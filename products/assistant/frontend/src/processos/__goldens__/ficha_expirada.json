@@ -15,6 +15,11 @@
         "estado": "expirada",
         "modalidade": null,
         "desfecho": null,
+        "status": {
+          "codigo": "expirada",
+          "rotulo": "Expirada"
+        },
+        "progresso": null,
         "cancelamento": null,
         "imovel": {
           "codigo": "AP001",
@@ -176,6 +181,7 @@
               "respondida_em": "2026-12-01T12:00:01+00:00"
             }
           ],
+          "composicao_aceita": null,
           "forma": "financiado",
           "validade": null,
           "proxima_acao": {
@@ -197,7 +203,8 @@
           "conceder_acesso": true,
           "encerrar": false,
           "reabrir": false,
-          "ver_financeiro": true
+          "ver_financeiro": true,
+          "definir_responsavel_prazo": true
         },
         "passos_possiveis": [
           {

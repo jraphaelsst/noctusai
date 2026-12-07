@@ -29,6 +29,46 @@
           "estado": "em_andamento",
           "modalidade": "a_vista",
           "desfecho": null,
+          "status": {
+            "codigo": "registro",
+            "rotulo": "Registro"
+          },
+          "progresso": {
+            "feitas": 4,
+            "total": 6,
+            "etapas": [
+              {
+                "trilha": "documentos",
+                "rotulo": "Documentos e certidões",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "contrato",
+                "rotulo": "Contrato de compra e venda",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "sinal",
+                "rotulo": "Sinal",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "escritura",
+                "rotulo": "Escritura",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "registro",
+                "rotulo": "Registro",
+                "estado": "nao_iniciada"
+              },
+              {
+                "trilha": "encerramento",
+                "rotulo": "Encerramento",
+                "estado": "nao_iniciada"
+              }
+            ]
+          },
           "cancelamento": null,
           "imovel": {
             "codigo": "AP011",
@@ -271,6 +311,20 @@
                 "respondida_em": "2026-12-01T12:00:02+00:00"
               }
             ],
+            "composicao_aceita": {
+              "valor_proposto_centavos": 100000000,
+              "sinal": {
+                "valor_centavos": 10000000,
+                "vencimento": "na_assinatura",
+                "data": null
+              },
+              "entradas": [],
+              "fgts_centavos": 0,
+              "saldo": {
+                "valor_centavos": 90000000,
+                "via": "escritura"
+              }
+            },
             "forma": "a_vista",
             "validade": "2026-12-17",
             "proxima_acao": null
@@ -284,7 +338,8 @@
             "conceder_acesso": true,
             "encerrar": true,
             "reabrir": false,
-            "ver_financeiro": true
+            "ver_financeiro": true,
+            "definir_responsavel_prazo": true
           },
           "passos_possiveis": [
             {
@@ -361,7 +416,10 @@
           ],
           "agora": {
             "frase": "Falta protocolar o registro no cartório.",
-            "com_quem": null,
+            "com_quem": {
+              "user_id": "00000000-0000-4000-8000-000000000003",
+              "nome": "Marina"
+            },
             "prazo": null
           }
         }

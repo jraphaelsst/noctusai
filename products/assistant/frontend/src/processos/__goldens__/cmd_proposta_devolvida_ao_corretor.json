@@ -29,6 +29,11 @@
           "estado": "devolvida_ao_corretor",
           "modalidade": null,
           "desfecho": null,
+          "status": {
+            "codigo": "devolvida",
+            "rotulo": "Devolvida ao corretor"
+          },
+          "progresso": null,
           "cancelamento": null,
           "imovel": {
             "codigo": "AP001",
@@ -124,6 +129,7 @@
                 "respondida_em": null
               }
             ],
+            "composicao_aceita": null,
             "forma": "financiado",
             "validade": "2026-12-17",
             "proxima_acao": {
@@ -145,7 +151,8 @@
             "conceder_acesso": true,
             "encerrar": false,
             "reabrir": false,
-            "ver_financeiro": true
+            "ver_financeiro": true,
+            "definir_responsavel_prazo": true
           },
           "passos_possiveis": [
             {

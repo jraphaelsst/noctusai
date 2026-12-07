@@ -28,6 +28,11 @@
           "estado": "em_avaliacao",
           "modalidade": null,
           "desfecho": null,
+          "status": {
+            "codigo": "em_avaliacao",
+            "rotulo": "Em avaliação"
+          },
+          "progresso": null,
           "cancelamento": null,
           "imovel": {
             "codigo": "AP001",
@@ -123,6 +128,7 @@
                 "respondida_em": null
               }
             ],
+            "composicao_aceita": null,
             "forma": "financiado",
             "validade": "2026-12-17",
             "proxima_acao": null
@@ -136,7 +142,8 @@
             "conceder_acesso": true,
             "encerrar": false,
             "reabrir": false,
-            "ver_financeiro": true
+            "ver_financeiro": true,
+            "definir_responsavel_prazo": true
           },
           "passos_possiveis": [
             {
@@ -262,7 +269,10 @@
           ],
           "agora": {
             "frase": "Proposta em avaliação.",
-            "com_quem": null,
+            "com_quem": {
+              "user_id": "00000000-0000-4000-8000-000000000002",
+              "nome": "Corretor A"
+            },
             "prazo": null
           }
         }

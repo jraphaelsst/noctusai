@@ -69,7 +69,8 @@
               },
               "banco": "caixa",
               "origem_financiamento": "vai_fazer_com_a_one"
-            }
+            },
+            "banco": "caixa"
           },
           "propostas": [
             {
@@ -100,7 +101,8 @@
                 },
                 "banco": "caixa",
                 "origem_financiamento": "vai_fazer_com_a_one"
-              }
+              },
+              "banco": "caixa"
             }
           ],
           "datas": [],

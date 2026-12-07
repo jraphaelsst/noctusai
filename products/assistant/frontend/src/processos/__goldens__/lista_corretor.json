@@ -11,10 +11,52 @@
         {
           "visao": "status",
           "processo_id": "00000000-0000-4000-8000-000000000001",
+          "fase": "em_andamento",
           "imovel": {
             "codigo": "AP002",
             "titulo": "Casa 2"
           },
+          "status": {
+            "codigo": "documentos",
+            "rotulo": "Documentos"
+          },
+          "progresso": {
+            "feitas": 0,
+            "total": 6,
+            "etapas": [
+              {
+                "trilha": "documentos",
+                "rotulo": "Documentos",
+                "estado": "nao_iniciada"
+              },
+              {
+                "trilha": "contrato",
+                "rotulo": "Contrato",
+                "estado": "nao_iniciada"
+              },
+              {
+                "trilha": "sinal",
+                "rotulo": "Sinal",
+                "estado": "nao_iniciada"
+              },
+              {
+                "trilha": "escritura",
+                "rotulo": "Escritura",
+                "estado": "nao_iniciada"
+              },
+              {
+                "trilha": "registro",
+                "rotulo": "Registro",
+                "estado": "nao_iniciada"
+              },
+              {
+                "trilha": "encerramento",
+                "rotulo": "Encerramento",
+                "estado": "nao_iniciada"
+              }
+            ]
+          },
+          "valor_proposto_centavos": 100000000,
           "etapa_didatica": {
             "rotulo": "Documentos"
           },
@@ -34,8 +76,18 @@
           "todos": 1,
           "encerrados": 4
         },
+        "responsaveis_validos": null,
         "nao_vistos_total": 2,
         "proximo_cursor": null
+      },
+      "facetas": {
+        "status": [
+          {
+            "codigo": "documentos",
+            "rotulo": "Documentos",
+            "quantidade": 1
+          }
+        ]
       }
     }
   }
