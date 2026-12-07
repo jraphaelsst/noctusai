@@ -11,16 +11,15 @@ import { getProcessosApi } from "../api";
 import { falhaDoUsuario } from "../errors";
 import { brl, fData, fDataHora, fTamanho } from "../format";
 import {
-  useAnexarDocumento, useComentar, useComentarios, useDocumentos, useEu, useHistorico, useMinuta, useNovaVersaoContrato, useParticipantes,
+  useAnexarDocumento, useComentar, useComentarios, useDocumentos, useEu, useHistorico, useMinuta, useParticipantes,
 } from "../hooks";
-import type { Catalogo, Composicao, Documento, Passo, ProcessoFicha, ReguaItem, Rodada } from "../types";
+import type { Catalogo, CampoCatalogo, Composicao, Documento, Passo, ProcessoFicha, ReguaItem, Rodada } from "../types";
 import FinanceiroCard from "./FinanceiroCard";
+import { ACEITOS, ACCEPT_ATTR, EnviarContrato, MAX_BYTES, MENSAGEM_TIPO } from "./EnviarContrato";
 import { PassoBotao } from "./Passos";
 import { SEED_GRANDE } from "./ComposicaoForm";
 import { Alerta, Btn, Chip, Estados, Field, Meta, TEXTAREA, Vazio, campoProps, cx } from "./ui";
 
-const ACEITOS = ["application/pdf", "image/jpeg", "image/png", "image/heic", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
-const MAX = 50 * 1024 * 1024;
 
 /** A native, keyboard-friendly disclosure. Children mount only once it has been opened (so closed sections cost nothing). */
 export function Secao({ titulo, children, aberta, id }: { titulo: string; children: ReactNode; aberta?: boolean; id?: string }) {
@@ -33,28 +32,31 @@ export function Secao({ titulo, children, aberta, id }: { titulo: string; childr
   );
 }
 
-const humanizar = (chave: string): string => {
-  const t = chave.replace(/_centavos$/, "").replace(/_/g, " ");
-  return t.charAt(0).toUpperCase() + t.slice(1);
-};
-function valorEmPalavras(chave: string, v: unknown): string | null {
+/** A stage field in words: the label and the wire type come from `GET /catalogo` (`trilhas[].campos`); nothing is guessed from the key. */
+function campoEmPalavras(def: CampoCatalogo, v: unknown): string | null {
   if (v === null || v === undefined || v === "") return null;
-  if (typeof v === "boolean") return v ? "Sim" : "Não";
-  if (typeof v === "number") return chave.endsWith("_centavos") ? brl(v) : String(v);
-  if (typeof v === "string") return /^\d{4}-\d{2}-\d{2}/.test(v) ? fData(v) : v;
-  return null;
+  switch (def.tipo) {
+    case "booleano": return v ? "Sim" : "Não";
+    case "valor": return typeof v === "number" ? brl(v) : null;
+    case "data": return fData(String(v));
+    case "instante": return fDataHora(String(v));
+    case "enum": return def.opcoes?.find((o) => o.valor === v)?.rotulo ?? null;
+    default: return String(v);
+  }
 }
 
-const LADO: Record<string, string> = { comprador: "Comprador", vendedor: "Vendedor", gilson: "ONE" };
-const RESPOSTA: Record<string, string> = { aceita: "aceita", recusada: "recusada", contraproposta: "com contraproposta", expirada: "expirada", desistiu: "o comprador desistiu" };
+/** Closed enumerations of the wire, in words. A test fails if a golden carries a value missing here. */
+export const LADO: Record<string, string> = { comprador: "Comprador", vendedor: "Vendedor" };
+export const RESPOSTA: Record<string, string> = { aceita: "aceita", recusada: "recusada", contraproposta: "com contraproposta", expirada: "expirada", desistiu: "o comprador desistiu" };
+export const PAPEL: Record<string, string> = { dono: "Dono", admin: "Administração", corretor: "Corretor" };
 
 function Rodadas({ rodadas }: { rodadas: Rodada[] }) {
   return (
     <ol className="space-y-2">
       {rodadas.map((r) => (
         <li key={r.rodada_n} className="rounded-lg border border-border p-3">
-          <strong>Proposta {r.rodada_n}</strong> do {LADO[r.lado]?.toLowerCase() ?? r.lado}: {brl(r.composicao.valor_proposto_centavos)}
-          <Meta>{fDataHora(r.criado_em)} · {r.resposta ? `Resposta: ${RESPOSTA[r.resposta] ?? r.resposta}` : "Ainda sem resposta"}</Meta>
+          <strong>Proposta {r.rodada_n}</strong> do {(LADO[r.lado] ?? "—").toLowerCase()}: {brl(r.composicao.valor_proposto_centavos)}
+          <Meta>{fDataHora(r.criado_em)} · {r.resposta ? `Resposta: ${RESPOSTA[r.resposta] ?? "—"}` : "Ainda sem resposta"}</Meta>
         </li>
       ))}
     </ol>
@@ -95,7 +97,8 @@ export function Etapas({ ficha, processoId, passos, catalogo, composicaoInicial 
           const m = MARCA[e.estado] ?? MARCA.nao_iniciada;
           const Icone = m.icone;
           const t = ficha.trilhas?.[e.trilha];
-          const campos = Object.entries(t?.campos ?? {}).map(([k, v]) => [humanizar(k), valorEmPalavras(k, v)] as const).filter(([, v]) => v);
+          const defs = catalogo?.trilhas.find((x) => x.chave === e.trilha)?.campos ?? [];
+          const campos = defs.map((d) => [d.rotulo, campoEmPalavras(d, t?.campos?.[d.chave])] as const).filter(([, v]) => v);
           const arquivos = (docs.data ?? []).filter((d) => d.trilha === e.trilha);
           const meus = passos.filter((p) => p.trilha === e.trilha);
           return (
@@ -108,7 +111,7 @@ export function Etapas({ ficha, processoId, passos, catalogo, composicaoInicial 
                 </summary>
                 <div className="space-y-4 px-5 pb-5">
                   {e.subetapa ? <p><strong>Situação:</strong> {e.subetapa.rotulo}</p> : null}
-                  {t?.bloqueios?.length ? <Meta>{t.bloqueios.map((b) => (b.faltando.length ? `Falta: ${b.faltando.join(", ")}.` : "")).filter(Boolean).join(" ")}</Meta> : null}
+                  {t?.bloqueios?.length ? <Meta>{t.bloqueios.flatMap((b) => b.faltando).join(" ")}</Meta> : null}
                   {campos.length ? (
                     <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
                       {campos.map(([k, v]) => <div key={k}><dt className="text-base font-semibold">{k}</dt><dd>{v}</dd></div>)}
@@ -163,36 +166,26 @@ function ListaArquivos({ itens, processoId }: { itens: Documento[]; processoId: 
   );
 }
 
+/** The contract takes a new file only while it is being written or was sent back (the server answers 409 `minuta_travada` otherwise). */
+const ACEITA_VERSAO = new Set(["em_redacao", "devolvido_para_ajuste"]);
+
 /** Contract versions (files) + all documents + ONE "Enviar arquivo"; the stage suggests where the file belongs. */
 export function Arquivos({ processoId, etapaAtual, comContrato }: { processoId: string; etapaAtual: string | null; comContrato: boolean }) {
   const docs = useDocumentos(processoId);
   const minuta = useMinuta(processoId, comContrato);
   const anexar = useAnexarDocumento(processoId);
-  const nova = useNovaVersaoContrato(processoId);
   const input = useRef<HTMLInputElement>(null);
   const [feito, setFeito] = useState<string | null>(null);
-  const [erroVersao, setErroVersao] = useState<string | null>(null);
-  const comoContrato = useRef(false);
 
   const envio = useUploadDocumento(
-    (file: File, contrato: boolean) => {
-      const trilha = contrato ? "contrato" : etapaAtual;
-      return anexar.mutateAsync({ file, meta: { parte: "venda", tipo: trilha === "documentos" ? "certidao" : "pessoal", ...(trilha ? { trilha } : {}) } });
-    },
-    { aceitos: ACEITOS, maxBytes: MAX, mensagemTipo: () => "Este tipo de arquivo não pode ser enviado. Use PDF, foto (JPG, PNG, HEIC) ou Word (DOCX)." },
+    (file: File) => anexar.mutateAsync({ file, meta: { parte: "venda", tipo: etapaAtual === "documentos" ? "certidao" : "pessoal", ...(etapaAtual ? { trilha: etapaAtual } : {}) } }),
+    { aceitos: ACEITOS, maxBytes: MAX_BYTES, mensagemTipo: () => MENSAGEM_TIPO },
   );
 
   async function escolhido(f: File) {
-    const contrato = comoContrato.current;
     setFeito(null);
-    setErroVersao(null);
-    const r = await envio.enviar(f, contrato);
-    if (!r.ok) return;
-    if (!contrato) return setFeito(`Pronto: “${f.name}” foi guardado${etapaAtual ? " nesta etapa" : ""}.`);
-    nova.mutate({ documentoId: r.valor.documento_id }, {
-      onSuccess: () => setFeito(`Pronto: “${f.name}” é a nova versão do contrato.`),
-      onError: (e) => setErroVersao(falhaDoUsuario(e)?.mensagem ?? "O arquivo foi enviado, mas não consegui criar a nova versão do contrato. Tente de novo."),
-    });
+    const r = await envio.enviar(f);
+    if (r.ok) setFeito(`Pronto: “${f.name}” foi guardado${etapaAtual ? " nesta etapa" : ""}.`);
   }
 
   return (
@@ -200,16 +193,19 @@ export function Arquivos({ processoId, etapaAtual, comContrato }: { processoId: 
       {comContrato ? (
         <div className="space-y-3">
           <h3 className="text-xl font-semibold">Versões do contrato</h3>
-          <Estados q={minuta} isEmpty={(m) => m.versoes.length === 0} skeletonRows={1} vazio={<Vazio>Ainda não há versão do contrato. Envie o arquivo com “Enviar nova versão do contrato”.</Vazio>}>
+          <Estados q={minuta} isEmpty={(m) => m.versoes.length === 0} skeletonRows={1} vazio={<Vazio>Ainda não há versão do contrato. Envie o arquivo com “Enviar contrato”.</Vazio>}>
             {(m) => (
-              <ul className="space-y-2" data-testid="versoes-contrato">
-                {m.versoes.map((v) => (
-                  <li key={v.versao_n} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3">
-                    <span><strong>Versão {v.versao_n}</strong>{m.vigente?.versao_n === v.versao_n ? <> <Chip tone="ok">Valendo</Chip></> : null}<Meta>{v.nome} · {fDataHora(v.criada_em)}</Meta></span>
-                    <VerArquivo processoId={processoId} documentoId={v.documento_id} nome={v.nome} />
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className="space-y-2" data-testid="versoes-contrato">
+                  {m.versoes.map((v) => (
+                    <li key={v.versao_n} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3">
+                      <span><strong>Versão {v.versao_n}</strong>{m.vigente?.versao_n === v.versao_n ? <> <Chip tone="ok">Valendo</Chip></> : null}<Meta>{v.nome} · {fDataHora(v.criada_em)}</Meta></span>
+                      <VerArquivo processoId={processoId} documentoId={v.documento_id} nome={v.nome} />
+                    </li>
+                  ))}
+                </ul>
+                {ACEITA_VERSAO.has(m.estado) ? <EnviarContrato processoId={processoId} rotulo={m.versoes.length ? "Enviar nova versão do contrato" : "Enviar contrato"} variante="outline" /> : null}
+              </>
             )}
           </Estados>
         </div>
@@ -224,26 +220,18 @@ export function Arquivos({ processoId, etapaAtual, comContrato }: { processoId: 
 
       <div className="space-y-3">
         <input ref={input} id="arquivo-novo" type="file" className="sr-only" tabIndex={-1} aria-label="Escolher arquivo"
-          accept=".pdf,.jpg,.jpeg,.png,.heic,.docx"
+          accept={ACCEPT_ATTR}
           onChange={(e) => {
             const f = e.target.files?.[0];
             e.target.value = "";
             if (f) void escolhido(f);
           }} />
-        <div className="flex flex-wrap gap-3">
-          <Btn type="button" variant="primary" busy={envio.enviando} onClick={() => { comoContrato.current = false; setTimeout(() => input.current?.click(), 0); }}>
-            <Upload className="mr-2 h-5 w-5" aria-hidden="true" />Enviar arquivo
-          </Btn>
-          {comContrato ? (
-            <Btn type="button" variant="outline" busy={envio.enviando} onClick={() => { comoContrato.current = true; setTimeout(() => input.current?.click(), 0); }}>
-              Enviar nova versão do contrato
-            </Btn>
-          ) : null}
-        </div>
+        <Btn type="button" variant="primary" busy={envio.enviando} onClick={() => input.current?.click()}>
+          <Upload className="mr-2 h-5 w-5" aria-hidden="true" />Enviar arquivo
+        </Btn>
         <Meta>PDF, foto ou Word, até 50 MB.{etapaAtual ? " O arquivo é guardado na etapa em que o processo está." : ""}</Meta>
         {envio.enviando ? <p role="status" className="text-lg">Enviando…</p> : null}
         {feito ? <p role="status" className="text-lg font-medium">{feito}</p> : null}
-        {erroVersao ? <Alerta>{erroVersao}</Alerta> : null}
         <div className={SEED_GRANDE}><UploadErro erro={envio.erro} onDismiss={envio.limpar} /></div>
       </div>
     </div>
@@ -310,15 +298,13 @@ export function Recados({ processoId, staff }: { processoId: string; staff: bool
   );
 }
 
-const PAPEL: Record<string, string> = { dono: "Dono", admin: "Administração", corretor: "Corretor" };
-
 export function QuemAcompanha({ processoId }: { processoId: string }) {
   const q = useParticipantes(processoId);
   return (
     <Estados q={q} isEmpty={(d) => d.filter((p) => p.ativo).length === 0} skeletonRows={1} vazio={<Vazio>Ninguém além da equipe acompanha este processo.</Vazio>}>
       {(d) => (
         <ul className="space-y-2">
-          {d.filter((p) => p.ativo).map((p) => <li key={p.user_id} className="rounded-lg border border-border p-3"><strong>{p.nome}</strong> · {PAPEL[p.papel] ?? p.papel}</li>)}
+          {d.filter((p) => p.ativo).map((p) => <li key={p.user_id} className="rounded-lg border border-border p-3"><strong>{p.nome}</strong> · {PAPEL[p.papel] ?? "—"}</li>)}
         </ul>
       )}
     </Estados>

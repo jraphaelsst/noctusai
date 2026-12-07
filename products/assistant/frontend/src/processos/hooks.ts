@@ -72,8 +72,8 @@ export function useImoveis(q: string) {
   return useRead(processoKeys.imoveis(termo), () => getProcessosApi().imoveis(termo), { enabled: termo.length >= 2, staleTime: 60_000 });
 }
 export const useEquipe = (enabled = true) => useRead(processoKeys.equipe(), () => getProcessosApi().equipe(), { enabled, staleTime: 5 * 60_000 });
-export const useLista = (params: ListaParams) =>
-  useRead<Lista>(processoKeys.list(params), () => getProcessosApi().lista(params), { staleTime: 15_000, keepPrevious: true });
+export const useLista = (params: ListaParams, enabled = true) =>
+  useRead<Lista>(processoKeys.list(params), () => getProcessosApi().lista(params), { staleTime: 15_000, keepPrevious: true, enabled });
 export const useFicha = (id: string, enabled = true) => useRead<ProcessoFicha>(processoKeys.ficha(id), () => getProcessosApi().ficha(id), { enabled });
 export const useStatus = (id: string, enabled = true) => useRead<ProcessoStatus>(processoKeys.status(id), () => getProcessosApi().status(id), { enabled });
 export const useHistorico = (id: string, enabled = true) => useRead(processoKeys.historico(id), () => getProcessosApi().historico(id), { enabled });
@@ -138,8 +138,12 @@ export function useComando(id: string) {
 export function useNovaVersaoContrato(id: string) {
   const qc = useQueryClient();
   return useCacheWriteMutation<ComandoResposta, { documentoId: string; key?: string }>({
-    mutationFn: ({ documentoId, key }) =>
-      getProcessosApi().novaVersaoContrato(id, { documento_id: documentoId, expected_version: versaoAtual(qc, id) }, key ?? newKey()),
+    mutationFn: async ({ documentoId, key }) => {
+      // Confirming an upload is itself an event (`documento_anexado`): the case moved, so the version in the cache is stale NOW.
+      // Read the case again before registering the contract version, or the server answers 409 `versao_desatualizada`.
+      await qc.fetchQuery({ queryKey: processoKeys.ficha(id), queryFn: () => getProcessosApi().ficha(id), staleTime: 0 });
+      return getProcessosApi().novaVersaoContrato(id, { documento_id: documentoId, expected_version: versaoAtual(qc, id) }, key ?? newKey());
+    },
     targets: respostaTargets(id),
     invalidate: derivados(id),
   });
@@ -191,7 +195,9 @@ export function useComentar(id: string, autor: { nome: string; papel: string }) 
       const key = processoKeys.comentarios(id);
       const antes = qc.getQueryData<Comentario[]>(key);
       qc.setQueryData<Comentario[]>(key, (old) => [{ comentario_id: optimisticId(), trilha: vars.trilha, texto: vars.texto, autor: { user_id: "eu", nome: autor.nome, papel: autor.papel }, em: new Date().toISOString(), visibilidade: vars.visibilidade }, ...(old ?? [])]);
-      comando.mutate({ evento: "comentario_adicionado", payload: vars, semVersao: true }, {
+      // the golden request carries `expected_version`, and `trilha` only when there is one
+      const { trilha, ...resto } = vars;
+      comando.mutate({ evento: "comentario_adicionado", payload: { ...resto, ...(trilha ? { trilha } : {}) } }, {
         ...opts,
         onError: (e, v, c, ctx) => { qc.setQueryData(key, antes); opts?.onError?.(e, v, c, ctx); },
       });

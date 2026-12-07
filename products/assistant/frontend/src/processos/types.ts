@@ -59,9 +59,26 @@ export interface Catalogo {
   bancos: Opcao[];
   marcos_da_entrada: Opcao[];
   sinal_vencimentos: Opcao[];
-  trilhas: Opcao[];
-  /** Served when the server names them; the screen has a two-option fallback for the financing origin otherwise. */
-  origens_financiamento?: Opcao[];
+  origens_financiamento: Opcao[];
+  formas_pagamento: Opcao[];
+  quem_pediu: Opcao[];
+  /** Each track with its stage fields: the label and the wire type of every `trilhas[x].campos` entry come from here. */
+  trilhas: CatalogoTrilha[];
+}
+export interface CampoCatalogo {
+  chave: string;
+  rotulo: string;
+  tipo: TipoCampo;
+  opcoes?: Opcao[];
+}
+export type TipoCampo = "texto" | "data" | "instante" | "inteiro" | "booleano" | "enum" | "valor";
+export interface CatalogoTrilha {
+  valor: string;
+  chave: string;
+  rotulo: string;
+  rotulo_leigo?: string;
+  explicacao?: string;
+  campos: CampoCatalogo[];
 }
 export type TipoPede = "valor" | "data" | "instante" | "inteiro" | "booleano" | "enum" | "texto" | "composicao";
 export interface Pede {
@@ -71,6 +88,8 @@ export interface Pede {
   onde: "data" | "motivo" | "raiz";
   opcoes?: Opcao[];
   obrigatorio: boolean;
+  /** The value to send when the user has no reason to change it (today: the latest contract version). Never asked. */
+  padrao?: string | number | boolean | null;
 }
 export type TipoPasso = "principal" | "secundario" | "perigo";
 /** One thing the user may do now. The server lists them; the screen never invents a button. */
@@ -82,6 +101,8 @@ export interface Passo {
   pede: Pede[];
   bloqueado: string | null;
   aal2: boolean;
+  /** Additive: the sentence to show ("Sim, confirmar" / "Voltar") before sending. Absent => nothing extra for the usual steps. */
+  confirmar?: string | null;
 }
 export interface Agora {
   frase: string;
@@ -121,7 +142,7 @@ export interface ProcessoItemStatus {
 export type ProcessoItem = ProcessoItemCompleto | ProcessoItemStatus;
 
 export interface ListaMeta {
-  contadores: { decisao?: number; comigo?: number; atrasados?: number; nao_vistos: number; todos: number };
+  contadores: { decisao?: number; comigo?: number; atrasados?: number; nao_vistos: number; todos: number; encerrados?: number };
   nao_vistos_total: number;
   proximo_cursor: string | null;
 }
@@ -151,7 +172,7 @@ export interface Composicao {
 export type RespostaRodada = "aceita" | "recusada" | "contraproposta" | "expirada" | "desistiu" | null;
 export interface Rodada {
   rodada_n: number;
-  lado: "comprador" | "vendedor" | "gilson";
+  lado: "comprador" | "vendedor";
   composicao: Composicao;
   criado_em: string;
   criado_por: { nome: string };
@@ -168,7 +189,7 @@ export interface TrilhaFicha {
   campos: Record<string, unknown>;
   proxima_acao: Omit<ProximaAcao, "trilha"> | null;
   prazo_situacao: PrazoSituacao;
-  bloqueios: { guarda: string; faltando: string[] }[];
+  bloqueios: { guarda: string; evento?: string; rotulo?: string; faltando: string[] }[];
   acoes_permitidas: string[];
   documentos?: { documento_id: string; evidencia: string | null; nome: string }[];
 }
@@ -250,7 +271,7 @@ export interface Documento {
   subetapa?: string | null;
   evidencia: string | null;
   nome: string;
-  tipo: "pessoal" | "certidao";
+  tipo: "pessoal" | "certidao" | "contrato";
   tamanho_bytes: number;
   mime: string;
   estado: "pendente" | "confirmado";

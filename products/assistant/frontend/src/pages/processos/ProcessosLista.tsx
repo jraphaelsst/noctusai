@@ -9,7 +9,7 @@ import { ChevronRight, Plus, Search } from "lucide-react";
 import { useBreadcrumbTrail } from "@noctusai/lib/design-system";
 
 import { fData, plural } from "@/processos/format";
-import { useLista } from "@/processos/hooks";
+import { useEu, useLista } from "@/processos/hooks";
 import type { FiltroLista, ProcessoItem } from "@/processos/types";
 import { Chip, Estados, INPUT, PAGE, Pill, Vazio, cx, useAoAbrir } from "@/processos/components/ui";
 
@@ -73,11 +73,16 @@ function Cartao({ item }: { item: ProcessoItem }) {
 export default function ProcessosLista() {
   useAoAbrir("Processos");
   useBreadcrumbTrail([{ label: "Processos" }]);
-  const [filtro, setFiltro] = useState<FiltroLista>("comigo");
+  const eu = useEu();
+  const staff = !!eu.data && eu.data.papel !== "corretor";
+  // "Para eu fazer" is a staff filter (the server refuses it to a corretor): he starts on "Todos" and does not see that button.
+  const [escolhido, setFiltro] = useState<FiltroLista | null>(null);
+  const filtro: FiltroLista = escolhido ?? (staff ? "comigo" : "todos");
+  const filtros = staff ? FILTROS : FILTROS.filter((f) => f.chave !== "comigo");
   const [busca, setBusca] = useState("");
   const [limite, setLimite] = useState(PASSO);
   const q = useDebounced(busca);
-  const lista = useLista({ filtro, q, limite });
+  const lista = useLista({ filtro, q, limite }, !!eu.data || eu.isError); // the filter depends on who is asking
 
   return (
     <div className={PAGE} aria-busy={lista.isRefreshing || undefined}>
@@ -102,7 +107,7 @@ export default function ProcessosLista() {
       </div>
 
       <div role="group" aria-label="Quais processos mostrar" className="flex flex-wrap gap-3">
-        {FILTROS.map((f) => <Pill key={f.chave} pressed={filtro === f.chave} onClick={() => { setFiltro(f.chave); setLimite(PASSO); }}>{f.rotulo}</Pill>)}
+        {filtros.map((f) => <Pill key={f.chave} pressed={filtro === f.chave} onClick={() => { setFiltro(f.chave); setLimite(PASSO); }}>{f.rotulo}</Pill>)}
       </div>
 
       <Estados

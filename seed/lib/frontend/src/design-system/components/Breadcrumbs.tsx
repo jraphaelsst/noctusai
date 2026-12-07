@@ -298,7 +298,7 @@ function RoutedBreadcrumbs({ className }: { className?: string }) {
     if (c.href) {
       return (
         <li key={c.key} className="min-w-0 truncate">
-          <Link to={c.href} className="rounded px-1 hover:text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+          <Link to={c.href} className={`rounded px-1 hover:text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring${declared ? " inline-flex min-h-12 items-center" : ""}`}>
             {c.label}
           </Link>
         </li>

@@ -38,6 +38,9 @@ const FALLBACK: Record<string, string> = {
   bff_credencial_invalida: "Não foi possível falar com o serviço de processos. Avise o suporte.",
   arquivo_grande: "Arquivo grande demais (máximo 50 MB).",
   tipo_nao_permitido: "Este tipo de arquivo não pode ser enviado. Use PDF, foto (JPG, PNG, HEIC) ou Word (DOCX).",
+  tipo_arquivo_nao_aceito: "Este tipo de arquivo não é aceito. Envie PDF, foto (JPG, PNG) ou Word.",
+  versao_ja_registrada: "Este arquivo já é a última versão do contrato. Escolha outro arquivo.",
+  minuta_travada: "O contrato não aceita um arquivo novo agora.",
   processo_encerrado: "Este processo está encerrado.",
   processo_cancelado: "Este processo está cancelado.",
   imovel_ja_com_proposta_aceita: "Já existe proposta aceita para este imóvel.",
@@ -51,7 +54,9 @@ export function toProcessoError(e: unknown): ProcessoError {
     const code = typeof inner.code === "string" ? inner.code : e.status === null ? "sem_conexao" : `http_${e.status}`;
     const detail = typeof inner.detail === "string" ? inner.detail : typeof body.detail === "string" ? body.detail : "";
     const { detail: _d, code: _c, ...extra } = inner;
-    const message = detail || FALLBACK[code] || (Array.isArray(body.detail) ? "Confira os campos destacados." : "");
+    // a 422 detail that names a wire field ("... composicao.valor_tabela_centavos") is for developers: the screen says it plainly
+    const tecnico = code === "campo_invalido" && /[a-z]+_[a-z]+/.test(detail);
+    const message = (!tecnico && detail) || FALLBACK[code] || (Array.isArray(body.detail) ? "Confira os campos destacados." : "");
     return new ProcessoError(e.status, code, message, extra);
   }
   return new ProcessoError(null, "desconhecido", e instanceof Error ? e.message : "");
@@ -81,10 +86,12 @@ export interface Falha {
   desatualizado: boolean;
 }
 
-/** What a failed user-triggered write says, and where. `mfa_required` returns null: the seed MFA dialog owns it. */
+/** What a failed user-triggered write says, and where. `mfa_required` (the seed dialog was cancelled) becomes one plain sentence. */
 export function falhaDoUsuario(e: unknown): Falha | null {
   const err = toProcessoError(e);
-  if (err.code === "mfa_required") return null;
+  // The seed dialog asked for the phone code and the user closed it (or it failed): say it plainly, nothing was sent.
+  if (err.code === "mfa_required")
+    return { mensagem: "Sem o código do celular não dá para confirmar este passo. Nada foi enviado. Toque no botão para tentar de novo.", campos: {}, desatualizado: false };
   const lista = Array.isArray(err.extra.campos) ? (err.extra.campos as { chave?: unknown; mensagem?: unknown }[]) : [];
   const campos: Record<string, string> = {};
   for (const c of lista) if (typeof c.chave === "string" && typeof c.mensagem === "string") campos[c.chave] = c.mensagem;

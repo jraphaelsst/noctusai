@@ -8,9 +8,10 @@ import { useId, useRef, useState } from "react";
 import { DateField, MoneyInput } from "@noctusai/lib/inputs";
 
 import { falhaDoUsuario } from "../errors";
-import { useRodar } from "../hooks";
+import { useMinuta, useRodar } from "../hooks";
 import type { Catalogo, Composicao, Passo, Pede } from "../types";
 import { ComposicaoForm, composicaoVazia, deComposicao, temErros, toComposicao, validarComposicao, SEED_GRANDE, type ComposicaoState, type ErrosComposicao } from "./ComposicaoForm";
+import { EnviarContrato } from "./EnviarContrato";
 import { Alerta, Btn, Field, INPUT, Meta, TEXTAREA, campoProps, cx } from "./ui";
 
 export type Valores = Record<string, unknown>;
@@ -23,7 +24,8 @@ export function montarCorpo(passo: Passo, valores: Valores): Record<string, unkn
   if (passo.trilha) body.trilha = passo.trilha;
   const data: Record<string, unknown> = {};
   for (const p of passo.pede) {
-    const v = valores[p.chave];
+    // `padrao`: the server's own default (e.g. the latest contract version) goes out silently when the user typed nothing.
+    const v = vazio(valores[p.chave]) ? p.padrao : valores[p.chave];
     if (vazio(v)) continue;
     if (p.onde === "data") data[p.chave] = v;
     else if (p.onde === "motivo") body.motivo = v;
@@ -32,6 +34,11 @@ export function montarCorpo(passo: Passo, valores: Valores): Record<string, unkn
   if (Object.keys(data).length) body.data = data;
   return body;
 }
+
+/** Steps that need a contract file to exist (the server blocks them with "Envie primeiro o arquivo do contrato."). */
+const ARQUIVO_DO_CONTRATO = new Set(["minuta_enviada_para_aprovacao", "minuta_aprovada"]);
+/** Steps that always ask once in words before going out, even when the server sent no `confirmar` sentence. */
+const SEMPRE_CONFIRMAR = new Set(["proposta_aceita"]);
 
 const idDe = (prefixo: string, chave: string) => `${prefixo}-${chave}`;
 
@@ -128,8 +135,16 @@ export function PassoBotao({ passo, processoId, prefixo, destaque, catalogo, com
   const [feito, setFeito] = useState<string | null>(null);
   const alertaRef = useRef<HTMLDivElement>(null);
   const perigo = passo.tipo === "perigo";
-  const precisaAbrir = passo.pede.length > 0 || perigo;
+  // What the user fills in: everything the server asks EXCEPT what it already answered with a `padrao`.
+  const perguntas = passo.pede.filter((p) => p.padrao === undefined || p.padrao === null);
+  // A sentence from the server wins; without one, a dangerous step (and accepting a proposal) still asks once, in words.
+  const frase = passo.confirmar || (perigo || SEMPRE_CONFIRMAR.has(passo.comando) ? "Tem certeza? Esta ação não tem volta fácil." : null);
+  const precisaAbrir = perguntas.length > 0 || !!frase;
   const bloqueado = passo.bloqueado;
+  // Blocked only because the contract FILE is missing => the button itself becomes "Enviar contrato" (pick, send, register: one action).
+  const procuraArquivo = !!bloqueado && ARQUIVO_DO_CONTRATO.has(passo.comando);
+  const minuta = useMinuta(processoId, procuraArquivo);
+  const semArquivo = procuraArquivo && !!minuta.data && minuta.data.versoes.length === 0;
   const campos = { ...erros, ...(rodar.falha?.campos ?? {}) };
 
   function focarPrimeiroErro(chaves: string[]) {
@@ -143,7 +158,7 @@ export function PassoBotao({ passo, processoId, prefixo, destaque, catalogo, com
     const novos: Record<string, string> = {};
     let comp: ErrosComposicao = {};
     const v: Valores = { ...valores };
-    for (const p of passo.pede) {
+    for (const p of perguntas) {
       if (p.tipo === "composicao") {
         const st = (valores[p.chave] as ComposicaoState | undefined) ?? (composicaoInicial ? deComposicao(composicaoInicial) : composicaoVazia());
         comp = validarComposicao(st);
@@ -157,7 +172,7 @@ export function PassoBotao({ passo, processoId, prefixo, destaque, catalogo, com
     setErrosComp(comp);
     if (Object.keys(novos).length) {
       const primeira = Object.keys(novos)[0]!;
-      const composicao = passo.pede.find((p) => p.chave === primeira)?.tipo === "composicao";
+      const composicao = perguntas.find((p) => p.chave === primeira)?.tipo === "composicao";
       requestAnimationFrame(() => {
         const alvo = composicao
           ? (Object.keys(comp)[0] ? document.getElementById(`${idDe(base, primeira)}-${compId(Object.keys(comp)[0]!)}`) : null)
@@ -187,6 +202,10 @@ export function PassoBotao({ passo, processoId, prefixo, destaque, catalogo, com
   const classeBotao = destaque ? "min-h-16 w-full text-xl font-bold sm:w-auto" : "w-full sm:w-auto";
   const variante = perigo ? "outline" : destaque || passo.tipo === "principal" ? "primary" : "outline";
 
+  if (semArquivo) {
+    return <EnviarContrato processoId={processoId} rotulo="Enviar contrato" destaque={destaque} explicacao="O contrato ainda não tem arquivo. Escolha o arquivo no seu aparelho; eu envio e registro a versão." onFeito={onFeito} />;
+  }
+
   return (
     <div className="space-y-3">
       <Btn
@@ -202,7 +221,7 @@ export function PassoBotao({ passo, processoId, prefixo, destaque, catalogo, com
         {passo.rotulo}
       </Btn>
       {bloqueado ? <p id={`${base}-bloq`} className="text-lg">{bloqueado}</p> : null}
-      {passo.aal2 && !bloqueado ? <Meta>Para confirmar, vamos pedir o código do seu celular.</Meta> : null}
+      {passo.aal2 && !bloqueado ? <Meta>Para confirmar, vamos pedir o código de 6 números do aplicativo de segurança do seu celular.</Meta> : null}
 
       {aberto && !bloqueado ? (
         <form
@@ -211,15 +230,15 @@ export function PassoBotao({ passo, processoId, prefixo, destaque, catalogo, com
           className="space-y-4 rounded-xl border-2 border-foreground/30 bg-background p-4"
           onSubmit={(e) => { e.preventDefault(); enviar(); }}
         >
-          {perigo ? <p className="text-lg font-semibold">Tem certeza? Esta ação não tem volta fácil.</p> : null}
-          {passo.pede.map((p) => (
+          {frase ? <p className="text-lg font-semibold">{frase}</p> : null}
+          {perguntas.map((p) => (
             <CampoPede key={p.chave} pede={p} prefixo={base} valor={valores[p.chave]} erro={campos[p.chave]} catalogo={catalogo}
               composicaoInicial={composicaoInicial} erroComposicao={errosComp}
               onChange={(v) => { setValores((x) => ({ ...x, [p.chave]: v })); setErros((x) => ({ ...x, [p.chave]: "" })); }} />
           ))}
           <div className="flex flex-wrap gap-3">
-            <Btn type="submit" variant="primary" busy={rodar.isPending}>{perigo ? `Sim, ${passo.rotulo.toLowerCase()}` : "Confirmar"}</Btn>
-            <Btn type="button" variant="outline" onClick={() => { setAberto(false); setErros({}); rodar.limpar(); }}>{perigo ? "Voltar" : "Cancelar"}</Btn>
+            <Btn type="submit" variant="primary" busy={rodar.isPending}>{passo.confirmar ? "Sim, confirmar" : perigo ? `Sim, ${passo.rotulo.toLowerCase()}` : "Confirmar"}</Btn>
+            <Btn type="button" variant="outline" onClick={() => { setAberto(false); setErros({}); rodar.limpar(); }}>{frase ? "Voltar" : "Cancelar"}</Btn>
           </div>
         </form>
       ) : null}

@@ -15,14 +15,28 @@ import { Arquivos, Etapas, FinanceiroSecao, Historico, QuemAcompanha, Recados, S
 import { PassoBotao } from "@/processos/components/Passos";
 import { Card, Chip, Estados, ListSkeleton, Meta, PAGE, cx, useAoAbrir } from "@/processos/components/ui";
 
-/** The main button is the server's first suggestion (never a dangerous one); the rest go under "Outras opções". */
-function separar(passos: Passo[]): { principal: Passo | null; outros: Passo[] } {
-  const principal = passos.find((p) => p.tipo !== "perigo") ?? passos[0] ?? null;
-  return { principal, outros: passos.filter((p) => p !== principal) };
+/** A step the big button turns into "Enviar contrato" (blocked only for the missing file): it IS an action, so it may stay main. */
+const PEDE_ARQUIVO = (p: Passo) => !!p.bloqueado && (p.comando === "minuta_enviada_para_aprovacao" || p.comando === "minuta_aprovada");
+
+/**
+ * The main button is the server's first suggestion that is not dangerous. If that one is blocked, the first step that is NOT blocked
+ * takes the big button and `faltando` says what the blocked one is waiting for (never a card with no action and no reason).
+ * A blocked contract step stays main only when the missing thing is its file: its button then reads "Enviar contrato".
+ */
+function separar(passos: Passo[]): { principal: Passo | null; outros: Passo[]; faltando: string | null } {
+  const sugerido = passos.find((p) => p.tipo !== "perigo") ?? passos[0] ?? null;
+  let principal = sugerido;
+  let faltando: string | null = null;
+  if (sugerido?.bloqueado && !PEDE_ARQUIVO(sugerido)) {
+    faltando = `${sugerido.rotulo}: ${sugerido.bloqueado}`;
+    principal = passos.find((p) => !p.bloqueado && p.tipo !== "perigo") ?? passos.find((p) => !p.bloqueado) ?? null;
+  }
+  return { principal, outros: passos.filter((p) => p !== principal), faltando };
 }
 
-function CartaoAgora({ agora, principal, outros, processoId, catalogo, composicaoInicial, fechado, avisoInicial }: {
+function CartaoAgora({ agora, principal, outros, faltando, processoId, catalogo, composicaoInicial, fechado, avisoInicial }: {
   agora: Agora | null | undefined;
+  faltando?: string | null;
   principal: Passo | null;
   outros: Passo[];
   processoId: string;
@@ -44,6 +58,7 @@ function CartaoAgora({ agora, principal, outros, processoId, catalogo, composica
           {agora.prazo ? <>{atrasado ? <Chip tone="err">Atrasado</Chip> : null} <strong>Prazo:</strong> {fData(agora.prazo)}.</> : null}
         </p>
       ) : null}
+      {faltando && !fechado ? <p className="rounded-lg border-2 border-foreground/30 p-3 text-lg"><strong>Ainda não dá para continuar:</strong> {faltando}</p> : null}
       {principal ? <PassoBotao key={principal.comando} passo={principal} processoId={processoId} prefixo="agora" destaque catalogo={catalogo} composicaoInicial={composicaoInicial} onFeito={setAviso} /> : null}
       {outros.length ? (
         <details className="rounded-lg border-2 border-foreground/30 p-4">
@@ -94,14 +109,14 @@ export default function ProcessoFicha() {
       <div className={PAGE}>
         <Estados q={status} skeletonRows={3} vazio={null}>
           {(s) => {
-            const { principal, outros } = separar(s.passos_possiveis ?? []);
+            const { principal, outros, faltando } = separar(s.passos_possiveis ?? []);
             return (
               <>
                 <header className="space-y-1">
                   <h1 className="text-3xl font-bold">{s.imovel.titulo}</h1>
                   <p>{s.etapa_didatica.rotulo}</p>
                 </header>
-                <CartaoAgora agora={s.agora} principal={principal} outros={outros} processoId={id} catalogo={catalogo.data} composicaoInicial={null} fechado={null} />
+                <CartaoAgora agora={s.agora} principal={principal} outros={outros} faltando={faltando} processoId={id} catalogo={catalogo.data} composicaoInicial={null} fechado={null} />
                 <section aria-labelledby="etapas-h" className="space-y-3">
                   <h2 id="etapas-h" className="text-2xl font-bold">Etapas</h2>
                   <ol className="space-y-2">
@@ -132,7 +147,7 @@ export default function ProcessoFicha() {
       <Estados q={ficha} skeletonRows={3} vazio={null}>
         {(f) => {
           const passos = f.passos_possiveis ?? [];
-          const { principal, outros } = separar(passos);
+          const { principal, outros, faltando } = separar(passos);
           const naEtapa = new Set((f.regua ?? []).map((e) => e.trilha));
           const deEtapa = outros.filter((p) => p.trilha && naEtapa.has(p.trilha));
           const soltos = outros.filter((p) => !(p.trilha && naEtapa.has(p.trilha)));
@@ -149,7 +164,7 @@ export default function ProcessoFicha() {
                 {f.cancelamento ? <Card as="div"><p><strong>Motivo do cancelamento:</strong> {f.cancelamento.motivo}</p></Card> : null}
               </header>
 
-              <CartaoAgora agora={f.agora} principal={principal} outros={soltos} processoId={id} catalogo={catalogo.data}
+              <CartaoAgora agora={f.agora} principal={principal} outros={soltos} faltando={faltando} processoId={id} catalogo={catalogo.data}
                 composicaoInicial={composicaoInicial} fechado={encerrado} avisoInicial={mensagemInicial} />
 
               <Etapas ficha={f} processoId={id} passos={deEtapa} catalogo={catalogo.data} composicaoInicial={composicaoInicial} />

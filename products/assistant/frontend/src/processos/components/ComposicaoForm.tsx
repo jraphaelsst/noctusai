@@ -33,11 +33,6 @@ export const composicaoVazia = (): ComposicaoState => ({
   valor: null, sinal: null, sinalVenc: "", sinalData: "", entradas: [], fgts: null, via: "financiamento_bancario", banco: "", bancoTexto: "", origem: "",
 });
 
-const ORIGENS_PADRAO: Opcao[] = [
-  { valor: "ja_aprovado_fora", rotulo: "Já está aprovado" },
-  { valor: "vai_fazer_com_a_one", rotulo: "A ONE vai ajudar a conseguir" },
-];
-
 /** Total minus what is already allocated: the balance that goes to the bank (or to the deed). */
 export const saldoDe = (s: ComposicaoState): number =>
   (s.valor ?? 0) - (s.sinal ?? 0) - s.entradas.reduce((a, e) => a + (e.valor ?? 0), 0) - (s.fgts ?? 0);
@@ -153,7 +148,7 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
               <input {...campoProps(`${id}-banco-texto`, erros.bancoTexto)} className={INPUT} value={value.bancoTexto} onChange={(e) => set({ bancoTexto: e.target.value })} />
             </Field>
           ) : null}
-          <Escolha id={`${id}-origem`} label="Como o financiamento será feito" value={value.origem} onChange={(v) => set({ origem: v })} opcoes={catalogo.origens_financiamento ?? ORIGENS_PADRAO} erro={erros.origem} />
+          <Escolha id={`${id}-origem`} label="Como o financiamento será feito" value={value.origem} onChange={(v) => set({ origem: v })} opcoes={catalogo.origens_financiamento} erro={erros.origem} />
         </div>
       ) : null}
 
