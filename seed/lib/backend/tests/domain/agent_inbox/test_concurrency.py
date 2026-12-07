@@ -268,7 +268,7 @@ def test_a_switch_turned_off_first_refuses_the_waiting_send(ss):
     b.commit()
     ss.finish_threaded(t)
     a.rollback()
-    assert "ain_send_not_allowed" in str(box["err"]) and ss.count("runs", "outcome = 'send'") == 0
+    assert "ain_switch_off" in str(box["err"]) and ss.count("runs", "outcome = 'send'") == 0
 
 
 # -- timer cancel vs fire ---------------------------------------------------------------------------------------------------
