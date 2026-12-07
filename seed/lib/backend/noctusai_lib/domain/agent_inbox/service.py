@@ -1,0 +1,375 @@
+"""`AgentInboxService` -- the always-on agent loop: events in, one batched run, one recorded outcome.
+
+    receive(...)        store an event (idempotent on (agent, source, source_id)); a hop above the limit is stored refused, never run
+    claim / run_next    take ALL pending events of one inbox under a lease + fencing generation; at most one live run per inbox
+    finish / fail       end the run with ONE outcome (send | quiet | needs_approval | failed) + a required reason
+    set_timer / ...     one-shot follow-ups the agent sets and cancels; due ones become inbox events (`timer_id@due_time`)
+    decide_approval     a human decision comes back as an `approval` event that starts a new run; late or expired never sends
+    set_switch          the master switch per (org, agent), default OFF, every change recorded with actor and reason
+
+The agent handler and the `SendDecider` are separate seams (`decider.py`); delivery is the outbox (`sink.py`), approval decisions
+are the approvals organ, recurring schedules are `routines`. Nothing here sends, schedules or approves by itself.
+"""
+from __future__ import annotations
+
+import logging
+import re
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any, Callable, Mapping, Optional, Protocol
+
+from noctusai_lib.domain.approvals import ApprovalError, ApprovalService
+from noctusai_lib.domain.approvals.types import STATUS_PENDING as APPROVAL_STATUS_PENDING
+
+from .config import AgentInboxConfig
+from .decider import ClaimedRun, HandlerResult, InboxEvent, QuietSendDecider, SendDecider, SendDecision
+from .errors import (
+    LeaseLost, LedgerInvalid, MOTIVO_OBRIGATORIO, RASCUNHO_OBRIGATORIO, AgentInboxError, conflict, invalid,
+)
+from .sink import SendSink
+from .store import (
+    T_APPROVALS, T_EVENTS_IN, T_INBOXES, T_LOG, T_RUNS, T_SWITCHES, T_TIMERS, AgentInboxStore, iso, parse_ts,
+)
+from .types import (
+    APPROVAL_PENDING, APPROVAL_SUBJECT_KIND, DECISION_APPROVED, DECISION_REJECTED, EVENT_KINDS, OUTCOME_FAILED,
+    OUTCOME_NEEDS_APPROVAL, OUTCOME_SEND, TIMER_ACTIVE,
+)
+
+logger = logging.getLogger(__name__)
+
+_AGENT = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
+_UNSET: Any = object()
+Clock = Callable[[], datetime]
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+@dataclass(frozen=True)
+class ReceiveResult:
+    """`created` False = a repeat (the stored event is returned, nothing woke). `wake` = the inbox has new work to run."""
+
+    event: dict
+    created: bool
+    wake: bool
+
+
+@dataclass(frozen=True)
+class FinishReport:
+    run: dict
+    outcome: str
+    changed: bool
+    idem_key: Optional[str]
+    approval: Optional[dict]
+    more_pending: bool
+    enqueued: bool
+
+
+@dataclass(frozen=True)
+class RunReport:
+    """What `run_next` did: `status` is finished | failed | lease_lost."""
+
+    status: str
+    run: ClaimedRun
+    outcome: Optional[str] = None
+    reason: Optional[str] = None
+    finish: Optional[FinishReport] = None
+
+
+@dataclass(frozen=True)
+class DecisionResult:
+    accepted: bool
+    status: str
+    reason: Optional[str]
+    approval: dict
+    event: Optional[dict] = None
+
+
+class RunContext:
+    """What a handler sees: the claimed run and the three things it may do while it works (heartbeat, set and cancel timers)."""
+
+    def __init__(self, service: "AgentInboxService", run: ClaimedRun) -> None:
+        self._svc, self.run = service, run
+
+    @property
+    def events(self) -> tuple[InboxEvent, ...]:
+        return self.run.events
+
+    def heartbeat(self) -> None:
+        """Extend the lease. Raises `LeaseLost` when a newer generation owns the inbox: stop working."""
+        self._svc.heartbeat(self.run)
+
+    def set_timer(self, label: str, due_at: datetime, payload: Optional[Mapping[str, Any]] = None) -> dict:
+        return self._svc.set_timer(self.run.org_id, self.run.agent_key, self.run.subject_key, label, due_at, payload=payload,
+                                   actor=self.run.worker_id, from_run=self.run)
+
+    def cancel_timer(self, timer_id: str) -> dict:
+        return self._svc.cancel_timer(self.run.org_id, timer_id, actor=self.run.worker_id)
+
+
+class Handler(Protocol):
+    def __call__(self, ctx: RunContext) -> HandlerResult: ...
+
+
+def _as_event(row: Mapping[str, Any]) -> InboxEvent:
+    return InboxEvent(id=row["id"], kind=row["kind"], source=row["source"], source_id=row["source_id"], payload=row.get("payload") or {},
+                      hop=int(row["hop"]), attempts=int(row["attempts"]), received_at=str(row["received_at"]),
+                      correlation_id=row.get("correlation_id"))
+
+
+def _uuid_or_none(value: Optional[str]) -> Optional[str]:
+    try:
+        return str(uuid.UUID(str(value))) if value else None
+    except ValueError:
+        return None
+
+
+class AgentInboxService:
+    def __init__(self, store: AgentInboxStore, cfg: AgentInboxConfig, *, approvals: ApprovalService,
+                 decider: Optional[SendDecider] = None, sink: Optional[SendSink] = None, clock: Clock = _utcnow) -> None:
+        self._s, self._cfg, self._approvals = store, cfg, approvals
+        self._decider: SendDecider = decider or QuietSendDecider()
+        self._sink, self._clock = sink, clock
+
+    # -- plumbing ----------------------------------------------------------------------------------------------------------
+    def _row(self, **kw: Any) -> dict:
+        return {"now": iso(self._clock()), **kw}
+
+    @staticmethod
+    def _check_agent(agent_key: str, subject_key: Optional[str] = None) -> None:
+        if not isinstance(agent_key, str) or not _AGENT.match(agent_key):
+            raise invalid("agent_key", "Agente inválido.")
+        if subject_key is not None and (not isinstance(subject_key, str) or not 1 <= len(subject_key.strip()) <= 200):
+            raise invalid("subject_key", "Assunto inválido.")
+
+    def _run_row(self, run: ClaimedRun, **kw: Any) -> dict:
+        return self._row(run_id=run.run_id, generation=run.generation, lease_s=self._cfg.lease_s,
+                         max_attempts=self._cfg.max_attempts, **kw)
+
+    # -- switch ------------------------------------------------------------------------------------------------------------
+    def set_switch(self, org_id: str, agent_key: str, enabled: bool, *, actor: Optional[str], reason: str,
+                   daily_cap: Any = _UNSET) -> dict:
+        """Turn the agent on / off for an org (default OFF). Recorded with actor and reason; `daily_cap` None clears the override."""
+        self._check_agent(agent_key)
+        if not (reason or "").strip():
+            raise AgentInboxError(MOTIVO_OBRIGATORIO, "Informe o motivo da alteração.", 422, field="reason")
+        extra = {} if daily_cap is _UNSET else {"daily_cap": daily_cap}
+        return self._s.ledger.switch_set(org_id, self._row(agent_key=agent_key, enabled=bool(enabled), actor=actor, reason=reason, **extra))
+
+    def is_enabled(self, org_id: str, agent_key: str) -> bool:
+        rows = self._s.tables.select(T_SWITCHES, org_id, eq={"agent_key": agent_key})
+        return bool(rows and rows[0]["enabled"])
+
+    # -- events in ---------------------------------------------------------------------------------------------------------
+    def receive(self, org_id: str, agent_key: str, subject_key: str, *, kind: str, source: str, source_id: str,
+                payload: Optional[Mapping[str, Any]] = None, hop: int = 0, correlation_id: Optional[str] = None,
+                causation_id: Optional[str] = None) -> ReceiveResult:
+        """Store an event. A repeat of (agent, source, source_id) returns the stored one and wakes nothing. A hop above the limit is
+        stored `refused`. Storing never depends on the switch: events are kept while the agent is off."""
+        self._check_agent(agent_key, subject_key)
+        if kind not in EVENT_KINDS:
+            raise invalid("kind", "Tipo de evento inválido.")
+        if not isinstance(source, str) or not 1 <= len(source.strip()) <= 80:
+            raise invalid("source", "Origem inválida.")
+        if not isinstance(source_id, str) or not 1 <= len(source_id.strip()) <= 300:
+            raise invalid("source_id", "Identificador de origem inválido.")
+        if isinstance(hop, bool) or not isinstance(hop, int) or hop < 0:
+            raise invalid("hop", "O contador de saltos deve ser um inteiro não negativo.")
+        out = self._s.ledger.receive(org_id, self._row(
+            agent_key=agent_key, subject_key=subject_key, kind=kind, source=source, source_id=source_id,
+            payload=dict(payload or {}), hop=hop, max_hop=self._cfg.max_hop, correlation_id=correlation_id, causation_id=causation_id))
+        return ReceiveResult(out["event"], bool(out["created"]), bool(out["wake"]))
+
+    # -- timers ------------------------------------------------------------------------------------------------------------
+    def set_timer(self, org_id: str, agent_key: str, subject_key: str, label: str, due_at: datetime, *,
+                  payload: Optional[Mapping[str, Any]] = None, actor: Optional[str] = None, from_run: Optional[ClaimedRun] = None) -> dict:
+        """A one-shot follow-up. Set from inside a run it carries `hop + 1`, so a timer chain stops at the hop limit like any other.
+        Recurring schedules are `routines`, not this."""
+        self._check_agent(agent_key, subject_key)
+        hop = (from_run.hop + 1) if from_run is not None else 0
+        try:
+            out = self._s.ledger.timer_set(org_id, self._row(
+                agent_key=agent_key, subject_key=subject_key, label=label, due_at=iso(parse_ts(due_at)), payload=dict(payload or {}),
+                hop=hop, max_timers=self._cfg.max_active_timers, actor=actor))
+        except LedgerInvalid as exc:
+            raise invalid("label", "Informe o rótulo e o horário do lembrete.") from exc
+        return out["timer"]
+
+    def cancel_timer(self, org_id: str, timer_id: str, *, actor: Optional[str] = None) -> dict:
+        """Cancel a timer. `changed` False = it had already fired or been cancelled (a cancelled timer never fires)."""
+        return self._s.ledger.timer_cancel(org_id, self._row(timer_id=str(timer_id), actor=actor))
+
+    def fire_due_timers(self, org_id: Optional[str] = None, *, limit: int = 100) -> list[dict]:
+        """Turn due timers into inbox events (any number of dispatchers may call this at once: one event per timer@due)."""
+        return self._s.ledger.timers_fire(org_id, self._row(limit=limit, max_hop=self._cfg.max_hop))["events"]
+
+    def timers(self, org_id: str, agent_key: str, subject_key: str, *, active_only: bool = True) -> list[dict]:
+        eq: dict[str, Any] = {"agent_key": agent_key, "subject_key": subject_key}
+        if active_only:
+            eq["status"] = TIMER_ACTIVE
+        return self._s.tables.select(T_TIMERS, org_id, eq=eq, order=[("due_at", False)])
+
+    # -- runs --------------------------------------------------------------------------------------------------------------
+    def claim(self, org_id: Optional[str], worker_id: str, *, agent_key: Optional[str] = None) -> Optional[ClaimedRun]:
+        """Take ALL the pending events of one inbox (switch on, lease free, under today's cap). `org_id` None = any org."""
+        out = self._s.ledger.claim(org_id, self._row(
+            worker_id=worker_id, agent_key=agent_key, lease_s=self._cfg.lease_s, max_attempts=self._cfg.max_attempts,
+            default_cap=self._cfg.daily_run_cap))
+        if not out.get("claimed"):
+            return None
+        run = out["run"]
+        return ClaimedRun(run_id=run["id"], generation=int(run["generation"]), org_id=run["org_id"], agent_key=run["agent_key"],
+                          subject_key=run["subject_key"], worker_id=run["worker_id"], lease_expires_at=parse_ts(run["lease_expires_at"]),
+                          hop=int(out.get("hop", 0)), events=tuple(_as_event(e) for e in out["events"]))
+
+    def heartbeat(self, run: ClaimedRun) -> datetime:
+        """Extend the lease; a stale generation raises `LeaseLost`."""
+        return parse_ts(self._s.ledger.heartbeat(run.org_id, self._run_row(run))["lease_expires_at"])
+
+    def finish(self, run: ClaimedRun, decision: SendDecision) -> FinishReport:
+        """End the run with the decision's outcome. `send` also hands the draft to the sink (idempotent on the run's key)."""
+        if decision.action == OUTCOME_SEND and not isinstance(decision.draft, dict):
+            raise AgentInboxError(RASCUNHO_OBRIGATORIO, "Um envio precisa de um rascunho.", 422, field="draft")
+        extra: dict[str, Any] = {}
+        if decision.action == OUTCOME_NEEDS_APPROVAL:
+            extra = {"approval_ttl_s": decision.approval_ttl_s or self._cfg.approval_ttl_s, "max_approval_ttl_s": self._cfg.max_approval_ttl_s}
+        out = self._s.ledger.finish(run.org_id, self._run_row(run, outcome=decision.action, reason=decision.reason, draft=decision.draft,
+                                                               summary=decision.summary, **extra))
+        stored, enqueued = out["run"], False
+        if decision.action == OUTCOME_NEEDS_APPROVAL and out.get("approval"):
+            self._submit_to_approvals(run.org_id, out["approval"], run.run_id)
+        if decision.action == OUTCOME_SEND and stored.get("enqueued_at") is None:
+            enqueued = self._enqueue_send(run.org_id, stored)
+        return FinishReport(stored, decision.action, bool(out["changed"]), out.get("idem_key"), out.get("approval"),
+                            bool(out.get("more_pending")), enqueued)
+
+    def fail(self, run: ClaimedRun, reason: str) -> dict:
+        """Record the run as failed: its events go back to pending, or dead once their attempts are exhausted."""
+        return self._s.ledger.fail(run.org_id, self._run_row(run, reason=reason))
+
+    def sweep(self, org_id: Optional[str] = None) -> dict:
+        """Expire runs whose lease ran out (events released or dead) and approvals past their expiry."""
+        return self._s.ledger.sweep(org_id, self._row(max_attempts=self._cfg.max_attempts))
+
+    def run_next(self, handler: Handler, worker_id: str, *, org_id: Optional[str] = None, agent_key: Optional[str] = None) -> Optional[RunReport]:
+        """Claim one inbox, run `handler` over its batch, let the injected decider choose send / quiet / needs_approval, record it.
+        A handler or decider that raises is recorded as a FAILED run (logged with the traceback), never swallowed."""
+        run = self.claim(org_id, worker_id, agent_key=agent_key)
+        if run is None:
+            return None
+        try:
+            result = handler(RunContext(self, run))
+            decision = self._decider.decide(run, result)
+            if decision.action == OUTCOME_SEND and self._sink is None:
+                raise RuntimeError("the decider chose send but no SendSink is configured")
+        except LeaseLost:
+            logger.warning("agent_inbox.lease_lost run=%s generation=%s: the handler stopped", run.run_id, run.generation)
+            return RunReport("lease_lost", run)
+        except Exception as exc:  # noqa: BLE001 - recorded as a failed run below, with the traceback
+            logger.exception("agent_inbox.handler_failed run=%s agent=%s", run.run_id, run.agent_key)
+            reason = f"handler_error:{type(exc).__name__}"
+            try:
+                self.fail(run, reason)
+            except LeaseLost:
+                return RunReport("lease_lost", run, reason=reason)
+            return RunReport("failed", run, OUTCOME_FAILED, reason)
+        try:
+            report = self.finish(run, decision)
+        except LeaseLost:
+            logger.warning("agent_inbox.lease_lost_at_finish run=%s", run.run_id)
+            return RunReport("lease_lost", run)
+        return RunReport("finished", run, decision.action, decision.reason, report)
+
+    # -- sends -------------------------------------------------------------------------------------------------------------
+    def _enqueue_send(self, org_id: str, run: Mapping[str, Any]) -> bool:
+        if self._sink is None:
+            raise RuntimeError("a send outcome needs a SendSink")
+        self._sink.enqueue(org_id, agent_key=run["agent_key"], subject_key=run["subject_key"], run_id=run["id"],
+                           idem_key=run["idem_key"], draft=run["draft"])
+        self._s.ledger.mark_enqueued(org_id, self._row(run_id=run["id"]))
+        return True
+
+    def pending_sends(self, org_id: str) -> list[dict]:
+        """Finished `send` runs whose draft has not reached the sink yet (a crash between finish and enqueue)."""
+        return self._s.tables.select(T_RUNS, org_id, eq={"outcome": OUTCOME_SEND}, is_null=["enqueued_at"], order=[("finished_at", False)])
+
+    def retry_sends(self, org_id: str) -> int:
+        """Hand every un-enqueued send to the sink again (idempotent on the run's key). Returns how many were enqueued."""
+        return sum(1 for run in self.pending_sends(org_id) if self._enqueue_send(org_id, run))
+
+    # -- approvals ---------------------------------------------------------------------------------------------------------
+    def _submit_to_approvals(self, org_id: str, approval: Mapping[str, Any], run_id: str) -> None:
+        self._approvals.submit(org_id, APPROVAL_SUBJECT_KIND, approval["id"], 1, note=f"agent run {run_id}")
+
+    def decide_approval(self, org_id: str, approval_id: str, *, approve: bool, actor_id: Optional[str] = None,
+                        reason: Optional[str] = None) -> DecisionResult:
+        """Deliver a human decision. In time: it is recorded in the approvals organ and an `approval` event starts a new run.
+        Late or expired: ignored (recorded), so it can never lead to a send. A repeat changes nothing."""
+        decision = DECISION_APPROVED if approve else DECISION_REJECTED
+        if not approve and not (reason or "").strip():
+            raise AgentInboxError(MOTIVO_OBRIGATORIO, "Informe o motivo da rejeição.", 422, field="reason")
+        out = self._s.ledger.approval_decide(org_id, self._row(approval_id=str(approval_id), decision=decision, actor=actor_id,
+                                                                reason=reason, max_hop=self._cfg.max_hop))
+        approval = out["approval"]
+        if approval["status"] == "decided":
+            self._record_audit(org_id, approval)
+        return DecisionResult(bool(out["accepted"]), out["status"], out.get("reason"), approval, out.get("event"))
+
+    def _record_audit(self, org_id: str, approval: Mapping[str, Any]) -> None:
+        """Mirror the decision into the approvals organ (the decision audit). Heals a missing submit or decision on a repeat."""
+        self._submit_to_approvals(org_id, approval, approval["run_id"])
+        state = self._approvals.state(org_id, APPROVAL_SUBJECT_KIND, approval["id"])
+        if state.status != APPROVAL_STATUS_PENDING:
+            return
+        actor = _uuid_or_none(approval.get("decided_by"))
+        try:
+            if approval["decision"] == DECISION_APPROVED:
+                self._approvals.approve(org_id, APPROVAL_SUBJECT_KIND, approval["id"], 1, actor_id=actor, note=approval.get("decided_by"))
+            else:
+                self._approvals.reject(org_id, APPROVAL_SUBJECT_KIND, approval["id"], 1, actor_id=actor, motivo=approval.get("decided_reason"),
+                                       note=approval.get("decided_by"))
+        except ApprovalError:
+            logger.exception("agent_inbox.approvals_audit_failed approval=%s", approval["id"])
+            raise
+
+    def pending_approvals(self, org_id: str, agent_key: Optional[str] = None) -> list[dict]:
+        eq: dict[str, Any] = {"status": APPROVAL_PENDING}
+        if agent_key:
+            eq["agent_key"] = agent_key
+        return self._s.tables.select(T_APPROVALS, org_id, eq=eq, order=[("expires_at", False)])
+
+    # -- reads -------------------------------------------------------------------------------------------------------------
+    def events(self, org_id: str, agent_key: str, subject_key: Optional[str] = None, *, status: Optional[str] = None) -> list[dict]:
+        eq: dict[str, Any] = {"agent_key": agent_key}
+        if subject_key is not None:
+            eq["subject_key"] = subject_key
+        if status:
+            eq["status"] = status
+        return self._s.tables.select(T_EVENTS_IN, org_id, eq=eq, order=[("received_at", False), ("id", False)])
+
+    def runs(self, org_id: str, agent_key: str, subject_key: Optional[str] = None) -> list[dict]:
+        eq: dict[str, Any] = {"agent_key": agent_key}
+        if subject_key is not None:
+            eq["subject_key"] = subject_key
+        return self._s.tables.select(T_RUNS, org_id, eq=eq, order=[("started_at", False), ("generation", False)])
+
+    def history(self, org_id: str, agent_key: str, subject_key: Optional[str] = None) -> list[dict]:
+        """The lifecycle log (the audit trail), oldest first."""
+        eq: dict[str, Any] = {"agent_key": agent_key}
+        if subject_key is not None:
+            eq["subject_key"] = subject_key
+        return self._s.tables.select(T_LOG, org_id, eq=eq, order=[("created_at", False)])
+
+    def switch_history(self, org_id: str, agent_key: str) -> list[dict]:
+        return [e for e in self.history(org_id, agent_key) if e["event"] == "switch_changed"]
+
+    def inbox(self, org_id: str, agent_key: str, subject_key: str) -> Optional[dict]:
+        rows = self._s.tables.select(T_INBOXES, org_id, eq={"agent_key": agent_key, "subject_key": subject_key})
+        return rows[0] if rows else None
+
+
+__all__ = [
+    "AgentInboxService", "DecisionResult", "FinishReport", "Handler", "ReceiveResult", "RunContext", "RunReport", "conflict",
+]
