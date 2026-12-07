@@ -100,11 +100,12 @@ class _RedisLike(Protocol):
     def keys(self, pattern: str) -> list[Any]: ...
 
 
-def _key_for(drive_url: str) -> str:
+def _key_for(org_id: str, drive_url: str) -> str:
     """Hash the URL so the Redis key is fixed-length + safe regardless
-    of weird query-string characters."""
+    of weird query-string characters. The org is part of the key: the files were fetched with
+    that org's Drive credentials, so another org pasting the same URL must never hit them."""
     digest = hashlib.sha1(drive_url.encode("utf-8"), usedforsecurity=False).hexdigest()
-    return f"{_CACHE_KEY_PREFIX}{digest}"
+    return f"{_CACHE_KEY_PREFIX}{org_id}:{digest}"
 
 
 class DownloadCache:
@@ -115,11 +116,19 @@ class DownloadCache:
     appropriate.
     """
 
-    def __init__(self, redis_client: _RedisLike, ttl_hours: int = 24):
+    def __init__(self, redis_client: _RedisLike, ttl_hours: int = 24, *, org_id: str | None = None):
+        # org_id may be omitted only for the org-less startup sweep (cleanup_orphans);
+        # get/put/invalidate refuse to run unscoped.
+        self._org_id = str(org_id) if org_id else None
         self._redis = redis_client
         self._ttl_seconds = max(1, ttl_hours) * 3600
 
     # ─── Public API ─────────────────────────────────────────────────────
+
+    def _key(self, drive_url: str) -> str:
+        if not self._org_id:
+            raise ValueError("DownloadCache needs an org_id to read or write an entry")
+        return _key_for(self._org_id, drive_url)
 
     def get(self, drive_url: str) -> CacheEntry | None:
         """Return the cached entry for ``drive_url`` if all local files
@@ -127,19 +136,19 @@ class DownloadCache:
         entry, or partial-file-loss (in which case the entry is also
         evicted so the next call re-downloads cleanly).
         """
-        raw = self._redis.get(_key_for(drive_url))
+        raw = self._redis.get(self._key(drive_url))
         if not raw:
             return None
         try:
             payload = json.loads(raw if isinstance(raw, (str, bytes, bytearray)) else str(raw))
         except Exception:
             # Corrupt entry — evict so the next call writes fresh.
-            self._redis.delete(_key_for(drive_url))
+            self._redis.delete(self._key(drive_url))
             return None
 
         entry = self._entry_from_payload(payload)
         if entry is None:
-            self._redis.delete(_key_for(drive_url))
+            self._redis.delete(self._key(drive_url))
             return None
 
         # Verify every local file is still on disk. Partial loss → evict
@@ -153,14 +162,14 @@ class DownloadCache:
                     drive_url,
                     cand.local_path,
                 )
-                self._redis.delete(_key_for(drive_url))
+                self._redis.delete(self._key(drive_url))
                 return None
 
         # Expiry: belt-and-suspenders alongside Redis TTL. Returning None
         # here triggers a fresh download even if Redis TTL hasn't fired
         # (clock drift, dev fast-forward).
         if time.time() > entry.expires_at:
-            self._redis.delete(_key_for(drive_url))
+            self._redis.delete(self._key(drive_url))
             return None
 
         return entry
@@ -180,13 +189,13 @@ class DownloadCache:
             candidates=list(candidates),
         )
         payload = json.dumps(self._payload_from_entry(entry))
-        self._redis.set(_key_for(drive_url), payload, ex=self._ttl_seconds)
+        self._redis.set(self._key(drive_url), payload, ex=self._ttl_seconds)
         return entry
 
     def invalidate(self, drive_url: str) -> None:
         """Drop the entry. Safe to call when absent. Use when the
         consumer detects a local file was lost mid-flight."""
-        self._redis.delete(_key_for(drive_url))
+        self._redis.delete(self._key(drive_url))
 
     def cleanup_orphans(self) -> int:
         """Walk all cache entries; drop any where files are gone.

@@ -20,6 +20,7 @@
 import { lazy, Suspense, useState, type LazyExoticComponent } from "react";
 import {
   BarChart3,
+  CalendarRange,
   ClipboardList,
   DollarSign,
   Grid3x3,
@@ -50,6 +51,7 @@ const FbVisaoGeral = lazy(() => import("@/pages/meta/FbVisaoGeral"));
 const FbConteudo = lazy(() => import("@/pages/meta/FbConteudo"));
 const FbComentarios = lazy(() => import("@/pages/meta/FbComentarios"));
 const AdsVisaoGeral = lazy(() => import("@/pages/meta/AdsVisaoGeral"));
+const AdsSemana = lazy(() => import("@/pages/meta/AdsSemana"));
 const AdsCampanhas = lazy(() => import("@/pages/meta/AdsCampanhas"));
 const AdsControle = lazy(() => import("@/pages/meta/AdsControle"));
 const AdsHistorico = lazy(() => import("@/pages/meta/AdsHistorico"));
@@ -91,6 +93,9 @@ const FB_SUBTABS: SocialDashboardSubtab[] = [
 // workspace-configured System-User account, not the connection switcher.
 const ADS_SUBTABS: SocialDashboardSubtab[] = [
   { key: "overview", label: "Visão geral", icon: BarChart3, render: lazyPanel(AdsVisaoGeral) },
+  // "Semana por imóvel": the weekly One x Senseys meeting (brief, alerts, agenda,
+  // decisions) — alongside the console tabs, it replaces none of them.
+  { key: "week", label: "Semana por imóvel", icon: CalendarRange, render: lazyPanel(AdsSemana) },
   // "Controle": the director's spreadsheet — which campaigns run, which
   // imóveis are on air, with campaign AND ad status filters + download.
   { key: "control", label: "Controle", icon: ClipboardList, render: lazyPanel(AdsControle) },

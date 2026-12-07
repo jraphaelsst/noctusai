@@ -1,0 +1,31 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/documentos",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "documento_id": "00000000-0000-4000-8000-000000000002",
+          "parte": "venda",
+          "tipo": "contrato",
+          "categoria": null,
+          "trilha": "contrato",
+          "subetapa": null,
+          "evidencia": null,
+          "nome": "contrato-v1.pdf",
+          "mime": "application/pdf",
+          "tamanho_bytes": 33,
+          "estado": "confirmado",
+          "enviado_por": "00000000-0000-4000-8000-000000000003",
+          "criado_em": "2026-12-01T12:00:00+00:00",
+          "confirmado_em": "2026-12-01T12:00:01+00:00"
+        }
+      ],
+      "total": 1
+    }
+  }
+}

@@ -1,0 +1,152 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/status",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "processo_id": "00000000-0000-4000-8000-000000000001",
+        "versao": 2,
+        "imovel": {
+          "codigo": "AP001",
+          "titulo": "Apartamento 1"
+        },
+        "etapa_didatica": {
+          "rotulo": "Proposta",
+          "explicacao": "A proposta está sendo avaliada e negociada."
+        },
+        "passos": [
+          {
+            "trilha": "proposta",
+            "rotulo_leigo": "Proposta",
+            "estado": "em_andamento",
+            "subetapa_didatica": "Proposta recebida, esperando a avaliação.",
+            "explicacao": "A proposta está sendo avaliada e negociada."
+          }
+        ],
+        "proximos_passos": [],
+        "o_que_falta": [],
+        "previsao": {
+          "texto": "previsão",
+          "data": null
+        },
+        "valores": {
+          "valor_proposto_centavos": 100000000,
+          "composicao": {
+            "valor_proposto_centavos": 100000000,
+            "sinal": {
+              "valor_centavos": 5000000,
+              "vencimento": "ate_48h",
+              "data": null
+            },
+            "entradas": [
+              {
+                "valor_centavos": 15000000,
+                "marco": "na_assinatura",
+                "data": null
+              }
+            ],
+            "fgts_centavos": 5000000,
+            "saldo": {
+              "valor_centavos": 75000000,
+              "via": "financiamento_bancario"
+            },
+            "banco": "caixa",
+            "origem_financiamento": "vai_fazer_com_a_one"
+          }
+        },
+        "propostas": [
+          {
+            "rodada_n": 1,
+            "lado": "comprador",
+            "criado_em": "2026-12-01T12:00:00+00:00",
+            "resposta": null,
+            "valor_proposto_centavos": 100000000,
+            "valor_centavos": 100000000,
+            "composicao": {
+              "valor_proposto_centavos": 100000000,
+              "sinal": {
+                "valor_centavos": 5000000,
+                "vencimento": "ate_48h",
+                "data": null
+              },
+              "entradas": [
+                {
+                  "valor_centavos": 15000000,
+                  "marco": "na_assinatura",
+                  "data": null
+                }
+              ],
+              "fgts_centavos": 5000000,
+              "saldo": {
+                "valor_centavos": 75000000,
+                "via": "financiamento_bancario"
+              },
+              "banco": "caixa",
+              "origem_financiamento": "vai_fazer_com_a_one"
+            }
+          }
+        ],
+        "datas": [],
+        "linha_do_tempo": [
+          {
+            "seq": 1,
+            "quando": "2026-12-01T12:00:00+00:00",
+            "quem": {
+              "nome": "Corretor A",
+              "papel": "corretor"
+            },
+            "texto_publico": "Proposta registrada."
+          }
+        ],
+        "nao_vistos": 0,
+        "passos_possiveis": [
+          {
+            "comando": "contraproposta_do_vendedor_registrada",
+            "trilha": null,
+            "rotulo": "Fazer contraproposta do vendedor",
+            "tipo": "secundario",
+            "pede": [
+              {
+                "chave": "composicao",
+                "rotulo": "Nova proposta de pagamento",
+                "tipo": "composicao",
+                "onde": "raiz",
+                "obrigatorio": true
+              }
+            ],
+            "bloqueado": null,
+            "aal2": false,
+            "confirmar": null
+          },
+          {
+            "comando": "contraproposta_do_comprador_registrada",
+            "trilha": null,
+            "rotulo": "Registrar contraproposta do comprador",
+            "tipo": "secundario",
+            "pede": [
+              {
+                "chave": "composicao",
+                "rotulo": "Nova proposta de pagamento",
+                "tipo": "composicao",
+                "onde": "raiz",
+                "obrigatorio": true
+              }
+            ],
+            "bloqueado": null,
+            "aal2": false,
+            "confirmar": null
+          }
+        ],
+        "agora": {
+          "frase": "Proposta recebida, esperando a avaliação.",
+          "com_quem": null,
+          "prazo": null
+        }
+      }
+    }
+  }
+}

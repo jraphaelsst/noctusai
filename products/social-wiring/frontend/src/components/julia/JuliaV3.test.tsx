@@ -5,7 +5,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }));
 vi.mock("@/lib/api", () => ({ api }));
-vi.mock("@/hooks/useTeam", () => ({ useTeamMembers: () => ({ data: [{ id: "u1", nome: "Raphael", email: "r@x.test" }], isError: false }) }));
 vi.mock("@noctusai/lib", () => ({ env: { CORE_URL: "https://core.example.test/" } }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -33,8 +32,18 @@ describe("Julia v3", () => {
     expect(screen.queryByTestId("julia-banner-desligada")).toBeNull();
   });
 
+  it("option labels carry each candidate's noc WhatsApp (or say there is none)", async () => {
+    api.get.mockResolvedValue({ data: { modo: "usuario", usuario_id: null, usuario_nome: null, telefone_resolvido: null, candidatos: [
+      { id: "u1", nome: "Raphael", telefone: "+5511974693365", org_role: "owner" },
+      { id: "u2", nome: "João", telefone: null, org_role: "admin" },
+    ] } });
+    wrap(<RelatoriosCard isAdmin />);
+    const sel = (await screen.findByLabelText("Quem recebe os relatórios")) as HTMLSelectElement;
+    expect(Array.from(sel.options).map((o) => o.textContent)).toEqual(["Selecione…", "Raphael — +55 11 97469-3365", "João — sem WhatsApp no noc"]);
+  });
+
   it("picks a member, shows the noc WhatsApp, and surfaces a refusal", async () => {
-    api.get.mockResolvedValue({ data: { modo: "usuario", usuario_id: null, usuario_nome: null, telefone_resolvido: null } });
+    api.get.mockResolvedValue({ data: { modo: "usuario", usuario_id: null, usuario_nome: null, telefone_resolvido: null, candidatos: [{ id: "u1", nome: "Raphael", telefone: null }] } });
     api.put.mockRejectedValue(Object.assign(new Error("x"), { status: 422, body: { error: { code: "x", message: "Recusado no servidor" } } }));
     wrap(<RelatoriosCard isAdmin />);
     fireEvent.change(await screen.findByLabelText("Quem recebe os relatórios"), { target: { value: "u1" } });
@@ -43,13 +52,13 @@ describe("Julia v3", () => {
   });
 
   it("no WhatsApp: amber notice with link to core settings; with WhatsApp: shows it", async () => {
-    api.get.mockResolvedValue({ data: { modo: "usuario", usuario_id: "u1", usuario_nome: "Raphael", telefone_resolvido: null } });
+    api.get.mockResolvedValue({ data: { modo: "usuario", usuario_id: "u1", usuario_nome: "Raphael", telefone_resolvido: null, candidatos: [{ id: "u1", nome: "Raphael", telefone: null }] } });
     wrap(<RelatoriosCard isAdmin />);
     const aviso = await screen.findByTestId("rel-sem-whatsapp");
     expect(aviso.textContent).toContain("Sem WhatsApp — cadastre no noc");
     expect(aviso.querySelector("a")?.getAttribute("href")).toBe("https://core.example.test/settings");
     cleanup();
-    api.get.mockResolvedValue({ data: { modo: "usuario", usuario_id: "u1", usuario_nome: "Raphael", telefone_resolvido: "+5511987654321" } });
+    api.get.mockResolvedValue({ data: { modo: "usuario", usuario_id: "u1", usuario_nome: "Raphael", telefone_resolvido: "+5511987654321", candidatos: [{ id: "u1", nome: "Raphael", telefone: "+5511987654321" }] } });
     wrap(<RelatoriosCard isAdmin={false} />);
     expect((await screen.findByTestId("rel-telefone")).textContent).toContain("+5511987654321");
     expect((screen.getByLabelText("Quem recebe os relatórios") as HTMLSelectElement).disabled).toBe(true);

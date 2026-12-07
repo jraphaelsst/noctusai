@@ -712,3 +712,7 @@ Authored 2026-11-27 (project diretor-edicao-reels: approval of headline AND rote
 ## 375 — whatsapp_chat_titulos_pelo_nome — NOT APPLIED
 
 Authored 2026-11-28. Data-only, idempotent backfill of `whatsapp_chats.title` for 1:1 chats whose title is still a placeholder (NULL, the JID, bare digits): the person's name (julia_contatos / linked contacts), else `+phone`; an @lid chat nothing can resolve gets NULL (the API shows "Contato sem número", never LID digits). Real names and groups untouched. Apply with the image (code already hides ids on read).
+
+## 386 — ads_report_runs_scope_account — APPLIED (recorded in migrations-applied.json)
+
+Authored 2026-12-03 (roadmap meta-ads-analytics-2026-11, slice A: the account weekly brief). Widens `ads_report_runs.scope_kind` CHECK (384) with `'account'` so `POST /api/meta/ads/account/runs` can keep the account report as a run (same immutable row + `created` event through `ads_report_run_create`). Pure widening, idempotent; **apply BEFORE the image that serves the account-run route** (an N-1 image never writes `'account'`). Requires 384.

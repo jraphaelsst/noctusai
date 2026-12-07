@@ -72,6 +72,7 @@ the stream's `maxlen` window.
   `maxlen` silently loses the oldest entries — same trade-off Redis Streams
   always make; a consumer that needs stronger durability persists messages
   to its own DB table and treats the bus as delivery, not storage.
+- **`ttl_seconds=` bounds the window in TIME too** (`get_realtime_bus(..., ttl_seconds=)`; Redis: `XADD MINID` trims on every publish + `EXPIRE` on the key so an idle scope vanishes whole; Fake: id-timestamp trim on publish). A stream that carries message text sets it: the WhatsApp inbox bus uses `DEFAULT_INBOX_TTL_SECONDS` (24 h), because the stream exists only for a browser's reconnect (LGPD retention inventory, gap L4). An erased chat also `redact`s its own events (`apagar_dados_do_chat(..., bus=)`).
 - **`redact(scope, predicate)` purges the retained window** (data minimisation
   after the fact): deletes matching entries (Redis: bounded `XRANGE` + `XDEL`;
   never a masked re-append, which would change ids/order for resuming clients).
@@ -189,6 +190,24 @@ bus double that naturally terminates.
   belong to the product's `scope_resolver`.
 - **DON'T** ship `create_sse_router` without all three headers
   (`Cache-Control`/`Connection`/`X-Accel-Buffering`) — dev-green, prod-silent-broken.
+- **DON'T** authenticate the stream with the session token in the URL
+  (`/stream?token=...`). A native `EventSource` cannot set headers, but the URL then lands in
+  access logs and history. Use an authenticated call that returns a short-lived, single-use
+  ticket scoped to the stream, or a cookie. See `KB § PATTERNS/security/url-hygiene.md` rule 3.
+- **DON'T** read "the stream returns 200" as "the stream works". A healthy SSE
+  endpoint is **one** long request per open tab, lasting minutes. Many short
+  consecutive 200s on a stream route from the same client mean the stream has
+  silently degraded into polling by reconnect: a proxy closing it early (a
+  hop's idle timeout below the heartbeat interval, or buffering), a server that
+  ends the response after one frame, or a client that reconnects on every
+  frame. It looks green on every status-code check while costing a full
+  request (auth, snapshot read) per reconnect. Check it in `latency_report` /
+  skill `noc-perf-probe`: request count and median duration per stream route;
+  a stream route whose median duration is seconds rather than minutes has
+  regressed. Related: a frame that carries the full state survives a lost
+  frame, a delta frame does not, which is why this bus resumes from
+  `Last-Event-ID` instead of using fire-and-forget pub/sub. Hop timeouts and
+  long-connection balancing: `KB § PATTERNS/devops/sre-craft-canon.md` §9.
 
 ## Composes with
 

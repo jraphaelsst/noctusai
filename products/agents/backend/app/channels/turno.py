@@ -605,15 +605,29 @@ def _registrar_metricas(
     metricas.registrar_turno(svc.metricas, row)
 
 
+def _guardar_rascunho(coletor: list[dict[str, Any]] | None, numero: int, t: _Tentativa, bloqueantes: list[Violacao]) -> None:
+    """Hand the blocked attempt to the eval collector (``None`` on every live turn: nothing is kept)."""
+    if coletor is None or not bloqueantes:
+        return
+    coletor.append({
+        "tentativa": numero, "texto": "\n\n".join(x for x in t.textos if x and x.strip()),
+        "regras": sorted({v.regra for v in bloqueantes})})
+
+
 async def _executar(
     *, svc: ServicosCanal, prep: Preparado, agent: Any, org_id: UUID, thread: Any, runtime: Any, slot: Any,
     bus: Any, contexto: Any | None, gatilho: str, lote_lead: list[str], ultima_resposta_em: datetime | None,
     agora: datetime, lote_entrada: list[str] | None = None, nota_caso: str | None = None,
     remetente: str | None = None, medida: dict[str, Any] | None = None,
+    rascunhos_bloqueados: list[dict[str, Any]] | None = None,
 ) -> ResultadoTurno:
     """Run the model for ``thread`` and settle everything the turn does. ``lote_lead`` are the texts of the
     batch just stored (empty for a re-engagement) that the lead SAID (typed + spoken); ``lote_entrada`` adds the text
-    extracted from images / documents / video and captions, which only the input-side tripwires read."""
+    extracted from images / documents / video and captions, which only the input-side tripwires read.
+
+    ``rascunhos_bloqueados`` is a caller-owned in-memory collector that ONLY the mechanism eval driver passes (synthetic
+    leads): each blocked attempt's text lands there. It is never part of :class:`ResultadoTurno`, never stored, never
+    logged -- a live channel turn passes nothing, so the blocked wording cannot reach a real lead's data."""
     lote_entrada = list(lote_lead) if lote_entrada is None else lote_entrada
     r, padrao = prep.r, prep.padrao
     conteudo = prep.compiled.conteudo
@@ -809,6 +823,7 @@ async def _executar(
             violacoes += [Violacao(r, "sinal", d) for r, d in turno.sinais_ferramenta]
             achados = [] if (turno.parar or parada is not None) else _avaliar(t1)
             bl = conf.violacoes_bloqueantes(achados)
+            _guardar_rascunho(rascunhos_bloqueados, 1, t1, bl)
             violacoes += [replace(v, bloqueada=v in bl) for v in achados]
             texto_final = "\n\n".join(x for x in t1.textos if x and x.strip())
             if bl:
@@ -821,6 +836,7 @@ async def _executar(
                 tentativas.append(t2)
                 achados2 = [] if turno.parar else _avaliar(t2)
                 bl2 = conf.violacoes_bloqueantes(achados2)
+                _guardar_rascunho(rascunhos_bloqueados, 2, t2, bl2)
                 violacoes += [replace(v, bloqueada=v in bl2) for v in achados2]
                 if bl2:
                     texto_final = ""
@@ -843,6 +859,7 @@ async def _executar(
                     tentativas.append(t3)
                     achados3 = [] if turno.parar else _avaliar(t3)
                     bl3 = conf.violacoes_bloqueantes(achados3)
+                    _guardar_rascunho(rascunhos_bloqueados, 3, t3, bl3)
                     violacoes += [replace(v, bloqueada=v in bl3) for v in achados3]
                     if bl3:
                         bloqueios = bl3

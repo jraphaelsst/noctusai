@@ -1,0 +1,172 @@
+# Aula 3.5 — O problema N+1
+
+## Ficha técnica (documentação interna, não exibida ao aluno)
+
+| Campo | Valor |
+|---|---|
+| Módulo | 3 · Dados: o básico que ninguém pode pular |
+| Duração-alvo | ~5,4 min de narração (≈ 944 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno reconhece o problema N+1 (uma consulta para a lista e mais uma por item) e o corrige com JOIN ou busca em lote, garantindo que o número de consultas não cresça com a lista. Sabe que a correção exige lista limitada (paginação) e reconhece o mesmo padrão entre o app e a API. |
+| Pré-requisito | Aulas 3.2 e 3.4 · aula 1.7 (latência e idas e voltas) |
+| Fontes (internas, não narradas) | S3 L04 (SQL tuning; N+1 corrigido com JOIN e chaves estrangeiras; insights I1-24, I1-28, I1-52, I1-53) · conhecimento de livro-texto e documentação de ORMs: carregamento preguiçoso vs antecipado, busca em lote com `IN`, contagem agregada, teste de número de consultas · "Da prática" com experiência nossa: o canal do especialista (E1) não cobre N+1 (mapa de necessidades v2, §1) · conhecimento de livro-texto: paginação; contador guardado (dado derivado, aula 3.1); N+1 entre cliente e API e em cache (busca em lote) · S3 L03 (insight I1-41: nunca devolver a coleção inteira) |
+| Aplicação de referência | tela de feed listando posts com autor e curtidas (clone de Instagram), real (clone) (ver `../../APLICACOES-DE-REFERENCIA.md`). No exercício, o aluno provoca e corrige o problema. |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): correção só com lista limitada (paginação, I1-41); contagem cara vira contador guardado na mesma transação (liga à 3.1); "Da prática" ganha o N+1 fora do banco (app → API, cache) e a rota em lote; bloco novo "Com a IA" (acesso escondido em laço/serializador; "correção" com cache); teste com cenário de app → API |
+| Produção (vídeo) | não produzida |
+
+---
+
+
+## Roteiro
+
+> Formato: **NARRAÇÃO** é o texto que vai para a voz. **TELA** é o que a animação mostra.
+
+### 1. Abertura (≈ 20 s)
+
+**TELA:** a peça Cliente mostra a tela de feed de um clone de rede social: posts com autor, uma foto desenhada como forma geométrica e "♥ 12 curtidas" (valores de exemplo). Por trás, entre a peça Servidor (API) e a peça Banco de dados, um contador de consultas sobe: 1, 2, 3… até 41.
+
+**NARRAÇÃO:**
+Uma tela de feed com vinte posts. Cada post mostra o autor e o número de curtidas. Parece uma tela simples, e o código que a monta também parece simples.
+Mas, por trás, essa tela pode estar fazendo **quarenta e uma** consultas ao banco. Com o mesmo resultado, ela poderia fazer uma ou duas.
+Esse é o **problema N mais um**.
+
+### 2. O conceito: uma consulta para a lista, mais uma por item (≈ 1 min 10 s)
+
+**TELA:** um pseudocódigo aparece, linha por linha, com a contagem à direita:
+
+```
+posts = buscar_posts(limite = 20)          → 1 consulta
+para cada post em posts:
+    autor    = buscar_autor(post.autor_id)  → +1
+    curtidas = contar_curtidas(post.id)     → +1
+```
+
+Embaixo, uma linha do tempo: cada consulta é uma seta de ida e volta entre Servidor (API) e Banco de dados, e as setas se enfileiram uma depois da outra. Um contador soma "41 × 2 ms = 82 ms" (valores de exemplo). Depois, o pseudocódigo é trocado por uma linha só, `post.autor.nome`, que se abre como uma tampa e revela as consultas escondidas.
+
+**NARRAÇÃO:**
+O padrão é sempre o mesmo. Primeiro, **uma** consulta busca a lista: os vinte posts. Depois, um laço passa por cada item e faz **mais uma** consulta para cada um: o autor deste post, o autor do próximo, e assim por diante. Uma consulta para a lista, mais N para os itens. Daí o nome: **N mais um**.
+No nosso feed ainda tem a contagem de curtidas, então são duas consultas por post: uma, mais quarenta.
+Por que isso é tão ruim? Cada consulta é uma **ida e volta** pela rede entre a aplicação e o banco, e elas acontecem uma depois da outra. Se cada uma leva dois milissegundos, as quarenta e uma somam mais de oitenta milissegundos só de espera. E o número cresce com a lista: com cem posts na tela, seriam duzentas e uma consultas.
+O pior é que o código não denuncia. Muitas vezes o laço nem aparece. Quem programa escreve algo como "post ponto autor ponto nome", e o **ORM**, aquela camada que transforma tabelas em objetos, vai ao banco escondido, uma vez para cada post. Esse comportamento se chama **carregamento preguiçoso**: o dado só é buscado quando alguém o usa.
+
+### 3. Exemplo real: corrigindo o feed (≈ 1 min)
+
+**TELA:** a linha do tempo de quarenta e uma setas se recolhe numa só. Aparece a consulta:
+
+```sql
+SELECT posts.id, posts.legenda, usuarios.arroba,
+       (SELECT COUNT(*) FROM curtidas
+         WHERE curtidas.post_id = posts.id) AS total_curtidas
+FROM posts
+JOIN usuarios ON usuarios.id = posts.autor_id
+ORDER BY posts.criado_em DESC
+LIMIT 20;
+```
+
+Depois, a alternativa em duas etapas: "1) os 20 posts" e "2) todos os autores de uma vez: `WHERE id IN (…)`". Contador final: "41 → 1" na primeira forma e "41 → 2" na segunda. A coluna `curtidas.post_id` ganha o rótulo "índice".
+
+**NARRAÇÃO:**
+A correção é pedir tudo de uma vez.
+A forma clássica é o **JOIN**, que você viu na aula de banco relacional: uma única consulta traz os posts já com o arroba do autor. A contagem de curtidas entra na mesma consulta, calculada para cada post pelo próprio banco. Quarenta e uma idas e voltas viram uma. E, para essa contagem ser rápida, a coluna do post na tabela de curtidas precisa de um índice, como na aula anterior.
+A outra forma, que os ORMs costumam oferecer pronta, é buscar **em lote**: primeiro os vinte posts e, depois, numa consulta só, todos os autores daqueles vinte posts de uma vez. São duas consultas, não importa se a lista tem vinte ou duzentos itens. Esse recurso costuma se chamar **carregamento antecipado**.
+As duas formas resolvem o problema. O que importa é que o número de consultas **para de crescer** com o tamanho da lista.
+E repare que a solução é justamente o básico: relações entre tabelas e chave estrangeira. Um problema de desempenho em produção, resolvido com a ferramenta do primeiro dia.
+
+### 4. O que você abre mão (≈ 1 min)
+
+**TELA:** uma balança. Num prato, "uma consulta grande"; no outro, "duas ou três consultas em lote". Depois, um JOIN de um post com cinco comentários: o resultado mostra a legenda do post repetida em cinco linhas, e as repetições ganham um contorno amarelo. Em seguida, a consulta corrigida perde o `LIMIT 20` e o resultado escorre para fora da tela, com o rótulo "1 consulta, 2 milhões de linhas" (valores de exemplo); o `LIMIT` volta, com a etiqueta "página". Por fim, a tabela posts ganha uma coluna "total_curtidas", ligada por uma moldura tracejada "transação" à tabela curtidas: uma curtida nova e o total novo mudam juntos.
+
+**NARRAÇÃO:**
+Juntar tudo também tem preço.
+Um JOIN entre um post e os comentários dele repete os dados do post em cada linha de comentário. Com várias relações de um para muitos na mesma consulta, o resultado incha, e às vezes duas ou três consultas em lote saem mais leves do que uma consulta gigante.
+E carregar antecipadamente o que a tela nem mostra é desperdício do outro lado.
+Outro cuidado: a correção só vale com a lista **limitada**. Um JOIN sem limite numa tabela de milhões de linhas troca milhões de consultas por uma consulta que devolve milhões de linhas. A tela mostra vinte; peça vinte, e o resto vem por página.
+E quando a contagem fica cara, porque o post tem milhões de curtidas, muitos sistemas guardam o total numa coluna, atualizada na mesma transação de cada curtida. É o dado derivado guardado da aula 3.1: mais rápido para ler, uma escrita a mais para manter.
+A regra, então, não é "sempre uma consulta só". É: **o número de consultas não pode crescer com o tamanho da lista.**
+
+### 5. Da prática (≈ 1 min 5 s)
+
+**TELA:** um log de consultas rolando: a mesma linha `SELECT * FROM usuarios WHERE id = ?` repetida dezenas de vezes, só com o identificador mudando. Um marcador amarelo destaca a repetição. Depois, um teste aparece com o rótulo "esta tela faz no máximo 2 consultas" e um sinal verde. Por fim, a mesma assinatura em outro andar: a peça Cliente faz "GET /usuarios/7", "GET /usuarios/9", "GET /usuarios/12"… para a peça Servidor (API), uma por post; as chamadas se recolhem numa só, "GET /usuarios?ids=7,9,12".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: o N mais um é um dos erros que mais derrubam candidatos em entrevista técnica, e um dos que mais aparecem em sistemas reais. É fácil de cometer porque, com poucos dados, ninguém percebe. Ele aparece em produção, quando a lista cresce.
+Para pegar o problema cedo, **ligue o log de consultas** no ambiente de desenvolvimento e olhe quantas consultas cada tela faz. A assinatura é inconfundível: a mesma consulta repetida várias vezes, mudando só o identificador.
+Melhor ainda: escreva um teste que falha se a tela passar de um número fixo de consultas. Assim, o problema não volta escondido na próxima mudança.
+E saiba que o N mais um não é só coisa de banco. O mesmo desenho aparece quando o app pede a lista à API e depois chama a API de novo para cada autor, ou quando um serviço busca no cache item por item. A correção é a mesma: pedir em lote. Uma rota que aceita vários identificadores de uma vez evita dezenas de idas e voltas pela internet, que custam muito mais do que dois milissegundos.
+
+### 6. Com a IA (≈ 30 s)
+
+**TELA:** um cartão "peça à IA" com o pedido "monte a tela do feed e me diga quantas consultas ela faz". Ao lado, um cartão "confira" com dois itens que ganham ✗ um de cada vez: "`post.autor.nome` dentro de um laço, num modelo de página ou num serializador" e "o N+1 'resolvido' com cache". Embaixo, o log de consultas com o contador "2".
+
+**NARRAÇÃO:**
+A IA escreve código com N mais um com a mesma facilidade que nós, porque o código ingênuo parece limpo. O acesso ao dado relacionado se esconde num laço, num modelo de página ou na função que transforma o objeto em JSON.
+Peça a tela e pergunte quantas consultas ela faz. Depois confira no log, não na palavra dela.
+E desconfie de uma correção que põe um cache na frente: o cache esconde o problema até expirar. A correção de verdade é pedir em lote.
+
+### 7. Fechamento (≈ 20 s)
+
+**TELA:** a frase-resumo aparece sozinha.
+
+**NARRAÇÃO:**
+Resumindo: N mais um é uma consulta para a lista e mais uma para cada item. Corrija com JOIN ou com busca em lote, e garanta que o número de consultas não cresça com a lista.
+Com isso, fechamos o módulo de dados. O próximo é segurança básica, que todo sistema precisa.
+
+---
+
+## Teste da aula (opcional, para se autoavaliar)
+
+> No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
+
+1. Uma tela lista 50 pedidos e mostra, em cada um, o nome do restaurante, buscado um por um. Quantas consultas ela faz, e como se chama isso?
+2. O app de celular pede à API os 30 posts do feed e depois faz uma chamada `GET /usuarios/{id}` para cada autor. Isso é N+1? O que muda no custo, e como você corrige?
+3. Por que o problema N+1 quase nunca aparece no computador de quem programa, e sim em produção?
+
+<details><summary>Respostas</summary>
+
+1. 51 consultas: 1 para a lista e mais 50, uma por pedido. É o problema N+1.
+2. É: 1 chamada para a lista e mais 30, uma por autor. E pior que no banco, porque cada ida e volta passa pela internet do celular, que leva dezenas ou centenas de milissegundos. Corrige-se do mesmo jeito: a API já devolve o autor junto com cada post, ou oferece uma rota em lote, como `GET /usuarios?ids=…`. O número de chamadas para de crescer com a lista.
+3. Porque, com poucos dados, poucas consultas a mais não fazem diferença perceptível. Em produção a lista cresce, e o número de idas e voltas cresce junto.
+</details>
+
+---
+
+## Exercício (≈ 20 min, fora do vídeo)
+
+Provoque e corrija o problema num clone pequeno, com a ajuda da IA que você usa (no curso, o Claude Code serve de exemplo).
+
+1. Peça à IA um app mínimo de feed, com **SQLite** e um ORM da linguagem que você preferir: tabelas de usuários, posts e curtidas, com dados inventados (pelo menos cinquenta posts).
+2. Peça a tela do feed escrita do jeito "ingênuo", com um laço que busca o autor e as curtidas de cada post. **Ligue o log de consultas** e conte quantas consultas a tela faz.
+3. Corrija de duas formas: com um JOIN e com carregamento antecipado do ORM. Conte de novo nas duas.
+4. Escreva (ou peça à IA para escrever) um teste que falhe se a tela passar de 3 consultas. Volte o código para a versão ingênua e veja o teste falhar.
+5. Anote numa tabela: consultas antes, consultas depois, e o tempo da tela em cada versão.
+
+Se não puder rodar nada: escreva, em pseudocódigo, a tela "meus pedidos" da aula 3.2 com o problema N+1, e depois a versão corrigida com JOIN.
+
+## Exercício: fechamento do módulo no projeto-espinha (≈ 60 min, fora do vídeo)
+
+**Capacidade nova do módulo 3: o modelo de dados.** Use o seu projeto do curso. Se não tem um, use o padrão, a loja do aluno.
+
+1. **O esquema** (aulas 3.1 e 3.2): escreva as tabelas, com chaves primárias e estrangeiras (ex.: clientes, produtos, pedidos, itens do pedido). Diga onde mora cada estado do projeto.
+2. **A transação do pedido** (3.3): escreva a transação que cria o pedido e os itens e baixa o estoque. Diga o que acontece se ela falhar no meio e o que fica fora dela.
+3. **Os índices** (3.4): para cada consulta importante (página do produto, "meus pedidos"), diga o índice que ela usa e o custo dele na escrita.
+4. **Nenhum N+1** (esta aula): escreva a consulta da página do produto e conte as consultas por página. Escreva um teste que falhe se esse número passar de 2.
+5. **A decisão com número.** Feche com uma frase: "a página do produto faz ___ consultas (1 ou 2), porque ___".
+
+Peça à IA que você usa (no curso, o Claude Code serve de exemplo) para gerar as migrações do esquema. Antes de aceitar, explique por que cada índice existe.
+
+## Frase-resumo
+
+> **N+1 é uma consulta para a lista e mais uma para cada item. Corrija com JOIN ou busca em lote: o número de consultas não pode crescer com a lista.**
+
+## Glossário da aula
+
+| Termo | Em uma linha |
+|---|---|
+| Problema N+1 | uma consulta para buscar a lista e mais uma para cada item dela |
+| Ida e volta (*round trip*) | o caminho de uma consulta da aplicação até o banco e da resposta de volta |
+| Carregamento preguiçoso (*lazy loading*) | o ORM só busca o dado relacionado quando o código o usa, uma vez por item |
+| Carregamento antecipado (*eager loading*) | o ORM busca os dados relacionados de toda a lista de uma vez, antes de serem usados |
+| Busca em lote | trazer vários itens numa consulta só, por exemplo com `WHERE id IN (…)` |
+| Log de consultas | registro de todas as consultas que a aplicação manda ao banco |
+| Paginação | devolver uma lista em pedaços (páginas) de tamanho limitado, em vez de inteira |

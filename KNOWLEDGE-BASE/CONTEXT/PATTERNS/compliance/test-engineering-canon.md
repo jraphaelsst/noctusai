@@ -224,7 +224,22 @@ that skeleton **executable** on both sides:
   are tested against vendor-documented signatures (`seed/lib/backend/tests/test_webhook_signatures.py`).
   The live-vendor side belongs to `integrations-engineer` (`KB § PATTERNS/integrations/integration-craft-canon.md`).
 
-**Anti-pattern.** Asserting `"providers" in body` (shape-agnostic) — passes on any envelope.
+- **Seam contract suites — the house approach.** Every seed Protocol gets ONE test suite written
+  against the Protocol, parametrised over its implementations: the Fake and each Real (over a
+  mocked transport, or a sandbox where one exists). The suite states the method's preconditions,
+  postconditions and invariants (`KB § PATTERNS/backend/seed-fake-real-adapter.md` § Fake/Real
+  contract checklist); each implementation either passes all of it or lists its divergence in the
+  module docstring. This is how "the Fake is tested against the same contract as the Real" (§ 4)
+  becomes executable, and how a second Real (Meta Cloud next to WAHA, Asaas next to Stripe) proves
+  it can swap in. The shape already exists ad hoc: `@pytest.fixture(params=["fake", "real"])` in
+  `seed/lib/backend/tests/test_oauth_state_store.py:74` and
+  `seed/lib/backend/tests/integrations/payments/test_customer_billing.py:143`. **The shared code
+  primitive is still pending** (a `noctusai_lib.testing` helper that discovers a Protocol's
+  implementations and runs one suite over each). Until it lands, copy that fixture shape; when a
+  third seam copies it, the recurrence rule (§ 9) makes lifting it the next slice.
+
+**Anti-pattern.** Asserting `"providers" in body` (shape-agnostic) — passes on any envelope. A
+Fake with its own private test file that the Real never runs.
 
 ---
 
@@ -357,6 +372,13 @@ readable (SWE at Google ch. 12) — while helpers that hide *mechanics* are welc
   `seed_singleton_guard` N=3, `bind_user_metadata` N=15+, `get_realdb_credentials` N=3). Content-diff
   before calling two fixtures duplicates (the N=4 byte-identical lesson, playbook §5).
 
+- **Reuse revalidates the fixture's assumptions.** A seed organ's tests encode the ranges of the
+  product it came from (a few rows per org, short messages, one phone format). When a new product
+  consumes the organ, add cases at *that* product's real profile: its biggest tenant's row count,
+  its longest real value, its phone and document formats (anonymised samples, never production
+  PII in git). A suite that only ever saw the seed's fixtures says nothing about the new consumer
+  (backend canon § 1, "Reuse revalidates assumptions").
+
 **Anti-patterns.** A 40-line inline dict per test (Obscure Test); a builder that silently fills a
 field the test is about (Mystery Guest); a shared mutable default.
 
@@ -464,6 +486,7 @@ where possible, a static detector — a test runner cannot catch a green.
 | `setdefault` env | ambient `.env` wins; may reach prod | `own_test_env` | `check_conftest_env_setdefault` |
 | retries turn red green | flaky becomes pass | §8 step 5 | closed by `failOnFlakyTests` (CI) |
 | "absent from ciphertext" with a short needle | chance | long distinctive needle | discipline |
+| "concurrency" test that calls twice in sequence | sequential calls never overlap, so a race or missing lock passes | release N callers together (barrier/event) on the same store; assert one winner and no duplicate rows | discipline (testing.md Rules) |
 | a poll helper that returns on timeout | the test asserts on a stale state | fail loudly on deadline | §13 |
 
 ---

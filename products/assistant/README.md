@@ -32,6 +32,18 @@ agent, hosted in the `agents` product, replies on the same line. It never marks 
   `POST .../backfill`, `GET .../events` (SSE) (admin; tier `org`) - the owner's **conversations** (seed
   `WhatsAppInbox` organ; UI page `/conversas`), see below. Mark-read is local only: it never shows blue ticks.
 
+## Processos de venda (BFF + UI, 2026-12-05)
+
+The module of the ONE sales processes (stream `processo_venda` in social-wiring; contract rev5, branch `feat/sw-processos-venda-contract`).
+The browser only calls this product: `/api/processos/*` (tier `org`, user JWT, strict 401) is proxied to SW
+`/api/assistant/processos/*` with hop 1 = the platform `noc_` token (`ASSISTANT_SW_PROCESSOS_TOKEN`, scope `processos:*`) and hop 2 = a
+<=30 s Ed25519 assertion bound to the request (`ASSISTANT_SW_ASSERTION_PRIVATE_KEY` + `ASSISTANT_SW_ASSERTION_KID`; base URL
+`ASSISTANT_SW_BASE_URL`). The user's JWT is forwarded only for AAL2 steps; SW's `aal2_obrigatorio` is renamed `mfa_required` so the
+seed api client runs the MFA dialog. Any of the four empty => a declared 503. UI (rev6, three screens): `/processos` (list), `/processos/:id` (one page, no tabs; a
+corretor reads the same page from `/status`), `/processos/novo`; `/processos/acessos` and `/processos/avisos` redirect to the list. Buttons come only from
+`passos_possiveis`, the role only from `GET /eu`. rev7 (screens): list filters read "Para eu fazer" / "Em andamento" / "Encerrados"; a typed date the field rejects blocks the submit (seed `DateField.onValidityChange`); an offer below half or above 1.5x the property's list price is confirmed once (`ConfirmarValor`), never blocked; a new case enters the cached lists the moment it is registered; a closed case reads as what it is (recusada / desistida / preterida / cancelada / concluída). Triagem is a separate closed module, not here.
+Skipped in the MVP (marked `NOC-REMEDIATE`): zip export, AI panel, checklist field.
+
 ## Conversas (the owner's inbox, migration 022)
 
 Owner decision 2026-11-12: the personal line's 1:1 conversations are kept, in both directions, so the owner can read and

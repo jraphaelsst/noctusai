@@ -2,7 +2,7 @@
 
 > GENERATED next to `findings.ndjson` by `noctus.dev.findings_ledger` (`cli.py --findings-ledger-reconcile gate-walls`). Never edit by hand. Read your scope's open rows before you touch it. KB § PATTERNS/common/living-findings-ledgers.md.
 
-**40 open / in-progress**, 3 fixed, 24 accepted (67 total).
+**41 open / in-progress**, 3 fixed, 24 accepted (68 total).
 
 | scope | open | critical | high | medium | in-progress | fixed |
 |---|---:|---:|---:|---:|---:|---:|
@@ -16,6 +16,7 @@
 | keeper:check-skill-listing-budget | 1 | 0 | 0 | 1 | 0 | 0 |
 | keeper:check-vendored-skill-register | 1 | 0 | 0 | 1 | 0 | 0 |
 | keeper:check-waha-image-freshness | 1 | 0 | 0 | 1 | 0 | 0 |
+| lint:engineer-red-evidence | 1 | 0 | 0 | 1 | 0 | 0 |
 | tooling-engineer | 19 | 0 | 6 | 13 | 0 | 3 |
 
 ## Open / in-progress (bulk rows are summarised below; every row is in the NDJSON)
@@ -49,6 +50,7 @@
 | GW-70c25281 | keeper:check-skill-listing-budget | `D46/branch` | matrix-pending | medium | open | agent 2026-11-28 |
 | GW-6e36790d | keeper:check-vendored-skill-register | `D49/branch` | matrix-pending | medium | open | scanner 2026-12-03 |
 | GW-57d15264 | keeper:check-waha-image-freshness | `D47/branch` | matrix-pending | medium | open | agent 2026-12-01 |
+| GW-f6b88896 | lint:engineer-red-evidence | `D50/branch` | matrix-pending | medium | open | scanner 2026-12-04 |
 | GW-5393b752 | tooling-engineer | `keeper:check-branch-tree-mirror` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-490c87c3 | tooling-engineer | `keeper:check-branch-tree-mirror:pre-push:branch-pointer-for-engineer-feat/*` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-74e4c627 | tooling-engineer | `keeper:check-branch-tree-mirror:pre-push:no-branch-pointer-found-for-create` | refusal-class | medium | open | tooling-engineer 2026-11-18 |

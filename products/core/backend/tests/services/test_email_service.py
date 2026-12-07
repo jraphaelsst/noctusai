@@ -1,286 +1,175 @@
-"""Tests for the email service."""
+"""Core's email service, over the seed `ResendEmailSender`.
+
+The Real sender runs end to end: its HTTP boundary is an `httpx.MockTransport`
+(handed in through the service's `_sender_factory` seam), so every assertion is
+on the wire request Resend would receive (URL, bearer key, JSON body).
+"""
+import json
+
+import httpx
 import pytest
-from unittest.mock import MagicMock, patch
 
+import app.services.email_service as mod
+from app.config import settings
 from app.services.email_service import (
-    send_invitation_email,
-    send_welcome_email,
-    send_billing_alert,
-    _send,
     FROM_EMAIL,
+    _send,
+    send_billing_alert,
+    send_invitation_email,
+    send_owner_brief,
+    send_welcome_email,
 )
+from noctusai_lib.integrations.email.resend_adapter import ResendConfig, ResendEmailSender
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
+class _Resend:
+    """A scripted Resend API: records requests, can be told to fail."""
 
-def _mock_resend(success=True):
-    """Create a mock Resend module."""
-    mock = MagicMock()
-    if not success:
-        mock.Emails.send.side_effect = Exception("Resend API error")
-    return mock
+    def __init__(self) -> None:
+        self.requests: list[httpx.Request] = []
+        self.status = 200
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        if self.status != 200:
+            return httpx.Response(self.status, json={"message": "nope"})
+        return httpx.Response(200, json={"id": "em_1"})
+
+    @property
+    def bodies(self) -> list[dict]:
+        return [json.loads(r.content) for r in self.requests]
 
 
-# ---------------------------------------------------------------------------
-# _send() tests
-# ---------------------------------------------------------------------------
+def _real_sender(handler):
+    return ResendEmailSender(
+        ResendConfig(api_key="re_test_key", from_email="noreply@noctusai.com", from_name="NoctusAI"),
+        http_client_factory=lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
+
+
+@pytest.fixture
+def resend():
+    api = _Resend()
+    previous = mod.set_sender_factory(lambda: _real_sender(api.handle))
+    yield api
+    mod.set_sender_factory(previous)
+
+
+@pytest.fixture
+def unconfigured():
+    # Production resolution with no RESEND_API_KEY in the test environment.
+    assert not settings.resend_api_key, "test env must not carry a Resend key"
+    previous = mod.set_sender_factory(None)
+    yield
+    mod.set_sender_factory(previous)
 
 
 class TestSendInternal:
-    """Tests for the internal _send() function."""
+    def test_returns_false_when_no_provider(self, unconfigured):
+        assert _send("user@example.com", "Subject", "<p>Body</p>") is False
 
-    def test_send_returns_false_when_no_provider(self):
-        """_send() returns False when Resend is not configured."""
-        with patch("app.services.email_service._get_resend", return_value=None):
-            result = _send("user@example.com", "Subject", "<p>Body</p>")
-
-        assert result is False
-
-    def test_send_calls_resend_emails_send(self):
-        """_send() calls Resend Emails.send with correct params."""
-        mock_resend = _mock_resend()
-
-        with patch("app.services.email_service._get_resend", return_value=mock_resend):
-            result = _send("user@example.com", "Test Subject", "<p>Hello</p>")
-
-        assert result is True
-        mock_resend.Emails.send.assert_called_once_with({
+    def test_wire_request_matches_what_the_resend_sdk_sent(self, resend):
+        assert _send("user@example.com", "Test Subject", "<p>Hello</p>") is True
+        (req,) = resend.requests
+        assert (req.method, str(req.url)) == ("POST", "https://api.resend.com/emails")
+        assert req.headers["Authorization"] == "Bearer re_test_key"
+        assert resend.bodies[0] == {
             "from": FROM_EMAIL,
             "to": ["user@example.com"],
             "subject": "Test Subject",
             "html": "<p>Hello</p>",
-        })
+        }
 
-    def test_send_returns_false_on_exception(self):
-        """_send() catches exceptions and returns False."""
-        mock_resend = _mock_resend(success=False)
+    def test_returns_false_on_vendor_error(self, resend):
+        resend.status = 422
+        assert _send("user@example.com", "Subject", "<p>Body</p>") is False
 
-        with patch("app.services.email_service._get_resend", return_value=mock_resend):
-            result = _send("user@example.com", "Subject", "<p>Body</p>")
+    def test_returns_false_on_transport_error(self):
+        def boom(request):
+            raise httpx.ConnectError("down")
 
-        assert result is False
+        previous = mod.set_sender_factory(lambda: _real_sender(boom))
+        try:
+            assert _send("user@example.com", "S", "<p>B</p>") is False
+        finally:
+            mod.set_sender_factory(previous)
 
+    def test_works_when_called_inside_a_running_event_loop(self, resend):
+        """The callers are sync functions invoked from async route handlers."""
+        import asyncio
 
-# ---------------------------------------------------------------------------
-# _get_resend() tests
-# ---------------------------------------------------------------------------
+        async def in_loop():
+            return _send("user@example.com", "S", "<p>B</p>")
 
+        assert asyncio.run(in_loop()) is True
+        assert len(resend.requests) == 1
 
-class TestGetResend:
-    """Tests for the lazy Resend client initialization."""
+    def test_sender_is_cached(self, resend):
+        _send("a@e.com", "S", "<p>B</p>")
+        first = mod._sender
+        _send("b@e.com", "S", "<p>B</p>")
+        assert mod._sender is first
 
-    def test_returns_none_when_no_api_key(self):
-        """_get_resend() returns None when RESEND_API_KEY is not set."""
-        import app.services.email_service as mod
-        mod._resend = None  # Reset cached state
-
-        mock_settings = MagicMock()
-        mock_settings.resend_api_key = None
-
-        with (
-            patch.dict("sys.modules", {"resend": MagicMock()}),
-            patch("app.services.email_service.settings", mock_settings, create=True),
-            patch("app.config.settings", mock_settings),
-        ):
-            result = mod._get_resend()
-
-        assert result is None
-        # Clean up
-        mod._resend = None
-
-    def test_returns_none_when_resend_not_installed(self):
-        """_get_resend() returns None when resend package is missing."""
-        import app.services.email_service as mod
-        mod._resend = None  # Reset cached state
-
-        with patch.dict("sys.modules", {"resend": None}):
-            # Force re-import failure
-            import builtins
-            original_import = builtins.__import__
-
-            def _mock_import(name, *args, **kwargs):
-                if name == "resend":
-                    raise ImportError("No module named 'resend'")
-                return original_import(name, *args, **kwargs)
-
-            with patch("builtins.__import__", side_effect=_mock_import):
-                result = mod._get_resend()
-
-        assert result is None
-        # Clean up
-        mod._resend = None
-
-    def test_caches_result(self):
-        """_get_resend() caches the client after first call."""
-        import app.services.email_service as mod
-        sentinel = MagicMock()
-        mod._resend = sentinel
-
-        result = mod._get_resend()
-        assert result is sentinel
-        # Clean up
-        mod._resend = None
-
-
-# ---------------------------------------------------------------------------
-# send_invitation_email() tests
-# ---------------------------------------------------------------------------
+    def test_unconfigured_state_is_cached_as_false(self, unconfigured):
+        assert mod._get_sender() is None
+        assert mod._sender is False
 
 
 class TestSendInvitationEmail:
-    """Tests for the invitation email function."""
+    def test_sends_invitation_email(self, resend):
+        assert send_invitation_email(
+            to="new@example.com", org_name="Acme Corp", invite_token="tok-abc", invited_by="John",
+        ) is True
+        body = resend.bodies[0]
+        assert body["to"] == ["new@example.com"]
+        assert "Acme Corp" in body["subject"]
+        assert "invite/tok-abc" in body["html"]
+        assert "John" in body["html"]
 
-    def test_sends_invitation_email(self):
-        """send_invitation_email() sends with correct subject and invite URL."""
-        mock_resend = _mock_resend()
+    def test_uses_custom_base_url(self, resend):
+        send_invitation_email(
+            to="new@example.com", org_name="Acme", invite_token="tok-xyz", invited_by="Jane",
+            base_url="https://app.noctusai.com",
+        )
+        assert "https://app.noctusai.com/invite/tok-xyz" in resend.bodies[0]["html"]
 
-        with patch("app.services.email_service._get_resend", return_value=mock_resend):
-            result = send_invitation_email(
-                to="new@example.com",
-                org_name="Acme Corp",
-                invite_token="tok-abc",
-                invited_by="John",
-            )
-
-        assert result is True
-        call_args = mock_resend.Emails.send.call_args[0][0]
-        assert call_args["to"] == ["new@example.com"]
-        assert "Acme Corp" in call_args["subject"]
-        assert "invite/tok-abc" in call_args["html"]
-        assert "John" in call_args["html"]
-
-    def test_uses_custom_base_url(self):
-        """send_invitation_email() uses the provided base_url."""
-        mock_resend = _mock_resend()
-
-        with patch("app.services.email_service._get_resend", return_value=mock_resend):
-            send_invitation_email(
-                to="new@example.com",
-                org_name="Acme",
-                invite_token="tok-xyz",
-                invited_by="Jane",
-                base_url="https://app.noctusai.com",
-            )
-
-        call_args = mock_resend.Emails.send.call_args[0][0]
-        assert "https://app.noctusai.com/invite/tok-xyz" in call_args["html"]
-
-    def test_returns_false_when_not_configured(self):
-        """send_invitation_email() returns False when Resend is not set up."""
-        with patch("app.services.email_service._get_resend", return_value=None):
-            result = send_invitation_email(
-                to="new@example.com",
-                org_name="Acme",
-                invite_token="tok",
-                invited_by="Admin",
-            )
-
-        assert result is False
-
-
-# ---------------------------------------------------------------------------
-# send_welcome_email() tests
-# ---------------------------------------------------------------------------
+    def test_returns_false_when_not_configured(self, unconfigured):
+        assert send_invitation_email(
+            to="new@example.com", org_name="Acme", invite_token="tok", invited_by="Admin",
+        ) is False
 
 
 class TestSendWelcomeEmail:
-    """Tests for the welcome email function."""
+    def test_sends_welcome_email(self, resend):
+        assert send_welcome_email(to="user@example.com", user_name="Maria", org_name="StartupX") is True
+        body = resend.bodies[0]
+        assert "Maria" in body["subject"]
+        assert "StartupX" in body["html"]
 
-    def test_sends_welcome_email(self):
-        """send_welcome_email() sends with user name and org name."""
-        mock_resend = _mock_resend()
-
-        with patch("app.services.email_service._get_resend", return_value=mock_resend):
-            result = send_welcome_email(
-                to="user@example.com",
-                user_name="Maria",
-                org_name="StartupX",
-            )
-
-        assert result is True
-        call_args = mock_resend.Emails.send.call_args[0][0]
-        assert "Maria" in call_args["subject"]
-        assert "StartupX" in call_args["html"]
-
-    def test_returns_false_when_not_configured(self):
-        """send_welcome_email() returns False without Resend."""
-        with patch("app.services.email_service._get_resend", return_value=None):
-            result = send_welcome_email("u@e.com", "User", "Org")
-
-        assert result is False
-
-
-# ---------------------------------------------------------------------------
-# send_billing_alert() tests
-# ---------------------------------------------------------------------------
+    def test_returns_false_when_not_configured(self, unconfigured):
+        assert send_welcome_email("u@e.com", "User", "Org") is False
 
 
 class TestSendBillingAlert:
-    """Tests for the billing alert email function."""
+    @pytest.mark.parametrize(
+        "event_type,needle",
+        [
+            ("invoice.payment_failed", "Falha no pagamento"),
+            ("customer.subscription.deleted", "cancelada"),
+            ("customer.subscription.updated", "atualizada"),
+            ("some.unknown.event", "Alerta de cobrança"),
+        ],
+    )
+    def test_subject_per_event(self, resend, event_type, needle):
+        assert send_billing_alert(to="admin@example.com", event_type=event_type, org_name="CorpZ") is True
+        subject = resend.bodies[0]["subject"]
+        assert needle in subject and "CorpZ" in subject
 
-    def test_payment_failed_subject(self):
-        """send_billing_alert() uses correct subject for payment_failed."""
-        mock_resend = _mock_resend()
+    def test_returns_false_when_not_configured(self, unconfigured):
+        assert send_billing_alert("a@e.com", "invoice.payment_failed", "Org") is False
 
-        with patch("app.services.email_service._get_resend", return_value=mock_resend):
-            result = send_billing_alert(
-                to="admin@example.com",
-                event_type="invoice.payment_failed",
-                org_name="CorpZ",
-            )
 
-        assert result is True
-        call_args = mock_resend.Emails.send.call_args[0][0]
-        assert "Falha no pagamento" in call_args["subject"]
-        assert "CorpZ" in call_args["subject"]
-
-    def test_subscription_deleted_subject(self):
-        """send_billing_alert() uses correct subject for subscription deleted."""
-        mock_resend = _mock_resend()
-
-        with patch("app.services.email_service._get_resend", return_value=mock_resend):
-            send_billing_alert(
-                to="admin@example.com",
-                event_type="customer.subscription.deleted",
-                org_name="OrgY",
-            )
-
-        call_args = mock_resend.Emails.send.call_args[0][0]
-        assert "cancelada" in call_args["subject"]
-
-    def test_subscription_updated_subject(self):
-        """send_billing_alert() uses correct subject for subscription updated."""
-        mock_resend = _mock_resend()
-
-        with patch("app.services.email_service._get_resend", return_value=mock_resend):
-            send_billing_alert(
-                to="admin@example.com",
-                event_type="customer.subscription.updated",
-                org_name="OrgW",
-            )
-
-        call_args = mock_resend.Emails.send.call_args[0][0]
-        assert "atualizada" in call_args["subject"]
-
-    def test_unknown_event_type_uses_fallback(self):
-        """send_billing_alert() uses fallback subject for unknown event types."""
-        mock_resend = _mock_resend()
-
-        with patch("app.services.email_service._get_resend", return_value=mock_resend):
-            send_billing_alert(
-                to="admin@example.com",
-                event_type="some.unknown.event",
-                org_name="OrgV",
-            )
-
-        call_args = mock_resend.Emails.send.call_args[0][0]
-        assert "Alerta de cobrança" in call_args["subject"]
-
-    def test_returns_false_when_not_configured(self):
-        """send_billing_alert() returns False without Resend."""
-        with patch("app.services.email_service._get_resend", return_value=None):
-            result = send_billing_alert("a@e.com", "invoice.payment_failed", "Org")
-
-        assert result is False
+class TestSendOwnerBrief:
+    def test_goes_through_the_same_channel(self, resend):
+        assert send_owner_brief("owner@e.com", "Brief", "<p>x</p>") is True
+        assert resend.bodies[0]["subject"] == "Brief"

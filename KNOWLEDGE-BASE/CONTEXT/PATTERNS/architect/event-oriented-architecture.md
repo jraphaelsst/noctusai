@@ -10,7 +10,7 @@
 - They never diff rows, and they never rebuild the past from today's rows.
 - The seed and every product follow this through the seed primitives, never by hand.
 
-**Companion rule (2026-11-09): measurement by design.** EOA says how a change is recorded; `KB § PATTERNS/architect/measurement-by-design.md` says what every feature must record so it can be measured (entities as dated rows, outcome enums, one metric derivation) and gates it (`check_measurable_by_design`). Its interim `scaffold_migration with_eventos` table is the hand-written shape §5.1 forbids ONLY until the E1 primitive is on `dev`; the scaffold then switches to the primitive.
+**Companion rule (2026-11-09): measurement by design.** EOA says how a change is recorded; `KB § PATTERNS/architect/measurement-by-design.md` says what every feature must record so it can be measured (entities as dated rows, outcome enums, one metric derivation) and gates it (`check_measurable_by_design`). Its interim `scaffold_migration with_eventos` table is the hand-written shape §5.1 forbids. The E1 primitive is on `dev`, but on 2026-12-05 the scaffold still emits the hand-written table (§7); until it switches, render E1 through `transition_log_migration`, not `with_eventos`.
 
 ## 2. Why "event-oriented" and not "event-driven" or "event sourcing"
 
@@ -39,10 +39,10 @@ This is how "all products behave as event-oriented" holds without building the s
 
 | Block | What it is | When | Seed mechanism |
 |---|---|---|---|
-| **E1 · Transition log** — the DEFAULT | The state row stays the truth; an immutable event is appended in the SAME locked transaction. | Every entity with a lifecycle or a history: funnel stage moves, statuses, assignments, opt-outs, sessions, approvals… | `transition_log_migration(TransitionLogConfig(...))` → `PATTERNS/backend/transition-log.md` (lands with branch `transition-log-primitive`, c585f6f3b) |
-| **E2 · Event-sourced** — chosen per module | The event stream IS the system of record; state is a projection of it. | Only where §4's test passes: money, subscriptions, ledgers, clinical records. | Postgres event store `es_streams` / `es_events` / `es_checkpoints`, expected-version concurrency, idempotent replay → `PATTERNS/backend/event-store.md` (lands with `event-store-seed`, 863187f67) |
+| **E1 · Transition log** — the DEFAULT | The state row stays the truth; an immutable event is appended in the SAME locked transaction. | Every entity with a lifecycle or a history: funnel stage moves, statuses, assignments, opt-outs, sessions, approvals… | `transition_log_migration(TransitionLogConfig(...))` in `noctusai_lib.domain.transition_log` (on `dev`) → `KB § PATTERNS/backend/transition-log.md` |
+| **E2 · Event-sourced** — chosen per module | The event stream IS the system of record; state is a projection of it. | Only where §4's test passes: money, subscriptions, ledgers, clinical records. | Postgres event store `es_streams` / `es_events` / `es_checkpoints`, expected-version concurrency, idempotent replay, upcasting; `noctusai_lib.domain.event_store` (on `dev`) → `KB § PATTERNS/backend/event-store.md` |
 | **Projection** | A read model built from ordered events, rebuildable at any time. | Reports, dashboards, "what was true at time T", cross-module feeds. | Sync, in the writing transaction, or async with a checkpoint; drift caught by `noctus.dev.projection_reconcile` → `KB § PATTERNS/backend/projection-reconcile.md` |
-| **Integration event** | A fact published to ANOTHER module or product, after commit, through an outbox. | Crossing a bounded context (agents → SW, ERP → CRM). | Outbox relay, delivered at least once. Consumers are idempotent. *Not yet a seed organ: the first cross-product consumer builds it in the seed (P5).* |
+| **Integration event** | A fact published to ANOTHER module or product, after commit, through an outbox. | Crossing a bounded context (agents → SW, ERP → CRM). | Outbox, delivered at least once; consumers are idempotent. The seed outbox organ `noctusai_lib.domain.outbox` (on `dev` since 2026-11-30) queues, retries, dead-letters and audits writes to systems we do not own, Vista first (`KB § INTEGRATIONS/vista.md`); a product-to-product integration event reuses its queue and its `DeliveryHandler` seam. |
 
 **Internal vs integration events.** A domain event is internal to its module and may change with it. An integration event is a published contract: versioned, and only as rich as the consumer needs (Verraes, Microsoft). Never expose a module's internal event table to another product.
 
@@ -131,6 +131,95 @@ Current E2 picks (owner decisions 2026-11-07):
 7. **Events are not async by default.** EOA requires neither a broker nor eventual consistency (Fowler). The default is the same Postgres transaction. Kafka or another stream is never an event store (Dudycz, Microsoft).
 8. **Per market, per org.** Events key on canonical roles and slugs (e.g. stage `papel`), never on a market's labels. A role an org's funnel lacks is a declared no-op (`KB § PATTERNS/architect/vertical-seed.md`).
 
+9. **Projections and caches: decisions read the source of truth.** A projection, a cache entry
+   or a lock is an optimisation. Any decision that must be right (money, permission, "is this
+   slot taken", "may this transition happen") reads the authoritative rows, not the read model.
+   Losing a cache key, a stale projection or an expired lock may cost latency or a repeated
+   screen; it must never cost correctness. If a design only works when the cache is fresh, the
+   cache has become the source of truth and needs the §4 treatment instead.
+10. **Names model the trigger, not the producer.** An event is named for what happened in the
+    business (`visita_agendada`), not for the component that emitted it (`julia_enviou`) or the
+    column that changed. The producer can change (a bot, a form, an import) while the fact stays
+    the same; consumers subscribe to the fact. Extends rule 2.
+
+## 5a. Event tables as a change feed
+
+An append-only event table is already an ordered log of every change. A client that must catch
+up (an offline-tolerant screen, an agent resuming a conversation, a projection in another
+product) reads that log; it never diffs rows or re-downloads a table.
+
+- **The server owns the cursor.** `GET /changes?after=<cursor>&limit=N` returns events after the
+  cursor and the next cursor. The client stores it and sends it back; it never computes one.
+  E2 already pages by `(tx_id, global_position)` (§3a Ordering). An E1 table keyed by an
+  identity column is NOT commit-ordered: a transaction that started earlier can commit a lower
+  id after a reader has passed it. Read E1 only up to the oldest open transaction
+  (`pg_snapshot_xmin(pg_current_snapshot())`, PostgreSQL docs, *System information functions*)
+  or feed it through the outbox, which is ordered at enqueue.
+- **Deletions are events (tombstones).** A removal appends `<entidade>_removida` with the id; a
+  hard delete the feed cannot see leaves every replica holding a ghost. LGPD erasure still runs
+  through the one gated delete-by-subject path (§5.6); the tombstone carries the id only.
+- **Org scope on the feed.** The endpoint filters by the caller's org like any read (RLS or
+  `current_org_id_for`); the cursor is not a capability.
+- **Too far behind ⇒ resnapshot.** If the cursor is older than the retention of the table, the
+  server answers "resync" and the client reloads the current state plus a fresh cursor.
+
+## 5b. Flows across modules: choreography or a process manager
+
+A business flow that spans modules (agents → social-wiring, ERP → CRM) runs one of two ways.
+
+| | Choreography | Process manager (orchestration) |
+|---|---|---|
+| Shape | each module reacts to the facts it subscribes to; nobody owns the whole flow | one component holds the flow's state, sends commands, reacts to replies (Hohpe and Woolf, *Process Manager*; microservices.io, *Saga*) |
+| Fits when | 2-3 steps, each reaction local, no flow-wide deadline, adding a consumer must not touch the producer | a deadline or timeout, a compensation, more than 3 participants, or a person must see "where is this flow now" |
+| House build | integration events through the outbox + idempotent consumers (§3a) | a row whose status is a `state_machine` (`KB § PATTERNS/backend/state-machine.md`) with an E1 log, a correlation id, and timeouts as scheduled jobs that append events |
+
+Rules:
+- **Every choreographed flow ships a saga map beside its contract** (the AsyncAPI document, or the
+  `noc-contract-first` contract): one table or diagram listing each event, its emitter, its
+  consumers, and the compensation for each step. Choreography hides the flow in the code; the
+  map is how a reviewer sees it. Step classification and ordering are in
+  `KB § PATTERNS/backend/backend-craft-canon.md` §6.6.
+- A choreographed flow that grows a deadline, a compensation or a fourth participant moves to a
+  process manager. That move is a T2 decision (`KB § PATTERNS/architect/architecture-craft-canon.md` §2).
+- The order of facts encodes business rules: a consumer reacts to the fact that makes its action
+  legal (a dispatch reacts to "invoice issued", not to "order created"). Event Storming the flow
+  before writing consumers is how those rules are found.
+
+## 5c. Agents as event policies
+
+An LLM agent (Julia and every agent after her) is, in EOA terms, a **policy**: "when this event
+happens, maybe issue that command". It is a non-deterministic policy, so it gets less trust than
+code, never more.
+
+1. **Agent output is a command, never a write.** The agent proposes `agendar_visita(...)`; the
+   owning module's service validates it against the aggregate (state machine edge, permission,
+   invariants, org) and then appends the event or records the refusal as an event. An agent never
+   writes tables directly and never holds a service-role client for domain writes. OWASP's LLM
+   Top 10 names unchecked model output and excessive agency as top risks; the aggregate is the check.
+2. **Side effects go through the outbox.** A WhatsApp send (WAHA), an email or a CRM write is
+   enqueued in the same transaction as the decision event, with an idempotency key, and delivered
+   by a handler. A retry or a crash never sends twice and never loses the send.
+3. **Correlation and causation ids on every event.** `causationid` = the event that triggered the
+   agent; `correlationid` = the conversation or flow; `actorkind` = `agent` (§3a extensions). With
+   them, any reply can be traced to what caused it, and cost can be summed per flow.
+4. **Hop limit.** Each agent-caused event carries the hop count of its causation chain. Past a
+   fixed limit (start at 5) the policy stops and appends `limite_de_saltos_atingido` for a human.
+   An agent never reacts to an event its own actor caused. This stops agent ↔ agent and
+   agent ↔ webhook-echo loops.
+5. **Per-org cost cap before the model call.** The policy checks the org's spend ceiling
+   (`KB § PATTERNS/backend/llm-usage.md` §0.3) before it calls the model. Over the cap it appends
+   `orcamento_esgotado` and routes the work to a human queue; it never fails silently and never
+   lets one org's loop spend another org's budget.
+6. **Human approval is an event.** A command above its risk class produces
+   `aprovacao_solicitada`; the person's decision is `aprovacao_concedida` / `aprovacao_negada`
+   (the seed `approvals` organ already records `submitted` / `approved` / `rejected` this way). The
+   command runs only on the approval event; an expiry is an event too.
+7. **Recorded events are the eval set.** The events an agent saw, the command it issued and the
+   outcome are a replayable case. Replay them against a new prompt or model with Fake adapters and
+   the outbox's Fake handler (nothing sent) and compare commands. A regression is a changed
+   command on a case that had a good outcome. Personal data is referenced by id (§5.6), so the
+   set carries no copies of it.
+
 ## 6. What this means for each layer
 
 - **Seed:**
@@ -138,20 +227,32 @@ Current E2 picks (owner decisions 2026-11-07):
   - New CRM, ERP and CMS vertical-seed organs are born event-oriented.
   - The seed FUNNEL organ's hand-written `pipeline_movimentos` is the first conversion. It is converted at seed level, never per product.
 - **Products:** consume the organ's events. A product-local history table is a fork.
-- **Agents (Julia and after):** read state changes as events, never by polling rows. The P5 agents → SW feed is the first integration event.
+- **Agents (Julia and after):** read state changes as events, never by polling rows; act as policies that issue commands (§5c). The P5 agents → SW feed is the first integration event.
 - **Reviews:**
   - `architect` asks "which block, and why?" for every new table with a status or lifecycle column.
   - `compliance-reviewer` checks §5.
 
 ## 7. Enforcement (the build triad)
 
-| Leg | Mechanism | State 2026-11-08 |
-|---|---|---|
-| Construction | `transition_log_migration`, event store, projections | Queued with the steward; not on `dev` yet |
-| Backstop | `check_transition_log_hand_written`; `verify_db_guards` probes | Ships with E1 |
-| Telemetry | `noctus.dev.projection_reconcile` | On `dev` (P0) |
+State verified on `origin/dev` on 2026-12-05 (`seed/lib/backend/noctusai_lib/domain/`, the
+keepers in `compliance.py`, the pre-commit hook). The earlier table said these were queued; they
+have landed.
 
-Until E1 lands on `dev`, this doc is the declared target and the keeper is not yet blocking. That is stated here so nobody reads the declaration as already enforced.
+| Leg | Mechanism | State 2026-12-05 |
+|---|---|---|
+| Construction | E1 `noctusai_lib.domain.transition_log` | On `dev`. Used by social-wiring (WhatsApp chat, video upload, Meta Ads report runs, imobshotai, Julia videos) and the seed `activities` organ |
+| Construction | E2 `noctusai_lib.domain.event_store` (streams, projections, upcasting) | On `dev`; registered in `noctusai_seed.organs`; `noctus.dev.projection_rebuild` reads it. No product stream yet: the core `subscriptions` cutover (P4) has not started |
+| Construction | Outbox `noctusai_lib.domain.outbox` + Vista `DeliveryHandler` | On `dev` (2026-11-30); no product has rendered it; organ registration open as `NOC-REMEDIATE[outbox-organ-registration]` |
+| Construction | `noctusai_lib.domain.state_machine` (edges named by past-tense event type, `assert_machine_exhaustive`) | On `dev` (2026-12-04); no organ adopted yet |
+| Construction | `scaffold_migration with_eventos` | Still emits the hand-written `<table>_eventos`; switching it to `transition_log_migration` is open (EOA roadmap, Adoption row) |
+| Backstop | `check_transition_log_hand_written` | On `dev`, WARN-first shadow in pre-commit; legacy baseline of 28 tables, ratchet never grows |
+| Backstop | `verify_db_guards` transition-log probes | On `dev` (erasure probe per rendered E1 table) |
+| Backstop | state-machine fitness keeper | Not built: `NOC-REMEDIATE[state-machine-hand-written-table]` |
+| Telemetry | `noctus.dev.projection_reconcile`, `noctus.dev.projection_rebuild` | On `dev` |
+
+The construction leg is complete for E1, E2, outbox and state machine; adoption is not. The
+hand-written-table keeper still warns rather than blocks, so §5.1 is enforced by review until it
+is promoted.
 
 ## 8. Sources (read 2026-11-08)
 
@@ -165,4 +266,9 @@ Until E1 lands on `dev`, this doc is the declared target and the keeper is not y
 - *AsyncAPI 3.0.0 specification*: https://www.asyncapi.com/docs/reference/specification/v3.0.0
 - Chris Richardson, *Idempotent Consumer*: https://microservices.io/patterns/communication-style/idempotent-consumer.html
 - RFC 2119 (normative keywords) and RFC 3339 (timestamps)
+- Chris Richardson, *Saga* (choreography and orchestration): https://microservices.io/patterns/data/saga.html
+- Gregor Hohpe and Bobby Woolf, *Enterprise Integration Patterns*, *Process Manager*: https://www.enterpriseintegrationpatterns.com/patterns/messaging/ProcessManager.html
+- PostgreSQL docs, *System Information Functions* (`pg_current_snapshot`, `pg_snapshot_xmin`): https://www.postgresql.org/docs/current/functions-info.html
+- OWASP, *Top 10 for LLM Applications* (improper output handling, excessive agency): https://genai.owasp.org/llm-top-10/
+- Martin Kleppmann, *Designing Data-Intensive Applications* (O'Reilly, 2017), ch. 11: change data capture and log-based feeds
 - Mathias Verraes, *Crypto-Shredding* and *Forgettable Payloads* (2019): https://verraes.net/2019/05/eventsourcing-patterns-throw-away-the-key/ · https://verraes.net/2019/05/eventsourcing-patterns-forgettable-payloads/

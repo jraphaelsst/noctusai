@@ -429,6 +429,11 @@ class ThreadStore(Protocol):
         """Every thread where ``agent_id`` is the ACTIVE participant (drain progress)."""
         ...
 
+    def contar_fora_do_ar(self, org_id: UUID, agent_id: UUID) -> dict[str, int]:
+        """How many threads the agent is NOT answering, by participant estado: ``{"pausado": n, "concluido": n, "transferido": n}``
+        (the "N aberta(s)" counter only counts ``ativo``, which used to hide a paused / concluded test conversation)."""
+        ...
+
     # ── the follow-up cap (migration 080) ────────────────────────────────
     def registrar_retomada(
         self, org_id: UUID, thread_id: UUID, agent_id: UUID, resultado: str, tier: str | None = None
@@ -802,6 +807,13 @@ class FakeThreadStore:
                 except NotFound:
                     continue  # the thread is gone (purged): not open
             out.append(ThreadAberto(p.thread_id, p.agent_id, p.entrou_em, ultima))
+        return out
+
+    def contar_fora_do_ar(self, org_id: UUID, agent_id: UUID) -> dict[str, int]:
+        out = {"pausado": 0, "concluido": 0, "transferido": 0}
+        for p in self._participantes.values():
+            if p.org_id == org_id and p.agent_id == agent_id and p.estado in out:
+                out[p.estado] += 1
         return out
 
     # the follow-up cap
@@ -1213,6 +1225,21 @@ class SupabaseThreadStore:
                 thread_id=UUID(str(r["thread_id"])), agent_id=UUID(str(r["agent_id"])),
                 entrou_em=_dt(r["entrou_em"]), ultima_mensagem_lead_em=db_ts(conv.get("ultima_mensagem_lead_em")),
             ))
+        return out
+
+    def contar_fora_do_ar(self, org_id: UUID, agent_id: UUID) -> dict[str, int]:
+        from noctusai_lib.integrations.persistence.paging import iter_paged_rows
+
+        def _page(start: int, end: int):
+            return (
+                self._t("thread_participantes").select("thread_id, estado")
+                .eq("org_id", str(org_id)).eq("agent_id", str(agent_id)).in_("estado", ["pausado", "concluido", "transferido"])
+                .order("thread_id").range(start, end).execute().data
+            )
+
+        out = {"pausado": 0, "concluido": 0, "transferido": 0}
+        for r in iter_paged_rows(_page, id_key="thread_id", label="threads fora do ar"):
+            out[r["estado"]] += 1
         return out
 
     # the follow-up cap

@@ -1,0 +1,380 @@
+"""`/api/assistant/processos` -- the processo_venda command/read API the assistant BFF drives (contract § 5). Tier `service`.
+
+Every route sits behind the two-hop door (`deps.require_assistant_bff`): the platform token (hop 1, router-level guard) and the signed
+user assertion (hop 2, per route, with the scope the route needs). Order of refusals (contract § 7): token 401 -> assertion 401 ->
+scope/issuer 403 -> role / participation 403 -> idempotency -> body validation 422 -> state 409. Never a 404/422 where a 401/403 applies.
+
+Deferred for the MVP, each answering a typed 501 `nao_implementado` to staff (and 403 to a corretor): documents, minuta text/versions,
+pasta export, daily digest. NOC-REMEDIATE markers below name the destination.
+"""
+from __future__ import annotations
+
+import json
+import uuid
+from typing import Any, Optional
+
+from fastapi import Depends, Query, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
+
+from noctusai_lib.api.access_tiers import access_tier, make_router
+
+from . import catalog
+from .deps import ESCREVER, LER, get_documentos, get_minuta, get_servico, guarda_hop1
+from .documentos import DocumentoServico
+from .minuta import MinutaServico
+from .domain import Caller
+from .errors import forbidden, invalid, lista_422
+from .service import ProcessoServico, Resultado, chave_efetiva, corpo_hash
+
+router = make_router(tier="service", guard=guarda_hop1, prefix="/api/assistant/processos", tags=["assistant-processos"])
+
+
+# --------------------------------------------------------------------------- helpers
+
+
+def _chave(request: Request, caller: Caller) -> str:
+    """The caller's EFFECTIVE idempotency key (see `service.chave_efetiva`); the raw header must be a uuid."""
+    raw = request.headers.get("Idempotency-Key")
+    try:
+        return chave_efetiva(caller.org_id, caller.user_id, str(uuid.UUID(str(raw))))
+    except (ValueError, TypeError):
+        raise invalid("idempotency_key_obrigatoria") from None
+
+
+async def _corpo(request: Request) -> dict[str, Any]:
+    raw = await request.body()
+    if not raw.strip():
+        return {}
+    try:
+        corpo = json.loads(raw)
+    except ValueError:
+        raise lista_422([{"loc": ["body"], "msg": "JSON inválido", "type": "json_invalid"}]) from None
+    if not isinstance(corpo, dict):
+        raise lista_422([{"loc": ["body"], "msg": "Esperado um objeto JSON", "type": "dict_type"}])
+    return corpo
+
+
+async def _responder(svc: ProcessoServico, res: Resultado) -> JSONResponse:
+    return JSONResponse({"data": res.data}, status_code=res.status, headers={"Idempotent-Replayed": "true"} if res.replayed else None)
+
+
+def _staff(caller: Caller) -> None:
+    if not caller.is_staff:
+        raise forbidden("papel_insuficiente", exige="staff")
+
+
+# --------------------------------------------------------------------------- catalogs, pickers, notice preferences (literal paths first)
+
+
+@router.get("/eu")
+@access_tier("service")
+async def get_eu(caller: Caller = Depends(LER), svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    """Who the SERVER says this user is in this module: `{user_id, nome, papel, capacidades}` (rev6 § 1.1)."""
+    return {"data": await run_in_threadpool(svc.eu, caller)}
+
+
+@router.get("/catalogo")
+@access_tier("service")
+async def get_catalogo(caller: Caller = Depends(LER)) -> dict[str, Any]:
+    return {"data": catalog.catalogo(completo=caller.is_staff)}
+
+
+@router.get("/imoveis")
+@access_tier("service")
+async def get_imoveis(q: str = Query("", max_length=80), limit: int = Query(20, ge=1, le=20), caller: Caller = Depends(LER),
+                      svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(svc.imoveis, caller, q, limit)}
+
+
+@router.get("/equipe")
+@access_tier("service")
+async def get_equipe(caller: Caller = Depends(LER), svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    itens = await run_in_threadpool(svc.equipe, caller)
+    return {"data": itens, "total": len(itens)}
+
+
+@router.get("/avisos/preferencias")
+@access_tier("service")
+async def get_preferencias(caller: Caller = Depends(LER), svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(svc.ler_preferencias, caller)}
+
+
+@router.put("/avisos/preferencias")
+@access_tier("service")
+async def put_preferencias(request: Request, caller: Caller = Depends(ESCREVER), svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(svc.gravar_preferencias, caller, await _corpo(request))}
+
+
+# NOC-REMEDIATE[resumo-diario]: the daily digest time/switch (owner only) + its scheduled send ride the notification organ -- 2026-12-19.
+@router.get("/avisos/resumo-diario")
+@access_tier("service")
+async def get_resumo_diario(caller: Caller = Depends(LER)) -> JSONResponse:
+    return _adiado(caller, "resumo-diario", dono=True)
+
+
+@router.put("/avisos/resumo-diario")
+@access_tier("service")
+async def put_resumo_diario(caller: Caller = Depends(ESCREVER)) -> JSONResponse:
+    return _adiado(caller, "resumo-diario", dono=True)
+
+
+# --------------------------------------------------------------------------- financeiro (OWNER ONLY, D30/D36/D37)
+
+
+@router.get("/financeiro/aliquota")
+@access_tier("service")
+async def get_aliquota(caller: Caller = Depends(LER), svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(svc.ler_aliquota, caller)}
+
+
+@router.put("/financeiro/aliquota")
+@access_tier("service")
+async def put_aliquota(request: Request, caller: Caller = Depends(ESCREVER), svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(svc.definir_aliquota, caller, await _corpo(request))}
+
+
+# --------------------------------------------------------------------------- list / create / reads
+
+
+@router.get("")
+@router.get("/")
+@access_tier("service")
+async def get_lista(filtro: str = Query("todos", max_length=20), etapa: Optional[str] = Query(None, max_length=40), q: Optional[str] = Query(None, max_length=200),
+                    limit: int = Query(30, ge=1, le=100), cursor: Optional[str] = Query(None, max_length=200),
+                    corretor: Optional[str] = Query(None, max_length=40), situacao: Optional[str] = Query(None, max_length=20),
+                    caller: Caller = Depends(LER), svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    return await run_in_threadpool(lambda: svc.lista(caller, filtro=filtro, etapa=etapa, q=q, limite=limit, cursor=cursor, corretor=corretor,
+                                                     situacao=situacao))
+
+
+@router.post("")
+@router.post("/")
+@access_tier("service")
+async def post_criar(request: Request, caller: Caller = Depends(ESCREVER), svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
+    chave = _chave(request, caller)
+    corpo = await _corpo(request)
+    res = await run_in_threadpool(svc.criar, caller, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id))
+    return await _responder(svc, res)
+
+
+@router.get("/{pid}")
+@access_tier("service")
+async def get_ficha(pid: str, caller: Caller = Depends(LER), svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(svc.ler_ficha, caller, pid)}
+
+
+@router.get("/{pid}/status")
+@access_tier("service")
+async def get_status(pid: str, caller: Caller = Depends(LER), svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(svc.ler_status, caller, pid)}
+
+
+@router.get("/{pid}/historico")
+@access_tier("service")
+async def get_historico(pid: str, trilha: Optional[str] = Query(None, max_length=40), caller: Caller = Depends(LER),
+                        svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    itens = await run_in_threadpool(svc.ler_historico, caller, pid, trilha)
+    return {"data": itens, "total": len(itens)}
+
+
+@router.get("/{pid}/comentarios")
+@access_tier("service")
+async def get_comentarios(pid: str, trilha: Optional[str] = Query(None, max_length=40), visibilidade: Optional[str] = Query(None, max_length=10),
+                          caller: Caller = Depends(LER), svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    itens = await run_in_threadpool(svc.ler_comentarios, caller, pid, trilha, visibilidade)
+    return {"data": itens, "total": len(itens)}
+
+
+@router.get("/{pid}/propostas")
+@access_tier("service")
+async def get_propostas(pid: str, caller: Caller = Depends(LER), svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    itens = await run_in_threadpool(svc.ler_propostas, caller, pid)
+    return {"data": itens, "total": len(itens)}
+
+
+@router.get("/{pid}/participantes")
+@access_tier("service")
+async def get_participantes(pid: str, caller: Caller = Depends(LER), svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    itens = await run_in_threadpool(svc.ler_participantes, caller, pid)
+    return {"data": itens, "total": len(itens)}
+
+
+@router.post("/{pid}/visto")
+@access_tier("service")
+async def post_visto(pid: str, request: Request, caller: Caller = Depends(ESCREVER), svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    from .schemas import VistoIn
+
+    corpo = await _corpo(request)
+    exige = await run_in_threadpool(svc.exige_acesso, caller, pid)   # 403/404 before validation
+    try:
+        ate = VistoIn.model_validate(corpo).ate_versao
+    except ValidationError as exc:
+        raise lista_422(json.loads(exc.json(include_url=False, include_context=False))) from None
+    del exige
+    return {"data": await run_in_threadpool(svc.visto, caller, pid, ate)}
+
+
+@router.get("/{pid}/financeiro")
+@access_tier("service")
+async def get_financeiro(pid: str, caller: Caller = Depends(LER), svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(svc.ler_financeiro, caller, pid)}
+
+
+@router.put("/{pid}/financeiro")
+@access_tier("service")
+async def put_financeiro(pid: str, request: Request, caller: Caller = Depends(ESCREVER), svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
+    chave = _chave(request, caller)
+    corpo = await _corpo(request)
+    res = await run_in_threadpool(svc.gravar_financeiro, caller, pid, corpo, chave, corpo_hash("PUT", request.url.path, corpo, caller.user_id))
+    return await _responder(svc, res)
+
+
+@router.get("/{pid}/financeiro/historico")
+@access_tier("service")
+async def get_financeiro_historico(pid: str, limit: int = Query(50, ge=1, le=200), caller: Caller = Depends(LER),
+                                   svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    itens = await run_in_threadpool(svc.historico_financeiro, caller, pid, limit)
+    return {"data": itens, "total": len(itens)}
+
+
+# --------------------------------------------------------------------------- commands
+
+
+@router.post("/{pid}/comandos/{evento}")
+@access_tier("service")
+async def post_comando(pid: str, evento: str, request: Request, caller: Caller = Depends(ESCREVER),
+                       svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
+    chave = _chave(request, caller)
+    corpo = await _corpo(request)
+    res = await run_in_threadpool(svc.comando, caller, pid, evento, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id))
+    return await _responder(svc, res)
+
+
+# --------------------------------------------------------------------------- documents (staff only; contract 5.9)
+
+
+@router.get("/{pid}/documentos")
+@access_tier("service")
+async def get_documentos_lista(pid: str, trilha: Optional[str] = Query(None, max_length=40), evidencia: Optional[str] = Query(None, max_length=40),
+                               caller: Caller = Depends(LER), docs: DocumentoServico = Depends(get_documentos)) -> dict[str, Any]:
+    itens = await run_in_threadpool(docs.listar, caller, pid, trilha, evidencia)
+    return {"data": itens, "total": len(itens)}
+
+
+@router.post("/{pid}/documentos/uploads")
+@access_tier("service")
+async def post_documento_uploads(pid: str, request: Request, caller: Caller = Depends(ESCREVER), docs: DocumentoServico = Depends(get_documentos),
+                                 svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
+    chave = _chave(request, caller)
+    corpo = await _corpo(request)
+    res = await run_in_threadpool(docs.iniciar, caller, pid, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id))
+    return await _responder(svc, res)
+
+
+@router.put("/{pid}/documentos/{doc}/conteudo")
+@access_tier("service")
+async def put_documento_conteudo(pid: str, doc: str, request: Request, caller: Caller = Depends(ESCREVER),
+                                 docs: DocumentoServico = Depends(get_documentos)) -> dict[str, Any]:
+    dados = await request.body()
+    return {"data": await run_in_threadpool(docs.conteudo, caller, pid, doc, dados, request.headers.get("content-type"))}
+
+
+@router.post("/{pid}/documentos/{doc}/confirmar")
+@access_tier("service")
+async def post_documento_confirmar(pid: str, doc: str, request: Request, caller: Caller = Depends(ESCREVER),
+                                   docs: DocumentoServico = Depends(get_documentos)) -> dict[str, Any]:
+    chave = _chave(request, caller)
+    return {"data": await run_in_threadpool(docs.confirmar, caller, pid, doc, chave)}
+
+
+@router.post("/{pid}/documentos/{doc}/acesso")
+@access_tier("service")
+async def post_documento_acesso(pid: str, doc: str, caller: Caller = Depends(ESCREVER), docs: DocumentoServico = Depends(get_documentos)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(docs.acesso, caller, pid, doc)}
+
+
+# --------------------------------------------------------------------------- minuta (staff only; D25/D33)
+
+
+@router.get("/{pid}/minuta")
+@access_tier("service")
+async def get_minuta_atual(pid: str, caller: Caller = Depends(LER), m: MinutaServico = Depends(get_minuta)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(m.atual, caller, pid)}
+
+
+@router.get("/{pid}/minuta/versoes")
+@access_tier("service")
+async def get_minuta_versoes(pid: str, caller: Caller = Depends(LER), m: MinutaServico = Depends(get_minuta)) -> dict[str, Any]:
+    itens = await run_in_threadpool(m.versoes, caller, pid)
+    return {"data": itens, "total": len(itens)}
+
+
+@router.get("/{pid}/minuta/comparar")
+@access_tier("service")
+async def get_minuta_comparar(pid: str, de: int = Query(..., ge=1), para: int = Query(..., ge=1), caller: Caller = Depends(LER),
+                              m: MinutaServico = Depends(get_minuta)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(m.comparar, caller, pid, de, para)}
+
+
+@router.get("/{pid}/minuta/versoes/{n}")
+@access_tier("service")
+async def get_minuta_versao(pid: str, n: int, caller: Caller = Depends(LER), m: MinutaServico = Depends(get_minuta)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(m.versao, caller, pid, n)}
+
+
+@router.post("/{pid}/minuta/versoes")
+@access_tier("service")
+async def post_minuta_versao(pid: str, request: Request, caller: Caller = Depends(ESCREVER), m: MinutaServico = Depends(get_minuta),
+                             svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
+    chave = _chave(request, caller)
+    corpo = await _corpo(request)
+    res = await run_in_threadpool(m.criar_versao, caller, pid, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id))
+    return await _responder(svc, res)
+
+
+@router.post("/{pid}/minuta/comandos/minuta_redigida")
+@access_tier("service")
+async def post_minuta_redigida(pid: str, request: Request, caller: Caller = Depends(ESCREVER), m: MinutaServico = Depends(get_minuta),
+                               svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
+    chave = _chave(request, caller)
+    corpo = await _corpo(request)
+    res = await run_in_threadpool(m.redigir, caller, pid, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id))
+    return await _responder(svc, res)
+
+
+# --------------------------------------------------------------------------- deferred (typed 501)
+
+_DESTINOS = {
+    "documentos": "NOC-REMEDIATE[processo-documento-remocao]: DELETE a pedido (D20) + ligar documento existente a etapa (contract 5.9) -- 2026-12-19",
+    "minuta": "NOC-REMEDIATE[processo-minuta-apontamentos]: apontamentos + pdf da versao + envio as partes (contract 5.8) -- 2026-12-19; versions/compare/approval are live",
+    "pasta": "NOC-REMEDIATE[processo-pasta-zip]: .zip export of an encerrado case, AAL2 (contract 5.9) -- 2026-12-19",
+    "resumo-diario": "NOC-REMEDIATE[resumo-diario]: owner's daily digest (contract 5.12) -- 2026-12-19",
+}
+
+
+def _adiado(caller: Caller, recurso: str, *, dono: bool = False) -> JSONResponse:
+    if (dono and not caller.is_dono) or (not dono and not caller.is_staff):
+        raise forbidden("papel_insuficiente", exige="dono" if dono else "staff")
+    return JSONResponse({"detail": "Recurso ainda não disponível.", "code": "nao_implementado", "recurso": recurso}, status_code=501)
+
+
+@router.get("/{pid}/minuta/apontamentos")
+@router.get("/{pid}/pasta/{x}")
+@access_tier("service")
+async def get_adiado(request: Request, pid: str, caller: Caller = Depends(LER)) -> JSONResponse:
+    path = request.url.path
+    return _adiado(caller, "minuta" if "/minuta" in path else ("pasta" if "/pasta" in path else "documentos"))
+
+
+@router.post("/{pid}/documentos/{doc}/vincular")
+@router.post("/{pid}/minuta/versoes/{n}/pdf")
+@router.post("/{pid}/minuta/comandos/{evento}")
+@router.post("/{pid}/pasta/exportar")
+@router.post("/{pid}/pasta/{x}/acesso")
+@router.delete("/{pid}/documentos/{doc}")
+@access_tier("service")
+async def escrever_adiado(request: Request, pid: str, caller: Caller = Depends(ESCREVER)) -> JSONResponse:
+    path = request.url.path
+    return _adiado(caller, "minuta" if "/minuta" in path else ("pasta" if "/pasta" in path else "documentos"))

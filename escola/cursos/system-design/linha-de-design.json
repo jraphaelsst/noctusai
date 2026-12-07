@@ -1,0 +1,472 @@
+{
+  "versao": "1.6.0",
+  "curso": "system-design",
+  "atualizado_em": "2026-12-05",
+  "origem": "aulas 0.1 (v2) e 0.2 (v1, v2 aprovada pelo dono em 2026-12-04); toda aula do curso lê este arquivo, nunca copia os valores; v1.4.0 (2026-12-04): peças dos módulos 1–4 promovidas, balanceador, variantes e padrões de tela, aplicados por recomendação (dono avalia); v1.5.0 (2026-12-04): variantes Função e Monólito modular do Servidor (API), aplicadas por recomendação (dono avalia)",
+  "formato": {
+    "largura": 1920,
+    "altura": 1080,
+    "fps": 30,
+    "perfil_editor": "curso"
+  },
+  "fonte": {
+    "familia": "Avenir Next",
+    "arquivo_macos": "/System/Library/Fonts/Avenir Next.ttc",
+    "pesos_indice": {
+      "bold": 0,
+      "demi": 2,
+      "italic": 4,
+      "medium": 5,
+      "regular": 7,
+      "heavy": 8
+    },
+    "superamostragem": 2
+  },
+  "cores": {
+    "fundo": "#F5F3EE",
+    "tinta": "#1F2A37",
+    "cinza": "#8A93A0",
+    "cinza_claro": "#C9CDD3",
+    "linha": "#B8BEC7",
+    "cartao": "#FFFFFF",
+    "chip_fundo": "#E8E5DE",
+    "alerta": "#D23C3C",
+    "acento": "#C2410C",
+    "luz": "#F2C14E",
+    "derivado": "#6B7684",
+    "sucesso": "#208860",
+    "_regras": [
+      "acento = o app do aluno e a ênfase de texto; nunca é cor de peça",
+      "alerta só para erro, risco ou custo; nunca decorativo",
+      "luz = o dado em movimento (ponto amarelo)",
+      "derivado = cópias e dados derivados: contorno tracejado neutro",
+      "sucesso = o ✓ de confirmação; desde a v1.4 é #208860, distinto da peça lote (#4E9A47), que mantém a cor"
+    ],
+    "placeholder": "#E6E8EC",
+    "_ilustracao": "paleta de ilustração (24 cores) vive em _kit/linha.py como proposta; promover para cá quando a 0.1 v3 confirmar",
+    "_checagem_de_cor": "cor nova entra só se: ΔE00 (CIEDE2000) ≥ 12 contra toda cor da linha (papéis e peças); ≥ 8 nas simulações de deuteranopia e protanopia (Machado et al., 2009); contraste do glifo branco ≥ 4,5 (tile) ou ≥ 3 (marca pequena). Pares antigos abaixo do limiar daltônico (lote × alerta, arquivos × derivado, busca × cinza) ficam como estão: ícone e rótulo desambiguam"
+  },
+  "pecas": {
+    "_regras": [
+      "uma peça = um conceito de arquitetura recorrente; mesmo ícone, mesma cor e mesmo rótulo em todo o curso",
+      "peça nova entra aqui ANTES de ser desenhada, com a aula em que estreia; cor nova não pode colidir com acento, alerta nem com outra peça",
+      "peça apagada = cinza_claro com rótulo cinza (ainda não existe ou foi desligada)",
+      "só papel novo vira peça nova; cópia, fatia ou modo de uma peça vira VARIANTE da mesma cor (ver 'variantes')"
+    ],
+    "banco": {
+      "rotulo": "Banco de dados",
+      "cor": "#3B6FD8",
+      "icone": "cilindro",
+      "estreia": "0.1"
+    },
+    "cache": {
+      "rotulo": "Cache",
+      "cor": "#E09A2D",
+      "icone": "chip",
+      "estreia": "0.1"
+    },
+    "busca": {
+      "rotulo": "Busca",
+      "cor": "#1F9E8F",
+      "icone": "lupa",
+      "estreia": "0.1"
+    },
+    "fila": {
+      "rotulo": "Fila",
+      "cor": "#7B5EA7",
+      "icone": "fila",
+      "estreia": "0.1"
+    },
+    "lote": {
+      "rotulo": "Processamento em lote",
+      "cor": "#4E9A47",
+      "icone": "lote",
+      "estreia": "0.1"
+    },
+    "arquivos": {
+      "rotulo": "Armazenamento de arquivos",
+      "cor": "#B04A8E",
+      "icone": "pasta",
+      "estreia": "0.2"
+    },
+    "cliente": {
+      "rotulo": "Cliente",
+      "cor": "#3AA0D8",
+      "icone": "tela (celular ou navegador como detalhe)",
+      "estreia": "1.4"
+    },
+    "servidor": {
+      "rotulo": "Servidor (API)",
+      "rotulo_alternativo": "API (quando o foco é o contrato, módulo 2)",
+      "cor": "#8C6A3F",
+      "icone": "caixa com { }",
+      "estreia": "1.4"
+    },
+    "dns": {
+      "rotulo": "DNS",
+      "cor": "#E0708A",
+      "icone": "agenda/catálogo de endereços",
+      "estreia": "1.5"
+    },
+    "rede": {
+      "rotulo": "Rede",
+      "cor": "#B8BEC7",
+      "tipo": "linha",
+      "icone": "não é tile: linha cinza (cor 'linha') entre as peças, com o ponto 'luz' correndo",
+      "estreia": "1.4"
+    },
+    "balanceador": {
+      "rotulo": "Balanceador",
+      "cor": "#2F5D50",
+      "icone": "garfo de setas (uma entrada, três saídas)",
+      "estreia": "6.4",
+      "_checagem": "ΔE00 mínimo 16,6 (sucesso; 22,4 contra as peças e papéis anteriores); deuteranopia 14,6; protanopia 10,7 (alerta); contraste do glifo branco 7,5. A candidata oliva #7E7A22 foi rejeitada: ΔE00 14,9 (servidor), mas 2,9 contra o alerta e 3,6 contra o acento na deuteranopia"
+    },
+    "_elementos_de_cena": "Processador, Memória, Disco (módulo 1), cadeado, atacante (cor alerta), provedor de identidade, fronteira de confiança (linha cinza contínua), árvore de índice: elementos de cena, não peças; promover se voltarem em 2+ módulos"
+  },
+  "tile": {
+    "lado_px": 132,
+    "raio_px": 30,
+    "rotulo_px": 27,
+    "rotulo_peso": "demi",
+    "gap_rotulo_px": 10,
+    "destaque_lado_px": 150
+  },
+  "tipografia": {
+    "escala_px": [
+      24,
+      27,
+      30,
+      40,
+      56,
+      64
+    ],
+    "titulo_cena": {
+      "px": 64,
+      "peso": "heavy"
+    },
+    "frase_chave": {
+      "px": 64,
+      "peso": "heavy",
+      "enfase": "acento por palavra (texto_rico)",
+      "alternativa": "56 quando a frase passa de 2 linhas",
+      "px_longa": 56
+    },
+    "cartao": {
+      "px": 40,
+      "peso": "heavy"
+    },
+    "secundario": {
+      "px": 30,
+      "peso": "demi",
+      "variante": "heavy para número ou palavra destacada"
+    },
+    "rotulo": {
+      "px": 27,
+      "peso": "demi"
+    },
+    "chip": {
+      "px": 24,
+      "peso": "demi"
+    },
+    "cabecalho": {
+      "px": 24,
+      "peso": "medium",
+      "cor": "cinza"
+    },
+    "nota": {
+      "px": 24,
+      "peso": "italic",
+      "cor": "cinza",
+      "uso": "'valores de exemplo' e observações"
+    },
+    "_regras": [
+      "só tamanhos da escala; 0.1 e 0.2 usaram 58, 60, 62 e 66 px soltos: nas próximas aulas, arredondar para 56 ou 64",
+      "todo texto na tela vem do roteiro (bloco TELA ou NARRAÇÃO); número ilustrativo leva a nota 'valores de exemplo'"
+    ],
+    "entrelinha": {
+      "texto": 1.25,
+      "texto_rico": 1.3
+    }
+  },
+  "layout": {
+    "zona_segura": {
+      "x0": 96,
+      "x1": 1824,
+      "y0": 54,
+      "y1": 950
+    },
+    "palco": {
+      "y0": 110,
+      "y1": 790,
+      "_regra": "toda a animação fica no palco; abaixo dele é a faixa de legenda"
+    },
+    "faixa_legenda": {
+      "y0": 790,
+      "base_px": 940
+    },
+    "moldura": {
+      "chip_secao": "canto superior esquerdo da zona segura: nome da seção em pílula (chip_fundo, tinta, 24 px)",
+      "cabecalho": "canto superior direito: 'Aula N.M · Título' em cinza, 24 px"
+    },
+    "linha_de_pecas": {
+      "y": 330,
+      "x": [
+        330,
+        645,
+        960,
+        1275,
+        1590
+      ],
+      "ordem": [
+        "banco",
+        "cache",
+        "busca",
+        "fila",
+        "lote"
+      ]
+    }
+  },
+  "movimento": {
+    "entrada": {
+      "dur_s": 0.25,
+      "sobe_px": 18,
+      "escala_inicial": 0.94,
+      "curva": "ease-out"
+    },
+    "transicao_cena_s": 0.25,
+    "transicao_limites_s": [
+      0.2,
+      0.4
+    ],
+    "maximo_s": 0.5,
+    "piscadas_max_por_s": 3,
+    "ancora": "cada elemento entra na palavra (id) em que é falado; nada aparece antes de ser dito",
+    "dado_em_movimento": "ponto 'luz' de 11–13 px correndo pela linha entre peças",
+    "quadro_estatico_max_s": 4,
+    "movimento_continuo": "deriva/escala suave do palco (≤ 3% por cena), ponto de dado correndo, próximo elemento entrando na sua palavra",
+    "deriva_palco": 0.025,
+    "ponto_luz_px": [
+      11,
+      13
+    ],
+    "ponto_rede_px": 7,
+    "acende": {
+      "pop": 0.12,
+      "pop_s": 0.35,
+      "brilho_s": 0.5
+    },
+    "piscada_hz": 1.4,
+    "_regra_estatica": "a deriva do palco conta como movimento contínuo; um fechamento com só a deriva (0.2 v2: 9,5 s) foi aceito pelo dono"
+  },
+  "legendas": {
+    "fechada": {
+      "sincronia": "palavra",
+      "fonte_dos_tempos": "timings finais das palavras, DEPOIS de velocidade e aparo de pausas; nunca tempos de uma etapa anterior",
+      "inicio": "início da primeira palavra do grupo",
+      "fim": "fim da última palavra do grupo + permanece_apos_fala_s, limitado ao início do próximo grupo",
+      "permanece_apos_fala_s": 0.4,
+      "texto": "verbatim (toda palavra falada aparece; nada é cortado para caber)",
+      "car_linha": 42,
+      "linhas": 2,
+      "dur_s": [
+        0.83,
+        7.0
+      ],
+      "gap_s": {
+        "colado": 0.0,
+        "minimo_se_separado": 1.0
+      },
+      "atravessa_corte": false,
+      "cps_max": "derivado: cps da própria fala no trecho × 1,10 (folga); nunca um número fixo",
+      "_regras": [
+        "a legenda acompanha o ritmo da voz: mudou a velocidade ou o aparo, as legendas são regeneradas dos novos tempos, no mesmo render",
+        "violação = legenda fora de sincronia com as suas palavras (> 0,05 s), mais rápida que a própria fala + folga, ou mais curta que 0,83 s",
+        "17 cps (Netflix) deixou de ser o teto: com a fala a ~175 ppm a própria fala passa de 17 cps, e cortar palavras quebra a sincronia",
+        "no player, velocidade de reprodução escala voz e legenda juntas (o .vtt é relativo ao tempo do vídeo); por isso a sincronia vale em qualquer velocidade"
+      ],
+      "cps_folga": 1.1,
+      "corte_de_cena": "o corte é um dissolve de 0,25 s que termina na primeira palavra da cena nova; a legenda pode terminar dentro do dissolve, nunca depois dele"
+    },
+    "queimada": {
+      "px": 44,
+      "peso": "medium",
+      "cor": "#FFFFFF",
+      "fundo": "rgba(20,26,36,0.87)",
+      "raio_px": 14,
+      "posicao": "faixa_legenda, centrada, base em y=940",
+      "suprimir_quando": "o mesmo texto já está grande na tela (frase-chave)",
+      "padding_px": [
+        26,
+        12
+      ],
+      "entrelinha": 1.28
+    },
+    "vtt_linha_pct": 85
+  },
+  "voz": {
+    "provedor": "ElevenLabs",
+    "voz": "Eduardo - Streamer, Brazilian",
+    "voice_id": "R2wd0DF39XU6eENe9jkF",
+    "regra": "voz de banco; voz clonada só com termo assinado que cubra o curso",
+    "chamadas_por_aula": 1,
+    "modelo": "eleven_multilingual_v2",
+    "configuracao": "padrão da voz"
+  },
+  "audio": {
+    "lufs": -16,
+    "tolerancia_lu": 1,
+    "pico_dbtp": -1.0,
+    "passa_altas_hz": 75,
+    "musica": false,
+    "sfx": false,
+    "normaliza_tp_dbtp": -2.0,
+    "lra": 11,
+    "aac_kbps": 192,
+    "taxa_hz": 48000
+  },
+  "ritmo": {
+    "velocidade_voz": 1.1,
+    "velocidade_faixa": [
+      1.05,
+      1.15
+    ],
+    "pausas_max_s": {
+      "frase": 0.3,
+      "linha": 0.45,
+      "pergunta": 0.6,
+      "secao": 0.8,
+      "chave": 0.4,
+      "cauda": 0.6
+    },
+    "pausa_min_s": 0.12,
+    "ppm_alvo": [
+      165,
+      185
+    ],
+    "duracao_max_s": 360,
+    "metodo": "voz acelerada com o tom preservado (atempo, sem nova chamada de TTS) e silêncios APARADOS até o teto, no ponto de menor energia, rampa de 10 ms; silêncio nunca é inserido",
+    "_historico": "v1.0 inseria pausas mínimas (0.1 v2: +71 s, 130 ppm; 0.2 v1: 127,9 ppm). O dono achou lento e estático e inverteu a regra em 2026-12-04.",
+    "rampa_s": 0.01
+  },
+  "entregaveis": [
+    "aula-N.M.mp4 (limpo)",
+    "aula-N.M-legendado.mp4",
+    ".srt",
+    ".vtt",
+    "capitulos.txt",
+    "pontos-de-pausa.json (2 no meio + 1 no fim)",
+    "spec.json",
+    "storyboard.md",
+    "relatorio.md",
+    "folha-de-contato.png",
+    "medicoes.ndjson"
+  ],
+  "numeros": {
+    "_regra": "números escritos por extenso no texto da narração (ex.: 'novecentos e noventa e oito'), para a voz não errar a leitura; na tela, em algarismos"
+  },
+  "render": {
+    "x264": {
+      "preset": "medium",
+      "crf": 18,
+      "tune": "animation"
+    }
+  },
+  "checagens": {
+    "leitura_s_por_palavra": 0.33,
+    "leitura_s_base": 1.0,
+    "flash_luma": 25.5,
+    "alpha_visivel": 0.35,
+    "sincronia_legenda_tol_s": 0.05
+  },
+  "variantes": {
+    "_regras": [
+      "variante = mesmo ícone-base e mesma cor da peça, com um detalhe que muda (contorno, glifo, rótulo); entra no registro antes de ser desenhada",
+      "cópia (réplica, CDN) leva contorno tracejado, como todo dado derivado"
+    ],
+    "gateway": {
+      "rotulo": "Gateway",
+      "de": "servidor",
+      "detalhe": "portão no glifo",
+      "estreia": "14.5 (antes aparece como Servidor (API) em 7.4, e em 13.6 como Servidor (API) com rótulo 'roteador')"
+    },
+    "worker": {
+      "rotulo": "Worker",
+      "de": "servidor",
+      "detalhe": "engrenagem no glifo",
+      "estreia": "6.8"
+    },
+    "replica": {
+      "rotulo": "Réplica",
+      "de": "banco",
+      "detalhe": "contorno tracejado em cor 'derivado'",
+      "estreia": "7.2"
+    },
+    "particao": {
+      "rotulo": "Partição",
+      "de": "banco",
+      "detalhe": "cilindro com uma fatia marcada e rótulo P0, P1…",
+      "estreia": "11.5"
+    },
+    "cdn": {
+      "rotulo": "CDN",
+      "de": "arquivos",
+      "detalhe": "pasta tracejada com um ponto de borda",
+      "estreia": "6.7"
+    },
+    "log": {
+      "rotulo": "Log / tópico",
+      "de": "fila",
+      "detalhe": "fileira de slots numerados (padrão P12)",
+      "estreia": "13.2"
+    },
+    "funcao": {
+      "rotulo": "Função",
+      "de": "servidor",
+      "detalhe": "tile menor com um raio no glifo",
+      "estreia": "14.1"
+    },
+    "monolito_modular": {
+      "rotulo": "Monólito modular",
+      "de": "servidor",
+      "detalhe": "compartimentos internos separados por uma linha de cerca",
+      "estreia": "9.4"
+    },
+    "_sem_peca": "broker = a própria peça fila no centro da estrela (P4); evento = o ponto 'luz' com etiqueta de nome"
+  },
+  "padroes_de_tela": {
+    "_status": "adotados na v1.4 por recomendação (dono avalia); descrição e aulas em LINHA-DE-DESIGN.md §10",
+    "ids": [
+      "P1 quadro que cresce",
+      "P2 halo de gargalo que se move",
+      "P3 mesmo molde, N variantes",
+      "P4 antes/depois com posições fixas",
+      "P5 a mesma tabela, uma mudança por quadro",
+      "P6 estrutura anotada por partes",
+      "P7 lado a lado de estados",
+      "P8 o ponto que sempre vai ao mesmo destino",
+      "P9 linha do tempo com etiquetas de horário",
+      "P10 altura do cartão como custo",
+      "P11 linha com o ponto de não retorno",
+      "P12 fileira de slots numerados",
+      "P13 linhas de vida",
+      "P14 marca de falha com nome",
+      "P15 trilho de etapas",
+      "P16 lista de problemas do desenho ingênuo",
+      "P17 LOCAL × REMOTO",
+      "P18 régua de consistência",
+      "P19 a escada de degraus",
+      "P20 moldura de transação",
+      "P21 anel de contagem regressiva",
+      "P22 com a IA: pedido e conferência"
+    ],
+    "evitar": [
+      "logo ou tela real de produto",
+      "foto de arquivo",
+      "recorte de pessoa real (a celebridade vira tile genérico de usuário-estrela)",
+      "cartão escuro com palavra em vermelho (no papel claro: título em tinta)",
+      "diagrama de três círculos 'escolha 2 de 3' do CAP",
+      "emoji de fogo (vira o halo de alerta do P2)"
+    ]
+  }
+}

@@ -296,6 +296,10 @@ class ControleOut(BaseModel):
     #: 085 per-agent phone allow-list (E.164): empty = the agent answers every number; non-empty = ONLY these. The on/off is ``modo``.
     contatos_permitidos: list[str] = Field(default_factory=list)
     threads_abertas: int
+    #: Conversations the agent is NOT answering (a paused one, one the agent concluded / handed off): kept apart from
+    #: ``threads_abertas`` (active only) so a stuck conversation is never invisible.
+    threads_pausadas: int = 0
+    threads_concluidas: int = 0
     drenagem: DrenagemOut
 
 

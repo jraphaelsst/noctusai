@@ -113,6 +113,12 @@
     "367_cs_chat_proposta_publicacoes.sql": "9c27b96b2de5a79fb40b758f722258e5413fce8dcfe67dbaea6f0ca82209640e",
     "369_cs_post_criacao_transicionar.sql": "c6a82d35b8124195dbf6c7f6ef868f06f9fa6d685b0a7ad15d044e76995767aa",
     "370_cs_chat_hardening.sql": "a4d137b262c34e9bd40eb3e681ce82dd30cc18d85614e6d0793988aa25832fc1",
-    "385_cs_criacao_jobs_fx_null_safe.sql": "e26303f141e97fd8154142a8c066aaddcdc6b43ef88e69d723ed3a6efb876c18"
+    "385_cs_criacao_jobs_fx_null_safe.sql": "e26303f141e97fd8154142a8c066aaddcdc6b43ef88e69d723ed3a6efb876c18",
+    "386_ads_report_runs_scope_account.sql": "5e6cee62743bd7511e828aee23248941404e1eacc1b24b810ea75472dee9be01",
+    "387_ads_lifetime_loads.sql": "dc30c42079fe6fc5fbe3265531daf5fbbb1f0a8b72b64445b664a1c5a9883b6e",
+    "388_ads_object_observations.sql": "55e0b8ea67e2b06ba677ce18a78cacd256cc849f9c442819ee9fdc781f326fde",
+    "389_ads_period_reach.sql": "d37fb70bb9504d270cccdf907f5488ee144a8a5490c46806c3014fc52728db9c",
+    "390_decisions.sql": "a0dd8ee3afaccfea7d0010e0331ff7d740b5eb7eeefec37bbee6a064dfc10ce3",
+    "391_ads_meeting_brief.sql": "a888c6f2733fdaee03fd7f062909df5e9c52cc08eaefef9e9dcbd983cc11460b"
   }
 }

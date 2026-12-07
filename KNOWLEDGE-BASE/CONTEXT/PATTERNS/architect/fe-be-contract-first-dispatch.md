@@ -54,6 +54,19 @@ Every numbered acceptance criterion in the spec is traceable to the test that pr
 | test | the AC id in the test name or a comment on it (`test_ac3_…`) | the slice engineer, seen red first; `test-engineer` | `decision_log action=ac_trace` (below); shadow gate at pre-push + `task_branch enqueue` |
 | commit | `AC: <id>` trailer (also `AC-Ref:`), with `Spec: <path>` | the slice engineer | `decision_log action=audit`: an `AC:` naming no criterion is `ac_unknown` (block); a changed file with no row and no valid `AC:`/`Assigned:`/`Decisions:` trailer is reported |
 
+**The whole chain in one call** (read-only report over the whole spec, exit 0, never a gate):
+
+```bash
+python mcp/noctusai/cli.py --ac-matrix projects/<slug>/spec/<spec>.md [--ac-matrix-range <git range>] --worktree-path <wt>
+# or MCP: noctus.dev.ac_matrix spec=<path> [range=<git range>]
+```
+
+One row per AC id (tests `file::test`, commits sha + subject) plus `untested`, `uncommitted` and `orphans` (an `AC:` trailer or a test naming an id the spec lacks). It reuses `decision_log`'s parser (`spec_criteria`, `TRAILER_RE`); default range = `origin/dev` commits carrying `Spec: <path>`. Fallback by hand:
+
+```bash
+for id in 1 2 3; do git grep -qiE "ac[-_ ]?0*$id([^0-9]|$)" -- '*test*' '*spec.ts' || echo "AC-$id: no test"; done
+```
+
 **Which AC has no test** (read-only, from the worktree): `noctus.dev.decision_log action=ac_trace worktree_path=<wt> [base=origin/dev] [spec=<path>]` (CLI: `--check-ac-test-trace`). It reads the `Spec:` trailer(s) on `base..HEAD`, parses the ids with `spec_criteria` (the audit's parser), and looks for each id in the test files the branch changes (`*test*`, `*spec.ts`) with the regex `ac[-_ ]?0*<id>([^0-9]|$)`, case-insensitive. Status is `clear`, `missing` (the ids are named), `inconclusive` (spec absent at HEAD or without criteria) or `n/a` (no `Spec:` trailer). Only tests the branch changes count: an old test that says `ac1` proves nothing about this slice's AC 1.
 
 ```bash

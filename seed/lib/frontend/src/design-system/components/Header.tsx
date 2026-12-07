@@ -162,8 +162,8 @@ export function Header({
           <HoverCardTrigger asChild>
             <div className="flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity">
               <div className="text-right hidden sm:block">
-                <p className={`text-sm font-medium ${variant === "dark" ? "text-sidebar-foreground" : "text-foreground"}`}>{formatName(user.name)}</p>
-                <p className={`text-xs ${variant === "dark" ? "text-sidebar-foreground/60" : "text-muted-foreground"}`}>{user.role}</p>
+                <p className={`text-base font-medium ${variant === "dark" ? "text-sidebar-foreground" : "text-foreground"}`}>{formatName(user.name)}</p>
+                <p className={`text-sm ${variant === "dark" ? "text-sidebar-foreground/60" : "text-muted-foreground"}`}>{user.role}</p>
               </div>
               <div className="h-8 w-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-medium overflow-hidden">
                 {user.avatar ? (

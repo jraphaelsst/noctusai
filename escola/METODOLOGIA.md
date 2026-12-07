@@ -1,0 +1,168 @@
+# Metodologia da escola — vale para todo curso
+
+> v0, 2026-12-04. Nasceu do piloto (curso de System Design). Cada regra traz a data da
+> decisão do dono ou a fonte. Regra marcada **(piloto)** ainda está sendo testada no
+> primeiro curso e pode mudar.
+
+## 0 · Tudo com IA, com qualquer IA (decisão do dono, 2026-12-04)
+
+- **A escola ensina soluções digitais assistidas por IA.** Todo curso ensina a fazer com
+  um assistente de IA ao lado: o aluno pensa, decide e revisa; a IA ajuda a construir.
+- **O método é agnóstico de motor.** A aula pode mostrar uma ferramenta específica (no
+  piloto, Claude Code), mas nunca depende dela: o que se ensina é o raciocínio, as
+  perguntas e a revisão. O aluno escolhe a IA e consegue acompanhar com qualquer uma.
+  Quando um passo muda de uma ferramenta para outra, a aula diz o que muda.
+- **A IA não substitui o entendimento.** O aluno sempre explica a decisão com as próprias
+  palavras; o tutor da escola dá pistas, não a resposta pronta.
+
+## 1 · Formato de entrega: telas interativas (decisão do dono, 2026-12-04)
+
+Os cursos são **telas interativas dentro do produto**, não vídeos estáticos. Narração,
+animação e legenda continuam, mas a aula conversa com o aluno:
+
+- pausas de checagem ("está fazendo sentido até aqui?", "alguma dúvida?");
+- o tutor responde a dúvida e volta para a aula, ou segue em frente se estiver tudo bem;
+- quizzes, checkboxes e exercícios com retorno ao longo da aula.
+
+**Ordem de trabalho:** primeiro os roteiros (conteúdo e forma), depois os mockups das
+telas para validar a interação, depois o produto. Os blocos **TELA** dos roteiros são a
+base de cada tela. As pausas de seção do vídeo são os lugares das checagens interativas
+(§6).
+
+## 2 · Princípios de toda aula
+
+- **Aulas curtas:** de 5 a 10 minutos, um conceito por aula. Se precisar de mais, vira
+  duas aulas. Cada vídeo fica abaixo de 6 minutos (Guo, Kim e Rubin, 2014).
+- **Simples sem ser raso:** linguagem de quem começa do zero, mas o termo técnico certo
+  aparece sempre e é explicado na hora.
+- **Tom profissional:** nada de promessa. O raciocínio do especialista, mostrado passo a passo.
+- **Dois públicos, uma trilha:** iniciantes e quem já sabe seguem a mesma trilha; quem já
+  sabe pula pela prova de nível (se o curso tiver níveis).
+- **O teste da aula é opcional (decisão do dono, 2026-12-04):** 3 perguntas no **final**
+  da aula, só para consolidar e para o aluno se autoavaliar, se quiser. Responder ou
+  acertar nunca é obrigatório e não bloqueia o avanço. Não existe teste no início para
+  pular a aula. Por enquanto, nenhum teste barra ninguém.
+
+## 3 · Formato da aula
+
+Toda aula segue a mesma ordem:
+
+1. Uma pergunta de abertura.
+2. O conceito.
+3. Um exemplo real.
+4. "O que você abre mão" (o custo ou a troca daquela ideia).
+5. **"Da prática"**: um conselho de quem já viveu aquilo (§4).
+6. **"Com a IA"** (≈ 30 s): o que pedir à IA sobre o tema e os 1–3 erros típicos de um
+   assistente de IA nesse assunto, que o aluno precisa pegar na revisão (§0: a IA executa,
+   você julga). Num tema de estudo ou de carreira, o bloco é sobre estudar e decidir com IA.
+   *(Piloto, 2026-12-05, aplicada por recomendação; dono avalia.)*
+7. Fechamento com a frase-resumo.
+8. O teste da aula: 3 perguntas opcionais, para autoavaliação. De preferência **cenários de
+   decisão** ("o que você faz quando…"), não perguntas de memória.
+9. Um exercício curto, aplicado a algo real.
+10. Glossário da aula.
+
+O roteiro alterna blocos **NARRAÇÃO** (o texto da voz) e **TELA** (o que a animação ou a
+tela interativa mostra).
+
+## 4 · A camada "Da prática"
+
+Fontes de quem trabalha na área (aulas, palestras, entrevistas) trazem conselhos e
+histórias que os livros não contam. Isso entra no curso, **reescrito por nós**:
+
+- os conselhos são extraídos para um **banco de insights** numerado, e cada insight diz em
+  que módulo e aula entra;
+- na aula, vira um bloco de 30 a 60 segundos, em nossas palavras, nunca uma citação;
+- opinião é marcada como opinião; onde a fonte simplifica demais, a aula ensina a versão
+  precisa e diz por quê;
+- os visuais das fontes servem de referência, nunca de cópia.
+- **o especialista não é nomeado (decisão do dono, 2026-12-05):** nem na narração, nem na
+  documentação do curso no repositório. A fonte aparece como um código (E1, E2…) e cada vídeo
+  por apelido; a chave fica em `_private-studies/`, fora do git. O conselho é contado na nossa
+  voz ("um conselho de quem trabalha com isso…"), sem atribuição.
+
+**O especialista é a primeira fonte, não uma fonte inquestionável (decisão do dono,
+2026-12-04).** Para cada solução, ferramenta ou caminho que ele propõe, a pergunta é: é a
+melhor opção para esse problema hoje? Se existe uma alternativa melhor, registramos a
+escolha e o porquê (em que contexto o caminho dele vence, em que contexto a alternativa
+vence), e a aula ensina o caminho dele, a alternativa ou os dois, com a regra de decisão.
+
+**Ordem das fontes (decisão do dono, 2026-12-04):** o conteúdo do especialista do curso
+vem primeiro, porque traz conselho, experiência real e visão de mercado. Livros e
+documentação oficial entram só onde o especialista não cobre o assunto, ou para corrigir
+uma simplificação. Antes de escrever os roteiros de um nível, todo o material público do
+especialista é mapeado: transcrições e **visuais** (cadernos de quadros com a fala de cada
+momento), guardados fora do git e usados como referência para as nossas telas.
+
+## 5 · Documentação técnica do curso (interna, não exibida ao aluno)
+
+Decisão do dono (2026-12-04): **todo curso é documentado e especificado**, em três
+camadas. Nada disso aparece para o aluno.
+
+| Camada | Onde fica | O que tem |
+|---|---|---|
+| Curso | `cursos/<curso>/GRADE.md` | público, níveis, todos os módulos e aulas com objetivo e fontes, princípios específicos, decisões |
+| Módulo | `cursos/<curso>/modulo-N/README.md` | ficha técnica do módulo (nível, objetivo, pré-requisito, duração, fontes, fio condutor, aplicações de referência, status) + tabela das aulas + termos introduzidos + decisões |
+| Aula | topo de cada `roteiro.md`, seção "Ficha técnica" | módulo, duração-alvo, objetivo, pré-requisito, fontes, aplicação de referência, teste da aula, status do roteiro, produção (vídeo) |
+
+Regras:
+- A ficha do módulo nasce junto com o primeiro roteiro do módulo. Antes disso, a seção
+  do módulo na `GRADE.md` é a especificação dele.
+- Toda mudança numa aula atualiza a ficha da aula, a tabela do módulo e, se mudar
+  objetivo ou status, a linha da aula na `GRADE.md`, no mesmo commit.
+- A produção de cada aula (versão do vídeo, duração medida, voz, loudness, capítulos)
+  fica na linha "Produção (vídeo)" da ficha; os arquivos de mídia ficam fora do git.
+
+## 6 · Produção da aula (piloto)
+
+> **Como produzir** (em lote ou sozinha, e como editar depois): [`PRODUCAO.md`](PRODUCAO.md).
+> **A cara de cada curso** (cores, peças, tipografia, layout, voz): `cursos/<curso>/LINHA-DE-DESIGN.md`
+> + `linha-de-design.json`. Toda aula de um curso segue a linha desse curso.
+
+Medido na aula 0.1 do piloto (v1 → v2, 2026-12-04). Detalhe técnico no editor:
+`KNOWLEDGE-BASE/CONTEXT/PATTERNS/media/script-to-media-production.md` e o perfil `curso`
+em `video-edit-spec.md`.
+
+- **Voz:** narração sintética a partir do texto NARRAÇÃO, palavra por palavra. Voz de
+  banco (sem pessoa real) ou voz clonada **só com termo de consentimento assinado que
+  cubra o curso**. Um termo feito para outro uso não vale.
+- **Animação:** uma cena por bloco TELA, cada cena e cada elemento presos à palavra em
+  que aparecem. As peças recorrentes do curso mantêm o mesmo ícone e a mesma cor.
+  Texto na tela só do roteiro.
+- **Ritmo dinâmico (decisão do dono, 2026-12-04):** aula lenta e parada cansa. A voz é
+  acelerada (1,10×, tom preservado) e os silêncios são **aparados** até um teto (frase
+  ≤ 0,30 s, seção ≤ 0,80 s); nunca se insere silêncio. Alvo: 165 a 185 palavras por
+  minuto. Quem quer pensar pausa o player; as checagens interativas são as pausas.
+- **Legendas:** fechadas (o aluno liga e desliga) no player do curso; cópia com legenda
+  fixa só para redes sociais. Sincronizadas por palavra e geradas dos tempos finais da voz:
+  se a velocidade da fala mudar, as legendas mudam junto (decisão do dono, 2026-12-04).
+  Texto verbatim; até 42 caracteres por linha e 2 linhas; o teto de leitura é derivado
+  da própria fala, não um número fixo.
+- **Áudio:** −16 LUFS ±1, pico ≤ −1 dBTP. Sem música e sem efeitos sob a narração.
+- **Visual:** movimento contínuo, nenhum quadro parado mais de ~4 s; transições de
+  200 a 400 ms, nunca acima de 500 ms; sem zoom grande nem
+  piscar mais de 3 vezes por segundo.
+- **Capítulos e pontos de pausa:** um capítulo por seção, e 2 pontos de checagem no meio
+  da aula, colocados nas pausas de seção, mais 1 no final. Eles viram as checagens
+  interativas (§1).
+- **Revisão do dono:** os roteiros vão para um documento de revisão comentável; o dono
+  comenta parte por parte, e cada comentário volta para o roteiro no repositório.
+
+## 7 · Aplicação de referência para cada conteúdo (decisão do dono, 2026-12-04)
+
+Todo conteúdo teórico se apoia num exemplo prático real ou verossímil. Na elaboração de
+cada módulo, cada aula ganha a sua **aplicação de referência**:
+
+- de preferência um **app real** que o aluno conhece e que é um reflexo daquele conteúdo
+  (ex.: o feed do Twitter para leitura vs escrita, o YouTube para armazenamento e banda);
+  1 ou mais exemplos para cada tipo de aplicação e de arquitetura;
+- se nenhum app mostra bem o conteúdo, uma **solução simulada**, pequena e localizada
+  (ex.: a agenda de uma clínica pequena), desde que o problema seja verossímil.
+
+Os apps reais viram as **aulas práticas**: construir com IA uma versão "clone" do app, no
+estilo dos vídeos de clone que existem no YouTube. O roteiro, o código e o visual são
+nossos; não reproduzimos tutorial de terceiros nem usamos marca ou layout do original.
+
+Nesta etapa **só se mapeia** qual app serve para qual conteúdo, num arquivo
+`cursos/<curso>/APLICACOES-DE-REFERENCIA.md`. Estudar o funcionamento interno do app e
+construir o clone vêm depois, quando a aula prática for escrita.

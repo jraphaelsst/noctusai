@@ -27,16 +27,20 @@ class FakeTable:
         self.requests = requests if requests is not None else []
         self._mode: str | None = None
         self._filters: list[tuple[str, str, Any]] = []
-        self._order_col: str | None = None
-        self._order_desc = False
+        self._orders: list[tuple[str, bool]] = []  # PostgREST applies chained .order() calls as sort keys
         self._range: tuple[int, int] | None = None
         self._payload: dict | None = None
         self._on_conflict: list[str] = []
         self._ignore_duplicates = False
 
     # select-side chain
-    def select(self, *_a, **_k):
+    def select(self, cols="*", *_a, **_k):
+        # Projects the selected columns the way PostgREST does, so code that reads a column it never
+        # selected fails here, not in prod (2026-12-05: `id` missing from two paged selects passed every
+        # test and broke the daily sync). Embeds/aliases (`(`, `:`) are not modelled: they keep the full row.
         self._mode = "select"
+        self._cols = None if cols.strip() == "*" or "(" in cols or ":" in cols else [
+            c.strip() for c in cols.split(",") if c.strip()]
         return self
 
     def eq(self, col, val):
@@ -64,8 +68,7 @@ class FakeTable:
         return self
 
     def order(self, col, desc=False):
-        self._order_col = col
-        self._order_desc = desc
+        self._orders.append((col, desc))
         return self
 
     def range(self, start, end):
@@ -161,13 +164,14 @@ class FakeTable:
 
     def _do_select(self):
         rows = self._filtered()
-        if self._order_col:
-            rows = sorted(
-                rows, key=lambda r: r.get(self._order_col) or "", reverse=self._order_desc
-            )
+        for col, desc in reversed(self._orders):  # stable sorts, last key first
+            rows = sorted(rows, key=lambda r, c=col: r.get(c) or "", reverse=desc)
         if self._range is not None:
             start, end = self._range
             rows = rows[start:end + 1]
+        cols = getattr(self, "_cols", None)
+        if cols is not None:
+            rows = [{c: r.get(c) for c in cols} for r in rows]
         return SimpleNamespace(data=rows)
 
 

@@ -1,0 +1,142 @@
+# Aula 13.7 — Event sourcing: quando paga
+
+## Ficha técnica (documentação interna, não exibida ao aluno)
+
+| Campo | Valor |
+|---|---|
+| Módulo | 13 · Dados derivados: lote, fluxo e eventos |
+| Duração-alvo | ~5,3 min de narração (≈ 920 palavras a ~175 palavras/min), mais as pausas de interação |
+| Objetivo | Ao final, o aluno guarda o histórico como eventos só onde dinheiro, passado ou contenção pagam, sabendo o custo: sobe a escada status em enum → tabela de transições com escrita condicional (comparar e trocar) → um evento por transição → event sourcing; e conhece os três cuidados do último degrau (concorrência otimista com versão esperada, snapshot como cache da aplicação, evento corretivo em vez de reescrever o passado); sabe tratar os dois custos que mais pesam (formato que muda: leitor tolerante e conversão na leitura; dado pessoal fora dos eventos, numa tabela que pode ser apagada) e reconcilia projeções refazendo-as do zero. |
+| Pré-requisito | Aulas 12.1 (condições de corrida), 13.1, 13.2, 13.5 e 13.6 |
+| Fontes (internas, não narradas) | E1, vídeo `E1:V03` [05:00–08:31] (sobrescrever status perde a linha do tempo; o extrato: o saldo é reflexo dos fatos), [17:00–23:31] (stream por conta; projeção que muda a cada evento; leitura num banco separado), [24:30–29:00] (o "Pix infinito" lendo a projeção; a decisão lê a fonte; snapshot a cada N eventos), [30:01–33:00] (replay e a tarifa cobrada indevidamente; várias projeções dos mesmos eventos) · `E1:V12` [23:01–24:01] (consumidor novo reprocessando desde o primeiro evento) · ponte `E1:V61` [01:00–03:00] (status controlado por texto solto; transições que respeitam regras) · S3-P2 §2 #5, §8; insights I2-21, I2-58 · DDIA cap. 11 (event sourcing, imutabilidade, estado derivado do log) · documentação do EventStoreDB/KurrentDB (streams, `expectedRevision`) · documentação do PostgreSQL (`UPDATE … WHERE` como comparar e trocar; contagem de linhas afetadas) · Microsoft, padrão *Event Sourcing* (estratégias de versão: leitor tolerante, campo de versão, conversão na leitura) · Mathias Verraes, *Forgettable Payloads* e *Crypto-Shredding* (2019) · padrão de arquitetura orientada a eventos da casa §5.6 (dados pessoais por id; a suficiência jurídica do *crypto-shredding* não é consenso e a ANPD não se pronunciou) |
+| Flags de precisão ensinadas | validar o comando lendo os eventos só é seguro com **concorrência otimista** (gravar com versão esperada); sem ela, dois Pix leem o mesmo saldo e os dois passam · o snapshot é feito **pela aplicação** e é cache, nunca verdade (não é uma opção de configuração do banco) · replay **não reescreve o passado**: grava-se um evento corretivo, ou reconstrói-se a projeção com a regra nova · um log de integração não é automaticamente um event store: o event store precisa ler por stream e gravar com versão esperada · a tabela de histórico só de inserções, indexada por entidade e data, é barata; o motivo para subir ao event sourcing é o estado **nascer** dos fatos, não "as junções não escalam" · event sourcing e CQRS são independentes · o especialista apresenta ES sem "quando não usar"; a aula ensina o custo e a regra |
+| Aplicação de referência | extrato bancário (o saldo é o resultado dos lançamentos), real · status de um pedido na loja do aluno (a escada do histórico), simulada (ver `../../APLICACOES-DE-REFERENCIA.md`) |
+| Projeto-espinha | o exercício desta aula fecha o módulo 13 com a capacidade nova: **linha do tempo do pedido** (transições guardadas, evento por transição na mesma transação, uma projeção e um consumidor idempotente) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Status do roteiro | v0, rascunho para o primeiro aluno testar |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Produção (vídeo) | não produzida |
+
+---
+
+
+## Roteiro
+
+> Formato: **NARRAÇÃO** é o texto que vai para a voz. **TELA** é o que a animação mostra.
+
+### 1. Abertura (≈ 30 s)
+
+**TELA:** um extrato bancário genérico, linha a linha: "abertura 0", "depósito +1.000", "saque −250", "Pix −300", "compra no débito −150" (valores de exemplo). Embaixo, o saldo "300", e setas finas ligam o saldo a cada linha. Depois, alguém tenta mudar só o saldo para "800", sem linha nova; o número fica na cor de alerta.
+
+**NARRAÇÃO:**
+Olhe o extrato da sua conta. Abertura, depósito de mil reais, saque de duzentos e cinquenta, Pix de trezentos, compra de cento e cinquenta.
+E o saldo, trezentos reais, é o quê? É o resultado dessas linhas. Se alguém mudasse só o saldo, sem uma linha que explique, o banco estaria errado.
+Essa é a ideia do **event sourcing**: guardar os fatos, e calcular o estado a partir deles.
+
+### 2. A escada do histórico (≈ 1 min 35 s)
+
+**TELA:** a escada de quatro degraus, com um pedido da loja. Degrau 1, "status em enum": uma coluna "status" que só aceita "pendente, pago, enviado, entregue, cancelado"; a escrita troca "pendente" por "pago" e o valor antigo some. Degrau 2, "tabela de transições + escrita condicional": uma tabela "de → para" com "pendente → pago" aceso e "entregue → pendente" riscado; duas escritas simultâneas "mudar para pago só se ainda está pendente"; a primeira volta "1 linha", a segunda "0 linhas". Degrau 3, "um evento por transição": dentro da moldura de transação, a linha do pedido muda e uma linha nova entra numa tabela tracejada "eventos do pedido": "pedido pago · 14:02 · por: caixa 3". Degrau 4, "event sourcing": a variante log da peça Fila como fileira de slots numerados com o rótulo "conta 123": 0 "conta aberta", 1 "depósito", 2 "saque"...; o saldo aparece como um cartão calculado a partir da fileira.
+
+**NARRAÇÃO:**
+Antes do event sourcing existe uma escada, e a maioria dos sistemas para no meio dela.
+**Degrau um: o status num enum.** O banco só aceita valores conhecidos: pendente, pago, enviado, entregue, cancelado. Mas cada mudança apaga a anterior.
+**Degrau dois: uma tabela de transições e uma escrita condicional.** Você declara quais saltos valem: de pendente para pago, sim; de entregue para pendente, não. E a escrita diz: "mude para pago **só se** ainda estiver pendente". Se dois processos tentam ao mesmo tempo, um muda a linha e o outro recebe "zero linhas afetadas". Isso se chama **comparar e trocar**.
+**Degrau três: um evento por transição.** Na mesma transação da mudança, você grava uma linha numa tabela que só recebe inserções: "pedido pago, às catorze e dois, pelo caixa três". Agora você tem a linha do tempo. O status na coluna continua sendo o que vale.
+**Degrau quatro: event sourcing.** Aqui inverte: **os eventos são a fonte da verdade**. Não existe uma coluna de saldo que vale; o saldo é calculado lendo, em ordem, os eventos daquela conta. Qualquer tela é uma projeção desses eventos.
+
+### 3. Os três cuidados do último degrau (≈ 1 min 20 s)
+
+**TELA:** a fileira "conta 123" na versão 7. Dois Pix de "R$ 1.000" (valores de exemplo) leem o saldo "1.000" ao mesmo tempo. O primeiro grava com "versão esperada: 7" e vira o slot 8. O segundo tenta "versão esperada: 7" e recebe ✗ "conflito: a conta já está na versão 8"; relê, vê o saldo "0" e é recusado. Depois, um cartão "snapshot: saldo até o evento 100" aparece embaixo do slot 100, com o rótulo "cache, não verdade". Por fim, um slot novo "tarifa estornada +2,50" entra no fim da fileira; nenhum slot antigo muda.
+
+**NARRAÇÃO:**
+Três cuidados fazem o último degrau funcionar.
+O primeiro é a **concorrência**. Dois Pix de mil reais leem o mesmo saldo de mil e os dois passam? Não, se cada gravação disser qual versão leu: "acrescente este Pix, desde que a conta ainda esteja na versão sete". O primeiro grava, e a conta vai para a versão oito. O segundo recebe um conflito, relê o saldo e é recusado. Isso é a **concorrência otimista com versão esperada**. Sem ela, ler os eventos antes de decidir não protege nada.
+O segundo é o **snapshot**. Reler dez mil eventos a cada Pix sai caro. Então, de tempos em tempos, a aplicação grava uma foto: "até o evento cem, o saldo era tanto". Depois, só lê os eventos seguintes. O snapshot é cache: se sumir, você recalcula.
+O terceiro: **o passado não se reescreve**. Se uma tarifa foi cobrada errada, você não edita o evento antigo. Você acrescenta um evento novo, "tarifa estornada". E, se a regra de uma tela mudou, você reconstrói a projeção relendo tudo com a regra nova.
+
+### 4. O que você abre mão (≈ 1 min 15 s)
+
+**TELA:** uma balança. No prato "o que eu ganho": "auditoria completa", "o estado em qualquer data", "projeções novas a qualquer hora". No prato "o que eu pago": "eventos versionados para sempre", "telas leem projeções que atrasam", "apagar dado pessoal fica difícil", "o time precisa pensar diferente". Depois, dois detalhes saem do prato "o que eu pago". Primeiro, um evento antigo "depósito · versão 1" passa por um conversor na leitura e chega à projeção como "depósito · versão 2"; o slot original não muda. Segundo, um evento "conta aberta · cliente: 77" com uma seta fina até uma tabela à parte, "dados pessoais", que é apagada sem que nenhum slot mude. Embaixo, três selos acendem: "dinheiro", "o passado importa", "muita gente mexendo na mesma coisa".
+
+**NARRAÇÃO:**
+O custo é real. Os eventos ficam para sempre, então todo formato antigo continua precisando ser lido. As telas leem projeções, que atrasam. Apagar o dado pessoal de alguém, quando a lei pede, fica difícil num histórico que não se apaga. E o time precisa aprender a pensar diferente.
+Para os dois primeiros custos, existem saídas conhecidas. Formato que muda: campo novo, o leitor antigo ignora; mudança que quebra, você converte o evento antigo na hora de ler. Nunca reescreve o evento guardado.
+Dado pessoal: o evento leva o id do cliente, e o nome, o CPF e o e-mail ficam numa tabela à parte, que pode ser apagada. Existe também a técnica de cifrar o dado e jogar a chave fora, mas não há consenso de que isso basta para a lei; essa decisão é do jurídico.
+Por isso a regra: **event sourcing só onde paga**. Onde há dinheiro; onde a pergunta "como estava na data tal?" vale muito; ou onde muita gente mexe na mesma coisa e você precisa saber exatamente quem fez o quê, em que ordem. Para o resto, o degrau três já te dá a linha do tempo.
+
+### 5. Da prática (≈ 1 min 5 s)
+
+**TELA:** da mesma fileira de eventos saem três projeções tracejadas: "tela do internet banking", "time de dados" e a peça Busca. Depois, a cena dos dois Pix volta, agora lendo a projeção, que ainda mostra "1.000": um ✗ na cor de alerta, "Pix infinito"; a seta é refeita indo à fileira de eventos. Por fim, duas etiquetas lado a lado: "log de integração" e "event store", com as perguntas "lê os eventos de uma conta só?" e "grava com versão esperada?"; só o event store responde "sim" às duas. Por fim, uma projeção é refeita do zero ao lado da que está no ar; as duas são comparadas linha a linha, e uma diferença ganha o halo de alerta, "defeito".
+
+**NARRAÇÃO:**
+Quem constrói sistemas bancários mostra o maior ganho assim: os mesmos eventos alimentam a tela do cliente, o time de dados e a busca, cada um com a sua projeção. E se, um ano depois, uma tarifa for considerada indevida, dá para achar cada cobrança e devolver com eventos corretivos.
+O mesmo especialista lembra o perigo: se a decisão de um Pix lê a projeção, que atrasa, o cliente faz Pix enquanto ela não atualiza. A decisão lê os eventos, com versão esperada.
+E duas correções comuns. Um log que integra serviços não é automaticamente um event store: o event store precisa ler os eventos de uma conta específica e gravar com versão esperada. E a tabela do degrau três não deixa de escalar por causa das junções; indexada por pedido e data, ela é barata. Você sobe ao degrau quatro quando o estado precisa **nascer** dos fatos.
+E um hábito que paga sozinho: de tempos em tempos, refaça uma projeção do zero e compare com a que está no ar. Se elas discordam, é defeito, não detalhe.
+
+### 6. Com a IA (≈ 30 s)
+
+**TELA:** um cartão "peça à IA" com o pedido: "implemente a gravação de eventos da conta, com versão esperada, e a projeção do saldo". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "acrescenta o evento sem conferir a versão? ✗" e "corrige um evento antigo com UPDATE? ✗".
+
+**NARRAÇÃO:**
+Com a IA, peça a gravação dos eventos com versão esperada e a projeção do saldo. E confira duas coisas.
+Primeiro, se a versão é conferida de verdade, na gravação. É comum o código ler a versão e depois acrescentar o evento sem condição: os dois Pix passam.
+Segundo, como ele corrige erros. Se a sugestão for alterar um evento antigo, recuse: corrige-se com um evento novo.
+
+### 7. Fechamento (≈ 25 s)
+
+**TELA:** a frase-resumo aparece sozinha, com a fileira de slots ao fundo e o saldo calculado a partir dela.
+
+**NARRAÇÃO:**
+Resumindo: event sourcing guarda os fatos e calcula o estado. Use onde dinheiro, passado ou disputa pagam o custo; no resto, um evento por transição já te dá a linha do tempo.
+Este é o fim do módulo treze. No próximo, a nuvem, o custo e a segurança da arquitetura.
+
+---
+
+## Teste da aula (opcional, para se autoavaliar)
+
+> No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
+
+1. O time quer usar event sourcing no cadastro de categorias de produto, "para ter histórico". Você recomenda? O que dá a mesma linha do tempo por menos?
+2. Dois Pix leem o mesmo saldo nos eventos ao mesmo tempo. O que impede os dois de passarem?
+3. Uma tarifa foi cobrada errada há seis meses. Como corrigir, sem editar o passado?
+
+<details><summary>Respostas</summary>
+
+1. Não. Categorias não envolvem dinheiro, o estado numa data antiga raramente importa e quase ninguém disputa a mesma categoria. O degrau três dá a linha do tempo: o estado continua na coluna, que é o que vale, e cada mudança grava um evento ao lado, na mesma transação. No degrau quatro, os eventos seriam a fonte da verdade, com todo o custo.
+2. A concorrência otimista: cada gravação informa a versão que leu; a segunda encontra a versão já avançada, recebe um conflito, relê e é recusada.
+3. Acrescentando um evento corretivo (por exemplo, "tarifa estornada"); se for uma regra de tela que mudou, reconstrói-se a projeção relendo os eventos com a regra nova.
+</details>
+
+---
+
+## Exercício: fechamento do módulo no projeto-espinha (≈ 30–40 min, fora do vídeo)
+
+**Capacidade nova do módulo 13: a linha do tempo do pedido.** Use o seu projeto do curso. Se não tem um, use o padrão, a loja do aluno. O passo é feito **no papel** (esquema, regras e decisões); o código do item 6 é opcional. Opcional também: um relatório em lote (aula 13.3) sobre os eventos do pedido.
+
+1. **Degrau dois.** Liste os status do pedido e a tabela de transições permitidas (de → para). Escreva a escrita condicional da transição "pendente → pago" e o que o código faz quando ela afeta zero linhas.
+2. **Degrau três.** Crie a tabela de eventos do pedido, só de inserções (id do evento, id do pedido, tipo, de, para, quando, quem). Garanta que cada transição grava o evento **na mesma transação** da mudança de status.
+3. **Uma projeção** (aula 13.6): o painel "pedidos do dia por status", lido de uma tabela de leitura ou de uma visão materializada. Diga quanto atraso ela pode ter.
+4. **Um consumidor idempotente** (aulas 13.2 e 13.5): o envio do e-mail "pedido pago" lendo os eventos gravados, sem mandar duas vezes. Diga o que ele guarda para saber que já enviou.
+5. **A decisão com números.** Alguma parte do seu projeto precisa do degrau quatro? (Créditos ou saldo do cliente, por exemplo.) Responda com o critério da aula: dinheiro, passado ou disputa. Se a resposta for não, registre o porquê num registro de decisão. Feche com uma frase e um número: quantos eventos um pedido gera, ou quanto atraso a projeção do item 3 tolera.
+6. Opcional, fora do papel: peça à IA que você usa (no curso, o Claude Code serve de exemplo) para implementar os itens 1 e 2. Antes de aceitar, explique com as suas palavras: o que acontece se dois pagamentos confirmarem o mesmo pedido ao mesmo tempo? Escreva um teste que prove a sua resposta.
+
+## Frase-resumo
+
+> **Event sourcing guarda os fatos e calcula o estado. Use onde dinheiro, passado ou disputa pagam o custo; no resto, um evento por transição já te dá a linha do tempo.**
+
+## Glossário da aula
+
+| Termo | Em uma linha |
+|---|---|
+| Event sourcing | guardar os eventos como fonte da verdade e calcular o estado a partir deles |
+| Tabela de transições | lista dos saltos de status permitidos (de → para) |
+| Comparar e trocar | escrita que só muda o valor se ele ainda for o esperado ("só se ainda está pendente") |
+| Evento por transição | linha gravada, na mesma transação, a cada mudança de status |
+| Stream | a sequência de eventos de uma entidade (por exemplo, de uma conta) |
+| Concorrência otimista (versão esperada) | gravar só se a entidade ainda está na versão lida; senão, conflito e nova leitura |
+| Snapshot | foto do estado até um evento, feita pela aplicação para não reler tudo; é cache |
+| Evento corretivo | evento novo que compensa um anterior, sem apagar o passado |
+| Event store | banco que lê eventos por stream e grava com versão esperada |
+| Conversão na leitura (*upcasting*) | transformar um evento de formato antigo no formato novo ao ler, sem reescrever o guardado |
+| Reconciliação da projeção | refazer uma projeção do zero e comparar com a que está no ar; diferença é defeito |

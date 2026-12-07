@@ -1051,6 +1051,7 @@ class MetaOAuthAdapter:
             processing_duration_ms=processing_ms,
         )
 
+    @_meta_api.ads_api_call
     def list_ad_campaigns(self, ad_account_id: str) -> list[AdCampaign]:
         """List ad campaigns under an ad account (reads — `ads_read`).
 
@@ -1073,6 +1074,7 @@ class MetaOAuthAdapter:
         )
         return [campaign_from_body(r) for r in rows if r.get("id")]
 
+    @_meta_api.ads_api_call
     def ad_insights(
         self,
         object_id: str,
@@ -1116,6 +1118,7 @@ class MetaOAuthAdapter:
     # ─── Ads-read surface, W1 completion (additive — `list_ad_campaigns`
     #    / `ad_insights` above unchanged) ────────────────────────────
 
+    @_meta_api.ads_api_call
     def list_ad_accounts(self) -> list[AdAccount]:
         """List the ad accounts the authenticated identity can access
         (`me/adaccounts`) — the missing discovery path for
@@ -1137,6 +1140,7 @@ class MetaOAuthAdapter:
         )
         return [ad_account_from_body(r) for r in rows if r.get("id")]
 
+    @_meta_api.ads_api_call
     def list_ad_sets(
         self, ad_account_id: str, campaign_id: str | None = None
     ) -> list[AdSet]:
@@ -1175,6 +1179,7 @@ class MetaOAuthAdapter:
         )
         return [ad_set_from_body(r) for r in rows if r.get("id")]
 
+    @_meta_api.ads_api_call
     def list_ads(
         self, ad_account_id: str, adset_id: str | None = None
     ) -> list[Ad]:
@@ -1210,6 +1215,7 @@ class MetaOAuthAdapter:
         )
         return [ad_from_body(r) for r in rows if r.get("id")]
 
+    @_meta_api.ads_api_call
     def ad_insights_series(
         self,
         object_id: str,
@@ -1303,6 +1309,7 @@ class MetaOAuthAdapter:
             ],
         )
 
+    @_meta_api.ads_api_call
     def ad_account_insights(
         self,
         ad_account_id: str,
@@ -1342,7 +1349,7 @@ class MetaOAuthAdapter:
           ad sets whose setting differs (or changed). `ActionValue.value`
           stays the ad set's OWN setting (what Ads Manager shows).
 
-        Throttle: the transport paces on the `meta` bucket and backs off on
+        Throttle: the transport paces on the `meta_ads` bucket (the ad-account score) and backs off on
         Graph throttle codes (4/17/32/613, 80000 ads-insights BUC) honouring
         the regain-access header. Quota on the `development_access` tier =
         600 + 400 x active ads per account per hour.
@@ -1404,6 +1411,81 @@ class MetaOAuthAdapter:
             if isinstance(r, dict)
         ]
 
+    @_meta_api.ads_api_call
+    def ad_period_reach(
+        self,
+        ad_account_id: str,
+        *,
+        level: str,
+        since: str,
+        until: str,
+        ids: list[str] | None = None,
+    ) -> list[dict[str, Any]]:
+        """UNIQUE reach, impressions and frequency of ONE period (`since`..`until`,
+        inclusive ISO dates) — the number Ads Manager shows as "Frequency", and the
+        one the rotation rule (alert 1.8 / red 2.0) reads. `ad_account_insights` with
+        `time_increment=1` cannot give it: reach is NOT additive across days (or ads),
+        so `sum(impr) / sum(daily reach)` is only an average DAILY frequency.
+
+        ONE request per period (`time_range`, NO `time_increment`), all pages. Level:
+
+        - `ad` / `adset` / `campaign`: one row per object that delivered in the period;
+          `ids` filters server-side (`<level>.id IN [...]`), so a property's ad ids at
+          level `ad` give each ad's own unique reach.
+        - `account`: ONE row for the whole account; with `ids` it is filtered by
+          `ad.id IN [...]`, i.e. the unique people reached by that SET of ads (a
+          property's frequency across its creatives). Its `id` is `act_<ad_account_id>`.
+
+        Returns `[{"id", "level", "since", "until", "reach", "impressions",
+        "frequency"}]`; `frequency` is recomputed `impressions / reach` (None when reach
+        is 0), never summed or averaged. Few, paced reads by design: the dev-tier ad
+        account score allows 60 reads / 300 s, so batch ids per call, run it scheduled.
+
+        **Production gate:** `ads_read` (as `ad_account_insights`)."""
+
+        import json
+
+        if level not in {"account", "ad", "adset", "campaign"}:
+            raise ValueError(f"level must be account|ad|adset|campaign, got {level!r}")
+        if date.fromisoformat(since) > date.fromisoformat(until):
+            raise ValueError(f"since {since} is after until {until}")
+        params: dict[str, Any] = {
+            "level": level,
+            "fields": ",".join(("reach", "impressions", "frequency", "account_id", "campaign_id",
+                                "adset_id", "ad_id")),
+            "time_range": json.dumps({"since": since, "until": until}),
+            "limit": 500,
+        }
+        if ids:
+            params["filtering"] = json.dumps([{
+                "field": "ad.id" if level == "account" else f"{level}.id",
+                "operator": "IN", "value": list(ids),
+            }])
+        acct = ad_account_id if ad_account_id.startswith("act_") else f"act_{ad_account_id}"
+        rows = _meta_api.graph_paged(
+            f"{acct}/insights",
+            access_token=self._user_token(),
+            params=params,
+            version=self._version,
+        )
+        out: list[dict[str, Any]] = []
+        for r in rows:
+            if not isinstance(r, dict):
+                continue
+            reach = int(float(r.get("reach") or 0))
+            impressions = int(float(r.get("impressions") or 0))
+            out.append({
+                "id": acct if level == "account" else str(r.get(f"{level}_id") or ""),
+                "level": level,
+                "since": since,
+                "until": until,
+                "reach": reach,
+                "impressions": impressions,
+                "frequency": impressions / reach if reach else None,
+            })
+        return out
+
+    @_meta_api.ads_api_call
     def list_activities(
         self, ad_account_id: str, since: int, until: int
     ) -> list[AdActivity]:
@@ -1621,6 +1703,7 @@ class MetaOAuthAdapter:
     #     unchanged; mutations use the App-Review-gated
     #     ``ads_management`` scope, distinct from ``ads_read``) ───────
 
+    @_meta_api.ads_api_call
     def create_ad_campaign(
         self, ad_account_id: str, spec: CampaignSpec
     ) -> AdCampaign:
@@ -1668,6 +1751,7 @@ class MetaOAuthAdapter:
             status=spec.status,
         )
 
+    @_meta_api.ads_api_call
     def create_ad_set(
         self, ad_account_id: str, spec: AdSetSpec
     ) -> AdSet:
@@ -1715,6 +1799,7 @@ class MetaOAuthAdapter:
             targeting=dict(spec.targeting),
         )
 
+    @_meta_api.ads_api_call
     def create_ad_creative(
         self, ad_account_id: str, spec: AdCreativeSpec
     ) -> AdCreative:
@@ -1753,6 +1838,7 @@ class MetaOAuthAdapter:
             object_story_spec=dict(spec.object_story_spec),
         )
 
+    @_meta_api.ads_api_call
     def create_ad(self, ad_account_id: str, spec: AdSpec) -> Ad:
         """Create an ad under an ad account (graph leaf — binds an
         `adset_id` to a `creative_id`).
@@ -1790,6 +1876,7 @@ class MetaOAuthAdapter:
             creative_id=spec.creative_id,
         )
 
+    @_meta_api.ads_api_call
     def update_campaign_status(
         self, campaign_id: str, status: str
     ) -> AdCampaign:
@@ -1818,6 +1905,7 @@ class MetaOAuthAdapter:
             body = {**body, "id": campaign_id}
         return campaign_from_body(body)
 
+    @_meta_api.ads_api_call
     def update_ad_set_budget(
         self, ad_set_id: str, daily_budget: int
     ) -> AdSet:

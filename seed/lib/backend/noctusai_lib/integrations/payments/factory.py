@@ -10,6 +10,7 @@ from .real_asaas import DEFAULT_BASE_URL as ASAAS_DEFAULT_BASE_URL
 from .real_asaas import DEFAULT_TIMEOUT_SECONDS as ASAAS_DEFAULT_TIMEOUT_SECONDS
 from .real_asaas import AsaasPaymentGateway
 from .real_stripe import StripePaymentGateway
+from .protocol import PaymentGateway
 from .types import PaymentGatewayName
 
 
@@ -23,7 +24,7 @@ def make_payment_gateway(
     asaas_timeout_seconds: float = ASAAS_DEFAULT_TIMEOUT_SECONDS,
     asaas_transport: Optional[httpx.BaseTransport] = None,
     fake_default_fee_bps: int = 299,
-) -> Union[FakePaymentGateway, StripePaymentGateway, AsaasPaymentGateway]:
+) -> PaymentGateway:
     """Build a `PaymentGateway`. Every branch satisfies the same Protocol,
     so a consumer selects here once and never branches on the gateway
     name afterward.

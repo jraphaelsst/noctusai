@@ -37,8 +37,12 @@ from ..exceptions import (
     LLMOutputExhausted,
     LLMAPIError,
     LLMNotConfigured,
+    OrgSpendLimitReached,
     ProviderNotImplemented,
+    ProviderOverloaded,
     ProviderQuotaExhausted,
+    ProviderRateLimited,
+    ProviderSpendCapReached,
 )
 from ..registry import register
 from ..stream_types import StreamOutcome
@@ -87,9 +91,51 @@ def is_quota_exhausted(exc: BaseException) -> bool:
     return any(marker in haystack for marker in _CREDIT_MARKERS)
 
 
+#: `error.details.error_code` of the tier spend-cap 429 (api/errors "Error codes").
+_SPEND_CAP_ERROR_CODE = "enforced_spend_limit_reached"
+#: Message prefix of a self-set org/workspace spend limit (HTTP 400; api/rate-limits
+#: "Setting your own spend limit"): "You have reached your specified [workspace]
+#: API usage limits". The docs give no error code for it, so the prefix is the
+#: only signal.
+_OWN_LIMIT_PREFIX = "you have reached your specified"
+
+
+def _error_inner(exc: APIStatusError) -> dict:
+    body = exc.body if isinstance(exc.body, dict) else {}
+    inner = body.get("error") if isinstance(body.get("error"), dict) else body
+    return inner if isinstance(inner, dict) else {}
+
+
+def _error_code(exc: APIStatusError) -> Optional[str]:
+    details = _error_inner(exc).get("details")
+    code = details.get("error_code") if isinstance(details, dict) else None
+    return code if isinstance(code, str) else None
+
+
+def _retry_after_seconds(exc: APIStatusError) -> Optional[float]:
+    from ...rate_limit import parse_retry_after
+
+    response = getattr(exc, "response", None)
+    headers = getattr(response, "headers", None)
+    return parse_retry_after(headers.get("retry-after")) if headers is not None else None
+
+
 def _to_llm_error(exc: AnthropicAPIError) -> LLMAPIError:
+    """Map an SDK error to ONE typed error: credit balance, the tier spend cap
+    (429, never retry), our own spend limit (400, never retry), an ordinary or
+    ramp 429 (retryable, `retry_after`), 529 overloaded (retryable) or plain."""
     if is_quota_exhausted(exc):
         return ProviderQuotaExhausted("anthropic", str(exc))
+    if isinstance(exc, APIStatusError):
+        status = exc.status_code
+        if status == 429:
+            if _error_code(exc) == _SPEND_CAP_ERROR_CODE:
+                return ProviderSpendCapReached("anthropic", str(exc))
+            return ProviderRateLimited("anthropic", str(exc), retry_after=_retry_after_seconds(exc))
+        if status == 400 and str(_error_inner(exc).get("message") or "").lower().startswith(_OWN_LIMIT_PREFIX):
+            return OrgSpendLimitReached("anthropic", str(exc))
+        if status == 529:
+            return ProviderOverloaded("anthropic", str(exc))
     return LLMAPIError("anthropic", str(exc))
 
 

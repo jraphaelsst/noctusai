@@ -23,6 +23,8 @@ from noctusai_lib.api.auth.session import PLATFORM_ADMIN_SCOPE, PLATFORM_TOKEN_I
 from noctusai_lib.integrations.meta import AdSet
 from noctusai_lib.integrations.meta.ads_kpis import build_property_report
 
+from app.modules.meta_ads.services.ad_keys import ONE_KEY
+
 from app.modules.meta_ads.services.ads_sync_service import AdsLiveSource, AdsSyncService
 from app.modules.meta_ads.services.property_report_service import (
     BREAKDOWNS,
@@ -245,7 +247,7 @@ def test_report_is_the_seed_engine_output_over_the_same_rows():
         [w["raw"] for w in t["ads_insight_windows"] if w["object_id"] in ours],
         # the property's WHOLE stored daily history (the engine cuts the window; fatigue reads the first days)
         [d["raw"] for d in t["ads_insight_snapshots"] if d["object_id"] in ours],
-        property_code="ONE1234", window_since="2026-11-01", window_until="2026-11-20",
+        property_code="ONE1234", key_of=ONE_KEY, window_since="2026-11-01", window_until="2026-11-20",
         breakdown_rows={b["dims"]: b["rows"] for b in t["ads_breakdown_windows"]},
         adset_siblings={"s1": [{"name": n, "effective_status": "ACTIVE"} for _a, n in ADS]},
         campaign_objectives={"c1": "OUTCOME_LEADS"},
@@ -261,6 +263,7 @@ def test_report_is_the_seed_engine_output_over_the_same_rows():
     assert body["coverage"] == {
         "status": "complete", "history_since": "2026-10-01", "window_missing": [], "window_missing_days": 0,
         "days_loaded_now": 0, "breakdowns_missing": [], "live_source": True,
+        "lifetime": {"status": "not_loaded", "ads_total": 2, "ads_missing": 2},
     }
 
 

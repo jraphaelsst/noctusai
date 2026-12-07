@@ -229,8 +229,8 @@ export interface EvalRun {
   casos_com_erro?: number;
 }
 
-/** Live progress of one run (either suite): every number is the server's. `indeterminado` = the mechanism suite while it
- * executes (it stores its executions when it ends) — only status, elapsed time and the cost cap are known then. */
+/** Live progress of one run (either suite): every number is the server's. `indeterminado` = the server has no counts yet
+ * (never true for the mechanism suite since it stores each case as it finishes) — only status, elapsed time and the cost cap then. */
 export interface RunProgresso {
   run_id: string;
   suite: EvalLoopSuite;

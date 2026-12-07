@@ -17,6 +17,7 @@ is the "scope already approved" path."""
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import date
 from typing import Any, Sequence
 
 from noctusai_lib.integrations.meta._meta_api import (
@@ -94,6 +95,7 @@ class FakeMetaAdapter:
         self._ads_by_account: dict[str, list[Ad]] = {}
         self._ad_insights_series: dict[str, AdInsightsSeries] = {}
         self._ad_account_insights: dict[str, list[AdAnalyticsRow]] = {}
+        self._ad_period_reach: dict[str, list[dict[str, Any]]] = {}
         self._activities_by_account: dict[str, list[AdActivity]] = {}
         self._leadgen_forms_by_page: dict[str, list[LeadgenForm]] = {}
         self._leads_by_form: dict[str, list[Lead]] = {}
@@ -643,6 +645,34 @@ class FakeMetaAdapter:
             and (not needle or needle in (r.object_name or "").lower())
             and set(r.breakdown) == dims
             and (dims or _grain_ok(r))
+        ]
+
+    def seed_ad_period_reach(self, ad_account_id: str, rows: list[dict[str, Any]]) -> None:
+        """Seed the rows `ad_period_reach` serves for one ad account (contract shape)."""
+        acct = ad_account_id if ad_account_id.startswith("act_") else f"act_{ad_account_id}"
+        self._ad_period_reach[acct] = [dict(r) for r in rows]
+
+    def ad_period_reach(
+        self,
+        ad_account_id: str,
+        *,
+        level: str,
+        since: str,
+        until: str,
+        ids: list[str] | None = None,
+    ) -> list[dict[str, Any]]:
+        # Seeded, not computed; the level / period / ids filters are applied like the Real
+        # one's server side, with the same validation.
+        if level not in {"account", "ad", "adset", "campaign"}:
+            raise ValueError(f"level must be account|ad|adset|campaign, got {level!r}")
+        if date.fromisoformat(since) > date.fromisoformat(until):
+            raise ValueError(f"since {since} is after until {until}")
+        acct = ad_account_id if ad_account_id.startswith("act_") else f"act_{ad_account_id}"
+        wanted = set(ids or []) if level != "account" else set()
+        return [
+            dict(r) for r in self._ad_period_reach.get(acct, [])
+            if r.get("level") == level and r.get("since") == since and r.get("until") == until
+            and (not wanted or r.get("id") in wanted)
         ]
 
     def list_activities(

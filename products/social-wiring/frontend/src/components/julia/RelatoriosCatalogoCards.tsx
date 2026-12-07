@@ -7,7 +7,7 @@ import { env } from "@noctusai/lib";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { useTeamMembers } from "@/hooks/useTeam";
+import { rotuloCandidato } from "./rotuloCandidato";
 import { mensagemErroJulia } from "@/hooks/useJuliaAgente";
 import {
   useCatalogoFonte,
@@ -39,7 +39,6 @@ function ErroCard({ titulo, testId, onRetry }: { titulo: string; testId: string;
 
 export function RelatoriosCard({ isAdmin }: { isAdmin: boolean }) {
   const q = useRelatorioDestino();
-  const team = useTeamMembers();
   const salvar = useSalvarRelatorioDestino();
   const [erro, setErro] = useState<string | null>(null);
 
@@ -47,7 +46,7 @@ export function RelatoriosCard({ isAdmin }: { isAdmin: boolean }) {
   if (!q.data) return <ErroCard titulo="destino dos relatórios" testId="relatorios-erro" onRetry={() => q.refetch()} />;
 
   const d = q.data;
-  const membros = (team.data ?? []).map((m) => ({ id: m.id, nome: m.nome || m.email }));
+  const membros = d.candidatos ?? [];
   const fora = !!d.usuario_id && !membros.some((m) => m.id === d.usuario_id);
 
   function enviar(modo: ModoRelatorioDestino, usuario_id: string | null) {
@@ -101,15 +100,10 @@ export function RelatoriosCard({ isAdmin }: { isAdmin: boolean }) {
             {fora && <option value={d.usuario_id!}>{d.usuario_nome ?? "Usuário configurado (fora da lista)"}</option>}
             {membros.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.nome}
+                {rotuloCandidato(m)}
               </option>
             ))}
           </select>
-          {team.isError && (
-            <p className="text-xs text-muted-foreground" data-testid="rel-membros-erro">
-              Não foi possível listar os membros da empresa.
-            </p>
-          )}
           {d.usuario_id &&
             (d.telefone_resolvido ? (
               <p className="text-xs text-muted-foreground" data-testid="rel-telefone">

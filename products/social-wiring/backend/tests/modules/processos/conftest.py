@@ -1,0 +1,218 @@
+"""World for the processo_venda API tests: a FastAPI app with ONLY the processos router, the REAL two-hop door (a real Ed25519 assertion
+signed per request), the Fake event store / read cursor / repo / identity and a Fake staff-line sender (no WhatsApp is ever touched).
+
+The only seams overridden are the seed's `get_auth_context` (the platform token -> `AuthContext`, as the seed resolver would answer it:
+unknown/missing -> 401) and the service/verifier/AAL2 DI seams. Everything else -- the guard, the assertion check, the role resolution,
+the authorization matrix, the domain -- is the production code.
+"""
+from __future__ import annotations
+
+import json
+import time
+import uuid
+from datetime import datetime, timedelta
+from typing import Any, Optional
+from zoneinfo import ZoneInfo
+
+import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.testclient import TestClient
+
+from noctusai_lib.api.auth.session import AuthContext
+from noctusai_lib.domain.event_store import FakeEventStore
+from noctusai_lib.domain.read_cursor import FakeReadCursorStore
+from noctusai_lib.integrations.storage import FakeStorageBackend
+from noctusai_lib.primitives.exceptions import http_exception_handler
+
+from app.dependencies import get_auth_context
+from app.modules.processos import deps
+from app.modules.processos.assertion import AssertionVerifier, request_hash
+from app.modules.processos.avisos import AvisoService, FakeStaffLineSender
+
+
+class AvisosContados(AvisoService):
+    """The real enqueuer that also counts how many times a command asked it to run."""
+
+    rodadas = 0
+
+    def preparar(self, *a, **k):
+        self.rodadas += 1
+        return super().preparar(*a, **k)
+
+from app.modules.processos.identidade import FakeIdentidade
+from app.modules.processos.projecoes import registrar_projecoes_fake
+from app.modules.processos.repo import FakeProcessoRepo
+from app.modules.processos.router import router
+from app.modules.processos.service import ProcessoServico
+
+ORG = "00000000-0000-4000-8000-0000000000a1"
+OUTRA_ORG = "00000000-0000-4000-8000-0000000000b2"
+GILSON = "11111111-1111-4111-8111-111111111111"
+MARINA = "22222222-2222-4222-8222-222222222222"
+JOSI = "33333333-3333-4333-8333-333333333333"
+CORRETOR_A = "44444444-4444-4444-8444-444444444444"
+CORRETOR_B = "55555555-5555-4555-8555-555555555555"
+INATIVO = "66666666-6666-4666-8666-666666666666"
+ESTRANHO = "77777777-7777-4777-8777-777777777777"
+KID = "bff-test-1"
+
+TOKENS = {
+    "tok_ok": dict(scopes=["processos:*"], issuer="noctus-platform"),
+    "tok_read": dict(scopes=["processos:read"], issuer="noctus-platform"),
+    "tok_write": dict(scopes=["processos:write"], issuer="noctus-platform"),
+    "tok_sem_escopo": dict(scopes=["outra:coisa"], issuer="noctus-platform"),
+    "tok_emissor": dict(scopes=["processos:*"], issuer="org-admin"),
+    "tok_outra_org": dict(scopes=["processos:*"], issuer="noctus-platform", org_id=OUTRA_ORG),
+}
+
+
+async def fake_get_auth_context(request: Request) -> AuthContext:
+    cred = request.headers.get("authorization", "")
+    token = cred.removeprefix("Bearer ").strip()
+    t = TOKENS.get(token)
+    if not cred.startswith("Bearer ") or t is None:
+        raise HTTPException(status_code=401, detail="Invalid or missing credentials")
+    return AuthContext(org_id=t.get("org_id", ORG), caller_kind="product", user_id=None, scopes=t["scopes"], raw_token=token,
+                       api_token_id="tk", issuer=t["issuer"])
+
+
+class Mundo:
+    """Everything a test needs: the client, the stores, a signer and call helpers."""
+
+    def __init__(self, clock=None, regras_itbi=None) -> None:
+        self.chave_privada = Ed25519PrivateKey.generate()
+        self.es = FakeEventStore()
+        registrar_projecoes_fake(self.es)
+        self.imoveis = [
+            {"org_id": ORG, "codigo": "AP001", "titulo": "Apartamento 1", "bairro": "Centro", "valor_tabela_centavos": 100_000_000, "corretor_principal": None},
+            {"org_id": ORG, "codigo": "AP002", "titulo": "Casa 2", "bairro": "Jardins", "valor_tabela_centavos": 80_000_000, "corretor_principal": None},
+        ]
+        self.repo = FakeProcessoRepo(self.es, self.imoveis)
+        self.identidade = FakeIdentidade(ORG, {
+            GILSON: {"papel": "dono", "nome": "Gilson", "telefone": "+5511999990001"},
+            MARINA: {"papel": "admin", "nome": "Marina", "telefone": "+5511999990002"},
+            JOSI: {"papel": "admin", "nome": "Josi", "telefone": None},
+            CORRETOR_A: {"papel": "corretor", "nome": "Corretor A", "telefone": "+5511999990004"},
+            CORRETOR_B: {"papel": "corretor", "nome": "Corretor B", "telefone": "+5511999990005"},
+            INATIVO: {"papel": "admin", "nome": "Inativo", "ativo": False},
+        })
+        self.repo.permissoes[(ORG, MARINA)] = {"minuta.aprovar"}          # Marina approves minutas in THIS org
+        self.sender = FakeStaffLineSender()
+        self.avisos = AvisosContados(self.repo, self.identidade, self.sender)
+        self.cursor = FakeReadCursorStore(self.es)
+        self.servico = ProcessoServico(store=self.es, cursor=self.cursor, repo=self.repo, identidade=self.identidade, avisos=self.avisos,
+                                       regras_itbi={"sao_paulo": 15} if regras_itbi is None else regras_itbi, clock=clock)
+        self.storage = FakeStorageBackend()
+        self.aal2_ok: set[str] = set()
+        self.verifier = AssertionVerifier({KID: self.chave_privada.public_key()})
+        app = FastAPI()
+        app.add_exception_handler(HTTPException, http_exception_handler)
+        app.include_router(router)
+        app.dependency_overrides[get_auth_context] = fake_get_auth_context
+        app.dependency_overrides[deps.get_servico] = lambda: self.servico
+        app.dependency_overrides[deps.get_verifier] = lambda: self.verifier
+        app.dependency_overrides[deps.get_storage] = lambda: self.storage
+        app.dependency_overrides[deps.get_aal2_verifier] = lambda: (lambda jwt_, uid: jwt_ == f"aal2:{uid}" and uid in self.aal2_ok)
+        self.app = app
+        self.client = TestClient(app, raise_server_exceptions=False)
+
+    # -- signing / calling
+
+    def assinar(self, user: str, metodo: str, caminho: str, corpo: bytes, *, org: str = ORG, ttl: int = 30, **over: Any) -> str:
+        agora = int(time.time())
+        claims = {"iss": "assistant-bff", "aud": "social-wiring", "sub": user, "org": org, "iat": agora, "exp": agora + ttl,
+                  "jti": str(uuid.uuid4()), "req": request_hash(metodo, caminho, corpo), "aal": 1}
+        claims.update(over)
+        return jwt.encode({k: v for k, v in claims.items() if v is not None}, self.chave_privada, algorithm="EdDSA", headers={"kid": KID})
+
+    def chamar(self, metodo: str, caminho: str, user: Optional[str] = GILSON, corpo: Any = None, *, token: Optional[str] = "tok_ok",
+               chave: Optional[str] = "auto", aal2: bool = False, headers: Optional[dict[str, str]] = None, assertion: Optional[str] = "auto",
+               raw: Optional[bytes] = None, **over: Any):
+        url = caminho if caminho.startswith("/api/") else f"/api/assistant/processos{caminho}"
+        corpo_b = raw if raw is not None else (b"" if corpo is None else json.dumps(corpo).encode())
+        h = dict(headers or {})
+        if token:
+            h["Authorization"] = f"Bearer {token}"
+        if assertion == "auto" and user:
+            h["X-Noctus-User-Assertion"] = self.assinar(user, metodo, url, corpo_b, **over)
+        elif assertion not in (None, "auto"):
+            h["X-Noctus-User-Assertion"] = assertion
+        if metodo in ("POST", "PUT", "PATCH", "DELETE") and chave:
+            h["Idempotency-Key"] = str(uuid.uuid4()) if chave == "auto" else chave
+        if aal2 and user:
+            h["X-Noctus-User-Jwt"] = f"aal2:{user}"
+            self.aal2_ok.add(user)
+        h.setdefault("Content-Type", "application/json")
+        return self.client.request(metodo, url, content=corpo_b if corpo_b else None, headers=h)
+
+    def get(self, caminho: str, user: str = GILSON, **kw: Any):
+        return self.chamar("GET", caminho, user, **kw)
+
+    def post(self, caminho: str, corpo: Any, user: str = GILSON, **kw: Any):
+        return self.chamar("POST", caminho, user, corpo, **kw)
+
+    # -- domain shortcuts
+
+    def registrar(self, user: str = CORRETOR_A, **over: Any) -> str:
+        r = self.post("", proposta(**over), user)
+        assert r.status_code == 201, r.text
+        return r.json()["data"]["processo_id"]
+
+    def comando(self, pid: str, evento: str, corpo: Optional[dict] = None, user: str = GILSON, versao: Optional[int] = None, **kw: Any):
+        corpo = dict(corpo or {})
+        if versao is None and "expected_version" not in corpo:
+            versao = self.servico.carregar(ORG, pid).versao
+        if versao is not None:
+            corpo["expected_version"] = versao
+        return self.post(f"/{pid}/comandos/{evento}", corpo, user, **kw)
+
+    def ok(self, pid: str, evento: str, corpo: Optional[dict] = None, user: str = GILSON, **kw: Any) -> dict:
+        r = self.comando(pid, evento, corpo, user, **kw)
+        assert r.status_code == 200, f"{evento}: {r.status_code} {r.text}"
+        return r.json()["data"]
+
+    def aceitar(self, pid: str, modalidade: str = "financiado") -> dict:
+        self.ok(pid, "proposta_avaliacao_iniciada")
+        self.ok(pid, "proposta_avaliada")
+        comp = composicao_financiada() if modalidade == "financiado" else composicao_a_vista()
+        return self.ok(pid, "proposta_aceita", {"modalidade": modalidade, "composicao": comp})
+
+    def processo_em_andamento(self, modalidade: str = "financiado", **over: Any) -> str:
+        pid = self.registrar(**over)
+        self.aceitar(pid, modalidade)
+        return pid
+
+
+def amanha(dias: int = 1) -> str:
+    # the service's own calendar day (Sao Paulo), never the runner's: on a UTC runner after 21h local they differ by one
+    return (datetime.now(ZoneInfo("America/Sao_Paulo")).date() + timedelta(days=dias)).isoformat()
+
+
+def composicao_financiada(**over: Any) -> dict[str, Any]:
+    """1.000.000,00 = sinal 50.000 + entrada 150.000 + FGTS 50.000 + financiamento 750.000 (integer centavos)."""
+    base = {"valor_proposto_centavos": 100_000_000, "sinal": {"valor_centavos": 5_000_000, "vencimento": "ate_48h"},
+            "entradas": [{"valor_centavos": 15_000_000, "marco": "na_assinatura"}], "fgts_centavos": 5_000_000,
+            "saldo": {"valor_centavos": 75_000_000, "via": "financiamento_bancario"}, "banco": "caixa", "origem_financiamento": "vai_fazer_com_a_one"}
+    base.update(over)
+    return base
+
+
+def composicao_a_vista(**over: Any) -> dict[str, Any]:
+    base = {"valor_proposto_centavos": 100_000_000, "sinal": {"valor_centavos": 10_000_000, "vencimento": "na_assinatura"}, "entradas": [],
+            "fgts_centavos": 0, "saldo": {"valor_centavos": 90_000_000, "via": "escritura"}}
+    base.update(over)
+    return base
+
+
+def proposta(**over: Any) -> dict[str, Any]:
+    base = {"imovel_codigo": "AP001", "comprador_nome": "Maria Compradora", "forma": "financiado", "validade": amanha(10),
+            "condicoes": "Aceita mobília", "composicao": composicao_financiada()}
+    base.update(over)
+    return base
+
+
+@pytest.fixture
+def mundo() -> Mundo:
+    return Mundo()

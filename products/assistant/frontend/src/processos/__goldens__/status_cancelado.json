@@ -1,0 +1,166 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/status",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "processo_id": "00000000-0000-4000-8000-000000000001",
+        "versao": 4,
+        "imovel": {
+          "codigo": "AP002",
+          "titulo": "Casa 2"
+        },
+        "etapa_didatica": {
+          "rotulo": "Cancelado",
+          "explicacao": ""
+        },
+        "passos": [
+          {
+            "trilha": "proposta",
+            "rotulo_leigo": "Proposta",
+            "estado": "concluida",
+            "subetapa_didatica": null,
+            "explicacao": "A proposta está sendo avaliada e negociada."
+          },
+          {
+            "trilha": "documentos",
+            "rotulo_leigo": "Documentos",
+            "estado": "nao_iniciada",
+            "subetapa_didatica": null,
+            "explicacao": "Reunimos e conferimos os documentos e as certidões do imóvel e das partes."
+          },
+          {
+            "trilha": "contrato",
+            "rotulo_leigo": "Contrato",
+            "estado": "nao_iniciada",
+            "subetapa_didatica": null,
+            "explicacao": "O contrato é redigido, aprovado e assinado pelas partes."
+          },
+          {
+            "trilha": "sinal",
+            "rotulo_leigo": "Sinal",
+            "estado": "nao_iniciada",
+            "subetapa_didatica": null,
+            "explicacao": "O comprador paga o sinal para reservar o imóvel."
+          },
+          {
+            "trilha": "escritura",
+            "rotulo_leigo": "Escritura",
+            "estado": "nao_iniciada",
+            "subetapa_didatica": null,
+            "explicacao": "A escritura é preparada e assinada no cartório."
+          },
+          {
+            "trilha": "registro",
+            "rotulo_leigo": "Registro",
+            "estado": "nao_iniciada",
+            "subetapa_didatica": null,
+            "explicacao": "O cartório registra o imóvel no nome do comprador."
+          },
+          {
+            "trilha": "encerramento",
+            "rotulo_leigo": "Encerramento",
+            "estado": "nao_iniciada",
+            "subetapa_didatica": null,
+            "explicacao": "Pagamento ao vendedor, entrega das chaves e nota fiscal."
+          }
+        ],
+        "proximos_passos": [],
+        "o_que_falta": [
+          "Documentos: Vamos pedir os documentos.",
+          "Contrato: Contrato em redação.",
+          "Sinal: Aguardando o pagamento do sinal.",
+          "Escritura: Reunindo os documentos da escritura.",
+          "Registro: Falta protocolar o registro no cartório.",
+          "Encerramento: Falta liberar o pagamento ao vendedor."
+        ],
+        "previsao": {
+          "texto": "previsão",
+          "data": null
+        },
+        "valores": {
+          "valor_proposto_centavos": 100000000,
+          "composicao": {
+            "valor_proposto_centavos": 100000000,
+            "sinal": {
+              "valor_centavos": 10000000,
+              "vencimento": "na_assinatura",
+              "data": null
+            },
+            "entradas": [],
+            "fgts_centavos": 0,
+            "saldo": {
+              "valor_centavos": 90000000,
+              "via": "escritura"
+            }
+          }
+        },
+        "propostas": [
+          {
+            "rodada_n": 1,
+            "lado": "comprador",
+            "criado_em": "2026-12-01T12:00:00+00:00",
+            "resposta": "aceita",
+            "valor_proposto_centavos": 100000000,
+            "valor_centavos": 100000000,
+            "composicao": {
+              "valor_proposto_centavos": 100000000,
+              "sinal": {
+                "valor_centavos": 10000000,
+                "vencimento": "na_assinatura",
+                "data": null
+              },
+              "entradas": [],
+              "fgts_centavos": 0,
+              "saldo": {
+                "valor_centavos": 90000000,
+                "via": "escritura"
+              }
+            }
+          }
+        ],
+        "datas": [],
+        "linha_do_tempo": [
+          {
+            "seq": 4,
+            "quando": "2026-12-01T12:00:01+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Processo cancelado."
+          },
+          {
+            "seq": 3,
+            "quando": "2026-12-01T12:00:02+00:00",
+            "quem": {
+              "nome": "Gilson",
+              "papel": "dono"
+            },
+            "texto_publico": "Proposta aceita. O processo está em andamento."
+          },
+          {
+            "seq": 1,
+            "quando": "2026-12-01T12:00:00+00:00",
+            "quem": {
+              "nome": "Corretor A",
+              "papel": "corretor"
+            },
+            "texto_publico": "Proposta registrada."
+          }
+        ],
+        "nao_vistos": 2,
+        "passos_possiveis": [],
+        "agora": {
+          "frase": "Venda cancelada.",
+          "com_quem": null,
+          "prazo": null
+        }
+      }
+    }
+  }
+}

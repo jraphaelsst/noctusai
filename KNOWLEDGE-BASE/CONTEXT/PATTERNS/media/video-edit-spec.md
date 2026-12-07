@@ -55,6 +55,9 @@ Worker seams used: job queue with retry (`domain.jobs`, family `video.editar | v
                    "duracao_s":0,"rotulo":"ilustrativo|exemplo|null","direitos":"…" } ],
   "audio": { "loudness":{"alvo_lufs":-14,"pico_dbtp":-1.5},"trilha":{"fonte_id":"…","duck_db":-10},
              "sfx":[{"fonte_id":"…","ancora":{…},"nivel_db":0}],"silencio":[{"de_s":0,"ate_s":0}] },
+  "espacamento": { "velocidade": 1.10, "maximos_s": { "frase":0.30, "linha":0.45, "pergunta":0.60, "secao":0.80, "chave":0.40, "cauda":0.6 },
+                   "minimo_s": 0.12, "corte":"menor energia dentro da pausa, rampa 10 ms", "pausas_encurtadas":0, "segundos_removidos":0 },
+                   // curso profile: voice sped up (pitch kept) + silences trimmed to caps; word times shift, ids never change
   "gancho": { "variacao_id":"…","texto_0s":"…","verificacoes":{"quadro_0_0s":"nao_medido","quadro_0_5s":"nao_medido","fala_ate_1_5s":"nao_medido"} },
   "zona_segura": { "tabela_ref":"zonas-por-rede@v1","violacoes":[] },
   "numeros": [ { "valor":"…","unidade":"…","fonte":"…","data":"YYYY-MM-DD","exemplo":false } ],
@@ -73,6 +76,7 @@ Conventions:
 - **Text on screen** (`letreiros`, cards) must equal a transcript span or a string the owner approved; `numeros[]` without `fonte`+`data` is refused unless `exemplo: true`, which prints an "valores de exemplo" note.
 - **Layers:** a revision row carries `camada` (`base | legendas | letreiros | insercoes | audio`) so the worker re-renders only the layer that changed (cache key = source sha256 + layer inputs).
 - **Recompose, never shrink:** a new aspect re-lays-out the scenes (same spec, new `saida[]` entry), it does not squeeze the old frame.
+- **Lessons are tight, not slow, in the `curso` profile (owner, 2026-12-04).** The voice is sped up 1.10× with pitch preserved (`atempo`, range 1.05–1.15) and every silence is trimmed to its cap (`espacamento.maximos_s`), never below 0.12 s; silence is never inserted. Speed comes from post-processing, not a new TTS call (ElevenLabs speed/break controls are unstable). The retime stays 1:1 because only `inicio_s/fim_s` move. The earlier rule (insert pauses up to minimums, aula 0.1 v2) made lessons slow and static and is retired.
 
 ## 4 · Revisions and events (measurement-by-design)
 
@@ -122,7 +126,26 @@ Preferences (pace, approval mode, "nada sobre o rosto") are per-user/org overrid
 
 ## 6 · Defaults (decided by the owner, 2026-11-13)
 
-Captions on (burned), last take wins, natural pause compression, −14 LUFS / −1.5 dBTP, 9:16, no music/SFX unless authorized, no third-party footage, no new speech/offers/numbers. `ritmo` is a per-user preference (three levels) plus an optional playback-speed hint 1.0–1.2×; first job asks, later jobs recommend. `ritmo` default = `natural` (decided). `modo_aprovacao` default = `previa` until a preset has approved renders; only after that is `criterios` allowed (decided).
+Captions on (burned), last take wins, natural pause compression, −14 LUFS / −1.5 dBTP, 9:16 (the `reel` profile; a course lesson uses the `curso` profile, §6b), no music/SFX unless authorized, no third-party footage, no new speech/offers/numbers. `ritmo` is a per-user preference (three levels) plus an optional playback-speed hint 1.0–1.2×; first job asks, later jobs recommend. `ritmo` default = `natural` (decided). `modo_aprovacao` default = `previa` until a preset has approved renders; only after that is `criterios` allowed (decided).
+
+## 6b · Output profiles — `reel` vs `curso` (course/explainer 16:9)
+
+The profile is chosen from `saida[].destino_sugerido.formato` (`reel|short|story` → `reel`; `video_longo` on a course
+player or YouTube → `curso`). Profile values are preset defaults, measured on the encoded file, and overridable per job.
+
+| Item | `reel` (9:16, social) | `curso` (16:9 lesson / explainer) | Source |
+|---|---|---|---|
+| Loudness | −14 LUFS integrated, ≤ −1.5 dBTP | **−16 LUFS ±1, ≤ −1 dBTP** (spoken word) | Apple Podcasts audio requirements; AES TD1008 (speech −18); YouTube only attenuates above ≈ −14 (community-measured) |
+| Captions | burned (sound-off feed) | **closed** (.srt/.vtt sidecar) on the course player; a burned copy only for social cuts | Mayer redundancy d = 0.10 (weak, conditional); WCAG 1.2.2 accepts open or closed |
+| Caption format | 1 line, 3–5 words, ≤ 26 chars | **word-synced, generated from the FINAL word timings** (after speed + trim): start = first word, end = last word + 0.4 s (capped at the next group); **verbatim**; ≤ 42 chars/line, ≤ 2 lines, 0.83–7 s, gap 0 or ≥ 1 s, never across a cut; **reading-speed ceiling derived from the speech (span cps × 1.10), never a fixed cps** — a speed change regenerates captions in the same render; sync check ≤ 0.05 s | Netflix pt-BR TTSG (layout, duration); owner decision 2026-12-04: at ~175 wpm the speech itself exceeds Netflix's 17 cps, and cutting words breaks voice–caption sync |
+| Speech pacing | natural pause compression (cut list) | **voice 1.10× (pitch kept) + silences trimmed to caps, never inserted**: sentence ≤ 0.30 s · line ≤ 0.45 s · after "?" ≤ 0.60 s · section ≤ 0.80 s · before a key sentence ≤ 0.40 s · floor 0.12 s · target 165–185 wpm | owner decision 2026-12-04 (0.1 v2 at 130 wpm with inserted pauses judged slow); caps are **heuristic**, tuned by owner review |
+| Length | 20–90 s | **< 6 min per video** (≤ 3 min gets the most complete viewing) | Guo, Kim & Rubin 2014 (6.9 M sessions) |
+| Transitions + motion | cut / 8-frame fade | **fades 250 ms (200–400, none > 500)**; no shot static > ~4 s: subtle continuous motion (stage drift ≤ 3 %/scene, moving data dot, elements entering on their word, 0.25 s); no big zoom/parallax | NN/g animation duration; WCAG 2.3.3 (extrapolated to video) |
+| Flashes | ≤ 3/s | ≤ 3/s | WCAG 2.3.1 |
+| On-screen text hold | — | **≥ 0.33 s/word + 1 s** per text element (never < 0.83 s) | BBC §4.1/§4.3.4 + Netflix minimum (**heuristic** extrapolation) |
+| Music / SFX | off unless authorized | **off** (coherence); if authorized, only on silent section cards, ≥ 14 LU under speech | Mayer coherence d = 0.86; Moreno & Mayer 2000; Torcoli et al. 2019 |
+| Chapters | — | **YouTube format: first 00:00, ≥ 3 chapters, each ≥ 10 s**, the same titles as the on-screen section labels | YouTube Help (chapters); Mayer signaling d = 0.70 |
+| Interactive checkpoints | — | `pontos-de-pausa.json`: 2 mid-lesson checks at section pauses (every 1.5–2.5 min) + 1 at the end | Szpunar, Khan & Schacter 2013 (mind-wandering 41 % → 19 %); interval is **heuristic** |
 
 ## 7 · Optional render stacks (the worker owns cut/audio/grade/master; overlays are a seam)
 

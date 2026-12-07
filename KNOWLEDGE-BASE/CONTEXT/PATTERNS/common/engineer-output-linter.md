@@ -20,20 +20,24 @@ scoped-improvement:
 
 Both sections required. Both must be non-empty OR carry a sentinel (`none`, `n/a`, `nothing`). Anything else is a compliance gap.
 
-## What `engineer_output_lint(text)` returns
+## What `engineer_output_lint(text, changed_files=None)` returns
 
 ```python
 {
   "ok": bool,                  # True iff both legs present + non-empty (or sentinel)
   "missing": list[str],        # section headers absent entirely
   "empty": list[str],          # section present but no body + no sentinel
+  "untagged": list[str],       # drift-found bullets without an outcome tag
   "warnings": list[str],       # format-drift hints (not blocking)
+  "red_evidence": dict,        # shadow leg check (see Tolerances)
 }
 ```
 
 ## Tolerances
 
 - **Outcome tags (2026-11-05)**: every `drift-found:` bullet must end in `[fixed <sha>]` | `[fixing → feat/<slug>]` | `[deferred → <NOC-REMEDIATE[class] | project-history/roadmaps/… | MEMORY-reminders | owner-decision> because <reason ≥10 chars>]`; untagged bullets land in `untagged` (+ `expected_tag_shape`), `ok=False`, and `dispatch_log_completion` refuses. `- none` stays valid. See `drift-fix-on-contact.md`.
+- **Red evidence (shadow, 2026-12-04, D50)**: `red_evidence: {required, required_because, status, message}`. `required` when the return touches tests or behaviour: the `changed_files` argument holds a non-doc path, or (without it) the text cites a code path, a test run, or a `feat`/`fix`/`test`/`perf`/`refactor` commit. `status` ∈ `present` (a failure line: `FAILED`, `AssertionError`, `E   assert`, vitest `×`, next to a test id) · `n/a` (`n/a — <reason ≥10 chars>`) · `missing` · `empty` · `n/a-without-reason` · `unquoted` (a claim with no failure line) · `not-required`. A required leg in any of the four bad states adds a warning and a `warn` event for gate `lint:engineer-red-evidence`; it never changes `ok`. Promotion criterion: `methodology-execution-discipline.md` §4.
+- **Inline legs**: `scoped-improvement: (none surfaced)` on one line (the product-engineer §4 template form) counts as the leg with its inline body.
 - **Case insensitive**: `Drift-Found:` / `DRIFT-FOUND:` / `drift-found:` all match.
 - **Bold wrapping**: `**drift-found:**` matches.
 - **Sentinels accepted as "intentional empty"**: `none`, `n/a`, `(none)`, `no drift`, `no drift found`, `no improvements`, `nothing`.

@@ -32,6 +32,7 @@ from app.dependencies import coerce_org_uuid, get_core_client, get_current_user_
 from app.routers.julia_agente_router import _record_or_404, _require_admin, aplicar_conexao
 from app.routers.whatsapp_connections_router import get_agents_client_factory, get_connection_store
 from app.services import julia_agente_service as julia
+from app.services.julia_relatorio_service import candidatos_da_org
 from app.services.whatsapp_connection_store import WhatsAppConnectionRecord, WhatsAppConnectionStore
 
 logger = logging.getLogger(__name__)
@@ -65,12 +66,18 @@ def get_roteamento(
 ) -> dict[str, Any]:
     """The org's lines and the routing of each. No agent state, no behaviour: that is agents' (`agents_url` links there)."""
     org_id = coerce_org_uuid(auth[2])
-    dono = julia.dono_da_org(get_core_client(), org_id)
+    core = get_core_client()
+    dono = julia.dono_da_org(core, org_id)
+    # Phones are personal data: only an org admin gets the pickable people (a member gets an empty list).
+    user_id = getattr(auth[0], "id", None)
+    admin = bool(user_id) and julia.usuario_e_admin_da_org(core, org_id, user_id)
     return {"data": {
         "linhas": [_linha_out(c) for c in store.list_connections(org_id=org_id)],
         "destino_handoff_padrao": {"tipo": "dono_da_organizacao", "user_id": str(dono) if dono else None},
         # Resolved server-side from the product-URL registry, never hard-coded in the FE. Null = unresolvable.
         "agents_url": julia.agents_base_url(),
+        # Owner/admin people with their noc WhatsApp (E.164 or null), so the picker can say whose number is whose.
+        "candidatos": candidatos_da_org(core, org_id) if admin else [],
     }}
 
 

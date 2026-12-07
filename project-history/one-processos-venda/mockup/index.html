@@ -1,0 +1,1085 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ONE · Processos de venda (protótipo)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#fafafa;--sf:#fff;--sf2:#f4f5f7;--tx:#16202c;--mu:#5d6672;--hl:#eceef1;--bd:#e1e4e8;--ib:#8c949e;--ac:#172b40;--acx:#fff;--acs:#eef2f6;--ok:#1d6b3a;--okb:#eaf5ee;--wa:#7a4a00;--wab:#fbf1de;--er:#b42318;--erb:#fdeceb;--fo:#2563eb;--sh:0 1px 2px rgba(16,24,40,.04),0 10px 28px rgba(16,24,40,.10);--r:12px;color-scheme:light}
+:root[data-theme=dark]{--bg:#0f1114;--sf:#16191d;--sf2:#1f2227;--tx:#e8eaed;--mu:#9da4ae;--hl:#24282e;--bd:#30343b;--ib:#6b727c;--ac:#9cc0e6;--acx:#0f1720;--acs:#1b2633;--ok:#7fd39b;--okb:#15261c;--wa:#f2c46d;--wab:#2e2412;--er:#ff9b8f;--erb:#321a18;--fo:#93c5fd;--sh:0 1px 2px rgba(0,0,0,.3),0 10px 28px rgba(0,0,0,.5);color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.5;background:var(--bg);color:var(--tx);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+body.simon{padding-bottom:calc(320px + env(safe-area-inset-bottom))}
+h1,h2,h3{color:var(--tx);margin:0 0 8px}
+h1{font-size:24px;line-height:1.2;font-weight:600;letter-spacing:-.022em}
+h2{font-size:18px;line-height:1.3;font-weight:600;letter-spacing:-.012em}
+h3{font-size:16px;line-height:1.35;font-weight:600;letter-spacing:-.006em}
+p{margin:0 0 12px}
+b,strong{font-weight:600}
+ol,ul{margin:0 0 12px}
+.skip{position:absolute;left:-999px;top:8px;z-index:99;background:var(--sf);color:var(--tx);padding:10px 14px;border-radius:10px;box-shadow:var(--sh)}.skip:focus{left:8px}
+:focus-visible{outline:2px solid var(--fo);outline-offset:2px}
+[tabindex="-1"]:focus{outline:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tn,.meta,.cnt,.nb,.n,.kv dd,table,.sh,.st,input,.lv,.soma{font-variant-numeric:tabular-nums}
+.top{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:8px;height:60px;padding:0 12px;background:var(--sf);background:color-mix(in srgb,var(--sf) 86%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(14px);backdrop-filter:saturate(1.6) blur(14px);border-bottom:1px solid var(--hl)}
+.brand{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.logo{display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:9px;background:#172b40;color:#fff;font-size:13px;font-weight:700;letter-spacing:.02em;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.bt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.bt b{display:block;font-size:16px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bt small{display:block;font-size:13px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:520px){.bt{position:static;width:auto;height:auto;overflow:hidden;clip:auto;min-width:0;line-height:1.3}}
+.vas{font-size:13px;font-weight:500;color:var(--mu);white-space:nowrap}
+@media(max-width:639px){.vas{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+#vaSel{width:auto;max-width:min(190px,44vw);background-color:var(--sf2);border-color:transparent;font-weight:500}
+#vaSel:hover{border-color:var(--bd)}
+.ib{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--mu);font:inherit;font-size:16px;font-weight:500;cursor:pointer;flex:none}
+.ib:hover{background:var(--sf2);color:var(--tx)}
+.hm{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(min-width:640px){.hm{position:static;width:auto;height:auto;overflow:visible;clip:auto}.ib.wd{color:var(--tx)}}
+.i-sun{display:none}:root[data-theme=dark] .i-sun{display:block}:root[data-theme=dark] .i-moon{display:none}
+.about{font-size:13px;color:var(--mu);padding:0 16px;max-width:1040px;margin:0 auto;width:100%}
+.about summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.about summary::-webkit-details-marker{display:none}
+.about summary u{color:var(--tx);text-decoration-color:var(--bd);text-underline-offset:3px}
+.ax{display:none}@media(min-width:480px){.ax{display:inline}}
+.about p{margin:0 0 10px;max-width:70ch;line-height:1.55}
+main{padding:4px 16px 32px;max-width:1040px;margin:0 auto;width:100%;min-width:0;overflow-wrap:break-word}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;background:var(--sf);background:color-mix(in srgb,var(--sf) 90%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(14px);backdrop-filter:saturate(1.6) blur(14px);border-top:1px solid var(--hl);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;min-width:0;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 4px;background:none;border:0;color:var(--mu);font:inherit;font-size:13px;font-weight:500;position:relative;cursor:pointer}
+nav button .lb{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav button[aria-current=page]{color:var(--ac)}
+nav button[aria-current=page] .lb{font-weight:600}
+.nb{position:absolute;top:5px;left:calc(50% + 6px);min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--ac);color:var(--acx);font-size:13px;font-weight:600;line-height:20px;text-align:center;box-shadow:0 0 0 2px var(--sf)}
+@media(min-width:900px){
+ body,body.simon{padding-bottom:40px;display:grid;grid-template-columns:232px minmax(0,1fr);grid-template-rows:auto auto 1fr;grid-template-areas:"h h" "n a" "n m"}
+ body.simon{padding-bottom:280px}
+ .top{grid-area:h;padding:0 20px}
+ .about{grid-area:a;padding:0 32px}
+ main{grid-area:m;padding:4px 32px 40px}
+ nav{grid-area:n;position:sticky;top:60px;align-self:start;height:calc(100vh - 60px);flex-direction:column;gap:2px;padding:16px 12px;background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;border-top:0;border-right:1px solid var(--hl)}
+ nav button{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;min-height:44px;padding:0 12px;border-radius:10px;font-size:16px}
+ nav button:hover{background:var(--sf2);color:var(--tx)}
+ nav button[aria-current=page]{background:var(--acs);color:var(--ac)}
+ nav svg{width:20px;height:20px}
+ .nb{position:static;margin-left:auto;box-shadow:none}
+}
+#simbar{position:fixed;z-index:35;left:50%;transform:translateX(-50%);bottom:calc(70px + env(safe-area-inset-bottom));width:min(600px,calc(100vw - 16px));background:var(--sf);border:1px solid var(--bd);border-radius:14px;box-shadow:var(--sh);padding:12px 14px 8px}
+@media(min-width:900px){#simbar{left:calc(232px + (100vw - 232px)/2);width:min(640px,calc(100vw - 280px));bottom:20px}}
+.sh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:13px;color:var(--mu)}
+.sh b{color:var(--tx)}
+.sh .amo{margin-left:auto}
+.sp{height:3px;border-radius:2px;background:var(--hl);margin:10px 0;overflow:hidden}
+.sp i{display:block;height:100%;background:var(--ac);border-radius:2px;transition:width .25s}
+#simbar p{margin:0 0 6px;max-height:30vh;overflow:auto}
+.sa{display:flex;align-items:center;gap:4px}
+.sa #simNext{margin-left:auto}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--bd);background:var(--sf);color:var(--tx);font:inherit;font-size:16px;font-weight:500;line-height:1.25;text-align:center;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;transition:background-color .15s,border-color .15s}
+.btn:hover{background:var(--sf2)}
+.btn.pri{background:var(--ac);color:var(--acx);border-color:var(--ac)}
+.btn.pri:hover{background:var(--ac);opacity:.9}
+.btn.dan{color:var(--er)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.ghost:hover{background:var(--sf2)}
+.btn.sm{font-size:13px;font-weight:600;padding:6px 12px}
+.btn[disabled],.btn[disabled]:hover{opacity:.45;cursor:not-allowed;background:var(--sf)}
+.btn.pri[disabled]{background:var(--ac)}
+.btn.ghost[disabled]{background:transparent}
+.back{margin:0 0 4px -10px;color:var(--mu);padding-left:6px}
+.back:hover{color:var(--tx)}
+.flex{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.between{justify-content:space-between}
+.nw{flex-wrap:nowrap}
+.acts{margin-top:16px}
+.mt{margin-top:16px}
+.m0{margin:0}
+.pills{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:12px -16px 4px;padding:0 16px}
+.pills::-webkit-scrollbar{display:none}
+.pills.vt{margin:12px 0 4px;padding:0}
+.pill{position:relative;z-index:0;flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;min-width:44px;justify-content:center;padding:0 14px;border:0;background:none;color:var(--mu);font:inherit;font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer}
+.pill::before{content:"";position:absolute;inset:5px 0;z-index:-1;border-radius:999px;background:var(--sf);border:1px solid var(--bd);transition:background-color .15s}
+.pill:hover::before{background:var(--sf2)}
+.pill .n{color:var(--tx);font-weight:600}
+.pill[aria-pressed=true]{color:var(--acx)}
+.pill[aria-pressed=true]::before{background:var(--ac);border-color:var(--ac)}
+.pill[aria-pressed=true] .n{color:inherit}
+.pill:focus-visible{outline:none}
+.pill:focus-visible::before{outline:2px solid var(--fo);outline-offset:2px}
+.hd{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:12px 0 4px}
+.hd h1{margin:0}
+.lead{max-width:64ch}
+.tools{display:flex;gap:8px;align-items:center;margin-top:8px}
+.srch{position:relative;flex:1;min-width:0}
+.srch svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mu);pointer-events:none}
+.srch input{padding-left:38px}
+.tools select{width:auto;max-width:46%;flex:none}
+.hint{margin:10px 0 16px}
+.list{background:var(--sf);border:1px solid var(--hl);border-radius:var(--r);overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:14px 16px;text-align:left;background:none;border:0;border-top:1px solid var(--hl);color:var(--tx);font:inherit;cursor:pointer;transition:background-color .15s}
+.row:first-child{border-top:0}
+.row:hover{background:var(--sf2)}
+.row:focus-visible{outline-offset:-2px}
+.rb{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.row .t{display:flex;align-items:center;gap:8px;font-weight:500;letter-spacing:-.006em}
+.row.unr .t{font-weight:700}
+.row .meta{display:block;margin:0}
+.re{display:flex;align-items:center;gap:8px;flex:none;color:var(--mu)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ac);flex:none;display:inline-block}
+.cnt{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:var(--ac);color:var(--acx);font-size:13px;font-weight:600}
+.empty{padding:32px 16px;text-align:center;color:var(--mu);font-size:13px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.prg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:13px;color:var(--mu)}
+.sg{display:inline-flex;gap:3px}
+.sg i{display:block;width:14px;height:4px;border-radius:2px;background:var(--bd)}
+.sg i.a{background:linear-gradient(90deg,var(--ac) 50%,var(--bd) 50%)}
+.sg i.d{background:var(--ac)}
+.badge{display:inline-flex;align-items:center;font-size:13px;font-weight:500;line-height:1.3;padding:2px 9px;border-radius:999px;background:var(--sf2);color:var(--mu);white-space:nowrap;vertical-align:middle}
+.b-er{background:var(--erb);color:var(--er)}.b-wa{background:var(--wab);color:var(--wa)}.b-ok{background:var(--okb);color:var(--ok)}.b-in{background:var(--acs);color:var(--ac)}
+.amo{display:inline-block;font-size:13px;font-weight:600;line-height:1.4;padding:1px 8px;border-radius:999px;background:var(--wab);color:var(--wa);vertical-align:middle;white-space:nowrap}
+.st{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--mu);margin:0}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ib);flex:none}
+.st.ok::before{background:var(--ok)}.st.on::before{background:var(--ac)}.st.er::before{background:var(--er)}.st.wa::before{background:var(--wa)}
+.st.lg{font-size:16px;color:var(--tx)}
+p.st{display:flex;margin-top:4px}
+.card{background:var(--sf);border:1px solid var(--hl);border-radius:var(--r);padding:20px;margin:0 0 16px;min-width:0}
+@media(max-width:599px){.card{padding:16px}}
+.card>:last-child{margin-bottom:0}
+.th{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.th>div{min-width:0}
+.th h2,.th h3{margin:0}
+.th .tg{margin:-8px -10px 0 0;color:var(--mu);flex:none}
+.meta{color:var(--mu);font-size:13px;line-height:1.5}
+.meta b{color:var(--tx)}
+.late{color:var(--er);font-weight:600}
+.big{font-size:18px;line-height:1.4;margin:0 0 10px;letter-spacing:-.01em}
+.note{background:var(--sf2);border-radius:10px;padding:12px 14px;margin:12px 0;font-size:13px;line-height:1.55}
+.note ul{padding-left:18px;margin:6px 0}.note p{margin:0 0 6px}
+form.note{font-size:16px}
+.lock{font-size:13px;color:var(--wa);background:var(--wab);padding:8px 12px;border-radius:8px;margin:12px 0 0}
+.disc{font-size:13px;font-weight:500;color:var(--wa);background:var(--wab);padding:8px 12px;border-radius:8px;margin:8px 0 12px}
+.fz{border-top:1px solid var(--hl);margin-top:16px;padding-top:16px}
+.fz h3{margin-bottom:12px}
+.fzc{border-color:var(--ac)}
+.dz{margin:32px 0 0;padding-top:12px;border-top:1px solid var(--hl)}
+.dz>.sum{color:var(--er);font-weight:500}
+.fh{display:flex;flex-direction:column;gap:8px;margin:4px 0 16px}
+.fht{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.fht h1{margin:0}
+.fh .meta{margin:0}
+.fst{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.kv{display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr);gap:8px 16px;margin:14px 0 0}
+.kv dt{color:var(--mu);font-size:13px;padding-top:2px}
+.kv dd{margin:0;min-width:0}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--hl);margin:0 -16px 20px;padding:0 16px}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;min-height:44px;padding:0 10px;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;color:var(--mu);font:inherit;font-size:16px;font-weight:500;white-space:nowrap;cursor:pointer}
+.tabs button:hover{color:var(--tx)}
+.tabs button[aria-current=true]{color:var(--ac);border-bottom-color:var(--ac)}
+.tabs button:focus-visible{outline-offset:-2px}
+.tabs .tc{font-size:13px;color:var(--mu);font-weight:400}
+.tabs.sub{border-bottom:0;gap:6px;margin-bottom:16px}
+.tabs.sub button{font-size:13px;border:0;margin:0;border-radius:999px;padding:0 14px;position:relative;z-index:0}
+.tabs.sub button::before{content:"";position:absolute;inset:6px 0;z-index:-1;border-radius:999px}
+.tabs.sub button[aria-current=true]{color:var(--tx)}
+.tabs.sub button[aria-current=true]::before{background:var(--sf);border:1px solid var(--bd);box-shadow:0 1px 2px rgba(16,24,40,.05)}
+@media(min-width:900px){.tabs,.pills{margin-left:0;margin-right:0;padding-left:0;padding-right:0}}
+.trks{display:grid;gap:12px}
+@media(min-width:720px){.trks{grid-template-columns:1fr 1fr}.trk.op{grid-column:1/-1}}
+.trk{margin:0;padding:16px 18px}
+.fld{display:flex;flex-direction:column;gap:6px;margin:0 0 14px;border:0;padding:0;min-width:0}
+label,legend{font-size:13px;font-weight:500;color:var(--mu)}
+legend{padding:0;margin-bottom:6px}
+input,select,textarea{font:inherit;font-size:16px;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid var(--ib);background:var(--sf);color:var(--tx);width:100%;min-width:0;transition:border-color .15s}
+input:hover,select:hover,textarea:hover{border-color:var(--mu)}
+input:focus-visible,select:focus-visible,textarea:focus-visible{border-color:var(--ac)}
+input[readonly]{background:var(--sf2);border-color:var(--hl)}
+input[aria-invalid=true]{border-color:var(--er)}
+textarea{min-height:88px;resize:vertical;line-height:1.5}
+select{-webkit-appearance:none;appearance:none;padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238c949e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:14px}
+input[type=search]{-webkit-appearance:none;appearance:none}
+input[type=checkbox],input[type=radio]{width:20px;height:20px;min-height:0;flex:none;margin:0;padding:0;accent-color:var(--ac)}
+input[type=file]{font-size:13px;padding:8px}
+.evf{max-width:220px}
+.ck{display:flex;align-items:center;gap:12px;min-height:44px;font-size:16px;font-weight:400;color:var(--tx);cursor:pointer}
+.grid2{display:grid;gap:0 16px}.wide{grid-column:1/-1}
+@media(min-width:600px){.grid2{grid-template-columns:1fr 1fr}}
+.fp{max-width:220px}
+.wauto{width:auto}
+.code{font-size:18px;letter-spacing:.3em;font-variant-numeric:tabular-nums}
+.cmf{margin-top:12px}
+fieldset.card{min-width:0}
+fieldset.card>legend{float:left;width:100%;margin:0 0 8px;font-size:16px;color:var(--tx)}
+fieldset.card>legend+*{clear:both}
+.adn{position:relative}
+.ad{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mu);pointer-events:none}
+.ad.r{left:auto;right:12px}
+input.pl{padding-left:42px}input.pr{padding-right:36px}
+.hh{font-size:13px;color:var(--mu);margin:0;line-height:1.45}
+.hh:empty,.err:empty{display:none}
+.fld .err{margin:0}
+.rg{display:flex;flex-wrap:wrap;gap:8px}
+.rg label{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);color:var(--tx);font-size:16px;font-weight:400;cursor:pointer}
+.rg label:has(input:checked){border-color:var(--ac);background:var(--acs)}
+.comp>legend{font-size:16px;color:var(--tx);font-weight:600}
+.ent{border-top:1px dashed var(--bd);padding-top:12px}
+.soma{font-size:13px;font-weight:500;padding:8px 12px;border-radius:8px;background:var(--sf2);margin:0 0 14px}
+.note .soma{background:var(--sf)}
+.soma.ok{background:var(--okb);color:var(--ok)}.soma.wa{background:var(--wab);color:var(--wa)}.soma.er{background:var(--erb);color:var(--er)}
+details.opt{margin:0 0 14px}
+.lh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.lv{font-size:18px;font-weight:600;letter-spacing:-.01em}
+.rvd{border-top:1px solid var(--hl);margin-top:8px;padding-top:12px}
+.rvd .meta{margin:4px 0 0}
+ol.all{list-style:none;padding:0;margin:8px 0 0}
+ol.all li{padding:10px 0;border-top:1px solid var(--hl)}
+ol.all li:first-child{border-top:0}
+ol.all .meta{display:block}
+ul.plain{list-style:none;padding:0;margin:0}
+ul.plain>li{padding:12px 0;border-top:1px solid var(--hl)}
+ul.plain>li:first-child{border-top:0;padding-top:4px}
+ul.plain .meta{margin-bottom:2px}
+.dl{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.dl>form{flex-basis:100%;margin:4px 0 0}
+.dn{flex:1 1 180px;min-width:0}.dn .meta{display:block}
+.lt{font-weight:500;margin-bottom:2px}
+.gh{margin:20px 0 4px;font-size:13px;color:var(--mu);font-weight:500;letter-spacing:0}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:10px 8px 10px 0;border-bottom:1px solid var(--hl);vertical-align:middle}
+th{font-size:13px;font-weight:500;color:var(--mu)}
+tr:last-child td{border-bottom:0}
+.cls{padding-left:20px;margin:12px 0 4px}.cls li{margin-bottom:8px;line-height:1.55}
+.prog{height:4px;background:var(--sf2);border-radius:2px;overflow:hidden;margin-top:12px}.prog i{display:block;height:100%;background:var(--ac);width:0;transition:width .2s}
+.runb{margin:0 0 4px}
+.tl{list-style:none;margin:8px 0 0;padding:0 0 0 20px;position:relative}
+.tl::before{content:"";position:absolute;left:4px;top:8px;bottom:12px;width:1px;background:var(--bd)}
+.tl li{position:relative;padding:0 0 16px}
+.tl li:last-child{padding-bottom:0}
+.tl li::before{content:"";position:absolute;left:-20px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--sf);border:2px solid var(--ac)}
+.stp li .meta{display:block}
+.stp li.d::before{background:var(--ok);border-color:var(--ok)}
+.stp li.c::before{background:var(--ac)}
+.stp li.f::before{border-color:var(--bd)}
+.tri h3{display:flex;align-items:center;gap:8px;font-weight:500}
+.tri.unr h3{font-weight:700}
+.sum{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer;font-weight:600}
+.sum::-webkit-details-marker{display:none}
+.sum::after{content:"";width:7px;height:7px;border-right:1.5px solid var(--mu);border-bottom:1.5px solid var(--mu);transform:rotate(45deg);flex:none;margin:0 4px 4px 0;transition:transform .15s}
+details[open]>.sum::after{transform:rotate(225deg);margin:4px 4px 0 0}
+details.card>.sum{margin:-10px 0}
+details.card[open]>.sum{margin-bottom:4px}
+.err{color:var(--er);font-size:13px;font-weight:500;margin:0 0 8px}
+#toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translate(-50%,8px);z-index:60;width:max-content;max-width:min(420px,calc(100vw - 24px));background:var(--tx);color:var(--bg);padding:10px 14px;border-radius:12px;box-shadow:var(--sh);font-size:13px;font-weight:500;line-height:1.5;white-space:pre-line;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+body.simon #toast{bottom:auto;top:72px}
+@media(min-width:900px){#toast{left:calc(232px + (100vw - 232px)/2);bottom:24px}}
+dialog{border:0;border-radius:16px;background:var(--sf);color:var(--tx);max-width:420px;width:calc(100vw - 32px);padding:24px;box-shadow:var(--sh)}
+dialog::backdrop{background:rgba(10,15,22,.5)}
+dialog h2{margin-bottom:6px}
+.dla{display:flex;gap:8px;margin-top:4px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Pular para o conteúdo</a>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true">ONE</span><span class="bt"><b>Processos de venda</b><small>ONE Consultoria Imobiliária · protótipo</small></span></div>
+  <label class="vas" for="vaSel">Ver como</label><select id="vaSel" data-ch="as"></select>
+  <button class="ib wd" data-a="simgo"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10-6.5z"/></svg><span class="hm">Simular processo</span></button>
+  <button class="ib" id="themeBtn" data-a="theme" aria-pressed="false" aria-label="Tema escuro"><svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+</header>
+<details class="about"><summary><span class="amo">AMOSTRA</span><span class="ax">Dados fictícios, nada é salvo ·</span><u>Sobre este protótipo</u></summary>
+<p>Protótipo para o Gilson clicar e comentar. <b>Todos os dados são fictícios</b>. <b>Nada é salvo</b>: ao recarregar, tudo volta ao início. Nenhum WhatsApp ou e-mail é enviado de verdade; os avisos aparecem como mensagens na tela. Nenhum arquivo sai do seu aparelho.</p>
+<p>Valores: digite só os números (780000 vira 780.000,00). Datas: sempre pelo calendário. Use <b>Ver como</b> para enxergar o que cada pessoa vê e <b>Simular processo</b> para acompanhar uma venda inteira, passo a passo.</p></details>
+<div id="simbar" role="region" aria-label="Simulação guiada" hidden></div>
+<nav id="nav" aria-label="Navegação principal"></nav>
+<main id="main" tabindex="-1"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="dlg" aria-labelledby="dlgT"><form method="dialog" id="dlgF">
+<h2 id="dlgT">Confirmar com código</h2><p id="dlgD" class="meta"></p>
+<div class="fld" id="dlgMW"><label for="dlgMo">Motivo</label><input id="dlgMo" autocomplete="off"></div>
+<div class="fld"><label for="dlgC">Código de 6 dígitos do app autenticador (MFA)</label><input id="dlgC" class="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div>
+<p class="meta"><span class="amo">AMOSTRA</span> qualquer código de 6 dígitos funciona, por exemplo 123456.</p>
+<p id="dlgE" class="err" role="alert"></p><p id="dlgN" class="note" hidden></p>
+<div class="dla"><button class="btn pri" value="ok">Confirmar</button><button class="btn ghost" value="cancel" formnovalidate>Cancelar</button></div>
+</form></dialog>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const HOJE='2026-12-05';
+let TRN=0,APN=100,ENI=10;
+const pad=n=>String(n).padStart(2,'0');
+const isoL=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+let CLK=new Date(2026,11,5,8,40);
+const clk=()=>{CLK=new Date(CLK.getTime()+4*60000);return isoL(CLK)};
+const addD=(iso,n)=>{const d=new Date(iso.slice(0,10)+'T12:00');d.setDate(d.getDate()+n);return isoL(d).slice(0,10)};
+const dd=(a,b)=>Math.round((new Date(b.slice(0,10)+'T12:00')-new Date(a.slice(0,10)+'T12:00'))/864e5);
+const rAt=a=>{const d=new Date(a);d.setHours(d.getHours()+3);return isoL(d)};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const vn=n=>'v'+n;
+
+/* ---------- formatação única (D24): dinheiro em centavos inteiros, datas ISO exibidas dd/mm/aaaa ---------- */
+const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const fD=s=>s?`${s.slice(8,10)}/${s.slice(5,7)}/${s.slice(0,4)}`:'não informado';
+const fDT=s=>s?fD(s)+(s.length>10?' às '+s.slice(11,16):''):'não informado';
+const fSem=s=>new Date(s.slice(0,10)+'T12:00').toLocaleDateString('pt-BR',{weekday:'long'});
+const fMes=s=>`${MES[+s.slice(5,7)-1]} de ${s.slice(0,4)}`;
+const r_=n=>n==null?null:Math.round(n*100);
+const nfmt=c=>{c=Math.abs(Math.round(c));return String(Math.floor(c/100)).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+','+pad(c%100)};
+const brl=c=>c==null?'não informado':(c<0?'− ':'')+'R$ '+nfmt(c);
+const sgn=d=>d===0?'mesmo valor':(d>0?'+ ':'− ')+brl(Math.abs(d));
+const pctV=b=>(b/100).toFixed(2).replace('.',',');
+const fPct=b=>b==null?'não informado':pctV(b)+'%';
+const pctOf=(d,t)=>!t?'':d===0?'igual à tabela':(Math.abs(d)/t*100).toFixed(1).replace('.',',')+'% '+(d<0?'abaixo':'acima')+' da tabela';
+const fSize=b=>b>=1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(b/1024))+' KB';
+function mag(c){const r=c/100,f=(x,m)=>x.toLocaleString('pt-BR',{maximumFractionDigits:m});return r>=1e6?f(r/1e6,3)+(r>=2e6?' milhões':' milhão')+' de reais':r>=1e3?f(r/1e3,2)+' mil reais':f(r,2)+' reais'}
+function p100(s){s=String(s??'').replace(/[^\d,]/g,'');if(!/\d/.test(s))return null;const k=s.indexOf(','),i=k<0?s:s.slice(0,k),d=k<0?'':s.slice(k+1).replace(/,/g,'');return (+i||0)*100+ +(d+'00').slice(0,2)}
+/* máscaras ao digitar: um helper para todos os campos (data-m) */
+const pat=(d,p)=>{let o='',i=0;for(const ch of p){if(i>=d.length)break;o+=ch==='#'?d[i++]:ch}return o};
+function decT(v,max,g){v=v.replace(/[^\d,]/g,'');const k=v.indexOf(','),i=(k<0?v:v.slice(0,k)).replace(/^0+(?=\d)/,'').slice(0,max),s=g?i.replace(/\B(?=(\d{3})+(?!\d))/g,'.'):i;return k<0?s:(s||'0')+','+v.slice(k+1).replace(/,/g,'').slice(0,2)}
+const telF=v=>{let d=v.replace(/\D/g,'');if(v.trim().startsWith('+'))d=d.replace(/^55/,'');d=d.slice(0,11);return d?'+55 '+pat(d,d.length>10?'(##) #####-####':'(##) ####-####'):''};
+const MK={money:v=>decT(v,11,1),pct:v=>decT(v,3,0),tel:telF,doc:v=>{const d=v.replace(/\D/g,'').slice(0,14);return pat(d,d.length>11?'##.###.###/####-##':'###.###.###-##')},cep:v=>pat(v.replace(/\D/g,'').slice(0,8),'#####-###')};
+function mask(el){const f=MK[el.dataset.m];if(!f)return;const v=el.value,p=el.selectionStart??v.length,o=f(v);if(o===v)return;el.value=o;if(p>=v.length){el.setSelectionRange(o.length,o.length);return}const sg=/[\d,]/,n=[...v.slice(0,p)].filter(x=>sg.test(x)).length;let i=0,k=0;while(i<o.length&&k<n){if(sg.test(o[i]))k++;i++}el.setSelectionRange(i,i)}
+const dvk=(d,w)=>{let s=0;w.forEach((x,i)=>s+=+d[i]*x);const r=s%11;return r<2?0:11-r};
+const cpfOk=d=>!/^(\d)\1+$/.test(d)&&dvk(d,[10,9,8,7,6,5,4,3,2])===+d[9]&&dvk(d,[11,10,9,8,7,6,5,4,3,2])===+d[10];
+const cnpjOk=d=>!/^(\d)\1+$/.test(d)&&dvk(d,[5,4,3,2,9,8,7,6,5,4,3,2])===+d[12]&&dvk(d,[6,5,4,3,2,9,8,7,6,5,4,3,2])===+d[13];
+const telD=v=>{const s=String(v||'').trim(),d=s.replace(/\D/g,'');return (s.startsWith('+')?d.replace(/^55/,''):d)||null};
+const fTel=d=>d?telF('+55'+d):'não informado';
+function vField(el){const m=el.dataset.m,d=el.value.replace(/\D/g,''),e=$('#'+el.id+'_e');let msg='';
+ if(d){if(m==='tel'){if((telD(el.value)||'').length<10)msg='Telefone incompleto: DDD e número (10 ou 11 números).'}else if(m==='doc'){if(!(d.length===11?cpfOk(d):d.length===14?cnpjOk(d):false))msg=d.length===11?'CPF inválido: confira os números.':d.length===14?'CNPJ inválido: confira os números.':'Digite 11 números (CPF) ou 14 (CNPJ).'}else if(m==='cep'&&d.length!==8)msg='O CEP tem 8 números.'}
+ if(e)e.textContent=msg;el.setAttribute('aria-invalid',msg?'true':'false');return !msg}
+const HM='Digite só os números; os pontos aparecem sozinhos.';
+function xIn(id,n,l,v,m,o={}){return `<div class="fld"><label for="${id}">${l}</label><div class="adn">${o.pre?`<span class="ad" aria-hidden="true">${o.pre}</span>`:''}<input id="${id}" ${n?`name="${n}"`:''} class="${o.pre?'pl':''}${o.suf?' pr':''}" data-m="${m}" inputmode="${o.im||'numeric'}" autocomplete="off" value="${esc(v??'')}"${o.ph?` placeholder="${o.ph}"`:''} aria-describedby="${id}_h ${id}_e"${o.ro?' readonly':''}>${o.suf?`<span class="ad r" aria-hidden="true">${o.suf}</span>`:''}</div><p class="hh" id="${id}_h">${o.h||''}</p><p class="err" id="${id}_e"></p>${o.rm?'<button type="button" class="btn ghost sm" data-a="rmparc">Remover esta entrada</button>':''}</div>`}
+const mIn=(id,n,l,v,o={})=>xIn(id,n,l+'<span class="sr"> em reais</span>',v==null?'':nfmt(v),'money',Object.assign({pre:'R$',im:'decimal',h:v==null?HM:'Você digitou: '+mag(v)},o));
+const pIn=(id,n,l,v)=>xIn(id,n,l,v==null?'':pctV(v),'pct',{suf:'%',im:'decimal'});
+const dHint=v=>v?`${fD(v)}, ${fSem(v)}${v===HOJE?' (hoje)':''}`:'Toque para escolher no calendário.';
+const dIn=(id,n,l,v,o={})=>`<div class="fld"${o.w?' data-qd'+(o.hid?' hidden':''):''}><label for="${id}">${l}</label><input type="date" id="${id}" name="${n}" value="${v||''}"${o.min?` min="${o.min}"`:''} data-dh="d" aria-describedby="${id}_h"><p class="hh" id="${id}_h">${o.h?o.h+' ':''}${dHint(v)}</p></div>`;
+
+/* ---------- pessoas e papéis (§3) ---------- */
+const USERS={gilson:{n:'Gilson',r:'dono'},josi:{n:'Josi',r:'admin'},tami:{n:'Tami',r:'admin'},marina:{n:'Marina',r:'admin',x:'jurídico'},cindy:{n:'Cindy',r:'admin',x:'corretora com papel de admin'},corA:{n:'Corretor A',r:'corretor'},corB:{n:'Corretor B',r:'corretor'},corC:{n:'Corretor C',r:'corretor'}};
+const VIEW=[['gilson','Gilson (dono)'],['tami','Tami (admin)'],['marina','Marina (jurídico)'],['corA','Corretor A'],['corB','Corretor B'],['corC','Corretor C']];
+const ROLE={dono:'Dono',admin:'Admin',corretor:'Corretor'};
+const INT=['gilson','josi','tami','marina','cindy'];
+const un=u=>u==='sis'?'Sistema':USERS[u]?USERS[u].n:'não informado';
+const isB=(u=S.me)=>USERS[u].r==='corretor';
+const isDono=()=>S.me==='gilson';const isAprov=()=>S.me==='gilson'||S.me==='marina';
+
+/* ---------- trilhas na ordem D31: Proposta → Sinal → Documentos → Contrato → Financiamento/Escritura → Registro → Encerramento ---------- */
+const CHK=['Comprador: RG/CNH','Comprador: estado civil','Comprador: comprovante de residência','Comprador: FGTS (se houver)','Vendedor: RG/CNH','Vendedor: estado civil','Vendedor: comprovante de residência','Matrícula atualizada','IPTU','Certidões do vendedor','Certidões do cônjuge','Certidões de empresas','Certidões de antigos proprietários (< 5 anos)'];
+const BANCOS=['Itaú','Bradesco','Santander','Caixa','Banco do Brasil','C6','Inter','Outro'];
+const ORIG=['já aprovado em outro lugar','vai fazer com a ONE'];
+const ITF=[['hd','ITBI (imposto de transmissão)','hd'],['itm','ITBI: município','text'],['itv','ITBI: valor','money'],['ite','ITBI: data de emissão da guia','date'],['itp','ITBI: prazo legal para pagar','date'],['itd','ITBI: data paga','date']];
+const PROP={n:'Proposta',sh:'Proposta',lay:'Proposta',exp:'',subs:['recebida','em avaliação (Gilson)','em negociação com o vendedor','contraproposta','aceita','recusada','desistência'],done:'aceita',f:[]};
+const TR={
+sinal:{n:'Sinal',sh:'Sinal',lay:'Pagamento do sinal',exp:'O comprador paga o sinal combinado na proposta aceita (a data prevista vem da proposta). Anexe o comprovante aqui: ele também aparece em Documentos.',subs:['aguardando pagamento','pago'],done:'pago',f:[['valor','Valor do sinal','money'],['prev','Data prevista','date'],['pago','Data do pagamento','date']]},
+docs:{n:'Documentos e certidões',sh:'Docs',lay:'Documentos e certidões',exp:'Juntamos os documentos de quem compra e de quem vende e as certidões que mostram que o imóvel pode ser vendido com segurança.',subs:['solicitados','recebidos parcialmente','completos','certidões emitidas','certidão positiva em análise','aprovado pelo jurídico'],done:'aprovado pelo jurídico',f:[['chk','Checklist por parte','chk',CHK],['pend','Pendências','text']]},
+ccv:{n:'Contrato',sh:'Contrato',lay:'Contrato de compra e venda',exp:'O jurídico escreve o contrato, o Gilson ou a Marina aprovam e as partes revisam até todos assinarem.',subs:['em redação','aguardando aprovação','devolvido para ajuste','aprovado (versão vigente)','enviado às partes','em revisão pelas partes','aguardando assinatura (D4Sign)','assinado'],done:'assinado',f:[['assin','Modalidade de assinatura','sel',['D4Sign (digital)','presencial']],['d4','Situação na D4Sign','sel',['não enviado','aguardando assinaturas','assinado por uma parte','concluído']]]},
+fin:{n:'Financiamento',sh:'Financ.',lay:'Financiamento no banco',exp:'O banco analisa o crédito, avalia o imóvel e prepara o contrato do banco (que tem força de escritura). Junto com ele sai a guia do ITBI, com prazo legal. A frente termina com o contrato assinado e o ITBI pago.',subs:['documentação do comprador','simulação','análise de crédito: em análise','análise de crédito: aprovado','análise de crédito: reprovado','avaliação do imóvel: vistoria agendada','avaliação do imóvel: laudo emitido','análise jurídica / conformidade','contrato do banco: em confecção','contrato do banco: enviado ao banco','contrato do banco: em análise','contrato do banco: aprovado','contrato do banco: reprovado','assinatura do contrato do banco agendada','assinado'],done:'assinado',f:[['banco','Banco','sel',BANCOS],['orig','Financiamento','sel',ORIG],['contato','Contato no banco','text'],['ctel','Telefone do contato','tel'],['vfin','Valor financiado','money'],['fgtsv','FGTS usado','money'],['prev','Previsão de assinatura do contrato do banco','date'],['pend','Pendências / exigências do banco','text'],...ITF]},
+esc:{n:'Escritura',sh:'Escrit.',lay:'Escritura no cartório',exp:'Na compra à vista, a venda é formalizada por escritura no cartório de notas. O ITBI é emitido e pago antes de assinar a escritura.',subs:['documentos da escritura','minuta com o escrevente','data agendada','escritura assinada'],done:'escritura assinada',f:[['cart','Cartório','text'],['escr','Escrevente','text'],['dh','Data e hora','dt'],['partes','Partes confirmadas?','sel',['sim','parcial','não']],['pend','Pendências','text'],...ITF]},
+reg:{n:'Registro',sh:'Registro',lay:'Registro no cartório',exp:'Com o contrato do banco ou a escritura assinados e o ITBI pago, o título entra no cartório de registro de imóveis. Leva de 10 a 30 dias a partir da entrada.',subs:['entrada no cartório','em exigência','registrado'],done:'registrado',f:[['rcart','Cartório de registro','text'],['rent','Data de entrada no cartório','date'],['rprot','Nº do protocolo','text'],['rexig','Exigência do cartório','text'],['rdat','Data do registro','date']]},
+fim:{n:'Encerramento',sh:'Encerr.',lay:'Encerramento (pagamento, chaves e nota)',exp:'Pagamento ao vendedor, entrega das chaves e nota fiscal da comissão. Para encerrar o processo, a nota fiscal precisa estar emitida.',subs:['Pagamento ao vendedor: aguardando liberação do banco','Pagamento ao vendedor: pago','Chaves: agendada','Chaves: entregue','Nota fiscal: a emitir','Nota fiscal: emitida'],done:'Nota fiscal: emitida',f:[['pgp','Pagamento ao vendedor: data prevista','date'],['pgd','Pagamento ao vendedor: data paga','date'],['chd','Chaves: data','date'],['chq','Chaves: quem entregou','text'],['nfn','Nota fiscal: número','text'],['nfv','Nota fiscal: valor','money']]}};
+const TD=k=>k==='p'?PROP:TR[k];
+const modOf=c=>c.mod||((lastR(c)||{}).forma==='à vista'?'à vista':'financiado');
+const bankK=c=>modOf(c)==='à vista'?'esc':'fin';
+const tks=c=>['sinal','docs','ccv',bankK(c),'reg','fim'];
+const getT=(c,k)=>k==='p'?c.p:c.t[k];
+const isDone=(c,k)=>k==='p'?c.acc:!!(c.t[k]&&c.t[k].sub===TR[k].done&&(!['fin','esc'].includes(k)||c.t[k].f.itd));
+const regOk=c=>isDone(c,'ccv')&&isDone(c,bankK(c));
+const allDone=c=>c.acc&&tks(c).every(k=>isDone(c,k));
+function subTxt(c,k){const T=getT(c,k);if(!T||!T.sub)return 'não iniciada';if(k==='ccv'&&T.sub==='em revisão pelas partes'&&c.mn)return `${T.sub} (rodada ${c.mn.rod})`;if(['fin','esc'].includes(k)&&T.sub===TR[k].done&&!T.f.itd)return T.sub+' · falta pagar o ITBI';return T.sub}
+function epKey(c){if(c.enc||c.canc)return 'enc';if(!c.acc)return 'p';return tks(c).find(k=>!isDone(c,k))||'enc'}
+const CT={recusada:'Proposta recusada',desistencia:'Desistência',cancelado:'Cancelado'};
+function ep(c){if(c.enc)return 'Encerrado'+(c.semNF?' (sem nota fiscal)':'');if(c.canc)return CT[c.canc.tipo]||'Cancelado';const k=epKey(c);if(k==='enc')return 'Tudo concluído, falta encerrar';if(k==='p'){const L=lastR(c);return L?`Proposta · ${vn(L.n)} ${rResp(c,L)||'aguardando resposta'}`:'Proposta'}return `${TD(k).n} · ${subTxt(c,k)}`}
+function chips(c){if(!c.acc)return '';const ks=tks(c),st=k=>isDone(c,k)?'d':c.t[k].sub?'a':'',nd=ks.filter(k=>st(k)==='d').length,na=ks.filter(k=>st(k)==='a').length;
+ return `<span class="prg"><span class="sg" aria-hidden="true">${ks.map(k=>`<i class="${st(k)}" title="${TR[k].n}"></i>`).join('')}</span><span aria-hidden="true">${nd} de ${ks.length} frentes${na?` · ${na} em andamento`:''}</span><span class="sr">Frentes: ${ks.map(k=>`${TR[k].n} ${st(k)==='d'?'concluída':st(k)==='a'?'em andamento':'não iniciada'}`).join('; ')}.</span></span>`}
+function allNx(c){if(c.enc||c.canc)return [];const ks=c.acc?tks(c):['p'];return ks.map(k=>{const T=getT(c,k);return T.nx&&!(k!=='p'&&isDone(c,k))?Object.assign({k},T.nx):null}).filter(Boolean).sort((a,b)=>(a.p||'9')<(b.p||'9')?-1:1)}
+const late=c=>allNx(c).some(n=>n.p&&n.p<HOJE);
+const mine=(c,u)=>allNx(c).some(n=>n.r===u);
+function isDec(c,u){if(!['gilson','marina'].includes(u)||c.enc||c.canc)return false;if(!c.acc)return u==='gilson'&&!!(c.p.nx&&c.p.nx.r==='gilson');return c.t.ccv.sub==='aguardando aprovação'}
+function prz(p){if(!p)return 'sem prazo';if(p<HOJE)return `<span class="late">atrasado desde ${fD(p)}</span>`;if(p===HOJE)return '<b>vence hoje</b>';return 'até '+fD(p)}
+function itbiB(p){const n=dd(HOJE,p);return n<0?`<span class="badge b-er">vencido há ${-n} dia${n<-1?'s':''}</span>`:n===0?'<span class="badge b-er">vence hoje</span>':`<span class="badge b-wa">vence em ${n} dia${n>1?'s':''}</span>`}
+const itbiTxt=f=>f.itd?`<span class="badge b-ok">pago em ${fD(f.itd)}</span> ${brl(f.itv)}`:f.itp?`${brl(f.itv)} · prazo ${fD(f.itp)} ${itbiB(f.itp)}`:'guia ainda não emitida';
+const vis=(c,u)=>!isB(u)||c.part.includes(u);
+const visCases=()=>CS.filter(c=>vis(c,S.me));
+function unr(c,u=S.me){if(!vis(c,u))return 0;const s=c.seen[u]||0,b=isB(u);return c.ev.filter(e=>e.s>s&&e.by!==u&&(!b||e.pub)).length}
+const evSorted=c=>c.ev.slice().sort((a,b)=>b.at.localeCompare(a.at)||b.s-a.s);
+
+/* ---------- eventos (EOA: Histórico, Status e não vistos são projeções) ---------- */
+function addEv(c,o){const e={s:c.ev.length+1,at:o.at||clk(),by:o.by||S.me,k:o.k,trk:o.trk||null,t:o.t||'',b:o.b,a:o.a,pub:o.pub||null};c.ev.push(e);return e}
+function fmtV(t,v){if(v==null||v===''||(Array.isArray(v)&&!v.length))return 'não informado';if(t==='money')return brl(v);if(t==='pct')return fPct(v);if(t==='tel')return fTel(v);if(t==='date')return fD(v);if(t==='dt')return fDT(v);if(t==='chk')return v.length+' de '+CHK.length+' itens';return String(v)}
+function mv(c,k,sub,by,pub){const T=getT(c,k),D=TD(k),o=T.sub;if(o===sub)return;T.sub=sub;addEv(c,{by,k:'Subetapa alterada',trk:k,t:D.n,b:o||'não iniciada',a:sub||'não iniciada',pub:pub===false?null:pub||`${D.lay}: ${!sub?'ainda não começou':sub===D.done&&k!=='p'?'concluído':sub}.`})}
+function setF(c,k,obj,by,pub){const T=getT(c,k),D=TD(k);let first=null;for(const key in obj){const fd=D.f.find(x=>x[0]===key),ty=fd?fd[2]:'text';let ov=T.f[key]??null,nv=obj[key]??null;if(Array.isArray(ov)&&!ov.length)ov=null;if(Array.isArray(nv)&&!nv.length)nv=null;if(JSON.stringify(ov)===JSON.stringify(nv))continue;let t=`${D.n} · ${fd?fd[1]:key}`;if(ty==='chk'){const ad=(nv||[]).filter(x=>!(ov||[]).includes(x)),rm=(ov||[]).filter(x=>!(nv||[]).includes(x));if(ad.length)t+=' · marcado: '+ad.join(', ');if(rm.length)t+=' · desmarcado: '+rm.join(', ')}const e=addEv(c,{by,k:'Campo atualizado',trk:k,t,b:fmtV(ty,ov),a:fmtV(ty,nv)});if(!first)first=e;T.f[key]=nv}if(first)first.pub=pub||`${D.lay}: informações atualizadas.`;return !!first}
+function setNx(c,k,r,t,p,by,pb){const T=getT(c,k),D=TD(k),o=T.nx;if(!r){T.nx=null;return}const b=o?`${un(o.r)}: ${o.t} (até ${fD(o.p)})`:'nenhuma';T.nx={r,t,p};addEv(c,{by,k:'Próxima ação definida',trk:k,t:D.n,b,a:`${un(r)}: ${t} (até ${fD(p)})`,pub:pb===false?null:`Próximo passo (${D.n}): ${t}, com ${un(r)}${p?', até '+fD(p):''}.`})}
+function newMn(){return {vig:null,rod:0,ver:[],w:{n:1,est:'em_redacao',txt:{},by:null,at:null},txt:{},ap:[],log:[],signed:false}}
+function prefill(c){const L=rAcc(c);if(!L)return;const b=(L.rAt||L.at||HOJE).slice(0,10);c.t.sinal.f.valor=L.sinal;c.t.sinal.f.prev=L.sq==='d'?L.sd:addD(b,L.sq==='h24'?1:L.sq==='h48'?2:0);if(c.t.fin)Object.assign(c.t.fin.f,{banco:L.banco,orig:L.orig,vfin:L.saldo,fgtsv:L.fgts,prev:L.pfin||null})}
+function accept(c,mod,by){c.mod=mod;c.acc=true;c.p.nx=null;c.t={};tks(c).forEach(k=>c.t[k]={sub:null,f:{},nx:null});c.mn=c.mn||newMn();prefill(c);
+ addEv(c,{by,k:'Proposta aceita',trk:'p',a:mod,pub:`Proposta aceita por ${brl(c.valor)} (${mod}). Agora as frentes andam: sinal, documentos, contrato, ${mod==='à vista'?'escritura':'financiamento'}, registro e encerramento.`})}
+
+/* ---------- proposta em versões v1, v2… (D22, D28) + condições de pagamento (D23, D29) ---------- */
+const QL={comprador:'Comprador',vendedor:'Vendedor',gilson:'Gilson, pelo vendedor'};
+const RLB={aceita:'b-ok',recusada:'b-er',contraproposta:'b-in',expirada:'b-wa',desistiu:'b-er'};
+const SQ=[['a','na assinatura'],['h24','em até 24 h'],['h48','em até 48 h'],['d','data específica']];
+const EQ=[['a','na assinatura'],['c','na entrega das certidões dos vendedores'],['f','na assinatura do contrato de financiamento'],['d','data específica']];
+const QF=Object.fromEntries([...SQ,...EQ]),QS={a:'na assinatura',h24:'em 24 h',h48:'em 48 h',c:'nas certidões',f:'no contrato do banco'};
+const qTx=(q,d,s)=>q==='d'?(d?(s?'':'em ')+fD(d):'data a definir'):(s?QS[q]:QF[q])||'';
+const lastR=c=>c.neg[c.neg.length-1]||null;
+const rAcc=c=>c.neg.find(r=>r.resp==='aceita')||lastR(c);
+function rResp(c,r){if(r.resp)return r.resp;if(r===lastR(c)&&!c.acc&&!c.canc&&r.valid&&r.valid<HOJE)return 'expirada';return null}
+const somaC=r=>[r.sinal,...(r.ent||[]).map(e=>e.v),r.fgts,r.saldo].reduce((a,x)=>a+(x||0),0);
+function somaM(r){if(r.valor==null)return ['','A soma aparece aqui quando você digitar o valor proposto.'];const s=somaC(r),d=r.valor-s;return d===0?['ok',`Soma confere: ${brl(s)}.`]:d>0?['wa',`Faltam ${brl(d)}: as parcelas somam ${brl(s)}.`]:['er',`Passou ${brl(-d)} do valor proposto: as parcelas somam ${brl(s)}.`]}
+const bankN=r=>r.banco==='Outro'?r.bancoO||'outro banco':r.banco||'banco não informado';
+function compTxt(r){const fin=r.forma==='financiado',p=[];if(r.sinal)p.push(`sinal ${brl(r.sinal)} (${qTx(r.sq,r.sd,1)})`);(r.ent||[]).forEach((e,i)=>p.push(`entrada ${i+1} ${brl(e.v)} (${qTx(e.q,e.d,1)})`));if(r.fgts)p.push('FGTS '+brl(r.fgts));if(r.saldo)p.push((fin?'financiado ':'na escritura ')+brl(r.saldo)+(fin?` (${bankN(r)}${r.orig===ORIG[1]?', com a ONE':''})`:''));return (fin?'Financiado':'À vista')+': '+(p.join(' · ')||'composição não informada')}
+function payList(r){const fin=r.forma==='financiado';return `<dl class="kv">${r.sinal?`<dt>Sinal</dt><dd>${brl(r.sinal)} <span class="meta">${qTx(r.sq,r.sd)}</span></dd>`:''}${(r.ent||[]).map((e,i)=>`<dt>Entrada ${i+1}</dt><dd>${brl(e.v)} <span class="meta">${qTx(e.q,e.d)}</span></dd>`).join('')}${r.fgts?`<dt>FGTS</dt><dd>${brl(r.fgts)}</dd>`:''}${r.saldo?`<dt>${fin?'Saldo financiado':'Saldo na escritura'}</dt><dd>${brl(r.saldo)}${fin?`<span class="meta"> ${esc(bankN(r))}${r.orig?' · '+r.orig:''}${r.pfin?' · contrato do banco previsto '+fD(r.pfin):''}</span>`:''}</dd>`:''}</dl>`}
+function rPub(r){const v=brl(r.valor);return r.n===1?`Proposta ${vn(1)} do comprador registrada: ${v}.`:r.renov?`Proposta renovada (${vn(r.n)}) com os mesmos valores (${v}), válida até ${fD(r.valid)}.`:r.quem==='comprador'?`${vn(r.n)}: o comprador ofereceu ${v}.`:r.quem==='vendedor'?`${vn(r.n)}: o vendedor pediu ${v}.`:`${vn(r.n)}: o Gilson respondeu pelo vendedor com ${v}.`}
+const Qm={c:'comprador',v:'vendedor',g:'gilson'},Rm={cp:'contraproposta',ac:'aceita',re:'recusada',ex:'expirada',de:'desistiu'},Om={fora:ORIG[0],one:ORIG[1]};
+function RD(x,cor){const fin=x.fo!=='av';return {quem:Qm[x.q],por:x.p||(x.q==='c'?cor:'gilson'),at:x.at||null,valor:r_(x.v),forma:fin?'financiado':'à vista',sinal:r_(x.s),sq:x.sq||'a',sd:x.sd||null,ent:(x.e||[]).map(e=>Array.isArray(e)?{v:r_(e[0]),q:e[1],d:e[2]||null}:{v:r_(e),q:'c',d:null}),fgts:x.f?r_(x.f):null,saldo:r_(x.sf),banco:fin?x.b||null:null,bancoO:null,orig:fin&&x.o?Om[x.o]:null,pfin:x.pf||null,valid:x.val||null,resp:x.r?Rm[x.r]:null,motivo:x.m||'',rAt:x.ra||null,renov:!!x.ren,obs:x.ob||''}}
+const RK={recusada:'Proposta recusada',expirada:'Proposta expirada',desistiu:'Desistência registrada'};
+function seedRd(c,r){const P=lastR(c);if(P&&!P.resp)P.resp='contraproposta';r.n=c.neg.length+1;c.neg.push(r);addEv(c,{at:r.at,by:r.por,k:r.n===1?'Proposta registrada':r.renov?'Proposta renovada':'Contraproposta registrada',trk:'p',t:`${vn(r.n)} · ${QL[r.quem]}`,a:brl(r.valor),pub:rPub(r)});
+ if(RK[r.resp])addEv(c,{at:r.resp==='expirada'?r.valid+'T18:00':r.rAt||rAt(r.at),by:r.resp==='expirada'?'sis':'gilson',k:RK[r.resp],trk:'p',t:vn(r.n),pub:r.resp==='expirada'?`A proposta ${vn(r.n)} venceu em ${fD(r.valid)} sem resposta.`:`A proposta ${vn(r.n)} (${brl(r.valor)}) foi recusada.`})}
+function addRound(c,r,by){const L=lastR(c);if(L&&!L.resp)L.resp='contraproposta';r.n=c.neg.length+1;r.por=by;r.at=clk();c.neg.push(r);S.rv=null;
+ addEv(c,{by,k:r.n===1?'Proposta registrada':r.renov?'Proposta renovada':'Contraproposta registrada',trk:'p',t:`${vn(r.n)} · ${QL[r.quem]}`,a:brl(r.valor),pub:rPub(r)});
+ mv(c,'p',r.n===1?'recebida':r.quem==='comprador'?'em avaliação (Gilson)':'contraproposta',by,false);
+ if(r.quem==='comprador')setNx(c,'p','gilson',r.n===1?'Avaliar a proposta e levar ao vendedor':r.renov?'Levar a proposta renovada ao vendedor':'Levar a nova oferta do comprador ao vendedor',addD(HOJE,1),by,false);
+ else setNx(c,'p',c.cor,'Levar a resposta do vendedor ao comprador',addD(HOJE,1),by,false)}
+function expire(c){const L=lastR(c);if(L.resp)return;L.resp='expirada';addEv(c,{by:'sis',k:'Proposta expirada',trk:'p',t:vn(L.n),pub:`A proposta ${vn(L.n)} venceu em ${fD(L.valid)} sem resposta.`})}
+function renew(c,v,by){const L=lastR(c);expire(c);const r=JSON.parse(JSON.stringify(L));Object.assign(r,{resp:null,motivo:'',rAt:null,valid:v,renov:true,obs:''});addRound(c,r,by)}
+function refuse(c,mot,by){const L=lastR(c);L.resp='recusada';L.motivo=mot;L.rAt=clk();mv(c,'p','recusada',by,false);addEv(c,{by,k:'Proposta recusada',trk:'p',t:vn(L.n),pub:`A proposta ${vn(L.n)} (${brl(L.valor)}) foi recusada.`});setNx(c,'p',c.cor,'Ver com o comprador se ele faz uma nova proposta',addD(HOJE,2),by,false)}
+function endNeg(c,tp,m,by){const L=lastR(c),sa=tp==='Sem acordo';if(L&&!L.resp)L.resp=sa?'recusada':'desistiu';c.p.sub=sa?'recusada':'desistência';c.p.nx=null;c.canc={tipo:sa?'recusada':'desistencia',m:tp+': '+m,at:clk()};addEv(c,{by,k:'Negociação encerrada',trk:'p',t:tp,pub:sa?'Negociação encerrada sem acordo.':'Negociação encerrada: houve desistência.'})}
+function acceptRound(c,by){const ok=CS.find(x=>x!==c&&x.cod===c.cod&&x.acc&&!x.canc);if(ok)return {err:`Já há uma proposta aceita para este imóvel (${un(ok.cor)}). Cancele aquela antes de aceitar esta.`};
+ const L=lastR(c);L.resp='aceita';L.rAt=clk();c.valor=L.valor;mv(c,'p','aceita',by,false);accept(c,L.forma,by);
+ const riv=CS.filter(x=>x!==c&&x.cod===c.cod&&!x.acc&&!x.canc);riv.forEach(x=>{const R=lastR(x);if(R&&!R.resp){R.resp='recusada';R.motivo='Recusada automaticamente: o vendedor aceitou outra proposta para este imóvel.';R.rAt=clk()}x.p.sub='recusada';x.p.nx=null;x.canc={tipo:'recusada',m:`Outra proposta foi aceita para este imóvel (${c.cod}).`,at:clk()};addEv(x,{by,k:'Proposta recusada',trk:'p',t:'automática: outra proposta aceita',pub:'Proposta recusada: o vendedor aceitou outra proposta para este imóvel.'})});return {riv}}
+function cancelC(c,o,by){c.canc={tipo:o.tipo,m:o.m,at:clk(),sinal:o.sinal||null,sv:o.sv??null};addEv(c,{by,k:'Processo cancelado',t:CT[o.tipo],pub:o.tipo==='desistencia'?'Negócio desfeito: houve desistência.':'Processo cancelado.'})}
+
+/* ---------- financeiro só do dono (D30) ---------- */
+function fzv(c){const L=rAcc(c),z=c.fz||(c.fz={cp:600,ip:1133,cf:L&&L.orig===ORIG[1]?Math.round(L.saldo/100):0}),cv=Math.round(c.valor*z.cp/1e4),im=Math.round(cv*z.ip/1e4);return {z,cv,im,liq:cv-im+z.cf}}
+function fzCard(c){if(!isDono()||!c.acc||c.canc||!c.valor)return '';const {z,cv,im,liq}=fzv(c);
+ return `<details class="card fzc" id="fzc"><summary class="sum">Financeiro — só você vê · líquido ${brl(liq)}</summary><p class="meta">Só o dono vê este painel: nenhum admin, nem a Marina, nem corretores. <span class="amo">AMOSTRA</span> percentuais de exemplo.</p>
+ <dl class="kv"><dt>Comissão de compra e venda</dt><dd>${brl(cv)} <span class="meta">(${fPct(z.cp)} de ${brl(c.valor)})</span></dd><dt>Comissão do financiamento</dt><dd>${brl(z.cf)} <span class="meta">(sem imposto)</span></dd><dt>Imposto sobre a comissão de venda</dt><dd>− ${brl(im)} <span class="meta">(${fPct(z.ip)})</span></dd><dt>Líquido do negócio</dt><dd><b>${brl(liq)}</b></dd></dl>
+ <form data-f="fz" class="fz grid2" novalidate>${pIn('fz_cp','cp','Comissão de venda',z.cp)}${mIn('fz_cf','cf','Comissão do financiamento',z.cf)}${pIn('fz_ip','ip','Imposto sobre a comissão de venda',z.ip)}<div class="wide"><button class="btn pri">Atualizar valores</button></div></form></details>`}
+
+/* ---------- documentos: um arquivo, visto na frente e em Documentos ---------- */
+const CATS=['Comprador','Vendedor','Imóvel','Venda','Sinal / comprovantes','ITBI','Financiamento','Escritura','Registro','Nota fiscal'];
+const EVD={sinal:[['comp_sinal','Comprovante do sinal','Sinal / comprovantes']],fin:[['laudo','Laudo de avaliação do banco','Financiamento'],['cbanco','Contrato do banco assinado','Financiamento'],['itbi_g','Guia do ITBI','ITBI'],['itbi_c','Comprovante de pagamento do ITBI','ITBI']],esc:[['itbi_g','Guia do ITBI','ITBI'],['itbi_c','Comprovante de pagamento do ITBI','ITBI'],['escr','Escritura assinada','Escritura']],reg:[['matr','Matrícula registrada','Registro']],fim:[['nf','Nota fiscal da comissão','Nota fiscal']]};
+const catTrk=(c,cat)=>c.acc?({'Sinal / comprovantes':'sinal','ITBI':bankK(c),'Financiamento':c.mod==='financiado'?'fin':null,'Escritura':c.mod==='à vista'?'esc':null,'Registro':'reg','Nota fiscal':'fim'})[cat]||null:null;
+function addDoc(c,o,by,ev){const k=o.trk!==undefined?o.trk:catTrk(c,o.cat);let s=o.slot||null;if(!s&&k&&EVD[k]){const fr=EVD[k].find(x=>x[2]===o.cat&&!c.docs.some(d=>d.trk===k&&d.slot===x[0]));if(fr)s=fr[0]}
+ const d={id:c.id+'d'+(++TRN),cat:o.cat,nome:o.nome,tipo:o.tipo||'venda',at:o.at||clk(),by,size:o.size||250880,trk:k,slot:s};c.docs.push(d);if(ev!==false)addEv(c,{at:d.at,by,k:'Documento anexado',trk:k,t:`${o.cat}: ${o.nome}`});return d}
+
+/* ---------- contrato (§5, D10, D33) ---------- */
+const CL=[[1,'Partes e objeto','As partes do quadro-resumo compram e vendem o imóvel descrito na matrícula indicada.'],[2,'Preço','O preço total é o do quadro-resumo, pago na forma da cláusula 3.'],[3,'Forma de pagamento','Sinal, entradas e saldo conforme o quadro de condições de pagamento; nenhuma parcela fica para depois da assinatura do contrato de financiamento.'],[4,'Entrega das chaves','As chaves são entregues em até 30 dias após o registro.'],[5,'Documentos e certidões','O vendedor entrega as certidões negativas listadas no anexo.'],[6,'Condição de financiamento','Se o crédito for negado em 60 dias, o contrato se desfaz sem multa.'],[7,'Multa por desistência','Quem desistir paga multa de 20% do preço à outra parte.'],[8,'Despesas','ITBI, registro e escritura ficam a cargo do comprador.'],[9,'Natureza das arras','O sinal é confirmatório: não dá direito de desistir.']];
+const CLn=n=>CL[n-1][1];
+const clTx=(m,n,w)=>(w&&m.w.txt[n])||m.txt[n]||CL[n-1][2];
+const vTx=(v,n)=>v.txt[n]||CL[n-1][2];
+const vSt=(m,v)=>v.st==='vigente'&&m.signed?'assinada (D4Sign)':v.st;
+function mnSend(c,by){const m=c.mn;m.w.est='aguardando';m.log.push({at:clk(),by,t:`${vn(m.w.n)} enviada para aprovação`});if(c.t.ccv)c.t.ccv.sub='aguardando aprovação';addEv(c,{by,k:'Minuta enviada para aprovação',trk:'ccv',t:vn(m.w.n),b:'em redação',a:'aguardando aprovação',pub:`O contrato (${vn(m.w.n)}) está em aprovação (Gilson ou Marina).`});if(c.t.ccv)c.t.ccv.nx={r:'gilson',t:`Revisar e aprovar a minuta ${vn(m.w.n)}`,p:addD(HOJE,1)}}
+function mnOk(c,by){const m=c.mn,w=m.w,at=clk(),tx=Object.assign({},m.txt,w.txt);m.ver.forEach(v=>{if(v.st==='vigente')v.st='substituída'});m.ver.push({n:w.n,by:w.by||'marina',at:w.at||at,ap:by,apAt:at,st:'vigente',txt:tx});m.vig=w.n;m.txt=tx;m.log.push({at,by,t:`${vn(w.n)} aprovada com MFA: virou a versão vigente`});
+ if(c.t.ccv){c.t.ccv.sub='aprovado (versão vigente)';c.t.ccv.nx={r:'marina',t:`Enviar a ${vn(w.n)} às partes`,p:addD(HOJE,1)}}
+ addEv(c,{by,at,k:'Minuta aprovada (MFA)',trk:'ccv',t:vn(w.n),b:'aguardando aprovação',a:'vigente',pub:`Contrato aprovado por ${un(by)}: a ${vn(w.n)} é a versão vigente.`});m.w={n:w.n+1,est:'em_redacao',txt:{},by:null,at:null}}
+function mnDev(c,by,cl,ped){const m=c.mn,w=m.w,at=clk();m.ver.push({n:w.n,by:w.by||'marina',at:w.at||at,ap:null,st:'devolvida',txt:Object.assign({},m.txt,w.txt),dev:by,devAt:at});m.log.push({at,by,t:`${vn(w.n)} devolvida: ${ped}`});addAp(c,by,cl,'interno ('+un(by)+')',ped);m.w={n:w.n+1,est:'devolvida',txt:Object.assign({},w.txt),by:null,at:null};if(c.t.ccv){c.t.ccv.sub='devolvido para ajuste';c.t.ccv.nx={r:'marina',t:`Ajustar a minuta (${vn(m.w.n)}) conforme os apontamentos`,p:addD(HOJE,1)}}addEv(c,{by,k:'Minuta devolvida',trk:'ccv',t:vn(w.n),pub:'O contrato voltou ao jurídico para ajustes.'})}
+function mnParts(c,by){const m=c.mn;m.rod++;m.log.push({at:clk(),by,t:`${vn(m.vig)} enviada às partes (rodada ${m.rod})`});c.t.ccv.sub='em revisão pelas partes';c.t.ccv.nx={r:'marina',t:`Recolher os pedidos das partes (rodada ${m.rod})`,p:addD(HOJE,3)};addEv(c,{by,k:'Minuta enviada às partes',trk:'ccv',t:`${vn(m.vig)} · rodada ${m.rod}`,b:'aprovado',a:'em revisão pelas partes',pub:`Contrato enviado ao comprador e ao vendedor para revisão (rodada ${m.rod}).`})}
+function addAp(c,by,cl,quem,ped){const m=c.mn,prev=m.ap.filter(a=>a.cl===cl).pop(),a={id:'a'+(++APN),cl,quem,ped,dec:null,just:'',decide:'gilson',v:m.vig||m.w.n,rein:prev?prev.id:null};m.ap.push(a);addEv(c,{by,k:'Apontamento registrado',trk:'ccv',t:`Cláusula ${cl} (${CLn(cl)}) · pediu: ${quem}${prev?' · REINCIDENTE':''}`});return a}
+function decAp(c,by,a,dec,just){a.dec=dec;a.just=just;a.decBy=by;addEv(c,{by,k:'Apontamento decidido',trk:'ccv',t:`Cláusula ${a.cl}`,b:'aberto',a:dec})}
+function wEdit(c,by,cl,tx){const w=c.mn.w;w.txt[cl]=tx;w.by=by;w.at=clk();addEv(c,{by,k:'Minuta redigida',trk:'ccv',t:`${vn(w.n)} · cláusula ${cl}`})}
+
+/* ---------- dados de AMOSTRA (cenários do dia a dia) ---------- */
+let CS=[];
+const AD=['tami','marina','josi','cindy'];
+const cTxt=n=>({4:`As chaves são entregues em até ${n<3?30:n<5?60:45} dias após o registro.`,7:n%2?'Quem desistir paga multa de 20% do preço à outra parte.':'Quem desistir paga multa de 20% do preço; o valor do sinal é abatido.'});
+function mkMn(nv,rod,signed,devs){const m=newMn();for(let n=1;n<=nv;n++){const dv=(devs||[]).includes(n),at=addD('2026-09-01',n*8),tx=cTxt(n);if(dv)tx[7]='Quem desistir paga multa de 10% do preço à outra parte.';m.ver.push({n,by:'marina',at:at+'T10:00',ap:dv?null:'gilson',apAt:dv?null:at+'T18:30',st:dv?'devolvida':'substituída',txt:tx,dev:dv?'gilson':null,devAt:dv?at+'T18:30':null})}const lv=m.ver.filter(v=>v.st!=='devolvida').pop();lv.st='vigente';m.vig=lv.n;m.txt=Object.assign({},lv.txt);m.rod=rod;m.w.n=nv+1;m.signed=signed;return m}
+function stdDocs(c,n){const L=[['Comprador','RG do comprador','pessoal'],['Comprador','Certidão de casamento','pessoal'],['Vendedor','CNH do vendedor','pessoal'],['Imóvel','Matrícula atualizada','venda'],['Imóvel','IPTU 2026','venda'],['Venda','Certidões do vendedor','venda'],['Venda','Contrato assinado (D4Sign)','venda']];
+ L.slice(0,n).forEach((d,i)=>addDoc(c,{cat:d[0],nome:d[1]+' (amostra).pdf',tipo:d[2],at:addD('2026-10-01',i*4)+'T11:00',size:180000+i*61440,trk:null},AD[i%4],false));
+ if(c.t.sinal&&c.t.sinal.sub==='pago')addDoc(c,{cat:'Sinal / comprovantes',nome:'Comprovante do sinal (amostra).pdf',at:'2026-10-20T15:00',trk:'sinal',slot:'comp_sinal',size:98304},'tami',false)}
+function mkCase(o){const c=Object.assign({mod:null,acc:false,t:{},ev:[],cm:[],docs:[],mn:null,seen:{},enc:false,canc:null,prev:null,neg:[],valor:null,cad:{},fz:null,comp:'Comprador (amostra)',vend:'Vendedor (amostra)'},o);c.part=[c.cor];c.p={sub:'recebida',f:{},nx:null};delete c.rd;delete c.pnx;return c}
+function seedC(o,tr,nx){const c=mkCase(o);CS.push(c);(o.rd||[]).forEach(x=>seedRd(c,RD(x,c.cor)));const L=lastR(c);
+ if(o.acc){L.resp='aceita';c.valor=L.valor;c.p.sub='aceita';c.mod=L.forma;addEv(c,{at:L.rAt||rAt(L.at),by:'gilson',k:'Proposta aceita',trk:'p',a:c.mod,pub:`Proposta aceita por ${brl(c.valor)} (${c.mod}).`});
+  let i=0;tks(c).forEach(k=>{c.t[k]={sub:tr[k]||null,f:{},nx:(nx&&nx[k])||null};if(tr[k]){addEv(c,{at:addD(o.d,i*o.st)+'T'+pad(9+i%8)+':'+pad(i*17%60),by:AD[i%4],k:'Subetapa alterada',trk:k,t:TR[k].n,b:'não iniciada',a:tr[k],pub:`${TR[k].lay}: ${tr[k]===TR[k].done?'concluído':tr[k]}.`});i++}});prefill(c)}
+ else{c.p.sub=o.sub||'em avaliação (Gilson)';c.p.nx=o.pnx||null}
+ if(o.enc)addEv(c,{at:addD(o.d,40)+'T17:00',by:'tami',k:'Processo encerrado',pub:'Processo encerrado. Venda concluída!'});
+ return c}
+const D5='aprovado pelo jurídico';
+/* cenário: contrato com muitas versões (3 no mesmo dia); proposta em 3 versões */
+const c1=seedC({id:'c1',cod:'ONE-0311',im:'Casa 11 — Granja Viana',vt:r_(1900000),acc:true,cor:'corA',comp:'Comprador A',vend:'Vendedor A',d:'2026-08-20',st:9,prev:'2027-04',rd:[
+ {q:'c',v:1750000,s:50000,e:[250000],sf:1450000,b:'Caixa',o:'one',at:'2026-08-12T10:20',val:'2026-08-14'},
+ {q:'v',v:1880000,s:185000,e:[250000],sf:1445000,b:'Caixa',o:'one',at:'2026-08-13T16:00',val:'2026-08-15'},
+ {q:'c',v:1850000,s:185000,sq:'h48',e:[[185000,'c'],[185000,'f']],sf:1295000,b:'Caixa',o:'one',at:'2026-08-15T11:00',val:'2026-08-17'}]},
+ {sinal:'pago',docs:D5,ccv:'em revisão pelas partes',fin:'análise de crédito: aprovado'},
+ {ccv:{r:'marina',t:'Responder os apontamentos da rodada 7',p:'2026-12-08'},fin:{r:'josi',t:'Agendar a vistoria do banco',p:'2026-12-10'}});
+c1.t.fin.f.prev='2027-01-20';c1.t.docs.f={chk:CHK.slice()};c1.t.ccv.f={assin:'D4Sign (digital)',d4:'não enviado'};
+c1.mn=mkMn(8,7,false,[7]);[[6,'09:10','09:40'],[7,'13:45',null],[8,'17:20','18:05']].forEach(([n,a,b])=>{const v=c1.mn.ver[n-1];v.at='2026-12-01T'+a;if(b)v.apAt='2026-12-01T'+b;else v.devAt='2026-12-01T15:30'});c1.mn.log.push({at:'2026-12-01T15:30',by:'gilson',t:'v7 devolvida: a cláusula 7 voltou a reduzir a multa'});
+[[9,'comprador','Trocar arras confirmatórias por penitenciais (permite desistir pagando só o sinal).','recusado','Tira a garantia do vendedor (Código Civil, art. 420).',4],[7,'advogado do comprador','Reduzir a multa por desistência de 20% para 5%.','recusado','Multa de 5% não cobre o prejuízo do vendedor.',5],[4,'vendedor','Entregar as chaves em 60 dias após o registro.','ajustado','Fica em 45 dias, combinado com o comprador.',6],[7,'advogado do comprador','Reduzir a multa para 10%.',null,'',8]].forEach(([cl,quem,ped,dec,just,v])=>{const prev=c1.mn.ap.filter(a=>a.cl===cl).pop();c1.mn.ap.push({id:'a'+(++APN),cl,quem,ped,dec,just,decide:'gilson',v,rein:prev?prev.id:null})});
+/* cenário: financiado com FGTS; ITBI emitido junto com o contrato do banco */
+const c2=seedC({id:'c2',cod:'ONE-0287',im:'Apto 42 — Vila Mariana',vt:r_(950000),acc:true,cor:'corA',comp:'Comprador B',vend:'Vendedor B',d:'2026-08-01',st:9,prev:'2027-02',rd:[{q:'c',v:920000,s:92000,sq:'h24',e:[[148000,'f']],f:40000,sf:640000,b:'Caixa',o:'fora',at:'2026-07-28T14:00',val:'2026-07-30'}]},
+ {sinal:'pago',docs:D5,ccv:'assinado',fin:'contrato do banco: enviado ao banco'},{fin:{r:'josi',t:'Cobrar retorno da Caixa sobre o contrato',p:'2026-12-06'}});
+Object.assign(c2.t.fin.f,{contato:'Gerente de habitação (amostra)',ctel:'11955550123',prev:'2026-12-18',pend:'Certidão de casamento atualizada do comprador',itm:'São Paulo',itv:r_(27600),ite:'2026-12-02',itp:'2026-12-17'});c2.mn=mkMn(3,2,true);
+/* cenário 7: à vista, caminho curto (escritura); o Gilson respondeu direto pelo vendedor */
+const c3=seedC({id:'c3',cod:'ONE-0298',im:'Casa 3 — Alphaville',vt:r_(2450000),acc:true,cor:'corB',comp:'Comprador C',vend:'Vendedor C',d:'2026-09-01',st:9,prev:'2027-01',rd:[
+ {q:'c',v:2300000,fo:'av',s:230000,sf:2070000,at:'2026-08-25T09:30',val:'2026-08-27'},
+ {q:'g',v:2400000,fo:'av',s:240000,sf:2160000,at:'2026-08-25T15:10',val:'2026-08-27'}]},
+ {sinal:'pago',docs:D5,ccv:'assinado',esc:'data agendada'},{esc:{r:'tami',t:'Confirmar o pagamento do ITBI e a presença do vendedor',p:'2026-12-10'}});
+Object.assign(c3.t.esc.f,{cart:'2º Tabelião de Notas (amostra)',escr:'Escrevente B (amostra)',dh:'2026-12-12T10:00',partes:'parcial',itm:'Santana de Parnaíba',itv:r_(48000),ite:'2026-12-01',itp:'2026-12-11'});c3.mn=mkMn(4,3,true);
+/* cenário 3: proposta expirou e foi renovada; espera o Gilson */
+const c4=seedC({id:'c4',cod:'ONE-0335',im:'Apto 101 — Moema',vt:r_(820000),cor:'corB',comp:'Comprador D',vend:'Vendedor D',sub:'em avaliação (Gilson)',pnx:{r:'gilson',t:'Levar a proposta renovada ao vendedor',p:'2026-12-06'},rd:[
+ {q:'c',v:780000,s:40000,sq:'h24',e:[120000],sf:620000,b:'Itaú',o:'fora',at:'2026-11-28T11:00',val:'2026-11-30',r:'ex'},
+ {q:'c',v:780000,s:40000,sq:'h24',e:[120000],sf:620000,b:'Itaú',o:'fora',at:'2026-12-04T09:40',val:'2026-12-07',ren:1,ob:'Comprador pede 60 dias para a vistoria do banco.'}]});
+/* cenário 5: certidão positiva segura o contrato */
+const c5=seedC({id:'c5',cod:'ONE-0276',im:'Casa 7 — Cotia Centro',vt:r_(690000),acc:true,cor:'corB',comp:'Comprador E',vend:'Vendedor E',d:'2026-10-10',st:6,prev:'2027-03',rd:[{q:'c',v:650000,s:50000,e:[100000],sf:500000,b:'Santander',o:'fora',at:'2026-10-05T10:00',val:'2026-10-07'}]},
+ {sinal:'pago',docs:'certidão positiva em análise',ccv:'em redação',fin:'simulação'},
+ {docs:{r:'marina',t:'Analisar a certidão positiva e dar parecer',p:'2026-12-01'},ccv:{r:'marina',t:'Fechar a cláusula 5 da minuta v1 (depende do parecer da certidão)',p:'2026-12-09'},fin:{r:'josi',t:'Enviar documentos do comprador ao banco',p:'2026-12-12'}});
+c5.t.docs.f={chk:CHK.slice(0,9),pend:'Certidão de protesto do vendedor positiva: aguardando carta de anuência'};c5.mn=newMn();
+c5.cm.push({by:'marina',at:'2026-12-03T11:20',t:'Protesto de R$ 18.400,00 em nome do vendedor. Sem a carta de anuência não fecho a cláusula 5 do contrato.',pub:false,trk:'docs'});
+const c6=seedC({id:'c6',cod:'ONE-0329',im:'Apto 205 — Pinheiros',vt:r_(1150000),acc:true,cor:'corA',comp:'Comprador F',vend:'Vendedor F',d:'2026-11-05',st:5,prev:'2027-02',rd:[
+ {q:'c',v:1050000,fo:'av',s:105000,sf:945000,at:'2026-10-28T15:00',val:'2026-10-30'},{q:'v',v:1120000,fo:'av',s:112000,sf:1008000,at:'2026-10-30T10:00',val:'2026-11-01'},{q:'c',v:1100000,fo:'av',s:110000,sd:'2026-12-04',sq:'d',e:[[200000,'c']],sf:790000,at:'2026-11-03T14:30',val:'2026-11-05'}]},
+ {sinal:'aguardando pagamento',docs:'recebidos parcialmente',ccv:'em redação'},{sinal:{r:'corA',t:'Confirmar o depósito do sinal com o comprador',p:'2026-12-04'},docs:{r:'tami',t:'Cobrar comprovante de residência do vendedor',p:'2026-12-07'}});
+c6.t.docs.f={chk:CHK.slice(0,5)};c6.mn=newMn();c6.mn.w.txt={4:'As chaves são entregues no ato da escritura.'};
+const c7=seedC({id:'c7',cod:'ONE-0254',im:'Casa 2 — Carapicuíba',vt:r_(560000),acc:true,cor:'corB',comp:'Comprador G',vend:'Vendedor G',d:'2026-08-10',st:9,prev:'2027-01',rd:[{q:'c',v:540000,s:27000,e:[81000],f:32000,sf:400000,b:'Caixa',o:'one',at:'2026-08-06T10:00',val:'2026-08-08'}]},
+ {sinal:'pago',docs:D5,ccv:'assinado',fin:'assinado',reg:'em exigência'},{reg:{r:'cindy',t:'Levar a averbação da construção ao cartório',p:'2026-12-09'}});
+Object.assign(c7.t.fin.f,{itm:'Carapicuíba',itv:r_(10800),ite:'2026-11-10',itp:'2026-11-25',itd:'2026-11-18'});c7.t.reg.f={rcart:'Registro de Imóveis (amostra)',rent:'2026-11-21',rprot:'123.456 (amostra)',rexig:'Averbação da construção'};c7.mn=mkMn(3,2,true);
+const c8=seedC({id:'c8',cod:'ONE-0231',im:'Sala 12 — Centro de Cotia',vt:r_(410000),acc:true,enc:true,cor:'corA',comp:'Comprador H',vend:'Vendedor H',d:'2026-08-01',st:8,rd:[{q:'c',v:390000,fo:'av',s:39000,sf:351000,at:'2026-07-28T10:00',val:'2026-07-30'}]},
+ {sinal:'pago',docs:D5,ccv:'assinado',esc:'escritura assinada',reg:'registrado',fim:'Nota fiscal: emitida'});
+Object.assign(c8.t.esc.f,{itm:'Cotia',itv:r_(7800),ite:'2026-09-01',itp:'2026-09-16',itd:'2026-09-05'});c8.t.reg.f={rent:'2026-09-15',rdat:'2026-10-02'};c8.t.fim.f={nfn:'000.812 (amostra)',nfv:r_(23400)};c8.mn=mkMn(2,1,true);
+/* cenário 2: duas propostas no mesmo imóvel; a aceita recusa a outra automaticamente */
+const c9=seedC({id:'c9',cod:'ONE-0318',im:'Casa 14 — Granja Viana',vt:r_(1480000),acc:true,cor:'corA',comp:'Comprador I',vend:'Vendedor I',d:'2026-11-26',st:2,prev:'2027-03',rd:[
+ {q:'c',v:1400000,s:70000,e:[210000],sf:1120000,b:'Bradesco',o:'fora',at:'2026-11-24T10:00',val:'2026-11-26'},
+ {q:'v',v:1450000,s:70000,e:[[130000,'c'],[130000,'f']],sf:1120000,b:'Bradesco',o:'fora',at:'2026-11-25T14:00',val:'2026-11-27'}]},
+ {sinal:'aguardando pagamento',docs:'solicitados',ccv:'em redação',fin:'documentação do comprador'},{docs:{r:'tami',t:'Cobrar RG e estado civil do comprador',p:'2026-12-08'},sinal:{r:'corA',t:'Confirmar a data do depósito do sinal',p:'2026-12-07'}});
+c9.mn=newMn();
+const c10=seedC({id:'c10',cod:'ONE-0318',im:'Casa 14 — Granja Viana',vt:r_(1480000),cor:'corC',comp:'Comprador J',vend:'Vendedor I',sub:'recusada',rd:[{q:'c',v:1380000,fo:'av',s:138000,sf:1242000,at:'2026-11-24T15:30',val:'2026-11-26',r:'re',m:'Recusada automaticamente: o vendedor aceitou outra proposta para este imóvel.',ra:'2026-11-25T17:05'}]});
+c10.canc={tipo:'recusada',m:'Outra proposta foi aceita para este imóvel (ONE-0318).',at:'2026-11-25T17:05'};
+/* cenário 4: crédito reprovado num banco e levado à Caixa pela ONE */
+const c11=seedC({id:'c11',cod:'ONE-0322',im:'Apto 74 — Vila Sônia',vt:r_(740000),acc:true,cor:'corA',comp:'Comprador K',vend:'Vendedor K',d:'2026-10-22',st:7,prev:'2027-02',rd:[{q:'c',v:720000,s:36000,e:[144000],sf:540000,b:'Bradesco',o:'fora',at:'2026-10-20T10:00',val:'2026-10-22'}]},
+ {sinal:'pago',docs:D5,ccv:'assinado'},{fin:{r:'josi',t:'Acompanhar a vistoria do banco',p:'2026-12-09'}});
+(()=>{const c=c11;let o='não iniciada';const s2=(at,by,s,pub)=>{addEv(c,{at,by,k:'Subetapa alterada',trk:'fin',t:TR.fin.n,b:o,a:s,pub:pub||`${TR.fin.lay}: ${s}.`});o=s;c.t.fin.sub=s};
+ s2('2026-10-23T10:00','josi','análise de crédito: em análise');s2('2026-11-05T15:30','josi','análise de crédito: reprovado','Financiamento: o banco não aprovou o crédito. Vamos tentar outro banco.');
+ addEv(c,{at:'2026-11-06T09:10',by:'gilson',k:'Campo atualizado',trk:'fin',t:'Financiamento · Banco',b:'Bradesco',a:'Caixa',pub:'Financiamento: o pedido foi levado para outro banco.'});
+ addEv(c,{at:'2026-11-06T09:11',by:'gilson',k:'Campo atualizado',trk:'fin',t:'Financiamento · Financiamento',b:ORIG[0],a:ORIG[1]});
+ s2('2026-11-07T11:00','josi','simulação');s2('2026-11-12T16:00','josi','análise de crédito: em análise');s2('2026-11-25T14:20','josi','análise de crédito: aprovado','Financiamento: crédito aprovado.');s2('2026-12-02T10:00','josi','avaliação do imóvel: vistoria agendada')})();
+Object.assign(c11.t.fin.f,{banco:'Caixa',orig:ORIG[1],contato:'Correspondente ONE (amostra)',prev:'2027-01-15'});c11.mn=mkMn(2,1,true);c11.fz={cp:600,ip:1133,cf:r_(5400)};
+c11.cm.push({by:'josi',at:'2026-11-06T09:30',t:'O Bradesco reprovou (renda informal do comprador). O Gilson levou para a Caixa pela ONE; crédito aprovado em 25/11/2026.',pub:false,trk:'fin'});
+/* cenário 6: desistência depois do aceite, com o destino do sinal registrado */
+const c12=seedC({id:'c12',cod:'ONE-0309',im:'Apto 9 — Morumbi',vt:r_(980000),acc:true,cor:'corB',comp:'Comprador L',vend:'Vendedor L',d:'2026-11-02',st:6,rd:[
+ {q:'c',v:900000,s:45000,e:[135000],sf:720000,b:'Itaú',o:'fora',at:'2026-10-30T10:00',val:'2026-11-01'},{q:'v',v:950000,s:95000,e:[135000],sf:720000,b:'Itaú',o:'fora',at:'2026-10-31T11:00',val:'2026-11-02'}]},
+ {sinal:'pago',docs:'completos',ccv:'aprovado (versão vigente)'});
+c12.mn=mkMn(1,0,false);c12.canc={tipo:'desistencia',m:'Desistência do comprador: foi transferido para outra cidade.',at:'2026-11-28T14:00',sinal:'retido conforme o contrato (arras)',sv:r_(95000)};addEv(c12,{at:'2026-11-28T14:00',by:'gilson',k:'Processo cancelado',t:'Desistência',pub:'Negócio desfeito: houve desistência.'});
+c12.cm.push({by:'gilson',at:'2026-11-28T14:10',t:'Sinal de R$ 95.000,00 retido pelo recibo de arras. A Marina confirma com o advogado do vendedor.',pub:false,trk:null});
+[[c1,6],[c2,7],[c3,6],[c5,4],[c6,3],[c7,7],[c8,7],[c9,1],[c11,7],[c12,4]].forEach(([c,n])=>stdDocs(c,n));
+addDoc(c2,{cat:'ITBI',nome:'Guia do ITBI (amostra).pdf',at:'2026-12-02T10:30',trk:'fin',slot:'itbi_g'},'josi',false);
+addDoc(c7,{cat:'ITBI',nome:'Guia do ITBI (amostra).pdf',at:'2026-11-10T10:00',trk:'fin',slot:'itbi_g'},'tami',false);addDoc(c7,{cat:'ITBI',nome:'Comprovante do ITBI (amostra).pdf',at:'2026-11-18T16:00',trk:'fin',slot:'itbi_c'},'tami',false);
+c1.cm.push({by:'marina',at:'2026-12-02T16:10',t:'O advogado do comprador insiste na multa. Vou segurar em 20%.',pub:false,trk:'ccv'});
+c2.cm.push({by:'tami',at:'2026-12-03T10:00',t:'Comprador já está providenciando a certidão.',pub:true,trk:'fin'});
+CS.forEach(c=>Object.keys(USERS).forEach(u=>c.seen[u]=c.ev.length));
+INT.forEach(u=>c4.seen[u]=0);
+mnSend(c6,'marina');
+addAp(c1,'marina',9,'advogado do comprador','Trocar de novo as arras para penitenciais.');
+mv(c2,'fin','contrato do banco: em análise','josi');
+
+const VISTA=[{cod:'ONE-0340',im:'Casa 5 — Granja Viana',vt:r_(1290000)},{cod:'ONE-0342',im:'Apto 33 — Butantã',vt:r_(690000)},{cod:'ONE-0347',im:'Apto 12 — Cotia',vt:r_(480000)},{cod:'ONE-0335',im:'Apto 101 — Moema',vt:r_(820000)}];
+let TRI=[
+{id:'t1',c:'wa',de:'Corretor B',p:'P1',cid:'c4',res:'Pergunta se a proposta renovada do Apto 101 foi levada ao vendedor; o comprador quer resposta hoje.',dr:'Oi! Levo ao vendedor hoje e te respondo até as 18h. Abraço, Gilson.',lida:false,arq:false},
+{id:'t2',c:'wa',de:'Comprador da Casa 11 (amostra)',p:'P1',cid:'c1',res:'O advogado pediu de novo para reduzir a multa da cláusula 7.',dr:'Olá! Recebi. A Marina vai responder ponto a ponto até segunda. A multa de 20% protege as duas partes.',lida:false,arq:false},
+{id:'t3',c:'wa',de:'Vendedor da Casa 3 (amostra)',p:'P2',cid:'c3',res:'Confirma a escritura dia 12 às 10h, mas pergunta se pode levar procurador.',dr:'Bom dia! Pode sim, desde que a procuração seja pública. A Tami te passa os detalhes.',lida:false,arq:false},
+{id:'t5',c:'wa',de:'Operadora de celular',p:'Ignorar',cid:null,res:'Promoção de plano.',dr:'',lida:true,arq:false},
+{id:'t6',c:'em',de:'Banco (gerente de habitação, amostra)',p:'P1',cid:'c2',res:'Contrato do banco em análise; falta certidão de casamento atualizada.',dr:'Prezado, obrigado pelo retorno. A certidão atualizada segue até quarta-feira.',lida:false,arq:false},
+{id:'t7',c:'em',de:'Cartório de Registro (amostra)',p:'P2',cid:'c7',res:'Exigência: averbação da construção da Casa 2.',dr:'Prezados, recebemos a exigência e vamos protocolar a averbação nesta semana.',lida:false,arq:false}];
+const GR=[['Corretores ONE','3 menções a você; uma pergunta sobre a comissão da Casa 7.'],['Condomínio Granja Viana','Aviso de obra na portaria; nada para responder.']];
+let TT=['08:00','12:30','18:00'],DU=true,DIG='07:30';
+const NT=[['resp','Próxima ação passou para você','WhatsApp + e-mail','int'],['prazo','Prazo vence hoje ou venceu (Gilson também, se venceu há 2 dias)','WhatsApp + e-mail','int'],['minuta','Minuta enviada para aprovação ou aprovada (Gilson, Marina e Raphael)','WhatsApp','dono'],['prop','Proposta ou contraproposta registrada','WhatsApp','dono'],['etapa','Mudança de etapa da casa dele','WhatsApp','cor'],['resumo','Resumo diário','WhatsApp + e-mail','dono']];
+const AV={};Object.keys(USERS).forEach(u=>{AV[u]={};NT.forEach(t=>AV[u][t[0]]=true)});
+
+/* ---------- estado de tela ---------- */
+const S={me:'gilson',scr:'proc',cid:null,tab:'trilhas',ctab:'minuta',trk:null,filt:'todos',etf:'',q:'',tc:'wa',tf:'todos',dev:false,ai:null,wcl:'1',pend:null,prog:null,acc:null,cf:'',negF:null,vRead:null,vA:null,vB:null,rv:null};
+let SIM={on:false};
+const cur=()=>CS.find(x=>x.id===S.cid);
+const IC={proc:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',tri:'<path d="M3 13l3-8h12l3 8v6H3zM3 13h5l1 3h6l1-3h5"/>',acc:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8"/>',av:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',novo:'<path d="M12 5v14M5 12h14"/>',chr:'<path d="M9 6l6 6-6 6"/>',chl:'<path d="M15 6l-6 6 6 6"/>',chd:'<path d="M6 9l6 6 6-6"/>',chu:'<path d="M6 15l6-6 6 6"/>',srch:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'};
+const svg=(k,s=22)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${IC[k]}</svg>`;
+function navItems(){const r=USERS[S.me].r;if(r==='corretor')return [['proc','Meus processos'],['novo','Nova proposta'],['av','Avisos']];const L=[['proc','Processos']];if(r==='dono')L.push(['tri','Triagem']);L.push(['acc','Acessos'],['av','Avisos']);return L}
+function allowed(s){if(s==='ficha'||s==='sim'||s==='novo')return true;return navItems().some(x=>x[0]===s)}
+
+/* ---------- render ---------- */
+function render(f){const y=window.scrollY;if(!allowed(S.scr))S.scr='proc';
+ const V={proc:vProc,ficha:vFicha,novo:vNovo,acc:vAcc,tri:vTri,av:vAv,sim:vSim};
+ const html=V[S.scr]();
+ const vs=$('#vaSel');if(!vs.options.length)vs.innerHTML=VIEW.map(([u,l])=>`<option value="${u}">${l}</option>`).join('');vs.value=S.me;
+ const tot=visCases().reduce((a,c)=>a+(unr(c)?1:0),0);
+ const curS=S.scr==='ficha'?'proc':S.scr;
+ $('#nav').innerHTML=navItems().map(([k,l])=>`<button data-a="go" data-v="${k}" ${curS===k?'aria-current="page"':''}>${svg(k)}<span class="lb">${l}</span>${k==='proc'&&tot?`<span class="nb">${tot}<span class="sr"> processos com novidades</span></span>`:''}</button>`).join('');
+ $('#main').innerHTML=html;simBar();
+ document.title=(tot?`(${tot}) `:'')+'ONE · Processos de venda';
+ if(f==='h1'){window.scrollTo(0,0);const h=$('#main h1');if(h)h.focus({preventScroll:true})}else{if(f){const e=document.querySelector(f);if(e){e.focus({preventScroll:true});if(e.tabIndex===-1)e.scrollIntoView({block:'start'})}}if(!f||!document.querySelector(f)||document.querySelector(f).tabIndex!==-1)window.scrollTo(0,y)}}
+
+function caseRow(c){const n=unr(c),b=isB(),x=allNx(c),f=x[0],L=lastR(c);
+ return `<button class="row ${n?'unr':''}" data-a="open" data-v="${c.id}"><span class="rb"><span class="t">${n?'<span class="dot" aria-hidden="true"></span>':''}<span>${esc(c.im)}</span>${n?`<span class="sr"> (${n} novidade${n>1?'s':''} não vista${n>1?'s':''})</span>`:''}</span>
+ <span class="meta">${c.cod} · ${esc(ep(c))}${b?'':' · '+un(c.cor)}</span>${chips(c)}
+ ${!c.acc&&L?`<span class="meta">${vn(L.n)} · ${QL[L.quem]}: <b>${brl(L.valor)}</b>${rResp(c,L)==='expirada'?' · <span class="late">expirada</span>':''}</span>`:''}
+ ${f?`<span class="meta">${b?'Próximo passo':'Próxima ação'} (${TD(f.k).sh}): ${esc(f.t)} · com <b>${un(f.r)}</b> · ${prz(f.p)}${x.length>1?` · +${x.length-1} outra${x.length>2?'s':''}`:''}</span>`:''}</span>
+ <span class="re">${n?`<span class="cnt" aria-hidden="true">${n}</span>`:''}${svg('chr',18)}</span></button>`}
+function FL(){if(isB())return [['todos','Meus processos'],['nv','Não vistos']];const L=isAprov()?[['decisao','Aguardando minha decisão']]:[];return L.concat([['comigo','Comigo'],['atras','Atrasados'],['nv','Não vistos'],['todos','Todos']])}
+const FF={decisao:c=>isDec(c,S.me),comigo:c=>mine(c,S.me),atras:late,nv:c=>unr(c)>0,todos:()=>true};
+function filtered(){let cs=visCases().filter(FF[S.filt]||FF.todos);if(S.etf)cs=cs.filter(c=>epKey(c)===S.etf);const q=S.q.trim().toLowerCase();if(q)cs=cs.filter(c=>(c.im+' '+c.cod+(isB()?'':' '+c.comp+' '+un(c.cor))).toLowerCase().includes(q));
+ return cs.sort((a,b)=>(unr(b)?1:0)-(unr(a)?1:0)||(late(b)?1:0)-(late(a)?1:0)||((allNx(a)[0]||{}).p||'9').localeCompare((allNx(b)[0]||{}).p||'9'))}
+function listHtml(){const cs=filtered();return cs.length?`<div class="list">${cs.map(caseRow).join('')}</div>`:'<p class="empty">Nenhum processo neste filtro.</p>'}
+function fzTot(){let p=0,r=0,np=0,nr=0;CS.forEach(c=>{if(!c.acc||c.canc||!c.valor)return;const l=fzv(c).liq;if(c.enc){r+=l;nr++}else{p+=l;np++}});return `<p class="note">Financeiro — só você vê: líquido previsto <b>${brl(p)}</b> em ${np} negócio${np>1?'s':''} em andamento · realizado <b>${brl(r)}</b> em ${nr} encerrado${nr>1?'s':''}. <span class="amo">AMOSTRA</span></p>`}
+function vProc(){const cs=visCases(),b=isB();if(!FL().some(x=>x[0]===S.filt))S.filt='todos';
+ return `<div class="hd"><h1 tabindex="-1">${b?'Meus processos':'Processos'}</h1><button class="btn pri" data-a="go" data-v="novo">${svg('novo',18)}Registrar proposta</button></div>${isDono()?fzTot():''}
+ <div class="pills" role="group" aria-label="Contadores e filtros">${FL().map(([k,l])=>`<button class="pill" data-a="filt" data-v="${k}" aria-pressed="${S.filt===k}">${l} <span class="n">${cs.filter(FF[k]).length}</span></button>`).join('')}</div>
+ <div class="tools"><div class="srch"><label for="q" class="sr">Buscar</label>${svg('srch',18)}<input id="q" type="search" value="${esc(S.q)}" placeholder="Buscar imóvel, código${b?'':', comprador'}"></div>
+ <label for="etf" class="sr">Etapa principal</label><select id="etf" data-ch="etf"><option value="">Todas as etapas</option>${[['p','Proposta'],...Object.keys(TR).map(k=>[k,TR[k].n]),['enc','Encerrados e cancelados']].map(([k,l])=>`<option value="${k}" ${S.etf===k?'selected':''}>${l}</option>`).join('')}</select></div>
+ <p class="meta hint">Ordem: Proposta → Sinal → Documentos → Contrato → Financiamento ou Escritura → Registro → Encerramento. Etapa principal = a primeira que ainda não terminou. O indicador mostra as 6 frentes depois do aceite: cheia é concluída, meia é em andamento, vazia é não iniciada.</p>
+ <div id="plist">${listHtml()}</div>`}
+
+/* ---------- ficha ---------- */
+function vFicha(){const c=cur();if(!c||!vis(c,S.me)){S.scr='proc';if(c)toast('Você não tem mais acesso a este processo.');return vProc()}
+ c.seen[S.me]=c.ev.length;const b=isB(),L=lastR(c),m=c.mn,f=allNx(c)[0];if(b)S.tab='status';
+ const tabs=[['trilhas',c.acc?'Trilhas':'Proposta'],['docs','Documentos'],['contrato','Contrato'],['cmt','Comentários'],['hist','Histórico'],['status','Status']];
+ let h=`<button class="btn ghost sm back" data-a="go" data-v="proc">${svg('chl',18)}<span class="sr">Voltar para </span>${b?'Meus processos':'Processos'}</button>
+ <div class="fh"><div class="fht"><h1 tabindex="-1">${esc(c.im)}</h1><span class="amo">AMOSTRA</span></div>
+ <p class="meta">${c.cod} · ${c.mod?esc(c.mod):'forma definida no aceite'} · corretor: ${un(c.cor)}${b?'':` · tabela ${brl(c.vt)}${c.valor?` · fechado por <b>${brl(c.valor)}</b>`:L?` · ${vn(L.n)} ${brl(L.valor)}`:''} · comprador: ${esc(c.comp)} · vendedor: ${esc(c.vend)}`}</p>
+ <div class="fst"><span class="st lg ${c.enc?'ok':c.canc?'er':'on'}">Etapa principal: ${esc(ep(c))}</span>${late(c)?'<span class="badge b-er">Atrasado</span>':''}</div>${chips(c)}
+ ${b?'':`<p class="m0">${esc(onde(c))}</p>${f?`<p class="meta">Próximo: ${esc(f.t)} · com <b>${un(f.r)}</b> · ${prz(f.p)}</p>`:''}<div class="flex">${c.neg.length>1?`<button class="btn sm" data-a="rvall">Proposta: ${c.neg.length} versões · ver todas</button>`:''}${m&&m.vig?`<button class="btn sm" data-a="vgo">Contrato vigente: ${vn(m.vig)}${m.signed?' (assinado)':''} · ver versões</button>`:''}<button class="btn sm ghost" data-a="accgo">Acessos</button></div>`}</div>${b?'':fzCard(c)}`;
+ if(!b)h+=`<div class="tabs" role="group" aria-label="Seções do processo">${tabs.map(([k,l])=>`<button data-a="tab" data-v="${k}" aria-current="${S.tab===k}">${l}</button>`).join('')}</div>`;
+ return h+({trilhas:tTrilhas,docs:tDocs,contrato:tContrato,cmt:tCmt,hist:tHist,status:tStatus}[S.tab]||tTrilhas)(c)}
+
+function fld(k,lab,ty,op,val){const id='f_'+k;
+ if(ty==='hd')return `<h3 class="wide gh">${lab}</h3>`;
+ if(ty==='sel')return `<div class="fld"><label for="${id}">${lab}</label><select id="${id}" name="${k}"><option value="">não informado</option>${op.map(o=>`<option ${o===val?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
+ if(ty==='chk')return `<fieldset class="fld wide"><legend>${lab} (${(val||[]).length} de ${op.length})</legend>${op.map(o=>`<label class="ck"><input type="checkbox" name="${k}" value="${esc(o)}" ${(val||[]).includes(o)?'checked':''}>${esc(o)}</label>`).join('')}</fieldset>`;
+ if(ty==='money')return mIn(id,k,lab,val);
+ if(ty==='pct')return pIn(id,k,lab,val);
+ if(ty==='tel')return xIn(id,k,lab,val?fTel(val):'','tel',{im:'tel',ph:'+55 (DDD) 9XXXX-XXXX'});
+ if(ty==='date')return dIn(id,k,lab,val);
+ if(ty==='dt')return `<div class="fld"><label for="${id}">${lab}</label><input type="datetime-local" id="${id}" name="${k}" value="${val||''}" data-dh="t" aria-describedby="${id}_h"><p class="hh" id="${id}_h">${val?fDT(val):'Toque para escolher dia e hora.'}</p></div>`;
+ return `<div class="fld"><label for="${id}">${lab}</label><input id="${id}" name="${k}" value="${esc(val??'')}"></div>`}
+function nxForm(c,k,hd){const nx=getT(c,k).nx||{};return `<form data-f="next" data-k="${k}" class="${hd?'fz':''}">${hd?'<h3>Próxima ação</h3>':''}<div class="grid2">
+ <div class="fld"><label for="n_r_${k}">Responsável</label><select id="n_r_${k}" name="r">${[...INT,c.cor].map(u=>`<option value="${u}" ${u===nx.r?'selected':''}>${un(u)}${USERS[u].x?' ('+USERS[u].x+')':''}</option>`).join('')}</select></div>
+ ${dIn('n_p_'+k,'p','Prazo',nx.p)}<div class="fld wide"><label for="n_t_${k}">O que precisa ser feito</label><input id="n_t_${k}" name="t" value="${esc(nx.t||'')}" maxlength="120"></div></div><button class="btn pri">Salvar próxima ação</button></form>`}
+function evBlock(c,k){const sl=EVD[k];if(!sl)return '';const ds=c.docs.filter(d=>d.trk===k),ex=ds.filter(d=>!sl.some(x=>x[0]===d.slot));
+ return `<div class="fz"><h3>Arquivos desta frente</h3><p class="meta">Cada arquivo também aparece em Documentos (${[...new Set(sl.map(x=>x[2]))].join(', ')}). Simulação: nada sai do seu aparelho.</p><ul class="plain">${sl.map(([s,l])=>{const d=ds.find(x=>x.slot===s);return `<li class="dl"><span class="dn"><span class="lt">${l}</span>${d?`<span class="meta">${esc(d.nome)} · ${fSize(d.size)} · ${fD(d.at)} · ${un(d.by)}</span>`:'<span class="meta">ainda não anexado</span>'}</span>${d?`<button class="btn sm" data-a="docv" data-v="${d.id}">Ver</button>`:`<form data-f="evup" data-k="${k}" data-s="${s}" class="flex"><label class="sr" for="ev_${k}_${s}">Arquivo: ${l}</label><input type="file" id="ev_${k}_${s}" name="file" class="evf"><button class="btn sm pri">Anexar</button></form>`}</li>`}).join('')}${ex.map(d=>`<li class="dl"><span class="dn"><span class="lt">${esc(d.cat)}</span><span class="meta">${esc(d.nome)} · ${fSize(d.size)} · ${fD(d.at)} · ${un(d.by)}</span></span><button class="btn sm" data-a="docv" data-v="${d.id}">Ver</button></li>`).join('')}</ul></div>`}
+function trForm(c,k){const T=getT(c,k),D=TD(k),cms=c.cm.filter(m=>m.trk===k);
+ const ccvI=k==='ccv'&&c.mn?`<div class="note">Versão vigente: <b>${c.mn.vig?vn(c.mn.vig):'nenhuma ainda'}</b> · rodada com as partes: <b>${c.mn.rod}</b> · apontamentos abertos: <b>${c.mn.ap.filter(a=>!a.dec).length}</b>. Enviar, aprovar, devolver e ver as versões fica na aba Contrato.</div>`:'';
+ return `<form data-f="fields" data-k="${k}" class="fz" novalidate><p class="meta">${D.exp}</p>${ccvI}
+ <div class="fld"><label for="f_sub_${k}">Subetapa</label><select id="f_sub_${k}" name="sub"><option value="">não iniciada</option>${D.subs.map(o=>`<option ${o===T.sub?'selected':''}>${esc(o)}</option>`).join('')}</select></div>
+ <div class="grid2">${D.f.map(([fk,l,t,o])=>fld(fk,l,t,o,T.f[fk])).join('')}</div><button class="btn pri">Salvar ${D.n.toLowerCase()}</button></form>
+ ${evBlock(c,k)}${nxForm(c,k,1)}<div class="fz"><h3>Comentários desta frente <span class="badge">${cms.length}</span></h3>${cmList(cms)}${cmForm(k)}</div>`}
+function trCard(c,k){const op=S.trk===k;
+ if(k==='p'){const L=rAcc(c);return `<section class="card trk ${op?'op':''}" aria-labelledby="h_p"><div class="th"><div><h3 id="h_p" tabindex="-1">Proposta</h3><p class="st ok">aceita</p></div><button class="btn ghost sm tg" data-a="trk" data-v="p" aria-expanded="${op}">${op?'Fechar':'Ver versões'}${svg(op?'chu':'chd',16)}</button></div><p class="meta mt">Fechada em <b>${brl(c.valor)}</b> na ${vn(L.n)} (de ${c.neg.length} versões). ${esc(compTxt(L))}</p>${op?negCard(c,false,1):''}</section>`}
+ const T=getT(c,k),D=TD(k),dn=isDone(c,k);let lock='',kx='';
+ if(k==='reg'){const f=[];if(!isDone(c,'ccv'))f.push('contrato de compra e venda assinado');const bt=c.t[bankK(c)];if(!bt||bt.sub!==TR[bankK(c)].done)f.push(c.mod==='à vista'?'escritura assinada':'contrato do banco assinado');if(!bt||!bt.f.itd)f.push('ITBI pago');lock=f.length?`<p class="lock">Registro bloqueado até: ${f.join(', ')}.</p>`:''}
+ if(['fin','esc'].includes(k)&&(T.sub||T.f.itp))kx=`<dt>ITBI</dt><dd>${itbiTxt(T.f)}</dd>`;
+ if(k==='reg'&&T.f.rent)kx=`<dt>Previsão</dt><dd>${T.f.rdat?`registrado em ${fD(T.f.rdat)}`:`entrada em ${fD(T.f.rent)} · até ${fD(addD(T.f.rent,30))} (10 a 30 dias)`}</dd>`;
+ const hasNx=T.nx&&!dn;
+ return `<section class="card trk ${op?'op':''}" aria-labelledby="h_${k}"><div class="th"><div><h3 id="h_${k}" tabindex="-1">${D.n}</h3><p class="st ${dn?'ok':T.sub?'on':''}">${dn?'concluída':esc(subTxt(c,k))}</p></div><button class="btn ghost sm tg" data-a="trk" data-v="${k}" aria-expanded="${op}">${op?'Fechar':'Abrir campos'}${svg(op?'chu':'chd',16)}</button></div>
+ <dl class="kv">${hasNx?`<dt>Próxima ação</dt><dd>${esc(T.nx.t)}</dd><dt>Com</dt><dd><b>${un(T.nx.r)}</b> · ${prz(T.nx.p)}</dd>`:`<dt>Próxima ação</dt><dd class="meta">${dn?'nada pendente':'sem próxima ação definida'}</dd>`}${kx}</dl>${lock}
+ ${op?trForm(c,k):''}</section>`}
+function cancelForm(c){const sv=c.t.sinal&&c.t.sinal.f.valor;return `<details class="dz"><summary class="sum">Cancelar o processo (desistência ou outro motivo)</summary><form data-f="cancel" class="mt" novalidate><div class="grid2"><div class="fld"><label for="cx_t">Tipo</label><select id="cx_t" name="tipo">${['Desistência do comprador','Desistência do vendedor','Crédito negado','Outro'].map(o=>`<option>${o}</option>`).join('')}</select></div>
+ <div class="fld"><label for="cx_s">O que acontece com o sinal</label><select id="cx_s" name="sinal">${['não foi pago','retido conforme o contrato (arras)','devolvido ao comprador','em análise pelo jurídico'].map(o=>`<option>${o}</option>`).join('')}</select></div>${mIn('cx_v','sv','Valor do sinal',sv)}<div class="fld wide"><label for="cx_m">Motivo</label><input id="cx_m" name="m"></div></div><p class="err" role="alert" data-err></p><button class="btn dan">Cancelar processo</button></form></details>`}
+function closeBox(c){if(allDone(c))return `<div class="card flex between"><p class="m0">Todas as frentes concluídas, com a nota fiscal emitida.</p><button class="btn pri" data-a="enc">Encerrar processo</button></div>`;
+ if(!tks(c).filter(k=>k!=='fim').every(k=>isDone(c,k)))return '';
+ return isDono()?`<details class="card"><summary class="sum">Encerrar sem a nota fiscal (só você)</summary><form data-f="encnf" novalidate><p class="meta">Para encerrar, a nota fiscal precisa estar emitida. Você pode encerrar sem ela escrevendo o motivo; fica registrado no Histórico.</p><div class="fld"><label for="enm">Motivo</label><input id="enm" name="m" maxlength="160"></div><p class="err" role="alert" data-err></p><button class="btn dan">Encerrar sem nota fiscal</button></form></details>`:'<p class="note">Para encerrar o processo falta a nota fiscal da comissão. Só o Gilson pode encerrar sem ela, com motivo.</p>'}
+function tTrilhas(c){
+ if(c.enc||c.canc){const h=`<div class="card"><h2>${c.enc?'Processo encerrado':esc(CT[c.canc.tipo]||'Processo cancelado')}</h2>${c.canc?`<p>${esc(c.canc.m)}</p><p class="meta">${fDT(c.canc.at)}</p>${c.canc.sinal?`<p class="note"><b>Sinal:</b> ${esc(c.canc.sinal)}${c.canc.sv!=null?' · '+brl(c.canc.sv):''}</p>`:''}`:c.semNF?`<p>Encerrado sem nota fiscal. Motivo: ${esc(c.semNF)}</p>`:'<p>Todas as frentes foram concluídas. A pasta do processo pode ser baixada em Documentos.</p>'}</div>`;
+  return h+(c.acc?`<div class="trks">${trCard(c,'p')}${tks(c).map(k=>trCard(c,k)).join('')}</div>`:negCard(c,false))}
+ if(!c.acc){const cms=c.cm.filter(m=>m.trk==='p'),nx=c.p.nx;return negCard(c,true)+`<section class="card"><h2>Próxima ação da proposta</h2>${nx?`<dl class="kv"><dt>Agora</dt><dd>${esc(nx.t)}</dd><dt>Com</dt><dd><b>${un(nx.r)}</b> · ${prz(nx.p)}</dd></dl>`:''}<div class="fz">${nxForm(c,'p')}</div></section><section class="card"><h2>Comentários da proposta <span class="badge">${cms.length}</span></h2>${cmList(cms)}${cmForm('p')}</section>`}
+ return `<p class="meta">Depois do aceite, várias frentes andam <b>ao mesmo tempo</b>. A etapa principal é a primeira, na ordem, que ainda não terminou.</p>${closeBox(c)}<div class="trks">${trCard(c,'p')}${tks(c).map(k=>trCard(c,k)).join('')}</div>`+cancelForm(c)}
+
+/* ---------- proposta: abinhas v1, v2… + Todas (D28) ---------- */
+function gapKv(c){const R=c.neg.slice().reverse(),lc=R.find(r=>r.quem==='comprador'),lv=R.find(r=>r.quem!=='comprador');return `<dl class="kv"><dt>Tabela (Vista)</dt><dd>${brl(c.vt)}</dd>${lc?`<dt>Comprador ofereceu</dt><dd>${brl(lc.valor)} <span class="meta">(${vn(lc.n)})</span></dd>`:''}${lv?`<dt>Vendedor pediu</dt><dd>${brl(lv.valor)} <span class="meta">(${vn(lv.n)})</span></dd>`:''}${c.valor?`<dt>Fechado por</dt><dd><b>${brl(c.valor)}</b></dd>`:lc&&lv?`<dt>Distância</dt><dd><b>${brl(Math.abs(lv.valor-lc.valor))}</b></dd>`:''}</dl>`}
+function rivalNote(c){const R=CS.filter(x=>x!==c&&x.cod===c.cod&&vis(x,S.me));return R.length?`<div class="note"><b>${R.length>1?R.length+' outras propostas':'Outra proposta'} neste imóvel:</b><ul class="plain">${R.map(x=>{const L=lastR(x);return `<li class="dl"><span class="dn">${un(x.cor)} · ${L?brl(L.valor)+' ('+L.forma+')':'sem valor'}<span class="meta">${esc(ep(x))}</span></span><button class="btn sm" data-a="open" data-v="${x.id}">Abrir</button></li>`}).join('')}</ul></div>`:''}
+function rDet(c,r){const pv=c.neg[r.n-2],rs=rResp(c,r);return `<div class="rvd"><div class="lh"><span class="lv">${brl(r.valor)}</span><span class="badge ${rs?RLB[rs]:''}">${rs||'aguardando resposta'}</span></div><p class="meta">${vn(r.n)} · <b>${QL[r.quem]}</b>${r.renov?' · renovação':''} · ${fDT(r.at)} · registrou ${un(r.por)}</p><p class="meta">${pv?sgn(r.valor-pv.valor)+' em relação à '+vn(pv.n):'primeira oferta'}${c.vt?' · '+pctOf(r.valor-c.vt,c.vt):''}</p>${payList(r)}<p class="meta">${r.valid?`Validade: ${fD(r.valid)}`:''}${r.motivo?` · Motivo: ${esc(r.motivo)}`:''}${r.obs?` · Obs.: ${esc(r.obs)}`:''}</p></div>`}
+function allR(c){return `<ol class="all">${c.neg.map(r=>{const rs=rResp(c,r);return `<li><b>${vn(r.n)}</b> · ${fD(r.at)} · ${QL[r.quem]} · <b>${brl(r.valor)}</b> · <span class="badge ${rs?RLB[rs]:''}">${rs||'aguardando'}</span><span class="meta">${esc(compTxt(r))}${r.motivo?' · '+esc(r.motivo):''}</span></li>`}).join('')}</ol>`}
+function negCard(c,act,inner){const b=isB(),N=c.neg.length,sv=S.rv==='all'?'all':c.neg.some(r=>r.n===S.rv)?S.rv:N;
+ let h=inner?'':`<section class="card" aria-labelledby="ngH"><div class="th"><h2 id="ngH" tabindex="-1">Proposta</h2><span class="badge">${N} ${N>1?'versões':'versão'}</span></div><p class="meta">Cada ida e volta vira uma versão. Nada é apagado.</p>`;
+ if(!b&&!inner)h+=gapKv(c)+rivalNote(c);
+ if(!N)return h+'<p class="meta">Nenhuma versão ainda.</p>'+(inner?'':'</section>');
+ h+=`<div class="pills vt" role="group" aria-label="Versões da proposta">${c.neg.map(r=>`<button class="pill" data-a="rv" data-v="${r.n}" aria-pressed="${sv===r.n}">${vn(r.n)}<span class="sr"> (${QL[r.quem]})</span></button>`).join('')}${N>1?`<button class="pill" data-a="rv" data-v="all" aria-pressed="${sv==='all'}">Todas</button>`:''}</div>`;
+ h+=sv==='all'?allR(c):rDet(c,c.neg[sv-1]);const L=lastR(c);if(act&&!c.acc&&!c.canc)h+=negActs(c,L,rResp(c,L));return h+(inner?'':'</section>')}
+function negActs(c,L,rs){const b=isB(),F=S.negF,bt=(v,l,k)=>`<button class="btn sm ${k===1?'pri':k||''}" data-a="negF" data-v="${v}" aria-expanded="${F===v}">${l}</button>`;let h='';
+ if(b)h=bt('comprador',rs==='recusada'?'+ Nova proposta do comprador':'+ Contraproposta do comprador',1)+(rs==='expirada'?bt('renovar','Renovar validade'):'');
+ else if(rs==='expirada')h=bt('renovar','Renovar validade',1)+bt('comprador','+ Nova proposta do comprador')+bt('encerrar','Encerrar negociação','ghost');
+ else if(rs==='recusada')h=bt('comprador','+ Nova proposta do comprador',1)+bt('encerrar','Encerrar negociação','ghost');
+ else h=bt('aceitar','Aceitar '+vn(L.n),1)+bt('vendedor','+ Contraproposta do vendedor')+bt('comprador','+ Contraproposta do comprador')+bt('recusar','Recusar','dan')+bt('encerrar','Encerrar negociação','ghost');
+ h=`<div class="flex acts">${h}</div>`;const cx='<button type="button" class="btn ghost" data-a="negF" data-v="">Cancelar</button>';
+ if(F==='vendedor'||F==='comprador')h+=negForm(c,F);
+ else if(F==='recusar')h+=`<form id="negform" class="note" data-f="negref"><h3>Recusar a ${vn(L.n)} (${brl(L.valor)})</h3><div class="fld"><label for="rf_m">Motivo</label><select id="rf_m" name="mo">${['Valor abaixo do que o vendedor aceita','Valor acima do que o comprador pode pagar','Condições de pagamento','Prazo','Outro'].map(o=>`<option>${o}</option>`).join('')}</select></div><div class="fld"><label for="rf_d">Detalhe (opcional)</label><input id="rf_d" name="d" maxlength="160"></div><p class="hh">A versão fica no histórico como recusada; o comprador pode fazer uma nova proposta.</p><div class="flex mt"><button class="btn pri">Registrar recusa</button>${cx}</div></form>`;
+ else if(F==='encerrar')h+=`<form id="negform" class="note" data-f="negend" novalidate><h3>Encerrar a negociação</h3><div class="fld"><label for="en_t">O que aconteceu</label><select id="en_t" name="tipo">${['Comprador desistiu','Vendedor desistiu','Sem acordo'].map(o=>`<option>${o}</option>`).join('')}</select></div><div class="fld"><label for="en_m">Motivo</label><input id="en_m" name="m" maxlength="160"></div><p class="err" role="alert" data-err></p><div class="flex"><button class="btn dan">Encerrar</button>${cx}</div></form>`;
+ else if(F==='renovar')h+=`<form id="negform" class="note" data-f="negren" novalidate><h3>Renovar com os mesmos valores</h3>${dIn('rn_v','valid','Nova validade',addD(HOJE,2),{min:HOJE})}<p class="err" role="alert" data-err></p><div class="flex"><button class="btn pri">Renovar</button>${cx}</div></form>`;
+ else if(F==='aceitar'){const R=CS.filter(x=>x!==c&&x.cod===c.cod&&!x.acc&&!x.canc);h+=`<div id="negform" class="note"><p><b>Fechar por ${brl(L.valor)} (${L.forma}), ${vn(L.n)}?</b></p><p class="meta">${esc(compTxt(L))}</p><p class="meta">As frentes abrem; sinal e financiamento já nascem com estes valores e datas.${R.length?` ${R.length>1?R.length+' outras propostas':'A outra proposta'} deste imóvel ${R.length>1?'serão recusadas':'será recusada'} automaticamente, com o motivo registrado.`:''}</p><div class="flex"><button class="btn pri" id="negaccb" data-a="negacc">Confirmar aceite</button>${cx}</div></div>`}
+ return h}
+function qSel(id,n,dn,L,v,d,av){return `<div class="qw"><div class="fld"><label for="${id}">Quando paga</label><select id="${id}" name="${n}" data-ch="q">${L.map(([k,l])=>`<option value="${k}" ${k===v?'selected':''}${k==='f'?' data-fin'+(av?' disabled':''):''}>${l}</option>`).join('')}</select></div>${dIn(id+'d',dn,'Data',d,{w:1,hid:v!=='d'})}</div>`}
+function entRow(p,id,e,i,av){return `<div class="ent wide grid2">${mIn(`${p}_e${id}`,'ent',`Entrada ${i+1}`,e?e.v:null,{rm:i>0})}${qSel(`${p}_q${id}`,'entq','entd',EQ,e?e.q:'c',e?e.d:'',av)}</div>`}
+function compForm(p,o){const fin=o.forma==='financiado',av=o.forma==='à vista',ent=o.ent&&o.ent.length?o.ent:[null],sm=somaM(o);
+ return `${mIn(p+'_v','valor','Valor proposto',o.valor)}
+ <fieldset class="fld"><legend>Saldo pago por</legend><div class="rg">${[['financiado','Financiamento bancário'],['à vista','Escritura (à vista)']].map(([v,l])=>`<label><input type="radio" name="forma" value="${v}" data-ch="forma" ${o.forma===v?'checked':''}>${l}</label>`).join('')}</div></fieldset>
+ <fieldset class="fld comp"><legend>Condições de pagamento</legend><div class="grid2"><div class="wide grid2">${mIn(p+'_s','sinal','Sinal',o.sinal)}${qSel(p+'_sq','sinq','sind',SQ,o.sq||'a',o.sd,0).replace('Quando paga','Data prevista do sinal')}</div>
+ <div class="ents wide">${ent.map((e,i)=>entRow(p,i,e,i,av)).join('')}</div>
+ <div class="wide fld"><button type="button" class="btn sm" data-a="addparc" data-v="${p}">+ Entrada</button><p class="hh">Todas as entradas são pagas até a assinatura do contrato do banco: nada fica para depois do financiamento.</p></div>
+ ${mIn(p+'_f','fgts','FGTS (opcional)',o.fgts)}${mIn(p+'_sf','saldo',`<span data-sl>${fin?'Saldo financiado':av?'Saldo na escritura':'Saldo (financiado ou na escritura)'}</span>`,o.saldo)}</div>
+ <p class="soma ${sm[0]}" data-soma role="status">${sm[1]}</p>
+ <div class="finx" ${fin?'':'hidden'}><div class="grid2"><div class="fld"><label for="${p}_b">Banco</label><select id="${p}_b" name="banco" data-ch="banco"><option value="">Escolha o banco</option>${BANCOS.map(x=>`<option ${o.banco===x?'selected':''}>${x}</option>`).join('')}</select></div><div class="fld" data-bo ${o.banco==='Outro'?'':'hidden'}><label for="${p}_bo">Qual banco</label><input id="${p}_bo" name="bancoO" value="${esc(o.bancoO||'')}"></div></div>
+ <fieldset class="fld"><legend>Origem do financiamento</legend><div class="rg">${ORIG.map(v=>`<label><input type="radio" name="orig" value="${v}" ${o.orig===v?'checked':''}>${v===ORIG[1]?'Vai fazer com a ONE':'Já aprovado em outro lugar'}</label>`).join('')}</div><p class="hh">Feito com a ONE: a ONE ganha a comissão do banco e controla o processo. Vale oferecer.</p></fieldset>
+ ${dIn(p+'_pf','pfin','Previsão de assinatura do contrato do banco (se souber)',o.pfin,{h:'Usada para conferir que nenhuma entrada fica para depois do financiamento.'})}</div></fieldset>`}
+function negForm(c,q){const L=lastR(c),n=c.neg.length+1,o=JSON.parse(JSON.stringify(L));
+ return `<form id="negform" class="note" data-f="neg" data-q="${q}" data-cmp="1" data-tab="${c.vt||''}" novalidate><h3>${vn(n)} · ${q==='vendedor'?'Contraproposta do vendedor':rResp(c,L)==='recusada'?'Nova proposta do comprador':'Contraproposta do comprador'}</h3><p class="hh">Os valores da ${vn(L.n)} já estão preenchidos: mude o que mudou. A soma é conferida sozinha.</p>
+ ${compForm('ng',o)}${dIn('ng_val','valid','Validade',addD(HOJE,2),{min:HOJE})}
+ ${q==='vendedor'?'<label class="ck"><input type="checkbox" name="gil">O Gilson respondeu pelo vendedor (já conhece o vendedor)</label>':''}
+ <div class="fld"><label for="ng_obs">Observação (opcional)</label><textarea id="ng_obs" name="obs" rows="2"></textarea></div>
+ <p class="err" role="alert" data-err></p><div class="flex"><button class="btn pri">Registrar ${vn(n)}</button><button type="button" class="btn ghost" data-a="negF" data-v="">Cancelar</button></div></form>`}
+function compRead(f){const fd=new FormData(f),fo=fd.get('forma')||null,fin=fo==='financiado',eq=fd.getAll('entq'),ed=fd.getAll('entd');
+ return {valor:p100(fd.get('valor')),forma:fo,sinal:p100(fd.get('sinal')),sq:fd.get('sinq')||'a',sd:fd.get('sind')||null,ent:fd.getAll('ent').map((v,i)=>({v:p100(v),q:eq[i],d:ed[i]||null})),fgts:p100(fd.get('fgts')),saldo:p100(fd.get('saldo')),banco:fin?fd.get('banco')||null:null,bancoO:fin&&fd.get('banco')==='Outro'?(fd.get('bancoO')||'').trim()||null:null,orig:fin?fd.get('orig')||null:null,pfin:fin?fd.get('pfin')||null:null}}
+function vComp(r){if(!r.valor)return ['Informe o valor proposto.','valor'];if(!r.forma)return ['Escolha como o saldo é pago: financiamento bancário ou escritura (à vista).','forma'];const fin=r.forma==='financiado';
+ if(r.sinal&&r.sq==='d'&&!r.sd)return ['Escolha a data prevista do sinal.','sind'];
+ for(let i=0;i<r.ent.length;i++){const e=r.ent[i],n=i+1;if(e.v==null)continue;if(e.q==='d'&&!e.d)return [`Escolha a data da entrada ${n}.`,'entd',i];if(!fin&&e.q==='f')return [`À vista não há contrato de financiamento: escolha outro momento para a entrada ${n}.`,'entq',i];if(fin&&e.q==='d'&&r.pfin&&e.d>r.pfin)return [`A entrada ${n} (${fD(e.d)}) ficaria depois do contrato do banco (${fD(r.pfin)}). Nenhuma parcela pode ficar para depois do financiamento: o contrato do banco tem força de escritura.`,'entd',i]}
+ if(fin){if(!r.saldo)return ['Informe o saldo financiado.','saldo'];if(!r.banco)return ['Escolha o banco do financiamento.','banco'];if(r.banco==='Outro'&&!r.bancoO)return ['Escreva o nome do banco.','bancoO'];if(!r.orig)return ['Diga se o financiamento já está aprovado ou se vai ser feito com a ONE.','orig']}
+ return r.valor!==somaC(r)?[somaM(r)[1]+' Ajuste as parcelas para conferir com o valor proposto.','sinal']:null}
+function vHint(v,t){if(v==null)return HM;let s='Você digitou: '+mag(v);if(t){const d=v-t;s+=` · ${pctOf(d,t)} (${sgn(d)})`;if(d<-t*.35||d>t*.2)s+=`<br><span class="late">Confira o número: está muito ${d<0?'abaixo':'acima'} da tabela (${brl(t)}).</span>`}return s}
+function compLive(f){const r=compRead(f),s=f.querySelector('[data-soma]'),[cl,tx]=somaM(r);if(s){s.className='soma '+cl;s.textContent=tx}const v=f.querySelector('[name="valor"]'),h=v&&$('#'+v.id+'_h');if(h)h.innerHTML=vHint(r.valor,+f.dataset.tab||0)}
+function fErr(f,e){const p=f.querySelector('[data-err]');if(p)p.textContent=e[0];else toast(e[0]);const el=e[1]&&f.querySelectorAll(`[name="${e[1]}"]`)[e[2]||0];if(el){const w=el.closest('[data-qd]');if(w)w.hidden=false;el.focus()}}
+const rClean=r=>{r.ent=r.ent.filter(e=>e.v!=null);return r};
+
+function cmList(l){return l.length?`<ul class="plain">${l.slice().reverse().map(m=>`<li><div class="meta">${fDT(m.at)} · ${un(m.by)} · ${m.trk?TD(m.trk).n:'Geral'}${m.pub?' · <span class="badge b-wa">visível no Status</span>':''}</div>${esc(m.t)}</li>`).join('')}</ul>`:'<p class="meta">Nenhum comentário.</p>'}
+function cmForm(k){const id='cm_'+(k||'g');return `<form data-f="cmt" data-k="${k||''}" class="cmf"><div class="fld"><label for="${id}">Novo comentário</label><textarea id="${id}" name="t" rows="2"></textarea></div><label class="ck"><input type="checkbox" name="pub">Mostrar também na aba Status (o corretor verá)</label><button class="btn pri">Comentar</button></form>`}
+function tCmt(c){const l=S.cf?c.cm.filter(m=>(m.trk||'g')===S.cf):c.cm;const ks=['g','p',...(c.acc?tks(c):[])];
+ return `<div class="card"><h2>Comentários</h2><p class="meta">Por processo e por frente. Comentários internos nunca aparecem para o corretor.</p><div class="fld fp"><label for="cf">Mostrar</label><select id="cf" data-ch="cf"><option value="">Todos</option>${ks.map(k=>`<option value="${k}" ${S.cf===k?'selected':''}>${k==='g'?'Geral':TD(k).n}</option>`).join('')}</select></div>${cmList(l)}
+ <form data-f="cmt" data-k="" class="fz"><div class="fld fp"><label for="cmk">Sobre</label><select id="cmk" name="trk">${ks.map(k=>`<option value="${k==='g'?'':k}">${k==='g'?'Geral':TD(k).n}</option>`).join('')}</select></div><div class="fld"><label for="cmg">Novo comentário</label><textarea id="cmg" name="t" rows="2"></textarea></div><label class="ck"><input type="checkbox" name="pub">Mostrar também na aba Status (o corretor verá)</label><button class="btn pri">Comentar</button></form></div>`}
+function tHist(c){return `<div class="card"><h2>Histórico (auditoria)</h2><p class="meta">Tudo o que aconteceu: quem, o quê, antes e depois, quando. Nada é apagado.</p><ul class="plain">${evSorted(c).map(e=>`<li><div class="meta">${fDT(e.at)} · <b>${un(e.by)}</b>${e.trk?` · ${TD(e.trk).sh}`:''}</div>${esc(e.k)}${e.t?': '+esc(e.t):''}${e.b!==undefined||e.a!==undefined?`<div class="meta">Antes: ${esc(e.b??'—')} · Depois: ${esc(e.a??'—')}</div>`:''}</li>`).join('')}</ul></div>`}
+
+const DM=['Pedido do titular (LGPD)','Enviado por engano','Arquivo errado ou ilegível','Outro'];
+function tDocs(c){const priv=!isB();
+ let h=`<div class="card"><h2>Documentos</h2><p class="meta">Arquivos ficam em local privado. Cada abertura gera um link que vale 5 minutos e fica registrada no Histórico. O corretor não vê esta aba. Documentos pessoais podem ser apagados com motivo; certidões e comprovantes da venda ficam guardados. Comprovantes anexados nas frentes aparecem aqui também.</p>`;
+ CATS.forEach(p=>{const L=c.docs.filter(d=>d.cat===p);if(!L.length)return;h+=`<h3 class="gh">${p}</h3><ul class="plain">${L.map(d=>`<li class="dl"><span class="dn">${esc(d.nome)}<span class="meta">${d.tipo==='pessoal'?'documento pessoal':'documento da venda'} · ${fSize(d.size)} · ${fD(d.at)} · ${un(d.by)}${d.trk?' · também na frente '+TR[d.trk].n:''}</span></span><span class="flex"><button class="btn sm" data-a="docv" data-v="${d.id}">Ver</button>${d.tipo==='pessoal'?`<button class="btn sm dan" data-a="docdel" data-v="${d.id}" aria-expanded="${S.pend===d.id}">Apagar</button>`:''}</span>
+ ${S.pend===d.id?`<form data-f="docdel" data-id="${d.id}" class="note"><div class="fld"><label for="dm_${d.id}">Motivo para apagar</label><select id="dm_${d.id}" name="mo">${DM.map(o=>`<option>${o}</option>`).join('')}</select></div><div class="fld"><label for="dd_${d.id}">Detalhe (opcional)</label><input id="dd_${d.id}" name="d" maxlength="160"></div><p class="hh">Sem código do celular. A remoção fica no Histórico com o motivo.</p><div class="flex mt"><button class="btn dan">Apagar documento</button><button type="button" class="btn ghost" data-a="docdel" data-v="${d.id}">Cancelar</button></div></form>`:''}</li>`).join('')}</ul>`});
+ if(!c.docs.length)h+='<p class="empty">Nenhum documento ainda.</p>';
+ h+=`</div><form class="card" data-f="upl"><h2>Enviar documento</h2><div class="grid2"><div class="fld"><label for="u_p">Categoria</label><select id="u_p" name="cat">${CATS.map(x=>`<option>${x}</option>`).join('')}</select></div><div class="fld"><label for="u_t">Tipo</label><select id="u_t" name="tipo"><option value="pessoal">Documento pessoal</option><option value="venda" selected>Certidão / documento da venda</option></select></div>
+ <div class="fld"><label for="u_f">Arquivo</label><input id="u_f" name="file" type="file"></div><div class="fld"><label for="u_n">ou nome do arquivo (simulação)</label><input id="u_n" name="nome" placeholder="Ex.: Comprovante do sinal"></div></div><p class="hh">Sinal, ITBI, Financiamento, Escritura, Registro e Nota fiscal também aparecem na frente correspondente.</p><button class="btn pri mt">Enviar</button></form>
+ <div class="card"><h2>Pasta do processo</h2><p id="zipH" class="meta">${c.enc?'Só admins e o dono. Pede um motivo e o código do celular (MFA). O download fica registrado. Inclui hash; HD deve ser criptografado.':'Disponível quando o processo for encerrado.'}</p><button class="btn ${c.enc?'pri':''}" data-a="zip" ${c.enc&&priv?'':'disabled'} aria-describedby="zipH">Baixar pasta (.zip)</button></div>`;return h}
+
+const AIX='Não é parecer jurídico; confirme com advogado. A IA só aponta; quem decide é uma pessoa.';
+function aiPanel(c){const m=c.mn;return `<div class="card"><div class="th"><h2>Ajuda da IA</h2><span class="amo">AMOSTRA</span></div><p class="disc">${AIX}</p><div class="flex"><button class="btn" data-a="ctab" data-v="vers" ${m.ver.length<2?'disabled':''}>Comparar versões</button><button class="btn" data-a="ai" data-v="rev">IA: cláusulas a revisar</button></div>${S.ai==='rev'?`<div class="note"><p><b>Cláusulas a revisar</b> (referência: Código Civil):</p><ul><li><b>Cláusula 7, multa por desistência:</b> reduzir a multa diminui a proteção do vendedor (arts. 408 a 416).</li><li><b>Cláusula 9, natureza das arras:</b> arras penitenciais deixam o comprador desistir perdendo só o sinal (art. 420).</li><li><b>Cláusula 3, forma de pagamento:</b> confira que nenhuma parcela fica para depois do contrato do banco.</li></ul></div>`:''}</div>`}
+function tContrato(c){const m=c.mn;if(!m)return `<div class="card"><h2>Contrato</h2><p class="m0">A minuta começa quando a proposta é aceita.</p></div>`;
+ return `<div class="tabs sub" role="group" aria-label="Seções do contrato">${[['minuta','Minuta'],['vers',`Versões (${m.ver.length})`],['apont','Apontamentos']].map(([k,l])=>`<button data-a="ctab" data-v="${k}" aria-current="${S.ctab===k}">${l}</button>`).join('')}</div>`+({minuta:cMinuta,apont:cApont,vers:cVers}[S.ctab]||cMinuta)(c)}
+const ESTW={em_redacao:'em redação',aguardando:'aguardando aprovação',devolvida:'em ajuste (a anterior foi devolvida)'};
+function cMinuta(c){const m=c.mn,w=m.w,d=isAprov(),vv=m.ver.find(v=>v.n===m.vig),cs=c.t.ccv?c.t.ccv.sub:'',A=rAcc(c);
+ let h=`<div class="card"><h2>Minuta</h2><dl class="kv"><dt>Versão vigente</dt><dd><b>${m.vig?vn(m.vig):'nenhuma aprovada ainda'}</b>${vv?`<div class="meta">aprovada por ${un(vv.ap)} em ${fDT(vv.apAt)}${m.signed?' · assinada (D4Sign)':''}</div>`:''}</dd><dt>Rodada com as partes</dt><dd><b>${m.rod}</b></dd>`;
+ if(m.signed)h+=`</dl><p class="note">Contrato assinado na ${vn(m.vig)}. Nada mais a editar.</p>`;
+ else{const ne=Object.keys(w.txt).length;h+=`<dt>Cópia de trabalho</dt><dd><b>${vn(w.n)}</b> <span class="st ${w.est==='devolvida'?'er':w.est==='aguardando'?'wa':'on'}">${ESTW[w.est]}</span>${ne?`<div class="meta">${ne} cláusula${ne>1?'s':''} alterada${ne>1?'s':''}</div>`:''}</dd></dl><div class="flex acts">`;
+  if(w.est!=='aguardando')h+=(d?`<button class="btn pri" data-a="mn-ok">Aprovar ${vn(w.n)}</button>`:'')+`<button class="btn${d?'':' pri'}" data-a="mn-send">Enviar ${vn(w.n)} para aprovação</button>`;
+  else h+=`<button class="btn pri" data-a="mn-ok" ${d?'':'disabled'} aria-describedby="okH">Aprovar ${vn(w.n)}</button>${d?`<button class="btn" data-a="mn-dev" aria-expanded="${S.dev}">Devolver com apontamentos</button>`:''}`;
+  if(m.vig&&cs==='aprovado (versão vigente)')h+=`<button class="btn" data-a="mn-parts">Enviar ${vn(m.vig)} às partes</button>`;
+  if(m.vig&&['aprovado (versão vigente)','enviado às partes','em revisão pelas partes'].includes(cs))h+=`<button class="btn" data-a="mn-sign">Enviar ${vn(m.vig)} para assinatura (D4Sign)</button>`;
+  if(cs==='aguardando assinatura (D4Sign)')h+=`<button class="btn" data-a="mn-signed">Marcar como assinado</button>`;
+  h+=`</div><p id="okH" class="meta mt">${w.est==='aguardando'?(d?'Aprovar pede o código do seu celular (MFA).':'Gilson ou Marina aprovam a minuta. Os dois já foram avisados no WhatsApp.'):(d?'Você pode aprovar direto (vira a versão vigente; pede o código do celular) ou enviar para o outro aprovador revisar.':'Depois de enviar, Gilson ou Marina revisam e aprovam (vira a versão vigente) ou devolvem com apontamentos.')}</p>`;
+  if(S.dev&&d&&w.est==='aguardando')h+=`<form data-f="dev" class="note"><div class="fld"><label for="dv_c">Cláusula</label><select id="dv_c" name="cl">${CL.map(([n,t])=>`<option value="${n}">${n}. ${t}</option>`).join('')}</select></div><div class="fld"><label for="dv_t">O que ajustar</label><textarea id="dv_t" name="ped" rows="2" required></textarea></div><button class="btn pri">Devolver ao jurídico</button></form>`}
+ h+='</div>';
+ if(A)h+=`<div class="card"><h2>Condições de pagamento (cláusula 3)</h2><p class="meta">Vêm da proposta aceita (${vn(A.n)}). Nenhuma parcela fica para depois do contrato do banco.</p>${payList(A)}</div>`;
+ h+=aiPanel(c);
+ if(m.vig)h+=`<details class="card"><summary class="sum">Ler a versão vigente ${vn(m.vig)}</summary><ol class="cls">${CL.map(([n,t])=>`<li><b>${t}.</b> ${esc(clTx(m,n))}</li>`).join('')}</ol></details>`;
+ if(!m.signed&&w.est!=='aguardando')h+=`<form class="card" data-f="wcopy"><h2>Editar a cópia de trabalho ${vn(w.n)}</h2><div class="fld"><label for="wcl">Cláusula</label><select id="wcl" name="cl" data-ch="wcl">${CL.map(([n,t])=>`<option value="${n}" ${String(n)===S.wcl?'selected':''}>${n}. ${t}${w.txt[n]?' (alterada)':''}</option>`).join('')}</select></div><div class="fld"><label for="wtx">Texto da cláusula</label><textarea id="wtx" name="tx" rows="4">${esc(clTx(m,+S.wcl,true))}</textarea></div><button class="btn pri">Salvar na cópia de trabalho</button></form>`;
+ else if(!m.signed)h+='<p class="note">A cópia está em aprovação. A edição fica travada até alguém aprovar ou devolver.</p>';
+ return h}
+function vDiff(m,a,b){const A=m.ver.find(v=>v.n===a),B=m.ver.find(v=>v.n===b);if(!A||!B)return '';if(a===b)return '<p class="meta">Escolha duas versões diferentes.</p>';const ch=CL.filter(([n])=>vTx(A,n)!==vTx(B,n));return ch.length?`<ul class="plain">${ch.map(([n,t])=>`<li><div class="lt">Cláusula ${n}: ${t}</div><div class="meta">${vn(a)}: ${esc(vTx(A,n))}</div><div>${vn(b)}: <b>${esc(vTx(B,n))}</b></div></li>`).join('')}</ul><p class="meta">As outras ${CL.length-ch.length} cláusulas não mudaram.</p>`:'<p class="meta">Nenhuma diferença de texto entre as duas versões.</p>'}
+function cVers(c){const m=c.mn,V=m.ver;if(V.length>1){if(!V.some(v=>v.n===S.vA))S.vA=V[V.length-2].n;if(!V.some(v=>v.n===S.vB))S.vB=V[V.length-1].n}
+ const bd=v=>({vigente:'b-ok',devolvida:'b-er'})[v.st]||'',R=V.slice().reverse();let day='';
+ let h=`<div class="card"><h2 id="versH" tabindex="-1">Versões do contrato</h2><p class="meta">Numeradas v1, v2, v3… com data e hora: pode haver várias no mesmo dia. Toque em "Ler" para abrir só para leitura. <span class="amo">AMOSTRA</span> textos de exemplo.</p><ul class="plain">`;
+ h+=R.map(v=>{const dy=v.at.slice(0,10),nd=R.filter(x=>x.at.slice(0,10)===dy).length,hd=dy!==day&&nd>1?`<li class="gh">${fD(dy)} · ${nd} versões no mesmo dia</li>`:'';day=dy;return hd+`<li><div class="dl"><span class="dn"><b>${vn(v.n)}</b> <span class="badge ${bd(v)}">${vSt(m,v)}</span><span class="meta">redigida por ${un(v.by)} em ${fDT(v.at)} · ${v.ap?`aprovada por ${un(v.ap)} em ${fDT(v.apAt)}`:`devolvida por ${un(v.dev)}${v.devAt?' em '+fDT(v.devAt):''}`}</span></span><span class="flex"><button class="btn sm" data-a="vread" data-v="${v.n}" aria-expanded="${S.vRead===v.n}">${S.vRead===v.n?'Fechar':'Ler'}</button><button class="btn sm ghost" data-a="vpdf" data-v="${v.n}">Baixar PDF</button></span></div>${S.vRead===v.n?`<div class="note"><p><b>${vn(v.n)} · somente leitura</b></p><ol class="cls">${CL.map(([n,t])=>`<li><b>${t}.</b> ${esc(vTx(v,n))}</li>`).join('')}</ol></div>`:''}</li>`}).join('')||'<li class="meta">Nenhuma versão aprovada ainda.</li>';
+ h+=`</ul>${m.signed?'':`<p class="meta mt">Cópia de trabalho: <b>${vn(m.w.n)}</b> (${ESTW[m.w.est]}). Ela vira versão quando é aprovada ou devolvida.</p>`}</div>`;
+ if(V.length>1)h+=`<div class="card"><h2>Comparar duas versões</h2><div class="grid2"><div class="fld"><label for="vA">De</label><select id="vA" data-ch="vA">${V.map(v=>`<option value="${v.n}" ${v.n===S.vA?'selected':''}>${vn(v.n)} · ${fDT(v.at)}</option>`).join('')}</select></div><div class="fld"><label for="vB">Para</label><select id="vB" data-ch="vB">${V.map(v=>`<option value="${v.n}" ${v.n===S.vB?'selected':''}>${vn(v.n)} · ${fDT(v.at)}</option>`).join('')}</select></div></div>${vDiff(m,S.vA,S.vB)}</div>`;
+ if(m.log.length)h+=`<div class="card"><h2>Envios, aprovações e devoluções</h2><ul class="plain">${m.log.slice().reverse().map(l=>`<li><div class="meta">${fDT(l.at)} · ${un(l.by)}</div>${esc(l.t)}</li>`).join('')}</ul></div>`;
+ return h}
+function cApont(c){const m=c.mn,ab=m.ap.filter(a=>!a.dec).length,re=m.ap.filter(a=>a.rein).length,itn=!isB();
+ let h=`<div class="card"><h2>Apontamentos</h2><p class="tn">Abertos <b>${ab}</b> · Reincidentes <b>${re}</b> · Total <b>${m.ap.length}</b></p><p class="meta">Cada pedido das partes vira um apontamento por cláusula. Quando o mesmo ponto volta, aparece como <b>reincidente</b>, ligado ao pedido anterior.</p></div>`+aiPanel(c);
+ h+=m.ap.slice().reverse().map(a=>{const pv=a.rein&&m.ap.find(x=>x.id===a.rein);return `<article class="card"><div class="th"><h3>Cláusula ${a.cl}: ${CLn(a.cl)}</h3><span class="flex nw">${a.rein?'<span class="badge b-wa">Reincidente</span>':''}<span class="badge ${a.dec?'b-ok':'b-in'}">${a.dec||'aberto'}</span></span></div>
+ <p class="mt"><b>Pedido:</b> ${esc(a.ped)}</p><p class="meta">Pediu: ${esc(a.quem)} · entrou na ${vn(a.v)} · decide: ${un(a.decide)}${pv?` · já pedido na ${vn(pv.v)} (${pv.dec||'aberto'})`:''}</p>
+ ${a.dec?`<p><b>Decisão:</b> ${a.dec}${a.just?': '+esc(a.just):''}</p>`:itn?`<form data-f="dec" data-id="${a.id}" class="grid2 fz"><div class="fld"><label for="d_${a.id}">Decisão</label><select id="d_${a.id}" name="dec"><option>aceito</option><option>recusado</option><option>ajustado</option></select></div><div class="fld"><label for="j_${a.id}">Justificativa</label><input id="j_${a.id}" name="just"></div><div><button class="btn pri">Salvar decisão</button></div></form>`:''}</article>`}).join('');
+ if(itn)h+=`<form class="card" data-f="apt"><h2>Novo apontamento</h2><div class="grid2"><div class="fld"><label for="ap_c">Cláusula</label><select id="ap_c" name="cl">${CL.map(([n,t])=>`<option value="${n}">${n}. ${t}</option>`).join('')}</select></div><div class="fld"><label for="ap_q">Quem pediu</label><select id="ap_q" name="quem">${['comprador','vendedor','advogado do comprador','advogado do vendedor','interno'].map(x=>`<option>${x}</option>`).join('')}</select></div></div><div class="fld"><label for="ap_t">Pedido</label><textarea id="ap_t" name="ped" rows="2" required></textarea></div><button class="btn pri">Registrar apontamento</button></form>`;
+ return h}
+
+/* ---------- Status (D32): onde estamos, próximo passo, etapas com datas, linha do tempo curta ---------- */
+function onde(c){if(c.enc)return 'Venda concluída: as chaves foram entregues e o processo foi encerrado.';
+ if(c.canc)return c.canc.tipo==='recusada'?'A proposta foi recusada; a negociação terminou.':c.canc.tipo==='desistencia'?'O negócio foi desfeito: houve desistência.':'O processo foi cancelado.';
+ if(!c.acc){const L=lastR(c),rs=L&&rResp(c,L);if(!L)return 'A proposta está sendo registrada.';if(rs==='expirada')return `A proposta ${vn(L.n)} venceu em ${fD(L.valid)} sem resposta; pode ser renovada.`;if(rs==='recusada')return 'A última proposta foi recusada. O comprador pode fazer uma nova.';
+  if(L.quem==='comprador')return L.n===1?'A proposta chegou e o Gilson vai avaliar e levar ao vendedor.':'O comprador fez uma nova oferta; agora é a vez do vendedor responder.';return 'O vendedor respondeu com outro valor; agora é a vez do comprador.'}
+ const k=epKey(c);if(k==='enc')return 'Tudo concluído; falta só encerrar o processo.';const T=c.t[k],s=T.sub||'';
+ return {sinal:'Falta o pagamento do sinal.',docs:s==='certidão positiva em análise'?'Uma certidão apontou um problema e o jurídico está analisando antes de seguir.':'Estamos juntando os documentos e as certidões de quem compra e de quem vende.',
+ ccv:/assinatura/.test(s)?'O contrato está com as partes para assinar.':/revisão|enviado/.test(s)?'O comprador e o vendedor estão revisando o contrato.':'O contrato de compra e venda está sendo preparado.',
+ fin:s==='assinado'&&!T.f.itd?'O contrato do banco foi assinado; falta pagar o ITBI para seguir para o registro.':/reprovado/.test(s)?'O banco negou o crédito; estamos tentando outro caminho.':'O banco está cuidando do financiamento.',
+ esc:'A escritura está sendo preparada no cartório (antes dela, o ITBI precisa estar pago).',reg:s==='em exigência'?'O cartório pediu um ajuste (exigência); estamos resolvendo para concluir o registro.':s?'O imóvel está sendo registrado no cartório.':'Agora é o registro no cartório.',
+ fim:'Falta o encerramento: pagamento ao vendedor, chaves e nota fiscal.'}[k]}
+function doneAt(c,k){if(k==='p'){const e=c.ev.find(e=>e.k==='Proposta aceita');return e&&e.at}const T=c.t[k];if(['fin','esc'].includes(k)&&T.f.itd)return T.f.itd;if(k==='reg'&&T.f.rdat)return T.f.rdat;const e=c.ev.slice().reverse().find(e=>e.trk===k&&e.a===TR[k].done);return e&&e.at}
+function stepsH(c){const ks=['p',...tks(c)],cu=epKey(c),L=lastR(c);return `<ol class="tl stp">${ks.map(k=>{const T=getT(c,k),d=k==='p'?c.acc:c.acc&&isDone(c,k),da=d&&doneAt(c,k),now=k===cu,nx=T&&T.nx;
+ let s=d?`concluída${da?' em '+fD(da):''}`:k==='p'?(c.canc?esc(CT[c.canc.tipo]):L?`${vn(L.n)} · ${rResp(c,L)||'aguardando resposta'}`:'em registro'):!c.acc?'depois do aceite':T.sub?esc(subTxt(c,k)):'ainda não começou';
+ if(!d&&nx&&!c.canc&&!c.enc)s+=` · próximo passo ${prz(nx.p)}`;
+ if(!d&&k==='reg'&&T&&T.f.rent)s+=` · previsão até ${fD(addD(T.f.rent,30))}`;
+ if(!d&&k==='fin'&&T&&T.f.prev)s+=` · assinatura prevista para ${fD(T.f.prev)}`;
+ if(!d&&k==='esc'&&T&&T.f.dh)s+=` · marcada para ${fDT(T.f.dh)}`;
+ return `<li class="${d?'d':now?'c':T&&T.sub?'a':'f'}"><b>${TD(k).n}</b>${now?' <span class="badge b-in">agora</span>':''}<span class="meta">${s}</span></li>`}).join('')}</ol>`}
+const tlLi=e=>`<li><div class="meta">${fD(e.at)} · ${un(e.by)}</div>${esc(e.pub)}</li>`;
+function tStatus(c){const b=isB(),x=allNx(c),f=x[0],pubs=evSorted(c).filter(e=>e.pub);
+ let h=`<div class="card"><h2>Onde estamos</h2><p class="big">${esc(onde(c))}</p>`;
+ if(f)h+=`<p class="m0"><b>Próximo passo:</b> ${esc(f.t)}</p><p class="meta">Com ${un(f.r)} · ${prz(f.p)}${x.length>1?` · e mais ${x.length-1} coisa${x.length>2?'s':''} andando ao mesmo tempo`:''}</p>`;
+ if(!c.enc&&!c.canc)h+=`<p class="meta">Previsão das chaves e do encerramento: <b>${c.prev?fMes(c.prev):'ainda sem previsão'}</b> (aproximada)${b?'. Use para programar o recebimento da sua comissão.':'.'}</p>`;
+ h+=`</div><div class="card"><h2>As etapas</h2><p class="meta">Depois do aceite algumas andam ao mesmo tempo. "Agora" marca a etapa principal.</p>${stepsH(c)}</div>`;
+ if(!c.acc&&b)h+=negCard(c,true);else if(!c.acc)h+=`<p class="meta">A proposta completa, versão por versão, fica na aba Proposta. <button class="btn sm" data-a="tab" data-v="trilhas">Ver a proposta</button></p>`;
+ h+=`<div class="card"><h2>O que já aconteceu</h2><ul class="tl">${pubs.slice(0,5).map(tlLi).join('')}</ul>${pubs.length>5?`<details class="mt"><summary class="sum">Ver tudo (${pubs.length})</summary><ul class="tl">${pubs.slice(5).map(tlLi).join('')}</ul></details>`:''}<p class="meta mt">${b?'Aqui aparecem só papéis (comprador, vendedor): sem nomes das partes, documentos ou comentários internos.':'O corretor vê esta aba.'}</p></div>
+ <form class="card" data-f="scmt"><div class="fld"><label for="sc">Comentar</label><textarea id="sc" name="t" rows="2"></textarea></div>${b?'<fieldset class="fld"><legend>Quem vê</legend><div class="rg"><label><input type="radio" name="vis" value="status" checked>Visível no Status</label><label><input type="radio" name="vis" value="equipe">Só equipe ONE</label></div></fieldset>':'<p class="hh">Aparece aqui no Status; o corretor vê.</p>'}<button class="btn pri mt">Comentar</button></form>`;
+ return h}
+
+/* ---------- registrar proposta (D18, D23, D24, D29) ---------- */
+function vNovo(){const b=isB();return `<button class="btn ghost sm back" data-a="go" data-v="proc">${svg('chl',18)}Voltar</button><h1 tabindex="-1">Registrar proposta</h1><p class="meta">A proposta abre um processo novo como ${vn(1)}. O Gilson é avisado no WhatsApp na hora.</p>
+ <form class="card mt" data-f="prop" data-cmp="1" data-tab="" novalidate><div class="fld"><label for="p_im">Imóvel (busca no Vista)</label><select id="p_im" name="im" data-ch="pim"><option value="">Escolha o imóvel</option>${VISTA.map((v,i)=>`<option value="${i}">${esc(v.im)} · ${v.cod}</option>`).join('')}</select><p class="hh" id="p_riv"></p></div>
+ ${mIn('p_vt','','Valor de tabela (do Vista)',null,{ro:1,h:'Escolha o imóvel: o valor vem do Vista e não muda aqui.'})}
+ ${b?'':`<div class="fld"><label for="p_cor">Corretor</label><select id="p_cor" name="cor">${['corA','corB','corC'].map(u=>`<option value="${u}">${un(u)}</option>`).join('')}</select><p class="hh">O corretor escolhido passa a acompanhar o processo na hora.</p></div>`}
+ <div class="fld"><label for="p_comp">Comprador</label><input id="p_comp" name="comp" autocomplete="off"></div>
+ <details class="opt"><summary class="sum">Contato e documento do comprador (opcional)</summary><div class="grid2">${xIn('p_tel','tel','Telefone (WhatsApp)','','tel',{im:'tel',ph:'+55 (DDD) 9XXXX-XXXX'})}${xIn('p_doc','doc','CPF ou CNPJ','','doc')}${xIn('p_cep','cep','CEP','','cep')}</div><p class="hh">Só a equipe ONE vê estes dados depois de registrados. CPF e CNPJ têm os dígitos conferidos.</p></details>
+ ${compForm('np',{forma:null,ent:[null],sq:'a'})}
+ ${dIn('p_val','valid','Validade da proposta',addD(HOJE,2),{min:HOJE})}
+ <div class="fld"><label for="p_obs">Observações (opcional)</label><textarea id="p_obs" name="obs" rows="2" placeholder="Ex.: comprador pede 60 dias para a vistoria do banco"></textarea></div>
+ <p class="err" role="alert" data-err></p><button class="btn pri">Registrar proposta</button></form>`}
+
+/* ---------- acessos ---------- */
+function vAcc(){const cs=visCases();const c=CS.find(x=>x.id===S.acc)||cs[0];S.acc=c.id;const d=isDono();const add=['corA','corB','corC'].filter(u=>!c.part.includes(u));
+ return `<div class="hd"><h1 tabindex="-1">Acessos</h1></div><div class="card mt"><div class="fld"><label for="accSel">Processo</label><select id="accSel" data-ch="acc">${cs.map(x=>`<option value="${x.id}" ${x.id===c.id?'selected':''}>${esc(x.im)} · ${x.cod} · ${un(x.cor)}</option>`).join('')}</select></div>
+ <h2 class="mt">Corretores que acompanham este processo</h2><p class="meta">Dono e admins veem todos os processos. Corretores só veem os processos em que estão aqui, e só a aba Status. Remover tem efeito na hora.</p>
+ <ul class="plain">${c.part.map(u=>`<li class="dl"><span>${un(u)} <span class="badge">${ROLE[USERS[u].r]}</span>${u===c.cor?' <span class="meta">(registrou a proposta)</span>':''}</span><button class="btn sm dan" data-a="accrm" data-v="${u}">Remover acesso</button></li>`).join('')||'<li class="meta">Nenhum corretor.</li>'}</ul>
+ ${add.length?`<form data-f="accadd" class="flex mt"><label for="acA" class="sr">Corretor</label><select id="acA" name="u" class="wauto">${add.map(u=>`<option value="${u}">${un(u)}</option>`).join('')}</select><button class="btn pri">Dar acesso</button></form>`:''}</div>
+ <div class="card"><h2>Papéis no sistema</h2><p class="meta">${d?'Só você (dono) concede ou retira papéis, e só você vê o painel Financeiro. O dono entra com senha e código no celular (MFA).':'Só o Gilson concede ou retira papéis.'}</p>
+ <table><thead><tr><th scope="col">Pessoa</th><th scope="col">Papel</th></tr></thead><tbody>${Object.keys(USERS).map(u=>`<tr><td>${un(u)}${USERS[u].x?` <span class="meta">(${USERS[u].x})</span>`:''}</td><td>${d&&u!=='gilson'?`<label class="sr" for="ro_${u}">Papel de ${un(u)}</label><select id="ro_${u}" data-ch="role" data-v="${u}">${['admin','corretor'].map(r=>`<option value="${r}" ${USERS[u].r===r?'selected':''}>${ROLE[r]}</option>`).join('')}</select>`:ROLE[USERS[u].r]+(u==='gilson'?' · MFA ativo':'')}</td></tr>`).join('')}</tbody></table></div>`}
+
+/* ---------- triagem ---------- */
+function vTri(){const its=TRI.filter(t=>t.c===S.tc),F=S.tf,sh=its.filter(t=>F==='arq'?t.arq:!t.arq&&(F==='todos'||t.p===F)),cn=p=>its.filter(t=>!t.arq&&t.p===p).length;
+ let h=`<div class="hd"><h1 tabindex="-1">Triagem</h1><span class="amo">AMOSTRA</span></div><p class="meta lead">A IA lê suas conversas nos horários abaixo, liga cada uma ao processo, separa por prioridade e sugere uma resposta. <b>Nada é enviado sem você.</b></p><p class="meta">Área fechada: só Gilson e Raphael veem conversas, análises e prioridades.</p>
+ <div class="tabs" role="group" aria-label="Canal">${[['wa','WhatsApp'],['em','E-mail']].map(([k,l])=>`<button data-a="tc" data-v="${k}" aria-current="${S.tc===k}">${l} <span class="tc">(${TRI.filter(t=>t.c===k&&!t.lida&&!t.arq).length} novas)</span></button>`).join('')}</div>
+ ${S.tc==='em'?'<p class="note">E-mail: falta o admin do Google Workspace da ONE marcar o app como confiável. Até lá, esta aba é só demonstração.</p>':''}
+ <div class="runb"><button class="btn pri" data-a="trun" ${S.prog!==null?'disabled':''}>Analisar agora</button>${S.prog!==null?`<div class="prog" id="pg" role="progressbar" aria-label="Análise em andamento" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${S.prog}"><i id="pgi" style="width:${S.prog}%"></i></div><p id="pgt" class="meta">Lendo conversas novas…</p>`:''}</div>
+ <div class="pills" role="group" aria-label="Filtrar por prioridade">${[['todos','Todas',null],['P1','P1',cn('P1')],['P2','P2',cn('P2')],['P3','P3',cn('P3')],['Ignorar','Ignorar',null],['arq','Arquivadas',null]].map(([k,l,n])=>`<button class="pill" data-a="tf" data-v="${k}" aria-pressed="${S.tf===k}">${l}${n!==null?` <span class="n">${n}</span>`:''}</button>`).join('')}</div><div class="stack mt">`;
+ h+=sh.map(t=>{const c=CS.find(x=>x.id===t.cid);return `<article class="card tri ${t.lida?'':'unr'}"><div class="th"><h3>${t.lida?'':'<span class="dot" aria-hidden="true"></span>'}${esc(t.de)}${t.lida?'':'<span class="sr"> (não lida)</span>'}</h3><span class="badge ${t.p==='P1'?'b-er':t.p==='P2'?'b-wa':''}">${t.p}</span></div>
+ <p class="meta">${c?`Processo: ${esc(c.im)} · etapa: ${esc(ep(c))}`:'Sem processo ligado'}</p><p>${esc(t.res)}</p>
+ <div class="fld fp"><label for="tp_${t.id}">Prioridade</label><select id="tp_${t.id}" data-ch="tp" data-v="${t.id}">${['P1','P2','P3','Ignorar'].map(p=>`<option ${p===t.p?'selected':''}>${p}</option>`).join('')}</select></div>
+ ${t.dr?`<div class="fld"><label for="dr_${t.id}">Rascunho de resposta (você revisa antes)</label><textarea id="dr_${t.id}" rows="2">${esc(t.dr)}</textarea></div>`:''}
+ <div class="flex">${t.dr?`<button class="btn sm pri" data-a="tcopy" data-v="${t.id}">Copiar rascunho</button>`:''}<button class="btn sm" data-a="tread" data-v="${t.id}" ${t.lida?'disabled':''}>Marcar como lida</button><button class="btn sm" data-a="tarq" data-v="${t.id}" ${t.arq?'disabled':''}>Arquivar</button><button class="btn sm ghost" data-a="topen" data-v="${t.id}">${c?'Abrir processo':'Abrir conversa'}</button></div></article>`}).join('')||'<p class="empty">Nada neste filtro.</p>';
+ h+='</div>';
+ if(S.tc==='wa')h+=`<details class="card mt" open><summary class="sum">Grupos (à parte)</summary><ul class="plain">${GR.map(g=>`<li><div class="lt">${g[0]}</div><span class="meta">${g[1]}</span></li>`).join('')}</ul></details>`;
+ h+=`<div class="card${S.tc==='wa'?'':' mt'}"><h2>Horários da análise</h2><ul class="plain">${TT.map((t,i)=>`<li class="flex"><label class="sr" for="tt${i}">Horário ${i+1}</label><input id="tt${i}" type="time" value="${t}" data-ch="tt" data-i="${i}" class="wauto"><button class="btn sm ghost" data-a="ttrm" data-v="${i}" aria-label="Remover horário ${t}">Remover</button></li>`).join('')}</ul><div class="flex mt"><button class="btn sm" data-a="ttadd">+ Adicionar horário</button><label class="ck"><input type="checkbox" data-ch="du" ${DU?'checked':''}>Só em dias úteis</label></div></div>`;return h}
+
+/* ---------- avisos ---------- */
+const appl=(u,t)=>t[3]==='int'?!isB(u):t[3]==='dono'?u==='gilson':isB(u);
+function digest(){const dec=CS.filter(c=>isDec(c,'gilson')).length,lt=CS.filter(late).length,p1=TRI.filter(t=>t.p==='P1'&&!t.arq).length;return `Bom dia, Gilson! Hoje: ${dec} decisões esperando você, ${lt} processos atrasados e ${p1} conversas P1 na triagem. Abrir: link do app.`}
+function vAv(){const d=isDono(),ppl=d?Object.keys(USERS):[S.me];
+ let h=`<div class="hd"><h1 tabindex="-1">Avisos</h1></div><p class="meta lead">Os avisos saem pela linha interna de WhatsApp da ONE e por e-mail. As mensagens levam só o código do imóvel, a etapa e um link: nunca nomes, CPF ou valores.</p>`;
+ if(d)h+=`<div class="card"><h2>Resumo diário do Gilson</h2><div class="fld fp"><label for="dig">Horário do resumo</label><input id="dig" type="time" value="${DIG}" data-ch="dig"></div><p class="note"><b>Prévia (${DIG}):</b> ${esc(digest())}</p></div>`;
+ ppl.forEach(u=>{h+=`<fieldset class="card"><legend><b>${un(u)}</b> <span class="meta">· ${ROLE[USERS[u].r]}</span></legend>${NT.filter(t=>appl(u,t)).map(t=>`<label class="ck"><input type="checkbox" data-ch="av" data-u="${u}" data-k="${t[0]}" ${AV[u][t[0]]?'checked':''}><span>${t[1]} <span class="meta">· ${t[2]}</span></span></label>`).join('')}</fieldset>`});
+ return h}
+
+/* ---------- simulações guiadas ---------- */
+const W=(to,txt)=>W2(SIM.c,to,txt);
+const TV=(tab,trk,ctab,o)=>Object.assign({scr:'ficha',tab,trk,ctab},o);
+const RF=[{q:'c',v:1100000,s:20000,sq:'h24',e:[[180000,'c']],sf:900000,b:'Itaú',o:'fora',val:addD(HOJE,2)},{q:'v',v:1250000,s:50000,e:[[200000,'c']],sf:1000000,b:'Itaú',o:'fora',val:addD(HOJE,2)},{q:'c',v:1180000,s:30000,sq:'h48',e:[[200000,'c']],sf:950000,b:'Itaú',o:'fora',val:addD(HOJE,2)},
+ {q:'c',v:1215000,s:40000,e:[[150000,'c'],[100000,'f']],f:65000,sf:860000,b:'Caixa',o:'one',pf:addD(HOJE,45),val:addD(HOJE,2)},{q:'g',v:1230000,s:40000,e:[[150000,'c'],[115000,'f']],f:65000,sf:860000,b:'Caixa',o:'one',pf:addD(HOJE,45),val:addD(HOJE,1),ob:'Valor final do vendedor.'}];
+const NEG_FIN=[
+{w:'corA',v:TV('status'),x:'Corretor A registra a proposta pelo celular: R$ 1.100.000,00 por uma casa de tabela R$ 1.290.000,00. Sinal em até 24 h, entrada na entrega das certidões e saldo financiado (Itaú, já aprovado). A soma é conferida e vira a v1.',r:()=>{const n=SIM.mk();CS.unshift(n);addRound(n,RD(RF[0],'corA'),'corA')},n:[['Gilson','Proposta registrada']]},
+{w:'gilson',v:{scr:'proc',filt:'decisao'},x:'Gilson abre o celular: a proposta aparece em "Aguardando minha decisão" e em "Não vistos".',r:()=>{}},
+{w:'gilson',v:TV('trilhas','p'),x:'O vendedor pede R$ 1.250.000,00 com sinal maior: Gilson toca em "+ Contraproposta do vendedor" e nasce a v2. Só existem as abinhas usadas: v1 e v2.',r:c=>{mv(c,'p','em negociação com o vendedor','gilson',false);addRound(c,RD(RF[1]),'gilson')},n:[['Corretor A','Contraproposta do vendedor']]},
+{w:'corA',v:TV('status'),x:'O comprador sobe para R$ 1.180.000,00, com sinal em até 48 h. Corretor A registra a v3 na aba Status.',r:c=>addRound(c,RD(RF[2]),'corA'),n:[['Gilson','Contraproposta do comprador']]},
+{w:'gilson',v:TV('trilhas','p'),x:'O vendedor não aceita menos de R$ 1.220.000,00. Gilson registra a recusa com o motivo. As 3 versões continuam lá.',r:c=>refuse(c,'Valor abaixo do que o vendedor aceita: não desce de R$ 1.220.000,00 com essa entrada.','gilson'),n:[['Corretor A','Proposta recusada']]},
+{w:'corA',v:TV('status'),x:'O comprador volta com outra composição (v4): R$ 1.215.000,00, uma entrada nas certidões, outra na assinatura do contrato do banco, FGTS e saldo pela Caixa feito com a ONE.',r:c=>addRound(c,RD(RF[3]),'corA'),n:[['Gilson','Nova proposta']]},
+{w:'gilson',v:TV('trilhas','p',null,{rv:'all'}),x:'O vendedor liga. Gilson abre a aba "Todas" e tem as 4 versões numa tela só, no lugar do papel da pastinha. Ele responde pelo vendedor: R$ 1.230.000,00 (v5).',r:c=>addRound(c,RD(RF[4]),'gilson'),n:[['Corretor A','Contraproposta']]},
+{w:'gilson',v:TV('trilhas','p'),x:'O comprador aceita. Gilson toca em Aceitar v5: fecha por R$ 1.230.000,00, financiado. As frentes abrem; sinal e financiamento nascem com os valores e datas da v5.',r:c=>acceptRound(c,'gilson'),n:[['Corretor A','Proposta aceita']]}];
+const NEG_VIS=[
+{w:'corA',v:TV('status'),x:'Corretor A registra a proposta: R$ 750.000,00 com saldo na escritura (à vista). Os campos do banco somem.',r:()=>{const n=SIM.mk();CS.unshift(n);addRound(n,RD({q:'c',v:750000,fo:'av',s:75000,sf:675000,val:addD(HOJE,2)},'corA'),'corA')},n:[['Gilson','Proposta registrada']]},
+{w:'gilson',v:TV('trilhas','p'),x:'O vendedor pede R$ 770.000,00 (v2).',r:c=>{mv(c,'p','em negociação com o vendedor','gilson',false);addRound(c,RD({q:'v',v:770000,fo:'av',s:77000,sf:693000,val:addD(HOJE,2)}),'gilson')},n:[['Corretor A','Contraproposta do vendedor']]},
+{w:'gilson',v:TV('trilhas','p'),x:'O comprador aceita: Gilson marca Aceitar. As frentes abrem, com escritura no lugar do financiamento.',r:c=>acceptRound(c,'gilson'),n:[['Corretor A','Proposta aceita']]}];
+const ev=(c,k,s,nome,by)=>addDoc(c,{cat:EVD[k].find(x=>x[0]===s)[2],nome,trk:k,slot:s},by);
+const TAIL=[
+{w:'tami',v:TV('trilhas','sinal'),x:'Primeira frente: o sinal. O comprador paga na data combinada; Tami informa a data pelo calendário e anexa o comprovante ali mesmo (ele aparece também em Documentos).',r:c=>{mv(c,'sinal','aguardando pagamento','tami');setF(c,'sinal',{pago:HOJE},'tami');ev(c,'sinal','comp_sinal','Comprovante do sinal (amostra).pdf','tami');mv(c,'sinal','pago','tami','Sinal pago.')},n:[['Corretor A','Sinal pago']]},
+{w:'tami',v:TV('trilhas','docs'),x:'Tami pede os documentos; eles chegam aos poucos e o checklist fica completo.',r:c=>{mv(c,'docs','solicitados','tami');setF(c,'docs',{chk:CHK.slice(0,9)},'tami');mv(c,'docs','completos','tami');setNx(c,'docs','marina','Emitir as certidões',addD(HOJE,2),'tami')},n:[['Marina','Próxima ação é sua']]},
+{w:'marina',v:TV('trilhas','docs'),x:'Marina emite as certidões. Uma volta positiva (protesto); ela analisa e, com a carta de anuência, aprova.',r:c=>{setF(c,'docs',{chk:CHK.slice()},'marina');mv(c,'docs','certidões emitidas','marina');mv(c,'docs','certidão positiva em análise','marina','Documentos: uma certidão veio com apontamento e o jurídico está analisando.');mv(c,'docs','aprovado pelo jurídico','marina');setNx(c,'docs',null)}},
+{m:'fin',w:'josi',v:TV('trilhas','fin'),x:'Em paralelo, o financiamento anda com banco e valores da proposta aceita (Caixa, feito pela ONE): simulação e crédito aprovado.',r:c=>{['documentação do comprador','simulação','análise de crédito: em análise'].forEach(s=>mv(c,'fin',s,'josi'));mv(c,'fin','análise de crédito: aprovado','josi','Financiamento: crédito aprovado pelo banco.')},n:[['Corretor A','Crédito aprovado']]},
+{m:'vista',w:'tami',v:TV('trilhas','esc'),x:'Em paralelo, a escritura começa: Tami junta os documentos com o cartório.',r:c=>{mv(c,'esc','documentos da escritura','tami');setF(c,'esc',{cart:'1º Tabelião de Notas (amostra)'},'tami')}},
+{w:'marina',v:TV('contrato',null,'minuta'),x:'Marina redige o contrato: as condições de pagamento vêm da proposta aceita. Ela envia a v1 para aprovação.',r:c=>{mv(c,'ccv','em redação','marina');wEdit(c,'marina',4,'As chaves são entregues em até 30 dias após o registro.');mnSend(c,'marina')},n:[['Gilson, Marina e Raphael','Minuta v1 aguardando aprovação']]},
+{w:'gilson',mfa:'Aprovar a minuta v1',v:TV('contrato',null,'minuta'),x:'Gilson aprova a v1 com o código do celular. Ela vira a versão vigente.',r:c=>mnOk(c,'gilson'),n:[['Marina','Minuta aprovada']]},
+{w:'marina',v:TV('contrato',null,'apont'),ai:'rev',x:'Marina envia a v1 às partes. O advogado do comprador devolve 3 pedidos: cada um vira um apontamento por cláusula.',r:c=>{mnParts(c,'marina');addAp(c,'marina',7,'advogado do comprador','Reduzir a multa por desistência de 20% para 5%.');addAp(c,'marina',9,'advogado do comprador','Arras penitenciais em vez de confirmatórias.');addAp(c,'marina',4,'advogado do comprador','Chaves em 60 dias após o registro.')}},
+{w:'marina',v:TV('contrato',null,'apont'),x:'Marina decide (recusa 2, ajusta 1) e envia a v2 para aprovação.',r:c=>{const a=c.mn.ap;decAp(c,'marina',a[0],'recusado','Desequilibra a garantia do vendedor.');decAp(c,'marina',a[1],'recusado','Tira garantia do vendedor (CC art. 420).');decAp(c,'marina',a[2],'ajustado','Fica em 45 dias.');wEdit(c,'marina',4,'As chaves são entregues em até 45 dias após o registro.');mnSend(c,'marina')},n:[['Gilson, Marina e Raphael','Minuta v2 aguardando aprovação']]},
+{w:'marina',mfa:'Aprovar a minuta v2',v:TV('contrato',null,'vers'),x:'Marina também pode aprovar: ela aprova a v2. Em Versões, cada uma aparece com data e hora; compare a v1 com a v2.',r:c=>mnOk(c,'marina'),n:[['Gilson e Raphael','Minuta v2 aprovada por Marina']]},
+{m:'fin',w:'marina',v:TV('contrato',null,'apont'),x:'No mesmo dia, o advogado volta a pedir a redução da multa: o sistema marca REINCIDENTE. Marina recusa de novo e envia a v3.',r:c=>{mnParts(c,'marina');const a=addAp(c,'marina',7,'advogado do comprador','Reduzir a multa para 10%.');decAp(c,'marina',a,'recusado','Mesmo ponto já recusado na v1.');wEdit(c,'marina',7,'Quem desistir paga multa de 20% do preço; o valor do sinal é abatido.');mnSend(c,'marina')},n:[['Gilson, Marina e Raphael','Minuta v3 aguardando aprovação']]},
+{m:'fin',w:'gilson',mfa:'Aprovar a minuta v3',v:TV('contrato',null,'vers'),x:'Gilson aprova a v3. Em Versões: v1 e v2 substituídas, v3 vigente, todas no mesmo dia com horários diferentes.',r:c=>mnOk(c,'gilson')},
+{w:'tami',v:TV('trilhas','ccv'),x:'O contrato vai para a D4Sign e as assinaturas chegam; a versão vigente aparece como "assinada (D4Sign)".',r:c=>{setF(c,'ccv',{assin:'D4Sign (digital)',d4:'concluído'},'tami');mv(c,'ccv','aguardando assinatura (D4Sign)','tami','Contrato enviado para assinatura digital.');mv(c,'ccv','assinado','tami','Contrato de compra e venda assinado por todos.');c.mn.signed=true;addDoc(c,{cat:'Venda',nome:'Contrato assinado (D4Sign).pdf',trk:null},'tami')},n:[['Corretor A','Contrato assinado']]},
+{m:'fin',w:'josi',v:TV('trilhas','fin'),x:'Financiamento: vistoria, laudo (anexado na frente) e contrato do banco aprovado.',r:c=>{['avaliação do imóvel: vistoria agendada','avaliação do imóvel: laudo emitido'].forEach(s=>mv(c,'fin',s,'josi'));ev(c,'fin','laudo','Laudo de avaliação (amostra).pdf','josi');['análise jurídica / conformidade','contrato do banco: em confecção','contrato do banco: enviado ao banco','contrato do banco: aprovado'].forEach(s=>mv(c,'fin',s,'josi'))}},
+{m:'fin',w:'josi',v:TV('trilhas','fin'),x:'Contrato do banco assinado e anexado. A 2ª entrada foi paga nesta assinatura, como manda a regra: nada fica para depois do financiamento.',r:c=>{mv(c,'fin','assinatura do contrato do banco agendada','josi');mv(c,'fin','assinado','josi','Contrato do banco assinado.');ev(c,'fin','cbanco','Contrato do banco assinado (amostra).pdf','josi');setNx(c,'fin','tami','Emitir e pagar a guia do ITBI',addD(HOJE,1),'josi')},n:[['Corretor A','Contrato do banco assinado']]},
+{m:'fin',w:'tami',v:TV('trilhas','fin'),x:'Logo depois do contrato do banco sai a guia do ITBI, com prazo legal ("vence em N dias"). O comprador paga; Tami anexa guia e comprovante. Financiamento concluído e Registro liberado.',r:c=>{setF(c,'fin',{itm:'Cotia',itv:Math.round(c.valor*0.03),ite:HOJE,itp:addD(HOJE,15)},'tami','ITBI: guia emitida.');ev(c,'fin','itbi_g','Guia do ITBI (amostra).pdf','tami');setF(c,'fin',{itd:HOJE},'tami','ITBI pago. Financiamento concluído.');ev(c,'fin','itbi_c','Comprovante do ITBI (amostra).pdf','tami');setNx(c,'fin',null)},n:[['Corretor A','ITBI pago']]},
+{m:'vista',w:'tami',v:TV('trilhas','esc'),x:'Escritura: antes de assinar, a guia do ITBI é emitida (com prazo legal) e paga, guia e comprovante anexados. Depois, escritura assinada.',r:c=>{mv(c,'esc','minuta com o escrevente','tami');setF(c,'esc',{itm:'Cotia',itv:Math.round(c.valor*0.03),ite:HOJE,itp:addD(HOJE,10)},'tami','ITBI: guia emitida.');ev(c,'esc','itbi_g','Guia do ITBI (amostra).pdf','tami');setF(c,'esc',{itd:HOJE,dh:addD(HOJE,7)+'T10:00',partes:'sim'},'tami','ITBI pago.');ev(c,'esc','itbi_c','Comprovante do ITBI (amostra).pdf','tami');mv(c,'esc','data agendada','tami');mv(c,'esc','escritura assinada','tami','Escritura assinada no cartório.');ev(c,'esc','escr','Escritura assinada (amostra).pdf','tami')},n:[['Corretor A','Escritura assinada']]},
+{w:'tami',v:TV('trilhas','reg'),x:'Registro, agora uma trilha própria: Tami informa a data de entrada no cartório e a previsão (até 30 dias) aparece sozinha. Uma exigência, depois registrado; a matrícula registrada é anexada.',r:c=>{setF(c,'reg',{rcart:'Registro de Imóveis (amostra)',rent:HOJE,rprot:'654.321 (amostra)'},'tami');mv(c,'reg','entrada no cartório','tami');setF(c,'reg',{rexig:'Certidão de casamento atualizada'},'tami');mv(c,'reg','em exigência','tami','Registro: o cartório pediu um ajuste (exigência).');setF(c,'reg',{rdat:addD(HOJE,18)},'tami');mv(c,'reg','registrado','tami','Imóvel registrado no nome do comprador.');ev(c,'reg','matr','Matrícula registrada (amostra).pdf','tami')},n:[['Corretor A','Imóvel registrado']]},
+{w:'tami',v:TV('trilhas','fim'),x:'Encerramento: o vendedor recebe (no financiado, o banco libera depois do registro) e as chaves são entregues.',r:c=>{if(c.mod==='financiado')mv(c,'fim','Pagamento ao vendedor: aguardando liberação do banco','tami');setF(c,'fim',{pgd:addD(HOJE,25),chd:addD(HOJE,27),chq:'Corretor A'},'tami');mv(c,'fim','Pagamento ao vendedor: pago','tami','O vendedor recebeu o pagamento.');mv(c,'fim','Chaves: entregue','tami','Chaves entregues ao comprador!')},n:[['Corretor A','Chaves entregues']]},
+{w:'tami',v:TV('trilhas',null),x:'A nota fiscal da comissão é emitida e anexada. Só com a nota emitida o processo pode ser encerrado.',r:c=>{mv(c,'fim','Nota fiscal: a emitir','tami');setF(c,'fim',{nfn:'000.900 (amostra)',nfv:Math.round(c.valor*0.06)},'tami');ev(c,'fim','nf','Nota fiscal (amostra).pdf','tami');mv(c,'fim','Nota fiscal: emitida','tami');c.enc=true;addEv(c,{by:'tami',k:'Processo encerrado',pub:'Processo encerrado. Venda concluída!'})},n:[['Gilson','Processo encerrado'],['Corretor A','Processo encerrado']]},
+{w:'gilson',v:TV('trilhas',null),x:'Só na visão do Gilson: o painel "Financeiro — só você vê" mostra comissão de venda, comissão do financiamento, imposto e líquido do negócio. Nenhum admin vê, nem a Marina.',r:()=>{}},
+{w:'tami',zip:1,mfa:'Baixar a pasta do processo (.zip)',v:TV('docs'),x:'Tami baixa a pasta do processo (.zip): só admin, com motivo e código do celular. Em Documentos, os comprovantes das frentes estão juntos.',r:(c,mo)=>zipEv(c,'tami',mo)},
+{w:'corA',v:TV('status'),x:'Visão do corretor: só a aba Status. Ele vê sozinho em que etapa está, com datas, a previsão de encerramento (para programar a comissão) e uma linha do tempo curta, sem precisar perguntar ao Gilson.',r:()=>{}}];
+const SFIN=NEG_FIN.concat(TAIL.filter(s=>s.m!=='vista')),SVIS=NEG_VIS.concat(TAIL.filter(s=>s.m!=='fin'));
+const C18={cod:'ONE-0345',im:'Casa 18 — Jardim Passárgada (simulação)',vt:r_(2150000),vend:'Vendedor S',prev:'2027-03'};
+function mkSimA(id){const a=mkCase(Object.assign({id,cor:'corB',comp:'Comprador A'},C18));seedRd(a,RD({q:'c',v:1950000,s:100000,e:[300000],sf:1550000,b:'Itaú',o:'fora',at:'2026-12-02T15:10',val:'2026-12-04'},'corB'));a.p.sub='em avaliação (Gilson)';a.p.nx={r:'gilson',t:'Levar a proposta ao vendedor (ele está viajando)',p:'2026-12-04'};Object.keys(USERS).forEach(u=>a.seen[u]=a.ev.length);return a}
+const DIF=[
+{cid:'A',w:'gilson',v:TV('trilhas','p'),x:'Casa 18, tabela R$ 2.150.000,00. A proposta v1 do comprador A (R$ 1.950.000,00) venceu ontem sem resposta: o vendedor estava viajando. Ela fica marcada como expirada, sem sumir.',r:c=>expire(c),n:[['Corretor B','Proposta expirada']]},
+{cid:'A',w:'corB',v:TV('status'),x:'O comprador A mantém a oferta. Corretor B renova com os mesmos valores e nova validade: vira a v2.',r:c=>renew(c,addD(HOJE,2),'corB'),n:[['Gilson','Proposta renovada']]},
+{cid:'B',w:'corC',v:TV('status'),x:'No mesmo dia, Corretor C registra outra proposta para a mesma casa: R$ 2.000.000,00 à vista. São dois processos separados.',r:()=>{const b=mkCase(Object.assign({id:SIM.ids.B,cor:'corC',comp:'Comprador B'},C18));CS.unshift(b);addRound(b,RD({q:'c',v:2000000,fo:'av',s:200000,sf:1800000,val:addD(HOJE,2)},'corC'),'corC')},n:[['Gilson','Proposta registrada']]},
+{cid:'B',w:'gilson',v:{scr:'proc',filt:'decisao'},x:'Gilson vê as duas propostas da Casa 18 em "Aguardando minha decisão". Em cada ficha, um aviso mostra a outra proposta.',r:()=>{}},
+{cid:'B',w:'gilson',v:TV('trilhas','p'),x:'Para a proposta à vista, o vendedor pede R$ 2.060.000,00 (v2).',r:c=>{mv(c,'p','em negociação com o vendedor','gilson',false);addRound(c,RD({q:'v',v:2060000,fo:'av',s:206000,sf:1854000,val:addD(HOJE,1)}),'gilson')},n:[['Corretor C','Contraproposta do vendedor']]},
+{cid:'B',w:'gilson',v:TV('trilhas',null),x:'O comprador B aceita. A proposta do comprador A é recusada automaticamente, com o motivo registrado, e o Corretor B é avisado.',r:c=>acceptRound(c,'gilson'),n:[['Corretor C','Proposta aceita'],['Corretor B','Proposta recusada']]},
+{cid:'A',w:'corB',v:TV('status'),x:'Visão do Corretor B: a proposta dele foi recusada, com o motivo. As versões e os valores continuam lá.',r:()=>{}},
+{cid:'B',w:'tami',v:TV('trilhas','sinal'),x:'Tami registra o sinal pago com recibo de arras (R$ 206.000,00), com o comprovante anexado na frente.',r:c=>{mv(c,'sinal','aguardando pagamento','tami');setF(c,'sinal',{pago:HOJE},'tami');ev(c,'sinal','comp_sinal','Recibo de arras e comprovante (amostra).pdf','tami');mv(c,'sinal','pago','tami','Sinal pago.');mv(c,'docs','solicitados','tami')}},
+{cid:'B',w:'gilson',v:TV('trilhas',null),x:'Dias depois, o comprador B desiste antes do contrato. Gilson cancela com o motivo e registra o destino do sinal (em análise pelo jurídico).',r:c=>cancelC(c,{tipo:'desistencia',m:'Desistência do comprador: mudou de cidade, antes do contrato.',sinal:'em análise pelo jurídico',sv:c.t.sinal.f.valor},'gilson'),n:[['Gilson, Marina e Corretor C','Processo cancelado']]},
+{cid:'A',w:'gilson',v:TV('trilhas','p',null,{rv:'all'}),x:'A casa volta para a vitrine. A proposta recusada do comprador A continua no histórico (aba Todas): o Gilson pode procurá-lo de novo.',r:()=>{}}];
+function vSim(){return `<div class="hd"><h1 tabindex="-1">Simular um processo do começo ao fim</h1></div><p class="lead">A cada passo, o "Ver como" muda sozinho para a pessoa que age. Os avisos de WhatsApp aparecem na tela (sem nomes nem valores).</p><p class="meta"><span class="amo">AMOSTRA</span> Tudo fictício e nada é salvo.</p>
+ <div class="list mt"><button class="row" data-a="simstart" data-v="fin"><span class="rb"><span class="t">Venda financiada</span><span class="meta">Proposta em 5 versões (com recusa e aba Todas), contrato com 3 versões no mesmo dia e reincidência, financiamento e ITBI, registro e encerramento com nota fiscal. ${SFIN.length} passos.</span></span><span class="re">${svg('chr',18)}</span></button>
+ <button class="row" data-a="simstart" data-v="vista"><span class="rb"><span class="t">Venda à vista (caminho curto)</span><span class="meta">Duas versões e escritura no lugar do financiamento, com ITBI antes da escritura. ${SVIS.length} passos.</span></span><span class="re">${svg('chr',18)}</span></button>
+ <button class="row" data-a="simstart" data-v="dif"><span class="rb"><span class="t">Negociação difícil</span><span class="meta">Proposta expirada e renovada, duas propostas no mesmo imóvel (uma aceita, a outra recusada automaticamente) e desistência depois do aceite. ${DIF.length} passos.</span></span><span class="re">${svg('chr',18)}</span></button></div>`}
+function zipEv(c,by,mo){addEv(c,{by,k:'Pasta baixada (.zip)',t:`motivo: ${mo} · ${c.docs.length} arquivos · confirmado com MFA`});toast('Pasta do processo gerada (simulação).\nInclui o hash de cada arquivo para conferência.\nGuarde só em HD criptografado.')}
+const simC=s=>CS.find(x=>x.id===SIM.ids[s.cid||SIM.dc]);
+const simCases=()=>Object.values(SIM.ids).map(id=>CS.find(x=>x.id===id)).filter(Boolean);
+function simStart(mode){const k=++TRN;if(mode==='dif'){SIM={on:true,mode,i:-1,snaps:[],ids:{A:'sa'+k,B:'sb'+k},dc:'A',st:DIF};const a=mkSimA(SIM.ids.A);CS.unshift(a);SIM.c=a}
+ else{const fin=mode==='fin',id='s'+k;SIM={on:true,mode,i:-1,snaps:[],ids:{M:id},dc:'M',st:fin?SFIN:SVIS,c:null,mk:()=>mkCase({id,cod:fin?'ONE-0350':'ONE-0351',im:fin?'Casa 9 — Granja Viana (simulação)':'Apto 51 — Granja Viana (simulação)',vt:r_(fin?1290000:790000),cor:'corA',comp:'Comprador S',vend:'Vendedor S',prev:fin?'2027-03':'2027-01'})}}
+ simNext()}
+function simNext(){const j=SIM.i+1;if(j>=SIM.st.length)return simEnd();const s=SIM.st[j];
+ const go=mo=>{s.r(simC(s),mo);SIM.c=simC(s);SIM.i=j;SIM.snaps[j]=JSON.stringify(simCases());simView(s);if(s.n)setTimeout(()=>toast(s.n.map(([to,t])=>W(to,t)).join('\n')),50)};
+ if(s.mfa)mfa({t:s.mfa,d:s.zip?'Exportar a pasta pede um motivo e o código do celular.':'Aprovar a minuta pede o código do celular de quem aprova (MFA).',motivo:!!s.zip,note:s.zip?'Inclui hash; HD deve ser criptografado.':'',cb:go});else go()}
+function simBack(){if(SIM.i<=0)return;SIM.i--;const L=JSON.parse(SIM.snaps[SIM.i]),ids=Object.values(SIM.ids);CS=CS.filter(x=>!ids.includes(x.id));L.reverse().forEach(x=>CS.unshift(x));SIM.c=simC(SIM.st[SIM.i]);simView(SIM.st[SIM.i])}
+function simView(s){S.me=s.w;S.cid=SIM.c.id;Object.assign(S,{scr:'ficha',tab:'trilhas',ctab:'minuta',trk:null,ai:s.ai||null,dev:false,pend:null,filt:'todos',etf:'',q:'',negF:null,vRead:null,vA:null,vB:null,rv:null},s.v);render('#simNext')}
+function simEnd(){SIM={on:false};S.me='gilson';S.scr='proc';render('h1');toast('Simulação encerrada. Os processos simulados continuam na lista para você explorar.')}
+function simBar(){const b=$('#simbar');if(!SIM.on||SIM.i<0){b.hidden=true;b.innerHTML='';document.body.classList.remove('simon');return}const s=SIM.st[SIM.i],n=SIM.st.length,nx=SIM.st[SIM.i+1];b.hidden=false;document.body.classList.add('simon');
+ b.innerHTML=`<div class="sh"><span>Passo <b>${SIM.i+1}</b> de ${n}</span><span aria-hidden="true">·</span><span>quem age: <b>${un(s.w)}</b> (${ROLE[USERS[s.w].r]})</span><span class="amo">AMOSTRA</span></div><div class="sp" aria-hidden="true"><i style="width:${Math.round((SIM.i+1)/n*100)}%"></i></div><p aria-live="polite">${esc(s.x)}</p><div class="sa"><button class="btn ghost sm" data-a="simback" ${SIM.i<=0?'disabled':''}>Voltar</button><button class="btn ghost sm" data-a="simexit">Sair</button><button class="btn pri sm" id="simNext" data-a="simnext">${nx?'Próximo':'Concluir'}${nx&&nx.mfa?' (pede código)':''}</button></div>`}
+
+/* ---------- MFA step-up ---------- */
+let MFA_CB=null;
+function mfa(o){const d=$('#dlg');$('#dlgT').textContent=o.t;$('#dlgD').textContent=o.d||'';$('#dlgMW').hidden=!o.motivo;$('#dlgMo').value='';$('#dlgC').value='';$('#dlgE').textContent='';const nn=$('#dlgN');nn.hidden=!o.note;nn.textContent=o.note||'';MFA_CB={cb:o.cb,motivo:o.motivo};d.returnValue='';d.showModal();(o.motivo?$('#dlgMo'):$('#dlgC')).focus()}
+$('#dlgF').addEventListener('submit',e=>{if(e.submitter&&e.submitter.value==='cancel')return;const m=$('#dlgMo').value.trim(),cd=$('#dlgC').value.trim();
+ if(MFA_CB&&MFA_CB.motivo&&!m){e.preventDefault();$('#dlgE').textContent='Escreva o motivo.';$('#dlgMo').focus();return}
+ if(!/^\d{6}$/.test(cd)){e.preventDefault();$('#dlgE').textContent='O código tem 6 números.';$('#dlgC').focus()}});
+$('#dlg').addEventListener('close',()=>{const d=$('#dlg');if(d.returnValue==='ok'&&MFA_CB){const cb=MFA_CB.cb,m=$('#dlgMo').value.trim();MFA_CB=null;cb(m)}else{MFA_CB=null;toast('Cancelado. Nada foi alterado.')}});
+
+/* ---------- utilidades de interação ---------- */
+let tT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),Math.max(4200,m.length*55))}
+let TH=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+function applyTheme(){document.documentElement.dataset.theme=TH;$('#themeBtn').setAttribute('aria-pressed',String(TH==='dark'))}
+function copy(t){const done=()=>toast('Rascunho copiado. Cole na conversa e ajuste se quiser.');const fb=()=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){ok=false}a.remove();if(ok)done();else toast('Não deu para copiar automaticamente: selecione o texto do rascunho e copie.')};if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(done,fb);else fb()}
+const sel=t=>`[data-a="${t.dataset.a}"]${t.dataset.v?`[data-v="${t.dataset.v}"]`:''}`;
+function W2(c,to,txt){return `WhatsApp para ${to}: ${c.cod} · ${txt} · link do processo`}
+function asUser(v){if(!USERS[v])return;S.me=v;S.dev=false;S.ai=null;S.pend=null;S.negF=null;S.filt='todos';S.scr='proc';render('h1');toast(`Agora você vê como ${un(v)} (${ROLE[USERS[v].r]}).`)}
+const renum=f=>f.querySelectorAll('.ents>.ent').forEach((x,i)=>{x.querySelector('label').firstChild.textContent='Entrada '+(i+1)});
+
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t||t.disabled)return;const a=t.dataset.a,v=t.dataset.v,c=cur();let r='keep';
+ switch(a){
+ case 'go':S.scr=v;S.dev=false;S.negF=null;r='h1';break;
+ case 'open':S.cid=v;S.scr='ficha';S.tab=isB()?'status':'trilhas';S.trk=null;S.ctab='minuta';S.dev=false;S.ai=null;S.negF=null;S.vRead=null;S.rv=null;S.pend=null;r='h1';break;
+ case 'tab':S.tab=v;S.ai=null;S.negF=null;r=v==='trilhas'&&!c.acc?'#ngH':'keep';break;
+ case 'ctab':S.ctab=v;S.vRead=null;break;
+ case 'vgo':S.tab='contrato';S.ctab='vers';S.vRead=null;r='#versH';break;
+ case 'rvall':S.tab='trilhas';S.rv='all';if(c.acc){S.trk='p';r='#h_p'}else r='#ngH';break;
+ case 'rv':S.rv=v==='all'?'all':+v;break;
+ case 'vread':S.vRead=S.vRead===+v?null:+v;break;
+ case 'vpdf':addEv(c,{k:'PDF baixado',trk:'ccv',t:vn(+v)});toast(`PDF da ${vn(+v)} gerado (simulação). O download ficou registrado no Histórico.`);break;
+ case 'trk':S.trk=S.trk===v?null:v;break;
+ case 'filt':S.filt=v;break;
+ case 'theme':TH=TH==='dark'?'light':'dark';applyTheme();r=null;break;
+ case 'enc':if(!allDone(c)){toast('Para encerrar, todas as frentes precisam estar concluídas, com a nota fiscal emitida.');r=null;break}c.enc=true;addEv(c,{k:'Processo encerrado',pub:'Processo encerrado. Venda concluída!'});toast(W2(c,'Gilson','Processo encerrado'));r='h1';break;
+ case 'accgo':S.acc=c.id;S.scr='acc';r='h1';break;
+ case 'negF':S.negF=v||null;r=null;render(v==='aceitar'?'#negaccb':v?'#negform [name]':'[data-a="negF"]');break;
+ case 'negacc':{const res=acceptRound(c,S.me);if(res.err){toast(res.err);r=null;break}S.negF=null;S.trk=null;const n=res.riv.length;toast(`Proposta aceita: ${brl(c.valor)} (${c.mod}).`+(n?`\n${n===1?'1 outra proposta deste imóvel foi recusada':n+' outras propostas deste imóvel foram recusadas'} automaticamente.`:'')+'\n'+W2(c,un(c.cor),'Proposta aceita'));r='h1';break}
+ case 'addparc':{const f=t.closest('form'),bx=f.querySelector('.ents');bx.insertAdjacentHTML('beforeend',entRow(v,++ENI,null,bx.children.length,(f.querySelector('[name=forma]:checked')||{}).value==='à vista'));renum(f);bx.lastElementChild.querySelector('input').focus();r=null;break}
+ case 'rmparc':{const f=t.closest('form');t.closest('.ent').remove();renum(f);compLive(f);f.querySelector('[data-a="addparc"]').focus();r=null;break}
+ case 'mn-send':mnSend(c,S.me);toast(W2(c,'Gilson, Marina e Raphael',`Minuta ${vn(c.mn.w.n)} aguardando aprovação`));break;
+ case 'mn-ok':r=null;mfa({t:`Aprovar a minuta ${vn(c.mn.w.n)}`,d:'Aprovar a minuta pede o código do seu celular (MFA).',cb:()=>{mnOk(c,S.me);toast(W2(c,'Gilson, Marina e Raphael',`Minuta aprovada por ${un(S.me)}`));render()}});break;
+ case 'mn-dev':S.dev=!S.dev;break;
+ case 'mn-parts':mnParts(c,S.me);toast('Minuta enviada às partes (simulação).');break;
+ case 'mn-sign':setF(c,'ccv',{assin:'D4Sign (digital)',d4:'aguardando assinaturas'},S.me);mv(c,'ccv','aguardando assinatura (D4Sign)',S.me,'Contrato enviado para assinatura digital.');toast('Enviado à D4Sign (simulação).');break;
+ case 'mn-signed':setF(c,'ccv',{d4:'concluído'},S.me);mv(c,'ccv','assinado',S.me,'Contrato de compra e venda assinado por todos.');c.mn.signed=true;toast(W2(c,un(c.cor),'Contrato assinado'));break;
+ case 'ai':S.ai=v;break;
+ case 'docv':{const d=c.docs.find(x=>x.id===v);addEv(c,{k:'Documento aberto',t:d.nome});toast('Abriria o arquivo por um link temporário de 5 minutos (simulação). O acesso ficou registrado no Histórico.');break}
+ case 'docdel':S.pend=S.pend===v?null:v;r=S.pend?'#dm_'+v:sel(t);break;
+ case 'zip':r=null;if(isB())break;mfa({t:'Baixar a pasta do processo (.zip)',d:'Só admins e o dono. Informe o motivo e o código do celular.',motivo:true,note:'Inclui hash; HD deve ser criptografado.',cb:m=>{zipEv(c,S.me,m);render()}});break;
+ case 'accrm':{const k=CS.find(x=>x.id===S.acc);k.part=k.part.filter(u=>u!==v);addEv(k,{k:'Acesso revogado',t:un(v)});toast(`${un(v)} perdeu o acesso agora: o processo sumiu da lista dele.`);r='h1';break}
+ case 'tc':S.tc=v;S.tf='todos';break;
+ case 'tf':S.tf=v;break;
+ case 'tcopy':copy(($('#dr_'+v)||{}).value||'');r=null;break;
+ case 'tread':TRI.find(x=>x.id===v).lida=true;toast('Marcada como lida (também no WhatsApp/Gmail).');r='h1';break;
+ case 'tarq':{const it=TRI.find(x=>x.id===v);it.arq=true;it.lida=true;toast('Arquivada (também no WhatsApp/Gmail).');r='h1';break}
+ case 'topen':{const it=TRI.find(x=>x.id===v);it.lida=true;if(it.cid){S.cid=it.cid;S.scr='ficha';S.tab='trilhas';S.trk=null;S.negF=null;S.rv=null;r='h1'}else toast('Abriria a conversa no '+(it.c==='wa'?'WhatsApp':'Gmail')+' (simulação).');break}
+ case 'trun':triRun();r=null;break;
+ case 'ttadd':TT.push('15:00');break;
+ case 'ttrm':TT.splice(+v,1);r='h1';break;
+ case 'simgo':if(SIM.on){toast('A simulação já está em andamento: use Próximo, Voltar ou Sair.');r=null;break}S.scr='sim';r='h1';break;
+ case 'simstart':r=null;simStart(v);break;
+ case 'simnext':r=null;simNext();break;
+ case 'simback':r=null;simBack();break;
+ case 'simexit':r=null;simEnd();break;
+ default:r=null}
+ if(r==='h1')render('h1');else if(r==='keep')render(sel(t));else if(r)render(r)});
+
+function triRun(){if(S.prog!==null)return;S.prog=0;render('[data-a="trun"]');const ph=['Lendo conversas novas…','Ligando cada conversa ao processo…','Separando prioridades…','Escrevendo rascunhos…'];
+ const iv=setInterval(()=>{S.prog+=10;const i=$('#pgi'),pg=$('#pg'),tx=$('#pgt');if(i&&pg&&tx){i.style.width=S.prog+'%';pg.setAttribute('aria-valuenow',S.prog);tx.textContent=ph[Math.min(3,Math.floor(S.prog/26))]}
+ if(S.prog>=100){clearInterval(iv);S.prog=null;TRI.unshift({id:'n'+(++TRN),c:S.tc,de:S.tc==='wa'?'Josi (time ONE)':'Cartório de Notas (amostra)',p:'P2',cid:'c5',res:'Cartório pediu uma nova certidão para a Casa 7.',dr:'Obrigado! Vamos providenciar ainda hoje.',lida:false,arq:false});toast('Análise concluída: 1 conversa nova (P2), ligada à Casa 7.');if(S.scr==='tri')render('[data-a="trun"]')}},250)}
+
+document.addEventListener('change',e=>{const t=e.target,k=t.dataset.ch;if(!k)return;
+ if(k==='as'){asUser(t.value)}
+ else if(k==='etf'){S.etf=t.value;$('#plist').innerHTML=listHtml()}
+ else if(k==='forma'){const f=t.form,fin=t.value==='financiado';f.querySelectorAll('.finx').forEach(x=>x.hidden=!fin);f.querySelectorAll('option[data-fin]').forEach(o=>o.disabled=!fin);f.querySelectorAll('[data-sl]').forEach(x=>x.textContent=fin?'Saldo financiado':'Saldo na escritura');compLive(f)}
+ else if(k==='q'){const w=t.closest('.qw').querySelector('[data-qd]');w.hidden=t.value!=='d';if(t.value==='d')w.querySelector('input').focus()}
+ else if(k==='banco'){t.form.querySelector('[data-bo]').hidden=t.value!=='Outro'}
+ else if(k==='pim'){const v=VISTA[+t.value],f=t.form;f.dataset.tab=v&&t.value!==''?v.vt:'';$('#p_vt').value=f.dataset.tab?nfmt(v.vt):'';$('#p_vt_h').textContent=f.dataset.tab?mag(v.vt)+' · vem do Vista e não muda aqui.':'Escolha o imóvel: o valor vem do Vista e não muda aqui.';
+  const R=f.dataset.tab&&!isB()?CS.filter(x=>x.cod===v.cod&&!x.canc&&!x.enc):[];$('#p_riv').textContent=R.length?(R.some(x=>x.acc)?'Atenção: este imóvel já tem proposta aceita.':`Este imóvel já tem ${R.length} proposta${R.length>1?'s':''} em andamento.`):'';compLive(f)}
+ else if(k==='vA'||k==='vB'){S[k]=+t.value;render('#'+k)}
+ else if(k==='tp'){TRI.find(x=>x.id===t.dataset.v).p=t.value;toast(`Prioridade alterada para ${t.value}. A IA aprende com a sua correção.`);render(`#tp_${t.dataset.v}`)}
+ else if(k==='av'){AV[t.dataset.u][t.dataset.k]=t.checked;toast(t.checked?'Aviso ligado.':'Aviso silenciado.')}
+ else if(k==='dig'){DIG=t.value||DIG;render('#dig');toast(`Resumo diário às ${DIG}.`)}
+ else if(k==='tt'){TT[+t.dataset.i]=t.value}
+ else if(k==='du'){DU=t.checked}
+ else if(k==='acc'){S.acc=t.value;render('#accSel')}
+ else if(k==='cf'){S.cf=t.value;render('#cf')}
+ else if(k==='wcl'){S.wcl=t.value;render('#wcl')}
+ else if(k==='role'){toast(`Papel de ${un(t.dataset.v)} alterado (simulação). O seletor "Ver como" mantém os papéis da amostra.`)}});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='q'){S.q=t.value;$('#plist').innerHTML=listHtml();return}
+ if(t.dataset.m){mask(t);if(t.dataset.m==='money'){const h=$('#'+t.id+'_h');if(h)h.textContent=t.value?'Você digitou: '+mag(p100(t.value)||0):HM}}
+ if(t.dataset.dh){const h=$('#'+t.id+'_h');if(h)h.textContent=t.dataset.dh==='d'?dHint(t.value):(t.value?fDT(t.value):'')}
+ if(t.form&&t.form.dataset.cmp)compLive(t.form)});
+document.addEventListener('focusout',e=>{const t=e.target,m=t.dataset&&t.dataset.m;if(!m||t.readOnly)return;
+ if(m==='money'||m==='pct'){const v=p100(t.value);t.value=v==null?'':m==='money'?nfmt(v):pctV(v);if(t.form&&t.form.dataset.cmp)compLive(t.form)}else vField(t)});
+
+document.addEventListener('submit',e=>{const f=e.target,k=f.dataset.f;if(!k)return;e.preventDefault();const fd=new FormData(f),c=cur(),me=S.me;let foc=`[data-f="${k}"] .btn.pri`;
+ if(k==='fields'){const tk=f.dataset.k,T=getT(c,tk),D=TD(tk),obj={};
+  for(const el of f.querySelectorAll('[data-m=tel]'))if(!vField(el))return fErr(f,[$('#'+el.id+'_e').textContent,el.name]);
+  D.f.forEach(([key,l,ty])=>{if(ty==='hd')return;let nv;if(ty==='chk')nv=fd.getAll(key);else{const rv=fd.get(key);nv=rv===''||rv==null?null:ty==='money'||ty==='pct'?p100(rv):ty==='tel'?telD(rv):rv}obj[key]=nv});
+  const ns=fd.get('sub')||null,n0=c.ev.length,os=T.sub,subCh=ns!==os;
+  if(tk==='reg'&&subCh&&ns&&!regOk(c)){toast('Registro bloqueado: precisa do contrato de compra e venda assinado, '+(c.mod==='à vista'?'da escritura assinada':'do contrato do banco assinado')+' e do ITBI pago.');return}
+  if(tk==='esc'&&subCh&&ns==='escritura assinada'&&!obj.itd){toast('Antes de assinar a escritura, informe a data em que o ITBI foi pago.');return}
+  if(tk==='ccv'&&subCh&&ns==='aprovado (versão vigente)'){toast('A aprovação da minuta é feita na aba Contrato, pelo Gilson ou pela Marina, com o código do celular.');return}
+  setF(c,tk,obj,me);if(subCh)mv(c,tk,ns,me);
+  const n=c.ev.length-n0;if(!n){toast('Nada mudou.');return}
+  toast(`Salvo: ${n} registro${n>1?'s':''} no Histórico. Quem acompanha o processo verá como não visto.`+(subCh?'\n'+W2(c,un(c.cor),'Mudança de etapa'):''))}
+ else if(k==='next'){const tk=f.dataset.k,T=getT(c,tk),r=fd.get('r'),t=(fd.get('t')||'').trim(),p=fd.get('p')||null;if(!t){toast('Escreva o que precisa ser feito.');return}
+  const o=T.nx;if(o&&o.r===r&&o.t===t&&o.p===p){toast('Nada mudou.');return}setNx(c,tk,r,t,p,me);toast((o&&o.r===r)||r===me?'Próxima ação salva.':W2(c,un(r),'Próxima ação é sua')+' (e e-mail)')}
+ else if(k==='evup'){const tk=f.dataset.k,s=f.dataset.s,sl=EVD[tk].find(x=>x[0]===s),file=f.querySelector('input[type=file]').files[0];const d=addDoc(c,{cat:sl[2],nome:file?file.name:sl[1]+' (amostra).pdf',size:file?file.size:null,trk:tk,slot:s},me);toast(`Anexado: ${d.nome} (${fSize(d.size)}).\nAparece aqui e em Documentos › ${sl[2]}. Simulação: o arquivo não sai do seu aparelho.`);foc=`#h_${tk}`}
+ else if(k==='cancel'){const m=(fd.get('m')||'').trim();if(!m)return fErr(f,['Escreva o motivo do cancelamento.','m']);const tp=fd.get('tipo');cancelC(c,{tipo:tp==='Outro'?'cancelado':'desistencia',m:tp+': '+m,sinal:fd.get('sinal'),sv:p100(fd.get('sv'))},me);toast('Processo cancelado e registrado no Histórico.\n'+W2(c,'Gilson, Marina e '+un(c.cor),'Processo cancelado'));foc='h1'}
+ else if(k==='encnf'){const m=(fd.get('m')||'').trim();if(!m)return fErr(f,['Escreva o motivo para encerrar sem a nota fiscal.','m']);c.enc=true;c.semNF=m;addEv(c,{k:'Processo encerrado sem nota fiscal',t:'motivo: '+m,pub:'Processo encerrado.'});toast('Processo encerrado sem nota fiscal; o motivo ficou no Histórico.');foc='h1'}
+ else if(k==='neg'){const r=compRead(f),er=vComp(r);if(er)return fErr(f,er);const valid=fd.get('valid');if(!valid)return fErr(f,['Escolha a validade.','valid']);
+  rClean(r);r.quem=f.dataset.q==='vendedor'&&fd.get('gil')?'gilson':f.dataset.q;r.valid=valid;r.obs=(fd.get('obs')||'').trim();addRound(c,r,me);S.negF=null;toast(`${vn(r.n)} registrada: ${brl(r.valor)}.\n`+W2(c,r.quem==='comprador'?'Gilson':un(c.cor),'Nova contraproposta'));foc='#ngH'}
+ else if(k==='negref'){const mo=fd.get('mo'),d=(fd.get('d')||'').trim();refuse(c,mo+(d?': '+d:''),me);S.negF=null;toast('Recusa registrada. As versões continuam no histórico.\n'+W2(c,un(c.cor),'Proposta recusada'));foc='#ngH'}
+ else if(k==='negend'){const m=(fd.get('m')||'').trim();if(!m)return fErr(f,['Escreva o motivo.','m']);endNeg(c,fd.get('tipo'),m,me);S.negF=null;toast('Negociação encerrada e registrada.\n'+W2(c,un(c.cor),'Negociação encerrada'));foc='h1'}
+ else if(k==='negren'){const v=fd.get('valid');if(!v||v<HOJE)return fErr(f,['Escolha uma validade de hoje em diante.','valid']);renew(c,v,me);S.negF=null;toast(`Proposta renovada até ${fD(v)}.\n`+W2(c,'Gilson','Proposta renovada'));foc='#ngH'}
+ else if(k==='fz'){const z=c.fz;z.cp=p100(fd.get('cp'))??z.cp;z.cf=p100(fd.get('cf'))??0;z.ip=p100(fd.get('ip'))??z.ip;toast('Valores atualizados. Ficam só no seu painel: não entram no Histórico da equipe.');foc='#fzc summary';render(foc);$('#fzc').open=true;return}
+ else if(k==='docdel'){const d=c.docs.find(x=>x.id===f.dataset.id),mo=fd.get('mo'),dt=(fd.get('d')||'').trim();c.docs=c.docs.filter(x=>x!==d);addEv(c,{k:'Documento pessoal apagado',t:`${d.nome} · motivo: ${mo}${dt?' ('+dt+')':''}`});S.pend=null;toast('Documento apagado. O motivo ficou registrado no Histórico.');foc='h1'}
+ else if(k==='cmt'||k==='scmt'){const t=(fd.get('t')||'').trim();if(!t){toast('Escreva o comentário.');return}const pub=k==='scmt'?fd.get('vis')!=='equipe':!!fd.get('pub'),trk=k==='scmt'?null:(f.dataset.k||fd.get('trk')||null);
+  c.cm.push({by:me,at:clk(),t,pub,trk});addEv(c,{k:'Comentário adicionado',trk,t:pub?'visível no Status':'interno',pub:pub?`Comentário de ${un(me)}: “${t}”`:null});toast(pub?'Comentário publicado.':'Comentário enviado só para a equipe ONE.')}
+ else if(k==='prop'){const i=fd.get('im'),comp=(fd.get('comp')||'').trim();if(!i)return fErr(f,['Escolha o imóvel.','im']);if(!comp)return fErr(f,['Escreva o nome do comprador.','comp']);
+  for(const el of f.querySelectorAll('[data-m=tel],[data-m=doc],[data-m=cep]'))if(!vField(el)){f.querySelector('details.opt').open=true;return fErr(f,[$('#'+el.id+'_e').textContent,el.name])}
+  const r=compRead(f),er=vComp(r);if(er)return fErr(f,er);const valid=fd.get('valid');if(!valid)return fErr(f,['Escolha a validade da proposta.','valid']);
+  const vv=VISTA[+i],cor=isB()?me:fd.get('cor'),nc=mkCase({id:'n'+(++TRN),cod:vv.cod,im:vv.im,vt:vv.vt,cor,comp,vend:'Vendedor (cadastro do Vista)',cad:{tel:telD(fd.get('tel')),doc:(fd.get('doc')||'').replace(/\D/g,'')||null,cep:(fd.get('cep')||'').replace(/\D/g,'')||null}});
+  CS.unshift(nc);rClean(r);r.quem='comprador';r.valid=valid;r.obs=(fd.get('obs')||'').trim();addRound(nc,r,me);if(cor!==me)addEv(nc,{by:me,k:'Acesso concedido',t:un(cor)});nc.seen[me]=nc.ev.length;
+  S.cid=nc.id;S.scr='ficha';S.tab=isB()?'status':'trilhas';S.negF=null;toast(`Proposta ${vn(1)} registrada: ${brl(r.valor)}.\n`+W2(nc,'Gilson','Proposta registrada'));render('h1');return}
+ else if(k==='apt'){const ped=(fd.get('ped')||'').trim();if(!ped){toast('Escreva o pedido.');return}const a=addAp(c,me,+fd.get('cl'),fd.get('quem'),ped);toast(a.rein?'Apontamento registrado. Atenção: é REINCIDENTE (o mesmo ponto já foi pedido).':'Apontamento registrado.')}
+ else if(k==='dec'){const a=c.mn.ap.find(x=>x.id===f.dataset.id);decAp(c,me,a,fd.get('dec'),(fd.get('just')||'').trim());toast('Decisão registrada.');foc=null}
+ else if(k==='dev'){const ped=(fd.get('ped')||'').trim();if(!ped){toast('Escreva o que ajustar.');return}mnDev(c,me,+fd.get('cl'),ped);S.dev=false;toast(W2(c,'Marina','Minuta devolvida'));foc=null}
+ else if(k==='wcopy'){const cl=+fd.get('cl'),tx=(fd.get('tx')||'').trim();if(!tx){toast('O texto não pode ficar vazio.');return}wEdit(c,me,cl,tx);toast(`Cláusula ${cl} salva na cópia de trabalho ${vn(c.mn.w.n)}.`)}
+ else if(k==='upl'){const file=f.querySelector('input[type=file]').files[0],nome=(file&&file.name)||(fd.get('nome')||'').trim();if(!nome){toast('Escolha um arquivo ou escreva um nome.');return}const d=addDoc(c,{cat:fd.get('cat'),nome,tipo:fd.get('tipo'),size:file?file.size:null},me);toast('Documento enviado (simulação: o arquivo não sai do seu aparelho).'+(d.trk?`\nTambém aparece na frente ${TR[d.trk].n}.`:''))}
+ else if(k==='accadd'){const k2=CS.find(x=>x.id===S.acc),u=fd.get('u');k2.part.push(u);addEv(k2,{k:'Acesso concedido',t:un(u)});toast(`${un(u)} agora acompanha ${k2.im} (só a aba Status).`);foc='h1'}
+ render(foc==='h1'?'h1':foc)});
+
+applyTheme();render('h1');
+</script>
+</body>
+</html>

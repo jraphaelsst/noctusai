@@ -33,6 +33,10 @@ Produce an evidence-tagged map of the target app good enough that a build contra
 - **Third-party personal data has no purpose of ours (LGPD art. 7 §§3–4):** shapes not samples; health/sensitive domain ⇒ zero capture. → `§2` · `KB § PATTERNS/security/lgpd.md`
 - **Emit in standard notation:** C4 L1–L2, ERD, inferred OpenAPI with `x-safety-class` + `x-evidence`, state diagrams, EventStorming timeline; prose only for the narrative. → `§4`
 - **A HAR is a credential dump:** private study only, strip cookies/auth/CSRF/tokens, shapes only, delete the raw. → `§5`
+- **Every pause leaves a `HANDOFF.md` with a "Resume here" block;** each stage gate a one-page `CHECKPOINT-S<n>.md`. A fresh session must continue from it alone. → `§8a`
+- **One numbered findings register (BUG · GAP · REFINE · IDEA · KEEP · INSIGHT), KEEP recorded as carefully as BUG;** the hardening backlog is generated from it by script; refuted claims are marked with date + evidence, not deleted. → `§8a`
+- **Capture in foreground batches and persist after each;** name mechanisms by input → output before UI label; known-but-unprobed endpoints go on the never-call list. → `§8a`
+- **Before anything lands, generalise it:** no target name, page, copy, prompt, price or data in files, branch names, commit messages or briefs; grep the staged diff for the study names. → `§8a` · `app-reverse-engineering.md` §5
 - **S4 maps features to jobs (JTBD) before organs;** defects are rebuild opportunities; the owner chooses jobs, not screens. → `§6–§7`
 
 ## Instagram studies (depth in `instagram-content-analysis.md`)

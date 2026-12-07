@@ -594,6 +594,9 @@ def ensure_for_push(*, branch: str, root: Path | str, push_dev: bool = True, run
         if rc == 0 and mb:
             rc, names = git("diff", "--name-only", f"{mb}..{tip}")
             paths = [n for n in names.splitlines() if n][:_ENSURE_PATH_CAP] if rc == 0 else []
+        # NOC-REMEDIATE[pointer-subslice-agent]: a worktree-agent-* branch is a sub-slice of a feat branch, but
+        # it is recorded here as a plain engineer slice; record its parent feat branch (or mark it a sub-slice)
+        # so check_engineer_slice_scored can skip it without the git containment check.
         res = append(branch=branch, base=base, commit=tip, role="engineer", agent="pre-push-hook",
                      parent="dev", paths=paths, status="on_going",
                      brief=f"auto-written by the pre-push hook: {branch} had no pointer",

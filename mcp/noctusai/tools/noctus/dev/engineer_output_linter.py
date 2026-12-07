@@ -42,8 +42,10 @@ from typing import Any
 
 # Pattern that captures a section header — case-insensitive at start of line.
 # Tolerates `drift-found:` / `Drift-found:` / `DRIFT-FOUND:` / surrounding bold.
+# A leg may carry its body inline (`scoped-improvement: (none surfaced)` is the
+# product-engineer §4 template form); group 2 is that inline remainder.
 _HEADER_PATTERN = re.compile(
-    r"^\**\s*(drift-found|scoped-improvement)\s*:\s*\**\s*$",
+    r"^\**[ \t]*(drift-found|scoped-improvement|red-evidence)[ \t]*:[ \t]*\**[ \t]*(.*)$",
     re.IGNORECASE | re.MULTILINE,
 )
 
@@ -78,9 +80,11 @@ def _extract_section(text: str, header_name: str) -> str | None:
             break
     if target_idx is None:
         return None
-    start = headers[target_idx].end()
+    m = headers[target_idx]
+    inline = m.group(2).strip().rstrip("*").strip()
     end = headers[target_idx + 1].start() if target_idx + 1 < len(headers) else len(text)
-    return text[start:end].strip()
+    rest = text[m.end():end]
+    return (inline + "\n" + rest).strip() if inline else rest.strip()
 
 
 # ── outcome tags (owner rule 2026-11-05: errors are FIXED on contact) ─────────
@@ -183,7 +187,100 @@ def _source_reference_warnings(text: str, sources: dict[str, str] | None) -> lis
     return [f"{w['source']}: {w['message']}" for w in warns]
 
 
-def lint_return(text: str, sources: dict[str, str] | None = None) -> dict[str, Any]:
+# ── red-evidence leg (SHADOW gate, 2026-12-04, decision D50) ─────────────────
+# methodology-execution-discipline.md §4: every acceptance criterion, bug fix and
+# guard gets a test seen red BEFORE the implementation, its red output quoted in
+# the return. The leg is `red-evidence:` + per AC/fix a test id and its FAILED /
+# assert line, or `n/a — <reason>` (doc-only, pure refactor, configuration only).
+# Shadow: a gap is a warning + a `warn` gate event, never a change to `ok`.
+# Promotion criterion lives in that §4 (>= 7 days, >= 10 fires, effective FP <= 10%).
+RED_EVIDENCE_GATE = "lint:engineer-red-evidence"
+RED_EVIDENCE_SHAPE = (
+    "red-evidence: per AC / fix / guard, the test id + the FAILED/assert line seen "
+    "BEFORE the implementation (e.g. `- AC1 FAILED tests/test_x.py::test_y - assert None == 'a'`), "
+    "or `n/a — <reason ≥10 chars>` (doc-only, pure refactor with no behaviour change)"
+)
+_DOC_SUFFIXES = (".md", ".mdx", ".rst", ".txt")
+_SCRATCH_PREFIXES = ("/tmp/", "/private/", "/var/")
+# Text signals that the return touches tests or behaviour (used when no changed_files).
+_CODE_PATH_RE = re.compile(r"[\w./-]+\.(?:py|pyi|ts|tsx|js|jsx|mjs|cjs|sql|sh|go|rs|vue|svelte)\b")
+_TEST_RUN_RE = re.compile(r"\b\d+\s+(?:passed|failed)\b|\bpytest\b|\bvitest\b|\bnpm (?:run )?test\b",
+                          re.IGNORECASE)
+_BEHAVIOUR_COMMIT_RE = re.compile(r"\b(?:feat|fix|test|tests|perf|refactor)(?:\([^)\n]*\))?!?:\s")
+# Failure line: pytest summary / long form, AssertionError, vitest/jest cross marks.
+_FAIL_LINE_RE = re.compile(
+    r"\bFAILED\b|\bFAIL\b|AssertionError|^\s*E\s{2,}\S|\bassert\b.+(?:==|!=|\bis\b|\bin\b)|"
+    r"[×✗✕]\s+\S|\bexpected\b.+\b(?:to|received|got)\b|\b\w*Error:",
+    re.MULTILINE,
+)
+_TEST_ID_RE = re.compile(
+    r"::|\btest_\w+|\.(?:test|spec)\.[cm]?[jt]sx?\b|\btests?/[\w/.-]+|[×✗✕]\s+\S|\bit\(['\"]"
+)
+_NA_RE = re.compile(r"^\s*[-*]?\s*n\s*/\s*a\b\s*[—–:\-,]*\s*(.*)$", re.IGNORECASE | re.DOTALL)
+# Lines that end the red-evidence body (the other return legs, at column 0).
+_RE_STOP = re.compile(
+    r"^\**(?:status|worktree|commits?|tests|interpretation|decisions|tradeoffs[^:\n]*|"
+    r"codification-events|delivery-note|drift-found|scoped-improvement)\s*:",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def _red_evidence_body(text: str) -> str | None:
+    m = re.search(r"^\**[ \t]*red-evidence[ \t]*:[ \t]*\**[ \t]*(.*)$", text, re.IGNORECASE | re.MULTILINE)
+    if not m:
+        return None
+    rest = text[m.end():]
+    stop = _RE_STOP.search(rest)
+    if stop:
+        rest = rest[:stop.start()]
+    inline = m.group(1).strip().rstrip("*").strip()
+    return (inline + "\n" + rest).strip()
+
+
+def red_evidence_required(text: str, changed_files: list[str] | None = None) -> tuple[bool, str]:
+    """(required, because). The changed files decide when given; else the return's own claims."""
+    if changed_files is not None:
+        code = [f for f in changed_files if f and not f.lower().endswith(_DOC_SUFFIXES)]
+        return (bool(code), f"changed non-doc file {code[0]}" if code else "changed files are docs only")
+    for rx, why in ((_BEHAVIOUR_COMMIT_RE, "a feat/fix/test/perf/refactor commit"),
+                    (_CODE_PATH_RE, "a code path"), (_TEST_RUN_RE, "a test run")):
+        for hit in rx.finditer(text):
+            # A scratch file outside the repo (/tmp, /private, /var) is ops work, not
+            # repo behaviour (calibration FP 2026-12-04: a VPS bring-up delivery).
+            if rx is _CODE_PATH_RE and hit.group(0).startswith(_SCRATCH_PREFIXES):
+                continue
+            return True, f"the return cites {why} ({hit.group(0).strip()[:60]})"
+    return False, "the return cites no code path, test run or behaviour commit"
+
+
+def check_red_evidence(text: str, changed_files: list[str] | None = None) -> dict[str, Any]:
+    """The `red-evidence:` leg verdict: {required, required_because, status, message}.
+
+    status in present | n/a | missing | empty | n/a-without-reason | unquoted | not-required.
+    """
+    required, because = red_evidence_required(text, changed_files)
+    body = _red_evidence_body(text)
+    if body is None:
+        status = "missing"
+    elif not body.strip():
+        status = "empty"
+    elif (na := _NA_RE.match(body)) is not None:
+        status = "n/a" if len(na.group(1).strip()) >= MIN_DEFER_REASON else "n/a-without-reason"
+    elif _FAIL_LINE_RE.search(body) and _TEST_ID_RE.search(body):
+        status = "present"
+    else:
+        status = "unquoted"
+    if not required and status in ("missing", "empty"):
+        status = "not-required"
+    bad = required and status in ("missing", "empty", "n/a-without-reason", "unquoted")
+    msg = (f"red-evidence leg {status} on a return that touches tests or behaviour ({because}). "
+           f"Expected {RED_EVIDENCE_SHAPE}. Shadow gate: warning only "
+           "(KB § PATTERNS/common/methodology-execution-discipline.md §4)") if bad else ""
+    return {"required": required, "required_because": because, "status": status, "message": msg}
+
+
+def lint_return(text: str, sources: dict[str, str] | None = None, *,
+                changed_files: list[str] | None = None, record: bool = True) -> dict[str, Any]:
     """Inspect a dispatched-engineer return text for the two-leg footer.
 
     Returns:
@@ -203,6 +300,8 @@ def lint_return(text: str, sources: dict[str, str] | None = None) -> dict[str, A
             "empty": [],
             "untagged": [],
             "warnings": ["empty input text"],
+            "red_evidence": {"required": False, "required_because": "empty input",
+                             "status": "missing", "message": ""},
         }
 
     missing: list[str] = []
@@ -233,6 +332,14 @@ def lint_return(text: str, sources: dict[str, str] | None = None) -> dict[str, A
 
     warnings.extend(_source_reference_warnings(text, sources))
 
+    red = check_red_evidence(text, changed_files)
+    if red["message"]:
+        warnings.append(red["message"])
+        if record:  # a live fire is a gate event (shadow: `warn`, never `deny`)
+            from .gate_alignment import record_event
+            record_event(RED_EVIDENCE_GATE, "warn", kind="lint", target=red["status"],
+                         reason=red["required_because"], source="engineer_output_linter")
+
     untagged: list[str] = []
     drift_body = _extract_section(text, "drift-found")
     if drift_body:
@@ -245,6 +352,7 @@ def lint_return(text: str, sources: dict[str, str] | None = None) -> dict[str, A
         "empty": empty,
         "untagged": untagged,
         "warnings": warnings,
+        "red_evidence": red,
     }
     if untagged:
         result["expected_tag_shape"] = TAG_SHAPE
@@ -263,13 +371,17 @@ def register(server) -> None:
             "<destination> because <reason>]) and format-drift warnings. "
             "Use BEFORE integrating an engineer's work — catches "
             "compliance-gap returns mechanically instead of via social "
-            "contract. Returns "
-            "{ok, missing, empty, untagged, warnings}. "
+            "contract. Also checks the `red-evidence:` leg (SHADOW: warning only): "
+            "a return touching tests or behaviour (pass changed_files=[...] from "
+            "`git diff --name-only origin/dev...HEAD`, else judged from the text) "
+            "must quote each AC/fix test's FAILED/assert line seen before the "
+            "implementation, or `n/a — <reason>`. Returns "
+            "{ok, missing, empty, untagged, warnings, red_evidence}. "
             "KB § CONTEXT/PATTERNS/common/engineer-output-linter.md."
         ),
     )
-    def _lint(text: str) -> dict:
-        return lint_return(text)
+    def _lint(text: str, changed_files: list[str] | None = None) -> dict:
+        return lint_return(text, changed_files=changed_files)
 
 
-__all__ = ["lint_return", "register"]
+__all__ = ["RED_EVIDENCE_GATE", "check_red_evidence", "lint_return", "register"]

@@ -283,6 +283,12 @@ def configure_app(
     if max_body_path_overrides is None:
         max_body_path_overrides = getattr(settings, "max_body_path_overrides", None)
     _audit_enabled = bool(getattr(settings, "audit_trail_enabled", False))
+    from .audit.types import configure_audit_pii_key, resolve_audit_pii_key
+
+    configure_audit_pii_key(resolve_audit_pii_key(
+        audit_pii_hash_key=str(getattr(settings, "audit_pii_hash_key", "") or ""),
+        jwt_secret=str(getattr(settings, "jwt_secret", "") or ""),
+    ))
     _product_slug = product_slug or getattr(settings, "product_slug", None) or "<unknown>"
     if audit_sink is None:
         from .audit import FakeAuditSink

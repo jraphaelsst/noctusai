@@ -179,8 +179,9 @@ event = stripe.Webhook.construct_event(
 
 - `noctusai_lib.security.webhook_signatures` — canonical home for
   patterns 1, 2, 2b, 3 and 4.
-- `core/backend/app/services/stripe_service.construct_webhook_event` —
-  the Stripe SDK call (pattern 5).
+- `noctusai_lib/integrations/payments/webhook_events.py` (`_parse_stripe_event`) —
+  the Stripe SDK call (pattern 5); core receives Stripe webhooks through it
+  (`billing_webhooks.parse_for_any_mode`).
 
 If you're adding a new webhook receiver and your provider doesn't fit
 patterns 1–4 (and isn't Stripe), open a discussion before rolling your

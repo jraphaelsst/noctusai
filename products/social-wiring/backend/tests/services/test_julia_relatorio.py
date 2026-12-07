@@ -177,7 +177,7 @@ class TestRelatorioDoHandoff:
 
 
 class TestDestino:
-    async def test_no_destination_stores_the_report_and_tells_the_owner_once_a_day(self, world):
+    async def test_no_destination_stores_each_handoff_and_tells_the_owner_immediately_for_each(self, world):
         world.sw.set_table_data("julia_relatorio_destino", [])
         for i in (1, 2):
             world.agents = FakeAgentsClient([_ok("Vou chamar.", status="handoff", actions=[_handoff(seq=i)])])
@@ -186,7 +186,23 @@ class TestDestino:
         assert [r["envio_status"] for r in rows] == ["sem_destino", "sem_destino"] and all(r["destino_e164"] is None for r in rows)
         assert world.waha.sent_messages == [m for m in world.waha.sent_messages if m["chatId"] == LEAD_CHAT]
         avisos = [n for n in world.notifications() if n["metadata"]["tipo"] == svc.KIND_SEM_DESTINO]
-        assert len(avisos) == 1 and avisos[0]["user_id"] == OWNER_ID
+        assert len(avisos) == 2 and {a["user_id"] for a in avisos} == {OWNER_ID}  # a hand-off is never throttled to once a day
+        assert all(a["metadata"]["link"].startswith("/julia/conversas?chat=") for a in avisos)
+
+    async def test_a_conclusion_without_destination_is_alerted_at_once_naming_the_lead(self, world):
+        world.sw.set_table_data("julia_relatorio_destino", [])
+        world.agents = FakeAgentsClient([_ok("Obrigada!", status="concluido", actions=[JuliaAction(type="lead_pronto", seq=1, payload={"relatorio": RELATORIO})])])
+        await _run(world, buffer_lead(world, LEAD_CHAT, ["pronto"]))
+        avisos = [n for n in world.notifications() if n["metadata"]["tipo"] == svc.KIND_SEM_DESTINO]
+        assert len(avisos) == 1 and "Ana" in avisos[0]["message"]
+
+    async def test_generic_alerts_without_destination_keep_the_once_a_day_throttle(self, world):
+        world.sw.set_table_data("julia_relatorio_destino", [])
+        for i in (1, 2):
+            row = {"id": f"r{i}", "tipo": svc.TIPO_ALERTA, "texto": "x", "destino_e164": None, "dados": {}}
+            await svc.entregar(world.deps(), connection=world.record(UUID(CONNECTION_ID)), contato={"id": "c1", "nome": "Ana"}, row=row)
+        avisos = [n for n in world.notifications() if n["metadata"]["tipo"] == svc.KIND_SEM_DESTINO]
+        assert len(avisos) == 1
 
     def test_modo_responsavel_uses_the_responsaveis_phone_in_noc_then_the_staff_list_then_the_configured_user(self, world):
         contato = contatos.obter_ou_criar_contato(world.sw, org_id=ORG_ID, connection_id=CONNECTION_ID, chat_id=LEAD_CHAT,

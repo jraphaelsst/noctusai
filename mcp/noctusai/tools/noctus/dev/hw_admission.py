@@ -1018,17 +1018,23 @@ def child_env(base: dict[str, str] | None = None, venv_bin: Path | None = None) 
 
 
 def _script_of(argv: list[str]) -> str:
-    if len(argv) >= 3 and os.path.basename(argv[0]) in {"bash", "sh", "zsh"} and argv[1] == "-c":
-        return argv[2]
+    # `bash -c S` and the `bash -o pipefail -c S` that with_pipefail makes of it: the script is S either way
+    if len(argv) >= 3 and os.path.basename(argv[0]) in {"bash", "sh", "zsh"} and "-c" in argv[1:-1]:
+        return argv[argv.index("-c", 1) + 1]
     return shlex.join(argv)
 
 
-def pytest_invocations(argv: list[str]) -> list[list[str]]:
-    """Every pytest command (its words) inside `argv`, found with the heavy-run guard's own parser (bash -c recursed)."""
-    found: list[tuple[str, list[str], dict[str, str]]] = []
-    _sibling("heavy_run_guard")._scan(_script_of(argv), found)
-    return [w for kind, w, _e in found
+def _pytest_found(argv: list[str]) -> list[tuple[list[str], str]]:
+    """(words, cwd) per pytest command inside `argv`, read by the heavy-run guard's own heredoc-aware scanner
+    (`scan_command`, bash -c recursed); cwd is the `cd` before it ('' when none)."""
+    found = _sibling("heavy_run_guard").scan_command(_script_of(argv))
+    return [(w, e.get("__cwd__", "")) for kind, w, e in found
             if kind == "pytest" and "unittest" not in w and (os.path.basename(w[0]) in {"pytest", "py.test"} or "-m" in w)]
+
+
+def pytest_invocations(argv: list[str]) -> list[list[str]]:
+    """Every pytest command (its words) inside `argv`."""
+    return [w for w, _cwd in _pytest_found(argv)]
 
 
 def with_pipefail(argv: list[str]) -> list[str]:
@@ -1040,9 +1046,11 @@ def with_pipefail(argv: list[str]) -> list[str]:
 
 def preflight_pytest(argv: list[str], env: dict[str, str]) -> str | None:
     """None when every pytest command in `argv` can start under `env`; else the reason (the command is NOT run)."""
-    for words in pytest_invocations(argv):
+    for words, cwd in _pytest_found(argv):
         exe = words[0]
-        found = exe if os.sep in exe else shutil.which(exe, path=env.get("PATH"))
+        # a relative interpreter runs from the `cd` before it, not from the gate's own cwd
+        found = (os.path.join(cwd, exe) if cwd and not os.path.isabs(exe) else exe) if os.sep in exe \
+            else shutil.which(exe, path=env.get("PATH"))
         if not found or not os.path.exists(found):
             return f"{exe!r} not found on PATH (project venv: {project_venv_bin() or 'none found'})"
         if os.path.basename(found) in {"pytest", "py.test"}:

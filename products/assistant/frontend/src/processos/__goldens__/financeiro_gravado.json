@@ -1,0 +1,37 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/financeiro",
+    "body": {
+      "expected_version": 0,
+      "comissao_venda_centavos": 5000000
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "processo_id": "00000000-0000-4000-8000-000000000001",
+        "comissao_venda": {
+          "valor_centavos": 5000000,
+          "pct_bps": null
+        },
+        "comissao_financiamento": {
+          "valor_centavos": 0
+        },
+        "outros_custos_centavos": null,
+        "aliquota_nf": {
+          "bps": 1000,
+          "fonte": "do_mes"
+        },
+        "outros_custos": null,
+        "imposto_nf_centavos": 500000,
+        "comissao_total_centavos": 5000000,
+        "liquido_centavos": 4500000,
+        "atualizado_em": "2026-12-01T12:00:00+00:00",
+        "atualizado_por": "00000000-0000-4000-8000-000000000002",
+        "versao_financeiro": 1
+      }
+    }
+  }
+}

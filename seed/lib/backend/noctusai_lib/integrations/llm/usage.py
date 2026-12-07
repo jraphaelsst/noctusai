@@ -53,8 +53,8 @@ class UsageEvent:
       populator today — OpenAI/Gemini callers leave both `None`). Additive
       to (never a re-use of) `prompt_tokens`, which on Anthropic's response
       is the *uncached* input-token count only. `cost_estimate_usd` already
-      folds these in at Anthropic's published multipliers (1.25x input for
-      a cache write, 0.1x for a cache read) via `estimate_cost_usd` — the
+      folds these in at the per-model multipliers of the catalog row (standard
+      1.25x input for a cache write, 0.1x for a cache read; some models differ) via `estimate_cost_usd` — the
       raw counts here are additionally kept for analytics/debugging, same
       as `image_input_tokens`/`image_output_tokens` below. Like those two,
       no shipped `<schema>.llm_usage` table has columns for them yet, so
@@ -240,18 +240,15 @@ def _aggregate_events(events: list[UsageEvent]) -> dict[tuple[str, str, str], di
 
 # ── Cost calc helper ───────────────────────────────────────────────
 
-#: Anthropic's published prompt-cache multipliers on the base per-1M INPUT
-#: rate (`ModelEntry.cost_per_1m_input_tokens`) — there is no separate
-#: per-model "cache rate" column in the catalog because Anthropic prices
-#: caching as a multiplier of whatever the model's normal input rate is,
-#: not an independently-published number. These are the 5-minute-TTL
-#: (the default `CacheControlEphemeralParam` — `chat.build_cached_messages`
-#: never sets `ttl`, so it always gets this tier) rates: a cache WRITE
-#: costs 1.25x a normal input token, a cache READ costs 0.1x. The 1-hour
-#: TTL tier (2x write / 0.1x read) is not modelled — nothing in this
-#: codebase requests it yet.
-_ANTHROPIC_CACHE_WRITE_MULTIPLIER = 1.25
-_ANTHROPIC_CACHE_READ_MULTIPLIER = 0.1
+#: The documented STANDARD prompt-cache multipliers on the base per-1M INPUT
+#: rate (pricing doc: "All other models use the standard 0.1x multiplier";
+#: 5-minute write tier 1.25x — `chat.build_cached_messages` never sets `ttl`).
+#: They are only the fallback for a catalog row that does not declare its own:
+#: the cache-hit multiplier differs per model (0.025x Fable 5.2/5.1, 0.05x Opus
+#: 5.5 / Sonnet 5.5), so `price_usage` reads `ModelEntry.cache_read_multiplier`
+#: / `cache_write_multiplier` first. The 1-hour tier (2x write) is not modelled.
+STANDARD_CACHE_WRITE_MULTIPLIER = 1.25
+STANDARD_CACHE_READ_MULTIPLIER = 0.1
 
 
 def estimate_cost_usd(
@@ -273,9 +270,9 @@ def estimate_cost_usd(
     `completion_tokens` legs, never a substitute for them.
 
     `cache_creation_input_tokens` / `cache_read_input_tokens` price against
-    the model's own `cost_per_1m_input_tokens` rate at Anthropic's published
-    multipliers (see `_ANTHROPIC_CACHE_WRITE_MULTIPLIER` /
-    `_ANTHROPIC_CACHE_READ_MULTIPLIER`) — additive to `prompt_tokens`, which
+    the model's own `cost_per_1m_input_tokens` rate at the multipliers the
+    model's catalog row declares (`ModelEntry.cache_read_multiplier` /
+    `cache_write_multiplier`, falling back to the documented standard) — additive to `prompt_tokens`, which
     on an Anthropic response is only the *uncached* portion of the input.
     Gated on `provider == "anthropic"`.
 
@@ -310,6 +307,16 @@ def _price_version_of(entry: Any) -> str:
         entry.cost_per_1m_input_tokens, entry.cost_per_1m_output_tokens,
         entry.cost_per_1m_image_input_tokens, entry.cost_per_1m_image_output_tokens,
     )
+    # Rate-card structure joins the hash ONLY when non-default, so rows that
+    # never changed keep their recorded version while a changed multiplier or
+    # a long-context step is a new rate card.
+    structure = (
+        entry.cache_read_multiplier, entry.cache_write_multiplier,
+        entry.long_context_threshold_tokens, entry.long_context_cost_per_1m_input_tokens,
+        entry.long_context_cost_per_1m_output_tokens,
+    )
+    if any(v is not None for v in structure):
+        rates = rates + structure
     return "catalog:" + hashlib.sha256(repr(rates).encode()).hexdigest()[:10]
 
 
@@ -335,6 +342,24 @@ def price_usage(
             return 0.0, _UNPRICED
         in_rate = entry.cost_per_1m_input_tokens or 0.0
         out_rate = entry.cost_per_1m_output_tokens or 0.0
+        read_mult = (
+            entry.cache_read_multiplier
+            if entry.cache_read_multiplier is not None else STANDARD_CACHE_READ_MULTIPLIER
+        )
+        write_mult = (
+            entry.cache_write_multiplier
+            if entry.cache_write_multiplier is not None else STANDARD_CACHE_WRITE_MULTIPLIER
+        )
+        threshold = entry.long_context_threshold_tokens
+        if threshold is not None:
+            # The prompt length counts EVERY input token, cache reads/writes
+            # included; the step reprices the whole request, not the excess.
+            prompt_len = (prompt_tokens or 0) + (cache_creation_input_tokens or 0) + (cache_read_input_tokens or 0)
+            if prompt_len > threshold:
+                if entry.long_context_cost_per_1m_input_tokens is not None:
+                    in_rate = entry.long_context_cost_per_1m_input_tokens
+                if entry.long_context_cost_per_1m_output_tokens is not None:
+                    out_rate = entry.long_context_cost_per_1m_output_tokens
         img_in_rate = entry.cost_per_1m_image_input_tokens or 0.0
         img_out_rate = entry.cost_per_1m_image_output_tokens or 0.0
         cost = (
@@ -345,8 +370,8 @@ def price_usage(
         ) / 1_000_000.0
         if provider == "anthropic":
             cost += (
-                (cache_creation_input_tokens or 0) * in_rate * _ANTHROPIC_CACHE_WRITE_MULTIPLIER
-                + (cache_read_input_tokens or 0) * in_rate * _ANTHROPIC_CACHE_READ_MULTIPLIER
+                (cache_creation_input_tokens or 0) * in_rate * write_mult
+                + (cache_read_input_tokens or 0) * in_rate * read_mult
             ) / 1_000_000.0
         return cost, _price_version_of(entry)
     except Exception as exc:

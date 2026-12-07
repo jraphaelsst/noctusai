@@ -115,3 +115,33 @@ def test_red_item5_is_still_refused(tmp_path):
                                                            "failing": ["scoped_green"],
                                                            "items": [{"n": 5, "name": "scoped_green", "ok": False, "detail": "red"}]})
     assert s.request("sess", "x")["status"] == "needs_resync"
+
+
+def test_train_request_dispatches_a_gh_run_per_rider(tmp_path):
+    heads = {"feat/a": "a" * 40, "feat/b": "b" * 40}
+    seen = []
+
+    def ci(b, h):
+        seen.append((b, h))
+        return {"ok": True, "ref": f"gh-run:{len(seen)}", "state": "pending", "detail": "CI running: u", "dispatched": True}
+
+    got = []
+
+    def deliv(b, h, v):
+        got.append((b, h, v))
+        return {"ok": False, "verdict": "pending_ci", "head_sha": h, "failing": ["scoped_green"],
+                "items": [{"n": 5, "name": "scoped_green", "ok": False, "detail": "CI running", "pending": True}]}
+
+    s = rs.StewardStore(tmp_path, resolve_head=lambda b: heads[b], ci_resolve=ci, deliverable_check=deliv)
+    out = s.request("sess", "a", branches=["feat/a", "feat/b"])
+    assert out["ok"], out
+    assert seen == [("feat/a", "a" * 40), ("feat/b", "b" * 40)]
+    assert got == [("feat/a", "a" * 40, "gh-run:1"), ("feat/b", "b" * 40, "gh-run:2")]
+    assert set(out["ci_riders"]) == {"feat/a", "feat/b"}
+
+
+def test_train_request_fails_loudly_when_a_rider_ci_is_unavailable(tmp_path):
+    s = rs.StewardStore(tmp_path, resolve_head=lambda b: H,
+                        ci_resolve=lambda b, h: {"ok": False, "error": "no gh"})
+    out = s.request("sess", "a", branches=["feat/a", "feat/b"])
+    assert out["ok"] is False and "no gh" in out["error"]

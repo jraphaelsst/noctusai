@@ -1,6 +1,7 @@
 """Julia v3 report destination + the lead card's report feed (CONTRACT julia-v2 section 12.5).
 
   GET /api/julia/relatorio-destino                   org admin   {data: {modo, usuario_id, usuario_nome, telefone_resolvido|null, atualizado_em}}
+  GET /api/julia/relatorios-sem-destino              org admin   {data: {total, ultimo_em|null, destino_com_whatsapp, mostrar}} (the persistent banner)
   PUT /api/julia/relatorio-destino {modo, usuario_id?}   org admin   same shape (full replace; audited; the old destination is told)
   GET /api/julia/contatos/{id}/relatorios            lead access  {data: [{id, tipo, texto, dados, destino_e164, envio_status, envio_erro, created_at, ...}]}
                                                                     newest first (A7: the contato's owner or an org owner/admin; another org -> 404)
@@ -66,7 +67,19 @@ def get_destino(
     client: Any = Depends(get_relatorio_destino_client),
 ) -> dict[str, Any]:
     require_org_admin_for(get_core_client(), auth, request, "O destino dos relatórios da Julia")
-    return _resposta(svc.obter_destino(client, get_core_client(), coerce_org_uuid(auth[2])))
+    org_id = coerce_org_uuid(auth[2])
+    return _resposta({**svc.obter_destino(client, get_core_client(), org_id), "candidatos": svc.candidatos_da_org(get_core_client(), org_id)})
+
+
+@router.get("/relatorios-sem-destino")
+def get_relatorios_sem_destino(
+    request: Request = None,
+    auth: tuple = Depends(get_current_user_org),
+    client: Any = Depends(get_relatorio_destino_client),
+) -> dict[str, Any]:
+    """Reports stored `sem_destino` in the last 30 days + whether the destination still lacks a WhatsApp: the Julia page banner."""
+    require_org_admin_for(get_core_client(), auth, request, "O destino dos relatórios da Julia")
+    return _resposta(svc.estado_sem_destino(client, get_core_client(), coerce_org_uuid(auth[2])))
 
 
 @router.put("/relatorio-destino")

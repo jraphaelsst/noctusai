@@ -13016,6 +13016,151 @@ def check_no_direct_llm_sdk_import(repo_root: Path | None = None) -> list[dict]:
 
 
 
+# -- W2-C: vendor SDKs (non-LLM) only behind the seed seams: WARN-first, shrink-only baseline --------------------------
+# Sibling of `check_no_direct_llm_sdk_import` (kept untouched, blocking, zero baseline): the same rule widened to the
+# payment / email / Google / Meta / AWS SDKs. Each has a seed seam (Fake + Real + factory) that records the call, applies
+# the org's credentials and normalises vendor errors; a product that imports the SDK itself bypasses all of it.
+_VENDOR_SDK_PREFIXES: tuple[str, ...] = (
+    "stripe", "resend", "googleapiclient", "google.oauth2", "facebook_business", "boto3",
+)
+_VENDOR_SDK_SEVERITY = "warning"
+_VENDOR_SDK_ESCAPE_RE = re.compile(r"#.*vendor-sdk-direct-ok:\s*\S")
+_VENDOR_SDK_ESCAPE_WINDOW = 3
+_VENDOR_SDK_BASELINE = ("mcp", "noctusai", "tests", "vendor_sdk_import_baseline.json")
+
+
+def _vendor_sdk_match(dotted: str) -> str | None:
+    for prefix in _VENDOR_SDK_PREFIXES:
+        if dotted == prefix or dotted.startswith(prefix + "."):
+            return prefix
+    return None
+
+
+def _vendor_sdk_targets(node: ast.AST) -> list[str]:
+    """Vendor-SDK prefixes an AST node imports (static, `from google import oauth2`, or a literal
+    `importlib.import_module("...")` / `__import__("...")`). One import statement yields at most one hit."""
+    dotted: list[str] = []
+    if isinstance(node, ast.Import):
+        dotted = [a.name for a in node.names]
+    elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+        dotted = [node.module] + [f"{node.module}.{a.name}" for a in node.names]
+    elif isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant):
+        func = node.func
+        name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+        if name in ("import_module", "__import__") and isinstance(node.args[0].value, str):
+            dotted = [node.args[0].value]
+    for d in dotted:
+        m = _vendor_sdk_match(d)
+        if m:
+            return [m]
+    return []
+
+
+def vendor_sdk_import_counts(root: Path) -> dict[str, list[tuple[int, str]]]:
+    """``{relative file: [(line, vendor)]}`` of un-escaped direct vendor-SDK imports in active products' backend app code."""
+    out: dict[str, list[tuple[int, str]]] = {}
+    products = root / "products"
+    if not products.is_dir():
+        return out
+    for product_dir in _active_product_dirs(products):
+        backend = product_dir / "backend"
+        if not backend.is_dir():
+            continue
+        for path in sorted(backend.rglob("*.py")):
+            rel_parts = path.relative_to(backend).parts
+            if (rel_parts and rel_parts[0] == "tests") or any(p in _POSTGREST_QUALIFIED_EXCLUDED_PARTS for p in path.parts):
+                continue
+            try:
+                content = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as exc:
+                logger.debug("compliance: cannot read %s (%s)", path, exc)
+                continue
+            if not any(v.split(".")[0] in content for v in _VENDOR_SDK_PREFIXES):
+                continue
+            try:
+                tree = ast.parse(content)
+            except SyntaxError as exc:
+                logger.debug("compliance: cannot parse %s (%s)", path, exc)
+                continue
+            lines = content.splitlines()
+            for node in ast.walk(tree):
+                for vendor in _vendor_sdk_targets(node):
+                    line_no = getattr(node, "lineno", 1)
+                    window = lines[max(0, line_no - 1 - _VENDOR_SDK_ESCAPE_WINDOW):line_no]
+                    if any(_VENDOR_SDK_ESCAPE_RE.search(ln) for ln in window):
+                        continue
+                    out.setdefault(str(path.relative_to(root)), []).append((line_no, vendor))
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def _vendor_sdk_load_baseline(root: Path) -> dict[str, int]:
+    try:
+        raw = json.loads(root.joinpath(*_VENDOR_SDK_BASELINE).read_text(encoding="utf-8"))
+        return {k: int(v) for k, v in dict(raw.get("arquivos", {})).items()}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def check_no_direct_vendor_sdk_import(repo_root: Path | None = None) -> list[dict]:
+    """WARN-first: product backends import `stripe` / `resend` / `googleapiclient` / `google.oauth2` /
+    `facebook_business` / `boto3` only behind a seed seam (W2-C, the non-LLM widening of D26).
+
+    Ratchet against `mcp/noctusai/tests/vendor_sdk_import_baseline.json` (per-file counts; a file may carry fewer,
+    never more; `--lower-vendor-sdk-import-baseline` lowers). Severity `warning` until the shadow record supports
+    promotion. Escape hatch: `# vendor-sdk-direct-ok: <the seed gap>` on the import line or one of the 3 before it.
+    Scope: active products' `backend/` app code (tests and `seed/**` excluded, as for the LLM keeper).
+    KB § PATTERNS/common/gate-methodology-sync.md.
+    """
+    root = repo_root or REPO_ROOT
+    current = vendor_sdk_import_counts(root)
+    baseline = _vendor_sdk_load_baseline(root)
+    baseline_rel = "/".join(_VENDOR_SDK_BASELINE)
+    issues: list[dict] = []
+    for rel in sorted(set(current) | set(baseline)):
+        hits = current.get(rel, [])
+        have, allowed = len(hits), baseline.get(rel, 0)
+        if have > allowed:
+            where = ", ".join(f"{v}@{ln}" for ln, v in hits)
+            issues.append({
+                "file": rel, "severity": _VENDOR_SDK_SEVERITY,
+                "issue": (
+                    f"{have} direct vendor-SDK import(s) ({where}); baseline allows {allowed}. Go through the seed "
+                    f"seam for that vendor (Fake + Real + factory under `noctusai_lib.integrations`), or, for a "
+                    f"surface the seed does not wrap yet, annotate `# vendor-sdk-direct-ok: <seed gap>`. "
+                    f"Per `KB § PATTERNS/common/gate-methodology-sync.md`."
+                ),
+            })
+        elif have < allowed:
+            issues.append({
+                "file": rel, "severity": _VENDOR_SDK_SEVERITY,
+                "issue": (
+                    f"{have} direct vendor-SDK import(s) left but the baseline still allows {allowed}: lower `{rel}` in "
+                    f"{baseline_rel} (`--lower-vendor-sdk-import-baseline`; the ratchet only shrinks)."
+                ),
+            })
+    return issues
+
+
+def lower_vendor_sdk_import_baseline(repo_root: Path | None = None, *, init: bool = False) -> dict[str, int]:
+    """Lower the baseline to min(current, baseline) per file; `init=True` writes the current counts as-is."""
+    root = repo_root or REPO_ROOT
+    current = {rel: len(h) for rel, h in vendor_sdk_import_counts(root).items()}
+    old = _vendor_sdk_load_baseline(root)
+    new = current if init else {rel: min(n, old[rel]) for rel, n in current.items() if rel in old}
+    path = root.joinpath(*_VENDOR_SDK_BASELINE)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps({
+            "_doc": "Per-file count of direct vendor-SDK imports (stripe/resend/googleapiclient/google.oauth2/"
+                    "facebook_business/boto3) in active products' backend app code (check_no_direct_vendor_sdk_import). "
+                    "Ratchet: may only go down. KB § PATTERNS/common/gate-methodology-sync.md",
+            "arquivos": dict(sorted(new.items())),
+        }, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    return new
+
+
 def _no_metadata_authz_receiver_is_metadata(node: ast.AST) -> bool:
     try:
         src = ast.unparse(node).lower()
@@ -16636,6 +16781,20 @@ _GUARD_UNIQUE_INDEX_RE = re.compile(
 #: plausible, not yet built). NOC-REMEDIATE[rls-guard-probes]: build a role/
 #: JWT-impersonation seam for RLS-policy behaviour probes — 2026-09-18.
 _GUARD_PROBE_ALLOWLIST: tuple[tuple[str, str, str], ...] = (
+    # social-wiring 403 (processos rev6): two vocabulary-only CHECKs WIDENED (permissao += 'processos.dono', documento tipo += 'contrato').
+    # Pure value lists written from the service's fixed literals (identidade.CAPACIDADES / schemas.DocumentoIn); the constraint is
+    # re-created by lookup in the file and pinned by tests/modules/processos/test_rev6_regras.py::test_migration_403_*; unapplied, so
+    # there is no live constraint to probe yet.
+    (
+        "products/social-wiring/backend/migrations/403_processo_rev6_dono_e_contrato.sql",
+        "processo_permissoes_permissao_check",
+        "Vocabulary-only CHECK widened with 'processos.dono'; values pinned by test_migration_403_widens_the_checks_by_lookup_and_is_rerunnable; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/social-wiring/backend/migrations/403_processo_rev6_dono_e_contrato.sql",
+        "processo_documentos_tipo_check",
+        "Vocabulary-only CHECK widened with 'contrato'; values pinned by test_migration_403_widens_the_checks_by_lookup_and_is_rerunnable and DocumentoIn.tipo; unapplied, so no live constraint to probe yet.",
+    ),
     # agents 088 (eval errors + loop driver): three status/reason VOCABULARY CHECKs re-created with the new values ('erro',
     # 'parcial_com_erros', the stop reason 'erro'). Pure value lists (no cross-column logic) written only by our own runner /
     # loop service from the code constants; the migration pins them to those constants (tests/test_migration_eval_erro_e_loop_driver.py
@@ -26018,13 +26177,19 @@ def check_engineer_slice_scored(
     repo_root: Path | None = None,
     scores_text: str | None = None,
     since: str = _SLICE_SCORED_SINCE,
+    runner=None,
 ) -> list[dict]:
     """Landed engineer slices (branch-tree pointer agent not inline, status
     integrated/shipped, claimed on/after ``since``) with no row in
     slice-scores.ndjson. High (blocking) only for this session's own pointers;
-    peers get a warning. ``scores_text`` is an injection seam for tests."""
+    peers get a warning. A pointer whose commit is contained in (ancestor of, or
+    patch-equivalent to) a SCORED same-session pointer's work counts as scored: an
+    auto-recorded ``worktree-agent-*`` push pointer whose commits were merged into a
+    scored ``feat/*`` branch is the same work. ``scores_text`` / ``runner`` (argv ->
+    CompletedProcess, default ``git -C <root>``) are injection seams for tests."""
     import json
     import os
+    import subprocess
 
     from tools.noctus.dev import branch_pointer as bp
 
@@ -26062,7 +26227,31 @@ def check_engineer_slice_scored(
             scored.add(str(r["branch"]).removeprefix("feat/"))
     me = session if session is not None else os.environ.get("CLAUDE_CODE_SESSION_ID", "")
     issues: list[dict] = []
-    for branch, row in bp._latest_per_branch(_rows(text)).items():
+    latest = bp._latest_per_branch(_rows(text))
+    run = runner or (lambda a: subprocess.run(
+        ["git", "-C", str(root), *a], capture_output=True, text=True, timeout=60))
+
+    def _contained(row: dict) -> bool:
+        """Same-session scored pointers whose work already holds ``row``'s commit."""
+        commit = str(row.get("commit") or "")
+        if not commit:
+            return False
+        for b2, r2 in latest.items():
+            if b2 == row.get("branch") or r2.get("session") != row.get("session"):
+                continue
+            if not (b2.removeprefix("feat/") in scored or b2 in scored) or not r2.get("commit"):
+                continue
+            try:
+                p = run(["cherry", str(r2["commit"]), commit])
+            except (OSError, subprocess.SubprocessError):
+                continue
+            # `git cherry <upstream> <head>`: '-' = patch present upstream; empty =
+            # ancestor. Any '+' line (or a git error) leaves it unproven -> flagged.
+            if p.returncode == 0 and not any(ln.startswith("+") for ln in p.stdout.splitlines()):
+                return True
+        return False
+
+    for branch, row in latest.items():
         if row.get("status") not in _SLICE_LANDED_STATUSES:
             continue
         if (row.get("agent") or "") in _SLICE_INLINE_AGENTS or not row.get("agent"):
@@ -26071,6 +26260,8 @@ def check_engineer_slice_scored(
             continue
         slug = branch.removeprefix("feat/")
         if slug in scored or branch in scored:
+            continue
+        if _contained(row):
             continue
         own = bool(me) and row.get("session") == me
         issues.append({

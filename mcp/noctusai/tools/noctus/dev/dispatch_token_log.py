@@ -130,6 +130,8 @@ def log_completion(
     engineer_return: str | None = None,
     ai_logger: Callable[..., dict] | None = None,
     publish: bool = True,
+    changed_files: list[str] | None = None,
+    git: Callable[..., tuple[int, str, str]] | None = None,
 ) -> dict[str, Any]:
     """Log a completed dispatch.
 
@@ -152,6 +154,10 @@ def log_completion(
         each `drift-found:` / `scoped-improvement:` line is logged to the
         auto-improvement ledger and its ts stored in the score row's
         `drifts[]` / `improvements[]` `ai_ts`.
+      changed_files: the slice's changed paths, handed to the linter's
+        red-evidence leg (D50). Omitted ⇒ derived from `score.branch` via
+        `git diff --name-only origin/dev...<branch>` (`git` is the seam);
+        the row's `changed_files_source` names where they came from.
 
     Returns: `{ok, entry, ledger_path}` (+ `score_row`, `score_store`).
     """
@@ -169,7 +175,7 @@ def log_completion(
         if score is None:
             return {"ok": False, "error": "engineer_return requires score= (the row it enriches)"}
         built = build_score_row(slug.strip(), agent, score, engineer_return=engineer_return,
-                                ai_logger=ai_logger)
+                                ai_logger=ai_logger, changed_files=changed_files, git=git)
         if not built.get("ok"):
             return built
         score_row = built["row"]
@@ -280,6 +286,8 @@ def _validate_score(slug: str, agent: str, sc: dict[str, Any]) -> str | None:
 def build_score_row(
     slug: str, agent: str, sc: dict[str, Any], *, engineer_return: str | None = None,
     ai_logger: Callable[..., dict] | None = None,
+    changed_files: list[str] | None = None,
+    git: Callable[..., tuple[int, str, str]] | None = None,
 ) -> dict[str, Any]:
     """Validate + assemble one `slice-scores.ndjson` row (no write).
 
@@ -297,9 +305,13 @@ def build_score_row(
     improvements, ierr = _normalize_footer_items(sc.get("improvements"), "improvements")
     if derr or ierr:
         return {"ok": False, "error": derr or ierr}
+    changed_source: str | None = None
+    red_status: str | None = None
     if engineer_return is not None:
         from .engineer_output_linter import lint_return  # noqa: PLC0415
-        lint = lint_return(engineer_return)
+        changed_files, changed_source = _resolve_changed_files(changed_files, sc.get("branch"), git)
+        lint = lint_return(engineer_return, changed_files=changed_files)
+        red_status = (lint.get("red_evidence") or {}).get("status")
         if lint["missing"]:
             return {"ok": False, "refused": "missing-footer", "lint": lint,
                     "error": f"engineer return lacks footer section(s): {lint['missing']}"}
@@ -344,8 +356,41 @@ def build_score_row(
         "improvements": [{"text": d.get("text"), "target": d.get("target"), "ai_ts": d.get("ai_ts"),
                           "outcome": d.get("outcome"), "ref": d.get("ref")} for d in improvements],
         "notes": sc.get("notes"),
+        "red_evidence": red_status,              # D50 shadow leg's status for this return (None: no return linted)
+        "changed_files_source": changed_source,  # explicit | branch:<b> | unavailable: <why> | none
     }
     return {"ok": True, "row": row}
+
+
+def _resolve_changed_files(
+    changed_files: list[str] | None, branch: str | None,
+    git: Callable[..., tuple[int, str, str]] | None,
+) -> tuple[list[str] | None, str]:
+    """The slice's changed paths for the red-evidence leg, and where they came from. Explicit wins; else the branch's
+    diff against origin/dev. A diff that cannot be read is NAMED in the source (the linter then judges from the text)."""
+    if changed_files is not None:
+        return [str(f) for f in changed_files], "explicit"
+    if not branch:
+        return None, "none"
+    run = git or _subprocess_git
+    rc, out, err = run("diff", "--name-only", f"origin/dev...{branch}")
+    if rc != 0:
+        return None, f"unavailable: git diff {branch} rc={rc}: {(err or '').strip()[:160]}"
+    return [ln.strip() for ln in out.splitlines() if ln.strip()], f"branch:{branch}"
+
+
+def _subprocess_git(*args: str) -> tuple[int, str, str]:
+    import subprocess  # noqa: PLC0415 — only the completion path needs it
+    try:
+        from settings import REPO_ROOT  # noqa: PLC0415
+        cwd = str(REPO_ROOT)
+    except ImportError:
+        cwd = None
+    try:
+        r = subprocess.run(["git", *args], capture_output=True, text=True, timeout=60, check=False, cwd=cwd)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return 1, "", f"{type(exc).__name__}: {exc}"
+    return r.returncode, r.stdout, r.stderr
 
 
 def summary(
@@ -435,7 +480,8 @@ def register(server) -> None:
             "escalated) + optional notes; optional score={model, q{Q1..Q7 0-4}, "
             "tokens, wall_s_measured, ...} appends a slice-scores.ndjson row "
             "and optional engineer_return=<raw text> lints the footer + logs "
-            "its drift/improvement lines to auto-improvement. Appends to "
+            "its drift/improvement lines to auto-improvement; the red-evidence leg "
+            "gets changed_files=[...] or, omitted, the diff of score.branch vs origin/dev. Appends to "
             "project-history/dispatch-budget.ndjson. Manual instrumentation "
             "path; automatic harness-hook variant deferred until Claude "
             "Code exposes dispatch lifecycle. "
@@ -448,12 +494,13 @@ def register(server) -> None:
              notes: str | None = None,
              score: dict | None = None,
              engineer_return: str | None = None,
-             publish: bool = True) -> dict:
+             publish: bool = True,
+             changed_files: list[str] | None = None) -> dict:
         return log_completion(slug, agent, duration_minutes,
                               estimated_tokens=estimated_tokens,
                               outcome=outcome, notes=notes,
                               score=score, engineer_return=engineer_return,
-                              publish=publish)
+                              publish=publish, changed_files=changed_files)
 
     # NOTE (2026-08-31, tool-name-uniqueness triage): this module and
     # `dispatch_budget.py` BOTH declared `name="noctus.dev.dispatch_budget_summary"`.

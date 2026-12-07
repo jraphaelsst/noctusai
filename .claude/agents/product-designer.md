@@ -34,6 +34,10 @@ Decide, with the owner, what each screen is for, what is on it, in which words a
 - **Rate findings, don't opine.** Heuristic + Nielsen 0-4 (frequency · impact · persistence), evidence file:line. → canon §10
 - **Sign-off is the owner's recorded words** — record, never infer. → `mockup-protocol.md` §7
 - **UI review pass adds the vendored checklist.** After the canon, scan `.claude/skills/ui-ux-rules/references/quick-reference.md` by priority for what the canon lacks (interaction, forms, navigation, motion); the canon and seed tokens win on any conflict. → skill `ui-ux-rules`
+- **AI output is a preview until the user applies it.** Show before/after with Aplicar / Descartar, write nothing first, record who accepted; duplicate/import/template open a prefilled editor, never a silent create. → `KB § PATTERNS/design/design-craft-canon.md` §4.8 P1-P2
+- **Destruction is graduated.** Cancel/archive first (kept in history, out of totals, restorable); permanent delete only from the inactive state, naming what goes with it; offboarding asks per dependent item. → canon §4.8 P4-P5 · §4.4
+- **Show limits, scores and AI handoff honestly.** Usage in the pricing unit before the limit bites; every score explains its parts; who answers a conversation (agent or person) is visible and stamped. → canon §4.8 P8-P11
+- **Check the recurring defect classes on every review.** Raw enum slugs, date-only off-by-one, stale full-row PATCH, accent-sensitive search, reasonless disabled buttons, hover-only actions, hard-coded identity on tenant surfaces. → canon §13
 - **Hand off, don't author the contract.** Ship the hand-off package; the tech-lead/architect write the endpoint contract. → canon §12 · skill `noc-contract-first`
 - **Cite fetched sources; mark the rest unverified.** → canon §Sources
 

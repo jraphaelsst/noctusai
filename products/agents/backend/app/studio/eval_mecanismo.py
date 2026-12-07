@@ -23,7 +23,7 @@ import functools
 import logging
 import re
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
@@ -889,8 +889,10 @@ async def _executar_execucao(
             **({"retomada": True} if "retomada" in turno else {"lead": turno["lead"]}),
             "bolhas": list(outcome.bolhas),
             "ferramentas": [{"nome": c.nome, "args": dict(c.args), "ok": c.ok} for c in outcome.ferramentas],
-            # rule CODES only (regra + the policy / "bloqueada" tag) -- never the blocked text (LGPD) or prompt wording
+            # rule CODES only (regra + the policy / "bloqueada" tag); the blocked text rides in ``tentativas_bloqueadas`` below
             "violacoes": [{"regra": v.regra, "acao": v.detalhe} for v in outcome.violacoes],
+            # the text compliance BLOCKED per attempt: synthetic leads only (the driver collects it just for this suite)
+            "tentativas_bloqueadas": [dict(t) for t in outcome.tentativas_bloqueadas],
         })
         custo += outcome.custo_usd or 0.0
         orcamento.add(outcome.custo_usd)
@@ -920,6 +922,7 @@ async def executar_suite(
     limite_usd: float | None = None,
     parar_no_primeiro_erro: bool = True,
     turno_timeout_s: float | None = None,
+    ao_terminar_caso: Callable[[CasoResultado, int, float], None] | None = None,
 ) -> SuiteResultado:
     """Run every case k times through ``driver``. Cost cap: once ``limite_usd`` is reached no new execution
     starts; the rest are ``pulado`` and the suite is NOT complete (so never approved).
@@ -929,6 +932,10 @@ async def executar_suite(
 
     ``turno_timeout_s``: the deadline of ONE driver turn; past it the execution ends ``erro`` / ``erro_turno<N>:turno_timeout``
     (``None`` = unbounded, only for a caller that has no config -- the HTTP path always passes ``turn_timeout_seconds``).
+
+    ``ao_terminar_caso(caso_resultado, casos_aprovados_ate_agora, custo_usd_ate_agora)``: the per-case sink, called the moment a
+    case's executions are all in (the service persists them there, so the screen shows live numbers). It is not swallowed: a
+    sink that fails fails the run, never a run that silently stops recording.
     """
     orcamento = _Orcamento(limite_usd)
     resultados: list[CasoResultado] = []
@@ -948,7 +955,10 @@ async def executar_suite(
             execs.append(res)
             if res.status != "aprovado":
                 condenado = True
-        resultados.append(CasoResultado(caso=caso, execucoes=tuple(execs)))
+        feito = CasoResultado(caso=caso, execucoes=tuple(execs))
+        resultados.append(feito)
+        if ao_terminar_caso is not None:
+            ao_terminar_caso(feito, sum(1 for c in resultados if c.passou), round(orcamento.total, 4))
     return SuiteResultado(
         casos=tuple(resultados), custo_usd=round(orcamento.total, 4),
         orcamento_excedido=orcamento.excedido, completo=completo,

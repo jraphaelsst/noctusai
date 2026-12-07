@@ -103,7 +103,7 @@ def test_noweb_store_present_in_every_put() -> None:
     asyncio.run(waha.client().remove_webhook(f"{SW}/t"))
     assert len(waha.puts) == 2
     for put in waha.puts:
-        assert put["config"]["noweb"]["store"] == {"enabled": True, "fullSync": True}
+        assert put["config"]["noweb"]["store"] == {"enabled": True, "fullSync": False}
 
 
 def test_remove_removes_only_own() -> None:
@@ -213,4 +213,4 @@ def test_store_is_forced_on_when_the_existing_config_lacks_it():
     waha = _Waha(body_override={"name": "default", "config": {"noweb": {"markOnline": False}}})
     asyncio.run(waha.client().set_webhook("https://p.example/api/whatsapp/webhook/t", ["message"]))
     cfg = waha.puts[-1]["config"]
-    assert cfg["noweb"] == {"markOnline": False, "store": {"enabled": True, "fullSync": True}}
+    assert cfg["noweb"] == {"markOnline": False, "store": {"enabled": True, "fullSync": False}}

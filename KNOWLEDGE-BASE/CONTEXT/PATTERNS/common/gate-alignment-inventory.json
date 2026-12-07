@@ -2087,6 +2087,15 @@
    "class": "never-fires",
    "telemetry": "cli exit wrapper -> guard-events.ndjson"
   },
+  "keeper:check-no-direct-vendor-sdk-import": {
+   "mechanism": "api: noctusai_lib.integrations seed adapters (Fake + Real + factory per vendor: payments, email, google, meta); the keeper only backstops a product importing the vendor SDK itself",
+   "owner": "tooling-engineer",
+   "placement": "warn",
+   "standard": "",
+   "new": true,
+   "declared": "2026-12-04",
+   "source": "CLAUDE.md section 1 (seed architecture: seed IO ships Fake+Real+factory) + KB PATTERNS/backend/llm-usage.md (D26, the LLM-only precursor)"
+  },
   "keeper:check-no-metadata-authz": {
    "severity": "",
    "kind": "keeper",
@@ -3398,6 +3407,17 @@
    "telemetry": "cli exit wrapper -> guard-events.ndjson",
    "remediation": "NOC-REMEDIATE[gate-wall] destination: kb_sync already runs at integrate; add it to the pre-commit auto-fix path (regenerate + restage, then verify)."
   },
+  "lint:engineer-red-evidence": {
+   "mechanism": "template: .claude/agents/product-engineer.md §4 return template red-evidence leg + write-path: engineer_brief_compose.BEFORE_RETURNING_BLOCK item 4 (every composed brief asks for the quoted red)",
+   "owner": "tooling-engineer",
+   "placement": "warn",
+   "standard": "",
+   "new": true,
+   "declared": "2026-12-04",
+   "source": "KB § PATTERNS/common/methodology-execution-discipline.md §4 (red-first per AC/fix/guard); Beck, Test-Driven Development by Example (red-green-refactor); Sadowski et al. Tricorder ICSE 2015 (shadow admission, effective-FP <= 10%)",
+   "kind": "lint",
+   "note": "Shadow since 2026-12-04: warning + warn event only, never changes ok. Calibration: 14/14 real delivery notes required and each commit shipped code/tests (0 FP); text-only judgement vs diff on 223 dev commits: 3 FP / 192 predicted (1.6%), 17 FN closed by changed_files. Promote (dispatch_log_completion refusal) after >=7 days, >=10 fires, effective FP <=10% (methodology-execution-discipline.md §4)."
+  },
   "merge-path:spike-track": {
    "mechanism": "tool:noctus.dev.task_branch action=start slug=<x> branch=spike/<x> (starts the spike off origin/dev); the refusal names the three exits (learning note, spec draft on a normal branch, dropped); methodology doc KNOWLEDGE-BASE/CONTEXT/PATTERNS/common/spike-track.md (branch feat/metodologia-sandeco)",
    "owner": "tooling-engineer",
@@ -4128,6 +4148,30 @@
    "branch": "feat/spec-trace-gates",
    "gates": [
     "merge-path:spike-track"
+   ]
+  },
+  {
+   "id": "D52",
+   "decision": "Every acceptance criterion, bug fix and guard gets a test seen red before the implementation; the engineer return quotes it in a red-evidence: leg (test id + FAILED/assert line) or says n/a with a reason",
+   "home": "KB § PATTERNS/common/methodology-execution-discipline.md §4 (red-first per AC/fix/guard); Beck, Test-Driven Development by Example (red-green-refactor); Sadowski et al. Tricorder ICSE 2015 (shadow admission, effective-FP <= 10%)",
+   "construction": "template: .claude/agents/product-engineer.md §4 return template red-evidence leg + write-path: engineer_brief_compose.BEFORE_RETURNING_BLOCK item 4 (every composed brief asks for the quoted red)",
+   "gate": "lint:engineer-red-evidence",
+   "telemetry": "engineer_output_linter -> gate_alignment.record_event(lint:engineer-red-evidence, warn) -> guard-events.ndjson",
+   "branch": "pending:lint:engineer-red-evidence",
+   "gates": [
+    "lint:engineer-red-evidence"
+   ]
+  },
+  {
+   "id": "D53",
+   "decision": "Vendor SDKs (stripe, resend, googleapiclient, google.oauth2, facebook_business, boto3) are imported only behind a seed seam; existing hits are baselined and shrink-only.",
+   "home": "CLAUDE.md section 1 (seed architecture: seed IO ships Fake+Real+factory) + KB PATTERNS/backend/llm-usage.md (D26, the LLM-only precursor)",
+   "construction": "api: noctusai_lib.integrations seed adapters (Fake + Real + factory per vendor: payments, email, google, meta); the keeper only backstops a product importing the vendor SDK itself",
+   "gate": "keeper:check-no-direct-vendor-sdk-import",
+   "telemetry": "cli exit wrapper -> guard-events.ndjson",
+   "branch": "feat/keepers-vendor-sdk-credential-query",
+   "gates": [
+    "keeper:check-no-direct-vendor-sdk-import"
    ]
   }
  ]
