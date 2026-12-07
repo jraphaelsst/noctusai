@@ -1,6 +1,6 @@
 # 24. Do monólito ao modular e aos microsserviços
 
-> **Como ler as referências.** `[n]` é uma página que foi aberta e está na seção Fontes. `[E1]` a `[E8]` são experimentos que rodamos; o código está em [`codigo/24/`](codigo/24/) e a lista está no fim, em Experimentos. Onde a frase começa com **Nossa leitura**, é julgamento nosso, não fato.
+> **Como ler as referências.** `[n]` é uma página que foi aberta e está na seção Fontes. `[E1]` a `[E8]` são experimentos que rodamos; o código está em [`codigo/24/`](codigo/24/) e a lista está no fim, em Experimentos. Onde aparece **Nossa leitura**, é julgamento nosso, não fato. Uma referência no fim do parágrafo ou da linha de tabela vale para ele todo.
 
 ## 1. O problema em uma frase
 
@@ -10,14 +10,14 @@ Quatro palavras que o capítulo inteiro usa:
 
 - **Processo:** um programa rodando, com a própria memória. Duas funções no mesmo processo conversam direto.
 - **Deploy** (publicação): colocar uma versão nova no ar.
-- **Monólito:** um sistema com uma única unidade de deploy. Muda uma linha, publica tudo. A palavra não diz se o código é bagunçado ou limpo.
+- **Monólito:** um sistema com uma única unidade de deploy. Muda uma linha, publica tudo. A palavra não diz se o código é bagunçado ou limpo [54].
 - **Serviço:** uma parte do sistema que roda em processo próprio e conversa com as outras pela rede. **Microsserviços** é o estilo em que o sistema inteiro é um conjunto de serviços pequenos, organizados por assunto do negócio e publicados de forma independente [11].
 
 O fio do capítulo é uma loja com três operações: ver um produto, comprar e cancelar. Ela começa num arquivo só e chega a dois programas na rede. Os mesmos testes passam em todas as etapas. No fim, a versão distribuída quebra de um jeito que a anterior não podia quebrar, e consertamos.
 
 ## 2. História e evolução
 
-Duas perguntas se repetem há mais de cinquenta anos: **onde cortar** o programa e **se o corte deve passar pela rede**.
+Duas perguntas se repetem há mais de cinquenta anos: **onde cortar** o programa e **se o corte deve passar pela rede**. (Na tabela, a última coluna é nossa leitura.)
 
 | Quando | O que aconteceu | O que doía antes | O que criou de novo |
 |---|---|---|---|
@@ -27,7 +27,7 @@ Duas perguntas se repetem há mais de cinquenta anos: **onde cortar** o programa
 | 1972 | Parnas: esconder decisões | dividir por passos espalhava cada mudança [1] | um critério para cortar, sem ferramenta que o imponha |
 | 1974 | *Structured Design*: coesão e acoplamento | faltava vocabulário para comparar cortes [6] | as duas palavras que usamos até hoje |
 | anos 90 | cliente-servidor, três camadas, objetos distribuídos | cada programa falava direto com o banco [5] | a ideia perigosa de que a rede pode ser invisível [9] |
-| 1997 | "Big ball of mud" | a literatura só descrevia sistemas bonitos | um nome para o que a maioria tem [7] |
+| 1997 | "Big ball of mud" | a bagunça era comum e não tinha nome | vocabulário para falar dela [7] |
 | anos 2000 | SOA e barramentos | integrar sistemas grandes entre si | inteligência demais no meio do caminho [11] |
 | 2014 | artigo *Microservices* | SOA queria dizer coisas demais [11] | um nome claro, e uma moda |
 | 2015 | *Monolith First* | times adotando microsserviços cedo demais [13] | um debate que continua [14] |
@@ -97,7 +97,7 @@ Essas histórias costumam ser recontadas como "empresa X abandonou os microsserv
 
 E o caso de quem **não saiu**: a **Shopify**, cujo monólito já passou pelas mãos de mais de mil pessoas. Em 2016 os problemas passaram dos benefícios. Ela avaliou microsserviços e preferiu dividir por dentro: um **monólito modular** [18].
 
-**Nossa leitura.** Os quatro casos concordam num ponto: rede sem independência é custo sem retorno. No Istio, nada era independente. Na Segment, a biblioteca comum amarrava tudo.
+**Nossa leitura.** Segment e Istio concordam num ponto: rede sem independência é custo sem retorno. No Istio, nada era independente. Na Segment, a biblioteca comum amarrava tudo.
 
 ## 3. Como funciona por dentro
 
@@ -109,12 +109,12 @@ flowchart LR
   S -->|"medo de mexer"| O["2 · Organizado<br/>pastas por tipo"]
   O -->|"mudar A<br/>quebra B"| M["3 · Monólito modular<br/>fronteiras vigiadas"]
   M -->|"uma parte precisa ser<br/>independente, com número"| V["4 · Um serviço extraído"]
-  V -->|"muitos times<br/>se esperando"| D["5 · Microsserviços"]
+  V -->|"muitos times<br/>se esperando"| D["Microsserviços"]
   V -.->|"a independência<br/>não veio"| M
   D -.->|"idem"| M
 ```
 
-A tabela é **nossa leitura** dos casos acima:
+No código, a "etapa 5" é a 4 corrigida; não chegamos a construir microsserviços. A tabela é **nossa leitura** dos casos acima:
 
 | Etapa | Sintoma que pede a próxima | O que a próxima resolve | O preço dela |
 |---|---|---|---|
@@ -122,7 +122,7 @@ A tabela é **nossa leitura** dos casos acima:
 | 1. Script | duas pessoas mexem, ou você tem medo de mexer | achar onde cada coisa mora | mais arquivos, mais cerimônia |
 | 2. Organizado | a mudança num assunto quebra outro | limitar o alcance da mudança | decidir fronteiras e vigiá-las |
 | 3. Modular | um módulo precisa escalar, falhar ou publicar sozinho, **e há número provando** | independência real daquela parte | rede, dois bancos, dois deploys |
-| 4–5. Serviços | muitos times travados num deploy só | times independentes | uma plataforma de operação inteira |
+| 4. Um serviço extraído | muitos times travados num deploy só | times independentes | uma plataforma de operação inteira |
 
 Pular etapas tem um custo específico: **mover uma fronteira dentro de um processo é refatorar; mover entre serviços é um projeto**, porque comportamento é mais difícil de deslocar quando atravessa processos [11]. Por isso vale errar o corte enquanto errar é barato.
 
@@ -144,7 +144,7 @@ Três medidas dizem se preocupa [20]: **força** (o quanto é difícil achar e r
 
 ### 3.3 O que é, de verdade, a fronteira de um módulo
 
-Pasta não é fronteira. Fronteira são três promessas:
+Pasta não é fronteira. **Nossa leitura** das fontes: fronteira são três promessas.
 
 1. **Interface pública.** Existe uma lista curta do que os outros podem usar. O resto é gaveta fechada. É a ocultação de Parnas [1].
 2. **Dono do dado.** Cada tabela tem um módulo dono. Os outros pedem; não leem nem escrevem direto. Quando vários programas usam o mesmo banco, o banco vira o ponto de acoplamento, e um acoplamento profundo [52].
@@ -344,10 +344,10 @@ Parece código responsável: tem prazo e nova tentativa.
 
 ### 4.5 Os mesmos testes, cinco vezes
 
-[`testes/test_comportamento.py`](codigo/24/testes/test_comportamento.py) só conhece a API HTTP. Ele sobe cada etapa de verdade e roda os mesmos seis testes [E1]:
+[`testes/test_comportamento.py`](codigo/24/testes/test_comportamento.py) só conhece a API HTTP. Ele sobe cada etapa de verdade e roda os mesmos seis testes, 6 × 5 = 30 [E1]:
 
 ```text
-@@PYTEST@@
+30 passed in 22.51s
 ```
 
 **Tudo verde, inclusive a etapa 4, que está quebrada.** Os testes exercitam a rede funcionando. O defeito mora na rede falhando.
@@ -490,7 +490,7 @@ O risco é parar no meio. Sem o passo 3, dá para terminar pior do que começou 
 
 ### 5.2 Dividir um banco, passo a passo
 
-O código se separa numa tarde. O dado é a parte difícil. Dois princípios:
+Na loja, separar o código mexeu em poucas linhas. O difícil é o dado. Dois princípios:
 
 - **Uma cópia só aceita escrita em cada momento.** Duas cópias graváveis geram conflitos difíceis de resolver [38].
 - **O dado tem que ir junto.** Separar só o programa e deixar o dado no monólito não dá independência [39].
@@ -539,7 +539,7 @@ O passo 1 é onde dói. Um `JOIN` entre os dois lados vira duas consultas; uma c
 
 ### 5.3 As peças que aparecem quando há muitos serviços
 
-Cada peça responde a uma pergunta. Sem a pergunta, não traga a peça.
+Cada peça responde a uma pergunta. Sem a pergunta, não traga a peça. (Custos sem referência são nossa leitura.)
 
 | Pergunta | Peça | O que faz | Custo |
 |---|---|---|---|
@@ -645,7 +645,7 @@ E o prazo, de onde vem? A prática da Amazon é escolher quantos falsos alarmes 
 | **Efeito órfão** | reserva sem pedido | a transação única morreu na extração [E4, A e C] | anotar a intenção antes; reconciliar |
 | **Serviço tagarela** | tela lenta, muitas chamadas pequenas | interface de memória transplantada para a rede [11] | chamada em lote; talvez juntar os dois módulos |
 | **Tempestade de tentativas** | uma lentidão pequena vira queda geral | várias camadas repetindo [31] | tentar em uma camada; disjuntor |
-| **Fronteira só no papel** | "são módulos", mas A importa B e B importa A | sem vigia automático | congelar, proibir o novo, reduzir |
+| **Fronteira só no papel** | "são módulos", mas A importa B e B importa A | sem vigia automático [E8] | congelar, proibir o novo, reduzir |
 | **Furo pelo banco** | o vigia está verde e a mudança ainda quebra o vizinho | SQL na tabela dos outros [E2, 3] | schema e usuário por módulo [E3] |
 | **Biblioteca comum que amarra** | melhorar a biblioteca exige testar dezenas de serviços | independência só aparente [15] | versão única num repositório só; ou juntar os serviços |
 | **Migração parada no meio** | o velho e o novo no ar para sempre | ninguém fez o último passo [36][39] | o passo "apagar" tem data e dono desde o início |
@@ -656,11 +656,13 @@ O monólito distribuído merece um teste de três perguntas. **Nossa leitura:** 
 2. Só ele escreve nas suas tabelas?
 3. Se ele cair, os outros continuam fazendo alguma coisa útil?
 
-## 9. Quando usar e quando não usar
+## 9. Como decidir
 
 Esta seção é para decidir, e para discutir com uma IA que proponha uma arquitetura.
 
 ### 9.1 As opções
+
+Células sem referência são **nossa leitura** das seções anteriores.
 
 | | Ganha | Abre mão de | Confiabilidade do dado | Desempenho | Custo e operação | Time precisa saber |
 |---|---|---|---|---|---|---|
@@ -670,9 +672,9 @@ Esta seção é para decidir, e para discutir com uma IA que proponha uma arquit
 | **D. Um serviço extraído** (etapas 4–5) | aquela parte escala, falha e publica sozinha | a transação entre as partes | **menor sem trabalho extra**: exige idempotência e reconciliação | pior por chamada [E5]; melhor se a parte precisava de máquina própria | dois deploys, dois bancos, monitoramento | falha parcial |
 | **E. Microsserviços** | muitos times trabalhando sem se esperar | simplicidade | eventual [11] | a cauda cresce com a cadeia [E6] | o maior: exige provisionar rápido, monitorar e publicar rápido [46] | operação madura |
 
-Sobre a letra E, Fowler diz duas coisas que resumem o consenso das fontes: há um **prêmio** de custo e risco que só compensa em sistema complexo, e, se der para manter o sistema simples o bastante para não precisar deles, mantenha [47].
+Sobre a letra E, Fowler diz duas coisas: há um **prêmio** de custo e risco que só compensa em sistema complexo, e, se der para manter o sistema simples o bastante para não precisar deles, mantenha [47].
 
-Um argumento **errado** a favor de D e E: "no monólito não dá para escalar". Dá, rodando várias cópias dele atrás de um balanceador [11]. O que não dá é escalar só uma parte.
+Um argumento **errado** a favor de D e E: "no monólito não dá para escalar". Dá, rodando várias cópias dele atrás de um balanceador [11]. E para dar mais máquina só ao trabalho pesado existe a opção C, sem separar código nem banco.
 
 ### 9.2 Qual prioridade muda a resposta
 
@@ -747,11 +749,11 @@ Comece por algo simples e pouco acoplado, para aprender a operar com risco baixo
 
 **Onde estamos, sem enfeite: monólitos modulares publicados em contêineres separados, sobre um banco compartilhado.** O nosso próprio documento de arquitetura usa quase essas palavras (`KNOWLEDGE-BASE/CONTEXT/PATTERNS/architect/architecture-craft-canon.md`, §9). Não são microsserviços. O que conferimos no código em 7/12/2026:
 
-**Código compartilhado.** Os produtos Python instalam a mesma biblioteca e o mesmo framework (`-e seed/lib/backend` e `-e seed/framework/backend` em `products/agents/backend/requirements.txt`). Ganho: consertar uma vez conserta em todos. Preço: é a "biblioteca comum que amarra" da Segment [15], pago de outro jeito, com um repositório só e uma versão só. Foi a saída que a própria Segment adotou.
+**Código compartilhado.** Os produtos Python instalam a mesma biblioteca e o mesmo framework (`-e seed/lib/backend` e `-e seed/framework/backend` em `products/agents/backend/requirements.txt`). Ganho: consertar uma vez conserta em todos. Preço: é a "biblioteca comum que amarra" da Segment [15], pago de outro jeito, com um repositório só e uma versão só. Foi a saída que a própria Segment adotou [15].
 
 **Deploy separado.** Cada produto tem o seu contêiner em `deploy/fleet/docker-compose.prod.yml`. Um cai, os outros ficam.
 
-**Banco compartilhado, fronteira por convenção.** Cada produto tem um schema no mesmo Postgres, mas os servidores usam a chave de administrador (*service role*), que ignora as regras por linha, e o schema é só um parâmetro da conexão (`get_client` e `get_admin_client` em `seed/framework/backend/noctusai_seed/database.py`). É o cenário do furo 3: **nada no banco impede um produto de ler o schema de outro**. E já doeu: o comentário de `_SchemaPinnedAdminClient`, no mesmo arquivo, registra a queda de 22/09/2026, quando uma operação legítima em outro schema deixou a conexão apontando para lá, e o produto `agents` passou a procurar as próprias tabelas no lugar errado.
+**Banco compartilhado.** Os produtos dividem o mesmo Postgres, cada um com o seu schema. A fronteira de dados depende de disciplina: é o assunto do furo 3.
 
 **Um produto grande está entre as etapas 2 e 3.** O `social-wiring` tem 29 pastas em `app/modules/`. Rodamos o nosso contador [E8]:
 
@@ -768,7 +770,7 @@ Nove pares se importam mutuamente: pelo critério da seção 3.3, são um módul
 - **`social-wiring-criacao` é a opção C:** a mesma imagem (o pacote pronto do programa), outro processo, para que gerar vídeo não deixe o atendimento lento. Se morrer, a tarefa é retomada.
 - **`transcriber` é a opção D:** um serviço separado por risco e recurso. Processa arquivos não confiáveis, não recebe credenciais além do próprio token, fica numa rede sem saída e tem limites de CPU e memória.
 
-**Onde já somos distribuídos.** O `agents` chama o `social-wiring` por HTTP em `products/agents/backend/app/clients/social_wiring.py`. O arquivo trata bem a falha: prazo de 8 segundos e, em qualquer erro, uma resposta "indisponível", sem derrubar a conversa. Dois pontos a observar: ele cria um cliente HTTP novo a cada chamada, o caso caro da seção 7.1; e uma das chamadas **grava** um registro (`solicitacao-titular`), em que "indisponível" pode significar "gravou e não soube". Do outro lado (`products/social-wiring/backend/app/services/julia_solicitacoes_titular_service.py`, linha 116) há um `insert` sem chave de idempotência: se quem chama repetir, nada nesse código evita o registro duplicado. É a condição do acidente B.
+**Onde já somos distribuídos.** O `agents` chama o `social-wiring` por HTTP em `products/agents/backend/app/clients/social_wiring.py`. O arquivo trata bem a falha: prazo de 8 segundos e, em qualquer erro, uma resposta "indisponível", sem derrubar a conversa. Um ponto a observar: ele cria um cliente HTTP novo a cada chamada, o caso caro da seção 7.1.
 
 **O que faríamos primeiro (nossa leitura).** Nada de serviço novo. Ligar o import-linter no `social-wiring` com as violações atuais listadas como exceção e proibir as novas. É o passo mais barato do capítulo.
 
@@ -917,7 +919,7 @@ Capítulos vizinhos: 13 (transações), 22 (DDD: achar as fronteiras), 23 (camad
 
 ### Experimentos
 
-Rodados em 7/12/2026 num Apple M2, macOS 27.2.1, Python 3.13.13, PostgreSQL 16.15.
+Rodados em 7/12/2026 num Apple M2, macOS 27.2.1, Python 3.13.13, PostgreSQL 16.15, com as versões de `requirements.txt`. Exceção: o E1 rodou numa máquina Linux do GitHub, com as bibliotecas do ambiente de testes do repositório.
 
 | | Experimento | Arquivo |
 |---|---|---|
@@ -989,3 +991,4 @@ Todas em 7/12/2026.
 | 51 | Microsoft, [N-tier architecture style](https://learn.microsoft.com/en-us/azure/architecture/guide/architecture-styles/n-tier) | camadas físicas |
 | 52 | Martin Fowler, [Integration Database](https://martinfowler.com/bliki/IntegrationDatabase.html), 2004 | o banco como ponto de acoplamento |
 | 53 | Microsoft, [Microservices architecture style](https://learn.microsoft.com/en-us/azure/architecture/guide/architecture-styles/microservices) | rastreio distribuído |
+| 54 | Kamil Grzybek, [Modular Monolith: A Primer](https://www.kamilgrzybek.com/blog/posts/modular-monolith-primer) | monólito é uma unidade de deploy, modular ou não |

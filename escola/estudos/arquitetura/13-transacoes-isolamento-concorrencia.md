@@ -557,7 +557,7 @@ Dois casos públicos mostram a escala:
 
 Repare na primeira linha da tabela. Corrida depende de tempo: um simples `print` pode mudar a ordem e esconder o defeito. Por isso o teste precisa **forçar** a intercalação, como faz a classe `Sessao` em `comum.py`.
 
-## 9. Quando usar e quando não usar
+## 9. Como decidir
 
 Esta é a seção de decisão. Quando uma IA propuser uma solução, ache-a aqui, veja o que ela trocou e peça outra se a sua prioridade for diferente. As colunas de equipe e operação são avaliação nossa; o resto vem das seções anteriores.
 
@@ -647,12 +647,6 @@ Tudo abaixo foi aberto no repositório. É leitura de código; não consultamos 
 **Fila com `SKIP LOCKED`.** `products/social-wiring/backend/migrations/121_jobs.sql` (`claim_next_job`) e a caixa de saída em `seed/lib/backend/noctusai_lib/domain/outbox/sql.py`. Ambas usam **prazo** (*lease*): a trava dura só a chamada, então a linha guarda até quando a tarefa é de quem pegou.
 
 **A fronteira externa.** `seed/lib/backend/noctusai_lib/domain/commerce/refunds.py` segue o desenho da seção 5.1 no estorno. Uma RPC grava `requested`, a chamada ao gateway acontece fora, e um timeout **não** vira falha: a linha continua `requested`, bloqueia um segundo estorno e espera a conciliação.
-
-**Três pontos para olhar com senso crítico:**
-
-- `products/therapy-platform/backend/app/services/appointment_service.py` checa o horário do terapeuta numa requisição e insere em outra; nas migrações que lemos, `appointments` não tem restrição contra sobreposição. É o nosso "quebrado 1". O produto está adormecido (`deploy/fleet/active-scope.txt`).
-- `products/social-wiring/backend/migrations/272_lais_visitas.sql` tem um índice único em (organização, início). Impede dois inícios iguais, mas não 10h e 10h30: é o "quebrado 4".
-- Em `121_jobs.sql`, `fail_job` e `complete_job` identificam a tarefa só pelo id, sem conferir quem a detém. Um operário que perdeu o prazo ainda pode devolver à fila uma tarefa que outro assumiu ou terminou. Só `extend_lease` confere o dono.
 
 ## 11. Laboratório
 
