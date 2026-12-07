@@ -156,7 +156,7 @@ def recv(sid: str, n: float, *, org: str = "o", subject: str = "s1", hop: int = 
 
 
 def on(n: float, *, org: str = "o", agent: str = "watch", **kw: Any) -> str:
-    return call("switch_set", org, agent_key=agent, enabled=True, actor="u1", reason="test", now=T(n), **kw)
+    return call("switch_set", org, agent_key=agent, enabled=True, actor="u1", reason="test", now=T(n), **({"send_mode": "auto"} | kw))
 
 
 def clm(worker: str, n: float, *, org: str = "o", agent: str = "watch", **kw: Any) -> str:
@@ -546,6 +546,63 @@ SCENARIOS.update({
   r2 := {call('report', 'o2', now=T(12))};
   {need("jsonb_array_length(r2->'agents') = 0", 'another org sees nothing')}
 """,
+})
+
+
+_RPC_NAMES = "^ain_(" + "|".join(RPC_SIGNATURES) + ")$"
+_EXECUTABLE_BY_API_ROLES = ("EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a "
+                            "WHERE a.privilege_type = 'EXECUTE' AND (a.grantee = 0 OR a.grantee IN "
+                            "(SELECT oid FROM pg_roles WHERE rolname IN ('anon', 'authenticated'))))")
+HELPER_LEAK_SQL = (f"SELECT coalesce(jsonb_agg(p.proname), '[]'::jsonb) FROM pg_proc p WHERE p.pronamespace = '{SCHEMA}'::regnamespace "
+                   f"AND p.proname !~ '{_RPC_NAMES}' AND {_EXECUTABLE_BY_API_ROLES}")
+RPC_LEAK_SQL = (f"SELECT coalesce(jsonb_agg(p.proname), '[]'::jsonb) FROM pg_proc p WHERE p.pronamespace = '{SCHEMA}'::regnamespace "
+                f"AND p.proname ~ '{_RPC_NAMES}' AND ({_EXECUTABLE_BY_API_ROLES} OR NOT has_function_privilege('service_role', p.oid, 'EXECUTE'))")
+
+SCENARIOS.update({
+    "PUBLIC, anon and authenticated can execute no helper and no RPC; service_role runs every RPC": f"""
+  r2 := ({HELPER_LEAK_SQL});
+  {need("r2 = '[]'::jsonb", 'a helper function is executable by an API role')}
+  r2 := ({RPC_LEAK_SQL});
+  {need("r2 = '[]'::jsonb", 'an RPC is executable by an API role, or not by service_role')}""",
+    "B1: a switch turned off mid-run refuses the send; the run can still end quiet": f"""
+  {ON_AND_RECV}
+  r := {clm('w1', 2)};
+  r2 := {call('switch_set', 'o', agent_key='watch', enabled=False, actor='u', reason='incident', now=T(3))};
+  {refused(fin(4, 'send', 'late', draft={'text': 'x'}), 'ain_send_not_allowed')}
+  r2 := {fin(5, 'quiet', 'stood down')};
+  {need("r2->>'changed' = 'true' AND " + cnt('runs', "outcome = 'send'") + ' = 0', 'only quiet')}""",
+    "B2: receive refuses the internal kinds and sources": f"""
+  r := {on(0)};
+  {refused(recv('x', 1, kind='approval'), 'ain_invalid')}
+  {refused(recv('x', 1, kind='timer'), 'ain_invalid')}
+  {refused(call('receive', 'o', agent_key='watch', subject_key='s1', kind='alert', source='approval', source_id='x', hop=0, max_hop=3, now=T(1)), 'ain_invalid')}
+  {refused(call('receive', 'o', agent_key='watch', subject_key='s1', kind='alert', source='timer', source_id='x', hop=0, max_hop=3, now=T(1)), 'ain_invalid')}
+  {need(cnt('inbox_events') + ' = 0', 'nothing stored')}""",
+    "B2: a send carries the approved draft, and is refused after the approval expired": f"""
+  {ON_AND_RECV}
+  r := {clm('w1', 2)};
+  r2 := {fin(3, 'needs_approval', 'ask', draft={'text': 'approved text'}, summary={'a': 1}, approval_ttl_s=3600)};
+  rid := (r2->'approval'->>'id')::uuid;
+  r2 := {call('approval_decide', 'o', approval_id=Sql('rid'), decision='approved', actor='u1', max_hop=3, now=T(10))};
+  r := {clm('w2', 11, lease_s=10000)};
+  {refused(fin(3 + 3600 + 1, 'send', 'far too late', draft={'text': 'approved text'}), 'ain_send_not_allowed')}
+  r2 := {fin(12, 'send', 'released', draft={'text': 'something else'})};
+  {need("r2->'run'->'draft'->>'text' = 'approved text'", 'the stored draft is what is sent')}""",
+    "B2: an approval of another inbox cannot release a send (even through a forged event)": f"""
+  {ON_AND_RECV}
+  r := {clm('w1', 2)};
+  r2 := {fin(3, 'needs_approval', 'ask', draft={'text': 'for s1'}, summary={'a': 1}, approval_ttl_s=3600)};
+  rid := (r2->'approval'->>'id')::uuid;
+  r2 := {call('approval_decide', 'o', approval_id=Sql('rid'), decision='approved', actor='u1', max_hop=3, now=T(10))};
+  r := {clm('w2', 11)};
+  r2 := {fin(12, 'quiet', 'consume the s1 approval event')};
+  r := {recv('other', 13, subject='s2')};
+  INSERT INTO {SCHEMA}.ain_inbox_events (org_id, inbox_id, agent_key, subject_key, kind, source, source_id, payload, received_at)
+  SELECT o, i.id, 'watch', 's2', 'approval', 'approval', 'forged', jsonb_build_object('approval_id', rid, 'decision', 'approved'), now()
+    FROM {SCHEMA}.ain_inboxes i WHERE i.org_id = o AND i.subject_key = 's2';
+  r := {clm('w3', 14)};
+  {need("jsonb_array_length(r->'events') = 2", 'both the real and the forged event are in the batch')}
+  {refused(fin(15, 'send', 'borrowed approval', draft={'text': 'for s2'}), 'ain_send_not_allowed')}""",
 })
 
 

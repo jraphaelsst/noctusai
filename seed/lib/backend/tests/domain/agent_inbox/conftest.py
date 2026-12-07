@@ -1,11 +1,15 @@
-"""Harness for the agent-inbox suite. ONE contract, two ledgers: the Fake, and the Real one driven through an RPC-shaped client.
+"""Harness for the agent-inbox suite. ONE contract, three ledgers:
 
-The Real ledger only talks `client.rpc(name, params).execute().data`; `RpcClient` is that surface backed by the Fake's logic and
-raising the SAME error text the SQL RPCs raise, so the Real adapter's error translation is exercised without Postgres (the SQL
-itself is replayed on a real Postgres in `test_sql.py`). Time is data: every call carries the test's `Clock`, nothing is patched.
+* `fake`  -- the in-memory ledger;
+* `real`  -- the Supabase adapter over an RPC-shaped client backed by the Fake's logic (exercises the adapter's error translation);
+* `sql`   -- the Supabase adapter over the REAL `ain_*` SQL on PGlite (`PgliteClient.rpc`), reads included: the service contract
+  runs against the generated database objects themselves, not against a second implementation of them.
+
+Time is data: every call carries the test's `Clock`, nothing is patched.
 """
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -27,7 +31,10 @@ from noctusai_lib.domain.agent_inbox.errors import (
     ApprovalNotFound, LedgerInvalid, RunAlreadyFinished, RunNotFound, SendNotAllowed, TimerCapReached, TimerNotFound,
 )
 from noctusai_lib.domain.agent_inbox import sql as S
+from noctusai_lib.domain.agent_inbox.store import AgentInboxStore
+from noctusai_lib.domain.agent_inbox.sql import agent_inbox_migration
 from noctusai_lib.domain.approvals import ApprovalService, ApprovalsConfig, build_approvals_store
+from noctusai_lib.testing.pglite import PgliteClient, pglite_available
 
 ORG_A = "5b0e8f7a-1c2d-4e3f-9a8b-7c6d5e4f3a2b"
 ORG_B = "9c8d7e6f-5a4b-4c3d-8e2f-1a0b9c8d7e6f"
@@ -80,6 +87,7 @@ class Env:
     sink: FakeSendSink
     decider: FakeSendDecider
     _n: int = field(default=0)
+    pg: Any = None
 
     def enable(self, org: str = ORG_A, agent: str = AGENT, **kw: Any) -> None:
         self.svc.set_switch(org, agent, True, actor=U1, reason="test", **kw)
@@ -96,29 +104,103 @@ class Env:
         return HandlerResult(text="looked, nothing to say")
 
 
-def build_env(*, fake: bool, **cfg_kw: Any) -> Env:
+PRELUDE = f"""
+CREATE SCHEMA IF NOT EXISTS {SCHEMA};
+CREATE OR REPLACE FUNCTION public.current_org_id_for(text) RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT NULL::uuid $$;
+"""
+
+
+class LockedPglite(PgliteClient):
+    """One PGlite connection shared by test threads: a request/response pair is atomic (the bridge pipe is not re-entrant)."""
+
+    def __init__(self, schema: str) -> None:
+        self._io = threading.RLock()
+        super().__init__(schema)
+
+    def _send(self, req: dict) -> Any:
+        with self._io:
+            return super()._send(req)
+
+
+class SqlTables:
+    """Read side of the contract over the real tables (the service only SELECTs; every write goes through an RPC)."""
+
+    def __init__(self, client: PgliteClient, cfg: AgentInboxConfig) -> None:
+        self._c, self._cfg = client, cfg
+
+    def select(self, table: str, org_id: str, *, eq: Optional[dict] = None, in_: Optional[dict] = None, is_null=(), order=(),
+               limit: Optional[int] = None, **unsupported: Any) -> list[dict]:
+        assert not unsupported, f"SqlTables does not implement {sorted(unsupported)}"
+        params: list[Any] = [str(org_id)]
+        where = ["org_id = $1::uuid"]
+        for col, val in (eq or {}).items():
+            if val is None:
+                where.append(f"{col} IS NULL")
+            else:
+                params.append(val)
+                where.append(f"{col}::text = ${len(params)}::text")
+        for col, vals in (in_ or {}).items():
+            params.append([str(v) for v in vals])
+            where.append(f"{col}::text = ANY(${len(params)}::text[])")
+        where += [f"{col} IS NULL" for col in is_null]
+        sql = f"SELECT * FROM {SCHEMA}.{self._cfg.table(table)} WHERE " + " AND ".join(where)
+        if order:
+            sql += " ORDER BY " + ", ".join(f"{c} {'DESC' if d else 'ASC'}" for c, d in order)
+        if limit is not None:
+            sql += f" LIMIT {int(limit)}"
+        return self._c.query(sql, params)
+
+
+def build_env(*, mode: str, **cfg_kw: Any) -> Env:
     cfg = AgentInboxConfig(schema=SCHEMA, **cfg_kw)
     store = build_agent_inbox_store(cfg, use_fake=True)
-    if not fake:
+    pg = None
+    if mode == "real":
         store = replace(store, ledger=SupabaseInboxLedger(RpcClient(store.ledger), cfg))
+    elif mode == "sql":
+        if not pglite_available():
+            pytest.skip("PGlite unavailable - the real-SQL contract did not run")
+        pg = LockedPglite(SCHEMA)
+        pg.exec(PRELUDE + agent_inbox_migration(cfg))
+        store = AgentInboxStore(SqlTables(pg, cfg), SupabaseInboxLedger(pg, cfg))
     clock, sink, decider = Clock(), FakeSendSink(), FakeSendDecider()
     acfg = ApprovalsConfig(schema="aprx")
     approvals = ApprovalService(build_approvals_store(acfg, use_fake=True), acfg)
     svc = AgentInboxService(store, cfg, approvals=approvals, decider=decider, sink=sink, clock=clock)
-    return Env(svc, cfg, clock, approvals, sink, decider)
+    env = Env(svc, cfg, clock, approvals, sink, decider)
+    env.pg = pg
+    return env
 
 
-@pytest.fixture(params=["fake", "real"])
+@pytest.fixture(params=["fake", "real", "sql"])
 def kind(request) -> str:
     return request.param
 
 
 @pytest.fixture
-def env(kind) -> Env:
-    return build_env(fake=kind == "fake")
+def env(kind):
+    made: list[Env] = []
+
+    def build(**cfg_kw: Any) -> Env:
+        made.append(build_env(mode=kind, **cfg_kw))
+        return made[-1]
+
+    yield build()
+    for e in made:
+        if e.pg is not None:
+            e.pg.close()
 
 
 @pytest.fixture
 def make_env(kind):
-    """`make_env(max_attempts=2, ...)` -- the same pair of ledgers with other limits."""
-    return lambda **cfg_kw: build_env(fake=kind == "fake", **cfg_kw)
+    """`make_env(max_attempts=2, ...)` -- the same three ledgers with other limits."""
+    made: list[Env] = []
+
+    def build(**cfg_kw: Any) -> Env:
+        made.append(build_env(mode=kind, **cfg_kw))
+        return made[-1]
+
+    yield build
+    for e in made:
+        if e.pg is not None:
+            e.pg.close()
