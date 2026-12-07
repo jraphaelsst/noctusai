@@ -14,6 +14,18 @@
         "fase": "cancelado",
         "estado": "desistida",
         "modalidade": null,
+        "desfecho": {
+          "codigo": "desistida",
+          "rotulo": "Desistência",
+          "frase": "O comprador desistiu da proposta.",
+          "motivo_rotulo": "Motivo da desistência",
+          "motivo": "Texto de motivo",
+          "em": "2026-12-01T12:00:00+00:00",
+          "por": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson"
+          }
+        },
         "cancelamento": {
           "motivo": "Texto de motivo",
           "em": "2026-12-01T12:00:00+00:00",

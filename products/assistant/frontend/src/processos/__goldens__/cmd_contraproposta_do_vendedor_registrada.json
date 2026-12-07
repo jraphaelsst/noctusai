@@ -23,8 +23,7 @@
         },
         "banco": "caixa",
         "origem_financiamento": "vai_fazer_com_a_one"
-      },
-      "forma": "financiado"
+      }
     }
   },
   "response": {
@@ -48,6 +47,7 @@
           "fase": "proposta",
           "estado": "contraproposta",
           "modalidade": null,
+          "desfecho": null,
           "cancelamento": null,
           "imovel": {
             "codigo": "AP001",
@@ -222,35 +222,6 @@
                   "tipo": "composicao",
                   "onde": "raiz",
                   "obrigatorio": true
-                },
-                {
-                  "chave": "forma",
-                  "rotulo": "Forma de pagamento",
-                  "tipo": "enum",
-                  "onde": "raiz",
-                  "obrigatorio": false,
-                  "opcoes": [
-                    {
-                      "valor": "a_vista",
-                      "rotulo": "À vista"
-                    },
-                    {
-                      "valor": "financiado",
-                      "rotulo": "Financiado"
-                    },
-                    {
-                      "valor": "fgts",
-                      "rotulo": "Com FGTS"
-                    },
-                    {
-                      "valor": "permuta",
-                      "rotulo": "Permuta"
-                    },
-                    {
-                      "valor": "parcelado",
-                      "rotulo": "Parcelado"
-                    }
-                  ]
                 }
               ],
               "bloqueado": null,
@@ -269,35 +240,6 @@
                   "tipo": "composicao",
                   "onde": "raiz",
                   "obrigatorio": true
-                },
-                {
-                  "chave": "forma",
-                  "rotulo": "Forma de pagamento",
-                  "tipo": "enum",
-                  "onde": "raiz",
-                  "obrigatorio": false,
-                  "opcoes": [
-                    {
-                      "valor": "a_vista",
-                      "rotulo": "À vista"
-                    },
-                    {
-                      "valor": "financiado",
-                      "rotulo": "Financiado"
-                    },
-                    {
-                      "valor": "fgts",
-                      "rotulo": "Com FGTS"
-                    },
-                    {
-                      "valor": "permuta",
-                      "rotulo": "Permuta"
-                    },
-                    {
-                      "valor": "parcelado",
-                      "rotulo": "Parcelado"
-                    }
-                  ]
                 }
               ],
               "bloqueado": null,

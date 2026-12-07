@@ -21,6 +21,7 @@ from pydantic import ValidationError
 
 from noctusai_lib.domain.event_store import ANY_VERSION, NewEvent
 from noctusai_lib.domain.real_estate import processo_venda as pack
+from noctusai_lib.primitives.accents import fold_accents
 
 from . import catalog, domain, passos, views
 from .avisos import AvisoService
@@ -34,7 +35,14 @@ logger = logging.getLogger(__name__)
 
 STREAM = pack.PROCESSO_VENDA_STREAM_TYPE
 TZ = ZoneInfo("America/Sao_Paulo")
-MAX_FOLD = 200   # NOC-REMEDIATE[lista-projection]: the list folds up to this many streams per read; a list projection replaces it (2026-12-19)
+MAX_FOLD = 200   # the list reads (and folds) at most this many cases per request, in ceil(200/repo.LOTE) = 2 batch trips -- never one trip per case
+_SEM_LEITURA = object()      # `_calcular` was not handed the org's rate row: it reads it itself
+SITUACOES = ("abertos", "encerrados", "todos")
+
+
+def dobrar(texto: Any) -> str:
+    """Search key (rev7 L10): case and accents ignored ("jose d" finds "José D'Ávila")."""
+    return fold_accents(str(texto or "")).casefold()
 
 
 @dataclass
@@ -79,6 +87,18 @@ class ProcessoServico:
         carregado = self.store.load(org_id, STREAM, pid)
         return domain.fold(org_id, pid, carregado.events)
 
+    def carregar_varios(self, org_id: str, ids: list[str]) -> list[Processo]:
+        """Many cases in a bounded number of reads (one batch RPC per `repo.LOTE` ids), straight from the event log: read-your-writes, no
+        projection lag. What we give up: the response carries every event of every selected case (<= MAX_FOLD of them)."""
+        canon: list[str] = []
+        for i in ids:
+            try:
+                canon.append(str(uuid.UUID(str(i))))
+            except (ValueError, AttributeError):
+                continue
+        streams = self.repo.carregar_streams(org_id, canon)
+        return [domain.fold(org_id, i, streams[i].events) if i in streams else Processo(id=i, org_id=org_id) for i in canon]
+
     def exige_acesso(self, caller: Caller, pid: str) -> Processo:
         """Staff: 404 for an unknown id. Corretor: 403 `sem_acesso` for an unknown id AND for a case he does not participate in
         (no existence oracle)."""
@@ -118,8 +138,8 @@ class ProcessoServico:
         imovel = self.repo.ler_imovel(caller.org_id, codigo_imovel) if codigo_imovel else None
         ocupado = False
         if p is not None and p.imovel_codigo:
-            ocupado = any(r["processo_id"] != p.id and self.carregar(caller.org_id, r["processo_id"]).estado in ("em_andamento", "encerrado")
-                          for r in self.repo.listar_indice(caller.org_id, imovel_codigo=p.imovel_codigo))
+            outros = [r["processo_id"] for r in self.repo.listar_indice(caller.org_id, imovel_codigo=p.imovel_codigo) if r["processo_id"] != p.id]
+            ocupado = any(q.estado in ("em_andamento", "encerrado") for q in self.carregar_varios(caller.org_id, outros))
         return Ctx(hoje=agora.astimezone(TZ).date(), agora=agora, comando_id=chave,
                    donos=self.donos_de(equipe, self.repo.listar_permissoes(caller.org_id)), imovel=imovel, regras_itbi=self.regras_itbi,
                    corretores_da_org=frozenset(m["user_id"] for m in equipe if m["papel"] == "corretor"), outro_aceito_no_imovel=ocupado)
@@ -273,10 +293,8 @@ class ProcessoServico:
         nomes = self._nomes(caller.org_id, self._contexto_de_nomes(p))
         textos = self.repo.ler_textos(caller.org_id, sorted(views.ids_de_texto(p)))
         concorrentes = []
-        for r in self.repo.listar_indice(caller.org_id, imovel_codigo=p.imovel_codigo):
-            if r["processo_id"] == p.id:
-                continue
-            q = self.carregar(caller.org_id, r["processo_id"])
+        outros = [r["processo_id"] for r in self.repo.listar_indice(caller.org_id, imovel_codigo=p.imovel_codigo) if r["processo_id"] != p.id]
+        for q in self.carregar_varios(caller.org_id, outros):
             if q.fase == "proposta":
                 concorrentes.append({"processo_id": q.id, "lado_atual": q.rodadas[-1].lado if q.rodadas else None,
                                      "valor_proposto_centavos": q.valor_proposto_centavos})
@@ -355,7 +373,7 @@ class ProcessoServico:
     # ------------------------------------------------------------------ list
 
     def lista(self, caller: Caller, *, filtro: str, etapa: Optional[str], q: Optional[str], limite: int, cursor: Optional[str],
-              corretor: Optional[str] = None) -> dict[str, Any]:
+              corretor: Optional[str] = None, situacao: Optional[str] = None) -> dict[str, Any]:
         filtros_staff = {"decisao", "comigo", "atrasados", "nao_vistos", "todos"}
         if filtro not in filtros_staff or (not caller.is_staff and filtro not in ("todos", "nao_vistos")):
             raise invalid("filtro_invalido")
@@ -368,16 +386,20 @@ class ProcessoServico:
                 raise invalid("filtro_invalido") from None
             if not caller.is_staff:
                 raise invalid("filtro_invalido")
+        if situacao is not None and situacao not in SITUACOES:
+            raise invalid("filtro_invalido")
         if q is not None and len(q) > 80:
             raise invalid("campo_invalido", "A busca aceita até 80 caracteres.", chave="q")
         if caller.is_staff:
             ids = [r["processo_id"] for r in self.repo.listar_indice(caller.org_id, limite=MAX_FOLD)]
         else:
             ids = self.repo.ids_do_participante(caller.org_id, caller.user_id)[:MAX_FOLD]
-        todos_ = [p for p in (self.carregar(caller.org_id, i) for i in ids) if p.existe and (caller.is_staff or p.eh_participante(caller.user_id))]
+        todos_ = [p for p in self.carregar_varios(caller.org_id, ids) if p.existe and (caller.is_staff or p.eh_participante(caller.user_id))]
         encerrados = [p for p in todos_ if p.terminal]
-        # rev6 § 1.12: terminal cases are hidden by default; `etapa=encerrado` lists them (and only them)
-        procs = encerrados if etapa == "encerrado" else [p for p in todos_ if not p.terminal]
+        # rev6 § 1.12: terminal cases are hidden by default; `etapa=encerrado` lists them (and only them). rev7 L7: `situacao=todos` lists
+        # open and closed together, `situacao=encerrados|abertos` is the same choice as a parameter of its own (`etapa=encerrado` stays an alias)
+        situacao = situacao or ("encerrados" if etapa == "encerrado" else "abertos")
+        procs = encerrados if situacao == "encerrados" else (todos_ if situacao == "todos" else [p for p in todos_ if not p.terminal])
         naovistos: dict[str, int] = {}
         for i in range(0, len(procs), 200):
             lote = [p.id for p in procs[i:i + 200]]
@@ -416,9 +438,9 @@ class ProcessoServico:
             escolhidos = [p for p in escolhidos if domain.etapa_principal(p)["trilha"] == etapa]
         if corretor:
             escolhidos = [p for p in escolhidos if p.corretor_user_id == corretor]
-        imoveis = {c: self.repo.ler_imovel(caller.org_id, c) for c in {p.imovel_codigo for p in escolhidos if p.imovel_codigo}}
+        imoveis = self.repo.ler_imoveis(caller.org_id, sorted({p.imovel_codigo for p in escolhidos if p.imovel_codigo}))
         if q:
-            termo = q.lower()
+            termo = dobrar(q)
             textos_all = self.repo.ler_textos(caller.org_id, [p.comprador_texto_id for p in escolhidos if p.comprador_texto_id]) if caller.is_staff else {}
             nomes_q = self._nomes(caller.org_id, {p.corretor_user_id or "" for p in escolhidos}) if caller.is_staff else {}
 
@@ -426,7 +448,7 @@ class ProcessoServico:
                 alvo = [p.imovel_codigo or "", (imoveis.get(p.imovel_codigo) or {}).get("titulo") or ""]
                 if caller.is_staff:
                     alvo += [textos_all.get(p.comprador_texto_id or "", ""), (nomes_q.get(p.corretor_user_id or "") or {}).get("nome") or ""]
-                return any(termo in str(a).lower() for a in alvo)
+                return any(termo in dobrar(a) for a in alvo)
 
             escolhidos = [p for p in escolhidos if casa(p)]
         escolhidos.sort(key=lambda p: (not naovistos.get(p.id), _neg(p.atualizado_em)))
@@ -448,13 +470,15 @@ class ProcessoServico:
         return {"data": itens, "total": len(escolhidos), "meta": meta}
 
     def _totais_financeiros(self, caller: Caller, abertos: list[Processo]) -> dict[str, int]:
-        # NOC-REMEDIATE[lista-projection]: one financeiro read per open deal (<= MAX_FOLD); a SQL aggregate replaces it with the list projection -- 2026-12-19
+        # ONE batch read of the financeiro rows (<= ceil(MAX_FOLD / LOTE) trips) and ONE read of the org's monthly rate, however many deals
         tot = {"comissao_total_centavos": 0, "imposto_nf_centavos": 0, "liquido_centavos": 0, "processos_com_financeiro": 0}
+        linhas = self.repo.ler_financeiros(caller.org_id, [p.id for p in abertos])
+        aliquota = self.repo.ler_aliquota(caller.org_id) if any(r.get("aliquota_nf_congelada_bps") is None for r in linhas.values()) else None
         for p in abertos:
-            row = self.repo.ler_financeiro(caller.org_id, p.id)
+            row = linhas.get(p.id)
             if row is None:
                 continue
-            c = self._calcular(caller, p, row)
+            c = self._calcular(caller, p, row, aliquota_do_mes=aliquota)
             tot["comissao_total_centavos"] += c["comissao_total_centavos"]
             tot["imposto_nf_centavos"] += c["imposto_nf_centavos"]
             tot["liquido_centavos"] += c["liquido_centavos"]
@@ -486,7 +510,7 @@ class ProcessoServico:
         if not caller.is_dono:
             raise forbidden("papel_insuficiente", exige="dono")
 
-    def _calcular(self, caller: Caller, p: Processo, row: Optional[dict[str, Any]]) -> dict[str, Any]:
+    def _calcular(self, caller: Caller, p: Processo, row: Optional[dict[str, Any]], *, aliquota_do_mes: Any = _SEM_LEITURA) -> dict[str, Any]:
         row = row or {}
         base = p.valor_proposto_centavos or 0
         venda = row.get("comissao_venda_centavos")
@@ -499,7 +523,7 @@ class ProcessoServico:
         ali = row.get("aliquota_nf_congelada_bps")
         fonte = "congelada" if ali is not None else None
         if ali is None:
-            atual = self.repo.ler_aliquota(caller.org_id)
+            atual = self.repo.ler_aliquota(caller.org_id) if aliquota_do_mes is _SEM_LEITURA else aliquota_do_mes
             ali, fonte = (int(atual["aliquota_bps"]), "do_mes") if atual else (None, None)
         imposto = (total * ali + 5000) // 10000 if ali is not None else 0
         outros = row.get("outros_custos_centavos") or 0

@@ -224,6 +224,7 @@ def _percorrer() -> Colecao:
     c.cap("lista_staff", m.get("", GILSON))
     c.cap("lista_corretor", m.get("", CORRETOR_A))
     c.cap("lista_encerrados", m.get("?etapa=encerrado", GILSON))
+    c.cap("lista_todos_com_encerrados", m.get("?situacao=todos", GILSON))        # rev7 L7: open and closed together
 
     # ---- P8: the WHOLE cash sale (the escritura track, every state and command), straight to closed
     j8 = registrar("AP011", "a_vista")

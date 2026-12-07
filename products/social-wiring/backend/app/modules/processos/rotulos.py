@@ -133,6 +133,19 @@ EVENTOS: dict[str, str] = {
     "minuta_pdf_acessado": "Arquivo do contrato aberto",
 }
 
+#: History titles (rev7 L12): what HAPPENED, in the past tense. `EVENTOS` is the button ("Cancelar a venda"); the history of a case
+#: reads "Venda cancelada". Only the events whose button is an imperative are listed; every other code's title is its `EVENTOS` label.
+TITULOS_DO_HISTORICO: dict[str, str] = {
+    "proposta_avaliacao_iniciada": "Avaliação começou", "proposta_avaliada": "Proposta seguiu para a negociação",
+    "proposta_devolvida_ao_corretor": "Proposta devolvida ao corretor", "proposta_reenviada": "Proposta reenviada",
+    "contraproposta_do_vendedor_registrada": "Contraproposta do vendedor registrada",
+    "contraproposta_do_comprador_registrada": "Contraproposta do comprador registrada", "proposta_expirada": "Proposta expirou",
+    "proposta_renovada": "Proposta renovada", "proposta_recusada": "Proposta recusada", "proposta_aceita": "Proposta aceita",
+    "processo_encerrado": "Venda encerrada", "processo_cancelado": "Venda cancelada", "processo_reaberto": "Venda reaberta",
+    "minuta_enviada_para_aprovacao": "Contrato enviado para aprovação", "minuta_devolvida": "Contrato devolvido para ajuste",
+    "minuta_aprovada": "Contrato aprovado",
+}
+
 GUARDAS: dict[str, str] = {
     "ccv_assinado": "o contrato de compra e venda precisa estar assinado",
     "contrato_banco_ou_escritura_assinado": "o contrato do banco ou a escritura precisa estar assinado",
@@ -204,6 +217,10 @@ def frase_agora(codigo: str | None) -> str:
 
 def rotulo_evento(codigo: str) -> str:
     return EVENTOS.get(codigo) or _humano(codigo)
+
+
+def titulo_do_historico(codigo: str) -> str:
+    return TITULOS_DO_HISTORICO.get(codigo) or rotulo_evento(codigo)
 
 
 def rotulo_campo(codigo: str) -> str:

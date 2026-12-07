@@ -319,12 +319,11 @@ def test_migration_widens_the_checks_by_lookup_and_is_rerunnable():
 
 
 def test_occupancy_reads_the_stream_not_the_index_terminal_flag(mundo):
-    """`processo_indice.terminal` omits `proposta_desistida` (SQL 397 and its Python twin alike) -- harmless because the occupancy rule
-    judges each case's STATE from its stream: a given-up proposal never occupies the property, a cancelled case frees it, a closed one keeps it."""
+    """A given-up proposal never occupies the property (judged from the stream's STATE), and since rev7 L15 the index flags it terminal too."""
     a, b = mundo.registrar(), mundo.registrar(CORRETOR_B)
     mundo.ok(a, "proposta_desistida", {"motivo": "Comprador desistiu da proposta"})
-    assert [r["terminal"] for r in mundo.repo.listar_indice(ORG, imovel_codigo="AP001") if r["processo_id"] == a] == [False]   # the omission
-    assert mundo.ok(b, "proposta_aceita", {})["ficha"]["estado"] == "em_andamento"                                            # ...changes nothing
+    assert [r["terminal"] for r in mundo.repo.listar_indice(ORG, imovel_codigo="AP001") if r["processo_id"] == a] == [True]
+    assert mundo.ok(b, "proposta_aceita", {})["ficha"]["estado"] == "em_andamento"
 
 
 def test_supabase_occupancy_query_is_org_and_property_scoped_without_a_terminal_filter():

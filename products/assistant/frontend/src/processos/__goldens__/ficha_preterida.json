@@ -14,6 +14,15 @@
         "fase": "cancelado",
         "estado": "preterida",
         "modalidade": null,
+        "desfecho": {
+          "codigo": "preterida",
+          "rotulo": "Outra proposta aceita",
+          "frase": "Outra proposta foi aceita para este imóvel.",
+          "motivo_rotulo": null,
+          "motivo": null,
+          "em": "2026-12-01T12:00:00+00:00",
+          "por": null
+        },
         "cancelamento": {
           "motivo": null,
           "em": "2026-12-01T12:00:00+00:00",

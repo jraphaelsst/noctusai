@@ -326,10 +326,21 @@ def etapa_principal(p: Processo) -> dict[str, Any]:
     estados = {k: t.estado for k, t in p.trilhas.items()}
     prazos = {k: prazo_de(t.proxima_acao) for k, t in p.trilhas.items()}
     chave = pack.etapa_principal(estados, prazos)
+    if chave == "sinal" and sinal_so_na_assinatura(p):
+        # rev7 L9: a down payment due AT the signing cannot be what we wait for while the contract is not signed -- lead with the next track
+        resto = {k: v for k, v in estados.items() if k != "sinal"}
+        chave = pack.etapa_principal(resto, prazos) or chave
     if chave is None:   # every track finished (waiting for the closing)
         return {"trilha": "encerramento", "rotulo": catalog.rotulo_trilha("encerramento"), "subetapa": {"codigo": "concluida", "rotulo": "Concluída"}}
     est = p.trilhas[chave].estado
     return {"trilha": chave, "rotulo": catalog.rotulo_trilha(chave), "subetapa": {"codigo": est, "rotulo": catalog.humanizar(est)}}
+
+
+def sinal_so_na_assinatura(p: Processo) -> bool:
+    """True while the accepted terms put the down payment due AT the signing and the purchase contract is not signed yet."""
+    sinal = ((p.composicao_final or {}).get("sinal") or {})
+    ccv = p.trilhas.get("contrato")
+    return sinal.get("vencimento") == "na_assinatura" and ccv is not None and ccv.estado != "assinado" and "sinal" in p.trilhas
 
 
 def proxima_acao_mais_urgente(p: Processo) -> Optional[tuple[str, dict[str, Any]]]:
@@ -409,6 +420,18 @@ def validar_composicao(comp: Mapping[str, Any], *, forma: Optional[str] = None, 
         if comp.get(k) is not None:
             out[k] = comp[k]
     return out
+
+
+def forma_da_composicao(comp: Mapping[str, Any], atual: Optional[str]) -> Optional[str]:
+    """The form of payment a composition implies (rev7 L1): the proposal's own when it already agrees with `saldo.via`, else the
+    canonical one of the side the balance is on (financed -> `financiado`, deed -> `a_vista`). Counters need no second answer."""
+    via = (comp.get("saldo") or {}).get("via")
+    if via not in ("financiamento_bancario", "escritura"):
+        return atual                                       # validar_composicao refuses it in words
+    financiado = via == "financiamento_bancario"
+    if atual in pack.MODALIDADES and (atual in pack.MODALIDADES_FINANCIAMENTO) == financiado:
+        return atual
+    return "financiado" if financiado else "a_vista"
 
 
 def _sem_texto_livre(comp: dict[str, Any]) -> dict[str, Any]:
@@ -569,7 +592,7 @@ def _h_edge_processo(evento: str, body: Mapping[str, Any], p: Processo, caller: 
 
 def _h_contraproposta(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
     para = _edge(pack.PROCESSO, p.estado, evento, caller, fatos(p))
-    forma = body.get("forma") or p.forma
+    forma = body.get("forma") or forma_da_composicao(body["composicao"], p.forma)
     if forma not in pack.MODALIDADES:
         raise invalid("campo_invalido", "Valor inválido para forma.", chave="forma")
     comp = validar_composicao(body["composicao"], forma=forma)
@@ -598,7 +621,7 @@ def _h_renovada(evento: str, body: Mapping[str, Any], p: Processo, caller: Calle
     if body["nova_validade"] < ctx.hoje.isoformat():
         raise invalid("campo_invalido", "A validade não pode ficar no passado.", chave="nova_validade")
     base = p.rodadas[-1].composicao if p.rodadas else None
-    comp = validar_composicao(body["composicao"], forma=p.forma) if body.get("composicao") else base
+    comp = validar_composicao(body["composicao"], forma=forma_da_composicao(body["composicao"], p.forma)) if body.get("composicao") else base
     lado = p.rodadas[-1].lado if p.rodadas else "comprador"
     return Decisao(eventos=[(evento, {"de": p.estado, "para": para, "lado": lado, "composicao": comp, "validade": body["nova_validade"],
                                        "proxima_acao": _meta_proxima(_donos_ou_erro(ctx), "avaliar_proposta", _mais_dias(ctx.hoje, 1))})])
@@ -607,12 +630,12 @@ def _h_renovada(evento: str, body: Mapping[str, Any], p: Processo, caller: Calle
 def _h_aceita(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
     para = _edge(pack.PROCESSO, p.estado, evento, caller, fatos(p))
     # Accepting needs no typing: the terms are those of the LAST round and the form of payment is the proposal's (rev6: one button).
-    modalidade = body.get("modalidade") or p.forma
-    if modalidade not in pack.MODALIDADES:
-        raise invalid("campo_invalido", "Valor inválido para modalidade.", chave="modalidade")
     padrao = body.get("composicao") is None
     if padrao and not p.rodadas:
         raise invalid("campo_invalido", "Informe a composição.", chave="composicao")
+    modalidade = body.get("modalidade") or forma_da_composicao(body["composicao"] if not padrao else p.rodadas[-1].composicao, p.forma)
+    if modalidade not in pack.MODALIDADES:
+        raise invalid("campo_invalido", "Valor inválido para modalidade.", chave="modalidade")
     comp = validar_composicao(body["composicao"] if not padrao else p.rodadas[-1].composicao, forma=modalidade, exige_texto_do_banco=not padrao)
     if ctx.outro_aceito_no_imovel:
         raise conflict("imovel_ja_com_proposta_aceita")

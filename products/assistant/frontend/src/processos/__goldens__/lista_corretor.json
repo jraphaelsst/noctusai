@@ -16,12 +16,12 @@
             "titulo": "Casa 2"
           },
           "etapa_didatica": {
-            "rotulo": "Sinal"
+            "rotulo": "Documentos"
           },
           "nao_vistos": 2,
           "atualizado_em": "2026-12-01T12:00:00+00:00",
           "agora": {
-            "frase": "Esperando o pagamento do sinal.",
+            "frase": "Falta pedir os documentos.",
             "com_quem": null,
             "prazo": null
           }
