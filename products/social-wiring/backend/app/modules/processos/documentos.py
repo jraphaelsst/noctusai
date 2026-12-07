@@ -65,6 +65,9 @@ class DocumentoServico:
         p = self._staff(caller, pid)
         if (r := self.base._replay(caller, chave, h)) is not None:
             return r
+        if isinstance(corpo, dict) and corpo.get("tamanho_bytes") == 0:
+            raise DomainError(422, "campo_invalido", "O arquivo está vazio. Escolha outro arquivo.",
+                              campos=[{"chave": "tamanho_bytes", "mensagem": "O arquivo está vazio."}])      # rev7 L11
         try:
             body = schemas.DocumentoIn.model_validate(corpo).model_dump()
         except ValidationError as exc:

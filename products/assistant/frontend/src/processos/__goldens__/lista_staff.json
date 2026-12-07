@@ -97,11 +97,11 @@
             "nome": "Corretor A"
           },
           "etapa_principal": {
-            "trilha": "sinal",
-            "rotulo": "Sinal",
+            "trilha": "documentos",
+            "rotulo": "Documentos e certidões",
             "subetapa": {
-              "codigo": "aguardando_pagamento",
-              "rotulo": "Aguardando pagamento"
+              "codigo": "a_solicitar",
+              "rotulo": "A solicitar"
             }
           },
           "regua": [
@@ -149,7 +149,7 @@
           "ultima_atividade_em": "2026-12-01T12:00:01+00:00",
           "flags": [],
           "agora": {
-            "frase": "Esperando o pagamento do sinal.",
+            "frase": "Falta pedir os documentos.",
             "com_quem": null,
             "prazo": null
           }

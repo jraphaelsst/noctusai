@@ -143,9 +143,10 @@ async def put_aliquota(request: Request, caller: Caller = Depends(ESCREVER), svc
 @access_tier("service")
 async def get_lista(filtro: str = Query("todos", max_length=20), etapa: Optional[str] = Query(None, max_length=40), q: Optional[str] = Query(None, max_length=200),
                     limit: int = Query(30, ge=1, le=100), cursor: Optional[str] = Query(None, max_length=200),
-                    corretor: Optional[str] = Query(None, max_length=40), caller: Caller = Depends(LER),
-                    svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
-    return await run_in_threadpool(lambda: svc.lista(caller, filtro=filtro, etapa=etapa, q=q, limite=limit, cursor=cursor, corretor=corretor))
+                    corretor: Optional[str] = Query(None, max_length=40), situacao: Optional[str] = Query(None, max_length=20),
+                    caller: Caller = Depends(LER), svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    return await run_in_threadpool(lambda: svc.lista(caller, filtro=filtro, etapa=etapa, q=q, limite=limit, cursor=cursor, corretor=corretor,
+                                                     situacao=situacao))
 
 
 @router.post("")

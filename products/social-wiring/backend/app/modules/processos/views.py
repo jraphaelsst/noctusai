@@ -116,6 +116,21 @@ def _campos_legiveis(tr_campos: Mapping[str, Any], defs: Iterable[pack.CampoDef]
     return {k: (textos.get(v, v) if tipos.get(k) == "referencia" and isinstance(v, str) else v) for k, v in tr_campos.items()}
 
 
+_MOTIVO_DO_DESFECHO = {"recusada": "Motivo da recusa", "desistida": "Motivo da desistência", "cancelado": "Motivo do cancelamento"}
+
+
+def _desfecho(p: Processo, nomes: Mapping[str, Mapping[str, Any]], textos: Mapping[str, str]) -> Optional[dict[str, Any]]:
+    """rev7 L6: how a closed case ended, in words the screen can show as they are (refused / gave up / outbid / cancelled / closed are
+    five different sentences; `cancelamento` above stays for the old readers). `motivo_rotulo` is null when no reason is asked (outbid, closed)."""
+    if not p.terminal:
+        return None
+    fim = p.cancelamento or p.encerramento or {}
+    texto = textos.get(fim.get("motivo_texto_id") or "") or None
+    return {"codigo": p.estado, "rotulo": rotulos.rotulo_estado(p.estado), "frase": rotulos.frase_agora(p.estado),
+            "motivo_rotulo": _MOTIVO_DO_DESFECHO.get(p.estado or "") if texto else None, "motivo": texto,
+            "em": fim.get("em"), "por": _pessoa(nomes, fim.get("por")) if fim.get("por") else None}
+
+
 def ficha(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mapping[str, Any]], textos: Mapping[str, str],
           imovel: Optional[Mapping[str, Any]], concorrentes: list[dict[str, Any]], nao_vistos: int, nao_vistos_participantes: int = 0) -> dict[str, Any]:
     ep = etapa_principal(p)
@@ -136,6 +151,7 @@ def ficha(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappin
     motivo = textos.get((p.cancelamento or {}).get("motivo_texto_id") or "")
     return {
         "processo_id": p.id, "versao": p.versao, "versao_minuta": None, "fase": p.fase, "estado": p.estado, "modalidade": p.modalidade,
+        "desfecho": _desfecho(p, nomes, textos),
         "cancelamento": ({"motivo": motivo, "em": p.cancelamento["em"], "por": _pessoa(nomes, p.cancelamento["por"])} if p.cancelamento else None),
         "imovel": {"codigo": p.imovel_codigo, "titulo": (imovel or {}).get("titulo"), "valor_tabela_centavos": (imovel or {}).get("valor_tabela_centavos")},
         "comprador": {"nome": textos.get(p.comprador_texto_id or "")}, "vendedor": None,
@@ -275,7 +291,7 @@ def item_corretor(p: Processo, *, imovel: Optional[Mapping[str, Any]], nao_visto
 
 
 def _titulo(e: Any) -> str:
-    return rotulos.rotulo_evento(e.tipo)
+    return rotulos.titulo_do_historico(e.tipo)
 
 
 def historico(p: Processo, *, nomes: Mapping[str, Mapping[str, Any]], textos: Mapping[str, str], trilha: Optional[str] = None) -> list[dict[str, Any]]:

@@ -11,7 +11,7 @@ from noctusai_lib.domain.record_access import RecordAccessConfig, register_proje
 PROJECTION = "processo_indice"
 TABLE = "processo_indice"
 STREAM_TYPES = ("processo_venda",)
-_TERMINAIS = ("processo_encerrado", "processo_cancelado", "proposta_recusada", "proposta_preterida")
+_TERMINAIS = ("processo_encerrado", "processo_cancelado", "proposta_recusada", "proposta_desistida", "proposta_preterida")   # rev7 L15: + desistida
 
 
 def apply_indice(events: Sequence[StoredEvent], table: MutableMapping[Any, Any]) -> None:

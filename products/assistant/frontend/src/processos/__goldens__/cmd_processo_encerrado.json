@@ -27,6 +27,18 @@
           "fase": "encerrado",
           "estado": "encerrado",
           "modalidade": "financiado",
+          "desfecho": {
+            "codigo": "encerrado",
+            "rotulo": "Encerrado",
+            "frase": "Venda concluída.",
+            "motivo_rotulo": null,
+            "motivo": null,
+            "em": "2026-12-01T12:00:00+00:00",
+            "por": {
+              "user_id": "00000000-0000-4000-8000-000000000002",
+              "nome": "Gilson"
+            }
+          },
           "cancelamento": null,
           "imovel": {
             "codigo": "AP001",
@@ -38,7 +50,7 @@
           },
           "vendedor": null,
           "corretor": {
-            "user_id": "00000000-0000-4000-8000-000000000002",
+            "user_id": "00000000-0000-4000-8000-000000000003",
             "nome": "Corretor A"
           },
           "valor_proposto_centavos": 97000000,

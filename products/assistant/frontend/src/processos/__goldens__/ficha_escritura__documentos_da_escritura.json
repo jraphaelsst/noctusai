@@ -14,6 +14,7 @@
         "fase": "em_andamento",
         "estado": "em_andamento",
         "modalidade": "a_vista",
+        "desfecho": null,
         "cancelamento": null,
         "imovel": {
           "codigo": "AP002",
@@ -30,11 +31,11 @@
         },
         "valor_proposto_centavos": 100000000,
         "etapa_principal": {
-          "trilha": "sinal",
-          "rotulo": "Sinal",
+          "trilha": "documentos",
+          "rotulo": "Documentos e certidões",
           "subetapa": {
-            "codigo": "aguardando_pagamento",
-            "rotulo": "Aguardando pagamento"
+            "codigo": "a_solicitar",
+            "rotulo": "A solicitar"
           }
         },
         "regua": [
@@ -265,10 +266,20 @@
         },
         "passos_possiveis": [
           {
+            "comando": "documentos_solicitados",
+            "trilha": "documentos",
+            "rotulo": "Documentos foram pedidos",
+            "tipo": "principal",
+            "pede": [],
+            "bloqueado": null,
+            "aal2": false,
+            "confirmar": null
+          },
+          {
             "comando": "sinal_pago",
             "trilha": "sinal",
             "rotulo": "Sinal foi pago",
-            "tipo": "principal",
+            "tipo": "secundario",
             "pede": [
               {
                 "chave": "data_paga",
@@ -278,16 +289,6 @@
                 "obrigatorio": false
               }
             ],
-            "bloqueado": null,
-            "aal2": false,
-            "confirmar": null
-          },
-          {
-            "comando": "documentos_solicitados",
-            "trilha": "documentos",
-            "rotulo": "Documentos foram pedidos",
-            "tipo": "secundario",
-            "pede": [],
             "bloqueado": null,
             "aal2": false,
             "confirmar": null
@@ -385,7 +386,7 @@
           }
         ],
         "agora": {
-          "frase": "Esperando o pagamento do sinal.",
+          "frase": "Falta pedir os documentos.",
           "com_quem": null,
           "prazo": null
         }

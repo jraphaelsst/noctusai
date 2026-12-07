@@ -14,6 +14,18 @@
         "fase": "encerrado",
         "estado": "encerrado",
         "modalidade": "financiado",
+        "desfecho": {
+          "codigo": "encerrado",
+          "rotulo": "Encerrado",
+          "frase": "Venda concluída.",
+          "motivo_rotulo": null,
+          "motivo": null,
+          "em": "2026-12-01T12:00:00+00:00",
+          "por": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson"
+          }
+        },
         "cancelamento": null,
         "imovel": {
           "codigo": "AP001",
@@ -25,7 +37,7 @@
         },
         "vendedor": null,
         "corretor": {
-          "user_id": "00000000-0000-4000-8000-000000000002",
+          "user_id": "00000000-0000-4000-8000-000000000003",
           "nome": "Corretor A"
         },
         "valor_proposto_centavos": 97000000,
@@ -242,12 +254,12 @@
               "origem_financiamento": "vai_fazer_com_a_one"
             },
             "validade": "2026-12-17",
-            "criado_em": "2026-12-01T12:00:00+00:00",
+            "criado_em": "2026-12-01T12:00:01+00:00",
             "criado_por": {
               "nome": "Gilson"
             },
             "resposta": "aceita",
-            "respondida_em": "2026-12-01T12:00:01+00:00"
+            "respondida_em": "2026-12-01T12:00:02+00:00"
           },
           "rodadas": [
             {
@@ -276,12 +288,12 @@
                 "origem_financiamento": "vai_fazer_com_a_one"
               },
               "validade": "2026-12-17",
-              "criado_em": "2026-12-01T12:00:02+00:00",
+              "criado_em": "2026-12-01T12:00:03+00:00",
               "criado_por": {
                 "nome": "Corretor A"
               },
               "resposta": "contraproposta",
-              "respondida_em": "2026-12-01T12:00:03+00:00"
+              "respondida_em": "2026-12-01T12:00:04+00:00"
             },
             {
               "rodada_n": 2,
@@ -309,12 +321,12 @@
                 "origem_financiamento": "vai_fazer_com_a_one"
               },
               "validade": null,
-              "criado_em": "2026-12-01T12:00:03+00:00",
+              "criado_em": "2026-12-01T12:00:04+00:00",
               "criado_por": {
                 "nome": "Gilson"
               },
               "resposta": "contraproposta",
-              "respondida_em": "2026-12-01T12:00:04+00:00"
+              "respondida_em": "2026-12-01T12:00:05+00:00"
             },
             {
               "rodada_n": 3,
@@ -342,12 +354,12 @@
                 "origem_financiamento": "vai_fazer_com_a_one"
               },
               "validade": null,
-              "criado_em": "2026-12-01T12:00:04+00:00",
+              "criado_em": "2026-12-01T12:00:05+00:00",
               "criado_por": {
                 "nome": "Corretor A"
               },
               "resposta": "expirada",
-              "respondida_em": "2026-12-01T12:00:05+00:00"
+              "respondida_em": "2026-12-01T12:00:06+00:00"
             },
             {
               "rodada_n": 4,
@@ -375,12 +387,12 @@
                 "origem_financiamento": "vai_fazer_com_a_one"
               },
               "validade": "2026-12-17",
-              "criado_em": "2026-12-01T12:00:00+00:00",
+              "criado_em": "2026-12-01T12:00:01+00:00",
               "criado_por": {
                 "nome": "Gilson"
               },
               "resposta": "aceita",
-              "respondida_em": "2026-12-01T12:00:01+00:00"
+              "respondida_em": "2026-12-01T12:00:02+00:00"
             }
           ],
           "forma": "financiado",

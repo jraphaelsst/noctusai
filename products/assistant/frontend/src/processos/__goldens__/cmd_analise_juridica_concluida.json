@@ -28,6 +28,7 @@
           "fase": "em_andamento",
           "estado": "em_andamento",
           "modalidade": "financiado",
+          "desfecho": null,
           "cancelamento": null,
           "imovel": {
             "codigo": "AP001",

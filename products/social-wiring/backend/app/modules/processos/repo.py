@@ -11,12 +11,16 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional, Protocol, Sequence
 
+from noctusai_lib.domain.event_store import LoadedStream, StoredEvent
+
 TEXTOS, COMENTARIOS, IDEMP = "processo_textos", "processo_comentarios", "processo_idempotencia"
 INDICE, FIN, FIN_HIST, ALIQUOTA = "processo_indice", "processo_financeiro", "processo_financeiro_historico", "financeiro_aliquota_nf"
 ENVIOS, PREFS, IMOVEIS = "aviso_envios", "aviso_preferencias", "imoveis"
 DOCS, DOC_ACESSOS = "processo_documentos", "processo_documento_acessos"
 MINUTAS = "processo_minuta_versoes"
 PERMISSOES = "processo_permissoes"
+STREAM_TYPE = "processo_venda"
+LOTE = 100          # ids per round trip of a batch read (an IN list / an RPC array stays small; 200 cases = 2 trips, never 200)
 
 
 def _agora() -> str:
@@ -45,6 +49,9 @@ class ProcessoRepo(Protocol):
     def listar_indice(self, org_id: str, *, imovel_codigo: Optional[str] = None, corretor_user_id: Optional[str] = None,
                       limite: int = 200) -> list[dict[str, Any]]: ...
     def ids_do_participante(self, org_id: str, user_id: str) -> list[str]: ...
+    def carregar_streams(self, org_id: str, ids: Sequence[str]) -> dict[str, LoadedStream]: ...
+    def ler_financeiros(self, org_id: str, ids: Sequence[str]) -> dict[str, dict[str, Any]]: ...
+    def ler_imoveis(self, org_id: str, codigos: Sequence[str]) -> dict[str, dict[str, Any]]: ...
     def congelar_aliquota(self, org_id: str, processo_id: str, aliquota_bps: int, por: str) -> None: ...
     def ler_imovel(self, org_id: str, codigo: str) -> Optional[dict[str, Any]]: ...
     def buscar_imoveis(self, org_id: str, q: str, limite: int) -> list[dict[str, Any]]: ...
@@ -146,6 +153,15 @@ class FakeProcessoRepo:
         rows = (self.es.tables.get("record_access_participantes") or {}).values() if self.es is not None else []
         return sorted(r["stream_id"] for r in rows if r["org_id"] == org_id and r["user_id"] == user_id
                       and r["stream_type"] == "processo_venda" and r["revogado_em"] is None)
+
+    def carregar_streams(self, org_id, ids):
+        return {i: self.es.load(org_id, STREAM_TYPE, i) for i in ids}
+
+    def ler_financeiros(self, org_id, ids):
+        return {i: dict(self.fin[i]) for i in ids if i in self.fin and self.fin[i]["org_id"] == org_id}
+
+    def ler_imoveis(self, org_id, codigos):
+        return {c: i for c in codigos if (i := self.ler_imovel(org_id, c)) is not None}
 
     def congelar_aliquota(self, org_id, processo_id, aliquota_bps, por):
         with self._lock:
@@ -326,6 +342,33 @@ class SupabaseProcessoRepo:
         rows = (self._t("record_access_participantes").select("stream_id").eq("org_id", org_id).eq("user_id", user_id)
                 .eq("stream_type", "processo_venda").is_("revogado_em", "null").limit(1000).execute().data or [])
         return [str(r["stream_id"]) for r in rows]
+
+    def carregar_streams(self, org_id, ids):
+        """Many streams in ONE RPC per `LOTE` ids (migration 404 `processo_load_many`): the same events `es_load` returns, org-checked."""
+        out: dict[str, LoadedStream] = {}
+        ids = list(ids)
+        for i in range(0, len(ids), LOTE):
+            got = self.c.rpc("processo_load_many", {"p_org": org_id, "p_stream_type": STREAM_TYPE, "p_ids": ids[i:i + LOTE]}).execute().data or {}
+            for sid, v in got.items():
+                out[str(sid)] = LoadedStream(int(v["version"]), tuple(StoredEvent.from_payload(e) for e in v["events"]))
+        return out
+
+    def ler_financeiros(self, org_id, ids):
+        out: dict[str, dict[str, Any]] = {}
+        ids = list(ids)
+        for i in range(0, len(ids), LOTE):
+            rows = self._t(FIN).select("*").eq("org_id", org_id).in_("processo_id", ids[i:i + LOTE]).execute().data or []
+            out.update({str(r["processo_id"]): r for r in rows})
+        return out
+
+    def ler_imoveis(self, org_id, codigos):
+        out: dict[str, dict[str, Any]] = {}
+        codigos = sorted(set(codigos))
+        for i in range(0, len(codigos), LOTE):
+            rows = (self._t(IMOVEIS).select("codigo,titulo,bairro,valor_venda,corretores").eq("org_id", org_id)
+                    .in_("codigo", codigos[i:i + LOTE]).execute().data or [])
+            out.update({str(r["codigo"]): _imovel(r) for r in rows})
+        return out
 
     def congelar_aliquota(self, org_id, processo_id, aliquota_bps, por):
         atual = self.ler_financeiro(org_id, processo_id)
