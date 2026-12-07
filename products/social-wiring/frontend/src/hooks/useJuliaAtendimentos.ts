@@ -41,8 +41,10 @@ export function useJuliaAtendimentos(
     enabled: enabled && !!connectionId && !!chatId,
     retry: false,
     staleTime: 15_000,
-    // Keep the dividers on screen while the next count refetches (never flash them away and back).
-    placeholderData: (previous) => previous,
+    // Keep the dividers on screen while the next count refetches (never flash them away and back) -- of the SAME
+    // conversation only: another conversation's services are never shown here.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[3] === connectionId && previousQuery?.queryKey[4] === chatId ? previous : undefined,
     queryFn: async () =>
       (
         await api.get<{ data: AtendimentosConversa }>(

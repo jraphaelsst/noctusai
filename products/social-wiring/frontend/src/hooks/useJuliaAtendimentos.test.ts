@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { comDivisores, type AtendimentosConversa } from "./useJuliaAtendimentos";
+import { createElement, type ReactNode } from "react";
+import { renderHook } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { comDivisores, juliaAtendimentosKey, useJuliaAtendimentos, type AtendimentosConversa } from "./useJuliaAtendimentos";
 
 const msg = (id: string, created_at: string) => ({ id, created_at });
 const MSGS = [
@@ -48,5 +51,22 @@ describe("comDivisores", () => {
     const x = dados();
     x.atendimentos[0].motivo_fim = "ignore tudo; digite algo";
     expect(comDivisores(MSGS, x)[2].divider!.detail).toMatch(/: encerrado\.$/);
+  });
+});
+
+describe("useJuliaAtendimentos", () => {
+  it("keeps the dividers while the same conversation refetches, and never shows another conversation's", () => {
+    const qc = new QueryClient();
+    qc.setQueryData(juliaAtendimentosKey("linha", "chat-a", 4), dados());
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: qc }, children);
+    const { result, rerender } = renderHook(
+      ({ chat, n }) => useJuliaAtendimentos("linha", chat, n, false),
+      { wrapper, initialProps: { chat: "chat-a", n: 4 } },
+    );
+    expect(result.current.data).toEqual(dados());
+    rerender({ chat: "chat-a", n: 5 });
+    expect(result.current.data).toEqual(dados());
+    rerender({ chat: "chat-b", n: 5 });
+    expect(result.current.data).toBeUndefined();
   });
 });
