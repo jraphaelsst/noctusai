@@ -1,0 +1,74 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/pre-venda/equipe"
+  },
+  "response": {
+    "body": {
+      "data": [
+        {
+          "nome": "Dono Teste",
+          "papeis": [
+            "dono"
+          ],
+          "user_id": "00000000-0000-4000-8000-000000000001"
+        },
+        {
+          "nome": "Coord Teste",
+          "papeis": [
+            "admin",
+            "coordenacao"
+          ],
+          "user_id": "00000000-0000-4000-8000-000000000002"
+        },
+        {
+          "nome": "Contato Teste",
+          "papeis": [
+            "corretor",
+            "primeiro_contato"
+          ],
+          "user_id": "00000000-0000-4000-8000-000000000003"
+        },
+        {
+          "nome": "Corretor A",
+          "papeis": [
+            "corretor"
+          ],
+          "user_id": "00000000-0000-4000-8000-000000000004"
+        },
+        {
+          "nome": "Corretor B",
+          "papeis": [
+            "corretor"
+          ],
+          "user_id": "00000000-0000-4000-8000-000000000005"
+        },
+        {
+          "nome": "Gerente Teste",
+          "papeis": [
+            "admin",
+            "gerencia"
+          ],
+          "user_id": "00000000-0000-4000-8000-000000000006"
+        },
+        {
+          "nome": "Inativo",
+          "papeis": [
+            "admin"
+          ],
+          "user_id": "00000000-0000-4000-8000-000000000007"
+        },
+        {
+          "nome": "Admin Teste",
+          "papeis": [
+            "admin"
+          ],
+          "user_id": "00000000-0000-4000-8000-000000000008"
+        }
+      ],
+      "total": 8
+    },
+    "status": 200
+  }
+}

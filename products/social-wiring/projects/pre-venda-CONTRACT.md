@@ -70,7 +70,7 @@ List item: `{id, nome, imovel_codigo, etapa, com_quem, responsavel_nome, entrou_
 | `definir_etapa` | PC, CO, GE, BR | **req** `para` (`em_conversa\|perfil_basico\|nutrir\|qualificado\|pronto_para_corretor`), `retorno_em` (date) | open, etapa not `visitas`/`proposta` | `etapa_definida` |
 | `encaminhar` | PC | **req** `proximo_passo`, `interesse`, `orcamento`, `prazo`, `situacao`, `observacoes`, `temperatura` (`quente\|morno\|frio`) | `com_quem=primeiro_contato` | `encaminhado_ao_coordenador` |
 | `devolver_ao_contato` | CO | **req** `motivo` (text), `motivo_chave` | `com_quem=coordenacao` | `devolvido_ao_primeiro_contato` |
-| `designar` | CO | **req** `user_id` | open, another broker than the current one | `corretor_designado` |
+| `designar` | CO | **req** `user_id` | open, already handed to the coordinator (never at the first contact), another broker than the current one | `corretor_designado` |
 | `aceitar` | BR | | `com_quem=corretor_pendente` | `corretor_aceitou` |
 | `recusar` | BR | **req** `motivo`, `motivo_chave` | `com_quem=corretor_pendente` | `corretor_recusou` |
 | `devolver` | BR | **req** `motivo`, `motivo_chave` | `com_quem=corretor` | `lead_devolvido` |

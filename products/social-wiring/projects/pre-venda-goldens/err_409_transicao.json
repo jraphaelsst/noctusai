@@ -1,0 +1,16 @@
+{
+  "request": {
+    "body": {
+      "expected_version": 3
+    },
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/aceitar"
+  },
+  "response": {
+    "body": {
+      "code": "transicao_invalida",
+      "detail": "Esta ação não é possível neste momento."
+    },
+    "status": 409
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "request": {
+    "body": {
+      "papeis": [
+        "primeiro_contato"
+      ]
+    },
+    "method": "PUT",
+    "path": "/api/assistant/pre-venda/equipe/00000000-0000-4000-8000-000000000001"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "nome": "Admin Teste",
+        "papeis": [
+          "admin",
+          "primeiro_contato"
+        ],
+        "user_id": "00000000-0000-4000-8000-000000000001"
+      }
+    },
+    "status": 200
+  }
+}

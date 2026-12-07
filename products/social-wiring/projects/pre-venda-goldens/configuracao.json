@@ -1,0 +1,240 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/pre-venda/configuracao"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "ativo": true,
+        "com_quem": [
+          {
+            "chave": "primeiro_contato",
+            "rotulo": "Primeiro contato"
+          },
+          {
+            "chave": "coordenacao",
+            "rotulo": "Coordenação"
+          },
+          {
+            "chave": "corretor_pendente",
+            "rotulo": "Aguardando aceite do corretor"
+          },
+          {
+            "chave": "corretor",
+            "rotulo": "Corretor"
+          }
+        ],
+        "criterios": [
+          {
+            "chave": "operacao",
+            "opcoes": [
+              {
+                "rotulo": "comprar",
+                "valor": "comprar"
+              },
+              {
+                "rotulo": "alugar",
+                "valor": "alugar"
+              }
+            ],
+            "rotulo": "Comprar ou alugar",
+            "tipo": "enum"
+          },
+          {
+            "chave": "imovel_visto",
+            "rotulo": "Imóvel que viu",
+            "tipo": "texto"
+          },
+          {
+            "chave": "quer_visitar",
+            "opcoes": [
+              {
+                "rotulo": "sim",
+                "valor": "sim"
+              },
+              {
+                "rotulo": "nao",
+                "valor": "nao"
+              },
+              {
+                "rotulo": "talvez",
+                "valor": "talvez"
+              }
+            ],
+            "rotulo": "Quer visitar",
+            "tipo": "enum"
+          },
+          {
+            "chave": "regiao",
+            "rotulo": "Região",
+            "tipo": "texto"
+          },
+          {
+            "chave": "quartos",
+            "rotulo": "Quartos e itens",
+            "tipo": "texto"
+          },
+          {
+            "chave": "faixa_valor",
+            "rotulo": "Faixa de valor",
+            "tipo": "texto"
+          },
+          {
+            "chave": "prazo",
+            "rotulo": "Prazo",
+            "tipo": "texto"
+          },
+          {
+            "chave": "forma_pagamento",
+            "rotulo": "Como paga",
+            "tipo": "texto"
+          },
+          {
+            "chave": "precisa_vender",
+            "opcoes": [
+              {
+                "rotulo": "sim",
+                "valor": "sim"
+              },
+              {
+                "rotulo": "nao",
+                "valor": "nao"
+              }
+            ],
+            "rotulo": "Precisa vender o atual",
+            "tipo": "enum"
+          },
+          {
+            "chave": "ja_tem_corretor",
+            "opcoes": [
+              {
+                "rotulo": "sim",
+                "valor": "sim"
+              },
+              {
+                "rotulo": "nao",
+                "valor": "nao"
+              }
+            ],
+            "rotulo": "Já tem corretor",
+            "tipo": "enum"
+          },
+          {
+            "chave": "observacoes",
+            "rotulo": "Observações",
+            "tipo": "texto_longo"
+          }
+        ],
+        "documentos_visita": [],
+        "entrada": {
+          "ativo": true,
+          "desde": "2026-12-01T12:00:00+00:00",
+          "fontes": [
+            "meta"
+          ]
+        },
+        "etapas": [
+          {
+            "chave": "novo",
+            "definivel": false,
+            "rotulo": "Novo"
+          },
+          {
+            "chave": "em_conversa",
+            "definivel": true,
+            "rotulo": "Em conversa"
+          },
+          {
+            "chave": "perfil_basico",
+            "definivel": true,
+            "rotulo": "Perfil básico"
+          },
+          {
+            "chave": "nutrir",
+            "definivel": true,
+            "rotulo": "Nutrir"
+          },
+          {
+            "chave": "qualificado",
+            "definivel": true,
+            "rotulo": "Qualificado"
+          },
+          {
+            "chave": "pronto_para_corretor",
+            "definivel": true,
+            "rotulo": "Pronto para o corretor"
+          },
+          {
+            "chave": "visitas",
+            "definivel": false,
+            "rotulo": "Visitas"
+          },
+          {
+            "chave": "proposta",
+            "definivel": false,
+            "rotulo": "Proposta"
+          },
+          {
+            "chave": "descartado",
+            "definivel": false,
+            "rotulo": "Descartado"
+          }
+        ],
+        "motivos": [
+          {
+            "chave": "sem_interesse",
+            "rotulo": "Sem interesse"
+          }
+        ],
+        "prazos": {
+          "aceite_horas": 4,
+          "coordenacao_horas": 24,
+          "primeiro_contato_horas": 2,
+          "retorno_nutrir_dias": null
+        },
+        "roteiros": [
+          {
+            "chave": "primeiro_contato",
+            "mensagens": [
+              "Olá {nome}, vi seu interesse no imóvel {imovel}."
+            ],
+            "proxima_acao": "Registrar o contato",
+            "quando_usar": "Cliente acabou de chegar",
+            "titulo": "Primeiro contato"
+          }
+        ],
+        "rotulos": {
+          "com_quem": {},
+          "etapas": {}
+        },
+        "tipos_contato": [
+          {
+            "chave": "comprador",
+            "rotulo": "Comprador"
+          },
+          {
+            "chave": "parceria",
+            "rotulo": "Parceria"
+          },
+          {
+            "chave": "proprietario",
+            "rotulo": "Proprietário"
+          },
+          {
+            "chave": "fornecedor",
+            "rotulo": "Fornecedor"
+          },
+          {
+            "chave": "outro",
+            "rotulo": "Outro"
+          }
+        ],
+        "validos": true,
+        "versao": 1
+      }
+    },
+    "status": 200
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/pre-venda?fila=outros"
+  },
+  "response": {
+    "body": {
+      "contagens": {
+        "contato": 0,
+        "coordenacao": 1,
+        "corretores": 0,
+        "descarte": 1,
+        "minha": 0,
+        "outros": 1,
+        "parcerias": 0,
+        "proprietarios": 0,
+        "todos": 2
+      },
+      "cursor": null,
+      "itens": [
+        {
+          "atrasado": false,
+          "com_quem": "primeiro_contato",
+          "entrou_em": "2026-12-07 14:27:00+00:00",
+          "etapa": "novo",
+          "id": "00000000-0000-4000-8000-000000000001",
+          "imovel_codigo": "AP002",
+          "nome": "Pessoa 2",
+          "reentrada": false,
+          "responsavel_nome": "Primeiro contato",
+          "temperatura": null,
+          "tipo_contato": "fornecedor",
+          "urgente": false
+        }
+      ]
+    },
+    "status": 200
+  }
+}

@@ -16781,6 +16781,20 @@ _GUARD_UNIQUE_INDEX_RE = re.compile(
 #: plausible, not yet built). NOC-REMEDIATE[rls-guard-probes]: build a role/
 #: JWT-impersonation seam for RLS-policy behaviour probes — 2026-09-18.
 _GUARD_PROBE_ALLOWLIST: tuple[tuple[str, str, str], ...] = (
+    # social-wiring 407 (pre_venda S1): two UNIQUE guards on brand-new tables. Both are exercised in Python twins today
+    # (tests/modules/pre_venda/test_entrada.py: one open case per person, test_config.py: one active role row); the migration is
+    # unapplied, so there is no live constraint to probe yet. NOC-REMEDIATE[db-guard-probe]: add GuardProbes to verify_db_guards
+    # when 407 is applied (destination: the pre_venda S1 apply step).
+    (
+        "products/social-wiring/backend/migrations/407_pre_venda.sql",
+        "uq_pre_venda_casos_aberto_por_pessoa",
+        "Partial UNIQUE (org_id, cliente_id) WHERE NOT terminal; behaviour pinned by the Python twin in test_entrada (one open case per person); unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/social-wiring/backend/migrations/407_pre_venda.sql",
+        "uq_pre_venda_papeis_ativo",
+        "UNIQUE on the active role row per (org, user, role); pinned by test_config team/roles tests; unapplied, so no live constraint to probe yet.",
+    ),
     # social-wiring 403 (processos rev6): two vocabulary-only CHECKs WIDENED (permissao += 'processos.dono', documento tipo += 'contrato').
     # Pure value lists written from the service's fixed literals (identidade.CAPACIDADES / schemas.DocumentoIn); the constraint is
     # re-created by lookup in the file and pinned by tests/modules/processos/test_rev6_regras.py::test_migration_403_*; unapplied, so

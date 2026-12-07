@@ -1,0 +1,271 @@
+{
+  "request": {
+    "body": {
+      "desfecho": "nao_e_lead",
+      "expected_version": 2,
+      "motivo": "Prestador de serviço"
+    },
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/sugerir_descarte"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "acoes": [
+          {
+            "campos": [
+              {
+                "chave": "canal",
+                "obrigatorio": true,
+                "opcoes": [
+                  {
+                    "rotulo": "whatsapp",
+                    "valor": "whatsapp"
+                  },
+                  {
+                    "rotulo": "telefone",
+                    "valor": "telefone"
+                  },
+                  {
+                    "rotulo": "email",
+                    "valor": "email"
+                  },
+                  {
+                    "rotulo": "presencial",
+                    "valor": "presencial"
+                  },
+                  {
+                    "rotulo": "outro",
+                    "valor": "outro"
+                  }
+                ],
+                "tipo": "enum"
+              },
+              {
+                "chave": "resultado",
+                "obrigatorio": true,
+                "opcoes": [
+                  {
+                    "rotulo": "respondeu",
+                    "valor": "respondeu"
+                  },
+                  {
+                    "rotulo": "sem_resposta",
+                    "valor": "sem_resposta"
+                  },
+                  {
+                    "rotulo": "numero_errado",
+                    "valor": "numero_errado"
+                  }
+                ],
+                "tipo": "enum"
+              }
+            ],
+            "comando": "registrar_contato",
+            "rotulo": "Registrar contato"
+          },
+          {
+            "campos": [
+              {
+                "chave": "campos",
+                "obrigatorio": false,
+                "tipo": "objeto"
+              }
+            ],
+            "comando": "salvar_perfil",
+            "rotulo": "Salvar perfil"
+          },
+          {
+            "campos": [
+              {
+                "chave": "para",
+                "obrigatorio": true,
+                "opcoes": [
+                  {
+                    "rotulo": "Em conversa",
+                    "valor": "em_conversa"
+                  },
+                  {
+                    "rotulo": "Perfil básico",
+                    "valor": "perfil_basico"
+                  },
+                  {
+                    "rotulo": "Nutrir",
+                    "valor": "nutrir"
+                  },
+                  {
+                    "rotulo": "Qualificado",
+                    "valor": "qualificado"
+                  },
+                  {
+                    "rotulo": "Pronto para o corretor",
+                    "valor": "pronto_para_corretor"
+                  }
+                ],
+                "tipo": "enum"
+              },
+              {
+                "chave": "retorno_em",
+                "obrigatorio": false,
+                "tipo": "data"
+              }
+            ],
+            "comando": "definir_etapa",
+            "rotulo": "Mudar etapa"
+          },
+          {
+            "campos": [
+              {
+                "chave": "proximo_passo",
+                "obrigatorio": true,
+                "tipo": "texto_longo"
+              },
+              {
+                "chave": "interesse",
+                "obrigatorio": false,
+                "tipo": "texto_longo"
+              },
+              {
+                "chave": "orcamento",
+                "obrigatorio": false,
+                "tipo": "texto"
+              },
+              {
+                "chave": "prazo",
+                "obrigatorio": false,
+                "tipo": "texto"
+              },
+              {
+                "chave": "situacao",
+                "obrigatorio": false,
+                "tipo": "texto_longo"
+              },
+              {
+                "chave": "observacoes",
+                "obrigatorio": false,
+                "tipo": "texto_longo"
+              },
+              {
+                "chave": "temperatura",
+                "obrigatorio": false,
+                "opcoes": [
+                  {
+                    "rotulo": "quente",
+                    "valor": "quente"
+                  },
+                  {
+                    "rotulo": "morno",
+                    "valor": "morno"
+                  },
+                  {
+                    "rotulo": "frio",
+                    "valor": "frio"
+                  }
+                ],
+                "tipo": "enum"
+              }
+            ],
+            "comando": "encaminhar",
+            "rotulo": "Encaminhar ao coordenador"
+          },
+          {
+            "campos": [
+              {
+                "chave": "tipo_contato",
+                "obrigatorio": true,
+                "opcoes": [
+                  {
+                    "rotulo": "Comprador",
+                    "valor": "comprador"
+                  },
+                  {
+                    "rotulo": "Parceria",
+                    "valor": "parceria"
+                  },
+                  {
+                    "rotulo": "Proprietário",
+                    "valor": "proprietario"
+                  },
+                  {
+                    "rotulo": "Outro",
+                    "valor": "outro"
+                  }
+                ],
+                "tipo": "enum"
+              }
+            ],
+            "comando": "classificar_contato",
+            "rotulo": "Classificar contato"
+          },
+          {
+            "campos": [],
+            "comando": "registrar_cobranca",
+            "rotulo": "Cliente cobrou retorno"
+          }
+        ],
+        "atrasado": false,
+        "caso_anterior_id": null,
+        "cliente": {
+          "nome": "Pessoa 2",
+          "telefone": "+5511900000000"
+        },
+        "cobranca_desde": null,
+        "com_quem": "primeiro_contato",
+        "com_quem_rotulo": "Primeiro contato",
+        "corretor": null,
+        "descarte_pendente": {
+          "desfecho": "nao_e_lead",
+          "motivo": "Prestador de serviço",
+          "sugerido_em": "2026-12-01T12:00:00+00:00"
+        },
+        "dossie": {
+          "criterios": {},
+          "resumo": null
+        },
+        "encerramento": null,
+        "entrou_em": "2026-12-07 14:27:00+00:00",
+        "etapa": "novo",
+        "etapa_desde": "2026-12-01T12:00:00+00:00",
+        "etapa_rotulo": "Novo",
+        "faltando": [
+          "operacao",
+          "regiao",
+          "faixa_valor",
+          "prazo",
+          "forma_pagamento"
+        ],
+        "id": "00000000-0000-4000-8000-000000000001",
+        "imovel": {
+          "codigo": "AP002"
+        },
+        "oferecer_descarte": false,
+        "origem": {
+          "fonte": "meta",
+          "rotulo": "meta"
+        },
+        "posse_desde": "2026-12-01T12:00:00+00:00",
+        "primeiro_contato_em": null,
+        "processos": [],
+        "reentrada_em": null,
+        "reentradas": 0,
+        "responsavel_nome": null,
+        "retorno_em": null,
+        "roteiro_sugerido": {
+          "chave": "primeiro_contato",
+          "mensagens": [
+            "Olá Pessoa 2, vi seu interesse no imóvel AP002."
+          ],
+          "proxima_acao": "Registrar o contato",
+          "quando_usar": "Cliente acabou de chegar",
+          "titulo": "Primeiro contato"
+        },
+        "temperatura": null,
+        "terminal": false,
+        "tipo_contato": "fornecedor",
+        "urgente": false,
+        "versao": 3
+      }
+    },
+    "status": 200
+  }
+}

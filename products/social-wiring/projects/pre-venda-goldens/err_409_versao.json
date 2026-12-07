@@ -1,0 +1,19 @@
+{
+  "request": {
+    "body": {
+      "canal": "whatsapp",
+      "expected_version": 1,
+      "resultado": "respondeu"
+    },
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/registrar_contato"
+  },
+  "response": {
+    "body": {
+      "code": "versao_desatualizada",
+      "detail": "Este atendimento mudou enquanto você editava. Atualize e tente de novo.",
+      "versao_atual": 3
+    },
+    "status": 409
+  }
+}

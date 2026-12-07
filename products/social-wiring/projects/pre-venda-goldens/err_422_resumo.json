@@ -1,0 +1,16 @@
+{
+  "request": {
+    "body": {
+      "expected_version": 22
+    },
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/encaminhar"
+  },
+  "response": {
+    "body": {
+      "code": "nao_encontrado",
+      "detail": "Atendimento não encontrado."
+    },
+    "status": 404
+  }
+}

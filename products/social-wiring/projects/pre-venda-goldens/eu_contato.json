@@ -1,0 +1,21 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/pre-venda/eu"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "ativo": true,
+        "nome": "Contato Teste",
+        "papeis": [
+          "corretor",
+          "primeiro_contato"
+        ],
+        "user_id": "00000000-0000-4000-8000-000000000001"
+      }
+    },
+    "status": 200
+  }
+}
