@@ -82,10 +82,10 @@ def pede_do(comando: str, *, regras_itbi: Mapping[str, int], ultima_versao: Opti
 # --------------------------------------------------------------------------- what is offered, in which order
 
 #: Proposal phase: the most likely step first, per state; then the rest in this order; danger last.
-_PRINCIPAL_DA_PROPOSTA = {"recebida": "proposta_avaliacao_iniciada", "em_avaliacao": "proposta_aceita", "devolvida_ao_corretor": "proposta_reenviada",
+_PRINCIPAL_DA_PROPOSTA = {"recebida": "proposta_aceita", "em_avaliacao": "proposta_aceita", "devolvida_ao_corretor": "proposta_reenviada",
                           "em_negociacao": "proposta_aceita", "contraproposta": "proposta_aceita", "expirada": "proposta_renovada"}
-_ORDEM_PROPOSTA = ("proposta_avaliacao_iniciada", "proposta_aceita", "proposta_reenviada", "proposta_renovada",
-                   "contraproposta_do_vendedor_registrada", "contraproposta_do_comprador_registrada", "proposta_avaliada",
+_ORDEM_PROPOSTA = ("proposta_aceita", "proposta_reenviada", "proposta_renovada",
+                   "contraproposta_do_vendedor_registrada", "contraproposta_do_comprador_registrada", "proposta_avaliacao_iniciada", "proposta_avaliada",
                    "proposta_devolvida_ao_corretor", "proposta_expirada", "proposta_recusada", "proposta_desistida")
 _PERIGOSOS = frozenset({"proposta_recusada", "proposta_desistida", "processo_cancelado"})
 #: System-fed moves a person never presses (the ITBI clock marks it overdue by itself).
@@ -96,9 +96,32 @@ def _falta(guarda: Optional[str]) -> str:
     return rotulos.FALTA.get(guarda or "", "Falta concluir uma etapa anterior.")
 
 
-def _item(comando: str, trilha: Optional[str], tipo: str, pede: list[dict[str, Any]], bloqueado: Optional[str], aal2: bool = False) -> dict[str, Any]:
+def _reais(centavos: Optional[int]) -> str:
+    if centavos is None:
+        return "o valor registrado"
+    inteiro, resto = divmod(int(centavos), 100)
+    return f"R$ {inteiro:,}".replace(",", ".") + f",{resto:02d}"
+
+
+def _confirmar(comando: str, tipo: str, p: Optional[Processo]) -> Optional[str]:
+    """The sentence the UI shows BEFORE sending (null = no question). Accepting drops the competitors; closing and every danger item
+    cannot be undone by a click, so each one asks."""
+    if comando == "proposta_aceita":
+        valor = (p.rodadas[-1].composicao.get("valor_proposto_centavos") if (p and p.rodadas) else None)
+        return f"Aceitar a proposta de {_reais(valor)}? As outras propostas deste imóvel serão dispensadas."
+    if comando == "processo_encerrado":
+        return "Encerrar a venda? Depois de encerrada ela sai da lista e só o dono pode reabrir."
+    if tipo == "perigo":
+        return {"processo_cancelado": "Cancelar a venda? O imóvel volta a ficar livre para novas propostas.",
+                "proposta_recusada": "Recusar esta proposta? O corretor será avisado.",
+                "proposta_desistida": "Marcar a proposta como desistida? Ela sai da negociação."}.get(comando, "Tem certeza? Esta ação não pode ser desfeita com um clique.")
+    return None
+
+
+def _item(comando: str, trilha: Optional[str], tipo: str, pede: list[dict[str, Any]], bloqueado: Optional[str], aal2: bool = False,
+          p: Optional[Processo] = None) -> dict[str, Any]:
     return {"comando": comando, "trilha": trilha, "rotulo": rotulos.rotulo_evento(comando), "tipo": tipo, "pede": pede,
-            "bloqueado": bloqueado, "aal2": aal2}
+            "bloqueado": bloqueado, "aal2": aal2, "confirmar": _confirmar(comando, tipo, p)}
 
 
 def _pode(evento: str, caller: Caller, p: Processo) -> bool:
@@ -120,7 +143,7 @@ def _da_proposta(p: Processo, caller: Caller, regras: Mapping[str, int]) -> list
         if dec.code == Code.MISSING_GRANT:
             continue
         tipo = "perigo" if e in _PERIGOSOS else ("principal" if e == principal else "secundario")
-        out.append(_item(e, None, tipo, pede_do(e, regras_itbi=regras, ultima_versao=None), None))
+        out.append(_item(e, None, tipo, pede_do(e, regras_itbi=regras, ultima_versao=None), None, p=p))
     out.sort(key=lambda i: i["tipo"] == "perigo")                    # danger last, the rest keeps its order
     return out
 
@@ -163,18 +186,18 @@ def _das_trilhas(p: Processo, caller: Caller, regras: Mapping[str, int], ultima_
             if ev in ("minuta_enviada_para_aprovacao", "minuta_aprovada") and ultima_versao is None and bloqueado is None:
                 bloqueado = SEM_VERSAO
             tipo = "principal" if (chave == principal and ev in feliz and i == 0) else "secundario"
-            out.append(_item(ev, chave, tipo, pede_do(ev, regras_itbi=regras, ultima_versao=ultima_versao), bloqueado, aal2=(ev == "minuta_aprovada")))
+            out.append(_item(ev, chave, tipo, pede_do(ev, regras_itbi=regras, ultima_versao=ultima_versao), bloqueado, aal2=(ev == "minuta_aprovada"), p=p))
     return out
 
 
-def passos_possiveis(p: Processo, caller: Caller, *, regras_itbi: Mapping[str, int]) -> list[dict[str, Any]]:
+def _lista(p: Processo, caller: Caller, regras_itbi: Mapping[str, int]) -> list[dict[str, Any]]:
     """The ordered list of steps THIS caller may take now (most likely first). The corretor's list is the same function: it is just
     shorter, because `exige_papel` removes whatever a corretor may not do."""
     if not p.existe:
         return []
     if p.terminal:
         if caller.is_dono and p.trilhas and p.estado in ("encerrado", "cancelado"):
-            return [_item("processo_reaberto", None, "secundario", pede_do("processo_reaberto", regras_itbi=regras_itbi, ultima_versao=None), None)]
+            return [_item("processo_reaberto", None, "secundario", pede_do("processo_reaberto", regras_itbi=regras_itbi, ultima_versao=None), None, p=p)]
         return []
     if p.fase == "proposta":
         return _da_proposta(p, caller, regras_itbi)
@@ -185,10 +208,27 @@ def passos_possiveis(p: Processo, caller: Caller, *, regras_itbi: Mapping[str, i
     if caller.is_staff:
         dec = pack.PROCESSO.decide(p.estado, "processo_encerrado", grants=caller.grants_do_dominio(), facts=[f for f in fatos(p) if f == "todas_as_trilhas_concluidas"])
         pronto = dec.code == Code.OK
-        enc = _item("processo_encerrado", None, "principal" if pronto else "secundario", [], None if pronto else _falta("todas_as_trilhas_concluidas"))
+        enc = _item("processo_encerrado", None, "principal" if pronto else "secundario", [], None if pronto else _falta("todas_as_trilhas_concluidas"), p=p)
         itens = ([enc] + itens) if pronto else (itens + [enc])
-        itens.append(_item("processo_cancelado", None, "perigo", pede_do("processo_cancelado", regras_itbi=regras_itbi, ultima_versao=None), None))
+        itens.append(_item("processo_cancelado", None, "perigo", pede_do("processo_cancelado", regras_itbi=regras_itbi, ultima_versao=None), None, p=p))
     return itens
+
+
+def passos_possiveis(p: Processo, caller: Caller, *, regras_itbi: Mapping[str, int]) -> list[dict[str, Any]]:
+    """`_lista` with the rule "at most ONE `principal`": the first one stays (the thing to do now), any other becomes `secundario`."""
+    itens, visto = _lista(p, caller, regras_itbi), False
+    for it in itens:
+        if it["tipo"] == "principal":
+            if visto:
+                it["tipo"] = "secundario"
+            visto = True
+    return itens
+
+
+def comandos_oferecidos() -> frozenset[str]:
+    """EVERY command `passos_possiveis` can ever list, derived from the pack (the golden suite asserts a `cmd_<x>` golden for each)."""
+    eventos = {e.event for t in pack.TRILHAS for e in t.machine.edges} - {pack.ABERTURA_DAS_TRILHAS} - _NAO_OFERECER
+    return frozenset(eventos | set(_ORDEM_PROPOSTA) | _PERIGOSOS | {"processo_encerrado", "processo_reaberto"})
 
 
 # --------------------------------------------------------------------------- agora

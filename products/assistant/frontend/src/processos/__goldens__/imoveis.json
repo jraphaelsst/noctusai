@@ -31,6 +31,22 @@
           "bairro": "Vila Nova",
           "valor_tabela_centavos": 120000000,
           "corretor_principal": null
+        },
+        {
+          "org_id": "00000000-0000-4000-8000-000000000001",
+          "codigo": "AP011",
+          "titulo": "Sobrado 11",
+          "bairro": "Vila Nova",
+          "valor_tabela_centavos": 100000000,
+          "corretor_principal": null
+        },
+        {
+          "org_id": "00000000-0000-4000-8000-000000000001",
+          "codigo": "AP012",
+          "titulo": "Cobertura 12",
+          "bairro": "Vila Nova",
+          "valor_tabela_centavos": 100000000,
+          "corretor_principal": null
         }
       ]
     }

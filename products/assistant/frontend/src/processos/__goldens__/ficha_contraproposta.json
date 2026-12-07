@@ -173,7 +173,8 @@
             "tipo": "principal",
             "pede": [],
             "bloqueado": null,
-            "aal2": false
+            "aal2": false,
+            "confirmar": "Aceitar a proposta de R$ 1.000.000,00? As outras propostas deste imóvel serão dispensadas."
           },
           {
             "comando": "contraproposta_do_vendedor_registrada",
@@ -219,7 +220,8 @@
               }
             ],
             "bloqueado": null,
-            "aal2": false
+            "aal2": false,
+            "confirmar": null
           },
           {
             "comando": "contraproposta_do_comprador_registrada",
@@ -265,7 +267,8 @@
               }
             ],
             "bloqueado": null,
-            "aal2": false
+            "aal2": false,
+            "confirmar": null
           },
           {
             "comando": "proposta_expirada",
@@ -274,7 +277,8 @@
             "tipo": "secundario",
             "pede": [],
             "bloqueado": null,
-            "aal2": false
+            "aal2": false,
+            "confirmar": null
           },
           {
             "comando": "proposta_recusada",
@@ -291,7 +295,8 @@
               }
             ],
             "bloqueado": null,
-            "aal2": false
+            "aal2": false,
+            "confirmar": "Recusar esta proposta? O corretor será avisado."
           },
           {
             "comando": "proposta_desistida",
@@ -308,7 +313,8 @@
               }
             ],
             "bloqueado": null,
-            "aal2": false
+            "aal2": false,
+            "confirmar": "Marcar a proposta como desistida? Ela sai da negociação."
           }
         ],
         "agora": {

@@ -227,7 +227,8 @@
                 }
               ],
               "bloqueado": null,
-              "aal2": false
+              "aal2": false,
+              "confirmar": null
             },
             {
               "comando": "proposta_recusada",
@@ -244,7 +245,8 @@
                 }
               ],
               "bloqueado": null,
-              "aal2": false
+              "aal2": false,
+              "confirmar": "Recusar esta proposta? O corretor será avisado."
             },
             {
               "comando": "proposta_desistida",
@@ -261,7 +263,8 @@
                 }
               ],
               "bloqueado": null,
-              "aal2": false
+              "aal2": false,
+              "confirmar": "Marcar a proposta como desistida? Ela sai da negociação."
             }
           ],
           "agora": {

@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
 
@@ -69,8 +69,11 @@ class Colecao:
 
 def _percorrer() -> Colecao:
     c = Colecao()
-    m = Mundo(clock=lambda: CLOCK, regras_itbi={"sao_paulo": 15})
+    relogio = [CLOCK]
+    m = Mundo(clock=lambda: relogio[0], regras_itbi={"sao_paulo": 15})
     m.imoveis.append({"org_id": ORG, "codigo": "AP003", "titulo": "Sobrado 3", "bairro": "Vila Nova", "valor_tabela_centavos": 120_000_000, "corretor_principal": None})
+    for cod, titulo in (("AP011", "Sobrado 11"), ("AP012", "Cobertura 12")):
+        m.imoveis.append({"org_id": ORG, "codigo": cod, "titulo": titulo, "bairro": "Vila Nova", "valor_tabela_centavos": 100_000_000, "corretor_principal": None})
     vistos_proc: set[str] = set()
     vistos_trilha: set[tuple[str, str]] = set()
 
@@ -111,6 +114,46 @@ def _percorrer() -> Colecao:
         estado(j)
         return j
 
+    from app.modules.processos.passos import CAMINHO_FELIZ, SEM_VERSAO
+
+    def fim(j: Jornada) -> None:
+        """Every likeliest step until the sale is closed (each taken step is one the list offered)."""
+        for _ in range(150):
+            itens = j.passos(GILSON)
+            escolha: Optional[dict[str, Any]] = None
+            for it in itens:
+                if it["comando"] == "processo_encerrado" and it["bloqueado"] is None:
+                    escolha = it
+                    break
+                if it["trilha"] and it["comando"] in CAMINHO_FELIZ.get(it["trilha"], ()) and it["bloqueado"] in (None, SEM_VERSAO):
+                    escolha = it
+                    break
+            assert escolha is not None, [i["comando"] for i in itens]
+            if escolha["bloqueado"] == SEM_VERSAO:
+                j.enviar_arquivo_do_contrato(nome="contrato-final.pdf")
+                continue
+            cmd(j, escolha["comando"], trilha=escolha["trilha"])
+            if escolha["comando"] == "processo_encerrado":
+                return
+        raise AssertionError("a venda nao chegou ao fim")
+
+    def ate(j: Jornada, trilha: str, alvo: str) -> None:
+        """Walk the happy path (this track first) and take `alvo` the moment the list offers it, unblocked: reaches the detours."""
+        for _ in range(150):
+            itens = j.passos(GILSON)
+            for it in itens:
+                if it["comando"] == alvo and it["trilha"] == trilha and it["bloqueado"] is None:
+                    cmd(j, alvo, trilha=trilha)
+                    return
+            feliz = [it for it in itens if it["trilha"] and it["comando"] in CAMINHO_FELIZ.get(it["trilha"], ()) and it["bloqueado"] in (None, SEM_VERSAO)]
+            feliz.sort(key=lambda it: it["trilha"] != trilha)
+            assert feliz, f"{alvo}: sem passo para avancar ({[i['comando'] for i in itens]})"
+            if feliz[0]["bloqueado"] == SEM_VERSAO:
+                j.enviar_arquivo_do_contrato(nome="contrato-detour.pdf")
+                continue
+            cmd(j, feliz[0]["comando"], trilha=feliz[0]["trilha"])
+        raise AssertionError(f"{alvo} nunca ficou disponivel")
+
     c.cap("eu", m.get("/eu", GILSON))
     c.cap("eu_corretor", m.get("/eu", CORRETOR_A))
     c.cap("catalogo", m.get("/catalogo", GILSON))
@@ -147,7 +190,7 @@ def _percorrer() -> Colecao:
     assert r.status_code == 200, r.text
     c.cap("cmd_acesso_revogado", r)
     # the contract is files
-    v = j.enviar_arquivo_do_contrato(nome="contrato-v1.pdf")
+    v = j.enviar_arquivo_do_contrato(nome="contrato-v1.pdf", cap=c.cap)
     c.cap("minuta", m.get(f"/{j.pid}/minuta", GILSON))
     c.cap("documentos", m.get(f"/{j.pid}/documentos", GILSON))
     m.chamar("PUT", "/financeiro/aliquota", GILSON, {"aliquota_bps": 1000})
@@ -156,24 +199,7 @@ def _percorrer() -> Colecao:
     c.cap("financeiro_gravado", r)
     c.cap("financeiro", m.get(f"/{j.pid}/financeiro", GILSON))
     assert v["versao_n"] == 1
-    for _ in range(120):
-        itens = j.passos(GILSON)
-        escolha: Optional[dict[str, Any]] = None
-        from app.modules.processos.passos import CAMINHO_FELIZ, SEM_VERSAO
-        for it in itens:
-            if it["comando"] == "processo_encerrado" and it["bloqueado"] is None:
-                escolha = it
-                break
-            if it["trilha"] and it["comando"] in CAMINHO_FELIZ.get(it["trilha"], ()) and it["bloqueado"] in (None, SEM_VERSAO):
-                escolha = it
-                break
-        assert escolha is not None, [i["comando"] for i in itens]
-        if escolha["bloqueado"] == SEM_VERSAO:
-            j.enviar_arquivo_do_contrato(nome="contrato-final.pdf")
-            continue
-        cmd(j, escolha["comando"], trilha=escolha["trilha"])
-        if escolha["comando"] == "processo_encerrado":
-            break
+    fim(j)
     assert j.ficha()["estado"] == "encerrado"
     c.cap("historico", m.get(f"/{j.pid}/historico", GILSON))
 
@@ -196,6 +222,31 @@ def _percorrer() -> Colecao:
     c.cap("lista_corretor", m.get("", CORRETOR_A))
     c.cap("lista_encerrados", m.get("?etapa=encerrado", GILSON))
 
+    # ---- P8: the WHOLE cash sale (the escritura track, every state and command), straight to closed
+    j8 = registrar("AP011", "a_vista")
+    cmd(j8, "proposta_aceita")
+    fim(j8)
+    assert j8.ficha()["estado"] == "encerrado"
+    # ---- P9: financed, every detour: partial documents, certificate with a finding, contract returned, credit refused, bank refusal,
+    #          registry demand, ITBI overdue
+    j9 = registrar("AP012", "financiado")
+    cmd(j9, "proposta_aceita")
+    ate(j9, "documentos", "documentos_recebidos_parcialmente")
+    ate(j9, "documentos", "certidao_positiva_encontrada")
+    ate(j9, "documentos", "certidao_positiva_analisada")
+    ate(j9, "contrato", "minuta_devolvida")
+    ate(j9, "financiamento", "credito_reprovado")
+    ate(j9, "financiamento", "contrato_banco_reprovado")
+    ate(j9, "financiamento", "itbi_pagamento_aguardado")
+    relogio[0] = CLOCK + timedelta(days=90)                      # the term (15 days) passed: the ficha carries the overdue flag
+    f = m.get(f"/{j9.pid}", GILSON)
+    assert any("itbi_vencido" in (t.get("flags") or []) for t in f.json()["data"]["trilhas"].values()), "o ITBI deveria estar vencido"
+    c.cap("ficha_itbi_vencido", f)
+    c.cap("lista_itbi_vencido", m.get("", GILSON))
+    relogio[0] = CLOCK
+    ate(j9, "registro", "registro_exigencia_registrada")
+    ate(j9, "registro", "registro_exigencia_cumprida")
+
     # ---- refusals, each with its code
     v = m.servico.carregar(ORG, j2.pid).versao
     c.cap("err_versao_desatualizada", m.post(f"/{j2.pid}/comandos/proposta_expirada", {"expected_version": v - 1}, GILSON))
@@ -217,6 +268,13 @@ def _percorrer() -> Colecao:
 def test_goldens_estao_em_dia():
     gerados = _percorrer().itens
     assert len(gerados) >= 60, f"poucos goldens ({len(gerados)}): o percurso nao cobriu a venda inteira"
+    from app.modules.processos.passos import comandos_oferecidos
+
+    sem_golden = sorted(f"cmd_{c}" for c in comandos_oferecidos() if f"cmd_{c}" not in gerados)
+    assert not sem_golden, f"comandos que a lista pode oferecer e nao tem golden: {sem_golden}"
+    for nome in ("doc_uploads", "doc_confirmar", "minuta_versoes", "ficha_itbi_vencido", "cmd_minuta_devolvida", "cmd_credito_reprovado"):
+        assert nome in gerados, nome
+    assert any(n.startswith("ficha_escritura__") for n in gerados) and "ficha_encerramento__nota_fiscal_emitida" in gerados
     if os.environ.get("NOC_UPDATE_GOLDENS") == "1":
         PASTA.mkdir(parents=True, exist_ok=True)
         for f in PASTA.glob("*.json"):

@@ -316,3 +316,62 @@ def test_migration_widens_the_checks_by_lookup_and_is_rerunnable():
     assert "pg_constraint" in codigo and "pg_get_constraintdef" in codigo                 # the CHECK names are looked up, never guessed
     assert codigo.count("NOT VALID") == 2 and codigo.count("VALIDATE CONSTRAINT") == 2 and "lock_timeout" in codigo
     assert "user_id" not in codigo.replace("processo_permissoes", "")                      # no user id, name or e-mail in a migration
+
+
+def test_occupancy_reads_the_stream_not_the_index_terminal_flag(mundo):
+    """`processo_indice.terminal` omits `proposta_desistida` (SQL 397 and its Python twin alike) -- harmless because the occupancy rule
+    judges each case's STATE from its stream: a given-up proposal never occupies the property, a cancelled case frees it, a closed one keeps it."""
+    a, b = mundo.registrar(), mundo.registrar(CORRETOR_B)
+    mundo.ok(a, "proposta_desistida", {"motivo": "Comprador desistiu da proposta"})
+    assert [r["terminal"] for r in mundo.repo.listar_indice(ORG, imovel_codigo="AP001") if r["processo_id"] == a] == [False]   # the omission
+    assert mundo.ok(b, "proposta_aceita", {})["ficha"]["estado"] == "em_andamento"                                            # ...changes nothing
+
+
+def test_supabase_occupancy_query_is_org_and_property_scoped_without_a_terminal_filter():
+    from .test_seguranca import RecClient
+    from app.modules.processos.repo import SupabaseProcessoRepo
+
+    c = RecClient({"processo_indice": []})
+    SupabaseProcessoRepo(c).listar_indice(ORG, imovel_codigo="AP001")
+    eqs = [a for a, _ in c.chamadas("processo_indice", "eq")]
+    assert ("org_id", ORG) in eqs and ("imovel_codigo", "AP001") in eqs and all(a[0] != "terminal" for a in eqs)
+
+
+# ---- review fixes: confirmar, one principal, accept first on recebida
+
+def test_recebida_principal_is_accept_for_staff_and_avaliacao_stays_secondary_after_the_counters(mundo):
+    pid = mundo.registrar()
+    itens = mundo.get(f"/{pid}", GILSON).json()["data"]["passos_possiveis"]
+    cmds = [i["comando"] for i in itens]
+    assert [i["comando"] for i in itens if i["tipo"] == "principal"] == ["proposta_aceita"]
+    assert cmds[0] == "proposta_aceita" and cmds.index("proposta_avaliacao_iniciada") > cmds.index("contraproposta_do_comprador_registrada")
+    assert next(i for i in itens if i["comando"] == "proposta_avaliacao_iniciada")["tipo"] == "secundario"
+
+
+def test_confirmar_is_set_for_accept_close_and_every_danger_item_and_null_elsewhere(mundo):
+    pid = mundo.registrar()
+    itens = mundo.get(f"/{pid}", GILSON).json()["data"]["passos_possiveis"]
+    aceita = next(i for i in itens if i["comando"] == "proposta_aceita")
+    assert aceita["confirmar"] == "Aceitar a proposta de R$ 1.000.000,00? As outras propostas deste imóvel serão dispensadas."
+    for i in itens:
+        assert (i["confirmar"] is not None) == (i["comando"] == "proposta_aceita" or i["tipo"] == "perigo"), i["comando"]
+    mundo.ok(pid, "proposta_aceita", {})
+    jor = Jornada(mundo, pid)
+    itens = jor.passos(GILSON)
+    assert all((i["confirmar"] is not None) == (i["tipo"] == "perigo" or i["comando"] == "processo_encerrado") for i in itens)
+    assert next(i for i in itens if i["comando"] == "processo_encerrado")["confirmar"]
+
+
+def test_at_most_one_principal_and_the_blocked_contract_step_stays_blocked(mundo):
+    from app.modules.processos.passos import SEM_VERSAO
+
+    pid = mundo.registrar()
+    mundo.ok(pid, "proposta_aceita", {})
+    itens = Jornada(mundo, pid).passos(GILSON)
+    assert next(i for i in itens if i["comando"] == "minuta_enviada_para_aprovacao")["bloqueado"] == SEM_VERSAO      # the UI says "Enviar contrato"
+    assert sum(1 for i in itens if i["tipo"] == "principal") <= 1
+    jor = Jornada(mundo, pid)
+    for _ in range(60):
+        assert sum(1 for i in jor.passos(GILSON) if i["tipo"] == "principal") <= 1
+        if jor.um_passo_feliz() in (None, "processo_encerrado"):
+            break
