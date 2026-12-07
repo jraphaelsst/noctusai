@@ -122,3 +122,37 @@ Nothing below contradicts §§ 0-4; it pins what the first build decided where r
     `proposta_aceita`; `proposta_avaliacao_iniciada` stays offered as `secundario`, after the counters. A principal that waits for the contract
     file keeps `bloqueado = "Envie primeiro o arquivo do contrato."` (the UI turns it into "Enviar contrato").
 13. A listed step is one the caller's PAPEL may take: the list asks the same `exige_papel` the API runs (a corretor never sees `sinal_pago`).
+
+## rev7 (2026-12-07): live-test fixes, server half. Every wire change is ADDITIVE except where it says "narrowed"
+
+Source: `project-history/one-processos-venda/RESULTADOS-LIVE-2026-12-07.md`. Goldens in `products/assistant/frontend/src/processos/__goldens__/` are regenerated; they are the truth of every shape.
+
+1. **L1, counters without `forma` (narrowed `pede`).** `passos_possiveis` of `contraproposta_do_vendedor_registrada` and `contraproposta_do_comprador_registrada`
+   now ask ONLY `composicao` (`pede` = `[{chave:"composicao",...}]`; the `forma` entry is gone). The UI sends `{expected_version, composicao}`. The server derives
+   the form of payment from `composicao.saldo.via`: it keeps the proposal's own form when it already agrees (`fgts` stays `fgts`), else `financiamento_bancario` -> `financiado`,
+   `escritura` -> `a_vista`. `forma` in the body is still accepted; one that disagrees with the balance is still `422 campo_invalido` (`saldo.via`). `ficha.proposta.forma`
+   follows the last counter, and `proposta_aceita` with no body follows the last round (so it opens the right tracks).
+2. **L3, list is a bounded read.** No wire change. `GET /` makes a constant number of store/repo calls (owner: 11, corretor: 6, for 3 or 24 cases alike), reads the event log
+   directly (read-your-writes: a case registered a moment ago is in the very next list), and `meta.financeiro` reads the financeiro rows in one batch.
+3. **L7, open + closed together (new query param).** `GET /?situacao=abertos|encerrados|todos` (default `abertos`; any other value `422 filtro_invalido`).
+   `situacao=todos` returns open and closed cases in the same list, same item shape, same sort (unseen first, then most recent). `etapa=encerrado` stays as an alias of
+   `situacao=encerrados`. `meta.contadores.todos` counts the cases of the chosen `situacao`; `contadores.encerrados` always counts the closed ones. The BFF allow-list
+   must forward `situacao`. Golden: `lista_todos_com_encerrados`.
+4. **L6, how a closed case ended (new field).** `ficha.desfecho`: `null` while the case is open, else
+   `{codigo:"recusada"|"desistida"|"preterida"|"cancelado"|"encerrado", rotulo, frase, motivo_rotulo:string|null, motivo:string|null, em, por:{user_id,nome,papel}|null}`.
+   `frase` is a whole sentence ("Proposta recusada." / "O comprador desistiu da proposta." / "Outra proposta foi aceita para este imóvel." / "Venda cancelada." / "Venda concluída.").
+   `motivo_rotulo` is "Motivo da recusa" / "Motivo da desistência" / "Motivo do cancelamento" and is `null` when there is no reason to print (outbid, closed): print the
+   "Motivo" line only when `motivo` is not null. `ficha.cancelamento` is unchanged (old readers); the new screen should use `desfecho`.
+5. **L9, the lead step.** `ficha.etapa_principal`, `ficha.agora` (and the list card's `agora`) and the `principal` of `passos_possiveis` no longer lead with the down payment when
+   the accepted terms put it due `na_assinatura` and the purchase contract is not signed: they lead with the next open track. The sinal step stays listed (`secundario`, not blocked).
+   Once the contract is signed the down payment leads again. No new field.
+6. **L10, search.** `GET /?q=` ignores case and accents ("jose d" finds "José D'Ávila"). Same fields as before (the corretor's search still never reads the buyer's name).
+7. **L11, empty file.** `POST /{id}/documentos/uploads` with `tamanho_bytes: 0` -> `422 campo_invalido`, `detail: "O arquivo está vazio. Escolha outro arquivo."`, `campos:[{chave:"tamanho_bytes", mensagem:"O arquivo está vazio."}]`.
+8. **L12, history titles in the past tense.** `GET /{id}/historico[].titulo` says what happened ("Venda cancelada", "Proposta aceita", "Contrato aprovado"); `passos_possiveis[].rotulo` (the button) keeps the action ("Cancelar a venda").
+   Same field, new text; `status.linha_do_tempo` texts are unchanged.
+9. **L15, `processo_indice.terminal`.** `proposta_desistida` is terminal in the SQL projection and in its Python twin; migration `404_processo_rev7_lista.sql` corrects existing rows from the log. No wire change.
+
+Server facts the screens may rely on: a `desistida` case is closed (listed under `situacao=encerrados`, not offered steps); `desfecho.codigo` is `ficha.estado` for every closed case.
+
+Not in rev7 (owner has not decided / other half): L8 (responsible and deadline UI), blocking the deed/bank contract before the contract is approved, L2, L4, L5, L13, L14, L16, L17 (frontend).
+Migration `404_processo_rev7_lista.sql`: apply BEFORE the image (new function + one more terminal event + a backfill; the previous image ignores all of it).
