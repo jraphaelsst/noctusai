@@ -203,7 +203,7 @@ model only records criterion values through tools; **score and stage are compute
   shown in the Studio editor).
   Follow-up cap (owner 2026-11-10): `parametros.max_retomadas_seguidas` (default **2**, 0..10, migration 080) is the most
 - Atendimentos (2026-12-07): a lead who writes after a hand-off opens a NEW numbered service (derived from the participant events,
-  `channels/atendimentos.py`) unless someone from the team wrote in the thread in the last 24 h, in which case the agent stays silent
+  `channels/atendimentos.py`) unless the team's 24 h have not run out (from the later of the hand-off and its last message), in which case the agent stays silent
   and the person attending is notified; a person's toggle pause and the opt-out never reopen. `GET /api/channels/threads/{id}/atendimentos`.
   follow-ups (`gatilho:"reengajamento"`) in a row with no reply from the lead; `controles.decidir` refuses one more with
   status `limite_retomadas` (no model call, nothing stored; opt-out is decided first), every outcome is one append-only

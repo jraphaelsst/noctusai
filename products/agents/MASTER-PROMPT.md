@@ -49,10 +49,11 @@ products/agents/backend/app/
 - **Atendimentos (2026-12-07).** One thread per lead; inside it the agent serves the lead in numbered services derived from
   the participant events (`channels/atendimentos.py`, nothing stored). A lead writing to a thread handed to the team
   (`concluido` / `transferido` / a hand-off `pausado`) is answered in a NEW service (reopen event motivo
-  `novo_atendimento:<n>:<estado>`) unless a team message (`role=humano`) exists inside `JANELA_EQUIPE_PADRAO` (24 h): then
-  the agent stays silent, stores the message and `channels/aviso_equipe.py` notifies the person attending (once per team
+  `novo_atendimento:<n>:<estado>`) unless less than `JANELA_EQUIPE_PADRAO` (24 h) has passed since the LATER of the hand-off
+  moment and the last team message (`role=humano`): then the agent stays silent, stores the message and `channels/aviso_equipe.py` notifies the person attending (once per team
   message). A person's toggle pause (`ator_tipo=usuario`, motivo `toggle_sw`) and the lead opt-out never reopen; unreadable
-  team history fails closed (503). `GET /api/channels/threads/{id}/atendimentos` lists the services for Conversas.
+  team history fails closed (503). She never starts a service: no re-engagement follow-up for a handed-off conversation or a
+  service reopened after a hand-off (`controles.REENGAJAR_APOS_ENTREGA = False`, the one switch to lift it). `GET /api/channels/threads/{id}/atendimentos` lists the services for Conversas.
 - `routers/channel_threads_router.py`: thread read, append-without-a-turn, pause / resume (with optional until-when),
   controls (SW reads, Studio admin writes; turning ON also needs complete content via `conteudo_status`), hand-off
   notes, opt-in / opt-out, delete-by-lead, and an org-admin thread read that strips system rows, tool results and stamps.
