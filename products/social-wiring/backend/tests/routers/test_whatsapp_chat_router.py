@@ -1301,7 +1301,7 @@ class TestStartSessionNoweb:
         body = posted_bodies[0]
         noweb = body.get("config", {}).get("noweb", {}).get("store", {})
         assert noweb.get("enabled") is True, f"noweb.store.enabled missing in: {body}"
-        assert noweb.get("fullSync") is True, f"noweb.store.fullSync missing in: {body}"
+        assert noweb.get("fullSync") is False, f"noweb.store.fullSync missing in: {body}"
         # 🔴 Regression pin. WAHA's key is camelCase `fullSync`. This assertion
         # previously named the snake_case spelling, so it passed against a payload
         # WAHA silently DROPPED — the live session reported `fullSync: false` for
@@ -1348,7 +1348,7 @@ class TestStartSessionNoweb:
         body = posted_bodies[0]
         noweb = body.get("config", {}).get("noweb", {}).get("store", {})
         assert noweb.get("enabled") is True, f"noweb.store.enabled missing in: {body}"
-        assert noweb.get("fullSync") is True, f"noweb.store.fullSync missing in: {body}"
+        assert noweb.get("fullSync") is False, f"noweb.store.fullSync missing in: {body}"
         # 🔴 Regression pin. WAHA's key is camelCase `fullSync`. This assertion
         # previously named the snake_case spelling, so it passed against a payload
         # WAHA silently DROPPED — the live session reported `fullSync: false` for

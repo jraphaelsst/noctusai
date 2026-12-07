@@ -547,7 +547,8 @@ def storefront_router(
 
     async def my_orders(
         request: Request,
-        token: str = Query(..., min_length=10, max_length=2048),
+        # pii-query-ok: the email-delivered link is HMAC-signed, purpose- and org-scoped and expires in minutes (access_links.py ttl_minutes); it is the guest-checkout login. Accepted by the owner on 2026-12-04.
+        token: str = Query(..., min_length=10, max_length=2048),  # pii-query-ok: guest-checkout signed link, accepted 2026-12-04
         org_id: str = Depends(org_dep),
         db=Depends(get_db),
         secret: str = Depends(get_link_secret),

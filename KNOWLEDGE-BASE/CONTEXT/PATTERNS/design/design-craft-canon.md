@@ -263,6 +263,29 @@ visible); modal only for short, focused tasks; batch actions via row checkboxes 
 Every screen's brief lists what Tab, Enter, Space, Esc and arrows do and where focus goes after open /
 close / save / delete / route change (accessibility.md §4.6).
 
+### 4.8 Recurring interaction patterns worth adopting
+
+Patterns that strong products get right again and again. Each is stated as a rule for our screens, with the reason and the house mechanism it lands on. Structure only: the look stays the noc pattern (§8.3).
+
+| # | Pattern | Rule for our screens | Why | House mechanism / example |
+|---|---|---|---|---|
+| P1 | **AI suggestion as a preview, never a write** | an "improve with AI" action shows a before/after diff (old struck through, new beside it) with Aplicar / Descartar; nothing is saved until Aplicar; the history entry says the AI proposed it and who accepted | the user stays the author; an AI write the user did not see is a silent error | seed `domain/approvals` · `VersionDiff`; agents studio drafts |
+| P2 | **Prefilled editor instead of a silent create** | Duplicate, import and "use template" open the editor already filled, with a "review before you activate" note in our own pt-BR copy; the write happens only on Salvar | an import or copy that persists at once turns a typo into live config | `UnsavedChanges` organ; §4.2 "Unsaved draft" row |
+| P3 | **Approval loop with an outside party** | send-for-approval is enabled only when the item is complete, and the disabled button says what is missing; the public approval page uses a server-issued token with an expiry and carries the tenant's brand, not ours | a disabled button with no reason is a dead end (§9.2); a client-side token is guessable | seed approvals + public-link token pattern (`KB § PATTERNS/security/url-hygiene.md`) |
+| P4 | **Graduated destruction** | reversible first (cancel, archive, deactivate: kept in history, excluded from totals, restorable); permanent delete is offered only on an already-cancelled or inactive record, and the confirm names everything that goes with it | most "delete" intents are "stop counting this"; a hard delete one click from the list loses history | §4.4 + EOA lifecycle events (`KB § PATTERNS/architect/event-oriented-architecture.md`) |
+| P5 | **Offboarding asks per dependent item** | ending a relationship (client, employee, subscription) lists the pending dependents (open charges, future occurrences) with keep / cancel per item and bulk buttons, executed atomically on the server | a single "Desativar" that silently leaves or silently kills dependents is wrong either way | one server-side command; saga rules in architect patterns |
+| P6 | **Human-readable change history, written server-side** | every edit appends "Campo: antes → depois, por <pessoa>, <quando>" from the server, so drag, form, webhook and automation paths all record it | a history the client writes is skipped by the next code path | EOA event per state change; render events, never a hand-written history table |
+| P7 | **Onboarding checklist from real state** | the first-run checklist is computed by one server read of real records, and each step opens the create form directly (deep link with the form open), not just the page | N count queries from the browser fail together; "go to the page" leaves the user to find the button | one endpoint; `?novo=1`-style route param |
+| P8 | **Explainable scores** | any computed score (health, temperature, priority) shows its parts and the rule on demand, and list and detail call the same function | an unexplained score is not trusted, and two implementations disagree | one domain function + a popover |
+| P9 | **Limits shown in the unit the customer pays for** | usage reads "usados / limite" in the plan's pricing unit before the limit bites; a gated feature names the plan that unlocks it; projected numbers are labelled as projections | a limit discovered at failure feels like a bug; a projection read as actuals misleads | quota/credits organs; `KB § PATTERNS/product/sales-page-anatomy.md` for the pricing page |
+| P10 | **Long AI jobs: stage, leave, return** | show the stage, let the user leave, open the result when it lands, and never sell or show a preview that is still rendering | a stuck preview on a sales surface sells nothing and reads as a scam | §4.2 "Job running"; `noc-cache-writes` job hand-off |
+| P11 | **Visible AI ↔ human handoff** | a conversation shows who is answering (agent or person), the switch is one control, each switch is stamped with who flipped it, and any auto-resume rule is stated in the UI copy | operators must know whether the bot will talk over them | agents runtime handoff state + event |
+| P12 | **Business facts in forms, prompt text out of sight** | the tenant configures facts (hours, policies, required questions) in forms; saving rebuilds the agent's instructions; a tenant's custom instruction is layered over fixed ones, never replacing them | editing raw prompts breaks guards; forms validate | agents compiled spec + layers |
+| P13 | **Ask only what is missing** | a qualification flow infers what the person already said and asks only the missing required slots; the required set is small and capped | a fixed questionnaire repeats questions and loses leads | agents qualification engine (slot state computed by the engine, not the model) |
+| P14 | **Stale data on return** | after a long idle, offer "Atualizar" instead of silently showing old numbers | decisions made on stale screens | TanStack refetch-on-focus + an explicit banner for long gaps |
+| P15 | **Help that never covers the work** | in-context help (page guide, assistant) sits where it never hides a primary action, on desktop or 375 px | a floating button over "Salvar" blocks the task | safe-area offset; check at 375 px |
+| P16 | **Privacy toggle on sensitive values** | money and personal values on shared-screen dashboards can be masked with one control | owners screen-share dashboards | tile-level mask, persisted per user |
+
 **Anti-patterns.** Spinner for 30 s with no stage; "Salvo!" toast while the list still shows the old
 value; modal-on-modal; a required gate with no way out; a "Cancelar" that discards without warning.
 
@@ -552,6 +575,14 @@ deltas as findings; the mockup is then retired or linked from the docs, never a 
 | Clickable cards with nested toggles | keyboard-inaccessible; mis-clicks | title link + sibling controls (WE1) |
 | Generic error/empty copy | no recovery | 3-part copy (§9.2) |
 | New nav item without a `status_pagina` row | silently hidden page | §3.2 |
+| Raw enum slugs on screen (`em_revisao`, `approved`) | breaks the pt-BR voice; leaks internals | one label registry per enum, custom rows included (§9.4) |
+| A date-only field parsed as UTC midnight | shows the day before in Brazil | date-only stays a `date`; parse locally |
+| An edit form that PATCHes the whole row from a stale copy | silently reverts what someone else changed | send only dirty fields + an `updated_at` check (P6) |
+| Accent-sensitive search ("clin" misses "Clínica") | users think the record does not exist | normalise both sides (unaccent) |
+| A disabled button with no reason | dead end | say what is missing (P3) |
+| Hover-only row actions | unreachable on touch | visible kebab or long-press at 375 px |
+| Hard-coded product or vendor identity on tenant-facing surfaces (public links, help, footer, toasts) | breaks white-label; leaks who built it | tenant brand tokens + a grep before release |
+| Filtered-empty showing the first-run copy | user thinks the data is gone | separate copy (§4.2) |
 
 ---
 

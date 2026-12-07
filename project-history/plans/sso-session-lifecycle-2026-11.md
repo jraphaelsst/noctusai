@@ -202,7 +202,7 @@ The marker is written by:
 ### Multi-tab
 - supabase-js broadcasts `SIGNED_OUT` to every tab of the same storage key (`GoTrueClient.ts:537-560`, `5257`). The seed then re-reads storage (`auth.ts:446-466`). This is why Voltar in one tab ends the others.
 - Hidden tabs do **nothing**. Only a visible tab re-enters, under `navigator.locks.request('noctus-reentry:<slug>', {ifAvailable:true})`. Core FE already uses Web Locks for refresh (`api.ts:48-58`).
-- A `noctus:reentry-inflight` timestamp (60 s) stops two side-by-side visible windows from minting twice.
+- A `noctus:reentry-inflight` stamp (60 s, `<tabId>:<ms>`) stops two side-by-side visible windows from minting twice. A tab ignores ITS OWN stamp (tab id in sessionStorage, `noctus:reentry-tab`): a tab that left for the login and came back goes to the login again instead of sitting on a skeleton for up to a minute (live test L16, 2026-12-07). A genuinely deferred tab shows "Estamos entrando em outra janela" and an "Entrar" button.
 - When the winning tab's `SSOCallback` stores the new pair, supabase-js broadcasts `SIGNED_IN` and the other tabs adopt it with no core round trip.
 - Net: N tabs → 1 mint, no error screen.
 

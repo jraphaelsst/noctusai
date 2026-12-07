@@ -653,6 +653,40 @@ class TestWorkerIntegration:
         assert [r["id"] for r in world.rows("julia_contatos")] == [other["id"]]
         assert world.rows("julia_interacoes")[0]["contato_id"] == other["id"]
 
+    async def test_the_operator_erase_also_clears_the_message_text_from_the_realtime_stream(self, world):
+        """Data-retention gap L4: the inbox stream replays `message.new` WITH the text on reconnect; an erase of the chat
+        must remove this chat's events (text included) and leave another chat's events alone."""
+        from app.services.whatsapp_realtime import EVENT_MESSAGE_NEW, publish_whatsapp_event
+        from app.services import julia_agente_service as julia_agente
+
+        other_chat = "5511911112222@c.us"
+        await publish_whatsapp_event(world.bus, connection_id=CONNECTION_ID, event=EVENT_MESSAGE_NEW,
+                                     payload={"chat_id": LEAD_CHAT, "text": "meu endereço é rua X"})
+        await publish_whatsapp_event(world.bus, connection_id=CONNECTION_ID, event=EVENT_MESSAGE_NEW,
+                                     payload={"chat_id": other_chat, "text": "oi de outra pessoa"})
+        assert len(world.bus_events()) == 2
+
+        await julia_agente.apagar_dados_do_chat(
+            client=world.sw, connection=world.record(CONNECTION_ID), chat_id=LEAD_CHAT, agents_client=world.agents,
+            agent_key="julia", bus=world.bus)
+
+        remaining = world.bus_events()
+        assert [p["chat_id"] for _e, p in remaining] == [other_chat]
+        assert "rua X" not in repr(remaining)
+
+    async def test_a_bus_failure_during_the_erase_does_not_undo_the_database_erase(self, world):
+        from app.services import julia_agente_service as julia_agente
+
+        class _Down:
+            async def redact(self, scope, predicate):
+                raise RuntimeError("redis down")
+
+        _mk_contato(world, LEAD_CHAT)
+        res = await julia_agente.apagar_dados_do_chat(
+            client=world.sw, connection=world.record(CONNECTION_ID), chat_id=LEAD_CHAT, agents_client=world.agents,
+            agent_key="julia", bus=_Down())
+        assert res.stream_ok is False and world.contato() is None
+
 
 class _Split:
     """A scoped client whose julia tables fail but everything else works (the foundation must

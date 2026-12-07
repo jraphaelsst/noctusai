@@ -24,6 +24,8 @@ This EXTENDS `KB § PATTERNS/architect/event-oriented-architecture.md` (EOA) and
 6. **Money, time and quantities are typed.** Integer cents, `timestamptz`, numeric: never a string that has to be parsed back before it is summed.
 7. **The contract names it.** The contract for the feature (skill `noc-contract-first`) has a **"Records / Metrics"** section: *what does this feature record* (tables, events, enums) and *which metrics does that enable*. A feature whose contract lists no metric is asked "so how will we know it works?" before it is built.
 8. **Personal data stays out of events** (reference people by id; EOA §5.6, LGPD). Measuring is never a reason to copy PII into a payload.
+9. **If it cannot be reported, it is not modelled.** Adjustments (a discount, a fee, a write-off, a manual correction) are their own dated rows plus an event, never arithmetic that overwrites another row's value. In the commerce organ a discount is a row in its own table and a `desconto_aplicado` event; "discounts given per month, per seller" is then a `GROUP BY`. An overwritten `valor_final` answers nothing about why it changed.
+10. **Policies and thresholds are dated data; acts snapshot what they depended on.** A discount ceiling, an SLA, a commission rate or a tax rate is a row with `vigente_desde` (per org where it varies), not a constant in code, so a past result can be explained by the rule in force then (skill `noc-tax-params` is the house instance). An act copies the related facts it relied on at the time it happened: the delivery address on the order, the party's qualification on the contract, the price on the quote line. A later edit to the party or the catalog must not rewrite what a signed contract said.
 
 Pure lookup / catalog / cache / config / join tables carry no lifecycle and are exempt (§4). If you are unsure, the question is "would anyone ever ask *how many / how long / how often* about a row of this table?". If yes, it is measurable.
 
@@ -41,11 +43,35 @@ The owner's trigger. Before: a visit was a field inside the roteiro, so nobody c
 
 (Source: the social-wiring roteiro-ciclo slice: its migration `338_roteiro_ciclo_de_vida` and contract file `roteiro-ciclo-CONTRACT.md`, on branch `feat/sw-roteiro-ciclo-be` until it lands.)
 
+### 3a. Worked example: tracked links (redirect as measurement)
+
+A campaign link sent over WhatsApp points at our redirect endpoint, not at the destination. The
+endpoint appends a `link_clicado` event (org, campaign, link id, contact id, time) and answers
+**302** (or 307) with `Cache-Control: no-store`. A **301** is cacheable by default (RFC 9110
+§15.4.2), so the browser skips our endpoint on the next click and those clicks are never
+recorded. Clicks per campaign, per contact and per hour are then a `GROUP BY` over rows. The
+redirect target is looked up by link id, never taken from the query string (open redirect,
+OWASP *Unvalidated Redirects and Forwards*).
+
+### 3b. Analytics off the transactional path
+
+Owner and org dashboards (core, social-wiring, `platform_metrics`) read a **projection or a
+rollup table**, never a 90-day aggregate with several joins computed on the primary at request
+time. The projection is fed by the events this doc requires and kept honest by
+`noctus.dev.projection_reconcile` (`KB § PATTERNS/backend/projection-reconcile.md`). That is
+rule 5 (one derivation) made cheap to read.
+
+A separate read model (CQRS, Fowler) is justified only when at least one holds, measured:
+read and write volumes differ by orders of magnitude; one read costs far more than the write
+that feeds it; reads and writes contend on the same rows; and indexes, query tuning and a
+bigger instance have already been tried. Otherwise a SQL view over the event table is enough.
+A replica or a columnar store comes after a projection is measured slow, not before.
+
 ## 4. The gate: `check_measurable_by_design` (build triad)
 
 | Leg | Mechanism |
 |---|---|
-| **Construction** | `noctus.dev.scaffold_migration` `with_table` already emits `created_at` / `updated_at`; `with_eventos=True` also emits the companion append-only `<table>_eventos` table (who / when / from / to, actor, append-only trigger). Interim shape: when the EOA E1 `transition_log_migration` primitive is on `dev`, the scaffold switches to it (EOA §5.1) and the keeper accepts both. Skill `noc-contract-first` carries the "Records / Metrics" leg. |
+| **Construction** | `noctus.dev.scaffold_migration` `with_table` already emits `created_at` / `updated_at`; `with_eventos=True` also emits the companion append-only `<table>_eventos` table (who / when / from / to, actor, append-only trigger). Interim shape: the EOA E1 `transition_log_migration` primitive is on `dev`, but on 2026-12-05 the scaffold still emits the hand-written table (EOA §7); render E1 through the primitive until the scaffold switches. The keeper accepts both. Skill `noc-contract-first` carries the "Records / Metrics" leg. |
 | **Backstop** | keeper `check_measurable_by_design` (`--check-measurable-by-design`), pre-commit over the staged ADDED migrations (**WARN-first shadow since 2026-11-09**: it prints and records but does not yet fail the commit; after >=7 days of telemetry a `{since, fires, fix_rate}` record goes in the gate inventory and the hook's failure branch becomes `exit 1`, per `KB § PATTERNS/common/gate-methodology-sync.md`); with no `--paths` it scans the migrations the branch added vs `origin/dev`. **Delta only: the historical tree is never flagged** (that tree is the ratchet baseline; its debt is reported in §5, not blocked). |
 | **Telemetry** | every run is a `keeper:check-measurable-by-design` pass/deny event (cli exit wrapper → gate telemetry → `noctus.dev.gate_alignment` walls report); every `-- measurable:` escape is an `allow` event with its reason. |
 
@@ -101,4 +127,8 @@ Debt, not blocked, tracked as a number: 123 historical blocking-class tables. Bu
 - Kimball & Ross, *The Data Warehouse Toolkit*: model business processes as fact rows with a date and a grain, with descriptive attributes as dimensions (the reason a visit is a row, and an outcome an enumerated attribute).
 - Martin Fowler, *Audit Log* and *Temporal Property* (martinfowler.com/eaaDev): a current-state column plus an append-only record of changes is how past state is answered.
 - Microsoft Azure Architecture Center, *Event Sourcing pattern*: events capture intent; the current row is not enough for "what was true at time T".
+- RFC 9110, *HTTP Semantics*, §15.4 (301 is cacheable by default; 302/307 are not unless marked): https://www.rfc-editor.org/rfc/rfc9110#section-15.4
+- OWASP, *Unvalidated Redirects and Forwards Cheat Sheet*: https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html
+- Martin Fowler, *CQRS* (bliki): https://martinfowler.com/bliki/CQRS.html — use it only on parts of a system that need it.
+- Martin Fowler, *Temporal Patterns* / *Effectivity* (martinfowler.com/eaaDev): dated rules and values (rule 10).
 - Sadowski et al., *Lessons from Building Static Analysis Tools at Google* (CACM 2018): the false-positive budget used for the keeper (block only on near-zero effective false positives; start advisory; keep an escape).

@@ -2829,7 +2829,7 @@ class WhatsAppIntakeService:
                 )
 
                 cache = DownloadCache(
-                    self._redis, ttl_hours=settings.download_cache_ttl_hours
+                    self._redis, ttl_hours=settings.download_cache_ttl_hours, org_id=str(self._org_id)
                 )
                 cached = cache.get(pending.drive_url)
                 candidates: list = []

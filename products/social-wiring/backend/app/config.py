@@ -33,6 +33,13 @@ class SocialWiringSettings(ProductSettings):
 
     cors_origins: str = "@registry:own:social-wiring"
 
+    # ─── processos de venda (ONE) -- the assistant BFF door ─────────────
+    # JSON `{"<kid>": "<PEM or base64 raw Ed25519 public key>"}`: the keys the BFF signs its user assertions with (two live
+    # kids = a rotation). Empty = every assertion is refused (401), i.e. the door is shut until the key is registered.
+    assistant_bff_public_keys: str = ""
+    # `dry_run` (default) records notices as `simulado` and sends nothing; `real` sends through the Julia staff line.
+    processos_avisos_mode: str = "dry_run"
+
     # ─── Audit trail (request-history middleware) ──────────────────────
     # Repo-level default ON for this product only (unlike the platform's
     # default-off `ProductSettings.audit_trail_enabled` — owner directive
@@ -139,6 +146,8 @@ class SocialWiringSettings(ProductSettings):
     waha_webhook_hmac_secret: str = ""
     #: julia-v3 (CONTRACT §12.5): per-org cap on staff WhatsApp sends (reports + alerts) per hour; over it the report is stored `limitado`.
     julia_staff_envios_por_hora: int = 30
+    #: A lead who writes into a conversation owned by the team (Julia does not answer) is announced to the person in charge at most once per this many minutes per conversation.
+    julia_aviso_equipe_minutos: int = 30
 
     # ─── WhatsApp inbox history backfill (whatsapp-realtime-inbox W4.6) ──
     # Walks every connection's chats via the WAHA NOWEB store and persists
@@ -441,6 +450,12 @@ class SocialWiringSettings(ProductSettings):
     # LGPD retention (section 9.3, NOC-REMEDIATE closed 2026-10-10; the owner validates the number):
     # virais of a profile that is paused, or that no marca references, for this many days are purged.
     biblioteca_retencao_dias: int = 90
+    # LGPD conversation retention (gap L1): chats idle for this many days and NOT tied to a card are purged by the
+    # nightly job, in the mode below. 180 = the promise of the published Julia notice (`julia_aviso_service.RETENCAO_DIAS`;
+    # a test pins the equality). RETENTION_PURGE_MODE = off | dry_run | delete; DEFAULT dry_run (records, deletes nothing).
+    # Kept a plain string on purpose: a typo must not stop the app from booting -- the job then refuses to run (no delete).
+    conversation_retention_days: int = 180
+    retention_purge_mode: str = "dry_run"
     # ─── Estruturas: platform-wide library (estruturas-contract.md section 13, collision class C3) ───
     # The library tables have no org_id; ingestion, the Apify / Meta credentials, the daily caps above, the cost
     # ledger and the transcription lane are keyed on ONE org: the NoctusAI platform org (owner decision D10). Read

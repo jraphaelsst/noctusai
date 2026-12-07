@@ -18,6 +18,8 @@ export type CorePrompt = 'none' | 'login';
 
 export const ENTRY_MARKER_KEY = 'noctus:entry';
 export const REENTRY_INFLIGHT_KEY = 'noctus:reentry-inflight';
+/** Per-tab (sessionStorage): this tab's id. It survives the trip to core's login and back, so the tab can recognise its OWN in-flight stamp. */
+export const REENTRY_TAB_KEY = 'noctus:reentry-tab';
 /** Per-tab (sessionStorage): timestamps of the core round trips not yet followed by a redeem. */
 export const REENTRY_TRIPS_KEY = 'noctus:reentry-trips';
 export const INFLIGHT_TTL_MS = 60_000;
@@ -188,9 +190,31 @@ export function clearReentryTrips(session: Pick<Storage, 'removeItem'> = session
 
 // --- Multi-tab ---------------------------------------------------------------------------------
 
-function inflightRemainingMs(local: Pick<Storage, 'getItem'>, now: number): number {
+/** This tab's id (created once, kept in sessionStorage). Without storage every call gets a fresh id: the stamp then defers like any sibling's. */
+function tabId(session: Pick<Storage, 'getItem' | 'setItem'>): string {
   try {
-    const at = Number(local.getItem(REENTRY_INFLIGHT_KEY));
+    const have = session.getItem(REENTRY_TAB_KEY);
+    if (have) return have;
+    const id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    session.setItem(REENTRY_TAB_KEY, id);
+    return id;
+  } catch {
+    return Math.random().toString(36).slice(2, 10);
+  }
+}
+
+/**
+ * Remaining life of ANOTHER window's in-flight stamp (`<tabId>:<ms>`; a bare `<ms>` is a legacy stamp and counts as foreign).
+ * The stamp this very tab wrote is ignored: that tab left for the login and came back (Voltar, back button), and deferring
+ * it behind its own stamp left it on a grey skeleton for up to a minute (live test L16).
+ */
+function inflightRemainingMs(local: Pick<Storage, 'getItem'>, now: number, ownTab: string): number {
+  try {
+    const raw = local.getItem(REENTRY_INFLIGHT_KEY) ?? '';
+    const cut = raw.lastIndexOf(':');
+    const owner = cut === -1 ? '' : raw.slice(0, cut);
+    if (owner && owner === ownTab) return 0;
+    const at = Number(cut === -1 ? raw : raw.slice(cut + 1));
     if (!Number.isFinite(at) || at <= 0) return 0;
     return Math.max(0, INFLIGHT_TTL_MS - (now - at));
   } catch {
@@ -264,11 +288,12 @@ export async function enterViaCore(url: string, slug: string, deps: EnterCoreDep
 
   const attempt = (): EnterCoreOutcome => {
     const t = now();
-    const remaining = inflightRemainingMs(local, t);
+    const me = tabId(session);
+    const remaining = inflightRemainingMs(local, t, me);
     if (remaining > 0) return { status: 'deferred', retryInMs: remaining };
     if (isLoopTripped(session, t)) return { status: 'loop' };
     try {
-      local.setItem(REENTRY_INFLIGHT_KEY, String(t));
+      local.setItem(REENTRY_INFLIGHT_KEY, `${me}:${t}`);
     } catch {
       /* no storage: the lock alone serialises same-browser tabs */
     }

@@ -102,6 +102,14 @@ async def _create_retrying(create, *args: Any, bucket: str = "default", **kwargs
         raise
 
 
+async def _create_chat(client: Any, **kwargs: Any):
+    """`client.chat.completions.create` with `store=False` stated explicitly (data-retention gap L8): `store` asks OpenAI to keep
+    the completion for distillation/evals; we never want that for a customer conversation, and we do not lean on the default.
+    A caller that passes `store` itself keeps its value. Chat-completions only: the embeddings / audio endpoints have no such
+    parameter and keep using `_create_retrying` directly."""
+    return await _create_retrying(client.chat.completions.create, **{"store": False, **kwargs})
+
+
 def _to_llm_error(exc: OpenAIError) -> LLMAPIError:
     if is_quota_exhausted(exc):
         return ProviderQuotaExhausted("openai", str(exc))
@@ -172,7 +180,7 @@ def build_openai_request(
     tool_choice: str = "auto",
 ) -> dict[str, Any]:
     """The exact kwargs sent to `client.chat.completions.create`."""
-    payload: dict[str, Any] = {"model": model, "messages": to_openai_messages(messages)}
+    payload: dict[str, Any] = {"model": model, "messages": to_openai_messages(messages), "store": False}
     if temperature is not None:
         payload["temperature"] = temperature
     if max_tokens is not None:
@@ -259,7 +267,7 @@ class OpenAIProvider:
             if response_format is not None:
                 payload["response_format"] = response_format
             payload.update(kwargs)
-            response = await _create_retrying(client.chat.completions.create, **payload)
+            response = await _create_chat(client, **payload)
             content = response.choices[0].message.content or ""
             usage = getattr(response, "usage", None)
             await record_usage(
@@ -464,7 +472,7 @@ class OpenAIProvider:
             ]
 
         try:
-            response = await _create_retrying(client.chat.completions.create,
+            response = await _create_chat(client,
                 model=model,
                 messages=[{"role": "user", "content": content}],
                 **kwargs,
@@ -547,7 +555,7 @@ class OpenAIProvider:
             content.append({"type": "image_url", "image_url": {"url": image_url}})
 
         try:
-            response = await _create_retrying(client.chat.completions.create,
+            response = await _create_chat(client,
                 model=model,
                 messages=[{"role": "user", "content": content}],
                 response_format={
@@ -624,7 +632,7 @@ class OpenAIProvider:
         prompt_tokens = completion_tokens = total_tokens = None
         model_version = None
         try:
-            stream = await _create_retrying(client.chat.completions.create, **payload)
+            stream = await _create_chat(client, **payload)
             async for chunk in stream:
                 if chunk.choices:
                     delta = chunk.choices[0].delta.content
@@ -676,7 +684,7 @@ class OpenAIProvider:
             max_tokens=max_tokens, tool_choice=tool_choice,
         )
         try:
-            response = await _create_retrying(client.chat.completions.create, **payload)
+            response = await _create_chat(client, **payload)
         except OpenAIError as exc:
             logger.error("OpenAI chat_with_tools failed: %s", exc)
             raise _to_llm_error(exc) from exc

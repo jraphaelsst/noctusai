@@ -161,31 +161,9 @@ def _sync_job_sync(
             org_id=org_id, adapter=adapter, ad_account_id=ad_account_id,
             since=activities_since, until=activities_until,
         )
-        # Lead ingest runs LAST, and through its own service: ``sync_all``
-        # walks Pages → forms → records, which is a Page-scoped axis, not the
-        # ad-account-scoped one every call above uses.
-        #
-        # 🔴 Without this call leads NEVER sync on a schedule. The only other
-        # consumer of ``LeadsSyncService`` is the manual ``POST /leads/sync``
-        # button, so lead ingest silently stalled for days at a time while the
-        # ads tables kept updating — the failure looked like "the Meta bridge
-        # is broken" rather than "nobody pressed the button."
-        #
-        # Ordering is deliberate: the ads writes are already committed by the
-        # time this runs, so a Graph failure here cannot undo them, and an ads
-        # failure cannot suppress leads. ``sync_all`` surfaces the
-        # ``leads_retrieval`` gate internally (``records_gated``) and keeps
-        # going — a missing scope skips RECORDS, never the whole run.
-        leads_result = make_leads_service(admin_supabase=admin).sync_all(
-            org_id=org_id, adapter=adapter,
-        )
         logger.info(
-            "meta_ads scheduler: org=%s done — snapshots=%d activities=%d "
-            "forms=%d leads=%d%s",
+            "meta_ads scheduler: org=%s console done — snapshots=%d activities=%d",
             org_id, snapshot_count, activity_count,
-            leads_result["forms_upserted"], leads_result["leads_upserted"],
-            " (lead records gated: leads_retrieval)"
-            if leads_result["records_gated"] else "",
         )
     except MetaGraphError as exc:
         logger.warning(
@@ -195,6 +173,40 @@ def _sync_job_sync(
         logger.warning(
             "meta_ads scheduler: unexpected error for org=%s: %s",
             org_id, exc, exc_info=True,
+        )
+
+    # Lead ingest: its OWN step (2026-12-05). It used to share the console step's `try`, so any console
+    # failure skipped it: on 2026-12-05 09:10 a structure-history read error stopped scheduled lead ingest.
+    # Lead ingest runs after the console step, through its own service: ``sync_all``
+    # walks Pages → forms → records, which is a Page-scoped axis, not the
+    # ad-account-scoped one every call above uses.
+    #
+    # 🔴 Without this call leads NEVER sync on a schedule. The only other
+    # consumer of ``LeadsSyncService`` is the manual ``POST /leads/sync``
+    # button, so lead ingest silently stalled for days at a time while the
+    # ads tables kept updating — the failure looked like "the Meta bridge
+    # is broken" rather than "nobody pressed the button."
+    #
+    # Ordering is deliberate: the ads writes are already committed by the
+    # time this runs, so a Graph failure here cannot undo them; being its
+    # own step, an ads failure cannot suppress leads. ``sync_all`` surfaces the
+    # ``leads_retrieval`` gate internally (``records_gated``) and keeps
+    # going — a missing scope skips RECORDS, never the whole run.
+    try:
+        leads_result = make_leads_service(admin_supabase=admin).sync_all(
+            org_id=org_id, adapter=adapter,
+        )
+        logger.info(
+            "meta_ads scheduler: org=%s leads done — forms=%d leads=%d%s",
+            org_id, leads_result["forms_upserted"], leads_result["leads_upserted"],
+            " (lead records gated: leads_retrieval)"
+            if leads_result["records_gated"] else "",
+        )
+    except MetaGraphError as exc:
+        logger.warning("meta_ads scheduler: lead ingest FAILED for org=%s: %s", org_id, exc)
+    except Exception as exc:
+        logger.warning(
+            "meta_ads scheduler: lead ingest unexpected error for org=%s: %s", org_id, exc, exc_info=True,
         )
 
     # Ad-level insights for the per-property report (roadmap
@@ -226,6 +238,43 @@ def _sync_job_sync(
         logger.warning(
             "meta_ads scheduler: ad insights unexpected error for org=%s: %s",
             org_id, exc, exc_info=True,
+        )
+
+    # Lifetime coverage (roadmap meta-ads-analytics-2026-11, slice B): the one-off backfill of every coded
+    # ad the ledger (`ads_lifetime_loads`) does not show as done, bounded per run so it stays inside the
+    # ad-account-score budget; a no-op once complete (zero Graph calls). A throttle stops it cleanly and
+    # the next run resumes. Its OWN step: a failure never suppresses the steps above.
+    try:
+        lt = svc.backfill_lifetime(org_id=org_id, adapter=adapter, ad_account_id=ad_account_id)
+        if lt["calls"] or lt["stopped"]:
+            logger.info(
+                "meta_ads scheduler: org=%s lifetime backfill — asked=%s with_rows=%s daily_rows=%s calls=%s "
+                "pending=%s stopped=%s retry_at=%s",
+                org_id, lt["ads_asked"], lt["ads_with_rows"], lt["daily_rows"], lt["calls"],
+                lt["ads_pending"], lt["stopped"], lt["retry_at"],
+            )
+    except MetaGraphError as exc:
+        logger.warning("meta_ads scheduler: lifetime backfill FAILED for org=%s: %s", org_id, exc)
+    except Exception as exc:
+        logger.warning(
+            "meta_ads scheduler: lifetime backfill unexpected error for org=%s: %s", org_id, exc, exc_info=True,
+        )
+
+    # Unique reach per period (F1-C1, migration 389): the current partial week (once per local day) and the
+    # missing closed Fri->Thu weeks, one account-level level=ad call each, stopping on the first throttle. Its OWN
+    # step. A seed adapter without `ad_period_reach` raises (logged below with the traceback), never a silent skip.
+    try:
+        pr = svc.sync_period_reach(org_id=org_id, adapter=adapter, ad_account_id=ad_account_id)
+        if pr["calls"] or pr["stopped"]:
+            logger.info(
+                "meta_ads scheduler: org=%s period reach — calls=%s rows=%s pending=%s stopped=%s retry_at=%s",
+                org_id, pr["calls"], pr["rows"], pr["pending"], pr["stopped"], pr["retry_at"],
+            )
+    except MetaGraphError as exc:
+        logger.warning("meta_ads scheduler: period reach FAILED for org=%s: %s", org_id, exc)
+    except Exception as exc:
+        logger.warning(
+            "meta_ads scheduler: period reach unexpected error for org=%s: %s", org_id, exc, exc_info=True,
         )
 
 
@@ -300,7 +349,7 @@ def configure() -> None:
         (one DB read; Graph only for rows that actually failed), so it can
         run often enough that a transient blip costs minutes, not a day.
     """
-    # poll-budget: twice daily; ~70 Graph calls + 1 forms read + 2 batched reads per form with leads (unchanged rows are NOT rewritten); hierarchy + activities are multi-row upserts (~1 request per 500 rows); + ad insights: 1 Graph call (3 days, level=ad) + up to 6 history-backfill calls (5 days each, only while the ledger shows gaps) + ceil(delivered ads/50) lifetime calls, 1 multi-row upsert + 1 ledger insert per call + 1-2 ledger reads; worst ~250 + ~60 = ~310 DB calls/day; max added delay 0 (cadence unchanged); idle=fixed
+    # poll-budget: twice daily; ~70 Graph calls + 1 forms read + 2 batched reads per form with leads (unchanged rows are NOT rewritten); hierarchy + activities are multi-row upserts (~1 request per 500 rows); + ad insights: 1 Graph call (3 days, level=ad) + up to 6 history-backfill calls (5 days each, only while the ledger shows gaps) + ceil(delivered ads/50) lifetime calls, 1 multi-row upsert + 1 ledger insert per call + 1-2 ledger reads; + period reach: <= 6 Graph calls per run (partial-week refresh + missing closed weeks, then none) with 1 stored-periods read + 1 account read + 1 multi-row upsert per call, + 3 observation reads and <= 3 inserts in the hierarchy sync (rows only for changed objects); worst ~250 + ~60 + ~30 = ~340 DB calls/day; max added delay 0 (cadence unchanged); idle=fixed
     seed_scheduler.register(
         "meta_ads_daily_sync",
         meta_ads_daily_sync_job,

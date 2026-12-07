@@ -129,6 +129,15 @@ class ModelOverride:
             # pre-fit/tiling off for that model.
             vision_max_edge_px=base.vision_max_edge_px if base else None,
             vision_max_visual_tokens=base.vision_max_visual_tokens if base else None,
+            # Cache multipliers and the long-context step are vendor rate-card
+            # structure, carried from the static row so a price override of
+            # the base rates does not silently reset them to the 0.1x / flat
+            # defaults.
+            cache_read_multiplier=base.cache_read_multiplier if base else None,
+            cache_write_multiplier=base.cache_write_multiplier if base else None,
+            long_context_threshold_tokens=base.long_context_threshold_tokens if base else None,
+            long_context_cost_per_1m_input_tokens=base.long_context_cost_per_1m_input_tokens if base else None,
+            long_context_cost_per_1m_output_tokens=base.long_context_cost_per_1m_output_tokens if base else None,
         )
 
 

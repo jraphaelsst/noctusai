@@ -55,7 +55,20 @@
 | Supabase project | all product data | managed service | backup posture unverified as safe (§5) |
 | The owner | every L2 decision, every IC role | autonomy levels push L3 work to agents | no second human; §4 adapts the roles |
 
-**Checklist — adding anything to prod.** Which SPOF does it ride? Does it add one? Is it in the watchdog roster (`deploy/fleet/build-scope.txt`)? Does it have an SLO row (§2), a data-store row (§5) and the hardening baseline (§7)?
+**Declared degraded behaviour (added 2026-12-05).** Every dependency will be down at some point, so each one carries a written answer to "what does the caller do then": **fail open** (keep serving, lose the protection or the extra the dependency gave) or **fail closed** (refuse, loudly, because serving without it is unsafe or wrong). The answer is a design decision made in advance. An undeclared one is decided by whatever exception the client library happens to raise, mid-incident. Rule of thumb: a dependency that guards money, identity or tenant isolation fails closed; one that only adds speed, freshness or convenience fails open, and the fallback is logged at WARNING or louder (no silent fallback, CLAUDE.md §1).
+
+| Component | Caller behaviour when it is down | Declared? | Gap / named decision |
+|---|---|---|---|
+| App Redis (`noctus-redis-acl`): inbound rate limiter | unreachable at boot ⇒ slowapi falls back to an in-memory limiter per process, with a WARNING (`seed/lib/backend/noctusai_lib/api/rate_limit.py` `resolve_limiter_storage_uri`); `RedisAuthRequired` is never swallowed | boot: yes (fail open, per-process counters) | Redis lost **after** boot is not declared. Decide fail-open-with-alert vs 503 per policy (`DEFAULT_AUTH_RL` should fail closed; `DEFAULT_PORTAL_RL` may fail open). This is the open item in the §5 Redis row |
+| App Redis: realtime bus (SSE) | stream refused or dropped ⇒ the FE hook falls back to polling after 8 s (`KB § PATTERNS/common/realtime-sse-bus.md` § Job progress) | yes (fail open to polling) | — |
+| App Redis: WhatsApp buffer and debounce, SSO sessions | not written down | **no** | declare per use: losing the buffer drops queued inbound text; losing sessions logs users out. Owner of the decision: `backend-engineer` with `security` |
+| Breaker Redis (`noctus-breaker-redis`) | a failed read of the fleet key fails **open**, loudly (CRITICAL log + alert); a trip still stops the source in memory (`KB § PATTERNS/backend/supabase-request-breaker.md`) | yes | — |
+| `noctus-cache-pg` | holds regenerable dev-tool caches only; no product request should depend on it | by design | a reader that cannot reach it reports `inconclusive`, never an empty result as if it were fresh |
+| WAHA | inbound webhooks stop; outbound sends fail. Watchdog DEGRADED alerts fall back to email (`prod-watchdog.md` §4) | alerts: yes · agent replies: **no** | a reply is never marked sent without the provider's ack; an unsent reply stays a retryable job, not a lost one |
+| Supabase (DB + Auth) | product APIs fail; auth fails **closed** (401/503, never an anonymous pass); the LLM budget lookup fails closed and loud (`LLMBudgetUnverifiable` 503); WhatsApp dedup is backed by a DB unique constraint (fail-safe) | mostly | health must report it (`/api/health` reflects the DB dependency, §3 checklist) |
+| Region | everything lives in one region: the VPS in Campinas and Supabase in `sa-east-1` | **accepted risk** | revisit when the first customer contract asks for an availability or recovery promise one region cannot keep, or when the RTO for "region gone" is needed in a contract. The consistency/latency trade-off of each store is in the architect pattern `PATTERNS/architect/database-selection.md` (queued on `feat/kb-database-selection`; not repeated here) |
+
+**Checklist — adding anything to prod.** Which SPOF does it ride? Does it add one? Is it in the watchdog roster (`deploy/fleet/build-scope.txt`)? Does it have an SLO row (§2), a data-store row (§5), a degraded-behaviour row (above) and the hardening baseline (§7)?
 
 ---
 
@@ -85,6 +98,13 @@ The latency class is chosen exactly as `latency-budgets.json` `_doc` says: the f
 | any other running container not in active scope | no SLO; best effort | — | — |
 
 Why not 99.9 %: a single host with manual reboot cannot honestly promise 43 minutes a month. The 2026-10-11 freeze alone took the fleet down for longer than that. Promise what the architecture delivers; tighten the SLO when the architecture changes (§9).
+
+**An SLO is a clause: write down what counts as "down".** A percentage with no definition of a bad event lets every incident be argued away afterwards. Each SLO row states, in one sentence, which events are bad, and the definition is fixed before it is measured (SRE Workbook, "Implementing SLOs": specify the SLI precisely, including where it is measured). Three rules:
+- **Slow is down.** A response that arrives after the user has given up is a failure, not a success with a bad latency number. Each clause names the threshold past which a "good" status code still counts as a bad event.
+- **Measure where the user is.** A failure at the edge (DNS, Cloudflare 52x/530, the tunnel) is downtime even when the container is healthy. The watchdog probes through the public edge for this reason (`prod-watchdog.md` §2).
+- **Name the exclusions.** Planned maintenance, client errors (4xx caused by bad input) and the health checks themselves are excluded only if the clause says so.
+
+*Starter* clause for the customer-facing WhatsApp agents (`agents`, `assistant`): *a turn is bad if no reply reaches WAHA within 30 s after the inbound debounce window closes* (the seed default window is 8 s, `KB § PATTERNS/backend/whatsapp-chatbot-seed.md`), *or if the turn ends in an error, or if the reply is never sent.* The 30 s is a proposal for the owner; the point is that it is a number written down. A green `/api/health` says nothing about this: the agent can be "up" while every turn waits on a slow LLM provider. The SLI needs one event per turn (inbound-closed time, reply-sent time, outcome), which is the measurement-by-design record a turn should already emit (`KB § PATTERNS/architect/measurement-by-design.md`). Until that event exists, this SLO is `inconclusive`.
 
 **Starter error-budget policy** (owner ratifies).
 1. Budget remaining > 50 %: ship normally.
@@ -136,6 +156,7 @@ The budget arithmetic needs the probe history, and the watchdog only keeps curre
 - Alert on change, deduplicate, and remind no more often than every 6 h. The watchdog already does all three (`prod-watchdog.md` §4). Keep it that way.
 - Every scheduler and every watcher needs a dead-man switch. The heartbeat covers the host, and the 26 h flag covers the brief. A new scheduled job gets one too.
 - Monitoring must not live only on the host it watches. That was the lesson of 2026-10-11.
+- **For asynchronous work, the saturation signal is the queue, per job type, not CPU.** A worker pool that falls behind shows it first as a growing backlog and a growing age of the oldest due job. CPU can stay flat the whole time, because the worker is waiting on a slow vendor (LLM, WAHA, an invoicing API). Alert when `due` for one `job_type` keeps rising for N minutes, or when the oldest due job is older than that type's tolerance, and when `lease_expired` or `dead_letter` is non-zero. The counts already exist: `JobRepository.queue_stats(job_types=[...])` returns `pending`, `due`, `running`, `lease_expired`, `dead_letter` and the last error (`seed/lib/backend/noctusai_lib/domain/jobs/repo.py`); the age of the oldest due job is not in `QueueStats` yet and belongs to the same slice that adds the alert. Per type, because one aggregate hides a stuck type behind a busy healthy one (a stalled WhatsApp-send queue inside a large transcription backlog). The same number is the scaling signal (§9). Nothing reads it on a schedule yet: named destination in `prod-watchdog.md` §8 and `ops-craft-canon.md` § Open.
 
 **Checklist.** New service: does `/api/health` reflect real dependencies (and report `startup_hook_error`)? Is it in the watchdog roster? Does it emit `req_timing`? Does it have a dead-man switch if it is scheduled?
 
@@ -285,7 +306,7 @@ The drill reads production only. Restores go to scratch. Any VPS write needs the
 | 4 | Read-only root filesystem | `read_only: true` plus `tmpfs:` for scratch | runtime: read-only root FS | ⚠️ 7 of 20 |
 | 5 | Healthcheck | Dockerfile `HEALTHCHECK` or compose `healthcheck:` on `/api/health` | images: add HEALTHCHECK | ✅ 19 in prod compose plus 2 in infra |
 | 6 | Memory and PID limits | `mem_limit`, `pids_limit` | runtime: limit memory / PIDs | ⚠️ some services. **Owner decision recorded at `docker-compose.prod.yml:614,645`: "server protection without per-container limits"** for commerce and nosnolimiar. Respect the decision, and record any new exception the same way. |
-| 7 | Bounded logs | `logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}` | host / daemon configuration | ✅ **at host level**: `/etc/docker/daemon.json` sets json-file 10 MB × 3, and all 20 running containers report that LogConfig (read-only check 2026-11-05). ⚠️ The setting is not in git, so a rebuilt host loses it silently, and the daemon setting only applies to containers created after a daemon restart (Docker json-file docs). Target: capture it in the host-rebuild runbook or in the `x-prod-defaults` anchor. |
+| 7 | Bounded logs | `logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}` | host / daemon configuration | ✅ **at host level**: `/etc/docker/daemon.json` sets json-file 10 MB × 3, and all 20 running containers report that LogConfig (read-only check 2026-11-05). ⚠️ The setting is not in git, so a rebuilt host loses it silently, and the daemon setting only applies to containers created after a daemon restart (Docker json-file docs). **Update 2026-12-04 (LGPD gap L6):** now declared in git. `docker-compose.prod.yml` carries `x-logging` (10 MB x 3) merged through `x-prod-defaults` (and the transcriber); `compose.infra.prod.yml` and `compose.services.yml` carry 2 MB x 3 for redis/postgres/cache-pg/n8n and 5 MB x 3 for WAHA; `compose.waha.yml` is rendered with 5 MB x 3. Measured on prod: an idle product logs about 3.2 MB/day (`/api/health` every 30 s, 3 lines of about 370 B), so 30 MB holds about 9 days, under the 30-day ceiling. json-file has no time-based rotation, so size is the only lever; the cap bounds retention only while the service logs at least cap/30 days per day. Applies on the next container recreate, not retroactively. |
 | 8 | Restart policy | `restart: unless-stopped` | runtime: restart policy | ✅ via `x-prod-defaults` (`docker-compose.prod.yml:110-116`) |
 | 9 | No published ports for internal services | `expose:` not `ports:`; `noctus-net` | network | ✅ house rule (`containerization.md`) |
 | 10 | Immutable image reference | git-sha tag or digest, never `:latest` | images: content trust | ⚠️ `:latest` by default (§6) |
@@ -315,6 +336,8 @@ The drill reads production only. Restores go to scratch. Any VPS write needs the
 - **Staggered waves.** The 2026-10-11 freeze followed a whole-fleet deploy on an 8 GB host. Deploy in waves (core first, then active products, then the rest) and watch MemAvailable between waves.
 - **Deploy ledger — resolved (2026-12-04).** `deploy_image` writes one row per confirmed run to `deploys.ndjson` on `origin/ledgers` (`mcp/noctusai/tools/noctus/dev/_deploy_ledger.py`; fields ts, product, revision, from/to image, outcome `deployed | rolled_back | rollback_failed | up_to_date | refused | unverified`, duration_s, session). A failed ledger write never fails the deploy; it shows as `ledger_status` on the result. `noctus.dev.deploy_dora` (CLI `--deploy-dora`) derives the first three metrics below.
 
+**Common-mode failure: copies of one release are not redundancy against that release.** Redundancy only protects against failures the copies do not share. Two replicas of the same image, two workers running the same code, or two hosts pulling the same tag fail together when the release itself is bad (a crash on a new code path, a poisoned config, a migration the code does not expect). Doubling them doubles the problem. What protects against a bad release is time and diversity, not count: a **canary** (the new version takes a small share or one product first, and is watched before the rest follow), the **automatic rollback** `deploy_image` already performs, and staggered waves (above). The same reasoning covers shared dependencies: N identical WhatsApp agent workers all stall on the same slow LLM provider, so a per-org concurrency cap (one org's backlog cannot take every worker) is what keeps the other orgs served, not more workers. When a design review says "we have two of them", ask what failure the two do **not** share.
+
 **DORA, derived from house sources.** `noctus.dev.deploy_dora` computes lead time, deployment frequency and the rows-only part of change fail rate (the SEV1/2-within-24 h leg is not joined yet); the last two still need incident data.
 
 | Metric | Source here |
@@ -342,7 +365,23 @@ Report the five monthly in the ops review (`ops-craft-canon.md` §7). The trend 
 - **Resize or split triggers** (starter): MemAvailable below 1 GB at the daily p95 for 2 weeks; any SEV1 caused by memory; a new heavy service (for example local Whisper transcription) proposed for the host. Options in order of cost: tune the memory of the worst containers → vertical resize of the VPS → move stateful services (n8n/WAHA) to a second small host → split the fleet.
 - Every new prod service states its expected steady-state memory in its PR.
 
-**Anti-patterns.** Sizing by gut feel. Finding capacity limits during a deploy. Running build jobs on the prod host.
+**Do the arithmetic before choosing infrastructure (added 2026-12-05).** Before proposing Redis, a queue, a second host or a bigger plan, write down the load in requests per second at peak. The rule for counting it (user traffic + background traffic + fan-out amplification) is already canonical in `KB § PATTERNS/backend/request-path-latency.md` § Server cache contract rule 4, and the per-loop cost declaration (cadence × calls × 86,400 per day) in `KB § PATTERNS/backend/polling-request-budget.md`; do not restate them, apply them. Two steps that sizing for capacity adds: convert daily volumes to per-second (÷ 86,400) and then multiply by a **peak factor** (traffic is not flat; take the busiest hour's share from `latency_report` counts, or assume 3–5× the daily average until measured). Most of our numbers come out small, and the arithmetic is what proves a heavier component unnecessary.
+
+**Queue depth is the scaling signal for async work.** Add worker concurrency when one job type's `due` count or oldest-due age trends up under normal load (§3), not when CPU is high. A rising queue with idle CPU means the bottleneck is a vendor or a lock, and more workers make it worse (more concurrent calls into a rate-limited provider, `KB § PATTERNS/common/outbound-rate-limiting.md`). A falling queue with high CPU is fine.
+
+**Long-lived connections and load balancing.** Today each product is one container behind the Cloudflare tunnel, so there is no load balancer to tune. The rules apply the day a product runs more than one replica behind a proxy:
+- **Balance unequal-cost requests by active connections, not round robin.** When an upstream serves both short CRUD reads and long work (an agent turn waiting on an LLM, a PDF render, an open SSE stream), round robin piles long requests onto one replica. `least_conn` (nginx: send each request to the server with the fewest active connections) spreads them by what is actually in flight.
+- **Idle timeouts sit above the longest legitimate silence on a stream.** Every hop (Cloudflare edge, tunnel, any proxy, uvicorn) closes a connection that stays quiet past its timeout. Cloudflare's proxy read timeout is 125 s by default (its 524 error page). The SSE bus sends a heartbeat comment every 20 s and caps job streams at 10 min, so it stays under every hop (`KB § PATTERNS/common/realtime-sse-bus.md` § The proxy-buffering trap). A new long stream declares its maximum silence and checks it against each hop.
+- **Webhook receivers run at least two replicas once replicas exist, even at low volume.** The sender does not wait for our deploy or our restart: a single receiver drops or delays every event during that window, and vendors retry on their own schedule, or not at all. Until then, the single container relies on the vendor's retry plus idempotent processing (`KB § PATTERNS/security/webhook-signatures.md`).
+
+**Serve the scarce resource, not the crowd.** When supply is finite (LLM budget, a vendor quota, a slot of human attention, stock in a sale), protect it with **admission control at the entry**: accept only as many requests as the resource can serve, and queue or refuse the rest early and cheaply, before they consume a worker, a DB connection or an LLM call. Refusing after the expensive work is waste; refusing at the edge is load shedding (SRE Book, "Handling Overload" and "Addressing Cascading Failures"). Where it bites here: a Meta Ads campaign spike on the lead-intake path, public forms, and the anonymous `public_ask` surface. **Known gap:** the inbound limiter's default key is the client IP (`client_ip_key`, the `CF-Connecting-IP` header, `seed/lib/backend/noctusai_lib/api/rate_limit.py`), and almost no route passes its own key, so there is no per-user or per-org limit: one authenticated user behind many IPs is unbounded, and many users behind one carrier NAT share one bucket. A per-identity key for authenticated routes is the fix. It is a security-relevant seed change, so its destination is a review by agent `security`, then a `backend-engineer` slice; not an ops tweak.
+
+**Hot media goes through the CDN, and the URL must be cacheable.** Photos, property galleries and video segments are read far more often than written, never change once uploaded, and are the largest bytes we serve. A cache in front of them only works if the same object has the same URL (the default Cloudflare cache key includes the query string). A signed URL generated per request carries a new signature each time, so every view is a cache miss and goes back to Storage. Two shapes:
+- **Media the access tier allows to be public:** an immutable, content-addressed path (the object's hash in the key, never overwritten; a new version gets a new path) served with `Cache-Control: max-age=31536000, immutable`. Today buckets are private by rule (`noctus.dev.check_storage_no_public_buckets`), so this shape needs an explicit access-tier decision first (`KB § PATTERNS/security/access-tiers.md`).
+- **Private media:** keep the URL stable and authorize at the edge with a short-lived cookie or token that is not part of the cache key (signed cookies are the standard choice for many files under one grant). Do not pass a session token in the URL (`KB § PATTERNS/security/url-hygiene.md`).
+Measure before building: Storage egress and per-gallery request counts decide whether this pays.
+
+**Anti-patterns.** Sizing by gut feel. Finding capacity limits during a deploy. Running build jobs on the prod host. Choosing a component before writing the per-second number. Scaling workers on CPU while a queue grows behind a slow vendor. Round robin over requests of very different cost. A per-request signed URL in front of a CDN.
 
 ---
 
@@ -370,6 +409,10 @@ Report the five monthly in the ops review (`ops-craft-canon.md` §7). The trend 
 | Tunnel credential failure | on a scratch tunnel only, never the prod connector | the runbook recovers in a measured time |
 | Restore cache-pg from a dump | §5 drill | RTO measured |
 | Host loss (tabletop) | walk the rebuild runbook on paper and time each step | the runbook is complete; secrets are reachable off-host |
+| Kill a container mid-request | restart a product container while a job is running and a webhook is being processed | the job's lease expires and another claim picks it up (`lease_expired` returns to 0); the vendor's retry is deduplicated; no half-written row |
+| Slow dependency, not a dead one | in a scratch environment, add 20 s of latency to the LLM provider seam (a Fake with a delay) and run several orgs' turns at once | the turn SLO clause (§2) flags the slow turns; one org's backlog does not starve the others (the common-mode note in §8) |
+
+**Rehearse with a fabricated problem, not only with the traffic we have.** Our real data volumes are small, so prod hides the failures that arrive with growth: a missing index, a list endpoint without pagination, a query plan that flips at a few million rows. Build the problem on purpose. Seed 10⁷–10⁸ synthetic rows spread over a realistic number of orgs into a Supabase branch or a scratch Postgres (never prod, never real personal data), generate load against the endpoint with a script, then kill a container in the middle. Before launching a multi-tenant list endpoint, for example, ten million rows across 500 orgs shows at once whether the `(org_id, created_at)` index exists (`KB § PATTERNS/backend/postgres-craft.md`) and whether the response stays inside its latency budget. This is a rehearsal environment for one experiment, created and torn down by the run. It is not a dev fleet and not a deploy gate: the dev fleet stays dormant, and prod safety stays with `predeploy_check` and rollback (`KB § PATTERNS/devops/dev-fleet-dormant.md`). Measure with skill `noc-perf-probe`.
 
 Every game day writes a short record (date, scenario, detection time, recovery time, surprises), and anything that failed becomes an action item with a destination, like a postmortem.
 
@@ -403,6 +446,11 @@ Every game day writes a short record (date, scenario, detection time, recovery t
 - Postmortems that assign blame; action items without a destination.
 - Fixing at the wrong level: hardening service by service instead of in the anchor or the seed.
 - Re-adding a dev-container gate. The dev fleet is dormant by owner decision (`dev-fleet-dormant.md`); prod-first-contact safety comes from `predeploy_check` plus rollback.
+- An SLO with no written definition of a bad event; counting a slow success as up (§2).
+- A dependency whose down-behaviour nobody declared, so the client library decides it mid-incident (§1).
+- Counting identical replicas as protection against a bad release (§8).
+- Alerting on, or scaling by, CPU for queue-backed work; one aggregate queue number hiding a stuck job type (§3, §9).
+- Infrastructure chosen before the per-second number is written down (§9).
 
 ---
 
@@ -501,5 +549,14 @@ All URLs below were fetched and confirmed on 2026-11-05: either by the agent-ref
 - Brendan Gregg, "The USE Method" — https://www.brendangregg.com/usemethod.html — utilization/saturation/errors per resource (§3).
 - Grafana, "The RED Method" — https://grafana.com/blog/2018/08/02/the-red-method-how-to-instrument-your-services/ — rate/errors/duration per service (§3).
 - OpenTelemetry, "Signals" — https://opentelemetry.io/docs/concepts/signals/ — traces, metrics, logs, baggage (§3).
+
+Added 2026-12-05 (all fetched and confirmed that day):
+- Google SRE Book ch.21, "Handling Overload" — https://sre.google/sre-book/handling-overload/ — per-customer limits; client-side throttling; requests have unequal cost (§9).
+- Google SRE Book ch.22, "Addressing Cascading Failures" — https://sre.google/sre-book/addressing-cascading-failures/ — queue management, load shedding, graceful degradation (§1, §9).
+- nginx, `ngx_http_upstream_module`, `least_conn` — https://nginx.org/en/docs/http/ngx_http_upstream_module.html — balance by fewest active connections (§9).
+- Cloudflare, "Error 524" — https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-524/ — proxy read timeout 125 s by default (§9).
+- Cloudflare, "Cache keys" — https://developers.cloudflare.com/cache/how-to/cache-keys/ — the default key includes the query string (§9).
+- MDN, `Cache-Control` — https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control — `immutable` and versioned URLs (§9).
+- AWS CloudFront, "Decide to use signed URLs or signed cookies" — https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-choosing-signed-urls-cookies.html — signed cookies for many private files under one grant (§9).
 
 Not cited for lack of a free canonical URL: the 3-2-1 backup rule (industry convention, stated without a source), ITIL 4 (proprietary) and *Accelerate* (book; the DORA site stands in).

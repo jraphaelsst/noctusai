@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/comandos/proposta_expirada",
+    "body": {
+      "expected_version": 4
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "detail": "Este processo mudou enquanto você editava. Atualize e tente de novo.",
+      "code": "versao_desatualizada",
+      "versao_atual": 5
+    }
+  }
+}

@@ -5,38 +5,63 @@ Supports Resend as the transactional email provider.
 Set RESEND_API_KEY in .env to enable. If not configured, emails are
 logged but not sent (graceful degradation for local development).
 """
+import asyncio
 import logging
-from typing import Optional
+from concurrent.futures import ThreadPoolExecutor
+from typing import Callable, Optional
+
+from noctusai_lib.integrations.email import OutgoingEmail
+from noctusai_lib.integrations.email.resend_adapter import ResendConfig, ResendEmailSender
+from noctusai_lib.integrations.email.types import EmailSender
 
 logger = logging.getLogger(__name__)
 
-_resend = None
+# Cached sender: None = not resolved yet, False = no provider configured.
+_sender = None
+#: DI seam for tests: `() -> EmailSender | None` (None = production Resend).
+_sender_factory: Optional[Callable[[], Optional[EmailSender]]] = None
 
 
-def _get_resend():
-    """Lazy-init the Resend client. Returns None if not configured."""
-    global _resend
-    if _resend is not None:
-        return _resend
-
-    try:
-        import resend as _resend_module
-        from app.config import settings
-        api_key = getattr(settings, "resend_api_key", None)
-        if not api_key:
-            logger.info("RESEND_API_KEY not set — emails will be logged only")
-            _resend = False
-            return None
-        _resend_module.api_key = api_key
-        _resend = _resend_module
-        return _resend
-    except ImportError:
-        logger.warning("resend package not installed — emails disabled")
-        _resend = False
+def _default_sender() -> Optional[EmailSender]:
+    from app.config import settings
+    api_key = getattr(settings, "resend_api_key", None)
+    if not api_key:
+        logger.info("RESEND_API_KEY not set — emails will be logged only")
         return None
+    return ResendEmailSender(
+        ResendConfig(api_key=api_key, from_email=FROM_EMAIL_ADDRESS, from_name=FROM_NAME)
+    )
 
 
-FROM_EMAIL = "NoctusAI <noreply@noctusai.com>"
+def set_sender_factory(
+    factory: Optional[Callable[[], Optional[EmailSender]]],
+) -> Optional[Callable[[], Optional[EmailSender]]]:
+    """Install a sender factory and drop the cached sender. Returns the
+    previous factory so a test fixture can restore it."""
+    global _sender, _sender_factory
+    previous, _sender_factory, _sender = _sender_factory, factory, None
+    return previous
+
+
+def _get_sender():
+    """Lazy-init the Resend sender. Returns None if not configured."""
+    global _sender
+    if _sender is None:
+        _sender = (_sender_factory or _default_sender)() or False
+    return _sender or None
+
+
+def _run_blocking(coro_factory: Callable):
+    """Run an async send to completion from sync code, whether or not a loop
+    is already running in this thread (the callers are sync functions invoked
+    from async route handlers — they blocked on the Resend SDK before, too)."""
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(lambda: asyncio.run(coro_factory())).result()
+
+
+FROM_NAME = "NoctusAI"
+FROM_EMAIL_ADDRESS = "noreply@noctusai.com"
+FROM_EMAIL = f"{FROM_NAME} <{FROM_EMAIL_ADDRESS}>"
 
 
 def send_invitation_email(
@@ -144,18 +169,13 @@ def send_owner_brief(to: str, subject: str, html: str) -> bool:
 
 def _send(to: str, subject: str, html: str) -> bool:
     """Send an email via Resend or log it if not configured."""
-    client = _get_resend()
-    if not client:
+    sender = _get_sender()
+    if not sender:
         logger.info("Email (not sent — no provider): to=%s subject=%s", to, subject)
         return False
 
     try:
-        client.Emails.send({
-            "from": FROM_EMAIL,
-            "to": [to],
-            "subject": subject,
-            "html": html,
-        })
+        _run_blocking(lambda: sender.send(OutgoingEmail(to=[to], subject=subject, html=html)))
         logger.info("Email sent: to=%s subject=%s", to, subject)
         return True
     except Exception as exc:

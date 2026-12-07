@@ -374,7 +374,7 @@ def next_migration_number(
     }
 
 
-def _build_with_table_block(schema: str, table: str) -> str:
+def _build_with_table_block(schema: str, table: str, *, with_eventos: bool = False) -> str:
     """Emit a CREATE TABLE skeleton + updated_at_function + trigger + RLS policy hook.
 
     Idempotency: ``updated_at_function(schema)`` uses ``CREATE OR REPLACE``
@@ -382,9 +382,15 @@ def _build_with_table_block(schema: str, table: str) -> str:
     converges to the same body). The trigger uses ``CREATE OR REPLACE TRIGGER``
     for the same reason.
     """
+    lifecycle_cols = (
+        "    org_id uuid NOT NULL,  -- the transition_log primitive keys events by org\n"
+        "    status text NOT NULL,  -- lifecycle state; TODO: CHECK (status IN (...)) -- change it via <table>_transition only\n"
+        if with_eventos else ""
+    )
     table_ddl = (
         f"CREATE TABLE IF NOT EXISTS {schema}.{table} (\n"
         f"    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n"
+        f"{lifecycle_cols}"
         f"    -- TODO: add columns here\n"
         f"    created_at timestamptz NOT NULL DEFAULT now(),\n"
         f"    updated_at timestamptz NOT NULL DEFAULT now()\n"
@@ -440,37 +446,21 @@ def _build_with_table_block(schema: str, table: str) -> str:
 
 
 def _build_eventos_block(schema: str, table: str) -> str:
-    """Companion append-only events table for ``table`` (KB § PATTERNS/architect/measurement-by-design.md).
+    """Event log for ``table`` rendered by the seed ``transition_log`` primitive (EOA rule 5.1).
 
-    Construction leg of ``check_measurable_by_design``: the lifecycle change is captured WHO/WHEN/FROM/TO in the same
-    transaction as the change (the service inserts the event row beside the state UPDATE). Interim shape until the
-    E1 ``transition_log_migration`` primitive lands on dev -- then replace this block with the primitive (EOA rule 5.1).
+    Construction leg of ``check_measurable_by_design`` AND of ``check_transition_log_hand_written``: the
+    ``<table>_events`` table, its append-only guard, RLS and the row-locked ``<table>_transition`` RPCs all come
+    from ``transition_log_migration`` -- never a hand-written history table. The state table is scaffolded with
+    the ``org_id`` + ``status`` columns the primitive keys on (``_build_with_table_block(..., with_eventos=True)``).
     """
-    ev = f"{table}_eventos"
-    return "\n\n".join([
-        f"-- ----- Events (append-only): {schema}.{ev} -- who / when / from -> to, same transaction as the change -----",
-        (f"CREATE TABLE IF NOT EXISTS {schema}.{ev} (\n"
-         f"    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n"
-         f"    entidade_id uuid NOT NULL REFERENCES {schema}.{table}(id) ON DELETE RESTRICT,\n"
-         f"    event_type  text NOT NULL,  -- business intent, past tense: etapa_alterada, visita_realizada ...\n"
-         f"    de          text,           -- previous value (enum text); NULL on creation\n"
-         f"    para        text,           -- new value; outcomes are CHECK-enums on the entity, never free text\n"
-         f"    dados       jsonb NOT NULL DEFAULT '{{}}'::jsonb,  -- extra facts; reference people by id (LGPD)\n"
-         f"    actor_id    uuid,\n"
-         f"    actor_kind  text NOT NULL DEFAULT 'user' CHECK (actor_kind IN ('user', 'agent', 'system', 'integration')),\n"
-         f"    occurred_at timestamptz NOT NULL DEFAULT now(),\n"
-         f"    created_at  timestamptz NOT NULL DEFAULT now()\n"
-         f");"),
-        f"CREATE INDEX IF NOT EXISTS idx_{ev}_entidade ON {schema}.{ev} (entidade_id, occurred_at DESC);",
-        (f"CREATE OR REPLACE FUNCTION {schema}.{ev}_append_only() RETURNS trigger LANGUAGE plpgsql\n"
-         f"SET search_path = {schema}, public AS $$ BEGIN RAISE EXCEPTION '{ev} is append-only'; END; $$;"),
-        (f"DROP TRIGGER IF EXISTS {ev}_no_update_delete ON {schema}.{ev};\n"
-         f"CREATE TRIGGER {ev}_no_update_delete BEFORE UPDATE OR DELETE ON {schema}.{ev}\n"
-         f"    FOR EACH ROW EXECUTE FUNCTION {schema}.{ev}_append_only();"),
-        (f"ALTER TABLE {schema}.{ev} ENABLE ROW LEVEL SECURITY;\n"
-         f"COMMENT ON TABLE {schema}.{ev} IS 'tier:org';  -- TODO: same tier as {table}\n"
-         f"REVOKE ALL ON {schema}.{ev} FROM anon, authenticated;"),
-    ])
+    from noctusai_lib.domain.transition_log import TransitionLogConfig, transition_log_migration
+
+    cfg = TransitionLogConfig(schema=schema, aggregate=table, state_table=table, state_column="status")
+    return (
+        f"-- ----- Events (append-only): {schema}.{table}_events via the seed transition_log primitive -----\n"
+        f"-- Change {schema}.{table}.status ONLY through {schema}.{table}_transition(...) so state + event commit together.\n"
+        + transition_log_migration(cfg, header=False).rstrip("\n")
+    )
 
 
 def _build_updated_at_block(schema: str, tables: list[str]) -> str:
@@ -553,7 +543,7 @@ def _build_sql(
 
     parts = [header, prelude, helpers_comment]
     if with_table:
-        parts.append(_build_with_table_block(schema, with_table))
+        parts.append(_build_with_table_block(schema, with_table, with_eventos=with_eventos))
         if with_eventos:
             parts.append(_build_eventos_block(schema, with_table))
     if with_updated_at:
@@ -635,8 +625,8 @@ def scaffold_migration(
             kwarg). Emits the append-only / immutable-table guard with ONE
             GUC-gated carve-out instead of hand-writing it (6 hand-written
             copies by 2026-10-21 — KB § PATTERNS/backend/database-rls.md).
-        with_eventos: With ``with_table``, also emit the companion append-only
-            ``<table>_eventos`` table (who/when/from->to, actor, append-only trigger)
+        with_eventos: With ``with_table``, also emit the append-only
+            ``<table>_events`` log rendered by the seed ``transition_log`` primitive (+ ``org_id``/``status`` on the table)
             -- the construction leg of ``check_measurable_by_design`` (every
             lifecycle change is captured; KB § PATTERNS/architect/measurement-by-design.md).
         worktree_path: **Caller-aware path resolution.** When set, the
@@ -792,7 +782,7 @@ def register(server) -> None:
             "`with_guc_guard=[{table, guc, ...}]` emits the append-only table "
             "guard with one GUC-gated carve-out (guc_carveout_guard_sql) — "
             "never hand-write that shape. `with_eventos=True` (with with_table) "
-            "also emits the companion append-only `<table>_eventos` table "
+            "also renders the entity's `<table>_events` log through the seed transition_log primitive (EOA 5.1; adds org_id+status to the table) "
             "(who/when/from->to + actor) so the lifecycle is measurable "
             "(check_measurable_by_design; KB § PATTERNS/architect/measurement-by-design.md)."
         ),

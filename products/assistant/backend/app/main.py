@@ -20,6 +20,7 @@ from app.rate_limit import limiter
 from app.live.wiring import assert_live_reply_config, drain as drain_replies
 from app.routers.classificacao_router import router as classificacao_router
 from app.routers.google_router import callback_router as google_callback_router, router as google_router
+from app.routers.processos_router import router as processos_router
 from app.routers.whatsapp_router import router as whatsapp_router
 from app.services.agents_grant import build_router as build_agents_grant_router
 from app.shadow.worker import start_worker, stop_worker
@@ -49,18 +50,23 @@ async def stop_worker_and_replies() -> None:
 # credential is not config: it is the platform grant (no grant = the reply refuses to answer, declared, per org).
 assert_live_reply_config(settings)
 
+# The ONE route that carries a file: `PUT /api/processos/{processo}/documentos/{doc}/conteudo` (<= 50 MB, contract § 5.9). The
+# platform cap stays 1 MB everywhere else; the router repeats the 50 MB bound as its own defence.
+_MAX_BODY_PATH_OVERRIDES = {"/api/processos/*/documentos/*/conteudo": 50 * 1024 * 1024}
+
 app = create_product_app(
     name="Assistant",
     schema="assistant",
     settings=settings,
     version="0.1.0",
     limiter=limiter,
+    max_body_path_overrides=_MAX_BODY_PATH_OVERRIDES,
     standard_routers=["health", "notificacoes", "team"],
     # A deploy without these refuses to boot: the Fernet key (WAHA api key at rest), the webhook HMAC secret (plan
     # item 10) and the identity key (no raw third-party phone is stored).
     required_prod_config=["ENCRYPTION_KEY", "ASSISTANT_WAHA_WEBHOOK_HMAC_SECRET", "ASSISTANT_IDENTITY_HMAC_KEY"],
     # The platform grant receiver: `agents` delivers the owner agent's channel token here (one-shot delivery token, never pasted).
-    routers=[whatsapp_router, classificacao_router, google_router, google_callback_router,
+    routers=[whatsapp_router, classificacao_router, processos_router, google_router, google_callback_router,
              build_agents_grant_router(get_auth_context)],
     lifespan_startup=start_worker,
     lifespan_shutdown=stop_worker_and_replies,

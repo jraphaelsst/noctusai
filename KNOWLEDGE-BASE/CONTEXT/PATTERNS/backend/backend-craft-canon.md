@@ -63,10 +63,18 @@ single entity. From 12-factor: config lives in the environment (III), and proces
   (keeper `check_config_extends_product_settings`, `KB § 03-SEED-ARCHITECTURE.md`).
 - Disposability: lifespan hooks are side effects, never boot preconditions
   (`app.py:444-510`; `startup-hook-must-not-be-fatal.md`); workers stop on an event (§ 6.7).
+- **Reuse revalidates assumptions.** A seed organ carries input ranges nobody wrote down: rows per
+  org, payload size, phone formats, messages per hour. They were true for the product it was
+  lifted from. When a new product consumes it, check those ranges against *that* product's real
+  data (row counts, the biggest tenant, a sample of real values) before wiring it in, because the
+  code that worked yesterday fails on inputs it never met. Example: an organ proven on a small
+  clinic's agenda, consumed by social-wiring's lead volume. This is why pilots come first
+  (`KB § PATTERNS/architect/project-execution.md`); the test side is test canon § 9.
 
 **Checklist.** [ ] business rule lives in a service, not a router · [ ] the write set that must be
 atomic is named and lives in one RPC or one constraint · [ ] new value type ⇒ a primitive, not a
-helper in a product · [ ] config read from settings, never `os.environ` scattered in services.
+helper in a product · [ ] config read from settings, never `os.environ` scattered in services ·
+[ ] consuming a seed organ in a new product ⇒ its implicit input ranges checked against this product's data.
 
 **Anti-patterns.** Fat routers; a service importing `fastapi.Request`; module-level singletons
 bound at import (the boot-order trap, `backend.md` § The boot-order trap); "repository" classes
@@ -117,6 +125,12 @@ grep 2026-11-05); **never** make a startup hook a precondition for serving.
 - The **DI seam** (constructor / factory injection, `configure_X_module`) is right for services and
   adapters. It is the house default (`KB § PATTERNS/backend/di-test-seam.md` § The fix).
 - Never monkey-patch our own module attributes to get either (CLAUDE.md §1; `test_seam_guard`).
+- **DI is not DIP.** Injecting a dependency through the constructor does not by itself invert it.
+  A service whose parameter is typed `stripe_gateway: StripePaymentGateway` still depends on the
+  vendor: the type, the import and every attribute it touches are Stripe's. Type the parameter
+  against the seed Protocol (`gateway: PaymentGateway`) and let the factory
+  (`make_payment_gateway`) pick the Real (Fowler, "DIP in the Wild"). The import side is gated by
+  the keeper `check_no_direct_vendor_sdk_import`; the annotation side is review discipline.
 
 ### 2.5 Background tasks vs the jobs organ
 
@@ -157,10 +171,23 @@ go through the jobs organ.
   Typical uses are webhook event families and automation steps.
 - **`TypeAdapter`** validates a non-model type (`list[Item]`, a `TypedDict`) without a wrapper model.
 - **Settings** are pydantic-settings models (`ProductSettings`); secrets never get defaults.
+- **Money is never a float, at any layer.** `0.1 + 0.2 != 0.3` in binary floating point, so a
+  float total drifts by cents and a reconciliation never closes. In pydantic use `Decimal` or
+  `int` cents (`amount_cents: int`); the seed money primitive is `Decimal` + integer cents
+  (`noctusai_lib/primitives/money.py:22-45`). In zod use `z.number().int()` for cents or a
+  decimal string, never a fractional `z.number()`. In SQL, `numeric` or `bigint` cents
+  (`postgres-craft.md` § 1). KB rule only; no keeper yet.
+- **Declare the range, not just the type.** A count is `int = Field(ge=0)`; a percentage
+  `Field(ge=0, le=100)`; a value going into an `integer` column has `le=2_147_483_647`. Two traps
+  sit here. A *counter read as a flag* (`attempts > 0` meaning "failed"): state is a `bool` or an
+  enum, and a count is a count. A *narrowing conversion*: a Python `int` has no limit, but the
+  column, the zod schema or the JS number it lands in does, so a total that grows (messages,
+  tokens, summed cents) is `bigint` in SQL and is checked for the column's limit at the boundary.
 
 **Anti-patterns.** `BaseModel` on a request body; `dict` bodies (`body.get("x")` — the team router
 still has these, `seed/framework/backend/noctusai_seed/routers.py:479-490`); business rules in
-`@field_validator`; untagged `Union[A, B, C]` for event payloads.
+`@field_validator`; untagged `Union[A, B, C]` for event payloads; `amount: float`; a bare `int`
+for a quantity that has a floor or a column limit.
 
 ---
 
@@ -250,6 +277,27 @@ APIs, the MCP surface): use additive changes only, never repurpose a field, and 
 **Checklist (§ 4).** [ ] status codes per 4.1 · [ ] errors via `AppException` · [ ] growing list ⇒
 keyset · [ ] PATCH uses `exclude_unset` · [ ] non-idempotent POST that a client may retry ⇒
 idempotency key · [ ] the OWASP row for this endpoint is satisfied.
+
+### 4.8 Large uploads — when to stop proxying through the API
+- **House default.** The resumable-uploads organ sends parts through our API and assembles on
+  `complete`, bounded by `UploadPolicy.max_bytes` (500 MiB)
+  (`KB § PATTERNS/backend/resumable-uploads.md`). That is right for photo batches and documents.
+- **Past a few hundred MB per file** (raw multi-GB footage for the video-editing jobs), bytes
+  through a 1 MB-capped API and in-memory assembly stop scaling. Switch to **direct-to-storage
+  multipart with one presigned URL per part**:
+  1. The client asks to start; the **server derives the object key** under the org prefix
+     (`<org_id>/<upload_id>/…`). The client never names the key.
+  2. The server issues one presigned URL per part with a **short TTL (≤ 600 s)** and re-issues
+     on resume. The URL carries no reusable credential.
+  3. Part size respects the store's limits (S3: 5 MiB–5 GiB per part, ≤ 10 000 parts, so pick
+     part size ≥ file size / 10 000).
+  4. **The server completes the upload from its own view of the parts** (list the parts, check
+     the count and sizes, then complete). Never trust the client's part list. Only then does the
+     upload row move to `completed` and its event land.
+- The organ's invariants still hold in this shape: server-held state, org-scoped key, confirmed-only
+  progress. Before building, check that the store supports presigned multipart (Supabase Storage
+  speaks the S3 protocol including multipart, and TUS; its standard signed upload URL is a single
+  PUT). The switch is an organ change in the seed, never a product-local uploader.
 
 ---
 
@@ -350,6 +398,15 @@ compensation is idempotent and only undoes what *this* call created. Log a faile
 ERROR with what a human must clean up. The reference implementation is team accept (worked
 example C). Commerce compensates its ledger rows the same way
 (`domain/commerce/profile.py:8,186`; `fiscal.py:178,202`).
+
+**Classify every step** (microservices.io, "Saga"): *compensable* (it has a named undo),
+the *pivot* (the one step after which the saga can no longer be rolled back: it either decides
+the outcome or is the first non-undoable effect), and *retriable* (every step after the pivot;
+it must eventually succeed, so it is idempotent and retried, never compensated). Rules that
+follow: persist the **saga cursor** (which step finished, with the business key) in a row the
+orchestrator owns, so a restart resumes instead of guessing; before the pivot a failure runs the
+compensations backwards; after the pivot a failure only retries. A step order that puts a
+non-undoable effect before a compensable one has the pivot in the wrong place.
 
 ### 6.7 Graceful shutdown
 On SIGTERM uvicorn stops accepting, drains in-flight requests and runs lifespan shutdown. The seed
@@ -501,6 +558,14 @@ idempotent, runs twice on PGlite.
    then the side effect, then release on failure.
 5. A KB `INTEGRATIONS/<vendor>.md` page (owned by backend-engineer today).
 
+**New cross-system write (dual-write check).** Does this handler change our row AND tell
+another system (queue, webhook, provider, second store)?
+1. Never write both "side by side": a crash between them leaves one without the other.
+2. Publish in the same transaction: the message is a row in an outbox table written with the
+   state change; a relay sends it after commit (§ 6.4, jobs organ). The consumer dedups (§ 6.5).
+3. If the other system cannot join an outbox, it is a saga (§ 6.6): name the compensation, mark
+   the pivot, persist the cursor.
+
 **New background job.**
 1. Enqueue via `make_job_repository(...)` with a `dedupe_key` derived from the business identity.
 2. The handler is idempotent (it may run twice). It raises `DeadLetterError` for permanent failures
@@ -615,7 +680,7 @@ the invitation still `pending`, and no membership.
 - AWS Builders' Library — Timeouts, retries and backoff with jitter — https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter — single-layer retries, jitter (§ 6.2). Accessed 2026-11-05 (audit-verified).
 - Martin Fowler — CircuitBreaker — https://martinfowler.com/bliki/CircuitBreaker.html (§ 6.3). Accessed 2026-11-05 (audit-verified).
 - Chris Richardson — Transactional outbox — https://microservices.io/patterns/data/transactional-outbox.html (§ 6.4). Accessed 2026-11-05 (audit-verified).
-- Chris Richardson — Saga — https://microservices.io/patterns/data/saga.html — local transactions + compensations; orchestration vs choreography (§ 6.6, ex. C). Accessed 2026-11-05.
+- Chris Richardson — Saga — https://microservices.io/patterns/data/saga.html — local transactions + compensations; orchestration vs choreography; compensable / pivot / retriable steps (§ 6.6, ex. C, § 12 dual-write). Accessed 2026-11-05.
 - Tom Wilkie (Grafana Labs) — The RED Method — https://grafana.com/blog/2018/08/02/the-red-method-how-to-instrument-your-services/ (§ 7). Accessed 2026-11-05.
 - OpenTelemetry — Python — https://opentelemetry.io/docs/languages/python/ (§ 7). Accessed 2026-11-05 (audit-verified).
 - OpenTelemetry — Semantic conventions for HTTP spans — https://opentelemetry.io/docs/specs/semconv/http/http-spans/ — span name, attributes, 5xx-only server error status (§ 7). Accessed 2026-11-05.
@@ -626,4 +691,10 @@ the invitation still `pending`, and no membership.
 - testcontainers-python — https://testcontainers-python.readthedocs.io/en/latest/ (§ 8). Accessed 2026-11-05 (audit-verified).
 - mypy — Using mypy with an existing codebase — https://mypy.readthedocs.io/en/stable/existing_code.html — incremental adoption (§ 10). Accessed 2026-11-05.
 - Ruff — https://docs.astral.sh/ruff/ — linter + formatter (§ 10). Accessed 2026-11-05.
+- Martin Fowler — DIP in the Wild (Brett L. Schuchert) — https://martinfowler.com/articles/dipInTheWild.html — injection vs inversion (§ 2.4). Accessed 2026-12-05.
+- Pydantic — Standard library types (Decimal) and Fields (numeric constraints) — https://docs.pydantic.dev/latest/api/standard_library_types/ · https://docs.pydantic.dev/latest/concepts/fields/ (§ 3). Accessed 2026-12-05.
+- Zod — API (`z.number().int()`) — https://zod.dev/api (§ 3). Accessed 2026-12-05.
+- Python — Floating-point arithmetic: issues and limitations — https://docs.python.org/3/tutorial/floatingpoint.html (§ 3). Accessed 2026-12-05.
+- Amazon S3 — Multipart upload overview; presigned upload URLs; quick facts (5 MiB–5 GiB parts, 10 000 parts) — https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html · https://docs.aws.amazon.com/AmazonS3/latest/userguide/PresignedUrlUploadObject.html · https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html (§ 4.8). Accessed 2026-12-05.
+- Supabase Storage — S3 uploads; resumable (TUS) uploads — https://supabase.com/docs/guides/storage/uploads/s3-uploads · https://supabase.com/docs/guides/storage/uploads/resumable-uploads (§ 4.8). Accessed 2026-12-05.
 - Postgres sources (locking, ALTER TABLE, CREATE INDEX, protocol, isolation, SKIP LOCKED, EXPLAIN, partial indexes, pg_stat_statements, Supabase RLS, PostgREST transactions, Parallel Change): see `KB § PATTERNS/backend/postgres-craft.md` § Sources.

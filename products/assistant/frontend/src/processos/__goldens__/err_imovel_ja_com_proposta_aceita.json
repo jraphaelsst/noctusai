@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/comandos/proposta_aceita",
+    "body": {
+      "expected_version": 2
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "detail": "Já existe proposta aceita para este imóvel.",
+      "code": "imovel_ja_com_proposta_aceita"
+    }
+  }
+}

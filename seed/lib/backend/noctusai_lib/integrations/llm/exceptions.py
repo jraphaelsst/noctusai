@@ -41,6 +41,10 @@ class LLMAPIError(AppException):
     "our code is broken" (500) from "the provider returned an error" (502).
     """
 
+    #: Whether repeating the same call can succeed. Conservative default: a
+    #: provider error is not retried unless the subclass says it is transient.
+    retryable: bool = False
+
     def __init__(self, provider: str, message: str, status_code: int = 502):
         super().__init__(
             code="LLM_API_ERROR",
@@ -69,6 +73,72 @@ class ProviderQuotaExhausted(LLMAPIError):
             "Recarregue a conta do provedor ou troque a chave em Configurações."
         )
         self.args = (self.message,)
+
+
+class ProviderSpendCapReached(ProviderQuotaExhausted):
+    """Anthropic's own tier spend cap (HTTP 429 `rate_limit_error` with
+    `error.details.error_code == "enforced_spend_limit_reached"`).
+
+    Looks like a rate limit, is not: no `retry-after`, and every retry (the
+    SDK's included) fails until the vendor restores access (the first of the
+    next month UTC, or a tier raise). Never retried; subclasses
+    `ProviderQuotaExhausted` so the existing "stop the batch" handlers apply.
+    """
+
+    retryable = False
+
+    def __init__(self, provider: str, message: str = ""):
+        super().__init__(provider, message)
+        self.code = "LLM_SPEND_CAP_REACHED"
+        self.message = (
+            f"Limite mensal de gasto da API {provider.capitalize()} atingido (teto do plano). "
+            "O acesso volta quando o provedor reabrir o ciclo ou subir o teto."
+        )
+        self.args = (self.message,)
+
+
+class OrgSpendLimitReached(ProviderQuotaExhausted):
+    """The spend limit WE set on the provider org/workspace (HTTP 400
+    `invalid_request_error`, "You have reached your specified ... API usage
+    limits"). Our own guard, not the vendor's cap: raise or remove the limit in
+    the provider console. Never retried."""
+
+    retryable = False
+
+    def __init__(self, provider: str, message: str = ""):
+        super().__init__(provider, message)
+        self.code = "LLM_ORG_SPEND_LIMIT_REACHED"
+        self.message = (
+            f"Limite de gasto definido na conta {provider.capitalize()} atingido. "
+            "Aumente ou remova o limite no console do provedor."
+        )
+        self.args = (self.message,)
+
+
+class ProviderRateLimited(LLMAPIError):
+    """An ordinary provider rate limit (HTTP 429, including the ramp limit):
+    transient, retryable. `retry_after` is the provider's `retry-after` in
+    seconds when it sent one (None = back off on your own schedule)."""
+
+    retryable = True
+
+    def __init__(self, provider: str, message: str = "", retry_after: Optional[float] = None):
+        super().__init__(provider, message or "limite de requisições atingido", status_code=429)
+        self.code = "LLM_RATE_LIMITED"
+        self.retry_after = retry_after
+        self.details = {"provider": provider, "retry_after": retry_after}
+
+
+class ProviderOverloaded(LLMAPIError):
+    """The provider is temporarily overloaded (HTTP 529 `overloaded_error`):
+    transient, retryable with backoff. Status 503 — upstream capacity, not
+    our code."""
+
+    retryable = True
+
+    def __init__(self, provider: str, message: str = ""):
+        super().__init__(provider, message or "provedor sobrecarregado", status_code=503)
+        self.code = "LLM_PROVIDER_OVERLOADED"
 
 
 class LLMOutputExhausted(LLMAPIError):

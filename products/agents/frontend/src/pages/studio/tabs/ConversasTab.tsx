@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Pause, Play } from "lucide-react";
 import { toast } from "sonner";
+import { formatarDataHoraSP } from "@noctusai/lib/components";
 import { Badge, Button, EmptyState } from "@noctusai/lib/design-system";
 import type { CanalConversa, MensagemThread, Participante, ThreadRole } from "@/api/studio/types-julia";
 import { OptOutBanner } from "@/components/OptOutBanner";
@@ -16,6 +17,11 @@ import { useAlterarParticipante, useCanalConversas, useThreadMensagens } from "@
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
+
+/** "DD/MM/AAAA, HH:mm" in America/Sao_Paulo (seed formatter); an unparseable value renders as received. */
+export function dataHora(iso: string): string {
+  return Number.isNaN(new Date(iso).getTime()) ? iso : formatarDataHoraSP(iso);
+}
 
 export function autorLabel(m: Pick<MensagemThread, "role" | "agent_nome">): string {
   const map: Record<ThreadRole, string> = { user: "Lead", assistant: "Agente", humano: "Humano", evento: "Evento" };
@@ -99,7 +105,10 @@ function Thread({ agentKey, conversa }: { agentKey: string; conversa: CanalConve
                 m.role === "user" ? "border-border bg-card" : m.role === "evento" ? "mx-auto border-dashed bg-muted/30 text-muted-foreground" : "ml-auto border-primary/30 bg-primary/5",
               )}
             >
-              <p className="mb-0.5 text-[11px] font-semibold text-muted-foreground">{autorLabel(m)}</p>
+              <p className="mb-0.5 flex items-baseline gap-2 text-[11px] font-semibold text-muted-foreground">
+                <span>{autorLabel(m)}</span>
+                <time dateTime={m.created_at} className="font-normal" data-testid="mensagem-data">{dataHora(m.created_at)}</time>
+              </p>
               <p className="whitespace-pre-wrap">{m.texto}</p>
             </li>
           ))}
@@ -134,6 +143,9 @@ export default function ConversasTab({ agentKey }: { agentKey: string }) {
             >
               <span className="block font-medium">{contatoNome(c)}</span>
               <span className="block text-[11px] text-muted-foreground">{c.channel ?? "canal"} · {c.status}</span>
+              <time dateTime={c.last_message_at ?? c.created_at} className="block text-[11px] text-muted-foreground" data-testid="conversa-ultima-atividade">
+                Última atividade: {dataHora(c.last_message_at ?? c.created_at)}
+              </time>
               <ResultadoChips resultado={c.resultado} />
             </button>
           </li>

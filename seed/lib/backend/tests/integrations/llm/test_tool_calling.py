@@ -137,6 +137,7 @@ ANTHROPIC_TEXT_TURN = {
 def test_openai_request_mapping():
     req = build_openai_request(HISTORY, [LOOKUP], model="gpt-4o-mini", temperature=0.2, max_tokens=300)
     assert req == {
+        "store": False,
         "model": "gpt-4o-mini",
         "temperature": 0.2,
         "max_tokens": 300,

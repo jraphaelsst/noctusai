@@ -1184,6 +1184,16 @@ class MetaAdapter(Protocol):
         attribution_windows: Sequence[str] = DEFAULT_ATTRIBUTION_WINDOWS,
     ) -> list[AdAnalyticsRow]: ...
 
+    def ad_period_reach(
+        self,
+        ad_account_id: str,
+        *,
+        level: str,
+        since: str,
+        until: str,
+        ids: list[str] | None = None,
+    ) -> list[dict[str, Any]]: ...
+
     def list_activities(
         self, ad_account_id: str, since: int, until: int
     ) -> list[AdActivity]: ...

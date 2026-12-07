@@ -1,0 +1,158 @@
+"""The vocabulary served by `GET /catalogo` (contract § 4/§ 5.11): fases, trilhas, subetapas, labels, notice kinds.
+
+The structure comes from the real-estate pack (`noctusai_lib.domain.real_estate.processo_venda`, DATA); this module adds only
+the pt-BR LABELS (clinical, deterministic templates -- the corretor's "Status" never uses AI). A code without a label falls back to
+its humanised snake_case so a new edge in the pack never breaks a screen; Gilson/Marina validate the wording.
+"""
+from __future__ import annotations
+
+from typing import Any, Optional
+
+from noctusai_lib.domain.real_estate import processo_venda as pack
+
+from . import rotulos
+
+#: Fase (phase) of the process, derived from the process machine's state.
+FASES: tuple[str, ...] = ("proposta", "em_andamento", "encerrado", "cancelado")
+_FASE_DO_ESTADO = {
+    "recebida": "proposta", "em_avaliacao": "proposta", "devolvida_ao_corretor": "proposta", "em_negociacao": "proposta",
+    "contraproposta": "proposta", "expirada": "proposta", "em_andamento": "em_andamento", "encerrado": "encerrado",
+    "recusada": "cancelado", "desistida": "cancelado", "preterida": "cancelado", "cancelado": "cancelado",
+}
+ESTADOS_TERMINAIS: frozenset[str] = frozenset({"encerrado", "cancelado", "recusada", "desistida", "preterida"})
+ESTADOS_DA_PROPOSTA: frozenset[str] = frozenset(e for e, f in _FASE_DO_ESTADO.items() if f == "proposta")
+
+
+def fase_do_estado(estado: Optional[str]) -> Optional[str]:
+    return _FASE_DO_ESTADO.get(estado or "")
+
+
+#: Trilha code -> (rotulo, rotulo_leigo, explicacao). The pack keys are the codes (documentos, contrato, sinal, ...).
+TRILHA_ROTULOS: dict[str, tuple[str, str, str]] = {
+    "sinal": ("Sinal", "Sinal", "O comprador paga o sinal para reservar o imóvel."),
+    "documentos": ("Documentos e certidões", "Documentos", "Reunimos e conferimos os documentos e as certidões do imóvel e das partes."),
+    "contrato": ("Contrato de compra e venda", "Contrato", "O contrato é redigido, aprovado e assinado pelas partes."),
+    "financiamento": ("Financiamento", "Financiamento", "O banco analisa o crédito e prepara o contrato do financiamento."),
+    "escritura": ("Escritura", "Escritura", "A escritura é preparada e assinada no cartório."),
+    "registro": ("Registro", "Registro", "O cartório registra o imóvel no nome do comprador."),
+    "encerramento": ("Encerramento", "Encerramento", "Pagamento ao vendedor, entrega das chaves e nota fiscal."),
+}
+FASE_PROPOSTA_ROTULO = ("Proposta", "Proposta", "A proposta está sendo avaliada e negociada.")
+
+_ROTULOS_ESTADO: dict[str, str] = {
+    "recebida": "Recebida", "em_avaliacao": "Em avaliação", "devolvida_ao_corretor": "Devolvida ao corretor",
+    "em_negociacao": "Em negociação com o vendedor", "contraproposta": "Contraproposta", "expirada": "Expirada",
+    "em_andamento": "Em andamento", "recusada": "Recusada", "desistida": "Desistência", "preterida": "Outra proposta aceita",
+    "encerrado": "Encerrado", "cancelado": "Cancelado",
+    "itbi_guia_emitida": "Guia do ITBI emitida", "itbi_aguardando_pagamento": "ITBI aguardando pagamento",
+    "itbi_vencido": "ITBI vencido", "itbi_pago": "ITBI pago", "nota_fiscal_a_emitir": "Nota fiscal a emitir",
+    "nota_fiscal_emitida": "Nota fiscal emitida", "vendedor_pago": "Vendedor pago",
+}
+
+#: What the corretor reads on the Status tab for a sub-stage ("didactic"); falls back to a neutral sentence.
+_LEIGO: dict[str, str] = {
+    "a_solicitar": "Vamos pedir os documentos.", "solicitados": "Documentos solicitados.", "completos": "Documentos completos.",
+    "aprovado_pelo_juridico": "Documentos aprovados pelo jurídico.", "aguardando_pagamento": "Aguardando o pagamento do sinal.",
+    "pago": "Sinal pago.", "em_redacao": "Contrato em redação.", "aguardando_aprovacao": "Contrato aguardando aprovação.",
+    "aprovado": "Contrato aprovado.", "em_revisao_pelas_partes": "Contrato com as partes para revisão.",
+    "aguardando_assinatura": "Aguardando assinatura do contrato.", "assinado": "Assinado.",
+    "credito_aprovado": "Crédito aprovado pelo banco.", "analise_de_credito": "Banco analisando o crédito.",
+    "registro_protocolado": "Registro protocolado no cartório.", "registro_em_exigencia": "Cartório fez uma exigência; estamos resolvendo.",
+    "registro_concluido": "Imóvel registrado.", "nota_fiscal_emitida": "Nota fiscal emitida.", "chaves_entregues": "Chaves entregues.",
+}
+
+
+def humanizar(codigo: Optional[str]) -> str:
+    """The accented pt-BR label of a state / event code (`rotulos`); an unknown code falls back to humanised snake_case."""
+    if not codigo:
+        return ""
+    if codigo in rotulos.ESTADOS:
+        return rotulos.ESTADOS[codigo][0]
+    if codigo in rotulos.EVENTOS:
+        return rotulos.EVENTOS[codigo]
+    if codigo in _ROTULOS_ESTADO:
+        return _ROTULOS_ESTADO[codigo]
+    return rotulos.rotulo_estado(codigo)
+
+
+def rotulo_trilha(chave: str) -> str:
+    return TRILHA_ROTULOS.get(chave, (humanizar(chave), humanizar(chave), ""))[0] if chave != "proposta" else FASE_PROPOSTA_ROTULO[0]
+
+
+def rotulo_leigo_trilha(chave: str) -> str:
+    return TRILHA_ROTULOS.get(chave, (humanizar(chave), humanizar(chave), ""))[1] if chave != "proposta" else FASE_PROPOSTA_ROTULO[1]
+
+
+def explicacao_trilha(chave: str) -> str:
+    return (FASE_PROPOSTA_ROTULO[2] if chave == "proposta" else TRILHA_ROTULOS.get(chave, ("", "", ""))[2])
+
+
+def subetapa_leiga(estado: Optional[str]) -> Optional[str]:
+    if not estado:
+        return None
+    return _LEIGO.get(estado) or rotulos.frase_agora(estado) or humanizar(estado) + "."
+
+
+#: Notice kinds (contract § 9). `quem_pode_silenciar`: roles that may mute the kind.
+TIPOS_AVISO: tuple[dict[str, Any], ...] = (
+    {"chave": "responsavel_mudou", "rotulo": "Você virou responsável por uma etapa", "canais": ["whatsapp"], "quem_pode_silenciar": ["dono", "admin"]},
+    {"chave": "prazo_vence", "rotulo": "Prazo vencendo ou vencido", "canais": ["whatsapp"], "quem_pode_silenciar": ["dono", "admin"]},
+    {"chave": "minuta_enviada", "rotulo": "Contrato enviado para aprovação", "canais": ["whatsapp"], "quem_pode_silenciar": ["dono", "admin"]},
+    {"chave": "minuta_aprovada", "rotulo": "Contrato aprovado", "canais": ["whatsapp"], "quem_pode_silenciar": ["dono", "admin"]},
+    {"chave": "proposta_registrada", "rotulo": "Nova proposta registrada", "canais": ["whatsapp"], "quem_pode_silenciar": ["dono"]},
+    {"chave": "itbi_vencido", "rotulo": "ITBI vencido", "canais": ["whatsapp"], "quem_pode_silenciar": ["dono", "admin"]},
+    {"chave": "etapa_mudou", "rotulo": "A etapa do seu processo mudou", "canais": ["whatsapp"], "quem_pode_silenciar": ["corretor"]},
+    {"chave": "resumo_diario", "rotulo": "Resumo diário", "canais": ["whatsapp"], "quem_pode_silenciar": ["dono"]},
+)
+CHAVES_AVISO: frozenset[str] = frozenset(t["chave"] for t in TIPOS_AVISO)
+
+FORMAS_PAGAMENTO: tuple[str, ...] = pack.MODALIDADES
+BANCOS: tuple[str, ...] = pack.BANCOS                      # ONE spelling with the pack; `bb` is read as an alias
+BANCO_ALIAS = dict(pack.BANCO_ALIAS)
+
+
+def banco_canonico(valor: Any) -> Any:
+    return BANCO_ALIAS.get(valor, valor) if isinstance(valor, str) else valor
+
+ORIGENS_FINANCIAMENTO: tuple[str, ...] = ("ja_aprovado_fora", "vai_fazer_com_a_one")
+QUEM_PEDIU: tuple[str, ...] = ("comprador", "vendedor", "advogado_comprador", "advogado_vendedor", "interno")
+VERSAO_CATALOGO = "2026-12-06.1"
+
+
+def _vr(codigos: Any) -> list[dict[str, str]]:
+    """`[{valor, rotulo}]`: the wire shape of EVERY enumeration of the catalog (the UI hardcodes none)."""
+    return [{"valor": c, "rotulo": rotulos.rotulo_opcao(c)} for c in codigos]
+
+
+#: pack field type -> wire type (rev6 § 1.6): a `referencia` that holds text is served and accepted as `texto`.
+TIPO_NO_FIO = {"referencia": "texto"}
+
+
+def tipo_no_fio(tipo: str) -> str:
+    return TIPO_NO_FIO.get(tipo, tipo)
+
+
+def catalogo(*, completo: bool) -> dict[str, Any]:
+    """`GET /catalogo`. A corretor gets the Proposta-facing vocabulary only (no internal field catalog / guards)."""
+    base: dict[str, Any] = {
+        "versao_catalogo": VERSAO_CATALOGO, "fases": list(FASES), "formas_pagamento": _vr(FORMAS_PAGAMENTO),
+        "bancos": _vr(BANCOS), "origens_financiamento": _vr(ORIGENS_FINANCIAMENTO),
+        "sinal_vencimentos": _vr(pack.SINAL_VENCIMENTOS), "marcos_da_entrada": _vr(pack.MARCOS_DA_ENTRADA),
+        "tipos_aviso": [dict(t) for t in TIPOS_AVISO],
+    }
+    if not completo:
+        return base
+    trilhas = []
+    for t in pack.TRILHAS:
+        trilhas.append({
+            "valor": t.chave, "chave": t.chave, "rotulo": rotulo_trilha(t.chave), "rotulo_leigo": rotulo_leigo_trilha(t.chave),
+            "explicacao": explicacao_trilha(t.chave), "ordem": t.ordem,
+            "condicao": "sempre" if t.modalidades is None else ("financiado" if "financiado" in t.modalidades else "a_vista"),
+            "subetapas": [{"codigo": s, "rotulo": humanizar(s), "rotulo_leigo": subetapa_leiga(s) or "", "terminal": s in t.estados_finais}
+                          for s in t.machine.states],
+            "campos": [{"chave": c.nome, "rotulo": rotulos.rotulo_campo(c.nome), "tipo": tipo_no_fio(c.tipo),
+                        **({"opcoes": _vr(c.opcoes)} if c.opcoes else {})} for c in t.campos],
+            "guardas": [{"valor": g, "rotulo": rotulos.FALTA.get(g, g)} for g in sorted({g for e in t.machine.edges for g in e.guards})],
+        })
+    base.update(trilhas=trilhas, quem_pediu=_vr(QUEM_PEDIU))
+    return base

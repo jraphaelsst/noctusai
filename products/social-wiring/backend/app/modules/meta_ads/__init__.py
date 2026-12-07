@@ -26,6 +26,7 @@ Routes added
   - ``/api/meta/ads/insights/compare``
   - ``/api/meta/ads/activities``
   - ``/api/meta/ads/sync`` (POST) + ``/api/meta/ads/sync/{job_id}`` (GET)
+  - ``/api/meta/ads/meetings/...`` -- the weekly One x Senseys meeting (brief, decisions, feedback, text exports; F1-C2)
 
 Lead-Ads webhook (``leadgen_router``, prefix ``/api/meta/leadgen``) —
 mounted under its OWN prefix, not ``/api/meta/ads``, because two of its
@@ -49,14 +50,14 @@ def register() -> Any:
     Also calls ``meta_ads.scheduler.configure()`` to register the daily
     sync job on the seed scheduler (same pattern as ``youtube``/
     ``email_marketing``)."""
-    from app.modules.meta_ads.routers import ads_router, leadgen_router
+    from app.modules.meta_ads.routers import ads_router, leadgen_router, meeting_router
     from app.modules.meta_ads.scheduler import configure as _configure_scheduler
     from app.main import ModuleRegistration
 
     _configure_scheduler()
 
     return ModuleRegistration(
-        routers=[ads_router.router, leadgen_router.router],
+        routers=[ads_router.router, leadgen_router.router, meeting_router.router],
         # No extra standard routers needed beyond the base set.
         standard_routers=(),
     )

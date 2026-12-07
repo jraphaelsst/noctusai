@@ -23,6 +23,7 @@ from noctusai_lib.integrations.meta import AdActivity, AdCampaign, AdSet, MetaGr
 from noctusai_lib.integrations.meta import ads_kpis as K  # noqa: E402
 from noctusai_lib.integrations.meta.mappers import ad_analytics_row_from_body, split_breakdowns  # noqa: E402
 
+from tools.noctus.sw._ad_keys import one_key  # noqa: E402
 from tools.noctus.sw import meta_ads_report as tool  # noqa: E402
 
 REPO = MCP_ROOT.parents[1]
@@ -123,7 +124,7 @@ def test_live_report_carries_the_engine_numbers():
 def _direct() -> dict:
     """What any consumer of the seed engine (S2b's endpoint included) computes from the same rows."""
     return K.build_property_report(
-        P41["lifetime_ad"], P41["daily_ad"], property_code="ONE10341", window_since=P41["window_since"],
+        P41["lifetime_ad"], P41["daily_ad"], property_code="ONE10341", key_of=one_key(), window_since=P41["window_since"],
         window_until=NOW.date().isoformat(),
         breakdown_rows={d: P41["breakdowns_window"].get(d, []) for d in tool.BREAKDOWNS},
         adset_siblings=P41["adset_siblings"], campaign_objectives=P41["campaign_objectives"],

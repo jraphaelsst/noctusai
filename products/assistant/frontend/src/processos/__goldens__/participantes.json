@@ -1,0 +1,69 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/participantes",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "user_id": "00000000-0000-4000-8000-000000000002",
+          "nome": "Corretor A",
+          "papel": "corretor",
+          "registrou_proposta": true,
+          "desde": "2026-12-01T12:00:00+00:00",
+          "ativo": true,
+          "implicito": false
+        },
+        {
+          "user_id": "00000000-0000-4000-8000-000000000003",
+          "nome": "Corretor B",
+          "papel": "corretor",
+          "registrou_proposta": false,
+          "desde": "2026-12-01T12:00:01+00:00",
+          "ativo": true,
+          "implicito": false
+        },
+        {
+          "user_id": "00000000-0000-4000-8000-000000000004",
+          "nome": "Gilson",
+          "papel": "dono",
+          "registrou_proposta": false,
+          "desde": null,
+          "ativo": true,
+          "implicito": true
+        },
+        {
+          "user_id": "00000000-0000-4000-8000-000000000005",
+          "nome": "Marina",
+          "papel": "admin",
+          "registrou_proposta": false,
+          "desde": null,
+          "ativo": true,
+          "implicito": true
+        },
+        {
+          "user_id": "00000000-0000-4000-8000-000000000006",
+          "nome": "Josi",
+          "papel": "admin",
+          "registrou_proposta": false,
+          "desde": null,
+          "ativo": true,
+          "implicito": true
+        },
+        {
+          "user_id": "00000000-0000-4000-8000-000000000007",
+          "nome": "Inativo",
+          "papel": "admin",
+          "registrou_proposta": false,
+          "desde": null,
+          "ativo": true,
+          "implicito": true
+        }
+      ],
+      "total": 6
+    }
+  }
+}

@@ -157,6 +157,16 @@ no session. N=2: core `sso.py` `verify_otp` (fixed) + social-wiring `auth.py`
 severity `error`, baseline 0 since 2026-05-23; deploying social-wiring's fix to prod
 is the separate gated step). Memory: `feedback_admin_client_poisoning`.
 
+### A shared instance holds no per-request state
+
+The admin-client poisoning above is one case of a general rule: anything built once and shared
+across requests (a singleton client, a module-level service, a cached adapter, a settings
+object) must carry **no per-request or per-user state** — no auth session, no org id, no
+"current" selection, no request-scoped header set on it. Whatever varies per request is passed
+as an argument or lives in a request-scoped dependency. Symptom of a violation: a later,
+unrelated request behaves as the earlier one (wrong tenant, wrong role). When a call needs
+per-request state on a client type that stores it, build a throwaway instance for that call.
+
 ### Late-binding rule
 
 Pass `lambda: _db.get_client()` to `make_get_current_user`, NOT
@@ -430,7 +440,7 @@ are explicit and load-bearing:
 ### Stripe SDK is the canonical verifier — don't wrap, don't reinvent
 
 **Use:** `stripe.Webhook.construct_event(payload, sig_header, secret)`
-inside `core/backend/app/services/stripe_service.construct_webhook_event`.
+inside `noctusai_lib/integrations/payments/webhook_events.py` (`_parse_stripe_event`).
 
 **Don't:** call `verify_hmac_sha256` against `Stripe-Signature`. Stripe's
 header is multi-version (`t=<ts>,v1=<sig>,v0=<legacy>`), the signed

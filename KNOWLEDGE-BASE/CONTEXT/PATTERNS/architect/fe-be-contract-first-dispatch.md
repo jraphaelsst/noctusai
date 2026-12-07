@@ -54,15 +54,20 @@ Every numbered acceptance criterion in the spec is traceable to the test that pr
 | test | the AC id in the test name or a comment on it (`test_ac3_…`) | the slice engineer, seen red first; `test-engineer` | `git grep` (below) |
 | commit | `AC: <id>` trailer (also `AC-Ref:`), with `Spec: <path>` | the slice engineer | `decision_log action=audit`: an `AC:` naming no criterion is `ac_unknown` (block); a changed file with no row and no valid `AC:`/`Assigned:`/`Decisions:` trailer is reported |
 
-**Which AC has no test** (read-only, from the worktree):
+**The whole chain in one call** (read-only report, exit 0, never a gate):
 
 ```bash
-# ids from the spec (same parse the audit uses), then look for each in the test trees
-for id in 1 2 3; do git grep -qiE "ac[-_ ]?0*$id([^0-9]|$)" -- '*test*' '*spec.ts' || echo "AC-$id: no test"; done
-git log origin/dev..HEAD --format='%h %(trailers:key=AC,valueonly,separator=%x2C)'   # which commit claims which AC
+python mcp/noctusai/cli.py --ac-matrix projects/<slug>/spec/<spec>.md [--ac-matrix-range <git range>] --worktree-path <wt>
+# or MCP: noctus.dev.ac_matrix spec=<path> [range=<git range>]
 ```
 
-The test-side link is a grep, not a tool, on purpose: making "every AC has a test" refuse a merge is a new gate and goes through the build triad (`KB § PATTERNS/common/gate-methodology-sync.md`). Idea absorbed from sandeco/reversa @ `0d4e01d` (MIT; `KB § PATTERNS/common/vendored-skills.md` §6a).
+One row per AC id (tests `file::test`, commits sha + subject) plus `untested`, `uncommitted` and `orphans` (an `AC:` trailer or a test naming an id the spec lacks). It reuses `decision_log`'s parser (`spec_criteria`, `TRAILER_RE`); default range = `origin/dev` commits carrying `Spec: <path>`. Fallback by hand:
+
+```bash
+for id in 1 2 3; do git grep -qiE "ac[-_ ]?0*$id([^0-9]|$)" -- '*test*' '*spec.ts' || echo "AC-$id: no test"; done
+```
+
+The test-side link is a report, not a gate, on purpose: making "every AC has a test" refuse a merge is a new gate and goes through the build triad (`KB § PATTERNS/common/gate-methodology-sync.md`). Idea absorbed from sandeco/reversa @ `0d4e01d` (MIT; `KB § PATTERNS/common/vendored-skills.md` §6a).
 
 ## Default vs carve-out
 - **Default:** any task touching API endpoints + a UI that consumes them (i.e. most product-organ features).

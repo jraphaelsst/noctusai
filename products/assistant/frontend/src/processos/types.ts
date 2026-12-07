@@ -1,0 +1,368 @@
+/**
+ * Wire types of the `processo_venda` contract (rev6, `products/social-wiring/projects/processos-venda-REV6.md` section 1) as the
+ * BFF serves them (`/api/processos/*`). Money = integer centavos, dates = ISO, ids = uuid. Responses are ADDITIVE: every
+ * field this screen does not read is simply not declared here.
+ */
+
+export type Papel = "dono" | "admin" | "corretor";
+export type Fase = "proposta" | "em_andamento" | "encerrado" | "cancelado";
+export type Modalidade = "financiado" | "a_vista";
+export type PrazoSituacao = "sem_prazo" | "no_prazo" | "vence_hoje" | "atrasado";
+export type Visibilidade = "status" | "equipe";
+export type EstadoTrilha = "nao_iniciada" | "em_andamento" | "concluida";
+
+export interface Envelope<T> {
+  data: T;
+  total?: number;
+  meta?: Record<string, any>;
+}
+
+export interface Subetapa {
+  codigo: string;
+  rotulo: string;
+}
+export interface PessoaRef {
+  user_id: string;
+  nome: string;
+}
+export interface EtapaPrincipal {
+  trilha: string;
+  rotulo: string;
+  subetapa?: Subetapa | null;
+}
+export interface ReguaItem {
+  trilha: string;
+  rotulo: string;
+  estado: EstadoTrilha;
+  subetapa?: Subetapa | null;
+}
+export interface ProximaAcao {
+  texto: string;
+  responsavel: PessoaRef;
+  prazo: string | null;
+  trilha?: string;
+}
+
+// ---- eu / catalogo / passos -------------------------------------------------------------------------------------
+export interface Eu {
+  user_id: string;
+  nome: string;
+  papel: Papel;
+  capacidades: string[];
+}
+export interface Opcao {
+  valor: string;
+  rotulo: string;
+}
+export interface Catalogo {
+  versao_catalogo?: string;
+  bancos: Opcao[];
+  marcos_da_entrada: Opcao[];
+  sinal_vencimentos: Opcao[];
+  origens_financiamento: Opcao[];
+  formas_pagamento: Opcao[];
+  quem_pediu: Opcao[];
+  /** Each track with its stage fields: the label and the wire type of every `trilhas[x].campos` entry come from here. */
+  trilhas: CatalogoTrilha[];
+}
+export interface CampoCatalogo {
+  chave: string;
+  rotulo: string;
+  tipo: TipoCampo;
+  opcoes?: Opcao[];
+}
+export type TipoCampo = "texto" | "data" | "instante" | "inteiro" | "booleano" | "enum" | "valor";
+export interface CatalogoTrilha {
+  valor: string;
+  chave: string;
+  rotulo: string;
+  rotulo_leigo?: string;
+  explicacao?: string;
+  campos: CampoCatalogo[];
+}
+export type TipoPede = "valor" | "data" | "instante" | "inteiro" | "booleano" | "enum" | "texto" | "composicao";
+export interface Pede {
+  chave: string;
+  rotulo: string;
+  tipo: TipoPede;
+  onde: "data" | "motivo" | "raiz";
+  opcoes?: Opcao[];
+  obrigatorio: boolean;
+  /** The value to send when the user has no reason to change it (today: the latest contract version). Never asked. */
+  padrao?: string | number | boolean | null;
+}
+export type TipoPasso = "principal" | "secundario" | "perigo";
+/** One thing the user may do now. The server lists them; the screen never invents a button. */
+export interface Passo {
+  comando: string;
+  trilha: string | null;
+  rotulo: string;
+  tipo: TipoPasso;
+  pede: Pede[];
+  bloqueado: string | null;
+  aal2: boolean;
+  /** Additive: the sentence to show ("Sim, confirmar" / "Voltar") before sending. Absent => nothing extra for the usual steps. */
+  confirmar?: string | null;
+}
+export interface Agora {
+  frase: string;
+  com_quem: PessoaRef | null;
+  prazo: string | null;
+}
+
+// ---- lista -----------------------------------------------------------------------------------------------------
+export type FiltroLista = "comigo" | "todos" | "encerrados";
+
+export interface ProcessoItemCompleto {
+  visao: "completa";
+  processo_id: string;
+  versao: number;
+  fase: Fase;
+  modalidade: Modalidade | null;
+  imovel: { codigo: string; titulo: string };
+  comprador_nome: string;
+  corretor: PessoaRef;
+  etapa_principal: EtapaPrincipal;
+  com_quem: (PessoaRef & { papel: Papel }) | null;
+  proxima_acao: ProximaAcao | null;
+  agora: Agora | null;
+  prazo_situacao: PrazoSituacao;
+  nao_vistos: number;
+  ultima_atividade_em: string;
+}
+export interface ProcessoItemStatus {
+  visao: "status";
+  processo_id: string;
+  imovel: { codigo: string; titulo: string };
+  etapa_didatica: { rotulo: string };
+  agora?: Agora | null;
+  nao_vistos: number;
+  atualizado_em: string;
+}
+export type ProcessoItem = ProcessoItemCompleto | ProcessoItemStatus;
+
+export interface ListaMeta {
+  contadores: { decisao?: number; comigo?: number; atrasados?: number; nao_vistos: number; todos: number; encerrados?: number };
+  nao_vistos_total: number;
+  proximo_cursor: string | null;
+}
+export interface Lista {
+  data: ProcessoItem[];
+  total: number;
+  meta: ListaMeta;
+}
+export interface ListaParams {
+  filtro: FiltroLista;
+  /** How many cases to ask for (the screen raises it with "Mostrar mais"). */
+  limite: number;
+  q: string;
+}
+
+// ---- composicao / proposta -------------------------------------------------------------------------------------
+export interface Composicao {
+  valor_proposto_centavos: number;
+  sinal: { valor_centavos: number; vencimento: string; data?: string | null };
+  entradas: { valor_centavos: number; marco: string; data?: string | null }[];
+  fgts_centavos: number;
+  saldo: { valor_centavos: number; via: "financiamento_bancario" | "escritura" };
+  banco?: string | null;
+  banco_texto?: string | null;
+  origem_financiamento?: string | null;
+}
+export type RespostaRodada = "aceita" | "recusada" | "contraproposta" | "expirada" | "desistiu" | null;
+export interface Rodada {
+  rodada_n: number;
+  lado: "comprador" | "vendedor";
+  composicao: Composicao;
+  criado_em: string;
+  criado_por: { nome: string };
+  resposta: RespostaRodada;
+  respondida_em: string | null;
+  validade?: string | null;
+  condicoes?: string | null;
+}
+
+// ---- ficha (staff) ---------------------------------------------------------------------------------------------
+export interface TrilhaFicha {
+  estado: EstadoTrilha;
+  subetapa: Subetapa | null;
+  campos: Record<string, unknown>;
+  proxima_acao: Omit<ProximaAcao, "trilha"> | null;
+  prazo_situacao: PrazoSituacao;
+  bloqueios: { guarda: string; evento?: string; rotulo?: string; faltando: string[] }[];
+  acoes_permitidas: string[];
+  documentos?: { documento_id: string; evidencia: string | null; nome: string }[];
+}
+export interface ProcessoFicha {
+  processo_id: string;
+  versao: number;
+  versao_minuta: number | null;
+  fase: Fase;
+  /** The state inside the phase: `cancelado` / `recusada` / `desistida` / `preterida` all sit in `fase: "cancelado"` (why it ended). */
+  estado?: string;
+  modalidade: Modalidade | null;
+  /**
+   * How a closed case ended (rev7 server): the whole sentence, the label of the reason (null = print no reason) and the reason itself.
+   * `null` while the case is open. Older servers do not send it: the screen then falls back to `estado` / `agora` / `cancelamento`.
+   */
+  desfecho?: {
+    codigo: string; rotulo: string; frase: string; motivo_rotulo: string | null; motivo: string | null; em: string;
+    por: { user_id: string; nome: string; papel: string } | null;
+  } | null;
+  /** `motivo` is null when nobody typed one (an outbid proposal has none); `por` is null when the system ended it. */
+  cancelamento: { motivo: string | null; em: string; por: PessoaRef | null } | null;
+  imovel: { codigo: string; titulo: string; valor_tabela_centavos: number | null };
+  comprador: { nome: string };
+  vendedor: { nome: string } | null;
+  corretor: PessoaRef;
+  valor_proposto_centavos: number | null;
+  etapa_principal: EtapaPrincipal;
+  regua: ReguaItem[];
+  trilhas: Record<string, TrilhaFicha>;
+  proposta: { rodada_atual: number; ultima: Rodada | null; rodadas: Rodada[]; forma?: string; validade?: string | null; condicoes?: string | null };
+  concorrentes: { processo_id: string; lado_atual: string; valor_proposto_centavos: number }[];
+  participantes_total: number;
+  nao_vistos: number;
+  pode: { aprovar_minuta: boolean; exportar_pasta: boolean; conceder_acesso: boolean; encerrar: boolean };
+  agora: Agora | null;
+  passos_possiveis: Passo[];
+}
+
+// ---- status didatico (corretor + staff) ------------------------------------------------------------------------
+export interface LinhaTempoPublica {
+  seq: number;
+  quando: string;
+  quem: { nome: string; papel: string };
+  texto_publico: string;
+}
+export interface ProcessoStatus {
+  processo_id: string;
+  versao: number;
+  imovel: { codigo: string; titulo: string };
+  etapa_didatica: { rotulo: string; explicacao: string };
+  passos: { trilha: string; rotulo_leigo: string; estado: EstadoTrilha | string; subetapa_didatica: string | null; explicacao: string }[];
+  proximos_passos: { texto_publico: string; responsavel_rotulo: string; prazo: string | null }[];
+  o_que_falta: string[];
+  previsao: { texto: string; data: string | null };
+  linha_do_tempo: LinhaTempoPublica[];
+  nao_vistos: number;
+  agora?: Agora | null;
+  passos_possiveis?: Passo[];
+  /** Additive (D35): what the corretor sees of the negotiation; values/dates are "previsão" when future. */
+  propostas?: { rodada_n: number; lado: string; criado_em: string; resposta: RespostaRodada; valor_centavos: number | null }[];
+}
+
+// ---- historico / comentarios -----------------------------------------------------------------------------------
+export interface HistoricoItem {
+  seq: number;
+  quando: string;
+  ator: { user_id: string | null; nome: string; papel: string } | { sistema: string };
+  evento: string;
+  trilha: string | null;
+  titulo: string;
+  antes: string | null;
+  depois: string | null;
+  motivo: string | null;
+}
+export interface Comentario {
+  comentario_id: string;
+  trilha: string | null;
+  texto: string;
+  autor: { user_id: string; nome: string; papel: string };
+  em: string;
+  visibilidade: Visibilidade;
+}
+
+// ---- documentos ------------------------------------------------------------------------------------------------
+export interface Documento {
+  documento_id: string;
+  parte: "comprador" | "vendedor" | "imovel" | "venda";
+  categoria: string | null;
+  trilha: string | null;
+  subetapa?: string | null;
+  evidencia: string | null;
+  nome: string;
+  tipo: "pessoal" | "certidao" | "contrato";
+  tamanho_bytes: number;
+  mime: string;
+  estado: "pendente" | "confirmado";
+  /** user id of whoever sent it (resolve the name with the team list). */
+  enviado_por: string;
+  criado_em: string;
+  confirmado_em: string | null;
+}
+export interface UploadInit {
+  documento_id: string;
+  estado: "pendente";
+  /** SW's own path/mime echo; the browser PUTs the bytes to the BFF path of this document (never to SW). */
+  upload: { method: "PUT"; path: string; content_type: string; expires_at: string };
+}
+
+// ---- contrato = arquivos (rev6 1.10) -----------------------------------------------------------------------------
+export interface ContratoVersao {
+  versao_n: number;
+  criada_em: string;
+  redigida_por: PessoaRef | string | null;
+  documento_id: string;
+  nome: string;
+  estado: string;
+}
+export interface Minuta {
+  estado: string;
+  vigente: { versao_n: number; [k: string]: unknown } | null;
+  /** Newest first. */
+  versoes: ContratoVersao[];
+}
+
+// ---- acessos / avisos / financeiro -----------------------------------------------------------------------------
+export interface Participante {
+  user_id: string;
+  nome: string;
+  papel: Papel;
+  registrou_proposta?: boolean;
+  desde?: string;
+  ativo: boolean;
+  implicito?: boolean;
+}
+export interface Membro {
+  user_id: string;
+  nome: string;
+  papel: Papel;
+  ativo: boolean;
+  corretor: boolean;
+}
+export interface Imovel {
+  codigo: string;
+  titulo: string;
+  bairro?: string | null;
+  valor_tabela_centavos: number | null;
+  corretor_principal?: { nome: string } | null;
+}
+export interface Financeiro {
+  processo_id: string;
+  comissao_venda: { valor_centavos: number; pct_bps: number | null };
+  comissao_financiamento: { valor_centavos: number };
+  outros_custos_centavos: number | null;
+  /** The monthly rate in force for this deal: `congelada` once the NF was emitted, else `do_mes`; null before any rate is set. */
+  aliquota_nf: { bps: number | null; fonte: "congelada" | "do_mes" | null };
+  imposto_nf_centavos: number;
+  comissao_total_centavos: number;
+  /** Derived server-side (venda + financiamento - imposto - outros); never sent. */
+  liquido_centavos: number;
+  atualizado_em: string | null;
+  atualizado_por: string | null;
+  versao_financeiro: number;
+}
+export interface Aliquota { aliquota_bps: number | null; competencia: string | null }
+
+// ---- commands --------------------------------------------------------------------------------------------------
+export interface ComandoResposta {
+  processo_id: string;
+  versao: number;
+  eventos: { seq: number; nome: string; em: string }[];
+  visao: "ficha" | "status";
+  ficha?: ProcessoFicha;
+  status?: ProcessoStatus;
+  documento?: Documento;
+  recusadas_automaticamente?: string[];
+}

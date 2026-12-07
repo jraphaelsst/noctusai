@@ -1648,6 +1648,43 @@ def get_property_report(
     return PropertyReportOut(**payload)
 
 
+# ─── Account report (the weekly brief) ───────────────────────────────────
+#
+# The whole ad account in one report (``ads_kpis.build_account_report``, schema
+# ``noctus.meta-ads-account/v1``), built from STORED data only (no Graph call): totals per
+# objective, a row per property, uncoded-ad spend, campaign status changes and the engine's
+# deterministic flags. Same tier and auth as the property report; a run keeps it as an immutable
+# row + ``created`` event (``scope_kind='account'``, migration 386).
+
+
+class AccountReportOut(BaseModel):
+    """``report`` is ``ads_kpis.build_account_report(...)`` verbatim; ``captured_at`` = the oldest
+    lifetime capture used; ``coverage`` = which window days the stored daily history backs."""
+
+    report: dict[str, Any]
+    captured_at: str | None = None
+    coverage: dict[str, Any] | None = None
+
+
+def get_account_report_service():
+    """Seam (Class-B): the account report service over the admin client."""
+    from app.modules.meta_ads.services.account_report_service import AccountReportService
+
+    return AccountReportService(admin_supabase=get_admin_client())
+
+
+@router.get("/account/report", response_model=AccountReportOut)
+@access_tier("org", reason=_REPORT_TIER_REASON)
+def get_account_report(
+    since: date = Query(..., description="Window start (YYYY-MM-DD)"),
+    until: date | None = Query(None, description="Window end (YYYY-MM-DD); default today (UTC)"),
+    org_id: UUID = Depends(require_org_admin_or_platform_service),
+    service: Any = Depends(get_account_report_service),
+):
+    until = _window(since, until)
+    return AccountReportOut(**service.account_report(org_id=org_id, since=since, until=until))
+
+
 # ─── Report history (runs) ───────────────────────────────────────────────
 #
 # One run = one computed report kept as it was (``ads_report_runs``, migration 384),
@@ -1666,7 +1703,7 @@ class ReportRunIn(StrictHttpModel):
 
 class ReportRunSummaryOut(BaseModel):
     id: UUID
-    scope_kind: Literal["property", "campaign"]
+    scope_kind: Literal["property", "campaign", "account"]
     scope_key: str
     window_since: date
     window_until: date
@@ -1744,11 +1781,48 @@ def create_property_run(
     return ReportRunOut(**run, replayed=replayed)
 
 
+@router.post("/account/runs", response_model=ReportRunOut, status_code=status.HTTP_201_CREATED)
+@access_tier("org", reason=_REPORT_TIER_REASON)
+def create_account_run(
+    body: ReportRunIn,
+    org_id: UUID = Depends(require_org_admin_or_platform_service),
+    ctx: AuthContext = Depends(get_auth_context),
+    service: Any = Depends(get_account_report_service),
+    runs: Any = Depends(get_report_run_service),
+):
+    """Compute the account report over the window (exactly as ``GET /account/report``) and keep it
+    as a new run (``scope_kind='account'``). ``replayed`` = an earlier POST with the same
+    ``client_event_id``."""
+    from app.modules.meta_ads.services.account_report_service import ACCOUNT_SCOPE_KEY
+    from app.modules.meta_ads.services.report_runs_service import ReportRunError
+
+    until = _window(body.since, body.until)
+    payload = service.account_report(org_id=org_id, since=body.since, until=until)
+    actor_id, actor_kind = _actor(ctx)
+    try:
+        run, replayed = runs.record(
+            org_id=org_id, scope_kind="account", scope_key=ACCOUNT_SCOPE_KEY, since=body.since, until=until,
+            payload=AccountReportOut(**payload).model_dump(mode="json"),
+            actor_id=actor_id, actor_kind=actor_kind, event_id=body.client_event_id,
+        )
+    except ReportRunError as exc:
+        if exc.code == "idempotency_conflict":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="report run not stored: client_event_id already used for a different run",
+            ) from exc
+        logger.exception("account report run not stored (org=%s reason=%s)", org_id, exc.code)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="report run not stored",
+        ) from exc
+    return ReportRunOut(**run, replayed=replayed)
+
+
 @router.get("/runs", response_model=ReportRunsListOut)
 @access_tier("org", reason=_REPORT_TIER_REASON)
 def list_report_runs(
     scope_key: str = Query(..., min_length=1, max_length=40, description="e.g. ONE10449"),
-    scope_kind: Literal["property", "campaign"] = Query("property"),
+    scope_kind: Literal["property", "campaign", "account"] = Query("property"),
     limit: int = Query(50, ge=1, le=200),
     org_id: UUID = Depends(require_org_admin_or_platform_service),
     runs: Any = Depends(get_report_run_service),

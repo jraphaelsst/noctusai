@@ -106,6 +106,18 @@ x-prod-env: &prod-env
   # `NOCTUSAI_JSON_LOGS=0` instead, which changes format ONLY.
   DEBUG: "false"
 
+# Log retention (LGPD gap L6, 2026-12-04): the Docker json-file driver rotates by SIZE only, so the
+# bound lives here, in git, not only in the host /etc/docker/daemon.json (which a rebuilt host loses, and
+# which only applies to containers created after a daemon restart). Measured 2026-12-04 on prod: an
+# idle product logs ~3.2 MB/day (a /api/health probe every 30 s x 3 lines x ~370 B), so 10 MB x 3 = 30 MB
+# holds ~9 days of an idle app and less under traffic: every product log is gone in well under 30 days.
+# Logs carry no message text (phones masked; see log_safety.py). Change the size, not the shape.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 # Shared per-service prod defaults (YAML anchor — DRY across the fleet).
 # env_file the root .env (one source of runtime config + secrets);
 # environment is the *prod-env block above; restart unless-stopped;
@@ -115,6 +127,7 @@ x-prod-defaults: &prod-defaults
     - ../../.env
   environment: *prod-env
   restart: unless-stopped
+  logging: *default-logging
   networks:
     - noctus-net
 
@@ -298,6 +311,10 @@ services:
       # this value is DERIVED from it (`"*"` = the shared host, a URL key = a dedicated line) and keeper-checked
       # (check_waha_instances_render_sync) -- never hand-edit. The api key + HMAC secret NAMES per line: seed `DECLARED_LINES`.
       WAHA_LINE_POLICIES: '{"*":{"send":"enabled","mark_online":true,"full_sync":true,"auto_repair":true},"http://waha-one-adm:3000":{"send":"enabled","mark_online":false,"full_sync":false,"auto_repair":false},"http://waha-one-juridico:3000":{"send":"enabled","mark_online":false,"full_sync":false,"auto_repair":false},"http://waha-sw-vendas:3000":{"send":"enabled","mark_online":false,"full_sync":false,"auto_repair":false}}'
+      # Processos de venda: {kid: Ed25519 public key} of the assistant BFF (public material; JSON, so it lives in .env.fleet).
+      # env-fleet-empty-ok — REVIEWED 2026-12-06: empty = /api/assistant/processos refuses every caller (401).
+      ASSISTANT_BFF_PUBLIC_KEYS: ${ASSISTANT_BFF_PUBLIC_KEYS:-}
+      PROCESSOS_AVISOS_MODE: dry_run
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8011/api/health"]
       interval: 30s
@@ -749,6 +766,15 @@ services:
       # S3 money gate: the classifier worker refuses to start without an ENFORCED limit covering `assistant`.
       # USD 2 per rolling 24 h (conservative first cap; raise from the observed spend, KB § integrations/llm spend_guard).
       LLM_SPEND_LIMITS: '{"assistant": {"usd": 2, "mode": "enforce", "window_hours": 24}}'
+      # Processos de venda (processos-venda-CONTRACT.md § 2): hop 1 = the noc_ token (scope processos:*), hop 2 = the Ed25519 user
+      # assertion. Interpolated HERE from .env.fleet, never the root .env: that file reaches every container, and whoever holds the
+      # private key can sign as any user.
+      ASSISTANT_SW_BASE_URL: http://noctus-social-wiring:8011
+      ASSISTANT_SW_ASSERTION_KID: assistant-bff-2026-12
+      # env-fleet-empty-ok — REVIEWED 2026-12-06: empty = the BFF answers a declared 503 servico_indisponivel, never a Fake.
+      ASSISTANT_SW_PROCESSOS_TOKEN: ${ASSISTANT_SW_PROCESSOS_TOKEN:-}
+      # env-fleet-empty-ok — REVIEWED 2026-12-06: empty = the same declared 503.
+      ASSISTANT_SW_ASSERTION_PRIVATE_KEY: ${ASSISTANT_SW_ASSERTION_PRIVATE_KEY:-}
     expose:
       - "8021"
     healthcheck:
@@ -779,6 +805,7 @@ services:
     image: ghcr.io/jraphaelsst/noctus-transcriber:${TRANSCRIBER_IMAGE_TAG:-latest}
     container_name: noctus-transcriber
     restart: unless-stopped
+    logging: *default-logging
     expose:
       - "9000"
     networks:

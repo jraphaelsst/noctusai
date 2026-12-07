@@ -68,7 +68,7 @@ from app.services import julia_origem_service
 from app.services.julia_reengajamento_service import RESULTADO_LIMITE_RETOMADAS
 from app.services import julia_protecao_service as protecao
 from app.services import julia_equipes_service  # registers the `estado.atendente_nome` provider on import
-from app.services import julia_espelho_service, julia_relatorio_service, julia_thread_service
+from app.services import julia_conversa_equipe_service, julia_espelho_service, julia_relatorio_service, julia_thread_service
 from app.services import julia_agente_service as julia
 from app.services import julia_capi_service, julia_envio_gate, julia_envio_service, julia_eventos_service, julia_notificacoes_service
 from app.services.message_store import DuplicateMessage, MessageStore
@@ -733,6 +733,15 @@ async def _tratar_sem_atendimento(
                 logger.info("julia: lead refused by agents (%s) -- %s SW contato(s) not kept", result.status, removidos)
             except Exception as exc:
                 logger.error("julia: could not drop the contato of a refused lead conn=%s chat=%s (%s)", connection.id, ref_log(chat_id), type(exc).__name__)
+    if result.status in julia_conversa_equipe_service.STATUS_CONVERSA_COM_EQUIPE:
+        try:
+            summary = chat_store.get_chat(connection_id=connection.id, chat_id=chat_id)
+        except Exception as exc:
+            summary = None
+            logger.error("julia: chat title unavailable for the team notice conn=%s chat=%s (%s)", connection.id, ref_log(chat_id), type(exc).__name__)
+        await julia_conversa_equipe_service.avisar_equipe(
+            deps, connection=connection, chat_id=chat_id, status=result.status, contato=contato,
+            titulo_chat=summary.title if summary else None)
     if result.status in STATUS_LIMITE_PARA_HUMANO:
         await _contar_abuso(deps, connection=connection, chat_id=chat_id, status=result.status)
         await _encaminhar_limite(deps, connection=connection, chat_id=chat_id, status=result.status, contato=contato,

@@ -241,6 +241,48 @@ def test_unpushed_head_fails_item_one(world):
     assert d["verdict"] == "needs_resync" and not one["ok"] and one["n"] == 1 and "unpushed" in one["detail"]
 
 
+def _push_from_agent_worktree(world, wt):
+    """An engineer pushes HEAD:feat/x from ITS OWN worktree; the start worktree's local feat/x stays at the base."""
+    agent = world.repo / ".claude" / "worktrees" / "agent"
+    sh(world.repo, "git", "worktree", "add", "-q", "--detach", str(agent), "origin/dev")
+    (agent / "src" / "b.txt").write_text("b\n")
+    world.set_counts(agent)
+    head = world.commit(agent, "feat: b")
+    sh(agent, "git", "push", "-q", "origin", "HEAD:refs/heads/feat/x")
+    return head
+
+
+def test_stale_local_branch_behind_origin_judges_origins_head(world):
+    wt = world.worktree()
+    head = _push_from_agent_worktree(world, wt)
+    assert sh(world.repo, "git", "rev-parse", "feat/x") != head
+    ref = RS.record_verdict(world.verdict_store, head=head, tree=sh(world.repo, "git", "rev-parse", f"{head}^{{tree}}"),
+                            workflow_blob="0" * 40, interpreter="test", flags=["--check-x"], tests=["t::t"], ok=True)
+    d = RS.deliverable("feat/x", cwd=world.repo, derived_check=world.derived, verdict_store=world.verdict_store,
+                       verdict_ref=ref)
+    one = item(d, "head_pushed_clean")
+    assert one["ok"], one
+    assert d["head_sha"] == head and "strict ancestor" in one["detail"]
+
+
+def test_stale_local_behind_but_dirty_worktree_is_still_refused(world):
+    wt = world.worktree()
+    _push_from_agent_worktree(world, wt)
+    (wt / "src" / "a.txt").write_text("uncommitted\n")
+    one = item(world.deliverable(), "head_pushed_clean")
+    assert not one["ok"] and "unpushed" in one["detail"]
+
+
+def test_local_commits_not_on_origin_are_never_papered_over(world):
+    wt = world.worktree()
+    (wt / "src" / "l.txt").write_text("local\n")
+    world.set_counts(wt)
+    world.commit(wt, "feat: local only")
+    _push_from_agent_worktree(world, wt)  # origin/feat/x diverges from local
+    one = item(world.deliverable(), "head_pushed_clean")
+    assert not one["ok"] and "unpushed" in one["detail"]
+
+
 def test_a_branch_that_was_never_pushed_fails_item_one(world):
     world.worktree()
     d = world.deliverable()
@@ -1920,3 +1962,59 @@ def test_kb_counts_is_not_a_branch_head_derived_artifact_and_ci_backstops_the_co
         pytest.skip("not run from a full noc checkout")
     text = wf.read_text(encoding="utf-8")
     assert "--update-kb-counts --check" in text and "refs/heads/mq-candidate/" in text
+
+
+_PYTEST_RED_OUTPUT = """\
+..F.E                                                                    [100%]
+==================================== ERRORS ====================================
+_________________________ ERROR at setup of test_needs_db ______________________
+    @pytest.fixture
+    def db():
+>       raise ConnectionError("db down")
+E       ConnectionError: db down
+=================================== FAILURES ===================================
+_______________________________ TestPort.test_alert _____________________________
+    def test_alert(self):
+>       assert post_alert(timeout=5) == 200
+E       TimeoutError: timed out after 5s
+tests/test_w.py:12: TimeoutError
+=========================== short test summary info ============================
+FAILED tests/test_w.py::TestPort::test_alert - TimeoutError: timed out after 5s
+ERROR tests/test_w.py::test_needs_db - ConnectionError: db down
+1 failed, 2 passed, 1 error in 5.12s
+"""
+
+
+def test_failure_excerpts_keep_each_failing_tests_own_traceback():
+    """The scoped verdict stored only failing test NAMES: a transient red (prod_watchdog, 2026-12-04) could not be
+    diagnosed afterwards. Each failing id now keeps its own pytest block and summary line."""
+    ex = RS.failure_excerpts(_PYTEST_RED_OUTPUT, ["tests/test_w.py::TestPort::test_alert", "tests/test_w.py::test_needs_db"])
+    by = {e["test"]: e for e in ex}
+    alert = by["tests/test_w.py::TestPort::test_alert"]
+    assert "TimeoutError: timed out after 5s" in alert["summary"]
+    assert "post_alert(timeout=5)" in alert["output"] and "db down" not in alert["output"]
+    db = by["tests/test_w.py::test_needs_db"]
+    assert "ConnectionError: db down" in db["output"] and "post_alert" not in db["output"]
+
+
+def test_failure_excerpts_are_bounded_and_fall_back_to_the_summary_line():
+    big = "=== FAILURES ===\n___ test_big ___\n" + "".join(f"line {i}\n" for i in range(500)) + \
+          "=== short test summary info ===\nFAILED t.py::test_big - boom\nFAILED t.py::test_lost - lost reason\n"
+    ex = {e["test"]: e for e in RS.failure_excerpts(big, ["t.py::test_big", "t.py::test_lost"])}
+    out = ex["t.py::test_big"]["output"]
+    assert len(out.splitlines()) <= RS.FAILURE_EXCERPT_LINES and "line 499" in out and "line 0\n" not in out
+    assert len(out) <= RS.FAILURE_EXCERPT_CHARS
+    assert ex["t.py::test_lost"]["output"] == "" and ex["t.py::test_lost"]["summary"].endswith("lost reason")
+    assert RS.failure_excerpts("\x1b[31mFAILED a.py::t - x\x1b[0m\n", ["a.py::t"])[0]["summary"] == "FAILED a.py::t - x"
+
+
+def test_a_red_keeper_test_stores_its_failure_output_on_the_verdict(world):
+    _wt, head = _ci_branch(world, extra_test=(
+        "\n\ndef check_port():\n    return ['timed out reaching localhost:5']\n\n\n"
+        "def test_real_tree_port_keeper():\n    assert check_port() == []\n"))
+    res = RS.export_ci_parity_check(world.repo, admit=_ADMIT, verdict_store=world.verdict_store)("feat/x", head)
+    assert not res["ok"]
+    ex = [e for e in res["failure_excerpts"] if e["test"].endswith("test_real_tree_port_keeper")]
+    assert ex and "timed out reaching localhost:5" in ex[0]["output"] + ex[0]["summary"], res["failure_excerpts"]
+    rec = RS.read_verdict(world.verdict_store, res["verdict_ref"].split(":")[1])
+    assert rec["failure_excerpts"] == res["failure_excerpts"]

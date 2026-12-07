@@ -1,0 +1,54 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/imoveis?q=ap",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "org_id": "00000000-0000-4000-8000-000000000001",
+          "codigo": "AP001",
+          "titulo": "Apartamento 1",
+          "bairro": "Centro",
+          "valor_tabela_centavos": 100000000,
+          "corretor_principal": null
+        },
+        {
+          "org_id": "00000000-0000-4000-8000-000000000001",
+          "codigo": "AP002",
+          "titulo": "Casa 2",
+          "bairro": "Jardins",
+          "valor_tabela_centavos": 80000000,
+          "corretor_principal": null
+        },
+        {
+          "org_id": "00000000-0000-4000-8000-000000000001",
+          "codigo": "AP003",
+          "titulo": "Sobrado 3",
+          "bairro": "Vila Nova",
+          "valor_tabela_centavos": 120000000,
+          "corretor_principal": null
+        },
+        {
+          "org_id": "00000000-0000-4000-8000-000000000001",
+          "codigo": "AP011",
+          "titulo": "Sobrado 11",
+          "bairro": "Vila Nova",
+          "valor_tabela_centavos": 100000000,
+          "corretor_principal": null
+        },
+        {
+          "org_id": "00000000-0000-4000-8000-000000000001",
+          "codigo": "AP012",
+          "titulo": "Cobertura 12",
+          "bairro": "Vila Nova",
+          "valor_tabela_centavos": 100000000,
+          "corretor_principal": null
+        }
+      ]
+    }
+  }
+}

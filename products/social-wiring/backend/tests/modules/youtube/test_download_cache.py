@@ -53,7 +53,7 @@ class FakeRedis:
 
 @pytest.fixture
 def cache() -> DownloadCache:
-    return DownloadCache(FakeRedis(), ttl_hours=1)
+    return DownloadCache(FakeRedis(), ttl_hours=1, org_id="org-test")
 
 
 @pytest.fixture
@@ -145,3 +145,26 @@ def test_corrupt_payload_is_evicted_on_get(cache: DownloadCache):
         "this-is-not-json",
     )
     assert cache.get(url) is None  # evicted, no crash
+
+
+def test_same_url_for_two_orgs_never_shares_an_entry(candidates):
+    """Files were fetched with org A's Drive credentials: org B pasting the same URL must MISS."""
+    redis = FakeRedis()
+    url = "https://drive.google.com/drive/folders/SHARED"
+    org_a = DownloadCache(redis, ttl_hours=1, org_id="org-a")
+    org_b = DownloadCache(redis, ttl_hours=1, org_id="org-b")
+    org_a.put(url, candidates)
+    assert org_a.get(url) is not None
+    assert org_b.get(url) is None
+    org_b.invalidate(url)
+    assert org_a.get(url) is not None
+
+
+def test_cache_without_an_org_refuses_to_read_or_write(candidates):
+    import pytest as _pytest
+
+    unscoped = DownloadCache(FakeRedis(), ttl_hours=1)
+    with _pytest.raises(ValueError):
+        unscoped.get("https://drive.google.com/drive/folders/X")
+    with _pytest.raises(ValueError):
+        unscoped.put("https://drive.google.com/drive/folders/X", candidates)

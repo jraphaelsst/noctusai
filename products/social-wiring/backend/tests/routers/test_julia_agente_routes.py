@@ -676,6 +676,20 @@ class TestDeletionRoute:
         assert [d.chat_id for d in admin.w.agents.deletions] == [LEAD_CHAT]
         assert admin.w.messages() == [] and admin.w.chat_row() is None
 
+    def test_it_also_purges_the_chats_events_from_the_realtime_stream(self, admin):
+        """Data-retention gap L4: the route wires the inbox bus into the erase, so the replayable stream no longer holds the text."""
+        import asyncio
+
+        admin.override(redis_url="")  # in-process Fake bus
+        reset_bus_cache()
+        admin.w.seed_connection()
+        admin.w.seed_chat()
+        bus = get_whatsapp_bus("")
+        asyncio.run(bus.publish(whatsapp_scope(CONNECTION_ID), "message.new", {"chat_id": LEAD_CHAT, "text": "segredo"}))
+        r = admin.tc.post(f"{CONN_URL}/chats/{LEAD_CHAT}/apagar-dados", headers=H)
+        assert r.status_code == 200 and r.json()["data"]["stream_ok"] is True
+        assert [e for e in bus._streams.get(whatsapp_scope(CONNECTION_ID), []) if e.payload.get("chat_id") == LEAD_CHAT] == []
+
     def test_an_unknown_connection_is_404(self, admin):
         r = admin.tc.post(f"{BASE}/conexoes/00000000-0000-4000-8000-0000000000ee/chats/{LEAD_CHAT}/apagar-dados", headers=H)
         assert r.status_code == 404

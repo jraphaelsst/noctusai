@@ -29,5 +29,17 @@
     },
     "decision": "adopt",
     "date": "2026-11-09"
+  },
+  "pip:opentelemetry-api": {
+    "job": "Upper bound on an already-transitive dependency (fastapi telemetry -> opentelemetry-api) in the MCP toolkit set; adds no capability and no package to the install",
+    "in_repo_alternative": "none (constraint on an upstream transitive dep, not a new mechanism)",
+    "reason": "opentelemetry-api 1.46.0 (2026-12-04 17:20Z) changed opentelemetry._logs.get_logger to one argument; fastapi 0.165's telemetry module still passes three, so every TestClient request raised TypeError and the merge queue ejected every candidate. A range (<1.46), not a pin, lifted when fastapi ships the fix.",
+    "metrics": {
+      "packages_added": 0,
+      "repro_fastapi_0_165_1_otel_1_46_0_status": "TypeError",
+      "repro_fastapi_0_165_1_otel_1_45_3_status": 200
+    },
+    "decision": "adopt",
+    "date": "2026-12-04"
   }
 }

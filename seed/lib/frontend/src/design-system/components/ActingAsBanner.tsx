@@ -22,7 +22,7 @@ export function ActingAsBannerView({ orgNome, onSwitch }: ActingAsBannerViewProp
     <div
       role="status"
       data-testid="acting-as-banner"
-      className="sticky top-0 z-40 flex items-center justify-center gap-3 border-b border-amber-500/40 bg-amber-500/15 px-4 py-2 text-sm text-amber-900 dark:text-amber-200"
+      className="sticky top-0 z-40 flex items-center justify-center gap-3 border-b border-amber-500 bg-amber-100 px-4 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200"
     >
       <span>
         Você está atuando em <strong>{orgNome}</strong> (NoctusAI)

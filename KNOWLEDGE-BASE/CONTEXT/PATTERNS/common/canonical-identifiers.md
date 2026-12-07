@@ -80,3 +80,38 @@ The registry is half the job; the other half is making every door go through it.
 8. **Hunt the paid calls a deterministic answer replaces.** A CPF learned later used to re-queue a
    whole bank form for a vision re-read; the stored reading already names the person — apply it.
    Merge two disagreeing model reads by the check digit before calling it a conflict.
+
+## 5 · §Consumption — declare the field with the type, do not write a normaliser
+
+`noctusai_lib.primitives.identificador_tipos` ships three pydantic `Annotated` types over the registry above and
+`primitives/phone.py`. A model that declares `tel: Telefone`, `cpf: CPF` or `cnpj: CNPJ` stores the canonical
+form by construction, and a value that does not fit is a validation error (never a guess, never a passthrough).
+Import from the module path (`primitives/__init__.py` does not re-export).
+
+| Type | ONE stored form | Evidence for the choice |
+|---|---|---|
+| `Telefone` | E.164 `+5511994573387` | the phone canon: the shape Meta Lead-Ads already delivers, one `lstrip('+')` from the WAHA chat id |
+| `CPF` | `000.000.000-00` | owner rule 2026-10-01 (punctuated is canonical); `canonico("cpf", …)` returns it; the shared case table pins it in Python/TS/plpgsql; `card_hub/partes_schemas.py` already stores it |
+| `CNPJ` | `00.000.000/0000-00` (alphanumeric accepted) | same rule, same registry |
+
+**The drift this settles.** Bare 11-digit CPFs in `identidade_service.py` and the agents product are the
+*comparison key*, not a stored form. Derive the key on demand (`identificador.chave_busca`,
+`phone.phone_digits`, `equivalentes`); never persist it in a field typed `CPF`. A column other code joins on
+stays a separate key column, per §4 step 2.
+
+```python
+from typing import Optional
+from pydantic import BaseModel, ConfigDict
+from noctusai_lib.primitives.identificador_tipos import CNPJ, CPF, Telefone
+
+class ParteIn(BaseModel):
+    model_config = ConfigDict(hide_input_in_errors=True)  # identifiers are personal data
+    telefone: Telefone
+    cpf: CPF
+    cnpj: Optional[CNPJ] = None
+```
+
+Rules: an empty string is an error (map blank to `None` at the boundary on purpose); the error text names the
+type and the reason code, never the value; the types normalise and verify, they never complete a missing check
+digit. This is the building block only: no product is migrated yet (the 4 local phone + 1 CNPJ normalisers
+move in the adoption wave).

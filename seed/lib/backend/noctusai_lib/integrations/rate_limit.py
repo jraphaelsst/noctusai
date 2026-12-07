@@ -88,6 +88,17 @@ _DEFAULT = BucketConfig(rate_per_sec=5.0, burst=10.0)
 _TOKEN_EPSILON = 1e-9
 _DEFAULTS: dict[str, BucketConfig] = {
     "meta": BucketConfig(rate_per_sec=3.0, burst=5.0, max_retries=6),
+    # Meta Ads API (Marketing API) — paced to the AD-ACCOUNT SCORE, not to the
+    # user-level limit above: per ad account a read is 1 point, the score decays
+    # over 300 s, and at the development tier a score of 60 blocks the account
+    # for 300 s (code 17 / subcode 2446079). Over any 300 s window this bucket
+    # admits at most burst + 300 * rate = 20 + 30 = 50 reads (< 60, leaving room
+    # for the app's own sync on the same account). A block surfaces as
+    # `MetaRetryLater` (its 300 s wait exceeds max_retry_after): never retried
+    # inline, because a retry inside the block is scored and extends it.
+    # Full tier (max score 9000): raise via NOC_RL_META_ADS_RPS / _BURST.
+    # 2026-12-03: a live report batch was blocked after 1 of 5 properties.
+    "meta_ads": BucketConfig(rate_per_sec=0.1, burst=20.0, max_retries=2, max_retry_after=60.0),
     "google": BucketConfig(rate_per_sec=8.0, burst=16.0),
     "youtube": BucketConfig(rate_per_sec=3.0, burst=6.0),
     "whatsapp": BucketConfig(rate_per_sec=5.0, burst=10.0),

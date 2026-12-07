@@ -39,6 +39,8 @@ export function createQueryClient(): QueryClient {
   return new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
+        // Opt-out for a module that renders its own inline error state (query `meta: { suppressErrorToast: true }`).
+        if (query.meta?.suppressErrorToast === true) return;
         const suppressed = query.meta?.suppressErrorToastStatuses as
           | number[]
           | undefined;

@@ -1,0 +1,495 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/comandos/contrato_banco_assinado",
+    "body": {
+      "expected_version": 44,
+      "trilha": "financiamento"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "processo_id": "00000000-0000-4000-8000-000000000001",
+        "versao": 45,
+        "eventos": [
+          {
+            "seq": 45,
+            "nome": "contrato_banco_assinado",
+            "em": "2026-12-01T12:00:00+00:00"
+          }
+        ],
+        "visao": "ficha",
+        "ficha": {
+          "processo_id": "00000000-0000-4000-8000-000000000001",
+          "versao": 45,
+          "versao_minuta": null,
+          "fase": "em_andamento",
+          "estado": "em_andamento",
+          "modalidade": "financiado",
+          "desfecho": null,
+          "cancelamento": null,
+          "imovel": {
+            "codigo": "AP001",
+            "titulo": "Apartamento 1",
+            "valor_tabela_centavos": 100000000
+          },
+          "comprador": {
+            "nome": "Helena Vasconcelos Teste"
+          },
+          "vendedor": null,
+          "corretor": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Corretor A"
+          },
+          "valor_proposto_centavos": 97000000,
+          "etapa_principal": {
+            "trilha": "registro",
+            "rotulo": "Registro",
+            "subetapa": {
+              "codigo": "registro_a_protocolar",
+              "rotulo": "A protocolar"
+            }
+          },
+          "regua": [
+            {
+              "trilha": "documentos",
+              "rotulo": "Documentos e certidões",
+              "estado": "concluida",
+              "subetapa": {
+                "codigo": "aprovado_pelo_juridico",
+                "rotulo": "Aprovados pelo jurídico"
+              }
+            },
+            {
+              "trilha": "contrato",
+              "rotulo": "Contrato de compra e venda",
+              "estado": "concluida",
+              "subetapa": {
+                "codigo": "assinado",
+                "rotulo": "Assinado"
+              }
+            },
+            {
+              "trilha": "sinal",
+              "rotulo": "Sinal",
+              "estado": "concluida",
+              "subetapa": {
+                "codigo": "pago",
+                "rotulo": "Pago"
+              }
+            },
+            {
+              "trilha": "financiamento",
+              "rotulo": "Financiamento",
+              "estado": "concluida",
+              "subetapa": {
+                "codigo": "assinado",
+                "rotulo": "Assinado"
+              }
+            },
+            {
+              "trilha": "registro",
+              "rotulo": "Registro",
+              "estado": "nao_iniciada",
+              "subetapa": null
+            },
+            {
+              "trilha": "encerramento",
+              "rotulo": "Encerramento",
+              "estado": "nao_iniciada",
+              "subetapa": null
+            }
+          ],
+          "trilhas": {
+            "documentos": {
+              "estado": "concluida",
+              "subetapa": {
+                "codigo": "aprovado_pelo_juridico",
+                "rotulo": "Aprovados pelo jurídico"
+              },
+              "campos": {},
+              "proxima_acao": null,
+              "prazo_situacao": "sem_prazo",
+              "bloqueios": [],
+              "acoes_permitidas": [
+                "campos_da_trilha_atualizados",
+                "proxima_acao_definida",
+                "subetapa_corrigida"
+              ],
+              "flags": []
+            },
+            "contrato": {
+              "estado": "concluida",
+              "subetapa": {
+                "codigo": "assinado",
+                "rotulo": "Assinado"
+              },
+              "campos": {
+                "modalidade_de_assinatura": "d4sign"
+              },
+              "proxima_acao": null,
+              "prazo_situacao": "sem_prazo",
+              "bloqueios": [],
+              "acoes_permitidas": [
+                "campos_da_trilha_atualizados",
+                "proxima_acao_definida",
+                "subetapa_corrigida"
+              ],
+              "flags": []
+            },
+            "sinal": {
+              "estado": "concluida",
+              "subetapa": {
+                "codigo": "pago",
+                "rotulo": "Pago"
+              },
+              "campos": {
+                "data_paga": "2026-12-07"
+              },
+              "proxima_acao": null,
+              "prazo_situacao": "sem_prazo",
+              "bloqueios": [],
+              "acoes_permitidas": [
+                "campos_da_trilha_atualizados",
+                "proxima_acao_definida",
+                "subetapa_corrigida"
+              ],
+              "flags": []
+            },
+            "financiamento": {
+              "estado": "concluida",
+              "subetapa": {
+                "codigo": "assinado",
+                "rotulo": "Assinado"
+              },
+              "campos": {
+                "itbi_municipio": "sao_paulo",
+                "itbi_valor": 1500000,
+                "itbi_data_emissao": "2026-12-07",
+                "itbi_prazo_legal": "2026-12-22"
+              },
+              "proxima_acao": null,
+              "prazo_situacao": "sem_prazo",
+              "bloqueios": [],
+              "acoes_permitidas": [
+                "campos_da_trilha_atualizados",
+                "proxima_acao_definida",
+                "subetapa_corrigida"
+              ],
+              "flags": []
+            },
+            "registro": {
+              "estado": "nao_iniciada",
+              "subetapa": {
+                "codigo": "registro_a_protocolar",
+                "rotulo": "A protocolar"
+              },
+              "campos": {},
+              "proxima_acao": null,
+              "prazo_situacao": "sem_prazo",
+              "bloqueios": [],
+              "acoes_permitidas": [
+                "registro_protocolado",
+                "campos_da_trilha_atualizados",
+                "proxima_acao_definida",
+                "subetapa_corrigida"
+              ],
+              "flags": []
+            },
+            "encerramento": {
+              "estado": "nao_iniciada",
+              "subetapa": {
+                "codigo": "pagamento_aguardando_liberacao",
+                "rotulo": "Pagamento aguardando liberação"
+              },
+              "campos": {},
+              "proxima_acao": null,
+              "prazo_situacao": "sem_prazo",
+              "bloqueios": [
+                {
+                  "guarda": "registro_concluido_ou_nao_financiado",
+                  "evento": "vendedor_pago",
+                  "rotulo": "Vendedor foi pago",
+                  "faltando": [
+                    "Falta concluir o registro do imóvel."
+                  ]
+                }
+              ],
+              "acoes_permitidas": [
+                "vendedor_pago",
+                "campos_da_trilha_atualizados",
+                "proxima_acao_definida",
+                "subetapa_corrigida"
+              ],
+              "flags": []
+            }
+          },
+          "proposta": {
+            "rodada_atual": 4,
+            "ultima": {
+              "rodada_n": 4,
+              "lado": "comprador",
+              "composicao": {
+                "valor_proposto_centavos": 97000000,
+                "sinal": {
+                  "valor_centavos": 5000000,
+                  "vencimento": "ate_48h",
+                  "data": null
+                },
+                "entradas": [
+                  {
+                    "valor_centavos": 15000000,
+                    "marco": "na_assinatura",
+                    "data": null
+                  }
+                ],
+                "fgts_centavos": 5000000,
+                "saldo": {
+                  "valor_centavos": 72000000,
+                  "via": "financiamento_bancario"
+                },
+                "banco": "caixa",
+                "origem_financiamento": "vai_fazer_com_a_one"
+              },
+              "validade": "2026-12-17",
+              "criado_em": "2026-12-01T12:00:01+00:00",
+              "criado_por": {
+                "nome": "Gilson"
+              },
+              "resposta": "aceita",
+              "respondida_em": "2026-12-01T12:00:02+00:00"
+            },
+            "rodadas": [
+              {
+                "rodada_n": 1,
+                "lado": "comprador",
+                "composicao": {
+                  "valor_proposto_centavos": 100000000,
+                  "sinal": {
+                    "valor_centavos": 5000000,
+                    "vencimento": "ate_48h",
+                    "data": null
+                  },
+                  "entradas": [
+                    {
+                      "valor_centavos": 15000000,
+                      "marco": "na_assinatura",
+                      "data": null
+                    }
+                  ],
+                  "fgts_centavos": 5000000,
+                  "saldo": {
+                    "valor_centavos": 75000000,
+                    "via": "financiamento_bancario"
+                  },
+                  "banco": "caixa",
+                  "origem_financiamento": "vai_fazer_com_a_one"
+                },
+                "validade": "2026-12-17",
+                "criado_em": "2026-12-01T12:00:03+00:00",
+                "criado_por": {
+                  "nome": "Corretor A"
+                },
+                "resposta": "contraproposta",
+                "respondida_em": "2026-12-01T12:00:04+00:00"
+              },
+              {
+                "rodada_n": 2,
+                "lado": "vendedor",
+                "composicao": {
+                  "valor_proposto_centavos": 100000000,
+                  "sinal": {
+                    "valor_centavos": 5000000,
+                    "vencimento": "ate_48h",
+                    "data": null
+                  },
+                  "entradas": [
+                    {
+                      "valor_centavos": 15000000,
+                      "marco": "na_assinatura",
+                      "data": null
+                    }
+                  ],
+                  "fgts_centavos": 5000000,
+                  "saldo": {
+                    "valor_centavos": 75000000,
+                    "via": "financiamento_bancario"
+                  },
+                  "banco": "caixa",
+                  "origem_financiamento": "vai_fazer_com_a_one"
+                },
+                "validade": null,
+                "criado_em": "2026-12-01T12:00:04+00:00",
+                "criado_por": {
+                  "nome": "Gilson"
+                },
+                "resposta": "contraproposta",
+                "respondida_em": "2026-12-01T12:00:05+00:00"
+              },
+              {
+                "rodada_n": 3,
+                "lado": "comprador",
+                "composicao": {
+                  "valor_proposto_centavos": 97000000,
+                  "sinal": {
+                    "valor_centavos": 5000000,
+                    "vencimento": "ate_48h",
+                    "data": null
+                  },
+                  "entradas": [
+                    {
+                      "valor_centavos": 15000000,
+                      "marco": "na_assinatura",
+                      "data": null
+                    }
+                  ],
+                  "fgts_centavos": 5000000,
+                  "saldo": {
+                    "valor_centavos": 72000000,
+                    "via": "financiamento_bancario"
+                  },
+                  "banco": "caixa",
+                  "origem_financiamento": "vai_fazer_com_a_one"
+                },
+                "validade": null,
+                "criado_em": "2026-12-01T12:00:05+00:00",
+                "criado_por": {
+                  "nome": "Corretor A"
+                },
+                "resposta": "expirada",
+                "respondida_em": "2026-12-01T12:00:06+00:00"
+              },
+              {
+                "rodada_n": 4,
+                "lado": "comprador",
+                "composicao": {
+                  "valor_proposto_centavos": 97000000,
+                  "sinal": {
+                    "valor_centavos": 5000000,
+                    "vencimento": "ate_48h",
+                    "data": null
+                  },
+                  "entradas": [
+                    {
+                      "valor_centavos": 15000000,
+                      "marco": "na_assinatura",
+                      "data": null
+                    }
+                  ],
+                  "fgts_centavos": 5000000,
+                  "saldo": {
+                    "valor_centavos": 72000000,
+                    "via": "financiamento_bancario"
+                  },
+                  "banco": "caixa",
+                  "origem_financiamento": "vai_fazer_com_a_one"
+                },
+                "validade": "2026-12-17",
+                "criado_em": "2026-12-01T12:00:01+00:00",
+                "criado_por": {
+                  "nome": "Gilson"
+                },
+                "resposta": "aceita",
+                "respondida_em": "2026-12-01T12:00:02+00:00"
+              }
+            ],
+            "forma": "financiado",
+            "validade": "2026-12-17",
+            "proxima_acao": null
+          },
+          "concorrentes": [],
+          "participantes_total": 1,
+          "nao_vistos": 6,
+          "pode": {
+            "aprovar_minuta": true,
+            "exportar_pasta": false,
+            "conceder_acesso": true,
+            "encerrar": true,
+            "reabrir": false,
+            "ver_financeiro": true
+          },
+          "passos_possiveis": [
+            {
+              "comando": "registro_protocolado",
+              "trilha": "registro",
+              "rotulo": "Registro protocolado",
+              "tipo": "principal",
+              "pede": [
+                {
+                  "chave": "data_entrada_cartorio",
+                  "rotulo": "Data de entrada no cartório",
+                  "tipo": "data",
+                  "onde": "data",
+                  "obrigatorio": true
+                },
+                {
+                  "chave": "protocolo",
+                  "rotulo": "Número do protocolo",
+                  "tipo": "texto",
+                  "onde": "data",
+                  "obrigatorio": true
+                }
+              ],
+              "bloqueado": null,
+              "aal2": false,
+              "confirmar": null
+            },
+            {
+              "comando": "vendedor_pago",
+              "trilha": "encerramento",
+              "rotulo": "Vendedor foi pago",
+              "tipo": "secundario",
+              "pede": [
+                {
+                  "chave": "pagamento_data_paga",
+                  "rotulo": "Data do pagamento",
+                  "tipo": "data",
+                  "onde": "data",
+                  "obrigatorio": false
+                }
+              ],
+              "bloqueado": "Falta concluir o registro do imóvel.",
+              "aal2": false,
+              "confirmar": null
+            },
+            {
+              "comando": "processo_encerrado",
+              "trilha": null,
+              "rotulo": "Encerrar a venda",
+              "tipo": "secundario",
+              "pede": [],
+              "bloqueado": "Faltam etapas a concluir, inclusive a nota fiscal.",
+              "aal2": false,
+              "confirmar": "Encerrar a venda? Depois de encerrada ela sai da lista e só o dono pode reabrir."
+            },
+            {
+              "comando": "processo_cancelado",
+              "trilha": null,
+              "rotulo": "Cancelar a venda",
+              "tipo": "perigo",
+              "pede": [
+                {
+                  "chave": "motivo",
+                  "rotulo": "Motivo",
+                  "tipo": "texto",
+                  "onde": "motivo",
+                  "obrigatorio": true
+                }
+              ],
+              "bloqueado": null,
+              "aal2": false,
+              "confirmar": "Cancelar a venda? O imóvel volta a ficar livre para novas propostas."
+            }
+          ],
+          "agora": {
+            "frase": "Falta protocolar o registro no cartório.",
+            "com_quem": null,
+            "prazo": null
+          }
+        }
+      }
+    }
+  }
+}

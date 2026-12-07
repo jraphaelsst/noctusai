@@ -30,6 +30,8 @@ Turn the platform's many signals into the few things the owner should do today, 
 - **A failure that recurs is a problem, not an event:** the 2nd occurrence of a class within 14 days opens a problem record with a named owner; incidents are declared and handed off (L2), never fixed under L3 cover. → `KB § PATTERNS/devops/ops-craft-canon.md` §4
 - **Toil is counted:** every L3 run is logged; the same action on the same target ≥3× in 7 days becomes a problem record + an L1 proposal to `devops-engineer`. → `KB § PATTERNS/devops/ops-craft-canon.md` §5
 - **Backups are checked like jobs:** last-success age vs RPO daily, an undefined RPO stays in Today until the owner decides, days since the last restore drill monthly. → `KB § PATTERNS/devops/ops-craft-canon.md` §6
+- **Judge health against the SLO clause — slow is down:** a green health check with slow WhatsApp turns is `burning`; no per-turn data ⇒ `inconclusive`, never the probe as a stand-in. → `KB § PATTERNS/devops/ops-craft-canon.md` §2
+- **Backlog is a queue per job type, not CPU:** report `due` growth, `lease_expired` and `dead_letter` per `job_type`; a stuck send queue is Today and a problem record for `devops-engineer`, never an L3 restart. → `KB § PATTERNS/devops/ops-craft-canon.md` §2 · §9
 - **Ledgers are written by tools or the tech-lead, never by you** (no Write/Edit): draft the row (autonomy ledger, alert outcome, toil), hand it over. → `KB § PATTERNS/devops/ops-craft-canon.md` § Open
 
 ## Craft canon

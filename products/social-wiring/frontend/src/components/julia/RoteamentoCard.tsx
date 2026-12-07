@@ -8,18 +8,18 @@ import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { mensagemErroJulia } from "@/hooks/useJuliaAgente";
 import { useAtualizarLinha, type LinhaRoteamento, type LinhaUpdate, type Roteamento } from "@/hooks/useJuliaRoteamento";
-import { useTeamMembers } from "@/hooks/useTeam";
+import { rotuloCandidato } from "./rotuloCandidato";
 
 function LinhaRow({
   linha,
   isAdmin,
   admins,
-  membrosErro,
+  dono,
 }: {
   linha: LinhaRoteamento;
   isAdmin: boolean;
-  admins: { id: string; nome: string }[];
-  membrosErro: boolean;
+  admins: { id: string; nome: string | null; telefone: string | null }[];
+  dono: { nome: string | null; telefone: string | null } | null;
 }) {
   const atualizar = useAtualizarLinha();
   const [erro, setErro] = useState<string | null>(null);
@@ -66,30 +66,24 @@ function LinhaRow({
             )
           }
         >
-          <option value="">Dono da organização (padrão)</option>
+          <option value="">{dono ? `Dono da organização (padrão): ${rotuloCandidato(dono)}` : "Dono da organização (padrão)"}</option>
           {alvoForaDaLista && <option value={alvo!}>Usuário configurado (fora da lista)</option>}
           {admins.map((a) => (
             <option key={a.id} value={a.id}>
-              {a.nome}
+              {rotuloCandidato(a)}
             </option>
           ))}
         </select>
-        {membrosErro && (
-          <p className="text-xs text-muted-foreground" data-testid="membros-erro">
-            Não foi possível listar os membros; só o dono da organização está disponível.
-          </p>
-        )}
       </div>
     </li>
   );
 }
 
 export function RoteamentoCard({ data, isAdmin }: { data: Roteamento; isAdmin: boolean }) {
-  const team = useTeamMembers();
-  // Only owner/admin of the org can receive a handoff (server re-checks: 422 destinatario_invalido).
-  const admins = (team.data ?? [])
-    .filter((m) => m.org_role === "owner" || m.org_role === "admin")
-    .map((m) => ({ id: m.id, nome: m.nome || m.email }));
+  // Owner/admin of the org with their noc WhatsApp, from the same payload (server re-checks: 422 destinatario_invalido).
+  const admins = data.candidatos ?? [];
+  const donoId = data.destino_handoff_padrao.user_id;
+  const dono = admins.find((a) => a.id === donoId) ?? null;
 
   return (
     <Card data-testid="julia-roteamento-card">
@@ -113,7 +107,7 @@ export function RoteamentoCard({ data, isAdmin }: { data: Roteamento; isAdmin: b
         ) : (
           <ul className="space-y-3">
             {data.linhas.map((l) => (
-              <LinhaRow key={l.connection_id} linha={l} isAdmin={isAdmin} admins={admins} membrosErro={team.isError} />
+              <LinhaRow key={l.connection_id} linha={l} isAdmin={isAdmin} admins={admins} dono={dono} />
             ))}
           </ul>
         )}

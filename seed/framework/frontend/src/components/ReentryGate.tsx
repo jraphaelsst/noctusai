@@ -37,12 +37,19 @@ export interface ReentryGateProps {
   navigate?: CoreNavigate;
 }
 
-/** Shown when the loop guard stops the automatic round trips, or a Landing-less product was signed out. */
-function EntrarFallback({ url, onClick }: { url: string; onClick: () => void }) {
+/**
+ * Shown when the loop guard stops the automatic round trips, a Landing-less product was signed out, or another window of this
+ * browser is already on its way to the login (`waiting`). Always a sentence and an "Entrar" button, never a bare skeleton.
+ */
+function EntrarFallback({ url, onClick, waiting }: { url: string; onClick: () => void; waiting?: boolean }) {
   return (
     <main className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center gap-4 p-6 text-center">
-      <h1 className="text-xl font-semibold">Entre para continuar</h1>
-      <p className="text-sm text-muted-foreground">Sua sessão não pôde ser retomada automaticamente. Entre pelo NoctusAI para voltar.</p>
+      <h1 className="text-xl font-semibold">{waiting ? "Estamos entrando em outra janela" : "Entre para continuar"}</h1>
+      <p className="text-base text-muted-foreground">
+        {waiting
+          ? "Outra janela deste navegador já está abrindo o login. Assim que ela terminar, esta aqui continua sozinha. Se preferir, toque em Entrar."
+          : "Sua sessão não pôde ser retomada automaticamente. Entre pelo NoctusAI para voltar."}
+      </p>
       <a
         href={url}
         onClick={onClick}
@@ -61,6 +68,8 @@ export function ReentryGate({ slug, coreUrl, Landing, navigate = defaultCoreNavi
   const [phase] = useState<"fresh" | "lost">(() => (wasSessionLost() ? "lost" : "fresh"));
   const [settled, setSettled] = useState(phase === "fresh");
   const [stopped, setStopped] = useState(false);
+  // A sibling window holds the lock / a fresh stamp: say so instead of showing a skeleton until it finishes (or 60 s pass).
+  const [waiting, setWaiting] = useState(false);
 
   // Core said "no session": remember it, drop the fragment from the URL, no error.
   useEffect(() => {
@@ -108,6 +117,7 @@ export function ReentryGate({ slug, coreUrl, Landing, navigate = defaultCoreNavi
         wait = whenVisible();
         void run();
       } else if (out.status === "deferred") {
+        setWaiting(true);
         // A sibling window is entering: its SIGNED_IN broadcast unmounts this gate. Re-check only if it never does.
         retry = setTimeout(() => {
           wait = whenVisible();
@@ -126,6 +136,9 @@ export function ReentryGate({ slug, coreUrl, Landing, navigate = defaultCoreNavi
   if (stopped || (decision?.kind === "landing" && !Landing)) {
     const loginUrl = buildCoreEntryUrl({ coreUrl, slug, next, prompt: "login" });
     return <EntrarFallback url={loginUrl} onClick={() => clearReentryTrips()} />;
+  }
+  if (waiting && coreDecision) {
+    return <EntrarFallback waiting url={buildCoreEntryUrl({ coreUrl, slug, next, prompt: "login" })} onClick={() => clearReentryTrips()} />;
   }
   if (decision?.kind === "landing" && pathname === "/" && Landing) {
     return (

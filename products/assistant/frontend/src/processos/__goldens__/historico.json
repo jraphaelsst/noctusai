@@ -1,0 +1,879 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/historico",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "seq": 54,
+          "quando": "2026-12-01T12:00:00+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "processo_encerrado",
+          "trilha": null,
+          "titulo": "Venda encerrada",
+          "antes": "Em andamento",
+          "depois": "Encerrado",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 53,
+          "quando": "2026-12-01T12:00:01+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "nota_fiscal_emitida",
+          "trilha": "encerramento",
+          "titulo": "Nota fiscal emitida",
+          "antes": "Nota fiscal a emitir",
+          "depois": "Nota fiscal emitida",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 52,
+          "quando": "2026-12-01T12:00:02+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "nota_fiscal_solicitada",
+          "trilha": "encerramento",
+          "titulo": "Nota fiscal pedida",
+          "antes": "Chaves entregues",
+          "depois": "Nota fiscal a emitir",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 51,
+          "quando": "2026-12-01T12:00:03+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "chaves_entregues",
+          "trilha": "encerramento",
+          "titulo": "Chaves entregues",
+          "antes": "Chaves agendadas",
+          "depois": "Chaves entregues",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 50,
+          "quando": "2026-12-01T12:00:04+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "chaves_agendadas",
+          "trilha": "encerramento",
+          "titulo": "Chaves agendadas",
+          "antes": "Vendedor pago",
+          "depois": "Chaves agendadas",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 49,
+          "quando": "2026-12-01T12:00:05+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "vendedor_pago",
+          "trilha": "encerramento",
+          "titulo": "Vendedor foi pago",
+          "antes": "Pagamento aguardando liberação",
+          "depois": "Vendedor pago",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 48,
+          "quando": "2026-12-01T12:00:06+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "registro_concluido",
+          "trilha": "registro",
+          "titulo": "Registro concluído",
+          "antes": "Taxas pagas",
+          "depois": "Registrado",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 47,
+          "quando": "2026-12-01T12:00:07+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "registro_emolumentos_pagos",
+          "trilha": "registro",
+          "titulo": "Taxas do registro pagas",
+          "antes": "Protocolado",
+          "depois": "Taxas pagas",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 46,
+          "quando": "2026-12-01T12:00:08+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "registro_protocolado",
+          "trilha": "registro",
+          "titulo": "Registro protocolado",
+          "antes": "A protocolar",
+          "depois": "Protocolado",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 45,
+          "quando": "2026-12-01T12:00:09+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "contrato_banco_assinado",
+          "trilha": "financiamento",
+          "titulo": "Contrato do banco assinado",
+          "antes": "Assinatura no banco agendada",
+          "depois": "Assinado",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 44,
+          "quando": "2026-12-01T12:00:10+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "assinatura_banco_agendada",
+          "trilha": "financiamento",
+          "titulo": "Assinatura no banco agendada",
+          "antes": "ITBI pago",
+          "depois": "Assinatura no banco agendada",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 43,
+          "quando": "2026-12-01T12:00:11+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "itbi_pago",
+          "trilha": "financiamento",
+          "titulo": "ITBI foi pago",
+          "antes": "ITBI aguardando pagamento",
+          "depois": "ITBI pago",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 42,
+          "quando": "2026-12-01T12:00:12+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "itbi_pagamento_aguardado",
+          "trilha": "financiamento",
+          "titulo": "Guia do ITBI enviada para pagamento",
+          "antes": "Guia do ITBI emitida",
+          "depois": "ITBI aguardando pagamento",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 41,
+          "quando": "2026-12-01T12:00:13+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "itbi_guia_emitida",
+          "trilha": "financiamento",
+          "titulo": "Guia do ITBI emitida",
+          "antes": "Contrato do banco aprovado",
+          "depois": "Guia do ITBI emitida",
+          "motivo": "Texto de motivo",
+          "correlation_id": null
+        },
+        {
+          "seq": 40,
+          "quando": "2026-12-01T12:00:14+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "contrato_banco_aprovado",
+          "trilha": "financiamento",
+          "titulo": "Banco aprovou o contrato",
+          "antes": "Contrato em análise no banco",
+          "depois": "Contrato do banco aprovado",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 39,
+          "quando": "2026-12-01T12:00:15+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "contrato_banco_em_analise_pelo_banco",
+          "trilha": "financiamento",
+          "titulo": "Banco está analisando o contrato",
+          "antes": "Contrato enviado ao banco",
+          "depois": "Contrato em análise no banco",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 38,
+          "quando": "2026-12-01T12:00:16+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "contrato_banco_enviado_ao_banco",
+          "trilha": "financiamento",
+          "titulo": "Contrato enviado ao banco",
+          "antes": "Contrato do banco em preparo",
+          "depois": "Contrato enviado ao banco",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 37,
+          "quando": "2026-12-01T12:00:17+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "analise_juridica_concluida",
+          "trilha": "financiamento",
+          "titulo": "Análise jurídica concluída",
+          "antes": "Análise jurídica",
+          "depois": "Contrato do banco em preparo",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 36,
+          "quando": "2026-12-01T12:00:18+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "analise_juridica_iniciada",
+          "trilha": "financiamento",
+          "titulo": "Análise jurídica começou",
+          "antes": "Laudo emitido",
+          "depois": "Análise jurídica",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 35,
+          "quando": "2026-12-01T12:00:19+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "laudo_emitido",
+          "trilha": "financiamento",
+          "titulo": "Laudo emitido",
+          "antes": "Vistoria agendada",
+          "depois": "Laudo emitido",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 34,
+          "quando": "2026-12-01T12:00:20+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "vistoria_agendada",
+          "trilha": "financiamento",
+          "titulo": "Vistoria agendada",
+          "antes": "Crédito aprovado",
+          "depois": "Vistoria agendada",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 33,
+          "quando": "2026-12-01T12:00:21+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "credito_aprovado",
+          "trilha": "financiamento",
+          "titulo": "Crédito aprovado",
+          "antes": "Análise de crédito",
+          "depois": "Crédito aprovado",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 32,
+          "quando": "2026-12-01T12:00:22+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "analise_de_credito_iniciada",
+          "trilha": "financiamento",
+          "titulo": "Análise de crédito começou",
+          "antes": "Simulação feita",
+          "depois": "Análise de crédito",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 31,
+          "quando": "2026-12-01T12:00:23+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "simulacao_realizada",
+          "trilha": "financiamento",
+          "titulo": "Simulação feita",
+          "antes": "Documentos do comprador",
+          "depois": "Simulação feita",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 30,
+          "quando": "2026-12-01T12:00:24+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "ccv_assinado",
+          "trilha": "contrato",
+          "titulo": "Contrato assinado",
+          "antes": "Aguardando assinatura",
+          "depois": "Assinado",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 29,
+          "quando": "2026-12-01T12:00:25+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "ccv_enviado_para_assinatura",
+          "trilha": "contrato",
+          "titulo": "Contrato enviado para assinatura",
+          "antes": "Em revisão pelas partes",
+          "depois": "Aguardando assinatura",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 28,
+          "quando": "2026-12-01T12:00:26+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "minuta_enviada_as_partes",
+          "trilha": "contrato",
+          "titulo": "Contrato enviado às partes",
+          "antes": "Aprovado",
+          "depois": "Em revisão pelas partes",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 27,
+          "quando": "2026-12-01T12:00:27+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "minuta_aprovada",
+          "trilha": "contrato",
+          "titulo": "Contrato aprovado",
+          "antes": "Aguardando aprovação",
+          "depois": "Aprovado",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 26,
+          "quando": "2026-12-01T12:00:28+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "minuta_enviada_para_aprovacao",
+          "trilha": "contrato",
+          "titulo": "Contrato enviado para aprovação",
+          "antes": "Em redação",
+          "depois": "Aguardando aprovação",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 25,
+          "quando": "2026-12-01T12:00:29+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documentos_aprovados_pelo_juridico",
+          "trilha": "documentos",
+          "titulo": "Documentos aprovados",
+          "antes": "Certidões emitidas",
+          "depois": "Aprovados pelo jurídico",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 24,
+          "quando": "2026-12-01T12:00:30+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "certidoes_emitidas",
+          "trilha": "documentos",
+          "titulo": "Certidões emitidas",
+          "antes": "Completos",
+          "depois": "Certidões emitidas",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 23,
+          "quando": "2026-12-01T12:00:31+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documentos_completos",
+          "trilha": "documentos",
+          "titulo": "Documentos completos",
+          "antes": "Solicitados",
+          "depois": "Completos",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 22,
+          "quando": "2026-12-01T12:00:32+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documentos_solicitados",
+          "trilha": "documentos",
+          "titulo": "Documentos foram pedidos",
+          "antes": "A solicitar",
+          "depois": "Solicitados",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 21,
+          "quando": "2026-12-01T12:00:33+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "sinal_pago",
+          "trilha": "sinal",
+          "titulo": "Sinal foi pago",
+          "antes": "Aguardando pagamento",
+          "depois": "Pago",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 20,
+          "quando": "2026-12-01T12:00:34+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "financeiro_atualizado",
+          "trilha": null,
+          "titulo": "Financeiro atualizado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 19,
+          "quando": "2026-12-01T12:00:35+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "contrato_versao_gerada",
+          "trilha": null,
+          "titulo": "Nova versão do contrato",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 18,
+          "quando": "2026-12-01T12:00:36+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": "contrato",
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 17,
+          "quando": "2026-12-01T12:00:37+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "acesso_revogado",
+          "trilha": null,
+          "titulo": "Acesso retirado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 16,
+          "quando": "2026-12-01T12:00:38+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "acesso_concedido",
+          "trilha": null,
+          "titulo": "Acesso concedido",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 15,
+          "quando": "2026-12-01T12:00:39+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000003",
+            "nome": "Josi",
+            "papel": "admin"
+          },
+          "evento": "comentario_publicado",
+          "trilha": null,
+          "titulo": "Recado ao corretor",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 14,
+          "quando": "2026-12-01T12:00:40+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000003",
+            "nome": "Josi",
+            "papel": "admin"
+          },
+          "evento": "comentario_adicionado",
+          "trilha": "contrato",
+          "titulo": "Recado da equipe",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 13,
+          "quando": "2026-12-01T12:00:41+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "proposta_aceita",
+          "trilha": null,
+          "titulo": "Proposta aceita",
+          "antes": "Em avaliação",
+          "depois": "Em andamento",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 12,
+          "quando": "2026-12-01T12:00:42+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "proposta_avaliacao_iniciada",
+          "trilha": null,
+          "titulo": "Avaliação começou",
+          "antes": "Recebida",
+          "depois": "Em avaliação",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 11,
+          "quando": "2026-12-01T12:00:43+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "proposta_renovada",
+          "trilha": null,
+          "titulo": "Proposta renovada",
+          "antes": "Expirada",
+          "depois": "Recebida",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 10,
+          "quando": "2026-12-01T12:00:44+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "proposta_expirada",
+          "trilha": null,
+          "titulo": "Proposta expirou",
+          "antes": "Contraproposta",
+          "depois": "Expirada",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 9,
+          "quando": "2026-12-01T12:00:45+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000004",
+            "nome": "Corretor A",
+            "papel": "corretor"
+          },
+          "evento": "contraproposta_do_comprador_registrada",
+          "trilha": null,
+          "titulo": "Contraproposta do comprador registrada",
+          "antes": "Contraproposta",
+          "depois": "Contraproposta",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 8,
+          "quando": "2026-12-01T12:00:46+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "contraproposta_do_vendedor_registrada",
+          "trilha": null,
+          "titulo": "Contraproposta do vendedor registrada",
+          "antes": "Em negociação",
+          "depois": "Contraproposta",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 7,
+          "quando": "2026-12-01T12:00:47+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "proposta_avaliada",
+          "trilha": null,
+          "titulo": "Proposta seguiu para a negociação",
+          "antes": "Em avaliação",
+          "depois": "Em negociação",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 6,
+          "quando": "2026-12-01T12:00:48+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "proposta_avaliacao_iniciada",
+          "trilha": null,
+          "titulo": "Avaliação começou",
+          "antes": "Recebida",
+          "depois": "Em avaliação",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 5,
+          "quando": "2026-12-01T12:00:49+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000004",
+            "nome": "Corretor A",
+            "papel": "corretor"
+          },
+          "evento": "proposta_reenviada",
+          "trilha": null,
+          "titulo": "Proposta reenviada",
+          "antes": "Devolvida ao corretor",
+          "depois": "Recebida",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 4,
+          "quando": "2026-12-01T12:00:50+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "proposta_devolvida_ao_corretor",
+          "trilha": null,
+          "titulo": "Proposta devolvida ao corretor",
+          "antes": "Em avaliação",
+          "depois": "Devolvida ao corretor",
+          "motivo": "Texto de motivo",
+          "correlation_id": null
+        },
+        {
+          "seq": 3,
+          "quando": "2026-12-01T12:00:51+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "proposta_avaliacao_iniciada",
+          "trilha": null,
+          "titulo": "Avaliação começou",
+          "antes": "Recebida",
+          "depois": "Em avaliação",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 2,
+          "quando": "2026-12-01T12:00:52+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000004",
+            "nome": "Corretor A",
+            "papel": "corretor"
+          },
+          "evento": "acesso_concedido",
+          "trilha": null,
+          "titulo": "Acesso concedido",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 1,
+          "quando": "2026-12-01T12:00:53+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000004",
+            "nome": "Corretor A",
+            "papel": "corretor"
+          },
+          "evento": "proposta_registrada",
+          "trilha": null,
+          "titulo": "Proposta registrada",
+          "antes": null,
+          "depois": "Recebida",
+          "motivo": null,
+          "correlation_id": null
+        }
+      ],
+      "total": 54
+    }
+  }
+}

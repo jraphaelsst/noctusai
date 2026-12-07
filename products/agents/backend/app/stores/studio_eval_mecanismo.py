@@ -17,6 +17,7 @@ from app.studio.eval_um_por_usuario import RunEmAndamento
 from app.studio.eval_mecanismo import (
     Caso,
     MecanismoGateRun,
+    CasoResultado,
     MecanismoRequisito,
     SuiteResultado,
 )
@@ -42,7 +43,16 @@ class MecanismoStore(Protocol):
         limite_usd: float | None, started_by: UUID, total_casos: int,
     ) -> UUID: ...
 
-    def finish_run(self, org_id: UUID, run_id: UUID, resultado: SuiteResultado, *, driver: str) -> None: ...
+    def registrar_caso(
+        self, org_id: UUID, run_id: UUID, caso: CasoResultado, *, casos_aprovados: int, custo_usd: float,
+    ) -> None:
+        """Persist ONE finished case's executions now and move the run's running counters (``casos_aprovados``, ``custo_usd``).
+        Idempotent per (case, indice). The run stays ``executando``: only ``concluida`` runs are evidence."""
+        ...
+
+    def finish_run(self, org_id: UUID, run_id: UUID, resultado: SuiteResultado, *, driver: str) -> None:
+        """Final flags/counters; stores only the executions ``registrar_caso`` has not already written."""
+        ...
 
     def em_andamento_do_usuario(self, started_by: UUID) -> list[RunEmAndamento]:
         """The user's mechanism runs still ``executando``, any agent (the one-run-per-user rule)."""
@@ -128,18 +138,35 @@ class FakeMecanismoStore:
             RunEmAndamento(r["id"], r["org_id"], r["agent_id"], "mecanismo", r["status"])
             for r in self.runs.values() if r["started_by"] == started_by and r["status"] == "executando"]
 
+    def _gravar_caso(self, run_id: UUID, cr: CasoResultado) -> None:
+        ja = {(x["case_id"], x["indice"]) for x in self.execucoes[run_id]}
+        for e in cr.execucoes:
+            if (cr.caso.id, e.indice) in ja:
+                continue
+            self.execucoes[run_id].append({
+                "case_id": cr.caso.id, "indice": e.indice, "status": e.status,
+                "falhas": [f.to_dict() for f in e.falhas], "ferramentas": list(e.ferramentas),
+                "custo_usd": e.custo_usd, "duracao_ms": e.duracao_ms,
+                "transcricao": list(e.transcricao),
+            })
+
+    def registrar_caso(
+        self, org_id: UUID, run_id: UUID, caso: CasoResultado, *, casos_aprovados: int, custo_usd: float,
+    ) -> None:
+        row = self.runs.get(run_id)
+        if row is None or row["org_id"] != org_id:
+            raise NotFound(f"mechanism run {run_id} not found")
+        if row["status"] != "executando":
+            return
+        self._gravar_caso(run_id, caso)
+        row.update(casos_aprovados=casos_aprovados, custo_usd=custo_usd)
+
     def finish_run(self, org_id: UUID, run_id: UUID, resultado: SuiteResultado, *, driver: str) -> None:
         row = self.runs.get(run_id)
         if row is None or row["org_id"] != org_id:
             raise NotFound(f"mechanism run {run_id} not found")
         for cr in resultado.casos:
-            for e in cr.execucoes:
-                self.execucoes[run_id].append({
-                    "case_id": cr.caso.id, "indice": e.indice, "status": e.status,
-                    "falhas": [f.to_dict() for f in e.falhas], "ferramentas": list(e.ferramentas),
-                    "custo_usd": e.custo_usd, "duracao_ms": e.duracao_ms,
-                    "transcricao": list(e.transcricao),
-                })
+            self._gravar_caso(run_id, cr)
         row.update(
             status="concluida", total_casos=len(resultado.casos), casos_aprovados=resultado.casos_aprovados,
             completa=resultado.completo, aprovado=resultado.aprovado,
@@ -260,7 +287,7 @@ class SupabaseMecanismoStore:
         return [RunEmAndamento(UUID(str(r["id"])), UUID(str(r["org_id"])), UUID(str(r["agent_id"])), "mecanismo", r["status"])
                 for r in rows]
 
-    def finish_run(self, org_id: UUID, run_id: UUID, resultado: SuiteResultado, *, driver: str) -> None:
+    def _inserir_execucoes(self, org_id: UUID, run_id: UUID, casos: Any) -> None:
         execs = [
             {
                 "org_id": str(org_id), "run_id": str(run_id), "case_id": str(cr.caso.id), "indice": e.indice,
@@ -268,11 +295,25 @@ class SupabaseMecanismoStore:
                 "custo_usd": e.custo_usd, "duracao_ms": e.duracao_ms,
                 "transcricao": list(e.transcricao),
             }
-            for cr in resultado.casos for e in cr.execucoes
+            for cr in casos for e in cr.execucoes
         ]
         # Chunked: a PostgREST body is bounded; a suite is small, but never assume.
         for i in range(0, len(execs), 200):
             exec_query(self._t("eval_mecanismo_execucoes").insert(execs[i : i + 200]))
+
+    def registrar_caso(
+        self, org_id: UUID, run_id: UUID, caso: CasoResultado, *, casos_aprovados: int, custo_usd: float,
+    ) -> None:
+        self._inserir_execucoes(org_id, run_id, [caso])
+        exec_query(
+            self._t("eval_mecanismo_runs").update({"casos_aprovados": casos_aprovados, "custo_usd": custo_usd})
+            .eq("org_id", str(org_id)).eq("id", str(run_id)).eq("status", "executando")
+        )
+
+    def finish_run(self, org_id: UUID, run_id: UUID, resultado: SuiteResultado, *, driver: str) -> None:
+        # cases already stored by ``registrar_caso`` are not written twice (the run's own finish only adds what is missing)
+        ja = {str(x["case_id"]) for x in self.list_execucoes(org_id, run_id)}
+        self._inserir_execucoes(org_id, run_id, [cr for cr in resultado.casos if str(cr.caso.id) not in ja])
         exec_query(
             self._t("eval_mecanismo_runs").update({
                 "status": "concluida", "total_casos": len(resultado.casos),

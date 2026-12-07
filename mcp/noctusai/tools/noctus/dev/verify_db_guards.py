@@ -1599,7 +1599,7 @@ _SW_384_PROBES: tuple[GuardProbe, ...] = (
                 op_sql=_r384_insert("ads_breakdown_windows", _BW_OK),
                 match="ads_breakdown_windows_unico", what="a duplicate (org, scope, dims, window) row"),
     _r384_check("ads_report_runs.scope_kind.allowed_values", "ads_report_runs", _RR_OK,
-                guard_name="ads_report_runs_scope_kind_valido", scope_kind="'account'",
+                guard_name="ads_report_runs_scope_kind_valido", scope_kind="'noc-probe-kind'",
                 rationale="Runs are listed per (scope_kind, scope_key); an unknown kind is a run no list returns."),
     _r384_check("ads_report_runs.coverage.allowed_values", "ads_report_runs", _RR_OK,
                 guard_name="ads_report_runs_coverage_valido", coverage_status="'ok'",
@@ -4985,7 +4985,7 @@ _AGENTS_STUDIO_PROBES: tuple[GuardProbe, ...] = (
     ),
     # `conversations.channel_identity_unique` (uq_agents_conversations_channel_ref, migration 025) is retired:
     # migration 035 (Julia v2 M4) DROPS that per-agent index and replaces it with the per-thread identity
-    # `uq_agents_threads_channel` (org, channel, channel_ref) WHERE tipo = 'thread_lead', probed below as
+    # `uq_agents_threads_channel` (org, channel, channel_ref) WHERE tipo = 'thread_lead' (narrowed to active threads by 098 as `uq_agents_threads_channel_ativa`), probed below as
     # `conversations.one_thread_per_channel_ref`. Probing a guard a later migration removes on purpose fails
     # every DB that is past 035 (prod, 2026-10-21) while proving nothing.
     _agents_studio_probe(
@@ -5053,7 +5053,7 @@ def _m(nn: str) -> str:
         "039": "039_julia_v2_skills_compartilhadas.sql", "040": "040_julia_v2_pin_catalogo.sql",
         "042": "042_julia_v2_lead_opt_out_eventos.sql", "043": "043_julia_v2_lead_reativacao.sql",
         "046": "046_julia_v2_proveniencia_canario.sql", "053": "053_renata_cutover.sql",
-        "072": "072_eval_consolidacao.sql",
+        "072": "072_eval_consolidacao.sql", "098": "098_thread_arquivada_reinicio_teste.sql",
     }[nn]
 
 
@@ -5763,11 +5763,13 @@ _AGENTS_JULIA_V2_PROBES: tuple[GuardProbe, ...] = (
                   "rendered as nobody's turn.",
     ),
     _julia_v2_probe(
-        probe_id="conversations.one_thread_per_channel_ref", guard_name="uq_agents_threads_channel",
-        migrations=(_m("035"),), setup="\n    ".join((_JV2_AGENT, _JV2_LEAD, _jv2_thread())),
+        probe_id="conversations.one_thread_per_channel_ref", guard_name="uq_agents_threads_channel_ativa",
+        migrations=(_m("035"), _m("098")), setup="\n    ".join((_JV2_AGENT, _JV2_LEAD, _jv2_thread())),
         attack=_jv2_thread("v_thread2"),
-        fragments=("uq_agents_threads_channel",), what="a second thread for the same (org, channel, chat)",
-        rationale="One shared thread per lead chat (CONTRACT 6.1): two would split the history agents read.",
+        fragments=("uq_agents_threads_channel_ativa",), what="a second ACTIVE thread for the same (org, channel, chat)",
+        rationale="One shared ACTIVE thread per lead chat (CONTRACT 6.1): two would split the history agents read. Migration 098 "
+                  "narrowed the index to status='ativa' so a restarted test thread (arquivada) frees its chat; "
+                  "`uq_agents_threads_channel` (035) is dropped there.",
     ),
     _julia_v2_probe(
         probe_id="conversations.thread_has_a_lead", guard_name="conversations_thread_lead_check",
@@ -8792,19 +8794,10 @@ _SW_179_183_PROBES: tuple[GuardProbe, ...] = (
         sqlstate_condition=_CHECK,
         what="a cliente_imovel_interesses row with an out-of-vocabulary origem",
     ),
-    _sw_junction_probe(
-        probe_id="cliente_imovel_interesses.lead_unico",
-        guard_name="cliente_imovel_interesses_lead_unico",
-        migration=_M182,
-        rationale="An interest comes from at most one lead source (lead_id XOR meta_ads_lead_id).",
-        fixtures=_CLI_INT_FX,
-        ops_sql=(
-            f"    INSERT INTO {_S}.cliente_imovel_interesses (org_id, cliente_id, codigo, lead_id, meta_ads_lead_id)\n"
-            "    VALUES (v_org, v_cliente, v_codigo, gen_random_uuid(), 'noc_probe_meta_lead');"
-        ),
-        sqlstate_condition=_CHECK,
-        what="a cliente_imovel_interesses row with BOTH lead_id and meta_ads_lead_id",
-    ),
+    # NOTE: the 182 `cliente_imovel_interesses_lead_unico` CHECK (and its probe) were retired by SW migration 331 --
+    # an interesse may carry lead_id AND meta_ads_lead_id (the leads row is the Meta lead's mapped twin). With no
+    # CHECK left the probe's insert ran on into the lead_id FK and blocked the 2026-12-06 SW cut, so it is deleted.
+    # Guarded registry-wide by tests/test_db_guard_probe_not_retired.py.
     _sw_junction_probe(
         probe_id="cliente_imovel_interesses.one_live_per_codigo",
         guard_name="uq_sw_cliente_imovel_interesses_vivo",
@@ -13080,7 +13073,7 @@ _ASSISTANT_EVENTOS_APPEND_ONLY_PROBE = GuardProbe(
         "probe creates its own connection + intake row + event through `assistant.append_intake` inside the rolled-back "
         "transaction, borrowing only an existing org id."
     ),
-    sql=_do_block("""
+    sql=_do_block(f"""
 DECLARE
   v_org_id uuid;
   v_conn uuid;
@@ -13126,7 +13119,7 @@ _ASSISTANT_RESPOSTAS_EVENTOS_APPEND_ONLY_PROBE = GuardProbe(
         "Self-provisioning: the probe creates its own connection + intake row + event (`assistant.append_intake`, "
         "`assistant.registrar_resposta`) inside the rolled-back transaction, borrowing only an existing org id."
     ),
-    sql=_do_block("""
+    sql=_do_block(f"""
 DECLARE
   v_org_id uuid;
   v_conn uuid;
@@ -13136,7 +13129,7 @@ BEGIN
   VALUES (v_org_id, gen_random_uuid(), 'noc-probe', 'http://probe.invalid', 'x', 'noc-probe-' || gen_random_uuid()::text, now() - interval '1 day')
   RETURNING id INTO v_conn;
   PERFORM assistant.append_intake(v_org_id, v_conn, 'noc-probe-msg', 'noc-probe-ref', 'chat', 'oi', now());
-  SELECT r.id INTO v_ev FROM assistant.registrar_resposta(v_org_id, v_conn, 'noc-probe-msg', 'enviada', NULL, '{}'::jsonb) r;
+  SELECT r.id INTO v_ev FROM assistant.registrar_resposta(v_org_id, v_conn, 'noc-probe-msg', 'enviada', NULL, '{{}}'::jsonb) r;
   IF v_ev IS NULL THEN
     RAISE EXCEPTION 'NOC_PROBE:no_fixture: registrar_resposta produced no event row';
   END IF;
@@ -13395,6 +13388,49 @@ END;
     )
     for op, stmt in (("UPDATE", "UPDATE assistant.whatsapp_line_events SET reason = 'x' WHERE id = v_ev;"),
                      ("DELETE", "DELETE FROM assistant.whatsapp_line_events WHERE id = v_ev;"))
+)
+
+
+# social_wiring.conversation_retention_events (migration 392, gap L1): the append-only record of what the conversation
+# retention purge simulated / executed. Self-provisioning (no FK, no fixture); every probe rolls back.
+_SW_CONVERSATION_RETENTION_EVENTS_PROBES: tuple[GuardProbe, ...] = tuple(
+    GuardProbe(
+        id=f"social_wiring.conversation_retention_events.{op.lower()}_refused", product="social-wiring",
+        schema="social_wiring", guard_name="guard_conversation_retention_events_append_only", kind="write_refusal",
+        migrations=("393_conversation_retention_events.sql",),
+        rationale=("The conversation-retention event log is the evidence of what the LGPD purge simulated and erased "
+                   "(and the owner's basis for switching it from dry_run to delete): an UPDATE or DELETE would rewrite it."),
+        sql=_do_block(f"""
+DECLARE
+  v_ev uuid;
+BEGIN
+  INSERT INTO social_wiring.conversation_retention_events
+    (run_id, scope, kind, mode, retention_days, cutoff, idle_count, deal_linked_excluded, eligible_count,
+     erased_count, failed_count)
+  VALUES (gen_random_uuid(), 'run', 'retention_purge_simulated', 'dry_run', 180, now(), 0, 0, 0, 0, 0)
+  RETURNING id INTO v_ev;
+  IF v_ev IS NULL THEN
+    RAISE EXCEPTION 'NOC_PROBE:no_fixture: the probe event row was not inserted';
+  END IF;
+  BEGIN
+    {stmt}
+    RAISE EXCEPTION 'NOC_PROBE:permitted: {op} on the append-only retention event log succeeded - the guard did not fire';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
+      RAISE;
+    ELSIF SQLERRM LIKE '%append_only%' THEN
+      RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
+    ELSE
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
+    END IF;
+  END;
+END;
+"""),
+    )
+    for op, stmt in (
+        ("UPDATE", "UPDATE social_wiring.conversation_retention_events SET idle_count = 1 WHERE id = v_ev;"),
+        ("DELETE", "DELETE FROM social_wiring.conversation_retention_events WHERE id = v_ev;"),
+    )
 )
 
 
@@ -15210,6 +15246,63 @@ _SW_376_PROBES: tuple[GuardProbe, ...] = (
 )
 
 
+# ---------------------------------------------------------------------------
+# Registry — social_wiring meeting feedback / config CHECKs (391, F1-C2).
+# ---------------------------------------------------------------------------
+
+_MEETING_MIGRATION = ("391_ads_meeting_brief.sql",)
+_MEETING_FIXTURE_FROM = f"{_SW_SCHEMA}.dec_sessions"
+_MEETING_FIXTURE_DESC = f"no row in {_SW_SCHEMA}.dec_sessions to attach a probe meeting row to"
+
+
+def _meeting_probe(probe_id: str, guard_name: str, table: str, columns_sql: str, values_sql: str, rationale: str,
+                   migrations: tuple[str, ...] = _MEETING_MIGRATION) -> GuardProbe:
+    return GuardProbe(
+        id=probe_id,
+        product="social-wiring",
+        schema=_SW_SCHEMA,
+        guard_name=guard_name,
+        kind="write_refusal",
+        migrations=migrations,
+        rationale=rationale,
+        sql=_insert_check_probe(
+            schema=_SW_SCHEMA,
+            table=table,
+            columns_sql=columns_sql,
+            values_sql=values_sql,
+            fixture_from=_MEETING_FIXTURE_FROM,
+            fixture_description=_MEETING_FIXTURE_DESC,
+            guard_fragment=f'constraint "{guard_name}"',
+        ),
+    )
+
+
+_MEETING_FEEDBACK_COLS = "org_id, session_id, week_start, imovel_code, quality, reason"
+_MEETING_PROBES: tuple[GuardProbe, ...] = (
+    _meeting_probe(
+        "ads_meeting_feedback.quality.allowed_values", guard_name="ads_meeting_feedback_quality", table="ads_meeting_feedback",
+        columns_sql=_MEETING_FEEDBACK_COLS, values_sql="org_id, id, current_date, 'NOC_PROBE', 'otimo', 'outro'",
+        rationale="One's lead-quality verdict is the closed enum bom|misto|ruim: a free value would break every per-property quality metric.",
+    ),
+    _meeting_probe(
+        "ads_meeting_feedback.reason.allowed_values", guard_name="ads_meeting_feedback_reason", table="ads_meeting_feedback",
+        columns_sql=_MEETING_FEEDBACK_COLS, values_sql="org_id, id, current_date, 'NOC_PROBE', 'bom', 'texto livre'",
+        rationale="The quality reason is a closed enum: free text could carry lead data (LGPD) and cannot be aggregated.",
+    ),
+    _meeting_probe(
+        "ads_meeting_configs.version.positive", guard_name="ads_meeting_configs_positive", table="ads_meeting_configs",
+        columns_sql="org_id, version, config, fingerprint", values_sql="org_id, 0, '{}'::jsonb, 'NOC_PROBE'",
+        rationale="Config versions start at 1 (0 is the in-code default): a 0 row would shadow the defaults with an unreviewed snapshot.",
+    ),
+    _meeting_probe(
+        "ads_meeting_events.event_type.allowed_values", guard_name="ads_meeting_events_type", table="ads_meeting_events",
+        columns_sql="org_id, session_id, event_type", values_sql="org_id, id, 'encerrar'",
+        rationale="A meeting's state is derived from its latest lifecycle event: only closed|reopened may exist, or the state is undefined.",
+        migrations=("402_ads_meeting_lifecycle.sql",),
+    ),
+)
+
+
 DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_MATRICULA_PROBES,
     _ASSISTANT_EVENTOS_APPEND_ONLY_PROBE,
@@ -15219,6 +15312,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_ASSISTANT_AI_OUTPUTS_PROBES,
     *_ASSISTANT_FEEDBACK_EVENTS_PROBES,
     *_ASSISTANT_LINE_EVENTS_PROBES,
+    *_SW_CONVERSATION_RETENTION_EVENTS_PROBES,
     _AGENT_PRODUCT_GRANT_ONE_LIVE_PROBE,
     _AGENT_PRODUCT_GRANT_EVENTOS_APPEND_ONLY_PROBE,
     _AGENTS_ONBOARDING_EVENTOS_APPEND_ONLY_PROBE,
@@ -15229,6 +15323,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     _CERTIDAO_ACAO_CHECK_PROBE,
     *_ABERTURA_PROBES,
     _ABERTURA_UNIQUE_PROBE,
+    *_MEETING_PROBES,
     _IMOBILIARIA_CNPJ_UNIQUE_PROBE,
     _CLIENTE_ORIGEM_EXCLUIDA_UNIQUE_PROBE,
     _CS_RESEARCH_ITEM_UNIQUE_PROBE,

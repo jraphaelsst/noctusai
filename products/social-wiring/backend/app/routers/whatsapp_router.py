@@ -70,6 +70,7 @@ from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
 from noctusai_lib.integrations.redis import make_redis_client
+from noctusai_lib.integrations.whatsapp.dedup import WebhookDedup, get_webhook_dedup
 from noctusai_lib.integrations.whatsapp.inbox.ingest import is_non_conversation_jid
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
@@ -112,6 +113,19 @@ from app.services.whatsapp_realtime import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/whatsapp", tags=["whatsapp"])
+
+
+_INBOUND_DEDUP_TTL_SECONDS = 5 * 60
+
+
+def _inbound_dedup(connection_id: Any, redis_client: Any) -> WebhookDedup:
+    """Seed SETNX pre-filter scoped to ONE line: a WhatsApp group id is the same on every
+    line that sits in it, so an unscoped key lets one org's line swallow another's message."""
+    return get_webhook_dedup(
+        redis_client=redis_client,
+        key_prefix=f"whatsapp:msg_seen:{connection_id}:",
+        ttl_seconds=_INBOUND_DEDUP_TTL_SECONDS,
+    )
 
 # ── Background contact auto-registration ──────────────────────────────────────
 # 🔴 BOUNDARY: identity resolution hits WAHA (get_lid_phone + get_contact). It
@@ -801,10 +815,8 @@ async def _process_waha_body(
         return Response(status_code=status.HTTP_200_OK)
     if provider_message_id:
         try:
-            _setnx_client = make_redis_client(cfg.redis_url, decode_responses=True)
-            seen_key = f"whatsapp:msg_seen:{provider_message_id}"
-            won = _setnx_client.set(seen_key, "1", ex=5 * 60, nx=True)
-            if not won:
+            dedup = _inbound_dedup(connection.id, make_redis_client(cfg.redis_url, decode_responses=True))
+            if not dedup.claim(provider_message_id):
                 logger.info(
                     "WhatsApp inbound duplicate via SETNX (event=%s, id=%s)",
                     event,

@@ -21,6 +21,7 @@ import { ConhecimentoEditorCard } from "@/components/julia/ConhecimentoEditorCar
 import { ContatosSetoriaisCard } from "@/components/julia/ContatosSetoriaisCard";
 import { EspecificacoesCard } from "@/components/julia/EspecificacoesCard";
 import { JuliaLigadaCard } from "@/components/julia/JuliaLigadaCard";
+import { RelatoriosSemDestinoBanner } from "@/components/julia/RelatoriosSemDestinoBanner";
 import { CatalogoCard, RelatoriosCard } from "@/components/julia/RelatoriosCatalogoCards";
 import { WhatsAppJuliaCard } from "@/components/julia/WhatsAppJuliaCard";
 import { RoteamentoCard } from "@/components/julia/RoteamentoCard";
@@ -64,6 +65,7 @@ export default function JuliaAgente() {
         </div>
       ) : rot.data ? (
         <>
+          <RelatoriosSemDestinoBanner isAdmin={isAdmin} />
           <JuliaLigadaCard
             linhas={rot.data.linhas}
             status={agente.data?.status_agente}

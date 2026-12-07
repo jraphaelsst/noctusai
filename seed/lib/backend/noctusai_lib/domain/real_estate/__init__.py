@@ -120,4 +120,6 @@ __all__ = [
     "extract_product_code",
     "find_product_codes",
     "validate_product_code",
+    # Processo de venda pack (proposal phase + 5 parallel tracks as state-machine data) -- import the module itself
+    # (`noctusai_lib.domain.real_estate.processo_venda`) for the declaration.
 ]

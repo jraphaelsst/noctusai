@@ -112,6 +112,10 @@ from .tracing import (
 from .exceptions import (
     LLMAPIError,
     ProviderQuotaExhausted,
+    ProviderSpendCapReached,
+    OrgSpendLimitReached,
+    ProviderRateLimited,
+    ProviderOverloaded,
     LLMOutputExhausted,
     LLMBudgetExceeded,
     LLMBudgetNotConfigured,
@@ -206,6 +210,10 @@ __all__ = [
     # Exceptions
     "LLMAPIError",
     "ProviderQuotaExhausted",
+    "ProviderSpendCapReached",
+    "OrgSpendLimitReached",
+    "ProviderRateLimited",
+    "ProviderOverloaded",
     "LLMOutputExhausted",
     "LLMBudgetExceeded",
     "LLMBudgetNotConfigured",

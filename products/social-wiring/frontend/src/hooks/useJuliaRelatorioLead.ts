@@ -20,6 +20,8 @@ export interface RelatorioDestino {
   usuario_nome: string | null;
   /** The chosen user's WhatsApp, read from noc (core). Null = the user has none registered. */
   telefone_resolvido: string | null;
+  /** Owner/admin people with their noc WhatsApp (admin-only endpoint). */
+  candidatos?: { id: string; nome: string | null; telefone: string | null; org_role?: string }[];
 }
 export interface RelatorioDestinoUpdate {
   modo: ModoRelatorioDestino;
@@ -72,6 +74,22 @@ export function useRelatorioDestino() {
   return useQuery({
     queryKey: RELATORIO_DESTINO_KEY,
     queryFn: async () => (await api.get<{ data: RelatorioDestino }>("/api/julia/relatorio-destino")).data,
+  });
+}
+
+export interface RelatoriosSemDestino {
+  total: number;
+  ultimo_em: string | null;
+  destino_com_whatsapp: boolean;
+  mostrar: boolean;
+}
+
+/** Reports stored `sem_destino` (last 30 days): nobody with a WhatsApp received them. Org admins only. */
+export function useRelatoriosSemDestino(enabled = true) {
+  return useQuery({
+    queryKey: ["julia", "relatorios-sem-destino"],
+    enabled,
+    queryFn: async () => (await api.get<{ data: RelatoriosSemDestino }>("/api/julia/relatorios-sem-destino")).data,
   });
 }
 

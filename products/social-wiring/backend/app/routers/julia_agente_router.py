@@ -411,6 +411,7 @@ async def post_apagar_dados(
     store: WhatsAppConnectionStore = Depends(get_connection_store),
     client_factory=Depends(get_agents_client_factory),
     request: Request = None,
+    cfg=Depends(get_settings),
 ) -> dict[str, Any]:
     """Deletion on request for a chat (M5), for a human who received the request
     through a handoff. Same hook the lead worker runs on "apagar meus dados"."""
@@ -423,10 +424,12 @@ async def post_apagar_dados(
         client=scoped_client, connection=record, chat_id=chat_id,
         agents_client=agents_client, agent_key=record.agente_leads_key or julia.DEFAULT_AGENT_KEY,
         buffer=module.buffer if module else None,
+        bus=get_whatsapp_bus(cfg.redis_url),
     )
     return {"data": {
         "sw_mensagens": res.sw_mensagens, "sw_contatos": res.sw_contatos,
         "agents_ok": res.agents_ok, "agents_apagou": res.agents_apagou, "julia_contatos": res.julia_contatos,
+        "stream_ok": res.stream_ok,
     }}
 
 

@@ -1,0 +1,210 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/catalogo",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "versao_catalogo": "2026-12-06.1",
+        "fases": [
+          "proposta",
+          "em_andamento",
+          "encerrado",
+          "cancelado"
+        ],
+        "formas_pagamento": [
+          {
+            "valor": "a_vista",
+            "rotulo": "À vista"
+          },
+          {
+            "valor": "financiado",
+            "rotulo": "Financiado"
+          },
+          {
+            "valor": "fgts",
+            "rotulo": "Com FGTS"
+          },
+          {
+            "valor": "permuta",
+            "rotulo": "Permuta"
+          },
+          {
+            "valor": "parcelado",
+            "rotulo": "Parcelado"
+          }
+        ],
+        "bancos": [
+          {
+            "valor": "itau",
+            "rotulo": "Itaú"
+          },
+          {
+            "valor": "bradesco",
+            "rotulo": "Bradesco"
+          },
+          {
+            "valor": "santander",
+            "rotulo": "Santander"
+          },
+          {
+            "valor": "caixa",
+            "rotulo": "Caixa"
+          },
+          {
+            "valor": "banco_do_brasil",
+            "rotulo": "Banco do Brasil"
+          },
+          {
+            "valor": "c6",
+            "rotulo": "C6 Bank"
+          },
+          {
+            "valor": "inter",
+            "rotulo": "Inter"
+          },
+          {
+            "valor": "outro",
+            "rotulo": "Outro"
+          }
+        ],
+        "origens_financiamento": [
+          {
+            "valor": "ja_aprovado_fora",
+            "rotulo": "Já aprovado fora"
+          },
+          {
+            "valor": "vai_fazer_com_a_one",
+            "rotulo": "Vai fazer com a imobiliária"
+          }
+        ],
+        "sinal_vencimentos": [
+          {
+            "valor": "na_assinatura",
+            "rotulo": "Na assinatura"
+          },
+          {
+            "valor": "ate_24h",
+            "rotulo": "Em até 24 horas"
+          },
+          {
+            "valor": "ate_48h",
+            "rotulo": "Em até 48 horas"
+          },
+          {
+            "valor": "data",
+            "rotulo": "Em uma data"
+          }
+        ],
+        "marcos_da_entrada": [
+          {
+            "valor": "na_assinatura",
+            "rotulo": "Na assinatura"
+          },
+          {
+            "valor": "na_entrega_das_certidoes_dos_vendedores",
+            "rotulo": "Na entrega das certidões dos vendedores"
+          },
+          {
+            "valor": "na_assinatura_do_contrato_de_financiamento",
+            "rotulo": "Na assinatura do contrato do financiamento"
+          },
+          {
+            "valor": "data",
+            "rotulo": "Em uma data"
+          }
+        ],
+        "tipos_aviso": [
+          {
+            "chave": "responsavel_mudou",
+            "rotulo": "Você virou responsável por uma etapa",
+            "canais": [
+              "whatsapp"
+            ],
+            "quem_pode_silenciar": [
+              "dono",
+              "admin"
+            ]
+          },
+          {
+            "chave": "prazo_vence",
+            "rotulo": "Prazo vencendo ou vencido",
+            "canais": [
+              "whatsapp"
+            ],
+            "quem_pode_silenciar": [
+              "dono",
+              "admin"
+            ]
+          },
+          {
+            "chave": "minuta_enviada",
+            "rotulo": "Contrato enviado para aprovação",
+            "canais": [
+              "whatsapp"
+            ],
+            "quem_pode_silenciar": [
+              "dono",
+              "admin"
+            ]
+          },
+          {
+            "chave": "minuta_aprovada",
+            "rotulo": "Contrato aprovado",
+            "canais": [
+              "whatsapp"
+            ],
+            "quem_pode_silenciar": [
+              "dono",
+              "admin"
+            ]
+          },
+          {
+            "chave": "proposta_registrada",
+            "rotulo": "Nova proposta registrada",
+            "canais": [
+              "whatsapp"
+            ],
+            "quem_pode_silenciar": [
+              "dono"
+            ]
+          },
+          {
+            "chave": "itbi_vencido",
+            "rotulo": "ITBI vencido",
+            "canais": [
+              "whatsapp"
+            ],
+            "quem_pode_silenciar": [
+              "dono",
+              "admin"
+            ]
+          },
+          {
+            "chave": "etapa_mudou",
+            "rotulo": "A etapa do seu processo mudou",
+            "canais": [
+              "whatsapp"
+            ],
+            "quem_pode_silenciar": [
+              "corretor"
+            ]
+          },
+          {
+            "chave": "resumo_diario",
+            "rotulo": "Resumo diário",
+            "canais": [
+              "whatsapp"
+            ],
+            "quem_pode_silenciar": [
+              "dono"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

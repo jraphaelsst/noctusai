@@ -63,6 +63,8 @@ backend/app/
   routers/whatsapp_router.py   connections (admin) + inbox (admin) + webhook; services/inbox_mirror.py, humano_para_agente.py
   routers/classificacao_router.py   admin replay + blind stratified sample
   routers/google_router.py   Conectar Google (admin) + the signed OAuth callback
+  routers/processos_router.py  Processos de venda BFF (tier org): closed-grammar proxy to SW, AAL2 JWT forward, errors verbatim
+  processos/               assertion.py (Ed25519 hop-2 signer), client.py (Real httpx + Fake behind get_sw_client)
   services/google_connection.py   scopes, stores, provider, status, Google clients (seed factories)
   shadow/classificador.py  registry call + strict parse
   shadow/avaliacao.py     agreement math (verdict x owner label)
@@ -70,6 +72,7 @@ backend/app/
   services/intake.py      IntakeChatStore (the seam the seed ingest writes into) + chat_ref HMAC
   services/pairing.py     paired_at stamp/clear from WAHA session.status
 backend/migrations/       001-011 seed spine · 014/016 nav rows · 015 intake (connections, intake, events, writers) · 017 classifier (jobs, ai_outputs, enqueue trigger, record/sample RPCs) · 019 Google connection (oauth_credentials, oauth_states)
+frontend/src/pages/processos + src/processos/   Processos de venda UI, rev6: three screens (list, one case, Nova proposta); api.ts is the BFF adapter (tests swap it via setProcessosApi for `testing/goldens.ts`, which answers ONLY from the backend's `__goldens__/*.json`; the tests loop over those files, so a new golden is covered with no edit), hooks.ts key factory + cache writes, components/Passos.tsx renders buttons from the server's passos_possiveis (rev7: a date the field rejects blocks the step; an offer far from the list price asks once via components/ConfirmarValor.tsx; the form of payment of a counter-proposal is asked once, inside the composition)
 frontend/src/pages/       Conexao (seed WhatsAppConnectionsPage organ), Dashboard, Equipe, Configuracoes (+ the Google tab)
 ```
 

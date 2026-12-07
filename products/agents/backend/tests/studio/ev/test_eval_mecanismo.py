@@ -611,3 +611,15 @@ async def test_transcricao_records_violation_codes_only():
     driver = FakeEvalTurnDriver([_turno(bolhas=("texto bloqueado secreto",), violacoes=(Violation("regra_x", "bloqueada"),))])
     t = (await executar_suite([caso], driver)).casos[0].execucoes[0].transcricao
     assert t[0]["violacoes"] == [{"regra": "regra_x", "acao": "bloqueada"}]
+
+
+@pytest.mark.asyncio
+async def test_transcript_carries_the_blocked_attempts_of_the_turn():
+    bloqueadas = ({"tentativa": 1, "texto": "frase barrada", "regras": ["transferencia_sem_handoff"]},)
+    driver = FakeEvalTurnDriver([_turno(tentativas_bloqueadas=bloqueadas), _turno()])
+    caso = _caso({"sem_violacoes": True}, turnos=("a", "b"), k=1)
+    res = await executar_suite([caso], driver)
+    t = res.casos[0].execucoes[0].transcricao
+    assert t[0]["tentativas_bloqueadas"] == [
+        {"tentativa": 1, "texto": "frase barrada", "regras": ["transferencia_sem_handoff"]}]
+    assert t[1]["tentativas_bloqueadas"] == []

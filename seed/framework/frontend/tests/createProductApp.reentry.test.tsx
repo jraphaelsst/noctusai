@@ -177,9 +177,26 @@ describe("createProductApp — ReentryGate (S4)", () => {
     const a = render(<App />);
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
     a.unmount();
+    window.sessionStorage.removeItem("noctus:reentry-tab"); // a second window has its own sessionStorage, hence its own tab id
     const b = render(<App />);
     await new Promise((r) => setTimeout(r, 100));
     expect(navigate).toHaveBeenCalledTimes(1);
+    // The deferred tab says so in words and offers "Entrar": never a bare skeleton.
+    expect(await screen.findByText(/Estamos entrando em outra janela/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Entrar" }).getAttribute("href")).toBe(`${CORE}/login?produto=demo-product&prompt=login`);
+    b.unmount();
+  });
+
+  it("the SAME tab that left for the login and came back inside 60 s goes to the login again (its own stamp never defers it)", async () => {
+    localStorage.setItem("noctus:entry", "active");
+    window.history.pushState({}, "", "/clientes/7");
+    const { App, navigate } = buildApp();
+    const a = render(<App />);
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    a.unmount(); // the page unloaded; sessionStorage (this tab) and localStorage (the stamp) survive
+    const b = render(<App />);
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText(/Estamos entrando em outra janela/)).toBeNull();
     b.unmount();
   });
 });

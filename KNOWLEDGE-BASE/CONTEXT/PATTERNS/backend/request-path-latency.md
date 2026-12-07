@@ -68,6 +68,33 @@ Server-side p95 budgets live in ONE file, `deploy/fleet/latency-budgets.json` (s
 - **Procedure.** Skill `noc-fast-responses`: budget, handlers rule above, count round trips before changing anything, cache-writes for the perceived half.
 - **Adding a budget exception** = an `overrides` entry with method, route, `p95_ms` and a `reason`; "it is slow today" is not a reason.
 
+## Server cache contract
+
+Any server-side cache (in-process dict, `TTLCache`, Redis key) obeys four rules. A cache that
+breaks one is a correctness risk, not a speed-up.
+
+1. **Declare staleness and invalidation.** Each entry states how stale it may be (its TTL) and
+   which event makes it wrong (the write that changes the source). On that event, **delete the
+   entry after the transaction commits** (deleting before commit lets a concurrent reader
+   re-fill the old value). The TTL is the safety net for a missed invalidation, never the plan.
+   Where a design cannot tolerate even that staleness, it must not cache (see
+   `architect/event-oriented-architecture.md` rule 9: decisions read the source of truth).
+2. **Stampede: single-flight.** When a hot key expires, many requests miss at once and all hit
+   the source. Collapse them: one caller loads, the rest wait for its result (Go's
+   `singleflight` package is the reference shape; the Facebook Memcache paper, NSDI 2013, solves
+   the same problem with leases, plus serving slightly stale data while one loader refreshes).
+   A cache without this turns every expiry into a burst of identical source calls.
+3. **Tenant in every key.** The org (and the connection or account, when one org has several)
+   is part of the key, not implied by the value. A key built from an external id alone
+   (a provider message id, a URL, a file hash) is shared by every tenant that sends the same
+   value, so one tenant can read or poison another's entry. Cross-link:
+   `security/access-tiers.md` (tenant isolation is a tier property, not a cache detail).
+4. **Capacity arithmetic counts everything.** Size a cache, a pool or a limiter from total
+   traffic: user requests plus background work (pollers, jobs, webhooks) plus amplification
+   (one request that fans out to N cache or source calls; retries). Write the number down
+   (calls per second at peak) before choosing the size; the user-request count alone
+   under-estimates by the fan-out factor.
+
 ## Measuring
 
 Do not trust a green unit run alone: time one authenticated endpoint with 3 concurrent requests before/after (`serial` = sum, `parallel` ≈ max). The tests pin the mechanism (`test_token_cache.py`, `test_database_pooling.py` — incl. a real local keep-alive server — and `test_request_path_latency.py`).

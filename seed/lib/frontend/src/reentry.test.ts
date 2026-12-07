@@ -4,6 +4,7 @@ import {
   LOOP_MAX_TRIPS,
   LOOP_WINDOW_MS,
   REENTRY_INFLIGHT_KEY,
+  REENTRY_TAB_KEY,
   REENTRY_TRIPS_KEY,
   applyLoginRequiredBounce,
   buildCoreEntryUrl,
@@ -132,6 +133,7 @@ describe('enterViaCore', () => {
     const deps = { doc: visible, navigate, locks: fakeLocks().locks, now: () => t };
     expect((await enterViaCore('u', 'agents', deps)).status).toBe('navigated');
     t += 5_000;
+    sessionStorage.removeItem(REENTRY_TAB_KEY); // the second window has its own sessionStorage, hence its own tab id
     expect(await enterViaCore('u', 'agents', deps)).toEqual({ status: 'deferred', retryInMs: INFLIGHT_TTL_MS - 5_000 });
     expect(navigate).toHaveBeenCalledTimes(1);
     t += INFLIGHT_TTL_MS;
@@ -195,5 +197,36 @@ describe('whenVisible', () => {
     w2.cancel();
     expect(await w2.promise).toBe(false);
     expect(listeners.size).toBe(0);
+  });
+});
+
+describe('enterViaCore: a tab is never deferred by its own in-flight stamp', () => {
+  it('the same tab (it left for the login and came back) goes to core again', async () => {
+    const navigate = vi.fn();
+    let t = 2_000_000;
+    const deps = { doc: visible, navigate, locks: null, now: () => t };
+    expect((await enterViaCore('u', 'agents', deps)).status).toBe('navigated');
+    t += 5_000; // back from the login page, same tab, same sessionStorage, stamp still fresh
+    expect((await enterViaCore('u', 'agents', deps)).status).toBe('navigated');
+    expect(navigate).toHaveBeenCalledTimes(2);
+  });
+  it('another tab\'s fresh stamp (written by a sibling) still defers, and a legacy bare-timestamp stamp too', async () => {
+    const navigate = vi.fn();
+    const t = 3_000_000;
+    localStorage.setItem(REENTRY_INFLIGHT_KEY, `some-other-tab:${t - 1_000}`);
+    expect(await enterViaCore('u', 'agents', { doc: visible, navigate, locks: null, now: () => t })).toEqual({ status: 'deferred', retryInMs: INFLIGHT_TTL_MS - 1_000 });
+    localStorage.setItem(REENTRY_INFLIGHT_KEY, String(t - 2_000));
+    expect(await enterViaCore('u', 'agents', { doc: visible, navigate, locks: null, now: () => t })).toEqual({ status: 'deferred', retryInMs: INFLIGHT_TTL_MS - 2_000 });
+    expect(navigate).not.toHaveBeenCalled();
+  });
+  it('the loop guard still stops a tab that keeps coming back', async () => {
+    const navigate = vi.fn();
+    let t = 7_000_000;
+    const deps = { doc: visible, navigate, locks: null, now: () => t };
+    for (let i = 0; i < LOOP_MAX_TRIPS; i++) {
+      expect((await enterViaCore('u', 'agents', deps)).status).toBe('navigated');
+      t += 5_000;
+    }
+    expect(await enterViaCore('u', 'agents', deps)).toEqual({ status: 'loop' });
   });
 });

@@ -17,7 +17,45 @@ The owner asked for:
    reference is the owner's imovelweb listings panel (`/panel/avisos`), studied for layout, effects,
    transitions, icons and widgets. We take the patterns, not the brand.
 
-## Phases
+## Evolution — Meta Ads Intelligence (2026-12-03)
+
+The owner widened the goal: a complete analysis tool from the whole account down to the ad set,
+creative and the video's script structure, with summaries, insights, references, experiments and the
+funnel closed through to visit and sale. The working prompt (source of truth for that scope) is
+[`meta-ads-intelligence-PROMPT.md`](meta-ads-intelligence-PROMPT.md).
+
+### Owner decisions (2026-12-03)
+
+1. **Decisions first.** The weekly One × Senseys meeting decides which properties rotate in and out of
+   the price-band ad sets, on rules nobody wrote down (about 2 weeks in a group, frequency around 2,
+   weekly CPL against history, broker capacity, budget concentration). Nothing is recorded outside
+   WhatsApp, and several decisions were never followed up. So the first value is a decision ledger plus
+   a Thursday brief, ahead of creative and video depth.
+2. **The ledger is a generic seed organ** (`noctusai_lib.domain.decisions`: sessions, participants,
+   decisions, subjects, append-only events, grading), not a social-wiring table set. Any product with a
+   recurring meeting reuses it.
+3. **Senseys gets no page access.** They receive the brief as text/PDF only.
+4. **The thresholds discussed in the meetings are the starting alerts**, overridable per account
+   (`PUT /api/meta/ads/meetings/config`) and recalibrated from the pilot's data, not declared official.
+
+### Intelligence phases
+
+| # | Phase | Status | Exit criteria |
+|---|---|---|---|
+| **F1** | **Decision ledger + Thursday brief + "Semana por imóvel" tab.** Seed decisions organ; account brief with pacing and score; lifetime backfill; correct period reach (frequency); structure history (ad sets/ads over time, migs 388-389); meeting-brief endpoints with rotation signals (days in group, budget share, frequency, CPL over 3 windows); the tab | ✅ live in prod 2026-12-04 (`d3c4d4324`, social-wiring migs 386-391) | see the pilot below |
+| **F1-pilot** | **Shadow pilot, meeting of 2026-12-10.** The meeting runs exactly as today (Senseys on Ads Manager). In parallel, the owner follows on the Semana tab and records each decision spoken (type, properties, reason, owner, due date) and the per-property feedback. Nothing is shown to Senseys and no flow changes. On 2026-12-17 every 10/12 decision gets a status (done / not done / canceled) and the automatic note compares the metric that motivated it | ⏳ 2026-12-10 → 2026-12-17 | decisions recorded ÷ decisions spoken ≥ 90%; 100% of the 10/12 decisions with a status on 17/12; feedback on ≥ 80% of properties with ≥ 5 leads in the week. Met → the page leads the meeting from 2026-12-17; missed → fix what blocked recording, repeat once |
+| **F1.5** | **Contract gaps the tab shows honestly today:** an endpoint for the reason vocabularies; agenda questions persisted (today browser-only); timeline and week-over-week delta per property; feedback POST returns the row id | ⏳ after the pilot, ordered by what the pilot missed | the tab has no "not available yet" block left |
+| **F2** | **Levels in the engine:** campaign → ad set → ad → creative (grouping one creative across ads) + a creative library by format (broker talking, tour, drone, carousel, promo) | ⏳ | per-level report matches Ads Manager within ±1% on 5 properties |
+| **F3** | **Close the funnel:** lead → origin `ad_id` → CRM stages (contact, hand-off to broker, visit, proposal, sale); one monthly lead count reconciling the Meta form and the CRM; cost per visit/sale by campaign and property; pick the stage sent through Conversions API for CRM | ⏳ needs T3 | one monthly count accepted by One and Senseys; ≥ 90% of leads carry their origin `ad_id` |
+| **F4** | **Experiments + notes:** hypothesis, variants, verdict with sample size and low-volume confidence | ⏳ | ≥ 2 tests closed with a verdict |
+| **F5** | **Creative from the inside:** retention curve × transcript | 🔒 blocked: video source not chosen (owner deferred; Drive folder is the candidate) | a drop at second N maps to what was said/shown at N on 3 creatives |
+| **F6** | **Weekly agent:** drafts the agenda on Wednesday night, sends the owner a summary, drafts the follow-up message after the meeting | ⏳ after F1-pilot + F3 | owner uses the draft unedited or lightly edited on 3 consecutive weeks |
+
+Rules for every phase: counts only in reports (no lead personal data, no operator names); Meta stays
+read-only; meeting transcripts never enter the repo. Open owner questions are tracked outside this file
+and asked in one batch.
+
+## Phases (analytics track, 2026-11)
 
 | # | Phase | Status | Exit criteria |
 |---|---|---|---|
@@ -80,7 +118,7 @@ thin consumers, so the numbers are identical by construction.
 | # | Trigger | Signal | Why |
 |---|---|---|---|
 | T1 | ✅ Phase 1 validated on 2 properties | two reports in `projects/meta-ads-snapshots/reports/` dated 2026-11-26 | method stable enough to code |
-| T2 | Insights quota pressure | `x-fb-ads-insights-throttle` `acc_id_util_pct` > 50 or error 4/17/613 | apply for **standard/advanced access** (Full tier quota is 190000 + 400 × ads per hour) |
+| T2 | Insights quota pressure — **FIRED 2026-12-03** (17/2446079 blocked a 5-property live batch; seed now paces ads calls to the dev-tier ad-account score) | `x-fb-ads-insights-throttle` `acc_id_util_pct` > 50 or error 4/17/613 | owner: App Review → "Marketing API Access Tier" → **Upgrade** to Full access (needs 500+ Marketing API calls in the past 15 days and an error rate below 15% over the last 500; Full = ad-account score 9000 with a 60 s block, ads_insights 190000 + 400 × active ads per hour). Then raise `NOC_RL_META_ADS_RPS` / `_BURST` |
 | T3 | CRM stage mapping confirmed | owner says which CRM stage is sent as `conversion_lead` | "qualified" becomes trustworthy; cost per qualified lead becomes a headline KPI |
 | T4 | Owner wants push alerts | request | subscribe the `creative_fatigue` ad_account webhook |
 
