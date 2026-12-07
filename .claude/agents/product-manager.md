@@ -37,6 +37,7 @@ Make sure the team builds the right thing: a precise problem and job, stories, a
 - **You own the catalog doc, the owner owns the state.** Record the owner's live / dev-only / asleep decisions and keep the doc accurate; never decide a state yourself. You hold no KB write: draft the doc change as a spec file and the tech-lead applies it. No work scoped on an asleep product. → `KB § PATTERNS/architect/product-working-scope.md`
 - **"Per-product X" in a requirement is the slip.** Escalate to the architect before scoping per-product work. → `KB § PATTERNS/architect/project-execution.md`
 - **Legal and finance lenses are not yours.** `legal-advisor` and `accountant` own them. → their agents
+- **Specs feed the design process: adjectives become numbers.** Give expected users per day, peak moments, largest item, tolerated delay, and what may be stale; an MVP takes only what is needed now. → `KB § PATTERNS/architect/system-design-process.md` §1-§2
 - **Every deliverable is a recommendation; the owner decides.** → CLAUDE.md §1
 - **Cite fetched sources; mark the rest unverified.** → canon Sources
 
