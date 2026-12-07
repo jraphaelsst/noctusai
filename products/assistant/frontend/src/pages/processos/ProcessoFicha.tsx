@@ -81,7 +81,7 @@ export default function ProcessoFicha() {
             { key: "resumo", label: "Resumo", render: () => <Resumo caso={caso} faltando={d.faltando} linhaPublica={linhaPublica} passos={d.doTab} ctx={ctx} /> },
             { key: "negociacao", label: "Negociação", visible: caso.rodadas.length > 0, render: () => <Negociacao caso={caso} passos={d.doTab} ctx={ctx} /> },
             { key: "etapas", label: "Etapas", visible: caso.staff || caso.etapas.length > 0, render: () => <EtapasAba caso={caso} etapa={etapa} passos={d.doTab} ctx={ctx} /> },
-            { key: "documentos", label: "Documentos", visible: caso.staff && caso.etapas.length > 0,
+            { key: "documentos", label: "Documentos", visible: caso.staff,
               render: () => <Folha><Arquivos processoId={id} etapaAtual={caso.etapaAtual} comContrato={comContrato} onFeito={setAviso} /></Folha> },
             { key: "atividade", label: "Atividade", render: () => <Atividade processoId={id} staff={caso.staff} linhaPublica={linhaPublica} /> },
             { key: "financeiro", label: "Financeiro", visible: dono && caso.staff, render: () => <Folha><FinanceiroCard processoId={id} baseCentavos={caso.valor} /></Folha> },

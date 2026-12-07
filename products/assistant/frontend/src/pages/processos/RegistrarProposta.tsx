@@ -188,7 +188,7 @@ export default function RegistrarProposta() {
   const saldo = (comp.valor ?? 0) - (comp.sinal ?? 0) - comp.entradas.reduce((a, x) => a + (x.valor ?? 0), 0) - (comp.fgts ?? 0);
 
   return (
-    <div className={cx("pv", PAGE, "!max-w-[560px] !space-y-5")}>
+    <div className={cx("pv", PAGE, "!mx-0 !max-w-[560px] !space-y-5")}>
       <h1 className="text-[26px] font-bold leading-[1.1] sm:text-[30px]">Nova proposta</h1>
       <p className="sr-only" data-testid="progresso">{passo} de 4</p>
       <ol className="grid grid-cols-4 gap-1.5 text-sm text-muted-foreground" aria-label="Passos da proposta">
@@ -209,7 +209,7 @@ export default function RegistrarProposta() {
 
         {passo === 1 ? (
           <div className="space-y-6">
-            <Field id="np-imovel-busca" label="Imóvel" erro={erros.imovel} hint={imovel ? undefined : "Digite o nome ou o código e escolha na lista."}>
+            <Field id="np-imovel-busca" label="Imóvel" erro={erros.imovel} hint={imovel ? undefined : "Escolha na lista ou digite o nome ou o código para procurar."}>
               {imovel ? (
                 <div className="flex items-center justify-between gap-3 rounded-md border border-border px-4 py-3">
                   <span className="min-w-0"><strong className="block truncate font-medium">{imovel.titulo}</strong><span className="text-sm text-muted-foreground">{imovel.codigo}{imovel.valor_tabela_centavos ? ` · ${brl(imovel.valor_tabela_centavos)}` : ""}</span></span>
@@ -221,14 +221,14 @@ export default function RegistrarProposta() {
                     <Search className="pointer-events-none absolute left-3 top-3 h-5 w-5 text-muted-foreground" aria-hidden="true" />
                     <input {...campoProps("np-imovel-busca", erros.imovel, "dica")} className={cx(INPUT, "pl-10")} value={busca} onChange={(e) => setBusca(e.target.value)} autoComplete="off" />
                   </div>
-                  {termo.trim().length >= 2 ? (
-                    <Estados q={imoveis} skeletonRows={2} isEmpty={(d) => d.length === 0} vazio={<Meta>Nenhum imóvel à venda encontrado para “{termo.trim()}”.</Meta>}>
+                  {termo.trim().length === 0 || termo.trim().length >= 2 ? (
+                    <Estados q={imoveis} skeletonRows={3} isEmpty={(d) => d.length === 0} vazio={<Meta>{termo.trim() ? `Nenhum imóvel à venda encontrado para “${termo.trim()}”.` : "Nenhum imóvel à venda por enquanto."}</Meta>}>
                       {(d) => (
                         <ul className="mt-2 divide-y divide-border rounded-[11px] border border-border" aria-label="Imóveis encontrados">
                           {d.map((i) => (
                             <li key={i.codigo}>
                               <button type="button" className="flex min-h-[60px] w-full items-center justify-between gap-3 px-4 py-[13px] text-left font-semibold transition hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-primary/55"
-                                onClick={() => { setImovel(i); setErros((x) => ({ ...x, imovel: undefined })); }}>
+                                onClick={() => { setImovel(i); ir(aoConferir ? 4 : 2); }}>
                                 <span className="min-w-0"><strong className="block truncate font-semibold">{i.titulo}</strong><span className="text-sm font-normal text-muted-foreground">{i.codigo}{i.bairro ? ` · ${i.bairro}` : ""}</span></span>
                                 <span className="shrink-0 font-semibold tabular-nums">{i.valor_tabela_centavos ? reais(i.valor_tabela_centavos) : ""}</span>
                               </button>
@@ -241,10 +241,6 @@ export default function RegistrarProposta() {
                 </>
               )}
             </Field>
-            {staff ? (
-              <Escolhas id="np-corretor" legenda="Corretor da proposta" value={corretorEfetivo} onChange={setCorretorId} erro={erros.corretor}
-                opcoes={corretores.map((m) => ({ valor: m.user_id, rotulo: m.nome }))} />
-            ) : null}
           </div>
         ) : null}
 
@@ -297,6 +293,10 @@ export default function RegistrarProposta() {
                 </div>
               ))}
             </dl>
+            {staff ? (
+              <Escolhas id="np-corretor" legenda="Corretor da proposta" value={corretorEfetivo} onChange={setCorretorId} erro={erros.corretor}
+                opcoes={corretores.map((m) => ({ valor: m.user_id, rotulo: m.nome }))} />
+            ) : null}
             {falha ? <Alerta>{falha.mensagem}</Alerta> : null}
             {perguntarValor && comp.valor && imovel?.valor_tabela_centavos ? (
               <ConfirmarValor valor={comp.valor} tabela={imovel.valor_tabela_centavos}

@@ -167,6 +167,8 @@ export function montarCaso(ficha: ProcessoFicha | undefined, status: ProcessoSta
 
 // ---- where each step lives ---------------------------------------------------------------------------------------
 /** A step of the negotiation (offers, counters, refusal) lives in the "Negociação" tab. */
+/** Answers that stay in "Mais ações" even on the Negociação tab: the row there is accept / counter / refuse only. */
+const FORA_DA_LINHA = new Set(["proposta_expirada", "proposta_desistida"]);
 export const ehNegociacao = (p: Passo): boolean => !p.trilha && (p.comando.startsWith("proposta_") || p.comando.startsWith("contraproposta_"));
 
 /** A step the big button turns into "Enviar contrato" (blocked only for the missing file): it IS an action, so it may stay main. */
@@ -199,7 +201,7 @@ export type AbaCaso = "resumo" | "negociacao" | "etapas" | "documentos" | "ativi
 export function distribuir(caso: Caso, aba: AbaCaso, etapaSelecionada: string | null) {
   const { principal, outros, faltando } = separar(caso.passos);
   // Resumo: the main step, and while a proposal is open its answers (accept / counter); Negociação: all the answers, "Recusar" too.
-  const naAba = (p: Passo) => (aba === "resumo" ? p === principal || (ehNegociacao(p) && p.tipo !== "perigo") : aba === "negociacao" ? ehNegociacao(p) : aba === "etapas" ? !!p.trilha && p.trilha === etapaSelecionada : false);
+  const naAba = (p: Passo) => (aba === "resumo" ? p === principal || (ehNegociacao(p) && p.tipo !== "perigo" && !FORA_DA_LINHA.has(p.comando)) : aba === "negociacao" ? ehNegociacao(p) && !FORA_DA_LINHA.has(p.comando) : aba === "etapas" ? !!p.trilha && p.trilha === etapaSelecionada : false);
   const doTab = caso.passos.filter(naAba);
   const principalNoCabecalho = principal && !naAba(principal) ? principal : null;
   const ordem = (p: Passo) => (p.tipo === "perigo" ? 2 : p.tipo === "principal" ? 0 : 1);

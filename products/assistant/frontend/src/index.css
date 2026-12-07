@@ -30,8 +30,11 @@
   --pv-sh: 0 1px 2px rgb(0 0 0 / .3), 0 6px 20px rgb(0 0 0 / .25);
 }
 .pv { background: hsl(var(--background)); }
+/* one surface: while a module page is on screen the shell's own background is the module's, so the page is not a white column on grey */
+:root:has(.pv) { --background: 0 0% 100%; }
+.dark:has(.pv), :root.dark:has(.pv) { --background: 220 18% 10%; }
 .pv .pv-sombra { box-shadow: var(--pv-sh); }
-.pv .pv-link { color: hsl(var(--pv-link)); }
+.pv .pv-link { color: hsl(var(--pv-link)); text-decoration: underline; }
 .pv .pv-atrasado { color: hsl(var(--pv-red)); font-weight: 700; }
 .pv .pv-hoje { color: hsl(var(--pv-hoje)); font-weight: 700; }
 /* a stage pill: its own hue tinted into the surface, dark text on the tint, a dot */
@@ -77,7 +80,7 @@
 
 /* soft, short motion (150-250 ms). Nothing waits for it; all of it is off under reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
-  @keyframes proc-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes proc-fade { from { opacity: 0; transform: translateY(6px); } to { transform: none; } }
   @keyframes proc-gaveta { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
   @keyframes proc-folha { from { transform: translateY(32px); opacity: 0; } to { transform: none; opacity: 1; } }
   @keyframes proc-pop { 0% { transform: scale(0.85); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }

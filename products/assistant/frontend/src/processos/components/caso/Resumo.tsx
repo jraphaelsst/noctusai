@@ -2,7 +2,6 @@
  * "Resumo": what to do next, in a sentence, and who has it. On the left the next step (a card tinted in the module's blue, or green
  * when the sale is done) and the last three things that happened; on the right the facts of the deal. One column on a phone.
  */
-import { Link } from "react-router-dom";
 
 import { fData } from "../../format";
 import { useHistorico } from "../../hooks";
@@ -38,7 +37,6 @@ function Ultimas({ caso, linhaPublica }: { caso: Caso; linhaPublica: LinhaTempoP
           </li>
         ))}
       </ul>
-      <Link to={`/processos/${caso.id}/atividade`} className="pv-link mt-1 inline-block py-2 text-sm font-semibold">Ver tudo</Link>
     </Caixa>
   );
 }
@@ -57,6 +55,7 @@ export function Resumo({ caso, faltando, linhaPublica, passos, ctx }: { caso: Ca
     ["Responsável", quem?.nome ?? null],
     ["Corretor", caso.corretor],
     ["Código", caso.codigo],
+    ...(caso.validade && !caso.fechado && caso.fase === "proposta" ? ([["A proposta vale até", fData(caso.validade)]] as [string, string | null][]) : []),
   ];
   return (
     <div className="grid items-start gap-6 [grid-template-columns:minmax(0,1.7fr)_minmax(0,1fr)] max-[860px]:grid-cols-1" data-testid="agora">

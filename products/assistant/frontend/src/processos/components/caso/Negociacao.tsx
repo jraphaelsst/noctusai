@@ -6,7 +6,6 @@
  */
 import { useState } from "react";
 
-import { brl, fData } from "../../format";
 import type { Passo } from "../../types";
 import { PassoBotao } from "../Passos";
 import { Btn, Meta, cx } from "../ui";
@@ -84,7 +83,6 @@ export function Negociacao({ caso, passos, ctx }: { caso: Caso; passos: Passo[];
 
       <div className="pv-sombra rounded-2xl border border-border p-5 max-[600px]:p-4">
         <h2 className="mb-3 text-lg font-semibold" data-testid="valor-atual">{titulo}</h2>
-        {caso.validade && aberta ? <Meta className="mb-2">A proposta vale até {fData(caso.validade)}.</Meta> : null}
         {([["Vendedor", ultimaVendedor, "hsl(var(--primary))"], ["Comprador", ultimaComprador, "#8fa3c7"]] as const).map(([nome, v, cor]) => (
           <div key={nome} className="mt-3">
             <div className="flex justify-between gap-4 pb-1"><span className="text-muted-foreground">{nome}</span><span className="font-semibold">{v != null ? reais(v) : "—"}</span></div>

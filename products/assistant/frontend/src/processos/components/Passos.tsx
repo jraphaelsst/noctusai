@@ -330,7 +330,7 @@ export function PassoBotao({ passo, processoId, prefixo, destaque, item, catalog
     <Btn
       type="button"
       variant={variante as never}
-      className={cx("w-full sm:w-auto", perigo && "border-destructive")}
+      className="w-full sm:w-auto"
       aria-disabled={bloqueado ? true : undefined}
       aria-describedby={bloqueado ? `${base}-bloq` : undefined}
       aria-expanded={precisaAbrir ? aberto : undefined}

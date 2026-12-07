@@ -45,7 +45,8 @@ function Linha({ item, comValor, minhas, quemCurto }: { item: ProcessoItem; comV
   const codigo = codigoDoItem(item);
   const fim = ENCERRADOS.has(codigo);
   const n = item.nao_vistos;
-  const quem = item.agora?.com_quem;
+  const eu = useEu();
+  const quem = minhas && eu.data ? { user_id: eu.data.user_id, nome: eu.data.nome } : item.agora?.com_quem;
   const dono = minhas ? "Você" : quem ? quemCurto(quem.user_id, quem.nome) : null;
   return (
     <li>

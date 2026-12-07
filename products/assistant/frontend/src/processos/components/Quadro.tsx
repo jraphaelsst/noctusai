@@ -11,6 +11,7 @@
 import { useNavigate } from "react-router-dom";
 import { KanbanBoard } from "@noctusai/lib/components";
 
+import { useEu } from "../hooks";
 import { ENCERRADOS, STATUS, codigoDoItem } from "../status";
 import type { ProcessoItem } from "../types";
 import { progressoDe } from "./MiniProgresso";
@@ -26,7 +27,8 @@ function Cartao({ item, minhas, quemCurto }: { item: ProcessoItem; minhas: boole
   const frase = item.agora?.frase ?? "";
   const codigo = codigoDoItem(item);
   const fim = ENCERRADOS.has(codigo);
-  const quem = item.agora?.com_quem;
+  const eu = useEu();
+  const quem = minhas && eu.data ? { user_id: eu.data.user_id, nome: eu.data.nome } : item.agora?.com_quem;
   return (
     <div className={cx("grid gap-2 text-left", fim && "pv-fim")}>
       <div>
@@ -58,14 +60,14 @@ export function Quadro({ colunas, minhas, quemCurto }: { colunas: ColunaQuadro[]
         onCardActivate={(p) => navigate(`/processos/${p.processo_id}`)}
         renderColumnHeader={(stage) => (
           <>
-            <div aria-hidden="true" className="-mx-3 -mt-3 mb-2.5 h-[5px] rounded-t-[14px]" style={{ background: STATUS[stage.id]?.cor }} />
-            <h3 className="mx-0.5 mb-2.5 flex justify-between text-base font-semibold"><span>{STATUS[stage.id]?.rotulo ?? stage.label}</span><span className="font-normal text-muted-foreground" data-testid={`quadro-contagem-${stage.id}`}>{porCodigo.get(stage.id)?.contagem}</span></h3>
+            <div aria-hidden="true" className="-mx-3 -mt-3 mb-1 h-[13px] rounded-t-[14px] border-t-[5px]" style={{ borderTopColor: STATUS[stage.id]?.cor }} />
+            <h3 className="mx-0.5 mb-2.5 flex justify-between text-base font-semibold"><span>{STATUS[stage.id]?.rotulo ?? stage.label}</span><span className="text-muted-foreground" data-testid={`quadro-contagem-${stage.id}`}>{porCodigo.get(stage.id)?.contagem}</span></h3>
           </>
         )}
         columnEmptyState={() => <p className="px-1 py-3.5 text-[15px] text-muted-foreground">Nenhum</p>}
         className="flex min-w-0 max-w-full items-start gap-3"
         columnClassName="w-64 shrink-0 rounded-[14px] bg-muted p-3"
-        cardClassName="rounded-xl border border-border bg-background p-[13px] pv-sombra transition-transform duration-150 hover:-translate-y-0.5 motion-reduce:transition-none"
+        cardClassName="mb-[9px] rounded-xl border border-border bg-background p-[13px] pv-sombra transition-transform duration-150 hover:-translate-y-0.5 motion-reduce:transition-none"
       />
     </div>
   );
