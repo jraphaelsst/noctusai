@@ -6,6 +6,18 @@
 
 ## Estado atual (2026-12-05, ~23h)
 
+### 2026-12-06: MVP em produção, teste ao vivo e rev6
+
+- MVP publicado (prod cfcffcf9b; migrations SW 392 a 401, assistant 024, agents 098). Chaves do canal entre assistant e social-wiring instaladas só no servidor.
+- **Dado escrito em produção fora do fluxo normal:** licença do assistant para a ONE, `public.licenses` b2504978-b9cc-45eb-b385-e835cf1c4e79, ativa, manual, 21:04 UTC. Feita por SQL, sem aviso aos usuários ("Conceder sem avisar", decisão do João), por isso não gerou linha de auditoria: este registro é a auditoria.
+- Teste ao vivo: 15 defeitos (`products/social-wiring/projects/processos-venda-REV6.md`, seção 0). Os dois graves: não registrava proposta com valor de tabela e não aceitava proposta. Causa: servidor e telas testados cada um contra o seu próprio fake.
+- rev6: telas testadas com respostas gravadas do servidor real (171), botões vindos do servidor, três telas, confirmação antes de aceitar.
+- Decisões do João: Gilson entra como admin; Marina com acesso de equipe; Financeiro só Gilson e João; UX para pessoas de mais idade; pelo menos 30 vendas de teste em produção (`CENARIOS-LIVE.md`), e os dados de teste FICAM.
+- Atenção: uma venda de teste aceita ou encerrada bloqueia o aceite de proposta real no mesmo imóvel. Cancelar libera; se estiver encerrada, reabrir e cancelar.
+- Processo de teste já existente em produção: c84f30d2-871b-5886-a423-96e7eb135bf8 (imóvel ONE10514, estado `recebida`).
+- Publicação da rev6: a primeira verificação reprovou 895b530dd por falhas nos testes (fuso horário, declaração `CONTRACT_OF`, tipos); reenviada em 2480b8cd3.
+- Pendências: conta do Gilson na Equipe; código do celular (MFA) de quem aprova contrato; liberações `processos.dono` (Gilson) e `minuta.aprovar` (Marina, a confirmar); letra pequena no menu e no topo, que são do seed.
+
 ### Frentes
 
 | Frente | Onde | Estado | Próximo passo |
