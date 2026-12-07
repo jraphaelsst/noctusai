@@ -1,6 +1,6 @@
 /** Shared test harness: the real seed query client (its global error toast is what must stay silent) + the three routes. */
 import { render, fireEvent, act, screen } from "@testing-library/react";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { ReactElement } from "react";
 
@@ -9,10 +9,11 @@ import ProcessosLista from "@/pages/processos/ProcessosLista";
 import ProcessoFicha from "@/pages/processos/ProcessoFicha";
 import RegistrarProposta from "@/pages/processos/RegistrarProposta";
 
-export function cliente() {
+export function cliente(): QueryClient {
   const qc = createQueryClient();
   qc.setDefaultOptions({ queries: { retry: false, staleTime: 0 } });
-  return qc;
+  // In CI the seed resolves its own copy of query-core, so the same class has two nominal types; the instance is the real one.
+  return qc as unknown as QueryClient;
 }
 
 export function montar(path: string) {

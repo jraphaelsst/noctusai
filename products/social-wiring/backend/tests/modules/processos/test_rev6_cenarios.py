@@ -290,7 +290,7 @@ def test_26_nome_com_acento_apostrofe_e_observacoes_longas(mundo):
 
 
 def test_27_validade_no_passado_e_recusada_com_mensagem_depois_corrigida(mundo):
-    ontem = (date.today() - timedelta(days=1)).isoformat()
+    ontem = amanha(-1)
     r = mundo.post("", proposta(validade=ontem), CORRETOR_A)
     assert r.status_code == 422 and r.json()["code"] == "campo_invalido" and r.json()["detail"] == "A validade não pode ficar no passado."
     assert mundo.get("").json()["total"] == 0

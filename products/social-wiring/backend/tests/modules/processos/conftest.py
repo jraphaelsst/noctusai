@@ -10,8 +10,9 @@ from __future__ import annotations
 import json
 import time
 import uuid
-from datetime import date, timedelta
+from datetime import datetime, timedelta
 from typing import Any, Optional
+from zoneinfo import ZoneInfo
 
 import jwt
 import pytest
@@ -185,7 +186,8 @@ class Mundo:
 
 
 def amanha(dias: int = 1) -> str:
-    return (date.today() + timedelta(days=dias)).isoformat()
+    # the service's own calendar day (Sao Paulo), never the runner's: on a UTC runner after 21h local they differ by one
+    return (datetime.now(ZoneInfo("America/Sao_Paulo")).date() + timedelta(days=dias)).isoformat()
 
 
 def composicao_financiada(**over: Any) -> dict[str, Any]:

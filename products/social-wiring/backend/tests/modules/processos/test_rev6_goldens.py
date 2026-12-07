@@ -19,6 +19,9 @@ from typing import Any, Optional
 from .conftest import CORRETOR_A, CORRETOR_B, GILSON, JOSI, ORG, Mundo, composicao_a_vista, composicao_financiada, proposta
 from .jornada import Jornada, fx
 
+#: the files this suite reads live in the assistant: a change there must run it (contract_of.py)
+CONTRACT_OF = ("products/assistant/frontend/src/processos/__goldens__/**",)
+
 RAIZ = Path(__file__).resolve().parents[6]
 PASTA = RAIZ / "products" / "assistant" / "frontend" / "src" / "processos" / "__goldens__"
 CLOCK = datetime(2026, 12, 7, 15, 0, 0, tzinfo=timezone.utc)
@@ -250,8 +253,8 @@ def _percorrer() -> Colecao:
     # ---- refusals, each with its code
     v = m.servico.carregar(ORG, j2.pid).versao
     c.cap("err_versao_desatualizada", m.post(f"/{j2.pid}/comandos/proposta_expirada", {"expected_version": v - 1}, GILSON))
-    c.cap("err_campo_invalido", m.post("", {**proposta(), "composicao": {**composicao_financiada(), "valor_tabela_centavos": 1}}, CORRETOR_A))
-    c.cap("err_composicao_nao_confere", m.post("", proposta(composicao=composicao_financiada(fgts_centavos=1)), CORRETOR_A))
+    c.cap("err_campo_invalido", m.post("", {**proposta(validade=fx(10)), "composicao": {**composicao_financiada(), "valor_tabela_centavos": 1}}, CORRETOR_A))
+    c.cap("err_composicao_nao_confere", m.post("", proposta(validade=fx(10), composicao=composicao_financiada(fgts_centavos=1)), CORRETOR_A))
     c.cap("err_transicao_invalida", m.post(f"/{j2.pid}/comandos/proposta_avaliada", {"expected_version": v}, GILSON))
     c.cap("err_papel_insuficiente", m.post(f"/{j2.pid}/comandos/processo_cancelado", {"expected_version": v, "motivo": "x"}, CORRETOR_A))
     c.cap("err_sem_acesso", m.get(f"/{j2.pid}/status", CORRETOR_B))

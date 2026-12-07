@@ -13,12 +13,12 @@ from .conftest import GILSON, ORG, composicao_a_vista, composicao_financiada
 HOJE_FIXO = date(2026, 12, 7)
 
 
-def fx(dias: int = 0) -> str:
+def fx(dias: int = 0, hoje: date = HOJE_FIXO) -> str:
     """A date relative to the FIXED clock of the golden worlds (never the real today: the goldens must not change tomorrow)."""
-    return (HOJE_FIXO + timedelta(days=dias)).isoformat()
+    return (hoje + timedelta(days=dias)).isoformat()
 
 
-def valor_para(entrada: dict[str, Any], *, forma: str, municipio: str = "sao_paulo") -> Any:
+def valor_para(entrada: dict[str, Any], *, forma: str, municipio: str = "sao_paulo", hoje: date = HOJE_FIXO) -> Any:
     tipo, chave = entrada["tipo"], entrada["chave"]
     if "padrao" in entrada:
         return entrada["padrao"]
@@ -31,7 +31,7 @@ def valor_para(entrada: dict[str, Any], *, forma: str, municipio: str = "sao_pau
     if tipo == "valor":
         return 1_500_000
     if tipo == "data":
-        return fx(10) if chave in ("nova_validade", "prazo_legal_override") else fx(0)
+        return fx(10, hoje) if chave in ("nova_validade", "prazo_legal_override") else fx(0, hoje)
     if tipo == "inteiro":
         return 1
     if tipo == "booleano":
@@ -41,14 +41,14 @@ def valor_para(entrada: dict[str, Any], *, forma: str, municipio: str = "sao_pau
     raise AssertionError(f"tipo desconhecido no pede: {tipo}")
 
 
-def corpo_do_item(item: dict[str, Any], versao: int, *, forma: str = "financiado", opcionais: bool = True) -> dict[str, Any]:
+def corpo_do_item(item: dict[str, Any], versao: int, *, forma: str = "financiado", opcionais: bool = True, hoje: date = HOJE_FIXO) -> dict[str, Any]:
     corpo: dict[str, Any] = {"expected_version": versao}
     if item["trilha"] is not None:
         corpo["trilha"] = item["trilha"]
     for e in item["pede"]:
         if not e["obrigatorio"] and not opcionais:
             continue
-        v = valor_para(e, forma=forma)
+        v = valor_para(e, forma=forma, hoje=hoje)
         if e["onde"] == "data":
             corpo.setdefault("data", {})[e["chave"]] = v
         else:                                              # `motivo` and `raiz`: both a key of the body, named by `chave`
@@ -85,7 +85,7 @@ class Jornada:
         it = self.item(comando, user, trilha)
         assert it["bloqueado"] is None, f"{comando} esta bloqueado: {it['bloqueado']}"
         versao = self.m.servico.carregar(ORG, self.pid).versao
-        corpo = corpo_do_item(it, versao, forma=self.forma, opcionais=opcionais)
+        corpo = corpo_do_item(it, versao, forma=self.forma, opcionais=opcionais, hoje=self.m.servico.hoje())
         corpo.update(corpo_extra or {})
         return self.m.post(f"/{self.pid}/comandos/{comando}", corpo, user, aal2=it["aal2"], **kw)
 
