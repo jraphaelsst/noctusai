@@ -2445,6 +2445,11 @@ def main():
         print(f"  {RED}✗ {len(high)} db-guard-registry finding(s) — CI would eject this.{RESET}")
         sys.exit(1)
 
+    elif args.absorb_check:
+        from tools.noctus.dev.absorb_check import absorb_check as _absorb_check
+        r = _absorb_check(args.absorb_check, args.absorb_check_path, args.absorb_check_code_root)
+        print(json.dumps(r, indent=2, ensure_ascii=False))
+        sys.exit(0 if r.get("ok") else 1)  # a report, not a gate
     elif args.gate_alignment is not None:
         from tools.noctus.dev.gate_alignment import run_action
         _ga = run_action(args.gate_alignment, gate=args.gate or "", mechanism=args.mechanism or "",
@@ -5486,11 +5491,6 @@ def main():
         r = _ac_matrix(args.ac_matrix, range=args.ac_matrix_range, worktree_path=args.worktree_path)
         print(json.dumps(r, indent=2, default=str))
         sys.exit(0)  # a report, not a gate
-    elif args.absorb_check:
-        from tools.noctus.dev.absorb_check import absorb_check as _absorb_check
-        r = _absorb_check(args.absorb_check, args.absorb_check_path, args.absorb_check_code_root)
-        print(json.dumps(r, indent=2, ensure_ascii=False))
-        sys.exit(0 if r.get("ok") else 1)  # a report, not a gate
     elif args.deploy_dora:
         from tools.noctus.dev.deploy_dora import deploy_dora as _deploy_dora
         r = _deploy_dora(weeks=args.deploy_dora_weeks, product=args.deploy_dora_product)
