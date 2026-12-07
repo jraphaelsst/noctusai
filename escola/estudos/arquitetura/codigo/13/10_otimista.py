@@ -19,6 +19,8 @@ def em_transacao(conn, fn, nivel="SERIALIZABLE", tentativas=50):
             cur.execute("COMMIT")             # o erro 40001 também pode aparecer AQUI
             return r, n
         except psycopg2.Error as e:
+            if conn.closed:                   # a conexão caiu: um ROLLBACK agora esconderia o erro de verdade
+                raise
             cur.execute("ROLLBACK")
             if e.pgcode not in REFAZER or n == tentativas - 1:
                 raise

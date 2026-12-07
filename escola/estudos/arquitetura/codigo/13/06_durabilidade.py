@@ -28,12 +28,18 @@ def custo(n=1000):
         print(f"{rotulo:<58}{n / dt:>9.0f} linhas/s {dt / (n // por_commit) * 1e3:>8.2f} ms por transação", flush=True)
 
     rodar(f"{padrao}, 1 linha por COMMIT", "on", 1)
-    sql("alter system set wal_sync_method = 'fsync_writethrough'"); sql("select pg_reload_conf()"); time.sleep(1)
-    print("trocado para:", sql("show wal_sync_method")[0][0])
-    rodar("fsync_writethrough, 1 linha por COMMIT", "on", 1)
-    rodar("fsync_writethrough, 100 linhas por COMMIT", "on", 100)
-    rodar("synchronous_commit = off, 1 linha por COMMIT", "off", 1)
-    sql("alter system reset wal_sync_method"); sql("select pg_reload_conf()")
+    metodo = padrao
+    try:
+        if sys.platform == "darwin":          # método que o manual recomenda no macOS; o Linux não o tem
+            metodo = "fsync_writethrough"
+            sql(f"alter system set wal_sync_method = '{metodo}'"); sql("select pg_reload_conf()"); time.sleep(1)
+            assert sql("show wal_sync_method")[0][0] == metodo
+            rodar(f"{metodo}, 1 linha por COMMIT", "on", 1)
+        rodar(f"{metodo}, 100 linhas por COMMIT", "on", 100)
+        rodar(f"{metodo}, 1 linha por COMMIT, synchronous_commit = off", "off", 1)
+    finally:
+        if metodo != padrao:
+            sql("alter system reset wal_sync_method"); sql("select pg_reload_conf()")
 
 
 def queda():

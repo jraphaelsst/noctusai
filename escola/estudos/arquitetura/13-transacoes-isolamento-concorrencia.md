@@ -15,28 +15,30 @@ Rodado uma vez de cada vez, nunca falha. Com os dois juntos, Carla fica com duas
 
 ## 2. História e evolução
 
+Sete palavras antes de começar. A seção 3 mostra como cada uma funciona:
+
+- **Trava** (*lock*): uma reserva temporária. Quem segura a trava de um dado trabalha nele; quem quer mexer no mesmo dado espera.
+- **Anomalia**: um resultado errado que só aparece porque duas transações rodaram juntas. A reserva dupla é uma.
+- **Fotografia** (*snapshot*): a visão dos dados num instante. Quem lê pela fotografia não vê o que mudou depois.
+- **MVCC**: guardar várias versões da mesma linha, para quem lê não esperar quem escreve.
+- **Vacuum**: a faxina que recolhe as versões velhas do MVCC.
+- **WAL**: um diário no disco em que o banco anota cada mudança antes de aplicá-la, para se refazer depois de uma queda.
+- **Índice**: uma estrutura auxiliar que acha linhas sem ler a tabela toda (capítulo 12).
+
 | Quando | O que apareceu | O que resolveu | O que criou |
 |---|---|---|---|
-| anos 1960 | Sabre, o sistema de reservas da American Airlines com a IBM | Em meados da década processava 7.500 reservas por hora; o tempo de cada uma caiu de 90 minutos, em média, para segundos [24] | Muita gente disputando o mesmo assento, ao mesmo tempo |
-| 1968 | IMS, da IBM, nascido para controlar as peças do programa Apollo. A primeira mensagem "READY" saiu em 14/08/1968 [25] | Um sistema pronto para guardar e processar dados, vendido a outras empresas | Na fonte que lemos, nada diz como ele tratava concorrência; por isso não afirmamos |
-| 1974–1979 | System R, o protótipo relacional da IBM [27] | Mostra SQL, travas e recuperação de falhas num sistema só | Travar "por condição" ficou caro demais, e o projeto abandonou a ideia [27] |
-| 1976 | Eswaran, Gray, Lorie e Traiger definem transação e a trava em duas fases [26] | Uma regra demonstrada de "como travar sem estragar" | Quem trava faz os outros esperarem |
-| 1978 | Tese de David Reed: guardar versões em vez de sobrescrever [31] | Um leitor pode ler a versão antiga | Alguém precisa limpar as versões velhas |
-| 1981 | Gray publica *The Transaction Concept* [28]; Kung e Robinson propõem o controle otimista [29] | As propriedades da ideia, descritas; e um caminho sem travas | No otimista, quem perde refaz o trabalho |
-| 1983 | Härder e Reuter criam a sigla ACID [30] | Vocabulário comum | Uma sigla que parece prometer mais do que os bancos entregam por padrão |
-| 1992–1995 | O padrão SQL-92 define níveis de isolamento; em 1995, seis autores mostram que a definição é ambígua [32] | A crítica dá nome ao *snapshot isolation* | O mesmo nome de nível significa coisas diferentes em cada banco, até hoje [36] |
-| 1999 | PostgreSQL 6.5 adota MVCC no lugar da trava da tabela inteira [23a] | Leitor não espera escritor | Versões mortas acumulam: nasce a dependência do *vacuum* |
-| 2001 | PostgreSQL 7.1 ganha o WAL [23b] | Confirmar deixa de exigir gravar todos os dados no disco | |
-| 2011 | PostgreSQL 9.1 entrega o nível serializável de verdade, com SSI [23c][33] | Elimina as anomalias sem travar leitores | O programa precisa saber refazer a transação |
-| 2012 | Artigo do Spanner, do Google [34] | Transações sobre dados espalhados pelo mundo | A confirmação passa a depender de rede e de relógios (capítulos 16 e 28) |
+| anos 1960 | Sabre, o sistema de reservas da American Airlines com a IBM | 7.500 reservas por hora; cada uma caiu de 90 minutos, em média, para segundos [24] | Muita gente disputando o mesmo assento |
+| 1974–1979 | System R, protótipo da IBM [27] | SQL, travas e recuperação de falhas num sistema só | Travar "por condição" saiu caro, e o projeto desistiu [27] |
+| 1976 | Artigo sobre transação e trava em duas fases [26] | Uma regra demonstrada de como travar sem estragar | Quem trava faz os outros esperarem |
+| 1978 | Tese de David Reed: guardar versões, sem sobrescrever [31] | O leitor pode usar a versão antiga | Alguém precisa limpar |
+| 1981 | Kung e Robinson: controle otimista, sem travas [29] | Ninguém espera | Quem perde refaz o trabalho |
+| 1983 | Härder e Reuter criam a sigla ACID [30] | Um vocabulário comum | A sigla parece prometer mais do que os bancos entregam por padrão |
+| 1992–1995 | O SQL-92 define níveis de isolamento; em 1995, seis autores mostram que a definição é ambígua [32] | A crítica dá nome ao *snapshot isolation*: cada transação lê de uma fotografia só | O mesmo nome de nível ainda muda de sentido entre bancos [36] |
+| 1999 | PostgreSQL 6.5 adota MVCC no lugar da trava da tabela inteira [23a] | Leitor não espera escritor | Dependência do vacuum |
+| 2001 | PostgreSQL 7.1 ganha o WAL [23b] | Confirmar deixa de exigir gravar todos os dados | |
+| 2011 | PostgreSQL 9.1 ganha o nível serializável verdadeiro, com a técnica SSI [23c][33] | Elimina as anomalias sem bloquear leitores | O programa precisa saber refazer a transação |
 
-Três ideias desse caminho merecem uma parada, porque explicam o banco que usamos hoje.
-
-**A trava em duas fases.** O artigo de 1976 prova que não basta travar o que se usa. É preciso uma fase em que a transação só adquire travas e outra em que só solta: depois da primeira solta, não pode pegar mais nenhuma [26]. Se soltar uma trava cedo demais, alguém enxerga o meio do caminho. Curiosamente, o exemplo do próprio artigo é o nosso: num sistema de reservas, nenhum assento pode ser vendido duas vezes [26].
-
-**O fantasma.** O mesmo artigo percebe que travar linhas existentes não protege contra linhas que *ainda não existem* [26]. É exatamente o caso de Ana e Bruno: quando os dois perguntam, não há nenhuma visita às 10h. Não existe linha para travar! A solução proposta foi travar a *condição* ("visitas de Carla às 10h"), a chamada trava de predicado. O System R tentou e desistiu, porque descobrir se duas condições quaisquer se cruzam é difícil e lento [27]. Guarde isso: é por essa razão que o conserto da reserva dupla dá trabalho até hoje.
-
-**Versões em vez de sobrescrita.** Gray, em 1981, já comparava dois caminhos: registrar mudanças num diário e usar travas, ou nunca sobrescrever e guardar versões no tempo [28]. O PostgreSQL acabou misturando os dois: versões para ler, travas para escrever, diário para sobreviver a quedas.
+Um ponto do artigo de 1976 atravessa o capítulo. Ele percebe que travar as linhas existentes não protege contra linhas que *ainda não existem*, os **fantasmas** [26]. É o caso de Ana e Bruno: quando os dois perguntam, não há visita às 10h. Não existe linha para travar! A solução proposta foi travar a *condição* ("visitas de Carla às 10h"). O System R tentou e desistiu, porque descobrir se duas condições quaisquer se cruzam é difícil e lento [27]. Por isso o conserto dá trabalho até hoje.
 
 ## 3. Como funciona por dentro
 
@@ -54,15 +56,13 @@ Uma transação começa com `BEGIN` e termina com `COMMIT` ("confirme tudo") ou 
 Dois avisos evitam a maioria das confusões:
 
 - O **C** é o mais fraco. O banco só conhece as regras que você escreveu. Se "Carla não pode ter duas visitas juntas" existe só no seu código Python, para o banco a reserva dupla é perfeitamente consistente.
-- O **I** tem graus, e o padrão do PostgreSQL não é o máximo: é o `READ COMMITTED` [1]. O artigo de 1983 falava em esconder; na prática, os bancos vendem isolamento em níveis porque o completo custa desempenho [32].
-
-O C de ACID também não é o C de CAP. Este fica no capítulo 28.
+- O **I** tem graus, e o padrão do PostgreSQL não é o máximo: é o `READ COMMITTED` [1]. Os níveis mais fracos existem porque o isolamento completo custa desempenho [32].
 
 ### 3.2 Durabilidade: o diário, o COMMIT e a queda
 
 Seria lento gravar no disco, a cada confirmação, todas as páginas alteradas. (**Página** é o bloco de tamanho fixo, em geral 8 kB, em que o PostgreSQL guarda linhas e índices [49].) As páginas ficam em pontos espalhados.
 
-A saída é o **WAL** (*write-ahead log*, "registro escrito antes"): um arquivo em que o banco anota cada mudança, uma atrás da outra. A regra que dá o nome: a mudança só pode ir para o arquivo da tabela **depois** que a anotação estiver segura no disco [4].
+A saída é o **WAL** (*write-ahead log*, "registro escrito antes"): o banco anota as mudanças num lugar só, uma atrás da outra. A regra que dá o nome: a mudança só pode ir para o arquivo da tabela **depois** que a anotação estiver segura no disco [4].
 
 ```mermaid
 sequenceDiagram
@@ -84,9 +84,9 @@ sequenceDiagram
 - **Checkpoint** é o momento em que todas as páginas alteradas vão para os arquivos das tabelas. Por padrão, a cada 5 minutos ou quando o WAL chega perto de 1 GB [7].
 - **Recuperação** é o que acontece depois de uma queda: o banco acha o último checkpoint e refaz tudo o que o WAL anotou dali em diante [7].
 
-E se a queda pegar uma transação sem `COMMIT`? As linhas dela podem até estar no disco, mas o banco guarda à parte quais transações confirmaram [12]. Linha de transação não confirmada é invisível. Desfazer, no PostgreSQL, não exige apagar nada na hora.
+E se a queda pegar uma transação sem `COMMIT`? As linhas dela podem até estar no disco, mas o banco guarda à parte quais transações confirmaram [12]. Linha de transação não confirmada é invisível.
 
-Testamos isso derrubando o servidor com 49.999 linhas inseridas e sem `COMMIT`, depois de uma linha confirmada [lab 06]:
+Testamos isso derrubando o servidor com 49.999 linhas inseridas e sem `COMMIT`, depois de uma linha confirmada [lab 06, saída resumida]:
 
 ```text
 antes da queda, dentro da transação: 50000 linhas
@@ -95,100 +95,99 @@ depois da recuperação: [(1, 'confirmada')]
   log: redo starts at 0/13798D80
 ```
 
-Esse teste mata o processo do banco. Ele não simula queda de energia, que é quando os caches de disco mentem.
+Esse teste mata o processo do banco; não simula queda de energia.
 
 ### 3.3 MVCC: cada linha tem várias versões
 
-**MVCC** (*multiversion concurrency control*) é a técnica de guardar versões para que leitura nunca bloqueie escrita, nem escrita bloqueie leitura [2].
+O PostgreSQL não altera uma linha no lugar. Um `UPDATE` deixa a versão antiga onde está e escreve uma nova. Assim, leitura não bloqueia escrita, nem escrita bloqueia leitura [2].
 
-Toda transação que escreve recebe um número sequencial, o **XID** [12]. Cada versão de linha carrega dois deles [10]:
+**Passo 1: cada versão sabe quem a criou e quem a aposentou.** Toda transação que escreve recebe um número sequencial, o **XID** [12]. Cada versão guarda dois [10]:
 
-- **`xmin`**: o XID de quem criou a versão;
-- **`xmax`**: o XID de quem a apagou ou substituiu (zero se ninguém).
+- **`xmin`**: o XID de quem a criou;
+- **`xmax`**: o XID de quem a apagou ou substituiu. Zero quer dizer que ninguém tentou; diferente de zero, que alguém tentou, mesmo que ainda não tenha confirmado ou tenha desistido [10].
 
-Um `UPDATE` não altera a linha: ele marca a versão antiga com `xmax` e escreve uma nova. Veja uma linha atualizada duas vezes, olhando direto a página [lab 01]:
+Esta linha foi atualizada duas vezes. Olhamos direto a página [lab 01, saída resumida, anotações nossas]:
 
 ```text
- lp | lp_flags | t_xmin | t_xmax | t_ctid
-----+----------+--------+--------+--------
-  1 |        1 |    844 |    845 | (0,2)     <- preço 500, substituída pela 845
-  2 |        1 |    845 |    846 | (0,3)     <- preço 510, substituída pela 846
-  3 |        1 |    846 |      0 | (0,3)     <- preço 520, a atual
+ posição | t_xmin | t_xmax | próxima versão
+---------+--------+--------+----------------
+    1    |    844 |    845 | (0,2)     <- preço 500, substituída pela 845
+    2    |    845 |    846 | (0,3)     <- preço 510, substituída pela 846
+    3    |    846 |      0 | (0,3)     <- preço 520, a atual
 ```
 
-`t_ctid` aponta para a próxima versão: é uma corrente. (As anotações à direita são nossas.)
+**Passo 2: o leitor tira uma fotografia.** Ela não copia dados. Só anota quais transações estavam em andamento naquele instante [11].
 
-Como um leitor sabe qual ver? Ele tira uma **fotografia** (*snapshot*), que não copia dado nenhum. São só números [11]: o XID mais antigo ainda em andamento, o primeiro XID ainda não usado e a lista dos que estão rodando. Com isso, a regra de visibilidade, simplificada, é:
+**Passo 3: o leitor compara.** Simplificando:
 
-> Vejo a versão se quem a criou já tinha confirmado quando tirei a foto, **e** quem a apagou não tinha.
+> Vejo a versão se quem a criou já tinha confirmado quando tirei a foto, e quem a aposentou não tinha. Minhas próprias gravações eu sempre vejo.
 
-Tudo o que vem depois sai de uma única pergunta: **quando a foto é tirada?**
+Por exemplo: se a transação 846 ainda não confirmou quando Ana tira a foto, Ana vê 510. Se já confirmou, vê 520. Bruno, com uma foto de outro instante, pode ver outro preço. Os dois estão certos.
 
-- `READ COMMITTED`: uma foto nova **a cada comando** [1].
-- `REPEATABLE READ` e `SERIALIZABLE`: uma foto só, no primeiro comando da transação [1].
+**Tudo o que vem depois sai de uma pergunta: quando a foto é tirada?** No `READ COMMITTED`, uma nova a cada comando. No `REPEATABLE READ` e no `SERIALIZABLE`, uma só, no primeiro comando da transação [1].
 
-### 3.4 A conta do MVCC: vacuum, HOT e a volta do contador
+### 3.4 A conta do MVCC: o vacuum
 
-**Vacuum.** Versão que ninguém mais pode ver é lixo. O `VACUUM` a recolhe e libera o espaço para reuso *dentro* da tabela; em geral não devolve ao sistema operacional. Quem devolve é o `VACUUM FULL`, que reescreve a tabela e a tranca inteira [8]. O *autovacuum* faz o `VACUUM` comum sozinho. Medimos uma tabela de 100 mil linhas com ele desligado [lab 01]:
+Versão que ninguém mais pode ver é lixo. O `VACUUM` a recolhe e libera o espaço para reuso *dentro* da tabela; quem devolve o espaço ao sistema é o `VACUUM FULL`, que tranca a tabela enquanto a reescreve [8]. O *autovacuum* roda o comum sozinho. Numa tabela de 100 mil linhas, com ele desligado, cinco `UPDATE` gerais levaram de 3,5 MB a 21 MB; o `VACUUM` manteve 21 MB, com espaço livre dentro; o `VACUUM FULL` voltou a 3,5 MB [lab 01].
 
-| Momento | Tamanho |
+**Transação esquecida.** O vacuum só recolhe uma versão se nenhuma transação aberta puder precisar dela. Mas nem todo `BEGIN` parado atrapalha. Deixamos uma transação aberta, atualizamos 1.000 linhas de *outra* tabela e rodamos o vacuum [lab 11]:
+
+| Transação deixada aberta | Versões velhas recolhidas |
 |---|---|
-| Recém-criada | 3,5 MB |
-| Depois de 5 `UPDATE` em todas as linhas | 21 MB |
-| Depois do `VACUUM` | 21 MB (agora com espaço livre dentro) |
-| Depois de mais um `UPDATE` geral | 21 MB (reusou o espaço) |
-| Depois do `VACUUM FULL` | 3,5 MB |
+| `BEGIN` e mais nada | 1.000 |
+| `READ COMMITTED`, só leu | 1.000 |
+| `READ COMMITTED`, **gravou** | 0 |
+| `REPEATABLE READ`, leu | 0 |
 
-**Transação esquecida.** Uma transação aberta segura a limpeza, mesmo sem travar nada: o banco não pode recolher versões que ela talvez ainda precise ver [19]. Um `BEGIN` parado por horas engorda o banco inteiro.
+Faz sentido: em `READ COMMITTED`, a foto do comando que terminou já foi descartada. Segura a limpeza quem ainda guarda uma foto ou quem já recebeu um XID e não terminou.
 
-**HOT** (*heap-only tuple*). Atualizar uma linha poderia exigir uma entrada nova em cada índice. O PostgreSQL evita isso quando duas condições valem: nenhuma coluna indexada mudou e há espaço na mesma página. Aí a limpeza acontece até durante um `SELECT` comum [9]. No nosso teste, os 2 `UPDATE` foram HOT [lab 01]. Consequência prática: um índice em coluna que muda o tempo todo encarece cada atualização (capítulo 12).
-
-**A volta do contador.** O XID tem 32 bits e dá a volta a cada 4 bilhões. A comparação é circular: para cada número, 2 bilhões contam como passado e 2 bilhões como futuro. Uma linha velha demais passaria, de repente, a ser "do futuro" e sumiria. O vacuum evita isso marcando linhas antigas como **congeladas**, visíveis para sempre [8]. Se ele não der conta, o banco avisa quando faltam 40 milhões e **para de aceitar escritas** quando faltam 3 milhões [8]. Não é teoria: em 20 de julho de 2015, uma segunda-feira, o Sentry passou a maior parte do dia útil americano fora do ar por isso [39].
+> **Para saber que existe.** *HOT* é um atalho que evita mexer nos índices quando o `UPDATE` não muda coluna indexada (índices do tipo BRIN não contam) e há espaço na mesma página [9]; volta no capítulo 12. E o XID tem 32 bits, então um dia dá a volta: se o vacuum não marcar a tempo as linhas antigas como "visíveis para sempre", o banco **para de aceitar escritas** para não perder dados [8]. O Sentry passou a maior parte de um dia útil fora do ar por isso, em 2015 [39].
 
 ### 3.5 Os níveis de isolamento e as anomalias
 
-Uma **anomalia** é um resultado que nunca aconteceria se as transações rodassem uma de cada vez. Um nível de isolamento é a lista das anomalias que o banco impede.
+Um **nível de isolamento** é a lista das anomalias que o banco impede. Primeiro, as anomalias:
 
 | Anomalia | O que é | Na imobiliária |
 |---|---|---|
 | Leitura suja | Ler o que o outro ainda não confirmou | Ver como cancelada uma visita cujo cancelamento será desfeito |
 | Leitura não repetível | Ler a mesma linha duas vezes e achar valores diferentes | O preço muda entre o topo e o rodapé da proposta |
 | Fantasma | Repetir uma busca e achar linhas novas | O total de visitas não bate com a lista |
-| Leitura torta (*read skew*) | Ler duas coisas ligadas, uma antes e outra depois de uma mudança | Transferência entre contas: o relatório soma um saldo novo com um velho |
+| Leitura torta (*read skew*) | Ler duas coisas ligadas, uma antes e outra depois de uma mudança | O relatório soma um saldo novo com um velho |
 | Atualização perdida (*lost update*) | Dois leem, dois calculam, o segundo apaga o primeiro | Dois pagamentos abatidos da mesma conta, e só um conta |
-| Escrita torta (*write skew*) | Dois leem o mesmo conjunto e cada um escreve numa linha **diferente** | A regra "sempre um corretor de plantão": Carla e Davi saem juntos, cada um vendo o outro lá |
+| Escrita torta (*write skew*) | Dois leem o mesmo conjunto e cada um escreve numa linha **diferente** | "Sempre um corretor de plantão": Carla e Davi saem juntos, cada um vendo o outro lá |
 
-As três primeiras são as do padrão SQL-92. As outras não estavam lá; foi a crítica de 1995 que as organizou (P4, A5A e A5B no artigo) e mostrou que o texto do padrão deixava passar resultados errados [32].
+As três primeiras são do SQL-92; as outras foram nomeadas na crítica de 1995 [32]. A reserva dupla é uma escrita torta: Ana e Bruno leem "nenhuma visita" e cada um grava a sua.
 
-Rodamos cada uma, com duas conexões intercaladas, nos quatro níveis do PostgreSQL. **SIM** quer dizer que o estrago aconteceu [lab 02]:
+Agora, os níveis. Rodamos cada anomalia com duas conexões intercaladas. **SIM** quer dizer que o estrago aconteceu [lab 02]:
 
-| A anomalia aconteceu? | READ UNCOMMITTED | READ COMMITTED (padrão) | REPEATABLE READ | SERIALIZABLE |
-|---|---|---|---|---|
-| Leitura suja | não | não | não | não |
-| Leitura não repetível | SIM | SIM | não | não |
-| Fantasma | SIM | SIM | não | não |
-| Leitura torta | SIM | SIM | não | não |
-| Atualização perdida | SIM | SIM | não (erro 40001) | não (erro 40001) |
-| Escrita torta | SIM | SIM | **SIM** | não (erro 40001) |
+| A anomalia aconteceu? | READ COMMITTED (padrão) | REPEATABLE READ | SERIALIZABLE |
+|---|---|---|---|
+| Leitura suja | não | não | não |
+| Leitura não repetível | SIM | não | não |
+| Fantasma | SIM | não | não |
+| Leitura torta | SIM | não | não |
+| Atualização perdida | SIM | não (erro 40001) | não (erro 40001) |
+| Escrita torta | SIM | **SIM** | não (erro 40001) |
 
-Três diferenças em relação à tabela do padrão:
+Existe um quarto nome, `READ UNCOMMITTED`, que no PostgreSQL se comporta como `READ COMMITTED` [1].
 
-1. No PostgreSQL, pedir `READ UNCOMMITTED` dá `READ COMMITTED`. Não há leitura suja [1].
-2. O `REPEATABLE READ` impede fantasmas, coisa que o padrão não exige [1]. Por dentro ele é *snapshot isolation*.
-3. Por isso a pergunta certa nunca é "que nível é?", e sim "que anomalia me atinge?".
+**`READ COMMITTED`, de perto.** Um `UPDATE` que esbarra numa linha em uso espera. Quando o outro confirma, o PostgreSQL **confere de novo o `WHERE` na versão nova** antes de gravar [1]. Daí um lado bom e um ruim:
 
-**O detalhe do READ COMMITTED.** Um `UPDATE` que esbarra numa linha em uso espera. Quando o outro confirma, o PostgreSQL **confere de novo o `WHERE` na versão nova** antes de gravar [1]. Isso tem um lado bom e um ruim:
+- `UPDATE conta SET saldo = saldo - 100 WHERE id = 1 AND saldo >= 100` é seguro: usa o valor novo.
+- Ler 500 no Python, calcular 400 e gravar `saldo = 400` não é: o 400 saiu de um valor velho.
 
-- `UPDATE conta SET saldo = saldo - 100 WHERE id = 1 AND saldo >= 100` é seguro: a conta e a condição usam o valor novo.
-- Ler 500 no Python, calcular 400 e gravar `saldo = 400` não é: o 400 foi calculado com um valor velho.
+**`REPEATABLE READ`, de perto.** É o *snapshot isolation*: uma foto só. Se a linha que você vai gravar mudou depois da foto, o banco recusa com o erro 40001 [1]. Na escrita torta cada um grava a *sua* linha, então nada é recusado.
 
-**O detalhe do SERIALIZABLE.** O PostgreSQL usa **SSI** (*serializable snapshot isolation*). Ele roda tudo com fotografias e anota o que cada transação **leu**, com marcas que não bloqueiam ninguém [1]. Depois procura um desenho perigoso: uma transação que leu algo que outra alterou e que, ao mesmo tempo, alterou algo que uma terceira leu. Achou, derruba uma das envolvidas [33]. Nem todo desenho perigoso é um erro real, então existem **falsos positivos**: transações canceladas à toa [33]. O preço do serializável não é esperar; é refazer.
+**`SERIALIZABLE`, de perto.** Também usa a foto, e soma uma vigilância chamada **SSI** (*serializable snapshot isolation*). O banco anota o que cada transação **leu**, com marcas que não bloqueiam ninguém [1]. Em versão simplificada: Ana leu a agenda que Bruno mudou, e Bruno leu a agenda que Ana mudou. Nenhuma ordem, "Ana depois Bruno" ou o contrário, daria esse resultado; então um dos dois é cancelado. O banco procura um sinal mais barato que a prova completa, e às vezes cancela à toa: são os **falsos positivos** [33]. O preço do serializável não é esperar; é refazer.
 
 ### 3.6 Travas
 
-**De linha.** Todo `UPDATE` e `DELETE` trava as linhas que toca; `SELECT ... FOR UPDATE` trava sem alterar. Trava de linha não atrapalha leitura comum; bloqueia só quem quer escrever ou travar a mesma linha. Vale até o fim da transação [3].
+**De linha.** Todo `UPDATE` e `DELETE` trava as linhas que toca, até o fim da transação. Leitura comum não é atrapalhada [3]. Para travar sem alterar há duas formas principais:
 
-**De tabela.** Todo comando pega uma, quase sempre fraca. Só a mais forte, `ACCESS EXCLUSIVE`, impede um `SELECT`; muitas formas de `ALTER TABLE` a usam [3]. O efeito surpreende [lab 05]:
+- `SELECT ... FOR UPDATE`, a mais forte. Ela bloqueia até quem só quer **apontar** para a linha. Se Ana trava a corretora Carla assim, qualquer `INSERT` de visita de Carla espera, porque a chave estrangeira (a regra "a corretora da visita tem de existir") precisa garantir que Carla não suma [lab 12].
+- `SELECT ... FOR NO KEY UPDATE`, mais leve. Faz fila entre quem pede a mesma trava, mas deixa passar esses `INSERT` [3][lab 12]. É a que usamos.
+
+**De tabela.** Todo comando pega uma, quase sempre fraca. Só a mais forte, `ACCESS EXCLUSIVE`, impede um `SELECT`; muitas formas de `ALTER TABLE` a usam [3]. O efeito surpreende [lab 05, saída resumida]:
 
 ```text
 A | SELECT count(*) FROM conta            (numa transação que ficou aberta)
@@ -212,17 +211,15 @@ C só queria ler, e A também. Mas C entrou na fila **atrás** de B. Uma migraç
 
 O `SERIALIZABLE` do PostgreSQL está do lado otimista. A versão caseira é a **coluna de versão**: lê `versao = 7` e grava com `... SET versao = 8 WHERE id = 1 AND versao = 7`. Se alterou 0 linhas, alguém passou na frente.
 
-A coluna de versão resolve um caso que trava nenhuma resolve bem: alguém abre um formulário, vai almoçar e salva depois. Não dá para segurar uma transação durante um almoço.
+Ela serve quando alguém abre um formulário, vai almoçar e salva depois. Não dá para segurar uma transação durante um almoço.
 
 ### 3.8 Restrições: a regra mora no banco
 
-Para a reserva dupla não há linha a travar, mas há um **índice** comum a todos. É nele que as restrições se encontram.
+Para a reserva dupla não há linha a travar, mas há um índice por onde todos passam. É nele que as restrições se encontram.
 
 - **Única** (`UNIQUE`): dois valores iguais não convivem. Se o outro ainda não confirmou, o segundo espera para saber [lab 03].
-- **De exclusão** (`EXCLUDE`): generaliza a única. Duas linhas não podem *todas* dar verdadeiro nas comparações listadas. Com o operador `&&` ("se cruzam") sobre intervalos, proíbe sobreposição; a extensão `btree_gist` permite juntar "mesmo corretor" na regra [15].
-- **Escrita condicional**: `UPDATE ... WHERE estado = 'livre'` ou `INSERT ... ON CONFLICT DO NOTHING`. A checagem e a gravação viram um comando só.
-
-É a trava de predicado de 1976 de volta, num formato mais modesto: em vez de qualquer condição, uma que um índice consegue conferir.
+- **De exclusão** (`EXCLUDE`): generaliza a única. Você lista comparações, e duas linhas não podem dar verdadeiro em *todas*. "Mesmo corretor" e "horários que se cruzam", por exemplo [15].
+- **Escrita condicional**: `UPDATE ... WHERE estado = 'livre'` ou `INSERT ... ON CONFLICT DO NOTHING` ("se bater numa restrição, não faça nada"). A checagem e a gravação viram um comando só.
 
 ## 4. Código
 
@@ -231,17 +228,18 @@ Os trechos abaixo são resumos; o código completo e executável está em [`codi
 ### 4.1 A reserva dupla, quebrada
 
 ```sql
--- os dois fazem isto, cada um na sua conexão
+-- os dois fazem isto, cada um na sua conexão (Bruno troca o nome)
 BEGIN;
 SELECT count(*) FROM visita
  WHERE corretor_id = 1 AND status = 'marcada'
    AND inicio < '2027-03-01 11:00' AND fim > '2027-03-01 10:00';   -- 0? então pode
-INSERT INTO visita (corretor_id, cliente, inicio, fim) VALUES (1, '...', '...', '...');
+INSERT INTO visita (corretor_id, cliente, inicio, fim)
+VALUES (1, 'Ana', '2027-03-01 10:00', '2027-03-01 11:00');
 COMMIT;
 ```
 
 ```text
-=== QUEBRADO 1: checar e gravar, READ COMMITTED                       [lab 03]
+=== QUEBRADO 1: checar e gravar, READ COMMITTED        [lab 03, saída resumida]
   Ana   | SELECT ...  -> [(0,)]
   Bruno | SELECT ...  -> [(0,)]
   Ana   | INSERT ...  -> INSERT 0 1
@@ -254,7 +252,7 @@ COMMIT;
 **A transação estava lá, e não adiantou.** `BEGIN`/`COMMIT` dá atomicidade; não faz ninguém esperar. Três consertos que parecem bons também falharam:
 
 - **Subir para `REPEATABLE READ`.** Cada um olha a sua foto e grava a sua linha. É escrita torta [lab 03, quebrado 2].
-- **Travar a linha de Carla, mas em `REPEATABLE READ`.** Bruno espera a vez, entra e checa... na foto tirada **antes** da espera. Vê zero visitas e grava [lab 03, quebrado 3]. A documentação avisa: com trava explícita, use `READ COMMITTED`, ou consiga a trava antes da primeira consulta [14]. `SELECT ... FOR UPDATE` já é uma consulta.
+- **Travar a linha de Carla, mas em `REPEATABLE READ`.** Bruno espera a vez, entra e checa... na foto tirada **antes** da espera. Vê zero visitas e grava [lab 03, quebrado 3]. A documentação avisa: com trava explícita, use `READ COMMITTED`, ou consiga a trava antes da primeira consulta [14]. `SELECT ... FOR NO KEY UPDATE` já é uma consulta.
 - **Índice único em (corretor, início).** Bruno pede 10h30 em vez de 10h, e as visitas se cruzam [lab 03, quebrado 4].
 
 ### 4.2 Seis consertos
@@ -271,11 +269,13 @@ O erro veio no `COMMIT`, depois de tudo parecer certo. É preciso refazer (seç�
 
 ```sql
 BEGIN;                                             -- READ COMMITTED, de propósito
-SELECT id FROM corretor WHERE id = 1 FOR UPDATE;   -- Bruno para aqui até Ana confirmar
-SELECT count(*) FROM visita WHERE ...;             -- foto nova: Bruno vê 1
+SELECT id FROM corretor WHERE id = 1 FOR NO KEY UPDATE;   -- Bruno para aqui até Ana confirmar
+SELECT count(*) FROM visita                               -- foto nova: Bruno vê 1 e desiste
+ WHERE corretor_id = 1 AND status = 'marcada'
+   AND inicio < '2027-03-01 11:00' AND fim > '2027-03-01 10:00';
 ```
 
-**3. Trava consultiva.** Igual, quando não há linha natural: `SELECT pg_advisory_xact_lock(hashtextextended('corretor:1', 0));`
+**3. Trava consultiva.** Igual, quando não há linha natural: `SELECT pg_advisory_xact_lock(hashtextextended('corretor:1', 0));`. A trava pede um número; `hashtextextended` transforma o texto num.
 
 **4. Restrição de exclusão.** A regra vira parte da tabela:
 
@@ -285,6 +285,10 @@ ALTER TABLE visita ADD CONSTRAINT visita_sem_sobreposicao
   EXCLUDE USING gist (corretor_id WITH =, tstzrange(inicio, fim) WITH &&)
   WHERE (status = 'marcada');
 ```
+
+Traduzindo: entre visitas marcadas, duas não podem ter o mesmo corretor (`=`) **e** horários que se cruzam (`&&`). `tstzrange(inicio, fim)` junta os dois horários num intervalo. `gist` é um tipo de índice que sabe procurar cruzamentos, e a extensão `btree_gist` o ensina a comparar também o corretor [15].
+
+Saída resumida [lab 03]:
 
 ```text
   Ana   | INSERT ... 10:00–11:00 -> INSERT 0 1
@@ -305,7 +309,7 @@ UPDATE vaga SET cliente = 'Bruno'
 -- UPDATE 1 = consegui; UPDATE 0 = alguém chegou antes
 ```
 
-Os consertos 4 e 5 têm uma vantagem de outra natureza: valem também para o programa que ainda não foi escrito, a importação de planilha e a correção manual. Os consertos 1, 2 e 3 dependem de **todo** código lembrar. Basta um caminho sem a trava para o defeito voltar.
+Os consertos 4 e 5 valem para todo caminho, até o programa que ainda não foi escrito. Os consertos 1, 2 e 3 dependem de **todo** código lembrar.
 
 ### 4.3 Refazer do jeito certo
 
@@ -327,6 +331,8 @@ def em_transacao(conn, fn, nivel="SERIALIZABLE", tentativas=50):
             cur.execute("COMMIT")             # o erro 40001 também pode aparecer AQUI
             return r, n
         except psycopg2.Error as e:
+            if conn.closed:                   # a conexão caiu: um ROLLBACK agora esconderia o erro de verdade
+                raise
             cur.execute("ROLLBACK")
             if e.pgcode not in {"40001", "40P01"} or n == tentativas - 1:
                 raise
@@ -338,18 +344,19 @@ Regras embutidas aí:
 - Refaz-se **a transação inteira**, inclusive a leitura e a decisão. É por isso que o banco não refaz sozinho: ele não conhece o seu código [13].
 - A espera é **sorteada**, para que os dois não batam juntos outra vez (escolha nossa).
 - Nada de e-mail, cobrança ou WhatsApp dentro de `fn`: seria repetido a cada tentativa.
+- Se a conexão cai **durante o `COMMIT`**, você não sabe se ele valeu. É o "não sei" da seção 5.1.
 - As 50 tentativas servem ao experimento. Numa tela, 3 a 5 e uma mensagem honesta (opinião nossa).
 
 Oito threads tirando R$ 1 da mesma conta, 50 vezes cada. Começa em 1.000; o certo é terminar em 600 [lab 10]:
 
 ```text
-ler, calcular, gravar    saldo final  938 (ERRADO), 0 tentativas refeitas
-serializable + refazer   saldo final  600 (certo), 84 tentativas refeitas
+ler, calcular, gravar    saldo final  932 (ERRADO), 0 tentativas refeitas
+serializable + refazer   saldo final  600 (certo), 43 tentativas refeitas
 UPDATE relativo          saldo final  600 (certo), 0 tentativas refeitas
-coluna de versão         saldo final  600 (certo), 51 tentativas refeitas
+coluna de versão         saldo final  600 (certo), 98 tentativas refeitas
 ```
 
-O primeiro perdeu 338 saques sem um único erro no log. O terceiro é uma linha de SQL: `saldo = saldo - 1`.
+O primeiro perdeu 332 saques sem um único erro no log. O terceiro é uma linha de SQL: `saldo = saldo - 1`.
 
 ### 4.4 Fila de tarefas
 
@@ -366,11 +373,11 @@ Dois operários rodando juntos pegaram as tarefas 1 e 2, sem esperar. O que fez 
 
 ### 5.1 A transação acaba na borda do banco
 
-Para segurar o horário, Ana paga um sinal de R$ 100 num **gateway** (o serviço externo que cobra o cartão). Gray já separava, em 1981, as ações que dá para desfazer das "reais", que uma vez feitas não voltam. O exemplo dele era o caixa eletrônico soltando dinheiro [28]. Cobrar um cartão é desse tipo: `ROLLBACK` não devolve.
+Para segurar o horário, Ana paga um sinal de R$ 100 num **gateway** (o serviço externo que cobra o cartão). Em 1981, Gray chamou de "reais" as ações que não dá para desfazer, como o caixa eletrônico soltar dinheiro [28]. Cobrar um cartão é parecido: `ROLLBACK` não devolve.
 
 O pior caso não é o erro; é o **não sei**. A resposta se perdeu: cobrou ou não?
 
-Simulamos um gateway que cobra e perde a primeira resposta [lab 07]:
+Simulamos um gateway que cobra e perde a primeira resposta [lab 07, saída resumida]:
 
 ```text
 dentro da transação, sem chave:   tentativa 1 falhou; no banco: []
@@ -403,103 +410,113 @@ sequenceDiagram
 - **Quem não oferece chave** exige consulta: antes de repetir, pergunte "existe cobrança da visita 7?".
 - Chamada externa com transação aberta segura travas e conexão pelo tempo da rede. É a pior combinação.
 
-Quando o passo externo é avisar outro sistema, o desenho ganha nome: caixa de saída (*outbox*). Quando são vários passos com desfazimento, saga. Os dois estão no capítulo 25. Existe também o `PREPARE TRANSACTION`, para confirmar em dois bancos juntos; a própria documentação diz que ele não é para aplicações [21].
+Avisar outro sistema de forma confiável pede a caixa de saída (*outbox*); vários passos com desfazimento, a saga. As duas estão no capítulo 25.
 
 ### 5.2 O pool de conexões muda as regras
 
-Cada conexão ao PostgreSQL é um processo no servidor [42b]. Por isso quase todo sistema usa um **pool**: poucas conexões reaproveitadas por muitos clientes. Há dois modos principais [40]:
+Uma **conexão** é a linha aberta entre o programa e o banco. Cada uma custa um processo no servidor [42b], então quase todo sistema usa um **pool**: poucas conexões, emprestadas a muitos clientes. A diferença está em quando você devolve [40]:
 
-- **Sessão:** a conexão é sua até desconectar. Tudo funciona.
-- **Transação:** a conexão é sua só entre `BEGIN` e `COMMIT`. Atende mais gente com menos, mas **a próxima transação pode cair em outra conexão**.
+- **Modo sessão:** você fica com ela até desligar. Tudo funciona.
+- **Modo transação:** você a devolve a cada `COMMIT`. Atende mais gente, mas **a sua próxima transação pode cair em outra conexão**.
 
 ```mermaid
 flowchart LR
-    A[Cliente A] -->|transação 1| P{Pool modo transação}
-    B[Cliente B] -->|transação 1| P
-    P --> C1[Conexão 1]
-    P --> C2[Conexão 2]
-    A -. "transação 2 pode cair na 2" .-> C2
+    A[Cliente A] -->|1ª transação| C1[Conexão 1]
+    A -->|2ª transação| C2[Conexão 2]
+    B[Cliente B] -->|depois de A| C1
 ```
 
-Tudo o que mora na **conexão** quebra. Reproduzimos com um pool de brinquedo [lab 08]:
+Pense num guarda-volumes em que o armário muda a cada visita: o que você deixou na **conexão** fica para o próximo. Reproduzimos o modo transação com um pool de brinquedo [lab 08]:
 
-| Recurso | O que aconteceu | Use no lugar |
+| O que se deixa na conexão | O que aconteceu | Use no lugar |
 |---|---|---|
-| `SET app.org = 'A'` | Outro cliente leu `'A'`. Se isso decide permissão, é **vazamento entre clientes** | `SET LOCAL`, que morre no `COMMIT` |
-| `pg_advisory_lock` (de sessão) | O `unlock` caiu em outra conexão; a trava ficou presa | `pg_advisory_xact_lock` |
-| `PREPARE` em SQL, `LISTEN`, tabela temporária que sobrevive à transação | Não testados; a documentação lista como incompatíveis [40] | Conexão direta ou modo sessão |
+| Uma configuração: `SET app.org = 'A'` | Outro cliente leu `'A'`. Se isso decide permissão, é **vazamento entre clientes** | `SET LOCAL`, que morre no `COMMIT` |
+| Uma trava consultiva de sessão | O pedido de soltar caiu em outra conexão; a trava ficou presa | `pg_advisory_xact_lock` |
 
-No Supabase, a porta **5432** é conexão direta ou pool de sessão, e a **6543** é pool de transação [41]. As fontes divergem em dois pontos: o PgBouncer diz que `NOTIFY` funciona no modo transação e que comandos preparados pelo protocolo funcionam se configurados [40]; o Supabase lista `notify` entre o que se perde e diz que o pool compartilhado dele não aceita comandos preparados, só o dedicado [41]. Vale a regra do serviço que você usa.
+A documentação lista outros que não testamos, todos incompatíveis com o **modo transação** [40]: tabelas temporárias que sobrevivem ao `COMMIT`; `LISTEN` (ficar ouvindo avisos que outra conexão manda com `NOTIFY`); e `PREPARE` (o **comando preparado**, um SQL que o banco analisa uma vez e reusa). Nesses casos, use conexão direta ou modo sessão.
+
+No Supabase, a porta **5432** é conexão direta ou modo sessão, e a **6543** é modo transação [41].
 
 ### 5.3 PostgREST: cada pedido é uma transação
 
-O backend da NoctusAI acessa o banco por HTTP (é o que registra `products/social-wiring/backend/migrations/070_sync_leases.sql`), através do **PostgREST**, um servidor que transforma chamadas HTTP em SQL. A regra dele: **cada requisição é uma transação**, em `READ COMMITTED` por padrão [42a].
+Os componentes de base da NoctusAI falam com o banco por um cliente PostgREST (por exemplo, `seed/lib/backend/noctusai_lib/domain/event_store/port.py`). O **PostgREST** é um servidor que transforma chamadas HTTP em SQL. A regra dele: **cada requisição é uma transação**, em `READ COMMITTED` por padrão [42a].
 
 ```python
+# não executado: exige um servidor PostgREST
 livre = db.table("visita").select("id").eq("corretor_id", 1).execute()   # transação 1: acabou
 if not livre.data:
-    db.table("visita").insert({...}).execute()                            # transação 2
-    db.table("visita_evento").insert({...}).execute()                     # transação 3
+    db.table("visita").insert(visita).execute()                           # transação 2
+    db.table("visita_evento").insert(evento).execute()                    # transação 3
 ```
-(não executado: exige um servidor PostgREST)
 
-Não existe `BEGIN` que abrace as três linhas. Entre elas cabem outra pessoa, uma queda e um deploy. E não há trava que ajude: ela acaba quando a requisição acaba.
+Não existe `BEGIN` que abrace as três. Entre elas cabem outra pessoa, uma queda e um deploy. E trava não ajuda: acaba com a requisição.
 
-A saída é uma **função no banco**, chamada por `.rpc(...)`. Uma chamada, uma transação, com tudo dentro. O arquivo `09_rpc.sql` tem `marcar_visita`, que junta o que vimos:
+A saída é uma **RPC** (*remote procedure call*): uma função guardada no banco, chamada por `.rpc(...)`. Uma chamada, uma transação, com tudo dentro. O arquivo `09_rpc.sql` traz `marcar_visita`:
 
 ```sql
-insert into visita_rpc (chave, corretor_id, cliente, inicio, fim) values (...)
+-- trecho; completo em 09_rpc.sql
+insert into visita_rpc (chave, corretor_id, cliente, inicio, fim)
+values (p_chave, p_corretor, p_cliente, p_ini, p_fim)
 on conflict do nothing returning id into v_id;       -- chave repetida OU horário ocupado
-if v_id is null then ... return 'repetida' / 'ocupado' / 'chave_reusada'; end if;
-insert into visita_evento (visita_id, tipo) values (v_id, 'visita_marcada');   -- mesma transação
 ```
 
+Resultado de quatro chamadas [lab 09, saída resumida]:
+
 ```text
-{"id": 1, "status": "marcada"}       <- primeira vez                  [lab 09]
+{"id": 1, "status": "marcada"}       <- primeira vez
 {"id": 1, "status": "repetida"}      <- a rede falhou e o cliente repetiu
 {"status": "ocupado"}                <- Bruno, 10h30
 {"status": "chave_reusada"}          <- mesma chave, pedido diferente
-visitas = 1, eventos = 1
 ```
 
-Dois detalhes para revisar em qualquer RPC:
+Três detalhes para revisar em qualquer RPC:
+
+- **Permissão.** Função nova no PostgreSQL nasce executável por **qualquer um** (`PUBLIC`) [50]. No Supabase, isso inclui o papel do visitante sem login, `anon` [51]. Feche e abra só para quem precisa; tire de `public` e também de `anon` e `authenticated` (quem fez login) [51]:
+
+  ```sql
+  -- testado só o "from public"; os papéis do Supabase não existem no laboratório [lab 09]
+  revoke execute on function marcar_visita(text, int, text, timestamptz, timestamptz) from public, anon, authenticated;
+  grant execute on function marcar_visita(text, int, text, timestamptz, timestamptz) to service_role;
+  ```
 
 - **Volatilidade.** Numa função `VOLATILE` (o padrão), cada comando interno tira uma foto nova; numa `STABLE`, todos usam a foto de quem chamou [20]. "Travar e depois checar" só funciona na primeira.
-- **Erro 40001.** O PostgREST o devolve como HTTP 500 [42c]. Se uma função usa `SERIALIZABLE`, quem chama precisa olhar o código no corpo da resposta, ou tratará "tente de novo" como pane.
+- **Erro 40001.** O PostgREST o devolve como HTTP 500 [42c]. Quem chama precisa olhar o código no corpo da resposta, ou tratará "tente de novo" como pane.
 
 ## 6. Tecnologias e frameworks comparados
 
-| Banco | Padrão | Como faz | Cuidado |
+| Banco | Nível padrão | Como faz | Cuidado |
 |---|---|---|---|
-| PostgreSQL | `READ COMMITTED` [1] | Versões na própria tabela; serializável por SSI | Vacuum; refazer no 40001 |
-| MySQL (InnoDB) | `REPEATABLE READ` [44] | Foto na primeira leitura; leituras com trava também trancam os intervalos entre linhas do índice. No `SERIALIZABLE`, com autocommit desligado, todo `SELECT` vira leitura com trava [44] | O `REPEATABLE READ` **deixou passar** atualização perdida nos testes do Hermitage [36] |
-| SQL Server | `READ COMMITTED` com travas: leitor espera escritor. No Azure SQL, o padrão já usa versões [45] | Opções `READ_COMMITTED_SNAPSHOT` e `SNAPSHOT`; serializável com travas de intervalo [45] | O comportamento depende de uma opção do banco |
-| Oracle | `READ COMMITTED` [46] | Versões antigas reconstruídas a partir do *undo* [46] | O nível chamado `SERIALIZABLE` é, segundo os testes do Hermitage, *snapshot isolation* [36] |
-| MongoDB | Um documento é atômico; transação de vários existe, com custo maior [47] | Modelar para caber num documento | A própria documentação recomenda não usar transação no lugar de um bom modelo [47] |
-| SQLite | Serializável [48] | **Um escritor por vez** [48] | Ótimo num aparelho; disputa se muitos escrevem |
-| CockroachDB | `SERIALIZABLE` [35] | Versões replicadas entre máquinas | Pode exigir que o cliente refaça [35]; cada escrita passa pela rede |
+| PostgreSQL | `READ COMMITTED` [1] | Versões na própria tabela | Vacuum |
+| MySQL (InnoDB) | `REPEATABLE READ` [44] | Foto na primeira leitura; leituras com trava também trancam os intervalos entre linhas do índice [44] | Deixou passar atualização perdida nos testes do Hermitage [36] |
+| SQL Server | `READ COMMITTED` [45] | Com travas: leitor espera escritor. No Azure SQL, o padrão já usa versões [45] | O comportamento muda com uma opção do banco, `READ_COMMITTED_SNAPSHOT` |
+| Oracle | `READ COMMITTED` [46] | Guarda à parte os dados para reconstruir a versão antiga (o *undo*) [46] | O `SERIALIZABLE` dele é, nos testes, *snapshot isolation* [33][36] |
+| MongoDB | Um documento é atômico [47] | Transação entre vários existe, com custo maior | A documentação pede bom modelo antes de transação [47] |
+| SQLite | Serializável [48] | **Um escritor por vez** [48] | Disputa, se muitos escrevem |
+| CockroachDB | `SERIALIZABLE` [35] | Versões replicadas entre máquinas | Pode exigir que o cliente refaça [35] |
 
-Aqui as fontes discordam, e vale ver. O manual do MySQL chama o nível de `REPEATABLE READ`, e o do Oracle chama o seu de `SERIALIZABLE`. O Hermitage, um conjunto de testes aberto, rodou as anomalias e classificou o primeiro como mais fraco que o nome e o segundo como *snapshot isolation* [36]. O artigo do SSI diz o mesmo do Oracle [33]. Moral: **confie no teste, não no nome.** O nosso `02_anomalias.py` é esse tipo de teste.
-
-Nos frameworks, uma observação de uso nosso, sem teste neste capítulo: abrir transação automaticamente por requisição é cômodo e esconde duas armadilhas, a chamada externa dentro dela e o nível padrão.
+Moral da tabela: **confie no teste, não no nome.** O Hermitage, um conjunto de testes aberto, achou níveis de mesmo nome com comportamentos diferentes [36]. O nosso `02_anomalias.py` é um teste desse tipo.
 
 ## 7. Otimização e números
 
 ### 7.1 Quanto custa confirmar
 
-Mil linhas, uma conexão [lab 06]:
+Mil linhas, uma conexão, no macOS [lab 06, `python 06_durabilidade.py custo`]:
 
 | Configuração | Linhas/s | Por transação |
 |---|---|---|
-| Padrão do macOS (`open_datasync`), 1 linha por `COMMIT` | 8.656 | 0,12 ms |
-| `fsync_writethrough`, 1 linha por `COMMIT` | 363 | 2,75 ms |
-| `fsync_writethrough`, 100 linhas por `COMMIT` | 14.124 | 7,08 ms |
-| `synchronous_commit = off`, 1 linha por `COMMIT` | 14.308 | 0,07 ms |
+| Padrão do macOS (`open_datasync`), 1 linha por `COMMIT` | 5.575 | 0,18 ms |
+| `fsync_writethrough`, 1 linha por `COMMIT` | 386 | 2,59 ms |
+| `fsync_writethrough`, 100 linhas por `COMMIT` | 23.740 | 4,21 ms |
+| `synchronous_commit = off`, 1 linha por `COMMIT` | 29.294 | 0,03 ms |
 
-- **O primeiro número engana.** No macOS, quem impede o cache de escrita do disco é o `fsync_writethrough` [6]. O padrão é 24 vezes mais rápido porque não espera o mesmo que ele. Todo benchmark feito em notebook merece essa desconfiança.
-- **Juntar em lote rende 39 vezes**, sem abrir mão de nada além da granularidade: se uma linha falhar, caem as cem.
-- **`synchronous_commit = off`** responde antes de o WAL chegar ao disco. Numa queda, perdem-se as últimas transações, até três vezes o `wal_writer_delay`. É **perda, não corrupção**, e dá para ligar só em algumas transações [5].
+Uma rodada só; noutra, os valores variaram até cerca de duas vezes.
+
+- **O primeiro número engana.** No macOS, só o `fsync_writethrough` impede o cache de escrita do disco [6]. O padrão foi 14 vezes mais rápido porque não espera a mesma coisa. Em outro sistema o script pula essa linha.
+- **Juntar em lote rendeu 61 vezes.** O preço: se uma linha falhar, caem as cem.
+- **`synchronous_commit = off`** responde antes de o WAL chegar ao disco. Numa queda, perdem-se as últimas transações, até três vezes o `wal_writer_delay`. É **perda, não corrupção** [5].
 - **`fsync = off`** é outra coisa: pode corromper o banco inteiro [5]. Não há caso para ele com dados que importam (opinião nossa).
+
+**`synchronous_commit` vale por transação ou sessão, nunca por tabela.** O que conta é o valor na hora do `COMMIT` [52]. Pelo PostgREST, onde você não escreve o `COMMIT`, ponha dentro da RPC: `perform set_config('synchronous_commit', 'off', true);`. O `true` faz valer até o fim da transação. Cuidado com o atalho que parece certo: declarar a função com `SET synchronous_commit = off` **não adianta**, porque a configuração volta ao normal quando a função termina, antes do `COMMIT` [50][lab 09].
 
 ### 7.2 Os consertos sob disputa
 
@@ -520,60 +537,68 @@ Mil linhas, uma conexão [lab 06]:
 Como ler:
 
 - **A versão quebrada é rápida.** Velocidade não denuncia o defeito; só a contagem de duplas denuncia.
-- **As travas dependem de onde está a disputa.** Com 100 corretores, quase de graça. Com um só, os pedidos viram fila, e a conta é de padaria: se cada um segura a trava por uns 8 ms, cabem cerca de 120 por segundo. Mais servidores de aplicação não mudam isso; encurtar a transação muda.
-- **O `SERIALIZABLE` pagou em refações:** 1.948 e 1.778 para 1.600 pedidos. Forçar o uso do índice, na esperança de reduzir falsos positivos, quase não mudou (457 e 387 por segundo).
-- **A exclusão com `INSERT` comum oscila muito** (147 a 1.486), porque cada impasse custa perto de 1 segundo até ser detectado. Com até 50 tentativas por pedido, uma rodada passou minutos trocando impasses e foi interrompida; a tabela limita essa estratégia a 3 tentativas.
-- **A exclusão com `ON CONFLICT` venceu**, com uma ressalva justa: nela a pausa de 5 ms vem *antes* do `INSERT`, quando ainda não há trava. Nas travas, a pausa acontece com a trava na mão. É uma vantagem real do desenho (decide no último instante), mas some se o trabalho precisar vir depois da gravação.
+- **As travas dependem de onde está a disputa.** Com 100 corretores, quase de graça. Com um só, viram fila: se cada pedido segura a trava por uns 8 ms, cabem cerca de 120 por segundo. Mais servidores não mudam isso; encurtar a transação muda.
+- **O `SERIALIZABLE` pagou em refações** (1.948 e 1.778 para 1.600 pedidos), mas com um corretor só **foi três vezes mais rápido que as travas**. Nossa explicação: ele deixa todos trabalharem juntos durante os 5 ms e descarta quem colidiu; a trava obriga a esperar os 5 ms dos outros. Desperdiçar trabalho saiu mais barato que ficar parado. Com transação quase instantânea a conta pode se inverter; não medimos.
+- **A exclusão com `INSERT` comum oscila muito** (147 a 1.486), porque cada impasse custa perto de 1 segundo até ser detectado.
+- **A exclusão com `ON CONFLICT` venceu**, com uma ressalva: nela a pausa vem *antes* do `INSERT`, sem trava na mão. É uma vantagem real (decide no último instante), mas some se o trabalho precisar vir depois da gravação.
 
-Limites do teste: a máquina estava ocupada com outras tarefas, banco e clientes dividiam os mesmos 8 núcleos e a pausa é artificial. Sem pausa, o ruído era tão grande que descartamos os números. Use as **proporções**, não os valores.
+Limites: a máquina estava ocupada, banco e clientes dividiam 8 núcleos e a pausa é artificial. A exclusão com `INSERT` comum teve só 3 tentativas por pedido, contra 50 das outras, porque com 50 a rodada não terminava. A mediana de pedidos que desistiram foi zero em todas. Use as **proporções**, não os valores.
 
-O artigo do SSI chega a um quadro bem mais favorável: no teste parecido com um banco de produção (DBT-2++), o `SERIALIZABLE` custou cerca de 5% com menos de 0,25% de falhas [33]. Não é contradição: lá os conflitos são raros; aqui, metade dos pedidos colide de propósito. A pergunta que decide é **"com que frequência colidem?"**.
+O artigo do SSI mostra um quadro mais favorável: no DBT-2++, com os dados em memória, o `SERIALIZABLE` ficou 5% mais lento que o *snapshot isolation* (não que o `READ COMMITTED`), e menos de 0,25% das transações falharam [33]. Lá os conflitos são raros; aqui, cada pedido tem um gêmeo que colide. **A pergunta que decide é: com que frequência colidem?** A seção 9 parte dela.
 
 ### 7.3 Regras que saem daí
 
 1. **Transação curta.** Faça a conta e a chamada de rede antes do `BEGIN` ou depois do `COMMIT`.
-2. **Trave o mais estreito possível:** a agenda de uma corretora, não a da imobiliária.
-3. **Trave o mais tarde possível,** perto da gravação.
-4. **Ponha limites de tempo:** `lock_timeout`, `statement_timeout` e `idle_in_transaction_session_timeout`. No PostgreSQL, os três vêm desligados [19].
+2. **Trave pouco e tarde:** a agenda de uma corretora, não a da imobiliária, e perto da gravação.
+3. **Ponha limites de tempo:** `lock_timeout`, `statement_timeout` e `idle_in_transaction_session_timeout`. No PostgreSQL, os três vêm desligados [19].
 
 ## 8. O que dá errado
 
 | Sintoma | Causa | Correção |
 |---|---|---|
-| "Às vezes duplica", nunca no teste | Checar e gravar em passos separados | Restrição no banco; senão, trava |
-| Saldo errado, log limpo | Ler, calcular no programa, gravar | `SET saldo = saldo - x`, ou versão |
-| `deadlock detected` de vez em quando | Ordem de travas diferente | Ordenar por id; refazer no 40P01 |
-| Site congela durante uma migração | `ALTER TABLE` na fila atrás de uma transação aberta | `lock_timeout` e tentar de novo |
-| Tabela pequena ocupa gigabytes | Transação esquecida impede o vacuum | Achar em `pg_stat_activity`; ligar `idle_in_transaction_session_timeout` |
-| Cobrança em dobro | Timeout tratado como "não cobrou" | Intenção gravada, chave de idempotência |
-| Um cliente vê dado de outro | `SET` de sessão em pool de transação | `SET LOCAL` |
-| Erro 500 raro em RPC serializável | 40001 sem nova tentativa | Refazer, ou trocar por restrição |
-| Banco recusa escritas | XIDs quase esgotados | Vacuum; monitorar `age(datfrozenxid)` |
+| "Às vezes duplica", nunca no teste | Checar e gravar em passos separados | Restrição no banco; senão, trava (4.2) |
+| Saldo errado, log limpo | Ler, calcular no programa, gravar | `SET saldo = saldo - x`, ou versão (4.3) |
+| `deadlock detected` de vez em quando | Ordem de travas diferente | Ordenar por id; refazer no 40P01 (3.6) |
+| Site congela durante uma migração | `ALTER TABLE` na fila atrás de uma transação aberta | `lock_timeout` e tentar de novo (3.6) |
+| Tabela pequena ocupa gigabytes | Transação que gravou, ou em `REPEATABLE READ`, esquecida aberta | Achar com `13_conferir.sql`; ligar `idle_in_transaction_session_timeout` (3.4) |
+| Cobrança em dobro | Timeout tratado como "não cobrou" | Intenção gravada e chave (5.1) |
 
 Dois casos públicos mostram a escala:
 
-- **ACIDRain (2017).** Pesquisadores de Stanford analisaram 12 sistemas de loja virtual, usados em mais de 2 milhões de sites, e confirmaram 22 ataques: gastar o mesmo vale-presente várias vezes, corromper estoque. O truque era só disparar pedidos juntos. Um dos códigos de exemplo do artigo é o nosso "ler, conferir, gravar", e continua vulnerável com `BEGIN`/`COMMIT` em volta [37]. Corrida não é só azar; é **falha de segurança**.
-- **O susto do fsync (2018).** Descobriu-se que, em certas versões do Linux, um erro de gravação podia ser informado uma vez só: repetir o `fsync` respondia "ok" com o dado perdido. O PostgreSQL passou a parar de propósito quando o `fsync` falha [38].
+- **ACIDRain (2017).** Pesquisadores de Stanford analisaram 12 sistemas de loja virtual, usados em mais de 2 milhões de sites, e confirmaram 22 ataques: gastar o mesmo vale-presente várias vezes, corromper estoque. O truque era só disparar pedidos juntos. O nosso "ler, conferir, gravar" está entre os exemplos, e continua vulnerável com `BEGIN`/`COMMIT` em volta [37]. Corrida não é só azar; é **falha de segurança**.
+- **O susto do fsync (2018).** Descobriu-se que, no Linux, um erro de gravação podia se perder, ou ser informado uma vez só: repetir o `fsync` podia responder "ok" com o dado perdido. O PostgreSQL passou a parar de propósito quando o `fsync` falha [38].
 
-Repare na primeira linha da tabela. Corrida depende de tempo: um simples `print` pode mudar a ordem e esconder o defeito. Por isso o teste precisa **forçar** a intercalação, como faz a classe `Sessao` em `comum.py`.
+Corrida depende de tempo, e qualquer atraso pode escondê-la. Por isso o teste precisa **forçar** a intercalação, como faz a classe `Sessao` em `comum.py`.
 
 ## 9. Como decidir
 
-Esta é a seção de decisão. Quando uma IA propuser uma solução, ache-a aqui, veja o que ela trocou e peça outra se a sua prioridade for diferente. As colunas de equipe e operação são avaliação nossa; o resto vem das seções anteriores.
+Quando uma IA propuser uma solução, ache-a aqui, veja o que ela trocou e peça outra se a sua prioridade for diferente. As colunas de custo e equipe são avaliação nossa; o resto vem das seções anteriores.
 
 ### 9.1 As opções
 
-| Opção | Ganha | Abre mão de | Equipe precisa saber | Operação |
+| Opção | Ganha | Perde | Custo | Equipe e operação |
 |---|---|---|---|---|
-| **Nada** (checar e gravar) | Código mínimo | A regra quebra sob disputa, em silêncio | Nada | Corrigir dados na mão |
-| **Restrição** (única, exclusão) | Vale para todo caminho, até os futuros | Só regras que cabem num índice; a regra vira migração | Ler 23505 e 23P01 | Falha ao criar se já houver dados errados |
-| **Escrita condicional** | Rápida, simples, sem refazer | Só quando a decisão cabe no `WHERE` | Conferir quantas linhas mudaram | Quase nenhuma |
-| **Trava de linha / consultiva** | Qualquer regra; ninguém refaz | Fila: a vazão cai com transação longa. Todo código tem de travar | Ordem de travas, `READ COMMITTED` | Vigiar esperas e impasses |
-| **Coluna de versão** | Edição longa por pessoas | Quem perde refaz ou vê "mudou, recarregue" | Tratar o conflito na tela | Quase nenhuma |
-| **`SERIALIZABLE`** | Qualquer regra, sem pensar em cada corrida | Refazer; desempenho imprevisível sob disputa | Laço de nova tentativa em todo lugar | Medir a taxa de 40001 |
-| **`synchronous_commit = off`** | Escrita bem mais rápida | Os últimos instantes, numa queda | O que pode ser perdido | Decidir por transação |
+| **Nada** (checar e gravar) | Código mínimo | Quebra sob disputa, em silêncio | Zero hoje; depois, corrigir dados e acalmar clientes | Nada a saber; difícil de descobrir |
+| **Restrição** | Vale para todo caminho, até os futuros | Só regras que cabem num índice | Uma migração; um índice a mais em cada gravação | Tratar 23505 e 23P01; limpar dados errados antes de criar |
+| **Escrita condicional** | Rápida, sem refazer | Só quando a decisão cabe no `WHERE` | Quase zero | Conferir quantas linhas mudaram |
+| **Trava** | Qualquer regra; ninguém refaz | Fila; todo código tem de pedir | Baixo; alto se a transação for longa | Ordem de travas; vigiar esperas |
+| **Coluna de versão** | Edição longa por pessoas | Quem perde recarrega a tela | Uma coluna e uma tela de conflito | Pouca |
+| **`SERIALIZABLE`** | Qualquer regra, sem pensar em cada corrida | Trabalho refeito sob disputa | Um laço de nova tentativa em todo chamador; mais processador | Medir a taxa de 40001 |
+| **`synchronous_commit = off`** | Escrita muito mais rápida | Os últimos instantes, numa queda | Uma linha; pode evitar um servidor maior | Saber o que pode sumir |
 
-### 9.2 A ordem em que tentamos
+### 9.2 Primeira pergunta: com que frequência colidem?
+
+Colidir é duas transações mexerem **no mesmo ponto** (a mesma agenda) **ao mesmo tempo**.
+
+| Colisões | Exemplo | O que pesa | Boas escolhas |
+|---|---|---|---|
+| Raras | Cada cliente mexe no seu cadastro | Quase nada: até o `SERIALIZABLE` custa pouco (5% em memória, no artigo [33]) | A mais simples de manter |
+| Muitas, espalhadas | 100 corretores, cada um com a sua agenda | O tamanho da trava | Restrição; trava por corretor (1.694/s, contra 1.939 sem proteção) |
+| Muitas, no mesmo ponto | Um lançamento disputado | Quanto tempo a transação segura o ponto | Restrição ou escrita condicional (a exclusão fez 1.980/s). Se não couberem, encurte a transação e meça: `SERIALIZABLE` fez 357/s e as travas, 118 |
+
+Para estimar, divida a duração da transação pelo intervalo médio entre pedidos no mesmo ponto. Um pedido por minuto e transação de 10 ms dão cerca de 1 colisão em 6.000. A conta supõe pedidos independentes; um anúncio que leva todos a clicar juntos a invalida. **Raro não quer dizer aceitável:** frequência escolhe o conserto mais barato, não se conserta ou não.
+
+### 9.3 A ordem em que tentamos
 
 ```mermaid
 flowchart TD
@@ -584,46 +609,67 @@ flowchart TD
     B -->|sim| C[Escrita condicional]
     B -->|não| D{Há uma pessoa pensando no meio?}
     D -->|sim| V[Coluna de versão]
-    D -->|não| E{Há uma linha ou chave natural para fazer fila?}
-    E -->|sim| T[Trava, em transação curta]
-    E -->|não| S[SERIALIZABLE com nova tentativa]
+    D -->|não| E{Todos os chamadores sabem refazer no 40001?}
+    E -->|não| T[Trava, em transação curta]
+    E -->|sim| S[SERIALIZABLE, ou trava: meça as duas]
 ```
 
-Para Ana e Bruno: exclusão. Para o saldo: escrita condicional. Para "sempre um corretor de plantão": trava na linha da equipe, ou `SERIALIZABLE`.
+Para Ana e Bruno: exclusão. Para o saldo: escrita condicional. Para o plantão: trava na linha da equipe, ou `SERIALIZABLE`. Entre as duas últimas, preferimos a trava por ser mais previsível e não exigir laço em cada chamador. **É gosto nosso, não resultado do teste**, que favoreceu o `SERIALIZABLE` no ponto disputado.
 
-### 9.3 Qual prioridade muda a resposta
+### 9.4 Qual prioridade muda a resposta
 
 | Se o que mais importa é... | Então | Você está aceitando |
 |---|---|---|
-| **Nunca errar** (dinheiro, contrato, agenda) | Restrição no banco, e trava ou `SERIALIZABLE` para o resto; confirmação síncrona | Mais espera, mais erros a tratar |
-| **Velocidade de escrita** (telemetria, cliques) | `synchronous_commit = off` nessas tabelas; lotes | Perder os últimos instantes numa queda |
-| **Resposta rápida sob disputa** (venda concorrida) | Escrita condicional ou exclusão, que decidem sem fila longa | Dizer "não" na hora a muita gente |
-| **Custo de equipe** (time pequeno) | Restrições e um padrão só | Menos otimização fina |
-| **Entregar hoje um protótipo** | Checar e gravar, **com a dívida escrita** | Duplicatas possíveis; serve só se forem baratas de corrigir |
-| **Relatório coerente** | `REPEATABLE READ`, somente leitura | Dados do momento em que começou |
+| **Nunca errar** (dinheiro, agenda) | Restrição; trava ou `SERIALIZABLE` para o resto; confirmação síncrona | Mais espera, mais erros a tratar |
+| **Velocidade de escrita** (cliques, telemetria) | `synchronous_commit = off` **nas transações que gravam só isso**; lotes | Perder os últimos instantes numa queda |
+| **Resposta rápida sob disputa** | Escrita condicional ou exclusão | Dizer "não" na hora a muita gente |
+| **Custo baixo, time pequeno** | Restrições e um padrão só | Menos ajuste fino |
+| **Protótipo hoje** | Checar e gravar, **com a dívida escrita** | Duplicatas, se forem baratas de corrigir |
 
-Dá para pedir menos confiabilidade, desde que se saiba onde. "Quero desempenho acima de confiabilidade **no registro de cliques**" é um pedido bom. "Deixa o banco mais rápido" não é, porque alguém vai escolher o que sacrificar por você.
+"Quero desempenho acima de confiabilidade **no registro de cliques**" é um bom pedido. "Deixa o banco mais rápido" não é: alguém vai escolher o que sacrificar por você.
 
-**Quando não usar transação longa:** para esperar uma pessoa, uma rede ou um modelo de IA. **Quando não usar `SERIALIZABLE`:** com muita disputa no mesmo ponto, ou se o código não sabe refazer. **Quando não usar trava consultiva:** se uma restrição resolve.
-
-### 9.4 Perguntas para fazer à IA
+### 9.5 Perguntas para fazer à IA
 
 | Pergunte | Resposta boa | Sinal de alerta |
 |---|---|---|
-| "O que acontece se dois pedidos chegarem no mesmo milissegundo?" | Nomeia a anomalia e o que a impede | "Está dentro de uma transação" |
+| "E se dois pedidos chegarem no mesmo milissegundo?" | Nomeia a anomalia e o que a impede | "Está dentro de uma transação" |
 | "Quem garante a regra, o banco ou o código?" | Mostra a restrição, ou explica por que não cabe | Um `if` depois de um `select` |
 | "Quantas transações tem este fluxo?" | Conta as requisições ao PostgREST | Três `.execute()` chamados de "uma operação" |
-| "O que acontece se cair entre a linha X e a Y?" | Diz que estado fica e quem conserta | Silêncio |
-| "Há chamada externa com transação aberta? E se der timeout?" | Intenção antes, chave, estado "não sei" | "O `except` faz rollback" |
-| "Que erros pedem nova tentativa, e o que se repete nela?" | 40001 e 40P01, a transação inteira | Refaz qualquer erro, ou só o último comando |
-| "Isso funciona no nosso pool?" | Distingue sessão de transação | Trava de sessão, `SET` sem `LOCAL` |
+| "E se a chamada externa der timeout?" | Intenção antes, chave, estado "não sei" | "O `except` faz rollback" |
+| "Quem pode executar esta função?" | Mostra o `revoke` e o `grant` | "Ninguém sabe o nome dela" |
 | "Mostre um teste com duas conexões que falha sem o conserto." | Teste que intercala de verdade | Teste com banco de mentira |
 
-E três pedidos prontos, quando quiser outra escolha:
+### 9.6 Confira você mesmo
 
-- *"Troque o `SERIALIZABLE` por uma restrição de exclusão. Prefiro a regra na tabela a ter de refazer."*
-- *"Aqui prefiro velocidade: use `synchronous_commit = off` só nesta transação e escreva o que podemos perder."*
-- *"Tire a trava. É edição por pessoas: use coluna de versão e mostre 'mudou, recarregue'."*
+Não é preciso acreditar. O arquivo `13_conferir.sql` faz quatro perguntas ao banco, só de leitura. São estas; num banco seu, troque `visita` pela tabela.
+
+```sql
+-- 1) "Criei a restrição." Aparece na lista?
+SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'visita'::regclass;
+-- 2) "Não há transação presa." Alguma aberta há minutos, com xid ou xmin preenchido?
+SELECT pid, state, now() - xact_start AS aberta_ha, backend_xid, backend_xmin
+  FROM pg_stat_activity WHERE xact_start IS NOT NULL ORDER BY xact_start;
+-- 3) "Não dá impasse." O número cresceu desde ontem?
+SELECT deadlocks FROM pg_stat_database WHERE datname = current_database();
+-- 4) "Está lento por outro motivo." Alguém espera por alguém, agora?
+SELECT pid, pg_blocking_pids(pid), query FROM pg_stat_activity WHERE cardinality(pg_blocking_pids(pid)) > 0;
+```
+
+A primeira não mostra índices únicos criados sem restrição; a do arquivo mostra.
+
+### 9.7 Um exemplo inteiro
+
+**A IA propõe:** "Para evitar reserva dupla, consulto a agenda e só insiro se estiver livre. Está tudo numa transação."
+
+**Você pergunta:** "E se Ana e Bruno clicarem no mesmo milissegundo? Quem garante, o banco ou o código?"
+
+**Resposta fraca:** "A transação garante. E é muito raro acontecer."
+
+Por que é fraca: a transação dá tudo-ou-nada, e o "quebrado 1" duplicou dentro de uma. "Raro" não é proteção. E, se o acesso é por PostgREST, a consulta e a inserção nem estão na mesma transação.
+
+**Você pede:** "Ponha a regra no banco: restrição de exclusão por corretor e horário, só para visitas marcadas. Grave com `ON CONFLICT DO NOTHING` e mostre 'horário ocupado' quando inserir zero. Quero um teste com duas conexões que falhe sem a restrição."
+
+**Você confere:** roda o comando 1 da seção 9.6 e procura uma linha com `EXCLUDE USING gist`. Se não está lá, não foi feito.
 
 ## 10. Na NoctusAI
 
@@ -646,38 +692,69 @@ Tudo abaixo foi aberto no repositório. É leitura de código; não consultamos 
 
 **Fila com `SKIP LOCKED`.** `products/social-wiring/backend/migrations/121_jobs.sql` (`claim_next_job`) e a caixa de saída em `seed/lib/backend/noctusai_lib/domain/outbox/sql.py`. Ambas usam **prazo** (*lease*): a trava dura só a chamada, então a linha guarda até quando a tarefa é de quem pegou.
 
-**A fronteira externa.** `seed/lib/backend/noctusai_lib/domain/commerce/refunds.py` segue o desenho da seção 5.1 no estorno. Uma RPC grava `requested`, a chamada ao gateway acontece fora, e um timeout **não** vira falha: a linha continua `requested`, bloqueia um segundo estorno e espera a conciliação.
+**A fronteira externa.** A mesma caixa de saída cuida de gravações em sistemas que não são nossos. A intenção é gravada primeiro, com uma chave que impede enfileirar duas vezes; um trabalho separado faz a chamada depois, fora dessa transação, com novas tentativas (`seed/lib/backend/noctusai_lib/domain/outbox/__init__.py`).
 
 ## 11. Laboratório
 
-**Precisa de:** PostgreSQL 16 no `PATH` (`initdb`, `pg_ctl`, `psql`) e Python com `psycopg2`. O banco é descartável e só aceita conexão local.
+**Precisa de:** PostgreSQL 16 com as extensões padrão, com `initdb`, `pg_ctl` e `psql` no `PATH` (no macOS, o pacote `postgresql@16` do Homebrew; confira com `pg_ctl --version`), e Python 3. O banco é descartável e só aceita conexão local.
 
 ```bash
 cd escola/estudos/arquitetura/codigo/13
+python3 -m venv /tmp/cap13-venv
+source /tmp/cap13-venv/bin/activate
+pip install psycopg2-binary          # a biblioteca que liga o Python ao PostgreSQL
 ./cluster.sh subir
-./cluster.sh psql -X -f 01_versoes.sql
-python 02_anomalias.py            # ou: python 02_anomalias.py escrita_torta
-python 03_reserva_dupla.py
-python 10_otimista.py
 ```
 
-Para usar outra pasta que não `/tmp/cap13`, defina `CAP13_DIR` (caminho curto) antes de tudo.
+Os arquivos do banco ficam em `/tmp/cap13`; para mudar, defina `CAP13_DIR` (caminho curto). Em cada terminal novo, repita o `cd` e o `source`.
 
-**Passo 1. Veja as versões.** No `01_versoes.sql`, ache a corrente `(0,2)`, `(0,3)`. *Esperado:* três versões na página, uma no `SELECT`.
+**Passo 1. Veja as versões.** `./cluster.sh psql -X -f 01_versoes.sql`. *Esperado:* três versões na página, uma no `SELECT`.
 
-**Passo 2. Preveja antes de rodar.** Cubra a matriz da seção 3.5, escreva os 24 "sim/não" e rode `02_anomalias.py`. *Esperado:* a mesma matriz.
+**Passo 2. Preveja antes de rodar.** Cubra a matriz da seção 3.5, escreva os 18 "sim/não" e rode `python 02_anomalias.py`. *Esperado:* a mesma matriz (o script mostra também o `READ UNCOMMITTED`).
 
-**Passo 3. Quebre com as próprias mãos.** Abra dois terminais com `./cluster.sh psql` e rode, alternando, o "quebrado 1" (as tabelas já existem depois do `03_reserva_dupla.py`). *Esperado:* duas visitas às 10h. Sentir a intercalação vale mais que ler.
+**Passo 3. Quebre com as próprias mãos.** Rode `python 03_reserva_dupla.py`, que deixa as tabelas prontas e vazias. Abra dois terminais com `./cluster.sh psql`. No primeiro, você é Ana; pare antes do `INSERT`:
 
-**Passo 4. Conserte e tente furar.** Crie a restrição de exclusão (apague as duplicatas antes). Tente: mesmo horário; meia hora depois; 11h em ponto; outro corretor; uma visita cancelada no mesmo horário. *Esperado:* recusa nos dois primeiros e aceita nos três últimos. O de 11h passa porque, por padrão, o intervalo inclui o início e exclui o fim [15].
+```sql
+BEGIN;
+SELECT count(*) FROM visita WHERE corretor_id = 1 AND status = 'marcada'
+   AND inicio < '2027-03-01 11:00' AND fim > '2027-03-01 10:00';
+INSERT INTO visita (corretor_id, cliente, inicio, fim) VALUES (1, 'Ana', '2027-03-01 10:00', '2027-03-01 11:00');
+COMMIT;
+```
 
-**Passo 5. Meça.** `python 04_medicao.py` (alguns minutos). Depois mude a pausa de 5 ms para 50 ms no fim do arquivo. *Esperado:* com um corretor só, a vazão das travas despenca, porque cada pedido segura a fila por mais tempo (não medimos esse valor; compare com a conta da seção 7.2).
+No segundo, você é Bruno: o mesmo texto, com `'Bruno'`. Rode o `BEGIN` e o `SELECT` nos dois (ambos dão 0); só então o `INSERT` e o `COMMIT` em cada um. *Esperado:* `SELECT cliente, inicio FROM visita;` mostra os dois.
 
-**Passo 6. Derrube.** `python 06_durabilidade.py queda`. *Esperado:* só a linha confirmada sobra. Os outros roteiros: `05_travas.py`, `07_fronteira.py`, `08_pool.py` e `./cluster.sh psql -X -f 09_rpc.sql`.
+**Passo 4. Conserte e tente furar.**
 
-**Desafio.** Escreva um `marcar_visita` que também impeça **Ana** de ter duas visitas juntas, com corretores diferentes. *Dica:* uma segunda restrição de exclusão.
+```sql
+DELETE FROM visita;
+ALTER TABLE visita ADD CONSTRAINT visita_sem_sobreposicao
+  EXCLUDE USING gist (corretor_id WITH =, tstzrange(inicio, fim) WITH &&) WHERE (status = 'marcada');
+INSERT INTO corretor VALUES (2, 'Davi');
+INSERT INTO visita (corretor_id, cliente, inicio, fim) VALUES (1, 'Ana', '2027-03-01 10:00', '2027-03-01 11:00');
+-- 1: mesmo horário
+INSERT INTO visita (corretor_id, cliente, inicio, fim) VALUES (1, 'Bruno', '2027-03-01 10:00', '2027-03-01 11:00');
+-- 2: meia hora depois
+INSERT INTO visita (corretor_id, cliente, inicio, fim) VALUES (1, 'Bruno', '2027-03-01 10:30', '2027-03-01 11:30');
+-- 3: 11h em ponto
+INSERT INTO visita (corretor_id, cliente, inicio, fim) VALUES (1, 'Bruno', '2027-03-01 11:00', '2027-03-01 12:00');
+-- 4: outro corretor
+INSERT INTO visita (corretor_id, cliente, inicio, fim) VALUES (2, 'Bruno', '2027-03-01 10:00', '2027-03-01 11:00');
+-- 5: visita cancelada
+INSERT INTO visita (corretor_id, cliente, inicio, fim, status) VALUES (1, 'Eva', '2027-03-01 10:00', '2027-03-01 11:00', 'cancelada');
+```
 
-Ao terminar: `./cluster.sh apagar`.
+*Esperado:* erro em 1 e 2; `INSERT 0 1` em 3, 4 e 5. O das 11h passa porque, por padrão, o intervalo inclui o início e exclui o fim [15].
+
+**Passo 5. Confira como dono.** `./cluster.sh psql -X -f 13_conferir.sql`. *Esperado:* a primeira lista traz `visita_sem_sobreposicao`.
+
+**Passo 6. Derrube.** `python 06_durabilidade.py queda`. *Esperado:* só a linha confirmada sobra. Depois, `python 06_durabilidade.py custo` mede a seção 7.1 na sua máquina.
+
+**Passo 7. Explore.** Cada um ilustra uma seção: `python 05_travas.py` (3.6), `07_fronteira.py` (5.1), `08_pool.py` (5.2), `10_otimista.py` (4.3), `11_vacuum_aberta.py` (3.4), `12_chave_estrangeira.py` (3.6) e `./cluster.sh psql -X -f 09_rpc.sql` (5.3). A medição da seção 7.2, `python 04_medicao.py`, leva minutos e abre 16 processos: feche o resto antes, ou comece com `python 04_medicao.py 400 4 1`.
+
+**Desafio.** Impeça também que **Ana** tenha duas visitas juntas, com corretores diferentes. *Dica:* uma segunda restrição de exclusão.
+
+Ao terminar: `./cluster.sh apagar` e `rm -r /tmp/cap13-venv`.
 
 ## 12. Autoavaliação
 
@@ -689,12 +766,12 @@ Responda antes de abrir.
 **2. Por que `SELECT ... FOR UPDATE` nas visitas das 10h não resolve o caso de Ana e Bruno?**
 <details><summary>Resposta</summary>Porque não existe nenhuma visita às 10h, e `FOR UPDATE` trava as linhas que encontrou. É o fantasma de 1976. Trave algo que exista (a corretora) ou use exclusão. (2, 3.8)</details>
 
-**3. Em `READ COMMITTED`, estes dois comandos rodam juntos com saldo 100. Como termina?**
+**3. Em `READ COMMITTED`, duas conexões rodam este mesmo comando juntas, com saldo 100. Como termina?**
 `UPDATE conta SET saldo = saldo - 80 WHERE id = 1 AND saldo >= 80`
 <details><summary>Resposta</summary>Um grava (saldo 20). O outro espera, confere o `WHERE` de novo na versão nova, vê 20 e altera 0 linhas. Saldo final 20, desde que o programa olhe a contagem. (3.5)</details>
 
 **4. O código trava a linha de Carla e checa a agenda. Alguém "melhora" para `REPEATABLE READ` e a duplicata volta. Por quê?**
-<details><summary>Resposta</summary>A foto é tirada no primeiro comando, que é o próprio `SELECT ... FOR UPDATE`, antes da espera. Ao destravar, a checagem usa a foto velha. Nível mais alto não é sempre mais seguro. (4.1)</details>
+<details><summary>Resposta</summary>A foto é tirada no primeiro comando, que é o próprio pedido da trava, antes da espera. Ao destravar, a checagem usa a foto velha. Nível mais alto não é sempre mais seguro. (4.1)</details>
 
 **5. `synchronous_commit = off` pode corromper o banco?**
 <details><summary>Resposta</summary>Não: pode perder as últimas transações, e o banco volta coerente. Quem pode corromper é `fsync = off`. (7.1)</details>
@@ -709,10 +786,10 @@ Responda antes de abrir.
 <details><summary>Resposta</summary>23P01 é resposta: o horário está ocupado, e repetir dá no mesmo. 40001 é "não deu para decidir agora": refazer a transação inteira pode funcionar. (4.3)</details>
 
 **9. Sua tabela tem 10 mil linhas e 5 GB. Primeira suspeita?**
-<details><summary>Resposta</summary>Versões mortas que o vacuum não consegue recolher, talvez por uma transação aberta há muito tempo. Veja `pg_stat_activity`. (3.4)</details>
+<details><summary>Resposta</summary>Versões mortas que o vacuum não consegue recolher, talvez por uma transação aberta há muito tempo que gravou algo ou usa `REPEATABLE READ`. Um `BEGIN` ocioso, sozinho, não causa isso. Veja `backend_xid` e `backend_xmin` em `pg_stat_activity`. (3.4)</details>
 
 **10. Quando "checar e gravar", sem proteção, é aceitável?**
-<details><summary>Resposta</summary>Quando a duplicata é barata e reversível, e alguém decidiu isso por escrito. Um protótipo, sim. Dinheiro e agenda de cliente, não. (9.3)</details>
+<details><summary>Resposta</summary>Quando a duplicata é barata e reversível, e alguém decidiu isso por escrito. Um protótipo, sim. Dinheiro e agenda de cliente, não. (9.4)</details>
 
 ## 13. Ligação com o curso
 
@@ -755,13 +832,11 @@ Todas consultadas em 07/12/2026. Os artigos longos foram lidos nos trechos que s
 | 18 | PostgreSQL | *Lock Management* (manual da versão 16): [abrir](https://www.postgresql.org/docs/16/runtime-config-locks.html) | `deadlock_timeout` |
 | 19 | PostgreSQL | *Client Connection Defaults* (manual da versão 16): [abrir](https://www.postgresql.org/docs/16/runtime-config-client.html) | Limites de tempo; transação aberta e vacuum |
 | 20 | PostgreSQL | *Function Volatility Categories* (manual da versão 16): [abrir](https://www.postgresql.org/docs/16/xfunc-volatility.html) | Fotos dentro de funções |
-| 21 | PostgreSQL | *PREPARE TRANSACTION* (manual da versão 16): [abrir](https://www.postgresql.org/docs/16/sql-prepare-transaction.html) | Não é para aplicações |
 | 22 | PostgreSQL | Código-fonte, `execIndexing.c`, versão 16: [abrir](https://raw.githubusercontent.com/postgres/postgres/REL_16_STABLE/src/backend/executor/execIndexing.c) | Impasse na exclusão; por que `ON CONFLICT` o evita |
 | 23a | PostgreSQL | Notas da versão 6.5 (09/06/1999): [abrir](https://www.postgresql.org/docs/release/6.5.0/) | Chegada do MVCC |
 | 23b | PostgreSQL | Notas da versão 7.1 (13/04/2001): [abrir](https://www.postgresql.org/docs/release/7.1.0/) | Chegada do WAL |
 | 23c | PostgreSQL | Notas da versão 9.1 (12/09/2011): [abrir](https://www.postgresql.org/docs/release/9.1.0/) | Serializável verdadeiro |
 | 24 | IBM | *Sabre*: [abrir](https://www.ibm.com/history/sabre) | Números do Sabre |
-| 25 | IBM | *Information Management System*: [abrir](https://www.ibm.com/history/information-management-system) | Origem e data do IMS |
 | 26 | Eswaran, Gray, Lorie, Traiger | *The Notions of Consistency and Predicate Locks in a Database System*, CACM 19(11), 1976: [abrir](https://jimgray.azurewebsites.net/papers/On%20the%20Notions%20of%20Consistency%20and%20Predicate%20Locks%20in%20a%20Database%20System%20CACM.pdf) | Duas fases, fantasma, trava de predicado |
 | 27 | Equipe do System R (IBM) | *A History and Evaluation of System R*, CACM 24(10), 1981: [abrir](https://people.eecs.berkeley.edu/~brewer/cs262/SystemR.pdf) | Fases do projeto; abandono da trava de predicado |
 | 28 | Gray | *The Transaction Concept: Virtues and Limitations*, 1981: [abrir](https://jimgray.azurewebsites.net/papers/thetransactionconcept.pdf) | Propriedades, ações reais, versões ou diário |
@@ -770,7 +845,6 @@ Todas consultadas em 07/12/2026. Os artigos longos foram lidos nos trechos que s
 | 31 | Reed | *Naming and Synchronization in a Decentralized Computer System*, MIT, 1978: [abrir](https://web.mit.edu/saltzer/www/publications/TRs+TMs/CSR/MIT-LCS-TR-205.pdf) | Versões imutáveis |
 | 32 | Berenson e outros | *A Critique of ANSI SQL Isolation Levels*, SIGMOD 1995: [abrir](https://arxiv.org/pdf/cs/0701157) | Ambiguidade do padrão; *snapshot isolation*; anomalias P4, A5A e A5B |
 | 33 | Ports, Grittner | *Serializable Snapshot Isolation in PostgreSQL*, VLDB 2012: [abrir](https://arxiv.org/pdf/1208.4179) | SSI por dentro e seu custo |
-| 34 | Google | *Spanner*, OSDI 2012: [abrir](https://static.googleusercontent.com/media/research.google.com/en//archive/spanner-osdi2012.pdf) | Transações distribuídas globais |
 | 35 | Cockroach Labs | *Transaction Layer*: [abrir](https://www.cockroachlabs.com/docs/stable/architecture/transaction-layer) | Padrão, replicação e nova tentativa |
 | 36 | Kleppmann e colaboradores | *Hermitage*: [abrir](https://github.com/ept/hermitage) | Testes de isolamento entre bancos (lemos o README) |
 | 37 | Warszawski, Bailis | *ACIDRain*, SIGMOD 2017: [abrir](http://www.bailis.org/papers/acidrain-sigmod2017.pdf) | Ataques de concorrência (lemos o resumo e a introdução) |
@@ -788,3 +862,6 @@ Todas consultadas em 07/12/2026. Os artigos longos foram lidos nos trechos que s
 | 47 | MongoDB | *Transactions*: [abrir](https://www.mongodb.com/docs/manual/core/transactions/) | Atomicidade por documento; custo |
 | 48 | SQLite | *Isolation In SQLite*: [abrir](https://www.sqlite.org/isolation.html) | Um escritor por vez |
 | 49 | PostgreSQL | *Database Page Layout* (manual da versão 16): [abrir](https://www.postgresql.org/docs/16/storage-page-layout.html) | Páginas |
+| 50 | PostgreSQL | *CREATE FUNCTION* (manual da versão 16): [abrir](https://www.postgresql.org/docs/16/sql-createfunction.html) | Execução por `PUBLIC`; cláusula `SET` |
+| 51 | Supabase | *Database Functions*: [abrir](https://supabase.com/docs/guides/database/functions) | Permissões de função no Supabase |
+| 52 | PostgreSQL | *Write Ahead Log: Settings* (manual da versão 16): [abrir](https://www.postgresql.org/docs/16/runtime-config-wal.html) | `synchronous_commit` por transação |

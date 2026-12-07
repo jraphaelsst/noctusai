@@ -97,7 +97,7 @@ VAGA = """; drop table if exists vaga;
 EXCLUSAO = """; alter table visita add constraint visita_sem_sobreposicao
   exclude using gist (corretor_id with =, tstzrange(inicio, fim) with &&) where (status = 'marcada');"""
 UNICO = "; create unique index visita_vaga_uq on visita (corretor_id, inicio) where status = 'marcada';"
-LINHA = "SELECT id FROM corretor WHERE id = 1 FOR UPDATE"
+LINHA = "SELECT id FROM corretor WHERE id = 1 FOR NO KEY UPDATE"
 AVISO = "SELECT pg_advisory_xact_lock(hashtextextended('corretor:1', 0))"
 
 if __name__ == "__main__":

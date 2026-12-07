@@ -36,6 +36,11 @@ begin
   return jsonb_build_object('status', 'marcada', 'id', v_id);
 end $$;
 
+\echo '--- quem pode chamar? antes e depois de fechar (no Supabase, feche também anon e authenticated)'
+select has_function_privilege('public', 'marcar_visita(text,int,text,timestamptz,timestamptz)', 'execute') as qualquer_um;
+revoke execute on function marcar_visita(text, int, text, timestamptz, timestamptz) from public;
+select has_function_privilege('public', 'marcar_visita(text,int,text,timestamptz,timestamptz)', 'execute') as qualquer_um;
+
 \echo '--- primeira vez, repetição da mesma chamada, outra pessoa num horário sobreposto, chave reusada'
 select marcar_visita('k1', 1, 'Ana',   '2027-03-01 10:00', '2027-03-01 11:00');
 select marcar_visita('k1', 1, 'Ana',   '2027-03-01 10:00', '2027-03-01 11:00');
@@ -47,3 +52,10 @@ select (select count(*) from visita_rpc) as visitas, (select count(*) from visit
 alter table visita_evento add constraint quebra check (tipo <> 'visita_marcada') not valid;
 select marcar_visita('k3', 2, 'Caio', '2027-03-01 10:00', '2027-03-01 11:00');
 select count(*) as visitas_do_caio from visita_rpc where cliente = 'Caio';
+
+\echo '--- synchronous_commit por função: a cláusula SET volta ao normal antes do COMMIT; set_config(..., true) dura até ele'
+create or replace function com_clausula() returns void language sql set synchronous_commit = off as '';
+create or replace function com_set_config() returns void language plpgsql as
+  $$begin perform set_config('synchronous_commit', 'off', true); end$$;
+begin; select com_clausula(); show synchronous_commit; commit;
+begin; select com_set_config(); show synchronous_commit; commit;
