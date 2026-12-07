@@ -83,6 +83,7 @@ def _code(resp):
 CHANNEL_ROUTES = [
     ("GET", "/api/channels/threads?lead_ref=x"),
     ("GET", f"/api/channels/threads/{uuid4()}"),
+    ("GET", f"/api/channels/threads/{uuid4()}/atendimentos"),
     ("POST", f"/api/channels/threads/{uuid4()}/mensagens"),
     ("PATCH", f"/api/channels/threads/{uuid4()}/participantes/julia"),
     ("GET", "/api/channels/agents/julia/controle"),
@@ -104,6 +105,35 @@ STUDIO_ROUTES = [
 def test_no_credentials_is_exactly_401(thr, method, url):
     resp = thr.chan.client.raw().request(method, url, json={})
     assert resp.status_code == 401, f"{method} {url} -> {resp.status_code}"
+
+
+# ── GET atendimentos (the services of the lead, for the Conversas dividers) ─
+
+
+def test_atendimentos_lists_the_services_and_who_holds_the_conversation(thr):
+    t = thr.thread()
+    agent = thr.chan.agent
+    url = f"/api/channels/threads/{t.id}/atendimentos"
+    body = thr.call("GET", url, *STATUS_ONLY).json()
+    assert [(a["numero"], a["abertura"], a["fim"]) for a in body["atendimentos"]] == [(1, "novo_lead", None)]
+    assert body["retido_por"] == "agente"
+    thr.store.transicionar(thr.chan.org_id, t.id, agent.id, de=["ativo"], para="concluido", ator_tipo="agente",
+                           motivo="qualificacao_concluida")
+    body = thr.call("GET", url, *STATUS_ONLY).json()
+    assert body["retido_por"] == "equipe"
+    assert body["atendimentos"][0]["motivo_fim"] == "qualificacao_concluida" and body["atendimentos"][0]["fim"]
+    thr.store.transicionar(thr.chan.org_id, t.id, agent.id, de=["concluido"], para="ativo", ator_tipo="sistema",
+                           motivo="novo_atendimento:2:concluido")
+    thr.store.transicionar(thr.chan.org_id, t.id, agent.id, de=["ativo"], para="pausado", ator_tipo="usuario",
+                           motivo="toggle_sw")
+    body = thr.call("GET", url, *STATUS_ONLY).json()
+    assert body["retido_por"] == "pausa_manual" and [a["numero"] for a in body["atendimentos"]] == [1, 2]
+
+
+def test_atendimentos_of_a_thread_the_token_cannot_see_is_a_404(thr):
+    t = thr.thread()
+    resp = thr.call("GET", f"/api/channels/threads/{t.id}/atendimentos", *STATUS_ONLY, token={"org_id": OTHER_ORG})
+    assert resp.status_code == 404 and _code(resp) == "thread_not_found"
 
 
 # ── GET thread ─────────────────────────────────────────────────────────────

@@ -8,6 +8,7 @@ stream (a revoke is effective on the very next read, AC6) -- never a projection,
 from __future__ import annotations
 
 import base64
+from collections import Counter
 import hashlib
 import json
 import logging
@@ -23,7 +24,7 @@ from noctusai_lib.domain.event_store import ANY_VERSION, NewEvent
 from noctusai_lib.domain.real_estate import processo_venda as pack
 from noctusai_lib.primitives.accents import fold_accents
 
-from . import catalog, domain, passos, views
+from . import catalog, domain, metricas, passos, views
 from .avisos import AvisoService
 from .domain import AvisoPedido, Caller, Ctx, Decisao, Processo
 from .errors import DomainError, conflict, forbidden, invalid, lista_422
@@ -38,6 +39,7 @@ TZ = ZoneInfo("America/Sao_Paulo")
 MAX_FOLD = 200   # the list reads (and folds) at most this many cases per request, in ceil(200/repo.LOTE) = 2 batch trips -- never one trip per case
 _SEM_LEITURA = object()      # `_calcular` was not handed the org's rate row: it reads it itself
 SITUACOES = ("abertos", "encerrados", "todos")
+_ENCERRAM = frozenset({"proposta_recusada", "proposta_desistida", "processo_cancelado", "processo_encerrado"})   # the commands that end a case
 
 
 def dobrar(texto: Any) -> str:
@@ -71,6 +73,7 @@ class ProcessoServico:
     def __init__(self, *, store: Any, cursor: Any, repo: ProcessoRepo, identidade: Identidade, avisos: AvisoService,
                  regras_itbi: Optional[dict[str, int]] = None, clock: Optional[Callable[[], datetime]] = None) -> None:
         self.store, self.cursor, self.repo, self.identidade, self.avisos = store, cursor, repo, identidade, avisos
+        self.teto_metricas = metricas.TETO_CASOS     # cases one `GET /metricas` may read (a DI value: tests lower it)
         self.regras_itbi = dict(regras_itbi if regras_itbi is not None else pack.REGRAS_ITBI)
         self.clock = clock or (lambda: datetime.now(timezone.utc))
 
@@ -85,9 +88,62 @@ class ProcessoServico:
         except (ValueError, AttributeError):
             return Processo(id=str(pid), org_id=org_id)
         carregado = self.store.load(org_id, STREAM, pid)
-        return domain.fold(org_id, pid, carregado.events)
+        p = domain.fold(org_id, pid, carregado.events)
+        self.aplicar_responsaveis([p], self.repo.listar_permissoes(org_id), self._ativos(org_id))
+        return p
 
-    def carregar_varios(self, org_id: str, ids: list[str]) -> list[Processo]:
+    def _ativos(self, org_id: str) -> frozenset[str]:
+        return frozenset(m["user_id"] for m in self.identidade.equipe(org_id) if m.get("ativo", True))
+
+    @staticmethod
+    def titular_unico(grants: dict[str, frozenset[str]], grant: str) -> Optional[str]:
+        """The ONE holder of a configured-user capability. None when nobody holds it, and None (with a warning, never a silent pick) when
+        several do -- the screens then show no responsible."""
+        titulares = sorted(u for u, g in grants.items() if grant in g)
+        if len(titulares) > 1:
+            logger.warning("processos: %d holders of %s (%s): none is used until exactly one remains", len(titulares), grant, ",".join(titulares))
+        return titulares[0] if len(titulares) == 1 else None
+
+    @classmethod
+    def aplicar_responsaveis(cls, procs: list[Processo], grants: dict[str, frozenset[str]], ativos: frozenset[str]) -> None:
+        """Set, on each case, the org's default responsible, post-sale responsible and active members (read side; see `domain.responsavel_atual`)."""
+        padrao, pos = cls.titular_unico(grants, domain.GRANT_RESPONSAVEL), cls.titular_unico(grants, domain.GRANT_POS_VENDA)
+        for p in procs:
+            p.padrao, p.pos_venda, p.ativos = padrao, pos, ativos
+
+    @classmethod
+    def configuracao(cls, grants: dict[str, frozenset[str]], ativos: frozenset[str]) -> dict[str, Any]:
+        """The two org settings this module REQUIRES: the default responsible (accepted sales until the keys) and the post-sale responsible (after
+        the keys and every ended case). Each is `{user_id, problema}`; `problema` is None when it is a single, active member."""
+        out: dict[str, Any] = {}
+        for chave, grant in (("responsavel_padrao", domain.GRANT_RESPONSAVEL), ("responsavel_pos_venda", domain.GRANT_POS_VENDA)):
+            titulares = sorted(u for u, g in grants.items() if grant in g)
+            uid = titulares[0] if len(titulares) == 1 else None
+            problema = ("nao_configurado" if not titulares else "mais_de_um_titular" if len(titulares) > 1 else
+                        "inativo" if uid not in ativos else None)
+            out[chave] = {"user_id": uid, "capacidade": grant, "problema": problema}
+        out["validos"] = all(v["problema"] is None for v in out.values())
+        return out
+
+    def ler_configuracao(self, caller: Caller) -> dict[str, Any]:
+        if not caller.is_staff:
+            raise forbidden("papel_insuficiente", exige="staff")
+        return self.configuracao(self.repo.listar_permissoes(caller.org_id), self._ativos(caller.org_id))
+
+    @staticmethod
+    def _exige_responsaveis(p: Processo, evento: str) -> None:
+        """A command that would leave a case without a responsible is refused, loudly: ending a case hands it to the post-sale responsible and
+        accepting one hands it to the default responsible, so those people must be configured and active."""
+        falta = []
+        if evento in _ENCERRAM or evento == "proposta_aceita":
+            if not p.pos_venda or (p.ativos is not None and p.pos_venda not in p.ativos):
+                falta.append("responsavel_pos_venda")
+        if evento == "proposta_aceita" and (not p.padrao or (p.ativos is not None and p.padrao not in p.ativos)):
+            falta.append("responsavel_padrao")
+        if falta:
+            raise DomainError(409, "responsaveis_nao_configurados", "Falta definir (ou reativar) o responsável da empresa para esta etapa. Avise o suporte.", faltando=falta)
+    def carregar_varios(self, org_id: str, ids: list[str], grants: Optional[dict[str, frozenset[str]]] = None,
+                        ativos: Optional[frozenset[str]] = None) -> list[Processo]:
         """Many cases in a bounded number of reads (one batch RPC per `repo.LOTE` ids), straight from the event log: read-your-writes, no
         projection lag. What we give up: the response carries every event of every selected case (<= MAX_FOLD of them)."""
         canon: list[str] = []
@@ -97,7 +153,10 @@ class ProcessoServico:
             except (ValueError, AttributeError):
                 continue
         streams = self.repo.carregar_streams(org_id, canon)
-        return [domain.fold(org_id, i, streams[i].events) if i in streams else Processo(id=i, org_id=org_id) for i in canon]
+        out = [domain.fold(org_id, i, streams[i].events) if i in streams else Processo(id=i, org_id=org_id) for i in canon]
+        if grants is not None:                  # the caller already read the org's grants (one read for the whole list): set the default responsible
+            self.aplicar_responsaveis(out, grants, ativos if ativos is not None else frozenset())
+        return out
 
     def exige_acesso(self, caller: Caller, pid: str) -> Processo:
         """Staff: 404 for an unknown id. Corretor: 403 `sem_acesso` for an unknown id AND for a case he does not participate in
@@ -111,11 +170,11 @@ class ProcessoServico:
             raise forbidden("sem_acesso")
         return p
 
-    def _nomes(self, org_id: str, ids: set[str]) -> dict[str, dict[str, Any]]:
+    def _nomes(self, org_id: str, ids: set[str], grants: Optional[dict[str, frozenset[str]]] = None) -> dict[str, dict[str, Any]]:
         """Names + the papel IN THIS MODULE (an org admin holding `processos.dono` is reported as `dono`)."""
         pessoas = self.identidade.pessoas(org_id, sorted(i for i in ids if i))
         if pessoas:
-            grants = self.repo.listar_permissoes(org_id)
+            grants = grants if grants is not None else self.repo.listar_permissoes(org_id)
             pessoas = {u: {**v, "papel": resolver_papel(v.get("papel"), grants.get(u, frozenset()))} for u, v in pessoas.items()}
         return pessoas
 
@@ -140,8 +199,11 @@ class ProcessoServico:
         if p is not None and p.imovel_codigo:
             outros = [r["processo_id"] for r in self.repo.listar_indice(caller.org_id, imovel_codigo=p.imovel_codigo) if r["processo_id"] != p.id]
             ocupado = any(q.estado in ("em_andamento", "encerrado") for q in self.carregar_varios(caller.org_id, outros))
-        return Ctx(hoje=agora.astimezone(TZ).date(), agora=agora, comando_id=chave,
-                   donos=self.donos_de(equipe, self.repo.listar_permissoes(caller.org_id)), imovel=imovel, regras_itbi=self.regras_itbi,
+        grants = self.repo.listar_permissoes(caller.org_id)
+        ativos = {m["user_id"] for m in equipe if m.get("ativo", True)}
+        aprovadores = tuple(sorted(u for u, g in grants.items() if domain.GRANT_APROVAR_MINUTA in g and u in ativos))
+        return Ctx(hoje=agora.astimezone(TZ).date(), agora=agora, comando_id=chave, aprovadores=aprovadores,
+                   donos=self.donos_de(equipe, grants), imovel=imovel, regras_itbi=self.regras_itbi,
                    corretores_da_org=frozenset(m["user_id"] for m in equipe if m["papel"] == "corretor"), outro_aceito_no_imovel=ocupado)
 
     # ------------------------------------------------------------------ idempotency
@@ -182,6 +244,7 @@ class ProcessoServico:
         domain.exige_papel(evento, caller, p)
         if evento not in domain.eventos_conhecidos():
             raise DomainError(404, "comando_desconhecido")
+        self._exige_responsaveis(p, evento)
         if (r := self._replay(caller, chave, h)) is not None:
             return r
         try:
@@ -280,7 +343,7 @@ class ProcessoServico:
         return {**base, "visao": "status", "status": self.status(caller, p)}
 
     def _contexto_de_nomes(self, p: Processo) -> set[str]:
-        ids = {p.corretor_user_id or ""} | {x for x in p.participantes} | {e.ator_id or "" for e in p.eventos}
+        ids = {p.corretor_user_id or "", p.padrao or "", p.pos_venda or ""} | {x for x in p.participantes} | {e.ator_id or "" for e in p.eventos}
         for t in p.trilhas.values():
             if t.proxima_acao:
                 ids.add(t.proxima_acao.get("responsavel_user_id") or "")
@@ -342,7 +405,8 @@ class ProcessoServico:
 
     def ler_propostas(self, caller: Caller, pid: str) -> list[dict[str, Any]]:
         p = self._staff(caller, pid)
-        return views.propostas(p, self._nomes(caller.org_id, self._contexto_de_nomes(p)))
+        return views.propostas(p, self._nomes(caller.org_id, self._contexto_de_nomes(p)),
+                               self.repo.ler_textos(caller.org_id, sorted({r.banco_texto_id for r in p.rodadas if r.banco_texto_id})))
 
     def ler_participantes(self, caller: Caller, pid: str) -> list[dict[str, Any]]:
         p = self._staff(caller, pid)
@@ -358,7 +422,7 @@ class ProcessoServico:
     def eu(self, caller: Caller) -> dict[str, Any]:
         """`GET /eu`: who the SERVER says this user is in this module -- the screen takes its role ONLY from here."""
         pessoa = self.identidade.pessoas(caller.org_id, [caller.user_id]).get(caller.user_id) or {}
-        return {"user_id": caller.user_id, "nome": pessoa.get("nome"), "papel": caller.papel, "capacidades": sorted(caller.grants)}
+        return {"user_id": caller.user_id, "nome": pessoa.get("nome"), "papel": caller.papel, "capacidades": sorted(caller.grants - domain.GRANTS_DE_CONFIGURACAO)}
 
     def equipe(self, caller: Caller) -> list[dict[str, Any]]:
         if not caller.is_staff:
@@ -366,14 +430,14 @@ class ProcessoServico:
         return [{**m, "corretor": m["papel"] == "corretor"} for m in self._equipe(caller.org_id)]
 
     def imoveis(self, caller: Caller, q: str, limite: int) -> list[dict[str, Any]]:
-        if not q or not q.strip():
-            raise invalid("campo_invalido", "Informe o que buscar.", chave="q")
-        return self.repo.buscar_imoveis(caller.org_id, q.strip(), min(max(limite, 1), 20))
+        # A blank `q` is not an error: it lists the first properties for sale (the screen shows them before anyone types); a term narrows.
+        return self.repo.buscar_imoveis(caller.org_id, (q or "").strip(), min(max(limite, 1), 20))
 
     # ------------------------------------------------------------------ list
 
     def lista(self, caller: Caller, *, filtro: str, etapa: Optional[str], q: Optional[str], limite: int, cursor: Optional[str],
-              corretor: Optional[str] = None, situacao: Optional[str] = None) -> dict[str, Any]:
+              corretor: Optional[str] = None, situacao: Optional[str] = None, status: Optional[str] = None,
+              pessoa: Optional[str] = None) -> dict[str, Any]:
         filtros_staff = {"decisao", "comigo", "atrasados", "nao_vistos", "todos"}
         if filtro not in filtros_staff or (not caller.is_staff and filtro not in ("todos", "nao_vistos")):
             raise invalid("filtro_invalido")
@@ -388,13 +452,25 @@ class ProcessoServico:
                 raise invalid("filtro_invalido")
         if situacao is not None and situacao not in SITUACOES:
             raise invalid("filtro_invalido")
+        codigos = [c for c in (status or "").split(",") if c] if status is not None else []
+        if status is not None and (not codigos or any(c not in catalog.STATUS_ROTULO for c in codigos)):
+            raise invalid("filtro_invalido")
+        if pessoa is not None:
+            try:
+                pessoa = str(uuid.UUID(pessoa))
+            except ValueError:
+                raise invalid("filtro_invalido") from None
+            if not caller.is_staff:
+                raise invalid("filtro_invalido")
         if q is not None and len(q) > 80:
             raise invalid("campo_invalido", "A busca aceita até 80 caracteres.", chave="q")
+        grants = self.repo.listar_permissoes(caller.org_id) if caller.is_staff else None      # ONE read: the responsibles + the names' papel
+        ativos = self._ativos(caller.org_id) if caller.is_staff else None                       # ONE read: who is still an active member
         if caller.is_staff:
             ids = [r["processo_id"] for r in self.repo.listar_indice(caller.org_id, limite=MAX_FOLD)]
         else:
             ids = self.repo.ids_do_participante(caller.org_id, caller.user_id)[:MAX_FOLD]
-        todos_ = [p for p in self.carregar_varios(caller.org_id, ids) if p.existe and (caller.is_staff or p.eh_participante(caller.user_id))]
+        todos_ = [p for p in self.carregar_varios(caller.org_id, ids, grants, ativos) if p.existe and (caller.is_staff or p.eh_participante(caller.user_id))]
         encerrados = [p for p in todos_ if p.terminal]
         # rev6 § 1.12: terminal cases are hidden by default; `etapa=encerrado` lists them (and only them). rev7 L7: `situacao=todos` lists
         # open and closed together, `situacao=encerrados|abertos` is the same choice as a parameter of its own (`etapa=encerrado` stays an alias)
@@ -407,14 +483,15 @@ class ProcessoServico:
         hoje = self.hoje()
 
         def comigo(p: Processo) -> bool:
-            acoes = [t.proxima_acao for t in p.trilhas.values() if t.proxima_acao] + ([p.proxima_acao_proposta] if p.proxima_acao_proposta else [])
-            return any(a.get("responsavel_user_id") == caller.user_id for a in acoes)
+            """"Para fazer": the case is with me NOW (the derived responsible), or it waits for the contract approval I may give."""
+            if p.terminal:                      # ended cases are with the post-sale responsible but never "to do" (no deadline yet)
+                return False
+            if domain.aguarda_aprovacao_do_contrato(p):          # the current step is the approval: it is the approver's task, not the responsible's
+                return caller.pode_aprovar_minuta
+            return domain.responsavel_atual(p) == caller.user_id
 
         def atrasado(p: Processo) -> bool:
-            if p.terminal:
-                return False
-            acoes = [t.proxima_acao for t in p.trilhas.values() if t.proxima_acao] + ([p.proxima_acao_proposta] if p.proxima_acao_proposta else [])
-            return any(domain.prazo_situacao(a, hoje) == "atrasado" for a in acoes)
+            return domain.caso_atrasado(p, hoje)
 
         def decisao(p: Processo) -> bool:
             ccv = p.trilhas.get("contrato")
@@ -451,29 +528,83 @@ class ProcessoServico:
                 return any(termo in dobrar(a) for a in alvo)
 
             escolhidos = [p for p in escolhidos if casa(p)]
-        escolhidos.sort(key=lambda p: (not naovistos.get(p.id), _neg(p.atualizado_em)))
+        # rev8 filters, combinable and BEFORE paging (so `total` is truthful). Each facet counts with the OTHER filter applied, not its own.
+        sel = set(codigos)
+        codigo_de = {p.id: (views.status_do(p) or {}).get("codigo") for p in escolhidos}
+        resp_de = {p.id: domain.responsavel_atual(p) for p in escolhidos} if caller.is_staff else {}
+        com_pessoa = [p for p in escolhidos if pessoa is None or resp_de.get(p.id) == pessoa]
+        com_status = [p for p in escolhidos if not sel or codigo_de[p.id] in sel]
+        facetas_status = Counter(codigo_de[p.id] for p in com_pessoa)
+        facetas: dict[str, Any] = {"status": [{"codigo": c, "rotulo": catalog.STATUS_ROTULO[c], "quantidade": facetas_status.get(c, 0)}
+                                              for c, _ in catalog.STATUS if facetas_status.get(c) or c in sel]}
+        if caller.is_staff:
+            por_pessoa = Counter(resp_de[p.id] for p in com_status if resp_de.get(p.id))
+            if pessoa is not None:
+                por_pessoa.setdefault(pessoa, 0)
+        no_filtro = {p.id for p in com_pessoa} & {p.id for p in com_status}
+        escolhidos = [p for p in escolhidos if p.id in no_filtro]
+        escolhidos.sort(key=lambda p: _ordem(p, codigo_de[p.id], staff=caller.is_staff))
         inicio = _decode_cursor(cursor)
         limite = min(max(limite, 1), 100)
         pagina = escolhidos[inicio:inicio + limite]
         proximo = _encode_cursor(inicio + limite) if inicio + limite < len(escolhidos) else None
+        linhas: Optional[dict[str, dict[str, Any]]] = None
+        aliquota: Any = _SEM_LEITURA
         if caller.is_staff:
-            nomes = self._nomes(caller.org_id, set().union(*(self._contexto_de_nomes(p) for p in pagina)) if pagina else set())
+            nomes = self._nomes(caller.org_id, (set().union(*(self._contexto_de_nomes(p) for p in pagina)) if pagina else set()) | set(por_pessoa), grants)
+            facetas["pessoas"] = sorted(({"user_id": u, "nome": (nomes.get(u) or {}).get("nome"), "quantidade": n} for u, n in por_pessoa.items()),
+                                        key=lambda x: (-x["quantidade"], x["nome"] or "", x["user_id"]))
             textos = self.repo.ler_textos(caller.org_id, sorted(set().union(*(views.ids_de_texto(p) for p in pagina)) if pagina else set()))
             itens = [{**views.item_staff(p, hoje=hoje, nomes=nomes, textos=textos, imovel=imoveis.get(p.imovel_codigo), nao_vistos=naovistos.get(p.id, 0)),
                       "agora": passos.agora(p, hoje=hoje, nomes=nomes, mostrar_quem=True)} for p in pagina]
+            if caller.is_dono:                  # OWNER ONLY: each deal's own commission (null until launched), from the SAME batch read as the totals
+                linhas = self.repo.ler_financeiros(caller.org_id, sorted({p.id for p in pagina} | {p.id for p in escolhidos if not p.terminal}))
+                aliquota = self._aliquota_se_precisa(caller, linhas)
+                for it, p in zip(itens, pagina):
+                    row = linhas.get(p.id)
+                    it["comissao_total_centavos"] = (self._calcular(caller, p, row, aliquota_do_mes=aliquota)["comissao_total_centavos"]
+                                                     if row is not None and (row.get("versao_financeiro") or 0) > 0 else None)
         else:
             itens = [{**views.item_corretor(p, imovel=imoveis.get(p.imovel_codigo), nao_vistos=naovistos.get(p.id, 0)),
                       "agora": passos.agora(p, hoje=hoje, nomes={}, mostrar_quem=False)} for p in pagina]
-        meta: dict[str, Any] = {"contadores": contadores, "nao_vistos_total": sum(naovistos.values()), "proximo_cursor": proximo}
+        meta: dict[str, Any] = {"contadores": contadores, "responsaveis_validos": self.configuracao(grants, ativos)["validos"] if grants is not None else None, "nao_vistos_total": sum(naovistos.values()), "proximo_cursor": proximo}
         if caller.is_dono:                      # D30/D36: the totals are OWNER-ONLY (open deals of the current selection)
-            meta["financeiro"] = self._totais_financeiros(caller, [p for p in escolhidos if not p.terminal])
-        return {"data": itens, "total": len(escolhidos), "meta": meta}
+            meta["financeiro"] = self._totais_financeiros(caller, [p for p in escolhidos if not p.terminal], linhas, aliquota)
+        return {"data": itens, "total": len(escolhidos), "meta": meta, "facetas": facetas}
 
-    def _totais_financeiros(self, caller: Caller, abertos: list[Processo]) -> dict[str, int]:
-        # ONE batch read of the financeiro rows (<= ceil(MAX_FOLD / LOTE) trips) and ONE read of the org's monthly rate, however many deals
+    def metricas(self, caller: Caller, periodo: Optional[str]) -> dict[str, Any]:
+        """rev8 `GET /metricas` (staff only; no commission / financeiro figure here). ONE bounded read: the index page(s) of the cases that can matter
+        (every open one + the closed ones that moved since the previous period began, newest first, at most `metricas.TETO_CASOS`), ONE batch trip
+        per `repo.LOTE` cases of the log itself, then one read each of the imoveis, the people and the buyers' names of the (<= 10) stalled cases.
+        Past the ceiling the answer says so (`meta.truncado`): it is never a silently short number."""
+        if not caller.is_staff:
+            raise forbidden("papel_insuficiente", exige="staff")
+        periodo = periodo or metricas.PADRAO
+        if periodo not in metricas.PERIODOS:
+            raise invalid("filtro_invalido")
+        hoje = self.hoje()
+        _, ant = metricas.janelas(periodo, hoje, None)
+        desde = datetime.combine(ant.de, datetime.min.time(), tzinfo=TZ).isoformat() if ant else None
+        linhas, truncado = self.repo.listar_indice_metricas(caller.org_id, desde=desde, teto=self.teto_metricas)
+        procs = [p for p in self.carregar_varios(caller.org_id, [r["processo_id"] for r in linhas]) if p.existe]
+        imoveis = self.repo.ler_imoveis(caller.org_id, sorted({p.imovel_codigo for p in procs if p.imovel_codigo}))
+        pessoas = self._nomes(caller.org_id, {p.corretor_user_id or "" for p in procs} | {domain.responsavel_atual(p) or "" for p in procs})   # same ONE read
+        tabela = {c: i.get("valor_tabela_centavos") for c, i in imoveis.items()}
+        out = metricas.calcular(procs, periodo=periodo, hoje=hoje, tabela=tabela, pessoas=pessoas, imoveis=imoveis,
+                                compradores=lambda ids: self.repo.ler_textos(caller.org_id, ids))     # called ONCE, with the (<= 10) stalled cases' buyers
+        out["meta"] = {"casos_analisados": len(procs), "teto": self.teto_metricas, "truncado": truncado, "gerado_em": self.clock().isoformat()}
+        return {"data": out}
+
+    def _aliquota_se_precisa(self, caller: Caller, linhas: dict[str, dict[str, Any]]) -> Any:
+        return self.repo.ler_aliquota(caller.org_id) if any(r.get("aliquota_nf_congelada_bps") is None for r in linhas.values()) else None
+
+    def _totais_financeiros(self, caller: Caller, abertos: list[Processo], linhas: Optional[dict[str, dict[str, Any]]] = None, aliquota: Any = _SEM_LEITURA) -> dict[str, int]:
+        # ONE batch read of the financeiro rows (<= ceil(MAX_FOLD / LOTE) trips; the caller may pass the ones it already read) and ONE read of the org's monthly rate
         tot = {"comissao_total_centavos": 0, "imposto_nf_centavos": 0, "liquido_centavos": 0, "processos_com_financeiro": 0}
-        linhas = self.repo.ler_financeiros(caller.org_id, [p.id for p in abertos])
-        aliquota = self.repo.ler_aliquota(caller.org_id) if any(r.get("aliquota_nf_congelada_bps") is None for r in linhas.values()) else None
+        if linhas is None:
+            linhas = self.repo.ler_financeiros(caller.org_id, [p.id for p in abertos])
+        if aliquota is _SEM_LEITURA:
+            aliquota = self._aliquota_se_precisa(caller, linhas)
         for p in abertos:
             row = linhas.get(p.id)
             if row is None:
@@ -620,6 +751,24 @@ def _so_valores(row: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
     if not row:
         return None
     return {k: row.get(k) for k in ("comissao_venda_centavos", "comissao_venda_pct_bps", "comissao_financiamento_centavos", "outros_custos_centavos")}
+
+
+_RANK_STATUS = {c: i for i, (c, _) in enumerate(catalog.STATUS)}
+
+
+def _ordem(p: Processo, codigo: Optional[str], *, staff: bool) -> tuple:
+    """rev8 default order of every list, applied BEFORE paging: (1) the funnel stage = the row's `status.codigo` in catalogue order (nova,
+    em_avaliacao, devolvida, em_negociacao, expirada, documentos ... encerramento); (2) inside a stage the nearest CURRENT deadline first (overdue
+    on top), cases with no deadline after; (3) ended cases (concluida and the lost ones) always last, the most recent end first. Tiebreak: last
+    movement (newest first), then id. A corretor sees no deadlines: inside a stage his cases go by last movement."""
+    mov = _neg(p.atualizado_em)
+    if p.terminal:
+        fim = (p.cancelamento or p.encerramento or {}).get("em") or p.atualizado_em
+        return (99, 0, _neg(fim), mov, p.id)
+    urg = domain.proxima_acao_mais_urgente(p) if staff else None
+    prazo = domain.prazo_de(urg[1]) if urg else None
+    rank = _RANK_STATUS.get(codigo or "", 98)
+    return (rank, 0, prazo.toordinal(), mov, p.id) if prazo else (rank, 1, 0, mov, p.id)
 
 
 def _neg(iso: Optional[str]) -> float:

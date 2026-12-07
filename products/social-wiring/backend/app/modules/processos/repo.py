@@ -8,10 +8,12 @@ from __future__ import annotations
 import copy
 import threading
 import uuid
+from itertools import islice
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional, Protocol, Sequence
 
 from noctusai_lib.domain.event_store import LoadedStream, StoredEvent
+from noctusai_lib.integrations.persistence.paging import iter_paged_rows
 
 TEXTOS, COMENTARIOS, IDEMP = "processo_textos", "processo_comentarios", "processo_idempotencia"
 INDICE, FIN, FIN_HIST, ALIQUOTA = "processo_indice", "processo_financeiro", "processo_financeiro_historico", "financeiro_aliquota_nf"
@@ -31,6 +33,10 @@ def _antes(horas: int) -> str:
     return (datetime.now(timezone.utc) - timedelta(hours=horas)).isoformat()
 
 
+def _instante(v: Any) -> datetime:
+    return datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+
+
 def _pg_quote(v: str) -> str:
     """A value inside a PostgREST `or=(...)` grammar: double-quoted, `\\` and `"` escaped -- commas/parens/dots inside stay DATA."""
     return '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
@@ -48,6 +54,7 @@ class ProcessoRepo(Protocol):
     def listar_permissoes(self, org_id: str) -> dict[str, frozenset[str]]: ...
     def listar_indice(self, org_id: str, *, imovel_codigo: Optional[str] = None, corretor_user_id: Optional[str] = None,
                       limite: int = 200) -> list[dict[str, Any]]: ...
+    def listar_indice_metricas(self, org_id: str, *, desde: Optional[str], teto: int) -> tuple[list[dict[str, Any]], bool]: ...
     def ids_do_participante(self, org_id: str, user_id: str) -> list[str]: ...
     def carregar_streams(self, org_id: str, ids: Sequence[str]) -> dict[str, LoadedStream]: ...
     def ler_financeiros(self, org_id: str, ids: Sequence[str]) -> dict[str, dict[str, Any]]: ...
@@ -149,6 +156,12 @@ class FakeProcessoRepo:
                and (corretor_user_id is None or r.get("corretor_user_id") == corretor_user_id)]
         return sorted(out, key=lambda r: r["atualizado_em"], reverse=True)[:limite]
 
+    def listar_indice_metricas(self, org_id, *, desde=None, teto=1000):
+        rows = list((self.es.tables.get(INDICE) or {}).values()) if self.es is not None else []
+        out = sorted((r for r in rows if r["org_id"] == org_id and (desde is None or not r["terminal"] or _instante(r["atualizado_em"]) >= _instante(desde))),
+                     key=lambda r: (r["atualizado_em"], r["processo_id"]), reverse=True)
+        return out[:teto], len(out) > teto
+
     def ids_do_participante(self, org_id, user_id):
         rows = (self.es.tables.get("record_access_participantes") or {}).values() if self.es is not None else []
         return sorted(r["stream_id"] for r in rows if r["org_id"] == org_id and r["user_id"] == user_id
@@ -174,9 +187,11 @@ class FakeProcessoRepo:
 
     def buscar_imoveis(self, org_id, q, limite):
         q = q.lower()
-        # only properties FOR SALE (`valor_venda > 0`): a rental has no price to propose on (rev6 § 1.11) -- the same filter as the Supabase twin
-        return [dict(i) for i in self.imoveis if i["org_id"] == org_id and (i.get("valor_tabela_centavos") or 0) > 0
-                and (q in str(i.get("codigo", "")).lower() or q in str(i.get("titulo", "")).lower())][:limite]
+        # only properties FOR SALE (`valor_venda > 0`): a rental has no price to propose on (rev6 § 1.11) -- the same filter as the Supabase twin.
+        # A blank `q` skips the text filter; the order (by code) is stable either way.
+        achados = [dict(i) for i in self.imoveis if i["org_id"] == org_id and (i.get("valor_tabela_centavos") or 0) > 0
+                   and (not q or q in str(i.get("codigo", "")).lower() or q in str(i.get("titulo", "")).lower())]
+        return sorted(achados, key=lambda i: str(i.get("codigo", "")))[:limite]
 
     def ler_financeiro(self, org_id, processo_id):
         r = self.fin.get(processo_id)
@@ -338,6 +353,18 @@ class SupabaseProcessoRepo:
             q = q.eq("corretor_user_id", corretor_user_id)
         return q.order("atualizado_em", desc=True).limit(limite).execute().data or []
 
+    def listar_indice_metricas(self, org_id, *, desde=None, teto=1000):
+        """Every case the metrics can need, MOST RECENT FIRST, at most `teto`; the flag says more existed (the caller must say so). The open
+        cases always; the closed ones only when they moved since `desde` (older closed cases have no event in any window asked for).
+        Paged with the seed pager (PostgREST caps one read at 1 000 rows silently)."""
+        def pagina(a: int, b: int) -> Any:
+            q = self._t(INDICE).select("processo_id,org_id,imovel_codigo,corretor_user_id,terminal,criado_em,atualizado_em").eq("org_id", org_id)
+            if desde is not None:
+                q = q.or_(f"terminal.eq.false,atualizado_em.gte.{_pg_quote(desde)}")
+            return q.order("atualizado_em", desc=True).order("processo_id", desc=True).range(a, b).execute().data
+        rows = list(islice(iter_paged_rows(pagina, id_key="processo_id", label=f"processo_indice metricas org_id={org_id}"), teto + 1))
+        return rows[:teto], len(rows) > teto
+
     def ids_do_participante(self, org_id, user_id):
         rows = (self._t("record_access_participantes").select("stream_id").eq("org_id", org_id).eq("user_id", user_id)
                 .eq("stream_type", "processo_venda").is_("revogado_em", "null").limit(1000).execute().data or [])
@@ -383,9 +410,12 @@ class SupabaseProcessoRepo:
         return _imovel(rows[0]) if rows else None
 
     def buscar_imoveis(self, org_id, q, limite):
-        alvo = _pg_quote("%" + q.replace("%", "").strip() + "%")
-        rows = (self._t(IMOVEIS).select("codigo,titulo,bairro,valor_venda,corretores").eq("org_id", org_id)
-                .gt("valor_venda", 0).or_(f"codigo.ilike.{alvo},titulo.ilike.{alvo}").limit(limite).execute().data or [])
+        consulta = self._t(IMOVEIS).select("codigo,titulo,bairro,valor_venda,corretores").eq("org_id", org_id).gt("valor_venda", 0)
+        termo = q.replace("%", "").strip()
+        if termo:  # a blank term lists the first properties for sale
+            alvo = _pg_quote("%" + termo + "%")
+            consulta = consulta.or_(f"codigo.ilike.{alvo},titulo.ilike.{alvo}")
+        rows = consulta.order("codigo").limit(limite).execute().data or []
         return [_imovel(r) for r in rows]
 
     def ler_financeiro(self, org_id, processo_id):

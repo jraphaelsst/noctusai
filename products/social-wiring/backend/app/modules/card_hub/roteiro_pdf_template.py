@@ -9,6 +9,8 @@ by `noctusai_lib.integrations.documents.html_pdf.render_html_pdf` (xhtml2pdf):
     goes through `cp1252_safe` after escaping so a stray emoji in a title can
     never render as nothing.
   * The renderer fetches nothing remote; the photo arrives as a `data:` URI.
+  * The CLIENT signs and keeps this page: the proprietário (name, CPF/CNPJ,
+    contact) is never printed on it.
   * One imóvel per page via `page-break-before`, so the page count == N.
 """
 from __future__ import annotations
@@ -150,17 +152,6 @@ def _linha(rotulo: str, valor: Optional[str]) -> str:
     return f'<tr><td class="k">{escape(rotulo.upper())}</td><td class="v">{_t(valor)}</td></tr>'
 
 
-def _proprietarios(lista: list[dict]) -> str:
-    if not lista:
-        return f'<div class="linha">{VAZIO}</div>'
-    linhas = []
-    for p in lista:
-        nome = _t(p.get("nome"))
-        doc = p.get("documento")
-        linhas.append(f"<div>{nome}" + (f" &nbsp;({_t(doc)})" if doc else "") + "</div>")
-    return "".join(linhas)
-
-
 def pagina(
     visita: dict,
     *,
@@ -169,7 +160,6 @@ def pagina(
     titulo: str,
     data_visita: str,
     cliente_nome: Optional[str],
-    proprietarios: list[dict],
     foto_data_uri: Optional[str],
     foto_dim: tuple[int, int] = (330, 230),
 ) -> str:
@@ -214,8 +204,6 @@ def pagina(
 {_linha("Áreas", _areas(imovel))}
 {_linha("Captação", captacao(imovel))}
 </table>{obs}
-<div class="sec">PROPRIETÁRIO</div>
-{_proprietarios(proprietarios)}
 <div class="sec">VISITA</div>
 <div>Visita realizada: {CAIXA} Sim &nbsp; {CAIXA} Não</div>
 <div style="margin-top:8pt">Assinatura (cliente): ______________________________ &nbsp; Data: ___/___/_____</div>

@@ -975,3 +975,42 @@ describe("ChatThreadPanel — the thread half alone", () => {
     expect(onBack).toHaveBeenCalled();
   });
 });
+
+
+describe("ChatWindow - divider above a message (Julia atendimentos)", () => {
+  it("draws the divider above the message that carries it and nowhere else", () => {
+    render(
+      <ChatWindow
+        scopeId="scope-1"
+        adapter={makeAdapter({
+          useMessages: () => ({
+            data: [
+              makeMessage("m1", "inbound", "Oi"),
+              { ...makeMessage("m2", "inbound", "Voltei"), divider: { label: "Atendimento 2 · 07/12/2026", detail: "Atendimento anterior concluído" } },
+            ],
+            isLoading: false,
+            isError: false,
+          }),
+        })}
+      />,
+    );
+    fireEvent.click(screen.getByTestId("chat-thread-t1"));
+    const dividers = screen.getAllByTestId("chat-divider");
+    expect(dividers).toHaveLength(1);
+    expect(dividers[0].textContent).toContain("Atendimento 2 · 07/12/2026");
+    expect(screen.getByTestId("chat-divider-detail").textContent).toBe("Atendimento anterior concluído");
+  });
+
+  it("renders no divider markup when no message carries one", () => {
+    render(
+      <ChatWindow
+        scopeId="scope-1"
+        adapter={makeAdapter({
+          useMessages: () => ({ data: [makeMessage("m1", "inbound", "Oi")], isLoading: false, isError: false }),
+        })}
+      />,
+    );
+    fireEvent.click(screen.getByTestId("chat-thread-t1"));
+    expect(screen.queryByTestId("chat-divider")).toBeNull();
+  });
+});

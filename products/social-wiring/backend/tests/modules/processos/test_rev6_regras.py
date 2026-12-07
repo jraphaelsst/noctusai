@@ -13,7 +13,7 @@ from app.modules.processos.identidade import papel_do_org_role, resolver_papel
 from noctusai_lib.domain.real_estate import processo_venda as pack
 
 from .conftest import (
-    CORRETOR_A, CORRETOR_B, GILSON, JOSI, MARINA, ORG, Mundo, composicao_a_vista, composicao_financiada, proposta,
+    CORRETOR_A, CORRETOR_B, GILSON, JOSI, MARINA, ORG, OUTRA_ORG, Mundo, composicao_a_vista, composicao_financiada, proposta,
 )
 from .jornada import Jornada
 
@@ -29,7 +29,7 @@ def test_eu_says_who_the_server_thinks_you_are(mundo):
 
 
 def test_an_admin_holding_processos_dono_is_dono_and_the_capability_alone_never_lifts_a_corretor(mundo):
-    mundo.repo.permissoes[(ORG, MARINA)] = {"minuta.aprovar", "processos.dono"}
+    mundo.repo.permissoes[(ORG, MARINA)] = {"minuta.aprovar", "processos.dono", "processos.responsavel"}
     mundo.repo.permissoes[(ORG, CORRETOR_A)] = {"processos.dono"}
     assert mundo.get("/eu", MARINA).json()["data"]["papel"] == "dono"
     assert mundo.get("/eu", CORRETOR_A).json()["data"]["papel"] == "corretor"
@@ -211,6 +211,23 @@ def test_imoveis_search_offers_only_properties_for_sale(mundo):
     assert sorted(codigos) == ["AP001", "AP002"]
 
 
+def test_imoveis_blank_q_lists_the_first_properties_for_sale_in_a_stable_order(mundo):
+    mundo.imoveis.append({"org_id": ORG, "codigo": "AP000", "titulo": "Casa para alugar", "bairro": "Centro", "valor_tabela_centavos": 0, "corretor_principal": None})
+    mundo.imoveis.append({"org_id": OUTRA_ORG, "codigo": "ZZ001", "titulo": "Outra org", "bairro": "Centro", "valor_tabela_centavos": 50_000_000, "corretor_principal": None})
+    for url in ("/imoveis", "/imoveis?q=", "/imoveis?q=%20%20"):
+        r = mundo.get(url)
+        assert r.status_code == 200, url
+        assert [i["codigo"] for i in r.json()["data"]] == ["AP001", "AP002"]          # rentals out, other org out, ordered by code
+
+
+def test_imoveis_blank_q_respects_the_limit(mundo):
+    for n in range(30):
+        mundo.imoveis.append({"org_id": ORG, "codigo": f"BB{n:03d}", "titulo": f"Casa {n}", "bairro": "Centro", "valor_tabela_centavos": 10_000_000, "corretor_principal": None})
+    assert len(mundo.get("/imoveis").json()["data"]) == 20
+    assert len(mundo.get("/imoveis?limit=3").json()["data"]) == 3
+    assert [i["codigo"] for i in mundo.get("/imoveis?q=bb02").json()["data"]] == [f"BB02{n}" for n in range(10)]  # a term still narrows
+
+
 def test_list_hides_closed_cases_by_default_and_etapa_encerrado_lists_them(mundo):
     aberto = mundo.registrar()
     recusado = mundo.registrar(imovel_codigo="AP002")
@@ -374,3 +391,38 @@ def test_at_most_one_principal_and_the_blocked_contract_step_stays_blocked(mundo
         assert sum(1 for i in jor.passos(GILSON) if i["tipo"] == "principal") <= 1
         if jor.um_passo_feliz() in (None, "processo_encerrado"):
             break
+
+
+# ---- rev8: the financing origin is optional (nothing reads it); validated when sent, refused without financing
+
+def _registrar(mundo, comp):
+    return mundo.post("", proposta(imovel_codigo="AP001", forma="financiado", comprador_nome="TESTE origem", composicao=comp), CORRETOR_A)
+
+
+def _sem_origem(**over):
+    c = composicao_financiada(**over)
+    c.pop("origem_financiamento", None)
+    return c
+
+
+def test_origem_financiamento_is_optional_for_a_financed_proposal(mundo):
+    r = _registrar(mundo, _sem_origem())
+    assert r.status_code == 201, r.text
+    pid = r.json()["data"]["processo_id"]
+    comp = mundo.get(f"/{pid}", GILSON).json()["data"]["proposta"]["ultima"]["composicao"]
+    assert comp["banco"] == "caixa" and "origem_financiamento" not in comp
+
+
+def test_origem_financiamento_when_sent_is_validated_against_the_catalogue_and_kept(mundo):
+    ruim = _registrar(mundo, composicao_financiada(origem_financiamento="qualquer_coisa"))
+    assert ruim.status_code == 422 and ruim.json()["code"] == "campo_invalido"
+    bom = _registrar(mundo, composicao_financiada(origem_financiamento="ja_aprovado_fora"))
+    assert bom.status_code == 201, bom.text
+    pid = bom.json()["data"]["processo_id"]
+    assert mundo.get(f"/{pid}", GILSON).json()["data"]["proposta"]["ultima"]["composicao"]["origem_financiamento"] == "ja_aprovado_fora"
+
+
+def test_origem_financiamento_is_still_refused_without_financing(mundo):
+    r = mundo.post("", proposta(imovel_codigo="AP001", forma="a_vista", comprador_nome="TESTE origem a vista",
+                                composicao=composicao_a_vista(origem_financiamento="ja_aprovado_fora")), CORRETOR_A)
+    assert r.status_code == 422 and r.json()["code"] == "campo_invalido"

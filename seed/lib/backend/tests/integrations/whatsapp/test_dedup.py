@@ -77,3 +77,66 @@ def test_release_makes_the_retry_claimable_again():
     redis.release("m")
     assert redis.claim("m") is True
     redis.release("never-claimed")  # idempotent
+
+
+# ── processing lease: a duplicate is dropped only once the first delivery FINISHED ──
+import pytest
+
+from noctusai_lib.integrations.whatsapp.dedup import (
+    LEASE_ACQUIRED,
+    LEASE_BUSY,
+    LEASE_DONE,
+    InMemoryWebhookLease,
+    WebhookLease,
+    get_webhook_lease,
+)
+
+
+@pytest.fixture(params=["redis", "memory"])
+def new_lease(request):
+    if request.param == "memory":
+        store: dict[str, str] = {}
+        return lambda: InMemoryWebhookLease(store, "m1")
+    redis = make_fake_redis_client()
+    return lambda: get_webhook_lease("m1", redis_client=redis)
+
+
+def test_lease_second_delivery_is_busy_until_the_first_completes(new_lease) -> None:
+    first, second = new_lease(), new_lease()
+    assert isinstance(first, WebhookLease)
+    assert first.acquire() == LEASE_ACQUIRED
+    assert second.acquire() == LEASE_BUSY
+    assert first.renew() is True
+    first.complete()
+    assert second.acquire() == LEASE_DONE
+
+
+def test_lease_released_after_a_failure_lets_the_retry_process(new_lease) -> None:
+    first, retry = new_lease(), new_lease()
+    first.acquire()
+    assert first.release() is True
+    assert retry.acquire() == LEASE_ACQUIRED
+
+
+def test_lease_never_releases_or_renews_one_it_does_not_own(new_lease) -> None:
+    first, second = new_lease(), new_lease()
+    first.acquire()
+    assert second.release() is False and second.renew() is False
+    assert second.acquire() == LEASE_BUSY
+
+
+def test_redis_lease_of_a_dead_process_expires_and_is_taken_over() -> None:
+    redis = make_fake_redis_client()
+    dead = get_webhook_lease("m1", redis_client=redis, key_prefix="p:", lease_seconds=15)
+    dead.acquire()
+    assert 0 < redis.ttl("p:m1") <= 15
+    redis.delete("p:m1")  # what the expiry does
+    heir = get_webhook_lease("m1", redis_client=redis, key_prefix="p:")
+    assert heir.acquire() == LEASE_ACQUIRED
+    assert dead.release() is False
+
+
+def test_redis_lease_reads_a_plain_claim_key_as_done() -> None:
+    redis = make_fake_redis_client()
+    RedisWebhookDedup(redis, key_prefix="p:").claim("m1")
+    assert get_webhook_lease("m1", redis_client=redis, key_prefix="p:").acquire() == LEASE_DONE

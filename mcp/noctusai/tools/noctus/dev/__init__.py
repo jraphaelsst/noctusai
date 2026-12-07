@@ -200,6 +200,8 @@ def register_all(server) -> None:
     from . import ac_matrix
     from . import absorb_check
     from . import deploy_dora
+    from . import owner_digest
+    from . import process_cost
 
     absorption_tracking.register(server)
     agent_context.register(server)
@@ -389,6 +391,8 @@ def register_all(server) -> None:
     ac_matrix.register(server)
     absorb_check.register(server)
     deploy_dora.register(server)
+    owner_digest.register(server)
+    process_cost.register(server)
 
 
 __all__ = ["register_all"]

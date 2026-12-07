@@ -70,6 +70,34 @@ class Colecao:
             self.itens[nome] = _normalizar(_golden(resp))
 
 
+def _rev8(c: Colecao) -> None:
+    """rev8: a dated world (events rewritten to fixed days) -> the list with status/progresso/facets, the metrics, the refusals. Deterministic."""
+    from .test_rev8_metricas import cenario, mundo_com_responsavel_e_prazo
+
+    w = cenario()
+    m = w["m"]
+    m.repo.permissoes[(ORG, "22222222-2222-4222-8222-222222222222")] = {"minuta.aprovar", "processos.responsavel"}
+    c.cap("lista_status_staff", m.get("?situacao=todos&limit=100", GILSON))
+    c.cap("lista_status_corretor", m.get("?situacao=todos&limit=100", CORRETOR_A))
+    c.cap("lista_filtrada_status", m.get("?situacao=todos&status=nova,concluida", GILSON))
+    c.cap("lista_filtrada_pessoa", m.get("?situacao=todos&pessoa=22222222-2222-4222-8222-222222222222", GILSON))
+    c.cap("ficha_com_progresso", m.get(f"/{w['ids']['D']}", GILSON))
+    c.cap("metricas_30d", m.get("/metricas?periodo=30d", GILSON))
+    c.cap("metricas_tudo", m.get("/metricas?periodo=tudo", GILSON))
+    c.cap("metricas_12m", m.get("/metricas?periodo=12m", GILSON))
+    c.cap("err_metricas_corretor", m.get("/metricas", CORRETOR_A))
+    c.cap("err_metricas_periodo", m.get("/metricas?periodo=coisa", GILSON))
+    c.cap("err_lista_status_invalido", m.get("?status=nao_existe", GILSON))
+    c.cap("err_lista_pessoa_corretor", m.get("?pessoa=22222222-2222-4222-8222-222222222222", CORRETOR_A))
+    from .conftest import composicao_financiada
+    outro = m.registrar(CORRETOR_A, imovel_codigo="AP008", comprador_nome="Comprador G", composicao=composicao_financiada(banco="outro", banco_texto="Banco Pequeno S.A."))
+    c.cap("ficha_banco_outro", m.get(f"/{outro}", GILSON))
+    c.cap("status_banco_outro", m.get(f"/{outro}/status", CORRETOR_A))
+    c.cap("propostas_banco_outro", m.get(f"/{outro}/propostas", GILSON))
+    vazio = mundo_com_responsavel_e_prazo(vazio=True)
+    c.cap("metricas_vazio", vazio.get("/metricas?periodo=30d", GILSON))
+
+
 def _percorrer() -> Colecao:
     c = Colecao()
     relogio = [CLOCK]
@@ -225,6 +253,7 @@ def _percorrer() -> Colecao:
     c.cap("lista_corretor", m.get("", CORRETOR_A))
     c.cap("lista_encerrados", m.get("?etapa=encerrado", GILSON))
     c.cap("lista_todos_com_encerrados", m.get("?situacao=todos", GILSON))        # rev7 L7: open and closed together
+    _rev8(c)
 
     # ---- P8: the WHOLE cash sale (the escritura track, every state and command), straight to closed
     j8 = registrar("AP011", "a_vista")

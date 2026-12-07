@@ -66,6 +66,7 @@ export function adaptador(o: Opcoes = {}) {
     minuta: async () => lido("minuta"),
     financeiro: async () => (corretor ? Promise.reject(recusa(403, golden("err_papel_insuficiente").response.body)) : lido("financeiro")),
     aliquota: async () => { throw faltaGolden("GET /financeiro/aliquota"); },
+    metricas: async () => { throw faltaGolden("GET /metricas"); },
     putAliquota: async () => { throw faltaGolden("PUT /financeiro/aliquota"); },
     visto: async () => ({ processo_id: ficha?.processo_id ?? "", ultima_versao_vista: ficha?.versao ?? 0, nao_vistos: 0, nao_vistos_total: 0 }),
     registrar: async (body: Record<string, unknown>, key: string) => { chamadas.push({ tipo: "registrar", body, key }); return resp("proposta_registrada"); },

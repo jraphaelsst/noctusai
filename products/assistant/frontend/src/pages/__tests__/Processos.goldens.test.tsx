@@ -12,11 +12,12 @@ import "@testing-library/jest-dom/vitest";
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 
 import { setProcessosApi } from "@/processos/api";
+import { abrirAba, abrirPasso, botoesDe } from "@/processos/testing/gestos";
 import { mensagemDoErro } from "@/processos/errors";
 import { Historico, LADO, PAPEL, QuemAcompanha, RESPOSTA, Arquivos } from "@/processos/components/CasoSecoes";
 import FinanceiroCard from "@/processos/components/FinanceiroCard";
 import { adaptador, dados, golden, nomes, recusa } from "@/processos/testing/goldens";
-import { abrirTudo, ator, montar, montarNo, semCodigoCru, textoVisivel } from "@/processos/testing/montar";
+import { ator, montar, montarNo, semCodigoCru, textoVisivel } from "@/processos/testing/montar";
 import { toast } from "sonner";
 
 const forma = (v: unknown): unknown =>
@@ -40,7 +41,6 @@ describe("goldens: every screen renders what the server sends", () => {
     setProcessosApi(api);
     montar(`/processos/${dados(nome).processo_id}`);
     await screen.findByTestId("agora");
-    await abrirTudo();
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
     semCodigoCru(textoVisivel());
     expect(toast.error).not.toHaveBeenCalled();
@@ -51,11 +51,10 @@ describe("goldens: every screen renders what the server sends", () => {
     setProcessosApi(api);
     montar(`/processos/${dados(nome).processo_id}`);
     await screen.findByTestId("agora");
-    await abrirTudo();
     semCodigoCru(textoVisivel());
   });
 
-  it.each([["lista_staff", "dono"], ["lista_corretor", "corretor"]] as const)("%s renders every card", async (nome, papel) => {
+  it.each([["lista_staff", "dono"], ["lista_corretor", "corretor"]] as const)("%s renders every row", async (nome, papel) => {
     setProcessosApi(adaptador({ papel }).api);
     montar("/processos");
     const lista = await screen.findByTestId("lista-processos");
@@ -63,11 +62,11 @@ describe("goldens: every screen renders what the server sends", () => {
     semCodigoCru(textoVisivel());
   });
 
-  it("lista_encerrados is reached by the 'Encerrados' filter", async () => {
+  it("lista_encerrados is reached by the 'Encerrados' tab", async () => {
     setProcessosApi(adaptador({}).api);
     montar("/processos");
     await screen.findByTestId("lista-processos");
-    ator.click(screen.getByRole("button", { name: /Encerrados/ }));
+    abrirAba(/^Encerrados/);
     await waitFor(() => expect(within(screen.getByTestId("lista-processos")).getAllByRole("link")).toHaveLength(dados("lista_encerrados").length));
     semCodigoCru(textoVisivel());
   });
@@ -89,7 +88,9 @@ describe("goldens: every screen renders what the server sends", () => {
     montarNo(<><Historico processoId="p" /><QuemAcompanha processoId="p" /><Arquivos processoId="p" etapaAtual="contrato" comContrato /><FinanceiroCard processoId="p" baseCentavos={100000000} /></>);
     expect(await screen.findByTestId("historico")).toBeInTheDocument();
     expect(await screen.findByTestId("versoes-contrato")).toHaveTextContent("contrato-v1.pdf");
-    expect(await screen.findByTestId("lista-documentos")).toHaveTextContent("contrato-v1.pdf");
+    // the only file the golden lists is that contract version: shown under "Versões do contrato" only, never a second time among the files
+    await waitFor(() => expect(screen.queryByTestId("lista-documentos")).toBeNull());
+    expect(screen.getAllByText(/contrato-v1\.pdf/)).toHaveLength(1);
     await waitFor(() => expect(document.body.textContent).toMatch(/Comissão/i));
     semCodigoCru(textoVisivel());
   });
@@ -113,7 +114,9 @@ describe("goldens: every screen renders what the server sends", () => {
 
 describe("goldens: the body the screen builds has the shape of the golden request", () => {
   const casos = new Map<string, { ficha: string; passo: any }>();
-  for (const f of fichas) {
+  // The request goldens were recorded on cases whose bank is a known one (no typed name). `ficha_banco_outro` prefills a typed bank
+  // name, which the counter-offer RIGHTLY resends: it is checked on its own below, with the same strict equality.
+  for (const f of fichas.filter((x) => x !== "ficha_banco_outro")) {
     for (const p of dados(f).passos_possiveis) {
       if (p.bloqueado || casos.has(p.comando)) continue;
       try { golden(`cmd_${p.comando}`); casos.set(p.comando, { ficha: f, passo: p }); } catch { /* no golden request for this command */ }
@@ -129,7 +132,7 @@ describe("goldens: the body the screen builds has the shape of the golden reques
     setProcessosApi(api);
     montar(`/processos/${dados(ficha).processo_id}`);
     await screen.findByTestId("agora");
-    ator.click(screen.getAllByRole("button", { name: passo.rotulo, hidden: true })[0]!);
+    ator.click(botoesDe(passo.rotulo, { hidden: true })[0]!);
     const perguntas = passo.pede.filter((q: any) => q.padrao === undefined || q.padrao === null);
     const aberto = perguntas.length > 0 || passo.confirmar || passo.tipo === "perigo" || comando === "proposta_aceita";
     if (aberto) {
@@ -160,5 +163,41 @@ describe("goldens: the body the screen builds has the shape of the golden reques
     const { forma: _f, ...semForma } = feito.request.body as Record<string, unknown>;
     expect(forma(chamadas[0]!.body)).toEqual(forma(passo.pede.some((o: any) => o.tipo === "composicao") ? semForma : feito.request.body));
     expect(chamadas[0]!.evento).toBe(comando);
+  });
+});
+
+describe("a counter-offer on an \"outro\" bank case", () => {
+  const ROTULO = "Registrar contraproposta do comprador";
+  const pedido = golden("cmd_contraproposta_do_comprador_registrada").request.body as Record<string, any>;
+
+  it("resends the typed bank name that was prefilled, and the rest of the body keeps the shape of the golden request", async () => {
+    const { api, chamadas } = adaptador({ ficha: "ficha_banco_outro" });
+    setProcessosApi(api);
+    montar(`/processos/${dados("ficha_banco_outro").processo_id}`);
+    await screen.findByTestId("agora");
+    fireEvent.submit(await abrirPasso(ROTULO));
+    await waitFor(() => expect(chamadas.filter((c) => c.tipo === "comando")).toHaveLength(1));
+    const comp = (chamadas[0]!.body as any).composicao;
+    expect(comp.banco).toBe("outro");
+    expect(comp.banco_texto).toBe(dados("ficha_banco_outro").proposta.ultima.composicao.banco_texto);
+    const { banco_texto: _t, ...semTexto } = comp;
+    const { banco_texto: _g, ...pedidoSemTexto } = pedido.composicao;
+    expect(forma(semTexto)).toEqual(forma(pedidoSemTexto));
+  });
+
+  it("switching to a known bank drops the typed name", async () => {
+    const { api, chamadas } = adaptador({ ficha: "ficha_banco_outro" });
+    setProcessosApi(api);
+    montar(`/processos/${dados("ficha_banco_outro").processo_id}`);
+    await screen.findByTestId("agora");
+    const form = await abrirPasso(ROTULO);
+    fireEvent.click(within(form).getByRole("button", { name: "Mudar forma de pagamento" }));
+    fireEvent.click(await within(form).findByLabelText("Caixa"));
+    fireEvent.submit(form);
+    await waitFor(() => expect(chamadas.filter((c) => c.tipo === "comando")).toHaveLength(1));
+    const comp = (chamadas[0]!.body as any).composicao;
+    expect(comp.banco).toBe("caixa");
+    expect(comp).not.toHaveProperty("banco_texto");
+    expect(forma(comp)).toEqual(forma(pedido.composicao));
   });
 });

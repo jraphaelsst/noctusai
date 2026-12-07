@@ -40,6 +40,11 @@
               "nome": "Gilson"
             }
           },
+          "status": {
+            "codigo": "desistida",
+            "rotulo": "Desistida"
+          },
+          "progresso": null,
           "cancelamento": {
             "motivo": "Texto de motivo",
             "em": "2026-12-01T12:00:00+00:00",
@@ -96,8 +101,7 @@
                   "valor_centavos": 75000000,
                   "via": "financiamento_bancario"
                 },
-                "banco": "caixa",
-                "origem_financiamento": "vai_fazer_com_a_one"
+                "banco": "caixa"
               },
               "validade": "2026-12-17",
               "criado_em": "2026-12-01T12:00:01+00:00",
@@ -130,8 +134,7 @@
                     "valor_centavos": 75000000,
                     "via": "financiamento_bancario"
                   },
-                  "banco": "caixa",
-                  "origem_financiamento": "vai_fazer_com_a_one"
+                  "banco": "caixa"
                 },
                 "validade": "2026-12-17",
                 "criado_em": "2026-12-01T12:00:01+00:00",
@@ -142,6 +145,7 @@
                 "respondida_em": "2026-12-01T12:00:00+00:00"
               }
             ],
+            "composicao_aceita": null,
             "forma": "financiado",
             "validade": "2026-12-17",
             "proxima_acao": null
@@ -155,12 +159,16 @@
             "conceder_acesso": true,
             "encerrar": false,
             "reabrir": true,
-            "ver_financeiro": true
+            "ver_financeiro": true,
+            "definir_responsavel_prazo": false
           },
           "passos_possiveis": [],
           "agora": {
             "frase": "O comprador desistiu da proposta.",
-            "com_quem": null,
+            "com_quem": {
+              "user_id": "00000000-0000-4000-8000-000000000002",
+              "nome": "Gilson"
+            },
             "prazo": null
           }
         }

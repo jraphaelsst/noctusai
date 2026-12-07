@@ -12,7 +12,7 @@ Contract:
     * :func:`redact` is the one-shot correction path (used by the scrub of the
       existing rows and by tests); it keeps surrounding text.
 
-False-positive control: CPF/CNPJ require a valid check digit; phone requires
+False-positive control: CPF/CNPJ require a valid check digit (a `gh-run:` / run-URL id is not a CPF); phone requires
 the BR shape (``+55``/``55``+DDD, or ``(DD) 9xxxx-xxxx``); RG and personal
 dates require their label; emails exclude team/service/example addresses.
 
@@ -42,6 +42,9 @@ class PiiLedgerError(ValueError):
 
 
 _CPF = re.compile(r"(?<!\d)(\d{3}\.?\d{3}\.?\d{3}-?\d{2})(?!\d)")
+# A GitHub Actions run id has 11 digits and passes the CPF check digits about 1 time in 100 (2026-12-07: a ledger row
+# naming a CI run was refused). Only the two machine forms are exempt; a bare 11-digit number is still judged.
+_GH_RUN = re.compile(r"(?:\bgh-run:|github\.com/[\w.-]+/[\w.-]+/actions/runs/)$")
 _CNPJ = re.compile(r"(?<!\d)(\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2})(?!\d)")
 _PHONE = re.compile(
     r"(?<![\w.])(?:"
@@ -110,7 +113,7 @@ def find_pii(text: str) -> list[tuple[str, tuple[int, int]]]:
         return []
     hits: list[tuple[str, tuple[int, int]]] = []
     for m in _CPF.finditer(text):
-        if valid_cpf(m.group(1)):
+        if valid_cpf(m.group(1)) and not (m.group(1).isdigit() and _GH_RUN.search(text[:m.start()])):
             hits.append(("cpf", m.span(1)))
     for m in _CNPJ.finditer(text):
         if valid_cnpj(m.group(1)):

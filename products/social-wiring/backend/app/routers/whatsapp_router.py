@@ -14,7 +14,7 @@ time by ``whatsapp_connections_router.py``):
       ``whatsapp_chats`` via ``WhatsAppChatStore.record_message``, and
       published as ``message.new`` + ``chat.upsert``. WAHA fires both
       ``message`` and ``message.any`` for the same inbound — the Redis
-      SETNX pre-filter plus the ``UNIQUE(provider_message_id)`` constraint
+      processing lease plus the ``UNIQUE(provider_message_id)`` constraint
       guard the race; keep both. The same constraint dedups the ``fromMe`` echo of a message SW wrote itself.
   ``message.ack``
       Delivery/read receipt for a message we sent or received. Applied to
@@ -70,7 +70,7 @@ from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
 from noctusai_lib.integrations.redis import make_redis_client
-from noctusai_lib.integrations.whatsapp.dedup import WebhookDedup, get_webhook_dedup
+from noctusai_lib.integrations.whatsapp.dedup import LEASE_BUSY, LEASE_DONE, WebhookLease, get_webhook_lease
 from noctusai_lib.integrations.whatsapp.inbox.ingest import is_non_conversation_jid
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
@@ -115,17 +115,59 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/whatsapp", tags=["whatsapp"])
 
 
-_INBOUND_DEDUP_TTL_SECONDS = 5 * 60
+#: How long a FINISHED message id is remembered. Longer than the freshness window (H5), so every redelivery a signed line accepts finds it.
+_INBOUND_DONE_TTL_SECONDS = 60 * 60
+#: `Retry-After` of a 503: WAHA tries 15 times and honours it, so a failure is retried for ~225 s, inside the 300 s freshness window (H5).
+_RETRY_AFTER_FALHA_S = 15
+_RETRY_AFTER_OCUPADA_S = 5
 
 
-def _inbound_dedup(connection_id: Any, redis_client: Any) -> WebhookDedup:
-    """Seed SETNX pre-filter scoped to ONE line: a WhatsApp group id is the same on every
+def _inbound_lease(connection_id: Any, message_id: str, redis_client: Any) -> WebhookLease:
+    """Seed processing lease scoped to ONE line: a WhatsApp group id is the same on every
     line that sits in it, so an unscoped key lets one org's line swallow another's message."""
-    return get_webhook_dedup(
+    return get_webhook_lease(
+        message_id,
         redis_client=redis_client,
         key_prefix=f"whatsapp:msg_seen:{connection_id}:",
-        ttl_seconds=_INBOUND_DEDUP_TTL_SECONDS,
+        done_ttl_seconds=_INBOUND_DONE_TTL_SECONDS,
     )
+
+
+def _tente_de_novo(segundos: int) -> Response:
+    """503 + Retry-After: this delivery was NOT fully processed; WAHA sends the same body again."""
+    return Response(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, headers={"Retry-After": str(segundos)})
+
+
+async def _manter_lease(lease: WebhookLease) -> None:
+    """Renews the lease while its delivery is being processed (media reading can outlast it). A dead process stops renewing."""
+    # poll-budget: 5 s, only while ONE delivery runs; 2 Redis calls/tick, 0 Supabase; worst 24000/day (1000 one-minute deliveries); idle=event
+    while True:
+        await asyncio.sleep(lease.lease_seconds / 3)
+        try:
+            await anyio.to_thread.run_sync(lease.renew)
+        except Exception as exc:
+            logger.warning("WhatsApp inbound lease not renewed (%s)", type(exc).__name__)
+
+
+async def _processar_com_lease(lease: WebhookLease, processar) -> Response:
+    """Runs `processar()` under an ACQUIRED lease: finished -> remembered as done; failed -> released + 503, so the retry is processed
+    instead of being dropped as a duplicate."""
+    renovacao = asyncio.ensure_future(_manter_lease(lease))
+    concluido = False
+    try:
+        resposta = await processar()
+        concluido = resposta.status_code < 500
+        return resposta
+    except Exception:
+        logger.exception("WhatsApp inbound not processed -- WAHA will retry it")
+        return _tente_de_novo(_RETRY_AFTER_FALHA_S)
+    finally:  # also on cancellation (shutdown): the next process takes the retry at once
+        renovacao.cancel()
+        try:
+            lease.complete() if concluido else lease.release()
+        except Exception as exc:
+            logger.error("WhatsApp inbound lease not settled (%s) -- it expires by itself", type(exc).__name__)
+
 
 # ── Background contact auto-registration ──────────────────────────────────────
 # 🔴 BOUNDARY: identity resolution hits WAHA (get_lid_phone + get_contact). It
@@ -454,7 +496,7 @@ async def _handle_lead_message(
     module = get_conversation_module()
     if module is None:
         logger.error("Julia: conversation module unavailable — lead message for %s NOT processed", ref_log(chat_id))
-        return True
+        raise RuntimeError("conversation module unavailable")  # not processed: WAHA retries it
     module.buffer.buffer_inbound(
         QueuedConversationMessage(
             conversation_id=julia.lead_key(connection.id, chat_id),
@@ -700,7 +742,7 @@ async def _process_waha_body(
 ) -> Response:
     """Shared WAHA envelope processor for the per-connection route (``POST /api/whatsapp/webhook/{token}``).
 
-    Handles envelope validation, event routing, dedup (Redis SETNX + DB), media resolution, storage and routing on Julia's ONE
+    Handles envelope validation, event routing, dedup (Redis lease + DB), media resolution, storage and routing on Julia's ONE
     line: ``connection`` is the :class:`WhatsAppConnectionRecord` the token resolved. Routing (CONTRACT julia-line B1/B2):
 
     * ``fromMe`` -> recorded (``origem`` ``humano``; a duplicate of a row SW wrote is Julia's / an internal send's own echo), then
@@ -709,8 +751,8 @@ async def _process_waha_body(
       ``categoria='equipe'``, never sent to an agent, the org admins get an in-app notice;
     * anyone else is a lead: triage (blocklist / rate limit), then Julia when the switch is on and the chat is eligible.
 
-    Always returns a ``200 OK`` Response (WAHA doesn't understand our errors and would retry indefinitely on non-200; processing
-    failures are logged).
+    Returns 200 for everything understood, ignored or refused. A message that could NOT be processed (store down, hand-over to Julia
+    failed, another delivery still working on it) answers 503 + Retry-After: WAHA retries any failure 15 times, then gives up.
     """
     cfg = cfg or settings
     record_waha_sample(
@@ -719,7 +761,7 @@ async def _process_waha_body(
         event_type=str(body.get("event") or "unknown") if isinstance(body, dict) else "unknown",
         payload=body,
         handling_notes=(
-            "Webhook envelopes are always 200-acknowledged. Process only inbound "
+            "Webhook envelopes are 200-acknowledged, or 503 when a message must be retried. Process only inbound "
             "message/message.any payloads with fromMe=false and text body; log "
             "session.status; ignore unknown events safely."
         ),
@@ -801,31 +843,54 @@ async def _process_waha_body(
     is_group = julia.is_group_chat(payload.chat_id or sender)
     chat_id = (sender if from_me else (payload.chat_id or sender))
 
-    # Fast dedup pre-filter — Redis SETNX on the provider_message_id
-    # so the SECOND of (message, message.any) doesn't pay the OpenAI
-    # cost. Uses its own short-lived Redis connection so we can run
-    # this BEFORE any heavy work. The conversation_messages UNIQUE
-    # constraint is the durable backstop for restart-survival; this SETNX
-    # is purely for cost + latency (Redis is optional here: a failure falls through).
+    # Redis processing lease on the provider_message_id, so the SECOND of (message, message.any) doesn't pay the media AI cost.
+    # It drops a delivery only when an earlier one FINISHED; the conversation_messages UNIQUE constraint is the durable backstop
+    # (Redis is optional here: a failure falls through to it).
     provider_message_id = (payload.id or "").strip()
     if not provider_message_id and connection.agente_leads_ativo:
         # H5: a message with no id cannot be deduplicated (a replay would run twice) and its fromMe echo cannot be matched to
         # SW's own send (a fake takeover). On Julia's line it is dropped, loudly.
         logger.warning("WhatsApp webhook refused: reason=id_vazio conn=%s event=%s", connection.id, event)
         return Response(status_code=status.HTTP_200_OK)
+    lease: WebhookLease | None = None
     if provider_message_id:
         try:
-            dedup = _inbound_dedup(connection.id, make_redis_client(cfg.redis_url, decode_responses=True))
-            if not dedup.claim(provider_message_id):
-                logger.info(
-                    "WhatsApp inbound duplicate via SETNX (event=%s, id=%s)",
-                    event,
-                    provider_message_id,
-                )
-                return Response(status_code=status.HTTP_200_OK)
+            lease = _inbound_lease(connection.id, provider_message_id, make_redis_client(cfg.redis_url, decode_responses=True))
+            estado = lease.acquire()
         except Exception:
-            logger.exception("SETNX dedup check failed; falling through to DB dedup")
+            logger.exception("inbound lease unavailable; falling through to DB dedup")
+            lease, estado = None, None
+        if estado == LEASE_DONE:
+            logger.info("WhatsApp inbound duplicate (event=%s, id=%s)", event, provider_message_id)
+            return Response(status_code=status.HTTP_200_OK)
+        if estado == LEASE_BUSY:
+            logger.info("WhatsApp inbound still being processed (event=%s, id=%s) -- retry later", event, provider_message_id)
+            return _tente_de_novo(_RETRY_AFTER_OCUPADA_S)
 
+    async def _processar() -> Response:
+        return await _processar_mensagem(
+            body, payload=payload, event=event, connection=connection, cfg=cfg, waha_factory=waha_factory,
+            agents_client_factory=agents_client_factory, sender=sender, chat_id=chat_id, from_me=from_me, is_group=is_group,
+            message_body=message_body, provider_message_id=provider_message_id, com_lease=lease is not None,
+        )
+
+    if lease is not None:
+        return await _processar_com_lease(lease, _processar)
+    try:
+        return await _processar()
+    except Exception:
+        logger.exception("WhatsApp inbound not processed -- WAHA will retry it")
+        return _tente_de_novo(_RETRY_AFTER_FALHA_S)
+
+
+async def _processar_mensagem(
+    body: dict, *, payload: WAHAMessage, event: str, connection, cfg, waha_factory, agents_client_factory, sender: str, chat_id: str,
+    from_me: bool, is_group: bool, message_body: str, provider_message_id: str, com_lease: bool,
+) -> Response:
+    """One message event: classify, read media, store, announce, route. Any exception means "not processed" (the caller answers 503).
+
+    ``com_lease``: this delivery owns the message and no earlier one FINISHED it, so an inbound row already stored belongs to a delivery
+    that died half-way and the work is resumed. Re-routing is safe: the lead worker and agents drop a message id they already took."""
     entrada = _entrada_da_linha(connection, cfg=cfg, waha_factory=waha_factory)
 
     # 🔴 B1 (CONTRACT julia-line): who wrote on the line, asked BEFORE any media AI call or agents call. Staff is decided by the
@@ -891,12 +956,8 @@ async def _process_waha_body(
         # No text, no resolvable media → nothing meaningful to react to. ACK and move on.
         return Response(status_code=status.HTTP_200_OK)
 
-    # Durable dedup oracle — the SETNX pre-filter above caught the
-    # in-memory race; the conversation_messages.provider_message_id
-    # UNIQUE constraint survives container restarts. Anything that
-    # passes SETNX also passes this in 99.9% of cases; the one
-    # exception is a 5-minute SETNX TTL expiring before a delayed
-    # WAHA retry, in which case the DB catch fires.
+    # Durable dedup oracle: the conversation_messages.provider_message_id UNIQUE constraint survives a Redis loss.
+    # A store failure PROPAGATES (503, WAHA retries): a message is never acknowledged before it is durable.
     message_store = MessageStore(admin_supabase=get_admin_client(), org_id=connection.org_id)
     direction = "outbound" if from_me else "inbound"
     # `origem` (migration 318): a lead's inbound is `lead`, a staff member's is `interno` (the team channel), a `fromMe` row that
@@ -920,11 +981,6 @@ async def _process_waha_body(
             origem=origem,
         )
     except DuplicateMessage:
-        logger.info(
-            "WhatsApp inbound duplicate (event=%s, id=%s) — dropped",
-            event,
-            provider_message_id,
-        )
         if from_me:
             # The echo of a message SW already recorded (Julia's bubble, a system staff notice, a send from the Conversas UI). The
             # takeover rule reads the stored `origem`: Julia's own / internal is no takeover; the rest IS a human typing.
@@ -933,13 +989,13 @@ async def _process_waha_body(
                 provider_message_id=provider_message_id, cfg=cfg, texto=message_body,
                 agents_client_factory=agents_client_factory,
             )
-        return Response(status_code=status.HTTP_200_OK)
-    except Exception:
-        # A persistence error must NOT block the line — log loudly and proceed.
-        # `stored_message` stays None: there is nothing durable to fold
-        # into the chats table or announce on the bus below (never publish
-        # a write that didn't happen).
-        logger.exception("conversation_messages insert failed; processing anyway")
+            return Response(status_code=status.HTTP_200_OK)
+        stored_message = message_store.entrada_gravada(
+            connection_id=connection.id, provider_message_id=provider_message_id) if com_lease else None
+        if stored_message is None:
+            logger.info("WhatsApp inbound duplicate (event=%s, id=%s) — dropped", event, provider_message_id)
+            return Response(status_code=status.HTTP_200_OK)
+        logger.warning("WhatsApp inbound resumed: stored by a delivery that did not finish (id=%s)", provider_message_id)
 
     # ── Maintain the chats table + publish realtime events ──────────────────
     # Runs AFTER the DB write above — never before, a client must never be told about a message that isn't durable yet — and

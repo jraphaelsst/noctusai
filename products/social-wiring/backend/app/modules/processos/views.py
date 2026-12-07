@@ -18,7 +18,7 @@ from noctusai_lib.domain.state_machine import Code
 
 from . import catalog, rotulos
 from .domain import (
-    Caller, Processo, Rodada, etapa_principal, fatos, prazo_situacao, proxima_acao_mais_urgente,
+    Caller, Processo, Rodada, etapa_principal, fatos, prazo_situacao, proxima_acao_mais_urgente, responsavel_atual,
 )
 
 #: Events that never appear on the corretor's side (unread count + timeline) -- everything else is a public step of the process.
@@ -46,7 +46,7 @@ def ids_de_texto(p: Processo) -> set[str]:
     """Every text-body id the process references (so ONE read resolves them all)."""
     ids: set[str] = {p.comprador_texto_id} if p.comprador_texto_id else set()
     for e in p.eventos:
-        for k in ("motivo_texto_id", "nota_texto_id", "texto_publico_id", "condicoes_texto_id"):
+        for k in ("motivo_texto_id", "nota_texto_id", "texto_publico_id", "condicoes_texto_id", "banco_texto_id"):
             if e.data.get(k):
                 ids.add(e.data[k])
         for k in ("proxima_acao",):
@@ -57,9 +57,15 @@ def ids_de_texto(p: Processo) -> set[str]:
     return ids
 
 
-def _proxima(p_: Optional[Mapping[str, Any]], nomes: Mapping[str, Mapping[str, Any]], textos: Mapping[str, str], hoje: date) -> Optional[dict[str, Any]]:
+_SEM = object()
+
+
+def _proxima(p_: Optional[Mapping[str, Any]], nomes: Mapping[str, Mapping[str, Any]], textos: Mapping[str, str], hoje: date,
+             quem: Any = _SEM) -> Optional[dict[str, Any]]:
     if not p_:
         return None
+    if quem is not _SEM:                      # rev8: an accepted sale's responsible is DERIVED, whatever an old action stored
+        p_ = {**p_, "responsavel_user_id": quem}
     texto = textos.get(p_.get("texto_id") or "") or _TEXTO_DA_ACAO.get(p_.get("codigo") or "", "Próxima ação")
     return {"texto": texto, "responsavel": _pessoa(nomes, p_.get("responsavel_user_id")), "prazo": p_.get("prazo"),
             "prazo_situacao": prazo_situacao(p_, hoje)}
@@ -68,8 +74,15 @@ def _proxima(p_: Optional[Mapping[str, Any]], nomes: Mapping[str, Mapping[str, A
 _TEXTO_DA_ACAO = {"avaliar_proposta": "Avaliar proposta", "avaliar_contraproposta": "Avaliar contraproposta", "ajustar_proposta": "Ajustar proposta"}
 
 
-def _rodada(r: Rodada, nomes: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
-    return {"rodada_n": r.n, "lado": r.lado, "composicao": r.composicao, "validade": r.validade, "criado_em": r.criado_em,
+def _com_banco_texto(composicao: dict[str, Any], texto_id: Optional[str], textos: Mapping[str, str]) -> dict[str, Any]:
+    """rev8 (staff): the typed bank rides INSIDE the composition (`composicao.banco` / `composicao.banco_texto`, what the UI reads), only for `outro`."""
+    if composicao.get("banco") == "outro" and texto_id and textos.get(texto_id):
+        return {**composicao, "banco_texto": textos[texto_id]}
+    return composicao
+
+
+def _rodada(r: Rodada, nomes: Mapping[str, Mapping[str, Any]], textos: Mapping[str, str] = {}) -> dict[str, Any]:   # noqa: B006 (read-only default)
+    return {"rodada_n": r.n, "lado": r.lado, "composicao": _com_banco_texto(r.composicao, r.banco_texto_id, textos), "validade": r.validade, "criado_em": r.criado_em,
             "criado_por": {"nome": _nome(nomes, r.criado_por)}, "resposta": r.resposta, "respondida_em": r.respondida_em}
 
 
@@ -88,6 +101,20 @@ def regua(p: Processo) -> list[dict[str, Any]]:
         out.append({"trilha": t.chave, "rotulo": catalog.rotulo_trilha(t.chave), "estado": est,
                     "subetapa": None if est == "nao_iniciada" else {"codigo": tr.estado, "rotulo": catalog.humanizar(tr.estado)}})
     return out
+
+
+def status_do(p: Processo) -> Optional[dict[str, str]]:
+    """rev8: the row's status. A running sale takes the code of its main stage (documentos ... encerramento)."""
+    return catalog.status_do(p.estado, etapa_principal(p)["trilha"] if p.estado == "em_andamento" else None)
+
+
+def progresso(p: Processo, *, leigo: bool = False) -> Optional[dict[str, Any]]:
+    """rev8: how far the sale got: `{feitas, total, etapas:[{trilha, rotulo, estado}]}` over the tracks the accepted terms opened (`null` before
+    the acceptance). `estado` is the ruler's: nao_iniciada | em_andamento | concluida. The corretor reads the plain labels."""
+    etapas = [{"trilha": r["trilha"], "rotulo": catalog.rotulo_leigo_trilha(r["trilha"]) if leigo else r["rotulo"], "estado": r["estado"]} for r in regua(p)]
+    if not etapas:
+        return None
+    return {"feitas": sum(1 for e in etapas if e["estado"] == "concluida"), "total": len(etapas), "etapas": etapas}
 
 
 def _acoes_permitidas(p: Processo, chave: str, caller: Caller) -> list[str]:
@@ -141,7 +168,7 @@ def ficha(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappin
             "estado": _estado_regua(chave, tr.estado),
             "subetapa": {"codigo": tr.estado, "rotulo": catalog.humanizar(tr.estado)},
             "campos": _campos_legiveis(tr.campos, defs, textos),
-            "proxima_acao": _proxima(tr.proxima_acao, nomes, textos, hoje),
+            "proxima_acao": _proxima(tr.proxima_acao, nomes, textos, hoje, quem=responsavel_atual(p) if p.fase == "em_andamento" else _SEM),
             "prazo_situacao": prazo_situacao(tr.proxima_acao, hoje),
             "bloqueios": _bloqueios(p, chave),
             "acoes_permitidas": _acoes_permitidas(p, chave, caller),
@@ -151,19 +178,21 @@ def ficha(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappin
     motivo = textos.get((p.cancelamento or {}).get("motivo_texto_id") or "")
     return {
         "processo_id": p.id, "versao": p.versao, "versao_minuta": None, "fase": p.fase, "estado": p.estado, "modalidade": p.modalidade,
-        "desfecho": _desfecho(p, nomes, textos),
+        "desfecho": _desfecho(p, nomes, textos), "status": status_do(p), "progresso": progresso(p),
         "cancelamento": ({"motivo": motivo, "em": p.cancelamento["em"], "por": _pessoa(nomes, p.cancelamento["por"])} if p.cancelamento else None),
         "imovel": {"codigo": p.imovel_codigo, "titulo": (imovel or {}).get("titulo"), "valor_tabela_centavos": (imovel or {}).get("valor_tabela_centavos")},
         "comprador": {"nome": textos.get(p.comprador_texto_id or "")}, "vendedor": None,
         "corretor": _pessoa(nomes, p.corretor_user_id), "valor_proposto_centavos": p.valor_proposto_centavos,
         "etapa_principal": ep, "regua": regua(p), "trilhas": trilhas,
-        "proposta": {"rodada_atual": ult.n if ult else None, "ultima": _rodada(ult, nomes) if ult else None,
-                     "rodadas": [_rodada(r, nomes) for r in p.rodadas], "forma": p.forma, "validade": ult.validade if ult else None,
+        "proposta": {"rodada_atual": ult.n if ult else None, "ultima": _rodada(ult, nomes, textos) if ult else None,
+                     "rodadas": [_rodada(r, nomes, textos) for r in p.rodadas],
+                     "composicao_aceita": (_com_banco_texto(p.composicao_final, p.banco_texto_id_final, textos) if p.composicao_final else None), "forma": p.forma, "validade": ult.validade if ult else None,
                      "proxima_acao": _proxima(p.proxima_acao_proposta, nomes, textos, hoje) if p.fase == "proposta" else None},
         "concorrentes": concorrentes, "participantes_total": sum(1 for x in p.participantes.values() if x.active), "nao_vistos": nao_vistos,
         "pode": {"aprovar_minuta": caller.pode_aprovar_minuta, "exportar_pasta": caller.is_staff and p.fase == "encerrado",
                  "conceder_acesso": caller.is_staff, "encerrar": caller.is_staff and p.fase == "em_andamento",
-                 "reabrir": caller.is_dono and p.terminal, "ver_financeiro": caller.is_dono},
+                 "reabrir": caller.is_dono and p.terminal, "ver_financeiro": caller.is_dono,
+                 "definir_responsavel_prazo": caller.is_staff and not p.terminal},
     }
 
 
@@ -207,6 +236,18 @@ def _texto_publico_do_evento(e: Any, textos: Mapping[str, str], coment: Mapping[
     return catalog.humanizar(e.tipo) + "."
 
 
+def _banco(composicao: Optional[Mapping[str, Any]], texto_id: Optional[str], textos: Mapping[str, str]) -> dict[str, Any]:
+    """rev8: the financing bank of an offer, only when it is financed (`banco` set): `{banco}` plus `banco_texto` when it is `outro` and was typed.
+    Cash: `{}` (the keys are ABSENT, not null)."""
+    banco = (composicao or {}).get("banco")
+    if not banco:
+        return {}
+    out: dict[str, Any] = {"banco": banco}
+    if banco == "outro" and texto_id and textos.get(texto_id):
+        out["banco_texto"] = textos[texto_id]
+    return out
+
+
 def status(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mapping[str, Any]], textos: Mapping[str, str],
            comentarios: Mapping[str, str], imovel: Optional[Mapping[str, Any]], nao_vistos: int) -> dict[str, Any]:
     ep = etapa_principal(p)
@@ -243,10 +284,12 @@ def status(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappi
                         if _estado_regua(c, t.estado) != "concluida"],
         "previsao": {"texto": "previsão", "data": futuras[0] if futuras else None},
         # D35: his own process' values and dates (the commission itself is owner-only and never here)
-        "valores": ({"valor_proposto_centavos": comp.get("valor_proposto_centavos"), "composicao": comp} if comp else None),
+        "valores": ({"valor_proposto_centavos": comp.get("valor_proposto_centavos"), "composicao": comp,
+                     **_banco(comp, p.banco_texto_id_final or (p.rodadas[-1].banco_texto_id if p.rodadas else None), textos)} if comp else None),
         "propostas": [{"rodada_n": r.n, "lado": r.lado, "criado_em": r.criado_em, "resposta": r.resposta,
                        "valor_proposto_centavos": r.composicao.get("valor_proposto_centavos"),
-                       "valor_centavos": r.composicao.get("valor_proposto_centavos"), "composicao": r.composicao}
+                       "valor_centavos": r.composicao.get("valor_proposto_centavos"), "composicao": r.composicao,
+                       **_banco(r.composicao, r.banco_texto_id, textos)}
                       for r in p.rodadas],
         "datas": datas, "linha_do_tempo": linha, "nao_vistos": nao_vistos,
     }
@@ -255,7 +298,8 @@ def status(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappi
 def item_staff(p: Processo, *, hoje: date, nomes: Mapping[str, Mapping[str, Any]], textos: Mapping[str, str], imovel: Optional[Mapping[str, Any]],
                nao_vistos: int) -> dict[str, Any]:
     urg = proxima_acao_mais_urgente(p)
-    proxima = _proxima(urg[1], nomes, textos, hoje) if urg else None
+    com_quem = responsavel_atual(p)
+    proxima = _proxima(urg[1], nomes, textos, hoje, quem=com_quem if p.fase == "em_andamento" else _SEM) if urg else None
     if proxima is not None:
         proxima["trilha"] = urg[0]  # type: ignore[index]
     pior = "sem_prazo"
@@ -265,10 +309,10 @@ def item_staff(p: Processo, *, hoje: date, nomes: Mapping[str, Mapping[str, Any]
         s = prazo_situacao(a, hoje)
         if ordem[s] < ordem[pior]:
             pior = s
-    com_quem = (urg[1].get("responsavel_user_id") if urg else None)
     flags = ["itbi_vencido"] if any(_itbi_vencido(t, hoje) for t in p.trilhas.values()) else []
     return {
         "visao": "completa", "processo_id": p.id, "versao": p.versao, "fase": p.fase, "modalidade": p.modalidade,
+        "status": status_do(p), "progresso": progresso(p), "valor_proposto_centavos": p.valor_proposto_centavos,
         "imovel": {"codigo": p.imovel_codigo, "titulo": (imovel or {}).get("titulo")},
         "comprador_nome": textos.get(p.comprador_texto_id or ""), "corretor": _pessoa(nomes, p.corretor_user_id),
         "etapa_principal": etapa_principal(p), "regua": regua(p),
@@ -281,7 +325,8 @@ def item_corretor(p: Processo, *, imovel: Optional[Mapping[str, Any]], nao_visto
     """The corretor's list row: an ALLOW-LIST (no comprador, no responsible, no internal next action)."""
     ep = etapa_principal(p)
     return {
-        "visao": "status", "processo_id": p.id, "imovel": {"codigo": p.imovel_codigo, "titulo": (imovel or {}).get("titulo")},
+        "visao": "status", "processo_id": p.id, "fase": p.fase, "imovel": {"codigo": p.imovel_codigo, "titulo": (imovel or {}).get("titulo")},
+        "status": status_do(p), "progresso": progresso(p, leigo=True), "valor_proposto_centavos": p.valor_proposto_centavos,
         "etapa_didatica": {"rotulo": catalog.rotulo_leigo_trilha(ep["trilha"]) if ep["trilha"] in catalog.TRILHA_ROTULOS or ep["trilha"] == "proposta" else ep["rotulo"]},
         "nao_vistos": nao_vistos, "atualizado_em": p.atualizado_em,
     }
@@ -312,8 +357,8 @@ def historico(p: Processo, *, nomes: Mapping[str, Mapping[str, Any]], textos: Ma
     return out
 
 
-def propostas(p: Processo, nomes: Mapping[str, Mapping[str, Any]]) -> list[dict[str, Any]]:
-    return [_rodada(r, nomes) for r in p.rodadas]       # ascending by rodada_n; the last one is the current
+def propostas(p: Processo, nomes: Mapping[str, Mapping[str, Any]], textos: Mapping[str, str] = {}) -> list[dict[str, Any]]:   # noqa: B006
+    return [_rodada(r, nomes, textos) for r in p.rodadas]       # ascending by rodada_n; the last one is the current
 
 
 def participantes(p: Processo, nomes: Mapping[str, Mapping[str, Any]], equipe: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:

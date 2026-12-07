@@ -165,3 +165,14 @@ class TestCheckLedgerPii:
         root = _git_repo(tmp_path)
         (root / "findings.md").write_text("- cpf [REDACTED-cpf] phone [REDACTED-phone]\n")
         assert check_ledger_pii(repo_root=root, paths=["findings.md"]) == []
+
+
+def test_a_github_run_id_is_not_a_cpf_but_a_bare_number_still_is():
+    from tools.noctus.dev._pii_guard import find_pii, valid_cpf
+
+    fake = next(str(n) for n in range(47800000000, 47800001000) if valid_cpf(str(n)))  # run-id shaped, valid digits
+    for text in (f"gh-run:{fake}", f"see https://github.com/acme/noc/actions/runs/{fake} (green)"):
+        assert find_pii(text) == []
+    dotted = f"{fake[:3]}.{fake[3:6]}.{fake[6:9]}-{fake[9:]}"
+    for text in (fake, f"run {fake}", f"cpf gh-run: {fake}", f"gh-run:{dotted}", f"gh-run:1 {fake}"):
+        assert [k for k, _ in find_pii(text)] == ["cpf"], text.replace(fake, "<n>")

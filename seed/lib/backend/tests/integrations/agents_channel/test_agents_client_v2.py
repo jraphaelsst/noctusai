@@ -244,6 +244,22 @@ class TestThreadApi:
         with pytest.raises(ThreadNotFound):
             await c.obter_thread(THREAD)
 
+    async def test_the_services_of_a_thread_are_read_from_the_atendimentos_route(self):
+        seen = []
+
+        def handler(request):
+            seen.append((request.method, request.url.path))
+            return httpx.Response(200, json={"thread_id": THREAD, "retido_por": "equipe", "atendimentos": [
+                {"numero": 1, "inicio": "2026-12-01T10:00:00+00:00", "fim": "2026-12-02T10:00:00+00:00",
+                 "abertura": "novo_lead", "motivo_fim": "pedido_humano", "estado_fim": "pausado"},
+                {"numero": 2, "inicio": "2026-12-07T10:00:00+00:00", "fim": None, "abertura": "pausado",
+                 "motivo_fim": None, "estado_fim": None}]})
+
+        res = await _client(handler).obter_atendimentos(THREAD)
+        assert seen == [("GET", f"/api/channels/threads/{THREAD}/atendimentos")]
+        assert res.retido_por == "equipe" and [(a.numero, a.fim, a.motivo_fim) for a in res.atendimentos] == [
+            (1, "2026-12-02T10:00:00+00:00", "pedido_humano"), (2, None, None)]
+
     async def test_the_lookup_needs_exactly_one_identity(self):
         c = _client(lambda _r: httpx.Response(200, json=THREAD_BODY))
         with pytest.raises(ValueError):

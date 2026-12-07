@@ -99,7 +99,6 @@ from app.modules.card_hub.roteiros_papeis import Ator, ator_da_requisicao
 from app.modules.card_hub.proveniencia.router import router as proveniencia_router
 from app.modules.card_hub import roteiro_pdf_service as roteiro_pdf_svc
 from app.modules.imovel_hub import campos_extraidos_service as campos_extraidos_svc
-from app.modules.imovel_hub import proprietarios_service as proprietarios_svc
 from app.modules.card_hub import roteiros_service as roteiros_svc
 from app.modules.card_hub import services as svc
 from app.modules.card_hub.config import CARD_HUB
@@ -626,13 +625,9 @@ async def roteiro_pdf_route(
         roteiro_pdf_svc.carregar_fotos,
         [v["imovel"] for v in visitas if v.get("imovel")],
     )
-    proprietarios_por_codigo = proprietarios_svc.por_codigos(
-        client, org_id, [v["codigo"] for v in visitas]
-    )
     pdf = roteiro_pdf_svc.gerar(
         roteiro,
         cliente_nome=cliente.get("nome_oficial") or cliente.get("nome"),
-        proprietarios_por_codigo=proprietarios_por_codigo,
         fotos_por_codigo=fotos_por_codigo,
     )
     return Response(

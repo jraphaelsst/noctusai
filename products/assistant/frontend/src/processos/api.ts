@@ -9,7 +9,7 @@
 import { api } from "@/lib/api";
 import type {
   Catalogo, ComandoResposta, Comentario, Aliquota, Documento, Eu, Financeiro, HistoricoItem, Imovel, Lista, ListaParams,
-  Membro, Minuta, Participante, ProcessoFicha, ProcessoStatus, UploadInit,
+  Membro, Metricas, Minuta, PeriodoPainel, Participante, ProcessoFicha, ProcessoStatus, UploadInit,
 } from "./types";
 
 export interface VistoResposta {
@@ -46,6 +46,8 @@ export interface ProcessosApi {
   minuta(id: string): Promise<Minuta>;
   financeiro(id: string): Promise<Financeiro>;
   aliquota(): Promise<Aliquota>;
+  /** Dashboard of the owner/admin (rev8). */
+  metricas(periodo: PeriodoPainel): Promise<Metricas>;
   putAliquota(aliquotaBps: number, key: string): Promise<Aliquota>;
   visto(id: string): Promise<VistoResposta>;
   registrar(body: Record<string, unknown>, key: string): Promise<ComandoResposta>;
@@ -83,6 +85,7 @@ export class HttpProcessosApi implements ProcessosApi {
   minuta = (id: string) => this.data<Minuta>(`/${id}/minuta`);
   financeiro = (id: string) => this.data<Financeiro>(`/${id}/financeiro`);
   aliquota = () => this.data<Aliquota>("/financeiro/aliquota");
+  metricas = (periodo: PeriodoPainel) => this.data<Metricas>("/metricas", { periodo });
   putAliquota = async (aliquotaBps: number, key: string) =>
     (await api.put<{ data: Aliquota }>(`${BASE}/financeiro/aliquota`, { aliquota_bps: aliquotaBps }, idem(key))).data;
   visto = async (id: string) => (await api.post<{ data: VistoResposta }>(`${BASE}/${id}/visto`, {})).data;

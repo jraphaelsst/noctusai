@@ -4,7 +4,7 @@
 
 ## Is it still manual? (2026-12-04)
 
-The ROW is not: `task_branch` integrate/enqueue refuses an unscored engineer slice (slice-score gate) and, given `score=`, calls `log_completion` itself, so every landed engineer slice gets a row (490 on `origin/ledgers` by 2026-12-03). The `score` payload's `tokens` / `wall_s_measured` fill this row's `estimated_tokens` / a zero `duration_minutes`. The token COUNT is still caller-supplied (null in ~73% of rows); the auto-fill from subagent transcripts is `NOC-REMEDIATE[dispatch-token-autofill]` in `mcp/noctusai/tools/noctus/dev/dispatch_token_log.py` (blocker: no recorded slug → agent-id join).
+The ROW is not: `task_branch` integrate/enqueue refuses an unscored engineer slice (slice-score gate) and, given `score=`, calls `log_completion` itself, so every landed engineer slice gets a row (490 on `origin/ledgers` by 2026-12-03). The `score` payload's `tokens` / `wall_s_measured` fill this row's `estimated_tokens` / a zero `duration_minutes`. The token COUNT fills itself too (2026-12-07): with no caller count, `slice_tokens` finds the subagents whose own `git push` commands name the branch and sums their transcripts (input + output + cache writes, once per message; cache reads repeat the same context and are left out). `tokens_source` says where the number came from, or why it is null (`unmeasured: inline agent` for work the tech-lead did itself).
 
 Read the ledger through the dual-read (`noctus.dev.dispatch_completion_summary`, `read_ledger_text`), never `project-history/dispatch-budget.ndjson` on `dev`: that is the frozen pre-2026-09-24 copy (1 row).
 

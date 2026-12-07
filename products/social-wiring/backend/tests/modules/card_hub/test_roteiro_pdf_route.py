@@ -1,10 +1,9 @@
 """`GET .../roteiros/{id}/pdf` end to end through the real app (CONTRACT §10 item 3).
 
-The route is the one place the PDF service's three inputs meet: the roteiro,
-the proprietários of each imóvel (`proprietarios_service.por_codigos`) and the
+The route is the one place the PDF service's inputs meet: the roteiro and the
 photos (`carregar_fotos`, blocking I/O pushed off the event loop). Pinned here:
 the response carries the server-built filename, and a proprietário registered
-for an imóvel reaches the document.
+for an imóvel NEVER reaches the document (the client signs and keeps it).
 """
 from __future__ import annotations
 
@@ -61,7 +60,7 @@ class TestRoteiroPdfRoute:
             in resp.headers["content-disposition"]
         )
 
-    def test_the_imoveis_proprietarios_reach_the_document(self, client, scoped):
+    def test_the_imoveis_proprietarios_never_reach_the_document(self, client, scoped):
         fitz = pytest.importorskip("fitz", reason="PyMuPDF is a declared requirement")
         cid, _ = _seed_sem_foto(scoped)
         dono = str(uuid4())
@@ -78,5 +77,6 @@ class TestRoteiroPdfRoute:
         assert resp.status_code == 200, resp.text
         paginas = [p.get_text() for p in fitz.open(stream=resp.content, filetype="pdf")]
         assert len(paginas) == 2
-        assert "Dona Rita" in paginas[0]
-        assert "Dona Rita" not in paginas[1]
+        for texto in paginas:
+            assert "Dona Rita" not in texto
+            assert "52998224725" not in "".join(ch for ch in texto if ch.isdigit())

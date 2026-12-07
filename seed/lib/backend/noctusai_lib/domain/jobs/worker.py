@@ -225,7 +225,10 @@ class Worker:
                 f"available={self._job_types}"
             )
             logger.error("worker.no_handler job_id=%s type=%s", job.id, job.type)
-            await self._repo.mark_failed(job.id, error, dead_letter=True)
+            try:
+                await self._repo.mark_failed(job.id, error, dead_letter=True, worker_id=self._worker_id)
+            except LeaseLostError:
+                logger.warning("worker.lease_lost job_id=%s worker_id=%s (no-handler dead-letter dropped)", job.id, self._worker_id)
             return True
 
         await self._dispatch(job, handler)
@@ -457,7 +460,7 @@ class Worker:
                 t.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
 
-    async def _heartbeat_loop(self, job_id: str) -> None:
+    async def _heartbeat_loop(self, job_id: str, lost: asyncio.Event | None = None) -> None:
         """Extend the claimed job's lease at `_heartbeat_interval` while
         the handler runs, so a legitimately slow (but alive) worker
         never loses its job to another worker's `claim_next` reclaim.
@@ -465,11 +468,12 @@ class Worker:
 
         If `extend_lease` reports `LeaseLostError` (another worker has
         already reclaimed the job — this worker was too slow, or hung
-        long enough for two missed heartbeats), the loop stops; the
-        in-flight handler's eventual `mark_completed`/`mark_failed`
-        call is still made (see `_dispatch`) but is now a race against
-        the reclaiming worker, which the repo's own atomicity resolves
-        (e.g. `complete_job` is a no-op once already COMPLETED).
+        long enough for two missed heartbeats), the loop stops and sets
+        `lost`: `_dispatch` then cancels the in-flight handler and writes
+        nothing — the reclaiming worker owns the job. Every repo write
+        `_dispatch` makes is owner-checked (`worker_id=`) as well, so even
+        the window before the next heartbeat tick cannot change a job this
+        worker no longer holds.
         """
         try:
             # poll-budget: lease heartbeat at lease_seconds/2 (300s at the 600s default) while a job runs; 1 calls/tick (rpc extend_lease); worst 288/day per continuously running job, 0/day when idle; idle=event
@@ -487,6 +491,8 @@ class Worker:
                         job_id,
                         self._worker_id,
                     )
+                    if lost is not None:
+                        lost.set()
                     return
                 except BreakerOpen:
                     logger.error(
@@ -497,11 +503,35 @@ class Worker:
         except asyncio.CancelledError:
             raise
 
+    async def _run_handler(self, handler: JobHandler, job: Job, lost: asyncio.Event) -> None:
+        """Run the handler as a task and stop it the moment the heartbeat reports the lease lost.
+
+        Raises `LeaseLostError` in that case (the handler is cancelled first); the handler's own
+        exception otherwise, exactly as an inline `await handler(job)` would. The task copies the
+        current context, so the source/job scopes entered by `_dispatch` apply to it."""
+        task = asyncio.ensure_future(handler(job))
+        waiter = asyncio.ensure_future(lost.wait())
+        try:
+            await asyncio.wait({task, waiter}, return_when=asyncio.FIRST_COMPLETED)
+        except BaseException:  # the dispatch itself is being cancelled: do not orphan the handler
+            task.cancel()
+            waiter.cancel()
+            await asyncio.gather(task, waiter, return_exceptions=True)
+            raise
+        waiter.cancel()
+        if task.done():
+            task.result()
+            return
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        raise LeaseLostError(f"lease on job {job.id} lost while the handler was running")
+
     async def _dead_letter_over_cap(self, job: Job, budget: Any) -> bool:
         """The job made more Supabase calls than its hard limit, however its handler ended: dead-letter it."""
         logger.error("worker.job_call_cap job_id=%s type=%s calls=%d hard=%d", job.id, job.type, budget.count, budget.hard)
         await self._repo.mark_failed(
-            job.id, f"supabase call cap exceeded: {budget.count} calls >= {budget.hard}", dead_letter=True
+            job.id, f"supabase call cap exceeded: {budget.count} calls >= {budget.hard}", dead_letter=True,
+            worker_id=self._worker_id,
         )
         return False
 
@@ -524,7 +554,8 @@ class Worker:
           asyncio.CancelledError): mark_failed(...) so the job isn't
           lost on shutdown, then re-raise so the loop unwinds.
         """
-        heartbeat_task = asyncio.ensure_future(self._heartbeat_loop(job.id))
+        lost = asyncio.Event()
+        heartbeat_task = asyncio.ensure_future(self._heartbeat_loop(job.id, lost))
         budget = None
         try:
             try:
@@ -533,10 +564,14 @@ class Worker:
                 cap = self._job_call_caps.get(job.type, self._job_call_cap)
                 hard = (self._breaker or get_breaker()).job_hard_limit(cap)
                 with source_scope(f"job:{job.type}"), job_scope(cap, hard=hard) as budget:
-                    await handler(job)
+                    await self._run_handler(handler, job, lost)
+            except LeaseLostError:
+                raise  # handled once, below: nothing may be written for a job we no longer hold
             except JobBudgetExceeded as exc:
                 logger.error("worker.job_call_cap job_id=%s type=%s %s", job.id, job.type, exc)
-                await self._repo.mark_failed(job.id, f"supabase call cap exceeded: {exc}", dead_letter=True)
+                await self._repo.mark_failed(
+                    job.id, f"supabase call cap exceeded: {exc}", dead_letter=True, worker_id=self._worker_id
+                )
                 return False
             except BreakerOpen as exc:
                 logger.warning(
@@ -544,7 +579,7 @@ class Worker:
                     job.id, job.type, exc.source,
                 )
                 try:
-                    await self._repo.reschedule(job.id, delay_s=self._held_poll)
+                    await self._repo.reschedule(job.id, delay_s=self._held_poll, worker_id=self._worker_id)
                 except BreakerOpen:
                     logger.error(
                         "worker.release_refused job_id=%s: the breaker holds the loop too; the job keeps its lease "
@@ -559,7 +594,7 @@ class Worker:
                     job.type,
                     exc,
                 )
-                await self._repo.mark_failed(job.id, str(exc), dead_letter=True)
+                await self._repo.mark_failed(job.id, str(exc), dead_letter=True, worker_id=self._worker_id)
                 return False
             except RescheduleLater as exc:
                 # Not a failure: back to PENDING after the delay, retry
@@ -574,7 +609,7 @@ class Worker:
                 delay_s = max(exc.delay_s, floor)  # a handler cannot turn RescheduleLater(0) into a hot claim loop
                 if delay_s != exc.delay_s:
                     logger.info("worker.reschedule_clamped job_id=%s %.1fs -> floor %.1fs", job.id, exc.delay_s, floor)
-                await self._repo.reschedule(job.id, delay_s=delay_s)
+                await self._repo.reschedule(job.id, delay_s=delay_s, worker_id=self._worker_id)
                 return True
             except Exception as exc:
                 if budget is not None and budget.over:  # a handler's own `except` can swallow JobBudgetExceeded: not here
@@ -587,7 +622,7 @@ class Worker:
                     exc,
                 )
                 await self._repo.mark_failed(
-                    job.id, str(exc), policy=self._retry_policy
+                    job.id, str(exc), policy=self._retry_policy, worker_id=self._worker_id
                 )
                 return False
             except BaseException as exc:
@@ -601,7 +636,7 @@ class Worker:
                 )
                 try:
                     await self._repo.mark_failed(
-                        job.id, str(exc), policy=self._retry_policy
+                        job.id, str(exc), policy=self._retry_policy, worker_id=self._worker_id
                     )
                 except Exception:
                     logger.exception(
@@ -613,8 +648,16 @@ class Worker:
             # Success path — unless the handler ran past its HARD call limit and swallowed the refusal itself.
             if budget is not None and budget.over:
                 return await self._dead_letter_over_cap(job, budget)
-            await self._repo.mark_completed(job.id)
+            await self._repo.mark_completed(job.id, worker_id=self._worker_id)
             return True
+        except LeaseLostError as exc:
+            # Another worker holds the job now (reclaimed after our lease ran out): our result is
+            # discarded, nothing is written, the reclaiming worker decides the outcome.
+            logger.warning(
+                "worker.lease_lost_discarded job_id=%s type=%s worker_id=%s: %s",
+                job.id, job.type, self._worker_id, exc,
+            )
+            return False
         finally:
             heartbeat_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):

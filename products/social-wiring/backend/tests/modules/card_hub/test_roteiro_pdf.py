@@ -112,18 +112,12 @@ class TestConteudo:
     def test_form_blocks_present(self):
         p = _texto(svc.gerar(_roteiro(_visita("ONE9001", 0))))[0]
         for s in ("Visita realizada", "Sim", "Não", "Assinatura", "Gerou proposta?", "Proposta:",
-                  "Permuta", "Financiamento", "FGTS", "PROPRIETÁRIO"):
+                  "Permuta", "Financiamento", "FGTS"):
             assert s in p, s
 
-    def test_proprietarios_listed_else_dash(self):
-        pdf = svc.gerar(
-            _roteiro(_visita("ONE9001", 0), _visita("ONE9002", 1)),
-            proprietarios_por_codigo={"one9001": [{"nome": "Carlos Dono", "documento": "123.456.789-09",
-                                                   "tipo_pessoa": "PF"}]},
-        )
-        p0, p1 = _texto(pdf)
-        assert "Carlos Dono" in p0 and "123.456.789-09" in p0
-        assert "Carlos Dono" not in p1
+    def test_no_proprietario_block(self):
+        """The client signs and keeps this page: no owner section at all."""
+        assert "PROPRIET" not in _texto(svc.gerar(_roteiro(_visita("ONE9001", 0))))[0].upper()
 
     def test_html_in_data_is_escaped(self):
         p = _texto(svc.gerar(_roteiro(_visita("ONE9001", 0, titulo="<b>X</b> & Y"))))[0]

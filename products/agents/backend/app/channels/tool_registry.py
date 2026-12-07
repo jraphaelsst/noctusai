@@ -541,6 +541,9 @@ class JuliaTurno:
     visita_registrada: bool = False
     encerrou: bool = False
     concluiu: bool = False
+    #: When the qualification was already concluded in this conversation (the newest ``qualificacao_concluida``
+    #: hand-off): a new service whose slots are all still filled must not conclude (hand off) again on its own.
+    conclusao_anterior_em: datetime | None = None
     resumo_handoff: str | None = None
     #: The texts of the lead batch THIS turn answers (empty for a re-engagement): the lead's own words the
     #: ``encerrar`` opt-out record quotes.
@@ -720,7 +723,7 @@ RECUSAS_CONTADAS: frozenset[str] = frozenset({
     "criterio_desconhecido", "nao_coletar", "fora_do_escopo", "valor_invalido", "opcao_invalida", "usar_identificacao",
     "trecho_ausente", "trecho_longo", "trecho_curto", "trecho_nao_confere", "evento_invalido", "origem_invalida",
     "codigo_invalido", "motivo_longo", "lote_invalido", "imovel_ja_oferecido", "estagio_nao_conclusivo",
-    "nao_pode_ofertar", "limite_ofertas", "identificacao_nao_devida", "campo_desconhecido", "valor_nao_confere",
+    "conclusao_ja_entregue", "nao_pode_ofertar", "limite_ofertas", "identificacao_nao_devida", "campo_desconhecido", "valor_nao_confere",
     "identificacao_indisponivel", "credito_inativo", "limite_recusas", "indisponivel", "motivo_texto_ausente",
     "consentimento_sem_evidencia", "opt_out_sem_evidencia", "limite_ferramentas", "argumentos_invalidos",
     "documento_nao_encontrado", "documento_sem_midia", "emergencia_aberta", "opcao_ja_oferecida",
@@ -974,7 +977,8 @@ def construir_toolset(t: JuliaTurno) -> LlmToolset:
 
     async def _concluir() -> _Resultado:
         r = await asyncio.to_thread(
-            t.qual.pode_concluir, t.org_id, t.lead_ref_id, _versao_id(), t.escopo, t.sinais)
+            t.qual.pode_concluir, t.org_id, t.lead_ref_id, _versao_id(), t.escopo, t.sinais,
+            concluido_em=t.conclusao_anterior_em)
         if not r.ok:
             return _recusa(t, r.codigo or "estagio_nao_conclusivo")
         if not t.concluiu:
