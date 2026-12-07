@@ -25,12 +25,12 @@ Mesma amostra de aulas nas duas versões, avaliada às cegas, nota de 0 a 4 por 
 
 Três momentos: **antes** (sem o material de estudo), **V1** (o que já foi acrescentado) e **V2** (depois dos capítulos).
 
-| Medida | V1: no `dev` | V1: na fila | V2 |
-|---|---:|---:|---:|
-| Agentes com acréscimos | 15 | 5 (os mesmos) | a medir |
-| Linhas acrescentadas nos arquivos dos agentes | 57 | 11 | a medir |
-| Linhas acrescentadas na base de conhecimento | 1.239 | 362 | a medir |
+| Medida | V1 | V2 |
+|---|---:|---:|
+| Agentes com acréscimos | 15 | a medir |
+| Linhas acrescentadas nos arquivos dos agentes | 68 | a medir |
+| Linhas acrescentadas na base de conhecimento | 1.601 | a medir |
 
-Método: `git show --numstat`, linhas acrescentadas, sem o `INDEX.md`, nos commits a4d21e24f, 3bda7154a, 4c36a1a26, 26c68c5f5, ee6d38403, 67872ee35, eabbc61e2 e 31a7e4000 (no `dev`) e 6368e3048 (na fila).
+Método: `git show --numstat`, linhas acrescentadas, sem o `INDEX.md`, nos commits a4d21e24f, 3bda7154a, 4c36a1a26, 26c68c5f5, ee6d38403, 67872ee35, eabbc61e2, 31a7e4000 e 6368e3048, todos no `dev`.
 
 A qualidade se mede com os mesmos problemas resolvidos por cada versão e notas às cegas.

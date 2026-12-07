@@ -23,7 +23,7 @@ Estado: `planejado` → `rascunho` → `revisado`.
 | | **Parte 3: Dados** | |
 | 11 | Modelo relacional e SQL | planejado |
 | 12 | Índices, planos e otimização no Postgres | planejado |
-| 13 | Transações, isolamento e concorrência | rascunho (piloto) |
+| 13 | Transações, isolamento e concorrência | revisado (piloto) |
 | 14 | NoSQL e como escolher um banco | planejado |
 | 15 | Cache e CDN | planejado |
 | 16 | Replicação, particionamento e sharding | planejado |
@@ -36,7 +36,7 @@ Estado: `planejado` → `rascunho` → `revisado`.
 | 21 | Níveis, requisitos, ADR, C4, papéis | planejado |
 | 22 | DDD estratégico e tático, EventStorming | planejado |
 | 23 | Camadas, Hexagonal, Clean, Onion | planejado |
-| 24 | Do monólito ao modular e aos microsserviços | rascunho (piloto) |
+| 24 | Do monólito ao modular e aos microsserviços | revisado (piloto) |
 | 25 | Eventos: filas, logs, EDA, CQRS, event sourcing, saga, outbox | planejado |
 | | **Parte 6: Solução e escala** | |
 | 26 | Capacidade e desempenho | planejado |

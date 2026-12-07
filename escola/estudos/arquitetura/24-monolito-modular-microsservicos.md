@@ -298,7 +298,7 @@ pedidos usa a porta pública:
  t
 ```
 
-**E a transação única?** Um usuário por módulo não a impede, desde que haja **uma conexão só**: quem começa a operação (`pedidos`) abre a conexão com o próprio usuário, grava o pedido e chama a função `estoque.reservar` ali mesmo. A função entra na transação de quem chamou: se o pedido falha, a reserva se desfaz junto. O roteiro ganhou essa prova, *ainda não executada*. O preço: a porta do módulo vira função SQL.
+**E a transação única?** Um usuário por módulo não a impede, desde que haja **uma conexão só**: quem começa a operação (`pedidos`) abre a conexão com o próprio usuário, grava o pedido e chama a função `estoque.reservar` ali mesmo. A função entra na transação de quem chamou: se o pedido falha, a reserva se desfaz junto. O roteiro prova isso: reserva 1, desfaz, e o saldo final mostra que a reserva não ficou. O preço: a porta do módulo vira função SQL.
 
 A função é `SECURITY DEFINER`: roda com os direitos do dono, não de quem chama. Por isso fixa o `search_path`, como a documentação manda, para ninguém trocar o que ela enxerga [27].
 
@@ -334,12 +334,10 @@ Parece código responsável: tem prazo e nova tentativa.
 
 ### 4.5 Os mesmos testes, cinco vezes
 
-> **Atenção.** As saídas abaixo, e as das seções 4.6, 4.7 e 5.2, são de execuções completas, mas anteriores à revisão do código. Falta rodar de novo. O que nunca rodou está marcado *não executado*.
-
 [`testes/test_comportamento.py`](codigo/24/testes/test_comportamento.py) só conhece a API HTTP. Ele sobe cada etapa de verdade e roda os mesmos seis testes, 6 × 5 = 30 [E1]:
 
 ```text
-30 passed in 22.51s
+30 passed in 31.71s
 ```
 
 **Tudo verde, inclusive a etapa 4, que está quebrada.** Os testes exercitam a rede funcionando. O defeito mora na rede falhando.
@@ -554,6 +552,7 @@ posição criada: mudanca
 [5. a virada: fechar a escrita no antigo, esperar a cópia, abrir no novo]
   conferência: iguais
 NOTICE:  dropped replication slot "mudanca" on publisher
+  janela sem escrita: 0.17 s
   alguém esquecido ainda escreve no antigo:
 ERROR:  permission denied for table saldos
   antigo: cafe=3 caneca=10
@@ -577,7 +576,7 @@ Três detalhes da virada:
 
 - **Fechar a escrita é um `REVOKE`, não um aviso.** O programa esquecido leva um erro, em vez de gravar no lugar errado em silêncio.
 - **Esperar quem já estava escrevendo.** O roteiro trava a tabela por um instante em modo `SHARE`, que conflita com gravações em andamento [40].
-- **Conferir precisa poder parar.** A primeira versão do roteiro imprimia "iguais" quando batia e **seguia em frente quando não batia**. A atual cancela a virada e reabre o antigo; `dividir.sh sabotar` força esse caso (*não executado*).
+- **Conferir precisa poder parar.** A primeira versão do roteiro imprimia "iguais" quando batia e **seguia em frente quando não batia**. A atual cancela a virada e reabre o antigo; `dividir.sh sabotar` força esse caso: ao rodar, imprimiu `virada CANCELADA` e terminou com erro, como deve.
 
 E se a tabela tem id automático: na replicação lógica do Postgres 16 o contador não vem junto; acerte-o antes [40].
 
@@ -899,7 +898,7 @@ diff -ru etapa4_servico etapa5_corrigido
 python falha/provocar.py
 ```
 
-*Esperado:* a saída das seções 4.6 e 4.7. Depois rode `python falha/provocar_mais.py` e compare com a tabela da 4.8 (*não executado por nós*).
+*Esperado:* a saída das seções 4.6 e 4.7. Depois rode `python falha/provocar_mais.py` e compare com a tabela da 4.8.
 
 *Desafio:* em `etapa5_corrigido/servico_estoque/app.py`, apague o `SELECT` que preenche `antes` e todo o bloco `if antes:`. Rode de novo. **O que obtivemos:** o saldo continua certo (4), porque a chave primária de `reservas` recusa a segunda gravação e desfaz a baixa junto. Mas o pedido fica `pendente` para sempre, até depois de reconciliar. A restrição do banco protegeu o dado; só o código devolve a resposta certa. Desfaça a mudança.
 
@@ -917,7 +916,7 @@ bash banco/fronteira.sh
 bash banco/dividir.sh
 ```
 
-*Esperado:* a saída da seção 5.2. *Pergunta:* o que aconteceria se o `REVOKE` viesse **depois** do `GRANT` no banco novo? *Resposta:* por um instante os dois bancos aceitariam escrita, e o que entrasse no antigo depois da cópia se perderia. Rode também `bash banco/dividir.sh sabotar`: a virada deve ser cancelada (*não executado por nós*).
+*Esperado:* a saída da seção 5.2. *Pergunta:* o que aconteceria se o `REVOKE` viesse **depois** do `GRANT` no banco novo? *Resposta:* por um instante os dois bancos aceitariam escrita, e o que entrasse no antigo depois da cópia se perderia. Rode também `bash banco/dividir.sh sabotar`: a virada deve ser cancelada.
 
 **7. Meça.**
 
@@ -988,7 +987,7 @@ Rodados em 7/12/2026 num Apple M2, macOS 27.2.1, Python 3.13.13, PostgreSQL 16.1
 | E1 | os mesmos testes nas cinco etapas | `codigo/24/testes/test_comportamento.py` |
 | E2 | três furos na fronteira | `codigo/24/provar_fronteira.sh` |
 | E3 | schema e usuário por módulo | `codigo/24/banco/fronteira.sh` |
-| E4 | quatro acidentes (os outros três, em `provocar_mais.py`, não foram executados) | `codigo/24/falha/provocar.py` |
+| E4 | quatro acidentes, e mais três | `codigo/24/falha/provocar.py` e `provocar_mais.py` |
 | E5 | custo da chamada | `codigo/24/medir/chamada.py` |
 | E6 | disponibilidade, cauda e tentativas | `codigo/24/medir/cauda.py` |
 | E7 | divisão do banco | `codigo/24/banco/dividir.sh` |
