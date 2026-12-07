@@ -1,7 +1,7 @@
 /**
  * Presentational primitives of the processos screens, built for readers who are older and not used to computers
- * (rev6 section 3): body text 18 px, nothing under 16 px, no light-grey text, targets 48 px, a focus ring you can see,
- * errors in words next to what failed. Fix the size HERE, never per screen.
+ * (rev8): body text 16 px, secondary text 14 px at AA contrast, targets 44 px with room between them, a focus ring you can see,
+ * errors in words next to what failed, hairline borders (structure felt, not seen). Fix the size HERE, never per screen.
  */
 import * as React from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
@@ -13,36 +13,43 @@ import type { WithSignals } from "../hooks";
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
 /** Root class of every screen: 18 px body, relaxed lines. */
-export const PAGE = "mx-auto w-full max-w-3xl space-y-5 text-lg leading-relaxed text-foreground";
-const FOCO = "focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-ring focus-visible:ring-offset-2";
+export const PAGE = "mx-auto w-full max-w-[1320px] space-y-6 text-base leading-normal text-foreground";
+export const FOCO = "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 export function Card({ children, className, as: Tag = "section", ...rest }: React.HTMLAttributes<HTMLElement> & { as?: "section" | "div" | "form" | "article"; noValidate?: boolean }) {
   return (
-    <Tag className={cx("space-y-4 rounded-xl border border-border bg-card p-5", className)} {...(rest as object)}>
+    <Tag className={cx("space-y-4 rounded-lg border border-border bg-card p-5", className)} {...(rest as object)}>
       {children}
     </Tag>
   );
 }
 
-export function Btn({ className, busy, children, ...props }: ButtonProps & { busy?: boolean }) {
+export function Btn({ className, busy, children, variant, ...props }: ButtonProps & { busy?: boolean }) {
+  const cheio = variant === "primary";
   return (
-    <Button className={cx("min-h-12 px-5 text-lg", FOCO, className)} disabled={props.disabled || busy} aria-busy={busy || undefined} {...props}>
+    <Button variant={variant}
+      className={cx("min-h-[46px] rounded-[11px] border px-[18px] text-base font-semibold transition hover:brightness-95 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:opacity-50",
+        "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary/55 focus-visible:ring-0 focus-visible:ring-offset-0",
+        cheio ? "border-primary bg-primary text-primary-foreground hover:bg-primary" : "border-border bg-background text-foreground hover:bg-background", className)}
+      disabled={props.disabled || busy} aria-busy={busy || undefined} {...props}>
       {busy ? <Loader2 className="mr-2 h-5 w-5 animate-spin" aria-hidden="true" /> : null}
       {children}
     </Button>
   );
 }
 
-export function Pill({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: React.ReactNode }) {
+/** A choice that reads as a button: one tap, the chosen one is filled and carries a check (never colour alone). */
+export function Pill({ pressed, onClick, children, className }: { pressed: boolean; onClick: () => void; children: React.ReactNode; className?: string }) {
   return (
     <button
       type="button"
       aria-pressed={pressed}
       onClick={onClick}
       className={cx(
-        "inline-flex min-h-12 items-center rounded-full border-2 px-5 text-lg font-medium",
+        "inline-flex min-h-11 items-center rounded-full border px-4 text-base font-medium transition-colors duration-150 motion-reduce:transition-none",
         FOCO,
-        pressed ? "border-primary bg-primary text-primary-foreground" : "border-foreground/40 bg-background text-foreground hover:bg-accent",
+        pressed ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground hover:bg-accent",
+        className,
       )}
     >
       {pressed ? <span aria-hidden="true" className="mr-2">✓</span> : null}
@@ -51,9 +58,9 @@ export function Pill({ pressed, onClick, children }: { pressed: boolean; onClick
   );
 }
 
-/** Secondary text: still 16 px+ and dark enough (4.5:1), never a pale grey. */
-export const Meta = ({ children, className }: { children: React.ReactNode; className?: string }) => (
-  <p className={cx("text-base text-foreground/80", className)}>{children}</p>
+/** Secondary text: 14 px, muted but at AA contrast. */
+export const Meta = ({ children, className, ...rest }: React.HTMLAttributes<HTMLParagraphElement>) => (
+  <p className={cx("text-sm text-muted-foreground", className)} {...rest}>{children}</p>
 );
 
 export function Chip({ tone = "muted", children }: { tone?: "muted" | "ok" | "warn" | "err" | "info"; children: React.ReactNode }) {
@@ -64,14 +71,14 @@ export function Chip({ tone = "muted", children }: { tone?: "muted" | "ok" | "wa
     err: "border-destructive/60 bg-destructive/10 text-foreground",
     info: "border-primary/40 bg-primary/10 text-foreground",
   }[tone];
-  return <Badge variant="muted" className={cx("px-3 py-1 text-base", cls)}>{children}</Badge>;
+  return <Badge variant="muted" className={cx("px-2.5 py-0.5 text-sm font-medium", cls)}>{children}</Badge>;
 }
 
 export function ListSkeleton({ rows = 3, label = "Carregando" }: { rows?: number; label?: string }) {
   return (
     <div className="space-y-3" aria-busy="true">
       {Array.from({ length: rows }, (_, i) => (
-        <Skeleton key={i} height={96} width="100%" rounded="lg" announce={i === 0} label={label} />
+        <Skeleton key={i} height={56} width="100%" rounded="lg" announce={i === 0} label={label} />
       ))}
     </div>
   );
@@ -80,8 +87,8 @@ export function ListSkeleton({ rows = 3, label = "Carregando" }: { rows?: number
 /** An error in words, next to what failed, until it is fixed. Icon + text: colour is never the only signal. */
 export function Alerta({ children, id, className, onAtualizar }: { children: React.ReactNode; id?: string; className?: string; onAtualizar?: () => void }) {
   return (
-    <div id={id} role="alert" className={cx("flex items-start gap-3 rounded-lg border-2 border-destructive bg-destructive/10 p-4 text-lg text-foreground", className)}>
-      <AlertCircle className="mt-1 h-6 w-6 shrink-0 text-destructive" aria-hidden="true" />
+    <div id={id} role="alert" className={cx("flex items-start gap-3 rounded-lg border border-destructive/60 bg-destructive/10 p-3 text-base text-foreground", className)}>
+      <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" aria-hidden="true" />
       <div className="min-w-0 flex-1 space-y-2">
         <p>{children}</p>
         {onAtualizar ? <Btn type="button" variant="outline" onClick={onAtualizar}>Atualizar</Btn> : null}
@@ -94,7 +101,7 @@ export function Alerta({ children, id, className, onAtualizar }: { children: Rea
 export function SemProcessos() {
   return (
     <Card as="div" className="text-center" data-testid="sem-processos">
-      <h1 className="text-2xl font-bold">Esta organização não usa Processos de venda</h1>
+      <h1 className="text-xl font-semibold">Esta organização não usa Processos de venda</h1>
       <p>Se você trabalha em outra organização, troque de organização no topo da página.</p>
     </Card>
   );
@@ -125,17 +132,17 @@ export function Estados<T>({ q, vazio, isEmpty, skeletonRows, children }: {
 }
 
 export const Vazio = ({ children }: { children: React.ReactNode }) => (
-  <p className="rounded-xl border-2 border-dashed border-foreground/30 p-6 text-center text-lg text-foreground">{children}</p>
+  <p className="rounded-lg border border-dashed border-border p-6 text-center text-base text-muted-foreground">{children}</p>
 );
 
 /** A VISIBLE label above the control, a hint under it, and the error right there (`aria-describedby` set by the caller via `${id}-erro`). */
 export function Field({ id, label, children, hint, erro }: { id: string; label: string; children: React.ReactNode; hint?: string; erro?: string | null }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-lg font-semibold text-foreground">{label}</label>
-      {hint ? <p id={`${id}-hint`} className="text-base text-foreground/80">{hint}</p> : null}
+      <label htmlFor={id} className="block text-base font-medium text-foreground">{label}</label>
+      {hint ? <p id={`${id}-hint`} className="text-sm text-muted-foreground">{hint}</p> : null}
       {children}
-      {erro ? <p id={`${id}-erro`} role="alert" className="flex items-start gap-2 text-base font-medium text-foreground"><AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" aria-hidden="true" />{erro}</p> : null}
+      {erro ? <p id={`${id}-erro`} role="alert" className="flex items-start gap-2 text-base font-medium text-foreground"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />{erro}</p> : null}
     </div>
   );
 }
@@ -146,8 +153,8 @@ export const campoProps = (id: string, erro?: string | null, hint?: string) => (
   "aria-describedby": [hint ? `${id}-hint` : "", erro ? `${id}-erro` : ""].filter(Boolean).join(" ") || undefined,
 });
 
-export const INPUT = cx("h-12 w-full rounded-lg border-2 border-foreground/50 bg-background px-3 text-lg text-foreground placeholder:text-foreground/60 disabled:opacity-60 aria-[invalid=true]:border-destructive", FOCO);
-export const TEXTAREA = cx("min-h-[112px] w-full rounded-lg border-2 border-foreground/50 bg-background px-3 py-2 text-lg text-foreground placeholder:text-foreground/60 aria-[invalid=true]:border-destructive", FOCO);
+export const INPUT = cx("h-11 w-full rounded-md border border-input bg-background px-3 text-base text-foreground placeholder:text-muted-foreground disabled:opacity-60 aria-[invalid=true]:border-destructive", FOCO);
+export const TEXTAREA = cx("min-h-[96px] w-full rounded-md border border-input bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground aria-[invalid=true]:border-destructive", FOCO);
 
 /** A new screen starts at the top (the old scroll position survived navigation) and names itself for the tab and screen readers. */
 export function useAoAbrir(titulo: string): void {
@@ -156,4 +163,29 @@ export function useAoAbrir(titulo: string): void {
     document.querySelector("main")?.scrollTo?.(0, 0);
     document.title = `${titulo} · Processos de venda`;
   }, [titulo]);
+}
+
+/** A small status pill with a dot: the word carries the meaning, the colour only helps. */
+export function Estado({ tom = "muted", children }: { tom?: "muted" | "ok" | "warn" | "err" | "info"; children: React.ReactNode }) {
+  const dot = { muted: "bg-muted-foreground", ok: "bg-green-600", warn: "bg-amber-500", err: "bg-destructive", info: "bg-primary" }[tom];
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border px-2.5 py-0.5 text-sm font-medium text-foreground">
+      <span aria-hidden="true" className={cx("h-1.5 w-1.5 rounded-full", dot)} />
+      {children}
+    </span>
+  );
+}
+
+/** Quiet section heading inside a tab. */
+export const Titulo = ({ children, id }: { children: React.ReactNode; id?: string }) => (
+  <h2 id={id} className="text-base font-semibold text-foreground">{children}</h2>
+);
+
+export function useDebounced<T>(value: T, ms = 300): T {
+  const [v, setV] = React.useState(value);
+  React.useEffect(() => {
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
 }

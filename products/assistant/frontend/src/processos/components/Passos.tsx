@@ -3,7 +3,7 @@
  * answer goes, what blocks it). The screen invents no action, no label, no option. `montarCorpo` builds the request body exactly
  * as the API expects: `{trilha?, data?, motivo?, composicao?, <raiz>}`; `expected_version` is added by the command hook.
  */
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { DateField, MoneyInput } from "@noctusai/lib/inputs";
@@ -12,12 +12,13 @@ import { falhaDoUsuario } from "../errors";
 import { useMinuta, useRodar } from "../hooks";
 import type { Catalogo, Composicao, Passo, Pede } from "../types";
 import {
-  ComposicaoForm, MSG_DATA_INVALIDA, composicaoVazia, deComposicao, temErros, toComposicao, validarComposicao, SEED_GRANDE,
+  ComposicaoForm, MSG_DATA_INVALIDA, resumoCondicoes, composicaoVazia, deComposicao, temErros, toComposicao, validarComposicao, SEED_GRANDE,
   type ComposicaoState, type DatasInvalidasRef, type ErrosComposicao,
 } from "./ComposicaoForm";
 import { ConfirmarValor, valorForaDaTabela } from "./ConfirmarValor";
 import { EnviarContrato } from "./EnviarContrato";
-import { Alerta, Btn, Field, INPUT, Meta, TEXTAREA, campoProps, cx } from "./ui";
+import { Gaveta, Pergunta } from "./Gaveta";
+import { Alerta, Btn, FOCO, Field, INPUT, Meta, TEXTAREA, campoProps, cx } from "./ui";
 
 export type Valores = Record<string, unknown>;
 
@@ -103,11 +104,8 @@ function CampoPede({ pede, prefixo, valor, onChange, erro, catalogo, composicaoI
       );
     case "composicao":
       return catalogo ? (
-        <fieldset className="space-y-3">
-          <legend className="text-lg font-semibold">{rotulo}</legend>
-          <ComposicaoForm id={id} value={(valor as ComposicaoState) ?? (composicaoInicial ? deComposicao(composicaoInicial) : composicaoVazia())}
-            onChange={onChange} erros={erroComposicao ?? {}} catalogo={catalogo} datasInvalidas={datasComposicao} />
-        </fieldset>
+        <CampoComposicao id={id} rotulo={rotulo} valor={(valor as ComposicaoState) ?? (composicaoInicial ? deComposicao(composicaoInicial) : composicaoVazia())}
+          temBase={!!composicaoInicial} onChange={onChange} erros={erroComposicao ?? {}} catalogo={catalogo} datas={datasComposicao} />
       ) : <Meta>Carregando as opções…</Meta>;
     default:
       return (
@@ -121,14 +119,49 @@ function CampoPede({ pede, prefixo, valor, onChange, erro, catalogo, composicaoI
 }
 
 /**
+ * A counter-proposal / acceptance asks for ONE thing first: the total value, big and already filled with the last offer.
+ * "Mesmas condições" is the default; the payment terms open only on "Mudar forma de pagamento". With no offer to start from
+ * (a bare composition question) the whole form is shown.
+ */
+function CampoComposicao({ id, rotulo, valor, temBase, onChange, erros, catalogo, datas }: {
+  id: string; rotulo: string; valor: ComposicaoState; temBase: boolean; onChange: (v: ComposicaoState) => void;
+  erros: ErrosComposicao; catalogo: Catalogo; datas: DatasInvalidasRef;
+}) {
+  const [aberto, setAberto] = useState(!temBase);
+  if (!temBase) {
+    return <fieldset className="space-y-3"><legend className="text-base font-semibold">{rotulo}</legend>
+      <ComposicaoForm id={id} value={valor} onChange={onChange} erros={erros} catalogo={catalogo} datasInvalidas={datas} /></fieldset>;
+  }
+  return (
+    <fieldset className="space-y-5">
+      <legend className="sr-only">{rotulo}</legend>
+      <div className={cx(SEED_GRANDE, "[&_input]:h-14 [&_input]:text-2xl [&_input]:font-semibold [&_input]:tabular-nums")}>
+        <MoneyInput id={`${id}-valor`} label="Valor total da proposta" value={valor.valor} onChange={(v) => onChange({ ...valor, valor: v })} error={erros.valor} />
+      </div>
+      {aberto ? (
+        <ComposicaoForm id={id} value={valor} onChange={onChange} erros={erros} catalogo={catalogo} datasInvalidas={datas} semValor />
+      ) : (
+        <div className="space-y-1">
+          <p className="text-base"><strong className="font-medium">Mesmas condições</strong> da última proposta.</p>
+          <Meta>{resumoCondicoes(valor, catalogo)}</Meta>
+          <button type="button" onClick={() => setAberto(true)} className={cx("min-h-11 rounded-md px-1 text-base font-medium text-primary hover:underline", FOCO)}>Mudar forma de pagamento</button>
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+/**
  * One server-offered action. No questions => the button runs it (a `perigo` one asks "tem certeza?" first). With questions =>
  * the button opens them right under it; the first wrong field gets the focus, a refusal stays next to the button.
  */
-export function PassoBotao({ passo, processoId, prefixo, destaque, catalogo, composicaoInicial, valorTabela, onFeito }: {
+export function PassoBotao({ passo, processoId, prefixo, destaque, item, catalogo, composicaoInicial, valorTabela, onFeito }: {
   passo: Passo;
   processoId: string;
   prefixo: string;
   destaque?: boolean;
+  /** Drawn as a row of a menu (quiet, full width) instead of a button. */
+  item?: boolean;
   catalogo?: Catalogo;
   composicaoInicial?: Composicao | null;
   /** The property's list price: an offer far from it is confirmed once, in words, before it is sent. */
@@ -243,61 +276,90 @@ export function PassoBotao({ passo, processoId, prefixo, destaque, catalogo, com
   const clicar = () => (precisaAbrir ? setAberto((x) => !x) : enviar());
   const compPergunta = perguntas.find((p) => p.tipo === "composicao");
   const compAtual = compPergunta ? ((valores[compPergunta.chave] as ComposicaoState | undefined) ?? (composicaoInicial ? deComposicao(composicaoInicial) : composicaoVazia())) : null;
-  const classeBotao = destaque ? "min-h-16 w-full text-xl font-bold sm:w-auto" : "w-full sm:w-auto";
   const variante = perigo ? "outline" : destaque || passo.tipo === "principal" ? "primary" : "outline";
+  const sujo = Object.values(valores).some((v) => !vazio(v));
+  const formId = `${base}-form`;
+  const comGaveta = perguntas.length > 0;
+  const rotuloEnviar = passo.confirmar ? "Sim, confirmar" : perigo ? `Sim, ${passo.rotulo.toLowerCase()}` : "Confirmar";
+  const fechar = () => { setAberto(false); setErros({}); setPerguntarValor(false); rodar.limpar(); };
+
+  // A step that answers on its own and then leaves the list closes its overlay by itself; a refusal keeps it open.
+  useEffect(() => { if (!precisaAbrir) setAberto(false); }, [precisaAbrir]);
 
   if (semArquivo) {
     return <EnviarContrato processoId={processoId} rotulo="Enviar contrato" destaque={destaque} explicacao="O contrato ainda não tem arquivo. Escolha o arquivo no seu aparelho; eu envio e registro a versão." onFeito={onFeito} />;
   }
 
-  return (
-    <div className="space-y-3">
-      <Btn
-        type="button"
-        variant={variante as never}
-        className={cx(classeBotao, perigo && "border-destructive")}
-        aria-disabled={bloqueado ? true : undefined}
-        aria-describedby={bloqueado ? `${base}-bloq` : undefined}
-        aria-expanded={precisaAbrir ? aberto : undefined}
-        busy={rodar.isPending && !aberto}
-        onClick={bloqueado ? undefined : clicar}
-      >
-        {passo.rotulo}
-      </Btn>
-      {bloqueado ? <p id={`${base}-bloq`} className="text-lg">{bloqueado}</p> : null}
-      {passo.aal2 && !bloqueado ? <Meta>Para confirmar, vamos pedir o código de 6 números do aplicativo de segurança do seu celular.</Meta> : null}
-
-      {aberto && !bloqueado ? (
-        <form
-          noValidate
-          aria-label={passo.rotulo}
-          className="space-y-4 rounded-xl border-2 border-foreground/30 bg-background p-4"
-          onSubmit={(e) => { e.preventDefault(); enviar(); }}
-        >
-          {frase ? <p className="text-lg font-semibold">{frase}</p> : null}
-          {perguntas.map((p) => (
-            <CampoPede key={p.chave} pede={p} prefixo={base} valor={valores[p.chave]} erro={campos[p.chave]} catalogo={catalogo}
-              composicaoInicial={composicaoInicial} erroComposicao={errosComp} datas={datas.current} datasComposicao={datasComposicao}
-              onChange={(v) => { setValores((x) => ({ ...x, [p.chave]: v })); setErros((x) => ({ ...x, [p.chave]: "" })); setPerguntarValor(false); }} />
-          ))}
-          {perguntarValor && compAtual?.valor && valorTabela ? (
-            <ConfirmarValor valor={compAtual.valor} tabela={valorTabela}
-              onConfirmar={() => { setValorConfirmado(compAtual.valor); enviar(compAtual.valor ?? undefined); }}
-              onCorrigir={() => { setPerguntarValor(false); requestAnimationFrame(() => document.getElementById(`${idDe(base, compPergunta!.chave)}-valor`)?.focus()); }} />
-          ) : null}
-          <div className="flex flex-wrap gap-3">
-            <Btn type="submit" variant="primary" busy={rodar.isPending} disabled={perguntarValor}>{passo.confirmar ? "Sim, confirmar" : perigo ? `Sim, ${passo.rotulo.toLowerCase()}` : "Confirmar"}</Btn>
-            <Btn type="button" variant="outline" onClick={() => { setAberto(false); setErros({}); setPerguntarValor(false); rodar.limpar(); }}>{frase ? "Voltar" : "Cancelar"}</Btn>
-          </div>
-        </form>
+  const corpo = (
+    <form id={formId} noValidate aria-label={passo.rotulo} className="space-y-5" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
+      {frase ? <p className="text-base font-medium">{frase}</p> : null}
+      {perguntas.map((p) => (
+        <CampoPede key={p.chave} pede={p} prefixo={base} valor={valores[p.chave]} erro={campos[p.chave]} catalogo={catalogo}
+          composicaoInicial={composicaoInicial} erroComposicao={errosComp} datas={datas.current} datasComposicao={datasComposicao}
+          onChange={(v) => { setValores((x) => ({ ...x, [p.chave]: v })); setErros((x) => ({ ...x, [p.chave]: "" })); setPerguntarValor(false); }} />
+      ))}
+      {perguntarValor && compAtual?.valor && valorTabela ? (
+        <ConfirmarValor valor={compAtual.valor} tabela={valorTabela}
+          onConfirmar={() => { setValorConfirmado(compAtual.valor); enviar(compAtual.valor ?? undefined); }}
+          onCorrigir={() => { setPerguntarValor(false); requestAnimationFrame(() => document.getElementById(`${idDe(base, compPergunta!.chave)}-valor`)?.focus()); }} />
       ) : null}
-
       <div ref={alertaRef} tabIndex={-1} className="outline-hidden">
-        {rodar.falha ? (
-          <Alerta onAtualizar={rodar.falha.desatualizado ? rodar.atualizar : undefined}>{rodar.falha.mensagem}</Alerta>
-        ) : null}
+        {rodar.falha ? <Alerta onAtualizar={rodar.falha.desatualizado ? rodar.atualizar : undefined}>{rodar.falha.mensagem}</Alerta> : null}
       </div>
-      {feito ? <p role="status" className="text-lg font-medium">{feito}</p> : null}
+      {!comGaveta ? (
+        <div className="flex flex-wrap gap-3">
+          <Btn type="submit" variant="primary" busy={rodar.isPending}>{rotuloEnviar}</Btn>
+          <Btn type="button" variant="outline" onClick={fechar}>{frase ? "Voltar" : "Cancelar"}</Btn>
+        </div>
+      ) : null}
+    </form>
+  );
+
+  const botao = item ? (
+    <button
+      type="button"
+      className={cx("flex min-h-11 w-full items-center rounded-md px-3 text-left text-base transition-colors duration-150 motion-reduce:transition-none hover:bg-accent", FOCO, perigo && "text-destructive", bloqueado && "opacity-70")}
+      aria-disabled={bloqueado ? true : undefined}
+      aria-describedby={bloqueado ? `${base}-bloq` : undefined}
+      aria-expanded={precisaAbrir ? aberto : undefined}
+      onClick={bloqueado ? undefined : clicar}
+    >
+      {passo.rotulo}
+    </button>
+  ) : (
+    <Btn
+      type="button"
+      variant={variante as never}
+      className={cx("w-full sm:w-auto", perigo && "border-destructive")}
+      aria-disabled={bloqueado ? true : undefined}
+      aria-describedby={bloqueado ? `${base}-bloq` : undefined}
+      aria-expanded={precisaAbrir ? aberto : undefined}
+      busy={rodar.isPending && !aberto}
+      onClick={bloqueado ? undefined : clicar}
+    >
+      {passo.rotulo}
+    </Btn>
+  );
+
+  return (
+    <div className={item ? "space-y-1" : "space-y-3"}>
+      {botao}
+      {bloqueado ? <p id={`${base}-bloq`} className={cx("text-sm text-muted-foreground", item && "px-3 pb-1")}>{bloqueado}</p> : null}
+      {passo.aal2 && !bloqueado && !item ? <Meta>Para confirmar, vamos pedir o código de 6 números do aplicativo de segurança do seu celular.</Meta> : null}
+
+      {!bloqueado && comGaveta ? (
+        <Gaveta aberta={aberto} aoFechar={fechar} titulo={passo.rotulo} sujo={sujo} formId={formId} principal={rotuloEnviar} cancelar={frase ? "Voltar" : "Cancelar"}
+          ocupado={rodar.isPending} bloquear={perguntarValor}
+          descricao={passo.aal2 ? "Para confirmar, vamos pedir o código de 6 números do aplicativo de segurança do seu celular." : undefined}>
+          {corpo}
+        </Gaveta>
+      ) : null}
+      {!bloqueado && !comGaveta && precisaAbrir ? <Pergunta aberta={aberto} aoFechar={fechar} titulo={passo.rotulo}>{corpo}</Pergunta> : null}
+
+      {!comGaveta && !(precisaAbrir && aberto) && rodar.falha ? (
+        <Alerta onAtualizar={rodar.falha.desatualizado ? rodar.atualizar : undefined}>{rodar.falha.mensagem}</Alerta>
+      ) : null}
+      {feito && !onFeito ? <p role="status" className="text-base font-medium">{feito}</p> : null}
     </div>
   );
 }

@@ -49,3 +49,10 @@ export function fPrazo(prazo: string | null | undefined, situacao?: string): str
   if (!prazo) return "sem prazo";
   return `${situacao === "atrasado" ? "atrasado desde" : situacao === "vence_hoje" ? "vence hoje," : "até"} ${fData(prazo)}`.replace(", ", " ");
 }
+
+/** The financing bank in words: the catalogue's label, or what was typed when the bank is "outro". `null` when the proposal is not financed or names none. */
+export function nomeDoBanco(banco: string | null | undefined, texto: string | null | undefined, bancos: { valor: string; rotulo: string }[] | undefined): string | null {
+  if (!banco) return null;
+  if (banco === "outro") return texto?.trim() || "Outro banco";
+  return bancos?.find((b) => b.valor === banco)?.rotulo ?? banco;
+}

@@ -1,5 +1,5 @@
 /**
- * Behaviour of the three screens against goldens: the big button, confirmation before a risky step, the contract file in one
+ * Behaviour of the screens (rev8 shell) against goldens: the main button inside the next-step card, confirmation before a risky step, the contract file in one
  * action, the phone-code refusal, refusals next to the button, Nova proposta. Responses come from `processos/__goldens__` only;
  * where a case needs a different arrangement, it is DERIVED from a golden (reordered / one field changed), never invented.
  */
@@ -12,6 +12,7 @@ vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), err
 import { setProcessosApi, type ProcessosApi } from "@/processos/api";
 import { adaptador, dados, golden, recusa } from "@/processos/testing/goldens";
 import { ator, montar } from "@/processos/testing/montar";
+import { abrirPasso, conferirERegistrar, irAoPagamento, pagarFinanciado } from "@/processos/testing/gestos";
 import { toast } from "sonner";
 
 const forma = (v: unknown): unknown =>
@@ -32,16 +33,17 @@ function comPassosPrimeiro(nome: string, comandos: string[]) {
 const servir = (f: any): Partial<ProcessosApi> => ({ ficha: async () => f });
 
 describe("a case: the big button", () => {
-  it("shows ONE big button from passos_possiveis; the rest sit under 'Outras opções'; no tabs", async () => {
+  it("shows ONE main button INSIDE the next-step card; the other steps sit in 'Mais ações'; the case has tabs", async () => {
     setProcessosApi(adaptador({ ficha: "ficha_recebida" }).api);
     montar(`/processos/${dados("ficha_recebida").processo_id}`);
     const agora = await screen.findByTestId("agora");
     expect(within(agora).getByText("Proposta recebida, esperando a avaliação.")).toBeInTheDocument();
     expect(within(agora).getByRole("button", { name: "Aceitar a proposta" })).toBeVisible(); // the server's `principal` step
-    expect(within(agora).getByRole("button", { name: "Começar a avaliar", hidden: true }).closest("details")).not.toBeNull();
-    const outras = within(agora).getByText("Outras opções").closest("details")!;
-    expect(within(outras).getByRole("button", { name: "Recusar a proposta", hidden: true })).toBeInTheDocument();
-    expect(screen.queryByRole("tab")).toBeNull();
+    const menu = document.getElementById("mais-acoes")!;
+    // The answers to the proposal sit beside the main button in the card (the approved screen); the dangerous one stays in the menu.
+    expect(within(agora).getByRole("button", { name: "Começar a avaliar", hidden: true })).toBeInTheDocument();
+    expect(within(menu).getByRole("button", { name: "Recusar a proposta", hidden: true })).toBeInTheDocument();
+    expect(screen.getAllByRole("tab").some((l) => /^Negociação/.test(l.textContent ?? ""))).toBe(true);
   });
 
   it("accepting a proposal never goes out on one click: the server's sentence, 'Voltar' sends nothing, 'Sim, confirmar' sends the golden body", async () => {
@@ -71,15 +73,13 @@ describe("a case: the big button", () => {
     const { api, chamadas } = adaptador({ ficha: "ficha_recebida", over: servir(f) });
     setProcessosApi(api);
     montar(`/processos/${dados("ficha_recebida").processo_id}`);
-    ator.click(await screen.findByText("Outras opções"));
-    ator.click(screen.getByRole("button", { name: "Recusar a proposta" }));
-    const form = await screen.findByRole("form", { name: "Recusar a proposta" });
+    const form = await abrirPasso("Recusar a proposta");
     expect(within(form).getByText(/Tem certeza/)).toBeInTheDocument();
-    ator.click(within(form).getByRole("button", { name: /Sim, recusar/ }));
+    ator.click(screen.getByRole("button", { name: /Sim, recusar/ }));
     expect(await within(form).findByText("Preencha este campo.")).toBeInTheDocument(); // the reason is required: nothing sent
     expect(chamadas).toHaveLength(0);
     ator.type(within(form).getByLabelText("Motivo"), "Valor abaixo do combinado");
-    ator.click(within(form).getByRole("button", { name: /Sim, recusar/ }));
+    ator.click(screen.getByRole("button", { name: /Sim, recusar/ }));
     await waitFor(() => expect(chamadas).toHaveLength(1));
     expect(chamadas[0]!.body).toMatchObject({ motivo: "Valor abaixo do combinado" });
   });
@@ -155,24 +155,25 @@ describe("a case: the big button", () => {
 });
 
 describe("the list", () => {
-  it("a corretor never asks the server for the staff filter 'comigo' (it answers 422 filtro_invalido): he starts on Todos and has no 'Para eu fazer' button", async () => {
+  it("a corretor never asks the server for the staff filter 'comigo' (it answers 422 filtro_invalido): his tab is 'Em andamento' and he has no 'Minhas tarefas'", async () => {
     const pedidos: string[] = [];
     const base = adaptador({ papel: "corretor" });
     setProcessosApi({ ...base.api, lista: async (p) => { pedidos.push(p.filtro); return base.api.lista(p); } });
     montar("/processos");
     await screen.findByTestId("lista-processos");
-    expect(screen.queryByRole("button", { name: /Para eu fazer/ })).toBeNull();
-    expect(pedidos).toEqual(["todos"]);
+    expect(screen.queryByRole("tab", { name: /Minhas tarefas/ })).toBeNull();
+    expect(pedidos).not.toContain("comigo");
+    expect(pedidos).toContain("abertos");
   });
 
-  it("the staff starts on 'Para eu fazer'", async () => {
+  it("the staff starts on 'Minhas tarefas' (the server's `comigo`)", async () => {
     const pedidos: string[] = [];
     const base = adaptador({});
     setProcessosApi({ ...base.api, lista: async (p) => { pedidos.push(p.filtro); return base.api.lista(p); } });
     montar("/processos");
     await screen.findByTestId("lista-processos");
-    expect(screen.getByRole("button", { name: /Para eu fazer/ })).toHaveAttribute("aria-pressed", "true");
-    expect(pedidos).toEqual(["comigo"]);
+    expect(pedidos[0]).toBe("comigo");
+    expect(screen.getByRole("tab", { name: /Minhas tarefas/ })).toHaveAttribute("aria-selected", "true");
   });
 });
 
@@ -180,22 +181,22 @@ describe("a case: roles and sections", () => {
   it("the Financeiro section exists for the dono only; the role comes from GET /eu", async () => {
     setProcessosApi(adaptador({ ficha: "ficha_em_andamento" }).api);
     montar(`/processos/${dados("ficha_em_andamento").processo_id}`);
-    expect(await screen.findByText("Financeiro (só o dono vê)")).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^Financeiro/ })).toBeInTheDocument();
     cleanup();
     setProcessosApi(adaptador({ status: "status_em_andamento", papel: "corretor" }).api);
     montar(`/processos/${dados("status_em_andamento").processo_id}`);
     await screen.findByTestId("agora");
-    expect(screen.queryByText("Financeiro (só o dono vê)")).toBeNull();
+    expect(screen.queryByRole("tab", { name: /^Financeiro/ })).toBeNull();
   });
 
   it("a comment sends the golden's body: text, who may read, expected_version, no empty `trilha`", async () => {
     const { api, chamadas } = adaptador({ ficha: "ficha_em_andamento" });
     setProcessosApi(api);
-    montar(`/processos/${dados("ficha_em_andamento").processo_id}`);
-    const caixa = await screen.findByLabelText("Escrever um recado");
+    montar(`/processos/${dados("ficha_em_andamento").processo_id}/atividade`);
+    const caixa = await screen.findByLabelText("Escreva um recado");
     ator.type(caixa, "O contrato está em preparo.");
     ator.click(screen.getByLabelText("A equipe e o corretor"));
-    ator.click(screen.getByRole("button", { name: "Enviar recado" }));
+    ator.click(screen.getByRole("button", { name: "Enviar" }));
     await waitFor(() => expect(chamadas).toHaveLength(1));
     expect(chamadas[0]!.evento).toBe("comentario_adicionado");
     expect(forma(chamadas[0]!.body)).toEqual(forma(golden("cmd_comentario_adicionado").request.body));
@@ -205,32 +206,30 @@ describe("a case: roles and sections", () => {
 
 describe("nova proposta", () => {
   async function preencher() {
-    await screen.findByRole("button", { name: "Registrar proposta" });
-    ator.type(screen.getByLabelText("Qual é o imóvel?"), "ap");
-    ator.click(await screen.findByRole("button", { name: new RegExp(dados("imoveis")[0].codigo) }, { timeout: 3000 }));
-    ator.type(screen.getByLabelText("Nome do comprador"), "Helena Vasconcelos Teste");
+    await irAoPagamento();
+    await pagarFinanciado("100000000");
     ator.type(screen.getByLabelText("Valor total da proposta"), "100000000");
-    ator.type(screen.getByLabelText("Sinal"), "5000000");
-    ator.choose(screen.getByLabelText("Quando o sinal é pago"), "ate_48h");
-    ator.type(screen.getByLabelText("FGTS"), "5000000");
-    ator.click(screen.getByRole("button", { name: /Adicionar parcela/ }));
-    ator.type(screen.getByLabelText("Parcela 1"), "15000000");
+    fireEvent.click(screen.getByRole("button", { name: /Adicionar parcela/ }));
+    ator.type(await screen.findByLabelText("Parcela 1"), "15000000");
     ator.choose(screen.getByLabelText("Quando a parcela 1 é paga"), "na_assinatura");
-    ator.choose(screen.getByLabelText("Banco"), "caixa");
-    ator.choose(screen.getByLabelText("Como o financiamento será feito"), "vai_fazer_com_a_one");
-    ator.type(screen.getByLabelText("A proposta vale até"), "17/12/2026");
-    ator.type(screen.getByLabelText("Observações"), "Aceita mobília");
+    fireEvent.click(screen.getByRole("button", { name: /Adicionar FGTS/ }));
+    ator.type(await screen.findByLabelText("FGTS"), "5000000");
+    fireEvent.click(screen.getByRole("button", { name: /Adicionar validade/ }));
+    ator.type(await screen.findByLabelText("A proposta vale até"), "17/12/2026");
+    fireEvent.click(screen.getByRole("button", { name: /Adicionar observação/ }));
+    ator.type(await screen.findByLabelText("Observações"), "Aceita mobília");
   }
 
-  it("an empty submit marks every missing field in words and focuses the first one; nothing is sent", async () => {
+  it("an empty step is refused in words, nothing is sent, and the first field gets the focus", async () => {
     const { api, chamadas } = adaptador({});
     setProcessosApi(api);
     montar("/processos/novo");
-    const enviar = await screen.findByRole("button", { name: "Registrar proposta" });
-    await waitFor(() => expect(enviar).toBeEnabled());
-    ator.click(enviar);
-    await waitFor(() => expect(screen.getByLabelText("Qual é o imóvel?")).toHaveFocus());
-    expect(screen.getByText("Escolha o imóvel da proposta.")).toBeInTheDocument();
+    // Like the approved screen: there is no "Continuar" until a property is chosen; Enter in the field says why.
+    const campo = await screen.findByLabelText("Imóvel");
+    expect(screen.queryByRole("button", { name: "Continuar" })).toBeNull();
+    fireEvent.submit(campo.closest("form")!);
+    expect(await screen.findByText("Escolha o imóvel da proposta.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Imóvel")).toHaveFocus());
     expect(chamadas).toHaveLength(0);
   });
 
@@ -240,7 +239,7 @@ describe("nova proposta", () => {
     montar("/processos/novo");
     await preencher();
     expect(screen.getByTestId("saldo")).toHaveTextContent(/750\.000,00/);
-    ator.click(screen.getByRole("button", { name: "Registrar proposta" }));
+    await conferirERegistrar();
     await waitFor(() => expect(chamadas).toHaveLength(1));
     const esperado = golden("cmd_proposta_registrada").request.body as any;
     expect(forma(chamadas[0]!.body)).toEqual(forma(esperado));
@@ -254,8 +253,99 @@ describe("nova proposta", () => {
     setProcessosApi(api);
     montar("/processos/novo");
     await preencher();
-    ator.click(screen.getByRole("button", { name: "Registrar proposta" }));
+    await conferirERegistrar();
     expect(await screen.findByRole("alert")).toHaveTextContent("Confira os campos marcados."); // the golden detail names a wire field: not shown
     expect(toast.error).not.toHaveBeenCalled();
+  });
+});
+
+describe("the financing bank (agente financeiro)", () => {
+  it("a financed proposal cannot advance without a bank, nor with 'Outro' and no name; the field is called 'Banco (agente financeiro)'", async () => {
+    setProcessosApi(adaptador({ papel: "corretor" }).api);
+    montar("/processos/novo");
+    await irAoPagamento();
+    ator.type(screen.getByLabelText("Valor total da proposta"), "100000000");
+    fireEvent.click(screen.getByLabelText(/^Financiado/));
+    expect(screen.getByRole("group", { name: "Banco (agente financeiro)" })).toBeInTheDocument();
+    ator.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(await screen.findByText("Escolha o banco.")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Outro"));
+    ator.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(await screen.findByText("Diga qual é o banco.")).toBeInTheDocument();
+  });
+
+  it("paying cash hides and drops the bank: nothing of it is sent", async () => {
+    const { api, chamadas } = adaptador({ papel: "corretor" });
+    setProcessosApi(api);
+    montar("/processos/novo");
+    await irAoPagamento();
+    await pagarFinanciado("100000000", false);
+    fireEvent.click(screen.getByLabelText(/^À vista/));
+    expect(screen.queryByRole("group", { name: "Banco (agente financeiro)" })).toBeNull();
+    await conferirERegistrar();
+    await waitFor(() => expect(chamadas).toHaveLength(1));
+    const comp = (chamadas[0]!.body as any).composicao;
+    expect(comp).not.toHaveProperty("banco");
+    expect(comp.saldo.via).toBe("escritura");
+  });
+
+  it("a financed proposal sends the bank and shows it in Conferir", async () => {
+    const { api, chamadas } = adaptador({ papel: "corretor" });
+    setProcessosApi(api);
+    montar("/processos/novo");
+    await irAoPagamento();
+    await pagarFinanciado("100000000", false);
+    ator.click(screen.getByRole("button", { name: "Continuar" }));
+    const conferir = await screen.findByTestId("conferir");
+    expect(within(conferir).getByText("Agente financeiro")).toBeInTheDocument();
+    expect(conferir).toHaveTextContent("Caixa");
+    ator.click(screen.getByRole("button", { name: "Registrar proposta" }));
+    await waitFor(() => expect(chamadas).toHaveLength(1));
+    expect((chamadas[0]!.body as any).composicao.banco).toBe("caixa");
+  });
+
+  it("the case's Resumo shows 'Agente financeiro', every round shows the bank, and a changed bank is visible between rounds", async () => {
+    const f = structuredClone(dados("ficha_em_andamento"));
+    f.proposta.rodadas.at(-1).composicao.banco = "itau";
+    f.proposta.ultima = f.proposta.rodadas.at(-1);
+    setProcessosApi(adaptador({ ficha: "ficha_em_andamento", over: { ficha: async () => f } }).api);
+    montar(`/processos/${f.processo_id}`);
+    const agora = await screen.findByTestId("agora");
+    expect(agora).toHaveTextContent("Agente financeiro");
+    expect(agora).toHaveTextContent("Itaú");
+    cleanup();
+    montar(`/processos/${f.processo_id}/negociacao`);
+    const bancos = await screen.findAllByTestId("rodada-banco");
+    expect(bancos.length).toBe(f.proposta.rodadas.length);
+    expect(bancos.at(-1)).toHaveTextContent("Agente financeiro: Itaú (antes: Caixa)");
+  });
+
+  it("the corretor's view shows the agreed bank (valores), an old 'outro' without a name reads 'Outro banco', and the staff reads the accepted composition", async () => {
+    const st = structuredClone(dados("status_em_andamento"));
+    setProcessosApi(adaptador({ status: "status_em_andamento", papel: "corretor", over: { status: async () => st } }).api);
+    montar(`/processos/${st.processo_id}`);
+    expect(await screen.findByTestId("agora")).toHaveTextContent("Agente financeiro");
+    expect(screen.getByTestId("agora")).toHaveTextContent("Caixa");
+    cleanup();
+    st.valores = { ...st.valores, banco: "outro", banco_texto: null };
+    setProcessosApi(adaptador({ status: "status_em_andamento", papel: "corretor", over: { status: async () => st } }).api);
+    montar(`/processos/${st.processo_id}`);
+    expect(await screen.findByTestId("agora")).toHaveTextContent("Outro banco");
+    cleanup();
+    const f = structuredClone(dados("ficha_em_andamento"));
+    f.proposta.composicao_aceita = { ...f.proposta.ultima.composicao, banco: "inter" }; // what was accepted wins over the latest round
+    setProcessosApi(adaptador({ ficha: "ficha_em_andamento", over: { ficha: async () => f } }).api);
+    montar(`/processos/${f.processo_id}`);
+    expect(await screen.findByTestId("agora")).toHaveTextContent("Inter");
+  });
+
+  it("a cash proposal shows no bank anywhere", async () => {
+    const f = structuredClone(dados("ficha_em_andamento"));
+    for (const r of f.proposta.rodadas) { r.composicao.saldo.via = "escritura"; delete r.composicao.banco; }
+    f.proposta.ultima = f.proposta.rodadas.at(-1);
+    setProcessosApi(adaptador({ ficha: "ficha_em_andamento", over: { ficha: async () => f } }).api);
+    montar(`/processos/${f.processo_id}`);
+    const agora = await screen.findByTestId("agora");
+    expect(agora).not.toHaveTextContent("Agente financeiro");
   });
 });

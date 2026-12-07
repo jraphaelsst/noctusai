@@ -12,11 +12,12 @@ import "@testing-library/jest-dom/vitest";
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 
 import { setProcessosApi } from "@/processos/api";
+import { abrirAba } from "@/processos/testing/gestos";
 import { mensagemDoErro } from "@/processos/errors";
 import { Historico, LADO, PAPEL, QuemAcompanha, RESPOSTA, Arquivos } from "@/processos/components/CasoSecoes";
 import FinanceiroCard from "@/processos/components/FinanceiroCard";
 import { adaptador, dados, golden, nomes, recusa } from "@/processos/testing/goldens";
-import { abrirTudo, ator, montar, montarNo, semCodigoCru, textoVisivel } from "@/processos/testing/montar";
+import { ator, montar, montarNo, semCodigoCru, textoVisivel } from "@/processos/testing/montar";
 import { toast } from "sonner";
 
 const forma = (v: unknown): unknown =>
@@ -40,7 +41,6 @@ describe("goldens: every screen renders what the server sends", () => {
     setProcessosApi(api);
     montar(`/processos/${dados(nome).processo_id}`);
     await screen.findByTestId("agora");
-    await abrirTudo();
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
     semCodigoCru(textoVisivel());
     expect(toast.error).not.toHaveBeenCalled();
@@ -51,11 +51,10 @@ describe("goldens: every screen renders what the server sends", () => {
     setProcessosApi(api);
     montar(`/processos/${dados(nome).processo_id}`);
     await screen.findByTestId("agora");
-    await abrirTudo();
     semCodigoCru(textoVisivel());
   });
 
-  it.each([["lista_staff", "dono"], ["lista_corretor", "corretor"]] as const)("%s renders every card", async (nome, papel) => {
+  it.each([["lista_staff", "dono"], ["lista_corretor", "corretor"]] as const)("%s renders every row", async (nome, papel) => {
     setProcessosApi(adaptador({ papel }).api);
     montar("/processos");
     const lista = await screen.findByTestId("lista-processos");
@@ -63,11 +62,11 @@ describe("goldens: every screen renders what the server sends", () => {
     semCodigoCru(textoVisivel());
   });
 
-  it("lista_encerrados is reached by the 'Encerrados' filter", async () => {
+  it("lista_encerrados is reached by the 'Encerrados' tab", async () => {
     setProcessosApi(adaptador({}).api);
     montar("/processos");
     await screen.findByTestId("lista-processos");
-    ator.click(screen.getByRole("button", { name: /Encerrados/ }));
+    abrirAba(/^Encerrados/);
     await waitFor(() => expect(within(screen.getByTestId("lista-processos")).getAllByRole("link")).toHaveLength(dados("lista_encerrados").length));
     semCodigoCru(textoVisivel());
   });

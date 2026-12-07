@@ -111,10 +111,20 @@ export interface Agora {
 }
 
 // ---- lista -----------------------------------------------------------------------------------------------------
-export type FiltroLista = "comigo" | "todos" | "encerrados";
+/** `abertos` = the running cases (the server default, no `situacao`); `todos` = running + closed together; `encerrados` = closed only. */
+export type FiltroLista = "comigo" | "abertos" | "todos" | "encerrados";
+
+/** rev8: where the case is, as one code the whole module colours the same way (see `status.tsx`). */
+export interface StatusRef { codigo: string; rotulo: string }
+/** rev8: the stages as a bar: how many are done of how many, and each one's state. */
+export interface Progresso { feitas: number; total: number; etapas: { trilha: string; rotulo: string; estado: EstadoTrilha }[] }
 
 export interface ProcessoItemCompleto {
   visao: "completa";
+  status?: StatusRef;
+  progresso?: Progresso | null;
+  /** Optional: the value of the proposal, when the server lists it (the column is drawn only then). */
+  valor_proposto_centavos?: number | null;
   processo_id: string;
   versao: number;
   fase: Fase;
@@ -132,6 +142,8 @@ export interface ProcessoItemCompleto {
 }
 export interface ProcessoItemStatus {
   visao: "status";
+  status?: StatusRef;
+  progresso?: Progresso | null;
   processo_id: string;
   imovel: { codigo: string; titulo: string };
   etapa_didatica: { rotulo: string };
@@ -145,11 +157,19 @@ export interface ListaMeta {
   contadores: { decisao?: number; comigo?: number; atrasados?: number; nao_vistos: number; todos: number; encerrados?: number };
   nao_vistos_total: number;
   proximo_cursor: string | null;
+  /** Owner only: totals of the open deals of the selection. */
+  financeiro?: { comissao_total_centavos: number; imposto_nf_centavos: number; liquido_centavos: number; processos_com_financeiro: number };
+}
+/** rev8: counts for the filters (by stage and by person), over the whole selection, not only the page. A TOP-LEVEL key of the list body. */
+export interface Facetas {
+  status?: { codigo: string; rotulo: string; quantidade: number }[];
+  pessoas?: { user_id: string; nome: string; quantidade: number }[];
 }
 export interface Lista {
   data: ProcessoItem[];
   total: number;
   meta: ListaMeta;
+  facetas?: Facetas;
 }
 export interface ListaParams {
   filtro: FiltroLista;
@@ -195,6 +215,8 @@ export interface TrilhaFicha {
 }
 export interface ProcessoFicha {
   processo_id: string;
+  status?: StatusRef;
+  progresso?: Progresso | null;
   versao: number;
   versao_minuta: number | null;
   fase: Fase;
@@ -219,7 +241,7 @@ export interface ProcessoFicha {
   etapa_principal: EtapaPrincipal;
   regua: ReguaItem[];
   trilhas: Record<string, TrilhaFicha>;
-  proposta: { rodada_atual: number; ultima: Rodada | null; rodadas: Rodada[]; forma?: string; validade?: string | null; condicoes?: string | null };
+  proposta: { rodada_atual: number; ultima: Rodada | null; rodadas: Rodada[]; composicao_aceita?: Composicao | null; forma?: string; validade?: string | null; condicoes?: string | null };
   concorrentes: { processo_id: string; lado_atual: string; valor_proposto_centavos: number }[];
   participantes_total: number;
   nao_vistos: number;
@@ -237,6 +259,8 @@ export interface LinhaTempoPublica {
 }
 export interface ProcessoStatus {
   processo_id: string;
+  status?: StatusRef;
+  progresso?: Progresso | null;
   versao: number;
   imovel: { codigo: string; titulo: string };
   etapa_didatica: { rotulo: string; explicacao: string };
@@ -249,7 +273,9 @@ export interface ProcessoStatus {
   agora?: Agora | null;
   passos_possiveis?: Passo[];
   /** Additive (D35): what the corretor sees of the negotiation; values/dates are "previsão" when future. */
-  propostas?: { rodada_n: number; lado: string; criado_em: string; resposta: RespostaRodada; valor_centavos: number | null }[];
+  propostas?: { rodada_n: number; lado: string; criado_em: string; resposta: RespostaRodada; valor_centavos: number | null; banco?: string | null; banco_texto?: string | null; composicao?: { saldo?: { via?: string }; banco?: string | null; banco_texto?: string | null } }[];
+  /** What the corretor sees of the agreed terms (once the proposal is accepted). The bank may sit here or inside `composicao`. */
+  valores?: { banco?: string | null; banco_texto?: string | null; composicao?: { saldo?: { via?: string }; banco?: string | null; banco_texto?: string | null } } | null;
 }
 
 // ---- historico / comentarios -----------------------------------------------------------------------------------
@@ -365,4 +391,27 @@ export interface ComandoResposta {
   status?: ProcessoStatus;
   documento?: Documento;
   recusadas_automaticamente?: string[];
+}
+
+// ---- painel (rev8 GET /metricas) ---------------------------------------------------------------------------------
+export type PeriodoPainel = "30d" | "90d" | "12m" | "tudo";
+export interface Medida { valor: number | null; anterior: number | null }
+export interface Metricas {
+  periodo: { chave: PeriodoPainel; de: string | null; ate: string };
+  anterior: { de: string; ate: string } | null;
+  resumo: Record<
+    | "propostas_recebidas" | "propostas_aceitas" | "taxa_aceite_bps" | "valor_em_negociacao_centavos" | "valor_em_vendas_centavos" | "vendas_concluidas"
+    | "valor_vendido_centavos" | "dias_ate_aceite_mediana" | "dias_ate_conclusao_mediana" | "rodadas_mediana" | "desconto_sobre_tabela_bps_mediana",
+    Medida
+  >;
+  funil: { codigo: string; rotulo: string; quantidade: number; valor_centavos: number | null }[];
+  por_status: { codigo: string; rotulo: string; quantidade: number; valor_centavos: number | null }[];
+  por_mes: { mes: string; recebidas: number; aceitas: number; concluidas: number; valor_aceito_centavos: number | null }[];
+  etapas: { trilha: string; rotulo: string; dias_mediana: number | null; em_andamento: number }[];
+  /** Each person's open deadlines, exclusive buckets (`hoje` + `proximos` = the next 7 days). */
+  prazos_das_pessoas?: { user_id: string; nome: string; atrasados: number; hoje: number; proximos: number; depois: number; sem_prazo: number; total: number }[];
+  corretores: { user_id: string; nome: string; propostas: number; aceitas: number; taxa_aceite_bps: number | null; valor_aceito_centavos: number | null }[];
+  perdas: { codigo: string; rotulo: string; quantidade: number }[];
+  parados: { processo_id: string; imovel_titulo: string; comprador_nome: string | null; status: StatusRef; dias_sem_movimento: number }[];
+  meta?: { casos_analisados: number; teto: number; truncado: boolean; gerado_em: string };
 }

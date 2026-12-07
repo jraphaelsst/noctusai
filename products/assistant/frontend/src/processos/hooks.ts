@@ -15,7 +15,7 @@ import { listOps, useCacheWriteMutation, optimisticId } from "@noctusai/lib/cach
 import { falhaDoUsuario, type Falha } from "./errors";
 import { getProcessosApi, newKey, type UploadBody, type VistoResposta } from "./api";
 import type {
-  Aliquota, ComandoResposta, Comentario, Documento, Eu, Financeiro, ListaParams, Lista, Papel, ProcessoFicha, ProcessoItem, ProcessoStatus,
+  Aliquota, ComandoResposta, Comentario, Documento, Eu, Financeiro, ListaParams, Lista, Metricas, Papel, PeriodoPainel, ProcessoFicha, ProcessoItem, ProcessoStatus,
 } from "./types";
 
 export const processoKeys = {
@@ -37,6 +37,7 @@ export const processoKeys = {
   minuta: (id: string) => [...processoKeys.detail(id), "minuta"] as const,
   financeiro: (id: string) => [...processoKeys.detail(id), "financeiro"] as const,
   aliquota: () => [...processoKeys.all, "aliquota"] as const,
+  metricas: (periodo: string) => [...processoKeys.all, "metricas", periodo] as const,
 };
 
 export type WithSignals<T> = UseQueryResult<T, Error> & { showSkeleton: boolean; isRefreshing: boolean };
@@ -82,6 +83,8 @@ export const useDocumentos = (id: string, enabled = true) => useRead<Documento[]
 export const useParticipantes = (id: string, enabled = true) => useRead(processoKeys.participantes(id), () => getProcessosApi().participantes(id), { enabled });
 export const useMinuta = (id: string, enabled = true) => useRead(processoKeys.minuta(id), () => getProcessosApi().minuta(id), { enabled });
 export const useFinanceiro = (id: string, enabled: boolean) => useRead(processoKeys.financeiro(id), () => getProcessosApi().financeiro(id), { enabled });
+export const useMetricas = (periodo: PeriodoPainel, enabled = true) =>
+  useRead<Metricas>(processoKeys.metricas(periodo), () => getProcessosApi().metricas(periodo), { enabled, staleTime: 60_000, keepPrevious: true });
 export const useAliquota = (enabled: boolean) => useRead(processoKeys.aliquota(), () => getProcessosApi().aliquota(), { enabled, staleTime: 5 * 60_000 });
 
 // ---- cache writes ----------------------------------------------------------------------------------------------
@@ -184,7 +187,7 @@ export function useRegistrarProposta() {
         // Only unfiltered lists of running cases: a search is answered by the server (the settle refetch).
         predicate: (key) => {
           const p = key[2] as ListaParams | undefined;
-          return !!p && !p.q && (p.filtro === "todos" || p.filtro === "comigo");
+          return !!p && !p.q && (p.filtro === "todos" || p.filtro === "abertos" || p.filtro === "comigo");
         },
         commit: (old: Lista | undefined, r, _vars, _ctx, key) => {
           if (!old) return old;

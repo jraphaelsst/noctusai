@@ -14,7 +14,8 @@ import FinanceiroCard from "@/processos/components/FinanceiroCard";
 import { useRegistrarProposta, processoKeys } from "@/processos/hooks";
 import type { Lista } from "@/processos/types";
 import { adaptador, dados, golden } from "@/processos/testing/goldens";
-import { abrirTudo, ator, montar, montarNo } from "@/processos/testing/montar";
+import { ator, montar, montarNo } from "@/processos/testing/montar";
+import { abrirAba, abrirPasso, conferirERegistrar, irAoPagamento, pagarFinanciado } from "@/processos/testing/gestos";
 import { toast } from "sonner";
 
 beforeEach(() => { vi.mocked(toast.success).mockClear(); vi.mocked(toast.error).mockClear(); });
@@ -22,12 +23,15 @@ afterEach(() => { cleanup(); setProcessosApi(null); });
 
 const idDe = (nome: string) => dados(nome).processo_id as string;
 
-/** The first "Outras opções" button of that name, opened. */
-async function abrirOutraOpcao(rotulo: string) {
-  ator.click(await screen.findByText("Outras opções"));
-  ator.click(screen.getByRole("button", { name: rotulo }));
-  return screen.findByRole("form", { name: rotulo });
+/** A step wherever it lives (menu, tab, card), opened: its form (in the drawer). */
+const abrirOutraOpcao = (rotulo: string) => abrirPasso(rotulo);
+/** A counter-proposal asks "same terms" first; the payment form opens on request. */
+async function mudarPagamento(form: HTMLElement) {
+  const botao = within(form).queryByRole("button", { name: /Mudar forma de pagamento/ });
+  if (botao) ator.click(botao);
 }
+/** Picks a chip (a native radio under it). */
+const escolher = (dentro: HTMLElement, rotulo: string | RegExp) => fireEvent.click(within(dentro).getByLabelText(rotulo));
 const chamadasDe = (c: { tipo: string }[], tipo: string) => c.filter((x) => x.tipo === tipo);
 
 describe("L1: the form of payment of a counter-proposal is asked once", () => {
@@ -51,6 +55,7 @@ describe("L1: the form of payment of a counter-proposal is asked once", () => {
     setProcessosApi(api);
     montar(`/processos/${f.processo_id}`);
     const form = await abrirOutraOpcao(ROTULO);
+    await mudarPagamento(form);
     expect(within(form).queryByRole("combobox", { name: /Forma de pagamento/ })).toBeNull();
     expect(within(form).getAllByText(/Forma de pagamento/)).toHaveLength(1); // the radio group's legend only
     fireEvent.submit(form);
@@ -64,6 +69,7 @@ describe("L1: the form of payment of a counter-proposal is asked once", () => {
     setProcessosApi(api);
     montar(`/processos/${f.processo_id}`);
     const form = await abrirOutraOpcao(ROTULO);
+    await mudarPagamento(form);
     ator.click(within(form).getByLabelText("À vista"));
     fireEvent.submit(form);
     await waitFor(() => expect(chamadasDe(chamadas, "comando")).toHaveLength(1));
@@ -78,9 +84,10 @@ describe("L1: the form of payment of a counter-proposal is asked once", () => {
     setProcessosApi(api);
     montar(`/processos/${f.processo_id}`);
     const form = await abrirOutraOpcao(ROTULO);
-    ator.click(within(form).getByLabelText("Financiamento no banco"));
-    ator.choose(within(form).getByLabelText("Banco"), "caixa");
-    ator.choose(within(form).getByLabelText("Como o financiamento será feito"), "vai_fazer_com_a_one");
+    await mudarPagamento(form);
+    ator.click(within(form).getByLabelText(/^Financiamento no banco/));
+    escolher(form, "Caixa");
+    escolher(form, "Vai fazer com a imobiliária");
     fireEvent.submit(form);
     await waitFor(() => expect(chamadasDe(chamadas, "comando")).toHaveLength(1));
     expect(chamadas[0]!.body).toMatchObject({ forma: "financiado", composicao: { saldo: { via: "financiamento_bancario" } } });
@@ -93,6 +100,7 @@ describe("L1: the form of payment of a counter-proposal is asked once", () => {
     setProcessosApi(api);
     montar(`/processos/${f.processo_id}`);
     const form = await abrirOutraOpcao(ROTULO);
+    await mudarPagamento(form);
     ator.click(within(form).getByLabelText("À vista"));
     fireEvent.submit(form);
     await waitFor(() => expect(chamadasDe(chamadas, "comando")).toHaveLength(1));
@@ -109,8 +117,7 @@ describe("L2: a date the field rejects blocks the submit", () => {
     const { api, chamadas } = adaptador({ ficha: nome });
     setProcessosApi(api);
     montar(`/processos/${idDe(nome)}`);
-    ator.click(await screen.findByRole("button", { name: passo.rotulo }));
-    const form = await screen.findByRole("form", { name: passo.rotulo });
+    const form = await abrirPasso(passo.rotulo);
     const campo = within(form).getByLabelText(new RegExp(`^${pede.rotulo}`));
     ator.type(campo, "31/02/2026");
     fireEvent.submit(form);
@@ -129,8 +136,7 @@ describe("L2: a date the field rejects blocks the submit", () => {
     const { api, chamadas } = adaptador({ ficha: nome });
     setProcessosApi(api);
     montar(`/processos/${idDe(nome)}`);
-    ator.click(await screen.findByRole("button", { name: passo.rotulo }));
-    const form = await screen.findByRole("form", { name: passo.rotulo });
+    const form = await abrirPasso(passo.rotulo);
     ator.type(within(form).getByLabelText(new RegExp(`^${pede.rotulo}`)), "05/12");
     fireEvent.submit(form);
     expect(await within(form).findByText(/A data não está certa/)).toBeInTheDocument();
@@ -142,7 +148,8 @@ describe("L2: a date the field rejects blocks the submit", () => {
     setProcessosApi(api);
     montar(`/processos/${idDe("ficha_recebida")}`);
     const form = await abrirOutraOpcao("Fazer contraproposta do vendedor");
-    ator.choose(within(form).getByLabelText("Quando o sinal é pago"), "data");
+    await mudarPagamento(form);
+    escolher(form, "Em uma data");
     ator.type(within(form).getByLabelText("Data do sinal"), "99/99/2026");
     fireEvent.submit(form);
     expect(await within(form).findAllByText(/A data não está certa/)).not.toHaveLength(0);
@@ -153,25 +160,20 @@ describe("L2: a date the field rejects blocks the submit", () => {
     const { api, chamadas } = adaptador({ papel: "corretor" });
     setProcessosApi(api);
     montar("/processos/novo");
-    await screen.findByRole("button", { name: "Registrar proposta" });
-    ator.type(screen.getByLabelText("Qual é o imóvel?"), "ap");
-    ator.click(await screen.findByRole("button", { name: new RegExp(dados("imoveis")[0].codigo) }, { timeout: 3000 }));
-    ator.type(screen.getByLabelText("Nome do comprador"), "Helena Vasconcelos Teste");
-    ator.type(screen.getByLabelText("Valor total da proposta"), "100000000");
-    ator.choose(screen.getByLabelText("Quando o sinal é pago"), "ate_48h");
-    ator.choose(screen.getByLabelText("Banco"), "caixa");
-    ator.choose(screen.getByLabelText("Como o financiamento será feito"), "vai_fazer_com_a_one");
+    await irAoPagamento();
+    await pagarFinanciado("100000000");
     return chamadas;
   }
 
   it("Nova proposta: a validity date in the past (which the field rejects) blocks the registration", async () => {
     const chamadas = await nova();
-    ator.type(screen.getByLabelText("A proposta vale até"), "05/12/2020");
-    ator.click(screen.getByRole("button", { name: "Registrar proposta" }));
+    fireEvent.click(screen.getByRole("button", { name: /Adicionar validade/ }));
+    ator.type(await screen.findByLabelText("A proposta vale até"), "05/12/2020");
+    ator.click(screen.getByRole("button", { name: "Continuar" }));
     expect(await screen.findAllByText(/data da validade não está certa/)).not.toHaveLength(0);
     expect(chamadasDe(chamadas, "registrar")).toHaveLength(0);
     ator.type(screen.getByLabelText("A proposta vale até"), "");
-    ator.click(screen.getByRole("button", { name: "Registrar proposta" }));
+    await conferirERegistrar();
     await waitFor(() => expect(chamadasDe(chamadas, "registrar")).toHaveLength(1)); // empty = no validity, which is allowed
   });
 });
@@ -181,20 +183,14 @@ describe("L4: a value far from the list price is confirmed once", () => {
     const { api, chamadas } = adaptador({ papel: "corretor" });
     setProcessosApi(api);
     montar("/processos/novo");
-    await screen.findByRole("button", { name: "Registrar proposta" });
-    ator.type(screen.getByLabelText("Qual é o imóvel?"), "ap");
-    ator.click(await screen.findByRole("button", { name: new RegExp(dados("imoveis")[0].codigo) }, { timeout: 3000 }));
-    ator.type(screen.getByLabelText("Nome do comprador"), "Helena Vasconcelos Teste");
-    ator.type(screen.getByLabelText("Valor total da proposta"), digitos);
-    ator.choose(screen.getByLabelText("Quando o sinal é pago"), "ate_48h");
-    ator.choose(screen.getByLabelText("Banco"), "caixa");
-    ator.choose(screen.getByLabelText("Como o financiamento será feito"), "vai_fazer_com_a_one");
+    await irAoPagamento();
+    await pagarFinanciado(digitos, false);
     return chamadas;
   }
 
   it("R$ 1.000,00 on a R$ 1.000.000,00 property: asks, shows both values, sends nothing until 'Sim'", async () => {
     const chamadas = await novaComValor("100000");
-    ator.click(screen.getByRole("button", { name: "Registrar proposta" }));
+    await conferirERegistrar();
     const aviso = await screen.findByTestId("confirmar-valor");
     expect(aviso).toHaveTextContent("R$ 1.000,00");
     expect(aviso).toHaveTextContent("R$ 1.000.000,00");
@@ -206,7 +202,7 @@ describe("L4: a value far from the list price is confirmed once", () => {
 
   it("'Não, quero corrigir' sends nothing and puts the cursor back on the value", async () => {
     const chamadas = await novaComValor("100000");
-    ator.click(screen.getByRole("button", { name: "Registrar proposta" }));
+    await conferirERegistrar();
     ator.click(within(await screen.findByTestId("confirmar-valor")).getByRole("button", { name: "Não, quero corrigir" }));
     await waitFor(() => expect(screen.getByLabelText("Valor total da proposta")).toHaveFocus());
     expect(screen.queryByTestId("confirmar-valor")).toBeNull();
@@ -215,7 +211,7 @@ describe("L4: a value far from the list price is confirmed once", () => {
 
   it("an ordinary offer (90% of the list price) and a missing list price are never questioned", async () => {
     const chamadas = await novaComValor("90000000");
-    ator.click(screen.getByRole("button", { name: "Registrar proposta" }));
+    await conferirERegistrar();
     await waitFor(() => expect(chamadasDe(chamadas, "registrar")).toHaveLength(1));
     expect(screen.queryByTestId("confirmar-valor")).toBeNull();
   });
@@ -225,7 +221,7 @@ describe("L4: a value far from the list price is confirmed once", () => {
     setProcessosApi(api);
     montar(`/processos/${idDe("ficha_recebida")}`);
     const form = await abrirOutraOpcao("Fazer contraproposta do vendedor");
-    ator.type(within(form).getByLabelText("Valor total da proposta"), "1000000000"); // one digit too many: R$ 10.000.000,00 against R$ 1.000.000,00
+    ator.type(within(form).getByLabelText(/Valor/), "1000000000"); // one digit too many: R$ 10.000.000,00 against R$ 1.000.000,00
     fireEvent.submit(form);
     const aviso = await within(form).findByTestId("confirmar-valor");
     expect(aviso).toHaveTextContent("R$ 10.000.000,00");
@@ -302,14 +298,12 @@ describe("L5: a step pressed inside 'Etapas' says it went through", () => {
     const passo = dados(nome).passos_possiveis.find((p: any) => p.comando === "documentos_solicitados");
     const { api, chamadas } = adaptador({ ficha: nome });
     setProcessosApi(api);
-    montar(`/processos/${idDe(nome)}`);
-    await screen.findByTestId("agora");
-    await abrirTudo();
-    const etapas = screen.getByRole("heading", { name: "Etapas" }).closest("section")!;
-    ator.click(within(etapas).getByRole("button", { name: passo.rotulo }));
+    montar(`/processos/${idDe(nome)}/etapas?etapa=${passo.trilha}`);
+    const etapa = await screen.findByTestId("passos-da-etapa");
+    ator.click(within(etapa).getByRole("button", { name: passo.rotulo }));
     await waitFor(() => expect(chamadasDe(chamadas, "comando")).toHaveLength(1));
     const frase = `Pronto: ${passo.rotulo.toLowerCase()}.`;
-    await waitFor(() => expect(within(screen.getByTestId("agora")).getByRole("status")).toHaveTextContent(frase));
+    await waitFor(() => expect(screen.getByTestId("aviso")).toHaveTextContent(frase));
     expect(toast.success).toHaveBeenCalledWith(frase);
   });
 });
@@ -361,15 +355,15 @@ describe("L6: how a closed case ended", () => {
 });
 
 describe("L7: 'Todos' means all", () => {
-  it("asks the server for situacao=todos (open and closed together); 'Encerrados' asks situacao=encerrados; the default asks neither", async () => {
+  it("asks the server for situacao=todos (open and closed together) on the Todos tab; 'Encerrados' asks situacao=encerrados", async () => {
     const pedidos: unknown[] = [];
     const base = adaptador({});
     setProcessosApi({ ...base.api, lista: async (p) => { pedidos.push(p.filtro); return base.api.lista(p); } });
-    montar("/processos");
+    montar("/processos/todos");
     await screen.findByTestId("lista-processos");
-    expect(screen.queryByRole("button", { name: "Em andamento" })).toBeNull();
-    ator.click(screen.getByRole("button", { name: "Todos" }));
     await waitFor(() => expect(pedidos).toContain("todos"));
+    abrirAba(/^Encerrados/);
+    await waitFor(() => expect(pedidos).toContain("encerrados"));
   });
 });
 
