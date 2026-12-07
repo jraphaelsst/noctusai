@@ -1,10 +1,11 @@
 """Spike track (Sandeco proposal 5): a `spike/<slug>` branch is never enqueued, integrated or trained.
 
-Also the merge-path leg of the AC <-> test trace: enqueue REPORTS it (shadow) and still queues.
+Also the merge-path leg of the AC <-> test trace: enqueue reports it, and from the hardening date refuses.
 Real git throughout (the guardian's `World`); the only injection is the documented DI seams.
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import sys
@@ -94,7 +95,7 @@ def test_start_ignores_a_non_spike_branch_argument_as_before():
     assert res["branch"] == "feat/x" and "spike_track" not in res
 
 
-def test_enqueue_reports_the_ac_trace_in_shadow_and_still_queues(world):
+def test_enqueue_refuses_a_criterion_without_a_test_from_the_hardening_date(world):
     wt = world.worktree()
     (wt / "specs").mkdir()
     (wt / "specs" / "s.md").write_text("# s\n## Acceptance criteria\n1. one\n2. two\n")
@@ -102,7 +103,11 @@ def test_enqueue_reports_the_ac_trace_in_shadow_and_still_queues(world):
     world.set_counts(wt)
     world.commit(wt, "feat: s\n\nSpec: specs/s.md")
     head = world.push(wt, "feat/x")
-    res = world.enqueue()
+    res = world.enqueue(andon_today=dt.date(2026, 12, 11), recurrence_fn=lambda *a, **k: [])
+    assert (res["status"], res["exit_code"], res["refused"]) == ("needs_resync", 1, "ac_test_trace"), res
+    assert "AC-Elsewhere" in res["message"] and "AC-Config" in res["message"]
+    assert world.mq_refs() == []
+    res = world.enqueue(andon_today=dt.date(2026, 12, 10), recurrence_fn=lambda *a, **k: [])
     assert res["status"] == "queued", res
     tr = res["ac_test_trace"]
     assert tr["mode"] == "warn" and tr["status"] == "missing" and tr["specs"][0]["missing"] == ["2"]

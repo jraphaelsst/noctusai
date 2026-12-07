@@ -13,6 +13,7 @@
     {"match": "keeper:check-storage-bucket-public", "rationale": "A public storage bucket was refused: the zero-public-bucket owner directive (2026-09-17) working as designed."},
     {"match": "keeper:check-lgpd-entry-removal", "rationale": "Removal of an LGPD warning entry was refused: the log is append-only by design."},
     {"match": "deliverable:", "rationale": "Per-branch delivery-contract refusals (behind dev, conflicts, unpushed head, derived files stale, CI red/pending): they tell the branch steward what to resync; branch state, not a recurring defect. Defects in the contract itself are gate-walls rows (GW-53a628ad, GW-a896193f)."},
-    {"match": "merge-path:spike-track:", "rationale": "A spike/<slug> branch was refused at enqueue / integrate / train / steward request: the spike track working as designed (a spike is evidence, never code to ship; exits are a learning note, a spec draft on a normal branch, or dropped)."}
+    {"match": "merge-path:spike-track:", "rationale": "A spike/<slug> branch was refused at enqueue / integrate / train / steward request: the spike track working as designed (a spike is evidence, never code to ship; exits are a learning note, a spec draft on a normal branch, or dropped)."},
+    {"match": "keeper:check-ac-test-trace:missing", "rationale": "A branch citing a spec was refused at enqueue because a criterion has no test: branch state its author fixes (write the test, or declare AC-Elsewhere / AC-Config), not a recurring defect."}
   ]
 }

@@ -85,6 +85,14 @@ On session start, and before any shared-lane action:
    UserPromptSubmit, advisory, fail-open, throttled) renews the holder's OWN lease (heartbeat + pid) via
    `renew_own_lease`; no other session's lease is ever touched (~15 "stale lease" denies).
 
+### From a cloud session (2026-12-07)
+
+The inbox is per machine. In a cloud session (`CLAUDE_CODE_REMOTE=true`) every
+write (`request`, `claim`, `ack`, …) is **refused** with `refused_cloud_session`:
+it would go to the container's own files, which nobody reads. Reads answer with a
+warning. Deliver by committing and pushing the branch, then tell the owner it
+still has to be filed from a session on their machine.
+
 ## 4 · Message formats (the outbox is the record)
 
 | Direction | Message |
