@@ -66,7 +66,7 @@ Arquivo de cada capítulo: `NN-nome-curto.md`. Código executável: `codigo/NN/`
 
 ## Estrutura de um capítulo
 
-Cerca de 6 mil palavras, nesta ordem:
+Cerca de 8 mil palavras, sem contar as fontes, nesta ordem:
 
 1. **O problema em uma frase**
 2. **História e evolução:** linha do tempo; o que doía antes, o que cada passo resolveu e o que criou de novo
@@ -87,6 +87,10 @@ Cerca de 6 mil palavras, nesta ordem:
 
 - **Código foi executado.** Trecho que não rodou leva a marca `não executado`. Número medido traz máquina e versão; número de terceiros traz a fonte.
 - **Nada de palpite.** Toda afirmação técnica se apoia em fonte aberta e lida (documentação oficial, artigo original, livro, blog técnico confiável) ou em experimento executado, com referência numerada `[n]` ao lado. Se as fontes discordam, as duas aparecem. O que não se confirma sai, ou é declarado como não confirmado.
+- **O teste prova o que o texto diz.** O conserto é testado contra a mesma falha que mostrou o problema; o script para quando a checagem falha.
+- **Opinião leva nome.** Preferência nossa vem marcada como "nossa leitura"; um caso de uma empresa não vira regra geral.
+- **A decisão tem um caso completo:** a IA propõe, o leitor questiona, pede evidência que ele mesmo confere e, se quiser, muda a escolha.
+- **Falha nossa ainda aberta não entra no texto público.**
 - **Outra pessoa confere.** Antes de `revisado`, um revisor que não escreveu o capítulo abre as fontes e roda o código.
 - **Todo termo novo é explicado na primeira vez.** O leitor programa, mas pode nunca ter visto o assunto.
 - **Toda escolha mostra o custo.** Nada é "melhor" sem dizer para quê.
