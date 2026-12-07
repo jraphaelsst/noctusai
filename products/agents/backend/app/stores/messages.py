@@ -125,6 +125,11 @@ class MessageStore(Protocol):
         that message, still oldest-first."""
         ...
 
+    def ultima_humano_em(self, org_id: UUID, conversation_id: UUID) -> datetime | None:
+        """When the newest HUMAN (``role='humano'``: anyone from the team) message of the thread was stored, ``None`` when
+        the team never wrote. An unreadable store raises: the caller fails closed."""
+        ...
+
     def update_blocks(
         self,
         org_id: UUID,
@@ -280,6 +285,10 @@ class FakeMessageStore:
             candidates = rows
         page = candidates[-limite:] if limite > 0 else []
         return [self._to_record(r) for r in page]
+
+    def ultima_humano_em(self, org_id: UUID, conversation_id: UUID) -> datetime | None:
+        rows = [r["created_at"] for r in self._rows.get((org_id, conversation_id), []) if r["role"] == "humano"]
+        return max(rows) if rows else None
 
     def update_blocks(
         self,
@@ -467,6 +476,15 @@ class SupabaseMessageStore:
         rows = list(resp.data or [])
         rows.reverse()  # newest-last within the page
         return [self._record(row) for row in rows]
+
+    def ultima_humano_em(self, org_id: UUID, conversation_id: UUID) -> datetime | None:
+        resp = (
+            self._table().select("created_at")
+            .eq("org_id", str(org_id)).eq("conversation_id", str(conversation_id)).eq("role", "humano")
+            .order("created_at", desc=True).limit(1).execute()
+        )
+        rows = resp.data or []
+        return db_ts(rows[0]["created_at"]) if rows else None
 
     def update_blocks(
         self,

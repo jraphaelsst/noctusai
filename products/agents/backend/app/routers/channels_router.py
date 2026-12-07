@@ -49,6 +49,7 @@ from fastapi.routing import APIRoute
 from app.channels import admissao, extracao
 from app.channels import turno as turno_mod
 from app.channels.bubbles import split_into_bubbles
+from app.channels.aviso_equipe import avisar_equipe
 from app.channels.controles import MAX_RETOMADAS_PADRAO, ControleIndisponivel, LeadIdentidade, aplicar_controles
 from app.channels.retention import ChannelRetention
 from app.config import settings
@@ -399,6 +400,11 @@ async def run_channel_turn(
                     msg_store=msg_store, inbound=inbound, conv_store=conv_store)
                 for rec in novos:
                     await publish_event(thread.id, "message.new", turno_mod.mensagem_publica(rec), bus=bus)
+            # The lead wrote to a conversation the team is attending: she stays silent on purpose, so a person is told
+            # (once per team message; best effort, never changes the answer).
+            if thread is not None and ctl.decisao.notificar_equipe and plan.new:
+                await anyio.to_thread.run_sync(lambda: avisar_equipe(
+                    sink=notificacoes, messages=msg_store, org_id=org_id, thread=thread, agent_key=agent.key))
             # An opt-out is honoured in EVERY state (LGPD): a stop word is recorded + the responsible alerted BEFORE the
             # refusal (paused / handed over / off / draining) answers; any other message is refused exactly as before.
             resp = None

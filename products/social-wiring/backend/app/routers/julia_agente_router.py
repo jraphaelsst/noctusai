@@ -403,6 +403,24 @@ async def get_chat_agente(
     return {"data": estado}
 
 
+@router.get("/api/whatsapp/connections/{connection_id}/chats/{chat_id:path}/atendimentos")
+async def get_chat_atendimentos(
+    connection_id: UUID,
+    chat_id: str,
+    auth: tuple = Depends(get_current_user_org),
+    store: WhatsAppConnectionStore = Depends(get_connection_store),
+    client_factory=Depends(get_agents_client_factory),
+) -> dict[str, Any]:
+    """The numbered services (atendimentos) of the lead in ONE conversation -- Conversas draws a divider where each starts.
+    Read from AGENTS (derived from its participant events); `fonte` says `agents` | `indisponivel` | `nenhuma`."""
+    org_id = coerce_org_uuid(auth[2])
+    _record_or_404(store, connection_id, org_id)
+    chat_store = WhatsAppChatStore(admin_supabase=get_admin_client(), org_id=org_id)
+    data = await julia_thread_service.atendimentos_da_conversa(
+        client_factory(org_id), chat_store, connection_id=connection_id, chat_id=chat_id)
+    return {"data": data}
+
+
 @router.post("/api/julia/agente/conexoes/{connection_id}/chats/{chat_id:path}/apagar-dados")
 async def post_apagar_dados(
     connection_id: UUID,
