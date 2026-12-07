@@ -15303,6 +15303,62 @@ _MEETING_PROBES: tuple[GuardProbe, ...] = (
 )
 
 
+def _pre_venda_unique_probe(*, probe_id: str, table: str, guard_name: str, columns: str, first_values: str, second_values: str, rationale: str) -> GuardProbe:
+    """Two inserts of the same key into a pre_venda table inside the rolled-back probe transaction; the second must hit the named unique index.
+    Self-provisioning (no FK, no ambient row): the uuids are generated inside the block."""
+    return GuardProbe(
+        id=probe_id,
+        product="social-wiring",
+        schema=_SW_SCHEMA,
+        guard_name=guard_name,
+        kind="write_refusal",
+        migrations=("407_pre_venda.sql",),
+        rationale=rationale,
+        sql=_do_block(f"""
+DECLARE
+  v_org uuid := gen_random_uuid();
+  v_key uuid := gen_random_uuid();
+BEGIN
+  BEGIN
+    INSERT INTO {_SW_SCHEMA}.{table} ({columns}) VALUES ({first_values});
+    INSERT INTO {_SW_SCHEMA}.{table} ({columns}) VALUES ({second_values});
+    RAISE EXCEPTION 'NOC_PROBE:permitted: second insert of the same key succeeded — the unique guard did not fire';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
+      RAISE;
+    ELSIF SQLERRM LIKE '%{guard_name}%' THEN
+      RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
+    ELSE
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
+    END IF;
+  END;
+END;
+"""),
+    )
+
+
+_PRE_VENDA_PROBES: tuple[GuardProbe, ...] = (
+    _pre_venda_unique_probe(
+        probe_id="pre_venda_casos.aberto_por_pessoa.unique",
+        table="pre_venda_casos",
+        guard_name="uq_pre_venda_casos_aberto_por_pessoa",
+        columns="org_id, caso_id, cliente_id, etapa, com_quem, entrou_em, topo_em, etapa_desde, posse_desde, terminal, atualizado_em",
+        first_values="v_org, gen_random_uuid(), v_key, 'novo', 'primeiro_contato', now(), now(), now(), now(), false, now()",
+        second_values="v_org, gen_random_uuid(), v_key, 'novo', 'primeiro_contato', now(), now(), now(), now(), false, now()",
+        rationale="A person has at most one OPEN case; a second open case for the same (org, person) is refused so intake and a merge can never fork the conversation.",
+    ),
+    _pre_venda_unique_probe(
+        probe_id="pre_venda_papeis.ativo.unique",
+        table="pre_venda_papeis",
+        guard_name="uq_pre_venda_papeis_ativo",
+        columns="org_id, user_id, papel",
+        first_values="v_org, v_key, 'coordenacao'",
+        second_values="v_org, v_key, 'coordenacao'",
+        rationale="A stored role is granted once per (org, user, role) while active, so revoking it once really removes it.",
+    ),
+)
+
+
 DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_MATRICULA_PROBES,
     _ASSISTANT_EVENTOS_APPEND_ONLY_PROBE,
@@ -15476,6 +15532,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_CORE_BROWSER_LOCKDOWN_PROBES,
     *_IGIG_BROWSER_LOCKDOWN_PROBES,
     *_CORE_BRAND_PROBES,
+    *_PRE_VENDA_PROBES,
 )
 
 #: Every `guard_name` the registry proves at least one probe for — the

@@ -75,10 +75,10 @@ class Relogio:
 
 
 class Mundo:
-    def __init__(self) -> None:
+    def __init__(self, es: Optional[FakeEventStore] = None) -> None:
         self.chave_privada = Ed25519PrivateKey.generate()
         self.relogio = Relogio()
-        self.es = FakeEventStore()
+        self.es = es or FakeEventStore()
         registrar_projecoes_fake(self.es)
         self.repo = FakePreVendaRepo(self.es)
         self.fontes = FakeFontes()
