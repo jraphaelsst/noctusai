@@ -20,7 +20,7 @@ The noc process had no sanctioned middle. Work either paid the full process (spe
 | Lands on `dev` | via the merge queue | **never**: `task_branch` refuses to enqueue, integrate or train a `spike/*` branch and `release_steward` refuses to file one (gate `merge-path:spike-track`, each refusal a `deny` event naming the three exits) |
 | Deploy | via `noc-ship` | never |
 
-**Exits (exactly one, recorded on the pointer's `notes` when the spike ends):**
+**Exits (exactly one, recorded with the experiment when the spike ends):**
 1. **Learning note.** What was learned goes to the learning ledger or a findings row (`noc-learn-refine`). It is the default exit.
 2. **Spec draft.** The spike proved something is feasible, so `product-manager` writes the spec on a normal branch. The spike can be cited as evidence of feasibility; claims it supports may be marked confirmed only where they cite real code that stays on `dev`, never the spike's code (`KB § PATTERNS/common/reverse-engineering-craft.md` §3a).
 3. **Dropped.** One line saying why. Dropping is a valid outcome, not a failure.
@@ -34,12 +34,32 @@ The noc process had no sanctioned middle. Work either paid the full process (spe
 python mcp/noctusai/cli.py --task-branch start --task-branch-slug <slug> \
   --task-branch-branch spike/<slug> --task-branch-confirm
 
-# end: saves the exit on the pointer, then discards the worktree, the local and the remote branch
+# end: saves the experiment record + exit, then discards the worktree, the local and the remote branch
 python mcp/noctusai/cli.py --task-branch cleanup --task-branch-slug <slug> --task-branch-branch spike/<slug> \
-  --task-branch-spike-exit "learning|spec|dropped: <note or pointer>" --task-branch-confirm
+  --task-branch-spike-exit "learning|spec|dropped: <note or pointer>" \
+  --task-branch-spike-record "$(cat record.json)" --task-branch-confirm
 ```
 
-**Only the learning is kept (owner, 2026-12-07).** Cleanup refuses a spike with no exit note, and deletes nothing if the note cannot be saved. Once saved, the code goes for good, uncommitted files included. Spikes cannot pile up: `task_branch start` refuses a new one while another is older than 2 days (calendar days since its first commit), and the session-end sweep lists every open spike with its cleanup command.
+**Only the learning is kept (owner, 2026-12-07).** Cleanup refuses a spike with no exit note or no repeatable experiment record, and deletes nothing if either cannot be saved. Once saved, the code goes for good, on this machine and on GitHub, uncommitted files included. This is the owner's standing approval for remote deletion, for `spike/*` only. Spikes cannot pile up: `task_branch start` refuses a new one while another is older than 2 days (calendar days since its first commit), and the session-end sweep lists every open spike with its cleanup command.
+
+## The experiment record: repeatable without the code
+
+A spike is a scientific experiment: somebody else must be able to repeat it, reach the same result and follow the reasoning, after its code is gone (owner, 2026-12-07). The record is one row in `spike-experiments.ndjson` on `origin/ledgers`:
+
+| Field | Holds |
+|---|---|
+| `question` · `hypothesis` | what we asked, and what we expected before running it |
+| `setup` | what the repo does not pin: service versions, input data, accounts, settings |
+| `steps` | the exact commands or actions, in order |
+| `code` (optional) | `{path: content}` of the minimal script the steps need. A step that names a file the spike changed must carry it here, or cleanup refuses |
+| `result` | what was observed, with numbers |
+| `conclusion` | what it means and why, so the decision can be re-argued |
+| `replicates` (optional) | the id of the experiment being retested |
+| `id` · `base_sha` · `exit` · `ts` | added by the tool. `base_sha` pins the code and every lockfile the experiment ran on |
+
+The repository is public: no secret, customer data or private business context in a record. Write it so the experiment runs on sample data.
+
+**Retesting one.** Find it (`noctus.dev.ledger_store action=read name=spike-experiments.ndjson`), start a new spike, write its `code` files, follow its `steps`, and compare with `result`. Today's `dev` answers "is it still true?"; a detached worktree at `base_sha` answers "was it true then?". Close the new spike with `replicates: <id>`, whether it confirmed or contradicted the first.
 
 **Blocking from day one (owner, 2026-12-07).** The merge refusal skips the usual shadow period: it fires only on a branch deliberately named `spike/`.
 

@@ -28,6 +28,7 @@ does not need a place on the integration branch.
 | Ledger | Writer | Writer flipped to the store |
 |---|---|---|
 | `auto-improvement.ndjson` | `noctus.dev.auto_improvement_log` · `_promote` · `_reconcile` · `codify_log` | **flipped** (S3 #1). Rewrites are `update(transform)`; the cache and its keeper hash the dual-read |
+| `spike-experiments.ndjson` | `noctus.dev.task_branch action=cleanup` of a `spike/*` branch | **born on the store** (2026-12-07). One repeatable experiment per discarded spike (`KB § PATTERNS/common/spike-track.md`) |
 | `vector-costs.ndjson` · `vector-signals.ndjson` · `vector-calibration.ndjson` · `dispatch-budget.ndjson` · `absorptions.ndjson` | the pre-commit spool drain (`publish=False`, so no network inside a commit) · `dispatch_budget` · `dispatch_token_log` · `vector_calibration` · `absorption_tracking` | **flipped** (S3 #2). Pre-commit no longer stages `vector-costs.ndjson` |
 | `worktree-salvage.ndjson` | `salvage_before_delete` · `session_end_sweep` · `_worktree_salvage` (mole / cleanup sweeps) | **flipped** (S3 #3). A record whose SHA is already on `origin/dev` is not written; `task_branch` cleanup writes none (it only deletes merged branches) and its dev-push leg is gone |
 | `branch-tree.ndjson` | `noctus.dev.branch_pointer` (`task_branch` pointer ops, `session_end_sweep` auto-heal) | **flipped** (S3 #4). `push_dev=True` publishes to origin/ledgers; `push_dev=False` spools. Keepers `check_branch_tree_mirror` + `check_stale_branch_pointers` and `release` dual-read |

@@ -18,6 +18,7 @@ from tests.test_guardian_pure_push_enqueue import _ENV as _WORLD_ENV, World, sh 
 from tests.test_task_branch import FakeGit, _anc_pairs  # noqa: E402
 from tools.noctus.dev import release_steward as RS  # noqa: E402
 from tools.noctus.dev import spec_trace as ST  # noqa: E402
+from tools.noctus.dev._ledger_store import FileLedger  # noqa: E402
 from tools.noctus.dev import task_branch as T  # noqa: E402
 
 
@@ -129,10 +130,26 @@ class _Pointers:
         return {"ok": self.ok, "row": {}, "push": {"ok": self.ok}, "error": "ledger down"}
 
 
-def _discard(world, ops, *, confirm=True, branch="spike/x", slug="spike-x",
+RECORD = {"question": "Can WhatsApp send a carousel?", "hypothesis": "Yes, with the plain message call.",
+          "setup": "WAHA 2026.11, a test line, no customer data.", "steps": ["run try.py against the test line"],
+          "result": "HTTP 422 on 3 of 3 attempts.", "conclusion": "It needs an approved template first.",
+          "code": {"src/try.py": "print('send carousel')"}}
+
+
+class _BrokenLedger:
+    def append(self, lines, *, message, publish=True):
+        return {"ok": True, "status": "pending"}  # spooled on this machine only: not durable
+
+
+def _ledger(world):
+    return FileLedger(name=ST.SPIKE_LEDGER, path=world.repo.parent / ST.SPIKE_LEDGER)
+
+
+def _discard(world, ops, *, confirm=True, branch="spike/x", slug="spike-x", record=RECORD, ledger=None,
              spike_exit="learning: carousels need a template, see FINDINGS"):
     return T.task_branch(action="cleanup", slug=slug, branch=branch, confirm=confirm, run=world.runner(),
-                         primary_root=str(world.repo), pointer_ops=ops, spike_exit=spike_exit)
+                         primary_root=str(world.repo), pointer_ops=ops, spike_exit=spike_exit, spike_record=record,
+                         spike_ledger=ledger or _ledger(world))
 
 
 def _refs(world) -> str:
@@ -192,3 +209,61 @@ def test_start_is_blocked_while_a_spike_is_past_its_timebox(world, monkeypatch):
 def test_start_is_allowed_while_the_other_spike_is_fresh(world):
     _spike(world)
     assert _start_second(world)["status"] == "planned"
+
+
+# -- repeatable like a lab experiment (owner, 2026-12-07) --------------------------------------------------------
+
+def test_the_saved_experiment_is_enough_to_repeat_it_after_the_code_is_gone(world):
+    wt = _spike(world)
+    (wt / "src" / "try.py").write_text("print('send carousel')")
+    base, head = sh(world.repo, "git", "rev-parse", "origin/dev"), sh(wt, "git", "rev-parse", "HEAD")
+    assert _discard(world, _Pointers())["status"] == "cleaned"
+    row = json.loads(_ledger(world).read_text())
+    assert row["id"] == f"spike/x@{head[:9]}" and row["base_sha"] == base
+    assert {k: row[k] for k in RECORD} == RECORD and not wt.exists()
+
+
+@pytest.mark.parametrize("change", [
+    {"question": ""}, {"hypothesis": None}, {"setup": "x"}, {"result": ""}, {"conclusion": ""},
+    {"steps": []}, {"steps": "run it"}, {"steps": ["check out spike/x and run it"]},
+    {"steps": ["open src/b.txt"]}, {"steps": ["open b.txt"]}, {"typo": "x"}, {"code": {"a": "x" * 40_000}},
+])
+def test_an_unrepeatable_record_deletes_nothing(world, change):
+    wt, ops = _spike(world), _Pointers()
+    res = _discard(world, ops, record={**RECORD, **change})
+    assert res["status"] == "blocked" and res["refused"] == "spike_record", res
+    assert wt.exists() and _refs(world).count("spike/x") == 3 and ops.notes == []
+
+
+def test_a_step_that_uses_an_uncommitted_file_must_carry_it(world):
+    wt = _spike(world)
+    (wt / "probe.py").write_text("x = 1\n")
+    res = _discard(world, _Pointers(), record={**RECORD, "steps": ["python probe.py"]})
+    assert res["refused"] == "spike_record" and "probe.py" in res["reason"] and wt.exists(), res
+
+
+@pytest.mark.parametrize("leak", ["curl -H 'Authorization: Bearer " + "a1" * 15 + "'", "API_KEY=" + "a1" * 15,
+                                  "psql postgres://u:" + "hunter22" + "@db/x", "-----BEGIN " + "PRIVATE KEY-----"])
+def test_a_record_with_a_credential_is_refused_and_not_echoed(world, leak):
+    wt = _spike(world)
+    res = _discard(world, _Pointers(), record={**RECORD, "steps": [leak]})
+    assert res["refused"] == "spike_record" and "credential" in res["reason"] and leak not in json.dumps(res), res
+    assert wt.exists() and not _ledger(world).read_text()
+
+
+def test_naming_an_environment_variable_is_fine(world):
+    _spike(world)
+    res = _discard(world, _Pointers(), record={**RECORD, "steps": ["curl -H \"Authorization: Bearer $WAHA_API_KEY\" x"]})
+    assert res["status"] == "cleaned", res
+
+
+def test_no_record_deletes_nothing(world):
+    wt = _spike(world)
+    res = _discard(world, _Pointers(), record=None)
+    assert res["refused"] == "spike_record" and wt.exists(), res
+
+
+def test_a_record_that_is_not_durable_deletes_nothing(world):
+    wt, ops = _spike(world), _Pointers()
+    res = _discard(world, ops, ledger=_BrokenLedger())
+    assert res["refused"] == "spike_record_not_saved" and wt.exists() and ops.notes == [], res

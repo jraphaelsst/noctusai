@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import fnmatch
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -126,7 +127,7 @@ def spike_message(branch: str, action: str) -> str:
             f"so `{action}` is refused. Its exits: (1) a learning note (learning ledger / findings row), (2) a spec "
             "draft carried by a normal branch (task_branch action=start slug=<slug> -> feat/<slug>; spike code is "
             "rewritten there test-first, never cherry-picked), or (3) dropped, with one line saying why. Record the "
-            "exit and discard it in one call: task_branch action=cleanup spike_exit='learning|spec|dropped: ...'.")
+            "exit and discard it in one call: task_branch action=cleanup spike_exit='learning|spec|dropped: ...' spike_record={...}.")
 
 
 def spike_refusal(branch: str | None, action: str) -> dict[str, Any] | None:
@@ -156,6 +157,61 @@ def spike_exit_problem(exit_note: str | None) -> str | None:
             "(10+ characters after the colon).")
 
 
+SPIKE_LEDGER = "spike-experiments.ndjson"
+SPIKE_RECORD_FIELDS = ("question", "hypothesis", "setup", "result", "conclusion")
+SPIKE_RECORD_MAX = 32_000
+#: Credential shapes refused in a record: it is published on a public repository and never deleted.
+_CREDENTIAL_RE = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY|\beyJ[\w-]{10,}\.[\w-]{10,}\.|\b(?:sk|pk|rk)[-_][\w-]{16,}|\bgh[pousr]_\w{20,}"
+    r"|\bgithub_pat_\w{20,}|\bAKIA[0-9A-Z]{16}|\bAIza[\w-]{30,}|\bsb_secret_\w{10,}|\bxox[abprs]-[\w-]{10,}"
+    r"|://[^/\s:@]+:[^/\s:@$<{]{6,}@|\bBearer\s+[\w.-]{20,}"
+    r"|(?:key|token|secret|password|senha)[\"']?\s*[:=]\s*[\"']?(?![$<{])[A-Za-z0-9_\-]{20,}", re.IGNORECASE)
+
+
+def spike_record_problem(record: Any, *, branch: str, files: list[str]) -> str | None:
+    """``None`` when ``record`` lets somebody repeat the experiment after its code is gone; else what is missing.
+    ``files`` = the paths the spike added or changed: a step that uses one must carry its content in ``code``."""
+    how = ("pass spike_record={question, hypothesis, setup (versions, inputs, accounts, anything outside the repo), "
+           "steps: [exact commands/actions], result (what was observed), conclusion (why), code?: {path: content}, "
+           "replicates?: <experiment id>}.")
+    if not isinstance(record, dict):
+        return f"a spike's code is deleted only once the experiment can be repeated: {how}"
+    unknown = set(record) - {*SPIKE_RECORD_FIELDS, "steps", "code", "replicates"}
+    if unknown:
+        return f"unknown spike_record field(s) {sorted(unknown)}: {how}"
+    short = [f for f in SPIKE_RECORD_FIELDS if not isinstance(record.get(f), str) or len(record[f].strip()) < 10]
+    if short:
+        return f"spike_record needs {', '.join(short)} (10+ characters each): {how}"
+    steps, code = record.get("steps"), record.get("code") or {}
+    if not isinstance(steps, list) or not steps or not all(isinstance(s, str) and s.strip() for s in steps):
+        return f"spike_record.steps must be a non-empty list of exact commands or actions: {how}"
+    if not isinstance(code, dict) or not all(isinstance(k, str) and isinstance(v, str) and v.strip() for k, v in code.items()):
+        return f"spike_record.code must map a path to its content: {how}"
+    text = "\n".join([*steps, record["setup"]])
+    if branch in text:
+        return f"the steps depend on {branch}, which is about to be deleted: put what they need in spike_record.code."
+    lost = [f for f in files if f not in code and (f in text or re.search(rf"(?<![\w.-]){re.escape(Path(f).name)}(?![\w-])", text))]
+    if lost:
+        return f"the steps use {', '.join(lost)}, which will be deleted: put the content in spike_record.code."
+    if any(_CREDENTIAL_RE.search(t) for t in (*[record[f] for f in SPIKE_RECORD_FIELDS], *steps, *code, *code.values())):
+        return "spike_record seems to contain a credential, and it is published: name the environment variable instead."
+    if len(json.dumps(record, ensure_ascii=False)) > SPIKE_RECORD_MAX:
+        return f"spike_record is over {SPIKE_RECORD_MAX} characters: keep only what is needed to repeat the experiment."
+    return None
+
+
+def save_spike_record(record: dict[str, Any], *, branch: str, exit_note: str, base_sha: str, head_sha: str,
+                      ts: str, ledger: Any) -> dict[str, Any]:
+    """Append the experiment to the ledger. ``ok`` only when the row is durable, never when merely spooled."""
+    row = {"id": f"{branch}@{head_sha[:9]}", "ts": ts, "exit": exit_note, "base_sha": base_sha, **record}
+    try:
+        res = ledger.append([json.dumps(row, ensure_ascii=False)], message=f"spike experiment: {branch}")
+    except Exception as exc:  # noqa: BLE001 - the caller deletes nothing when this is not ok
+        return {"ok": False, "id": row["id"], "error": f"{type(exc).__name__}: {exc}"[:400]}
+    ok = isinstance(res, dict) and res.get("status") in ("pushed", "written", "unchanged")
+    return {"ok": ok, "id": row["id"], **({} if ok else {"error": f"not durable yet: {res}"[:400]})}
+
+
 def expired_spikes(git: GitFn, *, dev: str, remote: str = "origin", now: float) -> list[dict[str, Any]]:
     """Local and remote spikes older than the timebox, oldest first. Age = the first commit that is not on ``dev``
     (a spike with no commit yet is dated by the dev commit it sits on). Raises ValueError when unmeasurable."""
@@ -177,5 +233,5 @@ def expired_spikes(git: GitFn, *, dev: str, remote: str = "origin", now: float) 
     return sorted(found.values(), key=lambda r: -r["age_days"])
 
 
-__all__ = ["SPIKE_TIMEBOX_DAYS", "spike_exit_problem", "expired_spikes", "trace", "record", "ac_test_pattern", "subprocess_git", "is_spike", "spike_refusal", "spike_message",
+__all__ = ["SPIKE_LEDGER", "spike_record_problem", "save_spike_record", "SPIKE_TIMEBOX_DAYS", "spike_exit_problem", "expired_spikes", "trace", "record", "ac_test_pattern", "subprocess_git", "is_spike", "spike_refusal", "spike_message",
            "GATE_AC", "GATE_SPIKE", "AC_TEST_MODE", "SHADOW_SINCE", "SPIKE_PREFIX"]

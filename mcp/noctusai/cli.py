@@ -230,16 +230,16 @@ class _DidYouMeanParser(argparse.ArgumentParser):
         self.exit(2, f"{self.prog}: error: {message}\n" + "".join(h + "\n" for h in hints))
 
 
-def _task_branch_score_arg(raw: "str | None") -> "dict | None":
-    """`--task-branch-score` JSON -> the score dict; a malformed value is a loud error, never dropped."""
+def _task_branch_score_arg(raw: "str | None", flag: str = "--task-branch-score") -> "dict | None":
+    """A task-branch JSON flag (`--task-branch-score`, `--task-branch-spike-record`) -> its dict; a malformed value is a loud error, never dropped."""
     if raw is None:
         return None
     try:
         val = json.loads(raw)
     except json.JSONDecodeError as exc:
-        raise SystemExit(f"--task-branch-score must be a JSON object: {exc}")
+        raise SystemExit(f"{flag} must be a JSON object: {exc}")
     if not isinstance(val, dict):
-        raise SystemExit("--task-branch-score must be a JSON object")
+        raise SystemExit(f"{flag} must be a JSON object")
     return val
 
 
@@ -676,7 +676,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--task-branch-brief", default=None, help="With --task-branch action=start: the branch-tree pointer's brief text.")
     parser.add_argument("--task-branch-paths", default=None, help="With --task-branch action=start: comma-separated collision-zone paths for the branch-tree pointer.")
     parser.add_argument("--task-branch-agent", default=None, help="With --task-branch action=start: the branch-tree pointer's agent.")
-    parser.add_argument("--task-branch-spike-exit", default=None, metavar="NOTE", help="With --task-branch cleanup of a spike/* branch: 'learning|spec|dropped: <note>'. The note is saved on the pointer, then the spike's worktree, local and remote branch are discarded.")
+    parser.add_argument("--task-branch-spike-exit", default=None, metavar="NOTE", help="With --task-branch cleanup of a spike/* branch: 'learning|spec|dropped: <note>'. Needs --task-branch-spike-record. Both are saved, then the spike's worktree, local and remote branch are discarded.")
+    parser.add_argument("--task-branch-spike-record", default=None, metavar="JSON", help="With --task-branch cleanup of a spike/* branch: the repeatable experiment as a JSON object {question, hypothesis, setup, steps[], result, conclusion, code?, replicates?}. KB § PATTERNS/common/spike-track.md.")
     parser.add_argument("--task-branch-role", default=None, help="With --task-branch action=start: the branch-tree pointer's role.")
     parser.add_argument("--task-branch-parent", default=None, help="With --task-branch action=start: the branch-tree pointer's parent branch.")
     parser.add_argument("--task-branch-no-wire-env", action="store_true", help="With --task-branch action=start: skip the §5a verification-env auto-wiring (default is to wire it).")
@@ -4880,6 +4881,7 @@ def main():
             role=getattr(args, "task_branch_role", None),
             parent=getattr(args, "task_branch_parent", None),
             spike_exit=getattr(args, "task_branch_spike_exit", None),
+            spike_record=_task_branch_score_arg(getattr(args, "task_branch_spike_record", None), "--task-branch-spike-record"),
         )
         print(json.dumps(r, indent=2, default=str))
         sys.exit(int(r.get("exit_code", 0)))
