@@ -149,18 +149,19 @@ def call(name: str, org: str, **kw: Any) -> str:
 NULL_ORG = "NULL::uuid"
 
 
-def recv(sid: str, n: float, *, org: str = "o", subject: str = "s1", hop: int = 0, kind: str = "alert", max_hop: int = 3) -> str:
-    return call("receive", org, agent_key="watch", subject_key=subject, kind=kind, source="src", source_id=sid, hop=hop,
+def recv(sid: str, n: float, *, org: str = "o", subject: str = "s1", hop: int = 0, kind: str = "alert", max_hop: int = 3,
+         agent: str = "watch") -> str:
+    return call("receive", org, agent_key=agent, subject_key=subject, kind=kind, source="src", source_id=sid, hop=hop,
                 max_hop=max_hop, now=T(n))
 
 
-def on(n: float, *, org: str = "o", **kw: Any) -> str:
-    return call("switch_set", org, agent_key="watch", enabled=True, actor="u1", reason="test", now=T(n), **kw)
+def on(n: float, *, org: str = "o", agent: str = "watch", **kw: Any) -> str:
+    return call("switch_set", org, agent_key=agent, enabled=True, actor="u1", reason="test", now=T(n), **kw)
 
 
-def clm(worker: str, n: float, *, org: str = "o", **kw: Any) -> str:
+def clm(worker: str, n: float, *, org: str = "o", agent: str = "watch", **kw: Any) -> str:
     kw = {"lease_s": 300, "max_attempts": 3, "default_cap": 20} | kw
-    return call("claim", org, worker_id=worker, agent_key="watch", now=T(n), **kw)
+    return call("claim", org, worker_id=worker, agent_key=agent, now=T(n), **kw)
 
 
 RUN = Sql("r->'run'->>'id'")
@@ -449,14 +450,14 @@ SCENARIOS: dict[str, str] = {
   {refused(call('timer_cancel', 'o2', timer_id=Sql("r2->'timer'->>'id'"), now=T(8)), 'ain_timer_not_found')}
   r2 := {call('timers_fire', 'o2', max_hop=3, now=T(100))};
   {need("(r2->>'fired')::int = 0", 'B fires none of A timers')}""",
-    "a cross-org worker serves each org its own events and honours each org's switch": f"""
-  r := {on(0)};
-  r := {recv('a1', 1)};
-  r := {recv('b1', 2, org='o2')};
-  r := {clm('any', 3, org=NULL_ORG)};
+    "a cross-org worker serves each org its own events and honours each org's switch": f"""  -- own agent key: orgs of other scenarios share the schema
+  r := {on(0, agent='xorg')};
+  r := {recv('a1', 1, agent='xorg')};
+  r := {recv('b1', 2, org='o2', agent='xorg')};
+  r := {clm('any', 3, org=NULL_ORG, agent='xorg')};
   {need("r->>'claimed' = 'true' AND (r->'run'->>'org_id')::uuid = o AND r->'events'->0->>'source_id' = 'a1'", 'org A, not B')}
   r2 := {fin(4)};
-  r := {clm('any', 5, org=NULL_ORG)};
+  r := {clm('any', 5, org=NULL_ORG, agent='xorg')};
   {need("r->>'claimed' = 'false'", 'org B never enabled the agent')}""",
     "the structure forbids what the code never does: two live runs, a duplicate event, a rewritten log": f"""
   r := {on(0)};
