@@ -11,12 +11,13 @@ When the lead writes again to a thread:
 |---|---|---|
 | `ativo` | any | answered in the same service |
 | `encerrado` | any | NEW service, answered |
-| `concluido`, `transferido`, `pausado` by a hand-off | yes | silent; message stored; the person attending is notified |
-| `concluido`, `transferido`, `pausado` by a hand-off | no | NEW service, answered |
+| `concluido`, `transferido`, `pausado` by a hand-off | < 24 h since the LATER of the hand-off and the last team message | silent; message stored; the person attending is notified |
+| `concluido`, `transferido`, `pausado` by a hand-off | >= 24 h since that | NEW service, answered |
 | `pausado` by a person's toggle (or the lead opted out) | any | silent, as before |
 
-"Team wrote" = a message with role `humano` (a person, from Conversas or typed on the phone). The hand-off moment itself
-does not count. Window = `JANELA_EQUIPE_PADRAO` (24 h, one constant, `app/channels/atendimentos.py`). Unreadable state fails closed.
+The team gets 24 h from the LATER of the hand-off / takeover moment and its last message (`role=humano`: a person, from
+Conversas or typed on the phone). She never starts a service: no re-engagement follow-up for a handed-off conversation or a
+service reopened after a hand-off (`REENGAJAR_APOS_ENTREGA`, off; "ainda"). Window = `JANELA_EQUIPE_PADRAO` (24 h, one constant, `app/channels/atendimentos.py`). Unreadable state fails closed.
 A hand-off pause is told from a toggle pause by recorded data: `ator_tipo=agente` (any motivo except `seguranca`) or
 `motivo=atendente_assumiu`; the toggle records `ator_tipo=usuario, motivo=toggle_sw`.
 

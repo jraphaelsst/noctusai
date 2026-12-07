@@ -50,6 +50,7 @@ from uuid import UUID
 
 from app.channels.atendimentos import (
     JANELA_EQUIPE_PADRAO,
+    contexto_do_atendimento,
     derivar_atendimentos,
     entrega_a_equipe,
     motivo_do_reinicio,
@@ -63,7 +64,7 @@ logger = logging.getLogger(__name__)
 
 __all__ = [
     "CICLO_NOVO_APOS",
-    "CONTAR_ENTREGA_NA_JANELA",
+    "REENGAJAR_APOS_ENTREGA",
     "JANELA_EQUIPE_PADRAO",
     "MAX_RETOMADAS_PADRAO",
     "GATILHOS",
@@ -121,10 +122,13 @@ STATUS_CONTROLE_INDISPONIVEL = "controle_indisponivel"
 #: An ``encerrado`` participant whose lead writes again after this long starts a NEW cycle.
 CICLO_NOVO_APOS = timedelta(hours=24)
 
-#: Owner rule 2026-12-07 reads "if anyone from the TEAM wrote in the last 24 h". Whether the hand-off moment itself also
-#: starts that clock (a broker gets 24 h from the hand-off even if nobody has written yet) is a separate, UNAPPROVED
-#: reading: off. Flip here, not in the call sites.
-CONTAR_ENTREGA_NA_JANELA = False
+#: Owner rule 2026-12-07 (final wording): the team gets 24 h. The agent stays silent while less than 24 h have passed since
+#: the LATER of the hand-off / takeover moment and the last team message in the thread; from 24 h on, the lead's next
+#: message opens a new service and she answers (window: ``JANELA_EQUIPE_PADRAO``).
+#:
+#: She NEVER starts it: a conversation handed to the team, and a service reopened after a hand-off, get no re-engagement
+#: follow-up -- only a lead message reopens. ONE switch, "ainda" (owner): set True to lift it.
+REENGAJAR_APOS_ENTREGA = False
 
 _MOTIVO_DRENO_INATIVO = "dreno_inativo"
 _MOTIVO_NOVO_LEAD = "novo_lead"
@@ -158,9 +162,12 @@ class ParticipanteView:
     #: on the line) -- told by the recorded actor / motivo. ``False`` = a person's explicit pause (the toggle): silent
     #: until a person resumes. ``concluido`` / ``transferido`` are hand-offs by nature and ignore this flag.
     entrega_a_equipe: bool = False
-    #: When the participant entered its current state (the hand-off moment). Only read when
-    #: :data:`CONTAR_ENTREGA_NA_JANELA` is on.
+    #: When the participant entered its current state (the hand-off moment): the team's 24 h run from the later of this
+    #: and its last message.
     desde: datetime | None = None
+    #: The current (``ativo``) service was reopened out of a hand-off: no re-engagement follow-up while
+    #: :data:`REENGAJAR_APOS_ENTREGA` is off.
+    reaberto_apos_entrega: bool = False
     #: Services (atendimentos) already served in this thread; a reopen opens number ``atendimentos + 1``.
     atendimentos: int = 0
 
@@ -326,6 +333,8 @@ def decidir(
             return _recusa(STATUS_REENGAJAMENTO_IGNORADO, persistir=False)
         if modo == "drenando" and _ociosa(thread, participante, agora, dreno_inatividade_dias):
             return _recusa(STATUS_REENGAJAMENTO_IGNORADO, persistir=False)
+        if participante.reaberto_apos_entrega and not REENGAJAR_APOS_ENTREGA:
+            return _recusa(STATUS_REENGAJAMENTO_IGNORADO, persistir=False)  # only a lead message reopens, never she
         if thread.retomadas_seguidas >= max_retomadas_seguidas:
             return _recusa(STATUS_LIMITE_RETOMADAS, persistir=False)
         return Decisao(status=STATUS_NORMAL, persistir_inbound=False, executar_llm=True)
@@ -359,7 +368,7 @@ def decidir(
         if modo == "drenando":
             return _recusa(status, persistir=True)  # a draining agent opens no new service
         equipe = thread.ultima_mensagem_equipe_em
-        if CONTAR_ENTREGA_NA_JANELA and participante.desde is not None:
+        if participante.desde is not None:
             equipe = max(equipe, participante.desde) if equipe is not None else participante.desde
         if equipe is not None and agora - equipe < janela_equipe:
             return replace(_recusa(status, persistir=True), notificar_equipe=True)
@@ -481,6 +490,14 @@ def _ler_historico_do_estado(
     )
 
 
+def _reaberto_apos_entrega(threads: Any, org_id: UUID, thread: Any, agent_id: UUID, propria: Any) -> bool:
+    """Is the participant's CURRENT service one reopened out of a hand-off (read fail closed)?"""
+    if thread is None or propria is None or propria.estado != "ativo":
+        return False
+    atual = contexto_do_atendimento(threads.list_eventos(org_id, thread.id), agent_id).atual
+    return atual is not None and atual.abertura in ("concluido", "transferido", "pausado")
+
+
 _MAX_TENTATIVAS = 3
 #: decision status -> ``thread_retomada_eventos.resultado`` for a re-engagement that did not run.
 _RESULTADO_RETOMADA = {STATUS_LIMITE_RETOMADAS: "recusada_limite", STATUS_REENGAJAMENTO_IGNORADO: "ignorada"}
@@ -558,6 +575,9 @@ def aplicar_controles(
             propria_lida = next((p for p in participantes if p.agent_id == agent_id), None)
             historico_estado = _ler_historico_do_estado(
                 threads, messages, org_id, thread, agent_id, propria_lida) if gatilho == "mensagem" else None
+            reaberto = (
+                _reaberto_apos_entrega(threads, org_id, thread, agent_id, propria_lida)
+                if gatilho == "reengajamento" else False)
         except Exception as exc:
             logger.exception(
                 "agents.controles.read_failed org_id=%s agent_id=%s cause=%s", org_id, agent_id, type(exc).__name__
@@ -585,6 +605,7 @@ def aplicar_controles(
                 entrega_a_equipe=historico_estado.entrega_a_equipe if historico_estado is not None else False,
                 desde=historico_estado.desde if historico_estado is not None else None,
                 atendimentos=historico_estado.atendimentos if historico_estado is not None else 0,
+                reaberto_apos_entrega=reaberto,
             )
             if propria is not None else None,
             gatilho,

@@ -34,6 +34,9 @@ OUTRO = UUID(int=12)
 REF = {"connection_id": str(UUID(int=77)), "chat_id": "chat-1"}
 LEAD = LeadIdentidade(ref="contato-1")
 AGORA = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
+#: The Fake stores stamp their events with the real clock: the end-to-end tests run "25 h after" it so the hand-off the
+#: test makes is already older than the window, unless the test says otherwise.
+T0 = datetime.now(timezone.utc)
 
 
 class World:
@@ -43,6 +46,7 @@ class World:
         self.messages = FakeMessageStore()
         self.threads = FakeThreadStore(self.conversations)
         self.controles.set(ORG, JULIA, modo="ligado", dreno_inatividade_dias=None)
+        self.agora = T0 + JANELA_EQUIPE_PADRAO + timedelta(hours=1)
 
     def thread(self):
         ref = self.threads.upsert_lead_ref(ORG, "contato-1").id
@@ -55,14 +59,14 @@ class World:
 
     def equipe_escreveu(self, t, *, ha: timedelta):
         rec = self.messages.add(ORG, t.id, "humano", "mensagem da equipe", autor_user_id=uuid4())
-        self.messages._rows[(ORG, t.id)][-1]["created_at"] = AGORA - ha
+        self.messages._rows[(ORG, t.id)][-1]["created_at"] = self.agora - ha
         return rec
 
     def run(self, gatilho="mensagem", **kw):
         return aplicar_controles(
             org_id=ORG, agent_id=JULIA, gatilho=gatilho, channel="whatsapp", channel_ref=REF,
             controles=self.controles, conversations=self.conversations, threads=self.threads,
-            lead=LEAD, messages=kw.pop("messages", self.messages), agora=AGORA, **kw)
+            lead=LEAD, messages=kw.pop("messages", self.messages), agora=kw.pop("agora", self.agora), **kw)
 
 
 @pytest.fixture
@@ -88,6 +92,25 @@ def test_a_team_message_older_than_24h_does_not_hold_her_back(w):
     w.mover(t, "concluido", motivo="qualificacao_concluida")
     w.equipe_escreveu(t, ha=JANELA_EQUIPE_PADRAO + timedelta(minutes=1))
     assert w.run().prosseguir
+
+
+def test_the_hand_off_moment_is_one_of_the_two_clocks(w):
+    t = w.thread()
+    w.mover(t, "concluido", motivo="qualificacao_concluida")
+    entrega = w.threads.list_eventos(ORG, t.id)[-1].created_at
+    quase = w.run(agora=entrega + JANELA_EQUIPE_PADRAO - timedelta(minutes=1))
+    assert not quase.prosseguir and quase.decisao.notificar_equipe
+    assert w.run(agora=entrega + JANELA_EQUIPE_PADRAO).prosseguir  # exactly 24 h: the team's time is up
+
+
+def test_the_last_team_message_is_the_other_clock_and_restarts_the_count(w):
+    t = w.thread()
+    w.mover(t, "concluido", motivo="qualificacao_concluida")
+    entrega = w.threads.list_eventos(ORG, t.id)[-1].created_at
+    w.agora = entrega + timedelta(hours=30)
+    w.equipe_escreveu(t, ha=timedelta(hours=23, minutes=59))  # the team wrote at +6h01: its 24 h run to +30h01
+    assert not w.run().prosseguir
+    assert w.run(agora=entrega + timedelta(hours=6, minutes=1) + JANELA_EQUIPE_PADRAO).prosseguir  # exactly 24 h after it
 
 
 def test_a_team_message_inside_24h_keeps_her_silent_stores_the_message_and_asks_to_notify(w):
@@ -286,12 +309,14 @@ def test_the_window_is_a_parameter_not_a_literal():
     assert not decidir("ligado", thread, part, "mensagem", AGORA, janela_equipe=timedelta(hours=48)).executar_llm
 
 
-def test_the_hand_off_moment_does_not_start_the_clock_under_the_owners_literal_rule():
+def test_the_hand_off_moment_starts_the_teams_clock():
     thread = ThreadView(ultima_mensagem_lead_em=AGORA, ultima_mensagem_equipe_em=None)
     part = ParticipanteView("concluido", AGORA - timedelta(days=5), AGORA - timedelta(minutes=5),
                             desde=AGORA - timedelta(minutes=5))
     d = decidir("ligado", thread, part, "mensagem", AGORA)
-    assert d.executar_llm and d.novo_atendimento == 1
+    assert not d.executar_llm and d.notificar_equipe  # the hand-off moment starts the team's 24 h
+    later = ParticipanteView("concluido", AGORA - timedelta(days=5), AGORA - timedelta(hours=25), desde=AGORA - timedelta(hours=25))
+    assert decidir("ligado", thread, later, "mensagem", AGORA).executar_llm
 
 
 def test_a_kill_switch_or_unreadable_flag_beats_everything():
@@ -300,3 +325,34 @@ def test_a_kill_switch_or_unreadable_flag_beats_everything():
     assert decidir("ligado", thread, part, "mensagem", AGORA, desligado_plataforma=True).status == "agente_desligado_plataforma"
     assert decidir("ligado", thread, part, "mensagem", AGORA, desligado_plataforma=None).http_status == 503
     assert decidir("ligado", thread, part, "mensagem", AGORA, modo_avaliacao=None).http_status == 503
+
+
+# ── she never starts it: no re-engagement after a hand-off ─────────────────
+
+
+def test_a_service_reopened_after_a_hand_off_gets_no_follow_up_but_a_never_handed_off_lead_still_does(w):
+    t = w.thread()
+    assert w.run("reengajamento").status == "normal"  # never handed off: follow-ups are as they were
+    w.mover(t, "concluido", motivo="qualificacao_concluida")
+    assert w.run("reengajamento").status == "reengajamento_ignorado"  # handed to the team: not active
+    assert w.run().prosseguir  # the lead writes after the window: a new service opens, she answers
+    assert w.threads.get_participante(ORG, t.id, JULIA).estado == "ativo"
+    assert w.run("reengajamento").status == "reengajamento_ignorado"  # reopened after a hand-off: only the lead reopens
+
+
+def test_a_service_reopened_out_of_an_ended_conversation_is_not_a_hand_off_and_keeps_its_follow_ups(w):
+    t = w.thread()
+    w.mover(t, "encerrado", ator="sistema", motivo="inatividade")
+    assert w.run().prosseguir
+    assert w.run("reengajamento").status == "normal"
+
+
+@pytest.mark.parametrize("abertura", ["concluido", "transferido", "pausado"])
+def test_the_single_switch_lifts_it_later(monkeypatch, abertura):
+    from app.channels import controles
+
+    part = ParticipanteView("ativo", AGORA - timedelta(days=5), reaberto_apos_entrega=True)
+    thread = ThreadView(ultima_mensagem_lead_em=AGORA)
+    assert decidir("ligado", thread, part, "reengajamento", AGORA).status == "reengajamento_ignorado"
+    monkeypatch.setattr(controles, "REENGAJAR_APOS_ENTREGA", True)
+    assert decidir("ligado", thread, part, "reengajamento", AGORA).status == "normal"
