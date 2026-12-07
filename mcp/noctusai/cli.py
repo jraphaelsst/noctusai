@@ -593,6 +593,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--deploy-confirm", action="store_true", help="With --deploy-pull: actually perform the ff-only merge (a production action). Without it, plan/dry-run only.")
     parser.add_argument("--deploy-target", default="origin/prod", help="With --deploy-pull: the ref the VPS fast-forwards to (default origin/prod).")
     parser.add_argument("--deploy-host", default="noctus-vps", help="With --deploy-pull/--deploy-image: the SSH host alias for the deploy target (default noctus-vps).")
+    parser.add_argument("--absorb-check", choices=["contradictions", "marks"], default=None, help="READ-ONLY: documents the code contradicts, or uncertain claims to recheck (KB § PATTERNS/common/reverse-engineering-craft.md).")
+    parser.add_argument("--absorb-check-path", default=".", help="With --absorb-check: the product folder, spec or study.")
+    parser.add_argument("--absorb-check-code-root", default=None, help="With --absorb-check marks: where the cited file:line evidence lives.")
     parser.add_argument("--deploy-image", metavar="PRODUCT", help="Atomic product-image redeploy with rollback (§2a C2): snapshot :previous → compose pull → up -d → health-probe → roll back on health failure. DRY-RUN unless --deploy-image-confirm; never emits rmi/prune/down. Every confirmed run appends one row to deploys.ndjson on origin/ledgers (ledger_status on the result; a ledger failure never fails the deploy); read them with --deploy-dora. MCP: noctus.dev.deploy_image.")
     parser.add_argument("--deploy-image-confirm", action="store_true", help="With --deploy-image: actually perform the image swap (a production action). Without it, plan/dry-run only.")
     parser.add_argument("--deploy-image-source", default="pull", choices=["pull", "local"], help="With --deploy-image: 'pull' (GHCR model, default) compose-pulls the image; 'local' (build-on-VPS model) swaps an already-built local tag.")
@@ -5483,6 +5486,11 @@ def main():
         r = _ac_matrix(args.ac_matrix, range=args.ac_matrix_range, worktree_path=args.worktree_path)
         print(json.dumps(r, indent=2, default=str))
         sys.exit(0)  # a report, not a gate
+    elif args.absorb_check:
+        from tools.noctus.dev.absorb_check import absorb_check as _absorb_check
+        r = _absorb_check(args.absorb_check, args.absorb_check_path, args.absorb_check_code_root)
+        print(json.dumps(r, indent=2, ensure_ascii=False))
+        sys.exit(0 if r.get("ok") else 1)  # a report, not a gate
     elif args.deploy_dora:
         from tools.noctus.dev.deploy_dora import deploy_dora as _deploy_dora
         r = _deploy_dora(weeks=args.deploy_dora_weeks, product=args.deploy_dora_product)
