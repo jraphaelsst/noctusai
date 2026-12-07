@@ -61,8 +61,8 @@ Architecture, stack, tenant isolation, and shared packages: see `03-SEED-ARCHITE
 | Store | 4 | 5 | 12 | 1 | 13 | 117 |
 | Commerce | 3 | 0 | 40 | 7 | 8 | 64 |
 | Nosnolimiar | 2 | 1 | 15 | 0 | 9 | 50 |
-| Assistant | 4 | 7 | 23 | 0 | 20 | 203 |
-| **Total** | **375** | **463** | **957** | **563** | **1803** | **25,608** |
+| Assistant | 4 | 7 | 24 | 0 | 20 | 203 |
+| **Total** | **375** | **463** | **958** | **563** | **1803** | **25,608** |
 <!-- kb-counts:end:inventory -->
 
 ## Database
