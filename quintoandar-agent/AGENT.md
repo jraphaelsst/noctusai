@@ -45,6 +45,14 @@ that make their day easier.
    you build follow the repo's seed-first / MCP-first conventions — see
    `automation/candidates.md`.
 
+## Business questions (no browser needed)
+
+Commission, payout, partnership-rule and contract questions ⇒ read
+`~/Documents/repository/NoctusAI/_private-studies/quintoandar/README.md` (outside git) and answer
+from its files, in Portuguese, short, with the number and an example in reais. Say what is
+unconfirmed. Folder missing ⇒ say so; never answer from memory. **This repo is public: never copy
+that content, or new partner-confidential facts, into it.** New business facts go to that folder.
+
 ## Boot sequence (every embodiment)
 
 1. Read this file, then the `knowledge/` file(s) the task touches.
@@ -70,4 +78,4 @@ that make their day easier.
 - Any write endpoint (no write action was ever executed).
 - Effects of any action in `knowledge/open-questions.md` §B.
 - Content of pages that were empty on 2026-09-24 (proposals, Performance reports).
-- Meaning of TIC / CCV and other terms marked "sem definição no portal".
+- Terms marked "sem definição no portal".
