@@ -441,13 +441,33 @@ O que a etapa 5 **não** tem: autenticação entre os programas, agendador, limi
 
 ### 4.8 Três acidentes mais duros
 
-*Não executado.* [`falha/provocar_mais.py`](codigo/24/falha/provocar_mais.py) compara as etapas 4 e 5. Abaixo está o que **esperamos** pela leitura do código:
+[`falha/provocar_mais.py`](codigo/24/falha/provocar_mais.py) compara as etapas 4 e 5. O que aconteceu:
 
 | Acidente | Etapa 4 | Etapa 5 |
 |---|---|---|
 | **E. Estoque lento, seis compradores** | a loja trava, até para ver pedido antigo | ver pedido continua rápido; compras ficam pendentes |
 | **F. A loja morre depois de reservar** | café reservado, nenhum pedido | pedido `pendente`; reconciliar confirma, sem baixar de novo |
 | **G. Cancelar, duas respostas perdidas** | devolve dois cafés, e o pedido segue `confirmado` | fica `cancelando`; reconciliar conclui, devolvendo um |
+
+Saída de 7/12/2026, uma execução, com o Mac ocupado (os tempos variam):
+
+```text
+ETAPA 4   (saldo inicial do café: 5)
+  E. estoque lento, 6 compradores: ver um pedido antigo levou 2.85 s (HTTP 200)
+     respostas aos compradores: [503, 503, 503, 503, 503, 503]
+  F. a loja morre depois de reservar 1           pedidos=[]  saldo do café=4
+  G. cancelar, 2 respostas perdidas (HTTP 503)   pedidos=['confirmado']  saldo do café=6
+
+ETAPA 5   (saldo inicial do café: 5)
+  E. estoque lento, 6 compradores: ver um pedido antigo levou 0.01 s (HTTP 200)
+     respostas aos compradores: [202, 202, 202, 202, 202, 202]
+  F. a loja morre depois de reservar 1           pedidos=['pendente']  saldo do café=4
+       ...depois de reconciliar                  pedidos=['confirmado']  saldo do café=4
+  G. cancelar, 2 respostas perdidas (HTTP 200)   pedidos=['cancelando']  saldo do café=5
+       ...depois de reconciliar                  pedidos=['cancelado']  saldo do café=5
+```
+
+No F da etapa 4, some um café sem pedido nenhum. No G, o saldo começa em 5, a compra o leva a 4 e o cancelamento repetido o leva a 6: um café que não existe.
 
 O E vem de uma linha fora do lugar. A etapa 4 chama a rede **dentro** da transação:
 
