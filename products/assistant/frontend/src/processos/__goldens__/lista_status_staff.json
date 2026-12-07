@@ -64,7 +64,8 @@
               "nome": "Gilson"
             },
             "prazo": "2026-12-08"
-          }
+          },
+          "comissao_total_centavos": null
         },
         {
           "visao": "completa",
@@ -122,7 +123,8 @@
               "nome": "Gilson"
             },
             "prazo": "2026-12-08"
-          }
+          },
+          "comissao_total_centavos": null
         },
         {
           "visao": "completa",
@@ -243,7 +245,8 @@
               "nome": "Marina"
             },
             "prazo": null
-          }
+          },
+          "comissao_total_centavos": null
         },
         {
           "visao": "completa",
@@ -364,7 +367,8 @@
               "nome": "Gilson"
             },
             "prazo": null
-          }
+          },
+          "comissao_total_centavos": null
         },
         {
           "visao": "completa",
@@ -413,7 +417,8 @@
               "nome": "Gilson"
             },
             "prazo": null
-          }
+          },
+          "comissao_total_centavos": null
         },
         {
           "visao": "completa",
@@ -552,7 +557,8 @@
               "nome": "Gilson"
             },
             "prazo": null
-          }
+          },
+          "comissao_total_centavos": null
         }
       ],
       "total": 6,

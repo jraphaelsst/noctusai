@@ -127,7 +127,8 @@
               "nome": "Marina"
             },
             "prazo": null
-          }
+          },
+          "comissao_total_centavos": null
         }
       ],
       "total": 1,

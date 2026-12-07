@@ -127,7 +127,8 @@
               "nome": "Marina"
             },
             "prazo": null
-          }
+          },
+          "comissao_total_centavos": null
         },
         {
           "visao": "completa",
@@ -248,7 +249,8 @@
               "nome": "Marina"
             },
             "prazo": null
-          }
+          },
+          "comissao_total_centavos": null
         },
         {
           "visao": "completa",
@@ -297,7 +299,8 @@
               "nome": "Gilson"
             },
             "prazo": null
-          }
+          },
+          "comissao_total_centavos": null
         },
         {
           "visao": "completa",
@@ -346,7 +349,8 @@
               "nome": "Gilson"
             },
             "prazo": null
-          }
+          },
+          "comissao_total_centavos": null
         },
         {
           "visao": "completa",
@@ -395,7 +399,8 @@
               "nome": "Gilson"
             },
             "prazo": null
-          }
+          },
+          "comissao_total_centavos": null
         },
         {
           "visao": "completa",
@@ -534,7 +539,8 @@
               "nome": "Gilson"
             },
             "prazo": null
-          }
+          },
+          "comissao_total_centavos": 5000000
         }
       ],
       "total": 6,

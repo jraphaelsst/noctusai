@@ -10,6 +10,7 @@ import "@testing-library/jest-dom/vitest";
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 
 import { setProcessosApi } from "@/processos/api";
+import { deComposicao, toComposicao } from "@/processos/components/ComposicaoForm";
 import FinanceiroCard from "@/processos/components/FinanceiroCard";
 import { useRegistrarProposta, processoKeys } from "@/processos/hooks";
 import type { Lista } from "@/processos/types";
@@ -87,10 +88,11 @@ describe("L1: the form of payment of a counter-proposal is asked once", () => {
     await mudarPagamento(form);
     ator.click(within(form).getByLabelText(/^Financiamento no banco/));
     escolher(form, "Caixa");
-    escolher(form, "Vai fazer com a imobiliária");
+    expect(within(form).queryByLabelText("Vai fazer com a imobiliária")).toBeNull(); // the origin question is gone (rev8)
     fireEvent.submit(form);
     await waitFor(() => expect(chamadasDe(chamadas, "comando")).toHaveLength(1));
     expect(chamadas[0]!.body).toMatchObject({ forma: "financiado", composicao: { saldo: { via: "financiamento_bancario" } } });
+    expect(chamadas[0]!.body.composicao).not.toHaveProperty("origem_financiamento");
   });
 
   it("a server that no longer lists `forma` (rev7): the switch goes out as the composition alone, the server derives the form", async () => {
@@ -380,5 +382,15 @@ describe("L13: who saved the financeiro", () => {
     setProcessosApi(adaptador({ over: { equipe: async () => [] } }).api);
     montarNo(<FinanceiroCard processoId={idDe("ficha_em_andamento")} baseCentavos={100000000} />);
     expect(await screen.findByText("Atualizado em 01/12/2026.")).toBeInTheDocument();
+  });
+});
+
+describe("the financing origin (rev8: no longer asked)", () => {
+  it("editing an old composition keeps the origin it stored; a new one carries none", () => {
+    const antiga = dados("ficha_em_negociacao").proposta.rodadas[0].composicao;
+    const velha = { ...antiga, saldo: { ...antiga.saldo, via: "financiamento_bancario" }, banco: "caixa", origem_financiamento: "ja_aprovado_fora" };
+    expect(toComposicao(deComposicao(velha)).origem_financiamento).toBe("ja_aprovado_fora");
+    const nova = { ...velha }; delete (nova as any).origem_financiamento;
+    expect(toComposicao(deComposicao(nova))).not.toHaveProperty("origem_financiamento");
   });
 });

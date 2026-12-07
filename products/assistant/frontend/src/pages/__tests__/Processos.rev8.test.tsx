@@ -209,6 +209,20 @@ describe("a case: the shell and its tabs", () => {
     for (const p of ficha.passos_possiveis as { rotulo: string }[]) expect(screen.queryAllByRole("button", { name: p.rotulo, hidden: true }).length, p.rotulo).toBeGreaterThan(0);
   });
 
+  it("Etapas puts the current stage's main action under that stage, the same button as Resumo", async () => {
+    const nome = "ficha_contrato__aguardando_aprovacao";
+    const ficha = dados(nome);
+    const principal = (ficha.passos_possiveis as { tipo: string; rotulo: string; trilha: string }[]).find((p) => p.tipo === "principal")!;
+    expect(principal.trilha).toBe("contrato");
+    setProcessosApi(adaptador({ ficha: nome }).api);
+    montar(`/processos/${ficha.processo_id}/etapas`);
+    const etapas = await screen.findByTestId("etapas");
+    const daEtapa = await within(etapas).findByTestId("passos-da-etapa");
+    expect(within(daEtapa).getByRole("button", { name: principal.rotulo })).toBeInTheDocument();
+    expect(daEtapa.closest("[data-estado='em_andamento']")).toHaveTextContent("Contrato");
+    expect(within(etapas).getAllByRole("button", { name: principal.rotulo })).toHaveLength(1); // not repeated on other stages
+  });
+
   it("the Financeiro tab exists for the dono only", async () => {
     setProcessosApi(adaptador({ ficha: "ficha_em_andamento" }).api);
     montar(`/processos/${dados("ficha_em_andamento").processo_id}`);

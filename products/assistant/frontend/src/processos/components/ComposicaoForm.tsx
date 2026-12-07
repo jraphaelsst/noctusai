@@ -77,7 +77,6 @@ export function validarComposicao(s: ComposicaoState, invalidas: DatasInvalidas 
   if (s.via === "financiamento_bancario") {
     if (!s.banco) e.banco = "Escolha o banco.";
     if (s.banco === "outro" && !s.bancoTexto.trim()) e.bancoTexto = "Diga qual é o banco.";
-    if (!s.origem) e.origem = "Diga como o financiamento será feito.";
   }
   return e;
 }
@@ -92,7 +91,7 @@ export function toComposicao(s: ComposicaoState): Composicao {
     entradas: s.entradas.map((e) => ({ valor_centavos: e.valor ?? 0, marco: e.marco, ...(e.marco === "data" ? { data: e.data } : {}) })),
     fgts_centavos: s.fgts ?? 0,
     saldo: { valor_centavos: Math.max(0, saldoDe(s)), via: s.via || "escritura" },
-    ...(fin ? { banco: s.banco, ...(s.banco === "outro" ? { banco_texto: s.bancoTexto.trim() } : {}), origem_financiamento: s.origem } : {}),
+    ...(fin ? { banco: s.banco, ...(s.banco === "outro" ? { banco_texto: s.bancoTexto.trim() } : {}), ...(s.origem ? { origem_financiamento: s.origem } : {}) } : {}),
   };
 }
 
@@ -260,7 +259,6 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
               <input {...campoProps(`${id}-banco-texto`, erros.bancoTexto)} className={INPUT} value={value.bancoTexto} onChange={(e) => set({ bancoTexto: e.target.value })} />
             </Field>
           ) : null}
-          <Escolhas id={`${id}-origem`} legenda="Como o financiamento será feito" value={value.origem} onChange={(v) => set({ origem: v })} opcoes={catalogo.origens_financiamento} erro={erros.origem} />
         </div>
       ) : null}
 

@@ -70,7 +70,6 @@
                 "via": "financiamento_bancario"
               },
               "banco": "outro",
-              "origem_financiamento": "vai_fazer_com_a_one",
               "banco_texto": "Banco Pequeno S.A."
             },
             "validade": "2026-12-17",
@@ -105,7 +104,6 @@
                   "via": "financiamento_bancario"
                 },
                 "banco": "outro",
-                "origem_financiamento": "vai_fazer_com_a_one",
                 "banco_texto": "Banco Pequeno S.A."
               },
               "validade": "2026-12-17",

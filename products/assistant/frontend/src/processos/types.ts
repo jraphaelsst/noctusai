@@ -125,6 +125,8 @@ export interface ProcessoItemCompleto {
   progresso?: Progresso | null;
   /** Optional: the value of the proposal, when the server lists it (the column is drawn only then). */
   valor_proposto_centavos?: number | null;
+  /** Owner only: this deal's own commission; null until it was launched. Absent for everyone else. */
+  comissao_total_centavos?: number | null;
   processo_id: string;
   versao: number;
   fase: Fase;

@@ -113,7 +113,7 @@ export function Arquivos({ processoId, etapaAtual, comContrato, onFeito }: { pro
 
       <section aria-labelledby="doc-h" className="space-y-3">
         <h2 id="doc-h" className="text-base font-semibold">Documentos</h2>
-        <Estados q={docs} isEmpty={(d) => d.filter(forasDoContrato).length === 0} skeletonRows={1} vazio={<Vazio>Nenhum arquivo ainda. Toque em “Enviar arquivo” para juntar o primeiro.</Vazio>}>
+        <Estados q={docs} isEmpty={(d) => d.filter(forasDoContrato).length === 0} skeletonRows={1} vazio={null}>
           {(d) => <ListaArquivos itens={d.filter(forasDoContrato)} processoId={processoId} />}
         </Estados>
         <input ref={input} id="arquivo-novo" type="file" className="sr-only" tabIndex={-1} aria-label="Escolher arquivo"

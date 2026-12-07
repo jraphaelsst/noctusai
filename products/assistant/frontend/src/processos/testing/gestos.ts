@@ -52,7 +52,6 @@ export async function pagarFinanciado(digitos: string, comSinal = true) {
   ator.type(screen.getByLabelText("Valor total da proposta"), digitos);
   fireEvent.click(screen.getByLabelText(/^Financiado/));
   fireEvent.click(await screen.findByLabelText("Caixa"));
-  fireEvent.click(screen.getByLabelText("Vai fazer com a imobiliária"));
   if (comSinal) {
     abrirDetalhes();
     fireEvent.click(screen.getByRole("button", { name: /Adicionar sinal/ }));

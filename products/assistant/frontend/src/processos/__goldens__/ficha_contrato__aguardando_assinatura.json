@@ -279,8 +279,7 @@
                 "valor_centavos": 72000000,
                 "via": "financiamento_bancario"
               },
-              "banco": "caixa",
-              "origem_financiamento": "vai_fazer_com_a_one"
+              "banco": "caixa"
             },
             "validade": "2026-12-17",
             "criado_em": "2026-12-01T12:00:00+00:00",
@@ -313,8 +312,7 @@
                   "valor_centavos": 75000000,
                   "via": "financiamento_bancario"
                 },
-                "banco": "caixa",
-                "origem_financiamento": "vai_fazer_com_a_one"
+                "banco": "caixa"
               },
               "validade": "2026-12-17",
               "criado_em": "2026-12-01T12:00:02+00:00",
@@ -346,8 +344,7 @@
                   "valor_centavos": 75000000,
                   "via": "financiamento_bancario"
                 },
-                "banco": "caixa",
-                "origem_financiamento": "vai_fazer_com_a_one"
+                "banco": "caixa"
               },
               "validade": null,
               "criado_em": "2026-12-01T12:00:03+00:00",
@@ -379,8 +376,7 @@
                   "valor_centavos": 72000000,
                   "via": "financiamento_bancario"
                 },
-                "banco": "caixa",
-                "origem_financiamento": "vai_fazer_com_a_one"
+                "banco": "caixa"
               },
               "validade": null,
               "criado_em": "2026-12-01T12:00:04+00:00",
@@ -412,8 +408,7 @@
                   "valor_centavos": 72000000,
                   "via": "financiamento_bancario"
                 },
-                "banco": "caixa",
-                "origem_financiamento": "vai_fazer_com_a_one"
+                "banco": "caixa"
               },
               "validade": "2026-12-17",
               "criado_em": "2026-12-01T12:00:00+00:00",
@@ -443,8 +438,7 @@
               "valor_centavos": 72000000,
               "via": "financiamento_bancario"
             },
-            "banco": "caixa",
-            "origem_financiamento": "vai_fazer_com_a_one"
+            "banco": "caixa"
           },
           "forma": "financiado",
           "validade": "2026-12-17",

@@ -54,8 +54,7 @@
               "valor_centavos": 75000000,
               "via": "financiamento_bancario"
             },
-            "banco": "outro",
-            "origem_financiamento": "vai_fazer_com_a_one"
+            "banco": "outro"
           },
           "banco": "outro",
           "banco_texto": "Banco Pequeno S.A."
@@ -87,8 +86,7 @@
                 "valor_centavos": 75000000,
                 "via": "financiamento_bancario"
               },
-              "banco": "outro",
-              "origem_financiamento": "vai_fazer_com_a_one"
+              "banco": "outro"
             },
             "banco": "outro",
             "banco_texto": "Banco Pequeno S.A."

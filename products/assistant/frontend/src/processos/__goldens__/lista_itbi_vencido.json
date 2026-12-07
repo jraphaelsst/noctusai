@@ -127,7 +127,8 @@
               "nome": "Marina"
             },
             "prazo": null
-          }
+          },
+          "comissao_total_centavos": null
         },
         {
           "visao": "completa",
@@ -259,7 +260,8 @@
               "nome": "Marina"
             },
             "prazo": null
-          }
+          },
+          "comissao_total_centavos": null
         },
         {
           "visao": "completa",
@@ -380,7 +382,8 @@
               "nome": "Marina"
             },
             "prazo": null
-          }
+          },
+          "comissao_total_centavos": null
         }
       ],
       "total": 3,

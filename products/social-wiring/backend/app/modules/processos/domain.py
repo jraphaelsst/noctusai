@@ -480,8 +480,9 @@ def validar_composicao(comp: Mapping[str, Any], *, forma: Optional[str] = None, 
             raise invalid("campo_invalido", "Informe o banco do financiamento.", chave="banco")
         if comp.get("banco") == "outro" and exige_texto_do_banco and not comp.get("banco_texto"):
             raise invalid("campo_invalido", "Informe qual é o banco.", chave="banco_texto")
-        if comp.get("origem_financiamento") not in catalog.ORIGENS_FINANCIAMENTO:
-            raise invalid("campo_invalido", "Informe a origem do financiamento.", chave="origem_financiamento")
+        # Optional (nothing reads it): validated against the catalogue only when sent.
+        if comp.get("origem_financiamento") is not None and comp["origem_financiamento"] not in catalog.ORIGENS_FINANCIAMENTO:
+            raise invalid("campo_invalido", "A origem do financiamento não é uma das opções.", chave="origem_financiamento")
     else:
         if comp.get("banco") or comp.get("origem_financiamento") or comp.get("banco_texto"):
             raise invalid("campo_invalido", "Banco e origem só valem com financiamento.", chave="banco")

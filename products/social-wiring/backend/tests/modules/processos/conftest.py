@@ -195,7 +195,7 @@ def composicao_financiada(**over: Any) -> dict[str, Any]:
     """1.000.000,00 = sinal 50.000 + entrada 150.000 + FGTS 50.000 + financiamento 750.000 (integer centavos)."""
     base = {"valor_proposto_centavos": 100_000_000, "sinal": {"valor_centavos": 5_000_000, "vencimento": "ate_48h"},
             "entradas": [{"valor_centavos": 15_000_000, "marco": "na_assinatura"}], "fgts_centavos": 5_000_000,
-            "saldo": {"valor_centavos": 75_000_000, "via": "financiamento_bancario"}, "banco": "caixa", "origem_financiamento": "vai_fazer_com_a_one"}
+            "saldo": {"valor_centavos": 75_000_000, "via": "financiamento_bancario"}, "banco": "caixa"}
     base.update(over)
     return base
 

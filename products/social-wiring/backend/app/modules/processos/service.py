@@ -548,6 +548,8 @@ class ProcessoServico:
         limite = min(max(limite, 1), 100)
         pagina = escolhidos[inicio:inicio + limite]
         proximo = _encode_cursor(inicio + limite) if inicio + limite < len(escolhidos) else None
+        linhas: Optional[dict[str, dict[str, Any]]] = None
+        aliquota: Any = _SEM_LEITURA
         if caller.is_staff:
             nomes = self._nomes(caller.org_id, (set().union(*(self._contexto_de_nomes(p) for p in pagina)) if pagina else set()) | set(por_pessoa), grants)
             facetas["pessoas"] = sorted(({"user_id": u, "nome": (nomes.get(u) or {}).get("nome"), "quantidade": n} for u, n in por_pessoa.items()),
@@ -555,12 +557,19 @@ class ProcessoServico:
             textos = self.repo.ler_textos(caller.org_id, sorted(set().union(*(views.ids_de_texto(p) for p in pagina)) if pagina else set()))
             itens = [{**views.item_staff(p, hoje=hoje, nomes=nomes, textos=textos, imovel=imoveis.get(p.imovel_codigo), nao_vistos=naovistos.get(p.id, 0)),
                       "agora": passos.agora(p, hoje=hoje, nomes=nomes, mostrar_quem=True)} for p in pagina]
+            if caller.is_dono:                  # OWNER ONLY: each deal's own commission (null until launched), from the SAME batch read as the totals
+                linhas = self.repo.ler_financeiros(caller.org_id, sorted({p.id for p in pagina} | {p.id for p in escolhidos if not p.terminal}))
+                aliquota = self._aliquota_se_precisa(caller, linhas)
+                for it, p in zip(itens, pagina):
+                    row = linhas.get(p.id)
+                    it["comissao_total_centavos"] = (self._calcular(caller, p, row, aliquota_do_mes=aliquota)["comissao_total_centavos"]
+                                                     if row is not None and (row.get("versao_financeiro") or 0) > 0 else None)
         else:
             itens = [{**views.item_corretor(p, imovel=imoveis.get(p.imovel_codigo), nao_vistos=naovistos.get(p.id, 0)),
                       "agora": passos.agora(p, hoje=hoje, nomes={}, mostrar_quem=False)} for p in pagina]
         meta: dict[str, Any] = {"contadores": contadores, "responsaveis_validos": self.configuracao(grants, ativos)["validos"] if grants is not None else None, "nao_vistos_total": sum(naovistos.values()), "proximo_cursor": proximo}
         if caller.is_dono:                      # D30/D36: the totals are OWNER-ONLY (open deals of the current selection)
-            meta["financeiro"] = self._totais_financeiros(caller, [p for p in escolhidos if not p.terminal])
+            meta["financeiro"] = self._totais_financeiros(caller, [p for p in escolhidos if not p.terminal], linhas, aliquota)
         return {"data": itens, "total": len(escolhidos), "meta": meta, "facetas": facetas}
 
     def metricas(self, caller: Caller, periodo: Optional[str]) -> dict[str, Any]:
@@ -586,11 +595,16 @@ class ProcessoServico:
         out["meta"] = {"casos_analisados": len(procs), "teto": self.teto_metricas, "truncado": truncado, "gerado_em": self.clock().isoformat()}
         return {"data": out}
 
-    def _totais_financeiros(self, caller: Caller, abertos: list[Processo]) -> dict[str, int]:
-        # ONE batch read of the financeiro rows (<= ceil(MAX_FOLD / LOTE) trips) and ONE read of the org's monthly rate, however many deals
+    def _aliquota_se_precisa(self, caller: Caller, linhas: dict[str, dict[str, Any]]) -> Any:
+        return self.repo.ler_aliquota(caller.org_id) if any(r.get("aliquota_nf_congelada_bps") is None for r in linhas.values()) else None
+
+    def _totais_financeiros(self, caller: Caller, abertos: list[Processo], linhas: Optional[dict[str, dict[str, Any]]] = None, aliquota: Any = _SEM_LEITURA) -> dict[str, int]:
+        # ONE batch read of the financeiro rows (<= ceil(MAX_FOLD / LOTE) trips; the caller may pass the ones it already read) and ONE read of the org's monthly rate
         tot = {"comissao_total_centavos": 0, "imposto_nf_centavos": 0, "liquido_centavos": 0, "processos_com_financeiro": 0}
-        linhas = self.repo.ler_financeiros(caller.org_id, [p.id for p in abertos])
-        aliquota = self.repo.ler_aliquota(caller.org_id) if any(r.get("aliquota_nf_congelada_bps") is None for r in linhas.values()) else None
+        if linhas is None:
+            linhas = self.repo.ler_financeiros(caller.org_id, [p.id for p in abertos])
+        if aliquota is _SEM_LEITURA:
+            aliquota = self._aliquota_se_precisa(caller, linhas)
         for p in abertos:
             row = linhas.get(p.id)
             if row is None:

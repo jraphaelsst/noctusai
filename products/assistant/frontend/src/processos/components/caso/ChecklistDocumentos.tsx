@@ -30,7 +30,7 @@ export function ChecklistDocumentos({ etapas, comProposta }: { etapas: EtapaVist
           <span aria-hidden="true" className={cx("grid h-7 w-7 flex-none place-items-center rounded-full border-2", i.ok ? "border-[#16874b] bg-[#16874b] text-white" : "border-border")}>
             {i.ok ? <Check className="h-4 w-4" /> : null}
           </span>
-          <div><b className="block font-semibold">{i.rotulo}</b><Meta>{i.ok ? "Recebido" : "Ainda falta"}</Meta></div>
+          <div><b className="block font-bold">{i.rotulo}</b><Meta>{i.ok ? "Recebido" : "Ainda falta"}</Meta></div>
         </li>
       ))}
     </ul>
