@@ -1,4 +1,4 @@
--- 405_jobs_lease_ownership.sql -- social_wiring: owner-checked job completion, failure and release
+-- 406_jobs_lease_ownership.sql -- social_wiring: owner-checked job completion, failure and release
 --
 -- Instantiated from noctusai_lib/domain/jobs/migrations/jobs_lease_ownership.sql.template
 -- (schema placeholder -> social_wiring), no other changes. FORWARD-ONLY. MIGRATION FILE ONLY -- not applied by this change.
