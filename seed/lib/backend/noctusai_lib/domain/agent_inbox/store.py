@@ -418,7 +418,7 @@ class FakeInboxLedger:
         with self._lock:
             now, max_hop, limit = self._now(row), int(row.get("max_hop", 3)), int(row.get("limit", 100))
             due: list[tuple[datetime, str, str]] = []
-            for org in ([str(org_id)] if org_id else sorted(self._orgs)):
+            for org in _orgs(org_id, self._orgs):
                 due += [(parse_ts(t["due_at"]), t["id"], org) for t in self._t.select(T_TIMERS, org, eq={"status": TIMER_ACTIVE})
                         if parse_ts(t["due_at"]) <= now]
             fired, events = 0, []

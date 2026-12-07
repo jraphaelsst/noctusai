@@ -146,7 +146,7 @@ def test_p1_an_unknown_send_mode_is_refused(env):
 
 def test_p1_the_send_mode_is_per_org_and_agent(env):
     env.enable(ORG_A, send_mode="auto")
-    env.enable(ORG_B)  # quiet
+    env.enable(ORG_B, send_mode="quiet")
     env.receive("b1", org=ORG_B)
     with pytest.raises(SendNotAllowed):
         env.svc.finish(env.svc.claim(ORG_B, "w", agent_key=AGENT), SendDecision("send", "x", draft={"text": "hi"}))
