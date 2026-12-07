@@ -1,0 +1,325 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos?situacao=todos&status=nova,concluida",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "visao": "completa",
+          "processo_id": "00000000-0000-4000-8000-000000000001",
+          "versao": 2,
+          "fase": "proposta",
+          "modalidade": null,
+          "status": {
+            "codigo": "nova",
+            "rotulo": "Nova"
+          },
+          "progresso": null,
+          "valor_proposto_centavos": 100000000,
+          "imovel": {
+            "codigo": "AP007",
+            "titulo": "Imovel AP007"
+          },
+          "comprador_nome": "Comprador F",
+          "corretor": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Corretor B"
+          },
+          "etapa_principal": {
+            "trilha": "proposta",
+            "rotulo": "Proposta",
+            "subetapa": {
+              "codigo": "recebida",
+              "rotulo": "Recebida"
+            }
+          },
+          "regua": [],
+          "com_quem": {
+            "user_id": "00000000-0000-4000-8000-000000000003",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "proxima_acao": {
+            "texto": "Avaliar proposta",
+            "responsavel": {
+              "user_id": "00000000-0000-4000-8000-000000000003",
+              "nome": "Gilson"
+            },
+            "prazo": "2026-12-08",
+            "prazo_situacao": "no_prazo",
+            "trilha": "proposta"
+          },
+          "prazo_situacao": "no_prazo",
+          "nao_vistos": 2,
+          "ultima_atividade_em": "2026-12-01T12:00:00+00:00",
+          "flags": [],
+          "agora": {
+            "frase": "Proposta recebida, esperando a avaliação.",
+            "com_quem": {
+              "user_id": "00000000-0000-4000-8000-000000000003",
+              "nome": "Gilson"
+            },
+            "prazo": "2026-12-08"
+          }
+        },
+        {
+          "visao": "completa",
+          "processo_id": "00000000-0000-4000-8000-000000000004",
+          "versao": 2,
+          "fase": "proposta",
+          "modalidade": null,
+          "status": {
+            "codigo": "nova",
+            "rotulo": "Nova"
+          },
+          "progresso": null,
+          "valor_proposto_centavos": 100000000,
+          "imovel": {
+            "codigo": "AP006",
+            "titulo": "Imovel AP006"
+          },
+          "comprador_nome": "Comprador E",
+          "corretor": {
+            "user_id": "00000000-0000-4000-8000-000000000005",
+            "nome": "Corretor A"
+          },
+          "etapa_principal": {
+            "trilha": "proposta",
+            "rotulo": "Proposta",
+            "subetapa": {
+              "codigo": "recebida",
+              "rotulo": "Recebida"
+            }
+          },
+          "regua": [],
+          "com_quem": {
+            "user_id": "00000000-0000-4000-8000-000000000003",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "proxima_acao": {
+            "texto": "Avaliar proposta",
+            "responsavel": {
+              "user_id": "00000000-0000-4000-8000-000000000003",
+              "nome": "Gilson"
+            },
+            "prazo": "2026-12-08",
+            "prazo_situacao": "no_prazo",
+            "trilha": "proposta"
+          },
+          "prazo_situacao": "no_prazo",
+          "nao_vistos": 2,
+          "ultima_atividade_em": "2026-12-01T12:00:01+00:00",
+          "flags": [],
+          "agora": {
+            "frase": "Proposta recebida, esperando a avaliação.",
+            "com_quem": {
+              "user_id": "00000000-0000-4000-8000-000000000003",
+              "nome": "Gilson"
+            },
+            "prazo": "2026-12-08"
+          }
+        },
+        {
+          "visao": "completa",
+          "processo_id": "00000000-0000-4000-8000-000000000006",
+          "versao": 41,
+          "fase": "encerrado",
+          "modalidade": "financiado",
+          "status": {
+            "codigo": "concluida",
+            "rotulo": "Concluída"
+          },
+          "progresso": {
+            "feitas": 6,
+            "total": 6,
+            "etapas": [
+              {
+                "trilha": "documentos",
+                "rotulo": "Documentos e certidões",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "contrato",
+                "rotulo": "Contrato de compra e venda",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "sinal",
+                "rotulo": "Sinal",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "financiamento",
+                "rotulo": "Financiamento",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "registro",
+                "rotulo": "Registro",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "encerramento",
+                "rotulo": "Encerramento",
+                "estado": "concluida"
+              }
+            ]
+          },
+          "valor_proposto_centavos": 100000000,
+          "imovel": {
+            "codigo": "AP001",
+            "titulo": "Apartamento 1"
+          },
+          "comprador_nome": "Comprador A",
+          "corretor": {
+            "user_id": "00000000-0000-4000-8000-000000000005",
+            "nome": "Corretor A"
+          },
+          "etapa_principal": {
+            "trilha": "encerrado",
+            "rotulo": "Encerrado",
+            "subetapa": {
+              "codigo": "encerrado",
+              "rotulo": "Encerrado"
+            }
+          },
+          "regua": [
+            {
+              "trilha": "documentos",
+              "rotulo": "Documentos e certidões",
+              "estado": "concluida",
+              "subetapa": {
+                "codigo": "aprovado_pelo_juridico",
+                "rotulo": "Aprovados pelo jurídico"
+              }
+            },
+            {
+              "trilha": "contrato",
+              "rotulo": "Contrato de compra e venda",
+              "estado": "concluida",
+              "subetapa": {
+                "codigo": "assinado",
+                "rotulo": "Assinado"
+              }
+            },
+            {
+              "trilha": "sinal",
+              "rotulo": "Sinal",
+              "estado": "concluida",
+              "subetapa": {
+                "codigo": "pago",
+                "rotulo": "Pago"
+              }
+            },
+            {
+              "trilha": "financiamento",
+              "rotulo": "Financiamento",
+              "estado": "concluida",
+              "subetapa": {
+                "codigo": "assinado",
+                "rotulo": "Assinado"
+              }
+            },
+            {
+              "trilha": "registro",
+              "rotulo": "Registro",
+              "estado": "concluida",
+              "subetapa": {
+                "codigo": "registro_concluido",
+                "rotulo": "Registrado"
+              }
+            },
+            {
+              "trilha": "encerramento",
+              "rotulo": "Encerramento",
+              "estado": "concluida",
+              "subetapa": {
+                "codigo": "nota_fiscal_emitida",
+                "rotulo": "Nota fiscal emitida"
+              }
+            }
+          ],
+          "com_quem": {
+            "user_id": "00000000-0000-4000-8000-000000000003",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "proxima_acao": null,
+          "prazo_situacao": "sem_prazo",
+          "nao_vistos": 2,
+          "ultima_atividade_em": "2026-12-01T12:00:02+00:00",
+          "flags": [],
+          "agora": {
+            "frase": "Venda concluída.",
+            "com_quem": {
+              "user_id": "00000000-0000-4000-8000-000000000003",
+              "nome": "Gilson"
+            },
+            "prazo": null
+          }
+        }
+      ],
+      "total": 3,
+      "meta": {
+        "contadores": {
+          "nao_vistos": 6,
+          "todos": 6,
+          "encerrados": 3,
+          "comigo": 2,
+          "atrasados": 0,
+          "decisao": 2
+        },
+        "responsaveis_validos": true,
+        "nao_vistos_total": 12,
+        "proximo_cursor": null,
+        "financeiro": {
+          "comissao_total_centavos": 0,
+          "imposto_nf_centavos": 0,
+          "liquido_centavos": 0,
+          "processos_com_financeiro": 0
+        }
+      },
+      "facetas": {
+        "status": [
+          {
+            "codigo": "nova",
+            "rotulo": "Nova",
+            "quantidade": 2
+          },
+          {
+            "codigo": "sinal",
+            "rotulo": "Sinal",
+            "quantidade": 1
+          },
+          {
+            "codigo": "concluida",
+            "rotulo": "Concluída",
+            "quantidade": 1
+          },
+          {
+            "codigo": "recusada",
+            "rotulo": "Recusada",
+            "quantidade": 1
+          },
+          {
+            "codigo": "cancelada",
+            "rotulo": "Cancelada",
+            "quantidade": 1
+          }
+        ],
+        "pessoas": [
+          {
+            "user_id": "00000000-0000-4000-8000-000000000003",
+            "nome": "Gilson",
+            "quantidade": 3
+          }
+        ]
+      }
+    }
+  }
+}

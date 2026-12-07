@@ -98,7 +98,8 @@ class Mundo:
             CORRETOR_B: {"papel": "corretor", "nome": "Corretor B", "telefone": "+5511999990005"},
             INATIVO: {"papel": "admin", "nome": "Inativo", "ativo": False},
         })
-        self.repo.permissoes[(ORG, MARINA)] = {"minuta.aprovar"}          # Marina approves minutas in THIS org
+        self.repo.permissoes[(ORG, MARINA)] = {"minuta.aprovar", "processos.responsavel"}       # approves minutas and is the default responsible
+        self.repo.permissoes[(ORG, GILSON)] = {"processos.pos_venda"}                          # the post-sale responsible (rev8: no orphan case)
         self.sender = FakeStaffLineSender()
         self.avisos = AvisosContados(self.repo, self.identidade, self.sender)
         self.cursor = FakeReadCursorStore(self.es)

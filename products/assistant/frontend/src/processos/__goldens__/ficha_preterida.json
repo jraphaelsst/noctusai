@@ -23,6 +23,11 @@
           "em": "2026-12-01T12:00:00+00:00",
           "por": null
         },
+        "status": {
+          "codigo": "preterida",
+          "rotulo": "Outra proposta aceita"
+        },
+        "progresso": null,
         "cancelamento": {
           "motivo": null,
           "em": "2026-12-01T12:00:00+00:00",
@@ -122,6 +127,7 @@
               "respondida_em": null
             }
           ],
+          "composicao_aceita": null,
           "forma": "financiado",
           "validade": "2026-12-17",
           "proxima_acao": null
@@ -135,12 +141,16 @@
           "conceder_acesso": true,
           "encerrar": false,
           "reabrir": true,
-          "ver_financeiro": true
+          "ver_financeiro": true,
+          "definir_responsavel_prazo": false
         },
         "passos_possiveis": [],
         "agora": {
           "frase": "Outra proposta foi aceita para este imóvel.",
-          "com_quem": null,
+          "com_quem": {
+            "user_id": "00000000-0000-4000-8000-000000000003",
+            "nome": "Gilson"
+          },
           "prazo": null
         }
       }

@@ -98,7 +98,8 @@
             },
             "banco": "caixa",
             "origem_financiamento": "vai_fazer_com_a_one"
-          }
+          },
+          "banco": "caixa"
         },
         "propostas": [
           {
@@ -129,7 +130,8 @@
               },
               "banco": "caixa",
               "origem_financiamento": "vai_fazer_com_a_one"
-            }
+            },
+            "banco": "caixa"
           },
           {
             "rodada_n": 2,
@@ -159,7 +161,8 @@
               },
               "banco": "caixa",
               "origem_financiamento": "vai_fazer_com_a_one"
-            }
+            },
+            "banco": "caixa"
           },
           {
             "rodada_n": 3,
@@ -189,7 +192,8 @@
               },
               "banco": "caixa",
               "origem_financiamento": "vai_fazer_com_a_one"
-            }
+            },
+            "banco": "caixa"
           },
           {
             "rodada_n": 4,
@@ -219,7 +223,8 @@
               },
               "banco": "caixa",
               "origem_financiamento": "vai_fazer_com_a_one"
-            }
+            },
+            "banco": "caixa"
           }
         ],
         "datas": [

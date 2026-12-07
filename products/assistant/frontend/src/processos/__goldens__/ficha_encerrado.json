@@ -26,6 +26,46 @@
             "nome": "Gilson"
           }
         },
+        "status": {
+          "codigo": "concluida",
+          "rotulo": "Concluída"
+        },
+        "progresso": {
+          "feitas": 6,
+          "total": 6,
+          "etapas": [
+            {
+              "trilha": "documentos",
+              "rotulo": "Documentos e certidões",
+              "estado": "concluida"
+            },
+            {
+              "trilha": "contrato",
+              "rotulo": "Contrato de compra e venda",
+              "estado": "concluida"
+            },
+            {
+              "trilha": "sinal",
+              "rotulo": "Sinal",
+              "estado": "concluida"
+            },
+            {
+              "trilha": "financiamento",
+              "rotulo": "Financiamento",
+              "estado": "concluida"
+            },
+            {
+              "trilha": "registro",
+              "rotulo": "Registro",
+              "estado": "concluida"
+            },
+            {
+              "trilha": "encerramento",
+              "rotulo": "Encerramento",
+              "estado": "concluida"
+            }
+          ]
+        },
         "cancelamento": null,
         "imovel": {
           "codigo": "AP001",
@@ -395,6 +435,28 @@
               "respondida_em": "2026-12-01T12:00:02+00:00"
             }
           ],
+          "composicao_aceita": {
+            "valor_proposto_centavos": 97000000,
+            "sinal": {
+              "valor_centavos": 5000000,
+              "vencimento": "ate_48h",
+              "data": null
+            },
+            "entradas": [
+              {
+                "valor_centavos": 15000000,
+                "marco": "na_assinatura",
+                "data": null
+              }
+            ],
+            "fgts_centavos": 5000000,
+            "saldo": {
+              "valor_centavos": 72000000,
+              "via": "financiamento_bancario"
+            },
+            "banco": "caixa",
+            "origem_financiamento": "vai_fazer_com_a_one"
+          },
           "forma": "financiado",
           "validade": "2026-12-17",
           "proxima_acao": null
@@ -408,7 +470,8 @@
           "conceder_acesso": true,
           "encerrar": false,
           "reabrir": true,
-          "ver_financeiro": true
+          "ver_financeiro": true,
+          "definir_responsavel_prazo": false
         },
         "passos_possiveis": [
           {
@@ -432,7 +495,10 @@
         ],
         "agora": {
           "frase": "Venda concluída.",
-          "com_quem": null,
+          "com_quem": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson"
+          },
           "prazo": null
         }
       }

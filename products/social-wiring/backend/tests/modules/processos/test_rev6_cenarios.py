@@ -348,20 +348,20 @@ def test_31_arquivos_pdf_e_jpg_em_tres_etapas_reabertos_e_tipo_errado_ou_grande_
 def test_32_dez_recados_prazo_vencido_prazo_de_hoje_e_troca_de_responsavel():
     relogio = {"agora": datetime(2026, 12, 7, 15, 0, tzinfo=timezone.utc)}
     m = Mundo(clock=lambda: relogio["agora"])
+    m.repo.permissoes[(ORG, MARINA)] = {"minuta.aprovar", "processos.responsavel"}           # rev8: the org's default responsible
     j = novo(m, "TESTE 32 recados e prazos", validade=(date(2026, 12, 7) + timedelta(days=10)).isoformat())
     m.ok(j.pid, "proposta_aceita", {})
     for i in range(10):
         assert m.post(f"/{j.pid}/comandos/comentario_adicionado", {"texto": f"Recado {i + 1}", "visibilidade": "equipe"}, JOSI).status_code == 200
     assert m.get(f"/{j.pid}/comentarios").json()["total"] == 10
-    corpo = lambda resp, prazo: {"trilha": "contrato", "responsavel_user_id": resp, "prazo": prazo, "texto": "Revisar o contrato"}
-    passado = m.comando(j.pid, "proxima_acao_definida", corpo(JOSI, "2026-12-06"))
+    corpo = lambda prazo: {"trilha": "contrato", "prazo": prazo, "texto": "Revisar o contrato"}           # rev8: only the deadline after the acceptance
+    passado = m.comando(j.pid, "proxima_acao_definida", corpo("2026-12-06"))
     assert passado.status_code == 422 and passado.json()["code"] == "prazo_no_passado"             # a deadline in the past is refused
-    m.ok(j.pid, "proxima_acao_definida", corpo(JOSI, "2026-12-07"))                                 # today
+    m.ok(j.pid, "proxima_acao_definida", corpo("2026-12-07"))                                       # today
     item = [i for i in m.get("").json()["data"] if i["processo_id"] == j.pid][0]
-    assert item["proxima_acao"]["prazo_situacao"] == "vence_hoje" and item["agora"]["com_quem"]["user_id"] == JOSI
-    m.ok(j.pid, "proxima_acao_definida", corpo(MARINA, "2026-12-08"))                                # the next responsible changed
+    assert item["proxima_acao"]["prazo_situacao"] == "vence_hoje" and item["agora"]["com_quem"]["user_id"] == MARINA      # the org's responsible
+    m.ok(j.pid, "proxima_acao_definida", corpo("2026-12-08"))                                       # the deadline moved
     assert m.get(f"/{j.pid}").json()["data"]["agora"]["com_quem"] == {"user_id": MARINA, "nome": "Marina"}
-    assert any(e["chave"] == "responsavel_mudou" and e["destinatario_user_id"] == MARINA for e in m.repo.envios)
     relogio["agora"] += timedelta(days=3)                                                            # three days later it is LATE
     item = [i for i in m.get("").json()["data"] if i["processo_id"] == j.pid][0]
     assert item["prazo_situacao"] == "atrasado" and m.get("?filtro=atrasados").json()["total"] == 1

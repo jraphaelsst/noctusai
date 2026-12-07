@@ -23,6 +23,31 @@ ESTADOS_TERMINAIS: frozenset[str] = frozenset({"encerrado", "cancelado", "recusa
 ESTADOS_DA_PROPOSTA: frozenset[str] = frozenset(e for e, f in _FASE_DO_ESTADO.items() if f == "proposta")
 
 
+#: rev8: the closed enum a list row carries (colour + chip). Derived from the state and, while the sale runs, from the main stage.
+STATUS: tuple[tuple[str, str], ...] = (
+    ("nova", "Nova"), ("em_avaliacao", "Em avaliação"), ("devolvida", "Devolvida ao corretor"), ("em_negociacao", "Em negociação"),
+    ("expirada", "Expirada"), ("documentos", "Documentos"), ("contrato", "Contrato"), ("sinal", "Sinal"), ("financiamento", "Financiamento"),
+    ("escritura", "Escritura"), ("registro", "Registro"), ("encerramento", "Encerramento"), ("concluida", "Concluída"),
+    ("recusada", "Recusada"), ("desistida", "Desistida"), ("preterida", "Outra proposta aceita"), ("cancelada", "Cancelada"),
+)
+STATUS_ROTULO: dict[str, str] = dict(STATUS)
+#: Process state -> status code for every state that does not depend on the main stage (`em_andamento` does: it takes the stage's code).
+_STATUS_DO_ESTADO = {
+    "recebida": "nova", "em_avaliacao": "em_avaliacao", "devolvida_ao_corretor": "devolvida", "em_negociacao": "em_negociacao",
+    "contraproposta": "em_negociacao", "expirada": "expirada", "encerrado": "concluida", "recusada": "recusada",
+    "desistida": "desistida", "preterida": "preterida", "cancelado": "cancelada",
+}
+#: The statuses of a case that is still open, in screen order; the terminal ones follow (`STATUS` order).
+STATUS_ABERTOS: tuple[str, ...] = tuple(c for c, _ in STATUS[:12])
+PERDAS: tuple[str, ...] = ("recusada", "desistida", "preterida", "cancelada")
+
+
+def status_do(estado: Optional[str], etapa: Optional[str]) -> Optional[dict[str, str]]:
+    """`{codigo, rotulo}` of a case: its state, and for a running sale (`em_andamento`) the code of its main stage `etapa`."""
+    codigo = _STATUS_DO_ESTADO.get(estado or "") or (etapa if estado == "em_andamento" and etapa in STATUS_ROTULO else None)
+    return {"codigo": codigo, "rotulo": STATUS_ROTULO[codigo]} if codigo else None
+
+
 def fase_do_estado(estado: Optional[str]) -> Optional[str]:
     return _FASE_DO_ESTADO.get(estado or "")
 
@@ -116,7 +141,7 @@ def banco_canonico(valor: Any) -> Any:
 
 ORIGENS_FINANCIAMENTO: tuple[str, ...] = ("ja_aprovado_fora", "vai_fazer_com_a_one")
 QUEM_PEDIU: tuple[str, ...] = ("comprador", "vendedor", "advogado_comprador", "advogado_vendedor", "interno")
-VERSAO_CATALOGO = "2026-12-06.1"
+VERSAO_CATALOGO = "2026-12-07.1"
 
 
 def _vr(codigos: Any) -> list[dict[str, str]]:
@@ -139,6 +164,7 @@ def catalogo(*, completo: bool) -> dict[str, Any]:
         "bancos": _vr(BANCOS), "origens_financiamento": _vr(ORIGENS_FINANCIAMENTO),
         "sinal_vencimentos": _vr(pack.SINAL_VENCIMENTOS), "marcos_da_entrada": _vr(pack.MARCOS_DA_ENTRADA),
         "tipos_aviso": [dict(t) for t in TIPOS_AVISO],
+        "status": [{"codigo": c, "rotulo": r} for c, r in STATUS],
     }
     if not completo:
         return base

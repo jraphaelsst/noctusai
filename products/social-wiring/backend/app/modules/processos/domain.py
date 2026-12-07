@@ -27,7 +27,11 @@ from .errors import DomainError, conflict, forbidden, invalid
 PAPEL_PARTICIPANTE = "corretor"
 GRANT_AVALIAR = pack.GRANT_AVALIAR_PROPOSTA
 GRANT_APROVAR_MINUTA = pack.GRANT_APROVAR_MINUTA
+GRANT_RESPONSAVEL = "processos.responsavel"   # rev8: the one user responsible for every step of an accepted sale (org-level default, data)
+GRANT_POS_VENDA = "processos.pos_venda"       # rev8: the one user responsible once the keys were handed over (the post-sale responsible)
 GRANT_DONO = "processos.dono"      # rev6: lifts an org admin to `dono` in this module (identidade.resolver_papel)
+#: org-level settings stored as grants: they say WHO a role is for the module, not what a user may do, so `/eu` does not list them
+GRANTS_DE_CONFIGURACAO = frozenset({GRANT_RESPONSAVEL, GRANT_POS_VENDA})
 
 # --------------------------------------------------------------------------- caller + context
 
@@ -72,6 +76,7 @@ class Ctx:
     agora: datetime
     comando_id: str                      # the Idempotency-Key: every id derived from it makes a retried command a no-op
     donos: tuple[str, ...] = ()          # the org's owner user ids (Gilson): the default responsavel of "avaliar proposta"
+    aprovadores: tuple[str, ...] = ()    # every active user holding `minuta.aprovar` (either one may approve a contract): who is told it waits
     imovel: Optional[dict[str, Any]] = None
     regras_itbi: Mapping[str, int] = field(default_factory=dict)
     corretores_da_org: frozenset[str] = frozenset()   # user ids with the corretor role (grant validation)
@@ -130,6 +135,7 @@ class Rodada:
     criado_por: Optional[str]
     resposta: Optional[str] = None
     respondida_em: Optional[str] = None
+    banco_texto_id: Optional[str] = None     # rev8: the free-text bank when `banco` is `outro` (a text row, never inside the composition)
 
 
 @dataclass
@@ -159,12 +165,16 @@ class Processo:
     trilhas: dict[str, TrilhaEstado] = field(default_factory=dict)
     proxima_acao_proposta: Optional[dict[str, Any]] = None
     composicao_final: Optional[dict[str, Any]] = None
+    banco_texto_id_final: Optional[str] = None
     cancelamento: Optional[dict[str, Any]] = None
     encerramento: Optional[dict[str, Any]] = None
     participantes: dict[str, Participant] = field(default_factory=dict)
     eventos: list[EventoVisto] = field(default_factory=list)
     minuta_versoes: list[dict[str, Any]] = field(default_factory=list)   # [{n, em, por}] -- the versions live in the stream
     minuta_vigente: Optional[dict[str, Any]] = None                       # {n, em, por}: the version the approval pointed at
+    padrao: Optional[str] = None     # READ SIDE, never folded: the org's default responsible (the holder of GRANT_RESPONSAVEL), set by the service on load
+    pos_venda: Optional[str] = None  # READ SIDE: the org's post-sale responsible (the holder of GRANT_POS_VENDA)
+    ativos: Optional[frozenset[str]] = None   # READ SIDE: the org's ACTIVE members (None = not checked); an inactive person is never a responsible
 
     @property
     def existe(self) -> bool:
@@ -198,7 +208,7 @@ def _apply(p: Processo, e: StoredEvent) -> None:
     if t == "proposta_registrada":
         p.estado, p.imovel_codigo, p.corretor_user_id = d["para"], d["imovel_codigo"], d["corretor_user_id"]
         p.forma, p.comprador_texto_id, p.criado_em = d.get("forma"), d.get("comprador_texto_id"), e.occurred_at
-        p.rodadas = [Rodada(1, "comprador", d["composicao"], d.get("validade"), e.occurred_at, ator)]
+        p.rodadas = [Rodada(1, "comprador", d["composicao"], d.get("validade"), e.occurred_at, ator, banco_texto_id=d.get("banco_texto_id"))]
         p.proxima_acao_proposta = d.get("proxima_acao")
         return
     if t == "contrato_versao_gerada":
@@ -214,13 +224,14 @@ def _apply(p: Processo, e: StoredEvent) -> None:
             ultima = p.rodadas[-1]
             if ultima.resposta is None:
                 ultima.resposta, ultima.respondida_em = "contraproposta" if t != "proposta_renovada" else "expirada", e.occurred_at
-        p.rodadas.append(Rodada(len(p.rodadas) + 1, d["lado"], d["composicao"], d.get("validade"), e.occurred_at, ator))
+        p.rodadas.append(Rodada(len(p.rodadas) + 1, d["lado"], d["composicao"], d.get("validade"), e.occurred_at, ator, banco_texto_id=d.get("banco_texto_id")))
         if d.get("forma"):
             p.forma = d["forma"]
     elif t == "proposta_expirada" and p.rodadas:
         p.rodadas[-1].resposta, p.rodadas[-1].respondida_em = "expirada", e.occurred_at
     elif t == "proposta_aceita":
         p.modalidade, p.composicao_final = d["modalidade"], d["composicao"]
+        p.banco_texto_id_final = d.get("banco_texto_id") or (p.rodadas[-1].banco_texto_id if p.rodadas else None)    # accepted as offered: the round's own
         if p.rodadas:
             p.rodadas[-1].resposta, p.rodadas[-1].respondida_em = "aceita", e.occurred_at
         for chave, estado in (d.get("trilhas") or {}).items():
@@ -303,6 +314,45 @@ def fatos(p: Processo, *, sem_nf_autorizado: bool = False) -> set[str]:
     return out
 
 
+#: Sub-states of the closing track in which the KEYS are handed over: that step belongs to the case's corretor (rev8).
+SUBETAPAS_DO_CORRETOR = frozenset({"vendedor_pago", "chaves_agendadas"})
+
+
+def responsavel_atual(p: Processo) -> Optional[str]:
+    """DERIVED on read (never written), so existing cases need no backfill. NO ORPHAN CASES: every case in every state has a responsible, the
+    first ACTIVE person of its chain (an inactive one, or one who left the org, never counts; the chain always ends in the post-sale responsible):
+      - ended case (concluida, recusada, desistida, preterida, cancelada): the post-sale responsible;
+      - proposal phase: the responsible of its next action, else the case's corretor, else the post-sale responsible;
+      - accepted sale: the org's default responsible (she also issues the invoice, so "keys delivered, invoice pending" is hers); the key handover
+        itself (`vendedor_pago`, `chaves_agendadas`, keys not yet delivered) is the case's corretor;
+      - accepted sale once BOTH `chaves_entregues` and `nota_fiscal_emitida` happened (in any order): the post-sale responsible. An invoice issued
+        before the keys stays with the default responsible until the handover.
+    None only when the post-sale responsible itself is not configured / not active: a configuration error, refused loudly by the commands that
+    would orphan a case and flagged by `GET /configuracao` and `meta`."""
+    if p.terminal or not p.estado:
+        cadeia: list[Optional[str]] = [p.pos_venda]
+    elif p.fase == "proposta":
+        a = p.proxima_acao_proposta
+        cadeia = [str(a["responsavel_user_id"]) if a and a.get("responsavel_user_id") else None, p.corretor_user_id, p.pos_venda]
+    elif {"chaves_entregues", "nota_fiscal_emitida"} <= {e.tipo for e in p.eventos}:
+        cadeia = [p.pos_venda]
+    else:
+        ep = etapa_principal(p)
+        if ep["trilha"] == "encerramento" and ep["subetapa"]["codigo"] in SUBETAPAS_DO_CORRETOR and not any(e.tipo == "chaves_entregues" for e in p.eventos):
+            cadeia = [p.corretor_user_id, p.pos_venda]
+        else:
+            cadeia = [p.padrao, p.pos_venda]
+    for u in cadeia:
+        if u and (p.ativos is None or u in p.ativos):
+            return u
+    return None
+
+
+def aguarda_aprovacao_do_contrato(p: Processo) -> bool:
+    ccv = p.trilhas.get("contrato")
+    return bool(not p.terminal and ccv and ccv.estado == "aguardando_aprovacao")
+
+
 def prazo_de(proxima: Optional[Mapping[str, Any]]) -> Optional[date]:
     if not proxima or not proxima.get("prazo"):
         return None
@@ -314,6 +364,30 @@ def prazo_situacao(proxima: Optional[Mapping[str, Any]], hoje: date) -> str:
     if pz is None:
         return "sem_prazo"
     return "atrasado" if pz < hoje else ("vence_hoje" if pz == hoje else "no_prazo")
+
+
+def acoes_do_caso(p: "Processo") -> list[Mapping[str, Any]]:
+    """Every next action a case carries (tracks + the proposal's). The list's late counter and the dashboard's buckets both read THIS."""
+    return [t.proxima_acao for t in p.trilhas.values() if t.proxima_acao] + ([p.proxima_acao_proposta] if p.proxima_acao_proposta else [])
+
+
+def caso_atrasado(p: "Processo", hoje: date) -> bool:
+    return not p.terminal and any(prazo_situacao(a, hoje) == "atrasado" for a in acoes_do_caso(p))
+
+
+DIAS_PROXIMOS = 7      # "proximos" = the nearest deadline falls in the 7 days after today
+
+
+def balde_de_prazo(p: "Processo", hoje: date) -> str:
+    """Where an OPEN case sits in the per-person deadline table: atrasados (the list's own late rule) > hoje > proximos (1..7 days) > depois
+    (further) > sem_prazo (no next action carries a deadline). One bucket per case, so the buckets of a person sum to his open cases."""
+    if caso_atrasado(p, hoje):
+        return "atrasados"
+    prazos = [pz for pz in (prazo_de(a) for a in acoes_do_caso(p)) if pz is not None]
+    if not prazos:
+        return "sem_prazo"
+    primeiro = min(prazos)
+    return "hoje" if primeiro == hoje else ("proximos" if (primeiro - hoje).days <= DIAS_PROXIMOS else "depois")
 
 
 def etapa_principal(p: Processo) -> dict[str, Any]:
@@ -547,13 +621,12 @@ def decidir_criacao(body: Mapping[str, Any], caller: Caller, ctx: Ctx, processo_
     condicoes = _texto(ctx, d, "condicoes", "condicoes", body.get("condicoes"))
     _texto(ctx, d, "comprador_telefone", "comprador_telefone", body.get("comprador_telefone"))
     _texto(ctx, d, "comprador_documento", "comprador_documento", body.get("comprador_documento"))
-    if comp.get("banco") == "outro":
-        _texto(ctx, d, "banco_texto", "banco_texto", body["composicao"].get("banco_texto"))
+    banco_txt = _texto(ctx, d, "banco_texto", "banco_texto", body["composicao"].get("banco_texto")) if comp.get("banco") == "outro" else None
     dono = _donos_ou_erro(ctx)
     d.eventos.append(("proposta_registrada", {
         "para": para, "imovel_codigo": ctx.imovel["codigo"], "corretor_user_id": corretor, "forma": forma,
         "validade": body.get("validade"), "composicao": _sem_texto_livre(comp), "comprador_texto_id": comprador,
-        "condicoes_texto_id": condicoes, "origem": "corretor" if not caller.is_staff else "equipe",
+        "condicoes_texto_id": condicoes, "banco_texto_id": banco_txt, "origem": "corretor" if not caller.is_staff else "equipe",
         "proxima_acao": _meta_proxima(dono, "avaliar_proposta", _mais_dias(ctx.hoje, 1)),
     }))
     d.eventos.append(("acesso_concedido", {"user_id": corretor, "papel": PAPEL_PARTICIPANTE}))
@@ -602,10 +675,10 @@ def _h_contraproposta(evento: str, body: Mapping[str, Any], p: Processo, caller:
         raise invalid("campo_invalido", "Valor inválido para lado.", chave="lado")
     if body.get("condicoes"):
         _texto(ctx, d, "condicoes", "condicoes", body["condicoes"])
-    if comp.get("banco") == "outro":
-        _texto(ctx, d, "banco_texto", "banco_texto", body["composicao"].get("banco_texto"))
+    banco_txt = _texto(ctx, d, "banco_texto", "banco_texto", body["composicao"].get("banco_texto")) if comp.get("banco") == "outro" else None
     d.eventos.append((evento, {
         "de": p.estado, "para": para, "lado": lado, "composicao": _sem_texto_livre(comp), "validade": body.get("validade"), "forma": forma,
+        "banco_texto_id": banco_txt,
         "proxima_acao": _meta_proxima(_donos_ou_erro(ctx), "avaliar_contraproposta", _mais_dias(ctx.hoje, 1))}))
     d.avisos.append(AvisoPedido("proposta_registrada", tuple(ctx.donos), p.imovel_codigo))
     return d
@@ -640,11 +713,10 @@ def _h_aceita(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller,
     if ctx.outro_aceito_no_imovel:
         raise conflict("imovel_ja_com_proposta_aceita")
     d = Decisao(preterir_concorrentes=True)
-    if comp.get("banco") == "outro" and not padrao:
-        _texto(ctx, d, "banco_texto", "banco_texto", body["composicao"].get("banco_texto"))
+    banco_txt = _texto(ctx, d, "banco_texto", "banco_texto", body["composicao"].get("banco_texto")) if comp.get("banco") == "outro" and not padrao else None
     abertas = {t.chave: t.estado_inicial for t in pack.trilhas_para(modalidade)}
     d.eventos.append((evento, {"de": p.estado, "para": para, "modalidade": modalidade, "composicao": _sem_texto_livre(comp),
-                               "trilhas": abertas, "proxima_acao": None}))
+                               "banco_texto_id": banco_txt, "trilhas": abertas, "proxima_acao": None}))
     if p.corretor_user_id:
         d.avisos.append(AvisoPedido("etapa_mudou", (p.corretor_user_id,), p.imovel_codigo, "Contrato"))
     return d
@@ -753,11 +825,20 @@ def _h_proxima_acao(evento: str, body: Mapping[str, Any], p: Processo, caller: C
     prazo = body.get("prazo")
     if prazo is not None and (not _data_ok(prazo) or prazo < ctx.hoje.isoformat()):
         raise invalid("prazo_no_passado" if _data_ok(prazo) else "campo_invalido", chave="prazo")
-    tid = _texto(ctx, d, "proxima_acao", "proxima_acao", body["texto"])
-    proxima = {"responsavel_user_id": str(body["responsavel_user_id"]), "texto_id": tid, "prazo": prazo}
+    if chave == "proposta":                      # proposal phase: unchanged, a responsible and a text are asked
+        for k in ("responsavel_user_id", "texto"):
+            if body.get(k) in (None, ""):
+                raise invalid("campo_invalido", "Campo obrigatório.", chave=k)
+        quem, texto = str(body["responsavel_user_id"]), body["texto"]
+    else:                                        # accepted sale (rev8): the responsible is the org's, derived on read; staff sets ONLY the deadline
+        if body.get("responsavel_user_id") is not None:
+            raise invalid("campo_invalido", "O responsável das etapas da venda é definido pela empresa; envie só o prazo.", chave="responsavel_user_id")
+        quem, texto = None, body.get("texto") or f"Prazo: {catalog.rotulo_trilha(chave)}"
+    tid = _texto(ctx, d, "proxima_acao", "proxima_acao", texto)
+    proxima = {"responsavel_user_id": quem, "texto_id": tid, "prazo": prazo}
     d.eventos.append((evento, {"trilha": chave, "proxima_acao": proxima}))
-    if str(body["responsavel_user_id"]) != caller.user_id:
-        d.avisos.append(AvisoPedido("responsavel_mudou", (str(body["responsavel_user_id"]),), p.imovel_codigo, catalog.rotulo_leigo_trilha(chave)))
+    if quem and quem != caller.user_id:
+        d.avisos.append(AvisoPedido("responsavel_mudou", (quem,), p.imovel_codigo, catalog.rotulo_leigo_trilha(chave)))
     return d
 
 
@@ -899,7 +980,7 @@ def _decidir_edge_da_trilha(evento: str, chave: str, body: Mapping[str, Any], p:
     if p.corretor_user_id and etapa_principal(depois)["trilha"] != etapa_principal(p)["trilha"]:
         d.avisos.append(AvisoPedido("etapa_mudou", (p.corretor_user_id,), p.imovel_codigo, catalog.rotulo_leigo_trilha(etapa_principal(depois)["trilha"])))
     if evento == "minuta_enviada_para_aprovacao":
-        d.avisos.append(AvisoPedido("minuta_enviada", tuple(ctx.donos), p.imovel_codigo))
+        d.avisos.append(AvisoPedido("minuta_enviada", tuple(dict.fromkeys((*ctx.aprovadores, *ctx.donos))), p.imovel_codigo))
     elif evento == "minuta_aprovada":
         d.avisos.append(AvisoPedido("minuta_aprovada", tuple(ctx.donos), p.imovel_codigo))
     return d
