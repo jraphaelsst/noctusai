@@ -274,3 +274,35 @@ class TestChangedFilesReachTheRedEvidenceLeg:
                                ai_logger=_FakeAI().log_entry, git=lambda *a: (128, "", "bad revision"))
         assert r["ok"]
         assert r["score_row"]["changed_files_source"].startswith("unavailable: git diff feat/gone")
+
+
+class TestTokensFillThemselves:
+    """No count from the caller => `slice_tokens` is asked, and the row says where the number came from."""
+
+    def _log(self, agent="backend-engineer", **score):
+        seen = []
+
+        def lookup(branch):
+            seen.append(branch)
+            return {"tokens": 118, "source": "transcript:1 agent(s)", "agents": ["a1"]}
+        return dtl.log_completion("x", agent, 1, score=_score(branch="feat/x", **score), token_lookup=lookup), seen
+
+    def test_the_completion_row_and_the_score_row_are_filled(self, ledgers):
+        res, seen = self._log(tokens=None)
+        assert seen == ["feat/x"]
+        assert (res["entry"]["estimated_tokens"], res["entry"]["tokens_source"]) == (118, "transcript:1 agent(s)")
+        assert res["score_row"]["tokens"] == 118
+
+    def test_a_count_the_caller_gave_wins(self, ledgers):
+        res, seen = self._log(tokens=7)
+        assert seen == [] and (res["entry"]["estimated_tokens"], res["entry"]["tokens_source"]) == (7, "caller")
+
+    def test_inline_work_has_no_subagent_to_read(self, ledgers):
+        res, seen = self._log(agent="tech-lead", tokens=None)
+        assert seen == [] and res["entry"]["tokens_source"] == "unmeasured: inline agent"
+
+    def test_a_broken_lookup_never_loses_the_row(self, ledgers):
+        def boom(branch):
+            raise OSError("disk")
+        res = dtl.log_completion("x", "backend-engineer", 1, token_lookup=boom)
+        assert res["ok"] and res["entry"]["estimated_tokens"] is None and "disk" in res["entry"]["tokens_source"]

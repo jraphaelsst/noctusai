@@ -24,6 +24,7 @@ Agent `ops-steward` owns this; the tech-lead session can run it inline (it is al
 4d. **Fiscal parameters** — `noctus.dev.finance_params_staleness` (CLI `--finance-params-staleness`): roll up as ONE debt line "N parâmetros fiscais a reverificar"; `escalate: true` (a key with no successor ends within 15 days or already ended) goes to **Today** with skill `noc-tax-params` as the next step. Registry unreadable ⇒ `inconclusive`, never green. Optional `log=True` files the self-closing drift rows. Never blocks anything.
 5. **Debt** — `noctus.dev.branch_pointer action=list` (leftover/stale), `noctus.dev.scan_remediation_markers` (age-ranked top 5), `noctus.dev.findings`.
 5a. **Learning ledger** — `noctus.dev.auto_improvement_sweep` (dry-run; CLI `--auto-improvement-sweep`) and report `pending_expire` (+ `pending_revive`). `pending_expire > 0` ⇒ one Debt line plus an **L1 proposal** with the exact command (`--auto-improvement-sweep --apply`): the sweep apply is NOT on the L3 list in `owner-operations.md` §2, so never apply it here. `--check-learning-ledger-lifecycle` warns once it has waited >35 days. Unreadable ⇒ `inconclusive`. → `KB § PATTERNS/common/methodology-codification-pipeline.md` (Stage 2)
+5b. **What landed** — `noctus.dev.owner_digest hours=24`: what reached `dev` and why, rewritten as one plain line per change that a user or the owner notices (skip the rest). → `KB § PATTERNS/common/cognitive-debt.md`
 6. **Compose** the return in the `ops-steward` short form: Today (≤3) · Exceptions · Done for you · Reminders · Debt top-5 · Inconclusive.
 7. **Act** only on L3 actions (`KB § PATTERNS/devops/owner-operations.md` §2); everything else becomes an L1 suggestion with the exact command.
 
@@ -31,7 +32,7 @@ Agent `ops-steward` owns this; the tech-lead session can run it inline (it is al
 Add: `noctus.dev.supabase_advisors`, `noctus.dev.latency_report`, `noctus.dev.detect_stale_caches`, skill `noc-hygiene`, `noctus.dev.tmp_cleanup` (dry-run, then `dry_run=False` — L3), and the alert-usefulness review (acted ÷ (acted+noise+duplicate) per class over 4 weeks; a class < 50% ⇒ prune · fold into the brief · retune — owner picks), toil counts, open problem records, memory trend.
 
 ## Monthly (first Monday) · Quarterly
-- **Monthly:** SLO report per product (budget used, incidents, burn alerts) · DORA five · cost per product + month-over-month delta · toil budget · days since the last restore drill per store (> 90 ⇒ Today: schedule the drill, L1 to devops-engineer) · off-host copy exists per store · autonomy promotions/demotions due · open postmortem actions.
+- **Monthly:** SLO report per product (budget used, incidents, burn alerts) · DORA five · cost per product + month-over-month delta · toil budget · process cost (`noctus.dev.process_cost`: its `act` lines) · days since the last restore drill per store (> 90 ⇒ Today: schedule the drill, L1 to devops-engineer) · off-host copy exists per store · autonomy promotions/demotions due · open postmortem actions.
 - **Quarterly:** restore drill for the rotation's store · one game day · access review (deploy keys, watchdog key, GHCR token, Supabase service role — still needed?) · review starter SLOs.
 Same output shape every level. Table + owner decisions each level may produce → `KB § PATTERNS/devops/ops-craft-canon.md` §7.
 

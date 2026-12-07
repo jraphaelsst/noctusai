@@ -910,6 +910,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--ac-matrix", metavar="SPEC_PATH", default=None, help="AC <-> test <-> commit matrix for the spec at SPEC_PATH (repo-relative): tests and AC: commits per criterion + untested/uncommitted/orphans. Report only, exit 0. MCP: noctus.dev.ac_matrix.")
     parser.add_argument("--ac-matrix-range", metavar="GIT_RANGE", default=None, help="With --ac-matrix: git range to read commits from (default: origin/dev commits carrying `Spec: <spec>`).")
     parser.add_argument("--deploy-dora", action="store_true", help="READ-ONLY DORA delivery metrics from the deploys.ndjson ledger (origin/ledgers; one row per confirmed --deploy-image run): deploy frequency per ISO week, change fail rate (rows-only lower bound), lead time commit -> deployed row. status ok | unmeasured | error. MCP: noctus.dev.deploy_dora. KB § PATTERNS/devops/sre-craft-canon.md §8.")
+    parser.add_argument("--process-cost", action="store_true", help="READ-ONLY report: findings opened vs closed, wall commits, auto-loaded context (KB § PATTERNS/common/methodology-gc.md).")
+    parser.add_argument("--owner-digest", action="store_true", help="READ-ONLY draft of the owner digest: what landed on origin/dev and why (KB § PATTERNS/common/cognitive-debt.md).")
+    parser.add_argument("--owner-digest-hours", type=float, default=24, help="With --owner-digest: window in hours (default 24).")
     parser.add_argument("--deploy-dora-weeks", type=int, default=12, help="With --deploy-dora: window in ISO weeks, current week included (default 12).")
     parser.add_argument("--deploy-dora-product", default=None, help="With --deploy-dora: only this product's rows.")
     return parser
@@ -5483,6 +5486,15 @@ def main():
         r = _ac_matrix(args.ac_matrix, range=args.ac_matrix_range, worktree_path=args.worktree_path)
         print(json.dumps(r, indent=2, default=str))
         sys.exit(0)  # a report, not a gate
+    elif args.process_cost:
+        from tools.noctus.dev.process_cost import process_cost as _process_cost
+        print(json.dumps(_process_cost(), indent=2, default=str, ensure_ascii=False))
+        sys.exit(0)  # a report, not a gate
+    elif args.owner_digest:
+        from tools.noctus.dev.owner_digest import owner_digest as _owner_digest
+        r = _owner_digest(hours=args.owner_digest_hours)
+        print(json.dumps(r, indent=2, default=str, ensure_ascii=False))
+        sys.exit(0 if r.get("ok") else 1)
     elif args.deploy_dora:
         from tools.noctus.dev.deploy_dora import deploy_dora as _deploy_dora
         r = _deploy_dora(weeks=args.deploy_dora_weeks, product=args.deploy_dora_product)

@@ -22,8 +22,9 @@ Status (2026-12-04)
     `log_completion` itself — 490 rows on origin/ledgers by 2026-12-03. A
     score's `tokens` / `wall_s_measured` now fill this row's
     `estimated_tokens` / a zero `duration_minutes`.
-    The TOKEN COUNT is still caller-supplied (null in ~73% of rows).
-    NOC-REMEDIATE[dispatch-token-autofill]: fill estimated_tokens from the subagent transcript (usage_eval already parses <session>/subagents/agent-<id>.jsonl usage per message id); blocker = no recorded join from a slice slug to its agent id - record it at dispatch (SubagentStart hook payload carries agent_id) then read it at integrate — 2026-12-04
+    The TOKEN COUNT fills itself since 2026-12-07: with no caller count,
+    `slice_tokens` reads the transcripts of the subagents that pushed the
+    branch. `tokens_source` says where a count came from, or why it is null.
 
 KB § CONTEXT/PATTERNS/common/dispatch-token-log.md.
 """
@@ -119,6 +120,29 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+#: Agents that work inline in the session: no subagent transcript exists for them.
+INLINE_AGENTS = frozenset({"self-branch", "tech-lead", "orchestrator", "orchestrator-operator"})
+
+
+def measure_tokens(agent: str, branch: str, lookup: Callable[[str], dict[str, Any]] | None = None) -> dict[str, Any]:
+    """`{tokens, source}` from the subagent transcripts; telemetry, so a failure is named and never blocks the row."""
+    if agent in INLINE_AGENTS:
+        return {"tokens": None, "source": "unmeasured: inline agent"}
+    try:
+        if lookup is None:
+            from .slice_tokens import slice_tokens as lookup  # noqa: PLC0415
+        return lookup(branch)
+    except Exception as exc:  # noqa: BLE001
+        return {"tokens": None, "source": f"unmeasured: {type(exc).__name__}: {exc}"[:200]}
+
+
+def how_it_works_now(engineer_return: str | None) -> str | None:
+    """The return's `how-it-works-now:` text on one line (None when absent or n/a): the owner digest reads it."""
+    m = re.search(r"^\W*how-it-works-now:\W*?[ \t]*(.+(?:\n[ \t]+\S.*)*)", engineer_return or "", re.IGNORECASE | re.MULTILINE)
+    text = " ".join(m.group(1).split()).lstrip("*_ ") if m else ""
+    return None if not text or re.match(r"n/a\b", text, re.IGNORECASE) else text[:1000]
+
+
 def log_completion(
     slug: str,
     agent: str,
@@ -132,6 +156,7 @@ def log_completion(
     publish: bool = True,
     changed_files: list[str] | None = None,
     git: Callable[..., tuple[int, str, str]] | None = None,
+    token_lookup: Callable[[str], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Log a completed dispatch.
 
@@ -183,6 +208,12 @@ def log_completion(
     # time: they fill this row when the caller passed no estimate / a zero duration (2026-12-04).
     if estimated_tokens is None and score_row is not None and score_row.get("tokens"):
         estimated_tokens = score_row["tokens"]
+    tokens_source = "caller"
+    if estimated_tokens is None:
+        measured = measure_tokens(agent, (score_row or {}).get("branch") or f"feat/{slug.strip()}", token_lookup)
+        estimated_tokens, tokens_source = measured["tokens"], measured["source"]
+        if score_row is not None:
+            score_row["tokens"] = estimated_tokens
     if not duration_minutes and score_row is not None and score_row.get("wall_s_measured"):
         duration_minutes = round(float(score_row["wall_s_measured"]) / 60, 1)
     entry = {
@@ -191,6 +222,7 @@ def log_completion(
         "agent": agent,
         "duration_minutes": float(duration_minutes),
         "estimated_tokens": int(estimated_tokens) if estimated_tokens is not None else None,
+        "tokens_source": tokens_source,
         "outcome": outcome,
         "notes": notes,
     }
@@ -362,6 +394,7 @@ def build_score_row(
         "improvements": [{"text": d.get("text"), "target": d.get("target"), "ai_ts": d.get("ai_ts"),
                           "outcome": d.get("outcome"), "ref": d.get("ref")} for d in improvements],
         "notes": sc.get("notes"),
+        "how_it_works_now": how_it_works_now(engineer_return),  # read by noctus.dev.owner_digest
         "red_evidence": red_status,              # D50 shadow leg's status for this return (None: no return linted)
         "changed_files_source": changed_source,  # explicit | branch:<b> | unavailable: <why> | none
     }

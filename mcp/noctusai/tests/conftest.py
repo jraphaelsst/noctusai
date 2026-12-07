@@ -360,3 +360,9 @@ def pglite():
             pytest.fail(f"PGlite not installed ({'CI' if os.environ.get('CI') else REQUIRE_REAL_PG_ENV + '=1'}) - the mcp job's "
                         f"`npm ci` in mcp/noctusai/node must provide it (node on PATH + {node_dir}/node_modules/@electric-sql/pglite)")
         pytest.skip("node + PGlite not installed (run `npm ci` in mcp/noctusai/node)")
+
+
+@pytest.fixture(autouse=True)
+def _isolate_claude_transcripts(tmp_path, monkeypatch):
+    """`slice_tokens` never reads this machine's real transcripts in a test."""
+    monkeypatch.setenv("NOCTUS_CLAUDE_PROJECTS_DIR", str(tmp_path / "claude-projects"))
