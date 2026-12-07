@@ -42,7 +42,8 @@
    Bending a store against its grain needs a documented, supported mechanism (step 6).
 6. **Read the store's mechanism** (WAL streaming, Raft, Paxos, quorum, Sentinel). Answer:
    what happens to an acknowledged write on failover? How are conflicts resolved? Can
-   consistency be set per operation?
+   consistency be set per operation? If yes, set it per operation (balance strict, profile
+   relaxed) before adding a second store. Primer: §3b.
 7. **Price the operations:** managed vs self-hosted, backups and point-in-time recovery,
    upgrades, LGPD erasure by subject, RLS/tenancy, and who on the team can run it.
 8. **Record it** (one-way door): an ADR block (`architecture-craft-canon.md` §3) with
@@ -61,6 +62,48 @@
 | Cache, rate limits, ephemeral locks | In-memory | Redis | Async replication loses writes on failover; never the system of record |
 | Analytics and aggregates over many rows | Columnar OLAP | ClickHouse, BigQuery | Not for OLTP; fed by CDC or the outbox |
 | Search / vectors | Derived index | Postgres FTS/pgvector first, then a search engine | Derived data: rebuildable from the source |
+| Deep relationship traversal (fraud rings, social graph) | Graph | Recursive SQL first, then Neo4j | A second store for a few hops is rarely worth it |
+| Cluster configuration, leader election | Coordination | etcd | Not an application database |
+
+### 3a. Examples by kind of app (start here, then run §2)
+
+**Examples, never a lookup rule:** one app spans several rows (a shop has orders, carts and search). "At
+scale" applies only with the numbers of step 4; "ours" is the answer until then.
+
+| App or data | Need | At scale | Ours |
+|---|---|---|---|
+| Bank, fintech, payments, balances | consistent always | CockroachDB, Spanner, Postgres | Postgres, primary |
+| Stock, orders, prices, bookings | consistent always | CockroachDB, Postgres | Postgres, conditional write |
+| Typical web app, ERP, CRM, CMS, SaaS | relations + consistency | Postgres | Postgres |
+| Catalog with attributes that vary | flexible fields | MongoDB; Cassandra if global | Postgres `jsonb` |
+| Cart, profile, history by key | available + fast | DynamoDB | Postgres |
+| Likes, comments, feed | available + fast | Cassandra, ScyllaDB | Postgres |
+| Sensors, time series, telemetry, clicks | massive writes | Cassandra, ScyllaDB | Postgres, time-partitioned |
+| Leaderboard, session, rate limit, cache | fast, losable | Redis, DynamoDB | Redis, never the record |
+| Text search, log search | derived copy | Elasticsearch | Postgres full-text (`KB § PATTERNS/backend/postgres-search.md`) |
+| Fraud, recommendation, social graph | relationships | Neo4j | recursive SQL, pgvector |
+| Reports and analytics | large scans | ClickHouse, BigQuery | rollup/projection in Postgres |
+| Photos, videos, files | bytes | object storage + CDN | Supabase Storage, metadata in Postgres |
+
+Worked contrast, likes vs balance: `KB § PATTERNS/architect/system-design-casebook.md` §6.
+
+### 3b. Replication mechanisms in one line each
+
+The question for any store: *if the machine that confirmed my write dies now, is the write still there?*
+
+| Mechanism | How | Consequence |
+|---|---|---|
+| WAL streaming (Postgres) | primary ships its log to standbys; async by default | async failover can lose the last writes; `synchronous_commit` is set per transaction |
+| Quorum (Cassandra, Riak) | any copy accepts; R + W > copies makes reads overlap writes | still last-write-wins: one of two concurrent updates is lost |
+| Raft / Paxos (CockroachDB, Spanner, etcd) | an elected leader; a majority confirms | safe failover; every write waits for a majority |
+| Async + failover (Redis Sentinel) | replica promoted when the primary dies | confirmed writes can be lost |
+
+### 3c. If a shard key is ever needed
+
+Last rung of the ladder only. Key = high cardinality, present on most tables, keeps one owner's rows together, spreads load by
+**behaviour** rather than row count (by date, every write hits the newest shard). For us that is `org_id`. Route by a
+deterministic hash, generate ids outside the database, plan resharding, give a celebrity tenant its own silo. Small lookup
+tables have one owner copy, replicated outward.
 
 ## 4. Rules that hold whatever the store
 
@@ -72,8 +115,8 @@
 3. **A second store is fed by events, never by dual-write.** Use the transactional outbox
    or CDC from the primary. The new store is derived data and can be rebuilt.
 4. **Never pick a distributed database without the numbers that need it.** Postgres on one
-   primary handles far more than our load. Vertical scale, indexes, partitioning and replicas
-   come first.
+   primary handles far more than our load. Walk the one scaling ladder first, in its order:
+   `KB § PATTERNS/architect/architecture-craft-canon.md` §11.
 5. **Shared database ≠ shared model.** Bounded contexts stay separate by schema + seam
    inside one Postgres until a measured trigger moves one out (`architecture-craft-canon.md`
    §8; products already read only their own schema + `public`).
@@ -84,8 +127,8 @@
 |---|---|---|
 | Money, billing, contracts, sale-process streams, permissions, agent state | Supabase Postgres, primary reads | Never off a PC/EC store. Scale up, then partition. |
 | Append-only events (`*_events`, `es_events`), messages, logs | Same Postgres, time-partitioned when large | Table > ~100M rows or write p95 over budget for 7 days |
-| Dashboards, reports, cross-product analytics | Postgres SQL aggregates | Report p95 > 2 s on SQL with indexes ⇒ a columnar store fed by the outbox |
-| Read-heavy screens | Primary | Primary CPU > 70% sustained with indexes done ⇒ a read replica + read-your-writes routing |
+| Dashboards, reports, cross-product analytics | Postgres SQL aggregates | Report p95 > 2 s with indexes ⇒ a rollup/projection first (`KB § PATTERNS/architect/measurement-by-design.md` §3); still slow ⇒ a columnar store fed by the outbox |
+| Read-heavy screens | Primary | Primary CPU > 70% sustained with indexes, cache and query tuning done (ladder rungs 1–4) ⇒ a read replica + read-your-writes routing |
 | Search / semantic | Postgres FTS / pgvector | Relevance or latency measured insufficient |
 | A context that must run in another region or survive a full-region outage | — | Owner decision + ADR; consider distributed SQL |
 

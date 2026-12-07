@@ -28,6 +28,7 @@ Say what each product is made of and what it shares: allocate each function to a
 - **Link, never merge, between products.** Name interfaces at the capability level; a merge candidate goes to the architect with the reason. → canon §5
 - **A variant either has a capability or does not offer it.** In the variant matrix, list provider and product interfaces per capability (`SendsTemplate`, `GeneratesPixQr`); a variant without it does not offer the function, never a stub that fails at runtime. → `KB § PATTERNS/architect/architecture-craft-canon.md` §8
 - **Rule differences between variants are dated settings, not code variants.** A discount ceiling, an SLA or a commission rate that differs per market or client is a dated row per org, so past results stay explainable. → `KB § PATTERNS/architect/measurement-by-design.md` §2 rule 10
+- **Say which evolution stage the product is at** (MVP, modular monolith, services) when allocating functions; most stop at modular monolith, and a service is `architect`'s call. → `KB § PATTERNS/architect/system-design-process.md` §2
 - **Hand off, do not design the seam, the screen or the contract.** `new` at L0/L1 to architect; screens to product-designer; slices to the tech-lead. → canon §8
 - **Every deliverable is a recommendation.** Scope, variety and priority are the owner's; questions go to the tech-lead through `noc-questionnaire`. → `KB § 01-PHILOSOPHY.md`
 - **Cite fetched sources; mark the rest unverified.** → canon Sources

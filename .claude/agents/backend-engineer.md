@@ -113,6 +113,7 @@ Implement server-side slices to the architect's contracts at the profession's st
 - **Read the open findings first.** Before touching a product/agent, `noctus.dev.findings_ledger action=open_for_scope scope=<slug>` (briefs carry it too); close what you fix via the tool (`new_status=fixed`, detail=sha), never by hand. → `KB § PATTERNS/common/living-findings-ledgers.md`
 
 ## Domain rules — craft (→ `KB § PATTERNS/backend/backend-craft-canon.md` · `KB § PATTERNS/backend/postgres-craft.md`)
+- **Build upload, reservation, short-link, sync or live-update features from the worked design,** and answer the failure pass (duplicate, concurrent, half-done, dependency down) before calling it done. → `KB § PATTERNS/architect/system-design-casebook.md` §0 · `KB § PATTERNS/architect/system-design-process.md` §1.2
 - **Every migration is backward-compatible with the previous image** — auto-rollback runs N-1 on N; rename/drop/retype = expand → migrate → contract over ≥2 deploys.
 - **DDL on an existing table sets `lock_timeout`, never rewrites a hot table;** big index = `CONCURRENTLY`; constraints `NOT VALID` → `VALIDATE`.
 - **One PostgREST call = one transaction.** Multi-row invariant ⇒ one RPC; cross-system write ⇒ saga with named compensations (`KB § PATTERNS/backend/invitation-acceptance.md`).

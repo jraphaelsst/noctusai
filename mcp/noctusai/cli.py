@@ -230,16 +230,16 @@ class _DidYouMeanParser(argparse.ArgumentParser):
         self.exit(2, f"{self.prog}: error: {message}\n" + "".join(h + "\n" for h in hints))
 
 
-def _task_branch_score_arg(raw: "str | None") -> "dict | None":
-    """`--task-branch-score` JSON -> the score dict; a malformed value is a loud error, never dropped."""
+def _task_branch_score_arg(raw: "str | None", flag: str = "--task-branch-score") -> "dict | None":
+    """A task-branch JSON flag (`--task-branch-score`, `--task-branch-spike-record`) -> its dict; a malformed value is a loud error, never dropped."""
     if raw is None:
         return None
     try:
         val = json.loads(raw)
     except json.JSONDecodeError as exc:
-        raise SystemExit(f"--task-branch-score must be a JSON object: {exc}")
+        raise SystemExit(f"{flag} must be a JSON object: {exc}")
     if not isinstance(val, dict):
-        raise SystemExit("--task-branch-score must be a JSON object")
+        raise SystemExit(f"{flag} must be a JSON object")
     return val
 
 
@@ -332,7 +332,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--staged", action="store_true", help="With --check-council-ledger-schema: also enforce append-only against the git index.")
     parser.add_argument("--council-ledger", dest="council_ledger", metavar="ACTION", help="Council ledger (open_session|record_objection|record_verdict|record_event|blind_view|full_view|report|status); args as JSON via --cl-args. MCP: noctus.dev.council_ledger.")
     parser.add_argument("--check-decision-log-schema", action="store_true", help="Offline pre-commit gate: every project-history/decisions/**/*.ndjson row validates against the decision-log contract (tier >= its criteria floor, sequential ids) and a staged diff only appends at EOF. --paths scopes to staged files; --staged enforces append-only against the index. Contract: project-history/assistant-chatbot/contracts/decision-log.md.")
-    parser.add_argument("--decision-log", dest="decision_log", metavar="ACTION", help="Decision log (record|review|list|audit|report); args as JSON via --dl-args. MCP: noctus.dev.decision_log.")
+    parser.add_argument("--decision-log", dest="decision_log", metavar="ACTION", help="Decision log (record|review|list|audit|report|ac_trace); args as JSON via --dl-args. MCP: noctus.dev.decision_log.")
     parser.add_argument("--dl-args", dest="dl_args", metavar="JSON", default=None, help="With --decision-log: JSON object of the action's arguments.")
     parser.add_argument("--cl-args", dest="cl_args", metavar="JSON", default=None, help="With --council-ledger: JSON object of the action's arguments.")
     parser.add_argument("--check-measurable-by-design", action="store_true", help="BLOCKING DELTA gate (owner rule 2026-11-09, measurement-by-design): a NEW migration's domain table needs a creation timestamp, and a lifecycle/status column needs an append-only transition capture (*_eventos table / audit trigger / transition-log organ). Warns on free-text outcomes, missing updated_at, event tables with no actor. Escape: `-- measurable: <reason>` (recorded to gate telemetry). --paths scopes to staged ADDED migrations; omitted = migrations added vs origin/dev. KB § PATTERNS/architect/measurement-by-design.md.")
@@ -593,7 +593,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--deploy-confirm", action="store_true", help="With --deploy-pull: actually perform the ff-only merge (a production action). Without it, plan/dry-run only.")
     parser.add_argument("--deploy-target", default="origin/prod", help="With --deploy-pull: the ref the VPS fast-forwards to (default origin/prod).")
     parser.add_argument("--deploy-host", default="noctus-vps", help="With --deploy-pull/--deploy-image: the SSH host alias for the deploy target (default noctus-vps).")
-    parser.add_argument("--deploy-image", metavar="PRODUCT", help="Atomic product-image redeploy with rollback (§2a C2): snapshot :previous → compose pull → up -d → health-probe → roll back on health failure. DRY-RUN unless --deploy-image-confirm; never emits rmi/prune/down. MCP: noctus.dev.deploy_image.")
+    parser.add_argument("--deploy-image", metavar="PRODUCT", help="Atomic product-image redeploy with rollback (§2a C2): snapshot :previous → compose pull → up -d → health-probe → roll back on health failure. DRY-RUN unless --deploy-image-confirm; never emits rmi/prune/down. Every confirmed run appends one row to deploys.ndjson on origin/ledgers (ledger_status on the result; a ledger failure never fails the deploy); read them with --deploy-dora. MCP: noctus.dev.deploy_image.")
     parser.add_argument("--deploy-image-confirm", action="store_true", help="With --deploy-image: actually perform the image swap (a production action). Without it, plan/dry-run only.")
     parser.add_argument("--deploy-image-source", default="pull", choices=["pull", "local"], help="With --deploy-image: 'pull' (GHCR model, default) compose-pulls the image; 'local' (build-on-VPS model) swaps an already-built local tag.")
     parser.add_argument("--deploy-image-tag", default="latest", help="With --deploy-image: the image tag to swap to (default 'latest').")
@@ -676,6 +676,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--task-branch-brief", default=None, help="With --task-branch action=start: the branch-tree pointer's brief text.")
     parser.add_argument("--task-branch-paths", default=None, help="With --task-branch action=start: comma-separated collision-zone paths for the branch-tree pointer.")
     parser.add_argument("--task-branch-agent", default=None, help="With --task-branch action=start: the branch-tree pointer's agent.")
+    parser.add_argument("--task-branch-spike-exit", default=None, metavar="NOTE", help="With --task-branch cleanup of a spike/* branch: 'learning|spec|dropped: <note>'. Needs --task-branch-spike-record. Both are saved, then the spike's worktree, local and remote branch are discarded.")
+    parser.add_argument("--task-branch-spike-record", default=None, metavar="JSON", help="With --task-branch cleanup of a spike/* branch: the repeatable experiment as a JSON object {question, hypothesis, setup, steps[], result, conclusion, code?, replicates?}. KB § PATTERNS/common/spike-track.md.")
     parser.add_argument("--task-branch-role", default=None, help="With --task-branch action=start: the branch-tree pointer's role.")
     parser.add_argument("--task-branch-parent", default=None, help="With --task-branch action=start: the branch-tree pointer's parent branch.")
     parser.add_argument("--task-branch-no-wire-env", action="store_true", help="With --task-branch action=start: skip the §5a verification-env auto-wiring (default is to wire it).")
@@ -700,6 +702,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--bp-inline-note", default=None, dest="bp_inline_note", help="With --bp-inline-reason: >=10 chars saying why.")
     parser.add_argument("--check-orchestrator-inline-over-cutoff", action="store_true", help="Keeper (WARN-first shadow, never blocks): branch-tree pointers of inline agents (self-branch|tech-lead|orchestrator) landed on/after 2026-11-07 whose delivery is >=100 LoC or >=3 files with no recorded inline_reason. Names the specialists to dispatch. --inline-cutoff-log files one auto-improvement drift row per branch; --inline-cutoff-replay-days N is the false-alarm research mode. KB § PATTERNS/architect/parallelization-first-orchestration.md (Enforcement).")
     parser.add_argument("--inline-cutoff-log", action="store_true", help="With --check-orchestrator-inline-over-cutoff: file one auto-improvement drift row per finding (target orchestrator_inline_over_cutoff:<branch>).")
+    parser.add_argument("--check-ac-test-trace", action="store_true", help="Keeper (WARN-first shadow since 2026-12-04, pre-push): when the branch's commits carry a `Spec: <path>` trailer, every acceptance-criterion id of that spec (parsed by decision_log.spec_criteria) must appear in a test file the branch changes (regex ac[-_ ]?0*<id>([^0-9]|$), files *test* / *spec.ts). Exits 1 on a missing id or an unmeasurable trace; no Spec trailer = n/a (exit 0). Same trace as `noctus.dev.decision_log action=ac_trace` and the `ac_test_trace` field of task_branch enqueue. KB § PATTERNS/architect/fe-be-contract-first-dispatch.md.")
+    parser.add_argument("--ac-trace-base", default="origin/dev", help="With --check-ac-test-trace: the base ref of the branch range (default origin/dev).")
     parser.add_argument("--inline-cutoff-replay-days", type=int, default=None, help="With --check-orchestrator-inline-over-cutoff: research mode, evaluate pointers since N days ago instead of the shadow start date (report only).")
     parser.add_argument("--steward-outcome", default=None, choices=["enqueued", "landed", "ejected", "deployed", "withdrawn", "needs_resync"], help="With --release-steward ack: the request's new outcome.")
     parser.add_argument("--steward-dev-sha", default=None, help="With --release-steward ack: the dev sha it landed as.")
@@ -905,6 +909,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--skill-vet-scan", metavar="DIR", default=None, help="Static pre-scan of a DOWNLOADED, untrusted skill/agent/framework candidate DIR for vendored-skills §3 red flags + footprint inventory; never executes. No hits is NOT safe. MCP: noctus.dev.skill_vet_scan.")
     parser.add_argument("--ac-matrix", metavar="SPEC_PATH", default=None, help="AC <-> test <-> commit matrix for the spec at SPEC_PATH (repo-relative): tests and AC: commits per criterion + untested/uncommitted/orphans. Report only, exit 0. MCP: noctus.dev.ac_matrix.")
     parser.add_argument("--ac-matrix-range", metavar="GIT_RANGE", default=None, help="With --ac-matrix: git range to read commits from (default: origin/dev commits carrying `Spec: <spec>`).")
+    parser.add_argument("--deploy-dora", action="store_true", help="READ-ONLY DORA delivery metrics from the deploys.ndjson ledger (origin/ledgers; one row per confirmed --deploy-image run): deploy frequency per ISO week, change fail rate (rows-only lower bound), lead time commit -> deployed row. status ok | unmeasured | error. MCP: noctus.dev.deploy_dora. KB § PATTERNS/devops/sre-craft-canon.md §8.")
+    parser.add_argument("--deploy-dora-weeks", type=int, default=12, help="With --deploy-dora: window in ISO weeks, current week included (default 12).")
+    parser.add_argument("--deploy-dora-product", default=None, help="With --deploy-dora: only this product's rows.")
     return parser
 
 
@@ -3576,6 +3583,17 @@ def main():
             print(f"    [{i['severity']}] {i['issue']}")
         sys.exit(0)
 
+    elif args.check_ac_test_trace:
+        from tools.noctus.dev.compliance import check_ac_test_trace
+        issues = check_ac_test_trace(base=args.ac_trace_base)
+        if not issues:
+            print(f"  {GREEN}\u2713 ac-test-trace: every cited acceptance criterion has a changed test (or no Spec: trailer).{RESET}")
+            sys.exit(0)
+        print(f"  {YELLOW}\u26a0 {len(issues)} ac-test-trace issue(s) (shadow until promoted):{RESET}")
+        for i in issues:
+            print(f"    [{i['severity']}] {i['file']} \u2014 {i['issue']}")
+        sys.exit(1)
+
     elif args.check_guard_hooks_registered:
         from tools.noctus.dev.compliance import check_guard_hooks_registered
         issues = check_guard_hooks_registered()
@@ -4865,6 +4883,8 @@ def main():
             agent=getattr(args, "task_branch_agent", None),
             role=getattr(args, "task_branch_role", None),
             parent=getattr(args, "task_branch_parent", None),
+            spike_exit=getattr(args, "task_branch_spike_exit", None),
+            spike_record=_task_branch_score_arg(getattr(args, "task_branch_spike_record", None), "--task-branch-spike-record"),
         )
         print(json.dumps(r, indent=2, default=str))
         sys.exit(int(r.get("exit_code", 0)))
@@ -5463,6 +5483,11 @@ def main():
         r = _ac_matrix(args.ac_matrix, range=args.ac_matrix_range, worktree_path=args.worktree_path)
         print(json.dumps(r, indent=2, default=str))
         sys.exit(0)  # a report, not a gate
+    elif args.deploy_dora:
+        from tools.noctus.dev.deploy_dora import deploy_dora as _deploy_dora
+        r = _deploy_dora(weeks=args.deploy_dora_weeks, product=args.deploy_dora_product)
+        print(json.dumps(r, indent=2, default=str))
+        sys.exit(0 if r.get("ok") else 1)
 
     else:
         # Default: validate + analyze

@@ -377,7 +377,11 @@ def sweep(
         ahead = ab[0] if ab else None
         behind = ab[1] if ab else None
         uncommitted = _has_uncommitted(repo_root, wt_path)
-        if ahead == 0 and not uncommitted:
+        if branch.startswith("spike/"):
+            cls = "spike"
+            sugg = (f"`noctus.dev.task_branch action=cleanup slug={slug} branch={branch} "
+                    "spike_exit='learning|spec|dropped: ...'` - keep the learning, discard the code.")
+        elif ahead == 0 and not uncommitted:
             cls = "safe-to-cleanup"
             sugg = (
                 f"`noctus.dev.task_branch action=cleanup slug={slug}` — "
@@ -534,7 +538,7 @@ def sweep(
     }
 
 
-_ATTENTION_CLASSES = ("uncommitted-work", "ahead-of-dev", "unknown")
+_ATTENTION_CLASSES = ("uncommitted-work", "ahead-of-dev", "spike", "unknown")
 _SAMPLE = 10
 
 

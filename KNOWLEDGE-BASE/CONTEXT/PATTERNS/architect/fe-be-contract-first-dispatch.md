@@ -51,10 +51,10 @@ Every numbered acceptance criterion in the spec is traceable to the test that pr
 | Link | Where it lives | Who writes it | Audited by |
 |---|---|---|---|
 | AC id | the spec's `## Acceptance criteria` numbered list, or `AC-<id>:` lines | `product-manager` (canon §4) | `noctus.dev.decision_log action=audit spec=<path>` parses the ids (`spec_criteria`) |
-| test | the AC id in the test name or a comment on it (`test_ac3_…`) | the slice engineer, seen red first; `test-engineer` | `git grep` (below) |
+| test | the AC id in the test name or a comment on it (`test_ac3_…`) | the slice engineer, seen red first; `test-engineer` | `decision_log action=ac_trace` (below); shadow gate at pre-push + `task_branch enqueue` |
 | commit | `AC: <id>` trailer (also `AC-Ref:`), with `Spec: <path>` | the slice engineer | `decision_log action=audit`: an `AC:` naming no criterion is `ac_unknown` (block); a changed file with no row and no valid `AC:`/`Assigned:`/`Decisions:` trailer is reported |
 
-**The whole chain in one call** (read-only report, exit 0, never a gate):
+**The whole chain in one call** (read-only report over the whole spec, exit 0, never a gate):
 
 ```bash
 python mcp/noctusai/cli.py --ac-matrix projects/<slug>/spec/<spec>.md [--ac-matrix-range <git range>] --worktree-path <wt>
@@ -67,7 +67,13 @@ One row per AC id (tests `file::test`, commits sha + subject) plus `untested`, `
 for id in 1 2 3; do git grep -qiE "ac[-_ ]?0*$id([^0-9]|$)" -- '*test*' '*spec.ts' || echo "AC-$id: no test"; done
 ```
 
-The test-side link is a report, not a gate, on purpose: making "every AC has a test" refuse a merge is a new gate and goes through the build triad (`KB § PATTERNS/common/gate-methodology-sync.md`). Idea absorbed from sandeco/reversa @ `0d4e01d` (MIT; `KB § PATTERNS/common/vendored-skills.md` §6a).
+**Which AC has no test** (read-only, from the worktree): `noctus.dev.decision_log action=ac_trace worktree_path=<wt> [base=origin/dev] [spec=<path>]` (CLI: `--check-ac-test-trace`). It reads the `Spec:` trailer(s) on `base..HEAD`, parses the ids with `spec_criteria` (the audit's parser), and looks for each id in the test files the branch changes (`*test*`, `*spec.ts`) with the regex `ac[-_ ]?0*<id>([^0-9]|$)`, case-insensitive. Status is `clear`, `missing` (the ids are named), `inconclusive` (spec absent at HEAD or without criteria) or `n/a` (no `Spec:` trailer). Only tests the branch changes count: an old test that says `ac1` proves nothing about this slice's AC 1.
+
+```bash
+git log origin/dev..HEAD --format='%h %(trailers:key=AC,valueonly,separator=%x2C)'   # which commit claims which AC
+```
+
+The test-side link is a gate in **shadow** since 2026-12-04 (`keeper:check-ac-test-trace`, decision row in the gate-alignment inventory). It is reported, never refused: the pre-push keeper prints a warning (logged as `warn`), and `task_branch enqueue` puts the trace in its plan (`ac_test_trace`) and still queues. It hardens to a refusal at enqueue only after at least 7 shadow days, once the known false-alarm classes have a sanctioned exit: a spec split across two branches (each branch delivers part of the ids) and a criterion met by configuration alone. Build triad: `KB § PATTERNS/common/gate-methodology-sync.md`. Idea absorbed from sandeco/reversa @ `0d4e01d` (MIT; `KB § PATTERNS/common/vendored-skills.md` §6a).
 
 ## Default vs carve-out
 - **Default:** any task touching API endpoints + a UI that consumes them (i.e. most product-organ features).

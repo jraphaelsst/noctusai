@@ -155,11 +155,13 @@ fi
 # other session. `ledger.ndjson` is EXCLUDED: its staging triggers the
 # PROJECT-HISTORY.md render (step 3b), which the normal path owns.
 # Cheap check kept: conflict markers on the staged ledger files.
+# Here-strings, never `echo | grep -q`: under pipefail grep -q's early exit SIGPIPEs the
+# writer and a large staged set (a 909-file merge, 2026-12-07) read as ledger-only.
 # KB § PATTERNS/common/eight-way-sync.md § Ledger-only fast path.
 STAGED_ALL_FAST=$(git diff --cached --name-only 2>/dev/null || true)
 if [[ -n "$STAGED_ALL_FAST" ]] \
-   && ! echo "$STAGED_ALL_FAST" | grep -vE '^project-history/[^/]+\.ndjson$' | grep -q . \
-   && ! echo "$STAGED_ALL_FAST" | grep -qx 'project-history/ledger.ndjson'; then
+   && ! grep -qvE '^project-history/[^/]+\.ndjson$' <<< "$STAGED_ALL_FAST" \
+   && ! grep -qx 'project-history/ledger.ndjson' <<< "$STAGED_ALL_FAST"; then
     echo "[pre-commit] FAST PATH: ledger-only commit (project-history/*.ndjson) — skipping kb_sync / 8-way-sync / cache keepers; running conflict-marker check only."
     if have_py; then
         FAST_CSV=$(echo "$STAGED_ALL_FAST" | paste -sd, -)
@@ -283,7 +285,7 @@ if have_py; then
         if [[ -n "$CHANGED_DOCS" ]]; then
             while IFS= read -r _doc; do
                 [[ -z "$_doc" ]] && continue
-                if git diff --cached --name-only -- "$_doc" 2>/dev/null | grep -qxF "$_doc"; then
+                if grep -qxF "$_doc" <<< "$(git diff --cached --name-only -- "$_doc" 2>/dev/null)"; then
                     git add -- "$_doc" && echo "[pre-commit]   restaged (count-refresh, already in commit): $_doc"
                 elif ! grep -qxF "$_doc" <<< "$DIRTY_BEFORE"; then
                     git add -- "$_doc" && echo "[pre-commit]   auto-staged (machine count-refresh of a clean file): $_doc"
@@ -394,7 +396,7 @@ fi
 # composes + overrides are GENERATED. If the canonical seed is staged
 # but the generated files weren't re-propagated, they drift silently.
 # `cli --propagate both --check` exits non-zero on drift.
-if git diff --cached --name-only | grep -qE '^products/seed/(backend/Dockerfile|docker-compose\.(yml|override\.yml))$|^seed/docker/Dockerfile\.'; then
+if grep -qE '^products/seed/(backend/Dockerfile|docker-compose\.(yml|override\.yml))$|^seed/docker/Dockerfile\.' <<< "$(git diff --cached --name-only)"; then
     if have_py && ! "$PY" "$CLI" --propagate both --check --worktree-path "$REPO_ROOT" >/dev/null 2>&1; then
         echo "[pre-commit] propagation drift — per-product files stale vs products/seed/." >&2
         echo "[pre-commit] Run: python mcp/noctusai/cli.py --propagate both   then re-stage. Commit aborted." >&2
@@ -468,7 +470,7 @@ fi
 # ─── 6b-ter. merge drivers registered in CI (blocking, only when touched) ──
 # Keeper `check_merge_drivers_registered_in_ci`: .gitattributes names the
 # drivers, register-merge-drivers.sh defines them, merge-queue.yml must run it.
-if have_py && echo ",$STAGED_ALL," | grep -qE ',(\.gitattributes|scripts/hooks/register-merge-drivers\.sh|\.github/workflows/merge-queue\.yml),'; then
+if have_py && grep -qE ',(\.gitattributes|scripts/hooks/register-merge-drivers\.sh|\.github/workflows/merge-queue\.yml),' <<< ",$STAGED_ALL,"; then
     if ! "$PY" "$CLI" --worktree-path "$REPO_ROOT" --check-merge-drivers-registered-in-ci; then
         echo "[pre-commit] merge-drivers-registered-in-ci FAILED. Commit aborted." >&2
         exit 1
@@ -485,7 +487,7 @@ fi
 # ─── 6b-ter-bis. merge drivers have contract coverage (WARN-first SHADOW) ──
 # Keeper `check_merge_drivers_have_contract_coverage`: every custom `merge=<name>` needs a SPECS
 # fixture in tests/test_merge_driver_contract.py. Warn-only until the shadow record supports blocking.
-if have_py && echo ",$STAGED_ALL," | grep -qE ',(\.gitattributes|scripts/hooks/register-merge-drivers\.sh|scripts/hooks/merge-[a-z-]+\.sh|mcp/noctusai/tests/test_merge_driver_contract\.py),'; then
+if have_py && grep -qE ',(\.gitattributes|scripts/hooks/register-merge-drivers\.sh|scripts/hooks/merge-[a-z-]+\.sh|mcp/noctusai/tests/test_merge_driver_contract\.py),' <<< ",$STAGED_ALL,"; then
     "$PY" "$CLI" --worktree-path "$REPO_ROOT" --check-merge-drivers-have-contract-coverage || echo "[pre-commit] WARNING (shadow): merge-drivers-have-contract-coverage — add the driver's SPECS fixture." >&2
 fi
 
@@ -583,7 +585,7 @@ fi
 # most-fixed gate (22 fixes since 09-01), every one found in CI. Its offline
 # registry invariants run here, sub-second, when the registry or a migration
 # (which a probe may name) is staged.
-if have_py && git diff --cached --name-only | grep -qE '(^mcp/noctusai/tools/noctus/dev/verify_db_guards\.py$|/backend/migrations/.*\.sql$)'; then
+if have_py && grep -qE '(^mcp/noctusai/tools/noctus/dev/verify_db_guards\.py$|/backend/migrations/.*\.sql$)' <<< "$(git diff --cached --name-only)"; then
     if ! "$PY" "$CLI" --check-db-guard-registry-static --worktree-path "$REPO_ROOT"; then
         echo "[pre-commit] db-guard registry check FAILED. Commit aborted (CI would eject it ~25 min later)." >&2
         exit 1

@@ -1,10 +1,12 @@
-# Dispatch token log — manual per-dispatch budget tracking
+# Dispatch token log — per-dispatch budget tracking
 
-**What it is.** A manual logging path for tracking per-dispatch token consumption + duration + outcome. The architect logs each completed dispatch; trend analysis follows. Born v4.0-beta follow-up (F11).
+**What it is.** The logging path for tracking per-dispatch token consumption + duration + outcome. The architect logs each completed dispatch; trend analysis follows. Born v4.0-beta follow-up (F11).
 
-## Why "manual"?
+## Is it still manual? (2026-12-04)
 
-Claude Code's harness does not expose dispatch lifecycle hooks. Automatic per-dispatch instrumentation requires SDK access we don't currently have. The manual path ships the data shape + analysis tools now; an automatic backend can swap in later when the harness exposes hooks.
+The ROW is not: `task_branch` integrate/enqueue refuses an unscored engineer slice (slice-score gate) and, given `score=`, calls `log_completion` itself, so every landed engineer slice gets a row (490 on `origin/ledgers` by 2026-12-03). The `score` payload's `tokens` / `wall_s_measured` fill this row's `estimated_tokens` / a zero `duration_minutes`. The token COUNT is still caller-supplied (null in ~73% of rows); the auto-fill from subagent transcripts is `NOC-REMEDIATE[dispatch-token-autofill]` in `mcp/noctusai/tools/noctus/dev/dispatch_token_log.py` (blocker: no recorded slug → agent-id join).
+
+Read the ledger through the dual-read (`noctus.dev.dispatch_completion_summary`, `read_ledger_text`), never `project-history/dispatch-budget.ndjson` on `dev`: that is the frozen pre-2026-09-24 copy (1 row).
 
 ## What gets logged
 
@@ -59,7 +61,7 @@ After each dispatched-engineer return:
 
 - **DON'T** skip logging because "I'll remember." You won't; the trend is the value.
 - **DON'T** over-estimate tokens — best honest guess > inflated number.
-- **DON'T** wait for the harness auto-hook. Manual logs starting now build the dataset.
+- **DON'T** wait for the token auto-fill. Pass `tokens` in `score=` (from the Agent tool's final usage) so the row is complete.
 
 ## Slice scores — per-agent / per-model quality history
 

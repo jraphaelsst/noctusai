@@ -756,6 +756,11 @@ class StewardStore:
                 return _err(res["error"])
             branch = res.get("branch")
         branch = branch or (branches[0] if branches else f"feat/{slug}")
+        from tools.noctus.dev import spec_trace  # lazy: spec_trace -> decision_log; keeps this module's import light
+        for _b in [branch, *branches]:
+            _spike = spec_trace.spike_refusal(_b, "request")
+            if _spike:
+                return _err(_spike["error"])
         warnings: list[str] = []
         if not branches and notes and (_TOGETHER_RE.search(notes)
                                        or any(f != branch for f in _FEAT_RE.findall(notes))):

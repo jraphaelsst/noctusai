@@ -334,11 +334,11 @@ The drill reads production only. Restores go to scratch. Any VPS write needs the
 
 **Gaps (runtime side only).**
 - **Staggered waves.** The 2026-10-11 freeze followed a whole-fleet deploy on an 8 GB host. Deploy in waves (core first, then active products, then the rest) and watch MemAvailable between waves.
-- **No deploy ledger.** `deploy_image` returns a status (`deployed`, `rolled_back`, `rollback_failed`, `up_to_date`), but nothing persists it. Every DORA metric depends on a record of deploys. Target: one row per `deploy_image` run in a `deploys.ndjson` on `origin/ledgers`, written by the tool itself (a code change; it is the next devops slice, not part of this doc).
+- **Deploy ledger — resolved (2026-12-04).** `deploy_image` writes one row per confirmed run to `deploys.ndjson` on `origin/ledgers` (`mcp/noctusai/tools/noctus/dev/_deploy_ledger.py`; fields ts, product, revision, from/to image, outcome `deployed | rolled_back | rollback_failed | up_to_date | refused | unverified`, duration_s, session). A failed ledger write never fails the deploy; it shows as `ledger_status` on the result. `noctus.dev.deploy_dora` (CLI `--deploy-dora`) derives the first three metrics below.
 
 **Common-mode failure: copies of one release are not redundancy against that release.** Redundancy only protects against failures the copies do not share. Two replicas of the same image, two workers running the same code, or two hosts pulling the same tag fail together when the release itself is bad (a crash on a new code path, a poisoned config, a migration the code does not expect). Doubling them doubles the problem. What protects against a bad release is time and diversity, not count: a **canary** (the new version takes a small share or one product first, and is watched before the rest follow), the **automatic rollback** `deploy_image` already performs, and staggered waves (above). The same reasoning covers shared dependencies: N identical WhatsApp agent workers all stall on the same slow LLM provider, so a per-org concurrency cap (one org's backlog cannot take every worker) is what keeps the other orgs served, not more workers. When a design review says "we have two of them", ask what failure the two do **not** share.
 
-**DORA, derived from house sources (once the deploy ledger exists).**
+**DORA, derived from house sources.** `noctus.dev.deploy_dora` computes lead time, deployment frequency and the rows-only part of change fail rate (the SEV1/2-within-24 h leg is not joined yet); the last two still need incident data.
 
 | Metric | Source here |
 |---|---|

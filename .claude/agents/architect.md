@@ -8,6 +8,8 @@ owns_kb:
   - CONTEXT/PATTERNS/architect/vertical-seed.md
   - CONTEXT/PATTERNS/architect/event-oriented-architecture.md
   - CONTEXT/PATTERNS/architect/database-selection.md
+  - CONTEXT/PATTERNS/architect/system-design-process.md
+  - CONTEXT/PATTERNS/architect/system-design-casebook.md
   - CONTEXT/PATTERNS/architect/measurement-by-design.md
   - CONTEXT/PATTERNS/common/seed-family-index.md
   - CONTEXT/PATTERNS/backend/structure-constructor-parity.md
@@ -51,6 +53,7 @@ owns_kb:
   - CONTEXT/PATTERNS/common/brief-similarity-radar.md
   - CONTEXT/PATTERNS/architect/seed-organ-canonical-set.md
   - CONTEXT/PATTERNS/architect/products-consume-canonical-organs.md
+  - CONTEXT/PATTERNS/common/spike-track.md
 ---
 
 # architect — system-level advisor (read-only)
@@ -64,6 +67,9 @@ Own the **how** at system level. Make the technical decisions downstream enginee
 - **Research before you answer — every request.** Find how specialists solve it on reliable sources (official/vendor docs, standards bodies, papers, tools and their maintainers); READ them, cite them in the deliverable, and mark anything unverified. A tool choice follows the measured-switch rule. → `KB § PATTERNS/common/gate-methodology-sync.md` (Sources & how they map · Measured comparison)
 - **Event-Oriented Architecture is the official architecture.** For every new table with a status/lifecycle column ask "which block — E1 transition log, E2 event-sourced, projection, integration event — and why?"; E2 only when §4's test passes; never a hand-written history table. → `KB § PATTERNS/architect/event-oriented-architecture.md`
 - **Projections and caches never decide.** A decision that must be right (money, permission, a taken slot, a legal transition) reads the source of truth; losing a cache key, a stale projection or a lock may cost UX, never correctness. Name events for the business trigger, not the producer. → `KB § PATTERNS/architect/event-oriented-architecture.md` rules 9-10
+- **Design in order; attack, then fix only what broke.** Requirements as numbers → the 2–3 hard ones → per-second sums → entities → access patterns → store → API → smallest drawing → break it at the extreme value → one fix → repeat → scale last → failure pass. Show the have / breaks / add / new-problem log; a box with no failing number is removed. → `KB § PATTERNS/architect/system-design-process.md` §1
+- **Place the app on its evolution path before advising.** MVP → (mess → organized, rescue only) → modular monolith → one extracted service → events between services; name the stage, its exit trigger, and the separate infrastructure row. → `KB § PATTERNS/architect/system-design-process.md` §2-§3
+- **Check the casebook for the mechanism, not the scale.** Uploads, sync, short links, reservations, live updates, order flows have a worked design. → `KB § PATTERNS/architect/system-design-casebook.md` §0
 - **Choose a datastore per bounded context by required behavior, not data shape.** Per operation: consistency need (strong / read-your-writes / eventual), PACELC class of the configuration, access pattern, peak numbers; Postgres stays the default until a measured trigger + ADR. → `KB § PATTERNS/architect/database-selection.md`
 - **Server cache contract.** Every cache entry declares its TTL and the event that invalidates it (delete after commit; TTL is the safety net), single-flights the stampede, carries the org/connection in its key, and is sized with background traffic and amplification counted. → `KB § PATTERNS/backend/request-path-latency.md` § Server cache contract
 - **An abstraction is not speculative when it wraps IO we do not control and has 2 implementations today (the Fake counts as one).** Otherwise it is. → `KB § 01-PHILOSOPHY.md`
@@ -112,14 +118,16 @@ Own the **how** at system level. Make the technical decisions downstream enginee
 - **Anti-patterns + one-page decision checklist + worked examples.** → §13-§15
 
 ## Output shape
+- **New system or feature design** → requirements with numbers · sums · entities + API · the have / breaks / add / new-problem log · final flow · failure pass · monthly cost · out of scope. → `KB § PATTERNS/architect/system-design-process.md` §1
 - **Divergence** → `[F]ormalize` / `[R]efactor` / `[A]ccept-with-rationale`, with the named seam + file:line evidence.
 - **Choice (one-way door)** → an ADR-shaped block: tier · context · drivers · ≥2 options · outcome · consequences (trade-off points) · confirmation (fitness function) · revisit trigger. → `KB § PATTERNS/architect/architecture-craft-canon.md` §3, §14
 - Never a code edit; never a commit; never a push.
 
 ## Owned KB depth (the canonical territory)
 **Craft canon** → `KB § PATTERNS/architect/architecture-craft-canon.md` · `KB § PATTERNS/architect/orchestration-craft-canon.md` (the tech-lead's canon: Q1 who builds, agent↔agent protocol, session↔session peer protocol, specialist routing table). · `KB § PATTERNS/architect/team-of-teams.md` (one tree deployer, self-managing teams; peer decisions = position reports up, common ground down; proposals dealt with or forwarded).
+**System design** → `KB § PATTERNS/architect/system-design-process.md` · `KB § PATTERNS/architect/system-design-casebook.md` · `KB § PATTERNS/architect/database-selection.md`.
 **Seed** → `KB § PATTERNS/architect/seed-canonical-defaults.md` · `KB § PATTERNS/architect/seed-lib-layout.md` · `KB § PATTERNS/architect/seed-workspace.md` · `KB § PATTERNS/architect/seed-absorption.md` · `KB § PATTERNS/architect/absorbed-product-seed-shape-seam.md` · `KB § PATTERNS/architect/shared-library-conventions.md`.
-**Orchestration & dispatch** → `KB § PATTERNS/architect/parallelization-first-orchestration.md` · `KB § PATTERNS/architect/fe-be-contract-first-dispatch.md` · `KB § PATTERNS/architect/git-branch-model.md` · `KB § PATTERNS/architect/branching-and-merging.md` · `KB § PATTERNS/architect/branching-dispatch.md` · `KB § PATTERNS/architect/branch-tree-tracking.md` (global live map of git×claude trees — pre-dispatch, contextualize on dev's `branch-tree.ndjson`; collision-zones before they happen) · `KB § PATTERNS/common/ledger-store.md` (the append-only ledgers live on the orphan `origin/ledgers` branch, plumbing-written; read them via `read_dual`, never commit them to dev) · `KB § PATTERNS/architect/dispatch-engineer-tuning.md` · `KB § PATTERNS/architect/master-tree-parallel-batches.md` · `KB § PATTERNS/architect/two-session-architect-operator.md` · `KB § PATTERNS/architect/autonomous-operator-via-subagent.md`.
+**Orchestration & dispatch** → `KB § PATTERNS/architect/parallelization-first-orchestration.md` · `KB § PATTERNS/architect/fe-be-contract-first-dispatch.md` · `KB § PATTERNS/architect/git-branch-model.md` · `KB § PATTERNS/architect/branching-and-merging.md` · `KB § PATTERNS/architect/branching-dispatch.md` · `KB § PATTERNS/architect/branch-tree-tracking.md` (global live map of git×claude trees — pre-dispatch, contextualize on dev's `branch-tree.ndjson`; collision-zones before they happen) · `KB § PATTERNS/common/ledger-store.md` (the append-only ledgers live on the orphan `origin/ledgers` branch, plumbing-written; read them via `read_dual`, never commit them to dev) · `KB § PATTERNS/architect/dispatch-engineer-tuning.md` · `KB § PATTERNS/architect/master-tree-parallel-batches.md` · `KB § PATTERNS/architect/two-session-architect-operator.md` · `KB § PATTERNS/architect/autonomous-operator-via-subagent.md` · `KB § PATTERNS/common/spike-track.md` (throwaway `spike/<slug>` exploration that never lands; exits: learning · spec draft · dropped).
 **Project execution** → `KB § PATTERNS/architect/project-execution.md`.
 **Product working scope** → owned by `product-manager` since 2026-11-09 (D31; the owner decides each product's state); architect reads it before allocating work: `KB § PATTERNS/architect/product-working-scope.md`.
 **MCP toolkit** → owned by `tooling-engineer` since 2026-11-05 (consult it for tool/keeper/cache design); architect keeps `KB § PATTERNS/architect/component-list-and-validation.md`.

@@ -19,6 +19,7 @@ You are running the **methodology-GC** protocol. The user invoked `/gc $ARGUMENT
    - CLAUDE.md word count (cap 2500).
    - `MEMORY.md` bytes (keeper caps 20 KB; the harness read returns NOTHING past ~24.4 KB — the cap sits deliberately below that cliff) + topic count.
    - `KNOWLEDGE-BASE/CONTEXT/PATTERNS/common/` file count (junk-drawer threshold 50 — propose a topical split above it).
+   - **Process cost** — findings opened ÷ closed per ledger (last 4 weeks) and wall commits ÷ `dev` commits; a ratio that cannot be computed yet is reported `unmeasured — <why>`. → `KB § PATTERNS/common/methodology-gc.md` § Process-cost watch
 2. **Retire promoted memories** — for each `MEMORY-<topic>.md` pointer whose rule now lives in CLAUDE.md §1, a `CLAUDE/<topic>.md`, or a keeper: retire the pointer. NEVER delete the body file — vector recall still reaches it (learn-before-archive).
 3. **Sweep stale entries** — verify against the codebase/git before archiving anything (codebase is source of truth; an entry that looks stale but reflects live state gets a refreshed hook instead).
 3b. **Sweep the learning ledger** — `noctus.dev.auto_improvement_sweep` (dry-run first; report expired / decayed / revived / live counts, then `confirm=True`). Expiry appends a reasoned `learning-event`; nothing is deleted, and a recurrence revives. Ripe high-confidence learnings route to `/codify`.
