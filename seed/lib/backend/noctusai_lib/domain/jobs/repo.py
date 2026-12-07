@@ -17,6 +17,7 @@ statement — no consumer-side read-then-write race window.
 
 from __future__ import annotations
 
+import logging
 import uuid
 import random
 from dataclasses import asdict, dataclass, replace
@@ -36,6 +37,8 @@ from noctusai_lib.domain.jobs.retry_policy import (
 )
 from noctusai_lib.primitives.postgrest_errors import is_unique_violation
 from noctusai_lib.primitives.ttl_cache import TTLCache
+
+logger = logging.getLogger(__name__)
 
 
 class DeadLetterError(RuntimeError):
@@ -57,7 +60,8 @@ class RescheduleLater(RuntimeError):
 
 
 class LeaseLostError(RuntimeError):
-    """Raised by `extend_lease` when the caller no longer holds the
+    """Raised by `extend_lease` -- and by `mark_completed` / `mark_failed` /
+    `reschedule` when called with a `worker_id` -- when the caller no longer holds the
     job's lease — another worker's `claim_next` already reclaimed it
     after the lease window elapsed (this worker died, hung, or was too
     slow to heartbeat). The caller MUST stop processing and discard any
@@ -134,10 +138,16 @@ class JobRepository(Protocol):
         reclaimed the job and the caller must abandon its work.
         """
 
-    async def mark_completed(self, job_id: str) -> None:
+    async def mark_completed(self, job_id: str, *, worker_id: str | None = None) -> None:
         """Transition job to COMPLETED + release the lease. Idempotent
         on COMPLETED (no-op if already terminal). Raises if job is
         missing.
+
+        `worker_id` (what a `Worker` always passes) makes it owner-checked:
+        the job is only completed while it is RUNNING under that worker;
+        otherwise `LeaseLostError` -- another worker reclaimed it and the
+        caller must not touch it. Omit it for callers with no worker
+        identity (admin / manual), which keeps the unchecked behaviour.
         """
 
     async def mark_failed(
@@ -147,6 +157,7 @@ class JobRepository(Protocol):
         *,
         policy: RetryPolicy = DEFAULT_POLICY,
         dead_letter: bool = False,
+        worker_id: str | None = None,
     ) -> Job:
         """Atomically decide retry-vs-dead-letter against `policy` and
         transition in ONE step — never a prior read of `retry_count`.
@@ -158,11 +169,19 @@ class JobRepository(Protocol):
         `scheduled_for` set via `next_retry_at(retry_count, policy,
         now)`; lands on DEAD_LETTER once exhausted. Releases the lease
         either way. Returns the updated Job.
+
+        `worker_id` makes it owner-checked (see `mark_completed`): a worker
+        that lost its lease gets `LeaseLostError` and the job is untouched.
+        Without it, a COMPLETED job is never reopened.
         """
 
-    async def reschedule(self, job_id: str, *, delay_s: float) -> Job:
+    async def reschedule(
+        self, job_id: str, *, delay_s: float, worker_id: str | None = None
+    ) -> Job:
         """Release the lease and return a RUNNING job to PENDING with
         `scheduled_for = now + delay_s`, leaving `retry_count` untouched.
+        With `worker_id`, only the lease holder may release it
+        (`LeaseLostError` otherwise).
         """
 
     async def enqueue(
@@ -325,12 +344,25 @@ class FakeJobRepository:
         self._jobs[job_id] = extended
         return extended
 
-    async def mark_completed(self, job_id: str) -> None:
+    @staticmethod
+    def _require_lease(job: Job, job_id: str, worker_id: str | None) -> None:
+        """Owner check shared by the write paths (mirrors the SQL `status = 'running'
+        AND worker_id = p_worker_id` predicate)."""
+        if worker_id is not None and (
+            job.status is not JobStatus.RUNNING or job.worker_id != worker_id
+        ):
+            raise LeaseLostError(
+                f"Job {job_id} is no longer held by worker {worker_id!r} "
+                f"(status={job.status.value}, worker_id={job.worker_id!r})"
+            )
+
+    async def mark_completed(self, job_id: str, *, worker_id: str | None = None) -> None:
         job = self._jobs.get(job_id)
         if job is None:
             raise KeyError(f"Job not found: {job_id}")
         if job.status is JobStatus.COMPLETED:
-            return  # idempotent
+            return  # idempotent (also for a repeated, owner-checked complete)
+        self._require_lease(job, job_id, worker_id)
         completed = with_status_transition(job, JobStatus.COMPLETED, now=self._now())
         completed = replace(completed, worker_id=None, lease_expires_at=None)
         self._jobs[job_id] = completed
@@ -342,10 +374,14 @@ class FakeJobRepository:
         *,
         policy: RetryPolicy = DEFAULT_POLICY,
         dead_letter: bool = False,
+        worker_id: str | None = None,
     ) -> Job:
         job = self._jobs.get(job_id)
         if job is None:
             raise KeyError(f"Job not found: {job_id}")
+        if worker_id is None and job.status is JobStatus.COMPLETED:
+            return job  # never reopen a completed job (SQL: legacy call leaves it untouched)
+        self._require_lease(job, job_id, worker_id)
 
         now = self._now()
         # Single decision point, computed off the CURRENT (pre-write)
@@ -381,10 +417,13 @@ class FakeJobRepository:
         notify_enqueued(requeued.type, run_at=requeued.scheduled_for)
         return requeued
 
-    async def reschedule(self, job_id: str, *, delay_s: float) -> Job:
+    async def reschedule(
+        self, job_id: str, *, delay_s: float, worker_id: str | None = None
+    ) -> Job:
         job = self._jobs.get(job_id)
         if job is None:
             raise KeyError(f"Job not found: {job_id}")
+        self._require_lease(job, job_id, worker_id)
         now = self._now()
         # Deliberately NOT via with_status_transition: RUNNING->PENDING stays
         # illegal in the state machine (a failure must go through FAILED);
@@ -548,6 +587,7 @@ class RealSupabaseJobRepository:
         fail_rpc_name: str = "fail_job",
         complete_rpc_name: str = "complete_job",
         extend_lease_rpc_name: str = "extend_lease",
+        reschedule_rpc_name: str = "reschedule_job",
         stats_ttl_seconds: float = DEFAULT_STATS_TTL_SECONDS,
     ) -> None:
         self._client = client
@@ -564,6 +604,11 @@ class RealSupabaseJobRepository:
         self._fail_rpc = fail_rpc_name
         self._complete_rpc = complete_rpc_name
         self._extend_lease_rpc = extend_lease_rpc_name
+        self._reschedule_rpc = reschedule_rpc_name
+        # False once the database turned out not to carry the owner-checked RPCs yet
+        # (`jobs_lease_ownership.sql.template` not applied): the legacy calls are used,
+        # loudly, until a restart after the migration.
+        self._ownership_rpcs_available = True
 
     # --- helpers -----------------------------------------------------
 
@@ -724,9 +769,45 @@ class RealSupabaseJobRepository:
             )
         return self._row_to_job(rows[0])
 
-    async def mark_completed(self, job_id: str) -> None:
-        rpc_builder = self._client.rpc(self._complete_rpc, {"p_job_id": job_id})
-        await self._execute(rpc_builder)
+    async def _rpc_owned(
+        self, name: str, params: dict[str, Any], *, worker_id: str | None
+    ) -> list[dict[str, Any]]:
+        """Call a queue RPC, owner-checked when `worker_id` is given.
+
+        The owner-checked call passes `p_worker_id`. A database that does not have the
+        function yet (migration not applied: PostgREST "could not find the function") is
+        not allowed to stall the queue: fall back ONCE to the legacy call, log it loudly,
+        and keep using it until restart. Without `worker_id` the legacy payload is sent
+        unchanged, which both SQL generations accept."""
+        if worker_id is not None and self._ownership_rpcs_available:
+            try:
+                result = await self._execute(
+                    self._client.rpc(name, {**params, "p_worker_id": worker_id})
+                )
+                return getattr(result, "data", None) or []
+            except Exception as exc:
+                if not _is_missing_function(exc):
+                    raise
+                self._ownership_rpcs_available = False
+                logger.error(
+                    "jobs.lease_ownership_rpc_missing rpc=%s: the database has no owner-checked "
+                    "queue functions yet (apply the jobs lease-ownership migration); falling back to "
+                    "the unchecked calls until restart", name,
+                )
+        result = await self._execute(self._client.rpc(name, params))
+        return getattr(result, "data", None) or []
+
+    @staticmethod
+    def _lease_lost(job_id: str, worker_id: str) -> LeaseLostError:
+        return LeaseLostError(
+            f"Job {job_id} is no longer held by worker {worker_id!r} "
+            "(lease expired and reclaimed, or job is not RUNNING)"
+        )
+
+    async def mark_completed(self, job_id: str, *, worker_id: str | None = None) -> None:
+        rows = await self._rpc_owned(self._complete_rpc, {"p_job_id": job_id}, worker_id=worker_id)
+        if worker_id is not None and self._ownership_rpcs_available and not rows:
+            raise self._lease_lost(job_id, worker_id)
 
     async def mark_failed(
         self,
@@ -735,8 +816,9 @@ class RealSupabaseJobRepository:
         *,
         policy: RetryPolicy = DEFAULT_POLICY,
         dead_letter: bool = False,
+        worker_id: str | None = None,
     ) -> Job:
-        rpc_builder = self._client.rpc(
+        rows = await self._rpc_owned(
             self._fail_rpc,
             {
                 "p_job_id": job_id,
@@ -747,17 +829,43 @@ class RealSupabaseJobRepository:
                 "p_max_backoff_seconds": policy.max_backoff_seconds,
                 "p_dead_letter": dead_letter,
             },
+            worker_id=worker_id,
         )
-        result = await self._execute(rpc_builder)
-        rows: list[dict[str, Any]] = getattr(result, "data", None) or []
         if not rows:
+            if worker_id is not None and self._ownership_rpcs_available:
+                raise self._lease_lost(job_id, worker_id)
             raise KeyError(f"Job not found: {job_id}")
         job = self._row_to_job(rows[0])
         if job.status is JobStatus.PENDING:  # retry path: wake the worker when the backoff elapses
             notify_enqueued(job.type, run_at=job.scheduled_for)
         return job
 
-    async def reschedule(self, job_id: str, *, delay_s: float) -> Job:
+    async def reschedule(
+        self, job_id: str, *, delay_s: float, worker_id: str | None = None
+    ) -> Job:
+        if worker_id is not None and self._ownership_rpcs_available:
+            try:
+                result = await self._execute(
+                    self._client.rpc(
+                        self._reschedule_rpc,
+                        {"p_job_id": job_id, "p_delay_seconds": delay_s, "p_worker_id": worker_id},
+                    )
+                )
+            except Exception as exc:
+                if not _is_missing_function(exc):
+                    raise
+                self._ownership_rpcs_available = False
+                logger.error(
+                    "jobs.lease_ownership_rpc_missing rpc=%s: apply the jobs lease-ownership migration; "
+                    "falling back to the unchecked release until restart", self._reschedule_rpc,
+                )
+            else:
+                rows = getattr(result, "data", None) or []
+                if not rows:
+                    raise self._lease_lost(job_id, worker_id)
+                job = self._row_to_job(rows[0])
+                notify_enqueued(job.type, run_at=job.scheduled_for)
+                return job
         now = datetime.now(timezone.utc)
         payload = {
             "status": JobStatus.PENDING.value,
@@ -770,7 +878,7 @@ class RealSupabaseJobRepository:
         result = await self._execute(
             self._table_builder().select("*").eq("id", job_id).limit(1)
         )
-        rows: list[dict[str, Any]] = getattr(result, "data", None) or []
+        rows = getattr(result, "data", None) or []
         if not rows:
             raise KeyError(f"Job not found: {job_id}")
         job = self._row_to_job(rows[0])
@@ -887,6 +995,16 @@ class RealSupabaseJobRepository:
         if self._stats_ttl > 0:
             self._stats_cache.put(key, stats, epoch=epoch)
         return stats
+
+
+def _is_missing_function(exc: BaseException) -> bool:
+    """PostgREST "no such function / no function matching these named arguments"
+    (PGRST202, or Postgres 42883 surfaced by the client)."""
+    code = str(getattr(exc, "code", "") or "")
+    if code in ("PGRST202", "42883"):
+        return True
+    text = str(exc)
+    return "PGRST202" in text or "Could not find the function" in text
 
 
 def _parse_dt(value: Any) -> datetime:
