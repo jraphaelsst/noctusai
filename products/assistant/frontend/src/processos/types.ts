@@ -78,8 +78,6 @@ export interface CatalogoTrilha {
   rotulo: string;
   rotulo_leigo?: string;
   explicacao?: string;
-  /** The steps of the stage in order (the last is the terminal one): what "Etapas" lists under each stage. */
-  subetapas?: { codigo: string; rotulo: string; terminal: boolean }[];
   campos: CampoCatalogo[];
 }
 export type TipoPede = "valor" | "data" | "instante" | "inteiro" | "booleano" | "enum" | "texto" | "composicao";

@@ -88,7 +88,9 @@ describe("goldens: every screen renders what the server sends", () => {
     montarNo(<><Historico processoId="p" /><QuemAcompanha processoId="p" /><Arquivos processoId="p" etapaAtual="contrato" comContrato /><FinanceiroCard processoId="p" baseCentavos={100000000} /></>);
     expect(await screen.findByTestId("historico")).toBeInTheDocument();
     expect(await screen.findByTestId("versoes-contrato")).toHaveTextContent("contrato-v1.pdf");
-    expect(await screen.findByTestId("lista-documentos")).toHaveTextContent("contrato-v1.pdf");
+    // the only file the golden lists is that contract version: shown under "Versões do contrato" only, never a second time among the files
+    await waitFor(() => expect(screen.queryByTestId("lista-documentos")).toBeNull());
+    expect(screen.getAllByText(/contrato-v1\.pdf/)).toHaveLength(1);
     await waitFor(() => expect(document.body.textContent).toMatch(/Comissão/i));
     semCodigoCru(textoVisivel());
   });

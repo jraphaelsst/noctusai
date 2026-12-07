@@ -65,6 +65,10 @@ export function Arquivos({ processoId, etapaAtual, comContrato, onFeito }: { pro
   const docs = useDocumentos(processoId);
   const minuta = useMinuta(processoId, comContrato);
   const anexar = useAnexarDocumento(processoId);
+  /** A contract version is listed under "Versões do contrato" only, never a second time among the files. */
+  const versoes = new Set((minuta.data?.versoes ?? []).map((v) => v.documento_id));
+  const nomesDasVersoes = new Set((minuta.data?.versoes ?? []).map((v) => v.nome));
+  const forasDoContrato = (d: { documento_id: string; tipo: string; nome: string }) => !versoes.has(d.documento_id) && !(d.tipo === "contrato" && nomesDasVersoes.has(d.nome));
   const input = useRef<HTMLInputElement>(null);
   const [feito, setFeito] = useState<string | null>(null);
 
@@ -109,8 +113,8 @@ export function Arquivos({ processoId, etapaAtual, comContrato, onFeito }: { pro
 
       <section aria-labelledby="doc-h" className="space-y-3">
         <h2 id="doc-h" className="text-base font-semibold">Documentos</h2>
-        <Estados q={docs} isEmpty={(d) => d.length === 0} skeletonRows={1} vazio={<Vazio>Nenhum arquivo ainda. Toque em “Enviar arquivo” para juntar o primeiro.</Vazio>}>
-          {(d) => <ListaArquivos itens={d} processoId={processoId} />}
+        <Estados q={docs} isEmpty={(d) => d.filter(forasDoContrato).length === 0} skeletonRows={1} vazio={<Vazio>Nenhum arquivo ainda. Toque em “Enviar arquivo” para juntar o primeiro.</Vazio>}>
+          {(d) => <ListaArquivos itens={d.filter(forasDoContrato)} processoId={processoId} />}
         </Estados>
         <input ref={input} id="arquivo-novo" type="file" className="sr-only" tabIndex={-1} aria-label="Escolher arquivo"
           accept={ACCEPT_ATTR}

@@ -13,7 +13,7 @@ import { setProcessosApi, type ProcessosApi } from "@/processos/api";
 import { adaptador, dados, golden, recusa } from "@/processos/testing/goldens";
 import { ator, montar } from "@/processos/testing/montar";
 import { abrirDetalhes, abrirPasso, conferirERegistrar, irAoPagamento, pagarFinanciado } from "@/processos/testing/gestos";
-import { brl } from "@/processos/format";
+import { reais } from "@/processos/format";
 import { toast } from "sonner";
 
 const forma = (v: unknown): unknown =>
@@ -59,7 +59,7 @@ describe("a case: the big button", () => {
     ator.click(await screen.findByRole("button", { name: "Aceitar proposta" }));
     const gaveta = await screen.findByTestId("gaveta");
     expect(within(gaveta).getByRole("heading", { name: "Aceitar a proposta?" })).toBeInTheDocument();
-    expect((gaveta.textContent ?? "").replace(/\s/g, " ")).toContain(`${ficha.imovel.titulo} por ${brl(ultimo).replace(/\s/g, " ")}`);
+    expect((gaveta.textContent ?? "").replace(/\s/g, " ")).toContain(`${ficha.imovel.titulo} por ${reais(ultimo).replace(/\s/g, " ")}`);
     expect(within(gaveta).queryByText(/Tem certeza/)).toBeNull();
     expect(chamadas).toHaveLength(0);
     ator.click(within(gaveta).getByRole("button", { name: "Cancelar" }));

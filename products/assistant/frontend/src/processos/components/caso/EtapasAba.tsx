@@ -6,10 +6,8 @@
  */
 import { Check } from "lucide-react";
 
-import { useDocumentos } from "../../hooks";
 import type { Passo } from "../../types";
 import { PassoBotao } from "../Passos";
-import { ListaArquivos } from "../CasoSecoes";
 import { STATUS } from "../../status";
 import { cx } from "../ui";
 import { propsDoPasso, type PassoCtx } from "./Cabecalho";
@@ -22,7 +20,6 @@ export function etapaEscolhida(caso: Caso, pedida: string | null): EtapaVista | 
 }
 
 export function EtapasAba({ caso, etapa, passos, ctx }: { caso: Caso; etapa: EtapaVista | null; passos: Passo[]; ctx: PassoCtx }) {
-  const docs = useDocumentos(caso.id, caso.staff);
   const principal = passos.find((p) => p.tipo === "principal") ?? null;
   if (!etapa) {
     const seis = ["documentos", "contrato", "sinal", caso.pagamento === "À vista" ? "escritura" : "financiamento", "registro", "encerramento"];
@@ -42,7 +39,6 @@ export function EtapasAba({ caso, etapa, passos, ctx }: { caso: Caso; etapa: Eta
     <div className="pv-sombra rounded-2xl border border-border p-5 max-[600px]:p-4" data-testid="etapas">
       {caso.etapas.map((e, k) => {
         const atual = e.trilha === etapa.trilha;
-        const arquivos = atual ? (docs.data ?? []).filter((d) => d.trilha === e.trilha) : [];
         return (
           <div key={e.trilha} className="flex items-start gap-3 border-b border-border py-3 last:border-0" data-estado={e.estado} aria-current={e.estado === "em_andamento" ? "step" : undefined}>
             <span aria-hidden="true" className={cx("grid h-7 w-7 flex-none place-items-center rounded-full border-2 font-bold", e.estado === "concluida" ? "border-[#16874b] bg-[#16874b] text-white" : e.estado === "em_andamento" ? "border-primary" : "border-border")}>
@@ -60,8 +56,6 @@ export function EtapasAba({ caso, etapa, passos, ctx }: { caso: Caso; etapa: Eta
                 </ul>
               ) : e.situacao && e.estado !== "nao_iniciada" ? <div className={cx("py-[3px]", e.estado !== "em_andamento" && "text-muted-foreground")}>{e.estado === "concluida" ? "✓ " : ""}{e.situacao}</div> : null}
               {e.campos.map(([rotulo, valor]) => <div key={rotulo} className="py-[3px] text-muted-foreground">✓ {rotulo}: {valor}</div>)}
-              {e.falta && e.estado !== "concluida" ? <div className="py-[3px]">{e.falta}</div> : null}
-              {arquivos.length ? <div className="mt-2"><ListaArquivos itens={arquivos} processoId={caso.id} /></div> : null}
               {atual && passos.length ? (
                 <div className="mt-2 flex flex-wrap items-start gap-3" data-testid="passos-da-etapa">
                   {[...(principal ? [principal] : []), ...passos.filter((p) => p !== principal)].map((p) => (

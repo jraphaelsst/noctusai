@@ -8,6 +8,7 @@ import { codigoDe } from "../../status";
 import type {
   Agora, Catalogo, CampoCatalogo, Composicao, Fase, Passo, ProcessoFicha, ProcessoStatus, RespostaRodada,
 } from "../../types";
+import { tarefasDaEtapa, type TarefaVista } from "./tarefas";
 
 export interface EtapaVista {
   trilha: string;
@@ -16,8 +17,8 @@ export interface EtapaVista {
   situacao: string | null;
   explicacao: string | null;
   campos: [string, string][];
-  /** The steps of the stage, from the catalogue in order: done before the current one (all when the stage is done), "agora" the current, "depois" the rest. */
-  tarefas: { rotulo: string; estado: "feita" | "agora" | "depois" }[];
+  /** The stage's short task list with each task done / now / later, from the track status (see `tarefas.ts`). */
+  tarefas: TarefaVista[];
   /** What the stage is waiting for (the server's own words). */
   falta: string | null;
 }
@@ -129,12 +130,7 @@ export function montarCaso(ficha: ProcessoFicha | undefined, status: ProcessoSta
     const etapas: EtapaVista[] = (ficha.regua ?? []).map((e) => {
       const t = ficha.trilhas?.[e.trilha];
       const defs = catalogo?.trilhas.find((x) => x.chave === e.trilha)?.campos ?? [];
-      const lista = catalogo?.trilhas.find((x) => x.chave === e.trilha)?.subetapas ?? [];
-      const posicao = lista.findIndex((x) => x.codigo === e.subetapa?.codigo);
-      const tarefas = lista.map((x, k) => ({
-        rotulo: x.rotulo,
-        estado: e.estado === "concluida" || (posicao >= 0 && k < posicao) ? ("feita" as const) : e.estado === "em_andamento" && k === Math.max(posicao, 0) ? ("agora" as const) : ("depois" as const),
-      }));
+      const tarefas = tarefasDaEtapa(e.trilha, e.estado, e.subetapa?.codigo);
       return {
         trilha: e.trilha, rotulo: e.rotulo, estado: e.estado, situacao: e.subetapa?.rotulo ?? null, explicacao: null, tarefas,
         campos: defs.map((d) => [d.rotulo, campoEmPalavras(d, t?.campos?.[d.chave], fDataHora)] as const).filter((x): x is [string, string] => !!x[1]),

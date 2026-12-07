@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { DateField, MoneyInput } from "@noctusai/lib/inputs";
 
 import { falhaDoUsuario } from "../errors";
-import { brl } from "../format";
+import { reais } from "../format";
 import { useMinuta, useRodar } from "../hooks";
 import type { Catalogo, Composicao, Passo, Pede } from "../types";
 import {
@@ -217,7 +217,7 @@ export function PassoBotao({ passo, processoId, prefixo, destaque, item, catalog
   // Accepting names what is being accepted (the property at the value of the last round); the sentence about the other proposals is
   // kept ONLY when there are others. Any other step keeps the server's sentence.
   const fraseAceite = aceitando && contexto?.imovel && contexto.valor != null
-    ? `${contexto.imovel} por ${brl(contexto.valor)}.${(contexto.outras ?? 0) > 0 ? " As outras propostas deste imóvel serão dispensadas." : ""}` : null;
+    ? `${contexto.imovel} por ${reais(contexto.valor)}.${(contexto.outras ?? 0) > 0 ? " As outras propostas deste imóvel serão dispensadas." : ""}` : null;
   const frase = (aceitando && fraseAceite) || passo.confirmar || (perigo ? "Tem certeza? Esta ação não tem volta fácil." : null);
   const precisaAbrir = perguntas.length > 0 || !!frase;
   const bloqueado = passo.bloqueado;

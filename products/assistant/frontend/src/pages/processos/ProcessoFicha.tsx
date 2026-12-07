@@ -85,7 +85,7 @@ export default function ProcessoFicha() {
             { key: "documentos", label: "Documentos", visible: caso.staff,
               render: () => (
                 <div className="space-y-5">
-                  <Folha><ChecklistDocumentos processoId={id} comProposta={caso.rodadas.length > 0} comContrato={comContrato} /></Folha>
+                  <Folha><ChecklistDocumentos etapas={caso.etapas} comProposta={caso.rodadas.length > 0} /></Folha>
                   <Folha><Arquivos processoId={id} etapaAtual={caso.etapaAtual} comContrato={comContrato} onFeito={setAviso} /></Folha>
                 </div>
               ) },

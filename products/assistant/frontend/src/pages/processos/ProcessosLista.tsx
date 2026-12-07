@@ -6,62 +6,70 @@
  */
 import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { SectionTabsPage, type SectionTab } from "@noctusai/lib/components";
 import { useBreadcrumbTrail } from "@noctusai/lib/design-system";
 
-import { brl } from "@/processos/format";
+import { reais } from "@/processos/format";
 import { getProcessosApi } from "@/processos/api";
-import { processoKeys, useEu, useLista, useMetricas } from "@/processos/hooks";
+import { processoKeys, useEu, useLista } from "@/processos/hooks";
 import { StatusPill, codigoDoItem } from "@/processos/status";
-import type { ListaParams, ProcessoItemCompleto } from "@/processos/types";
+import type { Financeiro, ListaParams, ProcessoItem, ProcessoItemCompleto } from "@/processos/types";
 import { LIMITE_SERVIDOR } from "@/processos/components/ListaCasos";
 import { Painel } from "@/processos/components/Painel";
 import { AliquotaDoMes } from "@/processos/components/FinanceiroCard";
 import { ListaCasos } from "@/processos/components/ListaCasos";
 import { Estados, ListSkeleton, Meta, PAGE, cx, useAoAbrir } from "@/processos/components/ui";
 
-/** Owner's "Financeiro": three totals (commission of the open deals, sold, open) and one row per open sale, then the month's rate. All
- *  from the server: `meta.financeiro` (open deals only), `/metricas` (sold / open values) and the list. A per-sale commission is only
- *  in each case's own Financeiro tab, so a row shows the value of the sale and its stage. */
+/** The commission of a sale once it was launched (`versao_financeiro > 0`); null = not launched yet (or not read yet). */
+export const comissaoLancada = (f: Financeiro | undefined): number | null => (f && f.versao_financeiro > 0 ? f.comissao_total_centavos : null);
+
+/** Owner's "Financeiro": the commission in three totals (all, concluded sales, open sales) and one row per sale with its own commission at
+ *  the right ("A lançar" until launched). Everything is read from the server: the open and the ended lists, and each sale's own Financeiro
+ *  (the list carries no per-sale commission, and no total for the ended ones: one read per sale, cached). Never a percentage of our own. */
 function FinanceiroGeral() {
-  const q = useLista({ filtro: "abertos", q: "", limite: 100 });
-  const m = useMetricas("90d");
-  const vendidas = m.data?.resumo.valor_vendido_centavos.valor ?? null;
-  const abertas = m.data?.resumo.valor_em_vendas_centavos.valor ?? null;
+  const abertas = useLista({ filtro: "abertos", q: "", limite: 100 });
+  const encerradas = useLista({ filtro: "encerrados", q: "", limite: 100 });
+  const completas = (d: { data: ProcessoItem[] } | undefined) => (d?.data ?? []).filter((c): c is ProcessoItemCompleto => c.visao === "completa");
+  const emAberto = completas(abertas.data).filter((c) => c.fase === "em_andamento");
+  const concluidas = completas(encerradas.data).filter((c) => codigoDoItem(c) === "concluida");
+  const vendas = [...emAberto, ...concluidas];
+  const leituras = useQueries({
+    queries: vendas.map((c) => ({ queryKey: processoKeys.financeiro(c.processo_id), queryFn: () => getProcessosApi().financeiro(c.processo_id), staleTime: 30_000 })),
+  });
+  const lendo = leituras.some((l) => l.isPending);
+  const valor = (k: number) => comissaoLancada(leituras[k]?.data);
+  const soma = (de: number, ate: number) => leituras.slice(de, ate).reduce((t, l) => t + (comissaoLancada(l.data) ?? 0), 0);
+  const kp: [string, string][] = [
+    [lendo ? "…" : reais(soma(0, vendas.length)), "em comissões"],
+    [lendo ? "…" : reais(soma(emAberto.length, vendas.length)), "de vendas concluídas"],
+    [lendo ? "…" : reais(soma(0, emAberto.length)), "de vendas abertas"],
+  ];
   return (
     <div className="space-y-8">
-      <Estados q={q} skeletonRows={2} vazio={null}>
-        {(d) => {
-          const f = d.meta.financeiro;
-          const kp: [string, string][] = [
-            [f ? brl(f.comissao_total_centavos) : "—", "em comissões (negócios em andamento)"],
-            [vendidas != null ? brl(vendidas) : "—", "de vendas concluídas"],
-            [abertas != null ? brl(abertas) : "—", "de vendas abertas"],
-          ];
-          const vendas = d.data.filter((c): c is ProcessoItemCompleto => c.visao === "completa" && c.valor_proposto_centavos != null);
-          return (
-            <section aria-labelledby="fin-geral-h" className="space-y-4">
-              <h2 id="fin-geral-h" className="sr-only">Negócios em andamento</h2>
-              <dl className="grid grid-cols-1 gap-3.5 sm:grid-cols-3" data-testid="fin-totais">
-                {kp.map(([v, k]) => (
-                  <div key={k} className="pv-sombra rounded-2xl border border-border p-5"><dd className="whitespace-nowrap text-[clamp(22px,2.6vw,30px)] font-bold leading-tight tabular-nums">{v}</dd><dt className="text-base text-muted-foreground">{k}</dt></div>
+      <Estados q={abertas} skeletonRows={2} vazio={null}>
+        {() => (
+          <section aria-labelledby="fin-geral-h" className="space-y-4">
+            <h2 id="fin-geral-h" className="sr-only">Comissões</h2>
+            <dl className="grid grid-cols-1 gap-3.5 sm:grid-cols-3" data-testid="fin-totais">
+              {kp.map(([v, k]) => (
+                <div key={k} className="pv-sombra rounded-2xl border border-border p-5"><dd className="whitespace-nowrap text-[clamp(22px,2.6vw,30px)] font-bold leading-tight tabular-nums">{v}</dd><dt className="text-base text-muted-foreground">{k}</dt></div>
+              ))}
+            </dl>
+            <Meta>Só o que já foi lançado em cada venda entra na conta.</Meta>
+            {vendas.length ? (
+              <ul className="pv-sombra divide-y divide-border rounded-2xl border border-border" data-testid="fin-vendas">
+                {vendas.map((c, k) => (
+                  <li key={c.processo_id} className="flex flex-wrap items-center gap-3 p-4">
+                    <Link to={`/processos/${c.processo_id}/financeiro`} className="min-w-0 flex-1 hover:underline"><b className="block truncate font-semibold">{c.imovel.titulo}</b><span className="text-sm text-muted-foreground tabular-nums">{reais(c.valor_proposto_centavos ?? 0)}</span></Link>
+                    <StatusPill codigo={codigoDoItem(c)} rotulo={c.status?.rotulo} />
+                    <b className={cx("min-w-24 text-right tabular-nums", valor(k) == null && "font-normal text-muted-foreground")}>{valor(k) != null ? reais(valor(k)!) : lendo ? "…" : "A lançar"}</b>
+                  </li>
                 ))}
-              </dl>
-              {f ? <Meta>Comissão somada de {f.processos_com_financeiro} {f.processos_com_financeiro === 1 ? "negócio com valores lançados" : "negócios com valores lançados"}; imposto da nota {brl(f.imposto_nf_centavos)}, líquido previsto {brl(f.liquido_centavos)}. Os valores de cada negócio ficam na aba Financeiro dele.</Meta> : <Meta>Ainda não há valores lançados nos negócios em andamento.</Meta>}
-              {vendas.length ? (
-                <ul className="pv-sombra divide-y divide-border rounded-2xl border border-border" data-testid="fin-vendas">
-                  {vendas.map((c) => (
-                    <li key={c.processo_id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-                      <Link to={`/processos/${c.processo_id}`} className="min-w-0 hover:underline"><b className="block truncate font-semibold">{c.imovel.titulo}</b><span className="text-sm text-muted-foreground tabular-nums">{brl(c.valor_proposto_centavos!)}</span></Link>
-                      <StatusPill codigo={codigoDoItem(c)} rotulo={c.status?.rotulo} />
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </section>
-          );
-        }}
+              </ul>
+            ) : null}
+          </section>
+        )}
       </Estados>
       <section aria-labelledby="aliq-h" className="max-w-xl"><AliquotaDoMes /></section>
     </div>
