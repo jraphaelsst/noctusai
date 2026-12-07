@@ -144,6 +144,8 @@ CODIGOS_RECUSA: tuple[str, ...] = (
 #: stays accepted so a draft that still carries it keeps validating.
 CODIGOS_RECUSA_OPCIONAIS: tuple[str, ...] = (
     "documento_nao_encontrado", "documento_sem_midia", "skill_nao_aberta", "emergencia_aberta",
+    # the qualification was already handed to the team in this conversation and nothing changed since (a new service)
+    "conclusao_ja_entregue",
 )
 
 _PERFIL = "registrar_perfil"
@@ -230,6 +232,11 @@ TEXTOS.update({
     **{f"contexto.{k}": _canal("contexto", condicao="qualificacao") for k in (
         "rotulo_estagio", "rotulo_score", "rotulo_faltando", "rotulo_oferecidos", "rotulo_gostou",
     )},
+    # a lead the agent served before whose previous service ended (a new "atendimento"): OPTIONAL -- a version without
+    # the rows renders exactly as before. Placeholders are platform facts (numbers / recorded codes / a local date).
+    "contexto.titulo_atendimento": _canal("contexto", obrigatoria=False),
+    "contexto.aviso_novo_atendimento": _canal(
+        "contexto", "numero", "anterior", "estado", "motivo", "fim", obrigatoria=False),
     # the credit-consent block: shown only by an agent that can record the consent
     "contexto.titulo_credito": _canal("contexto", ferramentas=_CREDITO),
     # re-engagement turns are driven by the channel owner (social-wiring), which stores the schedule; the agent's

@@ -322,7 +322,39 @@ async def estado_da_conversa(
             "fonte": "nenhuma"}
 
 
+async def atendimentos_da_conversa(
+    client: Optional[AgentsClient], chat_store: Any, *, connection_id: UUID, chat_id: str,
+) -> dict[str, Any]:
+    """The numbered services (atendimentos) of the lead in ONE conversation, as agents derives them from the participant
+    events, plus who holds the conversation now. `{thread_id, atendimentos[], retido_por, fonte}`; `fonte` is `agents`
+    when the read worked, `indisponivel` when it failed (the UI then draws no divider -- never invents one) and
+    `nenhuma` with no thread. Never raises."""
+    if client is None:
+        return {"thread_id": None, "atendimentos": [], "retido_por": "nenhum", "fonte": "nenhuma"}
+    state = chat_store.get_agente_state(connection_id=connection_id, chat_id=chat_id) or {}
+    tid = thread_id_do_estado(state)
+    try:
+        if not tid:
+            info = await client.buscar_thread(connection_id=str(connection_id), chat_id=chat_id)
+            tid = info.thread_id if info is not None else None
+        if not tid:
+            return {"thread_id": None, "atendimentos": [], "retido_por": "nenhum", "fonte": "nenhuma"}
+        res = await client.obter_atendimentos(tid)
+    except ThreadNotFound:
+        return {"thread_id": None, "atendimentos": [], "retido_por": "nenhum", "fonte": "nenhuma"}
+    except AgentsClientError as exc:
+        logger.warning("julia: atendimentos read failed (%s) conn=%s", type(exc).__name__, connection_id)
+        return {"thread_id": tid, "atendimentos": [], "retido_por": "nenhum", "fonte": "indisponivel"}
+    return {
+        "thread_id": res.thread_id, "retido_por": res.retido_por, "fonte": "agents",
+        "atendimentos": [
+            {"numero": a.numero, "inicio": a.inicio, "fim": a.fim, "abertura": a.abertura, "motivo_fim": a.motivo_fim,
+             "estado_fim": a.estado_fim}
+            for a in res.atendimentos],
+    }
+
+
 __all__ = [
-    "ConversaSemThread", "STATUS_ANEXAR_LEAD", "alternar_conversa", "autor_humano", "autor_humano_info", "autor_para", "devolver_a_julia", "encaminhar_humano",
+    "ConversaSemThread", "STATUS_ANEXAR_LEAD", "alternar_conversa", "atendimentos_da_conversa", "autor_humano", "autor_humano_info", "autor_para", "devolver_a_julia", "encaminhar_humano",
     "encaminhar_lead", "espelhar", "estado_da_conversa", "resolver_thread_id", "thread_id_do_estado", "tomada_humana",
 ]

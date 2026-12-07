@@ -808,3 +808,44 @@ class TestConexaoStatus:
     def test_verificar_auth_matrix(self, admin, member):
         assert admin.tc.post(VERIFICAR).status_code == 401
         assert member.tc.post(VERIFICAR, headers=H).status_code == 403
+
+
+# ── GET chat atendimentos (the services of the lead; Conversas draws a divider at each start) ───────────
+class TestChatAtendimentos:
+    URL = f"/api/whatsapp/connections/{CONNECTION_ID}/chats/{LEAD_CHAT}/atendimentos"
+
+    def test_no_token_is_401(self, admin):
+        assert admin.tc.get(self.URL).status_code == 401
+
+    def test_a_chat_agents_never_served_has_no_services(self, admin):
+        admin.w.seed_connection()
+        admin.w.seed_chat()
+        body = admin.get(self.URL).json()["data"]
+        assert body["atendimentos"] == [] and body["fonte"] == "nenhuma" and body["retido_por"] == "nenhum"
+
+    def test_the_services_come_from_agents_in_order(self, admin):
+        from app.clients.agents import AtendimentoInfo, AtendimentosInfo
+
+        TestChatPause()._scene(admin)
+        tid = admin.w.agents.thread_id_for(CONNECTION_ID, LEAD_CHAT)
+        admin.w.agents.atendimentos[tid] = AtendimentosInfo(tid, (
+            AtendimentoInfo(1, "2026-12-01T10:00:00+00:00", "2026-12-02T10:00:00+00:00", "novo_lead",
+                            "qualificacao_concluida", "concluido"),
+            AtendimentoInfo(2, "2026-12-07T10:00:00+00:00", None, "concluido"),
+        ), "agente")
+        body = admin.get(self.URL).json()["data"]
+        assert body["fonte"] == "agents" and body["retido_por"] == "agente"
+        assert [(a["numero"], a["abertura"], a["motivo_fim"]) for a in body["atendimentos"]] == [
+            (1, "novo_lead", "qualificacao_concluida"), (2, "concluido", None)]
+
+    def test_when_agents_is_unreachable_no_divider_is_invented(self, admin):
+        from app.clients.agents import AgentsTimeout
+
+        TestChatPause()._scene(admin)
+        admin.w.agents.errors["obter_atendimentos"] = AgentsTimeout()
+        body = admin.get(self.URL).json()["data"]
+        assert body["atendimentos"] == [] and body["fonte"] == "indisponivel"
+
+    def test_a_connection_of_another_org_is_404(self, admin):
+        admin.w.seed_connection(org_id=OTHER_ORG_ID)
+        assert admin.get(self.URL).status_code == 404

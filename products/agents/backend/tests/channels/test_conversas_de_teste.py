@@ -137,6 +137,8 @@ def test_the_open_counter_does_not_hide_paused_or_concluded_conversations(painel
 def test_retomar_brings_the_agent_back_and_the_next_message_is_answered(painel, estado):
     tid = _conversa(painel)
     _move(painel, tid, estado, "pedido_humano")
+    painel.rt.stores.messages.add(
+        painel.org_id, __import__("uuid").UUID(tid), "humano", "Oi, aqui e a equipe", autor_user_id=__import__("uuid").uuid4())
     assert painel.turn(turn_body("Alguém aí?", ids=["x1"])).json()["status"] in (
         "conversa_pausada", "conversa_com_outro_responsavel")
     resp = painel.client.post(f"{URL}/{tid}/retomar")

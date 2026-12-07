@@ -5,7 +5,7 @@ persisted (424/429/502), handoff, and prompt-injection posture. The model is the
 seed's ``FakeProvider``; nothing of ours is patched."""
 from __future__ import annotations
 
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from noctusai_lib.integrations.llm import (
@@ -195,7 +195,8 @@ class TestHandoff:
     def test_a_handed_off_thread_answers_conversa_pausada_without_a_model_call(self, chan):
         chan.seed_agent()
         chan.use_provider(self._handoff_provider("pediu humano"))
-        chan.turn(turn_body("humano", ids=["a"]))
+        first = chan.turn(turn_body("humano", ids=["a"])).json()
+        chan.rt.stores.messages.add(chan.org_id, UUID(first["thread_id"]), "humano", "Oi, aqui e a equipe", autor_user_id=uuid4())
         calls = len(chan.provider.calls)
         body = chan.turn(turn_body("ok", ids=["b"])).json()
         assert body["status"] == "conversa_pausada" and body["actions"] == [] and body["reply"]["partes"] == []

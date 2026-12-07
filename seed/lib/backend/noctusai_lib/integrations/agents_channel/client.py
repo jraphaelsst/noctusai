@@ -440,6 +440,28 @@ class ThreadInfo:
 
 
 @dataclass(frozen=True)
+class AtendimentoInfo:
+    """One numbered service (atendimento) of the lead in the thread, as agents derives it from the participant events."""
+
+    numero: int
+    inicio: str
+    fim: Optional[str] = None
+    #: ``novo_lead`` or the state it was reopened out of (``encerrado`` / ``concluido`` / ``transferido`` / ``pausado``).
+    abertura: str = "novo_lead"
+    #: The recorded reason it ended (a code) and the state it ended in; ``None`` while open.
+    motivo_fim: Optional[str] = None
+    estado_fim: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class AtendimentosInfo:
+    thread_id: str
+    atendimentos: tuple[AtendimentoInfo, ...] = ()
+    #: ``agente`` | ``equipe`` | ``pausa_manual`` | ``ninguem`` | ``nenhum``.
+    retido_por: str = "nenhum"
+
+
+@dataclass(frozen=True)
 class AppendResult:
     message_id: Optional[str]
     #: True when the `provider_message_id` was already in agents' ledger (a retry): nothing appended.
@@ -659,6 +681,8 @@ class AgentsClient(Protocol):
 
     async def obter_thread(self, thread_id: str) -> ThreadInfo: ...
 
+    async def obter_atendimentos(self, thread_id: str) -> AtendimentosInfo: ...
+
     async def anexar_mensagem(
         self, thread_id: str, *, role: str, texto: str, provider_message_id: str, at: Optional[datetime] = None,
         autor_user_id: Optional[str] = None, autor: Optional[dict[str, Any]] = None,
@@ -790,6 +814,8 @@ class FakeAgentsClient:
         self.renotificacoes: list[tuple[str, str]] = []
         self.leads_apagados: list[str] = []
         self.thread_reads: list[str] = []
+        #: Services a test seeds per thread id (default: one open service named after the participant's state).
+        self.atendimentos: dict[str, AtendimentosInfo] = {}
         self.feedbacks: list[dict[str, Any]] = []
         #: org specs (Julia-line S9): the declared keys (chave -> tipo), the org's values, the scripted replies, the writes
         self.especificacoes_declaradas: dict[str, str] = {"agencia": "texto", "regioes": "texto_longo"}
@@ -975,6 +1001,16 @@ class FakeAgentsClient:
         if not any(t == thread_id for (t, _k) in self.participantes):
             raise ThreadNotFound("thread not found", code="thread_not_found")
         return self._info(thread_id)
+
+    async def obter_atendimentos(self, thread_id: str) -> AtendimentosInfo:
+        self._maybe_fail("obter_atendimentos")
+        info = await self.obter_thread(thread_id)
+        if thread_id in self.atendimentos:
+            return self.atendimentos[thread_id]
+        estado = next((p.estado for p in info.participantes), None)
+        retido = {"ativo": "agente", "encerrado": "ninguem", None: "nenhum"}.get(estado, "equipe")
+        return AtendimentosInfo(
+            thread_id, (AtendimentoInfo(1, "2026-01-01T00:00:00+00:00"),) if estado else (), retido)
 
     async def anexar_mensagem(
         self, thread_id: str, *, role: str, texto: str, provider_message_id: str, at: Optional[datetime] = None,
@@ -1394,6 +1430,20 @@ def parse_thread(body: Any) -> ThreadInfo:
     )
 
 
+def parse_atendimentos(body: Any) -> AtendimentosInfo:
+    itens = _need(body, "atendimentos", list)
+    return AtendimentosInfo(
+        thread_id=_need(body, "thread_id", str),
+        atendimentos=tuple(
+            AtendimentoInfo(
+                numero=int(_need(a, "numero", int)), inicio=_need(a, "inicio", str), fim=_opt_str(a, "fim"),
+                abertura=_opt_str(a, "abertura") or "novo_lead", motivo_fim=_opt_str(a, "motivo_fim"),
+                estado_fim=_opt_str(a, "estado_fim"))
+            for a in itens),
+        retido_por=_opt_str(body, "retido_por") or "nenhum",
+    )
+
+
 def opt_out_body(
     *, em: Optional[datetime], origem: str, motivo: Optional[str], mensagem_lead: Optional[str],
     ator_user_id: Optional[str],
@@ -1651,6 +1701,11 @@ class HttpAgentsClient(AgentsHttpTransport):
         per-conversation toggle state SW shows."""
         return parse_thread(await self._send("GET", f"/api/channels/threads/{quote(thread_id, safe='')}"))
 
+    async def obter_atendimentos(self, thread_id: str) -> AtendimentosInfo:
+        """`GET /api/channels/threads/{id}/atendimentos`: the numbered services + who holds the conversation now."""
+        return parse_atendimentos(
+            await self._send("GET", f"/api/channels/threads/{quote(thread_id, safe='')}/atendimentos"))
+
     async def anexar_mensagem(
         self, thread_id: str, *, role: str, texto: str, provider_message_id: str, at: Optional[datetime] = None,
         autor_user_id: Optional[str] = None, autor: Optional[dict[str, Any]] = None,
@@ -1816,7 +1871,7 @@ def make_agents_client(
 __all__ = [
     "Action", "AgentNotFound", "AgentStatus", "AgentUnavailable", "AgentUso", "AgentsBadRequest", "AgentsClient",
     "AgentsClientError", "AgentsNotConfigured", "AgentsTimeout", "AgentsTokenInvalid", "AgentsUpstreamError",
-    "AppendResult", "CapacityExceeded", "ConsentInfo", "ControleIndisponivel", "ControleInfo", "ConversationNotFound",
+    "AppendResult", "AtendimentoInfo", "AtendimentosInfo", "parse_atendimentos", "CapacityExceeded", "ConsentInfo", "ControleIndisponivel", "ControleInfo", "ConversationNotFound",
     "DecisaoRequest", "DecisaoResult", "EspecificacoesResposta", "DeletionRequest", "DeletionResult", "EstagioInfo", "FAKE_ESTAGIOS", "FakeAgentsClient",
     "GATILHOS", "REMETENTES", "REMETENTE_CONTATO", "REMETENTE_DONO", "GATILHO_MENSAGEM", "GATILHO_REENGAJAMENTO", "HandoffAction", "HandoffNotFound", "HandoffRecord",
     "HttpAgentsClient", "IdempotencyConflict", "JuliaAction", "LeadDesconhecido", "LeadSemQualificacao", "LlmNotConfigured",

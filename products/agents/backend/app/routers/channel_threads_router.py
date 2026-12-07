@@ -42,6 +42,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 
+from app.channels.atendimentos import derivar_atendimentos, entrega_a_equipe
 from app.channels.controles import ControleIndisponivel
 from app.channels.opt_out import OptOutService, evento_out, ultimo_evento_out
 from app.channels.retention import ChannelRetention
@@ -74,6 +75,8 @@ from app.realtime import publish_event
 from app.routers.conversations_router import INSTANCE_ID, _message_payload
 from app.routers.studio_agents_router import get_knowledge_catalog_dep, get_studio_definition_store_dep
 from app.schemas.channel_threads import (
+    AtendimentoOut,
+    AtendimentosOut,
     AvaliacaoResolvidoOut,
     ControleOut,
     ControleUpdateRequest,
@@ -325,6 +328,37 @@ def get_thread(
 ) -> ThreadOut:
     thread = _thread_do_token(ctx, conv_store, threads, thread_id)
     return _thread_out(ctx.org_id, thread, threads, studio_store, agent_id=ctx.principal_agent_id)
+
+
+@router.get("/api/channels/threads/{thread_id}/atendimentos", response_model=AtendimentosOut)
+def get_thread_atendimentos(
+    thread_id: UUID,
+    ctx: AuthContext = Depends(require_channel_status),
+    conv_store=Depends(get_conversation_store_dep),
+    threads=Depends(get_thread_store_dep),
+) -> AtendimentosOut:
+    """The numbered services (atendimentos) the token's agent served the lead in this thread, derived from the participant
+    event log (nothing new is stored), and who holds the conversation now. Conversas draws a divider at each start."""
+    thread = _thread_do_token(ctx, conv_store, threads, thread_id)
+    agent_id = ctx.principal_agent_id
+    eventos = [e for e in threads.list_eventos(ctx.org_id, thread.id) if e.agent_id == agent_id]
+    propria = threads.get_participante(ctx.org_id, thread.id, agent_id)
+    ultimo = eventos[-1] if eventos else None
+    if propria is None:
+        retido = "nenhum"
+    elif propria.estado == "ativo":
+        retido = "agente"
+    elif propria.estado == "encerrado":
+        retido = "ninguem"
+    elif propria.estado == "pausado" and not (
+            ultimo is not None and ultimo.para == "pausado" and entrega_a_equipe(ultimo.ator_tipo, ultimo.motivo)):
+        retido = "pausa_manual"
+    else:
+        retido = "equipe"
+    return AtendimentosOut(
+        thread_id=thread.id, retido_por=retido,
+        atendimentos=[AtendimentoOut(**a.para_dict()) for a in derivar_atendimentos(eventos, agent_id)],
+    )
 
 
 # ── POST /api/channels/threads/{id}/mensagens ───────────────────────────────

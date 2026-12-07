@@ -136,14 +136,16 @@ def test_an_ended_thread_reopens_for_a_new_message_while_on_and_the_move_is_audi
     res = w.run()
     assert res.prosseguir and res.decisao.novo_ciclo and res.participante.estado == "ativo"
     ev = w.threads.list_eventos(ORG, thread.id)[-1]
-    assert (ev.de, ev.para, ev.motivo) == ("encerrado", "ativo", "novo_ciclo")
+    assert (ev.de, ev.para, ev.motivo) == ("encerrado", "ativo", "novo_atendimento:2:encerrado")
 
 
-def test_a_concluded_thread_is_never_reopened_by_a_message(w):
+def test_a_concluded_thread_is_silent_while_the_team_is_active_in_it(w):
     w.modo("ligado")
     thread = w.open_thread(estado="concluido")
-    res = w.run()
+    w.messages.add(ORG, thread.id, "humano", "oi, aqui é da equipe", autor_user_id=uuid4())
+    res = w.run(agora=datetime.now(timezone.utc))
     assert res.status == "conversa_com_outro_responsavel" and res.participante.estado == "concluido"
+    assert res.decisao.notificar_equipe and res.decisao.persistir_inbound
     assert len(w.threads.list_eventos(ORG, thread.id)) == 2
 
 

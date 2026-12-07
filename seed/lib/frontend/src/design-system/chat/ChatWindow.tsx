@@ -34,7 +34,7 @@
  * display logic (e.g. WhatsApp JID stripping) — so this component stays
  * provider-blind.
  */
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import {
   AlertCircle,
   Ban,
@@ -132,6 +132,12 @@ export interface ChatMessage {
    * built on).
    */
   blocks?: ChatBlock[];
+  /**
+   * A divider drawn ABOVE this message (2026-12-07, Julia atendimentos): `label` is the line ("Atendimento 2 · 07/12/2026"),
+   * `detail` an optional second line (how the previous service ended). The organ renders what it is given and decides
+   * nothing. Omit ⇒ unchanged rendering.
+   */
+  divider?: { label: string; detail?: string };
 }
 
 interface ChatAsyncResult<T> {
@@ -749,6 +755,17 @@ function LinkRow({ block }: { block: ChatLinkBlock }) {
   );
 }
 
+function MessageDivider({ label, detail }: { label: string; detail?: string }) {
+  return (
+    <div className="my-3 flex flex-col items-center gap-0.5 text-center" role="separator" data-testid="chat-divider">
+      <span className="rounded-full border bg-muted/50 px-3 py-0.5 text-xs font-medium text-muted-foreground">{label}</span>
+      {detail ? (
+        <span className="text-[11px] text-muted-foreground" data-testid="chat-divider-detail">{detail}</span>
+      ) : null}
+    </div>
+  );
+}
+
 function MessageBubble({
   message,
   approvalAction,
@@ -994,7 +1011,10 @@ function ThreadPanel({
               </div>
             )}
             {messages.map((m) => (
-              <MessageBubble key={m.id} message={m} approvalAction={approvalAction} />
+              <Fragment key={m.id}>
+                {m.divider ? <MessageDivider label={m.divider.label} detail={m.divider.detail} /> : null}
+                <MessageBubble message={m} approvalAction={approvalAction} />
+              </Fragment>
             ))}
             {sendMutation.isPending && (
               <div className="mb-2 flex justify-end">

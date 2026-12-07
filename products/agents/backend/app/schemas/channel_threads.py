@@ -38,6 +38,8 @@ __all__ = [
     "ThreadMensagemOut",
     "ThreadMensagemRequest",
     "ThreadOut",
+    "AtendimentoOut",
+    "AtendimentosOut",
 ]
 
 
@@ -51,6 +53,27 @@ class ParticipanteOut(BaseModel):
     ultimo_turno_em: datetime | None
     #: A timed pause: past this instant the agent counts as active again.
     pausado_ate: datetime | None = None
+
+
+class AtendimentoOut(BaseModel):
+    """One service (atendimento) of the lead in this thread, derived from the participant events."""
+
+    numero: int
+    inicio: datetime
+    fim: datetime | None = None
+    #: ``novo_lead`` or the state the participant was reopened out of (``encerrado`` / ``concluido`` / ``transferido`` / ``pausado``).
+    abertura: str
+    #: The recorded reason it ended (a code: ``qualificacao_concluida``, ``pedido_humano``, ``atendente_assumiu`` ...).
+    motivo_fim: str | None = None
+    estado_fim: str | None = None
+
+
+class AtendimentosOut(BaseModel):
+    thread_id: UUID
+    atendimentos: list[AtendimentoOut]
+    #: Who holds the conversation now: ``agente`` | ``equipe`` (handed over) | ``pausa_manual`` (a person paused her) |
+    #: ``ninguem`` (ended) | ``nenhum`` (the agent never took part).
+    retido_por: Literal["agente", "equipe", "pausa_manual", "ninguem", "nenhum"]
 
 
 class HandoffDestinoOut(BaseModel):

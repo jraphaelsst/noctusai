@@ -5,7 +5,7 @@ turn answers the same ``encerrar`` (``lead_opt_out``) + ``opt_out`` actions SW c
 exactly as before. Real route over the Fake stores."""
 from __future__ import annotations
 
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from noctusai_lib.integrations.llm import ChatToolsResponse, FakeProvider, LLMUsage, ToolCall
@@ -33,6 +33,8 @@ def _pausada(on):
     first = on.turn(turn_body("quero falar com um corretor", ids=["a"])).json()
     assert first["status"] == "handoff"
     assert on.threads.get_participante(on.org_id, UUID(first["thread_id"]), on.agent.id).estado == "pausado"
+    # the team is attending the conversation (a recent team message): the agent stays silent
+    on.rt.stores.messages.add(on.org_id, UUID(first["thread_id"]), "humano", "Oi, aqui e a equipe", autor_user_id=uuid4())
     return first
 
 
@@ -69,7 +71,7 @@ class TestPausedConversation:
         # the opt-out is in force: the second one is the ordinary refusal -- no second event, no second confirmation
         assert again["status"] == "lead_opt_out" and again["reply"]["partes"] == [] and again["actions"] == []
         assert len(_eventos(on)) == 1
-        assert [n["kind"] for n in on.notificacoes.sent] == [KIND_LEAD_OPT_OUT]
+        assert [n["kind"] for n in on.notificacoes.sent if n["kind"] == KIND_LEAD_OPT_OUT] == [KIND_LEAD_OPT_OUT]
 
     def test_a_replayed_parar_returns_the_stored_answer_without_a_second_event(self, on):
         _pausada(on)

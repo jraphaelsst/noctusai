@@ -48,6 +48,7 @@ def test_the_channel_route_set_is_exactly_the_documented_ones(chan):
         ("GET", "/api/channels/opt-outs"),
         ("GET", "/api/channels/threads"),
         ("GET", "/api/channels/threads/{thread_id}"),
+        ("GET", "/api/channels/threads/{thread_id}/atendimentos"),
         ("GET", "/api/channels/threads/{thread_id}/handoffs"),
         ("GET", "/api/channels/uso"),
         ("PATCH", "/api/channels/threads/{thread_id}/participantes/{agent_key}"),
