@@ -12,7 +12,8 @@ vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), err
 import { setProcessosApi, type ProcessosApi } from "@/processos/api";
 import { adaptador, dados, golden, recusa } from "@/processos/testing/goldens";
 import { ator, montar } from "@/processos/testing/montar";
-import { abrirPasso, conferirERegistrar, irAoPagamento, pagarFinanciado } from "@/processos/testing/gestos";
+import { abrirDetalhes, abrirPasso, conferirERegistrar, irAoPagamento, pagarFinanciado } from "@/processos/testing/gestos";
+import { brl } from "@/processos/format";
 import { toast } from "sonner";
 
 const forma = (v: unknown): unknown =>
@@ -38,7 +39,7 @@ describe("a case: the big button", () => {
     montar(`/processos/${dados("ficha_recebida").processo_id}`);
     const agora = await screen.findByTestId("agora");
     expect(within(agora).getByText("Proposta recebida, esperando a avaliação.")).toBeInTheDocument();
-    expect(within(agora).getByRole("button", { name: "Aceitar a proposta" })).toBeVisible(); // the server's `principal` step
+    expect(within(agora).getByRole("button", { name: "Aceitar proposta" })).toBeVisible(); // the server's `principal` step
     const menu = document.getElementById("mais-acoes")!;
     // The answers to the proposal sit beside the main button in the card (the approved screen); the dangerous one stays in the menu.
     expect(within(agora).getByRole("button", { name: "Começar a avaliar", hidden: true })).toBeInTheDocument();
@@ -46,23 +47,26 @@ describe("a case: the big button", () => {
     expect(screen.getAllByRole("tab").some((l) => /^Negociação/.test(l.textContent ?? ""))).toBe(true);
   });
 
-  it("accepting a proposal never goes out on one click: the server's sentence, 'Voltar' sends nothing, 'Sim, confirmar' sends the golden body", async () => {
+  it("accepting a proposal never goes out on one click: a drawer says what is accepted, 'Cancelar' sends nothing, 'Sim, aceitar' sends the golden body", async () => {
     const nome = "ficha_em_avaliacao";
-    const frase = dados(nome).passos_possiveis.find((p: any) => p.comando === "proposta_aceita").confirmar;
-    expect(frase).toBeTruthy(); // the backend ships it; the UI shows it
+    const ficha = dados(nome);
+    const rodadas = ficha.proposta.rodadas as { rodada_n: number; composicao: { valor_proposto_centavos: number } }[];
+    const ultimo = rodadas.reduce((a, b) => (b.rodada_n > a.rodada_n ? b : a)).composicao.valor_proposto_centavos;
+    expect(ficha.passos_possiveis.find((p: any) => p.comando === "proposta_aceita").confirmar).toBeTruthy(); // the backend still ships its sentence
     const { api, chamadas } = adaptador({ ficha: nome });
     setProcessosApi(api);
-    montar(`/processos/${dados(nome).processo_id}`);
-    ator.click(await screen.findByRole("button", { name: "Aceitar a proposta" }));
-    const form = await screen.findByRole("form", { name: "Aceitar a proposta" });
-    expect(within(form).getByText(frase)).toBeInTheDocument();
-    expect(within(form).queryByText(/Tem certeza/)).toBeNull(); // the generic sentence is only for a step with no `confirmar`
+    montar(`/processos/${ficha.processo_id}`);
+    ator.click(await screen.findByRole("button", { name: "Aceitar proposta" }));
+    const gaveta = await screen.findByTestId("gaveta");
+    expect(within(gaveta).getByRole("heading", { name: "Aceitar a proposta?" })).toBeInTheDocument();
+    expect((gaveta.textContent ?? "").replace(/\s/g, " ")).toContain(`${ficha.imovel.titulo} por ${brl(ultimo).replace(/\s/g, " ")}`);
+    expect(within(gaveta).queryByText(/Tem certeza/)).toBeNull();
     expect(chamadas).toHaveLength(0);
-    ator.click(within(form).getByRole("button", { name: "Voltar" }));
-    expect(screen.queryByRole("form", { name: "Aceitar a proposta" })).toBeNull();
+    ator.click(within(gaveta).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByTestId("gaveta")).toBeNull());
     expect(chamadas).toHaveLength(0);
-    ator.click(screen.getByRole("button", { name: "Aceitar a proposta" }));
-    ator.click(within(await screen.findByRole("form", { name: "Aceitar a proposta" })).getByRole("button", { name: "Sim, confirmar" }));
+    ator.click(screen.getByRole("button", { name: "Aceitar proposta" }));
+    ator.click(await screen.findByRole("button", { name: "Sim, aceitar" }));
     await waitFor(() => expect(chamadas).toHaveLength(1));
     expect(chamadas[0]!.body).toEqual({ expected_version: dados(nome).versao });
   });
@@ -89,8 +93,8 @@ describe("a case: the big button", () => {
     const { api } = adaptador({ ficha: "ficha_recebida", over: { comando: async () => { throw recusa(g.response.status, g.response.body); } } });
     setProcessosApi(api);
     montar(`/processos/${dados("ficha_recebida").processo_id}`);
-    ator.click(await screen.findByRole("button", { name: "Aceitar a proposta" }));
-    ator.click(within(await screen.findByRole("form", { name: "Aceitar a proposta" })).getByRole("button", { name: "Sim, confirmar" }));
+    ator.click(await screen.findByRole("button", { name: "Aceitar proposta" }));
+    ator.click(await screen.findByRole("button", { name: "Sim, aceitar" }));
     const alerta = await screen.findByRole("alert");
     expect(alerta).toHaveTextContent(g.response.body.detail);
     expect(within(alerta).getByRole("button", { name: "Atualizar" })).toBeInTheDocument();
@@ -209,6 +213,7 @@ describe("nova proposta", () => {
     await irAoPagamento();
     await pagarFinanciado("100000000");
     ator.type(screen.getByLabelText("Valor total da proposta"), "100000000");
+    abrirDetalhes();
     fireEvent.click(screen.getByRole("button", { name: /Adicionar parcela/ }));
     ator.type(await screen.findByLabelText("Parcela 1"), "15000000");
     ator.choose(screen.getByLabelText("Quando a parcela 1 é paga"), "na_assinatura");

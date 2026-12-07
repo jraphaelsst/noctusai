@@ -15,7 +15,7 @@ import { useRegistrarProposta, processoKeys } from "@/processos/hooks";
 import type { Lista } from "@/processos/types";
 import { adaptador, dados, golden } from "@/processos/testing/goldens";
 import { ator, montar, montarNo } from "@/processos/testing/montar";
-import { abrirAba, abrirPasso, conferirERegistrar, irAoPagamento, pagarFinanciado } from "@/processos/testing/gestos";
+import { abrirAba, abrirDetalhes, abrirPasso, conferirERegistrar, irAoPagamento, pagarFinanciado } from "@/processos/testing/gestos";
 import { toast } from "sonner";
 
 beforeEach(() => { vi.mocked(toast.success).mockClear(); vi.mocked(toast.error).mockClear(); });
@@ -167,6 +167,7 @@ describe("L2: a date the field rejects blocks the submit", () => {
 
   it("Nova proposta: a validity date in the past (which the field rejects) blocks the registration", async () => {
     const chamadas = await nova();
+    abrirDetalhes();
     fireEvent.click(screen.getByRole("button", { name: /Adicionar validade/ }));
     ator.type(await screen.findByLabelText("A proposta vale até"), "05/12/2020");
     ator.click(screen.getByRole("button", { name: "Continuar" }));
@@ -221,7 +222,7 @@ describe("L4: a value far from the list price is confirmed once", () => {
     setProcessosApi(api);
     montar(`/processos/${idDe("ficha_recebida")}`);
     const form = await abrirOutraOpcao("Fazer contraproposta do vendedor");
-    ator.type(within(form).getByLabelText(/Valor/), "1000000000"); // one digit too many: R$ 10.000.000,00 against R$ 1.000.000,00
+    ator.type(within(form).getByLabelText(/Quanto o/), "1000000000"); // one digit too many: R$ 10.000.000,00 against R$ 1.000.000,00
     fireEvent.submit(form);
     const aviso = await within(form).findByTestId("confirmar-valor");
     expect(aviso).toHaveTextContent("R$ 10.000.000,00");

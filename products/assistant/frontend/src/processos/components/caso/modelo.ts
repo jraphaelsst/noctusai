@@ -16,6 +16,8 @@ export interface EtapaVista {
   situacao: string | null;
   explicacao: string | null;
   campos: [string, string][];
+  /** The steps of the stage, from the catalogue in order: done before the current one (all when the stage is done), "agora" the current, "depois" the rest. */
+  tarefas: { rotulo: string; estado: "feita" | "agora" | "depois" }[];
   /** What the stage is waiting for (the server's own words). */
   falta: string | null;
 }
@@ -67,6 +69,8 @@ export interface Caso {
   banco: string | null;
   /** The stage the case is in now (opens first in "Etapas"). */
   etapaAtual: string | null;
+  /** Other proposals on the same property that accepting this one would dismiss (server `concorrentes`; 0 when unknown). */
+  concorrentes: number;
 }
 
 /** Why a case that is no longer running ended, in words. The server's `desfecho` wins; the state is the fallback for older servers. */
@@ -125,8 +129,14 @@ export function montarCaso(ficha: ProcessoFicha | undefined, status: ProcessoSta
     const etapas: EtapaVista[] = (ficha.regua ?? []).map((e) => {
       const t = ficha.trilhas?.[e.trilha];
       const defs = catalogo?.trilhas.find((x) => x.chave === e.trilha)?.campos ?? [];
+      const lista = catalogo?.trilhas.find((x) => x.chave === e.trilha)?.subetapas ?? [];
+      const posicao = lista.findIndex((x) => x.codigo === e.subetapa?.codigo);
+      const tarefas = lista.map((x, k) => ({
+        rotulo: x.rotulo,
+        estado: e.estado === "concluida" || (posicao >= 0 && k < posicao) ? ("feita" as const) : e.estado === "em_andamento" && k === Math.max(posicao, 0) ? ("agora" as const) : ("depois" as const),
+      }));
       return {
-        trilha: e.trilha, rotulo: e.rotulo, estado: e.estado, situacao: e.subetapa?.rotulo ?? null, explicacao: null,
+        trilha: e.trilha, rotulo: e.rotulo, estado: e.estado, situacao: e.subetapa?.rotulo ?? null, explicacao: null, tarefas,
         campos: defs.map((d) => [d.rotulo, campoEmPalavras(d, t?.campos?.[d.chave], fDataHora)] as const).filter((x): x is [string, string] => !!x[1]),
         falta: t?.bloqueios?.length ? t.bloqueios.flatMap((b) => b.faltando).join(" ") : null,
       };
@@ -147,6 +157,7 @@ export function montarCaso(ficha: ProcessoFicha | undefined, status: ProcessoSta
       naoVistos: ficha.nao_vistos, valorTabela: ficha.imovel.valor_tabela_centavos, composicaoInicial: ultima?.composicao ?? null,
       banco: bancoDe(ficha.proposta?.composicao_aceita ?? ultima?.composicao, catalogo),
       etapaAtual: ficha.regua?.find((e) => e.estado === "em_andamento")?.trilha ?? null,
+      concorrentes: ficha.concorrentes?.length ?? 0,
     };
   }
   if (status) {
@@ -156,10 +167,10 @@ export function montarCaso(ficha: ProcessoFicha | undefined, status: ProcessoSta
       fase: null, situacao: status.status?.rotulo ?? status.etapa_didatica.rotulo, statusCodigo: status.status?.codigo ?? codigoDe({ trilha: status.passos.find((p) => p.estado === "em_andamento")?.trilha }), fechado: false, fim: null, agora: status.agora,
       porque: status.etapa_didatica.explicacao || null,
       passos: status.passos_possiveis ?? [],
-      etapas: status.passos.map((p) => ({ trilha: p.trilha, rotulo: p.rotulo_leigo, estado: estado(p.estado), situacao: p.subetapa_didatica, explicacao: p.explicacao || null, campos: [], falta: null })),
+      etapas: status.passos.map((p) => ({ trilha: p.trilha, rotulo: p.rotulo_leigo, estado: estado(p.estado), situacao: p.subetapa_didatica, explicacao: p.explicacao || null, campos: [], tarefas: [], falta: null })),
       rodadas: (status.propostas ?? []).map((r) => ({ n: r.rodada_n, lado: r.lado, valor: r.valor_centavos, quando: r.criado_em, resposta: r.resposta, quem: null, validade: null, banco: bancoDe({ banco: r.banco ?? r.composicao?.banco, banco_texto: r.banco_texto ?? r.composicao?.banco_texto, saldo: r.composicao?.saldo }, catalogo, r.banco != null) })),
       validade: null, naoVistos: status.nao_vistos, valorTabela: null, composicaoInicial: null, banco: bancoDoStatus(status, catalogo),
-      etapaAtual: status.passos.find((p) => p.estado === "em_andamento")?.trilha ?? null,
+      etapaAtual: status.passos.find((p) => p.estado === "em_andamento")?.trilha ?? null, concorrentes: 0,
     };
   }
   return null;
@@ -168,6 +179,18 @@ export function montarCaso(ficha: ProcessoFicha | undefined, status: ProcessoSta
 // ---- where each step lives ---------------------------------------------------------------------------------------
 /** Answers that stay in "Mais ações" even on the Negociação tab: the row there is accept / counter / refuse only. */
 const FORA_DA_LINHA = new Set(["proposta_expirada", "proposta_desistida"]);
+
+/**
+ * Whose turn it is: the party that did NOT make the last offer. When both counters are offered, only that side's is the "Fazer
+ * contraproposta" button; the other one stays in "Mais ações".
+ */
+export function contraForaDaVez(caso: Caso, passos: Passo[]): string | null {
+  const contras = passos.filter((p) => p.comando.startsWith("contraproposta_"));
+  if (contras.length < 2 || caso.rodadas.length === 0) return null;
+  const ultima = caso.rodadas.reduce((a, b) => (b.n > a.n ? b : a));
+  const fora = ultima.lado === "comprador" ? "contraproposta_do_comprador_registrada" : ultima.lado === "vendedor" ? "contraproposta_do_vendedor_registrada" : null;
+  return fora && contras.some((p) => p.comando === fora) ? fora : null;
+}
 /** A step of the negotiation (offers, counters, refusal) lives in the "Negociação" tab. */
 export const ehNegociacao = (p: Passo): boolean => !p.trilha && (p.comando.startsWith("proposta_") || p.comando.startsWith("contraproposta_"));
 
@@ -201,7 +224,8 @@ export type AbaCaso = "resumo" | "negociacao" | "etapas" | "documentos" | "ativi
 export function distribuir(caso: Caso, aba: AbaCaso, etapaSelecionada: string | null) {
   const { principal, outros, faltando } = separar(caso.passos);
   // Resumo: the main step, and while a proposal is open its answers (accept / counter); Negociação: all the answers, "Recusar" too.
-  const naAba = (p: Passo) => (aba === "resumo" ? p === principal || (ehNegociacao(p) && p.tipo !== "perigo" && !FORA_DA_LINHA.has(p.comando)) : aba === "negociacao" ? ehNegociacao(p) && !FORA_DA_LINHA.has(p.comando) : aba === "etapas" ? !!p.trilha && p.trilha === etapaSelecionada : false);
+  const foraDaVez = contraForaDaVez(caso, caso.passos);
+  const naAba = (p: Passo) => (aba === "resumo" ? p === principal || (ehNegociacao(p) && p.tipo !== "perigo" && !FORA_DA_LINHA.has(p.comando) && p.comando !== foraDaVez) : aba === "negociacao" ? ehNegociacao(p) && !FORA_DA_LINHA.has(p.comando) && p.comando !== foraDaVez : aba === "etapas" ? !!p.trilha && p.trilha === etapaSelecionada : false);
   const doTab = caso.passos.filter(naAba);
   const principalNoCabecalho = principal && !naAba(principal) ? principal : null;
   const ordem = (p: Passo) => (p.tipo === "perigo" ? 2 : p.tipo === "principal" ? 0 : 1);

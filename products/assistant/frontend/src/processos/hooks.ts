@@ -70,7 +70,7 @@ export function usePapel(): Papel | undefined {
 export const useCatalogo = () => useRead(processoKeys.catalogo(), () => getProcessosApi().catalogo(), { staleTime: 10 * 60_000 });
 export function useImoveis(q: string) {
   const termo = q.trim();
-  return useRead(processoKeys.imoveis(termo), () => getProcessosApi().imoveis(termo), { enabled: termo.length >= 2, staleTime: 60_000 });
+  return useRead(processoKeys.imoveis(termo), () => getProcessosApi().imoveis(termo), { staleTime: 60_000 });
 }
 export const useEquipe = (enabled = true) => useRead(processoKeys.equipe(), () => getProcessosApi().equipe(), { enabled, staleTime: 5 * 60_000 });
 export const useLista = (params: ListaParams, enabled = true) =>

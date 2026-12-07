@@ -187,9 +187,11 @@ class FakeProcessoRepo:
 
     def buscar_imoveis(self, org_id, q, limite):
         q = q.lower()
-        # only properties FOR SALE (`valor_venda > 0`): a rental has no price to propose on (rev6 § 1.11) -- the same filter as the Supabase twin
-        return [dict(i) for i in self.imoveis if i["org_id"] == org_id and (i.get("valor_tabela_centavos") or 0) > 0
-                and (q in str(i.get("codigo", "")).lower() or q in str(i.get("titulo", "")).lower())][:limite]
+        # only properties FOR SALE (`valor_venda > 0`): a rental has no price to propose on (rev6 § 1.11) -- the same filter as the Supabase twin.
+        # A blank `q` skips the text filter; the order (by code) is stable either way.
+        achados = [dict(i) for i in self.imoveis if i["org_id"] == org_id and (i.get("valor_tabela_centavos") or 0) > 0
+                   and (not q or q in str(i.get("codigo", "")).lower() or q in str(i.get("titulo", "")).lower())]
+        return sorted(achados, key=lambda i: str(i.get("codigo", "")))[:limite]
 
     def ler_financeiro(self, org_id, processo_id):
         r = self.fin.get(processo_id)
@@ -408,9 +410,12 @@ class SupabaseProcessoRepo:
         return _imovel(rows[0]) if rows else None
 
     def buscar_imoveis(self, org_id, q, limite):
-        alvo = _pg_quote("%" + q.replace("%", "").strip() + "%")
-        rows = (self._t(IMOVEIS).select("codigo,titulo,bairro,valor_venda,corretores").eq("org_id", org_id)
-                .gt("valor_venda", 0).or_(f"codigo.ilike.{alvo},titulo.ilike.{alvo}").limit(limite).execute().data or [])
+        consulta = self._t(IMOVEIS).select("codigo,titulo,bairro,valor_venda,corretores").eq("org_id", org_id).gt("valor_venda", 0)
+        termo = q.replace("%", "").strip()
+        if termo:  # a blank term lists the first properties for sale
+            alvo = _pg_quote("%" + termo + "%")
+            consulta = consulta.or_(f"codigo.ilike.{alvo},titulo.ilike.{alvo}")
+        rows = consulta.order("codigo").limit(limite).execute().data or []
         return [_imovel(r) for r in rows]
 
     def ler_financeiro(self, org_id, processo_id):

@@ -12,39 +12,53 @@ import { useBreadcrumbTrail } from "@noctusai/lib/design-system";
 
 import { brl } from "@/processos/format";
 import { getProcessosApi } from "@/processos/api";
-import { processoKeys, useEu, useLista } from "@/processos/hooks";
-import type { ListaParams } from "@/processos/types";
+import { processoKeys, useEu, useLista, useMetricas } from "@/processos/hooks";
+import { StatusPill, codigoDoItem } from "@/processos/status";
+import type { ListaParams, ProcessoItemCompleto } from "@/processos/types";
 import { LIMITE_SERVIDOR } from "@/processos/components/ListaCasos";
 import { Painel } from "@/processos/components/Painel";
 import { AliquotaDoMes } from "@/processos/components/FinanceiroCard";
 import { ListaCasos } from "@/processos/components/ListaCasos";
 import { Estados, ListSkeleton, Meta, PAGE, cx, useAoAbrir } from "@/processos/components/ui";
 
+/** Owner's "Financeiro": three totals (commission of the open deals, sold, open) and one row per open sale, then the month's rate. All
+ *  from the server: `meta.financeiro` (open deals only), `/metricas` (sold / open values) and the list. A per-sale commission is only
+ *  in each case's own Financeiro tab, so a row shows the value of the sale and its stage. */
 function FinanceiroGeral() {
   const q = useLista({ filtro: "abertos", q: "", limite: 100 });
+  const m = useMetricas("90d");
+  const vendidas = m.data?.resumo.valor_vendido_centavos.valor ?? null;
+  const abertas = m.data?.resumo.valor_em_vendas_centavos.valor ?? null;
   return (
     <div className="space-y-8">
       <Estados q={q} skeletonRows={2} vazio={null}>
         {(d) => {
           const f = d.meta.financeiro;
-          const dados: [string, string][] = f ? [
-            ["Comissão dos negócios em andamento", brl(f.comissao_total_centavos)],
-            ["Imposto da nota fiscal", brl(f.imposto_nf_centavos)],
-            ["Líquido previsto", brl(f.liquido_centavos)],
-          ] : [];
+          const kp: [string, string][] = [
+            [f ? brl(f.comissao_total_centavos) : "—", "em comissões (negócios em andamento)"],
+            [vendidas != null ? brl(vendidas) : "—", "de vendas concluídas"],
+            [abertas != null ? brl(abertas) : "—", "de vendas abertas"],
+          ];
+          const vendas = d.data.filter((c): c is ProcessoItemCompleto => c.visao === "completa" && c.valor_proposto_centavos != null);
           return (
             <section aria-labelledby="fin-geral-h" className="space-y-4">
               <h2 id="fin-geral-h" className="sr-only">Negócios em andamento</h2>
-              {f ? (
-                <>
-                  <dl className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-                    {dados.map(([k, v]) => (
-                      <div key={k} className="pv-sombra rounded-2xl border border-border p-5"><dd className="whitespace-nowrap text-[clamp(22px,2.6vw,30px)] font-bold leading-tight tabular-nums">{v}</dd><dt className="text-base text-muted-foreground">{k}</dt></div>
-                    ))}
-                  </dl>
-                  <Meta>Soma de {f.processos_com_financeiro} {f.processos_com_financeiro === 1 ? "negócio com valores lançados" : "negócios com valores lançados"}. Os valores de cada negócio ficam na aba Financeiro dele.</Meta>
-                </>
-              ) : <Meta>Ainda não há valores lançados.</Meta>}
+              <dl className="grid grid-cols-1 gap-3.5 sm:grid-cols-3" data-testid="fin-totais">
+                {kp.map(([v, k]) => (
+                  <div key={k} className="pv-sombra rounded-2xl border border-border p-5"><dd className="whitespace-nowrap text-[clamp(22px,2.6vw,30px)] font-bold leading-tight tabular-nums">{v}</dd><dt className="text-base text-muted-foreground">{k}</dt></div>
+                ))}
+              </dl>
+              {f ? <Meta>Comissão somada de {f.processos_com_financeiro} {f.processos_com_financeiro === 1 ? "negócio com valores lançados" : "negócios com valores lançados"}; imposto da nota {brl(f.imposto_nf_centavos)}, líquido previsto {brl(f.liquido_centavos)}. Os valores de cada negócio ficam na aba Financeiro dele.</Meta> : <Meta>Ainda não há valores lançados nos negócios em andamento.</Meta>}
+              {vendas.length ? (
+                <ul className="pv-sombra divide-y divide-border rounded-2xl border border-border" data-testid="fin-vendas">
+                  {vendas.map((c) => (
+                    <li key={c.processo_id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                      <Link to={`/processos/${c.processo_id}`} className="min-w-0 hover:underline"><b className="block truncate font-semibold">{c.imovel.titulo}</b><span className="text-sm text-muted-foreground tabular-nums">{brl(c.valor_proposto_centavos!)}</span></Link>
+                      <StatusPill codigo={codigoDoItem(c)} rotulo={c.status?.rotulo} />
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </section>
           );
         }}

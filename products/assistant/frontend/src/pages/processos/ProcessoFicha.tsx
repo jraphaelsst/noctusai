@@ -13,6 +13,7 @@ import { useBreadcrumbTrail } from "@noctusai/lib/design-system";
 import { fDataHora } from "@/processos/format";
 import { useCatalogo, useFicha, usePapel, useStatus, useVisto, type WithSignals } from "@/processos/hooks";
 import { Arquivos } from "@/processos/components/CasoSecoes";
+import { ChecklistDocumentos } from "@/processos/components/caso/ChecklistDocumentos";
 import FinanceiroCard from "@/processos/components/FinanceiroCard";
 import { Atividade } from "@/processos/components/caso/Atividade";
 import { Cabecalho, type PassoCtx } from "@/processos/components/caso/Cabecalho";
@@ -82,7 +83,12 @@ export default function ProcessoFicha() {
             { key: "negociacao", label: "Negociação", visible: caso.rodadas.length > 0, render: () => <Negociacao caso={caso} passos={d.doTab} ctx={ctx} /> },
             { key: "etapas", label: "Etapas", visible: caso.staff || caso.etapas.length > 0, render: () => <EtapasAba caso={caso} etapa={etapa} passos={d.doTab} ctx={ctx} /> },
             { key: "documentos", label: "Documentos", visible: caso.staff,
-              render: () => <Folha><Arquivos processoId={id} etapaAtual={caso.etapaAtual} comContrato={comContrato} onFeito={setAviso} /></Folha> },
+              render: () => (
+                <div className="space-y-5">
+                  <Folha><ChecklistDocumentos processoId={id} comProposta={caso.rodadas.length > 0} comContrato={comContrato} /></Folha>
+                  <Folha><Arquivos processoId={id} etapaAtual={caso.etapaAtual} comContrato={comContrato} onFeito={setAviso} /></Folha>
+                </div>
+              ) },
             { key: "atividade", label: "Atividade", render: () => <Atividade processoId={id} staff={caso.staff} linhaPublica={linhaPublica} /> },
             { key: "financeiro", label: "Financeiro", visible: dono && caso.staff, render: () => <Folha><FinanceiroCard processoId={id} baseCentavos={caso.valor} /></Folha> },
           ];

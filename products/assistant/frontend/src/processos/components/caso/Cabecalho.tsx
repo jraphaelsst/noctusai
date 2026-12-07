@@ -21,6 +21,8 @@ export interface PassoCtx {
 }
 export const propsDoPasso = (caso: Caso, ctx: PassoCtx) => ({
   processoId: ctx.id, catalogo: ctx.catalogo, composicaoInicial: caso.composicaoInicial, valorTabela: caso.valorTabela, onFeito: ctx.onFeito,
+  // What accepting says in words: this property, at the value of the last round on the table, and whether other proposals fall.
+  contexto: { imovel: caso.titulo, valor: caso.rodadas.length ? caso.rodadas.reduce((a, b) => (b.n > a.n ? b : a)).valor : null, outras: caso.concorrentes },
 });
 
 /** The quiet menu. Its rows stay mounted while it is closed, so a row's drawer survives the menu closing. */

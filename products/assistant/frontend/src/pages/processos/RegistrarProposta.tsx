@@ -222,8 +222,8 @@ export default function RegistrarProposta() {
                     <Search className="pointer-events-none absolute left-3 top-3 h-5 w-5 text-muted-foreground" aria-hidden="true" />
                     <input {...campoProps("np-imovel-busca", erros.imovel, "dica")} className={cx(INPUT, "pl-10")} value={busca} onChange={(e) => setBusca(e.target.value)} autoComplete="off" />
                   </div>
-                  {termo.trim().length >= 2 ? (
-                    <Estados q={imoveis} skeletonRows={3} isEmpty={(d) => d.length === 0} vazio={<Meta>Nenhum imóvel à venda encontrado para “{termo.trim()}”.</Meta>}>
+                  {(
+                    <Estados q={imoveis} skeletonRows={3} isEmpty={(d) => d.length === 0} vazio={<Meta>{termo.trim() ? `Nenhum imóvel à venda encontrado para “${termo.trim()}”.` : "Nenhum imóvel à venda cadastrado."}</Meta>}>
                       {(d) => (
                         <><ul className="mt-2 grid gap-3" aria-label="Imóveis encontrados">
                           {d.map((i) => (
@@ -240,7 +240,7 @@ export default function RegistrarProposta() {
                         </>
                       )}
                     </Estados>
-                  ) : null}
+                  )}
                 </>
               )}
             </Field>
@@ -264,19 +264,22 @@ export default function RegistrarProposta() {
         {passo === 3 ? (
           <div className="space-y-6">
             {catalogo.data ? (
-              <ComposicaoForm id="np-pag" value={comp} onChange={(c) => { setComp(c); setPerguntarValor(false); }} erros={erros} catalogo={catalogo.data} datasInvalidas={datasComposicao} guiado valorTabela={imovel?.valor_tabela_centavos} />
+              <ComposicaoForm id="np-pag" value={comp} onChange={(c) => { setComp(c); setPerguntarValor(false); }} erros={erros} catalogo={catalogo.data} datasInvalidas={datasComposicao} guiado valorTabela={imovel?.valor_tabela_centavos}
+                extraDetalhesAberto={comValidade || comObs || !!validade || !!obs || !!erros.validade}
+                extraDetalhes={
+                  <div className="flex flex-wrap items-start gap-x-6 border-t border-border pt-4">
+                    {comValidade ? (
+                      <div className={SEED_GRANDE}><DateField id="p-validade" label="A proposta vale até" value={validade} onChange={setValidade} min={hojeIso()} error={erros.validade}
+                        onValidityChange={(inv) => { validadeInvalida.current = inv; }} /></div>
+                    ) : <div><Opcional onClick={() => setComValidade(true)}>Adicionar validade da proposta</Opcional></div>}
+                    {comObs ? (
+                      <Field id="p-obs" label="Observações">
+                        <textarea id="p-obs" className={TEXTAREA} rows={3} maxLength={2000} value={obs} onChange={(e) => setObs(e.target.value)} />
+                      </Field>
+                    ) : <div><Opcional onClick={() => setComObs(true)}>Adicionar observação</Opcional></div>}
+                  </div>
+                } />
             ) : catalogo.showSkeleton ? <ListSkeleton rows={2} /> : <Alerta>Não consegui carregar as opções de pagamento. Atualize a página e tente de novo.</Alerta>}
-            <div className="flex flex-wrap items-start gap-x-6 border-t border-border pt-4">
-              {comValidade ? (
-                <div className={SEED_GRANDE}><DateField id="p-validade" label="A proposta vale até" value={validade} onChange={setValidade} min={hojeIso()} error={erros.validade}
-                  onValidityChange={(inv) => { validadeInvalida.current = inv; }} /></div>
-              ) : <div><Opcional onClick={() => setComValidade(true)}>Adicionar validade da proposta</Opcional></div>}
-              {comObs ? (
-                <Field id="p-obs" label="Observações">
-                  <textarea id="p-obs" className={TEXTAREA} rows={3} maxLength={2000} value={obs} onChange={(e) => setObs(e.target.value)} />
-                </Field>
-              ) : <div><Opcional onClick={() => setComObs(true)}>Adicionar observação</Opcional></div>}
-            </div>
           </div>
         ) : null}
 

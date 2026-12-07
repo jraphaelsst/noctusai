@@ -12,7 +12,7 @@ import "@testing-library/jest-dom/vitest";
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 
 import { setProcessosApi } from "@/processos/api";
-import { abrirAba, abrirPasso } from "@/processos/testing/gestos";
+import { abrirAba, abrirPasso, botoesDe } from "@/processos/testing/gestos";
 import { mensagemDoErro } from "@/processos/errors";
 import { Historico, LADO, PAPEL, QuemAcompanha, RESPOSTA, Arquivos } from "@/processos/components/CasoSecoes";
 import FinanceiroCard from "@/processos/components/FinanceiroCard";
@@ -130,7 +130,7 @@ describe("goldens: the body the screen builds has the shape of the golden reques
     setProcessosApi(api);
     montar(`/processos/${dados(ficha).processo_id}`);
     await screen.findByTestId("agora");
-    ator.click(screen.getAllByRole("button", { name: passo.rotulo, hidden: true })[0]!);
+    ator.click(botoesDe(passo.rotulo, { hidden: true })[0]!);
     const perguntas = passo.pede.filter((q: any) => q.padrao === undefined || q.padrao === null);
     const aberto = perguntas.length > 0 || passo.confirmar || passo.tipo === "perigo" || comando === "proposta_aceita";
     if (aberto) {

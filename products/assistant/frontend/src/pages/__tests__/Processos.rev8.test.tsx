@@ -15,7 +15,7 @@ import { STATUS, ENCERRADOS, codigoDe } from "@/processos/status";
 import type { Metricas } from "@/processos/types";
 import { adaptador, dados, nomes } from "@/processos/testing/goldens";
 import { ator, montar } from "@/processos/testing/montar";
-import { abrirAba } from "@/processos/testing/gestos";
+import { abrirAba, naTela } from "@/processos/testing/gestos";
 
 afterEach(() => { cleanup(); setProcessosApi(null); window.localStorage.clear(); });
 
@@ -142,8 +142,8 @@ describe("a case: the shell and its tabs", () => {
     setProcessosApi(adaptador({ ficha: nome }).api);
     montar(`/processos/${dados(nome).processo_id}`);
     const agora = await screen.findByTestId("agora");
-    expect(within(agora).getByRole("button", { name: "Aceitar a proposta" })).toBeVisible();
-    expect(within(screen.getByTestId("cabecalho")).queryByRole("button", { name: "Aceitar a proposta" })).toBeNull(); // not duplicated in the header
+    expect(within(agora).getByRole("button", { name: "Aceitar proposta" })).toBeVisible();
+    expect(within(screen.getByTestId("cabecalho")).queryByRole("button", { name: "Aceitar proposta" })).toBeNull(); // not duplicated in the header
     expect(screen.getByRole("tab", { name: /^Negociação/ })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^Etapas/ })).toBeInTheDocument(); // like the approved screen, the staff always has the tab...
   });
@@ -193,7 +193,7 @@ describe("a case: the shell and its tabs", () => {
       setProcessosApi(adaptador({ ficha: nome }).api);
       montar(`/processos/${ficha.processo_id}`);
       await screen.findByTestId("agora");
-      const faltam = (ficha.passos_possiveis as { rotulo: string }[]).filter((p) => screen.queryAllByRole("button", { name: p.rotulo, hidden: true }).length === 0).map((p) => p.rotulo);
+      const faltam = (ficha.passos_possiveis as { rotulo: string }[]).filter((p) => screen.queryAllByRole("button", { name: p.rotulo, hidden: true }).length === 0 && screen.queryAllByRole("button", { name: naTela(p.rotulo), hidden: true }).length === 0).map((p) => p.rotulo);
       expect(faltam, `${nome} (Resumo)`).toEqual([]);
       cleanup();
       setProcessosApi(null);

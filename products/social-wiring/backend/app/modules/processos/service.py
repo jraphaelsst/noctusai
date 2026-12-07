@@ -430,9 +430,8 @@ class ProcessoServico:
         return [{**m, "corretor": m["papel"] == "corretor"} for m in self._equipe(caller.org_id)]
 
     def imoveis(self, caller: Caller, q: str, limite: int) -> list[dict[str, Any]]:
-        if not q or not q.strip():
-            raise invalid("campo_invalido", "Informe o que buscar.", chave="q")
-        return self.repo.buscar_imoveis(caller.org_id, q.strip(), min(max(limite, 1), 20))
+        # A blank `q` is not an error: it lists the first properties for sale (the screen shows them before anyone types); a term narrows.
+        return self.repo.buscar_imoveis(caller.org_id, (q or "").strip(), min(max(limite, 1), 20))
 
     # ------------------------------------------------------------------ list
 

@@ -129,7 +129,7 @@ export function Escolhas({ id, legenda, value, onChange, opcoes, erro, dica, bot
       <div className="flex flex-wrap gap-2">
         {opcoes.map((o, i) => (
           <label key={o.valor} className={botoes
-            ? "inline-flex min-h-[46px] cursor-pointer items-center justify-center rounded-[11px] border border-border bg-card px-[18px] font-semibold transition-colors duration-150 motion-reduce:transition-none hover:border-primary/50 has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary/55"
+            ? "inline-flex min-h-[46px] cursor-pointer items-center justify-center rounded-[11px] border border-border bg-card px-[18px] font-semibold transition-colors duration-150 motion-reduce:transition-none hover:border-primary/50 has-[:checked]:border-primary has-[:checked]:bg-primary/13 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary/55"
             : cx("inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border bg-background px-4 text-base transition-colors duration-150 motion-reduce:transition-none hover:bg-accent",
             "has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2")}>
             <input id={i === 0 ? id : undefined} type="radio" name={id} className="sr-only" checked={value === o.valor} onChange={() => onChange(o.valor)} />
@@ -163,11 +163,11 @@ function ViaCards({ id, value, onChange, erro }: { id: string; value: Composicao
   ];
   return (
     <fieldset className="space-y-2" aria-describedby={erro ? `${id}-erro` : undefined}>
-      <legend className="text-base font-medium text-foreground">Forma de pagamento</legend>
-      <div className="flex flex-wrap gap-3 max-sm:flex-col">
+      <legend className="text-base font-medium text-foreground">Como vai pagar?</legend>
+      <div className="flex flex-wrap gap-3">
         {opcoes.map(({ v, titulo }, i) => (
           <label key={v} className={cx("inline-flex min-h-[46px] cursor-pointer items-center justify-center rounded-[11px] border border-border bg-card px-[18px] font-semibold transition-colors duration-150 motion-reduce:transition-none hover:border-primary/50 max-sm:w-full",
-            "has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary/55")}>
+            "has-[:checked]:border-primary has-[:checked]:bg-primary/13 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary/55")}>
             <input id={i === 0 ? id : undefined} type="radio" name={id} className="sr-only" checked={value === v} onChange={() => onChange(v)} />
             {titulo}
           </label>
@@ -176,6 +176,13 @@ function ViaCards({ id, value, onChange, erro }: { id: string; value: Composicao
       {erro ? <p id={`${id}-erro`} role="alert" className="text-base font-medium text-foreground">{erro}</p> : null}
     </fieldset>
   );
+}
+
+const ORDEM_BANCOS = ["caixa", "itau", "bradesco", "santander", "banco_do_brasil"];
+/** The wizard lists the banks the way the approved screen does: Caixa, Itaú, Bradesco, Santander, Banco do Brasil, then the others, "Outro" last. */
+function ordemDosBancos(bancos: Opcao[]): Opcao[] {
+  const peso = (b: Opcao) => (b.valor === "outro" ? 1000 : ORDEM_BANCOS.indexOf(b.valor) >= 0 ? ORDEM_BANCOS.indexOf(b.valor) : 100);
+  return [...bancos].sort((a, b) => peso(a) - peso(b));
 }
 
 /** The terms of a composition in one plain line (what "mesmas condições" means). */
@@ -188,7 +195,7 @@ export function resumoCondicoes(s: ComposicaoState, catalogo: Catalogo): string 
   return partes.join(" · ");
 }
 
-export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia, datasInvalidas, semValor, colunas, guiado, valorTabela }: {
+export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia, datasInvalidas, semValor, colunas, guiado, valorTabela: _valorTabela, extraDetalhes, extraDetalhesAberto }: {
   id: string;
   /** Filled by the date fields (see `DatasInvalidas`); pass the SAME ref to `validarComposicao` at submit. */
   datasInvalidas?: DatasInvalidasRef;
@@ -205,6 +212,9 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
   /** The wizard: ONE centred column, the total big with the list price beside it, two cards for the way of paying. */
   guiado?: boolean;
   valorTabela?: number | null;
+  /** The wizard: more optional parts (validity, notes) that live in the SAME "Mais detalhes" fold as the down payment, FGTS and parcels. */
+  extraDetalhes?: React.ReactNode;
+  extraDetalhesAberto?: boolean;
 }) {
   const set = (patch: Partial<ComposicaoState>) => onChange({ ...value, ...patch });
   const fin = value.via === "financiamento_bancario";
@@ -218,21 +228,18 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
   const trocarVia = (v: ComposicaoState["via"]) => set(v === "escritura" ? { via: v, banco: "", bancoTexto: "", origem: "" } : { via: v });
   const setEntrada = (i: number, patch: Partial<ComposicaoState["entradas"][number]>) =>
     set({ entradas: value.entradas.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
-  const dif = valorTabela && value.valor ? Math.round(((value.valor - valorTabela) / valorTabela) * 1000) / 10 : null;
+  const [maisDetalhes, setMaisDetalhes] = useState(false);
+  // A refusal that lives inside the fold opens it: an error is never hidden behind a link.
+  const erroNoFundo = !!(erros.sinal || erros.sinalVenc || erros.sinalData || Object.values(erros.entradas ?? {}).some(Boolean) || Object.values(erros.entradasData ?? {}).some(Boolean) || erros.saldo);
+  const detalhesAbertos = !guiado || maisDetalhes || erroNoFundo || !!extraDetalhesAberto || comSinal || comFgts || comParcelas;
   return (
     <div className={cx("space-y-6", colunas && "md:grid md:grid-cols-2 md:items-start md:gap-x-12 md:space-y-0")}>
       <div className="space-y-6">
       {!semValor ? (
-        <div className={cx(guiado ? "flex flex-wrap items-end gap-x-8 gap-y-3" : "", SEED_GRANDE)}>
-          <div className={cx(guiado && "min-w-[16rem] flex-1 [&_input]:h-14 [&_input]:text-2xl [&_input]:font-semibold")}>
+        <div className={SEED_GRANDE}>
+          <div className={cx(guiado && "[&_input]:h-14 [&_input]:text-2xl [&_input]:font-semibold [&_label]:sr-only")}>
             <MoneyInput id={`${id}-valor`} label="Valor total da proposta" value={value.valor} onChange={(v) => set({ valor: v })} error={erros.valor} />
           </div>
-          {guiado && valorTabela ? (
-            <p className="pb-2 text-base text-muted-foreground" data-testid="tabela-ref">
-              Valor de tabela <strong className="font-semibold text-foreground tabular-nums">{brl(valorTabela)}</strong>
-              {dif !== null && dif !== 0 ? <span className={cx("ml-2 rounded-full px-2 py-0.5 text-sm font-medium", dif < 0 ? "bg-amber-500/20 text-amber-950 dark:text-amber-100" : "bg-green-600/20 text-green-950 dark:text-green-100")}>{dif > 0 ? "+" : "−"}{String(Math.abs(dif)).replace(".", ",")}%</span> : null}
-            </p>
-          ) : null}
         </div>
       ) : null}
 
@@ -247,7 +254,7 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
       <div className="space-y-6">
       {fin ? (
         <div className="space-y-5">
-          <Escolhas id={`${id}-banco`} legenda="Qual banco? (agente financeiro)" botoes value={value.banco} onChange={(v) => set({ banco: v })} opcoes={catalogo.bancos} erro={erros.banco} />
+          <Escolhas id={`${id}-banco`} legenda="Qual banco? (agente financeiro)" botoes value={value.banco} onChange={(v) => set({ banco: v })} opcoes={guiado ? ordemDosBancos(catalogo.bancos) : catalogo.bancos} erro={erros.banco} />
           {value.banco === "outro" ? (
             <Field id={`${id}-banco-texto`} label="Nome do banco" erro={erros.bancoTexto}>
               <input {...campoProps(`${id}-banco-texto`, erros.bancoTexto)} className={INPUT} value={value.bancoTexto} onChange={(e) => set({ bancoTexto: e.target.value })} />
@@ -257,6 +264,10 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
         </div>
       ) : null}
 
+      {guiado && !detalhesAbertos ? (
+        <div><Mais onClick={() => setMaisDetalhes(true)}>Mais detalhes</Mais></div>
+      ) : null}
+      {detalhesAbertos ? <>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-0 empty:hidden">
         {comSinal ? (
           <div className="w-full space-y-4">
@@ -315,6 +326,8 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
         <span className="font-medium">{fin ? "Saldo que o banco financia" : value.via ? "Saldo a pagar na escritura" : "Saldo"}: {value.valor == null ? "—" : <strong className="tabular-nums">{brl(Math.max(0, saldo))}</strong>}</span>
       </div>
       {erros.saldo ? <p role="alert" className="text-base font-medium">{erros.saldo}</p> : null}
+      {extraDetalhes}
+      </> : null}
       </div>
     </div>
   );

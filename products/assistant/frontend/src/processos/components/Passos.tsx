@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { DateField, MoneyInput } from "@noctusai/lib/inputs";
 
 import { falhaDoUsuario } from "../errors";
+import { brl } from "../format";
 import { useMinuta, useRodar } from "../hooks";
 import type { Catalogo, Composicao, Passo, Pede } from "../types";
 import {
@@ -46,8 +47,10 @@ const ARQUIVO_DO_CONTRATO = new Set(["minuta_enviada_para_aprovacao", "minuta_ap
 
 const idDe = (prefixo: string, chave: string) => `${prefixo}-${chave}`;
 
-function CampoPede({ pede, prefixo, valor, onChange, erro, catalogo, composicaoInicial, erroComposicao, datas, datasComposicao }: {
+function CampoPede({ pede, comando, prefixo, valor, onChange, erro, catalogo, composicaoInicial, erroComposicao, datas, datasComposicao }: {
   pede: Pede;
+  /** The step this question belongs to (a counter-proposal asks for the value in the words of whoever makes it). */
+  comando: string;
   prefixo: string;
   valor: unknown;
   onChange: (v: unknown) => void;
@@ -104,7 +107,7 @@ function CampoPede({ pede, prefixo, valor, onChange, erro, catalogo, composicaoI
       );
     case "composicao":
       return catalogo ? (
-        <CampoComposicao id={id} rotulo={rotulo} valor={(valor as ComposicaoState) ?? (composicaoInicial ? deComposicao(composicaoInicial) : composicaoVazia())}
+        <CampoComposicao id={id} rotulo={rotulo} comando={comando} valor={(valor as ComposicaoState) ?? (composicaoInicial ? deComposicao(composicaoInicial) : composicaoVazia())}
           temBase={!!composicaoInicial} onChange={onChange} erros={erroComposicao ?? {}} catalogo={catalogo} datas={datasComposicao} />
       ) : <Meta>Carregando as opções…</Meta>;
     default:
@@ -118,13 +121,19 @@ function CampoPede({ pede, prefixo, valor, onChange, erro, catalogo, composicaoI
   }
 }
 
+/** The one question of a counter-proposal, in the words of whoever makes it (the party that did not make the last offer). */
+const PERGUNTA_DO_VALOR: Record<string, string> = {
+  contraproposta_do_vendedor_registrada: "Quanto o vendedor pede?",
+  contraproposta_do_comprador_registrada: "Quanto o comprador oferece?",
+};
+
 /**
  * A counter-proposal / acceptance asks for ONE thing first: the total value, big and already filled with the last offer.
  * "Mesmas condições" is the default; the payment terms open only on "Mudar forma de pagamento". With no offer to start from
  * (a bare composition question) the whole form is shown.
  */
-function CampoComposicao({ id, rotulo, valor, temBase, onChange, erros, catalogo, datas }: {
-  id: string; rotulo: string; valor: ComposicaoState; temBase: boolean; onChange: (v: ComposicaoState) => void;
+function CampoComposicao({ id, rotulo, comando, valor, temBase, onChange, erros, catalogo, datas }: {
+  id: string; rotulo: string; comando: string; valor: ComposicaoState; temBase: boolean; onChange: (v: ComposicaoState) => void;
   erros: ErrosComposicao; catalogo: Catalogo; datas: DatasInvalidasRef;
 }) {
   const [aberto, setAberto] = useState(!temBase);
@@ -136,7 +145,7 @@ function CampoComposicao({ id, rotulo, valor, temBase, onChange, erros, catalogo
     <fieldset className="space-y-5">
       <legend className="sr-only">{rotulo}</legend>
       <div className={cx(SEED_GRANDE, "[&_input]:h-14 [&_input]:text-2xl [&_input]:font-semibold [&_input]:tabular-nums")}>
-        <MoneyInput id={`${id}-valor`} label="Valor total da proposta" value={valor.valor} onChange={(v) => onChange({ ...valor, valor: v })} error={erros.valor} />
+        <MoneyInput id={`${id}-valor`} label={PERGUNTA_DO_VALOR[comando] ?? "Valor total da proposta"} value={valor.valor} onChange={(v) => onChange({ ...valor, valor: v })} error={erros.valor} />
       </div>
       {aberto ? (
         <ComposicaoForm id={id} value={valor} onChange={onChange} erros={erros} catalogo={catalogo} datasInvalidas={datas} semValor />
@@ -155,7 +164,13 @@ function CampoComposicao({ id, rotulo, valor, temBase, onChange, erros, catalogo
  * One server-offered action. No questions => the button runs it (a `perigo` one asks "tem certeza?" first). With questions =>
  * the button opens them right under it; the first wrong field gets the focus, a refusal stays next to the button.
  */
-export function PassoBotao({ passo, processoId, prefixo, destaque, item, catalogo, composicaoInicial, valorTabela, onFeito }: {
+/** The words on the buttons of the approved screen for the three answers of a negotiation. A menu row keeps the server's longer label. */
+const ROTULO_DA_TELA: Record<string, string> = {
+  proposta_aceita: "Aceitar proposta", proposta_recusada: "Recusar",
+  contraproposta_do_vendedor_registrada: "Fazer contraproposta", contraproposta_do_comprador_registrada: "Fazer contraproposta",
+};
+
+export function PassoBotao({ passo, processoId, prefixo, destaque, item, catalogo, composicaoInicial, valorTabela, contexto, onFeito }: {
   passo: Passo;
   processoId: string;
   prefixo: string;
@@ -166,6 +181,8 @@ export function PassoBotao({ passo, processoId, prefixo, destaque, item, catalog
   composicaoInicial?: Composicao | null;
   /** The property's list price: an offer far from it is confirmed once, in words, before it is sent. */
   valorTabela?: number | null;
+  /** What accepting says in words (the property, the value on the table, how many other proposals fall). */
+  contexto?: { imovel?: string | null; valor?: number | null; outras?: number };
   /**
    * Called with the "Pronto: ..." sentence when the step went through. The button may unmount right after (the case moved on and the
    * step left the list), so the confirmation must be shown by a parent that stays; this component also shows a toast.
@@ -194,7 +211,14 @@ export function PassoBotao({ passo, processoId, prefixo, destaque, item, catalog
   const pedeForma = temComposicao && passo.pede.some((p) => p.chave === "forma");
   const perguntas = passo.pede.filter((p) => (p.padrao === undefined || p.padrao === null) && !(temComposicao && p.chave === "forma"));
   // The server's `confirmar` sentence wins; a dangerous step without one still asks once, in words.
-  const frase = passo.confirmar || (perigo ? "Tem certeza? Esta ação não tem volta fácil." : null);
+  const aceitando = passo.comando === "proposta_aceita";
+  const contra = passo.comando.startsWith("contraproposta_");
+  const rotuloNaTela = (!item && ROTULO_DA_TELA[passo.comando]) || passo.rotulo;
+  // Accepting names what is being accepted (the property at the value of the last round); the sentence about the other proposals is
+  // kept ONLY when there are others. Any other step keeps the server's sentence.
+  const fraseAceite = aceitando && contexto?.imovel && contexto.valor != null
+    ? `${contexto.imovel} por ${brl(contexto.valor)}.${(contexto.outras ?? 0) > 0 ? " As outras propostas deste imóvel serão dispensadas." : ""}` : null;
+  const frase = (aceitando && fraseAceite) || passo.confirmar || (perigo ? "Tem certeza? Esta ação não tem volta fácil." : null);
   const precisaAbrir = perguntas.length > 0 || !!frase;
   const bloqueado = passo.bloqueado;
   // Blocked only because the contract FILE is missing => the button itself becomes "Enviar contrato" (pick, send, register: one action).
@@ -279,8 +303,9 @@ export function PassoBotao({ passo, processoId, prefixo, destaque, item, catalog
   const variante = perigo ? "outline" : destaque || passo.tipo === "principal" ? "primary" : "outline";
   const sujo = Object.values(valores).some((v) => !vazio(v));
   const formId = `${base}-form`;
-  const comGaveta = perguntas.length > 0;
-  const rotuloEnviar = passo.confirmar ? "Sim, confirmar" : perigo ? `Sim, ${passo.rotulo.toLowerCase()}` : "Confirmar";
+  const comGaveta = perguntas.length > 0 || aceitando;
+  const rotuloEnviar = aceitando ? "Sim, aceitar" : contra ? "Registrar" : passo.confirmar ? "Sim, confirmar" : perigo ? `Sim, ${passo.rotulo.toLowerCase()}` : "Confirmar";
+  const tituloGaveta = aceitando ? "Aceitar a proposta?" : contra ? "Contraproposta" : passo.rotulo;
   const fechar = () => { setAberto(false); setErros({}); setPerguntarValor(false); rodar.limpar(); };
 
   // A step that answers on its own and then leaves the list closes its overlay by itself; a refusal keeps it open.
@@ -295,7 +320,7 @@ export function PassoBotao({ passo, processoId, prefixo, destaque, item, catalog
       {frase ? <p className="text-base font-medium">{frase}</p> : null}
       {perguntas.map((p) => (
         <CampoPede key={p.chave} pede={p} prefixo={base} valor={valores[p.chave]} erro={campos[p.chave]} catalogo={catalogo}
-          composicaoInicial={composicaoInicial} erroComposicao={errosComp} datas={datas.current} datasComposicao={datasComposicao}
+          comando={passo.comando} composicaoInicial={composicaoInicial} erroComposicao={errosComp} datas={datas.current} datasComposicao={datasComposicao}
           onChange={(v) => { setValores((x) => ({ ...x, [p.chave]: v })); setErros((x) => ({ ...x, [p.chave]: "" })); setPerguntarValor(false); }} />
       ))}
       {perguntarValor && compAtual?.valor && valorTabela ? (
@@ -337,7 +362,7 @@ export function PassoBotao({ passo, processoId, prefixo, destaque, item, catalog
       busy={rodar.isPending && !aberto}
       onClick={bloqueado ? undefined : clicar}
     >
-      {passo.rotulo}
+      {rotuloNaTela}
     </Btn>
   );
 
@@ -348,7 +373,7 @@ export function PassoBotao({ passo, processoId, prefixo, destaque, item, catalog
       {passo.aal2 && !bloqueado && !item ? <Meta>Para confirmar, vamos pedir o código de 6 números do aplicativo de segurança do seu celular.</Meta> : null}
 
       {!bloqueado && comGaveta ? (
-        <Gaveta aberta={aberto} aoFechar={fechar} titulo={passo.rotulo} sujo={sujo} formId={formId} principal={rotuloEnviar} cancelar={frase ? "Voltar" : "Cancelar"}
+        <Gaveta aberta={aberto} aoFechar={fechar} titulo={tituloGaveta} sujo={sujo} formId={formId} principal={rotuloEnviar} cancelar={frase && !aceitando && !contra ? "Voltar" : "Cancelar"}
           ocupado={rodar.isPending} bloquear={perguntarValor}
           descricao={passo.aal2 ? "Para confirmar, vamos pedir o código de 6 números do aplicativo de segurança do seu celular." : undefined}>
           {corpo}

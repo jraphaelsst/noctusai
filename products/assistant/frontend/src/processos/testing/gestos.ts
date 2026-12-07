@@ -5,26 +5,44 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { dados } from "./goldens";
 import { ator } from "./montar";
 
+/** The three answers of a negotiation read shorter on the case's own buttons than the server's label (a menu row keeps the long one). */
+const NA_TELA: Record<string, string> = {
+  "Aceitar a proposta": "Aceitar proposta", "Recusar a proposta": "Recusar",
+  "Fazer contraproposta do vendedor": "Fazer contraproposta", "Registrar contraproposta do comprador": "Fazer contraproposta",
+};
+export const naTela = (rotulo: string): string => NA_TELA[rotulo] ?? rotulo;
+
+/** Opens the "Mais detalhes" fold of the payment step if it is still closed. */
+export function abrirDetalhes() {
+  const b = screen.queryByRole("button", { name: /Mais detalhes/ });
+  if (b) fireEvent.click(b);
+}
+
+/** The buttons of a step: by the server's label first; the shorter on-screen label only when no button has the long one. */
+export const botoesDe = (rotulo: string, extra: { hidden?: boolean } = {}) => {
+  const exatos = screen.queryAllByRole("button", { name: rotulo, ...extra });
+  return exatos.length || naTela(rotulo) === rotulo ? exatos : screen.queryAllByRole("button", { name: naTela(rotulo), ...extra });
+};
+
 /** Presses the step named `rotulo` wherever it is drawn (the quiet menu is opened first when the step lives there) and returns its form. */
 export async function abrirPasso(rotulo: string): Promise<HTMLElement> {
-  await screen.findAllByRole("button", { name: rotulo, hidden: true });
-  const botoes = screen.getAllByRole("button", { name: rotulo, hidden: true });
+  await waitFor(() => expect(botoesDe(rotulo, { hidden: true }).length).toBeGreaterThan(0));
+  const botoes = botoesDe(rotulo, { hidden: true });
   const visivel = botoes.find((b) => !b.closest("[hidden]"));
   if (!visivel) {
     // The step is in the quiet menu, or in the "Em nome de quem?" group behind the one "Fazer contraproposta" button: open the right one.
     const noMenu = botoes.some((b) => b.closest("#mais-acoes"));
     fireEvent.click(screen.getByRole("button", { name: noMenu ? "Mais ações" : "Fazer contraproposta" }));
   }
-  fireEvent.click(visivel ?? screen.getAllByRole("button", { name: rotulo })[0]!);
+  fireEvent.click(visivel ?? botoesDe(rotulo)[0]!);
   return screen.findByRole("form", { name: rotulo });
 }
 
 /** Nova proposta up to the payment step: the property, then the buyer. */
 export async function irAoPagamento(comprador = "Helena Vasconcelos Teste") {
   await screen.findByTestId("progresso");
-  ator.type(screen.getByLabelText("Imóvel"), "ap");
   ator.click(await screen.findByRole("button", { name: new RegExp(dados("imoveis")[0].codigo) }, { timeout: 3000 }));
-  ator.type(await screen.findByLabelText("Nome do comprador"), comprador);
+  ator.type(await screen.findByLabelText("Nome do comprador", {}, { timeout: 3000 }), comprador);
   ator.click(screen.getByRole("button", { name: "Continuar" }));
   await screen.findByLabelText("Valor total da proposta");
 }
@@ -36,6 +54,7 @@ export async function pagarFinanciado(digitos: string, comSinal = true) {
   fireEvent.click(await screen.findByLabelText("Caixa"));
   fireEvent.click(screen.getByLabelText("Vai fazer com a imobiliária"));
   if (comSinal) {
+    abrirDetalhes();
     fireEvent.click(screen.getByRole("button", { name: /Adicionar sinal/ }));
     ator.type(await screen.findByLabelText("Sinal"), "5000000");
     fireEvent.click(screen.getByLabelText("Em até 48 horas"));

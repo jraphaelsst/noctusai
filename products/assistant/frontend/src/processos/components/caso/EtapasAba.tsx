@@ -50,7 +50,15 @@ export function EtapasAba({ caso, etapa, passos, ctx }: { caso: Caso; etapa: Eta
             </span>
             <div className="min-w-0 flex-1">
               <b>{STATUS[e.trilha]?.rotulo ?? e.rotulo}<span className="sr-only"> ({{ concluida: "feita", em_andamento: "agora", nao_iniciada: "depois" }[e.estado]})</span></b>
-              {e.situacao && e.estado !== "nao_iniciada" ? <div className={cx("py-[3px]", e.estado !== "em_andamento" && "text-muted-foreground")}>{e.estado === "concluida" ? "✓ " : ""}{e.situacao}</div> : null}
+              {e.tarefas.length ? (
+                <ul data-testid={`tarefas-${e.trilha}`}>
+                  {e.tarefas.map((t) => (
+                    <li key={t.rotulo} data-tarefa={t.estado} className={cx("py-[3px]", t.estado !== "agora" && "text-muted-foreground")}>
+                      {t.estado === "feita" ? "✓ " : ""}{t.estado === "agora" ? <b className="font-medium">{t.rotulo}<span className="sr-only"> (agora)</span></b> : t.rotulo}
+                    </li>
+                  ))}
+                </ul>
+              ) : e.situacao && e.estado !== "nao_iniciada" ? <div className={cx("py-[3px]", e.estado !== "em_andamento" && "text-muted-foreground")}>{e.estado === "concluida" ? "✓ " : ""}{e.situacao}</div> : null}
               {e.campos.map(([rotulo, valor]) => <div key={rotulo} className="py-[3px] text-muted-foreground">✓ {rotulo}: {valor}</div>)}
               {e.falta && e.estado !== "concluida" ? <div className="py-[3px]">{e.falta}</div> : null}
               {arquivos.length ? <div className="mt-2"><ListaArquivos itens={arquivos} processoId={caso.id} /></div> : null}
