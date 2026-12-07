@@ -13,6 +13,13 @@ cost. Every change is an immutable intent-named event in `ain_events`, written i
 Reused, not reimplemented: recurring schedules are `routines`; delivery is the `outbox` (`OutboxSendSink`); approval decisions are
 `approvals`. The agent handler and the `SendDecider` are separate seams; the safe default decider stays quiet.
 
+Save first, think later: `receive` commits the event and returns; the caller acknowledges its source only afterwards. The database
+insert is the ONLY deduplication (no Redis or in-memory claim ahead of it: a crash between that claim and the save would make the
+source's retry look like a duplicate and lose the event), and `receive` makes no AI call, transcription or download -- raw media is
+stored as a reference and resolved by the run. Dead events are listed (`dead_events`) and put back by a named actor with a reason
+(`requeue_dead`). After a run ends a person rates it (`record_feedback`: useful | not_useful | edited, `quiet` included) and
+`report` returns, per agent and period, runs, outcome counts and feedback counts.
+
     cfg = AgentInboxConfig(schema="social_wiring")
     sql = agent_inbox_migration(cfg)                          # -> migrations/0NN_agent_inbox.sql (noctus.dev.render_organ_migration)
     svc = AgentInboxService(build_agent_inbox_store(cfg, supabase_client=admin), cfg, approvals=approval_service,
@@ -39,14 +46,14 @@ from .store import (
     AgentInboxStore, FakeInboxLedger, InboxLedger, SupabaseInboxLedger, build_agent_inbox_store, table_specs,
 )
 from .types import (
-    APPROVAL_SUBJECT_KIND, EVENT_KINDS, FINISH_OUTCOMES, LIFECYCLE_EVENTS, OUTCOMES, send_idem_key, timer_source_id,
+    APPROVAL_SUBJECT_KIND, EVENT_KINDS, FINISH_OUTCOMES, LIFECYCLE_EVENTS, OUTCOMES, RATINGS, send_idem_key, timer_source_id,
 )
 
 __all__ = [
     "AGENT_INBOX_MIGRATION_HEADER", "AGENT_INBOX_TABLES", "APPEND_ONLY_TABLES", "APPROVAL_SUBJECT_KIND", "AgentInboxConfig",
     "AgentInboxError", "AgentInboxService", "AgentInboxStore", "ApprovalNotFound", "ClaimedRun", "DecisionResult", "EVENT_KINDS",
     "FINISH_OUTCOMES", "FakeInboxLedger", "FakeSendDecider", "FakeSendSink", "FinishReport", "Handler", "HandlerResult", "InboxEvent",
-    "InboxLedger", "LIFECYCLE_EVENTS", "LeaseLost", "LedgerInvalid", "OUTCOMES", "OutboxSendSink", "QuietSendDecider",
+    "InboxLedger", "LIFECYCLE_EVENTS", "LeaseLost", "LedgerInvalid", "OUTCOMES", "OutboxSendSink", "QuietSendDecider", "RATINGS",
     "ReceiveResult", "RunAlreadyFinished", "RunContext", "RunNotFound", "RunReport", "SendDecider", "SendDecision", "SendNotAllowed",
     "SendSink", "SupabaseInboxLedger", "TimerCapReached", "TimerNotFound", "agent_inbox_guard_probes", "agent_inbox_migration",
     "build_agent_inbox_store", "send_idem_key", "table_specs", "timer_source_id",

@@ -4,7 +4,7 @@ from __future__ import annotations
 from noctusai_lib.domain._organ_common.guards import OrganGuardProbe
 
 from .sql import (
-    CK_INBOX_EVENTS_REFUSED, CK_LOG_EVENT, CK_RUNS_OUTCOME_SHAPE, CK_RUNS_SEND_SHAPE, LOG_GUARD_FN, LOG_GUARD_MESSAGE, UQ_APPROVALS_RUN,
+    CK_INBOX_EVENTS_REFUSED, CK_LOG_EVENT, CK_LOG_RATING, CK_RUNS_OUTCOME_SHAPE, CK_RUNS_SEND_SHAPE, LOG_GUARD_FN, LOG_GUARD_MESSAGE, UQ_APPROVALS_RUN,
     UQ_EVENTS_SOURCE, UQ_INBOXES_KEY, UQ_RUNS_GENERATION, UQ_RUNS_IDEM, UQ_RUNS_LIVE,
 )
 
@@ -33,8 +33,8 @@ def agent_inbox_guard_probes(schema: str, *, prefix: str = "ain_") -> tuple[Orga
         return (f"INSERT INTO {approvals} (org_id, inbox_id, run_id, agent_key, subject_key, expires_at) "
                 f"VALUES (v_org, v_inbox, {run_expr}, 'watch', 's1', now());")
 
-    def log_row(event_name: str = "run_started") -> str:
-        return f"INSERT INTO {log} (org_id, event) VALUES (v_org, '{event_name}');"
+    def log_row(event_name: str = "run_started", rating: str = "NULL") -> str:
+        return f"INSERT INTO {log} (org_id, event, rating) VALUES (v_org, '{event_name}', {rating});"
 
     return (
         OrganGuardProbe(
@@ -98,6 +98,12 @@ def agent_inbox_guard_probes(schema: str, *, prefix: str = "ain_") -> tuple[Orga
             body=log_row("noc_bogus"),
             permitted="a lifecycle event of an unknown kind",
             rationale="The lifecycle vocabulary is closed: a measure over `event` must never meet a value it does not know.",
+        ),
+        OrganGuardProbe(
+            guard_name=CK_LOG_RATING.format(p=p), kind="check", requires=(f"{p}events",), declare=declare,
+            body=log_row("run_feedback", "'meh'"),
+            permitted="a run feedback with a rating outside useful / not_useful / edited",
+            rationale="Feedback is what lets the pilots be judged: a rating outside the closed set cannot be counted.",
         ),
         OrganGuardProbe(
             guard_name=LOG_GUARD_FN.format(p=p), kind="trigger", variant="update", requires=(f"{p}events",), declare=declare,

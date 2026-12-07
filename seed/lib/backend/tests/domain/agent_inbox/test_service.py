@@ -622,3 +622,128 @@ def test_a_cross_org_worker_serves_each_org_its_own_events_and_its_own_switch(en
     env.svc.finish(run, SendDecision("quiet", "ok"))
     assert env.svc.claim(None, "any-worker", agent_key=AGENT) is None  # B's event waits for B's switch
     assert [e["status"] for e in env.svc.events(ORG_B, AGENT)] == ["pending"]
+
+
+# -- save first, dead events, feedback -------------------------------------------------------------------------------------------
+
+
+class CrashBeforeCommit:
+    """A ledger that loses the connection before the insert commits (the caller sees an error and the source will retry)."""
+
+    def __init__(self, inner, crashes: int) -> None:
+        self._inner, self._left = inner, crashes
+
+    def receive(self, org_id, row):
+        if self._left:
+            self._left -= 1
+            raise ConnectionError("connection lost before commit")
+        return self._inner.receive(org_id, row)
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+
+def test_a_crash_before_the_event_is_saved_leaves_no_trace_and_the_retry_runs_once(env):
+    env.enable()
+    flaky = AgentInboxService(replace(env.svc._s, ledger=CrashBeforeCommit(env.svc._s.ledger, 1)), env.cfg, approvals=env.approvals,
+                              decider=env.decider, sink=env.sink, clock=env.clock)
+    with pytest.raises(ConnectionError):
+        flaky.receive(ORG_A, AGENT, SUBJECT, kind="message", source="whatsapp", source_id="wamid-1", payload={"media": "ref://audio/1"})
+    assert env.svc.events(ORG_A, AGENT) == []  # nothing was claimed ahead of the save, so nothing can pose as a duplicate
+    retry = flaky.receive(ORG_A, AGENT, SUBJECT, kind="message", source="whatsapp", source_id="wamid-1", payload={"media": "ref://audio/1"})
+    assert (retry.created, retry.wake) == (True, True)
+    run = claim(env)
+    assert [e.source_id for e in run.events] == ["wamid-1"] and run.events[0].payload == {"media": "ref://audio/1"}  # a reference, unresolved
+    env.svc.finish(run, SendDecision("quiet", "ok"))
+    again = flaky.receive(ORG_A, AGENT, SUBJECT, kind="message", source="whatsapp", source_id="wamid-1")  # the source redelivers
+    assert (again.created, again.wake) == (False, False) and claim(env, "w2") is None
+    assert len(env.svc.runs(ORG_A, AGENT)) == 1
+
+
+def make_dead(env: Env, source_id: str = "poison") -> str:
+    env.enable()
+    env.receive(source_id)
+    claim(env)
+    env.clock.advance(env.cfg.lease_s + 1)
+    env.svc.sweep(ORG_A)
+    [dead] = [e for e in env.svc.dead_events(ORG_A, AGENT) if e["source_id"] == source_id]
+    return dead["id"]
+
+
+@pytest.mark.parametrize("attempts", [1])
+def test_dead_events_are_listed_and_requeued_by_a_named_actor_with_a_reason(make_env, attempts):
+    env = make_env(max_attempts=attempts)
+    dead_id = make_dead(env)
+    assert [e["id"] for e in env.svc.dead_events(ORG_A, AGENT, SUBJECT)] == [dead_id] and env.svc.dead_events(ORG_B) == []
+    with pytest.raises(AgentInboxError):
+        env.svc.requeue_dead(ORG_A, [dead_id], actor=U1, reason=" ")
+    with pytest.raises(AgentInboxError):
+        env.svc.requeue_dead(ORG_A, [dead_id], actor="", reason="handler fixed")
+    assert env.svc.requeue_dead(ORG_B, [dead_id], actor=U1, reason="not mine") == []  # another org cannot touch it
+    [back] = env.svc.requeue_dead(ORG_A, [dead_id], actor=U1, reason="handler fixed")
+    assert back["status"] == "pending" and back["attempts"] == 0 and env.svc.dead_events(ORG_A) == []
+    [row] = [e for e in env.svc.history(ORG_A, AGENT, SUBJECT) if e["event"] == "event_requeued"]
+    assert (row["actor"], row["reason"], row["detail"]["event_id"]) == (U1, "handler fixed", dead_id)
+    assert env.svc.requeue_dead(ORG_A, [dead_id], actor=U1, reason="again") == []  # only dead events move
+    run = claim(env, "w2")
+    assert [e.source_id for e in run.events] == ["poison"] and run.events[0].attempts == 1
+
+
+def finished_quiet_run(env: Env) -> str:
+    env.enable()
+    env.receive("e1")
+    run = claim(env)
+    env.svc.finish(run, SendDecision("quiet", "nothing worth saying"))
+    return run.run_id
+
+
+def test_feedback_works_for_a_quiet_run_is_append_only_and_the_latest_rating_counts(env):
+    run_id = finished_quiet_run(env)
+    env.clock.advance(5)
+    env.svc.record_feedback(ORG_A, run_id, "not_useful", actor=U1, reason="you should have told me")
+    row = env.svc.report(ORG_A)["agents"][0]
+    assert (row["agent_key"], row["runs"], row["outcomes"]["quiet"], row["feedback"]["not_useful"]) == (AGENT, 1, 1, 1)
+    env.clock.advance(5)
+    env.svc.record_feedback(ORG_A, run_id, "useful", actor=U1)
+    row = env.svc.report(ORG_A)["agents"][0]
+    assert (row["feedback"]["useful"], row["feedback"]["not_useful"], row["feedback"]["edited"]) == (1, 0, 0)
+    ratings = [(e["rating"], e["reason"]) for e in env.svc.history(ORG_A, AGENT, SUBJECT) if e["event"] == "run_feedback"]
+    assert ratings == [("not_useful", "you should have told me"), ("useful", None)]  # both stay in the log
+
+
+def test_feedback_is_refused_for_a_running_run_a_bad_rating_no_actor_or_another_org(env):
+    env.enable()
+    env.receive("e1")
+    live = claim(env)
+    with pytest.raises(AgentInboxError):
+        env.svc.record_feedback(ORG_A, live.run_id, "useful", actor=U1)  # not ended yet
+    env.svc.finish(live, SendDecision("quiet", "ok"))
+    with pytest.raises(AgentInboxError):
+        env.svc.record_feedback(ORG_A, live.run_id, "great", actor=U1)
+    with pytest.raises(AgentInboxError):
+        env.svc.record_feedback(ORG_A, live.run_id, "useful", actor=" ")
+    with pytest.raises(RunNotFound):
+        env.svc.record_feedback(ORG_B, live.run_id, "useful", actor=U1)
+
+
+def test_the_report_counts_per_agent_and_period_and_only_for_the_asking_org(env):
+    env.enable()
+    env.enable(agent="other")
+    env.receive("e1")
+    first = claim(env)
+    env.svc.finish(first, SendDecision("send", "asked", draft={"text": "hi"}))
+    env.receive("e2")
+    second = claim(env, "w2")
+    env.svc.fail(second, "timeout")
+    env.receive("o1", agent="other")
+    third = env.svc.claim(ORG_A, "w3", agent_key="other")
+    env.svc.finish(third, SendDecision("quiet", "nothing"))
+    env.clock.advance(5)
+    env.svc.record_feedback(ORG_A, first.run_id, "edited", actor=U1, reason="shortened it")
+    rows = {r["agent_key"]: r for r in env.svc.report(ORG_A)["agents"]}
+    assert rows[AGENT]["runs"] == 2 and rows[AGENT]["outcomes"] == {"send": 1, "quiet": 0, "needs_approval": 0, "failed": 1}
+    assert rows[AGENT]["feedback"] == {"useful": 0, "not_useful": 0, "edited": 1}
+    assert rows["other"]["outcomes"]["quiet"] == 1 and rows["other"]["feedback"] == {"useful": 0, "not_useful": 0, "edited": 0}
+    assert [r["agent_key"] for r in env.svc.report(ORG_A, agent_key="other")["agents"]] == ["other"]
+    assert env.svc.report(ORG_A, since=env.clock.now + timedelta(days=1), until=env.clock.now + timedelta(days=2))["agents"] == []
+    assert env.svc.report(ORG_B)["agents"] == []

@@ -487,6 +487,67 @@ SCENARIOS: dict[str, str] = {
 }
 
 
+SCENARIOS.update({
+    "save first: a crash before commit leaves nothing behind, and the retry of the same event is accepted and runs once": f"""
+  r := {on(0)};
+  BEGIN
+    r := {recv('e1', 1)};
+    RAISE EXCEPTION 'crash before commit';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM <> 'crash before commit' THEN RAISE; END IF;
+  END;
+  {need(cnt('inbox_events') + ' = 0 AND ' + cnt('events', "event = 'event_received'") + ' = 0', 'the rolled-back event left no trace, so it cannot look like a duplicate')}
+  r := {recv('e1', 2)};
+  {need("r->>'created' = 'true' AND r->>'wake' = 'true'", 'the source retry is accepted')}
+  r := {clm('w1', 3)};
+  {need("jsonb_array_length(r->'events') = 1", 'one event in the batch')}
+  r2 := {fin(4)};
+  r := {recv('e1', 5)};
+  {need("r->>'created' = 'false' AND r->>'wake' = 'false'", 'a repeat after commit is the duplicate')}
+  r := {clm('w2', 6)};
+  {need("r->>'claimed' = 'false' AND " + cnt('runs') + ' = 1', 'it ran once')}""",
+    "dead events are recoverable: a named actor requeues them with a reason, recorded as an event": f"""
+  {ON_AND_RECV}
+  r := {clm('w1', 2, max_attempts=1)};
+  r2 := {call('sweep', 'o', max_attempts=1, now=T(303))};
+  SELECT id INTO rid FROM {SCHEMA}.ain_inbox_events WHERE org_id = o AND status = 'dead';
+  {need('rid IS NOT NULL', 'one dead event')}
+  {refused(call('requeue', 'o', event_ids=Sql('jsonb_build_array(rid)'), actor='u1', reason='  ', now=T(304)), 'ain_reason_required')}
+  {refused(call('requeue', 'o', event_ids=Sql('jsonb_build_array(rid)'), actor='', reason='fixed the handler', now=T(304)), 'ain_actor_required')}
+  r2 := {call('requeue', 'o2', event_ids=Sql('jsonb_build_array(rid)'), actor='u1', reason='not mine', now=T(304))};
+  {need("jsonb_array_length(r2->'requeued') = 0 AND (r2->>'skipped')::int = 1", 'another org cannot requeue it')}
+  r2 := {call('requeue', 'o', event_ids=Sql('jsonb_build_array(rid)'), actor='u1', reason='fixed the handler', now=T(305))};
+  {need("jsonb_array_length(r2->'requeued') = 1 AND r2->>'wake' = 'true'", 'requeued')}
+  {need(logged('event_requeued', "actor = 'u1' AND reason = 'fixed the handler'") + ' = 1', 'recorded with actor and reason')}
+  r2 := {call('requeue', 'o', event_ids=Sql('jsonb_build_array(rid)'), actor='u1', reason='again', now=T(306))};
+  {need("jsonb_array_length(r2->'requeued') = 0 AND (r2->>'skipped')::int = 1", 'only dead events move')}
+  r := {clm('w2', 307, max_attempts=1)};
+  {need("r->>'claimed' = 'true' AND (r->'events'->0->>'attempts')::int = 1", 'runs again with fresh attempts')}""",
+    "feedback is an append-only event tied to an ended run (quiet included); the report counts runs, outcomes and feedback per agent": f"""
+  {ON_AND_RECV}
+  r := {clm('w1', 2)};
+  rid := (r->'run'->>'id')::uuid;
+  {refused(call('feedback', 'o', run_id=Sql('rid'), rating='useful', actor='u1', now=T(3)), 'ain_run_not_ended')}
+  r2 := {fin(4, 'quiet', 'nothing worth saying')};
+  {refused(call('feedback', 'o', run_id=Sql('rid'), rating='great', actor='u1', now=T(5)), 'ain_invalid')}
+  {refused(call('feedback', 'o', run_id=Sql('rid'), rating='useful', actor=' ', now=T(5)), 'ain_actor_required')}
+  {refused(call('feedback', 'o2', run_id=Sql('rid'), rating='useful', actor='u1', now=T(5)), NOT_FOUND)}
+  r2 := {call('feedback', 'o', run_id=Sql('rid'), rating='not_useful', actor='u1', reason='you should have told me', now=T(6))};
+  {need("r2->>'recorded' = 'true'", 'recorded')}
+  r2 := {call('report', 'o', now=T(10))};
+  {need("r2->'agents'->0->>'agent_key' = 'watch' AND (r2->'agents'->0->>'runs')::int = 1 AND (r2->'agents'->0->'outcomes'->>'quiet')::int = 1 AND (r2->'agents'->0->'feedback'->>'not_useful')::int = 1", 'counts')}
+  r2 := {call('feedback', 'o', run_id=Sql('rid'), rating='useful', actor='u1', reason='on second thought', now=T(11))};
+  r2 := {call('report', 'o', now=T(12))};
+  {need("(r2->'agents'->0->'feedback'->>'useful')::int = 1 AND (r2->'agents'->0->'feedback'->>'not_useful')::int = 0", 'the latest rating counts')}
+  {need(cnt('events', "event = 'run_feedback' AND rating IS NOT NULL") + ' = 2', 'both ratings stay in the log')}
+  r2 := {call('report', 'o', since=T(100), until=T(200), now=T(300))};
+  {need("jsonb_array_length(r2->'agents') = 0", 'outside the period')}
+  r2 := {call('report', 'o2', now=T(12))};
+  {need("jsonb_array_length(r2->'agents') = 0", 'another org sees nothing')}
+""",
+})
+
+
 def _replay(steps: list[dict]) -> dict:
     proc = subprocess.run(
         ["node", str(HARNESS)], input=json.dumps({"stubs": STUBS.read_text(encoding="utf-8"), "steps": steps}),

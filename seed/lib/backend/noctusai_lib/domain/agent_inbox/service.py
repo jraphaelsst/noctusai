@@ -1,11 +1,18 @@
 """`AgentInboxService` -- the always-on agent loop: events in, one batched run, one recorded outcome.
 
-    receive(...)        store an event (idempotent on (agent, source, source_id)); a hop above the limit is stored refused, never run
+    receive(...)        SAVE FIRST, THINK LATER: store an event (idempotent on (agent, source, source_id)); a hop above the limit is stored refused
     claim / run_next    take ALL pending events of one inbox under a lease + fencing generation; at most one live run per inbox
     finish / fail       end the run with ONE outcome (send | quiet | needs_approval | failed) + a required reason
     set_timer / ...     one-shot follow-ups the agent sets and cancels; due ones become inbox events (`timer_id@due_time`)
     decide_approval     a human decision comes back as an `approval` event that starts a new run; late or expired never sends
     set_switch          the master switch per (org, agent), default OFF, every change recorded with actor and reason
+    dead_events / requeue_dead   dead events are listed and put back by a NAMED actor with a reason (recorded), never only terminal
+    record_feedback / report     a person rates a finished run (useful | not_useful | edited, also for quiet); one read per agent and period
+
+Save first, think later: `receive` commits the event to the database and returns; the caller may acknowledge its source only after it
+returns. That insert (the unique key on (org, agent, source, source_id)) is the ONLY deduplication: there is no Redis or in-memory
+claim ahead of it (a crash between such a claim and the save would make the source's retry look like a duplicate and lose the
+event), and `receive` makes no AI call, transcription or download. Raw media is stored as a reference and resolved by the run.
 
 The agent handler and the `SendDecider` are separate seams (`decider.py`); delivery is the outbox (`sink.py`), approval decisions
 are the approvals organ, recurring schedules are `routines`. Nothing here sends, schedules or approves by itself.
@@ -32,7 +39,7 @@ from .store import (
     T_APPROVALS, T_EVENTS_IN, T_INBOXES, T_LOG, T_RUNS, T_SWITCHES, T_TIMERS, AgentInboxStore, iso, parse_ts,
 )
 from .types import (
-    APPROVAL_PENDING, APPROVAL_SUBJECT_KIND, DECISION_APPROVED, DECISION_REJECTED, EVENT_KINDS, OUTCOME_FAILED,
+    APPROVAL_PENDING, APPROVAL_SUBJECT_KIND, DECISION_APPROVED, DECISION_REJECTED, EV_DEAD, EVENT_KINDS, OUTCOME_FAILED, RATINGS,
     OUTCOME_NEEDS_APPROVAL, OUTCOME_SEND, TIMER_ACTIVE,
 )
 
@@ -339,6 +346,48 @@ class AgentInboxService:
         if agent_key:
             eq["agent_key"] = agent_key
         return self._s.tables.select(T_APPROVALS, org_id, eq=eq, order=[("expires_at", False)])
+
+    # -- dead events -------------------------------------------------------------------------------------------------------
+    def dead_events(self, org_id: str, agent_key: Optional[str] = None, subject_key: Optional[str] = None) -> list[dict]:
+        """Events that ran out of attempts (visible, not lost), oldest first."""
+        eq: dict[str, Any] = {"status": EV_DEAD}
+        if agent_key:
+            eq["agent_key"] = agent_key
+        if subject_key:
+            eq["subject_key"] = subject_key
+        return self._s.tables.select(T_EVENTS_IN, org_id, eq=eq, order=[("received_at", False), ("id", False)])
+
+    def requeue_dead(self, org_id: str, event_ids: list[str], *, actor: str, reason: str) -> list[dict]:
+        """Put dead events back to pending (attempts reset) -- a deliberate act by a named actor, with a reason, recorded as
+        `event_requeued`. Events that are not dead are left alone. Returns the requeued events."""
+        if not (actor or "").strip():
+            raise invalid("actor", "Informe quem está reenfileirando.")
+        if not (reason or "").strip():
+            raise AgentInboxError(MOTIVO_OBRIGATORIO, "Informe o motivo.", 422, field="reason")
+        return self._s.ledger.requeue(org_id, self._row(event_ids=[str(i) for i in event_ids], actor=actor, reason=reason))["requeued"]
+
+    # -- feedback ----------------------------------------------------------------------------------------------------------
+    def record_feedback(self, org_id: str, run_id: str, rating: str, *, actor: str, reason: Optional[str] = None) -> dict:
+        """After a run has ended, a person says how useful its outcome was (`quiet` included: "you should have told me").
+        Appended to the lifecycle log, tied to the run; the latest rating of a run is the one the report counts."""
+        if rating not in RATINGS:
+            raise invalid("rating", "Avaliação inválida.")
+        if not (actor or "").strip():
+            raise invalid("actor", "Informe quem está avaliando.")
+        try:
+            return self._s.ledger.feedback(org_id, self._row(run_id=str(run_id), rating=rating, actor=actor, reason=reason))
+        except LedgerInvalid as exc:
+            raise invalid("run_id", "A execução ainda não terminou.") from exc
+
+    def report(self, org_id: str, *, since: Optional[datetime] = None, until: Optional[datetime] = None,
+               agent_key: Optional[str] = None) -> dict:
+        """Per agent over a period (runs started in [since, until); default the last 7 days): runs, outcome counts, feedback counts."""
+        extra: dict[str, Any] = {}
+        if since is not None:
+            extra["since"] = iso(parse_ts(since))
+        if until is not None:
+            extra["until"] = iso(parse_ts(until))
+        return self._s.ledger.report(org_id, self._row(agent_key=agent_key, **extra))
 
     # -- reads -------------------------------------------------------------------------------------------------------------
     def events(self, org_id: str, agent_key: str, subject_key: Optional[str] = None, *, status: Optional[str] = None) -> list[dict]:

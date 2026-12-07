@@ -19,17 +19,17 @@ from .errors import (
     ApprovalNotFound, LeaseLost, LedgerInvalid, RunAlreadyFinished, RunNotFound, SendNotAllowed, TimerCapReached, TimerNotFound,
 )
 from .sql import (
-    ERR_ALREADY_FINISHED, ERR_APPROVAL_NOT_FOUND, ERR_DRAFT, ERR_INVALID, ERR_REASON, ERR_RUN_NOT_FOUND, ERR_SEND_NOT_ALLOWED,
+    ERR_ACTOR, ERR_ALREADY_FINISHED, ERR_APPROVAL_NOT_FOUND, ERR_DRAFT, ERR_INVALID, ERR_REASON, ERR_RUN_NOT_ENDED, ERR_RUN_NOT_FOUND, ERR_SEND_NOT_ALLOWED,
     ERR_STALE_LEASE, ERR_TIMER_CAP, ERR_TIMER_NOT_FOUND, UQ_APPROVALS_RUN, UQ_EVENTS_SOURCE, UQ_INBOXES_KEY, UQ_RUNS_GENERATION,
     UQ_RUNS_IDEM, UQ_RUNS_LIVE,
 )
 from .types import (
     APPROVAL_DECIDED, APPROVAL_EXPIRED, APPROVAL_PENDING, DECISIONS, DECISION_REJECTED, EV_CLAIMED, EV_DEAD, EV_DONE, EV_PENDING,
     EV_REFUSED, EVENT_KINDS, FINISH_OUTCOMES, LC_APPROVAL_DECIDED, LC_APPROVAL_EXPIRED, LC_APPROVAL_LATE_IGNORED,
-    LC_APPROVAL_REQUESTED, LC_DAILY_CAP_REACHED, LC_EVENT_DEAD, LC_EVENT_RECEIVED, LC_EVENT_REFUSED, LC_EVENTS_RELEASED,
+    LC_APPROVAL_REQUESTED, LC_DAILY_CAP_REACHED, LC_EVENT_DEAD, LC_EVENT_RECEIVED, LC_EVENT_REQUEUED, LC_RUN_FEEDBACK, RATINGS, LC_EVENT_REFUSED, LC_EVENTS_RELEASED,
     LC_RUN_EXPIRED, LC_RUN_FAILED, LC_RUN_NEEDS_APPROVAL, LC_RUN_QUIET, LC_RUN_SENT, LC_RUN_STARTED, LC_SEND_ENQUEUED,
     LC_SWITCH_CHANGED, LC_TIMER_CANCELLED, LC_TIMER_FIRED, LC_TIMER_SET, LIFECYCLE_EVENTS, OUTCOME_FAILED, OUTCOME_NEEDS_APPROVAL,
-    OUTCOME_SEND, RUN_EXPIRED, RUN_FAILED, RUN_FINISHED, RUN_RUNNING, TIMER_ACTIVE, TIMER_CANCELLED, TIMER_FIRED, KIND_APPROVAL,
+    OUTCOME_SEND, OUTCOMES, RUN_EXPIRED, RUN_FAILED, RUN_FINISHED, RUN_RUNNING, TIMER_ACTIVE, TIMER_CANCELLED, TIMER_FIRED, KIND_APPROVAL,
     KIND_TIMER, send_idem_key,
 )
 
@@ -62,7 +62,8 @@ def table_specs(cfg: AgentInboxConfig) -> dict[str, TableSpec]:
         # `id` exists only in the Fake rows (the DDL keys the table by (org_id, agent_key)); the host reads it with `select`.
         T_SWITCHES: TableSpec(cfg.table(T_SWITCHES), timestamps=(), defaults={"daily_cap": None, "updated_by": None, "reason": None}),
         T_LOG: TableSpec(cfg.table(T_LOG), timestamps=(), defaults={"inbox_id": None, "run_id": None, "agent_key": None,
-                                                                    "subject_key": None, "actor": None, "reason": None, "detail": None}),
+                                                                    "subject_key": None, "actor": None, "reason": None, "detail": None,
+                                                                    "rating": None}),
     }
 
 
@@ -83,6 +84,9 @@ class InboxLedger(Protocol):
     def approval_decide(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
     def switch_set(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
     def mark_enqueued(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
+    def requeue(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
+    def feedback(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
+    def report(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
 
 
 def parse_ts(value: Any) -> datetime:
@@ -121,11 +125,12 @@ class FakeInboxLedger:
         return rows[0] if rows else None
 
     def _log(self, org: str, inbox: Optional[str], run: Optional[str], agent: Optional[str], subject: Optional[str], event: str,
-             actor: Optional[str], reason: Optional[str], detail: Optional[dict], at: datetime) -> None:
+             actor: Optional[str], reason: Optional[str], detail: Optional[dict], at: datetime, rating: Optional[str] = None) -> None:
         if event not in LIFECYCLE_EVENTS:
             raise ValueError(f"unknown lifecycle event {event!r}")
         self._t.insert(T_LOG, org, [{"inbox_id": inbox, "run_id": run, "agent_key": agent, "subject_key": subject, "event": event,
-                                     "actor": actor, "reason": reason, "detail": detail, "created_at": iso(at)}])
+                                     "actor": actor, "reason": reason, "detail": detail, "rating": rating,
+                                     "created_at": iso(at)}])
 
     def _ensure_inbox(self, org: str, agent: str, subject: str, now: datetime) -> dict:
         found = self._first(T_INBOXES, org, agent_key=agent, subject_key=subject)
@@ -481,11 +486,68 @@ class FakeInboxLedger:
                       {"idem_key": run["idem_key"]}, now)
             return {"changed": True, "run": run}
 
+    def requeue(self, org_id: str, row: Mapping[str, Any]) -> dict:
+        with self._lock:
+            org, now = str(org_id), self._now(row)
+            actor, reason = str(row.get("actor") or "").strip(), str(row.get("reason") or "").strip()
+            if not actor:
+                raise LedgerInvalid(ERR_ACTOR)
+            if not reason:
+                raise LedgerInvalid(ERR_REASON)
+            ids = [str(i) for i in (row.get("event_ids") or [])]
+            done: list[dict] = []
+            for ev in sorted(self._t.select(T_EVENTS_IN, org), key=lambda e: (e["received_at"], e["id"])):
+                if ev["id"] in ids and ev["status"] == EV_DEAD:
+                    ev = self._t.update(T_EVENTS_IN, org, ev["id"], {"status": EV_PENDING, "attempts": 0, "run_id": None, "settled_at": None})
+                    self._log(org, ev["inbox_id"], None, ev["agent_key"], ev["subject_key"], LC_EVENT_REQUEUED, actor, reason,
+                              {"event_id": ev["id"]}, now)
+                    done.append(ev)
+            return {"requeued": done, "skipped": len(set(ids)) - len(done), "wake": bool(done)}
+
+    def feedback(self, org_id: str, row: Mapping[str, Any]) -> dict:
+        with self._lock:
+            org, now = str(org_id), self._now(row)
+            actor, rating = str(row.get("actor") or "").strip(), row.get("rating")
+            if not actor:
+                raise LedgerInvalid(ERR_ACTOR)
+            if rating not in RATINGS:
+                raise LedgerInvalid(ERR_INVALID)
+            run = self._t.get(T_RUNS, org, str(row["run_id"]))
+            if run is None:
+                raise RunNotFound(ERR_RUN_NOT_FOUND)
+            if run["status"] == RUN_RUNNING:
+                raise LedgerInvalid(ERR_RUN_NOT_ENDED)
+            self._log(org, run["inbox_id"], run["id"], run["agent_key"], run["subject_key"], LC_RUN_FEEDBACK, actor,
+                      (str(row.get("reason") or "").strip() or None), {"outcome": run["outcome"]}, now, rating=rating)
+            return {"recorded": True, "rating": rating, "run": run}
+
+    def report(self, org_id: str, row: Mapping[str, Any]) -> dict:
+        with self._lock:
+            org, now = str(org_id), self._now(row)
+            until = parse_ts(row["until"]) if row.get("until") else now
+            since = parse_ts(row["since"]) if row.get("since") else until - timedelta(days=7)
+            agent = row.get("agent_key") or None
+            latest: dict[str, str] = {}
+            for e in sorted(self._t.select(T_LOG, org, eq={"event": LC_RUN_FEEDBACK}), key=lambda e: parse_ts(e["created_at"])):
+                latest[e["run_id"]] = e["rating"]  # stable sort: a later row of the same instant wins, like the SQL's id tie-break
+            agents: dict[str, dict] = {}
+            for r in self._t.select(T_RUNS, org):
+                if not since <= parse_ts(r["started_at"]) < until or (agent and r["agent_key"] != agent):
+                    continue
+                a = agents.setdefault(r["agent_key"], {"agent_key": r["agent_key"], "runs": 0,
+                                                       "outcomes": {o: 0 for o in OUTCOMES}, "feedback": {k: 0 for k in RATINGS}})
+                a["runs"] += 1
+                if r["outcome"]:
+                    a["outcomes"][r["outcome"]] += 1
+                if r["id"] in latest:
+                    a["feedback"][latest[r["id"]]] += 1
+            return {"since": iso(since), "until": iso(until), "agents": [agents[k] for k in sorted(agents)]}
+
 
 _TRANSLATE = (
     (ERR_STALE_LEASE, LeaseLost), (ERR_RUN_NOT_FOUND, RunNotFound), (ERR_ALREADY_FINISHED, RunAlreadyFinished),
     (ERR_TIMER_CAP, TimerCapReached), (ERR_TIMER_NOT_FOUND, TimerNotFound), (ERR_APPROVAL_NOT_FOUND, ApprovalNotFound),
-    (ERR_SEND_NOT_ALLOWED, SendNotAllowed), (ERR_REASON, LedgerInvalid), (ERR_DRAFT, LedgerInvalid), (ERR_INVALID, LedgerInvalid),
+    (ERR_RUN_NOT_ENDED, LedgerInvalid), (ERR_ACTOR, LedgerInvalid), (ERR_SEND_NOT_ALLOWED, SendNotAllowed), (ERR_REASON, LedgerInvalid), (ERR_DRAFT, LedgerInvalid), (ERR_INVALID, LedgerInvalid),
 )
 
 
@@ -543,6 +605,15 @@ class SupabaseInboxLedger:
 
     def mark_enqueued(self, org_id: str, row: Mapping[str, Any]) -> dict:
         return self._call("mark_enqueued", org_id, row)
+
+    def requeue(self, org_id: str, row: Mapping[str, Any]) -> dict:
+        return self._call("requeue", org_id, row)
+
+    def feedback(self, org_id: str, row: Mapping[str, Any]) -> dict:
+        return self._call("feedback", org_id, row)
+
+    def report(self, org_id: str, row: Mapping[str, Any]) -> dict:
+        return self._call("report", org_id, row)
 
 
 @dataclass(frozen=True)
