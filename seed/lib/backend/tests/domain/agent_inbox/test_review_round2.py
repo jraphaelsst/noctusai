@@ -30,7 +30,7 @@ def test_r1_needs_approval_without_a_draft_is_refused(env):
     env.enable()
     env.receive("e1")
     run = claim(env)
-    with pytest.raises(AgentInboxError):
+    with pytest.raises(ValueError):  # the decision cannot be built; the ledger's own refusal is the next test
         env.svc.finish(run, SendDecision("needs_approval", "ask", summary={"about": "a price"}))
     assert env.svc.runs(ORG_A, AGENT)[0]["status"] == "running"
 

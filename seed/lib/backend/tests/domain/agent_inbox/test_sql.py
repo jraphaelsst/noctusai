@@ -568,9 +568,18 @@ SCENARIOS.update({
   {ON_AND_RECV}
   r := {clm('w1', 2)};
   r2 := {call('switch_set', 'o', agent_key='watch', enabled=False, actor='u', reason='incident', now=T(3))};
-  {refused(fin(4, 'send', 'late', draft={'text': 'x'}), 'ain_send_not_allowed')}
+  {refused(fin(4, 'send', 'late', draft={'text': 'x'}), 'ain_switch_off')}
   r2 := {fin(5, 'quiet', 'stood down')};
   {need("r2->>'changed' = 'true' AND " + cnt('runs', "outcome = 'send'") + ' = 0', 'only quiet')}""",
+    "R1: a switch-off keeps the batch: the failed run gives the attempt back and nothing goes dead": f"""
+  r := {on(0, daily_cap=5)};
+  r := {recv('e1', 1)};
+  r := {clm('w1', 2, max_attempts=1)};
+  r2 := {call('switch_set', 'o', agent_key='watch', enabled=False, actor='u', reason='incident', now=T(3))};
+  {refused(fin(4, 'send', 'late', draft={'text': 'x'}), 'ain_switch_off')}
+  r2 := {call('fail', 'o', run_id=RUN, generation=GEN, reason='switch_off', refund=True, max_attempts=1, now=T(5))};
+  {need("r2->>'released' = '1' AND r2->>'dead' = '0'", 'released, not dead')}
+  {need(cnt('inbox_events', "status = 'pending' AND attempts = 0") + ' = 1', 'back to pending, attempt not counted')}""",
     "B2: receive refuses the internal kinds and sources": f"""
   r := {on(0)};
   {refused(recv('x', 1, kind='approval'), 'ain_invalid')}
