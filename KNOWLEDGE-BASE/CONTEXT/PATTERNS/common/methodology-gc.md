@@ -35,6 +35,20 @@ Three invariants make this safe:
 
 The 2026-08-03 pass consolidated five families — cache platform (6), orchestration & dispatch (9), knowledge lifecycle (5), doc discipline (8), learning posture (4) — taking §1 from **79 → 52 rules** and CLAUDE.md from **2727 → 2005 words**, which let the word cap be *restored* from the 3500 stopgap to its original 2500 rather than left ratcheted.
 
+## Process-cost watch — when the process itself becomes the debt
+
+Too much process is also debt. If the gates open findings faster than they get paid down, the process has become the new "vibe": motion that feels like rigour and does not converge. Sandeco quotes the IEEE definition of software engineering as *systematic, disciplined and quantifiable*. Quantifiable applies to the process itself as much as to the products. The 2026-12-03 methodology review (proposal 6) found 976 open access-tier findings and 39 open gate-walls findings, with nobody tracking the trend.
+
+`/gc` reports three ratios each month, next to the budgets above:
+
+| Signal | Source | Healthy | Act when |
+|---|---|---|---|
+| Findings opened ÷ closed, per ledger, last 4 weeks | the living findings ledgers' row history (`noctus.dev.findings_ledger`, `KB § PATTERNS/common/living-findings-ledgers.md`) | ≤ 1 (paying down) | > 1 for two months in a row: the gate generates debt faster than mechanisms remove it. Fix upstream, or demote/delete the gate (`KB § PATTERNS/common/gate-methodology-sync.md` § Walls) |
+| Wall commits ÷ all `dev` commits, last 4 weeks | commits that exist only to satisfy a gate (gate-methodology-sync § Walls, counting method there) | falling | rising: a mechanism is missing or broken |
+| Auto-loaded context (CLAUDE.md words, §1 rule count) | `check_claude_md_router` | inside the cap | near the cap: consolidate (§ Family consolidation above) |
+
+A ratio that cannot be computed yet (no row history, no count) is reported as `unmeasured — <why>`, never skipped silently. A report tool that computes the three ratios is the follow-up construction; until it exists `/gc` computes them by hand and says so.
+
 ## Invariants
 
 - **Learn-before-archive:** GC moves index lines, never deletes body files.

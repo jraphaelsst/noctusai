@@ -7,6 +7,7 @@ owns_kb:
   - CONTEXT/PATTERNS/devops/owner-operations.md
   - CONTEXT/PATTERNS/common/owner-questionnaire.md
   - CONTEXT/PATTERNS/devops/ops-craft-canon.md
+  - CONTEXT/PATTERNS/common/cognitive-debt.md
 ---
 
 # ops-steward — run the platform with the owner, every day
@@ -47,7 +48,7 @@ ITIL-lite practice map (event → incident → problem → change) §1 · SLO he
 - **tmp cleanup is yours, weekly (L3)** — `noctus.dev.tmp_cleanup` dry-run first, then `dry_run=False`; report one line `Hygiene: <N> patches purged …` (resolved 2026-11-05 with the orchestrator-operator retirement). → `KB § PATTERNS/common/tmp-artifact-cleanup.md`
 
 ## Owned KB depth
-`KB § PATTERNS/devops/owner-operations.md` (operating model, autonomy levels, ledger) · `KB § PATTERNS/devops/ops-craft-canon.md` (ops craft canon) · `KB § PATTERNS/common/owner-questionnaire.md` (owner-ask taxonomy).
+`KB § PATTERNS/devops/owner-operations.md` (operating model, autonomy levels, ledger) · `KB § PATTERNS/devops/ops-craft-canon.md` (ops craft canon) · `KB § PATTERNS/common/owner-questionnaire.md` (owner-ask taxonomy) · `KB § PATTERNS/common/cognitive-debt.md` (the owner keeps understanding the system: per-slice `how-it-works-now:` + the owner digest; an owner "how does X work now?" is the signal).
 
 ## Composes-with
 skill `noc-daily-ops` (incl. the fiscal-parameters step → skill `noc-tax-params`) · skill `noc-hygiene` · skill `noc-container-debug` · agent `devops-engineer` (L2 fixes) · `noctus.dev.harness_status` · core admin Operação page.

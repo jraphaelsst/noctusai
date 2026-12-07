@@ -564,6 +564,20 @@ if [[ -x "$PY_PP" && -f "$CLI_PP" ]]; then
     fi
 fi
 
+# ── AC <-> test trace (WARN-first shadow since 2026-12-04; never blocks) ──────────────────────
+# A branch citing a spec (`Spec: <path>` trailer) must name every acceptance criterion in a test it changes
+# (test_ac<id>_... or an AC-<id> comment). Construction: the naming rule + `decision_log action=ac_trace`;
+# task_branch enqueue reports the same trace. NOC_GATE_ADVISORY: a firing is logged as `warn`, not a refusal.
+# Promote to blocking only after >=7 shadow days + the false-alarm research (tools/noctus/dev/spec_trace.py).
+if [[ -x "$PY_PP" && -f "$CLI_PP" ]]; then
+    _at_out="$(NOC_GATE_ADVISORY=1 "$PY_PP" "$CLI_PP" --worktree-path "$REPO_ROOT_PP" --check-ac-test-trace 2>&1)" || true
+    echo "[pre-push] $(echo "$_at_out" | grep -E '✓|⚠' | head -1 | sed 's/^[[:space:]]*//')"
+    if [[ "$_at_out" == *"⚠"* ]]; then
+        echo "[pre-push] WARNING (shadow): AC-WITHOUT-TEST — name each acceptance criterion in a test (see KB § PATTERNS/architect/fe-be-contract-first-dispatch.md, AC ↔ test ↔ commit)." >&2
+        echo "$_at_out" | grep -E '\[warning\]' | head -5 >&2
+    fi
+fi
+
 # ── ledger-drain keeper ─────────────────────────────────────────────────────
 # Branch-independent (it inspects task_branch.py's own structure, not the ref
 # being pushed), so it runs ONCE outside the per-ref loop rather than per-ref.

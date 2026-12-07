@@ -46,6 +46,7 @@ mcp/noctusai/tools/noctus/dev/query_key_family_predicate.py
 mcp/noctusai/tools/noctus/dev/release_steward.py
 mcp/noctusai/tools/noctus/dev/self_patch_predicate.py
 mcp/noctusai/tools/noctus/dev/ship_consent.py
+mcp/noctusai/tools/noctus/dev/spec_trace.py
 mcp/noctusai/tools/noctus/dev/symbol_scope.py
 mcp/noctusai/tools/noctus/dev/task_branch.py
 mcp/noctusai/tools/noctus/dev/task_branch_train.py

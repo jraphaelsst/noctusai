@@ -1,6 +1,6 @@
 # Nós no Limiar
 
-CRM do consultório de psicanálise de **Mônica Tangerino** (psicanalista; fala sobre os assuntos importantes da vida pelas lentes da psicanálise; Instagram `@psimonicatangerino` profissional, `@monicatangerino` pessoal). Primeiro produto da organização "Mônica Tangerino"; hoje CRM, no futuro ERP (o financeiro já está montado e escondido atrás de `status_pagina`; 022 renames the schema `monica` → `nosnolimiar`). UI em pt-BR. Tudo é órgão da seed — o produto só liga os órgãos.
+CRM do consultório de psicanálise de **Mônica Tangerino** (psicanalista; fala sobre os assuntos importantes da vida pelas lentes da psicanálise; Instagram `@psimonicatangerino` profissional, `@monicatangerino` pessoal). Primeiro produto da organização "Mônica Tangerino"; hoje CRM, no futuro ERP (o financeiro já está montado; a página `financeiro` é semeada como `producao` na 013 e a visibilidade é controlada por `status_pagina`; 023 renames the schema `monica` → `nosnolimiar`). UI em pt-BR. Tudo é órgão da seed — o produto só liga os órgãos.
 
 ## Telas
 
@@ -22,7 +22,7 @@ Funil: **Lead → Atendimento → Negociação → Fechado**. Cada etapa tem uma
 
 - **Backend**: FastAPI via `create_product_app()` (porta 8020); `mount_leads` (gancho `on_stage_entered` → paciente), `mount_clients` (pacientes, sessões, horários, pagamentos, resumo do mês, histórico, anotação clínica) e a tarefa diária `app/scheduler.py` (`nosnolimiar_sessoes_materializar`, 00:10 + ao subir: cria a sessão da semana seguinte, idempotente, recupera dias perdidos), conexões + caixa de entrada do WhatsApp (`app/routers/whatsapp_router.py`), proxy `/api/contexto`, `mount_finance`.
 - **Frontend**: React via `createProductApp()` + `createProductLayout()` (porta 8240).
-- **Banco**: Supabase, schema `nosnolimiar` (migrations 001–026: leads, pacientes (`clients`, `client_sessions`, `client_schedules`, `client_payments`, `client_events` — log imutável, só INSERT/SELECT —, `client_session_notes` — anotação clínica, só service role; 025 revisão do órgão `clients`; 026 `cancelada` → `cancelada_paciente`), `whatsapp_connections|chats|messages`, finance (012 + rev2 020: `fin_ledger_signed_sum`, tables service-role only), `status_pagina`; 022 renames the schema `monica` → `nosnolimiar`).
+- **Banco**: Supabase, schema `nosnolimiar` (migrations 001–026: leads, pacientes (`clients`, `client_sessions`, `client_schedules`, `client_payments`, `client_events` — log imutável, só INSERT/SELECT —, `client_session_notes` — anotação clínica, só service role; 025 revisão do órgão `clients`; 026 `cancelada` → `cancelada_paciente`), `whatsapp_connections|chats|messages`, finance (012 + rev2 020: `fin_ledger_signed_sum`, tables service-role only), `status_pagina`; 023 renames the schema `monica` → `nosnolimiar`).
 
 ## Configuração (nomes; valores só no `.env` do servidor)
 

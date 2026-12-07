@@ -104,6 +104,7 @@ from tools.noctus.dev import toolkit_freshness as _toolkit_freshness
 from tools.noctus.dev import release_steward as _steward
 from tools.noctus.dev import gate_budget as _gate_budget
 from tools.noctus.dev import task_branch_train as _train
+from tools.noctus.dev import spec_trace as _spec_trace
 
 logger = logging.getLogger(__name__)
 
@@ -2866,6 +2867,12 @@ def _enqueue(git, runner, *, base: dict[str, Any], slug: str, branch: str, confi
                                     **(deliverable_kwargs or {}))
     plan["deliverable"] = contract
     plan["introduced_migrations"] = contract.get("introduced_migrations", [])
+    # AC <-> test trace (spec_trace): SHADOW - reported in every plan from here on, never refuses (AC_TEST_MODE).
+    try:
+        plan["ac_test_trace"] = _spec_trace.trace(ro_git, base=dev, head=head)
+    except Exception as exc:  # noqa: BLE001 - unmeasurable is reported, never a pass
+        plan["ac_test_trace"] = {"mode": _spec_trace.AC_TEST_MODE, "status": "inconclusive", "error": str(exc)[:200]}
+    _spec_trace.record(plan["ac_test_trace"], source="enqueue")
     qref = f"{MQ_PREFIX}{slug}--{head[:7]}"
     if contract.get("verdict") == "pending_ci":  # item 5 = a GitHub test.yml run still going: stay queued, retry next round
         return {**plan, "status": "pending_ci", "exit_code": 1, "failing": contract["failing"],
@@ -2996,6 +3003,99 @@ def _task_branch_is_write(bound_args: dict) -> bool:
     )
 
 
+def _discard_spike(git, runner, *, base: dict[str, Any], branch: str, wt_path: str, remote: str, confirm: bool,
+                   spike_exit: str | None, pointer_fn, primary_root: str | None,
+                   record: dict[str, Any] | None, ledger, dev: str, real: bool) -> dict[str, Any]:
+    """Cleanup of a `spike/*` branch: keep the learning, throw the code away (owner, 2026-12-07).
+
+    The experiment record (everything needed to repeat it without the code) is appended to the durable ledger and the
+    exit note published on the branch pointer FIRST; if either fails nothing is deleted. Then the worktree
+    (uncommitted files included), the local branch and the remote branch go. The force deletes are fixed argv outside
+    `_git` (which bans them) and run only for a `spike/` name."""
+    if not _spec_trace.is_spike(branch):
+        raise ValueError(f"_discard_spike called for {branch!r}")
+    problem = _spec_trace.spike_exit_problem(spike_exit)
+    if problem:
+        return {**base, "status": "blocked", "exit_code": 1, "refused": "spike_exit", "reason": problem}
+    root = _resolve_primary_root(primary_root)
+    rc, listing, err = git("worktree", "list", "--porcelain")
+    if rc != 0:
+        return {**base, "status": "error", "exit_code": 1, "error": f"git worktree list failed: {err.strip()}"}
+    # Keyed by BRANCH, exact path: the only directory this may force-remove is the one holding this spike.
+    held = next((w.get("path") for w in _parse_worktrees(listing) if w.get("branch") == f"refs/heads/{branch}"), None)
+    has_wt = held is not None
+    abs_wt = held or _absolute_wt_path(wt_path, root)
+    if has_wt and (os.path.realpath(held) == os.path.realpath(root)
+                   or os.path.realpath(held) != os.path.realpath(_absolute_wt_path(wt_path, root))):
+        return {**base, "status": "error", "exit_code": 1,
+                "error": f"{branch} is checked out at {held}, not in its own worktree {wt_path}: nothing deleted."}
+    has_local = git("rev-parse", "--verify", "--quiet", f"refs/heads/{branch}")[0] == 0
+    has_remote = git("rev-parse", "--verify", "--quiet", f"refs/remotes/{remote}/{branch}")[0] == 0
+    if not (has_wt or has_local or has_remote):
+        return {**base, "status": "error", "exit_code": 1, "error": f"no branch or worktree named {branch}."}
+    tip = f"refs/heads/{branch}" if has_local else f"refs/remotes/{remote}/{branch}"
+    rc_h, head_sha, _e = git("rev-parse", tip)
+    rc_b, base_sha, _e = git("merge-base", dev, tip)
+    rc_d, names, _e = git("diff", "--name-only", "--no-renames", f"{dev}...{tip}")
+    if rc_h or rc_b or rc_d:
+        return {**base, "status": "error", "exit_code": 1, "error": f"cannot read what {branch} changed: nothing deleted."}
+    files = names.splitlines()
+    if has_wt:
+        rc_s, dirty, _e = runner(["git", "status", "--porcelain", "-uall", "--no-renames"], cwd=abs_wt)
+        if rc_s:
+            return {**base, "status": "error", "exit_code": 1, "error": f"cannot read {abs_wt}: nothing deleted."}
+        files += [ln[3:].strip('"') for ln in dirty.splitlines()]
+    problem = _spec_trace.spike_record_problem(record, branch=branch, files=sorted(set(files)))
+    if problem:
+        return {**base, "status": "blocked", "exit_code": 1, "refused": "spike_record", "reason": problem}
+    plan = {**base, "spike_exit": spike_exit, "will_discard": {
+        "worktree": abs_wt if has_wt else None, "local_branch": has_local, "remote_branch": has_remote}}
+    if has_wt:
+        plan["uncommitted_discarded"] = runner(["git", "status", "--short"], cwd=abs_wt)[1].splitlines()[:50]
+    if not confirm:
+        return {**plan, "status": "planned", "exit_code": 0,
+                "message": f"will record the exit, then permanently discard {branch} (worktree, local and remote). "
+                           "Pass confirm=True."}
+    if ledger is None and real:
+        from settings import LEDGER_ROOT  # lazy
+        from tools.noctus.dev._ledger_store import open_ledger
+        ledger = open_ledger(_spec_trace.SPIKE_LEDGER, Path(LEDGER_ROOT) / "project-history" / _spec_trace.SPIKE_LEDGER)
+    plan["experiment"] = saved_rec = _spec_trace.save_spike_record(
+        record, branch=branch, exit_note=spike_exit, base_sha=base_sha.strip(), head_sha=head_sha.strip(),
+        ts=datetime.now(timezone.utc).isoformat(), ledger=ledger)
+    if not saved_rec["ok"]:
+        return {**plan, "status": "blocked", "exit_code": 1, "refused": "spike_record_not_saved",
+                "reason": f"the experiment record was not saved, so nothing was deleted: {saved_rec['error']}"}
+    ptr = _pointer_transition(pointer_fn, branch=branch, status="canceled", publish=True,
+                              notes=f"spike exit: {spike_exit} (experiment {saved_rec['id']})")
+    plan["pointer"] = ptr
+    saved = ptr.get("status") == "updated" and ptr.get("published") is not False
+    if not saved and not (ptr.get("status") == "already_terminal") and pointer_fn is not None:
+        return {**plan, "status": "blocked", "exit_code": 1, "refused": "spike_exit_not_saved",
+                "reason": f"the exit was not saved on {branch}'s pointer ({ptr}), so nothing was deleted."}
+    steps = []
+    if has_wt:
+        steps.append(["git", "worktree", "remove", "--force", abs_wt])
+    if has_local:
+        steps.append(["git", "branch", "-D", branch])
+    if has_remote:
+        steps.append(["git", "push", remote, "--delete", f"refs/heads/{branch}"])
+    _cwd_to_primary = str(root)
+    for cmd in steps:
+        rc, out, err = runner(cmd, cwd=_cwd_to_primary)
+        if rc != 0:
+            return {**plan, "status": "partial", "exit_code": 1,
+                    "error": f"`{' '.join(cmd)}` failed (the exit is saved; re-run cleanup): {(err or out).strip()[:300]}"}
+    _cwd_to_primary_if_gone(primary_root)
+    try:
+        from tools.noctus.dev.primary_write_guard import release_claims_for
+        plan["released_claims"] = release_claims_for(str(root), abs_wt)
+    except Exception as e:  # best-effort, reported
+        plan["released_claims_error"] = f"{type(e).__name__}: {e}"
+    return {**plan, "status": "cleaned", "exit_code": 0, "worktree_removed": has_wt, "branch_deleted": True,
+            "message": f"discarded {branch}; kept the experiment {saved_rec['id']}: {spike_exit}"}
+
+
 @_toolkit_freshness.refuse_gate("task_branch", write_predicate=_task_branch_is_write)
 def task_branch(
     action: str = "status",
@@ -3050,6 +3150,9 @@ def task_branch(
     caller_session: str | None = None,
     session_state: "Callable[[str], str] | None" = None,
     checked_worktree: str | None = None,
+    spike_exit: str | None = None,
+    spike_record: dict[str, Any] | None = None,
+    spike_ledger: Any = None,
 ) -> dict[str, Any]:
     """`action` ∈ {status, start, enqueue, landed, integrate, cleanup, train, sync_primary}.
 
@@ -3275,6 +3378,8 @@ def task_branch(
     wt_path = f"{worktrees_dir}/{slug}" if slug else None
     explicit_branch = branch
     branch = f"{branch_prefix}{slug}" if slug else None
+    if action == "start" and slug and explicit_branch == f"{_spec_trace.SPIKE_PREFIX}{slug}":
+        branch = explicit_branch  # spike track construction leg: start spike/<slug> (never enqueued, see spec_trace)
     branch_note: dict[str, Any] = {}
     if slug and action in {"integrate", "enqueue", "landed", "cleanup"}:
         # The branch a slug names is NOT always feat/<slug> (docs/ fix/ ... branches
@@ -3295,6 +3400,12 @@ def task_branch(
     base: dict[str, Any] = {"ok": True, "action": action, "remote": remote,
                             "slug": slug, "branch": branch, "worktree": wt_path,
                             "worktree_resolved_from": wt_resolved_from, **branch_note}
+    if slug and action in {"enqueue", "integrate"}:
+        _spike = _spec_trace.spike_refusal(branch, action)
+        if _spike:
+            return {**base, **_spike}
+    if action == "start" and _spec_trace.is_spike(branch):
+        base["spike_track"] = _spec_trace.spike_message(str(branch), "enqueue/integrate/train")
     if slug and action == "enqueue":
         return _enqueue(
             git, runner, base=base, slug=slug, branch=branch, confirm=confirm, remote=remote,
@@ -3364,6 +3475,17 @@ def task_branch(
         if not dev:
             return {**base, "status": "error", "exit_code": 1,
                     "error": f"cannot resolve {remote}/{dev_branch} (fetch failed?)."}
+        if _spec_trace.is_spike(branch):
+            # Spikes never pile up: no new one while another is past its timebox.
+            try:
+                _old = _spec_trace.expired_spikes(git, dev=dev, remote=remote, now=time.time())
+            except ValueError as exc:
+                return {**base, "status": "error", "exit_code": 1, "error": f"cannot check open spikes: {exc}"}
+            if _old:
+                return {**base, "status": "blocked", "exit_code": 1, "expired_spikes": _old,
+                        "reason": (f"spike(s) past the {_spec_trace.SPIKE_TIMEBOX_DAYS}-day timebox: "
+                                   f"{', '.join(r['branch'] for r in _old)}. Discard them first: task_branch "
+                                   "action=cleanup branch=<spike> spike_exit='learning|spec|dropped: ...'.")}
         plan = {**base, "base_sha": dev, "would_create": f"worktree {wt_path} on {branch} @ {dev[:9]}"}
 
         # resolve absolute PRIMARY tree + worktree roots for env-wiring (lazy:
@@ -4155,6 +4277,11 @@ def task_branch(
         caller=caller_session or os.environ.get(_steward.SESSION_ENV), auto=False, session_state=session_state_fn)
     if _owned:
         return {**base, **_owned, "exit_code": 0}
+    if _spec_trace.is_spike(branch):
+        return _discard_spike(git, runner, base=base, branch=branch, wt_path=wt_path, remote=remote, confirm=confirm,
+                              spike_exit=spike_exit, pointer_fn=pointer_fn, primary_root=primary_root,
+                              record=spike_record, ledger=spike_ledger, dev=_dev_ref(remote, dev_branch),
+                              real=run is None)
     dev = _resolve(git, _dev_ref(remote, dev_branch))
     head = _resolve(git, _head_ref(branch))
     merged = bool(dev and head and _is_ancestor(git, head, dev))
@@ -4300,7 +4427,14 @@ def register(server) -> None:
             "straight to origin/dev — never switching the shared checkout under a "
             "sibling (§9a). action='status' (default) lists active self-branch "
             "worktrees + ahead/behind vs origin/dev (read-only); action='start' "
-            "slug= forks a worktree on feat/<slug> off origin/dev; action="
+            "slug= forks a worktree on feat/<slug> off origin/dev (branch='spike/<slug>' "
+            "starts a SPIKE instead: a throwaway exploration that enqueue/integrate/train "
+            "always refuse; refused while another spike is >2 days old; cleanup with "
+            "spike_exit='learning|spec|dropped: <note>' and spike_record={question, hypothesis, "
+            "setup, steps[], result, conclusion, code?, replicates?} saves the repeatable "
+            "experiment (ledger_store spike-experiments.ndjson), then "
+            "DISCARDS the spike's worktree, local and remote branch); every enqueue plan also carries ac_test_trace (shadow: each "
+            "acceptance criterion of the `Spec:` spec named by a changed test); action="
             "'enqueue' slug= [branch=] [verdict_ref=] (THE DEFAULT LANDING PATH, "
             "2026-11-05; a PURE PUSH since 2026-11-10) verifies the delivery "
             "contract READ-ONLY (release_steward deliverable: head pushed + tree "
@@ -4414,6 +4548,8 @@ def register(server) -> None:
         order: str = "given",
         branch: str | None = None,
         verdict_ref: str | None = None,
+        spike_exit: str | None = None,
+        spike_record: dict | None = None,
     ) -> dict:
         refused = _steward.tool_refusal("noctus.dev.task_branch", {"action": action, "slug": slug, "confirm": confirm})
         if refused is not None:
@@ -4425,7 +4561,8 @@ def register(server) -> None:
                            wire_products=wire_products,
                            allow_stale_toolkit=allow_stale_toolkit,
                            project=project, brief=brief, paths=paths,
-                           agent=agent, role=role, parent=parent, branch=branch, verdict_ref=verdict_ref)
+                           agent=agent, role=role, parent=parent, branch=branch, verdict_ref=verdict_ref,
+                           spike_exit=spike_exit, spike_record=spike_record)
 
 
 __all__ = ["task_branch", "_ALLOWED_GIT", "_BANNED_TOKENS", "_BENIGN_REFRESH_PATTERNS",

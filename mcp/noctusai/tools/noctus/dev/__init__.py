@@ -198,6 +198,7 @@ def register_all(server) -> None:
     from . import agent_watch
     from . import skill_vet_scan
     from . import ac_matrix
+    from . import deploy_dora
 
     absorption_tracking.register(server)
     agent_context.register(server)
@@ -385,6 +386,7 @@ def register_all(server) -> None:
     agent_watch.register(server)
     skill_vet_scan.register(server)
     ac_matrix.register(server)
+    deploy_dora.register(server)
 
 
 __all__ = ["register_all"]

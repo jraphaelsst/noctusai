@@ -134,7 +134,7 @@ git_dir="$(git rev-parse --git-dir 2>/dev/null)" || exit 0
 branch="$(git symbolic-ref -q --short HEAD 2>/dev/null)" || exit 0
 [ -n "$branch" ] || exit 0
 
-if git interpret-trailers --parse < "$msg_file" 2>/dev/null | grep -qi '^Noc-Branch:'; then
+if grep -qi '^Noc-Branch:' <<< "$(git interpret-trailers --parse < "$msg_file" 2>/dev/null)"; then
     exit 0
 fi
 
