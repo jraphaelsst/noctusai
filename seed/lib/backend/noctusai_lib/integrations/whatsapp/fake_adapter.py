@@ -24,6 +24,7 @@ from noctusai_lib.integrations.whatsapp.client import (
     WahaWebhookError,
     _default_owned_prefix,
     _session_config,
+    _carried_fields,
     _webhook_owned,
     recovery_outcome,
 )
@@ -351,12 +352,13 @@ class FakeWahaClient(LinePolicyGuard):
         if self.fail_webhook_read:
             raise WahaWebhookError("set_webhook", "cannot read current webhooks")
         prefix = owned_prefix if owned_prefix is not None else _default_owned_prefix(url)
+        carried = _carried_fields(self.session_webhooks, url, prefix)
         self.session_webhooks = [
             h for h in self.session_webhooks if not _webhook_owned(h, url, prefix)
         ]
         self.webhook_config = {"url": url, "events": list(events)}
         self.session_webhooks.append(
-            {**self.webhook_config, "hmac": None, "retries": None, "customHeaders": None}
+            {**self.webhook_config, **carried}
         )
         # Real WAHA restarts on config change; mirror the status churn.
         return {

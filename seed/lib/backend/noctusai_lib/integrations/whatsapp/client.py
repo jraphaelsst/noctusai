@@ -230,6 +230,15 @@ def _webhook_owned(hook: dict[str, Any], url: str, prefix: str | None) -> bool:
     return existing == url or bool(prefix and existing.startswith(prefix))
 
 
+def _carried_fields(webhooks: list[dict[str, Any]], url: str, prefix: str | None) -> dict[str, Any]:
+    """``hmac`` / ``retries`` / ``customHeaders`` of the own entry a re-registration replaces (the exact url wins).
+
+    Dropping ``hmac`` would make WAHA send UNSIGNED to a receiver that requires the signature: every inbound message 401s.
+    """
+    own = sorted((h for h in webhooks if _webhook_owned(h, url, prefix)), key=lambda h: h.get("url") != url)
+    return {f: next((h[f] for h in own if h.get(f)), None) for f in ("hmac", "retries", "customHeaders")}
+
+
 def _merged_session_config(
     existing: dict[str, Any],
     webhooks: list[dict[str, Any]],
@@ -991,7 +1000,8 @@ class WahaClient(LinePolicyGuard):
         ``config.webhooks``, drop only THIS product's entries (``url`` exactly,
         or anything starting with ``owned_prefix``), append the new entry, PUT
         the merged list. Foreign entries (hmac / retries / customHeaders /
-        events) are preserved verbatim.
+        events) are preserved verbatim. The replaced own entry's hmac / retries /
+        customHeaders carry over: re-registering never turns signing off.
 
         ``owned_prefix`` defaults to ``url`` minus its last path segment (the
         product's webhook route, with a trailing ``/``) so re-registering with
@@ -1017,9 +1027,7 @@ class WahaClient(LinePolicyGuard):
             {
                 "url": url,
                 "events": events,
-                "hmac": None,
-                "retries": None,
-                "customHeaders": None,
+                **_carried_fields(existing, url, prefix),
             }
         )
         return await self._put_webhooks(config, merged)
