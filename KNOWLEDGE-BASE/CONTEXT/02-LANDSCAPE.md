@@ -50,7 +50,7 @@ Architecture, stack, tenant isolation, and shared packages: see `03-SEED-ARCHITE
 | Daily Life | 6 | 8 | 11 | 9 | 19 | 230 |
 | Adconnect | 9 | 10 | 16 | 5 | 26 | 238 |
 | Dev Team | 0 | 2 | 6 | 0 | 3 | 46 |
-| Social Wiring | 62 | 140 | 298 | 237 | 798 | 12,505 |
+| Social Wiring | 62 | 140 | 298 | 237 | 799 | 12,510 |
 | Knowledge Extractor | 4 | 12 | 13 | 4 | 17 | 96 |
 | Orbity | 14 | 22 | 28 | 23 | 57 | 986 |
 | Igig | 23 | 26 | 33 | 27 | 44 | 978 |
@@ -62,7 +62,7 @@ Architecture, stack, tenant isolation, and shared packages: see `03-SEED-ARCHITE
 | Commerce | 3 | 0 | 40 | 7 | 8 | 64 |
 | Nosnolimiar | 2 | 1 | 15 | 0 | 9 | 50 |
 | Assistant | 4 | 7 | 24 | 0 | 20 | 204 |
-| **Total** | **375** | **463** | **958** | **563** | **1805** | **25,631** |
+| **Total** | **375** | **463** | **958** | **563** | **1806** | **25,636** |
 <!-- kb-counts:end:inventory -->
 
 ## Database

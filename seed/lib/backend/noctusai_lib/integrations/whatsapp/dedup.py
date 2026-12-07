@@ -46,7 +46,8 @@ the `SetnxRedis` Protocol naturally.
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
+from uuid import uuid4
 
 _DEFAULT_KEY_PREFIX = "wa:dedup:"
 _DEFAULT_TTL_SECONDS = 3600  # 1h — outlives WAHA dup-delivery + retries.
@@ -176,4 +177,117 @@ def get_webhook_dedup(
         return InMemoryWebhookDedup()
     return RedisWebhookDedup(
         redis_client, key_prefix=key_prefix, ttl_seconds=ttl_seconds
+    )
+
+
+# ── Processing lease: drop a duplicate only once the first delivery FINISHED ──
+#
+# ``claim`` above answers "was this id seen?", so a handler that dies between the claim and its durable write turns the
+# vendor's own retry into a "duplicate" and the message is gone. The lease answers the question that matters instead:
+# was it FINISHED? An unfinished one is either still running (ask the vendor to come back) or abandoned (take it over).
+
+LEASE_ACQUIRED = "acquired"  #: the caller owns the message: process it, then `complete` (or `release` on failure)
+LEASE_BUSY = "busy"  #: another delivery is processing it now: answer 5xx so the vendor retries
+LEASE_DONE = "done"  #: already fully processed: acknowledge and drop
+
+_DONE = "done"
+_DEFAULT_LEASE_SECONDS = 15
+
+
+@runtime_checkable
+class WebhookLease(Protocol):
+    """One delivery's right to process one webhook message. Build one per delivery (it holds the owner token).
+
+    ``acquire`` returns :data:`LEASE_ACQUIRED`, :data:`LEASE_BUSY` or :data:`LEASE_DONE`. While working, call ``renew``
+    well inside ``lease_seconds``: a process that dies stops renewing, so the next retry gets the message."""
+
+    lease_seconds: int
+
+    def acquire(self) -> str: ...
+
+    def renew(self) -> bool: ...
+
+    def complete(self) -> bool: ...
+
+    def release(self) -> bool: ...
+
+
+class InMemoryWebhookLease:
+    """The Fake: same states over a shared dict, no expiry (delete the key to simulate one)."""
+
+    def __init__(self, store: dict[str, str], message_id: str, *, lease_seconds: int = _DEFAULT_LEASE_SECONDS) -> None:
+        self._store, self._id, self._token = store, message_id, uuid4().hex
+        self.lease_seconds = lease_seconds
+
+    def acquire(self) -> str:
+        current = self._store.setdefault(self._id, self._token)
+        if current == self._token:
+            return LEASE_ACQUIRED
+        return LEASE_DONE if current == _DONE else LEASE_BUSY
+
+    def _owned(self) -> bool:
+        return self._store.get(self._id) == self._token
+
+    def renew(self) -> bool:
+        return self._owned()
+
+    def complete(self) -> bool:
+        self._store[self._id] = _DONE
+        return True
+
+    def release(self) -> bool:
+        if not self._owned():
+            return False
+        del self._store[self._id]
+        return True
+
+
+class RedisWebhookLease:
+    """The Real: ``SET key <token> NX EX <lease>``, then token-checked renew / release."""
+
+    def __init__(
+        self, redis_client: Any, message_id: str, *, key_prefix: str = _DEFAULT_KEY_PREFIX,
+        lease_seconds: int = _DEFAULT_LEASE_SECONDS, done_ttl_seconds: int = _DEFAULT_TTL_SECONDS,
+    ) -> None:
+        self._redis, self._key, self._token = redis_client, f"{key_prefix}{message_id}", uuid4().hex
+        self.lease_seconds, self._done_ttl = lease_seconds, done_ttl_seconds
+
+    def acquire(self) -> str:
+        if self._redis.set(self._key, self._token, nx=True, ex=self.lease_seconds):
+            return LEASE_ACQUIRED
+        current = self._redis.get(self._key)
+        if isinstance(current, bytes):
+            current = current.decode()
+        # "1" is what the plain `claim` wrote: a key left by the previous release means "seen", as it did then.
+        return LEASE_DONE if current in (_DONE, "1") else LEASE_BUSY
+
+    def _owned(self) -> bool:
+        current = self._redis.get(self._key)
+        return (current.decode() if isinstance(current, bytes) else current) == self._token
+
+    # Read-then-act, not atomic, on purpose: the worst case of the race (our lease expired in between) is one extra
+    # processing of the same id, which the consumer's UNIQUE / processed markers already absorb. Never a lost message.
+    def renew(self) -> bool:
+        return self._owned() and bool(self._redis.expire(self._key, self.lease_seconds))
+
+    def complete(self) -> bool:
+        # Unconditional: the work IS done, whoever holds the lease by now.
+        return bool(self._redis.set(self._key, _DONE, ex=self._done_ttl))
+
+    def release(self) -> bool:
+        return self._owned() and bool(self._redis.delete(self._key))
+
+
+_memory_leases: dict[str, str] = {}
+
+
+def get_webhook_lease(
+    message_id: str, *, redis_client: Any = None, key_prefix: str = _DEFAULT_KEY_PREFIX,
+    lease_seconds: int = _DEFAULT_LEASE_SECONDS, done_ttl_seconds: int = _DEFAULT_TTL_SECONDS,
+) -> WebhookLease:
+    """`RedisWebhookLease` when a Redis client is supplied, the process-local Fake otherwise (dev / tests)."""
+    if redis_client is None:
+        return InMemoryWebhookLease(_memory_leases, f"{key_prefix}{message_id}", lease_seconds=lease_seconds)
+    return RedisWebhookLease(
+        redis_client, message_id, key_prefix=key_prefix, lease_seconds=lease_seconds, done_ttl_seconds=done_ttl_seconds,
     )

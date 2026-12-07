@@ -11,3 +11,5 @@ Then fix the affected `knowledge/` file in place.
   Qualidade de Imagens) → `knowledge/performance-report.md`. Locação Disponibilidade had 48
   rows, all "Não conseguimos contato com o proprietário"; Vista cross-check snapshot →
   `reports/2026-10-01-disponibilidade-locacao.csv` · [observado]
+- 2026-12-07 · negócio · Commission, partner-rule and contract knowledge consolidated in the private folder
+  named in `AGENT.md` ("Business questions"), because this repo is public · [observado]
