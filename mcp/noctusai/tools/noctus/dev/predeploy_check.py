@@ -48,6 +48,7 @@ from . import hw_admission as _hw
 
 from . import check_framework_deps as _cfd
 from . import phase_learnings as _pl
+from . import predeploy_ci_evidence as _ci_evidence
 from . import toolkit_freshness as _toolkit_freshness
 from .product_scope import filter_active
 
@@ -1263,6 +1264,7 @@ def predeploy_check(
     now: Callable[[], _dt.datetime] | None = None,
     tree_probe: Callable[[pathlib.Path], dict[str, Any]] | None = None,
     admit: Any = _AUTO_ADMIT,
+    ci_evidence: Callable[[pathlib.Path, str, str | None], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Run the deploy-relevant checks for `product`; classify + (auto_fix the
     safe class) + report/learn unknowns. status='ready' (all pass) |
@@ -1277,7 +1279,14 @@ def predeploy_check(
     judge neither. Real runs (``run_check`` None) take the machine-wide heavy
     slot themselves, AFTER the cheap tree read — no outer wrapper needed; a
     caller already holding a slot passes it down via NOCTUS_HW_SLOT_HELD.
-    Not admitted ⇒ ``inconclusive`` with ``waiting_for_slot`` (not run)."""
+    Not admitted ⇒ ``inconclusive`` with ``waiting_for_slot`` (not run).
+
+    The two heavy legs (``predeploy_ci_evidence.LEGS``) do not run here when a
+    green GitHub run on this exact commit already ran them for this product
+    (owner, 2026-12-07): the entry carries ``source='github_ci'`` + ``url``, and
+    with both satisfied no heavy slot is taken. No evidence ⇒ they run here.
+    Every other check always runs here. ``auto_fix`` edits the tree, so it
+    never uses the evidence."""
     if not product or not product.strip():
         return {"ok": False, "status": "error", "error": "product required", "exit_code": 1}
     # default runner threads the resolved prod env + env-fleet paths; injected
@@ -1298,7 +1307,22 @@ def predeploy_check(
 
     probe_tree = tree_probe or tree_identity
     tree_start = probe_tree(root)
-    if admit is _AUTO_ADMIT:
+    if ci_evidence is None and run_check is None:
+        ci_evidence = _ci_evidence.for_tree
+    found: dict[str, Any] | None = None
+    if ci_evidence is not None and not auto_fix:
+        found = ci_evidence(root, product, tree_start["head"])
+    satisfied = {leg: e for leg, e in ((found or {}).get("satisfied") or {}).items() if leg in _ci_evidence.LEGS}
+    if satisfied:
+        local_runner = runner
+
+        def runner(check: str, prod: str, where: pathlib.Path) -> tuple[bool, str]:
+            if check in satisfied:
+                return True, f"{check}: passed on GitHub for this exact commit ({satisfied[check].get('url')})"
+            return local_runner(check, prod, where)
+    if not any(c in _ci_evidence.LEGS and c not in satisfied for c in (checks or DEFAULT_CHECKS)):
+        admit = None  # only light checks are left: nothing to queue for
+    elif admit is _AUTO_ADMIT:
         admit = _hw.queued_heavy_slot if run_check is None else None
     admission = admit(f"predeploy:{product}") if admit else contextlib.nullcontext(None)
     with admission as adm:
@@ -1318,6 +1342,11 @@ def predeploy_check(
             adm.outcome["exit_code"] = result["exit_code"]
     tree_end = probe_tree(root)
     moved = bool(tree_start["head"] and tree_end["head"] and tree_start["head"] != tree_end["head"])
+    if found is not None:
+        result["ci_evidence"] = found
+        for entry in result["checks"]:
+            if entry["check"] in satisfied:
+                entry.update(source="github_ci", url=satisfied[entry["check"]].get("url"))
     result["tree"] = {"head_start": tree_start["head"], "head_end": tree_end["head"],
                       "behind_origin_dev": tree_start["behind_origin_dev"], "moved": moved}
     if moved:
@@ -1421,7 +1450,9 @@ def register(server) -> None:
         description=(
             "Pre-deploy verification + learning gate (deploy-hardening P5). "
             "For a product, runs the deploy-relevant checks (framework-dep "
-            "parity, frontend vite build, backend pytest, the D3 "
+            "parity, frontend vite build, backend pytest (both taken from a green "
+            "GitHub run on this exact commit when one really ran them, else run "
+            "here), the D3 "
             "deploy-local-gitignored manifest assertion, and the "
             "prod_config_parity value-correctness gate — the 3rd leg of the "
             "deploy-config-contract: every product resolves a non-localhost "

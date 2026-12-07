@@ -168,7 +168,8 @@ then change detection, then alerts.
   (stale tree, measured tree identity). An outer `hw_admission.py run` wrapper waits first and
   checks second: on 2026-11-04 a wrapped `gate_sweep` waited 57 min, then was refused as
   `refused_stale_tree`. A wrapper is harmless (the inner call inherits the slot) but costs
-  the wait.
+  the wait. `predeploy_check` takes no slot when GitHub already ran its two heavy legs on the
+  exact commit (2026-12-07): what is left is network reads.
 - **Time-boxes count running time, never slot-wait.** The `task_branch` merged-tip ceiling
   (`NOCTUS_GATE_OVERALL_CEILING_S`, default 3600 s) runs on an active clock that advances only
   while one of the sweep's gates is running. Before 2026-11-04 it was a wall-clock deadline.

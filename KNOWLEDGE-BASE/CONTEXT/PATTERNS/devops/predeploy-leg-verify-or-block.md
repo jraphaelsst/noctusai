@@ -79,6 +79,21 @@ failure branch and no admission that it skipped.
   (e.g. `audit_product`, `predeploy_check`'s own sibling gates) — the same
   verify-or-block / explicit-skip framing generalizes.
 
+## Evidence from GitHub (2026-12-07)
+
+The owner asked that a release stop repeating on the laptop what GitHub already passed. `backend_tests` and
+`frontend_build`, and only those two (`predeploy_ci_evidence.LEGS`), are satisfied by a green `test.yml` run when ALL hold:
+
+- the run judged this **exact commit** (full sha), and the whole run is green;
+- the product's own job is green **and the working step inside it succeeded** (`Run tests` / `Build (vite build)`). In a scoped
+  run the job of an unaffected product is green with every step after its scope gate **skipped**: skipped is not green;
+- no newer run on that commit is red, and the tree has no uncommitted code (`auto_fix` never uses the evidence).
+
+Otherwise the leg runs here, exactly as before: the evidence can replace a local run, never excuse one. A satisfied leg
+carries `source='github_ci'` + `url`; `ci_evidence.missing` says why a leg still ran here. With both satisfied no heavy
+slot is taken. Every other leg judges PRODUCTION (config, schema, guards, checksums, buckets, GHCR) and always runs. To
+get evidence for every product at once, use the `scope=full` run bless already requires.
+
 ## API / surface
 
 ```python

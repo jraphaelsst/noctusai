@@ -646,6 +646,14 @@ jobs:
         working-directory: products/${{ matrix.product }}/frontend
         run: npx tsc --noEmit -p tsconfig.json
 
+      # The bundle itself. `predeploy_check` takes THIS step's success, on the
+      # release's exact commit, instead of rebuilding on the laptop (owner,
+      # 2026-12-07); the name is read by predeploy_ci_evidence.LEGS.
+      - name: Build (vite build)
+        if: steps.gate.outputs.run == 'true'
+        working-directory: products/${{ matrix.product }}/frontend
+        run: npx vite build
+
       # ESLint. This matrix is the ONLY place active products' frontends get
       # linted (the old sole lint step lived in erp-frontend-build, an ASLEEP
       # product, so nothing awake was linted). Products without a `lint`
