@@ -479,7 +479,11 @@ def _jobs_migration(schema: str) -> str:
     import noctusai_lib.domain.jobs as jobs_pkg
     from pathlib import Path
 
-    template = (Path(jobs_pkg.__file__).parent / "migrations" / "jobs.sql.template").read_text(encoding="utf-8")
+    migrations = Path(jobs_pkg.__file__).parent / "migrations"
+    # Baseline queue + the lease-ownership delta (owner-checked complete/fail/reschedule); both re-runnable.
+    template = (migrations / "jobs.sql.template").read_text(encoding="utf-8") + (
+        migrations / "jobs_lease_ownership.sql.template"
+    ).read_text(encoding="utf-8")
     return JOBS_MIGRATION_HEADER + " (do not hand-edit)\n" + template.replace("{{SCHEMA_NAME}}", schema)
 
 
