@@ -73,7 +73,7 @@ export class HttpProcessosApi implements ProcessosApi {
   imoveis = (q: string) => this.data<Imovel[]>("/imoveis", { q, limit: 20 });
   equipe = () => this.data<Membro[]>("/equipe");
   lista = (p: ListaParams) =>
-    this.get<Lista>("/", clean({ filtro: p.filtro === "comigo" ? "comigo" : undefined, etapa: p.filtro === "encerrados" ? "encerrado" : undefined, q: p.q.trim(), limit: p.limite }));
+    this.get<Lista>("/", clean({ filtro: p.filtro === "comigo" ? "comigo" : undefined, situacao: p.filtro === "todos" ? "todos" : p.filtro === "encerrados" ? "encerrados" : undefined, q: p.q.trim(), limit: p.limite }));
   ficha = (id: string) => this.data<ProcessoFicha>(`/${id}`);
   status = (id: string) => this.data<ProcessoStatus>(`/${id}/status`);
   historico = (id: string) => this.data<HistoricoItem[]>(`/${id}/historico`, { limit: 100 });

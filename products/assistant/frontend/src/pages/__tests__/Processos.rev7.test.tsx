@@ -339,7 +339,7 @@ describe("L6: how a closed case ended", () => {
     expect(pagina).not.toHaveTextContent("Este processo foi cancelado");
   });
   it("without the server's sentence the state still speaks (never the generic 'foi cancelado')", async () => {
-    const { agora } = await abrir("ficha_recusada", (f) => { f.agora = null; });
+    const { agora } = await abrir("ficha_recusada", (f) => { f.agora = null; delete f.desfecho; });
     expect(agora).toHaveTextContent("A proposta foi recusada.");
   });
   it("the rev7 server's `desfecho` is printed as sent (sentence, reason label, reason); no reason => no 'Motivo' line", async () => {
@@ -355,19 +355,21 @@ describe("L6: how a closed case ended", () => {
     expect(p2).not.toHaveTextContent(/Motivo d/);
   });
   it("a cancelled reason that is empty prints no label with nothing after it", async () => {
-    const { pagina } = await abrir("ficha_cancelado", (f) => { f.cancelamento.motivo = ""; });
+    const { pagina } = await abrir("ficha_cancelado", (f) => { f.cancelamento.motivo = ""; if (f.desfecho) f.desfecho.motivo = ""; });
     expect(pagina).not.toHaveTextContent("Motivo do cancelamento");
   });
 });
 
-describe("L7: the list filter is named for what it shows", () => {
-  it("'Em andamento' replaces 'Todos' (the server hides the closed ones there)", async () => {
-    setProcessosApi(adaptador({}).api);
+describe("L7: 'Todos' means all", () => {
+  it("asks the server for situacao=todos (open and closed together); 'Encerrados' asks situacao=encerrados; the default asks neither", async () => {
+    const pedidos: unknown[] = [];
+    const base = adaptador({});
+    setProcessosApi({ ...base.api, lista: async (p) => { pedidos.push(p.filtro); return base.api.lista(p); } });
     montar("/processos");
     await screen.findByTestId("lista-processos");
-    expect(screen.getByRole("button", { name: "Em andamento" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Todos" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Encerrados" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Em andamento" })).toBeNull();
+    ator.click(screen.getByRole("button", { name: "Todos" }));
+    await waitFor(() => expect(pedidos).toContain("todos"));
   });
 });
 

@@ -215,6 +215,14 @@ def test_the_collection_digest_keeps_its_trailing_slash():
     assert request_digest("GET", "/api/assistant/processos/?filtro=comigo", b"") == expected
 
 
+def test_list_forwards_situacao_verbatim(client, fake_sw):
+    """rev7 L7: `situacao=abertos|encerrados|todos` reaches SW untouched (open and closed cases together)."""
+    fake_sw.responses[("GET", "")] = SwResponse(200, {"data": [], "total": 0, "meta": {"contadores": {}}})
+    assert client.get("/api/processos/?situacao=todos&limit=30").status_code == 200
+    assert client.get("/api/processos/?situacao=encerrados").status_code == 200
+    assert [c.query for c in fake_sw.calls] == ["situacao=todos&limit=30", "situacao=encerrados"]
+
+
 def test_eu_is_on_the_allow_list_and_the_role_comes_from_sw(client, fake_sw):
     fake_sw.responses[("GET", "eu")] = SwResponse(200, {"data": {"user_id": "u", "nome": "Ana", "papel": "dono", "capacidades": []}})
     resp = client.get("/api/processos/eu")

@@ -47,7 +47,7 @@ function EntrarFallback({ url, onClick, waiting }: { url: string; onClick: () =>
       <h1 className="text-xl font-semibold">{waiting ? "Estamos entrando em outra janela" : "Entre para continuar"}</h1>
       <p className="text-base text-muted-foreground">
         {waiting
-          ? "Estamos entrando em outra janela deste navegador. Assim que ela terminar, esta aqui continua sozinha. Se preferir, toque em Entrar."
+          ? "Outra janela deste navegador já está abrindo o login. Assim que ela terminar, esta aqui continua sozinha. Se preferir, toque em Entrar."
           : "Sua sessão não pôde ser retomada automaticamente. Entre pelo NoctusAI para voltar."}
       </p>
       <a
