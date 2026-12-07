@@ -212,7 +212,7 @@ def test_months_stages_and_brokers(mundo_metricas):
     et = {x["trilha"]: x for x in c["etapas"]}
     assert list(et)[0] == "proposta" and et["proposta"]["dias_mediana"] == 2.0 and et["proposta"]["em_andamento"] == 2        # E, F wait
     assert et["documentos"]["dias_mediana"] == 3.0 and et["contrato"]["dias_mediana"] == 8.0      # A: accepted 12 Nov; docs 15 Nov; contract signed 20 Nov
-    assert et["documentos"]["em_andamento"] == 1 and et["sinal"]["dias_mediana"] is None            # only D runs; nobody finished the sinal track in the window
+    assert et["documentos"]["em_andamento"] == 1 and et["sinal"]["dias_mediana"] == 0.0            # only D runs documentos; A's sinal events carry the acceptance day (the fixture dates only the named events)
     assert [x["user_id"] for x in c["corretores"]] == [CORRETOR_A, CORRETOR_B]                       # by value accepted
     a, b = c["corretores"]
     assert (a["propostas"], a["aceitas"], a["taxa_aceite_bps"], a["valor_aceito_centavos"], a["nome"]) == (2, 2, 10000, 200_000_000, "Corretor A")
@@ -327,6 +327,7 @@ def mundo_de_ordem() -> dict[str, Any]:
     prazo(ids["A1"], MARINA, "2026-12-12")
     prazo(ids["A2"], JOSI_, "2026-12-08")
     prazo(ids["A5"], JOSI_, "2026-12-08")                       # same deadline as A2 but moved later: it comes first
+    m.ok(ids["A3"], "proxima_acao_removida", {"trilha": "proposta"})        # A3: no deadline (registering a case sets one for the dono)
     m.ok(ids["A4"], "proposta_recusada", {"motivo": "x"})
     m.ok(ids["A6"], "proposta_recusada", {"motivo": "y"})        # ended after A4: it comes first among the ended
     relogio[0] = AGORA + timedelta(days=3)                      # 10 Dec: A2/A5 are now overdue
@@ -363,20 +364,21 @@ def test_filters_by_status_and_pessoa_combine_before_paging_and_facets_leave_the
     r = m.get(f"?situacao=todos&limit=1&pessoa={JOSI_}").json()
     assert r["total"] == 2 and len(r["data"]) == 1 and r["meta"]["proximo_cursor"]            # the total is the filtered one, not the page's
     assert {x["processo_id"] for x in m.get(f"?situacao=todos&pessoa={JOSI_}").json()["data"]} == {i["A2"], i["A5"]}
-    assert _ids(m, f"?situacao=todos&pessoa={CORRETOR_A}") == [i["A3"], i["A6"], i["A4"]]    # no responsible -> the corretor; ended -> the corretor
+    assert _ids(m, f"?situacao=todos&pessoa={CORRETOR_A}") == [i["A3"]]                       # an open case with no next action -> its corretor
+    assert _ids(m, f"?situacao=todos&pessoa={GILSON}") == [i["A6"], i["A4"]]                  # every ended case -> the post-sale responsible
     assert _ids(m, "?situacao=todos&status=recusada") == [i["A6"], i["A4"]]
     assert _ids(m, "?situacao=todos&status=recusada,desistida") == [i["A6"], i["A4"]]
     assert _ids(m, f"?situacao=todos&status=nova&pessoa={MARINA}") == [i["A1"]]
     sem = m.get("?situacao=todos").json()["facetas"]
     assert [(x["codigo"], x["quantidade"]) for x in sem["status"]] == [("nova", 4), ("recusada", 2)]
-    assert {x["user_id"]: x["quantidade"] for x in sem["pessoas"]} == {JOSI_: 2, MARINA: 1, CORRETOR_A: 3} and sem["pessoas"][0]["quantidade"] == 3
+    assert {x["user_id"]: x["quantidade"] for x in sem["pessoas"]} == {JOSI_: 2, MARINA: 1, CORRETOR_A: 1, GILSON: 2} and sem["pessoas"][0]["quantidade"] == 2
     assert {x["user_id"]: x["nome"] for x in sem["pessoas"]}[JOSI_] == "Josi"
     por_status = m.get("?situacao=todos&status=recusada").json()["facetas"]
     assert [(x["codigo"], x["quantidade"]) for x in por_status["status"]] == [("nova", 4), ("recusada", 2)]     # its own filter is not applied to it
-    assert {x["user_id"]: x["quantidade"] for x in por_status["pessoas"]} == {CORRETOR_A: 2}                  # the other one is
+    assert {x["user_id"]: x["quantidade"] for x in por_status["pessoas"]} == {GILSON: 2}                  # the other one is
     por_pessoa = m.get(f"?situacao=todos&pessoa={JOSI_}").json()["facetas"]
     assert [(x["codigo"], x["quantidade"]) for x in por_pessoa["status"]] == [("nova", 2)]
-    assert {x["user_id"]: x["quantidade"] for x in por_pessoa["pessoas"]} == {JOSI_: 2, MARINA: 1, CORRETOR_A: 3}
+    assert {x["user_id"]: x["quantidade"] for x in por_pessoa["pessoas"]} == {JOSI_: 2, MARINA: 1, CORRETOR_A: 1, GILSON: 2}
 
 
 def test_bad_filters_and_the_corretor_has_no_pessoa_filter_or_facet():
@@ -410,7 +412,7 @@ def test_staff_sets_only_the_deadline_after_the_acceptance_and_the_responsible_i
     corpo = {"trilha": f["etapa_principal"]["trilha"], "prazo": "2026-12-09"}
     assert m.comando(pid, "proxima_acao_definida", corpo, CORRETOR_A).status_code == 403
     com_resp = m.comando(pid, "proxima_acao_definida", {**corpo, "responsavel_user_id": JOSI_})
-    assert com_resp.status_code == 422 and com_resp.json()["campos"][0]["chave"] == "responsavel_user_id"
+    assert com_resp.status_code == 422 and com_resp.json()["chave"] == "responsavel_user_id"
     m.ok(pid, "proxima_acao_definida", corpo)
     item = m.get("").json()["data"][0]
     assert item["agora"]["prazo"] == "2026-12-09" and item["agora"]["com_quem"]["user_id"] == MARINA == item["com_quem"]["user_id"]
@@ -425,7 +427,7 @@ def test_a_missing_or_invalid_setting_is_loud_and_no_case_is_left_without_a_pers
     pid = m.processo_em_andamento(imovel_codigo="AP001")
     assert m.get("/configuracao").json()["data"]["validos"] is True and m.get("").json()["meta"]["responsaveis_validos"] is True
     assert m.get("/configuracao", CORRETOR_A).status_code == 403
-    del m.repo.permissoes[(ORG, MARINA)]["processos.responsavel"]                      # nobody is the default responsible any more
+    m.repo.permissoes[(ORG, MARINA)].discard("processos.responsavel")                      # nobody is the default responsible any more
     cfg = m.get("/configuracao").json()["data"]
     assert cfg["validos"] is False and cfg["responsavel_padrao"]["problema"] == "nao_configurado" and cfg["responsavel_pos_venda"]["problema"] is None
     r = m.get("").json()
@@ -434,9 +436,9 @@ def test_a_missing_or_invalid_setting_is_loud_and_no_case_is_left_without_a_pers
     r = m.comando(outro, "proposta_aceita", {"modalidade": "financiado", "composicao": None})
     assert r.status_code == 409 and r.json()["code"] == "responsaveis_nao_configurados" and r.json()["faltando"] == ["responsavel_padrao"]
     m.repo.permissoes[(ORG, MARINA)] = {"processos.responsavel"}
-    m.repo.permissoes[(ORG, JOSI)] = {"processos.responsavel"}                          # two holders: ambiguous, never a silent pick
+    m.repo.permissoes[(ORG, JOSI_)] = {"processos.responsavel"}                          # two holders: ambiguous, never a silent pick
     assert m.get("/configuracao").json()["data"]["responsavel_padrao"]["problema"] == "mais_de_um_titular"
-    del m.repo.permissoes[(ORG, JOSI)]
+    m.repo.permissoes.pop((ORG, JOSI_), None)
     m.identidade.orgs[ORG][MARINA]["ativo"] = False                                      # she left: the sale falls through to the post-sale responsible
     assert m.get("/configuracao").json()["data"]["responsavel_padrao"]["problema"] == "inativo"
     assert m.get(f"/{pid}", GILSON).json()["data"]["agora"]["com_quem"]["user_id"] == GILSON
@@ -475,15 +477,15 @@ def test_the_key_handover_belongs_to_the_corretor_then_it_returns_to_the_default
     assert domain.responsavel_atual(sale("vendedor_pago", nota=True)) == CORRETOR_A                       # ...the handover is the corretor's...
     assert domain.responsavel_atual(sale("chaves_entregues", chaves=True, nota=True)) == GILSON            # ...then the post-sale responsible
     assert domain.responsavel_atual(replace(sale("vendedor_pago"), ativos=frozenset({MARINA, GILSON}))) == GILSON      # the corretor left: post-sale
-    assert domain.responsavel_atual(replace(sale("chaves_entregues", chaves=True), pos_venda=None)) is None   # misconfigured: None (the commands refuse it)
+    assert domain.responsavel_atual(replace(sale("chaves_entregues", chaves=True, nota=True), pos_venda=None)) is None   # misconfigured: None (the commands refuse it)
     assert domain.responsavel_atual(Processo(id="x", org_id=ORG, versao=1, estado="recusada", padrao=MARINA)) is None
 
 
-def _ate_aguardar_aprovacao(m: Mundo, imovel: str = "AP001") -> tuple[str, Jornada]:
+def _ate_aguardar_aprovacao(m: Mundo, imovel: str = "AP001", user: str = GILSON) -> tuple[str, Jornada]:
     pid = m.processo_em_andamento(imovel_codigo=imovel)
     j = Jornada(m, pid)
     while m.servico.carregar(ORG, pid).trilhas["contrato"].estado != "aguardando_aprovacao":
-        assert j.um_passo_feliz() is not None
+        assert j.um_passo_feliz(user) is not None
     return pid, j
 
 
@@ -492,10 +494,10 @@ def test_minhas_tarefas_is_the_viewer_current_step_and_a_contract_awaiting_appro
     pid = m.processo_em_andamento(imovel_codigo="AP001")
     j = Jornada(m, pid)
     comigo = lambda user: _ids(m, "?filtro=comigo", user)                            # noqa: E731
-    assert comigo(MARINA) == [pid] and comigo(GILSON) == [] and comigo(JOSI) == []          # the step is the default responsible's own
+    assert comigo(MARINA) == [pid] and comigo(GILSON) == [] and comigo(JOSI_) == []          # the step is the default responsible's own
     while m.servico.carregar(ORG, pid).trilhas["contrato"].estado != "aguardando_aprovacao":
         assert j.um_passo_feliz() is not None
-    assert comigo(GILSON) == [pid] and comigo(MARINA) == [pid] and comigo(JOSI) == []      # either approver sees it; a plain admin does not
+    assert comigo(GILSON) == [pid] and comigo(MARINA) == [pid] and comigo(JOSI_) == []      # either approver sees it; a plain admin does not
     assert m.get("?filtro=comigo", GILSON).json()["total"] == 1 and m.get("", MARINA).json()["meta"]["contadores"]["comigo"] == 1
     m.repo.permissoes[(ORG, MARINA)] = {"processos.responsavel"}                          # revoked: not an approver, still the responsible
     assert comigo(MARINA) == [] and comigo(GILSON) == [pid]
@@ -516,7 +518,8 @@ def test_an_admin_with_minuta_aprovar_approves_with_aal2_but_never_sees_financei
     # revocation: a second sale awaiting approval -> the revoked approver neither gets the task nor can approve
     m.repo.permissoes[(ORG, MARINA)] = {"processos.responsavel"}
     pid2, j2 = _ate_aguardar_aprovacao(m, "AP002")
-    assert _ids(m, "?filtro=comigo", MARINA) == []
+    tarefas = _ids(m, "?filtro=comigo", MARINA)
+    assert pid2 not in tarefas and tarefas == [pid]             # the first sale's next step is hers as the responsible; the contract she cannot approve is not
     r = m.post(f"/{pid2}/comandos/minuta_aprovada", {"expected_version": m.servico.carregar(ORG, pid2).versao}, MARINA, aal2=True)
     assert r.status_code == 403 and r.json()["code"] == "papel_insuficiente"
     assert all(i["comando"] != "minuta_aprovada" for i in j2.passos(MARINA))
@@ -524,14 +527,15 @@ def test_an_admin_with_minuta_aprovar_approves_with_aal2_but_never_sees_financei
 
 def test_every_approver_is_told_a_contract_waits_for_approval():
     m = mundo_com_responsavel()
-    _ate_aguardar_aprovacao(m)
+    _ate_aguardar_aprovacao(m, user=JOSI_)                      # sent by a plain admin: the sender is never told about his own action
     quem = {e["destinatario_user_id"] for e in m.repo.envios if e["chave"] == "minuta_enviada"}
-    assert {GILSON, MARINA} <= quem
+    assert {GILSON, MARINA} <= quem and JOSI_ not in quem
 
 
 def test_stage_first_then_deadline_then_no_deadline_across_a_page_boundary():
     m = mundo_com_responsavel()
     nova_sem_prazo = m.registrar(CORRETOR_A, imovel_codigo="AP001")
+    m.ok(nova_sem_prazo, "proxima_acao_removida", {"trilha": "proposta"})        # registering sets a next action for the dono: take it away
     nova_com_prazo = m.registrar(CORRETOR_A, imovel_codigo="AP001")
     m.ok(nova_com_prazo, "proxima_acao_definida", {"trilha": "proposta", "responsavel_user_id": JOSI_, "prazo": "2026-12-30", "texto": "Ligar"})
     avaliando = m.registrar(CORRETOR_A, imovel_codigo="AP001")
