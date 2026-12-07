@@ -20,7 +20,7 @@ from noctusai_lib.domain.real_estate import processo_venda as pack
 from noctusai_lib.domain.state_machine import Code
 
 from . import catalog, rotulos
-from .domain import Caller, Processo, etapa_principal, exige_papel, fatos, prazo_de, proxima_acao_mais_urgente
+from .domain import Caller, Processo, etapa_principal, exige_papel, fatos, prazo_de, proxima_acao_mais_urgente, responsavel_atual
 from .errors import DomainError
 
 # --------------------------------------------------------------------------- what each step asks
@@ -233,8 +233,9 @@ def comandos_oferecidos() -> frozenset[str]:
 
 def agora(p: Processo, *, hoje: date, nomes: Mapping[str, Mapping[str, Any]], mostrar_quem: bool) -> dict[str, Any]:
     """`{frase, com_quem, prazo}`: one sentence, what we are waiting for. The corretor's never names a person (D35 / AC7)."""
-    if p.terminal or not p.estado:
-        return {"frase": rotulos.frase_agora(p.estado), "com_quem": None, "prazo": None}
+    if p.terminal or not p.estado:      # an ended case is never an orphan: it is with the post-sale responsible, and it has no deadline
+        fim = responsavel_atual(p) if (p.estado and mostrar_quem) else None
+        return {"frase": rotulos.frase_agora(p.estado), "com_quem": {"user_id": fim, "nome": (nomes.get(str(fim)) or {}).get("nome")} if fim else None, "prazo": None}
     if p.fase == "proposta":
         frase, urgente = rotulos.frase_agora(p.estado), (("proposta", p.proxima_acao_proposta) if p.proxima_acao_proposta else None)
     else:
@@ -245,7 +246,7 @@ def agora(p: Processo, *, hoje: date, nomes: Mapping[str, Mapping[str, Any]], mo
         else:
             frase = rotulos.frase_agora(ep["subetapa"]["codigo"]) or ep["subetapa"]["rotulo"] + "."
     acao = urgente[1] if urgente else None
-    quem = acao.get("responsavel_user_id") if acao else None
+    quem = responsavel_atual(p)             # rev8: ONE derivation (accepted sale: the org's responsible by the current step)
     com_quem = ({"user_id": quem, "nome": (nomes.get(str(quem)) or {}).get("nome")} if (quem and mostrar_quem) else None)
     prazo = acao.get("prazo") if (acao and mostrar_quem) else None
     return {"frase": frase, "com_quem": com_quem, "prazo": prazo}

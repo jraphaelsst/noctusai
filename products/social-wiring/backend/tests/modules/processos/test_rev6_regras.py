@@ -29,7 +29,7 @@ def test_eu_says_who_the_server_thinks_you_are(mundo):
 
 
 def test_an_admin_holding_processos_dono_is_dono_and_the_capability_alone_never_lifts_a_corretor(mundo):
-    mundo.repo.permissoes[(ORG, MARINA)] = {"minuta.aprovar", "processos.dono"}
+    mundo.repo.permissoes[(ORG, MARINA)] = {"minuta.aprovar", "processos.dono", "processos.responsavel"}
     mundo.repo.permissoes[(ORG, CORRETOR_A)] = {"processos.dono"}
     assert mundo.get("/eu", MARINA).json()["data"]["papel"] == "dono"
     assert mundo.get("/eu", CORRETOR_A).json()["data"]["papel"] == "corretor"

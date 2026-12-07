@@ -92,6 +92,8 @@ def _mundo_com_outra_org(mundo):
     mundo.imoveis.append({"org_id": OUTRA_ORG, "codigo": "AP001", "titulo": "Apt Y", "bairro": "X", "valor_tabela_centavos": 1, "corretor_principal": None})
     mundo.identidade.orgs[OUTRA_ORG] = {JOSI: {"papel": "admin", "nome": "Josi Y"}, MARINA: {"papel": "admin", "nome": "Marina Y"},
                                         GILSON: {"papel": "dono", "nome": "Gilson Y", "telefone": "+5511999990001"}}
+    mundo.repo.permissoes[(OUTRA_ORG, MARINA)] = {"processos.responsavel"}       # org Y's own responsible configuration (rev8): NOT the approval grant
+    mundo.repo.permissoes[(OUTRA_ORG, GILSON)] = {"processos.pos_venda"}
 
 
 def test_f2_grant_held_in_org_x_does_not_approve_in_org_y(mundo):
@@ -112,7 +114,7 @@ def test_f2_grant_held_in_org_x_does_not_approve_in_org_y(mundo):
     aprovar = lambda: mundo.post(f"/{pid}/comandos/minuta_aprovada", {"trilha": "contrato", "versao_n": 1, "expected_version": v}, MARINA, aal2=True, **ky)
     r = aprovar()                                                              # Marina holds the grant in ORG only
     assert r.status_code == 403 and r.json()["code"] == "papel_insuficiente"
-    mundo.repo.permissoes[(OUTRA_ORG, MARINA)] = {"minuta.aprovar"}            # control: granted IN org Y it works
+    mundo.repo.permissoes[(OUTRA_ORG, MARINA)] = {"minuta.aprovar", "processos.responsavel"}            # control: granted IN org Y it works
     assert aprovar().status_code == 200
 
 
