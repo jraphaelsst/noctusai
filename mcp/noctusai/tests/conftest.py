@@ -251,6 +251,7 @@ def _isolate_guard_event_log(tmp_path, monkeypatch):
     the env) append to a per-test file, never the real
     `.claude/cache/guard-events.ndjson` (2026-11-05)."""
     monkeypatch.setenv("NOCTUS_GUARD_EVENT_LOG", str(tmp_path / "guard-events.ndjson"))
+    monkeypatch.delenv("CLAUDE_CODE_REMOTE", raising=False)  # the steward refuses writes in a cloud session
 
 
 @pytest.fixture(autouse=True)

@@ -3592,7 +3592,7 @@ def main():
         if not issues:
             print(f"  {GREEN}\u2713 ac-test-trace: every cited acceptance criterion has a changed test (or no Spec: trailer).{RESET}")
             sys.exit(0)
-        print(f"  {YELLOW}\u26a0 {len(issues)} ac-test-trace issue(s) (shadow until promoted):{RESET}")
+        print(f"  {YELLOW}\u26a0 {len(issues)} ac-test-trace issue(s) (warning here; enqueue refuses from 2026-12-11):{RESET}")
         for i in issues:
             print(f"    [{i['severity']}] {i['file']} \u2014 {i['issue']}")
         sys.exit(1)

@@ -73,7 +73,14 @@ for id in 1 2 3; do git grep -qiE "ac[-_ ]?0*$id([^0-9]|$)" -- '*test*' '*spec.t
 git log origin/dev..HEAD --format='%h %(trailers:key=AC,valueonly,separator=%x2C)'   # which commit claims which AC
 ```
 
-The test-side link is a gate in **shadow** since 2026-12-04 (`keeper:check-ac-test-trace`, decision row in the gate-alignment inventory). It is reported, never refused: the pre-push keeper prints a warning (logged as `warn`), and `task_branch enqueue` puts the trace in its plan (`ac_test_trace`) and still queues. It hardens to a refusal at enqueue only after at least 7 shadow days, once the known false-alarm classes have a sanctioned exit: a spec split across two branches (each branch delivers part of the ids) and a criterion met by configuration alone. Build triad: `KB § PATTERNS/common/gate-methodology-sync.md`. Idea absorbed from sandeco/reversa @ `0d4e01d` (MIT; `KB § PATTERNS/common/vendored-skills.md` §6a).
+The test-side link is a **gate** (`keeper:check-ac-test-trace`, decision row in the gate-alignment inventory): a warning since 2026-12-04, and **from 2026-12-11 `task_branch enqueue` refuses** (`needs_resync`, `refused: ac_test_trace`) a branch whose trace is `missing`. `inconclusive` is reported, never refused; the pre-push keeper stays a warning, so you hear about it before the steward does. Two cases have a declared exit, a commit trailer that is checked (an empty commit may carry it):
+
+| Case | Trailer | Valid when |
+|---|---|---|
+| The spec is split: another branch delivers those ids | `AC-Elsewhere: 2, 3 feat/other-half` | that branch (or commit) exists and is not this one |
+| Configuration alone meets the criterion | `AC-Config: 4 deploy/fleet/x.yml` | this branch changes that file, and it is configuration, not code or a test |
+
+A branch that cites two specs writes `<spec path>#<id>`. Exempting every criterion of a spec is refused: that branch should not cite it. Build triad: `KB § PATTERNS/common/gate-methodology-sync.md`. Idea absorbed from sandeco/reversa @ `0d4e01d` (MIT; `KB § PATTERNS/common/vendored-skills.md` §6a).
 
 ## Default vs carve-out
 - **Default:** any task touching API endpoints + a UI that consumes them (i.e. most product-organ features).

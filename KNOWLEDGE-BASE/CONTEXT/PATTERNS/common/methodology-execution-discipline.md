@@ -61,7 +61,7 @@ would have shipped fleet-wide with a full green suite vouching for it.
 
 A test written after the code and never seen red cannot tell "proves the criterion" apart from "passes whatever the code does". When the red is genuinely impossible (a criterion met by configuration alone, an existing behaviour now only documented), say so in the return instead of quoting one.
 
-**Step 1 has its own shadow gate since 2026-12-04.** When a branch cites a spec (`Spec:` trailer), every criterion id must appear in a test the branch changes (`noctus.dev.decision_log action=ac_trace`; keeper `--check-ac-test-trace` warns at pre-push, `task_branch enqueue` reports it and still queues; hardening criterion in `KB § PATTERNS/architect/fe-be-contract-first-dispatch.md` § AC ↔ test ↔ commit). Steps 2 and 4 have the one below.
+**Step 1 has its own gate (warning since 2026-12-04, refuses from 2026-12-11).** When a branch cites a spec (`Spec:` trailer), every criterion id must appear in a test the branch changes (`noctus.dev.decision_log action=ac_trace`; keeper `--check-ac-test-trace` warns at pre-push, `task_branch enqueue` refuses a missing one; the two declared exits are in `KB § PATTERNS/architect/fe-be-contract-first-dispatch.md` § AC ↔ test ↔ commit). Steps 2 and 4 have the one below.
 
 **Shadow gate since 2026-12-04 (decision D50).** The return carries a `red-evidence:` leg: per AC / fix / guard, the test id and the FAILED/assert line seen before the implementation, or `n/a — <reason>` (doc-only, pure refactor with no behaviour change, configuration only). The triad, in one change (`KB § PATTERNS/common/gate-methodology-sync.md`):
 - *construction*: the product-engineer §4 return template and `engineer_brief_compose`'s `BEFORE_RETURNING_BLOCK` ask for the leg;

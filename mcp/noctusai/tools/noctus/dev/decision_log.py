@@ -855,7 +855,7 @@ def register(server) -> None:  # noqa: ANN001
             "  report — per class uses/vetoed/reclassified + demote/promote PROPOSALS (the owner ratifies).\n"
             "  ac_trace — base (default origin/dev), optional spec: every acceptance-criterion id of the branch's "
             "`Spec:` spec named by a test the branch changes (`test_ac<id>_...` or an `AC-<id>` comment). Status "
-            "clear|missing|inconclusive|n/a; the same trace task_branch enqueue reports (shadow) and keeper "
+            "clear|missing|inconclusive|n/a; the same trace task_branch enqueue checks (refuses `missing` from 2026-12-11) and keeper "
             "--check-ac-test-trace runs at pre-push.\n"
             "worktree_path pins the tree."
         ),
