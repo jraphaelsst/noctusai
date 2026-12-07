@@ -17,9 +17,9 @@ def claim(env: Env, worker: str = "w1", org: str | None = ORG_A):
     return env.svc.claim(org, worker, agent_key=AGENT)
 
 
-def approved_run(env: Env, *, ttl: int = 3600, draft: dict | None = None):
+def approved_run(env: Env, *, ttl: int = 3600, draft: dict | None = None, mode: str = "auto"):
     """A needs_approval run, decided `approved` in time, and the new run (batch = the approval event) claimed."""
-    env.enable()
+    env.enable(send_mode=mode)
     env.receive("e1")
     env.decider._queue.append(SendDecision("needs_approval", "owner must OK", draft=draft or {"text": "approved text"},
                                            summary={"about": "x"}, approval_ttl_s=ttl))

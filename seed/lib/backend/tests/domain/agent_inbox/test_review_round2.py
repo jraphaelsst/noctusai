@@ -69,8 +69,7 @@ def test_r2_a_draft_held_in_auto_mode_is_not_handed_over_after_the_owner_moves_t
 
 
 def test_r2_an_approved_draft_is_not_handed_over_in_approval_mode_after_the_approval_expired(env):
-    env.enable(send_mode="approval")
-    approval, run = approved_run(env, ttl=3600)
+    approval, run = approved_run(env, ttl=3600, mode="approval")
     env.sink._fail_times = 1
     with pytest.raises(RuntimeError):
         env.svc.finish(run, SendDecision("send", "released", draft={"text": "ignored"}))
@@ -80,13 +79,12 @@ def test_r2_an_approved_draft_is_not_handed_over_in_approval_mode_after_the_appr
 
 
 def test_r2_an_approved_draft_still_in_time_is_handed_over_in_approval_mode(env):
-    env.enable(send_mode="approval")
-    approval, run = approved_run(env, ttl=3600)
+    approval, run = approved_run(env, ttl=3600, mode="approval")
     env.sink._fail_times = 1
     with pytest.raises(RuntimeError):
         env.svc.finish(run, SendDecision("send", "released", draft={"text": "ignored"}))
     assert env.svc.held_sends(ORG_A) == [] and env.svc.retry_sends(ORG_A) == 1
-    assert list(env.sink.sent.values())[0]["text"] == "approved text"
+    assert list(env.sink.sent.values())[0]["draft"]["text"] == "approved text"
 
 
 # -- R3 -----------------------------------------------------------------------------------------------------------------------
@@ -142,7 +140,7 @@ def test_r4_two_approvals_are_two_runs(env):
     two = claim(env, "w3")
     assert kinds(two) == ["approval"]
     env.svc.finish(two, SendDecision("send", "B", draft={"text": "ignored"}))
-    assert sorted(d["text"] for d in env.sink.sent.values()) == ["A", "B"]
+    assert sorted(d["draft"]["text"] for d in env.sink.sent.values()) == ["A", "B"]
 
 
 # -- R5 -----------------------------------------------------------------------------------------------------------------------
