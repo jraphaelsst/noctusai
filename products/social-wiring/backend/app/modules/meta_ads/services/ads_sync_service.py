@@ -833,7 +833,9 @@ class AdsSyncService:
                 f"{type(adapter).__name__} has no ad_period_reach: the seed adapter method this step needs is "
                 "missing - refusing to fall back to summing daily reach (non-additive)"
             )
-        rows = fetch(ad_account_id, level=level, since=since, until=until, ids=ids)
+        # The seed `ad_period_reach` takes ISO date STRINGS (`since: str`); passing `date` raised TypeError in prod
+        # (2026-12-06 21:31 UTC) while the test fake accepted anything.
+        rows = fetch(ad_account_id, level=level, since=since.isoformat(), until=until.isoformat(), ids=ids)
         captured = datetime.now(timezone.utc).isoformat()
         batch = [{
             "org_id": str(org_id), "level": r.get("level", level), "object_id": str(r["id"]),

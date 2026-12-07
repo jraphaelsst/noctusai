@@ -140,7 +140,8 @@
             "tipo": "principal",
             "pede": [],
             "bloqueado": null,
-            "aal2": false
+            "aal2": false,
+            "confirmar": null
           },
           {
             "comando": "proposta_expirada",
@@ -149,7 +150,8 @@
             "tipo": "secundario",
             "pede": [],
             "bloqueado": null,
-            "aal2": false
+            "aal2": false,
+            "confirmar": null
           },
           {
             "comando": "proposta_desistida",
@@ -166,7 +168,8 @@
               }
             ],
             "bloqueado": null,
-            "aal2": false
+            "aal2": false,
+            "confirmar": "Marcar a proposta como desistida? Ela sai da negociação."
           }
         ],
         "agora": {

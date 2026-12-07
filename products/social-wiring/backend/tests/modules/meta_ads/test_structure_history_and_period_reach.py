@@ -111,10 +111,13 @@ class _ReachAdapter:
         self.calls, self.ads, self.throttle_on_call = [], ads, throttle_on_call
 
     def ad_period_reach(self, ad_account_id, *, level, since, until, ids=None):
+        # Same contract as the seed: ISO date STRINGS. `date.fromisoformat` raises TypeError on a `date`, exactly
+        # like the seed's own range check (2026-12-06: a fake that accepted anything hid that bug from every test).
+        since, until = date.fromisoformat(since), date.fromisoformat(until)
         self.calls.append({"level": level, "since": since, "until": until, "ids": ids})
         if self.throttle_on_call is not None and len(self.calls) == self.throttle_on_call:
             raise MetaRetryLater(MetaGraphError("rate limited", code=17), "meta_ads", 300.0)
-        return [{"id": a, "level": level, "since": since, "until": until, "reach": 700, "impressions": 1400,
+        return [{"id": a, "level": level, "since": since.isoformat(), "until": until.isoformat(), "reach": 700, "impressions": 1400,
                  "frequency": 2.0} for a in self.ads]
 
 

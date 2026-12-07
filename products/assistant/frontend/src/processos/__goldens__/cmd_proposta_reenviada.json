@@ -188,7 +188,8 @@
                 }
               ],
               "bloqueado": null,
-              "aal2": false
+              "aal2": false,
+              "confirmar": null
             },
             {
               "comando": "contraproposta_do_comprador_registrada",
@@ -234,7 +235,8 @@
                 }
               ],
               "bloqueado": null,
-              "aal2": false
+              "aal2": false,
+              "confirmar": null
             }
           ],
           "agora": {

@@ -96,17 +96,24 @@ class Jornada:
 
     # -- the contract is FILES
 
-    def enviar_arquivo_do_contrato(self, user: str = GILSON, nome: str = "contrato.pdf") -> dict[str, Any]:
+    def enviar_arquivo_do_contrato(self, user: str = GILSON, nome: str = "contrato.pdf", cap: Any = None) -> dict[str, Any]:
         dados = b"%PDF-1.4 contrato " + nome.encode()
         r = self.m.post(f"/{self.pid}/documentos/uploads", {"parte": "venda", "tipo": "contrato", "nome": nome, "mime": "application/pdf",
                                                             "tamanho_bytes": len(dados), "trilha": "contrato"}, user)
         assert r.status_code == 201, r.text
+        if cap:
+            cap("doc_uploads", r)
         doc = r.json()["data"]["documento_id"]
         assert self.m.chamar("PUT", f"/{self.pid}/documentos/{doc}/conteudo", user, raw=dados, headers={"Content-Type": "application/pdf"}).status_code == 200
-        assert self.m.post(f"/{self.pid}/documentos/{doc}/confirmar", {}, user).status_code == 200
+        r = self.m.post(f"/{self.pid}/documentos/{doc}/confirmar", {}, user)
+        assert r.status_code == 200, r.text
+        if cap:
+            cap("doc_confirmar", r)
         versao = self.m.servico.carregar(ORG, self.pid).versao
         r = self.m.post(f"/{self.pid}/minuta/versoes", {"documento_id": doc, "expected_version": versao}, user)
         assert r.status_code == 201, r.text
+        if cap:
+            cap("minuta_versoes", r)
         return r.json()["data"]
 
     # -- walk

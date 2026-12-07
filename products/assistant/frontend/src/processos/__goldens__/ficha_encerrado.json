@@ -414,7 +414,8 @@
               }
             ],
             "bloqueado": null,
-            "aal2": false
+            "aal2": false,
+            "confirmar": null
           }
         ],
         "agora": {

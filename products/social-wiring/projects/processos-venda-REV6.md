@@ -115,3 +115,10 @@ Nothing below contradicts §§ 0-4; it pins what the first build decided where r
 8. 422 body: `{code:"campo_invalido", detail, campos:[{chave,mensagem}]}` where `chave` is the dotted path (`composicao.sinal.valor_centavos`).
 9. `403 org_sem_processos` is raised for a valid assertion whose org the platform token does not serve (any route, including `/eu`).
 10. The BFF forwards the user's JWT (AAL2) on `POST /{id}/comandos/minuta_aprovada` (the real route; the old pattern named a deferred 501 route).
+11. `passos_possiveis[].confirmar` (additive, `string | null`): a pt-BR sentence the UI MUST show (confirm/cancel) before sending the command.
+    Set for `proposta_aceita` ("Aceitar a proposta de R$ X? As outras propostas deste imóvel serão dispensadas." -- X = the last round's value),
+    `processo_encerrado` and every `tipo: "perigo"` item; `null` everywhere else.
+12. At most ONE `tipo: "principal"` per list (the first; any later one is demoted to `secundario`). On `recebida` the principal for staff is
+    `proposta_aceita`; `proposta_avaliacao_iniciada` stays offered as `secundario`, after the counters. A principal that waits for the contract
+    file keeps `bloqueado = "Envie primeiro o arquivo do contrato."` (the UI turns it into "Enviar contrato").
+13. A listed step is one the caller's PAPEL may take: the list asks the same `exige_papel` the API runs (a corretor never sees `sinal_pago`).

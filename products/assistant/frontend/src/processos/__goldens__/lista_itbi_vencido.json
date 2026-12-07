@@ -1,0 +1,263 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "visao": "completa",
+          "processo_id": "00000000-0000-4000-8000-000000000001",
+          "versao": 31,
+          "fase": "em_andamento",
+          "modalidade": "financiado",
+          "imovel": {
+            "codigo": "AP012",
+            "titulo": "Cobertura 12"
+          },
+          "comprador_nome": "Helena Vasconcelos Teste",
+          "corretor": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Corretor A"
+          },
+          "etapa_principal": {
+            "trilha": "sinal",
+            "rotulo": "Sinal",
+            "subetapa": {
+              "codigo": "aguardando_pagamento",
+              "rotulo": "Aguardando pagamento"
+            }
+          },
+          "regua": [
+            {
+              "trilha": "documentos",
+              "rotulo": "Documentos e certidões",
+              "estado": "em_andamento",
+              "subetapa": {
+                "codigo": "certidoes_emitidas",
+                "rotulo": "Certidões emitidas"
+              }
+            },
+            {
+              "trilha": "contrato",
+              "rotulo": "Contrato de compra e venda",
+              "estado": "em_andamento",
+              "subetapa": {
+                "codigo": "devolvido_para_ajuste",
+                "rotulo": "Devolvido para ajuste"
+              }
+            },
+            {
+              "trilha": "sinal",
+              "rotulo": "Sinal",
+              "estado": "nao_iniciada",
+              "subetapa": null
+            },
+            {
+              "trilha": "financiamento",
+              "rotulo": "Financiamento",
+              "estado": "em_andamento",
+              "subetapa": {
+                "codigo": "itbi_aguardando_pagamento",
+                "rotulo": "ITBI aguardando pagamento"
+              }
+            },
+            {
+              "trilha": "registro",
+              "rotulo": "Registro",
+              "estado": "nao_iniciada",
+              "subetapa": null
+            },
+            {
+              "trilha": "encerramento",
+              "rotulo": "Encerramento",
+              "estado": "nao_iniciada",
+              "subetapa": null
+            }
+          ],
+          "com_quem": null,
+          "proxima_acao": null,
+          "prazo_situacao": "sem_prazo",
+          "nao_vistos": 2,
+          "ultima_atividade_em": "2026-12-01T12:00:00+00:00",
+          "flags": [
+            "itbi_vencido"
+          ],
+          "agora": {
+            "frase": "Esperando o pagamento do sinal.",
+            "com_quem": null,
+            "prazo": null
+          }
+        },
+        {
+          "visao": "completa",
+          "processo_id": "00000000-0000-4000-8000-000000000003",
+          "versao": 3,
+          "fase": "em_andamento",
+          "modalidade": "financiado",
+          "imovel": {
+            "codigo": "AP003",
+            "titulo": "Sobrado 3"
+          },
+          "comprador_nome": "Helena Vasconcelos Teste",
+          "corretor": {
+            "user_id": "00000000-0000-4000-8000-000000000004",
+            "nome": "Corretor B"
+          },
+          "etapa_principal": {
+            "trilha": "sinal",
+            "rotulo": "Sinal",
+            "subetapa": {
+              "codigo": "aguardando_pagamento",
+              "rotulo": "Aguardando pagamento"
+            }
+          },
+          "regua": [
+            {
+              "trilha": "documentos",
+              "rotulo": "Documentos e certidões",
+              "estado": "nao_iniciada",
+              "subetapa": null
+            },
+            {
+              "trilha": "contrato",
+              "rotulo": "Contrato de compra e venda",
+              "estado": "nao_iniciada",
+              "subetapa": null
+            },
+            {
+              "trilha": "sinal",
+              "rotulo": "Sinal",
+              "estado": "nao_iniciada",
+              "subetapa": null
+            },
+            {
+              "trilha": "financiamento",
+              "rotulo": "Financiamento",
+              "estado": "nao_iniciada",
+              "subetapa": null
+            },
+            {
+              "trilha": "registro",
+              "rotulo": "Registro",
+              "estado": "nao_iniciada",
+              "subetapa": null
+            },
+            {
+              "trilha": "encerramento",
+              "rotulo": "Encerramento",
+              "estado": "nao_iniciada",
+              "subetapa": null
+            }
+          ],
+          "com_quem": null,
+          "proxima_acao": null,
+          "prazo_situacao": "sem_prazo",
+          "nao_vistos": 2,
+          "ultima_atividade_em": "2026-12-01T12:00:01+00:00",
+          "flags": [],
+          "agora": {
+            "frase": "Esperando o pagamento do sinal.",
+            "com_quem": null,
+            "prazo": null
+          }
+        },
+        {
+          "visao": "completa",
+          "processo_id": "00000000-0000-4000-8000-000000000005",
+          "versao": 5,
+          "fase": "em_andamento",
+          "modalidade": "a_vista",
+          "imovel": {
+            "codigo": "AP002",
+            "titulo": "Casa 2"
+          },
+          "comprador_nome": "Helena Vasconcelos Teste",
+          "corretor": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Corretor A"
+          },
+          "etapa_principal": {
+            "trilha": "sinal",
+            "rotulo": "Sinal",
+            "subetapa": {
+              "codigo": "aguardando_pagamento",
+              "rotulo": "Aguardando pagamento"
+            }
+          },
+          "regua": [
+            {
+              "trilha": "documentos",
+              "rotulo": "Documentos e certidões",
+              "estado": "nao_iniciada",
+              "subetapa": null
+            },
+            {
+              "trilha": "contrato",
+              "rotulo": "Contrato de compra e venda",
+              "estado": "nao_iniciada",
+              "subetapa": null
+            },
+            {
+              "trilha": "sinal",
+              "rotulo": "Sinal",
+              "estado": "nao_iniciada",
+              "subetapa": null
+            },
+            {
+              "trilha": "escritura",
+              "rotulo": "Escritura",
+              "estado": "nao_iniciada",
+              "subetapa": null
+            },
+            {
+              "trilha": "registro",
+              "rotulo": "Registro",
+              "estado": "nao_iniciada",
+              "subetapa": null
+            },
+            {
+              "trilha": "encerramento",
+              "rotulo": "Encerramento",
+              "estado": "nao_iniciada",
+              "subetapa": null
+            }
+          ],
+          "com_quem": null,
+          "proxima_acao": null,
+          "prazo_situacao": "sem_prazo",
+          "nao_vistos": 2,
+          "ultima_atividade_em": "2026-12-01T12:00:02+00:00",
+          "flags": [],
+          "agora": {
+            "frase": "Esperando o pagamento do sinal.",
+            "com_quem": null,
+            "prazo": null
+          }
+        }
+      ],
+      "total": 3,
+      "meta": {
+        "contadores": {
+          "nao_vistos": 3,
+          "todos": 3,
+          "encerrados": 5,
+          "comigo": 3,
+          "atrasados": 3,
+          "decisao": 0
+        },
+        "nao_vistos_total": 6,
+        "proximo_cursor": null,
+        "financeiro": {
+          "comissao_total_centavos": 0,
+          "imposto_nf_centavos": 0,
+          "liquido_centavos": 0,
+          "processos_com_financeiro": 0
+        }
+      }
+    }
+  }
+}
