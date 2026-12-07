@@ -12,7 +12,7 @@ import "@testing-library/jest-dom/vitest";
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 
 import { setProcessosApi } from "@/processos/api";
-import { abrirAba } from "@/processos/testing/gestos";
+import { abrirAba, abrirPasso } from "@/processos/testing/gestos";
 import { mensagemDoErro } from "@/processos/errors";
 import { Historico, LADO, PAPEL, QuemAcompanha, RESPOSTA, Arquivos } from "@/processos/components/CasoSecoes";
 import FinanceiroCard from "@/processos/components/FinanceiroCard";
@@ -112,7 +112,8 @@ describe("goldens: every screen renders what the server sends", () => {
 
 describe("goldens: the body the screen builds has the shape of the golden request", () => {
   const casos = new Map<string, { ficha: string; passo: any }>();
-  // `ficha_banco_outro` is the display golden of an "Outro banco" case; the recorded request goldens come from the other fichas.
+  // The request goldens were recorded on cases whose bank is a known one (no typed name). `ficha_banco_outro` prefills a typed bank
+  // name, which the counter-offer RIGHTLY resends: it is checked on its own below, with the same strict equality.
   for (const f of fichas.filter((x) => x !== "ficha_banco_outro")) {
     for (const p of dados(f).passos_possiveis) {
       if (p.bloqueado || casos.has(p.comando)) continue;
@@ -160,5 +161,41 @@ describe("goldens: the body the screen builds has the shape of the golden reques
     const { forma: _f, ...semForma } = feito.request.body as Record<string, unknown>;
     expect(forma(chamadas[0]!.body)).toEqual(forma(passo.pede.some((o: any) => o.tipo === "composicao") ? semForma : feito.request.body));
     expect(chamadas[0]!.evento).toBe(comando);
+  });
+});
+
+describe("a counter-offer on an \"outro\" bank case", () => {
+  const ROTULO = "Registrar contraproposta do comprador";
+  const pedido = golden("cmd_contraproposta_do_comprador_registrada").request.body as Record<string, any>;
+
+  it("resends the typed bank name that was prefilled, and the rest of the body keeps the shape of the golden request", async () => {
+    const { api, chamadas } = adaptador({ ficha: "ficha_banco_outro" });
+    setProcessosApi(api);
+    montar(`/processos/${dados("ficha_banco_outro").processo_id}`);
+    await screen.findByTestId("agora");
+    fireEvent.submit(await abrirPasso(ROTULO));
+    await waitFor(() => expect(chamadas.filter((c) => c.tipo === "comando")).toHaveLength(1));
+    const comp = (chamadas[0]!.body as any).composicao;
+    expect(comp.banco).toBe("outro");
+    expect(comp.banco_texto).toBe(dados("ficha_banco_outro").proposta.ultima.composicao.banco_texto);
+    const { banco_texto: _t, ...semTexto } = comp;
+    const { banco_texto: _g, ...pedidoSemTexto } = pedido.composicao;
+    expect(forma(semTexto)).toEqual(forma(pedidoSemTexto));
+  });
+
+  it("switching to a known bank drops the typed name", async () => {
+    const { api, chamadas } = adaptador({ ficha: "ficha_banco_outro" });
+    setProcessosApi(api);
+    montar(`/processos/${dados("ficha_banco_outro").processo_id}`);
+    await screen.findByTestId("agora");
+    const form = await abrirPasso(ROTULO);
+    fireEvent.click(within(form).getByRole("button", { name: "Mudar forma de pagamento" }));
+    fireEvent.click(await within(form).findByLabelText("Caixa"));
+    fireEvent.submit(form);
+    await waitFor(() => expect(chamadas.filter((c) => c.tipo === "comando")).toHaveLength(1));
+    const comp = (chamadas[0]!.body as any).composicao;
+    expect(comp.banco).toBe("caixa");
+    expect(comp).not.toHaveProperty("banco_texto");
+    expect(forma(comp)).toEqual(forma(pedido.composicao));
   });
 });
