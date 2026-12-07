@@ -601,8 +601,17 @@ SCENARIOS.update({
   SELECT o, i.id, 'watch', 's2', 'approval', 'approval', 'forged', jsonb_build_object('approval_id', rid, 'decision', 'approved'), now()
     FROM {SCHEMA}.ain_inboxes i WHERE i.org_id = o AND i.subject_key = 's2';
   r := {clm('w3', 14)};
-  {need("jsonb_array_length(r->'events') = 2", 'both the real and the forged event are in the batch')}
-  {refused(fin(15, 'send', 'borrowed approval', draft={'text': 'for s2'}), 'ain_send_not_allowed')}""",
+  {need("jsonb_array_length(r->'events') = 1 AND r->'events'->0->>'kind' = 'approval'", 'the forged approval event is its own batch')}
+  {refused(fin(15, 'send', 'borrowed approval', draft={'text': 'for s2'}), 'ain_send_not_allowed')}
+  r2 := {fin(16, 'quiet', 'dropped')};
+  r := {clm('w4', 17)};
+  {need("jsonb_array_length(r->'events') = 1 AND r->'events'->0->>'kind' = 'alert'", 'the real message still has its own run')}""",
+    "R1: needs_approval without a draft object is refused": f"""
+  {ON_AND_RECV}
+  r := {clm('w1', 2)};
+  {refused(fin(3, 'needs_approval', 'ask', summary={'a': 1}, approval_ttl_s=3600), 'ain_draft_required')}
+  r2 := {fin(3, 'needs_approval', 'ask', draft={'text': 'x'}, summary={'a': 1}, approval_ttl_s=3600)};
+  {need("r2->'approval'->'draft'->>'text' = 'x'", 'a draft is stored')}""",
 })
 
 
