@@ -593,7 +593,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--deploy-confirm", action="store_true", help="With --deploy-pull: actually perform the ff-only merge (a production action). Without it, plan/dry-run only.")
     parser.add_argument("--deploy-target", default="origin/prod", help="With --deploy-pull: the ref the VPS fast-forwards to (default origin/prod).")
     parser.add_argument("--deploy-host", default="noctus-vps", help="With --deploy-pull/--deploy-image: the SSH host alias for the deploy target (default noctus-vps).")
-    parser.add_argument("--deploy-image", metavar="PRODUCT", help="Atomic product-image redeploy with rollback (§2a C2): snapshot :previous → compose pull → up -d → health-probe → roll back on health failure. DRY-RUN unless --deploy-image-confirm; never emits rmi/prune/down. MCP: noctus.dev.deploy_image.")
+    parser.add_argument("--deploy-image", metavar="PRODUCT", help="Atomic product-image redeploy with rollback (§2a C2): snapshot :previous → compose pull → up -d → health-probe → roll back on health failure. DRY-RUN unless --deploy-image-confirm; never emits rmi/prune/down. Every confirmed run appends one row to deploys.ndjson on origin/ledgers (ledger_status on the result; a ledger failure never fails the deploy); read them with --deploy-dora. MCP: noctus.dev.deploy_image.")
     parser.add_argument("--deploy-image-confirm", action="store_true", help="With --deploy-image: actually perform the image swap (a production action). Without it, plan/dry-run only.")
     parser.add_argument("--deploy-image-source", default="pull", choices=["pull", "local"], help="With --deploy-image: 'pull' (GHCR model, default) compose-pulls the image; 'local' (build-on-VPS model) swaps an already-built local tag.")
     parser.add_argument("--deploy-image-tag", default="latest", help="With --deploy-image: the image tag to swap to (default 'latest').")
@@ -909,6 +909,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--skill-vet-scan", metavar="DIR", default=None, help="Static pre-scan of a DOWNLOADED, untrusted skill/agent/framework candidate DIR for vendored-skills §3 red flags + footprint inventory; never executes. No hits is NOT safe. MCP: noctus.dev.skill_vet_scan.")
     parser.add_argument("--ac-matrix", metavar="SPEC_PATH", default=None, help="AC <-> test <-> commit matrix for the spec at SPEC_PATH (repo-relative): tests and AC: commits per criterion + untested/uncommitted/orphans. Report only, exit 0. MCP: noctus.dev.ac_matrix.")
     parser.add_argument("--ac-matrix-range", metavar="GIT_RANGE", default=None, help="With --ac-matrix: git range to read commits from (default: origin/dev commits carrying `Spec: <spec>`).")
+    parser.add_argument("--deploy-dora", action="store_true", help="READ-ONLY DORA delivery metrics from the deploys.ndjson ledger (origin/ledgers; one row per confirmed --deploy-image run): deploy frequency per ISO week, change fail rate (rows-only lower bound), lead time commit -> deployed row. status ok | unmeasured | error. MCP: noctus.dev.deploy_dora. KB § PATTERNS/devops/sre-craft-canon.md §8.")
+    parser.add_argument("--deploy-dora-weeks", type=int, default=12, help="With --deploy-dora: window in ISO weeks, current week included (default 12).")
+    parser.add_argument("--deploy-dora-product", default=None, help="With --deploy-dora: only this product's rows.")
     return parser
 
 
@@ -5480,6 +5483,11 @@ def main():
         r = _ac_matrix(args.ac_matrix, range=args.ac_matrix_range, worktree_path=args.worktree_path)
         print(json.dumps(r, indent=2, default=str))
         sys.exit(0)  # a report, not a gate
+    elif args.deploy_dora:
+        from tools.noctus.dev.deploy_dora import deploy_dora as _deploy_dora
+        r = _deploy_dora(weeks=args.deploy_dora_weeks, product=args.deploy_dora_product)
+        print(json.dumps(r, indent=2, default=str))
+        sys.exit(0 if r.get("ok") else 1)
 
     else:
         # Default: validate + analyze

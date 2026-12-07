@@ -275,6 +275,7 @@ def _isolate_ledger_dev_copies(tmp_path, monkeypatch):
         "tools.noctus.dev.absorption_tracking": ("LEDGER_PATH", "absorptions.ndjson"),
         "tools.noctus.dev.dispatch_budget": ("LEDGER_PATH", "dispatch-budget.ndjson"),
         "tools.noctus.dev.vector_costs": ("LEDGER_PATH", "vector-costs.ndjson"),
+        "tools.noctus.dev._deploy_ledger": ("LEDGER_PATH", "deploys.ndjson"),
     }
     for mod_name, (attr, fname) in targets.items():
         mod = importlib.import_module(mod_name)

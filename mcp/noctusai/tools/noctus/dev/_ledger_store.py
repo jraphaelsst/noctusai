@@ -84,6 +84,7 @@ MOVED_LEDGERS: tuple[str, ...] = (
     "slice-scores.ndjson",
     "source-register.ndjson",
     "waha-owner-hand.ndjson",
+    "deploys.ndjson",
 )
 
 Transform = Callable[[str], str]
