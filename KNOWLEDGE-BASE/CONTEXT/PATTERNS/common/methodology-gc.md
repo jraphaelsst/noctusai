@@ -47,7 +47,7 @@ Too much process is also debt. If the gates open findings faster than they get p
 | Wall commits ÷ all `dev` commits, last 4 weeks | commits that exist only to satisfy a gate (gate-methodology-sync § Walls, counting method there) | falling | rising: a mechanism is missing or broken |
 | Auto-loaded context (CLAUDE.md words, §1 rule count) | `check_claude_md_router` | inside the cap | near the cap: consolidate (§ Family consolidation above) |
 
-A ratio that cannot be computed yet (no row history, no count) is reported as `unmeasured — <why>`, never skipped silently. A report tool that computes the three ratios is the follow-up construction; until it exists `/gc` computes them by hand and says so.
+A ratio that cannot be computed yet (no row history, no count) is reported as `unmeasured — <why>`, never skipped silently. `noctus.dev.process_cost` (CLI `--process-cost`) computes all three, over the last 28 days and the 28 before: `summary` is the report, `act` lists what crossed its threshold. Wall commits are counted by commit subject, a heuristic; the merge queue's own `[auto]` commits do not count.
 
 ## Invariants
 

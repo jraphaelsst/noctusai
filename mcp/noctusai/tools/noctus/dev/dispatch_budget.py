@@ -28,10 +28,9 @@ Usage (manual log path — orchestrator calls after each engineer dispatch)
 Auto-capture (2026-12-04)
     The per-slice ROW is written automatically by the integrate/enqueue path
     (`task_branch` slice-score gate -> `dispatch_token_log.log_completion`,
-    same ledger, the completion schema). `log_dispatch` (this input/output
-    token schema) has written no row on origin/ledgers; the token auto-fill
-    is tracked by NOC-REMEDIATE[dispatch-token-autofill] in
-    `dispatch_token_log.py`.
+    same ledger, the completion schema), which also fills the token count
+    (`slice_tokens`). `log_dispatch` (this input/output token schema) has
+    written no row on origin/ledgers.
 
 NDJSON schema (one line per dispatch):
     {
