@@ -48,8 +48,7 @@ def test_b1_retry_sends_does_not_send_while_the_switch_is_off(env):
     env.receive("e1")
     env.sink._fail_times = 1
     env.decider._queue.append(SendDecision("send", "x", draft={"text": "hi"}))
-    with pytest.raises(RuntimeError):
-        env.svc.run_next(env.quiet_handler, "w1", org_id=ORG_A)
+    assert env.svc.run_next(env.quiet_handler, "w1", org_id=ORG_A).finish.enqueued is False
     env.svc.set_switch(ORG_A, AGENT, False, actor=U1, reason="incident")
     assert env.svc.retry_sends(ORG_A) == 0 and env.sink.sent == {}
     assert len(env.svc.pending_sends(ORG_A)) == 1  # kept, not lost

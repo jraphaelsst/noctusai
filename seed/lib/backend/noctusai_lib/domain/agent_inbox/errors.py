@@ -49,6 +49,10 @@ class SendNotAllowed(Exception):
     """A send was attempted in a run whose approval event is not an approved, in-time decision."""
 
 
+class SwitchOff(SendNotAllowed):
+    """The agent's switch is off at the moment of the decision: nothing was sent, and the run's events are released, not lost."""
+
+
 class LedgerInvalid(Exception):
     """The database refused the shape of a call (blank reason, missing draft, unknown outcome)."""
 
@@ -56,6 +60,6 @@ class LedgerInvalid(Exception):
 __all__ = [
     "APROVACAO_NAO_ENCONTRADA", "AgentInboxError", "ApprovalNotFound", "ENVIO_NAO_PERMITIDO", "EXECUCAO_JA_ENCERRADA",
     "EXECUCAO_NAO_ENCONTRADA", "LEASE_PERDIDA", "LIMITE_DE_TEMPORIZADORES", "LeaseLost", "LedgerInvalid", "MOTIVO_OBRIGATORIO",
-    "RASCUNHO_OBRIGATORIO", "RunAlreadyFinished", "RunNotFound", "SendNotAllowed", "TEMPORIZADOR_NAO_ENCONTRADO",
+    "RASCUNHO_OBRIGATORIO", "RunAlreadyFinished", "RunNotFound", "SendNotAllowed", "SwitchOff", "TEMPORIZADOR_NAO_ENCONTRADO",
     "TimerCapReached", "TimerNotFound", "conflict", "invalid",
 ]
