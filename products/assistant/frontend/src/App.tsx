@@ -12,11 +12,12 @@ import infra from '@noctusai/seed/infra';
 import type { NavGroupWithRoute } from "@noctusai/lib";
 import type { NavGroup } from "@noctusai/lib/design-system";
 import {
-  LayoutDashboard, Users, Home, MessageCircle, MessageSquare, Smartphone, Settings, ClipboardCheck, ListChecks, Plus,
+  LayoutDashboard, Users, Home, MessageCircle, MessageSquare, Smartphone, Settings, ClipboardCheck, ListChecks,
 } from "lucide-react";
 
 import { useEu } from "@/processos/hooks";
 import { semProcessos } from "@/processos/errors";
+import { ABAS_PROCESSOS } from "@/pages/processos/abas";
 
 // Pages
 const Landing = lazy(() => import("@/pages/Landing"));
@@ -33,7 +34,7 @@ const Conexao = lazy(() => import("@/pages/Conexao"));
 // The owner's conversations (seed `WhatsAppInbox` organ).
 const Conversas = lazy(() => import("@/pages/Conversas"));
 const Avaliacao = lazy(() => import("@/pages/avaliacao/Avaliacao"));
-// Processos de venda (rev6): THREE screens -- the list, one case, Nova proposta. Acessos/Avisos left the menu (they redirect).
+// Processos de venda (rev8): the module (tabs = URLs), one case (tabs = URLs), Nova proposta (steps). Acessos/Avisos left the menu (they redirect).
 const ProcessosLista = lazy(() => import("@/pages/processos/ProcessosLista"));
 const ProcessoFicha = lazy(() => import("@/pages/processos/ProcessoFicha"));
 const RegistrarProposta = lazy(() => import("@/pages/processos/RegistrarProposta"));
@@ -48,7 +49,6 @@ const PROCESSOS: NavGroupWithRoute = {
   defaultOpen: true,
   items: [
     { name: "Processos", href: "/processos", icon: ListChecks, route: "processos" },
-    { name: "Nova proposta", href: "/processos/novo", icon: Plus, route: "processos_novo" },
   ],
 };
 const PRINCIPAL: NavGroupWithRoute = {
@@ -110,11 +110,13 @@ export default createProductApp({
   routes: [
     { path: "/", component: Inicio },
     { path: "/processos", component: ProcessosLista },
+    // Each tab of the module is a static route: a case id (`/processos/:id`) can never be mistaken for a tab.
+    ...ABAS_PROCESSOS.map((aba) => ({ path: `/processos/${aba}`, component: ProcessosLista })),
     { path: "/processos/novo", component: RegistrarProposta },
     { path: "/processos/acessos", component: IrParaProcessos },
     { path: "/processos/avisos", component: IrParaProcessos },
     { path: "/painel", component: Dashboard },
-    { path: "/processos/:id", component: ProcessoFicha },
+    { path: "/processos/:id/*", component: ProcessoFicha },
     { path: "/conversas", component: Conversas },
     { path: "/conexao", component: Conexao },
     { path: "/avaliacao", component: Avaliacao },

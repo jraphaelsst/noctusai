@@ -5,6 +5,8 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { ReactElement } from "react";
 
 import { createQueryClient } from "@noctusai/lib";
+import { ConfirmProvider } from "@noctusai/lib/components";
+import { ABAS_PROCESSOS } from "@/pages/processos/abas";
 import ProcessosLista from "@/pages/processos/ProcessosLista";
 import ProcessoFicha from "@/pages/processos/ProcessoFicha";
 import RegistrarProposta from "@/pages/processos/RegistrarProposta";
@@ -20,13 +22,16 @@ export function montar(path: string) {
   const qc = cliente();
   render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/processos" element={<ProcessosLista />} />
-          <Route path="/processos/novo" element={<RegistrarProposta />} />
-          <Route path="/processos/:id" element={<ProcessoFicha />} />
-        </Routes>
-      </MemoryRouter>
+      <ConfirmProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/processos" element={<ProcessosLista />} />
+            {ABAS_PROCESSOS.map((aba) => <Route key={aba} path={`/processos/${aba}`} element={<ProcessosLista />} />)}
+            <Route path="/processos/novo" element={<RegistrarProposta />} />
+            <Route path="/processos/:id/*" element={<ProcessoFicha />} />
+          </Routes>
+        </MemoryRouter>
+      </ConfirmProvider>
     </QueryClientProvider>,
   );
   return qc;
@@ -34,7 +39,7 @@ export function montar(path: string) {
 
 export function montarNo(el: ReactElement) {
   const qc = cliente();
-  render(<QueryClientProvider client={qc}><MemoryRouter>{el}</MemoryRouter></QueryClientProvider>);
+  render(<QueryClientProvider client={qc}><ConfirmProvider><MemoryRouter>{el}</MemoryRouter></ConfirmProvider></QueryClientProvider>);
   return qc;
 }
 

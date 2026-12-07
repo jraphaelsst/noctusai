@@ -156,3 +156,114 @@ Server facts the screens may rely on: a `desistida` case is closed (listed under
 
 Not in rev7 (owner has not decided / other half): L8 (responsible and deadline UI), blocking the deed/bank contract before the contract is approved, L2, L4, L5, L13, L14, L16, L17 (frontend).
 Migration `404_processo_rev7_lista.sql`: apply BEFORE the image (new function + one more terminal event + a backfill; the previous image ignores all of it).
+
+## rev8 (2026-12-07): status and progress on every row, and the sales dashboard. Server half. Every wire change is ADDITIVE
+
+Goldens in `products/assistant/frontend/src/processos/__goldens__/` (`lista_*`, `ficha_*`, `catalogo*`, `metricas*`) are the truth of every shape. The metrics are computed from the EVENT LOG only (no table of their own).
+
+### 1. List rows and ficha (new keys)
+
+- `status: {codigo, rotulo}`, one closed enum, in the staff row, the corretor row and the ficha: `nova, em_avaliacao, devolvida, em_negociacao, expirada, documentos, contrato, sinal, financiamento, escritura, registro, encerramento, concluida, recusada, desistida, preterida, cancelada`.
+  Derivation: `recebida`=nova, `em_avaliacao`, `devolvida_ao_corretor`=devolvida, `em_negociacao` and `contraproposta`=em_negociacao, `expirada`, a running sale (`em_andamento`)=the code of its MAIN STAGE (`etapa_principal.trilha`: documentos ... encerramento), `encerrado`=concluida, `recusada`, `desistida`, `preterida`, `cancelado`=cancelada. (`ficha.desfecho.codigo` keeps its rev7 spelling `cancelado`; `status.codigo` is `cancelada`.)
+- `GET /catalogo` (both roles): `status: [{codigo, rotulo}]` in the order above (the legend; the first 12 are the open ones). `versao_catalogo` = `2026-12-07.1`.
+- `progresso: {feitas, total, etapas: [{trilha, rotulo, estado}]} | null`: the tracks the accepted terms opened, in ruler order; `estado` = `nao_iniciada | em_andamento | concluida`; `feitas` = how many are `concluida`. `null` before the acceptance. A cancelled/reopened sale keeps its tracks (progress as it stood). The corretor row carries the same shape with the plain labels ("Documentos", "Contrato"...).
+- `valor_proposto_centavos` (int | null: the accepted value once accepted, else the last round's) and `fase` are on BOTH rows; `imovel.codigo` already was. The corretor sees only what his status view already shows (his own case's value); his row still has no buyer, no responsible, no internal next action.
+- The proposal's BANK on the corretor's `GET /{id}/status` (only on a case he can already open; any other case is `403 sem_acesso` as before): each item of `propostas[]` and `valores` carry `banco` (the catalogue code, e.g. `caixa`, `outro`) and, when `banco` is `outro` and the text was typed, `banco_texto`. Cash offers: BOTH keys are ABSENT (not null). `banco_texto` follows the offer (`propostas[i]` has the text of round i; `valores` the text of the accepted offer, else of the last round). The text lives in a text row referenced by the new event key `banco_texto_id`: offers registered BEFORE rev8 never recorded that id, so they show `banco: "outro"` WITHOUT `banco_texto` (the typed text of those is not recoverable from the log). Nothing else of the composition was widened.
+- STAFF (dono and admin, ficha and `GET /{id}/propostas`): the typed bank rides INSIDE the composition, the shape the UI reads: `proposta.rodadas[i].composicao.banco` / `.banco_texto`, the same on `proposta.ultima.composicao` and on each item of `GET /{id}/propostas`; new `proposta.composicao_aceita` (the accepted composition with its `banco_texto`, `null` before the acceptance). `banco_texto` is present only when `banco` is `outro` and a text was typed (pre-rev8 offers: absent, see above); never for another bank or cash.
+
+### 2. `GET /api/assistant/processos/metricas?periodo=30d|90d|12m|tudo`
+
+Staff only (dono and admin). A corretor: `403 {code: "papel_insuficiente", exige: "staff"}` (before the parameter is judged); a bad `periodo`: `422 {code: "filtro_invalido"}`. Default `90d`. No commission, tax or financeiro figure anywhere.
+
+`prazos_das_pessoas` (new, at the end of `data`): the table "Prazos de cada pessoa", whole org, no row cap, from the same cases the other numbers read (no extra store call): `[{user_id, nome, atrasados, hoje, proximos, depois, sem_prazo, total}]`, one row per CURRENT RESPONSIBLE (section 4 of this chapter) of an OPEN case; ended cases are excluded, and so are cases whose responsible is missing. Each open case lands in exactly ONE bucket, by its deadlines (the next actions of its tracks and of the proposal): `atrasados` = any deadline before today (the list's own late rule, `contadores.atrasados`); else `hoje` = the nearest deadline is today; else `proximos` = the nearest is 1 to 7 days after today; else `depois` = further away; `sem_prazo` = no next action carries a deadline. Days are Sao Paulo days. `total` = the sum of the five buckets = the person's open cases, so `sum(atrasados)` equals `meta.contadores.atrasados` of the list, `sum(total)` equals the open total of the list and every row equals the list's `facetas.pessoas` count for `situacao=abertos`. Order: most `atrasados`, then `total`, then name. (`depois` is additive to the five names asked for: the UI's "Depois" bar is `depois`, "Proximos 7 dias" = `hoje + proximos` or `proximos` alone as the screen prefers.) The BFF forwards `/api/processos/metricas?periodo=` untouched.
+
+```
+{data: {
+  periodo:  {chave, de, ate},                 // Sao Paulo dates (YYYY-MM-DD), both ends inclusive
+  anterior: {de, ate} | null,                 // null for "tudo"
+  resumo:   {<metric>: {valor: number|null, anterior: number|null}, ...},
+  funil:    [{codigo: "propostas"|"em_negociacao"|"aceitas"|"contrato_assinado"|"concluidas", rotulo, quantidade, valor_centavos}],
+  por_status: [{codigo, rotulo, quantidade, valor_centavos}],     // the 12 OPEN codes, in order, zeros included
+  por_mes:  [{mes: "YYYY-MM", recebidas, aceitas, concluidas, valor_aceito_centavos}],   // every month of the period, zeros included
+  etapas:   [{trilha, rotulo, dias_mediana: number|null, em_andamento}],   // "proposta" first, then the tracks in ruler order
+  corretores: [{user_id, nome, propostas, aceitas, taxa_aceite_bps: int|null, valor_aceito_centavos}],   // by value accepted, then proposals
+  perdas:   [{codigo: "recusada"|"desistida"|"preterida"|"cancelada", rotulo, quantidade}],   // all four, zeros included
+  parados:  [{processo_id, imovel_titulo, comprador_nome, status: {codigo, rotulo}, dias_sem_movimento}],   // <= 10, worst first
+  meta:     {casos_analisados, teto, truncado: bool, gerado_em}
+}}
+```
+
+**Periods.** `30d` / `90d`: the last N Sao Paulo days INCLUDING today; `anterior` = the N days right before. `12m`: the 12 calendar months ending with the current one; `anterior` = the 12 before. `tudo`: from the day of the first proposal; `anterior` null. A day is the Sao Paulo calendar day of the event (a proposal at 22:30 local is that day even though UTC says tomorrow).
+
+**Two bases, never mixed inside one number.** *Cohort* = the proposals RECEIVED in the period, followed to wherever they are now (funnel, taxa de aceite, corretores). *Flow* = events that happened in the period, by the date of that event (aceitas, concluidas, por_mes, perdas, medians, etapas). *Snapshot* = the state right now (`por_status`, `parados`, the two "valor em ..." numbers; their `anterior` is the same snapshot at the START of the current period, rebuilt from the log).
+
+Metrics of `resumo` (all `null` when there is nothing to measure; a rate with no denominator is `null`; a window that ends before the first proposal ever is `null`, not 0):
+
+- `propostas_recebidas`: cases whose `proposta_registrada` falls in the period (cohort size).
+- `propostas_aceitas`: cases whose FIRST `proposta_aceita` falls in the period (flow). A case cancelled after the acceptance STILL counts (it was accepted); a reopened one is counted once.
+- `taxa_aceite_bps`: of the cohort received in the period, how many were ever accepted, in basis points (10000 = 100%); open cases stay in the denominator (the cohort is judged as it stands today). Equals `funil.aceitas / funil.propostas`.
+- `valor_em_negociacao_centavos`: snapshot, sum of the value of cases in the proposal phase still alive (`recebida`, `em_avaliacao`, `devolvida_ao_corretor`, `em_negociacao`, `contraproposta`; `expirada` is not counted). Value = the last round's `valor_proposto_centavos`.
+- `valor_em_vendas_centavos`: snapshot, sum of the accepted value of cases `em_andamento` (accepted, not concluded, not cancelled; a cancelled-then-reopened case counts again from its reopening).
+- `vendas_concluidas`: cases CURRENTLY `encerrado` whose conclusion falls in the period (flow, date of `processo_encerrado`). A reopened sale is not concluded until it is closed again, and then counts on the new date. `valor_vendido_centavos`: their accepted value (null when none).
+- `dias_ate_aceite_mediana`: median days (1 decimal, fractional) from `proposta_registrada` to the first `proposta_aceita`, over the cases accepted in the period.
+- `dias_ate_conclusao_mediana`: median days from the first `proposta_aceita` to the conclusion, over the cases concluded in the period.
+- `rodadas_mediana`: median number of rounds (the buyer's offer is round 1) of the cases accepted in the period.
+- `desconto_sobre_tabela_bps_mediana`: median of `(tabela - aceito) / tabela` in basis points over the cases accepted in the period (positive = sold below the price table, negative = above); `tabela` = the imovel's CURRENT table price (today's, not the one of the day), cases whose imovel has no price are left out.
+
+`funil` (cohort; a case counts in every step it reached, so the numbers never go up down the list): `propostas` = all received; `em_negociacao` = reached `em_negociacao`/`contraproposta` at some moment, or was accepted; `aceitas` = ever accepted; `contrato_assinado` = accepted and the purchase-contract track reached `assinado`; `concluidas` = accepted and CURRENTLY `encerrado`. `valor_centavos` = sum of the case values in the step.
+`perdas` (flow): cases CURRENTLY refused, given up, outbid or cancelled whose end falls in the period. A cancelled case later reopened is not a loss.
+`etapas`: `dias_mediana` = median days from the acceptance to the moment the track reached its final state, for the tracks that finished in the period (`proposta`: received -> accepted, for those accepted in the period); `em_andamento` = open cases that have the track and have not finished it now (`proposta`: open cases in the proposal phase).
+`parados`: open cases (not closed) whose last event that is not bookkeeping (`acesso_*`, `financeiro_*`) was 7 or more Sao Paulo days ago; the 10 worst.
+
+**Bounded reads.** One call reads: the index pages of the cases that can matter (every open case + closed cases that moved since the previous period began; 1 page per 1 000 rows), ONE batch trip of the event log per 100 cases, then one read each of the imoveis, the people (+ the org's grants) and the stalled cases' buyer names: `3 + ceil(n/1000) + ceil(n/100)` store calls for `n` cases, independent of how many events they have. Ceiling `meta.teto` = 1 000 cases (<= 10 log trips, the whole log of each case travels). Past it the NEWEST 1 000 are analysed and `meta.truncado` is `true` (the UI must say "números parciais"); it is never a silently short number. Not built, proposed: at about 2 000 cases (or when this takes more than a few seconds) a `processo_metricas_fatos` projection (one row per case: dates of received/accepted/ended, value, state, track finish dates), maintained by the same sync projection that keeps `processo_indice`, so the dashboard reads rows and not logs.
+
+### 3. The list: order by stage, filters, facets (decisions of 2026-12-07)
+
+**Order of `GET /` (every list, done in the API BEFORE paging, so a cursor walks one stable order).** (1) The funnel stage, which is the row's own `status.codigo`, in catalogue order: `nova, em_avaliacao, devolvida, em_negociacao, expirada, documentos, contrato, sinal, financiamento, escritura, registro, encerramento`; the UI can draw one heading per `status.codigo` change. (2) Inside a stage: the nearest CURRENT deadline first (the deadline of the case's most urgent open next action = `agora.prazo`; overdue on top), cases with no deadline after. (3) Ended cases (`concluida` and the lost ones) always last (`situacao=todos|encerrados`), the most recent end first. Tiebreak everywhere: last movement (newest first), then `processo_id`. The old "unseen first" sort is gone (`filtro=nao_vistos` stays, and the badge). A corretor sees no deadlines: inside a stage his cases go by last movement. The default list still shows open cases only.
+
+**Query params (combinable with `filtro`, `etapa`, `q`, `corretor`, `situacao`; applied before paging, `total` is the filtered total):**
+- `status=<codigo>[,<codigo>...]`: any of the 17 codes (OR). Unknown / empty -> `422 {code:"filtro_invalido"}`. Allowed for the corretor.
+- `pessoa=<user_id>` (staff only; a corretor sending it gets `422 filtro_invalido`, like his `corretor=`): cases whose CURRENT RESPONSIBLE (section 4: every case has one, ended ones belong to the post-sale responsible) is that user. Not a uuid -> `422 filtro_invalido`.
+- `filtro=comigo` ("Minhas tarefas", staff): OPEN cases whose CURRENT STEP the viewer is the one to act on. Normally that is the case's current responsible (section 4). While the contract awaits approval (`contrato` track `aguardando_aprovacao`) the step is the approval: the case is returned to EVERY user who can approve it (dono, and every user holding `minuta.aprovar`; either one suffices), and NOT to a responsible who cannot approve. The responsible does not change (`com_quem` stays). Ended cases never. `total` and `contadores.comigo` are truthful per viewer. Approvers are also told (notice `minuta_enviada`) when a contract is sent for approval.
+
+**Who approves contracts (revocable): the dono role AND every user holding `minuta.aprovar`; either suffices.** It is the existing per-user capability `minuta.aprovar` in `processo_permissoes`, never a role change and never `processos.dono` (so an approver who is only `admin` still has no financeiro: `403` on every financeiro route). AAL2 stays required for `minuta_aprovada` (`403 aal2_obrigatorio` without it). Revoking the row removes the task, the `minuta_aprovada` step from `passos_possiveis` and the permission (`403 papel_insuficiente`), with no deploy.
+
+**`facetas`** (new top-level key beside `data`, `total`, `meta`; DEVIATION from the brief's `meta.facetas`: it is NOT under `meta`, the UI reads `response.facetas`). Response: `{data: [...], total, meta: {...}, facetas: {...}}`:
+```
+facetas: { status:  [{codigo, rotulo, quantidade}],      // catalogue order; only codes with quantidade > 0, plus the selected ones even at 0
+           pessoas: [{user_id, nome, quantidade}] }       // staff only: the key is ABSENT for a corretor; quantidade desc, then nome
+```
+Each facet counts the list with every OTHER filter applied (situacao, filtro, etapa, corretor, q and the other facet's filter) but NOT its own. `pessoas` counts the same "current responsible" as the filter. `meta.contadores` ignore `status` / `pessoa`. `meta.responsaveis_validos` (bool for staff, `null` for a corretor): `false` means a required org setting of section 4 is missing/invalid.
+
+### 4. Who is responsible: NO ORPHAN CASES (decisions of 2026-12-07; REPLACES the free choice of responsible after the acceptance)
+
+Every case, in every status, always has ONE active responsible person: `com_quem` of the row, `agora.com_quem` of the ficha, the `pessoa=` filter and the `pessoas` facet all use the same derivation. The first ACTIVE person of the chain (a person who is inactive or left the org never counts; the chain always ends in the post-sale responsible):
+
+| Case | Responsible |
+|---|---|
+| Ended: `concluida`, `recusada`, `desistida`, `preterida`, `cancelada` (also the ones that already exist) | the post-sale responsible |
+| Proposal phase (`nova`, `em_avaliacao`, `devolvida`, `em_negociacao`, `expirada`) | the responsible of its next action, else the case's corretor, else the post-sale responsible |
+| Accepted sale, until the keys are delivered | the default responsible, for every step (documentos, contrato, sinal, financiamento/escritura, registro, closing payment) |
+| Key handover (closing track in `vendedor_pago` / `chaves_agendadas`, keys not yet delivered) | the case's corretor, else the post-sale responsible |
+| Keys delivered, invoice not yet issued | the default responsible, who issues the invoice |
+| Keys delivered AND invoice issued (`chaves_entregues` and `nota_fiscal_emitida` both in the log), still open | the post-sale responsible |
+
+Steps are not forced into an order: an invoice issued BEFORE the keys stays with the default responsible until the handover (the handover is the corretor's), and once the keys are delivered the case goes to the post-sale responsible. Sending the invoice to the parties is undecided and NOT built; the server never asks a client for documents (that stays with the default responsible; no automation). Reopening an ended case restores the normal rule (`processo_reaberto` -> accepted sale). An approval never changes the responsible. DERIVED ON READ from the case's log and main stage: nothing is written, so existing cases (ended ones included) have it with no backfill, and changing the person in the configuration moves every case at once with no migration of cases. A responsible stored by an old `proxima_acao_definida` is ignored.
+
+**Ended cases have no deadline** (`agora.prazo` null; a deadline for them is to be defined later, as the entry to post-sale), and they stay out of `filtro=comigo` ("Para fazer") and out of the late counts even though they have a responsible. "Minhas tarefas" (`filtro=comigo`) is defined in section 3. Nothing else is built for post-sale or pre-sale: this is only who the case is with.
+
+**The two org settings are REQUIRED by the module** (data, not code; no user id in the code): two capabilities in `social_wiring.processo_permissoes`, each held by exactly ONE ACTIVE member: `processos.responsavel` (default responsible) and `processos.pos_venda` (post-sale responsible; to reassign later to a post-sale team, move the row). A missing, duplicated or inactive holder is LOUD, never a null person:
+- `GET /api/assistant/processos/configuracao` (staff): `{responsavel_padrao:{user_id, capacidade, problema}, responsavel_pos_venda:{...}, validos}`; `problema` = `null | nao_configurado | mais_de_um_titular | inativo`. The deploy check reads `data.validos == true`. `meta.responsaveis_validos` on the list (`null` for a corretor) carries the same, for a banner.
+- The commands that would orphan a case are refused: `proposta_aceita` needs both people; `proposta_recusada`, `proposta_desistida`, `processo_cancelado`, `processo_encerrado` need the post-sale one. Answer `409 {code:"responsaveis_nao_configurados", detail, faltando:["responsavel_padrao"|"responsavel_pos_venda"]}`.
+- While a setting is invalid the derivation still falls through the chain (an inactive default responsible: the sale shows the post-sale one); `com_quem` is `null` only if the post-sale responsible itself is missing/inactive (and then the commands above are refused).
+- Production: migration `405_processo_rev8_responsavel_padrao.sql` (apply BEFORE the image: it widens the CHECK so the capability rows can exist). The two capability rows are configured by the operator for each org (the release steps live outside this repository); then `GET /configuracao` must answer `validos: true`. The approvers are users holding `minuta.aprovar` (plus the dono role); an approver stays an org `admin`, never `processos.dono`, and `/eu` `capacidades` lists only `minuta.aprovar` / `processos.dono` (the two configuration capabilities are not shown to the UI). Moving a configured person is data only: the holders are read from `processo_permissoes` on EVERY request (no cache anywhere), so changing the single `processos.pos_venda` row re-derives every ended case, and the post-sale step of the open ones, on the very next request, with no migration of cases. TWO holders of the same capability: NONE is used (never a silent pick; a warning is logged), `GET /configuracao` says `problema: mais_de_um_titular` and `validos: false`, the commands that need the person are refused with the 409 above, and the chain falls through (open sales go to the default responsible; ended cases have `com_quem: null` until exactly one holder remains). To hand over: delete the old row and insert the new one in one transaction (or insert first and delete right after: the gap shows the banner, nothing else).
+
+### 5. Setting the deadline (no automatic deadline per stage: a product decision)
+
+Command `proxima_acao_definida`, `POST /{id}/comandos/proxima_acao_definida`, staff (dono/admin; a corretor gets `403`). Works in the proposal phase and after the acceptance. It is NOT in `passos_possiveis`; the screen offers "Definir prazo" from `ficha.pode.definir_responsavel_prazo` (`true` for staff on an open case; `false` for a corretor and for an ended case, where the command answers `409 processo_encerrado|processo_cancelado`).
+
+Accepted sale (what the UI sends: the deadline only, no responsible):
+```
+{ "expected_version": <int>, "trilha": "<ficha.etapa_principal.trilha: documentos|contrato|sinal|financiamento|escritura|registro|encerramento>", "prazo": "YYYY-MM-DD" }
+```
+`prazo`: today or later (`422 prazo_no_passado`); `null` = no deadline. `texto` is optional here (server default `"Prazo: <etapa>"`). Sending `responsavel_user_id` for an accepted sale is `422 campo_invalido` (chave `responsavel_user_id`): the responsible is the organisation's. Proposal phase (unchanged): `{expected_version, trilha: "proposta", responsavel_user_id, prazo, texto}`, responsible and text required. Answer `200` with the refreshed view like every command. Undo: `proxima_acao_removida {trilha, expected_version}`.

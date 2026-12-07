@@ -1,0 +1,14 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos?status=nao_existe",
+    "body": null
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "detail": "Filtro inválido.",
+      "code": "filtro_invalido"
+    }
+  }
+}

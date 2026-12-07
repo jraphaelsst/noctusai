@@ -14,6 +14,12 @@
           "versao": 3,
           "fase": "cancelado",
           "modalidade": null,
+          "status": {
+            "codigo": "preterida",
+            "rotulo": "Outra proposta aceita"
+          },
+          "progresso": null,
+          "valor_proposto_centavos": 100000000,
           "imovel": {
             "codigo": "AP003",
             "titulo": "Sobrado 3"
@@ -32,7 +38,11 @@
             }
           },
           "regua": [],
-          "com_quem": null,
+          "com_quem": {
+            "user_id": "00000000-0000-4000-8000-000000000003",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
           "proxima_acao": null,
           "prazo_situacao": "sem_prazo",
           "nao_vistos": 3,
@@ -40,16 +50,26 @@
           "flags": [],
           "agora": {
             "frase": "Outra proposta foi aceita para este imóvel.",
-            "com_quem": null,
+            "com_quem": {
+              "user_id": "00000000-0000-4000-8000-000000000003",
+              "nome": "Gilson"
+            },
             "prazo": null
-          }
+          },
+          "comissao_total_centavos": null
         },
         {
           "visao": "completa",
-          "processo_id": "00000000-0000-4000-8000-000000000003",
+          "processo_id": "00000000-0000-4000-8000-000000000004",
           "versao": 3,
           "fase": "cancelado",
           "modalidade": null,
+          "status": {
+            "codigo": "desistida",
+            "rotulo": "Desistida"
+          },
+          "progresso": null,
+          "valor_proposto_centavos": 100000000,
           "imovel": {
             "codigo": "AP003",
             "titulo": "Sobrado 3"
@@ -68,7 +88,11 @@
             }
           },
           "regua": [],
-          "com_quem": null,
+          "com_quem": {
+            "user_id": "00000000-0000-4000-8000-000000000003",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
           "proxima_acao": null,
           "prazo_situacao": "sem_prazo",
           "nao_vistos": 2,
@@ -76,16 +100,26 @@
           "flags": [],
           "agora": {
             "frase": "O comprador desistiu da proposta.",
-            "com_quem": null,
+            "com_quem": {
+              "user_id": "00000000-0000-4000-8000-000000000003",
+              "nome": "Gilson"
+            },
             "prazo": null
-          }
+          },
+          "comissao_total_centavos": null
         },
         {
           "visao": "completa",
-          "processo_id": "00000000-0000-4000-8000-000000000004",
+          "processo_id": "00000000-0000-4000-8000-000000000005",
           "versao": 3,
           "fase": "cancelado",
           "modalidade": null,
+          "status": {
+            "codigo": "recusada",
+            "rotulo": "Recusada"
+          },
+          "progresso": null,
+          "valor_proposto_centavos": 100000000,
           "imovel": {
             "codigo": "AP003",
             "titulo": "Sobrado 3"
@@ -104,7 +138,11 @@
             }
           },
           "regua": [],
-          "com_quem": null,
+          "com_quem": {
+            "user_id": "00000000-0000-4000-8000-000000000003",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
           "proxima_acao": null,
           "prazo_situacao": "sem_prazo",
           "nao_vistos": 2,
@@ -112,16 +150,61 @@
           "flags": [],
           "agora": {
             "frase": "Proposta recusada.",
-            "com_quem": null,
+            "com_quem": {
+              "user_id": "00000000-0000-4000-8000-000000000003",
+              "nome": "Gilson"
+            },
             "prazo": null
-          }
+          },
+          "comissao_total_centavos": null
         },
         {
           "visao": "completa",
-          "processo_id": "00000000-0000-4000-8000-000000000005",
+          "processo_id": "00000000-0000-4000-8000-000000000006",
           "versao": 54,
           "fase": "encerrado",
           "modalidade": "financiado",
+          "status": {
+            "codigo": "concluida",
+            "rotulo": "Concluída"
+          },
+          "progresso": {
+            "feitas": 6,
+            "total": 6,
+            "etapas": [
+              {
+                "trilha": "documentos",
+                "rotulo": "Documentos e certidões",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "contrato",
+                "rotulo": "Contrato de compra e venda",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "sinal",
+                "rotulo": "Sinal",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "financiamento",
+                "rotulo": "Financiamento",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "registro",
+                "rotulo": "Registro",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "encerramento",
+                "rotulo": "Encerramento",
+                "estado": "concluida"
+              }
+            ]
+          },
+          "valor_proposto_centavos": 97000000,
           "imovel": {
             "codigo": "AP001",
             "titulo": "Apartamento 1"
@@ -195,7 +278,11 @@
               }
             }
           ],
-          "com_quem": null,
+          "com_quem": {
+            "user_id": "00000000-0000-4000-8000-000000000003",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
           "proxima_acao": null,
           "prazo_situacao": "sem_prazo",
           "nao_vistos": 6,
@@ -203,9 +290,13 @@
           "flags": [],
           "agora": {
             "frase": "Venda concluída.",
-            "com_quem": null,
+            "com_quem": {
+              "user_id": "00000000-0000-4000-8000-000000000003",
+              "nome": "Gilson"
+            },
             "prazo": null
-          }
+          },
+          "comissao_total_centavos": 5000000
         }
       ],
       "total": 4,
@@ -214,10 +305,11 @@
           "nao_vistos": 4,
           "todos": 4,
           "encerrados": 4,
-          "comigo": 3,
+          "comigo": 0,
           "atrasados": 0,
           "decisao": 0
         },
+        "responsaveis_validos": true,
         "nao_vistos_total": 13,
         "proximo_cursor": null,
         "financeiro": {
@@ -226,6 +318,37 @@
           "liquido_centavos": 0,
           "processos_com_financeiro": 0
         }
+      },
+      "facetas": {
+        "status": [
+          {
+            "codigo": "concluida",
+            "rotulo": "Concluída",
+            "quantidade": 1
+          },
+          {
+            "codigo": "recusada",
+            "rotulo": "Recusada",
+            "quantidade": 1
+          },
+          {
+            "codigo": "desistida",
+            "rotulo": "Desistida",
+            "quantidade": 1
+          },
+          {
+            "codigo": "preterida",
+            "rotulo": "Outra proposta aceita",
+            "quantidade": 1
+          }
+        ],
+        "pessoas": [
+          {
+            "user_id": "00000000-0000-4000-8000-000000000003",
+            "nome": "Gilson",
+            "quantidade": 4
+          }
+        ]
       }
     }
   }

@@ -8,7 +8,7 @@
     "status": 200,
     "body": {
       "data": {
-        "versao_catalogo": "2026-12-06.1",
+        "versao_catalogo": "2026-12-07.1",
         "fases": [
           "proposta",
           "em_andamento",
@@ -202,6 +202,76 @@
             "quem_pode_silenciar": [
               "dono"
             ]
+          }
+        ],
+        "status": [
+          {
+            "codigo": "nova",
+            "rotulo": "Nova"
+          },
+          {
+            "codigo": "em_avaliacao",
+            "rotulo": "Em avaliação"
+          },
+          {
+            "codigo": "devolvida",
+            "rotulo": "Devolvida ao corretor"
+          },
+          {
+            "codigo": "em_negociacao",
+            "rotulo": "Em negociação"
+          },
+          {
+            "codigo": "expirada",
+            "rotulo": "Expirada"
+          },
+          {
+            "codigo": "documentos",
+            "rotulo": "Documentos"
+          },
+          {
+            "codigo": "contrato",
+            "rotulo": "Contrato"
+          },
+          {
+            "codigo": "sinal",
+            "rotulo": "Sinal"
+          },
+          {
+            "codigo": "financiamento",
+            "rotulo": "Financiamento"
+          },
+          {
+            "codigo": "escritura",
+            "rotulo": "Escritura"
+          },
+          {
+            "codigo": "registro",
+            "rotulo": "Registro"
+          },
+          {
+            "codigo": "encerramento",
+            "rotulo": "Encerramento"
+          },
+          {
+            "codigo": "concluida",
+            "rotulo": "Concluída"
+          },
+          {
+            "codigo": "recusada",
+            "rotulo": "Recusada"
+          },
+          {
+            "codigo": "desistida",
+            "rotulo": "Desistida"
+          },
+          {
+            "codigo": "preterida",
+            "rotulo": "Outra proposta aceita"
+          },
+          {
+            "codigo": "cancelada",
+            "rotulo": "Cancelada"
           }
         ]
       }

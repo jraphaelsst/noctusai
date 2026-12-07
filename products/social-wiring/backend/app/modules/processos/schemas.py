@@ -118,9 +118,9 @@ class AcessoIn(Base):
 
 class ProximaAcaoIn(Base):
     trilha: StrictStr
-    responsavel_user_id: UUID
+    responsavel_user_id: Optional[UUID] = None     # proposal phase: required (checked by the domain); accepted sale: must be absent (rev8)
     prazo: Data = None
-    texto: StrictStr = Field(min_length=1, max_length=300)
+    texto: Optional[StrictStr] = Field(default=None, max_length=300)
 
 
 class ProximaAcaoRemovidaIn(Base):

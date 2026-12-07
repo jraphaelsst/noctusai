@@ -24,6 +24,8 @@ export interface SectionTab {
   icon?: React.ReactNode;
   /** `false` hides the tab and its route. Default true. */
   visible?: boolean;
+  /** Small marker after the label (an unread count, a dot). The caller keeps its own accessible text in it. */
+  badge?: React.ReactNode;
   render: () => React.ReactNode;
 }
 
@@ -34,11 +36,23 @@ export interface SectionTabsPageProps {
   description?: string;
   sections: SectionTab[];
   className?: string;
+  /**
+   * Named seam: replaces the `title`/`description` block with the caller's own header (a record page whose heading is the
+   * record, with its actions). The caller then owns the page's `<h1>`; `title` stays the tab list's accessible name.
+   */
+  header?: React.ReactNode;
+  /** `comfortable` = 44 px tabs with 16 px labels (older users). Default keeps the settings look. */
+  density?: 'default' | 'comfortable';
+  /**
+   * `underline` = a plain row of links with a 3 px line under the active one (a work screen's tabs), instead of the pill group.
+   * Same Radix tabs underneath: keyboard, roles and URL sync are identical. Default `pill`.
+   */
+  variant?: 'pill' | 'underline';
 }
 
 const trimBase = (basePath: string) => basePath.replace(/\/+$/, '');
 
-export function SectionTabsPage({ basePath, title, description, sections, className }: SectionTabsPageProps) {
+export function SectionTabsPage({ basePath, title, description, sections, className, header, density = 'default', variant = 'pill' }: SectionTabsPageProps) {
   const base = trimBase(basePath);
   const { pathname, search, hash } = useLocation();
   const navigate = useNavigate();
@@ -51,19 +65,40 @@ export function SectionTabsPage({ basePath, title, description, sections, classN
 
   return (
     <div className={cn('space-y-4', className)} data-testid="section-tabs-page">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">{title}</h1>
-        {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
-      </div>
+      {header ?? (
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">{title}</h1>
+          {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
+        </div>
+      )}
       <Tabs value={active.key} onValueChange={(key) => navigate(`${base}/${key}`)}>
-        <TabsList aria-label={title}>
-          {shown.map((s) => (
-            <TabsTrigger key={s.key} value={s.key} data-testid={`section-tab-${s.key}`}>
-              {s.icon ? <span className="mr-1.5 inline-flex">{s.icon}</span> : null}
-              {s.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        {/* A row that never wraps: on a narrow screen it scrolls sideways instead of breaking into lines. */}
+        <div className="relative -mx-1 max-w-full overflow-x-auto px-1 pb-1" data-testid="section-tabs-scroll">
+          <TabsList
+            aria-label={title}
+            className={cn(
+              density === 'comfortable' && 'h-11',
+              variant === 'underline' && 'h-auto w-full min-w-max justify-start gap-1 rounded-none border-b border-border bg-transparent p-0',
+            )}
+          >
+            {shown.map((s) => (
+              <TabsTrigger
+                key={s.key}
+                value={s.key}
+                data-testid={`section-tab-${s.key}`}
+                className={cn(
+                  density === 'comfortable' && 'h-9 px-4 text-base',
+                  variant === 'underline' &&
+                    'h-auto rounded-none border-b-[3px] border-transparent bg-transparent px-3.5 py-3 text-base font-medium text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none',
+                )}
+              >
+                {s.icon ? <span className="mr-1.5 inline-flex">{s.icon}</span> : null}
+                {s.label}
+                {s.badge ? <span className="ml-2 inline-flex">{s.badge}</span> : null}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
       </Tabs>
       <div role="tabpanel" aria-label={active.label} data-testid={`section-panel-${active.key}`}>
         {active.render()}

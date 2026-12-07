@@ -26,7 +26,6 @@
           "via": "financiamento_bancario"
         },
         "banco": "caixa",
-        "origem_financiamento": "vai_fazer_com_a_one",
         "valor_tabela_centavos": 1
       }
     }

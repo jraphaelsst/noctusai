@@ -81,6 +81,13 @@ async def get_catalogo(caller: Caller = Depends(LER)) -> dict[str, Any]:
     return {"data": catalog.catalogo(completo=caller.is_staff)}
 
 
+@router.get("/configuracao")
+@access_tier("service")
+async def get_configuracao(caller: Caller = Depends(LER), svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    """rev8: the two org settings the module requires (default + post-sale responsible) and whether each is valid. A deploy check reads `data.validos`."""
+    return {"data": await run_in_threadpool(svc.ler_configuracao, caller)}
+
+
 @router.get("/imoveis")
 @access_tier("service")
 async def get_imoveis(q: str = Query("", max_length=80), limit: int = Query(20, ge=1, le=20), caller: Caller = Depends(LER),
@@ -138,15 +145,24 @@ async def put_aliquota(request: Request, caller: Caller = Depends(ESCREVER), svc
 # --------------------------------------------------------------------------- list / create / reads
 
 
+@router.get("/metricas")
+@access_tier("service")
+async def get_metricas(periodo: Optional[str] = Query(None, max_length=10), caller: Caller = Depends(LER),
+                       svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    """rev8: the sales dashboard (staff only), straight from the event log. Declared before `/{pid}`: a literal path first."""
+    return (await run_in_threadpool(svc.metricas, caller, periodo))
+
+
 @router.get("")
 @router.get("/")
 @access_tier("service")
 async def get_lista(filtro: str = Query("todos", max_length=20), etapa: Optional[str] = Query(None, max_length=40), q: Optional[str] = Query(None, max_length=200),
                     limit: int = Query(30, ge=1, le=100), cursor: Optional[str] = Query(None, max_length=200),
                     corretor: Optional[str] = Query(None, max_length=40), situacao: Optional[str] = Query(None, max_length=20),
+                    status: Optional[str] = Query(None, max_length=400), pessoa: Optional[str] = Query(None, max_length=40),
                     caller: Caller = Depends(LER), svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
     return await run_in_threadpool(lambda: svc.lista(caller, filtro=filtro, etapa=etapa, q=q, limite=limit, cursor=cursor, corretor=corretor,
-                                                     situacao=situacao))
+                                                     situacao=situacao, status=status, pessoa=pessoa))
 
 
 @router.post("")

@@ -1,0 +1,48 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/propostas",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "rodada_n": 1,
+          "lado": "comprador",
+          "composicao": {
+            "valor_proposto_centavos": 100000000,
+            "sinal": {
+              "valor_centavos": 5000000,
+              "vencimento": "ate_48h",
+              "data": null
+            },
+            "entradas": [
+              {
+                "valor_centavos": 15000000,
+                "marco": "na_assinatura",
+                "data": null
+              }
+            ],
+            "fgts_centavos": 5000000,
+            "saldo": {
+              "valor_centavos": 75000000,
+              "via": "financiamento_bancario"
+            },
+            "banco": "outro",
+            "banco_texto": "Banco Pequeno S.A."
+          },
+          "validade": "2026-12-17",
+          "criado_em": "2026-12-01T12:00:00+00:00",
+          "criado_por": {
+            "nome": "Corretor A"
+          },
+          "resposta": null,
+          "respondida_em": null
+        }
+      ],
+      "total": 1
+    }
+  }
+}

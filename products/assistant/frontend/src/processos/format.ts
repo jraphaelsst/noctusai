@@ -4,6 +4,8 @@ import { isoToBr } from "@noctusai/lib/inputs";
 
 export const TZ = "America/Sao_Paulo";
 
+/** Whole reais, no cents ("R$ 43.500"): the commission figures of the owner's overview. */
+export const reais = (cents: number): string => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(cents / 100).replace(/\s/g, " ");
 export const brl = (cents: number | null | undefined): string => formatCents(cents);
 
 /** `YYYY-MM-DD` (or an instant) -> `dd/mm/aaaa`. */
@@ -48,4 +50,11 @@ export const PRAZO_LABEL: Record<string, string> = {
 export function fPrazo(prazo: string | null | undefined, situacao?: string): string {
   if (!prazo) return "sem prazo";
   return `${situacao === "atrasado" ? "atrasado desde" : situacao === "vence_hoje" ? "vence hoje," : "até"} ${fData(prazo)}`.replace(", ", " ");
+}
+
+/** The financing bank in words: the catalogue's label, or what was typed when the bank is "outro". `null` when the proposal is not financed or names none. */
+export function nomeDoBanco(banco: string | null | undefined, texto: string | null | undefined, bancos: { valor: string; rotulo: string }[] | undefined): string | null {
+  if (!banco) return null;
+  if (banco === "outro") return texto?.trim() || "Outro banco";
+  return bancos?.find((b) => b.valor === banco)?.rotulo ?? banco;
 }

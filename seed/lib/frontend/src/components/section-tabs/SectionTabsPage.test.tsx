@@ -73,4 +73,60 @@ describe('SectionTabsPage', () => {
     const { container } = renderAt('/configuracoes/conexoes', SECTIONS.map((s) => ({ ...s, visible: false })));
     expect(container.querySelector('[data-testid="section-tabs-page"]')).toBeNull();
   });
+
+  it('a caller header replaces the title block, a dynamic base keeps its own segment, and a tab can carry a badge', () => {
+    render(
+      <MemoryRouter initialEntries={['/casos/abc/b']}>
+        <Routes>
+          <Route
+            path="/casos/:id/*"
+            element={
+              <SectionTabsPage
+                basePath="/casos/abc"
+                title="Caso"
+                header={<h1>Sobrado 3</h1>}
+                density="comfortable"
+                sections={[
+                  { key: 'a', label: 'Resumo', render: () => <p>aa</p> },
+                  { key: 'b', label: 'Recados', badge: <span>2 novos</span>, render: () => <p>bb</p> },
+                ]}
+              />
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('heading', { name: 'Sobrado 3' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Caso' })).toBeNull();
+    expect(screen.getByText('2 novos')).toBeInTheDocument();
+    expect(screen.getByText('bb')).toBeInTheDocument();
+    expect(screen.getByTestId('section-tabs-scroll')).toBeInTheDocument();
+  });
+
+  it('variant="underline" draws the same tabs as a row with a line under the active one', () => {
+    render(
+      <MemoryRouter initialEntries={['/x/b']}>
+        <Routes>
+          <Route
+            path="/x/*"
+            element={
+              <SectionTabsPage
+                basePath="/x"
+                title="X"
+                variant="underline"
+                sections={[
+                  { key: 'a', label: 'Um', render: () => <p>aa</p> },
+                  { key: 'b', label: 'Dois', render: () => <p>bb</p> },
+                ]}
+              />
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const ativa = screen.getByRole('tab', { name: 'Dois' });
+    expect(ativa).toHaveAttribute('aria-selected', 'true');
+    expect(ativa.className).toContain('border-b-[3px]');
+    expect(screen.getByRole('tablist').className).not.toContain('bg-muted');
+  });
 });

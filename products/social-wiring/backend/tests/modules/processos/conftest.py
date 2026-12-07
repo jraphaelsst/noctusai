@@ -98,7 +98,8 @@ class Mundo:
             CORRETOR_B: {"papel": "corretor", "nome": "Corretor B", "telefone": "+5511999990005"},
             INATIVO: {"papel": "admin", "nome": "Inativo", "ativo": False},
         })
-        self.repo.permissoes[(ORG, MARINA)] = {"minuta.aprovar"}          # Marina approves minutas in THIS org
+        self.repo.permissoes[(ORG, MARINA)] = {"minuta.aprovar", "processos.responsavel"}       # approves minutas and is the default responsible
+        self.repo.permissoes[(ORG, GILSON)] = {"processos.pos_venda"}                          # the post-sale responsible (rev8: no orphan case)
         self.sender = FakeStaffLineSender()
         self.avisos = AvisosContados(self.repo, self.identidade, self.sender)
         self.cursor = FakeReadCursorStore(self.es)
@@ -194,7 +195,7 @@ def composicao_financiada(**over: Any) -> dict[str, Any]:
     """1.000.000,00 = sinal 50.000 + entrada 150.000 + FGTS 50.000 + financiamento 750.000 (integer centavos)."""
     base = {"valor_proposto_centavos": 100_000_000, "sinal": {"valor_centavos": 5_000_000, "vencimento": "ate_48h"},
             "entradas": [{"valor_centavos": 15_000_000, "marco": "na_assinatura"}], "fgts_centavos": 5_000_000,
-            "saldo": {"valor_centavos": 75_000_000, "via": "financiamento_bancario"}, "banco": "caixa", "origem_financiamento": "vai_fazer_com_a_one"}
+            "saldo": {"valor_centavos": 75_000_000, "via": "financiamento_bancario"}, "banco": "caixa"}
     base.update(over)
     return base
 

@@ -1,0 +1,321 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/metricas?periodo=30d",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "periodo": {
+          "chave": "30d",
+          "de": "2026-11-08",
+          "ate": "2026-12-07"
+        },
+        "anterior": {
+          "de": "2026-10-09",
+          "ate": "2026-11-07"
+        },
+        "resumo": {
+          "propostas_recebidas": {
+            "valor": 5,
+            "anterior": 1
+          },
+          "propostas_aceitas": {
+            "valor": 3,
+            "anterior": 0
+          },
+          "taxa_aceite_bps": {
+            "valor": 6000,
+            "anterior": 0
+          },
+          "valor_em_negociacao_centavos": {
+            "valor": 200000000,
+            "anterior": 100000000
+          },
+          "valor_em_vendas_centavos": {
+            "valor": 100000000,
+            "anterior": 0
+          },
+          "vendas_concluidas": {
+            "valor": 1,
+            "anterior": 0
+          },
+          "valor_vendido_centavos": {
+            "valor": 100000000,
+            "anterior": null
+          },
+          "dias_ate_aceite_mediana": {
+            "valor": 2.0,
+            "anterior": null
+          },
+          "dias_ate_conclusao_mediana": {
+            "valor": 19.0,
+            "anterior": null
+          },
+          "rodadas_mediana": {
+            "valor": 1.0,
+            "anterior": null
+          },
+          "desconto_sobre_tabela_bps_mediana": {
+            "valor": 2000,
+            "anterior": null
+          }
+        },
+        "funil": [
+          {
+            "codigo": "propostas",
+            "rotulo": "Propostas recebidas",
+            "quantidade": 5,
+            "valor_centavos": 500000000
+          },
+          {
+            "codigo": "em_negociacao",
+            "rotulo": "Em negociação",
+            "quantidade": 3,
+            "valor_centavos": 300000000
+          },
+          {
+            "codigo": "aceitas",
+            "rotulo": "Aceitas",
+            "quantidade": 3,
+            "valor_centavos": 300000000
+          },
+          {
+            "codigo": "contrato_assinado",
+            "rotulo": "Contrato assinado",
+            "quantidade": 1,
+            "valor_centavos": 100000000
+          },
+          {
+            "codigo": "concluidas",
+            "rotulo": "Concluídas",
+            "quantidade": 1,
+            "valor_centavos": 100000000
+          }
+        ],
+        "por_status": [
+          {
+            "codigo": "nova",
+            "rotulo": "Nova",
+            "quantidade": 2,
+            "valor_centavos": 200000000
+          },
+          {
+            "codigo": "em_avaliacao",
+            "rotulo": "Em avaliação",
+            "quantidade": 0,
+            "valor_centavos": 0
+          },
+          {
+            "codigo": "devolvida",
+            "rotulo": "Devolvida ao corretor",
+            "quantidade": 0,
+            "valor_centavos": 0
+          },
+          {
+            "codigo": "em_negociacao",
+            "rotulo": "Em negociação",
+            "quantidade": 0,
+            "valor_centavos": 0
+          },
+          {
+            "codigo": "expirada",
+            "rotulo": "Expirada",
+            "quantidade": 0,
+            "valor_centavos": 0
+          },
+          {
+            "codigo": "documentos",
+            "rotulo": "Documentos",
+            "quantidade": 0,
+            "valor_centavos": 0
+          },
+          {
+            "codigo": "contrato",
+            "rotulo": "Contrato",
+            "quantidade": 0,
+            "valor_centavos": 0
+          },
+          {
+            "codigo": "sinal",
+            "rotulo": "Sinal",
+            "quantidade": 1,
+            "valor_centavos": 100000000
+          },
+          {
+            "codigo": "financiamento",
+            "rotulo": "Financiamento",
+            "quantidade": 0,
+            "valor_centavos": 0
+          },
+          {
+            "codigo": "escritura",
+            "rotulo": "Escritura",
+            "quantidade": 0,
+            "valor_centavos": 0
+          },
+          {
+            "codigo": "registro",
+            "rotulo": "Registro",
+            "quantidade": 0,
+            "valor_centavos": 0
+          },
+          {
+            "codigo": "encerramento",
+            "rotulo": "Encerramento",
+            "quantidade": 0,
+            "valor_centavos": 0
+          }
+        ],
+        "por_mes": [
+          {
+            "mes": "2026-11",
+            "recebidas": 2,
+            "aceitas": 1,
+            "concluidas": 0,
+            "valor_aceito_centavos": 100000000
+          },
+          {
+            "mes": "2026-12",
+            "recebidas": 3,
+            "aceitas": 2,
+            "concluidas": 1,
+            "valor_aceito_centavos": 200000000
+          }
+        ],
+        "etapas": [
+          {
+            "trilha": "proposta",
+            "rotulo": "Proposta",
+            "dias_mediana": 2.0,
+            "em_andamento": 2
+          },
+          {
+            "trilha": "documentos",
+            "rotulo": "Documentos e certidões",
+            "dias_mediana": 3.0,
+            "em_andamento": 1
+          },
+          {
+            "trilha": "contrato",
+            "rotulo": "Contrato de compra e venda",
+            "dias_mediana": 8.0,
+            "em_andamento": 1
+          },
+          {
+            "trilha": "sinal",
+            "rotulo": "Sinal",
+            "dias_mediana": 0.0,
+            "em_andamento": 1
+          },
+          {
+            "trilha": "financiamento",
+            "rotulo": "Financiamento",
+            "dias_mediana": 8.0,
+            "em_andamento": 1
+          },
+          {
+            "trilha": "escritura",
+            "rotulo": "Escritura",
+            "dias_mediana": null,
+            "em_andamento": 0
+          },
+          {
+            "trilha": "registro",
+            "rotulo": "Registro",
+            "dias_mediana": 8.0,
+            "em_andamento": 1
+          },
+          {
+            "trilha": "encerramento",
+            "rotulo": "Encerramento",
+            "dias_mediana": 8.0,
+            "em_andamento": 1
+          }
+        ],
+        "corretores": [
+          {
+            "user_id": "00000000-0000-4000-8000-000000000001",
+            "nome": "Corretor A",
+            "propostas": 2,
+            "aceitas": 2,
+            "taxa_aceite_bps": 10000,
+            "valor_aceito_centavos": 200000000
+          },
+          {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Corretor B",
+            "propostas": 3,
+            "aceitas": 1,
+            "taxa_aceite_bps": 3333,
+            "valor_aceito_centavos": 100000000
+          }
+        ],
+        "perdas": [
+          {
+            "codigo": "recusada",
+            "rotulo": "Recusada",
+            "quantidade": 1
+          },
+          {
+            "codigo": "desistida",
+            "rotulo": "Desistida",
+            "quantidade": 0
+          },
+          {
+            "codigo": "preterida",
+            "rotulo": "Outra proposta aceita",
+            "quantidade": 0
+          },
+          {
+            "codigo": "cancelada",
+            "rotulo": "Cancelada",
+            "quantidade": 1
+          }
+        ],
+        "parados": [
+          {
+            "processo_id": "00000000-0000-4000-8000-000000000003",
+            "imovel_titulo": "Imovel AP006",
+            "comprador_nome": "Comprador E",
+            "status": {
+              "codigo": "nova",
+              "rotulo": "Nova"
+            },
+            "dias_sem_movimento": 30
+          },
+          {
+            "processo_id": "00000000-0000-4000-8000-000000000004",
+            "imovel_titulo": "Imovel AP007",
+            "comprador_nome": "Comprador F",
+            "status": {
+              "codigo": "nova",
+              "rotulo": "Nova"
+            },
+            "dias_sem_movimento": 29
+          }
+        ],
+        "prazos_das_pessoas": [
+          {
+            "user_id": "00000000-0000-4000-8000-000000000005",
+            "nome": "Gilson",
+            "atrasados": 0,
+            "hoje": 0,
+            "proximos": 2,
+            "depois": 0,
+            "sem_prazo": 0,
+            "total": 2
+          }
+        ],
+        "meta": {
+          "casos_analisados": 6,
+          "teto": 1000,
+          "truncado": false,
+          "gerado_em": "2026-12-01T12:00:00+00:00"
+        }
+      }
+    }
+  }
+}

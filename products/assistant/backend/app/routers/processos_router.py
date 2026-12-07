@@ -32,7 +32,7 @@ _WORD = r"[a-z][a-z0-9_]{0,63}"
 # Closed grammar of every route in contract § 5 (relative to the base path). Anything else is a 404 here.
 _ALLOWED = re.compile(
     "^(?:"
-    r"catalogo|eu|imoveis|equipe|avisos/preferencias|avisos/resumo-diario|financeiro/aliquota"
+    r"catalogo|eu|metricas|imoveis|equipe|avisos/preferencias|avisos/resumo-diario|financeiro/aliquota"
     f"|{_UUID}"
     f"|{_UUID}/(?:status|historico|comentarios|visto|financeiro|financeiro/historico|propostas|participantes|minuta|documentos|pasta/exportar)"
     f"|{_UUID}/propostas/\\d{{1,4}}"

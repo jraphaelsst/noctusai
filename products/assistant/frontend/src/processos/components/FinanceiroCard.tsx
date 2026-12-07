@@ -75,7 +75,7 @@ export default function FinanceiroCard({ processoId, baseCentavos }: { processoI
   return (
     <>
       <Card as="form" aria-labelledby="fin-h" onSubmit={salvar} noValidate>
-        <h2 id="fin-h" className="text-xl font-semibold">Comissão deste negócio</h2>
+        <h2 id="fin-h" className="text-base font-semibold">Comissão deste negócio</h2>
         <fieldset className="space-y-2">
           <legend className="text-lg font-semibold">Comissão da venda</legend>
           <div className="flex gap-4">
@@ -104,13 +104,12 @@ export default function FinanceiroCard({ processoId, baseCentavos }: { processoI
         <Meta>{f?.atualizado_em ? `Atualizado${quem ? ` por ${quem}` : ""} em ${fData(f.atualizado_em)}.` : "Ainda sem lançamento neste processo."}</Meta>
         <Btn type="submit" variant="primary" busy={put.isPending}>Salvar financeiro</Btn>
       </Card>
-      <AliquotaDoMes />
     </>
   );
 }
 
 /** The ONE monthly rate (org-level): applies to every open deal's net at read time; a deal's own rate freezes when its NF is emitted. */
-function AliquotaDoMes() {
+export function AliquotaDoMes() {
   const q = useAliquota(true);
   const put = usePutAliquota();
   const keyFor = useKeyFor();
@@ -127,7 +126,7 @@ function AliquotaDoMes() {
       setErro(null);
       put.mutate({ bps, key: keyFor({ aliquota: bps }) }, { onSuccess: () => { setTxt(null); setOkA("Alíquota do mês salva. Os valores líquidos foram recalculados."); }, onError: (err) => setErro(falhaDoUsuario(err)?.mensagem ?? "Não foi possível salvar.") });
     }}>
-      <h2 id="aliq-h" className="text-xl font-semibold">Alíquota do imposto do mês</h2>
+      <h2 id="aliq-h" className="text-base font-semibold">Alíquota do imposto do mês</h2>
       <Field id="aliq-mes" label="Alíquota (%)" hint="Vale para todos os negócios em aberto. A de cada negócio fica fixa quando a nota fiscal é emitida.">
         <input id="aliq-mes" inputMode="decimal" className={INPUT + " sm:w-40"} value={valor} onChange={(e) => setTxt(e.target.value)} placeholder="Ex.: 6,00" />
       </Field>
