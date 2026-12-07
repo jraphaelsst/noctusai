@@ -5,6 +5,7 @@
  */
 import { useRef, useState } from "react";
 import { Upload } from "lucide-react";
+import { toast } from "sonner";
 import { UploadErro, useUploadDocumento } from "@noctusai/lib";
 
 import { falhaDoUsuario } from "../errors";
@@ -22,6 +23,7 @@ export function EnviarContrato({ processoId, rotulo, destaque, explicacao, onFei
   rotulo: string;
   destaque?: boolean;
   explicacao?: string;
+  /** The parent that stays mounted shows the sentence too: this button can disappear once the case moves on. */
   onFeito?: (mensagem: string) => void;
   variante?: "primary" | "outline";
 }) {
@@ -48,6 +50,7 @@ export function EnviarContrato({ processoId, rotulo, destaque, explicacao, onFei
         setRegistrando(false);
         const msg = `Pronto: “${f.name}” é a nova versão do contrato.`;
         setFeito(msg);
+        toast.success(msg);
         onFeito?.(msg);
       },
       onError: (e) => {

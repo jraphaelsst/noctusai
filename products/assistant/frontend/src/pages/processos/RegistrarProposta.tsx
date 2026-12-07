@@ -3,7 +3,7 @@
  * Optional things sit behind "Mais detalhes". The corretor is preselected (himself). 10 fields to fill in the common case.
  * Money = integer centavos, phone E.164, CPF/CNPJ digits (check digits verified here). The body carries NO `valor_tabela_centavos`.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useBreadcrumbTrail } from "@noctusai/lib/design-system";
 import { DateField, MaskedInput, isValidDocumento, toE164 } from "@noctusai/lib/inputs";
@@ -12,6 +12,7 @@ import { falhaDoUsuario, type Falha } from "@/processos/errors";
 import { brl, hojeIso } from "@/processos/format";
 import { useCatalogo, useEquipe, useEu, useImoveis, useKeyFor, useRegistrarProposta } from "@/processos/hooks";
 import type { Imovel } from "@/processos/types";
+import { ConfirmarValor, valorForaDaTabela } from "@/processos/components/ConfirmarValor";
 import {
   ComposicaoForm, SEED_GRANDE, composicaoVazia, toComposicao, validarComposicao, type ComposicaoState, type ErrosComposicao,
 } from "@/processos/components/ComposicaoForm";
@@ -62,6 +63,12 @@ export default function RegistrarProposta() {
   const [obs, setObs] = useState("");
   const [erros, setErros] = useState<Erros>({});
   const [falha, setFalha] = useState<Falha | null>(null);
+  // Dates the field itself rejects (the field hands the parent '' for those, the same as for "empty"): they block the submit.
+  const datasComposicao = useRef<Record<string, boolean>>({});
+  const validadeInvalida = useRef(false);
+  // The offer is far from the property's list price: ask once, showing both values. `valorConfirmado` = the value the user vouched for.
+  const [perguntarValor, setPerguntarValor] = useState(false);
+  const [valorConfirmado, setValorConfirmado] = useState<number | null>(null);
 
   const corretores = (equipe.data ?? []).filter((m) => m.corretor && m.ativo);
   const euId = eu.data?.user_id ?? "";
@@ -72,17 +79,23 @@ export default function RegistrarProposta() {
     if (alvo) requestAnimationFrame(() => document.getElementById(alvo[1])?.focus());
   }
 
-  function enviar(ev: React.FormEvent) {
-    ev.preventDefault();
+  function enviar(ev?: React.FormEvent, valorJaConfirmado?: number) {
+    ev?.preventDefault();
     setFalha(null);
-    const e: Erros = { ...validarComposicao(comp) };
+    const e: Erros = { ...validarComposicao(comp, datasComposicao.current) };
     if (!imovel) e.imovel = "Escolha o imóvel da proposta.";
     if (!comprador.trim()) e.comprador = "Digite o nome do comprador.";
     if (tel && !toE164(tel)) e.tel = "O telefone está incompleto. Digite o DDD e o número.";
     if (doc && !isValidDocumento(doc)) e.doc = "O CPF ou CNPJ não confere. Confira os números.";
-    if (validade && validade < hojeIso()) e.validade = "A validade não pode ser uma data que já passou.";
+    if (validadeInvalida.current) e.validade = "A data da validade não está certa. Use dia/mês/ano, a partir de hoje, por exemplo 25/12/2026.";
+    else if (validade && validade < hojeIso()) e.validade = "A validade não pode ser uma data que já passou.";
     setErros(e);
     if (Object.keys(e).length) return focar(e);
+    if (valorForaDaTabela(comp.valor, imovel!.valor_tabela_centavos) && valorConfirmado !== comp.valor && valorJaConfirmado !== comp.valor) {
+      setPerguntarValor(true);
+      return;
+    }
+    setPerguntarValor(false);
     const body: Record<string, unknown> = {
       imovel_codigo: imovel!.codigo,
       comprador_nome: comprador.trim(),
@@ -168,7 +181,7 @@ export default function RegistrarProposta() {
         <Card as="div">
           <h2 className="text-2xl font-bold">3. Pagamento</h2>
           {catalogo.data ? (
-            <ComposicaoForm id="np-pag" value={comp} onChange={setComp} erros={erros} catalogo={catalogo.data} />
+            <ComposicaoForm id="np-pag" value={comp} onChange={(c) => { setComp(c); setPerguntarValor(false); }} erros={erros} catalogo={catalogo.data} datasInvalidas={datasComposicao} />
           ) : catalogo.showSkeleton ? <ListSkeleton rows={2} /> : <Alerta>Não consegui carregar as opções de pagamento. Atualize a página e tente de novo.</Alerta>}
         </Card>
 
@@ -179,7 +192,8 @@ export default function RegistrarProposta() {
               <MaskedInput id="p-tel" label="Celular do comprador" kind="tel" value={tel} onChange={setTel} error={erros.tel} />
               <MaskedInput id="p-doc" label="CPF ou CNPJ do comprador" kind="doc" value={doc} onChange={setDoc} error={erros.doc} />
             </div>
-            <div className={SEED_GRANDE}><DateField id="p-validade" label="A proposta vale até" value={validade} onChange={setValidade} min={hojeIso()} error={erros.validade} /></div>
+            <div className={SEED_GRANDE}><DateField id="p-validade" label="A proposta vale até" value={validade} onChange={setValidade} min={hojeIso()} error={erros.validade}
+              onValidityChange={(inv) => { validadeInvalida.current = inv; }} /></div>
             <Field id="p-obs" label="Observações">
               <textarea id="p-obs" className={TEXTAREA} rows={3} maxLength={2000} value={obs} onChange={(e) => setObs(e.target.value)} />
             </Field>
@@ -187,7 +201,12 @@ export default function RegistrarProposta() {
         </details>
 
         {falha ? <Alerta onAtualizar={undefined}>{falha.mensagem}</Alerta> : null}
-        <Btn type="submit" variant="primary" className="min-h-16 w-full text-xl font-bold sm:w-auto" busy={registrar.isPending} disabled={!catalogo.data}>
+        {perguntarValor && comp.valor && imovel?.valor_tabela_centavos ? (
+          <ConfirmarValor valor={comp.valor} tabela={imovel.valor_tabela_centavos}
+            onConfirmar={() => { setValorConfirmado(comp.valor); enviar(undefined, comp.valor ?? undefined); }}
+            onCorrigir={() => { setPerguntarValor(false); requestAnimationFrame(() => document.getElementById("np-pag-valor")?.focus()); }} />
+        ) : null}
+        <Btn type="submit" variant="primary" className="min-h-16 w-full text-xl font-bold sm:w-auto" busy={registrar.isPending} disabled={!catalogo.data || perguntarValor}>
           {registrar.isPending ? "Registrando…" : "Registrar proposta"}
         </Btn>
         {Object.values(erros).some(Boolean) ? <Meta>Corrija os campos marcados acima para continuar.</Meta> : null}

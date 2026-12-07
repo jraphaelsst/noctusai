@@ -98,6 +98,48 @@ describe('DateField', () => {
   });
 });
 
+describe('DateField validity seam (onValidityChange)', () => {
+  function Harness({ min, onValidity }: { min?: string; onValidity: (invalid: boolean) => void }) {
+    const [v, setV] = React.useState('');
+    return <DateField id="d" label="Validade" value={v} min={min} onChange={setV} onValidityChange={onValidity} />;
+  }
+  it('reports invalid for an impossible, incomplete or out-of-range text, and valid again once fixed or cleared', async () => {
+    const user = userEvent.setup();
+    const seen = vi.fn();
+    render(<Harness min="2026-12-10" onValidity={seen} />);
+    const input = screen.getByLabelText('Validade');
+    expect(seen).toHaveBeenLastCalledWith(false); // empty is "not filled", never "invalid"
+    await user.type(input, '0512');
+    expect(seen).toHaveBeenLastCalledWith(true); // incomplete
+    await user.type(input, '2026');
+    expect(seen).toHaveBeenLastCalledWith(true); // 05/12/2026 is before min
+    await user.clear(input);
+    await user.type(input, '15122026');
+    expect(seen).toHaveBeenLastCalledWith(false);
+    await user.clear(input);
+    await user.type(input, '31022027');
+    expect(seen).toHaveBeenLastCalledWith(true); // 31/02 does not exist
+    await user.clear(input);
+    expect(seen).toHaveBeenLastCalledWith(false);
+  });
+  it('tells the parent the text is gone when the field unmounts (no stale "invalid")', async () => {
+    const user = userEvent.setup();
+    const seen = vi.fn();
+    const { unmount } = render(<Harness onValidity={seen} />);
+    await user.type(screen.getByLabelText('Validade'), '3102');
+    expect(seen).toHaveBeenLastCalledWith(true);
+    unmount();
+    expect(seen).toHaveBeenLastCalledWith(false);
+  });
+  it('a parent that does not pass the prop behaves as before', async () => {
+    const user = userEvent.setup();
+    const seen = vi.fn();
+    render(<DateField id="d" label="Validade" value="" onChange={seen} />);
+    await user.type(screen.getByLabelText('Validade'), '3102');
+    expect(seen).toHaveBeenLastCalledWith('');
+  });
+});
+
 describe('MaskedInput', () => {
   function Harness({ kind }: { kind: 'tel' | 'cpf' | 'doc' | 'cep' }) {
     const [v, setV] = React.useState('');

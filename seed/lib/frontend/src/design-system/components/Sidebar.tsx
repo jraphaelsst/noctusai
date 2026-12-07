@@ -327,7 +327,7 @@ export function Sidebar({
     collapsed ? null : (
       <span
         className={cn(
-          "ml-auto text-xs bg-primary/20 text-primary-foreground px-1.5 py-0.5 rounded-full",
+          "ml-auto text-sm bg-primary/20 text-primary-foreground px-1.5 py-0.5 rounded-full",
           COLLAPSIBLE_TEXT
         )}
       >
@@ -345,11 +345,11 @@ export function Sidebar({
       aria-disabled="true"
       title={collapsed ? withBadge(item) : undefined}
       className={cn(
-        "flex items-center gap-3 px-3 py-1.5 rounded-md text-sm font-medium cursor-not-allowed text-sidebar-foreground/40",
+        "flex items-center gap-3 px-3 py-2.5 rounded-md text-base font-medium cursor-not-allowed text-sidebar-foreground/40",
         collapsed && "md:justify-center md:gap-0 md:px-0"
       )}
     >
-      <item.icon className="h-4 w-4 shrink-0" />
+      <item.icon className="h-5 w-5 shrink-0" />
       <span className={cn("flex-1 truncate", COLLAPSIBLE_TEXT, collapsed && COLLAPSED_TEXT)}>
         {item.name}
       </span>
@@ -367,14 +367,14 @@ export function Sidebar({
       aria-current={current.item === item ? "page" : undefined}
       title={collapsed ? withBadge(item) : undefined}
       className={cn(
-        "flex items-center gap-3 px-3 py-1.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+        "flex items-center gap-3 px-3 py-2.5 rounded-md text-base font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
         collapsed && "md:justify-center md:gap-0 md:px-0",
         current.item === item
           ? "bg-primary text-primary-foreground"
           : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent"
       )}
     >
-      <item.icon className="h-4 w-4 shrink-0" />
+      <item.icon className="h-5 w-5 shrink-0" />
       <span className={cn("flex-1 truncate", COLLAPSIBLE_TEXT, collapsed && COLLAPSED_TEXT)}>
         {item.name}
       </span>
@@ -410,7 +410,7 @@ export function Sidebar({
           data-active={onPath ? "true" : undefined}
           title={collapsed ? group.label : undefined}
           className={cn(
-            "flex items-center justify-between w-full px-3 py-2 text-xs font-semibold tracking-wider transition-colors rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+            "flex items-center justify-between w-full px-3 py-2.5 text-sm font-semibold tracking-wider transition-colors rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
             depth === 0 ? "uppercase" : "normal-case tracking-normal",
             collapsed && "md:justify-center md:px-0",
             onPath && depth === 0
@@ -421,7 +421,7 @@ export function Sidebar({
           )}
         >
           <div className={cn("flex items-center gap-2 min-w-0", collapsed && "md:gap-0")}>
-            <group.icon className="h-3.5 w-3.5 shrink-0" />
+            <group.icon className="h-4 w-4 shrink-0" />
             <span className={cn("truncate", COLLAPSIBLE_TEXT, collapsed && COLLAPSED_TEXT)}>
               {group.label}
             </span>
@@ -461,7 +461,7 @@ export function Sidebar({
   const brandText = (
     <div className={cn("min-w-0", COLLAPSIBLE_TEXT, collapsed && COLLAPSED_TEXT)}>
       <h1 className="text-xl font-bold text-sidebar-primary-foreground truncate">{brandTitle}</h1>
-      <p className="text-[10px] text-sidebar-foreground/60 uppercase tracking-wider truncate">
+      <p className="text-xs text-sidebar-foreground/70 uppercase tracking-wider truncate">
         {brandSubtitle}
       </p>
     </div>

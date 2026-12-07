@@ -4,6 +4,7 @@
  * Every list of options (banks, installment milestones, down-payment due dates) comes from `GET /catalogo`. Money is integer
  * centavos. `valor_tabela_centavos` is never part of the body (the SW model refuses it).
  */
+import type { MutableRefObject } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { DateField, MoneyInput } from "@noctusai/lib/inputs";
 
@@ -37,16 +38,34 @@ export const composicaoVazia = (): ComposicaoState => ({
 export const saldoDe = (s: ComposicaoState): number =>
   (s.valor ?? 0) - (s.sinal ?? 0) - s.entradas.reduce((a, e) => a + (e.valor ?? 0), 0) - (s.fgts ?? 0);
 
-export type ErrosComposicao = Partial<Record<"valor" | "sinal" | "sinalVenc" | "sinalData" | "saldo" | "banco" | "bancoTexto" | "origem" | "via", string>> & { entradas?: Record<number, string> };
+export type ErrosComposicao = Partial<Record<"valor" | "sinal" | "sinalVenc" | "sinalData" | "saldo" | "banco" | "bancoTexto" | "origem" | "via", string>> & {
+  entradas?: Record<number, string>;
+  /** Date problems of each installment, shown on ITS date field. */
+  entradasData?: Record<number, string>;
+};
 
-export function validarComposicao(s: ComposicaoState): ErrosComposicao {
+/**
+ * Which of the composition's date fields currently hold text the field itself rejects (`DateField.onValidityChange`), by
+ * `sinalData` / `entrada:<i>`. A ref, read at submit time: the typed text is not part of the state (only a valid date is).
+ */
+export type DatasInvalidas = Record<string, boolean>;
+export type DatasInvalidasRef = MutableRefObject<DatasInvalidas>;
+export const MSG_DATA_INVALIDA = "A data não está certa. Use dia/mês/ano, por exemplo 25/12/2026.";
+
+export function validarComposicao(s: ComposicaoState, invalidas: DatasInvalidas = {}): ErrosComposicao {
   const e: ErrosComposicao = {};
   if (!s.valor || s.valor <= 0) e.valor = "Digite o valor total da proposta.";
   if (!s.sinalVenc) e.sinalVenc = "Escolha quando o sinal será pago.";
-  if (s.sinalVenc === "data" && !s.sinalData) e.sinalData = "Digite a data do sinal.";
+  if (s.sinalVenc === "data") {
+    if (invalidas.sinalData) e.sinalData = MSG_DATA_INVALIDA;
+    else if (!s.sinalData) e.sinalData = "Digite a data do sinal.";
+  }
   s.entradas.forEach((en, i) => {
     if (en.valor == null) (e.entradas ??= {})[i] = "Digite o valor desta parcela.";
-    else if (en.marco === "data" && !en.data) (e.entradas ??= {})[i] = "Digite a data desta parcela.";
+    if (en.marco === "data") {
+      if (invalidas[`entrada:${i}`]) (e.entradasData ??= {})[i] = MSG_DATA_INVALIDA;
+      else if (!en.data) (e.entradasData ??= {})[i] = "Digite a data desta parcela.";
+    }
   });
   if (s.valor && saldoDe(s) < 0) e.saldo = "Os valores somam mais que o total da proposta. Diminua o sinal, as parcelas ou o FGTS.";
   if (s.via === "financiamento_bancario") {
@@ -91,8 +110,10 @@ function Escolha({ id, label, value, onChange, opcoes, erro, dica }: { id: strin
   );
 }
 
-export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia }: {
+export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia, datasInvalidas }: {
   id: string;
+  /** Filled by the date fields (see `DatasInvalidas`); pass the SAME ref to `validarComposicao` at submit. */
+  datasInvalidas?: DatasInvalidasRef;
   value: ComposicaoState;
   onChange: (next: ComposicaoState) => void;
   erros: ErrosComposicao;
@@ -132,7 +153,8 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
         </div>
         <Escolha id={`${id}-sinal-venc`} label="Quando o sinal é pago" value={value.sinalVenc} onChange={(v) => set({ sinalVenc: v })} opcoes={catalogo.sinal_vencimentos} erro={erros.sinalVenc} />
         {value.sinalVenc === "data" ? (
-          <div className={SEED_GRANDE}><DateField id={`${id}-sinal-data`} label="Data do sinal" value={value.sinalData} onChange={(v) => set({ sinalData: v })} error={erros.sinalData} /></div>
+          <div className={SEED_GRANDE}><DateField id={`${id}-sinal-data`} label="Data do sinal" value={value.sinalData} onChange={(v) => set({ sinalData: v })} error={erros.sinalData}
+            onValidityChange={(inv) => { if (datasInvalidas) datasInvalidas.current.sinalData = inv; }} /></div>
         ) : null}
       </div>
 
@@ -162,9 +184,17 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
               </div>
               <Escolha id={`${id}-ent-${i}-marco`} label={`Quando a parcela ${i + 1} é paga`} value={en.marco} onChange={(v) => setEntrada(i, { marco: v })} opcoes={marcos} />
               {en.marco === "data" ? (
-                <div className={SEED_GRANDE}><DateField id={`${id}-ent-${i}-data`} label={`Data da parcela ${i + 1}`} value={en.data} onChange={(v) => setEntrada(i, { data: v })} /></div>
+                <div className={SEED_GRANDE}><DateField id={`${id}-ent-${i}-data`} label={`Data da parcela ${i + 1}`} value={en.data} onChange={(v) => setEntrada(i, { data: v })} error={erros.entradasData?.[i]}
+                  onValidityChange={(inv) => { if (datasInvalidas) datasInvalidas.current[`entrada:${i}`] = inv; }} /></div>
               ) : null}
-              <Btn type="button" variant="outline" className="justify-self-start" onClick={() => set({ entradas: value.entradas.filter((_, j) => j !== i) })}>
+              <Btn type="button" variant="outline" className="justify-self-start" onClick={() => {
+                // the parcels after this one move up: their "invalid date" flags move with them
+                if (datasInvalidas) {
+                  const f = datasInvalidas.current;
+                  for (let j = i; j < value.entradas.length; j++) f[`entrada:${j}`] = f[`entrada:${j + 1}`] ?? false;
+                }
+                set({ entradas: value.entradas.filter((_, j) => j !== i) });
+              }}>
                 <Trash2 className="mr-2 h-5 w-5" aria-hidden="true" />Tirar a parcela {i + 1}
               </Btn>
             </div>

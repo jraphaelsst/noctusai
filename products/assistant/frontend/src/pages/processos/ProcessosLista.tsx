@@ -15,7 +15,8 @@ import { Chip, Estados, INPUT, PAGE, Pill, Vazio, cx, useAoAbrir } from "@/proce
 
 const FILTROS: { chave: FiltroLista; rotulo: string }[] = [
   { chave: "comigo", rotulo: "Para eu fazer" },
-  { chave: "todos", rotulo: "Todos" },
+  // "todos" is the wire value: the server lists the cases still running and hides the closed ones, so the button says exactly that.
+  { chave: "todos", rotulo: "Em andamento" },
   { chave: "encerrados", rotulo: "Encerrados" },
 ];
 const PASSO = 30;
@@ -116,9 +117,9 @@ export default function ProcessosLista() {
         vazio={
           <Vazio>
             {q
-              ? `Nenhum processo encontrado para “${q}”. Confira o que digitou ou escolha “Todos”.`
+              ? `Nenhum processo encontrado para “${q}”. Confira o que digitou ou escolha “Em andamento” ou “Encerrados”.`
               : filtro === "comigo"
-                ? "Nada para você fazer agora. Escolha “Todos” para ver todos os processos."
+                ? "Nada para você fazer agora. Escolha “Em andamento” para ver todos os processos que estão rodando."
                 : filtro === "encerrados"
                   ? "Nenhum processo encerrado ainda."
                   : "Ainda não há processos. Toque em “Nova proposta” para começar."}

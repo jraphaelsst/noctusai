@@ -139,6 +139,8 @@ describe("goldens: the body the screen builds has the shape of the golden reques
       const noPedido = (q: any) => (q.onde === "data" ? pedido.data?.[q.chave] : q.onde === "motivo" ? pedido.motivo : pedido[q.chave]) !== undefined;
       for (const q of perguntas) {
         if (!q.obrigatorio && !noPedido(q)) continue;
+        // The form of payment is asked ONCE, inside the composition: a `forma` question next to it is never drawn (rev7 L1).
+        if (q.chave === "forma" && passo.pede.some((o: any) => o.tipo === "composicao")) continue;
         const rotulo = new RegExp(`^${q.rotulo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
         if (q.tipo === "composicao") continue; // prefilled from the last round
         const campo = within(form).getByLabelText(rotulo, { selector: "input,select,textarea" });
@@ -154,7 +156,9 @@ describe("goldens: the body the screen builds has the shape of the golden reques
     await waitFor(() => expect(chamadas.filter((c) => c.tipo === "comando")).toHaveLength(1));
     const feito = golden(`cmd_${comando}`);
     expect(feito.request.path.endsWith(`/comandos/${comando}`)).toBe(true);
-    expect(forma(chamadas[0]!.body)).toEqual(forma(feito.request.body));
+    // `forma` follows the composition and is sent only when the user switched financed <-> cash (covered in Processos.rev7.test.tsx).
+    const { forma: _f, ...semForma } = feito.request.body as Record<string, unknown>;
+    expect(forma(chamadas[0]!.body)).toEqual(forma(passo.pede.some((o: any) => o.tipo === "composicao") ? semForma : feito.request.body));
     expect(chamadas[0]!.evento).toBe(comando);
   });
 });

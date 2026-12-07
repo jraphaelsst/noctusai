@@ -5,6 +5,7 @@
  */
 import { useRef, useState, type ReactNode } from "react";
 import { Check, Circle, CircleDot, Upload } from "lucide-react";
+import { toast } from "sonner";
 import { UploadErro, useUploadDocumento } from "@noctusai/lib";
 
 import { getProcessosApi } from "../api";
@@ -69,13 +70,15 @@ const MARCA = {
   nao_iniciada: { icone: Circle, texto: "Depois" },
 } as const;
 
-export function Etapas({ ficha, processoId, passos, catalogo, composicaoInicial }: {
+export function Etapas({ ficha, processoId, passos, catalogo, composicaoInicial, onFeito }: {
   ficha: ProcessoFicha;
   processoId: string;
   /** Buttons that belong to a stage (already without the one shown in AGORA). */
   passos: Passo[];
   catalogo?: Catalogo;
   composicaoInicial: Composicao | null;
+  /** A step pressed in here may take itself out of the list once it goes through: the page shows what happened. */
+  onFeito?: (mensagem: string) => void;
 }) {
   const docs = useDocumentos(processoId);
   const rodadas = ficha.proposta?.rodadas ?? [];
@@ -118,7 +121,8 @@ export function Etapas({ ficha, processoId, passos, catalogo, composicaoInicial 
                     </dl>
                   ) : null}
                   {arquivos.length ? <ListaArquivos itens={arquivos} processoId={processoId} /> : null}
-                  {meus.map((p) => <PassoBotao key={p.comando} passo={p} processoId={processoId} prefixo={`e-${e.trilha}-${p.comando}`} catalogo={catalogo} composicaoInicial={composicaoInicial} />)}
+                  {meus.map((p) => <PassoBotao key={p.comando} passo={p} processoId={processoId} prefixo={`e-${e.trilha}-${p.comando}`} catalogo={catalogo} composicaoInicial={composicaoInicial}
+                    valorTabela={ficha.imovel.valor_tabela_centavos} onFeito={onFeito} />)}
                   {!campos.length && !arquivos.length && !meus.length && !e.subetapa ? <Meta>Ainda não há nada nesta etapa.</Meta> : null}
                 </div>
               </details>
@@ -170,7 +174,7 @@ function ListaArquivos({ itens, processoId }: { itens: Documento[]; processoId: 
 const ACEITA_VERSAO = new Set(["em_redacao", "devolvido_para_ajuste"]);
 
 /** Contract versions (files) + all documents + ONE "Enviar arquivo"; the stage suggests where the file belongs. */
-export function Arquivos({ processoId, etapaAtual, comContrato }: { processoId: string; etapaAtual: string | null; comContrato: boolean }) {
+export function Arquivos({ processoId, etapaAtual, comContrato, onFeito }: { processoId: string; etapaAtual: string | null; comContrato: boolean; onFeito?: (mensagem: string) => void }) {
   const docs = useDocumentos(processoId);
   const minuta = useMinuta(processoId, comContrato);
   const anexar = useAnexarDocumento(processoId);
@@ -185,7 +189,12 @@ export function Arquivos({ processoId, etapaAtual, comContrato }: { processoId: 
   async function escolhido(f: File) {
     setFeito(null);
     const r = await envio.enviar(f);
-    if (r.ok) setFeito(`Pronto: “${f.name}” foi guardado${etapaAtual ? " nesta etapa" : ""}.`);
+    if (r.ok) {
+      const msg = `Pronto: “${f.name}” foi guardado${etapaAtual ? " nesta etapa" : ""}.`;
+      setFeito(msg);
+      toast.success(msg);
+      onFeito?.(msg);
+    }
   }
 
   return (
@@ -204,7 +213,7 @@ export function Arquivos({ processoId, etapaAtual, comContrato }: { processoId: 
                     </li>
                   ))}
                 </ul>
-                {ACEITA_VERSAO.has(m.estado) ? <EnviarContrato processoId={processoId} rotulo={m.versoes.length ? "Enviar nova versão do contrato" : "Enviar contrato"} variante="outline" /> : null}
+                {ACEITA_VERSAO.has(m.estado) ? <EnviarContrato processoId={processoId} rotulo={m.versoes.length ? "Enviar nova versão do contrato" : "Enviar contrato"} variante="outline" onFeito={onFeito} /> : null}
               </>
             )}
           </Estados>

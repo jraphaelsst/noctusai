@@ -8,9 +8,9 @@
 import { useEffect, useState } from "react";
 import { MoneyInput } from "@noctusai/lib/inputs";
 
-import { brl } from "../format";
+import { brl, fData } from "../format";
 import { falhaDoUsuario, toProcessoError } from "../errors";
-import { useAliquota, useFinanceiro, useKeyFor, usePutAliquota, usePutFinanceiro } from "../hooks";
+import { useAliquota, useEquipe, useFinanceiro, useKeyFor, usePutAliquota, usePutFinanceiro } from "../hooks";
 import { Alerta, Btn, Card, Field, INPUT, Meta } from "./ui";
 import { SEED_GRANDE } from "./ComposicaoForm";
 
@@ -25,6 +25,9 @@ export default function FinanceiroCard({ processoId, baseCentavos }: { processoI
   const put = usePutFinanceiro(processoId);
   const keyFor = useKeyFor();
   const f = q.data;
+  // Who saved it: `atualizado_por` is a user id; the name comes from the team list (this card only exists for the dono, who may read it).
+  const equipe = useEquipe(true);
+  const quem = equipe.data?.find((m) => m.user_id === f?.atualizado_por)?.nome;
 
   const [modo, setModo] = useState<"valor" | "pct">("valor");
   const [cv, setCv] = useState<number | null>(null);
@@ -98,7 +101,7 @@ export default function FinanceiroCard({ processoId, baseCentavos }: { processoI
         </p>
         {erro ? <Alerta>{erro}</Alerta> : null}
         {ok ? <p role="status" className="text-lg font-medium">{ok}</p> : null}
-        <Meta>{f?.atualizado_em ? "Atualizado pelo Gilson." : "Ainda sem lançamento neste processo."}</Meta>
+        <Meta>{f?.atualizado_em ? `Atualizado${quem ? ` por ${quem}` : ""} em ${fData(f.atualizado_em)}.` : "Ainda sem lançamento neste processo."}</Meta>
         <Btn type="submit" variant="primary" busy={put.isPending}>Salvar financeiro</Btn>
       </Card>
       <AliquotaDoMes />

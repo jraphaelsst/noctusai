@@ -10,10 +10,34 @@ import { useBreadcrumbTrail } from "@noctusai/lib/design-system";
 
 import { brl, fData, fDataHora, hojeIso } from "@/processos/format";
 import { useCatalogo, useFicha, useStatus, useVisto, usePapel } from "@/processos/hooks";
-import type { Agora, Passo } from "@/processos/types";
+import type { Agora, Passo, ProcessoFicha as Ficha } from "@/processos/types";
 import { Arquivos, Etapas, FinanceiroSecao, Historico, QuemAcompanha, Recados, Secao } from "@/processos/components/CasoSecoes";
 import { PassoBotao } from "@/processos/components/Passos";
 import { Card, Chip, Estados, ListSkeleton, Meta, PAGE, cx, useAoAbrir } from "@/processos/components/ui";
+
+/**
+ * Why a case that is no longer running ended, in words, and what the reason is called. The phase alone ("cancelado") hides it: a
+ * refused proposal, one the buyer gave up, one that lost to another offer and a sale that was called off are four different things.
+ * The server's own sentence (`agora.frase`) wins; the state is the fallback.
+ */
+const FIM_POR_ESTADO: Record<string, { frase: string; motivo: string | null }> = {
+  recusada: { frase: "A proposta foi recusada.", motivo: "Motivo da recusa" },
+  desistida: { frase: "O comprador desistiu da proposta.", motivo: "Motivo da desistência" },
+  preterida: { frase: "Outra proposta foi aceita para este imóvel.", motivo: null },
+  cancelado: { frase: "A venda foi cancelada.", motivo: "Motivo do cancelamento" },
+  encerrado: { frase: "A venda foi concluída.", motivo: null },
+};
+export function comoTerminou(f: Pick<Ficha, "fase" | "estado" | "agora" | "cancelamento" | "desfecho">): { frase: string; rotuloMotivo: string | null; motivo: string | null } | null {
+  if (f.fase !== "encerrado" && f.fase !== "cancelado") return null;
+  // rev7 server: it says how the case ended; print exactly that.
+  if (f.desfecho) return { frase: f.desfecho.frase, rotuloMotivo: f.desfecho.motivo_rotulo, motivo: f.desfecho.motivo };
+  const dessaVez = FIM_POR_ESTADO[f.estado ?? ""] ?? FIM_POR_ESTADO[f.fase]!;
+  return {
+    frase: f.agora?.frase || dessaVez.frase,
+    rotuloMotivo: dessaVez.motivo ?? (f.fase === "cancelado" && !f.estado ? "Motivo do cancelamento" : null),
+    motivo: f.cancelamento?.motivo ?? null,
+  };
+}
 
 /** A step the big button turns into "Enviar contrato" (blocked only for the missing file): it IS an action, so it may stay main. */
 const PEDE_ARQUIVO = (p: Passo) => !!p.bloqueado && (p.comando === "minuta_enviada_para_aprovacao" || p.comando === "minuta_aprovada");
@@ -34,7 +58,7 @@ function separar(passos: Passo[]): { principal: Passo | null; outros: Passo[]; f
   return { principal, outros: passos.filter((p) => p !== principal), faltando };
 }
 
-function CartaoAgora({ agora, principal, outros, faltando, processoId, catalogo, composicaoInicial, fechado, avisoInicial }: {
+function CartaoAgora({ agora, principal, outros, faltando, processoId, catalogo, composicaoInicial, fechado, aviso, onFeito, valorTabela }: {
   agora: Agora | null | undefined;
   faltando?: string | null;
   principal: Passo | null;
@@ -43,14 +67,16 @@ function CartaoAgora({ agora, principal, outros, faltando, processoId, catalogo,
   catalogo?: ReturnType<typeof useCatalogo>["data"];
   composicaoInicial: Parameters<typeof PassoBotao>[0]["composicaoInicial"];
   fechado: string | null;
-  avisoInicial?: string | null;
+  /** What just happened (from ANY button on the page, also those inside "Etapas"); kept by the page, which never unmounts. */
+  aviso?: string | null;
+  onFeito: (mensagem: string) => void;
+  valorTabela?: number | null;
 }) {
-  const [aviso, setAviso] = useState<string | null>(avisoInicial ?? null);
   const atrasado = !!agora?.prazo && agora.prazo < hojeIso();
   return (
     <section aria-labelledby="agora-h" className="space-y-4 rounded-xl border-4 border-primary bg-card p-5" data-testid="agora">
       <h2 id="agora-h" className="text-2xl font-bold">O que fazer agora</h2>
-      {aviso ? <p role="status" className="rounded-lg border-2 border-green-700/50 bg-green-600/10 p-3 font-medium">{aviso} O que vem agora está logo abaixo.</p> : null}
+      {aviso ? <p role="status" className="rounded-lg border-2 border-green-700/50 bg-green-600/10 p-3 font-medium">{aviso}{fechado ? "" : " O que vem agora está logo abaixo."}</p> : null}
       <p className="text-xl font-semibold">{fechado ?? agora?.frase ?? "Nada para fazer por enquanto."}</p>
       {agora && !fechado ? (
         <p>
@@ -59,12 +85,12 @@ function CartaoAgora({ agora, principal, outros, faltando, processoId, catalogo,
         </p>
       ) : null}
       {faltando && !fechado ? <p className="rounded-lg border-2 border-foreground/30 p-3 text-lg"><strong>Ainda não dá para continuar:</strong> {faltando}</p> : null}
-      {principal ? <PassoBotao key={principal.comando} passo={principal} processoId={processoId} prefixo="agora" destaque catalogo={catalogo} composicaoInicial={composicaoInicial} onFeito={setAviso} /> : null}
+      {principal ? <PassoBotao key={principal.comando} passo={principal} processoId={processoId} prefixo="agora" destaque catalogo={catalogo} composicaoInicial={composicaoInicial} valorTabela={valorTabela} onFeito={onFeito} /> : null}
       {outros.length ? (
         <details className="rounded-lg border-2 border-foreground/30 p-4">
           <summary className="min-h-12 cursor-pointer text-lg font-semibold py-2.5">Outras opções</summary>
           <div className="mt-3 space-y-5">
-            {outros.map((p) => <PassoBotao key={p.comando + (p.trilha ?? "")} passo={p} processoId={processoId} prefixo={`o-${p.comando}`} catalogo={catalogo} composicaoInicial={composicaoInicial} onFeito={setAviso} />)}
+            {outros.map((p) => <PassoBotao key={p.comando + (p.trilha ?? "")} passo={p} processoId={processoId} prefixo={`o-${p.comando}`} catalogo={catalogo} composicaoInicial={composicaoInicial} valorTabela={valorTabela} onFeito={onFeito} />)}
           </div>
         </details>
       ) : null}
@@ -93,7 +119,8 @@ export default function ProcessoFicha() {
   const ficha = useFicha(id, !!papel && !corretor);
   const status = useStatus(id, corretor);
   const catalogo = useCatalogo();
-  const mensagemInicial = (useLocation().state as { mensagem?: string } | null)?.mensagem ?? null;
+  // What just happened, from ANY button of the page (also those inside "Etapas", which can leave the list once they go through).
+  const [aviso, setAviso] = useState<string | null>((useLocation().state as { mensagem?: string } | null)?.mensagem ?? null);
   const titulo = (corretor ? status.data?.imovel.titulo : ficha.data?.imovel.titulo) ?? "";
   useAoAbrir(titulo || "Processo");
   useBreadcrumbTrail([{ label: "Processos", href: "/processos" }, { label: titulo || "Processo" }]);
@@ -116,7 +143,7 @@ export default function ProcessoFicha() {
                   <h1 className="text-3xl font-bold">{s.imovel.titulo}</h1>
                   <p>{s.etapa_didatica.rotulo}</p>
                 </header>
-                <CartaoAgora agora={s.agora} principal={principal} outros={outros} faltando={faltando} processoId={id} catalogo={catalogo.data} composicaoInicial={null} fechado={null} />
+                <CartaoAgora agora={s.agora} principal={principal} outros={outros} faltando={faltando} processoId={id} catalogo={catalogo.data} composicaoInicial={null} fechado={null} aviso={aviso} onFeito={setAviso} />
                 <section aria-labelledby="etapas-h" className="space-y-3">
                   <h2 id="etapas-h" className="text-2xl font-bold">Etapas</h2>
                   <ol className="space-y-2">
@@ -151,7 +178,8 @@ export default function ProcessoFicha() {
           const naEtapa = new Set((f.regua ?? []).map((e) => e.trilha));
           const deEtapa = outros.filter((p) => p.trilha && naEtapa.has(p.trilha));
           const soltos = outros.filter((p) => !(p.trilha && naEtapa.has(p.trilha)));
-          const encerrado = f.fase === "encerrado" ? "Este processo foi encerrado." : f.fase === "cancelado" ? "Este processo foi cancelado." : null;
+          const fim = comoTerminou(f);
+          const encerrado = fim?.frase ?? null;
           const etapaAtual = f.regua?.find((e) => e.estado === "em_andamento")?.trilha ?? null;
           const composicaoInicial = f.proposta?.ultima?.composicao ?? null;
           return (
@@ -161,17 +189,17 @@ export default function ProcessoFicha() {
                 <p><strong>Comprador:</strong> {f.comprador.nome}</p>
                 <p><strong>Valor da proposta:</strong> {brl(f.valor_proposto_centavos)}{f.modalidade ? ` · ${f.modalidade === "financiado" ? "financiamento" : "à vista"}` : ""}</p>
                 <p><strong>Corretor:</strong> {f.corretor.nome}</p>
-                {f.cancelamento ? <Card as="div"><p><strong>Motivo do cancelamento:</strong> {f.cancelamento.motivo}</p></Card> : null}
+                {fim?.rotuloMotivo && fim.motivo ? <Card as="div"><p><strong>{fim.rotuloMotivo}:</strong> {fim.motivo}</p></Card> : null}
               </header>
 
               <CartaoAgora agora={f.agora} principal={principal} outros={soltos} faltando={faltando} processoId={id} catalogo={catalogo.data}
-                composicaoInicial={composicaoInicial} fechado={encerrado} avisoInicial={mensagemInicial} />
+                composicaoInicial={composicaoInicial} fechado={encerrado} aviso={aviso} onFeito={setAviso} valorTabela={f.imovel.valor_tabela_centavos} />
 
-              <Etapas ficha={f} processoId={id} passos={deEtapa} catalogo={catalogo.data} composicaoInicial={composicaoInicial} />
+              <Etapas ficha={f} processoId={id} passos={deEtapa} catalogo={catalogo.data} composicaoInicial={composicaoInicial} onFeito={setAviso} />
 
               <section aria-labelledby="arq-h" className="space-y-3">
                 <h2 id="arq-h" className="text-2xl font-bold">{f.regua?.some((e) => e.trilha === "contrato") ? "Contrato e documentos" : "Documentos"}</h2>
-                <Arquivos processoId={id} etapaAtual={etapaAtual} comContrato={!!f.regua?.some((e) => e.trilha === "contrato")} />
+                <Arquivos processoId={id} etapaAtual={etapaAtual} comContrato={!!f.regua?.some((e) => e.trilha === "contrato")} onFeito={setAviso} />
               </section>
 
               <Recados processoId={id} staff />

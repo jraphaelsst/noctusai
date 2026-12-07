@@ -15,7 +15,7 @@ import { listOps, useCacheWriteMutation, optimisticId } from "@noctusai/lib/cach
 import { falhaDoUsuario, type Falha } from "./errors";
 import { getProcessosApi, newKey, type UploadBody, type VistoResposta } from "./api";
 import type {
-  Aliquota, ComandoResposta, Comentario, Documento, Financeiro, ListaParams, Lista, Papel, ProcessoFicha, ProcessoItem, ProcessoStatus,
+  Aliquota, ComandoResposta, Comentario, Documento, Eu, Financeiro, ListaParams, Lista, Papel, ProcessoFicha, ProcessoItem, ProcessoStatus,
 } from "./types";
 
 export const processoKeys = {
@@ -149,13 +149,60 @@ export function useNovaVersaoContrato(id: string) {
   });
 }
 
-/** Register a proposal (creates the process). The answer seeds the ficha/status cache so the screen it opens is already full. */
+/**
+ * The row a new case gets in the lists, from the answer of the registration itself (ficha for staff, status for a corretor). The
+ * server derives the same row on the next read; this one only has to be right for the first seconds, and the settle refetch
+ * converges the rest.
+ */
+function linhaDaNovaProposta(r: ComandoResposta, euId: string | undefined): ProcessoItem | null {
+  const f = r.ficha;
+  if (f) {
+    return {
+      visao: "completa", processo_id: r.processo_id, versao: f.versao, fase: f.fase, modalidade: f.modalidade, imovel: { codigo: f.imovel.codigo, titulo: f.imovel.titulo },
+      comprador_nome: f.comprador.nome, corretor: f.corretor, etapa_principal: f.etapa_principal,
+      com_quem: f.agora?.com_quem ? { ...f.agora.com_quem, papel: f.agora.com_quem.user_id === euId ? "dono" : "admin" } : null,
+      proxima_acao: null, agora: f.agora, prazo_situacao: "sem_prazo", nao_vistos: 0, ultima_atividade_em: r.eventos.at(-1)?.em ?? new Date().toISOString(),
+    };
+  }
+  const s = r.status;
+  if (s) return { visao: "status", processo_id: r.processo_id, imovel: { codigo: s.imovel.codigo, titulo: s.imovel.titulo }, etapa_didatica: { rotulo: s.etapa_didatica.rotulo }, agora: s.agora ?? null, nao_vistos: 0, atualizado_em: r.eventos.at(-1)?.em ?? new Date().toISOString() };
+  return null;
+}
+
+/**
+ * Register a proposal (creates the process). The answer seeds the ficha/status cache so the screen it opens is already full, and the
+ * new case is put at the top of every cached list it belongs to NOW (the running ones: "Em andamento", and "Para eu fazer" when it
+ * is waiting for me) -- the list read can take seconds, and a case that is not there reads as "it was lost" and gets registered twice.
+ */
 export function useRegistrarProposta() {
   const qc = useQueryClient();
   return useCacheWriteMutation<ComandoResposta, { body: Record<string, unknown>; key?: string }>({
     mutationFn: ({ body, key }) => getProcessosApi().registrar(body, key ?? newKey()),
-    targets: [],
-    invalidate: [processoKeys.lists()],
+    targets: [
+      {
+        queryKey: processoKeys.lists(), match: "prefix",
+        // Only unfiltered lists of running cases: a search is answered by the server (the settle refetch).
+        predicate: (key) => {
+          const p = key[2] as ListaParams | undefined;
+          return !!p && !p.q && (p.filtro === "todos" || p.filtro === "comigo");
+        },
+        commit: (old: Lista | undefined, r, _vars, _ctx, key) => {
+          if (!old) return old;
+          const euId = qc.getQueryData<Eu>(processoKeys.eu())?.user_id;
+          const filtro = (key?.[2] as ListaParams | undefined)?.filtro;
+          const linha = linhaDaNovaProposta(r, euId);
+          if (!linha) return old;
+          if (filtro === "comigo" && !(linha.agora?.com_quem && linha.agora.com_quem.user_id === euId)) return old;
+          if (old.data.some((x) => x.processo_id === r.processo_id)) return old;
+          const c = old.meta.contadores;
+          return {
+            ...old, data: [linha, ...old.data], total: old.total + 1,
+            meta: { ...old.meta, contadores: { ...c, todos: c.todos + 1, ...(filtro === "comigo" && c.comigo !== undefined ? { comigo: c.comigo + 1 } : {}) } },
+          };
+        },
+      },
+    ],
+    // Derived views (counters of the OTHER filters, searches) are refreshed in the background by the settle of the target above.
     onSuccess: (r) => {
       if (r.ficha) qc.setQueryData(processoKeys.ficha(r.processo_id), r.ficha);
       if (r.status) qc.setQueryData(processoKeys.status(r.processo_id), r.status);

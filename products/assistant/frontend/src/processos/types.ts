@@ -198,8 +198,19 @@ export interface ProcessoFicha {
   versao: number;
   versao_minuta: number | null;
   fase: Fase;
+  /** The state inside the phase: `cancelado` / `recusada` / `desistida` / `preterida` all sit in `fase: "cancelado"` (why it ended). */
+  estado?: string;
   modalidade: Modalidade | null;
-  cancelamento: { motivo: string; em: string; por: string } | null;
+  /**
+   * How a closed case ended (rev7 server): the whole sentence, the label of the reason (null = print no reason) and the reason itself.
+   * `null` while the case is open. Older servers do not send it: the screen then falls back to `estado` / `agora` / `cancelamento`.
+   */
+  desfecho?: {
+    codigo: string; rotulo: string; frase: string; motivo_rotulo: string | null; motivo: string | null; em: string;
+    por: { user_id: string; nome: string; papel: string } | null;
+  } | null;
+  /** `motivo` is null when nobody typed one (an outbid proposal has none); `por` is null when the system ended it. */
+  cancelamento: { motivo: string | null; em: string; por: PessoaRef | null } | null;
   imovel: { codigo: string; titulo: string; valor_tabela_centavos: number | null };
   comprador: { nome: string };
   vendedor: { nome: string } | null;

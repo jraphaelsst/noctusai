@@ -5,6 +5,7 @@ registered_at: '2026-12-05'
 validation_status: emerging
 known_facts:
 - "Date typed as dd/mm/aaaa with a live mask; exchanges ISO YYYY-MM-DD with its parent (the contract wire format). Emits '' until the text is a real calendar date; min/max (ISO) enforced with a pt-BR reason."
+- "`onValidityChange(invalid)` (optional): `''` from onChange cannot tell 'nothing typed' from 'typed a date the field rejects'; this flag can, so a form blocks submit on it. Reports false on unmount."
 - "Native date pickers render per-browser locale (mm/dd on some phones); the masked text field is the same everywhere."
 errors_encountered: []
 drifts_surfaced: []
