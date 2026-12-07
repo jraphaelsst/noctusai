@@ -53,7 +53,8 @@ Public surface:
 - Webhook dedup: `WebhookDedup` Protocol + `RedisWebhookDedup`
   (SETNX pre-filter) + `InMemoryWebhookDedup` + `get_webhook_dedup`.
   DB UNIQUE backstop is the chatbot `message_store` seam (consumer
-  composes both).
+  composes both). `get_webhook_lease` (`WebhookLease`, Fake+Redis): drop a duplicate only once the
+  first delivery FINISHED; an unfinished one is retried or taken over, never lost.
 - WAHA response-shape registry: `ResponseRegistry` Protocol +
   `FakeResponseRegistry` + `PersistentResponseRegistry` +
   `get_response_registry` (drift observability side-car).
@@ -100,6 +101,7 @@ from noctusai_lib.integrations.whatsapp.dedup import (
     SetnxRedis,
     WebhookDedup,
     get_webhook_dedup,
+    get_webhook_lease,
 )
 from noctusai_lib.integrations.whatsapp.fake_adapter import FakeWahaClient
 from noctusai_lib.integrations.whatsapp.identity import (
@@ -337,6 +339,7 @@ __all__ = [
     "get_meta_cloud_client",
     "get_response_registry",
     "get_webhook_dedup",
+    "get_webhook_lease",
     "get_whatsapp_client",
     "is_authorized",
     "is_lid",

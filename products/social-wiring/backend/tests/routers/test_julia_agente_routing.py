@@ -586,7 +586,7 @@ class TestPauseAtTheDoor:
         _julia_scene(rt)
         _reset_for_tests()
         with caplog.at_level("ERROR"):
-            assert rt.post(_msg(), signed=True).status_code == 200
+            assert rt.post(_msg(), signed=True).status_code == 503  # WAHA retries: the message still reaches Julia
         assert any("conversation module unavailable" in r.message.lower() for r in caplog.records)
 
 
