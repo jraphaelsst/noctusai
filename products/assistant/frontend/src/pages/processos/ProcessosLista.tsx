@@ -60,10 +60,12 @@ function FinanceiroGeral() {
             {vendas.length ? (
               <ul className="pv-sombra divide-y divide-border rounded-2xl border border-border" data-testid="fin-vendas">
                 {vendas.map((c, k) => (
-                  <li key={c.processo_id} className="flex flex-wrap items-center gap-3 p-4">
-                    <Link to={`/processos/${c.processo_id}/financeiro`} className="min-w-0 flex-1 hover:underline"><b className="block truncate font-semibold">{c.imovel.titulo}</b><span className="text-sm text-muted-foreground tabular-nums">{reais(c.valor_proposto_centavos ?? 0)}</span></Link>
-                    <StatusPill codigo={codigoDoItem(c)} rotulo={c.status?.rotulo} />
-                    <b className={cx("min-w-24 text-right tabular-nums", valor(k) == null && "font-normal text-muted-foreground")}>{valor(k) != null ? reais(valor(k)!) : lendo ? "…" : "A lançar"}</b>
+                  <li key={c.processo_id} className="flex items-center gap-3 p-4">
+                    <Link to={`/processos/${c.processo_id}/financeiro`} className="min-w-0 flex-1 hover:underline"><b className="block font-semibold">{c.imovel.titulo}</b><span className="whitespace-nowrap text-sm text-muted-foreground tabular-nums">{reais(c.valor_proposto_centavos ?? 0)}</span></Link>
+                    <div className="flex flex-none items-center gap-3">
+                      <StatusPill codigo={codigoDoItem(c)} rotulo={c.status?.rotulo} />
+                      <b className={cx("min-w-20 text-right tabular-nums", valor(k) == null && "font-normal text-muted-foreground")}>{valor(k) != null ? reais(valor(k)!) : lendo ? "…" : "A lançar"}</b>
+                    </div>
                   </li>
                 ))}
               </ul>

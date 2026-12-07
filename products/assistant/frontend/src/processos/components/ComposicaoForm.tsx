@@ -166,7 +166,7 @@ function ViaCards({ id, value, onChange, erro }: { id: string; value: Composicao
       <legend className="text-base font-medium text-foreground">Como vai pagar?</legend>
       <div className="flex flex-wrap gap-3">
         {opcoes.map(({ v, titulo }, i) => (
-          <label key={v} className={cx("inline-flex min-h-[46px] cursor-pointer items-center justify-center rounded-[11px] border border-border bg-card px-[18px] font-semibold transition-colors duration-150 motion-reduce:transition-none hover:border-primary/50 max-sm:w-full",
+          <label key={v} className={cx("inline-flex min-h-[46px] cursor-pointer items-center justify-center rounded-[11px] border border-border bg-card px-[18px] font-semibold transition-colors duration-150 motion-reduce:transition-none hover:border-primary/50",
             "has-[:checked]:border-primary has-[:checked]:bg-primary/13 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary/55")}>
             <input id={i === 0 ? id : undefined} type="radio" name={id} className="sr-only" checked={value === v} onChange={() => onChange(v)} />
             {titulo}
