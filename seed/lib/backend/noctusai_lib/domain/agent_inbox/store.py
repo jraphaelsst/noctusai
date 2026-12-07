@@ -16,10 +16,10 @@ from noctusai_lib.domain._organ_common import OrgTableStore, TableSpec, UniqueKe
 
 from .config import AgentInboxConfig
 from .errors import (
-    ApprovalNotFound, LeaseLost, LedgerInvalid, RunAlreadyFinished, RunNotFound, SendNotAllowed, TimerCapReached, TimerNotFound,
+    ApprovalNotFound, LeaseLost, LedgerInvalid, RunAlreadyFinished, RunNotFound, SendNotAllowed, SwitchOff, TimerCapReached, TimerNotFound,
 )
 from .sql import (
-    ERR_ACTOR, ERR_ALREADY_FINISHED, ERR_APPROVAL_NOT_FOUND, ERR_DRAFT, ERR_INVALID, ERR_REASON, ERR_RUN_NOT_ENDED, ERR_RUN_NOT_FOUND, ERR_SEND_NOT_ALLOWED,
+    ERR_ACTOR, ERR_ALREADY_FINISHED, ERR_APPROVAL_NOT_FOUND, ERR_DRAFT, ERR_INVALID, ERR_REASON, ERR_RUN_NOT_ENDED, ERR_RUN_NOT_FOUND, ERR_SEND_NOT_ALLOWED, ERR_SWITCH_OFF,
     ERR_STALE_LEASE, ERR_TIMER_CAP, ERR_TIMER_NOT_FOUND, UQ_APPROVALS_RUN, UQ_EVENTS_SOURCE, UQ_INBOXES_KEY, UQ_RUNS_GENERATION,
     UQ_RUNS_IDEM, UQ_RUNS_LIVE,
 )
@@ -165,20 +165,23 @@ class FakeInboxLedger:
     def _clear_lease(self, org: str, inbox_id: str) -> None:
         self._t.update(T_INBOXES, org, inbox_id, {"current_run_id": None, "lease_owner": None, "lease_expires_at": None})
 
-    def _release_run_events(self, org: str, inbox_id: str, run_id: str, agent: str, subject: str, now: datetime, max_attempts: int) -> dict:
+    def _release_run_events(self, org: str, inbox_id: str, run_id: str, agent: str, subject: str, now: datetime, max_attempts: int,
+                            refund: bool = False) -> dict:
         released = dead = 0
         claimed = self._t.select(T_EVENTS_IN, org, eq={"run_id": run_id, "status": EV_CLAIMED}, order=[("received_at", False), ("id", False)])
         for e in claimed:
-            if e["attempts"] >= max_attempts:
+            if e["attempts"] >= max_attempts and not refund:
                 self._t.update(T_EVENTS_IN, org, e["id"], {"status": EV_DEAD, "settled_at": iso(now)})
                 self._log(org, inbox_id, run_id, agent, subject, LC_EVENT_DEAD, "system", "attempts_exhausted",
                           {"event_id": e["id"], "attempts": e["attempts"]}, now)
                 dead += 1
             else:
-                self._t.update(T_EVENTS_IN, org, e["id"], {"status": EV_PENDING, "run_id": None})
+                self._t.update(T_EVENTS_IN, org, e["id"], {"status": EV_PENDING, "run_id": None,
+                                                             "attempts": max(e["attempts"] - 1, 0) if refund else e["attempts"]})
                 released += 1
         if released:
-            self._log(org, inbox_id, run_id, agent, subject, LC_EVENTS_RELEASED, "system", "run_did_not_finish", {"released": released}, now)
+            self._log(org, inbox_id, run_id, agent, subject, LC_EVENTS_RELEASED, "system", "switch_off" if refund else "run_did_not_finish",
+                      {"released": released}, now)
         return {"released": released, "dead": dead}
 
     def _release_expired(self, org: str, inbox_id: str, now: datetime, max_attempts: int) -> int:
@@ -304,8 +307,10 @@ class FakeInboxLedger:
             mode = SEND_QUIET
             if outcome != "quiet":
                 sw = self._first(T_SWITCHES, org, agent_key=run["agent_key"])
-                mode = sw["send_mode"] if sw and sw["enabled"] else None
-                if mode in (None, SEND_QUIET) or (outcome == OUTCOME_NEEDS_APPROVAL and mode not in (SEND_APPROVAL, SEND_AUTO)):
+                if not (sw and sw["enabled"]):
+                    raise SwitchOff(ERR_SWITCH_OFF)  # the caller releases the batch (fail with refund), nothing is lost
+                mode = sw["send_mode"]
+                if mode == SEND_QUIET or (outcome == OUTCOME_NEEDS_APPROVAL and mode not in (SEND_APPROVAL, SEND_AUTO)):
                     raise SendNotAllowed(ERR_SEND_NOT_ALLOWED)
             if outcome == OUTCOME_SEND:
                 # every approval event of the batch must name an approval of THIS inbox, approved within its expiry, and the send must
@@ -364,7 +369,7 @@ class FakeInboxLedger:
             run = self._t.update(T_RUNS, org, run["id"], {"status": RUN_FAILED, "outcome": OUTCOME_FAILED, "reason": reason,
                                                            "finished_at": iso(now)})
             out = self._release_run_events(org, run["inbox_id"], run["id"], run["agent_key"], run["subject_key"], now,
-                                           int(row.get("max_attempts", 3)))
+                                           int(row.get("max_attempts", 3)), bool(row.get("refund", False)))
             self._clear_lease(org, run["inbox_id"])
             self._log(org, run["inbox_id"], run["id"], run["agent_key"], run["subject_key"], LC_RUN_FAILED, run["worker_id"], reason,
                       {"generation": run["generation"], **out}, now)
@@ -582,7 +587,7 @@ class FakeInboxLedger:
 _TRANSLATE = (
     (ERR_STALE_LEASE, LeaseLost), (ERR_RUN_NOT_FOUND, RunNotFound), (ERR_ALREADY_FINISHED, RunAlreadyFinished),
     (ERR_TIMER_CAP, TimerCapReached), (ERR_TIMER_NOT_FOUND, TimerNotFound), (ERR_APPROVAL_NOT_FOUND, ApprovalNotFound),
-    (ERR_RUN_NOT_ENDED, LedgerInvalid), (ERR_ACTOR, LedgerInvalid), (ERR_SEND_NOT_ALLOWED, SendNotAllowed), (ERR_REASON, LedgerInvalid), (ERR_DRAFT, LedgerInvalid), (ERR_INVALID, LedgerInvalid),
+    (ERR_RUN_NOT_ENDED, LedgerInvalid), (ERR_ACTOR, LedgerInvalid), (ERR_SWITCH_OFF, SwitchOff), (ERR_SEND_NOT_ALLOWED, SendNotAllowed), (ERR_REASON, LedgerInvalid), (ERR_DRAFT, LedgerInvalid), (ERR_INVALID, LedgerInvalid),
 )
 
 

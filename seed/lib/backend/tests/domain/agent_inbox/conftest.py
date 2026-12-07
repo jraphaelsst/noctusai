@@ -46,7 +46,7 @@ SCHEMA = "ainx"
 _TEXT = {
     "LeaseLost": S.ERR_STALE_LEASE, "RunNotFound": S.ERR_RUN_NOT_FOUND, "RunAlreadyFinished": S.ERR_ALREADY_FINISHED,
     "TimerCapReached": S.ERR_TIMER_CAP, "TimerNotFound": S.ERR_TIMER_NOT_FOUND, "ApprovalNotFound": S.ERR_APPROVAL_NOT_FOUND,
-    "SendNotAllowed": S.ERR_SEND_NOT_ALLOWED, "LedgerInvalid": S.ERR_INVALID,
+    "SendNotAllowed": S.ERR_SEND_NOT_ALLOWED, "SwitchOff": S.ERR_SWITCH_OFF, "LedgerInvalid": S.ERR_INVALID,
 }
 _ERRORS = (LeaseLost, RunNotFound, RunAlreadyFinished, TimerCapReached, TimerNotFound, ApprovalNotFound, SendNotAllowed, LedgerInvalid)
 

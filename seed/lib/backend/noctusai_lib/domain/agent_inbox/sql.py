@@ -50,6 +50,7 @@ ERR_TIMER_CAP = "ain_timer_cap"
 ERR_TIMER_NOT_FOUND = "ain_timer_not_found"
 ERR_APPROVAL_NOT_FOUND = "ain_approval_not_found"
 ERR_SEND_NOT_ALLOWED = "ain_send_not_allowed"
+ERR_SWITCH_OFF = "ain_switch_off"
 ERR_INVALID = "ain_invalid"
 ERR_REASON = "ain_reason_required"
 ERR_DRAFT = "ain_draft_required"
@@ -133,8 +134,9 @@ $fn$;
 REVOKE EXECUTE ON FUNCTION {live}(UUID, UUID, INTEGER, TIMESTAMPTZ, BOOLEAN) FROM PUBLIC, anon, authenticated;
 
 -- A run that did not finish: each of its claimed events goes back to `pending`, or `dead` once its attempts reach the limit.
+-- `p_refund` (the owner switched the agent off mid-run): the attempt is given back and nothing goes dead, so the batch is not lost.
 CREATE OR REPLACE FUNCTION {rel_run}(p_org UUID, p_inbox UUID, p_run UUID, p_agent TEXT, p_subject TEXT, p_now TIMESTAMPTZ,
-                                     p_max_attempts INTEGER) RETURNS JSONB
+                                     p_max_attempts INTEGER, p_refund BOOLEAN DEFAULT false) RETURNS JSONB
 LANGUAGE plpgsql SECURITY DEFINER
 {sp}
 AS $fn$
@@ -144,24 +146,26 @@ DECLARE
     v_dead     INTEGER := 0;
 BEGIN
     FOR v_e IN SELECT * FROM {ev} WHERE run_id = p_run AND status = 'claimed' ORDER BY received_at, id LOOP
-        IF v_e.attempts >= p_max_attempts THEN
+        IF v_e.attempts >= p_max_attempts AND NOT p_refund THEN
             UPDATE {ev} SET status = 'dead', settled_at = p_now WHERE id = v_e.id;
             PERFORM {log}(p_org, p_inbox, p_run, p_agent, p_subject, 'event_dead', 'system', 'attempts_exhausted',
                           jsonb_build_object('event_id', v_e.id, 'attempts', v_e.attempts), p_now);
             v_dead := v_dead + 1;
         ELSE
-            UPDATE {ev} SET status = 'pending', run_id = NULL WHERE id = v_e.id;
+            UPDATE {ev} SET status = 'pending', run_id = NULL, attempts = CASE WHEN p_refund THEN greatest(attempts - 1, 0) ELSE attempts END
+             WHERE id = v_e.id;
             v_released := v_released + 1;
         END IF;
     END LOOP;
     IF v_released > 0 THEN
-        PERFORM {log}(p_org, p_inbox, p_run, p_agent, p_subject, 'events_released', 'system', 'run_did_not_finish',
+        PERFORM {log}(p_org, p_inbox, p_run, p_agent, p_subject, 'events_released', 'system',
+                      CASE WHEN p_refund THEN 'switch_off' ELSE 'run_did_not_finish' END,
                       jsonb_build_object('released', v_released), p_now);
     END IF;
     RETURN jsonb_build_object('released', v_released, 'dead', v_dead);
 END;
 $fn$;
-REVOKE EXECUTE ON FUNCTION {rel_run}(UUID, UUID, UUID, TEXT, TEXT, TIMESTAMPTZ, INTEGER) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION {rel_run}(UUID, UUID, UUID, TEXT, TEXT, TIMESTAMPTZ, INTEGER, BOOLEAN) FROM PUBLIC, anon, authenticated;
 
 -- An inbox whose lease ran out: its run expires (outcome failed, reason lease_expired) and its events are released. The caller
 -- holds the inbox row lock.
@@ -313,7 +317,8 @@ BEGIN
          ORDER BY e.received_at, e.id LIMIT 1;
         WITH taken AS (
             UPDATE {ev} SET status = 'claimed', run_id = v_run_id, attempts = attempts + 1
-             WHERE inbox_id = v_i.id AND status = 'pending' AND (v_one IS NULL OR id = v_one)
+             WHERE inbox_id = v_i.id AND status = 'pending'
+               AND CASE WHEN v_one IS NULL THEN kind <> 'approval' ELSE id = v_one END
             RETURNING *
         )
         SELECT coalesce(jsonb_agg(to_jsonb(taken) ORDER BY taken.received_at, taken.id), '[]'::jsonb), count(*), coalesce(max(taken.hop), 0)
@@ -351,9 +356,11 @@ END;
 $fn$;
 
 -- End a run with its ONE outcome. p_row: run_id, generation, outcome (send | quiet | needs_approval), reason (required),
--- draft? (required for send), summary? / draft? (needs_approval), approval_ttl_s?, max_approval_ttl_s?, now?
--- A repeat of the same finish returns the stored result unchanged. A send in a run whose approval event is not an approved,
--- in-time decision is refused. `send` stores the idempotency key derived from the run.
+-- draft? (an object, required for send and for needs_approval: what is approved is what is later sent), summary?, approval_ttl_s?,
+-- max_approval_ttl_s?, now?
+-- A repeat of the same finish returns the stored result unchanged. A send or needs_approval with the switch off raises ain_switch_off (the
+-- caller releases the batch with fail + refund); one the send mode forbids raises ain_send_not_allowed. A send in a run whose approval
+-- event is not an approved, in-time decision is refused. `send` stores the idempotency key derived from the run.
 CREATE OR REPLACE FUNCTION {f['finish']}(p_org UUID, p_row JSONB) RETURNS JSONB
 LANGUAGE plpgsql SECURITY DEFINER
 {sp}
@@ -392,7 +399,10 @@ BEGIN
         -- The switch and the send mode are read at the moment of the decision, locked FOR SHARE: a switch-off in flight either
         -- commits first (and this refuses) or waits for this transaction.
         SELECT s.enabled, s.send_mode INTO v_enabled, v_mode FROM {sw} s WHERE s.org_id = p_org AND s.agent_key = v_run.agent_key FOR SHARE;
-        IF NOT FOUND OR NOT v_enabled OR v_mode = 'quiet' OR (v_outcome = 'needs_approval' AND v_mode NOT IN ('approval', 'auto')) THEN
+        IF NOT FOUND OR NOT v_enabled THEN
+            RAISE EXCEPTION '{ERR_SWITCH_OFF}' USING ERRCODE = 'P0001';  -- the caller releases the batch (fail with refund), nothing is lost
+        END IF;
+        IF v_mode = 'quiet' OR (v_outcome = 'needs_approval' AND v_mode NOT IN ('approval', 'auto')) THEN
             RAISE EXCEPTION '{ERR_SEND_NOT_ALLOWED}' USING ERRCODE = 'P0001';
         END IF;
     END IF;
@@ -449,7 +459,7 @@ END;
 $fn$;
 
 -- A run that failed: outcome `failed` + reason; its events go back to pending, or dead once their attempts are exhausted.
--- p_row: run_id, generation, reason (required), max_attempts?, now?
+-- p_row: run_id, generation, reason (required), max_attempts?, refund? (true: the attempt is given back, nothing goes dead), now?
 CREATE OR REPLACE FUNCTION {f['fail']}(p_org UUID, p_row JSONB) RETURNS JSONB
 LANGUAGE plpgsql SECURITY DEFINER
 {sp}
@@ -459,6 +469,7 @@ DECLARE
     v_reason TEXT := nullif(btrim(p_row->>'reason'), '');
     v_run    {rn}%ROWTYPE;
     v_out    JSONB;
+    v_refund BOOLEAN := coalesce((p_row->>'refund')::boolean, false);
 BEGIN
     IF v_reason IS NULL THEN
         RAISE EXCEPTION '{ERR_REASON}' USING ERRCODE = '22023';
@@ -466,7 +477,7 @@ BEGIN
     v_run := {f['live_run']}(p_org, (p_row->>'run_id')::uuid, (p_row->>'generation')::integer, v_now, false);
     UPDATE {rn} SET status = 'failed', outcome = 'failed', reason = v_reason, finished_at = v_now WHERE id = v_run.id RETURNING * INTO v_run;
     v_out := {f['release_run_events']}(p_org, v_run.inbox_id, v_run.id, v_run.agent_key, v_run.subject_key, v_now,
-                                       coalesce((p_row->>'max_attempts')::integer, 3));
+                                       coalesce((p_row->>'max_attempts')::integer, 3), v_refund);
     UPDATE {ib} SET current_run_id = NULL, lease_owner = NULL, lease_expires_at = NULL WHERE id = v_run.inbox_id;
     PERFORM {f['log']}(p_org, v_run.inbox_id, v_run.id, v_run.agent_key, v_run.subject_key, 'run_failed', v_run.worker_id, v_reason,
                        jsonb_build_object('generation', v_run.generation) || v_out, v_now);

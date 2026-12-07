@@ -55,8 +55,7 @@ def held_auto_send(env: Env):
     env.receive("e1")
     env.sink._fail_times = 1
     env.decider._queue.append(SendDecision("send", "x", draft={"text": "hi"}))
-    with pytest.raises(RuntimeError):
-        env.svc.run_next(env.quiet_handler, "w1", org_id=ORG_A)
+    assert env.svc.run_next(env.quiet_handler, "w1", org_id=ORG_A).finish.enqueued is False
 
 
 def test_r2_a_draft_held_in_auto_mode_is_not_handed_over_after_the_owner_moves_to_approval_mode(env):
@@ -71,8 +70,7 @@ def test_r2_a_draft_held_in_auto_mode_is_not_handed_over_after_the_owner_moves_t
 def test_r2_an_approved_draft_is_not_handed_over_in_approval_mode_after_the_approval_expired(env):
     approval, run = approved_run(env, ttl=3600, mode="approval")
     env.sink._fail_times = 1
-    with pytest.raises(RuntimeError):
-        env.svc.finish(run, SendDecision("send", "released", draft={"text": "ignored"}))
+    assert env.svc.finish(run, SendDecision("send", "released", draft={"text": "ignored"})).enqueued is False
     env.clock.advance(7200)  # past the approval's expiry
     assert env.svc.retry_sends(ORG_A) == 0 and env.sink.sent == {}
     assert len(env.svc.held_sends(ORG_A)) == 1
@@ -81,8 +79,7 @@ def test_r2_an_approved_draft_is_not_handed_over_in_approval_mode_after_the_appr
 def test_r2_an_approved_draft_still_in_time_is_handed_over_in_approval_mode(env):
     approval, run = approved_run(env, ttl=3600, mode="approval")
     env.sink._fail_times = 1
-    with pytest.raises(RuntimeError):
-        env.svc.finish(run, SendDecision("send", "released", draft={"text": "ignored"}))
+    assert env.svc.finish(run, SendDecision("send", "released", draft={"text": "ignored"})).enqueued is False
     assert env.svc.held_sends(ORG_A) == [] and env.svc.retry_sends(ORG_A) == 1
     assert list(env.sink.sent.values())[0]["draft"]["text"] == "approved text"
 

@@ -67,6 +67,8 @@ class SendDecision:
             raise ValueError(f"SendDecision.action must be send | quiet | needs_approval, got {self.action!r}")
         if not (self.reason or "").strip():
             raise ValueError("SendDecision.reason is required")
+        if self.action != OUTCOME_QUIET and not isinstance(self.draft, dict):
+            raise ValueError(f"SendDecision.draft (an object) is required for {self.action}")  # a bad decision is a failed run, not a late error
 
 
 @runtime_checkable

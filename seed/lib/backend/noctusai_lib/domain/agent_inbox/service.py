@@ -32,7 +32,7 @@ from noctusai_lib.domain.approvals.types import STATUS_PENDING as APPROVAL_STATU
 from .config import AgentInboxConfig
 from .decider import ClaimedRun, HandlerResult, InboxEvent, QuietSendDecider, SendDecider, SendDecision
 from .errors import (
-    LeaseLost, LedgerInvalid, MOTIVO_OBRIGATORIO, RASCUNHO_OBRIGATORIO, AgentInboxError, SendNotAllowed, conflict, invalid,
+    LeaseLost, LedgerInvalid, MOTIVO_OBRIGATORIO, RASCUNHO_OBRIGATORIO, AgentInboxError, SendNotAllowed, SwitchOff, conflict, invalid,
 )
 from .sink import SendSink
 from .store import (
@@ -259,9 +259,11 @@ class AgentInboxService:
         return FinishReport(stored, decision.action, bool(out["changed"]), out.get("idem_key"), out.get("approval"),
                             bool(out.get("more_pending")), enqueued)
 
-    def fail(self, run: ClaimedRun, reason: str) -> dict:
-        """Record the run as failed: its events go back to pending, or dead once their attempts are exhausted."""
-        return self._s.ledger.fail(run.org_id, self._run_row(run, reason=reason))
+    def fail(self, run: ClaimedRun, reason: str, *, refund_attempt: bool = False) -> dict:
+        """Record the run as failed: its events go back to pending, or dead once their attempts are exhausted. `refund_attempt` gives
+        the attempt back and never kills an event (the owner switched the agent off: the batch waits, it is not lost)."""
+        extra = {"refund": True} if refund_attempt else {}
+        return self._s.ledger.fail(run.org_id, self._run_row(run, reason=reason, **extra))
 
     def sweep(self, org_id: Optional[str] = None) -> dict:
         """Expire runs whose lease ran out (events released or dead) and approvals past their expiry."""
@@ -289,21 +291,61 @@ class AgentInboxService:
             except LeaseLost:
                 return RunReport("lease_lost", run, reason=reason)
             return RunReport("failed", run, OUTCOME_FAILED, reason)
+        decision = self._ask_instead_of_send(run, decision)
         try:
             report = self.finish(run, decision)
         except LeaseLost:
             logger.warning("agent_inbox.lease_lost_at_finish run=%s", run.run_id)
             return RunReport("lease_lost", run)
+        except SwitchOff:
+            return self._hold(run)
         except SendNotAllowed:
-            # the mode (quiet by default), the switch or the approval does not allow what the decider chose: end the run quiet, with
-            # the reason on record, instead of failing the tick and letting the events die after their attempts
+            # the mode (quiet by default) or the approval does not allow what the decider chose: end the run quiet, with the reason
+            # on record, instead of failing the tick and letting the events die after their attempts
             logger.warning("agent_inbox.send_not_allowed run=%s decision=%s: finished quiet", run.run_id, decision.action)
             try:
                 report = self.finish(run, SendDecision(OUTCOME_QUIET, "send_not_allowed"))
             except LeaseLost:
                 return RunReport("lease_lost", run)
+            except Exception as exc:  # noqa: BLE001 - recorded as a failed run, never escapes the tick
+                return self._failed_at_finish(run, exc)
             return RunReport("finished", run, OUTCOME_QUIET, "send_not_allowed", report)
+        except Exception as exc:  # noqa: BLE001 - recorded as a failed run, never escapes the tick
+            return self._failed_at_finish(run, exc)
         return RunReport("finished", run, decision.action, decision.reason, report)
+
+    def _ask_instead_of_send(self, run: ClaimedRun, decision: SendDecision) -> SendDecision:
+        """Approval mode: a `send` for something nobody approved becomes a request for approval with that very draft."""
+        if decision.action != OUTCOME_SEND or any(e.kind == "approval" for e in run.events):
+            return decision
+        rows = self._s.tables.select(T_SWITCHES, run.org_id, eq={"agent_key": run.agent_key})
+        if not (rows and rows[0]["enabled"] and rows[0]["send_mode"] == SEND_APPROVAL):
+            return decision
+        return SendDecision(OUTCOME_NEEDS_APPROVAL, decision.reason, draft=decision.draft, summary=decision.summary,
+                            approval_ttl_s=decision.approval_ttl_s)
+
+    def _hold(self, run: ClaimedRun) -> RunReport:
+        """The switch went off during the run: nothing is sent and the batch is released with its attempt given back."""
+        logger.warning("agent_inbox.switch_off run=%s agent=%s: the batch is released, not lost", run.run_id, run.agent_key)
+        try:
+            self.fail(run, "switch_off", refund_attempt=True)
+        except LeaseLost:
+            return RunReport("lease_lost", run)
+        except Exception as exc:  # noqa: BLE001 - the lease expiry releases the batch; the tick goes on
+            return self._failed_at_finish(run, exc)
+        return RunReport("held", run, None, "switch_off")
+
+    def _failed_at_finish(self, run: ClaimedRun, exc: Exception) -> RunReport:
+        """Any other error at finish: the run is recorded as failed (its events go back), the tick never dies of it."""
+        logger.exception("agent_inbox.finish_failed run=%s agent=%s", run.run_id, run.agent_key)
+        reason = f"finish_error:{type(exc).__name__}"
+        try:
+            self.fail(run, reason)
+        except LeaseLost:
+            return RunReport("lease_lost", run, reason=reason)
+        except Exception:  # noqa: BLE001 - the lease expiry releases the events (sweep); the tick goes on
+            logger.exception("agent_inbox.fail_after_finish_error_failed run=%s", run.run_id)
+        return RunReport("failed", run, OUTCOME_FAILED, reason)
 
     # -- sends -------------------------------------------------------------------------------------------------------------
     def _send_allowed(self, org_id: str, run: Mapping[str, Any]) -> bool:
@@ -329,9 +371,13 @@ class AgentInboxService:
         if not self._send_allowed(org_id, run):
             logger.warning("agent_inbox.send_held run=%s: the switch is off, or the mode does not release this draft; it stays pending", run["id"])
             return False
-        self._sink.enqueue(org_id, agent_key=run["agent_key"], subject_key=run["subject_key"], run_id=run["id"],
-                           idem_key=run["idem_key"], draft=run["draft"])
-        self._s.ledger.mark_enqueued(org_id, self._row(run_id=run["id"]))
+        try:
+            self._sink.enqueue(org_id, agent_key=run["agent_key"], subject_key=run["subject_key"], run_id=run["id"],
+                               idem_key=run["idem_key"], draft=run["draft"])
+            self._s.ledger.mark_enqueued(org_id, self._row(run_id=run["id"]))
+        except Exception:  # noqa: BLE001 - the send is already on record: it stays in pending_sends and retry_sends hands it over again
+            logger.exception("agent_inbox.enqueue_failed run=%s: the send stays pending for retry_sends", run["id"])
+            return False
         return True
 
     def pending_sends(self, org_id: str) -> list[dict]:

@@ -327,10 +327,9 @@ def test_a_repeated_finish_of_the_same_run_cannot_send_twice(env):
 def test_a_send_without_a_draft_is_refused(env):
     env.enable()
     env.receive("e1")
-    run = claim(env)
-    with pytest.raises(AgentInboxError) as exc:
-        env.svc.finish(run, SendDecision("send", "no draft"))
-    assert exc.value.code == "rascunho_obrigatorio"
+    claim(env)
+    with pytest.raises(ValueError):  # a bad decision cannot even be constructed: in run_next it takes the failed-run path
+        SendDecision("send", "no draft")
 
 
 def test_a_send_decision_without_a_sink_fails_the_run_loudly(env):
@@ -348,8 +347,7 @@ def test_a_send_that_could_not_reach_the_outbox_is_found_and_retried_once(env):
     env.receive("e1")
     env.sink._fail_times = 1
     env.decider._queue.append(SendDecision("send", "x", draft={"text": "hi"}))
-    with pytest.raises(RuntimeError):
-        env.svc.run_next(env.quiet_handler, "w1", org_id=ORG_A)
+    assert env.svc.run_next(env.quiet_handler, "w1", org_id=ORG_A).finish.enqueued is False
     assert len(env.svc.pending_sends(ORG_A)) == 1 and env.sink.sent == {}
     assert env.svc.retry_sends(ORG_A) == 1 and len(env.sink.sent) == 1
     assert env.svc.retry_sends(ORG_A) == 0 and env.svc.pending_sends(ORG_A) == []
