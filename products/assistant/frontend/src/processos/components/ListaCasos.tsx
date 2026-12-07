@@ -58,7 +58,7 @@ function Linha({ item, comValor, minhas, quemCurto }: { item: ProcessoItem; comV
         {comValor ? <div className="c3 pv-num">{completa?.valor_proposto_centavos != null ? reais(completa.valor_proposto_centavos) : "—"}</div> : null}
         <div className="c4"><StatusPill codigo={codigo} rotulo={item.status?.rotulo} /></div>
         <div className="c5"><BarraSeis progresso={progressoDe(item)} concluida={codigo === "concluida"} /></div>
-        <div className="c6 pv-pw" title={quem?.nome}>{dono ? <><Av id={minhas ? undefined : quem?.user_id} nome={minhas ? "Você" : (quem?.nome ?? "?")} />{dono}</> : "—"}</div>
+        <div className="c6 pv-pw" title={quem?.nome}>{dono ? <><Av id={quem?.user_id} nome={quem?.nome ?? "?"} />{dono}</> : "—"}</div>
         <div className="c7 pv-num text-[15px]"><Prazo prazo={item.agora?.prazo} situacao={completa?.prazo_situacao} encerrado={fim} /></div>
       </Link>
     </li>

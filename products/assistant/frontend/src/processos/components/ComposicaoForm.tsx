@@ -120,7 +120,7 @@ function Escolha({ id, label, value, onChange, opcoes, erro, dica }: { id: strin
  * ONE question with its answers laid out as chips (native radios underneath, so the keyboard and screen readers work as always).
  * Beyond 8 options a plain list is easier than a wall of chips: it falls back to a select. The first option's id is `id`.
  */
-export function Escolhas({ id, legenda, value, onChange, opcoes, erro, dica }: { id: string; legenda: string; value: string; onChange: (v: string) => void; opcoes: Opcao[]; erro?: string; dica?: string }) {
+export function Escolhas({ id, legenda, value, onChange, opcoes, erro, dica, botoes }: { botoes?: boolean; id: string; legenda: string; value: string; onChange: (v: string) => void; opcoes: Opcao[]; erro?: string; dica?: string }) {
   if (opcoes.length > 8) return <Escolha id={id} label={legenda} value={value} onChange={onChange} opcoes={opcoes} erro={erro} dica={dica} />;
   return (
     <fieldset className="space-y-2" aria-describedby={erro ? `${id}-erro` : undefined}>
@@ -128,10 +128,12 @@ export function Escolhas({ id, legenda, value, onChange, opcoes, erro, dica }: {
       {dica ? <p className="text-sm text-muted-foreground">{dica}</p> : null}
       <div className="flex flex-wrap gap-2">
         {opcoes.map((o, i) => (
-          <label key={o.valor} className={cx("inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border bg-background px-4 text-base transition-colors duration-150 motion-reduce:transition-none hover:bg-accent",
+          <label key={o.valor} className={botoes
+            ? "inline-flex min-h-[46px] cursor-pointer items-center justify-center rounded-[11px] border border-border bg-card px-[18px] font-semibold transition-colors duration-150 motion-reduce:transition-none hover:border-primary/50 has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary/55"
+            : cx("inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border bg-background px-4 text-base transition-colors duration-150 motion-reduce:transition-none hover:bg-accent",
             "has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2")}>
             <input id={i === 0 ? id : undefined} type="radio" name={id} className="sr-only" checked={value === o.valor} onChange={() => onChange(o.valor)} />
-            {value === o.valor ? <span aria-hidden="true" className="mr-1.5">✓</span> : null}
+            {value === o.valor && !botoes ? <span aria-hidden="true" className="mr-1.5">✓</span> : null}
             {o.rotulo}
           </label>
         ))}
@@ -245,9 +247,9 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
       <div className="space-y-6">
       {fin ? (
         <div className="space-y-5">
-          <Escolhas id={`${id}-banco`} legenda="Banco (agente financeiro)" value={value.banco} onChange={(v) => set({ banco: v })} opcoes={catalogo.bancos} erro={erros.banco} />
+          <Escolhas id={`${id}-banco`} legenda="Qual banco? (agente financeiro)" botoes value={value.banco} onChange={(v) => set({ banco: v })} opcoes={catalogo.bancos} erro={erros.banco} />
           {value.banco === "outro" ? (
-            <Field id={`${id}-banco-texto`} label="Qual banco" erro={erros.bancoTexto}>
+            <Field id={`${id}-banco-texto`} label="Nome do banco" erro={erros.bancoTexto}>
               <input {...campoProps(`${id}-banco-texto`, erros.bancoTexto)} className={INPUT} value={value.bancoTexto} onChange={(e) => set({ bancoTexto: e.target.value })} />
             </Field>
           ) : null}

@@ -73,7 +73,7 @@ export function Negociacao({ caso, passos, ctx }: { caso: Caso; passos: Passo[];
               <div key={r.n} className={cx("max-w-[78%] rounded-2xl px-[15px] py-[11px]", r.lado === "vendedor" ? "justify-self-end bg-primary/[0.13]" : "justify-self-start bg-muted")}>
                 <span className="block text-sm text-muted-foreground">{r.lado === "comprador" ? "Comprador ofereceu" : "Vendedor pediu"}, {dia(r.quando)}</span>
                 <b className="block text-[19px] font-semibold tabular-nums">{r.valor != null ? reais(r.valor) : "—"}</b>
-                {r.banco || mudouBanco(r) ? <span className="block text-sm text-muted-foreground" data-testid="rodada-banco">Agente financeiro: {r.banco ?? "nenhum (à vista)"}{mudouBanco(r) ? ` (antes: ${anteriorDe(r)?.banco ?? "à vista"})` : ""}</span> : null}
+                {r.banco || mudouBanco(r) ? <span className="block text-sm text-muted-foreground" data-testid="rodada-banco">Banco: {r.banco ?? "nenhum (à vista)"}{mudouBanco(r) ? ` (antes: ${anteriorDe(r)?.banco ?? "à vista"})` : ""}</span> : null}
               </div>
             ))}
             {todas && cronologica.length > VISIVEIS ? <button type="button" onClick={() => setTodas(false)} className="justify-self-start text-[15px] font-semibold text-[hsl(var(--pv-link))] underline">Mostrar só as mais recentes</button> : null}

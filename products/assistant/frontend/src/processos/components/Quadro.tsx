@@ -63,7 +63,7 @@ export function Quadro({ colunas, minhas, quemCurto }: { colunas: ColunaQuadro[]
           </>
         )}
         columnEmptyState={() => <p className="px-1 py-3.5 text-[15px] text-muted-foreground">Nenhum</p>}
-        className="items-start gap-3"
+        className="flex min-w-0 max-w-full items-start gap-3"
         columnClassName="w-64 shrink-0 rounded-[14px] bg-muted p-3"
         cardClassName="rounded-xl border border-border bg-background p-[13px] pv-sombra transition-transform duration-150 hover:-translate-y-0.5 motion-reduce:transition-none"
       />

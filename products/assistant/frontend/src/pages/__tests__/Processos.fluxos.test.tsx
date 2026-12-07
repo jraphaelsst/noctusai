@@ -266,7 +266,7 @@ describe("the financing bank (agente financeiro)", () => {
     await irAoPagamento();
     ator.type(screen.getByLabelText("Valor total da proposta"), "100000000");
     fireEvent.click(screen.getByLabelText(/^Financiado/));
-    expect(screen.getByRole("group", { name: "Banco (agente financeiro)" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Qual banco? (agente financeiro)" })).toBeInTheDocument();
     ator.click(screen.getByRole("button", { name: "Continuar" }));
     expect(await screen.findByText("Escolha o banco.")).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("Outro"));
@@ -281,7 +281,7 @@ describe("the financing bank (agente financeiro)", () => {
     await irAoPagamento();
     await pagarFinanciado("100000000", false);
     fireEvent.click(screen.getByLabelText(/^À vista/));
-    expect(screen.queryByRole("group", { name: "Banco (agente financeiro)" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Qual banco? (agente financeiro)" })).toBeNull();
     await conferirERegistrar();
     await waitFor(() => expect(chamadas).toHaveLength(1));
     const comp = (chamadas[0]!.body as any).composicao;
@@ -297,7 +297,7 @@ describe("the financing bank (agente financeiro)", () => {
     await pagarFinanciado("100000000", false);
     ator.click(screen.getByRole("button", { name: "Continuar" }));
     const conferir = await screen.findByTestId("conferir");
-    expect(within(conferir).getByText("Agente financeiro")).toBeInTheDocument();
+    expect(within(conferir).getByText("Banco (agente financeiro)")).toBeInTheDocument();
     expect(conferir).toHaveTextContent("Caixa");
     ator.click(screen.getByRole("button", { name: "Registrar proposta" }));
     await waitFor(() => expect(chamadas).toHaveLength(1));
@@ -311,20 +311,20 @@ describe("the financing bank (agente financeiro)", () => {
     setProcessosApi(adaptador({ ficha: "ficha_em_andamento", over: { ficha: async () => f } }).api);
     montar(`/processos/${f.processo_id}`);
     const agora = await screen.findByTestId("agora");
-    expect(agora).toHaveTextContent("Agente financeiro");
+    expect(agora).toHaveTextContent("Banco (agente financeiro)");
     expect(agora).toHaveTextContent("Itaú");
     cleanup();
     montar(`/processos/${f.processo_id}/negociacao`);
     const bancos = await screen.findAllByTestId("rodada-banco");
     expect(bancos.length).toBe(f.proposta.rodadas.length);
-    expect(bancos.at(-1)).toHaveTextContent("Agente financeiro: Itaú (antes: Caixa)");
+    expect(bancos.at(-1)).toHaveTextContent("Banco: Itaú (antes: Caixa)");
   });
 
   it("the corretor's view shows the agreed bank (valores), an old 'outro' without a name reads 'Outro banco', and the staff reads the accepted composition", async () => {
     const st = structuredClone(dados("status_em_andamento"));
     setProcessosApi(adaptador({ status: "status_em_andamento", papel: "corretor", over: { status: async () => st } }).api);
     montar(`/processos/${st.processo_id}`);
-    expect(await screen.findByTestId("agora")).toHaveTextContent("Agente financeiro");
+    expect(await screen.findByTestId("agora")).toHaveTextContent("Banco (agente financeiro)");
     expect(screen.getByTestId("agora")).toHaveTextContent("Caixa");
     cleanup();
     st.valores = { ...st.valores, banco: "outro", banco_texto: null };
@@ -346,6 +346,6 @@ describe("the financing bank (agente financeiro)", () => {
     setProcessosApi(adaptador({ ficha: "ficha_em_andamento", over: { ficha: async () => f } }).api);
     montar(`/processos/${f.processo_id}`);
     const agora = await screen.findByTestId("agora");
-    expect(agora).not.toHaveTextContent("Agente financeiro");
+    expect(agora).not.toHaveTextContent("Banco (agente financeiro)");
   });
 });

@@ -289,7 +289,7 @@ export default function RegistrarProposta() {
                 ["Comprador", <>{comprador}{tel || doc ? <span className="block text-sm font-normal text-muted-foreground">{[tel, doc].filter(Boolean).join(" · ")}</span> : null}</>],
                 ["Oferta", <>{comp.valor != null ? reais(comp.valor) : "—"}</>],
                 ["Pagamento", <>{comp.via === "financiamento_bancario" ? "Financiado" : "À vista"}{resumoPagamento ? <span className="block text-sm font-normal text-muted-foreground">{resumoPagamento}{` · saldo ${brl(Math.max(0, saldo))}`}{validade ? ` · vale até ${fData(validade)}` : ""}</span> : null}{obs.trim() ? <span className="block text-sm font-normal text-muted-foreground">{obs.trim()}</span> : null}</>],
-                ...(comp.via === "financiamento_bancario" ? [["Agente financeiro", <>{nomeDoBanco(comp.banco, comp.bancoTexto, catalogo.data?.bancos) ?? "—"}</>] as [string, React.ReactNode]] : []),
+                ...(comp.via === "financiamento_bancario" ? [["Banco (agente financeiro)", <>{nomeDoBanco(comp.banco, comp.bancoTexto, catalogo.data?.bancos) ?? "—"}</>] as [string, React.ReactNode]] : []),
                 ...(staff && nomeCorretor ? [["Corretor", <>{nomeCorretor}</>] as [string, React.ReactNode]] : []),
               ] as [string, React.ReactNode][]).map(([rotulo, valor]) => (
                 <div key={rotulo} className="flex justify-between gap-4 border-b border-border py-[9px] last:border-0">
