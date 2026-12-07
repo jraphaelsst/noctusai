@@ -50,9 +50,9 @@ from uuid import UUID
 
 from app.channels.atendimentos import (
     JANELA_EQUIPE_PADRAO,
-    contexto_do_atendimento,
     derivar_atendimentos,
     entrega_a_equipe,
+    ja_entregue,
     motivo_do_reinicio,
 )
 from app.stores._util import utcnow
@@ -126,7 +126,7 @@ CICLO_NOVO_APOS = timedelta(hours=24)
 #: the LATER of the hand-off / takeover moment and the last team message in the thread; from 24 h on, the lead's next
 #: message opens a new service and she answers (window: ``JANELA_EQUIPE_PADRAO``).
 #:
-#: She NEVER starts it: a conversation handed to the team, and a service reopened after a hand-off, get no re-engagement
+#: She NEVER starts it: a conversation that was handed to the team once, whatever happened since, gets no re-engagement
 #: follow-up -- only a lead message reopens. ONE switch, "ainda" (owner): set True to lift it.
 REENGAJAR_APOS_ENTREGA = False
 
@@ -165,9 +165,9 @@ class ParticipanteView:
     #: When the participant entered its current state (the hand-off moment): the team's 24 h run from the later of this
     #: and its last message.
     desde: datetime | None = None
-    #: The current (``ativo``) service was reopened out of a hand-off: no re-engagement follow-up while
+    #: The conversation was handed to the team at least once, in any service: no re-engagement follow-up while
     #: :data:`REENGAJAR_APOS_ENTREGA` is off.
-    reaberto_apos_entrega: bool = False
+    ja_entregue: bool = False
     #: Services (atendimentos) already served in this thread; a reopen opens number ``atendimentos + 1``.
     atendimentos: int = 0
 
@@ -252,8 +252,8 @@ def decidir(
     """The §5.2 decision table (see the module docstring). Pure.
 
     ``janela_equipe``: a lead who writes to a conversation handed to the team (``concluido`` / ``transferido`` /
-    a hand-off ``pausado``) is answered in a NEW service unless someone from the team wrote in the thread within this
-    window (``thread.ultima_mensagem_equipe_em``): then the agent stays silent, the message is appended and the
+    a hand-off ``pausado``) is answered in a NEW service once this window has passed since the LATER of the hand-off
+    (``participante.desde``) and the team's last message (``thread.ultima_mensagem_equipe_em``); before that the agent stays silent, the message is appended and the
     decision asks for the responsible person to be told (``notificar_equipe``). A person's explicit pause (the toggle)
     and the lead's opt-out never reopen.
 
@@ -317,7 +317,7 @@ def decidir(
         and participante.pausado_ate is not None and agora >= participante.pausado_ate
     ):
         d = decidir(
-            modo, thread, ParticipanteView("ativo", participante.entrou_em, participante.saiu_em),
+            modo, thread, ParticipanteView("ativo", participante.entrou_em, participante.saiu_em, ja_entregue=participante.ja_entregue),
             gatilho, agora, dreno_inatividade_dias=dreno_inatividade_dias,
             max_retomadas_seguidas=max_retomadas_seguidas, janela_equipe=janela_equipe,
         )
@@ -333,7 +333,7 @@ def decidir(
             return _recusa(STATUS_REENGAJAMENTO_IGNORADO, persistir=False)
         if modo == "drenando" and _ociosa(thread, participante, agora, dreno_inatividade_dias):
             return _recusa(STATUS_REENGAJAMENTO_IGNORADO, persistir=False)
-        if participante.reaberto_apos_entrega and not REENGAJAR_APOS_ENTREGA:
+        if participante.ja_entregue and not REENGAJAR_APOS_ENTREGA:
             return _recusa(STATUS_REENGAJAMENTO_IGNORADO, persistir=False)  # only a lead message reopens, never she
         if thread.retomadas_seguidas >= max_retomadas_seguidas:
             return _recusa(STATUS_LIMITE_RETOMADAS, persistir=False)
@@ -490,12 +490,9 @@ def _ler_historico_do_estado(
     )
 
 
-def _reaberto_apos_entrega(threads: Any, org_id: UUID, thread: Any, agent_id: UUID, propria: Any) -> bool:
-    """Is the participant's CURRENT service one reopened out of a hand-off (read fail closed)?"""
-    if thread is None or propria is None or propria.estado != "ativo":
-        return False
-    atual = contexto_do_atendimento(threads.list_eventos(org_id, thread.id), agent_id).atual
-    return atual is not None and atual.abertura in ("concluido", "transferido", "pausado")
+def _ja_entregue(threads: Any, org_id: UUID, thread: Any, agent_id: UUID) -> bool:
+    """Was the conversation ever handed to the team (read fail closed)?"""
+    return thread is not None and ja_entregue(threads.list_eventos(org_id, thread.id), agent_id)
 
 
 _MAX_TENTATIVAS = 3
@@ -575,8 +572,8 @@ def aplicar_controles(
             propria_lida = next((p for p in participantes if p.agent_id == agent_id), None)
             historico_estado = _ler_historico_do_estado(
                 threads, messages, org_id, thread, agent_id, propria_lida) if gatilho == "mensagem" else None
-            reaberto = (
-                _reaberto_apos_entrega(threads, org_id, thread, agent_id, propria_lida)
+            entregue = (
+                _ja_entregue(threads, org_id, thread, agent_id)
                 if gatilho == "reengajamento" else False)
         except Exception as exc:
             logger.exception(
@@ -605,7 +602,7 @@ def aplicar_controles(
                 entrega_a_equipe=historico_estado.entrega_a_equipe if historico_estado is not None else False,
                 desde=historico_estado.desde if historico_estado is not None else None,
                 atendimentos=historico_estado.atendimentos if historico_estado is not None else 0,
-                reaberto_apos_entrega=reaberto,
+                ja_entregue=entregue,
             )
             if propria is not None else None,
             gatilho,
