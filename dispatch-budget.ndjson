@@ -562,3 +562,4 @@
 {"ts": "2026-12-07T19:23:41.751853+00:00", "slug": "ac-test-gate-hardening", "agent": "tech-lead", "duration_minutes": 25.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
 {"ts": "2026-12-07T19:31:58.057143+00:00", "slug": "owner-digest-process-cost", "agent": "tech-lead", "duration_minutes": 25.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
 {"ts": "2026-12-07T19:36:31.118455+00:00", "slug": "absorb-contradiction-check", "agent": "tech-lead", "duration_minutes": 20.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
+{"ts": "2026-12-07T20:25:19.532635+00:00", "slug": "pre-venda-be", "agent": "backend-engineer", "duration_minutes": 104.0, "estimated_tokens": 417688, "outcome": "landed", "notes": "Second pass needed: own migration was allowlisted in the guard keeper; replaced by real probes plus a real-Postgres replay."}
