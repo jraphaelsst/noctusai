@@ -112,7 +112,8 @@ describe("goldens: every screen renders what the server sends", () => {
 
 describe("goldens: the body the screen builds has the shape of the golden request", () => {
   const casos = new Map<string, { ficha: string; passo: any }>();
-  for (const f of fichas) {
+  // `ficha_banco_outro` is the display golden of an "Outro banco" case; the recorded request goldens come from the other fichas.
+  for (const f of fichas.filter((x) => x !== "ficha_banco_outro")) {
     for (const p of dados(f).passos_possiveis) {
       if (p.bloqueado || casos.has(p.comando)) continue;
       try { golden(`cmd_${p.comando}`); casos.set(p.comando, { ficha: f, passo: p }); } catch { /* no golden request for this command */ }

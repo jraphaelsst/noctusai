@@ -93,6 +93,7 @@ describe("the list: the server's order, stage headings, filters in the URL", () 
         const corpo = await ampliada(base.api);
         corpo.data = corpo.data.map((r: any, i: number) => ({ ...r, status: { codigo: ordem[agrupado(i, ordem.length)], rotulo: STATUS[ordem[agrupado(i, ordem.length)]!]!.rotulo }, agora: r.agora ? { ...r.agora, com_quem: { user_id: i % 2 ? "u1" : "u2", nome: i % 2 ? "Gilson" : "Marina" } } : r.agora }));
         corpo.total = corpo.data.length;
+        corpo.facetas = { ...(corpo.facetas ?? {}), pessoas: [{ user_id: "u2", nome: "Marina", quantidade: Math.ceil(corpo.data.length / 2) }, { user_id: "u1", nome: "Gilson", quantidade: Math.floor(corpo.data.length / 2) }] };
         return corpo;
       },
     };
@@ -162,6 +163,28 @@ describe("a case: the shell and its tabs", () => {
     expect(rodadas.children.length).toBe(dados(nome).proposta.rodadas.length); // one bubble per round, the buyer's and the seller's
     const respostas = within(screen.getByTestId("respostas"));
     expect(respostas.getAllByRole("button", { name: "Fazer contraproposta" })).toHaveLength(1);
+  });
+
+  it("the Negociação row is accept / counter / refuse only; 'Marcar como expirada' and 'Comprador desistiu' stay in Mais ações", async () => {
+    const nome = "ficha_recebida";
+    const ficha = dados(nome);
+    const roteiro = ["proposta_expirada", "proposta_desistida"].filter((c) => (ficha.passos_possiveis as { comando: string }[]).some((q) => q.comando === c));
+    setProcessosApi(adaptador({ ficha: nome }).api);
+    montar(`/processos/${ficha.processo_id}/negociacao`);
+    const respostas = within(await screen.findByTestId("respostas"));
+    for (const c of roteiro) {
+      const rotulo = (ficha.passos_possiveis as { comando: string; rotulo: string }[]).find((q) => q.comando === c)!.rotulo;
+      expect(respostas.queryByRole("button", { name: rotulo })).toBeNull();
+      expect(screen.queryAllByRole("button", { name: rotulo, hidden: true }).length, `${rotulo} is still reachable`).toBeGreaterThan(0);
+    }
+  });
+
+  it("the Documentos tab is on every staff case, also before the acceptance", async () => {
+    const nome = "ficha_recebida";
+    setProcessosApi(adaptador({ ficha: nome }).api);
+    montar(`/processos/${dados(nome).processo_id}`);
+    await screen.findByTestId("agora");
+    expect(screen.getByRole("tab", { name: /^Documentos/ })).toBeInTheDocument();
   });
 
   it("NO STEP IS LOST: every step of passos_possiveis is a button somewhere on the case, on every tab that can show it", async () => {

@@ -24,7 +24,6 @@ export async function irAoPagamento(comprador = "Helena Vasconcelos Teste") {
   await screen.findByTestId("progresso");
   ator.type(screen.getByLabelText("Imóvel"), "ap");
   ator.click(await screen.findByRole("button", { name: new RegExp(dados("imoveis")[0].codigo) }, { timeout: 3000 }));
-  ator.click(screen.getByRole("button", { name: "Continuar" }));
   ator.type(await screen.findByLabelText("Nome do comprador"), comprador);
   ator.click(screen.getByRole("button", { name: "Continuar" }));
   await screen.findByLabelText("Valor total da proposta");

@@ -166,9 +166,9 @@ export function montarCaso(ficha: ProcessoFicha | undefined, status: ProcessoSta
 }
 
 // ---- where each step lives ---------------------------------------------------------------------------------------
-/** A step of the negotiation (offers, counters, refusal) lives in the "Negociação" tab. */
 /** Answers that stay in "Mais ações" even on the Negociação tab: the row there is accept / counter / refuse only. */
 const FORA_DA_LINHA = new Set(["proposta_expirada", "proposta_desistida"]);
+/** A step of the negotiation (offers, counters, refusal) lives in the "Negociação" tab. */
 export const ehNegociacao = (p: Passo): boolean => !p.trilha && (p.comando.startsWith("proposta_") || p.comando.startsWith("contraproposta_"));
 
 /** A step the big button turns into "Enviar contrato" (blocked only for the missing file): it IS an action, so it may stay main. */

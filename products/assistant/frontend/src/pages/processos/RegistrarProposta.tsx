@@ -37,7 +37,7 @@ const ORDEM: [keyof Erros, string][] = [
   ["sinalData", "np-pag-sinal-data"], ["banco", "np-pag-banco"], ["bancoTexto", "np-pag-banco-texto"], ["origem", "np-pag-origem"], ["validade", "p-validade"],
 ];
 /** The step a field lives in (a server refusal sends the person back to it). */
-const PASSO_DO_CAMPO = (k: string): Passo => (k === "imovel" || k === "corretor" ? 1 : k === "comprador" || k === "tel" || k === "doc" ? 2 : 3);
+const PASSO_DO_CAMPO = (k: string): Passo => (k === "corretor" ? 4 : k === "imovel" ? 1 : k === "comprador" || k === "tel" || k === "doc" ? 2 : 3);
 
 const Opcional = ({ onClick, children }: { onClick: () => void; children: React.ReactNode }) => (
   <button type="button" onClick={onClick} className={cx("inline-flex min-h-11 items-center gap-2 rounded-md px-1 text-base font-medium text-primary hover:underline", FOCO)}>
@@ -104,6 +104,7 @@ export default function RegistrarProposta() {
   function errosDo(p: Passo): Erros {
     const e: Erros = {};
     if (p === 1 && !imovel) e.imovel = "Escolha o imóvel da proposta.";
+    if (p === 4 && staff && corretores.length > 0 && !corretorEfetivo) e.corretor = "Escolha o corretor da proposta.";
     if (p === 2) {
       if (!comprador.trim()) e.comprador = "Digite o nome do comprador.";
       if (tel && !toE164(tel)) e.tel = "O telefone está incompleto. Digite o DDD e o número.";
@@ -141,7 +142,7 @@ export default function RegistrarProposta() {
 
   function enviar(valorJaConfirmado?: number) {
     setFalha(null);
-    const e: Erros = { ...errosDo(1), ...errosDo(2), ...errosDo(3) };
+    const e: Erros = { ...errosDo(1), ...errosDo(2), ...errosDo(3), ...errosDo(4) };
     setErros(e);
     if (Object.keys(e).length) {
       const k = Object.keys(e)[0]!;
@@ -209,7 +210,7 @@ export default function RegistrarProposta() {
 
         {passo === 1 ? (
           <div className="space-y-6">
-            <Field id="np-imovel-busca" label="Imóvel" erro={erros.imovel} hint={imovel ? undefined : "Escolha na lista ou digite o nome ou o código para procurar."}>
+            <Field id="np-imovel-busca" label="Imóvel" oculto erro={erros.imovel} hint={imovel ? undefined : "Digite o nome ou o código e escolha na lista."}>
               {imovel ? (
                 <div className="flex items-center justify-between gap-3 rounded-md border border-border px-4 py-3">
                   <span className="min-w-0"><strong className="block truncate font-medium">{imovel.titulo}</strong><span className="text-sm text-muted-foreground">{imovel.codigo}{imovel.valor_tabela_centavos ? ` · ${brl(imovel.valor_tabela_centavos)}` : ""}</span></span>
@@ -221,13 +222,13 @@ export default function RegistrarProposta() {
                     <Search className="pointer-events-none absolute left-3 top-3 h-5 w-5 text-muted-foreground" aria-hidden="true" />
                     <input {...campoProps("np-imovel-busca", erros.imovel, "dica")} className={cx(INPUT, "pl-10")} value={busca} onChange={(e) => setBusca(e.target.value)} autoComplete="off" />
                   </div>
-                  {termo.trim().length === 0 || termo.trim().length >= 2 ? (
-                    <Estados q={imoveis} skeletonRows={3} isEmpty={(d) => d.length === 0} vazio={<Meta>{termo.trim() ? `Nenhum imóvel à venda encontrado para “${termo.trim()}”.` : "Nenhum imóvel à venda por enquanto."}</Meta>}>
+                  {termo.trim().length >= 2 ? (
+                    <Estados q={imoveis} skeletonRows={3} isEmpty={(d) => d.length === 0} vazio={<Meta>Nenhum imóvel à venda encontrado para “{termo.trim()}”.</Meta>}>
                       {(d) => (
-                        <ul className="mt-2 divide-y divide-border rounded-[11px] border border-border" aria-label="Imóveis encontrados">
+                        <><ul className="mt-2 grid gap-3" aria-label="Imóveis encontrados">
                           {d.map((i) => (
                             <li key={i.codigo}>
-                              <button type="button" className="flex min-h-[60px] w-full items-center justify-between gap-3 px-4 py-[13px] text-left font-semibold transition hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-primary/55"
+                              <button type="button" className="flex min-h-[60px] w-full items-center justify-between gap-3 rounded-[11px] border border-border bg-background px-4 py-[13px] text-left font-semibold transition hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-primary/55"
                                 onClick={() => { setImovel(i); ir(aoConferir ? 4 : 2); }}>
                                 <span className="min-w-0"><strong className="block truncate font-semibold">{i.titulo}</strong><span className="text-sm font-normal text-muted-foreground">{i.codigo}{i.bairro ? ` · ${i.bairro}` : ""}</span></span>
                                 <span className="shrink-0 font-semibold tabular-nums">{i.valor_tabela_centavos ? reais(i.valor_tabela_centavos) : ""}</span>
@@ -235,6 +236,8 @@ export default function RegistrarProposta() {
                             </li>
                           ))}
                         </ul>
+                        {d.length >= 20 ? <Meta className="mt-3" data-testid="imoveis-cheia">Mostrando só os primeiros 20 imóveis. Se o seu não está aqui, digite o nome ou o código para procurar.</Meta> : null}
+                        </>
                       )}
                     </Estados>
                   ) : null}
@@ -246,7 +249,7 @@ export default function RegistrarProposta() {
 
         {passo === 2 ? (
           <div className="space-y-5">
-            <Field id="np-comprador" label="Nome do comprador" erro={erros.comprador}>
+            <Field id="np-comprador" label="Nome do comprador" oculto erro={erros.comprador}>
               <input {...campoProps("np-comprador", erros.comprador)} placeholder="Nome do comprador" className={INPUT} value={comprador} maxLength={120} autoComplete="off" onChange={(e) => setComprador(e.target.value)} />
             </Field>
             {maisComprador || tel || doc ? (

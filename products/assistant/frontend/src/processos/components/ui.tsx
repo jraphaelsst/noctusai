@@ -136,10 +136,10 @@ export const Vazio = ({ children }: { children: React.ReactNode }) => (
 );
 
 /** A VISIBLE label above the control, a hint under it, and the error right there (`aria-describedby` set by the caller via `${id}-erro`). */
-export function Field({ id, label, children, hint, erro }: { id: string; label: string; children: React.ReactNode; hint?: string; erro?: string | null }) {
+export function Field({ id, label, children, hint, erro, oculto }: { id: string; label: string; children: React.ReactNode; hint?: string; erro?: string | null; oculto?: boolean }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-base font-medium text-foreground">{label}</label>
+      <label htmlFor={id} className={oculto ? "sr-only" : "block text-base font-medium text-foreground"}>{label}</label>
       {hint ? <p id={`${id}-hint`} className="text-sm text-muted-foreground">{hint}</p> : null}
       {children}
       {erro ? <p id={`${id}-erro`} role="alert" className="flex items-start gap-2 text-base font-medium text-foreground"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />{erro}</p> : null}

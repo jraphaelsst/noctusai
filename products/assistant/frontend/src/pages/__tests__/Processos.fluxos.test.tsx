@@ -308,6 +308,7 @@ describe("the financing bank (agente financeiro)", () => {
     const f = structuredClone(dados("ficha_em_andamento"));
     f.proposta.rodadas.at(-1).composicao.banco = "itau";
     f.proposta.ultima = f.proposta.rodadas.at(-1);
+    f.proposta.composicao_aceita = f.proposta.ultima.composicao;
     setProcessosApi(adaptador({ ficha: "ficha_em_andamento", over: { ficha: async () => f } }).api);
     montar(`/processos/${f.processo_id}`);
     const agora = await screen.findByTestId("agora");
@@ -343,9 +344,31 @@ describe("the financing bank (agente financeiro)", () => {
     const f = structuredClone(dados("ficha_em_andamento"));
     for (const r of f.proposta.rodadas) { r.composicao.saldo.via = "escritura"; delete r.composicao.banco; }
     f.proposta.ultima = f.proposta.rodadas.at(-1);
+    f.proposta.composicao_aceita = f.proposta.ultima.composicao;
     setProcessosApi(adaptador({ ficha: "ficha_em_andamento", over: { ficha: async () => f } }).api);
     montar(`/processos/${f.processo_id}`);
     const agora = await screen.findByTestId("agora");
     expect(agora).not.toHaveTextContent("Banco (agente financeiro)");
+  });
+});
+
+describe("the corretor of a staff proposal is chosen in Conferir", () => {
+  it("a staff user cannot register without one: the error is on the Conferir step (never back on step 1); choosing one sends it", async () => {
+    const { api, chamadas } = adaptador({ over: { equipe: async () => [{ user_id: "00000000-0000-4000-8000-0000000000a1", nome: "Ana Corretora", corretor: true, ativo: true }] as never } });
+    setProcessosApi(api);
+    montar("/processos/novo");
+    await irAoPagamento();
+    await pagarFinanciado("100000000", false);
+    ator.click(screen.getByRole("button", { name: "Continuar" }));
+    const registrar = await screen.findByRole("button", { name: "Registrar proposta" });
+    await waitFor(() => expect(registrar).toBeEnabled());
+    ator.click(registrar);
+    expect(await screen.findByText("Escolha o corretor da proposta.")).toBeInTheDocument();
+    expect(screen.getByTestId("conferir")).toBeInTheDocument(); // still on the last step
+    expect(chamadas).toHaveLength(0);
+    fireEvent.click(screen.getByLabelText("Ana Corretora"));
+    ator.click(screen.getByRole("button", { name: "Registrar proposta" }));
+    await waitFor(() => expect(chamadas).toHaveLength(1));
+    expect((chamadas[0]!.body as any).corretor_user_id).toBe("00000000-0000-4000-8000-0000000000a1");
   });
 });
