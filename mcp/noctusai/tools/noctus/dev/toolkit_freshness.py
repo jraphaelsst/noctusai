@@ -610,7 +610,7 @@ _MAPPED_PARAMS: dict[str, frozenset[str]] = {
         "action", "slug", "confirm", "project", "brief", "paths", "agent",
         "role", "parent", "wire_env", "verbose", "keep_worktree",
         "wire_products", "accept_unmeasured", "accept_unmeasured_reason", "accept_unscored", "score",
-        "slugs", "order", "branch", "verdict_ref",
+        "slugs", "order", "branch", "verdict_ref", "spike_exit", "spike_record",
     }),
     "source_register": frozenset({
         "action", "query", "tier_filter", "limit", "source", "outcome", "tier", "label",

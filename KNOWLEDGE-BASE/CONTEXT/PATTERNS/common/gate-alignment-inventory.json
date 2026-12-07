@@ -4128,30 +4128,6 @@
   },
   {
    "id": "D50",
-   "decision": "Every acceptance criterion of the spec a branch cites (Spec: trailer) is named by a test the branch changes (AC id in the test name or a comment on it)",
-   "home": "KB § PATTERNS/architect/fe-be-contract-first-dispatch.md (AC ↔ test ↔ commit) + KB § PATTERNS/common/methodology-execution-discipline.md (red-first for features); Sandeco, Engenharia de Software & Agentes Inteligentes ch.1 (spec-driven traceability); IEEE 29148 requirements traceability",
-   "construction": "tool:noctus.dev.decision_log action=ac_trace (the agent asks which AC has no test before pushing) + the AC naming rule test_ac<id>_* / AC-<id> comment (KB § PATTERNS/architect/fe-be-contract-first-dispatch.md); task_branch enqueue reports the same trace (ac_test_trace)",
-   "gate": "keeper:check-ac-test-trace",
-   "telemetry": "cli exit wrapper -> guard-events.ndjson",
-   "branch": "feat/spec-trace-gates",
-   "gates": [
-    "keeper:check-ac-test-trace"
-   ]
-  },
-  {
-   "id": "D51",
-   "decision": "A spike/<slug> branch is a sanctioned throwaway exploration: it is never enqueued, integrated, trained or filed for delivery; it leaves only as a learning note, a spec draft carried by a normal branch, or dropped",
-   "home": "Sandeco Macedo, Engenharia de Software & Agentes Inteligentes ch.1 (vibe for exploration, agentic for delivery); Sapkota et al. arXiv 2505.19443; methodology review proposal 5 (spike track)",
-   "construction": "tool:noctus.dev.task_branch action=start slug=<x> branch=spike/<x> (starts the spike off origin/dev); the refusal names the three exits (learning note, spec draft on a normal branch, dropped); methodology doc KNOWLEDGE-BASE/CONTEXT/PATTERNS/common/spike-track.md (branch feat/metodologia-sandeco)",
-   "gate": "merge-path:spike-track",
-   "telemetry": "cli exit wrapper -> guard-events.ndjson",
-   "branch": "feat/spec-trace-gates",
-   "gates": [
-    "merge-path:spike-track"
-   ]
-  },
-  {
-   "id": "D52",
    "decision": "Every acceptance criterion, bug fix and guard gets a test seen red before the implementation; the engineer return quotes it in a red-evidence: leg (test id + FAILED/assert line) or says n/a with a reason",
    "home": "KB § PATTERNS/common/methodology-execution-discipline.md §4 (red-first per AC/fix/guard); Beck, Test-Driven Development by Example (red-green-refactor); Sadowski et al. Tricorder ICSE 2015 (shadow admission, effective-FP <= 10%)",
    "construction": "template: .claude/agents/product-engineer.md §4 return template red-evidence leg + write-path: engineer_brief_compose.BEFORE_RETURNING_BLOCK item 4 (every composed brief asks for the quoted red)",
@@ -4163,7 +4139,7 @@
    ]
   },
   {
-   "id": "D53",
+   "id": "D51",
    "decision": "Vendor SDKs (stripe, resend, googleapiclient, google.oauth2, facebook_business, boto3) are imported only behind a seed seam; existing hits are baselined and shrink-only.",
    "home": "CLAUDE.md section 1 (seed architecture: seed IO ships Fake+Real+factory) + KB PATTERNS/backend/llm-usage.md (D26, the LLM-only precursor)",
    "construction": "api: noctusai_lib.integrations seed adapters (Fake + Real + factory per vendor: payments, email, google, meta); the keeper only backstops a product importing the vendor SDK itself",
@@ -4172,6 +4148,30 @@
    "branch": "feat/keepers-vendor-sdk-credential-query",
    "gates": [
     "keeper:check-no-direct-vendor-sdk-import"
+   ]
+  },
+  {
+   "id": "D52",
+   "decision": "Every acceptance criterion of the spec a branch cites (Spec: trailer) is named by a test the branch changes (AC id in the test name or a comment on it)",
+   "home": "KB § PATTERNS/architect/fe-be-contract-first-dispatch.md (AC ↔ test ↔ commit) + KB § PATTERNS/common/methodology-execution-discipline.md (red-first for features); Sandeco, Engenharia de Software & Agentes Inteligentes ch.1 (spec-driven traceability); IEEE 29148 requirements traceability",
+   "construction": "tool:noctus.dev.decision_log action=ac_trace (the agent asks which AC has no test before pushing) + the AC naming rule test_ac<id>_* / AC-<id> comment (KB § PATTERNS/architect/fe-be-contract-first-dispatch.md); task_branch enqueue reports the same trace (ac_test_trace)",
+   "gate": "keeper:check-ac-test-trace",
+   "telemetry": "cli exit wrapper -> guard-events.ndjson",
+   "branch": "feat/spec-trace-gates",
+   "gates": [
+    "keeper:check-ac-test-trace"
+   ]
+  },
+  {
+   "id": "D53",
+   "decision": "A spike/<slug> branch is a sanctioned throwaway exploration: it is never enqueued, integrated, trained or filed for delivery; it leaves only as a learning note, a spec draft carried by a normal branch, or dropped",
+   "home": "Sandeco Macedo, Engenharia de Software & Agentes Inteligentes ch.1 (vibe for exploration, agentic for delivery); Sapkota et al. arXiv 2505.19443; methodology review proposal 5 (spike track)",
+   "construction": "tool:noctus.dev.task_branch action=start slug=<x> branch=spike/<x> (starts the spike off origin/dev); the refusal names the three exits (learning note, spec draft on a normal branch, dropped); methodology doc KNOWLEDGE-BASE/CONTEXT/PATTERNS/common/spike-track.md (branch feat/metodologia-sandeco)",
+   "gate": "merge-path:spike-track",
+   "telemetry": "cli exit wrapper -> guard-events.ndjson",
+   "branch": "feat/spec-trace-gates",
+   "gates": [
+    "merge-path:spike-track"
    ]
   }
  ]
