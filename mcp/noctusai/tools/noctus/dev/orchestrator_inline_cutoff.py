@@ -72,7 +72,7 @@ Runner = Callable[[list[str]], "subprocess.CompletedProcess[str]"]
 
 
 def measure(numstat_text: str) -> dict[str, Any]:
-    """``{loc, files, paths}`` over the authored (non-derived) paths of a ``git diff --numstat``."""
+    """``{loc, files, paths}`` over the authored (non-derived) paths of a git ``--numstat`` (a file once, however many commits)."""
     loc, paths = 0, []
     for ln in numstat_text.splitlines():
         parts = ln.split("\t", 2)
@@ -80,7 +80,8 @@ def measure(numstat_text: str) -> dict[str, Any]:
             continue
         a, d, f = parts
         loc += (int(a) if a.isdigit() else 0) + (int(d) if d.isdigit() else 0)
-        paths.append(f)
+        if f not in paths:
+            paths.append(f)
     return {"loc": loc, "files": len(paths), "paths": paths}
 
 
@@ -132,11 +133,12 @@ def base_sha(row: dict) -> str | None:
 
 
 def evaluate_pointer(row: dict, *, root: Path, runner: Runner | None = None) -> dict[str, Any] | None:
-    """Measure a pointer's delivery against its fork base; None when unmeasurable (never a verdict)."""
+    """Measure what the branch itself authored since its fork base: first-parent, non-merge commits, so a dev
+    catch-up merge is not counted as the branch's work (2026-12-07: 902 files / 128,982 LoC). None when unmeasurable (never a verdict)."""
     base, head = base_sha(row), row.get("commit")
     if not base or not head:
         return None
-    p = (runner or (lambda a: _git(root, a)))(["diff", "--numstat", base, str(head)])
+    p = (runner or (lambda a: _git(root, a)))(["log", "--first-parent", "--no-merges", "--numstat", "--format=", f"{base}..{head}"])
     return measure(p.stdout) if p.returncode == 0 else None
 
 
