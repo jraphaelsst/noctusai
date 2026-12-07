@@ -241,7 +241,7 @@ describe("Sidebar collapsed rendering", () => {
       expect(plain.className).toContain(cls);
       expect(badged.className).toContain(cls);
     }
-    for (const cls of ["h-4", "w-4", "shrink-0"]) {
+    for (const cls of ["h-5", "w-5", "shrink-0"]) {
       expect(badged.querySelector("svg")?.classList.contains(cls)).toBe(true);
       expect(plain.querySelector("svg")?.classList.contains(cls)).toBe(true);
     }
