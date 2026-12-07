@@ -87,6 +87,24 @@ def test_foreign_entry_fields_preserved_verbatim() -> None:
     assert waha.puts[0]["config"]["webhooks"][0] == FOREIGN
 
 
+@pytest.mark.parametrize("novo", ["t", "new"])
+def test_reregistering_keeps_the_own_signature_key_retries_and_headers(novo) -> None:
+    own = {**FOREIGN, "url": f"{SW}/t", "events": ["message"]}
+    fake = FakeWahaClient()
+    fake.session_webhooks = [dict(own)]
+    waha = _Waha(webhooks=[own])
+    asyncio.run(waha.client().set_webhook(f"{SW}/{novo}", ["message", "message.any"]))
+    asyncio.run(fake.set_webhook(f"{SW}/{novo}", ["message", "message.any"]))
+    esperado = [{**own, "url": f"{SW}/{novo}", "events": ["message", "message.any"]}]
+    assert waha.webhooks == esperado and fake.session_webhooks == esperado
+
+
+def test_another_product_s_signature_key_is_never_borrowed() -> None:
+    waha = _Waha(webhooks=[FOREIGN])
+    asyncio.run(waha.client().set_webhook(f"{SW}/t", ["message"]))
+    assert waha.webhooks[1]["hmac"] is None
+
+
 def test_explicit_owned_prefix_and_no_bare_host_prefix() -> None:
     peer = {"url": "https://x/other", "events": []}
     waha = _Waha(webhooks=[peer])
