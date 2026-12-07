@@ -22,6 +22,7 @@ The embodying session must then:
 | [`AGENT.md`](AGENT.md) | Identity, mission, ground rules, boot sequence, how to record new learnings |
 | [`knowledge/portal-map.md`](knowledge/portal-map.md) | Every page, route, field, control, state and flow observed + glossary |
 | [`knowledge/api.md`](knowledge/api.md) | Observed read endpoints, params, enums, response shapes |
+| `~/Documents/repository/NoctusAI/_private-studies/quintoandar/` | **Outside git.** Commissions, partner rules, contract manual |
 | [`knowledge/open-questions.md`](knowledge/open-questions.md) | Unanswered questions + actions never tested (unknown effects) |
 | [`playbook/browser.md`](playbook/browser.md) | Chrome-MCP operating manual: quirks, failures, workarounds |
 | [`playbook/snippets/`](playbook/snippets/) | Reusable in-page JS (API logger, route manifest, list scrapers) |

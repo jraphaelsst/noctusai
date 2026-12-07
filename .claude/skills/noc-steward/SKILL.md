@@ -71,7 +71,7 @@ A peer handing off (it finished, or the owner told it to) sends the `release-ste
 
 ## 6 · Ship
 
-After the queue drains: follow `noc-ship` (status → manifest → `predeploy_check` per active product, pinned tree → bless → promote). Apply each authorized migration BEFORE the image that needs it, then `deploy_image`, then reply `DEPLOYED`. A fleet-wide FE change needs one page per product opened by eye.
+After the queue drains: follow `noc-ship` (status → manifest → `predeploy_check` per active product, pinned tree → bless → promote). Pin the tree at the `scope=full` green sha: GitHub's tests and builds then count and nothing heavy runs here. Apply each authorized migration BEFORE the image that needs it (its applied record comes back `queued` in your own inbox: drain it), then `deploy_image`, then reply `DEPLOYED`. A fleet-wide FE change needs one page per product opened by eye.
 
 ## 7 · Primary-checkout care — the steward keeps the shared tree working
 

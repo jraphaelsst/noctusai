@@ -70,7 +70,9 @@ and load-bearing** rather than belt-and-braces.
 Runs on the host, not in a container: framework-dep parity, a REAL `vite
 build`, the backend pytest suite, the D3 gitignored-manifest assertion, and
 prod-config value parity (catches present-but-localhost). This is now the
-primary functional evidence.
+primary functional evidence. Since 2026-12-07 the build and the suite are taken
+from GitHub when a green run on the exact commit really ran them for that
+product, else they run here (`KB § PATTERNS/devops/predeploy-leg-verify-or-block.md`).
 
 **2. CI green on the exact sha — MANDATORY, no longer advisory.**
 Previously a dev-fleet smoke could stand in for a red or pending CI. It

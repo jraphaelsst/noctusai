@@ -38,6 +38,7 @@ class GithubClient(Protocol):
     def branch_tip(self, branch: str) -> str | None: ...
     def run(self, run_id: str) -> dict[str, Any] | None: ...
     def runs_for_head(self, head: str) -> list[dict[str, Any]]: ...
+    def jobs(self, run_id: str) -> list[dict[str, Any]]: ...
     def dispatch(self, branch: str, base: str | None) -> None: ...
 
 
@@ -89,6 +90,16 @@ class RealGithubClient:
     def runs_for_head(self, head: str) -> list[dict[str, Any]]:
         d = self._gh("api", f"repos/{self.repo()}/actions/workflows/{WORKFLOW_FILE}/runs?head_sha={head}&per_page=30")
         return list((d or {}).get("workflow_runs") or [])
+
+    def jobs(self, run_id: str) -> list[dict[str, Any]]:
+        """Every job of the run's latest attempt, with its steps (100 per page; test.yml has ~60)."""
+        jobs: list[dict[str, Any]] = []
+        for page in (1, 2, 3):
+            d = self._gh("api", f"repos/{self.repo()}/actions/runs/{run_id}/jobs?per_page=100&page={page}") or {}
+            jobs += d.get("jobs") or []
+            if len(jobs) >= int(d.get("total_count") or 0):
+                break
+        return jobs
 
     def dispatch(self, branch: str, base: str | None) -> None:
         # scope=changed (2026-11-17): a branch verdict is scoped to its diff against base/merge-base.
@@ -194,6 +205,7 @@ class FakeGithubClient:
     rate: int | None = 4000
     logs: dict[str, str] = field(default_factory=dict)
     polls: list[str] = field(default_factory=list)
+    jobs_by_run: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
 
     def repo(self) -> str:
         if self.fail:
@@ -213,6 +225,10 @@ class FakeGithubClient:
     def runs_for_head(self, head: str) -> list[dict[str, Any]]:
         self.repo()
         return [r for r in self.runs.values() if r.get("head_sha") == head]
+
+    def jobs(self, run_id: str) -> list[dict[str, Any]]:
+        self.repo()
+        return self.jobs_by_run.get(str(run_id), [])
 
     def run_cached(self, run_id: str) -> dict[str, Any] | None:
         self.polls.append(str(run_id))

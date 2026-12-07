@@ -49,7 +49,9 @@ still there. The compensating net, all MANDATORY:
 
 1. **`predeploy_check <slug>` for every active product** — host-side, but it
    runs a REAL `vite build` + the backend suite + prod-config value parity.
-   Now the primary functional evidence, not a supplement.
+   Now the primary functional evidence, not a supplement. Build and suite come
+   from GitHub when it passed them on the exact commit, else they run here
+   (`KB § PATTERNS/devops/predeploy-leg-verify-or-block.md`).
 2. **CI green on the exact sha** — no longer advisory. A dev smoke can no
    longer stand in for it. Sole exception: a diff that is entirely
    `project-history/`/docs, proven with `git diff --name-only`.

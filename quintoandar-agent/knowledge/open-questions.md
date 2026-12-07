@@ -5,7 +5,6 @@
 ### Open
 - [ ] Some properties marked Aluguel + Venda show a single value in lists, and the published
       HYBRID property page showed only the Aluguel price card. Why?
-- [ ] "TIC" and "CCV" (sale-offer chips/routes) — the portal never defines them.
 - [ ] Two HYBRID leads listed "Com pendências" show NO "Anúncio com pendências" card nor
       its buttons on their lead page. Expected?
 - [ ] Is `/photos` ("Sessões de Fotos", no menu link) a screen the team uses?
@@ -15,6 +14,8 @@
       Acrobat logo, outside the app — confirm it's a browser extension.
 
 ### Answered
+- [x] TIC = Termo de Intermediação Compartilhada; CCV = Compromisso de Compra e Venda
+      (2026-12-07; not defined in the portal itself).
 - [x] Floating green "$" button = browser extension, not the portal
       `[confirmado pelo usuário]`. (Unrelated-host images from `cuponomia.com.br` and a
       "Lojas similares que têm cashback" popup also appeared on the page.)
