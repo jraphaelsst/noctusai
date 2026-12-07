@@ -25,6 +25,7 @@ afterEach(() => { cleanup(); setProcessosApi(null); });
 function comPassosPrimeiro(nome: string, comandos: string[]) {
   const f = structuredClone(dados(nome));
   f.passos_possiveis.sort((a: any, b: any) => (comandos.includes(b.comando) ? 1 : 0) - (comandos.includes(a.comando) ? 1 : 0));
+  f.passos_possiveis.forEach((p: any, i: number) => { if (p.tipo !== "perigo") p.tipo = i === 0 ? "principal" : "secundario"; }); // ONE principal, the first
   return f;
 }
 /** A golden ficha served as another one (the adapter answers `GET /{id}` with it). */
@@ -36,47 +37,38 @@ describe("a case: the big button", () => {
     montar(`/processos/${dados("ficha_recebida").processo_id}`);
     const agora = await screen.findByTestId("agora");
     expect(within(agora).getByText("Proposta recebida, esperando a avaliação.")).toBeInTheDocument();
-    expect(within(agora).getByRole("button", { name: "Começar a avaliar" })).toBeVisible();
+    expect(within(agora).getByRole("button", { name: "Aceitar a proposta" })).toBeVisible(); // the server's `principal` step
+    expect(within(agora).getByRole("button", { name: "Começar a avaliar", hidden: true }).closest("details")).not.toBeNull();
     const outras = within(agora).getByText("Outras opções").closest("details")!;
     expect(within(outras).getByRole("button", { name: "Recusar a proposta", hidden: true })).toBeInTheDocument();
     expect(screen.queryByRole("tab")).toBeNull();
   });
 
-  it("accepting a proposal never goes out on one click: it asks once, 'Voltar' sends nothing, 'Confirmar' sends the golden body", async () => {
-    const { api, chamadas } = adaptador({ ficha: "ficha_em_avaliacao" });
+  it("accepting a proposal never goes out on one click: the server's sentence, 'Voltar' sends nothing, 'Sim, confirmar' sends the golden body", async () => {
+    const nome = "ficha_em_avaliacao";
+    const frase = dados(nome).passos_possiveis.find((p: any) => p.comando === "proposta_aceita").confirmar;
+    expect(frase).toBeTruthy(); // the backend ships it; the UI shows it
+    const { api, chamadas } = adaptador({ ficha: nome });
     setProcessosApi(api);
-    montar(`/processos/${dados("ficha_em_avaliacao").processo_id}`);
+    montar(`/processos/${dados(nome).processo_id}`);
     ator.click(await screen.findByRole("button", { name: "Aceitar a proposta" }));
     const form = await screen.findByRole("form", { name: "Aceitar a proposta" });
-    expect(within(form).getByText(/Tem certeza/)).toBeInTheDocument();
+    expect(within(form).getByText(frase)).toBeInTheDocument();
+    expect(within(form).queryByText(/Tem certeza/)).toBeNull(); // the generic sentence is only for a step with no `confirmar`
     expect(chamadas).toHaveLength(0);
     ator.click(within(form).getByRole("button", { name: "Voltar" }));
     expect(screen.queryByRole("form", { name: "Aceitar a proposta" })).toBeNull();
     expect(chamadas).toHaveLength(0);
     ator.click(screen.getByRole("button", { name: "Aceitar a proposta" }));
-    fireEvent.submit(await screen.findByRole("form", { name: "Aceitar a proposta" }));
+    ator.click(within(await screen.findByRole("form", { name: "Aceitar a proposta" })).getByRole("button", { name: "Sim, confirmar" }));
     await waitFor(() => expect(chamadas).toHaveLength(1));
-    expect(chamadas[0]!.body).toEqual({ expected_version: dados("ficha_em_avaliacao").versao });
-    expect(golden("cmd_proposta_aceita").request.body).toEqual({ expected_version: expect.any(Number) });
-  });
-
-  it("the server's `confirmar` sentence replaces the generic one, with 'Sim, confirmar' and 'Voltar'", async () => {
-    const f = structuredClone(dados("ficha_em_avaliacao"));
-    f.passos_possiveis.find((p: any) => p.comando === "proposta_aceita").confirmar = "Aceitar esta proposta vai recusar as outras do mesmo imóvel.";
-    const { api, chamadas } = adaptador({ ficha: "ficha_em_avaliacao", over: servir(f) });
-    setProcessosApi(api);
-    montar(`/processos/${f.processo_id}`);
-    ator.click(await screen.findByRole("button", { name: "Aceitar a proposta" }));
-    const form = await screen.findByRole("form", { name: "Aceitar a proposta" });
-    expect(within(form).getByText("Aceitar esta proposta vai recusar as outras do mesmo imóvel.")).toBeInTheDocument();
-    expect(within(form).queryByText(/Tem certeza/)).toBeNull();
-    expect(within(form).getByRole("button", { name: "Voltar" })).toBeInTheDocument();
-    ator.click(within(form).getByRole("button", { name: "Sim, confirmar" }));
-    await waitFor(() => expect(chamadas).toHaveLength(1));
+    expect(chamadas[0]!.body).toEqual({ expected_version: dados(nome).versao });
   });
 
   it("a dangerous step without a `confirmar` sentence keeps the generic 'Tem certeza?' and sends the reason where the server said", async () => {
-    const { api, chamadas } = adaptador({ ficha: "ficha_recebida" });
+    const f = structuredClone(dados("ficha_recebida")); // the same golden with the additive field removed (an older server)
+    for (const p of f.passos_possiveis) delete p.confirmar;
+    const { api, chamadas } = adaptador({ ficha: "ficha_recebida", over: servir(f) });
     setProcessosApi(api);
     montar(`/processos/${dados("ficha_recebida").processo_id}`);
     ator.click(await screen.findByText("Outras opções"));
@@ -97,7 +89,8 @@ describe("a case: the big button", () => {
     const { api } = adaptador({ ficha: "ficha_recebida", over: { comando: async () => { throw recusa(g.response.status, g.response.body); } } });
     setProcessosApi(api);
     montar(`/processos/${dados("ficha_recebida").processo_id}`);
-    ator.click(await screen.findByRole("button", { name: "Começar a avaliar" }));
+    ator.click(await screen.findByRole("button", { name: "Aceitar a proposta" }));
+    ator.click(within(await screen.findByRole("form", { name: "Aceitar a proposta" })).getByRole("button", { name: "Sim, confirmar" }));
     const alerta = await screen.findByRole("alert");
     expect(alerta).toHaveTextContent(g.response.body.detail);
     expect(within(alerta).getByRole("button", { name: "Atualizar" })).toBeInTheDocument();

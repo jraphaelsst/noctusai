@@ -19,12 +19,12 @@ import { Card, Chip, Estados, ListSkeleton, Meta, PAGE, cx, useAoAbrir } from "@
 const PEDE_ARQUIVO = (p: Passo) => !!p.bloqueado && (p.comando === "minuta_enviada_para_aprovacao" || p.comando === "minuta_aprovada");
 
 /**
- * The main button is the server's first suggestion that is not dangerous. If that one is blocked, the first step that is NOT blocked
+ * The main button is the server's `principal` step (at most one; else the first that is not dangerous). If that one is blocked, the first step that is NOT blocked
  * takes the big button and `faltando` says what the blocked one is waiting for (never a card with no action and no reason).
  * A blocked contract step stays main only when the missing thing is its file: its button then reads "Enviar contrato".
  */
 function separar(passos: Passo[]): { principal: Passo | null; outros: Passo[]; faltando: string | null } {
-  const sugerido = passos.find((p) => p.tipo !== "perigo") ?? passos[0] ?? null;
+  const sugerido = passos.find((p) => p.tipo === "principal") ?? passos.find((p) => p.tipo !== "perigo") ?? passos[0] ?? null;
   let principal = sugerido;
   let faltando: string | null = null;
   if (sugerido?.bloqueado && !PEDE_ARQUIVO(sugerido)) {

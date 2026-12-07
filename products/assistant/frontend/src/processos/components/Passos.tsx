@@ -37,8 +37,6 @@ export function montarCorpo(passo: Passo, valores: Valores): Record<string, unkn
 
 /** Steps that need a contract file to exist (the server blocks them with "Envie primeiro o arquivo do contrato."). */
 const ARQUIVO_DO_CONTRATO = new Set(["minuta_enviada_para_aprovacao", "minuta_aprovada"]);
-/** Steps that always ask once in words before going out, even when the server sent no `confirmar` sentence. */
-const SEMPRE_CONFIRMAR = new Set(["proposta_aceita"]);
 
 const idDe = (prefixo: string, chave: string) => `${prefixo}-${chave}`;
 
@@ -137,8 +135,8 @@ export function PassoBotao({ passo, processoId, prefixo, destaque, catalogo, com
   const perigo = passo.tipo === "perigo";
   // What the user fills in: everything the server asks EXCEPT what it already answered with a `padrao`.
   const perguntas = passo.pede.filter((p) => p.padrao === undefined || p.padrao === null);
-  // A sentence from the server wins; without one, a dangerous step (and accepting a proposal) still asks once, in words.
-  const frase = passo.confirmar || (perigo || SEMPRE_CONFIRMAR.has(passo.comando) ? "Tem certeza? Esta ação não tem volta fácil." : null);
+  // The server's `confirmar` sentence wins; a dangerous step without one still asks once, in words.
+  const frase = passo.confirmar || (perigo ? "Tem certeza? Esta ação não tem volta fácil." : null);
   const precisaAbrir = perguntas.length > 0 || !!frase;
   const bloqueado = passo.bloqueado;
   // Blocked only because the contract FILE is missing => the button itself becomes "Enviar contrato" (pick, send, register: one action).
