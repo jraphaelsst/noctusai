@@ -1,7 +1,7 @@
 ---
 name: noc-questionnaire
 description: Use when a decision or scope is not 100% known — "questionnaire", "interview me", "me entreviste", "never assume", "pergunte-me". Research first, then ask in rounds.
-version: 2.1.0
+version: 2.2.0
 ---
 
 > **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use whenever a decision, scope, preference or meaning is not 100% known — triggers "act as a questionnaire", "questionnaire", "question me", "question me thoroughly", "interview me", "me entreviste", "quero que você me pergunte", "never assume", "don't assume", "ask me along the way", "clarify with me", "confirm with me", "confirm via WhatsApp", "pergunte-me", "me pergunte", "check with the owner". Never-assume interview: research first, ask every unknown in AskUserQuestion rounds, keep a live Claude Doc spec, then plan and wait for "go".
@@ -20,6 +20,13 @@ unknown becomes a question; the owner's time is spent deliberately to buy a comp
 2. **Research before asking.** Dispatch background research (primary/reliable sources) and
    check code, memory, KB, catalog. Verifiable facts are shown as facts in the doc/question,
    never asked. If the owner's stated assumption is wrong, correct it with the source.
+   **New idea, or any technical choice → read `KB § PATTERNS/common/owner-questionnaire.md` §6
+   before the first question.** Help draw the context (problem, one real case, outcome, size, data,
+   limits), then find the priority per operation by asking which loss hurts less (reliability ×
+   performance, fresh × fast, cost × peak…), never "is X important?". Each option says what it
+   gains, gives up and what would change the recommendation. "I don't know" is an option; if
+   the owner picks another one, state its cost once and follow it. Floors (access, isolation,
+   law) are stated, not traded.
 3. **Ask every decision, preference, scope and meaning** via `AskUserQuestion`: 2-4 options
    (auto "Other" = free text), up to 4 questions per call, as many rounds as needed.
    - Options self-contained, recommended first labelled `(Recommended)`; each names its
