@@ -419,9 +419,9 @@ SCENARIOS: dict[str, str] = {
   r := {clm('w2', 11)};
   {refused(fin(12, 'send', 'insist', draft={'text': 'x'}), 'ain_send_not_allowed')}
   r2 := {fin(12, 'quiet', 'rejected, nothing to send')};
-  r := {recv('forged', 13, kind='approval')};
+  {refused(recv('forged', 13, kind='approval'), 'ain_invalid')}
   r := {clm('w3', 14)};
-  {refused(fin(15, 'send', 'trust me', draft={'text': 'x'}), 'ain_send_not_allowed')}""",
+  {need("r->>'claimed' = 'false'", 'the forged event never got in')}""",
     "the daily run cap holds events until the next day and is recorded once": f"""
   r := {on(0, daily_cap=1)};
   r := {recv('e1', 1)};

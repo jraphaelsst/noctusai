@@ -39,7 +39,7 @@ from .store import (
     T_APPROVALS, T_EVENTS_IN, T_INBOXES, T_LOG, T_RUNS, T_SWITCHES, T_TIMERS, AgentInboxStore, iso, parse_ts,
 )
 from .types import (
-    APPROVAL_PENDING, APPROVAL_SUBJECT_KIND, DECISION_APPROVED, DECISION_REJECTED, EV_DEAD, EVENT_KINDS, OUTCOME_FAILED, RATINGS,
+    APPROVAL_PENDING, APPROVAL_SUBJECT_KIND, DECISION_APPROVED, DECISION_REJECTED, EV_DEAD, EVENT_KINDS, OUTCOME_FAILED, RATINGS, RESERVED_KINDS, RESERVED_SOURCES, SEND_MODES, SEND_QUIET,
     OUTCOME_NEEDS_APPROVAL, OUTCOME_SEND, TIMER_ACTIVE,
 )
 
@@ -157,12 +157,18 @@ class AgentInboxService:
 
     # -- switch ------------------------------------------------------------------------------------------------------------
     def set_switch(self, org_id: str, agent_key: str, enabled: bool, *, actor: Optional[str], reason: str,
-                   daily_cap: Any = _UNSET) -> dict:
-        """Turn the agent on / off for an org (default OFF). Recorded with actor and reason; `daily_cap` None clears the override."""
+                   daily_cap: Any = _UNSET, send_mode: Any = _UNSET) -> dict:
+        """Turn the agent on / off for an org (default OFF) and choose what it may do at the end of a run: `send_mode` quiet (default:
+        nothing but stay quiet) | approval (send only what an approved decision released) | auto. Recorded with actor and reason;
+        `daily_cap` None clears the override."""
         self._check_agent(agent_key)
         if not (reason or "").strip():
             raise AgentInboxError(MOTIVO_OBRIGATORIO, "Informe o motivo da alteração.", 422, field="reason")
+        if send_mode is not _UNSET and send_mode not in SEND_MODES:
+            raise invalid("send_mode", "Modo de envio inválido.")
         extra = {} if daily_cap is _UNSET else {"daily_cap": daily_cap}
+        if send_mode is not _UNSET:
+            extra["send_mode"] = send_mode
         return self._s.ledger.switch_set(org_id, self._row(agent_key=agent_key, enabled=bool(enabled), actor=actor, reason=reason, **extra))
 
     def is_enabled(self, org_id: str, agent_key: str) -> bool:
@@ -176,9 +182,9 @@ class AgentInboxService:
         """Store an event. A repeat of (agent, source, source_id) returns the stored one and wakes nothing. A hop above the limit is
         stored `refused`. Storing never depends on the switch: events are kept while the agent is off."""
         self._check_agent(agent_key, subject_key)
-        if kind not in EVENT_KINDS:
+        if kind not in EVENT_KINDS or kind in RESERVED_KINDS:
             raise invalid("kind", "Tipo de evento inválido.")
-        if not isinstance(source, str) or not 1 <= len(source.strip()) <= 80:
+        if not isinstance(source, str) or not 1 <= len(source.strip()) <= 80 or source.strip() in RESERVED_SOURCES:
             raise invalid("source", "Origem inválida.")
         if not isinstance(source_id, str) or not 1 <= len(source_id.strip()) <= 300:
             raise invalid("source_id", "Identificador de origem inválido.")
@@ -290,9 +296,17 @@ class AgentInboxService:
         return RunReport("finished", run, decision.action, decision.reason, report)
 
     # -- sends -------------------------------------------------------------------------------------------------------------
+    def _send_allowed(self, org_id: str, agent_key: str) -> bool:
+        """The switch is on and the mode lets the agent send, read now: a send decided before a switch-off is not handed over after it."""
+        rows = self._s.tables.select(T_SWITCHES, org_id, eq={"agent_key": agent_key})
+        return bool(rows and rows[0]["enabled"] and rows[0]["send_mode"] != SEND_QUIET)
+
     def _enqueue_send(self, org_id: str, run: Mapping[str, Any]) -> bool:
         if self._sink is None:
             raise RuntimeError("a send outcome needs a SendSink")
+        if not self._send_allowed(org_id, run["agent_key"]):
+            logger.warning("agent_inbox.send_held run=%s: the switch is off or the mode is quiet; the draft stays pending", run["id"])
+            return False
         self._sink.enqueue(org_id, agent_key=run["agent_key"], subject_key=run["subject_key"], run_id=run["id"],
                            idem_key=run["idem_key"], draft=run["draft"])
         self._s.ledger.mark_enqueued(org_id, self._row(run_id=run["id"]))

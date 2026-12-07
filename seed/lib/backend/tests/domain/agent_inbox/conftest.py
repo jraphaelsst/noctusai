@@ -90,6 +90,7 @@ class Env:
     pg: Any = None
 
     def enable(self, org: str = ORG_A, agent: str = AGENT, **kw: Any) -> None:
+        kw.setdefault("send_mode", "auto")  # the contract tests exercise sending; the default mode (quiet) has its own tests
         self.svc.set_switch(org, agent, True, actor=U1, reason="test", **kw)
 
     def receive(self, source_id: Optional[str] = None, *, org: str = ORG_A, agent: str = AGENT, subject: str = SUBJECT, kind: str = "alert",

@@ -15,6 +15,14 @@ OUTCOMES = (OUTCOME_SEND, OUTCOME_QUIET, OUTCOME_NEEDS_APPROVAL, OUTCOME_FAILED)
 #: what a finishing run may record (a failed run goes through `fail`)
 FINISH_OUTCOMES = (OUTCOME_SEND, OUTCOME_QUIET, OUTCOME_NEEDS_APPROVAL)
 
+SEND_QUIET, SEND_APPROVAL, SEND_AUTO = "quiet", "approval", "auto"
+#: what an agent may do at the end of a run: quiet = nothing but stay quiet; approval = send only what an approved decision released; auto = send
+SEND_MODES = (SEND_QUIET, SEND_APPROVAL, SEND_AUTO)
+
+#: kinds and sources only the organ itself writes (a due timer, a decision): `receive` refuses them from any caller
+RESERVED_KINDS = ("timer", "approval")
+RESERVED_SOURCES = ("timer", "approval")
+
 TIMER_ACTIVE, TIMER_FIRED, TIMER_CANCELLED = "active", "fired", "cancelled"
 TIMER_STATUSES = (TIMER_ACTIVE, TIMER_FIRED, TIMER_CANCELLED)
 
