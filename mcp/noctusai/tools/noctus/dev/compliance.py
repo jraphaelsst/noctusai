@@ -26317,6 +26317,37 @@ def check_orchestrator_inline_over_cutoff(
 
 
 # ---------------------------------------------------------------------------
+# `check_ac_test_trace` - AC <-> test <-> commit: every acceptance criterion of the spec a branch cites (`Spec:`
+# trailer) is named by a test the branch changes. WARN-first shadow since 2026-12-04 (pre-push); the logic and the
+# hardening criterion live in tools/noctus/dev/spec_trace.py. KB § PATTERNS/architect/fe-be-contract-first-dispatch.md.
+# ---------------------------------------------------------------------------
+
+def check_ac_test_trace(paths: list[Path] | None = None, repo_root: Path | None = None,
+                        base: str = "origin/dev") -> list[dict]:
+    """Keeper: the branch's `Spec:` acceptance criteria each appear in a changed test (``spec_trace.trace`` of
+    ``<base>..HEAD``). Severity warning (shadow). An unmeasurable trace is an issue too, never a silent pass.
+    Return shape mirrors check_phase_state_consistency: [{"file": rel, "issue": str, "severity": str}]."""
+    from tools.noctus.dev import spec_trace
+
+    root = repo_root or REPO_ROOT
+    res = spec_trace.trace(spec_trace.subprocess_git(root), base=base)
+    if res["status"] in ("clear", "n/a"):
+        return []
+    if res["status"] == "inconclusive" and not res.get("specs"):
+        return [{"file": "HEAD", "severity": "warning",
+                 "issue": f"AC trace unmeasurable ({res.get('error', 'unknown')}): not a pass."}]
+    issues: list[dict] = []
+    for s in res.get("specs", []):
+        if s["status"] == "missing":
+            issues.append({"file": s["spec"], "severity": "warning", "issue": (
+                f"AC {', '.join(s['missing'])} named by no test this branch changes. {res.get('fix', '')}")})
+        elif s["status"] == "inconclusive":
+            issues.append({"file": s["spec"], "severity": "warning",
+                           "issue": f"AC trace unmeasurable ({s['error']}): not a pass."})
+    return issues
+
+
+# ---------------------------------------------------------------------------
 # `check_llm_prompt_from_registry` - owner rule 2026-11-08: agents consume 100% of their prompt from the
 # database (never from code) so malicious users cannot read it, and UI maintenance beats code maintenance.
 # Sanctioned path: noctusai_lib.integrations.prompt_registry. WARN-first shadow (never blocks) with a

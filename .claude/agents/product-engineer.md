@@ -71,6 +71,7 @@ Tests: <the scoped check + pass/fail count>
 interpretation: <the ask restated + each load-bearing qualifier's chosen meaning>   ← §2 "Restate the ask"
 decisions: <D-ids by tier + any cap check-in, or "none">   ← §7; the same ids sit in the commit `Decisions:` trailer
 tradeoffs / edge-cases / validated-with: <one line each, or "none">   ← §6
+how-it-works-now: <2-4 sentences, pt-BR product language: the behaviour after this slice, or "n/a — <reason>">   ← KB § PATTERNS/common/cognitive-debt.md
 codification-events: s1=… s2=… s3=… s4=…   ← per PROJECT.md §4a.2; "none" per untouched stage
 red-evidence:                               ← per AC / fix / guard: `- <AC-id> FAILED <test id> - <assert line>` seen red BEFORE the implementation, or `n/a — <reason>` (doc-only, pure refactor)
 drift-found:                                ← `- none` or one bullet per leftover; EACH ends in an outcome tag

@@ -72,6 +72,7 @@ MODE_FAKE = "fake"
 # history) deliberately STAYS on dev — it is part of the reviewed record.
 MOVED_LEDGERS: tuple[str, ...] = (
     "auto-improvement.ndjson",
+    "spike-experiments.ndjson",
     "vector-costs.ndjson",
     "vector-signals.ndjson",
     "vector-calibration.ndjson",

@@ -550,7 +550,12 @@ def test_runner_without_credentials_is_loud_and_marks(tmp_path):
 def _fake_noctus_home(tmp_path) -> Path:
     home = tmp_path / "noctus_home"
     (home / "mcp/noctusai/.venv/bin").mkdir(parents=True)
-    (home / "mcp/noctusai/.venv/bin/python").symlink_to(sys.executable)
+    # A wrapper, not a symlink: a symlinked interpreter has no pyvenv.cfg beside it, so Python
+    # starts as the BASE interpreter and loses the venv's site-packages (fastapi & co). That only
+    # passed where the base interpreter happened to carry the deps (CI without a venv).
+    py = home / "mcp/noctusai/.venv/bin/python"
+    py.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+    py.chmod(0o755)
     for entry in MCP_ROOT.iterdir():
         if entry.name != ".venv":
             (home / "mcp/noctusai" / entry.name).symlink_to(entry)

@@ -25,6 +25,8 @@ import re
 from itertools import combinations
 from typing import Any, Callable
 
+from tools.noctus.dev import spec_trace as _spec_trace
+
 TRAIN_PREFIX = "train-"
 _RIDER_RE = re.compile(r"^train\([^)]*\): merge (?:feat/)?(\S+)\s*$")
 # A conflict resolved with a bare `git commit -m "<custom>"` replaces our subject;
@@ -184,6 +186,11 @@ def run_train(
     files_by_slug: dict[str, set[str]] = {}
     for s in slugs:
         b = f"{branch_prefix}{s}"
+        if _spec_trace.is_spike(b):
+            _spec_trace.spike_refusal(b, "train")  # the deny gate event; the problem row carries the reason
+            problems.append({"slug": s, "reason": f"{b} is a spike: never trained (exits: learning note, spec draft "
+                                                  "on a normal branch, or dropped)"})
+            continue
         if is_train_slug(s):
             problems.append({"slug": s, "reason": "a train cannot ride another train"})
             continue

@@ -490,6 +490,10 @@ def _tool_cli_argv(tool_name: str, kwargs: dict[str, Any]) -> list[str] | None:
             argv.append(f"--task-branch-slugs={','.join(str(g) for g in kwargs['slugs'])}")
         if kwargs.get("order") and kwargs["order"] != "given":
             argv.append(f"--task-branch-train-order={kwargs['order']}")
+        if kwargs.get("spike_exit"):
+            argv.append(f"--task-branch-spike-exit={kwargs['spike_exit']}")
+        if kwargs.get("spike_record"):
+            argv.append(f"--task-branch-spike-record={json.dumps(kwargs['spike_record'])}")
         return argv
 
     if tool_name == "release_steward":
@@ -606,7 +610,7 @@ _MAPPED_PARAMS: dict[str, frozenset[str]] = {
         "action", "slug", "confirm", "project", "brief", "paths", "agent",
         "role", "parent", "wire_env", "verbose", "keep_worktree",
         "wire_products", "accept_unmeasured", "accept_unmeasured_reason", "accept_unscored", "score",
-        "slugs", "order", "branch", "verdict_ref",
+        "slugs", "order", "branch", "verdict_ref", "spike_exit", "spike_record",
     }),
     "source_register": frozenset({
         "action", "query", "tier_filter", "limit", "source", "outcome", "tier", "label",

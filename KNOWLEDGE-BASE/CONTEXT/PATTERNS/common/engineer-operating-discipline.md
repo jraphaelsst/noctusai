@@ -75,7 +75,7 @@ In scope: everything between reading the brief and writing the return. Out of sc
 - **Auth tests assert strict `== 401`** — never `in (401, 404|422)` (`KB § PATTERNS/compliance/auth-boundary-false-green.md`; `check_auth_boundary_false_green`).
 - **Pin the status code, not just the body** (`testing.md` § Status-code-assertion rule, :417).
 
-**When strict TDD does not fit** (exploratory UI, configuration, a spike): you still owe a proof that the check can fail. For UI, a vitest that fails when the state is wrong (loading, empty, error, success); for config, a keeper or test that goes red on the bad value; for a spike, label it as a spike and do not merge it as product code.
+**When strict TDD does not fit** (exploratory UI, configuration, a spike): you still owe a proof that the check can fail. For UI, a vitest that fails when the state is wrong (loading, empty, error, success); for config, a keeper or test that goes red on the bad value; for a spike, run it on the spike track (a `spike/<slug>` branch that never lands; exits are a learning note, a spec draft or dropped) → `KB § PATTERNS/common/spike-track.md`.
 
 **Test sizes.** Prefer the smallest test that exercises the behaviour: a unit test through the seam, a router test with seeded mock data (`testing.md` § Picking the pattern, :587), and only then an integration or browser test.
 

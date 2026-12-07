@@ -376,6 +376,25 @@
    "source": "owner rule 2026-11-12 (absorption sources frozen), roadmap crm-cms-erp-vertical-seeds-2026-11 Phase 5a",
    "telemetry": "gate events: cli exit wrapper (pass/deny) + record_event deny rows naming files/source; UNMEASURED rows when the ledger is unreadable"
   },
+  "keeper:check-ac-test-trace": {
+   "mechanism": "tool:noctus.dev.decision_log action=ac_trace (the agent asks which AC has no test before pushing) + the AC naming rule test_ac<id>_* / AC-<id> comment (KB § PATTERNS/architect/fe-be-contract-first-dispatch.md); task_branch enqueue reports the same trace (ac_test_trace)",
+   "owner": "tooling-engineer",
+   "placement": "warn",
+   "standard": "Keeper + merge-path report: when a branch's commits carry `Spec: <path>`, every acceptance-criterion id of that spec (decision_log.spec_criteria, the audit's parser) appears in a test file the branch changes (KB grep regex ac[-_ ]?0*<id>([^0-9]|$), files *test* / *spec.ts). WARN-first shadow: pre-push keeper (NOC_GATE_ADVISORY) + task_branch enqueue plan field ac_test_trace; never refuses. Hardens at enqueue after >=7 shadow days once split-spec deliveries and configuration-only criteria have a sanctioned exit.",
+   "new": true,
+   "declared": "2026-12-04",
+   "source": "KB § PATTERNS/architect/fe-be-contract-first-dispatch.md (AC ↔ test ↔ commit) + KB § PATTERNS/common/methodology-execution-discipline.md (red-first for features); Sandeco, Engenharia de Software & Agentes Inteligentes ch.1 (spec-driven traceability); IEEE 29148 requirements traceability",
+   "shadow": {
+    "since": "2026-12-04",
+    "fires": 0,
+    "fix_rate": null
+   },
+   "wired_in": [
+    "pre-push",
+    "task_branch enqueue (report)"
+   ],
+   "telemetry": "cli exit wrapper -> guard-events.ndjson (warn under NOC_GATE_ADVISORY) + spec_trace.record at enqueue (pass|warn, source=enqueue)"
+  },
   "keeper:check-access-tier-fingerprint": {
    "severity": "",
    "kind": "keeper",
@@ -3399,6 +3418,26 @@
    "kind": "lint",
    "note": "Shadow since 2026-12-04: warning + warn event only, never changes ok. Calibration: 14/14 real delivery notes required and each commit shipped code/tests (0 FP); text-only judgement vs diff on 223 dev commits: 3 FP / 192 predicted (1.6%), 17 FN closed by changed_files. Promote (dispatch_log_completion refusal) after >=7 days, >=10 fires, effective FP <=10% (methodology-execution-discipline.md §4)."
   },
+  "merge-path:spike-track": {
+   "mechanism": "tool:noctus.dev.task_branch action=start slug=<x> branch=spike/<x> (starts the spike off origin/dev); the refusal names the three exits (learning note, spec draft on a normal branch, dropped); methodology doc KNOWLEDGE-BASE/CONTEXT/PATTERNS/common/spike-track.md (branch feat/metodologia-sandeco)",
+   "owner": "tooling-engineer",
+   "placement": "blocking",
+   "standard": "task_branch refuses enqueue / integrate / train of a spike/* branch and release_steward request refuses to file one; the refusal names the exits. Hard from day one (see shadow.waived).",
+   "new": true,
+   "declared": "2026-12-04",
+   "source": "Sandeco Macedo, Engenharia de Software & Agentes Inteligentes ch.1 (vibe for exploration, agentic for delivery); Sapkota et al. arXiv 2505.19443; methodology review proposal 5 (spike track)",
+   "shadow": {
+    "since": "2026-12-04",
+    "fires": 0,
+    "fix_rate": null,
+    "waived": "name-selected refusal with no detection step: it fires only on a branch its author named spike/ to mean never-ship, so a false positive needs a mis-named branch (fix: rename). Owner-requested as a hard backstop (methodology review proposal 5)."
+   },
+   "wired_in": [
+    "task_branch enqueue|integrate|train",
+    "release_steward request"
+   ],
+   "telemetry": "spec_trace.spike_refusal -> guard-events.ndjson deny, class merge-path:spike-track:refused (intended class in refusal-class-policy.json)"
+  },
   "remote_test_default": {
    "mechanism": "tool:noctus.dev.hw_admission (mcp/noctusai/tools/noctus/dev/remote_test.py try_remote; heavy_run_guard rewrite funnels bare commands into it)",
    "owner": "tooling-engineer",
@@ -4109,6 +4148,30 @@
    "branch": "feat/keepers-vendor-sdk-credential-query",
    "gates": [
     "keeper:check-no-direct-vendor-sdk-import"
+   ]
+  },
+  {
+   "id": "D52",
+   "decision": "Every acceptance criterion of the spec a branch cites (Spec: trailer) is named by a test the branch changes (AC id in the test name or a comment on it)",
+   "home": "KB § PATTERNS/architect/fe-be-contract-first-dispatch.md (AC ↔ test ↔ commit) + KB § PATTERNS/common/methodology-execution-discipline.md (red-first for features); Sandeco, Engenharia de Software & Agentes Inteligentes ch.1 (spec-driven traceability); IEEE 29148 requirements traceability",
+   "construction": "tool:noctus.dev.decision_log action=ac_trace (the agent asks which AC has no test before pushing) + the AC naming rule test_ac<id>_* / AC-<id> comment (KB § PATTERNS/architect/fe-be-contract-first-dispatch.md); task_branch enqueue reports the same trace (ac_test_trace)",
+   "gate": "keeper:check-ac-test-trace",
+   "telemetry": "cli exit wrapper -> guard-events.ndjson",
+   "branch": "feat/spec-trace-gates",
+   "gates": [
+    "keeper:check-ac-test-trace"
+   ]
+  },
+  {
+   "id": "D53",
+   "decision": "A spike/<slug> branch is a sanctioned throwaway exploration: it is never enqueued, integrated, trained or filed for delivery; it leaves only as a learning note, a spec draft carried by a normal branch, or dropped",
+   "home": "Sandeco Macedo, Engenharia de Software & Agentes Inteligentes ch.1 (vibe for exploration, agentic for delivery); Sapkota et al. arXiv 2505.19443; methodology review proposal 5 (spike track)",
+   "construction": "tool:noctus.dev.task_branch action=start slug=<x> branch=spike/<x> (starts the spike off origin/dev); the refusal names the three exits (learning note, spec draft on a normal branch, dropped); methodology doc KNOWLEDGE-BASE/CONTEXT/PATTERNS/common/spike-track.md (branch feat/metodologia-sandeco)",
+   "gate": "merge-path:spike-track",
+   "telemetry": "cli exit wrapper -> guard-events.ndjson",
+   "branch": "feat/spec-trace-gates",
+   "gates": [
+    "merge-path:spike-track"
    ]
   }
  ]
