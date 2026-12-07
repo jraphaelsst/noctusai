@@ -32,14 +32,15 @@ from noctusai_lib.domain.approvals.types import STATUS_PENDING as APPROVAL_STATU
 from .config import AgentInboxConfig
 from .decider import ClaimedRun, HandlerResult, InboxEvent, QuietSendDecider, SendDecider, SendDecision
 from .errors import (
-    LeaseLost, LedgerInvalid, MOTIVO_OBRIGATORIO, RASCUNHO_OBRIGATORIO, AgentInboxError, conflict, invalid,
+    LeaseLost, LedgerInvalid, MOTIVO_OBRIGATORIO, RASCUNHO_OBRIGATORIO, AgentInboxError, SendNotAllowed, conflict, invalid,
 )
 from .sink import SendSink
 from .store import (
     T_APPROVALS, T_EVENTS_IN, T_INBOXES, T_LOG, T_RUNS, T_SWITCHES, T_TIMERS, AgentInboxStore, iso, parse_ts,
 )
 from .types import (
-    APPROVAL_PENDING, APPROVAL_SUBJECT_KIND, DECISION_APPROVED, DECISION_REJECTED, EV_DEAD, EVENT_KINDS, OUTCOME_FAILED, RATINGS, RESERVED_KINDS, RESERVED_SOURCES, SEND_MODES, SEND_QUIET,
+    APPROVAL_PENDING, APPROVAL_SUBJECT_KIND, DECISION_APPROVED, DECISION_REJECTED, EV_DEAD, EVENT_KINDS, OUTCOME_FAILED, OUTCOME_QUIET, RATINGS, RESERVED_KINDS, RESERVED_SOURCES, SEND_APPROVAL, SEND_MODES,
+    SEND_QUIET,
     OUTCOME_NEEDS_APPROVAL, OUTCOME_SEND, TIMER_ACTIVE,
 )
 
@@ -243,7 +244,7 @@ class AgentInboxService:
 
     def finish(self, run: ClaimedRun, decision: SendDecision) -> FinishReport:
         """End the run with the decision's outcome. `send` also hands the draft to the sink (idempotent on the run's key)."""
-        if decision.action == OUTCOME_SEND and not isinstance(decision.draft, dict):
+        if decision.action in (OUTCOME_SEND, OUTCOME_NEEDS_APPROVAL) and not isinstance(decision.draft, dict):
             raise AgentInboxError(RASCUNHO_OBRIGATORIO, "Um envio precisa de um rascunho.", 422, field="draft")
         extra: dict[str, Any] = {}
         if decision.action == OUTCOME_NEEDS_APPROVAL:
@@ -293,19 +294,40 @@ class AgentInboxService:
         except LeaseLost:
             logger.warning("agent_inbox.lease_lost_at_finish run=%s", run.run_id)
             return RunReport("lease_lost", run)
+        except SendNotAllowed:
+            # the mode (quiet by default), the switch or the approval does not allow what the decider chose: end the run quiet, with
+            # the reason on record, instead of failing the tick and letting the events die after their attempts
+            logger.warning("agent_inbox.send_not_allowed run=%s decision=%s: finished quiet", run.run_id, decision.action)
+            try:
+                report = self.finish(run, SendDecision(OUTCOME_QUIET, "send_not_allowed"))
+            except LeaseLost:
+                return RunReport("lease_lost", run)
+            return RunReport("finished", run, OUTCOME_QUIET, "send_not_allowed", report)
         return RunReport("finished", run, decision.action, decision.reason, report)
 
     # -- sends -------------------------------------------------------------------------------------------------------------
-    def _send_allowed(self, org_id: str, agent_key: str) -> bool:
-        """The switch is on and the mode lets the agent send, read now: a send decided before a switch-off is not handed over after it."""
-        rows = self._s.tables.select(T_SWITCHES, org_id, eq={"agent_key": agent_key})
-        return bool(rows and rows[0]["enabled"] and rows[0]["send_mode"] != SEND_QUIET)
+    def _send_allowed(self, org_id: str, run: Mapping[str, Any]) -> bool:
+        """Read now: the switch is on and the mode lets this run's draft go. Approval mode hands over only a run released by an
+        approval that is still in time; a draft decided before a switch-off or a stricter mode is held, not sent."""
+        rows = self._s.tables.select(T_SWITCHES, org_id, eq={"agent_key": run["agent_key"]})
+        if not rows or not rows[0]["enabled"] or rows[0]["send_mode"] == SEND_QUIET:
+            return False
+        if rows[0]["send_mode"] != SEND_APPROVAL:
+            return True
+        events = self._s.tables.select(T_EVENTS_IN, org_id, eq={"run_id": run["id"], "kind": "approval"})
+        now = self._clock()
+        for e in events:
+            found = self._s.tables.select(T_APPROVALS, org_id, eq={"id": str((e["payload"] or {}).get("approval_id"))})
+            a = found[0] if found else None
+            if not (a and a["status"] == "decided" and a["decision"] == "approved" and now <= parse_ts(a["expires_at"])):
+                return False
+        return bool(events)
 
     def _enqueue_send(self, org_id: str, run: Mapping[str, Any]) -> bool:
         if self._sink is None:
             raise RuntimeError("a send outcome needs a SendSink")
-        if not self._send_allowed(org_id, run["agent_key"]):
-            logger.warning("agent_inbox.send_held run=%s: the switch is off or the mode is quiet; the draft stays pending", run["id"])
+        if not self._send_allowed(org_id, run):
+            logger.warning("agent_inbox.send_held run=%s: the switch is off, or the mode does not release this draft; it stays pending", run["id"])
             return False
         self._sink.enqueue(org_id, agent_key=run["agent_key"], subject_key=run["subject_key"], run_id=run["id"],
                            idem_key=run["idem_key"], draft=run["draft"])
@@ -315,6 +337,11 @@ class AgentInboxService:
     def pending_sends(self, org_id: str) -> list[dict]:
         """Finished `send` runs whose draft has not reached the sink yet (a crash between finish and enqueue)."""
         return self._s.tables.select(T_RUNS, org_id, eq={"outcome": OUTCOME_SEND}, is_null=["enqueued_at"], order=[("finished_at", False)])
+
+    def held_sends(self, org_id: str) -> list[dict]:
+        """The pending sends the current switch and mode do not release (switch off, quiet, or approval mode without an approval still
+        in time): they stay on record and visible here, never silently dropped."""
+        return [r for r in self.pending_sends(org_id) if not self._send_allowed(org_id, r)]
 
     def retry_sends(self, org_id: str) -> int:
         """Hand every un-enqueued send to the sink again (idempotent on the run's key). Returns how many were enqueued."""

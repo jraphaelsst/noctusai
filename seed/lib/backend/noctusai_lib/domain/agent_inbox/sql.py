@@ -264,6 +264,7 @@ DECLARE
     v_day      TIMESTAMPTZ := {day};
     v_i        {ib}%ROWTYPE;
     v_seen     UUID[] := '{{}}';
+    v_one      UUID;
     v_cap      INTEGER;
     v_runs     INTEGER;
     v_capped   INTEGER := 0;
@@ -307,9 +308,12 @@ BEGIN
         END IF;
         v_run_id := gen_random_uuid();
         v_gen := v_i.generation + 1;
+        -- An approval event is its own batch: what the owner approved is sent alone, never folded in with (or marking done) other work.
+        SELECT e.id INTO v_one FROM {ev} e WHERE e.inbox_id = v_i.id AND e.status = 'pending' AND e.kind = 'approval'
+         ORDER BY e.received_at, e.id LIMIT 1;
         WITH taken AS (
             UPDATE {ev} SET status = 'claimed', run_id = v_run_id, attempts = attempts + 1
-             WHERE inbox_id = v_i.id AND status = 'pending'
+             WHERE inbox_id = v_i.id AND status = 'pending' AND (v_one IS NULL OR id = v_one)
             RETURNING *
         )
         SELECT coalesce(jsonb_agg(to_jsonb(taken) ORDER BY taken.received_at, taken.id), '[]'::jsonb), count(*), coalesce(max(taken.hop), 0)
@@ -403,7 +407,9 @@ BEGIN
         IF v_valid <> v_events OR (v_mode = 'approval' AND v_events = 0) THEN
             RAISE EXCEPTION '{ERR_SEND_NOT_ALLOWED}' USING ERRCODE = 'P0001';
         END IF;
-        v_draft := CASE WHEN jsonb_typeof(v_draft) = 'object' THEN v_draft ELSE p_row->'draft' END;
+        IF v_events = 0 THEN  -- no approval behind this send (auto mode): the decider's draft; with one, ONLY the stored draft, no fallback
+            v_draft := p_row->'draft';
+        END IF;
         IF jsonb_typeof(v_draft) IS DISTINCT FROM 'object' THEN
             RAISE EXCEPTION '{ERR_DRAFT}' USING ERRCODE = '22023';
         END IF;
@@ -414,7 +420,7 @@ BEGIN
         UPDATE {rn} SET status = 'finished', outcome = 'quiet', reason = v_reason, finished_at = v_now
          WHERE id = v_run.id RETURNING * INTO v_run;
     ELSE
-        IF jsonb_typeof(p_row->'draft') IS DISTINCT FROM 'object' AND jsonb_typeof(p_row->'summary') IS DISTINCT FROM 'object' THEN
+        IF jsonb_typeof(p_row->'draft') IS DISTINCT FROM 'object' THEN  -- what is approved is what is later sent: a draft is required
             RAISE EXCEPTION '{ERR_DRAFT}' USING ERRCODE = '22023';
         END IF;
         v_ttl := least(coalesce((p_row->>'approval_ttl_s')::integer, 86400), coalesce((p_row->>'max_approval_ttl_s')::integer, 604800));

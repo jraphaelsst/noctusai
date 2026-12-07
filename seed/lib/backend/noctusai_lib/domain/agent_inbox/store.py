@@ -259,6 +259,9 @@ class FakeInboxLedger:
                 run_id, gen = str(uuid4()), i["generation"] + 1
                 pending = self._t.select(T_EVENTS_IN, org, eq={"inbox_id": inbox_id, "status": EV_PENDING},
                                          order=[("received_at", False), ("id", False)])
+                approvals_first = [e for e in pending if e["kind"] == KIND_APPROVAL]
+                if approvals_first:  # an approval event is its own batch
+                    pending = approvals_first[:1]
                 events = [self._t.update(T_EVENTS_IN, org, e["id"], {"status": EV_CLAIMED, "run_id": run_id, "attempts": e["attempts"] + 1})
                           for e in pending]
                 expires = now + timedelta(seconds=lease)
@@ -317,10 +320,9 @@ class FakeInboxLedger:
                     approved.append(a)
                 if mode == SEND_APPROVAL and not events:
                     raise SendNotAllowed(ERR_SEND_NOT_ALLOWED)
-                if approved:
-                    latest = sorted(approved, key=lambda a: (parse_ts(a["decided_at"]), a["id"]))[-1]
-                    if isinstance(latest["draft"], dict):
-                        draft = latest["draft"]
+                if approved:  # with an approval behind the send, ONLY the stored draft (no fallback); latest decision, tie: smaller id
+                    latest = min(approved, key=lambda a: (-parse_ts(a["decided_at"]).timestamp(), a["id"]))
+                    draft = latest["draft"]
                 if not isinstance(draft, dict):
                     raise LedgerInvalid(ERR_DRAFT)
                 run = self._t.update(T_RUNS, org, run["id"], {"status": RUN_FINISHED, "outcome": outcome, "reason": reason, "draft": draft,
@@ -329,7 +331,7 @@ class FakeInboxLedger:
                 run = self._t.update(T_RUNS, org, run["id"], {"status": RUN_FINISHED, "outcome": outcome, "reason": reason,
                                                                "finished_at": iso(now)})
             else:
-                if not isinstance(draft, dict) and not isinstance(summary, dict):
+                if not isinstance(draft, dict):
                     raise LedgerInvalid(ERR_DRAFT)
                 ttl = min(int(row.get("approval_ttl_s", 86_400)), int(row.get("max_approval_ttl_s", 604_800)))
                 if ttl < 1:
