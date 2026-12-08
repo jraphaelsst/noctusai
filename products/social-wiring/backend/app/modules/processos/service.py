@@ -368,6 +368,10 @@ class ProcessoServico:
         ids.update(r.criado_por or "" for r in p.rodadas)
         return ids
 
+    def _ocupante(self, caller: Caller, p: Processo) -> Callable[[], Optional[str]]:
+        """Who holds this case's property, read LAZILY (only when the accept / reopen step is actually listed: one indexed read, none on the lists)."""
+        return lambda: self.repo.imovel_ocupado_por(caller.org_id, p.imovel_codigo, exceto=p.id) if p.imovel_codigo else None
+
     def ficha(self, caller: Caller, p: Processo) -> dict[str, Any]:
         nomes = self._nomes(caller.org_id, self._contexto_de_nomes(p))
         textos = self.repo.ler_textos(caller.org_id, sorted(views.ids_de_texto(p)))
@@ -380,7 +384,7 @@ class ProcessoServico:
         out = views.ficha(p, caller=caller, hoje=self.hoje(), nomes=nomes, textos=textos,
                           imovel=self.repo.ler_imovel(caller.org_id, p.imovel_codigo) if p.imovel_codigo else None,
                           concorrentes=concorrentes, nao_vistos=self._nao_vistos(caller, p.id))
-        out["passos_possiveis"] = passos.passos_possiveis(p, caller, regras_itbi=self.regras_itbi)
+        out["passos_possiveis"] = passos.passos_possiveis(p, caller, regras_itbi=self.regras_itbi, ocupante=self._ocupante(caller, p))
         out["agora"] = passos.agora(p, hoje=self.hoje(), nomes=nomes, mostrar_quem=True)
         return out
 
@@ -391,7 +395,7 @@ class ProcessoServico:
         out = views.status(p, caller=caller, hoje=self.hoje(), nomes=nomes, textos=textos, comentarios=publicos,
                            imovel=self.repo.ler_imovel(caller.org_id, p.imovel_codigo) if p.imovel_codigo else None,
                            nao_vistos=self._nao_vistos(caller, p.id))
-        out["passos_possiveis"] = passos.passos_possiveis(p, caller, regras_itbi=self.regras_itbi)      # limited to what THIS caller may do
+        out["passos_possiveis"] = passos.passos_possiveis(p, caller, regras_itbi=self.regras_itbi, ocupante=self._ocupante(caller, p))      # limited to what THIS caller may do
         out["agora"] = passos.agora(p, hoje=self.hoje(), nomes=nomes, mostrar_quem=caller.is_staff)
         return out
 

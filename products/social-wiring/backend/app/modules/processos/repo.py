@@ -57,6 +57,7 @@ class ProcessoRepo(Protocol):
     def listar_indice_metricas(self, org_id: str, *, desde: Optional[str], teto: int) -> tuple[list[dict[str, Any]], bool]: ...
     def ids_do_participante(self, org_id: str, user_id: str) -> list[str]: ...
     def ids_arquivados(self, ids: Sequence[str]) -> set[str]: ...
+    def imovel_ocupado_por(self, org_id: str, imovel_codigo: str, *, exceto: str) -> Optional[str]: ...
     def silenciar_pendentes(self, org_id: str, processo_id: str) -> int: ...
     def carregar_streams(self, org_id: str, ids: Sequence[str]) -> dict[str, LoadedStream]: ...
     def ler_financeiros(self, org_id: str, ids: Sequence[str]) -> dict[str, dict[str, Any]]: ...
@@ -170,6 +171,11 @@ class FakeProcessoRepo:
                      and r["stream_type"] == "processo_venda" and r["revogado_em"] is None)
         arquivados = self.ids_arquivados(ids)
         return [i for i in ids if i not in arquivados]
+
+    def imovel_ocupado_por(self, org_id, imovel_codigo, *, exceto):
+        rows = (self.es.tables.get(INDICE) or {}).values() if self.es is not None else []
+        return next((str(r["processo_id"]) for r in sorted(rows, key=lambda r: r["processo_id"]) if r["org_id"] == org_id and r.get("ocupa_imovel")
+                     and r.get("imovel_codigo") == imovel_codigo and r["processo_id"] != exceto), None)
 
     def ids_arquivados(self, ids):
         tabela = (self.es.tables.get(INDICE) or {}) if self.es is not None else {}
@@ -386,6 +392,12 @@ class SupabaseProcessoRepo:
         ids = [str(r["stream_id"]) for r in rows]
         arquivados = self.ids_arquivados(ids)                  # the grant table knows nothing of archiving: subtract it from the index
         return [i for i in ids if i not in arquivados]
+
+    def imovel_ocupado_por(self, org_id, imovel_codigo, *, exceto):
+        """The ONE indexed read behind a blocked step: who holds the property now (migration 408's partial unique index on `ocupa_imovel`)."""
+        rows = (self._t(INDICE).select("processo_id").eq("org_id", org_id).eq("imovel_codigo", imovel_codigo).eq("ocupa_imovel", True)
+                .neq("processo_id", exceto).limit(1).execute().data or [])
+        return str(rows[0]["processo_id"]) if rows else None
 
     def ids_arquivados(self, ids):
         out: set[str] = set()
