@@ -526,7 +526,7 @@ def test_a_receive_that_comes_during_an_erasure_waits_and_then_opens_a_new_inbox
     b.commit()
     ss.finish_threaded(t)
     a.commit()
-    assert "err" not in box and ss.count("inboxes") == 2 and ss.count("inboxes", "erased_at IS NULL AND subject_key = 's1'") == 1
+    assert "err" not in box and ss.count("inboxes") == 2 and ss.count("inboxes", "NOT erased AND subject_key = 's1'") == 1
     assert ss.count("inbox_events", "status = 'pending' AND subject_key = 's1'") == 1
 
 
