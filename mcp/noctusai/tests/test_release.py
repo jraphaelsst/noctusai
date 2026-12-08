@@ -801,3 +801,48 @@ def test_the_docs_only_exception_needs_no_full_run():
     fake = _ci_case(ci=[], diffs={"m..d": "docs/a.md"})
     fake.full_shas = set()
     assert R.release(stage="bless", confirm=True, run=fake)["status"] == "blessed"
+
+
+# ── a pending duplicate never hides a finished full green (2026-12-08) ─────────
+def _run(status="completed", conclusion="success", scope="full", rid=1, attempt=1):
+    return {"status": status, "conclusion": conclusion, "url": f"u{rid}", "event": "schedule", "databaseId": rid,
+            "displayTitle": f"Tests & Build [scope={scope}]", "attempt": attempt}
+
+
+def _probe(runs, jobs=None, jobs_rc=0):
+    def runner(cmd, **_kw):
+        if cmd[:3] == ["gh", "run", "list"]:
+            return 0, json.dumps(runs), ""
+        if cmd[:3] == ["gh", "run", "view"]:
+            return jobs_rc, json.dumps({"jobs": jobs or []}), ""
+        raise AssertionError(cmd)
+    return R._qualifying_ci_verdict(lambda *a: (0, "", ""), runner, "a" * 40)
+
+
+_QUEUED = _run("queued", None, rid=2)
+
+
+def test_a_pending_duplicate_does_not_hide_a_finished_full_green():
+    v = _probe([_QUEUED, _run()])
+    assert v["verdict"] == "green" and v["qualifies"] and v["url"] == "u1"
+
+
+def test_a_pending_duplicate_still_hides_a_scoped_green():
+    assert _probe([_QUEUED, _run(scope="changed")])["verdict"] == "pending"
+
+
+def test_a_finished_red_still_blocks_under_and_over_a_pending_duplicate():
+    red = _run(conclusion="failure", rid=3)
+    for runs in ([_QUEUED, red, _run()], [red, _QUEUED, _run()], [_QUEUED, _run(scope="changed"), red, _run()]):
+        v = _probe(runs)
+        assert v["verdict"] == "red" and not v["qualifies"], runs
+
+
+def test_a_run_in_flight_with_a_failed_job_is_red():
+    v = _probe([_QUEUED, _run()], jobs=[{"name": "Gitleaks", "conclusion": "failure"}])
+    assert v["verdict"] == "red" and not v["qualifies"]
+
+
+def test_a_rerun_or_an_unreadable_run_in_flight_waits():
+    assert _probe([_run("in_progress", None, rid=2, attempt=2), _run()])["verdict"] == "pending"
+    assert _probe([_QUEUED, _run()], jobs_rc=1)["verdict"] == "pending"

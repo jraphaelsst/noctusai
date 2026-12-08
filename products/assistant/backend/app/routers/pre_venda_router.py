@@ -27,7 +27,7 @@ _WORD = r"[a-z][a-z0-9_]{0,63}"
 # Closed grammar of every SW route (contract § 4, relative to the base path). Anything else is a 404 here.
 _ALLOWED = re.compile(
     "^(?:"
-    r"eu|configuracao|equipe|corretores|numeros"
+    r"eu|configuracao|equipe|corretores|numeros|origens|leads"
     f"|equipe/{_UUID}"
     f"|{_UUID}"
     f"|{_UUID}/comandos/{_WORD}"

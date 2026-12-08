@@ -110,7 +110,7 @@ Missing/malformed/expired/bad-signature assertion ⇒ **401** (`assertion_ausent
 (Marina may approve a minuta she drafted — no second review); `corretor` = own cases only, Status + proposals only.
 
 ### 2.4 Step-up (AAL2) — verified by SW, not asserted by the BFF
-AAL2-gated commands (§ 3, marked **A2**: `minuta_aprovada`, `pasta/exportar`, `papel` changes if exposed) require header
+AAL2-gated commands (§ 3, marked **A2**: `pasta/exportar`, `papel` changes if exposed; **NOT `minuta_aprovada`** since 2026-12-08, see the decision log) require header
 `X-Noctus-User-Jwt: <the user's Supabase access token>` in addition to the assertion. SW verifies its signature (JWKS), that
 `sub` equals the assertion's `sub`, `aal == "aal2"` and that the session's AAL2 was achieved within **10 minutes**. Missing ⇒
 403 `aal2_obrigatorio` `{step_up: true}` (the front runs the MFA challenge, then retries with a fresh JWT). The forwarded JWT is
@@ -127,7 +127,7 @@ migration owned by the same slice, SPEC §3 — it is not an endpoint, but AC27 
 ## 3. Authorization matrix
 
 Legend: ✔ allowed · ✖ 403 · P = only on a case where the caller is an active participant (`sem_acesso` otherwise) ·
-M = needs capability `minuta.aprovar` (Dono, Marina; else 403 `papel_insuficiente`) · A2 = AAL2 step-up (§ 2.4).
+M = needs capability `minuta.aprovar` (Dono, Marina; else 403 `papel_insuficiente`) · A2 = AAL2 step-up (§ 2.4; contract approval is no longer one).
 Strict assertions: no token / bad token / no or bad assertion ⇒ `== 401`; wrong scope ⇒ `== 403`; below-role ⇒ `== 403` (never 404/422).
 A corretor addressing a case id that does not exist gets `403 sem_acesso` (no existence oracle); staff get `404 processo_nao_encontrado`.
 
@@ -149,7 +149,7 @@ A corretor addressing a case id that does not exist gets `403 sem_acesso` (no ex
 | `comentario_adicionado` | ✔ | ✔ | P (`visibilidade` `status`\|`equipe`, D21) | |
 | `processo_encerrado`, `processo_cancelado`, `processo_reaberto` | ✔ | ✔ | ✖ | reabrir = Dono only |
 | minuta: `minuta_redigida`, `minuta_enviada_para_aprovacao`, `minuta_enviada_as_partes`, `ccv_enviado_para_assinatura`, `ccv_assinado`, `apontamento_registrado`, `apontamento_decidido` | ✔ | ✔ | ✖ | |
-| minuta: `minuta_aprovada` | ✔ M **A2** | ✔ only Marina (M) **A2**; other admins ✖ | ✖ | author may approve own draft |
+| minuta: `minuta_aprovada` | ✔ M | ✔ only Marina (M); other admins ✖ | ✖ | author may approve own draft |
 | minuta: `minuta_devolvida` | ✔ M | ✔ only Marina (M) | ✖ | no AAL2 (not a gate in SPEC §3) — see Q2 |
 | `GET /{id}/minuta`, `/versoes`, `/versoes/{n}`, `/comparar`, `/apontamentos`; `POST /{id}/minuta/versoes/{n}/pdf` | ✔ | ✔ | ✖ | |
 | documents: `GET /{id}/documentos` | ✔ | ✔ | ✖ | |
@@ -196,7 +196,7 @@ validation changes data, not code. Codes are stable snake_case; labels are pt-BR
 * **Guards** (a command refused with 409 `guarda_nao_satisfeita` `{guarda, faltando[]}` when unmet; inside one trilha moving subetapa is permissive —
   it may skip forward/back where reality does): `registro_protocolado`+ needs `ccv=assinado` ∧ (`fin=contrato_banco_*assinado` | `esc=escritura_assinada`) ∧ **`itbi_pago`** (D27) ;
   `pagamento_vendedor_*` (financiado) needs `registro_concluido`; `chaves_*` needs `pagamento_vendedor_pago` (financiado) or `escritura_assinada` (à vista);
-  `minuta_aprovada` needs minuta `aguardando_aprovacao` ∧ caller holds `minuta.aprovar` (+ A2); `processo_encerrado` needs `nf_emitida`
+  `minuta_aprovada` needs minuta `aguardando_aprovacao` ∧ caller holds `minuta.aprovar` (no second factor); `processo_encerrado` needs `nf_emitida`
   (D19: Dono may close without it, with a written `motivo`); `proposta_aceita` needs `fase=proposta`.
 * **Fields** (`campos`): per trilha, typed `{chave, rotulo, tipo, opcoes?}` with `tipo ∈ money|date|datetime|text|select|number|boolean|checklist`
   (SPEC §4 "campos de status próprios"; the checklist for `docs` carries the parte-grouped items). `text` values are stored in a mutable table; the event
@@ -286,7 +286,7 @@ an event (`contraproposta_do_*_registrada`), the last values are the projection;
 ### 5.7a Negotiation rounds and payment composition (D22, D23)
 
 **Composição de pagamento** (object `composicao`; used by `proposta_registrada`, every round, `proposta_aceita`; all integer centavos):
-`{valor_tabela_centavos (read-only, Vista mirror), valor_proposto_centavos (>0), sinal:{valor_centavos, vencimento: "na_assinatura"|"ate_24h"|"ate_48h"|"data", data?}, entradas:[{valor_centavos, marco: "na_assinatura"|"entrega_certidoes_vendedores"|"assinatura_contrato_financiamento"|"data", data?}] (0..n, splittable, "+ entrada"), fgts_centavos, saldo:{valor_centavos, via: "financiamento_bancario"|"escritura"}, banco?, banco_texto?, origem_financiamento?}` (D29). `data` is required exactly when `vencimento`/`marco` = `data`, forbidden otherwise.
+`{valor_tabela_centavos (read-only, Vista mirror), valor_proposto_centavos (>0), sinal:{valor_centavos, vencimento: "na_assinatura"|"ate_24h"|"ate_48h"|"data", data?}, entradas:[{valor_centavos, marco: "na_assinatura"|"entrega_certidoes_vendedores"|"assinatura_contrato_financiamento"|"data", data?}] (0..n, splittable, "+ entrada"), fgts_centavos, usa_fgts? (bool, optional, backward compatible: `true` = "FGTS: Sim" with the amount still blank; stored only when `fgts_centavos` = 0, omitted otherwise and on every older event; read as "uses FGTS" when `true` or `fgts_centavos` > 0), saldo:{valor_centavos, via: "financiamento_bancario"|"escritura"}, banco?, banco_texto?, origem_financiamento?}` (D29). `data` is required exactly when `vencimento`/`marco` = `data`, forbidden otherwise.
 Server rules: (1) `sinal.valor + sum(entradas.valor) + fgts + saldo.valor == valor_proposto`, else **422 `composicao_nao_confere`** `{esperado, soma, diferenca_centavos}`; negative parts refused. (2) **No entrada after the financing-contract signing** (the banco contract has the force of an escritura; nothing is paid after it): when `saldo.via = financiamento_bancario`, every entrada's `marco` must be ≤ `assinatura_contrato_financiamento` (a `data` entrada must not fall after the scheduled signing date when one is known) — else **422 `entrada_apos_financiamento`** `{entrada_indice}`. (3) `saldo.via=financiamento_bancario` ⇔ modalidade `financiado` (banco/origem required); `saldo.via=escritura` ⇔ `a_vista`.
 When `saldo.via = financiamento_bancario` (financiado): `banco` ∈ `itau|bradesco|santander|caixa|banco_do_brasil|c6|inter|outro` required (`outro` ⇒ `banco_texto` required) and `origem_financiamento` ∈ `ja_aprovado_fora|vai_fazer_com_a_one` optional (rev8: nothing reads it; when sent it is validated against the catalogue, else 422 `campo_invalido`); both are stored as structured values on the round when present. No financing ⇒ banco/origem must be absent.
 
@@ -320,7 +320,7 @@ Minuta commands — `POST /{id}/minuta/comandos/{evento}`; body includes `expect
 |---|---|---|
 | `minuta_redigida` | `clausulas`: `[{numero, texto}]` (only changed ones; 1..200 000 chars each) | working copy updated; ONLY allowed when estado ≠ `aguardando_aprovacao` (409 `minuta_travada` — the copy is with the approver) and not assinada; `ccv` subetapa `em_redacao` if first draft; event has clause numbers + hash, not text |
 | `minuta_enviada_para_aprovacao` | `nota?` | estado `aguardando_aprovacao`; copy LOCKED for editing; `ccv` → `aguardando_aprovacao`; next action → Gilson/Marina "revisar e aprovar" (prazo today+1) → notice |
-| `minuta_aprovada` | `versao_n` (the copy being approved) | **M + A2**; allowed even when the caller drafted it; requires estado `aguardando_aprovacao` **or** `em_redacao` with changes (direct approve — D10 revised); 409 `minuta_versao_desatualizada` if `versao_n` ≠ current copy; the copy becomes the **vigente** `vN` (previous vigente → `substituida`, immutable); actor recorded; policy emits to the processo stream and `ccv` → `aprovado_vigente` (idempotent by event id); notice to Gilson+Marina+Raphael |
+| `minuta_aprovada` | `versao_n` (the copy being approved) | **M** (no second factor); allowed even when the caller drafted it; requires estado `aguardando_aprovacao` **or** `em_redacao` with changes (direct approve — D10 revised); 409 `minuta_versao_desatualizada` if `versao_n` ≠ current copy; the copy becomes the **vigente** `vN` (previous vigente → `substituida`, immutable); actor recorded; policy emits to the processo stream and `ccv` → `aprovado_vigente` (idempotent by event id); notice to Gilson+Marina+Raphael |
 | `minuta_devolvida` | `apontamentos`: `[{clausula, pedido}]` (≥1) | **M**; estado `devolvida`; one `apontamento_registrado` per item (`quem_pediu=interno`); `ccv` → `devolvido_para_ajuste`; next action → drafter ("ajustar conforme apontamentos") |
 | `minuta_enviada_as_partes` | `nota?` | requires a vigente; `rodada += 1`; `ccv` → `enviado_as_partes`; no new version; next action → Marina "recolher os pedidos das partes" (prazo today+3) |
 | `apontamento_registrado` | `clausula`, `quem_pediu` (enum above), `pedido` (≤2000), `decide_user_id?` (default Gilson) | `ev=opt`; `reincidente=true` + `reincidencia_de` when an apontamento for the same clause exists in an earlier version (server detects; not client-supplied); `ccv` → `em_revisao_pelas_partes` if it was `enviado_as_partes`; `pedido` text in mutable table, event has id |
@@ -468,7 +468,7 @@ Backend (`products/social-wiring/backend/tests/modules/processos_venda/`), assis
 | AC11 | `proposta_aceita` opens the 6 trilhas by modalidade and creates the minuta stream; corretor ⇒ 403 | `test_ac11_accept_opens_parallel_tracks` |
 | AC12 | `etapa_principal` is derived by the § 4 rule (incl. tie → nearest prazo) and never written | `test_ac12_etapa_principal_is_derived` |
 | AC13 | Guards: Registro / Pagamento / Chaves refuse with 409 `guarda_nao_satisfeita` + `faltando` until predecessors are met | `test_ac13_dependency_guards` |
-| AC14 | `minuta_aprovada`: Dono ✔, Marina ✔ (own draft), other admin ⇒ 403 `papel_insuficiente`, no AAL2 ⇒ 403 `aal2_obrigatorio`, assertion `aal=2` alone insufficient | `test_ac14_minuta_approval_matrix` |
+| AC14 | `minuta_aprovada`: Dono ✔, Marina ✔ (own draft), other admin ⇒ 403 `papel_insuficiente`; approving needs no second factor (decision log 2026-12-08); the item carries no `aal2` key | `test_ac14_minuta_approval_matrix` |
 | AC15 | Approval makes the copy the vigente, supersedes the previous, moves `ccv` → `aprovado_vigente` exactly once (policy idempotent) | `test_ac15_approval_sets_vigente_and_moves_track_once` |
 | AC16 | Editing while `aguardando_aprovacao` ⇒ 409 `minuta_travada`; stale `versao_n` ⇒ 409 `minuta_versao_desatualizada` | `test_ac16_minuta_lock_and_stale_version` |
 | AC17 | Apontamento recurrence on the same clause across versions sets `reincidente` + `reincidencia_de` server-side | `test_ac17_apontamento_recurrence_detected` |
@@ -507,6 +507,10 @@ Backend (`products/social-wiring/backend/tests/modules/processos_venda/`), assis
 **Assumptions the BE slice makes unless corrected (technical, tech-lead/architect):**
 A1 `owner`⇒Dono, `admin`⇒admin, `member`⇒corretor in `noctus_users`; Marina's `minuta.aprovar` is a row in `permission_grants`. A2 Assertion = Ed25519 JWS; keys per `kid` in SW config. A3 AAL2 proven by the forwarded Supabase JWT (§ 2.4), not by the BFF's word.
 A4 Prefix `/api/assistant/processos` (the legacy `/api/processos-venda` stays). A5 The § 11 event additions are accepted.
+
+**Decision log**
+* **2026-12-08, owner:** contract approval (`minuta_aprovada`) no longer asks for the second factor (the 6-digit code). Reason: the owner was told what it exposes (an approver's logged-in session alone can approve) and chose speed of approval. Unchanged: login and `pasta/exportar` keep theirs; the approver check stays as strict (the dono, or a holder of `minuta.aprovar`; anyone else is 403 `papel_insuficiente`); the `minuta_aprovada` event still records who approved which `versao_n` and when. The generic step-up machinery (`verificar_aal2`, the BFF `mfa_required` rename, the seed MFA retry) stays for `pasta/exportar`.
+  **Deploy order (mandatory): social-wiring BEFORE assistant.** The new BFF no longer forwards the user JWT for `minuta_aprovada`; an old server would still demand AAL2, never see it, and refuse every approval (the MFA dialog could not succeed). The reverse (new server, old BFF/screen) is safe.
 
 **Product questions for the owner (not decided here):**
 * ~~Q1~~ **Answered (D20):** Dono + admins delete personal docs on request, motivo + log, no AAL2.

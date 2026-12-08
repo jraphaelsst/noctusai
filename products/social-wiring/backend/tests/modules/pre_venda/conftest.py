@@ -88,6 +88,10 @@ class Mundo:
         self.fontes.adicionar_corretor(ORG, BR_B, "Corretor B")
         self.fontes.adicionar_corretor(ORG, BR_INATIVO, "Corretor Inativo", ativo=False)
         self.fontes.adicionar_imovel(ORG, "AP001", "Apartamento 3 quartos", 45000000)
+        for slug, label, cat_, ordem in (("outro", "Outro", "outro", 22), ("meta-lead-ads", "Meta Ads (Leads)", "social", 23), ("zap", "ZAP", "portal", 1),
+                                         ("imovel-web", "Imóvel Web", "portal", 3), ("site", "Site", "direto", 7)):
+            self.fontes.adicionar_origem(ORG, slug, label, cat_, ordem)
+        self.fontes.adicionar_origem(ORG, "antiga", "Antiga", "outro", 30, ativo=False)
         self.identidade = FakeIdentidade(ORG, {
             DONO: {"papel": "dono", "nome": "Dono Teste"}, COORD: {"papel": "corretor", "nome": "Coord Teste"}, GERENTE: {"papel": "corretor", "nome": "Gerente Teste"},
             LEITOR: {"papel": "admin", "nome": "Leitor Teste"}, MEMBRO: {"papel": "corretor", "nome": "Membro Teste"},

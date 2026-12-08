@@ -18,7 +18,7 @@ of RAM: it runs on GitHub Actions, not on a small laptop.
 | Layer | Here |
 |---|---|
 | Browser, SPA, BFF, social-wiring | real, unpatched (`app.main:app`) |
-| Auth | real GoTrue (password sign-in, TOTP factor); users created through its admin API |
+| Auth | real GoTrue (password sign-in); users created through its admin API |
 | BFF → SW door | real: platform `noc_` token minted by the seed's own `make_product_token_admin`, signed user assertion |
 | Postgres, RLS, grants, PostgREST exposure | real migrations on real Postgres (Supabase image) |
 | Storage | real Storage API |
@@ -57,10 +57,10 @@ on unrelated pushes, ids recorded here.
 ### Sales (Processos) journeys, `journeys/10-12`
 
 Driven through the BFF by the ficha's own `passos_possiveis` (`support/venda.ts`; the order of the happy path is the product's), read back
-from `processo_indice`, `es_events` and the stored files (signed-URL bytes compared). The contract approval uses a real TOTP factor on the
-persona's GoTrue account (RFC 6238 code), so the second-factor step-up is the production one. Runs: 47993851057/47995122274 (red: harness,
+from `processo_indice`, `es_events` and the stored files (signed-URL bytes compared). The contract approval asks for no second factor (2026-12-08): the journeys approve with no code and fail if the prompt appears. A TOTP factor on the
+persona account is no longer needed for it. Runs: 47993851057/47995122274 (red: harness,
 no responsibles seeded; index has no `fase`), 48000484802 (red: a real bug, below), 48005585346 (desktop, 7 passed), 48008657991 (BOTH devices, 14 passed: cash + financed sale to
-closed, contract returned then approved with TOTP, refusal/withdrawal/cancel/reopen with the property freed).
+closed, contract returned then approved, refusal/withdrawal/cancel/reopen with the property freed).
 Bug found: reopening a cancelled sale did not check the property (two sales of one property in progress), `domain.py _h_reaberto`; fixed
 with a red test in `test_rev6_regras.py`.
 
@@ -73,6 +73,30 @@ Journeys `13` (same-instant accepts) and `14` (the whole sale by clicking, deskt
    carried the old aal1 token (403 twice, a 200 `mfa/verify` between). `createSupabaseMfaVerifiedHandler` stores the aal2 pair first.
 The open counter ("todos") agrees with the list rows at every step (register, accept, cancel, reopen); the "57 vs 58" was the expectation, not the
 counter: accepting one proposal retires EVERY other open proposal of that property, including ones the volume data already holds.
+Journey `14` now also runs on the phone (taps the tab instead of typing the URL: the phone shows another row of tabs), and journey `15`
+(`15-uso-do-dia-a-dia.spec.ts`, branch `test/campo-de-provas-uso`) covers daily use on both devices: the broker list of the proposal wizard (own
+organisation's staff only), double click (one proposal, one `proposta_aceita`), session ended mid-step (nothing stored, the person comes back and
+finishes), the responsible changing hands (grant swapped through the REST API; the cases' events untouched; her own "Minhas tarefas" now lists the
+case), search by name/code/nonsense, paging ("Mostrar mais" adds rows, none repeated; the test tops the volume up from its own spare properties
+CP0041-CP0080), the kanban (same caption as the list, columns by stage; cards are not links), and L17 (second tab).
+L17 verdict: the second tab DOES ask the organisation again (the pin is memory-only); the first tab is NOT reset (it keeps its screen, also after a
+reload). Overdue could not be driven from outside (the API refuses a past deadline, `es_events` is append-only): journey 16 does it with a test clock.
+Names are per device (`info.project.name`): the phone once found the desktop's sale by name.
+Journey `16` (`16-prazos-com-relogio.spec.ts`, branch `test/campo-de-provas-prazos`) closes what 15 could not prove: deadlines over days. The seam is
+`app/relogio.py` in social-wiring: `SW_TEST_CLOCK_OFFSET_FILE` names a file with seconds added to the real clock, read on every call, handed to
+`ProcessoServico`, `PreVendaServico` and the pre_venda `IntakeServico` through their existing `clock=` argument (the seed's `frozen_time` is
+in-process only and the rate-limit clock is pacing, so there was nothing to reuse). Unset = no override; set while debug is off = `app.main`
+refuses to import (red test: `tests/modules/test_relogio_de_teste.py`); the stack sets `DEBUG=true` and the file. It moves business time only:
+token/assertion/session times read their own clocks, and the last test of the file proves a session five days "ahead" still works.
+Journeys: a sale's "Avaliar proposta" day turns "vence hoje" then "atrasado" (list, `filtro=atrasados`, the counter, the responsible's own
+tasks, the panel's "N com prazo atrasado") and leaves the late list when the step is done; a lead's `com_corretor` due day across the Sao Paulo
+midnight (23:59:30 -> 00:00:30), `atrasado_dias` counting days, `tentar_depois` / `continuar_conversa` refusing today and returning on the chosen
+day and not the evening before, and the intake importing a lead as `conferir` due on the CLOCK's day. The browser's own clock is NOT moved
+(its Supabase session would expire); screens are asserted on what the server says ("Atrasado 2 dias", the late word), not on client-side "Amanhã".
+Product bug found: accepting a proposal never closed the proposal's own next action (`domain.py` fold), so the late counter and the `atrasados`
+filter counted every accepted sale as late once that day passed while its own row said on time (red test `test_rev7_lista.py`, own fix commit).
+
+
 
 
 ## Composes with

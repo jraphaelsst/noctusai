@@ -66,7 +66,7 @@ def _caminhar(forma: str, regras: dict[str, int]) -> dict[str, Any]:
         itens += [("corretor", i) for i in j.m.get(f"/{j.pid}/status", CORRETOR_A).json()["data"]["passos_possiveis"]]
         contrato = ficha["trilhas"].get("contrato", {}).get("subetapa", {}).get("codigo")
         if contrato in ("em_redacao", "devolvido_para_ajuste") and ficha["estado"] not in ("encerrado", "cancelado"):
-            itens.append(("staff", {"comando": "__versao__", "trilha": "contrato", "bloqueado": None, "pede": [], "aal2": False}))
+            itens.append(("staff", {"comando": "__versao__", "trilha": "contrato", "bloqueado": None, "pede": []}))
         for papel, it in itens:
             if it["bloqueado"] is not None:
                 continue
@@ -91,7 +91,7 @@ def _caminhar(forma: str, regras: dict[str, int]) -> dict[str, Any]:
                 if chave in verificados:
                     continue
                 verificados.add(chave)
-                r = j.m.post(f"/{j.pid}/comandos/{it['comando']}", corpo_do_item(it, ficha["versao"], forma=forma, hoje=j.m.servico.hoje()), GILSON, aal2=it["aal2"])
+                r = j.m.post(f"/{j.pid}/comandos/{it['comando']}", corpo_do_item(it, ficha["versao"], forma=forma, hoje=j.m.servico.hoje()), GILSON)
                 assert r.status_code in (409, 422), f"{it['comando']} bloqueado mas aceito: {r.status_code} {r.text}"
                 bloqueados_recusados += 1
     # The deep tail (records, invoice, closing) needs many tracks done together, which a label-novelty search does not reach: walk the

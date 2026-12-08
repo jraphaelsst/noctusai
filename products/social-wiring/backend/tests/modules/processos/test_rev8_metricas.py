@@ -504,11 +504,9 @@ def test_minhas_tarefas_is_the_viewer_current_step_and_a_contract_awaiting_appro
     assert m.get(f"/{pid}", GILSON).json()["data"]["agora"]["com_quem"]["user_id"] == MARINA     # who the case is with never changes
 
 
-def test_an_admin_with_minuta_aprovar_approves_with_aal2_but_never_sees_financeiro_and_revocation_takes_it_back():
+def test_an_admin_with_minuta_aprovar_approves_with_no_code_but_never_sees_financeiro_and_revocation_takes_it_back():
     m = mundo_com_responsavel()
     pid, j = _ate_aguardar_aprovacao(m)
-    sem_aal2 = m.post(f"/{pid}/comandos/minuta_aprovada", {"expected_version": m.servico.carregar(ORG, pid).versao}, MARINA)
-    assert sem_aal2.status_code == 403 and sem_aal2.json()["code"] == "aal2_obrigatorio"       # AAL2 stays: the grant alone is not enough
     assert m.get(f"/{pid}/financeiro", MARINA).status_code == 403                                # not `processos.dono`: no financeiro
     assert m.get("/financeiro/aliquota", MARINA).status_code == 403
     r = j.enviar("minuta_aprovada", MARINA, trilha="contrato")
@@ -520,7 +518,7 @@ def test_an_admin_with_minuta_aprovar_approves_with_aal2_but_never_sees_financei
     pid2, j2 = _ate_aguardar_aprovacao(m, "AP002")
     tarefas = _ids(m, "?filtro=comigo", MARINA)
     assert pid2 not in tarefas and tarefas == [pid]             # the first sale's next step is hers as the responsible; the contract she cannot approve is not
-    r = m.post(f"/{pid2}/comandos/minuta_aprovada", {"expected_version": m.servico.carregar(ORG, pid2).versao}, MARINA, aal2=True)
+    r = m.post(f"/{pid2}/comandos/minuta_aprovada", {"expected_version": m.servico.carregar(ORG, pid2).versao}, MARINA)
     assert r.status_code == 403 and r.json()["code"] == "papel_insuficiente"
     assert all(i["comando"] != "minuta_aprovada" for i in j2.passos(MARINA))
 

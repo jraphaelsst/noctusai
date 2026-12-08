@@ -28,6 +28,9 @@ test("dono registra uma proposta nova (a vista) e o banco guarda o caso e o even
   // passo 4 -- conferir, corretor, registrar
   await expect(page.getByTestId("conferir")).toContainText(comprador);
   await expect(page.getByTestId("conferir")).toContainText("250.000");
+  // cash with no sinal/entrada/FGTS typed: each row is there and says so; the balance at the deed is the whole value
+  await expect(page.getByTestId("conferir")).toContainText("Sem sinal");
+  await expect(page.getByTestId("conferir")).toContainText("Saldo na escritura");
   await page.getByText(corretor.nome, { exact: true }).click();
   await page.getByRole("button", { name: "Registrar proposta" }).click();
 

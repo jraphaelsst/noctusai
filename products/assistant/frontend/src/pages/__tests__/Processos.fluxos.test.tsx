@@ -127,18 +127,18 @@ describe("a case: the big button", () => {
     expect(await screen.findAllByText(/Pronto: “contrato\.pdf” é a nova versão do contrato/)).not.toHaveLength(0);
   });
 
-  it("approving the contract: when the phone-code step is cancelled the screen says it in one plain sentence and nothing is sent", async () => {
+  it("approving the contract asks for no phone code: nothing is said about it before, and the click sends the approval", async () => {
     const nome = "ficha_contrato__aguardando_aprovacao";
-    const { api } = adaptador({ ficha: nome, over: { comando: async () => { throw recusa(403, { code: "mfa_required", enrolled: true, step_up: true }); } } });
+    const { api, chamadas } = adaptador({ ficha: nome });
     setProcessosApi(api);
     montar(`/processos/${dados(nome).processo_id}`);
     const agora = await screen.findByTestId("agora");
-    expect(within(agora).getByText(/código de 6 números/)).toBeInTheDocument(); // told BEFORE the dialog opens
+    expect(within(agora).queryByText(/código de 6 números|aplicativo de segurança/)).toBeNull();
     ator.click(within(agora).getByRole("button", { name: "Aprovar o contrato" }));
-    // `versao_n` has a `padrao`: the user never types a version number, so the click goes straight to the phone-code step
-    expect(within(agora).queryByLabelText(/Versão/)).toBeNull();
-    const alerta = await within(agora).findByRole("alert");
-    expect(alerta).toHaveTextContent(/Sem o código do celular não dá para confirmar/);
+    const form = within(agora).queryByRole("form", { name: "Aprovar o contrato" });
+    if (form) fireEvent.submit(form);
+    await waitFor(() => expect(chamadas).toHaveLength(1));
+    expect(screen.queryByRole("dialog", { name: /Confirme que é você/ })).toBeNull();
     expect(toast.error).not.toHaveBeenCalled();
   });
 
@@ -213,12 +213,11 @@ describe("nova proposta", () => {
     await irAoPagamento();
     await pagarFinanciado("100000000");
     ator.type(screen.getByLabelText("Valor total da proposta"), "100000000");
+    ator.type(await screen.findByLabelText("Entrada"), "15000000");
+    ator.choose(screen.getByLabelText("Quando a entrada é paga"), "na_assinatura");
+    fireEvent.click(screen.getByLabelText("Sim"));
+    ator.type(await screen.findByLabelText("Valor do FGTS"), "5000000");
     abrirDetalhes();
-    fireEvent.click(screen.getByRole("button", { name: /Adicionar parcela/ }));
-    ator.type(await screen.findByLabelText("Parcela 1"), "15000000");
-    ator.choose(screen.getByLabelText("Quando a parcela 1 é paga"), "na_assinatura");
-    fireEvent.click(screen.getByRole("button", { name: /Adicionar FGTS/ }));
-    ator.type(await screen.findByLabelText("FGTS"), "5000000");
     fireEvent.click(screen.getByRole("button", { name: /Adicionar validade/ }));
     ator.type(await screen.findByLabelText("A proposta vale até"), "17/12/2026");
     fireEvent.click(screen.getByRole("button", { name: /Adicionar observação/ }));

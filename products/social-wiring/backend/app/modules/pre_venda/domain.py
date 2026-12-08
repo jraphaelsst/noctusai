@@ -209,6 +209,10 @@ def pode_comando(caller: Caller, comando: str) -> bool:
     return caller.is_dono or bool(caller.papeis & cat.PERMISSOES[comando])
 
 
+def pode_criar_lead(caller: Caller) -> bool:
+    return caller.is_dono or bool(caller.papeis & cat.PODE_CRIAR_LEAD)
+
+
 # --------------------------------------------------------------------------- decisions
 
 

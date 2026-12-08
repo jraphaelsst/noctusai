@@ -19,7 +19,7 @@ from typing import Any, Callable, Optional
 
 from pydantic import ValidationError
 
-from noctusai_lib.domain.event_store import NewEvent
+from noctusai_lib.domain.event_store import ANY_VERSION, NewEvent
 from noctusai_lib.primitives.accents import fold_accents
 
 from . import acoes, catalogo as cat, domain, schemas
@@ -219,6 +219,95 @@ class PreVendaServico:
         self._so_equipe(caller)
         return [{"id": c["id"], "nome": c["nome"]} for c in self.fontes.corretores(caller.org_id) if c.get("ativo", True)]
 
+    # ------------------------------------------------------------------ lead sources and the hand-made lead
+
+    def origens(self, caller: Caller) -> list[dict[str, Any]]:
+        """The active sources of the org for the "where did it come from?" choice: portals and Meta first, then the rest in the org's own order."""
+        self._so_equipe(caller)
+        ativas = [o for o in self.fontes.origens(caller.org_id) if o.get("ativo", True)]
+
+        def destaque(o: dict[str, Any]) -> int:
+            return 0 if (o.get("categoria") in cat.ORIGENS_EM_DESTAQUE_CATEGORIAS or str(o["slug"]).startswith(cat.ORIGENS_EM_DESTAQUE_PREFIXOS)) else 1
+
+        ativas.sort(key=lambda o: (destaque(o), o.get("ordem") or 0, str(o.get("label") or "")))
+        return [{"slug": o["slug"], "label": o.get("label"), "categoria": o.get("categoria"), "destaque": destaque(o) == 0} for o in ativas]
+
+    def criar_lead(self, caller: Caller, corpo: dict[str, Any], chave: str, h: str) -> Resultado:
+        """Add a lead by hand and open its case at once (contract section 5a). Independent of the intake switch and source list."""
+        self._so_equipe(caller)
+        _, cfg, existe = self.config(caller.org_id)
+        if not (existe and cfg.ativo):
+            raise proibido("modulo_desligado")
+        if not domain.pode_criar_lead(caller):
+            raise proibido()
+        if (r := self._replay(caller, chave, h)) is not None:
+            return r
+        try:
+            body = schemas.LeadNovoIn.model_validate(corpo)
+        except ValidationError as exc:
+            raise lista_422(json.loads(exc.json(include_url=False, include_context=False))) from None
+        org = caller.org_id
+        origens, roster = _juntos(lambda: self.fontes.origens(org), lambda: self.fontes.corretores(org))
+        origem = next((o for o in origens if o["slug"] == body.origem and o.get("ativo", True)), None)
+        if origem is None:
+            raise invalido("origem_invalida", "Escolha de onde o lead veio, na lista.")
+        corretor = str(body.corretor_id) if body.corretor_id else None
+        if corretor and corretor not in {c["id"] for c in roster if c.get("ativo", True)}:
+            raise invalido("corretor_invalido")
+        codigo = None
+        if body.imovel_codigo:
+            codigo = self.fontes.resolver_imovel(org, body.imovel_codigo)
+            if codigo is None:
+                raise invalido("imovel_invalido", "Não encontrei esse imóvel pelo código.")
+        agora = self.clock()
+        lead_id = str(uuid.uuid5(uuid.UUID(chave), "lead"))          # one key, one lead: two concurrent submits land on the same row
+        lead = self.fontes.criar_lead(org, lead_id, {"nome": body.nome, "telefone": body.telefone, "origem_id": origem["id"], "origem_slug": origem["slug"],
+                                                     "imovel_codigo": codigo, "corretor_id": corretor, "data_entrada": domain.hoje_de(agora).isoformat(),
+                                                     "criado_em": agora})
+        cliente = (lead or {}).get("cliente_id")
+        if not cliente:
+            logger.error("pre_venda: hand-made lead %s saved but its person could not be attached (org %s)", lead_id, org)
+            raise erro(503, "servico_indisponivel")
+        cliente = str(cliente)
+        versao_cfg = self.config(org)[0]
+        caso_id = self.repo.caso_do_lead(org, lead_id) or str(uuid.uuid5(uuid.UUID(org), lead_id))
+        meta = {"actor_id": caller.user_id, "actor_kind": "user", "source": "manual", "correlation_id": chave}
+        reentrada = False
+        aberto = self.repo.caso_aberto_da_pessoa(org, cliente)
+        if aberto and str(aberto["caso_id"]) != caso_id:
+            reentrada, caso_id = True, str(aberto["caso_id"])
+        elif not aberto:
+            anterior = self.repo.ultimo_caso_encerrado_da_pessoa(org, cliente)
+            dados = {"lead_id": lead_id, "cliente_id": cliente, "fonte": origem["slug"], "imovel_codigo": codigo, "entrou_em": agora.isoformat(),
+                     "config_versao": versao_cfg, "cadastro": "manual"}
+            if corretor:
+                dados["corretor_id"] = corretor
+            if anterior:
+                dados["caso_anterior_id"] = str(anterior["caso_id"])
+            ev = NewEvent("lead_recebido", dados, event_id=str(uuid.uuid5(uuid.UUID(caso_id), "lead_recebido")), metadata=meta, occurred_at=agora.isoformat())
+            out = self.store.append(org, cat.STREAM, caso_id, [ev], expected_version=0)
+            if out.status == "refused" and out.code == "projection_failed":       # lost a race to another case of the same person: this lead is a re-entry
+                outro = self.repo.caso_aberto_da_pessoa(org, cliente)
+                if outro:
+                    reentrada, caso_id = True, str(outro["caso_id"])
+                else:
+                    raise erro(503, "servico_indisponivel")
+            elif out.status not in ("ok", "replayed"):
+                logger.error("pre_venda: manual case append refused org=%s lead=%s status=%s code=%s", org, lead_id, out.status, out.code)
+                raise erro(503, "servico_indisponivel")
+        if reentrada:
+            ev = NewEvent("reentrada_registrada", {"lead_id": lead_id, "config_versao": versao_cfg, "cadastro": "manual"},
+                          event_id=str(uuid.uuid5(uuid.UUID(caso_id), lead_id)), metadata=meta, occurred_at=agora.isoformat())
+            out = self.store.append(org, cat.STREAM, caso_id, [ev], expected_version=ANY_VERSION)
+            if out.status not in ("ok", "replayed"):
+                logger.error("pre_venda: manual re-entry refused org=%s case=%s code=%s", org, caso_id, out.code)
+                raise erro(503, "servico_indisponivel")
+        caso = self.carregar(org, caso_id)
+        res = Resultado(200 if reentrada else 201, {"caso_id": caso_id, "lead_id": lead_id, "cliente_id": cliente, "reentrada": reentrada, "situacao": caso.situacao,
+                                                   "origem": {"slug": origem["slug"], "label": origem.get("label")}, "caso": self._corpo_caso(caller, caso)})
+        self._guardar(caller, chave, h, res)
+        return res
+
     # ------------------------------------------------------------------ shared item parts
 
     def _encerramento(self, tipo: Optional[str], chave: Optional[str], motivos: dict[str, str]) -> Optional[dict[str, Any]]:
@@ -238,6 +327,8 @@ class PreVendaServico:
         t, d = e["tipo"], e["data"]
         texto = lambda k: (corpos.get(d.get(k) or "") or {}).get("texto")  # noqa: E731
         if t == "lead_recebido":
+            if d.get("cadastro") == "manual":
+                return "Lead cadastrado à mão"
             return "Lead recebido, a conferir" if d.get("situacao_inicial") == "conferir" else "Lead recebido"
         if t == "reentrada_registrada":
             return "O cliente entrou em contato de novo"

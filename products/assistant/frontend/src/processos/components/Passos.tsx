@@ -372,12 +372,10 @@ export function PassoBotao({ passo, processoId, prefixo, destaque, item, catalog
       {botao}
       {bloqueado ? <p id={`${base}-bloq`} className={cx("text-sm text-muted-foreground", item && "px-3 pb-1")}>{bloqueado}</p> : null}
       {bloqueado && passo.bloqueado_por ? <Link to={`/processos/${passo.bloqueado_por.processo_id}`} className={cx("ws-link text-sm font-semibold", item && "px-3 pb-1")} data-testid="bloqueado-link">Abrir a outra venda deste imóvel</Link> : null}
-      {passo.aal2 && !bloqueado && !item ? <Meta>Para confirmar, vamos pedir o código de 6 números do aplicativo de segurança do seu celular.</Meta> : null}
 
       {!bloqueado && comGaveta ? (
         <Gaveta aberta={aberto} aoFechar={fechar} titulo={tituloGaveta} sujo={sujo} formId={formId} principal={rotuloEnviar} cancelar={frase && !aceitando && !contra ? "Voltar" : "Cancelar"}
-          ocupado={rodar.isPending} bloquear={perguntarValor}
-          descricao={passo.aal2 ? "Para confirmar, vamos pedir o código de 6 números do aplicativo de segurança do seu celular." : undefined}>
+          ocupado={rodar.isPending} bloquear={perguntarValor}>
           {corpo}
         </Gaveta>
       ) : null}

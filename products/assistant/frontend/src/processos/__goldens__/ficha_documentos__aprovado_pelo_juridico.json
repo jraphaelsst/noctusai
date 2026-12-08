@@ -462,7 +462,6 @@
             "tipo": "principal",
             "pede": [],
             "bloqueado": null,
-            "aal2": false,
             "confirmar": null
           },
           {
@@ -472,7 +471,6 @@
             "tipo": "secundario",
             "pede": [],
             "bloqueado": null,
-            "aal2": false,
             "confirmar": null
           },
           {
@@ -497,7 +495,6 @@
               }
             ],
             "bloqueado": "Falta assinar o contrato de compra e venda.",
-            "aal2": false,
             "confirmar": null
           },
           {
@@ -515,7 +512,6 @@
               }
             ],
             "bloqueado": "Falta concluir o registro do imóvel.",
-            "aal2": false,
             "confirmar": null
           },
           {
@@ -525,7 +521,6 @@
             "tipo": "secundario",
             "pede": [],
             "bloqueado": "Faltam etapas a concluir, inclusive a nota fiscal.",
-            "aal2": false,
             "confirmar": "Encerrar a venda? Depois de encerrada ela sai da lista e só o dono pode reabrir."
           },
           {
@@ -543,7 +538,6 @@
               }
             ],
             "bloqueado": null,
-            "aal2": false,
             "confirmar": "Cancelar a venda? O imóvel volta a ficar livre para novas propostas."
           }
         ],

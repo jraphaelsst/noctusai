@@ -3,7 +3,8 @@ Protocol + Fake + Supabase. `pre_venda` never edits an ingestion path: every sou
 """
 from __future__ import annotations
 
-from datetime import datetime
+import uuid
+from datetime import date, datetime
 from typing import Any, Optional, Protocol, Sequence
 
 
@@ -23,6 +24,16 @@ class Fontes(Protocol):
         """`{codigo: {titulo, valor_centavos}}` for the property codes that exist (`valor_centavos` None when there is no price)."""
 
 
+    def origens(self, org_id: str) -> list[dict[str, Any]]:
+        """The org's lead sources (`lead_sources`): `[{id, slug, label, categoria, ordem, ativo}]`."""
+    def resolver_imovel(self, org_id: str, codigo: str) -> Optional[str]:
+        """The canonical property code when `codigo` is a known property of the org, else None."""
+    def criar_lead(self, org_id: str, lead_id: str, dados: dict[str, Any]) -> Optional[dict[str, Any]]:
+        """Create the lead `lead_id` (ONE row, idempotent on that id) through the leads service and attach its person synchronously.
+        `dados`: `nome, telefone, origem_id, origem_slug, imovel_codigo|None, corretor_id|None, data_entrada`. Returns the lead row with
+        `cliente_id` and `origem_slug`; `cliente_id` None = the lead is saved but the person could not be attached (retry later)."""
+
+
 class FakeFontes:
     def __init__(self) -> None:
         self.leads: list[dict[str, Any]] = []            # each: id, org_id, created_at, data_entrada, origem_slug, codigo_imovel, cliente_id (the person it resolves to)
@@ -32,6 +43,38 @@ class FakeFontes:
         self.nao_anexa: set[str] = set()
         self.roster: dict[str, list[dict[str, Any]]] = {}
         self.catalogo: dict[tuple[str, str], dict[str, Any]] = {}
+        self.fontes_de_lead: dict[str, list[dict[str, Any]]] = {}
+        self.pessoa_por_telefone: dict[tuple[str, str], str] = {}
+        self.falha_anexar = False
+
+    def adicionar_origem(self, org_id: str, slug: str, label: str, categoria: str = "outro", ordem: int = 0, ativo: bool = True) -> None:
+        self.fontes_de_lead.setdefault(org_id, []).append({"id": str(uuid.uuid5(uuid.UUID(org_id), f"origem:{slug}")), "slug": slug, "label": label,
+                                                         "categoria": categoria, "ordem": ordem, "ativo": ativo})
+
+    def origens(self, org_id):
+        return [dict(o) for o in self.fontes_de_lead.get(org_id, [])]
+
+    def resolver_imovel(self, org_id, codigo):
+        c = str(codigo or "").strip().upper()
+        return c if (org_id, c) in self.catalogo else None
+
+    def criar_lead(self, org_id, lead_id, dados):
+        row = next((x for x in self.leads if x["id"] == lead_id and x["org_id"] == org_id), None)
+        if row is None:
+            row = {"id": lead_id, "org_id": org_id, "created_at": dados["criado_em"], "data_entrada": date.fromisoformat(str(dados["data_entrada"])), "origem_slug": dados["origem_slug"],
+                   "codigo_imovel": dados.get("imovel_codigo"), "cliente_id": None, "corretor_id": dados.get("corretor_id"), "contato": dados["telefone"],
+                   "cliente_nome": dados["nome"]}
+            self.leads.append(row)
+        if self.falha_anexar:
+            return dict(row)
+        chave = (org_id, "".join(ch for ch in dados["telefone"] if ch.isdigit()))
+        cid = self.pessoa_por_telefone.get(chave)
+        if cid is None:
+            cid = str(uuid.uuid5(uuid.UUID(org_id), f"pessoa:{chave[1]}"))
+            self.pessoa_por_telefone[chave] = cid
+            self.adicionar_cliente(org_id, cid, nome=dados["nome"], telefone=dados["telefone"])
+        row["cliente_id"] = cid
+        return dict(row)
 
     def adicionar_corretor(self, org_id: str, cid: str, nome: str = "Corretor Teste", ativo: bool = True) -> None:
         self.roster.setdefault(org_id, []).append({"id": cid, "nome": nome, "ativo": ativo})
@@ -81,6 +124,50 @@ class SupabaseFontes:
         from app.services import clientes_service
 
         return clientes_service.attach_lead_now(self.c, UUID(org_id), lead)
+
+    def origens(self, org_id):
+        rows = self.c.table("lead_sources").select("id,slug,label,categoria,ordem,ativo").eq("org_id", org_id).limit(1000).execute().data or []
+        return [{"id": str(r["id"]), "slug": r["slug"], "label": r.get("label"), "categoria": r.get("categoria"), "ordem": r.get("ordem") or 0,
+                 "ativo": bool(r.get("ativo", True))} for r in rows]
+
+    def resolver_imovel(self, org_id, codigo):
+        from uuid import UUID
+
+        from noctusai_lib.primitives.exceptions import AppException
+
+        from app.modules.imovel_hub import atendimento_imoveis_service
+
+        try:
+            return atendimento_imoveis_service.resolver_codigo_para_lead(self.c, UUID(org_id), codigo)
+        except AppException as exc:
+            if getattr(exc, "code", "") == "IMOVEL_DESCONHECIDO":
+                return None
+            raise
+
+    def criar_lead(self, org_id, lead_id, dados):
+        """The SAME writers as `POST /api/leads` (`leads_service.create_lead` + `clientes_service.attach_lead_now` + the imóvel link): no second
+        person resolution. Idempotent on `lead_id`: an existing row is only re-attached (the attach is the sweep's own idempotent step)."""
+        from uuid import UUID
+
+        from app.modules.imovel_hub import atendimento_imoveis_service
+        from app.modules.leads.services import leads_service
+        from app.services import clientes_service
+
+        org = UUID(org_id)
+        row = leads_service.get_lead(self.c, org, UUID(lead_id))
+        novo = row is None
+        if novo:
+            payload: dict[str, Any] = {"id": lead_id, "data_entrada": dados["data_entrada"], "origem_id": dados["origem_id"], "cliente_nome": dados["nome"],
+                                       "contato": dados["telefone"]}
+            if dados.get("imovel_codigo"):
+                payload["codigo_imovel"] = dados["imovel_codigo"]
+            if dados.get("corretor_id"):
+                payload["corretor_id"] = dados["corretor_id"]
+            row = leads_service.create_lead(self.c, org, payload)
+        cliente = clientes_service.attach_lead_now(self.c, org, row)
+        if novo:
+            atendimento_imoveis_service.vincular_lead_seguro(self.c, org, lead_id=row["id"], contexto="POST /api/assistant/pre-venda/leads")
+        return {**row, "origem_slug": dados["origem_slug"], "cliente_id": str(cliente) if cliente else None}
 
     def clientes_existentes(self, org_id, ids):
         ids = sorted(set(ids))
