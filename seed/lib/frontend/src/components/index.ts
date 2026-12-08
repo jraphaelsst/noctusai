@@ -53,6 +53,8 @@ export type { SourceBadgeProps, MirrorOverrideValueProps } from './provenance';
 // Section tabs — a settings-style page whose sections are tabs AND sub-routes (URL-synced).
 export { SectionTabsPage } from './section-tabs';
 export type { SectionTab, SectionTabsPageProps } from './section-tabs';
+// Work-screen kit — the standard look of every work/operation screen (KB § PATTERNS/frontend/work-screen-standard.md). Import `@noctusai/lib/components/workscreen/workscreen.css` once.
+export * from './workscreen';
 export type {
   CreateOrgSpecsHooksOptions,
   OrgSpecDef,
