@@ -9,6 +9,7 @@ import { fData } from "../../format";
 import { useHistorico } from "../../hooks";
 import { Av, Prazo } from "../pv";
 import { DefinirResponsavel } from "../DefinirResponsavel";
+import { useIconesDoPasso } from "./IconesDoPasso";
 import type { LinhaTempoPublica, Passo } from "../../types";
 import { Respostas } from "./Negociacao";
 import type { PassoCtx } from "./Cabecalho";
@@ -44,16 +45,18 @@ export function Resumo({ caso, faltando, linhaPublica, passos, ctx }: { caso: Ca
   const concluida = caso.statusCodigo === "concluida";
   const quem = agora?.com_quem;
   const faltaPrazo = caso.staff && !caso.fechado && !!agora;
-  const fatos: [string, string | null][] = [
+  const icones = useIconesDoPasso(caso, ctx.onFeito);
+  const fatos: [string, React.ReactNode][] = [
     ["Comprador", caso.comprador],
     ["Valor", caso.valor != null ? reais(caso.valor) : null],
     ["Valor anunciado", caso.valorTabela != null ? reais(caso.valorTabela) : null],
     ["Pagamento", caso.pagamento],
     ["Banco (agente financeiro)", caso.banco],
     ["Responsável", quem?.nome ?? null],
+    ...icones.fatos,
     ["Corretor", caso.corretor],
     ["Código", caso.codigo],
-    ...(caso.validade && !caso.fechado && caso.fase === "proposta" ? ([["A proposta vale até", fData(caso.validade)]] as [string, string | null][]) : []),
+    ...(caso.validade && !caso.fechado && caso.fase === "proposta" ? ([["A proposta vale até", fData(caso.validade)]] as [string, React.ReactNode][]) : []),
   ];
   return (
     <DetailColumns data-testid="agora">
@@ -77,6 +80,7 @@ export function Resumo({ caso, faltando, linhaPublica, passos, ctx }: { caso: Ca
         <Ultimas caso={caso} linhaPublica={linhaPublica} />
       </div>
       <FactsBox id="det-h" title="Detalhes" facts={fatos} />
+      {icones.gavetas}
     </DetailColumns>
   );
 }

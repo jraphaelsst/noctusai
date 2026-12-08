@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { CalendarDays, MoreHorizontal, Pencil } from "lucide-react";
 import { BackLink, DetailColumns, DetailTitle, FactsBox, StageBar, WORK_SECONDARY_TRIGGER, WorkBox } from "@noctusai/lib/components";
 
-import { Btn, Meta, cx } from "@/processos/components/ui";
+import { Btn, IconeDeFato, Meta, comIcone, cx } from "@/processos/components/ui";
 import { fData, fDataHora, plural } from "@/processos/format";
 import type { Acao, CasoLead, ConfiguracaoLead } from "../types";
 import { fTelefone } from "../datas";
@@ -114,17 +114,6 @@ export function Contato({ telefone }: { telefone: string | null }) {
   );
 }
 
-/** A small icon button beside a fact of "Detalhes": discreet, a 46 px target that does not grow the row, always with a name for screen readers. */
-function IconeDeFato({ nome, aoClicar, children }: { nome: string; aoClicar: () => void; children: React.ReactNode }) {
-  return (
-    <button type="button" aria-label={nome} title={nome} onClick={aoClicar}
-      className="-my-3 ml-1 inline-flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-primary/55">
-      {children}
-    </button>
-  );
-}
-
-const comIcone = (texto: React.ReactNode, icone: React.ReactNode) => <span className="inline-flex items-center justify-end">{texto}{icone}</span>;
 
 export function ResumoLead({ caso, children, aoAbrir }: { caso: CasoLead; children: React.ReactNode; aoAbrir?: (comando: string) => void }) {
   const aberto = caso.situacao !== "proposta" && caso.situacao !== "encerrado";

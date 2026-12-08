@@ -69,7 +69,7 @@ def _proxima(p_: Optional[Mapping[str, Any]], nomes: Mapping[str, Mapping[str, A
         p_ = {**p_, "responsavel_user_id": quem}
     texto = textos.get(p_.get("texto_id") or "") or _TEXTO_DA_ACAO.get(p_.get("codigo") or "", "Próxima ação")
     return {"texto": texto, "responsavel": _pessoa(nomes, p_.get("responsavel_user_id")), "prazo": p_.get("prazo"),
-            "prazo_situacao": prazo_situacao(p_, hoje)}
+            "prazo_situacao": prazo_situacao(p_, hoje), **({"livre": True} if p_.get("livre") else {})}
 
 
 _TEXTO_DA_ACAO = {"avaliar_proposta": "Avaliar proposta", "avaliar_contraproposta": "Avaliar contraproposta", "ajustar_proposta": "Ajustar proposta"}

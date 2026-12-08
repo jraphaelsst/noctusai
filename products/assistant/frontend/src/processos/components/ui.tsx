@@ -59,3 +59,15 @@ export function Estados<T>({ q, vazio, isEmpty, skeletonRows, children }: {
 
 /** A new screen starts at the top and names itself for the tab and screen readers. */
 export const useAoAbrir = (titulo: string): void => useOnOpen(`${titulo} · Processos de venda`);
+
+/** A small icon button beside a fact of "Detalhes" (leads and sales): discreet, a 46 px target that does not grow the row, always with a name for screen readers. */
+export function IconeDeFato({ nome, aoClicar, children }: { nome: string; aoClicar: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" aria-label={nome} title={nome} onClick={aoClicar}
+      className="-my-3 ml-1 inline-flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-primary/55">
+      {children}
+    </button>
+  );
+}
+
+export const comIcone = (texto: React.ReactNode, icone: React.ReactNode) => <span className="inline-flex items-center justify-end">{texto}{icone}</span>;

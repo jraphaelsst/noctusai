@@ -72,6 +72,8 @@ export interface Caso {
   etapaAtual: string | null;
   /** Other proposals on the same property that accepting this one would dismiss (server `concorrentes`; 0 when unknown). */
   concorrentes: number;
+  /** The next action of the stage (or of the proposal phase) as the staff ficha carries it: the date, and the person's own wording when `livre`. */
+  proximaAcao?: { texto: string; prazo: string | null; livre: boolean } | null;
 }
 
 /** Why a case that is no longer running ended, in words. The server's `desfecho` wins; the state is the fallback for older servers. */
@@ -124,6 +126,12 @@ function bancoDoStatus(status: ProcessoStatus, catalogo: Catalogo | undefined): 
   return ultima ? bancoDe({ banco: ultima.banco ?? ultima.composicao?.banco, banco_texto: ultima.banco_texto ?? ultima.composicao?.banco_texto, saldo: ultima.composicao?.saldo }, catalogo, ultima.banco != null) : null;
 }
 
+/** The next action that "Próxima data" / "Próximo passo" read: the proposal phase's own, else the one of the main stage. */
+function proximaAcaoDe(f: ProcessoFicha): Caso["proximaAcao"] {
+  const pa = f.fase === "proposta" ? f.proposta?.proxima_acao : f.trilhas?.[f.etapa_principal?.trilha ?? ""]?.proxima_acao;
+  return pa ? { texto: pa.texto, prazo: pa.prazo ?? null, livre: !!pa.livre } : null;
+}
+
 export function montarCaso(ficha: ProcessoFicha | undefined, status: ProcessoStatus | undefined, catalogo: Catalogo | undefined, fDataHora: (s: string) => string): Caso | null {
   if (ficha) {
     const fim = comoTerminou(ficha);
@@ -154,6 +162,7 @@ export function montarCaso(ficha: ProcessoFicha | undefined, status: ProcessoSta
       banco: bancoDe(ficha.proposta?.composicao_aceita ?? ultima?.composicao, catalogo),
       etapaAtual: ficha.regua?.find((e) => e.estado === "em_andamento")?.trilha ?? null,
       concorrentes: ficha.concorrentes?.length ?? 0,
+      proximaAcao: proximaAcaoDe(ficha),
     };
   }
   if (status) {

@@ -41,6 +41,8 @@ export interface ProximaAcao {
   responsavel: PessoaRef;
   prazo: string | null;
   trilha?: string;
+  /** `true` = the wording was written by a person for THIS sale (a standard step of the track takes it back). */
+  livre?: boolean;
 }
 
 // ---- eu / catalogo / passos -------------------------------------------------------------------------------------
@@ -245,7 +247,7 @@ export interface ProcessoFicha {
   etapa_principal: EtapaPrincipal;
   regua: ReguaItem[];
   trilhas: Record<string, TrilhaFicha>;
-  proposta: { rodada_atual: number; ultima: Rodada | null; rodadas: Rodada[]; composicao_aceita?: Composicao | null; forma?: string; validade?: string | null; condicoes?: string | null };
+  proposta: { rodada_atual: number; ultima: Rodada | null; rodadas: Rodada[]; composicao_aceita?: Composicao | null; forma?: string; validade?: string | null; condicoes?: string | null; proxima_acao?: (Omit<ProximaAcao, "trilha"> | null) };
   concorrentes: { processo_id: string; lado_atual: string; valor_proposto_centavos: number }[];
   participantes_total: number;
   nao_vistos: number;

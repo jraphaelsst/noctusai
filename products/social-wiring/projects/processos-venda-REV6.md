@@ -262,6 +262,8 @@ Steps are not forced into an order: an invoice issued BEFORE the keys stays with
 
 Command `proxima_acao_definida`, `POST /{id}/comandos/proxima_acao_definida`, staff (dono/admin; a corretor gets `403`). Works in the proposal phase and after the acceptance. It is NOT in `passos_possiveis`; the screen offers "Definir prazo" from `ficha.pode.definir_responsavel_prazo` (`true` for staff on an open case; `false` for a corretor and for an ended case, where the command answers `409 processo_encerrado|processo_cancelado`).
 
+**This sale's own next step (two small icons on the sale page: "Próxima data", "Próximo passo").** The same command carries an optional `texto` (max 300): a person's own wording for THIS sale only. When present the stored next action is marked `livre: true` and `ficha.trilhas[x].proxima_acao.livre` (and the proposal phase's) says so; absent/empty `texto` keeps the standard wording. The standard steps (`passos_possiveis`) are the same for everyone and are not touched; a standard step of the track (`para`) takes the free wording back (`livre` dropped, the date stays). The date and the text change independently (the screen resends the current one with the other). No new command, no new event, no migration.
+
 Accepted sale (what the UI sends: the deadline only, no responsible):
 ```
 { "expected_version": <int>, "trilha": "<ficha.etapa_principal.trilha: documentos|contrato|sinal|financiamento|escritura|registro|encerramento>", "prazo": "YYYY-MM-DD" }

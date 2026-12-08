@@ -284,6 +284,8 @@ def _apply_trilha(p: Processo, t: str, d: dict[str, Any]) -> None:
             tr.campos[k] = v
     if "para" in d:
         tr.estado = d["para"]
+        if tr.proxima_acao and tr.proxima_acao.get("livre"):          # a standard step: the standard wording comes back, the date stays
+            tr.proxima_acao = {k: v for k, v in tr.proxima_acao.items() if k != "livre"} | {"texto_id": None}
     if t == "itbi_pago":
         tr.itbi_pago = True
     if t == "proxima_acao_definida":
@@ -857,6 +859,9 @@ def _h_acesso(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller,
     return d
 
 
+TEXTO_PADRAO_DA_PROPOSTA = "Prazo da proposta"     # what the screen sends when the person only changes the date of the proposal phase
+
+
 def _h_proxima_acao(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
     chave = body["trilha"]
     _exige_trilha_aberta(p, chave)
@@ -878,6 +883,8 @@ def _h_proxima_acao(evento: str, body: Mapping[str, Any], p: Processo, caller: C
         quem, texto = None, body.get("texto") or f"Prazo: {catalog.rotulo_trilha(chave)}"
     tid = _texto(ctx, d, "proxima_acao", "proxima_acao", texto)
     proxima = {"responsavel_user_id": quem, "texto_id": tid, "prazo": prazo}
+    if body.get("texto") and body["texto"] != TEXTO_PADRAO_DA_PROPOSTA:
+        proxima["livre"] = True                  # a person's own wording for THIS sale; a standard step of the track takes it back (`_apply_trilha`)
     d.eventos.append((evento, {"trilha": chave, "proxima_acao": proxima}))
     if quem and quem != caller.user_id:
         d.avisos.append(AvisoPedido("responsavel_mudou", (quem,), p.imovel_codigo, catalog.rotulo_leigo_trilha(chave)))
