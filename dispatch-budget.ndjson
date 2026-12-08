@@ -578,3 +578,4 @@
 {"ts": "2026-12-08T13:39:33.018741+00:00", "slug": "asleep-means-zero-work", "agent": "tech-lead", "duration_minutes": 40.0, "estimated_tokens": null, "outcome": "drift-found", "notes": "Built and tested locally; CI pending. Drift fixed here: unscoped product walks and one test that required an asleep product."}
 {"ts": "2026-12-08T15:28:20.041306+00:00", "slug": "campo-de-provas-uso", "agent": "test-engineer", "duration_minutes": 217.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
 {"ts": "2026-12-08T17:16:15.226053+00:00", "slug": "processo-arquivar", "agent": "backend-engineer", "duration_minutes": 84.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
+{"ts": "2026-12-08T17:16:55.456160+00:00", "slug": "campo-de-provas-prazos", "agent": "test-engineer", "duration_minutes": 107.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
