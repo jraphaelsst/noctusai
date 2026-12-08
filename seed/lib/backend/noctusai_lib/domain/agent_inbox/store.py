@@ -19,11 +19,11 @@ from noctusai_lib.domain._organ_common import OrgTableStore, TableSpec, UniqueKe
 from .config import AgentInboxConfig
 from .errors import (
     ApprovalNotFound, HopLimitReached, LeaseLost, PayloadTooLarge, LedgerInvalid, RunAlreadyFinished, RunNotFound, SendNotAllowed, SourceConflict, SwitchOff,
-    TimerCapReached, TimerLabelReused, TimerNotFound,
+    TimerCapReached, TimerNotFound,
 )
 from .sql import (
     ERR_HOP_LIMIT, ERR_PAYLOAD_TOO_LARGE, ERR_SOURCE_CONFLICT, UQ_TIMERS_ACTIVE, ERR_ACTOR, ERR_ALREADY_FINISHED, ERR_APPROVAL_NOT_FOUND, ERR_DRAFT, ERR_INVALID, ERR_REASON, ERR_RUN_NOT_ENDED, ERR_RUN_NOT_FOUND, ERR_SEND_NOT_ALLOWED, ERR_SWITCH_OFF,
-    ERR_STALE_LEASE, ERR_TIMER_CAP, ERR_TIMER_LABEL, ERR_TIMER_NOT_FOUND, UQ_APPROVALS_RUN, UQ_EVENTS_SOURCE, UQ_INBOXES_KEY, UQ_RUNS_GENERATION,
+    ERR_STALE_LEASE, ERR_TIMER_CAP, ERR_TIMER_NOT_FOUND, UQ_APPROVALS_RUN, UQ_EVENTS_SOURCE, UQ_INBOXES_KEY, UQ_RUNS_GENERATION,
     UQ_RUNS_IDEM, UQ_RUNS_LIVE,
 )
 from .types import (
@@ -67,7 +67,7 @@ def table_specs(cfg: AgentInboxConfig) -> dict[str, TableSpec]:
                             unique=(UniqueKey(UQ_TIMERS_ACTIVE.format(p=p), ("inbox_id", "label", "due_at"),
                                               where=lambda r: r.get("status") == TIMER_ACTIVE),),
                             defaults={"payload": {}, "hop": 0, "created_by": None, "fired_at": None, "cancelled_at": None,
-                                      "correlation_id": None, "causation_id": None, "run_id": None}),
+                                      "correlation_id": None, "causation_id": None, "causation_ids": []}),
         # `id` exists only in the Fake rows (the DDL keys the table by (org_id, agent_key)); the host reads it with `select`.
         T_SWITCHES: TableSpec(cfg.table(T_SWITCHES), timestamps=(), defaults={"send_mode": SEND_QUIET, "daily_cap": None, "updated_by": None, "reason": None}),
         T_LOG: TableSpec(cfg.table(T_LOG), timestamps=(), defaults={"inbox_id": None, "run_id": None, "agent_key": None,
@@ -194,6 +194,9 @@ class FakeInboxLedger:
                             refund: bool = False, retry: Optional[Mapping[str, Any]] = None) -> dict:
         released = dead = 0
         claimed = self._t.select(T_EVENTS_IN, org, eq={"run_id": run_id, "status": EV_CLAIMED}, order=[("received_at", False), ("id", False)])
+        # ONE backoff per run, drawn once and shared by its events: they come back together as the same batch (a delay per event would
+        # split a failed batch into pieces); the ceiling follows the event with the most attempts
+        delay = 0.0 if refund or not claimed else _retry_delay(retry, max(e["attempts"] for e in claimed))
         for e in claimed:
             if e["attempts"] >= max_attempts and not refund:
                 self._t.update(T_EVENTS_IN, org, e["id"], {"status": EV_DEAD, "settled_at": iso(now)})
@@ -201,7 +204,6 @@ class FakeInboxLedger:
                           {"event_id": e["id"], "attempts": e["attempts"]}, now)
                 dead += 1
             else:
-                delay = 0.0 if refund else _retry_delay(retry, e["attempts"])
                 self._t.update(T_EVENTS_IN, org, e["id"], {"status": EV_PENDING, "run_id": None,
                                                              "attempts": max(e["attempts"] - 1, 0) if refund else e["attempts"],
                                                              "retry_at": iso(now + timedelta(seconds=delay)) if delay > 0 else None})
@@ -500,15 +502,12 @@ class FakeInboxLedger:
                 if run["agent_key"] != row["agent_key"] or run["subject_key"] != subject:
                     raise LedgerInvalid(ERR_INVALID)  # a run sets timers on its own inbox only
             inbox = self._ensure_inbox(org, row["agent_key"], subject, now)
-            if row.get("run_id") and row.get("causation_id"):  # a retried run sets the same follow-up: keyed on its cause + label
-                again = [t for t in self._t.select(T_TIMERS, org, eq={"inbox_id": inbox["id"], "label": label,
-                                                                       "causation_id": row["causation_id"]})
-                         if t["status"] != TIMER_CANCELLED]
+            causes = {str(c) for c in (row.get("causation_ids") or [])}
+            if row.get("run_id") and causes:  # a retried run (or a piece of the same batch) sets the same follow-up: cause + label
+                again = [t for t in self._t.select(T_TIMERS, org, eq={"inbox_id": inbox["id"], "label": label})
+                         if t["status"] != TIMER_CANCELLED and causes & {str(c) for c in t["causation_ids"]}]
                 if again:
-                    first = sorted(again, key=lambda t: t["created_at"])[0]
-                    if first["run_id"] == run["id"] and parse_ts(first["due_at"]) != parse_ts(row["due_at"]):
-                        raise TimerLabelReused(ERR_TIMER_LABEL)  # a real second reminder of the same run, never folded in silently
-                    return {"timer": first, "created": False}
+                    return {"timer": sorted(again, key=lambda t: t["created_at"])[0], "created": False}
             due = iso(parse_ts(row["due_at"]))
             same = [t for t in self._t.select(T_TIMERS, org, eq={"inbox_id": inbox["id"], "label": label, "status": TIMER_ACTIVE})
                     if parse_ts(t["due_at"]) == parse_ts(due)]
@@ -520,7 +519,7 @@ class FakeInboxLedger:
                 "inbox_id": inbox["id"], "agent_key": inbox["agent_key"], "subject_key": inbox["subject_key"], "label": label,
                 "due_at": due, "payload": dict(row.get("payload") or {}), "hop": hop,
                 "correlation_id": row.get("correlation_id") or None, "causation_id": row.get("causation_id") or None,
-                "run_id": row.get("run_id") or None, "status": TIMER_ACTIVE, "created_by": row.get("actor") or None, "created_at": iso(now)}])[0]
+                "causation_ids": sorted(causes), "status": TIMER_ACTIVE, "created_by": row.get("actor") or None, "created_at": iso(now)}])[0]
             self._log(org, inbox["id"], None, inbox["agent_key"], inbox["subject_key"], LC_TIMER_SET, t["created_by"], None,
                       {"timer_id": t["id"], "label": label, "due_at": t["due_at"]}, now)
             return {"timer": t, "created": True}
@@ -779,7 +778,7 @@ class FakeInboxLedger:
 
 _TRANSLATE = (
     (ERR_STALE_LEASE, LeaseLost), (ERR_RUN_NOT_FOUND, RunNotFound), (ERR_ALREADY_FINISHED, RunAlreadyFinished),
-    (ERR_TIMER_CAP, TimerCapReached), (ERR_TIMER_LABEL, TimerLabelReused), (ERR_TIMER_NOT_FOUND, TimerNotFound), (ERR_APPROVAL_NOT_FOUND, ApprovalNotFound),
+    (ERR_TIMER_CAP, TimerCapReached), (ERR_TIMER_NOT_FOUND, TimerNotFound), (ERR_APPROVAL_NOT_FOUND, ApprovalNotFound),
     (ERR_RUN_NOT_ENDED, LedgerInvalid), (ERR_ACTOR, LedgerInvalid), (ERR_SWITCH_OFF, SwitchOff), (ERR_SEND_NOT_ALLOWED, SendNotAllowed), (ERR_REASON, LedgerInvalid), (ERR_DRAFT, LedgerInvalid), (ERR_SOURCE_CONFLICT, SourceConflict), (ERR_PAYLOAD_TOO_LARGE, PayloadTooLarge), (ERR_HOP_LIMIT, HopLimitReached), (ERR_INVALID, LedgerInvalid),
 )
 

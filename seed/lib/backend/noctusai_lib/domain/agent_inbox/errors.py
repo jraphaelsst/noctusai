@@ -91,11 +91,13 @@ class SourceConflict(_LedgerRefusal):
     CODE, MESSAGE, STATUS = ORIGEM_EM_CONFLITO, "Esta origem já registrou este identificador para outro assunto.", 409
 
 
-class TimerLabelReused(_LedgerRefusal):
+class TimerLabelReused(AgentInboxError):
     """A run set a second timer under a label it already used, with a different due time: a real second reminder must not be folded into
-    the first one silently. Labels are unique per run (a replay with the SAME due time, or a retried run, stays idempotent)."""
+    the first one silently. Raised by the run's `RunContext` on EVERY attempt of the run (it sees the whole run; the ledger sees one call at a
+    time and treats a repeat of a cause + label as a replay). A repeat with the SAME due time is the same timer."""
 
-    CODE, MESSAGE, STATUS = LEMBRETE_REPETIDO, "Este rótulo de lembrete já foi usado nesta execução com outro horário.", 409
+    def __init__(self) -> None:
+        super().__init__(LEMBRETE_REPETIDO, "Este rótulo de lembrete já foi usado nesta execução com outro horário.", 409)
 
 
 class HopLimitReached(_LedgerRefusal):

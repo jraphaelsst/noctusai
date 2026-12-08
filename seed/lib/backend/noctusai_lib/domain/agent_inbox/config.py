@@ -24,10 +24,8 @@ class AgentInboxConfig:
     max_payload_bytes: size of one event / timer payload (JSON text); a larger one is refused, and the table CHECK backs it up. The number
         is BAKED INTO those CHECK constraints when the migration is rendered: raising it later needs a new migration (the service bound
         alone would let a larger payload reach the CHECK and fail there).
-    claim_cap_margin: within this many runs of the agent's daily cap a claim takes a per-agent lock and counts again (exact near the cap, concurrent
+    claim_cap_margin: within this many runs of the agent's daily cap a claim TRIES a per-agent lock and counts again (an agent whose lock another dispatcher holds is left to it for that call; exact near the cap, concurrent
         far from it); exact while fewer than this many claims of one agent are open at once.
-    oversize_max_attempts: attempts an event gets when the decision made for its run is too large to store (the model may answer shorter
-        next time; more than a couple of tries is waste): the failed run counts against this instead of `max_attempts`.
     mirror_batch: expired approvals one sweep offers the host for closing their approvals-organ mirror; the ones offered longest ago go
         first, so a mirror that cannot be closed never blocks the others.
     max_event_age_s: a pending event older than this is not run: it goes `dead` (reason `event_too_old`), visible and requeueable.
@@ -51,7 +49,6 @@ class AgentInboxConfig:
     max_batch_bytes: int = 262_144
     claim_cap_margin: int = 20
     max_payload_bytes: int = 65_536
-    oversize_max_attempts: int = 3
     mirror_batch: int = 100
     max_event_age_s: int = 86_400
     send_max_age_s: int = 86_400
@@ -73,7 +70,7 @@ class AgentInboxConfig:
         for label in ("max_attempts", "lease_s", "daily_run_cap", "max_active_timers", "approval_ttl_s", "max_approval_ttl_s"):
             if getattr(self, label) < 1:
                 raise ValueError(f"AgentInboxConfig.{label} must be >= 1")
-        for label in ("agent_daily_run_cap", "max_batch_events", "max_batch_bytes", "claim_cap_margin", "oversize_max_attempts", "mirror_batch", "max_event_age_s", "send_max_age_s", "read_limit", "max_read_limit"):
+        for label in ("agent_daily_run_cap", "max_batch_events", "max_batch_bytes", "claim_cap_margin", "mirror_batch", "max_event_age_s", "send_max_age_s", "read_limit", "max_read_limit"):
             if getattr(self, label) < 1:
                 raise ValueError(f"AgentInboxConfig.{label} must be >= 1")
         if not 1 <= self.max_payload_bytes <= 1_000_000:

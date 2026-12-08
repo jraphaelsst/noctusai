@@ -52,7 +52,6 @@ ERR_STALE_LEASE = "ain_stale_lease"
 ERR_RUN_NOT_FOUND = "ain_run_not_found"
 ERR_ALREADY_FINISHED = "ain_already_finished"
 ERR_TIMER_CAP = "ain_timer_cap"
-ERR_TIMER_LABEL = "ain_timer_label_reused"
 ERR_TIMER_NOT_FOUND = "ain_timer_not_found"
 ERR_APPROVAL_NOT_FOUND = "ain_approval_not_found"
 ERR_SEND_NOT_ALLOWED = "ain_send_not_allowed"
@@ -160,8 +159,17 @@ DECLARE
     v_released INTEGER := 0;
     v_dead     INTEGER := 0;
     v_ceiling  DOUBLE PRECISION;
-    v_delay    DOUBLE PRECISION;
+    v_delay    DOUBLE PRECISION := 0;
 BEGIN
+    -- ONE backoff per run, drawn once and shared by all its events: they come back together as the same batch (a delay drawn per event
+    -- would split a failed batch into pieces with different first events). The ceiling follows the event with the most attempts.
+    IF NOT p_refund AND p_retry IS NOT NULL THEN
+        v_ceiling := least(coalesce((p_retry->>'base_s')::double precision, 0)
+                           * power(coalesce((p_retry->>'mult')::double precision, 1),
+                                   greatest(coalesce((SELECT max(x.attempts) FROM {ev} x WHERE x.run_id = p_run AND x.status = 'claimed'), 1) - 1, 0)),
+                           coalesce((p_retry->>'max_s')::double precision, 0));
+        v_delay := v_ceiling * CASE WHEN coalesce((p_retry->>'jitter')::boolean, true) THEN random() ELSE 1 END;
+    END IF;
     FOR v_e IN SELECT * FROM {ev} WHERE run_id = p_run AND status = 'claimed' ORDER BY received_at, id LOOP
         IF v_e.attempts >= p_max_attempts AND NOT p_refund THEN
             UPDATE {ev} SET status = 'dead', settled_at = p_now WHERE id = v_e.id;
@@ -169,13 +177,6 @@ BEGIN
                           jsonb_build_object('event_id', v_e.id, 'attempts', v_e.attempts), p_now);
             v_dead := v_dead + 1;
         ELSE
-            v_delay := 0;
-            IF NOT p_refund AND p_retry IS NOT NULL THEN
-                v_ceiling := least(coalesce((p_retry->>'base_s')::double precision, 0)
-                                   * power(coalesce((p_retry->>'mult')::double precision, 1), greatest(v_e.attempts - 1, 0)),
-                                   coalesce((p_retry->>'max_s')::double precision, 0));
-                v_delay := v_ceiling * CASE WHEN coalesce((p_retry->>'jitter')::boolean, true) THEN random() ELSE 1 END;
-            END IF;
             UPDATE {ev} SET status = 'pending', run_id = NULL, attempts = CASE WHEN p_refund THEN greatest(attempts - 1, 0) ELSE attempts END,
                    retry_at = CASE WHEN v_delay > 0 THEN p_now + make_interval(secs => v_delay) ELSE NULL END
              WHERE id = v_e.id;
@@ -651,7 +652,7 @@ $fn$;
 -- Set a one-shot timer on an inbox. Refused above the per-inbox cap of ACTIVE timers (counted under the inbox lock) and at the hop
 -- limit (a timer that could only fire refused is refused when set). The same (inbox, label, due_at) while active is the SAME timer.
 -- From a run: run_id + generation are fenced (a stale run sets nothing) and the timer belongs to the run's own inbox.
--- p_row: agent_key, subject_key, label, due_at, payload?, hop?, max_hop?, max_timers?, correlation_id?, causation_id?, actor?, run_id?, generation?, now?
+-- p_row: agent_key, subject_key, label, due_at, payload?, hop?, max_hop?, max_timers?, correlation_id?, causation_id?, causation_ids?, actor?, run_id?, generation?, now?
 CREATE OR REPLACE FUNCTION {f['timer_set']}(p_org UUID, p_row JSONB) RETURNS JSONB
 LANGUAGE plpgsql SECURITY DEFINER
 {sp}
@@ -666,6 +667,7 @@ DECLARE
     v_n       INTEGER;
     v_run     {rn}%ROWTYPE;
     v_t       {tm}%ROWTYPE;
+    v_ids     UUID[] := coalesce(ARRAY(SELECT jsonb_array_elements_text(coalesce(p_row->'causation_ids', '[]'::jsonb))::uuid), '{{}}'::uuid[]);
 BEGIN
     IF v_label IS NULL OR (p_row->>'due_at') IS NULL OR length(v_label) > 200 THEN
         RAISE EXCEPTION '{ERR_INVALID}' USING ERRCODE = '22023';
@@ -685,16 +687,14 @@ BEGIN
     INSERT INTO {ib} (org_id, agent_key, subject_key, created_at) VALUES (p_org, v_agent, v_subject, v_now)
     ON CONFLICT (org_id, agent_key, subject_key) DO NOTHING;
     SELECT id INTO v_inbox FROM {ib} WHERE org_id = p_org AND agent_key = v_agent AND subject_key = v_subject FOR UPDATE;
-    -- a retried run sets the SAME follow-up again, computed from a later clock: keyed on its cause (the batch's first event) + label
-    IF v_run.id IS NOT NULL AND nullif(p_row->>'causation_id', '') IS NOT NULL THEN
-        SELECT * INTO v_t FROM {tm} WHERE inbox_id = v_inbox AND label = v_label AND causation_id = (p_row->>'causation_id')::uuid
+    -- a retried run sets the SAME follow-up again, computed from a later clock: keyed on its cause + label. The cause is EVERY event of
+    -- the batch, so a batch that is later run in pieces (one event alone on its last attempt) still finds the timer its batch set; a run
+    -- of unrelated events shares no event with it, so a legitimate same-label timer of a later run is a new timer.
+    -- (Two reminders under one label inside one run are refused by the caller's run context, which sees the whole run.)
+    IF v_run.id IS NOT NULL AND cardinality(v_ids) > 0 THEN
+        SELECT * INTO v_t FROM {tm} WHERE inbox_id = v_inbox AND label = v_label AND causation_ids && v_ids
            AND status <> 'cancelled' ORDER BY created_at LIMIT 1;
         IF FOUND THEN
-            -- the same label set twice by ONE run with two different due times is a real second reminder, not a replay: refused loudly
-            -- (a retried run is another run, so its replay with a later clock still lands on the first timer)
-            IF v_t.run_id = v_run.id AND v_t.due_at <> (p_row->>'due_at')::timestamptz THEN
-                RAISE EXCEPTION '{ERR_TIMER_LABEL}' USING ERRCODE = 'P0001';
-            END IF;
             RETURN jsonb_build_object('timer', to_jsonb(v_t), 'created', false);
         END IF;
     END IF;
@@ -706,9 +706,9 @@ BEGIN
     IF v_n >= coalesce((p_row->>'max_timers')::integer, 20) THEN
         RAISE EXCEPTION '{ERR_TIMER_CAP}' USING ERRCODE = 'P0001';
     END IF;
-    INSERT INTO {tm} (org_id, inbox_id, agent_key, subject_key, label, due_at, payload, hop, correlation_id, causation_id, run_id, status, created_by, created_at)
+    INSERT INTO {tm} (org_id, inbox_id, agent_key, subject_key, label, due_at, payload, hop, correlation_id, causation_id, causation_ids, status, created_by, created_at)
     VALUES (p_org, v_inbox, v_agent, v_subject, v_label, (p_row->>'due_at')::timestamptz, coalesce(p_row->'payload', '{{}}'::jsonb), v_hop,
-            nullif(p_row->>'correlation_id', ''), nullif(p_row->>'causation_id', '')::uuid, v_run.id, 'active', nullif(p_row->>'actor', ''), v_now)
+            nullif(p_row->>'correlation_id', ''), nullif(p_row->>'causation_id', '')::uuid, v_ids, 'active', nullif(p_row->>'actor', ''), v_now)
     RETURNING * INTO v_t;
     PERFORM {f['log']}(p_org, v_inbox, NULL, v_agent, v_subject, 'timer_set', v_t.created_by, NULL,
                        jsonb_build_object('timer_id', v_t.id, 'label', v_label, 'due_at', v_t.due_at), v_now);
@@ -1265,7 +1265,7 @@ CREATE TABLE IF NOT EXISTS {tm} (
     hop          INTEGER NOT NULL DEFAULT 0 CHECK (hop >= 0),
     correlation_id TEXT,
     causation_id UUID,
-    run_id       UUID,  -- the run that set it (NULL: set from outside a run); two timers of one label in one run are refused
+    causation_ids UUID[] NOT NULL DEFAULT '{{}}',  -- every event of the batch that set it (a retry, or a piece of that batch, finds it again)
     status       TEXT NOT NULL DEFAULT 'active' CHECK (status IN ({_quoted(TIMER_STATUSES)})),
     created_by   TEXT,
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -1340,7 +1340,7 @@ def agent_inbox_migration(cfg: AgentInboxConfig, schema: str | None = None) -> s
 __all__ = [
     "AGENT_INBOX_MIGRATION_HEADER", "AGENT_INBOX_TABLES", "APPEND_ONLY_TABLES", "CK_INBOX_EVENTS_REFUSED", "CK_LOG_EVENT", "CK_LOG_RATING", "ERR_ACTOR", "ERR_RUN_NOT_ENDED", "ERR_SOURCE_CONFLICT", "ERR_HOP_LIMIT", "ERR_PAYLOAD_TOO_LARGE", "CK_EVENTS_PAYLOAD", "CK_TIMERS_PAYLOAD", "UQ_TIMERS_ACTIVE",
     "CK_RUNS_OUTCOME_SHAPE", "CK_RUNS_SEND_SHAPE", "ERR_ALREADY_FINISHED", "ERR_APPROVAL_NOT_FOUND", "ERR_DRAFT", "ERR_INVALID",
-    "ERR_REASON", "ERR_RUN_NOT_FOUND", "ERR_SEND_NOT_ALLOWED", "ERR_STALE_LEASE", "ERR_TIMER_CAP", "ERR_TIMER_LABEL", "ERR_TIMER_NOT_FOUND",
+    "ERR_REASON", "ERR_RUN_NOT_FOUND", "ERR_SEND_NOT_ALLOWED", "ERR_STALE_LEASE", "ERR_TIMER_CAP", "ERR_TIMER_NOT_FOUND",
     "LOG_GUARD_FN", "LOG_GUARD_MESSAGE", "RPC_SIGNATURES", "UQ_APPROVALS_RUN", "UQ_EVENTS_SOURCE", "UQ_INBOXES_KEY", "UQ_RUNS_GENERATION",
     "UQ_RUNS_IDEM", "UQ_RUNS_LIVE", "agent_inbox_migration",
 ]

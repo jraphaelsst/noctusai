@@ -23,8 +23,9 @@ class Faulty:
     """Forwards every call to `inner`; `fail` maps a method name to the exception it raises, or to a callable (same arguments) that
     returns the exception to raise -- or None to let the call through. A seam between the service and its store, not a patch."""
 
-    def __init__(self, inner, fail: dict) -> None:
-        self._inner, self.fail = inner, fail
+    def __init__(self, inner, faults: dict) -> None:
+        # not named `fail`: the ledger has a method of that name, and an attribute here would shadow it instead of forwarding the call
+        self._inner, self._faults = inner, faults
 
     def __getattr__(self, name):
         attr = getattr(self._inner, name)
@@ -32,7 +33,7 @@ class Faulty:
             return attr
 
         def call(*a, **k):
-            f = self.fail.get(name)
+            f = self._faults.get(name)
             exc = f(*a, **k) if callable(f) else f
             if exc is not None:
                 raise exc
@@ -174,6 +175,8 @@ def test_f1_a_handler_that_does_not_catch_the_label_refusal_never_finishes_on_an
         return HandlerResult(text="x")
 
     reports = [env.svc.run_next(handler, f"w{n}", org_id=ORG_A) for n in range(3)]  # attempt 1 and its retries
+    assert all(r is not None for r in reports), "an attempt finished the event, so a later one found nothing to claim"
+    assert [r.status for r in reports] != ["finished"] * 3 and all(r.status != "finished" for r in reports)
     assert [(r.status, r.reason) for r in reports] == [("failed", "handler_error:TimerLabelReused")] * 3
     assert len(env.svc.timers(ORG_A, AGENT, SUBJECT)) == 1  # the first reminder only, once
 
