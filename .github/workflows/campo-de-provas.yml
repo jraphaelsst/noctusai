@@ -7,6 +7,11 @@ name: Campo de provas (processos de venda)
 # recorded in the KB pattern, never promised here.
 on:
   workflow_call: {}
+  # Development branches of this ground run it on every push (a workflow_dispatch cannot start a workflow that is not yet on
+  # the default branch). Scoped to its own branch family and its own paths.
+  push:
+    branches: ['test/campo-de-provas-*']
+    paths: ['tests/campo_de_provas/**', '.github/workflows/campo-de-provas.yml']
   workflow_dispatch:
     inputs:
       grep:
