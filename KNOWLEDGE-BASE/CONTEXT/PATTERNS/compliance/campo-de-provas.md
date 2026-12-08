@@ -80,8 +80,22 @@ finishes), the responsible changing hands (grant swapped through the REST API; t
 case), search by name/code/nonsense, paging ("Mostrar mais" adds rows, none repeated; the test tops the volume up from its own spare properties
 CP0041-CP0080), the kanban (same caption as the list, columns by stage; cards are not links), and L17 (second tab).
 L17 verdict: the second tab DOES ask the organisation again (the pin is memory-only); the first tab is NOT reset (it keeps its screen, also after a
-reload). Overdue is unproven: the API refuses a deadline in the past, `es_events` is append-only and the service clock has no seam.
+reload). Overdue could not be driven from outside (the API refuses a past deadline, `es_events` is append-only): journey 16 does it with a test clock.
 Names are per device (`info.project.name`): the phone once found the desktop's sale by name.
+Journey `16` (`16-prazos-com-relogio.spec.ts`, branch `test/campo-de-provas-prazos`) closes what 15 could not prove: deadlines over days. The seam is
+`app/relogio.py` in social-wiring: `SW_TEST_CLOCK_OFFSET_FILE` names a file with seconds added to the real clock, read on every call, handed to
+`ProcessoServico`, `PreVendaServico` and the pre_venda `IntakeServico` through their existing `clock=` argument (the seed's `frozen_time` is
+in-process only and the rate-limit clock is pacing, so there was nothing to reuse). Unset = no override; set while debug is off = `app.main`
+refuses to import (red test: `tests/modules/test_relogio_de_teste.py`); the stack sets `DEBUG=true` and the file. It moves business time only:
+token/assertion/session times read their own clocks, and the last test of the file proves a session five days "ahead" still works.
+Journeys: a sale's "Avaliar proposta" day turns "vence hoje" then "atrasado" (list, `filtro=atrasados`, the counter, the responsible's own
+tasks, the panel's "N com prazo atrasado") and leaves the late list when the step is done; a lead's `com_corretor` due day across the Sao Paulo
+midnight (23:59:30 -> 00:00:30), `atrasado_dias` counting days, `tentar_depois` / `continuar_conversa` refusing today and returning on the chosen
+day and not the evening before, and the intake importing a lead as `conferir` due on the CLOCK's day. The browser's own clock is NOT moved
+(its Supabase session would expire); screens are asserted on what the server says ("Atrasado 2 dias", the late word), not on client-side "Amanhã".
+Product bug found: accepting a proposal never closed the proposal's own next action (`domain.py` fold), so the late counter and the `atrasados`
+filter counted every accepted sale as late once that day passed while its own row said on time (red test `test_rev7_lista.py`, own fix commit).
+
 
 
 
