@@ -301,7 +301,7 @@ test("lead: do novo a proposta, depois encerrado e reaberto: o cartao anda a cad
     await aquecerLeads(te, "todos");
     await passoLead(te, caso2, "encerrar", async () => {
       await ger.page.getByRole("button", { name: "Mais opções" }).click();
-      await ger.page.getByRole("menuitem", { name: "Encerrar" }).click();
+      await ger.page.locator("#mais-opcoes").getByRole("button", { name: "Encerrar", exact: true }).click();
       await ger.page.getByRole("radio", { name: "Sem interesse" }).click();
       await ger.page.getByRole("button", { name: "Encerrar", exact: true }).last().click();
     }, "encerrado");
