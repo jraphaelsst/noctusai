@@ -29,6 +29,7 @@ async function propostaPelaTela(page: Page, o: { codigo: string; comprador: stri
   }
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByTestId("conferir")).toContainText(o.comprador);
+  await expect(page.getByTestId("conferir")).toContainText(o.financiado ? "Valor do financiamento" : "Saldo na escritura");
   await page.getByText(world.people[o.corretor].nome, { exact: true }).click();
   await page.getByRole("button", { name: "Registrar proposta" }).click();
   await page.waitForTimeout(500);

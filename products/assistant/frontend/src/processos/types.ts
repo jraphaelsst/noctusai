@@ -188,6 +188,8 @@ export interface Composicao {
   sinal: { valor_centavos: number; vencimento: string; data?: string | null };
   entradas: { valor_centavos: number; marco: string; data?: string | null }[];
   fgts_centavos: number;
+  /** "FGTS: Sim" without an amount yet. Absent on older proposals (then only `fgts_centavos` says it). */
+  usa_fgts?: boolean;
   saldo: { valor_centavos: number; via: "financiamento_bancario" | "escritura" };
   banco?: string | null;
   banco_texto?: string | null;
