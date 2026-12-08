@@ -166,6 +166,11 @@ class AgentInboxService:
         c = self._cfg
         return {"base_s": c.retry_backoff_s, "mult": c.retry_multiplier, "max_s": c.retry_max_backoff_s, "jitter": c.retry_jitter}
 
+    def _latest(self, table: str, org_id: str, eq: dict, order: tuple, limit: Optional[int]) -> list[dict]:
+        """The newest `limit` rows of a read, returned oldest first: new rows never become unreadable behind old ones."""
+        rows = self._s.tables.select(table, org_id, eq=eq, order=[(c, True) for c in order], limit=self._limit(limit))
+        return list(reversed(rows))
+
     def _limit(self, limit: Optional[int]) -> int:
         if limit is None:
             return self._cfg.read_limit
@@ -240,7 +245,7 @@ class AgentInboxService:
             fence = {"run_id": from_run.run_id, "generation": from_run.generation, "correlation_id": from_run.correlation_id,
                      "causation_id": from_run.events[0].id if from_run.events else None}
         try:
-            out = self._s.ledger.timer_set(org_id, self._row(
+            out = self._s.ledger.timer_set(org_id, self._lrow(
                 agent_key=agent_key, subject_key=subject_key, label=label, due_at=iso(parse_ts(due_at)), payload=dict(payload or {}),
                 hop=hop, max_hop=self._cfg.max_hop, max_timers=self._cfg.max_active_timers, actor=actor,
                 max_payload_bytes=self._cfg.max_payload_bytes, **fence))
@@ -257,7 +262,7 @@ class AgentInboxService:
         if from_run is not None:
             scope = {"run_id": from_run.run_id, "generation": from_run.generation, "agent_key": from_run.agent_key,
                      "subject_key": from_run.subject_key}
-        return self._s.ledger.timer_cancel(org_id, self._row(timer_id=str(timer_id), actor=actor, **scope))
+        return self._s.ledger.timer_cancel(org_id, self._lrow(timer_id=str(timer_id), actor=actor, **scope))
 
     def fire_due_timers(self, org_id: Optional[str] = None, *, limit: int = 100) -> list[dict]:
         """Turn due timers into inbox events (any number of dispatchers may call this at once: one event per timer@due)."""
@@ -271,11 +276,14 @@ class AgentInboxService:
 
     # -- runs --------------------------------------------------------------------------------------------------------------
     def claim(self, org_id: Optional[str], worker_id: str, *, agent_key: Optional[str] = None) -> Optional[ClaimedRun]:
-        """Take ALL the pending events of one inbox (switch on, lease free, under today's cap). `org_id` None = any org."""
+        """Take the next batch of one inbox (switch on, lease free, under today's per-inbox and per-agent caps): its due pending events,
+        oldest first, at most `max_batch_events` and about `max_batch_bytes` of payload, so what is left waits for the next run. An approval
+        event is its own batch; an event on its last attempt runs alone, after at most one fresh batch. `org_id` None = any org."""
         out = self._s.ledger.claim(org_id, self._lrow(
             worker_id=worker_id, agent_key=agent_key, lease_s=self._cfg.lease_s, max_attempts=self._cfg.max_attempts,
             default_cap=self._cfg.daily_run_cap, agent_default_cap=self._cfg.agent_daily_run_cap,
-            max_batch_events=self._cfg.max_batch_events, max_event_age_s=self._cfg.max_event_age_s, retry=self._retry()))
+            max_batch_events=self._cfg.max_batch_events, max_batch_bytes=self._cfg.max_batch_bytes,
+            max_event_age_s=self._cfg.max_event_age_s, retry=self._retry()))
         if not out.get("claimed"):
             return None
         run = out["run"]
@@ -315,8 +323,12 @@ class AgentInboxService:
         """Expire runs whose lease ran out (events released or dead) and approvals past their expiry; each expired approval's mirror in
         the approvals organ is closed (rejected, reason `expired`) so it never stays pending there."""
         out = self._s.ledger.sweep(org_id, self._lrow(max_attempts=self._cfg.max_attempts, retry=self._retry()))
-        for item in out.get("expired", []):
-            self._close_mirror(item["org_id"], item["approval_id"])
+        closed: dict[str, list[str]] = {}
+        for item in out.get("expired", []):  # includes earlier expiries whose mirror close failed: they are retried here
+            if self._close_mirror(item["org_id"], item["approval_id"]):
+                closed.setdefault(item["org_id"], []).append(item["approval_id"])
+        for org, ids in closed.items():
+            self._mark_mirrors_closed(org, ids)
         return out
 
     def run_next(self, handler: Handler, worker_id: str, *, org_id: Optional[str] = None, agent_key: Optional[str] = None) -> Optional[RunReport]:
@@ -401,19 +413,7 @@ class AgentInboxService:
     def _send_allowed(self, org_id: str, run: Mapping[str, Any]) -> bool:
         """Read now: the switch is on and the mode lets this run's draft go. Approval mode hands over only a run released by an
         approval that is still in time; a draft decided before a switch-off or a stricter mode is held, not sent."""
-        rows = self._s.tables.select(T_SWITCHES, org_id, eq={"agent_key": run["agent_key"]})
-        if not rows or not rows[0]["enabled"] or rows[0]["send_mode"] == SEND_QUIET:
-            return False
-        if rows[0]["send_mode"] != SEND_APPROVAL:
-            return True
-        events = self._s.tables.select(T_EVENTS_IN, org_id, eq={"run_id": run["id"], "kind": "approval"})
-        now = self._clock()
-        for e in events:
-            found = self._s.tables.select(T_APPROVALS, org_id, eq={"id": str((e["payload"] or {}).get("approval_id"))})
-            a = found[0] if found else None
-            if not (a and a["status"] == "decided" and a["decision"] == "approved" and now <= parse_ts(a["expires_at"])):
-                return False
-        return bool(events)
+        return bool(self._s.ledger.send_check(org_id, self._lrow(run_id=run["id"]))["allowed"])
 
     def _enqueue_send(self, org_id: str, run: Mapping[str, Any]) -> bool:
         if self._sink is None:
@@ -498,8 +498,8 @@ class AgentInboxService:
         approval = out["approval"]
         if approval["status"] == "decided":
             self._record_audit(org_id, approval)
-        elif approval["status"] == "expired":
-            self._close_mirror(org_id, approval["id"])
+        elif approval["status"] == "expired" and self._close_mirror(org_id, approval["id"]):
+            self._mark_mirrors_closed(org_id, [approval["id"]])
         return DecisionResult(bool(out["accepted"]), out["status"], out.get("reason"), approval, out.get("event"))
 
     def _record_audit(self, org_id: str, approval: Mapping[str, Any]) -> None:
@@ -519,14 +519,24 @@ class AgentInboxService:
             logger.exception("agent_inbox.approvals_audit_failed approval=%s", approval["id"])
             raise
 
-    def _close_mirror(self, org_id: str, approval_id: str) -> None:
-        """An approval that expired is closed in the approvals organ too (rejected, reason `expired`), healing a missing submit."""
+    def _close_mirror(self, org_id: str, approval_id: str) -> bool:
+        """An approval that expired is closed in the approvals organ too (rejected, reason `expired`), healing a missing submit. ANY error
+        is logged and swallowed (one mirror never breaks a sweep or a tick) and returns False: the approval stays unmarked, so the next
+        sweep offers it again."""
         try:
             self._approvals.submit(org_id, APPROVAL_SUBJECT_KIND, approval_id, 1, note="agent inbox: expired")
             if self._approvals.state(org_id, APPROVAL_SUBJECT_KIND, approval_id).status == APPROVAL_STATUS_PENDING:
                 self._approvals.reject(org_id, APPROVAL_SUBJECT_KIND, approval_id, 1, motivo="expired", note="agent inbox: expired")
-        except ApprovalError:
+            return True
+        except Exception:  # noqa: BLE001 - logged, never escapes the dispatcher; retried by the next sweep
             logger.exception("agent_inbox.approvals_mirror_close_failed approval=%s", approval_id)
+            return False
+
+    def _mark_mirrors_closed(self, org_id: str, approval_ids: list[str]) -> None:
+        try:
+            self._s.ledger.mirror_closed(org_id, self._lrow(approval_ids=[str(i) for i in approval_ids]))
+        except Exception:  # noqa: BLE001 - the mirror IS closed; an unmarked approval is only offered (and found closed) again
+            logger.exception("agent_inbox.mirror_mark_failed approvals=%s", approval_ids)
 
     def pending_approvals(self, org_id: str, agent_key: Optional[str] = None, *, limit: Optional[int] = None) -> list[dict]:
         eq: dict[str, Any] = {"status": APPROVAL_PENDING}
@@ -543,7 +553,7 @@ class AgentInboxService:
             eq["agent_key"] = agent_key
         if subject_key:
             eq["subject_key"] = subject_key
-        return self._s.tables.select(T_EVENTS_IN, org_id, eq=eq, order=[("received_at", False), ("id", False)], limit=self._limit(limit))
+        return self._latest(T_EVENTS_IN, org_id, eq, ("received_at", "id"), limit)
 
     def requeue_dead(self, org_id: str, event_ids: list[str], *, actor: str, reason: str) -> list[dict]:
         """Put dead events back to pending (attempts reset) -- a deliberate act by a named actor, with a reason, recorded as
@@ -585,23 +595,24 @@ class AgentInboxService:
             eq["subject_key"] = subject_key
         if status:
             eq["status"] = status
-        return self._s.tables.select(T_EVENTS_IN, org_id, eq=eq, order=[("received_at", False), ("id", False)], limit=self._limit(limit))
+        return self._latest(T_EVENTS_IN, org_id, eq, ("received_at", "id"), limit)
 
     def runs(self, org_id: str, agent_key: str, subject_key: Optional[str] = None, *, limit: Optional[int] = None) -> list[dict]:
         eq: dict[str, Any] = {"agent_key": agent_key}
         if subject_key is not None:
             eq["subject_key"] = subject_key
-        return self._s.tables.select(T_RUNS, org_id, eq=eq, order=[("started_at", False), ("generation", False)], limit=self._limit(limit))
+        return self._latest(T_RUNS, org_id, eq, ("started_at", "generation"), limit)
 
     def history(self, org_id: str, agent_key: str, subject_key: Optional[str] = None, *, limit: Optional[int] = None) -> list[dict]:
         """The lifecycle log (the audit trail), oldest first."""
         eq: dict[str, Any] = {"agent_key": agent_key}
         if subject_key is not None:
             eq["subject_key"] = subject_key
-        return self._s.tables.select(T_LOG, org_id, eq=eq, order=[("created_at", False)], limit=self._limit(limit))
+        return self._latest(T_LOG, org_id, eq, ("created_at",), limit)
 
-    def switch_history(self, org_id: str, agent_key: str) -> list[dict]:
-        return [e for e in self.history(org_id, agent_key) if e["event"] == "switch_changed"]
+    def switch_history(self, org_id: str, agent_key: str, *, limit: Optional[int] = None) -> list[dict]:
+        """The switch's changes (who, when, why), oldest first -- filtered in the query, so a busy log cannot hide a recent change."""
+        return self._latest(T_LOG, org_id, {"agent_key": agent_key, "event": "switch_changed"}, ("created_at",), limit)
 
     def inbox(self, org_id: str, agent_key: str, subject_key: str) -> Optional[dict]:
         rows = self._s.tables.select(T_INBOXES, org_id, eq={"agent_key": agent_key, "subject_key": subject_key})

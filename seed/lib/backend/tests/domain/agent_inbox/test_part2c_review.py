@@ -87,6 +87,23 @@ def test_l4_switch_history_filters_in_the_query_so_a_later_change_is_never_cut_o
     assert [h["reason"] for h in env.svc.switch_history(ORG_A, AGENT)] == ["first", "second"]
 
 
+def test_a2_a_last_attempt_event_is_never_starved_one_fresh_batch_at_most_passes_it_over(make_env):
+    env = make_env(max_attempts=2)
+    env.enable()
+    env.receive("poison")
+    assert env.svc.run_next(boom, "w1", org_id=ORG_A).status == "failed"  # its last attempt is next
+    env.receive("fresh-1")
+    first = claim(env, "w2")
+    assert [e.source_id for e in first.events] == ["fresh-1"]  # direction 1: fresh events do not wait behind it
+    env.receive("fresh-2")  # more fresh work arrives while the first batch runs
+    env.svc.finish(first, SendDecision("quiet", "ok"))
+    second = claim(env, "w3")
+    assert [e.source_id for e in second.events] == ["poison"]  # direction 2: it runs alone NOW, not after the stream dries up
+    env.svc.finish(second, SendDecision("quiet", "handled"))
+    assert env.svc.dead_events(ORG_A) == []
+    assert [e.source_id for e in claim(env, "w4").events] == ["fresh-2"]
+
+
 # -- A2 / A3 -----------------------------------------------------------------------------------------------------------------
 
 
@@ -247,7 +264,8 @@ def test_the_jitter_spreads_the_retries_inside_the_ceiling(make_env):
     for i in range(8):
         env.clock.advance(1)
         env.svc.receive(ORG_A, AGENT, f"s{i}", kind="alert", source="platform", source_id=f"e{i}")
-        env.svc.run_next(boom, f"w{i}", org_id=ORG_A)
+    for i in range(8):  # the clock stands still: a failed event is in backoff, so each run takes the next inbox
+        assert env.svc.run_next(boom, f"w{i}", org_id=ORG_A).status == "failed"
     delays = [(_ts(e["retry_at"]) - env.clock.now).total_seconds() for e in env.svc.events(ORG_A, AGENT, status="pending")]
     assert len(delays) == 8 and all(d <= 100 for d in delays)
     assert len({round(d, 2) for d in delays}) > 1
@@ -294,7 +312,7 @@ def test_a9_an_approval_is_in_time_at_send_on_the_db_clock(kind):
         approval = env.svc.run_next(env.quiet_handler, "w1", org_id=ORG_A).finish.approval
         env.svc.decide_approval(ORG_A, approval["id"], approve=True, actor_id=U1)
         env.clock.advance(7200)  # the host clock says the hour is up; the database's says it is not
-        env.decider._queue.append(SendDecision("send", "go"))
+        env.decider._queue.append(SendDecision("send", "go", draft={"text": "t"}))
         report = env.svc.run_next(env.quiet_handler, "w2", org_id=ORG_A)
         assert report.outcome == "send"
         assert env.svc.pending_sends(ORG_A) == [] and len(env.sink.sent) == 1  # handed to the sink, not held on the host's reading
