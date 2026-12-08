@@ -22,7 +22,8 @@ async function propostaPelaTela(page: Page, o: { codigo: string; comprador: stri
   await page.locator("#np-pag-valor").fill("100000000");
   if (o.financiado) {
     await page.getByText("Financiado", { exact: true }).click();
-    await page.getByText("Qual banco?").locator("xpath=following::button[1]").click();   // the first bank the screen offers
+    await page.getByRole("button", { name: "Caixa", exact: true }).click();
+    await expect(page.getByText("Escolha o banco.")).toHaveCount(0);
   } else {
     await page.getByText("À vista", { exact: true }).click();
   }
