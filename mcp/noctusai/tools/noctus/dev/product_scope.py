@@ -148,6 +148,18 @@ def refresh_active_scope(write: bool = True, _active: list[str] | None = None,
 
 
 
+def ci_starts_jobs_for_asleep(base: Path) -> bool:
+    """True when a `matrix: product:` job in test.yml does not exclude the asleep set, so it starts runners for it."""
+    import yaml
+
+    wf = base / ".github" / "workflows" / "test.yml"
+    if not wf.is_file():
+        return False
+    jobs = (yaml.safe_load(wf.read_text(encoding="utf-8")) or {}).get("jobs") or {}
+    matrices = [(j.get("strategy") or {}).get("matrix") or {} for j in jobs.values()]
+    return any("asleep_matrix" not in str(m.get("exclude", "")) for m in matrices if "product" in m)
+
+
 # ─── Evaluation: ask every REAL gate code path, not the file ─────────────────
 def product_scope_report(slug: str | None = None, root: Path | None = None,
                          catalog: bool = True) -> dict:
@@ -189,10 +201,11 @@ def product_scope_report(slug: str | None = None, root: Path | None = None,
     gate_sweep._build_gate_specs(base, sweep_scope)
     sweep_skipped = set(sweep_scope.get("skipped_asleep", []))
 
+    ci_leaks = ci_starts_jobs_for_asleep(base)
     rows = {}
     for s in targets:
         surf: dict[str, str] = {}
-        surf["ci_test_jobs"] = "checked" if s in file_active else "skipped"
+        surf["ci_test_jobs"] = "checked" if s in file_active or ci_leaks else "skipped"
         surf["run_all_tests/build/smoke/predeploy"] = (
             "checked" if filter_active([s], root) else "skipped")
         surf["compliance_keepers"] = "checked" if s in compliance_set else "skipped"

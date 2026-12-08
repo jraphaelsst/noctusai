@@ -169,8 +169,12 @@ or parses the file in the `changes` job (CI) — never a hand-written slug list.
 warns; losing the file never silently turns gates off.
 
 **Asleep ≠ deleted.** Code stays on disk; its last image keeps running if it was
-in the fleet. CI matrix entries stay (skipped at runtime with a `::notice::`), so
-waking a product needs no workflow edit.
+in the fleet. CI matrix entries stay in `test.yml`, so waking a product needs no
+workflow edit, but each product matrix carries `exclude: fromJSON(asleep_matrix)`
+(`ci_scope.py --asleep-matrix`): **an asleep product starts no runner at all**
+(2026-12-08, owner). Before, each one booted a machine only to skip itself: 27 empty
+jobs per run, with the real suites queued behind them. Seed tests that walk the
+fleet filter through `is_awake` (`seed/lib/backend/tests/_active_products.py`).
 
 **Wake or sleep a product = flip the toggle. Nothing else.** Migration 051 puts
 a statement-level trigger on `public.products` (INSERT/DELETE/UPDATE OF `ativo`,
@@ -189,7 +193,7 @@ product, every gate surface's own listing code says `checked`/`skipped`; verdict
 `awake`/`asleep`, `MIXED` (a gate ignores the scope) or `STALE` (file ≠ live
 catalog: the dispatch has not landed yet, or failed — check the workflow run and
 `net._http_response`). Structural guards in CI: the report runs over the real
-repo, and every `products/` walk in the toolkit must carry a
+repo (`MIXED` too when a product matrix lacks the `exclude`), and every `products/` walk in the toolkit and the seed tests must carry a
 `# product-scope: active|all — reason` marker. Manual fallback:
 `--refresh-build-scope` (needs the Supabase env).
 

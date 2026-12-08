@@ -12,12 +12,15 @@ full) stays in the workflow: it depends on the GitHub event, and item 5's base i
 
 CLI: `python3 ci_scope.py < changed-paths` prints the `$GITHUB_OUTPUT` lines
 (run_heavy / harness_changed / shared_changed / changed_products).
+`python3 ci_scope.py --asleep-matrix` prints the JSON `exclude` list of the product matrices (run from the repo root).
 """
 from __future__ import annotations
 
+import json
 import re
 import sys
 from dataclasses import dataclass, field
+from pathlib import Path
 
 #: a diff of ONLY these needs zero code verification
 LEDGER_ONLY_RE = re.compile(r"^project-history/.*\.ndjson$")
@@ -71,7 +74,25 @@ def describe(scope: Scope) -> str:
     return f"scope: product-scoped diff → changed products: {','.join(scope.changed_products) or 'none'}"
 
 
+def asleep_matrix(root: Path) -> list[dict[str, str]]:
+    """The `matrix.exclude` entries of the product jobs: one per product the catalog switch turned off.
+
+    An excluded entry starts no runner at all (2026-12-08; before, each asleep product booted one to skip itself).
+    Fails toward coverage: a missing or empty scope file excludes nothing.
+    """
+    scope = root / "deploy" / "fleet" / "active-scope.txt"
+    lines = scope.read_text(encoding="utf-8").splitlines() if scope.is_file() else []
+    active = {ln.strip() for ln in lines if ln.strip() and not ln.lstrip().startswith("#")}
+    if not active:
+        return []
+    on_disk = sorted(d.name for d in (root / "products").iterdir() if d.is_dir())  # product-scope: all — computes the asleep set
+    return [{"product": s} for s in on_disk if s not in active]
+
+
 def main(argv: list[str] | None = None) -> int:
+    if "--asleep-matrix" in (sys.argv[1:] if argv is None else argv):
+        print(json.dumps(asleep_matrix(Path.cwd()), separators=(",", ":")))
+        return 0
     scope = classify(sys.stdin.read().splitlines())
     print("\n".join(scope.github_output()))
     print(describe(scope), file=sys.stderr)

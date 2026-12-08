@@ -35,19 +35,21 @@ import pytest
 
 from noctusai_lib.config.cors_registry import parse_products_registry
 
+from .._active_products import is_awake
+
 # parents[0]=config, [1]=tests, [2]=backend, [3]=lib, [4]=seed, [5]=repo-root.
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 _PRODUCTS_DIR = _REPO_ROOT / "products"
 
 
 def _derive_products() -> tuple[tuple[str, int], ...]:
-    """``(slug, backend_port)`` for every registered product that has a
+    """``(slug, backend_port)`` for every awake registered product that has a
     Dockerfile on disk. A registry row mid-teardown is skipped rather than
     failing the suite."""
     rows: list[tuple[str, int]] = []
     for entry in parse_products_registry():
         slug = entry["slug"]
-        if (_PRODUCTS_DIR / slug / "backend" / "Dockerfile").is_file():
+        if is_awake(slug) and (_PRODUCTS_DIR / slug / "backend" / "Dockerfile").is_file():  # product-scope: active
             rows.append((slug, entry["backend_port"]))
     return tuple(sorted(rows))
 

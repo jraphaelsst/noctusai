@@ -126,37 +126,27 @@ class TestActiveScopeIsTheSourceOfTruth:
         assert "active_products=ALL" in classify_run
 
 
-class TestScopeGateCoversEveryEventType:
-    """The per-matrix-entry 'Scope gate' step must skip an asleep product
-    unconditionally — before it ever looks at what changed in this diff (a
-    diff-scoped check would only apply on push/PR, not workflow_dispatch or
-    the always-full-suite branches)."""
+class TestAsleepProductsGetNoJob:
+    """An asleep product starts NO runner (2026-12-08). Until then each one booted a machine, checked out the repo
+    and skipped itself: 27 empty jobs per run, queueing the real suites behind the account's concurrency limit."""
 
-    def _gate_run(self, job_name: str) -> str:
-        doc = _workflow_doc()
-        for step in doc["jobs"][job_name]["steps"]:
-            if step.get("id") == "gate":
-                return step["run"]
-        raise AssertionError(f"no 'gate' step found in {job_name}")
+    EXCLUDE = "${{ fromJSON(needs.changes.outputs.asleep_matrix) }}"
 
-    def test_backend_gate_checks_active_scope_before_the_diff(self):
-        run = self._gate_run("product-backend-tests")
-        assert "active-scope.txt" in run
-        asleep_pos = run.find("active_products")
-        diff_pos = run.find("shared_changed")
-        assert 0 <= asleep_pos < diff_pos, "active-scope check must precede the diff-based check"
+    def test_both_product_matrices_exclude_the_asleep_set(self):
+        for job in _REQUIRED_MATRIX_JOBS:
+            assert _workflow_doc()["jobs"][job]["strategy"]["matrix"].get("exclude") == self.EXCLUDE, job
 
-    def test_frontend_gate_checks_active_scope_before_the_diff(self):
-        run = self._gate_run("product-frontend-tests")
-        assert "active-scope.txt" in run
-        asleep_pos = run.find("active_products")
-        diff_pos = run.find("shared_changed")
-        assert 0 <= asleep_pos < diff_pos, "active-scope check must precede the diff-based check"
+    def test_any_new_product_matrix_must_exclude_it_too(self):
+        for name, job in _workflow_doc()["jobs"].items():
+            matrix = (job.get("strategy") or {}).get("matrix") or {}
+            if "product" in matrix:
+                assert matrix.get("exclude") == self.EXCLUDE, name
 
-    def test_gate_notice_message_matches_the_specified_shape(self):
-        for job_name in _REQUIRED_MATRIX_JOBS:
-            run = self._gate_run(job_name)
-            assert "asleep (not in deploy/fleet/active-scope.txt)" in run
+    def test_the_changes_job_outputs_it_on_every_path(self):
+        changes = _workflow_doc()["jobs"]["changes"]
+        assert "steps.classify.outputs.asleep_matrix" in changes["outputs"]["asleep_matrix"]
+        run = changes["steps"][-1]["run"]
+        assert run.index("--asleep-matrix") < run.index("exit 0"), "must be emitted before the first early exit"
 
 
 class TestSingleProductJobsAreGatedAtJobLevel:
