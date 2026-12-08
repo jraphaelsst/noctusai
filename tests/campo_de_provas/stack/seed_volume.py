@@ -56,7 +56,7 @@ def main(run_dir: str, count: int) -> None:
             body["validade"] = (date.today() + timedelta(days=3 + i)).isoformat()
         if i % 3 == 0:
             body["comprador_telefone"] = f"+5511{98000000 + i}"
-        status, resp = _req("POST", f"{BASE}/api/processos", body, {"Authorization": f"Bearer {token}", "Idempotency-Key": str(uuid.uuid4())})
+        status, resp = _req("POST", f"{BASE}/api/processos/", body, {"Authorization": f"Bearer {token}", "Idempotency-Key": str(uuid.uuid4())})
         if status in (200, 201):
             ok += 1
         else:
