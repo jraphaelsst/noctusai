@@ -117,16 +117,15 @@ export async function contratoPelaTela(page: Page, venda: Venda, nome: string, q
   await page.goto(`/processos/${venda.pid}`);
   await carregada(page);
   const conteudo = Buffer.from(`%PDF-1.4 contrato pela tela ${nome} ${Date.now()}`);
-  let entrada = page.locator('input[type="file"]');
-  if (!(await entrada.count())) {
+  // the contract file input is the one labelled "Escolher o arquivo: Enviar contrato" / "...Enviar nova versão do contrato"
+  const rotulo = /Escolher o arquivo: Enviar (nova versão do )?contrato/;
+  let entrada = page.getByLabel(rotulo);
+  for (const rota of ["", "/documentos", "/etapas?etapa=contrato"]) {
+    if (await entrada.count()) break;
     const mais = page.getByRole("button", { name: "Mais ações" });
-    if (await mais.count()) await mais.first().click();
-    entrada = page.locator('input[type="file"]');
-  }
-  if (!(await entrada.count())) {
-    await page.goto(`/processos/${venda.pid}/etapas?etapa=contrato`);
-    await carregada(page);
-    entrada = page.locator('input[type="file"]');
+    if (rota === "" && (await mais.count())) await mais.first().click();
+    if (rota !== "") { await page.goto(`/processos/${venda.pid}${rota}`); await carregada(page); }
+    entrada = page.getByLabel(rotulo);
   }
   if (!(await entrada.count())) throw new Error(`nenhuma tela oferece enviar o contrato; botoes vistos: ${(await visiveis(page)).join(" | ")}`);
   await entrada.first().setInputFiles({ name: nome, mimeType: "application/pdf", buffer: conteudo });
