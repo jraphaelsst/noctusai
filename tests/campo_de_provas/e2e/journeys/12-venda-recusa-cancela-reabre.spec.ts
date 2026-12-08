@@ -57,7 +57,7 @@ test("cancelar libera o imovel; reabrir so o dono e so se o imovel continuar liv
   // the competitor was refused in the same operation
   expect(JSON.stringify(ac.json)).toContain(concorrente.pid);
   expect((await indice(concorrente.pid)).terminal).toBe(true);
-  expect((await eventosDoProcesso(concorrente.pid)).map((e: any) => e.event_type)).toContain("proposta_recusada");
+  expect((await eventosDoProcesso(concorrente.pid)).map((e: any) => e.event_type)).toContain("proposta_preterida");
 
   // while A holds the property, another accepted proposal is refused
   const b = new Venda(await registrar("dono", { codigo: y, comprador: "Segunda Campo", corretor: "corretor2" }));
