@@ -34,6 +34,7 @@ UQ_RUNS_LIVE = "uq_{p}runs_live"
 UQ_RUNS_GENERATION = "uq_{p}runs_generation"
 UQ_RUNS_IDEM = "uq_{p}runs_idem"
 UQ_APPROVALS_RUN = "uq_{p}approvals_run"
+UQ_TIMERS_ACTIVE = "uq_{p}timers_active"
 CK_LOG_EVENT = "{p}events_event"
 CK_LOG_RATING = "{p}events_rating"
 CK_RUNS_OUTCOME_SHAPE = "{p}runs_outcome_shape"
@@ -52,6 +53,8 @@ ERR_APPROVAL_NOT_FOUND = "ain_approval_not_found"
 ERR_SEND_NOT_ALLOWED = "ain_send_not_allowed"
 ERR_SWITCH_OFF = "ain_switch_off"
 ERR_INVALID = "ain_invalid"
+ERR_SOURCE_CONFLICT = "ain_source_conflict"
+ERR_HOP_LIMIT = "ain_hop_limit"
 ERR_REASON = "ain_reason_required"
 ERR_DRAFT = "ain_draft_required"
 ERR_ACTOR = "ain_actor_required"
@@ -224,6 +227,9 @@ BEGIN
     END IF;
     SELECT * INTO v_ev FROM {ev} WHERE org_id = p_org AND agent_key = v_agent AND source = v_source AND source_id = v_sid;
     IF FOUND THEN
+        IF v_ev.subject_key <> v_subject THEN
+            RAISE EXCEPTION '{ERR_SOURCE_CONFLICT}' USING ERRCODE = 'P0001';  -- the same source id under another subject is never a repeat
+        END IF;
         RETURN jsonb_build_object('created', false, 'wake', false, 'event', to_jsonb(v_ev));
     END IF;
     -- Look the inbox up before inserting: an INSERT .. ON CONFLICT on an existing row waits for a transaction that is updating
@@ -243,6 +249,9 @@ BEGIN
     RETURNING * INTO v_ev;
     IF NOT FOUND THEN
         SELECT * INTO v_ev FROM {ev} WHERE org_id = p_org AND agent_key = v_agent AND source = v_source AND source_id = v_sid;
+        IF v_ev.subject_key <> v_subject THEN
+            RAISE EXCEPTION '{ERR_SOURCE_CONFLICT}' USING ERRCODE = 'P0001';
+        END IF;
         RETURN jsonb_build_object('created', false, 'wake', false, 'event', to_jsonb(v_ev));
     END IF;
     PERFORM {f['log']}(p_org, v_inbox, NULL, v_agent, v_subject, CASE WHEN v_ev.status = 'refused' THEN 'event_refused' ELSE 'event_received' END,
@@ -276,6 +285,7 @@ DECLARE
     v_gen      INTEGER;
     v_n        INTEGER;
     v_hop      INTEGER;
+    v_corr     TEXT;
     v_events   JSONB;
     v_run      {rn}%ROWTYPE;
 BEGIN
@@ -321,10 +331,14 @@ BEGIN
                AND CASE WHEN v_one IS NULL THEN kind <> 'approval' ELSE id = v_one END
             RETURNING *
         )
-        SELECT coalesce(jsonb_agg(to_jsonb(taken) ORDER BY taken.received_at, taken.id), '[]'::jsonb), count(*), coalesce(max(taken.hop), 0)
-          INTO v_events, v_n, v_hop FROM taken;
-        INSERT INTO {rn} (id, org_id, inbox_id, agent_key, subject_key, generation, worker_id, status, event_count, started_at, lease_expires_at)
-        VALUES (v_run_id, v_i.org_id, v_i.id, v_i.agent_key, v_i.subject_key, v_gen, v_worker, 'running', v_n, v_now,
+        -- A batch holding a human message (kind message, hop 0) starts a new chain: its hop is 0. Otherwise the deepest hop counts.
+        SELECT coalesce(jsonb_agg(to_jsonb(taken) ORDER BY taken.received_at, taken.id), '[]'::jsonb), count(*),
+               CASE WHEN bool_or(taken.kind = 'message' AND taken.hop = 0) THEN 0 ELSE coalesce(max(taken.hop), 0) END,
+               (array_agg(taken.correlation_id ORDER BY taken.received_at, taken.id) FILTER (WHERE taken.correlation_id IS NOT NULL))[1]
+          INTO v_events, v_n, v_hop, v_corr FROM taken;
+        INSERT INTO {rn} (id, org_id, inbox_id, agent_key, subject_key, generation, worker_id, status, event_count, hop, correlation_id,
+                          started_at, lease_expires_at)
+        VALUES (v_run_id, v_i.org_id, v_i.id, v_i.agent_key, v_i.subject_key, v_gen, v_worker, 'running', v_n, v_hop, v_corr, v_now,
                 v_now + make_interval(secs => v_lease))
         RETURNING * INTO v_run;
         UPDATE {ib} SET generation = v_gen, current_run_id = v_run_id, lease_owner = v_worker, lease_expires_at = v_run.lease_expires_at
@@ -437,11 +451,11 @@ BEGIN
         IF v_ttl < 1 THEN
             RAISE EXCEPTION '{ERR_INVALID}' USING ERRCODE = '22023';
         END IF;
-        SELECT coalesce(max(e.hop), 0) INTO v_hop FROM {ev} e WHERE e.run_id = v_run.id;
+        v_hop := v_run.hop;
         UPDATE {rn} SET status = 'finished', outcome = 'needs_approval', reason = v_reason, finished_at = v_now
          WHERE id = v_run.id RETURNING * INTO v_run;
-        INSERT INTO {ap} (org_id, inbox_id, run_id, agent_key, subject_key, hop, summary, draft, status, expires_at, created_at)
-        VALUES (p_org, v_run.inbox_id, v_run.id, v_run.agent_key, v_run.subject_key, v_hop, p_row->'summary', p_row->'draft',
+        INSERT INTO {ap} (org_id, inbox_id, run_id, agent_key, subject_key, hop, correlation_id, summary, draft, status, expires_at, created_at)
+        VALUES (p_org, v_run.inbox_id, v_run.id, v_run.agent_key, v_run.subject_key, v_hop, v_run.correlation_id, p_row->'summary', p_row->'draft',
                 'pending', v_now + make_interval(secs => v_ttl), v_now)
         RETURNING * INTO v_ap;
         PERFORM {f['log']}(p_org, v_run.inbox_id, v_run.id, v_run.agent_key, v_run.subject_key, 'approval_requested', v_run.worker_id, v_reason,
@@ -518,8 +532,10 @@ BEGIN
 END;
 $fn$;
 
--- Set a one-shot timer on an inbox. Refused above the per-inbox cap of ACTIVE timers (counted under the inbox lock).
--- p_row: agent_key, subject_key, label, due_at, payload?, hop?, max_timers?, actor?, now?
+-- Set a one-shot timer on an inbox. Refused above the per-inbox cap of ACTIVE timers (counted under the inbox lock) and at the hop
+-- limit (a timer that could only fire refused is refused when set). The same (inbox, label, due_at) while active is the SAME timer.
+-- From a run: run_id + generation are fenced (a stale run sets nothing) and the timer belongs to the run's own inbox.
+-- p_row: agent_key, subject_key, label, due_at, payload?, hop?, max_hop?, max_timers?, correlation_id?, causation_id?, actor?, run_id?, generation?, now?
 CREATE OR REPLACE FUNCTION {f['timer_set']}(p_org UUID, p_row JSONB) RETURNS JSONB
 LANGUAGE plpgsql SECURITY DEFINER
 {sp}
@@ -529,42 +545,65 @@ DECLARE
     v_agent   TEXT := p_row->>'agent_key';
     v_subject TEXT := btrim(p_row->>'subject_key');
     v_label   TEXT := nullif(btrim(p_row->>'label'), '');
+    v_hop     INTEGER := coalesce((p_row->>'hop')::integer, 0);
     v_inbox   UUID;
     v_n       INTEGER;
+    v_run     {rn}%ROWTYPE;
     v_t       {tm}%ROWTYPE;
 BEGIN
     IF v_label IS NULL OR (p_row->>'due_at') IS NULL THEN
         RAISE EXCEPTION '{ERR_INVALID}' USING ERRCODE = '22023';
     END IF;
+    IF v_hop > coalesce((p_row->>'max_hop')::integer, 3) THEN
+        RAISE EXCEPTION '{ERR_HOP_LIMIT}' USING ERRCODE = 'P0001';
+    END IF;
+    IF (p_row->>'run_id') IS NOT NULL THEN
+        v_run := {f['live_run']}(p_org, (p_row->>'run_id')::uuid, (p_row->>'generation')::integer, v_now, false);
+        IF v_run.agent_key <> v_agent OR v_run.subject_key <> v_subject THEN
+            RAISE EXCEPTION '{ERR_INVALID}' USING ERRCODE = '22023';  -- a run sets timers on its own inbox only
+        END IF;
+    END IF;
     INSERT INTO {ib} (org_id, agent_key, subject_key, created_at) VALUES (p_org, v_agent, v_subject, v_now)
     ON CONFLICT (org_id, agent_key, subject_key) DO NOTHING;
     SELECT id INTO v_inbox FROM {ib} WHERE org_id = p_org AND agent_key = v_agent AND subject_key = v_subject FOR UPDATE;
+    SELECT * INTO v_t FROM {tm} WHERE inbox_id = v_inbox AND label = v_label AND due_at = (p_row->>'due_at')::timestamptz AND status = 'active';
+    IF FOUND THEN
+        RETURN jsonb_build_object('timer', to_jsonb(v_t), 'created', false);
+    END IF;
     SELECT count(*) INTO v_n FROM {tm} WHERE inbox_id = v_inbox AND status = 'active';
     IF v_n >= coalesce((p_row->>'max_timers')::integer, 20) THEN
         RAISE EXCEPTION '{ERR_TIMER_CAP}' USING ERRCODE = 'P0001';
     END IF;
-    INSERT INTO {tm} (org_id, inbox_id, agent_key, subject_key, label, due_at, payload, hop, status, created_by, created_at)
-    VALUES (p_org, v_inbox, v_agent, v_subject, v_label, (p_row->>'due_at')::timestamptz, coalesce(p_row->'payload', '{{}}'::jsonb),
-            coalesce((p_row->>'hop')::integer, 0), 'active', nullif(p_row->>'actor', ''), v_now)
+    INSERT INTO {tm} (org_id, inbox_id, agent_key, subject_key, label, due_at, payload, hop, correlation_id, causation_id, status, created_by, created_at)
+    VALUES (p_org, v_inbox, v_agent, v_subject, v_label, (p_row->>'due_at')::timestamptz, coalesce(p_row->'payload', '{{}}'::jsonb), v_hop,
+            nullif(p_row->>'correlation_id', ''), nullif(p_row->>'causation_id', '')::uuid, 'active', nullif(p_row->>'actor', ''), v_now)
     RETURNING * INTO v_t;
     PERFORM {f['log']}(p_org, v_inbox, NULL, v_agent, v_subject, 'timer_set', v_t.created_by, NULL,
                        jsonb_build_object('timer_id', v_t.id, 'label', v_label, 'due_at', v_t.due_at), v_now);
-    RETURN jsonb_build_object('timer', to_jsonb(v_t));
+    RETURN jsonb_build_object('timer', to_jsonb(v_t), 'created', true);
 END;
 $fn$;
 
 -- Cancel a timer. A timer that already fired (or was cancelled) is reported, not changed: cancel and fire race on the row lock.
--- p_row: timer_id, actor?, now?
+-- With agent_key + subject_key the timer must belong to that inbox (another inbox's timer is "not found"); with run_id + generation the
+-- call is fenced by the run.
+-- p_row: timer_id, agent_key?, subject_key?, run_id?, generation?, actor?, now?
 CREATE OR REPLACE FUNCTION {f['timer_cancel']}(p_org UUID, p_row JSONB) RETURNS JSONB
 LANGUAGE plpgsql SECURITY DEFINER
 {sp}
 AS $fn$
 DECLARE
     {now_decl}
-    v_t {tm}%ROWTYPE;
+    v_t   {tm}%ROWTYPE;
+    v_run {rn}%ROWTYPE;
 BEGIN
+    IF (p_row->>'run_id') IS NOT NULL THEN
+        v_run := {f['live_run']}(p_org, (p_row->>'run_id')::uuid, (p_row->>'generation')::integer, v_now, false);
+    END IF;
     SELECT * INTO v_t FROM {tm} WHERE org_id = p_org AND id = (p_row->>'timer_id')::uuid FOR UPDATE;
-    IF NOT FOUND THEN
+    IF NOT FOUND OR (nullif(p_row->>'agent_key', '') IS NOT NULL AND v_t.agent_key <> p_row->>'agent_key')
+       OR (nullif(p_row->>'subject_key', '') IS NOT NULL AND v_t.subject_key <> btrim(p_row->>'subject_key'))
+       OR (v_run.id IS NOT NULL AND v_t.inbox_id <> v_run.inbox_id) THEN
         RAISE EXCEPTION '{ERR_TIMER_NOT_FOUND}' USING ERRCODE = 'P0002';
     END IF;
     IF v_t.status <> 'active' THEN
@@ -598,12 +637,14 @@ BEGIN
          ORDER BY t.due_at, t.id LIMIT v_limit FOR UPDATE SKIP LOCKED
     LOOP
         UPDATE {tm} SET status = 'fired', fired_at = v_now WHERE id = v_t.id;
-        INSERT INTO {ev} (org_id, inbox_id, agent_key, subject_key, kind, source, source_id, payload, hop, status, refused_reason, received_at)
+        INSERT INTO {ev} (org_id, inbox_id, agent_key, subject_key, kind, source, source_id, payload, hop, status, refused_reason,
+                          correlation_id, causation_id, received_at)
         VALUES (v_t.org_id, v_t.inbox_id, v_t.agent_key, v_t.subject_key, 'timer', 'timer',
                 v_t.id::text || '@' || to_char(v_t.due_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
                 jsonb_build_object('timer_id', v_t.id, 'label', v_t.label, 'due_at', v_t.due_at, 'late_by_s', extract(epoch FROM (v_now - v_t.due_at)),
                                    'payload', v_t.payload),
-                v_t.hop, CASE WHEN v_t.hop > v_max THEN 'refused' ELSE 'pending' END, CASE WHEN v_t.hop > v_max THEN 'hop_limit' END, v_now)
+                v_t.hop, CASE WHEN v_t.hop > v_max THEN 'refused' ELSE 'pending' END, CASE WHEN v_t.hop > v_max THEN 'hop_limit' END,
+                v_t.correlation_id, v_t.causation_id, v_now)
         ON CONFLICT (org_id, agent_key, source, source_id) DO NOTHING
         RETURNING * INTO v_ev;
         IF FOUND THEN
@@ -661,11 +702,13 @@ BEGIN
      WHERE id = v_a.id RETURNING * INTO v_a;
     PERFORM {f['log']}(p_org, v_a.inbox_id, v_a.run_id, v_a.agent_key, v_a.subject_key, 'approval_decided', v_actor, v_reason,
                        jsonb_build_object('approval_id', v_a.id, 'decision', v_decision), v_now);
-    INSERT INTO {ev} (org_id, inbox_id, agent_key, subject_key, kind, source, source_id, payload, hop, status, refused_reason, received_at)
+    INSERT INTO {ev} (org_id, inbox_id, agent_key, subject_key, kind, source, source_id, payload, hop, status, refused_reason,
+                      correlation_id, received_at)
     VALUES (p_org, v_a.inbox_id, v_a.agent_key, v_a.subject_key, 'approval', 'approval', v_a.id::text,
             jsonb_build_object('approval_id', v_a.id, 'decision', v_decision, 'run_id', v_a.run_id, 'summary', v_a.summary,
                                'draft', v_a.draft, 'decided_by', v_actor, 'reason', v_reason),
-            v_a.hop, CASE WHEN v_a.hop > v_max THEN 'refused' ELSE 'pending' END, CASE WHEN v_a.hop > v_max THEN 'hop_limit' END, v_now)
+            v_a.hop, CASE WHEN v_a.hop > v_max THEN 'refused' ELSE 'pending' END, CASE WHEN v_a.hop > v_max THEN 'hop_limit' END,
+            v_a.correlation_id, v_now)
     ON CONFLICT (org_id, agent_key, source, source_id) DO NOTHING
     RETURNING * INTO v_ev;
     IF NOT FOUND THEN
@@ -917,6 +960,8 @@ CREATE TABLE IF NOT EXISTS {rn} (
     draft            JSONB,
     idem_key         TEXT,
     event_count      INTEGER NOT NULL DEFAULT 0 CHECK (event_count >= 0),
+    hop              INTEGER NOT NULL DEFAULT 0 CHECK (hop >= 0),
+    correlation_id   TEXT,
     started_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     lease_expires_at TIMESTAMPTZ NOT NULL,
     finished_at      TIMESTAMPTZ,
@@ -940,6 +985,7 @@ CREATE TABLE IF NOT EXISTS {ap} (
     agent_key      TEXT NOT NULL,
     subject_key    TEXT NOT NULL,
     hop            INTEGER NOT NULL DEFAULT 0 CHECK (hop >= 0),
+    correlation_id TEXT,
     summary        JSONB,
     draft          JSONB,
     status         TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ({_quoted(APPROVAL_STATUSES)})),
@@ -964,12 +1010,16 @@ CREATE TABLE IF NOT EXISTS {tm} (
     due_at       TIMESTAMPTZ NOT NULL,
     payload      JSONB NOT NULL DEFAULT '{{}}'::jsonb,
     hop          INTEGER NOT NULL DEFAULT 0 CHECK (hop >= 0),
+    correlation_id TEXT,
+    causation_id UUID,
     status       TEXT NOT NULL DEFAULT 'active' CHECK (status IN ({_quoted(TIMER_STATUSES)})),
     created_by   TEXT,
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     fired_at     TIMESTAMPTZ,
     cancelled_at TIMESTAMPTZ
 );
+-- Setting the same timer twice (same inbox, label and due time) is one timer.
+CREATE UNIQUE INDEX IF NOT EXISTS {UQ_TIMERS_ACTIVE.format(p=p)} ON {tm} (inbox_id, label, due_at) WHERE status = 'active';
 CREATE INDEX IF NOT EXISTS idx_{cfg.table('timers')}_due ON {tm} (due_at) WHERE status = 'active';
 CREATE INDEX IF NOT EXISTS idx_{cfg.table('timers')}_inbox ON {tm} (inbox_id, status);
 
@@ -1033,7 +1083,7 @@ def agent_inbox_migration(cfg: AgentInboxConfig, schema: str | None = None) -> s
 
 
 __all__ = [
-    "AGENT_INBOX_MIGRATION_HEADER", "AGENT_INBOX_TABLES", "APPEND_ONLY_TABLES", "CK_INBOX_EVENTS_REFUSED", "CK_LOG_EVENT", "CK_LOG_RATING", "ERR_ACTOR", "ERR_RUN_NOT_ENDED",
+    "AGENT_INBOX_MIGRATION_HEADER", "AGENT_INBOX_TABLES", "APPEND_ONLY_TABLES", "CK_INBOX_EVENTS_REFUSED", "CK_LOG_EVENT", "CK_LOG_RATING", "ERR_ACTOR", "ERR_RUN_NOT_ENDED", "ERR_SOURCE_CONFLICT", "ERR_HOP_LIMIT", "UQ_TIMERS_ACTIVE",
     "CK_RUNS_OUTCOME_SHAPE", "CK_RUNS_SEND_SHAPE", "ERR_ALREADY_FINISHED", "ERR_APPROVAL_NOT_FOUND", "ERR_DRAFT", "ERR_INVALID",
     "ERR_REASON", "ERR_RUN_NOT_FOUND", "ERR_SEND_NOT_ALLOWED", "ERR_STALE_LEASE", "ERR_TIMER_CAP", "ERR_TIMER_NOT_FOUND",
     "LOG_GUARD_FN", "LOG_GUARD_MESSAGE", "RPC_SIGNATURES", "UQ_APPROVALS_RUN", "UQ_EVENTS_SOURCE", "UQ_INBOXES_KEY", "UQ_RUNS_GENERATION",
