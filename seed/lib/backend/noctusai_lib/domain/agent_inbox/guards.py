@@ -5,7 +5,7 @@ from noctusai_lib.domain._organ_common.guards import OrganGuardProbe
 
 from .sql import (
     CK_INBOX_EVENTS_REFUSED, CK_LOG_EVENT, CK_LOG_RATING, CK_RUNS_OUTCOME_SHAPE, CK_RUNS_SEND_SHAPE, LOG_GUARD_FN, LOG_GUARD_MESSAGE, UQ_APPROVALS_RUN,
-    UQ_EVENTS_SOURCE, UQ_INBOXES_KEY, UQ_RUNS_GENERATION, UQ_RUNS_IDEM, UQ_RUNS_LIVE,
+    UQ_EVENTS_SOURCE, UQ_INBOXES_KEY, UQ_RUNS_GENERATION, UQ_RUNS_IDEM, UQ_RUNS_LIVE, UQ_TIMERS_ACTIVE,
 )
 
 
@@ -13,6 +13,7 @@ def agent_inbox_guard_probes(schema: str, *, prefix: str = "ain_") -> tuple[Orga
     p = prefix
     inboxes, events, runs, approvals = (f"{schema}.{p}{n}" for n in ("inboxes", "inbox_events", "runs", "approvals"))
     log = f"{schema}.{p}events"
+    timers = f"{schema}.{p}timers"
     declare = "v_inbox uuid := gen_random_uuid(); v_run uuid := gen_random_uuid();"
 
     def inbox(agent: str = "watch", subject: str = "s1") -> str:
@@ -32,6 +33,10 @@ def agent_inbox_guard_probes(schema: str, *, prefix: str = "ain_") -> tuple[Orga
     def approval(run_expr: str = "v_run") -> str:
         return (f"INSERT INTO {approvals} (org_id, inbox_id, run_id, agent_key, subject_key, expires_at) "
                 f"VALUES (v_org, v_inbox, {run_expr}, 'watch', 's1', now());")
+
+    def timer() -> str:
+        return (f"INSERT INTO {timers} (org_id, inbox_id, agent_key, subject_key, label, due_at) "
+                f"VALUES (v_org, v_inbox, 'watch', 's1', 'remind', '2030-01-01T00:00:00Z');")
 
     def log_row(event_name: str = "run_started", rating: str = "NULL") -> str:
         return f"INSERT INTO {log} (org_id, event, rating) VALUES (v_org, '{event_name}', {rating});"
@@ -74,6 +79,12 @@ def agent_inbox_guard_probes(schema: str, *, prefix: str = "ain_") -> tuple[Orga
             body=approval() + "\n" + approval(),
             permitted="two pending approvals for one run",
             rationale="A run asks for approval once; a second request would split the decision of one draft.",
+        ),
+        OrganGuardProbe(
+            guard_name=UQ_TIMERS_ACTIVE.format(p=p), kind="unique", requires=(f"{p}timers",), declare=declare,
+            body=timer() + "\n" + timer(),
+            permitted="the same active timer (inbox, label, due time) stored twice",
+            rationale="Setting a reminder twice is one reminder: a duplicate would wake the agent twice for one intent.",
         ),
         OrganGuardProbe(
             guard_name=CK_INBOX_EVENTS_REFUSED.format(p=p), kind="check", requires=(f"{p}inboxes", f"{p}inbox_events"), declare=declare,

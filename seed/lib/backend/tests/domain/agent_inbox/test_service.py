@@ -465,11 +465,10 @@ def test_a_timer_set_inside_a_run_carries_hop_plus_one_so_timer_chains_stop(make
         ctx.set_timer("again", ctx.run.lease_expires_at.replace(year=2027))
         return HandlerResult(text="set a follow-up")
 
-    env.svc.run_next(reschedule, "w1", org_id=ORG_A)
-    env.clock.advance(days=400)
-    [ev] = env.svc.fire_due_timers(ORG_A)
-    assert ev["hop"] == 2 and ev["status"] == "refused" and ev["refused_reason"] == "hop_limit"
-    assert claim(env, "w2") is None
+    report = env.svc.run_next(reschedule, "w1", org_id=ORG_A)
+    # at the limit the timer is refused when it is set (loud: the run fails with the reason), never stored to fire refused later
+    assert report.status == "failed" and report.reason == "handler_error:AgentInboxError"
+    assert env.svc.timers(ORG_A, AGENT, SUBJECT, active_only=False) == []
 
 
 # -- approvals ---------------------------------------------------------------------------------------------------------------

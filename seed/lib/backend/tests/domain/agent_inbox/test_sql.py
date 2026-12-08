@@ -366,9 +366,10 @@ SCENARIOS: dict[str, str] = {
   r2 := {call('timers_fire', 'o', max_hop=3, now=T(200))};
   r2 := {call('timer_cancel', 'o', timer_id=Sql('rid'), actor='u1', now=T(201))};
   {need("r2->>'changed' = 'false' AND r2->'timer'->>'status' = 'fired'", 'already fired')}""",
-    "a timer whose hop is above the limit fires as a refused event": f"""
-  r := {call('timer_set', 'o', agent_key='watch', subject_key='s1', label='t', due_at=T(10), hop=5, now=T(1))};
-  r2 := {call('timers_fire', 'o', max_hop=3, now=T(20))};
+    "a timer above the hop limit is refused when set; one whose limit dropped meanwhile fires as a refused event": f"""
+  {refused(call('timer_set', 'o', agent_key='watch', subject_key='s1', label='t', due_at=T(10), hop=5, max_hop=3, now=T(1)), 'ain_hop_limit')}
+  r := {call('timer_set', 'o', agent_key='watch', subject_key='s1', label='t', due_at=T(10), hop=2, max_hop=3, now=T(1))};
+  r2 := {call('timers_fire', 'o', max_hop=1, now=T(20))};
   {need("r2->'events'->0->>'status' = 'refused'", 'refused')}""",
     "needs_approval stores what it was about with an expiry; an in-time decision returns as an approval event that may send": f"""
   {ON_AND_RECV}
