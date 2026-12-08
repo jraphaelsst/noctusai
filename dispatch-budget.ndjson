@@ -584,3 +584,4 @@
 {"ts": "2026-12-08T18:46:23.601365+00:00", "slug": "proposta-valores", "agent": "product-engineer", "duration_minutes": 43.0, "estimated_tokens": 328000, "outcome": "landed", "notes": null}
 {"ts": "2026-12-08T18:47:38.757476+00:00", "slug": "kanban-anda", "agent": "frontend-engineer", "duration_minutes": 165.0, "estimated_tokens": 415000, "outcome": "landed", "notes": null}
 {"ts": "2026-12-08T19:00:04.819461+00:00", "slug": "release-evidence-scheduled-gitleaks", "agent": "tech-lead", "duration_minutes": 25.0, "estimated_tokens": null, "outcome": "landed", "notes": "Delivered to the steward, not yet on dev. Pending duplicate no longer hides a full green; scheduled gitleaks scans a range."}
+{"ts": "2026-12-08T19:14:59.831191+00:00", "slug": "lead-manual", "agent": "product-engineer", "duration_minutes": 90.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
