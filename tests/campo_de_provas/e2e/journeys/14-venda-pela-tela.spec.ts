@@ -21,10 +21,10 @@ async function propostaPelaTela(page: Page, o: { codigo: string; comprador: stri
   await page.getByRole("button", { name: "Continuar" }).click();
   await page.locator("#np-pag-valor").fill("100000000");
   if (o.financiado) {
-    await page.getByRole("button", { name: "Financiado", exact: true }).click();
+    await page.getByText("Financiado", { exact: true }).click();
     await page.getByText("Qual banco?").locator("xpath=following::button[1]").click();   // the first bank the screen offers
   } else {
-    await page.getByRole("button", { name: "À vista", exact: true }).click();
+    await page.getByText("À vista", { exact: true }).click();
   }
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByTestId("conferir")).toContainText(o.comprador);
@@ -76,6 +76,7 @@ async function ate_encerrar(donoPg: Page, aprovadorPg: Page, v: Venda, devolverU
 async function vendaCompleta(browser: any, info: any, n: number, financiado: boolean) {
   const donoCtx = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: info.project.use.viewport, locale: "pt-BR" });
   const dono = await donoCtx.newPage();
+  dono.setDefaultTimeout(30_000);   // a missing control fails in 30 s with its name, never after the 15 minutes of the whole test
   await entrar(dono, "dono");
   await tokenAal2("aprovador");   // the approver's authenticator is set up first: a later password login would end the browser session
   const aprov = await comoPessoa(browser, info, "aprovador");
