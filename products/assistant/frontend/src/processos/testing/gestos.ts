@@ -53,8 +53,6 @@ export async function pagarFinanciado(digitos: string, comSinal = true) {
   fireEvent.click(screen.getByLabelText(/^Financiado/));
   fireEvent.click(await screen.findByLabelText("Caixa"));
   if (comSinal) {
-    abrirDetalhes();
-    fireEvent.click(screen.getByRole("button", { name: /Adicionar sinal/ }));
     ator.type(await screen.findByLabelText("Sinal"), "5000000");
     fireEvent.click(screen.getByLabelText("Em até 48 horas"));
   }

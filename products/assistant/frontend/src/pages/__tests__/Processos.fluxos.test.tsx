@@ -213,12 +213,11 @@ describe("nova proposta", () => {
     await irAoPagamento();
     await pagarFinanciado("100000000");
     ator.type(screen.getByLabelText("Valor total da proposta"), "100000000");
+    ator.type(await screen.findByLabelText("Entrada"), "15000000");
+    ator.choose(screen.getByLabelText("Quando a entrada é paga"), "na_assinatura");
+    fireEvent.click(screen.getByLabelText("Sim"));
+    ator.type(await screen.findByLabelText("Valor do FGTS"), "5000000");
     abrirDetalhes();
-    fireEvent.click(screen.getByRole("button", { name: /Adicionar parcela/ }));
-    ator.type(await screen.findByLabelText("Parcela 1"), "15000000");
-    ator.choose(screen.getByLabelText("Quando a parcela 1 é paga"), "na_assinatura");
-    fireEvent.click(screen.getByRole("button", { name: /Adicionar FGTS/ }));
-    ator.type(await screen.findByLabelText("FGTS"), "5000000");
     fireEvent.click(screen.getByRole("button", { name: /Adicionar validade/ }));
     ator.type(await screen.findByLabelText("A proposta vale até"), "17/12/2026");
     fireEvent.click(screen.getByRole("button", { name: /Adicionar observação/ }));
