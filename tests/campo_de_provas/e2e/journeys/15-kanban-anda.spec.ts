@@ -54,9 +54,7 @@ async function aposVoltar(t: Tela, modulo: Modulo, id: string, onde: { aba: stri
     await expect(page.getByTestId(`lista-${modulo}`).or(page.getByTestId(`quadro-${modulo}`)).or(page.getByTestId("lista-vazia")).or(page.getByText("Nenhum processo encontrado."))).toBeVisible({ timeout: 15_000 });
     t.aba = onde.aba;
   }
-  // FINDING: the leads board of the "Encerrados" tab draws only the open columns unless the "Encerrado" stage filter is on, so an ended lead has no card there; the list is the view that holds it.
-  const vistas: readonly Vista[] = modulo === "leads" && onde.coluna === "encerrado" ? ["Lista"] : ["Lista", "Kanban"];
-  const erro = await conferirNasDuas(page, modulo, id, { coluna: onde.coluna, rotulo: onde.rotulo }, lerSegurado, vistas);
+  const erro = await conferirNasDuas(page, modulo, id, { coluna: onde.coluna, rotulo: onde.rotulo }, lerSegurado);
   const leituras = t.listas.seguradas;
   let quando = "agora";
   if (erro) {
@@ -64,7 +62,7 @@ async function aposVoltar(t: Tela, modulo: Modulo, id: string, onde: { aba: stri
     quando = "depois";
   }
   t.listas.soltar();
-  const final = await conferirNasDuas(page, modulo, id, { coluna: onde.coluna, rotulo: onde.rotulo }, 15_000, vistas);
+  const final = await conferirNasDuas(page, modulo, id, { coluna: onde.coluna, rotulo: onde.rotulo }, 15_000);
   expect(final, `${nome}: depois que o servidor responde a lista, o cartao tem de estar onde ele diz`).toBeNull();
   const linha = `KANBAN-ANDA ${modulo} ${nome} -> ${onde.coluna} (${onde.aba}): ${quando}; vistas ${t.vista}; leituras seguradas ${leituras}`;
   t.registro.push(linha);
