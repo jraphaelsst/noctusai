@@ -8,7 +8,7 @@ from noctusai_lib.domain.event_store import FakeEventStore
 from app.modules.pre_venda import catalogo as cat
 from app.modules.pre_venda.projecoes import registrar_projecoes_fake
 
-from .conftest import CORRETOR_A, COORD, ORG, PC
+from .conftest import BR_A, BR_B, COORD, GERENTE, ORG
 
 
 PROC = str(uuid.uuid4())
@@ -17,29 +17,22 @@ PROC = str(uuid.uuid4())
 def confere(mundo, cid):
     caso = mundo.servico.carregar(ORG, cid)
     row = mundo.es.tables[cat.TABELA_CASOS][cid]
-    esperado = {"etapa": caso.etapa, "com_quem": caso.com_quem, "corretor_user_id": caso.corretor_user_id, "tipo_contato": caso.tipo_contato,
-                "temperatura": caso.temperatura, "terminal": caso.terminal, "encerramento": caso.encerramento, "reentradas": caso.reentradas,
-                "cobranca_desde": caso.cobranca_desde, "versao": caso.versao, "cliente_id": caso.cliente_id, "descarte_pendente": caso.descarte is not None}
-    assert {k: row[k] for k in esperado} == esperado
+    esperado = {"situacao": caso.situacao, "corretor_id": caso.corretor_id, "terminal": caso.terminal, "encerramento": caso.encerramento, "reentradas": caso.reentradas,
+                "visitas": caso.visitas, "volta_em": caso.volta_em, "sem_resposta_n": caso.sem_resposta_n, "respondeu_n": caso.respondeu_n, "versao": caso.versao,
+                "cliente_id": caso.cliente_id}
+    assert {k: (str(row[k]) if k == "volta_em" and row[k] is not None else row[k]) for k in esperado} == {k: (str(v) if k == "volta_em" and v is not None else v) for k, v in esperado.items()}
 
 
 def test_projecao_igual_ao_fold_em_toda_a_jornada(mundo):
     cid = mundo.caso()
     confere(mundo, cid)
-    passos = [("registrar_contato", {"canal": "whatsapp", "resultado": "respondeu"}, PC), ("classificar_contato", {"tipo_contato": "comprador"}, PC),
-              ("encaminhar", {"proximo_passo": "x", "temperatura": "morno"}, PC), ("registrar_cobranca", {}, COORD),
-              ("designar", {"user_id": CORRETOR_A}, COORD), ("aceitar", {}, CORRETOR_A), ("agendar_visita", {"data": "2026-12-20"}, CORRETOR_A),
-              ("registrar_proposta", {"processo_id": PROC}, CORRETOR_A), ("proposta_desfeita", {"processo_id": PROC}, COORD),
-              ("sugerir_descarte", {"motivo": "x"}, COORD),
-              ("recusar_descarte", {}, COORD), ("devolver", {"motivo": "x"}, CORRETOR_A)]
+    passos = [("designar", {"corretor_id": BR_A}, COORD), ("marcar_visita", {"data": mundo.dia(2)}, GERENTE), ("visita_resultado", {"aconteceu": True}, GERENTE),
+              ("continuar_conversa", {"proximo_passo": "x", "volta_em": mundo.dia(3)}, GERENTE), ("marcar_sem_resposta", {}, GERENTE),
+              ("cliente_respondeu", {}, GERENTE), ("tentar_depois", {"volta_em": mundo.dia(6)}, GERENTE), ("designar", {"corretor_id": BR_B}, COORD),
+              ("encerrar", {"motivo": "x"}, GERENTE), ("reabrir", {}, GERENTE), ("registrar_proposta", {"processo_id": PROC}, GERENTE)]
     for cmd, corpo, quem in passos:
         mundo.ok(cid, cmd, corpo, quem)
         confere(mundo, cid)
-    mundo.ok(cid, "sugerir_descarte", {"motivo": "x"}, COORD)
-    mundo.ok(cid, "confirmar_descarte", {}, COORD)
-    confere(mundo, cid)
-    mundo.ok(cid, "reabrir", {"motivo": "x"}, COORD)
-    confere(mundo, cid)
 
 
 def test_mapa_lead_caso(mundo):

@@ -1,0 +1,32 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/pre-venda?aba=tarefas"
+  },
+  "response": {
+    "body": {
+      "contagens": {
+        "abas": {
+          "encerrados": 0,
+          "tarefas": 0,
+          "todos": 1
+        },
+        "situacoes": {
+          "com_corretor": 0,
+          "conferir": 0,
+          "conversando": 0,
+          "encerrado": 0,
+          "novo": 1,
+          "proposta": 0,
+          "sem_resposta": 0,
+          "visita_marcada": 0,
+          "visitou": 0
+        }
+      },
+      "cursor": null,
+      "itens": []
+    },
+    "status": 200
+  }
+}

@@ -2,7 +2,7 @@
   "request": {
     "body": {
       "papeis": [
-        "primeiro_contato"
+        "gerencia"
       ]
     },
     "method": "PUT",
@@ -11,10 +11,10 @@
   "response": {
     "body": {
       "data": {
-        "nome": "Admin Teste",
+        "nome": "Leitor Teste",
         "papeis": [
           "admin",
-          "primeiro_contato"
+          "gerencia"
         ],
         "user_id": "00000000-0000-4000-8000-000000000001"
       }

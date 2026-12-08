@@ -11,11 +11,11 @@ import pytest
 
 from app.modules.pre_venda.router import router
 
-from .conftest import CORRETOR_A, CORRETOR_B, COORD, DONO, GERENTE, INATIVO, ORG, OUTRA_ORG, PC, SEM_PAPEL
+from .conftest import BR_A, COORD, DONO, GERENTE, INATIVO, LEITOR, MEMBRO, ORG, OUTRA_ORG
 
 CID = str(uuid.uuid4())
-ROTAS = [("GET", "/eu"), ("GET", "/configuracao"), ("PUT", "/configuracao"), ("GET", "/equipe"), ("PUT", f"/equipe/{PC}"), ("GET", ""),
-         ("GET", f"/{CID}"), ("GET", f"/{CID}/conversa"), ("POST", f"/{CID}/comandos/aceitar")]
+ROTAS = [("GET", "/eu"), ("GET", "/configuracao"), ("PUT", "/configuracao"), ("GET", "/equipe"), ("PUT", f"/equipe/{COORD}"), ("GET", "/corretores"),
+         ("GET", "/numeros"), ("GET", ""), ("GET", f"/{CID}"), ("POST", f"/{CID}/comandos/designar")]
 
 
 @pytest.mark.parametrize("metodo,caminho", ROTAS)
@@ -64,14 +64,14 @@ def test_assertion_de_outra_org_nao_passa(mundo):
 def test_desligado_sem_configuracao(mundo):
     assert mundo.get("/eu").json()["data"]["ativo"] is False
     cfg = mundo.get("/configuracao").json()["data"]
-    assert cfg["ativo"] is False and cfg["versao"] == 0 and cfg["roteiros"] == []
+    assert cfg["ativo"] is False and cfg["versao"] == 0 and cfg["motivos"] == []
     assert mundo.get("").json()["itens"] == []
 
 
 def test_comando_com_modulo_desligado_403(mundo):
     cid = mundo.caso()
     mundo.configurar(ativo=False)                       # the owner switches the module off: reads stay, commands are refused
-    r = mundo.comando(cid, "registrar_contato", {"canal": "whatsapp", "resultado": "respondeu"})
+    r = mundo.comando(cid, "designar", {"corretor_id": BR_A}, COORD)
     assert r.status_code == 403 and r.json()["code"] == "modulo_desligado"
     assert mundo.ler(cid)["acoes"] == []
 
@@ -82,13 +82,13 @@ def test_sem_configuracao_nenhum_caso_e_aberto(mundo):
     assert mundo.get("").json()["itens"] == []
 
 
-def test_corretor_nao_designado_recebe_404(mundo):
+def test_membro_comum_recebe_404_em_tudo(mundo):
     cid = mundo.caso()
-    for quem in (CORRETOR_A, CORRETOR_B):
-        r = mundo.get(f"/{cid}", quem)
-        assert r.status_code == 404 and r.json()["code"] == "nao_encontrado"
-        assert mundo.get(f"/{cid}/conversa", quem).status_code == 404
-        assert mundo.comando(cid, "aceitar", {}, quem).status_code == 404
+    for caminho in ("", f"/{cid}", "/numeros", "/corretores", "/equipe", "/configuracao"):
+        r = mundo.get(caminho, MEMBRO)
+        assert r.status_code == 404 and r.json()["code"] == "nao_encontrado", caminho
+    assert mundo.comando(cid, "designar", {"corretor_id": BR_A}, MEMBRO).status_code == 404
+    assert mundo.get("/eu", MEMBRO).status_code == 200
     assert mundo.get(f"/{uuid.uuid4()}", DONO).status_code == 404
     assert mundo.get("/nao-e-uuid", DONO).status_code == 404
 
@@ -101,54 +101,52 @@ def test_caso_de_outra_org_e_404(mundo):
     assert mundo.get("", DONO, token="tok_outra_org", org=OUTRA_ORG).json()["itens"] == []
 
 
-def test_visibilidade_por_papel(mundo):
+def test_quem_le_ve_todos_os_casos(mundo):
     cid = mundo.caso()
-    for quem in (DONO, COORD, GERENTE, PC, SEM_PAPEL):      # staff + the first-contact desk see a case that sits at the first contact
+    mundo.ate_corretor(cid, BR_A)
+    for quem in (DONO, COORD, GERENTE, LEITOR):
         assert mundo.get(f"/{cid}", quem).status_code == 200, quem
-    mundo.ate_corretor(cid, CORRETOR_A)
-    assert mundo.get(f"/{cid}", PC).status_code == 404         # it left the first contact
-    assert mundo.get(f"/{cid}", CORRETOR_A).status_code == 200
-    assert mundo.get(f"/{cid}", CORRETOR_B).status_code == 404
-    assert mundo.get(f"/{cid}", COORD).status_code == 200
+        assert [i["id"] for i in mundo.get("?aba=todos", quem).json()["itens"]] == [cid]
 
 
 def test_comando_desconhecido_404_e_papel_403(mundo):
     cid = mundo.caso()
     assert mundo.comando(cid, "nao_existe", {}).status_code == 404
-    r = mundo.comando(cid, "encaminhar", {"proximo_passo": "x"}, COORD)
+    r = mundo.comando(cid, "marcar_visita", {"data": mundo.dia(1)}, COORD)
     assert r.status_code == 403 and r.json()["code"] == "papel_insuficiente"
+    assert mundo.comando(cid, "designar", {"corretor_id": BR_A}, LEITOR).status_code == 403
 
 
 def test_replay_nao_cria_nada(mundo):
     cid = mundo.caso()
     chave = str(uuid.uuid4())
-    corpo = {"canal": "whatsapp", "resultado": "sem_resposta", "expected_version": mundo.servico.carregar(ORG, cid).versao}
-    r1 = mundo.chamar("POST", f"/{cid}/comandos/registrar_contato", PC, corpo, chave=chave)
+    corpo = {"corretor_id": BR_A, "expected_version": mundo.servico.carregar(ORG, cid).versao}
+    r1 = mundo.chamar("POST", f"/{cid}/comandos/designar", COORD, corpo, chave=chave)
     n = len(mundo.servico.carregar(ORG, cid).eventos)
-    r2 = mundo.chamar("POST", f"/{cid}/comandos/registrar_contato", PC, corpo, chave=chave)
+    r2 = mundo.chamar("POST", f"/{cid}/comandos/designar", COORD, corpo, chave=chave)
     assert r1.status_code == r2.status_code == 200 and r2.headers.get("Idempotent-Replayed") == "true"
     assert r1.json() == r2.json() and len(mundo.servico.carregar(ORG, cid).eventos) == n
-    r3 = mundo.chamar("POST", f"/{cid}/comandos/registrar_contato", PC, {**corpo, "resultado": "respondeu"}, chave=chave)
+    r3 = mundo.chamar("POST", f"/{cid}/comandos/designar", COORD, {**corpo, "corretor_id": str(uuid.uuid4())}, chave=chave)
     assert r3.status_code == 422 and r3.json()["code"] == "idempotency_key_reuse"
 
 
 def test_sem_chave_de_idempotencia_422(mundo):
     cid = mundo.caso()
-    r = mundo.chamar("POST", f"/{cid}/comandos/registrar_contato", PC, {"canal": "whatsapp", "resultado": "respondeu", "expected_version": 1}, chave=None)
+    r = mundo.chamar("POST", f"/{cid}/comandos/designar", COORD, {"corretor_id": BR_A, "expected_version": 1}, chave=None)
     assert r.status_code == 422 and r.json()["code"] == "idempotency_key_obrigatoria"
 
 
 def test_versao_desatualizada_409_e_expected_version_obrigatorio(mundo):
     cid = mundo.caso()
-    r = mundo.chamar("POST", f"/{cid}/comandos/registrar_contato", PC, {"canal": "whatsapp", "resultado": "respondeu", "expected_version": 99})
+    r = mundo.chamar("POST", f"/{cid}/comandos/designar", COORD, {"corretor_id": BR_A, "expected_version": 99})
     assert r.status_code == 409 and r.json()["code"] == "versao_desatualizada"
-    r = mundo.chamar("POST", f"/{cid}/comandos/registrar_contato", PC, {"canal": "whatsapp", "resultado": "respondeu"})
+    r = mundo.chamar("POST", f"/{cid}/comandos/designar", COORD, {"corretor_id": BR_A})
     assert r.status_code == 422 and r.json()["code"] == "expected_version_obrigatorio"
 
 
 def test_corpo_estrito_campo_desconhecido_422(mundo):
     cid = mundo.caso()
-    assert mundo.comando(cid, "registrar_contato", {"canal": "whatsapp", "resultado": "respondeu", "extra": 1}, PC).status_code == 422
+    assert mundo.comando(cid, "designar", {"corretor_id": BR_A, "extra": 1}, COORD).status_code == 422
 
 
 def test_toda_rota_declara_o_tier_service():
@@ -156,7 +154,7 @@ def test_toda_rota_declara_o_tier_service():
     arvore = ast.parse((pathlib.Path(__file__).resolve().parents[3] / "app" / "modules" / "pre_venda" / "router.py").read_text())
     rotas = [f for f in ast.walk(arvore) if isinstance(f, ast.AsyncFunctionDef) and any(
         isinstance(d, ast.Call) and getattr(d.func, "attr", "") in ("get", "post", "put") for d in f.decorator_list)]
-    assert len(rotas) == 9
+    assert len(rotas) == 10
     for f in rotas:
         tiers = [d for d in f.decorator_list if isinstance(d, ast.Call) and getattr(d.func, "id", "") == "access_tier"]
         assert tiers and tiers[0].args[0].value == "service", f.name

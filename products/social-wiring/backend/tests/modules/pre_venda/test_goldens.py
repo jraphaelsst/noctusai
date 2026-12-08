@@ -12,7 +12,9 @@ import re
 from pathlib import Path
 from typing import Any
 
-from .conftest import CORRETOR_A, CORRETOR_B, COORD, DONO, PC, SEM_PAPEL, Mundo
+from datetime import date
+
+from .conftest import BR_A, BR_B, BR_INATIVO, COORD, DESDE, DONO, GERENTE, LEITOR, MEMBRO, ORG, Mundo
 
 CONTRACT_OF = ("products/social-wiring/projects/pre-venda-goldens/**",)
 
@@ -67,74 +69,84 @@ class Colecao:
 def construir() -> dict[str, dict[str, Any]]:
     m = Mundo()
     g = Colecao()
-    m.configurar(roteiros=[{"chave": "primeiro_contato", "titulo": "Primeiro contato", "quando_usar": "Cliente acabou de chegar", "mensagens": ["Olá {nome}, vi seu interesse no imóvel {imovel}."],
-                            "proxima_acao": "Registrar o contato"}],
-                 motivos=[{"chave": "sem_interesse", "rotulo": "Sem interesse"}], prazos={"primeiro_contato_horas": 2, "coordenacao_horas": 24, "aceite_horas": 4})
-    m.repo.gravar_papeis("00000000-0000-4000-8000-0000000000a1", SEM_PAPEL, [], "t")
+    m.configurar(motivos=[{"chave": "sem_interesse", "rotulo": "Sem interesse"}, {"chave": "comprou_outro", "rotulo": "Comprou com outra pessoa"}],
+                 entrada={"ativo": True, "desde": DESDE.isoformat(), "conferir_ate": "2026-12-07", "fontes": ["meta"]})
 
-    g.cap("eu_contato", m.get("/eu", PC))
+    g.cap("eu_coordenacao", m.get("/eu", COORD))
+    g.cap("eu_membro_sem_papel", m.get("/eu", MEMBRO))
     g.cap("configuracao", m.get("/configuracao", DONO))
-    g.cap("equipe", m.get("/equipe", COORD))
+    g.cap("equipe", m.get("/equipe", DONO))
+    g.cap("corretores", m.get("/corretores", COORD))
     cid = m.caso(imovel="AP001")
-    g.cap("lista_contato", m.get("?fila=contato", PC))
-    g.cap("ficha_novo", m.get(f"/{cid}", PC))
+    g.cap("lista_tarefas_coordenacao", m.get("?aba=tarefas", COORD))
+    g.cap("lista_tarefas_gerencia_vazia", m.get("?aba=tarefas", GERENTE))
+    g.cap("ficha_novo", m.get(f"/{cid}", COORD))
 
-    def cmd(nome: str, corpo: dict, user: str, golden: str | None = None) -> None:
-        corpo = {**corpo, "expected_version": m.servico.carregar("00000000-0000-4000-8000-0000000000a1", cid).versao}
-        r = m.chamar("POST", f"/{cid}/comandos/{nome}", user, corpo)
+    def cmd(nome: str, corpo: dict, user: str, golden: str | None = None, caso: str = cid) -> None:
+        corpo = {**corpo, "expected_version": m.servico.carregar(ORG, caso).versao}
+        r = m.chamar("POST", f"/{caso}/comandos/{nome}", user, corpo)
         assert r.status_code == 200, (nome, r.text)
         g.cap(golden or f"cmd_{nome}", r)
         m.relogio.avancar(minutes=7)
 
-    cmd("registrar_contato", {"canal": "whatsapp", "resultado": "respondeu"}, PC)
-    cmd("classificar_contato", {"tipo_contato": "comprador"}, PC)
-    cmd("salvar_perfil", {"campos": {"operacao": "comprar", "regiao": "Centro", "quartos": "3 quartos"}}, PC)
-    cmd("definir_etapa", {"para": "perfil_basico"}, PC)
-    g.cap("ficha_perfil_basico", m.get(f"/{cid}", PC))
-    cmd("encaminhar", {"proximo_passo": "Ligar amanhã cedo", "interesse": "Apartamento de 3 quartos", "temperatura": "quente"}, PC)
-    g.cap("lista_coordenacao", m.get("?fila=coordenacao", COORD))
-    cmd("registrar_cobranca", {}, COORD)
-    g.cap("ficha_cobranca", m.get(f"/{cid}", COORD))
-    cmd("designar", {"user_id": CORRETOR_A}, COORD)
-    g.cap("ficha_aguardando_aceite", m.get(f"/{cid}", CORRETOR_A))
-    cmd("recusar", {"motivo": "Fora da minha região"}, CORRETOR_A)
-    cmd("designar", {"user_id": CORRETOR_B}, COORD, "cmd_designar_novamente")
-    cmd("aceitar", {}, CORRETOR_B)
-    cmd("agendar_visita", {"data": "2026-12-20T10:00:00+00:00"}, CORRETOR_B)
-    cmd("visita_resultado", {"resultado": "realizada_com_interesse"}, CORRETOR_B)
-    cmd("registrar_proposta", {"processo_id": "00000000-0000-4000-8000-0000000000c3"}, CORRETOR_B)
-    g.cap("ficha_proposta", m.get(f"/{cid}", CORRETOR_B))
-    cmd("proposta_desfeita", {"processo_id": "00000000-0000-4000-8000-0000000000c3"}, COORD)
-    cmd("devolver", {"motivo": "Cliente pediu outra região"}, CORRETOR_B)
-    cmd("devolver_ao_contato", {"motivo": "Faltou conversar sobre o prazo"}, COORD)
-    cmd("sugerir_descarte", {"motivo_chave": "sem_interesse"}, PC)
-    cmd("recusar_descarte", {"motivo": "Vamos tentar mais uma vez"}, COORD)
-    cmd("sugerir_descarte", {"motivo": "Sem retorno"}, PC, "cmd_sugerir_descarte_novamente")
-    g.cap("ficha_descarte_pendente", m.get(f"/{cid}", COORD))
-    cmd("confirmar_descarte", {}, COORD)
-    g.cap("ficha_encerrado", m.get(f"/{cid}", COORD))
-    g.cap("lista_encerrados", m.get("?situacao=encerrados", COORD))
-    cmd("reabrir", {"motivo": "Cliente voltou"}, COORD)
-    g.cap("conversa", m.get(f"/{cid}/conversa", DONO))
+    cmd("anotar", {"texto": "Cliente prefere falar de manhã."}, COORD)
+    cmd("designar", {"corretor_id": BR_A}, COORD)
+    g.cap("lista_tarefas_gerencia_antes_do_prazo", m.get("?aba=tarefas", GERENTE))
+    m.relogio.avancar(days=1)
+    g.cap("lista_tarefas_gerencia_no_prazo", m.get("?aba=tarefas", GERENTE))
+    cmd("designar", {"corretor_id": BR_B}, COORD, "cmd_designar_trocando_o_corretor")
+    cmd("marcar_visita", {"data": m.dia(3)}, GERENTE)
+    g.cap("ficha_visita_marcada", m.get(f"/{cid}", GERENTE))
+    cmd("visita_resultado", {"aconteceu": True}, GERENTE)
+    cmd("continuar_conversa", {"proximo_passo": "O corretor vai ligar com a simulação", "volta_em": m.dia(4)}, GERENTE)
+    g.cap("ficha_conversando", m.get(f"/{cid}", GERENTE))
+    cmd("marcar_sem_resposta", {}, GERENTE)
+    g.cap("lista_tarefas_gerencia_sem_resposta", m.get("?aba=tarefas", GERENTE))
+    cmd("cliente_respondeu", {}, GERENTE)
+    cmd("tentar_depois", {"volta_em": m.dia(6)}, GERENTE)
+    cmd("salvar_perfil", {"campos": {"operacao": "comprar", "regiao": "Centro", "faixa_valor": "até 500 mil"}}, COORD)
+    g.cap("ficha_perfil", m.get(f"/{cid}", DONO))
+    cmd("encerrar", {"motivo_chave": "sem_interesse", "motivo": "Disse que desistiu da compra"}, GERENTE)
+    g.cap("ficha_encerrado", m.get(f"/{cid}", GERENTE))
+    g.cap("lista_encerrados", m.get("?aba=encerrados", GERENTE))
+    cmd("reabrir", {}, GERENTE)
+    cmd("registrar_proposta", {"processo_id": "00000000-0000-4000-8000-0000000000c3"}, GERENTE)
+    g.cap("ficha_proposta", m.get(f"/{cid}", DONO))
 
-    outro = m.caso(imovel="AP002")
-    m.ok(outro, "classificar_contato", {"tipo_contato": "fornecedor"}, PC)
-    r = m.chamar("POST", f"/{outro}/comandos/sugerir_descarte", PC, {"motivo": "Prestador de serviço", "desfecho": "nao_e_lead",
-                                                                     "expected_version": m.servico.carregar("00000000-0000-4000-8000-0000000000a1", outro).versao})
-    g.cap("cmd_sugerir_descarte_nao_e_lead", r)
-    g.cap("lista_outros", m.get("?fila=outros", COORD))
+    sem_visita = m.caso(imovel="AP002")
+    m.ok(sem_visita, "designar", {"corretor_id": BR_A}, COORD)
+    m.ok(sem_visita, "marcar_visita", {"data": m.dia(0)}, GERENTE)
+    cmd("visita_resultado", {"aconteceu": False}, GERENTE, "cmd_visita_nao_aconteceu", caso=sem_visita)
+
+    # an imported lead (before the cut-over day) opens as "conferir", with the broker the lead already had
+    antigo = m.caso(entrada=date(2026, 12, 3), corretor=BR_A, imovel="AP001")
+    g.cap("ficha_conferir", m.get(f"/{antigo}", GERENTE))
+    g.cap("lista_tarefas_dono", m.get("?aba=tarefas", DONO))
+    cmd("conferir", {"situacao": "visita_marcada", "data": m.dia(2)}, GERENTE, caso=antigo)
+
+    novo = m.caso(imovel="AP003")
+    g.cap("lista_todos_filtrada", m.get(f"?aba=todos&corretor={BR_A}&situacao=visita_marcada", LEITOR))
+    g.cap("lista_busca", m.get("?aba=todos&q=AP001", DONO))
+    g.cap("numeros", m.get("/numeros", DONO))
 
     g.cap("put_configuracao", m.chamar("PUT", "/configuracao", DONO, {"versao_base": 1, "conteudo": {"ativo": True, "motivos": [{"chave": "sem_interesse", "rotulo": "Sem interesse"}]}}))
-    g.cap("put_equipe", m.chamar("PUT", f"/equipe/{SEM_PAPEL}", DONO, {"papeis": ["primeiro_contato"]}))
+    g.cap("put_equipe", m.chamar("PUT", f"/equipe/{LEITOR}", DONO, {"papeis": ["gerencia"]}))
 
     # refusals
+    versao = lambda c: m.servico.carregar(ORG, c).versao  # noqa: E731
     g.cap("err_401_sem_token", m.chamar("GET", "/eu", DONO, token=None))
-    g.cap("err_403_papel", m.chamar("POST", f"/{outro}/comandos/encaminhar", COORD, {"proximo_passo": "x", "expected_version": 1}))
-    g.cap("err_404_corretor_nao_designado", m.get(f"/{outro}", CORRETOR_A))
-    g.cap("err_409_versao", m.chamar("POST", f"/{outro}/comandos/registrar_contato", PC, {"canal": "whatsapp", "resultado": "respondeu", "expected_version": 1}))
-    g.cap("err_409_transicao", m.chamar("POST", f"/{outro}/comandos/aceitar", DONO, {"expected_version": m.servico.carregar("00000000-0000-4000-8000-0000000000a1", outro).versao}))
-    g.cap("err_422_resumo", m.chamar("POST", f"/{cid}/comandos/encaminhar", PC, {"expected_version": m.servico.carregar("00000000-0000-4000-8000-0000000000a1", cid).versao}))
-    g.cap("err_422_campo", m.chamar("POST", f"/{cid}/comandos/salvar_perfil", PC, {"campos": {"inexistente": "x"}, "expected_version": m.servico.carregar("00000000-0000-4000-8000-0000000000a1", cid).versao}))
+    g.cap("err_403_papel", m.chamar("POST", f"/{novo}/comandos/marcar_visita", COORD, {"data": m.dia(1), "expected_version": versao(novo)}))
+    g.cap("err_403_leitor_nao_comanda", m.chamar("POST", f"/{novo}/comandos/designar", LEITOR, {"corretor_id": BR_A, "expected_version": versao(novo)}))
+    g.cap("err_404_membro_sem_papel", m.get(f"/{novo}", MEMBRO))
+    g.cap("err_404_membro_lista", m.get("?aba=todos", MEMBRO))
+    g.cap("err_409_versao", m.chamar("POST", f"/{novo}/comandos/designar", COORD, {"corretor_id": BR_A, "expected_version": 99}))
+    g.cap("err_409_transicao", m.chamar("POST", f"/{novo}/comandos/cliente_respondeu", GERENTE, {"expected_version": versao(novo)}))
+    g.cap("err_422_corretor", m.chamar("POST", f"/{novo}/comandos/designar", COORD, {"corretor_id": BR_INATIVO, "expected_version": versao(novo)}))
+    m.ok(novo, "designar", {"corretor_id": BR_B}, COORD)
+    g.cap("err_422_motivo", m.chamar("POST", f"/{novo}/comandos/encerrar", GERENTE, {"expected_version": versao(novo)}))
+    g.cap("err_422_data_passada", m.chamar("POST", f"/{novo}/comandos/marcar_visita", GERENTE, {"data": m.dia(-1), "expected_version": versao(novo)}))
+    g.cap("err_422_volta_hoje", m.chamar("POST", f"/{novo}/comandos/tentar_depois", GERENTE, {"volta_em": m.dia(0), "expected_version": versao(novo)}))
+    g.cap("err_422_campo", m.chamar("POST", f"/{novo}/comandos/salvar_perfil", GERENTE, {"campos": {"inexistente": "x"}, "expected_version": versao(novo)}))
     return g.itens
 
 

@@ -20,7 +20,7 @@ from noctusai_lib.domain.event_store import ANY_VERSION, FakeEventStore
 
 from app.modules.pre_venda import catalogo as cat
 
-from .conftest import CORRETOR_A, COORD, ORG, PC, Mundo
+from .conftest import BR_A, BR_B, COORD, GERENTE, ORG, Mundo
 
 RAIZ = Path(__file__).resolve().parents[6]
 ARQUIVO = RAIZ / "mcp" / "noctusai" / "tests" / "fixtures" / "pre_venda_replay_scenario.json"
@@ -53,20 +53,24 @@ def construir() -> dict[str, Any]:
     m.configurar()
     pessoa = str(uuid.uuid4())
     cid = m.caso(cliente=pessoa)
-    jornada = [("registrar_contato", {"canal": "whatsapp", "resultado": "respondeu"}, PC), ("classificar_contato", {"tipo_contato": "comprador"}, PC),
-               ("encaminhar", {"proximo_passo": "x", "temperatura": "quente"}, PC), ("registrar_cobranca", {}, COORD),
-               ("designar", {"user_id": CORRETOR_A}, COORD), ("aceitar", {}, CORRETOR_A), ("agendar_visita", {"data": "2026-12-20"}, CORRETOR_A),
-               ("registrar_proposta", {"processo_id": str(uuid.uuid4())}, CORRETOR_A)]
+    jornada = [("anotar", {"texto": "x"}, COORD), ("designar", {"corretor_id": BR_A}, COORD), ("marcar_visita", {"data": m.dia(2)}, GERENTE),
+               ("visita_resultado", {"aconteceu": True}, GERENTE), ("continuar_conversa", {"proximo_passo": "x", "volta_em": m.dia(3)}, GERENTE),
+               ("marcar_sem_resposta", {}, GERENTE), ("cliente_respondeu", {}, GERENTE), ("tentar_depois", {"volta_em": m.dia(6)}, GERENTE),
+               ("designar", {"corretor_id": BR_B}, COORD), ("salvar_perfil", {"campos": {"regiao": "Centro"}}, GERENTE),
+               ("registrar_proposta", {"processo_id": str(uuid.uuid4())}, GERENTE)]
     for cmd, corpo, quem in jornada:
         m.ok(cid, cmd, corpo, quem)
         m.relogio.avancar(minutes=3)
     m.lead(cliente=pessoa)                                                   # re-entry onto the open case
     m.intake.rodar(reconciliar=False)
-    outro = m.caso()                                                         # a second person, closed as not-a-lead
-    m.ok(outro, "classificar_contato", {"tipo_contato": "fornecedor"}, PC)
-    m.ok(outro, "sugerir_descarte", {"motivo": "x", "desfecho": "nao_e_lead"}, PC)
-    m.ok(outro, "confirmar_descarte", {}, COORD)
-    m.ok(outro, "reabrir", {"motivo": "x"}, COORD)
+    outro = m.caso()                                                         # a second person, closed then reopened
+    m.ok(outro, "designar", {"corretor_id": BR_A}, COORD)
+    m.ok(outro, "encerrar", {"motivo": "x"}, GERENTE)
+    m.ok(outro, "reabrir", {}, GERENTE)
+    m.configurar(entrada={"ativo": True, "desde": "2026-12-01T00:00:00+00:00", "conferir_ate": m.dia(0), "fontes": ["meta"]})
+    from datetime import date
+    imp = m.caso(entrada=date(2026, 12, 3), corretor=BR_B)                   # imported: opens as `conferir`, with the broker it had
+    m.ok(imp, "conferir", {"situacao": "visitou"}, GERENTE)
     # redelivery: the very same append again must answer `replayed` and change nothing
     primeiro = es.gravado[0]
     # a second OPEN case for a person who already has one: the unique index must refuse the whole append

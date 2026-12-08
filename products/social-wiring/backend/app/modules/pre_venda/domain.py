@@ -1,19 +1,20 @@
 """Pure domain of a pre_venda case: the FOLD of its stream and the DECISIONS (command -> events). No IO, no clock reads (the caller passes `agora`).
 
-Qualification is advisory: nothing here blocks a command because a profile field is missing. Events carry ids and enums, never free text.
+Events carry ids, enums and dates, never free text: the text (next step, note, reason, profile) lives in the dossier and the events point at it.
+Every date is a calendar day of America/Sao_Paulo; there is no weekend or holiday rule (the owner has not defined one). Nothing here sends a message.
 """
 from __future__ import annotations
 
-import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Optional, Sequence
+from zoneinfo import ZoneInfo
 
 from . import catalogo as cat
-from .errors import conflito, invalido, proibido
+from .errors import conflito, invalido
 
-_VARS = re.compile(r"\{(nome|imovel|atendente)\}")
+TZ = ZoneInfo("America/Sao_Paulo")
 
 
 def iso(v: Any) -> str:
@@ -32,11 +33,28 @@ def parse_dt(v: Any) -> Optional[datetime]:
     return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
 
 
+def parse_dia(v: Any) -> Optional[date]:
+    if v in (None, ""):
+        return None
+    if isinstance(v, datetime):
+        return v.date()
+    if isinstance(v, date):
+        return v
+    try:
+        return date.fromisoformat(str(v)[:10])
+    except ValueError:
+        return None
+
+
+def hoje_de(agora: datetime) -> date:
+    return (agora if agora.tzinfo else agora.replace(tzinfo=timezone.utc)).astimezone(TZ).date()
+
+
 @dataclass(frozen=True)
 class Caller:
     user_id: str
     org_id: str
-    papeis: frozenset[str]          # stored roles + dono/admin/corretor from the membership
+    papeis: frozenset[str]          # stored roles + dono/admin from the membership
     nome: Optional[str] = None
 
     @property
@@ -51,6 +69,14 @@ class Caller:
     def pode_ver_equipe(self) -> bool:
         return self.ve_tudo
 
+    @property
+    def faz_tarefas_do_co(self) -> bool:
+        return bool(self.papeis & {cat.DONO, cat.ADMIN, cat.CO})
+
+    @property
+    def faz_tarefas_do_ge(self) -> bool:
+        return bool(self.papeis & {cat.DONO, cat.ADMIN, cat.GE})
+
 
 @dataclass
 class Caso:
@@ -64,30 +90,33 @@ class Caso:
     imovel_codigo: Optional[str] = None
     caso_anterior_id: Optional[str] = None
     entrou_em: Optional[str] = None
-    etapa: str = "novo"
-    etapa_desde: Optional[str] = None
-    com_quem: str = "primeiro_contato"
-    posse_desde: Optional[str] = None
-    corretor_user_id: Optional[str] = None
-    tipo_contato: Optional[str] = None
-    temperatura: Optional[str] = None
-    primeiro_contato_em: Optional[str] = None
-    respondeu_em: Optional[str] = None
-    ultimo_resultado: Optional[str] = None
+    situacao: str = "novo"
+    situacao_desde: Optional[str] = None
+    corretor_id: Optional[str] = None
+    volta_em: Optional[str] = None
+    visita_em: Optional[str] = None
+    visitas: int = 0
+    proximo_passo_id: Optional[str] = None
+    sem_resposta_n: int = 0
+    respondeu_n: int = 0
     reentradas: int = 0
     reentrada_em: Optional[str] = None
-    cobranca_desde: Optional[str] = None
-    descarte: Optional[dict[str, Any]] = None
-    retorno_em: Optional[str] = None
     terminal: bool = False
     encerramento: Optional[str] = None
+    motivo_chave: Optional[str] = None
+    motivo_id: Optional[str] = None
     processos: list[str] = field(default_factory=list)
-    resumo_id: Optional[str] = None
     eventos: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def aberto(self) -> bool:
         return self.existe and not self.terminal
+
+
+def _muda(c: Caso, situacao: str, volta_em: Optional[str], em: str) -> None:
+    if c.situacao != situacao:
+        c.situacao_desde = em
+    c.situacao, c.volta_em = situacao, volta_em
 
 
 def dobrar(caso: Caso, tipo: str, d: dict[str, Any], em: str) -> None:
@@ -96,63 +125,64 @@ def dobrar(caso: Caso, tipo: str, d: dict[str, Any], em: str) -> None:
         caso.cliente_id, caso.fonte, caso.imovel_codigo = d.get("cliente_id"), d.get("fonte"), d.get("imovel_codigo")
         caso.caso_anterior_id, caso.entrou_em = d.get("caso_anterior_id"), d.get("entrou_em") or em
         caso.lead_ids = [d["lead_id"]] if d.get("lead_id") else []
-        caso.etapa, caso.com_quem, caso.etapa_desde, caso.posse_desde = "novo", "primeiro_contato", em, em
+        caso.corretor_id = d.get("corretor_id")
+        caso.situacao, caso.situacao_desde = d.get("situacao_inicial") or "novo", em
+        caso.volta_em = d.get("volta_em")
     elif tipo == "reentrada_registrada":
         caso.reentradas += 1
         caso.reentrada_em = em
         if d.get("lead_id") and d["lead_id"] not in caso.lead_ids:
             caso.lead_ids.append(d["lead_id"])
-    elif tipo == "contato_registrado":
-        caso.primeiro_contato_em = caso.primeiro_contato_em or em
-        caso.ultimo_resultado = d.get("resultado")
-        caso.cobranca_desde = None
-        if d.get("resultado") == "respondeu":
-            caso.respondeu_em = caso.respondeu_em or em
-            if caso.etapa == "novo":
-                caso.etapa, caso.etapa_desde = "em_conversa", em
-    elif tipo == "etapa_definida":
-        caso.etapa, caso.etapa_desde, caso.retorno_em = d["para"], em, d.get("retorno_em")
-    elif tipo == "encaminhado_ao_coordenador":
-        caso.com_quem, caso.posse_desde, caso.resumo_id = "coordenacao", em, d.get("resumo_id")
-        caso.temperatura = d.get("temperatura") or caso.temperatura
-    elif tipo == "devolvido_ao_primeiro_contato":
-        caso.com_quem, caso.posse_desde = "primeiro_contato", em
     elif tipo == "corretor_designado":
-        caso.com_quem, caso.corretor_user_id, caso.posse_desde, caso.cobranca_desde = "corretor_pendente", d["user_id"], em, None
-    elif tipo == "corretor_aceitou":
-        caso.com_quem, caso.posse_desde = "corretor", em
-    elif tipo in ("corretor_recusou", "lead_devolvido"):
-        caso.com_quem, caso.corretor_user_id, caso.posse_desde = "coordenacao", None, em
-    elif tipo == "visita_agendada":
-        caso.etapa, caso.etapa_desde = "visitas", em
-    elif tipo == "descarte_sugerido":
-        caso.descarte = {"desfecho": d.get("desfecho", "descartado"), "motivo_id": d.get("motivo_id"), "motivo_chave": d.get("motivo_chave"), "em": em}
-    elif tipo == "descarte_confirmado":
-        caso.terminal, caso.encerramento, caso.etapa, caso.etapa_desde = True, d.get("desfecho", "descartado"), "descartado", em
-        caso.descarte = None
-    elif tipo == "descarte_recusado":
-        caso.descarte = None
+        caso.corretor_id = d["corretor_id"]
+        if d.get("volta_em"):                                   # first designation: novo -> com_corretor
+            _muda(caso, "com_corretor", d["volta_em"], em)
+    elif tipo == "visita_marcada":
+        caso.visita_em = d["data"]
+        _muda(caso, "visita_marcada", d["volta_em"], em)
+    elif tipo == "visita_feita":
+        caso.visitas += 1
+        caso.visita_em = None
+        _muda(caso, "visitou", d["volta_em"], em)
+    elif tipo == "visita_nao_aconteceu":
+        caso.visita_em = None
+        _muda(caso, "com_corretor", d["volta_em"], em)
+    elif tipo == "conversa_continuada":
+        caso.proximo_passo_id = d.get("proximo_passo_id")
+        _muda(caso, "conversando", d["volta_em"], em)
+    elif tipo == "cliente_sem_resposta":
+        caso.sem_resposta_n += 1
+        _muda(caso, "sem_resposta", d["volta_em"], em)
+    elif tipo == "cliente_respondeu":
+        caso.respondeu_n += 1
+        _muda(caso, "com_corretor", d["volta_em"], em)
+    elif tipo == "adiado":
+        caso.volta_em = d["volta_em"]
+    elif tipo == "situacao_conferida":
+        if d["situacao"] == "visitou":
+            caso.visitas += 1
+        caso.visita_em = d.get("data") if d["situacao"] == "visita_marcada" else None
+        _muda(caso, d["situacao"], d.get("volta_em"), em)
+    elif tipo == "caso_encerrado":
+        caso.terminal, caso.encerramento, caso.motivo_chave, caso.motivo_id = True, "descartado", d.get("motivo_chave"), d.get("motivo_id")
+        caso.visita_em = None
+        _muda(caso, "encerrado", None, em)
     elif tipo == "caso_reaberto":
-        caso.terminal, caso.encerramento, caso.etapa, caso.etapa_desde = False, None, "em_conversa", em
-        caso.com_quem, caso.posse_desde = "coordenacao", em
+        caso.terminal, caso.encerramento, caso.motivo_chave, caso.motivo_id = False, None, None, None
+        _muda(caso, d["situacao"], d.get("volta_em"), em)
     elif tipo == "proposta_vinculada":
         if d["processo_id"] not in caso.processos:
             caso.processos.append(d["processo_id"])
-        caso.etapa, caso.etapa_desde = "proposta", em
-    elif tipo == "proposta_desfeita":
-        caso.processos = [p for p in caso.processos if p != d["processo_id"]]
-        if not caso.processos and caso.etapa == "proposta":
-            caso.etapa, caso.etapa_desde = "visitas", em
-    elif tipo == "contato_classificado":
-        caso.tipo_contato = d["para"]
-    elif tipo == "cliente_cobrou_retorno":
-        caso.cobranca_desde = em
+        caso.visita_em = None
+        _muda(caso, "proposta", None, em)
     elif tipo == "cliente_unificado":
         caso.cliente_id = d.get("para_cliente_id") or caso.cliente_id
         if d.get("encerrar"):
             caso.terminal, caso.encerramento = True, "unificado"
+            _muda(caso, "encerrado", None, em)
     elif tipo == "pessoa_removida":
         caso.terminal, caso.encerramento = True, "pessoa_removida"
+        _muda(caso, "encerrado", None, em)
 
 
 def fold(org_id: str, caso_id: str, events: Sequence[Any]) -> Caso:
@@ -170,24 +200,11 @@ def fold(org_id: str, caso_id: str, events: Sequence[Any]) -> Caso:
 
 
 def pode_ver(caller: Caller, caso: Caso) -> bool:
-    if not caso.existe:
-        return False
-    if caller.ve_tudo:
-        return True
-    if cat.PC in caller.papeis and caso.com_quem == "primeiro_contato":
-        return True
-    return caso.corretor_user_id is not None and caso.corretor_user_id == caller.user_id
+    return caso.existe and caller.ve_tudo
 
 
-def papeis_no_caso(caller: Caller, caso: Caso) -> frozenset[str]:
-    extra = {cat.BR} if caso.corretor_user_id and caso.corretor_user_id == caller.user_id else set()
-    return frozenset(caller.papeis | extra)
-
-
-def pode_comando(caller: Caller, caso: Caso, comando: str) -> bool:
-    if caller.is_dono:
-        return True
-    return bool(papeis_no_caso(caller, caso) & cat.PERMISSOES[comando])
+def pode_comando(caller: Caller, comando: str) -> bool:
+    return caller.is_dono or bool(caller.papeis & cat.PERMISSOES[comando])
 
 
 # --------------------------------------------------------------------------- decisions
@@ -207,35 +224,29 @@ class Ctx:
     config_versao: int
     comando_id: str                       # effective idempotency key (a uuid)
     motivos_validos: tuple[str, ...] = ()
-    membros_validos: frozenset[str] = frozenset()
-    prazo_nutrir_dias: Optional[int] = None
+    corretores_validos: frozenset[str] = frozenset()
+
+    @property
+    def hoje(self) -> date:
+        return hoje_de(self.agora)
 
 
 def _id(ctx: Ctx, nome: str) -> str:
     return str(uuid.uuid5(uuid.UUID(ctx.comando_id), nome))
 
 
-def _nao_terminal(c: Caso) -> None:
-    if not c.aberto:
+def _acompanhavel(c: Caso) -> bool:
+    """Open and still in this flow (a case with a proposal belongs to the post-proposal flow)."""
+    return c.aberto and c.situacao != "proposta"
+
+
+def _de(c: Caso, *situacoes: str) -> None:
+    if not (c.aberto and c.situacao in situacoes):
         raise conflito("transicao_invalida")
 
 
-def _motivo(body: dict[str, Any], ctx: Ctx, *, obrigatorio: bool = True) -> tuple[dict[str, Any], list[tuple[str, str, dict[str, Any]]]]:
-    texto = (body.get("motivo") or "").strip()
-    chave = body.get("motivo_chave")
-    if obrigatorio and not texto and not chave:
-        raise invalido("motivo_obrigatorio")
-    if chave and ctx.motivos_validos and chave not in ctx.motivos_validos:
-        raise invalido("campo_invalido", campos=[{"chave": "motivo_chave", "mensagem": "Valor não permitido."}])
-    dados: dict[str, Any] = {}
-    corpos: list[tuple[str, str, dict[str, Any]]] = []
-    if chave:
-        dados["motivo_chave"] = chave
-    if texto:
-        mid = _id(ctx, "motivo")
-        dados["motivo_id"] = mid
-        corpos.append(("motivo", mid, {"texto": texto}))
-    return dados, corpos
+def _data_campo(chave: str, mensagem: str = "A data não pode ser anterior à permitida.") -> Exception:
+    return invalido("campo_invalido", mensagem, campos=[{"chave": chave, "mensagem": mensagem}])
 
 
 def validar_criterios(campos: dict[str, Any]) -> dict[str, Any]:
@@ -259,170 +270,123 @@ def validar_criterios(campos: dict[str, Any]) -> dict[str, Any]:
     return limpo
 
 
-def faltando(criterios: dict[str, Any], etapa: str) -> list[str]:
-    alvo = cat.QUALIFICACAO.get(etapa) or cat.QUALIFICACAO["qualificado"]
-    return [k for k in alvo if not criterios.get(k)]
-
-
-def decidir(comando: str, body: dict[str, Any], c: Caso, caller: Caller, ctx: Ctx, criterios: Optional[dict[str, Any]] = None) -> Decisao:
+def decidir(comando: str, body: dict[str, Any], c: Caso, ctx: Ctx) -> Decisao:
     cfg = {"config_versao": ctx.config_versao}
+    hoje, amanha = ctx.hoje, ctx.hoje + timedelta(days=1)
 
     def ev(tipo: str, **d: Any) -> tuple[str, dict[str, Any]]:
         return tipo, {**d, **cfg}
 
-    if comando == "registrar_contato":
-        _nao_terminal(c)
-        return Decisao([ev("contato_registrado", canal=body["canal"], resultado=body["resultado"])])
-    if comando == "salvar_perfil":
-        _nao_terminal(c)
-        limpo = validar_criterios(body["campos"])
-        return Decisao([ev("perfil_atualizado", campos=sorted(limpo))], mesclar_criterios=limpo)
-    if comando == "definir_etapa":
-        _nao_terminal(c)
-        para = body["para"]
-        if para not in cat.ETAPAS_DEFINIVEIS:
-            raise invalido("campo_invalido", campos=[{"chave": "para", "mensagem": "Valor não permitido."}])
-        if c.etapa in cat.ETAPAS_TRAVADAS or para == c.etapa:
-            raise conflito("transicao_invalida")
-        retorno = body.get("retorno_em")
-        if para == "nutrir" and not retorno and ctx.prazo_nutrir_dias:
-            retorno = (ctx.agora + timedelta(days=ctx.prazo_nutrir_dias)).date()
-        crit = criterios or {}
-        return Decisao([ev("etapa_definida", de=c.etapa, para=para, faltando=faltando(crit, para), retorno_em=iso(retorno) if retorno else None)])
-    if comando == "encaminhar":
-        _nao_terminal(c)
-        if c.com_quem != "primeiro_contato":
-            raise conflito("transicao_invalida")
-        passo = (body.get("proximo_passo") or "").strip()
-        if not passo:
-            raise invalido("resumo_obrigatorio")
-        rid = _id(ctx, "resumo")
-        resumo = {k: (body.get(k) or "").strip() for k in ("interesse", "orcamento", "prazo", "situacao", "observacoes") if (body.get(k) or "").strip()}
-        resumo["proximo_passo"] = passo
-        if body.get("temperatura"):
-            resumo["temperatura"] = body["temperatura"]
-        dados = {"resumo_id": rid}
-        if body.get("temperatura"):
-            dados["temperatura"] = body["temperatura"]
-        return Decisao([ev("encaminhado_ao_coordenador", **dados)], corpos=[("resumo", rid, resumo)])
-    if comando == "devolver_ao_contato":
-        _nao_terminal(c)
-        if c.com_quem != "coordenacao":
-            raise conflito("transicao_invalida")
-        dados, corpos = _motivo(body, ctx)
-        return Decisao([ev("devolvido_ao_primeiro_contato", **dados)], corpos=corpos)
     if comando == "designar":
-        _nao_terminal(c)
-        uid = str(body["user_id"])
-        if uid not in ctx.membros_validos:
-            raise invalido("participante_invalido")
-        if c.corretor_user_id == uid or c.com_quem == "primeiro_contato":      # nothing is designated before the hand-off to the coordinator
+        if not _acompanhavel(c):
             raise conflito("transicao_invalida")
-        return Decisao([ev("corretor_designado", user_id=uid)])
-    if comando == "aceitar":
-        _nao_terminal(c)
-        if c.com_quem != "corretor_pendente":
+        cid = str(body["corretor_id"])
+        if cid not in ctx.corretores_validos:
+            raise invalido("corretor_invalido")
+        if c.situacao != "novo" and c.corretor_id == cid:
             raise conflito("transicao_invalida")
-        return Decisao([ev("corretor_aceitou")])
-    if comando in ("recusar", "devolver"):
-        _nao_terminal(c)
-        if c.com_quem != ("corretor_pendente" if comando == "recusar" else "corretor"):
-            raise conflito("transicao_invalida")
-        dados, corpos = _motivo(body, ctx)
-        return Decisao([ev("corretor_recusou" if comando == "recusar" else "lead_devolvido", **dados)], corpos=corpos)
-    if comando == "agendar_visita":
-        _nao_terminal(c)
-        if not c.corretor_user_id or c.etapa == "proposta":
-            raise conflito("transicao_invalida")
-        dados = {"data": iso(body["data"])}
-        if body.get("roteiro_chave"):
-            dados["roteiro_chave"] = body["roteiro_chave"]
-        return Decisao([ev("visita_agendada", **dados)])
+        dados: dict[str, Any] = {"corretor_id": cid}
+        if c.situacao == "novo":                                # the first choice starts the follow-up clock; later ones only change the broker
+            dados["volta_em"] = iso(amanha)
+        return Decisao([ev("corretor_designado", **dados)])
+    if comando == "marcar_visita":
+        _de(c, "com_corretor", "conversando", "visita_marcada", "visitou", "sem_resposta")
+        if body["data"] < hoje:
+            raise _data_campo("data", "A data da visita não pode ser anterior a hoje.")
+        return Decisao([ev("visita_marcada", data=iso(body["data"]), volta_em=iso(body["data"] + timedelta(days=1)))])
     if comando == "visita_resultado":
-        _nao_terminal(c)
-        if c.etapa != "visitas":
+        _de(c, "visita_marcada")
+        return Decisao([ev("visita_feita" if body["aconteceu"] else "visita_nao_aconteceu", volta_em=iso(hoje))])
+    if comando == "continuar_conversa":
+        _de(c, "com_corretor", "conversando", "visitou", "sem_resposta")
+        if body["volta_em"] < amanha:
+            raise _data_campo("volta_em", "A data de retorno deve ser a partir de amanhã.")
+        pid = _id(ctx, "passo")
+        return Decisao([ev("conversa_continuada", proximo_passo_id=pid, volta_em=iso(body["volta_em"]))], corpos=[("passo", pid, {"texto": body["proximo_passo"].strip()})])
+    if comando == "marcar_sem_resposta":
+        _de(c, "com_corretor", "conversando", "visita_marcada", "visitou")
+        return Decisao([ev("cliente_sem_resposta", volta_em=iso(hoje))])
+    if comando == "cliente_respondeu":
+        _de(c, "sem_resposta")
+        return Decisao([ev("cliente_respondeu", volta_em=iso(amanha))])
+    if comando == "tentar_depois":
+        _de(c, "com_corretor", "conversando", "visita_marcada", "visitou", "sem_resposta")
+        if body["volta_em"] < amanha:
+            raise _data_campo("volta_em", "A data de retorno deve ser a partir de amanhã.")
+        return Decisao([ev("adiado", volta_em=iso(body["volta_em"]))])
+    if comando == "encerrar":
+        if not _acompanhavel(c):
             raise conflito("transicao_invalida")
-        return Decisao([ev("visita_resultado_registrado", resultado=body["resultado"])])
-    if comando == "sugerir_descarte":
-        _nao_terminal(c)
-        if c.descarte or c.processos:
-            raise conflito("transicao_invalida")
-        desfecho = body.get("desfecho") or "descartado"
-        if desfecho == "nao_e_lead" and c.tipo_contato not in cat.FORA_DO_FUNIL:
-            raise conflito("transicao_invalida")
-        dados, corpos = _motivo(body, ctx)
-        return Decisao([ev("descarte_sugerido", desfecho=desfecho, **dados)], corpos=corpos)
-    if comando in ("confirmar_descarte", "recusar_descarte"):
-        _nao_terminal(c)
-        if not c.descarte:
-            raise conflito("transicao_invalida")
-        if comando == "confirmar_descarte":
-            return Decisao([ev("descarte_confirmado", desfecho=c.descarte["desfecho"])])
-        dados, corpos = _motivo(body, ctx, obrigatorio=False)
-        return Decisao([ev("descarte_recusado", **dados)], corpos=corpos)
+        texto, chave = (body.get("motivo") or "").strip(), body.get("motivo_chave")
+        if not texto and not chave:
+            raise invalido("motivo_obrigatorio")
+        if chave and ctx.motivos_validos and chave not in ctx.motivos_validos:
+            raise invalido("campo_invalido", campos=[{"chave": "motivo_chave", "mensagem": "Valor não permitido."}])
+        dados = {}
+        corpos: list[tuple[str, str, dict[str, Any]]] = []
+        if chave:
+            dados["motivo_chave"] = chave
+        if texto:
+            dados["motivo_id"] = _id(ctx, "motivo")
+            corpos.append(("motivo", dados["motivo_id"], {"texto": texto}))
+        return Decisao([ev("caso_encerrado", **dados)], corpos=corpos)
     if comando == "reabrir":
         if not (c.terminal and c.encerramento in cat.ENCERRAMENTOS_REABRIVEIS):
             raise conflito("transicao_invalida")
-        dados, corpos = _motivo(body, ctx)
-        return Decisao([ev("caso_reaberto", **dados)], corpos=corpos)
+        if c.corretor_id:
+            return Decisao([ev("caso_reaberto", situacao="com_corretor", volta_em=iso(hoje))])
+        return Decisao([ev("caso_reaberto", situacao="novo")])
     if comando == "registrar_proposta":
-        _nao_terminal(c)
+        if not c.aberto:
+            raise conflito("transicao_invalida")
         pid = str(body["processo_id"])
-        if not c.corretor_user_id or pid in c.processos:
+        if pid in c.processos:
             raise conflito("transicao_invalida")
         return Decisao([ev("proposta_vinculada", processo_id=pid)])
-    if comando == "proposta_desfeita":
-        _nao_terminal(c)
-        pid = str(body["processo_id"])
-        if pid not in c.processos:
+    if comando == "conferir":
+        _de(c, "conferir")
+        sit, data = body["situacao"], body.get("data")
+        if data is not None and sit != "visita_marcada":
+            raise _data_campo("data", "A data só vale para visita marcada.")
+        dados = {"situacao": sit}
+        if sit == "visita_marcada" and data is not None:
+            dados["data"], dados["volta_em"] = iso(data), iso(data + timedelta(days=1))
+        elif sit != "novo":
+            dados["volta_em"] = iso(hoje)
+        return Decisao([ev("situacao_conferida", **dados)])
+    if comando == "anotar":
+        if not c.existe:
             raise conflito("transicao_invalida")
-        return Decisao([ev("proposta_desfeita", processo_id=pid, ultimo=len(c.processos) == 1)])
-    if comando == "classificar_contato":
-        _nao_terminal(c)
-        if body["tipo_contato"] == c.tipo_contato:
+        nid = _id(ctx, "nota")
+        return Decisao([ev("anotacao_registrada", nota_id=nid)], corpos=[("nota", nid, {"texto": body["texto"].strip()})])
+    if comando == "salvar_perfil":
+        if not c.aberto:
             raise conflito("transicao_invalida")
-        return Decisao([ev("contato_classificado", de=c.tipo_contato, para=body["tipo_contato"])])
-    if comando == "registrar_cobranca":
-        _nao_terminal(c)
-        return Decisao([ev("cliente_cobrou_retorno")])
+        limpo = validar_criterios(body["campos"])
+        return Decisao([ev("perfil_atualizado", campos=sorted(limpo))], mesclar_criterios=limpo)
     raise conflito("transicao_invalida")
 
 
-# --------------------------------------------------------------------------- read-side helpers
+# --------------------------------------------------------------------------- read-side helpers (shared by a folded case and a projection row)
 
 
-def situacao(c: Caso) -> str:
-    """Code of the situation a script may be written for (convention: a roteiro whose `chave` equals it)."""
-    if c.terminal:
-        return "encerrado"
-    if c.com_quem == "primeiro_contato":
-        if c.ultimo_resultado == "sem_resposta":
-            return "sem_resposta"
-        return "primeiro_contato" if not c.primeiro_contato_em else "em_conversa"
-    if c.etapa == "nutrir":
-        return "nutrir"
-    if c.etapa in ("visitas", "proposta"):
-        return c.etapa
-    return c.com_quem
+def tarefa_de(situacao: str, volta_em: Any, hoje: date) -> Optional[str]:
+    """What the case needs NOW: `novo` and `conferir` always; the others once their due day has come. None = nothing to do today."""
+    if situacao in ("novo", "conferir"):
+        return cat.TAREFA_DA_SITUACAO[situacao]
+    dia = parse_dia(volta_em)
+    if situacao in cat.COM_PRAZO and dia is not None and dia <= hoje:
+        return cat.TAREFA_DA_SITUACAO[situacao]
+    return None
 
 
-def preencher(texto: str, nome: Optional[str], imovel: Optional[str], atendente: Optional[str]) -> str:
-    vals = {"nome": nome, "imovel": imovel, "atendente": atendente}
-    return _VARS.sub(lambda m: vals[m.group(1)] or m.group(0), texto)
+def atraso_dias(situacao: str, volta_em: Any, hoje: date) -> int:
+    """Days past the due day (0 = not overdue). Overdue means `volta_em` before today."""
+    dia = parse_dia(volta_em)
+    return max(0, (hoje - dia).days) if situacao in cat.COM_PRAZO and dia is not None else 0
 
 
-def atrasado(c: Caso, agora: datetime, prazos: dict[str, Any]) -> bool:
-    if c.terminal:
+def e_tarefa_de(caller: Caller, situacao: str, volta_em: Any, hoje: date) -> bool:
+    if tarefa_de(situacao, volta_em, hoje) is None:
         return False
-
-    def passou(desde: Optional[str], horas: Optional[int]) -> bool:
-        d = parse_dt(desde)
-        return bool(horas and d and agora - d > timedelta(hours=horas))
-
-    if c.com_quem == "primeiro_contato" and not c.primeiro_contato_em:
-        return passou(c.entrou_em, prazos.get("primeiro_contato_horas"))
-    if c.com_quem == "coordenacao":
-        return passou(c.posse_desde, prazos.get("coordenacao_horas"))
-    if c.com_quem == "corretor_pendente":
-        return passou(c.posse_desde, prazos.get("aceite_horas"))
-    return False
+    return (situacao in cat.TAREFAS_DO_CO and caller.faz_tarefas_do_co) or (situacao in cat.TAREFAS_DO_GE and caller.faz_tarefas_do_ge)

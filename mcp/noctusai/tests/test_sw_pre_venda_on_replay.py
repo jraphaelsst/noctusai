@@ -22,7 +22,7 @@ SQL_407 = "products/social-wiring/backend/migrations/407_pre_venda.sql"
 ESCOPO = Path(__file__).parent / "fixtures" / "pre_venda_replay_scenario.json"
 _SENT = re.compile(r"NOC_PROBE:(\w+):")
 _PROBES = [p for p in vdg.DEFAULT_REGISTRY if p.migrations == ("407_pre_venda.sql",)]
-_TEMPO = ("entrou_em", "topo_em", "etapa_desde", "posse_desde", "primeiro_contato_em", "cobranca_desde", "atualizado_em", "criado_em")
+_TEMPO = ("entrou_em", "topo_em", "situacao_desde", "atualizado_em", "criado_em")
 
 
 def _script(cenario: dict) -> str:

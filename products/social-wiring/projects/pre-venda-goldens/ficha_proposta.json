@@ -11,92 +11,6 @@
           {
             "campos": [
               {
-                "chave": "canal",
-                "obrigatorio": true,
-                "opcoes": [
-                  {
-                    "rotulo": "whatsapp",
-                    "valor": "whatsapp"
-                  },
-                  {
-                    "rotulo": "telefone",
-                    "valor": "telefone"
-                  },
-                  {
-                    "rotulo": "email",
-                    "valor": "email"
-                  },
-                  {
-                    "rotulo": "presencial",
-                    "valor": "presencial"
-                  },
-                  {
-                    "rotulo": "outro",
-                    "valor": "outro"
-                  }
-                ],
-                "tipo": "enum"
-              },
-              {
-                "chave": "resultado",
-                "obrigatorio": true,
-                "opcoes": [
-                  {
-                    "rotulo": "respondeu",
-                    "valor": "respondeu"
-                  },
-                  {
-                    "rotulo": "sem_resposta",
-                    "valor": "sem_resposta"
-                  },
-                  {
-                    "rotulo": "numero_errado",
-                    "valor": "numero_errado"
-                  }
-                ],
-                "tipo": "enum"
-              }
-            ],
-            "comando": "registrar_contato",
-            "rotulo": "Registrar contato"
-          },
-          {
-            "campos": [
-              {
-                "chave": "campos",
-                "obrigatorio": false,
-                "tipo": "objeto"
-              }
-            ],
-            "comando": "salvar_perfil",
-            "rotulo": "Salvar perfil"
-          },
-          {
-            "campos": [
-              {
-                "chave": "motivo",
-                "obrigatorio": true,
-                "tipo": "texto"
-              },
-              {
-                "chave": "motivo_chave",
-                "obrigatorio": false,
-                "opcoes": [
-                  {
-                    "rotulo": "Sem interesse",
-                    "valor": "sem_interesse"
-                  }
-                ],
-                "tipo": "enum"
-              }
-            ],
-            "comando": "devolver",
-            "confirmar": true,
-            "rotulo": "Devolver ao coordenador"
-          },
-          {
-            "campos": [
-              {
                 "chave": "processo_id",
                 "obrigatorio": true,
                 "tipo": "uuid"
@@ -108,98 +22,149 @@
           {
             "campos": [
               {
-                "chave": "tipo_contato",
+                "chave": "texto",
                 "obrigatorio": true,
-                "opcoes": [
-                  {
-                    "rotulo": "Parceria",
-                    "valor": "parceria"
-                  },
-                  {
-                    "rotulo": "Proprietário",
-                    "valor": "proprietario"
-                  },
-                  {
-                    "rotulo": "Fornecedor",
-                    "valor": "fornecedor"
-                  },
-                  {
-                    "rotulo": "Outro",
-                    "valor": "outro"
-                  }
-                ],
-                "tipo": "enum"
+                "tipo": "texto_longo"
               }
             ],
-            "comando": "classificar_contato",
-            "rotulo": "Classificar contato"
+            "comando": "anotar",
+            "rotulo": "Anotar"
           },
           {
-            "campos": [],
-            "comando": "registrar_cobranca",
-            "rotulo": "Cliente cobrou retorno"
+            "campos": [
+              {
+                "chave": "campos",
+                "obrigatorio": false,
+                "tipo": "objeto"
+              }
+            ],
+            "comando": "salvar_perfil",
+            "rotulo": "Salvar perfil"
           }
         ],
-        "atrasado": false,
+        "atrasado_dias": 0,
         "caso_anterior_id": null,
         "cliente": {
           "nome": "Pessoa 1",
           "telefone": "+5511900000000"
         },
-        "cobranca_desde": null,
-        "com_quem": "corretor",
-        "com_quem_rotulo": "Corretor",
         "corretor": {
-          "nome": "Corretor B",
-          "user_id": "00000000-0000-4000-8000-000000000002"
-        },
-        "descarte_pendente": null,
-        "dossie": {
-          "criterios": {
-            "operacao": "comprar",
-            "quartos": "3 quartos",
-            "regiao": "Centro"
-          },
-          "resumo": {
-            "interesse": "Apartamento de 3 quartos",
-            "proximo_passo": "Ligar amanhã cedo",
-            "temperatura": "quente"
-          }
+          "id": "00000000-0000-4000-8000-000000000002",
+          "nome": "Corretor B"
         },
         "encerramento": null,
-        "entrou_em": "2026-12-07 12:00:00+00:00",
-        "etapa": "proposta",
-        "etapa_desde": "2026-12-01T12:00:00+00:00",
-        "etapa_rotulo": "Proposta",
-        "faltando": [
-          "faixa_valor",
-          "prazo",
-          "forma_pagamento"
+        "entrou_em": "2026-12-01T12:00:00+00:00",
+        "historico": [
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:01+00:00",
+            "texto": "Proposta feita"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:02+00:00",
+            "texto": "Reaberto"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:03+00:00",
+            "texto": "Encerrado: Disse que desistiu da compra"
+          },
+          {
+            "autor": "Coord Teste",
+            "quando": "2026-12-01T12:00:04+00:00",
+            "texto": "Perfil atualizado"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:05+00:00",
+            "texto": "Adiado para 14/12"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:06+00:00",
+            "texto": "O cliente respondeu"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:07+00:00",
+            "texto": "O cliente não responde"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:08+00:00",
+            "texto": "Continua conversando. Próximo passo: O corretor vai ligar com a simulação. Volta em 12/12"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:09+00:00",
+            "texto": "A visita aconteceu"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:10+00:00",
+            "texto": "Visita marcada para 11/12"
+          },
+          {
+            "autor": "Coord Teste",
+            "quando": "2026-12-01T12:00:11+00:00",
+            "texto": "Corretor trocado para Corretor B"
+          },
+          {
+            "autor": "Coord Teste",
+            "quando": "2026-12-01T12:00:12+00:00",
+            "texto": "Corretor escolhido: Corretor A"
+          },
+          {
+            "autor": "Coord Teste",
+            "quando": "2026-12-01T12:00:00+00:00",
+            "texto": "Anotação: Cliente prefere falar de manhã."
+          },
+          {
+            "autor": "Sistema",
+            "quando": "2026-12-01T12:00:00+00:00",
+            "texto": "Lead recebido"
+          }
         ],
         "id": "00000000-0000-4000-8000-000000000001",
         "imovel": {
-          "codigo": "AP001"
+          "codigo": "AP001",
+          "titulo": "Apartamento 3 quartos",
+          "valor_centavos": 45000000
         },
-        "oferecer_descarte": false,
         "origem": {
           "fonte": "meta",
           "rotulo": "meta"
         },
-        "posse_desde": "2026-12-01T12:00:01+00:00",
-        "primeiro_contato_em": "2026-12-01T12:00:02+00:00",
+        "perfil": {
+          "faixa_valor": "até 500 mil",
+          "operacao": "comprar",
+          "regiao": "Centro"
+        },
         "processos": [
           "00000000-0000-4000-8000-000000000003"
         ],
+        "proposta_sugerida": {
+          "cliente_id": "00000000-0000-4000-8000-000000000004",
+          "cliente_nome": "Pessoa 1",
+          "corretor_id": "00000000-0000-4000-8000-000000000002",
+          "corretor_nome": "Corretor B",
+          "imovel_codigo": "AP001",
+          "imovel_titulo": "Apartamento 3 quartos",
+          "valor_centavos": 45000000
+        },
+        "proximo_passo": null,
         "reentrada_em": null,
         "reentradas": 0,
-        "responsavel_nome": "Corretor B",
-        "retorno_em": null,
-        "roteiro_sugerido": null,
-        "temperatura": "quente",
+        "rotulo": "Proposta",
+        "situacao": "proposta",
+        "situacao_desde": "2026-12-01T12:00:01+00:00",
+        "tarefa": null,
         "terminal": false,
-        "tipo_contato": "comprador",
-        "urgente": false,
-        "versao": 14
+        "versao": 14,
+        "visita_em": null,
+        "visitas": 1,
+        "volta_em": null
       }
     },
     "status": 200

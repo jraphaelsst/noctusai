@@ -5,11 +5,11 @@ import uuid
 from urllib.parse import quote
 from datetime import date, datetime, timedelta, timezone
 
-from .conftest import AGORA, COORD, DESDE, DONO, ORG, PC
+from .conftest import AGORA, BR_A, COORD, DESDE, DONO, GERENTE, ORG
 
 
 def casos(mundo):
-    return mundo.get("?situacao=todos&limit=100").json()["itens"]
+    return mundo.get("?aba=todos&limit=100", DONO).json()["itens"] + mundo.get("?aba=encerrados&limit=100", DONO).json()["itens"]
 
 
 def test_lead_antigo_nao_abre_caso_data_de_corte(mundo):
@@ -23,7 +23,7 @@ def test_lead_antigo_nao_abre_caso_data_de_corte(mundo):
     assert t["casos"] == 0 and casos(mundo) == []
     novo = mundo.lead(criado=AGORA, entrada=DESDE.date())
     assert mundo.intake.rodar(reconciliar=False)["casos"] == 1
-    assert [c["imovel_codigo"] for c in casos(mundo)] == [novo["codigo_imovel"]]
+    assert [c["imovel"]["codigo"] for c in casos(mundo)] == [novo["codigo_imovel"]]
 
 
 def test_fonte_fora_da_lista_nao_entra(mundo):
@@ -79,7 +79,6 @@ def test_reentrada_vai_para_o_caso_aberto(mundo):
     c = mundo.ler(cid)
     assert c["reentradas"] == 1 and c["reentrada_em"]
     assert len(casos(mundo)) == 1
-    assert mundo.get("").json()["itens"][0]["reentrada"] is True
     mundo.intake.rodar(reconciliar=False)
     assert mundo.ler(cid)["reentradas"] == 1                                    # idempotent
 
@@ -87,14 +86,13 @@ def test_reentrada_vai_para_o_caso_aberto(mundo):
 def test_reentrada_depois_de_caso_encerrado_abre_novo_caso_ligado(mundo):
     pessoa = str(uuid.uuid4())
     cid = mundo.caso(cliente=pessoa)
-    mundo.ok(cid, "sugerir_descarte", {"motivo": "x"}, PC)
-    mundo.ok(cid, "confirmar_descarte", {}, COORD)
+    mundo.ok(cid, "encerrar", {"motivo": "x"}, GERENTE)
     mundo.relogio.avancar(days=1)
     novo = mundo.caso(cliente=pessoa)
     assert novo != cid
     assert mundo.ler(novo)["caso_anterior_id"] == cid
     assert mundo.ler(cid)["terminal"] is True
-    abertos = mundo.get("").json()["itens"]
+    abertos = mundo.get("?aba=todos", DONO).json()["itens"]
     assert [i["id"] for i in abertos] == [novo]
 
 
@@ -111,10 +109,9 @@ def test_uma_pessoa_tem_no_maximo_um_caso_aberto(mundo):
 def test_reabrir_recusado_se_a_pessoa_ja_tem_outro_caso_aberto(mundo):
     pessoa = str(uuid.uuid4())
     antigo = mundo.caso(cliente=pessoa)
-    mundo.ok(antigo, "sugerir_descarte", {"motivo": "x"}, PC)
-    mundo.ok(antigo, "confirmar_descarte", {}, COORD)
+    mundo.ok(antigo, "encerrar", {"motivo": "x"}, GERENTE)
     mundo.caso(cliente=pessoa)
-    r = mundo.comando(antigo, "reabrir", {"motivo": "x"}, COORD)
+    r = mundo.comando(antigo, "reabrir", {}, GERENTE)
     assert r.status_code == 409 and r.json()["code"] == "transicao_invalida"
 
 
@@ -140,20 +137,20 @@ def test_duas_pessoas_com_caso_aberto_unificadas_mantem_o_mais_antigo(mundo):
     mundo.intake.rodar(reconciliar=True)
     assert mundo.ler(antigo)["terminal"] is False
     c = mundo.ler(novo)
-    assert c["terminal"] is True and c["encerramento"] == "unificado"
+    assert c["terminal"] is True and c["encerramento"]["tipo"] == "unificado"
 
 
 def test_pessoa_removida_fecha_o_caso_e_apaga_o_texto(mundo):
     pessoa = str(uuid.uuid4())
     cid = mundo.caso(cliente=pessoa)
-    mundo.ok(cid, "salvar_perfil", {"campos": {"regiao": "Centro"}}, PC)
-    mundo.ok(cid, "sugerir_descarte", {"motivo": "motivo livre"}, PC)
+    mundo.ok(cid, "salvar_perfil", {"campos": {"regiao": "Centro"}}, GERENTE)
+    mundo.ok(cid, "anotar", {"texto": "texto livre"}, GERENTE)
     del mundo.fontes.clientes[(ORG, pessoa)]
     assert mundo.intake.rodar(reconciliar=True)["removidos"] == 1
     c = mundo.ler(cid)
-    assert c["terminal"] is True and c["encerramento"] == "pessoa_removida"
+    assert c["terminal"] is True and c["encerramento"]["tipo"] == "pessoa_removida"
     assert mundo.repo.ler_dossie(ORG, cid) == {"criterios": {}, "corpos": {}}
-    assert mundo.comando(cid, "reabrir", {"motivo": "x"}, COORD).status_code == 409           # not reopenable
+    assert mundo.comando(cid, "reabrir", {}, GERENTE).status_code == 409           # not reopenable
 
 
 def test_a_reconciliacao_so_roda_de_quinze_em_quinze_minutos(mundo):
@@ -166,20 +163,54 @@ def test_a_reconciliacao_so_roda_de_quinze_em_quinze_minutos(mundo):
     assert mundo.intake.rodar()["removidos"] == 1
 
 
+def test_lead_antigo_abre_como_conferir_e_o_novo_como_novo(mundo):
+    mundo.configurar(entrada={"ativo": True, "desde": DESDE.isoformat(), "conferir_ate": "2026-12-07", "fontes": ["meta"]})
+    antigo = mundo.caso(entrada=date(2026, 12, 3))
+    novo = mundo.caso(entrada=date(2026, 12, 7))
+    assert (mundo.ler(antigo)["situacao"], mundo.ler(antigo)["volta_em"]) == ("conferir", "2026-12-07")
+    assert (mundo.ler(novo)["situacao"], mundo.ler(novo)["volta_em"]) == ("novo", None)
+
+
+def test_sem_conferir_ate_tudo_abre_como_novo(mundo):
+    mundo.configurar()
+    assert mundo.ler(mundo.caso(entrada=date(2026, 12, 2)))["situacao"] == "novo"
+
+
+def test_o_corretor_que_o_lead_ja_tem_vem_preenchido_se_estiver_no_cadastro(mundo):
+    mundo.configurar()
+    com = mundo.caso(corretor=BR_A)
+    assert mundo.ler(com)["corretor"] == {"id": BR_A, "nome": "Corretor A"} and mundo.ler(com)["situacao"] == "novo"
+    desconhecido = mundo.caso(corretor=str(uuid.uuid4()))
+    assert mundo.ler(desconhecido)["corretor"] is None
+
+
 def test_lista_busca_filtros_e_contagens(mundo):
     mundo.configurar()
     mundo.lead(imovel="AP001")
     mundo.lead(imovel="AP002")
     mundo.intake.rodar(reconciliar=False)
-    lista = mundo.get("").json()
-    assert len(lista["itens"]) == 2 and lista["contagens"]["todos"] == 2 and lista["contagens"]["contato"] == 2
-    assert [i["imovel_codigo"] for i in mundo.get("?q=ap002").json()["itens"]] == ["AP002"]
-    nome = mundo.get("").json()["itens"][0]["nome"]
-    assert nome in [i["nome"] for i in mundo.get(f"?q={quote(nome.lower())}").json()["itens"]]        # name search is accent/case-blind
-    assert mundo.get("?q=zzzinexistente").json()["itens"] == []
-    assert mundo.get("?limit=1").json()["cursor"]
-    assert mundo.get("?fila=nao_existe").status_code == 422
-    assert mundo.get("?etapa=nao_existe").status_code == 422
-    assert mundo.get("?situacao=nao_existe").status_code == 422
-    assert mundo.get("?fila=minha").json()["itens"] == []
-    assert mundo.get("", DONO).json()["contagens"]["todos"] == 2
+    lista = mundo.get("?aba=todos", DONO).json()
+    assert len(lista["itens"]) == 2 and lista["contagens"]["abas"]["todos"] == 2 and lista["contagens"]["situacoes"]["novo"] == 2
+    assert [i["imovel"]["codigo"] for i in mundo.get("?aba=todos&q=ap002", DONO).json()["itens"]] == ["AP002"]
+    nome = lista["itens"][0]["cliente"]["nome"]
+    assert nome in [i["cliente"]["nome"] for i in mundo.get(f"?aba=todos&q={quote(nome.lower())}", DONO).json()["itens"]]        # name search is accent/case-blind
+    assert mundo.get("?aba=todos&q=zzzinexistente", DONO).json()["itens"] == []
+    assert mundo.get("?aba=todos&limit=1", DONO).json()["cursor"]
+    assert mundo.get("?aba=nao_existe", DONO).status_code == 422
+    assert mundo.get("?situacao=nao_existe", DONO).status_code == 422
+    assert mundo.get("?corretor=nao-e-uuid", DONO).status_code == 422
+    assert mundo.get(f"?aba=todos&corretor={BR_A}", DONO).json()["itens"] == []
+    assert [i["tarefa"] for i in mundo.get("?aba=tarefas", COORD).json()["itens"]] == ["Escolher o corretor"] * 2
+    assert mundo.get("?aba=tarefas", GERENTE).json()["itens"] == []                       # the manager follows cases that have a broker
+
+
+def test_abas_por_papel_e_ordem_pelo_atraso(mundo):
+    mundo.configurar()
+    a, b = mundo.caso(), mundo.caso()
+    mundo.ate_corretor(a)
+    mundo.relogio.avancar(days=1)
+    mundo.ate_corretor(b)
+    mundo.relogio.avancar(days=2)                                           # a was due 2 days ago (designated on day 0, due day 1), b 1 day ago
+    ids = lambda quem: [i["id"] for i in mundo.get("?aba=tarefas", quem).json()["itens"]]  # noqa: E731
+    assert ids(GERENTE) == [a, b] and ids(COORD) == [] and ids(DONO) == [a, b]
+    assert [i["atrasado_dias"] for i in mundo.get("?aba=tarefas", GERENTE).json()["itens"]] == [2, 1]

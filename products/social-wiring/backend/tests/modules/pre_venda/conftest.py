@@ -21,6 +21,7 @@ from noctusai_lib.primitives.exceptions import http_exception_handler
 
 from app.dependencies import get_auth_context
 from app.modules.pre_venda import deps
+from app.modules.pre_venda.domain import hoje_de
 from app.modules.pre_venda.fontes import FakeFontes
 from app.modules.pre_venda.intake import IntakeServico
 from app.modules.pre_venda.projecoes import registrar_projecoes_fake
@@ -34,12 +35,13 @@ ORG = "00000000-0000-4000-8000-0000000000a1"
 OUTRA_ORG = "00000000-0000-4000-8000-0000000000b2"
 DONO = "11111111-1111-4111-8111-111111111111"
 COORD = "22222222-2222-4222-8222-222222222222"
-PC = "33333333-3333-4333-8333-333333333333"
-CORRETOR_A = "44444444-4444-4444-8444-444444444444"
-CORRETOR_B = "55555555-5555-4555-8555-555555555555"
 GERENTE = "66666666-6666-4666-8666-666666666666"
+LEITOR = "33333333-3333-4333-8333-333333333333"            # admin of the org: reads everything, runs nothing
+MEMBRO = "44444444-4444-4444-8444-444444444444"            # an ordinary member (a broker's login): sees nothing of this module
 INATIVO = "77777777-7777-4777-8777-777777777777"
-SEM_PAPEL = "88888888-8888-4888-8888-888888888888"
+BR_A = "a0000000-0000-4000-8000-00000000000a"              # brokers are rows of the lead broker roster, not users
+BR_B = "b0000000-0000-4000-8000-00000000000b"
+BR_INATIVO = "c0000000-0000-4000-8000-00000000000c"
 KID = "bff-test-1"
 DESDE = datetime(2026, 12, 1, tzinfo=timezone.utc)
 AGORA = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
@@ -82,13 +84,15 @@ class Mundo:
         registrar_projecoes_fake(self.es)
         self.repo = FakePreVendaRepo(self.es)
         self.fontes = FakeFontes()
+        self.fontes.adicionar_corretor(ORG, BR_A, "Corretor A")
+        self.fontes.adicionar_corretor(ORG, BR_B, "Corretor B")
+        self.fontes.adicionar_corretor(ORG, BR_INATIVO, "Corretor Inativo", ativo=False)
+        self.fontes.adicionar_imovel(ORG, "AP001", "Apartamento 3 quartos", 45000000)
         self.identidade = FakeIdentidade(ORG, {
-            DONO: {"papel": "dono", "nome": "Dono Teste"}, COORD: {"papel": "admin", "nome": "Coord Teste"},
-            PC: {"papel": "corretor", "nome": "Contato Teste"}, CORRETOR_A: {"papel": "corretor", "nome": "Corretor A"},
-            CORRETOR_B: {"papel": "corretor", "nome": "Corretor B"}, GERENTE: {"papel": "admin", "nome": "Gerente Teste"},
-            INATIVO: {"papel": "admin", "nome": "Inativo", "ativo": False}, SEM_PAPEL: {"papel": "admin", "nome": "Admin Teste"},
+            DONO: {"papel": "dono", "nome": "Dono Teste"}, COORD: {"papel": "corretor", "nome": "Coord Teste"}, GERENTE: {"papel": "corretor", "nome": "Gerente Teste"},
+            LEITOR: {"papel": "admin", "nome": "Leitor Teste"}, MEMBRO: {"papel": "corretor", "nome": "Membro Teste"},
+            INATIVO: {"papel": "admin", "nome": "Inativo", "ativo": False},
         })
-        self.repo.gravar_papeis(ORG, PC, ["primeiro_contato"], "t")
         self.repo.gravar_papeis(ORG, COORD, ["coordenacao"], "t")
         self.repo.gravar_papeis(ORG, GERENTE, ["gerencia"], "t")
         self.servico = PreVendaServico(store=self.es, repo=self.repo, identidade=self.identidade, fontes=self.fontes, clock=self.relogio)
@@ -114,14 +118,14 @@ class Mundo:
     # -- leads and cases
 
     def lead(self, cliente: Optional[str] = None, *, fonte: str = "meta", criado: Optional[datetime] = None, entrada: Optional[date] = None,
-             imovel: str = "AP001", org: str = ORG) -> dict[str, Any]:
+             imovel: str = "AP001", org: str = ORG, corretor: Optional[str] = None) -> dict[str, Any]:
         self._n += 1
         cid = cliente or str(uuid.uuid4())
         if (org, cid) not in self.fontes.clientes:
             self.fontes.adicionar_cliente(org, cid, nome=f"Pessoa {self._n}")
         criado = criado or self.relogio.t
         row = {"id": str(uuid.uuid4()), "org_id": org, "created_at": criado, "data_entrada": entrada or criado.date(), "origem_slug": fonte,
-               "codigo_imovel": imovel, "cliente_id": cid}
+               "codigo_imovel": imovel, "cliente_id": cid, "corretor_id": corretor}
         self.fontes.leads.append(row)
         return row
 
@@ -133,6 +137,7 @@ class Mundo:
         self.intake.rodar(reconciliar=False)
         cid = self.repo.caso_do_lead(ORG, lead["id"])
         assert cid, "the intake did not open a case"
+        self.fontes.ja_com_caso.add((lead["org_id"], lead["id"]))          # the SQL source anti-joins leads that already have a case
         return cid
 
     # -- calls
@@ -179,12 +184,13 @@ class Mundo:
         assert r.status_code == 200, f"{cmd}: {r.status_code} {r.text}"
         return r.json()["data"]
 
-    def ate_corretor(self, cid: str, corretor: str = CORRETOR_A) -> None:
-        """contact answered -> handed to the coordinator -> designated -> accepted."""
-        self.ok(cid, "registrar_contato", {"canal": "whatsapp", "resultado": "respondeu"}, PC)
-        self.ok(cid, "encaminhar", {"proximo_passo": "ligar amanhã"}, PC)
-        self.ok(cid, "designar", {"user_id": corretor}, COORD)
-        self.ok(cid, "aceitar", {}, corretor)
+    def ate_corretor(self, cid: str, corretor: str = BR_A) -> None:
+        """new -> the coordinator picks the broker (com_corretor, due tomorrow)."""
+        self.ok(cid, "designar", {"corretor_id": corretor}, COORD)
+
+    def dia(self, dias: int = 0) -> str:
+        """A calendar day relative to the world's `today` (America/Sao_Paulo; the clock starts on 2026-12-07)."""
+        return (hoje_de(self.relogio.t) + timedelta(days=dias)).isoformat()
 
 
 @pytest.fixture

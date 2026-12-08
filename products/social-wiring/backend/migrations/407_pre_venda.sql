@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration 407 · social_wiring: pre_venda (lead-to-proposal cases, screen label "Atendimentos") -- ships OFF
+-- Migration 407 · social_wiring: pre_venda (lead-to-proposal cases, screen label "Atendimentos", flow v3) -- ships OFF
 -- ============================================================================
 -- Contract products/social-wiring/projects/pre-venda-CONTRACT.md. Needs 394 (event store). FORWARD-ONLY, IDEMPOTENT, backward-compatible with the
 -- previous image (only NEW objects; nothing existing is altered; the existing `record_access` projection is NOT re-registered: es_register_projection
@@ -7,41 +7,40 @@
 -- (REVOKE from PUBLIC/anon/authenticated): the assistant BFF reaches it through /api/assistant/pre-venda (tier service).
 --
 -- Truth = the event store stream `pre_venda_caso/<id>`. Below: (a) two sync projections written INSIDE es_append (the case index and the
--- lead->case map), (b) mutable text/criteria bodies (events carry ids and enums, never free text or PII), (c) the append-only per-org
--- configuration (data: scripts, deadlines, reasons, intake switch), (d) role grants, (e) the command idempotency ledger.
+-- lead->case map), (b) mutable text/profile bodies (events carry ids, enums and dates, never free text or PII), (c) the append-only per-org
+-- configuration (data: reasons, labels, intake switch), (d) role grants (coordenacao / gerencia), (e) the command idempotency ledger.
+-- A case is "open" until it is closed; every open case but `novo` has a stored due day `volta_em` (a calendar day of America/Sao_Paulo; overdue =
+-- before today, computed on read). The broker is a row of the existing lead broker roster (`lead_corretores`), never a user of this system.
 -- One open case per person: partial unique index on (org_id, cliente_id) WHERE NOT terminal; a violation makes es_append refuse (projection_failed).
--- Metrics enabled: leads por fonte e dia · tempo ate o primeiro contato · funil por etapa (event diffs) · taxa de resposta · devolucoes e recusas por
--- corretor · motivos de descarte · reentradas · cobrancas do cliente · casos por tipo de contato (fora do funil: fornecedor/outro).
+-- Metrics enabled: leads por fonte e dia · tempo ate o primeiro atendimento e ate agendar (event diffs) · onde acumula e ha quanto tempo
+-- (situacao_desde) · visitas feitas e propostas por corretor · motivos de encerramento · quantos respondem depois de ficar sem resposta · reentradas.
 -- measurable: pre_venda_casos is a projection of the event log (the log IS the append-only history); pre_venda_dossie/papeis are mutable bodies and
 -- grants whose changes are events (text ids) or revoked_at rows; pre_venda_config and pre_venda_idempotencia are append-only.
 SET search_path = social_wiring, public;
 
--- ── pre_venda_casos: sync projection (one row per case; enumerates the queues) ───────────────────────────────────────
+-- ── pre_venda_casos: sync projection (one row per case; enumerates the lists) ───────────────────────────────────────
 CREATE TABLE IF NOT EXISTS social_wiring.pre_venda_casos (
-    org_id              UUID        NOT NULL,
-    caso_id             UUID        NOT NULL PRIMARY KEY,
-    cliente_id          UUID,
-    etapa               TEXT        NOT NULL,
-    com_quem            TEXT        NOT NULL,
-    corretor_user_id    UUID,
-    fonte               TEXT,
-    imovel_codigo       TEXT,
-    entrou_em           TIMESTAMPTZ NOT NULL,
-    topo_em             TIMESTAMPTZ NOT NULL,
-    etapa_desde         TIMESTAMPTZ NOT NULL,
-    posse_desde         TIMESTAMPTZ NOT NULL,
-    primeiro_contato_em TIMESTAMPTZ,
-    tipo_contato        TEXT CHECK (tipo_contato IS NULL OR tipo_contato IN ('comprador','parceria','proprietario','fornecedor','outro')),
-    temperatura         TEXT CHECK (temperatura IS NULL OR temperatura IN ('quente','morno','frio')),
-    reentradas          INTEGER     NOT NULL DEFAULT 0,
-    cobranca_desde      TIMESTAMPTZ,
-    descarte_pendente   BOOLEAN     NOT NULL DEFAULT false,
-    retorno_em          DATE,
-    terminal            BOOLEAN     NOT NULL DEFAULT false,
-    encerramento        TEXT CHECK (encerramento IS NULL OR encerramento IN ('descartado','nao_e_lead','unificado','pessoa_removida')),
-    caso_anterior_id    UUID,
-    versao              INTEGER     NOT NULL DEFAULT 0,
-    atualizado_em       TIMESTAMPTZ NOT NULL
+    org_id           UUID        NOT NULL,
+    caso_id          UUID        NOT NULL PRIMARY KEY,
+    cliente_id       UUID,
+    situacao         TEXT        NOT NULL CHECK (situacao IN ('novo','com_corretor','conversando','visita_marcada','visitou','sem_resposta','conferir','proposta','encerrado')),
+    corretor_id      UUID,
+    fonte            TEXT,
+    imovel_codigo    TEXT,
+    entrou_em        TIMESTAMPTZ NOT NULL,
+    topo_em          TIMESTAMPTZ NOT NULL,
+    situacao_desde   TIMESTAMPTZ NOT NULL,
+    volta_em         DATE,
+    visitas          INTEGER     NOT NULL DEFAULT 0,
+    sem_resposta_n   INTEGER     NOT NULL DEFAULT 0,
+    respondeu_n      INTEGER     NOT NULL DEFAULT 0,
+    reentradas       INTEGER     NOT NULL DEFAULT 0,
+    terminal         BOOLEAN     NOT NULL DEFAULT false,
+    encerramento     TEXT CHECK (encerramento IS NULL OR encerramento IN ('descartado','unificado','pessoa_removida')),
+    motivo_chave     TEXT,
+    caso_anterior_id UUID,
+    versao           INTEGER     NOT NULL DEFAULT 0,
+    atualizado_em    TIMESTAMPTZ NOT NULL
 );
 COMMENT ON TABLE social_wiring.pre_venda_casos IS 'tier:org';
 REVOKE ALL ON social_wiring.pre_venda_casos FROM PUBLIC, anon, authenticated;
@@ -51,7 +50,8 @@ DROP POLICY IF EXISTS "service_role_bypass" ON social_wiring.pre_venda_casos;
 CREATE POLICY "service_role_bypass" ON social_wiring.pre_venda_casos FOR ALL TO service_role USING (true) WITH CHECK (true);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_pre_venda_casos_aberto_por_pessoa ON social_wiring.pre_venda_casos (org_id, cliente_id) WHERE NOT terminal AND cliente_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_pre_venda_casos_org_topo ON social_wiring.pre_venda_casos (org_id, topo_em DESC);
-CREATE INDEX IF NOT EXISTS idx_pre_venda_casos_org_corretor ON social_wiring.pre_venda_casos (org_id, corretor_user_id) WHERE corretor_user_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_pre_venda_casos_org_volta ON social_wiring.pre_venda_casos (org_id, volta_em) WHERE NOT terminal;
+CREATE INDEX IF NOT EXISTS idx_pre_venda_casos_org_corretor ON social_wiring.pre_venda_casos (org_id, corretor_id) WHERE corretor_id IS NOT NULL;
 
 -- ── pre_venda_leads: sync projection (lead -> case; the intake anti-join and its idempotence) ─────────────────────────
 CREATE TABLE IF NOT EXISTS social_wiring.pre_venda_leads (
@@ -70,6 +70,7 @@ CREATE POLICY "service_role_bypass" ON social_wiring.pre_venda_leads FOR ALL TO 
 CREATE INDEX IF NOT EXISTS idx_pre_venda_leads_caso ON social_wiring.pre_venda_leads (caso_id);
 
 -- Sync handler of the case index: runs inside es_append's transaction. A raise (malformed event, the one-open-case-per-person index) refuses the append.
+-- Every event that moves the situation names the new due day in its data (computed by the domain in America/Sao_Paulo), so no clock is read here.
 CREATE OR REPLACE FUNCTION social_wiring.pre_venda_casos_apply(p_events JSONB, p_target REGCLASS) RETURNS VOID
 LANGUAGE plpgsql
 SET search_path = pg_catalog, social_wiring, pg_temp
@@ -89,66 +90,60 @@ BEGIN
         v_sid := (v_e.e->>'stream_id')::uuid;
         v_ver := (v_e.e->>'version')::int;
         IF v_t = 'lead_recebido' THEN
-            EXECUTE format($q$INSERT INTO %s (org_id, caso_id, cliente_id, etapa, com_quem, fonte, imovel_codigo, entrou_em, topo_em, etapa_desde, posse_desde,
+            EXECUTE format($q$INSERT INTO %s (org_id, caso_id, cliente_id, situacao, corretor_id, fonte, imovel_codigo, entrou_em, topo_em, situacao_desde, volta_em,
                                               caso_anterior_id, versao, atualizado_em)
-                VALUES ($1, $2, $3, 'novo', 'primeiro_contato', $4, $5, $6, $6, $7, $7, $8, $9, $7) ON CONFLICT (caso_id) DO NOTHING$q$, p_target)
-            USING (v_e.e->>'org_id')::uuid, v_sid, NULLIF(v_d->>'cliente_id', '')::uuid, v_d->>'fonte', v_d->>'imovel_codigo',
-                  COALESCE(NULLIF(v_d->>'entrou_em', '')::timestamptz, v_em), v_em, NULLIF(v_d->>'caso_anterior_id', '')::uuid, v_ver;
+                VALUES ($1, $2, $3, COALESCE(NULLIF($4, ''), 'novo'), $5, $6, $7, $8, $8, $9, NULLIF($10, '')::date, $11, $12, $9) ON CONFLICT (caso_id) DO NOTHING$q$, p_target)
+            USING (v_e.e->>'org_id')::uuid, v_sid, NULLIF(v_d->>'cliente_id', '')::uuid, v_d->>'situacao_inicial', NULLIF(v_d->>'corretor_id', '')::uuid,
+                  v_d->>'fonte', v_d->>'imovel_codigo', COALESCE(NULLIF(v_d->>'entrou_em', '')::timestamptz, v_em), v_em, v_d->>'volta_em',
+                  NULLIF(v_d->>'caso_anterior_id', '')::uuid, v_ver;
         ELSIF v_t = 'reentrada_registrada' THEN
             EXECUTE format('UPDATE %s SET reentradas = reentradas + 1, topo_em = $1, versao = GREATEST(versao, $2), atualizado_em = $1 WHERE caso_id = $3', p_target)
             USING v_em, v_ver, v_sid;
         ELSE
             EXECUTE format('UPDATE %s SET versao = GREATEST(versao, $1), atualizado_em = $2 WHERE caso_id = $3', p_target) USING v_ver, v_em, v_sid;
-            IF v_t = 'contato_registrado' THEN
-                EXECUTE format($q$UPDATE %s SET primeiro_contato_em = COALESCE(primeiro_contato_em, $1), cobranca_desde = NULL,
-                        etapa = CASE WHEN $2 = 'respondeu' AND etapa = 'novo' THEN 'em_conversa' ELSE etapa END,
-                        etapa_desde = CASE WHEN $2 = 'respondeu' AND etapa = 'novo' THEN $1 ELSE etapa_desde END WHERE caso_id = $3$q$, p_target)
-                USING v_em, v_d->>'resultado', v_sid;
-            ELSIF v_t = 'etapa_definida' THEN
-                EXECUTE format('UPDATE %s SET etapa = $1, etapa_desde = $2, retorno_em = NULLIF($3, '''')::date WHERE caso_id = $4', p_target)
-                USING v_d->>'para', v_em, v_d->>'retorno_em', v_sid;
-            ELSIF v_t = 'encaminhado_ao_coordenador' THEN
-                EXECUTE format('UPDATE %s SET com_quem = ''coordenacao'', posse_desde = $1, temperatura = COALESCE(NULLIF($2, ''''), temperatura) WHERE caso_id = $3', p_target)
-                USING v_em, v_d->>'temperatura', v_sid;
-            ELSIF v_t = 'devolvido_ao_primeiro_contato' THEN
-                EXECUTE format('UPDATE %s SET com_quem = ''primeiro_contato'', posse_desde = $1 WHERE caso_id = $2', p_target) USING v_em, v_sid;
-            ELSIF v_t = 'corretor_designado' THEN
-                EXECUTE format('UPDATE %s SET com_quem = ''corretor_pendente'', corretor_user_id = $1, posse_desde = $2, cobranca_desde = NULL WHERE caso_id = $3', p_target)
-                USING (v_d->>'user_id')::uuid, v_em, v_sid;
-            ELSIF v_t = 'corretor_aceitou' THEN
-                EXECUTE format('UPDATE %s SET com_quem = ''corretor'', posse_desde = $1 WHERE caso_id = $2', p_target) USING v_em, v_sid;
-            ELSIF v_t IN ('corretor_recusou', 'lead_devolvido') THEN
-                EXECUTE format('UPDATE %s SET com_quem = ''coordenacao'', corretor_user_id = NULL, posse_desde = $1 WHERE caso_id = $2', p_target) USING v_em, v_sid;
-            ELSIF v_t = 'visita_agendada' THEN
-                EXECUTE format('UPDATE %s SET etapa = ''visitas'', etapa_desde = $1 WHERE caso_id = $2', p_target) USING v_em, v_sid;
-            ELSIF v_t = 'descarte_sugerido' THEN
-                EXECUTE format('UPDATE %s SET descarte_pendente = true WHERE caso_id = $1', p_target) USING v_sid;
-            ELSIF v_t = 'descarte_recusado' THEN
-                EXECUTE format('UPDATE %s SET descarte_pendente = false WHERE caso_id = $1', p_target) USING v_sid;
-            ELSIF v_t = 'descarte_confirmado' THEN
-                EXECUTE format($q$UPDATE %s SET terminal = true, encerramento = COALESCE(NULLIF($1, ''), 'descartado'), etapa = 'descartado', etapa_desde = $2,
-                        descarte_pendente = false WHERE caso_id = $3$q$, p_target)
-                USING v_d->>'desfecho', v_em, v_sid;
+            IF v_t = 'corretor_designado' THEN
+                EXECUTE format($q$UPDATE %s SET corretor_id = $1::uuid,
+                        situacao_desde = CASE WHEN $2 <> '' AND situacao <> 'com_corretor' THEN $3 ELSE situacao_desde END,
+                        situacao = CASE WHEN $2 <> '' THEN 'com_corretor' ELSE situacao END,
+                        volta_em = CASE WHEN $2 <> '' THEN $2::date ELSE volta_em END WHERE caso_id = $4$q$, p_target)
+                USING v_d->>'corretor_id', COALESCE(v_d->>'volta_em', ''), v_em, v_sid;
+            ELSIF v_t IN ('visita_marcada', 'visita_feita', 'visita_nao_aconteceu', 'conversa_continuada', 'cliente_sem_resposta', 'cliente_respondeu') THEN
+                EXECUTE format($q$UPDATE %s SET situacao_desde = CASE WHEN situacao <> $1 THEN $2 ELSE situacao_desde END, situacao = $1, volta_em = ($3)::date,
+                        visitas = visitas + CASE WHEN $4 = 'visita_feita' THEN 1 ELSE 0 END,
+                        sem_resposta_n = sem_resposta_n + CASE WHEN $4 = 'cliente_sem_resposta' THEN 1 ELSE 0 END,
+                        respondeu_n = respondeu_n + CASE WHEN $4 = 'cliente_respondeu' THEN 1 ELSE 0 END WHERE caso_id = $5$q$, p_target)
+                USING CASE v_t WHEN 'visita_marcada' THEN 'visita_marcada' WHEN 'visita_feita' THEN 'visitou' WHEN 'visita_nao_aconteceu' THEN 'com_corretor'
+                              WHEN 'conversa_continuada' THEN 'conversando' WHEN 'cliente_sem_resposta' THEN 'sem_resposta' ELSE 'com_corretor' END,
+                      v_em, v_d->>'volta_em', v_t, v_sid;
+            ELSIF v_t = 'adiado' THEN
+                EXECUTE format('UPDATE %s SET volta_em = ($1)::date WHERE caso_id = $2', p_target) USING v_d->>'volta_em', v_sid;
+            ELSIF v_t = 'situacao_conferida' THEN
+                EXECUTE format($q$UPDATE %s SET situacao_desde = CASE WHEN situacao <> $1 THEN $2 ELSE situacao_desde END, situacao = $1,
+                        volta_em = NULLIF($3, '')::date, visitas = visitas + CASE WHEN $1 = 'visitou' THEN 1 ELSE 0 END WHERE caso_id = $4$q$, p_target)
+                USING v_d->>'situacao', v_em, COALESCE(v_d->>'volta_em', ''), v_sid;
+            ELSIF v_t = 'caso_encerrado' THEN
+                EXECUTE format($q$UPDATE %s SET terminal = true, encerramento = 'descartado', motivo_chave = NULLIF($1, ''),
+                        situacao_desde = CASE WHEN situacao <> 'encerrado' THEN $2 ELSE situacao_desde END, situacao = 'encerrado', volta_em = NULL WHERE caso_id = $3$q$, p_target)
+                USING COALESCE(v_d->>'motivo_chave', ''), v_em, v_sid;
             ELSIF v_t = 'caso_reaberto' THEN
-                EXECUTE format($q$UPDATE %s SET terminal = false, encerramento = NULL, etapa = 'em_conversa', etapa_desde = $1, com_quem = 'coordenacao',
-                        posse_desde = $1 WHERE caso_id = $2$q$, p_target)
-                USING v_em, v_sid;
+                EXECUTE format($q$UPDATE %s SET terminal = false, encerramento = NULL, motivo_chave = NULL,
+                        situacao_desde = CASE WHEN situacao <> $1 THEN $2 ELSE situacao_desde END, situacao = $1, volta_em = NULLIF($3, '')::date WHERE caso_id = $4$q$, p_target)
+                USING v_d->>'situacao', v_em, COALESCE(v_d->>'volta_em', ''), v_sid;
             ELSIF v_t = 'proposta_vinculada' THEN
-                EXECUTE format('UPDATE %s SET etapa = ''proposta'', etapa_desde = $1 WHERE caso_id = $2', p_target) USING v_em, v_sid;
-            ELSIF v_t = 'proposta_desfeita' THEN
-                EXECUTE format($q$UPDATE %s SET etapa = 'visitas', etapa_desde = $1 WHERE caso_id = $2 AND etapa = 'proposta' AND COALESCE(($3)::boolean, false)$q$, p_target)
-                USING v_em, v_sid, v_d->>'ultimo';
-            ELSIF v_t = 'contato_classificado' THEN
-                EXECUTE format('UPDATE %s SET tipo_contato = $1 WHERE caso_id = $2', p_target) USING v_d->>'para', v_sid;
-            ELSIF v_t = 'cliente_cobrou_retorno' THEN
-                EXECUTE format('UPDATE %s SET cobranca_desde = $1 WHERE caso_id = $2', p_target) USING v_em, v_sid;
+                EXECUTE format($q$UPDATE %s SET situacao_desde = CASE WHEN situacao <> 'proposta' THEN $1 ELSE situacao_desde END, situacao = 'proposta', volta_em = NULL WHERE caso_id = $2$q$, p_target)
+                USING v_em, v_sid;
             ELSIF v_t = 'cliente_unificado' THEN
                 EXECUTE format($q$UPDATE %s SET cliente_id = COALESCE(NULLIF($1, '')::uuid, cliente_id),
                         terminal = terminal OR COALESCE(($2)::boolean, false),
-                        encerramento = CASE WHEN COALESCE(($2)::boolean, false) THEN 'unificado' ELSE encerramento END WHERE caso_id = $3$q$, p_target)
-                USING v_d->>'para_cliente_id', v_d->>'encerrar', v_sid;
+                        encerramento = CASE WHEN COALESCE(($2)::boolean, false) THEN 'unificado' ELSE encerramento END,
+                        situacao_desde = CASE WHEN COALESCE(($2)::boolean, false) AND situacao <> 'encerrado' THEN $3 ELSE situacao_desde END,
+                        volta_em = CASE WHEN COALESCE(($2)::boolean, false) THEN NULL ELSE volta_em END,
+                        situacao = CASE WHEN COALESCE(($2)::boolean, false) THEN 'encerrado' ELSE situacao END WHERE caso_id = $4$q$, p_target)
+                USING v_d->>'para_cliente_id', v_d->>'encerrar', v_em, v_sid;
             ELSIF v_t = 'pessoa_removida' THEN
-                EXECUTE format('UPDATE %s SET terminal = true, encerramento = ''pessoa_removida'' WHERE caso_id = $1', p_target) USING v_sid;
+                EXECUTE format($q$UPDATE %s SET terminal = true, encerramento = 'pessoa_removida', volta_em = NULL,
+                        situacao_desde = CASE WHEN situacao <> 'encerrado' THEN $1 ELSE situacao_desde END, situacao = 'encerrado' WHERE caso_id = $2$q$, p_target)
+                USING v_em, v_sid;
             END IF;
         END IF;
     END LOOP;
@@ -177,12 +172,12 @@ REVOKE ALL ON FUNCTION social_wiring.pre_venda_leads_apply(JSONB, REGCLASS) FROM
 SELECT social_wiring.es_register_projection('pre_venda_casos_idx', 'pre_venda_casos_apply', 'pre_venda_casos', ARRAY['pre_venda_caso']::text[], 'sync');
 SELECT social_wiring.es_register_projection('pre_venda_leads_idx', 'pre_venda_leads_apply', 'pre_venda_leads', ARRAY['pre_venda_caso']::text[], 'sync');
 
--- ── pre_venda_dossie: mutable bodies the events refer to by id (criteria, hand-off summary, reasons) ──────────────────
+-- ── pre_venda_dossie: mutable bodies the events refer to by id (profile, notes, next steps, reasons) ──────────────────
 CREATE TABLE IF NOT EXISTS social_wiring.pre_venda_dossie (
     id            UUID        PRIMARY KEY,
     org_id        UUID        NOT NULL,
     caso_id       UUID        NOT NULL,
-    tipo          TEXT        NOT NULL CHECK (tipo IN ('criterios','resumo','motivo')),
+    tipo          TEXT        NOT NULL CHECK (tipo IN ('criterios','nota','passo','motivo')),
     corpo         JSONB       NOT NULL DEFAULT '{}'::jsonb CHECK (pg_column_size(corpo) <= 16000),
     criado_por    UUID,
     criado_em     TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -222,12 +217,12 @@ $fn$;
 REVOKE ALL ON FUNCTION social_wiring.pre_venda_config_vigente() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION social_wiring.pre_venda_config_vigente() TO service_role;
 
--- ── pre_venda_papeis: who plays which role of the module (primeiro_contato / coordenacao / gerencia); revoke = revoked_at ──
+-- ── pre_venda_papeis: who plays which working role of the module (coordenacao / gerencia); revoke = revoked_at ──
 CREATE TABLE IF NOT EXISTS social_wiring.pre_venda_papeis (
     id          UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id      UUID        NOT NULL,
     user_id     UUID        NOT NULL,
-    papel       TEXT        NOT NULL CHECK (papel IN ('primeiro_contato','coordenacao','gerencia')),
+    papel       TEXT        NOT NULL CHECK (papel IN ('coordenacao','gerencia')),
     granted_by  UUID,
     granted_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     revoked_at  TIMESTAMPTZ

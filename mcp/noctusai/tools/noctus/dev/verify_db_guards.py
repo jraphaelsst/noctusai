@@ -15378,9 +15378,9 @@ _PRE_VENDA_PROBES: tuple[GuardProbe, ...] = (
         probe_id="pre_venda_casos.aberto_por_pessoa.unique",
         table="pre_venda_casos",
         guard_name="uq_pre_venda_casos_aberto_por_pessoa",
-        columns="org_id, caso_id, cliente_id, etapa, com_quem, entrou_em, topo_em, etapa_desde, posse_desde, terminal, atualizado_em",
-        first_values="v_org, gen_random_uuid(), v_key, 'novo', 'primeiro_contato', now(), now(), now(), now(), false, now()",
-        second_values="v_org, gen_random_uuid(), v_key, 'novo', 'primeiro_contato', now(), now(), now(), now(), false, now()",
+        columns="org_id, caso_id, cliente_id, situacao, entrou_em, topo_em, situacao_desde, terminal, atualizado_em",
+        first_values="v_org, gen_random_uuid(), v_key, 'novo', now(), now(), now(), false, now()",
+        second_values="v_org, gen_random_uuid(), v_key, 'novo', now(), now(), now(), false, now()",
         rationale="A person has at most one OPEN case; a second open case for the same (org, person) is refused so intake and a merge can never fork the conversation.",
     ),
     _pre_venda_unique_probe(

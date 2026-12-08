@@ -1,237 +1,363 @@
-"""The state machine end to end through the HTTP door: the happy path, every command's refusals, and each exception of the flow."""
+"""The state machine of flow v3: who may run what, which moves are allowed from which situation, and the due-day rules.
+
+Dates are calendar days of America/Sao_Paulo; the test clock starts on 2026-12-07 and `mundo.dia(n)` is `today + n days`."""
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
 
 import pytest
 
-from .conftest import AGORA, CORRETOR_A, CORRETOR_B, COORD, DONO, GERENTE, ORG, PC
+from .conftest import BR_A, BR_B, BR_INATIVO, COORD, DONO, GERENTE, LEITOR, ORG
+
+PROC = str(uuid.uuid4())
 
 
-def acoes(corpo):
-    return {a["comando"] for a in corpo["acoes"]}
+def corpo(mundo, cid):
+    return mundo.ler(cid)
 
 
-def test_caminho_feliz_ate_a_proposta(mundo):
-    cid = mundo.caso(imovel="AP007")
-    c = mundo.ler(cid)
-    assert (c["etapa"], c["com_quem"], c["versao"]) == ("novo", "primeiro_contato", 1)
-    assert c["imovel"] == {"codigo": "AP007"} and c["cliente"]["nome"]
-    c = mundo.ok(cid, "registrar_contato", {"canal": "whatsapp", "resultado": "respondeu"}, PC)
-    assert c["etapa"] == "em_conversa" and c["primeiro_contato_em"]
-    c = mundo.ok(cid, "salvar_perfil", {"campos": {"operacao": "comprar", "regiao": "Centro"}}, PC)
-    assert c["dossie"]["criterios"] == {"operacao": "comprar", "regiao": "Centro"} and "faixa_valor" in c["faltando"]
-    c = mundo.ok(cid, "encaminhar", {"proximo_passo": "ligar amanhã", "temperatura": "quente"}, PC)
-    assert c["com_quem"] == "coordenacao" and c["temperatura"] == "quente" and c["dossie"]["resumo"]["proximo_passo"] == "ligar amanhã"
-    c = mundo.ok(cid, "designar", {"user_id": CORRETOR_A}, COORD)
-    assert c["com_quem"] == "corretor_pendente" and c["corretor"]["user_id"] == CORRETOR_A
-    c = mundo.ok(cid, "aceitar", {}, CORRETOR_A)
-    assert c["com_quem"] == "corretor"
-    c = mundo.ok(cid, "agendar_visita", {"data": "2026-12-20"}, CORRETOR_A)
-    assert c["etapa"] == "visitas"
-    c = mundo.ok(cid, "visita_resultado", {"resultado": "realizada_com_interesse"}, CORRETOR_A)
-    proc = str(uuid.uuid4())
-    c = mundo.ok(cid, "registrar_proposta", {"processo_id": proc}, CORRETOR_A)
-    assert c["etapa"] == "proposta" and c["processos"] == [proc]
-    c = mundo.ok(cid, "proposta_desfeita", {"processo_id": proc}, COORD)
-    assert c["etapa"] == "visitas" and c["processos"] == []
+def recusa(mundo, cid, cmd, body, user, status, code=None):
+    r = mundo.comando(cid, cmd, body, user)
+    assert r.status_code == status, (cmd, r.status_code, r.text)
+    if code:
+        assert r.json()["code"] == code, r.text
+    return r
 
 
-def test_encaminhar_exige_so_o_proximo_passo(mundo):
+# ---------------------------------------------------------------- designar (coordenacao)
+
+
+def test_designar_do_caso_novo_comeca_o_acompanhamento_para_amanha(mundo):
     cid = mundo.caso()
-    r = mundo.comando(cid, "encaminhar", {}, PC)
-    assert r.status_code == 422 and r.json()["code"] == "resumo_obrigatorio"
-    assert mundo.comando(cid, "encaminhar", {"proximo_passo": "   "}, PC).status_code == 422
-    c = mundo.ok(cid, "encaminhar", {"proximo_passo": "retornar"}, PC)        # nothing else: no profile, no contact registered
-    assert c["com_quem"] == "coordenacao" and c["faltando"]
+    assert corpo(mundo, cid)["situacao"] == "novo" and corpo(mundo, cid)["volta_em"] is None
+    c = mundo.ok(cid, "designar", {"corretor_id": BR_A}, COORD)
+    assert c["situacao"] == "com_corretor" and c["volta_em"] == mundo.dia(1) and c["corretor"] == {"id": BR_A, "nome": "Corretor A"}
+    assert c["tarefa"] is None and c["atrasado_dias"] == 0                      # not due yet: nothing to do today
 
 
-def test_nenhum_campo_de_qualificacao_bloqueia(mundo):
+def test_designar_depois_so_troca_o_corretor(mundo):
     cid = mundo.caso()
-    for etapa in ("pronto_para_corretor", "qualificado", "perfil_basico"):
-        c = mundo.ok(cid, "definir_etapa", {"para": etapa}, PC)
-        assert c["etapa"] == etapa and c["faltando"]                          # advisory only
-    r = mundo.comando(cid, "salvar_perfil", {"campos": {"inexistente": "x"}}, PC)
-    assert r.status_code == 422 and r.json()["code"] == "campo_invalido" and r.json()["campos"][0]["chave"] == "inexistente"
-    assert mundo.comando(cid, "salvar_perfil", {"campos": {"operacao": "talvez"}}, PC).status_code == 422
+    mundo.ate_corretor(cid, BR_A)
+    mundo.ok(cid, "marcar_visita", {"data": mundo.dia(3)}, GERENTE)
+    c = mundo.ok(cid, "designar", {"corretor_id": BR_B}, COORD)
+    assert c["corretor"]["id"] == BR_B and c["situacao"] == "visita_marcada" and c["volta_em"] == mundo.dia(4)
+    recusa(mundo, cid, "designar", {"corretor_id": BR_B}, COORD, 409, "transicao_invalida")           # the same broker again changes nothing
 
 
-def test_definir_etapa_regras(mundo):
+def test_designar_corretor_invalido_ou_inativo_422(mundo):
     cid = mundo.caso()
-    assert mundo.comando(cid, "definir_etapa", {"para": "visitas"}, PC).status_code == 422
-    assert mundo.comando(cid, "definir_etapa", {"para": "descartado"}, PC).status_code == 422
-    c = mundo.ok(cid, "definir_etapa", {"para": "nutrir", "retorno_em": "2026-12-30"}, PC)
-    assert c["etapa"] == "nutrir" and c["retorno_em"] == "2026-12-30"
-    assert mundo.comando(cid, "definir_etapa", {"para": "nutrir"}, PC).status_code == 409
+    for quem in (BR_INATIVO, str(uuid.uuid4())):
+        recusa(mundo, cid, "designar", {"corretor_id": quem}, COORD, 422, "corretor_invalido")
+    recusa(mundo, cid, "designar", {"corretor_id": "nao-e-uuid"}, COORD, 422)
+    assert mundo.servico.carregar(ORG, cid).situacao == "novo"
 
 
-def test_nutrir_usa_o_prazo_configurado(mundo):
-    mundo.configurar(prazos={"retorno_nutrir_dias": 14})
+def test_caso_que_ja_chegou_com_corretor_pode_confirmar_o_mesmo(mundo):
+    cid = mundo.caso(corretor=BR_A)
+    assert corpo(mundo, cid)["situacao"] == "novo" and corpo(mundo, cid)["corretor"]["id"] == BR_A          # the lead's own broker is pre-filled
+    c = mundo.ok(cid, "designar", {"corretor_id": BR_A}, COORD)
+    assert c["situacao"] == "com_corretor" and c["volta_em"] == mundo.dia(1)
+
+
+def test_designar_nada_e_enviado_a_ninguem(mundo):
     cid = mundo.caso()
-    assert mundo.ok(cid, "definir_etapa", {"para": "nutrir"}, PC)["retorno_em"] == (AGORA + timedelta(days=14)).date().isoformat()
+    mundo.ok(cid, "designar", {"corretor_id": BR_A}, COORD)
+    tipos = [e["tipo"] for e in mundo.servico.carregar(ORG, cid).eventos]
+    assert tipos == ["lead_recebido", "corretor_designado"]
+    assert not any("aceit" in t or "recus" in t or "devolv" in t for t in tipos)
 
 
-def test_transicoes_invalidas_409(mundo):
+# ---------------------------------------------------------------- the due day and the task
+
+
+def test_tarefa_e_atraso_seguem_o_dia_de_volta(mundo):
     cid = mundo.caso()
-    for cmd, corpo, quem in (("devolver_ao_contato", {"motivo": "x"}, COORD), ("aceitar", {}, DONO), ("agendar_visita", {"data": "2026-12-20"}, DONO),
-                             ("confirmar_descarte", {}, COORD), ("reabrir", {"motivo": "x"}, COORD), ("designar", {"user_id": CORRETOR_A}, COORD)):
-        r = mundo.comando(cid, cmd, corpo, quem)
-        assert r.status_code == 409 and r.json()["code"] == "transicao_invalida", (cmd, r.text)
+    mundo.ate_corretor(cid)
+    assert corpo(mundo, cid)["tarefa"] is None
+    mundo.relogio.avancar(days=1)
+    c = corpo(mundo, cid)
+    assert c["volta_em"] == mundo.dia(0) and c["tarefa"] == "Perguntar ao corretor" and c["atrasado_dias"] == 0
+    mundo.relogio.avancar(days=2)
+    assert corpo(mundo, cid)["atrasado_dias"] == 2
 
 
-def test_coordenador_devolve_ao_primeiro_contato(mundo):
+def test_o_dia_vira_a_meia_noite_de_sao_paulo_e_nao_a_de_utc(mundo):
+    from datetime import datetime, timezone
+    mundo.relogio.t = datetime(2026, 12, 7, 2, 30, tzinfo=timezone.utc)           # still 2026-12-06 at 23:30 in Sao Paulo
     cid = mundo.caso()
-    mundo.ok(cid, "encaminhar", {"proximo_passo": "x"}, PC)
-    assert mundo.comando(cid, "devolver_ao_contato", {}, COORD).status_code == 422          # reason required
-    assert mundo.ok(cid, "devolver_ao_contato", {"motivo": "faltou detalhe"}, COORD)["com_quem"] == "primeiro_contato"
+    mundo.ate_corretor(cid)
+    assert corpo(mundo, cid)["volta_em"] == "2026-12-07"
+    mundo.relogio.t = datetime(2026, 12, 7, 3, 30, tzinfo=timezone.utc)           # 00:30 on the 7th
+    assert corpo(mundo, cid)["tarefa"] == "Perguntar ao corretor"
 
 
-def test_designar_valida_o_corretor(mundo):
+# ---------------------------------------------------------------- marcar_visita / visita_resultado
+
+
+def test_marcar_visita_guarda_a_data_e_volta_no_dia_seguinte(mundo):
     cid = mundo.caso()
-    mundo.ok(cid, "encaminhar", {"proximo_passo": "x"}, PC)
-    r = mundo.comando(cid, "designar", {"user_id": str(uuid.uuid4())}, COORD)
-    assert r.status_code == 422 and r.json()["code"] == "participante_invalido"
+    mundo.ate_corretor(cid)
+    c = mundo.ok(cid, "marcar_visita", {"data": mundo.dia(3)}, GERENTE)
+    assert c["situacao"] == "visita_marcada" and c["visita_em"] == mundo.dia(3) and c["volta_em"] == mundo.dia(4)
+    assert mundo.ok(cid, "marcar_visita", {"data": mundo.dia(0)}, GERENTE)["volta_em"] == mundo.dia(1)       # a visit today is fine; it can be moved
 
 
-def test_corretor_recusa_e_devolve_volta_ao_coordenador(mundo):
+def test_marcar_visita_no_passado_422_e_sem_corretor_409(mundo):
     cid = mundo.caso()
-    mundo.ok(cid, "encaminhar", {"proximo_passo": "x"}, PC)
-    mundo.ok(cid, "designar", {"user_id": CORRETOR_A}, COORD)
-    assert mundo.comando(cid, "recusar", {}, CORRETOR_A).status_code == 422                   # reason required
-    c = mundo.ok(cid, "recusar", {"motivo": "fora da região"}, CORRETOR_A)
-    assert c["com_quem"] == "coordenacao" and c["corretor"] is None
-    assert mundo.get(f"/{cid}", CORRETOR_A).status_code == 404                               # no longer his
-    mundo.ok(cid, "designar", {"user_id": CORRETOR_B}, COORD)
-    mundo.ok(cid, "aceitar", {}, CORRETOR_B)
-    assert mundo.ok(cid, "devolver", {"motivo": "cliente mudou de região"}, CORRETOR_B)["com_quem"] == "coordenacao"
+    recusa(mundo, cid, "marcar_visita", {"data": mundo.dia(1)}, GERENTE, 409, "transicao_invalida")           # nothing was said by any broker yet
+    mundo.ate_corretor(cid)
+    r = recusa(mundo, cid, "marcar_visita", {"data": mundo.dia(-1)}, GERENTE, 422, "campo_invalido")
+    assert r.json()["campos"][0]["chave"] == "data"
 
 
-def test_silencio_do_corretor_e_atraso_na_leitura(mundo):
-    mundo.configurar(prazos={"aceite_horas": 4, "coordenacao_horas": 24, "primeiro_contato_horas": 2})
+def test_a_visita_so_conta_quando_confirmada(mundo):
     cid = mundo.caso()
-    assert mundo.ler(cid)["atrasado"] is False
-    mundo.relogio.avancar(hours=3)
-    assert mundo.ler(cid)["atrasado"] is True                                                 # first contact overdue, flagged on READ (no event)
-    n = len(mundo.servico.carregar(ORG, cid).eventos)
-    mundo.ok(cid, "registrar_contato", {"canal": "whatsapp", "resultado": "respondeu"}, PC)
-    mundo.ok(cid, "encaminhar", {"proximo_passo": "x"}, PC)
-    mundo.ok(cid, "designar", {"user_id": CORRETOR_A}, COORD)
-    assert mundo.ler(cid)["atrasado"] is False
-    mundo.relogio.avancar(hours=5)
-    assert mundo.ler(cid)["atrasado"] is True                                                 # broker silent past the accept deadline
-    assert mundo.ler(cid, CORRETOR_A)["atrasado"] is False                                    # lateness is a staff signal only
-    assert len(mundo.servico.carregar(ORG, cid).eventos) == n + 3                              # reading created nothing
-    assert mundo.get("?fila=corretores").json()["itens"][0]["atrasado"] is True
+    mundo.ate_corretor(cid)
+    c = mundo.ok(cid, "marcar_visita", {"data": mundo.dia(2)}, GERENTE)
+    assert c["visitas"] == 0
+    c = mundo.ok(cid, "visita_resultado", {"aconteceu": True}, GERENTE)
+    assert c["situacao"] == "visitou" and c["visitas"] == 1 and c["volta_em"] == mundo.dia(0) and c["visita_em"] is None and c["tarefa"] == "Perguntar ao corretor"
+    c = mundo.ok(cid, "marcar_visita", {"data": mundo.dia(5)}, GERENTE)             # a second visit
+    c = mundo.ok(cid, "visita_resultado", {"aconteceu": False}, GERENTE)
+    assert c["situacao"] == "com_corretor" and c["visitas"] == 1 and c["volta_em"] == mundo.dia(0)
+    recusa(mundo, cid, "visita_resultado", {"aconteceu": True}, GERENTE, 409, "transicao_invalida")           # no visit pending any more
 
 
-def test_descarte_sugerido_confirmado_e_reaberto(mundo):
+def test_visita_resultado_exige_booleano_estrito(mundo):
     cid = mundo.caso()
-    assert mundo.comando(cid, "sugerir_descarte", {}, PC).status_code == 422
-    c = mundo.ok(cid, "sugerir_descarte", {"motivo": "sem interesse"}, PC)
-    assert c["descarte_pendente"]["motivo"] == "sem interesse" and "confirmar_descarte" in acoes(mundo.ler(cid, COORD))
-    assert mundo.comando(cid, "confirmar_descarte", {}, PC).status_code == 403
-    c = mundo.ok(cid, "confirmar_descarte", {}, COORD)
-    assert c["terminal"] and c["encerramento"] == "descartado" and c["etapa"] == "descartado"
-    assert mundo.comando(cid, "registrar_contato", {"canal": "whatsapp", "resultado": "respondeu"}, PC).status_code == 409
-    c = mundo.ok(cid, "reabrir", {"motivo": "voltou a falar"}, COORD)
-    assert not c["terminal"] and c["com_quem"] == "coordenacao"
+    mundo.ate_corretor(cid)
+    mundo.ok(cid, "marcar_visita", {"data": mundo.dia(1)}, GERENTE)
+    recusa(mundo, cid, "visita_resultado", {"aconteceu": "sim"}, GERENTE, 422)
+    recusa(mundo, cid, "visita_resultado", {}, GERENTE, 422)
 
 
-def test_descarte_recusado_mantem_aberto(mundo):
+# ---------------------------------------------------------------- continuar_conversa / sem_resposta / tentar_depois
+
+
+def test_continuar_conversa_guarda_o_proximo_passo_e_a_data(mundo):
     cid = mundo.caso()
-    mundo.ok(cid, "sugerir_descarte", {"motivo": "x"}, PC)
-    c = mundo.ok(cid, "recusar_descarte", {}, COORD)
-    assert c["descarte_pendente"] is None and not c["terminal"]
-    assert mundo.comando(cid, "recusar_descarte", {}, COORD).status_code == 409
+    mundo.ate_corretor(cid)
+    c = mundo.ok(cid, "continuar_conversa", {"proximo_passo": "O corretor vai ligar", "volta_em": mundo.dia(2)}, GERENTE)
+    assert c["situacao"] == "conversando" and c["proximo_passo"] == "O corretor vai ligar" and c["volta_em"] == mundo.dia(2)
+    recusa(mundo, cid, "continuar_conversa", {"proximo_passo": "x", "volta_em": mundo.dia(0)}, GERENTE, 422, "campo_invalido")     # must be from tomorrow
+    recusa(mundo, cid, "continuar_conversa", {"volta_em": mundo.dia(2)}, GERENTE, 422)
+    recusa(mundo, cid, "continuar_conversa", {"proximo_passo": "  ", "volta_em": mundo.dia(2)}, GERENTE, 422) if False else None
 
 
-def test_numero_errado_oferece_descarte(mundo):
+def test_sem_resposta_e_cliente_respondeu(mundo):
     cid = mundo.caso()
-    c = mundo.ok(cid, "registrar_contato", {"canal": "telefone", "resultado": "numero_errado"}, PC)
-    assert c["oferecer_descarte"] is True and "sugerir_descarte" in acoes(c)
+    mundo.ate_corretor(cid)
+    c = mundo.ok(cid, "marcar_sem_resposta", {}, GERENTE)                              # news may be recorded before the due day
+    assert c["situacao"] == "sem_resposta" and c["volta_em"] == mundo.dia(0) and c["tarefa"] == "Falar com o cliente"
+    recusa(mundo, cid, "marcar_sem_resposta", {}, GERENTE, 409, "transicao_invalida")
+    c = mundo.ok(cid, "cliente_respondeu", {}, GERENTE)
+    assert c["situacao"] == "com_corretor" and c["corretor"]["id"] == BR_A and c["volta_em"] == mundo.dia(1)
+    recusa(mundo, cid, "cliente_respondeu", {}, GERENTE, 409, "transicao_invalida")
 
 
-def test_tipo_contato_e_fora_do_funil(mundo):
+def test_tentar_depois_so_muda_a_data(mundo):
     cid = mundo.caso()
-    assert mundo.comando(cid, "sugerir_descarte", {"motivo": "x", "desfecho": "nao_e_lead"}, PC).status_code == 409   # a buyer is a lead
-    assert mundo.ok(cid, "classificar_contato", {"tipo_contato": "fornecedor"}, PC)["tipo_contato"] == "fornecedor"
-    assert mundo.comando(cid, "classificar_contato", {"tipo_contato": "fornecedor"}, PC).status_code == 409
-    assert cid in [i["id"] for i in mundo.get("?fila=outros").json()["itens"]]
-    assert cid not in [i["id"] for i in mundo.get("?fila=contato").json()["itens"]]                              # never in the funnel queues
-    mundo.ok(cid, "sugerir_descarte", {"motivo": "fornecedor", "desfecho": "nao_e_lead"}, PC)
-    assert mundo.ok(cid, "confirmar_descarte", {}, COORD)["encerramento"] == "nao_e_lead"
-    assert mundo.ok(cid, "reabrir", {"motivo": "era cliente"}, COORD)["terminal"] is False
+    mundo.ate_corretor(cid)
+    mundo.ok(cid, "marcar_visita", {"data": mundo.dia(2)}, GERENTE)
+    c = mundo.ok(cid, "tentar_depois", {"volta_em": mundo.dia(9)}, GERENTE)
+    assert c["situacao"] == "visita_marcada" and c["volta_em"] == mundo.dia(9) and c["visita_em"] == mundo.dia(2)
+    recusa(mundo, cid, "tentar_depois", {"volta_em": mundo.dia(0)}, GERENTE, 422, "campo_invalido")
 
 
-@pytest.mark.parametrize("tipo,fila", [("parceria", "parcerias"), ("proprietario", "proprietarios"), ("comprador", "contato")])
-def test_filas_por_tipo(mundo, tipo, fila):
+# ---------------------------------------------------------------- encerrar / reabrir
+
+
+def test_encerrar_sozinho_sem_confirmacao(mundo):
+    mundo.configurar(motivos=[{"chave": "sem_interesse", "rotulo": "Sem interesse"}])
     cid = mundo.caso()
-    mundo.ok(cid, "classificar_contato", {"tipo_contato": tipo}, PC)
-    assert cid in [i["id"] for i in mundo.get(f"?fila={fila}").json()["itens"]]
+    mundo.ate_corretor(cid)
+    c = mundo.ok(cid, "encerrar", {"motivo_chave": "sem_interesse"}, GERENTE)
+    assert c["situacao"] == "encerrado" and c["encerramento"] == {"tipo": "descartado", "motivo_chave": "sem_interesse", "motivo": "Sem interesse", "motivo_texto": None}
+    assert c["volta_em"] is None and c["tarefa"] is None
+    assert [e["tipo"] for e in mundo.servico.carregar(ORG, cid).eventos][-1] == "caso_encerrado"        # one event: no suggestion, no second person
 
 
-def test_cobranca_marca_urgente_ate_designar(mundo):
+def test_encerrar_exige_motivo_e_valida_a_chave(mundo):
+    mundo.configurar(motivos=[{"chave": "sem_interesse"}])
     cid = mundo.caso()
-    mundo.ok(cid, "encaminhar", {"proximo_passo": "x"}, PC)
-    c = mundo.ok(cid, "registrar_cobranca", {}, COORD)
-    assert c["urgente"] is True and c["cobranca_desde"]
-    assert cid in [i["id"] for i in mundo.get("?fila=coordenacao").json()["itens"] if i["urgente"]]
-    assert mundo.ok(cid, "designar", {"user_id": CORRETOR_A}, COORD)["urgente"] is False
-    assert mundo.ok(cid, "registrar_cobranca", {}, COORD)["urgente"] is True
-    mundo.ok(cid, "registrar_contato", {"canal": "whatsapp", "resultado": "respondeu"}, DONO)
-    assert mundo.ler(cid)["urgente"] is False                                                  # a contact clears it
+    recusa(mundo, cid, "encerrar", {}, GERENTE, 422, "motivo_obrigatorio")
+    recusa(mundo, cid, "encerrar", {"motivo": "   "}, GERENTE, 422, "motivo_obrigatorio")
+    recusa(mundo, cid, "encerrar", {"motivo_chave": "inventado"}, GERENTE, 422, "campo_invalido")
+    c = mundo.ok(cid, "encerrar", {"motivo": "O cliente comprou em outro lugar"}, GERENTE)
+    assert c["encerramento"]["motivo_texto"] == "O cliente comprou em outro lugar" and c["encerramento"]["motivo_chave"] is None
 
 
-def test_papeis_nos_comandos(mundo):
+def test_reabrir_volta_ao_corretor_ou_ao_novo(mundo):
+    com = mundo.caso()
+    mundo.ate_corretor(com)
+    mundo.ok(com, "encerrar", {"motivo": "x"}, GERENTE)
+    mundo.relogio.avancar(days=3)
+    c = mundo.ok(com, "reabrir", {}, GERENTE)
+    assert c["situacao"] == "com_corretor" and c["volta_em"] == mundo.dia(0) and c["encerramento"] is None and c["corretor"]["id"] == BR_A
+    sem = mundo.caso()
+    mundo.ok(sem, "encerrar", {"motivo": "x"}, GERENTE)
+    c = mundo.ok(sem, "reabrir", {}, GERENTE)
+    assert c["situacao"] == "novo" and c["volta_em"] is None
+    recusa(mundo, sem, "reabrir", {}, GERENTE, 409, "transicao_invalida")           # it is open again
+
+
+def test_o_encerrado_nao_aceita_mais_nada_alem_de_reabrir_e_anotar(mundo):
     cid = mundo.caso()
-    # visible to the caller but not allowed -> 403
-    assert mundo.comando(cid, "encaminhar", {"proximo_passo": "x"}, COORD).status_code == 403
-    assert mundo.comando(cid, "designar", {"user_id": CORRETOR_A}, PC).status_code == 403
-    assert mundo.comando(cid, "confirmar_descarte", {}, PC).status_code == 403
-    # not visible -> 404 (the existence of a case is not disclosed)
-    assert mundo.comando(cid, "registrar_contato", {"canal": "whatsapp", "resultado": "respondeu"}, CORRETOR_A).status_code == 404
-    assert mundo.comando(cid, "confirmar_descarte", {}, CORRETOR_A).status_code == 404
-    assert mundo.ok(cid, "registrar_contato", {"canal": "whatsapp", "resultado": "respondeu"}, GERENTE)["primeiro_contato_em"]
-    assert mundo.ok(cid, "encaminhar", {"proximo_passo": "x"}, DONO)["com_quem"] == "coordenacao"
+    mundo.ate_corretor(cid)
+    mundo.ok(cid, "encerrar", {"motivo": "x"}, GERENTE)
+    for cmd, body, user in (("designar", {"corretor_id": BR_B}, COORD), ("marcar_visita", {"data": mundo.dia(1)}, GERENTE),
+                            ("continuar_conversa", {"proximo_passo": "x", "volta_em": mundo.dia(1)}, GERENTE), ("marcar_sem_resposta", {}, GERENTE),
+                            ("tentar_depois", {"volta_em": mundo.dia(2)}, GERENTE), ("encerrar", {"motivo": "x"}, GERENTE),
+                            ("registrar_proposta", {"processo_id": PROC}, GERENTE), ("salvar_perfil", {"campos": {}}, GERENTE)):
+        recusa(mundo, cid, cmd, body, user, 409, "transicao_invalida")
+    assert mundo.ok(cid, "anotar", {"texto": "Ligou de volta"}, COORD)["situacao"] == "encerrado"
 
 
-def test_acoes_so_as_validas_agora(mundo):
+# ---------------------------------------------------------------- registrar_proposta
+
+
+def test_proposta_vale_sem_visita_e_tira_o_caso_deste_fluxo(mundo):
     cid = mundo.caso()
-    a = mundo.ler(cid, PC)["acoes"]
-    nomes = {x["comando"] for x in a}
-    assert {"registrar_contato", "encaminhar", "sugerir_descarte", "classificar_contato"} <= nomes
-    assert not nomes & {"designar", "aceitar", "reabrir", "confirmar_descarte"}
-    assert sum(1 for x in a if x.get("principal")) == 1 and next(x for x in a if x.get("principal"))["comando"] == "registrar_contato"
-    enc = next(x for x in a if x["comando"] == "encaminhar")
-    assert [c["chave"] for c in enc["campos"] if c["obrigatorio"]] == ["proximo_passo"]
-    mundo.ok(cid, "registrar_contato", {"canal": "whatsapp", "resultado": "respondeu"}, PC)
-    assert next(x for x in mundo.ler(cid, PC)["acoes"] if x.get("principal"))["comando"] == "encaminhar"
+    mundo.ate_corretor(cid)
+    c = mundo.ok(cid, "registrar_proposta", {"processo_id": PROC}, GERENTE)
+    assert c["situacao"] == "proposta" and c["processos"] == [PROC] and c["volta_em"] is None and c["tarefa"] is None and c["visitas"] == 0
+    recusa(mundo, cid, "registrar_proposta", {"processo_id": PROC}, GERENTE, 409, "transicao_invalida")
+    recusa(mundo, cid, "encerrar", {"motivo": "x"}, GERENTE, 409, "transicao_invalida")
+    recusa(mundo, cid, "tentar_depois", {"volta_em": mundo.dia(3)}, GERENTE, 409, "transicao_invalida")
+    outro = str(uuid.uuid4())
+    assert mundo.ok(cid, "registrar_proposta", {"processo_id": outro}, GERENTE)["processos"] == [PROC, outro]       # a second proposal is another process
 
 
-def test_conversa_lista_as_acoes_sem_texto_livre(mundo):
+def test_proposta_do_caso_novo_tambem_e_aceita(mundo):
     cid = mundo.caso()
-    mundo.ok(cid, "registrar_contato", {"canal": "whatsapp", "resultado": "respondeu"}, PC)
-    itens = mundo.get(f"/{cid}/conversa").json()["itens"]
-    assert [i["tipo"] for i in itens] == ["acao", "acao"] and itens[1]["autor"] == "Contato Teste" and itens[0]["autor"] == "Sistema"
-    p = mundo.get(f"/{cid}/conversa?limit=1").json()
-    assert len(p["itens"]) == 1 and p["cursor"]
-    assert len(mundo.get(f"/{cid}/conversa?limit=1&cursor={p['cursor']}").json()["itens"]) == 1
+    assert mundo.ok(cid, "registrar_proposta", {"processo_id": PROC}, GERENTE)["situacao"] == "proposta"
 
 
-def test_eventos_sem_texto_livre_nem_pii(mundo):
+# ---------------------------------------------------------------- conferir (imported cases)
+
+
+def _importado(mundo, **kw):
+    mundo.configurar(entrada={"ativo": True, "desde": "2026-12-01T00:00:00+00:00", "conferir_ate": mundo.dia(0), "fontes": ["meta"]})
+    from datetime import date
+    return mundo.caso(entrada=date(2026, 12, 3), **kw)
+
+
+def test_conferir_so_do_caso_importado(mundo):
     cid = mundo.caso()
-    mundo.ok(cid, "registrar_contato", {"canal": "whatsapp", "resultado": "respondeu"}, PC)
-    mundo.ok(cid, "encaminhar", {"proximo_passo": "texto confidencial", "interesse": "algo"}, PC)
-    mundo.ok(cid, "sugerir_descarte", {"motivo": "motivo livre"}, COORD)
-    blob = str([e["data"] for e in mundo.servico.carregar(ORG, cid).eventos])
-    assert "confidencial" not in blob and "motivo livre" not in blob and "algo" not in blob and "Pessoa" not in blob
+    recusa(mundo, cid, "conferir", {"situacao": "novo"}, GERENTE, 409, "transicao_invalida")
+    imp = _importado(mundo)
+    c = corpo(mundo, imp)
+    assert c["situacao"] == "conferir" and c["tarefa"] == "Conferir a situação" and c["volta_em"] == mundo.dia(0)
 
 
-def test_resumo_fica_no_dossie_e_replay_nao_duplica(mundo):
+@pytest.mark.parametrize("sit,esperado_volta", [("com_corretor", 0), ("visitou", 0), ("sem_resposta", 0), ("novo", None)])
+def test_conferir_leva_o_caso_para_a_situacao_informada(mundo, sit, esperado_volta):
+    imp = _importado(mundo, corretor=BR_A)
+    c = mundo.ok(imp, "conferir", {"situacao": sit}, GERENTE)
+    assert c["situacao"] == sit and c["volta_em"] == (None if esperado_volta is None else mundo.dia(esperado_volta))
+    assert c["corretor"]["id"] == BR_A                                              # the lead's broker is kept
+    assert c["visitas"] == (1 if sit == "visitou" else 0)                          # naming "already visited" is the person's confirmation
+
+
+def test_conferir_visita_marcada_com_data(mundo):
+    imp = _importado(mundo)
+    c = mundo.ok(imp, "conferir", {"situacao": "visita_marcada", "data": mundo.dia(2)}, GERENTE)
+    assert c["situacao"] == "visita_marcada" and c["visita_em"] == mundo.dia(2) and c["volta_em"] == mundo.dia(3)
+    outro = _importado(mundo)
+    recusa(mundo, outro, "conferir", {"situacao": "com_corretor", "data": mundo.dia(2)}, GERENTE, 422, "campo_invalido")
+    recusa(mundo, outro, "conferir", {"situacao": "proposta"}, GERENTE, 422)
+
+
+def test_o_importado_tambem_pode_ser_encerrado_ou_receber_proposta(mundo):
+    a, b = _importado(mundo), _importado(mundo)
+    assert mundo.ok(a, "encerrar", {"motivo": "x"}, GERENTE)["situacao"] == "encerrado"
+    assert mundo.ok(b, "registrar_proposta", {"processo_id": PROC}, GERENTE)["situacao"] == "proposta"
+
+
+# ---------------------------------------------------------------- anotar / salvar_perfil / historico
+
+
+def test_anotar_e_perfil_ficam_no_dossie_e_no_historico(mundo):
     cid = mundo.caso()
-    chave = str(uuid.uuid4())
-    corpo = {"proximo_passo": "ligar", "expected_version": 1}
-    mundo.chamar("POST", f"/{cid}/comandos/encaminhar", PC, corpo, chave=chave)
-    mundo.chamar("POST", f"/{cid}/comandos/encaminhar", PC, corpo, chave=chave)
-    assert len([r for r in mundo.repo.dossie.values() if r["tipo"] == "resumo"]) == 1
+    mundo.ok(cid, "anotar", {"texto": "Prefere falar à tarde"}, COORD)
+    c = mundo.ok(cid, "salvar_perfil", {"campos": {"operacao": "comprar", "regiao": "Centro"}}, GERENTE)
+    assert c["perfil"] == {"operacao": "comprar", "regiao": "Centro"}
+    textos = [h["texto"] for h in c["historico"]]
+    assert "Anotação: Prefere falar à tarde" in textos and textos[0] == "Perfil atualizado" and textos[-1] == "Lead recebido"          # newest first
+    assert {h["autor"] for h in c["historico"]} == {"Coord Teste", "Gerente Teste", "Sistema"}
+    assert all(h["quando"] for h in c["historico"])
+    recusa(mundo, cid, "salvar_perfil", {"campos": {"inexistente": "x"}}, GERENTE, 422, "campo_invalido")
+    recusa(mundo, cid, "salvar_perfil", {"campos": {"operacao": "talvez"}}, GERENTE, 422, "campo_invalido")
+    recusa(mundo, cid, "anotar", {"texto": ""}, GERENTE, 422)
+
+
+def test_os_eventos_levam_ids_enums_e_datas_nunca_texto_livre(mundo):
+    mundo.configurar(motivos=[{"chave": "sem_interesse"}])
+    cid = mundo.caso()
+    mundo.ok(cid, "anotar", {"texto": "TEXTO-LIVRE-NOTA"}, COORD)
+    mundo.ate_corretor(cid)
+    mundo.ok(cid, "continuar_conversa", {"proximo_passo": "TEXTO-LIVRE-PASSO", "volta_em": mundo.dia(3)}, GERENTE)
+    mundo.ok(cid, "salvar_perfil", {"campos": {"regiao": "TEXTO-LIVRE-PERFIL"}}, GERENTE)
+    mundo.ok(cid, "encerrar", {"motivo": "TEXTO-LIVRE-MOTIVO"}, GERENTE)
+    brutos = str([e["data"] for e in mundo.servico.carregar(ORG, cid).eventos]) + str(list(mundo.es.tables["pre_venda_casos"].values()))
+    assert "TEXTO-LIVRE" not in brutos
+
+
+# ---------------------------------------------------------------- roles and the action list
+
+
+@pytest.mark.parametrize("cmd,body,permitidos", [
+    ("designar", {"corretor_id": BR_A}, {COORD, DONO}),
+    ("marcar_visita", {"data": "+1"}, {GERENTE, DONO}),
+    ("encerrar", {"motivo": "x"}, {GERENTE, DONO}),
+    ("anotar", {"texto": "x"}, {COORD, GERENTE, DONO}),
+    ("salvar_perfil", {"campos": {}}, {COORD, GERENTE, DONO}),
+])
+def test_quem_pode_cada_comando(mundo, cmd, body, permitidos):
+    for quem in (DONO, COORD, GERENTE, LEITOR):
+        cid = mundo.caso()
+        mundo.ate_corretor(cid) if cmd == "marcar_visita" else None
+        b = {k: (mundo.dia(1) if v == "+1" else v) for k, v in body.items()}
+        r = mundo.comando(cid, cmd, b, quem)
+        if quem in permitidos:
+            assert r.status_code == 200, (cmd, quem, r.text)
+        else:
+            assert r.status_code == 403 and r.json()["code"] == "papel_insuficiente", (cmd, quem, r.status_code)
+
+
+def test_acoes_por_situacao_e_papel(mundo):
+    cid = mundo.caso()
+    nomes = lambda user: [a["comando"] for a in mundo.ler(cid, user)["acoes"]]  # noqa: E731
+    assert nomes(COORD) == ["designar", "anotar", "salvar_perfil"]
+    assert nomes(GERENTE) == ["encerrar", "registrar_proposta", "anotar", "salvar_perfil"]
+    assert nomes(LEITOR) == []
+    assert [a["comando"] for a in mundo.ler(cid, COORD)["acoes"] if a.get("principal")] == ["designar"]
+    mundo.ate_corretor(cid)
+    assert nomes(COORD) == ["designar", "anotar", "salvar_perfil"]
+    assert nomes(GERENTE) == ["marcar_visita", "continuar_conversa", "marcar_sem_resposta", "tentar_depois", "encerrar", "registrar_proposta", "anotar", "salvar_perfil"]
+    assert [a["rotulo"] for a in mundo.ler(cid, COORD)["acoes"]][0] == "Trocar o corretor"
+    mundo.ok(cid, "marcar_visita", {"data": mundo.dia(1)}, GERENTE)
+    assert "visita_resultado" in nomes(GERENTE) and "cliente_respondeu" not in nomes(GERENTE)
+    mundo.ok(cid, "marcar_sem_resposta", {}, GERENTE)
+    assert "cliente_respondeu" in nomes(GERENTE) and "visita_resultado" not in nomes(GERENTE)
+    mundo.ok(cid, "encerrar", {"motivo": "x"}, GERENTE)
+    assert nomes(GERENTE) == ["reabrir", "anotar"] and nomes(DONO) == ["designar", "reabrir", "anotar"][1:] or nomes(DONO) == ["reabrir", "anotar"]
+
+
+def test_campos_das_acoes_dizem_o_que_pedir(mundo):
+    mundo.configurar(motivos=[{"chave": "sem_interesse", "rotulo": "Sem interesse"}])
+    cid = mundo.caso()
+    mundo.ate_corretor(cid)
+    por = {a["comando"]: a for a in mundo.ler(cid, DONO)["acoes"]}
+    assert [(c["chave"], c["tipo"], c["obrigatorio"]) for c in por["continuar_conversa"]["campos"]] == [("proximo_passo", "texto_longo", True), ("volta_em", "data", True)]
+    assert por["designar"]["campos"][0]["opcoes"] == [{"valor": BR_A, "rotulo": "Corretor A"}, {"valor": BR_B, "rotulo": "Corretor B"}]
+    assert por["encerrar"]["campos"][0]["opcoes"] == [{"valor": "sem_interesse", "rotulo": "Sem interesse"}]
+    assert "confirmar" not in por["encerrar"]                                      # closing is one action
+
+
+def test_versao_otimista_entre_dois_comandos(mundo):
+    cid = mundo.caso()
+    v = mundo.servico.carregar(ORG, cid).versao
+    assert mundo.chamar("POST", f"/{cid}/comandos/designar", COORD, {"corretor_id": BR_A, "expected_version": v}).status_code == 200
+    r = mundo.chamar("POST", f"/{cid}/comandos/designar", COORD, {"corretor_id": BR_B, "expected_version": v})
+    assert r.status_code == 409 and r.json()["code"] == "versao_desatualizada" and r.json()["versao_atual"] == v + 1

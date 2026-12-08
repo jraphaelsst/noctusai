@@ -1,0 +1,117 @@
+{
+  "request": {
+    "body": {
+      "expected_version": 1,
+      "texto": "Cliente prefere falar de manhã."
+    },
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/anotar"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "acoes": [
+          {
+            "campos": [
+              {
+                "chave": "corretor_id",
+                "obrigatorio": true,
+                "opcoes": [
+                  {
+                    "rotulo": "Corretor A",
+                    "valor": "00000000-0000-4000-8000-000000000002"
+                  },
+                  {
+                    "rotulo": "Corretor B",
+                    "valor": "00000000-0000-4000-8000-000000000003"
+                  }
+                ],
+                "tipo": "corretor"
+              }
+            ],
+            "comando": "designar",
+            "principal": true,
+            "rotulo": "Escolher o corretor"
+          },
+          {
+            "campos": [
+              {
+                "chave": "texto",
+                "obrigatorio": true,
+                "tipo": "texto_longo"
+              }
+            ],
+            "comando": "anotar",
+            "rotulo": "Anotar"
+          },
+          {
+            "campos": [
+              {
+                "chave": "campos",
+                "obrigatorio": false,
+                "tipo": "objeto"
+              }
+            ],
+            "comando": "salvar_perfil",
+            "rotulo": "Salvar perfil"
+          }
+        ],
+        "atrasado_dias": 0,
+        "caso_anterior_id": null,
+        "cliente": {
+          "nome": "Pessoa 1",
+          "telefone": "+5511900000000"
+        },
+        "corretor": null,
+        "encerramento": null,
+        "entrou_em": "2026-12-01T12:00:00+00:00",
+        "historico": [
+          {
+            "autor": "Coord Teste",
+            "quando": "2026-12-01T12:00:00+00:00",
+            "texto": "Anotação: Cliente prefere falar de manhã."
+          },
+          {
+            "autor": "Sistema",
+            "quando": "2026-12-01T12:00:00+00:00",
+            "texto": "Lead recebido"
+          }
+        ],
+        "id": "00000000-0000-4000-8000-000000000001",
+        "imovel": {
+          "codigo": "AP001",
+          "titulo": "Apartamento 3 quartos",
+          "valor_centavos": 45000000
+        },
+        "origem": {
+          "fonte": "meta",
+          "rotulo": "meta"
+        },
+        "perfil": {},
+        "processos": [],
+        "proposta_sugerida": {
+          "cliente_id": "00000000-0000-4000-8000-000000000004",
+          "cliente_nome": "Pessoa 1",
+          "corretor_id": null,
+          "corretor_nome": null,
+          "imovel_codigo": "AP001",
+          "imovel_titulo": "Apartamento 3 quartos",
+          "valor_centavos": 45000000
+        },
+        "proximo_passo": null,
+        "reentrada_em": null,
+        "reentradas": 0,
+        "rotulo": "Novo",
+        "situacao": "novo",
+        "situacao_desde": "2026-12-01T12:00:00+00:00",
+        "tarefa": "Escolher o corretor",
+        "terminal": false,
+        "versao": 2,
+        "visita_em": null,
+        "visitas": 0,
+        "volta_em": null
+      }
+    },
+    "status": 200
+  }
+}

@@ -1,11 +1,11 @@
 {
   "request": {
     "body": {
-      "expected_version": 1,
-      "proximo_passo": "x"
+      "data": "2026-12-09",
+      "expected_version": 1
     },
     "method": "POST",
-    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/encaminhar"
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/marcar_visita"
   },
   "response": {
     "body": {

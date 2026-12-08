@@ -17,57 +17,38 @@
         {
           "nome": "Coord Teste",
           "papeis": [
-            "admin",
             "coordenacao"
           ],
           "user_id": "00000000-0000-4000-8000-000000000002"
         },
         {
-          "nome": "Contato Teste",
+          "nome": "Gerente Teste",
           "papeis": [
-            "corretor",
-            "primeiro_contato"
+            "gerencia"
           ],
           "user_id": "00000000-0000-4000-8000-000000000003"
         },
         {
-          "nome": "Corretor A",
+          "nome": "Leitor Teste",
           "papeis": [
-            "corretor"
+            "admin"
           ],
           "user_id": "00000000-0000-4000-8000-000000000004"
         },
         {
-          "nome": "Corretor B",
-          "papeis": [
-            "corretor"
-          ],
+          "nome": "Membro Teste",
+          "papeis": [],
           "user_id": "00000000-0000-4000-8000-000000000005"
-        },
-        {
-          "nome": "Gerente Teste",
-          "papeis": [
-            "admin",
-            "gerencia"
-          ],
-          "user_id": "00000000-0000-4000-8000-000000000006"
         },
         {
           "nome": "Inativo",
           "papeis": [
             "admin"
           ],
-          "user_id": "00000000-0000-4000-8000-000000000007"
-        },
-        {
-          "nome": "Admin Teste",
-          "papeis": [
-            "admin"
-          ],
-          "user_id": "00000000-0000-4000-8000-000000000008"
+          "user_id": "00000000-0000-4000-8000-000000000006"
         }
       ],
-      "total": 8
+      "total": 6
     },
     "status": 200
   }

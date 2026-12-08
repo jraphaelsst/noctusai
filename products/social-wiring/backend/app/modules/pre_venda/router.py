@@ -81,26 +81,32 @@ async def put_equipe(user_id: str, request: Request, caller: Caller = Depends(ES
     return _resp(await run_in_threadpool(svc.definir_papeis, caller, user_id, corpo, chave, corpo_hash("PUT", request.url.path, corpo, caller.user_id)))
 
 
+@router.get("/corretores")
+@access_tier("service")
+async def get_corretores(caller: Caller = Depends(LER), svc: PreVendaServico = Depends(get_servico)) -> dict[str, Any]:
+    itens = await run_in_threadpool(svc.corretores, caller)
+    return {"data": itens, "total": len(itens)}
+
+
+@router.get("/numeros")
+@access_tier("service")
+async def get_numeros(caller: Caller = Depends(LER), svc: PreVendaServico = Depends(get_servico)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(svc.numeros, caller)}
+
+
 @router.get("")
 @router.get("/")
 @access_tier("service")
-async def get_lista(fila: str = Query("todos", max_length=20), q: Optional[str] = Query(None, max_length=200), etapa: Optional[str] = Query(None, max_length=40),
-                    situacao: str = Query("abertos", max_length=20), limit: int = Query(30, ge=1, le=100), cursor: Optional[str] = Query(None, max_length=200),
+async def get_lista(aba: str = Query("tarefas", max_length=20), q: Optional[str] = Query(None, max_length=200), situacao: Optional[str] = Query(None, max_length=40),
+                    corretor: Optional[str] = Query(None, max_length=40), limit: int = Query(30, ge=1, le=100), cursor: Optional[str] = Query(None, max_length=200),
                     caller: Caller = Depends(LER), svc: PreVendaServico = Depends(get_servico)) -> dict[str, Any]:
-    return await run_in_threadpool(lambda: svc.lista(caller, fila=fila, q=q, etapa=etapa, situacao=situacao, limite=limit, cursor=cursor))
+    return await run_in_threadpool(lambda: svc.lista(caller, aba=aba, q=q, situacao=situacao, corretor=corretor, limite=limit, cursor=cursor))
 
 
 @router.get("/{caso_id}")
 @access_tier("service")
 async def get_caso(caso_id: str, caller: Caller = Depends(LER), svc: PreVendaServico = Depends(get_servico)) -> dict[str, Any]:
     return {"data": await run_in_threadpool(svc.ler, caller, caso_id)}
-
-
-@router.get("/{caso_id}/conversa")
-@access_tier("service")
-async def get_conversa(caso_id: str, limit: int = Query(50, ge=1, le=200), cursor: Optional[str] = Query(None, max_length=200),
-                       caller: Caller = Depends(LER), svc: PreVendaServico = Depends(get_servico)) -> dict[str, Any]:
-    return await run_in_threadpool(svc.conversa, caller, caso_id, cursor, limit)
 
 
 @router.post("/{caso_id}/comandos/{comando}")

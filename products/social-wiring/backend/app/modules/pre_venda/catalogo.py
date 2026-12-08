@@ -1,5 +1,9 @@
-"""What is CODE in pre_venda (stages, allowed moves, event names, roles, criteria keys, qualification rules); what is data (scripts,
-deadlines, reasons, labels, intake switch) lives in `config.py`/`pre_venda_config`."""
+"""What is CODE in pre_venda (situations, allowed moves, event names, roles, profile keys); what is data (reasons, labels, intake switch) lives in
+`pre_venda_config`.
+
+Flow v3: only two working roles (`coordenacao` picks the broker, `gerencia` follows every case until the proposal); `dono` runs everything and `admin`
+reads everything. Brokers are NOT users of the system: they are rows of the lead broker roster (`lead_corretores`), so nobody is notified.
+"""
 from __future__ import annotations
 
 from typing import Any
@@ -8,66 +12,52 @@ STREAM = "pre_venda_caso"
 PROJECAO_CASOS, PROJECAO_LEADS = "pre_venda_casos_idx", "pre_venda_leads_idx"
 TABELA_CASOS, TABELA_LEADS = "pre_venda_casos", "pre_venda_leads"
 
-ETAPAS = ("novo", "em_conversa", "perfil_basico", "nutrir", "qualificado", "pronto_para_corretor", "visitas", "proposta", "descartado")
-COM_QUEM = ("primeiro_contato", "coordenacao", "corretor_pendente", "corretor")
-#: stages a person may set with `definir_etapa`; `visitas`/`proposta`/`descartado` have their own commands, `novo` is the entry state.
-ETAPAS_DEFINIVEIS = ("em_conversa", "perfil_basico", "nutrir", "qualificado", "pronto_para_corretor")
-ETAPAS_TRAVADAS = ("visitas", "proposta")
+#: the situation of a case (the Kanban column). `encerrado` is terminal; `proposta` hands the case to the post-proposal flow (no due date).
+SITUACOES = ("novo", "com_corretor", "conversando", "visita_marcada", "visitou", "sem_resposta", "conferir", "proposta", "encerrado")
+#: situations a person may name when checking an imported case
+SITUACOES_CONFERIVEIS = ("novo", "com_corretor", "visita_marcada", "visitou", "sem_resposta")
+#: open cases that carry a stored due date `volta_em` (everything open except `novo`, and `proposta` which leaves this flow)
+COM_PRAZO = ("com_corretor", "conversando", "visita_marcada", "visitou", "sem_resposta", "conferir")
+ENCERRAMENTOS = ("descartado", "unificado", "pessoa_removida")
+ENCERRAMENTOS_REABRIVEIS = ("descartado",)
 
-TIPOS_CONTATO = ("comprador", "parceria", "proprietario", "fornecedor", "outro")
-FORA_DO_FUNIL = ("fornecedor", "outro")           # may be closed as `nao_e_lead`; never counted in the funnel metrics
-CANAIS = ("whatsapp", "telefone", "email", "presencial", "outro")
-RESULTADOS_CONTATO = ("respondeu", "sem_resposta", "numero_errado")
-TEMPERATURAS = ("quente", "morno", "frio")
-RESULTADOS_VISITA = ("realizada_com_interesse", "realizada_sem_interesse", "nao_compareceu", "remarcada", "cancelada")
-DESFECHOS_DESCARTE = ("descartado", "nao_e_lead")
-ENCERRAMENTOS_REABRIVEIS = ("descartado", "nao_e_lead")
-ENCERRAMENTOS = ("descartado", "nao_e_lead", "unificado", "pessoa_removida")
+ABAS = ("tarefas", "todos", "encerrados")
 
-# roles (stored in pre_venda_papeis) and the derived ones
-PC, CO, GE = "primeiro_contato", "coordenacao", "gerencia"
-PAPEIS_GUARDADOS = (PC, CO, GE)
-DONO, ADMIN, CORRETOR = "dono", "admin", "corretor"
-BR = "br"                     # per case: the current broker (never stored)
+# roles: two stored working roles, plus the ones derived from the org membership
+CO, GE = "coordenacao", "gerencia"
+PAPEIS_GUARDADOS = (CO, GE)
+DONO, ADMIN = "dono", "admin"
 STAFF_VE_TUDO = (DONO, ADMIN, CO, GE)
 
-#: command -> roles allowed (DONO may run all of them)
+#: command -> roles allowed (DONO may run all of them; ADMIN none: it only reads)
 PERMISSOES: dict[str, frozenset[str]] = {
-    "registrar_contato": frozenset({PC, BR, GE}),
-    "salvar_perfil": frozenset({PC, CO, GE, BR}),
-    "definir_etapa": frozenset({PC, CO, GE, BR}),
-    "encaminhar": frozenset({PC}),
-    "devolver_ao_contato": frozenset({CO}),
     "designar": frozenset({CO}),
-    "aceitar": frozenset({BR}),
-    "recusar": frozenset({BR}),
-    "devolver": frozenset({BR}),
-    "agendar_visita": frozenset({BR, GE}),
-    "visita_resultado": frozenset({BR, GE}),
-    "sugerir_descarte": frozenset({PC, CO, GE, BR}),
-    "confirmar_descarte": frozenset({CO, GE}),
-    "recusar_descarte": frozenset({CO, GE}),
-    "reabrir": frozenset({CO, GE}),
-    "registrar_proposta": frozenset({BR, CO, GE, ADMIN}),
-    "proposta_desfeita": frozenset({CO, GE}),
-    "classificar_contato": frozenset({PC, CO, GE, BR}),
-    "registrar_cobranca": frozenset({PC, CO, GE, BR}),
+    "marcar_visita": frozenset({GE}),
+    "visita_resultado": frozenset({GE}),
+    "continuar_conversa": frozenset({GE}),
+    "marcar_sem_resposta": frozenset({GE}),
+    "cliente_respondeu": frozenset({GE}),
+    "tentar_depois": frozenset({GE}),
+    "encerrar": frozenset({GE}),
+    "reabrir": frozenset({GE}),
+    "registrar_proposta": frozenset({GE}),
+    "conferir": frozenset({GE}),
+    "anotar": frozenset({CO, GE}),
+    "salvar_perfil": frozenset({CO, GE}),
 }
 COMANDOS = tuple(PERMISSOES)
 
-#: command -> the event it appends
-EVENTO_DO_COMANDO: dict[str, str] = {
-    "registrar_contato": "contato_registrado", "salvar_perfil": "perfil_atualizado", "definir_etapa": "etapa_definida",
-    "encaminhar": "encaminhado_ao_coordenador", "devolver_ao_contato": "devolvido_ao_primeiro_contato", "designar": "corretor_designado",
-    "aceitar": "corretor_aceitou", "recusar": "corretor_recusou", "devolver": "lead_devolvido", "agendar_visita": "visita_agendada",
-    "visita_resultado": "visita_resultado_registrado", "sugerir_descarte": "descarte_sugerido", "confirmar_descarte": "descarte_confirmado",
-    "recusar_descarte": "descarte_recusado", "reabrir": "caso_reaberto", "registrar_proposta": "proposta_vinculada",
-    "proposta_desfeita": "proposta_desfeita", "classificar_contato": "contato_classificado", "registrar_cobranca": "cliente_cobrou_retorno",
+#: command -> the event it appends. They record what the broker REPORTED to the person who asked (nothing is sent to anyone).
+EVENTO_DO_COMANDO: dict[str, tuple[str, ...]] = {
+    "designar": ("corretor_designado",), "marcar_visita": ("visita_marcada",), "visita_resultado": ("visita_feita", "visita_nao_aconteceu"),
+    "continuar_conversa": ("conversa_continuada",), "marcar_sem_resposta": ("cliente_sem_resposta",), "cliente_respondeu": ("cliente_respondeu",),
+    "tentar_depois": ("adiado",), "encerrar": ("caso_encerrado",), "reabrir": ("caso_reaberto",), "registrar_proposta": ("proposta_vinculada",),
+    "conferir": ("situacao_conferida",), "anotar": ("anotacao_registrada",), "salvar_perfil": ("perfil_atualizado",),
 }
 #: events only the intake/reconcile job (actor_kind=system) appends
 EVENTOS_DO_SISTEMA = ("lead_recebido", "reentrada_registrada", "cliente_unificado", "pessoa_removida")
 
-#: criteria the dossier holds (key, label, type, options); NONE of them ever blocks a command.
+#: profile keys the dossier holds (key, label, type, options); NONE of them ever blocks a command.
 CRITERIOS: tuple[dict[str, Any], ...] = (
     {"chave": "operacao", "rotulo": "Comprar ou alugar", "tipo": "enum", "opcoes": ("comprar", "alugar")},
     {"chave": "imovel_visto", "rotulo": "Imóvel que viu", "tipo": "texto"},
@@ -82,29 +72,20 @@ CRITERIOS: tuple[dict[str, Any], ...] = (
     {"chave": "observacoes", "rotulo": "Observações", "tipo": "texto_longo"},
 )
 CRITERIOS_POR_CHAVE = {c["chave"]: c for c in CRITERIOS}
-#: advisory: what each stage would like to know (never a gate)
-QUALIFICACAO: dict[str, tuple[str, ...]] = {
-    "perfil_basico": ("operacao", "regiao"),
-    "qualificado": ("operacao", "regiao", "faixa_valor", "prazo", "forma_pagamento"),
-    "pronto_para_corretor": ("operacao", "regiao", "faixa_valor", "prazo"),
-}
 
-ROTULOS_ETAPA = {"novo": "Novo", "em_conversa": "Em conversa", "perfil_basico": "Perfil básico", "nutrir": "Nutrir", "qualificado": "Qualificado",
-                 "pronto_para_corretor": "Pronto para o corretor", "visitas": "Visitas", "proposta": "Proposta", "descartado": "Descartado"}
-ROTULOS_COM_QUEM = {"primeiro_contato": "Primeiro contato", "coordenacao": "Coordenação", "corretor_pendente": "Aguardando aceite do corretor", "corretor": "Corretor"}
-ROTULOS_TIPO = {"comprador": "Comprador", "parceria": "Parceria", "proprietario": "Proprietário", "fornecedor": "Fornecedor", "outro": "Outro"}
-FILAS = ("minha", "contato", "coordenacao", "corretores", "descarte", "parcerias", "proprietarios", "outros", "todos")
-SITUACOES = ("abertos", "encerrados", "todos")
+ROTULOS_SITUACAO = {"novo": "Novo", "com_corretor": "Com o corretor", "conversando": "Conversando", "visita_marcada": "Visita marcada",
+                    "visitou": "Já visitou", "sem_resposta": "Sem resposta", "conferir": "Conferir", "proposta": "Proposta", "encerrado": "Encerrado"}
+#: the short imperative of what the case needs NOW (None when nothing is due)
+TAREFA_DA_SITUACAO = {"novo": "Escolher o corretor", "com_corretor": "Perguntar ao corretor", "conversando": "Perguntar ao corretor",
+                      "visita_marcada": "Confirmar a visita", "visitou": "Perguntar ao corretor", "sem_resposta": "Falar com o cliente",
+                      "conferir": "Conferir a situação"}
+TAREFAS_DO_CO = ("novo",)                       # what the coordinator acts on
+TAREFAS_DO_GE = COM_PRAZO                       # what the manager acts on (due, overdue, or to be checked)
 
 
-def etapas_catalogo(rotulos: dict[str, str] | None = None) -> list[dict[str, Any]]:
+def situacoes_catalogo(rotulos: dict[str, str] | None = None) -> list[dict[str, Any]]:
     r = rotulos or {}
-    return [{"chave": e, "rotulo": r.get(e) or ROTULOS_ETAPA[e], "definivel": e in ETAPAS_DEFINIVEIS} for e in ETAPAS]
-
-
-def com_quem_catalogo(rotulos: dict[str, str] | None = None) -> list[dict[str, Any]]:
-    r = rotulos or {}
-    return [{"chave": c, "rotulo": r.get(c) or ROTULOS_COM_QUEM[c]} for c in COM_QUEM]
+    return [{"chave": s, "rotulo": r.get(s) or ROTULOS_SITUACAO[s]} for s in SITUACOES]
 
 
 def criterios_catalogo() -> list[dict[str, Any]]:

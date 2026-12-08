@@ -16,7 +16,7 @@ from typing import Any, Callable, Optional
 from noctusai_lib.domain.event_store import ANY_VERSION, NewEvent
 
 from . import catalogo as cat
-from .domain import parse_dt
+from .domain import hoje_de, parse_dia, parse_dt
 from .fontes import Fontes
 from .repo import PreVendaRepo
 from .schemas import ConfigConteudo
@@ -58,6 +58,7 @@ class IntakeServico:
         desde = parse_dt(cfg.entrada.desde.isoformat() if cfg.entrada.desde else None)
         if desde is None:
             return
+        roster: Optional[set[str]] = None
         for lead in self.fontes.leads_pendentes(org, desde, cfg.entrada.fontes, LOTE):
             lid = str(lead["id"])
             if self.repo.caso_do_lead(org, lid):
@@ -73,6 +74,13 @@ class IntakeServico:
             anterior = self.repo.ultimo_caso_encerrado_da_pessoa(org, cliente)
             dados = {"lead_id": lid, "cliente_id": cliente, "fonte": lead.get("origem_slug"), "imovel_codigo": lead.get("codigo_imovel"),
                      "entrou_em": str(lead.get("created_at")), "config_versao": versao}
+            dia = parse_dia(lead.get("data_entrada"))
+            if cfg.entrada.conferir_ate and dia is not None and dia < cfg.entrada.conferir_ate:
+                dados["situacao_inicial"], dados["volta_em"] = "conferir", hoje_de(self.clock()).isoformat()      # imported: a person checks where it stands
+            if roster is None:
+                roster = {c["id"] for c in self.fontes.corretores(org)}
+            if lead.get("corretor_id") and str(lead["corretor_id"]) in roster:                                   # the broker the lead already has
+                dados["corretor_id"] = str(lead["corretor_id"])
             if anterior:
                 dados["caso_anterior_id"] = str(anterior["caso_id"])
             ev = NewEvent("lead_recebido", dados, event_id=str(uuid.uuid5(uuid.UUID(caso_id), "lead_recebido")), metadata={"actor_kind": "system", "source": "intake"},

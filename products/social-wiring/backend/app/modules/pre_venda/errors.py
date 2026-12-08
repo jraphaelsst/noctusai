@@ -14,7 +14,7 @@ MENSAGENS: dict[str, str] = {
     "versao_desatualizada": "Este atendimento mudou enquanto você editava. Atualize e tente de novo.",
     "transicao_invalida": "Esta ação não é possível neste momento.",
     "campo_invalido": "Valor inválido.",
-    "resumo_obrigatorio": "Informe o próximo passo para encaminhar.",
+    "corretor_invalido": "Escolha um corretor ativo da lista.",
     "motivo_obrigatorio": "Informe o motivo.",
     "participante_invalido": "Esta pessoa não pode receber o atendimento.",
     "expected_version_obrigatorio": "Informe expected_version.",

@@ -19,24 +19,6 @@
     "body": {
       "data": {
         "ativo": true,
-        "com_quem": [
-          {
-            "chave": "primeiro_contato",
-            "rotulo": "Primeiro contato"
-          },
-          {
-            "chave": "coordenacao",
-            "rotulo": "Coordenação"
-          },
-          {
-            "chave": "corretor_pendente",
-            "rotulo": "Aguardando aceite do corretor"
-          },
-          {
-            "chave": "corretor",
-            "rotulo": "Corretor"
-          }
-        ],
         "criterios": [
           {
             "chave": "operacao",
@@ -138,96 +120,57 @@
             "tipo": "texto_longo"
           }
         ],
-        "documentos_visita": [],
         "entrada": {
           "ativo": false,
+          "conferir_ate": null,
           "desde": null,
           "fontes": []
         },
-        "etapas": [
-          {
-            "chave": "novo",
-            "definivel": false,
-            "rotulo": "Novo"
-          },
-          {
-            "chave": "em_conversa",
-            "definivel": true,
-            "rotulo": "Em conversa"
-          },
-          {
-            "chave": "perfil_basico",
-            "definivel": true,
-            "rotulo": "Perfil básico"
-          },
-          {
-            "chave": "nutrir",
-            "definivel": true,
-            "rotulo": "Nutrir"
-          },
-          {
-            "chave": "qualificado",
-            "definivel": true,
-            "rotulo": "Qualificado"
-          },
-          {
-            "chave": "pronto_para_corretor",
-            "definivel": true,
-            "rotulo": "Pronto para o corretor"
-          },
-          {
-            "chave": "visitas",
-            "definivel": false,
-            "rotulo": "Visitas"
-          },
-          {
-            "chave": "proposta",
-            "definivel": false,
-            "rotulo": "Proposta"
-          },
-          {
-            "chave": "descartado",
-            "definivel": false,
-            "rotulo": "Descartado"
-          }
-        ],
         "motivos": [
           {
             "chave": "sem_interesse",
             "rotulo": "Sem interesse"
           }
         ],
-        "prazos": {
-          "aceite_horas": null,
-          "coordenacao_horas": null,
-          "primeiro_contato_horas": null,
-          "retorno_nutrir_dias": null
-        },
-        "roteiros": [],
         "rotulos": {
-          "com_quem": {},
-          "etapas": {}
+          "situacoes": {}
         },
-        "tipos_contato": [
+        "situacoes": [
           {
-            "chave": "comprador",
-            "rotulo": "Comprador"
+            "chave": "novo",
+            "rotulo": "Novo"
           },
           {
-            "chave": "parceria",
-            "rotulo": "Parceria"
+            "chave": "com_corretor",
+            "rotulo": "Com o corretor"
           },
           {
-            "chave": "proprietario",
-            "rotulo": "Proprietário"
+            "chave": "conversando",
+            "rotulo": "Conversando"
           },
           {
-            "chave": "fornecedor",
-            "rotulo": "Fornecedor"
+            "chave": "visita_marcada",
+            "rotulo": "Visita marcada"
           },
           {
-            "chave": "outro",
-            "rotulo": "Outro"
+            "chave": "visitou",
+            "rotulo": "Já visitou"
+          },
+          {
+            "chave": "sem_resposta",
+            "rotulo": "Sem resposta"
+          },
+          {
+            "chave": "conferir",
+            "rotulo": "Conferir"
+          },
+          {
+            "chave": "proposta",
+            "rotulo": "Proposta"
+          },
+          {
+            "chave": "encerrado",
+            "rotulo": "Encerrado"
           }
         ],
         "validos": true,

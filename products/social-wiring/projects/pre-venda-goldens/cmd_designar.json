@@ -1,8 +1,8 @@
 {
   "request": {
     "body": {
-      "expected_version": 7,
-      "user_id": "00000000-0000-4000-8000-000000000002"
+      "corretor_id": "00000000-0000-4000-8000-000000000002",
+      "expected_version": 2
     },
     "method": "POST",
     "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/designar"
@@ -14,6 +14,38 @@
           {
             "campos": [
               {
+                "chave": "corretor_id",
+                "obrigatorio": true,
+                "opcoes": [
+                  {
+                    "rotulo": "Corretor A",
+                    "valor": "00000000-0000-4000-8000-000000000002"
+                  },
+                  {
+                    "rotulo": "Corretor B",
+                    "valor": "00000000-0000-4000-8000-000000000003"
+                  }
+                ],
+                "tipo": "corretor"
+              }
+            ],
+            "comando": "designar",
+            "rotulo": "Trocar o corretor"
+          },
+          {
+            "campos": [
+              {
+                "chave": "texto",
+                "obrigatorio": true,
+                "tipo": "texto_longo"
+              }
+            ],
+            "comando": "anotar",
+            "rotulo": "Anotar"
+          },
+          {
+            "campos": [
+              {
                 "chave": "campos",
                 "obrigatorio": false,
                 "tipo": "objeto"
@@ -21,187 +53,70 @@
             ],
             "comando": "salvar_perfil",
             "rotulo": "Salvar perfil"
-          },
-          {
-            "campos": [
-              {
-                "chave": "para",
-                "obrigatorio": true,
-                "opcoes": [
-                  {
-                    "rotulo": "Em conversa",
-                    "valor": "em_conversa"
-                  },
-                  {
-                    "rotulo": "Nutrir",
-                    "valor": "nutrir"
-                  },
-                  {
-                    "rotulo": "Qualificado",
-                    "valor": "qualificado"
-                  },
-                  {
-                    "rotulo": "Pronto para o corretor",
-                    "valor": "pronto_para_corretor"
-                  }
-                ],
-                "tipo": "enum"
-              },
-              {
-                "chave": "retorno_em",
-                "obrigatorio": false,
-                "tipo": "data"
-              }
-            ],
-            "comando": "definir_etapa",
-            "rotulo": "Mudar etapa"
-          },
-          {
-            "campos": [
-              {
-                "chave": "user_id",
-                "obrigatorio": true,
-                "tipo": "usuario"
-              }
-            ],
-            "comando": "designar",
-            "principal": true,
-            "rotulo": "Designar corretor"
-          },
-          {
-            "campos": [
-              {
-                "chave": "motivo",
-                "obrigatorio": true,
-                "tipo": "texto"
-              },
-              {
-                "chave": "motivo_chave",
-                "obrigatorio": false,
-                "opcoes": [
-                  {
-                    "rotulo": "Sem interesse",
-                    "valor": "sem_interesse"
-                  }
-                ],
-                "tipo": "enum"
-              },
-              {
-                "chave": "desfecho",
-                "obrigatorio": false,
-                "opcoes": [
-                  {
-                    "rotulo": "Descartado",
-                    "valor": "descartado"
-                  }
-                ],
-                "tipo": "enum"
-              }
-            ],
-            "comando": "sugerir_descarte",
-            "confirmar": true,
-            "rotulo": "Sugerir descarte"
-          },
-          {
-            "campos": [
-              {
-                "chave": "processo_id",
-                "obrigatorio": true,
-                "tipo": "uuid"
-              }
-            ],
-            "comando": "registrar_proposta",
-            "rotulo": "Fazer proposta"
-          },
-          {
-            "campos": [
-              {
-                "chave": "tipo_contato",
-                "obrigatorio": true,
-                "opcoes": [
-                  {
-                    "rotulo": "Parceria",
-                    "valor": "parceria"
-                  },
-                  {
-                    "rotulo": "Proprietário",
-                    "valor": "proprietario"
-                  },
-                  {
-                    "rotulo": "Fornecedor",
-                    "valor": "fornecedor"
-                  },
-                  {
-                    "rotulo": "Outro",
-                    "valor": "outro"
-                  }
-                ],
-                "tipo": "enum"
-              }
-            ],
-            "comando": "classificar_contato",
-            "rotulo": "Classificar contato"
-          },
-          {
-            "campos": [],
-            "comando": "registrar_cobranca",
-            "rotulo": "Cliente cobrou retorno"
           }
         ],
-        "atrasado": false,
+        "atrasado_dias": 0,
         "caso_anterior_id": null,
         "cliente": {
           "nome": "Pessoa 1",
           "telefone": "+5511900000000"
         },
-        "cobranca_desde": null,
-        "com_quem": "corretor_pendente",
-        "com_quem_rotulo": "Aguardando aceite do corretor",
         "corretor": {
-          "nome": "Corretor A",
-          "user_id": "00000000-0000-4000-8000-000000000002"
-        },
-        "descarte_pendente": null,
-        "dossie": {
-          "criterios": {
-            "operacao": "comprar",
-            "quartos": "3 quartos",
-            "regiao": "Centro"
-          },
-          "resumo": {
-            "interesse": "Apartamento de 3 quartos",
-            "proximo_passo": "Ligar amanhã cedo",
-            "temperatura": "quente"
-          }
+          "id": "00000000-0000-4000-8000-000000000002",
+          "nome": "Corretor A"
         },
         "encerramento": null,
-        "entrou_em": "2026-12-07 12:00:00+00:00",
-        "etapa": "perfil_basico",
-        "etapa_desde": "2026-12-01T12:00:00+00:00",
-        "etapa_rotulo": "Perfil básico",
-        "faltando": [],
+        "entrou_em": "2026-12-01T12:00:00+00:00",
+        "historico": [
+          {
+            "autor": "Coord Teste",
+            "quando": "2026-12-01T12:00:01+00:00",
+            "texto": "Corretor escolhido: Corretor A"
+          },
+          {
+            "autor": "Coord Teste",
+            "quando": "2026-12-01T12:00:00+00:00",
+            "texto": "Anotação: Cliente prefere falar de manhã."
+          },
+          {
+            "autor": "Sistema",
+            "quando": "2026-12-01T12:00:00+00:00",
+            "texto": "Lead recebido"
+          }
+        ],
         "id": "00000000-0000-4000-8000-000000000001",
         "imovel": {
-          "codigo": "AP001"
+          "codigo": "AP001",
+          "titulo": "Apartamento 3 quartos",
+          "valor_centavos": 45000000
         },
-        "oferecer_descarte": false,
         "origem": {
           "fonte": "meta",
           "rotulo": "meta"
         },
-        "posse_desde": "2026-12-01T12:00:01+00:00",
-        "primeiro_contato_em": "2026-12-01T12:00:02+00:00",
+        "perfil": {},
         "processos": [],
+        "proposta_sugerida": {
+          "cliente_id": "00000000-0000-4000-8000-000000000004",
+          "cliente_nome": "Pessoa 1",
+          "corretor_id": "00000000-0000-4000-8000-000000000002",
+          "corretor_nome": "Corretor A",
+          "imovel_codigo": "AP001",
+          "imovel_titulo": "Apartamento 3 quartos",
+          "valor_centavos": 45000000
+        },
+        "proximo_passo": null,
         "reentrada_em": null,
         "reentradas": 0,
-        "responsavel_nome": "Corretor A",
-        "retorno_em": null,
-        "roteiro_sugerido": null,
-        "temperatura": "quente",
+        "rotulo": "Com o corretor",
+        "situacao": "com_corretor",
+        "situacao_desde": "2026-12-01T12:00:01+00:00",
+        "tarefa": null,
         "terminal": false,
-        "tipo_contato": "comprador",
-        "urgente": false,
-        "versao": 8
+        "versao": 3,
+        "visita_em": null,
+        "visitas": 0,
+        "volta_em": "2026-12-08"
       }
     },
     "status": 200

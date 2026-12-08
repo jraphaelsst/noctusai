@@ -1,9 +1,9 @@
-"""Configuration (data, append-only, every key optional), the team's roles, and the suggested script."""
+"""Configuration (data, append-only, every key optional) and the team's roles."""
 from __future__ import annotations
 
 import uuid
 
-from .conftest import CORRETOR_A, COORD, DONO, ORG, PC, SEM_PAPEL
+from .conftest import COORD, DONO, GERENTE, LEITOR, MEMBRO, ORG
 
 
 def publicar(mundo, conteudo, base=None, user=DONO, **kw):
@@ -13,17 +13,14 @@ def publicar(mundo, conteudo, base=None, user=DONO, **kw):
 
 
 def test_configuracao_vazia_da_uma_tela_usavel(mundo):
-    mundo.configurar(entrada={"ativo": False})
-    cid = mundo.caso() if False else None
-    r = publicar(mundo, {"ativo": True})                          # {} + the switch: no scripts, no deadlines, no reasons, no dates
+    r = publicar(mundo, {"ativo": True})                          # {} + the switch: no reasons, no labels, no dates
     assert r.status_code == 200
     d = r.json()["data"]
-    assert d["ativo"] is True and d["roteiros"] == [] and d["motivos"] == [] and d["prazos"] == {k: None for k in d["prazos"]}
-    assert [e["chave"] for e in d["etapas"]][0] == "novo" and d["tipos_contato"] and d["criterios"]
+    assert d["ativo"] is True and d["motivos"] == [] and d["rotulos"] == {"situacoes": {}}
+    assert [s["chave"] for s in d["situacoes"]][0] == "novo" and d["criterios"]
     mundo.configurar()
     cid = mundo.caso()
-    c = mundo.ler(cid)
-    assert c["roteiro_sugerido"] is None and c["acoes"] and c["atrasado"] is False
+    assert mundo.ler(cid)["acoes"] and mundo.ler(cid)["rotulo"] == "Novo"
 
 
 def test_publicar_so_o_dono_com_versao_base(mundo):
@@ -39,8 +36,8 @@ def test_publicar_so_o_dono_com_versao_base(mundo):
 
 def test_conteudo_estrito(mundo):
     assert publicar(mundo, {"ativo": True, "campo_novo": 1}).status_code == 422
-    assert publicar(mundo, {"roteiros": [{"chave": "Chave Inválida"}]}).status_code == 422
-    assert publicar(mundo, {"prazos": {"aceite_horas": 0}}).status_code == 422
+    assert publicar(mundo, {"motivos": [{"chave": "Chave Inválida"}]}).status_code == 422
+    assert publicar(mundo, {"entrada": {"conferir_ate": "ontem"}}).status_code == 422
 
 
 def test_replay_da_publicacao(mundo):
@@ -50,44 +47,38 @@ def test_replay_da_publicacao(mundo):
     assert r1.status_code == r2.status_code == 200 and r2.headers.get("Idempotent-Replayed") == "true" and len(mundo.repo.configs) == 1
 
 
-def test_motivo_chave_precisa_existir_na_configuracao(mundo):
-    mundo.configurar(motivos=[{"chave": "sem_interesse", "rotulo": "Sem interesse"}])
+def test_rotulos_da_configuracao_aparecem_na_ficha(mundo):
+    mundo.configurar(rotulos={"situacoes": {"novo": "Chegou"}})
     cid = mundo.caso()
-    r = mundo.comando(cid, "sugerir_descarte", {"motivo_chave": "inventado"}, PC)
-    assert r.status_code == 422
-    assert mundo.ok(cid, "sugerir_descarte", {"motivo_chave": "sem_interesse"}, PC)["descarte_pendente"]["motivo"] == "sem_interesse"
-
-
-def test_roteiro_sugerido_preenche_variaveis_e_prefere_a_fonte(mundo):
-    mundo.configurar(roteiros=[
-        {"chave": "primeiro_contato", "titulo": "Primeiro contato", "quando_usar": "ao receber", "mensagens": ["Oi {nome}, sobre o {imovel}!"], "proxima_acao": "ligar"},
-        {"chave": "primeiro_contato.meta", "titulo": "Pela campanha", "mensagens": ["Olá {nome}, {atendente} aqui", "{desconhecida} fica"]},
-        {"mensagens": []}])                                                                     # every key is optional, even the key
-    cid = mundo.caso(imovel="AP009")
-    r = mundo.ler(cid, PC)["roteiro_sugerido"]
-    assert r["chave"] == "primeiro_contato.meta" and r["mensagens"][0].startswith("Olá Pessoa") and "Contato Teste aqui" in r["mensagens"][0]
-    assert r["mensagens"][1] == "{desconhecida} fica"
-    mundo.ok(cid, "registrar_contato", {"canal": "whatsapp", "resultado": "respondeu"}, PC)
-    assert mundo.ler(cid)["roteiro_sugerido"] is None                                          # no script for the new situation
+    assert mundo.ler(cid)["rotulo"] == "Chegou" and mundo.get("").json()["itens"][0]["rotulo"] == "Chegou"
 
 
 def test_equipe_e_papeis(mundo):
     r = mundo.get("/equipe", COORD)
-    assert r.status_code == 200 and {m["user_id"] for m in r.json()["data"]} >= {DONO, COORD, PC}
-    assert mundo.get("/equipe", PC).status_code == 403 and mundo.get("/equipe", CORRETOR_A).status_code == 403
-    r = mundo.chamar("PUT", f"/equipe/{SEM_PAPEL}", DONO, {"papeis": ["primeiro_contato", "gerencia"]})
-    assert r.status_code == 200 and r.json()["data"]["papeis"] == ["admin", "gerencia", "primeiro_contato"]
-    assert mundo.chamar("PUT", f"/equipe/{SEM_PAPEL}", COORD, {"papeis": []}).status_code == 403
-    assert mundo.chamar("PUT", f"/equipe/{SEM_PAPEL}", DONO, {"papeis": ["dono"]}).status_code == 422
+    assert r.status_code == 200 and {m["user_id"] for m in r.json()["data"]} >= {DONO, COORD, GERENTE}
+    assert mundo.get("/equipe", MEMBRO).status_code == 404
+    r = mundo.chamar("PUT", f"/equipe/{MEMBRO}", DONO, {"papeis": ["coordenacao", "gerencia"]})
+    assert r.status_code == 200 and r.json()["data"]["papeis"] == ["coordenacao", "gerencia"]
+    assert mundo.chamar("PUT", f"/equipe/{MEMBRO}", COORD, {"papeis": []}).status_code == 403
+    assert mundo.chamar("PUT", f"/equipe/{MEMBRO}", DONO, {"papeis": ["dono"]}).status_code == 422
+    assert mundo.chamar("PUT", f"/equipe/{MEMBRO}", DONO, {"papeis": ["primeiro_contato"]}).status_code == 422          # that role no longer exists
     assert mundo.chamar("PUT", f"/equipe/{uuid.uuid4()}", DONO, {"papeis": []}).status_code == 422
-    assert mundo.get("/eu", SEM_PAPEL).json()["data"]["papeis"] == ["admin", "gerencia", "primeiro_contato"]
-    mundo.chamar("PUT", f"/equipe/{SEM_PAPEL}", DONO, {"papeis": []})
-    assert mundo.get("/eu", SEM_PAPEL).json()["data"]["papeis"] == ["admin"]
+    assert mundo.get("/eu", MEMBRO).json()["data"]["papeis"] == ["coordenacao", "gerencia"]
+    mundo.chamar("PUT", f"/equipe/{MEMBRO}", DONO, {"papeis": []})
+    assert mundo.get("/eu", MEMBRO).json()["data"]["papeis"] == []
 
 
-def test_configuracao_lida_por_qualquer_membro_e_valida(mundo):
-    assert mundo.get("/configuracao", CORRETOR_A).status_code == 200
+def test_configuracao_lida_pela_equipe_e_valida(mundo):
+    assert mundo.get("/configuracao", MEMBRO).status_code == 404
+    assert mundo.get("/configuracao", LEITOR).status_code == 200
     mundo.configurar()
-    assert mundo.get("/configuracao", PC).json()["data"]["validos"] is True      # an owner of the first contact and a coordinator exist
+    assert mundo.get("/configuracao", DONO).json()["data"]["validos"] is True      # a coordinator and a manager exist
     mundo.repo.papeis.clear()
-    assert mundo.get("/configuracao", PC).json()["data"]["validos"] is False
+    assert mundo.get("/configuracao", DONO).json()["data"]["validos"] is False
+
+
+def test_motivo_chave_precisa_existir_na_configuracao(mundo):
+    mundo.configurar(motivos=[{"chave": "sem_interesse", "rotulo": "Sem interesse"}])
+    cid = mundo.caso()
+    assert mundo.comando(cid, "encerrar", {"motivo_chave": "inventado"}, GERENTE).status_code == 422
+    assert mundo.ok(cid, "encerrar", {"motivo_chave": "sem_interesse"}, GERENTE)["encerramento"]["motivo_chave"] == "sem_interesse"

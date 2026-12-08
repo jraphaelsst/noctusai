@@ -1,18 +1,17 @@
 {
   "request": {
     "body": {
-      "canal": "whatsapp",
-      "expected_version": 1,
-      "resultado": "respondeu"
+      "corretor_id": "00000000-0000-4000-8000-000000000002",
+      "expected_version": 99
     },
     "method": "POST",
-    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/registrar_contato"
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/designar"
   },
   "response": {
     "body": {
       "code": "versao_desatualizada",
       "detail": "Este atendimento mudou enquanto você editava. Atualize e tente de novo.",
-      "versao_atual": 3
+      "versao_atual": 1
     },
     "status": 409
   }

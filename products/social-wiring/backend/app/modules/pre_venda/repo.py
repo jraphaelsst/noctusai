@@ -37,8 +37,7 @@ class PreVendaRepo(Protocol):
     def listar_papeis(self, org_id: str) -> dict[str, frozenset[str]]: ...
     def ler_papeis(self, org_id: str, user_id: str) -> frozenset[str]: ...
     def gravar_papeis(self, org_id: str, user_id: str, papeis: Sequence[str], por: str) -> None: ...
-    def listar_casos(self, org_id: str, *, ve_tudo: bool, primeiro_contato: bool, corretor_id: Optional[str], situacao: str,
-                     limite: int = LIMITE_LISTA) -> list[dict[str, Any]]: ...
+    def listar_casos(self, org_id: str, limite: int = LIMITE_LISTA) -> list[dict[str, Any]]: ...
     def caso_aberto_da_pessoa(self, org_id: str, cliente_id: str) -> Optional[dict[str, Any]]: ...
     def ultimo_caso_encerrado_da_pessoa(self, org_id: str, cliente_id: str) -> Optional[dict[str, Any]]: ...
     def casos_abertos(self, org_id: str, limite: int = 500) -> list[dict[str, Any]]: ...
@@ -113,17 +112,9 @@ class FakePreVendaRepo:
     def _tabela(self, nome: str) -> list[dict[str, Any]]:
         return list((self.es.tables.get(nome) or {}).values()) if self.es is not None else []
 
-    def listar_casos(self, org_id, *, ve_tudo, primeiro_contato, corretor_id, situacao, limite=LIMITE_LISTA):
-        out = []
-        for r in self._tabela(cat.TABELA_CASOS):
-            if r["org_id"] != org_id:
-                continue
-            if situacao == "abertos" and r["terminal"] or situacao == "encerrados" and not r["terminal"]:
-                continue
-            visivel = ve_tudo or (primeiro_contato and r["com_quem"] == "primeiro_contato") or (corretor_id is not None and r["corretor_user_id"] == corretor_id)
-            if visivel:
-                out.append(dict(r))
-        return sorted(out, key=lambda r: (r["topo_em"], r["caso_id"]), reverse=True)[:limite]
+    def listar_casos(self, org_id, limite=LIMITE_LISTA):
+        out = [dict(r) for r in self._tabela(cat.TABELA_CASOS) if r["org_id"] == org_id]
+        return sorted(out, key=lambda r: (str(r["topo_em"]), r["caso_id"]), reverse=True)[:limite]
 
     def caso_aberto_da_pessoa(self, org_id, cliente_id):
         return next((dict(r) for r in self._tabela(cat.TABELA_CASOS) if r["org_id"] == org_id and r.get("cliente_id") == cliente_id and not r["terminal"]), None)
@@ -214,22 +205,8 @@ class SupabaseRepo:
         for p in set(papeis) - atuais:
             self._t(PAPEIS).insert({"org_id": org_id, "user_id": user_id, "papel": p, "granted_by": por}).execute()
 
-    def listar_casos(self, org_id, *, ve_tudo, primeiro_contato, corretor_id, situacao, limite=LIMITE_LISTA):
-        q = self._t(cat.TABELA_CASOS).select("*").eq("org_id", org_id)
-        if situacao == "abertos":
-            q = q.eq("terminal", False)
-        elif situacao == "encerrados":
-            q = q.eq("terminal", True)
-        if not ve_tudo:
-            partes = []
-            if primeiro_contato:
-                partes.append("com_quem.eq.primeiro_contato")
-            if corretor_id:
-                partes.append(f"corretor_user_id.eq.{uuid.UUID(corretor_id)}")
-            if not partes:
-                return []
-            q = q.or_(",".join(partes))
-        return q.order("topo_em", desc=True).limit(limite).execute().data or []
+    def listar_casos(self, org_id, limite=LIMITE_LISTA):
+        return self._t(cat.TABELA_CASOS).select("*").eq("org_id", org_id).order("topo_em", desc=True).limit(limite).execute().data or []
 
     def caso_aberto_da_pessoa(self, org_id, cliente_id):
         rows = self._t(cat.TABELA_CASOS).select("*").eq("org_id", org_id).eq("cliente_id", cliente_id).eq("terminal", False).limit(1).execute().data or []

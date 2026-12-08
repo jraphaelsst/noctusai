@@ -1,10 +1,10 @@
 {
   "request": {
     "body": {
-      "expected_version": 3
+      "expected_version": 1
     },
     "method": "POST",
-    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/aceitar"
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/cliente_respondeu"
   },
   "response": {
     "body": {

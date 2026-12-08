@@ -2,36 +2,56 @@
   "request": {
     "body": null,
     "method": "GET",
-    "path": "/api/assistant/pre-venda?situacao=encerrados"
+    "path": "/api/assistant/pre-venda?aba=encerrados"
   },
   "response": {
     "body": {
       "contagens": {
-        "contato": 0,
-        "coordenacao": 0,
-        "corretores": 0,
-        "descarte": 0,
-        "minha": 0,
-        "outros": 0,
-        "parcerias": 0,
-        "proprietarios": 0,
-        "todos": 0
+        "abas": {
+          "encerrados": 1,
+          "tarefas": 0,
+          "todos": 0
+        },
+        "situacoes": {
+          "com_corretor": 0,
+          "conferir": 0,
+          "conversando": 0,
+          "encerrado": 1,
+          "novo": 0,
+          "proposta": 0,
+          "sem_resposta": 0,
+          "visita_marcada": 0,
+          "visitou": 0
+        }
       },
       "cursor": null,
       "itens": [
         {
-          "atrasado": false,
-          "com_quem": "primeiro_contato",
-          "entrou_em": "2026-12-07 12:00:00+00:00",
-          "etapa": "descartado",
+          "atrasado_dias": 0,
+          "cliente": {
+            "nome": "Pessoa 1"
+          },
+          "corretor": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Corretor B"
+          },
+          "encerramento": {
+            "motivo": "Sem interesse",
+            "motivo_chave": "sem_interesse",
+            "tipo": "descartado"
+          },
+          "entrou_em": "2026-12-01T12:00:00+00:00",
           "id": "00000000-0000-4000-8000-000000000001",
-          "imovel_codigo": "AP001",
-          "nome": "Pessoa 1",
-          "reentrada": false,
-          "responsavel_nome": "Primeiro contato",
-          "temperatura": "quente",
-          "tipo_contato": "comprador",
-          "urgente": false
+          "imovel": {
+            "codigo": "AP001",
+            "titulo": "Apartamento 3 quartos",
+            "valor_centavos": 45000000
+          },
+          "rotulo": "Encerrado",
+          "situacao": "encerrado",
+          "tarefa": null,
+          "visitas": 1,
+          "volta_em": null
         }
       ]
     },

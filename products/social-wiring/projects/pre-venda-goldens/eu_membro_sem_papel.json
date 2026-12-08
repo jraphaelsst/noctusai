@@ -8,11 +8,8 @@
     "body": {
       "data": {
         "ativo": true,
-        "nome": "Contato Teste",
-        "papeis": [
-          "corretor",
-          "primeiro_contato"
-        ],
+        "nome": "Membro Teste",
+        "papeis": [],
         "user_id": "00000000-0000-4000-8000-000000000001"
       }
     },

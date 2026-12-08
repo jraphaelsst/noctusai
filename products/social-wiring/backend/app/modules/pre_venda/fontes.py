@@ -17,6 +17,10 @@ class Fontes(Protocol):
         """The surviving cliente id when `cliente_id` was merged away, else None."""
     def pessoas(self, org_id: str, ids: Sequence[str]) -> dict[str, dict[str, Any]]:
         """`{cliente_id: {nome, telefone}}` for the ids that exist."""
+    def corretores(self, org_id: str) -> list[dict[str, Any]]:
+        """The org's broker roster (`lead_corretores`): `[{id, nome, ativo}]`, by name. Brokers are not users of this system."""
+    def imoveis(self, org_id: str, codigos: Sequence[str]) -> dict[str, dict[str, Any]]:
+        """`{codigo: {titulo, valor_centavos}}` for the property codes that exist (`valor_centavos` None when there is no price)."""
 
 
 class FakeFontes:
@@ -26,6 +30,20 @@ class FakeFontes:
         self.fusoes: dict[tuple[str, str], str] = {}
         self.ja_com_caso: set[tuple[str, str]] = set()
         self.nao_anexa: set[str] = set()
+        self.roster: dict[str, list[dict[str, Any]]] = {}
+        self.catalogo: dict[tuple[str, str], dict[str, Any]] = {}
+
+    def adicionar_corretor(self, org_id: str, cid: str, nome: str = "Corretor Teste", ativo: bool = True) -> None:
+        self.roster.setdefault(org_id, []).append({"id": cid, "nome": nome, "ativo": ativo})
+
+    def adicionar_imovel(self, org_id: str, codigo: str, titulo: str = "Imóvel de teste", valor_centavos: Optional[int] = None) -> None:
+        self.catalogo[(org_id, codigo)] = {"titulo": titulo, "valor_centavos": valor_centavos}
+
+    def corretores(self, org_id):
+        return sorted((dict(c) for c in self.roster.get(org_id, [])), key=lambda c: c["nome"])
+
+    def imoveis(self, org_id, codigos):
+        return {c: dict(self.catalogo[(org_id, c)]) for c in codigos if (org_id, c) in self.catalogo}
 
     def adicionar_cliente(self, org_id: str, cid: str, nome: str = "Pessoa Teste", telefone: Optional[str] = "+5511900000000") -> None:
         self.clientes[(org_id, cid)] = {"nome": nome, "telefone": telefone}
@@ -76,6 +94,20 @@ class SupabaseFontes:
         rows = (self.c.table("cliente_merges").select("cliente_id_sobrevivente").eq("org_id", org_id).eq("cliente_id_absorvido", cliente_id)
                 .is_("desfeito_em", "null").order("created_at", desc=True).limit(1).execute().data or [])
         return str(rows[0]["cliente_id_sobrevivente"]) if rows else None
+
+    def corretores(self, org_id):
+        rows = self.c.table("lead_corretores").select("id,nome,ativo").eq("org_id", org_id).order("nome").limit(1000).execute().data or []
+        return [{"id": str(r["id"]), "nome": r.get("nome"), "ativo": bool(r.get("ativo", True))} for r in rows]
+
+    def imoveis(self, org_id, codigos):
+        codigos = sorted({c for c in codigos if c})
+        out: dict[str, dict[str, Any]] = {}
+        for i in range(0, len(codigos), 100):
+            rows = self.c.table("imoveis").select("codigo,titulo,valor_venda,valor_locacao").eq("org_id", org_id).in_("codigo", codigos[i:i + 100]).execute().data or []
+            for r in rows:
+                valor = r.get("valor_venda") or r.get("valor_locacao")
+                out[str(r["codigo"])] = {"titulo": r.get("titulo"), "valor_centavos": int(round(float(valor) * 100)) if valor is not None else None}
+        return out
 
     def pessoas(self, org_id, ids):
         ids = sorted({i for i in ids if i})

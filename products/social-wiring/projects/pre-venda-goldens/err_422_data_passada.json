@@ -1,0 +1,23 @@
+{
+  "request": {
+    "body": {
+      "data": "2026-12-07",
+      "expected_version": 2
+    },
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/marcar_visita"
+  },
+  "response": {
+    "body": {
+      "campos": [
+        {
+          "chave": "data",
+          "mensagem": "A data da visita não pode ser anterior a hoje."
+        }
+      ],
+      "code": "campo_invalido",
+      "detail": "A data da visita não pode ser anterior a hoje."
+    },
+    "status": 422
+  }
+}
