@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Campo de provas -- ONE command: boots the real stack and has robots do the job the way people would.
 #   tests/campo_de_provas/run.sh all        # everything (needs docker, ~6 GB free RAM: CI runs it; do not boot it on a small laptop)
-#   tests/campo_de_provas/run.sh <step>     # up | migrate | build | seed | launch | journeys | down   (CI runs them as separate steps)
+#   tests/campo_de_provas/run.sh <step>     # up | migrate | build | seed | launch | volume | journeys | down   (CI runs them as separate steps)
 # Stack: Supabase CLI local stack (Postgres + GoTrue + PostgREST + Storage), real migrations, the two real FastAPI apps,
 # the built SPA, Playwright. KB § PATTERNS/compliance/campo-de-provas.md.
 set -euo pipefail
@@ -28,13 +28,14 @@ step_build()   {
 }
 step_seed()    { keys; mkdir -p "$RUN"; python3 "$HERE/stack/seed_world.py" "$RUN"; }
 step_launch()  { python3 "$HERE/stack/launch.py" up "$RUN"; }
+step_volume()  { python3 "$HERE/stack/seed_volume.py" "$RUN" "${CAMPO_VOLUME:-60}"; }
 step_journeys(){ ( cd "$HERE/e2e" && npm install --no-audit --no-fund && npx playwright test "$@" ); }
 step_down()    { python3 "$HERE/stack/launch.py" down "$RUN" || true; "${SB[@]}" stop --no-backup || true; }
 
 cmd="${1:-all}"; shift || true
 case "$cmd" in
-  up) step_up;; migrate) step_migrate;; build) step_build;; seed) step_seed;; launch) step_launch;;
+  up) step_up;; migrate) step_migrate;; build) step_build;; seed) step_seed;; launch) step_launch;; volume) step_volume;;
   journeys) step_journeys "$@";; down) step_down;;
-  all) trap step_down EXIT; step_up; step_migrate; step_build; step_seed; step_launch; step_journeys "$@";;
+  all) trap step_down EXIT; step_up; step_migrate; step_build; step_seed; step_launch; step_volume; step_journeys "$@";;
   *) echo "unknown step: $cmd" >&2; exit 2;;
 esac

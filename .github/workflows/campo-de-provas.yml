@@ -68,6 +68,9 @@ jobs:
       - name: Boot social-wiring + assistant
         run: tests/campo_de_provas/run.sh launch
 
+      - name: Volume (cases created through the product, as the owner)
+        run: tests/campo_de_provas/run.sh volume
+
       - name: Playwright browsers
         timeout-minutes: 10
         working-directory: tests/campo_de_provas/e2e
