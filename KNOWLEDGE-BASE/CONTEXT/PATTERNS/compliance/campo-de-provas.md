@@ -45,7 +45,10 @@ production latency; this ground catches the regressions that need no production 
 ## Blocking status
 
 Advisory until stable. The run ids that prove stability (N consecutive greens) are recorded in the project handoff, then the
-caller's `continue-on-error` is removed — never before.
+job's `continue-on-error` (in `campo-de-provas.yml`) is removed — never before.
+
+State at 2026-12-08: ONE full green (desktop + phone, 20 cases): run 47975028677. One green is not stability; the job stays
+advisory. Needs N consecutive greens on unrelated pushes before the flip; record the ids here when they exist.
 
 ## Composes with
 
