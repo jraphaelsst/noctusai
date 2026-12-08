@@ -46,6 +46,7 @@ owns_kb:
   - CONTEXT/PATTERNS/backend/whatsapp-chatbot-seed.md
   - CONTEXT/PATTERNS/backend/leads-organ.md
   - CONTEXT/PATTERNS/backend/activities-organ.md
+  - CONTEXT/PATTERNS/backend/agent-inbox-organ.md
   - CONTEXT/PATTERNS/backend/assignment-organ.md
   - CONTEXT/PATTERNS/backend/retrieval-organ.md
   - CONTEXT/PATTERNS/backend/transition-log.md
@@ -142,7 +143,7 @@ Worktree off `origin/dev`; commit ONLY `feat/<your-branch>`. NEVER touch `dev` /
 **Logging & observability** → `KB § PATTERNS/backend/logging.md` · `KB § PATTERNS/backend/logging-at-except.md` · `KB § PATTERNS/backend/notifications.md` · `KB § PATTERNS/backend/audit-trail.md` · `KB § PATTERNS/common/performance-analysis.md`.
 **Photo editing** → `KB § PATTERNS/backend/photo-editing-seed.md`.
 **Resumable chunked uploads** → `KB § PATTERNS/backend/resumable-uploads.md`.
-**Chatbot & organs** → `KB § PATTERNS/backend/whatsapp-chatbot-seed.md` · `KB § PATTERNS/backend/chatbot-operational-readiness.md` · `KB § PATTERNS/backend/scheduling-seed.md` · `KB § PATTERNS/backend/digest-seed.md` · `KB § PATTERNS/backend/metas-seed.md` · `KB § PATTERNS/backend/leads-organ.md` · `KB § PATTERNS/backend/assignment-organ.md` · `KB § PATTERNS/backend/activities-organ.md` · `KB § PATTERNS/backend/retrieval-organ.md`.
+**Chatbot & organs** → `KB § PATTERNS/backend/whatsapp-chatbot-seed.md` · `KB § PATTERNS/backend/chatbot-operational-readiness.md` · `KB § PATTERNS/backend/scheduling-seed.md` · `KB § PATTERNS/backend/digest-seed.md` · `KB § PATTERNS/backend/metas-seed.md` · `KB § PATTERNS/backend/leads-organ.md` · `KB § PATTERNS/backend/assignment-organ.md` · `KB § PATTERNS/backend/activities-organ.md` · `KB § PATTERNS/backend/agent-inbox-organ.md` · `KB § PATTERNS/backend/retrieval-organ.md`.
 **Internal/LLM-provider adapters** → `KB § INTEGRATIONS/image-gen.md` · `KB § INTEGRATIONS/image-edit.md` · `KB § INTEGRATIONS/risk-classifier.md` · `KB § GUIDES/matricula-source-recovery.md`.
 **Server-rendered slides** → `KB § PATTERNS/frontend/svg-render-mode.md`.
 **Handed off 2026-11-05** — vendor integrations + OAuth + `outbound-rate-limiting` → `integrations-engineer`; LLM usage/provider/tool-audit, `05-AI-FEATURES`, agent-creation, agents-org-specs, document-extraction → `ai-engineer`; `di-test-seam` + `boundary-contract-tests` → `test-engineer`. Consult them; their canons win in their domain.
