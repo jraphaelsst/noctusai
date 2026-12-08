@@ -14,6 +14,7 @@
     "020_whatsapp_line_events.sql": "002d16672512ea68890d4b9391776671c97dc85317350668c45a6a0196f0193b",
     "021_respostas_eventos.sql": "28cadcac34013921b4d368c852ab3ed836ed8e7c590f94f9fb307369bf060a09",
     "022_inbox_conversas.sql": "ab08cdd7b7aa29d49960e171e169accbb13b700420d2f6b80dd2e4cc47b5b4db",
-    "023_agents_grant.sql": "e106f3333a9a7d7bbc1cddb331dffd19309d63e2b56b89b3c7e04ab78c6f6aaf"
+    "023_agents_grant.sql": "e106f3333a9a7d7bbc1cddb331dffd19309d63e2b56b89b3c7e04ab78c6f6aaf",
+    "025_jobs_lease_ownership.sql": "ad5dc7fd2971723e32f36035ce3b7b60ada2f319fd5122b0e865bb4089ce8e97"
   }
 }
