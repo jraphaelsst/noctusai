@@ -51,7 +51,9 @@ test("do lead novo ate a proposta, pelas telas, com o banco e o historico confer
   await ger.page.getByRole("button", { name: "Amanhã" }).click();
   await ger.page.getByRole("button", { name: "Salvar" }).click();
   await expect.poll(async () => (await caso(casoId)).situacao, { timeout: 20_000 }).toBe("visita_marcada");
-  expect((await caso(casoId)).visita_em).toBe(hojeSP(1));
+  const marcou = (await eventosDo(casoId)).find((e) => /visita_marcada/.test(e.event_type));
+  expect(marcou, "o historico guarda a visita marcada").toBeTruthy();
+  expect(JSON.stringify(marcou!.data), "com o dia da visita").toContain(hojeSP(1));
 
   // 3. the visit happened
   await ger.page.reload();
