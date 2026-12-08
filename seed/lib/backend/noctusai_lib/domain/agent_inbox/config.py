@@ -22,6 +22,8 @@ class AgentInboxConfig:
     max_batch_events / max_batch_bytes: events / payload bytes one run takes at most (the rest wait for the next run; the first event is
         always taken, however large).
     max_payload_bytes: size of one event / timer payload (JSON text); a larger one is refused, and the table CHECK backs it up.
+    claim_cap_margin: within this many runs of the agent's daily cap a claim takes a per-agent lock and counts again (exact near the cap, concurrent
+        far from it); exact while fewer than this many claims of one agent are open at once.
     max_event_age_s: a pending event older than this is not run: it goes `dead` (reason `event_too_old`), visible and requeueable.
     send_max_age_s: a finished send that has not reached the outbox within this age is expired (recorded), never sent stale.
     retry_*: backoff of a released event after a failed run (exponential, capped, full jitter like the jobs organ's `RetryPolicy`).
@@ -41,6 +43,7 @@ class AgentInboxConfig:
     agent_daily_run_cap: int = 200
     max_batch_events: int = 10
     max_batch_bytes: int = 262_144
+    claim_cap_margin: int = 20
     max_payload_bytes: int = 65_536
     max_event_age_s: int = 86_400
     send_max_age_s: int = 86_400
@@ -62,7 +65,7 @@ class AgentInboxConfig:
         for label in ("max_attempts", "lease_s", "daily_run_cap", "max_active_timers", "approval_ttl_s", "max_approval_ttl_s"):
             if getattr(self, label) < 1:
                 raise ValueError(f"AgentInboxConfig.{label} must be >= 1")
-        for label in ("agent_daily_run_cap", "max_batch_events", "max_batch_bytes", "max_event_age_s", "send_max_age_s", "read_limit", "max_read_limit"):
+        for label in ("agent_daily_run_cap", "max_batch_events", "max_batch_bytes", "claim_cap_margin", "max_event_age_s", "send_max_age_s", "read_limit", "max_read_limit"):
             if getattr(self, label) < 1:
                 raise ValueError(f"AgentInboxConfig.{label} must be >= 1")
         if not 1 <= self.max_payload_bytes <= 1_000_000:
