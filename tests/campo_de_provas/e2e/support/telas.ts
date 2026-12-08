@@ -8,6 +8,19 @@ import { Venda, dia, totpDe } from "./venda";
 const NA_TELA: Record<string, string> = { proposta_aceita: "Aceitar proposta", proposta_recusada: "Recusar" };
 const EXTENSO = (s: string) => s.replace(/\s+/g, " ").trim();
 
+/** The case screen is up: its heading is there and the app is not still showing "Carregando" (never "networkidle": the app polls). */
+export async function carregada(page: Page): Promise<void> {
+  await page.waitForLoadState("domcontentloaded");
+  await expect(page.getByRole("heading").first()).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(800);
+}
+
+/** "Confira o valor antes de enviar": the screen asks once when an offer is far from the list price; a person answers "sim". */
+export async function confirmarValorSeAparecer(page: Page): Promise<void> {
+  const caixa = page.getByTestId("confirmar-valor");
+  if (await caixa.isVisible().catch(() => false)) await caixa.getByRole("button", { name: "Sim, o valor está certo" }).click();
+}
+
 export async function visiveis(page: Page): Promise<string[]> {
   const nomes = await page.getByRole("button").evaluateAll((els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()).filter(Boolean));
   return nomes.slice(0, 40);
@@ -28,7 +41,7 @@ async function achar(page: Page, venda: Venda, passo: any): Promise<boolean> {
   if (await mais.count()) { await mais.first().click(); if (await tenta()) return true; await page.keyboard.press("Escape"); }
   if (passo.trilha) {
     await page.goto(`/processos/${venda.pid}/etapas?etapa=${passo.trilha}`);
-    await page.waitForLoadState("networkidle");
+    await carregada(page);
     if (await tenta()) return true;
   }
   return false;
@@ -79,7 +92,7 @@ export async function passoPelaTela(page: Page, venda: Venda, comando: string, q
   if (!passo) throw new Error(`${comando} nao esta nos passos de ${quem}: ${passos.map((p) => p.comando).join(",")}`);
   const antes = (await venda.ficha(quem)).versao;
   await page.goto(`/processos/${venda.pid}`);
-  await page.waitForLoadState("networkidle");
+  await carregada(page);
   if (passo.bloqueado) throw new Error(`${comando} esta bloqueado: ${passo.bloqueado}`);
   if (!(await achar(page, venda, passo))) throw new Error(`nenhuma tela mostra o botao "${passo.rotulo}" (${comando}); botoes vistos: ${(await visiveis(page)).join(" | ")}`);
   const temPerguntas = passo.pede.some((p: any) => p.obrigatorio && (p.padrao === undefined || p.padrao === null) && p.tipo !== "composicao" && p.chave !== "forma");
@@ -88,16 +101,19 @@ export async function passoPelaTela(page: Page, venda: Venda, comando: string, q
     await page.waitForTimeout(300);
     await perguntar(page, passo);
     await page.getByRole("button", { name: botaoDeEnviar(passo), exact: true }).last().click();
+    await page.waitForTimeout(500);
+    await confirmarValorSeAparecer(page);
   }
   if (passo.aal2) await segundoFator(page, quem);
-  await expect.poll(async () => (await venda.ficha(quem)).versao, { message: `${comando}: a tela mandou o passo e o servidor andou`, timeout: 20_000 }).toBeGreaterThan(antes);
+  await expect.poll(async () => (await venda.ficha(quem)).versao, { message: `${comando}: a tela mandou o passo e o servidor andou (botoes: ${(await visiveis(page)).join(" | ")})`, timeout: 20_000 }).toBeGreaterThan(antes);
+  console.log(`  tela: ${quem} ${comando} ok`);
 }
 
 /** The contract is a file: pick it on the screen ("Enviar contrato" / "Enviar nova versão do contrato"), the screen registers the version. */
 export async function contratoPelaTela(page: Page, venda: Venda, nome: string, quem: string): Promise<void> {
   const antes = (await venda.ficha(quem)).versao;
   await page.goto(`/processos/${venda.pid}`);
-  await page.waitForLoadState("networkidle");
+  await carregada(page);
   const conteudo = Buffer.from(`%PDF-1.4 contrato pela tela ${nome} ${Date.now()}`);
   let entrada = page.locator('input[type="file"]');
   if (!(await entrada.count())) {
@@ -107,7 +123,7 @@ export async function contratoPelaTela(page: Page, venda: Venda, nome: string, q
   }
   if (!(await entrada.count())) {
     await page.goto(`/processos/${venda.pid}/etapas?etapa=contrato`);
-    await page.waitForLoadState("networkidle");
+    await carregada(page);
     entrada = page.locator('input[type="file"]');
   }
   if (!(await entrada.count())) throw new Error(`nenhuma tela oferece enviar o contrato; botoes vistos: ${(await visiveis(page)).join(" | ")}`);

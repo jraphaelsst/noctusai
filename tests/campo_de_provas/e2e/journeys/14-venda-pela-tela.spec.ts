@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { Venda, codigo, eventosDoProcesso, indice } from "../support/venda";
-import { contratoPelaTela, passoPelaTela, visiveis } from "../support/telas";
+import { confirmarValorSeAparecer, contratoPelaTela, passoPelaTela, visiveis } from "../support/telas";
 import { entrar, world } from "../support/world";
 import { comoPessoa } from "../support/pessoas";
 
@@ -32,6 +32,8 @@ async function propostaPelaTela(page: Page, o: { codigo: string; comprador: stri
   await expect(page.getByTestId("conferir")).toContainText(o.comprador);
   await page.getByText(world.people[o.corretor].nome, { exact: true }).click();
   await page.getByRole("button", { name: "Registrar proposta" }).click();
+  await page.waitForTimeout(500);
+  await confirmarValorSeAparecer(page);
   await page.waitForURL(/\/processos\/[0-9a-f-]{36}/);
   const pid = page.url().match(/processos\/([0-9a-f-]{36})/)![1];
   return new Venda(pid, o.financiado ? "financiado" : "a_vista");
