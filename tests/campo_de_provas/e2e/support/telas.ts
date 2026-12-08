@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { Venda, dia, totpDe } from "./venda";
+import { Venda, dia, tokenAal2, totpDe } from "./venda";
 
 // A sale done the way a person does it: every step is a BUTTON the ficha shows (the labels come from the server's passos_possiveis), its
 // questions are the fields the drawer asks, a contract is a FILE the person picks, and the second factor is the 6-digit prompt. Nothing
@@ -80,7 +80,7 @@ function botaoDeEnviar(passo: any): string {
 async function segundoFator(page: Page, role: string): Promise<void> {
   const caixa = page.getByRole("dialog", { name: "Confirme que é você" });
   await expect(caixa, "o aviso do codigo de seguranca aparece").toBeVisible({ timeout: 15_000 });
-  await caixa.locator("#mfa-code").fill(await totpDe(role));
+  await caixa.locator("#mfa-code").fill(await totpDe(role), { timeout: 15_000 });
   await caixa.getByRole("button", { name: "Confirmar" }).click();
   await expect(caixa).toBeHidden({ timeout: 20_000 });
 }
@@ -91,6 +91,7 @@ export async function passoPelaTela(page: Page, venda: Venda, comando: string, q
   const passo = passos.find((p) => p.comando === comando && (o.trilha === undefined || p.trilha === o.trilha));
   if (!passo) throw new Error(`${comando} nao esta nos passos de ${quem}: ${passos.map((p) => p.comando).join(",")}`);
   const antes = (await venda.ficha(quem)).versao;
+  if (passo.aal2) await tokenAal2(quem);   // the person has their authenticator set up BEFORE the sensitive step (the screen only asks for the code)
   await page.goto(`/processos/${venda.pid}`);
   await carregada(page);
   if (passo.bloqueado) throw new Error(`${comando} esta bloqueado: ${passo.bloqueado}`);
