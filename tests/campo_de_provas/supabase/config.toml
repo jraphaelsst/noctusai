@@ -32,7 +32,8 @@ enable_anonymous_sign_ins = false
 minimum_password_length = 8
 
 [auth.email]
-enable_signup = false
+# the e-mail+password provider must be on for sign-in; open self-sign-up stays off via [auth] enable_signup=false
+enable_signup = true
 double_confirm_changes = false
 enable_confirmations = false
 
