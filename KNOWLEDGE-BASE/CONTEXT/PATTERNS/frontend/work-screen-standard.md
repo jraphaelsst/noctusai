@@ -5,7 +5,7 @@
 > `WorkList`, `StagePill`, `StageBar`, `NextStepCard`, `WorkDrawer`, ...) and its look
 > (`@noctusai/lib/components/workscreen/workscreen.css`). Never a per-product copy of the look, never a
 > bigger size "for this one screen". The sizes are locked by `workscreen.test.tsx`.
-> → `seed/lib/frontend/src/components/workscreen/` · organ `Workscreen.organ.yaml` · first consumer:
+> → `seed/lib/frontend/src/components/workscreen/` · organ `WorkScreen.organ.yaml` · first consumer:
 > the assistant product's Processos de venda screens.
 
 ## 1 · Why

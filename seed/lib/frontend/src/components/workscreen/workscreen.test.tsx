@@ -10,7 +10,8 @@ import { render } from '@testing-library/react';
 
 import { WORK_CLASSES, WORK_PILL_TEXT, WORK_SIZES } from './tokens';
 import { WorkAvatar, StagePill, SegmentedProgress } from './atoms';
-import { WorkButton, WorkHeader, WorkScreen, WORK_PAGE } from './primitives';
+import { WorkButton, WorkHeader, WORK_PAGE } from './primitives';
+import { WorkScreen } from './WorkScreen';
 
 const DIR = __dirname;
 const css = readFileSync(join(DIR, 'workscreen.css'), 'utf8');

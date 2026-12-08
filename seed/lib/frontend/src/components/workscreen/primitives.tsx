@@ -22,11 +22,6 @@ export const WORK_PRIMARY_LINK = `inline-flex min-h-[46px] items-center justify-
 /** A secondary action drawn as a trigger: bordered, 46 px. */
 export const WORK_SECONDARY_TRIGGER = `inline-flex min-h-[46px] items-center gap-2 rounded-[11px] border border-border bg-background px-[18px] font-semibold transition hover:brightness-95 ${WORK_OUTLINE}`;
 
-/** The root of a work screen: carries the `ws` look (palette, 16 px text) and the page column. */
-export const WorkScreen = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(function WorkScreen({ className, ...rest }, ref) {
-  return <div ref={ref} className={cx('ws', WORK_PAGE, className)} {...rest} />;
-});
-
 /** The compact header: a 30 px title (26 px on a phone) and ONE primary action at the right. Nothing else belongs here. */
 export function WorkHeader({ title, action, className }: { title: React.ReactNode; action?: React.ReactNode; className?: string }) {
   return (

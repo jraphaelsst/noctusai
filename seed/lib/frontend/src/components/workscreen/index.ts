@@ -5,9 +5,10 @@
 export { WORK_SIZES, WORK_PILL_TEXT, WORK_CLASSES } from './tokens';
 export {
   cx, WORK_PAGE, WORK_FOCUS, WORK_OUTLINE, WORK_PRIMARY_LINK, WORK_SECONDARY_TRIGGER,
-  WorkScreen, WorkHeader, WorkButton, ChoicePill, MutedText, WorkTag, ToneDot, WorkHeading, useOnOpen, useDebouncedValue,
+  WorkHeader, WorkButton, ChoicePill, MutedText, WorkTag, ToneDot, WorkHeading, useOnOpen, useDebouncedValue,
 } from './primitives';
 export type { WorkTone } from './primitives';
+export { WorkScreen } from './WorkScreen';
 export {
   avatarColor, initialOf, firstName, shortNames, WorkAvatar, StagePill, SegmentedProgress, DeadlineText,
 } from './atoms';
