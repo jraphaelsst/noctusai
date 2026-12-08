@@ -32,7 +32,7 @@ from noctusai_lib.domain.approvals.types import STATUS_PENDING as APPROVAL_STATU
 from .config import AgentInboxConfig
 from .decider import ClaimedRun, HandlerResult, InboxEvent, QuietSendDecider, SendDecider, SendDecision
 from .errors import (
-    HopLimitReached, LeaseLost, LedgerInvalid, MOTIVO_OBRIGATORIO, SourceConflict, RASCUNHO_OBRIGATORIO, AgentInboxError, SendNotAllowed, SwitchOff, conflict, invalid,
+    HopLimitReached, LeaseLost, LedgerInvalid, MOTIVO_OBRIGATORIO, PayloadTooLarge, SourceConflict, RASCUNHO_OBRIGATORIO, AgentInboxError, SendNotAllowed, SwitchOff, conflict, invalid,
 )
 from .sink import SendSink
 from .store import (
@@ -186,8 +186,10 @@ class AgentInboxService:
             raise invalid("subject_key", "Assunto inválido.")
 
     def _run_row(self, run: ClaimedRun, **kw: Any) -> dict:
-        return self._lrow(run_id=run.run_id, generation=run.generation, lease_s=self._cfg.lease_s,
-                          max_attempts=self._cfg.max_attempts, retry=self._retry(), **kw)
+        row = dict(run_id=run.run_id, generation=run.generation, lease_s=self._cfg.lease_s, max_attempts=self._cfg.max_attempts,
+                   retry=self._retry())
+        row.update(kw)
+        return self._lrow(**row)
 
     # -- switch ------------------------------------------------------------------------------------------------------------
     def set_switch(self, org_id: str, agent_key: str, enabled: bool, *, actor: Optional[str], reason: str,
@@ -304,7 +306,8 @@ class AgentInboxService:
         if decision.action == OUTCOME_NEEDS_APPROVAL:
             extra = {"approval_ttl_s": decision.approval_ttl_s or self._cfg.approval_ttl_s, "max_approval_ttl_s": self._cfg.max_approval_ttl_s}
         out = self._s.ledger.finish(run.org_id, self._run_row(run, outcome=decision.action, reason=decision.reason, draft=decision.draft,
-                                                               summary=decision.summary, **extra))
+                                                               summary=decision.summary, max_payload_bytes=self._cfg.max_payload_bytes,
+                                                               **extra))
         stored, enqueued = out["run"], False
         if decision.action == OUTCOME_NEEDS_APPROVAL and out.get("approval"):
             self._submit_to_approvals(run.org_id, out["approval"], run.run_id)
@@ -313,10 +316,12 @@ class AgentInboxService:
         return FinishReport(stored, decision.action, bool(out["changed"]), out.get("idem_key"), out.get("approval"),
                             bool(out.get("more_pending")), enqueued)
 
-    def fail(self, run: ClaimedRun, reason: str, *, refund_attempt: bool = False) -> dict:
+    def fail(self, run: ClaimedRun, reason: str, *, refund_attempt: bool = False, retryable: bool = True) -> dict:
         """Record the run as failed: its events go back to pending, or dead once their attempts are exhausted. `refund_attempt` gives
         the attempt back and never kills an event (the owner switched the agent off: the batch waits, it is not lost)."""
-        extra = {"refund": True} if refund_attempt else {}
+        extra: dict[str, Any] = {"refund": True} if refund_attempt else {}
+        if not retryable:  # the same input would fail the same way: the events go dead (visible, requeueable) instead of burning retries
+            extra["max_attempts"] = 1
         return self._s.ledger.fail(run.org_id, self._run_row(run, reason=reason, **extra))
 
     def sweep(self, org_id: Optional[str] = None) -> dict:
@@ -361,6 +366,9 @@ class AgentInboxService:
             return RunReport("lease_lost", run)
         except SwitchOff:
             return self._hold(run)
+        except PayloadTooLarge as exc:
+            # the draft or summary is over the bound: retrying produces the same decision, so no retries are burned on it
+            return self._failed_at_finish(run, exc, retryable=False)
         except SendNotAllowed:
             # the mode (quiet by default) or the approval does not allow what the decider chose: end the run quiet, with the reason
             # on record, instead of failing the tick and letting the events die after their attempts
@@ -397,12 +405,12 @@ class AgentInboxService:
             return self._failed_at_finish(run, exc)
         return RunReport("held", run, None, "switch_off")
 
-    def _failed_at_finish(self, run: ClaimedRun, exc: Exception) -> RunReport:
+    def _failed_at_finish(self, run: ClaimedRun, exc: Exception, *, retryable: bool = True) -> RunReport:
         """Any other error at finish: the run is recorded as failed (its events go back), the tick never dies of it."""
         logger.exception("agent_inbox.finish_failed run=%s agent=%s", run.run_id, run.agent_key)
         reason = f"finish_error:{type(exc).__name__}"
         try:
-            self.fail(run, reason)
+            self.fail(run, reason, retryable=retryable)
         except LeaseLost:
             return RunReport("lease_lost", run, reason=reason)
         except Exception:  # noqa: BLE001 - the lease expiry releases the events (sweep); the tick goes on

@@ -109,4 +109,6 @@ def test_r3_the_claim_update_excludes_approval_events_unless_it_is_the_chosen_on
     # same function) needs a commit between two statements of one plpgsql function, which two real Postgres sessions cannot be made
     # to hit deterministically. So this asserts that the UPDATE itself carries the exclusion; the sequential behaviour (an approval
     # event is claimed alone) is proven on real SQL in test_sql.py and test_review_round3.py.
-    assert "CASE WHEN v_one IS NULL THEN kind <> 'approval' ELSE id = v_one END" in sql()
+    # the batch is cut from `cand`: an approval event is in it only when it is the chosen one (`e.id = v_one`); the last-attempt and
+    # passed-over paths choose from the pending events only when NO approval is eligible (v_one is set first), so they cannot pick one
+    assert "CASE WHEN v_one IS NULL THEN e.kind <> 'approval'" in sql() and "ELSE e.id = v_one END" in sql()
