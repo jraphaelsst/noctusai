@@ -39,6 +39,10 @@ PERSONAS = {
     "corretor2": ("corretor", "Outro Corretor de Teste", "a"),
     "membro": ("viewer", "Membro Sem Acesso Teste", "a"),
     "outra_org": ("owner", "Dono da Outra Organizacao", "b"),
+    # the lead module (pre_venda): its two working roles are DATA (PUT /equipe), these members just hold them in the tests
+    "coordenacao": ("member", "Coordenacao de Leads Teste", "a"),
+    "gerencia": ("member", "Gerencia de Leads Teste", "a"),
+    "gerencia_b": ("member", "Gerencia da Outra Organizacao", "b"),
 }
 BAIRROS = ["Centro", "Jardim das Acacias", "Vila Nova Esperanca", "Bela Vista", "Parque dos Ipes", "Alto da Colina"]
 TITULOS_LONGOS = "Casa de esquina com quintal amplo, edicula, churrasqueira e portao eletronico " * 3
@@ -91,10 +95,22 @@ def main(run_dir: str) -> None:
                     "status": "Venda", "finalidades": ["venda"], "valor_venda": 250000, "corretores": []})
     sw.table("imoveis").insert(imoveis).execute()
 
+    # lead sources + the broker roster the lead module reads (brokers are roster rows, not users)
+    roster = {}
+    for key in ("a", "b"):
+        sw.table("lead_sources").insert({"org_id": orgs[key], "slug": "meta", "label": "Meta (formulario)", "categoria": "social"}).execute()
+        nomes = ["Corretor Roster Um", "Corretor Roster Dois", "Corretor Roster Tres"] if key == "a" else ["Corretor Outra Org"]
+        roster[key] = [sw.table("lead_corretores").insert({"org_id": orgs[key], "nome": n, "nome_norm": n.lower()}).execute().data[0]["id"] for n in nomes]
+    sw.table("imoveis").insert([{"org_id": orgs["b"], "codigo": f"OB{i:04d}", "titulo": f"Imovel B {i}", "bairro": "Centro", "status": "Venda",
+                                 "finalidades": ["venda"], "valor_venda": 200000, "corretores": []} for i in range(2, 6)]).execute()
+
     # hop 1: the platform token, minted by the seed's own admin (hash-only at rest), issuer noctus-platform
     admin = make_product_token_admin(_client(url, service), scope_allow_list=TokenScopeAllowList(["processos:*"]))
     minted = admin.mint("social_wiring", org_id=uuid.UUID(orgs["a"]), label="campo-de-provas-bff", scopes=["processos:*"],
                         expires_at=datetime.now(timezone.utc) + timedelta(days=1), issuer=PLATFORM_TOKEN_ISSUER)
+    # a SECOND org's token (the token serves ONE org): proves row isolation at social-wiring itself, with both orgs licensed
+    minted_b = admin.mint("social_wiring", org_id=uuid.UUID(orgs["b"]), label="campo-de-provas-bff-b", scopes=["processos:*"],
+                          expires_at=datetime.now(timezone.utc) + timedelta(days=1), issuer=PLATFORM_TOKEN_ISSUER)
     # hop 2: a per-run Ed25519 pair
     priv = Ed25519PrivateKey.generate()
     private_pem = priv.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
@@ -103,7 +119,8 @@ def main(run_dir: str) -> None:
 
     world = {
         "supabase_url": url, "anon_key": anon, "service_key": service,
-        "orgs": orgs, "people": people,
+        "orgs": orgs, "people": people, "roster": roster,
+        "sw_direct": {"token_a": minted.secret, "token_b": minted_b.secret, "kid": kid, "private_pem": private_pem, "url": "http://127.0.0.1:8011"},
         "sw_env": {
             "SUPABASE_URL": url, "SUPABASE_ANON_KEY": anon, "SUPABASE_SERVICE_ROLE_KEY": service,
             "JWT_SECRET": secrets.token_urlsafe(32), "SSO_JWT_SECRET": secrets.token_urlsafe(32),

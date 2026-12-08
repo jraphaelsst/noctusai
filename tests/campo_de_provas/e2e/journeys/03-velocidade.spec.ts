@@ -10,7 +10,7 @@ import { BFF, bff, tokenOf, world } from "../support/world";
 // The production verdict still comes only from noctus.dev.latency_report on live traffic.
 
 const BUDGETS = JSON.parse(readFileSync(resolve(__dirname, "../../../../deploy/fleet/latency-budgets.json"), "utf8"));
-const TOLERANCE = Number(process.env.CAMPO_TIMING_TOLERANCE ?? 4);
+const TOLERANCE = Number(process.env.CAMPO_TIMING_TOLERANCE ?? 1.5);
 
 function xacts(): number {
   const out = execFileSync("psql", ["-h", "127.0.0.1", "-p", "54322", "-U", "postgres", "-d", "postgres", "-Atc",

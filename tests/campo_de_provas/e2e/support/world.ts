@@ -5,7 +5,8 @@ import type { Page } from "@playwright/test";
 export interface Persona { id: string; email: string; password: string; nome: string; org: string; org_role: string }
 export interface World {
   supabase_url: string; anon_key: string; service_key: string;
-  orgs: Record<string, string>; people: Record<string, Persona>;
+  orgs: Record<string, string>; people: Record<string, Persona>; roster: Record<string, string[]>;
+  sw_direct: { token_a: string; token_b: string; kid: string; private_pem: string; url: string };
 }
 
 /** The run's world (personas with run-time passwords) written by stack/seed_world.py. */
