@@ -38,7 +38,7 @@ UQ_TIMERS_ACTIVE = "uq_{p}timers_active"
 CK_EVENTS_PAYLOAD = "{p}inbox_events_payload_size"
 CK_TIMERS_PAYLOAD = "{p}timers_payload_size"
 #: an event payload may be this much larger than a timer payload: a due timer wraps its own payload in a small envelope
-EVENT_PAYLOAD_ENVELOPE_BYTES = 4096
+EVENT_PAYLOAD_ENVELOPE_BYTES = 16384
 CK_LOG_EVENT = "{p}events_event"
 CK_LOG_RATING = "{p}events_rating"
 CK_RUNS_OUTCOME_SHAPE = "{p}runs_outcome_shape"
@@ -84,6 +84,8 @@ RPC_SIGNATURES = {
     "report": "UUID, JSONB",
     "sends_pending": "UUID, JSONB",
     "send_expire": "UUID, JSONB",
+    "send_check": "UUID, JSONB",
+    "mirror_closed": "UUID, JSONB",
 }
 
 
@@ -285,9 +287,10 @@ $fn$;
 -- Claim ONE inbox: its pending events (at most `max_batch_events`, oldest first) in one batch, under a lease with a new fencing
 -- generation. `p_org` NULL = any org. An event waiting out its retry backoff (`retry_at`) is not claimable yet; one older than
 -- `max_event_age_s` goes dead (`event_too_old`); an event on its LAST attempt is claimed alone, so one poison event cannot take a
--- healthy batch down with it; an approval event is its own batch.
+-- healthy batch down with it, yet it is never starved: after ONE fresh batch has passed it over it runs alone next (`passed_over`);
+-- an approval event is its own batch. A batch also stops at `max_batch_bytes` of payload (the first event is always taken).
 -- p_row: worker_id, agent_key?, lease_s?, max_attempts?, default_cap? (per inbox), agent_default_cap? (per org+agent), max_batch_events?,
---        max_event_age_s?, retry?, now?
+--        max_event_age_s?, max_batch_bytes?, retry?, now?
 -- Skips inboxes whose switch is off (or absent), whose lease is live, or that reached today's per-inbox or per-agent run cap.
 CREATE OR REPLACE FUNCTION {f['claim']}(p_org UUID, p_row JSONB) RETURNS JSONB
 LANGUAGE plpgsql SECURITY DEFINER
@@ -303,6 +306,10 @@ DECLARE
     v_agentcap INTEGER := coalesce((p_row->>'agent_default_cap')::integer, 200);
     v_batch    INTEGER := coalesce((p_row->>'max_batch_events')::integer, 50);
     v_age      INTEGER := coalesce((p_row->>'max_event_age_s')::integer, 0);
+    v_bytes    BIGINT := coalesce((p_row->>'max_batch_bytes')::bigint, 9223372036854775807);
+    v_pois     UUID;
+    v_fresh    BOOLEAN;
+    v_capped_agents TEXT[] := '{{}}';
     v_retry    JSONB := p_row->'retry';
     v_day      TIMESTAMPTZ := {day};
     v_i        {ib}%ROWTYPE;
@@ -331,6 +338,7 @@ BEGIN
           JOIN {sw} s ON s.org_id = i.org_id AND s.agent_key = i.agent_key AND s.enabled
          WHERE (p_org IS NULL OR i.org_id = p_org) AND (v_agent IS NULL OR i.agent_key = v_agent)
            AND (i.lease_expires_at IS NULL OR i.lease_expires_at <= v_now) AND i.id <> ALL (v_seen)
+           AND (i.org_id::text || ':' || i.agent_key) <> ALL (v_capped_agents)
            AND EXISTS (SELECT 1 FROM {ev} e WHERE e.inbox_id = i.id
                           AND (e.status = 'claimed' OR (e.status = 'pending' AND (e.retry_at IS NULL OR e.retry_at <= v_now))))
          ORDER BY (SELECT min(e.received_at) FROM {ev} e WHERE e.inbox_id = i.id
@@ -344,21 +352,26 @@ BEGIN
         END IF;
         IF v_age > 0 THEN  -- too old to act on: not run, but visible (dead_events) and requeueable by a named actor
             FOR v_e IN SELECT * FROM {ev} e WHERE e.inbox_id = v_i.id AND e.status = 'pending'
-                          AND e.received_at < v_now - make_interval(secs => v_age) ORDER BY e.received_at, e.id LOOP
+                          AND coalesce(e.requeued_at, e.received_at) < v_now - make_interval(secs => v_age) ORDER BY e.received_at, e.id LOOP
                 UPDATE {ev} SET status = 'dead', settled_at = v_now WHERE id = v_e.id;
                 PERFORM {f['log']}(v_i.org_id, v_i.id, NULL, v_i.agent_key, v_i.subject_key, 'event_dead', 'system', 'event_too_old',
-                                   jsonb_build_object('event_id', v_e.id, 'age_s', extract(epoch FROM (v_now - v_e.received_at))), v_now);
+                                   jsonb_build_object('event_id', v_e.id, 'age_s', extract(epoch FROM (v_now - coalesce(v_e.requeued_at, v_e.received_at)))), v_now);
             END LOOP;
         END IF;
         IF NOT EXISTS (SELECT 1 FROM {ev} e WHERE e.inbox_id = v_i.id AND e.status = 'pending' AND (e.retry_at IS NULL OR e.retry_at <= v_now)) THEN
             CONTINUE;
         END IF;
         v_cap := v_defcap;
+        -- one agent cap, counted under a lock per (org, agent): two claimers on two inboxes of one agent cannot both slip under it
+        PERFORM pg_advisory_xact_lock(hashtextextended(v_i.org_id::text || ':' || v_i.agent_key, 0));
         SELECT coalesce(s.daily_cap, v_agentcap) INTO v_acap FROM {sw} s WHERE s.org_id = v_i.org_id AND s.agent_key = v_i.agent_key;
         SELECT count(*) INTO v_runs FROM {rn} r WHERE r.inbox_id = v_i.id AND r.started_at >= v_day;
         SELECT count(*) INTO v_aruns FROM {rn} r WHERE r.org_id = v_i.org_id AND r.agent_key = v_i.agent_key AND r.started_at >= v_day;
         IF v_runs >= v_cap OR v_aruns >= v_acap THEN
             v_capped := v_capped + 1;
+            IF v_aruns >= v_acap THEN
+                v_capped_agents := v_capped_agents || (v_i.org_id::text || ':' || v_i.agent_key);
+            END IF;
             IF NOT EXISTS (SELECT 1 FROM {lg} l WHERE l.inbox_id = v_i.id AND l.event = 'daily_cap_reached' AND l.created_at >= v_day) THEN
                 PERFORM {f['log']}(v_i.org_id, v_i.id, NULL, v_i.agent_key, v_i.subject_key, 'daily_cap_reached', 'system', 'daily_run_cap',
                                    jsonb_build_object('cap', v_cap, 'runs_today', v_runs, 'agent_cap', v_acap, 'agent_runs_today', v_aruns,
@@ -373,15 +386,29 @@ BEGIN
         SELECT e.id INTO v_one FROM {ev} e WHERE e.inbox_id = v_i.id AND e.status = 'pending' AND (e.retry_at IS NULL OR e.retry_at <= v_now)
            AND e.kind = 'approval' ORDER BY e.received_at, e.id LIMIT 1;
         IF v_one IS NULL AND v_max >= 2 THEN
-            SELECT e.id INTO v_one FROM {ev} e WHERE e.inbox_id = v_i.id AND e.status = 'pending' AND (e.retry_at IS NULL OR e.retry_at <= v_now)
+            SELECT e.id INTO v_pois FROM {ev} e WHERE e.inbox_id = v_i.id AND e.status = 'pending' AND (e.retry_at IS NULL OR e.retry_at <= v_now)
                AND e.attempts >= 1 AND e.attempts >= v_max - 1 ORDER BY e.received_at, e.id LIMIT 1;
+            IF v_pois IS NOT NULL THEN
+                SELECT EXISTS (SELECT 1 FROM {ev} e WHERE e.inbox_id = v_i.id AND e.status = 'pending' AND (e.retry_at IS NULL OR e.retry_at <= v_now)
+                                  AND e.kind <> 'approval' AND NOT (e.attempts >= 1 AND e.attempts >= v_max - 1)) INTO v_fresh;
+                -- fresh events go first, but only ONE fresh batch may pass a due last-attempt event over: then it runs alone
+                IF NOT v_fresh OR (SELECT e.passed_over FROM {ev} e WHERE e.id = v_pois) >= 1 THEN
+                    v_one := v_pois;
+                ELSE
+                    UPDATE {ev} SET passed_over = passed_over + 1 WHERE id = v_pois;
+                END IF;
+            END IF;
         END IF;
-        WITH taken AS (
+        WITH cand AS (
+            SELECT e.id, e.received_at,
+                   sum(octet_length(e.payload::text)) OVER (ORDER BY e.received_at, e.id) - octet_length(e.payload::text) AS prior
+              FROM {ev} e
+             WHERE e.inbox_id = v_i.id AND e.status = 'pending' AND (e.retry_at IS NULL OR e.retry_at <= v_now)
+               AND CASE WHEN v_one IS NULL THEN e.kind <> 'approval' AND NOT (v_max >= 2 AND e.attempts >= 1 AND e.attempts >= v_max - 1)
+                        ELSE e.id = v_one END
+        ), taken AS (
             UPDATE {ev} SET status = 'claimed', run_id = v_run_id, attempts = attempts + 1
-             WHERE id IN (SELECT id FROM {ev}
-                           WHERE inbox_id = v_i.id AND status = 'pending' AND (retry_at IS NULL OR retry_at <= v_now)
-                             AND CASE WHEN v_one IS NULL THEN kind <> 'approval' ELSE id = v_one END
-                           ORDER BY received_at, id LIMIT v_batch)
+             WHERE id IN (SELECT c.id FROM cand c WHERE c.prior < v_bytes ORDER BY c.received_at, c.id LIMIT v_batch)
             RETURNING *
         )
         -- A batch holding a human message (kind message, hop 0) starts a new chain: its hop is 0. Otherwise the deepest hop counts.
@@ -452,6 +479,13 @@ BEGIN
     END IF;
     IF v_reason IS NULL THEN
         RAISE EXCEPTION '{ERR_REASON}' USING ERRCODE = '22023';
+    END IF;
+    -- what is stored here is copied into the approval's decision event: it is bounded now, so that event can never fail on size
+    IF (p_row->'draft') IS NOT NULL AND octet_length((p_row->'draft')::text) > coalesce((p_row->>'max_payload_bytes')::integer, 2147483647) / 2 THEN
+        RAISE EXCEPTION '{ERR_PAYLOAD_TOO_LARGE}' USING ERRCODE = '22023';
+    END IF;
+    IF (p_row->'summary') IS NOT NULL AND octet_length((p_row->'summary')::text) > coalesce((p_row->>'max_payload_bytes')::integer, 2147483647) / 4 THEN
+        RAISE EXCEPTION '{ERR_PAYLOAD_TOO_LARGE}' USING ERRCODE = '22023';
     END IF;
     v_run := {f['live_run']}(p_org, (p_row->>'run_id')::uuid, (p_row->>'generation')::integer, v_now, true);
     IF v_run.status = 'finished' THEN
@@ -566,7 +600,7 @@ DECLARE
     v_a    {ap}%ROWTYPE;
     v_runs INTEGER := 0;
     v_apps INTEGER := 0;
-    v_list JSONB := '[]'::jsonb;
+    v_list JSONB;
 BEGIN
     FOR v_i IN
         SELECT * FROM {ib} i WHERE (p_org IS NULL OR i.org_id = p_org) AND i.current_run_id IS NOT NULL AND i.lease_expires_at <= v_now
@@ -582,8 +616,12 @@ BEGIN
         PERFORM {f['log']}(v_a.org_id, v_a.inbox_id, v_a.run_id, v_a.agent_key, v_a.subject_key, 'approval_expired', 'system', 'expired',
                            jsonb_build_object('approval_id', v_a.id, 'expires_at', v_a.expires_at), v_now);
         v_apps := v_apps + 1;
-        v_list := v_list || jsonb_build_array(jsonb_build_object('org_id', v_a.org_id, 'approval_id', v_a.id));
     END LOOP;
+    -- every expired approval whose mirror in the approvals organ is not closed yet (this sweep's and earlier ones whose close failed)
+    SELECT coalesce(jsonb_agg(jsonb_build_object('org_id', x.org_id, 'approval_id', x.id) ORDER BY x.expires_at), '[]'::jsonb) INTO v_list FROM (
+        SELECT a.org_id, a.id, a.expires_at FROM {ap} a
+         WHERE (p_org IS NULL OR a.org_id = p_org) AND a.status = 'expired' AND a.mirror_closed_at IS NULL
+         ORDER BY a.expires_at LIMIT 100) x;
     RETURN jsonb_build_object('expired_runs', v_runs, 'expired_approvals', v_apps, 'expired', v_list);
 END;
 $fn$;
@@ -607,7 +645,7 @@ DECLARE
     v_run     {rn}%ROWTYPE;
     v_t       {tm}%ROWTYPE;
 BEGIN
-    IF v_label IS NULL OR (p_row->>'due_at') IS NULL THEN
+    IF v_label IS NULL OR (p_row->>'due_at') IS NULL OR length(v_label) > 200 THEN
         RAISE EXCEPTION '{ERR_INVALID}' USING ERRCODE = '22023';
     END IF;
     IF v_hop > coalesce((p_row->>'max_hop')::integer, 3) THEN
@@ -625,6 +663,14 @@ BEGIN
     INSERT INTO {ib} (org_id, agent_key, subject_key, created_at) VALUES (p_org, v_agent, v_subject, v_now)
     ON CONFLICT (org_id, agent_key, subject_key) DO NOTHING;
     SELECT id INTO v_inbox FROM {ib} WHERE org_id = p_org AND agent_key = v_agent AND subject_key = v_subject FOR UPDATE;
+    -- a retried run sets the SAME follow-up again, computed from a later clock: keyed on its cause (the batch's first event) + label
+    IF v_run.id IS NOT NULL AND nullif(p_row->>'causation_id', '') IS NOT NULL THEN
+        SELECT * INTO v_t FROM {tm} WHERE inbox_id = v_inbox AND label = v_label AND causation_id = (p_row->>'causation_id')::uuid
+           AND status <> 'cancelled' ORDER BY created_at LIMIT 1;
+        IF FOUND THEN
+            RETURN jsonb_build_object('timer', to_jsonb(v_t), 'created', false);
+        END IF;
+    END IF;
     SELECT * INTO v_t FROM {tm} WHERE inbox_id = v_inbox AND label = v_label AND due_at = (p_row->>'due_at')::timestamptz AND status = 'active';
     IF FOUND THEN
         RETURN jsonb_build_object('timer', to_jsonb(v_t), 'created', false);
@@ -742,6 +788,9 @@ BEGIN
     END IF;
     IF v_decision = 'rejected' AND v_reason IS NULL THEN
         RAISE EXCEPTION '{ERR_REASON}' USING ERRCODE = '22023';
+    END IF;
+    IF length(v_actor) > 200 OR length(coalesce(v_reason, '')) > 2000 THEN  -- both ride in the decision event: bounded
+        RAISE EXCEPTION '{ERR_INVALID}' USING ERRCODE = '22023';
     END IF;
     SELECT * INTO v_a FROM {ap} WHERE org_id = p_org AND id = (p_row->>'approval_id')::uuid FOR UPDATE;
     IF NOT FOUND THEN
@@ -879,7 +928,8 @@ BEGIN
     FOR v_e IN
         SELECT * FROM {ev} e WHERE e.org_id = p_org AND e.id = ANY(v_ids) AND e.status = 'dead' ORDER BY e.received_at, e.id FOR UPDATE
     LOOP
-        UPDATE {ev} SET status = 'pending', attempts = 0, run_id = NULL, settled_at = NULL WHERE id = v_e.id RETURNING * INTO v_e;
+        UPDATE {ev} SET status = 'pending', attempts = 0, passed_over = 0, run_id = NULL, settled_at = NULL, requeued_at = v_now
+         WHERE id = v_e.id RETURNING * INTO v_e;
         PERFORM {f['log']}(p_org, v_e.inbox_id, NULL, v_e.agent_key, v_e.subject_key, 'event_requeued', v_actor, v_reason,
                            jsonb_build_object('event_id', v_e.id), v_now);
         v_done := v_done || to_jsonb(v_e);
@@ -966,11 +1016,64 @@ AS $fn$
 DECLARE
     v_out JSONB;
 BEGIN
-    SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.finished_at, q.id), '[]'::jsonb) INTO v_out FROM (
-        SELECT r.* FROM {rn} r
+    -- round-robin per (org, agent): the oldest of each first, then the second of each...: one org's held sends cannot fill the window
+    SELECT coalesce(jsonb_agg(to_jsonb(q) - 'rn' ORDER BY q.rn, q.finished_at, q.id), '[]'::jsonb) INTO v_out FROM (
+        SELECT r.*, row_number() OVER (PARTITION BY r.org_id, r.agent_key ORDER BY r.finished_at, r.id) AS rn FROM {rn} r
          WHERE (p_org IS NULL OR r.org_id = p_org) AND r.outcome = 'send' AND r.enqueued_at IS NULL AND r.send_expired_at IS NULL
-         ORDER BY r.finished_at, r.id LIMIT coalesce((p_row->>'limit')::integer, 100)) q;
+         ORDER BY rn, r.finished_at, r.id LIMIT coalesce((p_row->>'limit')::integer, 100)) q;
     RETURN jsonb_build_object('runs', v_out);
+END;
+$fn$;
+
+-- Is this finished send released RIGHT NOW? The switch is on, the mode lets it go, and (approval mode) every approval event of its run is an
+-- approved decision of this inbox that is still in time -- all read on the database clock unless `now` is given. p_row: run_id, now?
+CREATE OR REPLACE FUNCTION {f['send_check']}(p_org UUID, p_row JSONB) RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER
+{sp}
+AS $fn$
+DECLARE
+    {now_decl}
+    v_run     {rn}%ROWTYPE;
+    v_enabled BOOLEAN;
+    v_mode    TEXT;
+    v_events  INTEGER;
+    v_valid   INTEGER;
+BEGIN
+    SELECT * INTO v_run FROM {rn} WHERE org_id = p_org AND id = (p_row->>'run_id')::uuid;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION '{ERR_RUN_NOT_FOUND}' USING ERRCODE = 'P0002';
+    END IF;
+    SELECT s.enabled, s.send_mode INTO v_enabled, v_mode FROM {sw} s WHERE s.org_id = p_org AND s.agent_key = v_run.agent_key;
+    IF NOT FOUND OR NOT v_enabled OR v_mode = 'quiet' THEN
+        RETURN jsonb_build_object('allowed', false);
+    END IF;
+    IF v_mode <> 'approval' THEN
+        RETURN jsonb_build_object('allowed', true);
+    END IF;
+    SELECT count(*) INTO v_events FROM {ev} e WHERE e.run_id = v_run.id AND e.kind = 'approval';
+    SELECT count(*) INTO v_valid
+      FROM {ev} e JOIN {ap} a ON a.org_id = p_org AND a.id::text = e.payload->>'approval_id' AND a.inbox_id = v_run.inbox_id
+     WHERE e.run_id = v_run.id AND e.kind = 'approval' AND a.status = 'decided' AND a.decision = 'approved'
+       AND a.decided_at <= a.expires_at AND v_now <= a.expires_at;
+    RETURN jsonb_build_object('allowed', v_events > 0 AND v_valid = v_events);
+END;
+$fn$;
+
+-- The host closed the approvals-organ mirror of these expired approvals: stamp them so the sweep stops offering them.
+-- p_row: approval_ids (array), now?
+CREATE OR REPLACE FUNCTION {f['mirror_closed']}(p_org UUID, p_row JSONB) RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER
+{sp}
+AS $fn$
+DECLARE
+    {now_decl}
+    v_n INTEGER;
+BEGIN
+    UPDATE {ap} SET mirror_closed_at = v_now
+     WHERE org_id = p_org AND status = 'expired' AND mirror_closed_at IS NULL
+       AND id::text IN (SELECT jsonb_array_elements_text(coalesce(p_row->'approval_ids', '[]'::jsonb)));
+    GET DIAGNOSTICS v_n = ROW_COUNT;
+    RETURN jsonb_build_object('closed', v_n);
 END;
 $fn$;
 
@@ -1050,6 +1153,8 @@ CREATE TABLE IF NOT EXISTS {ev} (
     causation_id   UUID,
     refused_reason TEXT,
     retry_at       TIMESTAMPTZ,
+    requeued_at    TIMESTAMPTZ,
+    passed_over    INTEGER NOT NULL DEFAULT 0,
     received_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
     settled_at     TIMESTAMPTZ,
     CONSTRAINT {CK_EVENTS_PAYLOAD.format(p=p)} CHECK (octet_length(payload::text) <= {cfg.max_payload_bytes + EVENT_PAYLOAD_ENVELOPE_BYTES}),
@@ -1110,6 +1215,7 @@ CREATE TABLE IF NOT EXISTS {ap} (
     decided_reason TEXT,
     expires_at     TIMESTAMPTZ NOT NULL,
     decided_at     TIMESTAMPTZ,
+    mirror_closed_at TIMESTAMPTZ,
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK ((status = 'decided') = (decision IS NOT NULL))
 );

@@ -19,7 +19,8 @@ class AgentInboxConfig:
     max_active_timers: active one-shot timers per inbox.
     approval_ttl_s / max_approval_ttl_s: default / ceiling of how long a needs_approval run waits for its decision.
     agent_daily_run_cap: runs per (org, agent) per UTC day across all its inboxes, unless the switch row sets `daily_cap`.
-    max_batch_events: events one run takes at most (the rest wait for the next run).
+    max_batch_events / max_batch_bytes: events / payload bytes one run takes at most (the rest wait for the next run; the first event is
+        always taken, however large).
     max_payload_bytes: size of one event / timer payload (JSON text); a larger one is refused, and the table CHECK backs it up.
     max_event_age_s: a pending event older than this is not run: it goes `dead` (reason `event_too_old`), visible and requeueable.
     send_max_age_s: a finished send that has not reached the outbox within this age is expired (recorded), never sent stale.
@@ -31,20 +32,21 @@ class AgentInboxConfig:
     schema: str
     table_prefix: str = "ain_"
     max_hop: int = 3
-    max_attempts: int = 3
+    max_attempts: int = 6
     lease_s: int = 300
     daily_run_cap: int = 20
     max_active_timers: int = 20
     approval_ttl_s: int = 86_400
     max_approval_ttl_s: int = 604_800
     agent_daily_run_cap: int = 200
-    max_batch_events: int = 50
+    max_batch_events: int = 10
+    max_batch_bytes: int = 262_144
     max_payload_bytes: int = 65_536
-    max_event_age_s: int = 604_800
+    max_event_age_s: int = 86_400
     send_max_age_s: int = 86_400
-    retry_backoff_s: float = 5.0
+    retry_backoff_s: float = 60.0
     retry_multiplier: float = 2.0
-    retry_max_backoff_s: float = 300.0
+    retry_max_backoff_s: float = 3600.0
     retry_jitter: bool = True
     lease_clock: str = "db"
     read_limit: int = 200
@@ -60,7 +62,7 @@ class AgentInboxConfig:
         for label in ("max_attempts", "lease_s", "daily_run_cap", "max_active_timers", "approval_ttl_s", "max_approval_ttl_s"):
             if getattr(self, label) < 1:
                 raise ValueError(f"AgentInboxConfig.{label} must be >= 1")
-        for label in ("agent_daily_run_cap", "max_batch_events", "max_event_age_s", "send_max_age_s", "read_limit", "max_read_limit"):
+        for label in ("agent_daily_run_cap", "max_batch_events", "max_batch_bytes", "max_event_age_s", "send_max_age_s", "read_limit", "max_read_limit"):
             if getattr(self, label) < 1:
                 raise ValueError(f"AgentInboxConfig.{label} must be >= 1")
         if not 1 <= self.max_payload_bytes <= 1_000_000:
