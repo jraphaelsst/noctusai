@@ -2,16 +2,20 @@ name: Campo de provas (processos de venda)
 
 # The real-stack testing ground: Playwright -> assistant SPA -> assistant BFF (signed user assertion) -> social-wiring -> real
 # Postgres/GoTrue/PostgREST/Storage with the REAL migrations. KB § PATTERNS/compliance/campo-de-provas.md.
-# Called by test.yml (path-scoped) and dispatchable by hand:  gh workflow run campo-de-provas.yml --ref <branch>
-# BLOCKING STATUS: not a required check (and out of test.yml's aggregate needs) until it has proven stable -- the run ids that prove it are
-# recorded in the KB pattern, never promised here.
+# Its OWN workflow, never a job of test.yml: the merge queue lands a batch only when the whole test.yml run succeeds, so a job there
+# blocks every landing. By hand on any branch:  gh workflow run campo-de-provas.yml --ref <branch>
+# BLOCKING STATUS: non-blocking until proven stable -- the run ids that prove it are recorded in the KB pattern, never promised here.
 on:
-  workflow_call: {}
-  # Development branches of this ground run it on every push (a workflow_dispatch cannot start a workflow that is not yet on
-  # the default branch). Scoped to its own branch family and its own paths.
+  # dev: what landed and touches the stack under test. Its own branch family: every push to the ground.
   push:
-    branches: ['test/campo-de-provas-*']
-    paths: ['tests/campo_de_provas/**', '.github/workflows/campo-de-provas.yml']
+    branches: [dev, 'test/campo-de-provas-*']
+    paths:
+      - 'tests/campo_de_provas/**'
+      - '.github/workflows/campo-de-provas.yml'
+      - 'products/assistant/**'
+      - 'products/social-wiring/**'
+      - 'products/core/**'
+      - 'seed/**'
   workflow_dispatch:
     inputs:
       grep:
@@ -22,12 +26,16 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: campo-de-provas-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   campo-de-provas:
     name: Campo de provas (processos de venda)
     runs-on: ubuntu-latest
     timeout-minutes: 75
-    # No continue-on-error: a red journey is a red job. It stays NON-blocking only because test.yml leaves it out of every aggregate `needs` and it is not a required check (KB campo-de-provas.md § Blocking status).
+    # No continue-on-error: a red journey is a red run. Non-blocking because it is its own workflow (KB campo-de-provas.md § Blocking status).
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

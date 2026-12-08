@@ -6,8 +6,8 @@
 
 ## What it is
 
-`tests/campo_de_provas/` — one command (`run.sh all`) and one CI workflow (`.github/workflows/campo-de-provas.yml`, called by
-`test.yml` and dispatchable by hand). It boots: the Supabase CLI local stack (real Postgres, GoTrue, PostgREST, Storage — as
+`tests/campo_de_provas/` — one command (`run.sh all`) and one CI workflow (`.github/workflows/campo-de-provas.yml`, run on
+`dev` pushes that touch the stack, and dispatchable by hand). It boots: the Supabase CLI local stack (real Postgres, GoTrue, PostgREST, Storage — as
 production uses them), the **real migrations** (core → social-wiring → assistant) applied by `stack/migrate.sh`, the two real
 FastAPI apps, the built SPA, and Playwright (desktop + phone width). Sign-ins, the platform token and the BFF's Ed25519 pair are
 generated at run time (`stack/seed_world.py`); nothing is committed, nothing is production. Running it needs docker and a few GB
@@ -44,11 +44,11 @@ production latency; this ground catches the regressions that need no production 
 
 ## Blocking status
 
-Advisory until stable. The run ids that prove stability (N consecutive greens) are recorded in the project handoff, then the
-job's `continue-on-error` (in `campo-de-provas.yml`) is removed — never before.
-
-State at 2026-12-08: ONE full green (desktop + phone, 20 cases): run 47975028677. One green is not stability; the job stays
-advisory. Needs N consecutive greens on unrelated pushes before the flip; record the ids here when they exist.
+Non-blocking until stable, by being its OWN workflow: the merge queue lands a batch only when the whole `test.yml` run succeeds,
+so a job inside `test.yml` blocks every landing whatever its `needs`. No `continue-on-error`: it painted run 47976979580 green over
+12 failed journeys. The verdict is the Journeys step ("N passed"). Greens so far: 47975028677 (sales set), 47989653019 (with leads,
+40 passed); proof it goes red: 47991651628 (permission check removed). Flip to blocking (a `test.yml` job) after consecutive greens
+on unrelated pushes, ids recorded here.
 
 ## Composes with
 
