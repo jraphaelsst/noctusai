@@ -15352,6 +15352,9 @@ DECLARE
   v_org uuid := gen_random_uuid();
   v_key uuid := gen_random_uuid();
 BEGIN
+  IF to_regclass('{_SW_SCHEMA}.{table}') IS NULL THEN
+    RAISE EXCEPTION 'NOC_PROBE:no_fixture: {_SW_SCHEMA}.{table} does not exist yet (migration 407 not applied)';
+  END IF;
   BEGIN
     INSERT INTO {_SW_SCHEMA}.{table} ({columns}) VALUES ({first_values});
     INSERT INTO {_SW_SCHEMA}.{table} ({columns}) VALUES ({second_values});
