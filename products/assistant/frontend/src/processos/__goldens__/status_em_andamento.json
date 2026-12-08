@@ -10,6 +10,7 @@
       "data": {
         "processo_id": "00000000-0000-4000-8000-000000000001",
         "versao": 13,
+        "arquivado": false,
         "imovel": {
           "codigo": "AP001",
           "titulo": "Apartamento 1"

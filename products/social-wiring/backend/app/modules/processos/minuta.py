@@ -80,7 +80,7 @@ class MinutaServico:
     def criar_versao(self, caller: Caller, pid: str, corpo: dict[str, Any], chave: str, h: str) -> Resultado:
         """`POST /{id}/minuta/versoes {documento_id, expected_version}`: one CONFIRMED uploaded file becomes version n of the contract
         (`contrato_versao_gerada`, time-stamped by the event, idempotent by key; the same file never becomes two versions in a row)."""
-        p = self._staff(caller, pid)
+        p = self.base.exige_gravavel(self._staff(caller, pid))
         if (r := self.base._replay(caller, chave, h)) is not None:
             return r
         try:
@@ -131,7 +131,7 @@ class MinutaServico:
     # ---------------------------------------------------------------- command
 
     def redigir(self, caller: Caller, pid: str, corpo: dict[str, Any], chave: str, h: str) -> Resultado:
-        p = self._staff(caller, pid)
+        p = self.base.exige_gravavel(self._staff(caller, pid))
         if (r := self.base._replay(caller, chave, h)) is not None:
             return r
         try:

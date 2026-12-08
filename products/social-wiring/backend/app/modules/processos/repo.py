@@ -56,6 +56,9 @@ class ProcessoRepo(Protocol):
                       limite: int = 200) -> list[dict[str, Any]]: ...
     def listar_indice_metricas(self, org_id: str, *, desde: Optional[str], teto: int) -> tuple[list[dict[str, Any]], bool]: ...
     def ids_do_participante(self, org_id: str, user_id: str) -> list[str]: ...
+    def ids_arquivados(self, ids: Sequence[str]) -> set[str]: ...
+    def imovel_ocupado_por(self, org_id: str, imovel_codigo: str, *, exceto: str) -> Optional[str]: ...
+    def silenciar_pendentes(self, org_id: str, processo_id: str) -> int: ...
     def carregar_streams(self, org_id: str, ids: Sequence[str]) -> dict[str, LoadedStream]: ...
     def ler_financeiros(self, org_id: str, ids: Sequence[str]) -> dict[str, dict[str, Any]]: ...
     def ler_imoveis(self, org_id: str, codigos: Sequence[str]) -> dict[str, dict[str, Any]]: ...
@@ -152,20 +155,38 @@ class FakeProcessoRepo:
 
     def listar_indice(self, org_id, *, imovel_codigo=None, corretor_user_id=None, limite=200):
         rows = list((self.es.tables.get(INDICE) or {}).values()) if self.es is not None else []
-        out = [r for r in rows if r["org_id"] == org_id and (imovel_codigo is None or r.get("imovel_codigo") == imovel_codigo)
+        out = [r for r in rows if r["org_id"] == org_id and not r.get("arquivado") and (imovel_codigo is None or r.get("imovel_codigo") == imovel_codigo)
                and (corretor_user_id is None or r.get("corretor_user_id") == corretor_user_id)]
         return sorted(out, key=lambda r: r["atualizado_em"], reverse=True)[:limite]
 
     def listar_indice_metricas(self, org_id, *, desde=None, teto=1000):
         rows = list((self.es.tables.get(INDICE) or {}).values()) if self.es is not None else []
-        out = sorted((r for r in rows if r["org_id"] == org_id and (desde is None or not r["terminal"] or _instante(r["atualizado_em"]) >= _instante(desde))),
+        out = sorted((r for r in rows if r["org_id"] == org_id and not r.get("arquivado") and (desde is None or not r["terminal"] or _instante(r["atualizado_em"]) >= _instante(desde))),
                      key=lambda r: (r["atualizado_em"], r["processo_id"]), reverse=True)
         return out[:teto], len(out) > teto
 
     def ids_do_participante(self, org_id, user_id):
         rows = (self.es.tables.get("record_access_participantes") or {}).values() if self.es is not None else []
-        return sorted(r["stream_id"] for r in rows if r["org_id"] == org_id and r["user_id"] == user_id
-                      and r["stream_type"] == "processo_venda" and r["revogado_em"] is None)
+        ids = sorted(r["stream_id"] for r in rows if r["org_id"] == org_id and r["user_id"] == user_id
+                     and r["stream_type"] == "processo_venda" and r["revogado_em"] is None)
+        arquivados = self.ids_arquivados(ids)
+        return [i for i in ids if i not in arquivados]
+
+    def imovel_ocupado_por(self, org_id, imovel_codigo, *, exceto):
+        rows = (self.es.tables.get(INDICE) or {}).values() if self.es is not None else []
+        return next((str(r["processo_id"]) for r in sorted(rows, key=lambda r: r["processo_id"]) if r["org_id"] == org_id and r.get("ocupa_imovel")
+                     and r.get("imovel_codigo") == imovel_codigo and r["processo_id"] != exceto), None)
+
+    def ids_arquivados(self, ids):
+        tabela = (self.es.tables.get(INDICE) or {}) if self.es is not None else {}
+        return {i for i in ids if (tabela.get(i) or {}).get("arquivado")}
+
+    def silenciar_pendentes(self, org_id, processo_id):
+        with self._lock:
+            feitos = [e for e in self.envios if e["org_id"] == org_id and e.get("processo_id") == processo_id and e["status"] == "pendente"]
+            for e in feitos:
+                e["status"] = "silenciado"
+            return len(feitos)
 
     def carregar_streams(self, org_id, ids):
         return {i: self.es.load(org_id, STREAM_TYPE, i) for i in ids}
@@ -346,7 +367,7 @@ class SupabaseProcessoRepo:
         return {u: frozenset(c) for u, c in out.items()}
 
     def listar_indice(self, org_id, *, imovel_codigo=None, corretor_user_id=None, limite=200):
-        q = self._t(INDICE).select("*").eq("org_id", org_id)
+        q = self._t(INDICE).select("*").eq("org_id", org_id).eq("arquivado", False)       # migration 409: an archived case is in no enumeration
         if imovel_codigo is not None:
             q = q.eq("imovel_codigo", imovel_codigo)
         if corretor_user_id is not None:
@@ -358,7 +379,7 @@ class SupabaseProcessoRepo:
         cases always; the closed ones only when they moved since `desde` (older closed cases have no event in any window asked for).
         Paged with the seed pager (PostgREST caps one read at 1 000 rows silently)."""
         def pagina(a: int, b: int) -> Any:
-            q = self._t(INDICE).select("processo_id,org_id,imovel_codigo,corretor_user_id,terminal,criado_em,atualizado_em").eq("org_id", org_id)
+            q = self._t(INDICE).select("processo_id,org_id,imovel_codigo,corretor_user_id,terminal,criado_em,atualizado_em").eq("org_id", org_id).eq("arquivado", False)
             if desde is not None:
                 q = q.or_(f"terminal.eq.false,atualizado_em.gte.{_pg_quote(desde)}")
             return q.order("atualizado_em", desc=True).order("processo_id", desc=True).range(a, b).execute().data
@@ -368,7 +389,28 @@ class SupabaseProcessoRepo:
     def ids_do_participante(self, org_id, user_id):
         rows = (self._t("record_access_participantes").select("stream_id").eq("org_id", org_id).eq("user_id", user_id)
                 .eq("stream_type", "processo_venda").is_("revogado_em", "null").limit(1000).execute().data or [])
-        return [str(r["stream_id"]) for r in rows]
+        ids = [str(r["stream_id"]) for r in rows]
+        arquivados = self.ids_arquivados(ids)                  # the grant table knows nothing of archiving: subtract it from the index
+        return [i for i in ids if i not in arquivados]
+
+    def imovel_ocupado_por(self, org_id, imovel_codigo, *, exceto):
+        """The ONE indexed read behind a blocked step: who holds the property now (migration 408's partial unique index on `ocupa_imovel`)."""
+        rows = (self._t(INDICE).select("processo_id").eq("org_id", org_id).eq("imovel_codigo", imovel_codigo).eq("ocupa_imovel", True)
+                .neq("processo_id", exceto).limit(1).execute().data or [])
+        return str(rows[0]["processo_id"]) if rows else None
+
+    def ids_arquivados(self, ids):
+        out: set[str] = set()
+        ids = list(ids)
+        for i in range(0, len(ids), LOTE):
+            rows = self._t(INDICE).select("processo_id").eq("arquivado", True).in_("processo_id", ids[i:i + LOTE]).execute().data or []
+            out.update(str(r["processo_id"]) for r in rows)
+        return out
+
+    def silenciar_pendentes(self, org_id, processo_id):
+        rows = (self._t(ENVIOS).update({"status": "silenciado", "atualizado_em": _agora()}).eq("org_id", org_id).eq("processo_id", processo_id)
+                .eq("status", "pendente").execute().data or [])
+        return len(rows)
 
     def carregar_streams(self, org_id, ids):
         """Many streams in ONE RPC per `LOTE` ids (migration 404 `processo_load_many`): the same events `es_load` returns, org-checked."""

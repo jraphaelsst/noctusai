@@ -14,6 +14,7 @@
         "fase": "cancelado",
         "estado": "preterida",
         "modalidade": null,
+        "arquivado": false,
         "desfecho": {
           "codigo": "preterida",
           "rotulo": "Outra proposta aceita",
@@ -139,6 +140,8 @@
           "conceder_acesso": true,
           "encerrar": false,
           "reabrir": true,
+          "arquivar": true,
+          "desarquivar": false,
           "ver_financeiro": true,
           "definir_responsavel_prazo": false
         },

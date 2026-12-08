@@ -410,4 +410,13 @@ describe("Lista | Kanban: one switch over the same data", () => {
     expect(ordem.indexOf("sinal")).toBeLessThan(ordem.indexOf("registro"));
     expect(ordem.indexOf("registro")).toBeLessThan(ordem.indexOf("concluida")); // ended last
   });
+
+  it("'Para fazer' shows every open stage too, not only the ones with a task", async () => {
+    window.localStorage.setItem("processos.visao", "kanban");
+    setProcessosApi(comStatus([]) as never);
+    montar("/processos/para-fazer");
+    const quadro = await screen.findByTestId("quadro-processos");
+    for (const c of ["nova", "em_negociacao", "documentos", "contrato", "sinal", "financiamento", "escritura", "registro", "encerramento"])
+      expect(within(quadro).getByTestId(`quadro-contagem-${c}`)).toBeInTheDocument();
+  });
 });

@@ -27,6 +27,7 @@
           "fase": "proposta",
           "estado": "em_negociacao",
           "modalidade": null,
+          "arquivado": false,
           "desfecho": null,
           "status": {
             "codigo": "em_negociacao",
@@ -140,6 +141,8 @@
             "conceder_acesso": true,
             "encerrar": false,
             "reabrir": false,
+            "arquivar": true,
+            "desarquivar": false,
             "ver_financeiro": true,
             "definir_responsavel_prazo": true
           },
