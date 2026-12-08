@@ -122,10 +122,14 @@ test("cancelar e reabrir pela tela: a venda sai da lista, o imovel fica livre, o
     const NOME = "Tela Cancela Campo";
     // a person finds a case by searching its name on a tab (the lists are paged, a name on screen cannot be faked by page 1)
     const achado = async (aba: string) => {
-      await dono.goto(`/processos/${aba}`);
+      await dono.goto("/processos");
       await carregada(dono);
+      const tab = dono.getByTestId(`section-tab-${aba}`);
+      await tab.scrollIntoViewIfNeeded();
+      await tab.click();                       // the tab, as a person taps it (the phone shows a different row of tabs than the address)
+      await expect(tab).toHaveAttribute("aria-selected", "true");
       await dono.getByLabel("Procurar imóvel ou comprador").fill(NOME);
-      await dono.waitForTimeout(1200);
+      await dono.waitForTimeout(1500);
       return (await dono.getByText(NOME).count()) > 0;
     };
     expect(await achado("vendas"), "aceita: a venda esta nas vendas em andamento").toBe(true);
