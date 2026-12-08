@@ -1,0 +1,118 @@
+import { expect, type Page } from "@playwright/test";
+import { Venda, dia, totpDe } from "./venda";
+
+// A sale done the way a person does it: every step is a BUTTON the ficha shows (the labels come from the server's passos_possiveis), its
+// questions are the fields the drawer asks, a contract is a FILE the person picks, and the second factor is the 6-digit prompt. Nothing
+// here posts to the API; the API is only read, to know which step is next and to check that the click did what it said.
+
+const NA_TELA: Record<string, string> = { proposta_aceita: "Aceitar proposta", proposta_recusada: "Recusar" };
+const EXTENSO = (s: string) => s.replace(/\s+/g, " ").trim();
+
+export async function visiveis(page: Page): Promise<string[]> {
+  const nomes = await page.getByRole("button").evaluateAll((els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()).filter(Boolean));
+  return nomes.slice(0, 40);
+}
+
+/** The button of a step: on the page, or in "Mais ações", or in the Etapas view of its track. Returns false when nobody shows it. */
+async function achar(page: Page, venda: Venda, passo: any): Promise<boolean> {
+  const nomes = [...new Set([NA_TELA[passo.comando], passo.rotulo].filter(Boolean) as string[])];
+  const tenta = async (): Promise<boolean> => {
+    for (const nome of nomes) {
+      const b = page.getByRole("button", { name: nome, exact: true });
+      if (await b.count()) { await b.first().click(); return true; }
+    }
+    return false;
+  };
+  if (await tenta()) return true;
+  const mais = page.getByRole("button", { name: "Mais ações" });
+  if (await mais.count()) { await mais.first().click(); if (await tenta()) return true; await page.keyboard.press("Escape"); }
+  if (passo.trilha) {
+    await page.goto(`/processos/${venda.pid}/etapas?etapa=${passo.trilha}`);
+    await page.waitForLoadState("networkidle");
+    if (await tenta()) return true;
+  }
+  return false;
+}
+
+async function perguntar(page: Page, passo: any): Promise<void> {
+  const form = page.locator(`form[aria-label="${passo.rotulo.replace(/"/g, '\\"')}"]`);
+  for (const p of passo.pede) {
+    if (!p.obrigatorio || (p.padrao !== undefined && p.padrao !== null) || p.chave === "forma") continue;
+    if (p.tipo === "composicao") continue; // the screen starts it from the last offer ("Mesmas condições")
+    if (p.tipo === "booleano") { await form.getByRole("radio", { name: "Sim" }).check(); continue; }
+    const campo = form.getByLabel(p.rotulo, { exact: true }).first();
+    switch (p.tipo) {
+      case "enum": await campo.selectOption({ index: 1 }); break;
+      case "valor": await campo.click(); await campo.pressSequentially("1500000"); break;
+      case "data": {
+        const d = new Date(Date.now() + (p.chave === "nova_validade" || p.chave === "prazo_legal_override" ? 10 : 0) * 86_400_000);
+        await campo.click(); await campo.pressSequentially(d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })); break;
+      }
+      case "instante": await campo.fill(`${dia(0)}T10:00`); break;
+      case "inteiro": await campo.fill("1"); break;
+      default: await campo.fill(p.onde === "motivo" ? "Motivo escrito pela tela do campo de provas" : `Texto de ${p.rotulo}`);
+    }
+  }
+}
+
+function botaoDeEnviar(passo: any): string {
+  if (passo.comando === "proposta_aceita") return "Sim, aceitar";
+  if (passo.comando.startsWith("contraproposta_")) return "Registrar";
+  if (passo.confirmar) return "Sim, confirmar";
+  if (passo.tipo === "perigo") return `Sim, ${passo.rotulo.toLowerCase()}`;
+  return "Confirmar";
+}
+
+/** The second factor prompt: the 6 digits from the authenticator (the persona's real TOTP factor). */
+async function segundoFator(page: Page, role: string): Promise<void> {
+  const caixa = page.getByRole("dialog", { name: "Confirme que é você" });
+  await expect(caixa, "o aviso do codigo de seguranca aparece").toBeVisible({ timeout: 15_000 });
+  await caixa.locator("#mfa-code").fill(await totpDe(role));
+  await caixa.getByRole("button", { name: "Confirmar" }).click();
+  await expect(caixa).toBeHidden({ timeout: 20_000 });
+}
+
+/** One step by clicking. `quem` is the persona whose page it is (needed for its second factor). */
+export async function passoPelaTela(page: Page, venda: Venda, comando: string, quem: string, o: { trilha?: string } = {}): Promise<void> {
+  const passos = await venda.passos(quem);
+  const passo = passos.find((p) => p.comando === comando && (o.trilha === undefined || p.trilha === o.trilha));
+  if (!passo) throw new Error(`${comando} nao esta nos passos de ${quem}: ${passos.map((p) => p.comando).join(",")}`);
+  const antes = (await venda.ficha(quem)).versao;
+  await page.goto(`/processos/${venda.pid}`);
+  await page.waitForLoadState("networkidle");
+  if (passo.bloqueado) throw new Error(`${comando} esta bloqueado: ${passo.bloqueado}`);
+  if (!(await achar(page, venda, passo))) throw new Error(`nenhuma tela mostra o botao "${passo.rotulo}" (${comando}); botoes vistos: ${(await visiveis(page)).join(" | ")}`);
+  const temPerguntas = passo.pede.some((p: any) => p.obrigatorio && (p.padrao === undefined || p.padrao === null) && p.tipo !== "composicao" && p.chave !== "forma");
+  const abre = temPerguntas || passo.comando === "proposta_aceita" || passo.confirmar || passo.tipo === "perigo";
+  if (abre) {
+    await page.waitForTimeout(300);
+    await perguntar(page, passo);
+    await page.getByRole("button", { name: botaoDeEnviar(passo), exact: true }).last().click();
+  }
+  if (passo.aal2) await segundoFator(page, quem);
+  await expect.poll(async () => (await venda.ficha(quem)).versao, { message: `${comando}: a tela mandou o passo e o servidor andou`, timeout: 20_000 }).toBeGreaterThan(antes);
+}
+
+/** The contract is a file: pick it on the screen ("Enviar contrato" / "Enviar nova versão do contrato"), the screen registers the version. */
+export async function contratoPelaTela(page: Page, venda: Venda, nome: string, quem: string): Promise<void> {
+  const antes = (await venda.ficha(quem)).versao;
+  await page.goto(`/processos/${venda.pid}`);
+  await page.waitForLoadState("networkidle");
+  const conteudo = Buffer.from(`%PDF-1.4 contrato pela tela ${nome} ${Date.now()}`);
+  let entrada = page.locator('input[type="file"]');
+  if (!(await entrada.count())) {
+    const mais = page.getByRole("button", { name: "Mais ações" });
+    if (await mais.count()) await mais.first().click();
+    entrada = page.locator('input[type="file"]');
+  }
+  if (!(await entrada.count())) {
+    await page.goto(`/processos/${venda.pid}/etapas?etapa=contrato`);
+    await page.waitForLoadState("networkidle");
+    entrada = page.locator('input[type="file"]');
+  }
+  if (!(await entrada.count())) throw new Error(`nenhuma tela oferece enviar o contrato; botoes vistos: ${(await visiveis(page)).join(" | ")}`);
+  await entrada.first().setInputFiles({ name: nome, mimeType: "application/pdf", buffer: conteudo });
+  await expect(page.getByText(EXTENSO(`Pronto: “${nome}” é a nova versão do contrato.`)).first()).toBeVisible({ timeout: 30_000 });
+  await expect.poll(async () => (await venda.ficha(quem)).versao, { timeout: 20_000 }).toBeGreaterThan(antes);
+  venda.arquivos.push({ documento_id: "", bytes: conteudo });
+}

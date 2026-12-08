@@ -217,3 +217,18 @@ export const codigo = (info: { project: { name: string } }, n: number) => {
   const d = info.project.name === "desktop";
   return `CP${String(n < 10 ? (d ? 21 : 31) + n : (d ? 11 : 16) + (n - 10)).padStart(4, "0")}`; // n>=10: CP0011..15 desktop, CP0016..20 celular
 };
+
+// The code a person reads from the authenticator app: the persona's real factor (enrolled once), the 30 s step not used yet (a code is
+// one-time: the same step is never sent twice; the neighbour step is inside the server's accepted skew).
+const passosUsados = new Set<string>();
+export async function totpDe(role: string): Promise<string> {
+  await tokenAal2(role);                                  // enrols the factor on first use and shares it between device processes
+  passosUsados.add(`${role}:${Math.floor(Date.now() / 30_000)}`);  // the enrolment above may have used this step
+  const secret = fatores.get(role)!;
+  for (const delta of [0, 1, -1]) {
+    const t = Date.now() + delta * 30_000;
+    const chave = `${role}:${Math.floor(t / 30_000)}`;
+    if (!passosUsados.has(chave)) { passosUsados.add(chave); return totpCode(secret, t); }
+  }
+  throw new Error("sem passo de TOTP livre");
+}

@@ -1,0 +1,137 @@
+import { expect, test, type Page } from "@playwright/test";
+import { Venda, codigo, eventosDoProcesso, indice } from "../support/venda";
+import { contratoPelaTela, passoPelaTela, visiveis } from "../support/telas";
+import { entrar, world } from "../support/world";
+import { comoPessoa } from "../support/pessoas";
+
+// The whole job the way a person does it, DESKTOP only: nothing here posts to the API. A step that cannot be completed by clicking is a product
+// bug (the failure names the screen and the buttons it showed). The API is only read: which step is next, and that the click moved the case.
+
+test.describe.configure({ mode: "serial" });
+
+const FELIZ_FIM = ["processo_encerrado"];
+
+/** Register the proposal through the wizard (journey 01's screens) and return the case. */
+async function propostaPelaTela(page: Page, o: { codigo: string; comprador: string; corretor: string; financiado: boolean }): Promise<Venda> {
+  await page.goto("/processos/novo");
+  await expect(page.getByRole("heading", { name: "Nova proposta" })).toBeVisible();
+  await page.locator("#np-imovel-busca").fill(o.codigo);
+  await page.getByRole("button", { name: new RegExp(o.codigo) }).click();
+  await page.locator("#np-comprador").fill(o.comprador);
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.locator("#np-pag-valor").fill("100000000");
+  if (o.financiado) {
+    await page.getByText("Financiamento", { exact: false }).first().click();
+    await page.getByRole("button", { name: /Caixa/ }).first().click();
+    const sinal = page.locator("#np-pag-sinal");
+    if (await sinal.count()) { await sinal.click(); await sinal.pressSequentially("5000000"); }
+  } else {
+    await page.getByText("À vista", { exact: true }).click();
+  }
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByTestId("conferir")).toContainText(o.comprador);
+  await page.getByText(world.people[o.corretor].nome, { exact: true }).click();
+  await page.getByRole("button", { name: "Registrar proposta" }).click();
+  await page.waitForURL(/\/processos\/[0-9a-f-]{36}/);
+  const pid = page.url().match(/processos\/([0-9a-f-]{36})/)![1];
+  return new Venda(pid, o.financiado ? "financiado" : "a_vista");
+}
+
+/** Walk the sale to closed by clicking, the next step each time. `aprovador` holds the second-factor step. */
+async function ate_encerrar(donoPg: Page, aprovadorPg: Page, v: Venda, devolverUmaVez: boolean): Promise<string[]> {
+  const feitos: string[] = [];
+  let devolvido = !devolverUmaVez;
+  const FELIZ = ["documentos_solicitados", "documentos_completos", "certidoes_emitidas", "documentos_aprovados_pelo_juridico", "minuta_enviada_para_aprovacao",
+    "minuta_aprovada", "minuta_enviada_as_partes", "ccv_enviado_para_assinatura", "ccv_assinado", "sinal_pago", "simulacao_realizada", "analise_de_credito_iniciada",
+    "credito_aprovado", "vistoria_agendada", "laudo_emitido", "analise_juridica_iniciada", "analise_juridica_concluida", "contrato_banco_enviado_ao_banco",
+    "contrato_banco_em_analise_pelo_banco", "contrato_banco_aprovado", "itbi_guia_emitida", "itbi_pagamento_aguardado", "itbi_pago", "assinatura_banco_agendada",
+    "contrato_banco_assinado", "minuta_da_escritura_recebida", "escritura_agendada", "escritura_assinada", "registro_protocolado", "registro_emolumentos_pagos",
+    "registro_concluido", "vendedor_pago", "chaves_agendadas", "chaves_entregues", "nota_fiscal_solicitada", "nota_fiscal_emitida"];
+  for (let i = 0; i < 90; i++) {
+    const itens = await v.passos("dono");
+    const fim = itens.find((p) => p.comando === "processo_encerrado" && !p.bloqueado);
+    if (fim) { await passoPelaTela(donoPg, v, "processo_encerrado", "dono"); feitos.push("processo_encerrado"); return feitos; }
+    const proximo = itens.find((p) => p.trilha && FELIZ.includes(p.comando) && (!p.bloqueado || p.bloqueado.startsWith("Envie primeiro")));
+    if (!proximo) throw new Error(`sem proximo passo; a ficha oferece: ${itens.map((p) => `${p.comando}${p.bloqueado ? "(bloqueado)" : ""}`).join(",")}`);
+    if (proximo.bloqueado) { await contratoPelaTela(donoPg, v, devolvido ? "contrato-final.pdf" : "contrato-v1.pdf", "dono"); feitos.push("contrato_enviado"); continue; }
+    if (proximo.comando === "minuta_aprovada") {
+      if (!devolvido) {
+        devolvido = true;
+        await passoPelaTela(aprovadorPg, v, "minuta_devolvida", "aprovador");
+        feitos.push("minuta_devolvida");
+        await contratoPelaTela(donoPg, v, "contrato-v2.pdf", "dono");
+        await passoPelaTela(donoPg, v, "minuta_enviada_para_aprovacao", "dono");
+        continue;
+      }
+      await passoPelaTela(aprovadorPg, v, "minuta_aprovada", "aprovador");
+      feitos.push("minuta_aprovada");
+      continue;
+    }
+    await passoPelaTela(donoPg, v, proximo.comando, "dono", { trilha: proximo.trilha });
+    feitos.push(proximo.comando);
+  }
+  throw new Error(`a venda nao chegou a encerrado pela tela: ${feitos.slice(-6).join(",")}`);
+}
+
+async function vendaCompleta(browser: any, info: any, n: number, financiado: boolean) {
+  const donoCtx = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: info.project.use.viewport, locale: "pt-BR" });
+  const dono = await donoCtx.newPage();
+  await entrar(dono, "dono");
+  const aprov = await comoPessoa(browser, info, "aprovador");
+  try {
+    const v = await propostaPelaTela(dono, { codigo: codigo(info, n), comprador: `Tela ${financiado ? "Financiada" : "A Vista"} Campo`, corretor: "corretor", financiado });
+    expect((await indice(v.pid)).terminal).toBe(false);
+    await passoPelaTela(dono, v, "proposta_aceita", "dono");
+    expect((await v.ficha()).fase).toBe("em_andamento");
+    const feitos = await ate_encerrar(dono, aprov.page, v, true);
+    console.log(financiado ? "financiada pela tela:" : "a vista pela tela:", feitos.length, "passos");
+    // what the screen says, and what the database and the history recorded
+    await dono.goto(`/processos/${v.pid}`);
+    await expect(dono.getByText("Venda concluída", { exact: false }).first()).toBeVisible({ timeout: 20_000 });
+    const tipos = (await eventosDoProcesso(v.pid)).map((e: any) => e.event_type);
+    for (const t of ["proposta_registrada", "proposta_aceita", "minuta_devolvida", "minuta_aprovada", "ccv_assinado", "registro_concluido", "chaves_entregues", "nota_fiscal_emitida", "processo_encerrado"]) {
+      expect(tipos, `evento ${t}`).toContain(t);
+    }
+    expect(tipos).toContain(financiado ? "contrato_banco_assinado" : "escritura_assinada");
+    expect((await indice(v.pid)).terminal).toBe(true);
+    return v;
+  } finally {
+    await donoCtx.close();
+    await aprov.ctx.close();
+  }
+}
+
+test("venda a vista inteira pela tela: proposta, aceite, contrato (devolvido, corrigido, aprovado com o codigo de seguranca) ate encerrar", async ({ browser }, info) => {
+  test.skip(info.project.name !== "desktop", "a jornada pela tela e do computador");
+  test.setTimeout(900_000);
+  await vendaCompleta(browser, info, 11, false);
+});
+
+test("venda financiada inteira pela tela, do aceite ao encerramento", async ({ browser }, info) => {
+  test.skip(info.project.name !== "desktop", "a jornada pela tela e do computador");
+  test.setTimeout(900_000);
+  await vendaCompleta(browser, info, 12, true);
+});
+
+test("cancelar e reabrir pela tela: a venda sai da lista, o imovel fica livre, o dono reabre", async ({ browser }, info) => {
+  test.skip(info.project.name !== "desktop", "a jornada pela tela e do computador");
+  test.setTimeout(400_000);
+  const ctx = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: info.project.use.viewport, locale: "pt-BR" });
+  const dono = await ctx.newPage();
+  await entrar(dono, "dono");
+  try {
+    const v = await propostaPelaTela(dono, { codigo: codigo(info, 13), comprador: "Tela Cancela Campo", corretor: "corretor2", financiado: false });
+    await passoPelaTela(dono, v, "proposta_aceita", "dono");
+    await passoPelaTela(dono, v, "processo_cancelado", "dono");
+    expect((await indice(v.pid)).terminal).toBe(true);
+    await dono.goto("/processos/todos");
+    await expect(dono.getByText("Tela Cancela Campo")).toHaveCount(0);
+    await passoPelaTela(dono, v, "processo_reaberto", "dono");
+    expect((await indice(v.pid)).terminal).toBe(false);
+    await dono.goto("/processos/todos");
+    await expect(dono.getByText("Tela Cancela Campo").first()).toBeVisible({ timeout: 20_000 });
+  } finally {
+    await ctx.close();
+  }
+  void visiveis; void FELIZ_FIM;
+});
