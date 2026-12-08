@@ -6,7 +6,7 @@
  * (check digits verified here). The body carries NO `valor_tabela_centavos`.
  */
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Plus, Search } from "lucide-react";
 import { useBreadcrumbTrail } from "@noctusai/lib/design-system";
 import { DateField, MaskedInput, isValidDocumento, toE164 } from "@noctusai/lib/inputs";
@@ -15,6 +15,8 @@ import { falhaDoUsuario, type Falha } from "@/processos/errors";
 import { brl, fData, hojeIso, nomeDoBanco } from "@/processos/format";
 import { useCatalogo, useEquipe, useEu, useImoveis, useKeyFor, useRegistrarProposta } from "@/processos/hooks";
 import type { Imovel } from "@/processos/types";
+import { useRodarLead } from "@/leads/hooks";
+import type { EstadoProposta } from "@/pages/leads/LeadFicha";
 import { ConfirmarValor, valorForaDaTabela } from "@/processos/components/ConfirmarValor";
 import {
   ComposicaoForm, Escolhas, SEED_GRANDE, composicaoVazia, resumoCondicoes, toComposicao, validarComposicao, type ComposicaoState, type ErrosComposicao,
@@ -55,18 +57,24 @@ export default function RegistrarProposta() {
   const registrar = useRegistrarProposta();
   const equipe = useEquipe(staff);
   const keyFor = useKeyFor();
+  // Coming from a lead ("Virou proposta"): the form starts filled from what the lead knows; the lead is linked only once the process exists.
+  const lead = (useLocation().state as Partial<EstadoProposta> | null)?.lead ?? null;
+  const sugerida = lead?.sugerida ?? null;
+  const ligar = useRodarLead(lead?.id ?? "");
+  const [criado, setCriado] = useState<string | null>(null);
+  const preenchido = useRef(false);
 
   const [passo, setPasso] = useState<Passo>(1);
   /** Set when a part is changed from the summary: "Continuar" then goes straight back to it. */
   const [aoConferir, setAoConferir] = useState(false);
   const titulo = useRef<HTMLHeadingElement>(null);
   const primeira = useRef(true);
-  const [busca, setBusca] = useState("");
+  const [busca, setBusca] = useState(sugerida?.imovel_codigo ?? "");
   const termo = useDebounced(busca);
   const [imovel, setImovel] = useState<Imovel | null>(null);
   const imoveis = useImoveis(imovel ? "" : termo);
-  const [corretorId, setCorretorId] = useState("");
-  const [comprador, setComprador] = useState("");
+  const [corretorId, setCorretorId] = useState(sugerida?.corretor_id ?? "");
+  const [comprador, setComprador] = useState(sugerida?.cliente_nome ?? lead?.nome ?? "");
   const [tel, setTel] = useState("");
   const [doc, setDoc] = useState("");
   const [maisComprador, setMaisComprador] = useState(false);
@@ -88,6 +96,25 @@ export default function RegistrarProposta() {
   const euId = eu.data?.user_id ?? "";
   const corretorEfetivo = corretorId || (corretores.some((m) => m.user_id === euId) ? euId : "");
   const nomeCorretor = corretores.find((m) => m.user_id === corretorEfetivo)?.nome;
+
+  // The lead's property, once the search answers with exactly that code: chosen, and the form moves on to the buyer.
+  useEffect(() => {
+    const codigo = sugerida?.imovel_codigo;
+    if (!codigo || preenchido.current || imovel || !imoveis.data) return;
+    const achado = imoveis.data.find((i) => i.codigo === codigo);
+    if (!achado) return;
+    preenchido.current = true;
+    setImovel(achado);
+    setPasso(2);
+  }, [sugerida, imovel, imoveis.data]);
+
+  /** Links the new process to the lead. A failure keeps the process (already created) and offers only this step again. */
+  function vincular(processoId: string) {
+    if (!lead) return;
+    ligar.run("registrar_proposta", { processo_id: processoId }, {
+      onSuccess: () => navigate(`/leads/${lead.id}`, { state: { mensagem: "Proposta registrada e ligada ao lead." } }),
+    });
+  }
 
   // A new step starts with its heading focused (screen readers say where they are) and the page at the top.
   useEffect(() => {
@@ -132,7 +159,7 @@ export default function RegistrarProposta() {
   }
   function voltar() {
     if (aoConferir) return ir(4);
-    if (passo === 1) return navigate("/processos");
+    if (passo === 1) return navigate(lead ? `/leads/${lead.id}` : "/processos");
     ir((passo - 1) as Passo);
   }
   function alterar(p: Passo) {
@@ -166,7 +193,11 @@ export default function RegistrarProposta() {
       ...(doc ? { comprador_documento: doc } : {}),
     };
     registrar.mutate({ body, key: keyFor(body) }, {
-      onSuccess: (r) => navigate(`/processos/${r.processo_id}`, { state: { mensagem: "Proposta registrada." } }),
+      onSuccess: (r) => {
+        if (!lead) return navigate(`/processos/${r.processo_id}`, { state: { mensagem: "Proposta registrada." } });
+        setCriado(r.processo_id);
+        vincular(r.processo_id);
+      },
       onError: (err) => {
         const f = falhaDoUsuario(err);
         setFalha(f);
@@ -188,8 +219,26 @@ export default function RegistrarProposta() {
   const resumoPagamento = catalogo.data ? resumoCondicoes(comp, catalogo.data) : "";
   const saldo = (comp.valor ?? 0) - (comp.sinal ?? 0) - comp.entradas.reduce((a, x) => a + (x.valor ?? 0), 0) - (comp.fgts ?? 0);
 
+  // The process exists: never show the form again (a second submit would create a second proposal); only the link to the lead is retried.
+  if (criado && lead) {
+    return (
+      <div className={cx("ws", PAGE, "!mx-0 !max-w-[560px] !space-y-5")} data-testid="ligando-lead">
+        <h1 className="text-[26px] font-bold leading-[1.1] sm:text-[30px]">Proposta registrada</h1>
+        {ligar.falha ? (
+          <>
+            <Alerta>A proposta foi registrada, mas não consegui ligar ao lead de {lead.nome}. {ligar.falha.mensagem}</Alerta>
+            <div className="flex flex-wrap gap-2">
+              <Btn type="button" variant="primary" busy={ligar.isPending} onClick={() => vincular(criado)}>Tentar de novo</Btn>
+              <Link to={`/processos/${criado}`} className="inline-flex min-h-[46px] items-center rounded-[11px] border border-border bg-background px-[18px] font-semibold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary/55">Ver a proposta</Link>
+            </div>
+          </>
+        ) : <Meta role="status">Ligando ao lead de {lead.nome}…</Meta>}
+      </div>
+    );
+  }
+
   return (
-    <div className={cx("pv", PAGE, "!mx-0 !max-w-[560px] !space-y-5")}>
+    <div className={cx("ws", PAGE, "!mx-0 !max-w-[560px] !space-y-5")}>
       <h1 className="text-[26px] font-bold leading-[1.1] sm:text-[30px]">Nova proposta</h1>
       <p className="sr-only" data-testid="progresso">{passo} de 4</p>
       <ol className="grid grid-cols-4 gap-1.5 text-sm text-muted-foreground" aria-label="Passos da proposta">
@@ -285,7 +334,7 @@ export default function RegistrarProposta() {
 
         {passo === 4 ? (
           <div className="space-y-6">
-            <dl className="pv-sombra rounded-2xl border border-border p-5" data-testid="conferir">
+            <dl className="ws-shadow rounded-2xl border border-border p-5" data-testid="conferir">
               {([
                 ["Imóvel", <>{imovel?.titulo}<span className="sr-only"> {imovel?.codigo}</span></>],
                 ["Comprador", <>{comprador}{tel || doc ? <span className="block text-sm font-normal text-muted-foreground">{[tel, doc].filter(Boolean).join(" · ")}</span> : null}</>],
@@ -314,7 +363,7 @@ export default function RegistrarProposta() {
 
         <div className="flex flex-wrap gap-2">
           {passo === 1 && !aoConferir ? (
-            <Link to="/processos" className="inline-flex min-h-[46px] items-center rounded-[11px] border border-border bg-background px-[18px] font-semibold transition hover:brightness-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary/55">Voltar</Link>
+            <Link to={lead ? `/leads/${lead.id}` : "/processos"} className="inline-flex min-h-[46px] items-center rounded-[11px] border border-border bg-background px-[18px] font-semibold transition hover:brightness-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary/55">Voltar</Link>
           ) : (
             <Btn type="button" variant="outline" onClick={voltar}>Voltar</Btn>
           )}

@@ -1,0 +1,162 @@
+/**
+ * One tab of the module as the approved working list: what to do (the task, else the situation) with the property under it, the
+ * client, the stage pill, a thin four-step progress, the broker and the deadline (late in red). The ORDER is the server's and the screen
+ * never re-sorts it. Search, the stage and the broker filter live in the URL (`?situacao=` / `?corretor=`), so a filtered list can be
+ * shared and survives a reload; "Minhas tarefas" has none of them (what depends on the viewer, nothing else). "Lista | Kanban" draws
+ * the SAME rows (same read, no extra request) as columns by situation.
+ */
+import { useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ViewSwitch, WORK_TOOLBAR_FIELD, WorkBoard, WorkCell, WorkList, WorkListHead, WorkRow, useStoredChoice } from "@noctusai/lib/components";
+
+import { Meta, cx, useDebounced } from "@/processos/components/ui";
+import { Av } from "@/processos/components/pv";
+import { plural } from "@/processos/format";
+import { useCorretores, useEuLead, useListaLeads } from "../hooks";
+import type { AbaLead, ItemLead, Situacao } from "../types";
+import { BarraQuatro, ORDEM_SITUACOES, PilulaSituacao, PrazoLead, SITUACOES, infoDe } from "../status";
+import { Estados } from "./Estados";
+
+const PASSO = 30;
+const LIMITE_SERVIDOR = 100;
+const CAMPO = WORK_TOOLBAR_FIELD;
+const VISOES = [["lista", "Lista"], ["kanban", "Kanban"]] as const;
+const COLUNAS_ABERTAS: Situacao[] = ORDEM_SITUACOES.filter((s) => s !== "encerrado");
+
+/** What to do now: the task, else where the lead stands. */
+const oQueFazer = (i: ItemLead): string => i.tarefa ?? i.rotulo;
+
+function Linha({ item }: { item: ItemLead }) {
+  const fim = item.situacao === "encerrado";
+  return (
+    <WorkRow to={`/leads/${item.id}`} compact ended={fim}>
+      <WorkCell col={1}>
+        <b className="ws-ellipsis">{oQueFazer(item)}</b>
+        <small className="ws-ellipsis block">{item.imovel?.titulo ?? "Sem imóvel"}</small>
+      </WorkCell>
+      <WorkCell col={2} className="ws-ellipsis">{item.cliente.nome}</WorkCell>
+      <WorkCell col={4}><PilulaSituacao situacao={item.situacao} rotulo={item.rotulo} /></WorkCell>
+      <WorkCell col={5}><BarraQuatro situacao={item.situacao} /></WorkCell>
+      <WorkCell col={6} className="ws-person" title={item.corretor?.nome}>{item.corretor ? <><Av id={item.corretor.id} nome={item.corretor.nome} />{item.corretor.nome.split(/\s+/)[0]}</> : "—"}</WorkCell>
+      <WorkCell col={7} className="ws-num text-[15px]"><PrazoLead voltaEm={item.volta_em} atrasadoDias={item.atrasado_dias} encerrado={fim} /></WorkCell>
+    </WorkRow>
+  );
+}
+
+function Cartao({ item }: { item: ItemLead }) {
+  const fim = item.situacao === "encerrado";
+  return (
+    <div className={cx("grid gap-2 text-left", fim && "ws-ended")}>
+      <div>
+        <b className="block font-semibold leading-tight [overflow-wrap:anywhere]">{oQueFazer(item)}</b>
+        <div className="text-[14px] leading-normal text-muted-foreground [overflow-wrap:anywhere]">{item.cliente.nome}</div>
+        <div className="text-[14px] leading-normal text-muted-foreground [overflow-wrap:anywhere]">{item.imovel?.titulo ?? "Sem imóvel"}</div>
+      </div>
+      <BarraQuatro situacao={item.situacao} />
+      <div className="flex items-center justify-between gap-2">
+        <span className="ws-person min-w-0" title={item.corretor?.nome}>{item.corretor ? <><Av id={item.corretor.id} nome={item.corretor.nome} /><span className="truncate">{item.corretor.nome.split(/\s+/)[0]}</span></> : "—"}</span>
+        <span className="whitespace-nowrap text-[15px]"><PrazoLead voltaEm={item.volta_em} atrasadoDias={item.atrasado_dias} encerrado={fim} /></span>
+      </div>
+    </div>
+  );
+}
+
+function Quadro({ itens, so }: { itens: ItemLead[]; so: string | null }) {
+  const navigate = useNavigate();
+  const todas = (so === "encerrado" ? ["encerrado" as Situacao] : COLUNAS_ABERTAS).filter((s) => (so ? s === so : true));
+  // Only the columns that have a lead: eight mostly-empty columns put the real ones off the screen. With none at all, keep them (the empty board).
+  const comLead = todas.filter((s) => itens.some((i) => i.situacao === s));
+  const colunas = comLead.length ? comLead : todas;
+  return (
+    <WorkBoard<ItemLead>
+      testId="quadro-leads"
+      countTestId={(id) => `quadro-contagem-${id}`}
+      columns={colunas.map((s) => { const cards = itens.filter((i) => i.situacao === s); return { id: s, label: SITUACOES[s].rotulo, color: SITUACOES[s].cor, count: String(cards.length), cards }; })}
+      getId={(i) => i.id}
+      getStage={(i) => i.situacao}
+      renderCard={(i) => <Cartao item={i} />}
+      onOpen={(i) => navigate(`/leads/${i.id}`)}
+    />
+  );
+}
+
+export function ListaLeads({ aba, minhas = false, ativo = true }: { aba: AbaLead; minhas?: boolean; ativo?: boolean }) {
+  const [params, setParams] = useSearchParams();
+  const eu = useEuLead();
+  const [visao, setVisao] = useStoredChoice<"lista" | "kanban">("leads.visao", ["lista", "kanban"]);
+  const situacao = minhas ? "" : params.get("situacao") ?? "";
+  const corretor = minhas ? "" : params.get("corretor") ?? "";
+  const [busca, setBusca] = useState("");
+  const [limite, setLimite] = useState(PASSO);
+  const q = useDebounced(busca);
+  const lista = useListaLeads({ aba, q: minhas ? "" : q, situacao, corretor, limite });
+  const corretores = useCorretores(!minhas);
+  const mudar = (chave: "situacao" | "corretor", v: string) => setParams((p) => { const n = new URLSearchParams(p); if (v) n.set(chave, v); else n.delete(chave); return n; }, { replace: true });
+  const limpar = () => { setBusca(""); setParams((p) => { const n = new URLSearchParams(p); n.delete("situacao"); n.delete("corretor"); return n; }, { replace: true }); };
+  const filtrando = !!situacao || !!corretor || !!q;
+  const opcoesSituacao = ORDEM_SITUACOES.filter((s) => (aba === "encerrados" ? s === "encerrado" : s !== "encerrado"));
+
+  const d = lista.data;
+  const info = !d ? "" : minhas ? plural(d.itens.length, "tarefa", "tarefas") : plural(d.itens.length, "lead", "leads");
+
+  return (
+    <div aria-busy={lista.isRefreshing || undefined}>
+      {minhas ? (
+        <p className="mb-2.5 text-lg" data-testid="minhas-frase">Só o que depende de você{eu.data?.nome ? `, ${eu.data.nome}` : ""}. Para ver todos os leads, abra <Link to="/leads/todos" className="ws-link font-semibold">Todos</Link>.</p>
+      ) : (
+        <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
+          <input type="search" aria-label="Procurar cliente, telefone ou imóvel" placeholder="Procurar cliente, telefone ou imóvel" autoComplete="off" value={busca}
+            onChange={(e) => { setBusca(e.target.value); setLimite(PASSO); }} className={cx(CAMPO, "min-w-0 flex-[1_1_220px]")} />
+          <select aria-label="Filtrar por etapa" value={situacao} onChange={(e) => mudar("situacao", e.target.value)} className={CAMPO}>
+            <option value="">Todas as etapas</option>
+            {opcoesSituacao.map((s) => <option key={s} value={s}>{infoDe(s).rotulo}{d?.contagens.situacoes[s] ? ` (${d.contagens.situacoes[s]})` : ""}</option>)}
+          </select>
+          <select aria-label="Filtrar por corretor" value={corretor} onChange={(e) => mudar("corretor", e.target.value)} className={cx(CAMPO, "max-w-[220px]")}>
+            <option value="">Todos os corretores</option>
+            {(corretores.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+          </select>
+        </div>
+      )}
+
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="min-h-6 text-[15px] text-muted-foreground" data-testid="info-lista">
+          {info}{" "}
+          {!minhas && filtrando ? <button type="button" onClick={limpar} className="min-h-8 font-semibold text-[hsl(var(--ws-link))] underline">Limpar filtros</button> : null}
+        </div>
+        <ViewSwitch value={visao} onChange={setVisao} options={VISOES} />
+      </div>
+
+      <Estados
+        q={lista}
+        skeletonRows={6}
+        isEmpty={(x) => x.itens.length === 0}
+        vazio={
+          <div className="px-4 py-12 text-center text-muted-foreground" data-testid="lista-vazia">
+            {!ativo && aba !== "encerrados" ? "O módulo Leads ainda não está ligado. Quando for ligado, os atendimentos que chegarem aparecem aqui."
+              : minhas ? "Nenhuma tarefa sua agora." : filtrando ? "Nenhum lead com esses filtros." : aba === "encerrados" ? "Nenhum lead encerrado." : "Nenhum lead por enquanto."}
+          </div>
+        }
+      >
+        {(x) => (
+          <>
+            {visao === "kanban" ? <Quadro itens={x.itens} so={situacao || null} /> : (
+              <>
+                <WorkListHead compact data-testid="cabecalho-lista">
+                  <span>{minhas ? "O que fazer" : "Situação"}</span><span>Cliente</span><span>Etapa</span><span>Progresso</span><span>Corretor</span><span className="ws-num">Prazo</span>
+                </WorkListHead>
+                <WorkList data-testid="lista-leads">{x.itens.map((i) => <Linha key={i.id} item={i} />)}</WorkList>
+              </>
+            )}
+            {x.cursor && limite < LIMITE_SERVIDOR ? (
+              <button type="button" onClick={() => setLimite((l) => Math.min(l + PASSO, LIMITE_SERVIDOR))}
+                className="mt-3 min-h-[46px] w-full rounded-[11px] border border-border bg-background px-[18px] font-semibold transition hover:brightness-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary/55">
+                Mostrar mais leads
+              </button>
+            ) : null}
+            {x.cursor && limite >= LIMITE_SERVIDOR ? <Meta className="mt-3">O servidor entrega até {LIMITE_SERVIDOR} leads de uma vez. Use a busca para achar um que não apareceu.</Meta> : null}
+          </>
+        )}
+      </Estados>
+    </div>
+  );
+}

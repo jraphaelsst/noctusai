@@ -1,0 +1,177 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/pre-venda/configuracao"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "ativo": true,
+        "criterios": [
+          {
+            "chave": "operacao",
+            "opcoes": [
+              {
+                "rotulo": "comprar",
+                "valor": "comprar"
+              },
+              {
+                "rotulo": "alugar",
+                "valor": "alugar"
+              }
+            ],
+            "rotulo": "Comprar ou alugar",
+            "tipo": "enum"
+          },
+          {
+            "chave": "imovel_visto",
+            "rotulo": "Imóvel que viu",
+            "tipo": "texto"
+          },
+          {
+            "chave": "quer_visitar",
+            "opcoes": [
+              {
+                "rotulo": "sim",
+                "valor": "sim"
+              },
+              {
+                "rotulo": "nao",
+                "valor": "nao"
+              },
+              {
+                "rotulo": "talvez",
+                "valor": "talvez"
+              }
+            ],
+            "rotulo": "Quer visitar",
+            "tipo": "enum"
+          },
+          {
+            "chave": "regiao",
+            "rotulo": "Região",
+            "tipo": "texto"
+          },
+          {
+            "chave": "quartos",
+            "rotulo": "Quartos e itens",
+            "tipo": "texto"
+          },
+          {
+            "chave": "faixa_valor",
+            "rotulo": "Faixa de valor",
+            "tipo": "texto"
+          },
+          {
+            "chave": "prazo",
+            "rotulo": "Prazo",
+            "tipo": "texto"
+          },
+          {
+            "chave": "forma_pagamento",
+            "rotulo": "Como paga",
+            "tipo": "texto"
+          },
+          {
+            "chave": "precisa_vender",
+            "opcoes": [
+              {
+                "rotulo": "sim",
+                "valor": "sim"
+              },
+              {
+                "rotulo": "nao",
+                "valor": "nao"
+              }
+            ],
+            "rotulo": "Precisa vender o atual",
+            "tipo": "enum"
+          },
+          {
+            "chave": "ja_tem_corretor",
+            "opcoes": [
+              {
+                "rotulo": "sim",
+                "valor": "sim"
+              },
+              {
+                "rotulo": "nao",
+                "valor": "nao"
+              }
+            ],
+            "rotulo": "Já tem corretor",
+            "tipo": "enum"
+          },
+          {
+            "chave": "observacoes",
+            "rotulo": "Observações",
+            "tipo": "texto_longo"
+          }
+        ],
+        "entrada": {
+          "ativo": true,
+          "conferir_ate": "2026-12-07",
+          "desde": "2026-12-01T12:00:00+00:00",
+          "fontes": [
+            "meta"
+          ]
+        },
+        "motivos": [
+          {
+            "chave": "sem_interesse",
+            "rotulo": "Sem interesse"
+          },
+          {
+            "chave": "comprou_outro",
+            "rotulo": "Comprou com outra pessoa"
+          }
+        ],
+        "rotulos": {
+          "situacoes": {}
+        },
+        "situacoes": [
+          {
+            "chave": "novo",
+            "rotulo": "Novo"
+          },
+          {
+            "chave": "com_corretor",
+            "rotulo": "Com o corretor"
+          },
+          {
+            "chave": "conversando",
+            "rotulo": "Conversando"
+          },
+          {
+            "chave": "visita_marcada",
+            "rotulo": "Visita marcada"
+          },
+          {
+            "chave": "visitou",
+            "rotulo": "Já visitou"
+          },
+          {
+            "chave": "sem_resposta",
+            "rotulo": "Sem resposta"
+          },
+          {
+            "chave": "conferir",
+            "rotulo": "Conferir"
+          },
+          {
+            "chave": "proposta",
+            "rotulo": "Proposta"
+          },
+          {
+            "chave": "encerrado",
+            "rotulo": "Encerrado"
+          }
+        ],
+        "validos": true,
+        "versao": 1
+      }
+    },
+    "status": 200
+  }
+}

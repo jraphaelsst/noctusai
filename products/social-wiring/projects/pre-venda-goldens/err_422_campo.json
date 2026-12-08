@@ -1,0 +1,25 @@
+{
+  "request": {
+    "body": {
+      "campos": {
+        "inexistente": "x"
+      },
+      "expected_version": 2
+    },
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/salvar_perfil"
+  },
+  "response": {
+    "body": {
+      "campos": [
+        {
+          "chave": "inexistente",
+          "mensagem": "Campo não reconhecido."
+        }
+      ],
+      "code": "campo_invalido",
+      "detail": "Há campos com valor inválido."
+    },
+    "status": 422
+  }
+}

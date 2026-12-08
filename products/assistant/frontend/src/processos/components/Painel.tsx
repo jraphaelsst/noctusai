@@ -4,13 +4,14 @@
  * the list filtered on that stage) and the way from proposal to sale (the server's funnel). The late count is the list's own server
  * counter. "Prazos de cada pessoa" has no server number yet, so it is drawn from the list read (the server's page cap) and says so.
  */
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { BarLegend, BarRow, BarsBox, FigureGrid, FigureTile, StackedBarRow } from "@noctusai/lib/components";
 
 import { useLista, useMetricas } from "../hooks";
 import { ENCERRADOS, infoDe } from "../status";
 import type { Metricas } from "../types";
 import { Av, nomesCurtos } from "./pv";
-import { Estados, Meta, cx } from "./ui";
+import { Estados, Meta } from "./ui";
 
 /** "R$ 1,5 mi" / "R$ 480 mil": short money for a big number; the full value is in the `title`. */
 const rk = (cents: number): string => {
@@ -21,46 +22,21 @@ const cheio = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "curren
 
 const PRAZOS = [["Atrasado", "#d62f3a"], ["Próximos 7 dias", "#e0982a"], ["Depois", "#8fb0f5"]] as const;
 
-const Caixa = ({ children, className }: { children: React.ReactNode; className?: string }) => <div className={cx("pv-sombra rounded-2xl border border-border p-5 max-[600px]:p-4", className)}>{children}</div>;
-const Numero = ({ para, valor, rotulo, titulo, atrasado }: { para: string; valor: string; rotulo: string; titulo?: string; atrasado?: boolean }) => (
-  <Link to={para} className="pv-sombra block rounded-2xl border border-border p-5 text-inherit no-underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary/55 max-[600px]:p-4">
-    <b title={titulo} className={cx("block whitespace-nowrap text-[clamp(22px,2.6vw,30px)] font-bold leading-[1.15]", atrasado && "pv-atrasado")}>{valor}</b>{rotulo}
-  </Link>
-);
-const Linha = ({ rotulo, n, max, cor, aoAbrir }: { rotulo: React.ReactNode; n: number; max: number; cor: string; aoAbrir?: () => void }) => {
-  const Tag = aoAbrir ? "button" : "div";
-  return (
-    <Tag type={aoAbrir ? "button" : undefined} onClick={aoAbrir} className="grid min-h-[38px] w-full grid-cols-[128px_minmax(0,1fr)_28px] items-center gap-3 border-0 bg-transparent p-0 text-left text-inherit max-[600px]:grid-cols-[112px_minmax(0,1fr)_24px]">
-      <span>{rotulo}</span>
-      <i className="proc-barra block h-5 min-w-[6px] rounded-md" style={{ width: `${max ? (n / max) * 100 : 0}%`, background: cor }} />
-      <b>{n}</b>
-    </Tag>
-  );
-};
-
-/** "Atrasado / Próximos 7 dias / Depois" per person: the server's exclusive buckets (the next 7 days = today + next). */
+/** "Prazos de cada pessoa": the server's exclusive buckets (the next 7 days = today + next), one stacked bar per person. */
 function PrazosDasPessoas({ pessoas }: { pessoas: NonNullable<Metricas["prazos_das_pessoas"]> }) {
   const ir = useNavigate();
   const linhas = pessoas.map((x) => ({ ...x, v: [x.atrasados, x.hoje + x.proximos, x.depois] as [number, number, number] }));
   const curto = nomesCurtos(linhas.map((x) => ({ id: x.user_id, nome: x.nome })));
   const maiorPessoa = Math.max(1, ...linhas.map((x) => x.v[0] + x.v[1] + x.v[2]));
   return (
-    <Caixa>
-      <h2 className="mb-3 text-lg font-semibold">Prazos de cada pessoa</h2>
-      {linhas.map((x) => {
-        const n = x.v[0] + x.v[1] + x.v[2];
-        return (
-          <button key={x.user_id} type="button" onClick={() => ir(`/processos/todos?pessoa=${x.user_id}`)} className="grid min-h-[38px] w-full grid-cols-[128px_minmax(0,1fr)_28px] items-center gap-3 border-0 bg-transparent p-0 text-left text-inherit max-[600px]:grid-cols-[112px_minmax(0,1fr)_24px]">
-            <span className="pv-pw"><Av id={x.user_id} nome={x.nome} />{curto(x.user_id, x.nome)}</span>
-            <span className="flex gap-0.5">{x.v.map((k, i) => k ? <i key={i} className="block h-5 min-w-[6px] rounded-md" style={{ width: `${(k / maiorPessoa) * 100}%`, background: PRAZOS[i]![1] }} /> : null)}</span>
-            <b>{n}</b>
-          </button>
-        );
-      })}
-      <div className="mt-2 flex flex-wrap gap-4 text-sm text-muted-foreground">
-        {PRAZOS.map(([rotulo, cor]) => <span key={rotulo}><i className="mr-1.5 inline-block h-[11px] w-[11px] rounded-[3px]" style={{ background: cor }} />{rotulo}</span>)}
-      </div>
-    </Caixa>
+    <BarsBox title="Prazos de cada pessoa">
+      {linhas.map((x) => (
+        <StackedBarRow key={x.user_id} onOpen={() => ir(`/processos/todos?pessoa=${x.user_id}`)} max={maiorPessoa}
+          label={<><Av id={x.user_id} nome={x.nome} />{curto(x.user_id, x.nome)}</>}
+          segments={x.v.map((value, i) => ({ value, color: PRAZOS[i]![1] }))} />
+      ))}
+      <BarLegend items={PRAZOS} />
+    </BarsBox>
   );
 }
 
@@ -76,25 +52,23 @@ function Conteudo({ m, atrasados }: { m: Metricas; atrasados: number | null }) {
   const nProp = m.resumo.valor_em_negociacao_centavos.valor;
   const nVend = m.resumo.valor_em_vendas_centavos.valor;
   return (
-    <div className="proc-fade">
-      <div className="mb-[22px] grid grid-cols-4 gap-3.5 max-[860px]:grid-cols-2">
-        <Numero para="/processos/todos" valor={String(emAndamento)} rotulo="em andamento" />
-        <Numero para="/processos/todos" valor={atrasados == null ? "—" : String(atrasados)} rotulo="com prazo atrasado" atrasado />
-        <Numero para="/processos/propostas" valor={valor(nProp)} titulo={cheiro(nProp)} rotulo="em propostas" />
-        <Numero para="/processos/vendas" valor={valor(nVend)} titulo={cheiro(nVend)} rotulo="em vendas abertas" />
-      </div>
+    <div className="ws-fade">
+      <FigureGrid>
+        <FigureTile to="/processos/todos" value={String(emAndamento)} label="em andamento" />
+        <FigureTile to="/processos/todos" value={atrasados == null ? "—" : String(atrasados)} label="com prazo atrasado" alert />
+        <FigureTile to="/processos/propostas" value={valor(nProp)} title={cheiro(nProp)} label="em propostas" />
+        <FigureTile to="/processos/vendas" value={valor(nVend)} title={cheiro(nVend)} label="em vendas abertas" />
+      </FigureGrid>
       <div className="grid items-start gap-6 [grid-template-columns:minmax(0,1.7fr)_minmax(0,1fr)] max-[860px]:grid-cols-1">
-        <Caixa>
-          <h2 className="mb-3 text-lg font-semibold">Onde estão os processos</h2>
-          {abertos.map((s) => <Linha key={s.codigo} rotulo={s.rotulo || infoDe(s.codigo).rotulo} n={s.quantidade} max={maior} cor={infoDe(s.codigo).cor} aoAbrir={() => ir(`/processos/todos?status=${s.codigo}`)} />)}
-        </Caixa>
+        <BarsBox title="Onde estão os processos">
+          {abertos.map((s) => <BarRow key={s.codigo} label={s.rotulo || infoDe(s.codigo).rotulo} n={s.quantidade} max={maior} color={infoDe(s.codigo).cor} onOpen={() => ir(`/processos/todos?status=${s.codigo}`)} />)}
+        </BarsBox>
         <div className="grid gap-6">
           <PrazosDasPessoas pessoas={m.prazos_das_pessoas ?? []} />
-          <Caixa>
-            <h2 className="mb-3 text-lg font-semibold">Da proposta à venda</h2>
-            {funil.map((f, i) => <Linha key={f.codigo} rotulo={f.rotulo} n={f.quantidade} max={maiorFunil} cor={i === funil.length - 1 ? "#16874b" : i === 0 ? "#64748b" : "hsl(var(--primary))"} />)}
+          <BarsBox title="Da proposta à venda">
+            {funil.map((f, i) => <BarRow key={f.codigo} label={f.rotulo} n={f.quantidade} max={maiorFunil} color={i === funil.length - 1 ? "#16874b" : i === 0 ? "#64748b" : "hsl(var(--primary))"} />)}
             <Meta className="mt-2">Últimos 90 dias.</Meta>
-          </Caixa>
+          </BarsBox>
         </div>
       </div>
     </div>

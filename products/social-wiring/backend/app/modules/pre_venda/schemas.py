@@ -1,0 +1,123 @@
+"""Strict bodies: the configuration content and one model per command (`extra="forbid"`: a misspelt field is a 422, never silently dropped).
+
+Every configuration key is optional: `{}` is a valid configuration and gives a usable screen (module off, no reasons, no intake).
+"""
+from __future__ import annotations
+
+import re
+from datetime import date, datetime
+from typing import Any, Literal, Optional
+from uuid import UUID
+
+from pydantic import Field, StrictBool, StrictInt, StrictStr
+
+from noctusai_lib.api import StrictHttpModel
+
+from . import catalogo as cat
+
+CHAVE = r"^[a-z][a-z0-9_.\-]{0,59}$"
+SLUG = r"^[a-z0-9][a-z0-9_\-]{0,59}$"
+Texto = Optional[StrictStr]
+
+
+# --------------------------------------------------------------------------- configuration (data)
+
+
+class EntradaCfg(StrictHttpModel):
+    ativo: StrictBool = False
+    desde: Optional[datetime | date] = None
+    #: leads whose submission day (`data_entrada`) is BEFORE this day open as `conferir` (imported, to be checked by a person); later ones open as `novo`
+    conferir_ate: Optional[date] = None
+    fontes: list[StrictStr] = Field(default_factory=list, max_length=30)
+
+
+class MotivoCfg(StrictHttpModel):
+    chave: StrictStr = Field(pattern=CHAVE)
+    rotulo: Optional[StrictStr] = Field(default=None, max_length=120)
+
+
+class RotulosCfg(StrictHttpModel):
+    situacoes: dict[StrictStr, StrictStr] = Field(default_factory=dict)
+
+
+class ConfigConteudo(StrictHttpModel):
+    ativo: StrictBool = False
+    entrada: EntradaCfg = Field(default_factory=EntradaCfg)
+    motivos: list[MotivoCfg] = Field(default_factory=list, max_length=60)
+    rotulos: RotulosCfg = Field(default_factory=RotulosCfg)
+
+
+class ConfigIn(StrictHttpModel):
+    versao_base: StrictInt = Field(ge=0)
+    conteudo: dict[str, Any]
+
+
+class PapeisIn(StrictHttpModel):
+    papeis: list[Literal["coordenacao", "gerencia"]] = Field(max_length=2)
+
+
+# --------------------------------------------------------------------------- commands
+
+
+class Base(StrictHttpModel):
+    expected_version: Optional[StrictInt] = Field(default=None, ge=0)
+
+
+class DesignarIn(Base):
+    corretor_id: UUID
+
+
+class MarcarVisitaIn(Base):
+    data: date
+
+
+class VisitaResultadoIn(Base):
+    aconteceu: StrictBool
+
+
+class ContinuarConversaIn(Base):
+    proximo_passo: StrictStr = Field(min_length=1, max_length=600)
+    volta_em: date
+
+
+class TentarDepoisIn(Base):
+    volta_em: date
+
+
+class EncerrarIn(Base):
+    motivo: Optional[StrictStr] = Field(default=None, max_length=300)
+    motivo_chave: Optional[StrictStr] = Field(default=None, pattern=CHAVE)
+
+
+class ProcessoIn(Base):
+    processo_id: UUID
+
+
+class ConferirIn(Base):
+    situacao: Literal["novo", "com_corretor", "visita_marcada", "visitou", "sem_resposta"]
+    data: Optional[date] = None             # the visit day, only for `visita_marcada`
+    corretor_id: Optional[UUID] = None      # who already has the lead: required when the case has no broker and the situation is not `novo`
+
+
+class AnotarIn(Base):
+    texto: StrictStr = Field(min_length=1, max_length=2000)
+
+
+class SalvarPerfilIn(Base):
+    campos: dict[StrictStr, Any]
+
+
+class VazioIn(Base):
+    pass
+
+
+MODELOS: dict[str, type[Base]] = {
+    "designar": DesignarIn, "marcar_visita": MarcarVisitaIn, "visita_resultado": VisitaResultadoIn, "continuar_conversa": ContinuarConversaIn,
+    "marcar_sem_resposta": VazioIn, "cliente_respondeu": VazioIn, "tentar_depois": TentarDepoisIn, "encerrar": EncerrarIn, "reabrir": VazioIn,
+    "registrar_proposta": ProcessoIn, "conferir": ConferirIn, "anotar": AnotarIn, "salvar_perfil": SalvarPerfilIn,
+}
+assert set(MODELOS) == set(cat.COMANDOS), "every command has a body model"
+
+
+def so_digitos(texto: str) -> str:
+    return re.sub(r"\D", "", texto or "")

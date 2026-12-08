@@ -60,6 +60,15 @@ the owner's own sends still reach the agent's thread. Per-chat LGPD delete (`POS
 (`assistant.apagar_dados_conversa`) and the agent's thread (`delete_conversation_data`) before the organ erases the chat. Inbox realtime needs `REDIS_URL` or
 `ASSISTANT_INBOX_REALTIME_IN_PROCESS=true` (a single-worker choice); a deploy with neither refuses to boot.
 
+## Leads (pre-venda, UI)
+
+`/leads` (tabs Minhas tarefas, Todos, Painel, Encerrados) and `/leads/:id` (Resumo, Cliente, Histórico), on the same work-screen kit as
+Processos. The browser calls `/api/pre-venda/*` (the BFF, `pre_venda_router.py`); `frontend/src/leads/api.ts` is that adapter and the tests
+swap it via `setPreVendaApi` for `leads/testing/goldens.ts`, which answers only from `leads/__goldens__` (copies of
+the contract's `pre-venda-goldens` folder; a test fails when that folder changes once it is in the tree). The sidebar link shows only to the staff
+of the module (`papeis` of `GET /api/pre-venda/eu`). "Virou proposta" opens `/processos/novo` pre-filled; the lead is linked
+(`registrar_proposta`) only after that process exists.
+
 ## Input contract (before anything is stored)
 
 The INTAKE queue takes inbound only (no `from_me`, no API-sourced), 1:1 only (no groups / status / broadcast), minus

@@ -4,7 +4,8 @@
  * everywhere; the WORD is always printed next to it. Everything before the acceptance is a neutral slate, a sale goes from red to
  * green as it advances (documentos ... concluída), and an ending that was not a sale is a soft grey.
  */
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
+import { StagePill } from "@noctusai/lib/components";
 
 import type { Fase, ProcessoItem } from "./types";
 
@@ -67,12 +68,8 @@ export function codigoDoItem(item: ProcessoItem): string {
   return codigoDe({ status: (item as { status?: { codigo: string } }).status });
 }
 
-/** The pill: the hue tinted into the surface, a dot and the word. `grande` is the stage heading of a list. */
+/** The pill: the kit's stage pill in this status's hue. `grande` is the stage heading of a list. */
 export function StatusPill({ codigo, rotulo, grande }: { codigo: string; rotulo?: string; grande?: boolean }): ReactNode {
   const s = infoDe(codigo, rotulo);
-  return (
-    <span data-status={codigo} className={`pv-pill${grande ? " pv-pill-g" : ""}`} style={{ "--c": s.cor } as CSSProperties}>
-      {rotulo ?? s.rotulo}
-    </span>
-  );
+  return <StagePill data-status={codigo} color={s.cor} label={rotulo ?? s.rotulo} large={grande} />;
 }

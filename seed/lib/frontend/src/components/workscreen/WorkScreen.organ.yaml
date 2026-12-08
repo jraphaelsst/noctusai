@@ -1,0 +1,30 @@
+name: WorkScreen
+kind: component
+path: seed/lib/frontend/src/components/workscreen/WorkScreen.tsx
+phase: pilot-seed
+registered_at: "2026-12-07"
+organ_version: "1.0"
+validation_status: emerging
+
+known_facts:
+  - "Import: import { WorkScreen, WorkHeader, WorkList, WorkRow, WorkCell, StagePill, SegmentedProgress, WorkDrawer, ... } from '@noctusai/lib/components'; the look: @import '@noctusai/lib/components/workscreen/workscreen.css' once in the product CSS."
+  - "The kit is the standard look of every work/operation screen (KB § PATTERNS/frontend/work-screen-standard.md): compact header, underline tabs (SectionTabsPage), Lista/Kanban switch, working list (phone cards below 860 px), stage bar, ONE next-step card beside a facts box, right side drawer, four figure tiles + bars. Marketing, chat and media surfaces are outside it."
+  - "The sizes are tokens (tokens.ts WORK_SIZES) and are locked by workscreen.test.ts: 16 px text, 14 px secondary, 30 px title, 46 px controls, 30 px avatar, 8 px progress, 12 px stage bar, 440 px drawer, 30 px figure, 1320 px page."
+  - "`.ws` re-points the seed's semantic tokens (palette) under the screen root; the drawer and dialog carry `ws` too because a portal leaves the page that owns it."
+  - "Domain-free: statuses, hues, words, testids and data fetching stay in the product (the assistant processos module passes its own: StagePill color, QueryStates renderError, WorkBoard testIds)."
+  - "Consumers at registration: products/assistant processos screens (list, kanban, case detail, drawer, painel) - pixel-identical to the pre-kit screens at 1440/390, light/dark, (re-shot from the old tree under the same harness: 28/28 identical)."
+
+errors_encountered: []
+drifts_surfaced:
+  - "WorkBoard is a read-only KanbanBoard wrapper; the open NOC-REMEDIATE[pipeline-board-organ] (one board organ over PipelineBoard) now lives in the kit instead of the product."
+alternatives_considered:
+  - "A per-product copy of the CSS and components (what processos had) - rejected: the next module would fork the look."
+  - "A full design-system theme - rejected: the look is scoped under .ws so other surfaces are untouched."
+manual_validation_log: []
+integration_test_status: unit-tested (workscreen.test.tsx) + consumer suite (assistant frontend, 271 tests)
+e2e_test:
+  path: null
+  status: pending
+  last_run: null
+  runs_in_ci: false
+bugs_fixed_during_dev: []

@@ -1,0 +1,237 @@
+{
+  "request": {
+    "body": {
+      "expected_version": 12
+    },
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/reabrir"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "acoes": [
+          {
+            "campos": [
+              {
+                "chave": "data",
+                "obrigatorio": true,
+                "tipo": "data"
+              }
+            ],
+            "comando": "marcar_visita",
+            "rotulo": "Visita marcada"
+          },
+          {
+            "campos": [
+              {
+                "chave": "proximo_passo",
+                "obrigatorio": true,
+                "tipo": "texto_longo"
+              },
+              {
+                "chave": "volta_em",
+                "obrigatorio": true,
+                "tipo": "data"
+              }
+            ],
+            "comando": "continuar_conversa",
+            "principal": true,
+            "rotulo": "Continua conversando"
+          },
+          {
+            "campos": [],
+            "comando": "marcar_sem_resposta",
+            "rotulo": "O cliente não responde"
+          },
+          {
+            "campos": [
+              {
+                "chave": "volta_em",
+                "obrigatorio": true,
+                "tipo": "data"
+              }
+            ],
+            "comando": "tentar_depois",
+            "rotulo": "Tentar depois"
+          },
+          {
+            "campos": [
+              {
+                "chave": "motivo_chave",
+                "obrigatorio": true,
+                "opcoes": [
+                  {
+                    "rotulo": "Sem interesse",
+                    "valor": "sem_interesse"
+                  },
+                  {
+                    "rotulo": "Comprou com outra pessoa",
+                    "valor": "comprou_outro"
+                  }
+                ],
+                "tipo": "enum"
+              },
+              {
+                "chave": "motivo",
+                "obrigatorio": false,
+                "tipo": "texto"
+              }
+            ],
+            "comando": "encerrar",
+            "rotulo": "Encerrar"
+          },
+          {
+            "campos": [
+              {
+                "chave": "processo_id",
+                "obrigatorio": true,
+                "tipo": "uuid"
+              }
+            ],
+            "comando": "registrar_proposta",
+            "rotulo": "Fazer proposta"
+          },
+          {
+            "campos": [
+              {
+                "chave": "texto",
+                "obrigatorio": true,
+                "tipo": "texto_longo"
+              }
+            ],
+            "comando": "anotar",
+            "rotulo": "Anotar"
+          },
+          {
+            "campos": [
+              {
+                "chave": "campos",
+                "obrigatorio": false,
+                "tipo": "objeto"
+              }
+            ],
+            "comando": "salvar_perfil",
+            "rotulo": "Salvar perfil"
+          }
+        ],
+        "atrasado_dias": 0,
+        "caso_anterior_id": null,
+        "cliente": {
+          "nome": "Pessoa 1",
+          "telefone": "+5511900000000"
+        },
+        "corretor": {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "nome": "Corretor B"
+        },
+        "encerramento": null,
+        "entrou_em": "2026-12-01T12:00:00+00:00",
+        "historico": [
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:01+00:00",
+            "texto": "Reaberto"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:02+00:00",
+            "texto": "Encerrado: Disse que desistiu da compra"
+          },
+          {
+            "autor": "Coord Teste",
+            "quando": "2026-12-01T12:00:03+00:00",
+            "texto": "Perfil atualizado"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:04+00:00",
+            "texto": "Adiado para 14/12"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:05+00:00",
+            "texto": "O cliente respondeu"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:06+00:00",
+            "texto": "O cliente não responde"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:07+00:00",
+            "texto": "Continua conversando. Próximo passo: O corretor vai ligar com a simulação. Volta em 12/12"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:08+00:00",
+            "texto": "A visita aconteceu"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:09+00:00",
+            "texto": "Visita marcada para 11/12"
+          },
+          {
+            "autor": "Coord Teste",
+            "quando": "2026-12-01T12:00:10+00:00",
+            "texto": "Corretor trocado para Corretor B"
+          },
+          {
+            "autor": "Coord Teste",
+            "quando": "2026-12-01T12:00:11+00:00",
+            "texto": "Corretor escolhido: Corretor A"
+          },
+          {
+            "autor": "Coord Teste",
+            "quando": "2026-12-01T12:00:00+00:00",
+            "texto": "Anotação: Cliente prefere falar de manhã."
+          },
+          {
+            "autor": "Sistema",
+            "quando": "2026-12-01T12:00:00+00:00",
+            "texto": "Lead recebido"
+          }
+        ],
+        "id": "00000000-0000-4000-8000-000000000001",
+        "imovel": {
+          "codigo": "AP001",
+          "titulo": "Apartamento 3 quartos",
+          "valor_centavos": 45000000
+        },
+        "origem": {
+          "fonte": "meta",
+          "rotulo": "meta"
+        },
+        "perfil": {
+          "faixa_valor": "até 500 mil",
+          "operacao": "comprar",
+          "regiao": "Centro"
+        },
+        "processos": [],
+        "proposta_sugerida": {
+          "cliente_id": "00000000-0000-4000-8000-000000000003",
+          "cliente_nome": "Pessoa 1",
+          "corretor_id": "00000000-0000-4000-8000-000000000002",
+          "corretor_nome": "Corretor B",
+          "imovel_codigo": "AP001",
+          "imovel_titulo": "Apartamento 3 quartos",
+          "valor_centavos": 45000000
+        },
+        "proximo_passo": null,
+        "reentrada_em": null,
+        "reentradas": 0,
+        "rotulo": "Com o corretor",
+        "situacao": "com_corretor",
+        "situacao_desde": "2026-12-01T12:00:01+00:00",
+        "tarefa": "Perguntar ao corretor",
+        "terminal": false,
+        "versao": 13,
+        "visita_em": null,
+        "visitas": 1,
+        "volta_em": "2026-12-08"
+      }
+    },
+    "status": 200
+  }
+}

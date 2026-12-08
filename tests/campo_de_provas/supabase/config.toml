@@ -1,0 +1,43 @@
+# Test-only Supabase stack of the "campo de provas" (KB § PATTERNS/compliance/campo-de-provas.md).
+# Real Postgres + GoTrue + PostgREST + Storage, exactly as production uses them; nothing here is a production value.
+project_id = "campo-de-provas"
+
+[api]
+enabled = true
+port = 54321
+# social_wiring + assistant are exposed AFTER their migrations create them (stack/migrate.sh), the way production does:
+# PostgREST refuses to start on a schema that does not exist yet.
+schemas = ["public", "storage", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 15
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:8021"
+additional_redirect_urls = ["http://127.0.0.1:8021"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+enable_signup = false
+enable_anonymous_sign_ins = false
+minimum_password_length = 8
+
+[auth.email]
+# the e-mail+password provider must be on for sign-in; open self-sign-up stays off via [auth] enable_signup=false
+enable_signup = true
+double_confirm_changes = false
+enable_confirmations = false
+
+# The second factor the contract-approval step needs (TOTP), same GoTrue feature production uses.
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true

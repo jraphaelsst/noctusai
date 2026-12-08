@@ -1,0 +1,116 @@
+name: Campo de provas (processos de venda)
+
+# The real-stack testing ground: Playwright -> assistant SPA -> assistant BFF (signed user assertion) -> social-wiring -> real
+# Postgres/GoTrue/PostgREST/Storage with the REAL migrations. KB § PATTERNS/compliance/campo-de-provas.md.
+# Its OWN workflow, never a job of test.yml: the merge queue lands a batch only when the whole test.yml run succeeds, so a job there
+# blocks every landing. By hand on any branch:  gh workflow run campo-de-provas.yml --ref <branch>
+# BLOCKING STATUS: non-blocking until proven stable -- the run ids that prove it are recorded in the KB pattern, never promised here.
+on:
+  # dev: what landed and touches the stack under test. Its own branch family: every push to the ground.
+  push:
+    branches: [dev, 'test/campo-de-provas-*']
+    paths:
+      - 'tests/campo_de_provas/**'
+      - '.github/workflows/campo-de-provas.yml'
+      - 'products/assistant/**'
+      - 'products/social-wiring/**'
+      - 'products/core/**'
+      - 'seed/**'
+  workflow_dispatch:
+    inputs:
+      grep:
+        description: "Playwright --grep filter (a journey name); empty = every journey"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: campo-de-provas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  campo-de-provas:
+    name: Campo de provas (processos de venda)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    # No continue-on-error: a red journey is a red run. Non-blocking because it is its own workflow (KB campo-de-provas.md § Blocking status).
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: "20"
+
+      - name: Install system build deps (cairo/pango/gdk + libpq)
+        timeout-minutes: 20
+        uses: ./.github/actions/apt-install
+        with:
+          packages: libcairo2-dev libgirepository1.0-dev libpango1.0-dev libgdk-pixbuf-2.0-dev libffi-dev libpq-dev pkg-config postgresql-client redis-server
+
+      - name: Start Redis (sessions, as in production)
+        run: sudo systemctl start redis-server || redis-server --daemonize yes; redis-cli ping
+
+      - name: Install Python dependencies (root superset)
+        run: pip install -r requirements.txt
+
+      - uses: ./.github/actions/install-seed-frontend
+
+      - name: Supabase stack up (Postgres + GoTrue + PostgREST + Storage)
+        run: tests/campo_de_provas/run.sh up
+
+      - name: Apply the real migrations (core -> social-wiring -> assistant)
+        run: tests/campo_de_provas/run.sh migrate
+
+      - name: Build the real SPA
+        run: tests/campo_de_provas/run.sh build
+
+      - name: Seed the world (personas by role, two orgs, invented properties, test-only keys)
+        run: tests/campo_de_provas/run.sh seed
+
+      - name: Boot social-wiring + assistant
+        run: tests/campo_de_provas/run.sh launch
+
+      - name: Volume (cases created through the product, as the owner)
+        run: tests/campo_de_provas/run.sh volume
+
+      - name: Playwright browsers
+        timeout-minutes: 10
+        working-directory: tests/campo_de_provas/e2e
+        run: |
+          npm install --no-audit --no-fund
+          sudo grep -rlE 'dl\.google\.com' /etc/apt/sources.list.d/ 2>/dev/null | sudo xargs -r rm -f
+          npx playwright install --with-deps chromium
+
+      - name: Journeys
+        run: tests/campo_de_provas/run.sh journeys ${{ inputs.grep && format('--grep "{0}"', inputs.grep) || '' }} ${{ github.event_name == 'push' && '--max-failures=3' || '' }}
+
+      - name: Show the app logs (failure only)
+        if: failure()
+        run: |
+          shopt -s nullglob
+          for f in tests/campo_de_provas/.run/*.log; do echo "::group::$f"; tail -n 120 "$f"; echo "::endgroup::"; done
+
+      - name: Upload evidence on failure (trace, screenshots, video, report, app logs)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: campo-de-provas-evidence
+          path: |
+            tests/campo_de_provas/e2e/playwright-report/
+            tests/campo_de_provas/e2e/test-results/
+            tests/campo_de_provas/.run/*.log
+          retention-days: 7
+
+      - name: Tear down
+        if: always()
+        run: tests/campo_de_provas/run.sh down

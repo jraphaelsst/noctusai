@@ -1,0 +1,168 @@
+"""Anti-drift proof for the S1 contract. The REAL HTTP app (Fakes behind it) is walked through a case and every request body and response is
+written as a golden to `products/social-wiring/projects/pre-venda-goldens/*.json`. This suite FAILS when a golden on disk is stale, missing or
+orphaned: regenerate with `NOC_UPDATE_GOLDENS=1 pytest tests/modules/pre_venda/test_goldens.py` and commit the files.
+
+Golden = `{"request": {method, path, body}, "response": {status, body}}`. Ids and instants are DETERMINISTIC: every uuid / ISO instant is replaced
+by its ordinal in the golden; the clock is fixed; the people are invented."""
+from __future__ import annotations
+
+import json
+import os
+import re
+from pathlib import Path
+from typing import Any
+
+from datetime import date
+
+from .conftest import BR_A, BR_B, BR_INATIVO, COORD, DESDE, DONO, GERENTE, LEITOR, MEMBRO, ORG, Mundo
+
+CONTRACT_OF = ("products/social-wiring/projects/pre-venda-goldens/**",)
+
+RAIZ = Path(__file__).resolve().parents[6]
+PASTA = RAIZ / "products" / "social-wiring" / "projects" / "pre-venda-goldens"
+
+_UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+_ISO = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)?$")
+
+
+def _normalizar(valor: Any) -> Any:
+    ids: dict[str, str] = {}
+    tempos: dict[str, str] = {}
+
+    def s(txt: str) -> str:
+        if _ISO.match(txt):
+            tempos.setdefault(txt, f"2026-12-01T12:{len(tempos) // 60:02d}:{len(tempos) % 60:02d}+00:00")
+            return tempos[txt]
+        return _UUID.sub(lambda m: ids.setdefault(m.group(0).lower(), f"00000000-0000-4000-8000-{len(ids) + 1:012d}"), txt)
+
+    def rec(v: Any) -> Any:
+        if isinstance(v, dict):
+            return {s(k) if isinstance(k, str) else k: rec(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [rec(x) for x in v]
+        return s(v) if isinstance(v, str) else v
+
+    return rec(valor)
+
+
+def _golden(resp: Any) -> dict[str, Any]:
+    req = resp.request
+    corpo = json.loads(req.content) if req.content and "json" in (req.headers.get("content-type") or "") else None
+    caminho = req.url.path + (f"?{req.url.query.decode()}" if req.url.query else "")
+    try:
+        resposta = resp.json()
+    except ValueError:
+        resposta = None
+    return {"request": {"method": req.method, "path": caminho, "body": corpo}, "response": {"status": resp.status_code, "body": resposta}}
+
+
+class Colecao:
+    def __init__(self) -> None:
+        self.itens: dict[str, dict[str, Any]] = {}
+
+    def cap(self, nome: str, resp: Any) -> Any:
+        assert nome not in self.itens, f"duplicate golden {nome}"
+        self.itens[nome] = _normalizar(_golden(resp))
+        return resp
+
+
+def construir() -> dict[str, dict[str, Any]]:
+    m = Mundo()
+    g = Colecao()
+    m.configurar(motivos=[{"chave": "sem_interesse", "rotulo": "Sem interesse"}, {"chave": "comprou_outro", "rotulo": "Comprou com outra pessoa"}],
+                 entrada={"ativo": True, "desde": DESDE.isoformat(), "conferir_ate": "2026-12-07", "fontes": ["meta"]})
+
+    g.cap("eu_coordenacao", m.get("/eu", COORD))
+    g.cap("eu_membro_sem_papel", m.get("/eu", MEMBRO))
+    g.cap("configuracao", m.get("/configuracao", DONO))
+    g.cap("equipe", m.get("/equipe", DONO))
+    g.cap("corretores", m.get("/corretores", COORD))
+    cid = m.caso(imovel="AP001")
+    g.cap("lista_tarefas_coordenacao", m.get("?aba=tarefas", COORD))
+    g.cap("lista_tarefas_gerencia_vazia", m.get("?aba=tarefas", GERENTE))
+    g.cap("ficha_novo", m.get(f"/{cid}", COORD))
+
+    def cmd(nome: str, corpo: dict, user: str, golden: str | None = None, caso: str = cid) -> None:
+        corpo = {**corpo, "expected_version": m.servico.carregar(ORG, caso).versao}
+        r = m.chamar("POST", f"/{caso}/comandos/{nome}", user, corpo)
+        assert r.status_code == 200, (nome, r.text)
+        g.cap(golden or f"cmd_{nome}", r)
+        m.relogio.avancar(minutes=7)
+
+    cmd("anotar", {"texto": "Cliente prefere falar de manhã."}, COORD)
+    cmd("designar", {"corretor_id": BR_A}, COORD)
+    g.cap("lista_tarefas_gerencia_antes_do_prazo", m.get("?aba=tarefas", GERENTE))
+    m.relogio.avancar(days=1)
+    g.cap("lista_tarefas_gerencia_no_prazo", m.get("?aba=tarefas", GERENTE))
+    cmd("designar", {"corretor_id": BR_B}, COORD, "cmd_designar_trocando_o_corretor")
+    cmd("marcar_visita", {"data": m.dia(3)}, GERENTE)
+    g.cap("ficha_visita_marcada", m.get(f"/{cid}", GERENTE))
+    cmd("visita_resultado", {"aconteceu": True}, GERENTE)
+    cmd("continuar_conversa", {"proximo_passo": "O corretor vai ligar com a simulação", "volta_em": m.dia(4)}, GERENTE)
+    g.cap("ficha_conversando", m.get(f"/{cid}", GERENTE))
+    cmd("marcar_sem_resposta", {}, GERENTE)
+    g.cap("lista_tarefas_gerencia_sem_resposta", m.get("?aba=tarefas", GERENTE))
+    cmd("cliente_respondeu", {}, GERENTE)
+    cmd("tentar_depois", {"volta_em": m.dia(6)}, GERENTE)
+    cmd("salvar_perfil", {"campos": {"operacao": "comprar", "regiao": "Centro", "faixa_valor": "até 500 mil"}}, COORD)
+    g.cap("ficha_perfil", m.get(f"/{cid}", DONO))
+    cmd("encerrar", {"motivo_chave": "sem_interesse", "motivo": "Disse que desistiu da compra"}, GERENTE)
+    g.cap("ficha_encerrado", m.get(f"/{cid}", GERENTE))
+    g.cap("lista_encerrados", m.get("?aba=encerrados", GERENTE))
+    cmd("reabrir", {}, GERENTE)
+    cmd("registrar_proposta", {"processo_id": "00000000-0000-4000-8000-0000000000c3"}, GERENTE)
+    g.cap("ficha_proposta", m.get(f"/{cid}", DONO))
+
+    sem_visita = m.caso(imovel="AP002")
+    m.ok(sem_visita, "designar", {"corretor_id": BR_A}, COORD)
+    m.ok(sem_visita, "marcar_visita", {"data": m.dia(0)}, GERENTE)
+    cmd("visita_resultado", {"aconteceu": False}, GERENTE, "cmd_visita_nao_aconteceu", caso=sem_visita)
+
+    # an imported lead (before the cut-over day) opens as "conferir", with the broker the lead already had
+    antigo = m.caso(entrada=date(2026, 12, 3), corretor=BR_A, imovel="AP001")
+    g.cap("ficha_conferir", m.get(f"/{antigo}", GERENTE))
+    g.cap("lista_tarefas_dono", m.get("?aba=tarefas", DONO))
+    cmd("conferir", {"situacao": "visita_marcada", "data": m.dia(2), "corretor_id": BR_B}, GERENTE, caso=antigo)
+
+    novo = m.caso(imovel="AP003")
+    g.cap("lista_todos_filtrada", m.get(f"?aba=todos&corretor={BR_A}&situacao=visita_marcada", LEITOR))
+    g.cap("lista_busca", m.get("?aba=todos&q=AP001", DONO))
+    g.cap("numeros", m.get("/numeros", DONO))
+
+    g.cap("put_configuracao", m.chamar("PUT", "/configuracao", DONO, {"versao_base": 1, "conteudo": {"ativo": True, "motivos": [{"chave": "sem_interesse", "rotulo": "Sem interesse"}]}}))
+    g.cap("put_equipe", m.chamar("PUT", f"/equipe/{LEITOR}", DONO, {"papeis": ["gerencia"]}))
+
+    # refusals
+    versao = lambda c: m.servico.carregar(ORG, c).versao  # noqa: E731
+    g.cap("err_401_sem_token", m.chamar("GET", "/eu", DONO, token=None))
+    g.cap("err_403_papel", m.chamar("POST", f"/{novo}/comandos/marcar_visita", COORD, {"data": m.dia(1), "expected_version": versao(novo)}))
+    g.cap("err_403_leitor_nao_comanda", m.chamar("POST", f"/{novo}/comandos/designar", LEITOR, {"corretor_id": BR_A, "expected_version": versao(novo)}))
+    g.cap("err_404_membro_sem_papel", m.get(f"/{novo}", MEMBRO))
+    g.cap("err_404_membro_lista", m.get("?aba=todos", MEMBRO))
+    g.cap("err_409_versao", m.chamar("POST", f"/{novo}/comandos/designar", COORD, {"corretor_id": BR_A, "expected_version": 99}))
+    g.cap("err_409_transicao", m.chamar("POST", f"/{novo}/comandos/cliente_respondeu", GERENTE, {"expected_version": versao(novo)}))
+    g.cap("err_422_corretor", m.chamar("POST", f"/{novo}/comandos/designar", COORD, {"corretor_id": BR_INATIVO, "expected_version": versao(novo)}))
+    m.ok(novo, "designar", {"corretor_id": BR_B}, COORD)
+    g.cap("err_422_motivo", m.chamar("POST", f"/{novo}/comandos/encerrar", GERENTE, {"expected_version": versao(novo)}))
+    g.cap("err_422_data_passada", m.chamar("POST", f"/{novo}/comandos/marcar_visita", GERENTE, {"data": m.dia(-1), "expected_version": versao(novo)}))
+    g.cap("err_422_volta_hoje", m.chamar("POST", f"/{novo}/comandos/tentar_depois", GERENTE, {"volta_em": m.dia(0), "expected_version": versao(novo)}))
+    g.cap("err_422_campo", m.chamar("POST", f"/{novo}/comandos/salvar_perfil", GERENTE, {"campos": {"inexistente": "x"}, "expected_version": versao(novo)}))
+    return g.itens
+
+
+def test_goldens_em_dia():
+    atual = construir()
+    if os.environ.get("NOC_UPDATE_GOLDENS") == "1":
+        PASTA.mkdir(parents=True, exist_ok=True)
+        for velho in PASTA.glob("*.json"):
+            velho.unlink()
+        for nome, valor in atual.items():
+            (PASTA / f"{nome}.json").write_text(json.dumps(valor, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+    em_disco = {p.stem: json.loads(p.read_text()) for p in PASTA.glob("*.json")} if PASTA.exists() else {}
+    assert set(em_disco) == set(atual), f"orphaned: {sorted(set(em_disco) - set(atual))} missing: {sorted(set(atual) - set(em_disco))}"
+    for nome in atual:
+        assert em_disco[nome] == json.loads(json.dumps(atual[nome], sort_keys=True)), f"golden {nome} is stale (NOC_UPDATE_GOLDENS=1)"
+
+
+def test_goldens_deterministicos():
+    assert construir() == construir()

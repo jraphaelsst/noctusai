@@ -26,6 +26,7 @@ git fetch origin && git rev-parse HEAD origin/dev
 
 ## 2. Work — inside your slice
 
+- **Work/operation screens (FE) consume the work-screen kit** and its locked sizes; never a per-product copy of the look. → `KB § PATTERNS/frontend/work-screen-standard.md`
 - **Cache-first discovery.** First move to find anything is an MCP cache call (`noctus_dev_{kb,code,memory,corpus}_search` · `noctus_graph_*` · `keeper_pattern_lookup`); `grep`/`Read` confirm what a cache surfaced. Grep-first ⇒ log it under `scoped-improvement:`. → `KB § PATTERNS/common/cache-as-agent-tool.md`
 - **File-disjoint.** Touch only the brief's `Files-to-modify`. The slice genuinely needs another file ⇒ STOP + surface; never widen scope yourself.
 - **AST-first** for anything a compiler/interpreter parses (`libcst` · `ts-morph` · `tree-sitter`); regex/sed only for prose, search, logs. → `KB § PATTERNS/common/ast.md`

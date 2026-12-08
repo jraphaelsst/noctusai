@@ -1,0 +1,93 @@
+"""What is CODE in pre_venda (situations, allowed moves, event names, roles, profile keys); what is data (reasons, labels, intake switch) lives in
+`pre_venda_config`.
+
+Flow v3: only two working roles (`coordenacao` picks the broker, `gerencia` follows every case until the proposal); `dono` runs everything and `admin`
+reads everything. Brokers are NOT users of the system: they are rows of the lead broker roster (`lead_corretores`), so nobody is notified.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+STREAM = "pre_venda_caso"
+PROJECAO_CASOS, PROJECAO_LEADS = "pre_venda_casos_idx", "pre_venda_leads_idx"
+TABELA_CASOS, TABELA_LEADS = "pre_venda_casos", "pre_venda_leads"
+
+#: the situation of a case (the Kanban column). `encerrado` is terminal; `proposta` hands the case to the post-proposal flow (no due date).
+SITUACOES = ("novo", "com_corretor", "conversando", "visita_marcada", "visitou", "sem_resposta", "conferir", "proposta", "encerrado")
+#: situations a person may name when checking an imported case
+SITUACOES_CONFERIVEIS = ("novo", "com_corretor", "visita_marcada", "visitou", "sem_resposta")
+#: open cases that carry a stored due date `volta_em` (everything open except `novo`, and `proposta` which leaves this flow)
+COM_PRAZO = ("com_corretor", "conversando", "visita_marcada", "visitou", "sem_resposta", "conferir")
+ENCERRAMENTOS = ("descartado", "unificado", "pessoa_removida")
+ENCERRAMENTOS_REABRIVEIS = ("descartado",)
+
+ABAS = ("tarefas", "todos", "encerrados")
+
+# roles: two stored working roles, plus the ones derived from the org membership
+CO, GE = "coordenacao", "gerencia"
+PAPEIS_GUARDADOS = (CO, GE)
+DONO, ADMIN = "dono", "admin"
+STAFF_VE_TUDO = (DONO, ADMIN, CO, GE)
+
+#: command -> roles allowed (DONO may run all of them; ADMIN none: it only reads)
+PERMISSOES: dict[str, frozenset[str]] = {
+    "designar": frozenset({CO}),
+    "marcar_visita": frozenset({GE}),
+    "visita_resultado": frozenset({GE}),
+    "continuar_conversa": frozenset({GE}),
+    "marcar_sem_resposta": frozenset({GE}),
+    "cliente_respondeu": frozenset({GE}),
+    "tentar_depois": frozenset({GE}),
+    "encerrar": frozenset({GE}),
+    "reabrir": frozenset({GE}),
+    "registrar_proposta": frozenset({GE}),
+    "conferir": frozenset({GE}),
+    "anotar": frozenset({CO, GE}),
+    "salvar_perfil": frozenset({CO, GE}),
+}
+COMANDOS = tuple(PERMISSOES)
+
+#: command -> the event it appends. They record what the broker REPORTED to the person who asked (nothing is sent to anyone).
+EVENTO_DO_COMANDO: dict[str, tuple[str, ...]] = {
+    "designar": ("corretor_designado",), "marcar_visita": ("visita_marcada",), "visita_resultado": ("visita_feita", "visita_nao_aconteceu"),
+    "continuar_conversa": ("conversa_continuada",), "marcar_sem_resposta": ("cliente_sem_resposta",), "cliente_respondeu": ("cliente_respondeu",),
+    "tentar_depois": ("adiado",), "encerrar": ("caso_encerrado",), "reabrir": ("caso_reaberto",), "registrar_proposta": ("proposta_vinculada",),
+    "conferir": ("situacao_conferida",), "anotar": ("anotacao_registrada",), "salvar_perfil": ("perfil_atualizado",),
+}
+#: events only the intake/reconcile job (actor_kind=system) appends
+EVENTOS_DO_SISTEMA = ("lead_recebido", "reentrada_registrada", "cliente_unificado", "pessoa_removida")
+
+#: profile keys the dossier holds (key, label, type, options); NONE of them ever blocks a command.
+CRITERIOS: tuple[dict[str, Any], ...] = (
+    {"chave": "operacao", "rotulo": "Comprar ou alugar", "tipo": "enum", "opcoes": ("comprar", "alugar")},
+    {"chave": "imovel_visto", "rotulo": "Imóvel que viu", "tipo": "texto"},
+    {"chave": "quer_visitar", "rotulo": "Quer visitar", "tipo": "enum", "opcoes": ("sim", "nao", "talvez")},
+    {"chave": "regiao", "rotulo": "Região", "tipo": "texto"},
+    {"chave": "quartos", "rotulo": "Quartos e itens", "tipo": "texto"},
+    {"chave": "faixa_valor", "rotulo": "Faixa de valor", "tipo": "texto"},
+    {"chave": "prazo", "rotulo": "Prazo", "tipo": "texto"},
+    {"chave": "forma_pagamento", "rotulo": "Como paga", "tipo": "texto"},
+    {"chave": "precisa_vender", "rotulo": "Precisa vender o atual", "tipo": "enum", "opcoes": ("sim", "nao")},
+    {"chave": "ja_tem_corretor", "rotulo": "Já tem corretor", "tipo": "enum", "opcoes": ("sim", "nao")},
+    {"chave": "observacoes", "rotulo": "Observações", "tipo": "texto_longo"},
+)
+CRITERIOS_POR_CHAVE = {c["chave"]: c for c in CRITERIOS}
+
+ROTULOS_SITUACAO = {"novo": "Novo", "com_corretor": "Com o corretor", "conversando": "Conversando", "visita_marcada": "Visita marcada",
+                    "visitou": "Já visitou", "sem_resposta": "Sem resposta", "conferir": "Conferir", "proposta": "Proposta", "encerrado": "Encerrado"}
+#: the short imperative of what the case needs NOW (None when nothing is due)
+TAREFA_DA_SITUACAO = {"novo": "Escolher o corretor", "com_corretor": "Perguntar ao corretor", "conversando": "Perguntar ao corretor",
+                      "visita_marcada": "Confirmar a visita", "visitou": "Perguntar ao corretor", "sem_resposta": "Falar com o cliente",
+                      "conferir": "Conferir a situação"}
+TAREFAS_DO_CO = ("novo",)                       # what the coordinator acts on
+TAREFAS_DO_GE = COM_PRAZO                       # what the manager acts on (due, overdue, or to be checked)
+
+
+def situacoes_catalogo(rotulos: dict[str, str] | None = None) -> list[dict[str, Any]]:
+    r = rotulos or {}
+    return [{"chave": s, "rotulo": r.get(s) or ROTULOS_SITUACAO[s]} for s in SITUACOES]
+
+
+def criterios_catalogo() -> list[dict[str, Any]]:
+    return [{"chave": c["chave"], "rotulo": c["rotulo"], "tipo": c["tipo"], **({"opcoes": [{"valor": o, "rotulo": o} for o in c["opcoes"]]} if "opcoes" in c else {})}
+            for c in CRITERIOS]

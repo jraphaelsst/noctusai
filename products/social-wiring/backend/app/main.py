@@ -373,6 +373,7 @@ from app.modules.media_creation import register as _register_media_creation
 from app.modules.meta_ads import register as _meta_ads
 from app.modules.n8n import register as _n8n
 from app.modules.pipeline import register as _pipeline
+from app.modules.pre_venda import register as _pre_venda
 from app.modules.processos import register as _processos
 from app.modules.portal_leads import register as _portal_leads
 from app.modules.scheduling import register as _scheduling
@@ -427,6 +428,7 @@ MODULES = [
     _meta_ads,
     _pipeline,
     _processos,
+    _pre_venda,
     _n8n,
     _portal_leads,
     # The two workflows retired out of the ERP (the `emissoes` wave). Both sit

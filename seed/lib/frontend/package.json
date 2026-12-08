@@ -26,6 +26,7 @@
     "./inputs": "./src/inputs/index.ts",
     "./supabase": "./src/supabase.ts",
     "./components": "./src/components/index.ts",
+    "./components/workscreen/workscreen.css": "./src/components/workscreen/workscreen.css",
     "./journey": "./src/journey/index.ts",
     "./marketing": "./src/marketing/index.ts",
     "./brand-icons": "./src/brand-icons.ts",
