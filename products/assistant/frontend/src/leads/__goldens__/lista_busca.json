@@ -33,7 +33,7 @@
           },
           "corretor": {
             "id": "00000000-0000-4000-8000-000000000002",
-            "nome": "Corretor A"
+            "nome": "Corretor B"
           },
           "encerramento": null,
           "entrou_em": "2026-12-01T12:00:00+00:00",
@@ -55,7 +55,7 @@
             "nome": "Pessoa 1"
           },
           "corretor": {
-            "id": "00000000-0000-4000-8000-000000000004",
+            "id": "00000000-0000-4000-8000-000000000002",
             "nome": "Corretor B"
           },
           "encerramento": null,

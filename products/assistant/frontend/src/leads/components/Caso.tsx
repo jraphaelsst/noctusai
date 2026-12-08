@@ -12,17 +12,21 @@ import { fData, fDataHora, plural } from "@/processos/format";
 import type { Acao, CasoLead, ConfiguracaoLead } from "../types";
 import { fTelefone } from "../datas";
 import { PASSOS, PilulaSituacao, infoDe } from "../status";
+import { perguntaDe } from "./ProximoPasso";
 
-const MENU_ROTULO: Record<string, string> = {
-  designar: "Trocar o corretor", marcar_visita: "Marcar a visita", tentar_depois: "Tentar depois", continuar_conversa: "Continua conversando",
-  marcar_sem_resposta: "O cliente não responde", encerrar: "Encerrar", anotar: "Anotar", conferir: "Dizer em que ponto está", registrar_proposta: "Virou proposta",
-};
-/** What the card (or the Cliente tab) already offers: the menu never repeats it. */
-const FORA_DO_MENU = new Set(["visita_resultado", "cliente_respondeu", "salvar_perfil", "reabrir"]);
+/** What "Mais opções" may hold: only what the card of the situation does NOT already ask (the answers live on the card). */
+const MENU_ROTULO: Record<string, string> = { designar: "Trocar o corretor", tentar_depois: "Mudar a data", encerrar: "Encerrar", anotar: "Anotar", reabrir: "Reabrir" };
 
-export const itensDoMenu = (c: CasoLead): { comando: string; rotulo: string }[] =>
-  c.acoes.filter((a: Acao) => !FORA_DO_MENU.has(a.comando) && !(a.comando === "conferir" && c.situacao !== "conferir"))
-    .map((a) => ({ comando: a.comando, rotulo: a.comando === "registrar_proposta" && c.situacao === "proposta" ? "Fazer outra proposta" : (MENU_ROTULO[a.comando] ?? a.rotulo) }));
+export function itensDoMenu(c: CasoLead): { comando: string; rotulo: string }[] {
+  // The card with its answers revealed ("Já tenho notícia" included): the menu never repeats any of them, and never reveals them early.
+  const doCartao = new Set(perguntaDe(c, true).respostas.map((r) => (r.tipo === "proposta" ? "registrar_proposta" : r.comando)));
+  const itens = c.acoes
+    .filter((a: Acao) => a.comando in MENU_ROTULO && !doCartao.has(a.comando) && !(a.comando === "designar" && c.situacao === "novo"))
+    .map((a) => ({ comando: a.comando, rotulo: MENU_ROTULO[a.comando]! }));
+  // A lead that already became a proposal may need another one: the card offers none.
+  if (c.situacao === "proposta" && c.acoes.some((a) => a.comando === "registrar_proposta")) itens.push({ comando: "registrar_proposta", rotulo: "Fazer outra proposta" });
+  return itens;
+}
 
 function MaisOpcoes({ itens, aoEscolher }: { itens: { comando: string; rotulo: string }[]; aoEscolher: (comando: string) => void }) {
   const [aberto, setAberto] = useState(false);
@@ -138,7 +142,7 @@ export function ClienteLead({ caso, configuracao, aoEditar }: { caso: CasoLead; 
         ["Voltou", caso.reentradas > 0 ? plural(caso.reentradas, "vez", "vezes") : null],
       ]} />
       <WorkBox aria-labelledby="perfil-h">
-        <h2 id="perfil-h" className="mb-3 text-lg font-semibold">O que ele procura</h2>
+        <h2 id="perfil-h" className="mb-3 text-lg font-semibold">O que o cliente procura</h2>
         {perfil.length ? (
           <dl>
             {perfil.map(([k, v]) => (

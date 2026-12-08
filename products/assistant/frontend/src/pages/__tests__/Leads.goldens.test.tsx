@@ -118,18 +118,34 @@ describe("the question of each situation", () => {
     expect(estado.lead.id).toBe(dados("ficha_visita_marcada").id);
   });
 
-  it("'Continua conversando' asks what was agreed and when, and sends the contract's body", async () => {
+  it("'Continua conversando' offers the usual next steps as choices, then when it comes back, and sends the contract's body", async () => {
     const { chamadas } = await abrirFicha("ficha_conversando");
     clicar(await botao("Já tenho notícia"));
     clicar(await botao("Continua conversando"));
     const gaveta = await screen.findByRole("dialog");
+    for (const r of ["O corretor vai ligar", "Mandar outros imóveis", "O cliente vai pensar", "Outro"]) expect(within(gaveta).getByRole("radio", { name: r })).toBeInTheDocument();
+    expect(within(gaveta).queryByRole("textbox")).not.toBeInTheDocument();
     expect(within(gaveta).getByRole("button", { name: "Salvar" })).toBeDisabled();
-    fireEvent.change(within(gaveta).getByLabelText("O que ficou combinado?"), { target: { value: "O corretor vai ligar com a simulação" } });
+    clicar(within(gaveta).getByRole("radio", { name: "Mandar outros imóveis" }));
     clicar(within(gaveta).getByRole("button", { name: "Amanhã" }));
     clicar(within(gaveta).getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(chamadas).toHaveLength(1));
     expect(Object.keys(chamadas[0]!.body).sort()).toEqual(Object.keys(golden("cmd_continuar_conversa").request.body).sort());
-    expect(chamadas[0]!.body.proximo_passo).toBe("O corretor vai ligar com a simulação");
+    expect(chamadas[0]!.body.proximo_passo).toBe("Mandar outros imóveis");
+  });
+
+  it("'Outro' opens a text field and its text is what is sent", async () => {
+    const { chamadas } = await abrirFicha("ficha_conversando");
+    clicar(await botao("Já tenho notícia"));
+    clicar(await botao("Continua conversando"));
+    const gaveta = await screen.findByRole("dialog");
+    clicar(within(gaveta).getByRole("radio", { name: "Outro" }));
+    expect(within(gaveta).getByRole("button", { name: "Salvar" })).toBeDisabled();
+    fireEvent.change(within(gaveta).getByLabelText("Qual foi o combinado?"), { target: { value: "Ligar na quinta" } });
+    clicar(within(gaveta).getByRole("button", { name: "Amanhã" }));
+    clicar(within(gaveta).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(chamadas).toHaveLength(1));
+    expect(chamadas[0]!.body.proximo_passo).toBe("Ligar na quinta");
   });
 
   it("'Sem interesse' opens the reasons with that one already chosen", async () => {
@@ -162,11 +178,11 @@ describe("the question of each situation", () => {
     clicar(within(gaveta).getByRole("button", { name: "Amanhã" }));
     clicar(within(gaveta).getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(chamadas).toHaveLength(1));
-    expect(Object.keys(chamadas[0]!.body).sort()).toEqual(Object.keys(golden("cmd_conferir").request.body).sort());
+    // `corretor_id` is optional when the lead already has a broker: what is sent is never outside the golden's keys.
+    expect(Object.keys(chamadas[0]!.body).every((k) => k in golden("cmd_conferir").request.body)).toBe(true);
   });
 
   it("conferir on a lead with no broker also asks who the broker is (and not for 'Novo')", async () => {
-    // The contract is about to add `corretor_id` to `conferir`: the shape below is the current golden with no broker.
     const base = dados("ficha_conferir");
     const ficha = { ...base, corretor: null };
     const { api, chamadas } = adaptador({ ficha: "ficha_conferir" });
@@ -175,7 +191,7 @@ describe("the question of each situation", () => {
     await screen.findByTestId("agora");
     clicar(await botao("Dizer em que ponto está"));
     const gaveta = await screen.findByRole("dialog");
-    clicar(within(gaveta).getByRole("radio", { name: "Novo" }));
+    clicar(within(gaveta).getByRole("radio", { name: "Ainda sem corretor" }));
     expect(within(gaveta).queryByText("Quem é o corretor?")).not.toBeInTheDocument();
     clicar(within(gaveta).getByRole("radio", { name: "Com o corretor" }));
     expect(await within(gaveta).findByText("Quem é o corretor?")).toBeInTheDocument();
@@ -183,7 +199,7 @@ describe("the question of each situation", () => {
     clicar(await within(gaveta).findByRole("radio", { name: "Corretor A" }));
     clicar(within(gaveta).getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(chamadas).toHaveLength(1));
-    expect(chamadas[0]!.body).toMatchObject({ situacao: "com_corretor", corretor_id: dados("corretores")[0].id });
+    expect(chamadas[0]!.body).toMatchObject({ situacao: "com_corretor", corretor_id: dados("ficha_conferir").acoes.find((a: { comando: string }) => a.comando === "conferir").campos.find((c: { chave: string }) => c.chave === "corretor_id").opcoes[0].valor });
   });
 
   it("a closed lead says why and offers to reopen", async () => {
@@ -231,11 +247,12 @@ describe("a refusal is never silent", () => {
     clicar(await botao("Já tenho notícia"));
     clicar(await botao("Continua conversando"));
     const gaveta = await screen.findByRole("dialog");
-    fireEvent.change(within(gaveta).getByLabelText("O que ficou combinado?"), { target: { value: "Ligar na quinta" } });
+    clicar(within(gaveta).getByRole("radio", { name: "Outro" }));
+    fireEvent.change(within(gaveta).getByLabelText("Qual foi o combinado?"), { target: { value: "Ligar na quinta" } });
     clicar(within(gaveta).getByRole("button", { name: "Amanhã" }));
     clicar(within(gaveta).getByRole("button", { name: "Salvar" }));
     expect(await within(gaveta).findByText(/mudou enquanto você editava/)).toBeInTheDocument();
-    expect(within(gaveta).getByLabelText("O que ficou combinado?")).toHaveValue("Ligar na quinta");
+    expect(within(gaveta).getByLabelText("Qual foi o combinado?")).toHaveValue("Ligar na quinta");
     await waitFor(() => expect(caso.mock.calls.length).toBeGreaterThan(1));
   });
 
@@ -368,5 +385,118 @@ describe("who sees the module", () => {
     montarLeads("/leads/todos");
     expect(await screen.findByTestId("modulo-desligado")).toHaveTextContent(/continuam aqui para consulta/);
     expect(await screen.findByTestId("lista-leads")).toBeInTheDocument();
+  });
+});
+
+describe("Mais opções holds only what the card does not offer", () => {
+  const menu = async () => { const g = await screen.findByRole("button", { name: /Mais opções/ }); if (g.getAttribute("aria-expanded") !== "true") clicar(g); return within(document.getElementById("mais-opcoes")!).getAllByRole("button").map((b) => b.textContent); };
+
+  it("a lead with the broker: change broker, change date, note; the answers are not repeated, before or after 'Já tenho notícia'", async () => {
+    await abrirFicha("ficha_perfil");
+    expect(await menu()).toEqual(["Trocar o corretor", "Mudar a data", "Anotar"]);
+    clicar(screen.getByRole("button", { name: "Já tenho notícia" }));
+    await screen.findByText("O que Corretor B disse?");
+    expect(await menu()).toEqual(["Trocar o corretor", "Mudar a data", "Anotar"]);
+  });
+
+  it("a visit marked has Encerrar in the menu, because its card has no 'Sem interesse'", async () => {
+    await abrirFicha("ficha_visita_marcada");
+    expect(await menu()).toEqual(["Mudar a data", "Encerrar", "Anotar"]);
+  });
+
+  it("novo: the card asks for the broker, so the menu has only the note; a closed lead has the note and Reabrir stays on the card", async () => {
+    await abrirFicha("ficha_novo");
+    expect(await menu()).toEqual(["Anotar"]);
+    cleanup();
+    await abrirFicha("ficha_encerrado");
+    expect(await menu()).toEqual(["Anotar"]);
+  });
+
+  it("Mudar a data opens the date drawer", async () => {
+    await abrirFicha("ficha_conversando");
+    expect(await menu()).toEqual(["Mudar a data", "Anotar"]);
+    clicar(screen.getByRole("button", { name: "Mudar a data" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+});
+
+describe("conferir also offers the two ways out", () => {
+  it("'Sem interesse' opens the reasons with it chosen and 'Já é proposta' goes to Nova proposta", async () => {
+    await abrirFicha("ficha_conferir");
+    clicar(await botao("Dizer em que ponto está"));
+    const gaveta = await screen.findByRole("dialog");
+    expect(within(gaveta).getByRole("radio", { name: "Ainda sem corretor" })).toBeInTheDocument();
+    clicar(within(gaveta).getByRole("radio", { name: "Sem interesse" }));
+    clicar(within(gaveta).getByRole("button", { name: "Salvar" }));
+    const motivos = await screen.findByRole("dialog", { name: /Encerrar/ });
+    expect(within(motivos).getByRole("radio", { name: "Sem interesse" })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("'Já é proposta' goes to Nova proposta", async () => {
+    await abrirFicha("ficha_conferir");
+    clicar(await botao("Dizer em que ponto está"));
+    const gaveta = await screen.findByRole("dialog");
+    clicar(within(gaveta).getByRole("radio", { name: "Já é proposta" }));
+    clicar(within(gaveta).getByRole("button", { name: "Salvar" }));
+    expect(await screen.findByTestId("processos-novo")).toBeInTheDocument();
+  });
+});
+
+describe("visitou and sem_resposta, from the server's own answers to the commands", () => {
+  it("visitou asks what the broker said and puts 'Virou proposta' first", async () => {
+    await abrirFicha("cmd_visita_resultado");
+    expect(screen.getByText("O que Corretor B disse?")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Virou proposta" })).toBeInTheDocument();
+    semCodigoCru(textoVisivel());
+  });
+
+  it("sem_resposta asks whether the client answered; 'Sim, respondeu' is sent straight", async () => {
+    const { chamadas } = await abrirFicha("cmd_marcar_sem_resposta");
+    expect(screen.getByText("O cliente respondeu?")).toBeInTheDocument();
+    clicar(await botao("Sim, respondeu"));
+    await waitFor(() => expect(chamadas).toHaveLength(1));
+    expect(chamadas[0]!.comando).toBe("cliente_respondeu");
+    expect(Object.keys(chamadas[0]!.body)).toEqual(Object.keys(golden("cmd_cliente_respondeu").request.body));
+  });
+
+  it("the card of a lead with no deadline has no lone dash", async () => {
+    await abrirFicha("ficha_novo");
+    const card = screen.getByText("Quem vai atender?").closest("section")!;
+    expect(card.textContent).not.toMatch(/—/);
+  });
+});
+
+describe("other roles read the same screens (the lists are the server's goldens for each role)", () => {
+  it.each([["dono"], ["admin"]])("%s sees both kinds of work in Minhas tarefas", async (papel) => {
+    setPreVendaApi(adaptador({ papeis: [papel], lista: { tarefas: "lista_tarefas_dono" } }).api);
+    montarLeads("/leads/tarefas");
+    const lista = await screen.findByTestId("lista-leads");
+    expect(within(lista).getByText("Perguntar ao corretor")).toBeInTheDocument();
+    expect(within(lista).getByText("Conferir a situação")).toBeInTheDocument();
+  });
+
+  it.each([["lista_tarefas_gerencia_sem_resposta", "Falar com o cliente"], ["lista_tarefas_gerencia_no_prazo", "Perguntar ao corretor"]])("gerencia: %s", async (nome, tarefa) => {
+    setPreVendaApi(adaptador({ papeis: ["gerencia"], lista: { tarefas: nome } }).api);
+    montarLeads("/leads/tarefas");
+    expect(await within(await screen.findByTestId("lista-leads")).findByText(tarefa)).toBeInTheDocument();
+  });
+
+  it("gerencia with nothing due says so", async () => {
+    setPreVendaApi(adaptador({ papeis: ["gerencia"], lista: { tarefas: "lista_tarefas_gerencia_antes_do_prazo" } }).api);
+    montarLeads("/leads/tarefas");
+    expect(await screen.findByText("Nenhuma tarefa sua agora.")).toBeInTheDocument();
+  });
+});
+
+describe("kanban", () => {
+  it("the board shows only the columns that have a lead", async () => {
+    setPreVendaApi(adaptador().api);
+    montarLeads("/leads/todos");
+    await screen.findByTestId("lista-leads");
+    clicar(screen.getByRole("button", { name: "Kanban" }));
+    const quadro = await screen.findByTestId("quadro-leads");
+    expect(within(quadro).getByTestId("quadro-contagem-visita_marcada")).toHaveTextContent("1");
+    expect(within(quadro).getByTestId("quadro-contagem-proposta")).toHaveTextContent("1");
+    expect(within(quadro).queryByTestId("quadro-contagem-novo")).not.toBeInTheDocument();
   });
 });

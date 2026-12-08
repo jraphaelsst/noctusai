@@ -7,6 +7,7 @@ import { useNavigate } from "react-router-dom";
 import { BarRow, BarsBox, FigureGrid, FigureTile } from "@noctusai/lib/components";
 
 import { Meta } from "@/processos/components/ui";
+import { plural } from "@/processos/format";
 import { useNumerosLead } from "../hooks";
 import type { NumerosLead } from "../types";
 import { infoDe } from "../status";
@@ -49,7 +50,7 @@ function Conteudo({ n }: { n: NumerosLead }) {
             {n.encerramentos.length ? n.encerramentos.map((e) => <BarRow key={e.motivo_chave ?? e.rotulo} label={e.rotulo} n={e.total} max={maiorEnc} color="#8b93a1" />) : <Meta>Nenhum lead encerrado.</Meta>}
           </BarsBox>
           <BarsBox title="Clientes que ficaram sem resposta">
-            <p>{n.silencio.ficaram_sem_resposta} ficaram sem resposta. {n.silencio.responderam_depois} responderam depois.</p>
+            <p>{plural(n.silencio.ficaram_sem_resposta, "ficou sem resposta", "ficaram sem resposta")}. {plural(n.silencio.responderam_depois, "respondeu depois", "responderam depois")}.</p>
           </BarsBox>
         </div>
       </div>

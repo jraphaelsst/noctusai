@@ -28,6 +28,8 @@ export interface Opcoes {
   ficha?: string;
   /** `eu_*` golden (default: the coordination). */
   eu?: string;
+  /** Replace `papeis` of the `eu` answer (the roles are the server's; the lists/cases are still real goldens). */
+  papeis?: string[];
   /** Replace `ativo` of the `eu` answer (the module off). */
   ativo?: boolean;
   /** `lista_*` golden served for each tab. */
@@ -35,13 +37,13 @@ export interface Opcoes {
   over?: Partial<PreVendaApi>;
 }
 
-const LISTA_PADRAO = { tarefas: "lista_tarefas_coordenacao", todos: "lista_todos_filtrada", encerrados: "lista_encerrados" } as const;
+const LISTA_PADRAO = { tarefas: "lista_tarefas_coordenacao", todos: "lista_busca", encerrados: "lista_encerrados" } as const;
 
 export function adaptador(o: Opcoes = {}) {
   const chamadas: Chamada[] = [];
   let ficha: any = o.ficha ? dados(o.ficha) : null;
   const api = {
-    eu: async () => ({ ...dados(o.eu ?? "eu_coordenacao"), ...(o.ativo === undefined ? {} : { ativo: o.ativo }) }),
+    eu: async () => ({ ...dados(o.eu ?? "eu_coordenacao"), ...(o.ativo === undefined ? {} : { ativo: o.ativo }), ...(o.papeis ? { papeis: o.papeis } : {}) }),
     configuracao: async () => dados("configuracao"),
     corretores: async () => dados("corretores"),
     lista: async (p: { aba: "tarefas" | "todos" | "encerrados" }) => golden(o.lista?.[p.aba] ?? LISTA_PADRAO[p.aba]).response.body,

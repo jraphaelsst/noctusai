@@ -22,7 +22,12 @@ export interface Rodar {
   run: (comando: string, payload?: Record<string, unknown>, opts?: RodarOpts) => void;
 }
 
-interface Base { caso: CasoLead; acao: Acao; rodar: Rodar; aoFechar: () => void; aoFeito: (mensagem: string) => void; inicial?: string }
+interface Base {
+  caso: CasoLead; acao: Acao; rodar: Rodar; aoFechar: () => void; aoFeito: (mensagem: string) => void; inicial?: string;
+  /** "Já é proposta" (opens Nova proposta) and "Sem interesse" (opens the reasons), offered next to the situations of `conferir`. */
+  aoProposta?: () => void;
+  aoAbrir?: (comando: string, inicial?: string) => void;
+}
 
 const BOTAO = "min-h-[46px] rounded-[11px] border px-[18px] font-semibold transition hover:brightness-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary/55";
 const campo = (a: Acao, chave: string) => a.campos.find((c) => c.chave === chave);
@@ -129,27 +134,42 @@ export function GavetaDia({ b, comando, chave, titulo, pergunta, minimo, aviso }
 }
 
 // ---- Continua conversando ----------------------------------------------------------------------------------------
+const PASSOS_COMUNS = ["O corretor vai ligar", "Mandar outros imóveis", "O cliente vai pensar"] as const;
+const OUTRO = "__outro__";
+
 export function GavetaConversa(b: Base) {
   const formId = `con-${useId().replace(/:/g, "")}`;
-  const [passo, setPasso] = useState("");
+  const [escolha, setEscolha] = useState("");
+  const [texto, setTexto] = useState("");
   const [dia, setDia] = useState("");
   const [erros, setErros] = useState<{ passo?: string; dia?: string }>({});
+  const passo = escolha === OUTRO ? texto.trim() : escolha;
   function enviar() {
     const e: typeof erros = {};
-    if (!passo.trim()) e.passo = "Escreva o que ficou combinado.";
+    if (!passo) e.passo = escolha === OUTRO ? "Escreva o que ficou combinado." : "Escolha o que ficou combinado.";
     if (!dia) e.dia = "Escolha quando volta.";
     else if (dia < minimoDe("amanha")) e.dia = "O dia precisa ser amanhã ou depois.";
     setErros(e);
     if (Object.keys(e).length) return;
-    b.rodar.run("continuar_conversa", { proximo_passo: passo.trim(), volta_em: dia }, fechar(b, "Salvo. Ele volta para você no dia marcado."));
+    b.rodar.run("continuar_conversa", { proximo_passo: passo, volta_em: dia }, fechar(b, "Salvo. Ele volta para você no dia marcado."));
   }
+  const erroPasso = erros.passo ?? b.rodar.falha?.campos.proximo_passo;
   return (
-    <Gaveta aberta aoFechar={b.aoFechar} titulo="Continua conversando" sujo={!!passo.trim() || !!dia} formId={formId} principal="Salvar" ocupado={b.rodar.isPending} bloquear={!passo.trim() || !dia}>
+    <Gaveta aberta aoFechar={b.aoFechar} titulo="Continua conversando" sujo={!!escolha || !!dia} formId={formId} principal="Salvar" ocupado={b.rodar.isPending} bloquear={!passo || !dia}>
       <form id={formId} noValidate className="grid gap-[18px]" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
         <Falha r={b.rodar} />
-        <Field id={`${formId}-p`} label="O que ficou combinado?" erro={erros.passo ?? b.rodar.falha?.campos.proximo_passo}>
-          <textarea {...campoProps(`${formId}-p`, erros.passo ?? b.rodar.falha?.campos.proximo_passo)} className={TEXTAREA} maxLength={600} value={passo} onChange={(e) => setPasso(e.target.value)} />
-        </Field>
+        <div className="grid gap-[7px] font-semibold">
+          <span id={`${formId}-q`}>O que ficou combinado?</span>
+          <div role="radiogroup" aria-labelledby={`${formId}-q`} className="grid gap-2">
+            {PASSOS_COMUNS.map((p) => <Opcao key={p} marcada={escolha === p} aoEscolher={() => { setEscolha(p); setErros((x) => ({ ...x, passo: undefined })); }}>{p}</Opcao>)}
+            <Opcao marcada={escolha === OUTRO} aoEscolher={() => setEscolha(OUTRO)}>Outro</Opcao>
+          </div>
+          {escolha === OUTRO ? (
+            <Field id={`${formId}-p`} label="Qual foi o combinado?" erro={erroPasso}>
+              <textarea {...campoProps(`${formId}-p`, erroPasso)} className={TEXTAREA} maxLength={600} value={texto} onChange={(e) => setTexto(e.target.value)} />
+            </Field>
+          ) : erroPasso ? <p role="alert" className="font-normal text-destructive">{erroPasso}</p> : null}
+        </div>
         <Quando id={`${formId}-d`} pergunta="Quando volta para você?" valor={dia} aoMudar={setDia} minimo="amanha" erro={erros.dia ?? b.rodar.falha?.campos.volta_em} />
       </form>
     </Gaveta>
@@ -199,6 +219,9 @@ export function GavetaEncerrar(b: Base) {
 }
 
 // ---- Em que ponto está? ------------------------------------------------------------------------------------------
+const JA_PROPOSTA = "__proposta__";
+const SEM_INTERESSE = "__sem_interesse__";
+const EXTRAS = new Set([JA_PROPOSTA, SEM_INTERESSE]);
 export function GavetaConferir(b: Base) {
   const formId = `cfr-${useId().replace(/:/g, "")}`;
   const opcoes = campo(b.acao, "situacao")?.opcoes ?? [];
@@ -210,9 +233,18 @@ export function GavetaConferir(b: Base) {
   // A lead with no broker known needs one for any answer but "Novo" (the server asks for `corretor_id` then).
   const roster = useCorretores(!b.caso.corretor);
   const corretores = campo(b.acao, "corretor_id")?.opcoes ?? roster.data?.map((c) => ({ valor: c.id, rotulo: c.nome })) ?? [];
-  const pedeCorretor = !b.caso.corretor && !!situacao && situacao !== "novo";
+  const pedeCorretor = !b.caso.corretor && !!situacao && situacao !== "novo" && !EXTRAS.has(situacao);
+  const podeExtra = (cmd: string) => b.caso.acoes.some((a) => a.comando === cmd);
+  const todas = [
+    ...opcoes.map((o) => (o.valor === "novo" ? { ...o, rotulo: "Ainda sem corretor" } : o)),
+    ...(podeExtra("registrar_proposta") && b.aoProposta ? [{ valor: JA_PROPOSTA, rotulo: "Já é proposta" }] : []),
+    ...(podeExtra("encerrar") && b.aoAbrir ? [{ valor: SEM_INTERESSE, rotulo: "Sem interesse" }] : []),
+  ];
   function enviar() {
     if (!situacao) return setErro("Escolha em que ponto está.");
+    // These two are not a state to confirm: they continue in the screen that already asks it (the proposal form, the reasons).
+    if (situacao === JA_PROPOSTA) { b.aoFechar(); return b.aoProposta?.(); }
+    if (situacao === SEM_INTERESSE) { b.aoFechar(); return b.aoAbrir?.("encerrar", "sem_interesse"); }
     if (comDia && !dia) return setErro("Escolha o dia da visita.");
     if (pedeCorretor && !corretor) return setErro("Escolha quem é o corretor.");
     setErro(null);
@@ -223,7 +255,7 @@ export function GavetaConferir(b: Base) {
       <form id={formId} noValidate className="grid gap-[18px]" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
         <Falha r={b.rodar} />
         <div role="radiogroup" aria-label="Em que ponto está?" className="grid gap-2">
-          {opcoes.map((o) => <Opcao key={o.valor} marcada={situacao === o.valor} aoEscolher={() => { setSituacao(o.valor); setErro(null); }}>{o.rotulo}</Opcao>)}
+          {todas.map((o) => <Opcao key={o.valor} marcada={situacao === o.valor} aoEscolher={() => { setSituacao(o.valor); setErro(null); }}>{o.rotulo}</Opcao>)}
         </div>
         {comDia ? <Quando id={`${formId}-d`} pergunta="Que dia é a visita?" valor={dia} aoMudar={setDia} minimo="hoje" erro={b.rodar.falha?.campos.data} /> : null}
         {pedeCorretor ? (

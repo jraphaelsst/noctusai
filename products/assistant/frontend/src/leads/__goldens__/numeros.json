@@ -12,16 +12,16 @@
           {
             "corretor_id": "00000000-0000-4000-8000-000000000001",
             "leads": 2,
-            "nome": "Corretor A",
-            "propostas": 0,
-            "visitas": 0
+            "nome": "Corretor B",
+            "propostas": 1,
+            "visitas": 1
           },
           {
             "corretor_id": "00000000-0000-4000-8000-000000000002",
             "leads": 1,
-            "nome": "Corretor B",
-            "propostas": 1,
-            "visitas": 1
+            "nome": "Corretor A",
+            "propostas": 0,
+            "visitas": 0
           }
         ],
         "por_situacao": [

@@ -83,7 +83,7 @@ export default function LeadFicha() {
                 header={<CabecalhoLead caso={c} voltar={voltarPara()} aoEscolher={escolher} comMenu={ativo} />}
                 sections={abas}
               />
-              {aberta && acaoAberta ? <GavetaDaAcao caso={c} acao={acaoAberta} rodar={rodar} inicial={aberta.inicial} aoFechar={() => { setAberta(null); rodar.limpar(); }} aoFeito={feito} /> : null}
+              {aberta && acaoAberta ? <GavetaDaAcao caso={c} acao={acaoAberta} rodar={rodar} inicial={aberta.inicial} aoProposta={irParaProposta} aoAbrir={abrir} aoFechar={() => { setAberta(null); rodar.limpar(); }} aoFeito={feito} /> : null}
               {aviso ? <Aviso texto={aviso} aoSumir={sumir} proximo={verProximo} /> : null}
             </>
           );

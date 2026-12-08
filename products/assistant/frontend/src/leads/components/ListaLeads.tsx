@@ -63,7 +63,10 @@ function Cartao({ item }: { item: ItemLead }) {
 
 function Quadro({ itens, so }: { itens: ItemLead[]; so: string | null }) {
   const navigate = useNavigate();
-  const colunas = (so === "encerrado" ? ["encerrado" as Situacao] : COLUNAS_ABERTAS).filter((s) => (so ? s === so : true));
+  const todas = (so === "encerrado" ? ["encerrado" as Situacao] : COLUNAS_ABERTAS).filter((s) => (so ? s === so : true));
+  // Only the columns that have a lead: eight mostly-empty columns put the real ones off the screen. With none at all, keep them (the empty board).
+  const comLead = todas.filter((s) => itens.some((i) => i.situacao === s));
+  const colunas = comLead.length ? comLead : todas;
   return (
     <WorkBoard<ItemLead>
       testId="quadro-leads"
