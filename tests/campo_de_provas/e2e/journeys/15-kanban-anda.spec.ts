@@ -143,12 +143,12 @@ async function vendaInteira(browser: any, info: any, codigoImovel: string, finan
 
 test("venda a vista: depois de cada clique o cartao esta na coluna e sob o titulo que o servidor diz, nas duas formas de ver, sem recarregar", async ({ browser }, info) => {
   test.setTimeout(1_200_000);
-  await vendaInteira(browser, info, codigo(info, 10), false);
+  await vendaInteira(browser, info, codigo(info, 3), false);
 });
 
 test("venda financiada (contrato devolvido e reenviado): o cartao anda a cada clique ate concluida", async ({ browser }, info) => {
   test.setTimeout(1_200_000);
-  await vendaInteira(browser, info, codigo(info, 14), true);
+  await vendaInteira(browser, info, codigo(info, 4), true);
 });
 
 test("propostas: recusada, preterida pela aceita de outra, cancelada e reaberta: o cartao sai e entra nas listas certas", async ({ browser }, info) => {
