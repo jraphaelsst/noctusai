@@ -76,12 +76,18 @@ def test_command_forwards_idempotency_key_and_body(client, fake_sw):
     assert call.user_jwt is None
 
 
-@pytest.mark.parametrize("rota", [f"/api/processos/{PID}/comandos/minuta_aprovada", f"/api/processos/{PID}/pasta/exportar"])
-def test_the_users_jwt_is_forwarded_only_on_aal2_steps(client, fake_sw, rota):
-    client.post(rota, json={"expected_version": 1}, headers={"Idempotency-Key": "k-2"})
+def test_the_users_jwt_is_forwarded_only_on_the_aal2_step(client, fake_sw):
+    client.post(f"/api/processos/{PID}/pasta/exportar", json={"expected_version": 1}, headers={"Idempotency-Key": "k-2"})
     (call,) = fake_sw.calls
     assert call.user_jwt  # SW verifies it (AAL2 within 10 min); the BFF never trusts an asserted aal
     assert call.aal == 2
+
+
+@pytest.mark.parametrize("rota", [f"/api/processos/{PID}/comandos/minuta_aprovada", f"/api/processos/{PID}/minuta/comandos/minuta_aprovada"])
+def test_contract_approval_carries_no_second_factor_and_no_user_jwt(client, fake_sw, rota):
+    client.post(rota, json={"expected_version": 1, "versao_n": 2}, headers={"Idempotency-Key": "k-3"})
+    (call,) = fake_sw.calls
+    assert call.user_jwt is None and call.aal == 1
 
 
 def test_sw_error_is_passed_through_verbatim(client, fake_sw):
@@ -93,8 +99,8 @@ def test_sw_error_is_passed_through_verbatim(client, fake_sw):
 
 
 def test_aal2_refusal_becomes_the_seeds_mfa_required(client, fake_sw):
-    rota = f"/api/processos/{PID}/comandos/minuta_aprovada"          # the REAL route (the minuta/comandos one is a deferred 501)
-    fake_sw.responses[("POST", f"{PID}/comandos/minuta_aprovada")] = SwResponse(
+    rota = f"/api/processos/{PID}/pasta/exportar"
+    fake_sw.responses[("POST", f"{PID}/pasta/exportar")] = SwResponse(
         403, {"detail": "Confirme com o código do celular para continuar.", "code": "aal2_obrigatorio", "step_up": True})
     resp = client.post(rota, json={"expected_version": 1, "versao_n": 2}, headers={"Idempotency-Key": "k"})
     assert resp.status_code == 403

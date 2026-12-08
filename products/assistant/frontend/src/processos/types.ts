@@ -102,7 +102,6 @@ export interface Passo {
   bloqueado: string | null;
   /** Additive: when another sale holds the property, the case that does (only for a caller who may open it); the screen links to it. */
   bloqueado_por?: { processo_id: string } | null;
-  aal2: boolean;
   /** Additive: the sentence to show ("Sim, confirmar" / "Voltar") before sending. Absent => nothing extra for the usual steps. */
   confirmar?: string | null;
 }
@@ -188,6 +187,8 @@ export interface Composicao {
   sinal: { valor_centavos: number; vencimento: string; data?: string | null };
   entradas: { valor_centavos: number; marco: string; data?: string | null }[];
   fgts_centavos: number;
+  /** "FGTS: Sim" without an amount yet. Absent on older proposals (then only `fgts_centavos` says it). */
+  usa_fgts?: boolean;
   saldo: { valor_centavos: number; via: "financiamento_bancario" | "escritura" };
   banco?: string | null;
   banco_texto?: string | null;

@@ -18,7 +18,7 @@ of RAM: it runs on GitHub Actions, not on a small laptop.
 | Layer | Here |
 |---|---|
 | Browser, SPA, BFF, social-wiring | real, unpatched (`app.main:app`) |
-| Auth | real GoTrue (password sign-in, TOTP factor); users created through its admin API |
+| Auth | real GoTrue (password sign-in); users created through its admin API |
 | BFF → SW door | real: platform `noc_` token minted by the seed's own `make_product_token_admin`, signed user assertion |
 | Postgres, RLS, grants, PostgREST exposure | real migrations on real Postgres (Supabase image) |
 | Storage | real Storage API |
@@ -57,10 +57,10 @@ on unrelated pushes, ids recorded here.
 ### Sales (Processos) journeys, `journeys/10-12`
 
 Driven through the BFF by the ficha's own `passos_possiveis` (`support/venda.ts`; the order of the happy path is the product's), read back
-from `processo_indice`, `es_events` and the stored files (signed-URL bytes compared). The contract approval uses a real TOTP factor on the
-persona's GoTrue account (RFC 6238 code), so the second-factor step-up is the production one. Runs: 47993851057/47995122274 (red: harness,
+from `processo_indice`, `es_events` and the stored files (signed-URL bytes compared). The contract approval asks for no second factor (2026-12-08): the journeys approve with no code and fail if the prompt appears. A TOTP factor on the
+persona account is no longer needed for it. Runs: 47993851057/47995122274 (red: harness,
 no responsibles seeded; index has no `fase`), 48000484802 (red: a real bug, below), 48005585346 (desktop, 7 passed), 48008657991 (BOTH devices, 14 passed: cash + financed sale to
-closed, contract returned then approved with TOTP, refusal/withdrawal/cancel/reopen with the property freed).
+closed, contract returned then approved, refusal/withdrawal/cancel/reopen with the property freed).
 Bug found: reopening a cancelled sale did not check the property (two sales of one property in progress), `domain.py _h_reaberto`; fixed
 with a red test in `test_rev6_regras.py`.
 

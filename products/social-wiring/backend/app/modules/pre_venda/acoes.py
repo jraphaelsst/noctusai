@@ -18,6 +18,7 @@ ROTULO_COMANDO = {
     "designar": "Escolher o corretor", "marcar_visita": "Visita marcada", "visita_resultado": "A visita aconteceu?", "continuar_conversa": "Continua conversando",
     "marcar_sem_resposta": "O cliente não responde", "cliente_respondeu": "O cliente respondeu", "tentar_depois": "Tentar depois", "encerrar": "Encerrar",
     "reabrir": "Reabrir", "registrar_proposta": "Fazer proposta", "conferir": "Conferir a situação", "anotar": "Anotar", "salvar_perfil": "Salvar perfil",
+    "remarcar": "Mudar a próxima data", "definir_passo": "Escrever o próximo passo",
 }
 
 
@@ -50,6 +51,10 @@ def campos_do_comando(comando: str, motivos: list[tuple[str, str]], corretores: 
         return [_campo("texto", "texto_longo", True)]
     if comando == "salvar_perfil":
         return [_campo("campos", "objeto")]
+    if comando == "remarcar":
+        return [_campo("volta_em", "data", True)]
+    if comando == "definir_passo":
+        return [_campo("texto", "texto")]
     return []
 
 
@@ -60,12 +65,12 @@ def _corpo_de_teste(comando: str, caso: Caso, ctx: Ctx) -> dict[str, Any]:
         "designar": {"corretor_id": outro}, "marcar_visita": {"data": hoje},
         "visita_resultado": {"aconteceu": True}, "continuar_conversa": {"proximo_passo": "x", "volta_em": amanha}, "tentar_depois": {"volta_em": amanha},
         "encerrar": {"motivo": "x"}, "registrar_proposta": {"processo_id": str(uuid.uuid4())}, "conferir": {"situacao": "novo"},
-        "anotar": {"texto": "x"}, "salvar_perfil": {"campos": {}},
+        "anotar": {"texto": "x"}, "salvar_perfil": {"campos": {}}, "remarcar": {"volta_em": hoje}, "definir_passo": {"texto": "x"},
     }.get(comando, {})
 
 
 def disponivel(comando: str, caso: Caso, caller: Caller, ctx: Ctx) -> bool:
-    if not domain.pode_comando(caller, comando):
+    if not domain.pode_no_caso(caller, comando, caso):
         return False
     try:
         domain.decidir(comando, _corpo_de_teste(comando, caso, ctx), caso, ctx)

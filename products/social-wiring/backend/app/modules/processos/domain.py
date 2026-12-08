@@ -39,7 +39,7 @@ GRANTS_DE_CONFIGURACAO = frozenset({GRANT_RESPONSAVEL, GRANT_POS_VENDA})
 @dataclass(frozen=True)
 class Caller:
     """The authenticated user as SW resolved it (never as the BFF asserted it): `papel` from `noctus_users` (owner->dono,
-    admin->admin, member->corretor), `grants` from the permission grants, `aal2` from a VERIFIED forwarded JWT."""
+    admin->admin, member->corretor), `grants` from the permission grants, `aal2` from a VERIFIED forwarded JWT (only a step-up command reads it: none today -- contract approval no longer asks for it, 2026-12-08; `pasta/exportar` will)."""
 
     user_id: str
     org_id: str
@@ -503,10 +503,18 @@ def validar_composicao(comp: Mapping[str, Any], *, forma: Optional[str] = None, 
     if forma is not None and (forma in pack.MODALIDADES_FINANCIAMENTO) != financiado:
         raise invalid("campo_invalido", "A forma de pagamento não combina com o saldo informado.", chave="saldo.via")
     out = {"valor_proposto_centavos": valor, "sinal": sinal, "entradas": entradas, "fgts_centavos": fgts, "saldo": saldo}
+    if comp.get("usa_fgts") is True and fgts == 0:
+        out["usa_fgts"] = True            # "FGTS: Sim, valor a definir". With a value the amount says it; false is the default: neither is stored.
     for k in ("banco", "origem_financiamento", "assinatura_financiamento_data"):
         if comp.get(k) is not None:
             out[k] = comp[k]
     return out
+
+
+def usa_fgts(comp: Optional[Mapping[str, Any]]) -> bool:
+    """Whether a composition says the buyer uses FGTS: an amount, or the explicit "sim" without one yet. Old events carry neither key."""
+    c = comp or {}
+    return bool(c.get("usa_fgts")) or (c.get("fgts_centavos") or 0) > 0
 
 
 def forma_da_composicao(comp: Mapping[str, Any], atual: Optional[str]) -> Optional[str]:
@@ -986,8 +994,6 @@ def _decidir_edge_da_trilha(evento: str, chave: str, body: Mapping[str, Any], p:
         raise invalid("campo_invalido", "Esta trilha não está aberta neste processo.", chave="trilha")
     trilha = pack.trilha(chave)
     para = _edge(trilha.machine, tr.estado, evento, caller, fatos(p))
-    if evento == "minuta_aprovada" and not caller.aal2:   # AFTER the role check: a non-approver is 403 papel_insuficiente first
-        raise forbidden("aal2_obrigatorio", step_up=True)
     d = Decisao()
     campos = _validar_campos(chave, dict(body.get("data") or {}), ctx, d, evento)
     faltando = [c for c in _OBRIGATORIOS.get(evento, ()) if campos.get(c) in (None, "")]

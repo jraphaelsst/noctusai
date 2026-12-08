@@ -131,3 +131,19 @@ def test_push_runs_are_never_cancelled_in_progress():
         f"test.yml concurrency.cancel-in-progress={conc.get('cancel-in-progress')!r} "
         "— push runs must not cancel in-progress (bless needs a finished green)"
     )
+
+
+def test_scheduled_gitleaks_scans_a_range_and_is_never_dropped():
+    """2026-12-08: on `schedule` the action scans ALL history (every 6h run was red). The run must scan a range
+    instead, with no `if:` hole between the two steps and no path that skips silently."""
+    job = yaml.safe_load(_text())["jobs"]["gitleaks-scan"]
+    assert "schedule" not in job["if"]
+    action = next(s for s in job["steps"] if "gitleaks-action" in s.get("uses", ""))
+    ranged = next(s for s in job["steps"] if "--log-opts" in s.get("run", ""))
+    assert action["if"] == "github.event_name != 'schedule'"
+    assert ranged["if"] == "github.event_name == 'schedule'"
+    assert "continue-on-error" not in ranged and "sha256sum -c" in ranged["run"]
+    assert "--exit-code=2" in ranged["run"] and "|| true" not in ranged["run"]
+    for base in ("DEV_BASE", "LEDGERS_BASE"):
+        assert re.fullmatch(r"[0-9a-f]{40}", str(ranged["env"][base]))
+        assert f'--is-ancestor "${base}"' in ranged["run"]

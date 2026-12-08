@@ -357,13 +357,13 @@ def test_quem_pode_cada_comando(mundo, cmd, body, permitidos):
 def test_acoes_por_situacao_e_papel(mundo):
     cid = mundo.caso()
     nomes = lambda user: [a["comando"] for a in mundo.ler(cid, user)["acoes"]]  # noqa: E731
-    assert nomes(COORD) == ["designar", "anotar", "salvar_perfil"]
+    assert nomes(COORD) == ["designar", "anotar", "salvar_perfil", "definir_passo"]
     assert nomes(GERENTE) == ["encerrar", "registrar_proposta", "anotar", "salvar_perfil"]
     assert nomes(LEITOR) == []
     assert [a["comando"] for a in mundo.ler(cid, COORD)["acoes"] if a.get("principal")] == ["designar"]
     mundo.ate_corretor(cid)
     assert nomes(COORD) == ["designar", "anotar", "salvar_perfil"]
-    assert nomes(GERENTE) == ["marcar_visita", "continuar_conversa", "marcar_sem_resposta", "tentar_depois", "encerrar", "registrar_proposta", "anotar", "salvar_perfil"]
+    assert nomes(GERENTE) == ["marcar_visita", "continuar_conversa", "marcar_sem_resposta", "tentar_depois", "encerrar", "registrar_proposta", "anotar", "salvar_perfil", "remarcar", "definir_passo"]
     assert [a["rotulo"] for a in mundo.ler(cid, COORD)["acoes"]][0] == "Trocar o corretor"
     mundo.ok(cid, "marcar_visita", {"data": mundo.dia(1)}, GERENTE)
     assert "visita_resultado" in nomes(GERENTE) and "cliente_respondeu" not in nomes(GERENTE)

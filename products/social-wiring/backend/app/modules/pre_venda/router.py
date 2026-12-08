@@ -9,7 +9,7 @@ import json
 import uuid
 from typing import Any, Optional
 
-from fastapi import Depends, Query, Request
+from fastapi import Depends, Path, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
@@ -86,6 +86,26 @@ async def put_equipe(user_id: str, request: Request, caller: Caller = Depends(ES
 async def get_corretores(caller: Caller = Depends(LER), svc: PreVendaServico = Depends(get_servico)) -> dict[str, Any]:
     itens = await run_in_threadpool(svc.corretores, caller)
     return {"data": itens, "total": len(itens)}
+
+
+@router.get("/origens")
+@access_tier("service")
+async def get_origens(caller: Caller = Depends(LER), svc: PreVendaServico = Depends(get_servico)) -> dict[str, Any]:
+    itens = await run_in_threadpool(svc.origens, caller)
+    return {"data": itens, "total": len(itens)}
+
+
+@router.post("/leads")
+@access_tier("service")
+async def post_lead(request: Request, caller: Caller = Depends(ESCREVER), svc: PreVendaServico = Depends(get_servico)) -> JSONResponse:
+    chave, corpo = _chave(request, caller), await _corpo(request)
+    return _resp(await run_in_threadpool(svc.criar_lead, caller, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id)))
+
+
+@router.get("/imoveis/{codigo}")
+@access_tier("service")
+async def get_imovel(codigo: str = Path(max_length=40, pattern=r"^[A-Za-z0-9._\-]+$"), caller: Caller = Depends(LER), svc: PreVendaServico = Depends(get_servico)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(svc.imovel_ficha, caller, codigo)}
 
 
 @router.get("/numeros")
