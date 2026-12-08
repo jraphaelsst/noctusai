@@ -25,7 +25,7 @@ H = "a" * 40
 
 
 def fake(**runs):
-    return cv.FakeGithubClient(tips={"feat/x": H}, runs={str(k): v for k, v in runs.items()})
+    return cv.FakeGithubClient(runs={str(k): v for k, v in runs.items()})
 
 
 def test_judge_green_red_pending_invalid():

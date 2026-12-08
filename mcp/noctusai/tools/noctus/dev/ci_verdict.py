@@ -177,7 +177,6 @@ class RealGithubClient:
 class FakeGithubClient:
     """In-memory GitHub for tests: `runs` = {id: run dict}."""
     repo_name: str = "acme/noc"
-    tips: dict[str, str] = field(default_factory=dict)
     runs: dict[str, dict[str, Any]] = field(default_factory=dict)
     fail: str | None = None
     rate: int | None = 4000
