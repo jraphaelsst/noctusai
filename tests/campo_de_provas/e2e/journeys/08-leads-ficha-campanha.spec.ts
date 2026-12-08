@@ -36,7 +36,8 @@ test("lead de campanha: referencia a parte, respostas da campanha, captador, res
   await darPapeis("gerencia", ["gerencia"]);
 
   // a campaign lead (the Meta form answers live on the lead row)
-  const lead = await inserirLead({ nome: `Lead de campanha ${info.project.name}`, codigo: CODIGO });
+  const nome = `Lead de campanha ${info.project.name}`;
+  const lead = await inserirLead({ nome, codigo: CODIGO });
   const patch = await fetch(`${world.supabase_url}/rest/v1/leads?id=eq.${lead.id}`, {
     method: "PATCH",
     headers: { apikey: world.service_key, Authorization: `Bearer ${world.service_key}`, "Content-Profile": "social_wiring", "Content-Type": "application/json" },
@@ -102,8 +103,12 @@ test("lead de campanha: referencia a parte, respostas da campanha, captador, res
 
   // the free wording is on the list row too
   await vencerHoje(casoId);                                   // the clock seam: the due day arrives, the row carries the task
-  const lista = await bff("gerencia", "GET", `${PV}/?aba=tarefas`);
-  expect(JSON.stringify(lista.json), "a linha da lista traz o passo livre").toContain("Mandar a planta");
+  // find the lead by its own name (the volume journey leaves 100+ leads, this one is not on the first page of an unfiltered list)
+  const lista = await bff("gerencia", "GET", `${PV}/?aba=tarefas&q=${encodeURIComponent(nome)}`);
+  expect(lista.status, lista.text.slice(0, 200)).toBe(200);
+  const linha = (lista.json.itens as { id: string; tarefa: string | null }[]).find((i) => i.id === casoId);
+  expect(linha, "o caso aparece nas tarefas da gerencia").toBeTruthy();
+  expect(linha!.tarefa, "a linha da lista traz o passo livre").toContain("Mandar a planta");
   await ger.ctx.close();
 
   // 5. a standard step restores the standard wording
