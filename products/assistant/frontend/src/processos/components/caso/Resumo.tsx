@@ -50,6 +50,7 @@ export function Resumo({ caso, faltando, linhaPublica, passos, ctx }: { caso: Ca
     ["Valor anunciado", caso.valorTabela != null ? reais(caso.valorTabela) : null],
     ["Pagamento", caso.pagamento],
     ["Banco (agente financeiro)", caso.banco],
+    ...caso.valoresDoPagamento,
     ["Responsável", quem?.nome ?? null],
     ["Corretor", caso.corretor],
     ["Código", caso.codigo],

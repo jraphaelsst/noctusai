@@ -66,7 +66,7 @@ export default function LeadFicha() {
           const pode = (cmd: string) => ativo && c.acoes.some((a) => a.comando === cmd);
           const abas: SectionTab[] = [
             { key: "resumo", label: "Resumo", render: () => (
-              <ResumoLead caso={c}>
+              <ResumoLead caso={c} aoAbrir={ativo ? abrir : undefined}>
                 <ProximoPasso caso={c} ativo={ativo} rodar={rodar} aoAbrir={abrir} aoProposta={irParaProposta} aoFeito={feito} falhaAqui={!aberta} />
               </ResumoLead>
             ) },

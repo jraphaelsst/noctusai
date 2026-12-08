@@ -3,7 +3,7 @@
  * `/painel`, `/encerrados`). A compact header, then the tab; it opens on "Minhas tarefas". Someone who is not in the team sees a calm
  * sentence, never a broken page; with the module off, the existing leads stay readable and a sentence says it is not on yet.
  */
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { SectionTabsPage, WorkHeader, WorkScreen, type SectionTab } from "@noctusai/lib/components";
 import { useBreadcrumbTrail } from "@noctusai/lib/design-system";
@@ -12,6 +12,9 @@ import { ListSkeleton, Meta, PAGE, useAoAbrir } from "@/processos/components/ui"
 import { ListaLeads } from "@/leads/components/ListaLeads";
 import { PainelLeads } from "@/leads/components/PainelLeads";
 import { Estados } from "@/leads/components/Estados";
+import { Aviso } from "@/leads/components/Aviso";
+import { BotaoNovoLead, GavetaNovoLead } from "@/leads/components/NovoLead";
+import { podeCriarLead } from "@/leads/novoLead";
 import { PARAMS_TAREFAS, ehEquipe, useEuLead, useListaLeads } from "@/leads/hooks";
 
 export default function LeadsLista() {
@@ -28,6 +31,9 @@ export default function LeadsLista() {
   const equipe = ehEquipe(eu.data);
   const minhas = useListaLeads(PARAMS_TAREFAS, equipe);
   const aFazer = minhas.data?.contagens.abas.tarefas ?? 0;
+  const [novoAberto, setNovoAberto] = useState(false);
+  const [cadastrado, setCadastrado] = useState<string | null>(null);
+  const sumir = useCallback(() => setCadastrado(null), []);
 
   if (eu.showSkeleton) return <div className={PAGE}><ListSkeleton rows={4} /></div>;
   if (!eu.data) return <div className={PAGE}><Estados q={eu} vazio={null}>{() => null}</Estados></div>;
@@ -55,11 +61,13 @@ export default function LeadsLista() {
         variant="underline"
         className="space-y-5 [&>[role=tabpanel]]:pt-1"
         header={<>
-          <WorkHeader title="Leads" />
+          <WorkHeader title="Leads" action={podeCriarLead(eu.data) ? <BotaoNovoLead aoClicar={() => setNovoAberto(true)} /> : undefined} />
           {!ativo ? <p className="mt-3 rounded-xl bg-muted px-4 py-3" data-testid="modulo-desligado">O módulo Leads ainda não está ligado nesta organização. Os atendimentos que já existem continuam aqui para consulta.</p> : null}
         </>}
         sections={abas}
       />
+      {novoAberto ? <GavetaNovoLead aoFechar={() => setNovoAberto(false)} aoCriado={(nome) => setCadastrado(`Lead de ${nome} cadastrado.`)} /> : null}
+      {cadastrado ? <Aviso texto={cadastrado} aoSumir={sumir} /> : null}
     </WorkScreen>
   );
 }

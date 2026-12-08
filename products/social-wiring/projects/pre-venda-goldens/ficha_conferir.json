@@ -120,9 +120,32 @@
             ],
             "comando": "salvar_perfil",
             "rotulo": "Salvar perfil"
+          },
+          {
+            "campos": [
+              {
+                "chave": "volta_em",
+                "obrigatorio": true,
+                "tipo": "data"
+              }
+            ],
+            "comando": "remarcar",
+            "rotulo": "Mudar a próxima data"
+          },
+          {
+            "campos": [
+              {
+                "chave": "texto",
+                "obrigatorio": false,
+                "tipo": "texto"
+              }
+            ],
+            "comando": "definir_passo",
+            "rotulo": "Escrever o próximo passo"
           }
         ],
         "atrasado_dias": 0,
+        "captador": null,
         "caso_anterior_id": null,
         "cliente": {
           "nome": "Pessoa 3",
@@ -144,14 +167,20 @@
         "id": "00000000-0000-4000-8000-000000000001",
         "imovel": {
           "codigo": "AP001",
+          "referencia": "AP001",
           "titulo": "Apartamento 3 quartos",
           "valor_centavos": 45000000
         },
         "origem": {
           "fonte": "meta",
-          "rotulo": "meta"
+          "rotulo": "Meta"
         },
+        "passo_livre": null,
+        "passo_padrao": "Conferir a situação",
         "perfil": {},
+        "perfil_campanha": {
+          "imovel_visto": "Apartamento 3 quartos (AP001)"
+        },
         "processos": [],
         "proposta_sugerida": {
           "cliente_id": "00000000-0000-4000-8000-000000000004",
@@ -165,6 +194,7 @@
         "proximo_passo": null,
         "reentrada_em": null,
         "reentradas": 0,
+        "responsavel": null,
         "rotulo": "Conferir",
         "situacao": "conferir",
         "situacao_desde": "2026-12-01T12:00:00+00:00",

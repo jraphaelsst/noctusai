@@ -104,4 +104,31 @@ describe("every command of the sale puts the answered card where its answer says
     // an answer for a row the list never loaded enters only a complete list, and only when it belongs there
     expect(depois.data.some((x) => x.processo_id === resp.processo_id), nome).toBe(!ENCERRADOS.has(alvo));
   });
+  // The "Encerrados" list is a PAGE (30) of an ordered set, newest movement first: a sale that just ended is the newest, so it is on the
+  // page even though the page is partial (total > rows). It must be there at once, not after the refetch.
+  const quemEncerra = ["processo_encerrado", "proposta_recusada", "processo_cancelado", "proposta_desistida"].filter((n) => comandos.includes(n));
+  it("found the commands that end a sale", () => { expect(quemEncerra.length).toBeGreaterThan(0); });
+  it.each(quemEncerra)("%s: a sale that ends enters a PARTIAL 'Encerrados' page at the top, once, and the counters follow", (nome) => {
+    const resp = dados(`cmd_${nome}`) as ComandoResposta;
+    const visao = resp.ficha ?? resp.status!;
+    const velhas = Array.from({ length: 30 }, (_, k) => linhaBase(`00000000-0000-4000-8000-00000000e${String(k).padStart(3, "0")}`, "concluida", k + 1, !resp.ficha));
+    const ordenadas = [...velhas].sort((a, b) => Date.parse(String((b as ProcessoItemCompleto).ultima_atividade_em ?? (b as { atualizado_em?: string }).atualizado_em)) - Date.parse(String((a as ProcessoItemCompleto).ultima_atividade_em ?? (a as { atualizado_em?: string }).atualizado_em)));
+    const base = listaCom("x", "nova", !resp.ficha);
+    const antes: Lista = { ...base, data: ordenadas, total: 45, meta: { ...base.meta, contadores: { ...base.meta.contadores, encerrados: 45, todos: 45 } } };
+    const depois = aplicarNaLista(antes, { filtro: "encerrados", q: "", limite: 30 }, resp, {})!;
+    const onde = depois.data.map((x, k) => [x.processo_id, k] as const).filter(([id]) => id === resp.processo_id);
+    expect(onde, `${nome}: aparece uma vez na pagina de Encerrados`).toHaveLength(1);
+    expect(onde[0]![1], `${nome}: e a mais recente, no topo`).toBe(0);
+    expect(codigoDoItem(depois.data[0]!)).toBe(visao.status?.codigo ?? codigoDoItem(depois.data[0]!));
+    expect(depois.total).toBe(46);
+  });
+
+  it("a sale whose movement is older than every row of the partial page would sort AFTER it: it is left to the refetch", () => {
+    const resp = dados("cmd_processo_encerrado") as ComandoResposta;
+    const novas = Array.from({ length: 30 }, (_, k) => linhaBase(`00000000-0000-4000-8000-00000000f${String(k).padStart(3, "0")}`, "concluida", 5_000_000 + k, !resp.ficha));
+    const base = listaCom("x", "nova", !resp.ficha);
+    const antes: Lista = { ...base, data: novas.reverse(), total: 45 };
+    const depois = aplicarNaLista(antes, { filtro: "encerrados", q: "", limite: 30 }, resp, {})!;   // the page holds only later movements than the golden's
+    expect(depois.data.some((x) => x.processo_id === resp.processo_id)).toBe(false);
+  });
 });

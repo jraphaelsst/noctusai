@@ -13,7 +13,7 @@ The module ships **off**: no configuration row means off. Definitions (reasons, 
 Base path `/api/assistant/pre-venda`, tier `service`, behind the same two-hop door as `/api/assistant/processos` (platform `noc_` token with scope
 `processos:*`, plus the signed user assertion `X-Noctus-User-Assertion`, bound to the method, path with query and body). Writes carry
 `Idempotency-Key: <uuid>` (422 `idempotency_key_obrigatoria` otherwise); replaying a key with the same body returns the original response with
-header `Idempotent-Replayed: true` and writes nothing; the same key with another body is 422 `idempotency_key_reuse`.
+header `Idempotent-Replayed: true` and writes nothing; the same key with another body is 422 `idempotency_key_reuse`. 503 `servico_indisponivel`.
 
 Success body: `{"data": ...}` (the list is the exception: its body is `{itens, contagens, cursor}` at the top level). Error body:
 `{"detail": "<pt-BR>", "code": "<code>", ...extra}`.
@@ -47,6 +47,9 @@ News may be recorded before the due day. A visit counts (`visitas`) only when co
 | GET `/equipe` | staff | | `{data: [{user_id, nome, papeis[]}]}` |
 | PUT `/equipe/{user_id}` | `dono` | `{papeis: ["coordenacao"\|"gerencia", ...]}` | `{data: {user_id, nome, papeis[]}}` (422 `participante_invalido` for a non member) |
 | GET `/corretores` | staff | | `{data: [{id, nome}], total}`: the active broker roster the lead module already has |
+| GET `/origens` | staff | | `{data: [{slug, label, categoria, destaque}], total}`: the org's active lead sources (`lead_sources`), portals (`categoria` `portal`) and Meta (`slug` starting `meta`) first with `destaque: true`, then the rest by their order |
+| POST `/leads` | `coordenacao`, `gerencia` (`dono` too) | `{nome, telefone, origem, imovel_codigo?, corretor_id?}` | `201 {data: <lead result, section 5a>}` (a case opened) or `200` (re-entry); replay returns the first answer |
+| GET `/imoveis/{codigo}` | staff | | `{data: {conhecido, codigo, titulo, captador: {id, nome, origem}|null, sugerido: id|null}}`: what the "Novo lead" form may suggest once a property is named (section 5b); nothing is asked of Vista |
 | GET `/` | staff | `aba`, `q`, `situacao`, `corretor`, `limit` (1..100, default 30), `cursor` | `{itens[], contagens, cursor}` |
 | GET `/numeros` | staff | | `{data: {totais, por_situacao[], por_corretor[], encerramentos[], silencio}}` |
 | GET `/{id}` | staff | | `{data: <case body, section 6>}` |
@@ -89,9 +92,30 @@ today in America/Sao_Paulo.
 | `conferir` | `gerencia` | **req** `situacao` (`com_corretor`\|`visita_marcada`\|`visitou`\|`sem_resposta`\|`novo`), `data` only with `visita_marcada`, `corretor_id` (active roster broker: **required** when the case has no broker and `situacao` is not `novo`, otherwise optional and recorded when named; 422 `corretor_invalido`) | `conferir` | the stated situation and broker (`visitou` counts one visit). Due today, except `visita_marcada` with a `data` (day after the visit) and `novo` (no due day). `visita_marcada` without a `data` keeps `visita_em` empty and comes back to the person today (task "Confirmar a visita") |
 | `anotar` | `coordenacao`, `gerencia` | **req** `texto` | any existing case | history line, dossier note |
 | `salvar_perfil` | `coordenacao`, `gerencia` | `campos` (object, keys from `criterios[]`; null or "" clears) | open | profile saved in the dossier |
+| `remarcar` | the role that works the case's CURRENT situation (`coordenacao` in `novo`, `gerencia` in the others; `dono` always) | **req** `volta_em` (>= today: today and overdue ones are fine) | any open case with a due day | only the due day changes (event `retorno_remarcado`); never the stage, the wording or the standard buttons. 422 `data_invalida` for a past day |
+| `definir_passo` | same as `remarcar` | `texto` (<= 300 chars; blank or null = back to the standard step) | any open case (not `proposta`/`encerrado`) | a free-text NEXT STEP for this case only (events `proximo_passo_escrito {passo_id}` / `proximo_passo_limpo`; the text lives in the dossier). It replaces the task wording on the case, the rows and "Minhas tarefas"; it never moves the stage and never hides or unlocks a standard button; any standard step that completes (or `tentar_depois`) returns the case to the standard wording. Clearing with nothing written is 409 |
 
 From `conferir`, `encerrar` and `registrar_proposta` work with no broker. The action's `campos` expose `corretor_id` (type `corretor`, `obrigatorio` true while no broker is known). Refused moves are 409 `transicao_invalida`; a role outside the table is 403 `papel_insuficiente`. Events carry ids, enums and dates only: free text (notes,
 next step, reason text, profile values) lives in the dossier table and is shown in `historico`.
+
+## 5a. Adding a lead by hand (`POST /leads`)
+
+Not a case command: it creates the lead and its case in one step. `Idempotency-Key` required (the same key and body twice creates ONE lead and ONE case: the lead id is
+`uuid5(effective key, "lead")` and the case id is the intake's own `uuid5(org, lead_id)`, so even two concurrent submits converge). The module must be on
+(403 `modulo_desligado`); the roles are those of `anotar` (`coordenacao`, `gerencia`; `dono` always); `admin` reads only. Body (strict, an unknown field is 422):
+`nome` (1..120 chars, required), `telefone` (required, must normalise to a phone number, else 422 `campo_invalido`), `origem` (required: the `slug` of an active
+`lead_sources` row of this org, else 422 `origem_invalida`; read the choices from `GET /origens`, never hardcode them), `imovel_codigo` (optional; when sent it must be a
+known property, else 422 `imovel_invalido`), `corretor_id` (optional; an active roster broker, else 422 `corretor_invalido`).
+
+The lead is made by the SAME service as `POST /api/leads` (`leads_service.create_lead` + `clientes_service.attach_lead_now`): no second person resolution; the person is
+attached before the answer. The case is opened **at once**, as `novo` (with the broker when one was named), with a `lead_recebido` event whose data carries
+`cadastro: "manual"` and whose metadata carries `actor_kind: "user"`, `actor_id` (who created it) and `source: "manual"`; the history reads "Lead cadastrado à mão". It does
+**not** depend on `entrada.ativo`, `entrada.fontes` or `entrada.desde`: those govern only the automatic intake. The intake never opens a second case for the lead (the case already
+holds it).
+
+Result `{caso_id, lead_id, cliente_id, reentrada: bool, situacao, origem: {slug, label}, caso: <case body, section 6>}` (the body lets the screen write the new row into its lists at once). When the person already has an **open** case the lead is still saved, a
+`reentrada_registrada` event is appended to that case (who created it recorded), `reentrada: true`, `caso_id` is the EXISTING case and the status is 200 (not 201): the screen says
+so and takes the user to that case. If the person cannot be attached the lead is kept and the answer is 503 `servico_indisponivel`; the same key tried again continues from the saved lead.
 
 ## 6. The case body (`GET /{id}` and every command response)
 
@@ -111,13 +135,30 @@ next step, reason text, profile values) lives in the dossier table and is shown 
 ```
 
 `acoes` holds only what this caller may do right now, with the fields to ask for; screens render it as sent. `campo.tipo`: `corretor`, `data`, `booleano`,
-`texto`, `texto_longo`, `enum`, `uuid`, `objeto`. `opcoes` is `[{valor, rotulo}]` (for `corretor`, the active roster). `principal` marks the action to make large.
+`texto`, `texto_longo`, `enum`, `uuid`, `objeto`. `opcoes` is `[{valor, rotulo}]` (for `corretor`, the active roster). `principal` marks the action to make large. `remarcar` and `definir_passo` are listed (so a screen knows to show the two small icons) but are never buttons or menu items.
+
+### 5b. The ficha: campaign, captador, responsável (derived on read, no event, no backfill)
+
+- `imovel: {codigo, titulo, valor_centavos|null, referencia|null}`: `referencia` is the Vista reference (e.g. `ONE0000`) shown apart from `titulo`; a launch name with no
+  Vista record is `{codigo: name, titulo: name, referencia: null}` (a name, no reference, no captador, no error).
+- `perfil_campanha: {criterio: texto}`: what the campaign already tells, from the NEWEST lead of the person that carries form answers and from the property:
+  `imovel_visto`, `regiao` (the answered region, else the property's city; a yes/no answer is not a region), `faixa_valor` (the answered budget, never the property's price),
+  `prazo` (the buying phase answered), `quartos`, `operacao` (only when the property is exactly one of sale / rent). A key the person already answered (`perfil`) is left out:
+  the person's answer always wins and the campaign never overwrites it. Nothing is invented; a key with nothing known is absent. The screen labels these as "da campanha".
+- `captador: {id, nome, origem} | null`: the property's captador is its MAIN broker as the ad-lead intake stored it (Vista's `CodigoCorretor`, the property's
+  `Agenciador`: the `imovel_corretores` row with `papel = principal`), resolved to an ACTIVE roster broker: `origem: "vista"`. A principal the org's fallback chose
+  (`principal_origem = fallback`, Vista did not inform one) is `origem: "padrao"`: shown as "padrao", never as a captador, never preselected. `sugerido` (on
+  `GET /imoveis/{codigo}`) is the id a form may preselect, only for `origem: "vista"`. The per-broker `agenciador` flag of the roster is not used (it says what a person is).
+- `responsavel: {id, nome} | null`: `entrada.responsavel_id` while the case is open and has no broker; derived, no event, no notification; distribution (`designar`) still happens.
+- `passo_livre|null`, `passo_padrao|null`: the free next step and the standard wording behind it. `tarefa` is the free text when one is written (and the case has a task today).
+- `origem.rotulo` is the source's own label (`lead_sources.label`), else the slug spelled out.
+
 
 ## 7. Configuration (`conteudo`, every key optional; an empty object is valid)
 
 ```
 {ativo: bool (default false),
- entrada: {ativo: bool, desde: ISO date|datetime, conferir_ate: ISO date|null, fontes: [lead source slug]},
+ entrada: {ativo: bool, desde: ISO date|datetime, conferir_ate: ISO date|null, fontes: [lead source slug], responsavel_id?: uuid (an active roster broker; 422 otherwise)},
  motivos: [{chave, rotulo}],
  rotulos: {situacoes: {situacao: text}}}
 ```
@@ -129,5 +170,5 @@ known to the roster, the case starts with it.
 ## 8. Errors
 
 401 `token_invalido`, `assertion_ausente`, `assertion_invalida`, `assertion_expirada`, `assertion_replay`. 403 `scope_missing`, `issuer_not_allowed`, `org_sem_processos`, `usuario_inativo`,
-`papel_insuficiente`, `modulo_desligado`. 404 `nao_encontrado`, `comando_desconhecido`. 409 `versao_desatualizada`, `transicao_invalida`. 422 `campo_invalido`,
-`motivo_obrigatorio`, `corretor_invalido`, `participante_invalido`, `expected_version_obrigatorio`, `idempotency_key_obrigatoria`, `idempotency_key_reuse`.
+`papel_insuficiente`, `modulo_desligado`. 404 `nao_encontrado`, `comando_desconhecido`. 409 `versao_desatualizada`, `transicao_invalida`. 422 `campo_invalido`, `origem_invalida`, `imovel_invalido`,
+`motivo_obrigatorio`, `corretor_invalido`, `participante_invalido`, `expected_version_obrigatorio`, `idempotency_key_obrigatoria`, `idempotency_key_reuse`. 503 `servico_indisponivel`.
