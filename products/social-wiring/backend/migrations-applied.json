@@ -120,6 +120,8 @@
     "389_ads_period_reach.sql": "d37fb70bb9504d270cccdf907f5488ee144a8a5490c46806c3014fc52728db9c",
     "390_decisions.sql": "a0dd8ee3afaccfea7d0010e0331ff7d740b5eb7eeefec37bbee6a064dfc10ce3",
     "391_ads_meeting_brief.sql": "a888c6f2733fdaee03fd7f062909df5e9c52cc08eaefef9e9dcbd983cc11460b",
-    "404_processo_rev7_lista.sql": "6e2e9c25ba3607f4d6d94c478d3ab949deaecb455a503f847f1d8cb8314ebd30"
+    "404_processo_rev7_lista.sql": "6e2e9c25ba3607f4d6d94c478d3ab949deaecb455a503f847f1d8cb8314ebd30",
+    "405_processo_rev8_responsavel_padrao.sql": "c6b1fd715b6a2da1f2d37ead350d4da674d5308da6f5652a62c4ab34ef604290",
+    "406_jobs_lease_ownership.sql": "f579ee5feb5648e59ce60d64f50df3aadbf0cd491257fcb3aad5f8ab36af749d"
   }
 }

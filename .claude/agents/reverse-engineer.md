@@ -46,7 +46,7 @@ Produce an evidence-tagged map of the target app good enough that a build contra
 - **Reuse the platform's taxonomy** (Biblioteca de virais `FORMATOS_VIDEO` / `GATILHOS`), never invent one; rank on two axes, not plays alone. → `§3` · `§5`
 
 ## Return (short form)
-Files written (private study vs repo) · counts (routes, pages captured, endpoints by safety class, entities, C/I/U) · top findings · the "never call" list · S0 legal notes · open questions for the owner · what the procedure got wrong this run (feeds `noc-learn-refine`).
+Files written (private study vs repo) · counts (routes, pages captured, endpoints by safety class, entities, C/I/U after the recheck pass: `noctus.dev.absorb_check action=marks`) · top findings · the "never call" list · S0 legal notes · open questions for the owner · what the procedure got wrong this run (feeds `noc-learn-refine`).
 
 ## Owned KB depth (canonical territory)
 `KB § PATTERNS/common/app-reverse-engineering.md` (technique, stages, safety classes, gotchas) · `KB § PATTERNS/common/reverse-engineering-craft.md` (legal frame, notations, API inference, JTBD, worked examples) · `KB § PATTERNS/common/instagram-content-analysis.md` (IG post/profile procedure depth).

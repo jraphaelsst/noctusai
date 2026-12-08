@@ -1,0 +1,23 @@
+# Agent inbox organ (`noctusai_lib.domain.agent_inbox`)
+
+> The seed organ for always-on agents: a durable inbox per (org, agent, subject), batched claims under a fencing lease, one recorded outcome per run, one-shot timers, approvals that return as events, a master switch with a send mode, and an append-only lifecycle log. Decision record: `project-history/decisions/2026-12/always-on-agents-adr.md`. Public source of the idea: https://claude.com/resources/articles/building-always-on-agents
+
+## Use
+
+```python
+store = build_agent_inbox_store(AgentInboxConfig(schema="my_product"))
+svc = AgentInboxService(store, cfg, approvals=approvals, decider=decider, sink=sink)
+svc.set_switch(org, agent, True, actor=user, reason="go live", send_mode="approval")   # default OFF, default mode quiet
+svc.receive(org, agent, subject, kind="alert", source="platform", source_id="evt-1", payload={...})
+svc.tick(handler, "worker-1")   # dispatcher pass: timers, sweep, send retry, runs
+```
+
+Host duties: schedule `tick`; give the sink (outbox) and decider; call `decide_approval(org, approval_id, approve=..., actor_id=...)` from the human's action (the only door; the approvals organ is a mirror).
+
+## Rules
+
+- Outcomes: `send | quiet | needs_approval | failed`, each with a reason. Quiet is normal. The switch and mode are enforced at finish.
+- Limits are `AgentInboxConfig` fields with conservative defaults: `max_batch_events` 10, `max_batch_bytes` 262144, `max_payload_bytes` 65536, `max_event_age_s` 24 h, `send_max_age_s` 24 h, `daily_run_cap` 20 per inbox, `agent_daily_run_cap` 200 per org+agent, 6 attempts, retry backoff 60 s x2 capped 3600 s with jitter, `read_limit` 200 / `max_read_limit` 1000.
+- Leases and approval expiry use the database clock (`lease_clock="db"`); tests use `host`.
+- Refusals are `AppException`s (`LeaseLost`, `SendNotAllowed`, `SwitchOff`, `PayloadTooLarge`, ...).
+- A migration is rendered with `agent_inbox_migration(cfg)`; 19 SECURITY DEFINER RPCs, service role only.

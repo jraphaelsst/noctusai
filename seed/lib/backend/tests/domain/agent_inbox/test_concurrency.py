@@ -1,0 +1,373 @@
+"""Two-session proofs on a REAL Postgres server (PGlite is one connection and cannot show them): copied from the event-store
+concurrency suite -- `disposable_postgres`, one connection per session, the second session's wait observed on
+`pg_stat_activity` (never a sleep). Skips VISIBLY when no server exists; under NOC_REQUIRE_REAL_PG=1 (CI) that is an error.
+
+Proved here: finish vs sweep at expiry (both orders), two claimers on one inbox (fresh, expired lease, cap minus one), approval
+decide vs expire (both orders), switch off vs finish(send) (both orders), timer cancel vs fire (both orders), same-key receives
+and a receive during an open claim, and claim across inboxes (one open claim must not starve the others).
+"""
+from __future__ import annotations
+
+import json
+import threading
+import uuid
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from noctusai_lib.domain.agent_inbox import AgentInboxConfig, agent_inbox_migration
+from noctusai_lib.testing.pglite import real_pg_required
+from noctusai_lib.testing.pgserver import SUPABASE_ROLE_STUBS, disposable_postgres
+
+psycopg2 = __import__("psycopg2") if real_pg_required() else pytest.importorskip("psycopg2")
+
+S = "ain_conc"
+T0 = datetime(2026, 12, 7, 12, 0, 0, tzinfo=timezone.utc)
+AGENT = "watch"
+
+
+def T(seconds: float) -> str:
+    return (T0 + timedelta(seconds=seconds)).isoformat()
+
+
+@pytest.fixture(scope="module")
+def dsn():
+    with disposable_postgres() as found:
+        if found is None:
+            pytest.skip("no Postgres server (set NOCTUS_TEST_PG_DSN or install initdb/pg_ctl) -- the two-session proofs did not run")
+        setup = psycopg2.connect(found)
+        setup.autocommit = True
+        with setup.cursor() as c:
+            c.execute(f"DROP SCHEMA IF EXISTS {S} CASCADE")
+            c.execute(SUPABASE_ROLE_STUBS)
+            c.execute(f"CREATE SCHEMA {S}")
+            c.execute(agent_inbox_migration(AgentInboxConfig(schema=S)))
+        setup.close()
+        yield found
+
+
+class Sessions:
+    def __init__(self, dsn: str) -> None:
+        self.dsn, self.org, self._open = dsn, str(uuid.uuid4()), []
+        self.admin = self.conn(True)
+
+    def conn(self, autocommit: bool = False):
+        c = psycopg2.connect(self.dsn)
+        c.autocommit = autocommit
+        self._open.append(c)
+        return c
+
+    def close(self) -> None:
+        for c in self._open:
+            c.close()
+
+    def rpc(self, conn, name: str, row: dict, org="__org__"):
+        org = self.org if org == "__org__" else org
+        with conn.cursor() as c:
+            c.execute(f"SELECT {S}.ain_{name}(%s::uuid, %s::jsonb)", (org, json.dumps(row)))
+            return c.fetchone()[0]
+
+    def one(self, sql: str, *args):
+        with self.admin.cursor() as c:
+            c.execute(sql, args)
+            return c.fetchone()[0]
+
+    def count(self, table: str, where: str = "true") -> int:
+        return self.one(f"SELECT count(*) FROM {S}.ain_{table} WHERE org_id = %s AND {where}", self.org)
+
+    def threaded(self, conn, name: str, row: dict):
+        box: dict = {}
+
+        def run() -> None:
+            try:
+                box["out"] = self.rpc(conn, name, row)
+            except Exception as exc:  # noqa: BLE001 - handed to the asserting thread below
+                box["err"] = exc
+
+        t = threading.Thread(target=run)
+        t.start()
+        return t, box
+
+    def await_lock(self, conn, thread: threading.Thread) -> None:
+        """Block until `conn`'s backend waits on a lock held by another session (observed, not slept)."""
+        pid = conn.get_backend_pid()
+        while thread.is_alive():
+            if self.one("SELECT wait_event_type FROM pg_stat_activity WHERE pid = %s", pid) == "Lock":
+                return
+        pytest.fail("the second session finished without waiting: nothing serialized it")
+
+    def finish_threaded(self, thread: threading.Thread) -> None:
+        thread.join(15)
+        assert not thread.is_alive(), "the waiting session never woke"
+
+    # seeding (autocommit admin session) ------------------------------------------------------------------------------------
+    def switch(self, enabled: bool = True, *, mode: str = "auto", at: float = 0, **kw) -> dict:
+        return self.rpc(self.admin, "switch_set", {"agent_key": AGENT, "enabled": enabled, "actor": "u", "reason": "t", "now": T(at),
+                                                    "send_mode": mode, **kw})
+
+    def receive(self, sid: str, *, subject: str = "s1", at: float = 1, conn=None) -> dict:
+        return self.rpc(conn or self.admin, "receive", {"agent_key": AGENT, "subject_key": subject, "kind": "alert", "source": "src",
+                                                         "source_id": sid, "now": T(at), "max_hop": 3})
+
+    def claim(self, worker: str = "w", *, at: float = 2, conn=None, **kw) -> dict:
+        return self.rpc(conn or self.admin, "claim", {"worker_id": worker, "agent_key": AGENT, "now": T(at), "lease_s": 300,
+                                                       "max_attempts": 3, "default_cap": 20, **kw})
+
+    def finish(self, run: dict, outcome: str = "quiet", *, at: float = 3, conn=None, **kw) -> dict:
+        return self.rpc(conn or self.admin, "finish", {"run_id": run["id"], "generation": run["generation"], "outcome": outcome,
+                                                        "reason": "because", "now": T(at), **kw})
+
+
+@pytest.fixture
+def ss(dsn):
+    s = Sessions(dsn)
+    yield s
+    s.close()
+
+
+# -- finish vs sweep at expiry ----------------------------------------------------------------------------------------------
+
+
+def test_finish_in_time_beats_a_sweep_that_would_expire_the_run(ss):
+    ss.switch()
+    ss.receive("e1")
+    run = ss.claim()["run"]
+    a, b = ss.conn(), ss.conn()
+    assert ss.finish(run, at=100, conn=a)["changed"] is True  # the lease was still live for the finisher's clock; A holds the locks
+    swept = ss.rpc(b, "sweep", {"now": T(400), "max_attempts": 3})
+    assert swept["expired_runs"] == 0  # the locked inbox is skipped, never half-expired
+    a.commit()
+    b.commit()
+    assert ss.count("runs", "status = 'finished' AND outcome = 'quiet'") == 1 and ss.count("inbox_events", "status = 'done'") == 1
+    assert ss.count("events", "event = 'run_expired'") == 0
+
+
+def test_a_sweep_that_expired_the_run_first_makes_the_late_finish_stale(ss):
+    ss.switch()
+    ss.receive("e1")
+    run = ss.claim()["run"]
+    b, a = ss.conn(), ss.conn()
+    assert ss.rpc(b, "sweep", {"now": T(400), "max_attempts": 3})["expired_runs"] == 1  # B holds the run and the inbox
+    t, box = ss.threaded(a, "finish", {"run_id": run["id"], "generation": run["generation"], "outcome": "quiet", "reason": "r", "now": T(100)})
+    ss.await_lock(a, t)
+    b.commit()
+    ss.finish_threaded(t)
+    a.rollback()
+    assert "ain_stale_lease" in str(box["err"])
+    assert ss.count("runs", "status = 'expired'") == 1 and ss.count("inbox_events", "status = 'pending'") == 1  # released for the next run
+
+
+# -- two claimers on one inbox ----------------------------------------------------------------------------------------------
+
+
+def one_live_run(ss) -> None:
+    assert ss.count("runs", "status = 'running'") == 1
+
+
+def test_two_claimers_on_a_fresh_inbox_take_one_run(ss):
+    ss.switch()
+    ss.receive("e1")
+    a, b = ss.conn(), ss.conn()
+    assert ss.claim("wa", conn=a)["claimed"] is True
+    assert ss.claim("wb", conn=b)["claimed"] is False  # the open claim holds the inbox row
+    a.commit()
+    b.commit()
+    assert ss.claim("wc")["claimed"] is False
+    one_live_run(ss)
+    assert ss.count("runs") == 1
+
+
+def test_two_claimers_on_an_expired_lease_take_one_new_generation(ss):
+    ss.switch()
+    ss.receive("e1")
+    assert ss.claim("dead")["claimed"] is True
+    a, b = ss.conn(), ss.conn()
+    won = ss.claim("wa", at=400, conn=a)
+    assert won["claimed"] is True and won["run"]["generation"] == 2
+    assert ss.claim("wb", at=401, conn=b)["claimed"] is False
+    a.commit()
+    b.commit()
+    one_live_run(ss)
+    assert ss.count("runs", "status = 'expired'") == 1 and ss.count("runs") == 2
+
+
+def test_two_claimers_one_slot_under_the_cap_start_one_run(ss):
+    ss.switch(daily_cap=2)
+    ss.receive("e1")
+    first = ss.claim()["run"]
+    ss.finish(first)
+    ss.receive("e2", at=10)
+    a, b = ss.conn(), ss.conn()
+    assert ss.claim("wa", at=11, conn=a)["claimed"] is True
+    assert ss.claim("wb", at=12, conn=b)["claimed"] is False
+    a.commit()
+    b.commit()
+    assert ss.count("runs") == 2  # cap minus one: exactly one more run, never two
+
+
+def test_two_claimers_on_two_inboxes_of_one_agent_cannot_both_slip_under_the_agent_cap(ss):
+    ss.switch(daily_cap=1)  # one run per day for the whole agent
+    ss.receive("e1", subject="s1")
+    ss.receive("e2", subject="s2")
+    a, b = ss.conn(), ss.conn()
+    assert ss.claim("wa", at=3, conn=a)["claimed"] is True
+    thread, box = ss.threaded(b, "claim", {"worker_id": "wb", "agent_key": AGENT, "now": T(4), "lease_s": 300, "max_attempts": 3,
+                                           "default_cap": 20})
+    ss.await_lock(b, thread)  # the second claimer waits on the agent, it does not read a stale count
+    a.commit()
+    ss.finish_threaded(thread)
+    b.commit()
+    assert box["out"]["claimed"] is False and ss.count("runs") == 1
+
+
+# -- approval decide vs expire ----------------------------------------------------------------------------------------------
+
+
+def pending_approval(ss) -> dict:
+    ss.switch()
+    ss.receive("e1")
+    run = ss.claim()["run"]
+    return ss.finish(run, "needs_approval", at=10, draft={"text": "x"}, summary={"a": 1}, approval_ttl_s=60)["approval"]  # expires T(70)
+
+
+def test_a_decision_in_time_wins_over_a_sweep_that_would_expire_it(ss):
+    approval = pending_approval(ss)
+    a, b = ss.conn(), ss.conn()
+    out = ss.rpc(a, "approval_decide", {"approval_id": approval["id"], "decision": "approved", "actor": "u", "now": T(30), "max_hop": 3})
+    assert out["accepted"] is True
+    assert ss.rpc(b, "sweep", {"now": T(100), "max_attempts": 3})["expired_approvals"] == 0  # the decided row is skipped
+    a.commit()
+    b.commit()
+    assert ss.count("approvals", "status = 'decided'") == 1 and ss.count("inbox_events", "kind = 'approval'") == 1
+
+
+def test_a_sweep_that_expired_the_approval_first_makes_the_decision_late(ss):
+    approval = pending_approval(ss)
+    b, a = ss.conn(), ss.conn()
+    assert ss.rpc(b, "sweep", {"now": T(100), "max_attempts": 3})["expired_approvals"] == 1
+    t, box = ss.threaded(a, "approval_decide", {"approval_id": approval["id"], "decision": "approved", "actor": "u", "now": T(30), "max_hop": 3})
+    ss.await_lock(a, t)
+    b.commit()
+    ss.finish_threaded(t)
+    a.commit()
+    assert box["out"]["accepted"] is False and box["out"]["status"] == "expired"
+    assert ss.count("inbox_events", "kind = 'approval'") == 0  # a late decision leaves no event, so no send
+
+
+# -- switch off vs finish(send) ---------------------------------------------------------------------------------------------
+
+
+def test_a_send_finished_before_the_switch_went_off_stands(ss):
+    ss.switch()
+    ss.receive("e1")
+    run = ss.claim()["run"]
+    a, b = ss.conn(), ss.conn()
+    assert ss.finish(run, "send", at=10, conn=a, draft={"text": "x"})["changed"] is True  # holds the switch row FOR SHARE
+    t, box = ss.threaded(b, "switch_set", {"agent_key": AGENT, "enabled": False, "actor": "u", "reason": "stop", "now": T(11)})
+    ss.await_lock(b, t)
+    a.commit()
+    ss.finish_threaded(t)
+    b.commit()
+    assert ss.count("runs", "outcome = 'send'") == 1 and ss.one(f"SELECT enabled FROM {S}.ain_switches WHERE org_id = %s", ss.org) is False
+
+
+def test_a_switch_turned_off_first_refuses_the_waiting_send(ss):
+    ss.switch()
+    ss.receive("e1")
+    run = ss.claim()["run"]
+    b, a = ss.conn(), ss.conn()
+    assert ss.rpc(b, "switch_set", {"agent_key": AGENT, "enabled": False, "actor": "u", "reason": "stop", "now": T(5)})["changed"] is True
+    t, box = ss.threaded(a, "finish", {"run_id": run["id"], "generation": run["generation"], "outcome": "send", "reason": "r",
+                                        "draft": {"text": "x"}, "now": T(10)})
+    ss.await_lock(a, t)
+    b.commit()
+    ss.finish_threaded(t)
+    a.rollback()
+    assert "ain_switch_off" in str(box["err"]) and ss.count("runs", "outcome = 'send'") == 0
+
+
+# -- timer cancel vs fire ---------------------------------------------------------------------------------------------------
+
+
+def set_timer(ss) -> str:
+    return ss.rpc(ss.admin, "timer_set", {"agent_key": AGENT, "subject_key": "s1", "label": "t", "due_at": T(10), "now": T(1),
+                                           "max_timers": 5})["timer"]["id"]
+
+
+def test_a_cancel_that_holds_the_timer_makes_the_fire_skip_it(ss):
+    tid = set_timer(ss)
+    a, b = ss.conn(), ss.conn()
+    assert ss.rpc(a, "timer_cancel", {"timer_id": tid, "actor": "u", "now": T(5)})["changed"] is True
+    assert ss.rpc(b, "timers_fire", {"now": T(20), "max_hop": 3})["fired"] == 0
+    a.commit()
+    b.commit()
+    assert ss.count("timers", "status = 'cancelled'") == 1 and ss.count("inbox_events") == 0
+
+
+def test_a_fire_that_holds_the_timer_makes_the_cancel_report_it_fired(ss):
+    tid = set_timer(ss)
+    b, a = ss.conn(), ss.conn()
+    assert ss.rpc(b, "timers_fire", {"now": T(20), "max_hop": 3})["fired"] == 1
+    t, box = ss.threaded(a, "timer_cancel", {"timer_id": tid, "actor": "u", "now": T(21)})
+    ss.await_lock(a, t)
+    b.commit()
+    ss.finish_threaded(t)
+    a.commit()
+    assert box["out"]["changed"] is False and box["out"]["timer"]["status"] == "fired"
+    assert ss.count("inbox_events", "kind = 'timer'") == 1
+
+
+# -- receives ---------------------------------------------------------------------------------------------------------------
+
+
+def test_two_receives_of_one_key_store_one_event(ss):
+    a, b = ss.conn(), ss.conn()
+    first = ss.receive("same", conn=a)
+    t, box = ss.threaded(b, "receive", {"agent_key": AGENT, "subject_key": "s1", "kind": "alert", "source": "src", "source_id": "same",
+                                         "now": T(2), "max_hop": 3})
+    ss.await_lock(b, t)
+    a.commit()
+    ss.finish_threaded(t)
+    b.commit()
+    assert first["created"] is True and box["out"]["created"] is False
+    assert ss.count("inbox_events") == 1 and ss.count("events", "event = 'event_received'") == 1
+
+
+def test_a_receive_during_an_open_claim_waits_for_the_next_run(ss):
+    ss.switch()
+    ss.receive("e1")
+    a, b = ss.conn(), ss.conn()
+    run = ss.claim("wa", conn=a)
+    t, box = ss.threaded(b, "receive", {"agent_key": AGENT, "subject_key": "s1", "kind": "alert", "source": "src", "source_id": "e2",
+                                         "now": T(3), "max_hop": 3})
+    ss.finish_threaded(t)  # the claim does not block a new event
+    assert box["out"]["created"] is True
+    a.commit()
+    b.commit()
+    assert [e["source_id"] for e in run["events"]] == ["e1"]
+    ss.finish(run["run"], at=4)
+    nxt = ss.claim("wb", at=5)
+    assert nxt["claimed"] is True and [e["source_id"] for e in nxt["events"]] == ["e2"]
+
+
+# -- claim across inboxes ---------------------------------------------------------------------------------------------------
+
+
+def test_one_open_claim_does_not_starve_the_other_inboxes(ss):
+    ss.switch()
+    for i in range(4):
+        ss.receive(f"e{i}", subject=f"s{i}", at=1 + i)
+    sessions = [ss.conn() for _ in range(3)]
+    claimed = [ss.claim(f"w{i}", at=10, conn=c) for i, c in enumerate(sessions)]  # all three open at once
+    assert [c["claimed"] for c in claimed] == [True, True, True], "an open claim locked inboxes it did not take"
+    assert len({c["run"]["inbox_id"] for c in claimed}) == 3
+    for c in sessions:
+        c.commit()
+    assert ss.count("runs", "status = 'running'") == 3
+
+
+def test_public_anon_and_authenticated_execute_no_helper_and_service_role_runs_every_rpc(ss):
+    from .test_sql import HELPER_LEAK_SQL, RPC_LEAK_SQL
+
+    assert ss.one(HELPER_LEAK_SQL.replace("'ainx'", f"'{S}'")) == []
+    assert ss.one(RPC_LEAK_SQL.replace("'ainx'", f"'{S}'")) == []
