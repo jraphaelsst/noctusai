@@ -112,7 +112,8 @@ def test_every_products_walk_declares_its_scope():
     unmarked = []
     # Tools AND the toolkit's own real-repo tests: the TS-corpus test walked asleep
     # products too, and only surfaced when p-studio's wake-up ran the full suite.
-    for path in sorted([*(toolkit / "tools" / "noctus" / "dev").glob("*.py"), *(toolkit / "tests").glob("*.py")]):
+    for path in sorted([*(toolkit / "tools" / "noctus" / "dev").glob("*.py"), *(toolkit / "tests").glob("*.py"),
+                        *(REPO / "seed").glob("*/backend/tests/**/*.py")]):
         if path.name in ("product_scope.py", "test_product_scope.py"):
             continue
         lines = path.read_text(encoding="utf-8").splitlines()
@@ -123,3 +124,20 @@ def test_every_products_walk_declares_its_scope():
             if "product-scope:" not in window:
                 unmarked.append(f"{path.name}:{i + 1}: {line.strip()}")
     assert not unmarked, "products/ walks without a `# product-scope:` marker:\n" + "\n".join(unmarked)
+
+
+def test_seed_tests_that_walk_the_product_registry_declare_their_scope():
+    """The start.sh registry names asleep products too: two seed suites parametrized over it kept checking them."""
+    unmarked = [str(p.relative_to(REPO)) for p in sorted((REPO / "seed").glob("*/backend/tests/**/test_per_product_*.py"))
+                if "in parse_products_registry()" in p.read_text(encoding="utf-8")
+                and "product-scope:" not in p.read_text(encoding="utf-8")]
+    assert not unmarked, unmarked
+
+
+def test_the_report_sees_a_ci_workflow_that_still_starts_jobs_for_asleep_products(tmp_path):
+    wf = tmp_path / ".github/workflows/test.yml"
+    wf.parent.mkdir(parents=True)
+    wf.write_text("jobs:\n  t:\n    strategy:\n      matrix:\n        product:\n          - zzz\n")
+    assert ps.ci_starts_jobs_for_asleep(tmp_path) is True
+    wf.write_text(wf.read_text() + "        exclude: ${{ fromJSON(needs.changes.outputs.asleep_matrix) }}\n")
+    assert ps.ci_starts_jobs_for_asleep(tmp_path) is False

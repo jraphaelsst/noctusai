@@ -47,6 +47,8 @@ from noctusai_lib.config.cors_registry import (
 )
 from noctusai_lib.config.settings import BaseAppSettings
 
+from .._active_products import is_awake
+
 
 # Resolve `products/` once. This file lives at
 # `seed/lib/backend/tests/config/test_per_product_cors_sentinel.py`, so
@@ -72,7 +74,7 @@ def _derive_product_slugs() -> tuple[str, ...]:
         slug = entry["slug"]
         if slug == "core":
             continue
-        if (_PRODUCTS_DIR / slug / "backend" / "app" / "config.py").is_file():
+        if is_awake(slug) and (_PRODUCTS_DIR / slug / "backend" / "app" / "config.py").is_file():  # product-scope: active
             slugs.append(slug)
     return tuple(sorted(slugs))
 

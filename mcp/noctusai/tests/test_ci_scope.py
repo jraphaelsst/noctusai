@@ -69,3 +69,29 @@ def test_the_workflow_classifies_through_this_module_and_keeps_no_copy_of_the_ru
     assert "mcp/noctusai/tools/noctus/dev/ci_scope.py" in changes
     for rule in ("project-history/.*\\.ndjson", "\\.claude/mods/", "scripts/ci/", "s#^products/"):
         assert rule not in changes, f"the changes job carries its own copy of a ci_scope rule: {rule}"
+
+
+def _fleet(tmp_path, scope: str | None):
+    for slug in ("core", "zzz-off", "aaa-off"):
+        (tmp_path / "products" / slug).mkdir(parents=True)
+    if scope is not None:
+        (tmp_path / "deploy/fleet").mkdir(parents=True)
+        (tmp_path / "deploy/fleet/active-scope.txt").write_text(scope)
+    return tmp_path
+
+
+def test_asleep_matrix_lists_every_product_outside_the_scope_file(tmp_path):
+    assert cs.asleep_matrix(_fleet(tmp_path, "# c\n\ncore\n")) == [{"product": "aaa-off"}, {"product": "zzz-off"}]
+
+
+@pytest.mark.parametrize("scope", [None, "", "# only comments\n"])
+def test_a_missing_or_empty_scope_file_excludes_nothing(tmp_path, scope):
+    assert cs.asleep_matrix(_fleet(tmp_path, scope)) == []
+
+
+def test_the_asleep_matrix_cli_prints_one_json_line_for_the_workflow(tmp_path):
+    import json
+    r = subprocess.run([sys.executable, str(MODULE), "--asleep-matrix"], cwd=_fleet(tmp_path, "core\n"),
+                       capture_output=True, text=True, timeout=30, check=True)
+    assert len(r.stdout.splitlines()) == 1
+    assert json.loads(r.stdout) == [{"product": "aaa-off"}, {"product": "zzz-off"}]

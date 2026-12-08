@@ -22,12 +22,15 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from ..._active_products import is_awake
+
 REPO = Path(__file__).resolve().parents[6]
 
 ROOTS = [
     REPO / "seed" / "lib" / "backend" / "noctusai_lib",
     REPO / "seed" / "framework" / "backend" / "noctusai_seed",
-    *sorted((REPO / "products").glob("*/backend/app")),
+    # product-scope: active
+    *sorted(p for p in (REPO / "products").glob("*/backend/app") if is_awake(p.parts[-3])),
 ]
 
 # file (repo-relative) -> why the server owns the chain it refreshes there

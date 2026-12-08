@@ -24939,7 +24939,7 @@ def check_root_requirements_superset(repo_root: Path | None = None) -> list[dict
     requirements.txt drift silently, so reactivation could break CI/predeploy
     with no keeper having ever flagged the gap. The CI test-matrix keeper
     (`check_ci_test_matrix_coverage`) deliberately KEEPS dormant matrix
-    entries (skipped at runtime, not removed) — this keeper stays consistent
+    entries (excluded at runtime, not removed) — this keeper stays consistent
     with "the install surface stays complete" rather than narrowing ahead of
     a workflow-level change this dispatch does not own.
     KB § PATTERNS/devops/dev-prod-parity.md.
