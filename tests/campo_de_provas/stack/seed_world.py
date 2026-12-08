@@ -82,6 +82,9 @@ def main(run_dir: str) -> None:
 
     # capability held by the contract approver (org-scoped, the table the module reads -- identidade.py)
     sw.table("processo_permissoes").insert({"org_id": orgs["a"], "user_id": people["aprovador"]["id"], "permissao": "minuta.aprovar"}).execute()
+    # the two org settings the sale REQUIRES (exactly one holder each): default responsible and post-sale responsible
+    sw.table("processo_permissoes").insert({"org_id": orgs["a"], "user_id": people["posvenda"]["id"], "permissao": "processos.responsavel"}).execute()
+    sw.table("processo_permissoes").insert({"org_id": orgs["a"], "user_id": people["documentos"]["id"], "permissao": "processos.pos_venda"}).execute()
 
     imoveis = []
     for i in range(1, 41):
