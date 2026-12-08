@@ -64,6 +64,16 @@ closed, contract returned then approved with TOTP, refusal/withdrawal/cancel/reo
 Bug found: reopening a cancelled sale did not check the property (two sales of one property in progress), `domain.py _h_reaberto`; fixed
 with a red test in `test_rev6_regras.py`.
 
+Journeys `13` (same-instant accepts) and `14` (the whole sale by clicking, desktop only, `support/telas.ts`): run 48047034040 = 33 passed, 3 skipped
+(14 on the phone, by design). Three product bugs came out of them, each with its own commit:
+1. Two accepts of one property in the same instant both returned 200 (`service._ctx` read `ocupado`, then appended to another stream): migration 408
+   (`processo_indice.ocupa_imovel` + partial UNIQUE index inside es_append's transaction; the loser answers 409 `imovel_ja_com_proposta_aceita`).
+2. Reopening a cancelled sale onto a property already sold (above).
+3. Approving a contract could not be finished by clicking: the seed framework's api client had no `onMfaVerified`, so after the code prompt the retry
+   carried the old aal1 token (403 twice, a 200 `mfa/verify` between). `createSupabaseMfaVerifiedHandler` stores the aal2 pair first.
+The open counter ("todos") agrees with the list rows at every step (register, accept, cancel, reopen); the "57 vs 58" was the expectation, not the
+counter: accepting one proposal retires EVERY other open proposal of that property, including ones the volume data already holds.
+
 
 ## Composes with
 
