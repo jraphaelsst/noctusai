@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { PV, caso, casoDoLead, comando, configurar, darPapeis, dbInsert, eventosDo, hojeSP, inserirLead } from "../support/leads";
+import { PV, caso, casoDoLead, comando, configurar, darPapeis, dbInsert, eventosDo, hojeSP, inserirLead, vencerHoje } from "../support/leads";
 import { comoPessoa } from "../support/pessoas";
 import { bff, db, world } from "../support/world";
 
@@ -57,7 +57,7 @@ test("lead de campanha: referencia a parte, respostas da campanha, captador, res
   await expect(campanha).toContainText("Até R$ 900 mil");
   await expect(coord.page.getByText("Como chegou").locator("xpath=following-sibling::*[1]")).toContainText("Meta (formulario)");
   expect((await eventosDo(casoId)).length, "ler a ficha nao grava nada").toBe(antes);
-  await coord.page.getByRole("tab", { name: "Detalhes" }).click();
+  await coord.page.getByRole("tab", { name: "Resumo" }).click();
 
   // 2. the manual-choice drawer starts on the captador; confirming sends it
   await coord.page.getByRole("button", { name: "Escolher o corretor" }).click();
@@ -99,7 +99,8 @@ test("lead de campanha: referencia a parte, respostas da campanha, captador, res
   await expect(ger.page.getByRole("button", { name: "Visita marcada" })).toBeVisible();
 
   // the free wording is on the list row too
-  const lista = await bff("gerencia", "GET", `${PV}/?aba=todos`);
+  await vencerHoje(casoId);                                   // the clock seam: the due day arrives, the row carries the task
+  const lista = await bff("gerencia", "GET", `${PV}/?aba=tarefas`);
   expect(JSON.stringify(lista.json), "a linha da lista traz o passo livre").toContain("Mandar a planta");
   await ger.ctx.close();
 
@@ -113,8 +114,10 @@ test("lead de campanha: referencia a parte, respostas da campanha, captador, res
   // 6. who may not: the coordinator cannot change the date of a case already with a broker (strict 403); a member without a role neither
   const novoDia = await comando("coordenacao", casoId, "remarcar", { volta_em: hojeSP(6) });
   expect(novoDia.status).toBe(403);
-  const semPapel = await bff("membro", "POST", `${PV}/${casoId}/comandos/definir_passo`, { expected_version: depois.json.data.versao, texto: "x" }, { "Idempotency-Key": crypto.randomUUID() });
-  expect(semPapel.status).toBe(403);
+  const leitor = await comando("posvenda", casoId, "definir_passo", { texto: "x" });          // admin: reads only
+  expect(leitor.status).toBe(403);
+  expect(leitor.json?.code).toBe("papel_insuficiente");
+  expect((await comando("posvenda", casoId, "remarcar", { volta_em: hojeSP(6) })).status).toBe(403);
   // a date in the past is refused with a clear answer
   const passada = await comando("gerencia", casoId, "remarcar", { volta_em: hojeSP(-2) });
   expect(passada.status).toBe(422);
