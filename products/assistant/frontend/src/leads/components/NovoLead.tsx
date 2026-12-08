@@ -13,6 +13,7 @@ import { SEED_GRANDE } from "@/processos/components/ComposicaoForm";
 import { Gaveta } from "@/processos/components/Gaveta";
 import { Alerta, Btn, Field, INPUT, Meta, campoProps, cx } from "@/processos/components/ui";
 import { useCorretores } from "../hooks";
+import { captadorSugerido, useImovelFicha } from "../ficha";
 import { useCriarLead, useOrigensLead, type OrigemLead } from "../novoLead";
 
 const BOTAO = "min-h-[46px] rounded-[11px] border px-[18px] font-semibold transition hover:brightness-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary/55";
@@ -32,8 +33,15 @@ export function GavetaNovoLead({ aoFechar, aoCriado }: { aoFechar: () => void; a
   const [maisOrigens, setMaisOrigens] = useState(false);
   const [codigo, setCodigo] = useState("");
   const [corretor, setCorretor] = useState("");
+  const [corretorTocado, setCorretorTocado] = useState(false);
   const [erros, setErros] = useState<Erros>({});
   const [falha, setFalha] = useState<Falha | null>(null);
+
+  // Once a known property is named, its captador is suggested as the broker: optional, changeable, never imposed over a choice the person made.
+  const imovel = useImovelFicha(codigo);
+  const captador = imovel.data?.conhecido ? captadorSugerido(imovel.data.captador) : null;
+  const naLista = captador && (corretores.data ?? []).some((c) => c.id === captador.id) ? captador : null;
+  const corretorFinal = corretorTocado ? corretor : corretor || naLista?.id || "";
 
   const lista = origens.data ?? [];
   const destaque = useMemo(() => lista.filter((o) => o.destaque), [lista]);
@@ -55,7 +63,7 @@ export function GavetaNovoLead({ aoFechar, aoCriado }: { aoFechar: () => void; a
     }
     setFalha(null);
     criar.enviar(
-      { nome: nome.trim(), telefone: toE164(tel)!, origem, ...(codigo.trim() ? { imovel_codigo: codigo.trim() } : {}), ...(corretor ? { corretor_id: corretor } : {}) },
+      { nome: nome.trim(), telefone: toE164(tel)!, origem, ...(codigo.trim() ? { imovel_codigo: codigo.trim() } : {}), ...(corretorFinal ? { corretor_id: corretorFinal } : {}) },
       {
         onSuccess: (r) => {
           aoFechar();
@@ -100,8 +108,8 @@ export function GavetaNovoLead({ aoFechar, aoCriado }: { aoFechar: () => void; a
         <Field id="nl-codigo" label="Código do imóvel (se souber)" hint="Pode deixar em branco.">
           <input {...campoProps("nl-codigo", null, "dica")} className={INPUT} value={codigo} maxLength={60} autoComplete="off" onChange={(e) => setCodigo(e.target.value)} />
         </Field>
-        <Field id="nl-corretor" label="Corretor (se já souber)" hint="Pode deixar em branco. Depois dá para escolher.">
-          <select {...campoProps("nl-corretor", null, "dica")} className={INPUT} value={corretor} onChange={(e) => setCorretor(e.target.value)}>
+        <Field id="nl-corretor" label="Corretor (se já souber)" hint={naLista && corretorFinal === naLista.id && !corretorTocado ? `Sugerido: ${naLista.nome}, captador do imóvel. Pode trocar ou deixar em branco.` : "Pode deixar em branco. Depois dá para escolher."}>
+          <select {...campoProps("nl-corretor", null, "dica")} className={INPUT} value={corretorFinal} onChange={(e) => { setCorretor(e.target.value); setCorretorTocado(true); }}>
             <option value="">Escolher depois</option>
             {(corretores.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
           </select>

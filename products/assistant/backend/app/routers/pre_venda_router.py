@@ -29,6 +29,7 @@ _ALLOWED = re.compile(
     "^(?:"
     r"eu|configuracao|equipe|corretores|numeros|origens|leads"
     f"|equipe/{_UUID}"
+    r"|imoveis/[A-Za-z0-9._\-]{1,40}"
     f"|{_UUID}"
     f"|{_UUID}/comandos/{_WORD}"
     ")$"
