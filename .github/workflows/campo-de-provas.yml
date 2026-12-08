@@ -46,7 +46,10 @@ jobs:
         timeout-minutes: 20
         uses: ./.github/actions/apt-install
         with:
-          packages: libcairo2-dev libgirepository1.0-dev libpango1.0-dev libgdk-pixbuf-2.0-dev libffi-dev libpq-dev pkg-config postgresql-client
+          packages: libcairo2-dev libgirepository1.0-dev libpango1.0-dev libgdk-pixbuf-2.0-dev libffi-dev libpq-dev pkg-config postgresql-client redis-server
+
+      - name: Start Redis (sessions, as in production)
+        run: sudo systemctl start redis-server || redis-server --daemonize yes; redis-cli ping
 
       - name: Install Python dependencies (root superset)
         run: pip install -r requirements.txt

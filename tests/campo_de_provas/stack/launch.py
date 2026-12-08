@@ -21,7 +21,9 @@ PYPATH = os.pathsep.join(str(REPO / "seed" / p) for p in ("lib/backend", "framew
 
 
 def _spawn(name: str, product: str, port: int, env: dict, run: Path) -> subprocess.Popen:
-    e = {**os.environ, **BASE_ENV, **env, "PYTHONPATH": PYPATH + os.pathsep + os.environ.get("PYTHONPATH", "")}
+    from cryptography.fernet import Fernet
+    # real Redis (CI starts redis-server) holds the sessions; its at-rest key is generated per run, never a fixed secret
+    e = {**os.environ, **BASE_ENV, "REDIS_SESSION_ENCRYPTION_KEY": Fernet.generate_key().decode(), **env, "PYTHONPATH": PYPATH + os.pathsep + os.environ.get("PYTHONPATH", "")}
     log = open(run / f"{name}.log", "w")
     return subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port),
