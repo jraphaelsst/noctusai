@@ -26,6 +26,7 @@ ROTAS = [
     ("put", f"/api/processos/{PID}/financeiro"),
     ("delete", f"/api/processos/{PID}/documentos/{DOC}"),
     ("get", "/api/processos/catalogo"),
+    ("get", "/api/processos/metricas?periodo=30d"),
     ("put", f"/api/processos/{PID}/documentos/{DOC}/conteudo"),
     ("get", "/api/processos/financeiro/aliquota"),
 ]
@@ -221,6 +222,19 @@ def test_list_forwards_situacao_verbatim(client, fake_sw):
     assert client.get("/api/processos/?situacao=todos&limit=30").status_code == 200
     assert client.get("/api/processos/?situacao=encerrados").status_code == 200
     assert [c.query for c in fake_sw.calls] == ["situacao=todos&limit=30", "situacao=encerrados"]
+
+
+def test_metricas_and_its_period_pass_through_and_a_403_from_sw_is_verbatim(client, fake_sw):
+    """rev8: `GET /api/processos/metricas?periodo=` reaches SW (path + query untouched); SW's 403 for a corretor is passed through as it is."""
+    fake_sw.responses[("GET", "metricas")] = SwResponse(200, {"data": {"periodo": {"chave": "30d"}}})
+    assert client.get("/api/processos/metricas?periodo=30d").status_code == 200
+    assert client.get("/api/processos/metricas").status_code == 200
+    assert [(c.method, c.path, c.query) for c in fake_sw.calls] == [("GET", "metricas", "periodo=30d"), ("GET", "metricas", "")]
+    fake_sw.calls.clear()
+    fake_sw.responses[("GET", "metricas")] = SwResponse(403, {"detail": "Sem permissão.", "code": "papel_insuficiente"})
+    r = client.get("/api/processos/metricas?periodo=90d")
+    assert r.status_code == 403 and r.json()["code"] == "papel_insuficiente"
+    assert client.get("/api/processos/metricas/x").status_code == 404          # the grammar stays closed around it
 
 
 def test_eu_is_on_the_allow_list_and_the_role_comes_from_sw(client, fake_sw):

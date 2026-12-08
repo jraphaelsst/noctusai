@@ -76,7 +76,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Iterator
+from typing import Any, Callable, Iterator, Mapping
 
 KB_POINTER = "KB § PATTERNS/devops/release-steward.md"
 OVERRIDE_ENV = "NOC_STEWARD_OVERRIDE"
@@ -3539,15 +3539,40 @@ def toolkit_gate(store: "StewardStore", action: str, run_scoped: bool = False) -
     return None, msg
 
 
+#: The steward's files are per MACHINE. In a cloud session (Claude Code sets CLAUDE_CODE_REMOTE=true there) a write goes to
+#: the container's own ~/.noctus, no steward reads it and it dies with the container: refused, never a false success.
+CLOUD_ENV = "CLAUDE_CODE_REMOTE"
+CLOUD_READS = frozenset({"status", "roles", "mine", "inbox", "deliverable", "verdicts"})
+CLOUD_NOTE = "this is a cloud session: the steward's inbox is on the owner's machine, so what you see here is not it"
+
+
+def cloud_refusal(action: str, branch: str | None, env: Mapping[str, str]) -> tuple[dict[str, Any] | None, str | None]:
+    """`(refusal, warning)` when running in a cloud session; `(None, None)` on the owner's machine."""
+    if (env.get(CLOUD_ENV) or "").strip().lower() != "true":
+        return None, None
+    if action in CLOUD_READS:
+        return None, CLOUD_NOTE
+    return {"ok": False, "status": "refused_cloud_session", "exit_code": 1, "error": (
+        f"NOT FILED: {CLOUD_NOTE}; `{action}` here would be lost. Commit and push {branch or 'your branch'}, then tell the "
+        "owner plainly that it still has to be filed: a session on the owner's machine runs release_steward action=request "
+        f"slug=<slug> branch={branch or '<branch>'}.")}, None
+
+
 def run_action(action: str, session_id: str | None, *, store: StewardStore | None = None,
-               claude_pid: int | None = None, child_session: bool = False, **kw: Any) -> dict[str, Any]:
+               claude_pid: int | None = None, child_session: bool = False,
+               env: Mapping[str, str] | None = None, **kw: Any) -> dict[str, Any]:
+    cloud, cloud_warning = cloud_refusal(action, kw.get("branch") or (kw.get("branches") or [None])[0],
+                                         os.environ if env is None else env)
+    if cloud is not None:
+        return cloud
     store = store or StewardStore()
     refusal, warning = toolkit_gate(store, action, bool(kw.get("run_scoped")))
     if refusal is not None:
         return refusal
     res = _run_action(action, session_id, store=store, claude_pid=claude_pid, child_session=child_session, **kw)
-    if warning and isinstance(res, dict):
-        res.setdefault("warnings", []).append(warning)
+    for w in (warning, cloud_warning):
+        if w and isinstance(res, dict):
+            res.setdefault("warnings", []).append(w)
     return res
 
 

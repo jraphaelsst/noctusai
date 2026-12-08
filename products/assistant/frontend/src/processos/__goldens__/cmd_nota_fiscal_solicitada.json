@@ -29,6 +29,46 @@
           "estado": "em_andamento",
           "modalidade": "financiado",
           "desfecho": null,
+          "status": {
+            "codigo": "encerramento",
+            "rotulo": "Encerramento"
+          },
+          "progresso": {
+            "feitas": 5,
+            "total": 6,
+            "etapas": [
+              {
+                "trilha": "documentos",
+                "rotulo": "Documentos e certidões",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "contrato",
+                "rotulo": "Contrato de compra e venda",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "sinal",
+                "rotulo": "Sinal",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "financiamento",
+                "rotulo": "Financiamento",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "registro",
+                "rotulo": "Registro",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "encerramento",
+                "rotulo": "Encerramento",
+                "estado": "em_andamento"
+              }
+            ]
+          },
           "cancelamento": null,
           "imovel": {
             "codigo": "AP001",
@@ -252,8 +292,7 @@
                   "valor_centavos": 72000000,
                   "via": "financiamento_bancario"
                 },
-                "banco": "caixa",
-                "origem_financiamento": "vai_fazer_com_a_one"
+                "banco": "caixa"
               },
               "validade": "2026-12-17",
               "criado_em": "2026-12-01T12:00:01+00:00",
@@ -286,8 +325,7 @@
                     "valor_centavos": 75000000,
                     "via": "financiamento_bancario"
                   },
-                  "banco": "caixa",
-                  "origem_financiamento": "vai_fazer_com_a_one"
+                  "banco": "caixa"
                 },
                 "validade": "2026-12-17",
                 "criado_em": "2026-12-01T12:00:03+00:00",
@@ -319,8 +357,7 @@
                     "valor_centavos": 75000000,
                     "via": "financiamento_bancario"
                   },
-                  "banco": "caixa",
-                  "origem_financiamento": "vai_fazer_com_a_one"
+                  "banco": "caixa"
                 },
                 "validade": null,
                 "criado_em": "2026-12-01T12:00:04+00:00",
@@ -352,8 +389,7 @@
                     "valor_centavos": 72000000,
                     "via": "financiamento_bancario"
                   },
-                  "banco": "caixa",
-                  "origem_financiamento": "vai_fazer_com_a_one"
+                  "banco": "caixa"
                 },
                 "validade": null,
                 "criado_em": "2026-12-01T12:00:05+00:00",
@@ -385,8 +421,7 @@
                     "valor_centavos": 72000000,
                     "via": "financiamento_bancario"
                   },
-                  "banco": "caixa",
-                  "origem_financiamento": "vai_fazer_com_a_one"
+                  "banco": "caixa"
                 },
                 "validade": "2026-12-17",
                 "criado_em": "2026-12-01T12:00:01+00:00",
@@ -397,6 +432,27 @@
                 "respondida_em": "2026-12-01T12:00:02+00:00"
               }
             ],
+            "composicao_aceita": {
+              "valor_proposto_centavos": 97000000,
+              "sinal": {
+                "valor_centavos": 5000000,
+                "vencimento": "ate_48h",
+                "data": null
+              },
+              "entradas": [
+                {
+                  "valor_centavos": 15000000,
+                  "marco": "na_assinatura",
+                  "data": null
+                }
+              ],
+              "fgts_centavos": 5000000,
+              "saldo": {
+                "valor_centavos": 72000000,
+                "via": "financiamento_bancario"
+              },
+              "banco": "caixa"
+            },
             "forma": "financiado",
             "validade": "2026-12-17",
             "proxima_acao": null
@@ -410,7 +466,8 @@
             "conceder_acesso": true,
             "encerrar": true,
             "reabrir": false,
-            "ver_financeiro": true
+            "ver_financeiro": true,
+            "definir_responsavel_prazo": true
           },
           "passos_possiveis": [
             {
@@ -469,7 +526,10 @@
           ],
           "agora": {
             "frase": "Falta emitir a nota fiscal.",
-            "com_quem": null,
+            "com_quem": {
+              "user_id": "00000000-0000-4000-8000-000000000003",
+              "nome": "Marina"
+            },
             "prazo": null
           }
         }

@@ -1,0 +1,189 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos?situacao=todos&limit=100",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "visao": "status",
+          "processo_id": "00000000-0000-4000-8000-000000000001",
+          "fase": "proposta",
+          "imovel": {
+            "codigo": "AP006",
+            "titulo": "Imovel AP006"
+          },
+          "status": {
+            "codigo": "nova",
+            "rotulo": "Nova"
+          },
+          "progresso": null,
+          "valor_proposto_centavos": 100000000,
+          "etapa_didatica": {
+            "rotulo": "Proposta"
+          },
+          "nao_vistos": 0,
+          "atualizado_em": "2026-12-01T12:00:00+00:00",
+          "agora": {
+            "frase": "Proposta recebida, esperando a avaliação.",
+            "com_quem": null,
+            "prazo": null
+          }
+        },
+        {
+          "visao": "status",
+          "processo_id": "00000000-0000-4000-8000-000000000002",
+          "fase": "cancelado",
+          "imovel": {
+            "codigo": "AP003",
+            "titulo": "Imovel AP003"
+          },
+          "status": {
+            "codigo": "cancelada",
+            "rotulo": "Cancelada"
+          },
+          "progresso": {
+            "feitas": 0,
+            "total": 6,
+            "etapas": [
+              {
+                "trilha": "documentos",
+                "rotulo": "Documentos",
+                "estado": "nao_iniciada"
+              },
+              {
+                "trilha": "contrato",
+                "rotulo": "Contrato",
+                "estado": "nao_iniciada"
+              },
+              {
+                "trilha": "sinal",
+                "rotulo": "Sinal",
+                "estado": "nao_iniciada"
+              },
+              {
+                "trilha": "financiamento",
+                "rotulo": "Financiamento",
+                "estado": "nao_iniciada"
+              },
+              {
+                "trilha": "registro",
+                "rotulo": "Registro",
+                "estado": "nao_iniciada"
+              },
+              {
+                "trilha": "encerramento",
+                "rotulo": "Encerramento",
+                "estado": "nao_iniciada"
+              }
+            ]
+          },
+          "valor_proposto_centavos": 100000000,
+          "etapa_didatica": {
+            "rotulo": "Cancelado"
+          },
+          "nao_vistos": 4,
+          "atualizado_em": "2026-12-01T12:00:01+00:00",
+          "agora": {
+            "frase": "Venda cancelada.",
+            "com_quem": null,
+            "prazo": null
+          }
+        },
+        {
+          "visao": "status",
+          "processo_id": "00000000-0000-4000-8000-000000000003",
+          "fase": "encerrado",
+          "imovel": {
+            "codigo": "AP001",
+            "titulo": "Apartamento 1"
+          },
+          "status": {
+            "codigo": "concluida",
+            "rotulo": "Concluída"
+          },
+          "progresso": {
+            "feitas": 6,
+            "total": 6,
+            "etapas": [
+              {
+                "trilha": "documentos",
+                "rotulo": "Documentos",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "contrato",
+                "rotulo": "Contrato",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "sinal",
+                "rotulo": "Sinal",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "financiamento",
+                "rotulo": "Financiamento",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "registro",
+                "rotulo": "Registro",
+                "estado": "concluida"
+              },
+              {
+                "trilha": "encerramento",
+                "rotulo": "Encerramento",
+                "estado": "concluida"
+              }
+            ]
+          },
+          "valor_proposto_centavos": 100000000,
+          "etapa_didatica": {
+            "rotulo": "Encerrado"
+          },
+          "nao_vistos": 38,
+          "atualizado_em": "2026-12-01T12:00:02+00:00",
+          "agora": {
+            "frase": "Venda concluída.",
+            "com_quem": null,
+            "prazo": null
+          }
+        }
+      ],
+      "total": 3,
+      "meta": {
+        "contadores": {
+          "nao_vistos": 2,
+          "todos": 3,
+          "encerrados": 2
+        },
+        "responsaveis_validos": null,
+        "nao_vistos_total": 42,
+        "proximo_cursor": null
+      },
+      "facetas": {
+        "status": [
+          {
+            "codigo": "nova",
+            "rotulo": "Nova",
+            "quantidade": 1
+          },
+          {
+            "codigo": "concluida",
+            "rotulo": "Concluída",
+            "quantidade": 1
+          },
+          {
+            "codigo": "cancelada",
+            "rotulo": "Cancelada",
+            "quantidade": 1
+          }
+        ]
+      }
+    }
+  }
+}

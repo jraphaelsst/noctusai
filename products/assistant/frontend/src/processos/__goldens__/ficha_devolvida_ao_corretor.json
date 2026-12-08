@@ -15,6 +15,11 @@
         "estado": "devolvida_ao_corretor",
         "modalidade": null,
         "desfecho": null,
+        "status": {
+          "codigo": "devolvida",
+          "rotulo": "Devolvida ao corretor"
+        },
+        "progresso": null,
         "cancelamento": null,
         "imovel": {
           "codigo": "AP001",
@@ -64,8 +69,7 @@
                 "valor_centavos": 75000000,
                 "via": "financiamento_bancario"
               },
-              "banco": "caixa",
-              "origem_financiamento": "vai_fazer_com_a_one"
+              "banco": "caixa"
             },
             "validade": "2026-12-17",
             "criado_em": "2026-12-01T12:00:00+00:00",
@@ -98,8 +102,7 @@
                   "valor_centavos": 75000000,
                   "via": "financiamento_bancario"
                 },
-                "banco": "caixa",
-                "origem_financiamento": "vai_fazer_com_a_one"
+                "banco": "caixa"
               },
               "validade": "2026-12-17",
               "criado_em": "2026-12-01T12:00:00+00:00",
@@ -110,6 +113,7 @@
               "respondida_em": null
             }
           ],
+          "composicao_aceita": null,
           "forma": "financiado",
           "validade": "2026-12-17",
           "proxima_acao": {
@@ -131,7 +135,8 @@
           "conceder_acesso": true,
           "encerrar": false,
           "reabrir": false,
-          "ver_financeiro": true
+          "ver_financeiro": true,
+          "definir_responsavel_prazo": true
         },
         "passos_possiveis": [
           {

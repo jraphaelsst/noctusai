@@ -1,0 +1,258 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "processo_id": "00000000-0000-4000-8000-000000000001",
+        "versao": 2,
+        "versao_minuta": null,
+        "fase": "proposta",
+        "estado": "recebida",
+        "modalidade": null,
+        "desfecho": null,
+        "status": {
+          "codigo": "nova",
+          "rotulo": "Nova"
+        },
+        "progresso": null,
+        "cancelamento": null,
+        "imovel": {
+          "codigo": "AP008",
+          "titulo": "Imovel AP008",
+          "valor_tabela_centavos": 125000000
+        },
+        "comprador": {
+          "nome": "Comprador G"
+        },
+        "vendedor": null,
+        "corretor": {
+          "user_id": "00000000-0000-4000-8000-000000000002",
+          "nome": "Corretor A"
+        },
+        "valor_proposto_centavos": 100000000,
+        "etapa_principal": {
+          "trilha": "proposta",
+          "rotulo": "Proposta",
+          "subetapa": {
+            "codigo": "recebida",
+            "rotulo": "Recebida"
+          }
+        },
+        "regua": [],
+        "trilhas": {},
+        "proposta": {
+          "rodada_atual": 1,
+          "ultima": {
+            "rodada_n": 1,
+            "lado": "comprador",
+            "composicao": {
+              "valor_proposto_centavos": 100000000,
+              "sinal": {
+                "valor_centavos": 5000000,
+                "vencimento": "ate_48h",
+                "data": null
+              },
+              "entradas": [
+                {
+                  "valor_centavos": 15000000,
+                  "marco": "na_assinatura",
+                  "data": null
+                }
+              ],
+              "fgts_centavos": 5000000,
+              "saldo": {
+                "valor_centavos": 75000000,
+                "via": "financiamento_bancario"
+              },
+              "banco": "outro",
+              "banco_texto": "Banco Pequeno S.A."
+            },
+            "validade": "2026-12-17",
+            "criado_em": "2026-12-01T12:00:00+00:00",
+            "criado_por": {
+              "nome": "Corretor A"
+            },
+            "resposta": null,
+            "respondida_em": null
+          },
+          "rodadas": [
+            {
+              "rodada_n": 1,
+              "lado": "comprador",
+              "composicao": {
+                "valor_proposto_centavos": 100000000,
+                "sinal": {
+                  "valor_centavos": 5000000,
+                  "vencimento": "ate_48h",
+                  "data": null
+                },
+                "entradas": [
+                  {
+                    "valor_centavos": 15000000,
+                    "marco": "na_assinatura",
+                    "data": null
+                  }
+                ],
+                "fgts_centavos": 5000000,
+                "saldo": {
+                  "valor_centavos": 75000000,
+                  "via": "financiamento_bancario"
+                },
+                "banco": "outro",
+                "banco_texto": "Banco Pequeno S.A."
+              },
+              "validade": "2026-12-17",
+              "criado_em": "2026-12-01T12:00:00+00:00",
+              "criado_por": {
+                "nome": "Corretor A"
+              },
+              "resposta": null,
+              "respondida_em": null
+            }
+          ],
+          "composicao_aceita": null,
+          "forma": "financiado",
+          "validade": "2026-12-17",
+          "proxima_acao": {
+            "texto": "Avaliar proposta",
+            "responsavel": {
+              "user_id": "00000000-0000-4000-8000-000000000003",
+              "nome": "Gilson"
+            },
+            "prazo": "2026-12-08",
+            "prazo_situacao": "no_prazo"
+          }
+        },
+        "concorrentes": [],
+        "participantes_total": 1,
+        "nao_vistos": 2,
+        "pode": {
+          "aprovar_minuta": true,
+          "exportar_pasta": false,
+          "conceder_acesso": true,
+          "encerrar": false,
+          "reabrir": false,
+          "ver_financeiro": true,
+          "definir_responsavel_prazo": true
+        },
+        "passos_possiveis": [
+          {
+            "comando": "proposta_aceita",
+            "trilha": null,
+            "rotulo": "Aceitar a proposta",
+            "tipo": "principal",
+            "pede": [],
+            "bloqueado": null,
+            "aal2": false,
+            "confirmar": "Aceitar a proposta de R$ 1.000.000,00? As outras propostas deste imóvel serão dispensadas."
+          },
+          {
+            "comando": "contraproposta_do_vendedor_registrada",
+            "trilha": null,
+            "rotulo": "Fazer contraproposta do vendedor",
+            "tipo": "secundario",
+            "pede": [
+              {
+                "chave": "composicao",
+                "rotulo": "Nova proposta de pagamento",
+                "tipo": "composicao",
+                "onde": "raiz",
+                "obrigatorio": true
+              }
+            ],
+            "bloqueado": null,
+            "aal2": false,
+            "confirmar": null
+          },
+          {
+            "comando": "contraproposta_do_comprador_registrada",
+            "trilha": null,
+            "rotulo": "Registrar contraproposta do comprador",
+            "tipo": "secundario",
+            "pede": [
+              {
+                "chave": "composicao",
+                "rotulo": "Nova proposta de pagamento",
+                "tipo": "composicao",
+                "onde": "raiz",
+                "obrigatorio": true
+              }
+            ],
+            "bloqueado": null,
+            "aal2": false,
+            "confirmar": null
+          },
+          {
+            "comando": "proposta_avaliacao_iniciada",
+            "trilha": null,
+            "rotulo": "Começar a avaliar",
+            "tipo": "secundario",
+            "pede": [],
+            "bloqueado": null,
+            "aal2": false,
+            "confirmar": null
+          },
+          {
+            "comando": "proposta_expirada",
+            "trilha": null,
+            "rotulo": "Marcar como expirada",
+            "tipo": "secundario",
+            "pede": [],
+            "bloqueado": null,
+            "aal2": false,
+            "confirmar": null
+          },
+          {
+            "comando": "proposta_recusada",
+            "trilha": null,
+            "rotulo": "Recusar a proposta",
+            "tipo": "perigo",
+            "pede": [
+              {
+                "chave": "motivo",
+                "rotulo": "Motivo",
+                "tipo": "texto",
+                "onde": "motivo",
+                "obrigatorio": true
+              }
+            ],
+            "bloqueado": null,
+            "aal2": false,
+            "confirmar": "Recusar esta proposta? O corretor será avisado."
+          },
+          {
+            "comando": "proposta_desistida",
+            "trilha": null,
+            "rotulo": "Comprador desistiu",
+            "tipo": "perigo",
+            "pede": [
+              {
+                "chave": "motivo",
+                "rotulo": "Motivo",
+                "tipo": "texto",
+                "onde": "motivo",
+                "obrigatorio": true
+              }
+            ],
+            "bloqueado": null,
+            "aal2": false,
+            "confirmar": "Marcar a proposta como desistida? Ela sai da negociação."
+          }
+        ],
+        "agora": {
+          "frase": "Proposta recebida, esperando a avaliação.",
+          "com_quem": {
+            "user_id": "00000000-0000-4000-8000-000000000003",
+            "nome": "Gilson"
+          },
+          "prazo": "2026-12-08"
+        }
+      }
+    }
+  }
+}

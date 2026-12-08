@@ -30,6 +30,8 @@ import {
 } from "@/hooks/useWhatsAppChats";
 import { ChatWindow, type ChatThread, type ChatWindowAdapter } from "@noctusai/lib/design-system";
 import { JuliaThreadHeader } from "@/components/julia/JuliaThreadHeader";
+import { useJuliaRoteamento } from "@/hooks/useJuliaRoteamento";
+import { comDivisores, useJuliaAtendimentos } from "@/hooks/useJuliaAtendimentos";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -98,13 +100,21 @@ function useWhatsAppThreadsAdapter(connectionId: string | null) {
 function useWhatsAppMessagesAdapter(connectionId: string | null, chatId: string | null) {
   const { data: messages, isPending, isError } =
     useWhatsAppChatMessages(connectionId, chatId);
+  // Julia's services: a divider where each starts. Only on a line that feeds Julia (same gate as the header chip);
+  // an unreadable / empty answer draws nothing -- the list is never held back by it.
+  const { data: rot } = useJuliaRoteamento();
+  const juliaLigada = rot?.linhas.find((c) => c.connection_id === connectionId)?.alimenta === true;
+  const { data: atendimentos } = useJuliaAtendimentos(connectionId, chatId, (messages ?? []).length, juliaLigada);
   return {
-    data: (messages ?? []).map((m) => ({
-      id: m.id,
-      direction: m.direction,
-      body: m.body || (m.structured_payload ? "[mídia]" : ""),
-      created_at: m.created_at,
-    })),
+    data: comDivisores(
+      (messages ?? []).map((m) => ({
+        id: m.id,
+        direction: m.direction,
+        body: m.body || (m.structured_payload ? "[mídia]" : ""),
+        created_at: m.created_at,
+      })),
+      atendimentos,
+    ),
     // Same reasoning as useWhatsAppThreadsAdapter above — `isPending` alone.
     // This matters MORE here than for the thread list: unmounting the
     // message panel on every background poll/send also destroys scroll

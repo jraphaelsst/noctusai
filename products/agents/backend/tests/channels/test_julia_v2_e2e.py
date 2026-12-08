@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from itertools import count
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from noctusai_lib.integrations.llm import ChatToolsResponse, FakeProvider, LLMUsage, ToolCall
@@ -172,7 +172,9 @@ class TestTheWholeQualification:
             "txt:ferramenta.handoff.resumo_conclusao", nota.resumo) and nota.resumo.startswith("txt:ferramenta.handoff.resumo_conclusao")
         assert nota.identificacao_completa is True
 
-        # a concluded thread is the broker's: the next lead message is appended, never answered
+        # a concluded thread is the broker's while the broker is active in it (a team message in the last 24 h): the
+        # next lead message is appended, never answered
+        chan.rt.stores.messages.add(chan.org_id, UUID(r4["thread_id"]), "humano", "Oi, aqui e o corretor", autor_user_id=uuid4())
         chan.provider._tool_turns.append("nunca")
         r5 = chan.turn(turn_body("Alguma novidade?", ids=["m5"], contexto=ctx_campanha())).json()
         assert r5["status"] == "conversa_com_outro_responsavel" and r5["reply"]["partes"] == []

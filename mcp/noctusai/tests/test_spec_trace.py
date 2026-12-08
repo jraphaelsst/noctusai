@@ -8,6 +8,7 @@ Nothing of ours is monkeypatched: the repos are real, the git seam is the module
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import subprocess
@@ -65,7 +66,11 @@ def repo(tmp_path: Path) -> Path:
     return r
 
 
+SHADOW_DAY, BLOCK_DAY = dt.date(2026, 12, 10), dt.date(2026, 12, 11)
+
+
 def _trace(r: Path, **kw):
+    kw.setdefault("today", SHADOW_DAY)
     return ST.trace(ST.subprocess_git(r), base="dev", **kw)
 
 
@@ -147,6 +152,79 @@ class TestAcTestTrace:
         log = Path(os.environ["NOCTUS_GUARD_EVENT_LOG"])
         rows = [json.loads(ln) for ln in log.read_text().splitlines()]
         assert rows[-1]["guard"] == ST.GATE_AC and rows[-1]["outcome"] == "warn"
+
+
+def _spec_branch(repo: Path, trailers: str = "", files: dict[str, str] | None = None, tests: str = "ac1") -> None:
+    _write(repo, "specs/widgets.md", SPEC)
+    _write(repo, "tests/test_widgets.py", f"def test_{tests}_x():\n    pass\n")
+    for rel, text in (files or {}).items():
+        _write(repo, rel, text)
+    _commit(repo, f"feat: widgets\n\nSpec: specs/widgets.md\n{trailers}")
+
+
+class TestHardening:
+    """After 7 shadow days a missing criterion blocks; the two known false alarms have a declared, checked exit."""
+
+    def test_blocks_from_the_hardening_date_and_not_one_day_before(self, repo):
+        _spec_branch(repo)
+        before, after = _trace(repo), _trace(repo, today=BLOCK_DAY)
+        assert (before["mode"], before["blocking"]) == ("warn", False)
+        assert (after["mode"], after["blocking"], after["status"]) == ("block", True, "missing")
+        assert (ST.AC_ENFORCE_FROM - dt.date.fromisoformat(ST.SHADOW_SINCE)).days >= 7
+
+    def test_inconclusive_and_clear_never_block(self, repo):
+        _commit_empty = ["git", "commit", "-q", "--allow-empty", "-m", "x\n\nSpec: specs/gone.md"]
+        sh(repo, *_commit_empty)
+        res = _trace(repo, today=BLOCK_DAY)
+        assert res["status"] == "inconclusive" and res["blocking"] is False
+
+    def test_split_spec_names_the_branch_that_delivers_the_rest(self, repo):
+        sh(repo, "git", "branch", "feat/other-half", "dev")
+        _spec_branch(repo, "AC-Elsewhere: 2 feat/other-half")
+        res = _trace(repo, today=BLOCK_DAY)
+        assert res["status"] == "clear" and res["blocking"] is False, res
+        assert res["specs"][0]["exempt"] == {"2": "elsewhere: feat/other-half"}
+
+    @pytest.mark.parametrize("where", ["feat/no-such-branch", "feat/x", "HEAD"])
+    def test_split_spec_pointing_nowhere_or_at_itself_is_not_an_exit(self, repo, where):
+        _spec_branch(repo, f"AC-Elsewhere: 2 {where}")
+        res = _trace(repo, today=BLOCK_DAY)
+        assert res["status"] == "missing" and res["blocking"] is True
+        assert where in res["fix"]
+
+    def test_configuration_only_names_the_changed_configuration_file(self, repo):
+        _spec_branch(repo, "AC-Config: 2 deploy/app.yml", {"deploy/app.yml": "a: 1\n"})
+        res = _trace(repo, today=BLOCK_DAY)
+        assert res["status"] == "clear", res
+        assert res["specs"][0]["exempt"] == {"2": "config: deploy/app.yml"}
+
+    @pytest.mark.parametrize("path", ["deploy/unchanged.yml", "src/code.py", "tests/test_widgets.json"])
+    def test_configuration_exit_refuses_unchanged_files_code_and_tests(self, repo, path):
+        _spec_branch(repo, f"AC-Config: 2 {path}", {"src/code.py": "x = 1\n", "tests/test_widgets.json": "{}\n"})
+        res = _trace(repo, today=BLOCK_DAY)
+        assert res["status"] == "missing" and path in res["fix"]
+
+    def test_one_trailer_may_exempt_several_ids_but_never_every_criterion(self, repo):
+        sh(repo, "git", "branch", "feat/other-half", "dev")
+        _spec_branch(repo, "AC-Elsewhere: 1, 2 feat/other-half", tests="nothing")
+        res = _trace(repo, today=BLOCK_DAY)
+        assert res["status"] == "missing" and "every criterion" in res["fix"]
+
+    def test_with_two_specs_a_bare_id_is_ambiguous_and_the_spec_must_be_named(self, repo):
+        _write(repo, "specs/b.md", SPEC)
+        _write(repo, "deploy/app.yml", "a: 1\n")
+        _spec_branch(repo, "Spec: specs/b.md\nAC-Config: 2 deploy/app.yml")
+        res = _trace(repo, today=BLOCK_DAY)
+        assert res["status"] == "missing" and "specs/b.md#2" in res["fix"]
+        sh(repo, "git", "commit", "-q", "--allow-empty", "-m",
+           "x\n\nAC-Config: specs/b.md#2, specs/widgets.md#2 deploy/app.yml")
+        assert _trace(repo, today=BLOCK_DAY)["status"] == "clear"
+
+    def test_a_block_is_recorded_as_a_refusal_with_its_class(self, repo):
+        _spec_branch(repo)
+        ST.record(_trace(repo, today=BLOCK_DAY), source="enqueue")
+        row = json.loads(Path(os.environ["NOCTUS_GUARD_EVENT_LOG"]).read_text().splitlines()[-1])
+        assert row["outcome"] == "deny" and row["class"] == f"{ST.GATE_AC}:missing"
 
 
 class TestCheckAcTestTrace:

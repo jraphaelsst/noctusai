@@ -45,6 +45,13 @@ vi.mock("@/hooks/useWhatsAppChats", () => ({
 // only the wiring is asserted, so a stub keeps this file free of @noctusai/lib.
 vi.mock("@/components/julia/JuliaThreadHeader", () => ({ JuliaThreadHeader: () => null }));
 
+// The service dividers have their own suite (hooks/useJuliaAtendimentos.test.ts).
+vi.mock("@/hooks/useJuliaRoteamento", () => ({ useJuliaRoteamento: () => ({ data: undefined }) }));
+vi.mock("@/hooks/useJuliaAtendimentos", () => ({
+  useJuliaAtendimentos: () => ({ data: undefined }),
+  comDivisores: (mensagens: unknown[]) => mensagens,
+}));
+
 // ─── ChatWindow stub — captures props for adapter assertions ───────────────
 
 let lastProps: any = null;

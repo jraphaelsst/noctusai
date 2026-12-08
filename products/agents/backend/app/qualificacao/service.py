@@ -99,6 +99,8 @@ class EventoImovelResultado:
             "avaliacao": self.estado.avaliar_payload() if self.estado else None,
         }
 
+_AUSENTE = object()
+
 
 @dataclass(frozen=True)
 class ConclusaoResultado:
@@ -369,17 +371,40 @@ class QualificacaoService:
 
     # ── concluir ───────────────────────────────────────────────────────────
 
+    def mudou_desde(self, org_id: UUID, lead_ref_id: UUID, desde: datetime) -> bool:
+        """Did the lead's qualification change after ``desde``? A criterion whose newest value differs from the one
+        in force at ``desde`` (or that had none), or any property event stored after it. Re-recording the same value
+        is not a change."""
+        registros = [r for r in self._leads.listar_registros(org_id, lead_ref_id) if r.created_at is not None]
+        registros.sort(key=lambda r: r.created_at)
+        antes: dict[str, Any] = {}
+        agora: dict[str, Any] = {}
+        for r in registros:
+            agora[r.criterio_chave] = r.valor
+            if r.created_at <= desde:
+                antes[r.criterio_chave] = r.valor
+        if any(antes.get(k, _AUSENTE) != v for k, v in agora.items()):
+            return True
+        return any(e.created_at is not None and e.created_at > desde for e in self._leads.listar_eventos(org_id, lead_ref_id))
+
     def pode_concluir(
         self, org_id: UUID, lead_ref_id: UUID, versao_id: UUID, escopo: str | None = None,
-        sinais: LeadSinais | None = None,
+        sinais: LeadSinais | None = None, *, concluido_em: datetime | None = None,
     ) -> ConclusaoResultado:
         """Code-gated ``concluir_qualificacao``: allowed only when the computed
-        stage is ``conclusivo``. On success carries the ``lead_pronto`` action payload."""
+        stage is ``conclusivo``. On success carries the ``lead_pronto`` action payload.
+
+        ``concluido_em``: when the qualification was ALREADY concluded in this lead's conversation (the newest
+        ``qualificacao_concluida`` hand-off). A lead who comes back to a new service with every slot still filled is
+        not concluded again -- the team already has that hand-off; only something NEW (a changed value, a property
+        event) since then makes a second conclusion worth the team's attention (``conclusao_ja_entregue``)."""
         v = self._versao(versao_id)
         eventos = self._leads.listar_eventos(org_id, lead_ref_id)
         estado = self._calcular(v, org_id, lead_ref_id, self._leads.listar_registros(org_id, lead_ref_id), eventos, escopo, sinais)
         if not estado.pode_concluir:
             return ConclusaoResultado(False, estado.estagio, codigo="estagio_nao_conclusivo")
+        if concluido_em is not None and not self.mudou_desde(org_id, lead_ref_id, concluido_em):
+            return ConclusaoResultado(False, estado.estagio, codigo="conclusao_ja_entregue")
         ativos = engine_ultimas_reacoes(eventos)
         return ConclusaoResultado(
             True, estado.estagio,

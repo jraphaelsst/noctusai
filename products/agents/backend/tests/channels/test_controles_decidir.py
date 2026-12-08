@@ -142,11 +142,20 @@ def test_paused_is_appended_and_not_answered(modo):
 
 @pytest.mark.parametrize("modo", ["ligado", "drenando"])
 @pytest.mark.parametrize("estado", ["concluido", "transferido"])
-def test_a_concluded_or_transferred_thread_belongs_to_the_broker_and_is_never_reopened(modo, estado):
-    d = _d(modo, _thread(), _part(estado, saiu_em=AGORA - timedelta(days=30)))
+def test_a_handed_over_thread_with_the_team_active_stays_silent_and_asks_for_the_team_to_be_told(modo, estado):
+    thread = ThreadView(ultima_mensagem_lead_em=RECENTE, ultima_mensagem_equipe_em=AGORA - timedelta(hours=2))
+    d = _d(modo, thread, _part(estado, saiu_em=AGORA - timedelta(days=30)))
     assert (d.status, d.persistir_inbound, d.executar_llm, d.transicao) == (
         STATUS_CONVERSA_COM_OUTRO_RESPONSAVEL, True, False, None
     )
+    assert d.notificar_equipe is (modo == "ligado")  # a draining agent opens nothing and tells nobody
+
+
+@pytest.mark.parametrize("estado", ["concluido", "transferido"])
+def test_a_handed_over_thread_nobody_on_the_team_wrote_in_reopens_as_a_new_service(estado):
+    d = _d("ligado", _thread(), _part(estado, saiu_em=AGORA - timedelta(days=30), ) , )
+    assert (d.status, d.persistir_inbound, d.executar_llm, d.novo_atendimento) == (STATUS_NORMAL, True, True, 1)
+    assert d.transicao == Transicao(de=(estado,), para="ativo", motivo=f"novo_atendimento:1:{estado}")
 
 
 @pytest.mark.parametrize("modo", ["ligado", "drenando"])
@@ -168,13 +177,13 @@ def test_on_with_a_thread_only_other_finished_agents_took_part_in_is_the_brokers
 def test_an_ended_thread_reopens_as_a_new_cycle_after_24_hours():
     d = _d("ligado", _thread(), _part("encerrado", saiu_em=AGORA - CICLO_NOVO_APOS))
     assert (d.status, d.persistir_inbound, d.executar_llm, d.novo_ciclo) == (STATUS_NORMAL, True, True, True)
-    assert d.transicao == Transicao(de=("encerrado",), para="ativo", motivo="novo_ciclo")
+    assert d.transicao == Transicao(de=("encerrado",), para="ativo", motivo="novo_atendimento:1:encerrado")
 
 
 def test_an_ended_thread_whose_lead_writes_again_within_24_hours_is_still_answered_but_is_not_a_new_cycle():
     d = _d("ligado", _thread(), _part("encerrado", saiu_em=AGORA - CICLO_NOVO_APOS + timedelta(seconds=1)))
     assert (d.status, d.executar_llm, d.novo_ciclo) == (STATUS_NORMAL, True, False)
-    assert d.transicao == Transicao(de=("encerrado",), para="ativo", motivo="lead_voltou")
+    assert d.transicao == Transicao(de=("encerrado",), para="ativo", motivo="novo_atendimento:1:encerrado")
 
 
 def test_an_ended_thread_with_no_recorded_exit_time_reopens_as_a_new_cycle():

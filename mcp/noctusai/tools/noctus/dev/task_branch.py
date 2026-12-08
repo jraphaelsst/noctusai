@@ -2867,11 +2867,11 @@ def _enqueue(git, runner, *, base: dict[str, Any], slug: str, branch: str, confi
                                     **(deliverable_kwargs or {}))
     plan["deliverable"] = contract
     plan["introduced_migrations"] = contract.get("introduced_migrations", [])
-    # AC <-> test trace (spec_trace): SHADOW - reported in every plan from here on, never refuses (AC_TEST_MODE).
+    # AC <-> test trace (spec_trace): in every plan from here on; refuses from spec_trace.AC_ENFORCE_FROM.
     try:
-        plan["ac_test_trace"] = _spec_trace.trace(ro_git, base=dev, head=head)
+        plan["ac_test_trace"] = _spec_trace.trace(ro_git, base=dev, head=head, today=today)
     except Exception as exc:  # noqa: BLE001 - unmeasurable is reported, never a pass
-        plan["ac_test_trace"] = {"mode": _spec_trace.AC_TEST_MODE, "status": "inconclusive", "error": str(exc)[:200]}
+        plan["ac_test_trace"] = {"mode": _spec_trace.ac_test_mode(today), "status": "inconclusive", "error": str(exc)[:200]}
     _spec_trace.record(plan["ac_test_trace"], source="enqueue")
     qref = f"{MQ_PREFIX}{slug}--{head[:7]}"
     if contract.get("verdict") == "pending_ci":  # item 5 = a GitHub test.yml run still going: stay queued, retry next round
@@ -2885,6 +2885,10 @@ def _enqueue(git, runner, *, base: dict[str, Any], slug: str, branch: str, confi
                 "message": (f"{branch} does not meet the delivery contract - NOT pushed, nothing in its worktree touched. "
                             f"{_steward.deliverable_refusal(contract)}. The branch steward fixes the item(s) on the branch, "
                             "pushes, re-requests; the guardian never edits, rebases or renumbers a delivery.")}
+    if plan["ac_test_trace"].get("blocking"):
+        return {**plan, "status": "needs_resync", "exit_code": 1, "refused": "ac_test_trace", "failing": ["ac_test_trace"],
+                "message": (f"{branch} cites a spec with an untested acceptance criterion - NOT pushed. "
+                            f"{plan['ac_test_trace']['fix']} The branch steward fixes it, pushes, re-requests.")}
     if not confirm:
         return {**plan, "status": "planned", "exit_code": 0, "queue_ref": qref,
                 "message": (f"{branch} meets the delivery contract; will push {head[:9]} -> {qref} "
@@ -4433,7 +4437,7 @@ def register(server) -> None:
             "spike_exit='learning|spec|dropped: <note>' and spike_record={question, hypothesis, "
             "setup, steps[], result, conclusion, code?, replicates?} saves the repeatable "
             "experiment (ledger_store spike-experiments.ndjson), then "
-            "DISCARDS the spike's worktree, local and remote branch); every enqueue plan also carries ac_test_trace (shadow: each "
+            "DISCARDS the spike's worktree, local and remote branch); every enqueue plan also carries ac_test_trace (warn, refuses from 2026-12-11: each "
             "acceptance criterion of the `Spec:` spec named by a changed test); action="
             "'enqueue' slug= [branch=] [verdict_ref=] (THE DEFAULT LANDING PATH, "
             "2026-11-05; a PURE PUSH since 2026-11-10) verifies the delivery "

@@ -48,6 +48,13 @@ from datetime import datetime, timedelta
 from typing import Any, Callable, Sequence
 from uuid import UUID
 
+from app.channels.atendimentos import (
+    JANELA_EQUIPE_PADRAO,
+    derivar_atendimentos,
+    entrega_a_equipe,
+    ja_entregue,
+    motivo_do_reinicio,
+)
 from app.stores._util import utcnow
 from app.stores.agent_controles import DRENO_DIAS_PADRAO, MODOS, normalizar_e164
 from app.stores.conversations import ConversationRecord
@@ -57,6 +64,8 @@ logger = logging.getLogger(__name__)
 
 __all__ = [
     "CICLO_NOVO_APOS",
+    "REENGAJAR_APOS_ENTREGA",
+    "JANELA_EQUIPE_PADRAO",
     "MAX_RETOMADAS_PADRAO",
     "GATILHOS",
     "STATUS_AGENTE_DESLIGADO",
@@ -113,9 +122,15 @@ STATUS_CONTROLE_INDISPONIVEL = "controle_indisponivel"
 #: An ``encerrado`` participant whose lead writes again after this long starts a NEW cycle.
 CICLO_NOVO_APOS = timedelta(hours=24)
 
+#: Owner rule 2026-12-07 (final wording): the team gets 24 h. The agent stays silent while less than 24 h have passed since
+#: the LATER of the hand-off / takeover moment and the last team message in the thread; from 24 h on, the lead's next
+#: message opens a new service and she answers (window: ``JANELA_EQUIPE_PADRAO``).
+#:
+#: She NEVER starts it: a conversation that was handed to the team once, whatever happened since, gets no re-engagement
+#: follow-up -- only a lead message reopens. ONE switch, "ainda" (owner): set True to lift it.
+REENGAJAR_APOS_ENTREGA = False
+
 _MOTIVO_DRENO_INATIVO = "dreno_inativo"
-_MOTIVO_LEAD_VOLTOU = "lead_voltou"
-_MOTIVO_NOVO_CICLO = "novo_ciclo"
 _MOTIVO_NOVO_LEAD = "novo_lead"
 
 
@@ -143,6 +158,18 @@ class ParticipanteView:
     saiu_em: datetime | None = None
     #: A timed pause: past this instant a ``pausado`` participant counts as ``ativo`` again.
     pausado_ate: datetime | None = None
+    #: A ``pausado`` that is a HAND-OFF to the team (the agent handed over, the lead asked for a person, a person typed
+    #: on the line) -- told by the recorded actor / motivo. ``False`` = a person's explicit pause (the toggle): silent
+    #: until a person resumes. ``concluido`` / ``transferido`` are hand-offs by nature and ignore this flag.
+    entrega_a_equipe: bool = False
+    #: When the participant entered its current state (the hand-off moment): the team's 24 h run from the later of this
+    #: and its last message.
+    desde: datetime | None = None
+    #: The conversation was handed to the team at least once, in any service: no re-engagement follow-up while
+    #: :data:`REENGAJAR_APOS_ENTREGA` is off.
+    ja_entregue: bool = False
+    #: Services (atendimentos) already served in this thread; a reopen opens number ``atendimentos + 1``.
+    atendimentos: int = 0
 
 
 @dataclass(frozen=True)
@@ -157,6 +184,8 @@ class ThreadView:
     lead_opt_out: bool = False
     #: Follow-ups this agent sent in this thread after the lead's last message (``enviada`` events).
     retomadas_seguidas: int = 0
+    #: The last message anyone from the TEAM (``role='humano'``) wrote in the thread; ``None`` = the team never wrote.
+    ultima_mensagem_equipe_em: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -181,6 +210,11 @@ class Decisao:
     transicao: Transicao | None = None
     #: A reopened ``encerrado`` thread whose lead came back after >= 24 h (a new cycle).
     novo_ciclo: bool = False
+    #: The number of the service this decision OPENS (a reopen); ``None`` = the same service goes on / nothing opens.
+    novo_atendimento: int | None = None
+    #: The lead wrote while the thread is with the team (someone from it wrote inside the window): the agent stays
+    #: silent and the responsible person must be told (once per team message, see ``aviso_equipe``).
+    notificar_equipe: bool = False
     http_status: int = 200
 
     @property
@@ -213,8 +247,15 @@ def decidir(
     telefone_e164: str | None = None,
     max_retomadas_seguidas: int = MAX_RETOMADAS_PADRAO,
     contatos_permitidos: Sequence[str] | None = (),
+    janela_equipe: timedelta = JANELA_EQUIPE_PADRAO,
 ) -> Decisao:
     """The §5.2 decision table (see the module docstring). Pure.
+
+    ``janela_equipe``: a lead who writes to a conversation handed to the team (``concluido`` / ``transferido`` /
+    a hand-off ``pausado``) is answered in a NEW service once this window has passed since the LATER of the hand-off
+    (``participante.desde``) and the team's last message (``thread.ultima_mensagem_equipe_em``); before that the agent stays silent, the message is appended and the
+    decision asks for the responsible person to be told (``notificar_equipe``). A person's explicit pause (the toggle)
+    and the lead's opt-out never reopen.
 
     ``contatos_permitidos`` (084, the per-agent phone allow-list): EMPTY = every number is answered (Julia's rows are
     empty, so her table is unchanged); non-empty = ONLY these numbers, anyone else (or a contact without a valid phone)
@@ -276,9 +317,9 @@ def decidir(
         and participante.pausado_ate is not None and agora >= participante.pausado_ate
     ):
         d = decidir(
-            modo, thread, ParticipanteView("ativo", participante.entrou_em, participante.saiu_em),
+            modo, thread, ParticipanteView("ativo", participante.entrou_em, participante.saiu_em, ja_entregue=participante.ja_entregue),
             gatilho, agora, dreno_inatividade_dias=dreno_inatividade_dias,
-            max_retomadas_seguidas=max_retomadas_seguidas,
+            max_retomadas_seguidas=max_retomadas_seguidas, janela_equipe=janela_equipe,
         )
         if d.transicao is not None:  # e.g. the drain closes it: the row is still `pausado` in the database
             return replace(d, transicao=replace(d.transicao, de=("pausado",)))
@@ -292,6 +333,8 @@ def decidir(
             return _recusa(STATUS_REENGAJAMENTO_IGNORADO, persistir=False)
         if modo == "drenando" and _ociosa(thread, participante, agora, dreno_inatividade_dias):
             return _recusa(STATUS_REENGAJAMENTO_IGNORADO, persistir=False)
+        if participante.ja_entregue and not REENGAJAR_APOS_ENTREGA:
+            return _recusa(STATUS_REENGAJAMENTO_IGNORADO, persistir=False)  # only a lead message reopens, never she
         if thread.retomadas_seguidas >= max_retomadas_seguidas:
             return _recusa(STATUS_LIMITE_RETOMADAS, persistir=False)
         return Decisao(status=STATUS_NORMAL, persistir_inbound=False, executar_llm=True)
@@ -318,20 +361,31 @@ def decidir(
         return _recusa(STATUS_CONVERSA_COM_OUTRO_RESPONSAVEL, persistir=True)
 
     estado = participante.estado
-    if estado == "pausado":
-        return _recusa(STATUS_CONVERSA_PAUSADA, persistir=True)
-    if estado in ("concluido", "transferido"):
-        return _recusa(STATUS_CONVERSA_COM_OUTRO_RESPONSAVEL, persistir=True)
+    if estado == "pausado" and not participante.entrega_a_equipe:
+        return _recusa(STATUS_CONVERSA_PAUSADA, persistir=True)  # a person's explicit pause: silent until resumed
+    if estado in ("pausado", "concluido", "transferido"):
+        status = STATUS_CONVERSA_PAUSADA if estado == "pausado" else STATUS_CONVERSA_COM_OUTRO_RESPONSAVEL
+        if modo == "drenando":
+            return _recusa(status, persistir=True)  # a draining agent opens no new service
+        equipe = thread.ultima_mensagem_equipe_em
+        if participante.desde is not None:
+            equipe = max(equipe, participante.desde) if equipe is not None else participante.desde
+        if equipe is not None and agora - equipe < janela_equipe:
+            return replace(_recusa(status, persistir=True), notificar_equipe=True)
+        numero = participante.atendimentos + 1
+        return Decisao(
+            status=STATUS_NORMAL, persistir_inbound=True, executar_llm=True, novo_ciclo=True, novo_atendimento=numero,
+            transicao=Transicao(de=(estado,), para="ativo", motivo=motivo_do_reinicio(numero, estado)),
+        )
     if estado == "encerrado":
         if modo == "drenando":
             return _recusa(STATUS_NOVO_LEAD_RECUSADO, persistir=True)
         novo_ciclo = participante.saiu_em is None or agora - participante.saiu_em >= CICLO_NOVO_APOS
+        numero = participante.atendimentos + 1
         return Decisao(
             status=STATUS_NORMAL, persistir_inbound=True, executar_llm=True, novo_ciclo=novo_ciclo,
-            transicao=Transicao(
-                de=("encerrado",), para="ativo",
-                motivo=_MOTIVO_NOVO_CICLO if novo_ciclo else _MOTIVO_LEAD_VOLTOU,
-            ),
+            novo_atendimento=numero,
+            transicao=Transicao(de=("encerrado",), para="ativo", motivo=motivo_do_reinicio(numero, "encerrado")),
         )
     if estado == "ativo":
         if modo == "drenando" and _ociosa(thread, participante, agora, dreno_inatividade_dias):
@@ -394,6 +448,51 @@ def numeros_de_avaliacao(org_id: UUID, usuarios: Any, resolvedor: Any) -> tuple[
         logger.exception("agents.controles.avaliacao_telefones_ilegiveis org_id=%s cause=%s", org_id, type(exc).__name__)
         return ()
     return tuple(n for u in achados.values() if (n := normalizar_e164(u.telefone)) is not None)
+
+
+@dataclass(frozen=True)
+class _HistoricoDoEstado:
+    """What the decision reads from the event log + the thread's messages about the participant's current stop."""
+
+    atendimentos: int
+    entrega_a_equipe: bool
+    desde: datetime | None
+    equipe_em: datetime | None
+
+
+#: Participant states a lead message can meet where the service history / the team's last word matter.
+_ESTADOS_COM_HISTORICO = ("pausado", "concluido", "transferido", "encerrado")
+
+
+def _ler_historico_do_estado(
+    threads: Any, messages: Any, org_id: UUID, thread: Any, agent_id: UUID, propria: Any,
+) -> _HistoricoDoEstado | None:
+    """Read (fail closed -- the caller maps any exception to :class:`ControleIndisponivel`) the services served so far,
+    whether the current ``pausado`` is a hand-off, when the participant entered it and the team's last message.
+    ``None`` = nothing to read (no thread / the participant is active or absent)."""
+    if thread is None or propria is None or propria.estado not in _ESTADOS_COM_HISTORICO:
+        return None
+    eventos = [e for e in threads.list_eventos(org_id, thread.id) if e.agent_id == agent_id]
+    atendimentos = len(derivar_atendimentos(eventos, agent_id))
+    ultimo = eventos[-1] if eventos else None
+    entrega = bool(
+        propria.estado == "pausado" and ultimo is not None and ultimo.para == "pausado"
+        and entrega_a_equipe(ultimo.ator_tipo, ultimo.motivo)
+    )
+    equipe_em = None
+    if propria.estado in ("concluido", "transferido") or entrega:
+        if messages is None:
+            raise RuntimeError("the team's last message cannot be read: no message store")
+        equipe_em = messages.ultima_humano_em(org_id, thread.id)
+    return _HistoricoDoEstado(
+        atendimentos=atendimentos, entrega_a_equipe=entrega,
+        desde=ultimo.created_at if ultimo is not None else None, equipe_em=equipe_em,
+    )
+
+
+def _ja_entregue(threads: Any, org_id: UUID, thread: Any, agent_id: UUID) -> bool:
+    """Was the conversation ever handed to the team (read fail closed)?"""
+    return thread is not None and ja_entregue(threads.list_eventos(org_id, thread.id), agent_id)
 
 
 _MAX_TENTATIVAS = 3
@@ -468,6 +567,14 @@ def aplicar_controles(
                 threads.contar_retomadas_seguidas(org_id, thread.id, agent_id, thread.ultima_mensagem_lead_em)
                 if thread is not None and gatilho == "reengajamento" else 0
             )
+            # Services as data (derived from the participant events) and the team's last word: read ONLY when a lead
+            # message meets a participant that is not active (the decision needs them); any failure fails closed.
+            propria_lida = next((p for p in participantes if p.agent_id == agent_id), None)
+            historico_estado = _ler_historico_do_estado(
+                threads, messages, org_id, thread, agent_id, propria_lida) if gatilho == "mensagem" else None
+            entregue = (
+                _ja_entregue(threads, org_id, thread, agent_id)
+                if gatilho == "reengajamento" else False)
         except Exception as exc:
             logger.exception(
                 "agents.controles.read_failed org_id=%s agent_id=%s cause=%s", org_id, agent_id, type(exc).__name__
@@ -488,8 +595,15 @@ def aplicar_controles(
                 outro_agente_ativo=any(p.agent_id != agent_id and p.estado == "ativo" for p in participantes),
                 lead_opt_out=bool(lead_atual is not None and lead_atual.opt_out_ativo),
                 retomadas_seguidas=seguidas,
+                ultima_mensagem_equipe_em=historico_estado.equipe_em if historico_estado is not None else None,
             ) if thread is not None else None,
-            ParticipanteView(propria.estado, propria.entrou_em, propria.saiu_em, propria.pausado_ate)
+            ParticipanteView(
+                propria.estado, propria.entrou_em, propria.saiu_em, propria.pausado_ate,
+                entrega_a_equipe=historico_estado.entrega_a_equipe if historico_estado is not None else False,
+                desde=historico_estado.desde if historico_estado is not None else None,
+                atendimentos=historico_estado.atendimentos if historico_estado is not None else 0,
+                ja_entregue=entregue,
+            )
             if propria is not None else None,
             gatilho,
             agora,

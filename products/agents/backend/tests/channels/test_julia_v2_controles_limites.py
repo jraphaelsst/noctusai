@@ -90,6 +90,7 @@ class TestTheControlsMatrix:
         on.threads.registrar_handoff(
             on.org_id, UUID(thread), on.agent.id, para=HandoffDestino.dono_da_org(), motivo_codigo="x", resumo="r",
             para_estado="transferido")
+        on.rt.stores.messages.add(on.org_id, UUID(thread), "humano", "Oi, aqui e o corretor", autor_user_id=uuid4())
         assert on.turn(turn_body("Oi?", ids=["b"])).json()["status"] == "conversa_com_outro_responsavel"
 
     def test_an_ended_thread_reopens_when_the_lead_writes_again_while_on(self, on):

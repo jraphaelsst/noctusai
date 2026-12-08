@@ -1,15 +1,17 @@
 """Spec traceability gates on the merge path (Sandeco agentic-coding review, proposals 2, 3 and 5).
 
-1. AC <-> test trace (SHADOW). A branch whose commits carry ``Spec: <path>`` gets the spec's acceptance-criterion ids
+1. AC <-> test trace (shadow 2026-12-04, BLOCKS at enqueue from 2026-12-11). A branch whose commits carry ``Spec: <path>`` gets the spec's acceptance-criterion ids
    parsed by ``decision_log.spec_criteria`` (the parser ``decision_log action=audit`` uses; no second parser). Every id
    must appear in a test file the branch changes, matched by ``ac_test_pattern`` (the regex of the KB grep in
    ``KB § PATTERNS/architect/fe-be-contract-first-dispatch.md`` § AC <-> test <-> commit). Scope = the branch's changed
    test files, not the whole tree: an old test that happens to say ``ac1`` proves nothing about this slice's AC 1.
    Legs: construction = the test naming convention + ``decision_log action=ac_trace`` (the agent asks before pushing);
    backstop = ``task_branch enqueue`` reports it in the plan + keeper ``--check-ac-test-trace`` (pre-push, WARN);
-   telemetry = one gate event per measured run (``keeper:check-ac-test-trace``). ``AC_TEST_MODE`` is 'warn' since
-   ``SHADOW_SINCE``; it hardens to 'block' at enqueue only after >= 7 days of shadow with the false-alarm classes
-   (split-spec deliveries, criteria met by configuration alone) researched and given a sanctioned exit.
+   telemetry = one gate event per measured run (``keeper:check-ac-test-trace``). ``ac_test_mode`` is 'warn'
+   from ``SHADOW_SINCE`` and 'block' from ``AC_ENFORCE_FROM`` (>= 7 shadow days). Only ``missing`` blocks; an unmeasurable
+   trace is reported. The two known false alarms have a declared exit, a commit trailer that is CHECKED:
+   ``AC-Elsewhere: <ids> <branch|sha>`` (a spec split across branches: the other branch must exist) and
+   ``AC-Config: <ids> <path>`` (met by configuration alone: the branch must change that configuration file).
 
 2. Spike track (HARD). A ``spike/<slug>`` branch is a sanctioned throwaway exploration: ``task_branch`` refuses to
    enqueue, integrate or train it and ``release_steward request`` refuses to file it. Exits: a learning note, a spec
@@ -19,6 +21,7 @@
 """
 from __future__ import annotations
 
+import datetime as _dt
 import fnmatch
 import json
 import re
@@ -26,14 +29,18 @@ import subprocess
 from pathlib import Path
 from typing import Any, Callable
 
-from .decision_log import SPEC_TRAILER_RE, spec_criteria
+from .decision_log import SPEC_TRAILER_RE, _norm_token, spec_criteria
 
 GitFn = Callable[..., tuple[int, str, str]]
 
 GATE_AC = "keeper:check-ac-test-trace"
 GATE_SPIKE = "merge-path:spike-track"
 SHADOW_SINCE = "2026-12-04"
-AC_TEST_MODE = "warn"  # 'warn' = reported, never refused. Hardening criterion: module docstring.
+AC_ENFORCE_FROM = _dt.date(2026, 12, 11)  # 'warn' before, 'block' from this day on (module docstring)
+EXIT_HELP = ("If a criterion is delivered by another branch, add the commit trailer `AC-Elsewhere: <ids> <branch>`; if "
+             "configuration alone meets it, `AC-Config: <ids> <changed config file>` (an empty commit may carry it).")
+CONFIG_SUFFIXES = frozenset({".yml", ".yaml", ".toml", ".json", ".ini", ".cfg", ".conf", ".env", ".example"})
+_EXEMPT_RE = re.compile(r"^AC-(Elsewhere|Config):[ \t]*(.+?)[ \t]+(\S+)[ \t]*$", re.MULTILINE)
 TEST_PATHSPECS = ("*test*", "*spec.ts")  # the KB grep's pathspecs, matched case-sensitively on the full path
 MAX_TEST_FILES = 400
 SPIKE_PREFIX = "spike/"
@@ -52,14 +59,49 @@ def subprocess_git(root: Path | str) -> GitFn:
     return git
 
 
+def ac_test_mode(today: _dt.date | None = None) -> str:
+    return "block" if (today or _dt.date.today()) >= AC_ENFORCE_FROM else "warn"
+
+
+def _exemptions(git: GitFn, log: str, *, head: str, specs: list[str],
+                changed: list[str]) -> tuple[dict[tuple[str, str], str], list[str]]:
+    """The valid ``AC-Elsewhere`` / ``AC-Config`` trailers as {(spec, id): why}, and why each other one is refused."""
+    ok: dict[tuple[str, str], str] = {}
+    bad: list[str] = []
+    head_sha = git("rev-parse", "--verify", "--quiet", f"{head}^{{commit}}")[1].strip()
+    for kind, raw_ids, target in _EXEMPT_RE.findall(log):
+        if kind == "Elsewhere":
+            shas = [o.strip() for rc, o, _e in (git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+                                                for ref in (f"origin/{target}", target)) if rc == 0]
+            why = ("is not a branch or commit here" if not shas else
+                   "is this branch itself" if head_sha in shas else "")
+        else:
+            why = ("is not changed by this branch" if target not in changed else
+                   "is a test or not a configuration file"
+                   if _is_test_path(target) or Path(target).suffix not in CONFIG_SUFFIXES else "")
+        for token in (t for t in re.split(r"[,\s]+", raw_ids) if t):
+            named, _, cid = token.rpartition("#")
+            spec = named or (specs[0] if len(specs) == 1 else "")
+            if why:
+                bad.append(f"AC-{kind} {token}: {target} {why}")
+            elif not spec:
+                bad.append(f"AC-{kind} {token}: the branch cites {len(specs)} specs, name one: "
+                           + " or ".join(f"{s}#{cid}" for s in specs))
+            else:
+                ok[(spec, _norm_token(cid))] = f"{kind.lower()}: {target}"
+    return ok, bad
+
+
 def _is_test_path(rel: str) -> bool:
     return any(fnmatch.fnmatchcase(rel, pat) for pat in TEST_PATHSPECS)
 
 
-def trace(git: GitFn, *, base: str, head: str = "HEAD", spec: str | None = None) -> dict[str, Any]:
+def trace(git: GitFn, *, base: str, head: str = "HEAD", spec: str | None = None,
+          today: _dt.date | None = None) -> dict[str, Any]:
     """The AC <-> test trace of ``base..head``. Enumerated ``status``: clear | missing | inconclusive | n/a.
     Pure read; never raises (an unmeasurable trace is ``inconclusive``, never clear)."""
-    out: dict[str, Any] = {"mode": AC_TEST_MODE, "blocking": False, "base": base, "head": head,
+    mode = ac_test_mode(today)
+    out: dict[str, Any] = {"mode": mode, "blocking": False, "base": base, "head": head,
                            "scope": "test files the branch changes (" + " ".join(TEST_PATHSPECS) + ")"}
     rc, log, err = git("log", "--format=%x1e%B", f"{base}..{head}")
     if rc != 0:
@@ -70,7 +112,9 @@ def trace(git: GitFn, *, base: str, head: str = "HEAD", spec: str | None = None)
     rc, names, err = git("diff", "--name-only", "--diff-filter=AMR", f"{base}...{head}")
     if rc != 0:
         return {**out, "status": "inconclusive", "error": f"git diff {base}...{head} failed: {(err or '').strip()[:160]}"}
-    tests = [n for n in names.splitlines() if n.strip() and _is_test_path(n.strip())][:MAX_TEST_FILES]
+    changed = [n.strip() for n in names.splitlines() if n.strip()]
+    tests = [n for n in changed if _is_test_path(n)][:MAX_TEST_FILES]
+    exempt, refused_exits = _exemptions(git, log, head=head, specs=specs, changed=changed)
     texts: dict[str, str] = {}
     for rel in tests:
         rc_t, txt, _e = git("show", f"{head}:{rel}")
@@ -86,18 +130,28 @@ def trace(git: GitFn, *, base: str, head: str = "HEAD", spec: str | None = None)
             continue
         traced = {cid: sorted(f for f, t in texts.items() if re.search(ac_test_pattern(cid), t, re.IGNORECASE))
                   for cid in crits}
-        missing = [cid for cid, files in traced.items() if not files]
+        untested = [cid for cid, files in traced.items() if not files]
+        exits = {cid: exempt[(sp, cid)] for cid in untested if (sp, cid) in exempt}
+        if len(exits) == len(crits):  # nothing of this spec is delivered here: the `Spec:` trailer is the mistake
+            refused_exits.append(f"{sp}: every criterion is exempted; this branch then delivers none of it, "
+                                 "so it must not cite the spec")
+            exits = {}
+        missing = [cid for cid in untested if cid not in exits]
         per.append({"spec": sp, "status": "missing" if missing else "clear", "criteria": len(crits),
-                    "missing": missing, "traced": {k: v[:3] for k, v in traced.items() if v}})
+                    "missing": missing, "exempt": exits, "traced": {k: v[:3] for k, v in traced.items() if v}})
     st = {p["status"] for p in per}
     status = "missing" if "missing" in st else ("inconclusive" if "inconclusive" in st else "clear")
-    res = {**out, "status": status, "specs": per, "test_files_scanned": len(texts)}
+    res = {**out, "status": status, "specs": per, "test_files_scanned": len(texts),
+           "blocking": status == "missing" and mode == "block"}
     if status == "missing":
         ids = [f"{p['spec']}: AC {', '.join(p['missing'])}" for p in per if p.get("missing")]
         first = next(p["missing"][0] for p in per if p.get("missing"))
         res["fix"] = (f"no changed test names {'; '.join(ids)}. Write the test for each (its id in the name or a comment "
                       f"on it, e.g. `def test_ac{first}_<behaviour>` / `# AC-{first}`), see it red, then implement. "
-                      f"Shadow since {SHADOW_SINCE}: reported, not refused.")
+                      + EXIT_HELP
+                      + (f" Refused exit(s): {'; '.join(refused_exits)}." if refused_exits else "")
+                      + (f" Enqueue refuses until then (since {AC_ENFORCE_FROM})." if mode == "block"
+                         else f" Warning only until {AC_ENFORCE_FROM}; from that day enqueue refuses."))
     return res
 
 
@@ -109,7 +163,9 @@ def record(result: dict[str, Any], *, source: str) -> None:
     try:
         from tools.noctus.dev.gate_alignment import record_event
         miss = ";".join(f"{p['spec']}:{','.join(p['missing'])}" for p in result.get("specs", []) if p.get("missing"))
-        record_event(GATE_AC, "pass" if status == "clear" else "warn", kind=source, source=source,
+        blocked = bool(result.get("blocking"))
+        record_event(GATE_AC, "pass" if status == "clear" else ("deny" if blocked else "warn"),
+                     class_key=f"{GATE_AC}:missing" if blocked else "", kind=source, source=source,
                      target=str(result.get("head", ""))[:200], reason=f"status={status} {miss}"[:300])
     except Exception:  # noqa: BLE001 - telemetry never changes a verdict
         pass

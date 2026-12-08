@@ -132,7 +132,8 @@ class TestOrchestratorInlineOverCutoff:
                 returncode, stdout = 0, numstat((200, 0, "mcp/a.py"))
             return P()
         out = check_orchestrator_inline_over_cutoff(repo_root=Path("/x"), rows=[ptr()], runner=runner)
-        assert len(out) == 1 and calls == [["diff", "--numstat", "abc1234", "def5678"]]
+        assert len(out) == 1 and calls == [
+            ["log", "--first-parent", "--no-merges", "--numstat", "--format=", "abc1234..def5678"]]
 
     def test_unresolved_ref_is_unmeasured(self):
         class P:
@@ -217,3 +218,31 @@ class TestStewardRequest:
         s = self.store(tmp_path, lambda b, r, n: seen.append((r, n)) or {"applicable": False})
         rs.run_action("request", "s1", store=s, slug="alpha", inline_reason="shared_state", inline_note="cannot split state")
         assert seen == [("shared_state", "cannot split state")]
+
+
+def test_a_dev_catch_up_merge_is_not_the_branchs_own_work(tmp_path):
+    import subprocess
+
+    def git(*a):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *a],
+                              cwd=tmp_path, check=True, capture_output=True, text=True).stdout.strip()
+
+    def commit(name, lines):
+        (tmp_path / name).write_text("x\n" * lines)
+        git("add", ".")
+        git("commit", "-qm", name)
+
+    git("init", "-qb", "dev")
+    commit("base.py", 1)
+    base = git("rev-parse", "HEAD")
+    git("checkout", "-qb", "feat/x")
+    commit("mine.py", 5)
+    git("checkout", "-q", "dev")
+    for i in range(5):
+        commit(f"theirs{i}.py", 400)
+    git("checkout", "-q", "feat/x")
+    git("merge", "-q", "--no-edit", "dev")
+    commit("mine.py", 6)  # a second commit on the same file is still one file
+    row = {"base": f"dev@{base}", "commit": git("rev-parse", "HEAD")}
+    m = oic.evaluate_pointer(row, root=tmp_path)
+    assert m["paths"] == ["mine.py"] and m["files"] == 1 and m["loc"] < 100

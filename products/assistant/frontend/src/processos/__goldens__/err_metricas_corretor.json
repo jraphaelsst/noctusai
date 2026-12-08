@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/metricas",
+    "body": null
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "detail": "Você não tem permissão para esta ação.",
+      "code": "papel_insuficiente",
+      "exige": "staff"
+    }
+  }
+}

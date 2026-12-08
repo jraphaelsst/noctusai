@@ -47,7 +47,6 @@ def gerar(
     roteiro: dict,
     *,
     cliente_nome: Optional[str] = None,
-    proprietarios_por_codigo: Optional[dict[str, list[dict]]] = None,
     fotos_por_codigo: Optional[dict[str, str]] = None,
 ) -> bytes:
     """`RoteiroOut` -> PDF bytes. Takes the already-enriched dict (no DB reads).
@@ -63,7 +62,6 @@ def gerar(
         # A zero-page PDF is a corrupt file, not an empty state.
         raise ValidationError_("roteiro sem imóveis não gera cronograma", field="visitas")
 
-    proprietarios = {k.strip().upper(): v for k, v in (proprietarios_por_codigo or {}).items()}
     fotos = {k.strip().upper(): v for k, v in (fotos_por_codigo or {}).items()}
     titulo = _titulo_documento(roteiro)
     data_visita = tpl.formatar_data(roteiro.get("data_visita"))
@@ -80,7 +78,6 @@ def gerar(
                 titulo=titulo,
                 data_visita=data_visita,
                 cliente_nome=cliente_nome,
-                proprietarios=proprietarios.get(chave) or [],
                 foto_data_uri=fotos.get(chave),
                 foto_dim=_dimensoes(fotos.get(chave)),
             )

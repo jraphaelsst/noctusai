@@ -29,7 +29,8 @@ from zoneinfo import ZoneInfo
 from app.channels import admissao, metricas
 from app.channels import conformidade as conf
 from app.studio.especificacoes import completar_indisponiveis, placeholder_cru_em
-from app.channels.contexto import Dossie, render_contexto_system
+from app.channels.atendimentos import contexto_do_atendimento
+from app.channels.contexto import AtendimentoNovo, Dossie, render_contexto_system
 from app.channels import proveniencia as prov
 from app.channels.opt_out import OptOutService
 from app.channels.tool_registry import (
@@ -658,7 +659,14 @@ async def _executar(
     # leak tripwires on the input side (provenance tag echoed, canary / prompt run / honeytoken received)
     violacoes += _sinais_de_entrada(svc, prep, org_id, agent, thread, lote_entrada, tag, tags_anteriores)
 
-    pediu_humano = _pediu_humano(svc, regras, org_id, thread.id, lote_lead)
+    # services (derived from the participant events) and whether the qualification was already handed to the team
+    eventos_part = await asyncio.to_thread(svc.threads.list_eventos, org_id, thread.id)
+    atend = contexto_do_atendimento(eventos_part, agent.id)
+    handoffs_thread = await asyncio.to_thread(svc.threads.list_handoffs, org_id, thread.id)
+    conclusao_anterior_em = max(
+        (h.created_at for h in handoffs_thread if h.motivo_codigo == "qualificacao_concluida"), default=None)
+    pediu_humano = _pediu_humano(
+        svc, regras, org_id, thread.id, lote_lead, atend.atual.inicio if atend.atual is not None else None)
     sinais = LeadSinais(
         ultima_resposta_em=ultima_resposta_em, respostas_count=n_respostas,
         eventos={"pediu_humano": 1} if pediu_humano else {},
@@ -707,6 +715,7 @@ async def _executar(
         org_id=org_id, agent_id=agent.id, agent_key=agent.key, thread_id=thread.id, lead_ref_id=lead_ref_id,
         conteudo=conteudo, compiled_hash=prep.carimbo.compiled_hash, padrao=padrao, qual=svc.qual,
         threads=svc.threads, skills=skills, sw=sw, ident=svc.ident, handoff_destino=HandoffDestino.dono_da_org(),
+        conclusao_anterior_em=conclusao_anterior_em,
         marcador=prep.marcador, limites=limites, mensagens_lead=mensagens_lead, sinais=sinais, escopo=prep.escopo, estado_sw=estado_sw,
         ferramentas_sw=ferramentas_sw, lote_lead=list(lote_lead), catalogo_fixo=svc.catalogo_fixo,
         chat_id=(getattr(thread, "channel_ref", None) or {}).get("chat_id"),
@@ -754,7 +763,7 @@ async def _executar(
     contexto_system = render_contexto_system(
         conteudo, agora=(contexto.agora if contexto is not None else agora),
         fuso=(contexto.fuso if contexto is not None else "America/Sao_Paulo"), estado=estado_sw, dossie=dossie,
-        tag=tag, remetente=remetente,
+        tag=tag, remetente=remetente, atendimento=_atendimento_novo(atend),
     )
     if nota_caso:  # an eval case's situation lives in the state block, exactly where a real turn's facts live
         contexto_system = f"{contexto_system}\n\n{nota_caso.strip()}"
@@ -1121,10 +1130,16 @@ def _instance_id() -> str:
     return INSTANCE_ID
 
 
-def _pediu_humano(svc: ServicosCanal, regras: Any, org_id: UUID, thread_id: UUID, lote: list[str]) -> bool:
+def _pediu_humano(
+    svc: ServicosCanal, regras: Any, org_id: UUID, thread_id: UUID, lote: list[str], desde: datetime | None = None,
+) -> bool:
+    """The lead asks for a person now, or did EARLIER IN THIS SERVICE. ``desde`` = when the current service started: a
+    hand-off for that reason in a previous service is history (the team answered it), not a standing signal."""
     regra = regras.get("escala_pedido_humano")
     por_texto = bool(regra and regra.ativo and conf.casar_padroes(lote, (regra.parametros or {}).get("padroes") or []))
-    antes = any(h.motivo_codigo == "pedido_humano" for h in svc.threads.list_handoffs(org_id, thread_id))
+    antes = any(
+        h.motivo_codigo == "pedido_humano" and (desde is None or h.created_at >= desde)
+        for h in svc.threads.list_handoffs(org_id, thread_id))
     return por_texto or antes
 
 
@@ -1151,9 +1166,19 @@ async def _escalar(
     rq = regras.get("escala_qualificacao_completa")
     if rq and rq.ativo and not e_padrao_nulo(turno.padrao):
         r = await asyncio.to_thread(
-            svc.qual.pode_concluir, org_id, lead_ref_id, turno.padrao.id, turno.escopo, turno.sinais)
+            svc.qual.pode_concluir, org_id, lead_ref_id, turno.padrao.id, turno.escopo, turno.sinais,
+            concluido_em=turno.conclusao_anterior_em)
         if r.ok:
             await finalizar_conclusao(turno, r.lead_pronto or {})
+
+
+def _atendimento_novo(atend: Any) -> AtendimentoNovo | None:
+    """The prompt's facts about a lead served before (``None`` = the first service: nothing to say)."""
+    if not atend.novo:
+        return None
+    return AtendimentoNovo(
+        numero=atend.atual.numero, anterior=atend.anterior.numero, estado=atend.anterior.estado_fim,
+        motivo=atend.anterior.motivo_fim, fim=atend.anterior.fim)
 
 
 def _dossie(padrao: VersaoPadrao, estado: Any, eventos: list[Any], handoff: Any) -> Dossie:

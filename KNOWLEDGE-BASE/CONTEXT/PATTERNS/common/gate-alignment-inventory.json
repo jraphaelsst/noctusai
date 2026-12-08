@@ -380,7 +380,7 @@
    "mechanism": "tool:noctus.dev.decision_log action=ac_trace (the agent asks which AC has no test before pushing) + the AC naming rule test_ac<id>_* / AC-<id> comment (KB § PATTERNS/architect/fe-be-contract-first-dispatch.md); task_branch enqueue reports the same trace (ac_test_trace)",
    "owner": "tooling-engineer",
    "placement": "warn",
-   "standard": "Keeper + merge-path report: when a branch's commits carry `Spec: <path>`, every acceptance-criterion id of that spec (decision_log.spec_criteria, the audit's parser) appears in a test file the branch changes (KB grep regex ac[-_ ]?0*<id>([^0-9]|$), files *test* / *spec.ts). WARN-first shadow: pre-push keeper (NOC_GATE_ADVISORY) + task_branch enqueue plan field ac_test_trace; never refuses. Hardens at enqueue after >=7 shadow days once split-spec deliveries and configuration-only criteria have a sanctioned exit.",
+   "standard": "Keeper + merge-path report: when a branch's commits carry `Spec: <path>`, every acceptance-criterion id of that spec (decision_log.spec_criteria, the audit's parser) appears in a test file the branch changes (KB grep regex ac[-_ ]?0*<id>([^0-9]|$), files *test* / *spec.ts). Pre-push keeper warns (NOC_GATE_ADVISORY); task_branch enqueue refuses `missing` from 2026-12-11 (warn 2026-12-04..10). Exits, each checked: trailer AC-Elsewhere: <ids> <branch> (split spec) and AC-Config: <ids> <changed config file>.",
    "new": true,
    "declared": "2026-12-04",
    "source": "KB § PATTERNS/architect/fe-be-contract-first-dispatch.md (AC ↔ test ↔ commit) + KB § PATTERNS/common/methodology-execution-discipline.md (red-first for features); Sandeco, Engenharia de Software & Agentes Inteligentes ch.1 (spec-driven traceability); IEEE 29148 requirements traceability",
@@ -391,9 +391,9 @@
    },
    "wired_in": [
     "pre-push",
-    "task_branch enqueue (report)"
+    "task_branch enqueue (refuses from 2026-12-11)"
    ],
-   "telemetry": "cli exit wrapper -> guard-events.ndjson (warn under NOC_GATE_ADVISORY) + spec_trace.record at enqueue (pass|warn, source=enqueue)"
+   "telemetry": "cli exit wrapper -> guard-events.ndjson (warn under NOC_GATE_ADVISORY) + spec_trace.record at enqueue (pass|warn|deny, source=enqueue)"
   },
   "keeper:check-access-tier-fingerprint": {
    "severity": "",

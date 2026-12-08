@@ -14,6 +14,7 @@ same input, same bytes (golden-file tested).
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -22,7 +23,7 @@ from zoneinfo import ZoneInfo
 
 from app.studio.models import ConteudoBundle
 
-__all__ = ["Dossie", "lit", "render_contexto_system"]
+__all__ = ["AtendimentoNovo", "Dossie", "lit", "render_contexto_system"]
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,28 @@ class Dossie:
     gostou: Sequence[str] = ()
     #: The newest hand-off note's summary (``None`` = none).
     resumo_handoff: str | None = None
+
+
+@dataclass(frozen=True)
+class AtendimentoNovo:
+    """The turn opens service ``numero`` of a lead the agent served before: how the previous one ended.
+
+    ``motivo`` / ``estado`` are codes the platform recorded (never prose, never lead text)."""
+
+    numero: int
+    anterior: int
+    estado: str | None = None
+    motivo: str | None = None
+    fim: datetime | None = None
+
+
+_CODIGO = re.compile(r"^[a-z0-9_]{1,40}$")
+
+
+def _codigo(valor: str | None) -> str:
+    """A recorded reason as a bare code; anything that is not a short code reads ``outro`` (a person's free text
+    on a pause never reaches the model)."""
+    return valor if valor and _CODIGO.match(valor) else "outro"
 
 
 def _line(text: str) -> str:
@@ -75,7 +98,7 @@ _REMETENTE_LINHA = {
 
 def render_contexto_system(
     conteudo: ConteudoBundle, *, agora: datetime, fuso: str, estado: Any | None, dossie: Dossie,
-    tag: str | None = None, remetente: str | None = None,
+    tag: str | None = None, remetente: str | None = None, atendimento: AtendimentoNovo | None = None,
 ) -> str:
     """``estado`` is the request's ``contexto.estado`` (``None`` = not sent); a re-engagement turn is the
     one whose ``estado.reengajamento`` names the flow. ``tag`` is the turn's random provenance tag: when given, a
@@ -123,6 +146,20 @@ def render_contexto_system(
         out.append(f"{T('contexto.rotulo_gostou')}: {', '.join(_lit(c) for c in dossie.gostou)}")
     if dossie.resumo_handoff:
         out += ["", f"## {T('contexto.titulo_handoff')}", _lit(_line(dossie.resumo_handoff))]
+
+    # A lead served before whose previous service ended: say so (optional rows -- a version that does not carry them
+    # renders exactly as before; the wording is the content's, only the facts below are the platform's)
+    if atendimento is not None:
+        titulo = conteudo.texto("contexto.titulo_atendimento").strip()
+        aviso = conteudo.texto("contexto.aviso_novo_atendimento").strip()
+        if titulo and aviso:
+            fim = atendimento.fim.astimezone(ZoneInfo(fuso)).strftime("%Y-%m-%d %H:%M") if atendimento.fim else ""
+            for chave, valor in (
+                ("numero", str(atendimento.numero)), ("anterior", str(atendimento.anterior)),
+                ("estado", _codigo(atendimento.estado)), ("motivo", _codigo(atendimento.motivo)), ("fim", fim),
+            ):
+                aviso = aviso.replace("{" + chave + "}", valor)
+            out += ["", f"## {_line(titulo)}", _line(aviso)]
 
     credito = getattr(estado, "credito", None) if estado is not None else None
     if credito is not None and credito.ativo:

@@ -1,7 +1,7 @@
 """Registered owners of an imóvel — `imovel_proprietarios` (migration 183).
 
 Contract `atendimento-partes-imoveis` §4.2. Feeds the person page "Imóveis que
-possui", the roteiro PDF's "proprietário" (`por_codigos`) and permuta intros.
+possui", the batched read per imóvel (`por_codigos`) and permuta intros.
 An owner is a PF (`cliente_id`) XOR a PJ (`empresa_id`); one LIVE row per
 (imóvel, owner); `origem` ∈ manual | matricula | atendimento.
 

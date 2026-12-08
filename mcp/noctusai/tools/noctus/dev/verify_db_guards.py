@@ -1123,6 +1123,39 @@ _ACAO_CHECK_PROBE = GuardProbe(
 )
 
 
+# ---------------------------------------------------------------------------
+# Registry — processo_permissoes.permissao CHECK (401, widened 403/405).
+# ---------------------------------------------------------------------------
+
+_PROCESSO_PERMISSAO_CHECK_PROBE = GuardProbe(
+    id="processo_permissoes.permissao.shape_check",
+    product="social-wiring",
+    schema=_SW_SCHEMA,
+    guard_name="processo_permissoes_permissao_check",
+    kind="write_refusal",
+    migrations=(
+        "401_processo_seguranca.sql",
+        "403_processo_rev6_dono_e_contrato.sql",
+        "405_processo_rev8_responsavel_padrao.sql",
+    ),
+    rationale=(
+        "`permissao` is a closed vocabulary: every authorization read in the processos module (`minuta.aprovar`, `processos.dono`, the two "
+        "org-level responsible capabilities) matches it by exact string, so a typo'd capability row would silently grant nothing instead of "
+        "erroring where it was written. Enforced by the CHECK constraint `processo_permissoes_permissao_check`, widened once per new "
+        "capability (401 -> 403 -> 405) without ever accepting anything outside the named set."
+    ),
+    sql=_insert_check_probe(
+        schema=_SW_SCHEMA,
+        table="processo_permissoes",
+        columns_sql="org_id, user_id, permissao",
+        values_sql="org_id, user_id, 'noc-probe-not-a-permission'",
+        fixture_from=f"{_SW_SCHEMA}.processo_permissoes",
+        fixture_description=f"no row in {_SW_SCHEMA}.processo_permissoes to borrow the org and user of",
+        guard_fragment='constraint "processo_permissoes_permissao_check"',
+    ),
+)
+
+
 _CERTIDAO_ACAO_CHECK_PROBE = GuardProbe(
     id="certidao_resultado_acessos.acao.shape_check",
     product="social-wiring",
@@ -15377,6 +15410,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     _ONUS_CREDOR_PAREADO_PROBE,
     _ACAO_CHECK_PROBE,
     _CERTIDAO_ACAO_CHECK_PROBE,
+    _PROCESSO_PERMISSAO_CHECK_PROBE,
     *_ABERTURA_PROBES,
     _ABERTURA_UNIQUE_PROBE,
     *_MEETING_PROBES,

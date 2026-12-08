@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from .conftest import CORRETOR_A, CORRETOR_B, GILSON, ORG, Mundo, proposta
+from .conftest import CORRETOR_A, CORRETOR_B, GILSON, MARINA, ORG, Mundo, proposta
 
 CONTRACT_OF = ("products/social-wiring/projects/processos-venda-REV6.md",)       # § rev7: L3, L7, L10
 
@@ -175,3 +175,20 @@ def test_l10_search_ignores_case_and_accents():
     assert achou("jose d", CORRETOR_A) == []            # the corretor's search never reads the buyer's name (allow-list unchanged)
     assert achou("apartamento") != []                       # the property title still matches
     assert achou("nada disso") == []
+
+
+# ---- rev8: the owner's list carries each deal's own commission (no one read per sale), owner only
+
+def test_the_owner_list_carries_each_commission_null_until_launched_and_nobody_else_sees_it():
+    m = Mundo()
+    _povoar(m, 3)
+    ids = [p["processo_id"] for p in m.repo.listar_indice(ORG)]
+    lancado, sem = ids[0], ids[1]
+    m.repo.gravar_financeiro(ORG, lancado, {"comissao_venda_centavos": 1000, "comissao_financiamento_centavos": 500}, esperado=0, por=GILSON)
+    itens = {i["processo_id"]: i for i in m.get("?situacao=todos", GILSON).json()["data"]}
+    assert itens[lancado]["comissao_total_centavos"] == 1500
+    assert all("comissao_total_centavos" in i for i in itens.values())
+    assert itens[sem]["comissao_total_centavos"] is None and itens[ids[2]]["comissao_total_centavos"] is None
+    for quem in (CORRETOR_A, MARINA):
+        for i in m.get("?situacao=todos", quem).json()["data"]:
+            assert "comissao_total_centavos" not in i, quem
