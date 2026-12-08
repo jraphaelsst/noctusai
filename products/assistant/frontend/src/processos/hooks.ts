@@ -13,6 +13,7 @@ import { useQuery, useQueryClient, type QueryClient, type UseQueryOptions, type 
 import { listOps, useCacheWriteMutation, optimisticId } from "@noctusai/lib/cache-writes";
 
 import { falhaDoUsuario, type Falha } from "./errors";
+import { aplicarNaLista } from "./linhas";
 import { getProcessosApi, newKey, type UploadBody, type VistoResposta } from "./api";
 import type {
   Aliquota, ComandoResposta, Comentario, Documento, Eu, Financeiro, ListaParams, Lista, Metricas, Papel, PeriodoPainel, ProcessoFicha, ProcessoItem, ProcessoStatus,
@@ -50,9 +51,9 @@ export function withSignals<T>(q: UseQueryResult<T, Error>): WithSignals<T> {
  * retry of a 4xx (the seed's default policy retries only transient failures).
  */
 const QUIET = { meta: { suppressErrorToast: true }, refetchOnWindowFocus: false } as const;
-function useRead<T>(queryKey: readonly unknown[], queryFn: () => Promise<T>, o: { enabled?: boolean; staleTime?: number; keepPrevious?: boolean } = {}): WithSignals<T> {
+function useRead<T>(queryKey: readonly unknown[], queryFn: () => Promise<T>, o: { enabled?: boolean; staleTime?: number; keepPrevious?: boolean; refetchOnFocus?: boolean } = {}): WithSignals<T> {
   const options: UseQueryOptions<T, Error> = {
-    queryKey, queryFn, enabled: o.enabled, staleTime: o.staleTime, ...QUIET,
+    queryKey, queryFn, enabled: o.enabled, staleTime: o.staleTime, ...QUIET, ...(o.refetchOnFocus ? { refetchOnWindowFocus: true } : {}),
     ...(o.keepPrevious ? { placeholderData: ((prev: T | undefined) => prev) as UseQueryOptions<T, Error>["placeholderData"] } : {}),
   };
   return withSignals<T>(useQuery<T, Error>(options));
@@ -74,7 +75,8 @@ export function useImoveis(q: string) {
 }
 export const useEquipe = (enabled = true) => useRead(processoKeys.equipe(), () => getProcessosApi().equipe(), { enabled, staleTime: 5 * 60_000 });
 export const useLista = (params: ListaParams, enabled = true) =>
-  useRead<Lista>(processoKeys.list(params), () => getProcessosApi().lista(params), { staleTime: 15_000, keepPrevious: true, enabled });
+  // A colleague moves a card while this board is open: coming back to the window re-reads the list (only once it is older than staleTime).
+  useRead<Lista>(processoKeys.list(params), () => getProcessosApi().lista(params), { staleTime: 15_000, keepPrevious: true, enabled, refetchOnFocus: true });
 export const useFicha = (id: string, enabled = true) => useRead<ProcessoFicha>(processoKeys.ficha(id), () => getProcessosApi().ficha(id), { enabled });
 export const useStatus = (id: string, enabled = true) => useRead<ProcessoStatus>(processoKeys.status(id), () => getProcessosApi().status(id), { enabled });
 export const useHistorico = (id: string, enabled = true) => useRead(processoKeys.historico(id), () => getProcessosApi().historico(id), { enabled });
@@ -93,23 +95,15 @@ export function versaoAtual(qc: QueryClient, id: string): number | undefined {
   return qc.getQueryData<ProcessoFicha>(processoKeys.ficha(id))?.versao ?? qc.getQueryData<ProcessoStatus>(processoKeys.status(id))?.versao;
 }
 
-/** The list-row fields a command response can refresh (derived server-side; the settle refetch converges the rest). */
-function patchRow(row: ProcessoItem, r: ComandoResposta): ProcessoItem {
-  if (row.visao === "completa" && r.ficha) {
-    return { ...row, versao: r.ficha.versao, fase: r.ficha.fase, modalidade: r.ficha.modalidade, etapa_principal: r.ficha.etapa_principal, agora: r.ficha.agora, nao_vistos: r.ficha.nao_vistos };
-  }
-  if (row.visao === "status" && r.status) return { ...row, etapa_didatica: { rotulo: r.status.etapa_didatica.rotulo }, agora: r.status.agora ?? row.agora, nao_vistos: r.status.nao_vistos };
-  return row;
-}
-
-/** Targets every command shares: the answer refreshes the ficha / status of THAT process and its row in every cached list. */
-function respostaTargets(id: string) {
+/** Targets every command shares: the answer refreshes the ficha / status of THAT process and its row in every cached list (stage, progress, who has it, deadline -- see `linhas.ts`). */
+function respostaTargets(id: string, qc: QueryClient) {
   return [
     { queryKey: processoKeys.ficha(id), commit: (old: ProcessoFicha | undefined, r: ComandoResposta) => r.ficha ?? old },
     { queryKey: processoKeys.status(id), commit: (old: ProcessoStatus | undefined, r: ComandoResposta) => r.status ?? old },
     {
       queryKey: processoKeys.lists(), match: "prefix" as const,
-      commit: (old: Lista | undefined, r: ComandoResposta) => listOps.within(old as any, "data", (rows) => listOps.update(rows, r.processo_id, (row) => patchRow(row, r), "processo_id")) as Lista | undefined,
+      commit: (old: Lista | undefined, r: ComandoResposta, _vars: unknown, _ctx: unknown, key?: readonly unknown[]) =>
+        aplicarNaLista(old, key?.[2] as ListaParams | undefined, r, { euId: qc.getQueryData<Eu>(processoKeys.eu())?.user_id }),
     },
   ];
 }
@@ -132,7 +126,7 @@ export function useComando(id: string) {
       const expected = semVersao ? {} : { expected_version: versaoAtual(qc, id) };
       return getProcessosApi().comando(id, evento, { ...expected, ...payload }, key ?? newKey());
     },
-    targets: respostaTargets(id),
+    targets: respostaTargets(id, qc),
     invalidate: derivados(id),
   });
 }
@@ -147,7 +141,7 @@ export function useNovaVersaoContrato(id: string) {
       await qc.fetchQuery({ queryKey: processoKeys.ficha(id), queryFn: () => getProcessosApi().ficha(id), staleTime: 0 });
       return getProcessosApi().novaVersaoContrato(id, { documento_id: documentoId, expected_version: versaoAtual(qc, id) }, key ?? newKey());
     },
-    targets: respostaTargets(id),
+    targets: respostaTargets(id, qc),
     invalidate: derivados(id),
   });
 }
@@ -264,7 +258,7 @@ export function useAnexarDocumento(id: string) {
       return api.uploadConfirmar(id, init.documento_id, newKey());
     },
     targets: [{ queryKey: processoKeys.documentos(id), commit: (old: Documento[] | undefined, r) => (old ? listOps.replace(old, r.documento_id, r, "prepend", "documento_id") : old) }],
-    invalidate: [processoKeys.historico(id), processoKeys.ficha(id)],
+    invalidate: [processoKeys.historico(id), processoKeys.ficha(id), processoKeys.lists()],
   });
 }
 

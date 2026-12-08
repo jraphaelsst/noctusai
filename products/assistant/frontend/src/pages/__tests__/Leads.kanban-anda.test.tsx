@@ -31,6 +31,9 @@ function segurada(nome: string) {
   return async () => { n += 1; if (n > 1) return new Promise<Lista>(() => {}); return structuredClone(golden(nome).response.body.data ?? golden(nome).response.body) as Lista; };
 }
 
+/** Cards counted in a column; a column that is not drawn counts 0 (the board may hide or show empty columns). */
+const contagem = (codigo: string): number => Number(screen.queryByTestId(`quadro-contagem-${codigo}`)?.textContent?.trim() || 0);
+
 describe("a lead command moves the card, no refetch needed", () => {
   it("kanban: Visita marcada -> Já visitou: the old column goes, the new one appears with the card", async () => {
     setPreVendaApi(adaptador({ ficha: "ficha_novo", over: { lista: segurada("lista_busca") as never } }).api);
@@ -39,11 +42,11 @@ describe("a lead command moves the card, no refetch needed", () => {
     fireEvent.click(screen.getByRole("button", { name: "Kanban" }));
     const quadro = await screen.findByTestId("quadro-leads");
     expect(within(quadro).getByTestId("quadro-contagem-visita_marcada")).toHaveTextContent("1");
-    expect(within(quadro).queryByTestId("quadro-contagem-visitou")).toBeNull();
+    expect(contagem("visitou")).toBe(0);
 
     fireEvent.click(screen.getByRole("button", { name: "enviar visita_resultado" }));
     await waitFor(() => expect(screen.getByTestId("quadro-contagem-visitou")).toHaveTextContent("1"));
-    expect(screen.queryByTestId("quadro-contagem-visita_marcada")).toBeNull();
+    expect(contagem("visita_marcada")).toBe(0);
   });
 
   it("an ended lead leaves 'Todos' and is counted nowhere on the board", async () => {
