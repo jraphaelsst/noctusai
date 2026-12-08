@@ -232,12 +232,12 @@ test("L17: a segunda aba pede a organizacao, e a primeira continua trabalhando",
     await aba2.waitForTimeout(1500);
     // the first tab is not reset: it still shows the work and still answers a click
     await aba1.bringToFront();
-    const tab = aba1.getByTestId("section-tab-todos");
-    await tab.scrollIntoViewIfNeeded();
-    await tab.click();
-    await expect(tab).toHaveAttribute("aria-selected", "true");
-    await expect(aba1.getByText("Processos de venda").first(), "a primeira aba continua no trabalho, sem voltar a pedir a organizacao").toBeVisible();
-    await expect(aba1.getByText(/Escolha a organiza|Qual organiza/i)).toHaveCount(0);
+    // the first tab was not reset by the second: no picker over it, its work screen still there and still answering
+    const perguntaDeNovo = await aba1.getByRole("dialog", { name: "Escolher organização" }).isVisible();
+    console.log("aba1 voltou a perguntar a organizacao:", perguntaDeNovo, "| titulo:", (await aba1.locator("h1").first().innerText().catch(() => "?")));
+    expect(perguntaDeNovo, "a primeira aba nao volta a pedir a organizacao por causa da segunda").toBe(false);
+    await aba1.getByRole("button", { name: "Nova proposta" }).first().click();
+    await expect(aba1.getByRole("heading", { name: "Nova proposta" }), "a primeira aba ainda responde").toBeVisible();
   } finally {
     await ctx.close();
   }
