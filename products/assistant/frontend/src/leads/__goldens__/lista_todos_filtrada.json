@@ -1,0 +1,56 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/pre-venda?aba=todos&corretor=00000000-0000-4000-8000-000000000001&situacao=visita_marcada"
+  },
+  "response": {
+    "body": {
+      "contagens": {
+        "abas": {
+          "encerrados": 0,
+          "tarefas": 2,
+          "todos": 4
+        },
+        "situacoes": {
+          "com_corretor": 1,
+          "conferir": 0,
+          "conversando": 0,
+          "encerrado": 0,
+          "novo": 1,
+          "proposta": 1,
+          "sem_resposta": 0,
+          "visita_marcada": 1,
+          "visitou": 0
+        }
+      },
+      "cursor": null,
+      "itens": [
+        {
+          "atrasado_dias": 0,
+          "cliente": {
+            "nome": "Pessoa 3"
+          },
+          "corretor": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "nome": "Corretor A"
+          },
+          "encerramento": null,
+          "entrou_em": "2026-12-01T12:00:00+00:00",
+          "id": "00000000-0000-4000-8000-000000000002",
+          "imovel": {
+            "codigo": "AP001",
+            "titulo": "Apartamento 3 quartos",
+            "valor_centavos": 45000000
+          },
+          "rotulo": "Visita marcada",
+          "situacao": "visita_marcada",
+          "tarefa": null,
+          "visitas": 0,
+          "volta_em": "2026-12-11"
+        }
+      ]
+    },
+    "status": 200
+  }
+}

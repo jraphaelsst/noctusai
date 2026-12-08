@@ -1,0 +1,23 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/pre-venda/corretores"
+  },
+  "response": {
+    "body": {
+      "data": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "nome": "Corretor A"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "nome": "Corretor B"
+        }
+      ],
+      "total": 2
+    },
+    "status": 200
+  }
+}

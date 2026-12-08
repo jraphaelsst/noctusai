@@ -1,0 +1,65 @@
+/**
+ * `/leads` -- the module. ONE sidebar link (for the team of this module only); the tabs are real URLs (`/leads/tarefas`, `/todos`,
+ * `/painel`, `/encerrados`). A compact header, then the tab; it opens on "Minhas tarefas". Someone who is not in the team sees a calm
+ * sentence, never a broken page; with the module off, the existing leads stay readable and a sentence says it is not on yet.
+ */
+import { useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { SectionTabsPage, WorkHeader, WorkScreen, type SectionTab } from "@noctusai/lib/components";
+import { useBreadcrumbTrail } from "@noctusai/lib/design-system";
+
+import { ListSkeleton, Meta, PAGE, useAoAbrir } from "@/processos/components/ui";
+import { ListaLeads } from "@/leads/components/ListaLeads";
+import { PainelLeads } from "@/leads/components/PainelLeads";
+import { Estados } from "@/leads/components/Estados";
+import { PARAMS_TAREFAS, ehEquipe, useEuLead, useListaLeads } from "@/leads/hooks";
+
+export default function LeadsLista() {
+  useAoAbrir("Leads");
+  useBreadcrumbTrail([{ label: "Leads" }]);
+  const { pathname } = useLocation();
+  // The lead page's "Voltar para a lista" returns to the tab the person came from (the tab is the last path segment).
+  useEffect(() => {
+    const aba = pathname.replace(/\/+$/, "").split("/")[2];
+    if (!aba) return;
+    try { window.sessionStorage.setItem("leads.aba", aba); } catch { /* storage may be blocked; the link falls back to the first tab */ }
+  }, [pathname]);
+  const eu = useEuLead();
+  const equipe = ehEquipe(eu.data);
+  const minhas = useListaLeads(PARAMS_TAREFAS, equipe);
+  const aFazer = minhas.data?.contagens.abas.tarefas ?? 0;
+
+  if (eu.showSkeleton) return <div className={PAGE}><ListSkeleton rows={4} /></div>;
+  if (!eu.data) return <div className={PAGE}><Estados q={eu} vazio={null}>{() => null}</Estados></div>;
+  if (!equipe)
+    return (
+      <WorkScreen>
+        <div className={PAGE} data-testid="sem-acesso"><h1 className="text-xl font-semibold">Você não tem acesso a Leads</h1><Meta>Esta página é da equipe de atendimento.</Meta><Link to="/" className="ws-link inline-flex min-h-11 items-center font-semibold">Voltar ao início</Link></div>
+      </WorkScreen>
+    );
+  const ativo = eu.data.ativo;
+
+  const abas: SectionTab[] = [
+    { key: "tarefas", label: "Minhas tarefas", badge: aFazer > 0 ? <span className="-ml-1 rounded-full bg-primary px-2 text-sm font-normal text-primary-foreground">{aFazer}<span className="sr-only"> para fazer</span></span> : undefined,
+      render: () => <ListaLeads aba="tarefas" minhas ativo={ativo} /> },
+    { key: "todos", label: "Todos", render: () => <ListaLeads aba="todos" ativo={ativo} /> },
+    { key: "painel", label: "Painel", render: () => <PainelLeads /> },
+    { key: "encerrados", label: "Encerrados", render: () => <ListaLeads aba="encerrados" ativo={ativo} /> },
+  ];
+
+  return (
+    <WorkScreen>
+      <SectionTabsPage
+        basePath="/leads"
+        title="Leads"
+        variant="underline"
+        className="space-y-5 [&>[role=tabpanel]]:pt-1"
+        header={<>
+          <WorkHeader title="Leads" />
+          {!ativo ? <p className="mt-3 rounded-xl bg-muted px-4 py-3" data-testid="modulo-desligado">Leads ainda não está ligado nesta organização. Os atendimentos que já existem continuam aqui para consulta.</p> : null}
+        </>}
+        sections={abas}
+      />
+    </WorkScreen>
+  );
+}

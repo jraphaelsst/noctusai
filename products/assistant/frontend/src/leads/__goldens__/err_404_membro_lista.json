@@ -1,0 +1,14 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/pre-venda?aba=todos"
+  },
+  "response": {
+    "body": {
+      "code": "nao_encontrado",
+      "detail": "Atendimento não encontrado."
+    },
+    "status": 404
+  }
+}

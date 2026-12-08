@@ -82,8 +82,8 @@ export function NextStepCard({ id, tint = 'hsl(var(--primary))', eyebrow, title,
   );
 }
 
-/** A small facts box: label at the left, the value bold at the right, hairlines between. A fact without a value is not drawn. */
-export function FactsBox({ id, title, facts }: { id: string; title: ReactNode; facts: readonly (readonly [string, string | null | undefined])[] }) {
+/** A small facts box: label at the left, the value bold at the right (text, or a few plain links), hairlines between. A fact without a value is not drawn. */
+export function FactsBox({ id, title, facts }: { id: string; title: ReactNode; facts: readonly (readonly [string, ReactNode])[] }) {
   return (
     <WorkBox aria-labelledby={id}>
       <h2 id={id} className="mb-3 text-lg font-semibold">{title}</h2>

@@ -1,0 +1,97 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/pre-venda/numeros"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "encerramentos": [],
+        "por_corretor": [
+          {
+            "corretor_id": "00000000-0000-4000-8000-000000000001",
+            "leads": 2,
+            "nome": "Corretor A",
+            "propostas": 0,
+            "visitas": 0
+          },
+          {
+            "corretor_id": "00000000-0000-4000-8000-000000000002",
+            "leads": 1,
+            "nome": "Corretor B",
+            "propostas": 1,
+            "visitas": 1
+          }
+        ],
+        "por_situacao": [
+          {
+            "mais_antigo_dias": 0,
+            "rotulo": "Novo",
+            "situacao": "novo",
+            "total": 1
+          },
+          {
+            "mais_antigo_dias": 0,
+            "rotulo": "Com o corretor",
+            "situacao": "com_corretor",
+            "total": 1
+          },
+          {
+            "mais_antigo_dias": null,
+            "rotulo": "Conversando",
+            "situacao": "conversando",
+            "total": 0
+          },
+          {
+            "mais_antigo_dias": 0,
+            "rotulo": "Visita marcada",
+            "situacao": "visita_marcada",
+            "total": 1
+          },
+          {
+            "mais_antigo_dias": null,
+            "rotulo": "Já visitou",
+            "situacao": "visitou",
+            "total": 0
+          },
+          {
+            "mais_antigo_dias": null,
+            "rotulo": "Sem resposta",
+            "situacao": "sem_resposta",
+            "total": 0
+          },
+          {
+            "mais_antigo_dias": null,
+            "rotulo": "Conferir",
+            "situacao": "conferir",
+            "total": 0
+          },
+          {
+            "mais_antigo_dias": 0,
+            "rotulo": "Proposta",
+            "situacao": "proposta",
+            "total": 1
+          },
+          {
+            "mais_antigo_dias": null,
+            "rotulo": "Encerrado",
+            "situacao": "encerrado",
+            "total": 0
+          }
+        ],
+        "silencio": {
+          "ficaram_sem_resposta": 1,
+          "responderam_depois": 1
+        },
+        "totais": {
+          "chegaram": 4,
+          "em_andamento": 3,
+          "propostas": 1,
+          "visitas_feitas": 1
+        }
+      }
+    },
+    "status": 200
+  }
+}
