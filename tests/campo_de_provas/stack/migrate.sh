@@ -13,8 +13,8 @@ STRICT=("${BASE[@]}" -v ON_ERROR_STOP=1)
 LENIENT=("${BASE[@]}" -v ON_ERROR_STOP=0)
 RESIDUE_FILE="$ROOT/tests/campo_de_provas/stack/known-residue.txt"
 
-for ext in "vector WITH SCHEMA extensions" "pg_cron" "pgcrypto WITH SCHEMA extensions" "pg_trgm WITH SCHEMA extensions" \
-           "unaccent WITH SCHEMA extensions" "btree_gist WITH SCHEMA extensions" "citext WITH SCHEMA extensions"; do
+for ext in "vector WITH SCHEMA extensions" "pg_cron" "pgcrypto WITH SCHEMA extensions" "pg_trgm WITH SCHEMA public" \
+           "unaccent WITH SCHEMA public" "btree_gist WITH SCHEMA extensions" "citext WITH SCHEMA extensions"; do
   "${STRICT[@]}" -c "CREATE EXTENSION IF NOT EXISTS $ext" 2>&1 | head -2 || true
 done
 
