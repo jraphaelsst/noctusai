@@ -113,7 +113,7 @@ class RunContext:
 
     def __init__(self, service: "AgentInboxService", run: ClaimedRun) -> None:
         self._svc, self.run = service, run
-        self._labels: dict[str, datetime] = {}
+        self._labels: dict[str, tuple[datetime, str]] = {}  # label -> (due time, timer id) of what the ledger ACCEPTED in this run
 
     @property
     def events(self) -> tuple[InboxEvent, ...]:
@@ -127,15 +127,19 @@ class RunContext:
         """Set a one-shot timer. Labels are unique within a run: the same label again with ANOTHER due time is a real second reminder and
         raises `TimerLabelReused` (on every attempt of the run, so a retry cannot turn it into a silent loss); with the same due time it is
         the same timer."""
-        due = parse_ts(due_at)
-        if self._labels.setdefault(label.strip() if isinstance(label, str) else label, due) != due:
+        due, key = parse_ts(due_at), (label.strip() if isinstance(label, str) else label)
+        if key in self._labels and self._labels[key][0] != due:
             raise TimerLabelReused()
-        return self._svc.set_timer(self.run.org_id, self.run.agent_key, self.run.subject_key, label, due_at, payload=payload,
-                                   actor=self.run.worker_id, from_run=self.run)
+        timer = self._svc.set_timer(self.run.org_id, self.run.agent_key, self.run.subject_key, label, due_at, payload=payload,
+                                    actor=self.run.worker_id, from_run=self.run)
+        self._labels[key] = (due, str(timer["id"]))  # only what the ledger accepted: a refused set does not use the label up
+        return timer
 
     def cancel_timer(self, timer_id: str) -> dict:
         """Cancel a timer of THIS inbox, under this run's generation (a stale run, or another inbox's timer, is refused)."""
-        return self._svc.cancel_timer(self.run.org_id, timer_id, actor=self.run.worker_id, from_run=self.run)
+        out = self._svc.cancel_timer(self.run.org_id, timer_id, actor=self.run.worker_id, from_run=self.run)
+        self._labels = {k: v for k, v in self._labels.items() if v[1] != str(timer_id)}  # a cancelled reminder frees its label
+        return out
 
 
 class Handler(Protocol):
@@ -193,6 +197,14 @@ class AgentInboxService:
             raise invalid("agent_key", "Agente inválido.")
         if subject_key is not None and (not isinstance(subject_key, str) or not 1 <= len(subject_key.strip()) <= 200):
             raise invalid("subject_key", "Assunto inválido.")
+
+    @staticmethod
+    def _check_scope(org_id: Optional[str], worker_id: str) -> None:
+        """A bug of the caller, refused before anything is claimed: "" is not "any org" (None is), and a run needs a worker."""
+        if org_id is not None and (not isinstance(org_id, str) or not org_id.strip()):
+            raise ValueError("an empty org id is not 'any org' (pass None for every org)")
+        if not isinstance(worker_id, str) or not worker_id.strip():
+            raise ValueError("a worker id is required")
 
     def _run_row(self, run: ClaimedRun, **kw: Any) -> dict:
         row = dict(run_id=run.run_id, generation=run.generation, lease_s=self._cfg.lease_s, max_attempts=self._cfg.max_attempts,
@@ -347,11 +359,11 @@ class AgentInboxService:
 
     def run_next(self, handler: Handler, worker_id: str, *, org_id: Optional[str] = None, agent_key: Optional[str] = None) -> Optional[RunReport]:
         """Claim one inbox, run `handler` over its batch, let the injected decider choose send / quiet / needs_approval, record it.
-        A handler or decider that raises is recorded as a FAILED run (logged with the traceback), never swallowed."""
+        A handler or decider that raises is recorded as a FAILED run (logged with the traceback), never swallowed. The caller's arguments are
+        validated first (a `ValueError` for a bug of the caller); after that any error while claiming is an outage and is reported."""
+        self._check_scope(org_id, worker_id)
         try:
             run = self.claim(org_id, worker_id, agent_key=agent_key)
-        except ValueError:  # a caller bug (an empty org id, ...): never swallowed into a report
-            raise
         except Exception as exc:  # noqa: BLE001 - reported, never silent: the dispatcher keeps its loop and the next tick tries again
             logger.exception("agent_inbox.claim_failed worker=%s", worker_id)
             return RunReport("claim_failed", None, OUTCOME_FAILED, f"claim_error:{type(exc).__name__}")
@@ -485,20 +497,19 @@ class AgentInboxService:
     def tick(self, handler: Handler, worker_id: str, *, org_id: Optional[str] = None, max_runs: int = 20) -> TickReport:
         """One pass of the dispatcher: fire due timers, sweep expired leases and approvals, hand over pending sends, then run claimed
         inboxes until none is left (at most `max_runs`). Meant to be called on a schedule by the host."""
+        self._check_scope(org_id, worker_id)
         errors: list[str] = []
 
         def step(name: str, fn: Callable[[], Any], default: Any) -> Any:
             try:
                 return fn()
-            except ValueError:  # a caller bug is not an outage
-                raise
             except Exception as exc:  # noqa: BLE001 - reported in the TickReport and logged: one failing step never stops the pass
                 logger.exception("agent_inbox.tick_step_failed step=%s", name)
                 errors.append(f"{name}:{type(exc).__name__}")
                 return default
 
         fired = len(step("fire_due_timers", lambda: self.fire_due_timers(org_id), []))
-        swept = step("sweep", lambda: self.sweep(org_id), {})
+        swept = step("sweep", lambda: self.sweep(org_id), {"expired_runs": 0, "expired_approvals": 0, "expired": []})
         sent, expired = step("retry_sends", lambda: self._retry_sends(org_id, 100), (0, 0))
         reports: list[RunReport] = []
         for _ in range(max_runs):

@@ -504,10 +504,19 @@ class FakeInboxLedger:
             inbox = self._ensure_inbox(org, row["agent_key"], subject, now)
             causes = {str(c) for c in (row.get("causation_ids") or [])}
             if row.get("run_id") and causes:  # a retried run (or a piece of the same batch) sets the same follow-up: cause + label
+                # an event requeued after the timer was set is a new cause: it does not match the old timer
+                requeued = {e["id"]: e["requeued_at"] for e in self._t.select(T_EVENTS_IN, org, in_={"id": sorted(causes)}) if e["requeued_at"]}
+
+                def caused(t: Mapping[str, Any]) -> bool:
+                    return any(c in causes and (c not in requeued or parse_ts(t["created_at"]) >= parse_ts(requeued[c]))
+                               for c in map(str, t["causation_ids"]))
+
                 again = [t for t in self._t.select(T_TIMERS, org, eq={"inbox_id": inbox["id"], "label": label})
-                         if t["status"] != TIMER_CANCELLED and causes & {str(c) for c in t["causation_ids"]}]
+                         if t["status"] != TIMER_CANCELLED and caused(t)]
                 if again:
-                    return {"timer": sorted(again, key=lambda t: t["created_at"])[0], "created": False}
+                    first = sorted(again, key=lambda t: t["created_at"])[0]
+                    first = self._t.update(T_TIMERS, org, first["id"], {"causation_ids": sorted({*map(str, first["causation_ids"]), *causes})})
+                    return {"timer": first, "created": False}
             due = iso(parse_ts(row["due_at"]))
             same = [t for t in self._t.select(T_TIMERS, org, eq={"inbox_id": inbox["id"], "label": label, "status": TIMER_ACTIVE})
                     if parse_ts(t["due_at"]) == parse_ts(due)]

@@ -667,6 +667,7 @@ DECLARE
     v_n       INTEGER;
     v_run     {rn}%ROWTYPE;
     v_t       {tm}%ROWTYPE;
+    v_tid     UUID;
     v_ids     UUID[] := coalesce(ARRAY(SELECT jsonb_array_elements_text(coalesce(p_row->'causation_ids', '[]'::jsonb))::uuid), '{{}}'::uuid[]);
 BEGIN
     IF v_label IS NULL OR (p_row->>'due_at') IS NULL OR length(v_label) > 200 THEN
@@ -692,9 +693,14 @@ BEGIN
     -- of unrelated events shares no event with it, so a legitimate same-label timer of a later run is a new timer.
     -- (Two reminders under one label inside one run are refused by the caller's run context, which sees the whole run.)
     IF v_run.id IS NOT NULL AND cardinality(v_ids) > 0 THEN
-        SELECT * INTO v_t FROM {tm} WHERE inbox_id = v_inbox AND label = v_label AND causation_ids && v_ids
-           AND status <> 'cancelled' ORDER BY created_at LIMIT 1;
+        -- an event requeued after the timer was set (it died, the owner put it back) is a new cause: it does not match the old timer
+        SELECT t.id INTO v_tid FROM {tm} t WHERE t.inbox_id = v_inbox AND t.label = v_label AND t.status <> 'cancelled'
+           AND EXISTS (SELECT 1 FROM {ev} e WHERE e.id = ANY(v_ids) AND e.id = ANY(t.causation_ids)
+                          AND (e.requeued_at IS NULL OR t.created_at >= e.requeued_at))
+         ORDER BY t.created_at LIMIT 1;
         IF FOUND THEN
+            -- the events that joined the retried batch become causes of the timer too (a later piece of the batch finds it)
+            UPDATE {tm} SET causation_ids = ARRAY(SELECT DISTINCT x FROM unnest(causation_ids || v_ids) x) WHERE id = v_tid RETURNING * INTO v_t;
             RETURN jsonb_build_object('timer', to_jsonb(v_t), 'created', false);
         END IF;
     END IF;
