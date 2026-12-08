@@ -159,9 +159,8 @@ def test_contract_versions_come_from_confirmed_files_newest_first_and_the_approv
     assert all(v["criada_em"] and v["documento_id"] and v["redigida_por"]["nome"] == "Gilson" for v in m["versoes"])
     mundo.ok(pid, "minuta_enviada_para_aprovacao", {"trilha": "contrato"})
     aprovar = lambda user, **kw: mundo.comando(pid, "minuta_aprovada", {"trilha": "contrato", "versao_n": 2}, user, **kw)
-    assert aprovar(GILSON).json()["code"] == "aal2_obrigatorio"                                   # AAL2 gate untouched
-    assert aprovar(JOSI, aal2=True).json()["code"] == "papel_insuficiente"                        # capability gate untouched
-    assert aprovar(MARINA, aal2=True).status_code == 200
+    assert aprovar(JOSI).json()["code"] == "papel_insuficiente"                                   # capability gate untouched: a non-approver is refused
+    assert aprovar(MARINA).status_code == 200                                                     # an approver approves with no second factor
     m = mundo.get(f"/{pid}/minuta").json()["data"]
     assert m["vigente"]["versao_n"] == 2 and [v["estado"] for v in m["versoes"]] == ["vigente", "substituida"]
 

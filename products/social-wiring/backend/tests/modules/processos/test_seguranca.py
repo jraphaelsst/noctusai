@@ -111,7 +111,7 @@ def test_f2_grant_held_in_org_x_does_not_approve_in_org_y(mundo):
     v = mundo.servico.carregar(OUTRA_ORG, pid).versao
     assert mundo.post(f"/{pid}/comandos/minuta_enviada_para_aprovacao", {"trilha": "contrato", "expected_version": v}, JOSI, **ky).status_code == 200
     v = mundo.servico.carregar(OUTRA_ORG, pid).versao
-    aprovar = lambda: mundo.post(f"/{pid}/comandos/minuta_aprovada", {"trilha": "contrato", "versao_n": 1, "expected_version": v}, MARINA, aal2=True, **ky)
+    aprovar = lambda: mundo.post(f"/{pid}/comandos/minuta_aprovada", {"trilha": "contrato", "versao_n": 1, "expected_version": v}, MARINA, **ky)
     r = aprovar()                                                              # Marina holds the grant in ORG only
     assert r.status_code == 403 and r.json()["code"] == "papel_insuficiente"
     mundo.repo.permissoes[(OUTRA_ORG, MARINA)] = {"minuta.aprovar", "processos.responsavel"}            # control: granted IN org Y it works

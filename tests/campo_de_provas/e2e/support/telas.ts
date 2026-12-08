@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { Venda, dia, totpDe } from "./venda";
+import { Venda, dia } from "./venda";
 import { world } from "./world";
 
 // A sale done the way a person does it: every step is a BUTTON the ficha shows (the labels come from the server's passos_possiveis), its
@@ -79,16 +79,13 @@ function botaoDeEnviar(passo: any): string {
   return "Confirmar";   // the drawer of a step with only an optional note ("Devolver o contrato para ajuste") also ends in "Confirmar"
 }
 
-/** The second factor prompt: the 6 digits from the authenticator (the persona's real TOTP factor). */
-async function segundoFator(page: Page, role: string): Promise<void> {
-  const caixa = page.getByRole("dialog", { name: "Confirme que é você" });
-  await expect(caixa, "o aviso do codigo de seguranca aparece").toBeVisible({ timeout: 15_000 });
-  await caixa.locator("#mfa-code").fill(await totpDe(role), { timeout: 15_000 });
-  await caixa.getByRole("button", { name: "Confirmar" }).click();
-  await expect(caixa).toBeHidden({ timeout: 20_000 });
+/** Approving a contract asks for NO second factor (owner decision 2026-12-08): if the code prompt shows up after a step, that is a product bug. */
+async function semSegundoFator(page: Page, comando: string): Promise<void> {
+  await expect(page.getByRole("dialog", { name: "Confirme que é você" }), `${comando}: o aviso do codigo de seguranca NAO deve aparecer`).toHaveCount(0);
+  await expect(page.getByText(/código de 6 números|aplicativo de segurança/), `${comando}: nenhuma tela fala do codigo`).toHaveCount(0);
 }
 
-/** One step by clicking. `quem` is the persona whose page it is (needed for its second factor). */
+/** One step by clicking. `quem` is the persona whose page it is. */
 export async function passoPelaTela(page: Page, venda: Venda, comando: string, quem: string, o: { trilha?: string; dentro?: boolean } = {}): Promise<void> {
   const passos = await venda.passos(quem);
   const passo = passos.find((p) => p.comando === comando && (o.trilha === undefined || p.trilha === o.trilha));
@@ -111,7 +108,7 @@ export async function passoPelaTela(page: Page, venda: Venda, comando: string, q
     await page.waitForTimeout(500);
     await confirmarValorSeAparecer(page);
   }
-  if (passo.aal2) await segundoFator(page, quem);
+  await semSegundoFator(page, comando);
   await expect.poll(async () => (await venda.ficha(quem)).versao, { message: `${comando}: a tela mandou o passo e o servidor andou (botoes: ${(await visiveis(page)).join(" | ")})`, timeout: 20_000 }).toBeGreaterThan(antes);
   console.log(`  tela: ${quem} ${comando} ok`);
 }
