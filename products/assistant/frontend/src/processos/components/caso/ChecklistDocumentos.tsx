@@ -15,9 +15,9 @@ export function itensDoChecklist(etapas: EtapaVista[], comProposta: boolean): It
   const feita = (trilha: string, k: number) => etapas.find((e) => e.trilha === trilha)?.tarefas[k]?.estado === "feita";
   return [
     { chave: "proposta", rotulo: "Proposta", ok: comProposta },
-    { chave: "comprador", rotulo: "Documentos do comprador", ok: feita("documentos", 0) },
-    { chave: "certidoes", rotulo: "Certidões do imóvel", ok: feita("documentos", 1) },
-    { chave: "contrato", rotulo: "Contrato de compra e venda", ok: feita("contrato", 0) },
+    { chave: "comprador", rotulo: "Documentos do comprador, do vendedor e do imóvel", ok: feita("documentos", 0) },
+    { chave: "certidoes", rotulo: "Certidões (agora no contrato)", ok: feita("contrato", 0) },
+    { chave: "contrato", rotulo: "Contrato de compra e venda", ok: feita("contrato", 1) },
     { chave: "sinal", rotulo: "Comprovante do sinal", ok: feita("sinal", 0) },
   ];
 }

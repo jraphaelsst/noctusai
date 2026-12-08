@@ -113,10 +113,14 @@ def test_cada_passo_listado_e_aceito_pela_api(forma, regras):
     esperados = {"proposta_avaliacao_iniciada", "proposta_aceita", "contraproposta_do_vendedor_registrada", "proposta_recusada",
                  "contraproposta_do_comprador_registrada", "proposta_avaliada", "proposta_devolvida_ao_corretor", "proposta_reenviada",
                  "processo_cancelado", "sinal_pago", "documentos_solicitados", "minuta_enviada_para_aprovacao", "minuta_aprovada",
-                 "ccv_assinado", "registro_protocolado", "registro_concluido", "nota_fiscal_emitida", "processo_encerrado"}
+                 "ccv_assinado", "certificado_de_assinatura_enviado", "nota_fiscal_emitida", "processo_encerrado"}
     assert esperados <= comandos, f"nunca exercitados: {sorted(esperados - comandos)}"
     if forma == "financiado":
-        assert {"itbi_guia_emitida", "credito_aprovado", "contrato_banco_assinado", "credito_reprovado"} <= comandos
+        # rev10: the financing opens approved (no `credito_aprovado` step any more), the bank signs before the ITBI, and the registry is ours
+        assert {"itbi_guia_emitida", "contrato_banco_assinado", "credito_reprovado", "registro_protocolado", "registro_concluido",
+                "registro_retirado_do_cartorio", "compradores_avisados_do_registro"} <= comandos
     else:
-        assert {"itbi_guia_emitida", "escritura_assinada"} <= comandos
+        # cash: the deed returns and the buyers are told; the notary arranges the registry (no registry track)
+        assert {"itbi_guia_emitida", "escritura_assinada", "escritura_devolvida_pelo_cartorio", "compradores_avisados_da_escritura"} <= comandos
+        assert "registro_protocolado" not in comandos
     assert res["bloqueados_recusados"] > 0                       # a blocked item really is refused by the API

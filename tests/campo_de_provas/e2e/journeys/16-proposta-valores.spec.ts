@@ -20,6 +20,7 @@ test("sinal + entrada + FGTS 'Sim' sem valor: Conferir mostra cada linha e a ven
   await page.locator("#np-pag-valor").fill("100000000");
   await page.getByText("Financiado", { exact: true }).click();
   await page.getByText("Caixa", { exact: true }).click();
+  await page.getByText("Sim, no aplicativo do banco", { exact: true }).click();   // rev10: credit already approved
 
   // everything is in sight: no "Mais detalhes" needed, and the financing value is a read-only line
   await expect(page.locator("#np-pag-sinal")).toBeVisible();

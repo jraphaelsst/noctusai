@@ -33,11 +33,11 @@ const PASSOS: [Passo, string][] = [[1, "Imóvel"], [2, "Comprador"], [3, "Pagame
 /** Which server field belongs to which field on screen. */
 const CAMPO_DO_SERVIDOR: Record<string, keyof Erros> = {
   imovel_codigo: "imovel", comprador_nome: "comprador", comprador_telefone: "tel", comprador_documento: "doc", validade: "validade",
-  banco: "banco", banco_texto: "bancoTexto", origem_financiamento: "origem", valor_proposto_centavos: "valor",
+  banco: "banco", banco_texto: "bancoTexto", origem_financiamento: "origem", credito_aprovado_origem: "credito", valor_proposto_centavos: "valor",
 };
 const ORDEM: [keyof Erros, string][] = [
   ["imovel", "np-imovel-busca"], ["corretor", "np-corretor"], ["comprador", "np-comprador"], ["tel", "p-tel"], ["doc", "p-doc"], ["valor", "np-pag-valor"], ["sinal", "np-pag-sinal"], ["sinalVenc", "np-pag-sinal-venc"],
-  ["sinalData", "np-pag-sinal-data"], ["entradas", "np-pag-ent-0"], ["entradasMarco", "np-pag-ent-0-marco"], ["entradasData", "np-pag-ent-0-data"], ["banco", "np-pag-banco"], ["bancoTexto", "np-pag-banco-texto"], ["origem", "np-pag-origem"], ["validade", "p-validade"],
+  ["sinalData", "np-pag-sinal-data"], ["entradas", "np-pag-ent-0"], ["entradasMarco", "np-pag-ent-0-marco"], ["entradasData", "np-pag-ent-0-data"], ["banco", "np-pag-banco"], ["bancoTexto", "np-pag-banco-texto"], ["origem", "np-pag-origem"], ["credito", "np-pag-credito"], ["validade", "p-validade"],
 ];
 /** The step a field lives in (a server refusal sends the person back to it). */
 const PASSO_DO_CAMPO = (k: string): Passo => (k === "corretor" ? 4 : k === "imovel" ? 1 : k === "comprador" || k === "tel" || k === "doc" ? 2 : 3);

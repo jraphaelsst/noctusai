@@ -148,6 +148,7 @@ export async function propostaPelaTela(page: Page, o: { codigo: string; comprado
   if (o.financiado) {
     await page.getByText("Financiado", { exact: true }).click();
     await page.getByText("Caixa", { exact: true }).click();
+    await page.getByText("Sim, no aplicativo do banco", { exact: true }).click();   // rev10: credit already approved
     await expect(page.getByText("Escolha o banco.")).toHaveCount(0);
   } else {
     await page.getByText("À vista", { exact: true }).click();

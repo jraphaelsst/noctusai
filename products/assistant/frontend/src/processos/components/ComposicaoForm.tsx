@@ -31,20 +31,22 @@ export interface ComposicaoState {
   banco: string;
   bancoTexto: string;
   origem: string;
+  /** "Crédito já aprovado?": "app_do_banco" | "com_a_one" | "nao" (answered No) | "" (not answered). A financed proposal is never registered without it. */
+  credito: string;
 }
 
 /** The server requires `sinal.vencimento` even for a zero down payment: this valid value goes out silently when there is no down payment. */
 export const VENC_PADRAO = "na_assinatura";
 
 export const composicaoVazia = (): ComposicaoState => ({
-  valor: null, sinal: null, sinalVenc: "", sinalData: "", entradas: [], fgts: null, fgtsUsa: false, via: "", banco: "", bancoTexto: "", origem: "",
+  valor: null, sinal: null, sinalVenc: "", sinalData: "", entradas: [], fgts: null, fgtsUsa: false, via: "", banco: "", bancoTexto: "", origem: "", credito: "",
 });
 
 /** Total minus what is already allocated: the balance that goes to the bank (or to the deed). */
 export const saldoDe = (s: ComposicaoState): number =>
   (s.valor ?? 0) - (s.sinal ?? 0) - s.entradas.reduce((a, e) => a + (e.valor ?? 0), 0) - (s.fgts ?? 0);
 
-export type ErrosComposicao = Partial<Record<"valor" | "sinal" | "sinalVenc" | "sinalData" | "saldo" | "banco" | "bancoTexto" | "origem" | "via", string>> & {
+export type ErrosComposicao = Partial<Record<"valor" | "sinal" | "sinalVenc" | "sinalData" | "saldo" | "banco" | "bancoTexto" | "origem" | "credito" | "via", string>> & {
   entradas?: Record<number, string>;
   /** "When is it paid?" not answered for an amount that was typed, by installment. */
   entradasMarco?: Record<number, string>;
@@ -82,6 +84,8 @@ export function validarComposicao(s: ComposicaoState, invalidas: DatasInvalidas 
   if (s.via === "financiamento_bancario") {
     if (!s.banco) e.banco = "Escolha o banco.";
     if (s.banco === "outro" && !s.bancoTexto.trim()) e.bancoTexto = "Diga qual é o banco.";
+    if (s.credito === "nao") e.credito = "Financiamento só entra como proposta com o crédito já aprovado. Peça a aprovação ao banco ou à One antes de registrar.";
+    else if (!s.credito) e.credito = "Informe se o crédito já está aprovado e onde.";
   }
   return e;
 }
@@ -98,7 +102,8 @@ export function toComposicao(s: ComposicaoState): Composicao {
     // "FGTS: Sim" with no amount yet; with an amount the amount says it, and "Não" is simply the absence of both.
     ...(s.fgtsUsa && !s.fgts ? { usa_fgts: true } : {}),
     saldo: { valor_centavos: Math.max(0, saldoDe(s)), via: s.via || "escritura" },
-    ...(fin ? { banco: s.banco, ...(s.banco === "outro" ? { banco_texto: s.bancoTexto.trim() } : {}), ...(s.origem ? { origem_financiamento: s.origem } : {}) } : {}),
+    ...(fin ? { banco: s.banco, ...(s.banco === "outro" ? { banco_texto: s.bancoTexto.trim() } : {}), ...(s.origem ? { origem_financiamento: s.origem } : {}),
+      ...(s.credito === "app_do_banco" || s.credito === "com_a_one" ? { credito_aprovado_origem: s.credito } : {}) } : {}),
   };
 }
 
@@ -108,6 +113,7 @@ export function deComposicao(c: Composicao): ComposicaoState {
     valor: c.valor_proposto_centavos, sinal: c.sinal.valor_centavos || null, sinalVenc: c.sinal.vencimento, sinalData: c.sinal.data ?? "",
     entradas: c.entradas.map((e) => ({ valor: e.valor_centavos, marco: e.marco, data: e.data ?? "" })), fgts: c.fgts_centavos || null, fgtsUsa: !!c.usa_fgts || c.fgts_centavos > 0,
     via: c.saldo.via as ComposicaoState["via"], banco: c.banco ?? "", bancoTexto: c.banco_texto ?? "", origem: c.origem_financiamento ?? "",
+    credito: c.credito_aprovado_origem ?? "",
   };
 }
 
@@ -237,7 +243,7 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
   const [comParcelas, setComParcelas] = useState(value.entradas.length > 0);
   /** Paying cash drops everything that only belongs to a financed sale (the bank, who it is made with), so nothing stale is sent. */
   const trocarVia = (v: ComposicaoState["via"]) => set(v === "escritura"
-    ? { via: v, banco: "", bancoTexto: "", origem: "", entradas: value.entradas.map((e) => (e.marco.includes("financiamento") ? { ...e, marco: "" } : e)) }
+    ? { via: v, banco: "", bancoTexto: "", origem: "", credito: "", entradas: value.entradas.map((e) => (e.marco.includes("financiamento") ? { ...e, marco: "" } : e)) }
     : { via: v });
   const setEntrada = (i: number, patch: Partial<ComposicaoState["entradas"][number]>) =>
     set({ entradas: value.entradas.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
@@ -328,6 +334,8 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
               <input {...campoProps(`${id}-banco-texto`, erros.bancoTexto)} className={INPUT} value={value.bancoTexto} onChange={(e) => set({ bancoTexto: e.target.value })} />
             </Field>
           ) : null}
+          <Escolhas id={`${id}-credito`} legenda="Crédito já aprovado?" botoes value={value.credito} onChange={(v) => set({ credito: v })} erro={erros.credito}
+            opcoes={[...(catalogo.origens_credito ?? []).map((o) => ({ valor: o.valor, rotulo: `Sim, ${o.rotulo.charAt(0).toLowerCase()}${o.rotulo.slice(1)}` })), { valor: "nao", rotulo: "Ainda não" }]} />
         </div>
       ) : null}
 

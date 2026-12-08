@@ -29,29 +29,30 @@ describe("the task list of a stage, from the track status", () => {
     expect(estados("documentos", "a_solicitar")).toEqual(["agora", "depois"]);
     expect(estados("documentos", "completos")).toEqual(["feita", "agora"]);
     expect(estados("documentos", "aprovado_pelo_juridico")).toEqual(["feita", "feita"]);
-    expect(estados("contrato", "em_redacao")).toEqual(["agora", "depois", "depois"]);
-    expect(estados("contrato", "aguardando_aprovacao")).toEqual(["feita", "agora", "depois"]);
-    expect(estados("contrato", "aguardando_assinatura")).toEqual(["feita", "feita", "agora"]);
+    expect(estados("contrato", "certidoes_a_emitir")).toEqual(["agora", "depois", "depois", "depois", "depois", "depois"]);
+    expect(estados("contrato", "aguardando_aprovacao")).toEqual(["feita", "agora", "depois", "depois", "depois", "depois"]);
+    expect(estados("contrato", "aguardando_assinatura")).toEqual(["feita", "feita", "feita", "feita", "agora", "depois"]);
     expect(estados("sinal", "aguardando_pagamento")).toEqual(["agora"]);
-    expect(estados("financiamento", "analise_de_credito")).toEqual(["agora", "depois"]);
-    expect(estados("financiamento", "contrato_banco_em_analise")).toEqual(["feita", "agora"]);
-    expect(estados("escritura", "data_agendada")).toEqual(["feita", "agora"]);
-    expect(estados("registro", "registro_protocolado")).toEqual(["feita", "agora"]);
-    expect(estados("encerramento", "chaves_entregues")).toEqual(["feita", "agora"]);
+    expect(estados("financiamento", "credito_aprovado")).toEqual(["agora", "depois", "depois"]);   // rev10: it opens with the credit already approved
+    expect(estados("financiamento", "contrato_banco_assinado")).toEqual(["feita", "feita", "agora"]);   // the ITBI comes AFTER the bank signature
+    expect(estados("escritura", "data_agendada")).toEqual(["feita", "agora", "depois"]);
+    expect(estados("registro", "registro_protocolado")).toEqual(["feita", "agora", "depois", "depois"]);
+    expect(estados("registro", "registro_concluido")).toEqual(["feita", "feita", "agora", "depois"]);   // then pick it up and tell the buyers
+    expect(estados("encerramento", "chaves_entregues")).toEqual(["feita", "feita", "agora"]);
   });
 
   it("a failure or a branch-away status never ticks what it did not finish", () => {
-    expect(estados("financiamento", "credito_reprovado")).toEqual(["agora", "depois"]); // credit refused: not approved
-    expect(estados("contrato", "devolvido_para_ajuste")).toEqual(["agora", "depois", "depois"]); // sent back: back to the start
+    expect(estados("financiamento", "credito_reprovado")).toEqual(["agora", "depois", "depois"]); // credit refused: not approved
+    expect(estados("contrato", "devolvido_para_ajuste")).toEqual(["feita", "agora", "depois", "depois", "depois", "depois"]); // sent back for adjustment: the certidoes stay done
     expect(estados("documentos", "certidao_positiva_em_analise")).toEqual(["feita", "agora"]); // a certificate with a finding: certificates not received
-    expect(estados("registro", "registro_em_exigencia")).toEqual(["feita", "agora"]); // the notary raised a requirement: not ready
-    expect(tarefasDaEtapa("financiamento", "em_andamento", "itbi_vencido").filter((t) => t.estado === "feita")).toHaveLength(1);
+    expect(estados("registro", "registro_em_exigencia")).toEqual(["feita", "agora", "depois", "depois"]); // the notary raised a requirement: not ready
+    expect(tarefasDaEtapa("financiamento", "em_andamento", "itbi_vencido").filter((t) => t.estado === "feita")).toHaveLength(2);
   });
 
   it("a finished stage has all done, one not started none, an unknown status counts nothing", () => {
     expect(tarefasDaEtapa("contrato", "concluida", null).every((t) => t.estado === "feita")).toBe(true);
     expect(tarefasDaEtapa("contrato", "nao_iniciada", null).every((t) => t.estado === "depois")).toBe(true);
-    expect(estados("contrato", "um_status_novo")).toEqual(["agora", "depois", "depois"]);
+    expect(estados("contrato", "um_status_novo")).toEqual(["agora", "depois", "depois", "depois", "depois", "depois"]);
   });
 });
 
@@ -61,13 +62,13 @@ describe("the Documentos checklist reads the same task states as Etapas", () => 
   const ok = (etapas: EtapaVista[]) => Object.fromEntries(itensDoChecklist(etapas, true).map((i) => [i.chave, i.ok]));
 
   it("a finished Documentos stage ticks buyer documents and certificates", () => {
-    expect(ok([etapa("documentos", "concluida", "aprovado_pelo_juridico"), etapa("contrato", "em_andamento", "aguardando_aprovacao")]))
-      .toEqual({ proposta: true, comprador: true, certidoes: true, contrato: true, sinal: false });
+    expect(ok([etapa("documentos", "concluida", "documentos_conferidos"), etapa("contrato", "em_andamento", "aguardando_aprovacao")]))
+      .toEqual({ proposta: true, comprador: true, certidoes: true, contrato: false, sinal: false });
   });
 
   it("a stage still collecting leaves them open, and a certificate under analysis does not tick the certificates", () => {
     expect(ok([etapa("documentos", "em_andamento", "solicitados")])).toMatchObject({ comprador: false, certidoes: false });
-    expect(ok([etapa("documentos", "em_andamento", "certidao_positiva_em_analise")])).toMatchObject({ comprador: true, certidoes: false });
+    expect(ok([etapa("documentos", "em_andamento", "solicitados"), etapa("contrato", "em_andamento", "certidao_positiva_do_contrato_em_analise")])).toMatchObject({ comprador: false, certidoes: false });
   });
 
   it("with no stages yet (a proposal) nothing but the proposal is ticked", () => {

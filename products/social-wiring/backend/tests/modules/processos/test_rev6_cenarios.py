@@ -97,8 +97,8 @@ def test_05_sinal_e_tres_entradas_em_marcos_diferentes(mundo):
 def test_06_credito_recusado_nova_simulacao_aprovado(mundo):
     j = novo(mundo, "TESTE 06 credito recusado")
     mundo.ok(j.pid, "proposta_aceita", {})
-    ate(j, "financiamento", "analise_de_credito")
-    j.ok("credito_reprovado", trilha="financiamento")
+    ate(j, "financiamento", "credito_aprovado")      # rev10: the financing opens with the credit already approved
+    j.ok("credito_reprovado", trilha="financiamento")      # ... and a refusal stays possible, as a correction
     assert j.ficha()["trilhas"]["financiamento"]["subetapa"]["codigo"] == "credito_reprovado"
     j.ok("simulacao_realizada", trilha="financiamento")
     j.ok("analise_de_credito_iniciada", trilha="financiamento")
@@ -110,10 +110,10 @@ def test_06_credito_recusado_nova_simulacao_aprovado(mundo):
 def test_07_certidao_com_problema_e_exigencia_do_cartorio(mundo):
     j = novo(mundo, "TESTE 07 certidao e exigencia")
     mundo.ok(j.pid, "proposta_aceita", {})
-    ate(j, "documentos", "certidoes_emitidas")
-    j.ok("certidao_positiva_encontrada", trilha="documentos")
-    assert j.ficha()["trilhas"]["documentos"]["subetapa"]["codigo"] == "certidao_positiva_em_analise"
-    j.ok("certidao_positiva_analisada", trilha="documentos")
+    ate(j, "contrato", "certidoes_a_emitir")       # rev10: the certidoes belong to the contract
+    j.ok("certidao_positiva_do_contrato_encontrada", trilha="contrato")
+    assert j.ficha()["trilhas"]["contrato"]["subetapa"]["codigo"] == "certidao_positiva_do_contrato_em_analise"
+    j.ok("certidao_positiva_do_contrato_analisada", trilha="contrato")
     ate(j, "registro", "registro_protocolado")
     j.ok("registro_exigencia_registrada", trilha="registro")
     j.ok("registro_exigencia_cumprida", trilha="registro")

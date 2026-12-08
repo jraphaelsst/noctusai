@@ -84,7 +84,17 @@ const FELIZ = ["documentos_solicitados", "documentos_completos", "certidoes_emit
   "credito_aprovado", "vistoria_agendada", "laudo_emitido", "analise_juridica_iniciada", "analise_juridica_concluida", "contrato_banco_enviado_ao_banco",
   "contrato_banco_em_analise_pelo_banco", "contrato_banco_aprovado", "itbi_guia_emitida", "itbi_pagamento_aguardado", "itbi_pago", "assinatura_banco_agendada",
   "contrato_banco_assinado", "minuta_da_escritura_recebida", "escritura_agendada", "escritura_assinada", "registro_protocolado", "registro_emolumentos_pagos",
-  "registro_concluido", "vendedor_pago", "chaves_agendadas", "chaves_entregues", "nota_fiscal_solicitada", "nota_fiscal_emitida"];
+  "registro_concluido", "vendedor_pago", "chaves_agendadas", "chaves_entregues", "nota_fiscal_solicitada", "nota_fiscal_emitida",
+  "documentos_conferidos",
+  "certidoes_do_contrato_emitidas",
+  "certidoes_do_contrato_aprovadas",
+  "partes_de_acordo",
+  "certificado_de_assinatura_enviado",
+  "escritura_devolvida_pelo_cartorio",
+  "compradores_avisados_da_escritura",
+  "registro_retirado_do_cartorio",
+  "compradores_avisados_do_registro",
+  "notas_fiscais_concluidas"];
 
 async function ateConcluir(t: Tela, aprov: Page, v: Venda, devolver: boolean): Promise<void> {
   let devolvido = !devolver;

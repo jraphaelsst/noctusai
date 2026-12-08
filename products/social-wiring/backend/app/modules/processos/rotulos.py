@@ -159,6 +159,7 @@ EVENTOS: dict[str, str] = {
 #: History titles (rev7 L12): what HAPPENED, in the past tense. `EVENTOS` is the button ("Cancelar a venda"); the history of a case
 #: reads "Venda cancelada". Only the events whose button is an imperative are listed; every other code's title is its `EVENTOS` label.
 TITULOS_DO_HISTORICO: dict[str, str] = {
+    "documentos_do_comprador_pedidos": "Documentos do comprador pedidos de novo",
     "proposta_avaliacao_iniciada": "Avaliação começou", "proposta_avaliada": "Proposta seguiu para a negociação",
     "proposta_devolvida_ao_corretor": "Proposta devolvida ao corretor", "proposta_reenviada": "Proposta reenviada",
     "contraproposta_do_vendedor_registrada": "Contraproposta do vendedor registrada",

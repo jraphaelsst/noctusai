@@ -23,6 +23,7 @@ async function propostaPelaTela(page: Page, o: { codigo: string; comprador: stri
   if (o.financiado) {
     await page.getByText("Financiado", { exact: true }).click();
     await page.getByText("Caixa", { exact: true }).click();
+    await page.getByText("Sim, no aplicativo do banco", { exact: true }).click();   // rev10: credit already approved
     await expect(page.getByText("Escolha o banco.")).toHaveCount(0);
   } else {
     await page.getByText("À vista", { exact: true }).click();
@@ -48,7 +49,17 @@ async function ate_encerrar(donoPg: Page, aprovadorPg: Page, v: Venda, devolverU
     "credito_aprovado", "vistoria_agendada", "laudo_emitido", "analise_juridica_iniciada", "analise_juridica_concluida", "contrato_banco_enviado_ao_banco",
     "contrato_banco_em_analise_pelo_banco", "contrato_banco_aprovado", "itbi_guia_emitida", "itbi_pagamento_aguardado", "itbi_pago", "assinatura_banco_agendada",
     "contrato_banco_assinado", "minuta_da_escritura_recebida", "escritura_agendada", "escritura_assinada", "registro_protocolado", "registro_emolumentos_pagos",
-    "registro_concluido", "vendedor_pago", "chaves_agendadas", "chaves_entregues", "nota_fiscal_solicitada", "nota_fiscal_emitida"];
+    "registro_concluido", "vendedor_pago", "chaves_agendadas", "chaves_entregues", "nota_fiscal_solicitada", "nota_fiscal_emitida",
+  "documentos_conferidos",
+  "certidoes_do_contrato_emitidas",
+  "certidoes_do_contrato_aprovadas",
+  "partes_de_acordo",
+  "certificado_de_assinatura_enviado",
+  "escritura_devolvida_pelo_cartorio",
+  "compradores_avisados_da_escritura",
+  "registro_retirado_do_cartorio",
+  "compradores_avisados_do_registro",
+  "notas_fiscais_concluidas"];
   for (let i = 0; i < 90; i++) {
     const itens = await v.passos("dono");
     const fim = itens.find((p) => p.comando === "processo_encerrado" && !p.bloqueado);
@@ -91,10 +102,12 @@ async function vendaCompleta(browser: any, info: any, n: number, financiado: boo
     await dono.goto(`/processos/${v.pid}`);
     await expect(dono.getByText("Venda concluída", { exact: false }).first()).toBeVisible({ timeout: 20_000 });
     const tipos = (await eventosDoProcesso(v.pid)).map((e: any) => e.event_type);
-    for (const t of ["proposta_registrada", "proposta_aceita", "minuta_devolvida", "minuta_aprovada", "ccv_assinado", "registro_concluido", "chaves_entregues", "nota_fiscal_emitida", "processo_encerrado"]) {
+    for (const t of ["proposta_registrada", "proposta_aceita", "minuta_devolvida", "minuta_aprovada", "ccv_assinado", "certificado_de_assinatura_enviado", "chaves_entregues", "nota_fiscal_emitida", "notas_fiscais_concluidas", "processo_encerrado"]) {
       expect(tipos, `evento ${t}`).toContain(t);
     }
     expect(tipos).toContain(financiado ? "contrato_banco_assinado" : "escritura_assinada");
+    // rev10: a financed sale registers and picks up; a cash sale gets the deed back and warns the buyers (the notary arranges the registry)
+    for (const t of financiado ? ["registro_concluido", "registro_retirado_do_cartorio", "compradores_avisados_do_registro"] : ["escritura_devolvida_pelo_cartorio", "compradores_avisados_da_escritura"]) expect(tipos, `evento ${t}`).toContain(t);
     expect((await indice(v.pid)).terminal).toBe(true);
     return v;
   } finally {

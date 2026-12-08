@@ -397,6 +397,7 @@ def test_at_most_one_principal_and_the_blocked_contract_step_stays_blocked(mundo
 
     pid = mundo.registrar()
     mundo.ok(pid, "proposta_aceita", {})
+    mundo.abrir_contrato(pid)
     itens = Jornada(mundo, pid).passos(GILSON)
     assert next(i for i in itens if i["comando"] == "minuta_enviada_para_aprovacao")["bloqueado"] == SEM_VERSAO      # the UI says "Enviar contrato"
     assert sum(1 for i in itens if i["tipo"] == "principal") <= 1

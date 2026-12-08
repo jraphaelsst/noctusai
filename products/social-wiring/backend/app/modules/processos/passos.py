@@ -133,7 +133,7 @@ def _item(comando: str, trilha: Optional[str], tipo: str, pede: list[dict[str, A
     if faltando:       # rev10: ADVISORY. A missing document warns on the step of its stage and never blocks it
         item["documentos_faltando"] = faltando
         aviso = "Ainda faltam documentos desta etapa: " + "; ".join(faltando[:4]) + (f" e mais {len(faltando) - 4}" if len(faltando) > 4 else "") + ". Você pode continuar assim mesmo."
-        item["confirmar"] = f"{item['confirmar']} {aviso}" if item["confirmar"] else aviso
+        item["aviso_documentos"] = aviso      # its own field: `confirmar` stays the server's sentence for accept / close / danger
     return item
 
 

@@ -7,23 +7,25 @@ import { BFF, db, tokenOf, world } from "./world";
 
 export const PR = "/api/processos";
 const FELIZ: Record<string, string[]> = {
-  documentos: ["documentos_solicitados", "documentos_completos", "certidoes_emitidas", "documentos_aprovados_pelo_juridico"],
-  contrato: ["minuta_enviada_para_aprovacao", "minuta_aprovada", "minuta_enviada_as_partes", "ccv_enviado_para_assinatura", "ccv_assinado"],
+  documentos: ["documentos_solicitados", "documentos_completos", "documentos_conferidos"],
+  contrato: ["certidoes_do_contrato_emitidas", "certidoes_do_contrato_aprovadas", "minuta_enviada_para_aprovacao", "minuta_aprovada", "minuta_enviada_as_partes", "partes_de_acordo", "ccv_enviado_para_assinatura", "ccv_assinado", "certificado_de_assinatura_enviado"],
   sinal: ["sinal_pago"],
-  financiamento: ["simulacao_realizada", "analise_de_credito_iniciada", "credito_aprovado", "vistoria_agendada", "laudo_emitido", "analise_juridica_iniciada",
-    "analise_juridica_concluida", "contrato_banco_enviado_ao_banco", "contrato_banco_em_analise_pelo_banco", "contrato_banco_aprovado", "itbi_guia_emitida",
-    "itbi_pagamento_aguardado", "itbi_pago", "assinatura_banco_agendada", "contrato_banco_assinado"],
-  escritura: ["minuta_da_escritura_recebida", "itbi_guia_emitida", "itbi_pagamento_aguardado", "itbi_pago", "escritura_agendada", "escritura_assinada"],
-  registro: ["registro_protocolado", "registro_emolumentos_pagos", "registro_concluido"],
-  encerramento: ["vendedor_pago", "chaves_agendadas", "chaves_entregues", "nota_fiscal_solicitada", "nota_fiscal_emitida"],
+  financiamento: ["vistoria_agendada", "laudo_emitido", "analise_juridica_iniciada",
+    "analise_juridica_concluida", "contrato_banco_enviado_ao_banco", "contrato_banco_em_analise_pelo_banco", "contrato_banco_aprovado", "assinatura_banco_agendada",
+    "contrato_banco_assinado", "itbi_guia_emitida", "itbi_pagamento_aguardado", "itbi_pago", "financiamento_concluido"],
+  escritura: ["minuta_da_escritura_recebida", "itbi_guia_emitida", "itbi_pagamento_aguardado", "itbi_pago", "escritura_agendada", "escritura_assinada", "escritura_devolvida_pelo_cartorio", "compradores_avisados_da_escritura"],
+  registro: ["registro_protocolado", "registro_emolumentos_pagos", "registro_concluido", "registro_retirado_do_cartorio", "compradores_avisados_do_registro"],
+  encerramento: ["contrato_devolvido_ao_banco", "vendedor_pago", "chaves_agendadas", "chaves_entregues", "notas_fiscais_concluidas", "nota_fiscal_solicitada", "nota_fiscal_emitida"],
 };
 const SEM_VERSAO = "Envie primeiro o arquivo do contrato.";
 
 export const dia = (n = 0): string => new Date(Date.now() + n * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 
-export const composicaoFinanciada = (valor = 100_000_000) => ({
+/** rev10: a financed proposal is never registered without the credit already approved (`credito_aprovado_origem`). `banco: "outro"` carries a typed name. */
+export const composicaoFinanciada = (valor = 100_000_000, banco = "caixa") => ({
   valor_proposto_centavos: valor, sinal: { valor_centavos: 5_000_000, vencimento: "ate_48h" }, entradas: [{ valor_centavos: 15_000_000, marco: "na_assinatura" }],
-  fgts_centavos: 5_000_000, saldo: { valor_centavos: valor - 25_000_000, via: "financiamento_bancario" }, banco: "caixa",
+  fgts_centavos: 5_000_000, saldo: { valor_centavos: valor - 25_000_000, via: "financiamento_bancario" }, banco, ...(banco === "outro" ? { banco_texto: "Banco Campo de Provas" } : {}),
+  credito_aprovado_origem: "app_do_banco",
 });
 export const composicaoAVista = (valor = 100_000_000) => ({
   valor_proposto_centavos: valor, sinal: { valor_centavos: 10_000_000, vencimento: "na_assinatura" }, entradas: [], fgts_centavos: 0,
@@ -59,21 +61,21 @@ function valorPara(e: any, forma: string): unknown {
     default: throw new Error(`tipo desconhecido no pede: ${e.tipo}`);
   }
 }
-export function corpoDo(item: any, versao: number, forma: string): Record<string, any> {
+export function corpoDo(item: any, versao: number, forma: string, fixos: Record<string, unknown> = {}): Record<string, any> {
   const corpo: Record<string, any> = { expected_version: versao };
   if (item.trilha !== null && item.trilha !== undefined) corpo.trilha = item.trilha;
   for (const e of item.pede) {
-    const v = valorPara(e, forma);
+    const v = e.chave in fixos ? fixos[e.chave] : valorPara(e, forma);
     if (e.onde === "data") (corpo.data ??= {})[e.chave] = v; else corpo[e.chave] = v;
   }
   return corpo;
 }
 
-export async function registrar(role: string, o: { codigo: string; forma?: "financiado" | "a_vista"; comprador?: string; corretor?: string; valor?: number }): Promise<string> {
+export async function registrar(role: string, o: { codigo: string; forma?: "financiado" | "a_vista"; comprador?: string; corretor?: string; valor?: number; banco?: string }): Promise<string> {
   const forma = o.forma ?? "a_vista";
   const r = await como(role, "POST", `${PR}/`, {
     imovel_codigo: o.codigo, comprador_nome: o.comprador ?? "Comprador Campo", forma, validade: dia(10), condicoes: "Condicoes invent",
-    composicao: forma === "financiado" ? composicaoFinanciada(o.valor) : composicaoAVista(o.valor),
+    composicao: forma === "financiado" ? composicaoFinanciada(o.valor, o.banco) : composicaoAVista(o.valor),
     ...(o.corretor ? { corretor_user_id: world.people[o.corretor].id } : {}),
   });
   if (r.status !== 201 && r.status !== 200) throw new Error(`registrar ${o.codigo}: ${r.status} ${r.text.slice(0, 300)}`);
@@ -82,7 +84,8 @@ export async function registrar(role: string, o: { codigo: string; forma?: "fina
 
 export class Venda {
   arquivos: { documento_id: string; bytes: Buffer }[] = [];
-  constructor(public pid: string, public forma: "financiado" | "a_vista" = "a_vista") {}
+  /** Answers fixed by the scenario (e.g. `registro_via: "digital"`, `chaves_prazo_dias: 30`): they win over the walker's default answer. */
+  constructor(public pid: string, public forma: "financiado" | "a_vista" = "a_vista", public fixos: Record<string, unknown> = {}) {}
   async ficha(role = "dono"): Promise<any> {
     const r = await como(role, "GET", `${PR}/${this.pid}`);
     if (r.status !== 200) throw new Error(`ficha ${this.pid} as ${role}: ${r.status} ${r.text.slice(0, 200)}`);
@@ -99,7 +102,7 @@ export class Venda {
     const it = await this.item(cmd, role, o.trilha);
     if (it.bloqueado) throw new Error(`${cmd} bloqueado: ${it.bloqueado}`);
     const versao = (await this.ficha(role)).versao;
-    const corpo = { ...corpoDo(it, versao, this.forma), ...(o.extra ?? {}) };
+    const corpo = { ...corpoDo(it, versao, this.forma, this.fixos), ...(o.extra ?? {}) };
     const path = `${PR}/${this.pid}/comandos/${cmd}`;
     return como(role, "POST", path, corpo);
   }
