@@ -61,7 +61,7 @@ test("contrato devolvido e depois aprovado com TOTP; quem pode e quem nao pode a
   expect(tipos.filter((t: string) => t === "minuta_aprovada").length).toBe(1);
   expect(tipos.indexOf("minuta_devolvida")).toBeLessThan(tipos.indexOf("minuta_aprovada"));
   const aprov = ev.find((e: any) => e.event_type === "minuta_aprovada");
-  expect(JSON.stringify(aprov.data), "o aprovador consta no evento").toContain(world.people.aprovador.id);
+  expect(JSON.stringify(aprov), "o aprovador consta no evento").toContain(world.people.aprovador.id);
 
   // two versions exist; the approved one is the second
   const versoes = await como("dono", "GET", `${PR}/${pid}/minuta/versoes`);

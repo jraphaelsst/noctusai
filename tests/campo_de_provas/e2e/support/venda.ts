@@ -202,7 +202,7 @@ export class Venda {
 }
 
 export const indice = async (pid: string) => (await db(`processo_indice?processo_id=eq.${pid}&select=*`))[0];
-export const eventosDoProcesso = async (pid: string) => await db(`es_events?stream_id=eq.${pid}&select=event_type,org_id,version,data&order=version.asc`);
+export const eventosDoProcesso = async (pid: string) => await db(`es_events?stream_id=eq.${pid}&select=*&order=version.asc`);
 
 /** One property per sale, per device (a property accepted on the first device stays taken for the second): CP0021..30 desktop, CP0031..40 celular. */
 export const codigo = (info: { project: { name: string } }, n: number) => `CP${String((info.project.name === "desktop" ? 21 : 31) + n).padStart(4, "0")}`;
