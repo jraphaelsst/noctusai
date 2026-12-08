@@ -282,7 +282,7 @@ class AgentInboxService:
         out = self._s.ledger.claim(org_id, self._lrow(
             worker_id=worker_id, agent_key=agent_key, lease_s=self._cfg.lease_s, max_attempts=self._cfg.max_attempts,
             default_cap=self._cfg.daily_run_cap, agent_default_cap=self._cfg.agent_daily_run_cap,
-            max_batch_events=self._cfg.max_batch_events, max_batch_bytes=self._cfg.max_batch_bytes,
+            max_batch_events=self._cfg.max_batch_events, max_batch_bytes=self._cfg.max_batch_bytes, cap_margin=self._cfg.claim_cap_margin,
             max_event_age_s=self._cfg.max_event_age_s, retry=self._retry()))
         if not out.get("claimed"):
             return None

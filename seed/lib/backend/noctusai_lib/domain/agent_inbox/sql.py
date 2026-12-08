@@ -290,7 +290,7 @@ $fn$;
 -- healthy batch down with it, yet it is never starved: after ONE fresh batch has passed it over it runs alone next (`passed_over`);
 -- an approval event is its own batch. A batch also stops at `max_batch_bytes` of payload (the first event is always taken).
 -- p_row: worker_id, agent_key?, lease_s?, max_attempts?, default_cap? (per inbox), agent_default_cap? (per org+agent), max_batch_events?,
---        max_event_age_s?, max_batch_bytes?, retry?, now?
+--        max_event_age_s?, max_batch_bytes?, cap_margin?, retry?, now?
 -- Skips inboxes whose switch is off (or absent), whose lease is live, or that reached today's per-inbox or per-agent run cap.
 CREATE OR REPLACE FUNCTION {f['claim']}(p_org UUID, p_row JSONB) RETURNS JSONB
 LANGUAGE plpgsql SECURITY DEFINER
@@ -307,6 +307,7 @@ DECLARE
     v_batch    INTEGER := coalesce((p_row->>'max_batch_events')::integer, 50);
     v_age      INTEGER := coalesce((p_row->>'max_event_age_s')::integer, 0);
     v_bytes    BIGINT := coalesce((p_row->>'max_batch_bytes')::bigint, 9223372036854775807);
+    v_margin   INTEGER := coalesce((p_row->>'cap_margin')::integer, 20);
     v_pois     UUID;
     v_fresh    BOOLEAN;
     v_capped_agents TEXT[] := '{{}}';
@@ -362,11 +363,16 @@ BEGIN
             CONTINUE;
         END IF;
         v_cap := v_defcap;
-        -- one agent cap, counted under a lock per (org, agent): two claimers on two inboxes of one agent cannot both slip under it
-        PERFORM pg_advisory_xact_lock(hashtextextended(v_i.org_id::text || ':' || v_i.agent_key, 0));
         SELECT coalesce(s.daily_cap, v_agentcap) INTO v_acap FROM {sw} s WHERE s.org_id = v_i.org_id AND s.agent_key = v_i.agent_key;
         SELECT count(*) INTO v_runs FROM {rn} r WHERE r.inbox_id = v_i.id AND r.started_at >= v_day;
         SELECT count(*) INTO v_aruns FROM {rn} r WHERE r.org_id = v_i.org_id AND r.agent_key = v_i.agent_key AND r.started_at >= v_day;
+        -- The agent cap is exact near the cap and cheap far from it: when today's count is within `cap_margin` of the cap the claim takes a
+        -- lock per (org, agent) and COUNTS AGAIN under it (two claimers on two inboxes cannot both slip under the last slots); far from the
+        -- cap claims stay concurrent. The guarantee holds while fewer than `cap_margin` claims of one agent are open at the same time.
+        IF v_aruns + v_margin >= v_acap THEN
+            PERFORM pg_advisory_xact_lock(hashtextextended(v_i.org_id::text || ':' || v_i.agent_key, 0));
+            SELECT count(*) INTO v_aruns FROM {rn} r WHERE r.org_id = v_i.org_id AND r.agent_key = v_i.agent_key AND r.started_at >= v_day;
+        END IF;
         IF v_runs >= v_cap OR v_aruns >= v_acap THEN
             v_capped := v_capped + 1;
             IF v_aruns >= v_acap THEN
