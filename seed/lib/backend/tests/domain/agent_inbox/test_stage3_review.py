@@ -1,0 +1,234 @@
+"""Stage 3 (fixes before first adoption): a claim never waits on another dispatcher's lock and its errors are reported; an oversized
+decision is judged after the switch, only on what is stored, with a couple of retries; a timer key that would swallow a real second
+reminder says so; events held past their age limit are readable; the small ones (batch bytes, send age on the DB clock, the ask
+step inside the try, a sweep that moves past stuck mirrors, the retry window, the strengthened read-window test)."""
+from __future__ import annotations
+
+import logging
+from datetime import timedelta
+from unittest.mock import patch
+
+import pytest
+
+from noctusai_lib.domain.agent_inbox import AgentInboxConfig, AgentInboxError, HandlerResult, SendDecision
+from noctusai_lib.domain.agent_inbox.types import APPROVAL_SUBJECT_KIND
+
+from .conftest import AGENT, ORG_A, SUBJECT, U1, Env
+from .test_part2c_review import _close, _real_clock_env
+from .test_review_findings import approved_run, claim
+
+
+# -- B1: claim errors ---------------------------------------------------------------------------------------------------------
+
+
+def test_b1_an_error_in_claim_is_reported_not_raised_and_stops_the_tick_without_losing_anything(make_env, caplog):
+    env = make_env()
+    env.enable()
+    env.receive("e1")
+    with patch.object(env.svc._s.ledger, "claim", side_effect=RuntimeError("db down")), caplog.at_level(logging.ERROR):
+        report = env.svc.run_next(env.quiet_handler, "w1", org_id=ORG_A)
+        tick = env.svc.tick(env.quiet_handler, "w1", org_id=ORG_A)
+    assert (report.status, report.reason, report.run) == ("claim_failed", "claim_error:RuntimeError", None)
+    assert [r.status for r in tick.runs] == ["claim_failed"]  # one report: the loop stops, it does not hammer a broken database
+    assert "agent_inbox.claim_failed" in caplog.text
+    assert env.svc.run_next(env.quiet_handler, "w1", org_id=ORG_A).status == "finished"  # the event was never touched
+
+
+# -- B2: an oversized decision --------------------------------------------------------------------------------------------------
+
+
+def test_b2_an_oversized_decision_is_judged_after_the_switch(make_env):
+    env = make_env(max_payload_bytes=400)
+    env.enable(send_mode="approval")
+    env.receive("e1")
+
+    def switch_off_mid_run(ctx) -> HandlerResult:
+        env.svc.set_switch(ORG_A, AGENT, False, actor=U1, reason="incident")
+        return HandlerResult(text="x")
+
+    env.decider._queue.append(SendDecision("needs_approval", "ok?", draft={"text": "x" * 300}, summary={"a": 1}, approval_ttl_s=60))
+    report = env.svc.run_next(switch_off_mid_run, "w1", org_id=ORG_A)
+    assert (report.status, report.reason) == ("held", "switch_off")  # the owner's switch decides first; the batch waits, attempt refunded
+
+
+def test_b2_a_draft_that_a_send_ignores_is_never_size_checked(make_env):
+    env = make_env(max_payload_bytes=400)
+    approval, run = approved_run(env, mode="approval", draft={"text": "approved"})
+    out = env.svc.finish(run, SendDecision("send", "go", draft={"text": "x" * 300}))  # the stored, approved draft is what goes
+    assert out.run["draft"] == {"text": "approved"} and out.changed is True
+
+
+def test_b2_an_oversized_decision_gets_a_couple_of_retries_before_it_is_terminal(make_env):
+    env = make_env(max_payload_bytes=400, max_attempts=6)
+    env.enable(send_mode="approval")
+    env.receive("e1")
+    for _ in range(3):
+        env.decider._queue.append(SendDecision("needs_approval", "ok?", draft={"text": "x" * 300}, summary={"a": 1}, approval_ttl_s=60))
+    reports = []
+    for n in range(3):
+        reports.append(env.svc.run_next(env.quiet_handler, f"w{n}", org_id=ORG_A))
+        assert env.svc.pending_approvals(ORG_A) == [] and env.sink.sent == {}  # nothing oversized is ever stored
+        assert len(env.svc.dead_events(ORG_A)) == (1 if n == 2 else 0)  # alive after the 1st and 2nd try, terminal after the 3rd
+    assert [r.reason for r in reports] == ["finish_error:PayloadTooLarge"] * 3
+    assert env.svc.events(ORG_A, AGENT, status="dead")[0]["attempts"] == 3  # not the six the model would have burned
+
+
+def test_b2_the_oversize_attempts_are_a_configurable_number():
+    assert AgentInboxConfig(schema="x").oversize_max_attempts == 3
+    with pytest.raises(ValueError):
+        AgentInboxConfig(schema="x", oversize_max_attempts=0)
+
+
+# -- B3: a timer key must not swallow a real second reminder ----------------------------------------------------------------------
+
+
+def test_b3_the_same_label_with_another_due_time_in_one_run_is_refused_not_collapsed(make_env):
+    env = make_env()
+    env.enable()
+    env.receive("e1")
+    seen: dict = {}
+
+    def handler(ctx) -> HandlerResult:
+        first = ctx.set_timer("remind", env.clock.now + timedelta(hours=1))
+        try:
+            ctx.set_timer("remind", env.clock.now + timedelta(hours=2))  # a real second reminder under the same label
+        except AgentInboxError as exc:
+            seen["code"], seen["status"] = exc.code, exc.status_code
+        again = ctx.set_timer("remind", env.clock.now + timedelta(hours=1))  # a replay with the same due time stays idempotent
+        seen["same"] = again["id"] == first["id"]
+        return HandlerResult(text="x")
+
+    assert env.svc.run_next(handler, "w1", org_id=ORG_A).status == "finished"
+    assert seen == {"code": "lembrete_repetido", "status": 409, "same": True}
+    assert len(env.svc.timers(ORG_A, AGENT, SUBJECT)) == 1
+
+
+# -- B4: events that age out are readable ------------------------------------------------------------------------------------------
+
+
+def test_b4_events_about_to_age_out_and_those_that_did_are_readable_with_their_reason(make_env):
+    env = make_env(max_event_age_s=3600)
+    env.enable()
+    env.receive("old")
+    env.svc.set_switch(ORG_A, AGENT, False, actor=U1, reason="paused")
+    env.clock.advance(7200)
+    risk = env.svc.events_at_risk(ORG_A, AGENT)  # within_s=0: what the next claim would age out
+    assert [(r["source_id"], r["reason"]) for r in risk] == [("old", "switch_off")]
+    assert risk[0]["age_s"] >= 7200 and risk[0]["expires_in_s"] <= 0
+    env.receive("young")
+    assert [r["source_id"] for r in env.svc.events_at_risk(ORG_A, AGENT, within_s=3600)] == ["old", "young"]
+    env.svc.set_switch(ORG_A, AGENT, True, actor=U1, reason="back on", send_mode="auto")
+    run = claim(env, "w1")
+    assert [e.source_id for e in run.events] == ["young"]
+    gone = env.svc.aged_out_events(ORG_A, AGENT)
+    assert [(g["source_id"], g["reason"]) for g in gone] == [("old", "event_too_old")] and gone[0]["age_s"] >= 7200
+    assert env.svc.events_at_risk(ORG_A, AGENT) == []
+
+
+# -- low: the batch never exceeds the byte budget ------------------------------------------------------------------------------------
+
+
+def test_the_batch_stays_inside_the_byte_budget_except_for_its_first_event(make_env):
+    env = make_env(max_batch_bytes=1100)
+    env.enable()
+    for i in range(4):
+        env.receive(f"e{i}", payload={"b": "x" * 500})  # about 509 bytes each: two fit in 1100, three do not
+    assert [e.source_id for e in claim(env, "w1").events] == ["e0", "e1"]
+
+
+# -- low: send age on the DB clock ----------------------------------------------------------------------------------------------
+
+
+def test_the_age_of_a_pending_send_is_judged_on_the_database_clock(kind):
+    env = _real_clock_env(kind)
+    try:
+        env.svc.set_switch(ORG_A, AGENT, True, actor=U1, reason="t", send_mode="auto")
+        env.svc.receive(ORG_A, AGENT, SUBJECT, kind="alert", source="platform", source_id="e1", payload={"n": 1})
+        env.decider._queue.append(SendDecision("send", "x", draft={"text": "hi"}))
+        with patch.object(env.sink, "enqueue", side_effect=RuntimeError("sink down")):
+            env.svc.run_next(env.quiet_handler, "w", org_id=ORG_A)
+        env.clock.advance(days=2)  # the host clock runs two days fast; the database knows the send is seconds old
+        assert env.svc.retry_sends(ORG_A) == 1 and env.svc.pending_sends(ORG_A) == []
+        assert [h for h in env.svc.history(ORG_A, AGENT) if h["event"] == "send_expired"] == []
+    finally:
+        _close(env)
+
+
+# -- low: the ask step is inside the try ------------------------------------------------------------------------------------------
+
+
+def test_an_error_while_turning_a_send_into_an_ask_is_a_failed_run_not_an_escaped_exception(make_env):
+    env = make_env()
+    env.enable(send_mode="approval")
+    env.receive("e1")
+    tables, real, armed = env.svc._s.tables, env.svc._s.tables.select, []
+
+    def select(table, org, **kw):
+        if armed and table == "switches":
+            raise RuntimeError("db down")
+        return real(table, org, **kw)
+
+    def decide(run, result):
+        armed.append(1)
+        return SendDecision("send", "x", draft={"text": "hi"})
+
+    env.decider.decide = decide
+    with patch.object(tables, "select", side_effect=select):
+        report = env.svc.run_next(env.quiet_handler, "w1", org_id=ORG_A)
+    assert (report.status, report.reason) == ("failed", "finish_error:RuntimeError")
+    assert env.svc.events(ORG_A, AGENT)[0]["status"] == "pending"  # released, not stuck behind a lease
+
+
+# -- low: the sweep moves past mirrors that cannot be closed ------------------------------------------------------------------
+
+
+def test_the_sweep_moves_past_mirrors_that_stay_stuck(make_env):
+    env = make_env(mirror_batch=2)
+    env.enable(send_mode="approval")
+    approvals = []
+    for n in range(3):
+        env.receive(f"e{n}", subject=f"s{n}")
+        env.decider._queue.append(SendDecision("needs_approval", "ok?", draft={"text": "t"}, summary={"a": 1}, approval_ttl_s=60))
+        approvals.append(env.svc.run_next(env.quiet_handler, f"w{n}", org_id=ORG_A).finish.approval)
+        env.clock.advance(1)
+    env.clock.advance(120)
+    last, real = approvals[2], env.approvals.reject
+
+    def reject(org, kind, subject_id, *a, **kw):
+        if subject_id != last["id"]:
+            raise RuntimeError("approvals organ rejects this one")
+        return real(org, kind, subject_id, *a, **kw)
+
+    with patch.object(env.approvals, "reject", side_effect=reject):
+        env.svc.sweep(ORG_A)  # offers the two oldest; both stay stuck
+        env.svc.sweep(ORG_A)  # must offer the third, not the same two again
+    assert env.approvals.state(ORG_A, APPROVAL_SUBJECT_KIND, last["id"]).status == "rejected"
+
+
+# -- low: the retry window ------------------------------------------------------------------------------------------------------------
+
+
+def test_the_default_retries_cover_about_half_an_hour_not_a_few_hours():
+    c = AgentInboxConfig(schema="x")
+    assert c.max_retry_window_s == 60 + 120 + 240 + 480 + 960  # five retries, doubling from a minute: 31 minutes at the very most
+    assert AgentInboxConfig(schema="x", max_attempts=2, retry_backoff_s=10.0).max_retry_window_s == 10.0
+
+
+# -- low: L4, the read window of runs and history ---------------------------------------------------------------------------------------
+
+
+def test_l4_runs_and_history_show_the_newest_window_oldest_first(make_env):
+    env = make_env(read_limit=2, max_read_limit=5)
+    env.enable()
+
+    def slow(ctx) -> HandlerResult:
+        env.clock.advance(5)  # the run's start and end never share a timestamp
+        return HandlerResult(text="looked")
+
+    for i in range(4):
+        env.receive(f"e{i}")
+        assert env.svc.run_next(slow, f"w{i}", org_id=ORG_A).status == "finished"
+    assert [r["worker_id"] for r in env.svc.runs(ORG_A, AGENT)] == ["w2", "w3"]  # the newest two, oldest first
+    last = env.svc.runs(ORG_A, AGENT)[-1]
+    newest = env.svc.history(ORG_A, AGENT, limit=1)
+    assert [(h["event"], h["run_id"]) for h in newest] == [("run_quiet", last["id"])]

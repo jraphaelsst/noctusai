@@ -154,18 +154,6 @@ def test_a4_a_decision_reason_and_a_timer_label_are_bounded_in_the_database_too(
     assert e.value.status_code == 422
 
 
-def test_a4_an_oversized_decision_on_the_run_path_fails_the_run_without_burning_retries(make_env):
-    env = make_env(max_payload_bytes=400, max_attempts=6)
-    env.enable(send_mode="approval")
-    env.receive("e1")
-    env.decider._queue.append(SendDecision("needs_approval", "ok?", draft={"text": "x" * 300}, summary={"a": 1}, approval_ttl_s=3600))
-    report = env.svc.run_next(env.quiet_handler, "w1", org_id=ORG_A)
-    assert (report.status, report.reason) == ("failed", "finish_error:PayloadTooLarge")
-    assert env.svc.pending_approvals(ORG_A) == [] and env.sink.sent == {}  # nothing oversized was stored, no approval exists
-    assert [e["source_id"] for e in env.svc.dead_events(ORG_A)] == ["e1"]  # visible and requeueable, not retried six times
-    assert env.svc.runs(ORG_A, AGENT)[-1]["reason"] == "finish_error:PayloadTooLarge"
-
-
 def test_an_approval_event_never_joins_a_batch_on_the_last_attempt_or_passed_over_paths(make_env):
     env = make_env(max_attempts=2)
     env.enable()
@@ -217,7 +205,7 @@ def test_a7_a_batch_stops_at_the_byte_budget_but_always_takes_one_event(make_env
     env.enable()
     for i in range(4):
         env.receive(f"e{i}", payload={"b": "x" * 500})
-    assert [e.source_id for e in claim(env, "w1").events] == ["e0", "e1"]
+    assert [e.source_id for e in claim(env, "w1").events] == ["e0"]  # the second would make 1018 bytes: over the budget
 
 
 def test_a7_one_event_larger_than_the_budget_still_runs(make_env):
