@@ -17,6 +17,23 @@ We want agents that sleep until something happens: a message, an alert, a timer,
 - Master switch per org and agent, default OFF, plus a send mode per org and agent (quiet, approval, auto; default quiet) that is enforced when a run finishes, with the switch read under a share lock at that moment; `receive` refuses the internal kinds and sources (timer, approval) from any caller; a daily cap on runs per inbox; a hop limit that bounds event and timer chains.
 - Reuse, no reimplementation: recurring schedules stay in `routines`, delivery goes through the `outbox` (idempotency key `ain:<run_id>`), approval decisions are mirrored in `approvals`.
 
+## Timers, hops and sources (stage 2)
+
+- A timer set at the hop limit is refused when set (`ain_hop_limit`), so a reminder is never silently lost as a refused event later. A timer set from inside a run is fenced by the run and its generation and is scoped to that run's own inbox; the same (inbox, label, due time) while active is one timer.
+- A source reusing an id for another subject is a conflict (`ain_source_conflict`), not a silent repeat.
+- A batch holding a human message (hop 0) starts a new chain: the run's hop is 0; otherwise the deepest hop counts. Hop and correlation id travel from the events through the run, timers, approval events and the outbox payload.
+
+## Limits and retries (stage 2)
+
+Every number below is an `AgentInboxConfig` parameter with a conservative default.
+
+- Retry: a released event waits an exponential, capped, full-jitter backoff (same shape as the jobs organ's `RetryPolicy`; the SQL cannot call Python, so the formula is mirrored) before it is claimable again (5 s base, x2, 300 s cap). An event on its last attempt is claimed alone, so a poison event cannot take a healthy batch down; the report counts dead events.
+- Batch: at most 50 events per run; payload at most 64 KiB (checked by the RPC and backed by a table CHECK); a pending event older than 7 days goes dead with reason `event_too_old`, visible and requeueable.
+- Sends: `retry_sends` works row by row across all orgs from the dispatcher (`tick`); a send unsent after 24 h is expired (`send_expired`), never sent stale.
+- Daily cap: per org and agent across all its inboxes (200 by default, overridable on the switch), in addition to the per-inbox cap.
+- Approvals: `decide_approval` is the one entry point and requires an actor; the sweep closes the approvals-organ mirror of an expired approval.
+- Leases and approval expiry are judged on the database clock by default (`lease_clock="db"`), so a skewed host cannot extend a lease. Ledger refusals are `AppException`s; reads are bounded (default 200, ceiling 1000).
+
 ## Claim and lease: own tables, not the jobs organ
 
 The jobs organ leases one row per job and completes it alone. Here the unit of work is an inbox with a variable batch of events, the fence must also guard sends and approvals, "one live run per subject" must be structural, and events that arrive during a run must stay pending for the next one. Modelling that on jobs would mean one job per inbox with side tables holding the real state, and a lease check split across two organs. A dedicated lease on the inbox row keeps the invariant and its proof in one place.
