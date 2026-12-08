@@ -1,0 +1,50 @@
+/**
+ * What a command answer (the whole case) does to the LISTS of "Leads", with no read in between: the row takes the new situation, the
+ * task, the broker and the deadline in place (the server's order here is by the time the case reached the top, which a command does
+ * not change), and leaves any list it no longer belongs to: an ended lead in "Todos" or a case with no task in "Minhas tarefas", a
+ * lead whose situation no longer matches the stage filter or whose broker no longer matches the broker filter. A lead that now belongs
+ * to a complete, unsearched "Todos" / "Encerrados" read (a reopened one) is put in. The board draws from the same rows, so a column
+ * appears when its first card enters and goes away with its last. Situation counters move with it; the rest is the settle refetch.
+ */
+import type { CasoLead, ItemLead, ListaLeads, ParamsLista } from "./types";
+
+const encerrado = (s: string): boolean => s === "encerrado";
+
+export const linhaDoCaso = (row: ItemLead | undefined, c: CasoLead): ItemLead => ({
+  ...row,
+  id: c.id, cliente: { nome: c.cliente.nome }, imovel: c.imovel, entrou_em: c.entrou_em,
+  situacao: c.situacao, rotulo: c.rotulo, tarefa: c.tarefa, corretor: c.corretor, volta_em: c.volta_em, atrasado_dias: c.atrasado_dias, visitas: c.visitas, encerramento: c.encerramento,
+});
+
+/** Does this lead belong to the read `p` selects? ("Minhas tarefas" depends on the viewer's role, so only "leaving" is decided here.) */
+function pertence(p: ParamsLista, row: ItemLead): boolean {
+  if (p.situacao && row.situacao !== p.situacao) return false;
+  if (p.corretor && row.corretor?.id !== p.corretor) return false;
+  if (p.aba === "encerrados") return encerrado(row.situacao);
+  if (encerrado(row.situacao)) return false;
+  return p.aba === "todos" ? true : row.tarefa !== null;
+}
+
+export function aplicarNaListaLeads(old: ListaLeads | undefined, p: ParamsLista | undefined, c: CasoLead): ListaLeads | undefined {
+  if (!old || !p || !Array.isArray(old.itens)) return old;
+  const antes = old.itens.find((x) => x.id === c.id);
+  const depois = linhaDoCaso(antes, c);
+  const completa = !old.cursor;
+  const entra = !antes && completa && !p.q.trim() && p.aba !== "tarefas" && pertence(p, depois);
+  if (!antes && !entra) return old;
+  const fica = !antes || pertence(p, depois);
+  const itens = !fica ? old.itens.filter((x) => x.id !== c.id) : antes ? old.itens.map((x) => (x.id === c.id ? depois : x)) : [depois, ...old.itens];
+
+  const s = { ...old.contagens.situacoes };
+  const abas = { ...old.contagens.abas };
+  if (antes && antes.situacao !== depois.situacao) {
+    s[antes.situacao] = Math.max(0, (s[antes.situacao] ?? 0) - 1);
+    s[depois.situacao] = (s[depois.situacao] ?? 0) + 1;
+    if (encerrado(antes.situacao) !== encerrado(depois.situacao)) {
+      abas.encerrados = Math.max(0, abas.encerrados + (encerrado(depois.situacao) ? 1 : -1));
+      abas.todos = Math.max(0, abas.todos + (encerrado(depois.situacao) ? -1 : 1));
+    }
+  }
+  if (p.aba === "tarefas" && antes && !fica) abas.tarefas = Math.max(0, abas.tarefas - 1);
+  return { ...old, itens, contagens: { abas, situacoes: s } };
+}
