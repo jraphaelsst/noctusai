@@ -16,7 +16,7 @@ An absorption is a methodology-epoch merge: bring the source in, audit completen
 
 1. **Snapshot** the source repo state.
 2. **Bring source in-home** (under noc, not referenced externally).
-3. **Completeness audit** — what ships vs what's claimed.
+3. **Completeness audit** — what ships vs what's claimed. Hunt contradictions: `noctus.dev.absorb_check action=contradictions path=<product>`, then read the behaviour claims against the code; each one ends fixed in the document or as an owner question. → `KB § PATTERNS/common/reverse-engineering-craft.md` §3b
 4. **Interrogate before delete** — `noctus.dev.scaffold_interrogate`; extract durable knowledge to KB/memory FIRST.
 5. **Scaffold** the product shell (`noctus.dev.scaffold_product`).
 6. **Full seed-reconcile** — every structural bone flows through the seed; divergent shapes resolve via back-compat-defaulted seed seam params (never degrade the consumer, never fork in-product, never silent-schema-migrate).

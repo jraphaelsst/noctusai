@@ -70,6 +70,15 @@ The C/I/U scale is not only for studies of someone else's app. A product-manager
 
 Idea absorbed from sandeco/reversa @ `0d4e01d` (MIT), re-expressed on the existing scale (`KB § PATTERNS/common/vendored-skills.md` §6a).
 
+### 3b · Recheck the doubts, hunt the contradictions
+
+Two passes, both helped by `noctus.dev.absorb_check` (read-only; it finds candidates, you decide):
+
+1. **Recheck what we were not sure of** (`action=marks path=<spec or study>`), when a study or spec is finished and again before a contract cites it. Take each 🟡 / I and 🔴 / U back to the code or the captures: found → confirmed, with `file:line`; the code says otherwise → correct the claim; cannot be known from there → an owner question. Then recount the `Confidence:` line. The tool also reports cited evidence that no longer exists and confirmations with no evidence.
+2. **Hunt contradictions** (`action=contradictions path=<product folder>`), when we absorb a product (`noc-absorb-product` gate 3). Documents go stale; code runs. The tool looks up every path, file, variable, script and route the documents name. You then read what it cannot check, the behaviour claims ("hidden", "only admins", "sends an e-mail"), against the code. The code wins; when the document looks like the intent, ask the owner, because then the code may be the bug.
+
+`unmeasured` means there was nothing to check, not that all is well. First real catch (2026-12-04): a README named the wrong migration and called a live page hidden. Idea absorbed from sandeco/reversa @ `0d4e01d` (MIT).
+
 ## 4 · Output notations
 
 Free prose stays for the narrative. Everything a contract will cite uses a standard notation, written in Markdown/Mermaid/YAML inside the private study.
