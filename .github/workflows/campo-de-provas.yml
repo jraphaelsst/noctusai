@@ -82,6 +82,7 @@ jobs:
       - name: Show the app logs (failure only)
         if: failure()
         run: |
+          shopt -s nullglob
           for f in tests/campo_de_provas/.run/*.log; do echo "::group::$f"; tail -n 120 "$f"; echo "::endgroup::"; done
 
       - name: Upload evidence on failure (trace, screenshots, video, report, app logs)

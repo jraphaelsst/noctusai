@@ -5,7 +5,9 @@ project_id = "campo-de-provas"
 [api]
 enabled = true
 port = 54321
-schemas = ["public", "storage", "graphql_public", "social_wiring", "assistant"]
+# social_wiring + assistant are exposed AFTER their migrations create them (stack/migrate.sh), the way production does:
+# PostgREST refuses to start on a schema that does not exist yet.
+schemas = ["public", "storage", "graphql_public"]
 extra_search_path = ["public", "extensions"]
 max_rows = 1000
 

@@ -21,6 +21,9 @@ for product in core social-wiring assistant; do
     fi
   done < <(ls "$dir"/*.sql | sort -V)
 done
-"${PSQL[@]}" -c "NOTIFY pgrst, 'reload schema'" >/dev/null
+# expose the product schemas to PostgREST (what noctus.dev.ensure_schema_exposure does in production), then reload
+"${PSQL[@]}" -c "ALTER ROLE authenticator SET pgrst.db_schemas = 'public,storage,graphql_public,social_wiring,assistant'" \
+  -c "NOTIFY pgrst, 'reload config'" -c "NOTIFY pgrst, 'reload schema'" >/dev/null
+sleep 3
 echo "migrations applied: $applied, failed: $fail"
 [ "$fail" -eq 0 ]
