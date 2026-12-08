@@ -97,11 +97,15 @@ test("cancelar libera o imovel; reabrir so o dono e so se o imovel continuar liv
 
   // B cancelled too: now A can be reopened, and it is back in the open list and the numbers
   expect((await b.cru("processo_cancelado", { motivo: "desistiu tambem" })).status).toBe(200);
+  const antesDeReabrir = await lista();
+  expect(antesDeReabrir.ids.has(a.pid) || antesDeReabrir.ids.has(b.pid), "nenhuma das duas esta aberta").toBe(false);
   const re = await a.cru("processo_reaberto", { motivo: "voltou a comprar" });
   expect(re.status, re.text.slice(0, 300)).toBe(200);
   expect((await indice(a.pid)).terminal).toBe(false);
   const final = await lista();
   expect(final.ids.has(a.pid), "reaberta volta a lista aberta").toBe(true);
-  expect(final.contadores.todos, "so A ficou aberta (a concorrente e B estao canceladas)").toBe(antes.contadores.todos - 1);
+  expect(final.contadores.todos, `reabrir soma 1 aos abertos (antes ${JSON.stringify(antesDeReabrir.contadores)}, depois ${JSON.stringify(final.contadores)})`).toBe(antesDeReabrir.contadores.todos + 1);
+  expect(final.contadores.encerrados).toBe(antesDeReabrir.contadores.encerrados - 1);
+  expect(final.ids.has(concorrente.pid) || final.ids.has(b.pid)).toBe(false);
   expect((await eventosDoProcesso(a.pid)).map((e: any) => e.event_type)).toEqual(expect.arrayContaining(["proposta_aceita", "processo_cancelado", "processo_reaberto"]));
 });
