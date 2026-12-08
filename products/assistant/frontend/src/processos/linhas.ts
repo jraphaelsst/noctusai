@@ -64,7 +64,7 @@ export function linhaDaFicha(f: ProcessoFicha, r: ComandoResposta, quem: QuemVe,
 /** The corretor's row a status describes. */
 export function linhaDoStatus(s: ProcessoStatus, r: ComandoResposta, base?: ProcessoItemStatus): ProcessoItemStatus {
   const novo = {
-    visao: "status" as const, processo_id: r.processo_id, status: s.status, progresso: s.progresso ?? null, imovel: { codigo: s.imovel.codigo, titulo: s.imovel.titulo },
+    visao: "status" as const, processo_id: r.processo_id, status: s.status ?? base?.status, progresso: s.progresso ?? null, imovel: { codigo: s.imovel.codigo, titulo: s.imovel.titulo },
     etapa_didatica: { rotulo: s.etapa_didatica.rotulo }, agora: s.agora ?? null, nao_vistos: s.nao_vistos, atualizado_em: ultimoEm(r) ?? base?.atualizado_em ?? new Date().toISOString(),
   } as ProcessoItemStatus;
   return base ? ({ ...base, ...novo } as ProcessoItemStatus) : novo;

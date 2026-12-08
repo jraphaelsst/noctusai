@@ -70,9 +70,10 @@ describe("every command of the sale puts the answered card where its answer says
   it.each(andamento)("%s: from every open stage the row is in the stage of the answer, once, in order", (nome) => {
     const resp = dados(`cmd_${nome}`) as ComandoResposta;
     const visao = resp.ficha ?? resp.status!;   // the answer of a staff member carries the ficha, the corretor's the status
-    const alvo = visao.status.codigo;
+    const naResposta = visao.status?.codigo;   // an older golden of the corretor's answer carries no status code: the row then keeps its stage
     const quem = { euId: resp.ficha?.agora?.com_quem?.user_id };
     for (const inicio of ORDEM_STATUS.filter((c) => !ENCERRADOS.has(c))) {
+      const alvo = naResposta ?? inicio;
       const antes = listaCom(resp.processo_id, inicio, !resp.ficha);
       const depois = aplicarNaLista(antes, { filtro: "abertos", q: "", limite: 30 }, resp, quem)!;
       const onde = depois.data.filter((x) => x.processo_id === resp.processo_id);
@@ -96,7 +97,7 @@ describe("every command of the sale puts the answered card where its answer says
 
   it.each(andamento)("%s: a sale in 'Encerrados' is put in or kept according to its new stage (reaberta enters the open list, ended stays out)", (nome) => {
     const resp = dados(`cmd_${nome}`) as ComandoResposta;
-    const alvo = (resp.ficha ?? resp.status!).status.codigo;
+    const alvo = (resp.ficha ?? resp.status!).status?.codigo ?? "nova";
     const antes: Lista = { ...listaCom("x", "nova"), data: [], total: 0 };
     antes.meta = { ...antes.meta, contadores: { ...antes.meta.contadores, todos: 0 } };
     const depois = aplicarNaLista(antes, { filtro: "abertos", q: "", limite: 30 }, resp, {})!;
