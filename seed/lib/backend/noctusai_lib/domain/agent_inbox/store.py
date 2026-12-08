@@ -83,52 +83,8 @@ class InboxLedger(Protocol):
     def finish(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
     def fail(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
     def sweep(self, org_id: Optional[str], row: Mapping[str, Any]) -> dict: ...
-    def timer_set(self, org_id: str, row: Mapping[str, Any]) -> dict:
-        with self._lock:
-            org, now = str(org_id), self._now(row)
-            label = str(row.get("label") or "").strip()
-            if not label or not row.get("due_at"):
-                raise LedgerInvalid(ERR_INVALID)
-            hop, subject = int(row.get("hop") or 0), str(row["subject_key"]).strip()
-            if hop > int(row.get("max_hop", 3)):
-                raise HopLimitReached(ERR_HOP_LIMIT)  # a timer that could only fire refused is refused when set
-            if row.get("run_id"):
-                run = self._live_run(org, row["run_id"], int(row["generation"]), now, False)
-                if run["agent_key"] != row["agent_key"] or run["subject_key"] != subject:
-                    raise LedgerInvalid(ERR_INVALID)  # a run sets timers on its own inbox only
-            inbox = self._ensure_inbox(org, row["agent_key"], subject, now)
-            due = iso(parse_ts(row["due_at"]))
-            same = [t for t in self._t.select(T_TIMERS, org, eq={"inbox_id": inbox["id"], "label": label, "status": TIMER_ACTIVE})
-                    if parse_ts(t["due_at"]) == parse_ts(due)]
-            if same:
-                return {"timer": same[0], "created": False}
-            if len(self._t.select(T_TIMERS, org, eq={"inbox_id": inbox["id"], "status": TIMER_ACTIVE})) >= int(row.get("max_timers", 20)):
-                raise TimerCapReached(ERR_TIMER_CAP)
-            t = self._t.insert(T_TIMERS, org, [{
-                "inbox_id": inbox["id"], "agent_key": inbox["agent_key"], "subject_key": inbox["subject_key"], "label": label,
-                "due_at": due, "payload": dict(row.get("payload") or {}), "hop": hop,
-                "correlation_id": row.get("correlation_id") or None, "causation_id": row.get("causation_id") or None,
-                "status": TIMER_ACTIVE, "created_by": row.get("actor") or None, "created_at": iso(now)}])[0]
-            self._log(org, inbox["id"], None, inbox["agent_key"], inbox["subject_key"], LC_TIMER_SET, t["created_by"], None,
-                      {"timer_id": t["id"], "label": label, "due_at": t["due_at"]}, now)
-            return {"timer": t, "created": True}
-
-    def timer_cancel(self, org_id: str, row: Mapping[str, Any]) -> dict:
-        with self._lock:
-            org, now = str(org_id), self._now(row)
-            run = self._live_run(org, row["run_id"], int(row["generation"]), now, False) if row.get("run_id") else None
-            t = self._t.get(T_TIMERS, org, str(row["timer_id"]))
-            if (t is None or (row.get("agent_key") and t["agent_key"] != row["agent_key"])
-                    or (row.get("subject_key") and t["subject_key"] != str(row["subject_key"]).strip())
-                    or (run is not None and t["inbox_id"] != run["inbox_id"])):
-                raise TimerNotFound(ERR_TIMER_NOT_FOUND)
-            if t["status"] != TIMER_ACTIVE:
-                return {"changed": False, "timer": t}
-            t = self._t.update(T_TIMERS, org, t["id"], {"status": TIMER_CANCELLED, "cancelled_at": iso(now)})
-            self._log(org, t["inbox_id"], None, t["agent_key"], t["subject_key"], LC_TIMER_CANCELLED, row.get("actor") or None, None,
-                      {"timer_id": t["id"], "label": t["label"]}, now)
-            return {"changed": True, "timer": t}
-
+    def timer_set(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
+    def timer_cancel(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
     def timers_fire(self, org_id: Optional[str], row: Mapping[str, Any]) -> dict: ...
     def approval_decide(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
     def switch_set(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
@@ -450,22 +406,38 @@ class FakeInboxLedger:
             label = str(row.get("label") or "").strip()
             if not label or not row.get("due_at"):
                 raise LedgerInvalid(ERR_INVALID)
-            inbox = self._ensure_inbox(org, row["agent_key"], str(row["subject_key"]).strip(), now)
+            hop, subject = int(row.get("hop") or 0), str(row["subject_key"]).strip()
+            if hop > int(row.get("max_hop", 3)):
+                raise HopLimitReached(ERR_HOP_LIMIT)  # a timer that could only fire refused is refused when set
+            if row.get("run_id"):
+                run = self._live_run(org, row["run_id"], int(row["generation"]), now, False)
+                if run["agent_key"] != row["agent_key"] or run["subject_key"] != subject:
+                    raise LedgerInvalid(ERR_INVALID)  # a run sets timers on its own inbox only
+            inbox = self._ensure_inbox(org, row["agent_key"], subject, now)
+            due = iso(parse_ts(row["due_at"]))
+            same = [t for t in self._t.select(T_TIMERS, org, eq={"inbox_id": inbox["id"], "label": label, "status": TIMER_ACTIVE})
+                    if parse_ts(t["due_at"]) == parse_ts(due)]
+            if same:
+                return {"timer": same[0], "created": False}
             if len(self._t.select(T_TIMERS, org, eq={"inbox_id": inbox["id"], "status": TIMER_ACTIVE})) >= int(row.get("max_timers", 20)):
                 raise TimerCapReached(ERR_TIMER_CAP)
             t = self._t.insert(T_TIMERS, org, [{
                 "inbox_id": inbox["id"], "agent_key": inbox["agent_key"], "subject_key": inbox["subject_key"], "label": label,
-                "due_at": iso(parse_ts(row["due_at"])), "payload": dict(row.get("payload") or {}), "hop": int(row.get("hop") or 0),
+                "due_at": due, "payload": dict(row.get("payload") or {}), "hop": hop,
+                "correlation_id": row.get("correlation_id") or None, "causation_id": row.get("causation_id") or None,
                 "status": TIMER_ACTIVE, "created_by": row.get("actor") or None, "created_at": iso(now)}])[0]
             self._log(org, inbox["id"], None, inbox["agent_key"], inbox["subject_key"], LC_TIMER_SET, t["created_by"], None,
                       {"timer_id": t["id"], "label": label, "due_at": t["due_at"]}, now)
-            return {"timer": t}
+            return {"timer": t, "created": True}
 
     def timer_cancel(self, org_id: str, row: Mapping[str, Any]) -> dict:
         with self._lock:
             org, now = str(org_id), self._now(row)
+            run = self._live_run(org, row["run_id"], int(row["generation"]), now, False) if row.get("run_id") else None
             t = self._t.get(T_TIMERS, org, str(row["timer_id"]))
-            if t is None:
+            if (t is None or (row.get("agent_key") and t["agent_key"] != row["agent_key"])
+                    or (row.get("subject_key") and t["subject_key"] != str(row["subject_key"]).strip())
+                    or (run is not None and t["inbox_id"] != run["inbox_id"])):
                 raise TimerNotFound(ERR_TIMER_NOT_FOUND)
             if t["status"] != TIMER_ACTIVE:
                 return {"changed": False, "timer": t}
