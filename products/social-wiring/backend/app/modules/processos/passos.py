@@ -127,7 +127,7 @@ def _item(comando: str, trilha: Optional[str], tipo: str, pede: list[dict[str, A
           p: Optional[Processo] = None, bloqueado_por: Optional[str] = None) -> dict[str, Any]:
     if bloqueado_por:        # only when set: the holder the caller may open (an owner), so the screen can link to it
         return {**_item(comando, trilha, tipo, pede, bloqueado, p), "bloqueado_por": {"processo_id": bloqueado_por}}
-    item = {"comando": comando, "trilha": trilha, "rotulo": rotulos.rotulo_evento(comando), "tipo": tipo, "pede": pede,
+    item = {"comando": comando, "trilha": trilha, "rotulo": rotulos.rotulo_do_passo(comando, trilha), "tipo": tipo, "pede": pede,
             "bloqueado": bloqueado, "confirmar": _confirmar(comando, tipo, p)}
     faltando = documentos_etapas.faltando_da_trilha(p, trilha) if (p is not None and trilha and comando in _AVISA_DOCUMENTOS) else []
     if faltando:       # rev10: ADVISORY. A missing document warns on the step of its stage and never blocks it
@@ -220,7 +220,11 @@ def _das_trilhas(p: Processo, caller: Caller, regras: Mapping[str, int], ultima_
             if ev in ("minuta_enviada_para_aprovacao", "minuta_aprovada") and ultima_versao is None and bloqueado is None:
                 bloqueado = SEM_VERSAO
             tipo = "principal" if (chave == principal and ev in feliz and i == 0) else "secundario"
-            out.append(_item(ev, chave, tipo, pede_do(ev, regras_itbi=regras, ultima_versao=ultima_versao), bloqueado, p=p))
+            pede = pede_do(ev, regras_itbi=regras, ultima_versao=ultima_versao)
+            if ev == "contrato_banco_assinado" and ((p.composicao_final or {}).get("banco") in pack.BANCOS_COM_REGISTRO_DIGITAL):
+                # rev10: asked ONLY where the bank has both ways (Itau, Caixa); the other banks keep the physical path without a question
+                pede = [*pede, _p("registro_via", "enum", "data", False, "Como será o registro?", opcoes=pack.REGISTRO_VIAS)]
+            out.append(_item(ev, chave, tipo, pede, bloqueado, p=p))
     return out
 
 

@@ -26,6 +26,7 @@
           "via": "financiamento_bancario"
         },
         "banco": "caixa",
+        "credito_aprovado_origem": "app_do_banco",
         "valor_tabela_centavos": 1
       }
     }

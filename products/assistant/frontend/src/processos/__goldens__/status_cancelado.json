@@ -56,13 +56,6 @@
             "explicacao": "A escritura é preparada e assinada no cartório."
           },
           {
-            "trilha": "registro",
-            "rotulo_leigo": "Registro",
-            "estado": "nao_iniciada",
-            "subetapa_didatica": null,
-            "explicacao": "O cartório registra o imóvel no nome do comprador."
-          },
-          {
             "trilha": "encerramento",
             "rotulo_leigo": "Encerramento",
             "estado": "nao_iniciada",
@@ -73,10 +66,9 @@
         "proximos_passos": [],
         "o_que_falta": [
           "Documentos: Vamos pedir os documentos.",
-          "Contrato: Contrato em redação.",
+          "Contrato: Falta emitir as certidões para montar o contrato.",
           "Sinal: Aguardando o pagamento do sinal.",
           "Escritura: Reunindo os documentos da escritura.",
-          "Registro: Falta protocolar o registro no cartório.",
           "Encerramento: Falta liberar o pagamento ao vendedor."
         ],
         "previsao": {

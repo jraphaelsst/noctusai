@@ -20,7 +20,7 @@
           },
           "progresso": {
             "feitas": 0,
-            "total": 6,
+            "total": 5,
             "etapas": [
               {
                 "trilha": "documentos",
@@ -40,11 +40,6 @@
               {
                 "trilha": "escritura",
                 "rotulo": "Escritura",
-                "estado": "nao_iniciada"
-              },
-              {
-                "trilha": "registro",
-                "rotulo": "Registro",
                 "estado": "nao_iniciada"
               },
               {
@@ -94,12 +89,6 @@
             {
               "trilha": "escritura",
               "rotulo": "Escritura",
-              "estado": "nao_iniciada",
-              "subetapa": null
-            },
-            {
-              "trilha": "registro",
-              "rotulo": "Registro",
               "estado": "nao_iniciada",
               "subetapa": null
             },
@@ -405,7 +394,7 @@
         {
           "visao": "completa",
           "processo_id": "00000000-0000-4000-8000-000000000010",
-          "versao": 54,
+          "versao": 58,
           "fase": "encerrado",
           "modalidade": "financiado",
           "status": {
@@ -413,7 +402,7 @@
             "rotulo": "Concluída"
           },
           "progresso": {
-            "feitas": 6,
+            "feitas": 5,
             "total": 6,
             "etapas": [
               {
@@ -444,7 +433,7 @@
               {
                 "trilha": "encerramento",
                 "rotulo": "Encerramento",
-                "estado": "concluida"
+                "estado": "em_andamento"
               }
             ]
           },
@@ -472,8 +461,8 @@
               "rotulo": "Documentos e certidões",
               "estado": "concluida",
               "subetapa": {
-                "codigo": "aprovado_pelo_juridico",
-                "rotulo": "Aprovados pelo jurídico"
+                "codigo": "documentos_conferidos",
+                "rotulo": "Documentos conferidos"
               }
             },
             {
@@ -481,8 +470,8 @@
               "rotulo": "Contrato de compra e venda",
               "estado": "concluida",
               "subetapa": {
-                "codigo": "assinado",
-                "rotulo": "Assinado"
+                "codigo": "certificado_enviado",
+                "rotulo": "Certificado enviado"
               }
             },
             {
@@ -508,14 +497,14 @@
               "rotulo": "Registro",
               "estado": "concluida",
               "subetapa": {
-                "codigo": "registro_concluido",
-                "rotulo": "Registrado"
+                "codigo": "compradores_avisados_do_registro",
+                "rotulo": "Compradores avisados"
               }
             },
             {
               "trilha": "encerramento",
               "rotulo": "Encerramento",
-              "estado": "concluida",
+              "estado": "em_andamento",
               "subetapa": {
                 "codigo": "nota_fiscal_emitida",
                 "rotulo": "Nota fiscal emitida"

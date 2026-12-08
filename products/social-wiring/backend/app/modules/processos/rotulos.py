@@ -254,6 +254,17 @@ def rotulo_evento(codigo: str) -> str:
     return EVENTOS.get(codigo) or _humano(codigo)
 
 
+# The same event can be a different task in a different track. Cash: the notary's clerk issues the ITBI guide, ours is to follow it up.
+ROTULO_POR_TRILHA: dict[tuple[str, str], str] = {
+    ("escritura", "itbi_guia_emitida"): "Receber a guia do ITBI do escrevente",
+    ("escritura", "itbi_pagamento_aguardado"): "Acompanhar o pagamento do ITBI",
+}
+
+
+def rotulo_do_passo(codigo: str, trilha: str | None) -> str:
+    return ROTULO_POR_TRILHA.get((trilha or "", codigo)) or rotulo_evento(codigo)
+
+
 def titulo_do_historico(codigo: str) -> str:
     return TITULOS_DO_HISTORICO.get(codigo) or rotulo_evento(codigo)
 

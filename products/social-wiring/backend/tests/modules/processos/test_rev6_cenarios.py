@@ -111,6 +111,7 @@ def test_07_certidao_com_problema_e_exigencia_do_cartorio(mundo):
     j = novo(mundo, "TESTE 07 certidao e exigencia")
     mundo.ok(j.pid, "proposta_aceita", {})
     ate(j, "contrato", "certidoes_a_emitir")       # rev10: the certidoes belong to the contract
+    j.ok("certidoes_do_contrato_emitidas", trilha="contrato")
     j.ok("certidao_positiva_do_contrato_encontrada", trilha="contrato")
     assert j.ficha()["trilhas"]["contrato"]["subetapa"]["codigo"] == "certidao_positiva_do_contrato_em_analise"
     j.ok("certidao_positiva_do_contrato_analisada", trilha="contrato")

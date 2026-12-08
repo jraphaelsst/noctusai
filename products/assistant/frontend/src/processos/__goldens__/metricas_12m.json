@@ -301,7 +301,7 @@
           {
             "trilha": "encerramento",
             "rotulo": "Encerramento",
-            "dias_mediana": 8.0,
+            "dias_mediana": null,
             "em_andamento": 1
           }
         ],

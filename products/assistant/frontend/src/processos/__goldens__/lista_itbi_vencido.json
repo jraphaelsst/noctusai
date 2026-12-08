@@ -20,7 +20,7 @@
           },
           "progresso": {
             "feitas": 0,
-            "total": 6,
+            "total": 5,
             "etapas": [
               {
                 "trilha": "documentos",
@@ -40,11 +40,6 @@
               {
                 "trilha": "escritura",
                 "rotulo": "Escritura",
-                "estado": "nao_iniciada"
-              },
-              {
-                "trilha": "registro",
-                "rotulo": "Registro",
                 "estado": "nao_iniciada"
               },
               {
@@ -98,12 +93,6 @@
               "subetapa": null
             },
             {
-              "trilha": "registro",
-              "rotulo": "Registro",
-              "estado": "nao_iniciada",
-              "subetapa": null
-            },
-            {
               "trilha": "encerramento",
               "rotulo": "Encerramento",
               "estado": "nao_iniciada",
@@ -133,7 +122,7 @@
         {
           "visao": "completa",
           "processo_id": "00000000-0000-4000-8000-000000000004",
-          "versao": 31,
+          "versao": 32,
           "fase": "em_andamento",
           "modalidade": "financiado",
           "status": {
@@ -200,8 +189,8 @@
               "rotulo": "Documentos e certidões",
               "estado": "em_andamento",
               "subetapa": {
-                "codigo": "certidoes_emitidas",
-                "rotulo": "Certidões emitidas"
+                "codigo": "recebidos_parcialmente",
+                "rotulo": "Recebidos em parte"
               }
             },
             {

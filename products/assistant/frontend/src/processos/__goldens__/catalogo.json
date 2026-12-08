@@ -8,7 +8,7 @@
     "status": 200,
     "body": {
       "data": {
-        "versao_catalogo": "2026-12-07.1",
+        "versao_catalogo": "2026-12-08.1",
         "fases": [
           "proposta",
           "em_andamento",
@@ -79,6 +79,16 @@
           {
             "valor": "vai_fazer_com_a_one",
             "rotulo": "Vai fazer com a imobiliária"
+          }
+        ],
+        "origens_credito": [
+          {
+            "valor": "app_do_banco",
+            "rotulo": "No aplicativo do banco"
+          },
+          {
+            "valor": "com_a_one",
+            "rotulo": "Pela One"
           }
         ],
         "sinal_vencimentos": [
@@ -325,6 +335,12 @@
                 "rotulo": "Aprovados pelo jurídico",
                 "rotulo_leigo": "Documentos aprovados pelo jurídico.",
                 "terminal": true
+              },
+              {
+                "codigo": "documentos_conferidos",
+                "rotulo": "Documentos conferidos",
+                "rotulo_leigo": "Documentos conferidos, falta emitir as certidões no contrato.",
+                "terminal": true
               }
             ],
             "campos": [
@@ -349,7 +365,16 @@
                 "tipo": "texto"
               }
             ],
-            "guardas": []
+            "guardas": [
+              {
+                "valor": "fluxo_antigo_de_certidoes",
+                "rotulo": "fluxo_antigo_de_certidoes"
+              },
+              {
+                "valor": "fluxo_novo_de_certidoes",
+                "rotulo": "fluxo_novo_de_certidoes"
+              }
+            ]
           },
           {
             "valor": "contrato",
@@ -400,6 +425,36 @@
                 "codigo": "assinado",
                 "rotulo": "Assinado",
                 "rotulo_leigo": "Assinado.",
+                "terminal": false
+              },
+              {
+                "codigo": "certidoes_a_emitir",
+                "rotulo": "Certidões a emitir",
+                "rotulo_leigo": "Falta emitir as certidões para montar o contrato.",
+                "terminal": false
+              },
+              {
+                "codigo": "certidoes_do_contrato_emitidas",
+                "rotulo": "Certidões emitidas",
+                "rotulo_leigo": "Certidões emitidas, falta o jurídico aprovar.",
+                "terminal": false
+              },
+              {
+                "codigo": "certidao_positiva_do_contrato_em_analise",
+                "rotulo": "Certidão positiva em análise",
+                "rotulo_leigo": "Uma certidão veio com apontamento e está em análise.",
+                "terminal": false
+              },
+              {
+                "codigo": "de_acordo_das_partes",
+                "rotulo": "Partes de acordo",
+                "rotulo_leigo": "As partes estão de acordo, falta enviar para assinatura.",
+                "terminal": false
+              },
+              {
+                "codigo": "certificado_enviado",
+                "rotulo": "Certificado enviado",
+                "rotulo_leigo": "Contrato assinado e certificado de assinatura enviado às partes.",
                 "terminal": true
               }
             ],
@@ -445,7 +500,12 @@
                 "tipo": "texto"
               }
             ],
-            "guardas": []
+            "guardas": [
+              {
+                "valor": "fluxo_antigo_de_certidoes",
+                "rotulo": "fluxo_antigo_de_certidoes"
+              }
+            ]
           },
           {
             "valor": "sinal",
@@ -594,7 +654,7 @@
               {
                 "codigo": "contrato_banco_aprovado",
                 "rotulo": "Contrato do banco aprovado",
-                "rotulo_leigo": "Contrato do banco aprovado, falta a guia do ITBI.",
+                "rotulo_leigo": "Contrato do banco aprovado, falta agendar a assinatura.",
                 "terminal": false
               },
               {
@@ -625,6 +685,12 @@
                 "codigo": "assinatura_banco_agendada",
                 "rotulo": "Assinatura no banco agendada",
                 "rotulo_leigo": "Assinatura do contrato do banco agendada.",
+                "terminal": false
+              },
+              {
+                "codigo": "contrato_banco_assinado",
+                "rotulo": "Contrato do banco assinado",
+                "rotulo_leigo": "Contrato do banco assinado, falta a guia do ITBI.",
                 "terminal": false
               },
               {
@@ -745,12 +811,52 @@
                   },
                   {
                     "valor": "com_a_one",
-                    "rotulo": "Vai fazer com a imobiliária"
+                    "rotulo": "Pela One"
+                  }
+                ]
+              },
+              {
+                "chave": "registro_via",
+                "rotulo": "Registro",
+                "tipo": "enum",
+                "opcoes": [
+                  {
+                    "valor": "fisico",
+                    "rotulo": "Físico"
+                  },
+                  {
+                    "valor": "digital",
+                    "rotulo": "Digital"
                   }
                 ]
               }
             ],
-            "guardas": []
+            "guardas": [
+              {
+                "valor": "assinatura_do_banco_feita",
+                "rotulo": "assinatura_do_banco_feita"
+              },
+              {
+                "valor": "assinatura_do_banco_pendente",
+                "rotulo": "assinatura_do_banco_pendente"
+              },
+              {
+                "valor": "itbi_a_fazer",
+                "rotulo": "itbi_a_fazer"
+              },
+              {
+                "valor": "itbi_ja_pago",
+                "rotulo": "itbi_ja_pago"
+              },
+              {
+                "valor": "registro_pela_one",
+                "rotulo": "registro_pela_one"
+              },
+              {
+                "valor": "registro_pelo_banco",
+                "rotulo": "registro_pelo_banco"
+              }
+            ]
           },
           {
             "valor": "escritura",
@@ -806,7 +912,19 @@
               {
                 "codigo": "escritura_assinada",
                 "rotulo": "Escritura assinada",
-                "rotulo_leigo": "Escritura assinada.",
+                "rotulo_leigo": "Escritura assinada, falta o cartório devolver a escritura.",
+                "terminal": false
+              },
+              {
+                "codigo": "escritura_devolvida",
+                "rotulo": "Escritura devolvida",
+                "rotulo_leigo": "Escritura de volta do cartório, falta avisar os compradores.",
+                "terminal": false
+              },
+              {
+                "codigo": "compradores_avisados_da_escritura",
+                "rotulo": "Compradores avisados",
+                "rotulo_leigo": "Compradores avisados de que a escritura está pronta.",
                 "terminal": true
               }
             ],
@@ -881,7 +999,7 @@
             "rotulo_leigo": "Registro",
             "explicacao": "O cartório registra o imóvel no nome do comprador.",
             "ordem": 5,
-            "condicao": "sempre",
+            "condicao": "financiado",
             "subetapas": [
               {
                 "codigo": "registro_a_protocolar",
@@ -911,6 +1029,24 @@
                 "codigo": "registro_concluido",
                 "rotulo": "Registrado",
                 "rotulo_leigo": "Imóvel registrado.",
+                "terminal": false
+              },
+              {
+                "codigo": "registro_retirado",
+                "rotulo": "Retirado do cartório",
+                "rotulo_leigo": "Registro retirado do cartório, falta avisar os compradores.",
+                "terminal": false
+              },
+              {
+                "codigo": "compradores_avisados_do_registro",
+                "rotulo": "Compradores avisados",
+                "rotulo_leigo": "Compradores avisados de que o registro está pronto.",
+                "terminal": true
+              },
+              {
+                "codigo": "registro_com_o_banco",
+                "rotulo": "Registro com o banco",
+                "rotulo_leigo": "O banco cuida do registro.",
                 "terminal": true
               }
             ],
@@ -963,6 +1099,14 @@
               {
                 "valor": "itbi_pago",
                 "rotulo": "Falta pagar o ITBI."
+              },
+              {
+                "valor": "registro_pela_one",
+                "rotulo": "registro_pela_one"
+              },
+              {
+                "valor": "registro_pelo_banco",
+                "rotulo": "registro_pelo_banco"
               }
             ]
           },
@@ -1009,6 +1153,18 @@
                 "codigo": "nota_fiscal_emitida",
                 "rotulo": "Nota fiscal emitida",
                 "rotulo_leigo": "Nota fiscal emitida.",
+                "terminal": false
+              },
+              {
+                "codigo": "contrato_devolvido_ao_banco",
+                "rotulo": "Contrato devolvido ao banco",
+                "rotulo_leigo": "Contrato devolvido ao banco, falta o banco pagar o vendedor.",
+                "terminal": false
+              },
+              {
+                "codigo": "encerramento_concluido",
+                "rotulo": "Encerramento concluído",
+                "rotulo_leigo": "Chaves entregues e notas fiscais emitidas.",
                 "terminal": true
               }
             ],
@@ -1029,6 +1185,11 @@
                 "tipo": "data"
               },
               {
+                "chave": "chaves_prazo_dias",
+                "rotulo": "Dias até a entrega das chaves",
+                "tipo": "inteiro"
+              },
+              {
                 "chave": "chaves_entregue_por",
                 "rotulo": "Chaves entregues por",
                 "tipo": "texto"
@@ -1046,12 +1207,24 @@
             ],
             "guardas": [
               {
+                "valor": "devolve_ao_banco",
+                "rotulo": "devolve_ao_banco"
+              },
+              {
                 "valor": "pagamento_ou_escritura_assinada",
                 "rotulo": "Falta assinar o contrato do banco ou a escritura."
               },
               {
                 "valor": "registro_concluido_ou_nao_financiado",
                 "rotulo": "Falta concluir o registro do imóvel."
+              },
+              {
+                "valor": "registro_retirado_ou_dispensado",
+                "rotulo": "Falta retirar o registro no cartório."
+              },
+              {
+                "valor": "sem_devolucao_ao_banco",
+                "rotulo": "sem_devolucao_ao_banco"
               }
             ]
           }

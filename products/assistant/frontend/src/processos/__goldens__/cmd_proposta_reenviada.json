@@ -68,7 +68,8 @@
                 "valor_centavos": 75000000,
                 "via": "financiamento_bancario"
               },
-              "banco": "caixa"
+              "banco": "caixa",
+              "credito_aprovado_origem": "app_do_banco"
             },
             "banco": "caixa"
           },
@@ -99,7 +100,8 @@
                   "valor_centavos": 75000000,
                   "via": "financiamento_bancario"
                 },
-                "banco": "caixa"
+                "banco": "caixa",
+                "credito_aprovado_origem": "app_do_banco"
               },
               "banco": "caixa"
             }

@@ -8,7 +8,7 @@
     "status": 200,
     "body": {
       "data": {
-        "versao_catalogo": "2026-12-07.1",
+        "versao_catalogo": "2026-12-08.1",
         "fases": [
           "proposta",
           "em_andamento",
@@ -79,6 +79,16 @@
           {
             "valor": "vai_fazer_com_a_one",
             "rotulo": "Vai fazer com a imobiliária"
+          }
+        ],
+        "origens_credito": [
+          {
+            "valor": "app_do_banco",
+            "rotulo": "No aplicativo do banco"
+          },
+          {
+            "valor": "com_a_one",
+            "rotulo": "Pela One"
           }
         ],
         "sinal_vencimentos": [

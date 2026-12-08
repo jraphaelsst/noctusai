@@ -41,10 +41,19 @@ def _por_pessoa(chave: str, rotulo: str, **kw: Any) -> list[dict[str, Any]]:
     return [_item(f"{chave}_{parte}", f"{rotulo} {suf}", parte, **kw) for parte, suf in PESSOAS]
 
 
+# Operation's answers 2026-12-08: "Serasa" and "Serasa Crednet" are ONE item (Crednet is the query type on Serasa's site), and SP's two state
+# certificates (Fazenda + Divida Ativa) became ONE joint certificate (`certidao_unica_sp`, which the contract generator already models): the
+# checklist shows only that one, never the old pair, and a single Serasa row.
+_FORA_DO_CHECKLIST = frozenset({"serasa", "cnd_fazenda_sp", "divida_ativa_sp"})
+# Categories that satisfy ONE item: the Crednet upload and the registry's `serasa` cell are the same document.
+CATEGORIAS_EQUIVALENTES: dict[str, tuple[str, ...]] = {"serasa_crednet": ("serasa_crednet", "certidao_serasa", "serasa")}
+
+
 def _certidoes() -> list[dict[str, Any]]:
     """Every certidao the contract asks for, in the registry's own names (the matrix rows + the manual ones), plus the two property ones."""
     linhas = [(m["tipo"], m["rotulo"]) for m in registry.MATRIZ_LINHAS]
     linhas += [(c["tipo"], c["nome"]) for c in registry.MANUAL_TIPOS_CONFIG if c["tipo"] not in {t for t, _ in linhas}]
+    linhas = [(t, r) for t, r in linhas if t not in _FORA_DO_CHECKLIST]
     return [_item(f"certidao_{t}", r, "vendedor", "certidao") for t, r in linhas]
 
 
@@ -60,7 +69,7 @@ def catalogo() -> dict[str, list[dict[str, Any]]]:
             *_por_pessoa("comprovante_endereco", "Comprovante de endereço"),
             _item("matricula", "Matrícula do imóvel", "imovel", "certidao"), _item("iptu", "IPTU do imóvel", "imovel")],
         "documentos": [],      # nothing new: here the team checks what came in and chases what is missing
-        "contrato": [_item("serasa_crednet", "Serasa Crednet do vendedor", "vendedor", "certidao"), *_certidoes(),
+        "contrato": [_item("serasa_crednet", "Serasa Crednet (vendedor)", "vendedor", "certidao"), *_certidoes(),
                      _item("cnd_iptu", "CND de IPTU", "imovel", "certidao"), _item("cnd_condominio", "CND de condomínio", "imovel", "certidao"),
                      _item("cartao_cnpj", "Cartão CNPJ (só se uma das partes for empresa)", "vendedor", "certidao", opcional=True),
                      _item("fgts_regularidade", "Regularidade do FGTS (só se uma das partes for empresa)", "vendedor", "certidao", opcional=True)],
@@ -106,9 +115,9 @@ def checklist(p: Processo) -> list[dict[str, Any]]:
         for it in catalogo()[etapa]:
             if (it["so_financiado"] and not financiado) or (it["so_a_vista"] and financiado):
                 continue
-            chave_par = (it["chave"], it["parte"])
-            ids = recebidos.get(chave_par, [])
-            marca = marcas.get(chave_par)
+            pares = [(c, it["parte"]) for c in CATEGORIAS_EQUIVALENTES.get(it["chave"], (it["chave"],))]
+            ids = [i for par in pares for i in recebidos.get(par, [])]
+            marca = next((marcas[par] for par in pares if par in marcas), None)
             situacao = "nao_se_aplica" if marca == "nao_se_aplica" else ("recebido" if (ids or marca == "recebido") else "falta")
             itens.append({"chave": it["chave"], "rotulo": it["rotulo"], "parte": it["parte"], "tipo": it["tipo"], "situacao": situacao,
                           "documento_ids": [i for i in ids if i], "opcional": it["opcional"], "dado": it["dado"], "trilha": trilha, "etapa": etapa})
