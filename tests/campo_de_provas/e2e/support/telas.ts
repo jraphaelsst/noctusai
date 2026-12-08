@@ -73,7 +73,7 @@ function botaoDeEnviar(passo: any): string {
   if (passo.comando.startsWith("contraproposta_")) return "Registrar";
   if (passo.confirmar) return "Sim, confirmar";
   if (passo.tipo === "perigo") return `Sim, ${passo.rotulo.toLowerCase()}`;
-  return "Confirmar";
+  return "Confirmar";   // the drawer of a step with only an optional note ("Devolver o contrato para ajuste") also ends in "Confirmar"
 }
 
 /** The second factor prompt: the 6 digits from the authenticator (the persona's real TOTP factor). */
@@ -96,7 +96,9 @@ export async function passoPelaTela(page: Page, venda: Venda, comando: string, q
   if (passo.bloqueado) throw new Error(`${comando} esta bloqueado: ${passo.bloqueado}`);
   if (!(await achar(page, venda, passo))) throw new Error(`nenhuma tela mostra o botao "${passo.rotulo}" (${comando}); botoes vistos: ${(await visiveis(page)).join(" | ")}`);
   const temPerguntas = passo.pede.some((p: any) => p.obrigatorio && (p.padrao === undefined || p.padrao === null) && p.tipo !== "composicao" && p.chave !== "forma");
-  const abre = temPerguntas || passo.comando === "proposta_aceita" || passo.confirmar || passo.tipo === "perigo";
+  await page.waitForTimeout(400);
+  const gaveta = await page.getByRole("dialog").isVisible().catch(() => false);
+  const abre = temPerguntas || gaveta || passo.comando === "proposta_aceita" || passo.confirmar || passo.tipo === "perigo";
   if (abre) {
     await page.waitForTimeout(300);
     await perguntar(page, passo);
