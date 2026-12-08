@@ -92,7 +92,7 @@ def main(run_dir: str) -> None:
     sw.table("processo_permissoes").insert({"org_id": orgs["a"], "user_id": people["documentos"]["id"], "permissao": "processos.pos_venda"}).execute()
 
     imoveis = []
-    for i in range(1, 41):
+    for i in range(1, 81):
         imoveis.append({
             "org_id": orgs["a"], "codigo": f"CP{i:04d}",
             "titulo": (TITULOS_LONGOS if i == 7 else f"Apartamento {i} dormitorios {BAIRROS[i % len(BAIRROS)]}"),
