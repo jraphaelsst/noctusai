@@ -92,7 +92,8 @@ def main(run_dir: str) -> None:
     sw.table("processo_permissoes").insert({"org_id": orgs["a"], "user_id": people["documentos"]["id"], "permissao": "processos.pos_venda"}).execute()
 
     imoveis = []
-    for i in range(1, 101):
+    # CP0001-100 are claimed by the journeys 10-16; CP0101-120 are journey 15-kanban-anda's own (101-106 desktop, 111-116 phone)
+    for i in range(1, 121):
         imoveis.append({
             "org_id": orgs["a"], "codigo": f"CP{i:04d}",
             "titulo": (TITULOS_LONGOS if i == 7 else f"Apartamento {i} dormitorios {BAIRROS[i % len(BAIRROS)]}"),
