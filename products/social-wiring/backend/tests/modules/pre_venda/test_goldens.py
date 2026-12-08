@@ -122,7 +122,7 @@ def construir() -> dict[str, dict[str, Any]]:
     antigo = m.caso(entrada=date(2026, 12, 3), corretor=BR_A, imovel="AP001")
     g.cap("ficha_conferir", m.get(f"/{antigo}", GERENTE))
     g.cap("lista_tarefas_dono", m.get("?aba=tarefas", DONO))
-    cmd("conferir", {"situacao": "visita_marcada", "data": m.dia(2)}, GERENTE, caso=antigo)
+    cmd("conferir", {"situacao": "visita_marcada", "data": m.dia(2), "corretor_id": BR_B}, GERENTE, caso=antigo)
 
     novo = m.caso(imovel="AP003")
     g.cap("lista_todos_filtrada", m.get(f"?aba=todos&corretor={BR_A}&situacao=visita_marcada", LEITOR))

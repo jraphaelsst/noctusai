@@ -96,6 +96,7 @@ class ProcessoIn(Base):
 class ConferirIn(Base):
     situacao: Literal["novo", "com_corretor", "visita_marcada", "visitou", "sem_resposta"]
     data: Optional[date] = None             # the visit day, only for `visita_marcada`
+    corretor_id: Optional[UUID] = None      # who already has the lead: required when the case has no broker and the situation is not `novo`
 
 
 class AnotarIn(Base):

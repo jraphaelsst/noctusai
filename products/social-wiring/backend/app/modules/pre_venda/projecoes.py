@@ -69,6 +69,8 @@ def apply_casos(events: Sequence[StoredEvent], table: MutableMapping[Any, Any]) 
         elif t == "situacao_conferida":
             if d["situacao"] == "visitou":
                 r["visitas"] += 1
+            if d.get("corretor_id"):
+                r["corretor_id"] = d["corretor_id"]
             _muda(r, d["situacao"], d.get("volta_em"), em)
         elif t == "caso_encerrado":
             r.update(terminal=True, encerramento="descartado", motivo_chave=d.get("motivo_chave"))

@@ -162,6 +162,8 @@ def dobrar(caso: Caso, tipo: str, d: dict[str, Any], em: str) -> None:
         if d["situacao"] == "visitou":
             caso.visitas += 1
         caso.visita_em = d.get("data") if d["situacao"] == "visita_marcada" else None
+        if d.get("corretor_id"):
+            caso.corretor_id = d["corretor_id"]
         _muda(caso, d["situacao"], d.get("volta_em"), em)
     elif tipo == "caso_encerrado":
         caso.terminal, caso.encerramento, caso.motivo_chave, caso.motivo_id = True, "descartado", d.get("motivo_chave"), d.get("motivo_id")
@@ -349,6 +351,13 @@ def decidir(comando: str, body: dict[str, Any], c: Caso, ctx: Ctx) -> Decisao:
         if data is not None and sit != "visita_marcada":
             raise _data_campo("data", "A data só vale para visita marcada.")
         dados = {"situacao": sit}
+        quem = str(body["corretor_id"]) if body.get("corretor_id") else None
+        if quem is not None and quem not in ctx.corretores_validos:
+            raise invalido("corretor_invalido")
+        if quem is None and not c.corretor_id and sit != "novo":
+            raise invalido("corretor_invalido")                    # "who is the broker?" must be answered when none is known
+        if quem is not None:
+            dados["corretor_id"] = quem
         if sit == "visita_marcada" and data is not None:
             dados["data"], dados["volta_em"] = iso(data), iso(data + timedelta(days=1))
         elif sit != "novo":

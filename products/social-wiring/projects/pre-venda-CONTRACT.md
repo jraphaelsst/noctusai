@@ -86,11 +86,11 @@ today in America/Sao_Paulo.
 | `encerrar` | `gerencia` | **req** one of `motivo_chave` (a configured reason) or `motivo` (free text, kept in the dossier); both allowed | any open case but `proposta` | `encerrado`, alone, no confirmation; 422 `motivo_obrigatorio` |
 | `reabrir` | `gerencia` | | `encerrado` closed as `descartado` | `com_corretor` due today when a broker exists, else `novo` |
 | `registrar_proposta` | `gerencia` | **req** `processo_id` (uuid) | any open case (a visit is not required) | `proposta`, leaves the flow; a second process can be linked |
-| `conferir` | `gerencia` | **req** `situacao` (`com_corretor`\|`visita_marcada`\|`visitou`\|`sem_resposta`\|`novo`), `data` only with `visita_marcada` | `conferir` | the stated situation (`visitou` counts one visit) |
+| `conferir` | `gerencia` | **req** `situacao` (`com_corretor`\|`visita_marcada`\|`visitou`\|`sem_resposta`\|`novo`), `data` only with `visita_marcada`, `corretor_id` (active roster broker: **required** when the case has no broker and `situacao` is not `novo`, otherwise optional and recorded when named; 422 `corretor_invalido`) | `conferir` | the stated situation and broker (`visitou` counts one visit). Due today, except `visita_marcada` with a `data` (day after the visit) and `novo` (no due day). `visita_marcada` without a `data` keeps `visita_em` empty and comes back to the person today (task "Confirmar a visita") |
 | `anotar` | `coordenacao`, `gerencia` | **req** `texto` | any existing case | history line, dossier note |
 | `salvar_perfil` | `coordenacao`, `gerencia` | `campos` (object, keys from `criterios[]`; null or "" clears) | open | profile saved in the dossier |
 
-Refused moves are 409 `transicao_invalida`; a role outside the table is 403 `papel_insuficiente`. Events carry ids, enums and dates only: free text (notes,
+From `conferir`, `encerrar` and `registrar_proposta` work with no broker. The action's `campos` expose `corretor_id` (type `corretor`, `obrigatorio` true while no broker is known). Refused moves are 409 `transicao_invalida`; a role outside the table is 403 `papel_insuficiente`. Events carry ids, enums and dates only: free text (notes,
 next step, reason text, profile values) lives in the dossier table and is shown in `historico`.
 
 ## 6. The case body (`GET /{id}` and every command response)

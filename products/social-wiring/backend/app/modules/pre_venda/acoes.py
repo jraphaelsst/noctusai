@@ -28,7 +28,7 @@ def _campo(chave: str, tipo: str, obrigatorio: bool = False, opcoes: Optional[li
     return c
 
 
-def campos_do_comando(comando: str, motivos: list[tuple[str, str]], corretores: list[tuple[str, str]], rotulos: dict[str, str]) -> list[dict[str, Any]]:
+def campos_do_comando(comando: str, motivos: list[tuple[str, str]], corretores: list[tuple[str, str]], rotulos: dict[str, str], caso: Optional[Caso] = None) -> list[dict[str, Any]]:
     if comando == "designar":
         return [_campo("corretor_id", "corretor", True, corretores)]
     if comando == "marcar_visita":
@@ -44,7 +44,8 @@ def campos_do_comando(comando: str, motivos: list[tuple[str, str]], corretores: 
     if comando == "registrar_proposta":
         return [_campo("processo_id", "uuid", True)]
     if comando == "conferir":
-        return [_campo("situacao", "enum", True, [(s, rotulos.get(s) or cat.ROTULOS_SITUACAO[s]) for s in cat.SITUACOES_CONFERIVEIS]), _campo("data", "data")]
+        return [_campo("situacao", "enum", True, [(s, rotulos.get(s) or cat.ROTULOS_SITUACAO[s]) for s in cat.SITUACOES_CONFERIVEIS]), _campo("data", "data"),
+                _campo("corretor_id", "corretor", not (caso and caso.corretor_id), corretores)]      # "who already has this lead?": required while none is known
     if comando == "anotar":
         return [_campo("texto", "texto_longo", True)]
     if comando == "salvar_perfil":
@@ -58,7 +59,7 @@ def _corpo_de_teste(comando: str, caso: Caso, ctx: Ctx) -> dict[str, Any]:
     return {
         "designar": {"corretor_id": outro}, "marcar_visita": {"data": hoje},
         "visita_resultado": {"aconteceu": True}, "continuar_conversa": {"proximo_passo": "x", "volta_em": amanha}, "tentar_depois": {"volta_em": amanha},
-        "encerrar": {"motivo": "x"}, "registrar_proposta": {"processo_id": str(uuid.uuid4())}, "conferir": {"situacao": "com_corretor"},
+        "encerrar": {"motivo": "x"}, "registrar_proposta": {"processo_id": str(uuid.uuid4())}, "conferir": {"situacao": "novo"},
         "anotar": {"texto": "x"}, "salvar_perfil": {"campos": {}},
     }.get(comando, {})
 
@@ -88,7 +89,7 @@ def montar(caso: Caso, caller: Caller, ctx: Ctx, motivos: list[tuple[str, str]],
         if c not in livres:
             continue
         rotulo = "Trocar o corretor" if c == "designar" and caso.situacao != "novo" else ROTULO_COMANDO[c]
-        a: dict[str, Any] = {"comando": c, "rotulo": rotulo, "campos": campos_do_comando(c, motivos, corretores, rotulos)}
+        a: dict[str, Any] = {"comando": c, "rotulo": rotulo, "campos": campos_do_comando(c, motivos, corretores, rotulos, caso)}
         if c == destaque:
             a["principal"] = True
         out.append(a)

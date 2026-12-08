@@ -261,15 +261,44 @@ def test_conferir_leva_o_caso_para_a_situacao_informada(mundo, sit, esperado_vol
 
 def test_conferir_visita_marcada_com_data(mundo):
     imp = _importado(mundo)
-    c = mundo.ok(imp, "conferir", {"situacao": "visita_marcada", "data": mundo.dia(2)}, GERENTE)
-    assert c["situacao"] == "visita_marcada" and c["visita_em"] == mundo.dia(2) and c["volta_em"] == mundo.dia(3)
+    c = mundo.ok(imp, "conferir", {"situacao": "visita_marcada", "data": mundo.dia(2), "corretor_id": BR_A}, GERENTE)
+    assert c["situacao"] == "visita_marcada" and c["visita_em"] == mundo.dia(2) and c["volta_em"] == mundo.dia(3) and c["corretor"]["id"] == BR_A
     outro = _importado(mundo)
-    recusa(mundo, outro, "conferir", {"situacao": "com_corretor", "data": mundo.dia(2)}, GERENTE, 422, "campo_invalido")
-    recusa(mundo, outro, "conferir", {"situacao": "proposta"}, GERENTE, 422)
+    recusa(mundo, outro, "conferir", {"situacao": "com_corretor", "data": mundo.dia(2), "corretor_id": BR_A}, GERENTE, 422, "campo_invalido")
+    recusa(mundo, outro, "conferir", {"situacao": "proposta", "corretor_id": BR_A}, GERENTE, 422)
 
 
-def test_o_importado_tambem_pode_ser_encerrado_ou_receber_proposta(mundo):
+def test_conferir_visita_marcada_sem_data_volta_hoje_para_a_pessoa(mundo):
+    imp = _importado(mundo)
+    c = mundo.ok(imp, "conferir", {"situacao": "visita_marcada", "corretor_id": BR_A}, GERENTE)
+    assert c["situacao"] == "visita_marcada" and c["visita_em"] is None and c["volta_em"] == mundo.dia(0) and c["tarefa"] == "Confirmar a visita"
+
+
+def test_conferir_pergunta_quem_e_o_corretor(mundo):
+    imp = _importado(mundo)                                                       # no broker known
+    campo = next(c for a in mundo.ler(imp, GERENTE)["acoes"] if a["comando"] == "conferir" for c in a["campos"] if c["chave"] == "corretor_id")
+    assert campo["tipo"] == "corretor" and campo["obrigatorio"] is True and [o["valor"] for o in campo["opcoes"]] == [BR_A, BR_B]
+    for sit in ("com_corretor", "visita_marcada", "visitou", "sem_resposta"):
+        recusa(mundo, imp, "conferir", {"situacao": sit}, GERENTE, 422, "corretor_invalido")                 # required while no broker is known
+    recusa(mundo, imp, "conferir", {"situacao": "com_corretor", "corretor_id": BR_INATIVO}, GERENTE, 422, "corretor_invalido")
+    recusa(mundo, imp, "conferir", {"situacao": "com_corretor", "corretor_id": str(uuid.uuid4())}, GERENTE, 422, "corretor_invalido")
+    c = mundo.ok(imp, "conferir", {"situacao": "com_corretor", "corretor_id": BR_B}, GERENTE)
+    assert c["corretor"]["id"] == BR_B and c["situacao"] == "com_corretor" and c["volta_em"] == mundo.dia(0)
+    assert [e["tipo"] for e in mundo.servico.carregar(ORG, imp).eventos][-1] == "situacao_conferida"          # recorded from what was reported, nothing sent
+
+
+def test_conferir_com_corretor_ja_conhecido_o_campo_e_opcional_e_registra_o_nomeado(mundo):
+    imp = _importado(mundo, corretor=BR_A)
+    campo = next(c for a in mundo.ler(imp, GERENTE)["acoes"] if a["comando"] == "conferir" for c in a["campos"] if c["chave"] == "corretor_id")
+    assert campo["obrigatorio"] is False
+    assert mundo.ok(imp, "conferir", {"situacao": "novo", "corretor_id": BR_B}, GERENTE)["corretor"]["id"] == BR_B       # `novo` never needs one, but records the one named
+    outro = _importado(mundo, corretor=BR_A)
+    assert mundo.ok(outro, "conferir", {"situacao": "sem_resposta"}, GERENTE)["corretor"]["id"] == BR_A
+
+
+def test_o_importado_sem_corretor_tambem_pode_ser_encerrado_ou_receber_proposta(mundo):
     a, b = _importado(mundo), _importado(mundo)
+    assert mundo.ler(a)["corretor"] is None
     assert mundo.ok(a, "encerrar", {"motivo": "x"}, GERENTE)["situacao"] == "encerrado"
     assert mundo.ok(b, "registrar_proposta", {"processo_id": PROC}, GERENTE)["situacao"] == "proposta"
 

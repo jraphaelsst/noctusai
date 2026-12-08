@@ -119,8 +119,9 @@ BEGIN
                 EXECUTE format('UPDATE %s SET volta_em = ($1)::date WHERE caso_id = $2', p_target) USING v_d->>'volta_em', v_sid;
             ELSIF v_t = 'situacao_conferida' THEN
                 EXECUTE format($q$UPDATE %s SET situacao_desde = CASE WHEN situacao <> $1 THEN $2 ELSE situacao_desde END, situacao = $1,
-                        volta_em = NULLIF($3, '')::date, visitas = visitas + CASE WHEN $1 = 'visitou' THEN 1 ELSE 0 END WHERE caso_id = $4$q$, p_target)
-                USING v_d->>'situacao', v_em, COALESCE(v_d->>'volta_em', ''), v_sid;
+                        volta_em = NULLIF($3, '')::date, visitas = visitas + CASE WHEN $1 = 'visitou' THEN 1 ELSE 0 END,
+                        corretor_id = COALESCE(NULLIF($5, '')::uuid, corretor_id) WHERE caso_id = $4$q$, p_target)
+                USING v_d->>'situacao', v_em, COALESCE(v_d->>'volta_em', ''), v_sid, COALESCE(v_d->>'corretor_id', '');
             ELSIF v_t = 'caso_encerrado' THEN
                 EXECUTE format($q$UPDATE %s SET terminal = true, encerramento = 'descartado', motivo_chave = NULLIF($1, ''),
                         situacao_desde = CASE WHEN situacao <> 'encerrado' THEN $2 ELSE situacao_desde END, situacao = 'encerrado', volta_em = NULL WHERE caso_id = $3$q$, p_target)

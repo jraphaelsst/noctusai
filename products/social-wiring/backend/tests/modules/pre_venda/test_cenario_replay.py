@@ -70,7 +70,7 @@ def construir() -> dict[str, Any]:
     m.configurar(entrada={"ativo": True, "desde": "2026-12-01T00:00:00+00:00", "conferir_ate": m.dia(0), "fontes": ["meta"]})
     from datetime import date
     imp = m.caso(entrada=date(2026, 12, 3), corretor=BR_B)                   # imported: opens as `conferir`, with the broker it had
-    m.ok(imp, "conferir", {"situacao": "visitou"}, GERENTE)
+    m.ok(imp, "conferir", {"situacao": "visitou", "corretor_id": BR_A}, GERENTE)
     # redelivery: the very same append again must answer `replayed` and change nothing
     primeiro = es.gravado[0]
     # a second OPEN case for a person who already has one: the unique index must refuse the whole append

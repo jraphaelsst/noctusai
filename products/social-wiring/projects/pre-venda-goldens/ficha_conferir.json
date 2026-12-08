@@ -78,6 +78,21 @@
                 "chave": "data",
                 "obrigatorio": false,
                 "tipo": "data"
+              },
+              {
+                "chave": "corretor_id",
+                "obrigatorio": false,
+                "opcoes": [
+                  {
+                    "rotulo": "Corretor A",
+                    "valor": "00000000-0000-4000-8000-000000000002"
+                  },
+                  {
+                    "rotulo": "Corretor B",
+                    "valor": "00000000-0000-4000-8000-000000000003"
+                  }
+                ],
+                "tipo": "corretor"
               }
             ],
             "comando": "conferir",
@@ -139,7 +154,7 @@
         "perfil": {},
         "processos": [],
         "proposta_sugerida": {
-          "cliente_id": "00000000-0000-4000-8000-000000000003",
+          "cliente_id": "00000000-0000-4000-8000-000000000004",
           "cliente_nome": "Pessoa 3",
           "corretor_id": "00000000-0000-4000-8000-000000000002",
           "corretor_nome": "Corretor A",

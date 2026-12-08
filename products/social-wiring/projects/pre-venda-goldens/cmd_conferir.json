@@ -1,6 +1,7 @@
 {
   "request": {
     "body": {
+      "corretor_id": "00000000-0000-4000-8000-000000000002",
       "data": "2026-12-10",
       "expected_version": 1,
       "situacao": "visita_marcada"
@@ -119,7 +120,7 @@
         },
         "corretor": {
           "id": "00000000-0000-4000-8000-000000000002",
-          "nome": "Corretor A"
+          "nome": "Corretor B"
         },
         "encerramento": null,
         "entrou_em": "2026-12-01T12:00:00+00:00",
@@ -151,7 +152,7 @@
           "cliente_id": "00000000-0000-4000-8000-000000000003",
           "cliente_nome": "Pessoa 3",
           "corretor_id": "00000000-0000-4000-8000-000000000002",
-          "corretor_nome": "Corretor A",
+          "corretor_nome": "Corretor B",
           "imovel_codigo": "AP001",
           "imovel_titulo": "Apartamento 3 quartos",
           "valor_centavos": 45000000
