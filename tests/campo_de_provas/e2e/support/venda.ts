@@ -1,4 +1,7 @@
 import { createHmac, randomUUID } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { BFF, db, tokenOf, world } from "./world";
 
 // The sale in Processos driven the way the screens drive it: read the ficha's `passos_possiveis` (what THIS caller may do now), build the
@@ -58,6 +61,10 @@ export async function tokenAal2(role: string): Promise<string> {
   const hit = aal2Cache.get(role);
   if (hit && Date.now() - hit.at < 4 * 60_000) return hit.token;
   const t1 = await tokenOf(role);
+  // once a user has a verified factor GoTrue refuses to enrol another without aal2, and each device project is its own process: the factor
+  // (secret + id) is shared between them through a file of this run's machine
+  const arq = join(tmpdir(), `campo-totp-${world.supabase_url.replace(/\W+/g, "_")}-${role}.json`);
+  if (!fatores.has(role) && existsSync(arq)) { const f = JSON.parse(readFileSync(arq, "utf8")); fatores.set(role, f.secret); fatores.set(role + ":id", f.id); }
   let secret = fatores.get(role);
   let factorId = fatores.get(role + ":id");
   if (!secret || !factorId) {
@@ -65,6 +72,7 @@ export async function tokenAal2(role: string): Promise<string> {
     if (e.status !== 200) throw new Error(`totp enroll ${role}: ${e.status} ${JSON.stringify(e.json).slice(0, 200)}`);
     secret = e.json.totp.secret as string; factorId = e.json.id as string;
     fatores.set(role, secret); fatores.set(role + ":id", factorId);
+    writeFileSync(arq, JSON.stringify({ secret, id: factorId }));
   }
   const c = await gotrue(`/factors/${factorId}/challenge`, t1, {});
   if (c.status !== 200) throw new Error(`totp challenge ${role}: ${c.status} ${JSON.stringify(c.json).slice(0, 200)}`);
