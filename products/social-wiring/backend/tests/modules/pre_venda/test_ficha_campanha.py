@@ -121,6 +121,25 @@ def test_captador_e_o_corretor_principal_que_o_vista_informou(mundo):
     assert mundo.ler(cid)["captador"] == {"id": BR_A, "nome": "Corretor A", "origem": "vista"}
 
 
+def test_linhas_como_o_intake_grava_principal_vista_parceiros_e_sem_cadastro(mundo):
+    """Rows exactly as `registrar_corretores_do_imovel` writes them: one principal (vista), partners with no origin, and a Vista broker
+    not yet linked to the roster (corretor_id None)."""
+    _vista(mundo, "ONE0001")
+    f = mundo.fontes
+    f.adicionar_corretor_do_imovel(ORG, "ONE0001", None, papel="parceiro", vista_codigo="99", nome="Sem cadastro")
+    f.adicionar_corretor_do_imovel(ORG, "ONE0001", BR_B, papel="parceiro", vista_codigo="20", nome="Corretor B")
+    f.adicionar_corretor_do_imovel(ORG, "ONE0001", BR_A, papel="principal", principal_origem="vista", vista_codigo="10", nome="Corretor A")
+    assert mundo.ler(mundo.caso(imovel="ONE0001"))["captador"] == {"id": BR_A, "nome": "Corretor A", "origem": "vista"}
+
+
+def test_so_parceiros_ou_principal_sem_cadastro_nao_tem_captador(mundo):
+    _vista(mundo, "ONE0001")
+    f = mundo.fontes
+    f.adicionar_corretor_do_imovel(ORG, "ONE0001", BR_B, papel="parceiro", vista_codigo="20", nome="Corretor B")
+    f.adicionar_corretor_do_imovel(ORG, "ONE0001", None, papel="principal", principal_origem="vista", vista_codigo="10", nome="Fora do cadastro")
+    assert mundo.ler(mundo.caso(imovel="ONE0001"))["captador"] is None          # a partner is never promoted to captador
+
+
 def test_principal_de_fallback_nao_se_apresenta_como_captador(mundo):
     _imovel_com_captadores(mundo, principal_origem="fallback")
     cid = mundo.caso(imovel="ONE0001")
