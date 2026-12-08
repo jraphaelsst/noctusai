@@ -24,7 +24,7 @@ step_migrate() { keys; mkdir -p "$RUN"; bash "$HERE/stack/migrate.sh" 2>&1 | tee
 step_build()   {
   keys
   ( cd "$ROOT/products/assistant/frontend" && npm ci --legacy-peer-deps --no-audit --no-fund \
-      && VITE_SAME_ORIGIN=1 VITE_SUPABASE_URL="$SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$SUPABASE_ANON_KEY" npm run build )
+      && VITE_SAME_ORIGIN=1 VITE_CORE_API_URL="http://localhost:8000" VITE_SUPABASE_URL="$SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$SUPABASE_ANON_KEY" npm run build )
 }
 step_seed()    { keys; mkdir -p "$RUN"; python3 "$HERE/stack/seed_world.py" "$RUN"; }
 step_launch()  { python3 "$HERE/stack/launch.py" up "$RUN"; }

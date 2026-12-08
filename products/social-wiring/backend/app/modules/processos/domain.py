@@ -262,8 +262,8 @@ def _apply(p: Processo, e: StoredEvent) -> None:
     if "para" in d:
         p.estado = d["para"]
     if t in ("proposta_avaliacao_iniciada", "proposta_avaliada", "proposta_devolvida_ao_corretor", "proposta_reenviada",
-             "proposta_renovada", "contraproposta_do_vendedor_registrada", "contraproposta_do_comprador_registrada"):
-        p.proxima_acao_proposta = d.get("proxima_acao")
+             "proposta_renovada", "contraproposta_do_vendedor_registrada", "contraproposta_do_comprador_registrada", "proposta_aceita"):
+        p.proxima_acao_proposta = d.get("proxima_acao")        # `proposta_aceita` carries None: the acceptance closes the proposal's own next action
 
 
 def _apply_trilha(p: Processo, t: str, d: dict[str, Any]) -> None:
