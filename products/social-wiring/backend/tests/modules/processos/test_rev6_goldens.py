@@ -275,7 +275,11 @@ def _percorrer() -> Colecao:
     f = m.get(f"/{j9.pid}", GILSON)
     assert any("itbi_vencido" in (t.get("flags") or []) for t in f.json()["data"]["trilhas"].values()), "o ITBI deveria estar vencido"
     c.cap("ficha_itbi_vencido", f)
-    c.cap("lista_itbi_vencido", m.get("", GILSON))
+    lista = m.get("", GILSON)
+    itens = lista.json()["data"]
+    assert any("itbi_vencido" in (i.get("flags") or []) for i in itens), "a lista deve mostrar o ITBI vencido"
+    assert lista.json()["meta"]["contadores"]["atrasados"] == 0, "venda aceita nao fica atrasada pelo prazo da proposta antiga"
+    c.cap("lista_itbi_vencido", lista)
     relogio[0] = CLOCK
     ate(j9, "registro", "registro_exigencia_registrada")
     ate(j9, "registro", "registro_exigencia_cumprida")
