@@ -110,7 +110,7 @@ export function ProximoPasso({ caso, ativo, rodar, aoAbrir, aoProposta, aoFeito,
       <div className="ws-person flex-wrap">
         <PilulaSituacao situacao={caso.situacao} rotulo={caso.rotulo} />
         {caso.corretor ? <><Av id={caso.corretor.id} nome={caso.corretor.nome} /><b>Com {caso.corretor.nome}</b></> : null}
-        {aberto ? <span className="whitespace-nowrap text-[15px]"><PrazoLead voltaEm={caso.volta_em} atrasadoDias={caso.atrasado_dias} /></span> : null}
+        {aberto && (caso.volta_em || caso.atrasado_dias) ? <span className="whitespace-nowrap text-[15px]"><PrazoLead voltaEm={caso.volta_em} atrasadoDias={caso.atrasado_dias} /></span> : null}
       </div>
       {encerrado && motivo ? <p className="mt-3.5"><strong className="font-semibold">Motivo:</strong> {motivo}</p> : null}
       {caso.situacao === "proposta" && caso.processos.length ? (
@@ -118,7 +118,7 @@ export function ProximoPasso({ caso, ativo, rodar, aoAbrir, aoProposta, aoFeito,
           {caso.processos.map((p, k) => <Link key={p} to={`/processos/${p}`} className="ws-link mr-4 inline-flex min-h-11 items-center font-semibold">{caso.processos.length > 1 ? `Ver o processo ${k + 1}` : "Ver o processo"}</Link>)}
         </p>
       ) : null}
-      {!ativo ? <Meta className="mt-3.5">Leads ainda não está ligado nesta organização. Por enquanto, só dá para olhar.</Meta> : null}
+      {!ativo ? <Meta className="mt-3.5">O módulo Leads ainda não está ligado nesta organização. Por enquanto, só dá para olhar.</Meta> : null}
       {ativo && !respostas.length && aberto && caso.tarefa !== null ? <Meta className="mt-3.5">Esta etapa é de outra pessoa da equipe.</Meta> : null}
       {respostas.length ? (
         <div className="mt-5 flex flex-wrap items-start gap-x-2.5 gap-y-2.5 max-[600px]:flex-col max-[600px]:items-stretch">

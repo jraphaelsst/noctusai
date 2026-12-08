@@ -56,7 +56,7 @@ export default function LeadsLista() {
         className="space-y-5 [&>[role=tabpanel]]:pt-1"
         header={<>
           <WorkHeader title="Leads" />
-          {!ativo ? <p className="mt-3 rounded-xl bg-muted px-4 py-3" data-testid="modulo-desligado">Leads ainda não está ligado nesta organização. Os atendimentos que já existem continuam aqui para consulta.</p> : null}
+          {!ativo ? <p className="mt-3 rounded-xl bg-muted px-4 py-3" data-testid="modulo-desligado">O módulo Leads ainda não está ligado nesta organização. Os atendimentos que já existem continuam aqui para consulta.</p> : null}
         </>}
         sections={abas}
       />

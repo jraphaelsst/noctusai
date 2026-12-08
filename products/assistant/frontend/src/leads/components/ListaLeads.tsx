@@ -129,7 +129,7 @@ export function ListaLeads({ aba, minhas = false, ativo = true }: { aba: AbaLead
         isEmpty={(x) => x.itens.length === 0}
         vazio={
           <div className="px-4 py-12 text-center text-muted-foreground" data-testid="lista-vazia">
-            {!ativo && aba !== "encerrados" ? "Leads ainda não está ligado. Quando for ligado, os atendimentos que chegarem aparecem aqui."
+            {!ativo && aba !== "encerrados" ? "O módulo Leads ainda não está ligado. Quando for ligado, os atendimentos que chegarem aparecem aqui."
               : minhas ? "Nenhuma tarefa sua agora." : filtrando ? "Nenhum lead com esses filtros." : aba === "encerrados" ? "Nenhum lead encerrado." : "Nenhum lead por enquanto."}
           </div>
         }
