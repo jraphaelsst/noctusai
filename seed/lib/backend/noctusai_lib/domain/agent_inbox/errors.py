@@ -23,53 +23,92 @@ class AgentInboxError(OrganError):
 invalid, conflict = error_factories(AgentInboxError)
 
 
-class LeaseLost(Exception):
+class _LedgerRefusal(AgentInboxError):
+    """What the atomic RPCs raise: an `AgentInboxError` (so an API layer renders it) that also names the database marker it came from."""
+
+    CODE, MESSAGE, STATUS = "invalido", "Pedido inválido.", 422
+
+    def __init__(self, text: str = "") -> None:
+        super().__init__(self.CODE, self.MESSAGE, self.STATUS)
+        self.ledger_text = text
+
+    def __str__(self) -> str:
+        return self.ledger_text or self.message
+
+
+class LeaseLost(_LedgerRefusal):
     """The run's lease is gone: a newer generation owns the inbox, the lease expired, or the run is not running. Stop working."""
 
+    CODE, MESSAGE, STATUS = LEASE_PERDIDA, "A execução perdeu a posse da caixa de entrada.", 409
 
-class RunNotFound(Exception):
+
+class RunNotFound(_LedgerRefusal):
     """No run with that id in this org (a foreign org's run is indistinguishable from a missing one)."""
 
+    CODE, MESSAGE, STATUS = EXECUCAO_NAO_ENCONTRADA, "Execução não encontrada.", 404
 
-class RunAlreadyFinished(Exception):
+
+class RunAlreadyFinished(_LedgerRefusal):
     """The run already ended with a different outcome."""
 
+    CODE, MESSAGE, STATUS = EXECUCAO_JA_ENCERRADA, "A execução já foi encerrada com outro resultado.", 409
 
-class TimerCapReached(Exception):
+
+class TimerCapReached(_LedgerRefusal):
     """The inbox already holds the maximum number of active timers."""
 
-
-class TimerNotFound(Exception):
-    """No such timer in this org."""
+    CODE, MESSAGE, STATUS = LIMITE_DE_TEMPORIZADORES, "Limite de lembretes ativos atingido.", 409
 
 
-class ApprovalNotFound(Exception):
+class TimerNotFound(_LedgerRefusal):
+    """No such timer in this org (or in this inbox)."""
+
+    CODE, MESSAGE, STATUS = TEMPORIZADOR_NAO_ENCONTRADO, "Lembrete não encontrado.", 404
+
+
+class ApprovalNotFound(_LedgerRefusal):
     """No such pending approval in this org."""
 
+    CODE, MESSAGE, STATUS = APROVACAO_NAO_ENCONTRADA, "Aprovação não encontrada.", 404
 
-class SendNotAllowed(Exception):
-    """A send was attempted in a run whose approval event is not an approved, in-time decision."""
+
+class SendNotAllowed(_LedgerRefusal):
+    """A send was attempted in a run whose approval event is not an approved, in-time decision, or the mode forbids it."""
+
+    CODE, MESSAGE, STATUS = ENVIO_NAO_PERMITIDO, "O envio não é permitido neste momento.", 409
 
 
 class SwitchOff(SendNotAllowed):
     """The agent's switch is off at the moment of the decision: nothing was sent, and the run's events are released, not lost."""
 
+    CODE, MESSAGE, STATUS = "agente_desligado", "O agente está desligado.", 409
 
-class SourceConflict(Exception):
+
+class SourceConflict(_LedgerRefusal):
     """The same (agent, source, source_id) is already stored under ANOTHER subject: a source reusing an id is a bug to see, not a repeat."""
 
+    CODE, MESSAGE, STATUS = ORIGEM_EM_CONFLITO, "Esta origem já registrou este identificador para outro assunto.", 409
 
-class HopLimitReached(Exception):
+
+class HopLimitReached(_LedgerRefusal):
     """A timer set at the hop limit would only fire refused: it is refused when set, so the reminder is never silently lost."""
 
+    CODE, MESSAGE, STATUS = LIMITE_DE_SALTOS, "O encadeamento de lembretes atingiu o limite de saltos.", 409
 
-class LedgerInvalid(Exception):
+
+class PayloadTooLarge(_LedgerRefusal):
+    """The event or timer payload is larger than `max_payload_bytes`."""
+
+    CODE, MESSAGE, STATUS = "carga_grande_demais", "A carga do evento é grande demais.", 413
+
+
+class LedgerInvalid(_LedgerRefusal):
     """The database refused the shape of a call (blank reason, missing draft, unknown outcome)."""
 
 
 __all__ = [
     "APROVACAO_NAO_ENCONTRADA", "AgentInboxError", "ApprovalNotFound", "ENVIO_NAO_PERMITIDO", "EXECUCAO_JA_ENCERRADA",
     "EXECUCAO_NAO_ENCONTRADA", "LEASE_PERDIDA", "LIMITE_DE_TEMPORIZADORES", "LeaseLost", "LedgerInvalid", "MOTIVO_OBRIGATORIO",
-    "RASCUNHO_OBRIGATORIO", "ORIGEM_EM_CONFLITO", "LIMITE_DE_SALTOS", "HopLimitReached", "SourceConflict", "RunAlreadyFinished", "RunNotFound", "SendNotAllowed", "SwitchOff", "TEMPORIZADOR_NAO_ENCONTRADO",
+    "RASCUNHO_OBRIGATORIO", "ORIGEM_EM_CONFLITO", "LIMITE_DE_SALTOS", "HopLimitReached", "PayloadTooLarge", "SourceConflict", "RunAlreadyFinished", "RunNotFound", "SendNotAllowed", "SwitchOff", "TEMPORIZADOR_NAO_ENCONTRADO",
     "TimerCapReached", "TimerNotFound", "conflict", "invalid",
 ]

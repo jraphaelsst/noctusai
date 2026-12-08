@@ -154,6 +154,8 @@ class SqlTables:
 
 
 def build_env(*, mode: str, **cfg_kw: Any) -> Env:
+    cfg_kw.setdefault("lease_clock", "host")  # the tests drive a fake clock; the DB-clock default has its own test
+    cfg_kw.setdefault("retry_backoff_s", 0.0)  # no backoff unless a test asks for it
     cfg = AgentInboxConfig(schema=SCHEMA, **cfg_kw)
     store = build_agent_inbox_store(cfg, use_fake=True)
     pg = None

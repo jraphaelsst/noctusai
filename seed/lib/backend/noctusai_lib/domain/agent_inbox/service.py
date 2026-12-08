@@ -23,7 +23,7 @@ import logging
 import re
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Mapping, Optional, Protocol
 
 from noctusai_lib.domain.approvals import ApprovalError, ApprovalService
@@ -87,6 +87,17 @@ class RunReport:
 
 
 @dataclass(frozen=True)
+class TickReport:
+    """What one dispatcher pass did."""
+
+    timers_fired: int
+    sweep: dict
+    sends_enqueued: int
+    sends_expired: int
+    runs: tuple[RunReport, ...]
+
+
+@dataclass(frozen=True)
 class DecisionResult:
     accepted: bool
     status: str
@@ -146,6 +157,22 @@ class AgentInboxService:
     def _row(self, **kw: Any) -> dict:
         return {"now": iso(self._clock()), **kw}
 
+    def _lrow(self, **kw: Any) -> dict:
+        """A row for a call that judges leases or expiries: with `lease_clock="db"` (the default) it carries NO `now`, so the database
+        clock decides -- a host with a skewed clock can neither extend a lease nor revive an expired approval."""
+        return dict(kw) if self._cfg.lease_clock == "db" else self._row(**kw)
+
+    def _retry(self) -> dict:
+        c = self._cfg
+        return {"base_s": c.retry_backoff_s, "mult": c.retry_multiplier, "max_s": c.retry_max_backoff_s, "jitter": c.retry_jitter}
+
+    def _limit(self, limit: Optional[int]) -> int:
+        if limit is None:
+            return self._cfg.read_limit
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= self._cfg.max_read_limit:
+            raise invalid("limit", f"O limite deve estar entre 1 e {self._cfg.max_read_limit}.")
+        return limit
+
     @staticmethod
     def _check_agent(agent_key: str, subject_key: Optional[str] = None) -> None:
         if not isinstance(agent_key, str) or not _AGENT.match(agent_key):
@@ -154,8 +181,8 @@ class AgentInboxService:
             raise invalid("subject_key", "Assunto inválido.")
 
     def _run_row(self, run: ClaimedRun, **kw: Any) -> dict:
-        return self._row(run_id=run.run_id, generation=run.generation, lease_s=self._cfg.lease_s,
-                         max_attempts=self._cfg.max_attempts, **kw)
+        return self._lrow(run_id=run.run_id, generation=run.generation, lease_s=self._cfg.lease_s,
+                          max_attempts=self._cfg.max_attempts, retry=self._retry(), **kw)
 
     # -- switch ------------------------------------------------------------------------------------------------------------
     def set_switch(self, org_id: str, agent_key: str, enabled: bool, *, actor: Optional[str], reason: str,
@@ -195,7 +222,8 @@ class AgentInboxService:
         try:
             out = self._s.ledger.receive(org_id, self._row(
                 agent_key=agent_key, subject_key=subject_key, kind=kind, source=source, source_id=source_id,
-                payload=dict(payload or {}), hop=hop, max_hop=self._cfg.max_hop, correlation_id=correlation_id, causation_id=causation_id))
+                payload=dict(payload or {}), hop=hop, max_hop=self._cfg.max_hop, max_payload_bytes=self._cfg.max_payload_bytes,
+                correlation_id=correlation_id, causation_id=causation_id))
         except SourceConflict as exc:
             raise conflict("origem_em_conflito", "Esta origem já registrou este identificador para outro assunto.") from exc
         return ReceiveResult(out["event"], bool(out["created"]), bool(out["wake"]))
@@ -214,7 +242,8 @@ class AgentInboxService:
         try:
             out = self._s.ledger.timer_set(org_id, self._row(
                 agent_key=agent_key, subject_key=subject_key, label=label, due_at=iso(parse_ts(due_at)), payload=dict(payload or {}),
-                hop=hop, max_hop=self._cfg.max_hop, max_timers=self._cfg.max_active_timers, actor=actor, **fence))
+                hop=hop, max_hop=self._cfg.max_hop, max_timers=self._cfg.max_active_timers, actor=actor,
+                max_payload_bytes=self._cfg.max_payload_bytes, **fence))
         except HopLimitReached as exc:
             raise conflict("limite_de_saltos", "O encadeamento de lembretes atingiu o limite de saltos.") from exc
         except LedgerInvalid as exc:
@@ -232,20 +261,21 @@ class AgentInboxService:
 
     def fire_due_timers(self, org_id: Optional[str] = None, *, limit: int = 100) -> list[dict]:
         """Turn due timers into inbox events (any number of dispatchers may call this at once: one event per timer@due)."""
-        return self._s.ledger.timers_fire(org_id, self._row(limit=limit, max_hop=self._cfg.max_hop))["events"]
+        return self._s.ledger.timers_fire(org_id, self._lrow(limit=limit, max_hop=self._cfg.max_hop))["events"]
 
-    def timers(self, org_id: str, agent_key: str, subject_key: str, *, active_only: bool = True) -> list[dict]:
+    def timers(self, org_id: str, agent_key: str, subject_key: str, *, active_only: bool = True, limit: Optional[int] = None) -> list[dict]:
         eq: dict[str, Any] = {"agent_key": agent_key, "subject_key": subject_key}
         if active_only:
             eq["status"] = TIMER_ACTIVE
-        return self._s.tables.select(T_TIMERS, org_id, eq=eq, order=[("due_at", False)])
+        return self._s.tables.select(T_TIMERS, org_id, eq=eq, order=[("due_at", False)], limit=self._limit(limit))
 
     # -- runs --------------------------------------------------------------------------------------------------------------
     def claim(self, org_id: Optional[str], worker_id: str, *, agent_key: Optional[str] = None) -> Optional[ClaimedRun]:
         """Take ALL the pending events of one inbox (switch on, lease free, under today's cap). `org_id` None = any org."""
-        out = self._s.ledger.claim(org_id, self._row(
+        out = self._s.ledger.claim(org_id, self._lrow(
             worker_id=worker_id, agent_key=agent_key, lease_s=self._cfg.lease_s, max_attempts=self._cfg.max_attempts,
-            default_cap=self._cfg.daily_run_cap))
+            default_cap=self._cfg.daily_run_cap, agent_default_cap=self._cfg.agent_daily_run_cap,
+            max_batch_events=self._cfg.max_batch_events, max_event_age_s=self._cfg.max_event_age_s, retry=self._retry()))
         if not out.get("claimed"):
             return None
         run = out["run"]
@@ -282,8 +312,12 @@ class AgentInboxService:
         return self._s.ledger.fail(run.org_id, self._run_row(run, reason=reason, **extra))
 
     def sweep(self, org_id: Optional[str] = None) -> dict:
-        """Expire runs whose lease ran out (events released or dead) and approvals past their expiry."""
-        return self._s.ledger.sweep(org_id, self._row(max_attempts=self._cfg.max_attempts))
+        """Expire runs whose lease ran out (events released or dead) and approvals past their expiry; each expired approval's mirror in
+        the approvals organ is closed (rejected, reason `expired`) so it never stays pending there."""
+        out = self._s.ledger.sweep(org_id, self._lrow(max_attempts=self._cfg.max_attempts, retry=self._retry()))
+        for item in out.get("expired", []):
+            self._close_mirror(item["org_id"], item["approval_id"])
+        return out
 
     def run_next(self, handler: Handler, worker_id: str, *, org_id: Optional[str] = None, agent_key: Optional[str] = None) -> Optional[RunReport]:
         """Claim one inbox, run `handler` over its batch, let the injected decider choose send / quiet / needs_approval, record it.
@@ -397,35 +431,75 @@ class AgentInboxService:
             return False
         return True
 
-    def pending_sends(self, org_id: str) -> list[dict]:
-        """Finished `send` runs whose draft has not reached the sink yet (a crash between finish and enqueue)."""
-        return self._s.tables.select(T_RUNS, org_id, eq={"outcome": OUTCOME_SEND}, is_null=["enqueued_at"], order=[("finished_at", False)])
+    def pending_sends(self, org_id: str, *, limit: Optional[int] = None) -> list[dict]:
+        """Finished `send` runs whose draft has not reached the sink yet (a crash between finish and enqueue) and was not expired."""
+        return self._s.tables.select(T_RUNS, org_id, eq={"outcome": OUTCOME_SEND}, is_null=["enqueued_at", "send_expired_at"],
+                                     order=[("finished_at", False)], limit=self._limit(limit))
 
-    def held_sends(self, org_id: str) -> list[dict]:
+    def held_sends(self, org_id: str, *, limit: Optional[int] = None) -> list[dict]:
         """The pending sends the current switch and mode do not release (switch off, quiet, or approval mode without an approval still
         in time): they stay on record and visible here, never silently dropped."""
-        return [r for r in self.pending_sends(org_id) if not self._send_allowed(org_id, r)]
+        return [r for r in self.pending_sends(org_id, limit=limit) if not self._send_allowed(org_id, r)]
 
-    def retry_sends(self, org_id: str) -> int:
-        """Hand every un-enqueued send to the sink again (idempotent on the run's key). Returns how many were enqueued."""
-        return sum(1 for run in self.pending_sends(org_id) if self._enqueue_send(org_id, run))
+    def _send_too_old(self, run: Mapping[str, Any]) -> bool:
+        return parse_ts(run["finished_at"]) < self._clock() - timedelta(seconds=self._cfg.send_max_age_s)
+
+    def retry_sends(self, org_id: Optional[str] = None, *, limit: int = 100) -> int:
+        """Hand every un-enqueued send to the sink again, row by row (a row that fails does not stop the others), across all orgs
+        (`org_id` None) or one. A send older than `send_max_age_s` is expired (recorded `send_expired`), never sent stale. Returns how many
+        were enqueued."""
+        return self._retry_sends(org_id, limit)[0]
+
+    def _retry_sends(self, org_id: Optional[str], limit: int) -> tuple[int, int]:
+        sent = expired = 0
+        for run in self._s.ledger.sends_pending(org_id, {"limit": limit})["runs"]:
+            org = run["org_id"]
+            try:
+                if self._send_too_old(run):
+                    self._s.ledger.send_expire(org, self._row(run_id=run["id"], reason="send_too_old"))
+                    expired += 1
+                elif self._enqueue_send(org, run):
+                    sent += 1
+            except Exception:  # noqa: BLE001 - one bad row never stops the others; it stays pending for the next tick
+                logger.exception("agent_inbox.retry_send_failed run=%s", run.get("id"))
+        return sent, expired
+
+    # -- dispatcher --------------------------------------------------------------------------------------------------------
+    def tick(self, handler: Handler, worker_id: str, *, org_id: Optional[str] = None, max_runs: int = 20) -> TickReport:
+        """One pass of the dispatcher: fire due timers, sweep expired leases and approvals, hand over pending sends, then run claimed
+        inboxes until none is left (at most `max_runs`). Meant to be called on a schedule by the host."""
+        fired = len(self.fire_due_timers(org_id))
+        swept = self.sweep(org_id)
+        sent, expired = self._retry_sends(org_id, 100)
+        reports: list[RunReport] = []
+        for _ in range(max_runs):
+            report = self.run_next(handler, worker_id, org_id=org_id)
+            if report is None:
+                break
+            reports.append(report)
+        return TickReport(fired, swept, sent, expired, tuple(reports))
 
     # -- approvals ---------------------------------------------------------------------------------------------------------
     def _submit_to_approvals(self, org_id: str, approval: Mapping[str, Any], run_id: str) -> None:
         self._approvals.submit(org_id, APPROVAL_SUBJECT_KIND, approval["id"], 1, note=f"agent run {run_id}")
 
-    def decide_approval(self, org_id: str, approval_id: str, *, approve: bool, actor_id: Optional[str] = None,
+    def decide_approval(self, org_id: str, approval_id: str, *, approve: bool, actor_id: str,
                         reason: Optional[str] = None) -> DecisionResult:
-        """Deliver a human decision. In time: it is recorded in the approvals organ and an `approval` event starts a new run.
-        Late or expired: ignored (recorded), so it can never lead to a send. A repeat changes nothing."""
+        """THE entry point of a human decision (the approvals organ is only a mirror of it, never a second way in). `actor_id` is
+        required: a decision names who made it. In time: recorded, mirrored in the approvals organ, and an `approval` event starts a new
+        run. Late or expired: ignored (recorded) and the mirror is closed, so it can never lead to a send. A repeat changes nothing."""
+        if not isinstance(actor_id, str) or not actor_id.strip():
+            raise invalid("actor_id", "Informe quem está decidindo.")
         decision = DECISION_APPROVED if approve else DECISION_REJECTED
         if not approve and not (reason or "").strip():
             raise AgentInboxError(MOTIVO_OBRIGATORIO, "Informe o motivo da rejeição.", 422, field="reason")
-        out = self._s.ledger.approval_decide(org_id, self._row(approval_id=str(approval_id), decision=decision, actor=actor_id,
-                                                                reason=reason, max_hop=self._cfg.max_hop))
+        out = self._s.ledger.approval_decide(org_id, self._lrow(approval_id=str(approval_id), decision=decision, actor=actor_id,
+                                                                 reason=reason, max_hop=self._cfg.max_hop))
         approval = out["approval"]
         if approval["status"] == "decided":
             self._record_audit(org_id, approval)
+        elif approval["status"] == "expired":
+            self._close_mirror(org_id, approval["id"])
         return DecisionResult(bool(out["accepted"]), out["status"], out.get("reason"), approval, out.get("event"))
 
     def _record_audit(self, org_id: str, approval: Mapping[str, Any]) -> None:
@@ -445,21 +519,31 @@ class AgentInboxService:
             logger.exception("agent_inbox.approvals_audit_failed approval=%s", approval["id"])
             raise
 
-    def pending_approvals(self, org_id: str, agent_key: Optional[str] = None) -> list[dict]:
+    def _close_mirror(self, org_id: str, approval_id: str) -> None:
+        """An approval that expired is closed in the approvals organ too (rejected, reason `expired`), healing a missing submit."""
+        try:
+            self._approvals.submit(org_id, APPROVAL_SUBJECT_KIND, approval_id, 1, note="agent inbox: expired")
+            if self._approvals.state(org_id, APPROVAL_SUBJECT_KIND, approval_id).status == APPROVAL_STATUS_PENDING:
+                self._approvals.reject(org_id, APPROVAL_SUBJECT_KIND, approval_id, 1, motivo="expired", note="agent inbox: expired")
+        except ApprovalError:
+            logger.exception("agent_inbox.approvals_mirror_close_failed approval=%s", approval_id)
+
+    def pending_approvals(self, org_id: str, agent_key: Optional[str] = None, *, limit: Optional[int] = None) -> list[dict]:
         eq: dict[str, Any] = {"status": APPROVAL_PENDING}
         if agent_key:
             eq["agent_key"] = agent_key
-        return self._s.tables.select(T_APPROVALS, org_id, eq=eq, order=[("expires_at", False)])
+        return self._s.tables.select(T_APPROVALS, org_id, eq=eq, order=[("expires_at", False)], limit=self._limit(limit))
 
     # -- dead events -------------------------------------------------------------------------------------------------------
-    def dead_events(self, org_id: str, agent_key: Optional[str] = None, subject_key: Optional[str] = None) -> list[dict]:
+    def dead_events(self, org_id: str, agent_key: Optional[str] = None, subject_key: Optional[str] = None, *,
+                    limit: Optional[int] = None) -> list[dict]:
         """Events that ran out of attempts (visible, not lost), oldest first."""
         eq: dict[str, Any] = {"status": EV_DEAD}
         if agent_key:
             eq["agent_key"] = agent_key
         if subject_key:
             eq["subject_key"] = subject_key
-        return self._s.tables.select(T_EVENTS_IN, org_id, eq=eq, order=[("received_at", False), ("id", False)])
+        return self._s.tables.select(T_EVENTS_IN, org_id, eq=eq, order=[("received_at", False), ("id", False)], limit=self._limit(limit))
 
     def requeue_dead(self, org_id: str, event_ids: list[str], *, actor: str, reason: str) -> list[dict]:
         """Put dead events back to pending (attempts reset) -- a deliberate act by a named actor, with a reason, recorded as
@@ -494,26 +578,27 @@ class AgentInboxService:
         return self._s.ledger.report(org_id, self._row(agent_key=agent_key, **extra))
 
     # -- reads -------------------------------------------------------------------------------------------------------------
-    def events(self, org_id: str, agent_key: str, subject_key: Optional[str] = None, *, status: Optional[str] = None) -> list[dict]:
+    def events(self, org_id: str, agent_key: str, subject_key: Optional[str] = None, *, status: Optional[str] = None,
+               limit: Optional[int] = None) -> list[dict]:
         eq: dict[str, Any] = {"agent_key": agent_key}
         if subject_key is not None:
             eq["subject_key"] = subject_key
         if status:
             eq["status"] = status
-        return self._s.tables.select(T_EVENTS_IN, org_id, eq=eq, order=[("received_at", False), ("id", False)])
+        return self._s.tables.select(T_EVENTS_IN, org_id, eq=eq, order=[("received_at", False), ("id", False)], limit=self._limit(limit))
 
-    def runs(self, org_id: str, agent_key: str, subject_key: Optional[str] = None) -> list[dict]:
+    def runs(self, org_id: str, agent_key: str, subject_key: Optional[str] = None, *, limit: Optional[int] = None) -> list[dict]:
         eq: dict[str, Any] = {"agent_key": agent_key}
         if subject_key is not None:
             eq["subject_key"] = subject_key
-        return self._s.tables.select(T_RUNS, org_id, eq=eq, order=[("started_at", False), ("generation", False)])
+        return self._s.tables.select(T_RUNS, org_id, eq=eq, order=[("started_at", False), ("generation", False)], limit=self._limit(limit))
 
-    def history(self, org_id: str, agent_key: str, subject_key: Optional[str] = None) -> list[dict]:
+    def history(self, org_id: str, agent_key: str, subject_key: Optional[str] = None, *, limit: Optional[int] = None) -> list[dict]:
         """The lifecycle log (the audit trail), oldest first."""
         eq: dict[str, Any] = {"agent_key": agent_key}
         if subject_key is not None:
             eq["subject_key"] = subject_key
-        return self._s.tables.select(T_LOG, org_id, eq=eq, order=[("created_at", False)])
+        return self._s.tables.select(T_LOG, org_id, eq=eq, order=[("created_at", False)], limit=self._limit(limit))
 
     def switch_history(self, org_id: str, agent_key: str) -> list[dict]:
         return [e for e in self.history(org_id, agent_key) if e["event"] == "switch_changed"]
@@ -524,5 +609,5 @@ class AgentInboxService:
 
 
 __all__ = [
-    "AgentInboxService", "DecisionResult", "FinishReport", "Handler", "ReceiveResult", "RunContext", "RunReport", "conflict",
+    "AgentInboxService", "DecisionResult", "FinishReport", "Handler", "ReceiveResult", "RunContext", "RunReport", "TickReport", "conflict",
 ]

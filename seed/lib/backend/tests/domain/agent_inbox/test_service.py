@@ -508,7 +508,7 @@ def test_an_approval_in_time_comes_back_as_an_event_that_starts_a_new_run_which_
 def test_a_rejection_needs_a_reason_and_a_run_cannot_send_on_a_rejected_decision(env):
     approval = ask_for_approval(env).finish.approval
     with pytest.raises(AgentInboxError):
-        env.svc.decide_approval(ORG_A, approval["id"], approve=False)
+        env.svc.decide_approval(ORG_A, approval["id"], approve=False, actor_id="u1")
     env.svc.decide_approval(ORG_A, approval["id"], approve=False, actor_id=U1, reason="wrong price")
     assert env.approvals.state(ORG_A, "agent_inbox", approval["id"]).status == "rejected"
     run = claim(env, "w2")
