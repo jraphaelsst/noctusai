@@ -66,8 +66,14 @@ describe("Novo lead", () => {
 
   it("a double tap sends ONE request key, and the board shows the new lead at once", async () => {
     const chamadas = novoApi();
-    const gav = await abrir();
-    await screen.findByTestId("lista-casos").catch(() => null);
+    // After the save the list read never answers: whatever the screen shows came from the cache write, not from a refetch.
+    const base = adaptador().api;
+    setPreVendaApi({ ...base, lista: ((...a: Parameters<typeof base.lista>) => (chamadas.length ? new Promise(() => {}) : base.lista(...a))) as typeof base.lista });
+    qcAtual = montarLeads("/leads/todos");
+    await screen.findByTestId("lista-leads");
+    expect(screen.queryByText("Cliente Manual")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Novo lead" }));
+    const gav = await screen.findByRole("dialog");
     await preencher(gav);
     const salvar = within(gav).getByRole("button", { name: "Salvar lead" });
     fireEvent.click(salvar);
@@ -76,10 +82,9 @@ describe("Novo lead", () => {
     expect(new Set(chamadas.map((c) => c.key)).size).toBe(1);
     expect(chamadas[0].corpo).toMatchObject({ nome: "Cliente Manual", origem: "zap", telefone: expect.stringMatching(/^\+55/) });
     expect(await screen.findByText("Lead de Cliente Manual cadastrado.")).toBeInTheDocument();
-    // the list already holds the new row (written from the answer), not only refetched
-    const listas = qcAtual.getQueriesData<{ itens: { id: string }[] }>({ queryKey: ["leads", "list"] });
-    expect(listas.some(([, v]) => v?.itens.some((i) => i.id === "caso-manual"))).toBe(true);
+    // the answer's case is in the cache for its page (written from the answer; the list refetch settles in the background)
     expect(qcAtual.getQueryData(["leads", "caso", "caso-manual"])).toBeTruthy();
+    expect(await within(screen.getByTestId("lista-leads")).findByText("Cliente Manual")).toBeInTheDocument();
   });
 
   it("a person who already has a case is taken to that lead, with a plain sentence", async () => {
@@ -104,7 +109,7 @@ describe("Novo lead", () => {
     novoApi();
     setPreVendaApi(adaptador({ papeis: ["leitor"] }).api);
     montarLeads("/leads/todos");
-    await screen.findByRole("tab", { name: /Todos/ });
+    await screen.findByRole("tablist");
     expect(screen.queryByRole("button", { name: "Novo lead" })).toBeNull();
   });
 });
