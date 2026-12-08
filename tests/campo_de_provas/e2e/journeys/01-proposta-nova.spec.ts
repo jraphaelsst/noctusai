@@ -43,7 +43,9 @@ test("dono registra uma proposta nova (a vista) e o banco guarda o caso e o even
   expect(indice.imovel_codigo).toBe("CP0003");
   expect(indice.corretor_user_id).toBe(corretor.id);
 
-  const eventos = (await db(`es_events?select=*&order=created_at.desc&limit=50`)).filter((e) => JSON.stringify(e).includes(processoId));
+  // the event history: the case's stream carries the intent-named event, in the caller's org, with the chosen broker
+  const eventos = await db(`es_events?stream_id=eq.${processoId}&select=event_type,org_id,version,data&order=version.asc`);
   expect(eventos.length, "evento(s) do caso no historico").toBeGreaterThan(0);
-  console.log("eventos do caso:", eventos.map((e) => e.type ?? e.event_type ?? Object.keys(e).join(",")));
+  expect(eventos.map((e) => e.event_type)).toContain("proposta_registrada");
+  expect(eventos.every((e) => e.org_id === dono.org)).toBe(true);
 });
