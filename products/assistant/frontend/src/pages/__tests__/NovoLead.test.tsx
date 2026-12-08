@@ -105,9 +105,9 @@ describe("Novo lead", () => {
     expect(within(gav).getByLabelText("Nome do cliente")).toHaveValue("Cliente Manual");
   });
 
-  it("no button for a member with no working role", async () => {
+  it("no button for an admin who can read the leads but has no working role", async () => {
     novoApi();
-    setPreVendaApi(adaptador({ papeis: ["leitor"] }).api);
+    setPreVendaApi(adaptador({ papeis: ["admin"] }).api);
     montarLeads("/leads/todos");
     await screen.findByRole("tablist");
     expect(screen.queryByRole("button", { name: "Novo lead" })).toBeNull();
