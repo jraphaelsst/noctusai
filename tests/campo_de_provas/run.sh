@@ -20,7 +20,7 @@ keys() {  # exports SUPABASE_URL / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY
 }
 
 step_up()      { mkdir -p "$RUN"; "${SB[@]}" start -x "$EXCLUDES"; keys; echo "stack up at $SUPABASE_URL"; }
-step_migrate() { mkdir -p "$RUN"; bash "$HERE/stack/migrate.sh" 2>&1 | tee "$RUN/migrate.log"; }
+step_migrate() { keys; mkdir -p "$RUN"; bash "$HERE/stack/migrate.sh" 2>&1 | tee "$RUN/migrate.log"; }
 step_build()   {
   keys
   ( cd "$ROOT/products/assistant/frontend" && npm ci --legacy-peer-deps --no-audit --no-fund \

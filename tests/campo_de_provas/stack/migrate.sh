@@ -39,6 +39,12 @@ done
 # expose the product schemas to PostgREST (what noctus.dev.ensure_schema_exposure does in production), then reload
 "${STRICT[@]}" -c "ALTER ROLE authenticator SET pgrst.db_schemas = 'public,storage,graphql_public,social_wiring,assistant'" \
   -c "NOTIFY pgrst, 'reload config'" -c "NOTIFY pgrst, 'reload schema'" >/dev/null
-sleep 3
+# wait until PostgREST really serves the new tables (its schema cache reloads asynchronously): a measured wait, not a sleep
+for _ in $(seq 1 40); do
+  code=$(curl -s -o /dev/null -w '%{http_code}' -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY:-x}" -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY:-x}" \
+    -H "Accept-Profile: social_wiring" "${SUPABASE_URL:-http://127.0.0.1:54321}/rest/v1/processo_indice?limit=0" || true)
+  [ "$code" = 200 ] && break; sleep 2
+done
+[ "$code" = 200 ] || { echo "::error::PostgREST does not serve social_wiring.processo_indice after the reload (last status $code)"; fail=$((fail+1)); }
 echo "migrations applied clean: $applied, declared residue (lenient): $lenient, UNDECLARED failures: $fail"
 [ "$fail" -eq 0 ]
