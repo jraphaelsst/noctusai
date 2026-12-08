@@ -56,20 +56,15 @@ The jobs organ leases one row per job and completes it alone. Here the unit of w
 
 ## Personal data: erased only when the person asks (owner decisions 2026-12-08)
 
-1. Personal data is erased ONLY when the person asks. The organ has no time-based deletion, no retention job and no purge on a schedule, and none may be added. (Age-out of an event, see above, is a dead letter that keeps its content until a person asks.)
-2. A switch-off does not pause the 24 h event age clock (above).
+1. Personal data is erased ONLY when the person asks. The organ has no time-based deletion, no retention job and no scheduled purge, and none may be added.
+2. A switch-off does not pause the 24 h event age clock (a test pins it).
 
-The erasure path is `AgentInboxService.erase_subject(org, subject, actor=, request_ref=, reason=)` over one SECURITY DEFINER RPC (`ain_erase_subject`, service role only), scoped by org and subject across every agent of the org, one transaction:
+Path: `AgentInboxService.erase_subject(org, subject, actor=, request_ref=, reason=)` over one SECURITY DEFINER RPC. Exact guarantees and limits are in `KNOWLEDGE-BASE/CONTEXT/PATTERNS/backend/agent-inbox-organ.md` (section "Erasing a person's data"). Decisions in short:
 
-- Personal content is removed everywhere the organ stores it: event payloads, source ids and correlation ids, drafts, summaries, decision text, run reasons, timer labels and payloads, the subject key itself, the free-text reason and timer label in the lifecycle log, and feedback text. Dates, outcomes, counts, attempt numbers, event kinds and team actor ids stay, so measurement still works.
-- The subject becomes a random stand-in key per inbox (never derived from the subject: no hash of a phone number), and later messages from the same person open a new inbox.
-- Nothing may act on the data afterwards: pending and claimed events become `erased` (never claimable or requeueable), a running run is failed and fenced (its late finish, heartbeat or timer is a stale lease and writes or sends nothing), active timers are cancelled, open approvals expire, unsent sends are expired.
-- The lifecycle log stays append-only for everyone: the one way through is a transaction-local flag only the erase function sets, plus a second trigger that freezes everything but the personal columns while it is on. DELETE is never permitted.
-- The reference and the reason are codes (a short token, never prose, a name, an address or a phone number, and never the subject); one `subject_erased` event records who asked, the reference and counts, with no personal data.
-- Content mirrored OUTSIDE these tables is not reached silently: the call returns the approval ids (approvals-organ mirror) and the outbox idempotency keys (`ain:<run_id>`) the host must also erase, and the same lists are kept on the `subject_erased` event (`erasure_receipts`).
+- Reference-only outbox, content resolved at delivery (`resolve_send`, refused when erased/expired); the approvals mirror holds codes only. This replaced an earlier "host purge" duty that the append-only approvals log made impossible.
+- Stand-in keys random per inbox; a hash tombstone of erased source ids stops redelivery; dead events stay dead for measurement.
+- Actor, reference and reason are validated codes; the log is append-only for all roles, with one guarded carve-out.
+- Stated limits: the instant after a delivery resolved the content, a handler's in-memory batch, host-side copies, other subjects' payloads, hash guessability.
 
-Legal questions not settled by the owner; the protective choice was taken and is easy to reverse:
+Legal questions not settled by the owner; the protective choice was taken: a sent message's draft is erased here, our own team's actor ids stay in the log (they say who acted, not about whom).
 
-- A message already sent after approval: its draft IS erased (it is not kept as a business record by this organ); the fact that a send happened (run outcome, dates, idem key) stays. If counsel says the text is a record the business must keep, that belongs in the host's outbox, not in this organ.
-- Actor ids of our own team in the log are KEPT (they say who did what, not who the person is).
-- Known limits, stated: a late redelivery by the source of an already-erased event id is accepted as a new event (its dedupe key was scrubbed); the outbox row of a send handed over at the very moment of the erasure cannot be fenced inside the organ (the host purges `ain:<run_id>` after the call); personal data of the person that sits inside the payload of ANOTHER subject is unreachable.

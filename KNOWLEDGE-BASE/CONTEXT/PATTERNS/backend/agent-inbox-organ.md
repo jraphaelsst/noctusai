@@ -25,16 +25,19 @@ Host duties: schedule `tick`; give the sink (outbox) and decider; call `decide_a
 
 ## Erasing a person's data (only when they ask)
 
-Owner decisions 2026-12-08: personal data is erased only when the person asks (the organ has NO time-based deletion or retention job, and none may be added); a switch-off does NOT pause the 24 h event age clock (a test pins it). The `source` of an event is a channel name, never a person's identifier.
+Owner decisions 2026-12-08: personal data is erased only when the person asks (the organ has NO time-based deletion or retention job, and none may be added); a switch-off does not pause the 24 h event age clock (a test pins it).
 
-`svc.erase_subject(org, subject_key, actor=..., request_ref=..., reason=None) -> ErasureReport`, one transaction over `ain_erase_subject`, across every agent of the org:
+`svc.erase_subject(org, subject_key, actor=, request_ref=, reason=None) -> ErasureReport`: one transaction over `ain_erase_subject`, across every agent of the org. What it guarantees, and only that:
 
-- Needs an actor and a `request_ref`, both CODES (short token, never a name, address or phone number, never the subject; `reason` defaults to `data_subject_request`). A refusal erases nothing.
-- Removes: payloads, source ids, correlation ids, retry state, drafts, summaries, decision text, run reasons, timer labels and payloads, the subject key, and in the lifecycle log the subject, the free-text reason (system reasons stay) and the timer label. Keeps: dates, outcomes, counts, attempts, kinds, team actor ids, ratings.
-- The inbox stays as a shell under a random stand-in `erased:<uuid>` key (not derived from the subject). A new event from the same person is a NEW inbox. The prefix `erased:` cannot be used by callers.
-- Stops everything: pending/claimed/dead events become `erased`; a running run is failed and fenced (a late finish is `LeaseLost`, writes nothing, sends nothing); active timers cancelled; open approvals expire; unsent sends expire and are never handed over.
-- The log is append-only for everyone else: the erase function alone sets a transaction-local flag (a second trigger freezes all but subject/reason/detail while it is on); DELETE is never allowed.
-- Idempotent: a repeat finds nothing under the subject and erases whatever arrived since. Every call writes one `subject_erased` event (actor, reference, counts, ids), with no personal data.
-- Serialisation: per-subject advisory lock (receive and timer set take it shared, so they never wait for a claim), then inbox rows, then approvals and timers; proven on a real Postgres against claim, finish, timer fire and receive, both orders.
+- `actor`, `request_ref` and `reason` are CODES (a short token; never a name, address, phone number in any format, or the subject). Checked in the service AND in the SQL function (digits-only comparison, so formatting cannot hide a phone number).
+- Emptied: event payloads, source ids, correlation ids, run drafts and free-text reasons, approval summaries/drafts/decision text, timer labels and payloads, log subjects, free-text log reasons and `detail.label`. Kept: dates, outcomes, counts, actors, system reasons (`lease_expired`, `send_too_old`, `handler_error:<Type>`...). A `dead` event stays `dead` (the period report keeps counting it), content scrubbed, never requeueable.
+- The inbox stays under a random per-inbox stand-in key; a new message from the same person is a new inbox. A hash of each erased source id is kept in `ain_tombstones` (no inbox, no subject) so a redelivery is not acted on again. The hash is guessable by anyone who already knows org, agent, source and id: it hides nothing from them.
+- Stops everything: pending/claimed events become `erased`, a running run is fenced (a late finish or heartbeat is `LeaseLost`), timers and open approvals are closed, unsent sends are expired.
+- The outbox holds a REFERENCE only (run id, agent, hop). The delivery handler asks `svc.resolve_send(org, run_id)` at the last moment; it returns None for an erased, expired or no-longer-released run, and each release writes a durable `send_resolved` event. The approvals-organ mirror carries codes and ids only. So there is nothing of the person's for the host to purge from either; the old "host purge duty" no longer exists.
+- Free text after erasure: feedback and a late decision on an erased inbox store no reason.
+- The log is append-only for everyone (UPDATE/DELETE/TRUNCATE revoked from service_role too); only this function sets a transaction-local flag, and a trigger limits what may change to the subject, free-text reason and label.
+- `found=False` when nothing matched: nothing is written. A repeat erases whatever arrived since. One `subject_erased` event holds the reference and counts (also per agent): no row id.
+- Lock order everywhere: inbox, events, approvals, timers, runs (each by id).
 
-HOST DUTIES after the call (the report returns the ids; they are also on the `subject_erased` event, `svc.erasure_receipts(org, request_ref)`): erase the approvals-organ mirror rows for `approval_ids` (subject kind `agent_inbox`), purge the outbox rows for `idem_keys` (`ain:<run_id>`; quiesce the outbox worker first, a send handed over at the same instant cannot be fenced here, and the organ logs `send_after_erasure` when it sees one), and erase anything else the host copied. Payloads of ANOTHER subject that mention this person are not reachable; a source that redelivers an already-erased event id creates it again.
+NOT guaranteed: the instant between `resolve_send` and the provider accepting the message (the `send_resolved` event marks it); a handler already running keeps its batch in memory until it ends; copies the host made elsewhere; another subject's payload that mentions this person; per-agent counts can identify a one-person agent.
+

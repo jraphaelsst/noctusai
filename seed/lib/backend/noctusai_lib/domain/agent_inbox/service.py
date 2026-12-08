@@ -41,7 +41,7 @@ from .store import (
 from .types import (
     APPROVAL_PENDING, APPROVAL_SUBJECT_KIND, DECISION_APPROVED, DECISION_REJECTED, EV_DEAD, EV_PENDING, EVENT_KINDS, OUTCOME_FAILED, OUTCOME_QUIET, RATINGS, RESERVED_KINDS, RESERVED_SOURCES, SEND_APPROVAL, SEND_MODES,
     SEND_QUIET,
-    ERASED_PREFIX, ERASURE_DEFAULT_REASON, LC_SUBJECT_ERASED, OUTCOME_NEEDS_APPROVAL, OUTCOME_SEND, TIMER_ACTIVE,
+    ERASED_PREFIX, ERASURE_DEFAULT_REASON, EV_ERASED, LC_SUBJECT_ERASED, OUTCOME_NEEDS_APPROVAL, OUTCOME_SEND, TIMER_ACTIVE,
 )
 
 logger = logging.getLogger(__name__)
@@ -100,14 +100,26 @@ class TickReport:
 
 
 @dataclass(frozen=True)
+class ResolvedSend:
+    """What the outbox's delivery handler may send for one run: asked at DELIVERY time (`resolve_send`), never copied into the outbox."""
+
+    run_id: str
+    agent_key: str
+    subject_key: str
+    draft: dict
+    hop: int
+    correlation_id: Optional[str]
+
+
+@dataclass(frozen=True)
 class ErasureReport:
-    """What one `erase_subject` call did, as counts, plus what the HOST must still erase outside this organ's tables:
-    `approval_ids` (the approvals-organ mirror: subject_id of every approval of the person, `APPROVAL_SUBJECT_KIND`) and `idem_keys`
-    (the outbox rows `ain:<run_id>`). Both are also kept on the `subject_erased` lifecycle event (`erasure_receipts`), so a host that
-    crashed before purging can read them again: a repeat of the request finds nothing (the inboxes already carry stand-in keys).
-    Zero everywhere = nothing was stored under that subject (or it was all erased before)."""
+    """What one `erase_subject` call did: counts only (also per agent in `by_agent`, which names no person). `found` False = nothing was
+    stored under that subject (or it was all erased before): nothing was written, no record of an erasure exists for that call.
+    No id of any erased row is returned or kept: the approvals mirror holds codes and ids and the outbox holds a reference, so there is
+    nothing of the person's for the host to purge from them; only what the HOST copied elsewhere is the host's to erase."""
 
     request_ref: str
+    found: bool
     inboxes: int
     events: int
     runs: int
@@ -118,8 +130,7 @@ class ErasureReport:
     sends_stopped: int
     approvals_closed: int
     timers_cancelled: int
-    approval_ids: tuple[str, ...]
-    idem_keys: tuple[str, ...]
+    by_agent: dict
 
 
 @dataclass(frozen=True)
@@ -282,6 +293,8 @@ class AgentInboxService:
                 correlation_id=correlation_id, causation_id=causation_id))
         except SourceConflict as exc:
             raise conflict("origem_em_conflito", "Esta origem já registrou este identificador para outro assunto.") from exc
+        if out.get("erased"):  # an erased source id coming again: never stored, never run
+            return ReceiveResult({"status": EV_ERASED, "agent_key": agent_key, "source": source.strip(), "source_id": source_id.strip()}, False, False)
         return ReceiveResult(out["event"], bool(out["created"]), bool(out["wake"]))
 
     # -- timers ------------------------------------------------------------------------------------------------------------
@@ -483,18 +496,28 @@ class AgentInboxService:
             logger.warning("agent_inbox.send_held run=%s: the switch is off, or the mode does not release this draft; it stays pending", run["id"])
             return False
         try:
-            self._sink.enqueue(org_id, agent_key=run["agent_key"], subject_key=run["subject_key"], run_id=run["id"],
-                               idem_key=run["idem_key"], draft=run["draft"], hop=int(run.get("hop") or 0),
-                               correlation_id=run.get("correlation_id"))
+            self._sink.enqueue(org_id, agent_key=run["agent_key"], run_id=run["id"], idem_key=run["idem_key"], hop=int(run.get("hop") or 0))
             if self._s.ledger.mark_enqueued(org_id, self._row(run_id=run["id"])).get("erased"):
-                # the subject was erased between the check and the sink: the draft is already on the host's outbox, so the host must purge it
-                # (the erasure report named this run's key); never counted as sent, never retried (the send is expired)
-                logger.error("agent_inbox.send_after_erasure run=%s: purge outbox key %s", run["id"], run["idem_key"])
+                # the subject was erased between the check and the sink: the outbox row is only a reference, and resolving it is refused
+                # (the run is erased), so nothing leaves; never counted as sent, never retried
+                logger.warning("agent_inbox.send_after_erasure run=%s: the outbox row is a reference and will be refused at delivery", run["id"])
                 return False
         except Exception:  # noqa: BLE001 - the send is already on record: it stays in pending_sends and retry_sends hands it over again
             logger.exception("agent_inbox.enqueue_failed run=%s: the send stays pending for retry_sends", run["id"])
             return False
         return True
+
+    def resolve_send(self, org_id: str, run_id: str) -> Optional[ResolvedSend]:
+        """DELIVERY time, called by the outbox's handler for a message the sink enqueued by reference: the subject and the draft of the
+        run, or None when it must NOT go (the run was erased, expired, is not a released send, or the switch / mode / approval no longer
+        lets it). Share-locks the inbox, so an erasure in flight is waited for and one that starts later waits for this call; each
+        release writes a durable `send_resolved` lifecycle event. After it returns, the content is in the caller's hands: an erasure that
+        arrives in the instant between this call and the provider's acceptance cannot recall it (the event records exactly that moment)."""
+        out = self._s.ledger.send_check(org_id, self._lrow(run_id=str(run_id), resolve=True))
+        if not out.get("allowed") or "draft" not in out:
+            return None
+        return ResolvedSend(str(out["run_id"]), out["agent_key"], out["subject_key"], dict(out["draft"] or {}), int(out.get("hop") or 0),
+                            out.get("correlation_id"))
 
     def pending_sends(self, org_id: str, *, limit: Optional[int] = None) -> list[dict]:
         """Finished `send` runs whose draft has not reached the sink yet (a crash between finish and enqueue) and was not expired."""
@@ -560,23 +583,27 @@ class AgentInboxService:
         nothing in this organ deletes or ages out personal data on a timer. In one transaction: the inbox keeps its dates, outcomes and
         counts under a random stand-in key (a later message from the same person opens a NEW inbox); pending events, running runs, active
         timers, open approvals and unsent sends are stopped for good (a run in progress is fenced: its late finish is a `LeaseLost`, writes
-        nothing back and sends nothing); payloads, drafts, summaries, decision text, labels, source ids, correlation ids and the free-text
-        reasons of the lifecycle log are emptied; one `subject_erased` event records who asked and the request reference, no personal data.
+        nothing back and sends nothing, and the outbox, which holds a reference only, is refused at delivery); payloads, drafts, summaries,
+        decision text, labels, source ids, correlation ids and the free-text reasons of the lifecycle log are emptied; a hash of each erased
+        source id is kept so a redelivery is not acted on again; one `subject_erased` event records the request reference, the reason code
+        and counts (per agent too): no person, no row id.
 
-        `actor` (who carried it out) and `request_ref` (the host's own record of the request) are required and are CODES, not prose: a short
-        token, never the person's name, address or phone number (refused when it plainly is not one; `reason` defaults to
-        `data_subject_request`). Idempotent: a repeat erases whatever arrived since, and finds nothing otherwise.
+        `actor` (who carried it out), `request_ref` (the host's own record of the request) and `reason` (default `data_subject_request`) are
+        CODES, not prose: a short token, never a name, an address or a phone number in any format, never the subject. A subject that matches
+        nothing returns `found=False` and writes nothing. A repeat erases whatever arrived since.
 
-        What it cannot reach is returned for the HOST to erase: the approvals-organ mirror (`approval_ids`) and the outbox rows
-        (`idem_keys`), plus anything the host copied elsewhere, and any payload of ANOTHER subject that mentions this person."""
+        NOT reached, said plainly: a handler already running holds its batch in memory until it ends (its finish is refused, but it may have
+        called out already); content the host copied elsewhere; the payload of ANOTHER subject that mentions this person; content already
+        handed to a provider (`send_resolved` records when)."""
         if not isinstance(subject_key, str):
             raise invalid("subject_key", "Assunto inválido.")
-        field = {"actor": "Informe quem está apagando os dados.", "subject_key": "Assunto inválido.",
+        field = {"actor": "Informe quem está apagando os dados.", "actor_code": "Quem apaga deve ser um código curto (ex.: id do usuário), sem dados pessoais.",
+                 "subject_key": "Assunto inválido.",
                  "request_ref": "A referência do pedido deve ser um código curto, sem dados pessoais.",
                  "reason": "O motivo deve ser um código curto (ex.: data_subject_request)."}
         problem = erasure_request_problem(subject_key, actor, request_ref, reason)
         if problem:
-            raise invalid(problem if problem != "actor" else "actor", field[problem])
+            raise invalid("actor" if problem.startswith("actor") else problem, field[problem])
         out = self._s.ledger.erase_subject(org_id, self._row(subject_key=subject_key, actor=actor, request_ref=request_ref,
                                                               reason=reason or ERASURE_DEFAULT_REASON))
         return self._erasure_report(request_ref.strip(), out)
@@ -585,18 +612,17 @@ class AgentInboxService:
     def _erasure_report(request_ref: str, out: Mapping[str, Any]) -> ErasureReport:
         keys = ("inboxes", "events", "runs", "approvals", "timers", "log_rows", "runs_fenced", "sends_stopped", "approvals_closed",
                 "timers_cancelled")
-        return ErasureReport(request_ref, *(int(out[k]) for k in keys), tuple(str(i) for i in out["approval_ids"]),
-                             tuple(str(i) for i in out["idem_keys"]))
+        return ErasureReport(request_ref, bool(out.get("found", True)), *(int(out[k]) for k in keys), dict(out.get("by_agent") or {}))
 
-    def erasure_receipts(self, org_id: str, request_ref: str) -> list[ErasureReport]:
-        """The report(s) of an erasure request, read back from its lifecycle events (oldest first): what the host still has to purge
-        outside this organ, if it lost the answer of `erase_subject`. Counts and ids only; it never holds the subject."""
-        rows = self._s.tables.select(T_LOG, org_id, eq={"event": LC_SUBJECT_ERASED}, order=[("created_at", False)])
-        return [self._erasure_report(request_ref, r["detail"]) for r in rows if (r.get("detail") or {}).get("request_ref") == request_ref.strip()]
+    def erasure_receipts(self, org_id: str, request_ref: str, *, limit: Optional[int] = None) -> list[ErasureReport]:
+        """The counts of the erasure(s) recorded under a request reference, newest first, at most `limit` (default `read_limit`) of the
+        org's erasure events scanned. Counts only: it never holds the subject or an id of a row."""
+        rows = self._s.tables.select(T_LOG, org_id, eq={"event": LC_SUBJECT_ERASED}, order=[("created_at", True)], limit=self._limit(limit))
+        return [self._erasure_report(request_ref.strip(), r["detail"]) for r in rows if (r.get("detail") or {}).get("request_ref") == request_ref.strip()]
 
     # -- approvals ---------------------------------------------------------------------------------------------------------
     def _submit_to_approvals(self, org_id: str, approval: Mapping[str, Any], run_id: str) -> None:
-        self._approvals.submit(org_id, APPROVAL_SUBJECT_KIND, approval["id"], 1, note=f"agent run {run_id}")
+        self._approvals.submit(org_id, APPROVAL_SUBJECT_KIND, approval["id"], 1, note="agent inbox")  # codes and ids only, never text of the person
 
     def decide_approval(self, org_id: str, approval_id: str, *, approve: bool, actor_id: str,
                         reason: Optional[str] = None) -> DecisionResult:
@@ -628,7 +654,8 @@ class AgentInboxService:
             if approval["decision"] == DECISION_APPROVED:
                 self._approvals.approve(org_id, APPROVAL_SUBJECT_KIND, approval["id"], 1, actor_id=actor, note=approval.get("decided_by"))
             else:
-                self._approvals.reject(org_id, APPROVAL_SUBJECT_KIND, approval["id"], 1, actor_id=actor, motivo=approval.get("decided_reason"),
+                # the decision text stays in the organ (erasable); the mirror gets a code, never the words
+                self._approvals.reject(org_id, APPROVAL_SUBJECT_KIND, approval["id"], 1, actor_id=actor, motivo="rejected",
                                        note=approval.get("decided_by"))
         except ApprovalError:
             logger.exception("agent_inbox.approvals_audit_failed approval=%s", approval["id"])
@@ -767,5 +794,5 @@ class AgentInboxService:
 
 
 __all__ = [
-    "AgentInboxService", "DecisionResult", "ErasureReport", "FinishReport", "Handler", "ReceiveResult", "RunContext", "RunReport", "TickReport", "conflict",
+    "AgentInboxService", "DecisionResult", "ErasureReport", "ResolvedSend", "FinishReport", "Handler", "ReceiveResult", "RunContext", "RunReport", "TickReport", "conflict",
 ]

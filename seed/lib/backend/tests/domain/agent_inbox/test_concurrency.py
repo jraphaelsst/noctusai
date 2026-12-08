@@ -457,7 +457,7 @@ def test_a_finish_that_holds_the_inbox_first_is_erased_after_it_and_the_unsent_s
     a.commit()
     ss.finish_threaded(t)
     b.commit()
-    assert box["out"]["sends_stopped"] == 1 and len(box["out"]["idem_keys"]) == 1
+    assert box["out"]["sends_stopped"] == 1 and box["out"]["found"] is True
     assert ss.count("runs", "send_expired_at IS NOT NULL AND enqueued_at IS NULL AND draft = '{\"erased\": true}'::jsonb") == 1
     chk = ss.rpc(ss.admin, "send_check", {"run_id": run["id"], "now": T(12)})
     assert chk["allowed"] is False  # and a host retry is told no
@@ -549,3 +549,49 @@ def test_public_anon_and_authenticated_execute_no_helper_and_service_role_runs_e
 
     assert ss.one(HELPER_LEAK_SQL.replace("'ainx'", f"'{S}'")) == []
     assert ss.one(RPC_LEAK_SQL.replace("'ainx'", f"'{S}'")) == []
+
+
+def test_a_resolve_that_holds_the_inbox_first_hands_the_content_over_and_the_erasure_waits_then_wipes_it(ss):
+    ss.switch()
+    ss.receive("e1")
+    run = ss.claim()["run"]
+    ss.finish(run, "send", at=10, draft={"text": "secret"})
+    a, b = ss.conn(), ss.conn()
+    got = ss.rpc(a, "send_check", {"run_id": run["id"], "now": T(11), "resolve": True})
+    assert got["allowed"] is True and got["draft"] == {"text": "secret"}
+    t, box = ss.threaded(b, "erase_subject", erase_row(12))
+    ss.await_lock(b, t)  # the erasure cannot start while a delivery is reading the content
+    a.commit()
+    ss.finish_threaded(t)
+    b.commit()
+    assert ss.count("events", "event = 'send_resolved'") == 1  # the record of exactly when the content was handed over
+    assert ss.rpc(ss.admin, "send_check", {"run_id": run["id"], "now": T(13), "resolve": True})["allowed"] is False
+
+
+def test_an_erasure_that_holds_the_inbox_first_makes_the_resolve_refuse(ss):
+    ss.switch()
+    ss.receive("e1")
+    run = ss.claim()["run"]
+    ss.finish(run, "send", at=10, draft={"text": "secret"})
+    b, a = ss.conn(), ss.conn()
+    assert ss.rpc(b, "erase_subject", erase_row(11))["found"] is True
+    t, box = ss.threaded(a, "send_check", {"run_id": run["id"], "now": T(12), "resolve": True})
+    ss.await_lock(a, t)
+    b.commit()
+    ss.finish_threaded(t)
+    a.commit()
+    assert box["out"]["allowed"] is False and "draft" not in box["out"]
+
+
+def test_a_decision_racing_an_erasure_stores_no_free_text(ss):
+    approval = pending_approval(ss)
+    a, b = ss.conn(), ss.conn()
+    assert ss.rpc(a, "erase_subject", erase_row(20))["approvals_closed"] == 1
+    t, box = ss.threaded(b, "approval_decide", {"approval_id": approval["id"], "decision": "rejected", "actor": "u", "reason": "Jane is rude",
+                                                "now": T(21), "max_hop": 3})
+    ss.await_lock(b, t)
+    a.commit()
+    ss.finish_threaded(t)
+    b.commit()
+    assert box["out"]["accepted"] is False
+    assert ss.count("approvals", "decided_reason IS NOT NULL") == 0 and ss.count("events", "reason LIKE '%Jane%'") == 0
