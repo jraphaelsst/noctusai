@@ -997,6 +997,15 @@ jobs:
           path: products/social-wiring/frontend/playwright-report/
           retention-days: 1
 
+  # Campo de provas (KB § PATTERNS/compliance/campo-de-provas.md): the REAL stack (Postgres+GoTrue+PostgREST, real migrations, core + social-wiring
+  # + assistant, built SPA) driven by Playwright personas. ADVISORY until proven stable: the called job is `continue-on-error: true`, and this job
+  # is deliberately not in any aggregate `needs`. Blocking is a decision recorded in the KB doc with run ids, not a default.
+  campo-de-provas:
+    name: Campo de provas
+    needs: changes
+    if: needs.changes.outputs.run_heavy == 'true' && (needs.changes.outputs.active_products == 'ALL' || needs.changes.outputs.shared_changed == 'true' || contains(needs.changes.outputs.changed_products, ',assistant,') || contains(needs.changes.outputs.changed_products, ',social-wiring,') || contains(needs.changes.outputs.changed_products, ',core,'))
+    uses: ./.github/workflows/campo-de-provas.yml
+
   docker-compose-validate:
     name: Docker Compose Validate
     needs: changes
