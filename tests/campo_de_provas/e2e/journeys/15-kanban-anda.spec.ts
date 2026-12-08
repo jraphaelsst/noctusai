@@ -300,8 +300,8 @@ test("lead: do novo a proposta, depois encerrado e reaberto: o cartao anda a cad
     te.vista = tg.vista;
     await aquecerLeads(te, "todos");
     await passoLead(te, caso2, "encerrar", async () => {
-      await ger.page.getByRole("button", { name: "Mais opções" }).click();
-      await ger.page.locator("#mais-opcoes").getByRole("button", { name: "Encerrar", exact: true }).click();
+      // "Sem interesse" is an answer of the card itself (the menu never repeats the card's answers)
+      await ger.page.getByText("Sem interesse", { exact: true }).first().click();
       await ger.page.getByRole("radio", { name: "Sem interesse" }).click();
       await ger.page.getByRole("button", { name: "Encerrar", exact: true }).last().click();
     }, "encerrado");
