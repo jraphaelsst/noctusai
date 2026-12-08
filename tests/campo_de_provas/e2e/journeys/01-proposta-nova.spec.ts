@@ -20,7 +20,8 @@ test("dono registra uma proposta nova (a vista) e o banco guarda o caso e o even
   await page.getByRole("button", { name: "Continuar" }).click();
 
   // passo 3 -- pagamento a vista
-  await page.locator("#np-pag-valor").fill("250000");
+  // the money field is a cents mask (bank-style): typing 25000000 reads R$ 250.000,00
+  await page.locator("#np-pag-valor").fill("25000000");
   await page.getByText("À vista", { exact: true }).click();
   await page.getByRole("button", { name: "Continuar" }).click();
 
