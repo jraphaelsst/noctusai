@@ -12,7 +12,7 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never", outputFolder: "playwright-report" }], ["json", { outputFile: "results.json" }]],
   outputDir: "test-results",
   use: {
-    baseURL: process.env.CAMPO_BASE_URL ?? "http://127.0.0.1:8021",
+    baseURL: process.env.CAMPO_BASE_URL ?? "http://localhost:8021",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",

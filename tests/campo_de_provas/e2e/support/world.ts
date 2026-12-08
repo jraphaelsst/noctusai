@@ -13,14 +13,26 @@ export const world: World = JSON.parse(
   readFileSync(process.env.CAMPO_WORLD ?? resolve(__dirname, "../../.run/world.json"), "utf8"),
 );
 
-/** Sign in through the real login form (GoTrue underneath), the way a person does. */
+/**
+ * The real chain a person goes through: GoTrue password sign-in -> core mints the SSO token (and the browser-bind cookie, kept in this
+ * browser context) -> the assistant's /sso route redeems it at core. NOT exercised: typing the password in core's own login page
+ * (core's frontend is not built in this ground).
+ */
 export async function entrar(page: Page, role: string): Promise<Persona> {
   const p = world.people[role];
-  await page.goto("/login");
-  await page.getByLabel(/e-?mail/i).fill(p.email);
-  await page.getByLabel(/senha/i).first().fill(p.password);
-  await page.getByRole("button", { name: /entrar|acessar|login/i }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30_000 });
+  const si = await fetch(`${world.supabase_url}/auth/v1/token?grant_type=password`, {
+    method: "POST", headers: { apikey: world.anon_key, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: p.email, password: p.password }),
+  });
+  if (!si.ok) throw new Error(`sign-in ${role}: ${si.status}`);
+  const { access_token } = (await si.json()) as { access_token: string };
+  const tk = await page.context().request.post("http://localhost:8000/api/sso/token", {
+    headers: { Authorization: `Bearer ${access_token}` }, data: { product_slug: "assistant" },
+  });
+  if (!tk.ok()) throw new Error(`sso token ${role}: ${tk.status()} ${await tk.text()}`);
+  const { sso_token } = (await tk.json()) as { sso_token: string };
+  await page.goto(`/sso#token=${sso_token}`);
+  await page.waitForURL((u) => !u.pathname.startsWith("/sso"), { timeout: 30_000 });
   return p;
 }
 

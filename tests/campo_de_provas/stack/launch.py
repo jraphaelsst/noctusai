@@ -49,9 +49,11 @@ def _wait(url: str, proc: subprocess.Popen, name: str, run: Path, timeout: float
 def up(run: Path) -> None:
     world = json.loads((run / "world.json").read_text())
     dist = REPO / "products" / "assistant" / "frontend" / "dist"
+    core = _spawn("core", "core", 8000, world["core_env"], run)   # the real SSO bridge: the browser enters products through it
     sw = _spawn("social-wiring", "social-wiring", 8011, world["sw_env"], run)
     asst = _spawn("assistant", "assistant", 8021, {**world["assistant_env"], "SERVE_SPA_DIR": str(dist)}, run)
-    (run / "pids.json").write_text(json.dumps({"social-wiring": sw.pid, "assistant": asst.pid}))
+    (run / "pids.json").write_text(json.dumps({"core": core.pid, "social-wiring": sw.pid, "assistant": asst.pid}))
+    _wait("http://127.0.0.1:8000/api/health", core, "core", run)
     _wait("http://127.0.0.1:8011/api/health", sw, "social-wiring", run)
     _wait("http://127.0.0.1:8021/api/health", asst, "assistant", run)
 
