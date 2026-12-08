@@ -100,14 +100,15 @@ def test_a_missing_list_freezes_nothing(repo):
     assert a.load_asleep(repo) == set()
 
 
-def test_the_commit_is_refused_too_and_deletions_pass(repo):
-    def k(st, p, br="feat/x"):
-        return check_asleep_product_frozen(repo_root=repo, staged=[(st, p)], branch=br, record=False)
-    assert k("M", "products/sleepy/a.py")[0]["severity"] == "high"
-    assert k("A", "products/sleepy/new.py")
-    assert k("D", "products/sleepy/a.py") == []
-    assert k("M", "products/awake/a.py") == []
-    assert k("M", "products/sleepy/a.py", "feat/owner-sleepy-fix") == []
+class TestAsleepProductFrozen:
+    def test_the_commit_is_refused_too_and_deletions_pass(self, repo):
+        def k(st, p, br="feat/x"):
+            return check_asleep_product_frozen(repo_root=repo, staged=[(st, p)], branch=br, record=False)
+        assert k("M", "products/sleepy/a.py")[0]["severity"] == "high"
+        assert k("A", "products/sleepy/new.py")
+        assert k("D", "products/sleepy/a.py") == []
+        assert k("M", "products/awake/a.py") == []
+        assert k("M", "products/sleepy/a.py", "feat/owner-sleepy-fix") == []
 
 
 def test_the_pre_commit_flag_runs_the_asleep_check():
