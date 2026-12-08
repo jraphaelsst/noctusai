@@ -50,6 +50,21 @@ so a job inside `test.yml` blocks every landing whatever its `needs`. No `contin
 40 passed); proof it goes red: 47991651628 (permission check removed). Flip to blocking (a `test.yml` job) after consecutive greens
 on unrelated pushes, ids recorded here.
 
+**Read the Journeys line (the job), never the workflow label** a run shows: the old shape painted a run "success" over failed journeys, and a
+403 from the GitHub API during a watch is a rate limit, not a red run. A push to `test/campo-de-provas-*` runs ONE device with
+`--max-failures=1` (minutes); `workflow_dispatch` runs both devices; a newer push on the same branch cancels the run in progress.
+
+### Sales (Processos) journeys, `journeys/10-12`
+
+Driven through the BFF by the ficha's own `passos_possiveis` (`support/venda.ts`; the order of the happy path is the product's), read back
+from `processo_indice`, `es_events` and the stored files (signed-URL bytes compared). The contract approval uses a real TOTP factor on the
+persona's GoTrue account (RFC 6238 code), so the second-factor step-up is the production one. Runs: 47993851057/47995122274 (red: harness,
+no responsibles seeded; index has no `fase`), 48000484802 (red: a real bug, below), 48005585346 (desktop, 7 passed: cash + financed sale to
+closed, contract returned then approved with TOTP, refusal/withdrawal/cancel/reopen with the property freed).
+Bug found: reopening a cancelled sale did not check the property (two sales of one property in progress), `domain.py _h_reaberto`; fixed
+with a red test in `test_rev6_regras.py`.
+
+
 ## Composes with
 
 `test-engineering-canon.md` (§5 contracts, §11 E2E) · `test-harness-playbook.md` (§4 real-DB tiers, §8 env the suite owns) ·
