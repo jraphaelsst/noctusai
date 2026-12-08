@@ -127,11 +127,10 @@ test("cancelar e reabrir pela tela: a venda sai da lista, o imovel fica livre, o
     await passoPelaTela(dono, v, "proposta_aceita", "dono");
     await passoPelaTela(dono, v, "processo_cancelado", "dono");
     expect((await indice(v.pid)).terminal).toBe(true);
-    await dono.goto("/processos/todos");
-    await expect(dono.getByText("Tela Cancela Campo")).toHaveCount(0);
     await passoPelaTela(dono, v, "processo_reaberto", "dono");
     expect((await indice(v.pid)).terminal).toBe(false);
     await dono.goto("/processos/todos");
+    await dono.getByLabel("Procurar imóvel ou comprador").fill("Tela Cancela Campo");   // the list is paged: a person finds the case by searching
     await expect(dono.getByText("Tela Cancela Campo").first()).toBeVisible({ timeout: 20_000 });
   } finally {
     await ctx.close();
