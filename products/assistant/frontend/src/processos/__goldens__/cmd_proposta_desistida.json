@@ -28,6 +28,7 @@
           "fase": "cancelado",
           "estado": "desistida",
           "modalidade": null,
+          "arquivado": false,
           "desfecho": {
             "codigo": "desistida",
             "rotulo": "Desistência",
@@ -159,6 +160,8 @@
             "conceder_acesso": true,
             "encerrar": false,
             "reabrir": true,
+            "arquivar": true,
+            "desarquivar": false,
             "ver_financeiro": true,
             "definir_responsavel_prazo": false
           },

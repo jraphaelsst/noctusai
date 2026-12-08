@@ -489,7 +489,7 @@ describe("other roles read the same screens (the lists are the server's goldens 
 });
 
 describe("kanban", () => {
-  it("the board shows only the columns that have a lead", async () => {
+  it("the board shows every open stage in funnel order, the empty ones too", async () => {
     setPreVendaApi(adaptador().api);
     montarLeads("/leads/todos");
     await screen.findByTestId("lista-leads");
@@ -497,6 +497,8 @@ describe("kanban", () => {
     const quadro = await screen.findByTestId("quadro-leads");
     expect(within(quadro).getByTestId("quadro-contagem-visita_marcada")).toHaveTextContent("1");
     expect(within(quadro).getByTestId("quadro-contagem-proposta")).toHaveTextContent("1");
-    expect(within(quadro).queryByTestId("quadro-contagem-novo")).not.toBeInTheDocument();
+    const ordem = within(quadro).getAllByTestId(/^quadro-contagem-/).map((e) => e.getAttribute("data-testid")!.replace("quadro-contagem-", ""));
+    expect(ordem).toEqual(["novo", "com_corretor", "conversando", "sem_resposta", "conferir", "visita_marcada", "visitou", "proposta"]);
+    expect(within(quadro).getByTestId("quadro-contagem-novo")).toHaveTextContent("0");
   });
 });

@@ -39,6 +39,8 @@ const COLUNAS_DA_ABA = {
   vendas: ["documentos", "contrato", "sinal", "financiamento", "escritura", "registro", "encerramento"],
   encerrados: ["concluida", "recusada", "desistida"],
 } as const;
+/** The whole open process, for the boards that are not tied to one phase ("Para fazer"; owner, 2026-12-08: never hide an empty stage). */
+const COLUNAS_ABERTAS: readonly string[] = [...COLUNAS_DA_ABA.propostas, ...COLUNAS_DA_ABA.vendas];
 
 function Linha({ item, comValor, minhas, quemCurto }: { item: ProcessoItem; comValor: boolean; minhas: boolean; quemCurto: (id: string | null | undefined, nome: string) => string }) {
   const completa = item.visao === "completa" ? item : null;
@@ -115,7 +117,7 @@ export function ListaCasos({ filtro, fase = null, aba = "todos", habilitado = tr
 
   /** The board's columns: the stages in funnel order, the server's order inside. A filter on the stage leaves that one column. */
   const colunasDoQuadro = (itens: ProcessoItem[]): ColunaQuadro[] => {
-    const proprias: readonly string[] = minhas || aba === "outras" ? [] : COLUNAS_DA_ABA[aba];
+    const proprias: readonly string[] = minhas || aba === "outras" ? COLUNAS_ABERTAS : COLUNAS_DA_ABA[aba];
     return Object.keys(STATUS).flatMap((codigo) => {
       const cards = itens.filter((p) => codigoDoItem(p) === codigo);
       if (statusEscolhido ? codigo !== statusEscolhido : !cards.length && !proprias.includes(codigo)) return [];
@@ -166,7 +168,7 @@ export function ListaCasos({ filtro, fase = null, aba = "todos", habilitado = tr
       <Estados
         q={lista}
         skeletonRows={6}
-        isEmpty={(d) => filtradosPorEscolha(d.data.filter(daFase)).length === 0}
+        isEmpty={(d) => visao === "lista" && filtradosPorEscolha(d.data.filter(daFase)).length === 0}
         vazio={<div className="px-4 py-12 text-center text-muted-foreground">{minhas ? "Nenhuma tarefa sua agora." : "Nenhum processo encontrado."}</div>}
       >
         {(d) => {

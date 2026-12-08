@@ -4,6 +4,7 @@
  * as the API expects: `{trilha?, data?, motivo?, composicao?, <raiz>}`; `expected_version` is added by the command hook.
  */
 import { useEffect, useId, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
 import { DateField, MoneyInput } from "@noctusai/lib/inputs";
@@ -370,6 +371,7 @@ export function PassoBotao({ passo, processoId, prefixo, destaque, item, catalog
     <div className={item ? "space-y-1" : "space-y-3"}>
       {botao}
       {bloqueado ? <p id={`${base}-bloq`} className={cx("text-sm text-muted-foreground", item && "px-3 pb-1")}>{bloqueado}</p> : null}
+      {bloqueado && passo.bloqueado_por ? <Link to={`/processos/${passo.bloqueado_por.processo_id}`} className={cx("ws-link text-sm font-semibold", item && "px-3 pb-1")} data-testid="bloqueado-link">Abrir a outra venda deste imóvel</Link> : null}
       {passo.aal2 && !bloqueado && !item ? <Meta>Para confirmar, vamos pedir o código de 6 números do aplicativo de segurança do seu celular.</Meta> : null}
 
       {!bloqueado && comGaveta ? (

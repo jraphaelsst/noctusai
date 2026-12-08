@@ -28,6 +28,7 @@
           "fase": "proposta",
           "estado": "devolvida_ao_corretor",
           "modalidade": null,
+          "arquivado": false,
           "desfecho": null,
           "status": {
             "codigo": "devolvida",
@@ -149,6 +150,8 @@
             "conceder_acesso": true,
             "encerrar": false,
             "reabrir": false,
+            "arquivar": true,
+            "desarquivar": false,
             "ver_financeiro": true,
             "definir_responsavel_prazo": true
           },
