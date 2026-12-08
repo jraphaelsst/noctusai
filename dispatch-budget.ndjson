@@ -573,3 +573,4 @@
 {"ts": "2026-12-08T05:16:59.312564+00:00", "slug": "pre-venda-leads", "agent": "test-engineer", "duration_minutes": 240.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
 {"ts": "2026-12-08T05:59:38.390152+00:00", "slug": "pre-venda-leads", "agent": "test-engineer", "duration_minutes": 10.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
 {"ts": "2026-12-08T07:24:09.256358+00:00", "slug": "reabrir-venda-imovel-ocupado", "agent": "test-engineer", "duration_minutes": 120.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
+{"ts": "2026-12-08T11:50:05.065020+00:00", "slug": "campo-de-provas-venda", "agent": "test-engineer", "duration_minutes": 242.0, "estimated_tokens": null, "outcome": "landed", "notes": "Orchestrator reverted a narrowed push trigger in campo-de-provas.yml before filing."}
