@@ -138,9 +138,10 @@ test("o responsavel muda de mao: as tarefas passam de uma pessoa para a outra, s
     try {
       await page.goto("/processos");
       await carregada(page);
-      await page.getByLabel("Procurar imóvel ou comprador").fill(NOME_T);
-      await page.waitForTimeout(1500);
-      await expect(page.getByText(NOME_T).first(), "a tarefa aparece em Minhas tarefas da nova responsavel").toBeVisible();
+      // her own tab ("Minhas tarefas") lists the sale, with her as the one it waits for (the search box only shows on long lists)
+      await expect(linhasDaLista(page).filter({ has: page.locator(`xpath=.`) }).first()).toBeVisible();
+      await expect.poll(async () => (await idsDaLista(page)).some((h) => h.includes(v.pid)), { message: "a tarefa aparece em Minhas tarefas da nova responsavel", timeout: 20_000 }).toBe(true);
+      await expect(page.getByTestId("lista-processos").getByText("Você").first()).toBeVisible();
     } finally { await ctx.close(); }
   } finally {
     await fetch(`${world.supabase_url}/rest/v1/processo_permissoes?org_id=eq.${org}&user_id=eq.${novo}&permissao=eq.processos.responsavel`, {
