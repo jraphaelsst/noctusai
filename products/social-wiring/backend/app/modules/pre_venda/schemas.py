@@ -31,6 +31,9 @@ class EntradaCfg(StrictHttpModel):
     #: leads whose submission day (`data_entrada`) is BEFORE this day open as `conferir` (imported, to be checked by a person); later ones open as `novo`
     conferir_ate: Optional[date] = None
     fontes: list[StrictStr] = Field(default_factory=list, max_length=30)
+    #: the roster broker (`lead_corretores.id`) under whom a lead waits until the coordination distributes it (the org's head). DATA: shown as
+    #: "Responsável" while a case has no broker, never an event, never a notification; validated against the roster when published.
+    responsavel_id: Optional[UUID] = None
 
 
 class MotivoCfg(StrictHttpModel):
@@ -139,6 +142,14 @@ class LeadNovoIn(StrictHttpModel):
         return (v.strip() or None) if v is not None else None
 
 
+class RemarcarIn(Base):
+    volta_em: date
+
+
+class DefinirPassoIn(Base):
+    texto: Optional[StrictStr] = Field(default=None, max_length=cat.PASSO_LIVRE_MAX)       # blank / null = back to the standard step
+
+
 class VazioIn(Base):
     pass
 
@@ -147,6 +158,7 @@ MODELOS: dict[str, type[Base]] = {
     "designar": DesignarIn, "marcar_visita": MarcarVisitaIn, "visita_resultado": VisitaResultadoIn, "continuar_conversa": ContinuarConversaIn,
     "marcar_sem_resposta": VazioIn, "cliente_respondeu": VazioIn, "tentar_depois": TentarDepoisIn, "encerrar": EncerrarIn, "reabrir": VazioIn,
     "registrar_proposta": ProcessoIn, "conferir": ConferirIn, "anotar": AnotarIn, "salvar_perfil": SalvarPerfilIn,
+    "remarcar": RemarcarIn, "definir_passo": DefinirPassoIn,
 }
 assert set(MODELOS) == set(cat.COMANDOS), "every command has a body model"
 

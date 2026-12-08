@@ -10,10 +10,10 @@
         "abas": {
           "encerrados": 0,
           "tarefas": 2,
-          "todos": 4
+          "todos": 5
         },
         "situacoes": {
-          "com_corretor": 1,
+          "com_corretor": 2,
           "conferir": 0,
           "conversando": 0,
           "encerrado": 0,
@@ -40,6 +40,7 @@
           "id": "00000000-0000-4000-8000-000000000001",
           "imovel": {
             "codigo": "AP001",
+            "referencia": "AP001",
             "titulo": "Apartamento 3 quartos",
             "valor_centavos": 45000000
           },
@@ -63,6 +64,7 @@
           "id": "00000000-0000-4000-8000-000000000003",
           "imovel": {
             "codigo": "AP001",
+            "referencia": "AP001",
             "titulo": "Apartamento 3 quartos",
             "valor_centavos": 45000000
           },

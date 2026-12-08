@@ -57,6 +57,8 @@ def construir() -> dict[str, Any]:
                ("visita_resultado", {"aconteceu": True}, GERENTE), ("continuar_conversa", {"proximo_passo": "x", "volta_em": m.dia(3)}, GERENTE),
                ("marcar_sem_resposta", {}, GERENTE), ("cliente_respondeu", {}, GERENTE), ("tentar_depois", {"volta_em": m.dia(6)}, GERENTE),
                ("designar", {"corretor_id": BR_B}, COORD), ("salvar_perfil", {"campos": {"regiao": "Centro"}}, GERENTE),
+               ("definir_passo", {"texto": "Mandar a planta"}, GERENTE), ("remarcar", {"volta_em": m.dia(9)}, GERENTE), ("definir_passo", {"texto": ""}, GERENTE),
+               ("definir_passo", {"texto": "Ligar de novo"}, GERENTE), ("tentar_depois", {"volta_em": m.dia(10)}, GERENTE),
                ("registrar_proposta", {"processo_id": str(uuid.uuid4())}, GERENTE)]
     for cmd, corpo, quem in jornada:
         m.ok(cid, cmd, corpo, quem)

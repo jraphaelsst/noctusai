@@ -1,0 +1,23 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/pre-venda/imoveis/AP004"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "captador": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "nome": "Corretor B",
+          "origem": "agenciador"
+        },
+        "codigo": "AP004",
+        "conhecido": true,
+        "sugerido": "00000000-0000-4000-8000-000000000001",
+        "titulo": "Casa de condomínio com piscina"
+      }
+    },
+    "status": 200
+  }
+}

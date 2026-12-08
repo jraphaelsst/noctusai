@@ -56,6 +56,7 @@
           }
         ],
         "atrasado_dias": 0,
+        "captador": null,
         "caso_anterior_id": null,
         "cliente": {
           "nome": "Pessoa 1",
@@ -92,14 +93,20 @@
         "id": "00000000-0000-4000-8000-000000000001",
         "imovel": {
           "codigo": "AP001",
+          "referencia": "AP001",
           "titulo": "Apartamento 3 quartos",
           "valor_centavos": 45000000
         },
         "origem": {
           "fonte": "meta",
-          "rotulo": "meta"
+          "rotulo": "Meta"
         },
+        "passo_livre": null,
+        "passo_padrao": "Perguntar ao corretor",
         "perfil": {},
+        "perfil_campanha": {
+          "imovel_visto": "Apartamento 3 quartos (AP001)"
+        },
         "processos": [],
         "proposta_sugerida": {
           "cliente_id": "00000000-0000-4000-8000-000000000004",
@@ -113,6 +120,7 @@
         "proximo_passo": null,
         "reentrada_em": null,
         "reentradas": 0,
+        "responsavel": null,
         "rotulo": "Com o corretor",
         "situacao": "com_corretor",
         "situacao_desde": "2026-12-01T12:00:01+00:00",

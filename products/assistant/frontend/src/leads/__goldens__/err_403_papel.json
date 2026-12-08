@@ -1,7 +1,7 @@
 {
   "request": {
     "body": {
-      "data": "2026-12-09",
+      "data": "2026-12-10",
       "expected_version": 1
     },
     "method": "POST",

@@ -22,7 +22,7 @@ from pydantic import ValidationError
 from noctusai_lib.domain.event_store import ANY_VERSION, NewEvent
 from noctusai_lib.primitives.accents import fold_accents
 
-from . import acoes, catalogo as cat, domain, schemas
+from . import acoes, catalogo as cat, domain, ficha, schemas
 from .domain import Caller, Caso, Ctx
 from .errors import conflito, erro, invalido, lista_422, nao_encontrado, proibido
 from .fontes import Fontes
@@ -172,6 +172,8 @@ class PreVendaServico:
             conteudo = schemas.ConfigConteudo.model_validate(entrada.conteudo)
         except ValidationError as exc:
             raise lista_422(json.loads(exc.json(include_url=False, include_context=False))) from None
+        if conteudo.entrada.responsavel_id is not None and str(conteudo.entrada.responsavel_id) not in {c["id"] for c in self.fontes.corretores(caller.org_id) if c.get("ativo", True)}:
+            raise lista_422([{"loc": ["conteudo", "entrada", "responsavel_id"], "msg": "Escolha uma pessoa ativa da lista de corretores.", "type": "value_error"}])
         atual, _, _ = self.config(caller.org_id)
         if entrada.versao_base != atual:
             raise conflito("versao_desatualizada", versao_atual=atual)
@@ -318,8 +320,24 @@ class PreVendaServico:
     def _imovel(self, codigo: Optional[str], imoveis: dict[str, dict[str, Any]]) -> Optional[dict[str, Any]]:
         if not codigo:
             return None
-        i = imoveis.get(codigo) or {}
-        return {"codigo": codigo, "titulo": i.get("titulo"), "valor_centavos": i.get("valor_centavos")}
+        i = imoveis.get(codigo)
+        # a launch name with no Vista record is shown as the property's NAME: no reference, no error
+        return {"codigo": codigo, "titulo": i.get("titulo") if i else codigo, "valor_centavos": (i or {}).get("valor_centavos"),
+                "referencia": ficha.referencia_do_imovel(codigo, i)}
+
+    def imovel_ficha(self, caller: Caller, codigo: str) -> dict[str, Any]:
+        """What a form may suggest once a property is named: its name, reference and captador. Reads only what the intake already stored."""
+        self._so_equipe(caller)
+        org = caller.org_id
+        canonico = self.fontes.resolver_imovel(org, codigo)
+        if canonico is None:
+            return {"conhecido": False, "codigo": None, "titulo": None, "captador": None}
+        imoveis, linhas, roster = _juntos(lambda: self.fontes.imoveis(org, [canonico]), lambda: self.fontes.corretores_dos_imoveis(org, [canonico.strip().upper()]),
+                                          lambda: self.fontes.corretores(org))
+        row = imoveis.get(canonico)
+        ativos = {c["id"]: c["nome"] for c in roster if c.get("ativo", True)}
+        cap = ficha.captador_do_imovel(row, linhas.get(canonico.strip().upper(), []), ativos)
+        return {"conhecido": row is not None, "codigo": canonico, "titulo": (row or {}).get("titulo"), "captador": cap, "sugerido": ficha.sugerivel(cap)}
 
     # ------------------------------------------------------------------ the case body
 
@@ -350,6 +368,12 @@ class PreVendaServico:
             return "O cliente respondeu"
         if t == "adiado":
             return f"Adiado para {_dm(d.get('volta_em'))}"
+        if t == "retorno_remarcado":
+            return f"Próxima data mudada para {_dm(d.get('volta_em'))}"
+        if t == "proximo_passo_escrito":
+            return f"Próximo passo escrito: {texto('passo_id') or ''}".strip()
+        if t == "proximo_passo_limpo":
+            return "Próximo passo voltou ao padrão"
         if t == "situacao_conferida":
             return f"Situação conferida: {rot.get(d.get('situacao') or '') or cat.ROTULOS_SITUACAO.get(d.get('situacao') or '', '?')}"
         if t == "caso_encerrado":
@@ -376,11 +400,13 @@ class PreVendaServico:
         versao, cfg, existe = triple if triple else (None, None, None)
         lidos = _juntos(
             (lambda: self.config(org)) if previo is None else (lambda: (versao, cfg, existe)), lambda: self.repo.ler_dossie(org, caso.id),
-            lambda: self.fontes.pessoas(org, [caso.cliente_id] if caso.cliente_id else []),
+            lambda: self.fontes.ficha(org, [caso.cliente_id] if caso.cliente_id else [], caso.lead_ids,
+                                      [caso.imovel_codigo.strip().upper()] if caso.imovel_codigo else []),
             (lambda: self.fontes.corretores(org)) if previo is None else (lambda: roster),
             lambda: self.fontes.imoveis(org, [caso.imovel_codigo] if caso.imovel_codigo else []),
             lambda: self._nomes(org, {e["ator_id"] or "" for e in caso.eventos}))
-        (versao, cfg, existe), dossie, pessoas, roster, imoveis, atores = lidos
+        (versao, cfg, existe), dossie, extra, roster, imoveis, atores = lidos
+        pessoas, leads, rotulos, do_imovel = extra["pessoas"], extra["leads"], extra["rotulos"], extra["do_imovel"]
         pessoa = pessoas.get(caso.cliente_id or "", {})
         nomes_corretor = {c["id"]: c["nome"] for c in roster}
         rot, hoje = cfg.rotulos.situacoes, domain.hoje_de(self.clock())
@@ -393,18 +419,27 @@ class PreVendaServico:
         historico = [{"quando": _t(e["em"]), "autor": "Sistema" if e["ator_kind"] == "system" else (atores.get(e["ator_id"] or "") or None),
                       "texto": self._texto_evento(e, nomes_corretor, corpos, rot, motivos)} for e in reversed(caso.eventos)]
         passo = (corpos.get(caso.proximo_passo_id or "") or {}).get("texto") if caso.situacao == "conversando" else None
+        livre = (corpos.get(caso.passo_livre_id or "") or {}).get("texto") if caso.passo_livre_id and domain._acompanhavel(caso) else None
+        ativos = {c["id"]: c["nome"] for c in roster if c.get("ativo", True)}
+        imovel_row = imoveis.get(caso.imovel_codigo or "")
+        campanha = ficha.perfil_da_campanha((ficha.lead_mais_novo(leads) or {}).get("qualificacao_form"), caso.imovel_codigo, imovel_row)
+        captador = ficha.captador_do_imovel(imovel_row, do_imovel.get((caso.imovel_codigo or "").strip().upper(), []), ativos)
+        tarefa = domain.tarefa_de(caso.situacao, caso.volta_em, hoje)
         encerramento = self._encerramento(caso.encerramento, caso.motivo_chave, motivos)
         if encerramento is not None:
             encerramento["motivo_texto"] = (corpos.get(caso.motivo_id or "") or {}).get("texto")
         corretor = {"id": caso.corretor_id, "nome": nomes_corretor.get(caso.corretor_id or "")} if caso.corretor_id else None
         return {
             "id": caso.id, "versao": caso.versao, "cliente": {"nome": pessoa.get("nome"), "telefone": pessoa.get("telefone")},
-            "origem": {"fonte": caso.fonte, "rotulo": caso.fonte}, "imovel": imovel,
+            "origem": {"fonte": caso.fonte, "rotulo": ficha.nome_da_origem(caso.fonte, rotulos)}, "imovel": imovel,
             "situacao": caso.situacao, "rotulo": rot.get(caso.situacao) or cat.ROTULOS_SITUACAO[caso.situacao],
-            "tarefa": domain.tarefa_de(caso.situacao, caso.volta_em, hoje), "corretor": corretor, "volta_em": caso.volta_em,
+            "tarefa": (livre or tarefa) if tarefa else None, "corretor": corretor, "volta_em": caso.volta_em,
             "atrasado_dias": domain.atraso_dias(caso.situacao, caso.volta_em, hoje), "visitas": caso.visitas, "visita_em": caso.visita_em,
             "entrou_em": _t(caso.entrou_em), "situacao_desde": _t(caso.situacao_desde), "reentradas": caso.reentradas, "reentrada_em": _t(caso.reentrada_em),
             "terminal": caso.terminal, "encerramento": encerramento, "caso_anterior_id": caso.caso_anterior_id, "proximo_passo": passo, "perfil": dossie["criterios"],
+            "perfil_campanha": {k: v for k, v in campanha.items() if k not in dossie["criterios"]},
+            "passo_livre": livre, "passo_padrao": cat.TAREFA_DA_SITUACAO.get(caso.situacao) if domain._acompanhavel(caso) else None,
+            "captador": captador, "responsavel": ficha.responsavel_do_caso(caso.corretor_id, caso.aberto, str(cfg.entrada.responsavel_id) if cfg.entrada.responsavel_id else None, ativos),
             "historico": historico, "acoes": lista_acoes, "processos": list(caso.processos),
             "proposta_sugerida": {"cliente_id": caso.cliente_id, "cliente_nome": pessoa.get("nome"), "imovel_codigo": caso.imovel_codigo,
                                   "imovel_titulo": (imovel or {}).get("titulo"), "valor_centavos": (imovel or {}).get("valor_centavos"),
@@ -455,9 +490,10 @@ class PreVendaServico:
         if aba == "tarefas":
             sel.sort(key=lambda r: (-domain.atraso_dias(r["situacao"], r.get("volta_em"), hoje), str(r["entrou_em"])))
         pagina = sel[inicio:inicio + limite]
-        pessoas_pagina, imoveis = _juntos(
+        pessoas_pagina, imoveis, livres = _juntos(
             lambda: pessoas if busca else self.fontes.pessoas(caller.org_id, [r["cliente_id"] for r in pagina if r.get("cliente_id")]),
-            lambda: self.fontes.imoveis(caller.org_id, [r["imovel_codigo"] for r in pagina if r.get("imovel_codigo")]))
+            lambda: self.fontes.imoveis(caller.org_id, [r["imovel_codigo"] for r in pagina if r.get("imovel_codigo")]),
+            lambda: self.repo.ler_corpos(caller.org_id, [str(r["passo_livre_id"]) for r in pagina if r.get("passo_livre_id")]))   # one read for the whole page
         pessoas = pessoas_pagina
         rot = cfg.rotulos.situacoes
         motivos = {m.chave: (m.rotulo or m.chave) for m in cfg.motivos}
@@ -466,12 +502,18 @@ class PreVendaServico:
             cid = str(r["corretor_id"]) if r.get("corretor_id") else None
             itens.append({"id": str(r["caso_id"]), "cliente": {"nome": (pessoas.get(r.get("cliente_id") or "") or {}).get("nome")},
                           "imovel": self._imovel(r.get("imovel_codigo"), imoveis), "situacao": r["situacao"],
-                          "rotulo": rot.get(r["situacao"]) or cat.ROTULOS_SITUACAO[r["situacao"]], "tarefa": domain.tarefa_de(r["situacao"], r.get("volta_em"), hoje),
+                          "rotulo": rot.get(r["situacao"]) or cat.ROTULOS_SITUACAO[r["situacao"]], "tarefa": self._tarefa_da_linha(r, livres, hoje),
                           "corretor": {"id": cid, "nome": nomes_corretor.get(cid)} if cid else None,
                           "volta_em": domain.parse_dia(r.get("volta_em")).isoformat() if domain.parse_dia(r.get("volta_em")) else None,
                           "atrasado_dias": domain.atraso_dias(r["situacao"], r.get("volta_em"), hoje), "visitas": int(r.get("visitas") or 0),
                           "entrou_em": _t(r["entrou_em"]), "encerramento": self._encerramento(r.get("encerramento"), r.get("motivo_chave"), motivos)})
         return {"itens": itens, "contagens": contagens, "cursor": _proximo(inicio, limite, len(sel))}
+
+    @staticmethod
+    def _tarefa_da_linha(r: dict[str, Any], livres: dict[str, dict[str, Any]], hoje: Any) -> Optional[str]:
+        """The task wording of a row: the free next step of THAT case when it is written (and the case has a task today), else the standard one."""
+        tarefa = domain.tarefa_de(r["situacao"], r.get("volta_em"), hoje)
+        return ((livres.get(str(r.get("passo_livre_id") or "")) or {}).get("texto") or tarefa) if tarefa else None
 
     # ------------------------------------------------------------------ numbers
 
@@ -525,7 +567,7 @@ class PreVendaServico:
             lambda: self.repo.ler_idempotencia(caller.org_id, caller.user_id, chave), lambda: self.fontes.corretores(caller.org_id))
         if not (existe and cfg.ativo):
             raise proibido("modulo_desligado")
-        if not domain.pode_comando(caller, comando):
+        if not domain.pode_no_caso(caller, comando, caso):
             raise proibido()
         if (r := self._replay_de(anterior, h)) is not None:
             return r

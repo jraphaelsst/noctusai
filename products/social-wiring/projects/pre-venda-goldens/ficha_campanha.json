@@ -1,0 +1,140 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "acoes": [
+          {
+            "campos": [
+              {
+                "chave": "corretor_id",
+                "obrigatorio": true,
+                "opcoes": [
+                  {
+                    "rotulo": "Corretor A",
+                    "valor": "00000000-0000-4000-8000-000000000003"
+                  },
+                  {
+                    "rotulo": "Corretor B",
+                    "valor": "00000000-0000-4000-8000-000000000002"
+                  }
+                ],
+                "tipo": "corretor"
+              }
+            ],
+            "comando": "designar",
+            "principal": true,
+            "rotulo": "Escolher o corretor"
+          },
+          {
+            "campos": [
+              {
+                "chave": "texto",
+                "obrigatorio": true,
+                "tipo": "texto_longo"
+              }
+            ],
+            "comando": "anotar",
+            "rotulo": "Anotar"
+          },
+          {
+            "campos": [
+              {
+                "chave": "campos",
+                "obrigatorio": false,
+                "tipo": "objeto"
+              }
+            ],
+            "comando": "salvar_perfil",
+            "rotulo": "Salvar perfil"
+          },
+          {
+            "campos": [
+              {
+                "chave": "texto",
+                "obrigatorio": false,
+                "tipo": "texto"
+              }
+            ],
+            "comando": "definir_passo",
+            "rotulo": "Escrever o próximo passo"
+          }
+        ],
+        "atrasado_dias": 0,
+        "captador": {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "nome": "Corretor B",
+          "origem": "agenciador"
+        },
+        "caso_anterior_id": null,
+        "cliente": {
+          "nome": "Pessoa 4",
+          "telefone": "+5511900000000"
+        },
+        "corretor": null,
+        "encerramento": null,
+        "entrou_em": "2026-12-01T12:00:00+00:00",
+        "historico": [
+          {
+            "autor": "Sistema",
+            "quando": "2026-12-01T12:00:00+00:00",
+            "texto": "Lead recebido"
+          }
+        ],
+        "id": "00000000-0000-4000-8000-000000000001",
+        "imovel": {
+          "codigo": "AP004",
+          "referencia": "AP004",
+          "titulo": "Casa de condomínio com piscina",
+          "valor_centavos": 90000000
+        },
+        "origem": {
+          "fonte": "meta",
+          "rotulo": "Meta"
+        },
+        "passo_livre": null,
+        "passo_padrao": "Escolher o corretor",
+        "perfil": {},
+        "perfil_campanha": {
+          "faixa_valor": "Até R$ 900 mil",
+          "imovel_visto": "Casa de condomínio com piscina (AP004)",
+          "operacao": "comprar",
+          "prazo": "Pesquisando",
+          "quartos": "3 quartos",
+          "regiao": "Granja Viana"
+        },
+        "processos": [],
+        "proposta_sugerida": {
+          "cliente_id": "00000000-0000-4000-8000-000000000004",
+          "cliente_nome": "Pessoa 4",
+          "corretor_id": null,
+          "corretor_nome": null,
+          "imovel_codigo": "AP004",
+          "imovel_titulo": "Casa de condomínio com piscina",
+          "valor_centavos": 90000000
+        },
+        "proximo_passo": null,
+        "reentrada_em": null,
+        "reentradas": 0,
+        "responsavel": {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "nome": "Corretor A"
+        },
+        "rotulo": "Novo",
+        "situacao": "novo",
+        "situacao_desde": "2026-12-01T12:00:00+00:00",
+        "tarefa": "Escolher o corretor",
+        "terminal": false,
+        "versao": 1,
+        "visita_em": null,
+        "visitas": 0,
+        "volta_em": null
+      }
+    },
+    "status": 200
+  }
+}

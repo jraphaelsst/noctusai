@@ -113,9 +113,32 @@
             ],
             "comando": "salvar_perfil",
             "rotulo": "Salvar perfil"
+          },
+          {
+            "campos": [
+              {
+                "chave": "volta_em",
+                "obrigatorio": true,
+                "tipo": "data"
+              }
+            ],
+            "comando": "remarcar",
+            "rotulo": "Mudar a próxima data"
+          },
+          {
+            "campos": [
+              {
+                "chave": "texto",
+                "obrigatorio": false,
+                "tipo": "texto"
+              }
+            ],
+            "comando": "definir_passo",
+            "rotulo": "Escrever o próximo passo"
           }
         ],
         "atrasado_dias": 0,
+        "captador": null,
         "caso_anterior_id": null,
         "cliente": {
           "nome": "Pessoa 2",
@@ -152,14 +175,20 @@
         "id": "00000000-0000-4000-8000-000000000001",
         "imovel": {
           "codigo": "AP002",
-          "titulo": null,
+          "referencia": null,
+          "titulo": "AP002",
           "valor_centavos": null
         },
         "origem": {
           "fonte": "meta",
-          "rotulo": "meta"
+          "rotulo": "Meta"
         },
+        "passo_livre": null,
+        "passo_padrao": "Perguntar ao corretor",
         "perfil": {},
+        "perfil_campanha": {
+          "imovel_visto": "AP002"
+        },
         "processos": [],
         "proposta_sugerida": {
           "cliente_id": "00000000-0000-4000-8000-000000000003",
@@ -167,12 +196,13 @@
           "corretor_id": "00000000-0000-4000-8000-000000000002",
           "corretor_nome": "Corretor A",
           "imovel_codigo": "AP002",
-          "imovel_titulo": null,
+          "imovel_titulo": "AP002",
           "valor_centavos": null
         },
         "proximo_passo": null,
         "reentrada_em": null,
         "reentradas": 0,
+        "responsavel": null,
         "rotulo": "Com o corretor",
         "situacao": "com_corretor",
         "situacao_desde": "2026-12-01T12:00:00+00:00",

@@ -1,0 +1,23 @@
+{
+  "request": {
+    "body": {
+      "expected_version": 5,
+      "volta_em": "2026-12-08"
+    },
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/remarcar"
+  },
+  "response": {
+    "body": {
+      "campos": [
+        {
+          "chave": "volta_em",
+          "mensagem": "A data não pode ser anterior a hoje."
+        }
+      ],
+      "code": "campo_invalido",
+      "detail": "A data não pode ser anterior a hoje."
+    },
+    "status": 422
+  }
+}

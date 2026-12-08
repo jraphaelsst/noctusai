@@ -154,7 +154,7 @@ def test_toda_rota_declara_o_tier_service():
     arvore = ast.parse((pathlib.Path(__file__).resolve().parents[3] / "app" / "modules" / "pre_venda" / "router.py").read_text())
     rotas = [f for f in ast.walk(arvore) if isinstance(f, ast.AsyncFunctionDef) and any(
         isinstance(d, ast.Call) and getattr(d.func, "attr", "") in ("get", "post", "put") for d in f.decorator_list)]
-    assert len(rotas) == 12
+    assert len(rotas) == 13
     for f in rotas:
         tiers = [d for d in f.decorator_list if isinstance(d, ast.Call) and getattr(d.func, "id", "") == "access_tier"]
         assert tiers and tiers[0].args[0].value == "service", f.name

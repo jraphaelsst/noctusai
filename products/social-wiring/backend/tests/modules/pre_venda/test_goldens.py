@@ -70,7 +70,7 @@ def construir() -> dict[str, dict[str, Any]]:
     m = Mundo()
     g = Colecao()
     m.configurar(motivos=[{"chave": "sem_interesse", "rotulo": "Sem interesse"}, {"chave": "comprou_outro", "rotulo": "Comprou com outra pessoa"}],
-                 entrada={"ativo": True, "desde": DESDE.isoformat(), "conferir_ate": "2026-12-07", "fontes": ["meta"]})
+                 entrada={"ativo": True, "desde": DESDE.isoformat(), "conferir_ate": "2026-12-07", "fontes": ["meta"], "responsavel_id": BR_A})
 
     g.cap("eu_coordenacao", m.get("/eu", COORD))
     g.cap("eu_membro_sem_papel", m.get("/eu", MEMBRO))
@@ -123,6 +123,26 @@ def construir() -> dict[str, dict[str, Any]]:
     g.cap("ficha_conferir", m.get(f"/{antigo}", GERENTE))
     g.cap("lista_tarefas_dono", m.get("?aba=tarefas", DONO))
     cmd("conferir", {"situacao": "visita_marcada", "data": m.dia(2), "corretor_id": BR_B}, GERENTE, caso=antigo)
+
+    # the ficha of a campaign lead: the reference apart, the campaign answers, the captador, who it waits under; then the two icons
+    versao = lambda c: m.servico.carregar(ORG, c).versao  # noqa: E731
+    m.fontes.adicionar_imovel(ORG, "AP004", "Casa de condomínio com piscina", 90000000, dormitorios=3, cidade="Cotia", finalidades=["venda"],
+                              corretores=[{"codigo": "10", "nome": "Corretor A", "agenciador": False}, {"codigo": "20", "nome": "Corretor B", "agenciador": True}])
+    m.fontes.adicionar_corretor_do_imovel(ORG, "AP004", BR_A, papel="principal", principal_origem="vista", vista_codigo="10", nome="Corretor A")
+    m.fontes.adicionar_corretor_do_imovel(ORG, "AP004", BR_B, papel="parceiro", vista_codigo="20", nome="Corretor B")
+    campanha = m.caso(imovel="AP004")
+    m.fontes.leads[-1]["qualificacao_form"] = {"orcamento_texto": "Até R$ 900 mil", "fase_compra_texto": "Pesquisando",
+                                               "regiao_interesse": {"pergunta": "Qual região?", "resposta": "Granja Viana", "confirmou": None}}
+    g.cap("imovel_ficha", m.get("/imoveis/AP004", COORD))
+    g.cap("ficha_campanha", m.get(f"/{campanha}", COORD))
+    m.ok(campanha, "designar", {"corretor_id": BR_B}, COORD)
+    m.relogio.avancar(days=1)
+    cmd("remarcar", {"volta_em": m.dia(5)}, GERENTE, caso=campanha)
+    cmd("definir_passo", {"texto": "Mandar a planta pelo WhatsApp do corretor"}, GERENTE, caso=campanha)
+    g.cap("lista_tarefas_passo_livre", m.get("?aba=todos", GERENTE))
+    cmd("definir_passo", {"texto": ""}, GERENTE, "cmd_definir_passo_limpar", caso=campanha)
+    g.cap("err_403_remarca_coordenacao", m.chamar("POST", f"/{campanha}/comandos/remarcar", COORD, {"volta_em": m.dia(7), "expected_version": versao(campanha)}))
+    g.cap("err_422_remarcar_passado", m.chamar("POST", f"/{campanha}/comandos/remarcar", GERENTE, {"volta_em": m.dia(-1), "expected_version": versao(campanha)}))
 
     novo = m.caso(imovel="AP003")
     g.cap("lista_todos_filtrada", m.get(f"?aba=todos&corretor={BR_A}&situacao=visita_marcada", LEITOR))

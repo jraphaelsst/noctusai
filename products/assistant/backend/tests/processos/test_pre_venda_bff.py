@@ -26,6 +26,7 @@ ROTAS = [
     ("get", "/api/pre-venda/corretores"),
     ("get", "/api/pre-venda/numeros"),
     ("get", "/api/pre-venda/origens"),
+    ("get", "/api/pre-venda/imoveis/ONE0001"),
     ("post", "/api/pre-venda/leads"),
     ("get", f"/api/pre-venda/{CID}"),
     ("post", f"/api/pre-venda/{CID}/comandos/designar"),
@@ -98,7 +99,7 @@ def test_sw_401_is_a_503_never_a_401(client, fake_sw):
 
 @pytest.mark.parametrize("rota", [
     "/api/pre-venda/conversa", f"/api/pre-venda/{CID}/conversa", f"/api/pre-venda/{CID}/segredo", f"/api/pre-venda/{CID}/comandos/Bad-Name",
-    "/api/pre-venda/not-a-uuid", f"/api/pre-venda/{CID}/comandos/designar/extra", "/api/pre-venda/equipe/not-a-uuid",
+    "/api/pre-venda/not-a-uuid", f"/api/pre-venda/{CID}/comandos/designar/extra", "/api/pre-venda/equipe/not-a-uuid", "/api/pre-venda/imoveis/a b", "/api/pre-venda/imoveis/x/y",
 ])
 def test_paths_outside_the_contract_are_404_and_never_reach_sw(client, fake_sw, rota):
     assert client.get(rota).status_code == 404
