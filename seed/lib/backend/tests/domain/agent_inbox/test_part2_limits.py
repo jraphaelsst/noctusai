@@ -51,7 +51,7 @@ def test_p3_an_event_on_its_last_attempt_runs_alone_and_a_poison_one_goes_dead_w
     env = make_env(max_attempts=2)
     env.enable()
     env.receive("poison")
-    assert env.svc.run_next(boom, "w1", org_id=ORG_A).failed  # attempt 1 of 2 used
+    assert env.svc.run_next(boom, "w1", org_id=ORG_A).status == "failed"  # attempt 1 of 2 used
     env.receive("healthy-1")
     env.receive("healthy-2")
     run = claim(env, "w2")
