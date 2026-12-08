@@ -212,9 +212,13 @@ class FakeEventStore:
     """In memory, thread-safe, every append committed at once (so every event is immediately settled).
 
     Read models are dicts in `self.tables` (create with `create_table`); checkpoints live in the store and are
-    exposed through `FakeCheckpointStore(store)` -- the same state `run_projection` moves."""
+    exposed through `FakeCheckpointStore(store)` -- the same state `run_projection` moves.
 
-    def __init__(self) -> None:
+    `clock` stamps `recorded_at`, and `occurred_at` when the event brings none (default: the real time). A test that
+    freezes its service's clock passes the same one here, or the two drift apart as real days go by."""
+
+    def __init__(self, clock: Optional[Callable[[], datetime]] = None) -> None:
+        self._clock = clock
         self._lock = threading.RLock()
         self._streams: dict[tuple[str, str], dict] = {}
         self._events: list[StoredEvent] = []
@@ -223,6 +227,9 @@ class FakeEventStore:
         self.tables: dict[str, dict] = {}
         self.projections: dict[str, dict] = {}
         self.checkpoints: dict[str, Checkpoint] = {}
+
+    def _stamp(self) -> str:
+        return self._clock().isoformat() if self._clock else _now()
 
     # read-model helpers (test + consumer setup)
     def create_table(self, name: str) -> dict:
@@ -265,8 +272,8 @@ class FakeEventStore:
                 StoredEvent(global_position=len(self._events) + i + 1, event_id=str(e.event_id), org_id=org,
                             stream_type=stream_type, stream_id=sid, version=current + i + 1, event_type=e.event_type,
                             schema_version=e.schema_version, data=copy.deepcopy(dict(e.data)),
-                            metadata=copy.deepcopy(dict(e.metadata)), occurred_at=_iso(e.occurred_at),
-                            recorded_at=_now(), tx_id=self._tx)
+                            metadata=copy.deepcopy(dict(e.metadata)), occurred_at=self._stamp() if e.occurred_at is None else _iso(e.occurred_at),
+                            recorded_at=self._stamp(), tx_id=self._tx)
                 for i, e in enumerate(events)
             ]
             # sync projections run "inside the transaction": on failure every touched table is restored

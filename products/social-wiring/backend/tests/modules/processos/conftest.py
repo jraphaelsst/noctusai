@@ -7,6 +7,7 @@ the authorization matrix, the domain -- is the production code.
 """
 from __future__ import annotations
 
+import itertools
 import json
 import time
 import uuid
@@ -78,12 +79,20 @@ async def fake_get_auth_context(request: Request) -> AuthContext:
                        api_token_id="tk", issuer=t["issuer"])
 
 
+def _relogio_dos_eventos(clock):
+    """The world's (often frozen) clock for its events: just behind `now`, one microsecond further per append, so order survives a frozen clock."""
+    if clock is None:
+        return None
+    n = itertools.count()
+    return lambda: clock() - timedelta(seconds=1) + timedelta(microseconds=next(n))
+
+
 class Mundo:
     """Everything a test needs: the client, the stores, a signer and call helpers."""
 
     def __init__(self, clock=None, regras_itbi=None) -> None:
         self.chave_privada = Ed25519PrivateKey.generate()
-        self.es = FakeEventStore()
+        self.es = FakeEventStore(clock=_relogio_dos_eventos(clock))
         registrar_projecoes_fake(self.es)
         self.imoveis = [
             {"org_id": ORG, "codigo": "AP001", "titulo": "Apartamento 1", "bairro": "Centro", "valor_tabela_centavos": 100_000_000, "corretor_principal": None},
@@ -157,6 +166,7 @@ class Mundo:
     # -- domain shortcuts
 
     def registrar(self, user: str = CORRETOR_A, **over: Any) -> str:
+        over.setdefault("validade", (self.servico.hoje() + timedelta(days=10)).isoformat())      # the world's day, not the runner's: the clock may be frozen
         r = self.post("", proposta(**over), user)
         assert r.status_code == 201, r.text
         return r.json()["data"]["processo_id"]
