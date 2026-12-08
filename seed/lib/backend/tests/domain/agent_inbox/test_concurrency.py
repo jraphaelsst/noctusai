@@ -540,8 +540,8 @@ def test_two_erasures_of_one_person_run_one_after_the_other_and_the_second_finds
     a.commit()
     ss.finish_threaded(t)
     b.commit()
-    assert box["out"]["inboxes"] == 0 and box["out"]["events"] == 0
-    assert ss.count("events", "event = 'subject_erased'") == 2
+    assert box["out"]["found"] is False and box["out"]["events"] == 0
+    assert ss.count("events", "event = 'subject_erased'") == 1  # the second matched nothing: no record of an erasure
 
 
 def test_public_anon_and_authenticated_execute_no_helper_and_service_role_runs_every_rpc(ss):
@@ -594,4 +594,4 @@ def test_a_decision_racing_an_erasure_stores_no_free_text(ss):
     ss.finish_threaded(t)
     b.commit()
     assert box["out"]["accepted"] is False
-    assert ss.count("approvals", "decided_reason IS NOT NULL") == 0 and ss.count("events", "reason LIKE '%Jane%'") == 0
+    assert ss.count("approvals", "decided_reason IS NOT NULL") == 0 and ss.count("events", "position('Jane' in coalesce(reason, '')) > 0") == 0
