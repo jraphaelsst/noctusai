@@ -103,8 +103,8 @@ export async function conferirVista(page: Page, m: Modulo, v: Vista, id: string,
 }
 
 /** Both ways of reading, one after the other; `ms` is how long the screen may take to get there (a cache write is immediate). */
-export async function conferirNasDuas(page: Page, m: Modulo, id: string, esperado: { coluna: string; rotulo: string } | null, ms: number): Promise<string | null> {
-  for (const v of ["Lista", "Kanban"] as const) {
+export async function conferirNasDuas(page: Page, m: Modulo, id: string, esperado: { coluna: string; rotulo: string } | null, ms: number, vistas: readonly Vista[] = ["Lista", "Kanban"]): Promise<string | null> {
+  for (const v of vistas) {
     await vista(page, v);
     let erro: string | null = "nao conferido";
     const fim = Date.now() + ms;
