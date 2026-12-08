@@ -18,7 +18,7 @@ class SendSink(Protocol):
 class OutboxSendSink:
     """`SendSink` over the outbox organ: one `enfileirar` per run, keyed by the run's idempotency key, carrying a REFERENCE only
     (`run_id`, `agent_key`, `hop`). The outbox's own per-org switch (default OFF) still decides whether the message leaves or stays
-    `retido`. The host's delivery handler resolves the content with `resolve_send(org, run_id)` and skips the message when it returns None."""
+    `retido`. Hosts register `AgentSendDelivery` (delivery.py) as the destination's outbox handler: it resolves the content at delivery, refuses an erased / expired / stale run for good, and returns codes only. Do not write a handler of your own around `resolve_send`."""
 
     def __init__(self, outbox: Any, *, destino: str, operacao: str, autor: str = "agent_inbox") -> None:
         self._outbox, self._destino, self._operacao, self._autor = outbox, destino, operacao, autor

@@ -108,7 +108,7 @@ class Sessions:
 
     def receive(self, sid: str, *, subject: str = "s1", at: float = 1, conn=None) -> dict:
         return self.rpc(conn or self.admin, "receive", {"agent_key": AGENT, "subject_key": subject, "kind": "alert", "source": "src",
-                                                         "source_id": sid, "now": T(at), "max_hop": 3})
+                                                         "source_id": sid, "now": T(at), "max_hop": 3, "pepper": "test-pepper-0123456789"})
 
     def claim(self, worker: str = "w", *, at: float = 2, conn=None, **kw) -> dict:
         return self.rpc(conn or self.admin, "claim", {"worker_id": worker, "agent_key": AGENT, "now": T(at), "lease_s": 300,
@@ -521,7 +521,7 @@ def test_a_receive_that_comes_during_an_erasure_waits_and_then_opens_a_new_inbox
     b, a = ss.conn(), ss.conn()
     assert ss.rpc(b, "erase_subject", erase_row(2))["inboxes"] == 1
     t, box = ss.threaded(a, "receive", {"agent_key": AGENT, "subject_key": "s1", "kind": "alert", "source": "src", "source_id": "e2",
-                                         "now": T(3), "max_hop": 3})
+                                         "now": T(3), "max_hop": 3, "pepper": "test-pepper-0123456789"})
     ss.await_lock(a, t)
     b.commit()
     ss.finish_threaded(t)

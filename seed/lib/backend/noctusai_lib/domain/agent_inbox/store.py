@@ -298,8 +298,11 @@ class FakeInboxLedger:
                 raise LedgerInvalid(ERR_INVALID)  # the prefix of an erased subject belongs to the organ
             if _payload_bytes(row.get("payload")) > int(row.get("max_payload_bytes", 2_147_483_647)):
                 raise PayloadTooLarge(ERR_PAYLOAD_TOO_LARGE)
-            pepper = str(row.get("pepper") or "")
-            if pepper and (org, tombstone_digest(pepper, org, agent, source, sid)) in self._tombstones:
+            pepper, prev = str(row.get("pepper") or ""), str(row.get("pepper_prev") or "")
+            if not pepper and any(o == org for o, _ in self._tombstones):
+                raise LedgerInvalid(ERR_INVALID)  # this org has erased source ids: without the host secret they cannot be recognised
+            if pepper and ((org, tombstone_digest(pepper, org, agent, source, sid)) in self._tombstones
+                           or (prev and (org, tombstone_digest(prev, org, agent, source, sid)) in self._tombstones)):
                 # counted per agent, naming no one: no inbox, no subject, no source id
                 self._log(org, None, None, agent, None, LC_EVENT_DROPPED_ERASED, "system", None, {"source": source}, now)
                 return {"created": False, "wake": False, "event": None, "erased": True}  # an erased source id is never acted on again
@@ -542,12 +545,15 @@ class FakeInboxLedger:
                         self._log(org, a["inbox_id"], a["run_id"], a["agent_key"], a["subject_key"], LC_APPROVAL_EXPIRED, "system",
                                   "expired", {"approval_id": a["id"], "expires_at": a["expires_at"]}, now)
                         apps += 1
-                unclosed += self._t.select(T_APPROVALS, org, eq={"status": APPROVAL_EXPIRED}, is_null=["mirror_closed_at"])
+                # an approval the erasure closed early keeps its mirror open until its ORIGINAL expiry
+                unclosed += [a for a in self._t.select(T_APPROVALS, org, eq={"status": APPROVAL_EXPIRED}, is_null=["mirror_closed_at"])
+                             if parse_ts(a["expires_at"]) <= now]
             # the ones offered LONGEST AGO go first and each offer is stamped: a mirror that stays stuck cannot hold the window
             unclosed.sort(key=lambda a: (a["mirror_offered_at"] is not None, parse_ts(a["mirror_offered_at"]) if a["mirror_offered_at"] else now,
                                          parse_ts(a["expires_at"]), a["id"]))
             for a in unclosed[: int(row.get("mirror_limit", 100))]:
-                self._t.update(T_APPROVALS, a["org_id"], a["id"], {"mirror_offered_at": iso(now)})
+                stamp = a["expires_at"] if str(a["subject_key"]).startswith(ERASED_PREFIX) else iso(now)  # an erased row: its own time
+                self._t.update(T_APPROVALS, a["org_id"], a["id"], {"mirror_offered_at": stamp})
                 expired.append({"org_id": a["org_id"], "approval_id": a["id"]})
             return {"expired_runs": runs, "expired_approvals": apps, "expired": expired}
 
@@ -885,8 +891,9 @@ class FakeInboxLedger:
             org, now, n = str(org_id), self._now(row), 0
             for aid in [str(i) for i in (row.get("approval_ids") or [])]:
                 a = self._t.get(T_APPROVALS, org, aid)
-                if a is not None and a["status"] == APPROVAL_EXPIRED and a["mirror_closed_at"] is None:
-                    self._t.update(T_APPROVALS, org, aid, {"mirror_closed_at": iso(now)})
+                erased = a is not None and str(a["subject_key"]).startswith(ERASED_PREFIX)
+                if a is not None and a["status"] == APPROVAL_EXPIRED and a["mirror_closed_at"] is None and (not erased or parse_ts(a["expires_at"]) <= now):
+                    self._t.update(T_APPROVALS, org, aid, {"mirror_closed_at": a["expires_at"] if erased else iso(now)})
                     n += 1
             return {"closed": n}
 
@@ -983,7 +990,8 @@ class FakeInboxLedger:
                       "log_rows": len(logs), "runs_fenced": fenced, "sends_stopped": n_unsent, "approvals_closed": closed,
                       "timers_cancelled": cancelled}
             by_agent = {k: {c: int(n) for c, n in v.items()} for k, v in by_agent.items()}
-            self._log(org, None, None, None, None, LC_SUBJECT_ERASED, actor, reason, {"request_ref": ref, **counts, "by_agent": by_agent}, now)
+            # the ONE record: actor + reason code on the DAY only (no reference, no counts, no id: each would lead to one stand-in)
+            self._log(org, None, None, None, None, LC_SUBJECT_ERASED, actor, reason, None, now.replace(hour=0, minute=0, second=0, microsecond=0))
             return {"found": True, **counts, "by_agent": by_agent}
 
 

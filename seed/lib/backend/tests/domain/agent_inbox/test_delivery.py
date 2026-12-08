@@ -9,7 +9,7 @@ import json
 from datetime import timedelta
 
 from noctusai_lib.domain.agent_inbox import (
-    AgentSendDelivery, FakeSendSink, ProviderRefused, ProviderUncertain, SendDecision,
+    AgentSendDelivery, FakeSendSink, ProviderNotSent, ProviderRefused, ProviderUncertain, SendDecision,
 )
 from noctusai_lib.domain.outbox.types import Mensagem
 
@@ -67,7 +67,7 @@ def test_what_the_handler_returns_never_holds_the_drafts_words_even_when_the_pro
     assert deliver(env, run_id, Provider(ProviderRefused("blocked"))).resultado == "definitivo"
     assert deliver(env, run_id, Provider(ProviderUncertain("timeout"))).resultado == "incerto"
     crashed = deliver(env, run_id, Provider(RuntimeError(f"to {SECRET}")))
-    assert crashed.resultado == "transitorio" and crashed.erro == "provider_runtimeerror"
+    assert crashed.resultado == "incerto" and crashed.erro == "provider_runtimeerror"  # may have gone out: never retried blindly
 
 
 def test_an_erased_send_is_a_definitive_refusal_and_the_provider_is_never_called(env):
@@ -117,3 +117,36 @@ def test_a_message_without_a_reference_and_an_unknown_run_are_refused_without_a_
     assert asyncio.run(handler.entregar(bare)).resultado == "definitivo"
     assert asyncio.run(handler.entregar(msg("00000000-0000-0000-0000-000000000000"))).resultado == "definitivo"  # a reference to no run
     assert handler.suporta("send") and not handler.suporta("other") and p.calls == []
+
+
+def test_only_an_explicit_not_sent_is_retried(env):
+    run_id = sent_run(env)
+    assert deliver(env, run_id, Provider(ProviderNotSent("connection_refused"))).resultado == "transitorio"
+    for exc in (TimeoutError("t"), OSError("x"), ValueError("v")):
+        assert deliver(env, run_id, Provider(exc)).resultado == "incerto"
+
+
+def test_a_code_never_keeps_digits_or_words_a_provider_put_in_its_message(env):
+    run_id = sent_run(env)
+    for text in ("no account for +55 11 99999-0000", "user maria@example.test", "12345", ""):
+        out = deliver(env, run_id, Provider(ProviderRefused(text)))
+        assert out.erro in ("provider_refused", "provider_error") and not any(c.isdigit() for c in out.erro)
+    assert ProviderRefused("blocked").code == "blocked"
+
+
+def test_the_organ_and_a_sync_provider_run_off_the_event_loop(env):
+    import threading
+    run_id = sent_run(env)
+    seen: list[int] = []
+
+    class Slow(Provider):
+        def __call__(self, send, idem_key):
+            seen.append(threading.get_ident())
+
+    async def main():
+        loop_thread = threading.get_ident()
+        await AgentSendDelivery(env.svc, Slow(), destino="wa", operacao="send").entregar(msg(run_id))
+        return loop_thread
+
+    loop_thread = asyncio.run(main())
+    assert seen and seen[0] != loop_thread

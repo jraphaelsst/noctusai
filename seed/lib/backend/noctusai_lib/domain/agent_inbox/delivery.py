@@ -14,36 +14,52 @@ Hosts use this wrapper; a handler that calls `resolve_send` and returns the prov
 """
 from __future__ import annotations
 
+import asyncio
 import inspect
+import re
 from typing import Any, Awaitable, Callable, Optional, Union
 
 from ..outbox.types import DeliveryResult, Mensagem
-from .service import AgentInboxService, ResolvedSend
 from .errors import RunNotFound
+from .service import AgentInboxService, ResolvedSend
 
-#: `provider(send, idem_key)`: deliver the draft (sync or async); return nothing; raise `ProviderRefused` / `ProviderUncertain` or anything else
+#: `provider(send, idem_key)`: deliver the draft (sync or async); return nothing. Raise `ProviderNotSent` when it is CERTAIN nothing went
+#: out (retried), `ProviderRefused` when it was refused for good, `ProviderUncertain` or anything else when it may have gone out.
 Provider = Callable[[ResolvedSend, str], Union[None, Awaitable[None]]]
+
+#: the only shape a stored code may have: lowercase letters and underscores. Anything else (digits, spaces, a name, a phone number a
+#: provider put in its message) is replaced by `provider_error`: a code can never carry a person's data into the outbox's rows.
+_CODE = re.compile(r"^[a-z_]{1,40}$")
+
+
+def _code(text: object, default: str = "provider_error") -> str:
+    value = str(text)
+    return value if _CODE.fullmatch(value) else default
 
 
 class ProviderRefused(Exception):
-    """The provider definitively refused this message (never retried). The code is stored in the outbox: a short token, never content."""
+    """The provider definitively refused this message (never retried)."""
 
     def __init__(self, code: str = "provider_refused") -> None:
-        super().__init__(code)
-        self.code = _code(code)
+        super().__init__(_code(code, "provider_refused"))
+        self.code = _code(code, "provider_refused")
 
 
 class ProviderUncertain(Exception):
     """The provider may or may not have sent it (a timeout after the request left): the outbox marks it uncertain and a person checks."""
 
     def __init__(self, code: str = "provider_uncertain") -> None:
-        super().__init__(code)
-        self.code = _code(code)
+        super().__init__(_code(code, "provider_uncertain"))
+        self.code = _code(code, "provider_uncertain")
 
 
-def _code(text: str) -> str:
-    keep = "".join(c for c in str(text).lower() if c.isalnum() or c == "_")[:40]
-    return keep or "provider_error"
+class ProviderNotSent(Exception):
+    """It is CERTAIN nothing went out (connection refused before any byte, a rate limit answered before accepting): the ONLY exception the
+    handler retries. Anything else raised by a provider is treated as uncertain, because a retry could message a person twice."""
+
+    def __init__(self, code: str = "provider_not_sent") -> None:
+        super().__init__(_code(code, "provider_not_sent"))
+        self.code = _code(code, "provider_not_sent")
 
 
 class AgentSendDelivery:
@@ -60,25 +76,32 @@ class AgentSendDelivery:
         if not run_id:
             return DeliveryResult.definitivo("sem_referencia")
         try:
-            res = self._svc.resolve(mensagem.org_id, run_id)
+            # the organ and a sync provider are blocking calls: never on the event loop that drains the whole outbox
+            res = await asyncio.to_thread(self._svc.resolve, mensagem.org_id, run_id)
         except RunNotFound:
             return DeliveryResult.definitivo("run_nao_encontrada")  # a reference to nothing never becomes a run
-        except Exception as exc:  # noqa: BLE001 - the organ is unreachable: transient, and only the type is recorded
-            return DeliveryResult.transitorio(f"resolve_{_code(type(exc).__name__)}")
+        except Exception as exc:  # noqa: BLE001 - the organ is unreachable: nothing was resolved, so nothing was sent: transient
+            return DeliveryResult.transitorio(f"resolve_{_code(type(exc).__name__.lower(), 'error')}")
         if res.send is None:
-            code = _code(res.reason or "recusado")
+            code = _code(res.reason or "recusado", "recusado")
             return DeliveryResult.definitivo(code) if res.permanent else DeliveryResult.transitorio(code)
         try:
-            out: Optional[Any] = self._provider(res.send, res.send.idem_key or mensagem.idem_key)
-            if inspect.isawaitable(out):
-                await out
+            key = res.send.idem_key or mensagem.idem_key
+            if inspect.iscoroutinefunction(self._provider):
+                await self._provider(res.send, key)
+            else:
+                out: Optional[Any] = await asyncio.to_thread(self._provider, res.send, key)
+                if inspect.isawaitable(out):
+                    await out
+        except ProviderNotSent as exc:
+            return DeliveryResult.transitorio(exc.code)
         except ProviderRefused as exc:
             return DeliveryResult.definitivo(exc.code)
         except ProviderUncertain as exc:
             return DeliveryResult.incerto(exc.code)
-        except Exception as exc:  # noqa: BLE001 - never the message of the error (it may quote the draft): the type only
-            return DeliveryResult.transitorio(f"provider_{_code(type(exc).__name__)}")
+        except Exception as exc:  # noqa: BLE001 - it may have gone out: UNCERTAIN, never retried blindly; only the type, never the message
+            return DeliveryResult.incerto(f"provider_{_code(type(exc).__name__.lower(), 'error')}")
         return DeliveryResult.entregue({"ok": True})
 
 
-__all__ = ["AgentSendDelivery", "Provider", "ProviderRefused", "ProviderUncertain"]
+__all__ = ["AgentSendDelivery", "Provider", "ProviderNotSent", "ProviderRefused", "ProviderUncertain"]

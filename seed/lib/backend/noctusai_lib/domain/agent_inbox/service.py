@@ -41,7 +41,7 @@ from .store import (
 from .types import (
     APPROVAL_PENDING, APPROVAL_SUBJECT_KIND, DECISION_APPROVED, DECISION_REJECTED, EV_DEAD, EV_PENDING, EVENT_KINDS, OUTCOME_FAILED, OUTCOME_QUIET, RATINGS, RESERVED_KINDS, RESERVED_SOURCES, SEND_APPROVAL, SEND_MODES,
     SEND_QUIET,
-    SOURCE_PATTERN, ERASED_PREFIX, ERASURE_DEFAULT_REASON, EV_ERASED, LC_SUBJECT_ERASED, OUTCOME_NEEDS_APPROVAL, OUTCOME_SEND, TIMER_ACTIVE,
+    SOURCE_PATTERN, ERASED_PREFIX, ERASURE_DEFAULT_REASON, EV_ERASED, OUTCOME_NEEDS_APPROVAL, OUTCOME_SEND, TIMER_ACTIVE,
 )
 
 logger = logging.getLogger(__name__)
@@ -131,10 +131,11 @@ class Resolution:
 
 @dataclass(frozen=True)
 class ErasureReport:
-    """What one `erase_subject` call did: counts only (also per agent in `by_agent`, which names no person). `found` False = nothing was
-    stored under that subject (or it was all erased before): nothing was written, no record of an erasure exists for that call.
-    No id of any erased row is returned or kept: the approvals mirror holds codes and ids and the outbox holds a reference, so there is
-    nothing of the person's for the host to purge from them; only what the HOST copied elsewhere is the host's to erase."""
+    """What one `erase_subject` call did, RETURNED to the caller and kept nowhere in the organ: the counts (also per agent in `by_agent`)
+    and the request reference the caller passed are the HOST's own record of the request. The organ stores neither: a reference or a count
+    on the one `subject_erased` event would lead from a request to one stand-in. `found` False = nothing was stored under that subject (or
+    it was all erased before): nothing was written, so repeating a request is safe and leaves no record. No id of any erased row is
+    returned or kept; only what the HOST copied elsewhere is the host's to erase."""
 
     request_ref: str
     found: bool
@@ -308,9 +309,14 @@ class AgentInboxService:
             out = self._s.ledger.receive(org_id, self._row(
                 agent_key=agent_key, subject_key=subject_key, kind=kind, source=source, source_id=source_id,
                 payload=dict(payload or {}), hop=hop, max_hop=self._cfg.max_hop, max_payload_bytes=self._cfg.max_payload_bytes,
-                correlation_id=correlation_id, causation_id=causation_id, pepper=self._cfg.tombstone_pepper))
+                correlation_id=correlation_id, causation_id=causation_id, pepper=self._cfg.tombstone_pepper,
+                pepper_prev=self._cfg.tombstone_pepper_previous))
         except SourceConflict as exc:
             raise conflict("origem_em_conflito", "Esta origem já registrou este identificador para outro assunto.") from exc
+        except LedgerInvalid as exc:
+            if not self._cfg.tombstone_pepper:  # the org has erased source ids and this host gave no secret: nothing can be told apart
+                raise AgentInboxError("tombstone_pepper_ausente", "Configure tombstone_pepper: esta organização já apagou dados.", 500) from exc
+            raise
         if out.get("erased"):  # an erased source id coming again: never stored, never run
             return ReceiveResult({"status": EV_ERASED, "agent_key": agent_key, "source": source.strip(), "source_id": source_id.strip()}, False, False)
         return ReceiveResult(out["event"], bool(out["created"]), bool(out["wake"]))
@@ -609,8 +615,8 @@ class AgentInboxService:
         timers, open approvals and unsent sends are stopped for good (a run in progress is fenced: its late finish is a `LeaseLost`, writes
         nothing back and sends nothing, and the outbox, which holds a reference only, is refused at delivery); payloads, drafts, summaries,
         decision text, labels, source ids, correlation ids and the free-text reasons of the lifecycle log are emptied; a hash of each erased
-        source id is kept so a redelivery is not acted on again; one `subject_erased` event records the request reference, the reason code
-        and counts (per agent too): no person, no row id.
+        source id is kept so a redelivery is not acted on again; one `subject_erased` event records the actor and the reason code on the DAY only (the
+        request reference and the counts are returned to the caller, never stored): no person, no row id.
 
         `actor` (who carried it out), `request_ref` (the host's own record of the request) and `reason` (default `data_subject_request`) are
         CODES, not prose: a short token, never a name, an address or a phone number in any format, never the subject. A subject that matches
@@ -640,12 +646,6 @@ class AgentInboxService:
                 "timers_cancelled")
         return ErasureReport(request_ref, bool(out.get("found", True)), *(int(out[k]) for k in keys), dict(out.get("by_agent") or {}))
 
-    def erasure_receipts(self, org_id: str, request_ref: str, *, limit: Optional[int] = None) -> list[ErasureReport]:
-        """The counts of the erasure(s) recorded under a request reference, newest first, at most `limit` (default `read_limit`) of the
-        org's erasure events scanned. Counts only: it never holds the subject or an id of a row."""
-        rows = self._s.tables.select(T_LOG, org_id, eq={"event": LC_SUBJECT_ERASED}, order=[("created_at", True)], limit=self._limit(limit))
-        return [self._erasure_report(request_ref.strip(), r["detail"]) for r in rows if (r.get("detail") or {}).get("request_ref") == request_ref.strip()]
-
     # -- approvals ---------------------------------------------------------------------------------------------------------
     def _submit_to_approvals(self, org_id: str, approval: Mapping[str, Any], run_id: str) -> None:
         self._approvals.submit(org_id, APPROVAL_SUBJECT_KIND, approval["id"], 1, note="agent inbox")  # codes and ids only, never text of the person
@@ -665,7 +665,7 @@ class AgentInboxService:
         approval = out["approval"]
         if approval["status"] == "decided":
             self._record_audit(org_id, approval)
-        elif approval["status"] == "expired" and self._close_mirror(org_id, approval["id"]):
+        elif approval["status"] == "expired" and self._mirror_may_close(approval) and self._close_mirror(org_id, approval["id"]):
             self._mark_mirrors_closed(org_id, [approval["id"]])
         return DecisionResult(bool(out["accepted"]), out["status"], out.get("reason"), approval, out.get("event"))
 
@@ -686,6 +686,13 @@ class AgentInboxService:
         except ApprovalError:
             logger.exception("agent_inbox.approvals_audit_failed approval=%s", approval["id"])
             raise
+
+    def _mirror_may_close(self, approval: Mapping[str, Any]) -> bool:
+        """An approval the erasure closed early keeps its mirror open until its ORIGINAL expiry: closing it at the decision's time would
+        stamp a moment of the erasure's neighbourhood on the approvals organ."""
+        if not str(approval.get("subject_key") or "").startswith(ERASED_PREFIX):
+            return True
+        return parse_ts(approval["expires_at"]) <= self._clock()
 
     def _close_mirror(self, org_id: str, approval_id: str) -> bool:
         """An approval that expired is closed in the approvals organ too (rejected, reason `expired`), healing a missing submit. ANY error

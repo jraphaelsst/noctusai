@@ -277,6 +277,7 @@ DECLARE
     v_source  TEXT := btrim(p_row->>'source');
     v_sid     TEXT := btrim(p_row->>'source_id');
     v_pepper  TEXT := coalesce(p_row->>'pepper', '');
+    v_prev    TEXT := coalesce(p_row->>'pepper_prev', '');
     v_hop     INTEGER := coalesce((p_row->>'hop')::integer, 0);
     v_max     INTEGER := coalesce((p_row->>'max_hop')::integer, 3);
     v_inbox   UUID;
@@ -295,8 +296,12 @@ BEGIN
     -- while receives never wait for each other, nor for a claim.
     PERFORM pg_advisory_xact_lock_shared(hashtextextended(p_org::text || ':erase:' || v_subject, 0));
     -- A source id whose event was erased is never acted on again (a late redelivery by the source): only a hash of it is kept.
+    IF v_pepper = '' AND EXISTS (SELECT 1 FROM {tb} t WHERE t.org_id = p_org) THEN
+        RAISE EXCEPTION '{ERR_INVALID}' USING ERRCODE = '22023';  -- this org has erased source ids: without the host secret they cannot be recognised
+    END IF;
     IF v_pepper <> '' AND EXISTS (SELECT 1 FROM {tb} t WHERE t.org_id = p_org
-                                    AND t.digest = {_tombstone_digest('v_pepper', 'p_org::text', 'v_agent', 'v_source', 'v_sid')}) THEN
+                                    AND (t.digest = {_tombstone_digest('v_pepper', 'p_org::text', 'v_agent', 'v_source', 'v_sid')}
+                                         OR (v_prev <> '' AND t.digest = {_tombstone_digest('v_prev', 'p_org::text', 'v_agent', 'v_source', 'v_sid')}))) THEN
         -- counted per agent, naming no one: no inbox, no subject, no source id (it may be a different person's message under an old id)
         PERFORM {f['log']}(p_org, NULL, NULL, v_agent, NULL, 'event_dropped_erased', 'system', NULL, jsonb_build_object('source', v_source), v_now);
         RETURN jsonb_build_object('created', false, 'wake', false, 'event', NULL, 'erased', true);
@@ -689,9 +694,11 @@ BEGIN
     WITH pick AS (
         SELECT a.id FROM {ap} a
          WHERE (p_org IS NULL OR a.org_id = p_org) AND a.status = 'expired' AND a.mirror_closed_at IS NULL
+           AND a.expires_at <= v_now  -- an approval the erasure closed early keeps its mirror open until its ORIGINAL expiry
          ORDER BY a.mirror_offered_at NULLS FIRST, a.expires_at, a.id LIMIT coalesce((p_row->>'mirror_limit')::integer, 100) FOR UPDATE SKIP LOCKED
     ), offered AS (
-        UPDATE {ap} SET mirror_offered_at = v_now WHERE id IN (SELECT id FROM pick) RETURNING org_id, id, expires_at
+        UPDATE {ap} SET mirror_offered_at = CASE WHEN subject_key LIKE '{ERASED_PREFIX}%' THEN expires_at ELSE v_now END
+         WHERE id IN (SELECT id FROM pick) RETURNING org_id, id, expires_at
     )
     SELECT coalesce(jsonb_agg(jsonb_build_object('org_id', x.org_id, 'approval_id', x.id) ORDER BY x.expires_at, x.id), '[]'::jsonb) INTO v_list
       FROM offered x;
@@ -997,7 +1004,7 @@ BEGIN
         RETURN jsonb_build_object('changed', false, 'run', to_jsonb(v_run));
     END IF;
     IF EXISTS (SELECT 1 FROM {ib} i WHERE i.id = v_run.inbox_id AND i.erased) THEN
-        -- its subject was erased while the host was handing the draft over: nothing is recorded as sent; the host purges the outbox row
+        -- its subject was erased while the host was handing the draft over: nothing is recorded as sent; the outbox row is only a reference and is refused at delivery
         RETURN jsonb_build_object('changed', false, 'erased', true, 'run', to_jsonb(v_run));
     END IF;
     UPDATE {rn} SET enqueued_at = v_now WHERE id = v_run.id RETURNING * INTO v_run;
@@ -1229,8 +1236,8 @@ DECLARE
 BEGIN
     PERFORM 1 FROM {ap} a WHERE a.org_id = p_org AND a.status = 'expired' AND a.mirror_closed_at IS NULL
         AND a.id::text IN (SELECT jsonb_array_elements_text(coalesce(p_row->'approval_ids', '[]'::jsonb))) ORDER BY a.id FOR UPDATE;  -- the common lock order
-    UPDATE {ap} SET mirror_closed_at = v_now
-     WHERE org_id = p_org AND status = 'expired' AND mirror_closed_at IS NULL
+    UPDATE {ap} SET mirror_closed_at = CASE WHEN subject_key LIKE '{ERASED_PREFIX}%' THEN expires_at ELSE v_now END  -- the row's own time
+     WHERE org_id = p_org AND status = 'expired' AND mirror_closed_at IS NULL AND (subject_key NOT LIKE '{ERASED_PREFIX}%' OR expires_at <= v_now)
        AND id::text IN (SELECT jsonb_array_elements_text(coalesce(p_row->'approval_ids', '[]'::jsonb)));
     GET DIAGNOSTICS v_n = ROW_COUNT;
     RETURN jsonb_build_object('closed', v_n);
@@ -1281,9 +1288,11 @@ $fn$;
 --     lifecycle log rows of the subject keep their dates, actors, outcomes and counts but lose the subject key, the free-text reason
 --     (system reasons stay) and the timer label; the log's append-only guard is opened for that UPDATE alone (flag + a trigger that checks
 --     the new VALUES); a hash of each erased source id is kept (no inbox, no subject) so a redelivery is not acted on again;
---   * ONE `subject_erased` lifecycle event: the request reference, the reason code and counts (also per agent). No subject, no id of any row.
+--   * ONE `subject_erased` lifecycle event: the actor and the reason code, stamped with the DAY only. No reference, no counts, no subject, no id:
+--     each of those would lead from a request to one stand-in (the caller gets the counts and keeps the reference in its own record). Rows the
+--     erasure closes carry their own times, never the erasure instant (a database administrator can still correlate transaction ids).
 -- A subject that matches nothing returns found = false and writes nothing (no record that reads as a completed erasure).
--- p_row: subject_key, actor (required), request_ref (required), reason?, now?. actor / request_ref / reason are CODES, never the subject.
+-- p_row: subject_key, actor (required), request_ref (required, validated, NOT stored), reason?, pepper (required), now?. actor / request_ref / reason are CODES, never the subject.
 CREATE OR REPLACE FUNCTION {f['erase_subject']}(p_org UUID, p_row JSONB) RETURNS JSONB
 LANGUAGE plpgsql SECURITY DEFINER
 {sp}
@@ -1411,8 +1420,9 @@ BEGIN
     v_counts := jsonb_build_object('inboxes', v_inboxes, 'events', v_events, 'runs', v_runs, 'approvals', v_apps, 'timers', v_timers,
                                    'log_rows', v_logs, 'runs_fenced', v_fenced, 'sends_stopped', v_unsent, 'approvals_closed', v_closed,
                                    'timers_cancelled', v_cancel);
-    PERFORM {f['log']}(p_org, NULL, NULL, NULL, NULL, 'subject_erased', v_actor, v_reason,
-                       jsonb_build_object('request_ref', v_ref) || v_counts || jsonb_build_object('by_agent', v_by), v_now);
+    -- the ONE record: who carried it out and the reason code, on the DAY only; no reference, no counts, no id (each would lead to one stand-in)
+    PERFORM {f['log']}(p_org, NULL, NULL, NULL, NULL, 'subject_erased', v_actor, v_reason, NULL,
+                       date_trunc('day', v_now AT TIME ZONE 'UTC') AT TIME ZONE 'UTC');
     RETURN jsonb_build_object('found', true, 'by_agent', v_by) || v_counts;
 END;
 $fn$;

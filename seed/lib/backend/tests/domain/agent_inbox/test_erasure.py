@@ -273,17 +273,16 @@ def test_system_run_reasons_stay_and_free_text_goes(make_env):
     assert sorted(r["reason"] for r in rows(env, T_RUNS)) == ["erased", "lease_expired"] and run is not None
 
 
-def test_what_the_erasure_closed_is_countable_per_agent_without_naming_the_person(env):
+def test_the_one_erasure_record_has_no_reference_no_counts_and_only_the_day(env):
     populate(env)
-    erase(env)
+    env.clock.advance(3 * 3600 + 17)  # not midnight: the day truncation is what is measured
+    report = erase(env)
+    assert report.request_ref == REQ and report.events >= 1 and report.by_agent[AGENT]["inboxes"] == 1  # the CALLER gets them
     (ev,) = [l for l in rows(env, T_LOG) if l["event"] == "subject_erased"]
-    detail = ev["detail"]
-    assert set(detail) == {"request_ref", "inboxes", "events", "runs", "approvals", "timers", "log_rows", "runs_fenced", "sends_stopped",
-                           "approvals_closed", "timers_cancelled", "by_agent"}  # reference + counts: no row id, no subject
-    assert detail["by_agent"][AGENT] == {"inboxes": 1, "events_erased": 1, "runs_fenced": 1, "sends_stopped": 0, "approvals_closed": 1,
-                                         "timers_cancelled": 1}
+    assert ev["detail"] is None  # no reference, no count, no per-agent number
     assert (ev["actor"], ev["reason"], ev["inbox_id"], ev["run_id"], ev["subject_key"]) == (U1, "data_subject_request", None, None, None)
-    assert SUBJECT not in json.dumps(ev, default=str) and not [p for p in PERSONAL if p in json.dumps(ev, default=str)]
+    assert parse_ts(ev["created_at"]).time().isoformat() == "00:00:00"
+    assert REQ not in everything(env) and SUBJECT not in json.dumps(ev, default=str) and not [p for p in PERSONAL if p in json.dumps(ev, default=str)]
 
 
 def test_a_subject_that_matches_nothing_is_reported_and_leaves_no_record(env):
@@ -387,14 +386,14 @@ def test_after_the_erasure_feedback_and_a_late_decision_store_no_free_text(env):
     assert new and all(l["subject_key"].startswith("erased:") for l in new)
 
 
-def test_receipts_are_read_newest_first_and_bounded(env):
+def test_repeating_a_request_is_safe_without_any_receipt(env):
     env.enable()
-    for n in range(3):
-        env.receive(f"r{n}", payload={"x": n})
-        erase(env, request_ref=f"req-{n}")
-    assert [r.request_ref for r in env.svc.erasure_receipts(ORG_A, "req-1")] == ["req-1"]
-    assert len(env.svc.erasure_receipts(ORG_A, "req-0", limit=1)) == 0  # only the newest event is scanned
-    assert len(env.svc.erasure_receipts(ORG_A, "req-2", limit=1)) == 1
+    env.receive("r1", payload={"x": 1})
+    assert erase(env).found is True
+    assert erase(env).found is False  # nothing left under that subject: nothing written, no second record
+    assert len([l for l in rows(env, T_LOG) if l["event"] == "subject_erased"]) == 1
+    env.receive("r2", payload={"x": 2})  # something that arrived since is erased by the repeat
+    assert erase(env).found is True
 
 
 def test_a_switch_off_does_not_pause_the_event_age_clock(make_env):
@@ -567,3 +566,67 @@ def test_the_flag_is_off_again_after_the_call_and_after_a_refused_one(sqlenv):
         erase(env, request_ref="Maria Souza")
     assert off()
     assert "ain_events is append-only" in sql_refused(env.pg, f"UPDATE {S}.ain_events SET reason = 'x'", flag=False)
+
+
+def test_erasure_leaves_nothing_that_ties_a_reference_to_the_stand_in(env):
+    """Several people with different histories, erased, a tick run and a late decision made: no instant, count or reference joins."""
+    env.enable()
+    refs, days = {}, {}
+    for n, who in enumerate(("maria", "joao", "ana")):
+        for k in range(n + 1):
+            env.receive(f"{who}{k}", subject=who)
+            env.decider._queue.append(SendDecision("quiet", "q"))
+            env.svc.run_next(env.quiet_handler, "w", org_id=ORG_A)
+        env.receive(f"{who}ap", subject=who)
+        env.decider._queue.append(SendDecision("needs_approval", "a", draft={"t": 1}, summary={"a": 1}))
+        env.svc.run_next(env.quiet_handler, "w", org_id=ORG_A)
+    for who in ("maria", "joao", "ana"):
+        env.clock.advance(5000)
+        refs[who] = f"req-{who[::-1]}"
+        days[who] = env.clock().date()
+        erase(env, subject=who, request_ref=refs[who])
+        env.svc.tick(env.quiet_handler, "w", org_id=ORG_A)
+    blob = everything(env)
+    assert not [r for r in refs.values() if r in blob]
+    log = [l for l in rows(env, T_LOG) if l["event"] == "subject_erased"]
+    assert len(log) == 3 and all(l["detail"] is None for l in log)
+    assert sorted(parse_ts(l["created_at"]).date() for l in log) == sorted(days.values())  # the DAY of each erasure, whatever the clock did
+    assert all(parse_ts(l["created_at"]).time().isoformat() == "00:00:00" for l in log)
+    approvals = rows(env, T_APPROVALS)
+    assert len(approvals) == 3 and all(ap["status"] == "expired" for ap in approvals)  # one open approval per erased person
+    for ap in approvals:  # the mirror is not stamped before the original expiry, and then with that expiry
+        assert ap["mirror_closed_at"] is None
+        assert ap["mirror_offered_at"] in (None, ap["expires_at"])  # nor does the offer stamp carry the tick's time
+    for ap in approvals:  # a late decision before the original expiry leaves the mirror open too
+        out = env.svc.decide_approval(ORG_A, ap["id"], approve=True, actor_id="u2")
+        assert out.accepted is False
+    assert [ap["mirror_closed_at"] for ap in rows(env, T_APPROVALS)] == [None, None, None]
+    env.clock.advance(10 * 24 * 3600)
+    env.svc.sweep(ORG_A)
+    after = rows(env, T_APPROVALS)
+    assert len(after) == 3 and all(ap["mirror_closed_at"] == ap["expires_at"] for ap in after)
+    assert all(ap["mirror_offered_at"] in (None, ap["expires_at"]) for ap in after)  # its own time: nothing of the erasure's tick
+
+
+def test_receive_without_the_secret_is_refused_once_the_org_has_erased_ids(env):
+    env.enable()
+    env.receive("e1")
+    erase(env)
+    row = {"agent_key": AGENT, "subject_key": "other", "kind": "alert", "source": "platform", "source_id": "e1", "payload": {"t": 1},
+           "now": env.clock().isoformat()}
+    with pytest.raises(LedgerInvalid):  # the specific refusal: invalid input, not a crash of another kind
+        env.svc._s.ledger.receive(ORG_A, row)
+    assert not [r for r in rows(env, T_EVENTS_IN) if r["source_id"] == "e1" and r["subject_key"] == "other"]
+
+
+def test_a_previous_secret_still_recognises_old_tombstones_during_rotation(env):
+    env.enable()
+    env.receive("e1")
+    env.receive("e2")
+    erase(env)  # both tombstones made under PEPPER
+    base = {"agent_key": AGENT, "subject_key": SUBJECT, "kind": "alert", "source": "platform", "payload": {"t": 1},
+            "now": env.clock().isoformat(), "pepper": "rotated-pepper-0123456789"}
+    new_only = env.svc._s.ledger.receive(ORG_A, dict(base, source_id="e1"))
+    assert new_only["created"] is True and new_only["wake"] is True  # the new secret alone does not know the old tombstone: stored
+    with_prev = env.svc._s.ledger.receive(ORG_A, dict(base, source_id="e2", pepper_prev=PEPPER))
+    assert with_prev["created"] is False and with_prev["wake"] is False and with_prev.get("erased") is True  # dropped as erased
