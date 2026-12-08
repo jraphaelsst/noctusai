@@ -1,0 +1,48 @@
+import { expect, test } from "@playwright/test";
+import { db, entrar, world } from "../support/world";
+
+// Journey 1 -- a sale starts: the owner registers a new proposal through the real screens, then we look at what the
+// database and the event history recorded (not only the screen).
+test("dono registra uma proposta nova (a vista) e o banco guarda o caso e o evento", async ({ page }, info) => {
+  const dono = await entrar(page, "dono");
+  const corretor = world.people["corretor"];
+  const comprador = `Comprador Invent ${info.project.name} ${Date.now() % 100000}`;
+
+  await page.goto("/processos/novo");
+  await expect(page.getByRole("heading", { name: "Nova proposta" })).toBeVisible();
+
+  // passo 1 -- imovel
+  await page.locator("#np-imovel-busca").fill("CP0003");
+  await page.getByRole("button", { name: /CP0003/ }).click();
+
+  // passo 2 -- comprador
+  await page.locator("#np-comprador").fill(comprador);
+  await page.getByRole("button", { name: "Continuar" }).click();
+
+  // passo 3 -- pagamento a vista
+  await page.locator("#np-pag-valor").fill("250000");
+  await page.getByText("À vista", { exact: true }).click();
+  await page.getByRole("button", { name: "Continuar" }).click();
+
+  // passo 4 -- conferir, corretor, registrar
+  await expect(page.getByTestId("conferir")).toContainText(comprador);
+  await expect(page.getByTestId("conferir")).toContainText("250.000");
+  await page.getByText(corretor.nome, { exact: true }).click();
+  await page.getByRole("button", { name: "Registrar proposta" }).click();
+
+  await page.waitForURL(/\/processos\/[0-9a-f-]{36}/);
+  const processoId = page.url().match(/processos\/([0-9a-f-]{36})/)![1];
+  await expect(page.getByText("Proposta registrada.")).toBeVisible();
+  await expect(page.getByText(comprador).first()).toBeVisible();
+
+  // o que o banco guardou
+  const [indice] = await db(`processo_indice?processo_id=eq.${processoId}&select=*`);
+  expect(indice, "linha do caso em processo_indice").toBeTruthy();
+  expect(indice.org_id).toBe(dono.org);
+  expect(indice.imovel_codigo).toBe("CP0003");
+  expect(indice.corretor_user_id).toBe(corretor.id);
+
+  const eventos = (await db(`es_events?select=*&order=created_at.desc&limit=50`)).filter((e) => JSON.stringify(e).includes(processoId));
+  expect(eventos.length, "evento(s) do caso no historico").toBeGreaterThan(0);
+  console.log("eventos do caso:", eventos.map((e) => e.type ?? e.event_type ?? Object.keys(e).join(",")));
+});

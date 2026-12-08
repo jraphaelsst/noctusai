@@ -1,0 +1,14 @@
+{
+  "name": "campo-de-provas-e2e",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Browser journeys of the campo de provas (real stack: Playwright -> assistant SPA -> BFF -> social-wiring -> Postgres).",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1",
+    "@types/node": "^20.19.0",
+    "typescript": "^5.9.0"
+  }
+}
