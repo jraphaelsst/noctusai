@@ -66,8 +66,7 @@ describe("a command that moves the stage moves the card, no refetch needed", () 
     const nomes = grupos.map((g) => g.replace(/\d+$/, ""));
     expect(new Set(nomes).size, `um título por etapa: ${grupos.join(" | ")}`).toBe(nomes.length);
     expect(nomes.indexOf("Financiamento")).toBeGreaterThan(nomes.indexOf("Sinal")); // funnel order: the heading is where the stage belongs
-    const linhas = within(screen.getByTestId("lista-processos")).getAllByRole("link", { name: /Casa 2/ });
-    expect(linhas).toHaveLength(1);
+    expect(screen.getByTestId("lista-processos").querySelectorAll(`a[href="/processos/${ID}"]`)).toHaveLength(1);
   });
 
   it("an ended sale leaves 'Em andamento' and the open counters follow", async () => {

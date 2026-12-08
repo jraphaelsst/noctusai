@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import { aplicarNaLista } from "./linhas";
 import { ENCERRADOS, ORDEM_STATUS, codigoDoItem } from "./status";
 import { dados, golden, nomes } from "./testing/goldens";
-import type { ComandoResposta, Lista, ProcessoItemCompleto } from "./types";
+import type { ComandoResposta, Lista, ProcessoItem, ProcessoItemCompleto } from "./types";
 
 /** Commands whose answer is about ONE sale and says where it goes: the card moves at once (or stays where it is when the stage does not change). */
 const SO_ESTA_LINHA = "esta linha";
@@ -27,8 +27,11 @@ const NOVA_LINHA = new Set(["proposta_registrada"]);
 const comandos = nomes("cmd_").map((n) => n.replace(/^cmd_/, ""));
 const eventoDe = (n: string) => golden(`cmd_${n}`).request.path.split("/").pop()!;
 
-const linhaBase = (id: string, codigo: string, k: number): ProcessoItemCompleto => {
+const linhaBase = (id: string, codigo: string, k: number, doCorretor = false): ProcessoItem => {
   const modelo = golden("lista_staff").response.body.data[0] as ProcessoItemCompleto;
+  if (doCorretor) {   // the corretor's own list: rows are the status view
+    return { visao: "status", processo_id: id, status: { codigo, rotulo: codigo }, progresso: modelo.progresso ?? null, imovel: modelo.imovel, etapa_didatica: { rotulo: codigo }, agora: null, nao_vistos: 0, atualizado_em: new Date(Date.UTC(2026, 0, 1, 0, k)).toISOString() } as ProcessoItem;
+  }
   return {
     ...structuredClone(modelo), processo_id: id, status: { codigo, rotulo: codigo }, proxima_acao: null, prazo_situacao: "sem_prazo",
     agora: modelo.agora ? { ...modelo.agora, prazo: null } : modelo.agora, ultima_atividade_em: new Date(Date.UTC(2026, 0, 1, 0, k)).toISOString(),
@@ -36,12 +39,12 @@ const linhaBase = (id: string, codigo: string, k: number): ProcessoItemCompleto 
 };
 
 /** A cached "Em andamento" list: two sales in every open stage (in the server's order) plus the answered sale at `inicio`. */
-function listaCom(id: string, inicio: string): Lista {
+function listaCom(id: string, inicio: string, doCorretor = false): Lista {
   const abertos = ORDEM_STATUS.filter((c) => !ENCERRADOS.has(c));
-  const data: ProcessoItemCompleto[] = [];
+  const data: ProcessoItem[] = [];
   abertos.forEach((c, i) => {
-    if (c === inicio) data.push(linhaBase(id, c, 100 - i));
-    data.push(linhaBase(`00000000-0000-4000-8000-00000000a${String(i).padStart(3, "0")}`, c, 10 + i));
+    if (c === inicio) data.push(linhaBase(id, c, 100 - i, doCorretor));
+    data.push(linhaBase(`00000000-0000-4000-8000-00000000a${String(i).padStart(3, "0")}`, c, 10 + i, doCorretor));
   });
   const base = golden("lista_staff").response.body as Lista;
   return { ...structuredClone(base), data, total: data.length, meta: { ...base.meta, contadores: { ...base.meta.contadores, todos: data.length, encerrados: 4, comigo: 0 } }, facetas: undefined };
@@ -66,10 +69,11 @@ describe("every command of the sale puts the answered card where its answer says
   const andamento = comandos.filter((n) => !NOVA_LINHA.has(n));
   it.each(andamento)("%s: from every open stage the row is in the stage of the answer, once, in order", (nome) => {
     const resp = dados(`cmd_${nome}`) as ComandoResposta;
-    const alvo = resp.ficha!.status.codigo;
-    const quem = { euId: resp.ficha!.agora?.com_quem?.user_id };
+    const visao = resp.ficha ?? resp.status!;   // the answer of a staff member carries the ficha, the corretor's the status
+    const alvo = visao.status.codigo;
+    const quem = { euId: resp.ficha?.agora?.com_quem?.user_id };
     for (const inicio of ORDEM_STATUS.filter((c) => !ENCERRADOS.has(c))) {
-      const antes = listaCom(resp.processo_id, inicio);
+      const antes = listaCom(resp.processo_id, inicio, !resp.ficha);
       const depois = aplicarNaLista(antes, { filtro: "abertos", q: "", limite: 30 }, resp, quem)!;
       const onde = depois.data.filter((x) => x.processo_id === resp.processo_id);
       if (ENCERRADOS.has(alvo)) {
@@ -80,7 +84,7 @@ describe("every command of the sale puts the answered card where its answer says
       } else {
         expect(onde, `${nome} (de ${inicio}): a linha aparece uma vez`).toHaveLength(1);
         expect(codigoDoItem(onde[0]!), `${nome} (de ${inicio})`).toBe(alvo);
-        expect(onde[0]!.progresso).toEqual(resp.ficha!.progresso ?? null);
+        expect(onde[0]!.progresso).toEqual(visao.progresso ?? null);
         expect(depois.total).toBe(antes.total);
         const runs = corridas(depois.data.map((x) => ({ codigo: codigoDoItem(x) })));
         expect(new Set(runs).size, `${nome} (de ${inicio}): um titulo por etapa, nenhum partido (${runs.join(">")})`).toBe(runs.length);
@@ -92,7 +96,7 @@ describe("every command of the sale puts the answered card where its answer says
 
   it.each(andamento)("%s: a sale in 'Encerrados' is put in or kept according to its new stage (reaberta enters the open list, ended stays out)", (nome) => {
     const resp = dados(`cmd_${nome}`) as ComandoResposta;
-    const alvo = resp.ficha!.status.codigo;
+    const alvo = (resp.ficha ?? resp.status!).status.codigo;
     const antes: Lista = { ...listaCom("x", "nova"), data: [], total: 0 };
     antes.meta = { ...antes.meta, contadores: { ...antes.meta.contadores, todos: 0 } };
     const depois = aplicarNaLista(antes, { filtro: "abertos", q: "", limite: 30 }, resp, {})!;

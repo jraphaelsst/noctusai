@@ -22,7 +22,7 @@ const comandoDe = (g: string) => golden(g).request.path.split("/").pop()!;
 const goldens = nomes("cmd_");
 
 function listaCom(id: string, inicio: string): ListaLeads {
-  const base = golden("lista_busca").response.body.data as ListaLeads;
+  const base = golden("lista_busca").response.body as ListaLeads;
   const modelo = base.itens[0] as ItemLead;
   const itens: ItemLead[] = [{ ...modelo, id: "00000000-0000-4000-8000-0000000000f1", situacao: "novo" }, { ...modelo, id, situacao: inicio }, { ...modelo, id: "00000000-0000-4000-8000-0000000000f2", situacao: "proposta" }];
   return { ...structuredClone(base), itens, cursor: null, contagens: { abas: { tarefas: 1, todos: 3, encerrados: 2 }, situacoes: { ...base.contagens.situacoes, [inicio]: (base.contagens.situacoes[inicio] ?? 0) + 1 } } };
@@ -55,7 +55,7 @@ describe("every command of the lead module is classified", () => {
 
   it("a lead reopened from 'Encerrados' leaves that tab and one ended from 'Todos' enters it (a complete list)", () => {
     const reaberto = dados("cmd_reabrir") as CasoLead;
-    const enc = { ...listaCom(reaberto.id, "encerrado"), itens: [{ ...(golden("lista_encerrados").response.body.data as ListaLeads).itens[0]!, id: reaberto.id }] };
+    const enc = { ...listaCom(reaberto.id, "encerrado"), itens: [{ ...(golden("lista_encerrados").response.body as ListaLeads).itens[0]!, id: reaberto.id }] };
     expect(aplicarNaListaLeads(enc, { aba: "encerrados", q: "", limite: 30 }, reaberto)!.itens).toHaveLength(0);
     const fechado = dados("cmd_encerrar") as CasoLead;
     const vazia: ListaLeads = { ...listaCom(fechado.id, "novo"), itens: [] };
