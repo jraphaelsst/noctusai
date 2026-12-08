@@ -140,14 +140,9 @@ export async function contratoPelaTela(page: Page, venda: Venda, nome: string, q
 export async function propostaPelaTela(page: Page, o: { codigo: string; comprador: string; corretor: string; financiado: boolean }): Promise<Venda> {
   await page.goto("/processos/novo");
   await expect(page.getByRole("heading", { name: "Nova proposta" })).toBeVisible();
-  // a property outside the first 20 is found by TYPING its code: the field can be emptied by the page settling after the first fill
-  // (seen on the CI trace: empty field, first 20 listed), so the code is typed again until the property shows.
-  const escolha = page.getByRole("button", { name: new RegExp(o.codigo) });
-  for (let i = 0; i < 4 && !(await escolha.first().isVisible()); i++) {
-    await page.locator("#np-imovel-busca").fill(o.codigo);
-    await escolha.first().waitFor({ state: "visible", timeout: 7_000 }).catch(() => undefined);
-  }
-  await escolha.click();
+  // a property outside the first 20 is found by TYPING its code, once: the page keeps what is typed while the role and nav settle.
+  await page.locator("#np-imovel-busca").fill(o.codigo);
+  await page.getByRole("button", { name: new RegExp(o.codigo) }).click();
   await page.locator("#np-comprador").fill(o.comprador);
   await page.getByRole("button", { name: "Continuar" }).click();
   await page.locator("#np-pag-valor").fill("100000000");
