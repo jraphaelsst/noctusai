@@ -31,9 +31,10 @@ function novoApi(over: Partial<NovoLeadApi> = {}) {
   return chamadas;
 }
 
+let qcAtual: ReturnType<typeof montarLeads>;
 async function abrir() {
   setPreVendaApi(adaptador().api);
-  montarLeads("/leads/todos");
+  qcAtual = montarLeads("/leads/todos");
   fireEvent.click(await screen.findByRole("button", { name: "Novo lead" }));
   return screen.findByRole("dialog");
 }
@@ -75,7 +76,10 @@ describe("Novo lead", () => {
     expect(new Set(chamadas.map((c) => c.key)).size).toBe(1);
     expect(chamadas[0].corpo).toMatchObject({ nome: "Cliente Manual", origem: "zap", telefone: expect.stringMatching(/^\+55/) });
     expect(await screen.findByText("Lead de Cliente Manual cadastrado.")).toBeInTheDocument();
-    expect(await screen.findAllByText("Cliente Manual")).not.toHaveLength(0);
+    // the list already holds the new row (written from the answer), not only refetched
+    const listas = qcAtual.getQueriesData<{ itens: { id: string }[] }>({ queryKey: ["leads", "list"] });
+    expect(listas.some(([, v]) => v?.itens.some((i) => i.id === "caso-manual"))).toBe(true);
+    expect(qcAtual.getQueryData(["leads", "caso", "caso-manual"])).toBeTruthy();
   });
 
   it("a person who already has a case is taken to that lead, with a plain sentence", async () => {
@@ -100,7 +104,7 @@ describe("Novo lead", () => {
     novoApi();
     setPreVendaApi(adaptador({ papeis: ["leitor"] }).api);
     montarLeads("/leads/todos");
-    await screen.findByRole("heading", { level: 1, name: "Leads" });
+    await screen.findByRole("tab", { name: /Todos/ });
     expect(screen.queryByRole("button", { name: "Novo lead" })).toBeNull();
   });
 });
