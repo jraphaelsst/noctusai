@@ -18,8 +18,9 @@ import type { Imovel } from "@/processos/types";
 import { useRodarLead } from "@/leads/hooks";
 import type { EstadoProposta } from "@/pages/leads/LeadFicha";
 import { ConfirmarValor, valorForaDaTabela } from "@/processos/components/ConfirmarValor";
+import { linhasDoPagamento } from "@/processos/valores";
 import {
-  ComposicaoForm, Escolhas, SEED_GRANDE, composicaoVazia, resumoCondicoes, toComposicao, validarComposicao, type ComposicaoState, type ErrosComposicao,
+  ComposicaoForm, Escolhas, SEED_GRANDE, composicaoVazia, toComposicao, validarComposicao, type ComposicaoState, type ErrosComposicao,
 } from "@/processos/components/ComposicaoForm";
 import { Alerta, Btn, Estados, FOCO, Field, INPUT, ListSkeleton, Meta, PAGE, TEXTAREA, campoProps, cx, useAoAbrir, useDebounced } from "@/processos/components/ui";
 
@@ -36,7 +37,7 @@ const CAMPO_DO_SERVIDOR: Record<string, keyof Erros> = {
 };
 const ORDEM: [keyof Erros, string][] = [
   ["imovel", "np-imovel-busca"], ["corretor", "np-corretor"], ["comprador", "np-comprador"], ["tel", "p-tel"], ["doc", "p-doc"], ["valor", "np-pag-valor"], ["sinal", "np-pag-sinal"], ["sinalVenc", "np-pag-sinal-venc"],
-  ["sinalData", "np-pag-sinal-data"], ["banco", "np-pag-banco"], ["bancoTexto", "np-pag-banco-texto"], ["origem", "np-pag-origem"], ["validade", "p-validade"],
+  ["sinalData", "np-pag-sinal-data"], ["entradas", "np-pag-ent-0"], ["entradasMarco", "np-pag-ent-0-marco"], ["entradasData", "np-pag-ent-0-data"], ["banco", "np-pag-banco"], ["bancoTexto", "np-pag-banco-texto"], ["origem", "np-pag-origem"], ["validade", "p-validade"],
 ];
 /** The step a field lives in (a server refusal sends the person back to it). */
 const PASSO_DO_CAMPO = (k: string): Passo => (k === "corretor" ? 4 : k === "imovel" ? 1 : k === "comprador" || k === "tel" || k === "doc" ? 2 : 3);
@@ -216,8 +217,7 @@ export default function RegistrarProposta() {
   }
 
   const rotuloPasso = PASSOS.find(([n]) => n === passo)![1];
-  const resumoPagamento = catalogo.data ? resumoCondicoes(comp, catalogo.data) : "";
-  const saldo = (comp.valor ?? 0) - (comp.sinal ?? 0) - comp.entradas.reduce((a, x) => a + (x.valor ?? 0), 0) - (comp.fgts ?? 0);
+  const linhasValores = catalogo.data ? linhasDoPagamento(toComposicao(comp), catalogo.data) : [];
 
   // The process exists: never show the form again (a second submit would create a second proposal); only the link to the lead is retried.
   if (criado && lead) {
@@ -339,8 +339,9 @@ export default function RegistrarProposta() {
                 ["Imóvel", <>{imovel?.titulo}<span className="sr-only"> {imovel?.codigo}</span></>],
                 ["Comprador", <>{comprador}{tel || doc ? <span className="block text-sm font-normal text-muted-foreground">{[tel, doc].filter(Boolean).join(" · ")}</span> : null}</>],
                 ["Oferta", <>{comp.valor != null ? reais(comp.valor) : "—"}</>],
-                ["Pagamento", <>{comp.via === "financiamento_bancario" ? "Financiado" : "À vista"}{resumoPagamento ? <span className="block text-sm font-normal text-muted-foreground">{resumoPagamento}{` · saldo ${brl(Math.max(0, saldo))}`}{validade ? ` · vale até ${fData(validade)}` : ""}</span> : null}{obs.trim() ? <span className="block text-sm font-normal text-muted-foreground">{obs.trim()}</span> : null}</>],
+                ["Pagamento", <>{comp.via === "financiamento_bancario" ? "Financiado" : "À vista"}{validade ? <span className="block text-sm font-normal text-muted-foreground">vale até {fData(validade)}</span> : null}{obs.trim() ? <span className="block text-sm font-normal text-muted-foreground">{obs.trim()}</span> : null}</>],
                 ...(comp.via === "financiamento_bancario" ? [["Banco (agente financeiro)", <>{nomeDoBanco(comp.banco, comp.bancoTexto, catalogo.data?.bancos) ?? "—"}</>] as [string, React.ReactNode]] : []),
+                ...linhasValores.map((l) => [l.rotulo, <>{l.valor}{l.quando ? <span className="block text-sm font-normal text-muted-foreground">{l.quando}</span> : null}</>] as [string, React.ReactNode]),
                 ...(staff && nomeCorretor ? [["Corretor", <>{nomeCorretor}</>] as [string, React.ReactNode]] : []),
               ] as [string, React.ReactNode][]).map(([rotulo, valor]) => (
                 <div key={rotulo} className="flex justify-between gap-4 border-b border-border py-[9px] last:border-0">

@@ -124,6 +124,7 @@ The baseline file is itself tracked technical debt. When a finding in the baseli
 `gitleaks/gitleaks-action@v3` auto-detects the event shape:
 - **Push to main:** scans the diff against `HEAD~1` (fast).
 - **Pull request:** scans the PR diff against the base branch.
+- **Schedule (every 6h):** not the action, which would scan all history. Pinned gitleaks scans everything `dev` and `ledgers` gained since the fixed bases in `test.yml`. A finding stays red until it is fixed or triaged; move a base only after a full scan whose findings were all read.
 
 Full-history scan is intentionally out-of-scope: history is already merged, the scan would push CI past 10min for zero new signal.
 

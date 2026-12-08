@@ -1,0 +1,45 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/pre-venda/origens"
+  },
+  "response": {
+    "body": {
+      "data": [
+        {
+          "categoria": "portal",
+          "destaque": true,
+          "label": "ZAP",
+          "slug": "zap"
+        },
+        {
+          "categoria": "portal",
+          "destaque": true,
+          "label": "Imóvel Web",
+          "slug": "imovel-web"
+        },
+        {
+          "categoria": "social",
+          "destaque": true,
+          "label": "Meta Ads (Leads)",
+          "slug": "meta-lead-ads"
+        },
+        {
+          "categoria": "direto",
+          "destaque": false,
+          "label": "Site",
+          "slug": "site"
+        },
+        {
+          "categoria": "outro",
+          "destaque": false,
+          "label": "Outro",
+          "slug": "outro"
+        }
+      ],
+      "total": 5
+    },
+    "status": 200
+  }
+}

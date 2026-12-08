@@ -97,6 +97,8 @@ class Caso:
     visita_em: Optional[str] = None
     visitas: int = 0
     proximo_passo_id: Optional[str] = None
+    #: the free-text next step of THIS case (a note; the standard step stays); a standard step completed returns the case to the standard wording
+    passo_livre_id: Optional[str] = None
     sem_resposta_n: int = 0
     respondeu_n: int = 0
     reentradas: int = 0
@@ -117,6 +119,7 @@ def _muda(c: Caso, situacao: str, volta_em: Optional[str], em: str) -> None:
     if c.situacao != situacao:
         c.situacao_desde = em
     c.situacao, c.volta_em = situacao, volta_em
+    c.passo_livre_id = None                                    # a standard step was completed: back to the standard wording
 
 
 def dobrar(caso: Caso, tipo: str, d: dict[str, Any], em: str) -> None:
@@ -158,6 +161,13 @@ def dobrar(caso: Caso, tipo: str, d: dict[str, Any], em: str) -> None:
         _muda(caso, "com_corretor", d["volta_em"], em)
     elif tipo == "adiado":
         caso.volta_em = d["volta_em"]
+        caso.passo_livre_id = None
+    elif tipo == "retorno_remarcado":                          # the date icon: only the due day moves, never the stage or the wording
+        caso.volta_em = d["volta_em"]
+    elif tipo == "proximo_passo_escrito":
+        caso.passo_livre_id = d.get("passo_id")
+    elif tipo == "proximo_passo_limpo":
+        caso.passo_livre_id = None
     elif tipo == "situacao_conferida":
         if d["situacao"] == "visitou":
             caso.visitas += 1
@@ -207,6 +217,22 @@ def pode_ver(caller: Caller, caso: Caso) -> bool:
 
 def pode_comando(caller: Caller, comando: str) -> bool:
     return caller.is_dono or bool(caller.papeis & cat.PERMISSOES[comando])
+
+
+def pode_no_caso(caller: Caller, comando: str, caso: Caso) -> bool:
+    """`pode_comando` plus, for the two icons of "Detalhes", the situation: only the roles that WORK the case's current situation may change its
+    date or write its next step (the coordination works `novo`; the management works every other open one; the owner both)."""
+    if not pode_comando(caller, comando):
+        return False
+    if comando not in ("remarcar", "definir_passo") or caller.is_dono:
+        return True
+    if caso.situacao not in cat.TAREFAS_DO_CO and caso.situacao not in cat.TAREFAS_DO_GE:
+        return True                                            # nobody works this situation: `decidir` answers 409, not a misleading 403
+    return (caso.situacao in cat.TAREFAS_DO_CO and cat.CO in caller.papeis) or (caso.situacao in cat.TAREFAS_DO_GE and cat.GE in caller.papeis)
+
+
+def pode_criar_lead(caller: Caller) -> bool:
+    return caller.is_dono or bool(caller.papeis & cat.PODE_CRIAR_LEAD)
 
 
 # --------------------------------------------------------------------------- decisions
@@ -363,6 +389,21 @@ def decidir(comando: str, body: dict[str, Any], c: Caso, ctx: Ctx) -> Decisao:
         elif sit != "novo":
             dados["volta_em"] = iso(hoje)
         return Decisao([ev("situacao_conferida", **dados)])
+    if comando == "remarcar":
+        _de(c, *cat.COM_PRAZO)
+        if body["volta_em"] < hoje:
+            raise _data_campo("volta_em", "A data não pode ser anterior a hoje.")
+        return Decisao([ev("retorno_remarcado", volta_em=iso(body["volta_em"]))])
+    if comando == "definir_passo":
+        if not _acompanhavel(c):
+            raise conflito("transicao_invalida")
+        texto = (body.get("texto") or "").strip()
+        if not texto:
+            if c.passo_livre_id is None:
+                raise conflito("transicao_invalida")           # nothing written to take back
+            return Decisao([ev("proximo_passo_limpo")])
+        pid = _id(ctx, "passo_livre")
+        return Decisao([ev("proximo_passo_escrito", passo_id=pid)], corpos=[("passo", pid, {"texto": texto})])
     if comando == "anotar":
         if not c.existe:
             raise conflito("transicao_invalida")

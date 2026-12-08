@@ -44,6 +44,7 @@
           "id": "00000000-0000-4000-8000-000000000001",
           "imovel": {
             "codigo": "AP001",
+            "referencia": "AP001",
             "titulo": "Apartamento 3 quartos",
             "valor_centavos": 45000000
           },

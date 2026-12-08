@@ -46,6 +46,7 @@ class PreVendaRepo(Protocol):
     def mesclar_criterios(self, org_id: str, caso_id: str, mudancas: dict[str, Any], por: str) -> dict[str, Any]: ...
     def ler_dossie(self, org_id: str, caso_id: str) -> dict[str, Any]: ...
     def apagar_dossie(self, org_id: str, caso_id: str) -> None: ...
+    def ler_corpos(self, org_id: str, ids: Sequence[str]) -> dict[str, dict[str, Any]]: ...
 
 
 def _vigente(rows: list[dict[str, Any]]) -> Optional[dict[str, Any]]:
@@ -145,6 +146,10 @@ class FakePreVendaRepo:
     def ler_dossie(self, org_id, caso_id):
         return _dossie([r for r in self.dossie.values() if r["org_id"] == org_id and r["caso_id"] == caso_id], caso_id)
 
+    def ler_corpos(self, org_id, ids):
+        quer = {str(i) for i in ids if i}
+        return {k: dict(r["corpo"] or {}) for k, r in self.dossie.items() if r["org_id"] == org_id and k in quer}
+
     def apagar_dossie(self, org_id, caso_id):
         for k in [k for k, r in self.dossie.items() if r["org_id"] == org_id and r["caso_id"] == caso_id]:
             del self.dossie[k]
@@ -240,6 +245,14 @@ class SupabaseRepo:
     def ler_dossie(self, org_id, caso_id):
         rows = self._t(DOSSIE).select("id,tipo,corpo").eq("org_id", org_id).eq("caso_id", caso_id).limit(200).execute().data or []
         return _dossie(rows, caso_id)
+
+    def ler_corpos(self, org_id, ids):
+        ids = sorted({str(i) for i in ids if i})
+        out: dict[str, dict[str, Any]] = {}
+        for i in range(0, len(ids), 100):
+            rows = self._t(DOSSIE).select("id,corpo").eq("org_id", org_id).in_("id", ids[i:i + 100]).execute().data or []
+            out.update({str(r["id"]): dict(r["corpo"] or {}) for r in rows})
+        return out
 
     def apagar_dossie(self, org_id, caso_id):
         self._t(DOSSIE).delete().eq("org_id", org_id).eq("caso_id", caso_id).execute()

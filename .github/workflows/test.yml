@@ -1295,6 +1295,7 @@ jobs:
           fetch-depth: 0
 
       - name: Run gitleaks
+        if: github.event_name != 'schedule'
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3
         env:
           # Public repo / free tier — no license required. Action
@@ -1309,6 +1310,34 @@ jobs:
           # D4Sign credential NAMES (not values) failed the scan despite the
           # allowlist being present and correct.
           GITLEAKS_CONFIG: .gitleaks.toml
+
+      # The action has no diff base on `schedule` either, so it scanned every
+      # ref's whole history and EVERY scheduled run was red on old findings
+      # (2026-12-08: 206). Scan everything dev and the ledgers branch gained since
+      # the last full-history scan (run 48124753199). The bases are FIXED: a finding
+      # stays red until it is fixed or triaged in .gitleaks.toml. Moving a base
+      # forward drops coverage: only after a full scan whose findings were all read.
+      - name: Run gitleaks on everything since the baseline (scheduled)
+        if: github.event_name == 'schedule'
+        env:
+          GITLEAKS_VERSION: 8.24.3
+          GITLEAKS_SHA256: 9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c
+          DEV_BASE: 86d31386730abb4523837abe620f8271d50f086d
+          LEDGERS_BASE: 6cc699d747c78c549ceb8c04c3c0a0e9955486c7
+        run: |
+          set -euo pipefail
+          tgz="$(mktemp)"
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors -o "$tgz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $tgz" | sha256sum -c -
+          tar -xzf "$tgz" -C "$RUNNER_TEMP" gitleaks
+          # A base that is not an ancestor would make the range meaningless: fail, never skip.
+          git merge-base --is-ancestor "$DEV_BASE" HEAD
+          git merge-base --is-ancestor "$LEDGERS_BASE" origin/ledgers
+          RANGE="HEAD origin/ledgers ^${DEV_BASE} ^${LEDGERS_BASE}"
+          # shellcheck disable=SC2086  # the range is several git arguments
+          echo "commits to scan: $(git rev-list --count $RANGE)"
+          "$RUNNER_TEMP/gitleaks" git --redact -v --exit-code=2 --config .gitleaks.toml --log-opts="$RANGE" .
 
   harness-mod-tests:
     # Claude Code mod suite (`.claude/mods/*`): the mod `*.test.ts` files are NOT

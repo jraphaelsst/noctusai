@@ -13,6 +13,8 @@ import { useConfiguracaoLead, useCorretores } from "../hooks";
 import type { RodarOpts } from "../hooks";
 import type { Acao, CasoLead, CriterioPerfil } from "../types";
 import { datasRapidas, minimoDe } from "../datas";
+import { captadorSugerido } from "../ficha";
+import { GavetaPasso } from "./GavetaPasso";
 import { quando } from "../status";
 
 export interface Rodar {
@@ -76,7 +78,10 @@ export function GavetaDesignar(b: Base) {
   const formId = `des-${useId().replace(/:/g, "")}`;
   const opcoes = campo(b.acao, "corretor_id")?.opcoes ?? [];
   const atual = b.caso.corretor?.id ?? "";
-  const [escolhido, setEscolhido] = useState("");
+  // A lead with no broker yet starts on the property's captador (the main broker Vista named): still changeable, never sent unseen.
+  const captador = !b.caso.corretor ? captadorSugerido(b.caso.captador) : null;
+  const inicialId = captador && opcoes.some((o) => o.valor === captador.id) ? captador.id : "";
+  const [escolhido, setEscolhido] = useState(inicialId);
   const [busca, setBusca] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const visiveis = opcoes.filter((o) => o.rotulo.toLowerCase().includes(busca.trim().toLowerCase()));
@@ -87,7 +92,7 @@ export function GavetaDesignar(b: Base) {
     b.rodar.run("designar", { corretor_id: escolhido }, fechar(b, "Corretor escolhido. Avise ele, como você já faz."));
   }
   return (
-    <Gaveta aberta aoFechar={b.aoFechar} titulo={troca ? "Trocar o corretor" : "Quem vai atender?"} sujo={!!escolhido} formId={formId} principal="Salvar" ocupado={b.rodar.isPending} bloquear={!escolhido}>
+    <Gaveta aberta aoFechar={b.aoFechar} titulo={troca ? "Trocar o corretor" : "Quem vai atender?"} sujo={escolhido !== inicialId} formId={formId} principal="Salvar" ocupado={b.rodar.isPending} bloquear={!escolhido}>
       <form id={formId} noValidate className="grid gap-[18px]" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
         <Falha r={b.rodar} />
         <p className="text-base">Nada é enviado para ninguém. Depois de salvar, avise o corretor como você já faz.</p>
@@ -100,7 +105,7 @@ export function GavetaDesignar(b: Base) {
         <div role="radiogroup" aria-label="Corretor" className="grid max-h-[46vh] gap-2 overflow-y-auto p-[3px]">
           {visiveis.map((o) => (
             <Opcao key={o.valor} marcada={escolhido === o.valor} aoEscolher={() => { setEscolhido(o.valor); setErro(null); }}>
-              {o.rotulo}{o.valor === atual ? <span className="ml-2 font-normal text-muted-foreground">(agora)</span> : null}
+              {o.rotulo}{o.valor === atual ? <span className="ml-2 font-normal text-muted-foreground">(agora)</span> : null}{captador && o.valor === captador.id ? <span className="ml-2 font-normal text-muted-foreground">(captador do imóvel)</span> : null}
             </Opcao>
           ))}
           {!visiveis.length ? <Meta>Nenhum corretor com esse nome.</Meta> : null}
@@ -230,10 +235,14 @@ export function GavetaConferir(b: Base) {
   const [corretor, setCorretor] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const comDia = situacao === "visita_marcada";
+  const captador = !b.caso.corretor ? captadorSugerido(b.caso.captador) : null;
   // A lead with no broker known needs one for any answer but "Novo" (the server asks for `corretor_id` then).
   const roster = useCorretores(!b.caso.corretor);
   const corretores = campo(b.acao, "corretor_id")?.opcoes ?? roster.data?.map((c) => ({ valor: c.id, rotulo: c.nome })) ?? [];
   const pedeCorretor = !b.caso.corretor && !!situacao && situacao !== "novo" && !EXTRAS.has(situacao);
+  // When the drawer asks for a broker, the property's captador is already chosen (still changeable); only an active roster broker can be.
+  const sugeridoNaLista = captador && corretores.some((o) => o.valor === captador.id) ? captador.id : "";
+  const corretorEscolhido = corretor || (pedeCorretor ? sugeridoNaLista : "");
   const podeExtra = (cmd: string) => b.caso.acoes.some((a) => a.comando === cmd);
   const todas = [
     ...opcoes.map((o) => (o.valor === "novo" ? { ...o, rotulo: "Ainda sem corretor" } : o)),
@@ -246,12 +255,12 @@ export function GavetaConferir(b: Base) {
     if (situacao === JA_PROPOSTA) { b.aoFechar(); return b.aoProposta?.(); }
     if (situacao === SEM_INTERESSE) { b.aoFechar(); return b.aoAbrir?.("encerrar", "sem_interesse"); }
     if (comDia && !dia) return setErro("Escolha o dia da visita.");
-    if (pedeCorretor && !corretor) return setErro("Escolha quem é o corretor.");
+    if (pedeCorretor && !corretorEscolhido) return setErro("Escolha quem é o corretor.");
     setErro(null);
-    b.rodar.run("conferir", { situacao, ...(comDia ? { data: dia } : {}), ...(pedeCorretor ? { corretor_id: corretor } : {}) }, fechar(b, "Salvo."));
+    b.rodar.run("conferir", { situacao, ...(comDia ? { data: dia } : {}), ...(pedeCorretor ? { corretor_id: corretorEscolhido } : {}) }, fechar(b, "Salvo."));
   }
   return (
-    <Gaveta aberta aoFechar={b.aoFechar} titulo="Em que ponto está?" sujo={!!situacao} formId={formId} principal="Salvar" ocupado={b.rodar.isPending} bloquear={!situacao || (comDia && !dia) || (pedeCorretor && !corretor)}>
+    <Gaveta aberta aoFechar={b.aoFechar} titulo="Em que ponto está?" sujo={!!situacao} formId={formId} principal="Salvar" ocupado={b.rodar.isPending} bloquear={!situacao || (comDia && !dia) || (pedeCorretor && !corretorEscolhido)}>
       <form id={formId} noValidate className="grid gap-[18px]" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
         <Falha r={b.rodar} />
         <div role="radiogroup" aria-label="Em que ponto está?" className="grid gap-2">
@@ -262,7 +271,7 @@ export function GavetaConferir(b: Base) {
           <div className="grid gap-[7px] font-semibold">
             <span id={`${formId}-c`}>Quem é o corretor?</span>
             <div role="radiogroup" aria-labelledby={`${formId}-c`} className="grid max-h-[32vh] gap-2 overflow-y-auto p-[3px]">
-              {corretores.map((o) => <Opcao key={o.valor} marcada={corretor === o.valor} aoEscolher={() => { setCorretor(o.valor); setErro(null); }}>{o.rotulo}</Opcao>)}
+              {corretores.map((o) => <Opcao key={o.valor} marcada={corretorEscolhido === o.valor} aoEscolher={() => { setCorretor(o.valor); setErro(null); }}>{o.rotulo}{captador && o.valor === captador.id ? <span className="ml-2 font-normal text-muted-foreground">(captador do imóvel)</span> : null}</Opcao>)}
             </div>
           </div>
         ) : null}
@@ -343,6 +352,8 @@ export function GavetaDaAcao(b: Base) {
     case "conferir": return <GavetaConferir {...b} />;
     case "anotar": return <GavetaAnotar {...b} />;
     case "salvar_perfil": return <GavetaPerfil {...b} />;
+    case "remarcar": return <GavetaDia b={b} comando="remarcar" chave="volta_em" titulo="Mudar a próxima data" pergunta="Para que dia?" minimo="hoje" aviso="Próxima data mudada." />;
+    case "definir_passo": return <GavetaPasso caso={b.caso} rodar={b.rodar} aoFechar={b.aoFechar} aoFeito={b.aoFeito} />;
     default: return null;
   }
 }
