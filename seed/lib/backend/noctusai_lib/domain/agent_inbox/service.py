@@ -24,7 +24,7 @@ import re
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Callable, Mapping, Optional, Protocol
+from typing import Any, Callable, Mapping, Optional, Protocol, Sequence
 
 from noctusai_lib.domain.approvals import ApprovalError, ApprovalService
 from noctusai_lib.domain.approvals.types import STATUS_PENDING as APPROVAL_STATUS_PENDING
@@ -114,6 +114,7 @@ class RunContext:
     def __init__(self, service: "AgentInboxService", run: ClaimedRun) -> None:
         self._svc, self.run = service, run
         self._labels: dict[str, tuple[datetime, str]] = {}  # label -> (due time, timer id) of what the ledger ACCEPTED in this run
+        self._gone: set[str] = set()  # timers cancelled (or found already fired) in this run: a later set never matches them
 
     @property
     def events(self) -> tuple[InboxEvent, ...]:
@@ -131,14 +132,17 @@ class RunContext:
         if key in self._labels and self._labels[key][0] != due:
             raise TimerLabelReused()
         timer = self._svc.set_timer(self.run.org_id, self.run.agent_key, self.run.subject_key, label, due_at, payload=payload,
-                                    actor=self.run.worker_id, from_run=self.run)
+                                    actor=self.run.worker_id, from_run=self.run, exclude_timer_ids=sorted(self._gone))
         self._labels[key] = (due, str(timer["id"]))  # only what the ledger accepted: a refused set does not use the label up
         return timer
 
     def cancel_timer(self, timer_id: str) -> dict:
         """Cancel a timer of THIS inbox, under this run's generation (a stale run, or another inbox's timer, is refused)."""
         out = self._svc.cancel_timer(self.run.org_id, timer_id, actor=self.run.worker_id, from_run=self.run)
-        self._labels = {k: v for k, v in self._labels.items() if v[1] != str(timer_id)}  # a cancelled reminder frees its label
+        # (an unknown id or another inbox's timer raised above and frees nothing) a timer that is now cancelled, or that had already
+        # fired, frees its label and is never matched again by a later set of this run
+        self._gone.add(str(timer_id))
+        self._labels = {k: v for k, v in self._labels.items() if v[1] != str(timer_id)}
         return out
 
 
@@ -258,7 +262,8 @@ class AgentInboxService:
 
     # -- timers ------------------------------------------------------------------------------------------------------------
     def set_timer(self, org_id: str, agent_key: str, subject_key: str, label: str, due_at: datetime, *,
-                  payload: Optional[Mapping[str, Any]] = None, actor: Optional[str] = None, from_run: Optional[ClaimedRun] = None) -> dict:
+                  payload: Optional[Mapping[str, Any]] = None, actor: Optional[str] = None, from_run: Optional[ClaimedRun] = None,
+                  exclude_timer_ids: Sequence[str] = ()) -> dict:
         """A one-shot follow-up. Set from inside a run it carries `hop + 1`, so a timer chain stops at the hop limit like any other.
         Recurring schedules are `routines`, not this."""
         self._check_agent(agent_key, subject_key)
@@ -267,7 +272,7 @@ class AgentInboxService:
         if from_run is not None:
             fence = {"run_id": from_run.run_id, "generation": from_run.generation, "correlation_id": from_run.correlation_id,
                      "causation_id": from_run.events[0].id if from_run.events else None,
-                     "causation_ids": [e.id for e in from_run.events]}
+                     "causation_ids": [e.id for e in from_run.events], "exclude_ids": [str(i) for i in exclude_timer_ids]}
         try:
             out = self._s.ledger.timer_set(org_id, self._lrow(
                 agent_key=agent_key, subject_key=subject_key, label=label, due_at=iso(parse_ts(due_at)), payload=dict(payload or {}),
@@ -636,7 +641,7 @@ class AgentInboxService:
             raise invalid("actor", "Informe quem está reenfileirando.")
         if not (reason or "").strip():
             raise AgentInboxError(MOTIVO_OBRIGATORIO, "Informe o motivo.", 422, field="reason")
-        return self._s.ledger.requeue(org_id, self._row(event_ids=[str(i) for i in event_ids], actor=actor, reason=reason))["requeued"]
+        return self._s.ledger.requeue(org_id, self._lrow(event_ids=[str(i) for i in event_ids], actor=actor, reason=reason))["requeued"]
 
     # -- feedback ----------------------------------------------------------------------------------------------------------
     def record_feedback(self, org_id: str, run_id: str, rating: str, *, actor: str, reason: Optional[str] = None) -> dict:

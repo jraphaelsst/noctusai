@@ -505,9 +505,14 @@ class FakeInboxLedger:
             causes = {str(c) for c in (row.get("causation_ids") or [])}
             if row.get("run_id") and causes:  # a retried run (or a piece of the same batch) sets the same follow-up: cause + label
                 # an event requeued after the timer was set is a new cause: it does not match the old timer
-                requeued = {e["id"]: e["requeued_at"] for e in self._t.select(T_EVENTS_IN, org, in_={"id": sorted(causes)}) if e["requeued_at"]}
+                cause_events = self._t.select(T_EVENTS_IN, org, in_={"id": sorted(causes)})
+                requeued = {e["id"]: e["requeued_at"] for e in cause_events if e["requeued_at"]}
+                fired_here = {str(e["source_id"]).split("@")[0] for e in cause_events if e["source"] == "timer"}  # timers that fired into this batch
+                gone = {str(i) for i in (row.get("exclude_ids") or [])}  # cancelled (or found fired) by this very run
 
                 def caused(t: Mapping[str, Any]) -> bool:
+                    if t["id"] in fired_here or t["id"] in gone:
+                        return False
                     return any(c in causes and (c not in requeued or parse_ts(t["created_at"]) >= parse_ts(requeued[c]))
                                for c in map(str, t["causation_ids"]))
 
@@ -515,7 +520,8 @@ class FakeInboxLedger:
                          if t["status"] != TIMER_CANCELLED and caused(t)]
                 if again:
                     first = sorted(again, key=lambda t: t["created_at"])[0]
-                    first = self._t.update(T_TIMERS, org, first["id"], {"causation_ids": sorted({*map(str, first["causation_ids"]), *causes})})
+                    if first["status"] == TIMER_ACTIVE:  # events join an active timer only
+                        first = self._t.update(T_TIMERS, org, first["id"], {"causation_ids": sorted({*map(str, first["causation_ids"]), *causes})})
                     return {"timer": first, "created": False}
             due = iso(parse_ts(row["due_at"]))
             same = [t for t in self._t.select(T_TIMERS, org, eq={"inbox_id": inbox["id"], "label": label, "status": TIMER_ACTIVE})

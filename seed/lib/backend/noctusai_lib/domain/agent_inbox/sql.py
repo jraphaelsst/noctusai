@@ -652,7 +652,7 @@ $fn$;
 -- Set a one-shot timer on an inbox. Refused above the per-inbox cap of ACTIVE timers (counted under the inbox lock) and at the hop
 -- limit (a timer that could only fire refused is refused when set). The same (inbox, label, due_at) while active is the SAME timer.
 -- From a run: run_id + generation are fenced (a stale run sets nothing) and the timer belongs to the run's own inbox.
--- p_row: agent_key, subject_key, label, due_at, payload?, hop?, max_hop?, max_timers?, correlation_id?, causation_id?, causation_ids?, actor?, run_id?, generation?, now?
+-- p_row: agent_key, subject_key, label, due_at, payload?, hop?, max_hop?, max_timers?, correlation_id?, causation_id?, causation_ids?, exclude_ids?, actor?, run_id?, generation?, now?
 CREATE OR REPLACE FUNCTION {f['timer_set']}(p_org UUID, p_row JSONB) RETURNS JSONB
 LANGUAGE plpgsql SECURITY DEFINER
 {sp}
@@ -668,6 +668,7 @@ DECLARE
     v_run     {rn}%ROWTYPE;
     v_t       {tm}%ROWTYPE;
     v_tid     UUID;
+    v_excl    UUID[] := coalesce(ARRAY(SELECT jsonb_array_elements_text(coalesce(p_row->'exclude_ids', '[]'::jsonb))::uuid), '{{}}'::uuid[]);
     v_ids     UUID[] := coalesce(ARRAY(SELECT jsonb_array_elements_text(coalesce(p_row->'causation_ids', '[]'::jsonb))::uuid), '{{}}'::uuid[]);
 BEGIN
     IF v_label IS NULL OR (p_row->>'due_at') IS NULL OR length(v_label) > 200 THEN
@@ -694,13 +695,22 @@ BEGIN
     -- (Two reminders under one label inside one run are refused by the caller's run context, which sees the whole run.)
     IF v_run.id IS NOT NULL AND cardinality(v_ids) > 0 THEN
         -- an event requeued after the timer was set (it died, the owner put it back) is a new cause: it does not match the old timer
+        -- nor a timer whose own fire event is in this batch (it has fired into this retry: the next reminder is a new one), nor one this
+        -- run itself cancelled or found already fired
         SELECT t.id INTO v_tid FROM {tm} t WHERE t.inbox_id = v_inbox AND t.label = v_label AND t.status <> 'cancelled'
+           AND t.id <> ALL(v_excl)
+           AND NOT EXISTS (SELECT 1 FROM {ev} f WHERE f.id = ANY(v_ids) AND f.source = 'timer' AND f.source_id LIKE t.id::text || '@%')
            AND EXISTS (SELECT 1 FROM {ev} e WHERE e.id = ANY(v_ids) AND e.id = ANY(t.causation_ids)
                           AND (e.requeued_at IS NULL OR t.created_at >= e.requeued_at))
          ORDER BY t.created_at LIMIT 1;
         IF FOUND THEN
-            -- the events that joined the retried batch become causes of the timer too (a later piece of the batch finds it)
-            UPDATE {tm} SET causation_ids = ARRAY(SELECT DISTINCT x FROM unnest(causation_ids || v_ids) x) WHERE id = v_tid RETURNING * INTO v_t;
+            -- the events that joined the retried batch become causes of an ACTIVE timer too (a later piece of the batch finds it); a
+            -- fired one is returned as it is
+            UPDATE {tm} SET causation_ids = ARRAY(SELECT DISTINCT x FROM unnest(causation_ids || v_ids) x) WHERE id = v_tid AND status = 'active'
+            RETURNING * INTO v_t;
+            IF NOT FOUND THEN
+                SELECT * INTO v_t FROM {tm} WHERE id = v_tid;
+            END IF;
             RETURN jsonb_build_object('timer', to_jsonb(v_t), 'created', false);
         END IF;
     END IF;

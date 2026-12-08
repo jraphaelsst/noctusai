@@ -639,9 +639,11 @@ def test_m2_a_replay_of_set_cancel_set_after_the_first_timer_fired_ends_with_one
     env.receive("e1")
     base = env.clock.now
     calls: list[int] = []
+    batches: list[list[str]] = []
 
     def handler(ctx) -> HandlerResult:
         calls.append(1)
+        batches.append(sorted(e.source_id for e in ctx.events))
         first = ctx.set_timer("remind", base)  # due at once
         if len(calls) == 1:
             env.svc.fire_due_timers(ORG_A)
@@ -653,6 +655,7 @@ def test_m2_a_replay_of_set_cancel_set_after_the_first_timer_fired_ends_with_one
 
     assert env.svc.run_next(handler, "w1", org_id=ORG_A).status == "failed"
     assert env.svc.run_next(handler, "w2", org_id=ORG_A).status == "finished"
+    assert "e1" in batches[1] and len(batches[1]) == 2, batches  # a replay: e1 is in the retried batch (no backoff in this env), with the timer's event
     active = env.svc.timers(ORG_A, AGENT, SUBJECT)
     assert len(active) == 1 and _due(active[0]) == (base + timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%S")
 
