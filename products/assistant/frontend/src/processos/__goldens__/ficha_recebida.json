@@ -149,7 +149,6 @@
             "tipo": "principal",
             "pede": [],
             "bloqueado": null,
-            "aal2": false,
             "confirmar": "Aceitar a proposta de R$ 1.000.000,00? As outras propostas deste imóvel serão dispensadas."
           },
           {
@@ -167,7 +166,6 @@
               }
             ],
             "bloqueado": null,
-            "aal2": false,
             "confirmar": null
           },
           {
@@ -185,7 +183,6 @@
               }
             ],
             "bloqueado": null,
-            "aal2": false,
             "confirmar": null
           },
           {
@@ -195,7 +192,6 @@
             "tipo": "secundario",
             "pede": [],
             "bloqueado": null,
-            "aal2": false,
             "confirmar": null
           },
           {
@@ -205,7 +201,6 @@
             "tipo": "secundario",
             "pede": [],
             "bloqueado": null,
-            "aal2": false,
             "confirmar": null
           },
           {
@@ -223,7 +218,6 @@
               }
             ],
             "bloqueado": null,
-            "aal2": false,
             "confirmar": "Recusar esta proposta? O corretor será avisado."
           },
           {
@@ -241,7 +235,6 @@
               }
             ],
             "bloqueado": null,
-            "aal2": false,
             "confirmar": "Marcar a proposta como desistida? Ela sai da negociação."
           }
         ],

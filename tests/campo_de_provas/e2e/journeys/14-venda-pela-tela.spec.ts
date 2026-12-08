@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { Venda, codigo, eventosDoProcesso, indice, tokenAal2 } from "../support/venda";
+import { Venda, codigo, eventosDoProcesso, indice } from "../support/venda";
 import { confirmarValorSeAparecer, contratoPelaTela, passoPelaTela, visiveis } from "../support/telas";
 import { entrar, world } from "../support/world";
 import { comoPessoa } from "../support/pessoas";
@@ -38,7 +38,7 @@ async function propostaPelaTela(page: Page, o: { codigo: string; comprador: stri
   return new Venda(pid, o.financiado ? "financiado" : "a_vista");
 }
 
-/** Walk the sale to closed by clicking, the next step each time. `aprovador` holds the second-factor step. */
+/** Walk the sale to closed by clicking, the next step each time. `aprovador` holds the approval step (no code is asked: the screen fails the journey if a prompt appears). */
 async function ate_encerrar(donoPg: Page, aprovadorPg: Page, v: Venda, devolverUmaVez: boolean): Promise<string[]> {
   const feitos: string[] = [];
   let devolvido = !devolverUmaVez;
@@ -79,7 +79,6 @@ async function vendaCompleta(browser: any, info: any, n: number, financiado: boo
   const dono = await donoCtx.newPage();
   dono.setDefaultTimeout(30_000);   // a missing control fails in 30 s with its name, never after the 15 minutes of the whole test
   await entrar(dono, "dono");
-  await tokenAal2("aprovador");   // the approver's authenticator is set up first: a later password login would end the browser session
   const aprov = await comoPessoa(browser, info, "aprovador");
   try {
     const v = await propostaPelaTela(dono, { codigo: codigo(info, n), comprador: `Tela ${financiado ? "Financiada" : "A Vista"} Campo`, corretor: "corretor", financiado });
@@ -104,7 +103,7 @@ async function vendaCompleta(browser: any, info: any, n: number, financiado: boo
   }
 }
 
-test("venda a vista inteira pela tela: proposta, aceite, contrato (devolvido, corrigido, aprovado com o codigo de seguranca) ate encerrar", async ({ browser }, info) => {
+test("venda a vista inteira pela tela: proposta, aceite, contrato (devolvido, corrigido, aprovado sem codigo) ate encerrar", async ({ browser }, info) => {
   test.skip(info.project.name !== "desktop", "a jornada pela tela e do computador");
   test.setTimeout(900_000);
   await vendaCompleta(browser, info, 11, false);
