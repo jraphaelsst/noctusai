@@ -16,10 +16,11 @@ from noctusai_lib.domain._organ_common import OrgTableStore, TableSpec, UniqueKe
 
 from .config import AgentInboxConfig
 from .errors import (
-    ApprovalNotFound, LeaseLost, LedgerInvalid, RunAlreadyFinished, RunNotFound, SendNotAllowed, SwitchOff, TimerCapReached, TimerNotFound,
+    ApprovalNotFound, HopLimitReached, LeaseLost, LedgerInvalid, RunAlreadyFinished, RunNotFound, SendNotAllowed, SourceConflict, SwitchOff,
+    TimerCapReached, TimerNotFound,
 )
 from .sql import (
-    ERR_ACTOR, ERR_ALREADY_FINISHED, ERR_APPROVAL_NOT_FOUND, ERR_DRAFT, ERR_INVALID, ERR_REASON, ERR_RUN_NOT_ENDED, ERR_RUN_NOT_FOUND, ERR_SEND_NOT_ALLOWED, ERR_SWITCH_OFF,
+    ERR_HOP_LIMIT, ERR_SOURCE_CONFLICT, UQ_TIMERS_ACTIVE, ERR_ACTOR, ERR_ALREADY_FINISHED, ERR_APPROVAL_NOT_FOUND, ERR_DRAFT, ERR_INVALID, ERR_REASON, ERR_RUN_NOT_ENDED, ERR_RUN_NOT_FOUND, ERR_SEND_NOT_ALLOWED, ERR_SWITCH_OFF,
     ERR_STALE_LEASE, ERR_TIMER_CAP, ERR_TIMER_NOT_FOUND, UQ_APPROVALS_RUN, UQ_EVENTS_SOURCE, UQ_INBOXES_KEY, UQ_RUNS_GENERATION,
     UQ_RUNS_IDEM, UQ_RUNS_LIVE,
 )
@@ -55,11 +56,14 @@ def table_specs(cfg: AgentInboxConfig) -> dict[str, TableSpec]:
                                   UniqueKey(UQ_RUNS_GENERATION.format(p=p), ("inbox_id", "generation")),
                                   UniqueKey(UQ_RUNS_IDEM.format(p=p), ("idem_key",), where=lambda r: r.get("idem_key") is not None)),
                           defaults={"outcome": None, "reason": None, "draft": None, "idem_key": None, "finished_at": None,
-                                    "enqueued_at": None}),
+                                    "enqueued_at": None, "hop": 0, "correlation_id": None}),
         T_APPROVALS: TableSpec(cfg.table(T_APPROVALS), timestamps=(), unique=(UniqueKey(UQ_APPROVALS_RUN.format(p=p), ("run_id",)),),
-                               defaults={"decision": None, "decided_by": None, "decided_reason": None, "decided_at": None}),
+                               defaults={"decision": None, "decided_by": None, "decided_reason": None, "decided_at": None, "correlation_id": None}),
         T_TIMERS: TableSpec(cfg.table(T_TIMERS), timestamps=(),
-                            defaults={"payload": {}, "hop": 0, "created_by": None, "fired_at": None, "cancelled_at": None}),
+                            unique=(UniqueKey(UQ_TIMERS_ACTIVE.format(p=p), ("inbox_id", "label", "due_at"),
+                                              where=lambda r: r.get("status") == TIMER_ACTIVE),),
+                            defaults={"payload": {}, "hop": 0, "created_by": None, "fired_at": None, "cancelled_at": None,
+                                      "correlation_id": None, "causation_id": None}),
         # `id` exists only in the Fake rows (the DDL keys the table by (org_id, agent_key)); the host reads it with `select`.
         T_SWITCHES: TableSpec(cfg.table(T_SWITCHES), timestamps=(), defaults={"send_mode": SEND_QUIET, "daily_cap": None, "updated_by": None, "reason": None}),
         T_LOG: TableSpec(cfg.table(T_LOG), timestamps=(), defaults={"inbox_id": None, "run_id": None, "agent_key": None,
@@ -79,8 +83,52 @@ class InboxLedger(Protocol):
     def finish(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
     def fail(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
     def sweep(self, org_id: Optional[str], row: Mapping[str, Any]) -> dict: ...
-    def timer_set(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
-    def timer_cancel(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
+    def timer_set(self, org_id: str, row: Mapping[str, Any]) -> dict:
+        with self._lock:
+            org, now = str(org_id), self._now(row)
+            label = str(row.get("label") or "").strip()
+            if not label or not row.get("due_at"):
+                raise LedgerInvalid(ERR_INVALID)
+            hop, subject = int(row.get("hop") or 0), str(row["subject_key"]).strip()
+            if hop > int(row.get("max_hop", 3)):
+                raise HopLimitReached(ERR_HOP_LIMIT)  # a timer that could only fire refused is refused when set
+            if row.get("run_id"):
+                run = self._live_run(org, row["run_id"], int(row["generation"]), now, False)
+                if run["agent_key"] != row["agent_key"] or run["subject_key"] != subject:
+                    raise LedgerInvalid(ERR_INVALID)  # a run sets timers on its own inbox only
+            inbox = self._ensure_inbox(org, row["agent_key"], subject, now)
+            due = iso(parse_ts(row["due_at"]))
+            same = [t for t in self._t.select(T_TIMERS, org, eq={"inbox_id": inbox["id"], "label": label, "status": TIMER_ACTIVE})
+                    if parse_ts(t["due_at"]) == parse_ts(due)]
+            if same:
+                return {"timer": same[0], "created": False}
+            if len(self._t.select(T_TIMERS, org, eq={"inbox_id": inbox["id"], "status": TIMER_ACTIVE})) >= int(row.get("max_timers", 20)):
+                raise TimerCapReached(ERR_TIMER_CAP)
+            t = self._t.insert(T_TIMERS, org, [{
+                "inbox_id": inbox["id"], "agent_key": inbox["agent_key"], "subject_key": inbox["subject_key"], "label": label,
+                "due_at": due, "payload": dict(row.get("payload") or {}), "hop": hop,
+                "correlation_id": row.get("correlation_id") or None, "causation_id": row.get("causation_id") or None,
+                "status": TIMER_ACTIVE, "created_by": row.get("actor") or None, "created_at": iso(now)}])[0]
+            self._log(org, inbox["id"], None, inbox["agent_key"], inbox["subject_key"], LC_TIMER_SET, t["created_by"], None,
+                      {"timer_id": t["id"], "label": label, "due_at": t["due_at"]}, now)
+            return {"timer": t, "created": True}
+
+    def timer_cancel(self, org_id: str, row: Mapping[str, Any]) -> dict:
+        with self._lock:
+            org, now = str(org_id), self._now(row)
+            run = self._live_run(org, row["run_id"], int(row["generation"]), now, False) if row.get("run_id") else None
+            t = self._t.get(T_TIMERS, org, str(row["timer_id"]))
+            if (t is None or (row.get("agent_key") and t["agent_key"] != row["agent_key"])
+                    or (row.get("subject_key") and t["subject_key"] != str(row["subject_key"]).strip())
+                    or (run is not None and t["inbox_id"] != run["inbox_id"])):
+                raise TimerNotFound(ERR_TIMER_NOT_FOUND)
+            if t["status"] != TIMER_ACTIVE:
+                return {"changed": False, "timer": t}
+            t = self._t.update(T_TIMERS, org, t["id"], {"status": TIMER_CANCELLED, "cancelled_at": iso(now)})
+            self._log(org, t["inbox_id"], None, t["agent_key"], t["subject_key"], LC_TIMER_CANCELLED, row.get("actor") or None, None,
+                      {"timer_id": t["id"], "label": t["label"]}, now)
+            return {"changed": True, "timer": t}
+
     def timers_fire(self, org_id: Optional[str], row: Mapping[str, Any]) -> dict: ...
     def approval_decide(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
     def switch_set(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
@@ -209,6 +257,8 @@ class FakeInboxLedger:
                 raise LedgerInvalid(ERR_INVALID)  # a timer or an approval is written only by the organ itself
             existing = self._first(T_EVENTS_IN, org, agent_key=agent, source=source, source_id=sid)
             if existing:
+                if existing["subject_key"] != subject:
+                    raise SourceConflict(ERR_SOURCE_CONFLICT)  # the same source id under another subject is never a repeat
                 return {"created": False, "wake": False, "event": existing}
             inbox = self._ensure_inbox(org, agent, subject, now)
             refused = hop > max_hop
@@ -268,15 +318,18 @@ class FakeInboxLedger:
                 events = [self._t.update(T_EVENTS_IN, org, e["id"], {"status": EV_CLAIMED, "run_id": run_id, "attempts": e["attempts"] + 1})
                           for e in pending]
                 expires = now + timedelta(seconds=lease)
+                # a batch holding a human message (kind message, hop 0) starts a new chain: hop 0; else the deepest hop
+                hop = 0 if any(e["kind"] == "message" and e["hop"] == 0 for e in events) else max(e["hop"] for e in events)
+                corr = next((e["correlation_id"] for e in events if e.get("correlation_id")), None)
                 run = self._t.insert(T_RUNS, org, [{"id": run_id, "inbox_id": inbox_id, "agent_key": i["agent_key"],
                                                     "subject_key": i["subject_key"], "generation": gen, "worker_id": worker,
-                                                    "status": RUN_RUNNING, "event_count": len(events), "started_at": iso(now),
-                                                    "lease_expires_at": iso(expires)}])[0]
+                                                    "status": RUN_RUNNING, "event_count": len(events), "hop": hop, "correlation_id": corr,
+                                                    "started_at": iso(now), "lease_expires_at": iso(expires)}])[0]
                 self._t.update(T_INBOXES, org, inbox_id, {"generation": gen, "current_run_id": run_id, "lease_owner": worker,
                                                           "lease_expires_at": iso(expires)})
                 self._log(org, inbox_id, run_id, i["agent_key"], i["subject_key"], LC_RUN_STARTED, worker, None,
                           {"generation": gen, "events": len(events)}, now)
-                return {"claimed": True, "capped": capped, "hop": max(e["hop"] for e in events), "run": run, "events": events}
+                return {"claimed": True, "capped": capped, "hop": hop, "run": run, "events": events}
             return {"claimed": False, "capped": capped}
 
     def heartbeat(self, org_id: str, row: Mapping[str, Any]) -> dict:
@@ -341,12 +394,12 @@ class FakeInboxLedger:
                 ttl = min(int(row.get("approval_ttl_s", 86_400)), int(row.get("max_approval_ttl_s", 604_800)))
                 if ttl < 1:
                     raise LedgerInvalid(ERR_INVALID)
-                hop = max([e["hop"] for e in self._t.select(T_EVENTS_IN, org, eq={"run_id": run["id"]})] or [0])
+                hop = run["hop"]
                 run = self._t.update(T_RUNS, org, run["id"], {"status": RUN_FINISHED, "outcome": outcome, "reason": reason,
                                                                "finished_at": iso(now)})
                 approval = self._t.insert(T_APPROVALS, org, [{
                     "inbox_id": run["inbox_id"], "run_id": run["id"], "agent_key": run["agent_key"], "subject_key": run["subject_key"],
-                    "hop": hop, "summary": summary, "draft": draft, "status": APPROVAL_PENDING,
+                    "hop": hop, "correlation_id": run["correlation_id"], "summary": summary, "draft": draft, "status": APPROVAL_PENDING,
                     "expires_at": iso(now + timedelta(seconds=ttl)), "created_at": iso(now)}])[0]
                 self._log(org, run["inbox_id"], run["id"], run["agent_key"], run["subject_key"], LC_APPROVAL_REQUESTED, run["worker_id"],
                           reason, {"approval_id": approval["id"], "expires_at": approval["expires_at"]}, now)
@@ -437,7 +490,8 @@ class FakeInboxLedger:
                 refused = t["hop"] > max_hop
                 ev = self._t.insert(T_EVENTS_IN, org, [{
                     "inbox_id": t["inbox_id"], "agent_key": t["agent_key"], "subject_key": t["subject_key"], "kind": KIND_TIMER,
-                    "source": "timer", "source_id": sid, "hop": t["hop"],
+                    "source": "timer", "source_id": sid, "hop": t["hop"], "correlation_id": t["correlation_id"],
+                    "causation_id": t["causation_id"],
                     "payload": {"timer_id": t["id"], "label": t["label"], "due_at": t["due_at"],
                                 "late_by_s": (now - due_at).total_seconds(), "payload": t["payload"]},
                     "status": EV_REFUSED if refused else EV_PENDING, "refused_reason": "hop_limit" if refused else None,
@@ -478,7 +532,7 @@ class FakeInboxLedger:
             existing = self._first(T_EVENTS_IN, org, agent_key=a["agent_key"], source="approval", source_id=a["id"])
             ev = existing or self._t.insert(T_EVENTS_IN, org, [{
                 "inbox_id": a["inbox_id"], "agent_key": a["agent_key"], "subject_key": a["subject_key"], "kind": KIND_APPROVAL,
-                "source": "approval", "source_id": a["id"], "hop": a["hop"],
+                "source": "approval", "source_id": a["id"], "hop": a["hop"], "correlation_id": a["correlation_id"],
                 "payload": {"approval_id": a["id"], "decision": decision, "run_id": a["run_id"], "summary": a["summary"],
                             "draft": a["draft"], "decided_by": actor, "reason": reason},
                 "status": EV_REFUSED if refused else EV_PENDING, "refused_reason": "hop_limit" if refused else None,
@@ -587,7 +641,7 @@ class FakeInboxLedger:
 _TRANSLATE = (
     (ERR_STALE_LEASE, LeaseLost), (ERR_RUN_NOT_FOUND, RunNotFound), (ERR_ALREADY_FINISHED, RunAlreadyFinished),
     (ERR_TIMER_CAP, TimerCapReached), (ERR_TIMER_NOT_FOUND, TimerNotFound), (ERR_APPROVAL_NOT_FOUND, ApprovalNotFound),
-    (ERR_RUN_NOT_ENDED, LedgerInvalid), (ERR_ACTOR, LedgerInvalid), (ERR_SWITCH_OFF, SwitchOff), (ERR_SEND_NOT_ALLOWED, SendNotAllowed), (ERR_REASON, LedgerInvalid), (ERR_DRAFT, LedgerInvalid), (ERR_INVALID, LedgerInvalid),
+    (ERR_RUN_NOT_ENDED, LedgerInvalid), (ERR_ACTOR, LedgerInvalid), (ERR_SWITCH_OFF, SwitchOff), (ERR_SEND_NOT_ALLOWED, SendNotAllowed), (ERR_REASON, LedgerInvalid), (ERR_DRAFT, LedgerInvalid), (ERR_SOURCE_CONFLICT, SourceConflict), (ERR_HOP_LIMIT, HopLimitReached), (ERR_INVALID, LedgerInvalid),
 )
 
 

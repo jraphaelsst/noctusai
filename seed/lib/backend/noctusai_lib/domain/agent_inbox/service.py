@@ -32,7 +32,7 @@ from noctusai_lib.domain.approvals.types import STATUS_PENDING as APPROVAL_STATU
 from .config import AgentInboxConfig
 from .decider import ClaimedRun, HandlerResult, InboxEvent, QuietSendDecider, SendDecider, SendDecision
 from .errors import (
-    LeaseLost, LedgerInvalid, MOTIVO_OBRIGATORIO, RASCUNHO_OBRIGATORIO, AgentInboxError, SendNotAllowed, SwitchOff, conflict, invalid,
+    HopLimitReached, LeaseLost, LedgerInvalid, MOTIVO_OBRIGATORIO, SourceConflict, RASCUNHO_OBRIGATORIO, AgentInboxError, SendNotAllowed, SwitchOff, conflict, invalid,
 )
 from .sink import SendSink
 from .store import (
@@ -114,7 +114,8 @@ class RunContext:
                                    actor=self.run.worker_id, from_run=self.run)
 
     def cancel_timer(self, timer_id: str) -> dict:
-        return self._svc.cancel_timer(self.run.org_id, timer_id, actor=self.run.worker_id)
+        """Cancel a timer of THIS inbox, under this run's generation (a stale run, or another inbox's timer, is refused)."""
+        return self._svc.cancel_timer(self.run.org_id, timer_id, actor=self.run.worker_id, from_run=self.run)
 
 
 class Handler(Protocol):
@@ -191,9 +192,12 @@ class AgentInboxService:
             raise invalid("source_id", "Identificador de origem inválido.")
         if isinstance(hop, bool) or not isinstance(hop, int) or hop < 0:
             raise invalid("hop", "O contador de saltos deve ser um inteiro não negativo.")
-        out = self._s.ledger.receive(org_id, self._row(
-            agent_key=agent_key, subject_key=subject_key, kind=kind, source=source, source_id=source_id,
-            payload=dict(payload or {}), hop=hop, max_hop=self._cfg.max_hop, correlation_id=correlation_id, causation_id=causation_id))
+        try:
+            out = self._s.ledger.receive(org_id, self._row(
+                agent_key=agent_key, subject_key=subject_key, kind=kind, source=source, source_id=source_id,
+                payload=dict(payload or {}), hop=hop, max_hop=self._cfg.max_hop, correlation_id=correlation_id, causation_id=causation_id))
+        except SourceConflict as exc:
+            raise conflict("origem_em_conflito", "Esta origem já registrou este identificador para outro assunto.") from exc
         return ReceiveResult(out["event"], bool(out["created"]), bool(out["wake"]))
 
     # -- timers ------------------------------------------------------------------------------------------------------------
@@ -203,17 +207,28 @@ class AgentInboxService:
         Recurring schedules are `routines`, not this."""
         self._check_agent(agent_key, subject_key)
         hop = (from_run.hop + 1) if from_run is not None else 0
+        fence = {}
+        if from_run is not None:
+            fence = {"run_id": from_run.run_id, "generation": from_run.generation, "correlation_id": from_run.correlation_id,
+                     "causation_id": from_run.events[0].id if from_run.events else None}
         try:
             out = self._s.ledger.timer_set(org_id, self._row(
                 agent_key=agent_key, subject_key=subject_key, label=label, due_at=iso(parse_ts(due_at)), payload=dict(payload or {}),
-                hop=hop, max_timers=self._cfg.max_active_timers, actor=actor))
+                hop=hop, max_hop=self._cfg.max_hop, max_timers=self._cfg.max_active_timers, actor=actor, **fence))
+        except HopLimitReached as exc:
+            raise conflict("limite_de_saltos", "O encadeamento de lembretes atingiu o limite de saltos.") from exc
         except LedgerInvalid as exc:
             raise invalid("label", "Informe o rótulo e o horário do lembrete.") from exc
         return out["timer"]
 
-    def cancel_timer(self, org_id: str, timer_id: str, *, actor: Optional[str] = None) -> dict:
-        """Cancel a timer. `changed` False = it had already fired or been cancelled (a cancelled timer never fires)."""
-        return self._s.ledger.timer_cancel(org_id, self._row(timer_id=str(timer_id), actor=actor))
+    def cancel_timer(self, org_id: str, timer_id: str, *, actor: Optional[str] = None, from_run: Optional[ClaimedRun] = None) -> dict:
+        """Cancel a timer. `changed` False = it had already fired or been cancelled (a cancelled timer never fires). From a run it is
+        fenced by the run's generation and limited to the run's own inbox."""
+        scope = {}
+        if from_run is not None:
+            scope = {"run_id": from_run.run_id, "generation": from_run.generation, "agent_key": from_run.agent_key,
+                     "subject_key": from_run.subject_key}
+        return self._s.ledger.timer_cancel(org_id, self._row(timer_id=str(timer_id), actor=actor, **scope))
 
     def fire_due_timers(self, org_id: Optional[str] = None, *, limit: int = 100) -> list[dict]:
         """Turn due timers into inbox events (any number of dispatchers may call this at once: one event per timer@due)."""
@@ -236,7 +251,8 @@ class AgentInboxService:
         run = out["run"]
         return ClaimedRun(run_id=run["id"], generation=int(run["generation"]), org_id=run["org_id"], agent_key=run["agent_key"],
                           subject_key=run["subject_key"], worker_id=run["worker_id"], lease_expires_at=parse_ts(run["lease_expires_at"]),
-                          hop=int(out.get("hop", 0)), events=tuple(_as_event(e) for e in out["events"]))
+                          hop=int(out.get("hop", 0)), events=tuple(_as_event(e) for e in out["events"]),
+                          correlation_id=run.get("correlation_id"))
 
     def heartbeat(self, run: ClaimedRun) -> datetime:
         """Extend the lease; a stale generation raises `LeaseLost`."""
@@ -373,7 +389,8 @@ class AgentInboxService:
             return False
         try:
             self._sink.enqueue(org_id, agent_key=run["agent_key"], subject_key=run["subject_key"], run_id=run["id"],
-                               idem_key=run["idem_key"], draft=run["draft"])
+                               idem_key=run["idem_key"], draft=run["draft"], hop=int(run.get("hop") or 0),
+                               correlation_id=run.get("correlation_id"))
             self._s.ledger.mark_enqueued(org_id, self._row(run_id=run["id"]))
         except Exception:  # noqa: BLE001 - the send is already on record: it stays in pending_sends and retry_sends hands it over again
             logger.exception("agent_inbox.enqueue_failed run=%s: the send stays pending for retry_sends", run["id"])

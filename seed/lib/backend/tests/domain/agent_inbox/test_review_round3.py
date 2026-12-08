@@ -105,4 +105,8 @@ def test_p7_a_finish_error_does_not_escape_run_next(env):
 
 
 def test_r3_the_claim_update_excludes_approval_events_unless_it_is_the_chosen_one():
+    # PREDICATE ONLY, on purpose: the race (an approval event committed between the choosing SELECT and the claiming UPDATE of the
+    # same function) needs a commit between two statements of one plpgsql function, which two real Postgres sessions cannot be made
+    # to hit deterministically. So this asserts that the UPDATE itself carries the exclusion; the sequential behaviour (an approval
+    # event is claimed alone) is proven on real SQL in test_sql.py and test_review_round3.py.
     assert "CASE WHEN v_one IS NULL THEN kind <> 'approval' ELSE id = v_one END" in sql()

@@ -11,6 +11,8 @@ LIMITE_DE_TEMPORIZADORES = "limite_de_temporizadores"
 TEMPORIZADOR_NAO_ENCONTRADO = "temporizador_nao_encontrado"
 APROVACAO_NAO_ENCONTRADA = "aprovacao_nao_encontrada"
 ENVIO_NAO_PERMITIDO = "envio_nao_permitido"
+ORIGEM_EM_CONFLITO = "origem_em_conflito"
+LIMITE_DE_SALTOS = "limite_de_saltos"
 RASCUNHO_OBRIGATORIO = "rascunho_obrigatorio"
 
 
@@ -53,6 +55,14 @@ class SwitchOff(SendNotAllowed):
     """The agent's switch is off at the moment of the decision: nothing was sent, and the run's events are released, not lost."""
 
 
+class SourceConflict(Exception):
+    """The same (agent, source, source_id) is already stored under ANOTHER subject: a source reusing an id is a bug to see, not a repeat."""
+
+
+class HopLimitReached(Exception):
+    """A timer set at the hop limit would only fire refused: it is refused when set, so the reminder is never silently lost."""
+
+
 class LedgerInvalid(Exception):
     """The database refused the shape of a call (blank reason, missing draft, unknown outcome)."""
 
@@ -60,6 +70,6 @@ class LedgerInvalid(Exception):
 __all__ = [
     "APROVACAO_NAO_ENCONTRADA", "AgentInboxError", "ApprovalNotFound", "ENVIO_NAO_PERMITIDO", "EXECUCAO_JA_ENCERRADA",
     "EXECUCAO_NAO_ENCONTRADA", "LEASE_PERDIDA", "LIMITE_DE_TEMPORIZADORES", "LeaseLost", "LedgerInvalid", "MOTIVO_OBRIGATORIO",
-    "RASCUNHO_OBRIGATORIO", "RunAlreadyFinished", "RunNotFound", "SendNotAllowed", "SwitchOff", "TEMPORIZADOR_NAO_ENCONTRADO",
+    "RASCUNHO_OBRIGATORIO", "ORIGEM_EM_CONFLITO", "LIMITE_DE_SALTOS", "HopLimitReached", "SourceConflict", "RunAlreadyFinished", "RunNotFound", "SendNotAllowed", "SwitchOff", "TEMPORIZADOR_NAO_ENCONTRADO",
     "TimerCapReached", "TimerNotFound", "conflict", "invalid",
 ]

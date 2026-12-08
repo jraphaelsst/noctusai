@@ -40,6 +40,7 @@ class ClaimedRun:
     lease_expires_at: datetime
     hop: int
     events: tuple[InboxEvent, ...]
+    correlation_id: Optional[str] = None
 
 
 @dataclass(frozen=True)

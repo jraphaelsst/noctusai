@@ -33,7 +33,7 @@ from .decider import (
     ClaimedRun, FakeSendDecider, HandlerResult, InboxEvent, QuietSendDecider, SendDecider, SendDecision,
 )
 from .errors import (
-    AgentInboxError, ApprovalNotFound, LeaseLost, LedgerInvalid, RunAlreadyFinished, RunNotFound, SendNotAllowed, SwitchOff, TimerCapReached,
+    AgentInboxError, ApprovalNotFound, HopLimitReached, LeaseLost, LedgerInvalid, RunAlreadyFinished, RunNotFound, SendNotAllowed, SourceConflict, SwitchOff, TimerCapReached,
     TimerNotFound,
 )
 from .guards import agent_inbox_guard_probes
@@ -51,7 +51,7 @@ from .types import (
 
 __all__ = [
     "AGENT_INBOX_MIGRATION_HEADER", "AGENT_INBOX_TABLES", "APPEND_ONLY_TABLES", "APPROVAL_SUBJECT_KIND", "AgentInboxConfig",
-    "AgentInboxError", "AgentInboxService", "AgentInboxStore", "ApprovalNotFound", "ClaimedRun", "DecisionResult", "EVENT_KINDS",
+    "AgentInboxError", "AgentInboxService", "AgentInboxStore", "ApprovalNotFound", "HopLimitReached", "SourceConflict", "ClaimedRun", "DecisionResult", "EVENT_KINDS",
     "FINISH_OUTCOMES", "FakeInboxLedger", "FakeSendDecider", "FakeSendSink", "FinishReport", "Handler", "HandlerResult", "InboxEvent",
     "InboxLedger", "LIFECYCLE_EVENTS", "LeaseLost", "LedgerInvalid", "OUTCOMES", "OutboxSendSink", "QuietSendDecider", "RATINGS",
     "ReceiveResult", "RunAlreadyFinished", "RunContext", "RunNotFound", "RunReport", "SendDecider", "SendDecision", "SendNotAllowed", "SwitchOff",
