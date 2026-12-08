@@ -446,7 +446,7 @@ SCENARIOS: dict[str, str] = {
   {refused(call('heartbeat', 'o2', run_id=RUN, generation=GEN, now=T(4)), NOT_FOUND)}
   {refused(call('mark_enqueued', 'o2', run_id=RUN, now=T(4)), NOT_FOUND)}
   r2 := {fin(5, 'needs_approval', 'x', draft={'text': 'x'}, approval_ttl_s=60)};
-  {refused(call('approval_decide', 'o2', approval_id=Sql("r2->'approval'->>'id'"), decision='approved', now=T(6)), 'ain_approval_not_found')}
+  {refused(call('approval_decide', 'o2', approval_id=Sql("r2->'approval'->>'id'"), decision='approved', actor='u1', now=T(6)), 'ain_approval_not_found')}
   r2 := {call('timer_set', 'o', agent_key='watch', subject_key='s1', label='t', due_at=T(10), now=T(7))};
   {refused(call('timer_cancel', 'o2', timer_id=Sql("r2->'timer'->>'id'"), now=T(8)), 'ain_timer_not_found')}
   r2 := {call('timers_fire', 'o2', max_hop=3, now=T(100))};

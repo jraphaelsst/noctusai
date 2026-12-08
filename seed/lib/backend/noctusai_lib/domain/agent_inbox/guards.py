@@ -4,7 +4,7 @@ from __future__ import annotations
 from noctusai_lib.domain._organ_common.guards import OrganGuardProbe
 
 from .sql import (
-    CK_INBOX_EVENTS_REFUSED, CK_LOG_EVENT, CK_LOG_RATING, CK_RUNS_OUTCOME_SHAPE, CK_RUNS_SEND_SHAPE, LOG_GUARD_FN, LOG_GUARD_MESSAGE, UQ_APPROVALS_RUN,
+    CK_EVENTS_PAYLOAD, CK_INBOX_EVENTS_REFUSED, CK_LOG_EVENT, CK_LOG_RATING, CK_RUNS_OUTCOME_SHAPE, CK_RUNS_SEND_SHAPE, CK_TIMERS_PAYLOAD, LOG_GUARD_FN, LOG_GUARD_MESSAGE, UQ_APPROVALS_RUN,
     UQ_EVENTS_SOURCE, UQ_INBOXES_KEY, UQ_RUNS_GENERATION, UQ_RUNS_IDEM, UQ_RUNS_LIVE, UQ_TIMERS_ACTIVE,
 )
 
@@ -91,6 +91,20 @@ def agent_inbox_guard_probes(schema: str, *, prefix: str = "ain_") -> tuple[Orga
             body=inbox() + "\n" + event(status="refused"),
             permitted="a refused event with no reason",
             rationale="A refusal nobody can explain is noise: the stored reason is what makes the stop visible.",
+        ),
+        OrganGuardProbe(
+            guard_name=CK_EVENTS_PAYLOAD.format(p=p), kind="check", requires=(f"{p}inboxes", f"{p}inbox_events"), declare=declare,
+            body=inbox() + "\n" + event().replace("refused_reason)", "refused_reason, payload)").replace(
+                "NULL);", "NULL, jsonb_build_object('b', repeat('x', 1000000)));"),
+            permitted="an event whose payload is far beyond the size limit",
+            rationale="The size limit is enforced by the table too, so no writer can park an unbounded blob in the inbox.",
+        ),
+        OrganGuardProbe(
+            guard_name=CK_TIMERS_PAYLOAD.format(p=p), kind="check", requires=(f"{p}inboxes", f"{p}timers"), declare=declare,
+            body=inbox() + "\n" + timer().replace("due_at)", "due_at, payload)").replace(
+                "'2030-01-01T00:00:00Z');", "'2030-01-01T00:00:00Z', jsonb_build_object('b', repeat('x', 1000000)));"),
+            permitted="a timer whose payload is far beyond the size limit",
+            rationale="A timer's payload is copied into an event when it fires: it is bounded like the event's.",
         ),
         OrganGuardProbe(
             guard_name=CK_RUNS_OUTCOME_SHAPE.format(p=p), kind="check", requires=(f"{p}inboxes", f"{p}runs"), declare=declare,
