@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import { PV, casoDoLead, configurar, darPapeis, hojeSP, inserirLead } from "../support/leads";
+import { PV, casoDoLead, configurar, darPapeis, hojeSP, inserirLead, rodarEntrada } from "../support/leads";
 import { comoPessoa } from "../support/pessoas";
 import { BFF, bff, db, tokenOf, world } from "../support/world";
 
@@ -24,7 +24,8 @@ test("100 leads: lista, kanban e busca na tela; sem N+1 e dentro do orcamento (t
   const tag = `vol${Date.now() % 100000}${info.project.name[0]}`;
   const ultimos = [];
   for (let i = 0; i < 100; i++) ultimos.push(await inserirLead({ nome: `Volume ${tag} ${String(i).padStart(3, "0")}${i === 7 ? " Nome Muito Comprido De Cliente Para Quebrar Linha" : ""}`, codigo: `CP${String((i % 39) + 1).padStart(4, "0")}`, diasAtras: i % 9 === 0 ? 2 : 0 }));
-  for (const l of [ultimos[0], ultimos[50], ultimos[99]]) expect(await casoDoLead(org, l.id, 300_000), "intake do volume").toBeTruthy();
+  rodarEntrada(); rodarEntrada(); // 50 leads per tick: two ticks open all 100
+  for (const l of [ultimos[0], ultimos[50], ultimos[99]]) expect(await casoDoLead(org, l.id, 20_000), "intake do volume").toBeTruthy();
   await expect.poll(async () => (await db(`pre_venda_leads?org_id=eq.${org}&select=lead_id&limit=1000`)).length, { timeout: 300_000 }).toBeGreaterThanOrEqual(100);
 
   // list through the real door: counts and paging

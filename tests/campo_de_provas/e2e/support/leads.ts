@@ -1,4 +1,6 @@
+import { spawnSync } from "node:child_process";
 import { createHash, createPrivateKey, randomUUID, sign } from "node:crypto";
+import { resolve } from "node:path";
 import { bff, db, world } from "./world";
 
 // ---- writes to the database, for SEEDING INPUTS only (a lead arriving, a due day moved). Outcomes are always read back, never written.
@@ -107,8 +109,19 @@ export async function inserirLead(o: { org?: string; nome: string; telefone?: st
   return lead as { id: string; cliente_nome: string; contato_norm: string };
 }
 
-/** Wait for the intake cron (every minute) to open the case of a lead. Returns the case id, or null when none appeared in `ms`. */
-export async function casoDoLead(org: string, leadId: string, ms = 150_000): Promise<string | null> {
+/**
+ * ONE tick of the intake, through the real entrypoint (the coroutine the `pre_venda_entrada` cron job runs; stack/run_intake.py), in the
+ * app's own environment. Journeys use it to avoid waiting a minute per step; the journey `entrada agendada` waits on the real schedule.
+ */
+export function rodarEntrada(): void {
+  const script = resolve(__dirname, "../../stack/run_intake.py");
+  const out = spawnSync(process.env.PYTHON ?? "python3", [script], { env: { ...process.env, ...world.sw_env, NOCTUS_SETTINGS_NO_ENV_FILE: "1" }, encoding: "utf8", timeout: 120_000 });
+  if (out.status !== 0) throw new Error(`intake tick failed (${out.status}): ${(out.stderr || out.stdout).slice(-1500)}`);
+}
+
+/** Opens the case of a lead: runs an intake tick, then waits up to `ms` (default 30 s) for the case. `agendado` = wait on the real cron instead. */
+export async function casoDoLead(org: string, leadId: string, ms = 30_000, agendado = false): Promise<string | null> {
+  if (!agendado) rodarEntrada();
   const fim = Date.now() + ms;
   while (Date.now() < fim) {
     const r = await db(`pre_venda_leads?org_id=eq.${org}&lead_id=eq.${leadId}&select=caso_id`);

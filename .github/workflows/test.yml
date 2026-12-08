@@ -998,7 +998,7 @@ jobs:
           retention-days: 1
 
   # Campo de provas (KB § PATTERNS/compliance/campo-de-provas.md): the REAL stack (Postgres+GoTrue+PostgREST, real migrations, core + social-wiring
-  # + assistant, built SPA) driven by Playwright personas. ADVISORY until proven stable: the called job is `continue-on-error: true`, and this job
+  # + assistant, built SPA) driven by Playwright personas. NOT a required check until proven stable: a red journey shows a red job (no continue-on-error), and this job
   # is deliberately not in any aggregate `needs`. Blocking is a decision recorded in the KB doc with run ids, not a default.
   campo-de-provas:
     name: Campo de provas

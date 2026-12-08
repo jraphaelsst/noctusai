@@ -57,9 +57,9 @@ test.describe("velocidade (volume real)", () => {
     const { entrar } = await import("../support/world");
     await entrar(page, "dono");
     const t0 = Date.now();
-    await page.goto("/processos");
+    await page.goto("/processos/todos"); // the module opens on "Para fazer" (own tasks) now; "Todos" is the full list (limit 30)
     await expect(page.locator('a[href^="/processos/"]').first()).toBeVisible({ timeout: 20_000 });
-    expect(await page.locator('a[href^="/processos/"]').count(), "linhas da lista com volume").toBeGreaterThan(20);
+    await expect.poll(() => page.locator('a[href^="/processos/"]').count(), { message: "linhas da lista com volume", timeout: 15_000 }).toBeGreaterThan(20);
     const ms = Date.now() - t0;
     console.log(`/processos pronto em ${ms}ms (CI)`);
     expect(ms).toBeLessThan(15_000);

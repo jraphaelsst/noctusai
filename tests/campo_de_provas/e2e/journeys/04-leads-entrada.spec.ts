@@ -19,12 +19,12 @@ test("entrada: desligado nao faz nada; ligado abre conferir/novo; telefone repet
   // module OFF (no `ativo`): a lead arrives and nothing opens
   await configurar({ ativo: false, entrada: { ativo: true, desde: new Date(Date.now() - 3 * 86_400_000).toISOString(), fontes: ["meta"] } });
   const desligado = await inserirLead({ nome: `Lead modulo desligado ${tag}`, diasAtras: 0 });
-  // one full cron minute (plus margin) with the module off
-  expect(await casoDoLead(org, desligado.id, 75_000), "caso aberto com o modulo desligado").toBeNull();
-  // module ON but INTAKE off: another full minute
+  // an intake tick with the module off
+  expect(await casoDoLead(org, desligado.id, 3_000), "caso aberto com o modulo desligado").toBeNull();
+  // module ON but INTAKE off: another tick
   await configurar({ ativo: true, entrada: { ativo: false, desde: new Date(Date.now() - 3 * 86_400_000).toISOString(), fontes: ["meta"] } });
   const semEntrada = await inserirLead({ nome: `Lead entrada desligada ${tag}`, diasAtras: 0 });
-  expect(await casoDoLead(org, semEntrada.id, 75_000), "caso aberto com a entrada desligada").toBeNull();
+  expect(await casoDoLead(org, semEntrada.id, 3_000), "caso aberto com a entrada desligada").toBeNull();
   expect(await casoDoLead(org, desligado.id, 1_000), "o lead do modulo desligado continua sem caso").toBeNull();
 
   // everything ON: an OLD lead (before conferir_ate) opens as conferir, a fresh one as novo
@@ -57,4 +57,14 @@ test("entrada: desligado nao faz nada; ligado abre conferir/novo; telefone repet
   expect(ev.every((e) => e.org_id === org)).toBe(true);
   expect(ev.map((e) => e.event_type).join(",")).not.toMatch(/enviad|mensagem|whatsapp|email/i);
   console.log("eventos da entrada:", ev.map((e) => e.event_type));
+});
+
+test("entrada agendada: o cron do proprio app (a cada minuto) abre o caso, sem ninguem chamar a entrada", async ({}, info) => {
+  test.setTimeout(240_000);
+  const org = world.orgs.a;
+  await configurar(ligado());
+  const lead = await inserirLead({ nome: `Lead do agendador ${info.project.name}` });
+  const id = await casoDoLead(org, lead.id, 150_000, true);
+  expect(id, "o agendador (pre_venda_entrada, * * * * *) abriu o caso em ate 2,5 minutos").toBeTruthy();
+  expect((await caso(id!)).situacao).toBe("novo");
 });

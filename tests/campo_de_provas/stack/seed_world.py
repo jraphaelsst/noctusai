@@ -126,6 +126,8 @@ def main(run_dir: str) -> None:
             "JWT_SECRET": secrets.token_urlsafe(32), "SSO_JWT_SECRET": secrets.token_urlsafe(32),
             "ENCRYPTION_KEY": Fernet.generate_key().decode(),
             "ASSISTANT_BFF_PUBLIC_KEYS": json.dumps({kid: public_pem}),
+            # the marker production's compose sets so the scheduler (intake cron) runs; without it the app logs "Scheduler NOT started"
+            "NOCTUS_SCHEDULERS_ENABLED": "1",
         },
         "core_env": {
             "SUPABASE_URL": url, "SUPABASE_ANON_KEY": anon, "SUPABASE_SERVICE_ROLE_KEY": service,

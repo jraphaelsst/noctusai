@@ -3,7 +3,7 @@ name: Campo de provas (processos de venda)
 # The real-stack testing ground: Playwright -> assistant SPA -> assistant BFF (signed user assertion) -> social-wiring -> real
 # Postgres/GoTrue/PostgREST/Storage with the REAL migrations. KB § PATTERNS/compliance/campo-de-provas.md.
 # Called by test.yml (path-scoped) and dispatchable by hand:  gh workflow run campo-de-provas.yml --ref <branch>
-# BLOCKING STATUS: advisory (continue-on-error at the caller) until it has proven stable -- the run ids that prove it are
+# BLOCKING STATUS: not a required check (and out of test.yml's aggregate needs) until it has proven stable -- the run ids that prove it are
 # recorded in the KB pattern, never promised here.
 on:
   workflow_call: {}
@@ -27,7 +27,7 @@ jobs:
     name: Campo de provas (processos de venda)
     runs-on: ubuntu-latest
     timeout-minutes: 75
-    continue-on-error: true  # ADVISORY until proven stable (KB § PATTERNS/compliance/campo-de-provas.md: blocking needs run ids)
+    # No continue-on-error: a red journey is a red job. It stays NON-blocking only because test.yml leaves it out of every aggregate `needs` and it is not a required check (KB campo-de-provas.md § Blocking status).
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -84,7 +84,7 @@ jobs:
           npx playwright install --with-deps chromium
 
       - name: Journeys
-        run: tests/campo_de_provas/run.sh journeys ${{ inputs.grep && format('--grep "{0}"', inputs.grep) || '' }}
+        run: tests/campo_de_provas/run.sh journeys ${{ inputs.grep && format('--grep "{0}"', inputs.grep) || '' }} ${{ github.event_name == 'push' && '--project=desktop --max-failures=3' || '' }}
 
       - name: Show the app logs (failure only)
         if: failure()
