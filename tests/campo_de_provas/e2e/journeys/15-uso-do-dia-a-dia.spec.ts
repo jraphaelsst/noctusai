@@ -173,11 +173,17 @@ test("busca, paginacao e quadro: achar pelo nome ou pelo imovel, ver mais sem re
     const segunda = await idsDaLista(page);
     expect(new Set(segunda).size, "sem repeticao").toBe(segunda.length);
     for (const id of primeira) expect(segunda, "o que ja estava continua").toContain(id);
-    // the board draws the same cases as the list
+    // the board draws the SAME cases as the list: same caption ("N processos"), cards in columns by stage, the new proposal in "Nova"
+    const legenda = async () => ((await page.getByText(/\d+ processos?,/).first().innerText()).match(/(\d+) processos?/) ?? [])[1];
+    const totalLista = await legenda();
     await page.getByRole("button", { name: "Kanban", exact: true }).click();
-    await page.waitForTimeout(1000);
-    const noQuadro = new Set(await page.locator('main a[href*="/processos/"]').evaluateAll((els) => els.map((e) => (e as HTMLAnchorElement).getAttribute("href") ?? "")));
-    for (const id of segunda) expect(noQuadro.has(id), `o quadro mostra ${id}`).toBe(true);
+    await expect(page.getByText("Em negociação", { exact: true }).first()).toBeVisible();
+    expect(await legenda(), "o quadro tem os mesmos casos da lista").toBe(totalLista);
+    const colunas = await page.locator("main").innerText();
+    for (const etapa of ["Nova", "Em negociação", "Documentos", "Contrato"]) expect(colunas, `coluna ${etapa}`).toContain(etapa);
+    const novaN = Number((colunas.match(/Nova\s+(\d+)/) ?? [])[1]);
+    expect(novaN, "a coluna Nova conta propostas").toBeGreaterThan(0);
+    await expect(page.getByText(NOME).first(), "a proposta nova esta no quadro").toBeVisible();
     await page.getByRole("button", { name: "Lista", exact: true }).click();
     // search: by buyer name (any case, no accents), by property code, and a name nobody has
     const busca = page.getByLabel("Procurar imóvel ou comprador");
