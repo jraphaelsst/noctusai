@@ -251,6 +251,7 @@ test("lead: do novo a proposta, depois encerrado e reaberto: o cartao anda a cad
   const coord = await comoPessoa(browser, info, "coordenacao");
   const ger = await comoPessoa(browser, info, "gerencia");
   const dono = await comoPessoa(browser, info, "dono");
+  for (const p of [coord.page, ger.page, dono.page]) p.setDefaultTimeout(30_000);   // a missing control fails in 30 s with its name
   const tc = nova(coord.page), tg = nova(ger.page), td = nova(dono.page);
   try {
     // 1. novo -> com_corretor (coordination picks the broker)
