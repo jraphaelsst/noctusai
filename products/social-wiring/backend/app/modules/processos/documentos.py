@@ -20,7 +20,7 @@ from pydantic import ValidationError
 from noctusai_lib.domain.event_store import ANY_VERSION, NewEvent
 from noctusai_lib.domain.real_estate import processo_venda as pack
 
-from . import schemas
+from . import documentos_etapas, schemas
 from .domain import Caller
 from .errors import DomainError, forbidden, invalid, lista_422
 from .service import ProcessoServico, Resultado, STREAM
@@ -123,6 +123,23 @@ class DocumentoServico:
             raise DomainError(503, "servico_indisponivel")
         self.base.repo.marcar_documento(caller.org_id, doc, "confirmado")
         return self._publico({**row, "estado": "confirmado"})
+
+    def marcar(self, caller: Caller, pid: str, corpo: dict[str, Any], chave: str) -> dict[str, Any]:
+        """rev10: mark ONE row of the stage checklist (received without a file / not applicable / back to missing). A mark never blocks a step."""
+        p = self.base.exige_gravavel(self._staff(caller, pid))
+        try:
+            body = schemas.DocumentoMarcaIn.model_validate(corpo).model_dump()
+        except ValidationError as exc:
+            raise lista_422(json.loads(exc.json(include_url=False, include_context=False))) from None
+        if body["categoria"] not in documentos_etapas.todas_as_chaves():
+            raise invalid("campo_invalido", "Documento desconhecido.", chave="categoria")
+        out = self.base.store.append(caller.org_id, STREAM, p.id, [NewEvent("documento_marcado", body, event_id=str(uuid.uuid5(uuid.UUID(chave), "marca")),
+                                     metadata={"actor_id": caller.user_id, "actor_kind": "user", "correlation_id": chave})],
+                                     expected_version=ANY_VERSION)
+        if out.status not in ("ok", "replayed"):
+            logger.error("processos: documento_marcado refused org=%s status=%s", caller.org_id, out.status)
+            raise DomainError(503, "servico_indisponivel")
+        return body
 
     # ---------------------------------------------------------------- reads
 

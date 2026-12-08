@@ -12,7 +12,7 @@ def redigir(mundo, pid, clausulas, user=JOSI, versao=None, **kw):
 
 
 def test_versions_are_numbered_timestamped_kept_and_merge_changed_clauses(mundo):
-    pid = mundo.processo_em_andamento()
+    pid = mundo.processo_em_andamento(contrato_aberto=True)
     r1 = redigir(mundo, pid, [{"numero": "1", "texto": "Objeto v1"}, {"numero": "2", "texto": "Preco v1"}])
     assert r1.status_code == 200 and r1.json()["data"]["versao_n"] == 1 and r1.json()["data"]["criada_em"]
     assert redigir(mundo, pid, [{"numero": "2", "texto": "Preco v2"}]).json()["data"]["versao_n"] == 2
@@ -34,7 +34,7 @@ def test_versions_are_numbered_timestamped_kept_and_merge_changed_clauses(mundo)
 
 
 def test_redigir_is_idempotent_versioned_and_strict(mundo):
-    pid = mundo.processo_em_andamento()
+    pid = mundo.processo_em_andamento(contrato_aberto=True)
     chave = str(uuid.uuid4())
     v = mundo.servico.carregar(ORG, pid).versao
     a = redigir(mundo, pid, [{"numero": "1", "texto": "x"}], versao=v, chave=chave)
@@ -48,7 +48,7 @@ def test_redigir_is_idempotent_versioned_and_strict(mundo):
 
 
 def test_approval_points_at_the_latest_version_with_the_approver_grant_and_no_second_factor(mundo):
-    pid = mundo.processo_em_andamento()
+    pid = mundo.processo_em_andamento(contrato_aberto=True)
     redigir(mundo, pid, [{"numero": "1", "texto": "a"}])
     redigir(mundo, pid, [{"numero": "1", "texto": "b"}])
     mundo.ok(pid, "minuta_enviada_para_aprovacao", {"trilha": "contrato"}, user=JOSI)

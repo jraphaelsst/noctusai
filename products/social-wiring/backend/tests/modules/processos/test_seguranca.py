@@ -106,6 +106,9 @@ def test_f2_grant_held_in_org_x_does_not_approve_in_org_y(mundo):
                       ("proposta_aceita", {"modalidade": "financiado", "composicao": composicao_financiada()})):
         v = mundo.servico.carregar(OUTRA_ORG, pid).versao
         assert mundo.post(f"/{pid}/comandos/{ev}", {**corpo, "expected_version": v}, JOSI, **ky).status_code == 200
+    for ev in ("certidoes_do_contrato_emitidas", "certidoes_do_contrato_aprovadas"):
+        v = mundo.servico.carregar(OUTRA_ORG, pid).versao
+        assert mundo.post(f"/{pid}/comandos/{ev}", {"trilha": "contrato", "expected_version": v}, JOSI, **ky).status_code == 200
     v = mundo.servico.carregar(OUTRA_ORG, pid).versao
     assert mundo.post(f"/{pid}/minuta/comandos/minuta_redigida", {"clausulas": [{"numero": "1", "texto": "x"}], "expected_version": v}, JOSI, **ky).status_code == 200
     v = mundo.servico.carregar(OUTRA_ORG, pid).versao

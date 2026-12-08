@@ -16,7 +16,7 @@ from typing import Any, Iterable, Mapping, Optional
 from noctusai_lib.domain.real_estate import processo_venda as pack
 from noctusai_lib.domain.state_machine import Code
 
-from . import catalog, rotulos
+from . import catalog, documentos_etapas, rotulos
 from .domain import (
     Caller, Processo, Rodada, etapa_principal, fatos, prazo_situacao, proxima_acao_mais_urgente, responsavel_atual,
 )
@@ -24,7 +24,7 @@ from .domain import (
 #: Events that never appear on the corretor's side (unread count + timeline) -- everything else is a public step of the process.
 EVENTOS_INTERNOS: frozenset[str] = frozenset({
     "campos_da_trilha_atualizados", "proxima_acao_definida", "proxima_acao_removida", "subetapa_corrigida", "comentario_adicionado",
-    "acesso_concedido", "acesso_revogado", "documento_anexado", "documento_vinculado", "documento_removido_a_pedido",
+    "acesso_concedido", "acesso_revogado", "documento_anexado", "documento_marcado", "documento_vinculado", "documento_removido_a_pedido",
     "financeiro_atualizado", "apontamento_registrado", "apontamento_decidido", "minuta_pdf_acessado", "processo_reaberto",
     "processo_arquivado", "processo_desarquivado",
 })
@@ -184,7 +184,7 @@ def ficha(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappin
         "imovel": {"codigo": p.imovel_codigo, "titulo": (imovel or {}).get("titulo"), "valor_tabela_centavos": (imovel or {}).get("valor_tabela_centavos")},
         "comprador": {"nome": textos.get(p.comprador_texto_id or "")}, "vendedor": None,
         "corretor": _pessoa(nomes, p.corretor_user_id), "valor_proposto_centavos": p.valor_proposto_centavos,
-        "etapa_principal": ep, "regua": regua(p), "trilhas": trilhas,
+        "etapa_principal": ep, "regua": regua(p), "trilhas": trilhas, "documentos_por_etapa": documentos_etapas.checklist(p),
         "proposta": {"rodada_atual": ult.n if ult else None, "ultima": _rodada(ult, nomes, textos) if ult else None,
                      "rodadas": [_rodada(r, nomes, textos) for r in p.rodadas],
                      "composicao_aceita": (_com_banco_texto(p.composicao_final, p.banco_texto_id_final, textos) if p.composicao_final else None), "forma": p.forma, "validade": ult.validade if ult else None,

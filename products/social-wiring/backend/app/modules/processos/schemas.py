@@ -51,6 +51,8 @@ class ComposicaoIn(StrictHttpModel):
     banco: Optional[StrictStr] = None
     banco_texto: Optional[StrictStr] = Field(default=None, max_length=120)
     origem_financiamento: Optional[StrictStr] = None
+    # rev9: where the credit was approved (`catalog.ORIGENS_CREDITO`). Optional on the wire; a FINANCED proposal needs it (domain), cash must not carry it.
+    credito_aprovado_origem: Optional[StrictStr] = None
     assinatura_financiamento_data: Data = None
 
 
@@ -192,6 +194,14 @@ class DocumentoIn(StrictHttpModel):
     subetapa: Optional[StrictStr] = Field(default=None, max_length=60)
     evidencia: Optional[Literal["sinal_comprovante", "laudo", "contrato_banco", "itbi_comprovante", "matricula", "outro"]] = None
     categoria: Optional[StrictStr] = Field(default=None, max_length=60)
+
+
+class DocumentoMarcaIn(StrictHttpModel):
+    """POST /{id}/documentos/marcas (rev10): a person marks a checklist row of the sale received (e.g. an e-mail, which is no file) or not
+    applicable (no prenuptial agreement), or takes the mark back (`falta`). The row is the catalog's `categoria` + `parte`; no free text."""
+    categoria: StrictStr = Field(min_length=1, max_length=60)
+    parte: Literal["comprador", "vendedor", "imovel", "venda"]
+    situacao: Literal["recebido", "nao_se_aplica", "falta"]
 
 
 class FinanceiroIn(StrictHttpModel):

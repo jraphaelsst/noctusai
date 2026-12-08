@@ -289,6 +289,13 @@ async def post_documento_uploads(pid: str, request: Request, caller: Caller = De
     return await _responder(svc, res)
 
 
+@router.post("/{pid}/documentos/marcas")
+@access_tier("service")
+async def post_documento_marca(pid: str, request: Request, caller: Caller = Depends(ESCREVER), docs: DocumentoServico = Depends(get_documentos)) -> dict[str, Any]:
+    chave = _chave(request, caller)
+    return {"data": await run_in_threadpool(docs.marcar, caller, pid, await _corpo(request), chave)}
+
+
 @router.put("/{pid}/documentos/{doc}/conteudo")
 @access_tier("service")
 async def put_documento_conteudo(pid: str, doc: str, request: Request, caller: Caller = Depends(ESCREVER),

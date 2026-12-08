@@ -34,7 +34,7 @@ def test_an_admin_holding_processos_dono_is_dono_and_the_capability_alone_never_
     assert mundo.get("/eu", MARINA).json()["data"]["papel"] == "dono"
     assert mundo.get("/eu", CORRETOR_A).json()["data"]["papel"] == "corretor"
     # the dono-only financeiro opens for the lifted admin, stays shut for the corretor and for a plain admin
-    pid = mundo.processo_em_andamento()
+    pid = mundo.processo_em_andamento(contrato_aberto=True)
     assert mundo.get(f"/{pid}/financeiro", MARINA).status_code == 200
     assert mundo.get(f"/{pid}/financeiro", JOSI).status_code == 403
     assert mundo.get(f"/{pid}/financeiro", CORRETOR_A).status_code == 403
@@ -148,7 +148,7 @@ def _doc_confirmado(mundo, pid, nome="contrato.pdf"):
 
 
 def test_contract_versions_come_from_confirmed_files_newest_first_and_the_approval_gate_is_unchanged(mundo):
-    pid = mundo.processo_em_andamento()
+    pid = mundo.processo_em_andamento(contrato_aberto=True)
     j = Jornada(mundo, pid)
     assert mundo.get(f"/{pid}/minuta").json()["data"] == {"estado": "em_redacao", "vigente": None, "versoes": []}
     v1 = j.enviar_arquivo_do_contrato(nome="contrato-v1.pdf")
@@ -166,7 +166,7 @@ def test_contract_versions_come_from_confirmed_files_newest_first_and_the_approv
 
 
 def test_contract_version_rules(mundo):
-    pid = mundo.processo_em_andamento()
+    pid = mundo.processo_em_andamento(contrato_aberto=True)
     j = Jornada(mundo, pid)
     v = mundo.servico.carregar(ORG, pid).versao
     corpo = {"documento_id": "9" * 8 + "-1111-4111-8111-" + "2" * 12, "expected_version": v}
@@ -188,7 +188,7 @@ def test_contract_version_rules(mundo):
 
 
 def test_contract_version_is_idempotent_by_key(mundo):
-    pid = mundo.processo_em_andamento()
+    pid = mundo.processo_em_andamento(contrato_aberto=True)
     dados = b"%PDF-1.4 x"
     doc = mundo.post(f"/{pid}/documentos/uploads", {"parte": "venda", "tipo": "contrato", "nome": "c.pdf", "mime": "application/pdf", "tamanho_bytes": len(dados)}).json()["data"]["documento_id"]
     mundo.chamar("PUT", f"/{pid}/documentos/{doc}/conteudo", GILSON, raw=dados, headers={"Content-Type": "application/pdf"})

@@ -190,10 +190,17 @@ class Mundo:
         comp = composicao_financiada() if modalidade == "financiado" else composicao_a_vista()
         return self.ok(pid, "proposta_aceita", {"modalidade": modalidade, "composicao": comp})
 
-    def processo_em_andamento(self, modalidade: str = "financiado", **over: Any) -> str:
+    def processo_em_andamento(self, modalidade: str = "financiado", *, contrato_aberto: bool = False, **over: Any) -> str:
         pid = self.registrar(**over)
         self.aceitar(pid, modalidade)
+        if contrato_aberto:
+            self.abrir_contrato(pid)
         return pid
+
+    def abrir_contrato(self, pid: str) -> None:
+        """rev10: the contract opens on the certidoes; the text is written once they are issued and approved."""
+        self.ok(pid, "certidoes_do_contrato_emitidas", {"trilha": "contrato"})
+        self.ok(pid, "certidoes_do_contrato_aprovadas", {"trilha": "contrato"})
 
 
 def amanha(dias: int = 1) -> str:
@@ -205,7 +212,7 @@ def composicao_financiada(**over: Any) -> dict[str, Any]:
     """1.000.000,00 = sinal 50.000 + entrada 150.000 + FGTS 50.000 + financiamento 750.000 (integer centavos)."""
     base = {"valor_proposto_centavos": 100_000_000, "sinal": {"valor_centavos": 5_000_000, "vencimento": "ate_48h"},
             "entradas": [{"valor_centavos": 15_000_000, "marco": "na_assinatura"}], "fgts_centavos": 5_000_000,
-            "saldo": {"valor_centavos": 75_000_000, "via": "financiamento_bancario"}, "banco": "caixa"}
+            "saldo": {"valor_centavos": 75_000_000, "via": "financiamento_bancario"}, "banco": "caixa", "credito_aprovado_origem": "app_do_banco"}
     base.update(over)
     return base
 
