@@ -55,7 +55,7 @@ test("contrato devolvido e depois aprovado com TOTP; quem pode e quem nao pode a
   const c2 = corpoDo(it2, (await v.ficha()).versao, "a_vista");
   const aprovou = await comoAal2("aprovador", "POST", path, c2);
   expect(aprovou.status, aprovou.text.slice(0, 400)).toBe(200);
-  expect(await sub(v)).toBe("aprovado_vigente");
+  expect(await sub(v)).toBe("aprovado");
   const ev = await eventosDoProcesso(pid);
   tipos = ev.map((e: any) => e.event_type);
   expect(tipos.filter((t: string) => t === "minuta_aprovada").length).toBe(1);
