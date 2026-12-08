@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { Venda, codigo, eventosDoProcesso, indice, tokenAal2 } from "../support/venda";
-import { confirmarValorSeAparecer, contratoPelaTela, passoPelaTela, visiveis } from "../support/telas";
+import { carregada, confirmarValorSeAparecer, contratoPelaTela, passoPelaTela, visiveis } from "../support/telas";
 import { entrar, world } from "../support/world";
 import { comoPessoa } from "../support/pessoas";
 
@@ -75,10 +75,8 @@ async function ate_encerrar(donoPg: Page, aprovadorPg: Page, v: Venda, devolverU
 }
 
 async function vendaCompleta(browser: any, info: any, n: number, financiado: boolean) {
-  const donoCtx = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: info.project.use.viewport, locale: "pt-BR" });
-  const dono = await donoCtx.newPage();
+  const { page: dono, ctx: donoCtx } = await comoPessoa(browser, info, "dono");
   dono.setDefaultTimeout(30_000);   // a missing control fails in 30 s with its name, never after the 15 minutes of the whole test
-  await entrar(dono, "dono");
   await tokenAal2("aprovador");   // the approver's authenticator is set up first: a later password login would end the browser session
   const aprov = await comoPessoa(browser, info, "aprovador");
   try {
@@ -105,33 +103,44 @@ async function vendaCompleta(browser: any, info: any, n: number, financiado: boo
 }
 
 test("venda a vista inteira pela tela: proposta, aceite, contrato (devolvido, corrigido, aprovado com o codigo de seguranca) ate encerrar", async ({ browser }, info) => {
-  test.skip(info.project.name !== "desktop", "a jornada pela tela e do computador");
   test.setTimeout(900_000);
   await vendaCompleta(browser, info, 11, false);
 });
 
 test("venda financiada inteira pela tela, do aceite ao encerramento", async ({ browser }, info) => {
-  test.skip(info.project.name !== "desktop", "a jornada pela tela e do computador");
   test.setTimeout(900_000);
   await vendaCompleta(browser, info, 12, true);
 });
 
 test("cancelar e reabrir pela tela: a venda sai da lista, o imovel fica livre, o dono reabre", async ({ browser }, info) => {
-  test.skip(info.project.name !== "desktop", "a jornada pela tela e do computador");
   test.setTimeout(400_000);
-  const ctx = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: info.project.use.viewport, locale: "pt-BR" });
-  const dono = await ctx.newPage();
-  await entrar(dono, "dono");
+  const { page: dono, ctx } = await comoPessoa(browser, info, "dono");
+  dono.setDefaultTimeout(30_000);
   try {
-    const v = await propostaPelaTela(dono, { codigo: codigo(info, 13), comprador: "Tela Cancela Campo", corretor: "corretor2", financiado: false });
+    const v = await propostaPelaTela(dono, { codigo: codigo(info, 13), comprador: `Tela Cancela ${info.project.name}`, corretor: "corretor2", financiado: false });
     await passoPelaTela(dono, v, "proposta_aceita", "dono");
+    const NOME = `Tela Cancela ${info.project.name}`;
+    // a person finds a case by searching its name on a tab (the lists are paged, a name on screen cannot be faked by page 1)
+    const achado = async (aba: string) => {
+      await dono.goto("/processos");
+      await carregada(dono);
+      const tab = dono.getByTestId(`section-tab-${aba}`);
+      await tab.scrollIntoViewIfNeeded();
+      await tab.click();                       // the tab, as a person taps it (the phone shows a different row of tabs than the address)
+      await expect(tab).toHaveAttribute("aria-selected", "true");
+      await dono.getByLabel("Procurar imóvel ou comprador").fill(NOME);
+      await dono.waitForTimeout(1500);
+      return (await dono.getByText(NOME).count()) > 0;
+    };
+    expect(await achado("vendas"), "aceita: a venda esta nas vendas em andamento").toBe(true);
     await passoPelaTela(dono, v, "processo_cancelado", "dono");
     expect((await indice(v.pid)).terminal).toBe(true);
+    expect(await achado("vendas"), "cancelada: some das vendas em andamento").toBe(false);
+    expect(await achado("encerrados"), "cancelada: aparece nos encerrados").toBe(true);
     await passoPelaTela(dono, v, "processo_reaberto", "dono");
     expect((await indice(v.pid)).terminal).toBe(false);
-    await dono.goto("/processos/todos");
-    await dono.getByLabel("Procurar imóvel ou comprador").fill("Tela Cancela Campo");   // the list is paged: a person finds the case by searching
-    await expect(dono.getByText("Tela Cancela Campo").first()).toBeVisible({ timeout: 20_000 });
+    expect(await achado("vendas"), "reaberta: volta as vendas em andamento").toBe(true);
+    expect(await achado("encerrados"), "reaberta: sai dos encerrados").toBe(false);
   } finally {
     await ctx.close();
   }
