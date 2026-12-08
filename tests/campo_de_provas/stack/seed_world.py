@@ -114,6 +114,9 @@ def main(run_dir: str) -> None:
             "SUPABASE_URL": url, "SUPABASE_ANON_KEY": anon, "SUPABASE_SERVICE_ROLE_KEY": service,
             "JWT_SECRET": secrets.token_urlsafe(32), "SSO_JWT_SECRET": secrets.token_urlsafe(32),
             "ENCRYPTION_KEY": Fernet.generate_key().decode(),
+            # deploy-config pins (the same knobs production sets): where core and the assistant live in THIS stack
+            "PRODUCT_URL_CORE": "http://localhost:8000", "PRODUCT_URL_ASSISTANT": "http://localhost:8021",
+            "CORS_ORIGINS": "http://localhost:8021,http://localhost:8000",
         },
         "assistant_env": {
             "SUPABASE_URL": url, "SUPABASE_ANON_KEY": anon, "SUPABASE_SERVICE_ROLE_KEY": service,
