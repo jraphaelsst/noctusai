@@ -156,7 +156,7 @@ export class Venda {
   /** Raw command with an explicit body (for refusals). */
   async cru(cmd: string, corpo: Record<string, unknown>, role = "dono", aal2 = false): Promise<Resp> {
     const path = `${PR}/${this.pid}/comandos/${cmd}`;
-    const versao = corpo.expected_version ?? (await this.ficha(role)).versao;
+    const versao = corpo.expected_version ?? (await this.ficha("dono")).versao;
     const b = { expected_version: versao, ...corpo };
     return aal2 ? comoAal2(role, "POST", path, b) : como(role, "POST", path, b);
   }
