@@ -59,7 +59,7 @@ on unrelated pushes, ids recorded here.
 Driven through the BFF by the ficha's own `passos_possiveis` (`support/venda.ts`; the order of the happy path is the product's), read back
 from `processo_indice`, `es_events` and the stored files (signed-URL bytes compared). The contract approval uses a real TOTP factor on the
 persona's GoTrue account (RFC 6238 code), so the second-factor step-up is the production one. Runs: 47993851057/47995122274 (red: harness,
-no responsibles seeded; index has no `fase`), 48000484802 (red: a real bug, below), 48005585346 (desktop, 7 passed: cash + financed sale to
+no responsibles seeded; index has no `fase`), 48000484802 (red: a real bug, below), 48005585346 (desktop, 7 passed), 48008657991 (BOTH devices, 14 passed: cash + financed sale to
 closed, contract returned then approved with TOTP, refusal/withdrawal/cancel/reopen with the property freed).
 Bug found: reopening a cancelled sale did not check the property (two sales of one property in progress), `domain.py _h_reaberto`; fixed
 with a red test in `test_rev6_regras.py`.
