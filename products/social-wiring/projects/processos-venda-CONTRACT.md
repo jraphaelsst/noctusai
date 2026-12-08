@@ -555,3 +555,13 @@ Implemented in `products/social-wiring/backend/app/modules/processos/` (migratio
 - Minuta (5.8, staff only): `GET /minuta`, `/minuta/versoes`, `/minuta/versoes/{n}`, `/minuta/comparar`, `POST /minuta/comandos/minuta_redigida`; `minuta_aprovada` carries `versao_n` (latest only; 409 `minuta_versao_desatualizada`). Apontamentos / pdf stay 501.
 - Notices: outbox (`aviso_envios.status=pendente`, cron consumer `processos_avisos_drenar`, 60 s).
 - Security review F1-F8: idempotency keys are per user (ledger PK `(org_id, user_id, chave)`, effective key `uuid5(uuid5(org,user), key)`, 24 h window, nightly purge); `minuta.aprovar` is org-scoped (`processo_permissoes`); search is quoted; scopes split (`processos:read|*` reads, `processos:write|*` writes); empty `ASSISTANT_BFF_PUBLIC_KEYS` logs an ERROR; financeiro updates org-filtered; a replayed append sends no notices; jti memory stays per-process (1 worker) with `NOC-REMEDIATE[jti-redis-seam]`.
+
+---
+
+## Appendix — rev9 (feat/venda-etapas-documentos): credit comes before the proposal; the post-proposal stages as the operation runs them
+
+**The one field another branch (the lead board, `feat/lead-aprovacao-credito`) prefills — exact name and values (fixed here, in the first commit):**
+
+- `composicao.credito_aprovado_origem` — OPTIONAL string in the payment composition (`POST /` `proposta_registrada` and every round), values **`app_do_banco`** (credit approved in the bank's own app) | **`com_a_one`** (approved with us). Served by `GET /catalogo` as `origens_credito: [{valor, rotulo}]` (`app_do_banco` = "No aplicativo do banco", `com_a_one` = "Pela One").
+- Rule: a **financed** proposal (`saldo.via = financiamento_bancario`) is never registered without it. `POST /` and a counter-offer without it answer **422 `credito_aprovado_obrigatorio`** ("Financiamento só entra como proposta com o crédito já aprovado. Informe se foi no aplicativo do banco ou pela One."); a counter inherits the value from the previous round when it carries none. A cash composition must NOT carry it (422 `campo_invalido`, key `credito_aprovado_origem`).
+- Old events are never re-validated: the fold reads `proposta_registrada` / `proposta_aceita` / rounds exactly as stored, with or without the key. `origem_financiamento` (rev6) is untouched and unrelated.
