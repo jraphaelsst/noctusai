@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import { bff, world } from "../support/world";
+import { BFF, bff, tokenOf, world } from "../support/world";
 
 // Speed. CI timing is NOT production timing: a shared 2-core runner, one Postgres, cold JIT. So:
 //  * DB round trips (deterministic) are the strict gate -- growth with page size is an N+1, and N+1 is a bug on any hardware.
@@ -18,13 +18,19 @@ function xacts(): number {
   return Number(out.toString().trim());
 }
 
+/** Round trips of ONE call, as the minimum over several (background ticks of the stack only ever ADD to a sample). */
 async function roundTrips(path: string, role: string): Promise<number> {
-  await bff(role, "GET", path); // warm (sign-in + caches) so only the endpoint is counted
-  const before = xacts() + 1; // +1: this very measurement transaction
-  const r = await bff(role, "GET", path);
-  const after = xacts();
-  expect(r.status, r.text.slice(0, 200)).toBe(200);
-  return after - before;
+  const token = await tokenOf(role);
+  const call = () => fetch(`${BFF}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  expect((await call()).status).toBe(200); // warm
+  const amostras: number[] = [];
+  for (let i = 0; i < 6; i++) {
+    const before = xacts() + 1; // +1: the measuring transaction itself
+    const r = await call();
+    await r.text();
+    amostras.push(xacts() - before);
+  }
+  return Math.min(...amostras);
 }
 
 test.describe("velocidade (volume real)", () => {
@@ -52,7 +58,8 @@ test.describe("velocidade (volume real)", () => {
     await entrar(page, "dono");
     const t0 = Date.now();
     await page.goto("/processos");
-    await expect(page.getByText(/CP00\d\d/).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('a[href^="/processos/"]').first()).toBeVisible({ timeout: 20_000 });
+    expect(await page.locator('a[href^="/processos/"]').count(), "linhas da lista com volume").toBeGreaterThan(20);
     const ms = Date.now() - t0;
     console.log(`/processos pronto em ${ms}ms (CI)`);
     expect(ms).toBeLessThan(15_000);

@@ -14,16 +14,15 @@ test.describe("acesso (API)", () => {
     expect(r.status, r.text.slice(0, 300)).toBe(403);
   });
 
-  test("outra organizacao: lista nao contem nenhum caso da organizacao A e a ficha de um caso da A nao abre", async () => {
+  test("outra organizacao (sem o modulo): nem a lista nem a ficha de um caso da organizacao A abrem", async () => {
     const casosA = await db(`processo_indice?org_id=eq.${world.orgs.a}&select=processo_id&limit=200`);
     expect(casosA.length).toBeGreaterThan(20); // volume was seeded through the product
     const lista = await bff("outra_org", "GET", "/api/processos/");
-    expect(lista.status, lista.text.slice(0, 300)).toBe(200);
-    const vistos = uuidsIn(lista.json);
-    for (const c of casosA) expect(vistos.has(c.processo_id), `caso ${c.processo_id} da org A visivel para a org B`).toBe(false);
+    expect(lista.status, lista.text.slice(0, 300)).toBe(403);
+    expect(lista.json?.code).toBe("org_sem_processos");
+    for (const c of casosA) expect(lista.text.includes(c.processo_id), `caso ${c.processo_id} da org A vazou para a org B`).toBe(false);
     const ficha = await bff("outra_org", "GET", `/api/processos/${casosA[0].processo_id}`);
-    expect([404, 403]).toContain(ficha.status); // a case of another org must not be distinguishable from a missing one
-    expect(ficha.status, "preferred: 404 (does not reveal existence)").toBe(404);
+    expect(ficha.status, ficha.text.slice(0, 300)).toBe(403);
   });
 
   test("corretor ve so os proprios casos; o outro corretor, so os dele", async () => {
@@ -37,7 +36,8 @@ test.describe("acesso (API)", () => {
     for (const c of deles) expect(vistos.has(c.processo_id), `caso do outro corretor ${c.processo_id} visivel`).toBe(false);
     expect(meus.some((c) => vistos.has(c.processo_id)), "o corretor nao ve nenhum caso proprio").toBe(true);
     const alheio = await bff("corretor", "GET", `/api/processos/${deles[0].processo_id}`);
-    expect(alheio.status, alheio.text.slice(0, 300)).toBe(404);
+    expect(alheio.status, alheio.text.slice(0, 300)).toBe(403);
+    expect(alheio.json?.code).toBe("sem_acesso");
   });
 
   test("corretor nao registra proposta em nome de outro corretor", async () => {
