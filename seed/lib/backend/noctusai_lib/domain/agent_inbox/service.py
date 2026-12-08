@@ -36,18 +36,19 @@ from .errors import (
 )
 from .sink import SendSink
 from .store import (
-    T_APPROVALS, T_EVENTS_IN, T_INBOXES, T_LOG, T_RUNS, T_SWITCHES, T_TIMERS, AgentInboxStore, iso, parse_ts,
+    T_APPROVALS, T_EVENTS_IN, T_INBOXES, T_LOG, T_RUNS, T_SWITCHES, T_TIMERS, AgentInboxStore, erasure_request_problem, iso, parse_ts,
 )
 from .types import (
     APPROVAL_PENDING, APPROVAL_SUBJECT_KIND, DECISION_APPROVED, DECISION_REJECTED, EV_DEAD, EV_PENDING, EVENT_KINDS, OUTCOME_FAILED, OUTCOME_QUIET, RATINGS, RESERVED_KINDS, RESERVED_SOURCES, SEND_APPROVAL, SEND_MODES,
     SEND_QUIET,
-    OUTCOME_NEEDS_APPROVAL, OUTCOME_SEND, TIMER_ACTIVE,
+    SOURCE_PATTERN, ERASED_PREFIX, ERASURE_DEFAULT_REASON, EV_ERASED, OUTCOME_NEEDS_APPROVAL, OUTCOME_SEND, TIMER_ACTIVE,
 )
 
 logger = logging.getLogger(__name__)
 
 _IN_CHUNK = 100
 _AGENT = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
+_SOURCE = re.compile(SOURCE_PATTERN)
 _UNSET: Any = object()
 Clock = Callable[[], datetime]
 
@@ -97,6 +98,58 @@ class TickReport:
     sends_expired: int
     runs: tuple[RunReport, ...]
     errors: tuple[str, ...] = ()  # "<step>:<ExceptionType>" of every step of the pass that failed (each also logged with its traceback)
+
+
+@dataclass(frozen=True)
+class ResolvedSend:
+    """What the outbox's delivery handler may send for one run: asked at DELIVERY time (`resolve_send`), never copied into the outbox."""
+
+    run_id: str
+    agent_key: str
+    subject_key: str
+    draft: dict
+    hop: int
+    correlation_id: Optional[str]
+    idem_key: str = ""
+
+
+#: refusals that can never become a yes (the run is erased / expired / stale / not a send); the others may change when a switch or an approval does
+PERMANENT_REFUSALS = ("erased", "expired", "too_old", "not_a_send")
+
+
+@dataclass(frozen=True)
+class Resolution:
+    """The answer of `resolve`: `send` (the content) or `reason` (why not). `permanent` tells a delivery handler whether to give up."""
+
+    send: Optional[ResolvedSend]
+    reason: Optional[str]
+
+    @property
+    def permanent(self) -> bool:
+        return self.reason in PERMANENT_REFUSALS
+
+
+@dataclass(frozen=True)
+class ErasureReport:
+    """What one `erase_subject` call did, RETURNED to the caller and kept nowhere in the organ: the counts (also per agent in `by_agent`)
+    and the request reference the caller passed are the HOST's own record of the request. The organ stores neither: a reference or a count
+    on the one `subject_erased` event would lead from a request to one stand-in. `found` False = nothing was stored under that subject (or
+    it was all erased before): nothing was written, so repeating a request is safe and leaves no record. No id of any erased row is
+    returned or kept; only what the HOST copied elsewhere is the host's to erase."""
+
+    request_ref: str
+    found: bool
+    inboxes: int
+    events: int
+    runs: int
+    approvals: int
+    timers: int
+    log_rows: int
+    runs_fenced: int
+    sends_stopped: int
+    approvals_closed: int
+    timers_cancelled: int
+    by_agent: dict
 
 
 @dataclass(frozen=True)
@@ -199,7 +252,8 @@ class AgentInboxService:
     def _check_agent(agent_key: str, subject_key: Optional[str] = None) -> None:
         if not isinstance(agent_key, str) or not _AGENT.match(agent_key):
             raise invalid("agent_key", "Agente inválido.")
-        if subject_key is not None and (not isinstance(subject_key, str) or not 1 <= len(subject_key.strip()) <= 200):
+        if subject_key is not None and (not isinstance(subject_key, str) or not 1 <= len(subject_key.strip()) <= 200
+                                        or subject_key.strip().startswith(ERASED_PREFIX)):
             raise invalid("subject_key", "Assunto inválido.")
 
     @staticmethod
@@ -245,8 +299,8 @@ class AgentInboxService:
         self._check_agent(agent_key, subject_key)
         if kind not in EVENT_KINDS or kind in RESERVED_KINDS:
             raise invalid("kind", "Tipo de evento inválido.")
-        if not isinstance(source, str) or not 1 <= len(source.strip()) <= 80 or source.strip() in RESERVED_SOURCES:
-            raise invalid("source", "Origem inválida.")
+        if not isinstance(source, str) or not _SOURCE.match(source.strip()) or source.strip() in RESERVED_SOURCES:
+            raise invalid("source", "A origem deve ser um código curto (letras minúsculas, números, _ . -).")
         if not isinstance(source_id, str) or not 1 <= len(source_id.strip()) <= 300:
             raise invalid("source_id", "Identificador de origem inválido.")
         if isinstance(hop, bool) or not isinstance(hop, int) or hop < 0:
@@ -255,9 +309,16 @@ class AgentInboxService:
             out = self._s.ledger.receive(org_id, self._row(
                 agent_key=agent_key, subject_key=subject_key, kind=kind, source=source, source_id=source_id,
                 payload=dict(payload or {}), hop=hop, max_hop=self._cfg.max_hop, max_payload_bytes=self._cfg.max_payload_bytes,
-                correlation_id=correlation_id, causation_id=causation_id))
+                correlation_id=correlation_id, causation_id=causation_id, pepper=self._cfg.tombstone_pepper,
+                pepper_prev=self._cfg.tombstone_pepper_previous))
         except SourceConflict as exc:
             raise conflict("origem_em_conflito", "Esta origem já registrou este identificador para outro assunto.") from exc
+        except LedgerInvalid as exc:
+            if not self._cfg.tombstone_pepper:  # the org has erased source ids and this host gave no secret: nothing can be told apart
+                raise AgentInboxError("tombstone_pepper_ausente", "Configure tombstone_pepper: esta organização já apagou dados.", 500) from exc
+            raise
+        if out.get("erased"):  # an erased source id coming again: never stored, never run
+            return ReceiveResult({"status": EV_ERASED, "agent_key": agent_key, "source": source.strip(), "source_id": source_id.strip()}, False, False)
         return ReceiveResult(out["event"], bool(out["created"]), bool(out["wake"]))
 
     # -- timers ------------------------------------------------------------------------------------------------------------
@@ -459,14 +520,34 @@ class AgentInboxService:
             logger.warning("agent_inbox.send_held run=%s: the switch is off, or the mode does not release this draft; it stays pending", run["id"])
             return False
         try:
-            self._sink.enqueue(org_id, agent_key=run["agent_key"], subject_key=run["subject_key"], run_id=run["id"],
-                               idem_key=run["idem_key"], draft=run["draft"], hop=int(run.get("hop") or 0),
-                               correlation_id=run.get("correlation_id"))
-            self._s.ledger.mark_enqueued(org_id, self._row(run_id=run["id"]))
+            self._sink.enqueue(org_id, agent_key=run["agent_key"], run_id=run["id"], idem_key=run["idem_key"], hop=int(run.get("hop") or 0))
+            if self._s.ledger.mark_enqueued(org_id, self._row(run_id=run["id"])).get("erased"):
+                # the subject was erased between the check and the sink: the outbox row is only a reference, and resolving it is refused
+                # (the run is erased), so nothing leaves; never counted as sent, never retried
+                logger.warning("agent_inbox.send_after_erasure run=%s: the outbox row is a reference and will be refused at delivery", run["id"])
+                return False
         except Exception:  # noqa: BLE001 - the send is already on record: it stays in pending_sends and retry_sends hands it over again
             logger.exception("agent_inbox.enqueue_failed run=%s: the send stays pending for retry_sends", run["id"])
             return False
         return True
+
+    def resolve(self, org_id: str, run_id: str) -> Resolution:
+        """DELIVERY time, called by the outbox's handler for a message the sink enqueued by reference: the subject and the draft of the
+        run, or WHY it must not go (`reason`: permanent = erased | expired | too_old | not_a_send; may change = switch_off | mode_quiet |
+        approval_missing). Share-locks the inbox, so an erasure in flight is waited for and one that starts later waits for this call; a
+        send older than `send_max_age_s` is refused in every mode. Each release writes a durable `send_resolved` lifecycle event.
+        RESOLVING IS NOT CLAIMING: two resolves of one run both succeed, so the provider call must dedupe on the run's idempotency key
+        (`ResolvedSend.idem_key`). After it returns, the content is in the caller's hands: an erasure arriving in the instant before the
+        provider accepts it cannot recall it (the event records exactly that moment)."""
+        out = self._s.ledger.send_check(org_id, self._lrow(run_id=str(run_id), resolve=True, max_age_s=self._cfg.send_max_age_s))
+        if not out.get("allowed") or "draft" not in out:
+            return Resolution(None, str(out.get("reason") or "not_a_send"))
+        return Resolution(ResolvedSend(str(out["run_id"]), out["agent_key"], out["subject_key"], dict(out["draft"] or {}),
+                                       int(out.get("hop") or 0), out.get("correlation_id"), str(out.get("idem_key") or f"ain:{out['run_id']}")), None)
+
+    def resolve_send(self, org_id: str, run_id: str) -> Optional[ResolvedSend]:
+        """`resolve(...).send`: the content, or None when it must not go (see `resolve` for why)."""
+        return self.resolve(org_id, run_id).send
 
     def pending_sends(self, org_id: str, *, limit: Optional[int] = None) -> list[dict]:
         """Finished `send` runs whose draft has not reached the sink yet (a crash between finish and enqueue) and was not expired."""
@@ -526,9 +607,48 @@ class AgentInboxService:
                 break
         return TickReport(fired, swept, sent, expired, tuple(reports), tuple(errors))
 
+    # -- erasure -----------------------------------------------------------------------------------------------------------
+    def erase_subject(self, org_id: str, subject_key: str, *, actor: str, request_ref: str, reason: Optional[str] = None) -> ErasureReport:
+        """Erase one person's personal data, across every agent of the org, ONLY because that person (or their representative) asked:
+        nothing in this organ deletes or ages out personal data on a timer. In one transaction: the inbox keeps its dates, outcomes and
+        counts under a random stand-in key (a later message from the same person opens a NEW inbox); pending events, running runs, active
+        timers, open approvals and unsent sends are stopped for good (a run in progress is fenced: its late finish is a `LeaseLost`, writes
+        nothing back and sends nothing, and the outbox, which holds a reference only, is refused at delivery); payloads, drafts, summaries,
+        decision text, labels, source ids, correlation ids and the free-text reasons of the lifecycle log are emptied; a hash of each erased
+        source id is kept so a redelivery is not acted on again; one `subject_erased` event records the actor and the reason code on the DAY only (the
+        request reference and the counts are returned to the caller, never stored): no person, no row id.
+
+        `actor` (who carried it out), `request_ref` (the host's own record of the request) and `reason` (default `data_subject_request`) are
+        CODES, not prose: a short token, never a name, an address or a phone number in any format, never the subject. A subject that matches
+        nothing returns `found=False` and writes nothing. A repeat erases whatever arrived since.
+
+        NOT reached, said plainly: a handler already running holds its batch in memory until it ends (its finish is refused, but it may have
+        called out already); content the host copied elsewhere; the payload of ANOTHER subject that mentions this person; content already
+        handed to a provider (`send_resolved` records when)."""
+        if not isinstance(subject_key, str):
+            raise invalid("subject_key", "Assunto inválido.")
+        field = {"actor": "Informe quem está apagando os dados.", "actor_code": "Quem apaga deve ser um código curto (ex.: id do usuário), sem dados pessoais.",
+                 "subject_key": "Assunto inválido.",
+                 "request_ref": "A referência do pedido deve ser um código curto, sem dados pessoais.",
+                 "reason": "O motivo deve ser um código curto (ex.: data_subject_request)."}
+        problem = erasure_request_problem(subject_key, actor, request_ref, reason)
+        if problem:
+            raise invalid("actor" if problem.startswith("actor") else problem, field[problem])
+        if not self._cfg.tombstone_pepper:
+            raise AgentInboxError("tombstone_pepper_ausente", "Configure tombstone_pepper (um segredo do host) antes de apagar dados.", 500)
+        out = self._s.ledger.erase_subject(org_id, self._row(subject_key=subject_key, actor=actor, request_ref=request_ref,
+                                                              reason=reason or ERASURE_DEFAULT_REASON, pepper=self._cfg.tombstone_pepper))
+        return self._erasure_report(request_ref.strip(), out)
+
+    @staticmethod
+    def _erasure_report(request_ref: str, out: Mapping[str, Any]) -> ErasureReport:
+        keys = ("inboxes", "events", "runs", "approvals", "timers", "log_rows", "runs_fenced", "sends_stopped", "approvals_closed",
+                "timers_cancelled")
+        return ErasureReport(request_ref, bool(out.get("found", True)), *(int(out[k]) for k in keys), dict(out.get("by_agent") or {}))
+
     # -- approvals ---------------------------------------------------------------------------------------------------------
     def _submit_to_approvals(self, org_id: str, approval: Mapping[str, Any], run_id: str) -> None:
-        self._approvals.submit(org_id, APPROVAL_SUBJECT_KIND, approval["id"], 1, note=f"agent run {run_id}")
+        self._approvals.submit(org_id, APPROVAL_SUBJECT_KIND, approval["id"], 1, note="agent inbox")  # codes and ids only, never text of the person
 
     def decide_approval(self, org_id: str, approval_id: str, *, approve: bool, actor_id: str,
                         reason: Optional[str] = None) -> DecisionResult:
@@ -545,7 +665,7 @@ class AgentInboxService:
         approval = out["approval"]
         if approval["status"] == "decided":
             self._record_audit(org_id, approval)
-        elif approval["status"] == "expired" and self._close_mirror(org_id, approval["id"]):
+        elif approval["status"] == "expired" and self._mirror_may_close(approval) and self._close_mirror(org_id, approval["id"]):
             self._mark_mirrors_closed(org_id, [approval["id"]])
         return DecisionResult(bool(out["accepted"]), out["status"], out.get("reason"), approval, out.get("event"))
 
@@ -560,11 +680,19 @@ class AgentInboxService:
             if approval["decision"] == DECISION_APPROVED:
                 self._approvals.approve(org_id, APPROVAL_SUBJECT_KIND, approval["id"], 1, actor_id=actor, note=approval.get("decided_by"))
             else:
-                self._approvals.reject(org_id, APPROVAL_SUBJECT_KIND, approval["id"], 1, actor_id=actor, motivo=approval.get("decided_reason"),
+                # the decision text stays in the organ (erasable); the mirror gets a code, never the words
+                self._approvals.reject(org_id, APPROVAL_SUBJECT_KIND, approval["id"], 1, actor_id=actor, motivo="rejected",
                                        note=approval.get("decided_by"))
         except ApprovalError:
             logger.exception("agent_inbox.approvals_audit_failed approval=%s", approval["id"])
             raise
+
+    def _mirror_may_close(self, approval: Mapping[str, Any]) -> bool:
+        """An approval the erasure closed early keeps its mirror open until its ORIGINAL expiry: closing it at the decision's time would
+        stamp a moment of the erasure's neighbourhood on the approvals organ."""
+        if not str(approval.get("subject_key") or "").startswith(ERASED_PREFIX):
+            return True
+        return parse_ts(approval["expires_at"]) <= self._clock()
 
     def _close_mirror(self, org_id: str, approval_id: str) -> bool:
         """An approval that expired is closed in the approvals organ too (rejected, reason `expired`), healing a missing submit. ANY error
@@ -699,5 +827,5 @@ class AgentInboxService:
 
 
 __all__ = [
-    "AgentInboxService", "DecisionResult", "FinishReport", "Handler", "ReceiveResult", "RunContext", "RunReport", "TickReport", "conflict",
+    "AgentInboxService", "DecisionResult", "ErasureReport", "ResolvedSend", "Resolution", "PERMANENT_REFUSALS", "FinishReport", "Handler", "ReceiveResult", "RunContext", "RunReport", "TickReport", "conflict",
 ]

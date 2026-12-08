@@ -81,7 +81,7 @@ def test_r2_an_approved_draft_still_in_time_is_handed_over_in_approval_mode(env)
     env.sink._fail_times = 1
     assert env.svc.finish(run, SendDecision("send", "released", draft={"text": "ignored"})).enqueued is False
     assert env.svc.held_sends(ORG_A) == [] and env.svc.retry_sends(ORG_A) == 1
-    assert list(env.sink.sent.values())[0]["draft"]["text"] == "approved text"
+    assert env.svc.resolve_send(ORG_A, list(env.sink.sent.values())[0]["run_id"]).draft["text"] == "approved text"
 
 
 # -- R3 -----------------------------------------------------------------------------------------------------------------------
@@ -137,7 +137,7 @@ def test_r4_two_approvals_are_two_runs(env):
     two = claim(env, "w3")
     assert kinds(two) == ["approval"]
     env.svc.finish(two, SendDecision("send", "B", draft={"text": "ignored"}))
-    assert sorted(d["draft"]["text"] for d in env.sink.sent.values()) == ["A", "B"]
+    assert sorted(env.svc.resolve_send(ORG_A, d["run_id"]).draft["text"] for d in env.sink.sent.values()) == ["A", "B"]
 
 
 # -- R5 -----------------------------------------------------------------------------------------------------------------------
