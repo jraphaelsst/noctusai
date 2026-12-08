@@ -100,6 +100,8 @@ export interface Passo {
   tipo: TipoPasso;
   pede: Pede[];
   bloqueado: string | null;
+  /** Additive: when another sale holds the property, the case that does (only for a caller who may open it); the screen links to it. */
+  bloqueado_por?: { processo_id: string } | null;
   aal2: boolean;
   /** Additive: the sentence to show ("Sim, confirmar" / "Voltar") before sending. Absent => nothing extra for the usual steps. */
   confirmar?: string | null;
