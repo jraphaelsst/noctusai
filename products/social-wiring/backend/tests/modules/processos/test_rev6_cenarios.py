@@ -132,9 +132,7 @@ def test_08_contrato_devolvido_tres_vezes_quatro_versoes_aprovacao_com_codigo_do
     j.enviar_arquivo_do_contrato(nome="contrato-v4.pdf")
     j.ok("minuta_enviada_para_aprovacao", trilha="contrato")
     item = j.item("minuta_aprovada", trilha="contrato")
-    assert item["aal2"] is True and item["bloqueado"] is None and item["pede"][0]["padrao"] == 4
-    sem = mundo.comando(j.pid, "minuta_aprovada", {"trilha": "contrato", "versao_n": 4}, GILSON)
-    assert sem.status_code == 403 and sem.json()["code"] == "aal2_obrigatorio"                    # the gate is untouched
+    assert "aal2" not in item and item["bloqueado"] is None and item["pede"][0]["padrao"] == 4         # no second-factor flag any more
     j.ok("minuta_aprovada", trilha="contrato")
     m = mundo.get(f"/{j.pid}/minuta").json()["data"]
     assert m["vigente"]["versao_n"] == 4 and [v["versao_n"] for v in m["versoes"]] == [4, 3, 2, 1]

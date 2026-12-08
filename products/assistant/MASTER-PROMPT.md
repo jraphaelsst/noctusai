@@ -63,7 +63,7 @@ backend/app/
   routers/whatsapp_router.py   connections (admin) + inbox (admin) + webhook; services/inbox_mirror.py, humano_para_agente.py
   routers/classificacao_router.py   admin replay + blind stratified sample
   routers/google_router.py   Conectar Google (admin) + the signed OAuth callback
-  routers/processos_router.py  Processos de venda BFF (tier org): closed-grammar proxy to SW, AAL2 JWT forward, errors verbatim
+  routers/processos_router.py  Processos de venda BFF (tier org): closed-grammar proxy to SW, JWT forward on the AAL2 step only (pasta/exportar), errors verbatim
   processos/               assertion.py (Ed25519 hop-2 signer), client.py (Real httpx + Fake behind get_sw_client)
   services/google_connection.py   scopes, stores, provider, status, Google clients (seed factories)
   shadow/classificador.py  registry call + strict parse

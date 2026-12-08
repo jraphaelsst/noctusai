@@ -6,7 +6,7 @@ guard for it. A listed, non-blocked step must be ACCEPTED when sent as `POST /{i
 asks (the property test `test_passos_possiveis.py` walks every reachable state through the real HTTP app and proves it).
 
 Item: `{comando, trilha|null, rotulo, tipo: principal|secundario|perigo, pede: [{chave, rotulo, tipo, onde, opcoes?, obrigatorio,
-padrao?}], bloqueado: null|frase, aal2: bool}`. `onde` says where the value goes in the request: `data` -> `body.data[chave]`;
+padrao?}], bloqueado: null|frase}`. `onde` says where the value goes in the request: `data` -> `body.data[chave]`;
 `motivo` -> `body.motivo`; `raiz` -> `body[chave]` (`composicao`, `nova_validade`, `versao_n`, `prazo_legal_override`).
 `padrao` (additive) is the value the screen should send when the user has no reason to change it (the version being approved).
 Money is integer centavos, dates ISO `YYYY-MM-DD`, wire types = the pack's (`valor,data,instante,inteiro,booleano,enum,texto,composicao`).
@@ -116,12 +116,12 @@ def _confirmar(comando: str, tipo: str, p: Optional[Processo]) -> Optional[str]:
     return None
 
 
-def _item(comando: str, trilha: Optional[str], tipo: str, pede: list[dict[str, Any]], bloqueado: Optional[str], aal2: bool = False,
+def _item(comando: str, trilha: Optional[str], tipo: str, pede: list[dict[str, Any]], bloqueado: Optional[str],
           p: Optional[Processo] = None, bloqueado_por: Optional[str] = None) -> dict[str, Any]:
     if bloqueado_por:        # only when set: the holder the caller may open (an owner), so the screen can link to it
-        return {**_item(comando, trilha, tipo, pede, bloqueado, aal2, p), "bloqueado_por": {"processo_id": bloqueado_por}}
+        return {**_item(comando, trilha, tipo, pede, bloqueado, p), "bloqueado_por": {"processo_id": bloqueado_por}}
     return {"comando": comando, "trilha": trilha, "rotulo": rotulos.rotulo_evento(comando), "tipo": tipo, "pede": pede,
-            "bloqueado": bloqueado, "aal2": aal2, "confirmar": _confirmar(comando, tipo, p)}
+            "bloqueado": bloqueado, "confirmar": _confirmar(comando, tipo, p)}
 
 
 def _pode(evento: str, caller: Caller, p: Processo) -> bool:
@@ -201,7 +201,7 @@ def _das_trilhas(p: Processo, caller: Caller, regras: Mapping[str, int], ultima_
             if ev in ("minuta_enviada_para_aprovacao", "minuta_aprovada") and ultima_versao is None and bloqueado is None:
                 bloqueado = SEM_VERSAO
             tipo = "principal" if (chave == principal and ev in feliz and i == 0) else "secundario"
-            out.append(_item(ev, chave, tipo, pede_do(ev, regras_itbi=regras, ultima_versao=ultima_versao), bloqueado, aal2=(ev == "minuta_aprovada"), p=p))
+            out.append(_item(ev, chave, tipo, pede_do(ev, regras_itbi=regras, ultima_versao=ultima_versao), bloqueado, p=p))
     return out
 
 

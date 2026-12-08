@@ -149,7 +149,6 @@
             "tipo": "principal",
             "pede": [],
             "bloqueado": null,
-            "aal2": false,
             "confirmar": null
           },
           {
@@ -159,7 +158,6 @@
             "tipo": "secundario",
             "pede": [],
             "bloqueado": null,
-            "aal2": false,
             "confirmar": null
           },
           {
@@ -177,7 +175,6 @@
               }
             ],
             "bloqueado": null,
-            "aal2": false,
             "confirmar": "Marcar a proposta como desistida? Ela sai da negociação."
           }
         ],

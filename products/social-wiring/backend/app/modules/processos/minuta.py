@@ -1,7 +1,7 @@
 """Minuta text + numbered versions (SPEC D25/D33, contract 5.8). Staff only.
 
 The VERSION is a fact in the processo stream: `contrato_versao_gerada{versao_n}` (who/when = the event); the approval
-(`minuta_aprovada`, grant + AAL2, in `/comandos`) carries `versao_n` and is what makes a version VIGENTE. The clause TEXT lives in
+(`minuta_aprovada`, the approver grant, in `/comandos`) carries `versao_n` and is what makes a version VIGENTE. The clause TEXT lives in
 `processo_minuta_versoes` (never in an event). Every version is kept, each with its full timestamp (`criada_em`).
 """
 from __future__ import annotations

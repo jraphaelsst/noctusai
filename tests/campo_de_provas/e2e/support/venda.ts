@@ -1,7 +1,4 @@
-import { createHmac, randomUUID } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { randomUUID } from "node:crypto";
 import { BFF, db, tokenOf, world } from "./world";
 
 // The sale in Processos driven the way the screens drive it: read the ficha's `passos_possiveis` (what THIS caller may do now), build the
@@ -33,55 +30,6 @@ export const composicaoAVista = (valor = 100_000_000) => ({
   saldo: { valor_centavos: valor - 10_000_000, via: "escritura" },
 });
 
-// ---- AAL2: a real TOTP factor on the persona's GoTrue account; the code is computed from its secret (RFC 6238), nothing is bypassed
-function base32(s: string): Buffer {
-  const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  let bits = "";
-  for (const c of s.replace(/=+$/, "").toUpperCase()) bits += A.indexOf(c).toString(2).padStart(5, "0");
-  const out: number[] = [];
-  for (let i = 0; i + 8 <= bits.length; i += 8) out.push(parseInt(bits.slice(i, i + 8), 2));
-  return Buffer.from(out);
-}
-export function totpCode(secret: string, at = Date.now()): string {
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(at / 1000 / 30)));
-  const h = createHmac("sha1", base32(secret)).update(counter).digest();
-  const o = h[h.length - 1] & 0xf;
-  const n = ((h[o] & 0x7f) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
-  return String(n % 1_000_000).padStart(6, "0");
-}
-const aal2Cache = new Map<string, { token: string; at: number }>();
-const fatores = new Map<string, string>();
-const gotrue = async (path: string, token: string, body: object, method = "POST") => {
-  const r = await fetch(`${world.supabase_url}/auth/v1${path}`, { method, headers: { apikey: world.anon_key, Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  return { status: r.status, json: (await r.json().catch(() => null)) as any };
-};
-/** A fresh access token of `role` that has passed the TOTP challenge (aal2). Enrols the factor on first use. */
-export async function tokenAal2(role: string): Promise<string> {
-  const hit = aal2Cache.get(role);
-  if (hit && Date.now() - hit.at < 4 * 60_000) return hit.token;
-  const t1 = await tokenOf(role);
-  // once a user has a verified factor GoTrue refuses to enrol another without aal2, and each device project is its own process: the factor
-  // (secret + id) is shared between them through a file of this run's machine
-  const arq = join(tmpdir(), `campo-totp-${world.supabase_url.replace(/\W+/g, "_")}-${role}.json`);
-  if (!fatores.has(role) && existsSync(arq)) { const f = JSON.parse(readFileSync(arq, "utf8")); fatores.set(role, f.secret); fatores.set(role + ":id", f.id); }
-  let secret = fatores.get(role);
-  let factorId = fatores.get(role + ":id");
-  if (!secret || !factorId) {
-    const e = await gotrue("/factors", t1, { factor_type: "totp", friendly_name: `campo-${role}-${randomUUID().slice(0, 8)}` });
-    if (e.status !== 200) throw new Error(`totp enroll ${role}: ${e.status} ${JSON.stringify(e.json).slice(0, 200)}`);
-    secret = e.json.totp.secret as string; factorId = e.json.id as string;
-    fatores.set(role, secret); fatores.set(role + ":id", factorId);
-    writeFileSync(arq, JSON.stringify({ secret, id: factorId }));
-  }
-  const c = await gotrue(`/factors/${factorId}/challenge`, t1, {});
-  if (c.status !== 200) throw new Error(`totp challenge ${role}: ${c.status} ${JSON.stringify(c.json).slice(0, 200)}`);
-  const v = await gotrue(`/factors/${factorId}/verify`, t1, { challenge_id: c.json.id, code: totpCode(secret) });
-  if (v.status !== 200) throw new Error(`totp verify ${role}: ${v.status} ${JSON.stringify(v.json).slice(0, 200)}`);
-  aal2Cache.set(role, { token: v.json.access_token, at: Date.now() });
-  return v.json.access_token as string;
-}
-
 export interface Resp { status: number; json: any; text: string }
 async function chamar(token: string | null, method: string, path: string, body?: unknown, extra: Record<string, string> = {}, raw?: Buffer): Promise<Resp> {
   const h: Record<string, string> = { ...extra };
@@ -96,7 +44,6 @@ async function chamar(token: string | null, method: string, path: string, body?:
 }
 export const como = async (role: string | null, method: string, path: string, body?: unknown, extra: Record<string, string> = {}, raw?: Buffer): Promise<Resp> =>
   chamar(role ? await tokenOf(role) : null, method, path, body, extra, raw);
-export const comoAal2 = async (role: string, method: string, path: string, body?: unknown): Promise<Resp> => chamar(await tokenAal2(role), method, path, body);
 
 function valorPara(e: any, forma: string): unknown {
   if ("padrao" in e && e.padrao !== undefined && e.padrao !== null) return e.padrao;
@@ -154,7 +101,7 @@ export class Venda {
     const versao = (await this.ficha(role)).versao;
     const corpo = { ...corpoDo(it, versao, this.forma), ...(o.extra ?? {}) };
     const path = `${PR}/${this.pid}/comandos/${cmd}`;
-    return it.aal2 ? comoAal2(role, "POST", path, corpo) : como(role, "POST", path, corpo);
+    return como(role, "POST", path, corpo);
   }
   async ok(cmd: string, role = "dono", o: { trilha?: string; extra?: Record<string, unknown> } = {}): Promise<any> {
     const r = await this.enviar(cmd, role, o);
@@ -162,11 +109,11 @@ export class Venda {
     return r.json.data;
   }
   /** Raw command with an explicit body (for refusals). */
-  async cru(cmd: string, corpo: Record<string, unknown>, role = "dono", aal2 = false): Promise<Resp> {
+  async cru(cmd: string, corpo: Record<string, unknown>, role = "dono"): Promise<Resp> {
     const path = `${PR}/${this.pid}/comandos/${cmd}`;
     const versao = corpo.expected_version ?? (await this.ficha("dono")).versao;
     const b = { expected_version: versao, ...corpo };
-    return aal2 ? comoAal2(role, "POST", path, b) : como(role, "POST", path, b);
+    return como(role, "POST", path, b);
   }
 
   /** The contract is FILES: upload a pdf, confirm it, make it the next minuta version. */
@@ -217,18 +164,3 @@ export const codigo = (info: { project: { name: string } }, n: number) => {
   const d = info.project.name === "desktop";
   return `CP${String(n < 10 ? (d ? 21 : 31) + n : (d ? 11 : 16) + (n - 10)).padStart(4, "0")}`; // n>=10: CP0011..15 desktop, CP0016..20 celular
 };
-
-// The code a person reads from the authenticator app: the persona's real factor (enrolled once), the 30 s step not used yet (a code is
-// one-time: the same step is never sent twice; the neighbour step is inside the server's accepted skew).
-const passosUsados = new Set<string>();
-export async function totpDe(role: string): Promise<string> {
-  await tokenAal2(role);                                  // enrols the factor on first use and shares it between device processes
-  passosUsados.add(`${role}:${Math.floor(Date.now() / 30_000)}`);  // the enrolment above may have used this step
-  const secret = fatores.get(role)!;
-  for (const delta of [0, 1, -1]) {
-    const t = Date.now() + delta * 30_000;
-    const chave = `${role}:${Math.floor(t / 30_000)}`;
-    if (!passosUsados.has(chave)) { passosUsados.add(chave); return totpCode(secret, t); }
-  }
-  throw new Error("sem passo de TOTP livre");
-}
