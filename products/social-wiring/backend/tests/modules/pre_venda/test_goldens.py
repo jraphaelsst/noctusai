@@ -147,6 +147,14 @@ def construir() -> dict[str, dict[str, Any]]:
     g.cap("err_422_data_passada", m.chamar("POST", f"/{novo}/comandos/marcar_visita", GERENTE, {"data": m.dia(-1), "expected_version": versao(novo)}))
     g.cap("err_422_volta_hoje", m.chamar("POST", f"/{novo}/comandos/tentar_depois", GERENTE, {"volta_em": m.dia(0), "expected_version": versao(novo)}))
     g.cap("err_422_campo", m.chamar("POST", f"/{novo}/comandos/salvar_perfil", GERENTE, {"campos": {"inexistente": "x"}, "expected_version": versao(novo)}))
+
+    # a lead added by hand: the sources to choose from, the case at once, the same person again (a re-entry), a refused source
+    g.cap("origens", m.get("/origens", COORD))
+    lead_novo = {"nome": "Cliente Manual", "telefone": "(11) 98888-0202", "origem": "zap", "imovel_codigo": "AP001", "corretor_id": BR_A}
+    g.cap("lead_novo", m.chamar("POST", "/leads", COORD, lead_novo))
+    g.cap("lead_reentrada", m.chamar("POST", "/leads", GERENTE, {"nome": "Cliente Manual", "telefone": "(11) 98888-0202", "origem": "site"}))
+    g.cap("err_422_origem", m.chamar("POST", "/leads", COORD, {**lead_novo, "origem": "nao-existe"}))
+    g.cap("err_403_leitor_nao_cria", m.chamar("POST", "/leads", LEITOR, lead_novo))
     return g.itens
 
 

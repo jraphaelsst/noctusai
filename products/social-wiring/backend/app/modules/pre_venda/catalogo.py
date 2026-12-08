@@ -46,6 +46,11 @@ PERMISSOES: dict[str, frozenset[str]] = {
     "salvar_perfil": frozenset({CO, GE}),
 }
 COMANDOS = tuple(PERMISSOES)
+#: who adds a lead by hand (`POST /leads`, not a case command): the same working roles as `anotar`; DONO may always; ADMIN only reads
+PODE_CRIAR_LEAD = frozenset({CO, GE})
+#: the lead sources shown first when choosing where a lead came from: portals and Meta (what the owner asked for); the rest keep their own order
+ORIGENS_EM_DESTAQUE_CATEGORIAS = ("portal",)
+ORIGENS_EM_DESTAQUE_PREFIXOS = ("meta",)
 
 #: command -> the event it appends. They record what the broker REPORTED to the person who asked (nothing is sent to anyone).
 EVENTO_DO_COMANDO: dict[str, tuple[str, ...]] = {

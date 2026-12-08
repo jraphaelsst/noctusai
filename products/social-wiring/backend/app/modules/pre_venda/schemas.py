@@ -9,7 +9,9 @@ from datetime import date, datetime
 from typing import Any, Literal, Optional
 from uuid import UUID
 
-from pydantic import Field, StrictBool, StrictInt, StrictStr
+from pydantic import Field, StrictBool, StrictInt, StrictStr, field_validator
+
+from noctusai_lib.primitives.phone import normalize_phone
 
 from noctusai_lib.api import StrictHttpModel
 
@@ -105,6 +107,36 @@ class AnotarIn(Base):
 
 class SalvarPerfilIn(Base):
     campos: dict[StrictStr, Any]
+
+
+class LeadNovoIn(StrictHttpModel):
+    """`POST /leads`: few fields, all plain. Name and phone and source are required; the property and the broker are optional."""
+
+    nome: StrictStr = Field(min_length=1, max_length=120)
+    telefone: StrictStr = Field(max_length=40)
+    origem: StrictStr = Field(pattern=SLUG)
+    imovel_codigo: Optional[StrictStr] = Field(default=None, max_length=60)
+    corretor_id: Optional[UUID] = None
+
+    @field_validator("nome")
+    @classmethod
+    def _nome(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError("Digite o nome do cliente.")
+        return v
+
+    @field_validator("telefone")
+    @classmethod
+    def _telefone(cls, v: str) -> str:
+        if not normalize_phone(v):
+            raise ValueError("Digite o telefone com DDD.")
+        return v.strip()
+
+    @field_validator("imovel_codigo")
+    @classmethod
+    def _codigo(cls, v: Optional[str]) -> Optional[str]:
+        return (v.strip() or None) if v is not None else None
 
 
 class VazioIn(Base):

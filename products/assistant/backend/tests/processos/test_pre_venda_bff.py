@@ -25,6 +25,8 @@ ROTAS = [
     ("put", f"/api/pre-venda/equipe/{USER}"),
     ("get", "/api/pre-venda/corretores"),
     ("get", "/api/pre-venda/numeros"),
+    ("get", "/api/pre-venda/origens"),
+    ("post", "/api/pre-venda/leads"),
     ("get", f"/api/pre-venda/{CID}"),
     ("post", f"/api/pre-venda/{CID}/comandos/designar"),
 ]
