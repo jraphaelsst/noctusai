@@ -73,6 +73,16 @@ Journeys `13` (same-instant accepts) and `14` (the whole sale by clicking, deskt
    carried the old aal1 token (403 twice, a 200 `mfa/verify` between). `createSupabaseMfaVerifiedHandler` stores the aal2 pair first.
 The open counter ("todos") agrees with the list rows at every step (register, accept, cancel, reopen); the "57 vs 58" was the expectation, not the
 counter: accepting one proposal retires EVERY other open proposal of that property, including ones the volume data already holds.
+Journey `14` now also runs on the phone (taps the tab instead of typing the URL: the phone shows another row of tabs), and journey `15`
+(`15-uso-do-dia-a-dia.spec.ts`, branch `test/campo-de-provas-uso`) covers daily use on both devices: the broker list of the proposal wizard (own
+organisation's staff only), double click (one proposal, one `proposta_aceita`), session ended mid-step (nothing stored, the person comes back and
+finishes), the responsible changing hands (grant swapped through the REST API; the cases' events untouched; her own "Minhas tarefas" now lists the
+case), search by name/code/nonsense, paging ("Mostrar mais" adds rows, none repeated; the test tops the volume up from its own spare properties
+CP0041-CP0080), the kanban (same caption as the list, columns by stage; cards are not links), and L17 (second tab).
+L17 verdict: the second tab DOES ask the organisation again (the pin is memory-only); the first tab is NOT reset (it keeps its screen, also after a
+reload). Overdue is unproven: the API refuses a deadline in the past, `es_events` is append-only and the service clock has no seam.
+Names are per device (`info.project.name`): the phone once found the desktop's sale by name.
+
 
 
 ## Composes with
