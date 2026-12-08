@@ -1,7 +1,7 @@
 """`AgentInboxService` -- the always-on agent loop: events in, one batched run, one recorded outcome.
 
     receive(...)        SAVE FIRST, THINK LATER: store an event (idempotent on (agent, source, source_id)); a hop above the limit is stored refused
-    claim / run_next    take ALL pending events of one inbox under a lease + fencing generation; at most one live run per inbox
+    claim / run_next    take the next batch of one inbox (bounded in events and bytes) under a lease + fencing generation; at most one live run per inbox
     finish / fail       end the run with ONE outcome (send | quiet | needs_approval | failed) + a required reason
     set_timer / ...     one-shot follow-ups the agent sets and cancels; due ones become inbox events (`timer_id@due_time`)
     decide_approval     a human decision comes back as an `approval` event that starts a new run; late or expired never sends
@@ -23,8 +23,8 @@ import logging
 import re
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Mapping, Optional, Protocol
+from datetime import datetime, timezone
+from typing import Any, Callable, Mapping, Optional, Protocol, Sequence
 
 from noctusai_lib.domain.approvals import ApprovalError, ApprovalService
 from noctusai_lib.domain.approvals.types import STATUS_PENDING as APPROVAL_STATUS_PENDING
@@ -32,20 +32,21 @@ from noctusai_lib.domain.approvals.types import STATUS_PENDING as APPROVAL_STATU
 from .config import AgentInboxConfig
 from .decider import ClaimedRun, HandlerResult, InboxEvent, QuietSendDecider, SendDecider, SendDecision
 from .errors import (
-    HopLimitReached, LeaseLost, LedgerInvalid, MOTIVO_OBRIGATORIO, PayloadTooLarge, SourceConflict, RASCUNHO_OBRIGATORIO, AgentInboxError, SendNotAllowed, SwitchOff, conflict, invalid,
+    HopLimitReached, LeaseLost, LedgerInvalid, MOTIVO_OBRIGATORIO, TimerLabelReused, SourceConflict, RASCUNHO_OBRIGATORIO, AgentInboxError, SendNotAllowed, SwitchOff, conflict, invalid,
 )
 from .sink import SendSink
 from .store import (
     T_APPROVALS, T_EVENTS_IN, T_INBOXES, T_LOG, T_RUNS, T_SWITCHES, T_TIMERS, AgentInboxStore, iso, parse_ts,
 )
 from .types import (
-    APPROVAL_PENDING, APPROVAL_SUBJECT_KIND, DECISION_APPROVED, DECISION_REJECTED, EV_DEAD, EVENT_KINDS, OUTCOME_FAILED, OUTCOME_QUIET, RATINGS, RESERVED_KINDS, RESERVED_SOURCES, SEND_APPROVAL, SEND_MODES,
+    APPROVAL_PENDING, APPROVAL_SUBJECT_KIND, DECISION_APPROVED, DECISION_REJECTED, EV_DEAD, EV_PENDING, EVENT_KINDS, OUTCOME_FAILED, OUTCOME_QUIET, RATINGS, RESERVED_KINDS, RESERVED_SOURCES, SEND_APPROVAL, SEND_MODES,
     SEND_QUIET,
     OUTCOME_NEEDS_APPROVAL, OUTCOME_SEND, TIMER_ACTIVE,
 )
 
 logger = logging.getLogger(__name__)
 
+_IN_CHUNK = 100
 _AGENT = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 _UNSET: Any = object()
 Clock = Callable[[], datetime]
@@ -77,10 +78,10 @@ class FinishReport:
 
 @dataclass(frozen=True)
 class RunReport:
-    """What `run_next` did: `status` is finished | failed | lease_lost."""
+    """What `run_next` did: `status` is finished | failed | held | lease_lost, or `claim_failed` (the claim itself raised: `run` is None)."""
 
     status: str
-    run: ClaimedRun
+    run: Optional[ClaimedRun]
     outcome: Optional[str] = None
     reason: Optional[str] = None
     finish: Optional[FinishReport] = None
@@ -95,6 +96,7 @@ class TickReport:
     sends_enqueued: int
     sends_expired: int
     runs: tuple[RunReport, ...]
+    errors: tuple[str, ...] = ()  # "<step>:<ExceptionType>" of every step of the pass that failed (each also logged with its traceback)
 
 
 @dataclass(frozen=True)
@@ -111,6 +113,8 @@ class RunContext:
 
     def __init__(self, service: "AgentInboxService", run: ClaimedRun) -> None:
         self._svc, self.run = service, run
+        self._labels: dict[str, tuple[datetime, str]] = {}  # label -> (due time, timer id) of what the ledger ACCEPTED in this run
+        self._gone: set[str] = set()  # timers cancelled (or found already fired) in this run: a later set never matches them
 
     @property
     def events(self) -> tuple[InboxEvent, ...]:
@@ -121,12 +125,25 @@ class RunContext:
         self._svc.heartbeat(self.run)
 
     def set_timer(self, label: str, due_at: datetime, payload: Optional[Mapping[str, Any]] = None) -> dict:
-        return self._svc.set_timer(self.run.org_id, self.run.agent_key, self.run.subject_key, label, due_at, payload=payload,
-                                   actor=self.run.worker_id, from_run=self.run)
+        """Set a one-shot timer. Labels are unique within a run: the same label again with ANOTHER due time is a real second reminder and
+        raises `TimerLabelReused` (on every attempt of the run, so a retry cannot turn it into a silent loss); with the same due time it is
+        the same timer."""
+        due, key = parse_ts(due_at), (label.strip() if isinstance(label, str) else label)
+        if key in self._labels and self._labels[key][0] != due:
+            raise TimerLabelReused()
+        timer = self._svc.set_timer(self.run.org_id, self.run.agent_key, self.run.subject_key, label, due_at, payload=payload,
+                                    actor=self.run.worker_id, from_run=self.run, exclude_timer_ids=sorted(self._gone))
+        self._labels[key] = (due, str(timer["id"]))  # only what the ledger accepted: a refused set does not use the label up
+        return timer
 
     def cancel_timer(self, timer_id: str) -> dict:
         """Cancel a timer of THIS inbox, under this run's generation (a stale run, or another inbox's timer, is refused)."""
-        return self._svc.cancel_timer(self.run.org_id, timer_id, actor=self.run.worker_id, from_run=self.run)
+        out = self._svc.cancel_timer(self.run.org_id, timer_id, actor=self.run.worker_id, from_run=self.run)
+        # (an unknown id or another inbox's timer raised above and frees nothing) a timer that is now cancelled, or that had already
+        # fired, frees its label and is never matched again by a later set of this run
+        self._gone.add(str(timer_id))
+        self._labels = {k: v for k, v in self._labels.items() if v[1] != str(timer_id)}
+        return out
 
 
 class Handler(Protocol):
@@ -185,6 +202,14 @@ class AgentInboxService:
         if subject_key is not None and (not isinstance(subject_key, str) or not 1 <= len(subject_key.strip()) <= 200):
             raise invalid("subject_key", "Assunto inválido.")
 
+    @staticmethod
+    def _check_scope(org_id: Optional[str], worker_id: str) -> None:
+        """A bug of the caller, refused before anything is claimed: "" is not "any org" (None is), and a run needs a worker."""
+        if org_id is not None and (not isinstance(org_id, str) or not org_id.strip()):
+            raise ValueError("an empty org id is not 'any org' (pass None for every org)")
+        if not isinstance(worker_id, str) or not worker_id.strip():
+            raise ValueError("a worker id is required")
+
     def _run_row(self, run: ClaimedRun, **kw: Any) -> dict:
         row = dict(run_id=run.run_id, generation=run.generation, lease_s=self._cfg.lease_s, max_attempts=self._cfg.max_attempts,
                    retry=self._retry())
@@ -237,7 +262,8 @@ class AgentInboxService:
 
     # -- timers ------------------------------------------------------------------------------------------------------------
     def set_timer(self, org_id: str, agent_key: str, subject_key: str, label: str, due_at: datetime, *,
-                  payload: Optional[Mapping[str, Any]] = None, actor: Optional[str] = None, from_run: Optional[ClaimedRun] = None) -> dict:
+                  payload: Optional[Mapping[str, Any]] = None, actor: Optional[str] = None, from_run: Optional[ClaimedRun] = None,
+                  exclude_timer_ids: Sequence[str] = ()) -> dict:
         """A one-shot follow-up. Set from inside a run it carries `hop + 1`, so a timer chain stops at the hop limit like any other.
         Recurring schedules are `routines`, not this."""
         self._check_agent(agent_key, subject_key)
@@ -245,7 +271,8 @@ class AgentInboxService:
         fence = {}
         if from_run is not None:
             fence = {"run_id": from_run.run_id, "generation": from_run.generation, "correlation_id": from_run.correlation_id,
-                     "causation_id": from_run.events[0].id if from_run.events else None}
+                     "causation_id": from_run.events[0].id if from_run.events else None,
+                     "causation_ids": [e.id for e in from_run.events], "exclude_ids": [str(i) for i in exclude_timer_ids]}
         try:
             out = self._s.ledger.timer_set(org_id, self._lrow(
                 agent_key=agent_key, subject_key=subject_key, label=label, due_at=iso(parse_ts(due_at)), payload=dict(payload or {}),
@@ -316,18 +343,17 @@ class AgentInboxService:
         return FinishReport(stored, decision.action, bool(out["changed"]), out.get("idem_key"), out.get("approval"),
                             bool(out.get("more_pending")), enqueued)
 
-    def fail(self, run: ClaimedRun, reason: str, *, refund_attempt: bool = False, retryable: bool = True) -> dict:
+    def fail(self, run: ClaimedRun, reason: str, *, refund_attempt: bool = False) -> dict:
         """Record the run as failed: its events go back to pending, or dead once their attempts are exhausted. `refund_attempt` gives
         the attempt back and never kills an event (the owner switched the agent off: the batch waits, it is not lost)."""
         extra: dict[str, Any] = {"refund": True} if refund_attempt else {}
-        if not retryable:  # the same input would fail the same way: the events go dead (visible, requeueable) instead of burning retries
-            extra["max_attempts"] = 1
         return self._s.ledger.fail(run.org_id, self._run_row(run, reason=reason, **extra))
 
     def sweep(self, org_id: Optional[str] = None) -> dict:
         """Expire runs whose lease ran out (events released or dead) and approvals past their expiry; each expired approval's mirror in
         the approvals organ is closed (rejected, reason `expired`) so it never stays pending there."""
-        out = self._s.ledger.sweep(org_id, self._lrow(max_attempts=self._cfg.max_attempts, retry=self._retry()))
+        out = self._s.ledger.sweep(org_id, self._lrow(max_attempts=self._cfg.max_attempts, retry=self._retry(),
+                                                       mirror_limit=self._cfg.mirror_batch))
         closed: dict[str, list[str]] = {}
         for item in out.get("expired", []):  # includes earlier expiries whose mirror close failed: they are retried here
             if self._close_mirror(item["org_id"], item["approval_id"]):
@@ -338,8 +364,14 @@ class AgentInboxService:
 
     def run_next(self, handler: Handler, worker_id: str, *, org_id: Optional[str] = None, agent_key: Optional[str] = None) -> Optional[RunReport]:
         """Claim one inbox, run `handler` over its batch, let the injected decider choose send / quiet / needs_approval, record it.
-        A handler or decider that raises is recorded as a FAILED run (logged with the traceback), never swallowed."""
-        run = self.claim(org_id, worker_id, agent_key=agent_key)
+        A handler or decider that raises is recorded as a FAILED run (logged with the traceback), never swallowed. The caller's arguments are
+        validated first (a `ValueError` for a bug of the caller); after that any error while claiming is an outage and is reported."""
+        self._check_scope(org_id, worker_id)
+        try:
+            run = self.claim(org_id, worker_id, agent_key=agent_key)
+        except Exception as exc:  # noqa: BLE001 - reported, never silent: the dispatcher keeps its loop and the next tick tries again
+            logger.exception("agent_inbox.claim_failed worker=%s", worker_id)
+            return RunReport("claim_failed", None, OUTCOME_FAILED, f"claim_error:{type(exc).__name__}")
         if run is None:
             return None
         try:
@@ -358,17 +390,14 @@ class AgentInboxService:
             except LeaseLost:
                 return RunReport("lease_lost", run, reason=reason)
             return RunReport("failed", run, OUTCOME_FAILED, reason)
-        decision = self._ask_instead_of_send(run, decision)
         try:
+            decision = self._ask_instead_of_send(run, decision)
             report = self.finish(run, decision)
         except LeaseLost:
             logger.warning("agent_inbox.lease_lost_at_finish run=%s", run.run_id)
             return RunReport("lease_lost", run)
         except SwitchOff:
             return self._hold(run)
-        except PayloadTooLarge as exc:
-            # the draft or summary is over the bound: retrying produces the same decision, so no retries are burned on it
-            return self._failed_at_finish(run, exc, retryable=False)
         except SendNotAllowed:
             # the mode (quiet by default) or the approval does not allow what the decider chose: end the run quiet, with the reason
             # on record, instead of failing the tick and letting the events die after their attempts
@@ -405,12 +434,12 @@ class AgentInboxService:
             return self._failed_at_finish(run, exc)
         return RunReport("held", run, None, "switch_off")
 
-    def _failed_at_finish(self, run: ClaimedRun, exc: Exception, *, retryable: bool = True) -> RunReport:
+    def _failed_at_finish(self, run: ClaimedRun, exc: Exception) -> RunReport:
         """Any other error at finish: the run is recorded as failed (its events go back), the tick never dies of it."""
         logger.exception("agent_inbox.finish_failed run=%s agent=%s", run.run_id, run.agent_key)
         reason = f"finish_error:{type(exc).__name__}"
         try:
-            self.fail(run, reason, retryable=retryable)
+            self.fail(run, reason)
         except LeaseLost:
             return RunReport("lease_lost", run, reason=reason)
         except Exception:  # noqa: BLE001 - the lease expiry releases the events (sweep); the tick goes on
@@ -449,9 +478,6 @@ class AgentInboxService:
         in time): they stay on record and visible here, never silently dropped."""
         return [r for r in self.pending_sends(org_id, limit=limit) if not self._send_allowed(org_id, r)]
 
-    def _send_too_old(self, run: Mapping[str, Any]) -> bool:
-        return parse_ts(run["finished_at"]) < self._clock() - timedelta(seconds=self._cfg.send_max_age_s)
-
     def retry_sends(self, org_id: Optional[str] = None, *, limit: int = 100) -> int:
         """Hand every un-enqueued send to the sink again, row by row (a row that fails does not stop the others), across all orgs
         (`org_id` None) or one. A send older than `send_max_age_s` is expired (recorded `send_expired`), never sent stale. Returns how many
@@ -460,10 +486,10 @@ class AgentInboxService:
 
     def _retry_sends(self, org_id: Optional[str], limit: int) -> tuple[int, int]:
         sent = expired = 0
-        for run in self._s.ledger.sends_pending(org_id, {"limit": limit})["runs"]:
+        for run in self._s.ledger.sends_pending(org_id, self._lrow(limit=limit, max_age_s=self._cfg.send_max_age_s))["runs"]:
             org = run["org_id"]
             try:
-                if self._send_too_old(run):
+                if run.get("too_old"):  # judged by the database, on its own clock
                     self._s.ledger.send_expire(org, self._row(run_id=run["id"], reason="send_too_old"))
                     expired += 1
                 elif self._enqueue_send(org, run):
@@ -476,16 +502,29 @@ class AgentInboxService:
     def tick(self, handler: Handler, worker_id: str, *, org_id: Optional[str] = None, max_runs: int = 20) -> TickReport:
         """One pass of the dispatcher: fire due timers, sweep expired leases and approvals, hand over pending sends, then run claimed
         inboxes until none is left (at most `max_runs`). Meant to be called on a schedule by the host."""
-        fired = len(self.fire_due_timers(org_id))
-        swept = self.sweep(org_id)
-        sent, expired = self._retry_sends(org_id, 100)
+        self._check_scope(org_id, worker_id)
+        errors: list[str] = []
+
+        def step(name: str, fn: Callable[[], Any], default: Any) -> Any:
+            try:
+                return fn()
+            except Exception as exc:  # noqa: BLE001 - reported in the TickReport and logged: one failing step never stops the pass
+                logger.exception("agent_inbox.tick_step_failed step=%s", name)
+                errors.append(f"{name}:{type(exc).__name__}")
+                return default
+
+        fired = len(step("fire_due_timers", lambda: self.fire_due_timers(org_id), []))
+        swept = step("sweep", lambda: self.sweep(org_id), {"expired_runs": 0, "expired_approvals": 0, "expired": []})
+        sent, expired = step("retry_sends", lambda: self._retry_sends(org_id, 100), (0, 0))
         reports: list[RunReport] = []
         for _ in range(max_runs):
             report = self.run_next(handler, worker_id, org_id=org_id)
             if report is None:
                 break
             reports.append(report)
-        return TickReport(fired, swept, sent, expired, tuple(reports))
+            if report.status == "claim_failed":  # a broken database is not hammered max_runs times
+                break
+        return TickReport(fired, swept, sent, expired, tuple(reports), tuple(errors))
 
     # -- approvals ---------------------------------------------------------------------------------------------------------
     def _submit_to_approvals(self, org_id: str, approval: Mapping[str, Any], run_id: str) -> None:
@@ -563,6 +602,38 @@ class AgentInboxService:
             eq["subject_key"] = subject_key
         return self._latest(T_EVENTS_IN, org_id, eq, ("received_at", "id"), limit)
 
+    def events_at_risk(self, org_id: str, agent_key: str, *, within_s: int = 0, limit: Optional[int] = None) -> list[dict]:
+        """Pending events the age limit (`max_event_age_s`) will kill, oldest first: those already past it (the next claim ages them out --
+        `within_s=0`, what the host should tell the owner BEFORE turning an agent back on) and those that will be within `within_s`.
+        `reason` is why each still waits: `switch_off` (nothing runs while the agent is off, and the clock keeps running) or `waiting`.
+        Read on the host clock (an estimate; the claim decides on the database clock)."""
+        self._check_agent(agent_key)
+        now, off = self._clock(), not self.is_enabled(org_id, agent_key)
+        out: list[dict] = []
+        for e in self._s.tables.select(T_EVENTS_IN, org_id, eq={"agent_key": agent_key, "status": EV_PENDING},
+                                       order=[("received_at", False), ("id", False)], limit=self._limit(limit)):
+            age = (now - parse_ts(e.get("requeued_at") or e["received_at"])).total_seconds()  # a requeue restarts the age
+            left = self._cfg.max_event_age_s - age
+            if left <= within_s:
+                out.append({"event_id": e["id"], "source_id": e["source_id"], "subject_key": e["subject_key"], "kind": e["kind"],
+                            "age_s": age, "expires_in_s": left, "reason": "switch_off" if off else "waiting"})
+        return out
+
+    def aged_out_events(self, org_id: str, agent_key: str, *, limit: Optional[int] = None) -> list[dict]:
+        """Events the age limit killed (reason `event_too_old`), oldest first: what the owner may want requeued (`requeue_dead`). Each
+        carries the event's current `status` (a requeued one is no longer dead)."""
+        self._check_agent(agent_key)
+        logs = self._latest(T_LOG, org_id, {"agent_key": agent_key, "event": "event_dead", "reason": "event_too_old"}, ("created_at",), limit)
+        latest: dict[str, dict] = {}
+        for l in logs:  # oldest first: an event that died, was requeued and died again is listed ONCE, by its latest death
+            latest[str((l.get("detail") or {}).get("event_id"))] = l
+        ids, events = list(latest), {}
+        for at in range(0, len(ids), _IN_CHUNK):  # bounded `in` lists (a request URL has a length limit)
+            events.update({e["id"]: e for e in self._s.tables.select(T_EVENTS_IN, org_id, in_={"id": ids[at:at + _IN_CHUNK]})})
+        return [{"event_id": i, "source_id": events[i]["source_id"], "subject_key": events[i]["subject_key"], "kind": events[i]["kind"],
+                 "status": events[i]["status"], "age_s": l["detail"].get("age_s"), "at": l["created_at"], "reason": l["reason"]}
+                for i, l in latest.items() if i in events]
+
     def requeue_dead(self, org_id: str, event_ids: list[str], *, actor: str, reason: str) -> list[dict]:
         """Put dead events back to pending (attempts reset) -- a deliberate act by a named actor, with a reason, recorded as
         `event_requeued`. Events that are not dead are left alone. Returns the requeued events."""
@@ -570,7 +641,7 @@ class AgentInboxService:
             raise invalid("actor", "Informe quem está reenfileirando.")
         if not (reason or "").strip():
             raise AgentInboxError(MOTIVO_OBRIGATORIO, "Informe o motivo.", 422, field="reason")
-        return self._s.ledger.requeue(org_id, self._row(event_ids=[str(i) for i in event_ids], actor=actor, reason=reason))["requeued"]
+        return self._s.ledger.requeue(org_id, self._lrow(event_ids=[str(i) for i in event_ids], actor=actor, reason=reason))["requeued"]
 
     # -- feedback ----------------------------------------------------------------------------------------------------------
     def record_feedback(self, org_id: str, run_id: str, rating: str, *, actor: str, reason: Optional[str] = None) -> dict:

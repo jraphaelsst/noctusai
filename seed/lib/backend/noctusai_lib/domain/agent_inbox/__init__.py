@@ -34,7 +34,7 @@ from .decider import (
 )
 from .errors import (
     AgentInboxError, ApprovalNotFound, HopLimitReached, LeaseLost, PayloadTooLarge, LedgerInvalid, RunAlreadyFinished, RunNotFound, SendNotAllowed, SourceConflict, SwitchOff, TimerCapReached,
-    TimerNotFound,
+    TimerLabelReused, TimerNotFound,
 )
 from .guards import agent_inbox_guard_probes
 from .service import (

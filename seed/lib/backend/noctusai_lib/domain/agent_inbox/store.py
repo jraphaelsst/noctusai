@@ -62,12 +62,12 @@ def table_specs(cfg: AgentInboxConfig) -> dict[str, TableSpec]:
                                     "enqueued_at": None, "send_expired_at": None, "hop": 0, "correlation_id": None}),
         T_APPROVALS: TableSpec(cfg.table(T_APPROVALS), timestamps=(), unique=(UniqueKey(UQ_APPROVALS_RUN.format(p=p), ("run_id",)),),
                                defaults={"decision": None, "decided_by": None, "decided_reason": None, "decided_at": None, "correlation_id": None,
-                                         "mirror_closed_at": None}),
+                                         "mirror_closed_at": None, "mirror_offered_at": None}),
         T_TIMERS: TableSpec(cfg.table(T_TIMERS), timestamps=(),
                             unique=(UniqueKey(UQ_TIMERS_ACTIVE.format(p=p), ("inbox_id", "label", "due_at"),
                                               where=lambda r: r.get("status") == TIMER_ACTIVE),),
                             defaults={"payload": {}, "hop": 0, "created_by": None, "fired_at": None, "cancelled_at": None,
-                                      "correlation_id": None, "causation_id": None}),
+                                      "correlation_id": None, "causation_id": None, "causation_ids": []}),
         # `id` exists only in the Fake rows (the DDL keys the table by (org_id, agent_key)); the host reads it with `select`.
         T_SWITCHES: TableSpec(cfg.table(T_SWITCHES), timestamps=(), defaults={"send_mode": SEND_QUIET, "daily_cap": None, "updated_by": None, "reason": None}),
         T_LOG: TableSpec(cfg.table(T_LOG), timestamps=(), defaults={"inbox_id": None, "run_id": None, "agent_key": None,
@@ -194,6 +194,9 @@ class FakeInboxLedger:
                             refund: bool = False, retry: Optional[Mapping[str, Any]] = None) -> dict:
         released = dead = 0
         claimed = self._t.select(T_EVENTS_IN, org, eq={"run_id": run_id, "status": EV_CLAIMED}, order=[("received_at", False), ("id", False)])
+        # ONE backoff per run, drawn once and shared by its events: they come back together as the same batch (a delay per event would
+        # split a failed batch into pieces); the ceiling follows the event with the most attempts
+        delay = 0.0 if refund or not claimed else _retry_delay(retry, max(e["attempts"] for e in claimed))
         for e in claimed:
             if e["attempts"] >= max_attempts and not refund:
                 self._t.update(T_EVENTS_IN, org, e["id"], {"status": EV_DEAD, "settled_at": iso(now)})
@@ -201,7 +204,6 @@ class FakeInboxLedger:
                           {"event_id": e["id"], "attempts": e["attempts"]}, now)
                 dead += 1
             else:
-                delay = 0.0 if refund else _retry_delay(retry, e["attempts"])
                 self._t.update(T_EVENTS_IN, org, e["id"], {"status": EV_PENDING, "run_id": None,
                                                              "attempts": max(e["attempts"] - 1, 0) if refund else e["attempts"],
                                                              "retry_at": iso(now + timedelta(seconds=delay)) if delay > 0 else None})
@@ -337,7 +339,7 @@ class FakeInboxLedger:
                 else:
                     batch_rows, used = [], 0
                     for e in [x for x in pending if x["kind"] != KIND_APPROVAL and not last_attempt(x)][:batch]:
-                        if batch_rows and used >= max_bytes:  # the first event is always taken
+                        if batch_rows and used + _payload_bytes(e["payload"]) > max_bytes:  # the first event is always taken
                             break
                         batch_rows.append(e)
                         used += _payload_bytes(e["payload"])
@@ -383,8 +385,6 @@ class FakeInboxLedger:
                 return {"changed": False, "run": run, "idem_key": run["idem_key"], "approval": ap, "more_pending": False}
             draft, summary = row.get("draft"), row.get("summary")
             cap = int(row.get("max_payload_bytes", 2 ** 31 - 1))
-            if draft is not None and _payload_bytes(draft) > cap // 2 or summary is not None and _payload_bytes(summary) > cap // 4:
-                raise PayloadTooLarge(ERR_PAYLOAD_TOO_LARGE)  # both are copied into the approval's decision event
             approval = None
             mode = SEND_QUIET
             if outcome != "quiet":
@@ -412,6 +412,8 @@ class FakeInboxLedger:
                     draft = latest["draft"]
                 if not isinstance(draft, dict):
                     raise LedgerInvalid(ERR_DRAFT)
+                if not approved and _payload_bytes(draft) > cap // 2:  # only what is STORED is bounded: with an approval the draft is ignored
+                    raise PayloadTooLarge(ERR_PAYLOAD_TOO_LARGE)
                 run = self._t.update(T_RUNS, org, run["id"], {"status": RUN_FINISHED, "outcome": outcome, "reason": reason, "draft": draft,
                                                                "idem_key": send_idem_key(run["id"]), "finished_at": iso(now)})
             elif outcome == "quiet":
@@ -420,6 +422,8 @@ class FakeInboxLedger:
             else:
                 if not isinstance(draft, dict):
                     raise LedgerInvalid(ERR_DRAFT)
+                if _payload_bytes(draft) > cap // 2 or summary is not None and _payload_bytes(summary) > cap // 4:
+                    raise PayloadTooLarge(ERR_PAYLOAD_TOO_LARGE)  # both are copied into the approval's decision event
                 ttl = min(int(row.get("approval_ttl_s", 86_400)), int(row.get("max_approval_ttl_s", 604_800)))
                 if ttl < 1:
                     raise LedgerInvalid(ERR_INVALID)
@@ -462,6 +466,7 @@ class FakeInboxLedger:
             now, max_attempts = self._now(row), int(row.get("max_attempts", 3))
             runs = apps = 0
             expired: list[dict] = []
+            unclosed: list[dict] = []
             for org in _orgs(org_id, self._orgs):
                 for i in self._t.select(T_INBOXES, org):
                     if i["current_run_id"] is not None and parse_ts(i["lease_expires_at"]) <= now:
@@ -472,9 +477,13 @@ class FakeInboxLedger:
                         self._log(org, a["inbox_id"], a["run_id"], a["agent_key"], a["subject_key"], LC_APPROVAL_EXPIRED, "system",
                                   "expired", {"approval_id": a["id"], "expires_at": a["expires_at"]}, now)
                         apps += 1
-                expired += [{"org_id": org, "approval_id": a["id"]} for a in sorted(
-                    self._t.select(T_APPROVALS, org, eq={"status": APPROVAL_EXPIRED}, is_null=["mirror_closed_at"]),
-                    key=lambda a: parse_ts(a["expires_at"]))[:100]]
+                unclosed += self._t.select(T_APPROVALS, org, eq={"status": APPROVAL_EXPIRED}, is_null=["mirror_closed_at"])
+            # the ones offered LONGEST AGO go first and each offer is stamped: a mirror that stays stuck cannot hold the window
+            unclosed.sort(key=lambda a: (a["mirror_offered_at"] is not None, parse_ts(a["mirror_offered_at"]) if a["mirror_offered_at"] else now,
+                                         parse_ts(a["expires_at"]), a["id"]))
+            for a in unclosed[: int(row.get("mirror_limit", 100))]:
+                self._t.update(T_APPROVALS, a["org_id"], a["id"], {"mirror_offered_at": iso(now)})
+                expired.append({"org_id": a["org_id"], "approval_id": a["id"]})
             return {"expired_runs": runs, "expired_approvals": apps, "expired": expired}
 
     def timer_set(self, org_id: str, row: Mapping[str, Any]) -> dict:
@@ -493,12 +502,27 @@ class FakeInboxLedger:
                 if run["agent_key"] != row["agent_key"] or run["subject_key"] != subject:
                     raise LedgerInvalid(ERR_INVALID)  # a run sets timers on its own inbox only
             inbox = self._ensure_inbox(org, row["agent_key"], subject, now)
-            if row.get("run_id") and row.get("causation_id"):  # a retried run sets the same follow-up: keyed on its cause + label
-                again = [t for t in self._t.select(T_TIMERS, org, eq={"inbox_id": inbox["id"], "label": label,
-                                                                       "causation_id": row["causation_id"]})
-                         if t["status"] != TIMER_CANCELLED]
+            causes = {str(c) for c in (row.get("causation_ids") or [])}
+            if row.get("run_id") and causes:  # a retried run (or a piece of the same batch) sets the same follow-up: cause + label
+                # an event requeued after the timer was set is a new cause: it does not match the old timer
+                cause_events = self._t.select(T_EVENTS_IN, org, in_={"id": sorted(causes)})
+                requeued = {e["id"]: e["requeued_at"] for e in cause_events if e["requeued_at"]}
+                fired_here = {str(e["source_id"]).split("@")[0] for e in cause_events if e["source"] == "timer"}  # timers that fired into this batch
+                gone = {str(i) for i in (row.get("exclude_ids") or [])}  # cancelled (or found fired) by this very run
+
+                def caused(t: Mapping[str, Any]) -> bool:
+                    if t["id"] in fired_here or t["id"] in gone:
+                        return False
+                    return any(c in causes and (c not in requeued or parse_ts(t["created_at"]) >= parse_ts(requeued[c]))
+                               for c in map(str, t["causation_ids"]))
+
+                again = [t for t in self._t.select(T_TIMERS, org, eq={"inbox_id": inbox["id"], "label": label})
+                         if t["status"] != TIMER_CANCELLED and caused(t)]
                 if again:
-                    return {"timer": sorted(again, key=lambda t: t["created_at"])[0], "created": False}
+                    first = sorted(again, key=lambda t: t["created_at"])[0]
+                    if first["status"] == TIMER_ACTIVE:  # events join an active timer only
+                        first = self._t.update(T_TIMERS, org, first["id"], {"causation_ids": sorted({*map(str, first["causation_ids"]), *causes})})
+                    return {"timer": first, "created": False}
             due = iso(parse_ts(row["due_at"]))
             same = [t for t in self._t.select(T_TIMERS, org, eq={"inbox_id": inbox["id"], "label": label, "status": TIMER_ACTIVE})
                     if parse_ts(t["due_at"]) == parse_ts(due)]
@@ -510,7 +534,7 @@ class FakeInboxLedger:
                 "inbox_id": inbox["id"], "agent_key": inbox["agent_key"], "subject_key": inbox["subject_key"], "label": label,
                 "due_at": due, "payload": dict(row.get("payload") or {}), "hop": hop,
                 "correlation_id": row.get("correlation_id") or None, "causation_id": row.get("causation_id") or None,
-                "status": TIMER_ACTIVE, "created_by": row.get("actor") or None, "created_at": iso(now)}])[0]
+                "causation_ids": sorted(causes), "status": TIMER_ACTIVE, "created_by": row.get("actor") or None, "created_at": iso(now)}])[0]
             self._log(org, inbox["id"], None, inbox["agent_key"], inbox["subject_key"], LC_TIMER_SET, t["created_by"], None,
                       {"timer_id": t["id"], "label": label, "due_at": t["due_at"]}, now)
             return {"timer": t, "created": True}
@@ -715,7 +739,9 @@ class FakeInboxLedger:
                 seen[key] = seen.get(key, 0) + 1
                 ranked.append((seen[key], parse_ts(r["finished_at"]), r["id"], r))
             ranked.sort(key=lambda x: x[:3])
-            return {"runs": [x[3] for x in ranked][: int(row.get("limit", 100))]}
+            window, age = [x[3] for x in ranked][: int(row.get("limit", 100))], row.get("max_age_s")
+            now = self._now(row)
+            return {"runs": [{**r, "too_old": age is not None and parse_ts(r["finished_at"]) < now - timedelta(seconds=int(age))} for r in window]}
 
     def send_expire(self, org_id: str, row: Mapping[str, Any]) -> dict:
         with self._lock:

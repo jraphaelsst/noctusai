@@ -213,11 +213,51 @@ def test_two_claimers_on_two_inboxes_of_one_agent_cannot_both_slip_under_the_age
     assert ss.claim("wa", at=3, conn=a)["claimed"] is True
     thread, box = ss.threaded(b, "claim", {"worker_id": "wb", "agent_key": AGENT, "now": T(4), "lease_s": 300, "max_attempts": 3,
                                            "default_cap": 20})
-    ss.await_lock(b, thread)  # the second claimer waits on the agent, it does not read a stale count
+    thread.join(10)
+    try:
+        assert not thread.is_alive(), "the second claimer waited on the agent lock instead of leaving the agent to its holder"
+        assert box["out"]["claimed"] is False  # not claimed: the lock holder is counting; the next tick tries again
+    finally:
+        a.commit()
+        b.commit()
+    assert ss.count("runs") == 1  # the cap held
+
+
+def test_a_claim_skipped_for_a_held_agent_lock_is_not_starved_and_never_overshoots_the_cap(ss):
+    ss.switch(daily_cap=2)
+    for n in range(3):
+        ss.receive(f"e{n}", subject=f"s{n}")
+    a, b = ss.conn(), ss.conn()
+    with b.cursor() as c:
+        c.execute("SET lock_timeout = '5s'")  # a claim that waits on the agent lock fails the test here instead of hanging it
+    assert ss.claim("wa", at=3, conn=a)["claimed"] is True
+    assert ss.claim("wb", at=4, conn=b)["claimed"] is False  # skipped while `a` holds the agent
     a.commit()
-    ss.finish_threaded(thread)
+    assert ss.claim("wb", at=5, conn=b)["claimed"] is True  # the lock is free: the second slot of two
     b.commit()
-    assert box["out"]["claimed"] is False and ss.count("runs") == 1
+    assert ss.claim("wc", at=6)["claimed"] is False and ss.count("runs") == 2  # a third would overshoot
+
+
+def test_a_claim_never_waits_on_an_agent_lock_another_dispatcher_holds_even_with_two_agents(ss):
+    ss.switch(daily_cap=5)
+    ss.rpc(ss.admin, "switch_set", {"agent_key": "other", "enabled": True, "actor": "u", "reason": "t", "now": T(0), "send_mode": "auto",
+                                    "daily_cap": 5})
+    ss.receive("e1", subject="s1", at=1)  # the older work is the first agent's
+    ss.rpc(ss.admin, "receive", {"agent_key": "other", "subject_key": "s2", "kind": "alert", "source": "src", "source_id": "e2",
+                                 "now": T(2), "max_hop": 3})
+    holder, claimer = ss.conn(), ss.conn()
+    with holder.cursor() as c:  # another dispatcher is inside its claim of the first agent
+        c.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"{ss.org}:{AGENT}",))
+    row = {"worker_id": "wb", "now": T(3), "lease_s": 300, "max_attempts": 3, "default_cap": 20}  # any agent
+    thread, box = ss.threaded(claimer, "claim", row)
+    thread.join(10)
+    try:
+        assert not thread.is_alive(), "the claim waited for a lock held by another dispatcher (two agents, two dispatchers: a deadlock)"
+        assert box["out"]["claimed"] is True and [e["source_id"] for e in box["out"]["events"]] == ["e2"]  # it went on to the free agent
+    finally:
+        holder.commit()
+        claimer.commit()
+    assert ss.claim("wc", at=5)["claimed"] is True  # and the skipped agent is claimable again once the holder is done
 
 
 # -- approval decide vs expire ----------------------------------------------------------------------------------------------

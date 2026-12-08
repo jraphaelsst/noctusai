@@ -21,9 +21,13 @@ class AgentInboxConfig:
     agent_daily_run_cap: runs per (org, agent) per UTC day across all its inboxes, unless the switch row sets `daily_cap`.
     max_batch_events / max_batch_bytes: events / payload bytes one run takes at most (the rest wait for the next run; the first event is
         always taken, however large).
-    max_payload_bytes: size of one event / timer payload (JSON text); a larger one is refused, and the table CHECK backs it up.
-    claim_cap_margin: within this many runs of the agent's daily cap a claim takes a per-agent lock and counts again (exact near the cap, concurrent
+    max_payload_bytes: size of one event / timer payload (JSON text); a larger one is refused, and the table CHECK backs it up. The number
+        is BAKED INTO those CHECK constraints when the migration is rendered: raising it later needs a new migration (the service bound
+        alone would let a larger payload reach the CHECK and fail there).
+    claim_cap_margin: within this many runs of the agent's daily cap a claim TRIES a per-agent lock and counts again (an agent whose lock another dispatcher holds is left to it for that call; exact near the cap, concurrent
         far from it); exact while fewer than this many claims of one agent are open at once.
+    mirror_batch: expired approvals one sweep offers the host for closing their approvals-organ mirror; the ones offered longest ago go
+        first, so a mirror that cannot be closed never blocks the others.
     max_event_age_s: a pending event older than this is not run: it goes `dead` (reason `event_too_old`), visible and requeueable.
     send_max_age_s: a finished send that has not reached the outbox within this age is expired (recorded), never sent stale.
     retry_*: backoff of a released event after a failed run (exponential, capped, full jitter like the jobs organ's `RetryPolicy`).
@@ -45,6 +49,7 @@ class AgentInboxConfig:
     max_batch_bytes: int = 262_144
     claim_cap_margin: int = 20
     max_payload_bytes: int = 65_536
+    mirror_batch: int = 100
     max_event_age_s: int = 86_400
     send_max_age_s: int = 86_400
     retry_backoff_s: float = 60.0
@@ -65,7 +70,7 @@ class AgentInboxConfig:
         for label in ("max_attempts", "lease_s", "daily_run_cap", "max_active_timers", "approval_ttl_s", "max_approval_ttl_s"):
             if getattr(self, label) < 1:
                 raise ValueError(f"AgentInboxConfig.{label} must be >= 1")
-        for label in ("agent_daily_run_cap", "max_batch_events", "max_batch_bytes", "claim_cap_margin", "max_event_age_s", "send_max_age_s", "read_limit", "max_read_limit"):
+        for label in ("agent_daily_run_cap", "max_batch_events", "max_batch_bytes", "claim_cap_margin", "mirror_batch", "max_event_age_s", "send_max_age_s", "read_limit", "max_read_limit"):
             if getattr(self, label) < 1:
                 raise ValueError(f"AgentInboxConfig.{label} must be >= 1")
         if not 1 <= self.max_payload_bytes <= 1_000_000:
@@ -78,6 +83,12 @@ class AgentInboxConfig:
             raise ValueError("AgentInboxConfig.read_limit exceeds max_read_limit")
         if self.approval_ttl_s > self.max_approval_ttl_s:
             raise ValueError("AgentInboxConfig.approval_ttl_s exceeds max_approval_ttl_s")
+
+    @property
+    def max_retry_window_s(self) -> float:
+        """The longest an event can wait through its retries (jitter only shortens it): the sum of the backoff ceilings of the
+        `max_attempts - 1` retries. With the defaults 60 + 120 + 240 + 480 + 960 s = 31 min -- an outage longer than this kills events."""
+        return sum(min(self.retry_backoff_s * self.retry_multiplier ** k, self.retry_max_backoff_s) for k in range(self.max_attempts - 1))
 
     def table(self, name: str) -> str:
         """Physical name of the organ table or RPC `name` (`runs` -> `ain_runs`, `claim` -> `ain_claim`)."""
