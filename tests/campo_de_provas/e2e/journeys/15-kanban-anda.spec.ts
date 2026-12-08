@@ -301,6 +301,8 @@ test("lead: do novo a proposta, depois encerrado e reaberto: o cartao anda a cad
     await aquecerLeads(te, "todos");
     await passoLead(te, caso2, "encerrar", async () => {
       // "Sem interesse" is an answer of the card itself (the menu never repeats the card's answers)
+      // (a card with no answer due yet first asks "Já tenho notícia")
+      await ger.page.getByRole("button", { name: "Já tenho notícia" }).click();
       await ger.page.getByText("Sem interesse", { exact: true }).first().click();
       await ger.page.getByRole("radio", { name: "Sem interesse" }).click();
       await ger.page.getByRole("button", { name: "Encerrar", exact: true }).last().click();
