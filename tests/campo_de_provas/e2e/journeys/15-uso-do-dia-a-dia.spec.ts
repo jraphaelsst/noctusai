@@ -42,7 +42,7 @@ test("duplo clique: registrar a proposta e aceitar a proposta valem uma vez so",
   const { page, ctx } = await comoPessoa(browser, info, "dono");
   page.setDefaultTimeout(30_000);
   try {
-    const COMPRADOR = "Duplo Clique Campo";
+    const COMPRADOR = `Duplo Clique ${info.project.name}`;
     await page.goto("/processos/novo");
     await page.locator("#np-imovel-busca").fill(livre(info, 0));
     await page.getByRole("button", { name: new RegExp(livre(info, 0)) }).click();
@@ -110,11 +110,16 @@ test("a sessao acaba no meio de um passo: nada e gravado, e quem volta a entrar 
 
 test("o responsavel muda de mao: as tarefas passam de uma pessoa para a outra, sem tocar nos casos", async ({ browser }, info) => {
   test.setTimeout(300_000);
-  const v = new Venda(await registrar("dono", { codigo: livre(info, 2), comprador: "Troca De Responsavel Campo", corretor: "corretor" }), "a_vista");
+  const NOME_T = `Troca De Responsavel ${info.project.name}`;
+  const v = new Venda(await registrar("dono", { codigo: livre(info, 2), comprador: NOME_T, corretor: "corretor" }), "a_vista");
   expect((await v.cru("proposta_aceita", {})).status).toBeLessThan(300);
   const org = world.orgs.a;
   const posvenda = world.people.posvenda.id, novo = world.people.coordenacao.id;
-  const comigo = async (role: string) => (await como(role, "GET", `${PR}/?limit=100&situacao=abertos&filtro=comigo`)).json;
+  const comigo = async (role: string) => {
+    const r = await como(role, "GET", `${PR}/?limit=100&situacao=abertos&filtro=comigo`);
+    expect(r.status, `${role}: lista comigo -> ${r.text.slice(0, 200)}`).toBe(200);
+    return r.json;
+  };
   const ids = (j: any) => new Set<string>(j.data.map((x: any) => x.processo_id));
   const antes = await comigo("posvenda");
   expect(ids(antes).has(v.pid), "a responsavel de hoje tem a tarefa").toBe(true);
@@ -132,9 +137,9 @@ test("o responsavel muda de mao: as tarefas passam de uma pessoa para a outra, s
     try {
       await page.goto("/processos");
       await carregada(page);
-      await page.getByLabel("Procurar imóvel ou comprador").fill("Troca De Responsavel Campo");
+      await page.getByLabel("Procurar imóvel ou comprador").fill(NOME_T);
       await page.waitForTimeout(1500);
-      await expect(page.getByText("Troca De Responsavel Campo").first(), "a tarefa aparece em Minhas tarefas da nova responsavel").toBeVisible();
+      await expect(page.getByText(NOME_T).first(), "a tarefa aparece em Minhas tarefas da nova responsavel").toBeVisible();
     } finally { await ctx.close(); }
   } finally {
     await fetch(`${world.supabase_url}/rest/v1/processo_permissoes?org_id=eq.${org}&user_id=eq.${novo}&permissao=eq.processos.responsavel`, {

@@ -117,9 +117,9 @@ test("cancelar e reabrir pela tela: a venda sai da lista, o imovel fica livre, o
   const { page: dono, ctx } = await comoPessoa(browser, info, "dono");
   dono.setDefaultTimeout(30_000);
   try {
-    const v = await propostaPelaTela(dono, { codigo: codigo(info, 13), comprador: "Tela Cancela Campo", corretor: "corretor2", financiado: false });
+    const v = await propostaPelaTela(dono, { codigo: codigo(info, 13), comprador: `Tela Cancela ${info.project.name}`, corretor: "corretor2", financiado: false });
     await passoPelaTela(dono, v, "proposta_aceita", "dono");
-    const NOME = "Tela Cancela Campo";
+    const NOME = `Tela Cancela ${info.project.name}`;
     // a person finds a case by searching its name on a tab (the lists are paged, a name on screen cannot be faked by page 1)
     const achado = async (aba: string) => {
       await dono.goto("/processos");
