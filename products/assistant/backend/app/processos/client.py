@@ -7,6 +7,7 @@ a 502 so the user's session is never dropped by a server-side misconfiguration.
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -60,6 +61,14 @@ class HttpSwClient:
         self._signer = signer
         self._transport = transport
         self._timeout = timeout
+        self._http: httpx.AsyncClient | None = None
+
+    def _client(self) -> httpx.AsyncClient:
+        """One pooled client per instance (keep-alive to SW: no connection set-up and no client construction on every call)."""
+        if self._http is None:
+            self._http = httpx.AsyncClient(timeout=self._timeout, transport=self._transport,
+                                           limits=httpx.Limits(max_keepalive_connections=20, keepalive_expiry=30.0))
+        return self._http
 
     async def call(self, call: SwCall) -> SwResponse:
         target = target_of(call)
@@ -79,8 +88,7 @@ class HttpSwClient:
         if call.user_jwt:
             headers["X-Noctus-User-Jwt"] = call.user_jwt
         try:
-            async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport) as http:
-                resp = await http.request(call.method, f"{self._base}{target}", content=call.body or None, headers=headers)
+            resp = await self._client().request(call.method, f"{self._base}{target}", content=call.body or None, headers=headers)
         except httpx.HTTPError:
             raise HTTPException(status_code=503, detail={
                 "detail": "Serviço indisponível. Tente novamente.", "code": "servico_indisponivel"}) from None
@@ -104,15 +112,18 @@ class FakeSwClient:
         return self.responses.get((call.method.upper(), call.path), SwResponse(status=200, body={"data": {}}))
 
 
+@lru_cache(maxsize=4)
+def _http_client(base_url: str, token: str, private_key: str, kid: str) -> HttpSwClient:
+    return HttpSwClient(base_url=base_url, token=token, signer=AssertionSigner(private_key_pem=private_key, kid=kid))
+
+
 def get_sw_client() -> SwClient:
-    """FastAPI dependency: the Real client when every credential is configured, else a declared 503 (never a silent Fake)."""
+    """FastAPI dependency: the Real client when every credential is configured, else a declared 503 (never a silent Fake).
+    The client is built once per credential set, so its connection pool survives between requests."""
     s = settings
     if not (s.assistant_sw_base_url and s.assistant_sw_processos_token and s.assistant_sw_assertion_private_key
             and s.assistant_sw_assertion_kid):
         raise HTTPException(status_code=503, detail={
             "detail": "Processos de venda ainda não está configurado neste ambiente.", "code": "servico_indisponivel"})
-    return HttpSwClient(
-        base_url=s.assistant_sw_base_url,
-        token=s.assistant_sw_processos_token,
-        signer=AssertionSigner(private_key_pem=s.assistant_sw_assertion_private_key, kid=s.assistant_sw_assertion_kid),
-    )
+    return _http_client(s.assistant_sw_base_url, s.assistant_sw_processos_token, s.assistant_sw_assertion_private_key,
+                        s.assistant_sw_assertion_kid)

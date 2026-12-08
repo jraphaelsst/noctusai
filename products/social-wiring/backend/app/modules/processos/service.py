@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
 
+from noctusai_lib.api.auth._blocking import run_parallel
 from noctusai_lib.domain.event_store import ANY_VERSION, NewEvent
 from noctusai_lib.domain.real_estate import processo_venda as pack
 from noctusai_lib.primitives.accents import fold_accents
@@ -87,13 +88,16 @@ class ProcessoServico:
             pid = str(uuid.UUID(str(pid)))
         except (ValueError, AttributeError):
             return Processo(id=str(pid), org_id=org_id)
-        carregado = self.store.load(org_id, STREAM, pid)
+        # The stream, the org's capability rows and its active members are independent reads: one round trip of wall time, not three
+        # (the last two are also memoized for the rest of the request).
+        carregado, grants, ativos = run_parallel(lambda: self.store.load(org_id, STREAM, pid), lambda: self.repo.listar_permissoes(org_id),
+                                                 lambda: self._ativos(org_id))
         p = domain.fold(org_id, pid, carregado.events)
-        self.aplicar_responsaveis([p], self.repo.listar_permissoes(org_id), self._ativos(org_id))
+        self.aplicar_responsaveis([p], grants, ativos)
         return p
 
     def _ativos(self, org_id: str) -> frozenset[str]:
-        return frozenset(m["user_id"] for m in self.identidade.equipe(org_id) if m.get("ativo", True))
+        return self.identidade.ativos(org_id)
 
     @staticmethod
     def titular_unico(grants: dict[str, frozenset[str]], grant: str) -> Optional[str]:
@@ -372,29 +376,39 @@ class ProcessoServico:
         """Who holds this case's property, read LAZILY (only when the accept / reopen step is actually listed: one indexed read, none on the lists)."""
         return lambda: self.repo.imovel_ocupado_por(caller.org_id, p.imovel_codigo, exceto=p.id) if p.imovel_codigo else None
 
-    def ficha(self, caller: Caller, p: Processo) -> dict[str, Any]:
-        nomes = self._nomes(caller.org_id, self._contexto_de_nomes(p))
-        textos = self.repo.ler_textos(caller.org_id, sorted(views.ids_de_texto(p)))
+    def _concorrentes(self, caller: Caller, p: Processo) -> list[dict[str, Any]]:
         concorrentes = []
         outros = [r["processo_id"] for r in self.repo.listar_indice(caller.org_id, imovel_codigo=p.imovel_codigo) if r["processo_id"] != p.id]
         for q in self.carregar_varios(caller.org_id, outros):
             if q.fase == "proposta":
                 concorrentes.append({"processo_id": q.id, "lado_atual": q.rodadas[-1].lado if q.rodadas else None,
                                      "valor_proposto_centavos": q.valor_proposto_centavos})
-        out = views.ficha(p, caller=caller, hoje=self.hoje(), nomes=nomes, textos=textos,
-                          imovel=self.repo.ler_imovel(caller.org_id, p.imovel_codigo) if p.imovel_codigo else None,
-                          concorrentes=concorrentes, nao_vistos=self._nao_vistos(caller, p.id))
+        return concorrentes
+
+    def ficha(self, caller: Caller, p: Processo) -> dict[str, Any]:
+        # Five independent reads of one case, at the same time: the wall time is the longest chain, not the sum.
+        nomes, textos, concorrentes, imovel, nao_vistos = run_parallel(
+            lambda: self._nomes(caller.org_id, self._contexto_de_nomes(p)),
+            lambda: self.repo.ler_textos(caller.org_id, sorted(views.ids_de_texto(p))),
+            lambda: self._concorrentes(caller, p),
+            lambda: self.repo.ler_imovel(caller.org_id, p.imovel_codigo) if p.imovel_codigo else None,
+            lambda: self._nao_vistos(caller, p.id))
+        out = views.ficha(p, caller=caller, hoje=self.hoje(), nomes=nomes, textos=textos, imovel=imovel,
+                          concorrentes=concorrentes, nao_vistos=nao_vistos)
         out["passos_possiveis"] = passos.passos_possiveis(p, caller, regras_itbi=self.regras_itbi, ocupante=self._ocupante(caller, p))
         out["agora"] = passos.agora(p, hoje=self.hoje(), nomes=nomes, mostrar_quem=True)
         return out
 
     def status(self, caller: Caller, p: Processo) -> dict[str, Any]:
-        nomes = self._nomes(caller.org_id, self._contexto_de_nomes(p))
-        textos = self.repo.ler_textos(caller.org_id, sorted(views.ids_de_texto(p)))
-        publicos = {c["comentario_id"]: c["texto"] for c in self.repo.listar_comentarios(caller.org_id, p.id) if c["visibilidade"] == "status"}
+        nomes, textos, comentarios, imovel, nao_vistos = run_parallel(
+            lambda: self._nomes(caller.org_id, self._contexto_de_nomes(p)),
+            lambda: self.repo.ler_textos(caller.org_id, sorted(views.ids_de_texto(p))),
+            lambda: self.repo.listar_comentarios(caller.org_id, p.id),
+            lambda: self.repo.ler_imovel(caller.org_id, p.imovel_codigo) if p.imovel_codigo else None,
+            lambda: self._nao_vistos(caller, p.id))
+        publicos = {c["comentario_id"]: c["texto"] for c in comentarios if c["visibilidade"] == "status"}
         out = views.status(p, caller=caller, hoje=self.hoje(), nomes=nomes, textos=textos, comentarios=publicos,
-                           imovel=self.repo.ler_imovel(caller.org_id, p.imovel_codigo) if p.imovel_codigo else None,
-                           nao_vistos=self._nao_vistos(caller, p.id))
+                           imovel=imovel, nao_vistos=nao_vistos)
         out["passos_possiveis"] = passos.passos_possiveis(p, caller, regras_itbi=self.regras_itbi, ocupante=self._ocupante(caller, p))      # limited to what THIS caller may do
         out["agora"] = passos.agora(p, hoje=self.hoje(), nomes=nomes, mostrar_quem=caller.is_staff)
         return out
@@ -410,8 +424,9 @@ class ProcessoServico:
 
     def ler_historico(self, caller: Caller, pid: str, trilha: Optional[str]) -> list[dict[str, Any]]:
         p = self._staff(caller, pid)
-        textos = self.repo.ler_textos(caller.org_id, sorted(views.ids_de_texto(p)))
-        return views.historico(p, nomes=self._nomes(caller.org_id, self._contexto_de_nomes(p)), textos=textos, trilha=trilha)
+        textos, nomes = run_parallel(lambda: self.repo.ler_textos(caller.org_id, sorted(views.ids_de_texto(p))),
+                                     lambda: self._nomes(caller.org_id, self._contexto_de_nomes(p)))
+        return views.historico(p, nomes=nomes, textos=textos, trilha=trilha)
 
     def ler_comentarios(self, caller: Caller, pid: str, trilha: Optional[str], visibilidade: Optional[str]) -> list[dict[str, Any]]:
         p = self._staff(caller, pid)
@@ -425,12 +440,14 @@ class ProcessoServico:
 
     def ler_propostas(self, caller: Caller, pid: str) -> list[dict[str, Any]]:
         p = self._staff(caller, pid)
-        return views.propostas(p, self._nomes(caller.org_id, self._contexto_de_nomes(p)),
-                               self.repo.ler_textos(caller.org_id, sorted({r.banco_texto_id for r in p.rodadas if r.banco_texto_id})))
+        nomes, textos = run_parallel(lambda: self._nomes(caller.org_id, self._contexto_de_nomes(p)),
+                                     lambda: self.repo.ler_textos(caller.org_id, sorted({r.banco_texto_id for r in p.rodadas if r.banco_texto_id})))
+        return views.propostas(p, nomes, textos)
 
     def ler_participantes(self, caller: Caller, pid: str) -> list[dict[str, Any]]:
         p = self._staff(caller, pid)
-        return views.participantes(p, self._nomes(caller.org_id, self._contexto_de_nomes(p)), self._equipe(caller.org_id))
+        nomes, equipe = run_parallel(lambda: self._nomes(caller.org_id, self._contexto_de_nomes(p)), lambda: self._equipe(caller.org_id))
+        return views.participantes(p, nomes, equipe)
 
     def _staff(self, caller: Caller, pid: str) -> Processo:
         if not caller.is_staff:
@@ -484,11 +501,13 @@ class ProcessoServico:
                 raise invalid("filtro_invalido")
         if q is not None and len(q) > 80:
             raise invalid("campo_invalido", "A busca aceita até 80 caracteres.", chave="q")
-        grants = self.repo.listar_permissoes(caller.org_id) if caller.is_staff else None      # ONE read: the responsibles + the names' papel
-        ativos = self._ativos(caller.org_id) if caller.is_staff else None                       # ONE read: who is still an active member
         if caller.is_staff:
-            ids = [r["processo_id"] for r in self.repo.listar_indice(caller.org_id, limite=MAX_FOLD)]
+            # ONE read each, all at once: the responsibles + the names' papel, who is still an active member, the index page
+            grants, ativos, linhas_indice = run_parallel(lambda: self.repo.listar_permissoes(caller.org_id), lambda: self._ativos(caller.org_id),
+                                                         lambda: self.repo.listar_indice(caller.org_id, limite=MAX_FOLD))
+            ids = [r["processo_id"] for r in linhas_indice]
         else:
+            grants = ativos = None
             ids = self.repo.ids_do_participante(caller.org_id, caller.user_id)[:MAX_FOLD]
         todos_ = [p for p in self.carregar_varios(caller.org_id, ids, grants, ativos) if p.existe and (caller.is_staff or p.eh_participante(caller.user_id))]
         encerrados = [p for p in todos_ if p.terminal]
@@ -496,10 +515,15 @@ class ProcessoServico:
         # open and closed together, `situacao=encerrados|abertos` is the same choice as a parameter of its own (`etapa=encerrado` stays an alias)
         situacao = situacao or ("encerrados" if etapa == "encerrado" else "abertos")
         procs = encerrados if situacao == "encerrados" else (todos_ if situacao == "todos" else [p for p in todos_ if not p.terminal])
-        naovistos: dict[str, int] = {}
-        for i in range(0, len(procs), 200):
-            lote = [p.id for p in procs[i:i + 200]]
-            naovistos.update(self.cursor.unread_counts(caller.org_id, caller.user_id, STREAM, lote, event_types=self._audiencia(caller)))
+        def ler_naovistos() -> dict[str, int]:
+            out: dict[str, int] = {}
+            for i in range(0, len(procs), 200):
+                lote = [p.id for p in procs[i:i + 200]]
+                out.update(self.cursor.unread_counts(caller.org_id, caller.user_id, STREAM, lote, event_types=self._audiencia(caller)))
+            return out
+        # The unread counts and the properties are independent reads. The properties are read for every case in play (a superset of the ones
+        # the filters keep: they are only looked up by code), so they need not wait for the filters, which may need the unread counts.
+        naovistos, imoveis = run_parallel(ler_naovistos, lambda: self.repo.ler_imoveis(caller.org_id, sorted({p.imovel_codigo for p in procs if p.imovel_codigo})))
         hoje = self.hoje()
 
         def comigo(p: Processo) -> bool:
@@ -535,7 +559,6 @@ class ProcessoServico:
             escolhidos = [p for p in escolhidos if domain.etapa_principal(p)["trilha"] == etapa]
         if corretor:
             escolhidos = [p for p in escolhidos if p.corretor_user_id == corretor]
-        imoveis = self.repo.ler_imoveis(caller.org_id, sorted({p.imovel_codigo for p in escolhidos if p.imovel_codigo}))
         if q:
             termo = dobrar(q)
             textos_all = self.repo.ler_textos(caller.org_id, [p.comprador_texto_id for p in escolhidos if p.comprador_texto_id]) if caller.is_staff else {}
@@ -571,15 +594,22 @@ class ProcessoServico:
         linhas: Optional[dict[str, dict[str, Any]]] = None
         aliquota: Any = _SEM_LEITURA
         if caller.is_staff:
-            nomes = self._nomes(caller.org_id, (set().union(*(self._contexto_de_nomes(p) for p in pagina)) if pagina else set()) | set(por_pessoa), grants)
+            def ler_financeiro() -> Optional[tuple[dict[str, dict[str, Any]], Any]]:
+                if not caller.is_dono:
+                    return None
+                lidas = self.repo.ler_financeiros(caller.org_id, sorted({p.id for p in pagina} | {p.id for p in escolhidos if not p.terminal}))
+                return lidas, self._aliquota_se_precisa(caller, lidas)
+            # The names, the text bodies and (owner) the money rows + the month's rate are independent reads: at the same time.
+            nomes, textos, lido = run_parallel(
+                lambda: self._nomes(caller.org_id, (set().union(*(self._contexto_de_nomes(p) for p in pagina)) if pagina else set()) | set(por_pessoa), grants),
+                lambda: self.repo.ler_textos(caller.org_id, sorted(set().union(*(views.ids_de_texto(p) for p in pagina)) if pagina else set())),
+                ler_financeiro)
             facetas["pessoas"] = sorted(({"user_id": u, "nome": (nomes.get(u) or {}).get("nome"), "quantidade": n} for u, n in por_pessoa.items()),
                                         key=lambda x: (-x["quantidade"], x["nome"] or "", x["user_id"]))
-            textos = self.repo.ler_textos(caller.org_id, sorted(set().union(*(views.ids_de_texto(p) for p in pagina)) if pagina else set()))
             itens = [{**views.item_staff(p, hoje=hoje, nomes=nomes, textos=textos, imovel=imoveis.get(p.imovel_codigo), nao_vistos=naovistos.get(p.id, 0)),
                       "agora": passos.agora(p, hoje=hoje, nomes=nomes, mostrar_quem=True)} for p in pagina]
-            if caller.is_dono:                  # OWNER ONLY: each deal's own commission (null until launched), from the SAME batch read as the totals
-                linhas = self.repo.ler_financeiros(caller.org_id, sorted({p.id for p in pagina} | {p.id for p in escolhidos if not p.terminal}))
-                aliquota = self._aliquota_se_precisa(caller, linhas)
+            if lido is not None:                # OWNER ONLY: each deal's own commission (null until launched), from the SAME batch read as the totals
+                linhas, aliquota = lido
                 for it, p in zip(itens, pagina):
                     row = linhas.get(p.id)
                     it["comissao_total_centavos"] = (self._calcular(caller, p, row, aliquota_do_mes=aliquota)["comissao_total_centavos"]

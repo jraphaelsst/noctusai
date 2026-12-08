@@ -257,3 +257,21 @@ def test_contract_versions_post_is_in_the_grammar(client, fake_sw):
     assert resp.status_code == 200
     (call,) = fake_sw.calls
     assert (call.method, call.path) == ("POST", f"{PID}/minuta/versoes") and call.user_jwt is None
+
+
+@pytest.mark.asyncio
+async def test_the_sw_client_reuses_one_pooled_http_client_across_calls():
+    """Latency: a new `httpx.AsyncClient` per call meant no keep-alive to SW. One client, many calls."""
+    pem, _ = _keypair()
+    sw = HttpSwClient(base_url="https://sw.test", token="noc_x", signer=AssertionSigner(pem, "k"),
+                      transport=httpx.MockTransport(lambda r: httpx.Response(200, json={"data": {}})))
+    await sw.call(SwCall(user_id="u", org_id="o", method="GET", path="catalogo"))
+    first = sw._http
+    await sw.call(SwCall(user_id="u", org_id="o", method="GET", path="catalogo"))
+    assert first is not None and sw._http is first
+
+
+def test_the_same_credentials_get_the_same_client_object():
+    from app.processos.client import _http_client
+    pem, _ = _keypair()
+    assert _http_client("http://sw", "noc_t", pem, "k1") is _http_client("http://sw", "noc_t", pem, "k1")
