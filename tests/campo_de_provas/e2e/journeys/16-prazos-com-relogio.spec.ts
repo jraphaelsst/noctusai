@@ -18,7 +18,7 @@ const imovel = (info: { project: { name: string } }, i: number) => `CP${String((
 // ---------------------------------------------------------------------------------------------------- the sale
 
 const lista = async (role: string, q: string) => (await como(role, "GET", `${PR}/?limit=100&situacao=abertos&q=${encodeURIComponent(q)}`)).json;
-const atrasadosDe = async (role: string) => (await como(role, "GET", `${PR}/?limit=100&filtro=atrasados`)).json;
+const atrasadosDe = async (role: string, q = "") => (await como(role, "GET", `${PR}/?limit=100&filtro=atrasados&q=${encodeURIComponent(q)}`)).json;
 const contadorAtrasados = async (role: string) => (await como(role, "GET", `${PR}/?limit=1`)).json.meta.contadores.atrasados as number;
 
 test("a venda: o passo que vence vira atrasado com os dias, aparece nas tarefas e nos contadores, e sai do atraso quando e feito", async ({ browser }, info) => {
@@ -33,21 +33,22 @@ test("a venda: o passo que vence vira atrasado com os dias, aparece nas tarefas 
   const prazo: string = hoje.proxima_acao?.prazo;
   expect(prazo, `o primeiro passo tem prazo (${JSON.stringify(hoje.proxima_acao)})`).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   expect(["no_prazo", "vence_hoje"]).toContain(hoje.prazo_situacao);
-  expect((await atrasadosDe("dono")).data.map((x: any) => x.processo_id), "hoje a venda nao esta atrasada").not.toContain(pid);
+  expect((await atrasadosDe("dono", NOME)).data.map((x: any) => x.processo_id), "hoje a venda nao esta atrasada").not.toContain(pid);
   const atrasadosHoje = await contadorAtrasados("dono");
 
   // the due day: due today, still not late
   irPara(emSP(prazo, "12:00:00"));
   expect((await itemDe()).prazo_situacao, "no dia do prazo: vence hoje").toBe("vence_hoje");
-  expect((await atrasadosDe("dono")).data.map((x: any) => x.processo_id)).not.toContain(pid);
+  expect((await atrasadosDe("dono", NOME)).data.map((x: any) => x.processo_id)).not.toContain(pid);
 
   // two days after: late, in the late list, in the counter, and in the responsible's own tasks
   irPara(emSP(maisDias(prazo, 2), "12:00:00"));
   const tarde = await itemDe();
   expect(tarde.prazo_situacao, "dois dias depois: atrasado").toBe("atrasado");
-  const filtrada = await atrasadosDe("dono");
+  const filtrada = await atrasadosDe("dono", NOME);
+  const todosAtrasados = (await como("dono", "GET", `${PR}/?limit=1&filtro=atrasados`)).json;
   expect(filtrada.data.map((x: any) => x.processo_id), "a lista de atrasados tem a venda").toContain(pid);
-  expect(filtrada.meta.contadores.atrasados, "o contador e a lista dizem o mesmo").toBe(filtrada.data.length);
+  expect(todosAtrasados.meta.contadores.atrasados, "o contador e o total do filtro dizem o mesmo").toBe(todosAtrasados.total);
   expect(filtrada.meta.contadores.atrasados).toBeGreaterThan(atrasadosHoje);
   // whoever the step is waiting for (the list says who); the owner when it names nobody
   const quemId: string | undefined = tarde.proxima_acao?.responsavel?.user_id;
@@ -71,14 +72,14 @@ test("a venda: o passo que vence vira atrasado com os dias, aparece nas tarefas 
     await dono.page.goto("/processos");
     await dono.page.getByTestId("section-tab-painel").click();
     await expect.poll(async () => (await dono.page.locator("main").innerText()).replace(/\s+/g, " "), { timeout: 30_000 })
-      .toContain(`${filtrada.meta.contadores.atrasados} com prazo atrasado`);
+      .toContain(`${todosAtrasados.meta.contadores.atrasados} com prazo atrasado`);
   } finally { await dono.ctx.close(); }
 
   // the step is done: the proposal is accepted and the case leaves the late list (its next step has its own, future, day)
   await v.ok("proposta_aceita");
   const depois = await itemDe();
   expect(depois.prazo_situacao, `feito o passo, nao esta mais atrasada (${JSON.stringify(depois.proxima_acao)})`).not.toBe("atrasado");
-  expect((await atrasadosDe("dono")).data.map((x: any) => x.processo_id), "saiu da lista de atrasados").not.toContain(pid);
+  expect((await atrasadosDe("dono", NOME)).data.map((x: any) => x.processo_id), "saiu da lista de atrasados").not.toContain(pid);
   const comigo2 = (await como(quem, "GET", `${PR}/?limit=100&situacao=abertos&filtro=comigo`)).json;
   const minha = comigo2.data.find((x: any) => x.processo_id === pid);
   expect(minha?.prazo_situacao ?? "fora", "nas tarefas de quem responde, ja sem atraso").not.toBe("atrasado");
@@ -107,12 +108,13 @@ async function casoComCorretor(nome: string): Promise<{ id: string; hoje: string
 }
 
 const ficha = async (id: string) => (await bff("dono", "GET", `${PV}/${id}`)).json.data;
-const tarefas = async (role: string) => (await bff(role, "GET", `${PV}/?aba=tarefas&limite=200`)).json;
-const idsDe = (j: any) => new Set<string>((j?.data ?? []).map((x: any) => x.id ?? x.caso_id));
+const tarefas = async (role: string, q: string) => (await bff(role, "GET", `${PV}/?aba=tarefas&limit=100&q=${encodeURIComponent(q)}`)).json;
+const idsDe = (j: any) => new Set<string>((j?.itens ?? []).map((x: any) => x.id));
 
 test("lead: com_corretor pergunta no dia seguinte; tentar_depois volta no dia escolhido e nao antes; os dias de atraso contam, na virada de Sao Paulo", async ({ browser }, info) => {
   test.setTimeout(300_000);
-  const { id, hoje } = await casoComCorretor(`Lead Prazo Adiar ${dispositivo(info)}`);
+  const NOME_L = `Lead Prazo Adiar ${dispositivo(info)}`;
+  const { id, hoje } = await casoComCorretor(NOME_L);
   const amanha = maisDias(hoje, 1);
   expect((await caso(id)).volta_em, "designar: volta amanha").toBe(amanha);
 
@@ -121,20 +123,20 @@ test("lead: com_corretor pergunta no dia seguinte; tentar_depois volta no dia es
   let f = await ficha(id);
   expect(f.tarefa, "ate 23:59 de hoje o caso nao pede nada").toBeNull();
   expect(f.atrasado_dias).toBe(0);
-  expect(idsDe(await tarefas("gerencia")).has(id), "nao esta nas tarefas").toBe(false);
+  expect(idsDe(await tarefas("gerencia", NOME_L)).has(id), "nao esta nas tarefas").toBe(false);
 
   // 30 seconds later it is tomorrow in Sao Paulo: the question is due, not late
   irPara(emSP(amanha, "00:00:30"));
   f = await ficha(id);
   expect(f.tarefa, "depois da meia-noite de Sao Paulo o caso pede o retorno").not.toBeNull();
   expect(f.atrasado_dias, "vence hoje: ainda nao atrasou").toBe(0);
-  expect(idsDe(await tarefas("gerencia")).has(id), "esta nas tarefas").toBe(true);
+  expect(idsDe(await tarefas("gerencia", NOME_L)).has(id), "esta nas tarefas").toBe(true);
 
   // two more days: late by two
   irPara(emSP(maisDias(amanha, 2), "12:00:00"));
   f = await ficha(id);
   expect(f.atrasado_dias, "vencia ontem+1: dois dias de atraso").toBe(2);
-  const linha = (await tarefas("gerencia")).data.find((x: any) => (x.id ?? x.caso_id) === id);
+  const linha = (await tarefas("gerencia", NOME_L)).itens.find((x: any) => x.id === id);
   expect(linha?.atrasado_dias, "a lista conta o mesmo atraso").toBe(2);
   const ger = await comoPessoa(browser, info, "gerencia");
   ger.page.setDefaultTimeout(30_000);
@@ -159,13 +161,13 @@ test("lead: com_corretor pergunta no dia seguinte; tentar_depois volta no dia es
   irPara(emSP(maisDias(volta, -1), "23:59:30"));
   f = await ficha(id);
   expect(f.tarefa, "na vespera, ate a meia-noite, nada").toBeNull();
-  expect(idsDe(await tarefas("gerencia")).has(id)).toBe(false);
+  expect(idsDe(await tarefas("gerencia", NOME_L)).has(id)).toBe(false);
   // ...and back on it
   irPara(emSP(volta, "00:00:30"));
   f = await ficha(id);
   expect(f.tarefa, "no dia escolhido volta").not.toBeNull();
   expect(f.atrasado_dias).toBe(0);
-  expect(idsDe(await tarefas("gerencia")).has(id)).toBe(true);
+  expect(idsDe(await tarefas("gerencia", NOME_L)).has(id)).toBe(true);
   irPara(emSP(maisDias(volta, 1), "12:00:00"));
   expect((await ficha(id)).atrasado_dias, "um dia depois: atrasado 1").toBe(1);
 });
@@ -212,5 +214,5 @@ test("o relogio de teste so mexe no prazo: a sessao e as chamadas de quem ja ent
   irPara(emSP(maisDias(hojeSP(0), 5), "09:00:00"));
   const r = await como("dono", "GET", `${PR}/?limit=1`);
   expect(r.status, "com o relogio cinco dias a frente a sessao continua valendo").toBe(200);
-  expect((await bff("dono", "GET", `${PV}/?aba=tarefas&limite=1`)).status).toBe(200);
+  expect((await bff("dono", "GET", `${PV}/?aba=tarefas&limit=1`)).status).toBe(200);
 });
