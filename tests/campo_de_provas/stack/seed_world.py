@@ -92,7 +92,7 @@ def main(run_dir: str) -> None:
     sw.table("processo_permissoes").insert({"org_id": orgs["a"], "user_id": people["documentos"]["id"], "permissao": "processos.pos_venda"}).execute()
 
     imoveis = []
-    for i in range(1, 81):
+    for i in range(1, 101):
         imoveis.append({
             "org_id": orgs["a"], "codigo": f"CP{i:04d}",
             "titulo": (TITULOS_LONGOS if i == 7 else f"Apartamento {i} dormitorios {BAIRROS[i % len(BAIRROS)]}"),
@@ -136,6 +136,9 @@ def main(run_dir: str) -> None:
             "ASSISTANT_BFF_PUBLIC_KEYS": json.dumps({kid: public_pem}),
             # the marker production's compose sets so the scheduler (intake cron) runs; without it the app logs "Scheduler NOT started"
             "NOCTUS_SCHEDULERS_ENABLED": "1",
+            # the test-only BUSINESS clock (app/relogio.py): seconds added to the real clock for due dates / overdue / the lead's due-day
+            # rollover, read from this file on every call. The app refuses to boot with it unless debug is on, hence DEBUG here.
+            "DEBUG": "true", "SW_TEST_CLOCK_OFFSET_FILE": str((out / "relogio-sw").resolve()),
         },
         "core_env": {
             "SUPABASE_URL": url, "SUPABASE_ANON_KEY": anon, "SUPABASE_SERVICE_ROLE_KEY": service,
@@ -154,6 +157,7 @@ def main(run_dir: str) -> None:
             "ASSISTANT_SW_ASSERTION_PRIVATE_KEY": private_pem.replace("\n", "\\n"), "ASSISTANT_SW_ASSERTION_KID": kid,
         },
     }
+    (out / "relogio-sw").write_text("0")
     path = out / "world.json"
     path.write_text(json.dumps(world, indent=2))
     path.chmod(0o600)
