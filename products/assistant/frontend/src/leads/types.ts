@@ -3,7 +3,7 @@
  * say (`products/social-wiring/projects/pre-venda-CONTRACT.md`). Identifiers and enum values are the server's; every word the person
  * reads is made on the screen.
  */
-export type Situacao = "novo" | "com_corretor" | "conversando" | "visita_marcada" | "visitou" | "sem_resposta" | "conferir" | "proposta" | "encerrado";
+export type Situacao = "novo" | "com_corretor" | "conversando" | "visita_marcada" | "visitou" | "credito" | "sem_resposta" | "conferir" | "proposta" | "encerrado";
 export type PapelLead = "coordenacao" | "gerencia" | "dono" | "admin";
 export type AbaLead = "tarefas" | "todos" | "encerrados";
 
@@ -64,6 +64,10 @@ export interface PropostaSugerida {
   valor_centavos?: number | null;
 }
 
+export type FormaPagamento = "financiado" | "a_vista";
+export type OrigemCredito = "banco" | "conosco";
+export interface CreditoLead { aprovado: boolean; origem: OrigemCredito | null; aprovado_em: string | null; recusas: number }
+
 export interface CasoLead {
   id: string;
   versao: number;
@@ -95,6 +99,10 @@ export interface CasoLead {
   captador?: Captador | null;
   /** Who a lead waits under until it is distributed (derived; no broker yet). */
   responsavel?: Corretor | null;
+  /** How the person pays as far as the lead knows; null = never said. */
+  forma_pagamento?: FormaPagamento | null;
+  /** The credit: `aprovado` with where it was approved (`banco` = the client's own bank app, `conosco` = through the agency) and the day. */
+  credito?: CreditoLead;
   historico: LinhaHistorico[];
   acoes: Acao[];
   processos: string[];

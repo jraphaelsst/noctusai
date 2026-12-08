@@ -14,14 +14,14 @@ import type { CasoLead, ItemLead, ListaLeads } from "./types";
 /** What each command does to the cached lists. "move" = the answer carries the new situation; "fica" = the lead stays where it is. */
 const COMANDOS: Record<string, "move" | "fica"> = {
   designar: "move", marcar_visita: "move", visita_resultado: "move", continuar_conversa: "move", marcar_sem_resposta: "move", cliente_respondeu: "move",
-  tentar_depois: "move", encerrar: "move", reabrir: "move", registrar_proposta: "move", conferir: "move", anotar: "fica", salvar_perfil: "fica",
+  tentar_depois: "move", encerrar: "move", reabrir: "move", registrar_proposta: "move", pedir_credito: "move", credito_ja_aprovado: "fica", aprovar_credito: "fica", recusar_credito: "move", conferir: "move", anotar: "fica", salvar_perfil: "fica", definir_passo: "fica", remarcar: "fica",
 };
-const SITUACOES = ["novo", "com_corretor", "conversando", "sem_resposta", "visita_marcada", "visitou", "conferir", "proposta"];
+const SITUACOES: ItemLead["situacao"][] = ["novo", "com_corretor", "conversando", "sem_resposta", "visita_marcada", "visitou", "credito", "conferir", "proposta"];
 
 const comandoDe = (g: string) => golden(g).request.path.split("/").pop()!;
 const goldens = nomes("cmd_");
 
-function listaCom(id: string, inicio: string): ListaLeads {
+function listaCom(id: string, inicio: ItemLead["situacao"]): ListaLeads {
   const base = golden("lista_busca").response.body as ListaLeads;
   const modelo = base.itens[0] as ItemLead;
   const itens: ItemLead[] = [{ ...modelo, id: "00000000-0000-4000-8000-0000000000f1", situacao: "novo" }, { ...modelo, id, situacao: inicio }, { ...modelo, id: "00000000-0000-4000-8000-0000000000f2", situacao: "proposta" }];
@@ -38,7 +38,7 @@ describe("every command of the lead module is classified", () => {
     const cmd = comandoDe(nome);
     for (const inicio of SITUACOES) {
       const antes = listaCom(c.id, inicio);
-      const depois = aplicarNaListaLeads(antes, { aba: "todos", q: "", limite: 30 }, c)!;
+      const depois = aplicarNaListaLeads(antes, { aba: "todos", q: "", situacao: "", corretor: "", limite: 30 }, c)!;
       const onde = depois.itens.filter((x) => x.id === c.id);
       if (c.situacao === "encerrado") {
         expect(onde, `${cmd} (de ${inicio}) encerrou: sai de Todos`).toHaveLength(0);
@@ -56,9 +56,9 @@ describe("every command of the lead module is classified", () => {
   it("a lead reopened from 'Encerrados' leaves that tab and one ended from 'Todos' enters it (a complete list)", () => {
     const reaberto = dados("cmd_reabrir") as CasoLead;
     const enc = { ...listaCom(reaberto.id, "encerrado"), itens: [{ ...(golden("lista_encerrados").response.body as ListaLeads).itens[0]!, id: reaberto.id }] };
-    expect(aplicarNaListaLeads(enc, { aba: "encerrados", q: "", limite: 30 }, reaberto)!.itens).toHaveLength(0);
+    expect(aplicarNaListaLeads(enc, { aba: "encerrados", q: "", situacao: "", corretor: "", limite: 30 }, reaberto)!.itens).toHaveLength(0);
     const fechado = dados("cmd_encerrar") as CasoLead;
     const vazia: ListaLeads = { ...listaCom(fechado.id, "novo"), itens: [] };
-    expect(aplicarNaListaLeads(vazia, { aba: "encerrados", q: "", limite: 30 }, fechado)!.itens.map((x) => x.id)).toEqual([fechado.id]);
+    expect(aplicarNaListaLeads(vazia, { aba: "encerrados", q: "", situacao: "", corretor: "", limite: 30 }, fechado)!.itens.map((x) => x.id)).toEqual([fechado.id]);
   });
 });

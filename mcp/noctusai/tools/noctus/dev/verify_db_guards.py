@@ -15408,6 +15408,44 @@ END;
     )
 
 
+def _pre_venda_check_probe(*, probe_id: str, guard_name: str, columns: str, values: str, rationale: str, migration: str) -> GuardProbe:
+    """One insert into pre_venda_casos that the named CHECK must refuse, inside the rolled-back probe transaction.
+    Self-provisioning (no FK, no ambient row): the uuids are generated inside the block."""
+    return GuardProbe(
+        id=probe_id,
+        product="social-wiring",
+        schema=_SW_SCHEMA,
+        guard_name=guard_name,
+        kind="write_refusal",
+        migrations=(migration,),
+        rationale=rationale,
+        sql=_do_block(f"""
+DECLARE
+  v_org uuid := gen_random_uuid();
+  v_key uuid := gen_random_uuid();
+BEGIN
+  IF to_regclass('{_SW_SCHEMA}.pre_venda_casos') IS NULL THEN
+    RAISE EXCEPTION 'NOC_PROBE:no_fixture: {_SW_SCHEMA}.pre_venda_casos does not exist yet (migration 407 not applied)';
+  END IF;
+  BEGIN
+    INSERT INTO {_SW_SCHEMA}.pre_venda_casos ({columns}) VALUES ({values});
+    RAISE EXCEPTION 'NOC_PROBE:permitted: the row went in — the CHECK did not fire';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
+      RAISE;
+    ELSIF SQLERRM LIKE '%{guard_name}%' THEN
+      RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
+    ELSE
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
+    END IF;
+  END;
+END;
+"""),
+    )
+
+
+_PRE_VENDA_CASOS_COLUNAS = "org_id, caso_id, cliente_id, situacao, entrou_em, topo_em, situacao_desde, terminal, atualizado_em"
+
 _PRE_VENDA_PROBES: tuple[GuardProbe, ...] = (
     _pre_venda_unique_probe(
         probe_id="pre_venda_casos.aberto_por_pessoa.unique",
@@ -15426,6 +15464,22 @@ _PRE_VENDA_PROBES: tuple[GuardProbe, ...] = (
         first_values="v_org, v_key, 'coordenacao'",
         second_values="v_org, v_key, 'coordenacao'",
         rationale="A stored role is granted once per (org, user, role) while active, so revoking it once really removes it.",
+    ),
+    _pre_venda_check_probe(
+        probe_id="pre_venda_casos.situacao.check",
+        guard_name="pre_venda_casos_situacao_check",
+        columns=_PRE_VENDA_CASOS_COLUNAS,
+        values="v_org, gen_random_uuid(), v_key, 'bogus', now(), now(), now(), false, now()",
+        rationale="A case sits in one of the board's columns (including the credit one, 411); a made-up situation is refused so a stray event can never park a lead off the board.",
+        migration="411_pre_venda_credito.sql",
+    ),
+    _pre_venda_check_probe(
+        probe_id="pre_venda_casos.credito_origem.check",
+        guard_name="pre_venda_casos_credito_origem_check",
+        columns=_PRE_VENDA_CASOS_COLUNAS + ", credito_aprovado_origem",
+        values="v_org, gen_random_uuid(), v_key, 'credito', now(), now(), now(), false, now(), 'bogus'",
+        rationale="The origin of an approved credit is the bank's own app or the agency (banco|conosco); anything else is refused so the origin the proposal carries over is always one of the two.",
+        migration="411_pre_venda_credito.sql",
     ),
 )
 

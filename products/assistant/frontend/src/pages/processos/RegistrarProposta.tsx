@@ -14,7 +14,7 @@ import { DateField, MaskedInput, isValidDocumento, toE164 } from "@noctusai/lib/
 import { falhaDoUsuario, type Falha } from "@/processos/errors";
 import { brl, fData, hojeIso, nomeDoBanco } from "@/processos/format";
 import { useCatalogo, useEquipe, useEu, useImoveis, useKeyFor, useRegistrarProposta } from "@/processos/hooks";
-import type { Imovel } from "@/processos/types";
+import type { Catalogo, Imovel } from "@/processos/types";
 import { useRodarLead } from "@/leads/hooks";
 import type { EstadoProposta } from "@/pages/leads/LeadFicha";
 import { ConfirmarValor, valorForaDaTabela } from "@/processos/components/ConfirmarValor";
@@ -46,6 +46,17 @@ const Opcional = ({ onClick, children }: { onClick: () => void; children: React.
     <Plus className="h-4 w-4" aria-hidden="true" />{children}
   </button>
 );
+
+/**
+ * A financed proposal made from a lead carries the credit approval the lead already recorded (so the person is not asked twice): `credito_aprovado_origem`
+ * is `app_do_banco` (approved in the bank's own app) or `com_a_one` (approved through the agency). Sent only when the server announces the field
+ * (`origens_credito` in the catalogue) and the proposal is financed; a cash composition never carries it.
+ */
+function creditoDoLead(comp: { via: string }, lead: NonNullable<Partial<EstadoProposta>["lead"]> | null, catalogo: Catalogo | undefined): Record<string, string> {
+  const credito = lead?.credito;
+  if (!catalogo?.origens_credito || comp.via !== "financiamento_bancario" || !credito?.aprovado || !credito.origem) return {};
+  return { credito_aprovado_origem: credito.origem === "banco" ? "app_do_banco" : "com_a_one" };
+}
 
 export default function RegistrarProposta() {
   useAoAbrir("Nova proposta");
@@ -111,7 +122,7 @@ export default function RegistrarProposta() {
   /** Links the new process to the lead. A failure keeps the process (already created) and offers only this step again. */
   function vincular(processoId: string) {
     if (!lead) return;
-    ligar.run("registrar_proposta", { processo_id: processoId }, {
+    ligar.run("registrar_proposta", { processo_id: processoId, ...(lead.forma ? { forma_pagamento: lead.forma } : {}) }, {
       onSuccess: () => navigate(`/leads/${lead.id}`, { state: { mensagem: "Proposta registrada e ligada ao lead." } }),
     });
   }
@@ -185,7 +196,7 @@ export default function RegistrarProposta() {
       imovel_codigo: imovel!.codigo,
       comprador_nome: comprador.trim(),
       forma: comp.via === "financiamento_bancario" ? "financiado" : "a_vista",
-      composicao: toComposicao(comp),
+      composicao: { ...creditoDoLead(comp, lead, catalogo.data), ...toComposicao(comp) },
       ...(validade ? { validade } : {}),
       ...(obs.trim() ? { condicoes: obs.trim() } : {}),
       ...(staff && corretorEfetivo ? { corretor_user_id: corretorEfetivo } : {}),

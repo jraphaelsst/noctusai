@@ -66,8 +66,8 @@ the owner's own sends still reach the agent's thread. Per-chat LGPD delete (`POS
 Processos. The browser calls `/api/pre-venda/*` (the BFF, `pre_venda_router.py`); `frontend/src/leads/api.ts` is that adapter and the tests
 swap it via `setPreVendaApi` for `leads/testing/goldens.ts`, which answers only from `leads/__goldens__` (copies of
 the contract's `pre-venda-goldens` folder; a test fails when that folder changes once it is in the tree). The sidebar link shows only to the staff
-of the module (`papeis` of `GET /api/pre-venda/eu`). "Virou proposta" opens `/processos/novo` pre-filled; the lead is linked
-(`registrar_proposta`) only after that process exists.
+of the module (`papeis` of `GET /api/pre-venda/eu`). "Quer fazer proposta" asks Financiado or À vista; cash opens `/processos/novo` pre-filled, financed first asks whether the credit is already approved (in the bank's app: straight to the proposal; not yet: the lead goes to the "Aprovação de crédito" column, between "Já visitou" and "Proposta", where it is approved or refused). The lead is linked
+(`registrar_proposta`) only after that process exists, and the server refuses it for a financed lead without approved credit.
 
 ## Input contract (before anything is stored)
 

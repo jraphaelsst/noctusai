@@ -29,7 +29,7 @@ def test_projecao_igual_ao_fold_em_toda_a_jornada(mundo):
     passos = [("designar", {"corretor_id": BR_A}, COORD), ("marcar_visita", {"data": mundo.dia(2)}, GERENTE), ("visita_resultado", {"aconteceu": True}, GERENTE),
               ("continuar_conversa", {"proximo_passo": "x", "volta_em": mundo.dia(3)}, GERENTE), ("marcar_sem_resposta", {}, GERENTE),
               ("cliente_respondeu", {}, GERENTE), ("tentar_depois", {"volta_em": mundo.dia(6)}, GERENTE), ("designar", {"corretor_id": BR_B}, COORD),
-              ("encerrar", {"motivo": "x"}, GERENTE), ("reabrir", {}, GERENTE), ("registrar_proposta", {"processo_id": PROC}, GERENTE)]
+              ("encerrar", {"motivo": "x"}, GERENTE), ("reabrir", {}, GERENTE), ("registrar_proposta", {"processo_id": PROC, "forma_pagamento": "a_vista"}, GERENTE)]
     for cmd, corpo, quem in passos:
         mundo.ok(cid, cmd, corpo, quem)
         confere(mundo, cid)

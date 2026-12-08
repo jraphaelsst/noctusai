@@ -225,7 +225,7 @@ def test_lead_manual_vira_proposta_de_qualquer_etapa_aberta(mundo, situacao):
     _ate(mundo, cid, situacao)
     assert "registrar_proposta" in [a["comando"] for a in mundo.ler(cid)["acoes"]]
     processo = str(uuid.uuid4())
-    caso = mundo.ok(cid, "registrar_proposta", {"processo_id": processo}, GERENTE)
+    caso = mundo.ok(cid, "registrar_proposta", {"processo_id": processo, "forma_pagamento": "a_vista"}, GERENTE)
     assert caso["situacao"] == "proposta" and caso["processos"] == [processo] and caso["tarefa"] is None
     assert mundo.get("/numeros").json()["data"]["totais"]["propostas"] == 1
     assert mundo.get("?aba=todos").json()["contagens"]["situacoes"]["proposta"] == 1          # it left the flow and shows in the post-proposal column
@@ -234,5 +234,5 @@ def test_lead_manual_vira_proposta_de_qualquer_etapa_aberta(mundo, situacao):
 def test_so_a_gerencia_registra_a_proposta_hoje(mundo):
     mundo.configurar()
     cid = criar(mundo).json()["data"]["caso_id"]
-    r = mundo.comando(cid, "registrar_proposta", {"processo_id": str(uuid.uuid4())}, COORD)
+    r = mundo.comando(cid, "registrar_proposta", {"processo_id": str(uuid.uuid4()), "forma_pagamento": "a_vista"}, COORD)
     assert r.status_code == 403 and r.json()["code"] == "papel_insuficiente"

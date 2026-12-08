@@ -60,6 +60,8 @@ export interface Catalogo {
   marcos_da_entrada: Opcao[];
   sinal_vencimentos: Opcao[];
   origens_financiamento: Opcao[];
+  /** Where an approved credit came from (`app_do_banco` | `com_a_one`): served once the server knows the field; absent on an older server. */
+  origens_credito?: Opcao[];
   formas_pagamento: Opcao[];
   quem_pediu: Opcao[];
   /** Each track with its stage fields: the label and the wire type of every `trilhas[x].campos` entry come from here. */

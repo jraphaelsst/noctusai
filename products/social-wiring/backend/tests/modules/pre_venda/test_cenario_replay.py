@@ -59,7 +59,7 @@ def construir() -> dict[str, Any]:
                ("designar", {"corretor_id": BR_B}, COORD), ("salvar_perfil", {"campos": {"regiao": "Centro"}}, GERENTE),
                ("definir_passo", {"texto": "Mandar a planta"}, GERENTE), ("remarcar", {"volta_em": m.dia(9)}, GERENTE), ("definir_passo", {"texto": ""}, GERENTE),
                ("definir_passo", {"texto": "Ligar de novo"}, GERENTE), ("tentar_depois", {"volta_em": m.dia(10)}, GERENTE),
-               ("registrar_proposta", {"processo_id": str(uuid.uuid4())}, GERENTE)]
+               ("registrar_proposta", {"processo_id": str(uuid.uuid4()), "forma_pagamento": "a_vista"}, GERENTE)]
     for cmd, corpo, quem in jornada:
         m.ok(cid, cmd, corpo, quem)
         m.relogio.avancar(minutes=3)
@@ -69,6 +69,24 @@ def construir() -> dict[str, Any]:
     m.ok(outro, "designar", {"corretor_id": BR_A}, COORD)
     m.ok(outro, "encerrar", {"motivo": "x"}, GERENTE)
     m.ok(outro, "reabrir", {}, GERENTE)
+    # the credit stage: asked, tried again, refused to cash, approved with us; already approved in the bank's app; refused and ended
+    cred = m.caso()
+    for cmd, corpo, quem in [("designar", {"corretor_id": BR_A}, COORD), ("pedir_credito", {}, GERENTE),
+                             ("recusar_credito", {"proximo": "tentar_de_novo", "volta_em": m.dia(3)}, GERENTE),
+                             ("recusar_credito", {"proximo": "pagar_a_vista"}, GERENTE),
+                             ("pedir_credito", {}, GERENTE), ("aprovar_credito", {}, GERENTE),
+                             ("registrar_proposta", {"processo_id": str(uuid.uuid4())}, GERENTE)]:
+        m.ok(cred, cmd, corpo, quem)
+        m.relogio.avancar(minutes=3)
+    banco = m.caso()
+    for cmd, corpo, quem in [("designar", {"corretor_id": BR_A}, COORD), ("credito_ja_aprovado", {}, GERENTE),
+                             ("registrar_proposta", {"processo_id": str(uuid.uuid4())}, GERENTE)]:
+        m.ok(banco, cmd, corpo, quem)
+        m.relogio.avancar(minutes=3)
+    fim = m.caso()
+    for cmd, corpo, quem in [("designar", {"corretor_id": BR_B}, COORD), ("pedir_credito", {}, GERENTE), ("recusar_credito", {"proximo": "encerrar", "motivo": "x"}, GERENTE)]:
+        m.ok(fim, cmd, corpo, quem)
+        m.relogio.avancar(minutes=3)
     m.configurar(entrada={"ativo": True, "desde": "2026-12-01T00:00:00+00:00", "conferir_ate": m.dia(0), "fontes": ["meta"]})
     from datetime import date
     imp = m.caso(entrada=date(2026, 12, 3), corretor=BR_B)                   # imported: opens as `conferir`, with the broker it had

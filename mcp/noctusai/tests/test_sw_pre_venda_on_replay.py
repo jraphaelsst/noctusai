@@ -21,7 +21,7 @@ from tools.noctus.dev import verify_db_guards as vdg
 SQL_407 = "products/social-wiring/backend/migrations/407_pre_venda.sql"
 ESCOPO = Path(__file__).parent / "fixtures" / "pre_venda_replay_scenario.json"
 _SENT = re.compile(r"NOC_PROBE:(\w+):")
-_PROBES = [p for p in vdg.DEFAULT_REGISTRY if p.migrations == ("407_pre_venda.sql",)]
+_PROBES = [p for p in vdg.DEFAULT_REGISTRY if p.migrations in (("407_pre_venda.sql",), ("411_pre_venda_credito.sql",))]
 _TEMPO = ("entrou_em", "topo_em", "situacao_desde", "atualizado_em", "criado_em")
 
 
@@ -57,7 +57,7 @@ BEGIN
     IF v_row->>'caso_id' IS DISTINCT FROM v_e->>'caso_id' THEN v_bad := v_bad || 'lead.caso_id'; END IF;
   END LOOP;
   SELECT count(*) INTO v_n FROM social_wiring.pre_venda_casos;
-  RAISE EXCEPTION 'NOC_OUT:%', jsonb_build_object('statuses', to_jsonb(v_st), 'codes', to_jsonb(v_cd), 'bad', to_jsonb(v_bad),
+  RAISE EXCEPTION 'NOC_OUT:%', jsonb_build_object('statuses', array_to_string(v_st, ','), 'codes', array_to_string(v_cd, ','), 'bad', to_jsonb(v_bad),
     'casos', v_n, 'leads', (SELECT count(*) FROM social_wiring.pre_venda_leads),
     'config_vigente', (SELECT count(*) FROM social_wiring.pre_venda_config_vigente()))::text;
 END
@@ -85,16 +85,18 @@ def test_407_is_applied_twice_and_the_handlers_match_the_python_twins(pglite):
     assert "NOC_OUT:" in erro, erro
     saida = json.loads(erro.split("NOC_OUT:", 1)[1].strip().rstrip('"'))
     esperados = [a["status"] for a in cenario["appends"]]
-    assert saida["statuses"] == esperados, (saida["statuses"], esperados)
+    # the harness cuts an error message short, so the script sends the lists as comma-joined strings (a scenario of dozens of appends fit as arrays no more)
+    statuses, codes = saida["statuses"].split(","), saida["codes"].split(",")
+    assert statuses == esperados, (statuses, esperados)
     assert "replayed" in esperados and "refused" in esperados
-    assert [c for c, a in zip(saida["codes"], cenario["appends"]) if a["status"] == "refused"] == [a["code"] for a in cenario["appends"] if a["status"] == "refused"]
+    assert [c for c, a in zip(codes, cenario["appends"]) if a["status"] == "refused"] == [a["code"] for a in cenario["appends"] if a["status"] == "refused"]
     assert saida["bad"] == [], saida["bad"]
     assert saida["casos"] == len(cenario["casos"]) and saida["leads"] == len(cenario["leads"])
     assert saida["config_vigente"] == 0                                        # 407 applied, no configuration row: the job has nothing to do
 
 
 def test_the_two_unique_guards_refuse_for_real(pglite):
-    assert {p.guard_name for p in _PROBES} == {"uq_pre_venda_casos_aberto_por_pessoa", "uq_pre_venda_papeis_ativo"}
+    assert {p.guard_name for p in _PROBES} == {"uq_pre_venda_casos_aberto_por_pessoa", "uq_pre_venda_papeis_ativo", "pre_venda_casos_situacao_check", "pre_venda_casos_credito_origem_check"}
     _cenario, por_arquivo = _rodar(pglite)
     resultado = {}
     for p in _PROBES:

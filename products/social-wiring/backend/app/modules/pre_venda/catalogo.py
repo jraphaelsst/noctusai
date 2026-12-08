@@ -13,11 +13,19 @@ PROJECAO_CASOS, PROJECAO_LEADS = "pre_venda_casos_idx", "pre_venda_leads_idx"
 TABELA_CASOS, TABELA_LEADS = "pre_venda_casos", "pre_venda_leads"
 
 #: the situation of a case (the Kanban column). `encerrado` is terminal; `proposta` hands the case to the post-proposal flow (no due date).
-SITUACOES = ("novo", "com_corretor", "conversando", "visita_marcada", "visitou", "sem_resposta", "conferir", "proposta", "encerrado")
+SITUACOES = ("novo", "com_corretor", "conversando", "visita_marcada", "visitou", "credito", "sem_resposta", "conferir", "proposta", "encerrado")
 #: situations a person may name when checking an imported case
 SITUACOES_CONFERIVEIS = ("novo", "com_corretor", "visita_marcada", "visitou", "sem_resposta")
 #: open cases that carry a stored due date `volta_em` (everything open except `novo`, and `proposta` which leaves this flow)
-COM_PRAZO = ("com_corretor", "conversando", "visita_marcada", "visitou", "sem_resposta", "conferir")
+COM_PRAZO = ("com_corretor", "conversando", "visita_marcada", "visitou", "credito", "sem_resposta", "conferir")
+#: where "Quer fazer proposta" may start the credit question (the person wants the property and will pay with financing): every open stage before the proposal
+ANTES_DA_PROPOSTA = ("com_corretor", "conversando", "visita_marcada", "visitou", "sem_resposta", "conferir")
+#: how the person pays, as the lead states it; a financed proposal needs approved credit first (the operation's rule, 2026-12-08)
+FORMAS_PAGAMENTO = ("financiado", "a_vista")
+#: where an approved credit came from: the client's own bank app, or the agency's own approval process
+ORIGENS_CREDITO = ("banco", "conosco")
+#: what a refused credit does next
+PROXIMOS_DO_CREDITO = ("tentar_de_novo", "pagar_a_vista", "encerrar")
 ENCERRAMENTOS = ("descartado", "unificado", "pessoa_removida")
 ENCERRAMENTOS_REABRIVEIS = ("descartado",)
 
@@ -41,6 +49,10 @@ PERMISSOES: dict[str, frozenset[str]] = {
     "encerrar": frozenset({GE}),
     "reabrir": frozenset({GE}),
     "registrar_proposta": frozenset({GE}),
+    "pedir_credito": frozenset({GE}),
+    "credito_ja_aprovado": frozenset({GE}),
+    "aprovar_credito": frozenset({GE}),
+    "recusar_credito": frozenset({GE}),
     "conferir": frozenset({GE}),
     "anotar": frozenset({CO, GE}),
     "salvar_perfil": frozenset({CO, GE}),
@@ -64,6 +76,8 @@ EVENTO_DO_COMANDO: dict[str, tuple[str, ...]] = {
     "designar": ("corretor_designado",), "marcar_visita": ("visita_marcada",), "visita_resultado": ("visita_feita", "visita_nao_aconteceu"),
     "continuar_conversa": ("conversa_continuada",), "marcar_sem_resposta": ("cliente_sem_resposta",), "cliente_respondeu": ("cliente_respondeu",),
     "tentar_depois": ("adiado",), "encerrar": ("caso_encerrado",), "reabrir": ("caso_reaberto",), "registrar_proposta": ("proposta_vinculada",),
+    "pedir_credito": ("credito_pedido",), "credito_ja_aprovado": ("credito_aprovado",), "aprovar_credito": ("credito_aprovado",),
+    "recusar_credito": ("credito_recusado", "caso_encerrado"),
     "conferir": ("situacao_conferida",), "anotar": ("anotacao_registrada",), "salvar_perfil": ("perfil_atualizado",),
     "remarcar": ("retorno_remarcado",), "definir_passo": ("proximo_passo_escrito", "proximo_passo_limpo"),
 }
@@ -87,11 +101,13 @@ CRITERIOS: tuple[dict[str, Any], ...] = (
 CRITERIOS_POR_CHAVE = {c["chave"]: c for c in CRITERIOS}
 
 ROTULOS_SITUACAO = {"novo": "Novo", "com_corretor": "Com o corretor", "conversando": "Conversando", "visita_marcada": "Visita marcada",
-                    "visitou": "Já visitou", "sem_resposta": "Sem resposta", "conferir": "Conferir", "proposta": "Proposta", "encerrado": "Encerrado"}
+                    "visitou": "Já visitou", "credito": "Aprovação de crédito", "sem_resposta": "Sem resposta", "conferir": "Conferir", "proposta": "Proposta", "encerrado": "Encerrado"}
 #: the short imperative of what the case needs NOW (None when nothing is due)
 TAREFA_DA_SITUACAO = {"novo": "Escolher o corretor", "com_corretor": "Perguntar ao corretor", "conversando": "Perguntar ao corretor",
-                      "visita_marcada": "Confirmar a visita", "visitou": "Perguntar ao corretor", "sem_resposta": "Falar com o cliente",
+                      "visita_marcada": "Confirmar a visita", "visitou": "Perguntar ao corretor", "credito": "Cuidar do crédito", "sem_resposta": "Falar com o cliente",
                       "conferir": "Conferir a situação"}
+#: the task of a case whose credit is approved (the proposal is the next thing)
+TAREFA_CREDITO_APROVADO = "Fazer a proposta"
 TAREFAS_DO_CO = ("novo",)                       # what the coordinator acts on
 TAREFAS_DO_GE = COM_PRAZO                       # what the manager acts on (due, overdue, or to be checked)
 

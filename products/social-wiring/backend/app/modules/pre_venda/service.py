@@ -381,6 +381,13 @@ class PreVendaServico:
             return f"Encerrado: {motivo}" if motivo else "Encerrado"
         if t == "caso_reaberto":
             return "Reaberto"
+        if t == "credito_pedido":
+            return "Crédito pedido: aguardando a aprovação"
+        if t == "credito_aprovado":
+            return f"Crédito aprovado no app do banco do cliente, em {_dm(d.get('aprovado_em'))}" if d.get("origem") == "banco" else f"Crédito aprovado conosco, em {_dm(d.get('aprovado_em'))}"
+        if t == "credito_recusado":
+            return {"tentar_de_novo": f"Crédito recusado. Vai tentar de novo em {_dm(d.get('volta_em'))}", "pagar_a_vista": "Crédito recusado. O cliente vai pagar à vista"}.get(
+                d.get("proximo") or "", "Crédito recusado")
         if t == "proposta_vinculada":
             return "Proposta feita"
         if t == "anotacao_registrada":
@@ -424,7 +431,7 @@ class PreVendaServico:
         imovel_row = imoveis.get(caso.imovel_codigo or "")
         campanha = ficha.perfil_da_campanha((ficha.lead_mais_novo(leads) or {}).get("qualificacao_form"), caso.imovel_codigo, imovel_row)
         captador = ficha.captador_do_imovel(imovel_row, do_imovel.get((caso.imovel_codigo or "").strip().upper(), []), ativos)
-        tarefa = domain.tarefa_de(caso.situacao, caso.volta_em, hoje)
+        tarefa = domain.tarefa_de(caso.situacao, caso.volta_em, hoje, bool(caso.credito_aprovado_origem))
         encerramento = self._encerramento(caso.encerramento, caso.motivo_chave, motivos)
         if encerramento is not None:
             encerramento["motivo_texto"] = (corpos.get(caso.motivo_id or "") or {}).get("texto")
@@ -440,6 +447,8 @@ class PreVendaServico:
             "perfil_campanha": {k: v for k, v in campanha.items() if k not in dossie["criterios"]},
             "passo_livre": livre, "passo_padrao": cat.TAREFA_DA_SITUACAO.get(caso.situacao) if domain._acompanhavel(caso) else None,
             "captador": captador, "responsavel": ficha.responsavel_do_caso(caso.corretor_id, caso.aberto, str(cfg.entrada.responsavel_id) if cfg.entrada.responsavel_id else None, ativos),
+            "forma_pagamento": caso.forma_pagamento,
+            "credito": {"aprovado": bool(caso.credito_aprovado_origem), "origem": caso.credito_aprovado_origem, "aprovado_em": caso.credito_aprovado_em, "recusas": caso.credito_recusas},
             "historico": historico, "acoes": lista_acoes, "processos": list(caso.processos),
             "proposta_sugerida": {"cliente_id": caso.cliente_id, "cliente_nome": pessoa.get("nome"), "imovel_codigo": caso.imovel_codigo,
                                   "imovel_titulo": (imovel or {}).get("titulo"), "valor_centavos": (imovel or {}).get("valor_centavos"),
@@ -512,7 +521,7 @@ class PreVendaServico:
     @staticmethod
     def _tarefa_da_linha(r: dict[str, Any], livres: dict[str, dict[str, Any]], hoje: Any) -> Optional[str]:
         """The task wording of a row: the free next step of THAT case when it is written (and the case has a task today), else the standard one."""
-        tarefa = domain.tarefa_de(r["situacao"], r.get("volta_em"), hoje)
+        tarefa = domain.tarefa_de(r["situacao"], r.get("volta_em"), hoje, bool(r.get("credito_aprovado_origem")))
         return ((livres.get(str(r.get("passo_livre_id") or "")) or {}).get("texto") or tarefa) if tarefa else None
 
     # ------------------------------------------------------------------ numbers

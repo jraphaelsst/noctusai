@@ -85,7 +85,7 @@ describe("the question of each situation", () => {
     clicar(await botao("Já tenho notícia"));
     expect(await screen.findByText("O que Corretor B disse?")).toBeInTheDocument();
     for (const r of ["Visita marcada", "Continua conversando", "Não responde", "Sem interesse"]) expect(screen.getByRole("button", { name: r })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Virou proposta" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Quer fazer proposta" })).not.toBeInTheDocument();
   });
 
   it("a visit that is marked asks whether it happened", async () => {
@@ -106,16 +106,68 @@ describe("the question of each situation", () => {
     expect(chamadas[0]!.body.aconteceu).toBe(false);
   });
 
-  it("after a visit the primary answer is 'Virou proposta' and it opens Nova proposta with what the lead knows", async () => {
+  it("after a visit the primary answer is 'Quer fazer proposta'; paying cash opens Nova proposta with what the lead knows", async () => {
     await abrirFicha("ficha_visita_marcada");
     // the golden of a visited lead is the answer of the command; serve it as the case
     clicar(await botao("Já tenho notícia"));
     clicar(await botao("Sim, aconteceu"));
-    const virou = await botao("Virou proposta");
-    clicar(virou);
+    clicar(await botao("Quer fazer proposta"));
+    clicar(await screen.findByRole("button", { name: "À vista" }));
     const estado = JSON.parse((await screen.findByTestId("processos-novo")).textContent ?? "{}");
     expect(estado.lead.sugerida.imovel_codigo).toBe("AP001");
     expect(estado.lead.id).toBe(dados("ficha_visita_marcada").id);
+    expect(estado.lead.forma).toBe("a_vista");
+  });
+
+  it("financed and not approved yet: 'Ainda não' asks for the credit and sends no body but the version", async () => {
+    const { chamadas } = await abrirFicha("cmd_visita_resultado");
+    clicar(await botao("Quer fazer proposta"));
+    clicar(await screen.findByRole("button", { name: "Financiado" }));
+    expect(await screen.findByRole("dialog", { name: "O crédito já está aprovado?" })).toBeInTheDocument();
+    clicar(await screen.findByRole("button", { name: "Ainda não" }));
+    await waitFor(() => expect(chamadas).toHaveLength(1));
+    expect(chamadas[0]!.comando).toBe("pedir_credito");
+    expect(Object.keys(chamadas[0]!.body)).toEqual(Object.keys(golden("cmd_pedir_credito").request.body));
+  });
+
+  it("financed and already approved in the bank's app: records it, then opens Nova proposta carrying the form of payment", async () => {
+    const { chamadas } = await abrirFicha("cmd_visita_resultado");
+    clicar(await botao("Quer fazer proposta"));
+    clicar(await screen.findByRole("button", { name: "Financiado" }));
+    clicar(await screen.findByRole("button", { name: "Já está aprovado no app do banco" }));
+    await waitFor(() => expect(chamadas[0]?.comando).toBe("credito_ja_aprovado"));
+    const estado = JSON.parse((await screen.findByTestId("processos-novo")).textContent ?? "{}");
+    expect(estado.lead.forma).toBe("financiado");
+  });
+
+  it("the credit column asks whether the credit was approved; 'Crédito aprovado' is sent straight", async () => {
+    const { chamadas } = await abrirFicha("ficha_credito");
+    expect(screen.getByRole("heading", { level: 2, name: /Volta para você/ })).toBeInTheDocument();
+    clicar(await botao("Já tenho notícia"));
+    expect(await screen.findByText("O crédito foi aprovado?")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Crédito recusado" })).toBeInTheDocument();
+    clicar(await botao("Crédito aprovado"));
+    await waitFor(() => expect(chamadas).toHaveLength(1));
+    expect(chamadas[0]!.comando).toBe("aprovar_credito");
+  });
+
+  it("an approved credit offers the proposal, and a refusal asks what comes next", async () => {
+    await abrirFicha("ficha_credito_aprovado");
+    expect(screen.getByRole("button", { name: "Fazer a proposta" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Crédito aprovado" })).not.toBeInTheDocument();
+  });
+
+  it("'Crédito recusado' asks what happens next, with the three choices", async () => {
+    const { chamadas } = await abrirFicha("ficha_credito");
+    clicar(await botao("Já tenho notícia"));
+    clicar(await botao("Crédito recusado"));
+    const gaveta = await screen.findByRole("dialog");
+    for (const r of ["Tentar de novo", "O cliente vai pagar à vista", "Encerrar o atendimento"]) expect(within(gaveta).getByRole("radio", { name: r })).toBeInTheDocument();
+    clicar(within(gaveta).getByRole("radio", { name: "O cliente vai pagar à vista" }));
+    clicar(within(gaveta).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(chamadas).toHaveLength(1));
+    expect(chamadas[0]!.comando).toBe("recusar_credito");
+    expect(chamadas[0]!.body.proximo).toBe("pagar_a_vista");
   });
 
   it("'Continua conversando' offers the usual next steps as choices, then when it comes back, and sends the contract's body", async () => {
@@ -443,10 +495,10 @@ describe("conferir also offers the two ways out", () => {
 });
 
 describe("visitou and sem_resposta, from the server's own answers to the commands", () => {
-  it("visitou asks what the broker said and puts 'Virou proposta' first", async () => {
+  it("visitou asks what the broker said and puts 'Quer fazer proposta' first", async () => {
     await abrirFicha("cmd_visita_resultado");
     expect(screen.getByText("O que Corretor B disse?")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Virou proposta" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Quer fazer proposta" })).toBeInTheDocument();
     semCodigoCru(textoVisivel());
   });
 
@@ -498,7 +550,7 @@ describe("kanban", () => {
     expect(within(quadro).getByTestId("quadro-contagem-visita_marcada")).toHaveTextContent("1");
     expect(within(quadro).getByTestId("quadro-contagem-proposta")).toHaveTextContent("1");
     const ordem = within(quadro).getAllByTestId(/^quadro-contagem-/).map((e) => e.getAttribute("data-testid")!.replace("quadro-contagem-", ""));
-    expect(ordem).toEqual(["novo", "com_corretor", "conversando", "sem_resposta", "conferir", "visita_marcada", "visitou", "proposta"]);
+    expect(ordem).toEqual(["novo", "com_corretor", "conversando", "sem_resposta", "conferir", "visita_marcada", "visitou", "credito", "proposta"]);
     expect(within(quadro).getByTestId("quadro-contagem-novo")).toHaveTextContent("0");
   });
 });
