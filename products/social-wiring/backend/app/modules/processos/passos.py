@@ -191,7 +191,7 @@ def _das_trilhas(p: Processo, caller: Caller, regras: Mapping[str, int], ultima_
 def _lista(p: Processo, caller: Caller, regras_itbi: Mapping[str, int]) -> list[dict[str, Any]]:
     """The ordered list of steps THIS caller may take now (most likely first). The corretor's list is the same function: it is just
     shorter, because `exige_papel` removes whatever a corretor may not do."""
-    if not p.existe:
+    if not p.existe or p.arquivado:       # an archived case offers nothing (its one way back is `processo_desarquivado`, owner only, outside this list)
         return []
     if p.terminal:
         if caller.is_dono and p.trilhas and p.estado in ("encerrado", "cancelado"):

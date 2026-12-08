@@ -26,6 +26,7 @@ EVENTOS_INTERNOS: frozenset[str] = frozenset({
     "campos_da_trilha_atualizados", "proxima_acao_definida", "proxima_acao_removida", "subetapa_corrigida", "comentario_adicionado",
     "acesso_concedido", "acesso_revogado", "documento_anexado", "documento_vinculado", "documento_removido_a_pedido",
     "financeiro_atualizado", "apontamento_registrado", "apontamento_decidido", "minuta_pdf_acessado", "processo_reaberto",
+    "processo_arquivado", "processo_desarquivado",
 })
 
 
@@ -178,7 +179,7 @@ def ficha(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappin
     motivo = textos.get((p.cancelamento or {}).get("motivo_texto_id") or "")
     return {
         "processo_id": p.id, "versao": p.versao, "versao_minuta": None, "fase": p.fase, "estado": p.estado, "modalidade": p.modalidade,
-        "desfecho": _desfecho(p, nomes, textos), "status": status_do(p), "progresso": progresso(p),
+        "arquivado": p.arquivado, "desfecho": _desfecho(p, nomes, textos), "status": status_do(p), "progresso": progresso(p),
         "cancelamento": ({"motivo": motivo, "em": p.cancelamento["em"], "por": _pessoa(nomes, p.cancelamento["por"])} if p.cancelamento else None),
         "imovel": {"codigo": p.imovel_codigo, "titulo": (imovel or {}).get("titulo"), "valor_tabela_centavos": (imovel or {}).get("valor_tabela_centavos")},
         "comprador": {"nome": textos.get(p.comprador_texto_id or "")}, "vendedor": None,
@@ -191,7 +192,7 @@ def ficha(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappin
         "concorrentes": concorrentes, "participantes_total": sum(1 for x in p.participantes.values() if x.active), "nao_vistos": nao_vistos,
         "pode": {"aprovar_minuta": caller.pode_aprovar_minuta, "exportar_pasta": caller.is_staff and p.fase == "encerrado",
                  "conceder_acesso": caller.is_staff, "encerrar": caller.is_staff and p.fase == "em_andamento",
-                 "reabrir": caller.is_dono and p.terminal, "ver_financeiro": caller.is_dono,
+                 "reabrir": caller.is_dono and p.terminal and not p.arquivado, "arquivar": caller.is_dono and not p.arquivado, "desarquivar": caller.is_dono and p.arquivado, "ver_financeiro": caller.is_dono,
                  "definir_responsavel_prazo": caller.is_staff and not p.terminal},
     }
 
@@ -276,7 +277,7 @@ def status(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappi
              if e.tipo in publicos]
     comp = p.composicao_final or (p.rodadas[-1].composicao if p.rodadas else None)
     return {
-        "processo_id": p.id, "versao": p.versao, "imovel": {"codigo": p.imovel_codigo, "titulo": (imovel or {}).get("titulo")},
+        "processo_id": p.id, "versao": p.versao, "arquivado": p.arquivado, "imovel": {"codigo": p.imovel_codigo, "titulo": (imovel or {}).get("titulo")},
         "etapa_didatica": {"rotulo": catalog.rotulo_leigo_trilha(ep["trilha"]) if ep["trilha"] in catalog.TRILHA_ROTULOS or ep["trilha"] == "proposta" else ep["rotulo"],
                            "explicacao": catalog.explicacao_trilha(ep["trilha"]) or ""},
         "passos": passos, "proximos_passos": proximos,

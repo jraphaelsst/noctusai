@@ -92,6 +92,7 @@ EVENTOS: dict[str, str] = {
     "proposta_renovada": "Renovar a proposta", "proposta_recusada": "Recusar a proposta", "proposta_preterida": "Outra proposta foi aceita",
     "proposta_aceita": "Aceitar a proposta", "proposta_desistida": "Comprador desistiu", "processo_encerrado": "Encerrar a venda",
     "processo_cancelado": "Cancelar a venda", "processo_reaberto": "Reabrir a venda",
+    "processo_arquivado": "Arquivar a venda", "processo_desarquivado": "Desarquivar a venda",
     # documentos
     "documentos_solicitados": "Documentos foram pedidos", "documentos_recebidos_parcialmente": "Chegou parte dos documentos",
     "documentos_completos": "Documentos completos", "certidoes_emitidas": "Certidões emitidas",
@@ -142,6 +143,7 @@ TITULOS_DO_HISTORICO: dict[str, str] = {
     "contraproposta_do_comprador_registrada": "Contraproposta do comprador registrada", "proposta_expirada": "Proposta expirou",
     "proposta_renovada": "Proposta renovada", "proposta_recusada": "Proposta recusada", "proposta_aceita": "Proposta aceita",
     "processo_encerrado": "Venda encerrada", "processo_cancelado": "Venda cancelada", "processo_reaberto": "Venda reaberta",
+    "processo_arquivado": "Venda arquivada", "processo_desarquivado": "Venda desarquivada",
     "minuta_enviada_para_aprovacao": "Contrato enviado para aprovação", "minuta_devolvida": "Contrato devolvido para ajuste",
     "minuta_aprovada": "Contrato aprovado",
 }
