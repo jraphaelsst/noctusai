@@ -154,6 +154,38 @@ def test_a4_a_decision_reason_and_a_timer_label_are_bounded_in_the_database_too(
     assert e.value.status_code == 422
 
 
+def test_a4_an_oversized_decision_on_the_run_path_fails_the_run_without_burning_retries(make_env):
+    env = make_env(max_payload_bytes=400, max_attempts=6)
+    env.enable(send_mode="approval")
+    env.receive("e1")
+    env.decider._queue.append(SendDecision("needs_approval", "ok?", draft={"text": "x" * 300}, summary={"a": 1}, approval_ttl_s=3600))
+    report = env.svc.run_next(env.quiet_handler, "w1", org_id=ORG_A)
+    assert (report.status, report.reason) == ("failed", "finish_error:PayloadTooLarge")
+    assert env.svc.pending_approvals(ORG_A) == [] and env.sink.sent == {}  # nothing oversized was stored, no approval exists
+    assert [e["source_id"] for e in env.svc.dead_events(ORG_A)] == ["e1"]  # visible and requeueable, not retried six times
+    assert env.svc.runs(ORG_A, AGENT)[-1]["reason"] == "finish_error:PayloadTooLarge"
+
+
+def test_an_approval_event_never_joins_a_batch_on_the_last_attempt_or_passed_over_paths(make_env):
+    env = make_env(max_attempts=2)
+    env.enable()
+    env.receive("a")
+    env.decider._queue.append(SendDecision("needs_approval", "ok?", draft={"text": "t"}, summary={"a": 1}, approval_ttl_s=3600))
+    approval = env.svc.run_next(env.quiet_handler, "w1", org_id=ORG_A).finish.approval
+    env.receive("poison")
+    assert env.svc.run_next(boom, "w2", org_id=ORG_A).status == "failed"  # `poison` is on its last attempt
+    env.receive("fresh")
+    env.svc.decide_approval(ORG_A, approval["id"], approve=True, actor_id=U1)  # an approval event is now pending beside both
+    batches = []
+    for n in range(3):
+        run = claim(env, f"c{n}")
+        batches.append([(e.kind, e.source_id) for e in run.events])
+        env.svc.finish(run, SendDecision("quiet", "ok"))
+    assert batches[0] == [("approval", approval["id"])]  # alone, first
+    assert [b for b in batches[1:] if any(k == "approval" for k, _ in b)] == []
+    assert batches[1:] == [[("alert", "fresh")], [("alert", "poison")]]
+
+
 # -- A5 ----------------------------------------------------------------------------------------------------------------------
 
 
