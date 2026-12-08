@@ -208,11 +208,15 @@ test("L17: a segunda aba pede a organizacao, e a primeira continua trabalhando",
   try {
     const corpo1 = async () => (await aba1.locator("body").innerText()).replace(/\s+/g, " ");
     console.log("aba1 depois de entrar:", aba1.url(), "|", (await corpo1()).slice(0, 220));
-    const escolher = async (p: Page, nome: string) => {
-      const opcao = p.getByRole("button", { name: new RegExp(nome) }).or(p.getByRole("radio", { name: new RegExp(nome) })).or(p.getByText(nome, { exact: false }));
-      if (await opcao.count()) await opcao.first().click();
+    // the picker: a dialog "Escolher organização" listing the organisations once they have loaded; returns whether it was asked
+    const escolher = async (p: Page, nome: string): Promise<boolean> => {
+      const dialogo = p.getByRole("dialog", { name: "Escolher organização" });
+      try { await dialogo.waitFor({ state: "visible", timeout: 8_000 }); } catch { return false; }
+      await dialogo.getByText(nome, { exact: false }).first().click({ timeout: 20_000 });
+      await expect(dialogo).toBeHidden({ timeout: 15_000 });
+      return true;
     };
-    await escolher(aba1, "Imobiliaria Campo de Provas");
+    expect(await escolher(aba1, "Imobiliaria Campo de Provas"), "a primeira aba pergunta a organizacao").toBe(true);
     await aba1.goto("/processos");
     await carregada(aba1);
     await expect(aba1.getByText("Processos de venda").first()).toBeVisible();
@@ -223,7 +227,8 @@ test("L17: a segunda aba pede a organizacao, e a primeira continua trabalhando",
     await aba2.waitForTimeout(3000);
     const corpo2 = (await aba2.locator("body").innerText()).replace(/\s+/g, " ");
     console.log("aba2:", aba2.url(), "|", corpo2.slice(0, 220));
-    await escolher(aba2, "Imobiliaria Campo de Provas");
+    const perguntou2 = await escolher(aba2, "Imobiliaria Campo de Provas");
+    console.log("aba2 perguntou a organizacao:", perguntou2);
     await aba2.waitForTimeout(1500);
     // the first tab is not reset: it still shows the work and still answers a click
     await aba1.bringToFront();
