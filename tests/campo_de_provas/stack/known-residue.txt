@@ -1,0 +1,20 @@
+# Migration files that do not replay cleanly from an empty database in numeric order. Same class as
+# products/<slug>/backend/migration-replay.json (NOC-REMEDIATE: history was applied incrementally in production, in a
+# different order than the numbers say). Format: `product/file  # reason -> destination`. Each is applied LENIENTLY
+# (statement errors skipped, the rest of the file lands). An undeclared failure fails the run.
+core/002_missing_tables.sql  # policy notifications_own already created by 001 -> idempotent guard (core owner)
+core/027_rename_plans_to_pt_br.sql  # renames a column the fresh 001 never had (history-only) -> replay residue (core owner)
+core/048_lock_schema_migrations_ledgers.sql  # needs ownership of the migration ledger table (prod role differs) -> harness role (this ground)
+social-wiring/001_social-wiring.sql  # references integration_accounts created by 005 (history order) -> replay residue (social-wiring owner)
+social-wiring/011_rls_current_org_id.sql  # touches the `erp` schema (another product) -> replay residue
+social-wiring/012_rls_mailing_current_org_id.sql  # touches the `mailing` schema (another product) -> replay residue
+social-wiring/101_permutas_matching.sql  # forward reference -> replay residue (social-wiring owner)
+social-wiring/102_permuta_embedding_proveniencia.sql  # permuta_ativos created later -> replay residue
+social-wiring/108_negociacao_estruturada.sql  # forward reference -> replay residue
+social-wiring/114_termos_negocio.sql  # permuta_ativos created later -> replay residue
+social-wiring/115_matricula_ato_detalhes.sql  # permuta_ativos created later -> replay residue
+social-wiring/211_org_picker_policies.sql  # policy on a table created later -> replay residue
+social-wiring/212_org_picker_mailing_policies.sql  # touches the `mailing` schema (another product) -> replay residue
+social-wiring/214_acting_audit_triggers.sql  # triggers on tables created later -> replay residue
+social-wiring/231_intermediario_documento_canonico.sql  # column created later -> replay residue
+social-wiring/310_permuta_matches_motivo_rejeicao.sql  # permuta_matches created later -> replay residue

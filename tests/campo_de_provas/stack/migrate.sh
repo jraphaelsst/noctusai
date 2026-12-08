@@ -1,29 +1,43 @@
 #!/usr/bin/env bash
 # Apply the REAL migration chains (core -> social-wiring -> assistant) to the test Postgres, in numeric order, one psql
-# session per file (the way migrate_product applies them). A file that fails is listed; the run fails unless the file is
-# in known-residue.txt (each entry carries a reason + a destination) -- never a silent skip.
+# session per file (the way migrate_product applies them).
+#  * strict first (ON_ERROR_STOP). A file that fails is looked up in known-residue.txt (`product/file  # reason -> destination`):
+#    a DECLARED residue is re-applied leniently (statement errors skipped, the rest of the file still lands -- the shape the
+#    live database has, since history was applied incrementally); an UNDECLARED failure fails the run. Never a silent skip.
+#  * the extensions production has (vector, pg_cron, ...) are created first, in the schemas production uses.
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 export PGPASSWORD="${PGPASSWORD:-postgres}"
-PSQL=(psql -h "${PGHOST:-127.0.0.1}" -p "${PGPORT:-54322}" -U postgres -d postgres -X -q -v ON_ERROR_STOP=1)
+BASE=(psql -h "${PGHOST:-127.0.0.1}" -p "${PGPORT:-54322}" -U postgres -d postgres -X -q)
+STRICT=("${BASE[@]}" -v ON_ERROR_STOP=1)
+LENIENT=("${BASE[@]}" -v ON_ERROR_STOP=0)
 RESIDUE_FILE="$ROOT/tests/campo_de_provas/stack/known-residue.txt"
-fail=0; applied=0
+
+for ext in "vector WITH SCHEMA extensions" "pg_cron" "pgcrypto WITH SCHEMA extensions" "pg_trgm WITH SCHEMA extensions" \
+           "unaccent WITH SCHEMA extensions" "btree_gist WITH SCHEMA extensions" "citext WITH SCHEMA extensions"; do
+  "${STRICT[@]}" -c "CREATE EXTENSION IF NOT EXISTS $ext" 2>&1 | head -2 || true
+done
+
+declared() { sed 's/#.*//; s/[[:space:]]*$//' "$RESIDUE_FILE" 2>/dev/null | grep -qxF "$1"; }
+
+fail=0; applied=0; lenient=0
 for product in core social-wiring assistant; do
   dir="$ROOT/products/$product/backend/migrations"
   while IFS= read -r f; do
     name="$(basename "$f")"
-    if out="$("${PSQL[@]}" -f "$f" 2>&1)"; then
+    if out="$("${STRICT[@]}" -f "$f" 2>&1)"; then
       applied=$((applied+1))
-    elif grep -qxF "$product/$name" "$RESIDUE_FILE" 2>/dev/null; then
-      echo "::warning::known residue (declared) $product/$name"
+    elif declared "$product/$name"; then
+      "${LENIENT[@]}" -f "$f" >/dev/null 2>&1
+      lenient=$((lenient+1)); echo "::warning::declared residue applied leniently: $product/$name"
     else
-      echo "::error::migration failed: $product/$name"; echo "$out" | head -8; fail=$((fail+1))
+      echo "::error::migration failed: $product/$name"; echo "$out" | grep -E "ERROR|DETAIL" | head -4; fail=$((fail+1))
     fi
   done < <(ls "$dir"/*.sql | sort -V)
 done
 # expose the product schemas to PostgREST (what noctus.dev.ensure_schema_exposure does in production), then reload
-"${PSQL[@]}" -c "ALTER ROLE authenticator SET pgrst.db_schemas = 'public,storage,graphql_public,social_wiring,assistant'" \
+"${STRICT[@]}" -c "ALTER ROLE authenticator SET pgrst.db_schemas = 'public,storage,graphql_public,social_wiring,assistant'" \
   -c "NOTIFY pgrst, 'reload config'" -c "NOTIFY pgrst, 'reload schema'" >/dev/null
 sleep 3
-echo "migrations applied: $applied, failed: $fail"
+echo "migrations applied clean: $applied, declared residue (lenient): $lenient, UNDECLARED failures: $fail"
 [ "$fail" -eq 0 ]
