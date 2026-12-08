@@ -191,7 +191,7 @@ def _on_disk_product_slugs(root: Path) -> set[str]:
         return set()
     slugs = {
         d.name
-        for d in products.iterdir()
+        for d in products.iterdir()  # product-scope: active (filter_active below)
         if d.is_dir() and not d.name.startswith(".") and _has_npm_manifest(root, f"products/{d.name}/frontend")
     }
     return set(filter_active(slugs, root))

@@ -5648,7 +5648,7 @@ def _all_product_slugs(root: Path) -> set[str]:
     if not products.exists():
         return set()
     return {
-        d.name for d in products.iterdir()
+        d.name for d in products.iterdir()  # product-scope: all — recognises slug literals, checks nothing
         if d.is_dir() and not d.name.startswith(".")
     }
 
@@ -16520,7 +16520,7 @@ def check_storage_bucket_public(
         sql_files = sorted((root / "products").glob("*/backend/migrations/*.sql"))  # product-scope: all — applied migration SQL describes the LIVE shared DB regardless of ativo (security)
         src_files = []
         for pattern in ("*.py", "*.ts", "*.tsx"):
-            src_files += list(root.glob(f"products/**/{pattern}"))
+            src_files += list(root.glob(f"products/**/{pattern}"))  # product-scope: all — public buckets live in the shared DB (security)
             src_files += list(root.glob(f"noctusai_lib/**/{pattern}"))
             src_files += list(root.glob(f"mcp/**/{pattern}"))
             src_files += list(root.glob(f"templates/**/{pattern}"))
@@ -18753,6 +18753,7 @@ def check_absorption_source_frozen(
     branch: str | None = None,
     sources: dict[str, str] | None = None,
     record: bool = True,
+    _asleep: bool = False,
 ) -> list[dict]:
     """Refuse a commit that stages a CHANGE under `products/<source>/` for an absorption SOURCE, unless the branch is
     `absorb-<source>-*`. Pure deletions (A6 retire) pass on any branch.
@@ -18766,6 +18767,9 @@ def check_absorption_source_frozen(
 
     from tools.noctus.dev import absorption_sources as _abs
 
+    gate = "check-asleep-product-frozen" if _asleep else "check-absorption-source-frozen"
+    may_touch = _abs.asleep_may_touch if _asleep else _abs.branch_may_touch
+    why = _abs.asleep_reason if _asleep else _abs.refusal_reason
     root = repo_root or REPO_ROOT
     if sources is None:
         sources, err = _abs.load_sources(root)
@@ -18801,14 +18805,26 @@ def check_absorption_source_frozen(
             branch = ""
     issues: list[dict] = []
     for src in sorted({s for _, _, s in hits}):
-        if branch and _abs.branch_may_touch(branch, src):
+        if branch and may_touch(branch, src):
             continue
         files = sorted(p for _, p, s in hits if s == src)
-        reason = _abs.refusal_reason(src, sources[src], branch)
-        _absorption_telemetry("check-absorption-source-frozen", "deny", reason, ",".join(files[:3]), record=record)
+        reason = why(src, sources[src], branch)
+        _absorption_telemetry(gate, "deny", reason, ",".join(files[:3]), record=record)
         issues.append({"product": src, "file": files[0], "severity": "high",
-                       "issue": f"{len(files)} staged change(s) under frozen absorption source products/{src}/. {reason}"})
+                       "issue": f"{len(files)} staged change(s) under frozen {'asleep product' if _asleep else 'absorption source'} products/{src}/. {reason}"})
     return issues
+
+
+def check_asleep_product_frozen(
+    repo_root: Path | None = None, staged: list[tuple[str, str]] | None = None, branch: str | None = None, record: bool = True,
+) -> list[dict]:
+    """Refuse a commit that CHANGES a product the owner switched off (2026-12-08: off means zero work). Same rules as
+    the absorption freeze: deletions and content inherited from a merge pass; the write end is the same PreToolUse
+    guard. Allowed branches: `absorb-*`, or `owner-<slug>-*` for work the owner ordered on that product."""
+    from tools.noctus.dev import absorption_sources as _abs
+
+    asleep = dict.fromkeys(_abs.load_asleep(repo_root or REPO_ROOT), "")
+    return check_absorption_source_frozen(repo_root, staged, branch, asleep, record, _asleep=True)
 
 
 def check_absorption_pilot_is_canon(
@@ -27641,8 +27657,11 @@ def check_admin_gate_hand_rolled(repo_root: Path | None = None) -> list[dict]:
     products = root / "products"
     if not products.exists():
         return issues
-    for path in sorted(products.glob("*/backend/**/*.py")):
+    awake = {d.name for d in _active_product_dirs(products)}
+    for path in sorted(products.glob("*/backend/**/*.py")):  # product-scope: active (filtered below)
         rel = path.relative_to(root)
+        if rel.parts[1] not in awake:
+            continue
         parts = rel.parts
         if "tests" in parts or "migrations" in parts or path.name.startswith("test_"):
             continue

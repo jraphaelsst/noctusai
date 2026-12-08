@@ -97,7 +97,8 @@ def test_every_gate_surface_agrees_with_active_scope():
 
 _WALK = re.compile(
     r"(PRODUCTS_DIR|products_root|products_dir|base_products_dir|eff_products_dir|"
-    r"/ \"products\"\))[^#\n]*\.(iterdir|r?glob)\(|r?glob\([\"']products/\*"
+    r"/ \"products\"\))[^#\n]*\.(iterdir|r?glob)\(|r?glob\(f?[\"']products/\*"
+    r"|\b(base_)?products(_root|_dir)?\.(iterdir|r?glob)\(|\bbase\.iterdir\("
 )
 
 
@@ -112,7 +113,7 @@ def test_every_products_walk_declares_its_scope():
     unmarked = []
     # Tools AND the toolkit's own real-repo tests: the TS-corpus test walked asleep
     # products too, and only surfaced when p-studio's wake-up ran the full suite.
-    for path in sorted([*(toolkit / "tools" / "noctus" / "dev").glob("*.py"), *(toolkit / "tests").glob("*.py"),
+    for path in sorted([*(toolkit / "tools").rglob("*.py"), *(REPO / "scripts").rglob("*.py"), *(toolkit / "tests").glob("*.py"),
                         *(REPO / "seed").glob("*/backend/tests/**/*.py")]):
         if path.name in ("product_scope.py", "test_product_scope.py"):
             continue

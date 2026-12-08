@@ -6,7 +6,7 @@ Tests:
 - discover_canonical_tests: ignores products with no canonical tests
 - audit_canonical_tests: enriches with venv_present + execution_ready
 - audit_canonical_tests: venv-absent products are flagged but not excluded
-- fleet smoke: discovers at least dev-team in the current fleet
+- fleet smoke: discovers awake products only
 """
 from __future__ import annotations
 
@@ -200,19 +200,15 @@ class TestAuditCanonicalTests:
 # ---------------------------------------------------------------------------
 
 class TestCanonicalTestAuditFleetSmoke:
-    """Smoke test against the live fleet. dev-team must be discovered since it
-    carries `TestFrameworkEndpoints` + `TestDevTeamAPISurfaceAuthBoundary` in
-    its integration tests."""
+    """Smoke test against the live fleet."""
 
-    def test_fleet_includes_dev_team(self):
-        from settings import PRODUCTS_DIR
-        if not PRODUCTS_DIR.exists():
-            pytest.skip("PRODUCTS_DIR not available in this environment")
-        results = discover_canonical_tests()
-        product_names = [r["product"] for r in results]
-        assert "dev-team" in product_names, (
-            f"Expected dev-team in canonical test inventory, got: {product_names}"
-        )
+    def test_fleet_holds_only_awake_products(self):
+        """The owner's switch: the inventory never includes an asleep product (2026-12-08)."""
+        from tools.noctus.dev.product_scope import read_active_scope
+
+        repo = Path(__file__).resolve().parents[3]
+        names = {r["product"] for r in discover_canonical_tests()}
+        assert names and names <= set(read_active_scope(repo) or [])
 
     def test_fleet_audit_returns_ok(self):
         from settings import PRODUCTS_DIR

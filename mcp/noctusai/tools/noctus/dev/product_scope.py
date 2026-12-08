@@ -148,6 +148,26 @@ def refresh_active_scope(write: bool = True, _active: list[str] | None = None,
 
 
 
+def asleep_jobs(jobs: list[dict], asleep: set[str]) -> list[str]:
+    """Names of jobs GitHub really started (not `skipped`) for an asleep product: the RESULT, not the workflow's claim."""
+    return sorted(j["name"] for j in jobs if j.get("conclusion") != "skipped"
+                  and any(f"({s})" in j.get("name", "") for s in asleep))
+
+
+def latest_ci_jobs(root: Path) -> list[dict]:
+    """Jobs of the newest finished Tests & Build run on dev; raises when GitHub cannot be read."""
+    import json
+    import subprocess
+
+    def gh(*args: str):
+        r = subprocess.run(["gh", *args], cwd=root, capture_output=True, text=True, timeout=60, check=False)
+        if r.returncode != 0:
+            raise RuntimeError(r.stderr.strip()[:160] or "gh failed")
+        return json.loads(r.stdout)
+    runs = gh("run", "list", "--workflow", "test.yml", "--branch", "dev", "--status", "completed", "--limit", "1", "--json", "databaseId")
+    return gh("run", "view", str(runs[0]["databaseId"]), "--json", "jobs")["jobs"] if runs else []
+
+
 def ci_starts_jobs_for_asleep(base: Path) -> bool:
     """True when a `matrix: product:` job in test.yml does not exclude the asleep set, so it starts runners for it."""
     import yaml
@@ -225,7 +245,15 @@ def product_scope_report(slug: str | None = None, root: Path | None = None,
         rows[s] = row
 
     bad = {s: r["verdict"] for s, r in rows.items() if r["verdict"] in ("MIXED", "STALE")}
-    return {"ok": not bad, "products": rows, "problems": bad,
+    ci_error, wasted = None, []
+    if catalog:  # the live report: also look at what GitHub actually started
+        try:
+            wasted = asleep_jobs(latest_ci_jobs(base), {s for s in on_disk if s not in file_active})
+        except Exception as exc:  # reported in the payload, never swallowed
+            ci_error = f"{type(exc).__name__}: {exc}"
+    if wasted:
+        bad["github-jobs"] = wasted
+    return {"ok": not bad, "products": rows, "problems": bad, "github_asleep_jobs": wasted, "github_error": ci_error,
             "catalog_error": catalog_error,
             "always_global": [
                 "migration-SQL security keepers (table_has_rls, schema_wide_anon_grant, "

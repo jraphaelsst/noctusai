@@ -60,7 +60,7 @@ def _list_all_product_slugs(repo_root: Path) -> list[str]:
     if not products.exists():
         return []
     out: list[str] = []
-    for d in sorted(products.iterdir()):
+    for d in sorted(products.iterdir()):  # product-scope: active (callers filter_active)
         if not d.is_dir() or d.name.startswith("."):
             continue
         if d.name in _BACKEND_ONLY_PRODUCTS:

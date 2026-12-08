@@ -257,7 +257,7 @@ def _prune(
         active = set(active) | set(live)  # live is already ⊆ active; belt and braces
     base = products_dir or _mp.PRODUCTS_DIR
     owners: dict[str, list[dict[str, str]]] = {}
-    for d in sorted(p for p in base.iterdir() if p.is_dir()):
+    for d in sorted(p for p in base.iterdir() if p.is_dir()):  # product-scope: all — closing an asleep product's live schema is the point
         schema, source = _mp._resolve_schema(d.name, None, base)
         owners.setdefault(schema, []).append({"product": d.name, "schema_source": source})
 

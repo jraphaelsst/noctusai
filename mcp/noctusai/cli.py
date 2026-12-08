@@ -2254,12 +2254,13 @@ def main():
 
     elif args.check_absorption_source_frozen:
         from tools.noctus.dev.compliance import check_absorption_source_frozen
-        issues = check_absorption_source_frozen(
-            repo_root=Path(args.worktree_path).expanduser().resolve() if args.worktree_path else None)
+        from tools.noctus.dev.compliance import check_asleep_product_frozen
+        _root = Path(args.worktree_path).expanduser().resolve() if args.worktree_path else None
+        issues = check_absorption_source_frozen(repo_root=_root) or check_asleep_product_frozen(repo_root=_root)
         if not issues:
-            print(f"  {GREEN}✓ absorption-source-frozen: clean (no change staged under a frozen absorption source).{RESET}")
+            print(f"  {GREEN}✓ absorption-source-frozen: clean (no change staged under a frozen absorption source or an asleep product).{RESET}")
             sys.exit(0)
-        print(f"  {RED}✗ change staged under a frozen absorption source:{RESET}")
+        print(f"  {RED}✗ change staged under a frozen absorption source or an asleep product:{RESET}")
         for i in issues:
             print(f"    {RED}[{i['severity']}]{RESET} {i.get('file','?')}")
             print(f"      {i['issue']}")
@@ -4992,6 +4993,12 @@ def main():
             print(f"  {colour}{r['verdict']:<7}{RESET} {s_:<24} in_active_scope={r['in_active_scope']}{cat}")
             for surf, v in r["surfaces"].items():
                 print(f"             {surf:<38} {v}")
+        if rep["github_error"]:
+            print(f"  {RED}✗ GitHub unreadable, real jobs NOT checked: {rep['github_error']}{RESET}")
+        elif rep["github_asleep_jobs"]:
+            print(f"  {RED}✗ the last dev run started jobs for asleep products: {', '.join(rep['github_asleep_jobs'])}{RESET}")
+        else:
+            print(f"  {GREEN}✓ the last dev run started no job for an asleep product{RESET}")
         print("  always global (by design): " + "; ".join(rep["always_global"]))
         sys.exit(0 if rep["ok"] else 1)
 

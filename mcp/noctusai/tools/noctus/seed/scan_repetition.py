@@ -167,7 +167,8 @@ def scan_repetition(
             "error": f"products_dir not found: {base_products_dir}",
         }
 
-    for product_root in sorted(base_products_dir.iterdir()):
+    from tools.noctus.dev.compliance import _active_product_dirs
+    for product_root in sorted(_active_product_dirs(base_products_dir)):
         if not product_root.is_dir():
             continue
         slug = product_root.name

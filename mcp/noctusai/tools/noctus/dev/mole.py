@@ -151,7 +151,7 @@ def _iter_artifact_dirs(root: Path):
         for name in ARTIFACT_FRONTEND_BUILD_NAMES:
             # find ./products -maxdepth 4 -type d -name <name> | grep /frontend/
             # | grep -v /node_modules/
-            for d in products.rglob(name):
+            for d in products.rglob(name):  # product-scope: all — disk cleanup of build leftovers
                 if not d.is_dir():
                     continue
                 rel = d.relative_to(products)

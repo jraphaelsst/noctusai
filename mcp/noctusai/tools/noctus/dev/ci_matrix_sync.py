@@ -118,7 +118,7 @@ def _on_disk_products(root: Path) -> list[str]:
     products = root / "products"
     if not products.exists():
         return []
-    return [d.name for d in products.iterdir() if d.is_dir() and not d.name.startswith(".")]
+    return [d.name for d in products.iterdir() if d.is_dir() and not d.name.startswith(".")]  # product-scope: all — the list stays complete; CI excludes the asleep ones
 
 
 def sync_ci_matrix_coverage(root: Path | None = None, write: bool = True) -> dict:

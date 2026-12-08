@@ -170,6 +170,37 @@ def load_sources(root: str | Path) -> tuple[dict[str, str], str | None]:
     return (derive_sources(text) if not err else {}), err
 
 
+# ───────────────────────────── ASLEEP products: the owner's switch is OFF (owner, 2026-12-08) ─────────────────────────────
+ACTIVE_SCOPE = "deploy/fleet/active-scope.txt"
+
+
+def load_asleep(root: str | Path) -> set[str]:
+    """Products that exist on dev and that the owner switched off. Judged on ``origin/dev`` so a local edit of the
+    generated list wakes nothing; a product not on dev yet is being scaffolded, not asleep. Unreadable = empty."""
+    ok, scope = _git(["show", f"origin/dev:{ACTIVE_SCOPE}"], root)
+    ok2, tree = _git(["ls-tree", "-d", "--name-only", "origin/dev", "products/"], root)
+    awake = {ln.strip() for ln in scope.splitlines() if ln.strip() and not ln.lstrip().startswith("#")}
+    if not (ok and ok2 and awake):
+        return set()
+    return {Path(p).name for p in tree.splitlines() if p.strip()} - awake
+
+
+def asleep_may_touch(branch: str, slug: str) -> bool:
+    """An absorption step (``absorb-*``), or work the owner ordered on this very product (``owner-<slug>-*``)."""
+    b = branch[5:] if branch.startswith("feat/") else branch
+    return b.startswith(BRANCH_PREFIX) or b.startswith(f"owner-{slug}-")
+
+
+def asleep_reason(slug: str, _canon: str = "", branch: str = "", path: str = "") -> str:
+    return (
+        f"products/{slug}/ is ASLEEP{f' ({path})' if path else ''}: the owner switched it off, and off means ZERO work - "
+        f"no edit, test, scan, fix or proposal, however small. Do the work in the seed or an awake product, or drop it. "
+        f"Only the owner wakes a product (/admin/products). If the owner ordered THIS change in words, use a branch "
+        f"'owner-{slug}-<what>' (you are on '{branch or '?'}') and quote the order in the commit. "
+        f"KB § PATTERNS/architect/product-working-scope.md §4e."
+    )
+
+
 # ───────────────────────────── F2: write decision (pure given inputs) ─────────────────────────────
 _FILE_PATH_TOOLS = {"Edit": "file_path", "Write": "file_path", "MultiEdit": "file_path", "NotebookEdit": "notebook_path"}
 
@@ -193,6 +224,8 @@ def decide(
     bash_targets: Callable[[str, str], tuple[list[str], bool]] | None = None,
     resolve: Callable[[str, str], str] | None = None,
     branch_for: Callable[[str], str | None] = branch_of,
+    may_touch: Callable[[str, str], bool] = branch_may_touch,
+    reason: Callable[[str, str, str, str], str] = refusal_reason,
 ) -> dict | None:
     """None = allow; ``{"reason", "source", "canon", "path", "branch"}`` = deny.
 
@@ -217,9 +250,9 @@ def decide(
         if not src:
             continue
         branch = branch_for(path)
-        if branch is not None and branch_may_touch(branch, src):
+        if branch is not None and may_touch(branch, src):
             continue
-        return {"reason": refusal_reason(src, sources[src], branch or "unknown", path),
+        return {"reason": reason(src, sources[src], branch or "unknown", path),
                 "source": src, "canon": sources[src], "path": path, "branch": branch}
     return None
 
@@ -252,6 +285,7 @@ def lint_text_for_source_reference(text: str, sources: dict[str, str]) -> list[d
 
 __all__ = [
     "STAGE_SOURCE", "STAGE_ERASED", "derive_sources", "pilot_violations", "sidecar_pilot_violations", "source_of_path",
-    "branch_may_touch", "refusal_reason", "read_ledger_text", "load_sources", "decide", "branch_of",
+    "branch_may_touch", "refusal_reason", "read_ledger_text", "load_sources", "load_asleep",
+    "asleep_may_touch", "asleep_reason", "decide", "branch_of",
     "lint_text_for_source_reference", "in_absorption_slice",
 ]

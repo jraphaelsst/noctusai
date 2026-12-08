@@ -222,8 +222,9 @@ def audit_drift(
             "error": f"products_dir not found: {base_products_dir}",
         }
 
+    from tools.noctus.dev.compliance import _active_product_dirs
     product_slugs: list[str] = sorted(
-        p.name for p in base_products_dir.iterdir() if p.is_dir()
+        p.name for p in _active_product_dirs(base_products_dir)
     )
 
     # Pre-resolve each product's placeholder metadata once — read once,

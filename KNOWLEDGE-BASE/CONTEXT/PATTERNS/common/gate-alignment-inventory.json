@@ -3936,7 +3936,7 @@
    "decision": "Absorption SOURCES (erp-imobiliario, igig, therapy-platform, community) are frozen until erased: no change/refinement/fix, never a reference or pilot; the list is DERIVED from the absorptions ledger (stage absorb_only + canon), gated at the write (PreToolUse), the commit (keeper) and the pilot field",
    "home": "project-history/roadmaps/crm-cms-erp-vertical-seeds-2026-11.md (Phase 5a)",
    "construction": "noctus.dev.absorption_log stage=absorb_only canon=<product> (the registry); every gate derives from it via absorption_sources.derive_sources",
-   "gate": "guard:absorption-source + keeper:check-absorption-source-frozen + keeper:check-absorption-pilot-is-canon",
+   "gate": "guard:absorption-source + keeper:check-absorption-source-frozen (also runs check_asleep_product_frozen: the owner's switch OFF = zero work, 2026-12-08) + keeper:check-absorption-pilot-is-canon",
    "telemetry": "guard-events.ndjson deny rows + keeper gate events + lint:absorption-source-reference warn rows; read by gate_alignment walls",
    "branch": "feat/absorption-source-freeze-gate",
    "gates": [

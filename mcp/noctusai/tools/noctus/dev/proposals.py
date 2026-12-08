@@ -101,7 +101,7 @@ def _find_project_dir(
     if root_candidate.is_dir():
         return root_candidate
     if base_products.is_dir():
-        for product in sorted(base_products.iterdir()):
+        for product in sorted(base_products.iterdir()):  # product-scope: all — looks one named project up
             if not product.is_dir():
                 continue
             candidate = product / "projects" / slug
@@ -206,7 +206,7 @@ def _proposal_exists(
     if product:
         dirs = [_product_proposals_dir(product, products_dir=base_products)]
     else:
-        dirs = sorted(base_products.glob("*/proposals")) if base_products.exists() else []
+        dirs = sorted(base_products.glob("*/proposals")) if base_products.exists() else []  # product-scope: all — proposal inventory, not a check
 
     for d in dirs:
         if not d.exists():
@@ -747,7 +747,7 @@ def update_proposal_status(
     else:
         # Search across all products + project proposals/ folders.
         if base_products.is_dir():
-            for d in sorted(base_products.glob("*/proposals")):
+            for d in sorted(base_products.glob("*/proposals")):  # product-scope: all — proposal inventory, not a check
                 candidate = d / filename
                 if candidate.exists():
                     filepath = candidate

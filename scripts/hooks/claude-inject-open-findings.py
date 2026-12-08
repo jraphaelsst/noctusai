@@ -29,6 +29,14 @@ def _git(*args: str) -> str:
         return ""
 
 
+def _asleep() -> list[str]:
+    """Products the owner switched off (deploy/fleet/active-scope.txt): never handed out as work."""
+    scope = ROOT / "deploy" / "fleet" / "active-scope.txt"
+    lines = scope.read_text(encoding="utf-8").splitlines() if scope.is_file() else []
+    awake = {ln.strip() for ln in lines if ln.strip() and not ln.lstrip().startswith("#")}
+    return sorted(d.name for d in (ROOT / "products").iterdir() if d.is_dir() and d.name not in awake) if awake else []  # product-scope: active
+
+
 def _scopes(cwd: str | None) -> list[str]:
     scopes: list[str] = []
 
@@ -53,6 +61,7 @@ def main() -> int:
         payload = json.loads(sys.stdin.read() or "{}")
         roster = json.loads((ROOT / "project-history" / "findings-ledgers.json").read_text(encoding="utf-8"))
         scopes = _scopes(payload.get("cwd"))
+        asleep = _asleep()
         lines: list[str] = []
         for name, info in sorted(roster.get("ledgers", {}).items()):
             p = ROOT / info["path"]
@@ -65,7 +74,7 @@ def main() -> int:
                     r = json.loads(x)
                     by_key[r["key"]] = r
             rows = list(by_key.values())
-            live = [r for r in rows if r.get("status") in ("open", "in-progress")]
+            live = [r for r in rows if r.get("status") in ("open", "in-progress") and r.get("scope") not in asleep]
             pick = [r for r in live if r.get("scope") in scopes] if scopes else []
             if not pick:
                 by: dict[str, int] = {}
@@ -82,9 +91,15 @@ def main() -> int:
             lines.append(f"[{name}] {'/'.join(scopes)}: {len(pick)} open ({', '.join(f'{c} {n}' for c, n in sorted(by_class.items()))}) -- {info['summary']}")
             worst = sorted((r for r in pick if r.get("class") != "browser-grant"), key=lambda r: SEV.get(r.get("severity", "high"), 9))
             lines += [f"  {r['id']} [{r['severity']}] {r.get('class', '')} {r['target']}"[:170] for r in worst[:MAX_LINES]]
+        text = ""
+        if asleep:
+            text = ("ASLEEP products (the owner's switch is OFF): " + ", ".join(asleep) + ". Off means ZERO work: never edit, test, scan, "
+                    "fix, count, report on or propose anything for them; starting a job that then skips itself is still work. "
+                    "Any new check, job or report covers AWAKE products only. Only the owner wakes one.\n")
         if lines:
-            text = ("Open findings for the product/agent you are about to touch (fix-on-contact; build the compliant shape; close via "
+            text += ("Open findings for the product/agent you are about to touch (fix-on-contact; build the compliant shape; close via "
                     "`noctus.dev.findings_ledger`, never by hand):\n" + "\n".join(lines[:MAX_LINES + 4]))
+        if text:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": payload.get("hook_event_name", "SessionStart"), "additionalContext": text}}))
     except Exception as exc:  # noqa: BLE001 -- advisory UX: never block a session start
         print(f"[inject-open-findings] skipped: {type(exc).__name__}", file=sys.stderr)

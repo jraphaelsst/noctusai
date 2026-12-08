@@ -22,7 +22,7 @@ _CATEGORIES = ("Slips", "Errors", "Mistakes", "Lessons", "Interesting findings")
 def _locate(project_slug: str) -> Path | None:
     for cand in (
         REPO_ROOT / "projects" / project_slug / "findings.md",
-        *REPO_ROOT.glob(f"products/*/projects/{project_slug}/findings.md"),
+        *REPO_ROOT.glob(f"products/*/projects/{project_slug}/findings.md"),  # product-scope: all — looks one named project up
         *REPO_ROOT.glob(f"core/projects/{project_slug}/findings.md"),
     ):
         if cand.exists():

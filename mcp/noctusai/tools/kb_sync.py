@@ -157,7 +157,7 @@ def roster_tree_parity_gaps(root: Path) -> list[str]:
     table = m.group(1) if m else ""
     gaps = [
         mp.parents[2].name
-        for mp in (root / "products").glob("*/backend/app/main.py")
+        for mp in (root / "products").glob("*/backend/app/main.py")  # product-scope: all — roster completeness of what is on disk
         if f"products/{mp.parents[2].name}/" not in table
     ]
     return sorted(gaps)
@@ -654,7 +654,7 @@ def _count_schema_tables(repo: Path) -> dict[str, int]:
         r'^CREATE TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+(?!"?[a-z_\-]+"?\s*\.)([a-z_]+)\s*\(',
         re.IGNORECASE | re.MULTILINE,
     )
-    for mig in (repo / "products").glob("*/backend/migrations/*.sql"):
+    for mig in (repo / "products").glob("*/backend/migrations/*.sql"):  # product-scope: all — counts the shared DB's migrations
         try:
             text = mig.read_text(encoding="utf-8")
         except OSError:

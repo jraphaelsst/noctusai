@@ -82,7 +82,8 @@ def _test_files(root: Path):
     base = root / "products"
     if not base.is_dir():
         return
-    for prod in sorted(p for p in base.iterdir() if p.is_dir()):
+    from tools.noctus.dev.compliance import _active_product_dirs
+    for prod in _active_product_dirs(base):
         tests = prod / "backend" / "tests"
         if not tests.is_dir():
             continue

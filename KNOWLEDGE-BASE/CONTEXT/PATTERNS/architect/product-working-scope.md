@@ -213,6 +213,31 @@ keeper `check_absorption_source_frozen` (COMMIT end, deletions pass), keeper `ch
 sidecars), and a warn-only reference lint in `engineer_brief_compose` / `engineer_output_linter`. Every fire is a gate-fire row
 (`gate_alignment walls`). Roadmap: `project-history/roadmaps/crm-cms-erp-vertical-seeds-2026-11.md` Phase 5a.
 
+## 4e · Off means ZERO work (owner, 2026-12-08)
+
+The owner built the switch so that nobody spends anything on a product that is off. It was then obeyed in pieces: each surface
+decided for itself what "asleep" meant, and a report asked those same surfaces whether they complied. The rule, for people and code:
+
+1. **Zero, on four axes.** No **edits**, no **machine time** (a job that starts in order to skip itself is work), no **attention**
+   (not in a to-do list, a findings count, a report or a proposal), no **blocking** (its red never stops awake work).
+2. **Awake-only is the default for anything new.** A new check, job, scan, report or list covers awake products. Including asleep
+   ones needs a written reason (`# product-scope: all — <reason>`); the only accepted kinds are the shared live database's
+   security, an owner directive, and inventories that check nothing.
+3. **Prove the result, not the intention.** A gate that reports on itself proves nothing. Look at what really happened: the jobs
+   GitHub started, the findings a session was handed, the files in the commit. This holds for EVERY switch the owner sets.
+4. **The owner states it once.** A violation is our bug: fix it at the root with a gate, in the same change, without being asked.
+5. **Only the owner wakes a product.** Drift found at wake-up is the first slice of the reactivation, never a reason to peek earlier.
+
+| Axis | Who enforces it |
+|---|---|
+| Edits | PreToolUse `claude-guard-absorption-source.py` (write) + `check_asleep_product_frozen` (commit, run by `--check-absorption-source-frozen`). Allowed: `absorb-*`, or `owner-<slug>-*` when the owner ordered that change in words (quote it in the commit). Judged on `origin/dev`, so editing the list locally wakes nothing |
+| Machine time | the matrix `exclude` in `test.yml`; `--product-scope-report` reads the jobs the last `dev` run really started (daily, skill `noc-daily-ops`) |
+| Attention | the session-start hook names the asleep products to every session and subagent and drops their findings; `process_cost` drops them too |
+| New code | `test_product_scope.py` refuses an unmarked `products/` walk anywhere in the toolkit, `scripts/` and the seed tests; `test_asleep_means_zero_work.py` pins all of the above |
+
+**Standing exceptions:** migration-SQL security keepers (the database is live whatever the switch says) and the access-tier scan
+(an explicit owner directive: "asleep code is still served the day it wakes"); neither may hand its asleep rows out as work.
+
 ## 5 · Before you touch a product
 
 ```sql

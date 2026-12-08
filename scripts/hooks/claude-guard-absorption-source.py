@@ -51,6 +51,11 @@ def _judge(payload: dict) -> dict | None:
         tool, tool_input, cwd, sources,
         bash_targets=(guard.bash_write_targets if guard else None),
         resolve=(guard._resolve if guard else None),
+    ) or mod.decide(  # the owner's switch (2026-12-08): an ASLEEP product gets no edits at all
+        tool, tool_input, cwd, dict.fromkeys(mod.load_asleep(REPO_ROOT), ""),
+        bash_targets=(guard.bash_write_targets if guard else None),
+        resolve=(guard._resolve if guard else None),
+        may_touch=mod.asleep_may_touch, reason=mod.asleep_reason,
     )
     return verdict  # run_guard writes the deny row (the F6 gate-fire telemetry) - logging here would double it
 

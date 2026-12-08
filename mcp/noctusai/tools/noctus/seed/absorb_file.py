@@ -51,8 +51,9 @@ def _find_products_with_path(
     """Return sorted slugs of products that have ``rel_path`` as a regular file."""
     if not products_dir.is_dir():
         return []
+    from tools.noctus.dev.compliance import _active_product_dirs
     out: list[str] = []
-    for product_root in sorted(products_dir.iterdir()):
+    for product_root in _active_product_dirs(products_dir):
         if not product_root.is_dir():
             continue
         if (product_root / rel_path).is_file():
@@ -227,7 +228,8 @@ def absorb_file(
 
     imports_rewritten: dict[str, int] = {}
     if rewrite_imports:
-        for product_root in sorted(base_products_dir.iterdir()):
+        from tools.noctus.dev.compliance import _active_product_dirs
+        for product_root in _active_product_dirs(base_products_dir):
             if not product_root.is_dir():
                 continue
             for src_file in walk_files(product_root):

@@ -115,7 +115,8 @@ def _detect(
         p = base / product_slug
         products = [p] if p.exists() else []
     else:
-        products = sorted([d for d in base.iterdir() if d.is_dir() and not d.name.startswith(".")])
+        from .compliance import _active_product_dirs
+        products = sorted(_active_product_dirs(base))
 
     issues: list[dict] = []
     for product_path in products:

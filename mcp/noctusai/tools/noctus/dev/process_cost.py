@@ -1,7 +1,7 @@
 """noctus.dev.process_cost - is our own process paying its debt down, or growing it? READ-ONLY.
 
 The three signals of KB § PATTERNS/common/methodology-gc.md § Process-cost watch, over the last 28 days and the 28 before:
-  findings      opened / closed per living findings ledger (`found_at` / `closed_at` of its rows)
+  findings      opened / closed per living findings ledger, awake products only (`found_at` / `closed_at` of its rows)
   wall_commits  commits that exist only to satisfy a gate / all non-merge commits on origin/dev, by SUBJECT (a heuristic:
                 `WALL_RE`; the merge queue's own `[auto]` commits are a mechanism, not a wall)
   context       CLAUDE.md words and section 1 rules against the keeper's own caps
@@ -40,9 +40,16 @@ def _git_subjects(root: Path) -> Callable[[datetime, datetime], list[str]]:
     return subjects
 
 
+def awake_rows(rows: Iterable[dict], asleep: set[str]) -> list[dict]:
+    """The owner's switch: an asleep product's findings are nobody's debt until it wakes."""
+    return [r for r in rows if r.get("scope") not in asleep]
+
+
 def _all_ledgers(root: Path) -> dict[str, Callable[[], Iterable[dict]]]:
     from . import findings_ledger as fl
-    return {name: (lambda lt=lt: fl.load(lt, root).values()) for name, lt in fl.ledgers().items()}
+    from .absorption_sources import load_asleep
+    asleep = load_asleep(root)
+    return {name: (lambda lt=lt: awake_rows(fl.load(lt, root).values(), asleep)) for name, lt in fl.ledgers().items()}
 
 
 def _day(value: Any) -> datetime | None:

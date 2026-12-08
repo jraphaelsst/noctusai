@@ -214,9 +214,8 @@ def discover_canonical_tests(
         if result:
             results.append(result)
     else:
-        for d in sorted(base.iterdir()):
-            if not d.is_dir() or d.name.startswith("."):
-                continue
+        from .compliance import _active_product_dirs
+        for d in _active_product_dirs(base):
             result = _scan(d)
             if result:
                 results.append(result)

@@ -110,7 +110,8 @@ def _collect_files(root: Path, memory_dir: Path) -> list[Path]:
         files.append(landscape)
     products = root / "products"
     if products.is_dir():
-        for pdir in sorted(d for d in products.iterdir() if d.is_dir() and not d.name.startswith(".")):
+        from .compliance import _active_product_dirs
+        for pdir in _active_product_dirs(products):
             readme = pdir / "README.md"
             if readme.is_file():
                 files.append(readme)
