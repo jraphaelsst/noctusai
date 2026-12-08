@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { Venda, codigo, eventosDoProcesso, indice } from "../support/venda";
+import { Venda, codigo, eventosDoProcesso, indice, tokenAal2 } from "../support/venda";
 import { confirmarValorSeAparecer, contratoPelaTela, passoPelaTela, visiveis } from "../support/telas";
 import { entrar, world } from "../support/world";
 import { comoPessoa } from "../support/pessoas";
@@ -79,6 +79,7 @@ async function vendaCompleta(browser: any, info: any, n: number, financiado: boo
   const donoCtx = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: info.project.use.viewport, locale: "pt-BR" });
   const dono = await donoCtx.newPage();
   await entrar(dono, "dono");
+  await tokenAal2("aprovador");   // the approver's authenticator is set up first: a later password login would end the browser session
   const aprov = await comoPessoa(browser, info, "aprovador");
   try {
     const v = await propostaPelaTela(dono, { codigo: codigo(info, n), comprador: `Tela ${financiado ? "Financiada" : "A Vista"} Campo`, corretor: "corretor", financiado });
