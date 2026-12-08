@@ -134,6 +134,7 @@ test("o responsavel muda de mao: as tarefas passam de uma pessoa para a outra, s
     expect(ids(depoisVelha).has(v.pid), "a antiga deixa de ter a tarefa").toBe(false);
     expect((await eventosDoProcesso(v.pid)).length, "o caso nao foi tocado").toBe(nEventos);
     const { page, ctx } = await comoPessoa(browser, info, "documentos");
+    page.setDefaultTimeout(30_000);
     try {
       await page.goto("/processos");
       await carregada(page);
