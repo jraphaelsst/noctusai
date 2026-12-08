@@ -38,6 +38,8 @@ PERSONAS = {
     "corretor": ("corretor", "Corretor de Teste", "a"),
     "corretor2": ("corretor", "Outro Corretor de Teste", "a"),
     "membro": ("viewer", "Membro Sem Acesso Teste", "a"),
+    # one person in BOTH organisations (the org picker, a second browser tab): home is A, and a second active membership in B
+    "duas_orgs": ("corretor", "Pessoa Em Duas Organizacoes", "a"),
     "outra_org": ("owner", "Dono da Outra Organizacao", "b"),
     # the lead module (pre_venda): its two working roles are DATA (PUT /equipe), these members just hold them in the tests
     "coordenacao": ("member", "Coordenacao de Leads Teste", "a"),
@@ -79,6 +81,9 @@ def main(run_dir: str) -> None:
         core.table("org_memberships").upsert({"user_id": uid, "org_id": orgs[okey], "org_role": org_role, "status": "active"},
                                              on_conflict="user_id,org_id").execute()
         people[role] = {"id": uid, "email": email, "password": password, "nome": nome, "org": orgs[okey], "org_role": org_role}
+        if role == "duas_orgs":
+            core.table("org_memberships").upsert({"user_id": uid, "org_id": orgs["b"], "org_role": "corretor", "status": "active"},
+                                                 on_conflict="user_id,org_id").execute()
 
     # capability held by the contract approver (org-scoped, the table the module reads -- identidade.py)
     sw.table("processo_permissoes").insert({"org_id": orgs["a"], "user_id": people["aprovador"]["id"], "permissao": "minuta.aprovar"}).execute()
