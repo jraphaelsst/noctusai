@@ -114,7 +114,7 @@ test("o responsavel muda de mao: as tarefas passam de uma pessoa para a outra, s
   const v = new Venda(await registrar("dono", { codigo: livre(info, 2), comprador: NOME_T, corretor: "corretor" }), "a_vista");
   expect((await v.cru("proposta_aceita", {})).status).toBeLessThan(300);
   const org = world.orgs.a;
-  const posvenda = world.people.posvenda.id, novo = world.people.coordenacao.id;
+  const posvenda = world.people.posvenda.id, novo = world.people.documentos.id;
   const comigo = async (role: string) => {
     const r = await como(role, "GET", `${PR}/?limit=100&situacao=abertos&filtro=comigo`);
     expect(r.status, `${role}: lista comigo -> ${r.text.slice(0, 200)}`).toBe(200);
@@ -129,11 +129,11 @@ test("o responsavel muda de mao: as tarefas passam de uma pessoa para a outra, s
     await fetch(`${world.supabase_url}/rest/v1/processo_permissoes?org_id=eq.${org}&user_id=eq.${posvenda}&permissao=eq.processos.responsavel`, {
       method: "DELETE", headers: { apikey: world.service_key, Authorization: `Bearer ${world.service_key}`, "Content-Profile": "social_wiring" } });
     await dbInsert("processo_permissoes", { org_id: org, user_id: novo, permissao: "processos.responsavel" });
-    const depoisVelha = await comigo("posvenda"), depoisNova = await comigo("coordenacao");
+    const depoisVelha = await comigo("posvenda"), depoisNova = await comigo("documentos");
     expect(ids(depoisNova).has(v.pid), "a nova responsavel passa a ter a tarefa").toBe(true);
     expect(ids(depoisVelha).has(v.pid), "a antiga deixa de ter a tarefa").toBe(false);
     expect((await eventosDoProcesso(v.pid)).length, "o caso nao foi tocado").toBe(nEventos);
-    const { page, ctx } = await comoPessoa(browser, info, "coordenacao");
+    const { page, ctx } = await comoPessoa(browser, info, "documentos");
     try {
       await page.goto("/processos");
       await carregada(page);
