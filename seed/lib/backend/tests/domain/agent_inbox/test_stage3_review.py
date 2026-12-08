@@ -5,17 +5,47 @@ step inside the try, a sweep that moves past stuck mirrors, the retry window, th
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
 
-from noctusai_lib.domain.agent_inbox import AgentInboxConfig, AgentInboxError, HandlerResult, SendDecision
+from noctusai_lib.domain.agent_inbox import AgentInboxConfig, AgentInboxError, AgentInboxService, HandlerResult, SendDecision
 from noctusai_lib.domain.agent_inbox.types import APPROVAL_SUBJECT_KIND
 
 from .conftest import AGENT, ORG_A, SUBJECT, U1, Env
-from .test_part2c_review import _close, _real_clock_env
+from .test_part2c_review import _close, _real_clock_env, boom
 from .test_review_findings import approved_run, claim
+
+
+class Faulty:
+    """Forwards every call to `inner`; `fail` maps a method name to the exception it raises, or to a callable (same arguments) that
+    returns the exception to raise -- or None to let the call through. A seam between the service and its store, not a patch."""
+
+    def __init__(self, inner, fail: dict) -> None:
+        self._inner, self.fail = inner, fail
+
+    def __getattr__(self, name):
+        attr = getattr(self._inner, name)
+        if not callable(attr):
+            return attr
+
+        def call(*a, **k):
+            f = self.fail.get(name)
+            exc = f(*a, **k) if callable(f) else f
+            if exc is not None:
+                raise exc
+            return attr(*a, **k)
+
+        return call
+
+
+def faulty(env: Env, *, ledger: dict | None = None, tables: dict | None = None) -> AgentInboxService:
+    """The env's service over the same data, with the named ledger / table-store calls failing."""
+    store = env.svc._s
+    return AgentInboxService(replace(store, ledger=Faulty(store.ledger, ledger or {}), tables=Faulty(store.tables, tables or {})), env.cfg,
+                             approvals=env.approvals, decider=env.decider, sink=env.sink, clock=env.clock)
 
 
 # -- B1: claim errors ---------------------------------------------------------------------------------------------------------
@@ -25,13 +55,32 @@ def test_b1_an_error_in_claim_is_reported_not_raised_and_stops_the_tick_without_
     env = make_env()
     env.enable()
     env.receive("e1")
-    with patch.object(env.svc._s.ledger, "claim", side_effect=RuntimeError("db down")), caplog.at_level(logging.ERROR):
-        report = env.svc.run_next(env.quiet_handler, "w1", org_id=ORG_A)
-        tick = env.svc.tick(env.quiet_handler, "w1", org_id=ORG_A)
+    broken = faulty(env, ledger={"claim": RuntimeError("db down")})
+    with caplog.at_level(logging.ERROR):
+        report = broken.run_next(env.quiet_handler, "w1", org_id=ORG_A)
+        tick = broken.tick(env.quiet_handler, "w1", org_id=ORG_A)
     assert (report.status, report.reason, report.run) == ("claim_failed", "claim_error:RuntimeError", None)
     assert [r.status for r in tick.runs] == ["claim_failed"]  # one report: the loop stops, it does not hammer a broken database
     assert "agent_inbox.claim_failed" in caplog.text
     assert env.svc.run_next(env.quiet_handler, "w1", org_id=ORG_A).status == "finished"  # the event was never touched
+
+
+def test_f5_a_caller_bug_is_not_swallowed_by_run_next(make_env):
+    env = make_env()
+    with pytest.raises(ValueError):
+        faulty(env, ledger={"claim": ValueError("an empty org id is not 'any org'")}).run_next(env.quiet_handler, "w1", org_id=ORG_A)
+
+
+def test_f5_tick_survives_and_reports_every_step_that_fails(make_env, caplog):
+    env = make_env()
+    env.enable()
+    env.receive("e1")
+    broken = faulty(env, ledger={"timers_fire": RuntimeError("a"), "sweep": RuntimeError("b"), "sends_pending": RuntimeError("c")})
+    with caplog.at_level(logging.ERROR):
+        tick = broken.tick(env.quiet_handler, "w1", org_id=ORG_A)
+    assert tick.errors == ("fire_due_timers:RuntimeError", "sweep:RuntimeError", "retry_sends:RuntimeError")
+    assert [r.status for r in tick.runs] == ["finished"]  # the rest of the pass still ran
+    assert "agent_inbox.tick_step_failed" in caplog.text
 
 
 # -- B2: an oversized decision --------------------------------------------------------------------------------------------------
@@ -58,25 +107,36 @@ def test_b2_a_draft_that_a_send_ignores_is_never_size_checked(make_env):
     assert out.run["draft"] == {"text": "approved"} and out.changed is True
 
 
-def test_b2_an_oversized_decision_gets_a_couple_of_retries_before_it_is_terminal(make_env):
-    env = make_env(max_payload_bytes=400, max_attempts=6)
+def test_f3_ten_events_with_one_oversized_decision_are_isolated_before_any_dies(make_env):
+    env = make_env(max_payload_bytes=400, max_attempts=4)
+    env.enable(send_mode="approval")
+    for i in range(10):
+        env.receive(f"e{i}")
+
+    def decide(run, result):  # whatever batch holds e5 makes a decision too large to store
+        if any(e.source_id == "e5" for e in run.events):
+            return SendDecision("needs_approval", "ok?", draft={"text": "x" * 300}, summary={"a": 1}, approval_ttl_s=60)
+        return SendDecision("quiet", "fine")
+
+    env.decider.decide = decide
+    for n in range(30):
+        if env.svc.run_next(env.quiet_handler, f"w{n}", org_id=ORG_A) is None:
+            break
+    assert [d["source_id"] for d in env.svc.dead_events(ORG_A)] == ["e5"]  # the culprit alone; the nine others were run on their own
+    assert sorted(e["status"] for e in env.svc.events(ORG_A, AGENT)) == ["dead"] + ["done"] * 9
+    assert env.svc.pending_approvals(ORG_A) == []  # nothing oversized was ever stored
+
+
+def test_f3_attempts_spent_on_an_outage_do_not_count_against_one_oversized_decision(make_env):
+    env = make_env(max_payload_bytes=400)  # six attempts
     env.enable(send_mode="approval")
     env.receive("e1")
-    for _ in range(3):
-        env.decider._queue.append(SendDecision("needs_approval", "ok?", draft={"text": "x" * 300}, summary={"a": 1}, approval_ttl_s=60))
-    reports = []
-    for n in range(3):
-        reports.append(env.svc.run_next(env.quiet_handler, f"w{n}", org_id=ORG_A))
-        assert env.svc.pending_approvals(ORG_A) == [] and env.sink.sent == {}  # nothing oversized is ever stored
-        assert len(env.svc.dead_events(ORG_A)) == (1 if n == 2 else 0)  # alive after the 1st and 2nd try, terminal after the 3rd
-    assert [r.reason for r in reports] == ["finish_error:PayloadTooLarge"] * 3
-    assert env.svc.events(ORG_A, AGENT, status="dead")[0]["attempts"] == 3  # not the six the model would have burned
-
-
-def test_b2_the_oversize_attempts_are_a_configurable_number():
-    assert AgentInboxConfig(schema="x").oversize_max_attempts == 3
-    with pytest.raises(ValueError):
-        AgentInboxConfig(schema="x", oversize_max_attempts=0)
+    for n in range(2):
+        assert env.svc.run_next(boom, f"w{n}", org_id=ORG_A).status == "failed"
+    env.decider._queue.append(SendDecision("needs_approval", "ok?", draft={"text": "x" * 300}, summary={"a": 1}, approval_ttl_s=60))
+    report = env.svc.run_next(env.quiet_handler, "w3", org_id=ORG_A)
+    assert (report.status, report.reason) == ("failed", "finish_error:PayloadTooLarge")
+    assert env.svc.dead_events(ORG_A) == [] and env.svc.events(ORG_A, AGENT)[0]["status"] == "pending"
 
 
 # -- B3: a timer key must not swallow a real second reminder ----------------------------------------------------------------------
@@ -101,6 +161,57 @@ def test_b3_the_same_label_with_another_due_time_in_one_run_is_refused_not_colla
     assert env.svc.run_next(handler, "w1", org_id=ORG_A).status == "finished"
     assert seen == {"code": "lembrete_repetido", "status": 409, "same": True}
     assert len(env.svc.timers(ORG_A, AGENT, SUBJECT)) == 1
+
+
+def test_f1_a_handler_that_does_not_catch_the_label_refusal_never_finishes_on_any_attempt(make_env):
+    env = make_env(max_attempts=5)
+    env.enable()
+    env.receive("e1")
+
+    def handler(ctx) -> HandlerResult:
+        ctx.set_timer("remind", env.clock.now + timedelta(hours=1))
+        ctx.set_timer("remind", env.clock.now + timedelta(hours=2))  # a second reminder under the same label
+        return HandlerResult(text="x")
+
+    reports = [env.svc.run_next(handler, f"w{n}", org_id=ORG_A) for n in range(3)]  # attempt 1 and its retries
+    assert [(r.status, r.reason) for r in reports] == [("failed", "handler_error:TimerLabelReused")] * 3
+    assert len(env.svc.timers(ORG_A, AGENT, SUBJECT)) == 1  # the first reminder only, once
+
+
+def test_f2_the_events_of_one_failed_batch_share_one_retry_time(make_env):
+    env = make_env(retry_backoff_s=60.0, retry_max_backoff_s=3600.0, retry_jitter=True, max_attempts=5)
+    env.enable()
+    for i in range(6):
+        env.receive(f"e{i}")
+    assert env.svc.run_next(boom, "w1", org_id=ORG_A).status == "failed"
+    pending = env.svc.events(ORG_A, AGENT, status="pending")
+    assert len(pending) == 6 and len({e["retry_at"] for e in pending}) == 1  # they come back together, as the same batch
+
+
+def test_f2_a_batch_that_later_runs_alone_finds_the_timer_its_batch_set_and_an_unrelated_run_does_not(make_env):
+    env = make_env(max_attempts=3)
+    env.enable()
+    for i in range(3):
+        env.receive(f"e{i}")
+
+    def handler(ctx) -> HandlerResult:
+        env.clock.advance(1)  # a later clock on every attempt: the due time differs each time
+        ctx.set_timer("remind", env.clock.now + timedelta(hours=1))
+        raise RuntimeError("broke after setting it")
+
+    for n in range(10):  # the whole batch twice, then each event alone on its last attempt
+        if env.svc.run_next(handler, f"w{n}", org_id=ORG_A) is None:
+            break
+    assert len(env.svc.timers(ORG_A, AGENT, SUBJECT)) == 1  # one reminder for the batch's trouble, not one per piece
+    assert [e["status"] for e in env.svc.events(ORG_A, AGENT)] == ["dead"] * 3
+    env.receive("later")  # an unrelated later run with the same label is a real new reminder
+
+    def fine(ctx) -> HandlerResult:
+        ctx.set_timer("remind", env.clock.now + timedelta(hours=5))
+        return HandlerResult(text="x")
+
+    assert env.svc.run_next(fine, "wz", org_id=ORG_A).status == "finished"
+    assert len(env.svc.timers(ORG_A, AGENT, SUBJECT)) == 2
 
 
 # -- B4: events that age out are readable ------------------------------------------------------------------------------------------
@@ -161,20 +272,17 @@ def test_an_error_while_turning_a_send_into_an_ask_is_a_failed_run_not_an_escape
     env = make_env()
     env.enable(send_mode="approval")
     env.receive("e1")
-    tables, real, armed = env.svc._s.tables, env.svc._s.tables.select, []
+    armed: list[int] = []
 
-    def select(table, org, **kw):
-        if armed and table == "switches":
-            raise RuntimeError("db down")
-        return real(table, org, **kw)
+    def switches_down(table, org, **kw):
+        return RuntimeError("db down") if armed and table == "switches" else None
 
     def decide(run, result):
-        armed.append(1)
+        armed.append(1)  # from here on the switch read fails
         return SendDecision("send", "x", draft={"text": "hi"})
 
     env.decider.decide = decide
-    with patch.object(tables, "select", side_effect=select):
-        report = env.svc.run_next(env.quiet_handler, "w1", org_id=ORG_A)
+    report = faulty(env, tables={"select": switches_down}).run_next(env.quiet_handler, "w1", org_id=ORG_A)
     assert (report.status, report.reason) == ("failed", "finish_error:RuntimeError")
     assert env.svc.events(ORG_A, AGENT)[0]["status"] == "pending"  # released, not stuck behind a lease
 
@@ -232,3 +340,32 @@ def test_l4_runs_and_history_show_the_newest_window_oldest_first(make_env):
     last = env.svc.runs(ORG_A, AGENT)[-1]
     newest = env.svc.history(ORG_A, AGENT, limit=1)
     assert [(h["event"], h["run_id"]) for h in newest] == [("run_quiet", last["id"])]
+
+
+def test_f5_an_event_that_died_twice_is_listed_once(make_env):
+    env = make_env(max_event_age_s=3600)
+    env.enable()
+    env.receive("old")
+    env.clock.advance(7200)
+    assert env.svc.claim(ORG_A, "w1", agent_key=AGENT) is None  # the claim ages it out
+    env.svc.requeue_dead(ORG_A, [env.svc.dead_events(ORG_A)[0]["id"]], actor=U1, reason="again")
+    env.clock.advance(7200)
+    assert env.svc.claim(ORG_A, "w2", agent_key=AGENT) is None  # and again
+    assert [g["source_id"] for g in env.svc.aged_out_events(ORG_A, AGENT)] == ["old"]
+
+
+def test_f5_the_aged_out_lookup_asks_for_events_in_bounded_chunks(make_env):
+    env = make_env(max_event_age_s=3600)
+    env.enable()
+    for i in range(105):
+        env.receive(f"e{i}", subject=f"s{i}")
+    env.clock.advance(7200)
+    assert env.svc.claim(ORG_A, "w1", agent_key=AGENT) is None
+    sizes: list[int] = []
+
+    def watch(table, org, **kw):
+        sizes.append(len((kw.get("in_") or {}).get("id", ())))
+        return None
+
+    out = faulty(env, tables={"select": watch}).aged_out_events(ORG_A, AGENT)
+    assert len(out) == 105 and max(sizes) <= 100

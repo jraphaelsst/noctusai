@@ -228,6 +228,8 @@ def test_a_claim_skipped_for_a_held_agent_lock_is_not_starved_and_never_overshoo
     for n in range(3):
         ss.receive(f"e{n}", subject=f"s{n}")
     a, b = ss.conn(), ss.conn()
+    with b.cursor() as c:
+        c.execute("SET lock_timeout = '5s'")  # a claim that waits on the agent lock fails the test here instead of hanging it
     assert ss.claim("wa", at=3, conn=a)["claimed"] is True
     assert ss.claim("wb", at=4, conn=b)["claimed"] is False  # skipped while `a` holds the agent
     a.commit()
