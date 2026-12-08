@@ -20,7 +20,7 @@ import { useNavigate } from "react-router-dom";
 import { createProductSupabase } from "@noctusai/lib/supabase";
 import { createAuthStore } from "@noctusai/lib/stores";
 import { createApiClient } from "@noctusai/lib/api";
-import { createDeadSessionHandler, createSupabaseTokenRefresher } from "@noctusai/lib/auth";
+import { createDeadSessionHandler, createSupabaseMfaVerifiedHandler, createSupabaseTokenRefresher } from "@noctusai/lib/auth";
 import { createNotificationHooks, createOpenInProduct } from "@noctusai/lib/notifications";
 import { createAuthProvider } from "@noctusai/lib/components";
 import { NotificationBell as SharedNotificationBell } from "@noctusai/lib/design-system";
@@ -100,6 +100,8 @@ export function createProductInfra(config: ProductInfraConfig = {}) {
     getAuthToken,
     onTokenExpired,
     onUnauthenticated,
+    // step-up: the aal2 pair `/api/auth/mfa/verify` returns goes into the supabase session BEFORE the blocked call is retried
+    onMfaVerified: createSupabaseMfaVerifiedHandler(supabase),
   });
 
   /**

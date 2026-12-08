@@ -31,6 +31,7 @@ import { isTransientHttpStatus, refreshWithBackoff, type RefreshAttempt, type Re
 import { autoRetryDelayMs } from './retry';
 import { adoptRotatedPair } from './session-ending';
 import { markSessionLost } from './reentry';
+import type { MfaVerifyResult } from './mfaChallenge';
 
 // How a session ends (expiry = local only; Voltar = this product's session only; Sair = global revoke).
 export {
@@ -244,6 +245,23 @@ export function createSupabaseTokenRefresher(
   options?: RefreshWithBackoffOptions,
 ): () => Promise<string | null> {
   return () => refreshWithBackoff(() => refreshSharedSession(supabase), options);
+}
+
+/**
+ * `onMfaVerified` for any seed product on a supabase-js session (a Bearer SPA). A step-up (`403 mfa_required` -> code prompt ->
+ * `/api/auth/mfa/verify`) returns the aal2 token pair; the api client retries the blocked call with whatever `getAuthToken` reads, which is the
+ * supabase session -- so the pair must be stored THERE before the retry. Without this the retry carried the old aal1 token and answered 403 again:
+ * no step that needs the second factor (approving a contract) could be finished by clicking (campo de provas, sales journey 14, 2026-12-08).
+ * A cookie-session answer carries no tokens: nothing to store. A session that refuses the pair throws -- never a silent retry that 403s.
+ */
+export function createSupabaseMfaVerifiedHandler(
+  supabase: AnySupabaseClient,
+): (result: MfaVerifyResult) => Promise<void> {
+  return async (result) => {
+    if (!result.access_token || !result.refresh_token) return;
+    const { error } = await supabase.auth.setSession({ access_token: result.access_token, refresh_token: result.refresh_token });
+    if (error) throw new Error(`mfa: a sessao nao aceitou o token aal2: ${error.message}`);
+  };
 }
 
 /**

@@ -46,7 +46,7 @@ export { hasOrgVisitMarker, getOrgVisitOrg, markOrgVisit, clearOrgVisitMarker, b
 export type { ApiClient, CreateApiClientOptions, RefreshAttempt, RefreshWithBackoffOptions } from './api';
 
 // Auth
-export { useSupabaseAuthInit, markAuthReady, useAuthReady, useAuthReconnecting, classifyBootSession, classifyBootMeStatus, classifySupabaseRefresh, createSupabaseTokenRefresher, createDeadSessionHandler, IDENTITY_CHECK_THROTTLE_MS } from './auth';
+export { useSupabaseAuthInit, markAuthReady, useAuthReady, useAuthReconnecting, classifyBootSession, classifyBootMeStatus, classifySupabaseRefresh, createSupabaseTokenRefresher, createSupabaseMfaVerifiedHandler, createDeadSessionHandler, IDENTITY_CHECK_THROTTLE_MS } from './auth';
 export { adoptRotatedPair, endSessionLocally, leaveProduct, signOutExplicitly, type StoredSessionPair, type EndSessionLocallyOptions, type LeaveProductOptions, type SignOutExplicitlyOptions } from './session-ending';
 export {
   ENTRY_MARKER_KEY, readEntryMarker, writeEntryMarker, markSessionLost, clearSessionLost, wasSessionLost, markLeaving, clearLeaving, isLeaving, sanitizeNextPath, buildCoreEntryUrl,
