@@ -97,12 +97,12 @@ export async function passoPelaTela(page: Page, venda: Venda, comando: string, q
   if (!(await achar(page, venda, passo))) throw new Error(`nenhuma tela mostra o botao "${passo.rotulo}" (${comando}); botoes vistos: ${(await visiveis(page)).join(" | ")}`);
   const temPerguntas = passo.pede.some((p: any) => p.obrigatorio && (p.padrao === undefined || p.padrao === null) && p.tipo !== "composicao" && p.chave !== "forma");
   await page.waitForTimeout(400);
-  const gaveta = await page.getByRole("dialog").isVisible().catch(() => false);
+  const gaveta = await page.getByRole("dialog").filter({ hasNotText: "Confirme que é você" }).isVisible().catch(() => false);   // the code prompt is not a question drawer
   const abre = temPerguntas || gaveta || passo.comando === "proposta_aceita" || passo.confirmar || passo.tipo === "perigo";
   if (abre) {
     await page.waitForTimeout(300);
     await perguntar(page, passo);
-    await page.getByRole("button", { name: botaoDeEnviar(passo), exact: true }).last().click();
+    await page.getByRole("button", { name: botaoDeEnviar(passo), exact: true }).last().click({ timeout: 20_000 });
     await page.waitForTimeout(500);
     await confirmarValorSeAparecer(page);
   }
