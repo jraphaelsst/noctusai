@@ -422,6 +422,8 @@ def prazo_situacao(proxima: Optional[Mapping[str, Any]], hoje: date) -> str:
 
 def acoes_do_caso(p: "Processo") -> list[Mapping[str, Any]]:
     """Every next action a case carries (tracks + the proposal's). The list's late counter and the dashboard's buckets both read THIS."""
+    if p.terminal:           # a closed or cancelled sale owes nothing: a track state that gained a next step (rev10) is not a pending task
+        return []
     return [t.proxima_acao for t in p.trilhas.values() if t.proxima_acao] + ([p.proxima_acao_proposta] if p.proxima_acao_proposta else [])
 
 
@@ -473,6 +475,8 @@ def sinal_so_na_assinatura(p: Processo) -> bool:
 
 def proxima_acao_mais_urgente(p: Processo) -> Optional[tuple[str, dict[str, Any]]]:
     """`(trilha, proxima_acao)` of the most urgent open next action (earliest prazo; no prazo last)."""
+    if p.terminal:
+        return None
     candidatas = [(k, t.proxima_acao) for k, t in p.trilhas.items() if t.proxima_acao and t.estado not in pack.trilha(k).estados_finais]
     if p.proxima_acao_proposta and p.fase == "proposta":
         candidatas.append(("proposta", p.proxima_acao_proposta))

@@ -1,0 +1,20 @@
+{
+  "request": {
+    "body": {
+      "corretor_id": "00000000-0000-4000-8000-000000000001",
+      "imovel_codigo": "AP001",
+      "nome": "Cliente Manual",
+      "origem": "nao-existe",
+      "telefone": "(11) 98888-0202"
+    },
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/leads"
+  },
+  "response": {
+    "body": {
+      "code": "origem_invalida",
+      "detail": "Escolha de onde o lead veio, na lista."
+    },
+    "status": 422
+  }
+}

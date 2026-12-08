@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { Venda, codigo, eventosDoProcesso, indice } from "../support/venda";
 import { carregada, confirmarValorSeAparecer, contratoPelaTela, passoPelaTela, visiveis } from "../support/telas";
-import { entrar, world } from "../support/world";
+import { world } from "../support/world";
 import { comoPessoa } from "../support/pessoas";
 
 // The whole job the way a person does it, DESKTOP only: nothing here posts to the API. A step that cannot be completed by clicking is a product
@@ -89,7 +89,6 @@ async function ate_encerrar(donoPg: Page, aprovadorPg: Page, v: Venda, devolverU
 async function vendaCompleta(browser: any, info: any, n: number, financiado: boolean) {
   const { page: dono, ctx: donoCtx } = await comoPessoa(browser, info, "dono");
   dono.setDefaultTimeout(30_000);   // a missing control fails in 30 s with its name, never after the 15 minutes of the whole test
-  await entrar(dono, "dono");
   const aprov = await comoPessoa(browser, info, "aprovador");
   try {
     const v = await propostaPelaTela(dono, { codigo: codigo(info, n), comprador: `Tela ${financiado ? "Financiada" : "A Vista"} Campo`, corretor: "corretor", financiado });
@@ -117,7 +116,6 @@ async function vendaCompleta(browser: any, info: any, n: number, financiado: boo
 }
 
 test("venda a vista inteira pela tela: proposta, aceite, contrato (devolvido, corrigido, aprovado sem codigo) ate encerrar", async ({ browser }, info) => {
-  test.skip(info.project.name !== "desktop", "a jornada pela tela e do computador");
   test.setTimeout(900_000);
   await vendaCompleta(browser, info, 11, false);
 });

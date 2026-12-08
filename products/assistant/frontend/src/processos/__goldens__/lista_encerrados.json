@@ -169,7 +169,7 @@
             "rotulo": "Concluída"
           },
           "progresso": {
-            "feitas": 5,
+            "feitas": 6,
             "total": 6,
             "etapas": [
               {
@@ -200,7 +200,7 @@
               {
                 "trilha": "encerramento",
                 "rotulo": "Encerramento",
-                "estado": "em_andamento"
+                "estado": "concluida"
               }
             ]
           },
@@ -271,7 +271,7 @@
             {
               "trilha": "encerramento",
               "rotulo": "Encerramento",
-              "estado": "em_andamento",
+              "estado": "concluida",
               "subetapa": {
                 "codigo": "nota_fiscal_emitida",
                 "rotulo": "Nota fiscal emitida"

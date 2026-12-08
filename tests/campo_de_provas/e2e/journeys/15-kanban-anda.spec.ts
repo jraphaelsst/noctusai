@@ -3,7 +3,7 @@ import { Listas, conferirNasDuas, irParaAba, naLista, noQuadro, vista, type Modu
 import { caso, casoDoLead, comando, configurar, darPapeis, hojeSP, inserirLead } from "../support/leads";
 import { comoPessoa } from "../support/pessoas";
 import { confirmarValorSeAparecer, contratoPelaTela, carregada, passoPelaTela, propostaPelaTela } from "../support/telas";
-import { Venda, codigo } from "../support/venda";
+import { Venda } from "../support/venda";
 import { entrar, world } from "../support/world";
 
 // THE CARD WALKS. After EVERY click of a sale or a lead -- and without loading the page again -- the person goes back inside the app and the
@@ -127,6 +127,9 @@ async function ateConcluir(t: Tela, aprov: Page, v: Venda, devolver: boolean): P
   throw new Error("a venda nao chegou a concluida");
 }
 
+/** This file's own properties (seeded for it, no other journey touches them): CP0101-0106 on the desktop, CP0111-0116 on the phone. */
+const meu = (info: { project: { name: string } }, k: number) => `CP${String((info.project.name === "desktop" ? 101 : 111) + k).padStart(4, "0")}`;
+
 const NA_ORDEM = (passou: string[], esperado: string[]) => expect(passou, `etapas percorridas: ${passou.join(" > ")}`).toEqual(esperado);
 
 async function vendaInteira(browser: any, info: any, codigoImovel: string, financiado: boolean): Promise<void> {
@@ -152,17 +155,16 @@ async function vendaInteira(browser: any, info: any, codigoImovel: string, finan
 
 test("venda a vista: depois de cada clique o cartao esta na coluna e sob o titulo que o servidor diz, nas duas formas de ver, sem recarregar", async ({ browser }, info) => {
   test.setTimeout(1_200_000);
-  await vendaInteira(browser, info, codigo(info, 10), false);
+  await vendaInteira(browser, info, meu(info, 0), false);
 });
 
 test("venda financiada (contrato devolvido e reenviado): o cartao anda a cada clique ate concluida", async ({ browser }, info) => {
   test.setTimeout(1_200_000);
-  await vendaInteira(browser, info, codigo(info, 14), true);
+  await vendaInteira(browser, info, meu(info, 1), true);
 });
 
 test("propostas: recusada, preterida pela aceita de outra, cancelada e reaberta: o cartao sai e entra nas listas certas", async ({ browser }, info) => {
   test.setTimeout(900_000);
-  const desktop = info.project.name === "desktop";
   const ctx = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: info.project.use.viewport, userAgent: info.project.use.userAgent, deviceScaleFactor: info.project.use.deviceScaleFactor, isMobile: info.project.use.isMobile, hasTouch: info.project.use.hasTouch, locale: "pt-BR" });
   const page = await ctx.newPage();
   page.setDefaultTimeout(30_000);
@@ -170,7 +172,7 @@ test("propostas: recusada, preterida pela aceita de outra, cancelada e reaberta:
   const t = nova(page);
   try {
     // refused: leaves the open lists, enters the ended ones as "Recusada"
-    const imovelA = desktop ? "CP0009" : "CP0004";
+    const imovelA = meu(info, 2);
     const recusada = await propostaPelaTela(page, { codigo: imovelA, comprador: `Recusada Anda ${info.project.name}`, corretor: "corretor2", financiado: false });
     await aquecer(t, "propostas");
     await andar(t, recusada, "proposta_recusada");
@@ -186,7 +188,7 @@ test("propostas: recusada, preterida pela aceita de outra, cancelada e reaberta:
     expect(ENCERRADOS.has((await cancelada.ficha()).status.codigo)).toBe(false);
 
     // two proposals on one property: accepting one retires the other ("preterida"). The answer is about ONE sale; the other card moves when the list is read again
-    const imovelB = desktop ? "CP0007" : "CP0008";
+    const imovelB = meu(info, 3);
     const preterida = await propostaPelaTela(page, { codigo: imovelB, comprador: `Preterida Anda ${info.project.name}`, corretor: "corretor", financiado: false });
     const vencedora = await propostaPelaTela(page, { codigo: imovelB, comprador: `Vencedora Anda ${info.project.name}`, corretor: "corretor", financiado: false });
     await aquecer(t, "propostas");
@@ -249,10 +251,10 @@ test("lead: do novo a proposta, depois encerrado e reaberto: o cartao anda a cad
   await configurar(ligado());
   await darPapeis("coordenacao", ["coordenacao"]);
   await darPapeis("gerencia", ["gerencia"]);
-  const lead = await inserirLead({ nome: `Lead Anda ${info.project.name}`, codigo: "CP0001" });
+  const lead = await inserirLead({ nome: `Lead Anda ${info.project.name}`, codigo: meu(info, 4) });
   const casoId = (await casoDoLead(org, lead.id))!;
   expect(casoId, "o intake abriu o caso").toBeTruthy();
-  const lead2 = await inserirLead({ nome: `Lead Encerra Anda ${info.project.name}`, codigo: "CP0002" });
+  const lead2 = await inserirLead({ nome: `Lead Encerra Anda ${info.project.name}`, codigo: meu(info, 5) });
   const caso2 = (await casoDoLead(org, lead2.id))!;
   expect(caso2, "o intake abriu o segundo caso").toBeTruthy();
   expect((await comando("coordenacao", caso2, "designar", { corretor_id: world.roster.a[0] })).status).toBe(200);

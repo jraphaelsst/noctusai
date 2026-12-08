@@ -16,7 +16,10 @@ export interface EuLead {
 }
 
 export interface Corretor { id: string; nome: string }
-export interface Imovel { codigo: string; titulo: string; valor_centavos: number | null }
+/** `referencia` is Vista's reference (e.g. ONE0000), apart from the ad title; null for a launch name that has no Vista record (then `titulo` is the name). */
+export interface Imovel { codigo: string; titulo: string; valor_centavos: number | null; referencia?: string | null }
+/** Who attends a property first: the main broker Vista named (`vista`); `padrao` = Vista did not inform, the org's stand-in (never shown as a captador). */
+export interface Captador { id: string; nome: string; origem: "vista" | "padrao" }
 
 export interface ItemLead {
   id: string;
@@ -84,6 +87,14 @@ export interface CasoLead {
   encerramento: Encerramento | null;
   caso_anterior_id: string | null;
   perfil: Record<string, string>;
+  /** What the campaign already tells (labelled "da campanha"); a key the person answered is not here. */
+  perfil_campanha?: Record<string, string>;
+  /** The free next step written for THIS lead, and the standard wording behind it. */
+  passo_livre?: string | null;
+  passo_padrao?: string | null;
+  captador?: Captador | null;
+  /** Who a lead waits under until it is distributed (derived; no broker yet). */
+  responsavel?: Corretor | null;
   historico: LinhaHistorico[];
   acoes: Acao[];
   processos: string[];

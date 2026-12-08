@@ -87,7 +87,11 @@ def _rodada(r: Rodada, nomes: Mapping[str, Mapping[str, Any]], textos: Mapping[s
             "criado_por": {"nome": _nome(nomes, r.criado_por)}, "resposta": r.resposta, "respondida_em": r.respondida_em}
 
 
-def _estado_regua(chave: str, estado: str) -> str:
+def _estado_regua(p: Processo, chave: str, estado: str) -> str:
+    """A CLOSED sale (`encerrado`) has every track done, whatever state it stopped in: a state that used to be final and now has a next step (rev10)
+    must not reopen a sale that was already closed. A cancelled sale keeps its tracks as they were."""
+    if p.estado == "encerrado":
+        return "concluida"
     t = pack.trilha(chave)
     return "concluida" if estado in t.estados_finais else ("nao_iniciada" if estado == t.estado_inicial else "em_andamento")
 
@@ -98,7 +102,7 @@ def regua(p: Processo) -> list[dict[str, Any]]:
         tr = p.trilhas.get(t.chave)
         if tr is None:
             continue
-        est = _estado_regua(t.chave, tr.estado)
+        est = _estado_regua(p, t.chave, tr.estado)
         out.append({"trilha": t.chave, "rotulo": catalog.rotulo_trilha(t.chave), "estado": est,
                     "subetapa": None if est == "nao_iniciada" else {"codigo": tr.estado, "rotulo": catalog.humanizar(tr.estado)}})
     return out
@@ -166,11 +170,11 @@ def ficha(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappin
     for chave, tr in p.trilhas.items():
         defs = pack.trilha(chave).campos
         trilhas[chave] = {
-            "estado": _estado_regua(chave, tr.estado),
+            "estado": _estado_regua(p, chave, tr.estado),
             "subetapa": {"codigo": tr.estado, "rotulo": catalog.humanizar(tr.estado)},
             "campos": _campos_legiveis(tr.campos, defs, textos),
-            "proxima_acao": _proxima(tr.proxima_acao, nomes, textos, hoje, quem=responsavel_atual(p) if p.fase == "em_andamento" else _SEM),
-            "prazo_situacao": prazo_situacao(tr.proxima_acao, hoje),
+            "proxima_acao": None if p.terminal else _proxima(tr.proxima_acao, nomes, textos, hoje, quem=responsavel_atual(p) if p.fase == "em_andamento" else _SEM),
+            "prazo_situacao": "sem_prazo" if p.terminal else prazo_situacao(tr.proxima_acao, hoje),
             "bloqueios": _bloqueios(p, chave),
             "acoes_permitidas": _acoes_permitidas(p, chave, caller),
             "flags": ["itbi_vencido"] if _itbi_vencido(tr, hoje) else [],
@@ -257,13 +261,13 @@ def status(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappi
                "subetapa_didatica": catalog.subetapa_leiga(p.estado) if p.fase == "proposta" else None,
                "explicacao": catalog.explicacao_trilha("proposta")}]
     for chave, tr in p.trilhas.items():
-        est = _estado_regua(chave, tr.estado)
+        est = _estado_regua(p, chave, tr.estado)
         passos.append({"trilha": chave, "rotulo_leigo": catalog.rotulo_leigo_trilha(chave), "estado": est,
                        "subetapa_didatica": None if est == "nao_iniciada" else catalog.subetapa_leiga(tr.estado),
                        "explicacao": catalog.explicacao_trilha(chave)})
     proximos = []
     for chave, tr in p.trilhas.items():
-        if tr.proxima_acao and _estado_regua(chave, tr.estado) != "concluida":
+        if tr.proxima_acao and _estado_regua(p, chave, tr.estado) != "concluida":
             resp = tr.proxima_acao.get("responsavel_user_id")
             proximos.append({"texto_publico": f"{catalog.rotulo_leigo_trilha(chave)}: em andamento.",
                              "responsavel_rotulo": "Você" if resp == caller.user_id else "Equipe", "prazo": tr.proxima_acao.get("prazo"),
@@ -282,7 +286,7 @@ def status(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappi
                            "explicacao": catalog.explicacao_trilha(ep["trilha"]) or ""},
         "passos": passos, "proximos_passos": proximos,
         "o_que_falta": [f"{catalog.rotulo_leigo_trilha(c)}: {catalog.subetapa_leiga(t.estado)}" for c, t in p.trilhas.items()
-                        if _estado_regua(c, t.estado) != "concluida"],
+                        if _estado_regua(p, c, t.estado) != "concluida"],
         "previsao": {"texto": "previsão", "data": futuras[0] if futuras else None},
         # D35: his own process' values and dates (the commission itself is owner-only and never here)
         "valores": ({"valor_proposto_centavos": comp.get("valor_proposto_centavos"), "composicao": comp,

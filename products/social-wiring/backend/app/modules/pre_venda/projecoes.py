@@ -24,6 +24,7 @@ def _muda(r: dict[str, Any], situacao: str, volta_em: Any, em: str) -> None:
     if r["situacao"] != situacao:
         r["situacao_desde"] = em
     r["situacao"], r["volta_em"] = situacao, volta_em
+    r["passo_livre_id"] = None                                  # a standard step completed: back to the standard wording
 
 
 def apply_casos(events: Sequence[StoredEvent], table: MutableMapping[Any, Any]) -> None:
@@ -33,7 +34,7 @@ def apply_casos(events: Sequence[StoredEvent], table: MutableMapping[Any, Any]) 
             row = {"org_id": e.org_id, "caso_id": e.stream_id, "cliente_id": d.get("cliente_id"), "situacao": d.get("situacao_inicial") or "novo",
                    "corretor_id": d.get("corretor_id"), "fonte": d.get("fonte"), "imovel_codigo": d.get("imovel_codigo"),
                    "entrou_em": d.get("entrou_em") or em, "topo_em": d.get("entrou_em") or em, "situacao_desde": em, "volta_em": d.get("volta_em"),
-                   "visitas": 0, "sem_resposta_n": 0, "respondeu_n": 0, "reentradas": 0, "terminal": False, "encerramento": None, "motivo_chave": None,
+                   "passo_livre_id": None, "visitas": 0, "sem_resposta_n": 0, "respondeu_n": 0, "reentradas": 0, "terminal": False, "encerramento": None, "motivo_chave": None,
                    "caso_anterior_id": d.get("caso_anterior_id"), "versao": e.version, "atualizado_em": em}
             table.setdefault(e.stream_id, row)
             _unico_aberto(table, table[e.stream_id])
@@ -65,7 +66,13 @@ def apply_casos(events: Sequence[StoredEvent], table: MutableMapping[Any, Any]) 
             r["respondeu_n"] += 1
             _muda(r, "com_corretor", d["volta_em"], em)
         elif t == "adiado":
+            r["volta_em"], r["passo_livre_id"] = d["volta_em"], None
+        elif t == "retorno_remarcado":
             r["volta_em"] = d["volta_em"]
+        elif t == "proximo_passo_escrito":
+            r["passo_livre_id"] = d.get("passo_id")
+        elif t == "proximo_passo_limpo":
+            r["passo_livre_id"] = None
         elif t == "situacao_conferida":
             if d["situacao"] == "visitou":
                 r["visitas"] += 1

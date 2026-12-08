@@ -1,0 +1,151 @@
+{
+  "request": {
+    "body": {
+      "nome": "Cliente Manual",
+      "origem": "site",
+      "telefone": "(11) 98888-0202"
+    },
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/leads"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "caso": {
+          "acoes": [
+            {
+              "campos": [
+                {
+                  "chave": "motivo_chave",
+                  "obrigatorio": true,
+                  "opcoes": [
+                    {
+                      "rotulo": "Sem interesse",
+                      "valor": "sem_interesse"
+                    }
+                  ],
+                  "tipo": "enum"
+                },
+                {
+                  "chave": "motivo",
+                  "obrigatorio": false,
+                  "tipo": "texto"
+                }
+              ],
+              "comando": "encerrar",
+              "rotulo": "Encerrar"
+            },
+            {
+              "campos": [
+                {
+                  "chave": "processo_id",
+                  "obrigatorio": true,
+                  "tipo": "uuid"
+                }
+              ],
+              "comando": "registrar_proposta",
+              "rotulo": "Fazer proposta"
+            },
+            {
+              "campos": [
+                {
+                  "chave": "texto",
+                  "obrigatorio": true,
+                  "tipo": "texto_longo"
+                }
+              ],
+              "comando": "anotar",
+              "rotulo": "Anotar"
+            },
+            {
+              "campos": [
+                {
+                  "chave": "campos",
+                  "obrigatorio": false,
+                  "tipo": "objeto"
+                }
+              ],
+              "comando": "salvar_perfil",
+              "rotulo": "Salvar perfil"
+            }
+          ],
+          "atrasado_dias": 0,
+          "captador": null,
+          "caso_anterior_id": null,
+          "cliente": {
+            "nome": "Cliente Manual",
+            "telefone": "(11) 98888-0202"
+          },
+          "corretor": {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "nome": "Corretor A"
+          },
+          "encerramento": null,
+          "entrou_em": "2026-12-01T12:00:00+00:00",
+          "historico": [
+            {
+              "autor": "Gerente Teste",
+              "quando": "2026-12-01T12:00:00+00:00",
+              "texto": "O cliente entrou em contato de novo"
+            },
+            {
+              "autor": "Coord Teste",
+              "quando": "2026-12-01T12:00:00+00:00",
+              "texto": "Lead cadastrado à mão"
+            }
+          ],
+          "id": "00000000-0000-4000-8000-000000000001",
+          "imovel": {
+            "codigo": "AP001",
+            "referencia": "AP001",
+            "titulo": "Apartamento 3 quartos",
+            "valor_centavos": 45000000
+          },
+          "origem": {
+            "fonte": "zap",
+            "rotulo": "ZAP"
+          },
+          "passo_livre": null,
+          "passo_padrao": "Escolher o corretor",
+          "perfil": {},
+          "perfil_campanha": {
+            "imovel_visto": "Apartamento 3 quartos (AP001)"
+          },
+          "processos": [],
+          "proposta_sugerida": {
+            "cliente_id": "00000000-0000-4000-8000-000000000003",
+            "cliente_nome": "Cliente Manual",
+            "corretor_id": "00000000-0000-4000-8000-000000000004",
+            "corretor_nome": "Corretor A",
+            "imovel_codigo": "AP001",
+            "imovel_titulo": "Apartamento 3 quartos",
+            "valor_centavos": 45000000
+          },
+          "proximo_passo": null,
+          "reentrada_em": "2026-12-01T12:00:00+00:00",
+          "reentradas": 1,
+          "responsavel": null,
+          "rotulo": "Novo",
+          "situacao": "novo",
+          "situacao_desde": "2026-12-01T12:00:00+00:00",
+          "tarefa": "Escolher o corretor",
+          "terminal": false,
+          "versao": 2,
+          "visita_em": null,
+          "visitas": 0,
+          "volta_em": null
+        },
+        "caso_id": "00000000-0000-4000-8000-000000000001",
+        "cliente_id": "00000000-0000-4000-8000-000000000003",
+        "lead_id": "00000000-0000-4000-8000-000000000002",
+        "origem": {
+          "label": "Site",
+          "slug": "site"
+        },
+        "reentrada": true,
+        "situacao": "novo"
+      }
+    },
+    "status": 200
+  }
+}

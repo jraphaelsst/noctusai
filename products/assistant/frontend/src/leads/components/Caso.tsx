@@ -4,13 +4,14 @@
  * is a new look: it is the same record page as a sale.
  */
 import { useEffect, useRef, useState } from "react";
-import { MoreHorizontal } from "lucide-react";
+import { CalendarDays, MoreHorizontal, Pencil } from "lucide-react";
 import { BackLink, DetailColumns, DetailTitle, FactsBox, StageBar, WORK_SECONDARY_TRIGGER, WorkBox } from "@noctusai/lib/components";
 
 import { Btn, Meta, cx } from "@/processos/components/ui";
 import { fData, fDataHora, plural } from "@/processos/format";
 import type { Acao, CasoLead, ConfiguracaoLead } from "../types";
 import { fTelefone } from "../datas";
+import { comoChegou, podeIcone } from "../ficha";
 import { PASSOS, PilulaSituacao, infoDe } from "../status";
 import { perguntaDe } from "./ProximoPasso";
 
@@ -73,12 +74,18 @@ function Etapas({ c }: { c: CasoLead }) {
   );
 }
 
+/** The ad title and, apart from it, the Vista reference (a launch name has none: it is just the name). */
+export function ImovelDoTitulo({ imovel }: { imovel: CasoLead["imovel"] }) {
+  if (!imovel) return <>Sem imóvel</>;
+  return <>{imovel.referencia ? <span className="mr-2 inline-block rounded-md bg-muted px-1.5 py-0.5 text-sm font-semibold tabular-nums text-foreground" data-testid="referencia">{imovel.referencia}</span> : null}{imovel.titulo}</>;
+}
+
 export function CabecalhoLead({ caso, voltar, aoEscolher, comMenu, children }: { caso: CasoLead; voltar: string; aoEscolher: (comando: string) => void; comMenu: boolean; children?: React.ReactNode }) {
   return (
     <header data-testid="cabecalho">
       <BackLink to={voltar}>← Voltar para a lista</BackLink>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <DetailTitle title={caso.cliente.nome} subtitle={caso.imovel?.titulo ?? "Sem imóvel"} />
+        <DetailTitle title={caso.cliente.nome} subtitle={<ImovelDoTitulo imovel={caso.imovel} />} />
         <div className="flex flex-wrap items-center gap-3">
           <PilulaSituacao situacao={caso.situacao} rotulo={caso.rotulo} grande />
           <MaisOpcoes itens={comMenu ? itensDoMenu(caso) : []} aoEscolher={aoEscolher} />
@@ -107,12 +114,32 @@ export function Contato({ telefone }: { telefone: string | null }) {
   );
 }
 
-export function ResumoLead({ caso, children }: { caso: CasoLead; children: React.ReactNode }) {
+/** A small icon button beside a fact of "Detalhes": discreet, a 46 px target that does not grow the row, always with a name for screen readers. */
+function IconeDeFato({ nome, aoClicar, children }: { nome: string; aoClicar: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" aria-label={nome} title={nome} onClick={aoClicar}
+      className="-my-3 ml-1 inline-flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-primary/55">
+      {children}
+    </button>
+  );
+}
+
+const comIcone = (texto: React.ReactNode, icone: React.ReactNode) => <span className="inline-flex items-center justify-end">{texto}{icone}</span>;
+
+export function ResumoLead({ caso, children, aoAbrir }: { caso: CasoLead; children: React.ReactNode; aoAbrir?: (comando: string) => void }) {
   const aberto = caso.situacao !== "proposta" && caso.situacao !== "encerrado";
+  const remarca = !!aoAbrir && podeIcone(caso, "remarcar");
+  const escreve = !!aoAbrir && podeIcone(caso, "definir_passo");
+  const data = aberto && caso.volta_em ? fData(caso.volta_em) : null;
+  const passo = caso.passo_livre ?? (escreve ? caso.passo_padrao ?? null : null);
   const fatos: [string, React.ReactNode][] = [
     ["Corretor", caso.corretor?.nome ?? null],
-    ["Imóvel", caso.imovel ? `${caso.imovel.titulo} (${caso.imovel.codigo})` : null],
-    ["Próxima data", aberto && caso.volta_em ? fData(caso.volta_em) : null],
+    ["Responsável", !caso.corretor && caso.responsavel ? caso.responsavel.nome : null],
+    ["Captador", caso.captador ? (caso.captador.origem === "padrao" ? `${caso.captador.nome} (padrão)` : caso.captador.nome) : null],
+    ["Referência", caso.imovel?.referencia ?? null],
+    ["Imóvel", caso.imovel ? caso.imovel.titulo : null],
+    ["Próxima data", data ? (remarca ? comIcone(data, <IconeDeFato nome="Mudar a próxima data" aoClicar={() => aoAbrir!("remarcar")}><CalendarDays className="h-4 w-4" aria-hidden="true" /></IconeDeFato>) : data) : null],
+    ["Próximo passo", passo ? (escreve ? comIcone(passo, <IconeDeFato nome="Escrever o próximo passo" aoClicar={() => aoAbrir!("definir_passo")}><Pencil className="h-4 w-4" aria-hidden="true" /></IconeDeFato>) : passo) : null],
     ["Visita", caso.visita_em && caso.situacao === "visita_marcada" ? fData(caso.visita_em) : null],
     ["Visitas feitas", caso.visitas > 0 ? String(caso.visitas) : null],
     ["Telefone", <Contato key="tel" telefone={caso.cliente.telefone} />],
@@ -131,7 +158,9 @@ export function ClienteLead({ caso, configuracao, aoEditar }: { caso: CasoLead; 
   const criterios = configuracao?.criterios ?? [];
   const valor = (k: string, v: string) => criterios.find((c) => c.chave === k)?.opcoes?.find((o) => o.valor === v)?.rotulo ?? v;
   const perfil: [string, string][] = Object.entries(caso.perfil).filter(([, v]) => v).map(([k, v]) => [criterios.find((c) => c.chave === k)?.rotulo ?? k, valor(k, v)]);
-  const chegou = caso.origem.rotulo ? caso.origem.rotulo.charAt(0).toUpperCase() + caso.origem.rotulo.slice(1) : null;
+  const chegou = comoChegou(caso);
+  // What the campaign already tells, in the order of the questions; a person's own answer is never here (the server leaves it out).
+  const campanha: [string, string][] = criterios.filter((c) => caso.perfil_campanha?.[c.chave] && !caso.perfil[c.chave]).map((c) => [c.rotulo, caso.perfil_campanha![c.chave]!]);
   return (
     <div className="grid items-start gap-6 md:grid-cols-2" data-testid="aba-cliente">
       <FactsBox id="cli-h" title="Sobre o cliente" facts={[
@@ -149,7 +178,17 @@ export function ClienteLead({ caso, configuracao, aoEditar }: { caso: CasoLead; 
               <div key={k} className="flex justify-between gap-4 border-b border-border py-[9px] last:border-0"><dt className="text-muted-foreground">{k}</dt><dd className="text-right font-semibold [overflow-wrap:anywhere]">{v}</dd></div>
             ))}
           </dl>
-        ) : <Meta>{PERFIL_VAZIO}</Meta>}
+        ) : campanha.length ? null : <Meta>{PERFIL_VAZIO}</Meta>}
+        {campanha.length ? (
+          <>
+            <h3 className="mb-1 mt-4 text-[15px] font-semibold text-muted-foreground">Da campanha</h3>
+            <dl data-testid="perfil-campanha">
+              {campanha.map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-4 border-b border-border py-[9px] last:border-0"><dt className="text-muted-foreground">{k}</dt><dd className="text-right font-semibold [overflow-wrap:anywhere]">{v}</dd></div>
+              ))}
+            </dl>
+          </>
+        ) : null}
         {aoEditar ? <Btn type="button" variant="outline" className="mt-4" onClick={aoEditar}>{perfil.length ? "Editar" : "Preencher"}</Btn> : null}
       </WorkBox>
     </div>

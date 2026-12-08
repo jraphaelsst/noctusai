@@ -140,6 +140,7 @@ export async function contratoPelaTela(page: Page, venda: Venda, nome: string, q
 export async function propostaPelaTela(page: Page, o: { codigo: string; comprador: string; corretor: string; financiado: boolean }): Promise<Venda> {
   await page.goto("/processos/novo");
   await expect(page.getByRole("heading", { name: "Nova proposta" })).toBeVisible();
+  // a property outside the first 20 is found by TYPING its code, once: the page keeps what is typed while the role and nav settle.
   await page.locator("#np-imovel-busca").fill(o.codigo);
   await page.getByRole("button", { name: new RegExp(o.codigo) }).click();
   await page.locator("#np-comprador").fill(o.comprador);

@@ -44,8 +44,20 @@ PERMISSOES: dict[str, frozenset[str]] = {
     "conferir": frozenset({GE}),
     "anotar": frozenset({CO, GE}),
     "salvar_perfil": frozenset({CO, GE}),
+    # the two icons of "Detalhes": the roles that work the case's CURRENT situation (see `domain.pode_no_caso`), never a stage move
+    "remarcar": frozenset({CO, GE}),
+    "definir_passo": frozenset({CO, GE}),
 }
 COMANDOS = tuple(PERMISSOES)
+#: commands that only annotate the case (never move its stage, never touch the standard buttons)
+COMANDOS_SEM_ETAPA = ("anotar", "salvar_perfil", "remarcar", "definir_passo")
+#: the free-text "next step" of ONE case (a note of what to do next; the standard steps stay mandatory and identical for everyone)
+PASSO_LIVRE_MAX = 300
+#: who adds a lead by hand (`POST /leads`, not a case command): the same working roles as `anotar`; DONO may always; ADMIN only reads
+PODE_CRIAR_LEAD = frozenset({CO, GE})
+#: the lead sources shown first when choosing where a lead came from: portals and Meta (what the owner asked for); the rest keep their own order
+ORIGENS_EM_DESTAQUE_CATEGORIAS = ("portal",)
+ORIGENS_EM_DESTAQUE_PREFIXOS = ("meta",)
 
 #: command -> the event it appends. They record what the broker REPORTED to the person who asked (nothing is sent to anyone).
 EVENTO_DO_COMANDO: dict[str, tuple[str, ...]] = {
@@ -53,6 +65,7 @@ EVENTO_DO_COMANDO: dict[str, tuple[str, ...]] = {
     "continuar_conversa": ("conversa_continuada",), "marcar_sem_resposta": ("cliente_sem_resposta",), "cliente_respondeu": ("cliente_respondeu",),
     "tentar_depois": ("adiado",), "encerrar": ("caso_encerrado",), "reabrir": ("caso_reaberto",), "registrar_proposta": ("proposta_vinculada",),
     "conferir": ("situacao_conferida",), "anotar": ("anotacao_registrada",), "salvar_perfil": ("perfil_atualizado",),
+    "remarcar": ("retorno_remarcado",), "definir_passo": ("proximo_passo_escrito", "proximo_passo_limpo"),
 }
 #: events only the intake/reconcile job (actor_kind=system) appends
 EVENTOS_DO_SISTEMA = ("lead_recebido", "reentrada_registrada", "cliente_unificado", "pessoa_removida")

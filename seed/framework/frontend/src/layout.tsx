@@ -101,6 +101,12 @@ export interface LayoutEnrichment {
   roleLabel?: string;
   /** Extra nav groups to add conditionally (e.g. admin panel) */
   extraNavGroups?: NavGroupWithRoute[];
+  /**
+   * Replaces the base nav groups when the nav depends on who the user is (role, module). The nav changes, the Layout
+   * component does not: a product must never swap between several `createProductLayout()` results by role, because a
+   * different component type at the same spot unmounts the page below it and drops what the user was typing.
+   */
+  navGroups?: NavGroupWithRoute[];
   /** Override the effective dev role for page visibility (e.g. "dev" to show dev pages) */
   effectiveDevRole?: string | null;
   /** Whether the enrichment data is still loading */
@@ -409,13 +415,15 @@ export function createProductLayout(config: ProductLayoutConfig) {
     const effectiveRole = enrichment.effectiveDevRole ?? ssoCtx.org.role;
 
     // Merge base nav groups + conditional extra groups from enrichment
+    const baseGroups = enrichment.navGroups ?? navGroupsWithRoutes;
+    const baseFallback = enrichment.navGroups ? (stripNavRoutes(enrichment.navGroups) as NavGroup[]) : navGroupsFallback;
     const allNavGroups = enrichment.extraNavGroups?.length
-      ? [...navGroupsWithRoutes, ...enrichment.extraNavGroups]
-      : navGroupsWithRoutes;
+      ? [...baseGroups, ...enrichment.extraNavGroups]
+      : baseGroups;
 
     const allNavFallback = enrichment.extraNavGroups?.length
-      ? [...navGroupsFallback, ...stripNavRoutes(enrichment.extraNavGroups) as NavGroup[]]
-      : navGroupsFallback;
+      ? [...baseFallback, ...stripNavRoutes(enrichment.extraNavGroups) as NavGroup[]]
+      : baseFallback;
     const navGroups = filterNavByFronts((statusPaginas?.length
       ? filterNavByPageStatus(allNavGroups, statusPaginas, effectiveRole)
       : allNavFallback) as any[], fronts) as NavGroup[];

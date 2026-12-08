@@ -70,7 +70,7 @@ def construir() -> dict[str, dict[str, Any]]:
     m = Mundo()
     g = Colecao()
     m.configurar(motivos=[{"chave": "sem_interesse", "rotulo": "Sem interesse"}, {"chave": "comprou_outro", "rotulo": "Comprou com outra pessoa"}],
-                 entrada={"ativo": True, "desde": DESDE.isoformat(), "conferir_ate": "2026-12-07", "fontes": ["meta"]})
+                 entrada={"ativo": True, "desde": DESDE.isoformat(), "conferir_ate": "2026-12-07", "fontes": ["meta"], "responsavel_id": BR_A})
 
     g.cap("eu_coordenacao", m.get("/eu", COORD))
     g.cap("eu_membro_sem_papel", m.get("/eu", MEMBRO))
@@ -124,6 +124,26 @@ def construir() -> dict[str, dict[str, Any]]:
     g.cap("lista_tarefas_dono", m.get("?aba=tarefas", DONO))
     cmd("conferir", {"situacao": "visita_marcada", "data": m.dia(2), "corretor_id": BR_B}, GERENTE, caso=antigo)
 
+    # the ficha of a campaign lead: the reference apart, the campaign answers, the captador, who it waits under; then the two icons
+    versao = lambda c: m.servico.carregar(ORG, c).versao  # noqa: E731
+    m.fontes.adicionar_imovel(ORG, "AP004", "Casa de condomínio com piscina", 90000000, dormitorios=3, cidade="Cotia", finalidades=["venda"])
+    m.fontes.adicionar_corretor_do_imovel(ORG, "AP004", BR_A, papel="parceiro", vista_codigo="10", nome="Corretor A")
+    m.fontes.adicionar_corretor_do_imovel(ORG, "AP004", BR_B, papel="principal", principal_origem="vista", vista_codigo="20", nome="Corretor B")
+    campanha = m.caso(imovel="AP004")
+    m.fontes.leads[-1]["qualificacao_form"] = {"orcamento_texto": "Até R$ 900 mil", "fase_compra_texto": "Pesquisando",
+                                               "regiao_interesse": {"pergunta": "Qual região?", "resposta": "Granja Viana", "confirmou": None}}
+    g.cap("imovel_ficha", m.get("/imoveis/AP004", COORD))
+    g.cap("ficha_campanha", m.get(f"/{campanha}", COORD))
+    m.ok(campanha, "designar", {"corretor_id": BR_B}, COORD)
+    m.relogio.avancar(days=1)
+    cmd("remarcar", {"volta_em": m.dia(5)}, GERENTE, caso=campanha)
+    cmd("definir_passo", {"texto": "Mandar a planta pelo WhatsApp do corretor"}, GERENTE, caso=campanha)
+    m.relogio.avancar(days=6)                                                  # the new due day arrived: the row now carries the free wording
+    g.cap("lista_tarefas_passo_livre", m.get("?aba=tarefas", GERENTE))
+    cmd("definir_passo", {"texto": ""}, GERENTE, "cmd_definir_passo_limpar", caso=campanha)
+    g.cap("err_403_remarca_coordenacao", m.chamar("POST", f"/{campanha}/comandos/remarcar", COORD, {"volta_em": m.dia(7), "expected_version": versao(campanha)}))
+    g.cap("err_422_remarcar_passado", m.chamar("POST", f"/{campanha}/comandos/remarcar", GERENTE, {"volta_em": m.dia(-1), "expected_version": versao(campanha)}))
+
     novo = m.caso(imovel="AP003")
     g.cap("lista_todos_filtrada", m.get(f"?aba=todos&corretor={BR_A}&situacao=visita_marcada", LEITOR))
     g.cap("lista_busca", m.get("?aba=todos&q=AP001", DONO))
@@ -147,6 +167,14 @@ def construir() -> dict[str, dict[str, Any]]:
     g.cap("err_422_data_passada", m.chamar("POST", f"/{novo}/comandos/marcar_visita", GERENTE, {"data": m.dia(-1), "expected_version": versao(novo)}))
     g.cap("err_422_volta_hoje", m.chamar("POST", f"/{novo}/comandos/tentar_depois", GERENTE, {"volta_em": m.dia(0), "expected_version": versao(novo)}))
     g.cap("err_422_campo", m.chamar("POST", f"/{novo}/comandos/salvar_perfil", GERENTE, {"campos": {"inexistente": "x"}, "expected_version": versao(novo)}))
+
+    # a lead added by hand: the sources to choose from, the case at once, the same person again (a re-entry), a refused source
+    g.cap("origens", m.get("/origens", COORD))
+    lead_novo = {"nome": "Cliente Manual", "telefone": "(11) 98888-0202", "origem": "zap", "imovel_codigo": "AP001", "corretor_id": BR_A}
+    g.cap("lead_novo", m.chamar("POST", "/leads", COORD, lead_novo))
+    g.cap("lead_reentrada", m.chamar("POST", "/leads", GERENTE, {"nome": "Cliente Manual", "telefone": "(11) 98888-0202", "origem": "site"}))
+    g.cap("err_422_origem", m.chamar("POST", "/leads", COORD, {**lead_novo, "origem": "nao-existe"}))
+    g.cap("err_403_leitor_nao_cria", m.chamar("POST", "/leads", LEITOR, lead_novo))
     return g.itens
 
 
