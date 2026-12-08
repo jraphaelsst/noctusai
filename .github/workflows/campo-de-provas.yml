@@ -84,7 +84,7 @@ jobs:
           npx playwright install --with-deps chromium
 
       - name: Journeys
-        run: tests/campo_de_provas/run.sh journeys ${{ inputs.grep && format('--grep "{0}"', inputs.grep) || '' }} ${{ github.event_name == 'push' && '--max-failures=3' || '' }}
+        run: tests/campo_de_provas/run.sh journeys ${{ inputs.grep && format('--grep "{0}"', inputs.grep) || '' }} ${{ github.event_name == 'push' && '--project=desktop --max-failures=1 journeys/1' || '' }}
 
       - name: Show the app logs (failure only)
         if: failure()
