@@ -3,7 +3,7 @@ import { Listas, conferirNasDuas, irParaAba, naLista, noQuadro, vista, type Modu
 import { caso, casoDoLead, comando, configurar, darPapeis, hojeSP, inserirLead } from "../support/leads";
 import { comoPessoa } from "../support/pessoas";
 import { confirmarValorSeAparecer, contratoPelaTela, carregada, passoPelaTela, propostaPelaTela } from "../support/telas";
-import { Venda, tokenAal2 } from "../support/venda";
+import { Venda } from "../support/venda";
 import { entrar, world } from "../support/world";
 
 // THE CARD WALKS. After EVERY click of a sale or a lead -- and without loading the page again -- the person goes back inside the app and the
@@ -127,7 +127,6 @@ async function vendaInteira(browser: any, info: any, codigoImovel: string, finan
   const page = await ctx.newPage();
   page.setDefaultTimeout(30_000);
   await entrar(page, "dono");
-  await tokenAal2("aprovador");
   const aprov = await comoPessoa(browser, info, "aprovador");
   const t = nova(page);
   try {
