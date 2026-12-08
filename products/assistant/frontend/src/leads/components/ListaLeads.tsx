@@ -63,10 +63,8 @@ function Cartao({ item }: { item: ItemLead }) {
 
 function Quadro({ itens, so }: { itens: ItemLead[]; so: string | null }) {
   const navigate = useNavigate();
-  const todas = (so === "encerrado" ? ["encerrado" as Situacao] : COLUNAS_ABERTAS).filter((s) => (so ? s === so : true));
-  // Only the columns that have a lead: eight mostly-empty columns put the real ones off the screen. With none at all, keep them (the empty board).
-  const comLead = todas.filter((s) => itens.some((i) => i.situacao === s));
-  const colunas = comLead.length ? comLead : todas;
+  // Every stage of the funnel, the empty ones too (owner, 2026-12-08: the board shows the whole agreed process). A filter on the stage leaves that one column.
+  const colunas = so ? ORDEM_SITUACOES.filter((s) => s === so) : COLUNAS_ABERTAS;
   return (
     <WorkBoard<ItemLead>
       testId="quadro-leads"
@@ -129,7 +127,7 @@ export function ListaLeads({ aba, minhas = false, ativo = true }: { aba: AbaLead
       <Estados
         q={lista}
         skeletonRows={6}
-        isEmpty={(x) => x.itens.length === 0}
+        isEmpty={(x) => x.itens.length === 0 && (visao === "lista" || !ativo)}
         vazio={
           <div className="px-4 py-12 text-center text-muted-foreground" data-testid="lista-vazia">
             {!ativo && aba !== "encerrados" ? "O módulo Leads ainda não está ligado. Quando for ligado, os atendimentos que chegarem aparecem aqui."
@@ -139,7 +137,7 @@ export function ListaLeads({ aba, minhas = false, ativo = true }: { aba: AbaLead
       >
         {(x) => (
           <>
-            {visao === "kanban" ? <Quadro itens={x.itens} so={situacao || null} /> : (
+            {visao === "kanban" ? <Quadro itens={x.itens} so={situacao || (aba === "encerrados" ? "encerrado" : null)} /> : (
               <>
                 <WorkListHead compact data-testid="cabecalho-lista">
                   <span>{minhas ? "O que fazer" : "Situação"}</span><span>Cliente</span><span>Etapa</span><span>Progresso</span><span>Corretor</span><span className="ws-num">Prazo</span>

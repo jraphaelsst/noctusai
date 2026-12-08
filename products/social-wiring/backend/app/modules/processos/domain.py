@@ -168,6 +168,9 @@ class Processo:
     banco_texto_id_final: Optional[str] = None
     cancelamento: Optional[dict[str, Any]] = None
     encerramento: Optional[dict[str, Any]] = None
+    arquivado: bool = False                       # migration 409: out of every list/metric, property freed; the state above is untouched
+    ocupa_imovel: bool = False                    # holds its property (accepted / reopened, until cancelled / refused / withdrawn / retired): what unarchiving restores
+    arquivamento: Optional[dict[str, Any]] = None  # {motivo_texto_id, em, por} of the archiving in force
     participantes: dict[str, Participant] = field(default_factory=dict)
     eventos: list[EventoVisto] = field(default_factory=list)
     minuta_versoes: list[dict[str, Any]] = field(default_factory=list)   # [{n, em, por}] -- the versions live in the stream
@@ -230,6 +233,7 @@ def _apply(p: Processo, e: StoredEvent) -> None:
     elif t == "proposta_expirada" and p.rodadas:
         p.rodadas[-1].resposta, p.rodadas[-1].respondida_em = "expirada", e.occurred_at
     elif t == "proposta_aceita":
+        p.ocupa_imovel = True
         p.modalidade, p.composicao_final = d["modalidade"], d["composicao"]
         p.banco_texto_id_final = d.get("banco_texto_id") or (p.rodadas[-1].banco_texto_id if p.rodadas else None)    # accepted as offered: the round's own
         if p.rodadas:
@@ -237,6 +241,7 @@ def _apply(p: Processo, e: StoredEvent) -> None:
         for chave, estado in (d.get("trilhas") or {}).items():
             p.trilhas[chave] = TrilhaEstado(chave, estado)
     elif t in ("proposta_recusada", "proposta_desistida", "proposta_preterida", "processo_cancelado"):
+        p.ocupa_imovel = False
         resposta = {"proposta_recusada": "recusada", "proposta_desistida": "desistiu"}.get(t)
         if resposta and p.rodadas:
             p.rodadas[-1].resposta, p.rodadas[-1].respondida_em = resposta, e.occurred_at
@@ -244,7 +249,14 @@ def _apply(p: Processo, e: StoredEvent) -> None:
     elif t == "processo_encerrado":
         p.encerramento = {"sem_nota_fiscal": bool(d.get("sem_nota_fiscal")), "motivo_texto_id": d.get("motivo_texto_id"), "em": e.occurred_at, "por": ator}
     elif t == "processo_reaberto":
+        p.ocupa_imovel = True
         p.encerramento = p.cancelamento = None
+    elif t == "processo_arquivado":
+        p.arquivado, p.arquivamento = True, {"motivo_texto_id": d.get("motivo_texto_id"), "em": e.occurred_at, "por": ator}
+        return
+    elif t == "processo_desarquivado":
+        p.arquivado, p.arquivamento = False, None
+        return
     elif t == "proxima_acao_removida" or t.startswith(("acesso_", "comentario_", "financeiro_", "documento_")):
         return
     if "para" in d:
@@ -519,6 +531,7 @@ def _sem_texto_livre(comp: dict[str, Any]) -> dict[str, Any]:
 ACESSO_DO_EVENTO: dict[str, str] = {
     "contraproposta_do_vendedor_registrada": "corretor_p", "contraproposta_do_comprador_registrada": "corretor_p",
     "proposta_reenviada": "corretor_p", "comentario_adicionado": "corretor_p", "processo_reaberto": "dono",
+    "processo_arquivado": "dono", "processo_desarquivado": "dono",
 }
 
 
@@ -557,6 +570,10 @@ def _texto(ctx: Ctx, d: Decisao, nome: str, tipo: str, texto: Optional[str]) -> 
 
 
 def _check_estado(p: Processo, evento: str) -> None:
+    if p.arquivado and evento != "processo_desarquivado":      # an archived case takes ONE command: the way back
+        raise conflict("processo_arquivado")
+    if evento in ("processo_arquivado", "processo_desarquivado"):      # from ANY state, open or ended
+        return
     if p.terminal and evento not in ("comentario_adicionado", "processo_reaberto"):
         raise conflict("processo_encerrado" if p.estado == "encerrado" else "processo_cancelado")
 
@@ -784,6 +801,28 @@ def _h_reaberto(evento: str, body: Mapping[str, Any], p: Processo, caller: Calle
     return d
 
 
+def _h_arquivado(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    """Archiving: the case leaves every list/metric/search and frees its property, nothing is erased. Owner only (`exige_papel`), any state, NO notice.
+    The reason is a text row like every other reason; the event carries its id."""
+    if not str(body.get("motivo") or "").strip():
+        raise invalid("motivo_obrigatorio")
+    d = Decisao()
+    d.eventos.append((evento, {"motivo_texto_id": _texto(ctx, d, "motivo", "motivo", body["motivo"])}))
+    return d
+
+
+def _h_desarquivado(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    """Unarchiving brings the case back as it was. If it held its property and another sale holds it now, it is refused with the same 409 as
+    accepting/reopening (the unique index would refuse it anyway: never dodged)."""
+    if not str(body.get("motivo") or "").strip():
+        raise invalid("motivo_obrigatorio")
+    if p.ocupa_imovel and ctx.outro_aceito_no_imovel:
+        raise conflict("imovel_ja_com_proposta_aceita")
+    d = Decisao()
+    d.eventos.append((evento, {"motivo_texto_id": _texto(ctx, d, "motivo", "motivo", body["motivo"])}))
+    return d
+
+
 def _h_comentario(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
     visib = body.get("visibilidade") or "equipe"
     if visib not in ("status", "equipe"):
@@ -911,6 +950,7 @@ _HANDLERS = {
     "proposta_expirada": _h_expirada, "proposta_renovada": _h_renovada, "proposta_aceita": _h_aceita,
     "proposta_recusada": _h_encerra_proposta, "proposta_desistida": _h_encerra_proposta,
     "processo_encerrado": _h_encerrado, "processo_cancelado": _h_cancelado, "processo_reaberto": _h_reaberto,
+    "processo_arquivado": _h_arquivado, "processo_desarquivado": _h_desarquivado,
     "comentario_adicionado": _h_comentario, "acesso_concedido": _h_acesso, "acesso_revogado": _h_acesso,
     "proxima_acao_definida": _h_proxima_acao, "proxima_acao_removida": _h_proxima_acao,
     "campos_da_trilha_atualizados": _h_campos, pack.CORRECAO_EVENT: _h_correcao,

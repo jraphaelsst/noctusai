@@ -14,7 +14,7 @@ Money is integer centavos, dates ISO `YYYY-MM-DD`, wire types = the pack's (`val
 from __future__ import annotations
 
 from datetime import date
-from typing import Any, Iterable, Mapping, Optional
+from typing import Any, Callable, Iterable, Mapping, Optional
 
 from noctusai_lib.domain.real_estate import processo_venda as pack
 from noctusai_lib.domain.state_machine import Code
@@ -117,7 +117,9 @@ def _confirmar(comando: str, tipo: str, p: Optional[Processo]) -> Optional[str]:
 
 
 def _item(comando: str, trilha: Optional[str], tipo: str, pede: list[dict[str, Any]], bloqueado: Optional[str], aal2: bool = False,
-          p: Optional[Processo] = None) -> dict[str, Any]:
+          p: Optional[Processo] = None, bloqueado_por: Optional[str] = None) -> dict[str, Any]:
+    if bloqueado_por:        # only when set: the holder the caller may open (an owner), so the screen can link to it
+        return {**_item(comando, trilha, tipo, pede, bloqueado, aal2, p), "bloqueado_por": {"processo_id": bloqueado_por}}
     return {"comando": comando, "trilha": trilha, "rotulo": rotulos.rotulo_evento(comando), "tipo": tipo, "pede": pede,
             "bloqueado": bloqueado, "aal2": aal2, "confirmar": _confirmar(comando, tipo, p)}
 
@@ -130,7 +132,21 @@ def _pode(evento: str, caller: Caller, p: Processo) -> bool:
     return True
 
 
-def _da_proposta(p: Processo, caller: Caller, regras: Mapping[str, int]) -> list[dict[str, Any]]:
+Ocupante = Callable[[], Optional[str]]
+OCUPADO_ACEITAR = "Este imóvel já tem outra venda em andamento. Cancele ou conclua essa antes de aceitar esta proposta."
+OCUPADO_REABRIR = "Este imóvel já tem outra venda em andamento. Cancele ou conclua essa antes de reabrir esta venda."
+
+
+def _bloqueio_do_imovel(comando: str, caller: Caller, ocupante: Optional[Ocupante]) -> dict[str, Any]:
+    """`bloqueado` / `bloqueado_por` for the two steps the property can refuse (accept, reopen): ONE indexed read (`processo_indice.ocupa_imovel`),
+    made only now that the step is really listed. The holder's id goes only to a caller who may open any case (staff); the server still refuses."""
+    dono = ocupante() if ocupante is not None else None
+    if not dono:
+        return {"bloqueado": None, "bloqueado_por": None}
+    return {"bloqueado": OCUPADO_ACEITAR if comando == "proposta_aceita" else OCUPADO_REABRIR, "bloqueado_por": dono if caller.is_staff else None}
+
+
+def _da_proposta(p: Processo, caller: Caller, regras: Mapping[str, int], ocupante: Optional[Ocupante] = None) -> list[dict[str, Any]]:
     legais = set(pack.PROCESSO.legal_events(p.estado))
     principal = _PRINCIPAL_DA_PROPOSTA.get(p.estado or "")
     nomes = [e for e in _ORDEM_PROPOSTA if e in legais and _pode(e, caller, p)]
@@ -141,7 +157,8 @@ def _da_proposta(p: Processo, caller: Caller, regras: Mapping[str, int]) -> list
         if dec.code == Code.MISSING_GRANT:
             continue
         tipo = "perigo" if e in _PERIGOSOS else ("principal" if e == principal else "secundario")
-        out.append(_item(e, None, tipo, pede_do(e, regras_itbi=regras, ultima_versao=None), None, p=p))
+        b = _bloqueio_do_imovel(e, caller, ocupante) if e == "proposta_aceita" else {"bloqueado": None, "bloqueado_por": None}
+        out.append(_item(e, None, tipo, pede_do(e, regras_itbi=regras, ultima_versao=None), b["bloqueado"], p=p, bloqueado_por=b["bloqueado_por"]))
     out.sort(key=lambda i: i["tipo"] == "perigo")                    # danger last, the rest keeps its order
     return out
 
@@ -188,17 +205,19 @@ def _das_trilhas(p: Processo, caller: Caller, regras: Mapping[str, int], ultima_
     return out
 
 
-def _lista(p: Processo, caller: Caller, regras_itbi: Mapping[str, int]) -> list[dict[str, Any]]:
+def _lista(p: Processo, caller: Caller, regras_itbi: Mapping[str, int], ocupante: Optional[Ocupante] = None) -> list[dict[str, Any]]:
     """The ordered list of steps THIS caller may take now (most likely first). The corretor's list is the same function: it is just
     shorter, because `exige_papel` removes whatever a corretor may not do."""
-    if not p.existe:
+    if not p.existe or p.arquivado:       # an archived case offers nothing (its one way back is `processo_desarquivado`, owner only, outside this list)
         return []
     if p.terminal:
         if caller.is_dono and p.trilhas and p.estado in ("encerrado", "cancelado"):
-            return [_item("processo_reaberto", None, "secundario", pede_do("processo_reaberto", regras_itbi=regras_itbi, ultima_versao=None), None, p=p)]
+            b = _bloqueio_do_imovel("processo_reaberto", caller, ocupante) if p.estado == "cancelado" else {"bloqueado": None, "bloqueado_por": None}
+            return [_item("processo_reaberto", None, "secundario", pede_do("processo_reaberto", regras_itbi=regras_itbi, ultima_versao=None), b["bloqueado"],
+                          p=p, bloqueado_por=b["bloqueado_por"])]
         return []
     if p.fase == "proposta":
-        return _da_proposta(p, caller, regras_itbi)
+        return _da_proposta(p, caller, regras_itbi, ocupante)
     if p.fase != "em_andamento":
         return []
     ultima = max((v["n"] for v in p.minuta_versoes), default=None)
@@ -212,9 +231,9 @@ def _lista(p: Processo, caller: Caller, regras_itbi: Mapping[str, int]) -> list[
     return itens
 
 
-def passos_possiveis(p: Processo, caller: Caller, *, regras_itbi: Mapping[str, int]) -> list[dict[str, Any]]:
+def passos_possiveis(p: Processo, caller: Caller, *, regras_itbi: Mapping[str, int], ocupante: Optional[Ocupante] = None) -> list[dict[str, Any]]:
     """`_lista` with the rule "at most ONE `principal`": the first one stays (the thing to do now), any other becomes `secundario`."""
-    itens, visto = _lista(p, caller, regras_itbi), False
+    itens, visto = _lista(p, caller, regras_itbi, ocupante), False
     for it in itens:
         if it["tipo"] == "principal":
             if visto:

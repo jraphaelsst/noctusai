@@ -162,12 +162,23 @@ class ProcessoServico:
         """Staff: 404 for an unknown id. Corretor: 403 `sem_acesso` for an unknown id AND for a case he does not participate in
         (no existence oracle)."""
         p = self.carregar(caller.org_id, pid)
+        if p.arquivado and not caller.is_dono:       # an archived case exists only for the owner (read-only); for everyone else it is as if it never did
+            if caller.is_staff:
+                raise DomainError(404, "processo_nao_encontrado")
+            raise forbidden("sem_acesso")
         if caller.is_staff:
             if not p.existe:
                 raise DomainError(404, "processo_nao_encontrado")
             return p
         if not p.existe or not p.eh_participante(caller.user_id):
             raise forbidden("sem_acesso")
+        return p
+
+    @staticmethod
+    def exige_gravavel(p: Processo) -> Processo:
+        """An archived case is read-only: every write that does not go through `decidir` (financeiro, documents, minuta, read cursor) is refused."""
+        if p.arquivado:
+            raise conflict("processo_arquivado")
         return p
 
     def _nomes(self, org_id: str, ids: set[str], grants: Optional[dict[str, frozenset[str]]] = None) -> dict[str, dict[str, Any]]:
@@ -267,6 +278,8 @@ class ProcessoServico:
 
             MinutaServico(self).antes_de_aprovar(caller, p, body)
         res = self._aplicar(caller, p, dec, chave, ctx, esperado=p.versao if esperado is not None else ANY_VERSION)
+        if evento == "processo_arquivado":                    # what was still waiting to go out about this case never goes out (the archiving itself tells nobody)
+            self.repo.silenciar_pendentes(caller.org_id, p.id)
         self._guardar(caller, chave, h, res)
         return res
 
@@ -355,6 +368,10 @@ class ProcessoServico:
         ids.update(r.criado_por or "" for r in p.rodadas)
         return ids
 
+    def _ocupante(self, caller: Caller, p: Processo) -> Callable[[], Optional[str]]:
+        """Who holds this case's property, read LAZILY (only when the accept / reopen step is actually listed: one indexed read, none on the lists)."""
+        return lambda: self.repo.imovel_ocupado_por(caller.org_id, p.imovel_codigo, exceto=p.id) if p.imovel_codigo else None
+
     def ficha(self, caller: Caller, p: Processo) -> dict[str, Any]:
         nomes = self._nomes(caller.org_id, self._contexto_de_nomes(p))
         textos = self.repo.ler_textos(caller.org_id, sorted(views.ids_de_texto(p)))
@@ -367,7 +384,7 @@ class ProcessoServico:
         out = views.ficha(p, caller=caller, hoje=self.hoje(), nomes=nomes, textos=textos,
                           imovel=self.repo.ler_imovel(caller.org_id, p.imovel_codigo) if p.imovel_codigo else None,
                           concorrentes=concorrentes, nao_vistos=self._nao_vistos(caller, p.id))
-        out["passos_possiveis"] = passos.passos_possiveis(p, caller, regras_itbi=self.regras_itbi)
+        out["passos_possiveis"] = passos.passos_possiveis(p, caller, regras_itbi=self.regras_itbi, ocupante=self._ocupante(caller, p))
         out["agora"] = passos.agora(p, hoje=self.hoje(), nomes=nomes, mostrar_quem=True)
         return out
 
@@ -378,7 +395,7 @@ class ProcessoServico:
         out = views.status(p, caller=caller, hoje=self.hoje(), nomes=nomes, textos=textos, comentarios=publicos,
                            imovel=self.repo.ler_imovel(caller.org_id, p.imovel_codigo) if p.imovel_codigo else None,
                            nao_vistos=self._nao_vistos(caller, p.id))
-        out["passos_possiveis"] = passos.passos_possiveis(p, caller, regras_itbi=self.regras_itbi)      # limited to what THIS caller may do
+        out["passos_possiveis"] = passos.passos_possiveis(p, caller, regras_itbi=self.regras_itbi, ocupante=self._ocupante(caller, p))      # limited to what THIS caller may do
         out["agora"] = passos.agora(p, hoje=self.hoje(), nomes=nomes, mostrar_quem=caller.is_staff)
         return out
 
@@ -622,7 +639,7 @@ class ProcessoServico:
     # ------------------------------------------------------------------ reading cursor
 
     def visto(self, caller: Caller, pid: str, ate_versao: Optional[int]) -> dict[str, Any]:
-        p = self.exige_acesso(caller, pid)
+        p = self.exige_gravavel(self.exige_acesso(caller, pid))
         out = self.cursor.advance(caller.org_id, caller.user_id, STREAM, p.id, p.versao if ate_versao is None else ate_versao)
         if not out.ok:
             raise DomainError(404 if caller.is_staff else 403, "processo_nao_encontrado" if caller.is_staff else "sem_acesso")
@@ -675,7 +692,7 @@ class ProcessoServico:
 
     def gravar_financeiro(self, caller: Caller, pid: str, corpo: dict[str, Any], chave: str, h: str) -> Resultado:
         self._exige_dono(caller)
-        p = self.exige_acesso(caller, pid)
+        p = self.exige_gravavel(self.exige_acesso(caller, pid))
         if (r := self._replay(caller, chave, h)) is not None:
             return r
         try:

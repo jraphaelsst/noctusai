@@ -29,6 +29,7 @@
           "fase": "em_andamento",
           "estado": "em_andamento",
           "modalidade": "financiado",
+          "arquivado": false,
           "desfecho": null,
           "status": {
             "codigo": "sinal",
@@ -457,6 +458,8 @@
             "conceder_acesso": true,
             "encerrar": true,
             "reabrir": false,
+            "arquivar": false,
+            "desarquivar": false,
             "ver_financeiro": false,
             "definir_responsavel_prazo": true
           },

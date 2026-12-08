@@ -24,6 +24,7 @@ MENSAGENS: dict[str, str] = {
     "guarda_nao_satisfeita": "Falta concluir uma etapa anterior.",
     "processo_encerrado": "Este processo está encerrado.",
     "processo_cancelado": "Este processo está cancelado.",
+    "processo_arquivado": "Este processo está arquivado. Só o dono pode desarquivar.",
     "participante_ja_existe": "Esta pessoa já acompanha o processo.",
     "imovel_ja_com_proposta_aceita": "Já existe proposta aceita para este imóvel.",
     "idempotency_key_obrigatoria": "Informe o cabeçalho Idempotency-Key.",
