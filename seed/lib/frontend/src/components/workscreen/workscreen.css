@@ -1,0 +1,94 @@
+/*
+ * The work-screen kit's look (KB § PATTERNS/frontend/work-screen-standard.md). Everything is under `.ws`; a product imports this
+ * file once (`@import "@noctusai/lib/components/workscreen/workscreen.css"`) and puts the `ws` class on the screen root (the kit's `WorkScreen` does it;
+ * the drawer and dialog carry it too, because a portal leaves the page that owns it).
+ *
+ * The sizes below are the standard's limits and are locked by `workscreen.test.tsx` (`tokens.ts` holds the same numbers):
+ * 16 px text, 14 px secondary text, 30 px avatar, 8 px segmented progress, 12 px stage bar, 46 px controls.
+ * White surfaces, deep ink, ONE blue for actions, stage hues for meaning: the seed's semantic tokens are re-pointed here, so every
+ * `bg-card` / `text-muted-foreground` / `border-border` inside a work screen reads this palette.
+ */
+.ws {
+  --background: 0 0% 100%; --card: 0 0% 100%; --popover: 0 0% 100%;
+  --foreground: 220 38% 15%; --card-foreground: 220 38% 15%; --popover-foreground: 220 38% 15%;
+  --muted: 220 37% 97%; --accent: 220 37% 97%; --accent-foreground: 220 38% 15%;
+  --muted-foreground: 219 16% 40%;
+  --border: 220 27% 91%; --input: 220 27% 91%;
+  --primary: 224 72% 48%; --primary-foreground: 0 0% 100%; --ring: 224 72% 48%;
+  --ws-link: 224 72% 48%; --ws-red: 354 70% 41%; --ws-today: 36 100% 27%;
+  --ws-shadow: 0 1px 2px rgb(15 25 50 / .06), 0 6px 20px rgb(15 25 50 / .06);
+  font-family: Figtree, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 16px; line-height: 1.5; color: hsl(var(--foreground));
+}
+.dark .ws {
+  --background: 220 18% 10%; --card: 220 18% 10%; --popover: 220 18% 10%;
+  --foreground: 218 31% 95%; --card-foreground: 218 31% 95%; --popover-foreground: 218 31% 95%;
+  --muted: 218 19% 14%; --accent: 218 19% 14%; --accent-foreground: 218 31% 95%;
+  --muted-foreground: 218 18% 70%;
+  --border: 219 17% 23%; --input: 219 17% 23%;
+  --primary: 224 77% 57%; --primary-foreground: 0 0% 100%; --ring: 224 77% 57%;
+  --ws-link: 224 100% 81%; --ws-red: 0 100% 80%; --ws-today: 38 100% 71%;
+  --ws-shadow: 0 1px 2px rgb(0 0 0 / .3), 0 6px 20px rgb(0 0 0 / .25);
+}
+.ws { background: hsl(var(--background)); }
+/* one surface: while a work screen is on screen the shell's own background is the screen's, so the page is not a white column on grey */
+:root:has(.ws) { --background: 0 0% 100%; }
+.dark:has(.ws), :root.dark:has(.ws) { --background: 220 18% 10%; }
+.ws .ws-shadow { box-shadow: var(--ws-shadow); }
+.ws .ws-link { color: hsl(var(--ws-link)); text-decoration: underline; }
+.ws .ws-late { color: hsl(var(--ws-red)); font-weight: 700; }
+.ws .ws-today { color: hsl(var(--ws-today)); font-weight: 700; }
+/* a stage pill: its own hue tinted into the surface, dark text on the tint, a dot */
+.ws .ws-pill { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; border-radius: 9999px; padding: 3px 11px; font-size: 14px; font-weight: 600; line-height: 1.5;
+  background: color-mix(in srgb, var(--c) 17%, hsl(var(--background))); color: color-mix(in srgb, var(--c) 45%, hsl(var(--foreground))); }
+.ws .ws-pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.ws .ws-pill-lg { font-size: 16px; }
+/* the thin segmented progress of a row / card */
+.ws .ws-progress { display: flex; gap: 3px; }
+.ws .ws-progress i { flex: 1; height: 8px; border-radius: 4px; background: hsl(var(--border)); }
+.ws .ws-progress i.on { background: var(--c); }
+/* the stage bar of a detail page: `--n` columns, set by the component (default 6) */
+.ws .ws-stagebar { display: grid; grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); gap: 6px; margin-top: 22px; }
+.ws .ws-stagebar > div { font-size: 14px; color: hsl(var(--muted-foreground)); }
+.ws .ws-stagebar i { display: block; height: 12px; border-radius: 6px; background: hsl(var(--border)); margin-bottom: 6px; overflow: hidden; }
+.ws .ws-stagebar i::after { content: ""; display: block; height: 100%; width: var(--w, 0%); background: var(--c); border-radius: 6px; transition: width .4s; }
+.ws .ws-stagebar .now { color: hsl(var(--foreground)); font-weight: 700; }
+@media (max-width: 600px) { .ws .ws-stagebar { gap: 4px; } .ws .ws-stagebar div span { display: none; } }
+/* the avatar: a coloured disc with the initial (30 px, never larger) */
+.ws .ws-av { flex: none; width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 13px; font-weight: 700; color: #fff; }
+
+/* the working list: a header line and one row per item; below 860 px a row becomes a card (phones only) */
+.ws .ws-head, .ws .ws-row { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1.3fr) 112px 150px 132px minmax(0, 1fr) 128px; gap: 14px; align-items: center; padding: 12px 14px; }
+.ws .ws-compact.ws-head, .ws .ws-compact.ws-row { grid-template-columns: minmax(0, 2.1fr) minmax(0, 1.3fr) 150px 132px minmax(0, 1fr) 128px; }
+.ws .ws-head { font-size: 14px; color: hsl(var(--muted-foreground)); background: hsl(var(--muted)); border-radius: 10px; }
+.ws .ws-row { border-bottom: 1px solid hsl(var(--border)); border-radius: 8px; transition: background .15s; color: inherit; text-decoration: none; }
+.ws .ws-row:hover { background: hsl(var(--muted)); }
+.ws .ws-row b { display: block; font-weight: 600; }
+.ws .ws-row small { font-size: 14px; color: hsl(var(--muted-foreground)); }
+.ws .ws-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws .ws-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ws .ws-person { display: flex; gap: 8px; align-items: center; }
+.ws .ws-ended { opacity: .72; }
+@media (max-width: 860px) {
+  .ws .ws-head { display: none; }
+  .ws .ws-row, .ws .ws-compact.ws-row { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; border: 1px solid hsl(var(--border)); border-radius: 14px; margin-bottom: 10px; padding: 14px; }
+  .ws .ws-row > * { order: 3; }
+  .ws .ws-row .ws-c1 { order: 1; } .ws .ws-row .ws-c4 { order: 2; justify-self: end; align-self: start; } .ws .ws-row .ws-c2 { order: 3; } .ws .ws-row .ws-c3 { order: 4; }
+  .ws .ws-row .ws-c5 { order: 5; grid-column: 1 / -1; } .ws .ws-row .ws-c6 { order: 6; } .ws .ws-row .ws-c7 { order: 7; text-align: right; }
+}
+
+/* soft, short motion (150-250 ms). Nothing waits for it; all of it is off under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes ws-fade-in { from { opacity: 0; transform: translateY(6px); } to { transform: none; } }
+  @keyframes ws-drawer-in { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes ws-sheet-in { from { transform: translateY(32px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes ws-pop-in { 0% { transform: scale(0.85); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+  @keyframes ws-ring-out { 0% { box-shadow: 0 0 0 0 rgb(22 163 74 / 0.5); } 100% { box-shadow: 0 0 0 14px rgb(22 163 74 / 0); } }
+  @keyframes ws-grow-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  .ws-fade { animation: ws-fade-in 220ms ease-out both; }
+  .ws-drawer { animation: ws-drawer-in 220ms ease-out both; }
+  @media (max-width: 639px) { .ws-drawer { animation-name: ws-sheet-in; } }
+  .ws-pop { animation: ws-pop-in 250ms ease-out both; }
+  .ws-celebrate { animation: ws-pop-in 250ms ease-out both, ws-ring-out 900ms ease-out 1; }
+  .ws-grow { transform-origin: left; animation: ws-grow-in 250ms ease-out both; }
+}

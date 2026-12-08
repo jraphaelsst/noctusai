@@ -67,7 +67,7 @@ export function DefinirResponsavel({ processoId, trilha, responsavelId, responsa
         sujo={sujo} formId={formId} principal="Salvar" ocupado={comando.isPending} bloquear={!prazo}>
         <form id={formId} noValidate className="grid gap-[18px]" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
           {erro ? <Alerta>{erro}</Alerta> : null}
-          {responsavel ? <div className="pv-pw"><Av nome={responsavel} /><span>Responsável: <b>{responsavel}</b></span></div> : null}
+          {responsavel ? <div className="ws-person"><Av nome={responsavel} /><span>Responsável: <b>{responsavel}</b></span></div> : null}
           <div className="grid gap-[7px] font-semibold">
             <span id={`${formId}-q`}>Até quando?</span>
             <div role="group" aria-labelledby={`${formId}-q`} className="flex flex-wrap gap-2">

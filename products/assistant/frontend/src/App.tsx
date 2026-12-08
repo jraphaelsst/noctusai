@@ -12,12 +12,14 @@ import infra from '@noctusai/seed/infra';
 import type { NavGroupWithRoute } from "@noctusai/lib";
 import type { NavGroup } from "@noctusai/lib/design-system";
 import {
-  LayoutDashboard, Users, Home, MessageCircle, MessageSquare, Smartphone, Settings, ClipboardCheck, ListChecks,
+  LayoutDashboard, Users, Home, MessageCircle, MessageSquare, Smartphone, Settings, ClipboardCheck, ListChecks, UserPlus,
 } from "lucide-react";
 
 import { useEu } from "@/processos/hooks";
 import { semProcessos } from "@/processos/errors";
 import { ABAS_PROCESSOS } from "@/pages/processos/abas";
+import { ABAS_LEADS } from "@/pages/leads/abas";
+import { ehEquipe, useEuLead } from "@/leads/hooks";
 
 // Pages
 const Landing = lazy(() => import("@/pages/Landing"));
@@ -38,6 +40,9 @@ const Avaliacao = lazy(() => import("@/pages/avaliacao/Avaliacao"));
 const ProcessosLista = lazy(() => import("@/pages/processos/ProcessosLista"));
 const ProcessoFicha = lazy(() => import("@/pages/processos/ProcessoFicha"));
 const RegistrarProposta = lazy(() => import("@/pages/processos/RegistrarProposta"));
+// Leads (pre-venda): the module (tabs = URLs) and one lead (tabs = URLs). The sidebar link is for the staff of this module only.
+const LeadsLista = lazy(() => import("@/pages/leads/LeadsLista"));
+const LeadFicha = lazy(() => import("@/pages/leads/LeadFicha"));
 const IrParaProcessos = lazy(() => Promise.resolve({ default: () => <Navigate to="/processos" replace /> }));
 
 // Nav: the module's own group (label beside the icon, the sidebar opens expanded) for everyone; the platform's group for staff.
@@ -49,6 +54,17 @@ const PROCESSOS: NavGroupWithRoute = {
   defaultOpen: true,
   items: [
     { name: "Processos", href: "/processos", icon: ListChecks, route: "processos" },
+  ],
+};
+// NOC-REMEDIATE[leads-status-pagina]: the `leads` nav page has no `status_pagina` row yet (a backend migration, outside this slice), and an unlisted
+// route is hidden from everyone: until `('leads','producao')` is inserted this link borrows the row of `processos`. Switch `route` to "leads" with it. — 2026-12-07
+const LEADS: NavGroupWithRoute = {
+  key: "leads",
+  label: "Leads",
+  icon: UserPlus,
+  defaultOpen: true,
+  items: [
+    { name: "Leads", href: "/leads", icon: UserPlus, route: "processos" },
   ],
 };
 const PRINCIPAL: NavGroupWithRoute = {
@@ -78,6 +94,7 @@ const toFallback = (groups: NavGroupWithRoute[]): NavGroup[] =>
 
 const STAFF_GROUPS = [PROCESSOS, PRINCIPAL];
 const CORRETOR_GROUPS = [PROCESSOS];
+const COM_LEADS = (g: NavGroupWithRoute[]) => [LEADS, ...g];
 
 const layoutBase = {
   brandIcon: MessageCircle,
@@ -88,11 +105,16 @@ const layoutBase = {
 };
 const StaffLayout = createProductLayout({ ...layoutBase, navGroups: STAFF_GROUPS, navGroupsFallback: toFallback(STAFF_GROUPS) });
 const CorretorLayout = createProductLayout({ ...layoutBase, navGroups: CORRETOR_GROUPS, navGroupsFallback: toFallback(CORRETOR_GROUPS) });
+// The same two layouts with "Leads" above Processos, for the staff of the pre-venda module (a member without a role never gets the link).
+const StaffLeadsLayout = createProductLayout({ ...layoutBase, navGroups: COM_LEADS(STAFF_GROUPS), navGroupsFallback: toFallback(COM_LEADS(STAFF_GROUPS)) });
+const CorretorLeadsLayout = createProductLayout({ ...layoutBase, navGroups: COM_LEADS(CORRETOR_GROUPS), navGroupsFallback: toFallback(COM_LEADS(CORRETOR_GROUPS)) });
 
 /** Staff nav for staff, and for an org this module does not serve (the platform's pages still work there); the restricted nav while the role is unknown. */
 function RoleLayout(props: any) {
   const eu = useEu();
   const staff = (eu.data && eu.data.papel !== "corretor") || (eu.isError && semProcessos(eu.error));
+  const leads = ehEquipe(useEuLead().data);
+  if (leads) return staff ? <StaffLeadsLayout {...props} /> : <CorretorLeadsLayout {...props} />;
   return staff ? <StaffLayout {...props} /> : <CorretorLayout {...props} />;
 }
 const Layout = lazy(() => Promise.resolve({ default: RoleLayout }));
@@ -115,6 +137,10 @@ export default createProductApp({
     { path: "/processos/novo", component: RegistrarProposta },
     { path: "/processos/acessos", component: IrParaProcessos },
     { path: "/processos/avisos", component: IrParaProcessos },
+    { path: "/leads", component: LeadsLista },
+    // Each tab of the module is a static route: a lead id (`/leads/:id`) can never be mistaken for a tab.
+    ...ABAS_LEADS.map((aba) => ({ path: `/leads/${aba}`, component: LeadsLista })),
+    { path: "/leads/:id/*", component: LeadFicha },
     { path: "/painel", component: Dashboard },
     { path: "/processos/:id/*", component: ProcessoFicha },
     { path: "/conversas", component: Conversas },

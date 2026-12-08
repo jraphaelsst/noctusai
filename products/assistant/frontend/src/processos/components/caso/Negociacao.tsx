@@ -8,6 +8,8 @@ import { useState } from "react";
 
 import type { Passo } from "../../types";
 import { PassoBotao } from "../Passos";
+import { WorkBox } from "@noctusai/lib/components";
+
 import { Btn, Meta, cx } from "../ui";
 import { propsDoPasso, type PassoCtx } from "./Cabecalho";
 import type { Caso } from "./modelo";
@@ -23,7 +25,7 @@ function Contrapropostas({ passos, caso, ctx }: { passos: Passo[]; caso: Caso; c
   return (
     <div className="space-y-2">
       <Btn type="button" variant="outline" aria-expanded={escolhendo} onClick={() => setEscolhendo((x) => !x)}>Fazer contraproposta</Btn>
-      <div hidden={!escolhendo} className="proc-fade space-y-2 rounded-xl border border-border bg-muted p-3 [&_button]:w-full">
+      <div hidden={!escolhendo} className="ws-fade space-y-2 rounded-xl border border-border bg-muted p-3 [&_button]:w-full">
         <p className="text-sm text-muted-foreground">Em nome de quem?</p>
         {passos.map((p) => <PassoBotao key={p.comando} passo={p} prefixo={`n-${p.comando}`} {...propsDoPasso(caso, ctx)} />)}
       </div>
@@ -66,7 +68,7 @@ export function Negociacao({ caso, passos, ctx }: { caso: Caso; passos: Passo[];
         {caso.rodadas.length === 0 ? <Meta>Ainda não houve rodadas.</Meta> : (
           <div className="grid max-w-[640px] gap-2.5" data-testid="rodadas">
             {cronologica.length > vistas.length ? (
-              <button type="button" onClick={() => setTodas(true)} className="justify-self-start text-[15px] font-semibold text-[hsl(var(--pv-link))] underline">Ver as {cronologica.length - vistas.length} rodadas anteriores</button>
+              <button type="button" onClick={() => setTodas(true)} className="justify-self-start text-[15px] font-semibold text-[hsl(var(--ws-link))] underline">Ver as {cronologica.length - vistas.length} rodadas anteriores</button>
             ) : null}
             {vistas.map((r) => (
               <div key={r.n} className={cx("max-w-[78%] rounded-2xl px-[15px] py-[11px]", r.lado === "vendedor" ? "justify-self-end bg-primary/[0.13]" : "justify-self-start bg-muted")}>
@@ -75,21 +77,21 @@ export function Negociacao({ caso, passos, ctx }: { caso: Caso; passos: Passo[];
                 {r.banco || mudouBanco(r) ? <span className="block text-sm text-muted-foreground" data-testid="rodada-banco">Banco: {r.banco ?? "nenhum (à vista)"}{mudouBanco(r) ? ` (antes: ${anteriorDe(r)?.banco ?? "à vista"})` : ""}</span> : null}
               </div>
             ))}
-            {todas && cronologica.length > VISIVEIS ? <button type="button" onClick={() => setTodas(false)} className="justify-self-start text-[15px] font-semibold text-[hsl(var(--pv-link))] underline">Mostrar só as mais recentes</button> : null}
+            {todas && cronologica.length > VISIVEIS ? <button type="button" onClick={() => setTodas(false)} className="justify-self-start text-[15px] font-semibold text-[hsl(var(--ws-link))] underline">Mostrar só as mais recentes</button> : null}
           </div>
         )}
         {passos.length ? <Respostas passos={passos} caso={caso} ctx={ctx} className="mt-5" /> : null}
       </div>
 
-      <div className="pv-sombra rounded-2xl border border-border p-5 max-[600px]:p-4">
+      <WorkBox as="div">
         <h2 className="mb-3 text-lg font-semibold" data-testid="valor-atual">{titulo}</h2>
         {([["Vendedor", ultimaVendedor, "hsl(var(--primary))"], ["Comprador", ultimaComprador, "#8fa3c7"]] as const).map(([nome, v, cor]) => (
           <div key={nome} className="mt-3">
             <div className="flex justify-between gap-4 pb-1"><span className="text-muted-foreground">{nome}</span><span className="font-semibold">{v != null ? reais(v) : "—"}</span></div>
-            <i className="proc-barra block h-3.5 rounded-[7px]" style={{ background: cor, width: `${v != null ? (v / maior) * 100 : 0}%` }} />
+            <i className="ws-grow block h-3.5 rounded-[7px]" style={{ background: cor, width: `${v != null ? (v / maior) * 100 : 0}%` }} />
           </div>
         ))}
-      </div>
+      </WorkBox>
     </div>
   );
 }

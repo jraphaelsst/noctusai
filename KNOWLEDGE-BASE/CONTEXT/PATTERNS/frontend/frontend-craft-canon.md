@@ -642,6 +642,7 @@ are readable by any XSS — one more reason the exits above stay closed.
 ### 13.1 One-page checklist (run before returning a UI slice)
 
 - [ ] Mockup validated; built from canonical organs; no new component that the catalog already has.
+- [ ] Work/operation screen (items with stage, person, deadline)? Built on the work-screen kit, sizes untouched, none of the rejected shapes (`work-screen-standard.md`).
 - [ ] Seed factories; no hand-wired providers/boundaries; routes via `lazyWithReload`.
 - [ ] Entity hook file + key factory; every key from the factory; `enabled` guards; no `useEffect` fetch.
 - [ ] Two-signal loading; error before empty; empty has a next action; success toast specific.

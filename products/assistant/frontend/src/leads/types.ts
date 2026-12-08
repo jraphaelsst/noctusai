@@ -1,0 +1,109 @@
+/**
+ * Wire types of "Leads" (the `pre_venda` module): what the BFF (`/api/pre-venda/*`) sends, exactly as the contract and its goldens
+ * say (`products/social-wiring/projects/pre-venda-CONTRACT.md`). Identifiers and enum values are the server's; every word the person
+ * reads is made on the screen.
+ */
+export type Situacao = "novo" | "com_corretor" | "conversando" | "visita_marcada" | "visitou" | "sem_resposta" | "conferir" | "proposta" | "encerrado";
+export type PapelLead = "coordenacao" | "gerencia" | "dono" | "admin";
+export type AbaLead = "tarefas" | "todos" | "encerrados";
+
+export interface EuLead {
+  user_id: string;
+  nome: string;
+  papeis: string[];
+  /** The module is switched on for this organisation. */
+  ativo: boolean;
+}
+
+export interface Corretor { id: string; nome: string }
+export interface Imovel { codigo: string; titulo: string; valor_centavos: number | null }
+
+export interface ItemLead {
+  id: string;
+  cliente: { nome: string };
+  imovel: Imovel | null;
+  situacao: Situacao;
+  rotulo: string;
+  tarefa: string | null;
+  corretor: Corretor | null;
+  volta_em: string | null;
+  atrasado_dias: number;
+  visitas: number;
+  entrou_em: string;
+  encerramento: Encerramento | null;
+}
+export interface Contagens {
+  abas: Record<AbaLead, number>;
+  situacoes: Record<Situacao, number>;
+}
+export interface ListaLeads { itens: ItemLead[]; contagens: Contagens; cursor: string | null }
+export interface ParamsLista { aba: AbaLead; q: string; situacao: string; corretor: string; limite: number }
+
+export interface Opcao { valor: string; rotulo: string }
+export interface CampoAcao {
+  chave: string;
+  tipo: "corretor" | "data" | "booleano" | "texto" | "texto_longo" | "enum" | "uuid" | "objeto";
+  obrigatorio: boolean;
+  opcoes?: Opcao[];
+}
+export interface Acao { comando: string; rotulo: string; campos: CampoAcao[]; principal?: boolean }
+
+export interface Encerramento { tipo: string; motivo_chave: string | null; motivo: string | null; motivo_texto: string | null }
+export interface LinhaHistorico { quando: string; autor: string; texto: string }
+export interface PropostaSugerida {
+  cliente_id: string;
+  imovel_codigo: string | null;
+  corretor_id: string | null;
+  /** Not in the contract's § 6, but in every golden: the words the Nova proposta form is pre-filled with. */
+  cliente_nome?: string;
+  corretor_nome?: string | null;
+  imovel_titulo?: string | null;
+  valor_centavos?: number | null;
+}
+
+export interface CasoLead {
+  id: string;
+  versao: number;
+  cliente: { nome: string; telefone: string | null };
+  origem: { fonte: string; rotulo: string };
+  imovel: Imovel | null;
+  situacao: Situacao;
+  rotulo: string;
+  tarefa: string | null;
+  corretor: Corretor | null;
+  volta_em: string | null;
+  atrasado_dias: number;
+  visitas: number;
+  visita_em: string | null;
+  proximo_passo: string | null;
+  entrou_em: string;
+  situacao_desde: string | null;
+  reentradas: number;
+  reentrada_em: string | null;
+  terminal: boolean;
+  encerramento: Encerramento | null;
+  caso_anterior_id: string | null;
+  perfil: Record<string, string>;
+  historico: LinhaHistorico[];
+  acoes: Acao[];
+  processos: string[];
+  proposta_sugerida: PropostaSugerida | null;
+}
+
+export interface CriterioPerfil { chave: string; rotulo: string; tipo: string; opcoes?: Opcao[] }
+export interface ConfiguracaoLead {
+  versao: number;
+  ativo: boolean;
+  validos: boolean;
+  motivos: { chave: string; rotulo: string }[];
+  criterios: CriterioPerfil[];
+  situacoes: { chave: Situacao; rotulo: string }[];
+}
+
+export interface NumerosLead {
+  totais: { chegaram: number; em_andamento: number; visitas_feitas: number; propostas: number };
+  por_situacao: { situacao: Situacao; rotulo: string; total: number; mais_antigo_dias: number | null }[];
+  por_corretor: { corretor_id: string; nome: string; leads: number; visitas: number; propostas: number }[];
+  encerramentos: { motivo_chave: string | null; rotulo: string; total: number }[];
+  silencio: { ficaram_sem_resposta: number; responderam_depois: number };
+}

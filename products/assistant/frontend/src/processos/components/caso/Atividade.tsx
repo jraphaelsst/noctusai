@@ -11,7 +11,7 @@ import { Av } from "../pv";
 import { Alerta, Btn, Estados, ListSkeleton, cx } from "../ui";
 
 const dia = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "—" : new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(d); };
-const Caixa = ({ children, className, ...rest }: React.HTMLAttributes<HTMLElement>) => <section className={cx("pv-sombra rounded-2xl border border-border p-5 max-[600px]:p-4", className)} {...rest}>{children}</section>;
+const Caixa = ({ children, className, ...rest }: React.HTMLAttributes<HTMLElement>) => <section className={cx("ws-shadow rounded-2xl border border-border p-5 max-[600px]:p-4", className)} {...rest}>{children}</section>;
 
 export function Atividade({ processoId, staff, linhaPublica }: { processoId: string; staff: boolean; linhaPublica: LinhaTempoPublica[] }) {
   const comentarios = useComentarios(processoId);
@@ -104,7 +104,7 @@ export function Atividade({ processoId, staff, linhaPublica }: { processoId: str
           </ol>
         )}
         {feitos.length > limite ? (
-          <button type="button" onClick={() => setLimite((l) => l + 30)} className="pv-link min-h-11 font-semibold underline">Mostrar mais ({feitos.length - limite})</button>
+          <button type="button" onClick={() => setLimite((l) => l + 30)} className="ws-link min-h-11 font-semibold underline">Mostrar mais ({feitos.length - limite})</button>
         ) : null}
       </Caixa>
     </div>

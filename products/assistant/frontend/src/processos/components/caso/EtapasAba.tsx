@@ -5,6 +5,7 @@
  * stages in the header links straight to a stage), else the one the case is in now.
  */
 import { Check } from "lucide-react";
+import { WorkBox } from "@noctusai/lib/components";
 
 import type { Passo } from "../../types";
 import { PassoBotao } from "../Passos";
@@ -24,7 +25,7 @@ export function EtapasAba({ caso, etapa, passos, ctx }: { caso: Caso; etapa: Eta
   if (!etapa) {
     const seis = ["documentos", "contrato", "sinal", caso.pagamento === "À vista" ? "escritura" : "financiamento", "registro", "encerramento"];
     return (
-      <div className="pv-sombra rounded-2xl border border-border p-5 max-[600px]:p-4" data-testid="etapas">
+      <WorkBox as="div" data-testid="etapas">
         <p className="mb-2 text-sm text-muted-foreground">As etapas começam quando a proposta for aceita.</p>
         {seis.map((t, k) => (
           <div key={t} className="flex items-start gap-3 border-b border-border py-3 last:border-0">
@@ -32,11 +33,11 @@ export function EtapasAba({ caso, etapa, passos, ctx }: { caso: Caso; etapa: Eta
             <b>{STATUS[t]!.rotulo}</b>
           </div>
         ))}
-      </div>
+      </WorkBox>
     );
   }
   return (
-    <div className="pv-sombra rounded-2xl border border-border p-5 max-[600px]:p-4" data-testid="etapas">
+    <WorkBox as="div" data-testid="etapas">
       {caso.etapas.map((e, k) => {
         const atual = e.trilha === etapa.trilha;
         return (
@@ -67,6 +68,6 @@ export function EtapasAba({ caso, etapa, passos, ctx }: { caso: Caso; etapa: Eta
           </div>
         );
       })}
-    </div>
+    </WorkBox>
   );
 }

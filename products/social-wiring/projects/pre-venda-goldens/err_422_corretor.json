@@ -1,0 +1,17 @@
+{
+  "request": {
+    "body": {
+      "corretor_id": "00000000-0000-4000-8000-000000000002",
+      "expected_version": 1
+    },
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/designar"
+  },
+  "response": {
+    "body": {
+      "code": "corretor_invalido",
+      "detail": "Escolha um corretor ativo da lista."
+    },
+    "status": 422
+  }
+}

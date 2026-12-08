@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useParams, useSearchParams } from "react-router-dom";
-import { SectionTabsPage, type SectionTab } from "@noctusai/lib/components";
+import { SectionTabsPage, WorkBox, WorkScreen, type SectionTab } from "@noctusai/lib/components";
 import { useBreadcrumbTrail } from "@noctusai/lib/design-system";
 
 import { fDataHora } from "@/processos/format";
@@ -39,7 +39,7 @@ function useMarcarVisto(id: string, naoVistos: number | undefined) {
 }
 
 /** The surface of a tab that has no box of its own: white, a hairline and a soft shadow. */
-const Folha = ({ children }: { children: React.ReactNode }) => <div className="pv-sombra rounded-2xl border border-border p-5 max-[600px]:p-4">{children}</div>;
+const Folha = ({ children }: { children: React.ReactNode }) => <WorkBox as="div">{children}</WorkBox>;
 
 export default function ProcessoFicha() {
   const { id = "" } = useParams();
@@ -66,7 +66,7 @@ export default function ProcessoFicha() {
 
   const q = (corretor ? status : ficha) as WithSignals<unknown>;
   return (
-    <div className={`pv ${PAGE}`} aria-busy={q.isRefreshing || undefined}>
+    <WorkScreen aria-busy={q.isRefreshing || undefined}>
       <Estados q={q} skeletonRows={3} vazio={null}>
         {() => {
           const caso = montarCaso(corretor ? undefined : ficha.data, corretor ? status.data : undefined, catalogo.data, fDataHora);
@@ -105,6 +105,6 @@ export default function ProcessoFicha() {
           );
         }}
       </Estados>
-    </div>
+    </WorkScreen>
   );
 }

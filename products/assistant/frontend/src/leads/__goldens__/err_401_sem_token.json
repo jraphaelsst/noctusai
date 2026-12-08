@@ -1,0 +1,16 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/pre-venda/eu"
+  },
+  "response": {
+    "body": {
+      "error": {
+        "code": "UNAUTHORIZED",
+        "message": "Invalid or missing credentials"
+      }
+    },
+    "status": 401
+  }
+}

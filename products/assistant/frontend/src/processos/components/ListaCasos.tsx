@@ -11,12 +11,13 @@
  */
 import { Fragment, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { ViewSwitch, WORK_TOOLBAR_FIELD, WorkCell, WorkGroupHeading, WorkList, WorkListHead, WorkRow } from "@noctusai/lib/components";
 
 import { fData, plural } from "../format";
 import { useEu, useLista } from "../hooks";
 import { ENCERRADOS, STATUS, StatusPill, codigoDoItem, infoDe } from "../status";
 import type { FiltroLista, ProcessoItem } from "../types";
-import { useVisao, type Visao } from "../useVisao";
+import { useVisao } from "../useVisao";
 import { progressoDe } from "./MiniProgresso";
 import { Quadro, type ColunaQuadro } from "./Quadro";
 import { Av, BarraSeis, Prazo, nomesCurtos } from "./pv";
@@ -49,38 +50,23 @@ function Linha({ item, comValor, minhas, quemCurto }: { item: ProcessoItem; comV
   const quem = minhas && eu.data ? { user_id: eu.data.user_id, nome: eu.data.nome } : item.agora?.com_quem;
   const dono = minhas ? "Você" : quem ? quemCurto(quem.user_id, quem.nome) : null;
   return (
-    <li>
-      <Link to={`/processos/${item.processo_id}`} className={cx("pv-r proc-fade focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary/55", !comValor && "pv-sv", fim && "pv-fim")}>
-        <div className="c1">
-          <b className="pv-el">{minhas && frase ? frase : item.imovel.titulo}{n ? <span className="ml-2 text-sm font-semibold text-primary">{plural(n, "novidade", "novidades")}</span> : null}</b>
-          <small className="pv-el block">{fim ? item.imovel.codigo : minhas ? item.imovel.titulo : frase}</small>
-        </div>
-        <div className="c2 pv-el">{completa?.comprador_nome ?? "—"}</div>
-        {comValor ? <div className="c3 pv-num">{completa?.valor_proposto_centavos != null ? reais(completa.valor_proposto_centavos) : "—"}</div> : null}
-        <div className="c4"><StatusPill codigo={codigo} rotulo={item.status?.rotulo} /></div>
-        <div className="c5"><BarraSeis progresso={progressoDe(item)} concluida={codigo === "concluida"} /></div>
-        <div className="c6 pv-pw" title={quem?.nome}>{dono ? <><Av id={quem?.user_id} nome={quem?.nome ?? "?"} />{dono}</> : "—"}</div>
-        <div className="c7 pv-num text-[15px]"><Prazo prazo={item.agora?.prazo} situacao={completa?.prazo_situacao} encerrado={fim} /></div>
-      </Link>
-    </li>
+    <WorkRow to={`/processos/${item.processo_id}`} compact={!comValor} ended={fim}>
+      <WorkCell col={1}>
+        <b className="ws-ellipsis">{minhas && frase ? frase : item.imovel.titulo}{n ? <span className="ml-2 text-sm font-semibold text-primary">{plural(n, "novidade", "novidades")}</span> : null}</b>
+        <small className="ws-ellipsis block">{fim ? item.imovel.codigo : minhas ? item.imovel.titulo : frase}</small>
+      </WorkCell>
+      <WorkCell col={2} className="ws-ellipsis">{completa?.comprador_nome ?? "—"}</WorkCell>
+      {comValor ? <WorkCell col={3} className="ws-num">{completa?.valor_proposto_centavos != null ? reais(completa.valor_proposto_centavos) : "—"}</WorkCell> : null}
+      <WorkCell col={4}><StatusPill codigo={codigo} rotulo={item.status?.rotulo} /></WorkCell>
+      <WorkCell col={5}><BarraSeis progresso={progressoDe(item)} concluida={codigo === "concluida"} /></WorkCell>
+      <WorkCell col={6} className="ws-person" title={quem?.nome}>{dono ? <><Av id={quem?.user_id} nome={quem?.nome ?? "?"} />{dono}</> : "—"}</WorkCell>
+      <WorkCell col={7} className="ws-num text-[15px]"><Prazo prazo={item.agora?.prazo} situacao={completa?.prazo_situacao} encerrado={fim} /></WorkCell>
+    </WorkRow>
   );
 }
 
-/** "Lista | Kanban": two buttons, the pressed one is the way this person reads the lists (remembered on the device). */
-function Alternador({ visao, aoMudar }: { visao: Visao; aoMudar: (v: Visao) => void }) {
-  return (
-    <div role="group" aria-label="Forma de ver" className="flex rounded-[11px] border border-border bg-muted p-[3px]">
-      {([["lista", "Lista"], ["kanban", "Kanban"]] as const).map(([k, rotulo]) => (
-        <button key={k} type="button" aria-pressed={visao === k} onClick={() => aoMudar(k)}
-          className={cx("min-h-11 rounded-lg px-4 font-semibold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary/55", visao === k ? "pv-sombra bg-background text-foreground" : "text-muted-foreground")}>
-          {rotulo}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-const CAMPO = "min-h-[46px] rounded-[11px] border border-border bg-background px-3.5 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary/55";
+const CAMPO = WORK_TOOLBAR_FIELD;
+const VISOES = [["lista", "Lista"], ["kanban", "Kanban"]] as const;
 
 export function ListaCasos({ filtro, fase = null, aba = "todos", habilitado = true, comPessoa = true, minhas = false }: {
   filtro: FiltroLista;
@@ -145,7 +131,7 @@ export function ListaCasos({ filtro, fase = null, aba = "todos", habilitado = tr
   return (
     <div aria-busy={lista.isRefreshing || undefined}>
       {minhas ? (
-        <p className="mb-2.5 text-lg" data-testid="minhas-frase">Só o que depende de você{eu.data?.nome ? `, ${eu.data.nome}` : ""}. Para ver o trabalho dos outros, abra <Link to="/processos/todos" className="pv-link font-semibold">Todos</Link>.</p>
+        <p className="mb-2.5 text-lg" data-testid="minhas-frase">Só o que depende de você{eu.data?.nome ? `, ${eu.data.nome}` : ""}. Para ver o trabalho dos outros, abra <Link to="/processos/todos" className="ws-link font-semibold">Todos</Link>.</p>
       ) : (
         <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
           <input id="proc-busca" type="search" aria-label="Procurar imóvel ou comprador" placeholder="Procurar imóvel ou comprador" autoComplete="off" value={busca}
@@ -171,10 +157,10 @@ export function ListaCasos({ filtro, fase = null, aba = "todos", habilitado = tr
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="min-h-6 text-[15px] text-muted-foreground" data-testid="info-lista">
           {info}{" "}
-          {!minhas && (filtrando || q) ? <button type="button" onClick={limpar} className="min-h-8 font-semibold text-[hsl(var(--pv-link))] underline">Limpar filtros</button> : null}
+          {!minhas && (filtrando || q) ? <button type="button" onClick={limpar} className="min-h-8 font-semibold text-[hsl(var(--ws-link))] underline">Limpar filtros</button> : null}
           {pessoa && nomeDaPessoa ? <span className="sr-only">Filtrando por {nomeDaPessoa}</span> : null}
         </div>
-        <Alternador visao={visao} aoMudar={setVisao} />
+        <ViewSwitch value={visao} onChange={setVisao} options={VISOES} />
       </div>
 
       <Estados
@@ -194,10 +180,10 @@ export function ListaCasos({ filtro, fase = null, aba = "todos", habilitado = tr
             <>
               {visao === "kanban" ? <Quadro minhas={minhas} colunas={colunasDoQuadro(itens)} quemCurto={quemCurto} /> : (
                 <>
-                  <div className={cx("pv-hd", !comValor && "pv-sv")} data-testid="cabecalho-lista">
-                    <span>{minhas ? "O que fazer" : "Imóvel"}</span><span>Comprador</span>{comValor ? <span className="pv-num">Valor</span> : null}<span>Etapa</span><span>Progresso</span><span>Com quem</span><span className="pv-num">Prazo</span>
-                  </div>
-                  <ul data-testid="lista-processos">
+                  <WorkListHead compact={!comValor} data-testid="cabecalho-lista">
+                    <span>{minhas ? "O que fazer" : "Imóvel"}</span><span>Comprador</span>{comValor ? <span className="ws-num">Valor</span> : null}<span>Etapa</span><span>Progresso</span><span>Com quem</span><span className="ws-num">Prazo</span>
+                  </WorkListHead>
+                  <WorkList data-testid="lista-processos">
                     {abertos.map((p) => {
                       const c = codigoDoItem(p);
                       const novo = c !== anterior;
@@ -206,17 +192,17 @@ export function ListaCasos({ filtro, fase = null, aba = "todos", habilitado = tr
                       return (
                         <Fragment key={p.processo_id}>
                           {novo ? (
-                            <li role="presentation" className="flex items-center gap-2.5 px-3.5 pb-2 pt-6 font-semibold text-muted-foreground" data-testid="grupo-lista">
+                            <WorkGroupHeading testId="grupo-lista">
                               <StatusPill codigo={c} rotulo={p.status?.rotulo} grande />{n != null ? <span>{n}</span> : null}
-                            </li>
+                            </WorkGroupHeading>
                           ) : null}
                           <Linha item={p} comValor={comValor} minhas={minhas} quemCurto={quemCurto} />
                         </Fragment>
                       );
                     })}
-                    {abertos.length && fechados.length ? <li role="presentation" className="px-3.5 pb-2 pt-[22px] font-semibold text-muted-foreground" data-testid="grupo-lista">Encerrados</li> : null}
+                    {abertos.length && fechados.length ? <WorkGroupHeading divider testId="grupo-lista">Encerrados</WorkGroupHeading> : null}
                     {fechados.map((p) => <Linha key={p.processo_id} item={p} comValor={comValor} minhas={minhas} quemCurto={quemCurto} />)}
-                  </ul>
+                  </WorkList>
                 </>
               )}
               {cortada ? <Meta className="mt-3">O servidor entrega até {LIMITE_SERVIDOR} processos de uma vez. Use a busca para achar um que não apareceu.</Meta> : null}
