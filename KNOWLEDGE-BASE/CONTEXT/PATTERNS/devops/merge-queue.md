@@ -69,8 +69,8 @@ Code lives in:
 `task_branch action=enqueue` does exactly this, from the guardian's own checkout (HEAD may be `dev`):
 
 1. `deliverable(branch)`: the read-only delivery contract (`release-steward.md` § 8b): head pushed + tree clean, merge-buildable
-   (contains `origin/dev` OR `git merge-tree` is clean), migration numbers free, derived files current at the head, scoped
-   keepers/tests green the way CI judges them. Any failing item: `status=needs_resync`, exit 1, nothing pushed, nothing touched.
+   (contains `origin/dev` OR `git merge-tree` is clean), migration numbers free, derived files current at the head. It asks
+   for NO earlier CI run: the queue's own is the one CI before `dev` (owner, 2026-12-08). Any failing item: `status=needs_resync`, exit 1, nothing pushed, nothing touched.
 2. `git push origin <sha>:refs/heads/mq/<slug>--<sha7>`.
 
 No checkout, merge, rebase, commit, stash or file write happens in any worktree (proved on real git in

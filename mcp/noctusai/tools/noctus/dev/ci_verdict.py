@@ -1,7 +1,9 @@
 """ci_verdict: delivery-contract item 5 judged by a GitHub Actions `test.yml` run, not a local machine run.
 
 WHY (2026-11-16): the local CI-parity run needs a machine-wide heavy slot on an 8 GB laptop shared by many sessions;
-filings came back UNMEASURED or timed out. The same suites run on GitHub, so item 5 now accepts `gh-run:<databaseId>`.
+filings came back UNMEASURED or timed out. The same suites run on GitHub, so item 5 accepts `gh-run:<databaseId>`.
+Since 2026-12-08 (owner) a filing no longer starts that run: the merge queue's run is the one CI before dev. This module
+judges a `gh-run:` ref someone hands over, and is the GitHub seam of steward_feed and remote_test.
 
 NOT forgeable: `judge` resolves the id against GitHub (repo from `git remote get-url origin`, workflow path, full head
 sha, status/conclusion) - a string a caller typed proves nothing. The GitHub access is a seam (`GithubClient`:
@@ -34,12 +36,9 @@ class CiVerdictError(RuntimeError):
 
 class GithubClient(Protocol):
     def repo(self) -> str: ...
-    def merge_base(self, head: str) -> str | None: ...
-    def branch_tip(self, branch: str) -> str | None: ...
     def run(self, run_id: str) -> dict[str, Any] | None: ...
     def runs_for_head(self, head: str) -> list[dict[str, Any]]: ...
     def jobs(self, run_id: str) -> list[dict[str, Any]]: ...
-    def dispatch(self, branch: str, base: str | None) -> None: ...
 
 
 def _sh(args: list[str], cwd: str | None, timeout: int = 60) -> tuple[int, str, str]:
@@ -76,14 +75,6 @@ class RealGithubClient:
             self._repo = f"{m.group(1)}/{m.group(2)}"
         return self._repo
 
-    def merge_base(self, head: str) -> str | None:
-        rc, out, _e = self._sh(["git", "merge-base", "origin/dev", head], self.cwd)
-        return out.strip() or None if rc == 0 else None
-
-    def branch_tip(self, branch: str) -> str | None:
-        rc, out, _e = self._sh(["git", "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branch}^{{commit}}"], self.cwd)
-        return out.strip() or None if rc == 0 else None
-
     def run(self, run_id: str) -> dict[str, Any] | None:
         return self._gh("api", f"repos/{self.repo()}/actions/runs/{run_id}")
 
@@ -100,16 +91,6 @@ class RealGithubClient:
             if len(jobs) >= int(d.get("total_count") or 0):
                 break
         return jobs
-
-    def dispatch(self, branch: str, base: str | None) -> None:
-        # scope=changed (2026-11-17): a branch verdict is scoped to its diff against base/merge-base.
-        args = ["workflow", "run", WORKFLOW_FILE, "--ref", branch, "-R", self.repo(), "-f", "scope=changed"]
-        if base:
-            args += ["-f", f"base={base}"]
-        rc, out, err = self._sh(["gh", *args], self.cwd)
-        if rc != 0:
-            raise CiVerdictError(f"gh workflow run failed (rc={rc}): {(err or out).strip()[-300:]}")
-
 
     def remote_tip(self, branch: str) -> str | None:
         """The AUTHORITATIVE pushed tip (`git ls-remote`), not the possibly stale local origin/<branch> ref."""
@@ -194,13 +175,10 @@ class RealGithubClient:
 
 @dataclass
 class FakeGithubClient:
-    """In-memory GitHub for tests: `runs` = {id: run dict}; dispatch() appends a queued run on `branch`'s tip."""
+    """In-memory GitHub for tests: `runs` = {id: run dict}."""
     repo_name: str = "acme/noc"
     tips: dict[str, str] = field(default_factory=dict)
     runs: dict[str, dict[str, Any]] = field(default_factory=dict)
-    base: str | None = "b" * 40
-    dispatched: list[tuple[str, str | None]] = field(default_factory=list)
-    next_id: int = 1000
     fail: str | None = None
     rate: int | None = 4000
     logs: dict[str, str] = field(default_factory=dict)
@@ -211,12 +189,6 @@ class FakeGithubClient:
         if self.fail:
             raise CiVerdictError(self.fail)
         return self.repo_name
-
-    def merge_base(self, head: str) -> str | None:
-        return self.base
-
-    def branch_tip(self, branch: str) -> str | None:
-        return self.tips.get(branch)
 
     def run(self, run_id: str) -> dict[str, Any] | None:
         self.repo()
@@ -240,13 +212,6 @@ class FakeGithubClient:
     def failed_log(self, run_id: str) -> str:
         self.repo()
         return self.logs.get(str(run_id), "")
-
-    def dispatch(self, branch: str, base: str | None) -> None:
-        self.repo()
-        self.dispatched.append((branch, base))
-        self.next_id += 1
-        self.runs[str(self.next_id)] = make_run(self.next_id, self.tips[branch], repo=self.repo_name,
-                                                event="workflow_dispatch", status="queued")
 
 
 def make_run(rid: int | str, head: str, *, repo: str = "acme/noc", status: str = "completed", conclusion: str | None = None,
@@ -294,47 +259,3 @@ def judge(ref: str | None, head: str | None, client: GithubClient | None = None)
     if run.get("conclusion") == "success":
         return GREEN, f"{ref}: test.yml green on {head[:9]} ({url})"
     return RED, f"{ref}: test.yml {run.get('conclusion')} on {head[:9]} ({url})"
-
-
-def find_existing(head: str, client: GithubClient) -> str | None:
-    """Newest test.yml run (any trigger) on EXACTLY this head in this repo: prefer one that is not red-cancelled."""
-    runs = [r for r in client.runs_for_head(head)
-            if r.get("head_sha") == head and str(r.get("path") or WORKFLOW_PATH) == WORKFLOW_PATH
-            and (not _run_repo(r) or _run_repo(r).lower() == client.repo().lower())]
-    runs.sort(key=lambda r: str(r.get("created_at") or ""), reverse=True)
-    for r in runs:  # an in-flight or green run beats a newer cancelled one
-        if r.get("status") != "completed" or r.get("conclusion") == "success":
-            return f"gh-run:{r['id']}"
-    return f"gh-run:{runs[0]['id']}" if runs else None
-
-
-def dispatch(branch: str, head: str, client: GithubClient, *, polls: int = 6, sleep: Callable[[float], None] = time.sleep,
-             interval_s: float = 4.0) -> str:
-    """Dispatch test.yml on `branch` (tip must equal `head`) and return the new run's `gh-run:<id>` (bounded poll)."""
-    tip = client.branch_tip(branch)
-    if tip != head:
-        raise CiVerdictError(f"origin/{branch} is at {str(tip)[:9]}, not {head[:9]}: push the branch first "
-                             "(a workflow dispatch runs the branch tip, not a sha)")
-    before = {str(r["id"]) for r in client.runs_for_head(head)}
-    client.dispatch(branch, client.merge_base(head))
-    for i in range(polls):
-        for r in client.runs_for_head(head):
-            if str(r["id"]) not in before and r.get("event") == "workflow_dispatch":
-                return f"gh-run:{r['id']}"
-        if i < polls - 1:
-            sleep(interval_s)
-    raise CiVerdictError(f"dispatched test.yml on {branch} but no new run on {head[:9]} appeared; re-request shortly "
-                         "(it will be found by head sha)")
-
-
-def resolve_for_filing(branch: str, head: str, client: GithubClient | None = None, **kw: Any) -> dict[str, Any]:
-    """find_existing else dispatch, then judge. {ok, ref, state, detail, dispatched}; ok False carries `error`."""
-    try:
-        client = client or make_client()
-        ref, dispatched = find_existing(head, client), False
-        if ref is None:
-            ref, dispatched = dispatch(branch, head, client, **kw), True
-    except CiVerdictError as exc:
-        return {"ok": False, "error": f"GitHub CI verdict unavailable: {exc}"}
-    state, detail = judge(ref, head, client)
-    return {"ok": True, "ref": ref, "state": state, "detail": detail, "dispatched": dispatched}
