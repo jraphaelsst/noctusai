@@ -411,7 +411,7 @@ def test_one_open_claim_does_not_starve_the_other_inboxes(ss):
 
 
 def erase_row(at: float, subject: str = "s1") -> dict:
-    return {"subject_key": subject, "actor": "u", "request_ref": "req-1", "now": T(at)}
+    return {"subject_key": subject, "actor": "u", "request_ref": "req-1", "now": T(at), "pepper": "test-pepper-0123456789"}
 
 
 def test_an_erasure_waits_for_a_claim_in_flight_and_then_fences_the_run_it_started(ss):
@@ -595,3 +595,70 @@ def test_a_decision_racing_an_erasure_stores_no_free_text(ss):
     b.commit()
     assert box["out"]["accepted"] is False
     assert ss.count("approvals", "decided_reason IS NOT NULL") == 0 and ss.count("events", "position('Jane' in coalesce(reason, '')) > 0") == 0
+
+
+def dead_event(ss) -> str:
+    ss.switch()
+    ss.receive("e1")
+    run = ss.claim(max_attempts=1)["run"]
+    ss.rpc(ss.admin, "fail", {"run_id": run["id"], "generation": run["generation"], "reason": "boom", "max_attempts": 1, "now": T(3)})
+    return ss.one(f"SELECT id::text FROM {S}.ain_inbox_events WHERE status = 'dead'")
+
+
+def test_an_erasure_waits_for_a_requeue_in_flight_and_erases_what_it_revived(ss):
+    ev = dead_event(ss)
+    a, b = ss.conn(), ss.conn()
+    assert ss.rpc(a, "requeue", {"event_ids": [ev], "actor": "u", "reason": "again", "now": T(10)})["requeued"] != []
+    t, box = ss.threaded(b, "erase_subject", erase_row(11))
+    ss.await_lock(b, t)  # the erasure cannot read the event while the requeue holds it
+    a.commit()
+    ss.finish_threaded(t)
+    b.commit()
+    assert box["out"]["found"] is True
+    assert ss.count("inbox_events", "status = 'erased' AND payload = '{}'::jsonb") == 1 and ss.count("inbox_events", "status = 'pending'") == 0
+
+
+def test_an_erasure_that_holds_the_inbox_first_makes_the_requeue_skip_the_dead_event(ss):
+    ev = dead_event(ss)
+    a, b = ss.conn(), ss.conn()
+    assert ss.rpc(a, "erase_subject", erase_row(10))["found"] is True
+    t, box = ss.threaded(b, "requeue", {"event_ids": [ev], "actor": "u", "reason": "again", "now": T(11)})
+    ss.await_lock(b, t)
+    a.commit()
+    ss.finish_threaded(t)
+    b.commit()
+    assert box["out"]["requeued"] == [] and ss.count("inbox_events", "status = 'dead' AND payload = '{}'::jsonb") == 1  # dead stays dead, never revived
+
+
+def finished_run(ss) -> dict:
+    ss.switch()
+    ss.receive("e1")
+    run = ss.claim()["run"]
+    ss.finish(run, "quiet", at=4)
+    return run
+
+
+def test_an_erasure_waits_for_a_feedback_in_flight_and_wipes_its_free_text(ss):
+    run = finished_run(ss)
+    a, b = ss.conn(), ss.conn()
+    ss.rpc(a, "feedback", {"run_id": run["id"], "rating": "not_useful", "actor": "u", "reason": "Jane Roe was upset", "now": T(10)})
+    t, box = ss.threaded(b, "erase_subject", erase_row(11))
+    ss.await_lock(b, t)
+    a.commit()
+    ss.finish_threaded(t)
+    b.commit()
+    assert box["out"]["found"] is True and ss.count("events", "position('Jane' in coalesce(reason, '')) > 0") == 0
+    assert ss.count("events", "event = 'run_feedback' AND left(subject_key, 7) = 'erased:'") == 1
+
+
+def test_an_erasure_that_holds_the_inbox_first_makes_a_feedback_store_no_free_text(ss):
+    run = finished_run(ss)
+    a, b = ss.conn(), ss.conn()
+    assert ss.rpc(a, "erase_subject", erase_row(10))["found"] is True
+    t, box = ss.threaded(b, "feedback", {"run_id": run["id"], "rating": "useful", "actor": "u", "reason": "Jane Roe was happy", "now": T(11)})
+    ss.await_lock(b, t)
+    a.commit()
+    ss.finish_threaded(t)
+    b.commit()
+    assert "err" not in box and ss.count("events", "position('Jane' in coalesce(reason, '')) > 0") == 0
+    assert ss.count("events", "event = 'run_feedback' AND left(subject_key, 7) = 'erased:'") == 1

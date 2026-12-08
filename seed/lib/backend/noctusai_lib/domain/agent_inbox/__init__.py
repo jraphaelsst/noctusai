@@ -38,8 +38,9 @@ from .errors import (
 )
 from .guards import agent_inbox_guard_probes
 from .service import (
-    AgentInboxService, DecisionResult, ErasureReport, FinishReport, ResolvedSend, Handler, ReceiveResult, RunContext, RunReport, TickReport,
+    AgentInboxService, DecisionResult, ErasureReport, FinishReport, ResolvedSend, Resolution, PERMANENT_REFUSALS, Handler, ReceiveResult, RunContext, RunReport, TickReport,
 )
+from .delivery import AgentSendDelivery, ProviderRefused, ProviderUncertain
 from .sink import FakeSendSink, OutboxSendSink, SendSink
 from .sql import AGENT_INBOX_MIGRATION_HEADER, AGENT_INBOX_TABLES, APPEND_ONLY_TABLES, agent_inbox_migration
 from .store import (
@@ -51,7 +52,7 @@ from .types import (
 
 __all__ = [
     "AGENT_INBOX_MIGRATION_HEADER", "AGENT_INBOX_TABLES", "APPEND_ONLY_TABLES", "APPROVAL_SUBJECT_KIND", "AgentInboxConfig",
-    "AgentInboxError", "AgentInboxService", "ErasureReport", "ResolvedSend", "AgentInboxStore", "ApprovalNotFound", "HopLimitReached", "SourceConflict", "ClaimedRun", "DecisionResult", "EVENT_KINDS",
+    "AgentInboxError", "AgentInboxService", "ErasureReport", "ResolvedSend", "Resolution", "PERMANENT_REFUSALS", "AgentSendDelivery", "ProviderRefused", "ProviderUncertain", "AgentInboxStore", "ApprovalNotFound", "HopLimitReached", "SourceConflict", "ClaimedRun", "DecisionResult", "EVENT_KINDS",
     "FINISH_OUTCOMES", "FakeInboxLedger", "FakeSendDecider", "FakeSendSink", "FinishReport", "Handler", "HandlerResult", "InboxEvent",
     "InboxLedger", "LIFECYCLE_EVENTS", "LeaseLost", "LedgerInvalid", "OUTCOMES", "OutboxSendSink", "QuietSendDecider", "RATINGS",
     "ReceiveResult", "PayloadTooLarge", "TickReport", "RunAlreadyFinished", "RunContext", "RunNotFound", "RunReport", "SendDecider", "SendDecision", "SendNotAllowed", "SwitchOff",

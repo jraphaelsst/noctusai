@@ -61,8 +61,8 @@ The jobs organ leases one row per job and completes it alone. Here the unit of w
 
 Path: `AgentInboxService.erase_subject(org, subject, actor=, request_ref=, reason=)` over one SECURITY DEFINER RPC. Exact guarantees and limits are in `KNOWLEDGE-BASE/CONTEXT/PATTERNS/backend/agent-inbox-organ.md` (section "Erasing a person's data"). Decisions in short:
 
-- Reference-only outbox, content resolved at delivery (`resolve_send`, refused when erased/expired); the approvals mirror holds codes only. This replaced an earlier "host purge" duty that the append-only approvals log made impossible.
-- Stand-in keys random per inbox; a hash tombstone of erased source ids stops redelivery; dead events stay dead for measurement.
+- Reference-only outbox, content resolved at delivery by the seed handler `AgentSendDelivery` (codes only back to the outbox; refusals carry a reason, permanent or transient; stale sends refused in every mode); the approvals mirror holds codes only. This replaced an earlier "host purge" duty that the append-only approvals log made impossible.
+- Stand-in keys random per inbox; a keyed (host secret, length-prefixed) hash tombstone of erased source ids stops redelivery, and drops are counted; no kept row carries the erasure instant (flag, not time); dead events stay dead for measurement.
 - Actor, reference and reason are validated codes; the log is append-only for all roles, with one guarded carve-out.
 - Stated limits: the instant after a delivery resolved the content, a handler's in-memory batch, host-side copies, other subjects' payloads, hash guessability.
 

@@ -16,7 +16,13 @@ import pytest
 from noctusai_lib.domain.agent_inbox import AgentInboxError, ErasureReport, LeaseLost, LedgerInvalid, SendDecision
 from noctusai_lib.domain.agent_inbox.store import T_APPROVALS, T_EVENTS_IN, T_INBOXES, T_LOG, T_RUNS, T_TIMERS
 
-from .conftest import AGENT, ORG_A, ORG_B, SUBJECT, U1, Env
+import re
+from datetime import datetime, timezone
+
+from noctusai_lib.domain.agent_inbox.store import parse_ts, tombstone_digest
+from noctusai_lib.domain.agent_inbox.types import SOURCE_PATTERN
+
+from .conftest import AGENT, ORG_A, ORG_B, PEPPER, SUBJECT, U1, Env, build_env
 
 OTHER = "customer-2"
 REQ = "req-2026-0001"
@@ -73,7 +79,8 @@ def test_nothing_personal_is_left_and_the_structure_is(env):
     assert run["outcome"] == "send" and run["enqueued_at"] is not None and run["event_count"] == 1 and run["idem_key"]
     assert [e["status"] for e in rows(env, T_EVENTS_IN) if e["source"] == "platform" and e["subject_key"] != OTHER].count("erased") == 1
     assert [i["generation"] >= 1 for i in rows(env, T_INBOXES) if i["subject_key"].startswith("erased:")] == [True]
-    assert all(a["decided_by"] is None or a["decided_by"] for a in rows(env, T_APPROVALS))
+    (approval,) = rows(env, T_APPROVALS)
+    assert approval["status"] == "expired" and approval["summary"] is None and approval["draft"] is None  # the open approval was closed and emptied
 
 
 def test_a_fired_timers_event_and_a_decided_approval_lose_their_text_too(env):
@@ -309,7 +316,7 @@ def test_a_new_message_from_the_same_person_is_a_new_inbox_but_a_redelivered_sou
     fresh = env.receive("e2")  # a genuinely new message opens a new inbox
     assert fresh.created is True and fresh.wake is True
     inboxes = rows(env, T_INBOXES)
-    assert len(inboxes) == 2 and sorted(i["erased_at"] is None for i in inboxes) == [False, True]
+    assert len(inboxes) == 2 and sorted(bool(i["erased"]) for i in inboxes) == [False, True]
     run = env.svc.claim(ORG_A, "w1", agent_key=AGENT)
     assert run is not None and run.subject_key == SUBJECT and [e.source_id for e in run.events] == ["e2"]
 
@@ -400,3 +407,163 @@ def test_a_switch_off_does_not_pause_the_event_age_clock(make_env):
     env.svc.set_switch(ORG_A, AGENT, True, actor=U1, reason="back", send_mode="auto")
     assert env.svc.claim(ORG_A, "w1", agent_key=AGENT) is None
     assert [d["source_id"] for d in env.svc.dead_events(ORG_A)] == ["old"]
+
+
+# -- no instant of the erasure on a kept row -----------------------------------------------------------------------------------
+
+_ISO = re.compile(r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d(?::?\d\d)?)?")
+
+
+def instants(env: Env, *, skip_erasure_events: bool = True) -> set[datetime]:
+    """Every instant written anywhere on the kept rows (any column, any jsonb), as UTC datetimes."""
+    out: set[datetime] = set()
+    for t in (T_INBOXES, T_EVENTS_IN, T_RUNS, T_APPROVALS, T_TIMERS, T_LOG):
+        for r in env.svc._s.tables.select(t, ORG_A):
+            if skip_erasure_events and r.get("event") == "subject_erased":
+                continue
+            for m in _ISO.findall(json.dumps(r, default=str)):
+                d = parse_ts(m if m.endswith(("Z",)) or re.search(r"[+-]\d\d(:?\d\d)?$", m) else m + "+00:00")
+                out.add(d)
+            for v in r.values():
+                if isinstance(v, datetime):
+                    out.add(v if v.tzinfo else v.replace(tzinfo=timezone.utc))
+    return out
+
+
+def test_no_kept_row_carries_the_instant_of_the_erasure(env):
+    """The erasure instant lives only on the one `subject_erased` event: a join of any timestamp of a kept row against that event finds
+    nothing, so a request reference cannot be led to the stand-in key and its timeline. Every instant on the kept rows after the call was
+    already there before it."""
+    populate(env)
+    env.clock.advance(5000)
+    before = instants(env)
+    erase(env)
+    (ev,) = [l for l in rows(env, T_LOG) if l["event"] == "subject_erased"]
+    when = parse_ts(ev["created_at"]) if isinstance(ev["created_at"], str) else ev["created_at"]
+    after = instants(env)
+    assert when not in after
+    assert after <= before  # nothing newly written: no erasure-written time on any kept row
+    assert not [i for i in rows(env, T_INBOXES) if "erased_at" in i]  # the inbox carries a flag, never a time
+
+
+def test_a_redelivered_or_foreign_message_under_an_erased_source_id_is_counted_without_naming_anyone(env):
+    env.enable()
+    env.receive("e1", payload={"x": PERSONAL[0]})
+    erase(env)
+    again = env.svc.receive(ORG_A, AGENT, SUBJECT, kind="alert", source="platform", source_id="e1", payload={"x": "late"})
+    other = env.svc.receive(ORG_A, AGENT, "someone-else", kind="alert", source="platform", source_id="e1", payload={"x": "other"})
+    for r in (again, other):
+        assert (r.created, r.wake) == (False, False) and "id" not in r.event and r.event["status"] == "erased"  # the dict names no row
+    dropped = [l for l in rows(env, T_LOG) if l["event"] == "event_dropped_erased"]
+    assert [(l["agent_key"], l["subject_key"], l["inbox_id"], l["run_id"]) for l in dropped] == [(AGENT, None, None, None)] * 2
+    assert [l["detail"] for l in dropped] == [{"source": "platform"}] * 2 and "someone-else" not in json.dumps(dropped, default=str)
+    assert len(rows(env, T_EVENTS_IN)) == 1  # neither was stored
+
+
+def test_a_source_is_a_short_code_never_a_name_or_a_number(env):
+    env.enable()
+    for bad in ("Maria Souza", "5511999990000", "a b", "x" * 41, "A", "w|x", ""):
+        with pytest.raises(AgentInboxError):
+            env.svc.receive(ORG_A, AGENT, SUBJECT, kind="alert", source=bad, source_id="s", payload={})
+    with pytest.raises(LedgerInvalid):
+        env.svc._s.ledger.receive(ORG_A, {"agent_key": AGENT, "subject_key": SUBJECT, "kind": "alert", "source": "Maria Souza",
+                                          "source_id": "s", "payload": {}, "now": env.clock().isoformat()})
+    env.receive("ok", source="wa.inbound-1")
+    assert re.fullmatch(SOURCE_PATTERN, "wa.inbound-1")
+
+
+def test_the_tombstone_input_is_unambiguous_and_keyed_by_the_hosts_secret():
+    a = tombstone_digest(PEPPER, "o", "ag", "ab", "c")
+    assert a != tombstone_digest(PEPPER, "o", "ag", "a", "bc") and a != tombstone_digest(PEPPER, "o", "a", "gab", "c")
+    assert tombstone_digest(PEPPER, "o", "ag", "w", "x|y") != tombstone_digest(PEPPER, "o", "ag", "w|x", "y")  # the old '|' join collided here
+    assert a != tombstone_digest("another-secret-0123456789", "o", "ag", "ab", "c")  # without the secret, nobody can compute it
+
+
+def test_erasing_needs_the_hosts_secret(make_env):
+    env = make_env(tombstone_pepper="")
+    env.enable()
+    env.receive("e1", payload={"x": PERSONAL[0]})
+    with pytest.raises(AgentInboxError):
+        erase(env)
+    assert PERSONAL[0] in everything(env)  # refused: nothing erased
+    with pytest.raises(LedgerInvalid):  # and the ledger refuses it on its own
+        env.svc._s.ledger.erase_subject(ORG_A, {"subject_key": SUBJECT, "actor": U1, "request_ref": REQ, "pepper": "short", "now": env.clock().isoformat()})
+
+
+# -- SQL only: the tombstone, the log guard, the flag -----------------------------------------------------------------------------
+
+
+@pytest.fixture
+def sqlenv():
+    e = build_env(mode="sql")
+    yield e
+    e.pg.close()
+
+
+S = "ainx"
+
+
+def sql_refused(pg, statement: str, role: str = "", flag: bool = True) -> str:
+    """Run one statement in a transaction that is always rolled back; return the error text, or '' when it was ACCEPTED."""
+    pre = (f"SET LOCAL ROLE {role}; " if role else "") + ("SET LOCAL noctus_ain.erase = 'on'; " if flag else "")
+    try:
+        pg.exec(f"BEGIN; {pre}{statement}; ROLLBACK;")
+    except Exception as exc:  # noqa: BLE001
+        try:
+            pg.exec("ROLLBACK")
+        except Exception:  # noqa: BLE001
+            pass
+        return str(exc)
+    return ""
+
+
+def test_the_tombstone_table_holds_only_a_keyed_hash_that_matches_the_python_mirror(sqlenv):
+    env = sqlenv
+    env.enable()
+    env.receive("e1", payload={"x": PERSONAL[0]})
+    erase(env)
+    cols = [c["column_name"] for c in env.pg.query(f"SELECT column_name FROM information_schema.columns WHERE table_schema = '{S}' AND table_name = 'ain_tombstones'")]
+    assert sorted(cols) == ["digest", "org_id"]  # no time, no inbox, no subject
+    (row,) = env.pg.query(f"SELECT digest FROM {S}.ain_tombstones")
+    assert row["digest"] == tombstone_digest(PEPPER, ORG_A, AGENT, "platform", "e1")  # the Fake computes the same value
+    assert row["digest"] != tombstone_digest("another-secret-0123456789", ORG_A, AGENT, "platform", "e1")
+
+
+def test_the_log_is_append_only_for_service_role_even_with_the_erasure_flag_on(sqlenv):
+    pg = sqlenv.pg
+    sqlenv.enable()
+    sqlenv.receive("e1")
+    pg.exec(f"GRANT USAGE ON SCHEMA {S} TO service_role")
+    for what, stmt in (("update", f"UPDATE {S}.ain_events SET reason = NULL"), ("delete", f"DELETE FROM {S}.ain_events"),
+                       ("truncate", f"TRUNCATE {S}.ain_events")):
+        assert "permission denied" in sql_refused(pg, stmt, role="service_role", flag=True), what
+        assert "permission denied" in sql_refused(pg, stmt, role="service_role", flag=False), what
+    assert sql_refused(pg, f"SELECT count(*) FROM {S}.ain_events", role="service_role", flag=True) == ""  # it can still read
+
+
+def test_even_the_owner_cannot_delete_or_forge_a_log_row_under_the_flag(sqlenv):
+    pg = sqlenv.pg
+    sqlenv.enable()
+    sqlenv.receive("e1")
+    guard = "ain_events is append-only"
+    assert guard in sql_refused(pg, f"DELETE FROM {S}.ain_events")
+    assert guard in sql_refused(pg, f"UPDATE {S}.ain_events SET reason = 'forged' WHERE subject_key IS NOT NULL")
+    assert guard in sql_refused(pg, f"UPDATE {S}.ain_events SET subject_key = 'erased:x', detail = '{{\"forged\": 1}}'::jsonb WHERE subject_key IS NOT NULL")
+    assert guard in sql_refused(pg, f"UPDATE {S}.ain_events SET subject_key = 'plain-name' WHERE subject_key IS NOT NULL")
+    assert guard in sql_refused(pg, f"UPDATE {S}.ain_events SET event = 'run_sent' WHERE subject_key IS NOT NULL")
+    assert guard in sql_refused(pg, f"UPDATE {S}.ain_events SET reason = 'forged'", flag=False)  # and nothing at all without the flag
+    # the control: the one transformation erasure writes IS accepted under the flag, so the refusals above are the guard, not a broken probe
+    assert sql_refused(pg, f"UPDATE {S}.ain_events SET subject_key = 'erased:x', reason = NULL, detail = detail - 'label' WHERE subject_key IS NOT NULL") == ""
+
+
+def test_the_flag_is_off_again_after_the_call_and_after_a_refused_one(sqlenv):
+    env = sqlenv
+    env.enable()
+    env.receive("e1")
+    erase(env)
+    off = lambda: env.pg.query("SELECT coalesce(current_setting('noctus_ain.erase', true), 'off') AS v")[0]["v"] in ("off", "")  # noqa: E731
+    assert off()
+    with pytest.raises(AgentInboxError):
+        erase(env, request_ref="Maria Souza")
+    assert off()
+    assert "ain_events is append-only" in sql_refused(env.pg, f"UPDATE {S}.ain_events SET reason = 'x'", flag=False)

@@ -71,11 +71,15 @@ LC_RUN_FEEDBACK = "run_feedback"
 LC_SEND_EXPIRED = "send_expired"
 LC_SUBJECT_ERASED = "subject_erased"
 LC_SEND_RESOLVED = "send_resolved"
+LC_EVENT_DROPPED_ERASED = "event_dropped_erased"  # a redelivery of an erased source id was not stored: counted per agent, naming no one
+#: what the `source` of an event looks like: a short code (it stays on the kept rows and in the log), never a name or a number
+SOURCE_PATTERN = "^[a-z][a-z0-9_.-]{0,39}$"
+TOMBSTONE_PEPPER_MIN = 16
 LIFECYCLE_EVENTS = (
     LC_EVENT_RECEIVED, LC_EVENT_REFUSED, LC_EVENT_DEAD, LC_EVENTS_RELEASED, LC_RUN_STARTED, LC_RUN_SENT, LC_RUN_QUIET,
     LC_RUN_NEEDS_APPROVAL, LC_RUN_FAILED, LC_RUN_EXPIRED, LC_SEND_ENQUEUED, LC_TIMER_SET, LC_TIMER_CANCELLED, LC_TIMER_FIRED,
     LC_APPROVAL_REQUESTED, LC_APPROVAL_DECIDED, LC_APPROVAL_EXPIRED, LC_APPROVAL_LATE_IGNORED, LC_SWITCH_CHANGED,
-    LC_DAILY_CAP_REACHED, LC_EVENT_REQUEUED, LC_RUN_FEEDBACK, LC_SEND_EXPIRED, LC_SUBJECT_ERASED, LC_SEND_RESOLVED,
+    LC_DAILY_CAP_REACHED, LC_EVENT_REQUEUED, LC_RUN_FEEDBACK, LC_SEND_EXPIRED, LC_SUBJECT_ERASED, LC_SEND_RESOLVED, LC_EVENT_DROPPED_ERASED,
 )
 
 #: how useful a run's outcome was, as judged by a person afterwards (also for `quiet`: "you should have told me")

@@ -30,6 +30,7 @@ from .sql import (
     UQ_RUNS_IDEM, UQ_RUNS_LIVE,
 )
 from .types import (
+    LC_EVENT_DROPPED_ERASED, SOURCE_PATTERN, TOMBSTONE_PEPPER_MIN,
     APPROVAL_DECIDED, APPROVAL_EXPIRED, APPROVAL_PENDING, ERASED_PREFIX, ERASURE_DEFAULT_REASON, EV_ERASED, KEPT_LOG_REASONS, KEPT_REASON_PATTERN, LC_SEND_RESOLVED, LC_SUBJECT_ERASED, DECISIONS, DECISION_REJECTED, EV_CLAIMED, EV_DEAD, EV_DONE, EV_PENDING,
     EV_REFUSED, EVENT_KINDS, FINISH_OUTCOMES, LC_APPROVAL_DECIDED, LC_APPROVAL_EXPIRED, LC_APPROVAL_LATE_IGNORED,
     LC_APPROVAL_REQUESTED, LC_DAILY_CAP_REACHED, LC_EVENT_DEAD, LC_EVENT_RECEIVED, LC_EVENT_REQUEUED, LC_EVENT_REFUSED, LC_EVENTS_RELEASED, LC_RUN_FEEDBACK, LC_SEND_EXPIRED, RATINGS, RESERVED_KINDS, RESERVED_SOURCES,
@@ -51,7 +52,7 @@ def table_specs(cfg: AgentInboxConfig) -> dict[str, TableSpec]:
     return {
         T_INBOXES: TableSpec(cfg.table(T_INBOXES), timestamps=("created_at",),
                              unique=(UniqueKey(UQ_INBOXES_KEY.format(p=p), ("agent_key", "subject_key")),),
-                             defaults={"generation": 0, "current_run_id": None, "lease_owner": None, "lease_expires_at": None, "erased_at": None}),
+                             defaults={"generation": 0, "current_run_id": None, "lease_owner": None, "lease_expires_at": None, "erased": False}),
         T_EVENTS_IN: TableSpec(cfg.table(T_EVENTS_IN), timestamps=(),
                                unique=(UniqueKey(UQ_EVENTS_SOURCE.format(p=p), ("agent_key", "source", "source_id")),),
                                defaults={"payload": {}, "hop": 0, "status": EV_PENDING, "attempts": 0, "run_id": None,
@@ -144,9 +145,14 @@ def erasure_request_problem(subject: Any, actor: Any, request_ref: Any, reason: 
     return None
 
 
-def tombstone_digest(org: str, agent: str, source: str, source_id: str) -> str:
-    """The key kept for an erased source id: a hash over org + agent + source + source id, nothing else (mirror of the SQL expression)."""
-    return hashlib.sha256(f"{org}|{agent}|{source}|{source_id}".encode("utf-8")).hexdigest()
+def _lp(text: str) -> str:
+    return f"{len(text.encode('utf-8'))}:{text}"
+
+
+def tombstone_digest(pepper: str, org: str, agent: str, source: str, source_id: str) -> str:
+    """The key kept for an erased source id (mirror of the SQL expression): a hash over the HOST's secret + org + agent + source + source id,
+    each field length-prefixed so no two different inputs concatenate alike; nothing else (no inbox, no subject)."""
+    return hashlib.sha256("|".join(_lp(f) for f in (pepper, org, agent, source, source_id)).encode("utf-8")).hexdigest()
 
 
 def _orgs(org_id: Optional[str], known: "set[str]") -> list[str]:
@@ -237,7 +243,7 @@ class FakeInboxLedger:
 
     def _erased(self, org: str, inbox_id: str) -> bool:
         inbox = self._t.get(T_INBOXES, org, inbox_id)
-        return bool(inbox and inbox.get("erased_at") is not None)
+        return bool(inbox and inbox.get("erased"))
 
     def _clear_lease(self, org: str, inbox_id: str) -> None:
         self._t.update(T_INBOXES, org, inbox_id, {"current_run_id": None, "lease_owner": None, "lease_expires_at": None})
@@ -286,13 +292,16 @@ class FakeInboxLedger:
             hop, max_hop = int(row.get("hop") or 0), int(row.get("max_hop", 3))
             if row.get("kind") not in EVENT_KINDS or hop < 0 or not source or not sid or not subject:
                 raise LedgerInvalid(ERR_INVALID)
-            if row.get("kind") in RESERVED_KINDS or source in RESERVED_SOURCES:
-                raise LedgerInvalid(ERR_INVALID)  # a timer or an approval is written only by the organ itself
+            if row.get("kind") in RESERVED_KINDS or source in RESERVED_SOURCES or not re.fullmatch(SOURCE_PATTERN, source):
+                raise LedgerInvalid(ERR_INVALID)  # a timer or an approval is written only by the organ itself; a source is a short code
             if subject.startswith(ERASED_PREFIX):
                 raise LedgerInvalid(ERR_INVALID)  # the prefix of an erased subject belongs to the organ
             if _payload_bytes(row.get("payload")) > int(row.get("max_payload_bytes", 2_147_483_647)):
                 raise PayloadTooLarge(ERR_PAYLOAD_TOO_LARGE)
-            if (org, tombstone_digest(org, agent, source, sid)) in self._tombstones:
+            pepper = str(row.get("pepper") or "")
+            if pepper and (org, tombstone_digest(pepper, org, agent, source, sid)) in self._tombstones:
+                # counted per agent, naming no one: no inbox, no subject, no source id
+                self._log(org, None, None, agent, None, LC_EVENT_DROPPED_ERASED, "system", None, {"source": source}, now)
                 return {"created": False, "wake": False, "event": None, "erased": True}  # an erased source id is never acted on again
             existing = self._first(T_EVENTS_IN, org, agent_key=agent, source=source, source_id=sid)
             if existing:
@@ -333,7 +342,7 @@ class FakeInboxLedger:
             for org in _orgs(org_id, self._orgs):
                 switches = {s["agent_key"]: s for s in self._t.select(T_SWITCHES, org) if s["enabled"]}
                 for i in self._t.select(T_INBOXES, org):
-                    if i["agent_key"] not in switches or (agent and i["agent_key"] != agent) or i.get("erased_at") is not None:
+                    if i["agent_key"] not in switches or (agent and i["agent_key"] != agent) or i.get("erased"):
                         continue
                     if (org, i["agent_key"]) in capped_agents:
                         continue
@@ -830,16 +839,32 @@ class FakeInboxLedger:
             run = self._t.get(T_RUNS, org, str(row["run_id"]))
             if run is None:
                 raise RunNotFound(ERR_RUN_NOT_FOUND)
-            if run["outcome"] != OUTCOME_SEND or run["send_expired_at"] is not None or self._erased(org, run["inbox_id"]):
-                return {"allowed": False}  # erased, expired or not a send: nothing of this run is handed over
-            allowed = self._send_released(org, run, now)
-            if allowed and row.get("resolve"):
+            if run["outcome"] != OUTCOME_SEND:
+                return {"allowed": False, "reason": "not_a_send"}
+            if self._erased(org, run["inbox_id"]):
+                return {"allowed": False, "reason": "erased"}
+            if run["send_expired_at"] is not None:
+                return {"allowed": False, "reason": "expired"}
+            if row.get("resolve") and row.get("max_age_s") is not None and parse_ts(run["finished_at"]) < now - timedelta(seconds=int(row["max_age_s"])):
+                return {"allowed": False, "reason": "too_old"}  # a stale send is never delivered, in any mode
+            why = self._send_blocker(org, run, now)
+            if why:
+                return {"allowed": False, "reason": why}
+            if row.get("resolve"):
                 # DELIVERY time: the only place the draft and the subject leave the organ for the outbox; a durable record says when
                 self._log(org, run["inbox_id"], run["id"], run["agent_key"], run["subject_key"], LC_SEND_RESOLVED, "system", None,
                           {"idem_key": run["idem_key"]}, now)
                 return {"allowed": True, "run_id": run["id"], "agent_key": run["agent_key"], "subject_key": run["subject_key"],
-                        "draft": run["draft"], "hop": run["hop"], "correlation_id": run["correlation_id"]}
-            return {"allowed": allowed}
+                        "draft": run["draft"], "hop": run["hop"], "correlation_id": run["correlation_id"], "idem_key": run["idem_key"]}
+            return {"allowed": True}
+
+    def _send_blocker(self, org: str, run: Mapping[str, Any], now: datetime) -> Optional[str]:
+        sw = self._first(T_SWITCHES, org, agent_key=run["agent_key"])
+        if not sw or not sw["enabled"]:
+            return "switch_off"
+        if sw["send_mode"] == SEND_QUIET:
+            return "mode_quiet"
+        return None if self._send_released(org, run, now) else "approval_missing"
 
     def _send_released(self, org: str, run: Mapping[str, Any], now: datetime) -> bool:
         sw = self._first(T_SWITCHES, org, agent_key=run["agent_key"])
@@ -870,6 +895,8 @@ class FakeInboxLedger:
         with self._lock:
             org, now = str(org_id), self._now(row)
             problem = erasure_request_problem(row.get("subject_key"), row.get("actor"), row.get("request_ref"), row.get("reason"))
+            if len(str(row.get("pepper") or "")) < TOMBSTONE_PEPPER_MIN:
+                raise LedgerInvalid(ERR_INVALID)  # no secret, no erasure: the tombstone would be guessable
             if problem == "actor":
                 raise LedgerInvalid(ERR_ACTOR)
             if problem:
@@ -911,20 +938,20 @@ class FakeInboxLedger:
                 by_agent[t["agent_key"]]["timers_cancelled"] += t["status"] == TIMER_ACTIVE
             for e in events:  # a hash of every erased source id (no inbox, no subject): a redelivery is not acted on again
                 if not str(e["source_id"]).startswith(ERASED_PREFIX):
-                    self._tombstones.add((org, tombstone_digest(org, e["agent_key"], e["source"], e["source_id"])))
+                    self._tombstones.add((org, tombstone_digest(str(row["pepper"]), org, e["agent_key"], e["source"], e["source_id"])))
             n_unsent = sum(unsent(r) for r in runs_all)
             fenced = 0
             for r in runs_all:  # a run in progress is failed: its lease and generation are gone, so a late finish / heartbeat is refused
                 if r["status"] == RUN_RUNNING:
-                    self._t.update(T_RUNS, org, r["id"], {"status": RUN_FAILED, "outcome": OUTCOME_FAILED, "reason": "erased", "finished_at": iso(now)})
-                    fenced += 1
+                    self._t.update(T_RUNS, org, r["id"], {"status": RUN_FAILED, "outcome": OUTCOME_FAILED, "reason": "erased", "finished_at": r["started_at"]})
+                    fenced += 1  # never the erasure instant on a kept row
             for i in inboxes:
                 self._clear_lease(org, i["id"])
             for e in events:
                 open_ = e["status"] in (EV_PENDING, EV_CLAIMED)  # a DEAD event stays dead (the period's dead-letter count holds), never requeued
                 self._t.update(T_EVENTS_IN, org, e["id"], {
                     "subject_key": stand_in[e["inbox_id"]], "source_id": f"{ERASED_PREFIX}{e['id']}", "payload": {}, "correlation_id": None,
-                    "retry_at": None, "status": EV_ERASED if open_ else e["status"], "settled_at": iso(now) if open_ else e["settled_at"]})
+                    "retry_at": None, "status": EV_ERASED if open_ else e["status"], "settled_at": e["received_at"] if open_ else e["settled_at"]})
             for r in self._t.select(T_RUNS, org):
                 if not mine(r):
                     continue
@@ -932,7 +959,7 @@ class FakeInboxLedger:
                 self._t.update(T_RUNS, org, r["id"], {
                     "subject_key": stand_in[r["inbox_id"]], "reason": r["reason"] if keep else "erased", "correlation_id": None,
                     "draft": {"erased": True} if r["outcome"] == OUTCOME_SEND else None,
-                    "send_expired_at": iso(now) if unsent(r) else r["send_expired_at"]})
+                    "send_expired_at": (r["finished_at"] or r["started_at"]) if unsent(r) else r["send_expired_at"]})
             closed = sum(a_["status"] == APPROVAL_PENDING for a_ in aps_all)
             for a_ in aps_all:
                 self._t.update(T_APPROVALS, org, a_["id"], {
@@ -943,7 +970,7 @@ class FakeInboxLedger:
                 active = t["status"] == TIMER_ACTIVE
                 self._t.update(T_TIMERS, org, t["id"], {
                     "subject_key": stand_in[t["inbox_id"]], "label": "erased", "payload": {}, "correlation_id": None,
-                    "status": TIMER_CANCELLED if active else t["status"], "cancelled_at": iso(now) if active else t["cancelled_at"]})
+                    "status": TIMER_CANCELLED if active else t["status"], "cancelled_at": t["created_at"] if active else t["cancelled_at"]})
             logs = [l for l in self._t.select(T_LOG, org) if l["subject_key"] is not None and (l["inbox_id"] in ids or l["subject_key"] == subject)]
             for l in logs:  # the append-only log: dates, actors, events and outcomes stay; subject, free-text reasons and labels go
                 detail = None if l["detail"] is None else {k: v for k, v in l["detail"].items() if k != "label"}
@@ -951,7 +978,7 @@ class FakeInboxLedger:
                 self._t.update(T_LOG, org, l["id"], {"subject_key": stand_in.get(l["inbox_id"]) or f"{ERASED_PREFIX}{uuid4()}",
                                                        "reason": l["reason"] if keep else None, "detail": detail})
             for i in inboxes:
-                self._t.update(T_INBOXES, org, i["id"], {"subject_key": stand_in[i["id"]], "erased_at": iso(now)})
+                self._t.update(T_INBOXES, org, i["id"], {"subject_key": stand_in[i["id"]], "erased": True})
             counts = {"inboxes": len(inboxes), "events": len(events), "runs": len(runs_all), "approvals": len(aps_all), "timers": len(timers),
                       "log_rows": len(logs), "runs_fenced": fenced, "sends_stopped": n_unsent, "approvals_closed": closed,
                       "timers_cancelled": cancelled}

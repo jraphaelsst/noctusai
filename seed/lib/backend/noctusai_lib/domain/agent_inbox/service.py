@@ -41,13 +41,14 @@ from .store import (
 from .types import (
     APPROVAL_PENDING, APPROVAL_SUBJECT_KIND, DECISION_APPROVED, DECISION_REJECTED, EV_DEAD, EV_PENDING, EVENT_KINDS, OUTCOME_FAILED, OUTCOME_QUIET, RATINGS, RESERVED_KINDS, RESERVED_SOURCES, SEND_APPROVAL, SEND_MODES,
     SEND_QUIET,
-    ERASED_PREFIX, ERASURE_DEFAULT_REASON, EV_ERASED, LC_SUBJECT_ERASED, OUTCOME_NEEDS_APPROVAL, OUTCOME_SEND, TIMER_ACTIVE,
+    SOURCE_PATTERN, ERASED_PREFIX, ERASURE_DEFAULT_REASON, EV_ERASED, LC_SUBJECT_ERASED, OUTCOME_NEEDS_APPROVAL, OUTCOME_SEND, TIMER_ACTIVE,
 )
 
 logger = logging.getLogger(__name__)
 
 _IN_CHUNK = 100
 _AGENT = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
+_SOURCE = re.compile(SOURCE_PATTERN)
 _UNSET: Any = object()
 Clock = Callable[[], datetime]
 
@@ -109,6 +110,23 @@ class ResolvedSend:
     draft: dict
     hop: int
     correlation_id: Optional[str]
+    idem_key: str = ""
+
+
+#: refusals that can never become a yes (the run is erased / expired / stale / not a send); the others may change when a switch or an approval does
+PERMANENT_REFUSALS = ("erased", "expired", "too_old", "not_a_send")
+
+
+@dataclass(frozen=True)
+class Resolution:
+    """The answer of `resolve`: `send` (the content) or `reason` (why not). `permanent` tells a delivery handler whether to give up."""
+
+    send: Optional[ResolvedSend]
+    reason: Optional[str]
+
+    @property
+    def permanent(self) -> bool:
+        return self.reason in PERMANENT_REFUSALS
 
 
 @dataclass(frozen=True)
@@ -280,8 +298,8 @@ class AgentInboxService:
         self._check_agent(agent_key, subject_key)
         if kind not in EVENT_KINDS or kind in RESERVED_KINDS:
             raise invalid("kind", "Tipo de evento inválido.")
-        if not isinstance(source, str) or not 1 <= len(source.strip()) <= 80 or source.strip() in RESERVED_SOURCES:
-            raise invalid("source", "Origem inválida.")
+        if not isinstance(source, str) or not _SOURCE.match(source.strip()) or source.strip() in RESERVED_SOURCES:
+            raise invalid("source", "A origem deve ser um código curto (letras minúsculas, números, _ . -).")
         if not isinstance(source_id, str) or not 1 <= len(source_id.strip()) <= 300:
             raise invalid("source_id", "Identificador de origem inválido.")
         if isinstance(hop, bool) or not isinstance(hop, int) or hop < 0:
@@ -290,7 +308,7 @@ class AgentInboxService:
             out = self._s.ledger.receive(org_id, self._row(
                 agent_key=agent_key, subject_key=subject_key, kind=kind, source=source, source_id=source_id,
                 payload=dict(payload or {}), hop=hop, max_hop=self._cfg.max_hop, max_payload_bytes=self._cfg.max_payload_bytes,
-                correlation_id=correlation_id, causation_id=causation_id))
+                correlation_id=correlation_id, causation_id=causation_id, pepper=self._cfg.tombstone_pepper))
         except SourceConflict as exc:
             raise conflict("origem_em_conflito", "Esta origem já registrou este identificador para outro assunto.") from exc
         if out.get("erased"):  # an erased source id coming again: never stored, never run
@@ -507,17 +525,23 @@ class AgentInboxService:
             return False
         return True
 
-    def resolve_send(self, org_id: str, run_id: str) -> Optional[ResolvedSend]:
+    def resolve(self, org_id: str, run_id: str) -> Resolution:
         """DELIVERY time, called by the outbox's handler for a message the sink enqueued by reference: the subject and the draft of the
-        run, or None when it must NOT go (the run was erased, expired, is not a released send, or the switch / mode / approval no longer
-        lets it). Share-locks the inbox, so an erasure in flight is waited for and one that starts later waits for this call; each
-        release writes a durable `send_resolved` lifecycle event. After it returns, the content is in the caller's hands: an erasure that
-        arrives in the instant between this call and the provider's acceptance cannot recall it (the event records exactly that moment)."""
-        out = self._s.ledger.send_check(org_id, self._lrow(run_id=str(run_id), resolve=True))
+        run, or WHY it must not go (`reason`: permanent = erased | expired | too_old | not_a_send; may change = switch_off | mode_quiet |
+        approval_missing). Share-locks the inbox, so an erasure in flight is waited for and one that starts later waits for this call; a
+        send older than `send_max_age_s` is refused in every mode. Each release writes a durable `send_resolved` lifecycle event.
+        RESOLVING IS NOT CLAIMING: two resolves of one run both succeed, so the provider call must dedupe on the run's idempotency key
+        (`ResolvedSend.idem_key`). After it returns, the content is in the caller's hands: an erasure arriving in the instant before the
+        provider accepts it cannot recall it (the event records exactly that moment)."""
+        out = self._s.ledger.send_check(org_id, self._lrow(run_id=str(run_id), resolve=True, max_age_s=self._cfg.send_max_age_s))
         if not out.get("allowed") or "draft" not in out:
-            return None
-        return ResolvedSend(str(out["run_id"]), out["agent_key"], out["subject_key"], dict(out["draft"] or {}), int(out.get("hop") or 0),
-                            out.get("correlation_id"))
+            return Resolution(None, str(out.get("reason") or "not_a_send"))
+        return Resolution(ResolvedSend(str(out["run_id"]), out["agent_key"], out["subject_key"], dict(out["draft"] or {}),
+                                       int(out.get("hop") or 0), out.get("correlation_id"), str(out.get("idem_key") or f"ain:{out['run_id']}")), None)
+
+    def resolve_send(self, org_id: str, run_id: str) -> Optional[ResolvedSend]:
+        """`resolve(...).send`: the content, or None when it must not go (see `resolve` for why)."""
+        return self.resolve(org_id, run_id).send
 
     def pending_sends(self, org_id: str, *, limit: Optional[int] = None) -> list[dict]:
         """Finished `send` runs whose draft has not reached the sink yet (a crash between finish and enqueue) and was not expired."""
@@ -604,8 +628,10 @@ class AgentInboxService:
         problem = erasure_request_problem(subject_key, actor, request_ref, reason)
         if problem:
             raise invalid("actor" if problem.startswith("actor") else problem, field[problem])
+        if not self._cfg.tombstone_pepper:
+            raise AgentInboxError("tombstone_pepper_ausente", "Configure tombstone_pepper (um segredo do host) antes de apagar dados.", 500)
         out = self._s.ledger.erase_subject(org_id, self._row(subject_key=subject_key, actor=actor, request_ref=request_ref,
-                                                              reason=reason or ERASURE_DEFAULT_REASON))
+                                                              reason=reason or ERASURE_DEFAULT_REASON, pepper=self._cfg.tombstone_pepper))
         return self._erasure_report(request_ref.strip(), out)
 
     @staticmethod
@@ -794,5 +820,5 @@ class AgentInboxService:
 
 
 __all__ = [
-    "AgentInboxService", "DecisionResult", "ErasureReport", "ResolvedSend", "FinishReport", "Handler", "ReceiveResult", "RunContext", "RunReport", "TickReport", "conflict",
+    "AgentInboxService", "DecisionResult", "ErasureReport", "ResolvedSend", "Resolution", "PERMANENT_REFUSALS", "FinishReport", "Handler", "ReceiveResult", "RunContext", "RunReport", "TickReport", "conflict",
 ]
