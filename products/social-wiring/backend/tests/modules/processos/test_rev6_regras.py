@@ -298,6 +298,21 @@ def test_an_accepted_case_retires_the_other_open_proposals_and_blocks_a_second_a
     assert mundo.ok(novo, "proposta_aceita", {})["ficha"]["estado"] == "em_andamento"          # cancelling frees it
 
 
+def test_a_cancelled_sale_cannot_be_reopened_while_another_sale_holds_the_property(mundo):
+    """Found by the campo de provas (run 48000484802): reopening a cancelled sale succeeded while another sale of the SAME property was accepted,
+    leaving two sales of one property in progress. Reopening takes the property back, so it has the same guard as accepting."""
+    a = mundo.registrar()
+    mundo.ok(a, "proposta_aceita", {})
+    mundo.ok(a, "processo_cancelado", {"motivo": "Comprador sem credito"})
+    b = mundo.registrar(CORRETOR_B)                                                                 # a NEW proposal (the old ones were retired)
+    mundo.ok(b, "proposta_aceita", {})                                                              # cancelling freed it: B holds it now
+    r = mundo.comando(a, "processo_reaberto", {"motivo": "Comprador voltou a comprar"})
+    assert r.status_code == 409 and r.json()["code"] == "imovel_ja_com_proposta_aceita"
+    assert mundo.servico.carregar(ORG, a).estado == "cancelado"
+    mundo.ok(b, "processo_cancelado", {"motivo": "Desistiu tambem"})
+    assert mundo.ok(a, "processo_reaberto", {"motivo": "Comprador voltou a comprar"})["ficha"]["estado"] == "em_andamento"    # free again: reopens
+
+
 def test_a_closed_sale_keeps_the_property_taken(mundo):
     pid = mundo.registrar()
     mundo.ok(pid, "proposta_aceita", {})

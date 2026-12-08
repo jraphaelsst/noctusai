@@ -777,6 +777,8 @@ def _h_reaberto(evento: str, body: Mapping[str, Any], p: Processo, caller: Calle
         raise conflict("transicao_invalida", de=p.estado, para=None)
     if not str(body.get("motivo") or "").strip():
         raise invalid("motivo_obrigatorio")
+    if p.estado == "cancelado" and ctx.outro_aceito_no_imovel:         # reopening takes the property back: same guard as accepting (one sale per property)
+        raise conflict("imovel_ja_com_proposta_aceita")
     d = Decisao()
     d.eventos.append((evento, {"de": p.estado, "para": "em_andamento", "motivo_texto_id": _texto(ctx, d, "motivo", "motivo", body["motivo"])}))
     return d
