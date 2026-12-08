@@ -145,9 +145,10 @@ so and takes the user to that case. If the person cannot be attached the lead is
   `imovel_visto`, `regiao` (the answered region, else the property's city; a yes/no answer is not a region), `faixa_valor` (the answered budget, never the property's price),
   `prazo` (the buying phase answered), `quartos`, `operacao` (only when the property is exactly one of sale / rent). A key the person already answered (`perfil`) is left out:
   the person's answer always wins and the campaign never overwrites it. Nothing is invented; a key with nothing known is absent. The screen labels these as "da campanha".
-- `captador: {id, nome, origem} | null`: the property's captador is Vista's `Agenciador` (the single `corretores[]` entry of the property flagged `agenciador`, resolved to an active
-  roster broker) `origem: "agenciador"`; else the property's principal when Vista itself named it, `origem: "principal"`; a principal chosen by the org's fallback is
-  `origem: "padrao"` (Vista did not inform: shown as "padrao", never as a captador, never preselected). `sugerido` (on `GET /imoveis/{codigo}`) is the id a form may preselect, only for `agenciador`/`principal`.
+- `captador: {id, nome, origem} | null`: the property's captador is its MAIN broker as the ad-lead intake stored it (Vista's `CodigoCorretor`, the property's
+  `Agenciador`: the `imovel_corretores` row with `papel = principal`), resolved to an ACTIVE roster broker: `origem: "vista"`. A principal the org's fallback chose
+  (`principal_origem = fallback`, Vista did not inform one) is `origem: "padrao"`: shown as "padrao", never as a captador, never preselected. `sugerido` (on
+  `GET /imoveis/{codigo}`) is the id a form may preselect, only for `origem: "vista"`. The per-broker `agenciador` flag of the roster is not used (it says what a person is).
 - `responsavel: {id, nome} | null`: `entrada.responsavel_id` while the case is open and has no broker; derived, no event, no notification; distribution (`designar`) still happens.
 - `passo_livre|null`, `passo_padrao|null`: the free next step and the standard wording behind it. `tarefa` is the free text when one is written (and the case has a task today).
 - `origem.rotulo` is the source's own label (`lead_sources.label`), else the slug spelled out.

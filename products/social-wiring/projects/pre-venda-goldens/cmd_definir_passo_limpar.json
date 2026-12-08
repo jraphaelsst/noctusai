@@ -137,11 +137,11 @@
             "rotulo": "Escrever o próximo passo"
           }
         ],
-        "atrasado_dias": 0,
+        "atrasado_dias": 1,
         "captador": {
           "id": "00000000-0000-4000-8000-000000000002",
           "nome": "Corretor B",
-          "origem": "agenciador"
+          "origem": "vista"
         },
         "caso_anterior_id": null,
         "cliente": {
@@ -220,7 +220,7 @@
         "rotulo": "Com o corretor",
         "situacao": "com_corretor",
         "situacao_desde": "2026-12-01T12:00:00+00:00",
-        "tarefa": null,
+        "tarefa": "Perguntar ao corretor",
         "terminal": false,
         "versao": 5,
         "visita_em": null,

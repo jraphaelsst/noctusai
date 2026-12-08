@@ -2,14 +2,14 @@
   "request": {
     "body": null,
     "method": "GET",
-    "path": "/api/assistant/pre-venda?aba=todos"
+    "path": "/api/assistant/pre-venda?aba=tarefas"
   },
   "response": {
     "body": {
       "contagens": {
         "abas": {
           "encerrados": 0,
-          "tarefas": 1,
+          "tarefas": 3,
           "todos": 4
         },
         "situacoes": {
@@ -27,65 +27,17 @@
       "cursor": null,
       "itens": [
         {
-          "atrasado_dias": 0,
-          "cliente": {
-            "nome": "Pessoa 4"
-          },
-          "corretor": {
-            "id": "00000000-0000-4000-8000-000000000002",
-            "nome": "Corretor B"
-          },
-          "encerramento": null,
-          "entrou_em": "2026-12-01T12:00:00+00:00",
-          "id": "00000000-0000-4000-8000-000000000001",
-          "imovel": {
-            "codigo": "AP004",
-            "referencia": "AP004",
-            "titulo": "Casa de condomínio com piscina",
-            "valor_centavos": 90000000
-          },
-          "rotulo": "Com o corretor",
-          "situacao": "com_corretor",
-          "tarefa": null,
-          "visitas": 0,
-          "volta_em": "2026-12-14"
-        },
-        {
-          "atrasado_dias": 0,
-          "cliente": {
-            "nome": "Pessoa 3"
-          },
-          "corretor": {
-            "id": "00000000-0000-4000-8000-000000000002",
-            "nome": "Corretor B"
-          },
-          "encerramento": null,
-          "entrou_em": "2026-12-01T12:00:01+00:00",
-          "id": "00000000-0000-4000-8000-000000000003",
-          "imovel": {
-            "codigo": "AP001",
-            "referencia": "AP001",
-            "titulo": "Apartamento 3 quartos",
-            "valor_centavos": 45000000
-          },
-          "rotulo": "Visita marcada",
-          "situacao": "visita_marcada",
-          "tarefa": null,
-          "visitas": 0,
-          "volta_em": "2026-12-11"
-        },
-        {
-          "atrasado_dias": 1,
+          "atrasado_dias": 7,
           "cliente": {
             "nome": "Pessoa 2"
           },
           "corretor": {
-            "id": "00000000-0000-4000-8000-000000000005",
+            "id": "00000000-0000-4000-8000-000000000002",
             "nome": "Corretor A"
           },
           "encerramento": null,
-          "entrou_em": "2026-12-01T12:00:02+00:00",
-          "id": "00000000-0000-4000-8000-000000000004",
+          "entrou_em": "2026-12-01T12:00:00+00:00",
+          "id": "00000000-0000-4000-8000-000000000001",
           "imovel": {
             "codigo": "AP002",
             "referencia": null,
@@ -99,28 +51,52 @@
           "volta_em": "2026-12-08"
         },
         {
-          "atrasado_dias": 0,
+          "atrasado_dias": 4,
           "cliente": {
-            "nome": "Pessoa 1"
+            "nome": "Pessoa 3"
           },
           "corretor": {
-            "id": "00000000-0000-4000-8000-000000000002",
+            "id": "00000000-0000-4000-8000-000000000004",
             "nome": "Corretor B"
           },
           "encerramento": null,
-          "entrou_em": "2026-12-01T12:00:03+00:00",
-          "id": "00000000-0000-4000-8000-000000000006",
+          "entrou_em": "2026-12-01T12:00:01+00:00",
+          "id": "00000000-0000-4000-8000-000000000003",
           "imovel": {
             "codigo": "AP001",
             "referencia": "AP001",
             "titulo": "Apartamento 3 quartos",
             "valor_centavos": 45000000
           },
-          "rotulo": "Proposta",
-          "situacao": "proposta",
-          "tarefa": null,
-          "visitas": 1,
-          "volta_em": null
+          "rotulo": "Visita marcada",
+          "situacao": "visita_marcada",
+          "tarefa": "Confirmar a visita",
+          "visitas": 0,
+          "volta_em": "2026-12-11"
+        },
+        {
+          "atrasado_dias": 1,
+          "cliente": {
+            "nome": "Pessoa 4"
+          },
+          "corretor": {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "nome": "Corretor B"
+          },
+          "encerramento": null,
+          "entrou_em": "2026-12-01T12:00:02+00:00",
+          "id": "00000000-0000-4000-8000-000000000005",
+          "imovel": {
+            "codigo": "AP004",
+            "referencia": "AP004",
+            "titulo": "Casa de condomínio com piscina",
+            "valor_centavos": 90000000
+          },
+          "rotulo": "Com o corretor",
+          "situacao": "com_corretor",
+          "tarefa": "Mandar a planta pelo WhatsApp do corretor",
+          "visitas": 0,
+          "volta_em": "2026-12-14"
         }
       ]
     },

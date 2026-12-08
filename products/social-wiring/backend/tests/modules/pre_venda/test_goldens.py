@@ -126,10 +126,9 @@ def construir() -> dict[str, dict[str, Any]]:
 
     # the ficha of a campaign lead: the reference apart, the campaign answers, the captador, who it waits under; then the two icons
     versao = lambda c: m.servico.carregar(ORG, c).versao  # noqa: E731
-    m.fontes.adicionar_imovel(ORG, "AP004", "Casa de condomínio com piscina", 90000000, dormitorios=3, cidade="Cotia", finalidades=["venda"],
-                              corretores=[{"codigo": "10", "nome": "Corretor A", "agenciador": False}, {"codigo": "20", "nome": "Corretor B", "agenciador": True}])
-    m.fontes.adicionar_corretor_do_imovel(ORG, "AP004", BR_A, papel="principal", principal_origem="vista", vista_codigo="10", nome="Corretor A")
-    m.fontes.adicionar_corretor_do_imovel(ORG, "AP004", BR_B, papel="parceiro", vista_codigo="20", nome="Corretor B")
+    m.fontes.adicionar_imovel(ORG, "AP004", "Casa de condomínio com piscina", 90000000, dormitorios=3, cidade="Cotia", finalidades=["venda"])
+    m.fontes.adicionar_corretor_do_imovel(ORG, "AP004", BR_A, papel="parceiro", vista_codigo="10", nome="Corretor A")
+    m.fontes.adicionar_corretor_do_imovel(ORG, "AP004", BR_B, papel="principal", principal_origem="vista", vista_codigo="20", nome="Corretor B")
     campanha = m.caso(imovel="AP004")
     m.fontes.leads[-1]["qualificacao_form"] = {"orcamento_texto": "Até R$ 900 mil", "fase_compra_texto": "Pesquisando",
                                                "regiao_interesse": {"pergunta": "Qual região?", "resposta": "Granja Viana", "confirmou": None}}
@@ -139,7 +138,8 @@ def construir() -> dict[str, dict[str, Any]]:
     m.relogio.avancar(days=1)
     cmd("remarcar", {"volta_em": m.dia(5)}, GERENTE, caso=campanha)
     cmd("definir_passo", {"texto": "Mandar a planta pelo WhatsApp do corretor"}, GERENTE, caso=campanha)
-    g.cap("lista_tarefas_passo_livre", m.get("?aba=todos", GERENTE))
+    m.relogio.avancar(days=6)                                                  # the new due day arrived: the row now carries the free wording
+    g.cap("lista_tarefas_passo_livre", m.get("?aba=tarefas", GERENTE))
     cmd("definir_passo", {"texto": ""}, GERENTE, "cmd_definir_passo_limpar", caso=campanha)
     g.cap("err_403_remarca_coordenacao", m.chamar("POST", f"/{campanha}/comandos/remarcar", COORD, {"volta_em": m.dia(7), "expected_version": versao(campanha)}))
     g.cap("err_422_remarcar_passado", m.chamar("POST", f"/{campanha}/comandos/remarcar", GERENTE, {"volta_em": m.dia(-1), "expected_version": versao(campanha)}))

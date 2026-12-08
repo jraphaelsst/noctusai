@@ -9,7 +9,7 @@
       "contagens": {
         "abas": {
           "encerrados": 0,
-          "tarefas": 2,
+          "tarefas": 4,
           "todos": 5
         },
         "situacoes": {
@@ -27,7 +27,7 @@
       "cursor": null,
       "itens": [
         {
-          "atrasado_dias": 0,
+          "atrasado_dias": 4,
           "cliente": {
             "nome": "Pessoa 3"
           },
@@ -46,7 +46,7 @@
           },
           "rotulo": "Visita marcada",
           "situacao": "visita_marcada",
-          "tarefa": null,
+          "tarefa": "Confirmar a visita",
           "visitas": 0,
           "volta_em": "2026-12-11"
         },

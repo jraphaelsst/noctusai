@@ -23,6 +23,9 @@ const CAMPO = WORK_TOOLBAR_FIELD;
 const VISOES = [["lista", "Lista"], ["kanban", "Kanban"]] as const;
 const COLUNAS_ABERTAS: Situacao[] = ORDEM_SITUACOES.filter((s) => s !== "encerrado");
 
+/** The property on a row: its reference first when it has one (same line, same size: the row does not grow), else just the name. */
+const imovelDaLinha = (i: ItemLead["imovel"]): React.ReactNode => (i ? <>{i.referencia ? <><span className="tabular-nums">{i.referencia}</span> · </> : null}<span>{i.titulo}</span></> : "Sem imóvel");
+
 /** What to do now: the task, else where the lead stands. */
 const oQueFazer = (i: ItemLead): string => i.tarefa ?? i.rotulo;
 
@@ -32,7 +35,7 @@ function Linha({ item }: { item: ItemLead }) {
     <WorkRow to={`/leads/${item.id}`} compact ended={fim}>
       <WorkCell col={1}>
         <b className="ws-ellipsis">{oQueFazer(item)}</b>
-        <small className="ws-ellipsis block">{item.imovel?.titulo ?? "Sem imóvel"}</small>
+        <small className="ws-ellipsis block">{imovelDaLinha(item.imovel)}</small>
       </WorkCell>
       <WorkCell col={2} className="ws-ellipsis">{item.cliente.nome}</WorkCell>
       <WorkCell col={4}><PilulaSituacao situacao={item.situacao} rotulo={item.rotulo} /></WorkCell>
@@ -50,7 +53,7 @@ function Cartao({ item }: { item: ItemLead }) {
       <div>
         <b className="block font-semibold leading-tight [overflow-wrap:anywhere]">{oQueFazer(item)}</b>
         <div className="text-[14px] leading-normal text-muted-foreground [overflow-wrap:anywhere]">{item.cliente.nome}</div>
-        <div className="text-[14px] leading-normal text-muted-foreground [overflow-wrap:anywhere]">{item.imovel?.titulo ?? "Sem imóvel"}</div>
+        <div className="text-[14px] leading-normal text-muted-foreground [overflow-wrap:anywhere]">{imovelDaLinha(item.imovel)}</div>
       </div>
       <BarraQuatro situacao={item.situacao} />
       <div className="flex items-center justify-between gap-2">

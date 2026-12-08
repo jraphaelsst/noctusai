@@ -108,28 +108,21 @@ def test_o_dado_pessoal_nao_vai_para_os_eventos(mundo):
 # ----------------------------------------------------------------------------- 3. captador and first owner
 
 
-def _imovel_com_captadores(mundo, flags, principal_origem="vista", linhas=None):
-    corretores = [{"codigo": c, "nome": n, "agenciador": ag} for c, n, ag in flags]
-    _vista(mundo, "ONE0001", corretores=corretores)
+def _imovel_com_captadores(mundo, principal_origem="vista", linhas=None):
+    _vista(mundo, "ONE0001")
     for corr, codigo, nome, papel in (linhas or [(BR_A, "10", "Corretor A", "principal"), (BR_B, "20", "Corretor B", "parceiro")]):
         mundo.fontes.adicionar_corretor_do_imovel(ORG, "ONE0001", corr, papel=papel, principal_origem=principal_origem if papel == "principal" else None,
                                                   vista_codigo=codigo, nome=nome)
 
 
-def test_captador_e_o_unico_agenciador_do_vista(mundo):
-    _imovel_com_captadores(mundo, [("10", "Corretor A", False), ("20", "Corretor B", True)])
+def test_captador_e_o_corretor_principal_que_o_vista_informou(mundo):
+    _imovel_com_captadores(mundo)
     cid = mundo.caso(imovel="ONE0001")
-    assert mundo.ler(cid)["captador"] == {"id": BR_B, "nome": "Corretor B", "origem": "agenciador"}
-
-
-def test_sem_agenciador_unico_o_principal_do_vista_serve(mundo):
-    _imovel_com_captadores(mundo, [("10", "Corretor A", True), ("20", "Corretor B", True)])          # two flagged: ambiguous
-    cid = mundo.caso(imovel="ONE0001")
-    assert mundo.ler(cid)["captador"] == {"id": BR_A, "nome": "Corretor A", "origem": "principal"}
+    assert mundo.ler(cid)["captador"] == {"id": BR_A, "nome": "Corretor A", "origem": "vista"}
 
 
 def test_principal_de_fallback_nao_se_apresenta_como_captador(mundo):
-    _imovel_com_captadores(mundo, [("10", "Corretor A", False)], principal_origem="fallback")
+    _imovel_com_captadores(mundo, principal_origem="fallback")
     cid = mundo.caso(imovel="ONE0001")
     cap = mundo.ler(cid)["captador"]
     assert cap == {"id": BR_A, "nome": "Corretor A", "origem": "padrao"}
@@ -137,7 +130,7 @@ def test_principal_de_fallback_nao_se_apresenta_como_captador(mundo):
 
 
 def test_captador_fora_do_cadastro_ativo_nao_e_escolhido(mundo):
-    _imovel_com_captadores(mundo, [("30", "Corretor Inativo", True)], linhas=[(BR_INATIVO, "30", "Corretor Inativo", "principal")])
+    _imovel_com_captadores(mundo, linhas=[(BR_INATIVO, "30", "Corretor Inativo", "principal")])
     cid = mundo.caso(imovel="ONE0001")
     assert mundo.ler(cid)["captador"] is None
 
@@ -148,9 +141,9 @@ def test_imovel_sem_corretores_gravados_nao_tem_captador(mundo):
 
 
 def test_form_do_novo_lead_sugere_o_captador_do_imovel(mundo):
-    _imovel_com_captadores(mundo, [("20", "Corretor B", True)])
+    _imovel_com_captadores(mundo, linhas=[(BR_B, "20", "Corretor B", "principal")])
     d = mundo.get("/imoveis/ONE0001", COORD).json()["data"]
-    assert d["conhecido"] is True and d["sugerido"] == BR_B and d["captador"]["origem"] == "agenciador"
+    assert d["conhecido"] is True and d["sugerido"] == BR_B and d["captador"]["origem"] == "vista"
     assert mundo.get("/imoveis/NAOEXISTE", COORD).json()["data"] == {"conhecido": False, "codigo": None, "titulo": None, "captador": None}
     assert mundo.get("/imoveis/ONE0001", MEMBRO).status_code == 404
 

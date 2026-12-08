@@ -2,9 +2,10 @@
 waits under before it is distributed. Nothing here reads a store or writes anything: the service hands the rows in.
 
 Truths, in one place:
-- The property's captador is Vista's `Agenciador`: the entry of `imoveis.corretores` flagged `agenciador`. Exactly one such entry, resolved to an
-  active roster broker, is THE captador. Otherwise the property's principal (`imovel_corretores.papel = principal`) stands in -- but only when Vista
-  itself named it (`principal_origem = vista`); a principal the org's fallback chose is "padrao" (Vista did not inform), never presented as a captador.
+- The property's captador is its MAIN broker as the ad-lead intake stored it: Vista's `CodigoCorretor` (== the property's `Agenciador`), the
+  `imovel_corretores` row with `papel = principal` and `principal_origem = vista` (`determinar_principal`). The per-broker `agenciador` flag of the
+  roster says what a PERSON is, not who captured THIS property, so it is not used. A principal the org's fallback chose (`principal_origem =
+  fallback`: Vista did not inform one) is "padrao", never presented as a captador and never preselected. Only an ACTIVE roster broker counts.
 - The campaign never overwrites what a person answered, and never invents: a key with nothing to say is simply absent.
 """
 from __future__ import annotations
@@ -13,9 +14,9 @@ from typing import Any, Mapping, Optional, Sequence
 
 from noctusai_lib.primitives.accents import fold_accents
 
-CAPTADOR_AGENCIADOR, CAPTADOR_PRINCIPAL, CAPTADOR_PADRAO = "agenciador", "principal", "padrao"
+CAPTADOR_VISTA, CAPTADOR_PADRAO = "vista", "padrao"
 #: origins a screen may PRESELECT as the captador (the "padrao" one is not a captador)
-CAPTADOR_SUGERIVEL = (CAPTADOR_AGENCIADOR, CAPTADOR_PRINCIPAL)
+CAPTADOR_SUGERIVEL = (CAPTADOR_VISTA,)
 
 
 def nome_da_origem(slug: Optional[str], rotulos: Mapping[str, str]) -> Optional[str]:
@@ -89,23 +90,15 @@ def lead_mais_novo(leads: Sequence[Mapping[str, Any]]) -> Optional[Mapping[str, 
 
 
 def captador_do_imovel(imovel: Optional[Mapping[str, Any]], linhas: Sequence[Mapping[str, Any]], roster: Mapping[str, str]) -> Optional[dict[str, Any]]:
-    """`{id, nome, origem}` of the property's captador, or None. `roster` = active roster brokers `{id: nome}`; `linhas` = `imovel_corretores` rows."""
+    """`{id, nome, origem}` of the property's captador, or None. `roster` = active roster brokers `{id: nome}`; `linhas` = `imovel_corretores` rows
+    still on the property. `origem` = `vista` (Vista named the main broker) | `padrao` (the org's fallback stands in: Vista did not inform)."""
     if not imovel:
         return None
-    ativas = [x for x in linhas if x.get("corretor_id") and str(x["corretor_id"]) in roster]
-    flagrados = [e for e in (imovel.get("corretores") or []) if isinstance(e, Mapping) and e.get("agenciador") is True]
-    if len(flagrados) == 1:
-        e = flagrados[0]
-        cod, nome = _txt(e.get("codigo")), fold_accents(str(e.get("nome") or "")).strip().casefold()
-        par = next((x for x in ativas if (cod and x.get("vista_corretor_codigo") == cod) or (nome and fold_accents(str(x.get("nome") or "")).strip().casefold() == nome)), None)
-        if par is not None:
-            cid = str(par["corretor_id"])
-            return {"id": cid, "nome": roster[cid], "origem": CAPTADOR_AGENCIADOR}
-    principal = next((x for x in ativas if x.get("papel") == "principal"), None)
-    if principal is not None:
-        cid = str(principal["corretor_id"])
-        return {"id": cid, "nome": roster[cid], "origem": CAPTADOR_PRINCIPAL if principal.get("principal_origem") == "vista" else CAPTADOR_PADRAO}
-    return None
+    principal = next((x for x in linhas if x.get("papel") == "principal" and x.get("corretor_id") and str(x["corretor_id"]) in roster), None)
+    if principal is None:
+        return None
+    cid = str(principal["corretor_id"])
+    return {"id": cid, "nome": roster[cid], "origem": CAPTADOR_VISTA if principal.get("principal_origem") == "vista" else CAPTADOR_PADRAO}
 
 
 def sugerivel(captador: Optional[Mapping[str, Any]]) -> Optional[str]:

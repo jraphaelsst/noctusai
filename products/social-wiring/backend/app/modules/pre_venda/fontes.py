@@ -21,8 +21,8 @@ class Fontes(Protocol):
     def corretores(self, org_id: str) -> list[dict[str, Any]]:
         """The org's broker roster (`lead_corretores`): `[{id, nome, ativo}]`, by name. Brokers are not users of this system."""
     def imoveis(self, org_id: str, codigos: Sequence[str]) -> dict[str, dict[str, Any]]:
-        """`{codigo: {titulo, valor_centavos, codigo_norm, dormitorios, cidade, finalidades, corretores}}` for the property codes that exist
-        (`valor_centavos` None when there is no price; `corretores` = the mirror's Vista list, each entry may say `agenciador`)."""
+        """`{codigo: {titulo, valor_centavos, codigo_norm, dormitorios, cidade, finalidades}}` for the property codes that exist
+        (`valor_centavos` None when there is no price)."""
     def corretores_dos_imoveis(self, org_id: str, canonicos: Sequence[str]) -> dict[str, list[dict[str, Any]]]:
         """`{codigo_norm: [imovel_corretores rows still on the property]}`: `{corretor_id, vista_corretor_codigo, nome, papel, principal_origem}`.
         The rows the ad-lead intake already stored: NOTHING is asked of Vista here."""
@@ -88,9 +88,9 @@ class FakeFontes:
         self.roster.setdefault(org_id, []).append({"id": cid, "nome": nome, "ativo": ativo})
 
     def adicionar_imovel(self, org_id: str, codigo: str, titulo: str = "Imóvel de teste", valor_centavos: Optional[int] = None, *, dormitorios: Optional[int] = None,
-                         cidade: Optional[str] = None, finalidades: Sequence[str] = (), corretores: Sequence[dict[str, Any]] = ()) -> None:
+                         cidade: Optional[str] = None, finalidades: Sequence[str] = ()) -> None:
         self.catalogo[(org_id, codigo)] = {"titulo": titulo, "valor_centavos": valor_centavos, "codigo_norm": codigo.strip().upper(), "dormitorios": dormitorios,
-                                           "cidade": cidade, "finalidades": list(finalidades), "corretores": [dict(c) for c in corretores]}
+                                           "cidade": cidade, "finalidades": list(finalidades)}
 
     def adicionar_corretor_do_imovel(self, org_id: str, codigo: str, corretor_id: Optional[str], *, papel: str = "parceiro", principal_origem: Optional[str] = None,
                                      vista_codigo: Optional[str] = None, nome: Optional[str] = None) -> None:
@@ -216,14 +216,13 @@ class SupabaseFontes:
         codigos = sorted({c for c in codigos if c})
         out: dict[str, dict[str, Any]] = {}
         for i in range(0, len(codigos), 100):
-            rows = (self.c.table("imoveis").select("codigo,codigo_norm,titulo,valor_venda,valor_locacao,dormitorios,cidade,finalidades,corretores")
+            rows = (self.c.table("imoveis").select("codigo,codigo_norm,titulo,valor_venda,valor_locacao,dormitorios,cidade,finalidades")
                     .eq("org_id", org_id).in_("codigo", codigos[i:i + 100]).execute().data or [])
             for r in rows:
                 valor = r.get("valor_venda") or r.get("valor_locacao")
                 out[str(r["codigo"])] = {"titulo": r.get("titulo"), "valor_centavos": int(round(float(valor) * 100)) if valor is not None else None,
                                          "codigo_norm": r.get("codigo_norm") or str(r["codigo"]).strip().upper(), "dormitorios": r.get("dormitorios"),
-                                         "cidade": r.get("cidade"), "finalidades": list(r.get("finalidades") or []),
-                                         "corretores": [x for x in (r.get("corretores") or []) if isinstance(x, dict)]}
+                                         "cidade": r.get("cidade"), "finalidades": list(r.get("finalidades") or [])}
         return out
 
     def corretores_dos_imoveis(self, org_id, canonicos):
