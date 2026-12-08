@@ -172,10 +172,11 @@ test("busca, paginacao e quadro: achar pelo nome ou pelo imovel, ver mais sem re
     await tab.click();
     await expect(tab).toHaveAttribute("aria-selected", "true");
     // paging: "Mostrar mais processos" adds rows and never repeats one
-    await expect(linhasDaLista(page).first()).toBeVisible();
-    const primeira = await idsDaLista(page);
+    // the "todos" list is a fresh request after the tab click: wait for ITS answer (a full page, and the "more" button), never read the previous tab's rows
     const mais = page.getByRole("button", { name: "Mostrar mais processos" });
-    expect(await mais.count(), "ha mais casos do que cabem na primeira pagina").toBe(1);
+    await expect(mais, "ha mais casos do que cabem na primeira pagina").toBeVisible({ timeout: 20_000 });
+    await expect.poll(async () => (await idsDaLista(page)).length, { timeout: 20_000 }).toBe(30);
+    const primeira = await idsDaLista(page);
     await mais.click();
     await expect.poll(async () => (await idsDaLista(page)).length, { timeout: 20_000 }).toBeGreaterThan(primeira.length);
     const segunda = await idsDaLista(page);
