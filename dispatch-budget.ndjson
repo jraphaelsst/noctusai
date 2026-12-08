@@ -581,3 +581,4 @@
 {"ts": "2026-12-08T17:16:55.456160+00:00", "slug": "campo-de-provas-prazos", "agent": "test-engineer", "duration_minutes": 107.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
 {"ts": "2026-12-08T18:27:19.980619+00:00", "slug": "aprovacao-sem-2fa", "agent": "backend-engineer", "duration_minutes": 45.0, "estimated_tokens": 275000, "outcome": "landed", "notes": null}
 {"ts": "2026-12-08T18:46:15.771426+00:00", "slug": "campo-de-provas-prazos", "agent": "test-engineer", "duration_minutes": 40.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
+{"ts": "2026-12-08T18:46:23.601365+00:00", "slug": "proposta-valores", "agent": "product-engineer", "duration_minutes": 43.0, "estimated_tokens": 328000, "outcome": "landed", "notes": null}
