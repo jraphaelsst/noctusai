@@ -18,6 +18,14 @@ class AgentInboxConfig:
     daily_run_cap: runs per inbox per UTC day when the switch row sets no cap of its own.
     max_active_timers: active one-shot timers per inbox.
     approval_ttl_s / max_approval_ttl_s: default / ceiling of how long a needs_approval run waits for its decision.
+    agent_daily_run_cap: runs per (org, agent) per UTC day across all its inboxes, unless the switch row sets `daily_cap`.
+    max_batch_events: events one run takes at most (the rest wait for the next run).
+    max_payload_bytes: size of one event / timer payload (JSON text); a larger one is refused, and the table CHECK backs it up.
+    max_event_age_s: a pending event older than this is not run: it goes `dead` (reason `event_too_old`), visible and requeueable.
+    send_max_age_s: a finished send that has not reached the outbox within this age is expired (recorded), never sent stale.
+    retry_*: backoff of a released event after a failed run (exponential, capped, full jitter like the jobs organ's `RetryPolicy`).
+    lease_clock: `db` (default: leases and approval expiry are judged on the database clock, never the host's) | `host` (tests).
+    read_limit / max_read_limit: default / ceiling of the rows one read method returns.
     """
 
     schema: str
@@ -29,6 +37,18 @@ class AgentInboxConfig:
     max_active_timers: int = 20
     approval_ttl_s: int = 86_400
     max_approval_ttl_s: int = 604_800
+    agent_daily_run_cap: int = 200
+    max_batch_events: int = 50
+    max_payload_bytes: int = 65_536
+    max_event_age_s: int = 604_800
+    send_max_age_s: int = 86_400
+    retry_backoff_s: float = 5.0
+    retry_multiplier: float = 2.0
+    retry_max_backoff_s: float = 300.0
+    retry_jitter: bool = True
+    lease_clock: str = "db"
+    read_limit: int = 200
+    max_read_limit: int = 1000
 
     def __post_init__(self) -> None:
         for label, value in (("schema", self.schema), ("table_prefix", self.table_prefix)):
@@ -40,6 +60,17 @@ class AgentInboxConfig:
         for label in ("max_attempts", "lease_s", "daily_run_cap", "max_active_timers", "approval_ttl_s", "max_approval_ttl_s"):
             if getattr(self, label) < 1:
                 raise ValueError(f"AgentInboxConfig.{label} must be >= 1")
+        for label in ("agent_daily_run_cap", "max_batch_events", "max_event_age_s", "send_max_age_s", "read_limit", "max_read_limit"):
+            if getattr(self, label) < 1:
+                raise ValueError(f"AgentInboxConfig.{label} must be >= 1")
+        if not 1 <= self.max_payload_bytes <= 1_000_000:
+            raise ValueError("AgentInboxConfig.max_payload_bytes must be between 1 and 1000000")
+        if self.retry_backoff_s < 0 or self.retry_multiplier < 1 or self.retry_max_backoff_s < self.retry_backoff_s:
+            raise ValueError("AgentInboxConfig retry backoff needs backoff >= 0, multiplier >= 1 and max_backoff >= backoff")
+        if self.lease_clock not in ("db", "host"):
+            raise ValueError("AgentInboxConfig.lease_clock must be 'db' or 'host'")
+        if self.read_limit > self.max_read_limit:
+            raise ValueError("AgentInboxConfig.read_limit exceeds max_read_limit")
         if self.approval_ttl_s > self.max_approval_ttl_s:
             raise ValueError("AgentInboxConfig.approval_ttl_s exceeds max_approval_ttl_s")
 
