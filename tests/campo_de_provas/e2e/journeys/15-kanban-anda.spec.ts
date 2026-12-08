@@ -246,7 +246,7 @@ test("lead: do novo a proposta, depois encerrado e reaberto: o cartao anda a cad
   const lead2 = await inserirLead({ nome: `Lead Encerra Anda ${info.project.name}`, codigo: "CP0002" });
   const caso2 = (await casoDoLead(org, lead2.id))!;
   expect(caso2, "o intake abriu o segundo caso").toBeTruthy();
-  expect((await comando("gerencia", caso2, "conferir", { situacao: "com_corretor", corretor_id: world.roster.a[0] })).status).toBe(200);
+  expect((await comando("coordenacao", caso2, "designar", { corretor_id: world.roster.a[0] })).status).toBe(200);
 
   const coord = await comoPessoa(browser, info, "coordenacao");
   const ger = await comoPessoa(browser, info, "gerencia");
