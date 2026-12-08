@@ -60,6 +60,10 @@ from noctusai_seed.organs import mount_finance
 from app.config import settings
 from app.lifespan import on_shutdown, on_startup
 from app.rate_limit import limiter
+from app.relogio import exigir_relogio_seguro
+
+# A test business clock (campo de provas) must never reach a deployed process: refuse to boot, before anything is built.
+exigir_relogio_seguro(em_producao=settings.is_production)
 
 # ─── Module-registration seam ────────────────────────────────────────
 

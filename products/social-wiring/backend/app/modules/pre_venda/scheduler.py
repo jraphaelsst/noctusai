@@ -17,12 +17,14 @@ def _intake():
 
     from app.dependencies import get_scoped_admin_client
 
+    from app.relogio import relogio_do_ambiente
+
     from .fontes import SupabaseFontes
     from .intake import IntakeServico
     from .repo import SupabaseRepo
 
     client = get_scoped_admin_client("social_wiring")
-    return IntakeServico(store=make_event_store("supabase", client=client), repo=SupabaseRepo(client), fontes=SupabaseFontes(client))
+    return IntakeServico(store=make_event_store("supabase", client=client), repo=SupabaseRepo(client), fontes=SupabaseFontes(client), clock=relogio_do_ambiente())
 
 
 async def entrada() -> None:
