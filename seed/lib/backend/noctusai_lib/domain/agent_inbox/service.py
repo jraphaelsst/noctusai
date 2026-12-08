@@ -36,12 +36,12 @@ from .errors import (
 )
 from .sink import SendSink
 from .store import (
-    T_APPROVALS, T_EVENTS_IN, T_INBOXES, T_LOG, T_RUNS, T_SWITCHES, T_TIMERS, AgentInboxStore, iso, parse_ts,
+    T_APPROVALS, T_EVENTS_IN, T_INBOXES, T_LOG, T_RUNS, T_SWITCHES, T_TIMERS, AgentInboxStore, erasure_request_problem, iso, parse_ts,
 )
 from .types import (
     APPROVAL_PENDING, APPROVAL_SUBJECT_KIND, DECISION_APPROVED, DECISION_REJECTED, EV_DEAD, EV_PENDING, EVENT_KINDS, OUTCOME_FAILED, OUTCOME_QUIET, RATINGS, RESERVED_KINDS, RESERVED_SOURCES, SEND_APPROVAL, SEND_MODES,
     SEND_QUIET,
-    OUTCOME_NEEDS_APPROVAL, OUTCOME_SEND, TIMER_ACTIVE,
+    ERASED_PREFIX, ERASURE_DEFAULT_REASON, LC_SUBJECT_ERASED, OUTCOME_NEEDS_APPROVAL, OUTCOME_SEND, TIMER_ACTIVE,
 )
 
 logger = logging.getLogger(__name__)
@@ -97,6 +97,29 @@ class TickReport:
     sends_expired: int
     runs: tuple[RunReport, ...]
     errors: tuple[str, ...] = ()  # "<step>:<ExceptionType>" of every step of the pass that failed (each also logged with its traceback)
+
+
+@dataclass(frozen=True)
+class ErasureReport:
+    """What one `erase_subject` call did, as counts, plus what the HOST must still erase outside this organ's tables:
+    `approval_ids` (the approvals-organ mirror: subject_id of every approval of the person, `APPROVAL_SUBJECT_KIND`) and `idem_keys`
+    (the outbox rows `ain:<run_id>`). Both are also kept on the `subject_erased` lifecycle event (`erasure_receipts`), so a host that
+    crashed before purging can read them again: a repeat of the request finds nothing (the inboxes already carry stand-in keys).
+    Zero everywhere = nothing was stored under that subject (or it was all erased before)."""
+
+    request_ref: str
+    inboxes: int
+    events: int
+    runs: int
+    approvals: int
+    timers: int
+    log_rows: int
+    runs_fenced: int
+    sends_stopped: int
+    approvals_closed: int
+    timers_cancelled: int
+    approval_ids: tuple[str, ...]
+    idem_keys: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -199,7 +222,8 @@ class AgentInboxService:
     def _check_agent(agent_key: str, subject_key: Optional[str] = None) -> None:
         if not isinstance(agent_key, str) or not _AGENT.match(agent_key):
             raise invalid("agent_key", "Agente inválido.")
-        if subject_key is not None and (not isinstance(subject_key, str) or not 1 <= len(subject_key.strip()) <= 200):
+        if subject_key is not None and (not isinstance(subject_key, str) or not 1 <= len(subject_key.strip()) <= 200
+                                        or subject_key.strip().startswith(ERASED_PREFIX)):
             raise invalid("subject_key", "Assunto inválido.")
 
     @staticmethod
@@ -462,7 +486,11 @@ class AgentInboxService:
             self._sink.enqueue(org_id, agent_key=run["agent_key"], subject_key=run["subject_key"], run_id=run["id"],
                                idem_key=run["idem_key"], draft=run["draft"], hop=int(run.get("hop") or 0),
                                correlation_id=run.get("correlation_id"))
-            self._s.ledger.mark_enqueued(org_id, self._row(run_id=run["id"]))
+            if self._s.ledger.mark_enqueued(org_id, self._row(run_id=run["id"])).get("erased"):
+                # the subject was erased between the check and the sink: the draft is already on the host's outbox, so the host must purge it
+                # (the erasure report named this run's key); never counted as sent, never retried (the send is expired)
+                logger.error("agent_inbox.send_after_erasure run=%s: purge outbox key %s", run["id"], run["idem_key"])
+                return False
         except Exception:  # noqa: BLE001 - the send is already on record: it stays in pending_sends and retry_sends hands it over again
             logger.exception("agent_inbox.enqueue_failed run=%s: the send stays pending for retry_sends", run["id"])
             return False
@@ -525,6 +553,46 @@ class AgentInboxService:
             if report.status == "claim_failed":  # a broken database is not hammered max_runs times
                 break
         return TickReport(fired, swept, sent, expired, tuple(reports), tuple(errors))
+
+    # -- erasure -----------------------------------------------------------------------------------------------------------
+    def erase_subject(self, org_id: str, subject_key: str, *, actor: str, request_ref: str, reason: Optional[str] = None) -> ErasureReport:
+        """Erase one person's personal data, across every agent of the org, ONLY because that person (or their representative) asked:
+        nothing in this organ deletes or ages out personal data on a timer. In one transaction: the inbox keeps its dates, outcomes and
+        counts under a random stand-in key (a later message from the same person opens a NEW inbox); pending events, running runs, active
+        timers, open approvals and unsent sends are stopped for good (a run in progress is fenced: its late finish is a `LeaseLost`, writes
+        nothing back and sends nothing); payloads, drafts, summaries, decision text, labels, source ids, correlation ids and the free-text
+        reasons of the lifecycle log are emptied; one `subject_erased` event records who asked and the request reference, no personal data.
+
+        `actor` (who carried it out) and `request_ref` (the host's own record of the request) are required and are CODES, not prose: a short
+        token, never the person's name, address or phone number (refused when it plainly is not one; `reason` defaults to
+        `data_subject_request`). Idempotent: a repeat erases whatever arrived since, and finds nothing otherwise.
+
+        What it cannot reach is returned for the HOST to erase: the approvals-organ mirror (`approval_ids`) and the outbox rows
+        (`idem_keys`), plus anything the host copied elsewhere, and any payload of ANOTHER subject that mentions this person."""
+        if not isinstance(subject_key, str):
+            raise invalid("subject_key", "Assunto inválido.")
+        field = {"actor": "Informe quem está apagando os dados.", "subject_key": "Assunto inválido.",
+                 "request_ref": "A referência do pedido deve ser um código curto, sem dados pessoais.",
+                 "reason": "O motivo deve ser um código curto (ex.: data_subject_request)."}
+        problem = erasure_request_problem(subject_key, actor, request_ref, reason)
+        if problem:
+            raise invalid(problem if problem != "actor" else "actor", field[problem])
+        out = self._s.ledger.erase_subject(org_id, self._row(subject_key=subject_key, actor=actor, request_ref=request_ref,
+                                                              reason=reason or ERASURE_DEFAULT_REASON))
+        return self._erasure_report(request_ref.strip(), out)
+
+    @staticmethod
+    def _erasure_report(request_ref: str, out: Mapping[str, Any]) -> ErasureReport:
+        keys = ("inboxes", "events", "runs", "approvals", "timers", "log_rows", "runs_fenced", "sends_stopped", "approvals_closed",
+                "timers_cancelled")
+        return ErasureReport(request_ref, *(int(out[k]) for k in keys), tuple(str(i) for i in out["approval_ids"]),
+                             tuple(str(i) for i in out["idem_keys"]))
+
+    def erasure_receipts(self, org_id: str, request_ref: str) -> list[ErasureReport]:
+        """The report(s) of an erasure request, read back from its lifecycle events (oldest first): what the host still has to purge
+        outside this organ, if it lost the answer of `erase_subject`. Counts and ids only; it never holds the subject."""
+        rows = self._s.tables.select(T_LOG, org_id, eq={"event": LC_SUBJECT_ERASED}, order=[("created_at", False)])
+        return [self._erasure_report(request_ref, r["detail"]) for r in rows if (r.get("detail") or {}).get("request_ref") == request_ref.strip()]
 
     # -- approvals ---------------------------------------------------------------------------------------------------------
     def _submit_to_approvals(self, org_id: str, approval: Mapping[str, Any], run_id: str) -> None:
@@ -699,5 +767,5 @@ class AgentInboxService:
 
 
 __all__ = [
-    "AgentInboxService", "DecisionResult", "FinishReport", "Handler", "ReceiveResult", "RunContext", "RunReport", "TickReport", "conflict",
+    "AgentInboxService", "DecisionResult", "ErasureReport", "FinishReport", "Handler", "ReceiveResult", "RunContext", "RunReport", "TickReport", "conflict",
 ]

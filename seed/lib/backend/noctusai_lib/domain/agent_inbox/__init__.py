@@ -38,12 +38,12 @@ from .errors import (
 )
 from .guards import agent_inbox_guard_probes
 from .service import (
-    AgentInboxService, DecisionResult, FinishReport, Handler, ReceiveResult, RunContext, RunReport, TickReport,
+    AgentInboxService, DecisionResult, ErasureReport, FinishReport, Handler, ReceiveResult, RunContext, RunReport, TickReport,
 )
 from .sink import FakeSendSink, OutboxSendSink, SendSink
 from .sql import AGENT_INBOX_MIGRATION_HEADER, AGENT_INBOX_TABLES, APPEND_ONLY_TABLES, agent_inbox_migration
 from .store import (
-    AgentInboxStore, FakeInboxLedger, InboxLedger, SupabaseInboxLedger, build_agent_inbox_store, table_specs,
+    AgentInboxStore, FakeInboxLedger, InboxLedger, SupabaseInboxLedger, build_agent_inbox_store, erasure_request_problem, table_specs,
 )
 from .types import (
     APPROVAL_SUBJECT_KIND, EVENT_KINDS, FINISH_OUTCOMES, LIFECYCLE_EVENTS, OUTCOMES, RATINGS, send_idem_key, timer_source_id,
@@ -51,10 +51,10 @@ from .types import (
 
 __all__ = [
     "AGENT_INBOX_MIGRATION_HEADER", "AGENT_INBOX_TABLES", "APPEND_ONLY_TABLES", "APPROVAL_SUBJECT_KIND", "AgentInboxConfig",
-    "AgentInboxError", "AgentInboxService", "AgentInboxStore", "ApprovalNotFound", "HopLimitReached", "SourceConflict", "ClaimedRun", "DecisionResult", "EVENT_KINDS",
+    "AgentInboxError", "AgentInboxService", "ErasureReport", "AgentInboxStore", "ApprovalNotFound", "HopLimitReached", "SourceConflict", "ClaimedRun", "DecisionResult", "EVENT_KINDS",
     "FINISH_OUTCOMES", "FakeInboxLedger", "FakeSendDecider", "FakeSendSink", "FinishReport", "Handler", "HandlerResult", "InboxEvent",
     "InboxLedger", "LIFECYCLE_EVENTS", "LeaseLost", "LedgerInvalid", "OUTCOMES", "OutboxSendSink", "QuietSendDecider", "RATINGS",
     "ReceiveResult", "PayloadTooLarge", "TickReport", "RunAlreadyFinished", "RunContext", "RunNotFound", "RunReport", "SendDecider", "SendDecision", "SendNotAllowed", "SwitchOff",
     "SendSink", "SupabaseInboxLedger", "TimerCapReached", "TimerNotFound", "agent_inbox_guard_probes", "agent_inbox_migration",
-    "build_agent_inbox_store", "send_idem_key", "table_specs", "timer_source_id",
+    "build_agent_inbox_store", "erasure_request_problem", "send_idem_key", "table_specs", "timer_source_id",
 ]

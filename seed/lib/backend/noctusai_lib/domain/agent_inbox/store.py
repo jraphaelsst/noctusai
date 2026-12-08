@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import threading
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -22,12 +23,13 @@ from .errors import (
     TimerCapReached, TimerNotFound,
 )
 from .sql import (
+    ERASE_REASON_PATTERN, ERASE_REF_NOT_PATTERN, ERASE_REF_PATTERN, ERASE_SUBJECT_IN_REF_MIN,
     ERR_HOP_LIMIT, ERR_PAYLOAD_TOO_LARGE, ERR_SOURCE_CONFLICT, UQ_TIMERS_ACTIVE, ERR_ACTOR, ERR_ALREADY_FINISHED, ERR_APPROVAL_NOT_FOUND, ERR_DRAFT, ERR_INVALID, ERR_REASON, ERR_RUN_NOT_ENDED, ERR_RUN_NOT_FOUND, ERR_SEND_NOT_ALLOWED, ERR_SWITCH_OFF,
     ERR_STALE_LEASE, ERR_TIMER_CAP, ERR_TIMER_NOT_FOUND, UQ_APPROVALS_RUN, UQ_EVENTS_SOURCE, UQ_INBOXES_KEY, UQ_RUNS_GENERATION,
     UQ_RUNS_IDEM, UQ_RUNS_LIVE,
 )
 from .types import (
-    APPROVAL_DECIDED, APPROVAL_EXPIRED, APPROVAL_PENDING, DECISIONS, DECISION_REJECTED, EV_CLAIMED, EV_DEAD, EV_DONE, EV_PENDING,
+    APPROVAL_DECIDED, APPROVAL_EXPIRED, APPROVAL_PENDING, ERASED_PREFIX, ERASURE_DEFAULT_REASON, EV_ERASED, KEPT_LOG_REASONS, LC_SUBJECT_ERASED, DECISIONS, DECISION_REJECTED, EV_CLAIMED, EV_DEAD, EV_DONE, EV_PENDING,
     EV_REFUSED, EVENT_KINDS, FINISH_OUTCOMES, LC_APPROVAL_DECIDED, LC_APPROVAL_EXPIRED, LC_APPROVAL_LATE_IGNORED,
     LC_APPROVAL_REQUESTED, LC_DAILY_CAP_REACHED, LC_EVENT_DEAD, LC_EVENT_RECEIVED, LC_EVENT_REQUEUED, LC_EVENT_REFUSED, LC_EVENTS_RELEASED, LC_RUN_FEEDBACK, LC_SEND_EXPIRED, RATINGS, RESERVED_KINDS, RESERVED_SOURCES,
     SEND_APPROVAL, SEND_AUTO, SEND_MODES, SEND_QUIET,
@@ -48,7 +50,7 @@ def table_specs(cfg: AgentInboxConfig) -> dict[str, TableSpec]:
     return {
         T_INBOXES: TableSpec(cfg.table(T_INBOXES), timestamps=("created_at",),
                              unique=(UniqueKey(UQ_INBOXES_KEY.format(p=p), ("agent_key", "subject_key")),),
-                             defaults={"generation": 0, "current_run_id": None, "lease_owner": None, "lease_expires_at": None}),
+                             defaults={"generation": 0, "current_run_id": None, "lease_owner": None, "lease_expires_at": None, "erased_at": None}),
         T_EVENTS_IN: TableSpec(cfg.table(T_EVENTS_IN), timestamps=(),
                                unique=(UniqueKey(UQ_EVENTS_SOURCE.format(p=p), ("agent_key", "source", "source_id")),),
                                defaults={"payload": {}, "hop": 0, "status": EV_PENDING, "attempts": 0, "run_id": None,
@@ -100,6 +102,25 @@ class InboxLedger(Protocol):
     def send_expire(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
     def send_check(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
     def mirror_closed(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
+    def erase_subject(self, org_id: str, row: Mapping[str, Any]) -> dict: ...
+
+
+def erasure_request_problem(subject: Any, actor: Any, request_ref: Any, reason: Any = None) -> Optional[str]:
+    """What is wrong with an erasure request, as the field name (`actor`, `subject_key`, `request_ref`, `reason`), else None. The reference
+    and the reason are CODES: a short token, never prose, an address, a name or a phone number, and never the subject itself. (A shape
+    check cannot prove a code carries no personal data: it refuses what is plainly not a code. The host owns the rest.)"""
+    if not isinstance(actor, str) or not actor.strip() or len(actor.strip()) > 200:
+        return "actor"
+    subject = subject.strip() if isinstance(subject, str) else ""
+    if not subject or len(subject) > 200 or subject.startswith(ERASED_PREFIX):
+        return "subject_key"
+    ref = request_ref.strip() if isinstance(request_ref, str) else ""
+    if (not re.fullmatch(ERASE_REF_PATTERN, ref) or re.fullmatch(ERASE_REF_NOT_PATTERN, ref) or ref.lower() == subject.lower()
+            or (len(subject) >= ERASE_SUBJECT_IN_REF_MIN and subject.lower() in ref.lower())):
+        return "request_ref"
+    if not re.fullmatch(ERASE_REASON_PATTERN, (reason or ERASURE_DEFAULT_REASON) if isinstance(reason, (str, type(None))) else ""):
+        return "reason"
+    return None
 
 
 def _orgs(org_id: Optional[str], known: "set[str]") -> list[str]:
@@ -187,6 +208,10 @@ class FakeInboxLedger:
             raise LeaseLost(ERR_STALE_LEASE)
         return run
 
+    def _erased(self, org: str, inbox_id: str) -> bool:
+        inbox = self._t.get(T_INBOXES, org, inbox_id)
+        return bool(inbox and inbox.get("erased_at") is not None)
+
     def _clear_lease(self, org: str, inbox_id: str) -> None:
         self._t.update(T_INBOXES, org, inbox_id, {"current_run_id": None, "lease_owner": None, "lease_expires_at": None})
 
@@ -236,6 +261,8 @@ class FakeInboxLedger:
                 raise LedgerInvalid(ERR_INVALID)
             if row.get("kind") in RESERVED_KINDS or source in RESERVED_SOURCES:
                 raise LedgerInvalid(ERR_INVALID)  # a timer or an approval is written only by the organ itself
+            if subject.startswith(ERASED_PREFIX):
+                raise LedgerInvalid(ERR_INVALID)  # the prefix of an erased subject belongs to the organ
             if _payload_bytes(row.get("payload")) > int(row.get("max_payload_bytes", 2_147_483_647)):
                 raise PayloadTooLarge(ERR_PAYLOAD_TOO_LARGE)
             existing = self._first(T_EVENTS_IN, org, agent_key=agent, source=source, source_id=sid)
@@ -277,7 +304,7 @@ class FakeInboxLedger:
             for org in _orgs(org_id, self._orgs):
                 switches = {s["agent_key"]: s for s in self._t.select(T_SWITCHES, org) if s["enabled"]}
                 for i in self._t.select(T_INBOXES, org):
-                    if i["agent_key"] not in switches or (agent and i["agent_key"] != agent):
+                    if i["agent_key"] not in switches or (agent and i["agent_key"] != agent) or i.get("erased_at") is not None:
                         continue
                     if (org, i["agent_key"]) in capped_agents:
                         continue
@@ -493,6 +520,8 @@ class FakeInboxLedger:
             if not label or not row.get("due_at") or len(label) > 200:
                 raise LedgerInvalid(ERR_INVALID)
             hop, subject = int(row.get("hop") or 0), str(row["subject_key"]).strip()
+            if subject.startswith(ERASED_PREFIX):
+                raise LedgerInvalid(ERR_INVALID)
             if hop > int(row.get("max_hop", 3)):
                 raise HopLimitReached(ERR_HOP_LIMIT)  # a timer that could only fire refused is refused when set
             if _payload_bytes(row.get("payload")) > int(row.get("max_payload_bytes", 2_147_483_647)):
@@ -660,6 +689,8 @@ class FakeInboxLedger:
                 raise LedgerInvalid(ERR_INVALID)
             if run["enqueued_at"] is not None:
                 return {"changed": False, "run": run}
+            if self._erased(org, run["inbox_id"]):  # erased while the host was handing the draft over: nothing is recorded as sent
+                return {"changed": False, "erased": True, "run": run}
             run = self._t.update(T_RUNS, org, run["id"], {"enqueued_at": iso(now)})
             self._log(org, run["inbox_id"], run["id"], run["agent_key"], run["subject_key"], LC_SEND_ENQUEUED, run["worker_id"], None,
                       {"idem_key": run["idem_key"]}, now)
@@ -767,6 +798,8 @@ class FakeInboxLedger:
             run = self._t.get(T_RUNS, org, str(row["run_id"]))
             if run is None:
                 raise RunNotFound(ERR_RUN_NOT_FOUND)
+            if self._erased(org, run["inbox_id"]):
+                return {"allowed": False}  # the person asked to be erased: nothing of theirs is handed over
             sw = self._first(T_SWITCHES, org, agent_key=run["agent_key"])
             if not sw or not sw["enabled"] or sw["send_mode"] == SEND_QUIET:
                 return {"allowed": False}
@@ -789,6 +822,77 @@ class FakeInboxLedger:
                     self._t.update(T_APPROVALS, org, aid, {"mirror_closed_at": iso(now)})
                     n += 1
             return {"closed": n}
+
+    def erase_subject(self, org_id: str, row: Mapping[str, Any]) -> dict:
+        """Mirror of `ain_erase_subject` (read its comment): one atomic call (the lock plays the part of the row and advisory locks)."""
+        with self._lock:
+            org, now = str(org_id), self._now(row)
+            problem = erasure_request_problem(row.get("subject_key"), row.get("actor"), row.get("request_ref"), row.get("reason"))
+            if problem == "actor":
+                raise LedgerInvalid(ERR_ACTOR)
+            if problem:
+                raise LedgerInvalid(ERR_INVALID)
+            subject, actor, ref = str(row["subject_key"]).strip(), str(row["actor"]).strip(), str(row["request_ref"]).strip()
+            reason = str(row.get("reason") or "").strip() or ERASURE_DEFAULT_REASON
+            inboxes = self._t.select(T_INBOXES, org, eq={"subject_key": subject}, order=[("id", False)])
+            ids = {i["id"] for i in inboxes}
+            stand_in = {i["id"]: f"{ERASED_PREFIX}{uuid4()}" for i in inboxes}
+
+            def mine(r: Mapping[str, Any]) -> bool:
+                return r["inbox_id"] in ids or r["subject_key"] == subject
+
+            def alias(r: Mapping[str, Any]) -> str:
+                return stand_in.get(r["inbox_id"]) or f"{ERASED_PREFIX}{uuid4()}"
+
+            runs_all = [r for r in self._t.select(T_RUNS, org) if mine(r)]
+            aps_all = [a for a in self._t.select(T_APPROVALS, org) if mine(a)]
+            idem = [r["idem_key"] for r in sorted(runs_all, key=lambda r: (parse_ts(r["finished_at"]) if r["finished_at"] else now, r["id"]))
+                    if r["idem_key"]]
+            approval_ids = [a["id"] for a in sorted(aps_all, key=lambda a: (parse_ts(a["created_at"]), a["id"]))]
+            unsent = sum(1 for r in runs_all if r["outcome"] == OUTCOME_SEND and r["enqueued_at"] is None and r["send_expired_at"] is None)
+            fenced = 0
+            for r in runs_all:  # a run in progress is failed: its lease and generation are gone, so a late finish / heartbeat is refused
+                if r["status"] == RUN_RUNNING:
+                    self._t.update(T_RUNS, org, r["id"], {"status": RUN_FAILED, "outcome": OUTCOME_FAILED, "reason": "erased", "finished_at": iso(now)})
+                    fenced += 1
+            for i in inboxes:
+                self._clear_lease(org, i["id"])
+            events = [e for e in self._t.select(T_EVENTS_IN, org) if mine(e)]
+            for e in events:
+                open_ = e["status"] in (EV_PENDING, EV_CLAIMED, EV_DEAD)
+                self._t.update(T_EVENTS_IN, org, e["id"], {
+                    "subject_key": alias(e), "source_id": f"{ERASED_PREFIX}{e['id']}", "payload": {}, "correlation_id": None, "retry_at": None,
+                    "status": EV_ERASED if open_ else e["status"], "settled_at": iso(now) if open_ else e["settled_at"]})
+            for r in runs_all:
+                self._t.update(T_RUNS, org, r["id"], {
+                    "subject_key": alias(r), "reason": "erased", "correlation_id": None,
+                    "draft": {"erased": True} if r["outcome"] == OUTCOME_SEND else None,
+                    "send_expired_at": (iso(now) if r["outcome"] == OUTCOME_SEND and r["enqueued_at"] is None and r["send_expired_at"] is None
+                                        else r["send_expired_at"])})
+            closed = sum(1 for a in aps_all if a["status"] == APPROVAL_PENDING)
+            for a in aps_all:
+                self._t.update(T_APPROVALS, org, a["id"], {
+                    "subject_key": alias(a), "summary": None, "draft": None, "decided_reason": None, "correlation_id": None,
+                    "status": APPROVAL_EXPIRED if a["status"] == APPROVAL_PENDING else a["status"]})
+            timers = [t for t in self._t.select(T_TIMERS, org) if mine(t)]
+            cancelled = sum(1 for t in timers if t["status"] == TIMER_ACTIVE)
+            for t in timers:
+                active = t["status"] == TIMER_ACTIVE
+                self._t.update(T_TIMERS, org, t["id"], {
+                    "subject_key": alias(t), "label": "erased", "payload": {}, "correlation_id": None,
+                    "status": TIMER_CANCELLED if active else t["status"], "cancelled_at": iso(now) if active else t["cancelled_at"]})
+            logs = [l for l in self._t.select(T_LOG, org) if l["inbox_id"] in ids or l["subject_key"] == subject]
+            for l in logs:  # the append-only log: dates, actors, events and outcomes stay; subject, free-text reasons and labels go
+                detail = None if l["detail"] is None else {k: v for k, v in l["detail"].items() if k != "label"}
+                self._t.update(T_LOG, org, l["id"], {"subject_key": stand_in.get(l["inbox_id"], "erased"),
+                                                       "reason": l["reason"] if l["reason"] in KEPT_LOG_REASONS else None, "detail": detail})
+            for i in inboxes:
+                self._t.update(T_INBOXES, org, i["id"], {"subject_key": stand_in[i["id"]], "erased_at": iso(now)})
+            out = {"inboxes": len(inboxes), "events": len(events), "runs": len(runs_all), "approvals": len(aps_all), "timers": len(timers),
+                   "log_rows": len(logs), "runs_fenced": fenced, "sends_stopped": unsent, "approvals_closed": closed,
+                   "timers_cancelled": cancelled, "approval_ids": approval_ids, "idem_keys": idem}
+            self._log(org, None, None, None, None, LC_SUBJECT_ERASED, actor, reason, {"request_ref": ref, **out}, now)
+            return out
 
 
 _TRANSLATE = (
@@ -878,6 +982,9 @@ class SupabaseInboxLedger:
     def mirror_closed(self, org_id: str, row: Mapping[str, Any]) -> dict:
         return self._call("mirror_closed", org_id, row)
 
+    def erase_subject(self, org_id: str, row: Mapping[str, Any]) -> dict:
+        return self._call("erase_subject", org_id, row)
+
 
 @dataclass(frozen=True)
 class AgentInboxStore:
@@ -894,6 +1001,6 @@ def build_agent_inbox_store(cfg: AgentInboxConfig, *, use_fake: bool = False, su
 
 
 __all__ = [
-    "AgentInboxStore", "FakeInboxLedger", "InboxLedger", "SupabaseInboxLedger", "T_APPROVALS", "T_EVENTS_IN", "T_INBOXES", "T_LOG",
+    "AgentInboxStore", "FakeInboxLedger", "InboxLedger", "erasure_request_problem", "SupabaseInboxLedger", "T_APPROVALS", "T_EVENTS_IN", "T_INBOXES", "T_LOG",
     "T_RUNS", "T_SWITCHES", "T_TIMERS", "build_agent_inbox_store", "iso", "parse_ts", "table_specs",
 ]
