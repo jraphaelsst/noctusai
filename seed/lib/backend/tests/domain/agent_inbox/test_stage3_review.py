@@ -66,10 +66,34 @@ def test_b1_an_error_in_claim_is_reported_not_raised_and_stops_the_tick_without_
     assert env.svc.run_next(env.quiet_handler, "w1", org_id=ORG_A).status == "finished"  # the event was never touched
 
 
-def test_f5_a_caller_bug_is_not_swallowed_by_run_next(make_env):
+def test_n4_a_caller_bug_is_refused_before_anything_is_claimed(make_env):
     env = make_env()
+    env.enable()
+    env.receive("e1")
     with pytest.raises(ValueError):
-        faulty(env, ledger={"claim": ValueError("an empty org id is not 'any org'")}).run_next(env.quiet_handler, "w1", org_id=ORG_A)
+        env.svc.run_next(env.quiet_handler, "w1", org_id="")  # "" is not "any org" (None is)
+    with pytest.raises(ValueError):
+        env.svc.run_next(env.quiet_handler, "", org_id=ORG_A)
+    with pytest.raises(ValueError):
+        env.svc.tick(env.quiet_handler, "w1", org_id="")
+    assert env.svc.events(ORG_A, AGENT)[0]["status"] == "pending"  # nothing was touched
+
+
+def test_n4_any_other_error_while_claiming_is_reported_not_raised(make_env):
+    env = make_env()
+    env.enable()
+    env.receive("e1")
+    # a ValueError from below (a JSON or validation error of the store) is an outage to report, not a caller bug
+    report = faulty(env, ledger={"claim": ValueError("bad json from the database")}).run_next(env.quiet_handler, "w1", org_id=ORG_A)
+    assert (report.status, report.reason) == ("claim_failed", "claim_error:ValueError")
+
+
+def test_n4_a_failed_sweep_keeps_its_normal_keys(make_env):
+    env = make_env()
+    env.enable()
+    normal = set(env.svc.sweep(ORG_A))
+    tick = faulty(env, ledger={"sweep": RuntimeError("b")}).tick(env.quiet_handler, "w1", org_id=ORG_A)
+    assert tick.errors == ("sweep:RuntimeError",) and set(tick.sweep) == normal
 
 
 def test_f5_tick_survives_and_reports_every_step_that_fails(make_env, caplog):
@@ -372,3 +396,140 @@ def test_f5_the_aged_out_lookup_asks_for_events_in_bounded_chunks(make_env):
 
     out = faulty(env, tables={"select": watch}).aged_out_events(ORG_A, AGENT)
     assert len(out) == 105 and max(sizes) <= 100
+
+
+# -- N1: rescheduling inside one run -----------------------------------------------------------------------------------------------
+
+
+def test_n1_a_reminder_can_be_rescheduled_inside_one_run(make_env):
+    env = make_env()
+    env.enable()
+    env.receive("e1")
+    base = env.clock.now
+
+    def handler(ctx) -> HandlerResult:
+        first = ctx.set_timer("remind", base + timedelta(hours=1))
+        ctx.cancel_timer(first["id"])
+        ctx.set_timer("remind", base + timedelta(hours=2))
+        return HandlerResult(text="x")
+
+    assert env.svc.run_next(handler, "w1", org_id=ORG_A).status == "finished"
+    assert [t["label"] for t in env.svc.timers(ORG_A, AGENT, SUBJECT)] == ["remind"]
+    assert len(env.svc.timers(ORG_A, AGENT, SUBJECT)) == 1
+
+
+def test_n1_a_refused_first_set_does_not_claim_the_label(make_env):
+    from noctusai_lib.domain.agent_inbox.errors import TimerCapReached
+
+    env = make_env(max_active_timers=1)
+    env.enable()
+    env.receive("e1")
+    base = env.clock.now
+    blocker = env.svc.set_timer(ORG_A, AGENT, SUBJECT, "other", base + timedelta(hours=9))  # the cap is reached
+
+    def handler(ctx) -> HandlerResult:
+        try:
+            ctx.set_timer("remind", base + timedelta(hours=1))
+        except TimerCapReached:
+            ctx.cancel_timer(blocker["id"])  # makes room
+        ctx.set_timer("remind", base + timedelta(hours=2))  # the refused attempt did not use up the label
+        return HandlerResult(text="x")
+
+    assert env.svc.run_next(handler, "w1", org_id=ORG_A).status == "finished"
+    assert [t["label"] for t in env.svc.timers(ORG_A, AGENT, SUBJECT)] == ["remind"]
+
+
+def test_n1_a_retry_that_replays_set_cancel_set_ends_with_one_active_timer(make_env):
+    env = make_env(max_attempts=4)
+    env.enable()
+    env.receive("e1")
+    base = env.clock.now
+    attempts: list[int] = []
+
+    def handler(ctx) -> HandlerResult:
+        attempts.append(1)
+        first = ctx.set_timer("remind", base + timedelta(hours=1))
+        ctx.cancel_timer(first["id"])
+        ctx.set_timer("remind", base + timedelta(hours=2))
+        if len(attempts) == 1:
+            raise RuntimeError("broke after rescheduling")
+        return HandlerResult(text="x")
+
+    assert env.svc.run_next(handler, "w1", org_id=ORG_A).status == "failed"
+    assert env.svc.run_next(handler, "w2", org_id=ORG_A).status == "finished"
+    active = env.svc.timers(ORG_A, AGENT, SUBJECT)
+    assert len(active) == 1 and active[0]["due_at"].startswith((base + timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%S"))
+
+
+def test_f1_stays_closed_a_second_reminder_under_one_label_without_a_cancel_is_still_refused(make_env):
+    env = make_env(max_attempts=3)
+    env.enable()
+    env.receive("e1")
+    base = env.clock.now
+
+    def handler(ctx) -> HandlerResult:
+        ctx.set_timer("remind", base + timedelta(hours=1))
+        ctx.set_timer("remind", base + timedelta(hours=2))
+        return HandlerResult(text="x")
+
+    assert [env.svc.run_next(handler, f"w{n}", org_id=ORG_A).reason for n in range(2)] == ["handler_error:TimerLabelReused"] * 2
+
+
+# -- N2: a requeued event gets its reminder ----------------------------------------------------------------------------------------
+
+
+def test_n2_a_requeued_event_is_not_matched_to_the_timer_it_set_before_it_died(make_env):
+    env = make_env(max_attempts=2)
+    env.enable()
+    env.receive("e1")
+    base = env.clock.now
+
+    def sets_then_breaks(ctx) -> HandlerResult:
+        ctx.set_timer("remind", base + timedelta(hours=1))
+        raise RuntimeError("broke")
+
+    for n in range(2):
+        env.clock.advance(7200)
+        env.svc.run_next(sets_then_breaks, f"w{n}", org_id=ORG_A)
+    assert [e["status"] for e in [e for e in env.svc.events(ORG_A, AGENT) if e["source"] == "platform"]] == ["dead"]
+    assert len(env.svc.timers(ORG_A, AGENT, SUBJECT)) == 1
+    env.svc.fire_due_timers(ORG_A)  # the timer fired
+    assert env.svc.timers(ORG_A, AGENT, SUBJECT) == []
+    dead = [e for e in env.svc.events(ORG_A, AGENT) if e["status"] == "dead"]
+    env.svc.requeue_dead(ORG_A, [e["id"] for e in dead], actor=U1, reason="try again")
+    env.clock.advance(1)
+
+    def fine(ctx) -> HandlerResult:
+        ctx.set_timer("remind", env.clock.now + timedelta(hours=5))
+        return HandlerResult(text="x")
+
+    for n in range(3):  # the requeued event (and the timer's own event) get their run
+        if env.svc.run_next(fine, f"v{n}", org_id=ORG_A) is None:
+            break
+    assert len(env.svc.timers(ORG_A, AGENT, SUBJECT)) == 1  # the new reminder exists, not a match to the fired one
+
+
+# -- N4a: a reused timer gains the new run's events -----------------------------------------------------------------------------------
+
+
+def test_n4_a_timer_reused_by_a_retried_batch_gains_the_events_that_joined_it(make_env):
+    env = make_env(max_attempts=5)
+    env.enable()
+    env.receive("e0")
+    env.receive("e1")
+    base = env.clock.now
+    calls: list[int] = []
+
+    def handler(ctx) -> HandlerResult:
+        calls.append(1)
+        ctx.set_timer("remind", base + timedelta(hours=len(calls)))
+        if len(calls) == 1:
+            raise RuntimeError("broke")
+        return HandlerResult(text="x")
+
+    assert env.svc.run_next(handler, "w1", org_id=ORG_A).status == "failed"
+    env.receive("e2")  # joins the retried batch
+    assert env.svc.run_next(handler, "w2", org_id=ORG_A).status == "finished"
+    timers = env.svc.timers(ORG_A, AGENT, SUBJECT)
+    ids = {e["id"] for e in [e for e in env.svc.events(ORG_A, AGENT) if e["source"] == "platform"]}
+    assert len(timers) == 1 and set(timers[0]["causation_ids"]) == ids and len(ids) == 3
