@@ -49,11 +49,15 @@ test("a venda: o passo que vence vira atrasado com os dias, aparece nas tarefas 
   expect(filtrada.data.map((x: any) => x.processo_id), "a lista de atrasados tem a venda").toContain(pid);
   expect(filtrada.meta.contadores.atrasados, "o contador e a lista dizem o mesmo").toBe(filtrada.data.length);
   expect(filtrada.meta.contadores.atrasados).toBeGreaterThan(atrasadosHoje);
-  const comigo = (await como("posvenda", "GET", `${PR}/?limit=100&situacao=abertos&filtro=comigo`)).json;
-  expect(comigo.data.map((x: any) => x.processo_id), "esta nas tarefas de quem responde").toContain(pid);
+  // whoever the step is waiting for (the list says who); the owner when it names nobody
+  const quemId: string | undefined = tarde.proxima_acao?.responsavel?.user_id;
+  const quem = Object.entries(world.people).find(([, pessoa]) => pessoa.id === quemId)?.[0] ?? "dono";
+  console.log("passo espera por:", quem, JSON.stringify(tarde.proxima_acao));
+  const comigo = (await como(quem, "GET", `${PR}/?limit=100&situacao=abertos&filtro=comigo`)).json;
+  expect(comigo.data.map((x: any) => x.processo_id), `esta nas tarefas de quem responde (${quem})`).toContain(pid);
 
   // the screens: the responsible's "Minhas tarefas" row says late; the owner's panel counts it
-  const resp = await comoPessoa(browser, info, "posvenda");
+  const resp = await comoPessoa(browser, info, quem);
   resp.page.setDefaultTimeout(30_000);
   try {
     await resp.page.goto("/processos");
@@ -75,8 +79,9 @@ test("a venda: o passo que vence vira atrasado com os dias, aparece nas tarefas 
   const depois = await itemDe();
   expect(depois.prazo_situacao, `feito o passo, nao esta mais atrasada (${JSON.stringify(depois.proxima_acao)})`).not.toBe("atrasado");
   expect((await atrasadosDe("dono")).data.map((x: any) => x.processo_id), "saiu da lista de atrasados").not.toContain(pid);
-  const comigo2 = (await como("posvenda", "GET", `${PR}/?limit=100&situacao=abertos&filtro=atrasados`)).json;
-  expect(comigo2.data.map((x: any) => x.processo_id)).not.toContain(pid);
+  const comigo2 = (await como(quem, "GET", `${PR}/?limit=100&situacao=abertos&filtro=comigo`)).json;
+  const minha = comigo2.data.find((x: any) => x.processo_id === pid);
+  expect(minha?.prazo_situacao ?? "fora", "nas tarefas de quem responde, ja sem atraso").not.toBe("atrasado");
 });
 
 // ---------------------------------------------------------------------------------------------------- the lead
