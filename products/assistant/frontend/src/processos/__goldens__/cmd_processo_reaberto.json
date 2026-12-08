@@ -28,6 +28,7 @@
           "fase": "em_andamento",
           "estado": "em_andamento",
           "modalidade": "a_vista",
+          "arquivado": false,
           "desfecho": null,
           "status": {
             "codigo": "documentos",
@@ -330,6 +331,8 @@
             "conceder_acesso": true,
             "encerrar": true,
             "reabrir": false,
+            "arquivar": true,
+            "desarquivar": false,
             "ver_financeiro": true,
             "definir_responsavel_prazo": true
           },

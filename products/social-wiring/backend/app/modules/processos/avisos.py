@@ -113,11 +113,15 @@ class AvisoService:
     async def drenar(self, limite: int = 50) -> dict[str, int]:
         """The outbox consumer: one pass over the pending rows. Returns a tally by outcome."""
         tally: dict[str, int] = {}
-        for row in self.repo.listar_pendentes(limite):
+        pendentes = self.repo.listar_pendentes(limite)
+        arquivados = self.repo.ids_arquivados({str(r["processo_id"]) for r in pendentes if r.get("processo_id")}) if pendentes else set()
+        for row in pendentes:
             if not self.repo.reivindicar_envio(row["id"], row["tentativas"]):
                 continue                                                    # another consumer took it
             org, uid = row["org_id"], row["destinatario_user_id"]
-            if row["chave"] in self.repo.ler_preferencias(org, uid):
+            if str(row.get("processo_id")) in arquivados:                   # the case was archived after this was queued: it never goes out
+                resultado = "silenciado"
+            elif row["chave"] in self.repo.ler_preferencias(org, uid):
                 resultado = "silenciado"
             else:
                 telefone = (self.identidade.pessoas(org, [uid]).get(uid) or {}).get("telefone")

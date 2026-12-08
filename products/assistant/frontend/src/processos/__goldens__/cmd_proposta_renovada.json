@@ -28,6 +28,7 @@
           "fase": "proposta",
           "estado": "recebida",
           "modalidade": null,
+          "arquivado": false,
           "desfecho": null,
           "status": {
             "codigo": "nova",
@@ -245,6 +246,8 @@
             "conceder_acesso": true,
             "encerrar": false,
             "reabrir": false,
+            "arquivar": true,
+            "desarquivar": false,
             "ver_financeiro": true,
             "definir_responsavel_prazo": true
           },
