@@ -44,6 +44,9 @@ class ComposicaoIn(StrictHttpModel):
     sinal: SinalIn
     entradas: list[EntradaIn] = Field(default_factory=list, max_length=20)
     fgts_centavos: StrictInt = Field(default=0, ge=0)
+    # "FGTS: Sim" without a value yet. Optional and backward compatible: absent on every older event; read as "uses FGTS" when
+    # `fgts_centavos` > 0 as well (see domain.usa_fgts).
+    usa_fgts: Optional[StrictBool] = None
     saldo: SaldoIn
     banco: Optional[StrictStr] = None
     banco_texto: Optional[StrictStr] = Field(default=None, max_length=120)
