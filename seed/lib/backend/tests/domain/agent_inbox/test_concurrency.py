@@ -205,6 +205,21 @@ def test_two_claimers_one_slot_under_the_cap_start_one_run(ss):
     assert ss.count("runs") == 2  # cap minus one: exactly one more run, never two
 
 
+def test_two_claimers_on_two_inboxes_of_one_agent_cannot_both_slip_under_the_agent_cap(ss):
+    ss.switch(daily_cap=1)  # one run per day for the whole agent
+    ss.receive("e1", subject="s1")
+    ss.receive("e2", subject="s2")
+    a, b = ss.conn(), ss.conn()
+    assert ss.claim("wa", at=3, conn=a)["claimed"] is True
+    thread, box = ss.threaded(b, "claim", {"worker_id": "wb", "agent_key": AGENT, "now": T(4), "lease_s": 300, "max_attempts": 3,
+                                           "default_cap": 20})
+    ss.await_lock(b, thread)  # the second claimer waits on the agent, it does not read a stale count
+    a.commit()
+    ss.finish_threaded(thread)
+    b.commit()
+    assert box["out"]["claimed"] is False and ss.count("runs") == 1
+
+
 # -- approval decide vs expire ----------------------------------------------------------------------------------------------
 
 

@@ -47,18 +47,20 @@ def _ts(v):
     return parse_ts(v)
 
 
-def test_p3_an_event_on_its_last_attempt_runs_alone_and_a_poison_one_goes_dead_without_its_neighbours(make_env):
+def test_p3_an_event_on_its_last_attempt_runs_alone_after_the_fresh_ones_and_a_poison_one_goes_dead_without_its_neighbours(make_env):
     env = make_env(max_attempts=2)
     env.enable()
     env.receive("poison")
     assert env.svc.run_next(boom, "w1", org_id=ORG_A).status == "failed"  # attempt 1 of 2 used
     env.receive("healthy-1")
     env.receive("healthy-2")
-    run = claim(env, "w2")
+    fresh = claim(env, "w2")
+    assert sorted(e.source_id for e in fresh.events) == ["healthy-1", "healthy-2"]  # fresh events do not wait behind the poison one
+    env.svc.finish(fresh, SendDecision("quiet", "ok"))
+    run = claim(env, "w3")
     assert [e.source_id for e in run.events] == ["poison"]  # its last attempt: alone
     env.svc.fail(run, "handler_error")
     assert [e["source_id"] for e in env.svc.dead_events(ORG_A)] == ["poison"]
-    assert sorted(e.source_id for e in claim(env, "w3").events) == ["healthy-1", "healthy-2"]
 
 
 def test_p3_the_report_counts_dead_events(make_env):
@@ -120,29 +122,34 @@ def _send(env: Env, source_id: str):
     env.decider._queue.append(SendDecision("send", "tell them", draft={"text": f"hi {source_id}"}))
 
 
+def _pending_send(env: Env, org: str, source_id: str) -> None:
+    """A finished `send` run whose draft never reached the sink (the sink was down)."""
+    from unittest.mock import patch
+    env.receive(source_id, org=org)
+    env.decider._queue.append(SendDecision("send", "tell them", draft={"text": f"hi {source_id}"}))
+    with patch.object(env.sink, "enqueue", side_effect=RuntimeError("sink down")):
+        env.svc.run_next(env.quiet_handler, "w", org_id=org)
+    assert len(env.svc.pending_sends(org)) == 1
+
+
 def test_p8_retry_sends_goes_row_by_row_across_all_orgs_and_one_bad_row_does_not_stop_the_rest(make_env):
+    from unittest.mock import patch
     env = make_env()
     for org in (ORG_A, ORG_B):
         env.enable(org)
-    real = env.sink.enqueue
-    calls = []
+        _pending_send(env, org, f"s-{org[:4]}")
+    real, calls = env.sink.enqueue, []
 
-    def flaky(*a, **kw):
-        calls.append(kw.get("org_id") or a[0])
+    def first_row_fails(org, **kw):
+        calls.append(org)
         if len(calls) == 1:
-            raise RuntimeError("sink down")
-        return real(*a, **kw)
+            raise RuntimeError("sink down for the first row only")
+        return real(org, **kw)
 
-    env.sink.enqueue = flaky
-    for org in (ORG_A, ORG_B):
-        env.clock.advance(1)
-        env.svc.receive(org, AGENT, SUBJECT, kind="alert", source="platform", source_id=f"s-{org[:4]}")
-        env.decider._queue.append(SendDecision("send", "x", draft={"text": "hi"}))
-        env.svc.run_next(env.quiet_handler, "w1", org_id=org)
-    env.sink.enqueue = real
-    assert len(env.svc.pending_sends(ORG_A)) + len(env.svc.pending_sends(ORG_B)) >= 1
-    assert env.svc.retry_sends() >= 1  # no org given: every org
-    assert env.svc.pending_sends(ORG_A) == [] and env.svc.pending_sends(ORG_B) == []
+    with patch.object(env.sink, "enqueue", side_effect=first_row_fails):
+        assert env.svc.retry_sends() == 1  # no org given: every org; the failed row does not stop the next one
+    assert len(env.svc.pending_sends(ORG_A)) == 1  # the oldest row failed and is still pending for the next tick
+    assert env.svc.pending_sends(ORG_B) == []  # the other org's row went through
 
 
 def test_p8_a_held_send_older_than_the_limit_is_expired_never_sent_stale(make_env):
@@ -227,15 +234,22 @@ def test_p14_ledger_refusals_are_app_exceptions(env):
 
 
 def test_p14_with_the_db_clock_the_host_clock_cannot_extend_a_lease(kind):
+    """The host clock starts at the real now (the DB clock IS the wall clock) and then jumps an hour: the 300 s lease is long expired
+    on the host's reading, yet it stands on the database's, so nobody else claims and the original run still beats and finishes."""
+    from datetime import datetime, timezone
+
     from .conftest import build_env
-    if kind == "fake":
-        pytest.skip("the Fake has no database clock; the real SQL leg proves it")
     env = build_env(mode=kind, lease_clock="db", retry_backoff_s=0.0)
-    env.enable()
-    env.receive("e1")
-    run = claim(env)
-    assert run is not None
-    env.clock.advance(10 * 365 * 86400)  # the host's clock jumps ten years: the lease still stands on the DB's
-    assert claim(env, "w2") is None
-    if env.pg is not None:
-        env.pg.close()
+    try:
+        env.clock.now = datetime.now(timezone.utc)
+        env.enable()
+        env.receive("e1")
+        run = claim(env)
+        assert run is not None
+        env.clock.advance(3600)
+        assert claim(env, "w2") is None
+        env.svc.heartbeat(run)
+        assert env.svc.finish(run, SendDecision("quiet", "still mine")).run["outcome"] == "quiet"
+    finally:
+        if env.pg is not None:
+            env.pg.close()
