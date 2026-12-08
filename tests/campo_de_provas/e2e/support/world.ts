@@ -44,3 +44,32 @@ export async function db<T = any>(path: string, schema = "social_wiring"): Promi
   if (!r.ok) throw new Error(`db ${path} -> ${r.status} ${await r.text()}`);
   return r.json();
 }
+
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+export const uuidsIn = (body: unknown): Set<string> => new Set(JSON.stringify(body).match(UUID) ?? []);
+
+/** A person's GoTrue session token (what the browser holds), for driving the BFF API the way the SPA does. */
+export async function tokenOf(role: string): Promise<string> {
+  const p = world.people[role];
+  const r = await fetch(`${world.supabase_url}/auth/v1/token?grant_type=password`, {
+    method: "POST", headers: { apikey: world.anon_key, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: p.email, password: p.password }),
+  });
+  if (!r.ok) throw new Error(`sign-in ${role}: ${r.status}`);
+  return ((await r.json()) as { access_token: string }).access_token;
+}
+
+export const BFF = process.env.CAMPO_BASE_URL ?? "http://localhost:8021";
+
+/** One BFF call as `role` (no role = no credentials at all). Returns status + parsed body + elapsed ms. */
+export async function bff(role: string | null, method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
+  const h: Record<string, string> = { "Content-Type": "application/json", ...headers };
+  if (role) h.Authorization = `Bearer ${await tokenOf(role)}`;
+  const t0 = performance.now();
+  const r = await fetch(`${BFF}${path}`, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
+  const ms = performance.now() - t0;
+  const text = await r.text();
+  let json: any = null;
+  try { json = JSON.parse(text); } catch { /* not json */ }
+  return { status: r.status, json, text, ms };
+}
