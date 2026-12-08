@@ -4,7 +4,8 @@
 #  * strict first (ON_ERROR_STOP). A file that fails is looked up in known-residue.txt (`product/file  # reason -> destination`):
 #    a DECLARED residue is re-applied leniently (statement errors skipped, the rest of the file still lands -- the shape the
 #    live database has, since history was applied incrementally); an UNDECLARED failure fails the run. Never a silent skip.
-#  * the extensions production has (vector, pg_cron, ...) are created first, in the schemas production uses.
+#  * the extensions the platform provides (vector, pg_cron, ...) are created first; pg_trgm/unaccent are left to the migrations
+#    (025 creates pg_trgm INSIDE social_wiring, and 392 relies on exactly that).
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 export PGPASSWORD="${PGPASSWORD:-postgres}"
@@ -13,8 +14,8 @@ STRICT=("${BASE[@]}" -v ON_ERROR_STOP=1)
 LENIENT=("${BASE[@]}" -v ON_ERROR_STOP=0)
 RESIDUE_FILE="$ROOT/tests/campo_de_provas/stack/known-residue.txt"
 
-for ext in "vector WITH SCHEMA extensions" "pg_cron" "pgcrypto WITH SCHEMA extensions" "pg_trgm WITH SCHEMA public" \
-           "unaccent WITH SCHEMA public" "btree_gist WITH SCHEMA extensions" "citext WITH SCHEMA extensions"; do
+for ext in "vector WITH SCHEMA extensions" "pg_cron" "pgcrypto WITH SCHEMA extensions" \
+           "btree_gist WITH SCHEMA extensions" "citext WITH SCHEMA extensions"; do
   "${STRICT[@]}" -c "CREATE EXTENSION IF NOT EXISTS $ext" 2>&1 | head -2 || true
 done
 
