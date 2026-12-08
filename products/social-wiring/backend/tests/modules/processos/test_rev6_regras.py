@@ -441,3 +441,37 @@ def test_origem_financiamento_is_still_refused_without_financing(mundo):
     r = mundo.post("", proposta(imovel_codigo="AP001", forma="a_vista", comprador_nome="TESTE origem a vista",
                                 composicao=composicao_a_vista(origem_financiamento="ja_aprovado_fora")), CORRETOR_A)
     assert r.status_code == 422 and r.json()["code"] == "campo_invalido"
+
+
+class _OutroGravaNoMeio:
+    """The event store the service sees: just before it appends an acceptance, ANOTHER writer commits one on the same property -- exactly
+    what two requests in the same instant do (the service READ `ocupado` as free, then appends to a different stream)."""
+
+    def __init__(self, real, uma_vez):
+        self._real, self._uma_vez = real, uma_vez
+
+    def append(self, org, stream_type, stream_id, events, **kw):
+        if self._uma_vez and events[0].event_type == "proposta_aceita":
+            gancho, self._uma_vez = self._uma_vez, None
+            gancho()
+        return self._real.append(org, stream_type, stream_id, events, **kw)
+
+    def __getattr__(self, nome):
+        return getattr(self._real, nome)
+
+
+def test_two_acceptances_in_the_same_instant_leave_exactly_one_sale_on_the_property(mundo):
+    """Found by the campo de provas (journey 13): both requests read the property as free and both accepted (two sales, one property). The
+    index the append runs inside (migration 408, unique per org + property while a sale occupies it) refuses the loser; the service says 409."""
+    from noctusai_lib.domain.event_store import NewEvent
+
+    from app.modules.processos.service import STREAM
+
+    a, b = mundo.registrar(), mundo.registrar(CORRETOR_B)
+    aceite_de_a = NewEvent("proposta_aceita", {"de": "recebida", "para": "em_andamento", "modalidade": "financiado", "composicao": composicao_financiada(),
+                                               "trilhas": {}, "proxima_acao": None})
+    mundo.servico.store = _OutroGravaNoMeio(mundo.es, lambda: mundo.es.append(ORG, STREAM, a, [aceite_de_a], expected_version=mundo.servico.carregar(ORG, a).versao))
+    r = mundo.comando(b, "proposta_aceita", {})
+    assert r.status_code == 409 and r.json()["code"] == "imovel_ja_com_proposta_aceita", r.text
+    assert mundo.servico.carregar(ORG, b).estado != "em_andamento"
+    assert sum(1 for q in (a, b) if mundo.es.tables["processo_indice"][q]["ocupa_imovel"]) == 1

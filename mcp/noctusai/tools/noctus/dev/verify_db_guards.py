@@ -1345,6 +1345,41 @@ END;
 )
 
 
+_PROCESSO_IMOVEL_OCUPADO_UNIQUE_PROBE = GuardProbe(
+    id="processo_indice.imovel_ocupado.unique",
+    product="social-wiring",
+    schema=_SW_SCHEMA,
+    guard_name="uq_processo_indice_imovel_ocupado",
+    kind="write_refusal",
+    migrations=("408_processo_imovel_ocupado.sql",),
+    rationale=(
+        "Two sales of one property that both hold it (accepted, not cancelled/refused) are the double sale; the service pre-checks with a read, "
+        "this index inside es_append's transaction is what makes exactly one of two concurrent accepts commit."
+    ),
+    sql=_do_block(f"""
+DECLARE
+  v_org_id uuid;
+BEGIN
+{_probe_own_org_sql('v_org_id')}  BEGIN
+    INSERT INTO {_SW_SCHEMA}.processo_indice (org_id, processo_id, imovel_codigo, ocupa_imovel, criado_em, atualizado_em)
+    VALUES (v_org_id, gen_random_uuid(), 'NOC-PROBE-IMOVEL', true, now(), now());
+    INSERT INTO {_SW_SCHEMA}.processo_indice (org_id, processo_id, imovel_codigo, ocupa_imovel, criado_em, atualizado_em)
+    VALUES (v_org_id, gen_random_uuid(), 'NOC-PROBE-IMOVEL', true, now(), now());
+    RAISE EXCEPTION 'NOC_PROBE:permitted: two sales holding one property both inserted — the unique guard did not fire';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
+      RAISE;
+    ELSIF SQLERRM LIKE '%uq_processo_indice_imovel_ocupado%' THEN
+      RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
+    ELSE
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
+    END IF;
+  END;
+END;
+"""),
+)
+
+
 _CLIENTE_ORIGEM_EXCLUIDA_UNIQUE_PROBE = GuardProbe(
     id="cliente_origens_excluidas.origem.unique",
     product="social-wiring",
@@ -15418,6 +15453,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     _ABERTURA_UNIQUE_PROBE,
     *_MEETING_PROBES,
     _IMOBILIARIA_CNPJ_UNIQUE_PROBE,
+    _PROCESSO_IMOVEL_OCUPADO_UNIQUE_PROBE,
     _CLIENTE_ORIGEM_EXCLUIDA_UNIQUE_PROBE,
     _CS_RESEARCH_ITEM_UNIQUE_PROBE,
     *_CS_WAVE2_PROBES,

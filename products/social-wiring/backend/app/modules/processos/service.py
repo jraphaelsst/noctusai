@@ -282,6 +282,9 @@ class ProcessoServico:
         if out.status == "conflict":
             raise conflict("versao_desatualizada", versao_atual=out.current_version)
         replayed = out.status == "replayed"
+        if out.status == "refused" and out.code == "projection_failed" and "uq_processo_indice_imovel_ocupado" in (out.detail or ""):
+            # lost the race for the property (migration 408): another accept/reopen committed between our read of `ocupado` and our append
+            raise conflict("imovel_ja_com_proposta_aceita")
         if out.status == "refused":
             logger.error("processos: append refused org=%s code=%s", org, out.code)
             raise DomainError(422 if out.code in ("invalid_data", "invalid_event") else 503,
