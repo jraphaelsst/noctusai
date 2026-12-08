@@ -158,8 +158,12 @@ test("busca, paginacao e quadro: achar pelo nome ou pelo imovel, ver mais sem re
   const abertos = async () => ((await como("dono", "GET", `${PR}/?limit=100&situacao=abertos`)).json.data as any[]).length;
   const base = info.project.name === "celular" ? 61 : 41;
   for (let k = 0; (await abertos()) < 33 && k < 20; k++) await registrar("dono", { codigo: `CP${String(base + k).padStart(4, "0")}`, comprador: `Volume ${k} ${info.project.name}`, corretor: "corretor" });
+  console.log("volume: abertos pela API =", await abertos());
   const { page, ctx } = await comoPessoa(browser, info, "dono");
   page.setDefaultTimeout(30_000);
+  page.on("response", async (r) => {
+    if (r.url().includes("/api/processos/?")) console.log("lista:", r.url().replace(/^.*\/api\/processos\//, ""), r.status(), await r.json().then((j: any) => `total=${j.total} data=${j.data?.length}`).catch(() => "?"));
+  });
   try {
     await page.goto("/processos");
     await carregada(page);
