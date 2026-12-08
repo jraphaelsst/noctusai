@@ -533,3 +533,140 @@ def test_n4_a_timer_reused_by_a_retried_batch_gains_the_events_that_joined_it(ma
     timers = env.svc.timers(ORG_A, AGENT, SUBJECT)
     ids = {e["id"] for e in [e for e in env.svc.events(ORG_A, AGENT) if e["source"] == "platform"]}
     assert len(timers) == 1 and set(timers[0]["causation_ids"]) == ids and len(ids) == 3
+
+
+# -- M1: a timer that already fired does not swallow the next reminder --------------------------------------------------------------
+
+
+def _due(timer: dict) -> str:
+    return str(timer["due_at"])[:19]
+
+
+def test_m1_a_timer_that_fired_into_its_own_retry_does_not_swallow_the_next_reminder(make_env):
+    env = make_env(max_attempts=4)
+    env.enable()
+    env.receive("e1")
+    base = env.clock.now
+    calls: list[int] = []
+
+    def handler(ctx) -> HandlerResult:
+        calls.append(1)
+        ctx.set_timer("remind", base + timedelta(hours=10 * len(calls)))
+        if len(calls) == 1:
+            raise RuntimeError("broke")
+        return HandlerResult(text="x")
+
+    assert env.svc.run_next(handler, "w1", org_id=ORG_A).status == "failed"
+    env.clock.advance(11 * 3600)  # the first reminder is due ...
+    assert len(env.svc.fire_due_timers(ORG_A)) == 1  # ... and fires: its event joins e1's retry
+    assert env.svc.run_next(handler, "w2", org_id=ORG_A).status == "finished"
+    active = env.svc.timers(ORG_A, AGENT, SUBJECT)
+    assert len(active) == 1 and _due(active[0]) == (base + timedelta(hours=20)).strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def test_m1_a_batch_that_lost_its_first_event_still_gets_the_timer_its_batch_made(make_env):
+    env = make_env(max_attempts=3)
+    env.enable()
+    env.receive("e1")
+    base = env.clock.now
+    calls: list[int] = []
+
+    def handler(ctx) -> HandlerResult:
+        calls.append(1)
+        ctx.set_timer("remind", base + timedelta(hours=10 * len(calls)))
+        if any(e.source_id == "e1" for e in ctx.events):
+            raise RuntimeError("e1 always breaks")
+        return HandlerResult(text="x")
+
+    assert env.svc.run_next(handler, "w1", org_id=ORG_A).status == "failed"
+    env.clock.advance(11 * 3600)
+    assert len(env.svc.fire_due_timers(ORG_A)) == 1
+    env.receive("c")
+    for n in range(8):  # [e1, timer event, c] fails; then the pieces: [timer event, c] without e1, and e1 alone
+        if env.svc.run_next(handler, f"v{n}", org_id=ORG_A) is None:
+            break
+    assert len(env.svc.timers(ORG_A, AGENT, SUBJECT)) == 1  # the new reminder exists, and no piece of the batch added a second one
+
+
+def test_m1_a_plain_retry_after_the_fire_still_finds_the_fired_timer(make_env):
+    env = make_env(max_attempts=2)
+    env.enable()
+    env.receive("e1")
+    base = env.clock.now
+    calls: list[int] = []
+
+    def handler(ctx) -> HandlerResult:
+        calls.append(1)
+        ctx.set_timer("remind", base + timedelta(hours=1))
+        if len(calls) == 1:
+            raise RuntimeError("broke")
+        return HandlerResult(text="x")
+
+    assert env.svc.run_next(handler, "w1", org_id=ORG_A).status == "failed"
+    env.clock.advance(2 * 3600)
+    assert len(env.svc.fire_due_timers(ORG_A)) == 1
+    for n in range(4):  # the timer's event and e1 (on its last attempt) each get their run
+        if env.svc.run_next(handler, f"v{n}", org_id=ORG_A) is None:
+            break
+    rows = env.svc.timers(ORG_A, AGENT, SUBJECT, active_only=False)
+    assert len(rows) == 2  # the first (fired) one, and the one the timer's own run set; e1's retry added none
+
+
+# -- M2: cancelling a timer that already fired --------------------------------------------------------------------------------------
+
+
+def test_m2_a_timer_that_fired_before_the_cancel_does_not_swallow_the_reschedule(make_env):
+    env = make_env()
+    env.enable()
+    env.receive("e1")
+    base = env.clock.now
+
+    def handler(ctx) -> HandlerResult:
+        first = ctx.set_timer("remind", env.clock.now)  # due at once
+        env.svc.fire_due_timers(ORG_A)  # fires before the handler cancels it
+        assert ctx.cancel_timer(first["id"])["changed"] is False
+        ctx.set_timer("remind", base + timedelta(hours=10))
+        return HandlerResult(text="x")
+
+    assert env.svc.run_next(handler, "w1", org_id=ORG_A).status == "finished"
+    active = env.svc.timers(ORG_A, AGENT, SUBJECT)
+    assert len(active) == 1 and _due(active[0]) == (base + timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def test_m2_a_replay_of_set_cancel_set_after_the_first_timer_fired_ends_with_one_active_timer(make_env):
+    env = make_env(max_attempts=4)
+    env.enable()
+    env.receive("e1")
+    base = env.clock.now
+    calls: list[int] = []
+
+    def handler(ctx) -> HandlerResult:
+        calls.append(1)
+        first = ctx.set_timer("remind", base)  # due at once
+        if len(calls) == 1:
+            env.svc.fire_due_timers(ORG_A)
+        ctx.cancel_timer(first["id"])
+        ctx.set_timer("remind", base + timedelta(hours=10))
+        if len(calls) == 1:
+            raise RuntimeError("broke after rescheduling")
+        return HandlerResult(text="x")
+
+    assert env.svc.run_next(handler, "w1", org_id=ORG_A).status == "failed"
+    assert env.svc.run_next(handler, "w2", org_id=ORG_A).status == "finished"
+    active = env.svc.timers(ORG_A, AGENT, SUBJECT)
+    assert len(active) == 1 and _due(active[0]) == (base + timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%S")
+
+
+# -- M4: a requeue is stamped on the database clock when the lease clock is the database's --------------------------------------------
+
+
+def test_m4_requeue_uses_the_database_clock_when_the_lease_clock_is_the_databases(make_env):
+    env = make_env(lease_clock="db")
+    seen: list[dict] = []
+
+    def spy(org, row):
+        seen.append(dict(row))
+        return None
+
+    faulty(env, ledger={"requeue": spy}).requeue_dead(ORG_A, [], actor=U1, reason="try again")
+    assert len(seen) == 1 and "now" not in seen[0]
