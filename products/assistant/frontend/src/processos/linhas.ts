@@ -149,8 +149,9 @@ function moverFacetas(f: Facetas | undefined, antes: ProcessoItem | undefined, d
 /**
  * `commit` of every list a command answer touches. `params` is the list's own key (filter, search, page size).
  *  - the row is in the list: patched, moved to its place, or taken out when it no longer belongs;
- *  - the row is not in the list: put in only when the list is a complete, unsearched read and the row now belongs (a reopened case in
- *    "Em andamento"); a partial page or a search is left to the settle refetch, which has the server's truth.
+ *  - the row is not in the list: put in only when it belongs, the read is unsearched and the list is complete (a reopened case in
+ *    "Em andamento") or it is "Encerrados" and the row sorts before the page's last row (a sale that just ended); any other partial
+ *    page or a search is left to the settle refetch, which has the server's truth.
  */
 export function aplicarNaLista(old: Lista | undefined, params: ListaParams | undefined, r: ComandoResposta, quem: QuemVe): Lista | undefined {
   if (!old || !params || !Array.isArray(old.data)) return old;
@@ -158,7 +159,11 @@ export function aplicarNaLista(old: Lista | undefined, params: ListaParams | und
   const novaLinha = linhaDaResposta(r, quem, existente);
   if (!novaLinha) return old;
   const completo = old.total <= old.data.length;
-  const entra = !existente && completo && !params.q.trim() && pertence(params.filtro, novaLinha, r, quem);
+  // A partial page is a PREFIX of an ordered set: a row that sorts before the page's last row is inside it for certain (a sale that just
+  // ended has the newest movement, so it heads "Encerrados"); one that sorts after it is beyond the page and is left to the settle refetch.
+  // Only "Encerrados" is trusted with this: its key is the movement alone, while an open list's key also carries a deadline.
+  const naPagina = completo || (params.filtro === "encerrados" && old.data.length > 0 && comparar(novaLinha, old.data[old.data.length - 1]!) < 0);
+  const entra = !existente && naPagina && !params.q.trim() && pertence(params.filtro, novaLinha, r, quem);
   const fica = !existente || pertence(params.filtro, novaLinha, r, quem);
   if (!existente && !entra) return old;
 
