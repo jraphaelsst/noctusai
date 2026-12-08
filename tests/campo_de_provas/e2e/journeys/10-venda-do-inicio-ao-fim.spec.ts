@@ -14,7 +14,7 @@ async function conferirFim(v: Venda, esperados: string[], naoEsperados: string[]
   expect(f.fase).toBe("encerrado");
   expect(f.passos_possiveis.map((p: any) => p.comando), "so resta reabrir (dono)").toEqual(["processo_reaberto"]);
   const ix = await indice(v.pid);
-  expect(ix.fase, "indice").toBe("encerrado");
+  expect(ix.terminal, "indice").toBe(true);
   const ev = await eventosDoProcesso(v.pid);
   const tipos = ev.map((e: any) => e.event_type);
   for (const t of esperados) expect(tipos, `evento ${t}`).toContain(t);
@@ -51,7 +51,7 @@ test("venda a vista: da proposta ao encerrado (dono), com historico, arquivo lid
   test.setTimeout(420_000);
   const pid = await registrar("dono", { codigo: codigo(info, 0), forma: "a_vista", corretor: "corretor", comprador: "Comprador A Vista Campo" });
   const v = new Venda(pid, "a_vista");
-  expect((await indice(pid)).fase).toBe("proposta");
+  expect((await indice(pid)).terminal).toBe(false);
   const aceita = await v.ok("proposta_aceita");
   expect(aceita.ficha.fase).toBe("em_andamento");
   const feitos = await v.ateEncerrar();
