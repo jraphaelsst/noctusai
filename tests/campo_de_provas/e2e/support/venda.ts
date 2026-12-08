@@ -61,7 +61,7 @@ export async function tokenAal2(role: string): Promise<string> {
   let secret = fatores.get(role);
   let factorId = fatores.get(role + ":id");
   if (!secret || !factorId) {
-    const e = await gotrue("/factors", t1, { factor_type: "totp", friendly_name: `campo-${role}` });
+    const e = await gotrue("/factors", t1, { factor_type: "totp", friendly_name: `campo-${role}-${randomUUID().slice(0, 8)}` });
     if (e.status !== 200) throw new Error(`totp enroll ${role}: ${e.status} ${JSON.stringify(e.json).slice(0, 200)}`);
     secret = e.json.totp.secret as string; factorId = e.json.id as string;
     fatores.set(role, secret); fatores.set(role + ":id", factorId);
