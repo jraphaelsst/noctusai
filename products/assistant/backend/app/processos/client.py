@@ -17,6 +17,7 @@ from app.config import settings
 from app.processos.assertion import AssertionSigner
 
 SW_BASE_PATH = "/api/assistant/processos"
+SW_PRE_VENDA_BASE_PATH = "/api/assistant/pre-venda"
 PASS_HEADERS = ("idempotent-replayed", "retry-after")
 
 
@@ -38,6 +39,7 @@ class SwCall:
     idempotency_key: str | None = None
     user_jwt: str | None = None  # forwarded ONLY for AAL2 steps (§ 2.4); never stored or logged
     aal: int = 1
+    base: str = SW_BASE_PATH  # which SW module: processos (default) or pre-venda; same two-hop door
     content_type: str | None = None  # only the raw file PUT (`documentos/{id}/conteudo`) carries one; everything else is JSON
 
 
@@ -46,7 +48,7 @@ class SwClient(Protocol):
 
 
 def target_of(call: SwCall) -> str:
-    path = f"{SW_BASE_PATH}/{call.path}"  # the collection is `{base}/` (trailing slash: no 307 on SW)
+    path = f"{call.base}/{call.path}"  # the collection is `{base}/` (trailing slash: no 307 on SW)
     return f"{path}?{call.query}" if call.query else path
 
 

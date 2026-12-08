@@ -1,0 +1,32 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/pre-venda?aba=todos&corretor=00000000-0000-4000-8000-000000000001&situacao=visita_marcada"
+  },
+  "response": {
+    "body": {
+      "contagens": {
+        "abas": {
+          "encerrados": 0,
+          "tarefas": 2,
+          "todos": 4
+        },
+        "situacoes": {
+          "com_corretor": 1,
+          "conferir": 0,
+          "conversando": 0,
+          "encerrado": 0,
+          "novo": 1,
+          "proposta": 1,
+          "sem_resposta": 0,
+          "visita_marcada": 1,
+          "visitou": 0
+        }
+      },
+      "cursor": null,
+      "itens": []
+    },
+    "status": 200
+  }
+}
