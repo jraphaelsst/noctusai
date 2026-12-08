@@ -15,13 +15,15 @@ const ligado = (extra: object = {}) => ({
   motivos: [{ chave: "sem_interesse", rotulo: "Sem interesse" }],
 });
 
-const CODIGO = "CP0021";
+// one property per device: the two projects share one database, and (org, codigo, chave) of imovel_corretores is unique
+const codigoDe = (projeto: string): string => (projeto === "celular" ? "CP0022" : "CP0021");
 
 test.describe.configure({ mode: "serial" });
 
 test("lead de campanha: referencia a parte, respostas da campanha, captador, responsavel, icones de data e passo, e quem nao pode", async ({ browser }, info) => {
   test.setTimeout(480_000);
   const org = world.orgs.a;
+  const CODIGO = codigoDe(info.project.name);
   const [captador, , responsavel] = world.roster.a;
 
   // the property's main broker as the intake stored it (named by Vista) -> a roster broker
