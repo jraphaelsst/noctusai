@@ -7,7 +7,7 @@
 import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { SectionTabsPage, type SectionTab } from "@noctusai/lib/components";
+import { SectionTabsPage, WORK_PRIMARY_LINK, WorkHeader, WorkScreen, type SectionTab } from "@noctusai/lib/components";
 import { useBreadcrumbTrail } from "@noctusai/lib/design-system";
 
 import { reais } from "@/processos/format";
@@ -50,12 +50,12 @@ function FinanceiroGeral() {
             <h2 id="fin-geral-h" className="sr-only">Comissões</h2>
             <dl className="grid grid-cols-2 gap-3.5 sm:grid-cols-3" data-testid="fin-totais">
               {kp.map(([v, k]) => (
-                <div key={k} className="pv-sombra rounded-2xl border border-border p-5"><dd className="whitespace-nowrap text-[clamp(22px,2.6vw,30px)] font-bold leading-tight tabular-nums">{v}</dd><dt className="text-base text-muted-foreground">{k}</dt></div>
+                <div key={k} className="ws-shadow rounded-2xl border border-border p-5"><dd className="whitespace-nowrap text-[clamp(22px,2.6vw,30px)] font-bold leading-tight tabular-nums">{v}</dd><dt className="text-base text-muted-foreground">{k}</dt></div>
               ))}
             </dl>
             <Meta>Só o que já foi lançado em cada venda entra na conta.</Meta>
             {vendas.length ? (
-              <ul className="pv-sombra divide-y divide-border rounded-2xl border border-border" data-testid="fin-vendas">
+              <ul className="ws-shadow divide-y divide-border rounded-2xl border border-border" data-testid="fin-vendas">
                 {vendas.map((c, k) => (
                   <li key={c.processo_id} className="flex items-center gap-3 p-4">
                     <Link to={`/processos/${c.processo_id}/financeiro`} className="min-w-0 flex-1 hover:underline"><b className="block font-bold">{c.imovel.titulo}</b><span className="whitespace-nowrap text-sm text-muted-foreground tabular-nums">{reais(c.valor_proposto_centavos ?? 0)}</span></Link>
@@ -126,22 +126,15 @@ export default function ProcessosLista() {
   ];
 
   return (
-    <div className={cx("pv", PAGE)} onPointerOver={(e) => aquecer(e.target)} onFocus={(e) => aquecer(e.target)}>
+    <WorkScreen onPointerOver={(e) => aquecer(e.target)} onFocus={(e) => aquecer(e.target)}>
       <SectionTabsPage
         basePath="/processos"
         title="Processos"
         variant="underline"
         className="space-y-5 [&>[role=tabpanel]]:pt-1"
-        header={
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-[26px] font-bold leading-[1.1] [text-wrap:balance] sm:text-[30px]">Processos de venda</h1>
-            <Link to="/processos/novo" className="inline-flex min-h-[46px] items-center justify-center rounded-[11px] border border-primary bg-primary px-[18px] font-semibold text-primary-foreground transition hover:brightness-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary/55 max-sm:w-full">
-              Nova proposta
-            </Link>
-          </div>
-        }
+        header={<WorkHeader title="Processos de venda" action={<Link to="/processos/novo" className={WORK_PRIMARY_LINK}>Nova proposta</Link>} />}
         sections={abas}
       />
-    </div>
+    </WorkScreen>
   );
 }

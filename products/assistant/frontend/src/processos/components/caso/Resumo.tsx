@@ -3,12 +3,13 @@
  * when the sale is done) and the last three things that happened; on the right the facts of the deal. One column on a phone.
  */
 
+import { DetailColumns, FactsBox, NextStepCard, WorkBox } from "@noctusai/lib/components";
+
 import { fData } from "../../format";
 import { useHistorico } from "../../hooks";
 import { Av, Prazo } from "../pv";
 import { DefinirResponsavel } from "../DefinirResponsavel";
 import type { LinhaTempoPublica, Passo } from "../../types";
-import { cx } from "../ui";
 import { Respostas } from "./Negociacao";
 import type { PassoCtx } from "./Cabecalho";
 import type { Caso } from "./modelo";
@@ -16,9 +17,6 @@ import type { Caso } from "./modelo";
 const reais = (c: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(c / 100);
 const dia = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "—" : new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(d); };
 
-const Caixa = ({ children, className, ...rest }: React.HTMLAttributes<HTMLElement> & { children: React.ReactNode }) => (
-  <section className={cx("pv-sombra rounded-2xl border border-border p-5 max-[600px]:p-4", className)} {...rest}>{children}</section>
-);
 
 function Ultimas({ caso, linhaPublica }: { caso: Caso; linhaPublica: LinhaTempoPublica[] }) {
   const historico = useHistorico(caso.id, caso.staff);
@@ -27,7 +25,7 @@ function Ultimas({ caso, linhaPublica }: { caso: Caso; linhaPublica: LinhaTempoP
     : linhaPublica.slice(0, 3).map((l) => ({ k: l.seq, quando: l.quando, quem: l.quem.nome, texto: l.texto_publico }));
   if (!itens.length) return null;
   return (
-    <Caixa aria-labelledby="ult-h">
+    <WorkBox aria-labelledby="ult-h">
       <h2 id="ult-h" className="mb-3 text-lg font-semibold">Últimas novidades</h2>
       <ul>
         {itens.map((i) => (
@@ -37,7 +35,7 @@ function Ultimas({ caso, linhaPublica }: { caso: Caso; linhaPublica: LinhaTempoP
           </li>
         ))}
       </ul>
-    </Caixa>
+    </WorkBox>
   );
 }
 
@@ -58,14 +56,12 @@ export function Resumo({ caso, faltando, linhaPublica, passos, ctx }: { caso: Ca
     ...(caso.validade && !caso.fechado && caso.fase === "proposta" ? ([["A proposta vale até", fData(caso.validade)]] as [string, string | null][]) : []),
   ];
   return (
-    <div className="grid items-start gap-6 [grid-template-columns:minmax(0,1.7fr)_minmax(0,1fr)] max-[860px]:grid-cols-1" data-testid="agora">
+    <DetailColumns data-testid="agora">
       <div className="grid gap-6">
-        <section aria-labelledby="prox-h" className="rounded-[18px] p-[26px] max-[600px]:p-[18px]" style={{ background: `color-mix(in srgb, ${concluida ? "#16874b" : "hsl(var(--primary))"} 9%, hsl(var(--background)))` }}>
-          <p id="prox-h">{caso.fechado ? "Situação" : "Próximo passo"}</p>
-          <h2 className="mb-3.5 mt-1 text-[26px] font-semibold leading-[1.15]">{caso.fim?.frase ?? agora?.frase ?? "Nada para fazer por enquanto."}</h2>
+        <NextStepCard id="prox-h" tint={concluida ? "#16874b" : "hsl(var(--primary))"} eyebrow={caso.fechado ? "Situação" : "Próximo passo"} title={caso.fim?.frase ?? agora?.frase ?? "Nada para fazer por enquanto."}>
           {caso.fim?.rotuloMotivo && caso.fim.motivo ? <p className="mb-3.5"><strong className="font-semibold">{caso.fim.rotuloMotivo}:</strong> {caso.fim.motivo}</p> : null}
           {agora ? (
-            <div className="pv-pw flex-wrap">
+            <div className="ws-person flex-wrap">
               {quem ? <><Av id={quem.user_id} nome={quem.nome} /><b>Com {quem.nome}</b></> : null}
               <span className="whitespace-nowrap text-[15px]"><Prazo prazo={agora.prazo} encerrado={caso.fechado} /></span>
             </div>
@@ -77,21 +73,10 @@ export function Resumo({ caso, faltando, linhaPublica, passos, ctx }: { caso: Ca
               {faltaPrazo ? <DefinirResponsavel processoId={caso.id} trilha={caso.fase === "proposta" ? "proposta" : (caso.trilha ?? "proposta")} responsavelId={quem?.user_id} responsavel={quem?.nome} prazoAtual={agora?.prazo} onFeito={ctx.onFeito} /> : null}
             </div>
           ) : null}
-        </section>
+        </NextStepCard>
         <Ultimas caso={caso} linhaPublica={linhaPublica} />
       </div>
-
-      <Caixa aria-labelledby="det-h">
-        <h2 id="det-h" className="mb-3 text-lg font-semibold">Detalhes</h2>
-        <dl>
-          {fatos.filter(([, v]) => v).map(([k, v]) => (
-            <div key={k} className="flex justify-between gap-4 border-b border-border py-[9px] last:border-0">
-              <dt className="text-muted-foreground">{k}</dt>
-              <dd className="text-right font-semibold [overflow-wrap:anywhere]">{v}</dd>
-            </div>
-          ))}
-        </dl>
-      </Caixa>
-    </div>
+      <FactsBox id="det-h" title="Detalhes" facts={fatos} />
+    </DetailColumns>
   );
 }

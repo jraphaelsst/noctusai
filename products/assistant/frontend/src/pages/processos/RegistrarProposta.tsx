@@ -285,7 +285,7 @@ export default function RegistrarProposta() {
 
         {passo === 4 ? (
           <div className="space-y-6">
-            <dl className="pv-sombra rounded-2xl border border-border p-5" data-testid="conferir">
+            <dl className="ws-shadow rounded-2xl border border-border p-5" data-testid="conferir">
               {([
                 ["Imóvel", <>{imovel?.titulo}<span className="sr-only"> {imovel?.codigo}</span></>],
                 ["Comprador", <>{comprador}{tel || doc ? <span className="block text-sm font-normal text-muted-foreground">{[tel, doc].filter(Boolean).join(" · ")}</span> : null}</>],
