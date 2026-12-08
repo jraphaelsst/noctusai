@@ -45,11 +45,13 @@ test("o numero de abertos que o dono le bate com a lista, a cada passo", async (
   const lista = async () => {
     const r = await como("dono", "GET", `${PR}/?limit=100&situacao=abertos`);
     expect(r.status, r.text.slice(0, 200)).toBe(200);
-    return { ids: uuidsIn(r.json.data), todos: r.json.meta.contadores.todos as number, enc: r.json.meta.contadores.encerrados as number };
+    const linhas: any[] = r.json.data;
+    const ids = new Set<string>(linhas.map((x) => x.processo_id ?? x.id));
+    return { ids, linhas: linhas.length, meta: JSON.stringify({ ...r.json.meta, facetas: undefined }), todos: r.json.meta.contadores.todos as number, enc: r.json.meta.contadores.encerrados as number };
   };
   const confere = async (onde: string) => {
     const l = await lista();
-    expect(l.todos, `${onde}: contador "todos" x linhas da lista`).toBe(l.ids.size);
+    expect(l.todos, `${onde}: contador "todos" x linhas da lista (linhas ${l.linhas}, ids distintos ${l.ids.size}, meta ${l.meta})`).toBe(l.ids.size);
     return l;
   };
   const base = await confere("inicio");
