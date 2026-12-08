@@ -155,7 +155,7 @@ MODELOS: dict[str, type[Base]] = {
     "proposta_reenviada": AvaliacaoIn, "contraproposta_do_vendedor_registrada": ContrapropostaIn,
     "contraproposta_do_comprador_registrada": ContrapropostaIn, "proposta_expirada": ExpiradaIn, "proposta_renovada": RenovadaIn,
     "proposta_aceita": AceitaIn, "proposta_recusada": MotivoIn, "proposta_desistida": MotivoIn, "processo_encerrado": EncerradoIn,
-    "processo_cancelado": MotivoIn, "processo_reaberto": ReabertoIn, "comentario_adicionado": ComentarioIn, "acesso_concedido": AcessoIn,
+    "processo_cancelado": MotivoIn, "processo_reaberto": ReabertoIn, "processo_arquivado": ReabertoIn, "processo_desarquivado": ReabertoIn, "comentario_adicionado": ComentarioIn, "acesso_concedido": AcessoIn,
     "acesso_revogado": AcessoIn, "proxima_acao_definida": ProximaAcaoIn, "proxima_acao_removida": ProximaAcaoRemovidaIn,
     "campos_da_trilha_atualizados": CamposIn, "subetapa_corrigida": CorrecaoIn,
 }

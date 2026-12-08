@@ -62,7 +62,7 @@ class DocumentoServico:
     # ---------------------------------------------------------------- commands
 
     def iniciar(self, caller: Caller, pid: str, corpo: dict[str, Any], chave: str, h: str) -> Resultado:
-        p = self._staff(caller, pid)
+        p = self.base.exige_gravavel(self._staff(caller, pid))
         if (r := self.base._replay(caller, chave, h)) is not None:
             return r
         if isinstance(corpo, dict) and corpo.get("tamanho_bytes") == 0:
@@ -94,7 +94,7 @@ class DocumentoServico:
         return res
 
     def conteudo(self, caller: Caller, pid: str, doc: str, dados: bytes, content_type: Optional[str]) -> dict[str, Any]:
-        self._staff(caller, pid)
+        self.base.exige_gravavel(self._staff(caller, pid))
         row = self._doc(caller, pid, doc)
         if row["estado"] != "pendente":
             raise DomainError(409, "documento_ja_confirmado", "Este documento já foi confirmado.")
@@ -106,7 +106,7 @@ class DocumentoServico:
         return {"documento_id": doc, "recebido_bytes": len(dados)}
 
     def confirmar(self, caller: Caller, pid: str, doc: str, chave: str) -> dict[str, Any]:
-        p = self._staff(caller, pid)
+        p = self.base.exige_gravavel(self._staff(caller, pid))
         row = self._doc(caller, pid, doc)
         if row["estado"] == "confirmado":
             return self._publico(row)                                  # a double click answers the same

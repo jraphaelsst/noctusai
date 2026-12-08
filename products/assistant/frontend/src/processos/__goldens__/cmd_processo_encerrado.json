@@ -27,6 +27,7 @@
           "fase": "encerrado",
           "estado": "encerrado",
           "modalidade": "financiado",
+          "arquivado": false,
           "desfecho": {
             "codigo": "encerrado",
             "rotulo": "Encerrado",
@@ -477,6 +478,8 @@
             "conceder_acesso": true,
             "encerrar": false,
             "reabrir": true,
+            "arquivar": true,
+            "desarquivar": false,
             "ver_financeiro": true,
             "definir_responsavel_prazo": false
           },
