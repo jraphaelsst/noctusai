@@ -19,11 +19,11 @@ from noctusai_lib.domain._organ_common import OrgTableStore, TableSpec, UniqueKe
 from .config import AgentInboxConfig
 from .errors import (
     ApprovalNotFound, HopLimitReached, LeaseLost, PayloadTooLarge, LedgerInvalid, RunAlreadyFinished, RunNotFound, SendNotAllowed, SourceConflict, SwitchOff,
-    TimerCapReached, TimerNotFound,
+    TimerCapReached, TimerLabelReused, TimerNotFound,
 )
 from .sql import (
     ERR_HOP_LIMIT, ERR_PAYLOAD_TOO_LARGE, ERR_SOURCE_CONFLICT, UQ_TIMERS_ACTIVE, ERR_ACTOR, ERR_ALREADY_FINISHED, ERR_APPROVAL_NOT_FOUND, ERR_DRAFT, ERR_INVALID, ERR_REASON, ERR_RUN_NOT_ENDED, ERR_RUN_NOT_FOUND, ERR_SEND_NOT_ALLOWED, ERR_SWITCH_OFF,
-    ERR_STALE_LEASE, ERR_TIMER_CAP, ERR_TIMER_NOT_FOUND, UQ_APPROVALS_RUN, UQ_EVENTS_SOURCE, UQ_INBOXES_KEY, UQ_RUNS_GENERATION,
+    ERR_STALE_LEASE, ERR_TIMER_CAP, ERR_TIMER_LABEL, ERR_TIMER_NOT_FOUND, UQ_APPROVALS_RUN, UQ_EVENTS_SOURCE, UQ_INBOXES_KEY, UQ_RUNS_GENERATION,
     UQ_RUNS_IDEM, UQ_RUNS_LIVE,
 )
 from .types import (
@@ -62,12 +62,12 @@ def table_specs(cfg: AgentInboxConfig) -> dict[str, TableSpec]:
                                     "enqueued_at": None, "send_expired_at": None, "hop": 0, "correlation_id": None}),
         T_APPROVALS: TableSpec(cfg.table(T_APPROVALS), timestamps=(), unique=(UniqueKey(UQ_APPROVALS_RUN.format(p=p), ("run_id",)),),
                                defaults={"decision": None, "decided_by": None, "decided_reason": None, "decided_at": None, "correlation_id": None,
-                                         "mirror_closed_at": None}),
+                                         "mirror_closed_at": None, "mirror_offered_at": None}),
         T_TIMERS: TableSpec(cfg.table(T_TIMERS), timestamps=(),
                             unique=(UniqueKey(UQ_TIMERS_ACTIVE.format(p=p), ("inbox_id", "label", "due_at"),
                                               where=lambda r: r.get("status") == TIMER_ACTIVE),),
                             defaults={"payload": {}, "hop": 0, "created_by": None, "fired_at": None, "cancelled_at": None,
-                                      "correlation_id": None, "causation_id": None}),
+                                      "correlation_id": None, "causation_id": None, "run_id": None}),
         # `id` exists only in the Fake rows (the DDL keys the table by (org_id, agent_key)); the host reads it with `select`.
         T_SWITCHES: TableSpec(cfg.table(T_SWITCHES), timestamps=(), defaults={"send_mode": SEND_QUIET, "daily_cap": None, "updated_by": None, "reason": None}),
         T_LOG: TableSpec(cfg.table(T_LOG), timestamps=(), defaults={"inbox_id": None, "run_id": None, "agent_key": None,
@@ -337,7 +337,7 @@ class FakeInboxLedger:
                 else:
                     batch_rows, used = [], 0
                     for e in [x for x in pending if x["kind"] != KIND_APPROVAL and not last_attempt(x)][:batch]:
-                        if batch_rows and used >= max_bytes:  # the first event is always taken
+                        if batch_rows and used + _payload_bytes(e["payload"]) > max_bytes:  # the first event is always taken
                             break
                         batch_rows.append(e)
                         used += _payload_bytes(e["payload"])
@@ -383,8 +383,6 @@ class FakeInboxLedger:
                 return {"changed": False, "run": run, "idem_key": run["idem_key"], "approval": ap, "more_pending": False}
             draft, summary = row.get("draft"), row.get("summary")
             cap = int(row.get("max_payload_bytes", 2 ** 31 - 1))
-            if draft is not None and _payload_bytes(draft) > cap // 2 or summary is not None and _payload_bytes(summary) > cap // 4:
-                raise PayloadTooLarge(ERR_PAYLOAD_TOO_LARGE)  # both are copied into the approval's decision event
             approval = None
             mode = SEND_QUIET
             if outcome != "quiet":
@@ -412,6 +410,8 @@ class FakeInboxLedger:
                     draft = latest["draft"]
                 if not isinstance(draft, dict):
                     raise LedgerInvalid(ERR_DRAFT)
+                if not approved and _payload_bytes(draft) > cap // 2:  # only what is STORED is bounded: with an approval the draft is ignored
+                    raise PayloadTooLarge(ERR_PAYLOAD_TOO_LARGE)
                 run = self._t.update(T_RUNS, org, run["id"], {"status": RUN_FINISHED, "outcome": outcome, "reason": reason, "draft": draft,
                                                                "idem_key": send_idem_key(run["id"]), "finished_at": iso(now)})
             elif outcome == "quiet":
@@ -420,6 +420,8 @@ class FakeInboxLedger:
             else:
                 if not isinstance(draft, dict):
                     raise LedgerInvalid(ERR_DRAFT)
+                if _payload_bytes(draft) > cap // 2 or summary is not None and _payload_bytes(summary) > cap // 4:
+                    raise PayloadTooLarge(ERR_PAYLOAD_TOO_LARGE)  # both are copied into the approval's decision event
                 ttl = min(int(row.get("approval_ttl_s", 86_400)), int(row.get("max_approval_ttl_s", 604_800)))
                 if ttl < 1:
                     raise LedgerInvalid(ERR_INVALID)
@@ -462,6 +464,7 @@ class FakeInboxLedger:
             now, max_attempts = self._now(row), int(row.get("max_attempts", 3))
             runs = apps = 0
             expired: list[dict] = []
+            unclosed: list[dict] = []
             for org in _orgs(org_id, self._orgs):
                 for i in self._t.select(T_INBOXES, org):
                     if i["current_run_id"] is not None and parse_ts(i["lease_expires_at"]) <= now:
@@ -472,9 +475,13 @@ class FakeInboxLedger:
                         self._log(org, a["inbox_id"], a["run_id"], a["agent_key"], a["subject_key"], LC_APPROVAL_EXPIRED, "system",
                                   "expired", {"approval_id": a["id"], "expires_at": a["expires_at"]}, now)
                         apps += 1
-                expired += [{"org_id": org, "approval_id": a["id"]} for a in sorted(
-                    self._t.select(T_APPROVALS, org, eq={"status": APPROVAL_EXPIRED}, is_null=["mirror_closed_at"]),
-                    key=lambda a: parse_ts(a["expires_at"]))[:100]]
+                unclosed += self._t.select(T_APPROVALS, org, eq={"status": APPROVAL_EXPIRED}, is_null=["mirror_closed_at"])
+            # the ones offered LONGEST AGO go first and each offer is stamped: a mirror that stays stuck cannot hold the window
+            unclosed.sort(key=lambda a: (a["mirror_offered_at"] is not None, parse_ts(a["mirror_offered_at"]) if a["mirror_offered_at"] else now,
+                                         parse_ts(a["expires_at"]), a["id"]))
+            for a in unclosed[: int(row.get("mirror_limit", 100))]:
+                self._t.update(T_APPROVALS, a["org_id"], a["id"], {"mirror_offered_at": iso(now)})
+                expired.append({"org_id": a["org_id"], "approval_id": a["id"]})
             return {"expired_runs": runs, "expired_approvals": apps, "expired": expired}
 
     def timer_set(self, org_id: str, row: Mapping[str, Any]) -> dict:
@@ -498,7 +505,10 @@ class FakeInboxLedger:
                                                                        "causation_id": row["causation_id"]})
                          if t["status"] != TIMER_CANCELLED]
                 if again:
-                    return {"timer": sorted(again, key=lambda t: t["created_at"])[0], "created": False}
+                    first = sorted(again, key=lambda t: t["created_at"])[0]
+                    if first["run_id"] == run["id"] and parse_ts(first["due_at"]) != parse_ts(row["due_at"]):
+                        raise TimerLabelReused(ERR_TIMER_LABEL)  # a real second reminder of the same run, never folded in silently
+                    return {"timer": first, "created": False}
             due = iso(parse_ts(row["due_at"]))
             same = [t for t in self._t.select(T_TIMERS, org, eq={"inbox_id": inbox["id"], "label": label, "status": TIMER_ACTIVE})
                     if parse_ts(t["due_at"]) == parse_ts(due)]
@@ -510,7 +520,7 @@ class FakeInboxLedger:
                 "inbox_id": inbox["id"], "agent_key": inbox["agent_key"], "subject_key": inbox["subject_key"], "label": label,
                 "due_at": due, "payload": dict(row.get("payload") or {}), "hop": hop,
                 "correlation_id": row.get("correlation_id") or None, "causation_id": row.get("causation_id") or None,
-                "status": TIMER_ACTIVE, "created_by": row.get("actor") or None, "created_at": iso(now)}])[0]
+                "run_id": row.get("run_id") or None, "status": TIMER_ACTIVE, "created_by": row.get("actor") or None, "created_at": iso(now)}])[0]
             self._log(org, inbox["id"], None, inbox["agent_key"], inbox["subject_key"], LC_TIMER_SET, t["created_by"], None,
                       {"timer_id": t["id"], "label": label, "due_at": t["due_at"]}, now)
             return {"timer": t, "created": True}
@@ -715,7 +725,9 @@ class FakeInboxLedger:
                 seen[key] = seen.get(key, 0) + 1
                 ranked.append((seen[key], parse_ts(r["finished_at"]), r["id"], r))
             ranked.sort(key=lambda x: x[:3])
-            return {"runs": [x[3] for x in ranked][: int(row.get("limit", 100))]}
+            window, age = [x[3] for x in ranked][: int(row.get("limit", 100))], row.get("max_age_s")
+            now = self._now(row)
+            return {"runs": [{**r, "too_old": age is not None and parse_ts(r["finished_at"]) < now - timedelta(seconds=int(age))} for r in window]}
 
     def send_expire(self, org_id: str, row: Mapping[str, Any]) -> dict:
         with self._lock:
@@ -767,7 +779,7 @@ class FakeInboxLedger:
 
 _TRANSLATE = (
     (ERR_STALE_LEASE, LeaseLost), (ERR_RUN_NOT_FOUND, RunNotFound), (ERR_ALREADY_FINISHED, RunAlreadyFinished),
-    (ERR_TIMER_CAP, TimerCapReached), (ERR_TIMER_NOT_FOUND, TimerNotFound), (ERR_APPROVAL_NOT_FOUND, ApprovalNotFound),
+    (ERR_TIMER_CAP, TimerCapReached), (ERR_TIMER_LABEL, TimerLabelReused), (ERR_TIMER_NOT_FOUND, TimerNotFound), (ERR_APPROVAL_NOT_FOUND, ApprovalNotFound),
     (ERR_RUN_NOT_ENDED, LedgerInvalid), (ERR_ACTOR, LedgerInvalid), (ERR_SWITCH_OFF, SwitchOff), (ERR_SEND_NOT_ALLOWED, SendNotAllowed), (ERR_REASON, LedgerInvalid), (ERR_DRAFT, LedgerInvalid), (ERR_SOURCE_CONFLICT, SourceConflict), (ERR_PAYLOAD_TOO_LARGE, PayloadTooLarge), (ERR_HOP_LIMIT, HopLimitReached), (ERR_INVALID, LedgerInvalid),
 )
 

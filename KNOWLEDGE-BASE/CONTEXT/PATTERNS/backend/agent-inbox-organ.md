@@ -17,7 +17,8 @@ Host duties: schedule `tick`; give the sink (outbox) and decider; call `decide_a
 ## Rules
 
 - Outcomes: `send | quiet | needs_approval | failed`, each with a reason. Quiet is normal. The switch and mode are enforced at finish.
-- Limits are `AgentInboxConfig` fields with conservative defaults: `max_batch_events` 10, `max_batch_bytes` 262144, `max_payload_bytes` 65536, `max_event_age_s` 24 h, `send_max_age_s` 24 h, `daily_run_cap` 20 per inbox, `agent_daily_run_cap` 200 per org+agent, 6 attempts, retry backoff 60 s x2 capped 3600 s with jitter, `read_limit` 200 / `max_read_limit` 1000.
+- Limits are `AgentInboxConfig` fields with conservative defaults: `max_batch_events` 10, `max_batch_bytes` 262144, `max_payload_bytes` 65536, `max_event_age_s` 24 h, `send_max_age_s` 24 h, `daily_run_cap` 20 per inbox, `agent_daily_run_cap` 200 per org+agent, 6 attempts, retry backoff 60 s x2 capped 3600 s with jitter, `read_limit` 200 / `max_read_limit` 1000, `oversize_max_attempts` 3, `mirror_batch` 100. The retry defaults cover a 31-minute outage at most (`max_retry_window_s`).
+- `max_payload_bytes` is baked into the table CHECKs: raising it needs a new migration. The claim only TRIES the per-agent lock (an agent another dispatcher is counting is skipped for that call, never waited on); a host must never run `claim` inside a longer transaction. Timer labels are unique per run (`lembrete_repetido`). `events_at_risk` / `aged_out_events` show what the age limit will kill / killed.
 - Leases and approval expiry use the database clock (`lease_clock="db"`); tests use `host`.
 - Refusals are `AppException`s (`LeaseLost`, `SendNotAllowed`, `SwitchOff`, `PayloadTooLarge`, ...).
 - A migration is rendered with `agent_inbox_migration(cfg)`; 19 SECURITY DEFINER RPCs, service role only.

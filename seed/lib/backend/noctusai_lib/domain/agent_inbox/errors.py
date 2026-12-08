@@ -13,6 +13,7 @@ APROVACAO_NAO_ENCONTRADA = "aprovacao_nao_encontrada"
 ENVIO_NAO_PERMITIDO = "envio_nao_permitido"
 ORIGEM_EM_CONFLITO = "origem_em_conflito"
 LIMITE_DE_SALTOS = "limite_de_saltos"
+LEMBRETE_REPETIDO = "lembrete_repetido"
 RASCUNHO_OBRIGATORIO = "rascunho_obrigatorio"
 
 
@@ -90,6 +91,13 @@ class SourceConflict(_LedgerRefusal):
     CODE, MESSAGE, STATUS = ORIGEM_EM_CONFLITO, "Esta origem já registrou este identificador para outro assunto.", 409
 
 
+class TimerLabelReused(_LedgerRefusal):
+    """A run set a second timer under a label it already used, with a different due time: a real second reminder must not be folded into
+    the first one silently. Labels are unique per run (a replay with the SAME due time, or a retried run, stays idempotent)."""
+
+    CODE, MESSAGE, STATUS = LEMBRETE_REPETIDO, "Este rótulo de lembrete já foi usado nesta execução com outro horário.", 409
+
+
 class HopLimitReached(_LedgerRefusal):
     """A timer set at the hop limit would only fire refused: it is refused when set, so the reminder is never silently lost."""
 
@@ -109,6 +117,6 @@ class LedgerInvalid(_LedgerRefusal):
 __all__ = [
     "APROVACAO_NAO_ENCONTRADA", "AgentInboxError", "ApprovalNotFound", "ENVIO_NAO_PERMITIDO", "EXECUCAO_JA_ENCERRADA",
     "EXECUCAO_NAO_ENCONTRADA", "LEASE_PERDIDA", "LIMITE_DE_TEMPORIZADORES", "LeaseLost", "LedgerInvalid", "MOTIVO_OBRIGATORIO",
-    "RASCUNHO_OBRIGATORIO", "ORIGEM_EM_CONFLITO", "LIMITE_DE_SALTOS", "HopLimitReached", "PayloadTooLarge", "SourceConflict", "RunAlreadyFinished", "RunNotFound", "SendNotAllowed", "SwitchOff", "TEMPORIZADOR_NAO_ENCONTRADO",
+    "RASCUNHO_OBRIGATORIO", "ORIGEM_EM_CONFLITO", "LIMITE_DE_SALTOS", "HopLimitReached", "PayloadTooLarge", "SourceConflict", "TimerLabelReused", "LEMBRETE_REPETIDO", "RunAlreadyFinished", "RunNotFound", "SendNotAllowed", "SwitchOff", "TEMPORIZADOR_NAO_ENCONTRADO",
     "TimerCapReached", "TimerNotFound", "conflict", "invalid",
 ]

@@ -52,6 +52,7 @@ ERR_STALE_LEASE = "ain_stale_lease"
 ERR_RUN_NOT_FOUND = "ain_run_not_found"
 ERR_ALREADY_FINISHED = "ain_already_finished"
 ERR_TIMER_CAP = "ain_timer_cap"
+ERR_TIMER_LABEL = "ain_timer_label_reused"
 ERR_TIMER_NOT_FOUND = "ain_timer_not_found"
 ERR_APPROVAL_NOT_FOUND = "ain_approval_not_found"
 ERR_SEND_NOT_ALLOWED = "ain_send_not_allowed"
@@ -369,8 +370,14 @@ BEGIN
         -- The agent cap is exact near the cap and cheap far from it: when today's count is within `cap_margin` of the cap the claim takes a
         -- lock per (org, agent) and COUNTS AGAIN under it (two claimers on two inboxes cannot both slip under the last slots); far from the
         -- cap claims stay concurrent. The guarantee holds while fewer than `cap_margin` claims of one agent are open at the same time.
+        -- The lock is only TRIED: two dispatchers walking two agents in different orders would otherwise wait on each other for ever.
+        -- An agent whose lock another dispatcher holds is left to that holder for the rest of this claim (not counted as capped, not
+        -- logged); the next tick offers it again, so it is never starved, and the cap is never counted without the lock.
         IF v_aruns + v_margin >= v_acap THEN
-            PERFORM pg_advisory_xact_lock(hashtextextended(v_i.org_id::text || ':' || v_i.agent_key, 0));
+            IF NOT pg_try_advisory_xact_lock(hashtextextended(v_i.org_id::text || ':' || v_i.agent_key, 0)) THEN
+                v_capped_agents := v_capped_agents || (v_i.org_id::text || ':' || v_i.agent_key);
+                CONTINUE;
+            END IF;
             SELECT count(*) INTO v_aruns FROM {rn} r WHERE r.org_id = v_i.org_id AND r.agent_key = v_i.agent_key AND r.started_at >= v_day;
         END IF;
         IF v_runs >= v_cap OR v_aruns >= v_acap THEN
@@ -407,14 +414,15 @@ BEGIN
         END IF;
         WITH cand AS (
             SELECT e.id, e.received_at,
-                   sum(octet_length(e.payload::text)) OVER (ORDER BY e.received_at, e.id) - octet_length(e.payload::text) AS prior
+                   sum(octet_length(e.payload::text)) OVER (ORDER BY e.received_at, e.id) - octet_length(e.payload::text) AS prior,
+                   octet_length(e.payload::text) AS own
               FROM {ev} e
              WHERE e.inbox_id = v_i.id AND e.status = 'pending' AND (e.retry_at IS NULL OR e.retry_at <= v_now)
                AND CASE WHEN v_one IS NULL THEN e.kind <> 'approval' AND NOT (v_max >= 2 AND e.attempts >= 1 AND e.attempts >= v_max - 1)
                         ELSE e.id = v_one END
         ), taken AS (
             UPDATE {ev} SET status = 'claimed', run_id = v_run_id, attempts = attempts + 1
-             WHERE id IN (SELECT c.id FROM cand c WHERE c.prior < v_bytes ORDER BY c.received_at, c.id LIMIT v_batch)
+             WHERE id IN (SELECT c.id FROM cand c WHERE c.prior = 0 OR c.prior + c.own <= v_bytes ORDER BY c.received_at, c.id LIMIT v_batch)
             RETURNING *
         )
         -- A batch holding a human message (kind message, hop 0) starts a new chain: its hop is 0. Otherwise the deepest hop counts.
@@ -479,19 +487,13 @@ DECLARE
     v_draft   JSONB;
     v_events  INTEGER;
     v_valid   INTEGER;
+    v_cap     INTEGER := coalesce((p_row->>'max_payload_bytes')::integer, 2147483647);
 BEGIN
     IF v_outcome IS NULL OR v_outcome NOT IN ('send', 'quiet', 'needs_approval') THEN
         RAISE EXCEPTION '{ERR_INVALID}' USING ERRCODE = '22023';
     END IF;
     IF v_reason IS NULL THEN
         RAISE EXCEPTION '{ERR_REASON}' USING ERRCODE = '22023';
-    END IF;
-    -- what is stored here is copied into the approval's decision event: it is bounded now, so that event can never fail on size
-    IF (p_row->'draft') IS NOT NULL AND octet_length((p_row->'draft')::text) > coalesce((p_row->>'max_payload_bytes')::integer, 2147483647) / 2 THEN
-        RAISE EXCEPTION '{ERR_PAYLOAD_TOO_LARGE}' USING ERRCODE = '22023';
-    END IF;
-    IF (p_row->'summary') IS NOT NULL AND octet_length((p_row->'summary')::text) > coalesce((p_row->>'max_payload_bytes')::integer, 2147483647) / 4 THEN
-        RAISE EXCEPTION '{ERR_PAYLOAD_TOO_LARGE}' USING ERRCODE = '22023';
     END IF;
     v_run := {f['live_run']}(p_org, (p_row->>'run_id')::uuid, (p_row->>'generation')::integer, v_now, true);
     IF v_run.status = 'finished' THEN
@@ -530,6 +532,10 @@ BEGIN
         IF jsonb_typeof(v_draft) IS DISTINCT FROM 'object' THEN
             RAISE EXCEPTION '{ERR_DRAFT}' USING ERRCODE = '22023';
         END IF;
+        -- the size bound applies to what is STORED: the decider's draft is stored only when no approval stands behind the send
+        IF v_events = 0 AND octet_length(v_draft::text) > v_cap / 2 THEN
+            RAISE EXCEPTION '{ERR_PAYLOAD_TOO_LARGE}' USING ERRCODE = '22023';
+        END IF;
         UPDATE {rn} SET status = 'finished', outcome = 'send', reason = v_reason, draft = v_draft,
                idem_key = 'ain:' || v_run.id::text, finished_at = v_now
          WHERE id = v_run.id RETURNING * INTO v_run;
@@ -539,6 +545,10 @@ BEGIN
     ELSE
         IF jsonb_typeof(p_row->'draft') IS DISTINCT FROM 'object' THEN  -- what is approved is what is later sent: a draft is required
             RAISE EXCEPTION '{ERR_DRAFT}' USING ERRCODE = '22023';
+        END IF;
+        -- draft and summary are stored and copied into the approval's decision event: bounded here (after the switch), so that event can never fail on size
+        IF octet_length((p_row->'draft')::text) > v_cap / 2 OR octet_length(coalesce((p_row->'summary')::text, '')) > v_cap / 4 THEN
+            RAISE EXCEPTION '{ERR_PAYLOAD_TOO_LARGE}' USING ERRCODE = '22023';
         END IF;
         v_ttl := least(coalesce((p_row->>'approval_ttl_s')::integer, 86400), coalesce((p_row->>'max_approval_ttl_s')::integer, 604800));
         IF v_ttl < 1 THEN
@@ -624,10 +634,16 @@ BEGIN
         v_apps := v_apps + 1;
     END LOOP;
     -- every expired approval whose mirror in the approvals organ is not closed yet (this sweep's and earlier ones whose close failed)
-    SELECT coalesce(jsonb_agg(jsonb_build_object('org_id', x.org_id, 'approval_id', x.id) ORDER BY x.expires_at), '[]'::jsonb) INTO v_list FROM (
-        SELECT a.org_id, a.id, a.expires_at FROM {ap} a
+    -- The ones offered LONGEST AGO go first and each offer is stamped, so a mirror that stays stuck cannot hold the window against the rest.
+    WITH pick AS (
+        SELECT a.id FROM {ap} a
          WHERE (p_org IS NULL OR a.org_id = p_org) AND a.status = 'expired' AND a.mirror_closed_at IS NULL
-         ORDER BY a.expires_at LIMIT 100) x;
+         ORDER BY a.mirror_offered_at NULLS FIRST, a.expires_at, a.id LIMIT coalesce((p_row->>'mirror_limit')::integer, 100) FOR UPDATE SKIP LOCKED
+    ), offered AS (
+        UPDATE {ap} SET mirror_offered_at = v_now WHERE id IN (SELECT id FROM pick) RETURNING org_id, id, expires_at
+    )
+    SELECT coalesce(jsonb_agg(jsonb_build_object('org_id', x.org_id, 'approval_id', x.id) ORDER BY x.expires_at, x.id), '[]'::jsonb) INTO v_list
+      FROM offered x;
     RETURN jsonb_build_object('expired_runs', v_runs, 'expired_approvals', v_apps, 'expired', v_list);
 END;
 $fn$;
@@ -674,6 +690,11 @@ BEGIN
         SELECT * INTO v_t FROM {tm} WHERE inbox_id = v_inbox AND label = v_label AND causation_id = (p_row->>'causation_id')::uuid
            AND status <> 'cancelled' ORDER BY created_at LIMIT 1;
         IF FOUND THEN
+            -- the same label set twice by ONE run with two different due times is a real second reminder, not a replay: refused loudly
+            -- (a retried run is another run, so its replay with a later clock still lands on the first timer)
+            IF v_t.run_id = v_run.id AND v_t.due_at <> (p_row->>'due_at')::timestamptz THEN
+                RAISE EXCEPTION '{ERR_TIMER_LABEL}' USING ERRCODE = 'P0001';
+            END IF;
             RETURN jsonb_build_object('timer', to_jsonb(v_t), 'created', false);
         END IF;
     END IF;
@@ -685,9 +706,9 @@ BEGIN
     IF v_n >= coalesce((p_row->>'max_timers')::integer, 20) THEN
         RAISE EXCEPTION '{ERR_TIMER_CAP}' USING ERRCODE = 'P0001';
     END IF;
-    INSERT INTO {tm} (org_id, inbox_id, agent_key, subject_key, label, due_at, payload, hop, correlation_id, causation_id, status, created_by, created_at)
+    INSERT INTO {tm} (org_id, inbox_id, agent_key, subject_key, label, due_at, payload, hop, correlation_id, causation_id, run_id, status, created_by, created_at)
     VALUES (p_org, v_inbox, v_agent, v_subject, v_label, (p_row->>'due_at')::timestamptz, coalesce(p_row->'payload', '{{}}'::jsonb), v_hop,
-            nullif(p_row->>'correlation_id', ''), nullif(p_row->>'causation_id', '')::uuid, 'active', nullif(p_row->>'actor', ''), v_now)
+            nullif(p_row->>'correlation_id', ''), nullif(p_row->>'causation_id', '')::uuid, v_run.id, 'active', nullif(p_row->>'actor', ''), v_now)
     RETURNING * INTO v_t;
     PERFORM {f['log']}(p_org, v_inbox, NULL, v_agent, v_subject, 'timer_set', v_t.created_by, NULL,
                        jsonb_build_object('timer_id', v_t.id, 'label', v_label, 'due_at', v_t.due_at), v_now);
@@ -1014,17 +1035,20 @@ END;
 $fn$;
 
 -- Finished `send` runs whose draft has not reached the outbox (and were not expired), oldest first: the dispatcher's retry list.
--- `p_org` NULL = every org. p_row: limit?
+-- `p_org` NULL = every org. p_row: limit?, max_age_s? (each row says `too_old` on the DATABASE clock), now?
 CREATE OR REPLACE FUNCTION {f['sends_pending']}(p_org UUID, p_row JSONB) RETURNS JSONB
 LANGUAGE plpgsql SECURITY DEFINER
 {sp}
 AS $fn$
 DECLARE
+    {now_decl}
     v_out JSONB;
+    v_age TEXT := p_row->>'max_age_s';
 BEGIN
     -- round-robin per (org, agent): the oldest of each first, then the second of each...: one org's held sends cannot fill the window
     SELECT coalesce(jsonb_agg(to_jsonb(q) - 'rn' ORDER BY q.rn, q.finished_at, q.id), '[]'::jsonb) INTO v_out FROM (
-        SELECT r.*, row_number() OVER (PARTITION BY r.org_id, r.agent_key ORDER BY r.finished_at, r.id) AS rn FROM {rn} r
+        SELECT r.*, row_number() OVER (PARTITION BY r.org_id, r.agent_key ORDER BY r.finished_at, r.id) AS rn,
+               (v_age IS NOT NULL AND r.finished_at < v_now - make_interval(secs => v_age::integer)) AS too_old FROM {rn} r
          WHERE (p_org IS NULL OR r.org_id = p_org) AND r.outcome = 'send' AND r.enqueued_at IS NULL AND r.send_expired_at IS NULL
          ORDER BY rn, r.finished_at, r.id LIMIT coalesce((p_row->>'limit')::integer, 100)) q;
     RETURN jsonb_build_object('runs', v_out);
@@ -1222,6 +1246,7 @@ CREATE TABLE IF NOT EXISTS {ap} (
     expires_at     TIMESTAMPTZ NOT NULL,
     decided_at     TIMESTAMPTZ,
     mirror_closed_at TIMESTAMPTZ,
+    mirror_offered_at TIMESTAMPTZ,
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK ((status = 'decided') = (decision IS NOT NULL))
 );
@@ -1240,6 +1265,7 @@ CREATE TABLE IF NOT EXISTS {tm} (
     hop          INTEGER NOT NULL DEFAULT 0 CHECK (hop >= 0),
     correlation_id TEXT,
     causation_id UUID,
+    run_id       UUID,  -- the run that set it (NULL: set from outside a run); two timers of one label in one run are refused
     status       TEXT NOT NULL DEFAULT 'active' CHECK (status IN ({_quoted(TIMER_STATUSES)})),
     created_by   TEXT,
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -1314,7 +1340,7 @@ def agent_inbox_migration(cfg: AgentInboxConfig, schema: str | None = None) -> s
 __all__ = [
     "AGENT_INBOX_MIGRATION_HEADER", "AGENT_INBOX_TABLES", "APPEND_ONLY_TABLES", "CK_INBOX_EVENTS_REFUSED", "CK_LOG_EVENT", "CK_LOG_RATING", "ERR_ACTOR", "ERR_RUN_NOT_ENDED", "ERR_SOURCE_CONFLICT", "ERR_HOP_LIMIT", "ERR_PAYLOAD_TOO_LARGE", "CK_EVENTS_PAYLOAD", "CK_TIMERS_PAYLOAD", "UQ_TIMERS_ACTIVE",
     "CK_RUNS_OUTCOME_SHAPE", "CK_RUNS_SEND_SHAPE", "ERR_ALREADY_FINISHED", "ERR_APPROVAL_NOT_FOUND", "ERR_DRAFT", "ERR_INVALID",
-    "ERR_REASON", "ERR_RUN_NOT_FOUND", "ERR_SEND_NOT_ALLOWED", "ERR_STALE_LEASE", "ERR_TIMER_CAP", "ERR_TIMER_NOT_FOUND",
+    "ERR_REASON", "ERR_RUN_NOT_FOUND", "ERR_SEND_NOT_ALLOWED", "ERR_STALE_LEASE", "ERR_TIMER_CAP", "ERR_TIMER_LABEL", "ERR_TIMER_NOT_FOUND",
     "LOG_GUARD_FN", "LOG_GUARD_MESSAGE", "RPC_SIGNATURES", "UQ_APPROVALS_RUN", "UQ_EVENTS_SOURCE", "UQ_INBOXES_KEY", "UQ_RUNS_GENERATION",
     "UQ_RUNS_IDEM", "UQ_RUNS_LIVE", "agent_inbox_migration",
 ]
