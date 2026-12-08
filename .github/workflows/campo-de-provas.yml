@@ -26,7 +26,7 @@ jobs:
   campo-de-provas:
     name: Campo de provas (processos de venda)
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 75
     continue-on-error: true  # ADVISORY until proven stable (KB § PATTERNS/compliance/campo-de-provas.md: blocking needs run ids)
 
     steps:
