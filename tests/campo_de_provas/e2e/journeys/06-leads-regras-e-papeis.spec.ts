@@ -49,6 +49,8 @@ test("ciclo completo por papel: designar, conversa, sem resposta, respondeu, ten
   expect((await caso(id)).situacao).toBe("com_corretor");
 
   await vencerHoje(id);
+  const tarefas = await bff("gerencia", "GET", `${PV}/?aba=tarefas`);
+  expect(uuidsIn(tarefas.json).has(id), "o caso vencido aparece nas tarefas da gerencia").toBe(true);
   const conv = await comando("gerencia", id, "continuar_conversa", { proximo_passo: "O corretor vai ligar", volta_em: hojeSP(2) });
   expect(conv.status, conv.text.slice(0, 300)).toBe(200);
   expect((await caso(id)).situacao).toBe("conversando");
@@ -69,14 +71,16 @@ test("ciclo completo por papel: designar, conversa, sem resposta, respondeu, ten
   expect(td.status).toBe(200);
   expect((await caso(id)).volta_em).toBe(hojeSP(3));
 
-  // no interest closes it alone, with a configured reason; a second close needs a reason
+  // closing needs a reason from the configured list
+  expect((await comando("gerencia", id, "encerrar", {})).status, "encerrar sem motivo").toBe(422);
+  // no interest closes it alone, with a configured reason
   const enc = await comando("gerencia", id, "encerrar", { motivo_chave: "sem_interesse" });
   expect(enc.status, enc.text.slice(0, 300)).toBe(200);
   const e = await caso(id);
   expect(e.situacao).toBe("encerrado");
   expect(e.terminal).toBe(true);
   expect(e.motivo_chave).toBe("sem_interesse");
-  expect((await comando("gerencia", id, "encerrar", {})).status, "encerrar sem motivo").toBe(422);
+  expect((await comando("gerencia", id, "encerrar", { motivo_chave: "sem_interesse" })).status, "encerrar caso ja encerrado").toBe(409);
   const reab = await comando("gerencia", id, "reabrir");
   expect(reab.status, reab.text.slice(0, 300)).toBe(200);
   const r = await caso(id);

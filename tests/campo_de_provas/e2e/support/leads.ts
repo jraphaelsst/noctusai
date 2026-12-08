@@ -16,7 +16,7 @@ export async function dbInsert<T = any>(table: string, rows: object | object[], 
 
 /**
  * THE CLOCK SEAM. The running app has no injectable clock, so "the next day" is reached by moving the DUE DAY of a case in the read
- * model (`pre_venda_casos.volta_em`); the task is computed on read from it. Left unproven by this: that the event-sourced due day and
+ * model (`pre_venda_casos.volta_em`); the lists/tabs compute the task from it. The FICHA does NOT use it (it replays the case's events with the app's own clock), so the screen of one case cannot be time-travelled this way. Left unproven by this: that the event-sourced due day and
  * the read model agree after a rebuild, and any behaviour keyed on the app's own clock (the day roll itself).
  */
 export async function vencerHoje(casoId: string): Promise<void> {

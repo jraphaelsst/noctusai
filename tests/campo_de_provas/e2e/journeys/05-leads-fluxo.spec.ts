@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { caso, casoDoLead, comando, configurar, darPapeis, eventosDo, hojeSP, inserirLead, vencerHoje } from "../support/leads";
+import { caso, casoDoLead, comando, configurar, darPapeis, eventosDo, hojeSP, inserirLead } from "../support/leads";
 import { comoPessoa } from "../support/pessoas";
 import { db, world } from "../support/world";
 
 // Lead module, journey 2 -- THE WHOLE CASE THROUGH THE SCREEN: coordination picks the broker -> (next day) management books the visit ->
 // the visit happened -> proposal, which really creates the sale in Processos and links it. After each step the database and the event
-// history are read back. "Next day" is the declared clock seam (support/leads.ts `vencerHoje`).
+// history are read back. The ficha computes "due" with the app's own clock, which the running app cannot inject; the manager therefore uses "Já tenho notícia". The declared seam `vencerHoje` (support/leads.ts) moves only the read-model lists (tarefas), covered in spec 06.
 
 const ligado = () => ({
   ativo: true,
@@ -41,10 +41,11 @@ test("do lead novo ate a proposta, pelas telas, com o banco e o historico confer
   expect(ev1.length, "a escolha do corretor ficou no historico").toBeGreaterThan(eventosAntes);
   await coord.ctx.close();
 
-  // 2. next day: management books the visit
-  await vencerHoje(casoId);
+  // 2. management books the visit. The ficha computes "due" from the case's own history with the app's clock (no seam moves it), so the
+  // manager uses the real "Já tenho notícia" answer, which opens the question before the due day.
   const ger = await comoPessoa(browser, info, "gerencia");
   await ger.page.goto(`/leads/${casoId}`);
+  await ger.page.getByRole("button", { name: "Já tenho notícia" }).click();
   await expect(ger.page.getByText(/O que .* disse\?/).first()).toBeVisible({ timeout: 20_000 });
   await ger.page.getByRole("button", { name: "Visita marcada" }).click();
   await ger.page.getByRole("button", { name: "Amanhã" }).click();
@@ -52,9 +53,9 @@ test("do lead novo ate a proposta, pelas telas, com o banco e o historico confer
   await expect.poll(async () => (await caso(casoId)).situacao, { timeout: 20_000 }).toBe("visita_marcada");
   expect((await caso(casoId)).visita_em).toBe(hojeSP(1));
 
-  // 3. the visit happened (due again)
-  await vencerHoje(casoId);
+  // 3. the visit happened
   await ger.page.reload();
+  await ger.page.getByRole("button", { name: "Já tenho notícia" }).click();
   await expect(ger.page.getByText("A visita aconteceu?").first()).toBeVisible({ timeout: 20_000 });
   await ger.page.getByRole("button", { name: "Sim, aconteceu" }).click();
   await expect.poll(async () => (await caso(casoId)).situacao, { timeout: 20_000 }).toBe("visitou");
