@@ -369,7 +369,7 @@ def test_os_eventos_levam_ids_enums_e_datas_nunca_texto_livre(mundo):
 @pytest.mark.parametrize("cmd,body,permitidos", [
     ("designar", {"corretor_id": BR_A}, {COORD, DONO}),
     ("marcar_visita", {"data": "+1"}, {GERENTE, DONO}),
-    ("encerrar", {"motivo": "x"}, {GERENTE, DONO}),
+    ("encerrar", {"motivo": "x"}, {COORD, GERENTE, DONO}),
     ("anotar", {"texto": "x"}, {COORD, GERENTE, DONO}),
     ("salvar_perfil", {"campos": {}}, {COORD, GERENTE, DONO}),
 ])
@@ -388,12 +388,12 @@ def test_quem_pode_cada_comando(mundo, cmd, body, permitidos):
 def test_acoes_por_situacao_e_papel(mundo):
     cid = mundo.caso()
     nomes = lambda user: [a["comando"] for a in mundo.ler(cid, user)["acoes"]]  # noqa: E731
-    assert nomes(COORD) == ["designar", "anotar", "salvar_perfil", "definir_passo"]
+    assert nomes(COORD) == ["designar", "encerrar", "anotar", "salvar_perfil", "definir_passo"]
     assert nomes(GERENTE) == ["encerrar", "registrar_proposta", "anotar", "salvar_perfil"]
     assert nomes(LEITOR) == []
     assert [a["comando"] for a in mundo.ler(cid, COORD)["acoes"] if a.get("principal")] == ["designar"]
     mundo.ate_corretor(cid)
-    assert nomes(COORD) == ["designar", "anotar", "salvar_perfil"]
+    assert nomes(COORD) == ["designar", "encerrar", "anotar", "salvar_perfil"]
     assert nomes(GERENTE) == ["marcar_visita", "continuar_conversa", "marcar_sem_resposta", "tentar_depois", "encerrar", "registrar_proposta", "pedir_credito", "credito_ja_aprovado", "anotar", "salvar_perfil", "remarcar", "definir_passo"]
     assert [a["rotulo"] for a in mundo.ler(cid, COORD)["acoes"]][0] == "Trocar o corretor"
     mundo.ok(cid, "marcar_visita", {"data": mundo.dia(1)}, GERENTE)
@@ -401,6 +401,7 @@ def test_acoes_por_situacao_e_papel(mundo):
     mundo.ok(cid, "marcar_sem_resposta", {}, GERENTE)
     assert "cliente_respondeu" in nomes(GERENTE) and "visita_resultado" not in nomes(GERENTE)
     mundo.ok(cid, "encerrar", {"motivo": "x"}, GERENTE)
+    assert nomes(COORD) == ["reabrir", "anotar"]          # whoever may close may reopen
     assert nomes(GERENTE) == ["reabrir", "anotar"] and nomes(DONO) == ["designar", "reabrir", "anotar"][1:] or nomes(DONO) == ["reabrir", "anotar"]
 
 
