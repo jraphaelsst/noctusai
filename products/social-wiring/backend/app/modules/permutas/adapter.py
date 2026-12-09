@@ -32,13 +32,12 @@ equivalent and is left absent rather than faked from `caracteristicas` — the
 scorer gives it one listing-quality point, and inventing a value to collect it
 would flatter every listing equally, which is the same as scoring nobody.
 
-🔴 `aceita_permutas` IS DERIVED, NOT READ.
-``imoveis.aceita_permuta`` exists and is NULL on all 2065 rows — Vista has
-never populated it. Reading it would make `gerar_matches_para_permuta` skip
-every listing (it hard-requires the flag) and return zero matches while
-reporting success. The truthful source is this product's own registry: a
-listing has an intent row in `permuta_ativos`, therefore its owner accepts a
-swap. That is what the flag means and it is the only place we actually know it.
+🔴 `aceita_permutas` IS DERIVED FOR THE SCORER, AND THE CATALOG FLAG FILTERS.
+A listing with an intent row in `permuta_ativos` is offered for a swap, so the
+scorer's `aceita_permutas` is True for it. ``imoveis.aceita_permuta`` was NULL
+everywhere until late 2026; Vista fills it now (278 True on 2026-12-08), so an
+explicit False is read as "the owner does not accept a swap" and the listing
+is left out (`motivo_indisponivel`). NULL still means "unknown", never "no".
 """
 from __future__ import annotations
 
@@ -54,7 +53,7 @@ SCHEMA = "social_wiring"
 #: `*` so widening `imoveis` (69 columns and growing) cannot silently widen
 #: every matching query.
 IMOVEL_FIELDS = (
-    "codigo,titulo,categoria,status,cidade,bairro,uf,zona,regiao,empreendimento,"
+    "codigo,titulo,categoria,status,aceita_permuta,cidade,bairro,uf,zona,regiao,empreendimento,"
     "valor_venda,area_total,area_privativa,dormitorios,suites,vagas,"
     "descricao_web,fotos,foto_destaque,tour_360,caracteristicas,corretores"
 )
@@ -233,12 +232,56 @@ def identidade_proprietario(ativo: dict) -> Optional[str]:
     return None
 
 
+#: Why a catalog listing cannot be offered in a swap today. 2026-12-08: 94 of 293 suggestions paired a listing
+#: Vista had delisted, one offered only for rent, or one whose owner Vista says does NOT accept a swap.
+INDISPONIVEL_FORA_DO_VISTA = "fora_do_vista"
+INDISPONIVEL_SO_ALUGUEL = "so_aluguel"
+INDISPONIVEL_SEM_PERMUTA = "nao_aceita_permuta"
+
+
+def motivo_indisponivel(imovel: dict, registro: Optional[dict]) -> Optional[str]:
+    """Why this listing is out of the market for a swap, or None when it is available.
+
+    A listing with no registry row is NOT out: the registry is filled by the Vista refresh, and "not seen yet" is
+    not "delisted". `aceita_permuta` None (Vista never set it) is not a no either."""
+    if registro is not None and registro.get("ativo_no_vista") is False:
+        return INDISPONIVEL_FORA_DO_VISTA
+    if str(imovel.get("status") or "").strip().lower() == "aluguel":
+        return INDISPONIVEL_SO_ALUGUEL
+    if imovel.get("aceita_permuta") is False:
+        return INDISPONIVEL_SEM_PERMUTA
+    return None
+
+
+def canonico(codigo: Any) -> str:
+    """The registry's spelling of a código (`imovel_registry.codigo_canonical`)."""
+    return str(codigo or "").strip().upper()
+
+
+def registros_por_codigo(client: Any, org_id: str, codigos: Iterable[str]) -> dict[str, dict]:
+    """`imovel_registry` rows (Vista presence) keyed by canonical código, in chunks of 200 (one query each, URL-
+    length safe; a chunk is far under the 1000-row response cap since código is unique per org)."""
+    canon = sorted({canonico(c) for c in codigos if c})
+    saida: dict[str, dict] = {}
+    for i in range(0, len(canon), 200):
+        linhas = (
+            client.schema(SCHEMA).table("imovel_registry")
+            .select("codigo_canonical,ativo_no_vista")
+            .eq("org_id", org_id)
+            .in_("codigo_canonical", canon[i:i + 200])
+            .execute()
+        ).data or []
+        saida.update({r["codigo_canonical"]: r for r in linhas})
+    return saida
+
+
 def listar_ativos_para_scorer(
     client: Any,
     org_id: str,
     *,
     natureza: Optional[list[str]] = None,
     apenas_ativos: bool = True,
+    indisponiveis: Optional[dict[str, str]] = None,
 ) -> tuple[list[dict], list[str]]:
     """Every matchable ativo for an org, already in the scorer's shape.
 
@@ -251,8 +294,11 @@ def listar_ativos_para_scorer(
     the codes back makes the caller say how many were skipped, which is what
     turns an invisible shrinkage into a number someone can act on.
 
-    Three queries, never N+1: the ativos, their interests, and one batched
-    `in_` over the catalog.
+    `indisponiveis`, when a dict is passed, is filled with {código: motivo} for listings that ARE in the catalog
+    but out of the market for a swap (`motivo_indisponivel`); they are left out of the result, never scored.
+
+    Four queries, never N+1: the ativos, their interests, one batched `in_` over the catalog and one over the
+    registry.
     """
     q = client.schema(SCHEMA).table("permuta_ativos").select(ATIVO_FIELDS).eq("org_id", org_id)
     if natureza:
@@ -287,11 +333,18 @@ def listar_ativos_para_scorer(
             .execute()
         ).data or []
         imoveis_por_codigo = {i["codigo"]: i for i in imoveis}
+    registros = registros_por_codigo(client, org_id, imoveis_por_codigo)
 
     saida: list[dict] = []
     nao_resolvidos: list[str] = []
     for ativo in ativos:
         codigo = ativo.get("imovel_codigo")
+        if ativo.get("natureza") == "imovel" and codigo in imoveis_por_codigo:
+            motivo = motivo_indisponivel(imoveis_por_codigo[codigo], registros.get(canonico(codigo)))
+            if motivo:
+                if indisponiveis is not None:
+                    indisponiveis[codigo] = motivo
+                continue
         projetado = ativo_para_scorer(
             ativo,
             imovel=imoveis_por_codigo.get(codigo) if codigo else None,
@@ -436,6 +489,8 @@ __all__ = [
     "como_oferta",
     "interesse_para_scorer",
     "listar_ativos_para_scorer",
+    "motivo_indisponivel",
+    "registros_por_codigo",
     "texto_interesses_para_embedding",
     "texto_para_embedding",
 ]
