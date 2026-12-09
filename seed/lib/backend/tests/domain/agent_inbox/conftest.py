@@ -41,6 +41,7 @@ ORG_B = "9c8d7e6f-5a4b-4c3d-8e2f-1a0b9c8d7e6f"
 U1 = "11111111-1111-4111-8111-111111111111"
 AGENT = "watch"
 SUBJECT = "customer-1"
+PEPPER = "test-pepper-0123456789"
 SCHEMA = "ainx"
 
 _TEXT = {
@@ -156,7 +157,7 @@ class SqlTables:
 def build_env(*, mode: str, **cfg_kw: Any) -> Env:
     cfg_kw.setdefault("lease_clock", "host")  # the tests drive a fake clock; the DB-clock default has its own test
     cfg_kw.setdefault("retry_backoff_s", 0.0)  # no backoff unless a test asks for it
-    cfg = AgentInboxConfig(schema=SCHEMA, **cfg_kw)
+    cfg = AgentInboxConfig(schema=SCHEMA, **({"tombstone_pepper": PEPPER} | cfg_kw))
     store = build_agent_inbox_store(cfg, use_fake=True)
     pg = None
     if mode == "real":
