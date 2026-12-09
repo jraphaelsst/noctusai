@@ -42,6 +42,28 @@ count: N+1) is deterministic and fails the run; wall-clock is compared with `dep
 tolerance (runners are noisy) and is **reported as CI timing**. Only production traffic (`noctus.dev.latency_report`) measures
 production latency; this ground catches the regressions that need no production to be seen.
 
+## Shards — the journeys run as 4 parallel groups
+
+`e2e/shards.json` is the ONE list of groups; the workflow's `plan` job reads it (`stack/shards.py matrix`) and fans out a matrix, each
+group on its OWN full isolated stack (up, migrate, build, seed, launch, volume), then `run.sh journeys <files> --pass-with-no-tests`
+(with a `grep`, a group may match nothing; that passes). `stack/shards.py check` fails the run when a `journeys/*.spec.ts` is in no
+group, in two groups, or listed but missing, so a new journey cannot silently drop out; **add every new journey to a group**.
+Files in a group keep their original order; a red group is a red run (`fail-fast: false` so every group reports). Evidence is
+uploaded per group (`campo-de-provas-evidence-shard-N`). `workflow_dispatch` input `files` runs the given journeys alone (one stack).
+Balance is by measured seconds per file (run 48370966405); journeys are NOT edited to make them shardable.
+
+Order dependencies, measured by running each file ALONE on a fresh stack (one dispatch per file, 2026-12-09):
+
+| Journey | Alone | Depends on | Evidence |
+|---|---|---|---|
+| 01-02, 03, 04, 05, 07, 08, 10-13, 14, 15-*, 16-*, 18 | green | nothing outside the seeded world + `volume` step | each green alone; every file claims its own property codes (CP00xx ranges) |
+| 06-leads-regras-e-papeis | red alone (`SyntaxError: Cannot use import statement outside a module`, test at line 145) | a file loaded in the same run that statically imports `support/pessoas` (it uses `await import("../support/pessoas")`, which only works once the module is already loaded) | group 3 has 05/07/08/16; keep it there. A real test-code defect to fix by the journey owner (use a static import) |
+| 17-venda-por-caminho | green on rerun (first red = apt mirror outage, CI infra) | nothing | rerun green |
+
+Measured: sequential single job (run 48370966405) 26.4 min Journeys, ~30 min wall; 4 groups (run 48399299815) 15.7 min wall,
+Journeys step 10.6 (group 1, `15-kanban-anda` alone, 562 s of journeys), 4.4, 5.4, 7.1 min for groups 3/4/2. The floor is now the
+longest single file; splitting `15-kanban-anda` by Playwright project (desktop/celular) is the next cut, once proven independent.
+
 ## Blocking status
 
 Non-blocking until stable, by being its OWN workflow: the merge queue lands a batch only when the whole `test.yml` run succeeds,
@@ -52,7 +74,7 @@ on unrelated pushes, ids recorded here.
 
 **Read the Journeys line (the job), never the workflow label** a run shows: the old shape painted a run "success" over failed journeys, and a
 403 from the GitHub API during a watch is a rate limit, not a red run. A push to `test/campo-de-provas-*` runs ONE device with
-`--max-failures=1` (minutes); `workflow_dispatch` runs both devices; a newer push on the same branch cancels the run in progress.
+`--max-failures=1` (minutes); `workflow_dispatch` runs both devices; a newer push on the same branch (and same `files` input) cancels the run in progress.
 
 ### Sales (Processos) journeys, `journeys/10-12`
 
