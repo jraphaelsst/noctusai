@@ -20,7 +20,7 @@ Princípio: **a plataforma executa, as pessoas de confiança decidem, o Gilson s
 | Onde o tempo vai | Evidência | Quem trouxe |
 | --- | --- | --- |
 | Contratos reescritos pela IA do comprador ou do vendedor | Um caso recente: 6 a 8 horas em poucos dias; "um processo que não termina" | Gilson (áudio 12:33) |
-| Informação do negócio chega picada à Marina | 1 h por contrato quando chega completo; até 1 dia quando não | Marina (questionário) |
+| Informação do negócio chega picada à Marina | 1 h por contrato quando chega completo; até 1 dia quando não (checklist antes da etapa dela, D39) | Marina (questionário) |
 | Ele é o único que aprova e responde | Corretor liga para saber a etapa; rodadas da proposta anotadas em papel | Mônica (19:08, 19:18) |
 | WhatsApp transbordando | Pedido original de triagem P1/P2/P3 | Gilson |
 | Financeiro de cada negócio na cabeça dele | Comissão negociada, imposto que muda todo mês | Mônica (20:30, 20:35) |
@@ -91,14 +91,14 @@ Prazos medidos pela operação: crédito Itaú/Santander/Bradesco na hora, contr
 | Nota fiscal | Lembrete no encerramento | Marina emite (D34) | Nunca |
 | Financeiro | Comissão, imposto, líquido | Só o Gilson (D30) | Sempre |
 
-Notas: é a primeira definição escrita das etapas da venda (as atribuições de 01/12 cobrem só cadastro, leads e carteira). A Marina pediu que o agente nunca cobre cliente nem peça documento sem ela: quem cobra são as secretárias, lembretes vão para ela.
+Notas: é a primeira definição escrita das etapas da venda (as atribuições de 01/12 cobrem só cadastro, leads e carteira). A Marina pediu que o agente nunca cobre cliente nem peça documento sem ela: quem pede os documentos são os corretores (D38), lembretes vão para ela.
 
 ## Gaps e como cobrimos
 
 | Gap | Hoje | Cobertura | Quando |
 | --- | --- | --- | --- |
 | Informação espalhada | WhatsApp, e-mail, papel | Proposta aceita vira o pacote do negócio | MVP |
-| Pedido de documentos cai na Marina | Ela cobra no início | Secretárias pelo checklist | MVP |
+| Pedido de documentos cai na Marina | Ela cobra no início | Corretores pelo checklist (D38) | MVP |
 | Lembretes | Marina lembra o cliente | Lembretes para a Marina | MVP |
 | Regras de certidões na cabeça dela | 5 anos de proprietários, Receita sempre nova, trabalhista positiva bloqueia, matrícula | Checklist com validade e bloqueio | Fase 2 |
 | Qualificação PJ | À mão | Modelo preenchido dos documentos | Fase 2 |

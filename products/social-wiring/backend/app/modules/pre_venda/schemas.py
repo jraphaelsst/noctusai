@@ -96,6 +96,15 @@ class EncerrarIn(Base):
 
 class ProcessoIn(Base):
     processo_id: UUID
+    #: how the person pays. Omitted = the lead's own record decides (and a lead that never said is treated as financed: the credit comes first)
+    forma_pagamento: Optional[Literal["financiado", "a_vista"]] = None
+
+
+class RecusarCreditoIn(Base):
+    proximo: Literal["tentar_de_novo", "pagar_a_vista", "encerrar"]
+    volta_em: Optional[date] = None                      # only "tentar_de_novo"
+    motivo: Optional[StrictStr] = Field(default=None, max_length=300)                     # only "encerrar"
+    motivo_chave: Optional[StrictStr] = Field(default=None, pattern=CHAVE)
 
 
 class ConferirIn(Base):
@@ -157,7 +166,8 @@ class VazioIn(Base):
 MODELOS: dict[str, type[Base]] = {
     "designar": DesignarIn, "marcar_visita": MarcarVisitaIn, "visita_resultado": VisitaResultadoIn, "continuar_conversa": ContinuarConversaIn,
     "marcar_sem_resposta": VazioIn, "cliente_respondeu": VazioIn, "tentar_depois": TentarDepoisIn, "encerrar": EncerrarIn, "reabrir": VazioIn,
-    "registrar_proposta": ProcessoIn, "conferir": ConferirIn, "anotar": AnotarIn, "salvar_perfil": SalvarPerfilIn,
+    "registrar_proposta": ProcessoIn, "pedir_credito": VazioIn, "credito_ja_aprovado": VazioIn, "aprovar_credito": VazioIn, "recusar_credito": RecusarCreditoIn,
+    "conferir": ConferirIn, "anotar": AnotarIn, "salvar_perfil": SalvarPerfilIn,
     "remarcar": RemarcarIn, "definir_passo": DefinirPassoIn,
 }
 assert set(MODELOS) == set(cat.COMANDOS), "every command has a body model"

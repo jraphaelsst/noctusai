@@ -20,6 +20,7 @@ export const SITUACOES: Record<Situacao, InfoSituacao> = {
   conferir: { rotulo: "Conferir", cor: "#b8860b", passo: 1 },
   visita_marcada: { rotulo: "Visita marcada", cor: "#eda01f", passo: 2 },
   visitou: { rotulo: "Já visitou", cor: "#84b02e", passo: 2 },
+  credito: { rotulo: "Aprovação de crédito", cor: "#7a5bd1", passo: 2 },
   proposta: { rotulo: "Proposta", cor: "#16874b", passo: 3 },
   encerrado: { rotulo: "Encerrado", cor: "#8b93a1", passo: null },
 };

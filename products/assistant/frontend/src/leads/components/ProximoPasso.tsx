@@ -48,6 +48,14 @@ export function perguntaDe(c: CasoLead, forcar: boolean): Pergunta {
     default:
   }
   if (!vencida) return { eyebrow: "Situação", titulo: c.volta_em ? `Volta para você ${emQuando(c.volta_em)}` : c.rotulo, respostas: [{ chave: "noticia", tipo: "gaveta", comando: "noticia", rotulo: "Já tenho notícia" }] };
+  if (c.situacao === "credito") {
+    // The credit column: waiting for the approval; once approved the proposal is the next thing.
+    if (c.credito?.aprovado) return { ...base, titulo: "Crédito aprovado. Já pode fazer a proposta.", respostas: [{ chave: "proposta", tipo: "proposta", rotulo: "Fazer a proposta", principal: true }] };
+    return { ...base, titulo: "O crédito foi aprovado?", respostas: [
+      { chave: "credito-ok", tipo: "direto", comando: "aprovar_credito", rotulo: "Crédito aprovado", principal: true, aviso: "Anotado: crédito aprovado. Já pode fazer a proposta." },
+      { chave: "credito-nao", tipo: "gaveta", comando: "recusar_credito", rotulo: "Crédito recusado" },
+    ] };
+  }
   if (c.situacao === "visita_marcada")
     return { ...base, titulo: "A visita aconteceu?", respostas: [
       { chave: "sim", tipo: "direto", comando: "visita_resultado", payload: { aconteceu: true }, rotulo: "Sim, aconteceu", principal: true, aviso: "Anotado: a visita aconteceu." },
@@ -60,7 +68,12 @@ export function perguntaDe(c: CasoLead, forcar: boolean): Pergunta {
     ] };
   // com_corretor, conversando, visitou: what the broker said
   return { ...base, titulo: `O que ${nomeDe(c)} disse?`, respostas: [
-    ...(c.situacao === "visitou" ? [{ chave: "proposta", tipo: "proposta" as const, rotulo: "Virou proposta", principal: true }] : []),
+    // "Quer fazer proposta": cash, or credit already approved, goes straight to the proposal; otherwise a dialog asks how the person pays.
+    ...(c.situacao === "visitou"
+      ? [c.credito?.aprovado || c.forma_pagamento === "a_vista"
+        ? { chave: "proposta", tipo: "proposta" as const, rotulo: "Fazer a proposta", principal: true }
+        : { chave: "quer-proposta", tipo: "gaveta" as const, comando: "pedir_credito", rotulo: "Quer fazer proposta", principal: true }]
+      : []),
     { chave: "visita", tipo: "gaveta", comando: "marcar_visita", rotulo: "Visita marcada" },
     { chave: "conversa", tipo: "gaveta", comando: "continuar_conversa", rotulo: "Continua conversando" },
     { chave: "sem-resposta", tipo: "direto", comando: "marcar_sem_resposta", rotulo: "Não responde", aviso: "Anotado: o cliente não responde." },

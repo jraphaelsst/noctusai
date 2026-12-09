@@ -84,7 +84,7 @@ def cenario(n: int) -> dict[str, int]:
                 ("continuar_conversa", {"proximo_passo": "x", "volta_em": m.dia(3)}, GERENTE, novo), ("marcar_sem_resposta", {}, GERENTE, novo),
                 ("cliente_respondeu", {}, GERENTE, novo), ("tentar_depois", {"volta_em": m.dia(5)}, GERENTE, novo), ("anotar", {"texto": "x"}, COORD, novo),
                 ("salvar_perfil", {"campos": {"regiao": "Centro"}}, GERENTE, novo), ("encerrar", {"motivo": "x"}, GERENTE, novo), ("reabrir", {}, GERENTE, novo),
-                ("registrar_proposta", {"processo_id": "00000000-0000-4000-8000-0000000000c3"}, GERENTE, novo)]
+                ("registrar_proposta", {"processo_id": "00000000-0000-4000-8000-0000000000c3", "forma_pagamento": "a_vista"}, GERENTE, novo)]
     for nome, corpo, user, caso in escritas:
         out[f"cmd_{nome}"], _ = medir(m, chamadas, cmd(nome, corpo, user, caso))
     return out

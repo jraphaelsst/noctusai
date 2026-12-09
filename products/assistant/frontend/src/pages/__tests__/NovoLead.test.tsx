@@ -101,8 +101,33 @@ describe("Novo lead", () => {
     const gav = await abrir();
     await preencher(gav);
     fireEvent.click(within(gav).getByRole("button", { name: "Salvar lead" }));
-    expect(await within(gav).findByText("Essa origem não está disponível.")).toBeInTheDocument();
+    expect((await within(gav).findAllByText("Essa origem não está disponível.")).length).toBeGreaterThan(0);   // in the alert and on the field
     expect(within(gav).getByLabelText("Nome do cliente")).toHaveValue("Cliente Manual");
+  });
+
+  it("a 422 that names fields (campos[]) marks each field in the drawer, and the sentence is shown", async () => {
+    novoApi({
+      criar: async () => {
+        throw new ApiError(422, "recusado", {
+          detail: "Há campos com valor inválido.", code: "campo_invalido",
+          campos: [{ chave: "telefone", mensagem: "Digite o telefone com DDD." }, { chave: "imovel_codigo", mensagem: "Formato inválido." }],
+        });
+      },
+    });
+    const gav = await abrir();
+    await preencher(gav);
+    fireEvent.click(within(gav).getByRole("button", { name: "Salvar lead" }));
+    expect(await within(gav).findByText("Digite o telefone com DDD.")).toBeInTheDocument();
+    expect(within(gav).getByText("Formato inválido.")).toBeInTheDocument();
+    expect(within(gav).getByLabelText("Nome do cliente")).toHaveValue("Cliente Manual");
+  });
+
+  it("an unknown property code refused by the server is written on the code field", async () => {
+    novoApi({ criar: async () => { throw new ApiError(422, "recusado", { detail: "Não encontrei esse imóvel pelo código.", code: "imovel_invalido" }); } });
+    const gav = await abrir();
+    await preencher(gav);
+    fireEvent.click(within(gav).getByRole("button", { name: "Salvar lead" }));
+    expect((await within(gav).findAllByText("Não encontrei esse imóvel pelo código.")).length).toBeGreaterThan(0);
   });
 
   it("no button for an admin who can read the leads but has no working role", async () => {

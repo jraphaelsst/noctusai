@@ -296,7 +296,8 @@ test("lead: do novo a proposta, depois encerrado e reaberto: o cartao anda a cad
     // 4. visitou -> proposta (the owner registers the proposal in Processos, which links back)
     await aquecerLeads(td, "todos");
     await passoLead(td, casoId, "registrar_proposta", async () => {
-      await dono.page.getByRole("button", { name: "Virou proposta" }).click();
+      await dono.page.getByRole("button", { name: "Quer fazer proposta" }).click();
+      await dono.page.getByRole("button", { name: "À vista" }).click();
       await dono.page.waitForURL(/\/processos\/novo/);
       for (let i = 0; i < 5 && !(await dono.page.locator("#np-pag-valor").isVisible()); i++) await dono.page.getByRole("button", { name: "Continuar" }).click();
       await dono.page.locator("#np-pag-valor").fill("15000000");

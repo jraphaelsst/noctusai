@@ -30,11 +30,11 @@ command of this module: brokers do not use the system. Everybody who may read se
 
 ## 3. Situations and the due day
 
-`situacao`: `novo`, `com_corretor`, `conversando`, `visita_marcada`, `visitou`, `sem_resposta`, `conferir`, `proposta`, `encerrado`.
+`situacao`: `novo`, `com_corretor`, `conversando`, `visita_marcada`, `visitou`, `credito`, `sem_resposta`, `conferir`, `proposta`, `encerrado`.
 Every open case except `novo` has `volta_em`, the calendar day (America/Sao_Paulo, ISO date, no weekend or holiday rule) the case is due. `atrasado_dias` =
 today minus `volta_em` when positive, else 0, computed on read. The task of a case (`tarefa`, an imperative pt-BR phrase) exists only when it is due or overdue
 (and always for `novo` and `conferir`): `novo` "Escolher o corretor", `com_corretor` "Perguntar ao corretor", `visita_marcada` "Confirmar a visita",
-`conversando` and `visitou` "Perguntar ao corretor", `sem_resposta` "Falar com o cliente", `conferir` "Conferir a situação"; `proposta` and `encerrado` null.
+`conversando` and `visitou` "Perguntar ao corretor", `credito` "Cuidar do crédito" ("Fazer a proposta" once the credit is approved), `sem_resposta` "Falar com o cliente", `conferir` "Conferir a situação"; `proposta` and `encerrado` null.
 News may be recorded before the due day. A visit counts (`visitas`) only when confirmed with `visita_resultado`. Events say what the broker reported.
 
 ## 4. Endpoints
@@ -88,7 +88,11 @@ today in America/Sao_Paulo.
 | `tentar_depois` | `gerencia` | **req** `volta_em` (>= tomorrow) | any open case with a due day | only the due day changes |
 | `encerrar` | `gerencia` | **req** one of `motivo_chave` (a configured reason) or `motivo` (free text, kept in the dossier); both allowed | any open case but `proposta` | `encerrado`, alone, no confirmation; 422 `motivo_obrigatorio` |
 | `reabrir` | `gerencia` | | `encerrado` closed as `descartado` | `com_corretor` due today when a broker exists, else `novo` |
-| `registrar_proposta` | `gerencia` | **req** `processo_id` (uuid) | any open case (a visit is not required) | `proposta`, leaves the flow; a second process can be linked |
+| `registrar_proposta` | `gerencia` | **req** `processo_id` (uuid), `forma_pagamento` (`financiado`\|`a_vista`) | any open case (a visit is not required) | `proposta`, leaves the flow; a second process can be linked. **Credit rule (2026-12-08):** a lead that has no proposal yet needs `forma_pagamento` `a_vista` (sent, or recorded earlier) or an approved credit; otherwise 409 `credito_nao_aprovado`. A case waiting in `credito` is refused until approved. A lead that already has a proposal, and events written before this rule, are untouched |
+| `pedir_credito` | `gerencia` | | `com_corretor`, `conversando`, `visita_marcada`, `visitou`, `sem_resposta`, `conferir` (credit not approved yet) | `credito`, `forma_pagamento` `financiado`, due tomorrow ("Quer fazer proposta" -> financed -> not approved yet) |
+| `credito_ja_aprovado` | `gerencia` | | same stages | stage unchanged; credit approved with `origem` `banco` (already approved in the client's own bank app) and `aprovado_em` today; `forma_pagamento` `financiado` |
+| `aprovar_credito` | `gerencia` | | `credito` | stage stays `credito`; credit approved with `origem` `conosco`; due today (task "Fazer a proposta") |
+| `recusar_credito` | `gerencia` | **req** `proximo` (`tentar_de_novo`\|`pagar_a_vista`\|`encerrar`), `volta_em` (**req** with `tentar_de_novo`, >= tomorrow), `motivo_chave`/`motivo` (as `encerrar`, with `encerrar`) | `credito` | `tentar_de_novo`: stays `credito`, due `volta_em`; `pagar_a_vista`: back to `visitou`, `forma_pagamento` `a_vista`, due today; `encerrar`: `encerrado` like `encerrar` |
 | `conferir` | `gerencia` | **req** `situacao` (`com_corretor`\|`visita_marcada`\|`visitou`\|`sem_resposta`\|`novo`), `data` only with `visita_marcada`, `corretor_id` (active roster broker: **required** when the case has no broker and `situacao` is not `novo`, otherwise optional and recorded when named; 422 `corretor_invalido`) | `conferir` | the stated situation and broker (`visitou` counts one visit). Due today, except `visita_marcada` with a `data` (day after the visit) and `novo` (no due day). `visita_marcada` without a `data` keeps `visita_em` empty and comes back to the person today (task "Confirmar a visita") |
 | `anotar` | `coordenacao`, `gerencia` | **req** `texto` | any existing case | history line, dossier note |
 | `salvar_perfil` | `coordenacao`, `gerencia` | `campos` (object, keys from `criterios[]`; null or "" clears) | open | profile saved in the dossier |
@@ -124,6 +128,8 @@ so and takes the user to that case. If the person cannot be attached the lead is
  cliente: {nome, telefone},
  origem: {fonte, rotulo}, imovel: {codigo, titulo, valor_centavos|null} | null,
  situacao, rotulo, tarefa|null, corretor: {id, nome} | null,
+ forma_pagamento: "financiado"|"a_vista"|null,
+ credito: {aprovado, origem: "banco"|"conosco"|null, aprovado_em|null, recusas},
  volta_em|null, atrasado_dias, visitas, visita_em|null, proximo_passo|null (only while conversando),
  entrou_em, situacao_desde, reentradas, reentrada_em|null,
  terminal, encerramento: {tipo, motivo_chave|null, motivo|null, motivo_texto|null} | null, caso_anterior_id|null,
@@ -170,5 +176,16 @@ known to the roster, the case starts with it.
 ## 8. Errors
 
 401 `token_invalido`, `assertion_ausente`, `assertion_invalida`, `assertion_expirada`, `assertion_replay`. 403 `scope_missing`, `issuer_not_allowed`, `org_sem_processos`, `usuario_inativo`,
-`papel_insuficiente`, `modulo_desligado`. 404 `nao_encontrado`, `comando_desconhecido`. 409 `versao_desatualizada`, `transicao_invalida`. 422 `campo_invalido`, `origem_invalida`, `imovel_invalido`,
+`papel_insuficiente`, `modulo_desligado`. 404 `nao_encontrado`, `comando_desconhecido`. 409 `versao_desatualizada`, `transicao_invalida`, `credito_nao_aprovado`. 422 `campo_invalido`, `origem_invalida`, `imovel_invalido`,
 `motivo_obrigatorio`, `corretor_invalido`, `participante_invalido`, `expected_version_obrigatorio`, `idempotency_key_obrigatoria`, `idempotency_key_reuse`. 503 `servico_indisponivel`.
+
+
+## 5c. Credit approval (the "Aprovação de crédito" stage, 2026-12-08)
+
+The operation's rule: when the client really wants the property and will pay with financing, the credit is approved BEFORE the proposal, either through the
+agency or already approved in the client's own bank app. A proposal is never sent without approved credit. The board column sits between "Já visitou" and
+"Proposta", always shown, empty or not. Events (immutable, intent-named; migration 411): `credito_pedido {volta_em}`, `credito_aprovado {origem, aprovado_em,
+volta_em?}` (`origem` `banco`|`conosco`), `credito_recusado {proximo, volta_em?}` (followed by `caso_encerrado` for `encerrar`), and `proposta_vinculada`
+now carries `forma_pagamento`. Metrics from event diffs: time in the credit column, approval rate (aprovado / (aprovado + recusado)), approvals by origin,
+refusals by what came next. The proposal form carries the approval over so the person is not asked twice (the composition field of the sale is owned by the
+sale-steps branch; the carry-over is wired to its contract name).

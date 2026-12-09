@@ -49,6 +49,16 @@ const Opcional = ({ onClick, children }: { onClick: () => void; children: React.
   </button>
 );
 
+/**
+ * The credit question of the sale form ("Crédito já aprovado?") starts answered when the lead already recorded it, so the person is not asked twice:
+ * `app_do_banco` (approved in the bank's own app) or `com_a_one` (approved through the agency). It is only a starting answer; the form's own answer wins.
+ */
+function creditoInicial(lead: NonNullable<Partial<EstadoProposta>["lead"]> | null): string {
+  const credito = lead?.credito;
+  if (!credito?.aprovado || !credito.origem) return "";
+  return credito.origem === "banco" ? "app_do_banco" : "com_a_one";
+}
+
 export default function RegistrarProposta() {
   useAoAbrir("Nova proposta");
   useBreadcrumbTrail([{ label: "Processos", href: "/processos" }, { label: "Nova proposta" }]);
@@ -80,7 +90,7 @@ export default function RegistrarProposta() {
   const [tel, setTel] = useState("");
   const [doc, setDoc] = useState("");
   const [maisComprador, setMaisComprador] = useState(false);
-  const [comp, setComp] = useState<ComposicaoState>(composicaoVazia());
+  const [comp, setComp] = useState<ComposicaoState>(() => ({ ...composicaoVazia(), credito: creditoInicial(lead) }));
   const [escrevente, setEscrevente] = useState<EscreventeState>(escreventeVazio());
   const [validade, setValidade] = useState("");
   const [obs, setObs] = useState("");
@@ -114,7 +124,7 @@ export default function RegistrarProposta() {
   /** Links the new process to the lead. A failure keeps the process (already created) and offers only this step again. */
   function vincular(processoId: string) {
     if (!lead) return;
-    ligar.run("registrar_proposta", { processo_id: processoId }, {
+    ligar.run("registrar_proposta", { processo_id: processoId, ...(lead.forma ? { forma_pagamento: lead.forma } : {}) }, {
       onSuccess: () => navigate(`/leads/${lead.id}`, { state: { mensagem: "Proposta registrada e ligada ao lead." } }),
     });
   }

@@ -253,19 +253,19 @@ class TestOutbox:
         assert store.ack(STEWARD, "alpha", "enqueued")["status"] == "acked_enqueued"
         assert store.inbox()["pending"] == 0
         r = store.ack(STEWARD, "alpha", "landed", dev_sha="d3adbee")
-        assert r["request"]["dev_sha"] == "d3adbee" and "LANDED d3adbee" in r["next"]
+        assert r["request"]["dev_sha"] == "d3adbee" and "LANDED alpha d3adbee" in r["next"] and r["notice"]["requester"]["session_id"] == PEER
         mine = store.mine(PEER)["requests"]
         assert [(m["slug"], m["status"], m["dev_sha"]) for m in mine] == [("alpha", "landed", "d3adbee")]
         assert store.mine(STEWARD)["requests"] == []
         assert store.status(PEER)["mine"][0]["status"] == "landed"
-        store.ack(STEWARD, "alpha", "deployed")
+        store.ack(STEWARD, "alpha", "deployed", prod_sha="abc123def4567")
         assert store.mine(PEER)["requests"] == [] and len(store.mine(PEER, include_done=True)["requests"]) == 1
 
     def test_ejected_carries_reason(self, store):
         store.claim(STEWARD, claude_pid=100)
         store.request(PEER, "alpha", head_sha="a1")
         r = store.ack(STEWARD, "alpha", "ejected", note="conflict in seed/lib")
-        assert r["request"]["status"] == "ejected" and "EJECTED conflict in seed/lib" in r["next"]
+        assert r["request"]["status"] == "ejected" and "EJECTED alpha: conflict in seed/lib" in r["next"]
 
     def test_new_commits_after_enqueue_requeue_the_slug(self, store):
         store.claim(STEWARD, claude_pid=100)
@@ -773,7 +773,7 @@ class TestReconcile:
         store.landed_check = _checker({"feat/a": {"state": "landed", "dev_sha": "dev333"}})
         self._req(store, "a")
         store.claim(STEWARD, name="d")
-        store.ack(STEWARD, "a", closed, dev_sha="dev000", note="closed")
+        store.ack(STEWARD, "a", closed, dev_sha="dev000", note="closed", prod_sha="prod0000000")
         assert store.reconcile(STEWARD, confirm=True)["acked"] == []
         assert store.requests()["a"]["status"] == closed
 

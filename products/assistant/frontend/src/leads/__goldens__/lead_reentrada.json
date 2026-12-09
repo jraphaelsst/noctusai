@@ -41,6 +41,21 @@
                   "chave": "processo_id",
                   "obrigatorio": true,
                   "tipo": "uuid"
+                },
+                {
+                  "chave": "forma_pagamento",
+                  "obrigatorio": false,
+                  "opcoes": [
+                    {
+                      "rotulo": "Financiado",
+                      "valor": "financiado"
+                    },
+                    {
+                      "rotulo": "À vista",
+                      "valor": "a_vista"
+                    }
+                  ],
+                  "tipo": "enum"
                 }
               ],
               "comando": "registrar_proposta",
@@ -80,8 +95,15 @@
             "id": "00000000-0000-4000-8000-000000000004",
             "nome": "Corretor A"
           },
+          "credito": {
+            "aprovado": false,
+            "aprovado_em": null,
+            "origem": null,
+            "recusas": 0
+          },
           "encerramento": null,
           "entrou_em": "2026-12-01T12:00:00+00:00",
+          "forma_pagamento": null,
           "historico": [
             {
               "autor": "Gerente Teste",

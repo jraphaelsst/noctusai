@@ -57,6 +57,12 @@
           },
           {
             "mais_antigo_dias": null,
+            "rotulo": "Aprovação de crédito",
+            "situacao": "credito",
+            "total": 0
+          },
+          {
+            "mais_antigo_dias": null,
             "rotulo": "Sem resposta",
             "situacao": "sem_resposta",
             "total": 0

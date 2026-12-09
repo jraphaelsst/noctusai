@@ -96,6 +96,12 @@ class Caso:
     volta_em: Optional[str] = None
     visita_em: Optional[str] = None
     visitas: int = 0
+    #: how the person pays as far as the lead knows (`financiado` once credit is asked/approved, `a_vista` once chosen), None = never said
+    forma_pagamento: Optional[str] = None
+    #: approved credit: where it came from (`banco` = the client's own bank app, `conosco` = through the agency) and the day; None = not approved
+    credito_aprovado_origem: Optional[str] = None
+    credito_aprovado_em: Optional[str] = None
+    credito_recusas: int = 0
     proximo_passo_id: Optional[str] = None
     #: the free-text next step of THIS case (a note; the standard step stays); a standard step completed returns the case to the standard wording
     passo_livre_id: Optional[str] = None
@@ -150,6 +156,24 @@ def dobrar(caso: Caso, tipo: str, d: dict[str, Any], em: str) -> None:
     elif tipo == "visita_nao_aconteceu":
         caso.visita_em = None
         _muda(caso, "com_corretor", d["volta_em"], em)
+    elif tipo == "credito_pedido":                              # "Quer fazer proposta" -> financed -> credit not approved yet: the card goes to its own column
+        caso.forma_pagamento = "financiado"
+        caso.visita_em = None
+        _muda(caso, "credito", d["volta_em"], em)
+    elif tipo == "credito_aprovado":                           # the stage does not change: from "Já visitou" the proposal follows at once; from the credit column it is next
+        caso.forma_pagamento = "financiado"
+        caso.credito_aprovado_origem, caso.credito_aprovado_em = d["origem"], d.get("aprovado_em") or em
+        if d.get("volta_em"):
+            caso.volta_em, caso.passo_livre_id = d["volta_em"], None
+    elif tipo == "credito_recusado":
+        caso.credito_recusas += 1
+        proximo = d.get("proximo")
+        if proximo == "tentar_de_novo":
+            caso.volta_em, caso.passo_livre_id = d["volta_em"], None
+        elif proximo == "pagar_a_vista":
+            caso.forma_pagamento = "a_vista"
+            _muda(caso, "visitou", d["volta_em"], em)
+        # "encerrar": the `caso_encerrado` event that follows in the same append closes the case
     elif tipo == "conversa_continuada":
         caso.proximo_passo_id = d.get("proximo_passo_id")
         _muda(caso, "conversando", d["volta_em"], em)
@@ -185,6 +209,7 @@ def dobrar(caso: Caso, tipo: str, d: dict[str, Any], em: str) -> None:
     elif tipo == "proposta_vinculada":
         if d["processo_id"] not in caso.processos:
             caso.processos.append(d["processo_id"])
+        caso.forma_pagamento = d.get("forma_pagamento") or caso.forma_pagamento      # events written before the credit rule carry none
         caso.visita_em = None
         _muda(caso, "proposta", None, em)
     elif tipo == "cliente_unificado":
@@ -370,7 +395,43 @@ def decidir(comando: str, body: dict[str, Any], c: Caso, ctx: Ctx) -> Decisao:
         pid = str(body["processo_id"])
         if pid in c.processos:
             raise conflito("transicao_invalida")
-        return Decisao([ev("proposta_vinculada", processo_id=pid)])
+        forma = body.get("forma_pagamento") or c.forma_pagamento
+        if c.situacao != "proposta" and not c.processos:             # a lead that already has a proposal keeps making others as before
+            if c.situacao == "credito" and not c.credito_aprovado_origem:
+                raise conflito("credito_nao_aprovado")                # waiting for credit: nothing is proposed until it is approved
+            if forma != "a_vista" and not c.credito_aprovado_origem:
+                raise conflito("credito_nao_aprovado")                # financed, or not said: the credit comes first
+        dados = {"processo_id": pid}
+        if forma:
+            dados["forma_pagamento"] = forma
+        return Decisao([ev("proposta_vinculada", **dados)])
+    if comando in ("pedir_credito", "credito_ja_aprovado"):
+        _de(c, *cat.ANTES_DA_PROPOSTA)
+        if c.credito_aprovado_origem:
+            raise conflito("transicao_invalida")                      # already approved: the proposal is next, there is nothing to ask
+        if comando == "pedir_credito":
+            return Decisao([ev("credito_pedido", volta_em=iso(amanha))])
+        return Decisao([ev("credito_aprovado", origem="banco", aprovado_em=iso(hoje))])
+    if comando == "aprovar_credito":
+        _de(c, "credito")
+        if c.credito_aprovado_origem:
+            raise conflito("transicao_invalida")
+        return Decisao([ev("credito_aprovado", origem="conosco", aprovado_em=iso(hoje), volta_em=iso(hoje))])
+    if comando == "recusar_credito":
+        _de(c, "credito")
+        if c.credito_aprovado_origem:
+            raise conflito("transicao_invalida")
+        proximo = body["proximo"]
+        if proximo == "tentar_de_novo":
+            if body.get("volta_em") is None:
+                raise invalido("campo_invalido", campos=[{"chave": "volta_em", "mensagem": "Escolha quando tentar de novo."}])
+            if body["volta_em"] < amanha:
+                raise _data_campo("volta_em", "A data de retorno deve ser a partir de amanhã.")
+            return Decisao([ev("credito_recusado", proximo=proximo, volta_em=iso(body["volta_em"]))])
+        if proximo == "pagar_a_vista":
+            return Decisao([ev("credito_recusado", proximo=proximo, volta_em=iso(hoje))])
+        enc = decidir("encerrar", {"motivo": body.get("motivo"), "motivo_chave": body.get("motivo_chave")}, c, ctx)    # the same reasons, the same body
+        return Decisao([ev("credito_recusado", proximo=proximo), *enc.eventos], corpos=enc.corpos)
     if comando == "conferir":
         _de(c, "conferir")
         sit, data = body["situacao"], body.get("data")
@@ -420,13 +481,14 @@ def decidir(comando: str, body: dict[str, Any], c: Caso, ctx: Ctx) -> Decisao:
 # --------------------------------------------------------------------------- read-side helpers (shared by a folded case and a projection row)
 
 
-def tarefa_de(situacao: str, volta_em: Any, hoje: date) -> Optional[str]:
-    """What the case needs NOW: `novo` and `conferir` always; the others once their due day has come. None = nothing to do today."""
+def tarefa_de(situacao: str, volta_em: Any, hoje: date, credito_aprovado: bool = False) -> Optional[str]:
+    """What the case needs NOW: `novo` and `conferir` always; the others once their due day has come. None = nothing to do today.
+    A case waiting in the credit column whose credit is already approved is asked for the proposal."""
     if situacao in ("novo", "conferir"):
         return cat.TAREFA_DA_SITUACAO[situacao]
     dia = parse_dia(volta_em)
     if situacao in cat.COM_PRAZO and dia is not None and dia <= hoje:
-        return cat.TAREFA_DA_SITUACAO[situacao]
+        return cat.TAREFA_CREDITO_APROVADO if situacao == "credito" and credito_aprovado else cat.TAREFA_DA_SITUACAO[situacao]
     return None
 
 
