@@ -282,7 +282,7 @@ class TestTotaisErros:
         _seed(scoped, vid, [("r1", "cnd_federal", {"status": "erro", "erro_mensagem": "falhou"})])
         out = svc.montar(scoped, ORG_ID, cid, hoje=HOJE)
         vend = next(p for p in out["partes"] if p["rotulo"] == "VEND 1")
-        assert vend["totais"]["erros"] == 1 and vend["totais"]["pendente"] == 12
+        assert vend["totais"]["erros"] == 1 and vend["totais"]["pendente"] == 11
 
 
 class TestArquivosDaParte:

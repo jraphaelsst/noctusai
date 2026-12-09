@@ -37,7 +37,8 @@ column, never twice.
 
 CELLS — the FIXED PF-12 / PJ-11 sets (owner rule, 2026-09-24 §1-3)
 --------------------------------------------------------------------
-`registry.MATRIZ_LINHAS` rows 5.1-5.12 are the fixed checklist: all twelve
+`registry.MATRIZ_LINHAS` rows 5.1-5.11 are the fixed checklist (5.12 retired into the
+Certidão Única, 5.11): all eleven
 apply to a PESSOA (PF) column; PJ drops row 5.9 (SERASA — a personal credit
 report, CENPROT already covers a company) to eleven, grey N/A on every
 EMPRESA column. Row 5.13 (`fgts_regularidade`) is grey N/A on every PESSOA
@@ -96,7 +97,7 @@ from app.modules.card_hub.services import (
     resolve_atendimento_id_incluindo_partes,
 )
 from app.modules.certidoes import service as certidoes_svc
-from app.modules.certidoes.registry import MATRIZ_LINHAS
+from app.modules.certidoes.registry import MATRIZ_LINHAS, TIPO_CERTIDAO_UNICA_SP
 
 from app.modules.certidoes.matriz_custom_rows import (
     LINHAS_CUSTOMIZADAS_TABLE,
@@ -272,6 +273,9 @@ def _index_resultados(resultados: list[dict]) -> tuple[dict[str, dict], dict[str
     wins within each index."""
     por_tipo: dict[str, dict] = {}
     por_linha: dict[str, dict] = {}
+    # The retired SP pair stands in the Certidão Única's row only while it
+    # holds something (`certidoes_svc.separar_legado_da_unica`).
+    resultados, legado = certidoes_svc.separar_legado_da_unica(resultados)
     for resultado in resultados:
         if certidoes_svc.e_cancelado_manual_com_evidencia(
             resultado, resultado.get("consulta_origem") or resultado.get("resultado_origem")
@@ -290,6 +294,10 @@ def _index_resultados(resultados: list[dict]) -> tuple[dict[str, dict], dict[str
         atual = por_tipo.get(tipo)
         if atual is None or (resultado.get("created_at") or "") > (atual.get("created_at") or ""):
             por_tipo[tipo] = resultado
+    if legado is not None:
+        atual = por_tipo.get(TIPO_CERTIDAO_UNICA_SP)
+        if atual is None or not certidoes_svc.tem_evidencia(atual):
+            por_tipo[TIPO_CERTIDAO_UNICA_SP] = legado
     return por_tipo, por_linha
 
 

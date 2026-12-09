@@ -71,7 +71,7 @@ describe("Guia de documentos", () => {
     expect(federal.textContent).toContain("5.1");
     expect(federal.textContent).toContain("CPF + data de nascimento");
     expect(federal.textContent).toContain("Automática (InfoSimples)");
-    expect(screen.getByTestId("guia-certidao-debitos_nao_inscritos").textContent).toContain("Login GOV.BR do escritório");
+    expect(screen.getByTestId("guia-certidao-certidao_unica_sp").textContent).toContain("Login GOV.BR do escritório");
     const tjsp = screen.getByTestId("guia-certidao-tjsp");
     expect(tjsp.textContent).toContain("Manual");
     expect(tjsp.textContent).toContain("TJSP entrega por e-mail");

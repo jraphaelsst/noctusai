@@ -71,24 +71,27 @@ LINHA = "______________________________"
 #: (condominial "despesas … relativas ao imóvel", estado civil "com data de emissão
 #: inferior a N dias", the two consumo items, plain-digit prazo). Paragraph diff
 #: against the previous render shows only those phrases.
+#: [2026-12-08, Certidão Única de Débitos] Re-pinned ALL six: the SP debts lines 1.11/1.12
+#: (CND Fazenda SP + Dívida Ativa SP) are now ONE line, the Única, in the fixtures'
+#: required set (golden/contrato_v*.txt diff is exactly that).
 #: [2026-10-05, owner decisions] Re-pinned ALL six again: the certidões/pendências
 #: paragraph reads "Parágrafo Primeiro" even when alone (76/78 signed) and the
 #: estado-civil pendência says "inferior a 30 dias" (policy 90 -> 30, 83 signed). The text
 #: diff vs the previous render is exactly those two phrases (golden/contrato_v*.txt), then
 #: the sinal-penalty reference "na Parcela 01 (Sinal)" -> "do Sinal" (signed wording).
 _DIGITAL_GOLDEN: dict[int, tuple[str, str]] = {
-    1: ("f8a8e41262116bba82b810333708a6c8022793dfe7add5ca8f66e4dbb739d621",
-        "c7620bbac8691de7c7c1177dcbe1cf3e308a9fa7457b25c75862f3adf2e0a25d"),
-    2: ("c091f0b70488a0a782284d5c3df8c0188d16804eae63d4a6d340c7236bd3cee2",
-        "90d2d573651467d3f77ea94886aa965ee438e59dd21b4a5b485d645347fa3841"),
-    3: ("4435850e7d8afcc417e489c966397aefcc4e6c933a5de7310b89ab3a6df848f0",
-        "1cdec610a37c1e2d7e33def32af1cfb3f546bb6eff37d66034b47a4f8838d3c0"),
-    4: ("82573506886c91357d7d993a558850cc318e6e094e0d33ac8dc11f30797ee6f0",
-        "c5ba82233489f14603afeb54a2ec9e3ca5cc428b7369e7e78e1b46c13e7013be"),
-    5: ("175d270f3254c716b4e98a7ebab7e097a9a4e5a9e4cbfd1ba01d748facb3575b",
-        "dd7b9f21645f9f63eb91baea1a87a22585ffdc44ea9727645fd30d35c3939140"),
-    6: ("fa99abf51705279a96ffec3be88f3cc274e5bfbe124a7ad8485a37dd7461777a",
-        "57d48aec6104480a791aa8bf58bd28be45e2bea9ed4b74168e9196f3f145bd92"),
+    1: ("394f68db24be0f0f4dbd8b639ee723172bdc57d4ec185b18f705f83bf7f0a743",
+        "1262d94356c149668541064914301c28ad6097e3cb80aed8529c3c43a0d956cc"),
+    2: ("73f70d4f90184ad3414f3ec2b23129128972e07f346e3bbd225db0c21946149b",
+        "e7a5440916287c54aab28bfbc5379a9b01885bcc40c78e44c54f69214f757175"),
+    3: ("7567de2a6e1599dd61ec573b50dd5d30d925c92dd551ccd2a2d08049167b612c",
+        "c9f1e1a9d7817ed19bef5c43bd30057cdf5cb3eda3579335efd404845fbf993b"),
+    4: ("00fd9770ece5cd73668bf611315370d04c6766ba12415478dfeaa735eb26eca2",
+        "a8708e7ff3c0a79c10ec2e5208ec18a1e68c88f5046c3a442e07a62b11ea6b22"),
+    5: ("eca944b137a2d422fab8f0cd927e68e0aa4c4097e78fcbdfede2b5db81c09176",
+        "7a95deef6100d4abdfa6e4c7782246b6361220fb2bc5538550c44530897b0822"),
+    6: ("6db1270e286a49e2722ee932d15904dc8a9ddef75e0ff44ddaf0a51e3bda4c72",
+        "8c7d32416b3f514c733d3099a6e4b5527f97f9c71dc34051040613cedad22207"),
 }
 
 

@@ -1083,6 +1083,17 @@ def certidao_unica_sp_vale(c: Optional[Certidao]) -> bool:
     return bool(c.resultado or c.numero or c.emitida_em)
 
 
+def certidoes_sp_aposentadas_vigentes(idx: dict[str, Certidao]) -> bool:
+    """Does the party still hold BOTH retired SP certificates (CND Fazenda SP
+    and Dívida Ativa SP), each with a read? Then the pair keeps satisfying the
+    contract until its printed validity / the office's emission age says
+    otherwise (the usual gates below)."""
+    return all(
+        (c := idx.get(t)) is not None and bool(c.resultado)
+        for t in frases.CERTIDOES_SUBSTITUIDAS_PELA_UNICA_SP
+    )
+
+
 TIPO_CRF_FGTS = "fgts_regularidade"
 
 
@@ -1100,9 +1111,14 @@ def tipos_exigidos(
     tipo_documento: str, idx: Optional[dict[str, Certidao]] = None, *, exigir_fgts: bool = False,
 ) -> list[str]:
     """The certidão tipos required (and printed, in office order) for one
-    consulta kind. With `idx` (`indice_certidoes`), a valid Certidão Única
-    de Débitos (SP) takes the place of the two legacy SP certidões it
-    replaced — ONE line where they stood."""
+    consulta kind.
+
+    The SP debts line is the Certidão Única de Débitos (SP) — ONE line where
+    the CND Fazenda SP + Dívida Ativa SP pair stood — UNLESS `idx`
+    (`indice_certidoes`) shows the party still holds BOTH retired certificates
+    and no Única: then the pair keeps standing (its own age/validity gates
+    apply, and re-issuing yields a Única). A party holding only ONE of the
+    pair is asked for the Única: the other half can no longer be issued."""
     coluna = 3 if tipo_documento == "cpf" else 4
     tipos = [c[0] for c in frases.CERTIDOES if c[coluna]]
     # Owner 2026-10-21: the company CRF/FGTS is optional — listed only when
@@ -1112,12 +1128,13 @@ def tipos_exigidos(
                         and bool(idx[TIPO_CRF_FGTS].resultado))
     ):
         tipos = [*tipos, TIPO_CRF_FGTS]
-    if idx is None or not certidao_unica_sp_vale(idx.get(frases.CERTIDAO_UNICA_SP)):
-        return tipos
-    substituidas = frases.CERTIDOES_SUBSTITUIDAS_PELA_UNICA_SP
-    posicao = next((i for i, t in enumerate(tipos) if t in substituidas), len(tipos))
-    tipos = [t for t in tipos if t not in substituidas]
-    tipos.insert(min(posicao, len(tipos)), frases.CERTIDAO_UNICA_SP)
+    if (
+        idx is not None
+        and not certidao_unica_sp_vale(idx.get(frases.CERTIDAO_UNICA_SP))
+        and certidoes_sp_aposentadas_vigentes(idx)
+    ):
+        posicao = tipos.index(frases.CERTIDAO_UNICA_SP)
+        tipos[posicao:posicao + 1] = list(frases.CERTIDOES_SUBSTITUIDAS_PELA_UNICA_SP)
     return tipos
 
 
@@ -4060,6 +4077,7 @@ __all__ = [
     "signatarios_certificandos",
     "posse_multa_diaria",
     "prazo_pendencias",
+    "certidoes_sp_aposentadas_vigentes",
     "tipos_exigidos",
     "clausulas_extras_ativas",
 ]

@@ -18,7 +18,7 @@ pipeline: they change for entirely different reasons.
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import datetime, time, timedelta, timezone
 from typing import Any, Optional
 
 from app.modules.certidoes.credentials import (
@@ -182,20 +182,60 @@ CERTIDOES_CONFIG = [
         "response_format": "html",
     },
     {
-        "tipo": "cnd_fazenda_sp",
-        "nome": "CND Fazenda SP",
+        "tipo": "certidao_unica_sp",
+        "nome": "Certidão Única de Débitos (SP)",
         "endpoint": "sefaz/sp/certidao-debitos",
         "ordem": 9,
-        # InfoSimples `sefaz/sp/certidao-debitos` now answers 606 without a
-        # GOV.BR login ("Um dos pares de parâmetros deve ser informado para
-        # login no gov.br ...") — billed 0.28, prod F112 (2026-10-26, 5.11
-        # "Débitos não inscritos"). Same contract as `divida_ativa_sp`.
+        # [Resolução Conjunta SFP/PGE nº 1/2026, DOE-SP 14/09/2026] Since
+        # ~14/10/2026 SEFAZ-SP + PGE-SP issue ONE certificate through SIDEB in
+        # place of `cnd_fazenda_sp` + `divida_ativa_sp` (validity 90 days; 180
+        # for the Cadastro Fiscal Positivo). InfoSimples' `sefaz/sp/certidao-
+        # debitos` now documents itself as "Emite a Certidão Negativa de
+        # Débitos Tributários Não Inscritos e Inscritos na Dívida Ativa (eCND)
+        # no sistema SIDEB" — the endpoint the retired `cnd_fazenda_sp` already
+        # called IS the unified certificate; `pge/sp/cndt` (e-CRDA) is retired.
+        # Same GOV.BR login contract as before (606/604 without it, prod F112).
         "params_fn": "govbr",
         "requer_credencial": "govbr",
         "requer_campos": {"cpf": (), "cnpj": ()},
         "requisitos_evidencia": (
-            "docs + prod 606/604: login GOV.BR (login_cpf/login_senha); nenhum dado da parte"
+            "docs sefaz/sp/certidao-debitos (SIDEB eCND) + prod 606/604: login GOV.BR "
+            "(login_cpf/login_senha); nenhum dado da parte; CNPJ sai pela raiz de 8 dígitos"
         ),
+        "observacao": (
+            "Substitui CND Fazenda SP + Dívida Ativa SP (Resolução Conjunta SFP/PGE nº 1/2026) · "
+            "a origem atende em dias úteis, das 06h às 21h (Brasília)"
+        ),
+        # The source answers only on business days 06:00-21:00 São Paulo time.
+        # Outside it the cell waits (`na_fila`, never billed) for the next
+        # window — `janela_aberta` / `proxima_abertura`.
+        "janela_atendimento": "sideb",
+        "parse_fn": "unica_sp",
+        "response_format": "pdf",
+    },
+]
+
+# --------------- Retired types (Certidão Única de Débitos) ---------------
+#
+# `cnd_fazenda_sp` + `divida_ativa_sp` are RETIRED as emissions: a new consulta
+# never fans them out and the pipeline never calls (or bills) them — an
+# existing `pendente` row of either is simply never processed. They stay here
+# as DATA, not as catalogue: a certificate already on file keeps being read
+# (re-read of its stored `api_response`, its printed-result reader), shown on
+# the matriz in the Única's row (`TIPOS_APOSENTADOS_PELA_UNICA`), and still
+# satisfies the contract while valid (`derivacao.tipos_exigidos`).
+TIPO_CERTIDAO_UNICA_SP = "certidao_unica_sp"
+TIPOS_APOSENTADOS_PELA_UNICA: tuple[str, ...] = ("cnd_fazenda_sp", "divida_ativa_sp")
+
+CERTIDOES_APOSENTADAS = [
+    {
+        "tipo": "cnd_fazenda_sp",
+        "nome": "CND Fazenda SP",
+        "endpoint": "sefaz/sp/certidao-debitos",
+        "ordem": 9,
+        "params_fn": "govbr",
+        "requer_credencial": "govbr",
+        "requer_campos": {"cpf": (), "cnpj": ()},
         "parse_fn": "padrao",
         "response_format": "pdf",
     },
@@ -204,25 +244,19 @@ CERTIDOES_CONFIG = [
         "nome": "Dívida Ativa SP",
         "endpoint": "pge/sp/cndt",
         "ordem": 10,
-        # InfoSimples answers 606 without a GOV.BR login (44/44 failures in
-        # prod, 2026-10-01). `requer_credencial` makes the pipeline refuse to
-        # call (and bill) it until the org configures one — see
-        # `pendencia_pre_chamada`.
         "params_fn": "govbr",
         "requer_credencial": "govbr",
         "requer_campos": {"cpf": (), "cnpj": ()},
-        "requisitos_evidencia": (
-            "docs + prod 606/604: login GOV.BR (login_cpf/login_senha); nenhum dado da parte"
-        ),
         "parse_fn": "padrao",
         "response_format": "pdf",
     },
 ]
+CONFIG_APOSENTADA_BY_TIPO: dict[str, dict] = {c["tipo"]: c for c in CERTIDOES_APOSENTADAS}
 
 # --------------- Manual-upload-only types ---------------
 #
 # 🔴 DELIBERATELY SEPARATE FROM `CERTIDOES_CONFIG`, NOT FOLDED IN.
-# `criar_consulta`'s fan-out iterates `CERTIDOES_CONFIG` verbatim — ten items,
+# `criar_consulta`'s fan-out iterates `CERTIDOES_CONFIG` verbatim — nine items,
 # an existing frontend-facing contract (`test_fan_out_grava_um_resultado_por_
 # tipo` pins the count) this change does not touch. These have no
 # `endpoint`/`params_fn`: there is no InfoSimples call to make for a Serasa
@@ -266,22 +300,6 @@ MANUAL_TIPOS_CONFIG = [
         "nome": "Regularidade do FGTS (empresas)",
         "ordem": 14,
         "aplicavel_a": ("cnpj",),
-    },
-    # [Resolução Conjunta SFP/PGE nº 1/2026, DOE-SP 14/09/2026] From
-    # ~14/10/2026 SEFAZ-SP + PGE-SP issue ONE "Certidão Única de Débitos" in
-    # place of `cnd_fazenda_sp` + `divida_ativa_sp` (valid 90 days; 180 for
-    # the Cadastro Fiscal Positivo; número = "Código de controle"
-    # XXXX.XXXX.XXXX.XXXX). Manual-upload until an InfoSimples endpoint for
-    # it exists. The contract prints it as ONE line in place of the two
-    # legacy ones (`contrato_gerador.derivacao.tipos_exigidos`). NOT a
-    # `MATRIZ_LINHAS` row: the matriz's 5.1-5.13 are owner-fixed.
-    {
-        "tipo": "certidao_unica_sp",
-        "nome": "Certidão Única de Débitos (SP)",
-        "ordem": 15,
-        "observacao": (
-            "Substitui CND Fazenda SP + Dívida Ativa SP (Resolução Conjunta SFP/PGE nº 1/2026)"
-        ),
     },
 ]
 
@@ -444,7 +462,7 @@ def _build_params_tjsp(consulta: dict, token: str) -> dict:
 
 
 def _build_params_govbr(consulta: dict, token: str) -> dict:
-    """Endpoints behind a GOV.BR login (Dívida Ativa SP, CND Fazenda SP): token + cpf/cnpj +
+    """Endpoints behind a GOV.BR login (Certidão Única de Débitos SP): token + cpf/cnpj +
     `login_cpf` + `login_senha`. The login comes from the org credential
     store. The caller (`pendencia_pre_chamada`) has already refused to get
     here without it; a missing login sends none rather than a half pair."""
@@ -726,7 +744,7 @@ PARAM_BUILDERS = {
 #
 # `parse_fn` mirrors `params_fn`'s shape: a name on the config row, dispatched
 # through a dict, so every type declares WHICH reader applies to its
-# response rather than the pipeline guessing. All ten API types share the
+# response rather than the pipeline guessing. All nine API types share the
 # same reader today ("padrao") because they are all the same family of
 # InfoSimples "situação fiscal/judicial" lookups.
 
@@ -802,14 +820,14 @@ def _parse_resultado_padrao(raw_response: dict) -> dict:
     """Best-effort structured read of an InfoSimples response's `data[0]`.
 
     Deliberately narrow: only `numero`/`emitida_em`/`validade_ate`, off the
-    handful of field names InfoSimples uses across these ten endpoints
+    handful of field names InfoSimples uses across these endpoints
     (`numero_controle`/`codigo_controle`/`numero_certidao`/`numero`,
     `emissao_data`/`data_emissao`/`data_consulta`, `data_validade`/`validade`).
 
     It does NOT guess `resultado`. A `code=200` response can be a negativa OR
     a positiva PDF depending on what the DOCUMENT itself says — this module
     has no verified per-endpoint field mapping that tells them apart, and
-    InfoSimples' own field names are not consistent enough across all ten to
+    InfoSimples' own field names are not consistent enough across all of them to
     risk one. Guessing would write a confident-looking WRONG verdict onto a
     due-diligence screen, which is worse than leaving it undetermined for
     `service._analyze_estrutura_with_ai` (which at least reads the actual
@@ -896,9 +914,116 @@ def _parse_resultado_cenprot(raw_response: dict) -> dict:
     return out
 
 
+# --------------- Certidão Única de Débitos (SP): parser + service window ---------------
+
+#: `sefaz/sp/certidao-debitos` field names for the certificate's own number:
+#: the Única prints a "Código de controle" (XXXX.XXXX.XXXX.XXXX) as its number
+#: — `certidao_codigo` is the documented field (docs: `certidao_codigo`,
+#: `numero`; both carry it in the published example). Most specific first.
+_NUMERO_KEYS_UNICA_SP = ("certidao_codigo", "codigo_controle", "numero_controle")
+
+
+def _parse_resultado_unica_sp(raw_response: dict) -> dict:
+    """`_parse_resultado_padrao` plus the two things THIS endpoint documents.
+
+    - The certificate's number is its "Código de controle": `certidao_codigo`
+      wins over the bare `numero`.
+    - The source states its own verdict in two booleans: `certidao_negativa`
+      and `conseguiu_emitir_certidao_negativa`. BOTH `True` is the source
+      saying "negativa" — the one unambiguous signal, like a 612 elsewhere.
+      Anything else (a refusal, a positive, a boolean we did not expect) is
+      left UNDETERMINED for the printed-text reader / a human, never guessed.
+
+    NOC-REMEDIATE[certidao-unica-resposta-real]: the live response of the
+    UNIFIED certificate (after the 2026-10 SIDEB change) was not observed —
+    the field names are the documented ones; confirm on the first real
+    emission (numero/emitida_em/validade_ate filled, `resultado` read). — 2026-12-08
+    """
+    out = _parse_resultado_padrao(raw_response)
+    data = (raw_response or {}).get("data") or []
+    if not data or not isinstance(data[0], dict):
+        return out
+    item = data[0]
+    for chave in _NUMERO_KEYS_UNICA_SP:
+        valor = item.get(chave)
+        if isinstance(valor, str) and valor.strip():
+            out["numero"] = valor.strip()
+            break
+    if item.get("certidao_negativa") is True and item.get("conseguiu_emitir_certidao_negativa") is True:
+        out["resultado"] = "negativa"
+    return out
+
+
+#: America/Sao_Paulo has been a fixed UTC-3 since the 2019 end of DST. A fixed
+#: offset rather than `zoneinfo`: no tzdata dependency inside the container.
+FUSO_SAO_PAULO = timezone(timedelta(hours=-3), "America/Sao_Paulo")
+
+#: `config["janela_atendimento"]` -> when the SOURCE answers. SIDEB (the
+#: Certidão Única de Débitos): business days 06:00-21:00 São Paulo time
+#: (docs sefaz/sp/certidao-debitos). National holidays are not modelled: a
+#: holiday call is a source failure like any other.
+JANELAS_ATENDIMENTO: dict[str, dict] = {
+    "sideb": {"dias_uteis": (0, 1, 2, 3, 4), "abre": time(6, 0), "fecha": time(21, 0)},
+}
+
+_DIAS_SEMANA = ("segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo")
+
+
+def _janela_do(config: dict) -> Optional[dict]:
+    nome = config.get("janela_atendimento")
+    return JANELAS_ATENDIMENTO[nome] if nome else None
+
+
+def _em_sao_paulo(agora: Optional[datetime]) -> datetime:
+    agora = agora or datetime.now(timezone.utc)
+    if agora.tzinfo is None:
+        raise ValueError("janela de atendimento: `agora` precisa ter fuso horário")
+    return agora.astimezone(FUSO_SAO_PAULO)
+
+
+def janela_aberta(config: dict, agora: Optional[datetime] = None) -> bool:
+    """Does the source answer right now? `True` for a tipo with no window."""
+    janela = _janela_do(config)
+    if janela is None:
+        return True
+    local = _em_sao_paulo(agora)
+    return local.weekday() in janela["dias_uteis"] and janela["abre"] <= local.time() < janela["fecha"]
+
+
+def proxima_abertura(config: dict, agora: Optional[datetime] = None) -> Optional[datetime]:
+    """The next moment the window opens (São Paulo time), or `None` when the
+    tipo has no window or is open now."""
+    janela = _janela_do(config)
+    if janela is None or janela_aberta(config, agora):
+        return None
+    local = _em_sao_paulo(agora)
+    dia = local.date()
+    if local.weekday() in janela["dias_uteis"] and local.time() < janela["abre"]:
+        return datetime.combine(dia, janela["abre"], tzinfo=FUSO_SAO_PAULO)
+    for _ in range(8):
+        dia += timedelta(days=1)
+        if dia.weekday() in janela["dias_uteis"]:
+            return datetime.combine(dia, janela["abre"], tzinfo=FUSO_SAO_PAULO)
+    raise ValueError("janela de atendimento sem nenhum dia útil")  # pragma: no cover - config error
+
+
+def msg_aguardando_janela(config: dict, agora: Optional[datetime] = None) -> str:
+    """The cell message while a call waits for the source's window (never an
+    error, never billed)."""
+    abre = proxima_abertura(config, agora)
+    quando = (
+        f"{_DIAS_SEMANA[abre.weekday()]}, {abre:%d/%m} às {abre:%H}h" if abre else "o próximo horário de atendimento"
+    )
+    return (
+        "A SEFAZ-SP só atende em dias úteis, das 06h às 21h (horário de Brasília) — "
+        f"a emissão é retomada sozinha em {quando}"
+    )
+
+
 PARSE_BUILDERS = {
     "padrao": _parse_resultado_padrao,
     "cenprot": _parse_resultado_cenprot,
+    "unica_sp": _parse_resultado_unica_sp,
 }
 
 
@@ -927,6 +1052,14 @@ def parse_resultado(config: dict, fetch_result: dict) -> dict:
 CONFIG_BY_TIPO: dict[str, dict] = {c["tipo"]: c for c in CERTIDOES_CONFIG}
 
 
+def config_para_leitura(tipo: Optional[str]) -> Optional[dict]:
+    """The config used to RE-READ a stored `api_response`: an emitted type, or a
+    retired one (a certificate already on file keeps its own parser). Never
+    used to call InfoSimples — that is `config_for`, which answers `None` for a
+    retired type so nothing is fetched (or billed) for it."""
+    return CONFIG_BY_TIPO.get(tipo) or CONFIG_APOSENTADA_BY_TIPO.get(tipo)
+
+
 def get_certidoes_tipos() -> list[dict]:
     """Return the list of available certificate types for the frontend."""
     return [
@@ -940,7 +1073,7 @@ def get_manual_tipos() -> list[dict]:
     e-PROC — as a catalogue SEPARATE from `get_certidoes_tipos()`.
 
     See `MANUAL_TIPOS_CONFIG`'s own comment for why these are not folded into
-    the ten-item automated catalogue.
+    the nine-item automated catalogue.
     """
     return [
         {"tipo": c["tipo"], "nome": c["nome"], "ordem": c["ordem"]}
@@ -949,7 +1082,7 @@ def get_manual_tipos() -> list[dict]:
 
 
 #: The "Levantamento de Certidões" card tab's MATRIX row order — the FIXED
-#: 13 (owner rule, 2026-09-24: "Rows 5.1-5.13 stay fixed"), the Excel
+#: set (owner rule, 2026-09-24: "Rows 5.1-5.13 stay fixed"), the Excel
 #: source's Nº 5.1-5.13, its own PT-BR labels (some abbreviated compared to
 #: `CERTIDOES_CONFIG`'s/`MANUAL_TIPOS_CONFIG`'s emission-checklist `nome`,
 #: on purpose: a due-diligence spreadsheet reader and an emission operator
@@ -974,8 +1107,10 @@ MATRIZ_LINHAS = [
     {"tipo": "tjsp_eproc", "linha": "5.8", "rotulo": "TJSP – e-Proc"},
     {"tipo": "serasa", "linha": "5.9", "rotulo": "SERASA"},
     {"tipo": "cenprot", "linha": "5.10", "rotulo": "CENPROT"},
-    {"tipo": "cnd_fazenda_sp", "linha": "5.11", "rotulo": "Débitos não inscritos"},
-    {"tipo": "divida_ativa_sp", "linha": "5.12", "rotulo": "Dívida ativa"},
+    # One row where 5.11 "Débitos não inscritos" + 5.12 "Dívida ativa" stood
+    # (Resolução Conjunta SFP/PGE nº 1/2026). 5.12 is deliberately left unused:
+    # the numbers are the owner's — FGTS stays 5.13.
+    {"tipo": "certidao_unica_sp", "linha": "5.11", "rotulo": "Certidão Única de Débitos (SP)"},
     {"tipo": "fgts_regularidade", "linha": "5.13", "rotulo": "Regularidade do FGTS (empresas)"},
 ]
 
@@ -1001,7 +1136,7 @@ def config_for(tipo: str) -> Optional[dict]:
     can outlive a type that was removed from the registry, and the callers
     treat that as "skip this one" rather than crashing the whole consulta.
 
-    Only the ten AUTOMATED types — `manual_config_for` is the manual-type
+    Only the nine AUTOMATED types — `manual_config_for` is the manual-type
     sibling, kept separate because a manual type has no `endpoint`/
     `params_fn` and every existing caller of THIS function (`processar_
     consulta`, the TJSP scheduler) means "is there an API call to make".
@@ -1058,7 +1193,7 @@ def requisitos_catalogo() -> list[dict]:
     `pendencia_pre_chamada` enforces) and the org credential. Ordered like the
     matriz (`MATRIZ_LINHAS`), then the remaining types by `ordem`. A manual
     type has no fields: its PDF is sent by hand. `linha` is `None` for a type
-    outside the fixed matriz (`certidao_unica_sp`)."""
+    outside the fixed matriz (`tjsp`)."""
     linhas = {l["tipo"]: l for l in MATRIZ_LINHAS}
     automaticos = [(c, FONTE_INFOSIMPLES, TIPOS_DOCUMENTO_CONSULTA) for c in CERTIDOES_CONFIG]
     manuais = [
@@ -1127,7 +1262,9 @@ def bloco_requisitos_kb() -> str:
 
 
 __all__ = [
+    "CERTIDOES_APOSENTADAS",
     "CERTIDOES_CONFIG",
+    "CONFIG_APOSENTADA_BY_TIPO",
     "CONFIG_BY_TIPO",
     "CUSTOM_ROW_TIPO",
     "INFOSIMPLES_BASE_URL",
@@ -1137,10 +1274,16 @@ __all__ = [
     "PARAM_BUILDERS",
     "PARSE_BUILDERS",
     "RESULTADO_VALUES",
+    "TIPOS_APOSENTADOS_PELA_UNICA",
+    "TIPO_CERTIDAO_UNICA_SP",
     "TJSP_COOLDOWN_SECONDS",
     "TJSP_TIPO",
     "aplicavel_a_tipo_documento",
     "config_for",
+    "config_para_leitura",
+    "janela_aberta",
+    "msg_aguardando_janela",
+    "proxima_abertura",
     "get_certidoes_tipos",
     "get_manual_tipos",
     "manual_config_for",

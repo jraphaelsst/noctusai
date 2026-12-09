@@ -101,8 +101,11 @@ from app.modules.certidoes.registry import (
     RESULTADO_VALUES,
     SEGREDOS_DE_PARAMS,
     TJSP_COOLDOWN_SECONDS,
+    TIPO_CERTIDAO_UNICA_SP,
+    TIPOS_APOSENTADOS_PELA_UNICA,
     TJSP_TIPO,
     config_for,
+    config_para_leitura,
     CREDENCIAL_GOVBR,
     MSG_REQUER_GOVBR,
     campos_do_erro,
@@ -111,6 +114,8 @@ from app.modules.certidoes.registry import (
     e_pendencia,
     emissao_pela_consulta,
     falha_de_conta_ou_fonte,
+    janela_aberta,
+    msg_aguardando_janela,
     msg_falta_dados,
     parse_resultado,
     pendencia_pre_chamada,
@@ -246,6 +251,47 @@ def resultado_concluido(row: dict) -> bool:
     if resultado == "nao_emitida":
         return True
     return bool(resultado and row.get("numero") and row.get("emitida_em"))
+
+
+def e_aposentado_sem_evidencia(row: dict) -> bool:
+    """A resultado of a RETIRED type (`cnd_fazenda_sp` / `divida_ativa_sp`,
+    replaced by the Certidão Única) that never produced anything: nothing will
+    ever process it and it is not a gap anyone must fill — the Única's cell
+    stands for it. Never counted as pending or failed, never shown."""
+    return row.get("tipo") in TIPOS_APOSENTADOS_PELA_UNICA and not tem_evidencia(row)
+
+
+def _pior_primeiro(row: dict) -> tuple:
+    """Sort key: a certificate with an apontamento first (a problem must never
+    be hidden by the other retired certificate), then the newest emission."""
+    return (
+        row.get("resultado") in ("positiva", "nao_emitida"),
+        str(row.get("emitida_em") or ""),
+        str(row.get("created_at") or ""),
+    )
+
+
+def separar_legado_da_unica(resultados: list[dict]) -> tuple[list[dict], Optional[dict]]:
+    """`(demais, legado)` for ONE party's resultados.
+
+    The Certidão Única de Débitos replaced `cnd_fazenda_sp` + `divida_ativa_sp`
+    in ONE matriz row. `demais` is every row that is not of a retired type
+    (unchanged, same order). `legado` is the ONE retired-type row that may
+    stand in the Única's cell — a retired certificate that holds a document or
+    a read (`tem_evidencia`), the one with an apontamento first, else the
+    newest — or `None` when no retired row carries anything. A retired row
+    with nothing on it (never issued, parked `pendente`, an `erro`) is dropped:
+    the Única's own cell is what the operator should see. Nothing is deleted.
+
+    The caller decides who wins the cell: a Única row that holds evidence
+    always beats `legado` (it is the newer, covering certificate)."""
+    demais = [r for r in resultados if r.get("tipo") not in TIPOS_APOSENTADOS_PELA_UNICA]
+    candidatos = [
+        r for r in resultados
+        if r.get("tipo") in TIPOS_APOSENTADOS_PELA_UNICA and tem_evidencia(r)
+    ]
+    legado = max(candidatos, key=_pior_primeiro) if candidatos else None
+    return demais, legado
 
 
 def e_cancelado_manual_com_evidencia(resultado: dict, consulta_origem: Optional[str]) -> bool:
@@ -2014,6 +2060,7 @@ async def _process_single_certidao(
     analyze_estrutura: Optional[Callable[..., Any]] = None,
     extract_text: Optional[Callable[..., Any]] = None,
     core_db: Any = None,
+    agora: Optional[datetime] = None,
 ) -> None:
     """Process a single certificate: fetch → download → store → analyze → update.
 
@@ -2073,7 +2120,7 @@ async def _process_single_certidao(
     )
 
     # A tipo whose declared requirements are not met — the org credential
-    # (GOV.BR login for Dívida Ativa SP / CND Fazenda SP) or a party field
+    # (GOV.BR login for the Certidão Única de Débitos SP) or a party field
     # (birth date for a CPF's CND Federal) — must NOT hit InfoSimples: the
     # call is guaranteed to fail (606) and is billed. Park the cell as PENDING
     # (never an error) with the pt-BR reason; manual upload stays available on
@@ -2084,6 +2131,19 @@ async def _process_single_certidao(
             db.table(RESULTADOS).update({
                 "status": "pendente",
                 "erro_mensagem": pendencia,
+            }).eq("id", resultado_id).execute()
+        _atualizar_status_consulta(consulta_id, org_id, db)
+        return
+
+    # A source that only answers in a window (SIDEB: business days 06-21h São
+    # Paulo): outside it the call is guaranteed to fail and is billed. The cell
+    # waits `na_fila` — a sweep resumes it when the window opens
+    # (`retomar_fila_janela`). A human-locked resultado is left as it is.
+    if not janela_aberta(config, agora):
+        if not travado:
+            db.table(RESULTADOS).update({
+                "status": "na_fila",
+                "erro_mensagem": msg_aguardando_janela(config, agora),
             }).eq("id", resultado_id).execute()
         _atualizar_status_consulta(consulta_id, org_id, db)
         return
@@ -2370,13 +2430,15 @@ def _atualizar_status_consulta(consulta_id: str, org_id: Optional[str], db) -> N
     """
     query = (
         db.table(RESULTADOS)
-        .select("status, erro_mensagem, " + ", ".join(_COLUNAS_EVIDENCIA))
+        .select("tipo, status, erro_mensagem, " + ", ".join(_COLUNAS_EVIDENCIA))
         .eq("consulta_id", consulta_id)
         .is_("excluida_em", "null")
     )
     if org_id:
         query = query.eq("org_id", str(org_id))
-    rows = query.execute().data or []
+    # A retired-type row that never produced anything (the old SP pair, parked
+    # before the Certidão Única) is nobody's pendency any more.
+    rows = [r for r in (query.execute().data or []) if not e_aposentado_sem_evidencia(r)]
 
     # A human-complete manual cell is done even though its stored status is
     # `pendente` (nothing ever moves it).
@@ -3872,7 +3934,7 @@ def _estrutura_do_api_response(tipo: Optional[str], api_response: Any) -> dict:
     STORED `api_response` — the deterministic leg of `_derive_estrutura`
     without a network call. `{}` for a manual row (no response) or an unknown
     tipo. `emitida_em` includes the consulta-day fallback."""
-    config = config_for(tipo) if tipo else None
+    config = config_para_leitura(tipo) if tipo else None
     if not config or not isinstance(api_response, dict):
         return {}
     out = dict(parse_resultado(config, {"raw_response": api_response}))
@@ -4318,6 +4380,141 @@ def schedule_all_pending_tjsp(
         schedule_one(oid, db, storage)
 
 
+# --------------- Service-window queue (Certidão Única de Débitos) ---------------
+#
+# The TJSP queue waits out a COOLDOWN with one asyncio task per org. A window
+# (`registry.janela_aberta`) is a wall-clock fact instead: a `na_fila` row of a
+# windowed tipo needs nothing but "is it open now?", so there is no per-row
+# timer to lose on a restart — the 5-minute sweep (`scheduler.sweep_stranded`)
+# and the throttled listing recovery both call `agendar_retomada_janela`, and
+# whichever fires first after the window opens drains the queue.
+
+#: Rows resumed per tick — a Monday-morning backlog drains over a few ticks
+#: instead of one burst of billed calls.
+RETOMADA_JANELA_LIMITE = 20
+
+#: Task name — the one-run-at-a-time check reads the event loop's own tasks
+#: rather than keeping module state a test would have to reset.
+_TAREFA_JANELA = "certidoes_janela"
+
+
+def _retomada_em_curso() -> bool:
+    try:
+        return any(t.get_name() == _TAREFA_JANELA and not t.done() for t in asyncio.all_tasks())
+    except RuntimeError:  # no running loop
+        return False
+
+
+def _tipos_com_janela() -> list[str]:
+    return [c["tipo"] for c in CERTIDOES_CONFIG if c.get("janela_atendimento")]
+
+
+def _fila_da_janela(db) -> list[dict]:
+    """Every `na_fila` resultado of a windowed tipo, oldest first."""
+    tipos = _tipos_com_janela()
+    if not tipos:
+        return []
+
+    def _page(start: int, end: int):
+        return (
+            db.table(RESULTADOS)
+            .select("id, consulta_id, org_id, tipo, created_at")
+            .in_("tipo", tipos)
+            .eq("status", "na_fila")
+            .is_("excluida_em", "null")
+            .order("created_at")
+            .range(start, end)
+            .execute()
+            .data
+        )
+
+    return _all_rows(_page, "certidao_resultados na_fila (janela de atendimento)")
+
+
+async def retomar_fila_janela(
+    db,
+    storage: StorageBackend,
+    *,
+    agora: Optional[datetime] = None,
+    process_one: Optional[Callable[..., Any]] = None,
+    token_for: Optional[Callable[[Optional[str]], Optional[str]]] = None,
+    limite: int = RETOMADA_JANELA_LIMITE,
+) -> int:
+    """Process the queued rows of every windowed tipo whose window is open NOW.
+
+    Returns how many it started. Closed window → 0 and nothing is read beyond
+    the queue. Each row goes through the SAME `_process_single_certidao` (its
+    own pendência / window / manual guards still apply), after the guard
+    clauses the TJSP item path has (consulta gone, no token). `process_one` is
+    the DI seam.
+    """
+    process_one = process_one or _process_single_certidao
+    token_for = token_for or _get_infosimples_token
+    fila = [
+        r for r in _fila_da_janela(db)
+        if (config_for(r["tipo"]) and janela_aberta(config_for(r["tipo"]), agora))
+    ][:limite]
+    if not fila:
+        return 0
+    iniciados = 0
+    async with httpx.AsyncClient() as http_client:
+        for resultado in fila:
+            consulta_id, org_id = resultado["consulta_id"], resultado.get("org_id")
+            consulta = (
+                db.table(CONSULTAS).select("*").eq("id", consulta_id).execute().data or [None]
+            )[0]
+            if not consulta:
+                db.table(RESULTADOS).update({
+                    "status": "erro", "erro_mensagem": "Consulta não encontrada",
+                }).eq("id", resultado["id"]).execute()
+                continue
+            token = token_for(org_id)
+            if not token:
+                db.table(RESULTADOS).update({
+                    "status": "erro",
+                    "erro_mensagem": (
+                        "Token InfoSimples não configurado. "
+                        "Configure em Configurações → Chaves de API."
+                    ),
+                }).eq("id", resultado["id"]).execute()
+                _atualizar_status_consulta(consulta_id, org_id, db)
+                continue
+            try:
+                await process_one(
+                    config_for(resultado["tipo"]), consulta, token, db, resultado["id"],
+                    http_client, storage, agora=agora,
+                )
+                iniciados += 1
+            except Exception as exc:  # noqa: BLE001 - one row never sinks the rest
+                logger.error("janela: resultado %s failed: %s", resultado["id"], exc, exc_info=True)
+                db.table(RESULTADOS).update({
+                    "status": "erro", "erro_mensagem": f"Erro no processamento: {exc}",
+                }).eq("id", resultado["id"]).execute()
+                _atualizar_status_consulta(consulta_id, org_id, db)
+    return iniciados
+
+
+def agendar_retomada_janela(
+    db,
+    storage: StorageBackend,
+    *,
+    agora: Optional[datetime] = None,
+    schedule: Optional[Callable[..., Any]] = None,
+) -> bool:
+    """Fire-and-forget `retomar_fila_janela` when something is queued and its
+    window is open. `True` when a run was scheduled; one run at a time per
+    process. `agora` / `schedule` (default `schedule_coro`) are the DI seams."""
+    if _retomada_em_curso():
+        return False
+    if not any(
+        janela_aberta(config_for(r["tipo"]), agora) for r in _fila_da_janela(db) if config_for(r["tipo"])
+    ):
+        return False
+    schedule_fn = schedule or schedule_coro
+    schedule_fn(retomar_fila_janela(db, storage, agora=agora), logger=logger, name=_TAREFA_JANELA)
+    return True
+
+
 def status_counts_por_consulta(
     consulta_ids: list[str], org_id: Any, db
 ) -> tuple[dict[str, int], dict[str, int]]:
@@ -4350,7 +4547,7 @@ def status_counts_por_consulta(
         def _page(start: int, end: int, _batch=batch):
             return (
                 db.table(RESULTADOS)
-                .select("id, consulta_id, status, erro_mensagem, " + ", ".join(_COLUNAS_EVIDENCIA))
+                .select("id, consulta_id, tipo, status, erro_mensagem, " + ", ".join(_COLUNAS_EVIDENCIA))
                 .eq("org_id", str(org_id))
                 .in_("consulta_id", _batch)
                 .in_("status", ["sucesso", "erro", "pendente"])
@@ -4361,6 +4558,8 @@ def status_counts_por_consulta(
             )
 
         for row in _all_rows(_page, f"certidao_resultados counts for org_id={org_id}"):
+            if e_aposentado_sem_evidencia(row):
+                continue
             # `pendente` is read only to spot a human-complete manual cell.
             if resultado_concluido(row):
                 target = sucessos
@@ -5244,6 +5443,10 @@ __all__ = [
     "recover_stuck_processando",
     "renderizar_transcricao_pdf",
     "schedule_all_pending_tjsp",
+    "agendar_retomada_janela",
+    "retomar_fila_janela",
+    "separar_legado_da_unica",
+    "e_aposentado_sem_evidencia",
     "schedule_tjsp_for_org",
     "status_counts_por_consulta",
     "storage_key",

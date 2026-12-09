@@ -408,11 +408,12 @@ API_KEY_SPECS: tuple[ApiKeySpec, ...] = (
     ),
     ApiKeySpec(
         name="infosimples_govbr_cpf",
-        label="Login GOV.BR — CPF (Dívida Ativa SP)",
+        label="Login GOV.BR — CPF (Certidão Única de Débitos SP)",
         description=(
             "CPF da conta GOV.BR do escritório. Obrigatório para a emissão "
-            "automática da Dívida Ativa SP (PGE-SP). Sem ele e a senha "
-            "abaixo, a certidão fica pendente e deve ser enviada em PDF."
+            "automática da Certidão Única de Débitos de São Paulo (SEFAZ-SP + "
+            "PGE-SP, sistema SIDEB). Sem ele e a senha abaixo, a certidão fica "
+            "pendente e deve ser enviada em PDF."
         ),
         is_secret=True,
         testable=False,
@@ -421,10 +422,10 @@ API_KEY_SPECS: tuple[ApiKeySpec, ...] = (
     ),
     ApiKeySpec(
         name="infosimples_govbr_senha",
-        label="Login GOV.BR — Senha (Dívida Ativa SP)",
+        label="Login GOV.BR — Senha (Certidão Única de Débitos SP)",
         description=(
-            "Senha da conta GOV.BR acima. Guardada criptografada; nunca "
-            "é exibida nem registrada em log."
+            "Senha da conta GOV.BR acima (Certidão Única de Débitos SP). "
+            "Guardada criptografada; nunca é exibida nem registrada em log."
         ),
         is_secret=True,
         testable=False,

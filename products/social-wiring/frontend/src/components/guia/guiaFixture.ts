@@ -47,9 +47,9 @@ export const GUIA_FIXTURE: GuiaDocumentos = {
       observacao: null,
     },
     {
-      tipo: "debitos_nao_inscritos",
-      linha: "5.9",
-      rotulo: "Débitos não inscritos",
+      tipo: "certidao_unica_sp",
+      linha: "5.11",
+      rotulo: "Certidão Única de Débitos (SP)",
       fonte: "infosimples",
       requisitos: [{ documento: "cpf", campos: [] }],
       credencial: "govbr",
