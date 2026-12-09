@@ -37,6 +37,14 @@ class UnsupportedSendMode(RuntimeError):
     """The owner set a mode this agent does not have (it has `quiet` and `auto`). Loud, never a silent downgrade."""
 
 
+def check_send_mode(mode: str) -> None:
+    """Raise `UnsupportedSendMode` unless the agent has this mode. The job calls it on every tick; the admin write that sets the mode
+    (S5) must call it BEFORE writing, so an unsupported mode can never be stored. (Migration 129's CHECK is the ORGAN's list, shared by
+    every agent, and stays as it is.)"""
+    if mode not in SUPPORTED_MODES:
+        raise UnsupportedSendMode(f"send_mode {mode!r} is not supported by the platform watch (supported: {', '.join(SUPPORTED_MODES)})")
+
+
 def read_switch(store: Any) -> tuple[bool, str]:
     """(enabled, send_mode) in ONE read of the agent's switch row. No row = off."""
     rows = store.tables.select(T_SWITCHES, host_org_id(AGENT_KEY), eq={"agent_key": AGENT_KEY})
@@ -60,8 +68,7 @@ async def run_tick(*, db: Any, pepper: Optional[str], clock: Callable[[], dateti
         enabled, mode = await asyncio.to_thread(read_switch, host.store)
         if not enabled:
             raise SkipRun("vigia desligado")
-    if mode not in SUPPORTED_MODES:  # before anything is collected: an `approval` mode would file events nobody can ever approve
-        raise UnsupportedSendMode(f"send_mode {mode!r} is not supported by the platform watch (supported: {', '.join(SUPPORTED_MODES)})")
+    check_send_mode(mode)  # before anything is collected: an `approval` mode would file events nobody can ever approve
     now = clock()
     candidates = await asyncio.to_thread(collect, SupabaseWatchReader(db), now)
     skipped = {"told": 0, "limit": 0}

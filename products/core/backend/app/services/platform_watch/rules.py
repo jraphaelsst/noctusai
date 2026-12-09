@@ -32,8 +32,7 @@ WOULD_SEND = "avisaria:"           # prefix of the reason a quiet-mode run recor
 class Facts(Protocol):
     def asleep(self, product: str) -> bool: ...
     def still_failing(self, payload: Mapping[str, Any]) -> bool: ...
-    def told_24h(self, subject: str) -> int: ...
-    def sent_24h(self) -> int: ...
+    def counts_24h(self, subject: str) -> tuple[int, int]: ...  # (told for this subject, sent across subjects), ONE read per judgment
     def admit(self, candidates: Iterable[Candidate]) -> tuple[list[Candidate], dict[str, int]]: ...
 
 
@@ -75,11 +74,9 @@ class DbFacts:
         return [r for r in runs if (r.get("outcome") == "send" and r.get("status") != "expired" and str(r.get("id")) not in dead)
                 or (quiet and r.get("outcome") == "quiet" and str(r.get("reason") or "").startswith(WOULD_SEND))]
 
-    def told_24h(self, subject: str) -> int:
-        return sum(1 for r in self._counted() if r.get("subject_key") == subject)
-
-    def sent_24h(self) -> int:
-        return len(self._counted())
+    def counts_24h(self, subject: str) -> tuple[int, int]:
+        counted = self._counted()
+        return sum(1 for r in counted if r.get("subject_key") == subject), len(counted)
 
     def admit(self, candidates: Iterable[Candidate]) -> tuple[list[Candidate], dict[str, int]]:
         """File no event for a subject already told in 24 h, nor any while the daily limit is reached: such an event can only end in
@@ -124,9 +121,10 @@ class PlatformWatchHandler:
             return "produto_adormecido"
         if not self._facts.still_failing(payload):
             return "recuperou"
-        if self._facts.told_24h(ctx.run.subject_key) > 0:
+        told, sent = self._facts.counts_24h(ctx.run.subject_key)
+        if told > 0:
             return "ja_avisado"
-        if self._facts.sent_24h() >= DAILY_LIMIT:
+        if sent >= DAILY_LIMIT:
             return "limite_diario"
         return None
 
