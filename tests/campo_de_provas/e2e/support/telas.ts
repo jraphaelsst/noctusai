@@ -74,7 +74,7 @@ async function perguntar(page: Page, passo: any): Promise<void> {
 function botaoDeEnviar(passo: any): string {
   if (passo.comando === "proposta_aceita") return "Sim, aceitar";
   if (passo.comando.startsWith("contraproposta_")) return "Registrar";
-  if (passo.confirmar) return "Sim, confirmar";
+  if (passo.confirmar || passo.aviso_documentos) return "Sim, confirmar";   // missing documents only warn: the step asks once before it goes
   if (passo.tipo === "perigo") return `Sim, ${passo.rotulo.toLowerCase()}`;
   return "Confirmar";   // the drawer of a step with only an optional note ("Devolver o contrato para ajuste") also ends in "Confirmar"
 }
@@ -100,7 +100,7 @@ export async function passoPelaTela(page: Page, venda: Venda, comando: string, q
   const temPerguntas = passo.pede.some((p: any) => p.obrigatorio && (p.padrao === undefined || p.padrao === null) && p.tipo !== "composicao" && p.chave !== "forma");
   await page.waitForTimeout(400);
   const gaveta = await page.getByRole("dialog").filter({ hasNotText: "Confirme que é você" }).isVisible().catch(() => false);   // the code prompt is not a question drawer
-  const abre = temPerguntas || gaveta || passo.comando === "proposta_aceita" || passo.confirmar || passo.tipo === "perigo";
+  const abre = temPerguntas || gaveta || passo.comando === "proposta_aceita" || passo.confirmar || passo.aviso_documentos || passo.tipo === "perigo";
   if (abre) {
     await page.waitForTimeout(300);
     await perguntar(page, passo);

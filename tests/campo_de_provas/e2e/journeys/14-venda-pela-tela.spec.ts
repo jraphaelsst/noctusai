@@ -62,7 +62,7 @@ async function ate_encerrar(donoPg: Page, aprovadorPg: Page, v: Venda, devolverU
   "notas_fiscais_concluidas"];
   for (let i = 0; i < 90; i++) {
     const itens = await v.passos("dono");
-    const fim = itens.find((p) => p.comando === "processo_encerrado" && !p.bloqueado);
+    const fim = itens.some((p) => p.comando === "notas_fiscais_concluidas" && !p.bloqueado) ? undefined : itens.find((p) => p.comando === "processo_encerrado" && !p.bloqueado);   // the invoices are said done before the sale closes
     if (fim) { await passoPelaTela(donoPg, v, "processo_encerrado", "dono"); feitos.push("processo_encerrado"); return feitos; }
     const proximo = itens.find((p) => p.trilha && FELIZ.includes(p.comando) && (!p.bloqueado || p.bloqueado.startsWith("Envie primeiro")));
     if (!proximo) throw new Error(`sem proximo passo; a ficha oferece: ${itens.map((p) => `${p.comando}${p.bloqueado ? "(bloqueado)" : ""}`).join(",")}`);

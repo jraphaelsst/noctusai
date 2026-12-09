@@ -100,7 +100,7 @@ async function ateConcluir(t: Tela, aprov: Page, v: Venda, devolver: boolean): P
   let devolvido = !devolver;
   for (let i = 0; i < 90; i++) {
     const itens = await v.passos("dono");
-    if (itens.find((p) => p.comando === "processo_encerrado" && !p.bloqueado)) { await andar(t, v, "processo_encerrado"); return; }
+    if (!itens.some((p) => p.comando === "notas_fiscais_concluidas" && !p.bloqueado) && itens.find((p) => p.comando === "processo_encerrado" && !p.bloqueado)) { await andar(t, v, "processo_encerrado"); return; }
     const proximo = itens.find((p) => p.trilha && FELIZ.includes(p.comando) && (!p.bloqueado || p.bloqueado.startsWith("Envie primeiro")));
     if (!proximo) throw new Error(`sem proximo passo; a ficha oferece: ${itens.map((p) => `${p.comando}${p.bloqueado ? "(bloqueado)" : ""}`).join(",")}`);
     if (proximo.bloqueado) {   // the contract is a FILE: the screen of the upload loads the page (the cache is rebuilt after it)

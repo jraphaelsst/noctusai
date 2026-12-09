@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { PR, Venda, codigo, como, eventosDoProcesso, indice, registrar } from "../support/venda";
+import { PR, Venda, como, eventosDoProcesso, indice, registrar } from "../support/venda";
 
 // rev10: the three ways a sale ends, each walked to the end by the ficha's own steps through the real BFF:
 //   financed at Itau with a DIGITAL registry (the bank does the ITBI and the registry after the signature; we only deliver the keys),
@@ -8,6 +8,9 @@ import { PR, Venda, codigo, como, eventosDoProcesso, indice, registrar } from ".
 // Every sale also ends with many invoices (a second `nota_fiscal_solicitada` before `notas_fiscais_concluidas`) and the typed keys deadline.
 
 test.describe.configure({ mode: "serial" });
+
+/** This file's own properties (seeded for it, no other journey touches them): CP0121-0123 on the desktop, CP0131-0133 on the phone. */
+const meu = (info: { project: { name: string } }, k: number) => `CP${String((info.project.name === "desktop" ? 121 : 131) + k).padStart(4, "0")}`;
 
 async function conferir(v: Venda, tem: string[], nao: string[]) {
   const f = await v.ficha();
@@ -21,7 +24,7 @@ async function conferir(v: Venda, tem: string[], nao: string[]) {
 
 test("financiada no Itau com registro digital: o banco faz o ITBI e o registro, so entregamos as chaves", async ({}, info) => {
   test.setTimeout(420_000);
-  const pid = await registrar("dono", { codigo: codigo(info, 3), forma: "financiado", banco: "itau", corretor: "corretor", comprador: "Comprador Itau Digital Campo" });
+  const pid = await registrar("dono", { codigo: meu(info, 0), forma: "financiado", banco: "itau", corretor: "corretor", comprador: "Comprador Itau Digital Campo" });
   const v = new Venda(pid, "financiado", { registro_via: "digital", chaves_prazo_dias: 30 });
   await v.ok("proposta_aceita");
   await v.ateEncerrar();
@@ -32,7 +35,7 @@ test("financiada no Itau com registro digital: o banco faz o ITBI e o registro, 
 
 test("financiada em outro banco: ITBI depois da assinatura do banco, registro, retirada, aviso e devolucao ao banco", async ({}, info) => {
   test.setTimeout(420_000);
-  const pid = await registrar("dono", { codigo: codigo(info, 4), forma: "financiado", banco: "outro", corretor: "corretor2", comprador: "Comprador Outro Banco Campo" });
+  const pid = await registrar("dono", { codigo: meu(info, 1), forma: "financiado", banco: "outro", corretor: "corretor2", comprador: "Comprador Outro Banco Campo" });
   const v = new Venda(pid, "financiado", { chaves_prazo_dias: 45 });
   await v.ok("proposta_aceita");
   await v.ateEncerrar();
@@ -48,7 +51,7 @@ test("financiada em outro banco: ITBI depois da assinatura do banco, registro, r
 
 test("a vista: a escritura volta do cartorio, os compradores sao avisados, sem trilha de registro, ate a venda encerrar", async ({}, info) => {
   test.setTimeout(420_000);
-  const pid = await registrar("dono", { codigo: codigo(info, 8), forma: "a_vista", corretor: "corretor", comprador: "Comprador A Vista Caminho Campo" });
+  const pid = await registrar("dono", { codigo: meu(info, 2), forma: "a_vista", corretor: "corretor", comprador: "Comprador A Vista Caminho Campo" });
   const v = new Venda(pid, "a_vista", { chaves_prazo_dias: 20 });
   await v.ok("proposta_aceita");
   await v.ateEncerrar();
@@ -61,7 +64,7 @@ test("a vista: a escritura volta do cartorio, os compradores sao avisados, sem t
 
 test("muitas notas fiscais: a venda so fecha quando se marca que as notas acabaram", async ({}, info) => {
   test.setTimeout(420_000);
-  const pid = await registrar("dono", { codigo: codigo(info, 8), forma: "a_vista", corretor: "corretor", comprador: "Comprador Notas Campo" });
+  const pid = await registrar("dono", { codigo: meu(info, 3), forma: "a_vista", corretor: "corretor", comprador: "Comprador Notas Campo" });
   const v = new Venda(pid, "a_vista");
   await v.ok("proposta_aceita");
   let passos = 0;
@@ -70,8 +73,7 @@ test("muitas notas fiscais: a venda so fecha quando se marca que as notas acabar
     if (itens.some((p: any) => p.comando === "nota_fiscal_emitida" && !p.bloqueado)) break;
     if ((await v.umPasso("dono")) === null) break;
   }
-  const nota = async () => { await v.ok("nota_fiscal_solicitada", "dono", { trilha: "encerramento" }); await v.ok("nota_fiscal_emitida", "dono", { trilha: "encerramento" }); };
-  await nota();
+  await v.ok("nota_fiscal_emitida", "dono", { trilha: "encerramento" });   // the loop stopped when the first invoice was asked for
   const itens = await v.passos("dono");
   expect(itens.map((p: any) => p.comando), "outra nota pode ser pedida").toContain("nota_fiscal_solicitada");
   await v.ok("nota_fiscal_solicitada", "dono", { trilha: "encerramento" });

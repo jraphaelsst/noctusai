@@ -61,7 +61,7 @@ export function ChecklistPorEtapa({ processoId, etapas }: { processoId: string; 
       {etapas.filter((e) => e.itens.length > 0).map((e) => (
         <section key={e.etapa} aria-labelledby={`cl-${e.etapa}`} data-etapa={e.etapa} className="space-y-3">
           <h3 id={`cl-${e.etapa}`} className="flex flex-wrap items-center gap-2 text-base font-semibold">
-            {e.rotulo}{e.faltando > 0 ? <Chip tone="aviso">Faltam {e.faltando}</Chip> : <Chip tone="ok">Em dia</Chip>}
+            {e.rotulo}{e.faltando > 0 ? <Chip tone="warn">Faltam {e.faltando}</Chip> : <Chip tone="ok">Em dia</Chip>}
           </h3>
           <ul aria-label={`Documentos: ${e.rotulo}`} className="divide-y divide-border">
             {e.itens.map((i) => <Linha key={`${i.chave}:${i.parte}`} processoId={processoId} item={i} />)}

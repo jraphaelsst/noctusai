@@ -121,6 +121,10 @@ export class Venda {
 
   /** The contract is FILES: upload a pdf, confirm it, make it the next minuta version. */
   async arquivoDoContrato(role = "dono", nome = "contrato.pdf"): Promise<{ documento_id: string; bytes: Buffer }> {
+    // rev10: a new sale opens on the certidoes; the contract file only goes in once they are approved.
+    let sub = (await this.ficha("dono")).trilhas?.contrato?.subetapa?.codigo as string | undefined;
+    if (sub === "certidoes_a_emitir") { await this.ok("certidoes_do_contrato_emitidas", "dono", { trilha: "contrato" }); sub = "certidoes_do_contrato_emitidas"; }
+    if (sub === "certidoes_do_contrato_emitidas") await this.ok("certidoes_do_contrato_aprovadas", "dono", { trilha: "contrato" });
     const bytes = Buffer.from(`%PDF-1.4 contrato campo ${nome} ${randomUUID()}`);
     const u = await como(role, "POST", `${PR}/${this.pid}/documentos/uploads`, { parte: "venda", tipo: "contrato", nome, mime: "application/pdf", tamanho_bytes: bytes.length, trilha: "contrato" });
     if (u.status !== 201) throw new Error(`upload: ${u.status} ${u.text.slice(0, 300)}`);
@@ -138,6 +142,7 @@ export class Venda {
   /** One likeliest unblocked step; returns its command, null when nothing is left. */
   async umPasso(role = "dono", sobre?: (cmd: string) => void): Promise<string | null> {
     const itens = await this.passos(role);
+    for (const it of itens) if (it.comando === "notas_fiscais_concluidas" && !it.bloqueado) { await this.ok("notas_fiscais_concluidas", role, { trilha: "encerramento" }); sobre?.("notas_fiscais_concluidas"); return "notas_fiscais_concluidas"; }   // the sale may close without it; the full walk says the invoices are done
     for (const it of itens) if (it.comando === "processo_encerrado" && !it.bloqueado) { await this.ok("processo_encerrado", role); sobre?.("processo_encerrado"); return "processo_encerrado"; }
     for (const it of itens) {
       if (it.trilha && (FELIZ[it.trilha] ?? []).includes(it.comando)) {
