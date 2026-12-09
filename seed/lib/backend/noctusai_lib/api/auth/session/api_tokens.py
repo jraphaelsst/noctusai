@@ -32,6 +32,23 @@ from noctusai_lib.api.auth.session.types import AuthContext
 
 logger = logging.getLogger(__name__)
 
+#: ``last_used_at`` is an audit hint, not an auth input: it is written at most this often per token, so the
+#: authentication of a request is ONE read (the lookup), not a read plus an awaited write. Revocation and
+#: expiry are still checked on EVERY request, from the lookup row.
+LAST_USED_BUMP_INTERVAL_S = 60
+
+
+def _bumped_recently(raw: object, now: datetime) -> bool:
+    if not raw:
+        return False
+    try:
+        at = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if at.tzinfo is None:
+        at = at.replace(tzinfo=timezone.utc)
+    return 0 <= (now - at).total_seconds() < LAST_USED_BUMP_INTERVAL_S
+
 
 def hash_token(secret: str) -> str:
     """Return the lowercase hex SHA-256 digest of ``secret``.
@@ -177,7 +194,7 @@ class SupabaseApiTokenResolver:
                     .table("api_tokens")
                     .select(
                         "id, org_id, scopes, revoked_at, expires_at, "
-                        "principal_agent_id, human_personal, minted_by, issuer, label"
+                        "principal_agent_id, human_personal, minted_by, issuer, label, last_used_at"
                     )
                     .eq("token_hash", digest)
                     .limit(1)
@@ -265,25 +282,27 @@ class SupabaseApiTokenResolver:
         raw_label = row.get("label")
         label = str(raw_label) if raw_label else None
 
-        # Best-effort last_used_at bump. Failure here must not break
-        # the auth path — log and continue.
-        try:
-            now_iso = datetime.now(timezone.utc).isoformat()
-            await run_blocking(
-                lambda: (
-                    self._sb.schema(self._schema)
-                    .table("api_tokens")
-                    .update({"last_used_at": now_iso})
-                    .eq("id", str(token_id))
-                    .execute()
+        # Best-effort last_used_at bump, at most once per LAST_USED_BUMP_INTERVAL_S per token. Failure here must
+        # not break the auth path -- log and continue.
+        now = datetime.now(timezone.utc)
+        if not _bumped_recently(row.get("last_used_at"), now):
+            try:
+                now_iso = now.isoformat()
+                await run_blocking(
+                    lambda: (
+                        self._sb.schema(self._schema)
+                        .table("api_tokens")
+                        .update({"last_used_at": now_iso})
+                        .eq("id", str(token_id))
+                        .execute()
+                    )
                 )
-            )
-        except Exception:
-            logger.warning(
-                "api_token_last_used_update_failed schema=%s token_id=%s",
-                self._schema,
-                token_id,
-            )
+            except Exception:
+                logger.warning(
+                    "api_token_last_used_update_failed schema=%s token_id=%s",
+                    self._schema,
+                    token_id,
+                )
 
         return AuthContext(
             org_id=org_id,

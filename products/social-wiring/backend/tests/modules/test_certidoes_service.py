@@ -154,11 +154,11 @@ def _consulta_row(**overrides) -> dict:
 
 
 class TestCertidoesConfig:
-    def test_tem_10_tipos(self):
-        assert len(CERTIDOES_CONFIG) == 10
+    def test_tem_9_tipos(self):
+        assert len(CERTIDOES_CONFIG) == 9
 
     def test_ordens_sequenciais(self):
-        assert [c["ordem"] for c in CERTIDOES_CONFIG] == list(range(1, 11))
+        assert [c["ordem"] for c in CERTIDOES_CONFIG] == list(range(1, 10))
 
     def test_todos_tem_campos_obrigatorios(self):
         for config in CERTIDOES_CONFIG:
@@ -192,8 +192,7 @@ class TestCertidoesConfig:
             ("cnd_trabalhista_tst", 6),
             ("tjsp", 7),
             ("cenprot", 8),
-            ("cnd_fazenda_sp", 9),
-            ("divida_ativa_sp", 10),
+            ("certidao_unica_sp", 9),
         ]
 
     def test_endpoints_identicos_ao_erp(self):
@@ -206,8 +205,7 @@ class TestCertidoesConfig:
             "cnd_trabalhista_tst": "tst/cndt",
             "tjsp": "tribunal/tjsp/pedido-certidao",
             "cenprot": "cenprot-sp/protestos",
-            "cnd_fazenda_sp": "sefaz/sp/certidao-debitos",
-            "divida_ativa_sp": "pge/sp/cndt",
+            "certidao_unica_sp": "sefaz/sp/certidao-debitos",
         }
 
     def test_config_for_desconhecido_retorna_none(self):
@@ -217,7 +215,7 @@ class TestCertidoesConfig:
 
 class TestGetCertidoesTipos:
     def test_retorna_lista(self):
-        assert len(get_certidoes_tipos()) == 10
+        assert len(get_certidoes_tipos()) == 9
 
     def test_cada_item_tem_tipo_nome_ordem(self):
         for item in get_certidoes_tipos():
@@ -2548,35 +2546,36 @@ class TestRegistryEstruturado:
             "nao_emitida", "negativa_com_homonimos",
         }
 
-    def test_manual_tipos_tem_cinco_itens_sem_endpoint(self):
+    def test_manual_tipos_tem_quatro_itens_sem_endpoint(self):
         """Certidões matriz tab (Levantamento de Certidões.xlsx): row 5.13
         (`fgts_regularidade`) added to the original three. `outras_1`/
         `outras_2` — this module's first, now-replaced pass at rows
         5.14/5.15 — are GONE: per-card CUSTOM rows (migration 170) replaced
         them, never reached dev/prod (unmerged branch), nothing orphaned.
-        `certidao_unica_sp` (Resolução Conjunta SFP/PGE nº 1/2026) is the
-        SP Certidão Única de Débitos, manual-upload."""
-        assert len(MANUAL_TIPOS_CONFIG) == 5
+        `certidao_unica_sp` (Resolução Conjunta SFP/PGE nº 1/2026) is NOT here
+        any more: it is an AUTOMATIC type (manual upload still works on it,
+        like on every automatic one)."""
+        assert len(MANUAL_TIPOS_CONFIG) == 4
         assert {c["tipo"] for c in MANUAL_TIPOS_CONFIG} == {
-            "serasa", "tjsp_esaj", "tjsp_eproc", "fgts_regularidade", "certidao_unica_sp",
+            "serasa", "tjsp_esaj", "tjsp_eproc", "fgts_regularidade",
         }
         for config in MANUAL_TIPOS_CONFIG:
             assert "endpoint" not in config
             assert "params_fn" not in config
 
     def test_manual_tipos_nao_aparecem_em_get_certidoes_tipos(self):
-        """🔴 `criar_consulta`'s fan-out iterates `CERTIDOES_CONFIG` — the ten
-        automated types stay pinned at ten, unaffected by this migration."""
+        """🔴 `criar_consulta`'s fan-out iterates `CERTIDOES_CONFIG` — the nine
+        automated types stay pinned at nine, unaffected by this migration."""
         tipos = {c["tipo"] for c in get_certidoes_tipos()}
         assert tipos.isdisjoint({
-            "serasa", "tjsp_esaj", "tjsp_eproc", "fgts_regularidade", "certidao_unica_sp",
+            "serasa", "tjsp_esaj", "tjsp_eproc", "fgts_regularidade",
         })
-        assert len(get_certidoes_tipos()) == 10
+        assert len(get_certidoes_tipos()) == 9
 
     def test_get_manual_tipos_retorna_tipo_nome_ordem(self):
         for item in get_manual_tipos():
             assert set(item) == {"tipo", "nome", "ordem"}
-        assert [c["ordem"] for c in get_manual_tipos()] == [11, 12, 13, 14, 15]
+        assert [c["ordem"] for c in get_manual_tipos()] == [11, 12, 13, 14]
 
     def test_manual_config_for_desconhecido_retorna_none(self):
         assert manual_config_for("nao_existe") is None

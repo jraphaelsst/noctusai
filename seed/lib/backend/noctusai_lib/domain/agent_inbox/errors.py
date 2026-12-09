@@ -112,13 +112,19 @@ class PayloadTooLarge(_LedgerRefusal):
     CODE, MESSAGE, STATUS = "carga_grande_demais", "A carga do evento é grande demais.", 413
 
 
+class PepperRequired(_LedgerRefusal):
+    """The org has erased source ids and this call carried no host secret: nothing can be told apart (a host configuration error, not bad input)."""
+
+    CODE, MESSAGE, STATUS = "tombstone_pepper_ausente", "Configure tombstone_pepper: esta organização já apagou dados.", 500
+
+
 class LedgerInvalid(_LedgerRefusal):
     """The database refused the shape of a call (blank reason, missing draft, unknown outcome)."""
 
 
 __all__ = [
     "APROVACAO_NAO_ENCONTRADA", "AgentInboxError", "ApprovalNotFound", "ENVIO_NAO_PERMITIDO", "EXECUCAO_JA_ENCERRADA",
-    "EXECUCAO_NAO_ENCONTRADA", "LEASE_PERDIDA", "LIMITE_DE_TEMPORIZADORES", "LeaseLost", "LedgerInvalid", "MOTIVO_OBRIGATORIO",
+    "EXECUCAO_NAO_ENCONTRADA", "LEASE_PERDIDA", "LIMITE_DE_TEMPORIZADORES", "LeaseLost", "LedgerInvalid", "PepperRequired", "MOTIVO_OBRIGATORIO",
     "RASCUNHO_OBRIGATORIO", "ORIGEM_EM_CONFLITO", "LIMITE_DE_SALTOS", "HopLimitReached", "PayloadTooLarge", "SourceConflict", "TimerLabelReused", "LEMBRETE_REPETIDO", "RunAlreadyFinished", "RunNotFound", "SendNotAllowed", "SwitchOff", "TEMPORIZADOR_NAO_ENCONTRADO",
     "TimerCapReached", "TimerNotFound", "conflict", "invalid",
 ]

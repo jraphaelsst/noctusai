@@ -103,7 +103,7 @@ class TestRequestExitCode:
         s = rs.StewardStore(tmp_path, clock=_Clock(), resolve_head=lambda b: "a" * 40, default_ttl_s=7200,
                             scoped_check=lambda b, h: {"ok": False, "detail": "UNMEASURED: x"},
                             progress=lambda m: None)
-        r = s.request(PEER, "alpha")
+        r = s.request(PEER, "alpha", run_scoped=True)
         assert r["status"] == "needs_resync" and rs.cli_exit_code(r) == rs.EXIT_NEEDS_RESYNC == 3
 
     def test_a_deliverable_needs_resync_verdict_is_not_success(self):

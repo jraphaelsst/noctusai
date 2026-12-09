@@ -193,7 +193,7 @@ class TestRequisicaoPorTipo:
         msg = pendencia_pre_chamada(config_for("cnd_federal"), _consulta_row(data_nascimento=None))
         assert msg and "data de nascimento" in msg
 
-    @pytest.mark.parametrize("tipo", ["cnd_fazenda_sp", "divida_ativa_sp"])
+    @pytest.mark.parametrize("tipo", ["certidao_unica_sp"])
     def test_govbr_sem_login_nao_chama_e_com_login_vai_no_corpo(self, tipo, credenciais):
         cfg = config_for(tipo)
         credenciais(None)
@@ -206,7 +206,7 @@ class TestRequisicaoPorTipo:
         assert {"login_cpf", "login_senha"} <= set(p) and set(p) & set(SEGREDOS_DE_PARAMS)
 
     def test_todo_tipo_automatico_esta_coberto(self):
-        cobertos = set(PARAMS_CPF) | {"cnd_fazenda_sp", "divida_ativa_sp", "tjsp"}
+        cobertos = set(PARAMS_CPF) | {"certidao_unica_sp", "tjsp"}
         assert {c["tipo"] for c in CERTIDOES_CONFIG} == cobertos
 
 
@@ -321,7 +321,7 @@ class TestArquivosReais:
         for p in partes:
             c = _consulta_row(documento=p["cpf"], data_nascimento=p["nasc"])
             for cfg in CERTIDOES_CONFIG:
-                if cfg["tipo"] in ("tjsp", "cnd_fazenda_sp", "divida_ativa_sp"):
+                if cfg["tipo"] in ("tjsp", "certidao_unica_sp"):
                     continue
                 assert pendencia_pre_chamada(cfg, c) is None
                 params = PARAM_BUILDERS[cfg["params_fn"]](c, "tok")

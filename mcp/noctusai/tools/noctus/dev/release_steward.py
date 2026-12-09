@@ -422,7 +422,6 @@ class StewardStore:
                  deliverable_check: Callable[[str, str | None, str | None], dict[str, Any]] | None = None,
                  resolve_branch: Callable[[str], dict[str, Any]] | None = None,
                  scoped_check: Callable[[str, str], dict[str, Any]] | None = None,
-                 ci_resolve: Callable[[str, str], dict[str, Any]] | None = None,
                  repo_cwd: str | Path | None = None, scoped_deadline_s: float | None = None,
                  progress: Callable[[str], None] | None = None,
                  toolkit_check: Callable[[bool], dict[str, Any]] | None = None,
@@ -455,10 +454,6 @@ class StewardStore:
         self._scoped_queues = scoped_queues or (scoped_check is None and root is None)   # a check that queues reports `mark_admitted`
         self._scoped_check = scoped_check if scoped_check is not None else (
             self._parity_check() if root is None else None)
-        # Item 5 at filing = a GitHub Actions test.yml run (`gh-run:<id>`), not a local run (2026-11-16): production resolves
-        # (find or dispatch) it through ci_verdict; an explicit-root store (tests) has none unless it injects one.
-        self._ci_resolve = ci_resolve if ci_resolve is not None else (
-            (lambda b, h: _sibling("ci_verdict").resolve_for_filing(b, h)) if root is None else None)
         # Production (root=None -> ~/.noctus) runs the real gate; a store built on an explicit root
         # (tests, tooling) opts out unless it injects one - the gate reads the shared pointer ledger.
         self._inline_gate = inline_gate if inline_gate is not None else (
@@ -740,7 +735,8 @@ class StewardStore:
 
         DELIVERY CONTRACT: the filing first runs the read-only `deliverable(branch)` preflight; a branch that
         fails is NOT filed as pending - it is recorded as `needs_resync` (visible in `mine`) and the refusal
-        names the failing item(s). `verdict_ref` = where the scoped keepers/tests verdict lives (item 5).
+        names the failing item(s). No test run starts here: the merge queue's GitHub run judges it. `verdict_ref`
+        (optional) = an existing verdict, judged by item 5 when given.
 
         Inline-cutoff gate (shadow): an over-cutoff delivery by an inline agent wants an
         ``inline_reason``; its absence is a WARNING naming who to dispatch, never a refusal."""
@@ -775,40 +771,9 @@ class StewardStore:
                                 "enqueues the right commit")
         contract: dict[str, Any] | None = None
         scoped_run: dict[str, Any] | None = None
-        # No verdict handed over => RUN the scoped check now (by construction: a verdict-less filing used to be refused
-        # after the fact, 65/91 refusals). Only possible for one branch with a runner configured.
-        multi = bool(branches and len(branches) > 1)
-        auto_ci = (not run_scoped and not (verdict_ref or "").strip() and self._ci_resolve is not None and not multi)
-        auto_ci_train = (not run_scoped and not (verdict_ref or "").strip() and self._ci_resolve is not None and multi)
-        rider_refs: dict[str, str] = {}
-        rider_heads: dict[str, str] = {}
-        rider_ci: dict[str, dict[str, Any]] = {}
-        auto_scoped = (not run_scoped and not (verdict_ref or "").strip() and self._scoped_check is not None
-                       and not multi and self._ci_resolve is None)
-        ci_run: dict[str, Any] | None = None
-        if auto_ci:  # NON-BLOCKING: find/dispatch the GitHub run and file at once; a pending run is item 5 pending
-            full_head = self.resolve_head(branch)
-            if not full_head:
-                return _err(f"cannot resolve {branch}'s head to judge on GitHub CI (is the branch local?)")
-            head_sha = full_head
-            ci_run = self._ci_resolve(branch, full_head)  # type: ignore[misc]
-            if not ci_run.get("ok"):
-                return _err(f"{ci_run.get('error')} (run_scoped=true runs the local CI-parity check instead)")
-            verdict_ref = ci_run["ref"]
-        if auto_ci_train:
-            # A train has no composed head to judge before it exists (the queue composes it on GitHub): judge EACH rider's own
-            # head with the same find-or-dispatch gh-run a single branch gets; the drain then merges only green riders.
-            for b in branches:
-                h = self.resolve_head(b)
-                if not h:
-                    return _err(f"cannot resolve {b}'s head to judge on GitHub CI (is the branch local?)")
-                res = self._ci_resolve(b, h)  # type: ignore[misc]
-                if not res.get("ok"):
-                    return _err(f"{b}: {res.get('error')} (run_scoped=true runs the local CI-parity check instead)")
-                rider_refs[b], rider_heads[b], rider_ci[b] = res["ref"], h, res
-            head_sha = rider_heads[branch]
-            verdict_ref = rider_refs[branch]
-        if run_scoped or auto_scoped:
+        # A filing starts NO test run (owner, 2026-12-08): the merge queue's GitHub run on the composed tree is the one CI
+        # before dev. `run_scoped=true` stays as an explicit local opt-in.
+        if run_scoped:
             # NEVER silently ignored: run it, or refuse with the reason.
             if branches and len(branches) > 1:
                 return _err("run_scoped=true is per branch: file each branch of a split delivery with its own run_scoped request "
@@ -827,8 +792,7 @@ class StewardStore:
                             "items": [{"n": 5, "name": "scoped_green", "ok": False, "detail": scoped_run.get("detail", "")}]}
         if contract is None and self._deliverable_check is not None:
             for b in (branches or [branch]):
-                contract = self._deliverable_check(b, rider_heads.get(b) or (head_sha if b == branch else None),
-                                                   rider_refs.get(b) or verdict_ref)
+                contract = self._deliverable_check(b, head_sha if b == branch else None, verdict_ref)
                 if not contract.get("ok") and contract.get("verdict") != "pending_ci":
                     break   # a rider whose run is merely still running does not hide the next rider's verdict
         if contract is not None and contract.get("verdict") == "pending_ci":
@@ -870,9 +834,6 @@ class StewardStore:
                             if contract else None),
             "scoped": ({"ok": scoped_run.get("ok"), "detail": scoped_run.get("detail"), "verdict_ref": scoped_run.get("verdict_ref")}
                        if scoped_run is not None else None),
-            "ci": ({k: ci_run.get(k) for k in ("ref", "state", "detail", "dispatched")} if ci_run is not None else None),
-            "ci_riders": ({b: {k: r.get(k) for k in ("ref", "state", "detail", "dispatched")} for b, r in rider_ci.items()}
-                          if rider_ci else None),
             "updated_head": bool(before) and before.get("head_sha") != after.get("head_sha"),
             "steward": holder if holder and holder["state"] == "live" else None,
             "next": "KEEP BUILDING the remaining work; do not wait. release_steward action=mine shows the outcome.",
@@ -2748,6 +2709,7 @@ VERDICT_STORE_NAME = "deliverable-verdicts.ndjson"
 _VERDICT_REF_RE = re.compile(r"^ci-parity:([0-9a-f]{32})$")
 _FULL_SHA_RE = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 _GH_RUN_RE = re.compile(r"^gh-run:\d+$")
+QUEUE_JUDGES = "no branch verdict filed: the merge queue's GitHub CI run judges it, composed on dev"
 
 
 def verdict_kind(ref: str | None) -> str | None:
@@ -2852,14 +2814,14 @@ def read_verdict(store: str | Path | None, vid: str) -> dict[str, Any] | None:
 
 def validate_verdict_ref(ref: str | None, head: str | None, store: str | Path | None = None,
                          tree: str | None = None, ci_client: Any = None) -> tuple[bool, str]:
-    """A verdict pointer counts for item 5 only if it RESOLVES to a record in the verdict store written by a
+    """No pointer passes item 5: the merge queue's CI is the one test before dev (owner, 2026-12-08). A pointer that IS
+    filed must hold up - a red or forged one is refused: it counts only if it RESOLVES to a record in the verdict store written by a
     CI-parity run (`export_ci_parity_check`) for EXACTLY this head (full sha; the head tree too when known),
     with `ok` true and the env-scrubbed + CI-keeper markers set by that run. Free-form strings, short shas and
     substring markers are refused: they were forgeable (adversarial review, fix round 1)."""
     ref = (ref or "").strip()
     if not ref:
-        return False, ("no verdict_ref and no scoped check ran: run `release_steward action=deliverable run_scoped=true` "
-                       "(CI-blocking keepers + real-tree keeper tests, env-scrubbed) and file the `ci-parity:<id>` it returns")
+        return True, QUEUE_JUDGES
     if _GH_RUN_RE.match(ref):  # judged against GitHub itself (repo, workflow, full head sha, conclusion): not forgeable
         _state, detail = _sibling("ci_verdict").judge(ref, head, ci_client)
         return _state == "green", detail
@@ -3293,10 +3255,11 @@ def deliverable(branch: str, *, git: GitFn | None = None, cwd: str | Path | None
     3 migrations_free   - no migration number the branch adds is claimed by a different file in the
                           composed tree (the head, or the merge-tree result when it is behind).
     4 derived_current   - the regenerated artifacts (project-history, promotions-index; NOT kb-counts: composed) are current AT the head.
-    5 scoped_green      - a `scoped_check(branch, head)` passes (`export_ci_parity_check`: the CI-blocking
+    5 scoped_green      - passes with no verdict at all (the merge queue tests it on GitHub, 2026-12-08). When one IS given:
+                          a `scoped_check(branch, head)` passes (`export_ci_parity_check`: the CI-blocking
                           keeper set + the real-tree keeper tests, env-scrubbed, both DERIVED from the head's
                           CI definition) OR the request's `verdict_ref` records exactly that run
-                          (`validate_verdict_ref`: a `ci-parity:<id>` that resolves to a verdict record for this exact head); neither -> fails.
+                          (`validate_verdict_ref`: a `ci-parity:<id>` that resolves to a verdict record for this exact head).
 
     Never raises (a probe that cannot run fails its item as UNMEASURED) and never writes a work tree."""
     git = _ReadOnlyGit(git or _subprocess_git(cwd))
@@ -3694,7 +3657,7 @@ def register(server) -> None:
             "inline_reason=orchestrator_owned|single_coherent_voice|shared_state|owner_directed + inline_note, else a "
             "warning names the specialists to dispatch) | mine (my requests' outcomes) | inbox [include_done] (pending, grouped by "
             "requester, with the batched drain list) | ack slug= outcome=enqueued|landed|ejected|deployed|withdrawn|needs_resync [dev_sha= "
-            "notes= (required for withdrawn|needs_resync)] (steward) | deliverable slug=|branch= [head_sha= verdict_ref= run_scoped=true] (READ-ONLY, open to all: the DELIVERY CONTRACT - head pushed + tree clean, merge-buildable (contains origin/dev OR merge-tree clean), migration numbers free, derived files current at the head, scoped keepers/tests green the way CI judges them - by default a GitHub Actions test.yml run on the exact head (request finds or dispatches it and files `verdict_ref=gh-run:<id>` at once; a still-running run is item 5 PENDING, verdict pending_ci, never a resync), or run_scoped=true for the local CI-parity run (minutes; `ci-parity:<id>`); verdict deliverable|needs_resync, failing items named; `request` runs it at filing and the guardian re-runs it before enqueue, which is then a pure push) | withdraw slug= [notes=] (the requester or steward takes a request back) | ask slug= question= [addressed_to=<role> deadline_min=30] (steward: kind=needs_info, one bounded question; unanswered past the deadline = escalate_to_owner in inbox) | position slug= notes= [ref=<ni-id>] (answer / stance) | decision slug= notes= (steward's final call) | role role=<role> [name= op=set|clear to_session_id=] (durable ROLE->session map: dev-steward "
+            "notes= (required for withdrawn|needs_resync)] (steward) | deliverable slug=|branch= [head_sha= verdict_ref= run_scoped=true] (READ-ONLY, open to all: the DELIVERY CONTRACT - head pushed + tree clean, merge-buildable (contains origin/dev OR merge-tree clean), migration numbers free, derived files current at the head, no RED verdict filed (a filing starts NO test run: the merge queue's GitHub run is the one CI before dev; optional run_scoped=true = the local CI-parity run, `ci-parity:<id>`); verdict deliverable|needs_resync, failing items named; `request` runs it at filing and the guardian re-runs it before enqueue, which is then a pure push) | withdraw slug= [notes=] (the requester or steward takes a request back) | ask slug= question= [addressed_to=<role> deadline_min=30] (steward: kind=needs_info, one bounded question; unanswered past the deadline = escalate_to_owner in inbox) | position slug= notes= [ref=<ni-id>] (answer / stance) | decision slug= notes= (steward's final call) | role role=<role> [name= op=set|clear to_session_id=] (durable ROLE->session map: dev-steward "
             "is derived from the lease, also branch-steward:<branch>, agents, products/sw, ...; any session sets its own, "
             "steward sets others') | verdicts [since=<ISO>] (READ-ONLY: joins item-5 verdict records to drain outcomes by head sha / verdict_ref - false-green rate (green then ejected), the zero-suite split, rejection rate per requester) | roles (the map, stale/dead sessions flagged) | reconcile [confirm=True] (steward: ack "
             "every inbox request already in origin/dev - `git cherry` - as landed; inbox/status list them as already_landed, "

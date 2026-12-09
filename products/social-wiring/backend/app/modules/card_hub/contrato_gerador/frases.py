@@ -951,15 +951,18 @@ CERTIDOES: tuple[tuple[str, str, str, bool, bool, Optional[str]], ...] = (
     ("tjsp_eproc", "Certidão {R} Estadual do Distribuidor Cível do Tribunal de Justiça do Estado de São Paulo", "nº", True, True, "E-PROC"),
     ("serasa", "Pesquisa {R} junto ao Serasa, relativa a restrições financeiras e protestos com abrangência ao Estado de São Paulo", "protocolo nº", True, False, None),
     ("cenprot", "Pesquisa {R} junto ao Cenprot, relativa a protestos com abrangência ao Estado de São Paulo", "protocolo nº", True, True, None),
-    ("cnd_fazenda_sp", "Certidão {R} de Débitos Tributários Não Inscritos na Dívida Ativa do Estado de São Paulo", "nº", True, True, None),
-    ("divida_ativa_sp", "Certidão {R} de Débitos Tributários da Dívida Ativa do Estado de São Paulo", "nº", True, True, None),
-    # Not required on its own (PF/PJ False): it REPLACES the two lines above
-    # when present — `derivacao.tipos_exigidos(..., idx)`.
+    # [Resolução Conjunta SFP/PGE nº 1/2026] The Certidão Única de Débitos is
+    # THE SP debts certificate: required here, at the office's position for
+    # the SP lines. The two retired certificates below are NOT required on
+    # their own (PF/PJ False) — a contract whose party still holds BOTH keeps
+    # printing them in its place (`derivacao.tipos_exigidos(..., idx)`).
+    ("certidao_unica_sp", "Certidão Única de Débitos do Estado de São Paulo", "nº", True, True, None),
+    ("cnd_fazenda_sp", "Certidão {R} de Débitos Tributários Não Inscritos na Dívida Ativa do Estado de São Paulo", "nº", False, False, None),
+    ("divida_ativa_sp", "Certidão {R} de Débitos Tributários da Dívida Ativa do Estado de São Paulo", "nº", False, False, None),
     # Optional by default (owner 2026-10-21, migration 295): PF/PJ False so it
     # is NOT in the fixed set; `derivacao.tipos_exigidos` adds it for a CNPJ
     # when the deal requires it (`exigir_crf_fgts`) or one is on file.
     ("fgts_regularidade", "Certificado de Regularidade do FGTS (CRF)", "nº", False, False, None),
-    ("certidao_unica_sp", "Certidão Única de Débitos do Estado de São Paulo", "nº", False, False, None),
 )
 
 #: [Resolução Conjunta SFP/PGE nº 1/2026, DOE-SP 14/09/2026] From ~14/10/2026
@@ -967,7 +970,7 @@ CERTIDOES: tuple[tuple[str, str, str, bool, bool, Optional[str]], ...] = (
 #: CND de débitos não inscritos (`cnd_fazenda_sp`) and the CND da dívida ativa
 #: (`divida_ativa_sp`). Its number is the "Código de controle"
 #: (XXXX.XXXX.XXXX.XXXX). Certidões issued before keep their printed validity
-#: and their own two lines.
+#: and their own two lines while BOTH are on file.
 CERTIDAO_UNICA_SP = "certidao_unica_sp"
 CERTIDOES_SUBSTITUIDAS_PELA_UNICA_SP: tuple[str, ...] = ("cnd_fazenda_sp", "divida_ativa_sp")
 #: Validity when the document's printed "válida até" was not read: 90 days

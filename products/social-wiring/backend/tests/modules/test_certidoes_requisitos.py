@@ -292,7 +292,7 @@ class TestCatalogo:
         por_tipo = {c["tipo"]: c for c in registry.requisitos_catalogo()}
         cpf = next(r for r in por_tipo["cnd_federal"]["requisitos"] if r["documento"] == "cpf")
         assert cpf["campos"] == [{"campo": "data_nascimento", "rotulo": "Data de nascimento"}]
-        assert por_tipo["divida_ativa_sp"]["credencial"] == "govbr"
+        assert por_tipo["certidao_unica_sp"]["credencial"] == "govbr"
         assert por_tipo["fgts_regularidade"]["requisitos"] == [{"documento": "cnpj", "campos": []}]
 
     def test_ordem_segue_a_matriz(self):

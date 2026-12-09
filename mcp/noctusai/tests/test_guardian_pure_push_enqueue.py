@@ -372,14 +372,14 @@ def test_migration_number_claimed_on_dev_fails_item_three_and_a_free_number_pass
     assert item(d, "migrations_free")["ok"], d["items"]
 
 
-def test_scoped_green_needs_a_resolvable_head_bound_verdict_record_or_a_passing_scoped_check(world):
+def test_a_filed_verdict_must_be_a_green_head_bound_record_and_none_leaves_it_to_the_queue(world):
     wt = world.worktree()
     (wt / "src" / "b.txt").write_text("b\n")
     world.set_counts(wt)
     world.commit(wt, "feat: b")
     head = world.push(wt, "feat/x")
     five = item(world.deliverable(verdict_ref=None), "scoped_green")
-    assert not five["ok"] and five["n"] == 5 and "no verdict_ref" in five["detail"]
+    assert five["ok"] and five["n"] == 5 and five["detail"] == RS.QUEUE_JUDGES
     good = world.vref()
     assert item(world.deliverable(verdict_ref=good), "scoped_green")["ok"]
     # a record for ANOTHER head is not this head's verdict (exact full-sha match)
@@ -512,14 +512,14 @@ def test_enqueue_refuses_a_dirty_unpushed_or_stale_branch_without_touching_it(wo
     assert _snapshot(world, wt) == before and world.mq_refs() == []
 
 
-def test_enqueue_with_no_verdict_ref_is_refused_on_item_five(world):
+def test_enqueue_needs_no_branch_verdict_the_queue_ci_judges(world):
     wt = world.worktree()
     (wt / "src" / "b.txt").write_text("b\n")
     world.set_counts(wt)
     world.commit(wt, "feat: b")
     world.push(wt, "feat/x")
     res = world.enqueue(verdict_ref=None)
-    assert res["status"] == "needs_resync" and res["failing"] == ["scoped_green"]
+    assert res["status"] == "queued" and len(world.mq_refs()) == 1
 
 
 def test_enqueue_hook_rejection_is_blocked_and_still_touches_nothing(world):
@@ -636,7 +636,7 @@ def test_the_deliverable_action_is_read_only_and_open_to_every_session(world, tm
     store = _store(world, tmp_path)
     before = _snapshot(world, wt)
     res = RS.run_action("deliverable", "some-other-session", store=store, slug="x")
-    assert res["ok"] and res["status"] == "needs_resync" and res["failing"] == ["derived_current", "scoped_green"]
+    assert res["ok"] and res["status"] == "needs_resync" and res["failing"] == ["derived_current"]
     assert store.requests() == {}  # nothing was filed
     assert _snapshot(world, wt) == before
 

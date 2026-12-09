@@ -1,4 +1,4 @@
-"""Dívida Ativa SP needs a GOV.BR login (InfoSimples `pge/sp/cndt`, else 606).
+"""The Certidão Única de Débitos SP needs a GOV.BR login (InfoSimples `sefaz/sp/certidao-debitos`, else 606).
 
 Without the org's credential the pipeline must NOT call (and be billed by)
 InfoSimples: the cell parks as PENDING with a pt-BR reason and stays uploadable.
@@ -6,6 +6,7 @@ With it, the login is sent in the POST body, never in a URL and never stored.
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from unittest.mock import MagicMock
 
 import pytest
@@ -32,7 +33,7 @@ from tests.modules.test_certidoes_service import (
 )
 
 CPF, SENHA = "98765432100", "s3nh4-super-secreta"
-CFG = config_for("divida_ativa_sp")
+CFG = config_for("certidao_unica_sp")
 
 
 def _com_login(name, org_id=None):
@@ -66,7 +67,7 @@ class _Http:
 def _seed(status="pendente", **over):
     return _db(
         certidao_consultas=[_consulta_row()],
-        certidao_resultados=[_resultado(tipo="divida_ativa_sp", id="r-da", ordem=10, status=status, **over)],
+        certidao_resultados=[_resultado(tipo="certidao_unica_sp", id="r-da", ordem=9, status=status, **over)],
     )
 
 
@@ -74,11 +75,16 @@ def _row(db):
     return db.table("certidao_resultados").select("*").eq("id", "r-da").execute().data[0]
 
 
+#: Wednesday 10:00 in São Paulo — inside SIDEB's window (the clock is a seam,
+#: so the suite does not depend on the hour it runs at).
+JANELA_ABERTA = datetime(2026, 12, 9, 13, 0, tzinfo=timezone.utc)
+
+
 async def _run(db, http):
     await service._process_single_certidao(
         CFG, _consulta_row(), "tok", db, "r-da", http, FakeStorageBackend(),
         analyze=_noop_analyze, extract_text=_noop_extract_text,
-        core_db=MockSupabaseClient(schema="public"),
+        core_db=MockSupabaseClient(schema="public"), agora=JANELA_ABERTA,
     )
 
 
@@ -124,12 +130,12 @@ class TestSemCredencial:
         from datetime import date
 
         row = {"id": "r-da", "status": "pendente", "erro_mensagem": MSG_REQUER_GOVBR,
-               "tipo": "divida_ativa_sp"}
-        cel = partes.montar_celula("divida_ativa_sp", row, date(2026, 10, 1), 30)
+               "tipo": "certidao_unica_sp"}
+        cel = partes.montar_celula("certidao_unica_sp", row, date(2026, 10, 1), 30)
         assert cel["status"] == "pendente"
         assert cel["pendencia"] == PENDENCIA_CREDENCIAL_GOVBR
         assert cel["erro_mensagem"] == MSG_REQUER_GOVBR
-        assert partes.montar_celula("divida_ativa_sp", None, date(2026, 10, 1), 30)["pendencia"] is None
+        assert partes.montar_celula("certidao_unica_sp", None, date(2026, 10, 1), 30)["pendencia"] is None
 
     def test_erro_real_nao_vira_pendencia(self):
         assert not e_pendencia(
@@ -145,7 +151,7 @@ class TestComCredencial:
         await _run(db, http)
         assert http.gets == []
         sent = http.posts[0]
-        assert sent["url"].endswith("pge/sp/cndt")
+        assert sent["url"].endswith("sefaz/sp/certidao-debitos")
         assert sent["data"]["login_cpf"] == CPF and sent["data"]["login_senha"] == SENHA
         assert "params" not in sent
 
@@ -198,22 +204,22 @@ class _Http606:
 
 
 class TestCnd606ClassGuard:
-    def test_cnd_fazenda_sp_declara_govbr(self):
-        cfg = config_for("cnd_fazenda_sp")
+    def test_certidao_unica_sp_declara_govbr(self):
+        cfg = config_for("certidao_unica_sp")
         assert cfg["params_fn"] == "govbr" and cfg["requer_credencial"] == "govbr"
 
     @pytest.mark.asyncio
-    async def test_cnd_fazenda_sp_sem_login_nao_chama_infosimples(self, credenciais):
+    async def test_certidao_unica_sp_sem_login_nao_chama_infosimples(self, credenciais):
         db = _db(
             certidao_consultas=[_consulta_row()],
-            certidao_resultados=[_resultado(tipo="cnd_fazenda_sp", id="r-cnd", ordem=9, status="pendente")],
+            certidao_resultados=[_resultado(tipo="certidao_unica_sp", id="r-cnd", ordem=9, status="pendente")],
         )
         http = _Http606()
         credenciais(_sem_login)
         await service._process_single_certidao(
-            config_for("cnd_fazenda_sp"), _consulta_row(), "tok", db, "r-cnd", http,
+            config_for("certidao_unica_sp"), _consulta_row(), "tok", db, "r-cnd", http,
             FakeStorageBackend(), analyze=_noop_analyze, extract_text=_noop_extract_text,
-            core_db=MockSupabaseClient(schema="public"),
+            core_db=MockSupabaseClient(schema="public"), agora=JANELA_ABERTA,
         )
         row = db.table("certidao_resultados").select("*").eq("id", "r-cnd").execute().data[0]
         assert http.calls == 0
@@ -221,12 +227,12 @@ class TestCnd606ClassGuard:
 
     @pytest.mark.asyncio
     async def test_606_govbr_em_tipo_nao_declarado_vira_pendencia_e_loga(self, caplog):
-        cfg = {k: v for k, v in config_for("cnd_fazenda_sp").items()
-               if k not in ("requer_credencial",)}
+        cfg = {k: v for k, v in config_for("certidao_unica_sp").items()
+               if k not in ("requer_credencial", "janela_atendimento")}
         cfg["params_fn"] = "simples"
         db = _db(
             certidao_consultas=[_consulta_row()],
-            certidao_resultados=[_resultado(tipo="cnd_fazenda_sp", id="r-cnd", ordem=9, status="na_fila")],
+            certidao_resultados=[_resultado(tipo="certidao_unica_sp", id="r-cnd", ordem=9, status="na_fila")],
         )
         http = _Http606()
         with caplog.at_level("WARNING"):

@@ -27,7 +27,9 @@ cd mcp/noctusai && .venv/bin/python cli.py --merge-queue watch --merge-queue-int
   | grep -E --line-buffered "^RUN |^ENQ |^LANDED-|^MQ-LEFT|^MQ-BATCH|^MQ-SUPERSEDED|^MQ-IDLE|^MQ-WATCH-ERROR|^HEARTBEAT-FAILED|Traceback"
 ```
 
-**Each handoff = ONE append, never a new loop:** `cli.py --steward-feed register --feed-slug S --feed-run <gh run id> --feed-sha <full sha that run tested> [--feed-after <slug>]`. The feed polls the run (>=120s, conditional GET via the seam; 300s when `rate_remaining` < 500), and on green heartbeats your lease, enqueues, and later runs `task_branch landed` itself.
+**A filed request waits for no CI run: enqueue it at once** (owner, 2026-12-08: the queue's run is the one CI before `dev`). Register a run only when a peer hands you one in flight.
+
+**Each handed run = ONE append, never a new loop:** `cli.py --steward-feed register --feed-slug S --feed-run <gh run id> --feed-sha <full sha that run tested> [--feed-after <slug>]`. The feed polls the run (>=120s, conditional GET via the seam; 300s when `rate_remaining` < 500), and on green heartbeats your lease, enqueues, and later runs `task_branch landed` itself.
 
 - `RUN <slug> <run> -> success|failure|cancelled <sha> rate_remaining=<n>`: a red adds `jobs=<failing jobs> first='<first FAILED/error line>'` from one log fetch: no manual `--log-failed`.
 - `ENQ <slug> -> queued | refused:<why> | needs_resync:<item>`: one line (top-level status, never the JSON). `needs_resync` goes back to the branch steward.
