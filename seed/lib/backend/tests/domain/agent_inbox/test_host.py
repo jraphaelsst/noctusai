@@ -149,8 +149,17 @@ def test_an_unsupported_mode_stops_the_open_before_the_host_is_returned(registry
 
 
 # -- asleep products ------------------------------------------------------------------------------------------------------
+class _PublicMock(MockSupabaseClient):
+    """The mock's `.schema(x)` returns a NEW client that does not see the seeded rows; the catalog read addresses `public`, so here
+    `.schema` hands back the seeded client itself."""
+
+    def schema(self, name):
+        assert name == "public"
+        return self
+
+
 def test_an_asleep_product_is_not_in_the_active_set_and_the_host_always_is():
-    db = MockSupabaseClient()
+    db = _PublicMock()
     db.set_table_data("products", [
         {"slug": "awake", "ativo": True}, {"slug": "asleep", "ativo": False}, {"slug": "off", "ativo": None}, {"slug": None, "ativo": True},
     ])
@@ -158,8 +167,29 @@ def test_an_asleep_product_is_not_in_the_active_set_and_the_host_always_is():
 
 
 def test_the_host_is_active_even_when_the_catalog_lists_it_asleep_or_is_empty():
-    db = MockSupabaseClient()
+    db = _PublicMock()
     db.set_table_data("products", [{"slug": "hosty", "ativo": False}])
     assert active_product_slugs(db, host_slug="hosty") == {"hosty"}
     db.set_table_data("products", [])
     assert active_product_slugs(db, host_slug="hosty") == {"hosty"}
+
+
+class _PinnedDB:
+    """A client pinned to the product's own schema, like a product's admin client: `.table()` there has no `products`; only
+    `.schema("public")` reaches the catalog."""
+
+    def __init__(self, catalog: MockSupabaseClient) -> None:
+        self._catalog = catalog
+
+    def table(self, name):
+        raise AssertionError(f"read {name!r} on the product's own schema: the catalog is in public")
+
+    def schema(self, name):
+        assert name == "public"
+        return self._catalog
+
+
+def test_the_catalog_is_read_from_public_even_on_a_client_pinned_to_another_schema():
+    catalog = _PublicMock()
+    catalog.set_table_data("products", [{"slug": "awake", "ativo": True}, {"slug": "asleep", "ativo": False}])
+    assert active_product_slugs(_PinnedDB(catalog), host_slug="hosty") == {"awake", "hosty"}
