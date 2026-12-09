@@ -22,11 +22,18 @@ async function arrastar(page: Page, pid: string, coluna: string): Promise<void> 
   await page.mouse.down();
   await page.mouse.move(a.x + a.width / 2 + 12, a.y + 24, { steps: 4 });
   // A long column keeps the target column out of the screen (as for a person): scroll the page while holding the card, then aim at the column (also sideways on a phone).
-  await alvo.scrollIntoViewIfNeeded();
+  // Bring the target column into view by scrolling the board itself (sideways) and the page (up) - not by moving the whole page's viewport.
+  await alvo.evaluate((el) => {
+    const quadro = el.closest('[data-testid="quadro-processos"]') as HTMLElement;
+    const coluna = el.parentElement as HTMLElement;
+    quadro.scrollLeft += coluna.getBoundingClientRect().left - quadro.getBoundingClientRect().left - 16;
+    window.scrollTo(0, Math.max(0, quadro.getBoundingClientRect().top + window.scrollY - 80));
+  });
   await page.waitForTimeout(300);
   const b = (await alvo.boundingBox())!;
   await page.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height / 2, 60), { steps: 18 });
   await page.mouse.up();
+  console.log("viewport apos arrastar", JSON.stringify(await page.evaluate(() => ({ iw: innerWidth, vw: visualViewport?.width, scale: visualViewport?.scale, ox: visualViewport?.offsetLeft, sx: scrollX, sw: document.documentElement.scrollWidth }))));
 }
 
 /** The list is paged (30 first, by stage): search the property code so the sale is among the rows the board draws. */
