@@ -152,7 +152,7 @@ EVENTOS: dict[str, str] = {
     "proxima_acao_removida": "Próximo passo removido", "comentario_adicionado": "Recado da equipe", "comentario_publicado": "Recado ao corretor",
     "documento_anexado": "Arquivo enviado", "documento_vinculado": "Arquivo ligado a uma etapa", "documento_marcado": "Documento marcado",
     "acesso_concedido": "Acesso concedido", "acesso_revogado": "Acesso retirado", "apontamento_registrado": "Apontamento registrado",
-    "apontamento_decidido": "Apontamento decidido", "subetapa_corrigida": "Etapa corrigida à mão", "financeiro_atualizado": "Financeiro atualizado",
+    "apontamento_decidido": "Apontamento decidido", "subetapa_corrigida": "Etapa corrigida à mão", "etapa_movida_manualmente": "Cartão movido para outra etapa", "financeiro_atualizado": "Financeiro atualizado",
     "minuta_pdf_acessado": "Arquivo do contrato aberto",
 }
 

@@ -580,7 +580,7 @@ class ProcessoServico:
         elif filtro == "nao_vistos":
             escolhidos = [p for p in procs if naovistos.get(p.id)]
         if etapa and etapa != "encerrado":
-            escolhidos = [p for p in escolhidos if domain.etapa_principal(p)["trilha"] == etapa]
+            escolhidos = [p for p in escolhidos if domain.etapa_exibida(p)["trilha"] == etapa]
         if corretor:
             escolhidos = [p for p in escolhidos if p.corretor_user_id == corretor]
         if q:

@@ -42,6 +42,18 @@ STATUS_ABERTOS: tuple[str, ...] = tuple(c for c, _ in STATUS[:12])
 PERDAS: tuple[str, ...] = ("recusada", "desistida", "preterida", "cancelada")
 
 
+#: A manual card move (`etapa_movida_manualmente`) never lands on these: each ends the sale through a command of its own that asks what the
+#: move cannot (closing needs the invoice, cancelling needs its reason). status code -> the command that does it.
+ETAPAS_COM_COMANDO_PROPRIO: dict[str, str] = {
+    "concluida": "processo_encerrado", "cancelada": "processo_cancelado", "recusada": "processo_cancelado", "desistida": "processo_cancelado",
+    "preterida": "processo_cancelado",
+}
+MENSAGEM_ETAPA_COM_COMANDO: dict[str, str] = {
+    "processo_encerrado": "Para concluir a venda use “Encerrar a venda” na ficha: ela pede a nota fiscal.",
+    "processo_cancelado": "Para cancelar a venda use “Cancelar a venda” na ficha: ela pede o motivo.",
+}
+
+
 def status_do(estado: Optional[str], etapa: Optional[str]) -> Optional[dict[str, str]]:
     """`{codigo, rotulo}` of a case: its state, and for a running sale (`em_andamento`) the code of its main stage `etapa`."""
     codigo = _STATUS_DO_ESTADO.get(estado or "") or (etapa if estado == "em_andamento" and etapa in STATUS_ROTULO else None)

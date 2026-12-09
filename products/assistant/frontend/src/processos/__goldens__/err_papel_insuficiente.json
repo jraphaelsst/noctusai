@@ -3,7 +3,7 @@
     "method": "POST",
     "path": "/api/processos/00000000-0000-4000-8000-000000000001/comandos/processo_cancelado",
     "body": {
-      "expected_version": 5,
+      "expected_version": 6,
       "motivo": "x"
     }
   },

@@ -72,6 +72,7 @@
               "rotulo": "Aguardando pagamento"
             }
           },
+          "movida_a_mao": false,
           "regua": [
             {
               "trilha": "documentos",

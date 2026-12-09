@@ -165,6 +165,11 @@ export interface KanbanBoardProps<TCard, TStageId extends string = string> {
    * open via `onCardActivate`. Default `true`: no other caller changes.
    */
   draggable?: boolean;
+  /**
+   * Per-card refinement of `draggable` (a board where only SOME cards may be moved: the rest still open, but are not offered the
+   * drag). Default: every card follows `draggable`.
+   */
+  isCardDraggable?: (card: TCard) => boolean;
 }
 
 /** Default scroll container. See the render comment for the mobile classes. */
@@ -220,6 +225,7 @@ export function KanbanBoard<TCard, TStageId extends string = string>({
   columnClassName,
   cardClassName,
   draggable = true,
+  isCardDraggable,
 }: KanbanBoardProps<TCard, TStageId>) {
   const [activeId, setActiveId] = useState<string | null>(null);
 
@@ -320,6 +326,7 @@ export function KanbanBoard<TCard, TStageId extends string = string>({
                 className={columnClassName}
                 cardClassName={cardClassName}
               draggable={draggable}
+                isCardDraggable={isCardDraggable}
               />
             ))}
           </SortableContext>
@@ -337,6 +344,7 @@ export function KanbanBoard<TCard, TStageId extends string = string>({
               className={columnClassName}
               cardClassName={cardClassName}
               draggable={draggable}
+              isCardDraggable={isCardDraggable}
             />
           ))
         )}

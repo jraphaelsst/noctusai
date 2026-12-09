@@ -94,6 +94,7 @@
               "rotulo": "Aguardando pagamento"
             }
           },
+          "etapa_manual": null,
           "regua": [
             {
               "trilha": "documentos",
@@ -983,7 +984,8 @@
             "arquivar": false,
             "desarquivar": false,
             "ver_financeiro": false,
-            "definir_responsavel_prazo": true
+            "definir_responsavel_prazo": true,
+            "mover_etapa": true
           },
           "passos_possiveis": [
             {

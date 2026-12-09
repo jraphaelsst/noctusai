@@ -1,15 +1,16 @@
 /**
- * The same rows as the list, drawn as a board: the kit's read-only `WorkBoard` (a card opens the case and nothing else: advancing a
- * sale has mandatory steps, so it goes through the case's own buttons). One column per stage in the funnel order, the server's order
+ * The same rows as the list, drawn as a board: the kit's `WorkBoard`. A card opens the case; staff (dono, admin) can also move it to another
+ * stage (drag, or "Mover para…"), which moves ONLY the card: tasks and notices keep as they are. A corretor sees the board and cannot move. One column per stage in the funnel order, the server's order
  * inside each (nearest deadline on top). Receives the rows already filtered by the list, so the switch never asks the server for anything.
  *
  * The board is the seed's (`WorkBoard`, over `KanbanBoard`); the open NOC-REMEDIATE[pipeline-board-organ] lives there.
  */
 import { useNavigate } from "react-router-dom";
-import { WorkBoard } from "@noctusai/lib/components";
+import { WorkBoard, type BoardMovement } from "@noctusai/lib/components";
 
-import { useEu } from "../hooks";
-import { ENCERRADOS, STATUS, codigoDoItem } from "../status";
+import { mensagemDoErro } from "../errors";
+import { useEu, useMoverEtapa, usePapel } from "../hooks";
+import { ENCERRADOS, ETAPAS_VENDA, STATUS, codigoDoItem } from "../status";
 import type { ProcessoItem } from "../types";
 import { progressoDe } from "./MiniProgresso";
 import { Av, BarraSeis, Prazo } from "./pv";
@@ -42,8 +43,30 @@ function Cartao({ item, minhas, quemCurto }: { item: ProcessoItem; minhas: boole
   );
 }
 
+const POSICAO = new Map<string, number>(ETAPAS_VENDA.map((e, i) => [e, i]));
+
+/**
+ * THE POLICY of the sales board (the seam of `WorkBoard`'s `movement`): only a running sale moves, and only between the stages of a running
+ * sale (closing and cancelling have their own buttons in the case: they ask for the invoice and the reason); going back asks for a reason.
+ * The server repeats every rule and has the last word (a cash sale has no "Financiamento", a corretor cannot move at all).
+ */
+export function politicaDoQuadro(from: string, to: string): ReturnType<BoardMovement<ProcessoItem>["policy"]> {
+  const a = POSICAO.get(from), b = POSICAO.get(to);
+  if (a === undefined) return { allowed: false };
+  if (b === undefined) return { allowed: false, why: "Para concluir ou cancelar a venda use o botão próprio dentro da venda." };
+  if (a === b) return { allowed: false };
+  return { allowed: true, needsReason: b < a };
+}
+
 export function Quadro({ colunas, minhas, quemCurto }: { colunas: ColunaQuadro[]; minhas: boolean; quemCurto: (id: string | null | undefined, nome: string) => string }) {
   const navigate = useNavigate();
+  const papel = usePapel();
+  const mover = useMoverEtapa();
+  const movimento: BoardMovement<ProcessoItem> | undefined = papel === "dono" || papel === "admin" ? {
+    policy: (_p, from, to) => politicaDoQuadro(from, to),
+    onMove: (p, to, motivo) => mover.mutateAsync({ id: p.processo_id, etapa: to, motivo }).catch((e: unknown) => { throw new Error(mensagemDoErro(e)); }),
+    copy: { option: (c) => `Mover para ${c}` },
+  } : undefined;
   return (
     <WorkBoard<ProcessoItem>
       testId="quadro-processos"
@@ -53,6 +76,8 @@ export function Quadro({ colunas, minhas, quemCurto }: { colunas: ColunaQuadro[]
       getStage={(p) => codigoDoItem(p)}
       renderCard={(p) => <Cartao item={p} minhas={minhas} quemCurto={quemCurto} />}
       onOpen={(p) => navigate(`/processos/${p.processo_id}`)}
+      movement={movimento}
+      cardLabel={(p) => p.imovel.titulo}
     />
   );
 }

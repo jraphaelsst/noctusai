@@ -79,6 +79,7 @@
             "rotulo": "Vendedor pago"
           }
         },
+        "etapa_manual": null,
         "regua": [
           {
             "trilha": "documentos",
@@ -959,7 +960,8 @@
           "arquivar": true,
           "desarquivar": false,
           "ver_financeiro": true,
-          "definir_responsavel_prazo": true
+          "definir_responsavel_prazo": true,
+          "mover_etapa": true
         },
         "passos_possiveis": [
           {

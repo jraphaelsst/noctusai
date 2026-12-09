@@ -37,6 +37,7 @@
               "rotulo": "Outra proposta aceita"
             }
           },
+          "movida_a_mao": false,
           "regua": [],
           "com_quem": {
             "user_id": "00000000-0000-4000-8000-000000000003",
@@ -87,6 +88,7 @@
               "rotulo": "Desistência"
             }
           },
+          "movida_a_mao": false,
           "regua": [],
           "com_quem": {
             "user_id": "00000000-0000-4000-8000-000000000003",
@@ -137,6 +139,7 @@
               "rotulo": "Recusada"
             }
           },
+          "movida_a_mao": false,
           "regua": [],
           "com_quem": {
             "user_id": "00000000-0000-4000-8000-000000000003",
@@ -222,6 +225,7 @@
               "rotulo": "Encerrado"
             }
           },
+          "movida_a_mao": false,
           "regua": [
             {
               "trilha": "documentos",

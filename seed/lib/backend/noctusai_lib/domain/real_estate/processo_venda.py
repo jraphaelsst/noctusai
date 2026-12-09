@@ -48,7 +48,12 @@ EVENTOS_DE_DADOS: tuple[str, ...] = (
 #: Process-level events that are not state edges (they never move the process machine).
 EVENTOS_TRANSVERSAIS: tuple[str, ...] = (
     "acesso_concedido", "acesso_revogado", "documento_vinculado", "contrato_versao_gerada", "apontamento_registrado", "apontamento_decidido",
+    "etapa_movida_manualmente",
 )
+#: A person dragged the sale's card to another stage of the board. It moves ONLY the card (the stage the board shows): no track, no sub-stage, no
+#: task and no notice changes, so it is not an edge of any machine. Payload: `de_etapa`, `para_etapa` (track keys), `motivo_texto_id` (required
+#: when going back), `por`. The consumer decides how long the shown stage holds (see `sentido_da_etapa` for the direction).
+ETAPA_MOVIDA_EVENT = "etapa_movida_manualmente"
 
 MODALIDADES: tuple[str, ...] = ("a_vista", "financiado", "fgts", "permuta", "parcelado")
 #: ADDITION (pack data, operator to validate): which modalities open the financing track vs the deed track.
@@ -477,6 +482,15 @@ def etapa_principal(estados: Mapping[str, str], prazos: Optional[Mapping[str, Op
     return min(abertas, key=lambda t: (t.ordem, prazos.get(t.chave) is None, prazos.get(t.chave) or date.max, t.chave)).chave
 
 
+def sentido_da_etapa(de: str, para: str) -> str:
+    """Direction of a manual card move between two track keys, in the BOARD's order (the declaration order of `TRILHAS`, which is the order of
+    its columns, left to right; NOT `ordem`, which is the order the work is chased in and puts the down payment first): `frente`, `tras` or
+    `mesma`. A key the pack does not declare is a programming error (KeyError)."""
+    posicao = {t.chave: i for i, t in enumerate(TRILHAS)}
+    a, b = posicao[de], posicao[para]
+    return "mesma" if a == b else ("frente" if b > a else "tras")
+
+
 def correcao_valida(chave: str, para_subetapa: str, tem_motivo: bool) -> bool:
     """`subetapa_corrigida{motivo}`: permissive inside the track (any of ITS sub-stages), but never without a reason."""
     return bool(tem_motivo) and para_subetapa in trilha(chave).machine.states
@@ -488,8 +502,8 @@ def estado_importado_valido(chave: str, subetapa: str) -> bool:
 
 
 __all__ = [
-    "ABERTURA_DAS_TRILHAS", "CAMPO_TIPOS", "CORRECAO_EVENT", "CampoDef", "EVENTOS_DE_DADOS", "EVENTOS_TRANSVERSAIS",
+    "ABERTURA_DAS_TRILHAS", "CAMPO_TIPOS", "CORRECAO_EVENT", "ETAPA_MOVIDA_EVENT", "CampoDef", "EVENTOS_DE_DADOS", "EVENTOS_TRANSVERSAIS",
     "GRANT_APROVAR_MINUTA", "GRANT_AVALIAR_PROPOSTA", "MINUTA_STREAM_TYPE", "MODALIDADES", "MODALIDADES_ESCRITURA",
     "MODALIDADES_FINANCIAMENTO", "ITBI_EVENTOS", "REGISTRO_VIAS", "BANCOS_COM_REGISTRO_DIGITAL", "GUARDAS_DE_APLICABILIDADE", "BANCOS", "BANCO_ALIAS", "REGRAS_ITBI", "PROCESSO", "PROPOSTA_CAMPOS", "PROCESSO_VENDA_STREAM_TYPE", "TRILHAS", "TrilhaDef", "concorrentes_a_preterir", "correcao_valida",
-    "estado_importado_valido", "etapa_principal", "validar_entradas", "todos_os_eventos", "MARCOS_DA_ENTRADA", "SINAL_VENCIMENTOS", "prazo_legal_itbi", "trilha", "trilhas_para", "validar_campo",
+    "estado_importado_valido", "etapa_principal", "sentido_da_etapa", "validar_entradas", "todos_os_eventos", "MARCOS_DA_ENTRADA", "SINAL_VENCIMENTOS", "prazo_legal_itbi", "trilha", "trilhas_para", "validar_campo",
 ]

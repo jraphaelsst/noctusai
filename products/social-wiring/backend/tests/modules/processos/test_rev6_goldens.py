@@ -241,6 +241,7 @@ def _percorrer() -> Colecao:
     j2 = registrar("AP002", "a_vista")
     cmd(j2, "proposta_aceita")
     estado(j2)
+    cmd_direto(j2, "etapa_movida_manualmente", {"etapa": "escritura"}, JOSI)      # a card dragged forward on the board: it moves only the shown stage
     cmd(j2, "processo_cancelado")
     cmd(j2, "processo_reaberto")
     # ---- P3 refused, P4 gave up, P5 retired by another acceptance

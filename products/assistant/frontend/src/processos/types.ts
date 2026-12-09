@@ -279,7 +279,9 @@ export interface ProcessoFicha {
   concorrentes: { processo_id: string; lado_atual: string; valor_proposto_centavos: number }[];
   participantes_total: number;
   nao_vistos: number;
-  pode: { aprovar_minuta: boolean; exportar_pasta: boolean; conceder_acesso: boolean; encerrar: boolean };
+  pode: { aprovar_minuta: boolean; exportar_pasta: boolean; conceder_acesso: boolean; encerrar: boolean; mover_etapa?: boolean };
+  /** Staff only: the card was put here by hand (the board shows `status`; the real work is at `derivada`). null when nobody moved it. */
+  etapa_manual?: { etapa: string; rotulo: string; de: { codigo: string; rotulo: string }; derivada: { trilha: string; rotulo: string }; motivo: string | null; por: PessoaRef; em: string } | null;
   agora: Agora | null;
   passos_possiveis: Passo[];
 }

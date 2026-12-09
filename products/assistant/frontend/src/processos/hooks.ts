@@ -131,6 +131,20 @@ export function useComando(id: string) {
   });
 }
 
+/**
+ * Drag of a card on the sales board (`etapa_movida_manualmente`): ONE hook for every card (the id travels in the vars). The answer carries the
+ * ficha, so the card changes column and the counts change in the same write, in every cached list; the settle refetch only confirms.
+ */
+export function useMoverEtapa() {
+  const qc = useQueryClient();
+  return useCacheWriteMutation<ComandoResposta, { id: string; etapa: string; motivo?: string }>({
+    mutationFn: ({ id, etapa, motivo }) =>
+      getProcessosApi().comando(id, "etapa_movida_manualmente", { expected_version: versaoAtual(qc, id), etapa, ...(motivo ? { motivo } : {}) }, newKey()),
+    targets: ({ id }) => respostaTargets(id, qc),
+    invalidate: ({ id }) => derivados(id),
+  });
+}
+
 /** A new contract version from an uploaded file: the answer refreshes the case, the version list is re-read in the background. */
 export function useNovaVersaoContrato(id: string) {
   const qc = useQueryClient();

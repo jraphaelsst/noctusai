@@ -144,6 +144,12 @@ class CorrecaoIn(Base):
     motivo: StrictStr = Field(min_length=1, max_length=2000)
 
 
+class EtapaMovidaIn(Base):
+    """`etapa_movida_manualmente`: the card of a running sale dragged to `etapa` (a track key). `motivo` is required going back, optional forward."""
+    etapa: StrictStr = Field(min_length=1, max_length=40)
+    motivo: Optional[StrictStr] = Field(default=None, max_length=2000)
+
+
 class EdgeIn(Base):
     """A table-driven edge of a track: the sub-stage moves, the typed `data` of the edge is written (D27 ITBI, D34 NF, ...)."""
     trilha: Optional[StrictStr] = None
@@ -162,7 +168,7 @@ MODELOS: dict[str, type[Base]] = {
     "proposta_aceita": AceitaIn, "proposta_recusada": MotivoIn, "proposta_desistida": MotivoIn, "processo_encerrado": EncerradoIn,
     "processo_cancelado": MotivoIn, "processo_reaberto": ReabertoIn, "processo_arquivado": ReabertoIn, "processo_desarquivado": ReabertoIn, "comentario_adicionado": ComentarioIn, "acesso_concedido": AcessoIn,
     "acesso_revogado": AcessoIn, "proxima_acao_definida": ProximaAcaoIn, "proxima_acao_removida": ProximaAcaoRemovidaIn,
-    "campos_da_trilha_atualizados": CamposIn, "subetapa_corrigida": CorrecaoIn,
+    "campos_da_trilha_atualizados": CamposIn, "subetapa_corrigida": CorrecaoIn, "etapa_movida_manualmente": EtapaMovidaIn,
 }
 
 #: Commutative commands: `expected_version` is optional (contract § 1, `ev=opt`).

@@ -78,6 +78,8 @@ page, the forms they open, their summary (Painel). **Not** marketing pages, chat
 
 ## 7 · Open items
 
-- `NOC-REMEDIATE[pipeline-board-organ]`: `WorkBoard` is a read-only `KanbanBoard` wrapper; unify with
-  `PipelineBoard` when the funnel organ takes a read-only mode.
+- `NOC-REMEDIATE[pipeline-board-organ]`: `WorkBoard` is a `KanbanBoard` wrapper over list rows (read-only, or movable with the
+  `movement` seam of `workscreen/board-move.tsx`: `policy(card, from, to)` says allowed / needs a reason, `onMove` saves, the board
+  owns the drag, the "Mover para…" menu, the reason dialog and the refusal message); unify with `PipelineBoard` when the funnel
+  organ takes a list-backed mode. The sales board uses it first, the leads board is next.
 - Not gated by a repo keeper (a regex on class names would be noisy); the test locks the kit itself.

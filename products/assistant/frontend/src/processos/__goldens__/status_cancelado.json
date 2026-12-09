@@ -9,7 +9,7 @@
     "body": {
       "data": {
         "processo_id": "00000000-0000-4000-8000-000000000001",
-        "versao": 4,
+        "versao": 5,
         "arquivado": false,
         "imovel": {
           "codigo": "AP002",
@@ -119,7 +119,7 @@
         "datas": [],
         "linha_do_tempo": [
           {
-            "seq": 4,
+            "seq": 5,
             "quando": "2026-12-01T12:00:01+00:00",
             "quem": {
               "nome": "Gilson",

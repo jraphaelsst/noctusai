@@ -44,6 +44,7 @@
             "rotulo": "Recebida"
           }
         },
+        "etapa_manual": null,
         "regua": [],
         "trilhas": {},
         "documentos_por_etapa": [
@@ -601,7 +602,8 @@
           "arquivar": true,
           "desarquivar": false,
           "ver_financeiro": true,
-          "definir_responsavel_prazo": true
+          "definir_responsavel_prazo": true,
+          "mover_etapa": false
         },
         "passos_possiveis": [
           {

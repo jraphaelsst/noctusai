@@ -18,6 +18,8 @@ export type { QuerySignals } from './states';
 export { WorkField, fieldProps, WORK_INPUT, WORK_TEXTAREA, WORK_TOOLBAR_FIELD } from './fields';
 export { WorkListHead, WorkList, WorkRow, WorkCell, WorkGroupHeading, ViewSwitch, useStoredChoice, WorkBoard } from './list';
 export type { WorkBoardColumn } from './list';
+export { MoveToMenu, useBoardMove, DEFAULT_MOVE_COPY } from './board-move';
+export type { BoardMovement, BoardMoveCopy, MoveVerdict } from './board-move';
 export { WorkBox, BackLink, DetailTitle, StageBar, DetailColumns, NextStepCard, FactsBox } from './detail';
 export type { StageBarItem } from './detail';
 export { WorkDrawer, WorkDialog } from './drawer';

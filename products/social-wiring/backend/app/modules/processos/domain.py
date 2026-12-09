@@ -172,6 +172,7 @@ class Processo:
     arquivado: bool = False                       # migration 409: out of every list/metric, property freed; the state above is untouched
     ocupa_imovel: bool = False                    # holds its property (accepted / reopened, until cancelled / refused / withdrawn / retired): what unarchiving restores
     arquivamento: Optional[dict[str, Any]] = None  # {motivo_texto_id, em, por} of the archiving in force
+    etapa_manual: Optional[dict[str, Any]] = None  # the board position a person chose (see `etapa_exibida`): {para, de, derivada, motivo_texto_id, em, por}
     participantes: dict[str, Participant] = field(default_factory=dict)
     eventos: list[EventoVisto] = field(default_factory=list)
     minuta_versoes: list[dict[str, Any]] = field(default_factory=list)   # [{n, em, por}] -- the versions live in the stream
@@ -204,6 +205,20 @@ class Processo:
 
 
 def _apply(p: Processo, e: StoredEvent) -> None:
+    if e.event_type == pack.ETAPA_MOVIDA_EVENT:
+        p.versao, p.atualizado_em = e.version, e.occurred_at
+        p.eventos.append(EventoVisto(e.version, e.event_type, e.occurred_at, (e.metadata or {}).get("actor_id"), (e.metadata or {}).get("actor_kind", "user"), dict(e.data)))
+        d = e.data
+        p.etapa_manual = {"para": d["para_etapa"], "de": d["de_etapa"], "derivada": etapa_principal(p)["trilha"], "motivo_texto_id": d.get("motivo_texto_id"),
+                          "em": e.occurred_at, "por": d.get("por") or (e.metadata or {}).get("actor_id")}
+        return
+    _apply_evento(p, e)
+    m = p.etapa_manual
+    if m is not None and (p.estado != "em_andamento" or etapa_principal(p)["trilha"] != m["derivada"]):
+        p.etapa_manual = None           # the sale moved by its own (the real stage changed) or ended: the card goes back to where the work is
+
+
+def _apply_evento(p: Processo, e: StoredEvent) -> None:
     t, d = e.event_type, e.data
     p.versao = e.version
     p.atualizado_em = e.occurred_at
@@ -466,6 +481,21 @@ def etapa_principal(p: Processo) -> dict[str, Any]:
         return {"trilha": "encerramento", "rotulo": catalog.rotulo_trilha("encerramento"), "subetapa": {"codigo": "concluida", "rotulo": "Concluída"}}
     est = p.trilhas[chave].estado
     return {"trilha": chave, "rotulo": catalog.rotulo_trilha(chave), "subetapa": {"codigo": est, "rotulo": catalog.humanizar(est)}}
+
+
+def etapa_exibida(p: Processo) -> dict[str, Any]:
+    """The stage the BOARD, the list, the chip and the metrics show. It is the derived one (`etapa_principal`, the real work) unless a person moved
+    the card by hand (`etapa_movida_manualmente`) and the move still holds. THE RULE: a manual position holds while the sale is running and its
+    REAL stage is the one it was when the card was moved; it is released (the card goes back to where the work is) the moment the real stage
+    changes by itself, the sale ends, or the card is moved again (which replaces it). Deadlines, comments, documents and the sub-steps inside the
+    real stage never release it. It overrides ONLY what is shown: tracks, rulers, tasks, notices, responsibles and deadlines keep reading the
+    real stage (`etapa_principal`), so a skipped stage's tasks stay pending and nothing is marked done."""
+    real = etapa_principal(p)
+    m = p.etapa_manual
+    if m is None or p.estado != "em_andamento" or m["para"] not in p.trilhas:
+        return real
+    est = p.trilhas[m["para"]].estado
+    return {"trilha": m["para"], "rotulo": catalog.rotulo_trilha(m["para"]), "subetapa": {"codigo": est, "rotulo": catalog.humanizar(est)}, "manual": True}
 
 
 def sinal_so_na_assinatura(p: Processo) -> bool:
@@ -1027,7 +1057,35 @@ def _h_correcao(evento: str, body: Mapping[str, Any], p: Processo, caller: Calle
     return d
 
 
+def _h_etapa_movida(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    """Drag of a card on the board: moves ONLY the shown stage (`etapa_exibida`). Staff only (`exige_papel`). A running sale only; the target is a
+    stage the sale HAS (a cash sale has no financing); a stage with a command of its own (closing needs the invoice, cancelling needs its reason)
+    is refused and names that command; going back (to the left of the shown stage) requires a reason, going forward does not."""
+    if p.estado != "em_andamento":
+        raise conflict("transicao_invalida", de=p.estado, para=None)
+    destino = str(body["etapa"])
+    if destino in catalog.ETAPAS_COM_COMANDO_PROPRIO:
+        comando = catalog.ETAPAS_COM_COMANDO_PROPRIO[destino]
+        raise invalid("etapa_so_por_comando", catalog.MENSAGEM_ETAPA_COM_COMANDO[comando], chave="etapa", comando=comando)
+    if destino not in p.trilhas:
+        raise invalid("etapa_indisponivel", chave="etapa")
+    atual = etapa_exibida(p)["trilha"]
+    sentido = pack.sentido_da_etapa(atual, destino)
+    if sentido == "mesma":
+        raise invalid("etapa_ja_atual", chave="etapa")
+    motivo = str(body.get("motivo") or "").strip()
+    if sentido == "tras" and not motivo:
+        raise invalid("motivo_obrigatorio")
+    d = Decisao()
+    data: dict[str, Any] = {"de_etapa": atual, "para_etapa": destino, "por": caller.user_id}
+    if motivo:
+        data["motivo_texto_id"] = _texto(ctx, d, "motivo", "motivo", motivo)
+    d.eventos.append((evento, data))
+    return d
+
+
 _HANDLERS = {
+    pack.ETAPA_MOVIDA_EVENT: _h_etapa_movida,
     "proposta_avaliacao_iniciada": _h_edge_processo, "proposta_avaliada": _h_edge_processo,
     "proposta_devolvida_ao_corretor": _h_edge_processo, "proposta_reenviada": _h_edge_processo,
     "contraproposta_do_vendedor_registrada": _h_contraproposta, "contraproposta_do_comprador_registrada": _h_contraproposta,

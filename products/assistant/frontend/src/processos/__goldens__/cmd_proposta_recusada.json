@@ -76,6 +76,7 @@
               "rotulo": "Recusada"
             }
           },
+          "etapa_manual": null,
           "regua": [],
           "trilhas": {},
           "documentos_por_etapa": [
@@ -625,7 +626,8 @@
             "arquivar": true,
             "desarquivar": false,
             "ver_financeiro": true,
-            "definir_responsavel_prazo": false
+            "definir_responsavel_prazo": false,
+            "mover_etapa": false
           },
           "passos_possiveis": [],
           "agora": {
