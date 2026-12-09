@@ -12,6 +12,8 @@ from itertools import islice
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional, Protocol, Sequence
 
+from noctusai_lib.api.auth._blocking import run_parallel
+from noctusai_lib.api.request_memo import memoize_for_request
 from noctusai_lib.domain.event_store import LoadedStream, StoredEvent
 from noctusai_lib.integrations.persistence.paging import iter_paged_rows
 
@@ -360,11 +362,15 @@ class SupabaseProcessoRepo:
         return frozenset(r["permissao"] for r in rows)
 
     def listar_permissoes(self, org_id):
-        rows = self._t(PERMISSOES).select("user_id,permissao").eq("org_id", org_id).limit(1000).execute().data or []
-        out: dict[str, set[str]] = {}
-        for r in rows:
-            out.setdefault(str(r["user_id"]), set()).add(r["permissao"])
-        return {u: frozenset(c) for u, c in out.items()}
+        """The org's capability rows, read ONCE per request (request-scoped memo: the next request reads again, so a grant or a revocation is
+        effective on the very next call; nothing here writes the table, and a failure is never memoized)."""
+        def ler() -> dict[str, frozenset[str]]:
+            rows = self._t(PERMISSOES).select("user_id,permissao").eq("org_id", org_id).limit(1000).execute().data or []
+            out: dict[str, set[str]] = {}
+            for r in rows:
+                out.setdefault(str(r["user_id"]), set()).add(r["permissao"])
+            return {u: frozenset(c) for u, c in out.items()}
+        return dict(memoize_for_request(("processos.permissoes", str(org_id)), ler))
 
     def listar_indice(self, org_id, *, imovel_codigo=None, corretor_user_id=None, limite=200):
         q = self._t(INDICE).select("*").eq("org_id", org_id).eq("arquivado", False)       # migration 409: an archived case is in no enumeration
@@ -416,8 +422,11 @@ class SupabaseProcessoRepo:
         """Many streams in ONE RPC per `LOTE` ids (migration 404 `processo_load_many`): the same events `es_load` returns, org-checked."""
         out: dict[str, LoadedStream] = {}
         ids = list(ids)
-        for i in range(0, len(ids), LOTE):
-            got = self.c.rpc("processo_load_many", {"p_org": org_id, "p_stream_type": STREAM_TYPE, "p_ids": ids[i:i + LOTE]}).execute().data or {}
+
+        def lote(i: int) -> Any:
+            return self.c.rpc("processo_load_many", {"p_org": org_id, "p_stream_type": STREAM_TYPE, "p_ids": ids[i:i + LOTE]}).execute().data or {}
+        # The batches are independent reads: a long list costs the slowest trip, not their sum.
+        for got in run_parallel(*(lambda i=i: lote(i) for i in range(0, len(ids), LOTE))) if ids else []:
             for sid, v in got.items():
                 out[str(sid)] = LoadedStream(int(v["version"]), tuple(StoredEvent.from_payload(e) for e in v["events"]))
         return out
@@ -433,9 +442,11 @@ class SupabaseProcessoRepo:
     def ler_imoveis(self, org_id, codigos):
         out: dict[str, dict[str, Any]] = {}
         codigos = sorted(set(codigos))
-        for i in range(0, len(codigos), LOTE):
-            rows = (self._t(IMOVEIS).select("codigo,titulo,bairro,valor_venda,corretores").eq("org_id", org_id)
+
+        def lote(i: int) -> list[dict[str, Any]]:
+            return (self._t(IMOVEIS).select("codigo,titulo,bairro,valor_venda,corretores").eq("org_id", org_id)
                     .in_("codigo", codigos[i:i + LOTE]).execute().data or [])
+        for rows in run_parallel(*(lambda i=i: lote(i) for i in range(0, len(codigos), LOTE))) if codigos else []:
             out.update({str(r["codigo"]): _imovel(r) for r in rows})
         return out
 

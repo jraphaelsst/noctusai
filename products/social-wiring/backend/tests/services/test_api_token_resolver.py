@@ -140,6 +140,59 @@ class TestResolveSuccess:
         )
 
 
+class TestLastUsedThrottle:
+    """The authentication of a request is ONE read: `last_used_at` is written at most once a minute per token, while revocation and
+    expiry are still judged from the lookup row on EVERY request."""
+
+    @staticmethod
+    def _updates(client_rows: list[dict]):
+        client = _client_with(client_rows)
+        seen: list = []
+
+        class _Capture:
+            def __init__(self, inner):
+                self._inner = inner
+
+            def schema(self, name):
+                return _Capture(self._inner.schema(name))
+
+            def table(self, name):
+                b = self._inner.table(name)
+                seen.append(b)
+                return b
+
+        return _Capture(client), seen
+
+    @pytest.mark.asyncio
+    async def test_a_token_used_seconds_ago_is_not_written_again(self):
+        from datetime import datetime, timezone
+        secret = "pk_" + "c" * 32
+        row = _row(secret)
+        row["last_used_at"] = datetime.now(timezone.utc).isoformat()
+        client, seen = self._updates([row])
+        ctx = await SupabaseApiTokenResolver(client, schema="social_wiring").resolve(secret)
+        assert ctx is not None
+        assert [p for b in seen for p in b.updated_payloads] == []
+
+    @pytest.mark.asyncio
+    async def test_a_token_last_used_long_ago_is_written(self):
+        secret = "pk_" + "d" * 32
+        row = _row(secret)
+        row["last_used_at"] = "2026-05-20T00:00:00+00:00"
+        client, seen = self._updates([row])
+        assert await SupabaseApiTokenResolver(client, schema="social_wiring").resolve(secret) is not None
+        assert any("last_used_at" in p for b in seen for p in b.updated_payloads)
+
+    @pytest.mark.asyncio
+    async def test_a_recently_used_but_revoked_token_is_still_refused(self):
+        from datetime import datetime, timezone
+        secret = "pk_" + "e" * 32
+        row = _row(secret, revoked=True)
+        row["last_used_at"] = datetime.now(timezone.utc).isoformat()
+        client, _ = self._updates([row])
+        assert await SupabaseApiTokenResolver(client, schema="social_wiring").resolve(secret) is None
+
+
 class TestResolveMisses:
     @pytest.mark.asyncio
     async def test_returns_none_for_unknown_token(self):

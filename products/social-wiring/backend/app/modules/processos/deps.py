@@ -17,6 +17,7 @@ from typing import Any, Callable, Optional
 from fastapi import Depends, Request
 from fastapi.concurrency import run_in_threadpool
 
+from noctusai_lib.api.auth._blocking import run_parallel
 from noctusai_lib.api.auth.mfa.aal import read_aal
 from noctusai_lib.api.auth.session import AuthContext, require_scopes
 from noctusai_lib.api.auth.session.token_policy import PLATFORM_TOKEN_ISSUER
@@ -164,12 +165,16 @@ def require_assistant_bff(scope: str) -> Callable[..., Any]:
         query = request.url.query
         a = verifier.verify(request.headers.get("X-Noctus-User-Assertion"), method=request.method,
                             path_with_query=request.url.path + (f"?{query}" if query else ""), body=corpo, org_id=org)
-        membro = await run_in_threadpool(svc.identidade.membro, org, a.user_id)
+        user_jwt = request.headers.get("X-Noctus-User-Jwt")
+        # The three checks of the door are independent reads, so they run at the same time (the wall time is the slowest one, not the sum);
+        # every one is still made on EVERY request -- nothing here is cached beyond the request, a revoked role is refused on the next call.
+        membro, grants, ok_aal2 = await run_in_threadpool(
+            run_parallel,
+            lambda: svc.identidade.membro(org, a.user_id),
+            lambda: svc.repo.ler_permissoes(org, a.user_id),                       # org-scoped capabilities (F2)
+            lambda: bool(user_jwt) and aal2(user_jwt, a.user_id))
         if membro is None:
             raise DomainError(403, "usuario_inativo")
-        user_jwt = request.headers.get("X-Noctus-User-Jwt")
-        ok_aal2 = bool(user_jwt) and await run_in_threadpool(aal2, user_jwt, a.user_id)
-        grants = await run_in_threadpool(svc.repo.ler_permissoes, org, a.user_id)       # org-scoped capabilities (F2)
         papel = resolver_papel(membro["papel"], grants)             # org owner => dono; org admin HOLDING processos.dono => dono
         return Caller(user_id=a.user_id, org_id=org, papel=papel, grants=frozenset(grants), aal2=ok_aal2)
 
