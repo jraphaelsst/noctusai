@@ -2740,6 +2740,78 @@ def _write_enqueue_attestation(runner, *, head: str, slug: str, branch: str, con
     return {"path": str(target)}
 
 
+def _default_event_fn(*a, **kw) -> None:
+    from tools.noctus.dev import gate_alignment
+    gate_alignment.record_event(*a, **kw)
+
+
+def _isolated_agent_worktree(git, worktree_path: str | None) -> dict[str, Any] | None:
+    """`{path, branch}` when `worktree_path` is a harness-isolated AGENT worktree (`.claude/worktrees/agent-*`, or
+    HEAD on `worktree-agent-*`), else None. Decided from `git worktree list`, never from the cwd of the MCP server."""
+    if not worktree_path:
+        return None
+    rc, out, _e = git("worktree", "list", "--porcelain")
+    want = os.path.realpath(worktree_path)
+    for wt in _parse_worktrees(out if rc == 0 else ""):
+        if os.path.realpath(wt.get("path", "")) != want:
+            continue
+        br = wt.get("branch", "")
+        br = br[len("refs/heads/"):] if br.startswith("refs/heads/") else None
+        name = os.path.basename(want)
+        if name.startswith("agent-") or (br or "").startswith("worktree-agent-"):
+            return {"path": want, "branch": br}
+    return None
+
+
+def _start_in_isolated_agent(git, *, base: dict[str, Any], iso: dict[str, Any], slug: str, branch: str, confirm: bool,
+                             remote: str, dev_branch: str, pointer_fn, project, brief, paths, agent, role, parent,
+                             event_fn) -> dict[str, Any]:
+    """`start` from INSIDE an isolated agent worktree: rename its own branch to `feat/<slug>` in place - never a
+    second worktree (which left the local `feat/<slug>` parked at the base, 2026-12-05)."""
+    cur = iso["branch"]
+    plan = {**base, "worktree": iso["path"], "renamed_in_place": True, "previous_branch": cur,
+            "would_create": f"rename {cur} -> {branch} in {iso['path']} (no second worktree)"}
+    if cur != branch and _resolve(git, _head_ref(branch)):
+        return {**plan, "status": "error", "exit_code": 1,
+                "error": f"{branch} already exists locally (held elsewhere); pick another slug or delete the stale ref."}
+    if not confirm:
+        return {**plan, "status": "planned", "exit_code": 0,
+                "message": f"will rename {cur} to {branch} in the caller's isolated worktree {iso['path']}. Pass confirm=True."}
+    if cur != branch:
+        rc, out, err = git("branch", "-m", branch, cwd=iso["path"])
+        if rc != 0:
+            return {**plan, "status": "error", "exit_code": 1, "error": f"branch rename failed: {(err or out).strip()}"}
+    rc, head, _e = git("rev-parse", "HEAD", cwd=iso["path"])
+    head = head.strip() if rc == 0 else ""
+    pointer = _pointer_claim(pointer_fn, branch=branch, base_ref=f"{remote}/{dev_branch}", commit=head[:9] or "HEAD",
+                             wt_path=iso["path"], slug=slug, project=project, brief=brief, paths=paths,
+                             agent=agent, role=role, parent=parent)
+    try:
+        if event_fn is not None:
+            event_fn("task-branch-isolated-start", "warn", kind="task_branch_start", target=slug,
+                     reason=f"start from isolated agent worktree: renamed {cur} -> {branch} in place (no second worktree)",
+                     source="task_branch")
+    except Exception:  # noqa: BLE001 - telemetry never changes the verdict
+        pass
+    return {**plan, "status": "started", "exit_code": 0, "already_existed": False, "pointer": pointer,
+            "message": (f"renamed {cur} -> {branch} in your own isolated worktree {iso['path']} (no second worktree: "
+                        f"the harness-isolated agent worktree IS the self-branch). Commit and push HEAD:{branch} from here; "
+                        "release_steward action=request files the delivery.")}
+
+
+def _request_evidence(slug: str, store=None) -> dict[str, Any]:
+    """The branch + head_sha the branch steward FILED for this slug (empty when none/unreadable). Enqueue judges
+    THAT delivery, never whatever the slug's local branch ref happens to hold (a stale ref parked at the dev
+    tip made enqueue answer `up_to_date` for 3 real deliveries, 2026-12-05)."""
+    try:
+        req = (store or _steward.StewardStore()).requests().get(slug) or {}
+    except Exception:  # noqa: BLE001 - unreadable outbox = no evidence; the local-ref path then applies
+        return {}
+    if req.get("status") in ("withdrawn", "deployed"):
+        return {}
+    return {"branch": req.get("branch") or None, "head_sha": req.get("head_sha") or None}
+
+
 def _request_verdict_ref(slug: str, branch: str | None = None, store=None) -> str | None:
     """The `verdict_ref` the branch steward filed with its request (delivery-contract item 5) - only when that request
     is for THIS branch: a request filed under the same slug for a different branch is not this branch's verdict."""
@@ -2821,7 +2893,8 @@ def _enqueue(git, runner, *, base: dict[str, Any], slug: str, branch: str, confi
              dev_branch: str, branch_prefix: str, pointer_fn, accept_unscored: str | None,
              slice_scores_reader, verdict_ref: str | None,
              deliverable_kwargs: dict[str, Any] | None, score: dict[str, Any] | None = None,
-             score_writer=None, recurrence_fn=None, today: _dt.date | None = None) -> dict[str, Any]:
+             score_writer=None, recurrence_fn=None, today: _dt.date | None = None,
+             request_head: str | None = None) -> dict[str, Any]:
     """`action='enqueue'` - a PURE PUSH (guardian spec, 2026-11-10).
 
     Verifies the delivery contract READ-ONLY (`release_steward.deliverable`), then pushes the exact
@@ -2835,10 +2908,19 @@ def _enqueue(git, runner, *, base: dict[str, Any], slug: str, branch: str, confi
     # remote-tracking refs may move (release-steward.md G1); FETCH_HEAD is not written
     git("fetch", remote, "--quiet", "--no-write-fetch-head")
     dev = _resolve(git, _dev_ref(remote, dev_branch))
-    head = _resolve(git, _head_ref(branch))
+    local_head = _resolve(git, _head_ref(branch))
+    head = local_head
+    if request_head:   # the filed evidence wins over the (shared, possibly stale) local ref
+        head = _resolve(git, f"{request_head}^{{commit}}")
+        if not head:
+            return {**base, "status": "error", "exit_code": 1,
+                    "error": (f"the steward request's head_sha {request_head[:12]} does not resolve here "
+                              f"(fetch it); refusing to judge {branch}'s local ref instead.")}
     if not dev or not head:
         return {**base, "status": "error", "exit_code": 1,
                 "error": f"cannot resolve {remote}/{dev_branch} or {branch}."}
+    if local_head and local_head != head:
+        base = {**base, "stale_local_ref": {"local": local_head, "judged": head}}
     ahead = _commits(git, dev, head)
     if not ahead and _is_ancestor(git, head, dev):
         return {**base, "status": "up_to_date", "exit_code": 0, "dev_sha": dev,
@@ -3157,8 +3239,18 @@ def task_branch(
     spike_exit: str | None = None,
     spike_record: dict[str, Any] | None = None,
     spike_ledger: Any = None,
+    worktree_path: str | None = None,
+    steward_store: Any = None,
+    event_fn: "Callable[..., None] | None" = None,
 ) -> dict[str, Any]:
     """`action` ∈ {status, start, enqueue, landed, integrate, cleanup, train, sync_primary}.
+
+    `worktree_path` (the caller's own worktree, like every tree-dependent tool): when `action='start'` is
+    called from inside a harness-isolated AGENT worktree (`.claude/worktrees/agent-*`, or HEAD on
+    `worktree-agent-*`) NO second worktree is created - the caller's own branch is renamed to `feat/<slug>`
+    in place and the pointer is claimed for it. A second worktree left the local `feat/<slug>` parked at the
+    base while the agent pushed from its own (the stale-local-ref class behind 4 false `landed` acks,
+    2026-12-05). Each in-place start is recorded as a gate event (`event_fn`, default gate_alignment).
 
     `enqueue` is a PURE PUSH (guardian spec, 2026-11-10): `git push origin
     <sha>:refs/heads/mq/<slug>--<sha7>` after the read-only delivery-contract
@@ -3381,6 +3473,12 @@ def task_branch(
                           "'..' segment and no leading '/'")}
     wt_path = f"{worktrees_dir}/{slug}" if slug else None
     explicit_branch = branch
+    request_head: str | None = None
+    if slug and action == "enqueue" and (run is None or steward_store is not None):
+        _ev = _request_evidence(slug, steward_store)
+        request_head = _ev.get("head_sha")
+        if not explicit_branch and _ev.get("branch"):
+            explicit_branch = _ev["branch"]   # the request names its branch (e.g. feat/x-impl), not feat/<slug>
     branch = f"{branch_prefix}{slug}" if slug else None
     if action == "start" and slug and explicit_branch == f"{_spec_trace.SPIKE_PREFIX}{slug}":
         branch = explicit_branch  # spike track construction leg: start spike/<slug> (never enqueued, see spec_trace)
@@ -3418,7 +3516,7 @@ def task_branch(
             score=score, score_writer=score_writer, recurrence_fn=recurrence_fn, today=andon_today,
             verdict_ref=verdict_ref if verdict_ref is not None else (
                 _request_verdict_ref(slug, branch) if run is None else None),
-            deliverable_kwargs=deliverable_kwargs)
+            deliverable_kwargs=deliverable_kwargs, request_head=request_head)
     if slug and action == "integrate" and wt_resolved_from == "canonical":
         _listed = [w.get("path", "") for w in _parse_worktrees(_wl0 if _rc_wl0 == 0 else "")]
         if _listed and not any(q == wt_path or q.rstrip("/").endswith("/" + wt_path.strip("/"))
@@ -3490,6 +3588,13 @@ def task_branch(
                         "reason": (f"spike(s) past the {_spec_trace.SPIKE_TIMEBOX_DAYS}-day timebox: "
                                    f"{', '.join(r['branch'] for r in _old)}. Discard them first: task_branch "
                                    "action=cleanup branch=<spike> spike_exit='learning|spec|dropped: ...'.")}
+        _iso = _isolated_agent_worktree(git, worktree_path)
+        if _iso is not None:
+            _evt = event_fn if event_fn is not None else (_default_event_fn if run is None else None)
+            return _start_in_isolated_agent(
+                git, base=base, iso=_iso, slug=slug, branch=branch, confirm=confirm, remote=remote,
+                dev_branch=dev_branch, pointer_fn=pointer_fn, project=project, brief=brief, paths=paths,
+                agent=agent, role=role, parent=parent, event_fn=_evt)
         plan = {**base, "base_sha": dev, "would_create": f"worktree {wt_path} on {branch} @ {dev[:9]}"}
 
         # resolve absolute PRIMARY tree + worktree roots for env-wiring (lazy:

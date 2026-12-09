@@ -307,8 +307,10 @@ def _remote_head_if_ahead(branch: str, local: str) -> str | None:
 def git_landed_check(cwd: Path | str | None = None, base: str = "origin/dev") -> Callable[[str, str | None], dict[str, Any]]:
     """Real seam for `StewardStore.landed_check`: is a delivery already in `base`?
 
-    Resolves refs/heads/<branch>, then refs/remotes/origin/<branch>, then `head_sha`; the first that
-    resolves is judged with `git cherry <base> <ref>` - zero '+' lines means every commit is already
+    Judges the request's `head_sha` when given (an unresolvable one is `unresolvable`, never another ref);
+    without one, `refs/remotes/origin/<branch>` then the local `refs/heads/<branch>` LAST. A local ref
+    that disagrees with the judged sha is reported as `stale_local_ref`, never decided from. The judged sha
+    is checked with `git cherry <base> <ref>` - zero '+' lines means every commit is already
     in base (method=cherry). When cherry leaves commits unmatched, falls back to post-image blob equality
     (method=post_image), then a clean re-merge onto base that yields base's own tree (method=merge_tree),
     then `git range-diff` (method=range_diff); a partial match is state=uncertain with
@@ -379,21 +381,33 @@ def git_landed_check(cwd: Path | str | None = None, base: str = "origin/dev") ->
             base_tip = _rev(base)
             if not base_tip:
                 return {"state": "unresolvable", "reason": f"{base} not resolvable"}
-            sha = None
-            for ref in (f"refs/heads/{branch}", f"refs/remotes/origin/{branch}", head_sha or ""):
-                sha = _rev(ref) if ref else None
-                if sha:
-                    break
+            # The request's own evidence comes FIRST. A local `refs/heads/<branch>` is the LAST resort: it is
+            # shared by every worktree of the clone and goes stale (a second worktree holds it at the dev tip
+            # while the real work is pushed from another), and `git cherry` of a ref AT the tip is empty = a
+            # false "landed" (2026-12-05, 4x in 12 h).
+            local = _rev(f"refs/heads/{branch}")
+            if head_sha:
+                sha = _rev(head_sha)
+                if not sha:
+                    return {"state": "unresolvable",
+                            "reason": f"head_sha {head_sha[:12]} does not resolve here (fetch it); not judging a different ref"}
+            else:
+                sha = _rev(f"refs/remotes/origin/{branch}") or local
             if not sha:
                 return {"state": "unresolvable", "reason": f"neither {branch} nor head_sha resolve"}
+            stale = {"local": local, "judged": sha} if local and local != sha else None
             cherry = _git("cherry", base, sha)
             if cherry.returncode != 0:
                 return {"state": "unresolvable", "reason": (cherry.stderr or "git cherry failed").strip()[:200]}
             anc = _git("merge-base", "--is-ancestor", sha, base_tip)
             dev_sha = sha if anc.returncode == 0 else base_tip
             if any(ln.startswith("+") for ln in cherry.stdout.splitlines()):
-                return _fallback(sha, base_tip)
-            return {"state": "landed", "dev_sha": dev_sha, "method": "cherry"}
+                res = _fallback(sha, base_tip)
+            else:
+                res = {"state": "landed", "dev_sha": dev_sha, "method": "cherry"}
+            if stale:
+                res["stale_local_ref"] = stale   # reported, never decided from
+            return res
         except (OSError, subprocess.SubprocessError) as exc:
             return {"state": "unresolvable", "reason": str(exc)[:200]}
     return check
@@ -701,7 +715,10 @@ class StewardStore:
             if ev.get("event") == "request":
                 cur = state.get(slug)
                 same_head = bool(cur) and bool(ev.get("head_sha")) and cur.get("head_sha") == ev.get("head_sha")
-                if cur and cur["status"] in _ADVANCED and same_head:
+                # An auto-reconcile closure is a git-derived GUESS, not the steward's ack: a re-request at the same
+                # head is evidence against it and re-opens (the steward's own ack of that head stays authoritative).
+                guessed = bool(cur) and cur.get("acked_by") == "auto-reconcile"
+                if cur and cur["status"] in _ADVANCED and same_head and not guessed:
                     cur["rerequested_at"] = ev["ts"]  # nothing new to ship
                     continue
                 state[slug] = {

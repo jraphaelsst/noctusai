@@ -203,8 +203,15 @@ After a machine reboot sessions return under NEW names, so a name is not an iden
   consent. `KB § PATTERNS/devops/prod-exposure-consent.md` § Consent phase.
 - **Parked branches must not hold a migration number**: renumber (`next_migration_number`) before reviving one.
 - **Auto-reconcile (2026-11-17, owner: "he should be marking done tasks. this is a drift").** Reporting `already_landed` was not enough: acking depended on the steward remembering. `StewardStore.auto_reconcile()` now runs at the top of `inbox`, `status`, `mine` and every merge-queue watch tick (`steward_feed.StewardFeed.tick` -> `AUTO-LANDED <slug>` line), using the SAME `_partition` judgement as `reconcile` (one landed-detector). Every open request whose head is in origin/dev is acked `landed` with its dev_sha, `acked_by=auto-reconcile`, no lease needed (the fact is git-derived). `uncertain`/`unresolvable` are never auto-acked. Idempotent (a landed row is closed). Telemetry: an `auto_reconcile` row (count, slugs, methods) per pass in `release-steward.ndjson`; `inbox.auto_reconciled` / `status.outbox.auto_reconciled` report it. Backstop test: `test_auto_reconcile_is_idempotent_audited_and_leaseless`. Manual `reconcile` stays for the leftovers.
-- **Inbox reconcile detection.** `inbox`/`status` judge each request against `origin/dev` (ref order: `<branch>`,
-  `origin/<branch>`, `head_sha`) with three methods, recorded per outcome as `method`:
+- **Reconcile judges the REQUEST'S head, never a local ref (2026-12-05, 4 false `landed` + 3 false enqueue `up_to_date` in 12 h).**
+  A local `refs/heads/<branch>` is shared by every worktree of the clone and goes stale (an isolated agent's second `task_branch start`
+  worktree held it at the dev tip), so `git cherry` printed nothing and an unlanded delivery was acked `landed`. Order now: the request's
+  `head_sha` (unresolvable -> `unresolvable`, never another ref), else `origin/<branch>`, local LAST; a disagreeing local ref is reported
+  as `stale_local_ref`, never decided from. A re-request at the same head RE-OPENS a request `acked_by=auto-reconcile` (a git-derived
+  guess; the steward's own ack stays authoritative). `task_branch enqueue` reads the request's `branch` + `head_sha` the same way.
+  Tests: `test_release_steward_head_first.py`, `test_task_branch_isolated_start.py`.
+- **Inbox reconcile detection.** `inbox`/`status` judge each request against `origin/dev` (ref order: the request's `head_sha`,
+  `origin/<branch>`, local `<branch>` last) with three methods, recorded per outcome as `method`:
   1. `cherry` - `git cherry`: zero `+` lines (patch-ids all present) => `already_landed`.
   2. `post_image` - when cherry leaves commits unmatched (rebase with conflict resolution, squash, `--no-ff` train
      all change patch-ids): for every file the branch changes vs its merge-base, dev's blob equals the branch head's
