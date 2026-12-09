@@ -380,9 +380,10 @@ def test_a_send_that_ended_dead_is_given_back_to_the_count():
 
 
 def test_two_ticks_at_once_send_once():
-    """Forced overlap: the first tick is parked INSIDE the handler while a second tick runs to the end. With the organ's lease the second
-    finds nothing to claim (one handler call, one e-mail); without it, it claims the same run (two calls). A barrier makes the overlap
-    certain instead of hoping the scheduler of the OS produces it."""
+    """Forced overlap: the first tick is parked INSIDE the handler while a second tick runs to the end. What keeps the second out is the
+    organ's EVENT CLAIM (the first tick's events are already `claimed`, so the second finds nothing pending) with the unique live-run key
+    `uq_ain_runs_live` behind it; the inbox lease alone does NOT (removing only the lease check changes nothing, measured on a scratch copy
+    of the organ). One handler call, one e-mail. The parking makes the overlap certain instead of hoping the OS scheduler produces it."""
     import threading
 
     w = World(mode="auto")
@@ -401,7 +402,7 @@ def test_two_ticks_at_once_send_once():
     w.host.handler = parked
     first = threading.Thread(target=lambda: asyncio.run(run_tick(db=w.db, pepper=PEPPER, clock=w.clock, host=w.host)))
     first.start()
-    assert inside.wait(5)                                                     # the first tick is inside the handler, lease held
+    assert inside.wait(5)                                                     # the first tick is inside the handler, its events claimed
     asyncio.run(run_tick(db=w.db, pepper=PEPPER, clock=w.clock, host=w.host))  # the second tick, entirely, meanwhile
     release.set()
     first.join(10)
@@ -535,7 +536,7 @@ def test_a_routine_that_stays_stopped_is_told_once_the_transport_works_again():
     assert mail.sent == []
     transport_up["on"] = True
     for _ in range(12 * 14):                                                  # the transport is back; the routine is still stopped
-        w.db.set_rpc_data("platform_watch_routines", [routine(status="ok", last=timedelta(hours=3), at=w.clock.t - timedelta(hours=3))])
+        w.db.set_rpc_data("platform_watch_routines", [routine(status="ok", last=timedelta(hours=3), at=NOW)])
         w.tick()
         w.clock.advance(minutes=5)
     assert len(mail.sent) >= 1
@@ -543,7 +544,7 @@ def test_a_routine_that_stays_stopped_is_told_once_the_transport_works_again():
 
 def test_a_quiet_week_followed_by_auto_still_tells_a_routine_that_stays_stopped():
     w = World(mode="quiet")
-    stopped = lambda: w.db.set_rpc_data("platform_watch_routines", [routine(status="ok", last=timedelta(hours=3), at=w.clock.t - timedelta(hours=3))])
+    stopped = lambda: w.db.set_rpc_data("platform_watch_routines", [routine(status="ok", last=timedelta(hours=3), at=NOW)])
     for _ in range(12 * 8):
         stopped()
         w.tick()
@@ -681,3 +682,52 @@ def test_every_fired_timer_of_a_batch_is_judged_not_only_the_last(order):
     w.clock.advance(minutes=16)
     w.tick()
     assert len(w.mail.sent) == 1
+
+
+def test_a_judgment_reads_the_counts_once():
+    """N5: the told count and the day's count come from ONE read of the runs per judgment (the handler used to read them twice)."""
+    from app.services.platform_watch.rules import DbFacts
+
+    w = World(mode="auto")
+    w.live = {"sw_tick": "error"}                                             # failing, but nothing for the COLLECTION to file
+    _file_event_directly(w)
+    w.tick()
+    w.clock.advance(minutes=16)
+    calls = []
+    real = DbFacts._counted
+    DbFacts._counted = lambda self: (calls.append(1), real(self))[1]
+    try:
+        w.tick()
+    finally:
+        DbFacts._counted = real
+    assert len(w.mail.sent) == 1 and len(calls) == 1
+
+
+def test_an_unsupported_send_mode_is_refused_by_the_validator_the_admin_write_must_call():
+    from app.services.platform_watch.job import UnsupportedSendMode, check_send_mode
+
+    check_send_mode("quiet")
+    check_send_mode("auto")
+    with pytest.raises(UnsupportedSendMode):
+        check_send_mode("approval")
+
+
+def test_a_missing_email_transport_is_retried_not_declared_dead():
+    """N2: the transport is down for the FIRST attempt only. 'Not sent' is retried by the outbox, so the mail leaves within the hour; read as
+    'uncertain' it would be a dead letter and nothing would be sent until the next six-hour bucket."""
+    mail = FakeOwnerEmailTransport()
+    real = partial(notify_owner, gate=FakeNotificationGate("core"), recipients=FakeOwnerRecipientSource([OwnerRecipient("+5511900000000", email=OWNER_EMAIL)]),
+                   transport=FakeOwnerLineTransport(), email_transport=mail)
+    calls = []
+
+    def notify(*a, **k):
+        calls.append(1)
+        return SimpleNamespace(status="failed", reason=REASON_NO_EMAIL_TRANSPORT) if len(calls) == 1 else real(*a, **k)
+
+    w = World(mode="auto", notify=notify)
+    w.fail_one()
+    w.confirm()
+    for _ in range(12 * 2):                                                   # two hours of ticks after the verdict
+        w.tick()
+        w.clock.advance(minutes=5)
+    assert len(mail.sent) == 1 and len(calls) == 2
