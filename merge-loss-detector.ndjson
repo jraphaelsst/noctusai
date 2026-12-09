@@ -182,3 +182,4 @@
 {"ts": "2026-12-09T04:47:40.920503+00:00", "merge_sha": "MERGE_HEAD", "files": [], "dropped_count": 0, "mode": "shadow", "verdict": "clean"}
 {"ts": "2026-12-09T04:47:56.085046+00:00", "merge_sha": "MERGE_HEAD", "files": [], "dropped_count": 0, "mode": "shadow", "verdict": "clean"}
 {"ts": "2026-12-09T16:38:56.110093+00:00", "merge_sha": "MERGE_HEAD", "files": [], "dropped_count": 0, "mode": "shadow", "verdict": "clean"}
+{"ts": "2026-12-09T23:00:14.649817+00:00", "merge_sha": "MERGE_HEAD", "files": ["products/assistant/frontend/src/pages/processos/RegistrarProposta.tsx"], "dropped_count": 0, "mode": "shadow", "verdict": "clean"}
