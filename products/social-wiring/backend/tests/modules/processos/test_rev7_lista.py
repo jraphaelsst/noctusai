@@ -69,7 +69,7 @@ def test_l3_the_list_makes_a_constant_number_of_calls(user):
     assert (n1, n2) == (3, 24)
     assert sum(c1.values()) == sum(c2.values()), (dict(c1), dict(c2))
     assert c2["store.load"] == 0 and c2["repo.ler_financeiro"] == 0 and c2["repo.ler_imovel"] == 0, dict(c2)
-    assert sum(c2.values()) <= 12, dict(c2)
+    assert sum(c2.values()) <= 13, dict(c2)       # 13: the open-cases read (X1) is one more bounded read, whatever the count
 
 
 def test_l3_a_case_written_a_moment_ago_is_in_the_very_next_list():
@@ -211,3 +211,48 @@ def test_an_accepted_sale_does_not_stay_late_for_the_old_proposal_deadline():
     assert item["prazo_situacao"] != "atrasado"
     assert pid not in [i["processo_id"] for i in lista["data"]], "accepted: the old proposal deadline no longer makes it late"
     assert lista["meta"]["contadores"]["atrasados"] == lista["total"] == 0
+
+
+def test_an_old_open_overdue_case_is_not_pushed_out_of_the_list_by_more_than_max_fold_newer_closed_ones():
+    """X1: the staff list folded the MAX_FOLD most recently moved cases, closed ones included, so above that the OLDEST open (likeliest late)
+    case dropped out of the list and of the late counter. The open set is now its own read (`repo.listar_indice_abertos`)."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.modules.processos.service import MAX_FOLD
+
+    relogio = {"agora": datetime(2026, 12, 1, 15, 0, tzinfo=timezone.utc)}
+    m = Mundo(clock=lambda: relogio["agora"])
+    velho = m.registrar(imovel_codigo="AP001")                  # old, open, its "Avaliar proposta" day passes
+    relogio["agora"] += timedelta(days=5)
+    for i in range(MAX_FOLD + 1):                               # more newer cases than one fold, all closed
+        pid = m.registrar(imovel_codigo="AP002", comprador_nome=f"Comprador {i}")
+        m.ok(pid, "proposta_recusada", {"motivo": "teste"})
+    assert velho not in [r["processo_id"] for r in m.repo.listar_indice(ORG, limite=MAX_FOLD)], "the premise: the recent-200 read drops it"
+    lista = m.get("?filtro=atrasados").json()
+    assert [i["processo_id"] for i in lista["data"]] == [velho]
+    assert lista["meta"]["contadores"]["atrasados"] == 1
+    assert velho in [i["processo_id"] for i in m.get("").json()["data"]]
+    rows, truncado = m.repo.listar_indice_abertos(ORG)
+    assert [r["processo_id"] for r in rows] == [velho] and truncado is False
+    assert m.repo.listar_indice_abertos(ORG, teto=0) == ([], True)
+
+
+def test_the_supabase_open_index_read_filters_open_pages_and_flags_the_overflow():
+    paginas: list[tuple[int, int]] = []
+    filtros: list[tuple] = []
+    linhas = [{"processo_id": f"00000000-0000-4000-8000-{n:012d}", "org_id": ORG} for n in range(7)]
+
+    class Q:
+        def select(self, *_): return self
+        def eq(self, *a): filtros.append(a); return self
+        def order(self, *_, **__): return self
+        def range(self, a, b): paginas.append((a, b)); self.a, self.b = a, b; return self
+        def execute(self): return type("R", (), {"data": linhas[self.a:self.b + 1]})()
+
+    class Client:
+        def table(self, _): return Q()
+
+    from app.modules.processos.repo import SupabaseProcessoRepo
+    rows, truncado = SupabaseProcessoRepo(Client()).listar_indice_abertos(ORG, teto=5)
+    assert len(rows) == 5 and truncado is True and paginas == [(0, 999)]
+    assert ("terminal", False) in filtros and ("arquivado", False) in filtros
