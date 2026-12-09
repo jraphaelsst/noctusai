@@ -69,9 +69,7 @@ def test_the_fake_store_mirrors_every_unique_index_of_the_ddl():
 def test_the_registry_entry_once_wired_matches_the_generator():
     from noctusai_seed.organs import ORGAN_REGISTRY, organ_guard_probes, organ_migration_sql
 
-    if "outbox" not in ORGAN_REGISTRY:
-        # pending registration: see NOC-REMEDIATE[outbox-organ-registration] in noctusai_lib/domain/outbox/__init__.py
-        pytest.skip("outbox not yet registered in noctusai_seed.organs (registration line handed to the orchestrator)")
+    assert "outbox" in ORGAN_REGISTRY  # registered (was NOC-REMEDIATE[outbox-organ-registration]); no skip: a missing one must fail
     assert organ_migration_sql("outbox", SCHEMA) == outbox_migration(OutboxConfig(schema=SCHEMA))
     assert {p.probe_key for p in organ_guard_probes("outbox", SCHEMA)} == {p.probe_key for p in outbox_guard_probes(SCHEMA)}
 
