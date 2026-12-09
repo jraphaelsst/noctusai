@@ -227,6 +227,13 @@ def test_off_collects_nothing_runs_nothing_and_sends_nothing():
     assert w.mail.sent == [] and w.line.sent == []
 
 
+def test_a_switch_row_that_is_off_skips_and_never_needs_a_pepper():
+    db = MockSupabaseClient()
+    db.set_table_data("ain_switches", [{"org_id": wiring.host_org_id(AGENT_KEY), "agent_key": AGENT_KEY, "enabled": False, "send_mode": "quiet"}])
+    with pytest.raises(SkipRun):                                              # a row that exists but is off is off, not "on with no pepper"
+        asyncio.run(run_tick(db=db, pepper="", clock=Clock()))
+
+
 def test_the_real_path_skips_before_it_needs_the_pepper_and_is_loud_once_on():
     db = MockSupabaseClient()
     db.set_table_data("ain_switches", [])

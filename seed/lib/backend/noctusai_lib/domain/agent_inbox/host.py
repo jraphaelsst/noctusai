@@ -196,7 +196,7 @@ def open_host(agent_key: str, *, registry: AgentRegistry, schema: str, db: Any, 
     `host` is for tests (a host already built on Fakes): its own store is read instead."""
     if host is None:
         org = org_id or host_org_id(agent_key)
-        enabled, mode = switch_state(db, config=registry.get(agent_key).config, org_id=org, agent_key=agent_key)
+        enabled, mode = switch_state(db, config=replace(registry.get(agent_key).config, schema=schema), org_id=org, agent_key=agent_key)
         if not enabled:
             return None
         host = build_host(agent_key, registry=registry, schema=schema, db=db, pepper=pepper, clock=clock, org_id=org)
@@ -208,8 +208,10 @@ def open_host(agent_key: str, *, registry: AgentRegistry, schema: str, db: Any, 
     return host
 
 
-def active_product_slugs(db: Any, *, host_slug: str) -> set[str]:
+def active_product_slugs(db: Any, *, host_slug: str, catalog_schema: Optional[str] = "public") -> set[str]:
     """Catalog-active products (`public.products.ativo`) plus the hosting product itself. An asleep product (`ativo=false`) is not in it:
-    an agent that reads or reports on a product asks this first."""
-    rows = db.table("products").select("slug, ativo").execute().data or []
+    an agent that reads or reports on a product asks this first. The catalog lives in `public`: a product's admin client is usually pinned
+    to its own schema, so the read is addressed to `catalog_schema` explicitly (`None` = use the client as given, for a client already on `public`)."""
+    scoped = db.schema(catalog_schema) if catalog_schema else db
+    rows = scoped.table("products").select("slug, ativo").execute().data or []
     return {str(r["slug"]) for r in rows if r.get("ativo") and r.get("slug")} | {host_slug}

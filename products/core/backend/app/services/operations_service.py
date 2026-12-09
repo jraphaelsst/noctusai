@@ -101,7 +101,7 @@ def overdue_since(job: dict, last_started: Optional[datetime], now: datetime) ->
 
 def active_product_slugs(db: Any) -> set[str]:
     """Catalog-active products (`public.products.ativo`) plus core itself (the seed's helper, with core as the host)."""
-    return _seed_active_product_slugs(db, host_slug=CORE_SLUG)
+    return _seed_active_product_slugs(db, host_slug=CORE_SLUG, catalog_schema=None)  # core's client is already on `public`
 
 
 def _run_summary(row: Optional[dict]) -> Optional[dict]:

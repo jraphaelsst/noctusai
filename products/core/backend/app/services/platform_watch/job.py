@@ -19,7 +19,7 @@ from datetime import datetime
 from typing import Any, Callable, Optional
 
 from noctusai_lib.api.scheduler import SkipRun
-from noctusai_lib.domain.agent_inbox.host import UnsupportedSendMode, open_host  # noqa: F401  (UnsupportedSendMode: the job's public name)
+from noctusai_lib.domain.agent_inbox.host import UnsupportedSendMode, open_host
 from noctusai_lib.domain.agent_inbox.host import check_send_mode as seed_check_send_mode
 from noctusai_lib.primitives.timeutil import now_utc
 
@@ -31,6 +31,7 @@ from app.services.platform_watch.sources import AGENT_KEY, SupabaseWatchReader, 
 logger = logging.getLogger(__name__)
 _WORKER = f"core:{uuid.uuid4().hex[:8]}"
 SUPPORTED_MODES = ("quiet", "auto")
+__all__ = ["SUPPORTED_MODES", "UnsupportedSendMode", "check_send_mode", "run_tick"]  # UnsupportedSendMode: the job's public name
 
 
 def check_send_mode(mode: str) -> None:
