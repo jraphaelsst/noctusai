@@ -945,7 +945,9 @@ def _h_proxima_acao(evento: str, body: Mapping[str, Any], p: Processo, caller: C
         d.eventos.append((evento, {"trilha": chave}))
         return d
     prazo = body.get("prazo")
-    if prazo is not None and (not _data_ok(prazo) or prazo < ctx.hoje.isoformat()):
+    atual = (p.proxima_acao_proposta if chave == "proposta" else (p.trilhas[chave].proxima_acao if chave in p.trilhas else None)) or {}
+    mantem = prazo is not None and prazo == atual.get("prazo")        # the same date that is already there (an overdue one) is kept, not "chosen in the past"
+    if prazo is not None and not mantem and (not _data_ok(prazo) or prazo < ctx.hoje.isoformat()):
         raise invalid("prazo_no_passado" if _data_ok(prazo) else "campo_invalido", chave="prazo")
     if chave == "proposta":                      # proposal phase: unchanged, a responsible and a text are asked
         for k in ("responsavel_user_id", "texto"):

@@ -16,9 +16,9 @@ afterEach(() => { cleanup(); setProcessosApi(null); window.localStorage.clear();
 
 const amanha = (n: number): string => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 
-async function abrir(livre: string | null = null) {
+async function abrir(livre: string | null = null, dias = 2) {
   const f = structuredClone(dados("ficha_em_andamento"));
-  f.trilhas.sinal.proxima_acao = { texto: livre ?? "Prazo: Sinal", responsavel: null, prazo: amanha(2), prazo_situacao: "no_prazo", ...(livre ? { livre: true } : {}) };
+  f.trilhas.sinal.proxima_acao = { texto: livre ?? "Prazo: Sinal", responsavel: null, prazo: amanha(dias), prazo_situacao: dias < 0 ? "atrasado" : "no_prazo", ...(livre ? { livre: true } : {}) };
   const enviados: { evento: string; body: Record<string, unknown> }[] = [];
   const base = adaptador({ ficha: "ficha_em_andamento", over: {
     ficha: async () => f,
@@ -69,6 +69,17 @@ describe("the two icons of a sale", () => {
     await waitFor(() => expect(enviados).toHaveLength(1));
     expect(enviados[0]!.body).toMatchObject({ trilha: "sinal", texto: "Combinar a assinatura do sinal" });
     expect(String(enviados[0]!.body.prazo) >= amanha(0)).toBe(true);
+  });
+
+  it("changing only the wording keeps an overdue date (it is resent, never dropped)", async () => {
+    const { agora, enviados, f } = await abrir("Cobrar o comprador", -3);
+    ator.click(within(agora).getByRole("button", { name: "Escrever o próximo passo" }));
+    const gaveta = await screen.findByTestId("gaveta");
+    ator.type(within(gaveta).getByRole("textbox"), "Cobrar o comprador pelo WhatsApp");
+    fireEvent.submit(within(gaveta).getByRole("textbox").closest("form")!);
+    await waitFor(() => expect(enviados).toHaveLength(1));
+    expect(enviados[0]!.body).toMatchObject({ trilha: "sinal", prazo: f.trilhas.sinal.proxima_acao.prazo, texto: "Cobrar o comprador pelo WhatsApp" });
+    expect(String(enviados[0]!.body.prazo) < amanha(0)).toBe(true);
   });
 
   it("an ended sale and a corretor get no icons", async () => {

@@ -76,7 +76,7 @@ function GavetaProximoPasso({ caso, aoFechar, aoFeito }: { caso: Caso; aoFechar:
   const [texto, setTexto] = useState(inicial);
   const s = useSalvar(caso, aoFeito, aoFechar);
   const limpo = texto.trim();
-  const prazo = caso.proximaAcao?.prazo && caso.proximaAcao.prazo >= hojeIso() ? caso.proximaAcao.prazo : null;     // a past date is not resent: the server refuses it
+  const prazo = caso.proximaAcao?.prazo ?? null;     // the date stays as it is, overdue or not: changing the wording never drops it (the server accepts the same date back)
   const padrao = caso.agora?.frase ?? null;
   return (
     <Gaveta aberta aoFechar={aoFechar} titulo="Próximo passo desta venda" sujo={limpo !== inicial.trim()} formId={formId} principal="Salvar" ocupado={s.ocupado} bloquear={!limpo || limpo === inicial.trim()}>

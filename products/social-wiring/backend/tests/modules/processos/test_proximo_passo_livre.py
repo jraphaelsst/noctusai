@@ -5,6 +5,8 @@ changes, the standard steps stay the same, and clearing the text restores the st
 """
 from __future__ import annotations
 
+from datetime import timedelta
+
 from .test_rev8_metricas import GILSON, mundo_com_responsavel
 
 
@@ -62,3 +64,17 @@ def test_um_passo_padrao_devolve_o_texto_padrao_e_mantem_a_data():
     f2 = m.get(f"/{pid}", GILSON).json()["data"]
     pa = f2["trilhas"][trilha]["proxima_acao"]
     assert pa and "livre" not in pa and pa["prazo"] == "2026-12-12" and pa["texto"] != "Combinar com a assessoria"
+
+
+def test_so_o_texto_muda_e_a_data_vencida_continua_a_mesma():
+    m = mundo_com_responsavel()
+    pid = m.processo_em_andamento(imovel_codigo="AP001")
+    trilha = _principal(m, pid)[0]["etapa_principal"]["trilha"]
+    m.ok(pid, "proxima_acao_definida", {"trilha": trilha, "prazo": "2026-12-08", "texto": "Ligar para o banco"})
+    inicio = m.servico.clock()
+    m.servico.clock = lambda: inicio + timedelta(days=5)                                      # the world's day moves on: the date is now in the past
+    m.ok(pid, "proxima_acao_definida", {"trilha": trilha, "prazo": "2026-12-08", "texto": "Ligar para o banco de novo"})
+    pa = _principal(m, pid)[1]
+    assert pa["texto"] == "Ligar para o banco de novo" and pa["prazo"] == "2026-12-08" and pa["livre"] is True
+    r = m.comando(pid, "proxima_acao_definida", {"trilha": trilha, "prazo": "2026-12-09", "texto": "x"})   # a different past date is still refused
+    assert r.status_code == 422
