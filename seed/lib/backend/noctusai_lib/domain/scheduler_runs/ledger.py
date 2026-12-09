@@ -62,7 +62,9 @@ def sanitize_error(text: Optional[str], *, max_chars: int = ERROR_MAX_CHARS) -> 
     """Redact secrets / e-mails and cap the length of a run's error text."""
     if not text:
         return None
-    out = str(text)
+    # Cut BEFORE redacting: the patterns scan the whole text (the key-prefix one is quadratic on a long `a_a_a_...` run), so a huge error
+    # must not reach them. The window is wider than the final cap so a secret straddling the cut is still redacted; then cut again.
+    out = str(text)[: max_chars * 4]
     for pattern, repl in _REDACTIONS:
         out = pattern.sub(repl, out)
     out = " ".join(out.split())

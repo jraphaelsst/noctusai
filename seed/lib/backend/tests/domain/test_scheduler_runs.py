@@ -149,6 +149,17 @@ def test_error_text_redacts_secret_keys_that_follow_an_underscore_word():
     assert "limit=5" in out  # the rest of the text is kept
 
 
+@pytest.mark.parametrize("big", ["a_" * 24_000, "A" * 48_000, "k_a" * 16_000 + "=x"], ids=["underscore-run", "base64url-run", "prefix-run"])
+def test_a_huge_error_text_is_redacted_quickly(big):
+    """The redaction patterns scan the whole text, so the text is cut first: 48 KB used to take tens of seconds on an underscore run.
+    The limit is deliberately generous (an order of magnitude over the normal cost) so it fails only on a real regression."""
+    import time
+
+    t0 = time.monotonic()
+    out = sanitize_error(big)
+    assert time.monotonic() - t0 < 2.0 and out is not None and len(out) <= 1000
+
+
 def test_factory_without_core_client_is_the_fake():
     assert isinstance(make_run_ledger("p", None), FakeRunLedger)
     assert isinstance(make_run_ledger("p", lambda: None), SupabaseRunLedger)
