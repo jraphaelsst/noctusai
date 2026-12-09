@@ -54,24 +54,31 @@ html[data-theme="dark"] [data-surface="site"] {
 }
 
 /* ---------- Base / reset ----------
-   Element rules are `:where()`-wrapped (specificity 0) so the Tailwind utilities of the landing
-   organs always win over them; they only style the legacy `nx-*` pages. */
-:where([data-surface="site"]) * { box-sizing: border-box; }
-:where([data-surface="site"]) {
-  min-height: 100vh;
-  line-height: 1.6;
+   These element rules only style the legacy `nx-*` pages; the Tailwind utilities of the landing
+   organs must always win over them. Specificity alone cannot guarantee that: Tailwind v4 emits its
+   utilities inside `@layer utilities`, and an UNLAYERED rule beats every layered rule regardless of
+   specificity. Unlayered, `a { color: inherit }` overrode `text-primary-foreground` on every
+   link-styled button (dark text on the grey action fill, 2.9:1 — fails WCAG AA 4.5:1) and the `h2`
+   size overrode `text-sm` on the footer column titles. Inside `@layer base` they sit after
+   Tailwind's preflight (this file is imported after tailwind.css) and below every utility. */
+@layer base {
+  :where([data-surface="site"]) * { box-sizing: border-box; }
+  :where([data-surface="site"]) {
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+  :where([data-surface="site"]) :is(h1, h2, h3) {
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    margin: 0 0 0.5em 0;
+  }
+  :where([data-surface="site"]) h1 { font-size: clamp(32px, 5vw, 52px); }
+  :where([data-surface="site"]) h2 { font-size: clamp(24px, 4vw, 36px); }
+  :where([data-surface="site"]) h3 { font-size: 16px; }
+  :where([data-surface="site"]) p { margin: 0 0 1em 0; color: var(--fg-muted); }
+  :where([data-surface="site"]) a { color: inherit; text-decoration: none; }
 }
-:where([data-surface="site"]) :is(h1, h2, h3) {
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-  margin: 0 0 0.5em 0;
-}
-:where([data-surface="site"]) h1 { font-size: clamp(32px, 5vw, 52px); }
-:where([data-surface="site"]) h2 { font-size: clamp(24px, 4vw, 36px); }
-:where([data-surface="site"]) h3 { font-size: 16px; }
-:where([data-surface="site"]) p { margin: 0 0 1em 0; color: var(--fg-muted); }
-:where([data-surface="site"]) a { color: inherit; text-decoration: none; }
 [data-surface="site"] .nx-display { font-size: clamp(32px, 5vw, 52px); line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; }
 [data-surface="site"] .nx-accent-word { color: var(--fg-muted); }
 [data-surface="site"] .nx-mono {
@@ -89,18 +96,27 @@ html[data-theme="dark"] [data-surface="site"] {
   margin-bottom: 12px;
 }
 
-/* ---------- Layout ---------- */
+/* ---------- Layout ----------
+   `.nx-container` mirrors the landing organs' container (`wrapClass` in
+   `@noctusai/lib/marketing/shared.tsx`: `mx-auto w-full max-w-6xl px-4 sm:px-6`) so legacy
+   sections line up with the organ sections on the same page instead of jumping to a wider grid.
+   `.nx-section` sets only the BLOCK padding: pages put both classes on one element
+   (About, NotFound), and a `padding` shorthand there zeroed the container's side padding. */
 [data-surface="site"] .nx-container {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 0 16px;
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-inline: 16px;
+}
+@media (min-width: 640px) {
+  [data-surface="site"] .nx-container { padding-inline: 24px; }
 }
 [data-surface="site"] .nx-section {
-  padding: 96px 0;
+  padding-block: 96px;
   border-top: 1px solid var(--hairline);
 }
 @media (min-width: 768px) {
-  [data-surface="site"] .nx-section { padding: 160px 0; }
+  [data-surface="site"] .nx-section { padding-block: 160px; }
 }
 [data-surface="site"] .nx-skip-link {
   position: absolute;
