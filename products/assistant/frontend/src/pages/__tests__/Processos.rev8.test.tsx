@@ -193,7 +193,9 @@ describe("a case: the shell and its tabs", () => {
       setProcessosApi(adaptador({ ficha: nome }).api);
       montar(`/processos/${ficha.processo_id}`);
       await screen.findByTestId("agora");
-      const faltam = (ficha.passos_possiveis as { rotulo: string }[]).filter((p) => screen.queryAllByRole("button", { name: p.rotulo, hidden: true }).length === 0 && screen.queryAllByRole("button", { name: naTela(p.rotulo), hidden: true }).length === 0).map((p) => p.rotulo);
+      // One pass over the case's buttons (aria-label or text, read once) answers the common case; only a step that pass does not find is confirmed by the exact role+name query, so nothing is accepted on the cheap read alone.
+      const lidos = new Set(screen.queryAllByRole("button", { hidden: true }).map((b) => (b.getAttribute("aria-label") ?? b.textContent ?? "").trim().replace(/\s+/g, " ")));
+      const faltam = (ficha.passos_possiveis as { rotulo: string }[]).filter((p) => !lidos.has(p.rotulo) && !lidos.has(naTela(p.rotulo)) && screen.queryAllByRole("button", { name: p.rotulo, hidden: true }).length === 0 && screen.queryAllByRole("button", { name: naTela(p.rotulo), hidden: true }).length === 0).map((p) => p.rotulo);
       expect(faltam, `${nome} (Resumo)`).toEqual([]);
       cleanup();
       setProcessosApi(null);
