@@ -91,8 +91,8 @@ test("venda financiada: da proposta ao encerrado (dono), trilha do banco e ITBI 
 
 test("regras do fim: nao registra antes do ITBI, nao encerra sem nota fiscal, e o corretor da venda so ve o status", async ({}, info) => {
   test.setTimeout(300_000);
-  const pid = await registrar("dono", { codigo: codigo(info, 2), forma: "a_vista", corretor: "corretor", comprador: "Comprador Regras Campo" });
-  const v = new Venda(pid, "a_vista");
+  const pid = await registrar("dono", { codigo: codigo(info, 2), forma: "financiado", corretor: "corretor", comprador: "Comprador Regras Campo" });   // a cash sale has no registry track: the rule is the financed one
+  const v = new Venda(pid, "financiado");
   await v.ok("proposta_aceita");
   // registry protocol is refused before the signed contract / deed / paid ITBI
   const cedo = await v.cru("registro_protocolado", { trilha: "registro", data: { data_entrada_cartorio: new Date().toISOString().slice(0, 10), protocolo_numero: "123" } });

@@ -94,7 +94,11 @@ const FELIZ = ["documentos_solicitados", "documentos_completos", "certidoes_emit
   "compradores_avisados_da_escritura",
   "registro_retirado_do_cartorio",
   "compradores_avisados_do_registro",
-  "notas_fiscais_concluidas"];
+  "notas_fiscais_concluidas",
+  "financiamento_concluido",
+  "contrato_devolvido_ao_banco",
+  "itbi_e_registro_com_o_banco",
+  "registro_feito_pelo_banco"];
 
 async function ateConcluir(t: Tela, aprov: Page, v: Venda, devolver: boolean): Promise<void> {
   let devolvido = !devolver;
@@ -145,7 +149,7 @@ async function vendaInteira(browser: any, info: any, codigoImovel: string, finan
     await aquecer(t, "propostas");
     await andar(t, v, "proposta_aceita");
     await ateConcluir(t, aprov.page, v, financiado);
-    NA_ORDEM(t.passou, ["nova", "documentos", "contrato", "sinal", financiado ? "financiamento" : "escritura", "registro", "encerramento", "concluida"]);
+    NA_ORDEM(t.passou, ["nova", "documentos", "contrato", "sinal", "contrato", financiado ? "financiamento" : "escritura", ...(financiado ? ["registro"] : []), "encerramento", "concluida"]);
     console.log(`KANBAN-ANDA resumo ${financiado ? "financiada" : "a vista"} ${info.project.name}: ${t.passou.join(" > ")}; passos ${t.registro.length}, pagina carregada ${t.reloads}x; ${t.registro.filter((r) => r.includes(": agora")).length} deles ja no mesmo instante`);
   } finally {
     await ctx.close();

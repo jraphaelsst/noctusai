@@ -59,7 +59,11 @@ async function ate_encerrar(donoPg: Page, aprovadorPg: Page, v: Venda, devolverU
   "compradores_avisados_da_escritura",
   "registro_retirado_do_cartorio",
   "compradores_avisados_do_registro",
-  "notas_fiscais_concluidas"];
+  "notas_fiscais_concluidas",
+  "financiamento_concluido",
+  "contrato_devolvido_ao_banco",
+  "itbi_e_registro_com_o_banco",
+  "registro_feito_pelo_banco"];
   for (let i = 0; i < 90; i++) {
     const itens = await v.passos("dono");
     const fim = itens.some((p) => p.comando === "notas_fiscais_concluidas" && !p.bloqueado) ? undefined : itens.find((p) => p.comando === "processo_encerrado" && !p.bloqueado);   // the invoices are said done before the sale closes

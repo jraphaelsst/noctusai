@@ -12,9 +12,9 @@ const FELIZ: Record<string, string[]> = {
   sinal: ["sinal_pago"],
   financiamento: ["vistoria_agendada", "laudo_emitido", "analise_juridica_iniciada",
     "analise_juridica_concluida", "contrato_banco_enviado_ao_banco", "contrato_banco_em_analise_pelo_banco", "contrato_banco_aprovado", "assinatura_banco_agendada",
-    "contrato_banco_assinado", "itbi_guia_emitida", "itbi_pagamento_aguardado", "itbi_pago", "financiamento_concluido"],
+    "contrato_banco_assinado", "itbi_e_registro_com_o_banco", "itbi_guia_emitida", "itbi_pagamento_aguardado", "itbi_pago", "financiamento_concluido"],
   escritura: ["minuta_da_escritura_recebida", "itbi_guia_emitida", "itbi_pagamento_aguardado", "itbi_pago", "escritura_agendada", "escritura_assinada", "escritura_devolvida_pelo_cartorio", "compradores_avisados_da_escritura"],
-  registro: ["registro_protocolado", "registro_emolumentos_pagos", "registro_concluido", "registro_retirado_do_cartorio", "compradores_avisados_do_registro"],
+  registro: ["registro_feito_pelo_banco", "registro_protocolado", "registro_emolumentos_pagos", "registro_concluido", "registro_retirado_do_cartorio", "compradores_avisados_do_registro"],
   encerramento: ["contrato_devolvido_ao_banco", "vendedor_pago", "chaves_agendadas", "chaves_entregues", "notas_fiscais_concluidas", "nota_fiscal_solicitada", "nota_fiscal_emitida"],
 };
 const SEM_VERSAO = "Envie primeiro o arquivo do contrato.";
