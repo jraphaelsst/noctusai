@@ -208,13 +208,18 @@ class ProcessoServico:
 
     def _ctx(self, caller: Caller, chave: str, *, codigo_imovel: Optional[str] = None, p: Optional[Processo] = None) -> Ctx:
         agora = self.clock()
-        equipe = self._equipe(caller.org_id)
-        imovel = self.repo.ler_imovel(caller.org_id, codigo_imovel) if codigo_imovel else None
-        ocupado = False
-        if p is not None and p.imovel_codigo:
+
+        def ocupacao() -> bool:
+            if p is None or not p.imovel_codigo:
+                return False
             outros = [r["processo_id"] for r in self.repo.listar_indice(caller.org_id, imovel_codigo=p.imovel_codigo) if r["processo_id"] != p.id]
-            ocupado = any(q.estado in ("em_andamento", "encerrado") for q in self.carregar_varios(caller.org_id, outros))
-        grants = self.repo.listar_permissoes(caller.org_id)
+            return any(q.estado in ("em_andamento", "encerrado") for q in self.carregar_varios(caller.org_id, outros))
+        # The grants, the members (memberships only: the context carries no names), the property and who holds it are independent reads:
+        # at the same time. Nothing here is written, and the decision below still runs after all of them.
+        grants, membros, imovel, ocupado = run_parallel(
+            lambda: self.repo.listar_permissoes(caller.org_id), lambda: self.identidade.membros(caller.org_id),
+            lambda: self.repo.ler_imovel(caller.org_id, codigo_imovel) if codigo_imovel else None, ocupacao)
+        equipe = [{**m, "papel": resolver_papel(m["papel"], grants.get(m["user_id"], frozenset()))} for m in membros]
         ativos = {m["user_id"] for m in equipe if m.get("ativo", True)}
         aprovadores = tuple(sorted(u for u, g in grants.items() if domain.GRANT_APROVAR_MINUTA in g and u in ativos))
         return Ctx(hoje=agora.astimezone(TZ).date(), agora=agora, comando_id=chave, aprovadores=aprovadores,
@@ -224,12 +229,7 @@ class ProcessoServico:
     # ------------------------------------------------------------------ idempotency
 
     def _replay(self, caller: Caller, chave: str, h: str) -> Optional[Resultado]:
-        prior = self.repo.ler_idempotencia(caller.org_id, caller.user_id, chave)
-        if prior is None:
-            return None
-        if prior["body_hash"] != h:
-            raise invalid("idempotency_key_reuse")
-        return Resultado(int(prior["status"]), prior["resposta"], replayed=True)
+        return self._replay_de(self.repo.ler_idempotencia(caller.org_id, caller.user_id, chave), h)
 
     def _guardar(self, caller: Caller, chave: str, h: str, res: Resultado) -> None:
         self.repo.gravar_idempotencia(caller.org_id, caller.user_id, chave, h, res.status, res.data)
@@ -254,13 +254,30 @@ class ProcessoServico:
         self._guardar(caller, chave, h, res)
         return res
 
+    def _replay_de(self, anterior: Optional[dict[str, Any]], h: str) -> Optional[Resultado]:
+        if anterior is None:
+            return None
+        if anterior["body_hash"] != h:
+            raise invalid("idempotency_key_reuse")
+        return Resultado(int(anterior["status"]), anterior["resposta"], replayed=True)
+
     def comando(self, caller: Caller, pid: str, evento: str, corpo: dict[str, Any], chave: str, h: str) -> Resultado:
-        p = self.exige_acesso(caller, pid)
+        # The case and the idempotency row are independent reads: at the same time. The row is only LOOKED AT after the access, role, command
+        # and responsibles checks have passed (the same order as before: a refusal there wins, and a failing read of the row surfaces at the
+        # step it always did).
+        def ler_chave() -> tuple[Optional[dict[str, Any]], Optional[BaseException]]:
+            try:
+                return self.repo.ler_idempotencia(caller.org_id, caller.user_id, chave), None
+            except Exception as exc:  # noqa: BLE001 -- carried to the step that used to read it, re-raised there unchanged
+                return None, exc
+        p, (anterior, erro_chave) = run_parallel(lambda: self.exige_acesso(caller, pid), ler_chave)
         domain.exige_papel(evento, caller, p)
         if evento not in domain.eventos_conhecidos():
             raise DomainError(404, "comando_desconhecido")
         self._exige_responsaveis(p, evento)
-        if (r := self._replay(caller, chave, h)) is not None:
+        if erro_chave is not None:
+            raise erro_chave
+        if (r := self._replay_de(anterior, h)) is not None:
             return r
         try:
             body = schemas.modelo_do_comando(evento).model_validate(corpo).model_dump()
@@ -289,10 +306,10 @@ class ProcessoServico:
 
     def _aplicar(self, caller: Caller, p: Processo, dec: Decisao, chave: str, ctx: Ctx, *, esperado: int, status: int = 200) -> Resultado:
         org, pid = caller.org_id, p.id
-        if dec.textos:
-            self.repo.gravar_textos(org, pid, dec.textos, caller.user_id)
-        if dec.comentario:
-            self.repo.gravar_comentario(org, pid, dec.comentario)
+        antes = [f for f in ((lambda: self.repo.gravar_textos(org, pid, dec.textos, caller.user_id)) if dec.textos else None,
+                             (lambda: self.repo.gravar_comentario(org, pid, dec.comentario)) if dec.comentario else None) if f is not None]
+        if antes:                                              # both are stored BEFORE the append (the event points at them); together, not one after the other
+            run_parallel(*antes)
         meta = {"actor_id": caller.user_id, "actor_kind": "user", "correlation_id": chave}
         eventos = [NewEvent(t, d, event_id=str(uuid.uuid5(uuid.UUID(chave), f"ev{i}")), metadata=meta) for i, (t, d) in enumerate(dec.eventos)]
         out = self.store.append(org, STREAM, pid, eventos, expected_version=esperado)
@@ -309,10 +326,17 @@ class ProcessoServico:
         recusadas = self._preterir(caller, pid, eventos[0].event_id) if dec.preterir_concorrentes else []
         if dec.congelar_aliquota:
             self._congelar_aliquota(caller, pid)
-        if not replayed:                                       # a replayed append already notified once
-            self.avisos.preparar(org, pid, eventos[0].event_id, dec.avisos, ator_id=caller.user_id)
-        novo = self.carregar(org, pid)
-        data = self._resposta(caller, novo, novo.eventos[-len(eventos):])
+
+        def avisar() -> None:
+            if not replayed:                                   # a replayed append already notified once
+                self.avisos.preparar(org, pid, eventos[0].event_id, dec.avisos, ator_id=caller.user_id)
+
+        def responder() -> dict[str, Any]:
+            novo = self.carregar(org, pid)
+            return self._resposta(caller, novo, novo.eventos[-len(eventos):])
+        # The notice ledger rows and the refreshed view are independent of each other (the view reads the log, not the ledger): both start
+        # after the append and the policies above have finished, and the request answers when both are done.
+        data, _ = run_parallel(responder, avisar)           # the deeper chain on the calling thread: a fan-out inside it never parks a pool worker
         if recusadas:
             data["recusadas_automaticamente"] = recusadas
         return Resultado(status, data)
@@ -322,10 +346,10 @@ class ProcessoServico:
         (idempotent: the competitor's event id derives from the accepting event id)."""
         aceito = self.carregar(caller.org_id, pid)
         feitas: list[str] = []
-        abertas = {r["processo_id"]: self.carregar(caller.org_id, r["processo_id"]).estado
-                   for r in self.repo.listar_indice(caller.org_id, imovel_codigo=aceito.imovel_codigo)}
+        lidos = {q.id: q for q in self.carregar_varios(caller.org_id, [r["processo_id"] for r in self.repo.listar_indice(caller.org_id, imovel_codigo=aceito.imovel_codigo)])}
+        abertas = {i: q.estado for i, q in lidos.items()}
         for outro in pack.concorrentes_a_preterir({k: v for k, v in abertas.items() if v}, pid):
-            q = self.carregar(caller.org_id, outro)
+            q = lidos[outro]
             ev = NewEvent("proposta_preterida", {"de": q.estado, "para": "preterida", "motivo_codigo": "outra_proposta_aceita", "por_processo_id": pid,
                                                  "proxima_acao": None},
                           event_id=str(uuid.uuid5(uuid.UUID(accept_event_id), f"preterida:{outro}")),

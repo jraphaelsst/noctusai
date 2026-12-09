@@ -41,6 +41,8 @@ class Identidade(Protocol):
         """Every active member: `[{user_id, nome, papel, ativo}]`."""
     def ativos(self, org_id: str) -> frozenset[str]:
         """The user ids of the active members whose org role maps to a papel here (what `equipe` lists, without the names: one read less)."""
+    def membros(self, org_id: str) -> list[dict[str, Any]]:
+        """`equipe` without the names: `[{user_id, papel, ativo}]` from the memberships alone (no profile read)."""
 
 
 class FakeIdentidade:
@@ -68,6 +70,9 @@ class FakeIdentidade:
 
     def ativos(self, org_id):
         return frozenset(i for i, m in self.orgs.get(org_id, {}).items() if m.get("ativo", True))
+
+    def membros(self, org_id):
+        return [{"user_id": i, "papel": m["papel"], "ativo": m.get("ativo", True)} for i, m in self.orgs.get(org_id, {}).items()]
 
 
 class SupabaseIdentidade:
@@ -106,6 +111,10 @@ class SupabaseIdentidade:
         return [{"user_id": str(r["user_id"]), "nome": (perfis.get(str(r["user_id"])) or {}).get("nome"),
                  "papel": papel_do_org_role(r.get("org_role")), "ativo": True}
                 for r in ativos if papel_do_org_role(r.get("org_role"))]
+
+    def membros(self, org_id):
+        return [{"user_id": str(r["user_id"]), "papel": papel_do_org_role(r.get("org_role")), "ativo": True}
+                for r in self._ativas(org_id) if papel_do_org_role(r.get("org_role"))]
 
     def ativos(self, org_id):
         return frozenset(str(r["user_id"]) for r in self._ativas(org_id) if papel_do_org_role(r.get("org_role")))

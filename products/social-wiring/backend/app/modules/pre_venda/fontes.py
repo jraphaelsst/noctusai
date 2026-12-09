@@ -7,6 +7,8 @@ import uuid
 from datetime import date, datetime
 from typing import Any, Optional, Protocol, Sequence
 
+from noctusai_lib.api.auth._blocking import run_parallel
+
 
 class Fontes(Protocol):
     def leads_pendentes(self, org_id: str, desde: datetime, fontes: Sequence[str], limite: int) -> list[dict[str, Any]]:
@@ -239,12 +241,16 @@ class SupabaseFontes:
 
     def ficha(self, org_id, cliente_ids, lead_ids, canonicos):
         ids = sorted({str(i) for i in lead_ids if i})
-        leads: list[dict[str, Any]] = []
-        for k in range(0, len(ids), 100):
-            leads += (self.c.table("leads").select("id,created_at,qualificacao_form").eq("org_id", org_id).in_("id", ids[k:k + 100]).execute().data or [])
-        return {"pessoas": self.pessoas(org_id, cliente_ids), "leads": leads,
-                "rotulos": {o["slug"]: o.get("label") for o in self.origens(org_id) if o.get("label")},
-                "do_imovel": self.corretores_dos_imoveis(org_id, canonicos)}
+
+        def ler_leads() -> list[dict[str, Any]]:
+            leads: list[dict[str, Any]] = []
+            for k in range(0, len(ids), 100):
+                leads += (self.c.table("leads").select("id,created_at,qualificacao_form").eq("org_id", org_id).in_("id", ids[k:k + 100]).execute().data or [])
+            return leads
+        # Four independent reads (the leads, the person, the origin labels, the property's captadores): at the same time, not one after the other.
+        leads, pessoas, origens, do_imovel = run_parallel(ler_leads, lambda: self.pessoas(org_id, cliente_ids), lambda: self.origens(org_id),
+                                                          lambda: self.corretores_dos_imoveis(org_id, canonicos))
+        return {"pessoas": pessoas, "leads": leads, "rotulos": {o["slug"]: o.get("label") for o in origens if o.get("label")}, "do_imovel": do_imovel}
 
     def pessoas(self, org_id, ids):
         ids = sorted({i for i in ids if i})
