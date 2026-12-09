@@ -153,6 +153,10 @@
             "rotulo": "Já visitou"
           },
           {
+            "chave": "credito",
+            "rotulo": "Aprovação de crédito"
+          },
+          {
             "chave": "sem_resposta",
             "rotulo": "Sem resposta"
           },

@@ -80,7 +80,11 @@ export async function coerente(page: Page, m: Modulo, v: Vista): Promise<string 
     const id = await col.getAttribute("data-kanban-column-id");
     const contagem = (await page.getByTestId(`quadro-contagem-${id}`).first().textContent())?.trim();
     const n = await col.locator("[data-kanban-card-id]").count();
-    if (contagem !== undefined && contagem !== String(n)) return `a coluna ${id} diz ${contagem} e desenha ${n}`;
+    if (contagem === undefined || contagem === String(n)) continue;
+    // a paged board (the leads one) shows the server's total for the stage: more than the cards drawn is right while the screen offers "Mostrar mais";
+    // fewer than the cards drawn, or more with nothing left to load, is still a lie
+    const falta = Number(contagem) > n && (await page.getByRole("button", { name: /Mostrar mais/ }).count()) > 0;
+    if (!falta) return `a coluna ${id} diz ${contagem} e desenha ${n}`;
   }
   void m;
   return null;

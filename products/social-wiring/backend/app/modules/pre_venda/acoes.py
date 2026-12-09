@@ -17,7 +17,8 @@ from .errors import DomainError
 ROTULO_COMANDO = {
     "designar": "Escolher o corretor", "marcar_visita": "Visita marcada", "visita_resultado": "A visita aconteceu?", "continuar_conversa": "Continua conversando",
     "marcar_sem_resposta": "O cliente não responde", "cliente_respondeu": "O cliente respondeu", "tentar_depois": "Tentar depois", "encerrar": "Encerrar",
-    "reabrir": "Reabrir", "registrar_proposta": "Fazer proposta", "conferir": "Conferir a situação", "anotar": "Anotar", "salvar_perfil": "Salvar perfil",
+    "reabrir": "Reabrir", "registrar_proposta": "Fazer proposta", "pedir_credito": "Pedir o crédito",
+    "credito_ja_aprovado": "Crédito já aprovado no banco", "aprovar_credito": "Crédito aprovado", "recusar_credito": "Crédito recusado", "conferir": "Conferir a situação", "anotar": "Anotar", "salvar_perfil": "Salvar perfil",
     "remarcar": "Mudar a próxima data", "definir_passo": "Escrever o próximo passo",
 }
 
@@ -43,7 +44,10 @@ def campos_do_comando(comando: str, motivos: list[tuple[str, str]], corretores: 
     if comando == "encerrar":
         return [_campo("motivo_chave", "enum", True, motivos), _campo("motivo", "texto")] if motivos else [_campo("motivo", "texto", True)]
     if comando == "registrar_proposta":
-        return [_campo("processo_id", "uuid", True)]
+        return [_campo("processo_id", "uuid", True), _campo("forma_pagamento", "enum", False, [("financiado", "Financiado"), ("a_vista", "À vista")])]
+    if comando == "recusar_credito":
+        return [_campo("proximo", "enum", True, [("tentar_de_novo", "Tentar de novo"), ("pagar_a_vista", "Pagar à vista"), ("encerrar", "Encerrar o atendimento")]),
+                _campo("volta_em", "data"), _campo("motivo_chave", "enum", False, motivos), _campo("motivo", "texto")]
     if comando == "conferir":
         return [_campo("situacao", "enum", True, [(s, rotulos.get(s) or cat.ROTULOS_SITUACAO[s]) for s in cat.SITUACOES_CONFERIVEIS]), _campo("data", "data"),
                 _campo("corretor_id", "corretor", not (caso and caso.corretor_id), corretores)]      # "who already has this lead?": required while none is known
@@ -64,8 +68,8 @@ def _corpo_de_teste(comando: str, caso: Caso, ctx: Ctx) -> dict[str, Any]:
     return {
         "designar": {"corretor_id": outro}, "marcar_visita": {"data": hoje},
         "visita_resultado": {"aconteceu": True}, "continuar_conversa": {"proximo_passo": "x", "volta_em": amanha}, "tentar_depois": {"volta_em": amanha},
-        "encerrar": {"motivo": "x"}, "registrar_proposta": {"processo_id": str(uuid.uuid4())}, "conferir": {"situacao": "novo"},
-        "anotar": {"texto": "x"}, "salvar_perfil": {"campos": {}}, "remarcar": {"volta_em": hoje}, "definir_passo": {"texto": "x"},
+        "encerrar": {"motivo": "x"}, "registrar_proposta": {"processo_id": str(uuid.uuid4()), "forma_pagamento": "a_vista"}, "conferir": {"situacao": "novo"},
+        "recusar_credito": {"proximo": "pagar_a_vista"}, "anotar": {"texto": "x"}, "salvar_perfil": {"campos": {}}, "remarcar": {"volta_em": hoje}, "definir_passo": {"texto": "x"},
     }.get(comando, {})
 
 
@@ -82,7 +86,7 @@ def disponivel(comando: str, caso: Caso, caller: Caller, ctx: Ctx) -> bool:
 
 def principal(caso: Caso, disponiveis: set[str]) -> Optional[str]:
     ordem = {"novo": ["designar"], "com_corretor": ["continuar_conversa"], "conversando": ["continuar_conversa"], "visita_marcada": ["visita_resultado"],
-             "visitou": ["continuar_conversa"], "sem_resposta": ["cliente_respondeu"], "conferir": ["conferir"], "encerrado": ["reabrir"]}.get(caso.situacao, [])
+             "visitou": ["continuar_conversa"], "credito": ["registrar_proposta", "aprovar_credito"], "sem_resposta": ["cliente_respondeu"], "conferir": ["conferir"], "encerrado": ["reabrir"]}.get(caso.situacao, [])
     return next((c for c in ordem if c in disponiveis), None)
 
 

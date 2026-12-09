@@ -67,7 +67,8 @@ test("do lead novo ate a proposta, pelas telas, com o banco e o historico confer
   // 4. proposal: really creates the sale in Processos and links it (the owner holds both roles)
   const dono = await comoPessoa(browser, info, "dono");
   await dono.page.goto(`/leads/${casoId}`);
-  await dono.page.getByRole("button", { name: "Virou proposta" }).click();
+  await dono.page.getByRole("button", { name: "Quer fazer proposta" }).click();
+  await dono.page.getByRole("button", { name: "À vista" }).click();
   await dono.page.waitForURL(/\/processos\/novo/);
   for (let i = 0; i < 5 && !(await dono.page.locator("#np-pag-valor").isVisible()); i++) {
     await dono.page.getByRole("button", { name: "Continuar" }).click();
@@ -105,7 +106,8 @@ test("ligacao da proposta falha na rede e e tentada de novo: uma unica venda, o 
   // browser-side fault: the FIRST link request never reaches the server (the sale itself is created before it)
   await dono.page.route("**/api/pre-venda/**/comandos/registrar_proposta", (route) => { if (derrubadas++ === 0) return route.abort("failed"); return route.continue(); });
   await dono.page.goto(`/leads/${casoId}`);
-  await dono.page.getByRole("button", { name: "Virou proposta" }).click();
+  await dono.page.getByRole("button", { name: "Quer fazer proposta" }).click();
+  await dono.page.getByRole("button", { name: "À vista" }).click();
   await dono.page.waitForURL(/\/processos\/novo/);
   for (let i = 0; i < 5 && !(await dono.page.locator("#np-pag-valor").isVisible()); i++) await dono.page.getByRole("button", { name: "Continuar" }).click();
   await dono.page.locator("#np-pag-valor").fill("25000000");

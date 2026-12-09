@@ -66,8 +66,15 @@
           "id": "00000000-0000-4000-8000-000000000002",
           "nome": "Corretor B"
         },
+        "credito": {
+          "aprovado": false,
+          "aprovado_em": null,
+          "origem": null,
+          "recusas": 0
+        },
         "encerramento": null,
         "entrou_em": "2026-12-01T12:00:00+00:00",
+        "forma_pagamento": null,
         "historico": [
           {
             "autor": "Coord Teste",

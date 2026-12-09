@@ -72,8 +72,15 @@
           "telefone": "+5511900000000"
         },
         "corretor": null,
+        "credito": {
+          "aprovado": false,
+          "aprovado_em": null,
+          "origem": null,
+          "recusas": 0
+        },
         "encerramento": null,
         "entrou_em": "2026-12-01T12:00:00+00:00",
+        "forma_pagamento": null,
         "historico": [
           {
             "autor": "Sistema",

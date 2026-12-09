@@ -322,7 +322,7 @@ def test_passo_livre_tem_limite_e_vale_so_em_atendimento_aberto(mundo):
     cid = mundo.caso()
     assert mundo.comando(cid, "definir_passo", {"texto": "x" * 301}, COORD).status_code == 422
     mundo.ate_corretor(cid)
-    mundo.ok(cid, "registrar_proposta", {"processo_id": "00000000-0000-4000-8000-0000000000c3"}, GERENTE)
+    mundo.ok(cid, "registrar_proposta", {"processo_id": "00000000-0000-4000-8000-0000000000c3", "forma_pagamento": "a_vista"}, GERENTE)
     assert mundo.comando(cid, "definir_passo", {"texto": "Ligar"}, GERENTE).status_code == 409
 
 
