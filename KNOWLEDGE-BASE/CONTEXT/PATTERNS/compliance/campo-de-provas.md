@@ -64,6 +64,14 @@ Order dependencies, measured by running each file ALONE on a fresh stack (one di
 Measured: sequential single job (run 48370966405) 26.4 min Journeys, ~30 min wall; 4 groups (run 48399299815) 15.7 min wall,
 Journeys step 10.6 (group 1, `15-kanban-anda` alone, 562 s of journeys), 4.4, 5.4, 7.1 min for groups 3/4/2. The floor is now the
 longest single file; splitting `15-kanban-anda` by Playwright project (desktop/celular) is the next cut, once proven independent.
+The 06 coupling is a guard check in `shards.py` (a group holding 06 needs a group-mate that statically imports `support/pessoas`); the
+guard's messages name the exact fix ("add journeys/<file> to tests/campo_de_provas/e2e/shards.json"). A new journey goes in the group
+of its module (leads: group 3).
+
+Proof runs (what each one proves):
+- 48399299815: the first full 4-group run, green, 15.7 min wall.
+- 48421624373: a `grep` matching nothing: every group green (empty groups pass under a filter), `Verdict` red because the total is 0.
+- 48421629612: a full unfiltered run: all groups and `Verdict` green, 15.7 min wall.
 
 ## Blocking status
 

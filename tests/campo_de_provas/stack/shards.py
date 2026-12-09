@@ -13,12 +13,27 @@ E2E = Path(__file__).resolve().parent.parent / "e2e"
 GROUPS: dict[str, list[str]] = json.loads((E2E / "shards.json").read_text())["groups"]
 
 
+SHARDS_JSON = "tests/campo_de_provas/e2e/shards.json"
+# Journeys that load a support module with a dynamic import() only work when another journey of the SAME run imports it statically
+# (alone: "SyntaxError: Cannot use import statement outside a module"). journey -> the module that must be statically imported by a group-mate.
+NEEDS_STATIC_IMPORT = {"06-leads-regras-e-papeis.spec.ts": "support/pessoas"}
+
+
 def check() -> list[str]:
     on_disk = sorted(p.name for p in (E2E / "journeys").glob("*.spec.ts"))
     seen = Counter(f for fs in GROUPS.values() for f in fs)
-    errs = [f"{f}: in no group" for f in on_disk if f not in seen]
-    errs += [f"{f}: in {n} groups" for f, n in seen.items() if n > 1]
-    errs += [f"{f}: listed but not on disk" for f in seen if f not in on_disk]
+    errs = [f"journeys/{f} is in no group: add it to {SHARDS_JSON} (a group list; leads journeys go in group 3, sale journeys by weight)"
+            for f in on_disk if f not in seen]
+    errs += [f"journeys/{f} is in {n} groups: keep it in exactly one in {SHARDS_JSON}" for f, n in seen.items() if n > 1]
+    errs += [f"journeys/{f} is listed in {SHARDS_JSON} but does not exist: remove it" for f in seen if f not in on_disk]
+    for g, fs in GROUPS.items():
+        for f, mod in NEEDS_STATIC_IMPORT.items():
+            if f not in fs:
+                continue
+            mates = [m for m in fs if m != f and (E2E / "journeys" / m).exists()]
+            if not any(f'from "../{mod}"' in (E2E / "journeys" / m).read_text() for m in mates):
+                errs.append(f"journeys/{f} (group {g}) needs a group-mate that statically imports {mod} (it loads it with import()); "
+                            f"move it to a group with one, in {SHARDS_JSON}")
     return errs
 
 
