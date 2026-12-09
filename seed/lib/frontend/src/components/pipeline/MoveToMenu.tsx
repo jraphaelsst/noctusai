@@ -3,9 +3,12 @@
  * the list of columns the card may go to. Mount it in a board's `statusSlot` (inside the card, never in the drag overlay); choosing a column
  * calls `onPick`, which should run the SAME path as a drop (so a reason dialog / refusal behaves identically).
  *
- * The wrapper stops click and key events so using the menu never opens the card nor starts a drag.
+ * The list is a bottom sheet portalled to `document.body` (fixed, over a backdrop): inside a narrow, horizontally scrolling column it would be
+ * clipped by the board and shifted by every scroll of the page. The wrapper stops click and key events so using the menu never opens the card
+ * nor starts a drag.
  */
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 
 export interface MoveToMenuProps {
   /** The card's short name — part of the accessible name of the button and of the list. */
@@ -34,18 +37,23 @@ export function MoveToMenu({ cardLabel, options, onPick, menuLabel = 'Mover para
         className={`min-h-11 rounded-[11px] border border-border bg-background px-3.5 text-base font-semibold ${FOCUS}`}>
         {menuLabel}<span className="sr-only"> {cardLabel}</span>
       </button>
-      {open ? (
-        <ul role="menu" aria-label={`${cardLabel}: ${menuLabel}`} className="mt-1.5 grid gap-1">
-          {options.map((o, i) => (
-            <li key={o.id} role="none">
-              <button ref={i === 0 ? first : undefined} type="button" role="menuitem"
-                onClick={() => { setOpen(false); onPick(o.id); }}
-                className={`min-h-11 w-full rounded-[11px] border border-border bg-background px-3.5 text-left text-base hover:bg-muted ${FOCUS}`}>
-                {optionLabel(o.label)}
-              </button>
-            </li>
-          ))}
-        </ul>
+      {open ? createPortal(
+        <div className="fixed inset-0 z-50 flex items-end bg-black/30" onClick={(e) => { e.stopPropagation(); close(); }}
+          onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
+          <ul role="menu" aria-label={`${cardLabel}: ${menuLabel}`} onClick={(e) => e.stopPropagation()}
+            className="grid max-h-[70dvh] w-full gap-1 overflow-y-auto rounded-t-2xl bg-background p-3 shadow-xl">
+            {options.map((o, i) => (
+              <li key={o.id} role="none">
+                <button ref={i === 0 ? first : undefined} type="button" role="menuitem"
+                  onClick={() => { close(); onPick(o.id); }}
+                  className={`min-h-11 w-full rounded-[11px] border border-border bg-background px-3.5 text-left text-base hover:bg-muted ${FOCUS}`}>
+                  {optionLabel(o.label)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>,
+        document.body,
       ) : null}
     </div>
   );

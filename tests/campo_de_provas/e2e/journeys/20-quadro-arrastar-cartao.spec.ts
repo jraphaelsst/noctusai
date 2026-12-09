@@ -29,6 +29,11 @@ async function arrastar(page: Page, pid: string, coluna: string): Promise<void> 
   await page.mouse.up();
 }
 
+/** The list is paged (30 first, by stage): search the property code so the sale is among the rows the board draws. */
+async function achar(page: Page, codigo: string): Promise<void> {
+  await page.getByPlaceholder("Procurar imóvel ou comprador").fill(codigo);
+}
+
 test("venda: arrastar o cartao para a frente nao pede motivo, voltar pede; o corretor nao arrasta", async ({ browser }, info) => {
   test.setTimeout(300_000);
   const pid = await registrar("dono", { codigo: meu(info), forma: "a_vista", corretor: "corretor", comprador: `Arrasta Cartao ${info.project.name}` });
@@ -70,12 +75,14 @@ test("venda: arrastar o cartao para a frente nao pede motivo, voltar pede; o cor
     // 3. a corretor sees the board, is not offered the move, and the server refuses him
     await corretor.page.goto("/processos/vendas");
     await vista(corretor.page, "Kanban");
+    await achar(corretor.page, meu(info));
     await expect(corretor.page.locator(`[data-kanban-card-id="${pid}"]`).first()).toBeVisible();
     await expect(corretor.page.getByRole("button", { name: /Mover para…/ })).toHaveCount(0);
     await expect(corretor.page.locator(`[data-kanban-card-id="${pid}"]`).first()).not.toHaveAttribute("aria-roledescription", "sortable");
     const r = await como("corretor", "POST", `${PR}/${pid}/comandos/etapa_movida_manualmente`, { expected_version: depois.versao, etapa: "escritura" });
     expect(r.status).toBe(403);
     await irParaAba(corretor.page, "vendas");
+    await achar(corretor.page, meu(info));
     await expect(naColuna(corretor.page, pid, "documentos")).toBeVisible();
   } finally {
     await ctx.close();
