@@ -161,6 +161,7 @@ def _maybe_recover(
     _last_stale_check = now
     svc.recover_stale_processando(db, storage)
     svc.schedule_tjsp_for_org(str(org_id), db, storage)
+    svc.agendar_retomada_janela(db, storage)
 
 
 def _get_consulta_or_404(db, consulta_id: str, org_id: UUID, select: str = "*") -> dict:

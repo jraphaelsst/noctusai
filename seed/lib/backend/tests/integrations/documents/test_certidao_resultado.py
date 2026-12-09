@@ -88,6 +88,25 @@ def test_contradictory_sentences_are_not_guessed():
     assert ler_resultado_certidao("trt2_digital", texto) is None
 
 
+# Certidão Única de Débitos (SIDEB, Resolução Conjunta SFP/PGE nº 1/2026). The unified
+# certificate's live wording was not observed: these synthetic sentences are built from
+# the two retired certificates' own wording, which it inherits.
+CASOS_UNICA = [
+    ("certidao_unica_sp", "CERTIDÃO ÚNICA DE DÉBITOS. É certificado que não constam débitos declarados "
+                         "ou apurados pendentes de inscrição e não constam débitos inscritos em dívida ativa", NEGATIVA),
+    ("certidao_unica_sp", "CERTIDÃO NEGATIVA DE DÉBITOS. Código de controle 1234.5678.9012.3456", NEGATIVA),
+    ("certidao_unica_sp", "CERTIDÃO POSITIVA DE DÉBITOS. É certificado que constam débitos inscritos em dívida ativa", POSITIVA),
+    ("certidao_unica_sp", "CERTIDÃO POSITIVA COM EFEITOS DE NEGATIVA DE DÉBITOS", POSITIVA_COM_EFEITO_DE_NEGATIVA),
+    ("certidao_unica_sp", "Não foi possível emitir a Certidão Única. Acesse o Relatório de Pendências", NAO_EMITIDA),
+    ("certidao_unica_sp", "As informações do contribuinte não permitem a emissão da certidão de regularidade", NAO_EMITIDA),
+]
+
+
+@pytest.mark.parametrize("tipo,texto,esperado", CASOS_UNICA)
+def test_unica_sentence(tipo, texto, esperado):
+    assert ler_resultado_certidao(tipo, texto) == esperado
+
+
 def test_a_refusal_that_quotes_the_other_kinds_is_still_a_refusal():
     # The PGE page names "certidão positiva com efeito de negativa" while refusing.
     assert ler_resultado_certidao("divida_ativa_sp", CASOS[7][1]) == NAO_EMITIDA
@@ -104,9 +123,15 @@ def test_nothing_unambiguous_is_none(tipo, texto):
     assert ler_resultado_certidao(tipo, texto) is None
 
 
+def test_unica_sentences_in_both_directions_is_not_guessed():
+    # One half says "no debts", the other says "debts exist": a human decides.
+    texto = "não constam débitos declarados ou apurados pendentes de inscrição; constam débitos inscritos em dívida ativa"
+    assert ler_resultado_certidao("certidao_unica_sp", texto) is None
+
+
 def test_every_registry_tipo_with_a_fixed_sentence_has_a_reader():
     assert set(LEITORES) == {
-        "cnd_federal", "cnd_fazenda_sp", "divida_ativa_sp", "cnd_trabalhista_tst", "trf3", "trf3_sp",
+        "cnd_federal", "cnd_fazenda_sp", "divida_ativa_sp", "certidao_unica_sp", "cnd_trabalhista_tst", "trf3", "trf3_sp",
         "trt2_digital", "trt2_fisico", "tjsp_esaj", "tjsp_eproc", "cenprot",
     }
 

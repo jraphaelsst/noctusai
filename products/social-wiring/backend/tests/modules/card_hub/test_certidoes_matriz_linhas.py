@@ -218,7 +218,7 @@ class TestNaMatriz:
 
         resultado = matriz_svc.montar_matriz(scoped, ORG_ID, cid)
         assert all(not l["custom"] for l in resultado["linhas"])
-        assert len(resultado["linhas"]) == 13
+        assert len(resultado["linhas"]) == 12
 
 
 class TestRotaHttp:

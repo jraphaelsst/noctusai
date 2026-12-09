@@ -66,6 +66,8 @@ from app.modules.certidoes.registry import (
     MANUAL_CONFIG_BY_TIPO,
     MATRIZ_LINHAS,
     ROTULO_CAMPO,
+    TIPO_CERTIDAO_UNICA_SP,
+    TIPOS_APOSENTADOS_PELA_UNICA,
     TJSP_TIPO,
     aplicavel_a_tipo_documento,
     campos_faltantes,
@@ -265,6 +267,9 @@ def indexar_vencedores(resultados: list[dict]) -> tuple[dict[str, dict], dict[st
     """
     por_tipo: dict[str, dict] = {}
     por_linha: dict[str, dict] = {}
+    # The retired SP pair stands in the Certidão Única's row only while it
+    # holds something; see `certidoes_svc.separar_legado_da_unica`.
+    resultados, legado = certidoes_svc.separar_legado_da_unica(resultados)
     for r in resultados:
         if _cancelado_vazio(r):
             continue
@@ -278,6 +283,11 @@ def indexar_vencedores(resultados: list[dict]) -> tuple[dict[str, dict], dict[st
         atual = alvo.get(chave)
         if atual is None or _vencedor_chave(r) > _vencedor_chave(atual):
             alvo[chave] = r
+    if legado is not None:
+        atual = por_tipo.get(TIPO_CERTIDAO_UNICA_SP)
+        # A Única that holds anything is the newer, covering certificate.
+        if atual is None or not certidoes_svc.tem_evidencia(atual):
+            por_tipo[TIPO_CERTIDAO_UNICA_SP] = legado
     return por_tipo, por_linha
 
 
@@ -331,7 +341,7 @@ def _na(tipo: Optional[str]) -> dict:
         "status": "na", "texto": "N/A", "tipo": tipo,
         "resultado_id": None, "consulta_id": None, "status_processamento": None,
         "resultado": None, "numero": None, "emitida_em": None, "validade_ate": None,
-        "idade_dias": None, "stale_para_contrato": False, "arquivo_url": None,
+        "idade_dias": None, "stale_para_contrato": False, "tipo_legado": None, "arquivo_url": None,
         "tem_arquivo": False, "arquivo_manual": False, "pode_reler": False, "releitura": None,
         "arquivo_nome": None, "origem": None, "emitida_em_origem": None,
         "confirmado": False, "analise_ia": None, "erro_mensagem": None,
@@ -361,7 +371,13 @@ def _emissao_automatica(tipo: Optional[str], row: dict) -> bool:
     """The cell's row belongs to a live InfoSimples emission — a consulta that
     is not manual and a tipo the registry emits. Cancel / retry / discard act
     on these only; a manual cell is the operator's, never the pipeline's."""
-    return bool(row.get("id")) and tipo in CONFIG_BY_TIPO and row.get("consulta_origem") != "manual"
+    # The row's OWN tipo must be emitted too: a retired certificate shown in
+    # the Certidão Única's cell is not a live emission (retry/cancel/discard
+    # act on live rows only).
+    return (
+        bool(row.get("id")) and tipo in CONFIG_BY_TIPO and row.get("tipo", tipo) in CONFIG_BY_TIPO
+        and row.get("consulta_origem") != "manual"
+    )
 
 
 def montar_celula(
@@ -398,6 +414,9 @@ def montar_celula(
         "resultado_id": row.get("id"),
         "consulta_id": row.get("consulta_id"),
         "status_processamento": row.get("status"),
+        # The retired certificate (`cnd_fazenda_sp` / `divida_ativa_sp`) this
+        # cell is showing in place of a Certidão Única, else `None`.
+        "tipo_legado": row.get("tipo") if row.get("tipo") in TIPOS_APOSENTADOS_PELA_UNICA else None,
         "resultado": row.get("resultado"),
         "numero": row.get("numero"),
         "emitida_em": emitida,

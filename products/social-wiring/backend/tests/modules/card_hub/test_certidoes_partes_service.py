@@ -327,7 +327,7 @@ class TestMontar:
             "resultado", "numero", "emitida_em", "validade_ate", "idade_dias",
             "stale_para_contrato", "arquivo_url", "tem_arquivo", "arquivo_manual", "pode_reler", "releitura", "arquivo_nome", "origem", "emitida_em_origem",
             "confirmado", "analise_ia", "erro_mensagem", "segunda_via", "pcen", "pendencia", "opcional",
-            "aguarda_humano", "emissao_automatica", "ultima_tentativa",
+            "aguarda_humano", "emissao_automatica", "ultima_tentativa", "tipo_legado",
         }
 
     def test_idade_contra_assinatura_data_do_contrato_e_hoje_se_ausente(self, scoped):
@@ -415,7 +415,7 @@ class TestMontar:
 
     def test_na_pf_nao_tem_fgts_e_pj_nao_tem_serasa(self):
         linhas = svc.montar_linhas.__globals__["MATRIZ_LINHAS"]
-        assert linhas  # the fixed 13
+        assert linhas  # the fixed 12
         pf = {"tipo_pessoa": "PF", "rotulo": "COMP 1", "lado": "comprador", "papel": "",
               "titular": True, "nome": "A", "documento": CPF, "cliente_id": "c", "grupo": "comprador",
               "empresa_id": None, "parte_id": None}
@@ -426,9 +426,9 @@ class TestMontar:
         col_pj = svc.montar_parte(pj, linhas_fmt, [], HOJE, 30, exigindo)
         assert col_pf["celulas"]["fgts_regularidade"]["status"] == "na"
         assert col_pj["celulas"]["serasa"]["status"] == "na"
-        # 13 lines minus the one N/A each; all absent ⇒ pendente.
-        assert col_pf["totais"] == {"nao_constam": 0, "constam": 0, "pendente": 12, "processando": 0, "relendo": 0, "erros": 0, "vencidas": 0, "opcionais": 0}
-        assert col_pj["totais"] == {"nao_constam": 0, "constam": 0, "pendente": 12, "processando": 0, "relendo": 0, "erros": 0, "vencidas": 0, "opcionais": 0}
+        # 12 lines minus the one N/A each; all absent ⇒ pendente.
+        assert col_pf["totais"] == {"nao_constam": 0, "constam": 0, "pendente": 11, "processando": 0, "relendo": 0, "erros": 0, "vencidas": 0, "opcionais": 0}
+        assert col_pj["totais"] == {"nao_constam": 0, "constam": 0, "pendente": 11, "processando": 0, "relendo": 0, "erros": 0, "vencidas": 0, "opcionais": 0}
 
     def test_crf_fgts_e_opcional_por_padrao_e_pendente_quando_exigido(self):
         """Owner 2026-10-21: an EMPTY FGTS cell reads optional unless the deal opts in."""
@@ -439,10 +439,10 @@ class TestMontar:
         padrao = svc.montar_parte(pj, linhas_fmt, [], HOJE, 30)
         assert padrao["celulas"]["fgts_regularidade"]["opcional"] is True
         assert padrao["celulas"]["cnd_federal"]["opcional"] is False
-        assert padrao["totais"]["opcionais"] == 1 and padrao["totais"]["pendente"] == 11
+        assert padrao["totais"]["opcionais"] == 1 and padrao["totais"]["pendente"] == 10
         exigido = svc.montar_parte(pj, linhas_fmt, [], HOJE, 30, {"exigir_crf_fgts": True})
         assert exigido["celulas"]["fgts_regularidade"]["opcional"] is False
-        assert exigido["totais"]["opcionais"] == 0 and exigido["totais"]["pendente"] == 12
+        assert exigido["totais"]["opcionais"] == 0 and exigido["totais"]["pendente"] == 11
 
     def test_antigos_sao_opcionais_por_padrao_e_pendentes_quando_exigidos(self):
         linhas_fmt = [svc._linha(l) for l in svc.montar_linhas.__globals__["MATRIZ_LINHAS"]]
@@ -451,9 +451,9 @@ class TestMontar:
               "grupo": "antigo_proprietario", "empresa_id": None, "parte_id": "p"}
         padrao = svc.montar_parte(pf, linhas_fmt, [], HOJE, 30)
         assert all(c["opcional"] for c in padrao["celulas"].values() if c["status"] == "pendente")
-        assert padrao["totais"]["pendente"] == 0 and padrao["totais"]["opcionais"] == 12
+        assert padrao["totais"]["pendente"] == 0 and padrao["totais"]["opcionais"] == 11
         exigido = svc.montar_parte(pf, linhas_fmt, [], HOJE, 30, {"exigir_certidoes_antigos": True})
-        assert exigido["totais"]["pendente"] == 12 and exigido["totais"]["opcionais"] == 0
+        assert exigido["totais"]["pendente"] == 11 and exigido["totais"]["opcionais"] == 0
 
     def test_exigencias_vao_na_resposta_e_o_put_so_grava_o_que_veio(self, scoped):
         cid, aid, _ = _card(scoped)
@@ -471,7 +471,7 @@ class TestMontar:
                        if l["automatico"]}
         assert automaticas == {
             "cnd_federal", "trf3_sp", "trf3", "trt2_digital", "trt2_fisico",
-            "cnd_trabalhista_tst", "cenprot", "cnd_fazenda_sp", "divida_ativa_sp",
+            "cnd_trabalhista_tst", "cenprot", "certidao_unica_sp",
         }
         manuais = {l["tipo"] for l in map(svc._linha, svc.montar_linhas.__globals__["MATRIZ_LINHAS"])
                    if not l["automatico"]}
@@ -545,7 +545,7 @@ class TestMontar:
         scoped.set_table_data("clientes", [cliente_row(cid, nome="Solo")])
         out = svc.montar(scoped, ORG_ID, cid, hoje=HOJE)
         assert out["atendimento_id"] is None and out["partes"] == []
-        assert len(out["linhas"]) == 13 and all("automatico" in l for l in out["linhas"])
+        assert len(out["linhas"]) == 12 and all("automatico" in l for l in out["linhas"])
 
     def test_atendimento_explicito_de_outro_cliente_e_404(self, scoped):
         cid, aid, _ = _card(scoped)
