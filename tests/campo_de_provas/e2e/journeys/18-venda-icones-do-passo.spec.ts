@@ -18,8 +18,8 @@ test("venda: os icones da proxima data e do proximo passo; trocar so o texto man
   await v.ok("proposta_aceita");
   const passosAntes = (await v.passos()).map((p: any) => p.comando).sort();
   const principal = async () => { const f = await v.ficha(); return f.trilhas[f.etapa_principal.trilha].proxima_acao; };
-  const prazo0: string = (await principal()).prazo;
-  expect(prazo0, "o primeiro passo tem prazo").toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  // an accepted sale starts with no date and no wording of its own: the standard step stands alone until a person sets one
+  expect(await principal(), "a venda recem aceita ainda nao tem data nem texto proprio").toBeNull();
 
   const { page, ctx } = await comoPessoa(browser, info, "dono");
   page.setDefaultTimeout(30_000);
@@ -29,6 +29,15 @@ test("venda: os icones da proxima data e do proximo passo; trocar so o texto man
     const agora = page.getByTestId("agora");
     await expect(agora.getByRole("button", { name: "Mudar a próxima data" })).toBeVisible();
     await expect(agora.getByTestId("passo-da-venda")).toHaveText("Passo padrão");
+
+    // the first date, by the icon: the quick day "Em 3 dias"
+    await agora.getByRole("button", { name: "Mudar a próxima data" }).click();
+    await page.getByTestId("gaveta").getByRole("button", { name: "Em 3 dias" }).click();
+    await page.getByTestId("gaveta").getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(async () => (await principal())?.prazo, { message: "a data foi salva" }).toBe(dia(3));
+    const prazo0: string = (await principal()).prazo;
+    await expect(agora.getByTestId("passo-da-venda")).toHaveText("Passo padrão");
+    expect((await principal()).livre ?? false, "so a data mudou: o texto continua o padrao").toBe(false);
 
     // the wording: this sale only, the date stays
     await agora.getByRole("button", { name: "Escrever o próximo passo" }).click();
