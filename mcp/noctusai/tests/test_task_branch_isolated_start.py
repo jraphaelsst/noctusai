@@ -83,7 +83,7 @@ class Store:
 
 def test_enqueue_judges_the_requests_head_not_a_stale_local_ref():
     """Local feat/x-impl sits AT the dev tip; the request's head carries real work: never `up_to_date`."""
-    fake = FakeGit(refs={"origin/dev": "d0", "feat/x-impl": "d0", "r1": "r1"}, anc=_anc_pairs([("d0", "r1")]),
+    fake = FakeGit(refs={"origin/dev": "d0", "feat/x-impl": "d0", "r1^{commit}": "r1"}, anc=_anc_pairs([("d0", "r1")]),
                    logs={"d0..r1": "r1 work\n"})
     res = T.task_branch(action="enqueue", slug="x", confirm=False, run=fake,
                         steward_store=Store({"branch": "feat/x-impl", "head_sha": "r1", "status": "queued_for_steward"}))
