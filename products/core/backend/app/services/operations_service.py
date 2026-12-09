@@ -16,6 +16,7 @@ from typing import Any, Callable, Optional
 
 from apscheduler.triggers.cron import CronTrigger
 
+from noctusai_lib.domain.agent_inbox.host import active_product_slugs as _seed_active_product_slugs
 from noctusai_lib.domain.scheduler_runs import JOBS_TABLE, RUNS_TABLE
 from noctusai_lib.integrations.llm.models import all_providers, is_priced, models_for
 from noctusai_lib.primitives.timeutil import platform_timezone_name, platform_tz
@@ -99,9 +100,8 @@ def overdue_since(job: dict, last_started: Optional[datetime], now: datetime) ->
 
 
 def active_product_slugs(db: Any) -> set[str]:
-    """Catalog-active products (`public.products.ativo`) plus core itself."""
-    rows = db.table("products").select("slug, ativo").execute().data or []
-    return {str(r["slug"]) for r in rows if r.get("ativo") and r.get("slug")} | {CORE_SLUG}
+    """Catalog-active products (`public.products.ativo`) plus core itself (the seed's helper, with core as the host)."""
+    return _seed_active_product_slugs(db, host_slug=CORE_SLUG)
 
 
 def _run_summary(row: Optional[dict]) -> Optional[dict]:
