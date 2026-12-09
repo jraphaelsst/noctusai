@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { caso, casoDoLead, comando, configurar, darPapeis, eventosDo, hojeSP, inserirLead } from "../support/leads";
+import { PV, caso, casoDoLead, comando, configurar, darPapeis, eventosDo, hojeSP, inserirLead } from "../support/leads";
 import { comoPessoa } from "../support/pessoas";
-import { world } from "../support/world";
+import { bff, world } from "../support/world";
 
 // Leads, the credit stage -- the operation's rule, through the screen: when the client wants the property and will pay with financing, the
 // credit is approved BEFORE the proposal. Four journeys: financed (waits in "Aprovação de crédito", approved with us, then proposal), refused
@@ -31,6 +31,9 @@ test("financiado: espera na coluna, o credito e aprovado conosco, so entao a pro
   await darPapeis("gerencia", ["gerencia"]);
   const casoId = await leadVisitado(`Lead credito conosco ${info.project.name}`, "CP0016");
 
+  // the other device's lead (same org, same database) may still wait in the column: the count is read before and must grow by this lead only
+  const antes = ((await bff("gerencia", "GET", `${PV}/?aba=todos`)).json.contagens.situacoes.credito ?? 0) as number;
+
   const ger = await comoPessoa(browser, info, "gerencia");
   await ger.page.goto(`/leads/${casoId}`);
   await ger.page.getByRole("button", { name: "Quer fazer proposta" }).click();
@@ -47,7 +50,7 @@ test("financiado: espera na coluna, o credito e aprovado conosco, so entao a pro
   // the board shows the column, and the lead is in it
   await ger.page.goto("/leads/todos");
   await ger.page.getByRole("button", { name: "Kanban" }).click();
-  await expect(ger.page.getByTestId("quadro-contagem-credito")).toContainText("1", { timeout: 20_000 });
+  await expect(ger.page.getByTestId("quadro-contagem-credito")).toHaveText(String(antes + 1), { timeout: 20_000 });
 
   await ger.page.goto(`/leads/${casoId}`);
   await ger.page.getByRole("button", { name: "Já tenho notícia" }).click();
