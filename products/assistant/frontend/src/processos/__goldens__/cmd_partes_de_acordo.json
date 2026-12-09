@@ -594,8 +594,8 @@
                   "etapa": "contrato"
                 },
                 {
-                  "chave": "certidao_fgts_regularidade",
-                  "rotulo": "Regularidade do FGTS (empresas)",
+                  "chave": "certidao_certidao_unica_sp",
+                  "rotulo": "Certidão Única de Débitos (SP)",
                   "parte": "vendedor",
                   "tipo": "certidao",
                   "situacao": "falta",
@@ -606,8 +606,8 @@
                   "etapa": "contrato"
                 },
                 {
-                  "chave": "certidao_certidao_unica_sp",
-                  "rotulo": "Certidão Única de Débitos (SP)",
+                  "chave": "certidao_fgts_regularidade",
+                  "rotulo": "Regularidade do FGTS (empresas)",
                   "parte": "vendedor",
                   "tipo": "certidao",
                   "situacao": "falta",
@@ -1031,8 +1031,8 @@
                 "TJSP – e-SAJ",
                 "TJSP – e-Proc",
                 "CENPROT",
-                "Regularidade do FGTS (empresas)",
                 "Certidão Única de Débitos (SP)",
+                "Regularidade do FGTS (empresas)",
                 "CND de IPTU",
                 "CND de condomínio"
               ],
