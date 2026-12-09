@@ -112,10 +112,11 @@ class TestMatrizVazia:
         assert resultado["atendimento_id"] is None
         assert resultado["colunas"] == []
         assert resultado["celulas"] == {}
-        assert len(resultado["linhas"]) == 13
+        assert len(resultado["linhas"]) == 12
 
     def test_linhas_seguem_a_ordem_5_1_a_5_13_do_levantamento(self, scoped):
-        """Rows 5.1-5.13 are the FIXED set (owner rule 2026-09-24) — no
+        """Rows 5.1-5.11 + 5.13 are the FIXED set (owner rule 2026-09-24; 5.12
+        folded into the Certidão Única at 5.11, FGTS stays 5.13) — no
         `outras_1`/`outras_2` (those became per-card custom rows,
         migration 170) when the card has none of its own."""
         cid = str(uuid4())
@@ -125,11 +126,12 @@ class TestMatrizVazia:
         resultado = svc.montar_matriz(scoped, ORG_ID, cid)
 
         assert [linha["linha"] for linha in resultado["linhas"]] == [
-            f"5.{i}" for i in range(1, 14)
+            f"5.{i}" for i in (*range(1, 12), 13)
         ]
         assert all(not linha["custom"] for linha in resultado["linhas"])
         assert resultado["linhas"][0]["tipo"] == "cnd_federal"
-        assert resultado["linhas"][12]["tipo"] == "fgts_regularidade"
+        assert resultado["linhas"][11]["tipo"] == "fgts_regularidade"
+        assert resultado["linhas"][10]["tipo"] == "certidao_unica_sp"
 
 
 class TestColunas:
@@ -264,9 +266,9 @@ class TestCelulas:
         totais = resultado["totais"][coluna["id"]]
         assert totais["nao_constam"] == 1
         assert totais["constam"] == 1
-        # 13 fixed rows minus the FGTS N/A (excluded from any total bucket)
-        # = 12 countable rows; the other 10 are Pendente by absence.
-        assert totais["pendente"] == 10
+        # 12 fixed rows minus the FGTS N/A (excluded from any total bucket)
+        # = 11 countable rows; the other 9 are Pendente by absence.
+        assert totais["pendente"] == 9
 
     def test_negativa_com_homonimos_conta_como_nao_constam(self, scoped):
         """[Owner directive, 2026-09-25] `negativa_com_homonimos` reads as
@@ -381,7 +383,7 @@ class TestCelulas:
         # N/A cells never count toward any total bucket.
         assert resultado["totais"][pessoa["id"]]["nao_constam"] == 0
         assert resultado["totais"][pessoa["id"]]["constam"] == 0
-        assert resultado["totais"][pessoa["id"]]["pendente"] == 12
+        assert resultado["totais"][pessoa["id"]]["pendente"] == 11
 
     def test_serasa_e_na_para_empresa_e_normal_para_pessoa(self, scoped):
         """Owner rule 2026-09-24 §1: PJ = PF-12 minus SERASA."""
@@ -478,6 +480,6 @@ class TestRotaHttp:
 
         assert r.status_code == 200
         body = r.json()
-        assert len(body["linhas"]) == 13
+        assert len(body["linhas"]) == 12
         assert len(body["colunas"]) == 1
         assert body["colunas"][0]["nome"] == "Vendedor"

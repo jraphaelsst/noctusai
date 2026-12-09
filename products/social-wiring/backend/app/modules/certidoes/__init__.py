@@ -1,8 +1,8 @@
 """``certidoes`` — Certidões Negativas, ported from the retiring ERP.
 
-Automated issuance of the ten negative certificates a real-estate due diligence
-needs (CND Federal, TRF3 ×2, TRT2 ×2, CND Trabalhista TST, TJSP, CENPROT, CND
-Fazenda SP, Dívida Ativa SP) through the InfoSimples API, plus AI analysis of
+Automated issuance of the nine certificates a real-estate due diligence
+needs (CND Federal, TRF3 ×2, TRT2 ×2, CND Trabalhista TST, TJSP, CENPROT,
+Certidão Única de Débitos SP) through the InfoSimples API, plus AI analysis of
 each result, persistence to this product's document bucket, the TJSP
 45-minute cooldown queue, reprocess, cancel, manual upload and a ZIP download of
 the whole set.

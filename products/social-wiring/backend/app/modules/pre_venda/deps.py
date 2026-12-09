@@ -9,6 +9,7 @@ from typing import Any, Callable
 from fastapi import Depends, Request
 from fastapi.concurrency import run_in_threadpool
 
+from noctusai_lib.api.auth._blocking import run_parallel
 from noctusai_lib.api.auth.session import AuthContext
 from noctusai_lib.domain.event_store import make_event_store
 
@@ -49,10 +50,16 @@ def require_assistant_bff(scope: str) -> Callable[..., Any]:
         query = request.url.query
         a = verifier.verify(request.headers.get("X-Noctus-User-Assertion"), method=request.method,
                             path_with_query=request.url.path + (f"?{query}" if query else ""), body=corpo, org_id=org)
-        membro = await run_in_threadpool(svc.identidade.membro, org, a.user_id)
+        # The membership, the stored roles and the person are independent reads: at the same time (every one still made on EVERY request:
+        # nothing is cached beyond the request, so a removed member or a revoked role is refused on the very next call).
+        membro, guardados, pessoas = await run_in_threadpool(
+            run_parallel,
+            lambda: svc.identidade.membro(org, a.user_id),
+            lambda: svc.repo.ler_papeis(org, a.user_id),
+            lambda: svc.identidade.pessoas(org, [a.user_id]))
         if membro is None:
             raise DomainError(403, "usuario_inativo", "Usuário sem acesso.")
-        return await run_in_threadpool(svc.montar_caller, org, a.user_id, membro)
+        return svc.caller_de(org, a.user_id, membro, guardados, pessoas)
 
     return _dep
 

@@ -132,6 +132,7 @@ class CertidoesService:
     check_required_credentials: Callable
     processar_consulta: Callable
     schedule_tjsp_for_org: Callable
+    agendar_retomada_janela: Callable
     status_counts_por_consulta: Callable
     recover_stale_processando: Callable
     read_certidao_bytes: Callable
@@ -171,6 +172,7 @@ def _build_default_service() -> CertidoesService:
         check_required_credentials=service.check_required_credentials,
         processar_consulta=service.processar_consulta,
         schedule_tjsp_for_org=service.schedule_tjsp_for_org,
+        agendar_retomada_janela=service.agendar_retomada_janela,
         status_counts_por_consulta=service.status_counts_por_consulta,
         recover_stale_processando=service.recover_stale_processando,
         read_certidao_bytes=service.read_certidao_bytes,

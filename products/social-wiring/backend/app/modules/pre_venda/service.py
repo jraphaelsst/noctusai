@@ -14,11 +14,11 @@ import logging
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Optional
 
 from pydantic import ValidationError
 
+from noctusai_lib.api.auth._blocking import run_parallel
 from noctusai_lib.domain.event_store import ANY_VERSION, NewEvent
 from noctusai_lib.primitives.accents import fold_accents
 
@@ -75,13 +75,10 @@ def _proximo(inicio: int, limite: int, total: int) -> Optional[str]:
     return base64.urlsafe_b64encode(f"o:{prox}".encode()).decode() if prox < total else None
 
 
-_POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix="pre-venda-io")
-
-
 def _juntos(*fns: Callable[[], Any]) -> list[Any]:
-    """Independent reads run at the same time: the wait is the slowest trip, not their sum (skill noc-fast-responses). The first error is raised."""
-    futuros = [_POOL.submit(f) for f in fns]
-    return [f.result() for f in futuros]
+    """Independent reads run at the same time: the wait is the slowest trip, not their sum (skill noc-fast-responses). The first error is raised.
+    The seed's `run_parallel`: the request's context travels with each thunk, so the request memo and the db timing see every trip."""
+    return run_parallel(*fns)
 
 
 class PreVendaServico:
@@ -109,8 +106,13 @@ class PreVendaServico:
             return int(row["versao"]), schemas.ConfigConteudo(), True
 
     def montar_caller(self, org_id: str, user_id: str, membro: dict[str, Any]) -> Caller:
-        base = {"dono": cat.DONO, "admin": cat.ADMIN}.get(str(membro.get("papel")))
         guardados, pessoas = _juntos(lambda: self.repo.ler_papeis(org_id, user_id), lambda: self.identidade.pessoas(org_id, [user_id]))
+        return self.caller_de(org_id, user_id, membro, guardados, pessoas)
+
+    @staticmethod
+    def caller_de(org_id: str, user_id: str, membro: dict[str, Any], guardados: Any, pessoas: dict[str, Any]) -> Caller:
+        """The caller from what the door already read (the membership, the stored roles, the person): the door reads all three at once."""
+        base = {"dono": cat.DONO, "admin": cat.ADMIN}.get(str(membro.get("papel")))
         papeis = set(guardados) | ({base} if base else set())
         nome = (pessoas.get(user_id) or {}).get("nome")
         return Caller(user_id=user_id, org_id=org_id, papeis=frozenset(papeis), nome=nome)

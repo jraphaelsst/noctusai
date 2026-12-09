@@ -16,7 +16,10 @@ Two states in this module outlive the request that created them:
   is not the thing that stalled.
 - `na_fila` — a TJSP item waiting out the 45-minute cooldown, held by an
   in-memory `asyncio.Task`. A restart takes the task with it and leaves the row
-  queued behind a timer that no longer exists.
+  queued behind a timer that no longer exists. A Certidão Única waiting for
+  SIDEB's window (business days 06-21h) is `na_fila` too, but holds no timer:
+  the sweep itself drains it once the window is open
+  (`service.agendar_retomada_janela`).
 
 Both are silent errors with a schedule attached: every deploy is an opportunity
 to strand whatever was in flight.
@@ -123,6 +126,8 @@ async def sweep_stranded(
         if recovered:
             logger.info("certidoes sweep: recovered %d stale resultado(s)", recovered)
         service.schedule_all_pending_tjsp(db, storage)
+        # A Certidão Única waiting for SIDEB's window (business days 06-21h).
+        service.agendar_retomada_janela(db, storage)
     except Exception as exc:  # noqa: BLE001 - scheduler job must not die
         logger.error("certidoes sweep: run failed: %s", exc, exc_info=True)
 

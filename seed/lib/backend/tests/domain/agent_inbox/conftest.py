@@ -28,7 +28,7 @@ from noctusai_lib.domain.agent_inbox import (
     build_agent_inbox_store,
 )
 from noctusai_lib.domain.agent_inbox.errors import (
-    ApprovalNotFound, HopLimitReached, LedgerInvalid, RunAlreadyFinished, SourceConflict, RunNotFound, SendNotAllowed, TimerCapReached, TimerNotFound,
+    ApprovalNotFound, HopLimitReached, LedgerInvalid, PepperRequired, RunAlreadyFinished, SourceConflict, RunNotFound, SendNotAllowed, TimerCapReached, TimerNotFound,
 )
 from noctusai_lib.domain.agent_inbox import sql as S
 from noctusai_lib.domain.agent_inbox.store import AgentInboxStore
@@ -48,9 +48,9 @@ _TEXT = {
     "LeaseLost": S.ERR_STALE_LEASE, "RunNotFound": S.ERR_RUN_NOT_FOUND, "RunAlreadyFinished": S.ERR_ALREADY_FINISHED,
     "TimerCapReached": S.ERR_TIMER_CAP, "TimerNotFound": S.ERR_TIMER_NOT_FOUND, "ApprovalNotFound": S.ERR_APPROVAL_NOT_FOUND,
     "SendNotAllowed": S.ERR_SEND_NOT_ALLOWED, "SwitchOff": S.ERR_SWITCH_OFF, "LedgerInvalid": S.ERR_INVALID,
-    "SourceConflict": S.ERR_SOURCE_CONFLICT, "HopLimitReached": S.ERR_HOP_LIMIT,
+    "SourceConflict": S.ERR_SOURCE_CONFLICT, "PepperRequired": S.ERR_PEPPER, "HopLimitReached": S.ERR_HOP_LIMIT,
 }
-_ERRORS = (LeaseLost, RunNotFound, RunAlreadyFinished, TimerCapReached, TimerNotFound, ApprovalNotFound, SendNotAllowed, LedgerInvalid, SourceConflict, HopLimitReached)
+_ERRORS = (LeaseLost, RunNotFound, RunAlreadyFinished, TimerCapReached, TimerNotFound, ApprovalNotFound, SendNotAllowed, LedgerInvalid, SourceConflict, HopLimitReached, PepperRequired)
 
 
 class RpcClient:

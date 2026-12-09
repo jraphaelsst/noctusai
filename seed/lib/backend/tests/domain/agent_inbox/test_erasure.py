@@ -13,7 +13,7 @@ from datetime import timedelta
 
 import pytest
 
-from noctusai_lib.domain.agent_inbox import AgentInboxError, ErasureReport, LeaseLost, LedgerInvalid, SendDecision
+from noctusai_lib.domain.agent_inbox import AgentInboxError, ErasureReport, LeaseLost, LedgerInvalid, PepperRequired, SendDecision
 from noctusai_lib.domain.agent_inbox.store import T_APPROVALS, T_EVENTS_IN, T_INBOXES, T_LOG, T_RUNS, T_TIMERS
 
 import re
@@ -436,11 +436,12 @@ def test_no_kept_row_carries_the_instant_of_the_erasure(env):
     populate(env)
     env.clock.advance(5000)
     before = instants(env)
+    erased_at = env.clock()  # the REAL instant of the call (the event carries only its day)
     erase(env)
     (ev,) = [l for l in rows(env, T_LOG) if l["event"] == "subject_erased"]
     when = parse_ts(ev["created_at"]) if isinstance(ev["created_at"], str) else ev["created_at"]
     after = instants(env)
-    assert when not in after
+    assert erased_at not in after and erased_at not in before
     assert after <= before  # nothing newly written: no erasure-written time on any kept row
     assert not [i for i in rows(env, T_INBOXES) if "erased_at" in i]  # the inbox carries a flag, never a time
 
@@ -614,7 +615,7 @@ def test_receive_without_the_secret_is_refused_once_the_org_has_erased_ids(env):
     erase(env)
     row = {"agent_key": AGENT, "subject_key": "other", "kind": "alert", "source": "platform", "source_id": "e1", "payload": {"t": 1},
            "now": env.clock().isoformat()}
-    with pytest.raises(LedgerInvalid):  # the specific refusal: invalid input, not a crash of another kind
+    with pytest.raises(PepperRequired):  # the specific refusal: a missing host secret, not bad input
         env.svc._s.ledger.receive(ORG_A, row)
     assert not [r for r in rows(env, T_EVENTS_IN) if r["source_id"] == "e1" and r["subject_key"] == "other"]
 
@@ -630,3 +631,50 @@ def test_a_previous_secret_still_recognises_old_tombstones_during_rotation(env):
     assert new_only["created"] is True and new_only["wake"] is True  # the new secret alone does not know the old tombstone: stored
     with_prev = env.svc._s.ledger.receive(ORG_A, dict(base, source_id="e2", pepper_prev=PEPPER))
     assert with_prev["created"] is False and with_prev["wake"] is False and with_prev.get("erased") is True  # dropped as erased
+
+
+def test_a_host_without_a_secret_is_told_about_the_secret_only_when_that_is_the_cause(make_env):
+    env = make_env(tombstone_pepper="")
+    env.enable()
+    with pytest.raises(AgentInboxError) as bad:  # bad input is reported as bad input, never as a missing secret
+        env.svc.receive(ORG_A, AGENT, SUBJECT, kind="alert", source="Bad Source!", source_id="x", payload={"t": 1})
+    assert bad.value.code != "tombstone_pepper_ausente"
+    env.svc.receive(ORG_A, AGENT, SUBJECT, kind="alert", source="platform", source_id="ok", payload={"t": 1})  # nothing erased yet: fine
+
+
+def test_the_counts_come_back_to_the_caller_exactly(env):
+    populate(env)
+    report = erase(env)
+    assert report.by_agent == {AGENT: {"inboxes": 1, "events_erased": 1, "runs_fenced": 1, "sends_stopped": 0, "approvals_closed": 1,
+                                       "timers_cancelled": 1}}
+
+
+def test_a_late_decision_before_the_original_expiry_leaves_the_mirror_submitted(env):
+    env.enable()
+    env.svc.receive(ORG_A, AGENT, SUBJECT, kind="alert", source="platform", source_id="m1", payload={"text": PERSONAL[0]})
+    env.decider._queue.append(SendDecision("needs_approval", "ask", draft={"text": PERSONAL[2]}, summary={"w": PERSONAL[1]}))
+    approval = env.svc.run_next(env.quiet_handler, "w1", org_id=ORG_A).finish.approval
+    erase(env)
+    out = env.svc.decide_approval(ORG_A, approval["id"], approve=True, actor_id=U1)
+    assert out.accepted is False
+    history = env.approvals.history(ORG_A, "agent_inbox", approval["id"])
+    assert history and {json.dumps(h, default=str).count("rejected") for h in history} == {0}  # only the submission: nothing closed it early
+    assert len(history) == 1
+
+
+def test_the_transaction_id_join_finds_the_stand_ins_and_an_event_that_names_nothing(sqlenv):
+    """`xmin` is shared by the erased rows and the one event: an administrator with direct access sees which stand-ins one erasure made. What
+    the event holds must lead nowhere: no reference, no counts."""
+    env, pg = sqlenv, sqlenv.pg
+    env.enable()
+    for n, who in enumerate(("maria", "joao")):
+        for k in range(n + 1):
+            env.receive(f"{who}{k}", subject=who)
+        env.clock.advance(7000)
+        erase(env, subject=who, request_ref=f"req-{who}-x")
+        env.svc.tick(env.quiet_handler, "w", org_id=ORG_A)
+    joined = pg.query(f"SELECT l.detail AS d, i.id FROM {S}.ain_events l JOIN {S}.ain_inboxes i ON i.xmin = l.xmin WHERE l.event = 'subject_erased'")
+    assert joined and all(j["d"] is None for j in joined)
+    every = "".join(r["t"] for t in ("ain_inboxes", "ain_inbox_events", "ain_runs", "ain_approvals", "ain_timers", "ain_events", "ain_tombstones")
+                    for r in pg.query(f"SELECT row_to_json(x)::text AS t FROM {S}.{t} x"))
+    assert "req-maria-x" not in every and "req-joao-x" not in every

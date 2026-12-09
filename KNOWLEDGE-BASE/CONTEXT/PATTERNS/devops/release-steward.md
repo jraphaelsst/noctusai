@@ -281,9 +281,15 @@ objects from `merge-tree`, and the shared verdict store / enqueue attestation be
 | 3 | `migrations_free` | no migration number the branch adds is claimed by a different file in the composed tree (the head, or the merge-tree result). Reuses `task_branch._MIGRATION_NUM_RE` and the keeper's accepted-duplicates set via `migration_number_collisions` |
 | 4 | `derived_current` | every derived artifact is already current AT the head: `--render-project-history --check`, `--gen-promotions-index --check` against an export of the head (table `DERIVED_ARTIFACTS`; **kb-counts is NOT in it** - counts are a function of the whole tree and dev moves, so a branch head is stale by definition; the merge queue owns them on the composed tree, 2026-11-18; a missing regenerator is UNMEASURED, never green) (a session whose MCP server PRE-DATES that change still ran the old item: since 2026-11-26 every steward action but `status`/`roles` re-runs in a fresh `cli.py --release-steward` subprocess when the server is stale, `executed_via=fresh_subprocess` - `KB § PATTERNS/common/methodology-execution-discipline.md` §7). The export must equal `git ls-tree -r <head>` (an `export-ignore` difference is UNMEASURED) and runs in the hermetic env with `PYTHONPATH` = the HEAD's seed packages (derived from its `requirements.txt` `-e` lines; EVERY top-level seed package under those paths, plus `noctusai_lib` and `noctusai_seed` when the
 head ships them, must import from inside the export, else UNMEASURED), so it never judges the primary's seed lib |
-| 5 | `scoped_green` | a GitHub Actions `test.yml` run on the exact head is green (`gh-run:<id>`, default, below), or a local CI-parity record is green **the way CI judges them** (`ci-parity:<id>`, `run_scoped=true`) |
+| 5 | `scoped_green` | no verdict is filed (the default: the merge queue's CI judges it), or the one filed is green: a `gh-run:<id>` on the exact head, or a local CI-parity record (`ci-parity:<id>`, `run_scoped=true`) |
 
 Not measurable is never green: an item that cannot run fails as `UNMEASURED`.
+
+**One CI before `dev`: the queue's (owner, 2026-12-08).** A filing starts NO test run, on GitHub or locally; the steward enqueues it at once
+and the merge queue's GitHub run on the composed tree is the only CI. Why: each delivery ran `test.yml` twice in sequence (median 24 + 19
+min), and the queue's run is the one that cannot be dropped. Accepted cost: the branch run was red in 58 of 234 runs (2026-11-30..12-08),
+and those reds now surface inside the queue (culprit attribution, bisect, ejection). Watch `release_steward action=verdicts`
+(ejected vs landed per requester). For an early answer on your own branch, run one test command through `remote_test` (GitHub).
 
 **Item 4 also carries `cli.py --help` (4b, folded in).** When the delivery's diff vs `origin/dev` includes `mcp/noctusai/cli.py`, the HEAD's
 `cli.py --help` is run in the export (hermetic env, the head's seed packages; never the worktree) and a non-zero exit fails
@@ -292,17 +298,13 @@ every `cli.py --<flag>` gate with it (merge-loss-gate was ejected on exactly tha
 noc-steward skill). The result lists a `cli-help` artifact: `skipped: true` (and the detail says so) when the delivery does not touch
 `cli.py`; when it runs, a `deliverable:cli-help` row (`pass`/`deny`) lands in the same gate-event sink as the other gates.
 
-**Item 5 by GitHub CI (`gh-run:<id>`, default since 2026-11-16).** The local CI-parity run needs a machine-wide heavy slot on a
+**Item 5 by GitHub CI (`gh-run:<id>`; the default 2026-11-16..12-08, now only judged when handed over).** The local CI-parity run needs a machine-wide heavy slot on a
 shared 8 GB laptop and came back UNMEASURED or timed out on every filing, so the filing's test run moved to GitHub
-(`tools/noctus/dev/ci_verdict.py`; the GitHub access is a Protocol seam: Real shells `gh`, Fake for tests). `request` with no
-`verdict_ref` and no `run_scoped` finds a `test.yml` run on the exact head (push-triggered counts) or dispatches one
-(`gh workflow run test.yml --ref <branch> -f base=<merge-base with origin/dev>`; the branch tip must equal the head) and files with
-`verdict_ref=gh-run:<id>` AT ONCE - non-blocking. `validate_verdict_ref` judges the id against GitHub itself (this repo, workflow
+(`tools/noctus/dev/ci_verdict.py`; the GitHub access is a Protocol seam: Real shells `gh`, Fake for tests). `validate_verdict_ref` judges the id against GitHub itself (this repo, workflow
 `.github/workflows/test.yml`, FULL head sha, completed+success = green): not forgeable. A still-running run is item 5 PENDING
 (`verdict: pending_ci`, detail `CI running: <url>`): the filing is accepted, and the guardian's pre-enqueue re-check
 (`task_branch enqueue`) answers `pending_ci` - leave it queued for the next drain round, never a resync; a red run is `needs_resync`
-naming the run URL. `gh` missing/unauthenticated fails the request loudly (no silent local fallback); `run_scoped=true` keeps the local
-run as an explicit opt-in. Telemetry: each request event records `verdict_kind` (`gh-run` | `ci-parity`) and
+naming the run URL. `run_scoped=true` keeps the local run as an explicit opt-in. Telemetry: each request event records `verdict_kind` (`gh-run` | `ci-parity`) and
 `release_steward action=verdicts` reports `by_verdict_kind`.
 A `gh-run:` verdict binds to the EXACT head, not to being 0-behind: item 2 already accepts a branch behind `origin/dev` when the
 driver-aware `compose_merge` against CURRENT `origin/dev` is clean (the merge queue's CI then judges the composed tree), so a landing
@@ -372,8 +374,7 @@ inventory row), and a test that passed only because `CLAUDE_CODE_SESSION_ID` was
   carries its last error line. `request run_scoped=true` is never ignored: it runs this check on the branch head, files with the `ci-parity:<id>`
   it mints (red -> `needs_resync` via item 5; an UNMEASURED run -> `needs_resync` naming the reason) and refuses what it cannot honour
   (no runner configured, a multi-branch train: one record judges ONE head).
-- *Filing runs the scoped check BY DEFAULT.* A single-branch `request` with no `verdict_ref` runs the check itself (a verdict-less
-  filing was 65 of 91 refusals): under a wall-clock deadline (`NOCTUS_STEWARD_SCOPED_DEADLINE_S`, default 3600) with a progress line
+- *`run_scoped=true` at filing.* The request runs the check itself: under a wall-clock deadline (`NOCTUS_STEWARD_SCOPED_DEADLINE_S`, default 3600) with a progress line
   every minute on stderr. A crash, an overrun or an UNMEASURED run mints no record and the request is REFUSED (`ok:false`, CLI exit 1,
   failing `scoped_green`) - never filed on nothing.
 - *Head semantics.* `deliverable` pins a head only when the caller passes `head_sha` explicitly; otherwise it judges the branch's CURRENT

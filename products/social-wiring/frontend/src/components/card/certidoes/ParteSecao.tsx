@@ -548,6 +548,11 @@ export function ParteSecao(p: ParteSecaoProps) {
                             Nº {c.numero}
                           </p>
                         )}
+                        {c.tipo_legado && (
+                          <p className="mt-0.5 text-xs text-muted-foreground" data-testid={`parte-legado-${parte.chave}-${linha.chave}`}>
+                            {c.tipo_legado === "divida_ativa_sp" ? "Dívida Ativa SP" : "CND Fazenda SP"} emitida antes da Certidão Única de Débitos — vale até o vencimento; nova emissão sai como Certidão Única
+                          </p>
+                        )}
                         {notaSegundaVia(c) && (
                           <p className="mt-0.5 text-xs text-muted-foreground" data-testid={`parte-segunda-via-${parte.chave}-${linha.chave}`}>
                             {notaSegundaVia(c)}
