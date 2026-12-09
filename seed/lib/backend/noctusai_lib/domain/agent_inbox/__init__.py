@@ -33,7 +33,7 @@ from .decider import (
     ClaimedRun, FakeSendDecider, HandlerResult, InboxEvent, QuietSendDecider, SendDecider, SendDecision,
 )
 from .errors import (
-    AgentInboxError, ApprovalNotFound, HopLimitReached, LeaseLost, PayloadTooLarge, LedgerInvalid, RunAlreadyFinished, RunNotFound, SendNotAllowed, SourceConflict, SwitchOff, TimerCapReached,
+    AgentInboxError, ApprovalNotFound, HopLimitReached, LeaseLost, PayloadTooLarge, LedgerInvalid, PepperRequired, RunAlreadyFinished, RunNotFound, SendNotAllowed, SourceConflict, SwitchOff, TimerCapReached,
     TimerLabelReused, TimerNotFound,
 )
 from .guards import agent_inbox_guard_probes
@@ -54,7 +54,7 @@ __all__ = [
     "AGENT_INBOX_MIGRATION_HEADER", "AGENT_INBOX_TABLES", "APPEND_ONLY_TABLES", "APPROVAL_SUBJECT_KIND", "AgentInboxConfig",
     "AgentInboxError", "AgentInboxService", "ErasureReport", "ResolvedSend", "Resolution", "PERMANENT_REFUSALS", "AgentSendDelivery", "ProviderNotSent", "ProviderRefused", "ProviderUncertain", "AgentInboxStore", "ApprovalNotFound", "HopLimitReached", "SourceConflict", "ClaimedRun", "DecisionResult", "EVENT_KINDS",
     "FINISH_OUTCOMES", "FakeInboxLedger", "FakeSendDecider", "FakeSendSink", "FinishReport", "Handler", "HandlerResult", "InboxEvent",
-    "InboxLedger", "LIFECYCLE_EVENTS", "LeaseLost", "LedgerInvalid", "OUTCOMES", "OutboxSendSink", "QuietSendDecider", "RATINGS",
+    "InboxLedger", "LIFECYCLE_EVENTS", "LeaseLost", "LedgerInvalid", "PepperRequired", "OUTCOMES", "OutboxSendSink", "QuietSendDecider", "RATINGS",
     "ReceiveResult", "PayloadTooLarge", "TickReport", "RunAlreadyFinished", "RunContext", "RunNotFound", "RunReport", "SendDecider", "SendDecision", "SendNotAllowed", "SwitchOff",
     "SendSink", "SupabaseInboxLedger", "TimerCapReached", "TimerNotFound", "agent_inbox_guard_probes", "agent_inbox_migration",
     "build_agent_inbox_store", "erasure_request_problem", "send_idem_key", "table_specs", "timer_source_id",
