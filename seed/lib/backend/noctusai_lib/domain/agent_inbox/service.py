@@ -134,7 +134,8 @@ class ErasureReport:
     """What one `erase_subject` call did, RETURNED to the caller and kept nowhere in the organ: the counts (also per agent in `by_agent`)
     and the request reference the caller passed are the HOST's own record of the request. The organ stores neither: a reference or a count
     on the one `subject_erased` event would lead from a request to one stand-in. `found` False = nothing was stored under that subject (or
-    it was all erased before): nothing was written, so repeating a request is safe and leaves no record. No id of any erased row is
+    it was all erased before): nothing was written, so repeating a request is safe and leaves no record. The HOST must NOT store these counts next to
+    the request reference (they match a stand-in's row counts and re-identify it): record the reference and that it was done, nothing else. No id of any erased row is
     returned or kept; only what the HOST copied elsewhere is the host's to erase."""
 
     request_ref: str
@@ -313,10 +314,6 @@ class AgentInboxService:
                 pepper_prev=self._cfg.tombstone_pepper_previous))
         except SourceConflict as exc:
             raise conflict("origem_em_conflito", "Esta origem já registrou este identificador para outro assunto.") from exc
-        except LedgerInvalid as exc:
-            if not self._cfg.tombstone_pepper:  # the org has erased source ids and this host gave no secret: nothing can be told apart
-                raise AgentInboxError("tombstone_pepper_ausente", "Configure tombstone_pepper: esta organização já apagou dados.", 500) from exc
-            raise
         if out.get("erased"):  # an erased source id coming again: never stored, never run
             return ReceiveResult({"status": EV_ERASED, "agent_key": agent_key, "source": source.strip(), "source_id": source_id.strip()}, False, False)
         return ReceiveResult(out["event"], bool(out["created"]), bool(out["wake"]))
