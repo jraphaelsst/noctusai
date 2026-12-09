@@ -290,6 +290,12 @@ export default function Permutas() {
       if (r.protegidos > 0) {
         partes.push(`${r.protegidos} preservado(s) por já terem decisão`);
       }
+      const sync = r.sincronizacao_vista;
+      if (sync && sync.inseridos + sync.pausados + sync.reativados > 0) {
+        partes.push(
+          `Vista: ${sync.inseridos} imóvel(is) novo(s), ${sync.pausados} pausado(s), ${sync.reativados} reativado(s)`,
+        );
+      }
       toast.success("Matching concluído", { description: partes.join(" · ") });
 
       // 🔴 SURFACED, NOT LOGGED. See the file header — a rule-only run looks
@@ -306,6 +312,14 @@ export default function Permutas() {
           `${r.imoveis_nao_resolvidos.length} intenção(ões) ficaram de fora porque o imóvel ` +
             `não está mais no catálogo: ${r.imoveis_nao_resolvidos.slice(0, 5).join(", ")}` +
             `${r.imoveis_nao_resolvidos.length > 5 ? "…" : ""}`,
+        );
+      }
+      const indisponiveis = Object.keys(r.imoveis_indisponiveis);
+      if (indisponiveis.length > 0) {
+        avisos.push(
+          `${indisponiveis.length} imóvel(is) ficaram fora do matching por não estarem disponíveis para ` +
+            `permuta (fora do Vista, só aluguel ou o proprietário não aceita permuta): ` +
+            `${indisponiveis.slice(0, 5).join(", ")}${indisponiveis.length > 5 ? "…" : ""}`,
         );
       }
       setAviso(avisos.length ? avisos.join(" ") : null);

@@ -22,11 +22,16 @@ ORG = UUID("00000000-0000-4000-8000-0000000000bb")
 class _Q:
     def __init__(self, db: "_Db", table: str):
         self.db, self.table, self.preds, self.op, self.payload = db, table, [], "select", None
+        self.faixa = None
 
     def select(self, *_a, **_k):
         return self
 
     def order(self, *_a, **_k):
+        return self
+
+    def range(self, start, end):
+        self.faixa = (start, end)
         return self
 
     def eq(self, col, val):
@@ -58,6 +63,8 @@ class _Q:
         hit = [r for r in rows if all(p(r) for p in self.preds)]
         if self.op == "delete":
             self.db.rows[self.table] = [r for r in rows if r not in hit]
+        if self.faixa:
+            hit = hit[self.faixa[0]:self.faixa[1] + 1]
         return SimpleNamespace(data=[dict(r) for r in hit])
 
 

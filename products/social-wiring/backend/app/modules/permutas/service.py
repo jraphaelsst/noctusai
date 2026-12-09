@@ -29,6 +29,7 @@ from noctusai_lib.domain.real_estate.permuta import (
     SCORE_MINIMO_PERMUTA,
     emitir_permuta,
 )
+from noctusai_lib.integrations.persistence.paging import iter_paged_rows
 from noctusai_lib.primitives.exceptions import NotFoundError, ValidationError_ as ValidationError
 
 from app.modules.permutas import adapter
@@ -320,7 +321,10 @@ def gerar_matches(
     embeddings. See the note on the return for why that number is reported
     rather than logged.
     """
-    todos, nao_resolvidos = adapter.listar_ativos_para_scorer(client, str(org_id))
+    indisponiveis: dict[str, str] = {}
+    todos, nao_resolvidos = adapter.listar_ativos_para_scorer(
+        client, str(org_id), indisponiveis=indisponiveis
+    )
 
     imoveis = [a for a in todos if a["natureza"] == "imovel"]
     permutas = [a for a in todos if a["natureza"] != "imovel"]
@@ -398,6 +402,17 @@ def gerar_matches(
         if falta_vetor_bilateral(origem, destino):
             sem_semantica += 1
 
+    # 🔴 A DECIDED PAIR IS DECIDED IN BOTH ORIENTATIONS. A broker who rejected A→B (often a legacy row stored
+    # in the other orientation than the canonical one) must never see B→A come back as a new suggestion. 2026-12-08:
+    # 3 live suggestions were the reverse of a pair already rejected. Dropping them here also lets the full-scan
+    # prune below delete those stale reverse rows.
+    decididos = _pares_decididos(client, org_id)
+    total_encontrados = len(matches)
+    matches = [
+        m for m in matches
+        if frozenset((m["ativo_origem_id"], m["ativo_destino_id"])) not in decididos
+    ]
+
     gravados = _upsert_matches(client, org_id, matches)
 
     # A full scan is the whole truth about which suggestions still hold; a
@@ -413,15 +428,15 @@ def gerar_matches(
 
     logger.info(
         "permutas.gerar_matches org=%s imoveis=%d permutas=%d encontrados=%d "
-        "gravados=%d obsoletos=%d sem_semantica=%d nao_resolvidos=%d",
-        org_id, len(imoveis), len(permutas), len(matches), gravados,
-        obsoletos, sem_semantica, len(nao_resolvidos),
+        "gravados=%d obsoletos=%d sem_semantica=%d nao_resolvidos=%d indisponiveis=%d",
+        org_id, len(imoveis), len(permutas), total_encontrados, gravados,
+        obsoletos, sem_semantica, len(nao_resolvidos), len(indisponiveis),
     )
 
     return {
-        "encontrados": len(matches),
+        "encontrados": total_encontrados,
         "gravados": gravados,
-        "protegidos": len(matches) - gravados,
+        "protegidos": total_encontrados - gravados,
         "removidos_obsoletos": obsoletos,
         "imoveis_avaliados": len(imoveis),
         "permutas_avaliadas": len(permutas),
@@ -433,7 +448,27 @@ def gerar_matches(
         # Intents whose catalog listing has been de-listed. Silently dropping
         # them reads as "this property has no matches".
         "imoveis_nao_resolvidos": nao_resolvidos,
+        # Listings still in the catalog but out of the market for a swap (delisted in Vista, rental only, owner
+        # does not accept a swap), {código: motivo}. Left out of matching; shown so a missing match is explained.
+        "imoveis_indisponiveis": indisponiveis,
     }
+
+
+def _pares_decididos(client: Any, org_id: UUID) -> set[frozenset]:
+    """Every pair a person has moved past `sugerido`, as an unordered pair, read past the 1000-row cap."""
+    linhas = iter_paged_rows(
+        lambda start, end: (
+            _t(client, MATCHES)
+            .select("id,ativo_origem_id,ativo_destino_id")
+            .eq("org_id", str(org_id))
+            .neq("etapa", ETAPA_INICIAL)
+            .order("id")
+            .range(start, end)
+            .execute()
+        ).data,
+        label=f"permuta decided pairs for org_id={org_id}",
+    )
+    return {frozenset((r["ativo_origem_id"], r["ativo_destino_id"])) for r in linhas}
 
 
 def _upsert_matches(client: Any, org_id: UUID, matches: list[dict]) -> int:
