@@ -146,6 +146,13 @@ class ProcessoServico:
             falta.append("responsavel_padrao")
         if falta:
             raise DomainError(409, "responsaveis_nao_configurados", "Falta definir (ou reativar) o responsável da empresa para esta etapa. Avise o suporte.", faltando=falta)
+    def ids_do_indice(self, org_id: str) -> list[str]:
+        """The case ids the staff list folds: EVERY open case (`repo.listar_indice_abertos`, bounded by `ABERTOS_TETO`, stalest first, so an old
+        overdue case is never pushed out by newer closed ones) plus the MAX_FOLD most recently moved cases (closed ones feed `encerrados`/`todos`
+        and the closed counter). Two reads, ceil(n/LOTE) batch trips to fold: never one per case."""
+        (abertos, _), recentes = run_parallel(lambda: self.repo.listar_indice_abertos(org_id), lambda: self.repo.listar_indice(org_id, limite=MAX_FOLD))
+        return list(dict.fromkeys(r["processo_id"] for r in [*abertos, *recentes]))
+
     def carregar_varios(self, org_id: str, ids: list[str], grants: Optional[dict[str, frozenset[str]]] = None,
                         ativos: Optional[frozenset[str]] = None) -> list[Processo]:
         """Many cases in a bounded number of reads (one batch RPC per `repo.LOTE` ids), straight from the event log: read-your-writes, no
@@ -527,9 +534,8 @@ class ProcessoServico:
             raise invalid("campo_invalido", "A busca aceita até 80 caracteres.", chave="q")
         if caller.is_staff:
             # ONE read each, all at once: the responsibles + the names' papel, who is still an active member, the index page
-            grants, ativos, linhas_indice = run_parallel(lambda: self.repo.listar_permissoes(caller.org_id), lambda: self._ativos(caller.org_id),
-                                                         lambda: self.repo.listar_indice(caller.org_id, limite=MAX_FOLD))
-            ids = [r["processo_id"] for r in linhas_indice]
+            grants, ativos, ids = run_parallel(lambda: self.repo.listar_permissoes(caller.org_id), lambda: self._ativos(caller.org_id),
+                                               lambda: self.ids_do_indice(caller.org_id))
         else:
             grants = ativos = None
             ids = self.repo.ids_do_participante(caller.org_id, caller.user_id)[:MAX_FOLD]
@@ -701,7 +707,7 @@ class ProcessoServico:
         return {"processo_id": p.id, "ultima_versao_vista": out.ultima_versao_vista, "nao_vistos": self._nao_vistos(caller, p.id), "nao_vistos_total": total}
 
     def _total_nao_vistos(self, caller: Caller) -> int:
-        ids = ([r["processo_id"] for r in self.repo.listar_indice(caller.org_id, limite=MAX_FOLD)] if caller.is_staff
+        ids = (self.ids_do_indice(caller.org_id) if caller.is_staff
                else self.repo.ids_do_participante(caller.org_id, caller.user_id)[:MAX_FOLD])
         total = 0
         for i in range(0, len(ids), 200):
