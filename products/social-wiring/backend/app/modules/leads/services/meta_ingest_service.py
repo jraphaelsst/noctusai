@@ -63,6 +63,7 @@ from typing import Any, Optional
 from uuid import UUID
 
 from noctusai_lib.integrations.persistence import iter_paged_rows
+from noctusai_lib.primitives.timeutil import platform_tz
 
 from app.modules.imovel_hub import atendimento_imoveis_service, busca_service, interesses_service
 from app.modules.leads.importer.resolvers import resolve_corretor
@@ -106,14 +107,17 @@ def _created_time_to_date(value: Any) -> Optional[date]:
     the Meta SDK hands back: a ``datetime``/``date`` object, or an
     ISO-8601 string (``"2026-07-27T10:00:00+00:00"``). Returns ``None``
     when unparseable — never guesses a date, same contract as every
-    parser in ``importer/parsers.py``."""
+    parser in ``importer/parsers.py``.
+
+    An instant is read as the São Paulo calendar day: Meta sends UTC, so
+    the UTC date put every lead after 21:00 on the next day."""
     if isinstance(value, datetime):
-        return value.date()
+        return value.astimezone(platform_tz()).date() if value.tzinfo else value.date()
     if isinstance(value, date):
         return value
     if isinstance(value, str) and value.strip():
         try:
-            return datetime.fromisoformat(value.strip().replace("Z", "+00:00")).date()
+            return _created_time_to_date(datetime.fromisoformat(value.strip().replace("Z", "+00:00")))
         except ValueError:
             return None
     return None
