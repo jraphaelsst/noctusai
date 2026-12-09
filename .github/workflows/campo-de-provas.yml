@@ -4,6 +4,9 @@ name: Campo de provas (processos de venda)
 # Postgres/GoTrue/PostgREST/Storage with the REAL migrations. KB § PATTERNS/compliance/campo-de-provas.md.
 # Its OWN workflow, never a job of test.yml: the merge queue lands a batch only when the whole test.yml run succeeds, so a job there
 # blocks every landing. By hand on any branch:  gh workflow run campo-de-provas.yml --ref <branch>
+# SHARDS: the journeys run as 4 parallel groups (tests/campo_de_provas/e2e/shards.json, explicit, balanced by measured time), each on its OWN
+# full isolated stack; a red group is a red run. The `plan` job fails if a journey file is in no group / two groups. By hand, `files` runs just
+# those journeys (one stack). KB campo-de-provas.md § Shards.
 # BLOCKING STATUS: non-blocking until proven stable -- the run ids that prove it are recorded in the KB pattern, never promised here.
 on:
   # dev: what landed and touches the stack under test. Its own branch family: every push to the ground.
@@ -22,17 +25,40 @@ on:
         description: "Playwright --grep filter (a journey name); empty = every journey"
         required: false
         default: ""
+      files:
+        description: "Journey files to run alone, space separated (e.g. journeys/04-leads-entrada.spec.ts); empty = every group"
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: campo-de-provas-${{ github.ref }}
+  group: campo-de-provas-${{ github.ref }}-${{ inputs.files }}
   cancel-in-progress: true
 
 jobs:
+  plan:
+    name: Plan the groups (guard)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Every journey in exactly one group
+        run: python3 tests/campo_de_provas/stack/shards.py check
+      - id: m
+        env:
+          FILES: ${{ inputs.files }}
+        run: echo "matrix=$(python3 tests/campo_de_provas/stack/shards.py matrix "$FILES")" >> "$GITHUB_OUTPUT"
+
   campo-de-provas:
-    name: Campo de provas (processos de venda)
+    name: Campo de provas (grupo ${{ matrix.shard }})
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     # No continue-on-error: a red journey is a red run. Non-blocking because it is its own workflow (KB campo-de-provas.md § Blocking status).
@@ -92,7 +118,12 @@ jobs:
           npx playwright install --with-deps chromium
 
       - name: Journeys
-        run: tests/campo_de_provas/run.sh journeys ${{ inputs.grep && format('--grep "{0}"', inputs.grep) || '' }} ${{ github.event_name == 'push' && '--max-failures=3' || '' }}
+        env:
+          FILES: ${{ matrix.files }}
+        # --pass-with-no-tests: with a grep, a group may hold no matching journey; that is not a failure.
+        run: |
+          read -ra files <<< "$FILES"
+          tests/campo_de_provas/run.sh journeys "${files[@]}" --pass-with-no-tests ${{ inputs.grep && format('--grep "{0}"', inputs.grep) || '' }} ${{ github.event_name == 'push' && '--max-failures=3' || '' }}
 
       - name: Show the app logs (failure only)
         if: failure()
@@ -104,7 +135,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: campo-de-provas-evidence
+          name: campo-de-provas-evidence-shard-${{ matrix.shard }}
           path: |
             tests/campo_de_provas/e2e/playwright-report/
             tests/campo_de_provas/e2e/test-results/
