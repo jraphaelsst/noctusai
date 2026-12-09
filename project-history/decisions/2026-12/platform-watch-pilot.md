@@ -1,6 +1,6 @@
 # Decision: the platform watch, first always-on agent pilot
 
-Date: 2026-12-08 · Status: backend built (slices S1 to S4), shipped OFF; admin screen (S5) and trial (S6) not built.
+Date: 2026-12-08, revised 2026-12-09 after the independent review (findings F1 to F9 below) · Status: backend built (slices S1 to S4), shipped OFF; admin screen (S5) and trial (S6) not built.
 
 Follows `always-on-agents-adr.md` (the organ). This note records how core hosts the first agent, the rules it follows, and where the
 reviewed design turned out wrong once checked against the code.
@@ -8,8 +8,7 @@ reviewed design turned out wrong once checked against the code.
 ## What it is
 
 An always-on agent that watches the platform's own scheduled routines and e-mails the owner when one is failing or has stopped and
-has not come back on its own. It uses no model: fixed rules decide, fixed Portuguese texts write. It sends e-mail only, to the owner
-only.
+has not come back on its own. It uses no model: fixed rules decide, fixed Portuguese texts write. It sends e-mail only, and only to the owner's own internal list (see the send path).
 
 It sees what core's ledger sees (`scheduler_runs`, `scheduler_jobs`, `products`). It cannot see core itself being down, the VPS, the
 database, its own tick being dead, or a tripped Supabase breaker (the scheduler then holds every job and writes no row). Those stay with
@@ -24,15 +23,32 @@ the off-host GitHub watchdogs.
 - **Quiet mode.** The organ refuses a send in quiet mode and a quiet run keeps only its reason. So the decider itself returns quiet with
   the reason `avisaria:<rule>`, and those rows count toward the 24 h and 5-a-day rules, so a week of quiet mode leaves the data the trial needs.
 - **Events.** One event per failure per hour of the error's own time (`<product>:<job>:erro:<hour>`), so two overlapping reads of the
-  same failure are one event. A missing routine uses the due time (`faltou:<due>`); three or more missing routines of one product add one
-  product event. Only awake products, checked when collecting and again when judging. The watch never reports on its own job.
+  same failure are one event. A missing routine uses the due time plus the current six-hour UTC bucket (`faltou:<due>:<bucket>`; same
+  for the product event): a routine that stays stopped has no error to date an id by, so without the bucket one lost, capped or quiet
+  verdict silenced it for good. Three or more missing routines of one product add one product event. Only awake products, checked when
+  collecting, when judging and again at delivery. The watch never reports on its own job.
+- **No error text is ever forwarded.** An event, a timer, a draft and an e-mail carry the product, the routine, the time and, at most,
+  the exception CLASS name strictly matched at the start of the error (`error_class`). Earlier the note and the code said the ledger's
+  text was "already redacted" and copied it (capped); that was wrong, the ledger's redaction missed keys such as `access_token=` and
+  `client_secret=` (fixed in the seed in its own commit) and a redaction list can never be complete. The details stay in Operação.
+- **What is filed at all.** When the collection has candidates, a subject already told in 24 h gets no event, and no event is filed
+  while the day's limit is reached: such an event could only end in `ja_avisado` or `limite_diario`, and filing it every hour used the
+  agent's whole run budget on subjects already answered (six chronic failures used the 100 runs a day and a seventh got none).
 - **Verdict**, fifteen minutes after the event, in this order: product asleep, recovered, already told in 24 h, 5 e-mails in 24 h, send.
-  "Told" counts e-mails that really left (outbox status `entregue`) plus quiet-mode would-be e-mails; a lost e-mail does not count.
+  A batch holding several fired timers judges each of them and e-mails the latest one still failing; a NEW alert in the same batch gets
+  its own fifteen-minute timer (it used to be ignored). "Told" and the daily count are by DECISION: a send that is decided but not yet
+  delivered (not enqueued, `pendente`, `falhou`, `retido`) counts, because one tick judges up to 20 inboxes before the drain delivers
+  any (12 failures at once sent 12 e-mails when only delivered mails counted). Only a message that ended `morta` or `nao_suportado`, or
+  a run that expired, is given back. Quiet-mode would-be e-mails count only while the mode is quiet.
 - **Send path.** Decider `send` goes to the outbox sink (destination `dono`, operation `avisar`), then the drain, then the delivery
   wrapper, then a provider that calls the existing `notify_owner` for the declared internal kind `vigia_plataforma` (e-mail only). The
-  provider has no recipient parameter. Status mapping: sent or partial is delivered; suppressed or no recipient is a final refusal; a
-  failure before anything could leave (line not installed, read failure) is "not sent" and retried; any other failure is uncertain and
-  shown dead, never retried blind.
+  provider has no recipient parameter; `notify_owner` e-mails EVERY active recipient on the owner's list that has an internal e-mail, so
+  "owner only" means the people the owner put on that list, not one address. The provider re-checks at delivery that the product is
+  still awake. Status mapping: sent or partial is delivered; suppressed or no recipient is a final refusal; a failure before anything
+  could leave (line not installed, no e-mail transport installed, read failure) is "not sent" and retried; any other failure is
+  uncertain and shown dead, never retried blind.
+- **Modes.** The agent has `quiet` and `auto`. `approval` is refused loudly: the job raises before collecting anything (the organ's
+  approval path would file approvals nobody is shown, and a mail could then never leave).
 - **No model, no time-based deletion.** The watch deletes nothing. The organs keep their history until a person asks for erasure.
 - **Pepper.** `AGENT_INBOX_TOMBSTONE_PEPPER` (16+ characters), read by the job each tick, never at boot. Missing while the switch is on:
   the job fails loudly (error run in the ledger, names the key, never a value) and core keeps serving. Missing while the switch is off:
@@ -60,9 +76,13 @@ the off-host GitHub watchdogs.
 
 - A crash between "provider sent" and "outbox marked delivered" may repeat one e-mail. Our e-mail adapter does not pass an idempotency
   key. Accepted for the pilot.
-- The 5-a-day cap and the 24 h rule are read, then acted on, without a lock: two workers judging two different subjects in the same
-  second could send a sixth. One worker runs today. Same subject is safe (lease, fencing and the send's idempotency key).
+- The 5-a-day cap and the 24 h rule are read, then acted on, without a lock. Within one worker the in-flight sends are counted, so one
+  tick can no longer overshoot. Two workers judging two different subjects in the same second could still send a sixth; one worker runs
+  today. Same subject is safe (lease, fencing and the send's idempotency key). The earlier version of this note called the cap safe
+  inside a worker; it was not (see Verdict).
 - A routine that recovers and fails again in the same hour is picked up again only in the next hour's bucket.
+- A message that ends `morta` after an UNCERTAIN send may in fact have left; it is given back to the count, so the day's count can undercount
+  by that one. Accepted: the other choice silences the watch after a transport blip.
 
 ## For the owner
 

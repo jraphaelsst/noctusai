@@ -19,7 +19,7 @@ from noctusai_lib.domain.agent_inbox import ProviderNotSent, ProviderRefused, Pr
 from noctusai_lib.domain.notification_catalog import (
     FakeNotificationGate, FakeOwnerEmailTransport, FakeOwnerLineTransport, FakeOwnerRecipientSource, OwnerRecipient, notify_owner,
 )
-from noctusai_lib.domain.notification_catalog.owner_line import REASON_NOT_INSTALLED
+from noctusai_lib.domain.notification_catalog.owner_line import REASON_NO_EMAIL_TRANSPORT, REASON_NOT_INSTALLED
 from noctusai_lib.testing import MockSupabaseClient
 
 from app import notification_kinds as kinds
@@ -56,12 +56,52 @@ def routine(job="sw_tick", product="social-wiring", status="error", last=timedel
             "misfire_grace_time": 30, "last_seen_at": (at - seen).isoformat(), "last_started_at": (at - last).isoformat(), "last_status": status}
 
 
+class _TrimQuery:
+    def __init__(self, query) -> None:
+        self._q, self._cols = query, None
+
+    def select(self, cols="*", *a, **k):
+        self._cols = None if cols.strip() == "*" else {c.strip() for c in cols.split(",")}
+        self._q = self._q.select(cols, *a, **k)
+        return self
+
+    def execute(self):
+        res = self._q.execute()
+        if self._cols is not None and res.data is not None:
+            res.data = [{k: v for k, v in row.items() if k in self._cols} for row in res.data]
+        return res
+
+    def __getattr__(self, name):
+        attr = getattr(self._q, name)
+        if not callable(attr):
+            return attr
+
+        def chained(*a, **k):
+            out = attr(*a, **k)
+            return self if out is self._q else out
+        return chained
+
+
+class TrimDB:
+    """The mock database, but a `select(cols)` returns only `cols` -- as PostgREST does. The plain mock returns whole rows, which hid a
+    column the code forgot to select (the watch read `status` it never asked for, so on the real database it saw no failure at all)."""
+
+    def __init__(self, inner: MockSupabaseClient) -> None:
+        self._inner = inner
+
+    def table(self, name):
+        return _TrimQuery(self._inner.table(name))
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+
 class World:
     """A Fake host + Fake transports + a mock database, with the knobs a scenario turns."""
 
     def __init__(self, mode: str = "auto", *, enabled: bool = True, notify=None) -> None:
         self.clock = Clock()
-        self.db = MockSupabaseClient()
+        self.db = TrimDB(MockSupabaseClient())
         self.db.set_table_data("products", [{"slug": "social-wiring", "ativo": True}, {"slug": "erp-imobiliario", "ativo": False}])
         self.db.set_table_data("scheduler_runs", [])
         self.live: dict[str, str] = {}   # job -> status of its latest run; a live routine keeps running on its interval
@@ -144,9 +184,9 @@ def test_a_routine_that_did_not_run_is_a_missing_event_with_a_stable_id():
 def test_three_missing_routines_of_one_product_add_one_product_event():
     late = [routine(job=f"j{i}", status="ok", last=timedelta(hours=3)) for i in range(3)]
     missing = sources.missing_routine_events(late, AWAKE, NOW)
-    stopped = sources.stopped_product_events(missing)
+    stopped = sources.stopped_product_events(missing, NOW)
     assert len(missing) == 3 and [c.subject for c in stopped] == ["produto:social-wiring"]
-    assert sources.stopped_product_events(missing[:2]) == []
+    assert sources.stopped_product_events(missing[:2], NOW) == []
 
 
 def test_the_collection_costs_three_reads():
@@ -246,13 +286,31 @@ def test_a_product_that_falls_asleep_before_the_verdict_gets_no_message():
     assert w.mail.sent == [] and "produto_adormecido" in w.reasons()
 
 
+def _file_event_directly(w, job="sw_tick", sid="social-wiring:sw_tick:erro:20261208T18", kind="erro"):
+    """An event for a subject that was already told, filed past the collection's own filter (an event that was pending before the mail left)."""
+    w.host.inbox.receive(w.host.org_id, AGENT_KEY, f"rotina:social-wiring:{job}", kind="alert", source="scheduler_runs", source_id=sid,
+                         payload={"kind": kind, "product": "social-wiring", "job": job, "since": w.clock.t.isoformat(), "error_class": ""})
+
+
 def test_one_subject_is_told_at_most_once_in_24h():
     w = World(mode="auto")
     w.fail_one()
     w.confirm()
-    w.clock.advance(hours=1)                                                  # a NEW hour of the same failure: a new event
+    w.clock.advance(hours=1)                                                  # a NEW hour of the same failure
     w.fail_one()
     w.confirm()
+    assert len(w.mail.sent) == 1
+    assert len([e for e in w.host.inbox.events(w.host.org_id, AGENT_KEY, limit=50) if e["kind"] != "timer"]) == 1  # F5: no new event is filed
+
+
+def test_a_pending_event_of_a_subject_told_meanwhile_ends_ja_avisado():
+    w = World(mode="auto")
+    w.fail_one()
+    w.confirm()
+    _file_event_directly(w)
+    w.tick()
+    w.clock.advance(minutes=16)
+    w.tick()
     assert len(w.mail.sent) == 1 and "ja_avisado" in w.reasons()
 
 
@@ -260,9 +318,10 @@ def test_the_24h_rule_also_counts_in_quiet_mode():
     w = World(mode="quiet")
     w.fail_one()
     w.confirm()
-    w.clock.advance(hours=1)
-    w.fail_one()
-    w.confirm()
+    _file_event_directly(w)
+    w.tick()
+    w.clock.advance(minutes=16)
+    w.tick()
     assert w.reasons().count("avisaria:ainda_falhando") == 1 and "ja_avisado" in w.reasons()
 
 
@@ -291,21 +350,63 @@ def test_at_most_five_emails_in_24h():
         w.fail_one(job=f"job{i}")
         w.confirm()
     assert DAILY_LIMIT == 5                                                   # the owner's number, pinned here on purpose
-    assert len(w.mail.sent) == 5 and "limite_diario" in w.reasons()
+    assert len(w.mail.sent) == 5
+
+
+def test_twelve_failures_at_once_send_exactly_five():
+    """F2: one tick judges up to 20 inboxes BEFORE the drain delivers any, so the limit must count sends that are decided but not delivered."""
+    w = World(mode="auto")
+    jobs = [f"job{i}" for i in range(12)]
+    w.errors([err_row(job=j, rid=i, when=w.clock.t) for i, j in enumerate(jobs)])
+    w.live = {j: "error" for j in jobs}
+    w.confirm()
+    assert len(w.mail.sent) == 5 and w.reasons().count("limite_diario") == 7
+
+
+def test_a_send_that_ended_dead_is_given_back_to_the_count():
+    """A message that went `morta` never left: it must not use up the day's five (but one still waiting for the drain does)."""
+    w = World(mode="auto", notify=lambda *a, **k: SimpleNamespace(status="suppressed", reason="x"))   # refused for good: dead letter
+    jobs = [f"job{i}" for i in range(7)]
+    w.errors([err_row(job=j, rid=i, when=w.clock.t) for i, j in enumerate(jobs)])
+    w.live = {j: "error" for j in jobs}
+    w.confirm()
+    # the first five are decided sends that die in the drain; the sixth and seventh were judged while those were still waiting
+    assert w.mail.sent == [] and w.reasons().count("limite_diario") == 2
+    w.tick()                                                                  # once the dead letters are given back, the day's count is free again
+    w.errors([err_row(job="job9", rid=99, when=w.clock.t)])
+    w.live["job9"] = "error"
+    w.confirm()
+    assert "job9" in repr(w.runs()) and w.reasons().count("limite_diario") == 2
 
 
 def test_two_ticks_at_once_send_once():
+    """Forced overlap: the first tick is parked INSIDE the handler while a second tick runs to the end. With the organ's lease the second
+    finds nothing to claim (one handler call, one e-mail); without it, it claims the same run (two calls). A barrier makes the overlap
+    certain instead of hoping the scheduler of the OS produces it."""
+    import threading
+
     w = World(mode="auto")
     w.fail_one()
     w.tick()
     w.clock.advance(minutes=16)
+    inside, release, calls = threading.Event(), threading.Event(), []
+    real = w.host.handler
 
-    async def both():
-        return await asyncio.gather(run_tick(db=w.db, pepper=PEPPER, clock=w.clock, host=w.host),
-                                    run_tick(db=w.db, pepper=PEPPER, clock=w.clock, host=w.host))
+    def parked(ctx):
+        calls.append(ctx.run.run_id)
+        inside.set()
+        release.wait(5)
+        return real(ctx)
 
-    asyncio.run(both())
-    assert len(w.mail.sent) == 1
+    w.host.handler = parked
+    first = threading.Thread(target=lambda: asyncio.run(run_tick(db=w.db, pepper=PEPPER, clock=w.clock, host=w.host)))
+    first.start()
+    assert inside.wait(5)                                                     # the first tick is inside the handler, lease held
+    asyncio.run(run_tick(db=w.db, pepper=PEPPER, clock=w.clock, host=w.host))  # the second tick, entirely, meanwhile
+    release.set()
+    first.join(10)
+    asyncio.run(run_tick(db=w.db, pepper=PEPPER, clock=w.clock, host=w.host))
+    assert len(calls) == 1 and len(w.mail.sent) == 1
 
 
 # -- the idle tick costs a bounded number of database calls ------------------------------------------------------------------
@@ -341,13 +442,14 @@ def test_an_idle_tick_makes_a_bounded_number_of_database_calls():
 # -- the provider: one way out, mapped statuses ------------------------------------------------------------------------------
 def test_the_provider_takes_no_recipient():
     assert list(inspect.signature(make_owner_provider()).parameters) == ["send", "idem_key"]
-    assert list(inspect.signature(make_owner_provider).parameters) == ["notify"]
+    assert list(inspect.signature(make_owner_provider).parameters) == ["notify", "asleep"]   # never a recipient
 
 
 @pytest.mark.parametrize("status,reason,expected", [
     ("sent", None, None), ("partial", None, None),
     ("suppressed", "desligado pelo dono", ProviderRefused), ("no_recipient", "x", ProviderRefused),
     ("failed", REASON_NOT_INSTALLED, ProviderNotSent), ("failed", "leitura falhou: Boom", ProviderNotSent),
+    ("failed", REASON_NO_EMAIL_TRANSPORT, ProviderNotSent),                   # no e-mail transport installed: nothing was handed to anybody
     ("failed", "timeout no envio", ProviderUncertain),
 ])
 def test_each_notify_status_maps_to_one_provider_result(status, reason, expected):
@@ -393,3 +495,189 @@ def test_the_job_with_no_switch_row_skips_and_never_needs_a_pepper():
     db.set_table_data("ain_switches", [])
     with pytest.raises(SkipRun):
         asyncio.run(core_scheduler.agent_inbox_tick_job(db=db, pepper=""))
+
+
+# -- F1: every read is judged through a reader that returns only the selected columns ------------------------------------------
+def test_every_collection_read_survives_a_reader_that_returns_only_the_selected_columns():
+    w = World(mode="auto")
+    w.fail_one()
+    w.set_routines([routine(job="late", status="ok", last=timedelta(hours=3))])
+    got = sources.collect(sources.SupabaseWatchReader(w.db), NOW)
+    assert {c.payload["kind"] for c in got} == {"erro", "faltou"}
+
+
+# -- F3: a verdict that is lost, capped or quiet must not silence a routine that STAYS stopped ---------------------------------
+def test_a_still_stopped_routine_is_a_new_event_in_the_next_bucket_and_the_same_one_inside_a_bucket():
+    late = [routine(status="ok", last=timedelta(hours=40))]
+    a = sources.missing_routine_events(late, AWAKE, NOW)
+    b = sources.missing_routine_events(late, AWAKE, NOW + timedelta(minutes=5))
+    c = sources.missing_routine_events(late, AWAKE, NOW + timedelta(hours=7))
+    assert a[0].source_id == b[0].source_id != c[0].source_id
+
+
+def test_a_routine_that_stays_stopped_is_told_once_the_transport_works_again():
+    transport_up = {"on": False}
+    real = partial(notify_owner, gate=FakeNotificationGate("core"), recipients=FakeOwnerRecipientSource([OwnerRecipient("+5511900000000", email=OWNER_EMAIL)]),
+                   transport=FakeOwnerLineTransport(), email_transport=FakeOwnerEmailTransport())
+    mail = FakeOwnerEmailTransport()
+    real = partial(notify_owner, gate=FakeNotificationGate("core"), recipients=FakeOwnerRecipientSource([OwnerRecipient("+5511900000000", email=OWNER_EMAIL)]),
+                   transport=FakeOwnerLineTransport(), email_transport=mail)
+
+    def notify(*a, **k):
+        return real(*a, **k) if transport_up["on"] else SimpleNamespace(status="failed", reason=REASON_NO_EMAIL_TRANSPORT)
+
+    w = World(mode="auto", notify=notify)
+    w.set_routines([routine(status="ok", last=timedelta(hours=3))])
+    w.live = {}
+    for _ in range(12 * 3):                                                   # three hours with no way to send: every attempt is "not sent"
+        w.tick()
+        w.clock.advance(minutes=5)
+    assert mail.sent == []
+    transport_up["on"] = True
+    for _ in range(12 * 14):                                                  # the transport is back; the routine is still stopped
+        w.db.set_rpc_data("platform_watch_routines", [routine(status="ok", last=timedelta(hours=3), at=w.clock.t - timedelta(hours=3))])
+        w.tick()
+        w.clock.advance(minutes=5)
+    assert len(mail.sent) >= 1
+
+
+def test_a_quiet_week_followed_by_auto_still_tells_a_routine_that_stays_stopped():
+    w = World(mode="quiet")
+    stopped = lambda: w.db.set_rpc_data("platform_watch_routines", [routine(status="ok", last=timedelta(hours=3), at=w.clock.t - timedelta(hours=3))])
+    for _ in range(12 * 8):
+        stopped()
+        w.tick()
+        w.clock.advance(minutes=5)
+    assert w.mail.sent == [] and any(r.startswith("avisaria:") for r in w.reasons())
+    w.host.inbox.set_switch(w.host.org_id, AGENT_KEY, True, actor="owner-test", reason="go live", send_mode="auto")
+    for _ in range(12 * 8):
+        stopped()
+        w.tick()
+        w.clock.advance(minutes=5)
+    assert len(w.mail.sent) >= 1
+
+
+# -- F4: no free text of an error reaches an event, a timer, a draft or an e-mail ---------------------------------------------
+PLANTED = ["ZZTOKEN99887", "5511912345678", "123.456.789-09", "Maria Souza"]
+
+
+def _everything_stored(w) -> str:
+    from noctusai_lib.domain.agent_inbox.store import T_TIMERS
+
+    parts = [repr(w.host.inbox.events(w.host.org_id, AGENT_KEY, limit=200)), repr(w.runs()), repr(w.mail.sent),
+             repr(w.host.store.tables.select(T_TIMERS, w.host.org_id)), repr(w.host.outbox.listar(w.host.org_id, limit=100))]
+    return " ".join(parts)
+
+
+def test_no_part_of_an_error_text_reaches_an_event_a_timer_a_draft_or_an_email():
+    w = World(mode="auto")
+    text = f"ValueError: access_token={PLANTED[0]} falhou para {PLANTED[1]} ({PLANTED[3]}, CPF {PLANTED[2]})"
+    w.errors([err_row(when=w.clock.t, error=text)])
+    w.live["sw_tick"] = "error"
+    w.confirm()
+    assert len(w.mail.sent) == 1
+    stored = _everything_stored(w)
+    for secret in PLANTED + ["falhou para"]:
+        assert secret not in stored
+    assert "ValueError" in w.mail.sent[0][2]                                  # the class name is all that is kept
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("RuntimeError: boom", "RuntimeError"), ("httpx.HTTPStatusError: Client error", "httpx.HTTPStatusError"),
+    ("falhou para 5511912345678", ""), ("5511912345678Error: x", ""), ("some text ValueError: late in the line", ""), ("", ""), (None, ""),
+])
+def test_only_a_strictly_matched_exception_class_is_kept(text, expected):
+    assert sources.error_class(text) == expected
+
+
+# -- F5: the agent's run budget is not used up by subjects that were already answered ---------------------------------------
+def test_chronic_failures_do_not_use_the_run_budget_and_a_new_one_is_judged_when_the_day_frees():
+    w = World(mode="auto")
+    w.clock.t = NOW.replace(hour=0, minute=0)
+    jobs = [f"job{i}" for i in range(6)]
+    for step in range(12 * 30):
+        js = jobs + (["novo"] if step >= 12 * 10 else [])
+        w.errors([err_row(job=j, rid=i, when=w.clock.t, ago=timedelta(minutes=1)) for i, j in enumerate(js)])
+        w.live = {j: "error" for j in js}
+        w.tick()
+        w.clock.advance(minutes=5)
+    assert len(w.runs()) < 60                                                 # six chronic failures for 30 h
+    assert len(w.mail.sent) >= 6                                              # the sixth and the new one were judged once the limit freed up
+
+
+# -- F6: approval mode is refused loudly -------------------------------------------------------------------------------------
+def test_approval_mode_is_refused_loudly_and_nothing_is_collected():
+    from app.services.platform_watch.job import UnsupportedSendMode
+
+    w = World(mode="approval")
+    w.fail_one()
+    reads = []
+    real = w.db.table
+    w.db.table = lambda name: (reads.append(name), real(name))[1]
+    with pytest.raises(UnsupportedSendMode):
+        w.tick()
+    assert reads == [] and w.mail.sent == [] and w.host.inbox.events(w.host.org_id, AGENT_KEY, limit=50) == []
+
+
+# -- F8: a batch with a fired timer AND a new alert judges every one --------------------------------------------------------
+def test_a_new_alert_in_the_batch_of_a_fired_timer_gets_its_own_wait_and_both_are_judged():
+    w = World(mode="auto")
+    w.fail_one()
+    w.tick()                                                                  # event A, its timer is due in 15 minutes
+    w.clock.advance(minutes=14)
+    w.errors([])                                                              # nothing new from the collection: the second alert is filed by hand
+    _file_event_directly(w, sid="social-wiring:sw_tick:erro:20261208T13")    # the SAME subject gets a NEW alert
+    w.clock.advance(minutes=2)                                                # A's timer fires; the new alert is in the same batch
+    w.tick()
+    assert len(w.mail.sent) == 1                                              # A was judged and sent
+    timers_after = [t for t in w.host.inbox.events(w.host.org_id, AGENT_KEY, "rotina:social-wiring:sw_tick", limit=50) if t["kind"] != "timer"]
+    assert len(timers_after) == 2
+    from noctusai_lib.domain.agent_inbox.store import T_TIMERS
+    pending = [t for t in w.host.store.tables.select(T_TIMERS, w.host.org_id) if t.get("status") == "active"]
+    assert len(pending) == 1 and "erro:20261208T13" in repr(pending[0])         # the new alert waits its own fifteen minutes
+
+
+# -- F9: asleep is re-checked at delivery --------------------------------------------------------------------------------------
+def test_the_provider_refuses_a_product_that_fell_asleep_after_the_verdict():
+    got = []
+    send = ResolvedSend("r1", AGENT_KEY, "s", {"assunto": "A", "texto": "T", "produto": "erp-imobiliario"}, 0, None, "k")
+    provider = make_owner_provider(lambda *a, **k: got.append(1) or SimpleNamespace(status="sent"), asleep=lambda p: p == "erp-imobiliario")
+    with pytest.raises(ProviderRefused):
+        provider(send, "k")
+    assert got == []                                                          # notify was never reached
+    provider2 = make_owner_provider(lambda *a, **k: got.append(1) or SimpleNamespace(status="sent"), asleep=lambda p: (_ for _ in ()).throw(RuntimeError("db down")))
+    with pytest.raises(ProviderNotSent):
+        provider2(send, "k")
+    assert got == []
+
+
+def test_a_product_put_to_sleep_between_the_verdict_and_the_delivery_gets_no_mail():
+    w = World(mode="auto", notify=None)
+    w.fail_one()
+    w.tick()
+    w.clock.advance(minutes=16)
+    real_drain = w.host.outbox.drenar
+
+    async def asleep_then_drain():
+        w.db.set_table_data("products", [{"slug": "social-wiring", "ativo": False}])   # after the judgment, before the delivery
+        return await real_drain()
+
+    w.host.outbox.drenar = asleep_then_drain
+    w.tick()
+    assert w.mail.sent == []
+
+
+@pytest.mark.parametrize("order", [("erro", "faltou"), ("faltou", "erro")])
+def test_every_fired_timer_of_a_batch_is_judged_not_only_the_last(order):
+    """Two alerts of one subject whose timers fire together: the one still failing (an error) must be e-mailed whichever of the two the
+    organ lists last; the other (a missed run, which did not happen) is recovered. Both orders, because the organ's order is its own."""
+    w = World(mode="auto")
+    w.live = {"sw_tick": "error"}                                             # it keeps running, and the latest run is an error
+    ids = {"erro": "social-wiring:sw_tick:erro:20261208T11", "faltou": "social-wiring:sw_tick:faltou:20261208T1100:20261208b1"}
+    for kind in order:
+        _file_event_directly(w, sid=ids[kind], kind=kind)
+        w.clock.advance(seconds=1)
+    w.tick()
+    w.clock.advance(minutes=16)
+    w.tick()
+    assert len(w.mail.sent) == 1

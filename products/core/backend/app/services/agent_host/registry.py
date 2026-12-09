@@ -6,7 +6,7 @@ so the host builds one service per agent from its spec.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any, Callable, Optional
 
 from noctusai_lib.domain.agent_inbox import AgentInboxConfig, Handler, SendDecider
 from noctusai_lib.domain.agent_inbox.delivery import Provider
@@ -23,6 +23,8 @@ class AgentParts:
     handler: Handler
     decider: SendDecider
     provider: Provider
+    #: optional: `admit(candidates) -> (kept, skipped_counts)`, the agent's say over which collected events are filed at all
+    admit: Optional[Callable[[Any], Any]] = None
 
 
 @dataclass(frozen=True)
