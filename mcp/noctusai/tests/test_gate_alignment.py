@@ -117,6 +117,28 @@ class TestTelemetryAndWalls:
         ga.record_cli_exit(["--check-foo"], 0)
         assert [json.loads(l)["outcome"] for l in log.read_text().splitlines()] == ["warn", "pass"]
 
+    def test_a_value_option_is_not_a_second_gate(self, tmp_path, monkeypatch):
+        """2026-12-09: `--verify-db-guards-probe-ids a,b` is the retry's argument, not a gate; counting it doubled
+        every retry's refusals."""
+        log = tmp_path / "ev.ndjson"
+        monkeypatch.setenv("NOCTUS_GUARD_EVENT_LOG", str(log))
+        ga.record_cli_exit(["--verify-db-guards", "--verify-db-guards-probe-ids", "p1,p2"], 1)
+        assert [json.loads(l)["guard"] for l in log.read_text().splitlines()] == ["keeper:verify-db-guards"]
+        ga.record_cli_exit(["--check-branch-tree-mirror", "feat/x"], 1)  # a gate that takes a value stays a gate
+        assert json.loads(log.read_text().splitlines()[-1])["guard"] == "keeper:check-branch-tree-mirror"
+
+    def test_an_environment_failure_is_a_warn_never_a_refusal(self, tmp_path, monkeypatch):
+        """A gate that could not reach what it checks (a transport 500/502 after retries) proved nothing about the
+        change: it is recorded as `warn`, so it never feeds the refusal-recurrence andon. The exit code is untouched."""
+        log = tmp_path / "ev.ndjson"
+        monkeypatch.setenv("NOCTUS_GUARD_EVENT_LOG", str(log))
+        ga.mark_environment_failure("unverified_transient")
+        ga.record_cli_exit(["--verify-db-guards"], 1)
+        ga.record_cli_exit(["--verify-db-guards"], 1)  # the mark is per run: a later real failure is a refusal
+        rows = [json.loads(l) for l in log.read_text().splitlines()]
+        assert [r["outcome"] for r in rows] == ["warn", "deny"]
+        assert "environment=unverified_transient" in rows[0]["reason"]
+
     def test_effective_false_positive_is_a_refusal_never_followed_by_a_pass(self):
         ev = [{"gate": "g", "outcome": "deny", "ts": "1", "session": "s1", "target": "a"},
               {"gate": "g", "outcome": "pass", "ts": "2", "session": "s1", "target": "a"},

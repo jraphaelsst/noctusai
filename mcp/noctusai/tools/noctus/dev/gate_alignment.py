@@ -137,12 +137,31 @@ def capture_first_finding() -> None:
         pass
 
 
+_environment_failure: list[str] = []
+
+
+def mark_environment_failure(detail: str) -> None:
+    """Say that THIS run failed because what it checks was unreachable (e.g. `unverified_transient`), not because
+    the change is wrong. `record_cli_exit` then logs `warn`, never `deny`: an outage is not a refusal class
+    (2026-12-09: three retries through a Supabase 500/502 blocked a bless as a "recurring refusal")."""
+    _environment_failure.append(_slug(detail) or "environment")
+
+
+def _gate_flags(argv: list[str]) -> list[str]:
+    """`--check-*` / `--verify-*` flags that ARE gates. A flag that extends another one in the same run is that
+    gate's option (`--verify-db-guards-probe-ids` next to `--verify-db-guards`), not a second gate."""
+    flags = [a for a in argv if re.match(r"^--(check|verify)-[a-z0-9-]+$", a)]
+    return [f for f in flags if not any(f.startswith(g + "-") for g in flags if g != f)]
+
+
 def record_cli_exit(argv: list[str], code: Any, *, finding: str = "") -> None:
     """Called by cli.py on exit: log a `--check-*` / `--verify-*` gate run.
 
     A deny carries WHERE it fired (`NOC_HOOK_STAGE`: pre-commit|pre-push|ci|...) and WHAT it
     found (the first finding code) as `reason`/`target`, so refusals can be counted by class."""
-    flags = [a for a in argv if re.match(r"^--(check|verify)-[a-z0-9-]+$", a)]
+    flags = _gate_flags(argv)
+    environment = _environment_failure.pop() if _environment_failure else ""
+    _environment_failure.clear()
     if not flags:
         return
     ok = code in (None, 0)
@@ -153,14 +172,15 @@ def record_cli_exit(argv: list[str], code: Any, *, finding: str = "") -> None:
     stage = os.environ.get("NOC_HOOK_STAGE", "").strip() or "manual"
     # An ADVISORY invocation (the pre-commit heads-up whose blocking twin runs in commit-msg) is a `warn`, never a
     # `deny`: logging it as a refusal double-counted every doc-staleness block (476 denies, 2026-11-14).
-    outcome = "pass" if ok else ("warn" if os.environ.get("NOC_GATE_ADVISORY") else "deny")
+    outcome = "pass" if ok else ("warn" if os.environ.get("NOC_GATE_ADVISORY") or environment else "deny")
     if not ok:
         finding = finding or (_first_finding[0] if _first_finding else "")
         target = target or f"stage:{stage}"
     for f in flags:
         gate = f"keeper:{f[2:]}"
         record_event(gate, outcome, kind="keeper", target=target,
-                     reason="" if ok else f"stage={stage} code={finding or 'unknown'}", source="cli",
+                     reason="" if ok else (f"stage={stage} environment={environment}" if environment
+                                           else f"stage={stage} code={finding or 'unknown'}"), source="cli",
                      class_key="" if ok else refusal_class(gate, stage, finding or "unknown"))
     if outcome == "deny":
         maybe_autofile_on_deny()  # construction: a class that just crossed the threshold gets its finding (throttled)

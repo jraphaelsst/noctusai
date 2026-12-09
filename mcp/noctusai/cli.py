@@ -4667,6 +4667,9 @@ def main():
             kw["project_ref"] = args.verify_db_guards_project_ref
         r = verify_db_guards(**kw)
         print(json.dumps(r, indent=2, default=str))
+        if r.get("status") == "unverified_transient":  # an outage, not a refusal: still exit 1, logged as warn
+            from tools.noctus.dev.gate_alignment import mark_environment_failure
+            mark_environment_failure("unverified_transient")
         sys.exit(0 if r.get("ok") else 1)
 
     elif args.finance_params_staleness:
