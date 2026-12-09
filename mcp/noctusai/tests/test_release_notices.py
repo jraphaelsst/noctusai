@@ -245,6 +245,24 @@ class TestStopHook:
         q = rn.NoticeQueue(store.root, clock)
         assert q.unsent() == [] and q.latency_report()["expired_never_told"] == 1
 
+    def test_one_message_per_requester_not_one_send_per_line(self, store):
+        _land(store, "a")
+        _land(store, "b")
+        _land(store, "c", session=OTHER)
+        reason = self._stop(store)["reason"]
+        assert reason.count(f"to session {REQUESTER}") == 1 and reason.count(f"to session {OTHER}") == 1
+        assert "LANDED a" in reason and "LANDED b" in reason and "LANDED c" in reason
+
+    def test_an_outcome_for_an_old_request_is_backlog_for_the_requester_only(self, store, clock):
+        """A first deploy of a long-unshipped image records many old requests at once: never a per-line Stop."""
+        _file(store, "old")
+        clock.t += rn.BACKLOG_AFTER_S + 60
+        store.auto_reconcile()
+        assert store.requests()["old"]["status"] == "landed"
+        assert self._stop(store) is None and _queue(store).unsent() == []
+        out = hook.decide({"hook_event_name": "UserPromptSubmit", "session_id": REQUESTER}, root=store.root, clock=store.clock)
+        assert "LANDED old" in out["hookSpecificOutput"]["additionalContext"]
+
     def test_real_subprocess_blocks_and_fails_open_on_garbage(self, store, tmp_path, clock):
         clock.t = __import__("time").time()  # the child process reads the real clock; a 3-week-old notice would be expired
         _land(store, "lead-manual")
@@ -277,10 +295,22 @@ class TestRequesterHook:
         _land(store, "lead-manual")
         assert hook.decide({"hook_event_name": "UserPromptSubmit", "session_id": OTHER}, root=store.root, clock=store.clock) is None
 
-    def test_the_steward_sent_it_so_the_requester_hook_stays_quiet(self, store):
+    def test_a_notice_the_steward_marked_sent_still_reaches_a_requester_that_was_offline(self, store):
+        """`sent` attests an attempt; a closed session received nothing (2026-12-09: slug='*' on a 201-line backlog)."""
         _land(store, "lead-manual")
-        store.notices(STEWARD, "sent", slug="lead-manual")
-        assert hook.decide({"hook_event_name": "UserPromptSubmit", "session_id": REQUESTER}, root=store.root, clock=store.clock) is None
+        store.notices(STEWARD, "sent", slug="*")
+        ev = {"hook_event_name": "SessionStart", "session_id": REQUESTER}
+        out = hook.decide(ev, root=store.root, clock=store.clock)
+        assert f"LANDED lead-manual {DEV_SHA[:12]}" in out["hookSpecificOutput"]["additionalContext"]
+        assert hook.decide(ev, root=store.root, clock=store.clock) is None  # seen: said once
+
+    def test_the_requester_view_outlives_the_stewards_two_day_window_then_expires(self, store, clock):
+        _land(store, "lead-manual")
+        clock.t += rn.EXPIRE_AFTER_S + 60
+        assert _queue(store).unsent() == []  # the steward is no longer held
+        assert [n["slug"] for n in _queue(store).for_requester(REQUESTER)] == ["lead-manual"]
+        clock.t += rn.REQUESTER_KEEP_S
+        assert _queue(store).for_requester(REQUESTER) == []
 
     def test_the_hook_is_wired_for_all_three_events(self):
         s = json.loads((REPO / ".claude" / "settings.json").read_text())["hooks"]

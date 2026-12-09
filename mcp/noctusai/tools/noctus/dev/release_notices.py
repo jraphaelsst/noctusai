@@ -46,6 +46,15 @@ AUDIT_AFTER_H = 6.0
 #: `release-notices.archive.ndjson` (append-only, kept for the telemetry) so the hot file the hooks read stays small
 COMPACT_ABOVE_BYTES = 256 * 1024
 ARCHIVE_AFTER_S = 14 * 24 * 3600
+#: the REQUESTER's own hook shows an outcome until that session sees it, for this long - whether or not the steward
+#: marked it `sent`. `sent` is the steward's attestation that it TRIED (a SendMessage to a dead session reaches nobody),
+#: so it only clears the steward's Stop obligation, never the requester's view (2026-12-09: the steward marked a 201-line
+#: first-deploy backlog sent with slug='*', which under the old rule hid every outcome from requesters that come back).
+REQUESTER_KEEP_S = ARCHIVE_AFTER_S
+#: an outcome for a request filed longer ago than this is BACKLOG: queued for the requester's hook only, never a Stop
+#: obligation of the steward (a first deploy of a long-unshipped image records dozens of old requests at once, most
+#: of them from sessions that are gone; a per-line send of those is noise, not a notice)
+BACKLOG_AFTER_S = EXPIRE_AFTER_S
 
 
 def _iso(ts: float) -> str:
@@ -122,13 +131,16 @@ class NoticeQueue:
         with open(self.path, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
 
-    def add(self, notice_id: str, slug: str, outcome: str, text: str, requester: dict[str, Any] | None) -> bool:
-        """Queue one notice; False when this id is already queued (idempotent: a re-judged row never notifies twice)."""
+    def add(self, notice_id: str, slug: str, outcome: str, text: str, requester: dict[str, Any] | None,
+            *, steward_owes: bool = True) -> bool:
+        """Queue one notice; False when this id is already queued (idempotent: a re-judged row never notifies twice).
+        `steward_owes=False` = backlog: the requester's hook still shows it, the steward's Stop hook never blocks on it."""
         with self._locked():
             if any(e.get("event") == "notice" and e.get("id") == notice_id for e in self._events()):
                 return False
             self._append({"ts": _iso(self.clock()), "event": "notice", "id": notice_id, "slug": slug,
-                          "outcome": outcome, "text": text, "requester": _requester(requester)})
+                          "outcome": outcome, "text": text, "requester": _requester(requester),
+                          "steward_owes": bool(steward_owes)})
             try:
                 if self.path.stat().st_size > self.compact_above:
                     self._compact_locked()
@@ -169,7 +181,8 @@ class NoticeQueue:
             if kind == "notice":
                 out[nid] = {"id": nid, "slug": e.get("slug"), "outcome": e.get("outcome"), "text": e.get("text"),
                             "requester": _requester(e.get("requester")), "created_at": e.get("ts"),
-                            "sent_at": None, "seen_at": None, "sent_by": None, "nags": 0}
+                            "sent_at": None, "seen_at": None, "sent_by": None, "nags": 0,
+                            "steward_owes": e.get("steward_owes", True) is not False}
             elif nid in out and kind == "sent":
                 out[nid].update(sent_at=e.get("ts"), sent_by=e.get("by"))
             elif nid in out and kind == "seen":
@@ -179,10 +192,10 @@ class NoticeQueue:
         return out
 
     def _open(self, now: float) -> list[dict[str, Any]]:
-        """Notices nobody has sent and the requester has not seen, still inside their expiry."""
+        """What the steward still owes: notices it has not sent, the requester has not seen, not backlog, inside EXPIRE_AFTER_S."""
         rows = []
         for n in self.state().values():
-            if n["sent_at"] or n["seen_at"]:
+            if n["sent_at"] or n["seen_at"] or not n["steward_owes"]:
                 continue
             created = _parse(n["created_at"])
             if created is not None and now - created > EXPIRE_AFTER_S:
@@ -195,10 +208,21 @@ class NoticeQueue:
         return self._open(self.clock())
 
     def for_requester(self, session_id: str | None) -> list[dict[str, Any]]:
-        """What this session has not been told yet and the steward has not sent it (the requester hook's list)."""
+        """What this session has not SEEN yet, inside REQUESTER_KEEP_S (the requester hook's list). A notice the steward
+        marked `sent` still shows: `sent` attests an attempt, and a session that was closed received nothing. A live
+        requester may read the line twice (the steward's message, then its hook): a repeat beats a silent loss."""
         if not session_id:
             return []
-        return [n for n in self._open(self.clock()) if n["requester"].get("session_id") == session_id]
+        now = self.clock()
+        rows = []
+        for n in self.state().values():
+            if n["seen_at"] or n["requester"].get("session_id") != session_id:
+                continue
+            created = _parse(n["created_at"])
+            if created is not None and now - created > REQUESTER_KEEP_S:
+                continue
+            rows.append(n)
+        return sorted(rows, key=lambda n: n["created_at"] or "")
 
     def mark(self, kind: str, ids: list[str], by: str | None = None) -> list[str]:
         if kind not in ("sent", "seen"):
@@ -235,7 +259,7 @@ class NoticeQueue:
             told = _parse(n["sent_at"]) or _parse(n["seen_at"])
             if created is not None and told is not None:
                 per.setdefault(str(n["outcome"]), []).append(max(0.0, told - created))
-            elif created is not None and now - created > EXPIRE_AFTER_S:
+            elif created is not None and now - created > (EXPIRE_AFTER_S if n["steward_owes"] else REQUESTER_KEEP_S):
                 expired += 1
             else:
                 open_n += 1
@@ -268,7 +292,9 @@ def record_outcome(store: Any, slug: str, outcome: str, *, dev_sha: str | None =
         q = NoticeQueue(store.root, store.clock)
         nid = f"{slug}:r{after.get('revision', 1)}:{outcome}{suffix}"
         requester = _requester(after.get("requester"))
-        if q.add(nid, slug, outcome, text, requester) and acked_by and requester.get("session_id") == acked_by:
+        filed = _parse(after.get("rerequested_at") or after.get("requested_at"))
+        backlog = filed is not None and store.clock() - filed > BACKLOG_AFTER_S
+        if q.add(nid, slug, outcome, text, requester, steward_owes=not backlog) and acked_by and requester.get("session_id") == acked_by:
             q.mark("seen", [nid], by=acked_by)  # the session that did it needs no telling (and must not hold the steward's Stop)
     return after
 
@@ -427,5 +453,5 @@ def git_contains(cwd: str | Path | None = None, *, landed_check: Callable[[str, 
     return check
 
 
-__all__ = ["NOTICES_NAME", "NOTIFY_OUTCOMES", "NoticeQueue", "notice_text", "record_outcome",
+__all__ = ["NOTICES_NAME", "REQUESTER_KEEP_S", "BACKLOG_AFTER_S", "NOTIFY_OUTCOMES", "NoticeQueue", "notice_text", "record_outcome",
            "record_deploy_outcomes", "deploy_audit", "prod_revision_from_ledger", "git_contains"]
