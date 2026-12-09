@@ -201,6 +201,8 @@ describe("a análise semântica é visível", () => {
       permutas_avaliadas: 14,
       sem_semantica: 40,
       imoveis_nao_resolvidos: [],
+      imoveis_indisponiveis: {},
+      sincronizacao_vista: null,
     });
     mockUsePermutaMatches.mockReturnValue(query({ data: [match()] }));
 
@@ -222,11 +224,33 @@ describe("a análise semântica é visível", () => {
       permutas_avaliadas: 14,
       sem_semantica: 0,
       imoveis_nao_resolvidos: ["ONE1111", "ONE2222"],
+      imoveis_indisponiveis: {},
+      sincronizacao_vista: null,
     });
     const { getByText } = await render();
     fireEvent.click(getByText("Gerar matches"));
     await waitFor(() => {
       expect(getByText(/não está mais no catálogo/)).toBeTruthy();
+    });
+  });
+
+  it("avisa quais imóveis ficaram fora por não estarem disponíveis para permuta", async () => {
+    const { fireEvent, waitFor } = await import("@testing-library/react");
+    mockGerar.mockResolvedValue({
+      encontrados: 5,
+      gravados: 5,
+      protegidos: 0,
+      imoveis_avaliados: 99,
+      permutas_avaliadas: 14,
+      sem_semantica: 0,
+      imoveis_nao_resolvidos: [],
+      imoveis_indisponiveis: { ONE3333: "so_aluguel", ONE4444: "fora_do_vista" },
+      sincronizacao_vista: { inseridos: 3, pausados: 1, reativados: 0 },
+    });
+    const { getByText } = await render();
+    fireEvent.click(getByText("Gerar matches"));
+    await waitFor(() => {
+      expect(getByText(/não estarem disponíveis para permuta.*ONE3333, ONE4444/)).toBeTruthy();
     });
   });
 });

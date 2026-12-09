@@ -38,9 +38,9 @@ Seam contract
 ``ModuleRegistration``. This module exposes :func:`register`. Wiring it in is
 a single ``MODULES`` append.
 
-Declares no ``UploadFile`` route (so no ``_MAX_BODY_PATH_OVERRIDES`` entry)
-and schedules no sweep, so registration is a ONE-edit step — same shape as
-``agentes_financeiros``.
+Declares no ``UploadFile`` route (so no ``_MAX_BODY_PATH_OVERRIDES`` entry).
+Schedules one daily job (``scheduler.py``: Vista sync + full scan per Vista
+org), registered from :func:`register` like ``pre_venda`` does.
 
 Routes
 ──────
@@ -49,7 +49,7 @@ Routes
     GET    /api/permutas/{id}             one intent
     PATCH  /api/permutas/{id}             edit (interests REPLACE)
     DELETE /api/permutas/{id}             remove
-    POST   /api/permutas/gerar            run the engine
+    POST   /api/permutas/gerar            run the engine (a full run syncs Vista first)
     POST   /api/permutas/embeddings       vectorise profiles + wants
     GET    /api/permutas/matches          scored pairs, best first
     PATCH  /api/permutas/matches/{id}     move through the funnel
@@ -63,7 +63,9 @@ def register() -> Any:
     """Return this module's :class:`~app.main.ModuleRegistration`."""
     from app.main import ModuleRegistration
     from app.modules.permutas.router import router
+    from app.modules.permutas.scheduler import configure as _configure_scheduler
 
+    _configure_scheduler()
     return ModuleRegistration(routers=[router], standard_routers=())
 
 

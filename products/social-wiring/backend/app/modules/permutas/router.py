@@ -24,6 +24,7 @@ from noctusai_lib.integrations.llm.exceptions import LLMNotConfigured
 from app.dependencies import coerce_org_uuid, get_current_user_org, get_user_client
 from app.modules.permutas import embeddings as emb
 from app.modules.permutas import service as svc
+from app.modules.permutas.vista_sync import sincronizar_vista
 from app.modules.permutas.schemas import (
     AtivoCreateBody,
     AtivoPatchBody,
@@ -91,7 +92,9 @@ def gerar_route(
     kwargs = {"ativo_id": body.ativo_id}
     if body.score_minimo is not None:
         kwargs["score_minimo"] = body.score_minimo
-    return svc.gerar_matches(client, org_id, **kwargs)
+    # A full run first brings the registry in step with Vista, so "Gerar" never scores a stale registry.
+    sincronizacao = None if body.ativo_id else sincronizar_vista(client, org_id)
+    return {**svc.gerar_matches(client, org_id, **kwargs), "sincronizacao_vista": sincronizacao}
 
 
 @router.post("/embeddings")
