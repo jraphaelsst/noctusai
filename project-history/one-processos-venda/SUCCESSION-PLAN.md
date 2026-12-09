@@ -107,7 +107,7 @@ Notas: é a primeira definição escrita das etapas da venda (as atribuições d
 | Declaração COAF/COFECI (31/01) | "Só os bancos" | Dono definido + lembrete | Decidir agora |
 | Guarda "para sempre" | Conflita com LGPD | Prazo por tipo, com parecer | Fase 2 |
 | Marina ponto único de falha | Contrato para | Regras escritas; Mônica no financiamento; Gilson aprova na ausência | MVP |
-| Caixa sem reserva | Só a Marina tem FBB-100 | Certificar segunda pessoa | Decidir agora |
+| Caixa sem operador | Ninguém opera hoje: sem credenciamento ativo, e falta a FBB-100 da Marina | Certificar a Marina e uma segunda pessoa; credenciar de novo | Decidir agora |
 | Bancos e cartórios só com o Gilson | Credenciamentos, remuneração, contatos | Registrar na plataforma (financeiro só dele) | Fase 2 |
 | Documento não chega à Marina | Fica com Gilson/corretor | Upload direto no processo (D26) | MVP |
 | CRECI nos anúncios | Ninguém confere | Checklist de liberação (Tamires) | Fase 2 |
@@ -146,7 +146,7 @@ Métricas: horas do Gilson em burocracia; tempo da Marina por contrato; itens ag
 - [ ] Conversar com o Gilson (questionário sem resposta): delegar, família, viagem, regras de exceção
 - [ ] Quem publica a versão vigente do contrato: Marina ou Gilson
 - [ ] Gilson aprova cada resposta de DM / atende a consultoria, ou fica com a equipe
-- [ ] Certificar uma segunda pessoa na Caixa
+- [ ] Caixa: certificar a Marina (FBB-100) e uma segunda pessoa; credenciar de novo
 - [ ] Validar com o Gilson a lista de quando ele é chamado
 - [ ] Com a Marina: quais negócios passam por ela e prazo de revisão
 - [ ] Dono da declaração COAF/COFECI (31/01)
