@@ -38,7 +38,7 @@ export function MoveToMenu({ cardLabel, options, onPick, menuLabel = 'Mover para
       </button>
       <RadixDialog open={open} onOpenChange={(next) => { if (!next) close(); }}>
         <DialogContent aria-label={`${cardLabel}: ${menuLabel}`}
-          className="max-sm:h-[100dvh] max-sm:w-screen max-sm:max-w-none max-sm:content-start max-sm:overflow-y-auto max-sm:rounded-none max-sm:border-0">
+          className="!animate-none max-sm:h-[100dvh] max-sm:w-screen max-sm:max-w-none max-sm:content-start max-sm:overflow-y-auto max-sm:rounded-none max-sm:border-0">
           <DialogHeader><DialogTitle>{cardLabel}</DialogTitle></DialogHeader>
           <ul role="menu" aria-label={`${cardLabel}: ${menuLabel}`} className="grid gap-1">
             {options.map((o, i) => (
