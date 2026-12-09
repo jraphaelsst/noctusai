@@ -6,14 +6,14 @@ import { emSP, irPara, maisDias, voltarAoRelogioReal } from "../support/relogio"
 
 // The two small icons of an accepted sale's "Detalhes" (next date, next step): the wording is this sale's own, the date stays when only the wording
 // changes -- also when it is overdue --, the standard steps are untouched. The clock is stack-wide, so the journey is serial and puts it back.
-// Properties CP0124 (desktop) / CP0134 (phone) are this file's own.
+// Properties CP0141 (desktop) / CP0151 (phone) are this file's own.
 
 test.describe.configure({ mode: "serial" });
 test.afterEach(() => voltarAoRelogioReal());
 
 test("venda: os icones da proxima data e do proximo passo; trocar so o texto mantem a data, ate a vencida", async ({ browser }, info) => {
   test.setTimeout(300_000);
-  const pid = await registrar("dono", { codigo: info.project.name === "desktop" ? "CP0124" : "CP0134", forma: "a_vista", corretor: "corretor", comprador: `Icones Do Passo ${info.project.name}` });
+  const pid = await registrar("dono", { codigo: info.project.name === "desktop" ? "CP0141" : "CP0151", forma: "a_vista", corretor: "corretor", comprador: `Icones Do Passo ${info.project.name}` });
   const v = new Venda(pid, "a_vista");
   await v.ok("proposta_aceita");
   const passosAntes = (await v.passos()).map((p: any) => p.comando).sort();
