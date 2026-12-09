@@ -103,21 +103,28 @@ const layoutBase = {
   ...infra.appConfig,
   NotificationBell: infra.NotificationBell,
 };
-const StaffLayout = createProductLayout({ ...layoutBase, navGroups: STAFF_GROUPS, navGroupsFallback: toFallback(STAFF_GROUPS) });
-const CorretorLayout = createProductLayout({ ...layoutBase, navGroups: CORRETOR_GROUPS, navGroupsFallback: toFallback(CORRETOR_GROUPS) });
-// The same two layouts with "Leads" above Processos, for the staff of the pre-venda module (a member without a role never gets the link).
-const StaffLeadsLayout = createProductLayout({ ...layoutBase, navGroups: COM_LEADS(STAFF_GROUPS), navGroupsFallback: toFallback(COM_LEADS(STAFF_GROUPS)) });
-const CorretorLeadsLayout = createProductLayout({ ...layoutBase, navGroups: COM_LEADS(CORRETOR_GROUPS), navGroupsFallback: toFallback(COM_LEADS(CORRETOR_GROUPS)) });
-
-/** Staff nav for staff, and for an org this module does not serve (the platform's pages still work there); the restricted nav while the role is unknown. */
-function RoleLayout(props: any) {
-  const eu = useEu();
-  const staff = (eu.data && eu.data.papel !== "corretor") || (eu.isError && semProcessos(eu.error));
-  const leads = ehEquipe(useEuLead().data);
-  if (leads) return staff ? <StaffLeadsLayout {...props} /> : <CorretorLeadsLayout {...props} />;
-  return staff ? <StaffLayout {...props} /> : <CorretorLayout {...props} />;
-}
-const Layout = lazy(() => Promise.resolve({ default: RoleLayout }));
+// The four navs are built once: the layout gets the same array for the same role (its identity never changes between renders).
+const NAV_POR_PAPEL = {
+  staff: { base: STAFF_GROUPS, leads: COM_LEADS(STAFF_GROUPS) },
+  corretor: { base: CORRETOR_GROUPS, leads: COM_LEADS(CORRETOR_GROUPS) },
+};
+// ONE layout for every role: the nav follows the role through `useLayoutEnrichment`, the Layout component never changes. Swapping between
+// several `createProductLayout()` results by role (as this file did) unmounts the page below the moment the role arrives, which
+// emptied what a person had typed in the first seconds after the load.
+const BaseLayout = createProductLayout({
+  ...layoutBase,
+  navGroups: CORRETOR_GROUPS,
+  navGroupsFallback: toFallback(CORRETOR_GROUPS),
+  // Staff nav for staff, and for an org this module does not serve (the platform's pages still work there); the restricted nav while the
+  // role is unknown. "Leads" goes above Processos for the staff of the pre-venda module (a member without a role never gets the link).
+  useLayoutEnrichment: () => {
+    const eu = useEu();
+    const staff = (eu.data && eu.data.papel !== "corretor") || (eu.isError && semProcessos(eu.error));
+    const leads = ehEquipe(useEuLead().data);
+    return { navGroups: NAV_POR_PAPEL[staff ? "staff" : "corretor"][leads ? "leads" : "base"] };
+  },
+});
+const Layout = lazy(() => Promise.resolve({ default: BaseLayout }));
 
 /** `/` goes to Processos for the users of this module; an org it does not serve keeps the product's Painel. */
 function InicioImpl() {

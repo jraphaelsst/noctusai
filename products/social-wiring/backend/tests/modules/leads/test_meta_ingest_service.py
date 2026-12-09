@@ -291,3 +291,15 @@ class TestBackfillMetaAdsLeads:
         assert result["ingested"] == 7
         assert result["skipped_existing"] == 0  # exactly once, not re-walked
         assert result["errors"] == []
+
+
+class TestDataEntradaNoDiaDeSaoPaulo:
+    @pytest.mark.parametrize("created_time, esperado", [
+        ("2026-12-09T00:30:00+00:00", "2026-12-08"),  # 21:30 in São Paulo: still the 8th
+        ("2026-12-09T00:30:00+0000", "2026-12-08"),
+        ("2026-12-09T02:59:59Z", "2026-12-08"),
+        ("2026-12-09T03:00:00Z", "2026-12-09"),
+        ("2026-12-08T23:30:00-03:00", "2026-12-08"),
+    ])
+    def test_o_dia_e_o_de_sao_paulo(self, created_time, esperado):
+        assert meta_ingest_service._created_time_to_date(created_time).isoformat() == esperado
