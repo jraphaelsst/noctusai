@@ -258,7 +258,7 @@ class TestOutbox:
         assert [(m["slug"], m["status"], m["dev_sha"]) for m in mine] == [("alpha", "landed", "d3adbee")]
         assert store.mine(STEWARD)["requests"] == []
         assert store.status(PEER)["mine"][0]["status"] == "landed"
-        store.ack(STEWARD, "alpha", "deployed")
+        store.ack(STEWARD, "alpha", "deployed", prod_sha="abc123def4567")
         assert store.mine(PEER)["requests"] == [] and len(store.mine(PEER, include_done=True)["requests"]) == 1
 
     def test_ejected_carries_reason(self, store):
@@ -773,7 +773,7 @@ class TestReconcile:
         store.landed_check = _checker({"feat/a": {"state": "landed", "dev_sha": "dev333"}})
         self._req(store, "a")
         store.claim(STEWARD, name="d")
-        store.ack(STEWARD, "a", closed, dev_sha="dev000", note="closed")
+        store.ack(STEWARD, "a", closed, dev_sha="dev000", note="closed", prod_sha="prod0000000")
         assert store.reconcile(STEWARD, confirm=True)["acked"] == []
         assert store.requests()["a"]["status"] == closed
 

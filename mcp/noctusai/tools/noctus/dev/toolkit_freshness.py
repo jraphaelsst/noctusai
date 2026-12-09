@@ -586,7 +586,7 @@ _STEWARD_VALUE_FLAGS: tuple[tuple[str, str], ...] = (
     ("name", "steward-name"), ("reason", "steward-reason"), ("ttl_s", "steward-ttl-s"),
     ("to_session_id", "steward-to-session-id"), ("to_name", "steward-to-name"), ("slug", "steward-slug"),
     ("branch", "steward-branch"), ("head_sha", "steward-head-sha"), ("notes", "steward-notes"),
-    ("outcome", "steward-outcome"), ("dev_sha", "steward-dev-sha"), ("inline_reason", "steward-inline-reason"),
+    ("outcome", "steward-outcome"), ("dev_sha", "steward-dev-sha"), ("prod_sha", "steward-prod-sha"), ("inline_reason", "steward-inline-reason"),
     ("inline_note", "steward-inline-note"), ("role", "steward-role"), ("op", "steward-role-op"),
     ("question", "steward-question"), ("addressed_to", "steward-addressed-to"),
     ("deadline_min", "steward-deadline-min"), ("ref", "steward-ref"), ("verdict_ref", "steward-verdict-ref"),

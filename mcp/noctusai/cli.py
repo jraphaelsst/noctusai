@@ -710,6 +710,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--inline-cutoff-replay-days", type=int, default=None, help="With --check-orchestrator-inline-over-cutoff: research mode, evaluate pointers since N days ago instead of the shadow start date (report only).")
     parser.add_argument("--steward-outcome", default=None, choices=["enqueued", "landed", "ejected", "deployed", "withdrawn", "needs_resync", "deploy_failed"], help="With --release-steward ack: the request's new outcome.")
     parser.add_argument("--steward-dev-sha", default=None, help="With --release-steward ack: the dev sha it landed as.")
+    parser.add_argument("--steward-prod-sha", default=None, help="With --release-steward ack outcome=deployed|deploy_failed: the prod revision (required for those two).")
     parser.add_argument("--steward-to-session-id", default=None, help="With --release-steward handoff: transfer the lane to this session id.")
     parser.add_argument("--steward-to-name", default=None, help="With --release-steward handoff: offer the lane to this named session (it accepts with claim).")
     parser.add_argument("--steward-role", default=None, help="With --release-steward role: the role (dev-steward is derived; branch-steward:<branch>, agents, products/sw, assistant, ...).")
@@ -4849,7 +4850,7 @@ def main():
             branch=args.steward_branch, head_sha=args.steward_head_sha,
             products=[x.strip() for x in (args.steward_products or "").split(",") if x.strip()] or None,
             migrations=args.steward_migrations, notes=args.steward_notes, outcome=args.steward_outcome,
-            dev_sha=args.steward_dev_sha, include_done=args.steward_include_done,
+            dev_sha=args.steward_dev_sha, prod_sha=args.steward_prod_sha, include_done=args.steward_include_done,
             inline_reason=args.steward_inline_reason, inline_note=args.steward_inline_note,
             branches=[x.strip() for x in (args.steward_branches or "").split(",") if x.strip()] or None,
             role=args.steward_role, op=args.steward_role_op, confirm=args.steward_confirm,

@@ -42,6 +42,10 @@ EXPIRE_AFTER_S = 48 * 3600
 MAX_NAGS = 5
 #: the backstop's default grace between `landed` and "a deployed row is overdue"
 AUDIT_AFTER_H = 6.0
+#: N6: once the log passes this many bytes, notices that are sent / seen / expired AND older than ARCHIVE_AFTER_S move to
+#: `release-notices.archive.ndjson` (append-only, kept for the telemetry) so the hot file the hooks read stays small
+COMPACT_ABOVE_BYTES = 256 * 1024
+ARCHIVE_AFTER_S = 14 * 24 * 3600
 
 
 def _iso(ts: float) -> str:
@@ -55,11 +59,18 @@ def _parse(ts: str | None) -> float | None:
         return None
 
 
+def _requester(value: Any) -> dict[str, Any]:
+    """A requester is a dict; a malformed row (a bare string, a list) is coerced, never allowed to crash the hook."""
+    if isinstance(value, dict):
+        return value
+    return {"session_id": value} if isinstance(value, str) and value else {}
+
+
 def notice_text(outcome: str, slug: str, *, dev_sha: str | None = None, head_sha: str | None = None,
                 prod_sha: str | None = None, note: str | None = None, final_at_landed: bool = False) -> str:
     """The exact one-line message the steward sends (and the requester's hook prints)."""
     if outcome == "landed":
-        tail = " (no prod deploy needed)" if final_at_landed else ""
+        tail = " (no products declared on the request, so no prod deploy is tracked: tell the steward if it ships)" if final_at_landed else ""
         return " ".join(f"LANDED {slug} {(dev_sha or '')[:12]}{tail}".split())
     if outcome == "deployed":
         return f"DEPLOYED {slug} ({(head_sha or '')[:7]}) on prod {(prod_sha or '')[:12]}"
@@ -71,9 +82,10 @@ def notice_text(outcome: str, slug: str, *, dev_sha: str | None = None, head_sha
 class NoticeQueue:
     """The append-only notice log under the steward root: `notice` / `sent` / `seen` / `nag` events, folded on read."""
 
-    def __init__(self, root: Path, clock: Callable[[], float] = time.time) -> None:
+    def __init__(self, root: Path, clock: Callable[[], float] = time.time, compact_above: int = COMPACT_ABOVE_BYTES) -> None:
         self.root = Path(root)
         self.clock = clock
+        self.compact_above = compact_above
 
     @property
     def path(self) -> Path:
@@ -112,8 +124,36 @@ class NoticeQueue:
             if any(e.get("event") == "notice" and e.get("id") == notice_id for e in self._events()):
                 return False
             self._append({"ts": _iso(self.clock()), "event": "notice", "id": notice_id, "slug": slug,
-                          "outcome": outcome, "text": text, "requester": requester or {}})
+                          "outcome": outcome, "text": text, "requester": _requester(requester)})
+            try:
+                if self.path.stat().st_size > self.compact_above:
+                    self._compact_locked()
+            except OSError:
+                pass
         return True
+
+    def _compact_locked(self) -> int:
+        """Move every finished notice (told or expired) older than ARCHIVE_AFTER_S, with all its events, to the archive file.
+        Caller holds the lock. Returns how many notices moved."""
+        now = self.clock()
+        done = set()
+        for nid, n in self.state().items():
+            created = _parse(n["created_at"])
+            if created is None or now - created < ARCHIVE_AFTER_S:
+                continue
+            if n["sent_at"] or n["seen_at"] or now - created > EXPIRE_AFTER_S:
+                done.add(nid)
+        if not done:
+            return 0
+        keep, move = [], []
+        for e in self._events():
+            (move if e.get("id") in done else keep).append(json.dumps(e, ensure_ascii=False, default=str))
+        with open(self.root / "release-notices.archive.ndjson", "a", encoding="utf-8") as fh:
+            fh.write("\n".join(move) + "\n")
+        tmp = self.path.with_suffix(".ndjson.tmp")
+        tmp.write_text(("\n".join(keep) + "\n") if keep else "", encoding="utf-8")
+        tmp.replace(self.path)
+        return len(done)
 
     def state(self) -> dict[str, dict[str, Any]]:
         out: dict[str, dict[str, Any]] = {}
@@ -124,7 +164,7 @@ class NoticeQueue:
             kind = e.get("event")
             if kind == "notice":
                 out[nid] = {"id": nid, "slug": e.get("slug"), "outcome": e.get("outcome"), "text": e.get("text"),
-                            "requester": e.get("requester") or {}, "created_at": e.get("ts"),
+                            "requester": _requester(e.get("requester")), "created_at": e.get("ts"),
                             "sent_at": None, "seen_at": None, "sent_by": None, "nags": 0}
             elif nid in out and kind == "sent":
                 out[nid].update(sent_at=e.get("ts"), sent_by=e.get("by"))
@@ -228,26 +268,43 @@ def record_outcome(store: Any, slug: str, outcome: str, *, dev_sha: str | None =
 
 def record_deploy_outcomes(store: Any, product: str, outcome: str, prod_sha: str | None, *,
                            contains: Callable[[dict[str, Any], str], bool | None], reason: str | None = None,
-                           acked_by: str = "deploy_image") -> dict[str, Any]:
+                           acked_by: str = "deploy_image", restored_sha: str | None = None) -> dict[str, Any]:
     """After a deploy attempt of `product` at `prod_sha`: every `landed` (or earlier `deploy_failed`) request listing
     that product whose delivery is inside `prod_sha` gets the outcome. `deployed` once EVERY product of the request
     has landed in prod (a partial deploy records the product and waits); `deploy_failed` at once. A request with no
     products is final at `landed` and never gets here. `contains(request, sha)` -> True/False/None (None = could not
-    tell: reported, never guessed)."""
+    tell: reported, never guessed).
+
+    ROLLBACK (`deploy_failed`): `prod_sha` is the FAILED revision and `restored_sha` the revision prod is back on. A
+    request inside the failed revision is told FAILED only when the restored image does NOT already hold it; one the
+    restored image holds is live from an earlier deploy and is recorded `deployed` at the restored sha (never FAILED:
+    the 24-row backlog of 2026-12-09 would all have been told their working delivery failed). No `restored_sha` =
+    cannot tell = reported under `unverified`."""
     if outcome not in ("deployed", "deploy_failed"):
         return {"recorded": [], "partial": [], "unverified": [], "skipped": f"outcome {outcome!r} records nothing"}
     if not prod_sha:
         return {"recorded": [], "partial": [], "unverified": [],
                 "error": "no prod revision on the deploy result: requests were NOT marked (name them by hand with "
-                         "release_steward action=ack outcome=deployed)"}
+                         "release_steward action=ack outcome=deployed prod_sha=<sha>)"}
     recorded: list[str] = []
     partial: list[str] = []
     unverified: list[dict[str, Any]] = []
+    open_states = ("landed", "deploy_failed")
     for r in sorted(store.requests().values(), key=lambda x: x["requested_at"]):
-        if r["status"] not in ("landed", "deploy_failed") or product not in (r.get("products") or []):
+        if r["status"] not in open_states or product not in (r.get("products") or []):
             continue
         try:
             inside, why = contains(r, prod_sha), "git could not tell"
+            eff_outcome, eff_sha = outcome, prod_sha
+            if inside and outcome == "deploy_failed":
+                if not restored_sha:
+                    inside, why = None, "the rollback result carries no restored revision to compare against"
+                else:
+                    live = contains(r, restored_sha)
+                    if live is None:
+                        inside, why = None, "git could not tell whether the restored image already holds it"
+                    elif live:
+                        eff_outcome, eff_sha = "deployed", restored_sha
         except Exception as exc:  # noqa: BLE001 - one unjudgeable request must not hide the others
             inside, why = None, f"{type(exc).__name__}: {exc}"[:120]
         if inside is None:
@@ -255,19 +312,24 @@ def record_deploy_outcomes(store: Any, product: str, outcome: str, prod_sha: str
             continue
         if not inside:
             continue
-        if outcome == "deploy_failed":
-            record_outcome(store, r["slug"], "deploy_failed", note=f"{product}: {reason or 'rolled back'}",
-                           acked_by=acked_by, prod_sha=prod_sha)
-            recorded.append(r["slug"])
+        rev = r.get("revision")  # N5: only the row that was JUDGED may be marked (a re-request in between is a new row)
+        same_row = lambda cur, rev=rev: cur.get("revision") == rev and cur["status"] in open_states  # noqa: E731
+        if eff_outcome == "deploy_failed":
+            if record_outcome(store, r["slug"], "deploy_failed", note=f"{product}: {reason or 'rolled back'}",
+                              acked_by=acked_by, prod_sha=prod_sha, only_if=same_row) is not None:
+                recorded.append(r["slug"])
             continue
         with store._locked("ship-requests"):
+            cur = store.requests().get(r["slug"])
+            if cur is None or not same_row(cur):
+                continue
             store._append_event({"ts": _iso(store.clock()), "event": "deploy_part", "slug": r["slug"],
-                                 "product": product, "prod_sha": prod_sha, "acked_by": acked_by})
+                                 "product": product, "prod_sha": eff_sha, "acked_by": acked_by})
             parts = set(store.requests()[r["slug"]].get("deployed_products") or [])
         if set(r.get("products") or []) <= parts:
-            record_outcome(store, r["slug"], "deployed", note=f"prod {prod_sha[:12]}", acked_by=acked_by,
-                           prod_sha=prod_sha)
-            recorded.append(r["slug"])
+            if record_outcome(store, r["slug"], "deployed", note=f"prod {eff_sha[:12]}", acked_by=acked_by,
+                              prod_sha=eff_sha, only_if=same_row) is not None:
+                recorded.append(r["slug"])
         else:
             partial.append(r["slug"])
     return {"recorded": recorded, "partial": partial, "unverified": unverified}
@@ -305,7 +367,7 @@ def deploy_audit(store: Any, *, prod_revision: Callable[[str], str | None],
             if held and all(held):
                 overdue.append({"slug": r["slug"], "products": prods, "landed_at": r.get("acked_at"),
                                 "hours": round((now - landed_at) / 3600, 1),
-                                "fix": f"release_steward action=ack slug={r['slug']} outcome=deployed "
+                                "fix": f"release_steward action=ack slug={r['slug']} outcome=deployed prod_sha={rev} "
                                        "(after noctus.dev.deploy_verify), then the notice queue tells the requester"})
     return {"overdue": overdue, "unmeasured": unmeasured, "after_h": after_h, "ok": not overdue}
 

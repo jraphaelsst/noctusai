@@ -126,7 +126,8 @@ class TestConstruction:
 
     def test_no_products_is_final_at_landed_and_says_so(self, store):
         _land(store, "docs-only", products=())
-        assert _queue(store).unsent()[0]["text"].endswith("(no prod deploy needed)")
+        text = _queue(store).unsent()[0]["text"]
+        assert "no products declared" in text and "no prod deploy needed" not in text  # N1: not a claim about the delivery
         _deploy(store)
         assert store.requests()["docs-only"]["status"] == "landed"
 
@@ -159,7 +160,7 @@ class TestConstruction:
 
     def test_rollback_records_deploy_failed_and_the_failed_notice(self, store):
         _land(store, "lead-manual")
-        r = _deploy(store, latest="BROKEN", health=("down", "up"))
+        r = _deploy_with(store, TwoRevDocker(running="G0", latest="BROKEN", health=("down", "up")), contains=lambda r, s: s.startswith("ABCDEF"))
         assert r["status"] == "rolled_back"
         assert store.requests()["lead-manual"]["status"] == "deploy_failed"
         texts = [n["text"] for n in _queue(store).unsent()]
@@ -167,7 +168,7 @@ class TestConstruction:
 
     def test_a_deploy_failed_request_deploys_on_the_retry(self, store):
         _land(store, "lead-manual")
-        _deploy(store, latest="BROKEN", health=("down", "up"))
+        _deploy_with(store, TwoRevDocker(running="G0", latest="BROKEN", health=("down", "up")), contains=lambda r, s: s.startswith("ABCDEF"))
         _deploy(store)
         assert store.requests()["lead-manual"]["status"] == "deployed"
 
@@ -366,6 +367,208 @@ class TestTelemetry:
         assert rep["by_outcome"]["landed"]["n"] == 2
         assert rep["by_outcome"]["landed"]["median_s"] in (120.0, 600.0) and rep["by_outcome"]["landed"]["max_s"] == 600.0
         assert rep["open"] == 0
+
+
+class TwoRevDocker(FakeDocker):
+    """FakeDocker whose `:previous` image (the rollback target) carries a different OCI revision than the pulled one."""
+
+    def __init__(self, *a, previous_revision="OLDREV0000000000", **kw):
+        super().__init__(*a, **kw)
+        self.previous_revision = previous_revision
+
+    def __call__(self, cmd):
+        if cmd[:2] == ["docker", "inspect"] and "Labels" in " ".join(cmd) and cmd[-1].endswith(":previous"):
+            return (0, (self.previous_revision + "\n") if self.previous_revision else "<no value>\n", "")
+        return super().__call__(cmd)
+
+
+def _deploy_with(store, fake, *, contains):
+    return DI.deploy_image("core", run_remote=fake, sleep=lambda s: None, now=_now, confirm=True, startup_grace=0, poll_interval=5,
+                           live_products_fn=lambda: [], local_diff=lambda o, n: (True, [], ""), ledger=_NullLedger(),
+                           steward_store=store, steward_contains=contains)
+
+
+class TestRollbackJudgesTheRestoredImage:
+    """B1: a request already live from the image prod went back to must never be told FAILED."""
+
+    def test_live_request_is_deployed_not_failed_and_only_the_new_one_fails(self, store):
+        _land(store, "already-live")
+        _land(store, "brand-new")
+
+        def contains(r, sha):  # already-live is in BOTH images, brand-new only in the failed one
+            return sha.startswith("ABCDEF") if r["slug"] == "brand-new" else sha.startswith(("ABCDEF", "OLDREV"))
+        res = _deploy_with(store, TwoRevDocker(running="G0", latest="BROKEN", health=("down", "up")), contains=contains)
+        assert res["status"] == "rolled_back" and res["restored_revision"] == "OLDREV0000000000"
+        reqs = store.requests()
+        assert reqs["already-live"]["status"] == "deployed" and reqs["brand-new"]["status"] == "deploy_failed"
+        texts = [n["text"] for n in _queue(store).unsent()]
+        assert any(t.startswith("DEPLOYED already-live") and t.endswith("OLDREV000000") for t in texts)
+        assert not any(t.startswith("FAILED already-live") for t in texts)
+
+    def test_an_unknown_restored_revision_is_reported_never_guessed(self, store):
+        _land(store, "a")
+        res = rn.record_deploy_outcomes(store, "core", "deploy_failed", "FAILEDREV111", contains=lambda r, s: True, restored_sha=None)
+        assert res["recorded"] == [] and "restored" in res["unverified"][0]["why"]
+        assert store.requests()["a"]["status"] == "landed"
+
+    def test_unjudgeable_restored_containment_is_reported(self, store):
+        _land(store, "a")
+        res = rn.record_deploy_outcomes(store, "core", "deploy_failed", "FAILEDREV111",
+                                        contains=lambda r, s: True if s == "FAILEDREV111" else None, restored_sha="OLD")
+        assert res["unverified"] and store.requests()["a"]["status"] == "landed"
+
+    def test_two_rollbacks_at_different_shas_give_two_failed_notices(self, store):
+        """X5: the notice id carries the prod sha, so a second failure of the same request is not swallowed as a duplicate."""
+        _land(store, "a")
+        for sha in ("aaaaaaa1111111", "bbbbbbb2222222"):
+            rn.record_deploy_outcomes(store, "core", "deploy_failed", sha, contains=lambda r, s, sha=sha: s == sha,
+                                      restored_sha="old000", reason="health down")
+        failed = [n for n in _queue(store).unsent() if n["outcome"] == "deploy_failed"]
+        assert len(failed) == 2
+
+
+class TestManualAckProdSha:
+    """B2: the manual `deployed` ack is the remedy `deploy_audit` prescribes: it must carry the sha it announces."""
+
+    def test_deployed_and_deploy_failed_are_refused_without_prod_sha(self, store):
+        _land(store, "a")
+        for outcome in ("deployed", "deploy_failed"):
+            r = store.ack(STEWARD, "a", outcome)
+            assert not r["ok"] and "prod_sha" in r["error"]
+        assert store.requests()["a"]["status"] == "landed"
+
+    def test_the_notice_names_the_sha(self, store):
+        _land(store, "a")
+        r = store.ack(STEWARD, "a", "deployed", prod_sha="f41b81ad245078cbe4b0")
+        assert r["notice"]["text"] == "DEPLOYED a (abc1234) on prod f41b81ad2450"
+
+    def test_prod_sha_reaches_ack_through_run_action_and_the_cli(self, store):
+        _land(store, "a")
+        r = rs.run_action("ack", STEWARD, store=store, slug="a", outcome="deployed", prod_sha="1234567890abcdef")
+        assert r["ok"] and r["notice"]["text"].endswith("on prod 1234567890ab")
+        cli = (REPO / "mcp/noctusai/cli.py").read_text()
+        assert '"--steward-prod-sha"' in cli and "args.steward_prod_sha" in cli
+
+    def test_the_audit_fix_line_names_prod_sha(self, store, clock):
+        _land(store, "a")
+        clock.t += 7 * 3600
+        res = rn.deploy_audit(store, prod_revision=lambda p: PROD_SHA, contains=lambda r, s: True)
+        assert f"prod_sha={PROD_SHA}" in res["overdue"][0]["fix"]
+
+    def test_up_to_date_carries_the_running_revision_and_records_deployed(self, store):
+        _land(store, "a")
+        r = _deploy_with(store, FakeDocker(running="SAME", latest="SAME", health=("up",)), contains=lambda r, s: True)
+        assert r["status"] == "up_to_date" and r["landed_revision"] == PROD_SHA
+        assert store.requests()["a"]["status"] == "deployed" and r["steward_notices"]["recorded"] == ["a"]
+
+    def test_no_revision_is_an_error_status_not_nothing_to_record(self, store):
+        _land(store, "a")
+        out = DI._record_steward_outcomes({"status": "deployed"}, "core", store=store, contains=lambda r, s: True)
+        assert out["status"] == "error" and "prod_sha" in out["next"]
+        assert store.requests()["a"]["status"] == "landed"
+
+
+class TestHardening:
+    def test_a_malformed_requester_row_does_not_disable_the_hook_for_everyone(self, store):
+        """N2: a string where the requester dict belongs used to raise inside the hook, which then failed open for all."""
+        _land(store, "good")
+        with open(store.root / rn.NOTICES_NAME, "a") as fh:
+            fh.write(json.dumps({"ts": "2026-12-09T00:00:00+00:00", "event": "notice", "id": "bad:r1:landed", "slug": "bad",
+                                 "outcome": "landed", "text": "LANDED bad abc", "requester": "865d53be-req"}) + "\n")
+        out = hook.decide({"hook_event_name": "Stop", "session_id": STEWARD}, root=store.root, clock=store.clock)
+        assert out["decision"] == "block" and "LANDED good" in out["reason"] and "LANDED bad" in out["reason"]
+        told = hook.decide({"hook_event_name": "UserPromptSubmit", "session_id": "865d53be-req"}, root=store.root, clock=store.clock)
+        assert told is not None  # a bare-string requester is read as that session id
+
+    def test_withdraw_queues_its_notice_too(self, store):
+        """N3: every outcome writes a notice; `withdraw` wrote its own ack event and said nothing."""
+        _file(store, "a")
+        r = store.withdraw(STEWARD, "a", note="superseded by b")
+        assert r["status"] == "withdrawn"
+        (n,) = _queue(store).unsent()
+        assert n["text"] == "WITHDRAWN a: superseded by b" and n["requester"]["session_id"] == REQUESTER
+
+    def test_a_secret_in_the_rollback_reason_never_reaches_the_cross_session_notice(self, store):
+        """N4"""
+        _land(store, "a")
+        DI._record_steward_outcomes(
+            {"status": "rolled_back", "source_revision": "FAILEDREV111", "restored_revision": "OLD000",
+             "reason": "compose up failed: ANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789 not set"},
+            "core", store=store, contains=lambda r, s: s == "FAILEDREV111")
+        (n,) = [n for n in _queue(store).unsent() if n["outcome"] == "deploy_failed"]
+        assert "sk-ant-api03" not in n["text"] and n["text"].startswith("FAILED a: core:")
+
+    def test_a_re_request_between_judging_and_recording_is_not_marked_deployed(self, store):
+        """N5: the judged row and the written row must be the same revision of the request."""
+        _land(store, "a")
+
+        def contains(r, sha):
+            assert store.request(REQUESTER, "a", name="lead-session", head_sha="newhead9999999", products=["core"])["ok"]
+            return True
+        res = rn.record_deploy_outcomes(store, "core", "deployed", PROD_SHA, contains=contains)
+        assert res["recorded"] == [] and store.requests()["a"]["status"] == "queued_for_steward"
+        assert not [n for n in _queue(store).unsent() if n["outcome"] == "deployed"]
+
+    def test_finished_notices_move_to_the_archive_and_the_hot_file_stays_small(self, store, clock):
+        """N6"""
+        q = rn.NoticeQueue(store.root, clock, compact_above=1)
+        q.add("old:r1:landed", "old", "landed", "LANDED old x", {"session_id": REQUESTER})
+        q.mark("sent", ["old:r1:landed"], by=STEWARD)
+        clock.t += rn.ARCHIVE_AFTER_S + 60
+        q.add("new:r1:landed", "new", "landed", "LANDED new y", {"session_id": REQUESTER})
+        assert list(q.state()) == ["new:r1:landed"]
+        archived = (store.root / "release-notices.archive.ndjson").read_text()
+        assert "old:r1:landed" in archived and archived.count("\n") == 2  # the notice + its `sent`
+        assert [n["slug"] for n in q.unsent()] == ["new"]
+
+
+class TestRealGitSeam:
+    """The shipped `git_contains` / `git_in_prod` against a real temp repo: ancestry, not-ancestor, and an unknown sha."""
+
+    @staticmethod
+    def _git(repo, *a):
+        env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t",
+               "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", "HOME": str(repo)}
+        return subprocess.run(["git", *a], cwd=repo, capture_output=True, text=True, env=env, check=True).stdout.strip()
+
+    @pytest.fixture
+    def repo(self, tmp_path):
+        r = tmp_path / "repo"
+        r.mkdir()
+        self._git(r, "init", "-q", "-b", "main")
+        self._git(r, "commit", "-q", "--allow-empty", "-m", "a")
+        a = self._git(r, "rev-parse", "HEAD")
+        self._git(r, "commit", "-q", "--allow-empty", "-m", "b")
+        b = self._git(r, "rev-parse", "HEAD")
+        self._git(r, "checkout", "-q", "-b", "side", a)
+        self._git(r, "commit", "-q", "--allow-empty", "-m", "c")
+        c = self._git(r, "rev-parse", "HEAD")
+        return r, a, b, c
+
+    def test_git_contains_ancestor_true_not_ancestor_false_unknown_none(self, repo):
+        r, a, b, c = repo
+        check = rn.git_contains(r)
+        assert check({"slug": "x", "dev_sha": a}, b) is True
+        assert check({"slug": "x", "dev_sha": c}, b) is False  # a real commit that is not in b
+        assert check({"slug": "x", "dev_sha": None}, b) is None  # nothing to judge by
+        assert check({"slug": "x", "dev_sha": a}, "f" * 40) is None  # a sha this clone lacks (no origin to fetch from)
+
+    def test_git_in_prod_is_the_same_seam_with_the_landed_detector(self, repo):
+        r, a, b, _c = repo
+        assert rs.git_in_prod(r)({"slug": "x", "dev_sha": a}, b) is True
+
+
+def test_the_kb_places_7d_before_related_and_has_no_duplicate_headings():
+    kb = (REPO / "KNOWLEDGE-BASE/CONTEXT/PATTERNS/devops/release-steward.md").read_text()
+    heads = [ln for ln in kb.splitlines() if ln.startswith("## ")]
+    assert len(heads) == len(set(heads)), [h for h in heads if heads.count(h) > 1]  # N7: a duplicate "## 7b"
+    assert kb.index("## 7d") < kb.index("## 9")
+
+
+def test_daily_ops_runs_the_notices_audit():
+    """B3: the KB says the audit runs in daily ops; the skill must actually say so."""
+    skill = (REPO / ".claude/skills/noc-daily-ops/SKILL.md").read_text()
+    assert "action=notices op=audit" in skill and "owner" in skill[skill.index("op=audit"):][:600]
 
 
 def test_the_kb_no_longer_says_report_batched():
