@@ -64,7 +64,7 @@ export function Quadro({ colunas, minhas, quemCurto }: { colunas: ColunaQuadro[]
   const mover = useMoverEtapa();
   const movimento: BoardMovement<ProcessoItem> | undefined = papel === "dono" || papel === "admin" ? {
     policy: (_p, from, to) => politicaDoQuadro(from, to),
-    onMove: (p, to, motivo) => mover.mutateAsync({ id: p.processo_id, etapa: to, motivo }).catch((e: unknown) => { throw new Error(mensagemDoErro(e)); }),
+    onMove: (p, to, motivo) => mover.mutateAsync({ id: p.processo_id, versao: p.visao === "completa" ? p.versao : undefined, etapa: to, motivo }).catch((e: unknown) => { throw new Error(mensagemDoErro(e)); }),
     copy: { option: (c) => `Mover para ${c}` },
   } : undefined;
   return (

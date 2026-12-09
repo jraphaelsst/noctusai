@@ -132,14 +132,15 @@ export function useComando(id: string) {
 }
 
 /**
- * Drag of a card on the sales board (`etapa_movida_manualmente`): ONE hook for every card (the id travels in the vars). The answer carries the
+ * Drag of a card on the sales board (`etapa_movida_manualmente`): ONE hook for every card (the id and the row's version travel in the vars). The answer carries the
  * ficha, so the card changes column and the counts change in the same write, in every cached list; the settle refetch only confirms.
  */
 export function useMoverEtapa() {
   const qc = useQueryClient();
-  return useCacheWriteMutation<ComandoResposta, { id: string; etapa: string; motivo?: string }>({
-    mutationFn: ({ id, etapa, motivo }) =>
-      getProcessosApi().comando(id, "etapa_movida_manualmente", { expected_version: versaoAtual(qc, id), etapa, ...(motivo ? { motivo } : {}) }, newKey()),
+  return useCacheWriteMutation<ComandoResposta, { id: string; versao?: number; etapa: string; motivo?: string }>({
+    mutationFn: ({ id, versao, etapa, motivo }) =>
+      // the board shows list rows, so the ficha is usually not in the cache: the row's own version is the one to send
+      getProcessosApi().comando(id, "etapa_movida_manualmente", { expected_version: versaoAtual(qc, id) ?? versao, etapa, ...(motivo ? { motivo } : {}) }, newKey()),
     targets: ({ id }) => respostaTargets(id, qc),
     invalidate: ({ id }) => derivados(id),
   });

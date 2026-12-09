@@ -44,11 +44,11 @@ test("venda: arrastar o cartao para a frente nao pede motivo, voltar pede; o cor
     await expect(naColuna(page, pid, real)).toBeVisible();
 
     // 1. forward: no reason, the card is in the new column at once and the sale's own work did not move
-    await arrastar(page, pid, "registro");
-    await expect(naColuna(page, pid, "registro")).toBeVisible({ timeout: 15_000 });
-    expect((await v.ficha()).status.codigo).toBe("registro");
+    await arrastar(page, pid, "escritura");
+    await expect(naColuna(page, pid, "escritura")).toBeVisible({ timeout: 15_000 });
+    expect((await v.ficha()).status.codigo).toBe("escritura");
     expect((await v.ficha()).etapa_principal.trilha, "o trabalho da venda continua onde estava").toBe(real);
-    await expect(page.getByTestId("quadro-contagem-registro")).toHaveText("1");
+    await expect(page.getByTestId("quadro-contagem-escritura")).toHaveText("1");
 
     // 2. back with the keyboard alternative: the menu on the card, then the reason dialog (empty reason is refused on screen)
     await page.locator(`[data-kanban-card-id="${pid}"]`).getByRole("button", { name: /Mover para…/ }).click();
@@ -70,7 +70,7 @@ test("venda: arrastar o cartao para a frente nao pede motivo, voltar pede; o cor
     await expect(corretor.page.locator(`[data-kanban-card-id="${pid}"]`).first()).toBeVisible();
     await expect(corretor.page.getByRole("button", { name: /Mover para…/ })).toHaveCount(0);
     await expect(corretor.page.locator(`[data-kanban-card-id="${pid}"]`).first()).not.toHaveAttribute("aria-roledescription", "sortable");
-    const r = await como("corretor", "POST", `${PR}/${pid}/comandos/etapa_movida_manualmente`, { expected_version: depois.versao, etapa: "registro" });
+    const r = await como("corretor", "POST", `${PR}/${pid}/comandos/etapa_movida_manualmente`, { expected_version: depois.versao, etapa: "escritura" });
     expect(r.status).toBe(403);
     await irParaAba(corretor.page, "vendas");
     await expect(naColuna(corretor.page, pid, "documentos")).toBeVisible();
