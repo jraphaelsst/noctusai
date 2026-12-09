@@ -14,7 +14,7 @@ import { listOps, useCacheWriteMutation, optimisticId } from "@noctusai/lib/cach
 
 import { falhaDoUsuario, type Falha } from "./errors";
 import { aplicarNaLista } from "./linhas";
-import { getProcessosApi, newKey, type UploadBody, type VistoResposta } from "./api";
+import { getProcessosApi, newKey, type MarcaDocumentoBody, type UploadBody, type VistoResposta } from "./api";
 import type {
   Aliquota, ComandoResposta, Comentario, Documento, Eu, Financeiro, ListaParams, Lista, Metricas, Papel, PeriodoPainel, ProcessoFicha, ProcessoItem, ProcessoStatus,
 } from "./types";
@@ -247,6 +247,15 @@ export function useComentar(id: string, autor: { nome: string; papel: string }) 
       });
     },
   };
+}
+
+/** Mark a row of the stage checklist received / not applicable / missing again: the ficha is re-read (its `documentos_por_etapa` is the answer). */
+export function useMarcarDocumento(id: string) {
+  return useCacheWriteMutation<MarcaDocumentoBody, MarcaDocumentoBody>({
+    mutationFn: (body) => getProcessosApi().marcarDocumento(id, body, newKey()),
+    targets: [],
+    invalidate: [processoKeys.ficha(id), processoKeys.historico(id)],
+  });
 }
 
 export function useAnexarDocumento(id: string) {

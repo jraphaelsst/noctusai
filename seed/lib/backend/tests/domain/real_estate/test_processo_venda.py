@@ -89,7 +89,9 @@ def test_fields_have_no_free_text_type_and_text_is_a_reference():
 def test_modalidade_picks_financing_or_deed_never_both():
     for mod in pv.MODALIDADES:
         keys = [t.chave for t in pv.trilhas_para(mod)]
-        assert keys.count("documentos") == keys.count("contrato") == keys.count("sinal") == keys.count("registro") == keys.count("encerramento") == 1
+        assert keys.count("documentos") == keys.count("contrato") == keys.count("sinal") == keys.count("encerramento") == 1
+        # rev10: the registry is OUR track only in a financed sale (in cash the notary clerk arranges it)
+        assert keys.count("registro") == (1 if mod in pv.MODALIDADES_FINANCIAMENTO else 0), (mod, keys)
         assert ("financiamento" in keys) != ("escritura" in keys), (mod, keys)
     assert "financiamento" in [t.chave for t in pv.trilhas_para("financiado")]
     assert "escritura" in [t.chave for t in pv.trilhas_para("a_vista")]
@@ -100,19 +102,19 @@ def test_modalidade_picks_financing_or_deed_never_both():
 def test_registro_demands_ccv_and_bank_contract_or_deed():
     m = pv.trilha("registro").machine
     a = "registro_a_protocolar"
-    d = m.decide(a, "registro_protocolado")
+    d = m.decide(a, "registro_protocolado", facts={"registro_pela_one"})
     assert d.code is Code.GUARD_FAILED and d.failed_guard == "ccv_assinado"
-    d = m.decide(a, "registro_protocolado", facts={"ccv_assinado"})
+    d = m.decide(a, "registro_protocolado", facts={"registro_pela_one", "ccv_assinado"})
     assert d.code is Code.GUARD_FAILED and d.failed_guard == "contrato_banco_ou_escritura_assinado"
-    d = m.decide(a, "registro_protocolado", facts={"ccv_assinado", "contrato_banco_ou_escritura_assinado"})
+    d = m.decide(a, "registro_protocolado", facts={"registro_pela_one", "ccv_assinado", "contrato_banco_ou_escritura_assinado"})
     assert d.code is Code.GUARD_FAILED and d.failed_guard == "itbi_pago"  # D27: no protocol without the ITBI paid
-    ok = m.decide(a, "registro_protocolado", facts={"ccv_assinado", "contrato_banco_ou_escritura_assinado", "itbi_pago"})
+    ok = m.decide(a, "registro_protocolado", facts={"registro_pela_one", "ccv_assinado", "contrato_banco_ou_escritura_assinado", "itbi_pago"})
     assert ok.allowed
 
 
 def test_payment_and_keys_are_guarded_not_ordered_by_the_list():
     m = pv.trilha("encerramento").machine
-    assert m.decide("pagamento_aguardando_liberacao", "vendedor_pago").failed_guard == "registro_concluido_ou_nao_financiado"
+    assert m.decide("pagamento_aguardando_liberacao", "vendedor_pago", facts={"sem_devolucao_ao_banco"}).failed_guard == "registro_concluido_ou_nao_financiado"
     assert m.decide("vendedor_pago", "chaves_agendadas").failed_guard == "pagamento_ou_escritura_assinada"
 
 
@@ -135,15 +137,19 @@ def test_cancel_from_any_open_state_needs_a_reason_and_close_needs_every_track_d
 def test_happy_path_of_the_contract_track_walks_to_signed():
     m = pv.trilha("contrato").machine
     s = m.apply(None, "proposta_aceita")
-    for ev in ("minuta_enviada_para_aprovacao", "minuta_devolvida", "minuta_enviada_para_aprovacao", "minuta_aprovada",
-               "minuta_enviada_as_partes", "ccv_enviado_para_assinatura", "ccv_assinado"):
+    assert s == "certidoes_a_emitir"   # rev10: a new sale starts on the certidoes, THEN the contract is assembled
+    for ev in ("certidoes_do_contrato_emitidas", "certidao_positiva_do_contrato_encontrada", "certidao_positiva_do_contrato_analisada",
+               "certidoes_do_contrato_aprovadas", "minuta_enviada_para_aprovacao", "minuta_devolvida", "minuta_enviada_para_aprovacao",
+               "minuta_aprovada", "minuta_enviada_as_partes", "minuta_devolvida", "minuta_enviada_para_aprovacao", "minuta_aprovada",
+               "minuta_enviada_as_partes", "partes_de_acordo", "ccv_enviado_para_assinatura", "ccv_assinado",
+               "certificado_de_assinatura_enviado"):
         s = m.apply(s, ev)
-    assert s == "assinado" and s in m.terminal_states
+    assert s == "certificado_enviado" and s in m.terminal_states
 
 
 def test_etapa_principal_is_the_first_unfinished_track_in_order():
     est = {"sinal": "aguardando_pagamento", "documentos": "solicitados", "contrato": "em_revisao_pelas_partes",
-           "financiamento": "simulacao", "registro": "registro_a_protocolar", "encerramento": "pagamento_aguardando_liberacao"}
+           "financiamento": "credito_aprovado", "registro": "registro_a_protocolar", "encerramento": "pagamento_aguardando_liberacao"}
     assert [t.chave for t in sorted(pv.TRILHAS, key=lambda t: (t.ordem, t.chave))] == [
         "sinal", "documentos", "contrato", "escritura", "financiamento", "registro", "encerramento"]  # D31
     assert pv.etapa_principal(est) == "sinal"
@@ -151,9 +157,9 @@ def test_etapa_principal_is_the_first_unfinished_track_in_order():
     assert pv.etapa_principal(est) == "documentos"
     est["documentos"] = "aprovado_pelo_juridico"
     assert pv.etapa_principal(est) == "contrato"
-    assert pv.etapa_principal({"documentos": "aprovado_pelo_juridico", "contrato": "assinado", "sinal": "pago",
-                               "escritura": "escritura_assinada", "registro": "registro_concluido",
-                               "encerramento": "nota_fiscal_emitida"}) is None
+    assert pv.etapa_principal({"documentos": "documentos_conferidos", "contrato": "certificado_enviado", "sinal": "pago",
+                               "escritura": "compradores_avisados_da_escritura", "registro": "compradores_avisados_do_registro",
+                               "encerramento": "encerramento_concluido"}) is None
     assert pv.etapa_principal({}) is None
 
 
@@ -178,14 +184,14 @@ def test_manual_correction_is_permissive_inside_the_track_but_needs_a_reason():
 
 # ---------------------------------------------------------------- ITBI inside T4 (D27), registry entry date
 
-@pytest.mark.parametrize("chave,antes,depois", [("financiamento", "contrato_banco_aprovado", "assinatura_banco_agendada"),
+@pytest.mark.parametrize("chave,antes,depois", [("financiamento", "contrato_banco_assinado", "assinado"),
                                                   ("escritura", "minuta_com_escrevente", "data_agendada")])
 def test_itbi_is_a_substage_of_t4_with_overdue_and_late_payment(chave, antes, depois):
     m = pv.trilha(chave).machine
     s = m.apply(m.apply(antes, "itbi_guia_emitida"), "itbi_pagamento_aguardado")
     assert m.apply(s, "itbi_pago") == "itbi_pago" == m.apply(m.apply(s, "itbi_vencido"), "itbi_pago")
-    assert m.apply("itbi_pago", "assinatura_banco_agendada" if chave == "financiamento" else "escritura_agendada") == depois
-    assert not m.can_transition(antes, "assinatura_banco_agendada" if chave == "financiamento" else "escritura_agendada")
+    assert m.apply("itbi_pago", "financiamento_concluido" if chave == "financiamento" else "escritura_agendada") == depois
+    assert not m.can_transition(antes, "escritura_agendada" if chave == "escritura" else "assinatura_banco_agendada")
 
 
 def test_itbi_is_not_in_the_closing_track_any_more():
@@ -209,7 +215,7 @@ def test_itbi_legal_term_is_pack_data_per_municipality_never_a_guess():
 
 def test_closing_is_split_into_registro_and_encerramento_tracks():
     assert {t.chave for t in pv.TRILHAS} >= {"registro", "encerramento"} and "fechamento" not in {t.chave for t in pv.TRILHAS}
-    assert "registro_concluido" in pv.trilha("registro").estados_finais
+    assert "compradores_avisados_do_registro" in pv.trilha("registro").estados_finais
     assert pv.trilha("encerramento").estado_inicial == "pagamento_aguardando_liberacao"
     nomes = {c.nome for c in pv.trilha("registro").campos}
     assert "data_entrada_cartorio" in nomes and not any(n.startswith("nota_fiscal") for n in nomes)
@@ -257,3 +263,77 @@ def test_rev6_bank_spelling_is_the_catalog_one_and_bb_is_only_an_alias():
     assert pv.BANCO_ALIAS == {"bb": "banco_do_brasil"}
     campo = next(c for c in pv.trilha("financiamento").campos if c.nome == "banco")
     assert campo.opcoes == pv.BANCOS
+
+
+# ---------------------------------------------------------------- rev10: stages and documents, old streams still fold
+
+def test_rev10_financing_opens_with_the_credit_approved_and_a_refusal_is_a_correction():
+    m = pv.trilha("financiamento").machine
+    assert pv.trilha("financiamento").estado_inicial == "credito_aprovado"
+    assert m.apply("credito_aprovado", "credito_reprovado") == "credito_reprovado"
+    assert m.apply("credito_reprovado", "documentos_do_comprador_pedidos") == "documentacao_do_comprador"   # the old first steps stay reachable
+
+
+def test_rev10_the_bank_contract_is_signed_before_the_itbi():
+    m = pv.trilha("financiamento").machine
+    s = "contrato_banco_aprovado"
+    for ev in ("assinatura_banco_agendada", "contrato_banco_assinado", "itbi_guia_emitida", "itbi_pagamento_aguardado", "itbi_pago", "financiamento_concluido"):
+        s = m.apply(s, ev)
+    assert s == "assinado" and s in m.terminal_states
+    assert not m.can_transition("contrato_banco_aprovado", "itbi_guia_emitida")   # no guide before the signature
+    # a bank that does the ITBI and the registry itself (Itau digital): the signature closes the financing without the ITBI
+    d = m.decide("contrato_banco_assinado", "itbi_e_registro_com_o_banco")
+    assert d.failed_guard == "registro_pelo_banco"
+    assert m.decide("contrato_banco_assinado", "itbi_e_registro_com_o_banco", facts={"registro_pelo_banco"}).to_state == "assinado"
+
+
+def test_rev10_old_streams_still_fold_through_their_old_edges():
+    """A sale opened before rev10 carries `para` states of the old order; every one of them is still a declared state with a way out."""
+    fin = pv.trilha("financiamento").machine
+    for velho in ("documentacao_do_comprador", "simulacao", "analise_de_credito", "itbi_guia_emitida", "itbi_pago"):
+        assert velho in fin.states and fin.legal_events(velho)
+    assert fin.apply("itbi_pago", "assinatura_banco_agendada") == "assinatura_banco_agendada"    # the old ITBI-before-signature order
+    assert fin.apply("assinatura_banco_agendada", "contrato_banco_assinado") == "contrato_banco_assinado"
+    con = pv.trilha("contrato").machine
+    assert con.apply("em_redacao", "minuta_enviada_para_aprovacao") == "aguardando_aprovacao"
+    assert con.apply("em_revisao_pelas_partes", "ccv_enviado_para_assinatura") == "aguardando_assinatura"     # old: no "De acordo" step
+
+
+def test_rev10_registry_in_a_financed_sale_ends_with_the_buyers_told_and_cash_has_none():
+    r = pv.trilha("registro").machine
+    s = "registro_concluido"
+    for ev in ("registro_retirado_do_cartorio", "compradores_avisados_do_registro"):
+        s = r.apply(s, ev)
+    assert s in r.terminal_states
+    assert r.apply("registro_a_protocolar", "registro_feito_pelo_banco") == "registro_com_o_banco"
+    assert r.decide("registro_a_protocolar", "registro_feito_pelo_banco").failed_guard == "registro_pelo_banco"
+    assert "registro" not in [t.chave for t in pv.trilhas_para("a_vista")]
+
+
+def test_rev10_cash_deed_comes_back_and_the_buyers_are_told():
+    e = pv.trilha("escritura").machine
+    s = e.apply("escritura_assinada", "escritura_devolvida_pelo_cartorio")
+    assert e.apply(s, "compradores_avisados_da_escritura") in e.terminal_states
+
+
+def test_rev10_return_to_the_bank_then_the_bank_pays_then_keys_then_many_invoices():
+    m = pv.trilha("encerramento").machine
+    assert m.decide("pagamento_aguardando_liberacao", "contrato_devolvido_ao_banco", facts={"devolve_ao_banco"}).failed_guard == "registro_retirado_ou_dispensado"
+    s = m.apply("pagamento_aguardando_liberacao", "contrato_devolvido_ao_banco")
+    for ev in ("vendedor_pago", "chaves_agendadas", "chaves_entregues", "nota_fiscal_solicitada", "nota_fiscal_emitida",
+               "nota_fiscal_solicitada", "nota_fiscal_emitida", "notas_fiscais_concluidas"):
+        s = m.apply(s, ev)
+    assert s == "encerramento_concluido" and s in m.terminal_states
+    assert "chaves_prazo_dias" in {c.nome for c in pv.trilha("encerramento").campos}      # typed, never a default
+
+
+def test_rev10_certidoes_moved_to_the_contract_and_the_old_documents_path_is_hidden_by_applicability():
+    docs = pv.trilha("documentos").machine
+    assert docs.apply("completos", "documentos_conferidos") == "documentos_conferidos" and "documentos_conferidos" in docs.terminal_states
+    assert docs.decide("completos", "certidoes_emitidas").failed_guard == "fluxo_antigo_de_certidoes"
+    assert {"fluxo_antigo_de_certidoes", "fluxo_novo_de_certidoes", "registro_pela_one"} <= pv.GUARDAS_DE_APLICABILIDADE
+
+
+def test_rev10_registry_via_and_digital_banks_are_pack_data():
+    assert pv.REGISTRO_VIAS == ("fisico", "digital") and pv.BANCOS_COM_REGISTRO_DIGITAL == {"caixa", "itau"}
+    assert "registro_via" in {c.nome for c in pv.trilha("financiamento").campos}

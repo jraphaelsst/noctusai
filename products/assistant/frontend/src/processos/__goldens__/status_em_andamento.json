@@ -73,9 +73,9 @@
         "proximos_passos": [],
         "o_que_falta": [
           "Documentos: Vamos pedir os documentos.",
-          "Contrato: Contrato em redação.",
+          "Contrato: Falta emitir as certidões para montar o contrato.",
           "Sinal: Aguardando o pagamento do sinal.",
-          "Financiamento: Reunindo os documentos do comprador para o banco.",
+          "Financiamento: Crédito aprovado pelo banco.",
           "Registro: Falta protocolar o registro no cartório.",
           "Encerramento: Falta liberar o pagamento ao vendedor."
         ],
@@ -104,7 +104,8 @@
               "valor_centavos": 72000000,
               "via": "financiamento_bancario"
             },
-            "banco": "caixa"
+            "banco": "caixa",
+            "credito_aprovado_origem": "app_do_banco"
           },
           "banco": "caixa"
         },
@@ -135,7 +136,8 @@
                 "valor_centavos": 75000000,
                 "via": "financiamento_bancario"
               },
-              "banco": "caixa"
+              "banco": "caixa",
+              "credito_aprovado_origem": "app_do_banco"
             },
             "banco": "caixa"
           },
@@ -165,7 +167,8 @@
                 "valor_centavos": 75000000,
                 "via": "financiamento_bancario"
               },
-              "banco": "caixa"
+              "banco": "caixa",
+              "credito_aprovado_origem": "app_do_banco"
             },
             "banco": "caixa"
           },
@@ -195,7 +198,8 @@
                 "valor_centavos": 72000000,
                 "via": "financiamento_bancario"
               },
-              "banco": "caixa"
+              "banco": "caixa",
+              "credito_aprovado_origem": "app_do_banco"
             },
             "banco": "caixa"
           },
@@ -225,7 +229,8 @@
                 "valor_centavos": 72000000,
                 "via": "financiamento_bancario"
               },
-              "banco": "caixa"
+              "banco": "caixa",
+              "credito_aprovado_origem": "app_do_banco"
             },
             "banco": "caixa"
           }

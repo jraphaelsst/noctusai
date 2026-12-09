@@ -31,6 +31,7 @@
               "via": "financiamento_bancario"
             },
             "banco": "outro",
+            "credito_aprovado_origem": "app_do_banco",
             "banco_texto": "Banco Pequeno S.A."
           },
           "validade": "2026-12-17",

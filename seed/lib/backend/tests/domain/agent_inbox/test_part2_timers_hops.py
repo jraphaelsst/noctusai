@@ -50,7 +50,8 @@ def test_p12_hop_and_correlation_travel_through_timer_and_sink(env):
     assert timer["hop"] == 2 and timer["correlation_id"] == "corr-1"
     env.svc.finish(run, SendDecision("send", "go", draft={"text": "hi"}))
     (sent,) = env.sink.sent.values()
-    assert sent["hop"] == 1 and sent["correlation_id"] == "corr-1"
+    assert sent["hop"] == 1 and set(sent) == {"agent_key", "run_id", "hop"}  # the outbox holds a reference only
+    assert env.svc.resolve_send(ORG_A, sent["run_id"]).correlation_id == "corr-1"  # the content is resolved at delivery
     env.clock.advance(11)
     [fired] = env.svc.fire_due_timers(ORG_A)
     assert fired["hop"] == 2 and fired["correlation_id"] == "corr-1"

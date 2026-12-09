@@ -20,7 +20,7 @@
           },
           "progresso": {
             "feitas": 0,
-            "total": 6,
+            "total": 5,
             "etapas": [
               {
                 "trilha": "documentos",
@@ -40,11 +40,6 @@
               {
                 "trilha": "escritura",
                 "rotulo": "Escritura",
-                "estado": "nao_iniciada"
-              },
-              {
-                "trilha": "registro",
-                "rotulo": "Registro",
                 "estado": "nao_iniciada"
               },
               {
@@ -94,12 +89,6 @@
             {
               "trilha": "escritura",
               "rotulo": "Escritura",
-              "estado": "nao_iniciada",
-              "subetapa": null
-            },
-            {
-              "trilha": "registro",
-              "rotulo": "Registro",
               "estado": "nao_iniciada",
               "subetapa": null
             },

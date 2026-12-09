@@ -315,6 +315,23 @@ def _run_ran_heavy(runner, run: dict[str, Any]) -> bool:
     )
 
 
+def _pending_state(runner, run: dict[str, Any]) -> str:
+    """`clean` | `red` | `unknown` for a run in flight that sits above a finished full green. `red` = one of its
+    jobs already failed. A re-run (attempt > 1) is `unknown`: it hides the earlier attempt, which may have been
+    red. Anything unreadable is `unknown` too, and the caller waits (REFUSE-NOT-NULL)."""
+    if run.get("attempt") != 1 or not run.get("databaseId"):
+        return "unknown"
+    rc, out, _err = runner(["gh", "run", "view", str(run["databaseId"]), "--json", "jobs"])
+    try:
+        jobs = json.loads(out)["jobs"] if rc == 0 else None
+        if not isinstance(jobs, list):
+            return "unknown"
+        bad = any((j.get("conclusion") or "") not in ("", "success", "skipped", "neutral") for j in jobs)
+    except (json.JSONDecodeError, KeyError, TypeError, AttributeError):
+        return "unknown"
+    return "red" if bad else "clean"
+
+
 def _qualifying_ci_verdict(git, runner, sha: str, workflow: str = _CI_WORKFLOW) -> dict[str, Any]:
     """Wrapper: the probe below plus `exact_full_green` read off the SAME `gh run list` it already made
     (owner, 2026-11-17: optimise GitHub calls), so the full-green gate never lists this sha a second time."""
@@ -345,7 +362,7 @@ def _qualifying_ci_verdict_probe(git, runner, sha: str, workflow: str, seen: dic
     """
     rc, out, err = runner([
         "gh", "run", "list", "--workflow", workflow, "--commit", sha,
-        "--limit", "20", "--json", "status,conclusion,url,event,databaseId,displayTitle",
+        "--limit", "20", "--json", "status,conclusion,url,event,databaseId,displayTitle,attempt",
     ])
     if rc != 0:
         return {"qualifies": False, "verdict": "unavailable", "workflow": workflow,
@@ -359,16 +376,36 @@ def _qualifying_ci_verdict_probe(git, runner, sha: str, workflow: str, seen: dic
     if not runs:
         return {"qualifies": False, "verdict": "missing", "workflow": workflow,
                 "detail": f"no '{workflow}' run exists for {sha[:9]}"}
+    # 2026-12-08: a pending DUPLICATE does not hide a finished scope=full green on the same sha (a
+    # queued 6h run masked one and held a prod cut for an hour). Any finished red still decides.
+    pending: list[dict[str, Any]] = []
+
+    def _wait() -> dict[str, Any]:
+        p = pending[0]
+        return {"qualifies": False, "verdict": "pending", "workflow": workflow,
+                "url": p.get("url"), "detail": f"run is {p.get('status')} — wait for it"}
+
     for run in runs:
         if run.get("status") != "completed":
-            return {"qualifies": False, "verdict": "pending", "workflow": workflow,
-                    "url": run.get("url"), "detail": f"run is {run.get('status')} — wait for it"}
+            pending.append(run)
+            continue
         concl = run.get("conclusion")
         if concl in (None, "cancelled", "skipped"):
             continue
         if concl != "success":
             return {"qualifies": False, "verdict": "red", "workflow": workflow,
                     "conclusion": concl, "url": run.get("url")}
+        if pending:
+            if not is_full_title(run.get("displayTitle")):
+                continue  # a scoped green does not outweigh a run in flight; an older full one may
+            for p in pending:
+                state = _pending_state(runner, p)
+                if state == "red":
+                    return {"qualifies": False, "verdict": "red", "workflow": workflow,
+                            "conclusion": "failure", "url": p.get("url"),
+                            "detail": "a job of the run in flight has already failed"}
+                if state != "clean":
+                    return _wait()
         since_fix = _is_ancestor(git, _VERIFIED_BASE_FIX_SHA, sha)
         # 2026-11-17: a dispatch is only trustworthy as a heavy run when it was scope=full
         # (the default `scope=changed` dispatch of a branch verdict / queue batch may have
@@ -382,6 +419,8 @@ def _qualifying_ci_verdict_probe(git, runner, sha: str, workflow: str, seen: dic
             reason = "product_backend_tests_succeeded" if qualifies else "green_but_not_demonstrably_heavy"
         return {"qualifies": qualifies, "verdict": "green", "workflow": workflow,
                 "conclusion": concl, "url": run.get("url"), "qualifying_reason": reason}
+    if pending:
+        return _wait()
     return {"qualifies": False, "verdict": "missing", "workflow": workflow,
             "detail": f"every '{workflow}' run on {sha[:9]} was cancelled/skipped"}
 

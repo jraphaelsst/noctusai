@@ -30,10 +30,17 @@ export function aplicarNaListaLeads(old: ListaLeads | undefined, p: ParamsLista 
   const antes = old.itens.find((x) => x.id === c.id);
   const depois = linhaDoCaso(antes, c);
   const completa = !old.cursor;
-  const entra = !antes && completa && !p.q.trim() && p.aba !== "tarefas" && pertence(p, depois);
+  // "Todos" and "Encerrados" come newest-first by the moment the case reached the top (its entry, or its latest re-entry). A partial page is
+  // a PREFIX of that order: a lead newer than the page's last row is inside it for certain, an older one is beyond it (left to the settle
+  // refetch). The page rows carry the entry moment only, which is the same key unless a row re-entered: that case is also corrected by the refetch.
+  const topo = c.reentrada_em ?? c.entrou_em;
+  const ultima = old.itens[old.itens.length - 1];
+  const naPagina = completa || ((p.aba === "todos" || p.aba === "encerrados") && !!ultima && topo > ultima.entrou_em);
+  const entra = !antes && naPagina && !p.q.trim() && p.aba !== "tarefas" && pertence(p, depois);
   if (!antes && !entra) return old;
   const fica = !antes || pertence(p, depois);
-  const itens = !fica ? old.itens.filter((x) => x.id !== c.id) : antes ? old.itens.map((x) => (x.id === c.id ? depois : x)) : [depois, ...old.itens];
+  const lugar = old.itens.findIndex((x) => x.entrou_em < topo);
+  const itens = !fica ? old.itens.filter((x) => x.id !== c.id) : antes ? old.itens.map((x) => (x.id === c.id ? depois : x)) : [...old.itens.slice(0, lugar < 0 ? old.itens.length : lugar), depois, ...old.itens.slice(lugar < 0 ? old.itens.length : lugar)];
 
   const s = { ...old.contagens.situacoes };
   const abas = { ...old.contagens.abas };

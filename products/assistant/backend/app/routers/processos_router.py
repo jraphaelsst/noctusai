@@ -4,7 +4,7 @@
   * authenticates the user (Supabase JWT, strict 401 before anything else),
   * calls SW with hop 1 (the platform ``noc_`` token, server-side only) + hop 2 (a <=60 s Ed25519 assertion bound to this
     one request, carrying the user id + org -- never a role: SW resolves role/participation itself),
-  * forwards the user's own JWT ONLY on AAL2-gated commands (``minuta_aprovada``, ``pasta/exportar``), where SW verifies it,
+  * forwards the user's own JWT ONLY on AAL2-gated commands (``pasta/exportar``; contract approval no longer asks for it), where SW verifies it,
   * renames SW's 403 `aal2_obrigatorio` to the seed's `mfa_required` (the api client then runs the MFA dialog and retries),
   * passes SW's status + ``{detail, code}`` body through verbatim (the front branches on ``code``; a 403 ``org_sem_processos`` -- a valid
     assertion for an org the SW token does not serve -- reaches the browser as is, never as a 503),
@@ -47,7 +47,7 @@ _ALLOWED = re.compile(
     ")$"
 )
 # AAL2 step-up (contract § 2.4): the user's JWT travels to SW only for these.
-_AAL2 = re.compile(f"^{_UUID}/(?:comandos/minuta_aprovada|minuta/comandos/minuta_aprovada|pasta/exportar)$")
+_AAL2 = re.compile(f"^{_UUID}/pasta/exportar$")
 _MAX_BODY = 1_000_000  # minuta clauses can be long (200 000 chars each); bigger than that is not this API
 # The ONE route that carries raw bytes: the file of a document (contract § 5.9: <= 50 MB, SW enforces the mime allow-list + size).
 _UPLOAD = re.compile(f"^{_UUID}/documentos/{_UUID}/conteudo$")

@@ -3,7 +3,7 @@
     "method": "POST",
     "path": "/api/processos/00000000-0000-4000-8000-000000000001/comandos/ccv_assinado",
     "body": {
-      "expected_version": 29,
+      "expected_version": 31,
       "trilha": "contrato"
     }
   },
@@ -12,10 +12,10 @@
     "body": {
       "data": {
         "processo_id": "00000000-0000-4000-8000-000000000001",
-        "versao": 30,
+        "versao": 32,
         "eventos": [
           {
-            "seq": 30,
+            "seq": 32,
             "nome": "ccv_assinado",
             "em": "2026-12-01T12:00:00+00:00"
           }
@@ -23,7 +23,7 @@
         "visao": "ficha",
         "ficha": {
           "processo_id": "00000000-0000-4000-8000-000000000001",
-          "versao": 30,
+          "versao": 32,
           "versao_minuta": null,
           "fase": "em_andamento",
           "estado": "em_andamento",
@@ -31,11 +31,11 @@
           "arquivado": false,
           "desfecho": null,
           "status": {
-            "codigo": "financiamento",
-            "rotulo": "Financiamento"
+            "codigo": "contrato",
+            "rotulo": "Contrato"
           },
           "progresso": {
-            "feitas": 3,
+            "feitas": 2,
             "total": 6,
             "etapas": [
               {
@@ -46,7 +46,7 @@
               {
                 "trilha": "contrato",
                 "rotulo": "Contrato de compra e venda",
-                "estado": "concluida"
+                "estado": "em_andamento"
               },
               {
                 "trilha": "sinal",
@@ -86,11 +86,11 @@
           },
           "valor_proposto_centavos": 97000000,
           "etapa_principal": {
-            "trilha": "financiamento",
-            "rotulo": "Financiamento",
+            "trilha": "contrato",
+            "rotulo": "Contrato de compra e venda",
             "subetapa": {
-              "codigo": "documentacao_do_comprador",
-              "rotulo": "Documentos do comprador"
+              "codigo": "assinado",
+              "rotulo": "Assinado"
             }
           },
           "regua": [
@@ -99,14 +99,14 @@
               "rotulo": "Documentos e certidões",
               "estado": "concluida",
               "subetapa": {
-                "codigo": "aprovado_pelo_juridico",
-                "rotulo": "Aprovados pelo jurídico"
+                "codigo": "documentos_conferidos",
+                "rotulo": "Documentos conferidos"
               }
             },
             {
               "trilha": "contrato",
               "rotulo": "Contrato de compra e venda",
-              "estado": "concluida",
+              "estado": "em_andamento",
               "subetapa": {
                 "codigo": "assinado",
                 "rotulo": "Assinado"
@@ -144,8 +144,8 @@
             "documentos": {
               "estado": "concluida",
               "subetapa": {
-                "codigo": "aprovado_pelo_juridico",
-                "rotulo": "Aprovados pelo jurídico"
+                "codigo": "documentos_conferidos",
+                "rotulo": "Documentos conferidos"
               },
               "campos": {},
               "proxima_acao": null,
@@ -159,7 +159,7 @@
               "flags": []
             },
             "contrato": {
-              "estado": "concluida",
+              "estado": "em_andamento",
               "subetapa": {
                 "codigo": "assinado",
                 "rotulo": "Assinado"
@@ -171,6 +171,7 @@
               "prazo_situacao": "sem_prazo",
               "bloqueios": [],
               "acoes_permitidas": [
+                "certificado_de_assinatura_enviado",
                 "campos_da_trilha_atualizados",
                 "proxima_acao_definida",
                 "subetapa_corrigida"
@@ -199,15 +200,17 @@
             "financiamento": {
               "estado": "nao_iniciada",
               "subetapa": {
-                "codigo": "documentacao_do_comprador",
-                "rotulo": "Documentos do comprador"
+                "codigo": "credito_aprovado",
+                "rotulo": "Crédito aprovado"
               },
               "campos": {},
               "proxima_acao": null,
               "prazo_situacao": "sem_prazo",
               "bloqueios": [],
               "acoes_permitidas": [
-                "simulacao_realizada",
+                "credito_reprovado",
+                "vistoria_agendada",
+                "laudo_emitido",
                 "campos_da_trilha_atualizados",
                 "proxima_acao_definida",
                 "subetapa_corrigida"
@@ -231,10 +234,19 @@
                   "faltando": [
                     "Falta assinar o contrato do banco ou a escritura."
                   ]
+                },
+                {
+                  "guarda": "registro_pelo_banco",
+                  "evento": "registro_feito_pelo_banco",
+                  "rotulo": "Registro feito pelo banco",
+                  "faltando": [
+                    "registro_pelo_banco"
+                  ]
                 }
               ],
               "acoes_permitidas": [
                 "registro_protocolado",
+                "registro_feito_pelo_banco",
                 "campos_da_trilha_atualizados",
                 "proxima_acao_definida",
                 "subetapa_corrigida"
@@ -252,15 +264,24 @@
               "prazo_situacao": "sem_prazo",
               "bloqueios": [
                 {
-                  "guarda": "registro_concluido_ou_nao_financiado",
+                  "guarda": "registro_retirado_ou_dispensado",
+                  "evento": "contrato_devolvido_ao_banco",
+                  "rotulo": "Contrato devolvido ao banco",
+                  "faltando": [
+                    "Falta retirar o registro no cartório."
+                  ]
+                },
+                {
+                  "guarda": "sem_devolucao_ao_banco",
                   "evento": "vendedor_pago",
                   "rotulo": "Vendedor foi pago",
                   "faltando": [
-                    "Falta concluir o registro do imóvel."
+                    "sem_devolucao_ao_banco"
                   ]
                 }
               ],
               "acoes_permitidas": [
+                "contrato_devolvido_ao_banco",
                 "vendedor_pago",
                 "campos_da_trilha_atualizados",
                 "proxima_acao_definida",
@@ -269,6 +290,502 @@
               "flags": []
             }
           },
+          "documentos_por_etapa": [
+            {
+              "etapa": "nova",
+              "rotulo": "Nova",
+              "trilha": null,
+              "itens": [
+                {
+                  "chave": "cpf_comprador",
+                  "rotulo": "CPF do comprador",
+                  "parte": "comprador",
+                  "tipo": "pessoal",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": null,
+                  "etapa": "nova"
+                },
+                {
+                  "chave": "email_comprador",
+                  "rotulo": "E-mail do comprador",
+                  "parte": "comprador",
+                  "tipo": "pessoal",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": true,
+                  "trilha": null,
+                  "etapa": "nova"
+                },
+                {
+                  "chave": "ficha_banco_comprador",
+                  "rotulo": "Formulário do banco do comprador",
+                  "parte": "comprador",
+                  "tipo": "pessoal",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": null,
+                  "etapa": "nova"
+                }
+              ],
+              "faltando": 3
+            },
+            {
+              "etapa": "em_negociacao",
+              "rotulo": "Em negociação",
+              "trilha": null,
+              "itens": [
+                {
+                  "chave": "identidade_comprador",
+                  "rotulo": "Documento de identidade (RG e CPF, CNH ou CIN) do comprador",
+                  "parte": "comprador",
+                  "tipo": "pessoal",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": null,
+                  "etapa": "em_negociacao"
+                },
+                {
+                  "chave": "identidade_vendedor",
+                  "rotulo": "Documento de identidade (RG e CPF, CNH ou CIN) do vendedor",
+                  "parte": "vendedor",
+                  "tipo": "pessoal",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": null,
+                  "etapa": "em_negociacao"
+                },
+                {
+                  "chave": "certidao_estado_civil_comprador",
+                  "rotulo": "Certidão de nascimento ou de casamento do comprador",
+                  "parte": "comprador",
+                  "tipo": "pessoal",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": null,
+                  "etapa": "em_negociacao"
+                },
+                {
+                  "chave": "certidao_estado_civil_vendedor",
+                  "rotulo": "Certidão de nascimento ou de casamento do vendedor",
+                  "parte": "vendedor",
+                  "tipo": "pessoal",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": null,
+                  "etapa": "em_negociacao"
+                },
+                {
+                  "chave": "pacto_antenupcial_comprador",
+                  "rotulo": "Pacto antenupcial (se houver) do comprador",
+                  "parte": "comprador",
+                  "tipo": "pessoal",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": true,
+                  "dado": false,
+                  "trilha": null,
+                  "etapa": "em_negociacao"
+                },
+                {
+                  "chave": "pacto_antenupcial_vendedor",
+                  "rotulo": "Pacto antenupcial (se houver) do vendedor",
+                  "parte": "vendedor",
+                  "tipo": "pessoal",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": true,
+                  "dado": false,
+                  "trilha": null,
+                  "etapa": "em_negociacao"
+                },
+                {
+                  "chave": "comprovante_endereco_comprador",
+                  "rotulo": "Comprovante de endereço do comprador",
+                  "parte": "comprador",
+                  "tipo": "pessoal",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": null,
+                  "etapa": "em_negociacao"
+                },
+                {
+                  "chave": "comprovante_endereco_vendedor",
+                  "rotulo": "Comprovante de endereço do vendedor",
+                  "parte": "vendedor",
+                  "tipo": "pessoal",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": null,
+                  "etapa": "em_negociacao"
+                },
+                {
+                  "chave": "matricula",
+                  "rotulo": "Matrícula do imóvel",
+                  "parte": "imovel",
+                  "tipo": "certidao",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": null,
+                  "etapa": "em_negociacao"
+                },
+                {
+                  "chave": "iptu",
+                  "rotulo": "IPTU do imóvel",
+                  "parte": "imovel",
+                  "tipo": "pessoal",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": null,
+                  "etapa": "em_negociacao"
+                }
+              ],
+              "faltando": 8
+            },
+            {
+              "etapa": "documentos",
+              "rotulo": "Documentos",
+              "trilha": "documentos",
+              "itens": [],
+              "faltando": 0
+            },
+            {
+              "etapa": "contrato",
+              "rotulo": "Contrato",
+              "trilha": "contrato",
+              "itens": [
+                {
+                  "chave": "serasa_crednet",
+                  "rotulo": "Serasa Crednet (vendedor)",
+                  "parte": "vendedor",
+                  "tipo": "certidao",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": "contrato",
+                  "etapa": "contrato"
+                },
+                {
+                  "chave": "certidao_cnd_federal",
+                  "rotulo": "Receita Federal",
+                  "parte": "vendedor",
+                  "tipo": "certidao",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": "contrato",
+                  "etapa": "contrato"
+                },
+                {
+                  "chave": "certidao_trf3_sp",
+                  "rotulo": "Justiça Federal – 1ª instância",
+                  "parte": "vendedor",
+                  "tipo": "certidao",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": "contrato",
+                  "etapa": "contrato"
+                },
+                {
+                  "chave": "certidao_trf3",
+                  "rotulo": "Justiça Federal – 2ª instância",
+                  "parte": "vendedor",
+                  "tipo": "certidao",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": "contrato",
+                  "etapa": "contrato"
+                },
+                {
+                  "chave": "certidao_trt2_digital",
+                  "rotulo": "Ação trabalhista digital",
+                  "parte": "vendedor",
+                  "tipo": "certidao",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": "contrato",
+                  "etapa": "contrato"
+                },
+                {
+                  "chave": "certidao_trt2_fisico",
+                  "rotulo": "Ação trabalhista física",
+                  "parte": "vendedor",
+                  "tipo": "certidao",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": "contrato",
+                  "etapa": "contrato"
+                },
+                {
+                  "chave": "certidao_cnd_trabalhista_tst",
+                  "rotulo": "Débito trabalhista (CNDT)",
+                  "parte": "vendedor",
+                  "tipo": "certidao",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": "contrato",
+                  "etapa": "contrato"
+                },
+                {
+                  "chave": "certidao_tjsp_esaj",
+                  "rotulo": "TJSP – e-SAJ",
+                  "parte": "vendedor",
+                  "tipo": "certidao",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": "contrato",
+                  "etapa": "contrato"
+                },
+                {
+                  "chave": "certidao_tjsp_eproc",
+                  "rotulo": "TJSP – e-Proc",
+                  "parte": "vendedor",
+                  "tipo": "certidao",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": "contrato",
+                  "etapa": "contrato"
+                },
+                {
+                  "chave": "certidao_cenprot",
+                  "rotulo": "CENPROT",
+                  "parte": "vendedor",
+                  "tipo": "certidao",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": "contrato",
+                  "etapa": "contrato"
+                },
+                {
+                  "chave": "certidao_fgts_regularidade",
+                  "rotulo": "Regularidade do FGTS (empresas)",
+                  "parte": "vendedor",
+                  "tipo": "certidao",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": "contrato",
+                  "etapa": "contrato"
+                },
+                {
+                  "chave": "certidao_certidao_unica_sp",
+                  "rotulo": "Certidão Única de Débitos (SP)",
+                  "parte": "vendedor",
+                  "tipo": "certidao",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": "contrato",
+                  "etapa": "contrato"
+                },
+                {
+                  "chave": "cnd_iptu",
+                  "rotulo": "CND de IPTU",
+                  "parte": "imovel",
+                  "tipo": "certidao",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": "contrato",
+                  "etapa": "contrato"
+                },
+                {
+                  "chave": "cnd_condominio",
+                  "rotulo": "CND de condomínio",
+                  "parte": "imovel",
+                  "tipo": "certidao",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": "contrato",
+                  "etapa": "contrato"
+                },
+                {
+                  "chave": "cartao_cnpj",
+                  "rotulo": "Cartão CNPJ (só se uma das partes for empresa)",
+                  "parte": "vendedor",
+                  "tipo": "certidao",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": true,
+                  "dado": false,
+                  "trilha": "contrato",
+                  "etapa": "contrato"
+                },
+                {
+                  "chave": "fgts_regularidade",
+                  "rotulo": "Regularidade do FGTS (só se uma das partes for empresa)",
+                  "parte": "vendedor",
+                  "tipo": "certidao",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": true,
+                  "dado": false,
+                  "trilha": "contrato",
+                  "etapa": "contrato"
+                }
+              ],
+              "faltando": 14
+            },
+            {
+              "etapa": "sinal",
+              "rotulo": "Sinal",
+              "trilha": "sinal",
+              "itens": [
+                {
+                  "chave": "comprovante_sinal",
+                  "rotulo": "Comprovante do sinal",
+                  "parte": "venda",
+                  "tipo": "contrato",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": "sinal",
+                  "etapa": "sinal"
+                }
+              ],
+              "faltando": 1
+            },
+            {
+              "etapa": "financiamento",
+              "rotulo": "Financiamento",
+              "trilha": "financiamento",
+              "itens": [
+                {
+                  "chave": "contrato_banco",
+                  "rotulo": "Contrato do banco",
+                  "parte": "venda",
+                  "tipo": "contrato",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": "financiamento",
+                  "etapa": "financiamento"
+                },
+                {
+                  "chave": "guia_itbi",
+                  "rotulo": "Guia do ITBI (depois da assinatura do contrato do banco)",
+                  "parte": "venda",
+                  "tipo": "contrato",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": "financiamento",
+                  "etapa": "financiamento"
+                },
+                {
+                  "chave": "comprovante_itbi",
+                  "rotulo": "Comprovante do ITBI",
+                  "parte": "venda",
+                  "tipo": "contrato",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": "financiamento",
+                  "etapa": "financiamento"
+                }
+              ],
+              "faltando": 3
+            },
+            {
+              "etapa": "escritura",
+              "rotulo": "Escritura",
+              "trilha": "escritura",
+              "itens": [],
+              "faltando": 0
+            },
+            {
+              "etapa": "qualquer",
+              "rotulo": "Em qualquer etapa",
+              "trilha": null,
+              "itens": [
+                {
+                  "chave": "comprovante_pagamento",
+                  "rotulo": "Outros comprovantes de pagamento",
+                  "parte": "venda",
+                  "tipo": "contrato",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": true,
+                  "dado": false,
+                  "trilha": null,
+                  "etapa": "qualquer"
+                },
+                {
+                  "chave": "aditivo_contrato",
+                  "rotulo": "Aditivo do contrato",
+                  "parte": "venda",
+                  "tipo": "contrato",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": true,
+                  "dado": false,
+                  "trilha": null,
+                  "etapa": "qualquer"
+                },
+                {
+                  "chave": "planta",
+                  "rotulo": "Planta do imóvel (se o comprador pedir)",
+                  "parte": "imovel",
+                  "tipo": "contrato",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": true,
+                  "dado": false,
+                  "trilha": null,
+                  "etapa": "qualquer"
+                }
+              ],
+              "faltando": 0
+            }
+          ],
           "proposta": {
             "rodada_atual": 4,
             "ultima": {
@@ -293,7 +810,8 @@
                   "valor_centavos": 72000000,
                   "via": "financiamento_bancario"
                 },
-                "banco": "caixa"
+                "banco": "caixa",
+                "credito_aprovado_origem": "app_do_banco"
               },
               "validade": "2026-12-17",
               "criado_em": "2026-12-01T12:00:01+00:00",
@@ -326,7 +844,8 @@
                     "valor_centavos": 75000000,
                     "via": "financiamento_bancario"
                   },
-                  "banco": "caixa"
+                  "banco": "caixa",
+                  "credito_aprovado_origem": "app_do_banco"
                 },
                 "validade": "2026-12-17",
                 "criado_em": "2026-12-01T12:00:03+00:00",
@@ -358,7 +877,8 @@
                     "valor_centavos": 75000000,
                     "via": "financiamento_bancario"
                   },
-                  "banco": "caixa"
+                  "banco": "caixa",
+                  "credito_aprovado_origem": "app_do_banco"
                 },
                 "validade": null,
                 "criado_em": "2026-12-01T12:00:04+00:00",
@@ -390,7 +910,8 @@
                     "valor_centavos": 72000000,
                     "via": "financiamento_bancario"
                   },
-                  "banco": "caixa"
+                  "banco": "caixa",
+                  "credito_aprovado_origem": "app_do_banco"
                 },
                 "validade": null,
                 "criado_em": "2026-12-01T12:00:05+00:00",
@@ -422,7 +943,8 @@
                     "valor_centavos": 72000000,
                     "via": "financiamento_bancario"
                   },
-                  "banco": "caixa"
+                  "banco": "caixa",
+                  "credito_aprovado_origem": "app_do_banco"
                 },
                 "validade": "2026-12-17",
                 "criado_em": "2026-12-01T12:00:01+00:00",
@@ -452,7 +974,8 @@
                 "valor_centavos": 72000000,
                 "via": "financiamento_bancario"
               },
-              "banco": "caixa"
+              "banco": "caixa",
+              "credito_aprovado_origem": "app_do_banco"
             },
             "forma": "financiado",
             "validade": "2026-12-17",
@@ -474,13 +997,39 @@
           },
           "passos_possiveis": [
             {
-              "comando": "simulacao_realizada",
-              "trilha": "financiamento",
-              "rotulo": "Simulação feita",
+              "comando": "certificado_de_assinatura_enviado",
+              "trilha": "contrato",
+              "rotulo": "Certificado de assinatura enviado às partes",
               "tipo": "principal",
               "pede": [],
               "bloqueado": null,
-              "aal2": false,
+              "confirmar": null
+            },
+            {
+              "comando": "vistoria_agendada",
+              "trilha": "financiamento",
+              "rotulo": "Vistoria agendada",
+              "tipo": "secundario",
+              "pede": [],
+              "bloqueado": null,
+              "confirmar": null
+            },
+            {
+              "comando": "laudo_emitido",
+              "trilha": "financiamento",
+              "rotulo": "Laudo emitido",
+              "tipo": "secundario",
+              "pede": [],
+              "bloqueado": null,
+              "confirmar": null
+            },
+            {
+              "comando": "credito_reprovado",
+              "trilha": "financiamento",
+              "rotulo": "Crédito reprovado",
+              "tipo": "secundario",
+              "pede": [],
+              "bloqueado": null,
               "confirmar": null
             },
             {
@@ -505,25 +1054,15 @@
                 }
               ],
               "bloqueado": "Falta assinar o contrato do banco ou a escritura.",
-              "aal2": false,
               "confirmar": null
             },
             {
-              "comando": "vendedor_pago",
+              "comando": "contrato_devolvido_ao_banco",
               "trilha": "encerramento",
-              "rotulo": "Vendedor foi pago",
+              "rotulo": "Contrato devolvido ao banco",
               "tipo": "secundario",
-              "pede": [
-                {
-                  "chave": "pagamento_data_paga",
-                  "rotulo": "Data do pagamento",
-                  "tipo": "data",
-                  "onde": "data",
-                  "obrigatorio": false
-                }
-              ],
-              "bloqueado": "Falta concluir o registro do imóvel.",
-              "aal2": false,
+              "pede": [],
+              "bloqueado": "Falta retirar o registro no cartório.",
               "confirmar": null
             },
             {
@@ -533,7 +1072,6 @@
               "tipo": "secundario",
               "pede": [],
               "bloqueado": "Faltam etapas a concluir, inclusive a nota fiscal.",
-              "aal2": false,
               "confirmar": "Encerrar a venda? Depois de encerrada ela sai da lista e só o dono pode reabrir."
             },
             {
@@ -551,12 +1089,11 @@
                 }
               ],
               "bloqueado": null,
-              "aal2": false,
               "confirmar": "Cancelar a venda? O imóvel volta a ficar livre para novas propostas."
             }
           ],
           "agora": {
-            "frase": "Reunindo os documentos do comprador para o banco.",
+            "frase": "Assinado.",
             "com_quem": {
               "user_id": "00000000-0000-4000-8000-000000000003",
               "nome": "Marina"

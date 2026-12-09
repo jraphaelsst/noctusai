@@ -186,6 +186,10 @@ regexes = [
   # never a credential. Allowlisted BY EXACT VALUE, per the rule above.
   '''gotrue-api-429''',
 
+  # Learning-ledger row ids (auto-improvement.ndjson, 2026-12-08): `"group_key": "<16 hex>"` is a
+  # grouping hash, never a credential. By exact construct, not by path.
+  '''group_key":\s*"[0-9a-f]{16}"''',
+
   # n8n env-pointer form in workflow JSON — the CORRECT safe replacement.
   # Pattern: ={{ $env.VAR_NAME }} — resolves at runtime from container env.
   # This allowlist entry covers the global scan (both custom rules above

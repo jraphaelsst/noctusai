@@ -145,7 +145,7 @@
           "etapa_didatica": {
             "rotulo": "Encerrado"
           },
-          "nao_vistos": 38,
+          "nao_vistos": 42,
           "atualizado_em": "2026-12-01T12:00:02+00:00",
           "agora": {
             "frase": "Venda concluída.",
@@ -162,7 +162,7 @@
           "encerrados": 2
         },
         "responsaveis_validos": null,
-        "nao_vistos_total": 42,
+        "nao_vistos_total": 46,
         "proximo_cursor": null
       },
       "facetas": {

@@ -17,6 +17,8 @@ from app.modules.processos.assertion import AssertionVerifier
 from app.modules.processos.deps import SCOPE_READ, SCOPE_UMBRELLA, SCOPE_WRITE, _hop1, get_verifier, guarda_hop1  # noqa: F401
 from app.modules.processos.identidade import SupabaseIdentidade
 
+from app.relogio import relogio_do_ambiente
+
 from .domain import Caller
 from .errors import DomainError
 from .fontes import SupabaseFontes
@@ -28,7 +30,7 @@ from .service import PreVendaServico
 def _servico_real() -> PreVendaServico:
     client = get_scoped_admin_client("social_wiring")
     return PreVendaServico(store=make_event_store("supabase", client=client), repo=SupabaseRepo(client), identidade=SupabaseIdentidade(get_core_client()),
-                           fontes=SupabaseFontes(client))
+                           fontes=SupabaseFontes(client), clock=relogio_do_ambiente())
 
 
 def get_servico() -> PreVendaServico:

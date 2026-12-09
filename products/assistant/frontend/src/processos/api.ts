@@ -31,6 +31,8 @@ export interface UploadBody {
   evidencia?: "sinal_comprovante" | "laudo" | "contrato_banco" | "itbi_comprovante" | "matricula" | "outro";
 }
 
+export interface MarcaDocumentoBody { categoria: string; parte: Documento["parte"]; situacao: "recebido" | "nao_se_aplica" | "falta" }
+
 export interface ProcessosApi {
   eu(): Promise<Eu>;
   catalogo(): Promise<Catalogo>;
@@ -56,6 +58,7 @@ export interface ProcessosApi {
   novaVersaoContrato(id: string, body: { documento_id: string; expected_version?: number }, key: string): Promise<ComandoResposta>;
   putFinanceiro(id: string, body: Record<string, unknown>, key: string): Promise<Financeiro>;
   uploadIniciar(id: string, body: UploadBody, key: string): Promise<UploadInit>;
+  marcarDocumento(id: string, body: MarcaDocumentoBody, key: string): Promise<MarcaDocumentoBody>;
   uploadEnviar(id: string, init: UploadInit, file: Blob): Promise<void>;
   uploadConfirmar(id: string, documentoId: string, key: string): Promise<Documento>;
   documentoAcesso(id: string, documentoId: string): Promise<{ url: string; expires_at: string; nome?: string }>;
@@ -108,6 +111,8 @@ export class HttpProcessosApi implements ProcessosApi {
   };
   uploadConfirmar = async (id: string, documentoId: string, key: string) =>
     (await api.post<{ data: Documento }>(`${BASE}/${id}/documentos/${documentoId}/confirmar`, {}, idem(key))).data;
+  marcarDocumento = async (id: string, body: MarcaDocumentoBody, key: string) =>
+    (await api.post<{ data: MarcaDocumentoBody }>(`${BASE}/${id}/documentos/marcas`, body, idem(key))).data;
   documentoAcesso = async (id: string, documentoId: string) =>
     (await api.post<{ data: { url: string; expires_at: string; nome?: string } }>(`${BASE}/${id}/documentos/${documentoId}/acesso`, {})).data;
 }

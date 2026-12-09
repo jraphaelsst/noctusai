@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { Venda, codigo, eventosDoProcesso, indice, tokenAal2 } from "../support/venda";
-import { confirmarValorSeAparecer, contratoPelaTela, passoPelaTela, visiveis } from "../support/telas";
-import { entrar, world } from "../support/world";
+import { Venda, codigo, eventosDoProcesso, indice } from "../support/venda";
+import { carregada, confirmarValorSeAparecer, contratoPelaTela, passoPelaTela, visiveis } from "../support/telas";
+import { world } from "../support/world";
 import { comoPessoa } from "../support/pessoas";
 
 // The whole job the way a person does it, DESKTOP only: nothing here posts to the API. A step that cannot be completed by clicking is a product
@@ -23,12 +23,14 @@ async function propostaPelaTela(page: Page, o: { codigo: string; comprador: stri
   if (o.financiado) {
     await page.getByText("Financiado", { exact: true }).click();
     await page.getByText("Caixa", { exact: true }).click();
+    await page.getByText("Sim, no aplicativo do banco", { exact: true }).click();   // rev10: credit already approved
     await expect(page.getByText("Escolha o banco.")).toHaveCount(0);
   } else {
     await page.getByText("À vista", { exact: true }).click();
   }
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByTestId("conferir")).toContainText(o.comprador);
+  await expect(page.getByTestId("conferir")).toContainText(o.financiado ? "Valor do financiamento" : "Saldo na escritura");
   await page.getByText(world.people[o.corretor].nome, { exact: true }).click();
   await page.getByRole("button", { name: "Registrar proposta" }).click();
   await page.waitForTimeout(500);
@@ -38,7 +40,7 @@ async function propostaPelaTela(page: Page, o: { codigo: string; comprador: stri
   return new Venda(pid, o.financiado ? "financiado" : "a_vista");
 }
 
-/** Walk the sale to closed by clicking, the next step each time. `aprovador` holds the second-factor step. */
+/** Walk the sale to closed by clicking, the next step each time. `aprovador` holds the approval step (no code is asked: the screen fails the journey if a prompt appears). */
 async function ate_encerrar(donoPg: Page, aprovadorPg: Page, v: Venda, devolverUmaVez: boolean): Promise<string[]> {
   const feitos: string[] = [];
   let devolvido = !devolverUmaVez;
@@ -47,10 +49,24 @@ async function ate_encerrar(donoPg: Page, aprovadorPg: Page, v: Venda, devolverU
     "credito_aprovado", "vistoria_agendada", "laudo_emitido", "analise_juridica_iniciada", "analise_juridica_concluida", "contrato_banco_enviado_ao_banco",
     "contrato_banco_em_analise_pelo_banco", "contrato_banco_aprovado", "itbi_guia_emitida", "itbi_pagamento_aguardado", "itbi_pago", "assinatura_banco_agendada",
     "contrato_banco_assinado", "minuta_da_escritura_recebida", "escritura_agendada", "escritura_assinada", "registro_protocolado", "registro_emolumentos_pagos",
-    "registro_concluido", "vendedor_pago", "chaves_agendadas", "chaves_entregues", "nota_fiscal_solicitada", "nota_fiscal_emitida"];
+    "registro_concluido", "vendedor_pago", "chaves_agendadas", "chaves_entregues", "nota_fiscal_solicitada", "nota_fiscal_emitida",
+  "documentos_conferidos",
+  "certidoes_do_contrato_emitidas",
+  "certidoes_do_contrato_aprovadas",
+  "partes_de_acordo",
+  "certificado_de_assinatura_enviado",
+  "escritura_devolvida_pelo_cartorio",
+  "compradores_avisados_da_escritura",
+  "registro_retirado_do_cartorio",
+  "compradores_avisados_do_registro",
+  "notas_fiscais_concluidas",
+  "financiamento_concluido",
+  "contrato_devolvido_ao_banco",
+  "itbi_e_registro_com_o_banco",
+  "registro_feito_pelo_banco"];
   for (let i = 0; i < 90; i++) {
     const itens = await v.passos("dono");
-    const fim = itens.find((p) => p.comando === "processo_encerrado" && !p.bloqueado);
+    const fim = itens.some((p) => p.comando === "notas_fiscais_concluidas" && !p.bloqueado) ? undefined : itens.find((p) => p.comando === "processo_encerrado" && !p.bloqueado);   // the invoices are said done before the sale closes
     if (fim) { await passoPelaTela(donoPg, v, "processo_encerrado", "dono"); feitos.push("processo_encerrado"); return feitos; }
     const proximo = itens.find((p) => p.trilha && FELIZ.includes(p.comando) && (!p.bloqueado || p.bloqueado.startsWith("Envie primeiro")));
     if (!proximo) throw new Error(`sem proximo passo; a ficha oferece: ${itens.map((p) => `${p.comando}${p.bloqueado ? "(bloqueado)" : ""}`).join(",")}`);
@@ -75,11 +91,8 @@ async function ate_encerrar(donoPg: Page, aprovadorPg: Page, v: Venda, devolverU
 }
 
 async function vendaCompleta(browser: any, info: any, n: number, financiado: boolean) {
-  const donoCtx = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: info.project.use.viewport, locale: "pt-BR" });
-  const dono = await donoCtx.newPage();
+  const { page: dono, ctx: donoCtx } = await comoPessoa(browser, info, "dono");
   dono.setDefaultTimeout(30_000);   // a missing control fails in 30 s with its name, never after the 15 minutes of the whole test
-  await entrar(dono, "dono");
-  await tokenAal2("aprovador");   // the approver's authenticator is set up first: a later password login would end the browser session
   const aprov = await comoPessoa(browser, info, "aprovador");
   try {
     const v = await propostaPelaTela(dono, { codigo: codigo(info, n), comprador: `Tela ${financiado ? "Financiada" : "A Vista"} Campo`, corretor: "corretor", financiado });
@@ -92,10 +105,12 @@ async function vendaCompleta(browser: any, info: any, n: number, financiado: boo
     await dono.goto(`/processos/${v.pid}`);
     await expect(dono.getByText("Venda concluída", { exact: false }).first()).toBeVisible({ timeout: 20_000 });
     const tipos = (await eventosDoProcesso(v.pid)).map((e: any) => e.event_type);
-    for (const t of ["proposta_registrada", "proposta_aceita", "minuta_devolvida", "minuta_aprovada", "ccv_assinado", "registro_concluido", "chaves_entregues", "nota_fiscal_emitida", "processo_encerrado"]) {
+    for (const t of ["proposta_registrada", "proposta_aceita", "minuta_devolvida", "minuta_aprovada", "ccv_assinado", "certificado_de_assinatura_enviado", "chaves_entregues", "nota_fiscal_emitida", "notas_fiscais_concluidas", "processo_encerrado"]) {
       expect(tipos, `evento ${t}`).toContain(t);
     }
     expect(tipos).toContain(financiado ? "contrato_banco_assinado" : "escritura_assinada");
+    // rev10: a financed sale registers and picks up; a cash sale gets the deed back and warns the buyers (the notary arranges the registry)
+    for (const t of financiado ? ["registro_concluido", "registro_retirado_do_cartorio", "compradores_avisados_do_registro"] : ["escritura_devolvida_pelo_cartorio", "compradores_avisados_da_escritura"]) expect(tipos, `evento ${t}`).toContain(t);
     expect((await indice(v.pid)).terminal).toBe(true);
     return v;
   } finally {
@@ -104,34 +119,45 @@ async function vendaCompleta(browser: any, info: any, n: number, financiado: boo
   }
 }
 
-test("venda a vista inteira pela tela: proposta, aceite, contrato (devolvido, corrigido, aprovado com o codigo de seguranca) ate encerrar", async ({ browser }, info) => {
-  test.skip(info.project.name !== "desktop", "a jornada pela tela e do computador");
+test("venda a vista inteira pela tela: proposta, aceite, contrato (devolvido, corrigido, aprovado sem codigo) ate encerrar", async ({ browser }, info) => {
   test.setTimeout(900_000);
   await vendaCompleta(browser, info, 11, false);
 });
 
 test("venda financiada inteira pela tela, do aceite ao encerramento", async ({ browser }, info) => {
-  test.skip(info.project.name !== "desktop", "a jornada pela tela e do computador");
   test.setTimeout(900_000);
   await vendaCompleta(browser, info, 12, true);
 });
 
 test("cancelar e reabrir pela tela: a venda sai da lista, o imovel fica livre, o dono reabre", async ({ browser }, info) => {
-  test.skip(info.project.name !== "desktop", "a jornada pela tela e do computador");
   test.setTimeout(400_000);
-  const ctx = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: info.project.use.viewport, locale: "pt-BR" });
-  const dono = await ctx.newPage();
-  await entrar(dono, "dono");
+  const { page: dono, ctx } = await comoPessoa(browser, info, "dono");
+  dono.setDefaultTimeout(30_000);
   try {
-    const v = await propostaPelaTela(dono, { codigo: codigo(info, 13), comprador: "Tela Cancela Campo", corretor: "corretor2", financiado: false });
+    const v = await propostaPelaTela(dono, { codigo: codigo(info, 13), comprador: `Tela Cancela ${info.project.name}`, corretor: "corretor2", financiado: false });
     await passoPelaTela(dono, v, "proposta_aceita", "dono");
+    const NOME = `Tela Cancela ${info.project.name}`;
+    // a person finds a case by searching its name on a tab (the lists are paged, a name on screen cannot be faked by page 1)
+    const achado = async (aba: string) => {
+      await dono.goto("/processos");
+      await carregada(dono);
+      const tab = dono.getByTestId(`section-tab-${aba}`);
+      await tab.scrollIntoViewIfNeeded();
+      await tab.click();                       // the tab, as a person taps it (the phone shows a different row of tabs than the address)
+      await expect(tab).toHaveAttribute("aria-selected", "true");
+      await dono.getByLabel("Procurar imóvel ou comprador").fill(NOME);
+      await dono.waitForTimeout(1500);
+      return (await dono.getByText(NOME).count()) > 0;
+    };
+    expect(await achado("vendas"), "aceita: a venda esta nas vendas em andamento").toBe(true);
     await passoPelaTela(dono, v, "processo_cancelado", "dono");
     expect((await indice(v.pid)).terminal).toBe(true);
+    expect(await achado("vendas"), "cancelada: some das vendas em andamento").toBe(false);
+    expect(await achado("encerrados"), "cancelada: aparece nos encerrados").toBe(true);
     await passoPelaTela(dono, v, "processo_reaberto", "dono");
     expect((await indice(v.pid)).terminal).toBe(false);
-    await dono.goto("/processos/todos");
-    await dono.getByLabel("Procurar imóvel ou comprador").fill("Tela Cancela Campo");   // the list is paged: a person finds the case by searching
-    await expect(dono.getByText("Tela Cancela Campo").first()).toBeVisible({ timeout: 20_000 });
+    expect(await achado("vendas"), "reaberta: volta as vendas em andamento").toBe(true);
+    expect(await achado("encerrados"), "reaberta: sai dos encerrados").toBe(false);
   } finally {
     await ctx.close();
   }

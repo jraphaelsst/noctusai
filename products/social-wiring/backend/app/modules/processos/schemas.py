@@ -44,10 +44,15 @@ class ComposicaoIn(StrictHttpModel):
     sinal: SinalIn
     entradas: list[EntradaIn] = Field(default_factory=list, max_length=20)
     fgts_centavos: StrictInt = Field(default=0, ge=0)
+    # "FGTS: Sim" without a value yet. Optional and backward compatible: absent on every older event; read as "uses FGTS" when
+    # `fgts_centavos` > 0 as well (see domain.usa_fgts).
+    usa_fgts: Optional[StrictBool] = None
     saldo: SaldoIn
     banco: Optional[StrictStr] = None
     banco_texto: Optional[StrictStr] = Field(default=None, max_length=120)
     origem_financiamento: Optional[StrictStr] = None
+    # rev9: where the credit was approved (`catalog.ORIGENS_CREDITO`). Optional on the wire; a FINANCED proposal needs it (domain), cash must not carry it.
+    credito_aprovado_origem: Optional[StrictStr] = None
     assinatura_financiamento_data: Data = None
 
 
@@ -189,6 +194,14 @@ class DocumentoIn(StrictHttpModel):
     subetapa: Optional[StrictStr] = Field(default=None, max_length=60)
     evidencia: Optional[Literal["sinal_comprovante", "laudo", "contrato_banco", "itbi_comprovante", "matricula", "outro"]] = None
     categoria: Optional[StrictStr] = Field(default=None, max_length=60)
+
+
+class DocumentoMarcaIn(StrictHttpModel):
+    """POST /{id}/documentos/marcas (rev10): a person marks a checklist row of the sale received (e.g. an e-mail, which is no file) or not
+    applicable (no prenuptial agreement), or takes the mark back (`falta`). The row is the catalog's `categoria` + `parte`; no free text."""
+    categoria: StrictStr = Field(min_length=1, max_length=60)
+    parte: Literal["comprador", "vendedor", "imovel", "venda"]
+    situacao: Literal["recebido", "nao_se_aplica", "falta"]
 
 
 class FinanceiroIn(StrictHttpModel):

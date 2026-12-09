@@ -3,13 +3,13 @@
  * situation the answer says (so its board column is that one), once, and out of "Todos" when it ended; reopened it is in "Encerrados" no more.
  *
  * Fails when the module gets a command nobody classified: the table below must name exactly the commands the goldens carry
- * (the 13 of the server's `pre_venda/catalogo.py`).
+ * (the 15 of the server's `pre_venda/catalogo.py`).
  */
 import { describe, expect, it } from "vitest";
 
 import { aplicarNaListaLeads } from "./linhas";
 import { dados, golden, nomes } from "./testing/goldens";
-import type { CasoLead, ItemLead, ListaLeads } from "./types";
+import type { AbaLead, CasoLead, ItemLead, ListaLeads, ParamsLista } from "./types";
 
 /** What each command does to the cached lists. "move" = the answer carries the new situation; "fica" = the lead stays where it is. */
 const COMANDOS: Record<string, "move" | "fica"> = {
@@ -20,6 +20,8 @@ const SITUACOES: ItemLead["situacao"][] = ["novo", "com_corretor", "conversando"
 
 const comandoDe = (g: string) => golden(g).request.path.split("/").pop()!;
 const goldens = nomes("cmd_");
+
+const params = (aba: AbaLead): ParamsLista => ({ aba, q: "", situacao: "", corretor: "", limite: 30 });
 
 function listaCom(id: string, inicio: ItemLead["situacao"]): ListaLeads {
   const base = golden("lista_busca").response.body as ListaLeads;
@@ -38,7 +40,7 @@ describe("every command of the lead module is classified", () => {
     const cmd = comandoDe(nome);
     for (const inicio of SITUACOES) {
       const antes = listaCom(c.id, inicio);
-      const depois = aplicarNaListaLeads(antes, { aba: "todos", q: "", situacao: "", corretor: "", limite: 30 }, c)!;
+      const depois = aplicarNaListaLeads(antes, params("todos"), c)!;
       const onde = depois.itens.filter((x) => x.id === c.id);
       if (c.situacao === "encerrado") {
         expect(onde, `${cmd} (de ${inicio}) encerrou: sai de Todos`).toHaveLength(0);
@@ -56,9 +58,22 @@ describe("every command of the lead module is classified", () => {
   it("a lead reopened from 'Encerrados' leaves that tab and one ended from 'Todos' enters it (a complete list)", () => {
     const reaberto = dados("cmd_reabrir") as CasoLead;
     const enc = { ...listaCom(reaberto.id, "encerrado"), itens: [{ ...(golden("lista_encerrados").response.body as ListaLeads).itens[0]!, id: reaberto.id }] };
-    expect(aplicarNaListaLeads(enc, { aba: "encerrados", q: "", situacao: "", corretor: "", limite: 30 }, reaberto)!.itens).toHaveLength(0);
+    expect(aplicarNaListaLeads(enc, params("encerrados"), reaberto)!.itens).toHaveLength(0);
     const fechado = dados("cmd_encerrar") as CasoLead;
     const vazia: ListaLeads = { ...listaCom(fechado.id, "novo"), itens: [] };
-    expect(aplicarNaListaLeads(vazia, { aba: "encerrados", q: "", situacao: "", corretor: "", limite: 30 }, fechado)!.itens.map((x) => x.id)).toEqual([fechado.id]);
+    expect(aplicarNaListaLeads(vazia, params("encerrados"), fechado)!.itens.map((x) => x.id)).toEqual([fechado.id]);
+  });
+
+  it("a reopened lead enters a PARTIAL 'Todos' page when it sorts before the page's last row, in its place; an older one is left to the refetch", () => {
+    // The org has more open leads than one page: the read has a cursor. The page is a prefix of the order "newest first".
+    const reaberto = dados("cmd_reabrir") as CasoLead;
+    const modelo = golden("lista_busca").response.body as ListaLeads;
+    const linha = (id: string, entrou_em: string): ItemLead => ({ ...(modelo.itens[0] as ItemLead), id, situacao: "novo", entrou_em });
+    const nova = "2026-12-08T10:00:00+00:00", meio = "2026-12-08T09:00:00+00:00", velha = "2026-12-01T09:00:00+00:00";
+    const pagina = (): ListaLeads => ({ ...structuredClone(modelo), cursor: "3", itens: [linha("a", "2026-12-08T11:00:00+00:00"), linha("b", meio), linha("c", "2026-12-07T09:00:00+00:00")] });
+    const recente = { ...reaberto, reentrada_em: null, entrou_em: nova };
+    expect(aplicarNaListaLeads(pagina(), params("todos"), recente)!.itens.map((x) => x.id)).toEqual(["a", reaberto.id, "b", "c"]);
+    const antiga = { ...reaberto, reentrada_em: null, entrou_em: velha };
+    expect(aplicarNaListaLeads(pagina(), params("todos"), antiga)!.itens.map((x) => x.id)).toEqual(["a", "b", "c"]);
   });
 });

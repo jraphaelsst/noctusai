@@ -1,7 +1,7 @@
 ---
 name: noc-refs-sheet
 description: Use when filling a midiasone reference spreadsheet from Drive — "update the Cindy/Priscila sheet", "ONExxxxx links", "atualizar a planilha". Link target differs per sheet.
-version: 1.5.0
+version: 1.6.0
 ---
 
 > **Scope + triggers (moved from the frontmatter description, capped by the harness listing budget; see skill-creator):** Use when filling a midiasone reference spreadsheet from the Drive — triggers "update the Cindy spreadsheet", "feed the Priscila sheet", "fetch the reference links", "atualizar a planilha", "ONExxxxx links", "refs spreadsheet". Resolves each ONExxxxx reference to a Drive folder, counts its videos and writes link + Vídeos count (an Observação for every warning the reader must know: price changes, Vista-unpublished, repeated code, missing code — never a description); on EVERY run also fixes every Código to canonical `ONE<digits>` and fills/normalizes `Imóvel / Valor` (`Condomínio - Preço`) from the Vista CRM — a price that changed in Vista is UPDATED with a dated `valor atualizado…` Observação. The link TARGET differs per sheet — getting that wrong means redoing every row.
@@ -64,6 +64,23 @@ Cindy and `C<row>` for Priscila. `Código` + `Imóvel / Valor` are therefore col
 on Cindy and **A + B** on Priscila. Both are ours to fix on every run (§2a, §2b); this
 replaces the pre-2026-10-20 rule "`Imóvel / Valor` is the user's — never fill it".
 
+🔴 **Link whatever the reference HAS (owner's rule, 2026-12-08 — both sheets).** A ref does
+not need photos AND videos: photos only or videos only still gets its link. The table above
+is the PREFERRED target; when it does not exist, fall back instead of leaving a blank:
+
+| The ref holds | Cindy links | Priscila links |
+|---|---|---|
+| videos in a `VIDEOS` subfolder (photos or not) | the `VIDEOS` subfolder | the ref folder |
+| loose videos, no `VIDEOS` subfolder | the ref folder | the ref folder |
+| photos only (no video, or an empty `VIDEOS`) | the ref folder, `Vídeos` = `0` | the ref folder, `Vídeos` = `0` |
+| **no folder found, or nothing but empty folders** | **no link**, `0` | **no link**, `0` |
+
+The last row is the ONLY case with a blank link. "Empty" means no file at any depth: prove
+it with `'<ref id>' in ancestors and mimeType != 'application/vnd.google-apps.folder'` on
+EVERY candidate folder, never from one page of a `parentId` listing. Several photo-only
+folders ⇒ link the one filed under a month folder (`ONE6649`: `6-JUNHO` over the
+loose copy at the Drive root).
+
 A sheet not in this table ⇒ ask which target it wants before writing anything. Once
 Phase C of `projects/one-ops-agents/PROJECT.md` lands, this table is superseded by the DB
 registry and this skill points at it instead.
@@ -74,7 +91,8 @@ registry and this skill points at it instead.
 1. **Read the sheet.** The sheets belong to the sheet writer, not the Drive reader, so the
    connector cannot see them. Open the sheet (ID from §0) in the sheet writer's Chrome and
    fetch: `fetch('/spreadsheets/d/<id>/export?format=csv&gid=0')`.
-2. **Take only the rows that need work** — the ones with a `Código` and an empty link.
+2. **Take only the rows that need work** — the ones with a `Código` and an empty link,
+   including rows an earlier run left blank (the folder may have been filled since).
    Never enumerate every ref in the Drive. **Steps 2a + 2b run on EVERY row, every run —
    including rows whose link is already filled.** Refs are typed by hand, so a run that only
    touches the new rows leaves the old drift in place.
@@ -186,8 +204,9 @@ worktree copy has none and every row comes back `VistaConfigError`).
 
 - **Duplicate ref folders are the norm, not the exception.** Which one wins depends on the
   sheet: Cindy (videos-only) ⇒ whichever folder HAS the videos; Priscila (whole ref) ⇒ the
-  folder holding **both** FOTOS and VIDEOS. A duplicate that holds only photos is noise;
-  mention it in the chat report only. A duplicate that holds **other videos** is a real
+  folder holding **both** FOTOS and VIDEOS, if one exists; neither sheet REQUIRES both
+  (§1 fallback). Once another folder has been linked, a duplicate that holds only photos
+  is noise; mention it in the chat report only. A duplicate that holds **other videos** is a real
   warning, so it goes in the Observação.
 - **Sometimes no single folder satisfies the rule.** `ONE10107` has photos in `4-ABRIL` and
   its two videos in a separate `ONE10107 (OPEN H)` folder under `5-MAIO`. Link the main ref
@@ -247,7 +266,7 @@ Descriptions (folder month, link target, video breakdown) stay in the chat repor
 
 | ✅ Write it (short, pt-BR) | ❌ Never write it |
 |---|---|
-| `sem vídeo — pasta não encontrada no Drive` | the folder month / hierarchy (`pasta ONE8346 (Outubro)`) |
+| `sem vídeo — só fotos no Drive` (linked, §1) · `sem vídeo — pasta não encontrada no Drive` · `sem vídeo — pasta vazia no Drive` | the folder month / hierarchy (`pasta ONE8346 (Outubro)`) |
 | a second folder with more videos, with its URL (`vídeos em outra pasta: <url>`) | `link aponta para a subpasta VIDEOS`; the folder holds FOTOS + VIDEOS |
 | `não publicado no Vista — condomínio/preço pendentes` | the video breakdown (`YT + REELS, normal e EXCLUSIVA`) |
 | a decoy/wrong-property folder nearby (`cuidado: pasta "VIDEO ERRADO…" é outro imóvel`) | loose videos at the root; duplicate photo-only folders |
@@ -276,7 +295,8 @@ sums up, so it must be a bare integer (`2`, not `2 vídeos`) on every row that h
   video in the whole ref folder, subfolders included (Priscila); loose root videos count too.
 - **Videos split across folders** (`ONE10107`): the count is the **sum** of both, and the
   second folder's URL goes in the Observação (§4a).
-- **Not found / zero videos** ⇒ `0`, plus the `sem vídeo` Observação. Never leave it blank
+- **Not found / zero videos** ⇒ `0`, plus the matching `sem vídeo` Observação (§4a). Zero
+  videos is NOT a reason to drop the link: photos alone still get one (§1). Never leave it blank
   when the row has a code; a blank cell breaks the sum.
 - **An existing count that disagrees with the Drive** ⇒ fix it to the Drive count and
   report the old → new value in chat (new videos get added to folders after the fact).
@@ -290,7 +310,9 @@ Re-export the CSV (`cache:'no-store'`) and assert programmatically:
 3. every non-empty `Código` matches `^ONE\d+$` (§2a); **and**
 3a. every row with a `Código` has an integer `Vídeos` (`^\d+$`, §4b), and every
    Observação you wrote is in the ✅ column of §4a; **and**
-3b. every warning in the ✅ column of §4a that applies to a row (unpublished, repeated
+3b. every row with a `Código` has a link, unless its Observação says the folder was not
+   found or is empty (§1); **and**
+3c. every warning in the ✅ column of §4a that applies to a row (unpublished, repeated
    code with the right line numbers, date without code) IS in that row's Observação; **and**
 4. every non-empty `Imóvel / Valor` matches `^.+ - \d{1,3}(\.\d{3})+$` **and** sits on
    the row of its own code (compare against the Vista value you fetched, row by row; a

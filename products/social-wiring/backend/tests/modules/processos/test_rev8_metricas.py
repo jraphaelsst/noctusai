@@ -66,8 +66,8 @@ def cenario() -> dict[str, Any]:
     m.ok(ids["D"], "processo_reaberto", {"motivo": "Voltou"})
     ids["E"] = m.registrar(CORRETOR_A, imovel_codigo="AP006", comprador_nome="Comprador E")     # 23:30 of 7 Nov in Sao Paulo: OUT of the 30d window
     ids["F"] = m.registrar(CORRETOR_B, imovel_codigo="AP007", comprador_nome="Comprador F")     # 00:00 of 8 Nov in Sao Paulo: IN
-    datar(m, ids["A"], {"proposta_registrada": "2026-11-10" + Z, "proposta_aceita": "2026-11-12" + Z, "documentos_aprovados_pelo_juridico": "2026-11-15" + Z,
-                        "ccv_assinado": "2026-11-20" + Z, "processo_encerrado": "2026-12-01" + Z})
+    datar(m, ids["A"], {"proposta_registrada": "2026-11-10" + Z, "proposta_aceita": "2026-11-12" + Z, "documentos_aprovados_pelo_juridico": "2026-11-15" + Z, "documentos_conferidos": "2026-11-15" + Z,
+                        "ccv_assinado": "2026-11-20" + Z, "certificado_de_assinatura_enviado": "2026-11-20" + Z, "processo_encerrado": "2026-12-01" + Z})
     datar(m, ids["B"], {"proposta_registrada": "2026-12-01" + Z, "proposta_recusada": "2026-12-03" + Z})
     datar(m, ids["C"], {"proposta_registrada": "2026-12-02" + Z, "proposta_aceita": "2026-12-04" + Z, "processo_cancelado": "2026-12-05" + Z})
     datar(m, ids["D"], {"proposta_registrada": "2026-12-02" + Z, "proposta_aceita": "2026-12-03" + Z, "processo_cancelado": "2026-12-04" + Z,
@@ -504,11 +504,9 @@ def test_minhas_tarefas_is_the_viewer_current_step_and_a_contract_awaiting_appro
     assert m.get(f"/{pid}", GILSON).json()["data"]["agora"]["com_quem"]["user_id"] == MARINA     # who the case is with never changes
 
 
-def test_an_admin_with_minuta_aprovar_approves_with_aal2_but_never_sees_financeiro_and_revocation_takes_it_back():
+def test_an_admin_with_minuta_aprovar_approves_with_no_code_but_never_sees_financeiro_and_revocation_takes_it_back():
     m = mundo_com_responsavel()
     pid, j = _ate_aguardar_aprovacao(m)
-    sem_aal2 = m.post(f"/{pid}/comandos/minuta_aprovada", {"expected_version": m.servico.carregar(ORG, pid).versao}, MARINA)
-    assert sem_aal2.status_code == 403 and sem_aal2.json()["code"] == "aal2_obrigatorio"       # AAL2 stays: the grant alone is not enough
     assert m.get(f"/{pid}/financeiro", MARINA).status_code == 403                                # not `processos.dono`: no financeiro
     assert m.get("/financeiro/aliquota", MARINA).status_code == 403
     r = j.enviar("minuta_aprovada", MARINA, trilha="contrato")
@@ -520,7 +518,7 @@ def test_an_admin_with_minuta_aprovar_approves_with_aal2_but_never_sees_financei
     pid2, j2 = _ate_aguardar_aprovacao(m, "AP002")
     tarefas = _ids(m, "?filtro=comigo", MARINA)
     assert pid2 not in tarefas and tarefas == [pid]             # the first sale's next step is hers as the responsible; the contract she cannot approve is not
-    r = m.post(f"/{pid2}/comandos/minuta_aprovada", {"expected_version": m.servico.carregar(ORG, pid2).versao}, MARINA, aal2=True)
+    r = m.post(f"/{pid2}/comandos/minuta_aprovada", {"expected_version": m.servico.carregar(ORG, pid2).versao}, MARINA)
     assert r.status_code == 403 and r.json()["code"] == "papel_insuficiente"
     assert all(i["comando"] != "minuta_aprovada" for i in j2.passos(MARINA))
 
