@@ -137,9 +137,11 @@ _CORPUS = MarkdownCorpus(
 )
 
 
-def refresh(force: bool = False, paths: list[str] | None = None) -> dict:
+def refresh(force: bool = False, paths: list[str] | None = None,
+            reembed: bool = False) -> dict:
     result = _ec.refresh_markdown_corpus(
-        _CORPUS, force=force, paths=paths, cost_namespace="corpus-embeddings"
+        _CORPUS, force=force, reembed=reembed, paths=paths,
+        cost_namespace="corpus-embeddings"
     )
     if result.get("status") == "quota_exhausted":
         return result  # do NOT stamp source_sha: the cache is NOT fresh
@@ -190,8 +192,9 @@ def register(server) -> None:
             "FULL bodies + .claude/skills/**/SKILL.md + PROJECT-HISTORY.md)."
         ),
     )
-    def _refresh_corpus_embeddings(force: bool = False, paths: list[str] | None = None) -> dict:
-        return refresh(force=force, paths=paths)
+    def _refresh_corpus_embeddings(force: bool = False, paths: list[str] | None = None,
+                 reembed: bool = False) -> dict:
+        return refresh(force=force, paths=paths, reembed=reembed)
 
     @server.tool(
         name="noctus.dev.corpus_search",

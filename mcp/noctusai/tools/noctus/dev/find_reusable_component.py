@@ -227,11 +227,13 @@ def register_organ(
     force: bool = False,
     repo_root: Path | None = None,
     worktree_path: str | None = None,
+    reembed: bool = False,
 ) -> dict:
     """Embed a seed organ into the code-embeddings cache with chunk_kind='organ'.
 
     Idempotent: if the organ chunk already has the current source_sha, skips.
-    ``force=True`` re-embeds regardless.
+    ``force=True`` rewrites the row but still reuses an existing vector for the
+    same text+model; only ``reembed=True`` (or a model change) pays again.
 
     `worktree_path`: register from the CALLER's own worktree copy of the
     organ instead of the primary's — see `_resolve_root`. The CACHE ITSELF
@@ -252,47 +254,34 @@ def register_organ(
     _ensure_schema(conn)
 
     # Idempotency check
-    if not force:
+    if not (force or reembed):
         row = conn.execute(
-            "SELECT source_sha FROM code_chunks WHERE symbol_name=? AND kind=? LIMIT 1",
+            "SELECT source_sha, embed_model FROM code_chunks "
+            "WHERE symbol_name=? AND kind=? LIMIT 1",
             (name, ORGAN_CHUNK_KIND),
         ).fetchone()
-        if row and row[0] == source_sha:
+        if row and row[0] == source_sha and row[1] == _ec.embedding_model():
             conn.close()
             return {"ok": True, "status": "already-current", "name": name,
                     "source_sha": source_sha, "rows_written": 0, "resolved_root": str(root)}
-
-    # Clear existing organ row for this name (path-keyed by symbol_name+kind)
-    old_rows = conn.execute(
-        "SELECT rowid_alias FROM code_chunks WHERE symbol_name=? AND kind=?",
-        (name, ORGAN_CHUNK_KIND),
-    ).fetchall()
-    if old_rows:
-        old_ids = [r[0] for r in old_rows]
-        placeholders = ",".join("?" * len(old_ids))
-        if _HAS_VEC:
-            conn.execute(f"DELETE FROM code_vec WHERE rowid IN ({placeholders})", old_ids)
-        else:
-            conn.execute(
-                f"DELETE FROM code_embeddings_json WHERE chunk_rowid IN ({placeholders})",
-                old_ids,
-            )
-        conn.execute(
-            "DELETE FROM code_chunks WHERE symbol_name=? AND kind=?",
-            (name, ORGAN_CHUNK_KIND),
-        )
 
     # Determine path for the path column
     organ_yaml = _find_organ_yaml(name, root)
     organ_data = _load_organ_yaml(name, root)
     component_path = organ_data.get("path", str(organ_yaml.relative_to(root)) if organ_yaml else f"seed/lib/frontend/src/{name}")
 
-    # Embed — capture the REAL provider token usage (ground truth for the
-    # cost ledger, not the len//4 estimate).
+    # Embed through the shared content-addressed engine: an organ whose chunk
+    # text the cache already holds (same model) costs no provider call, even
+    # with force=True. Capture the REAL provider token usage (ground truth for
+    # the cost ledger, not the len//4 estimate).
+    tables = _ec.ChunkTables(
+        "code_chunks", "code_vec", "code_embeddings_json", ("symbol_name", "kind"))
+    model = _ec.embedding_model()
     usage = None
     try:
         with _ec.capture_embedding_usage() as usage:
-            vec = _ec.embed_sync(chunk_text)
+            vecs, embedded, reused = _ec.resolve_vectors(
+                conn, tables, [chunk_text], model=model, reembed=reembed)
     except Exception as exc:
         conn.close()
         logger.error("find_reusable_component: embed failed for %r: %s", name, exc)
@@ -300,23 +289,15 @@ def register_organ(
                 "source_sha": source_sha, "rows_written": 0, "resolved_root": str(root)}
 
     now = _ec.now_iso()
-    cur = conn.execute(
-        "INSERT INTO code_chunks(path,chunk_idx,symbol_name,kind,chunk_text,source_sha,cached_at) "
-        "VALUES (?,?,?,?,?,?,?)",
-        (component_path, 0, name, ORGAN_CHUNK_KIND, chunk_text, source_sha, now),
+    # Vectors in hand — now (and only now) replace this organ's row
+    # (organs are keyed by symbol_name+kind, not by path).
+    _ec.delete_chunks_where(
+        conn, tables, "symbol_name=? AND kind=?", (name, ORGAN_CHUNK_KIND))
+    _ec.write_chunk_rows(
+        conn, tables, rel=component_path, sha=source_sha,
+        rows=[(0, {"symbol_name": name, "kind": ORGAN_CHUNK_KIND}, chunk_text)],
+        vecs=vecs, model=model,
     )
-    row_id = cur.lastrowid
-
-    if _HAS_VEC:
-        conn.execute(
-            "INSERT INTO code_vec(rowid, embedding) VALUES (?, ?)",
-            (row_id, _ec.pack_vec(vec)),
-        )
-    else:
-        conn.execute(
-            "INSERT INTO code_embeddings_json(chunk_rowid, embedding) VALUES (?, ?)",
-            (row_id, json.dumps(vec)),
-        )
 
     conn.execute(
         "INSERT OR REPLACE INTO cache_meta(key,value) VALUES (?,?)",
@@ -325,29 +306,15 @@ def register_organ(
     conn.commit()
     conn.close()
 
-    # Cost logging — record the real token usage when the provider reported it,
-    # alongside the estimate (estimate-vs-actual drift calibrates future runs).
-    try:
-        from . import vector_costs as _vc
-        estimated_tokens = len(chunk_text) // 4
-        actual_tokens = usage.total_tokens if (usage and usage.has_data) else None
-        actual_cost = usage.cost_usd if (usage and usage.has_data) else None
-        _vc.log_refresh_batch(
-            namespace="code-embeddings-organs",
-            model="text-embedding-3-small",
-            doc_count=1,
-            chunk_count=1,
-            estimated_tokens=estimated_tokens,
-            provider="openai",
-            source_ref=f"organ:{name}:{now[:10]}",
-            actual_tokens=actual_tokens,
-            actual_cost_usd=actual_cost,
-        )
-    except Exception as exc:
-        logger.warning("find_reusable_component: vector_costs log failed: %s", exc)
+    # Cost logging — only a real embed is paid for; reuse is recorded.
+    _ec.log_refresh_cost(
+        "code-embeddings-organs", usage, docs=1, embedded=embedded,
+        reused=reused, model=model,
+    )
 
     return {"ok": True, "status": "registered", "name": name,
-            "source_sha": source_sha, "rows_written": 1, "resolved_root": str(root)}
+            "source_sha": source_sha, "rows_written": 1, "resolved_root": str(root),
+            "embedded_chunks": embedded, "reused_chunks": reused}
 
 
 # ── Public read path: find_reusable_component ─────────────────────────────────
@@ -634,6 +601,7 @@ def register_all_canonical_organs(
     force: bool = False,
     repo_root: Path | None = None,
     worktree_path: str | None = None,
+    reembed: bool = False,
 ) -> list[dict]:
     """Register all 5 canonical Phase-1 organs. Idempotent.
 
@@ -644,7 +612,7 @@ def register_all_canonical_organs(
     root = _resolve_root(repo_root, worktree_path)
     results = []
     for name in CANONICAL_ORGANS:
-        result = register_organ(name, force=force, repo_root=root)
+        result = register_organ(name, force=force, repo_root=root, reembed=reembed)
         logger.info(
             "find_reusable_component: organ=%r status=%s sha=%s",
             name, result.get("status"), result.get("source_sha", "")[:12],
@@ -692,17 +660,24 @@ def register(server) -> None:
         description=(
             "Embed a seed organ into the code-embeddings cache (chunk_kind='organ'). "
             "Idempotent: skips if source_sha matches current. "
-            "``force=True`` re-embeds regardless. "
+            "``force=True`` rewrites the row but REUSES an existing vector for "
+            "the same text+model (no provider call); ``reembed=True`` is the "
+            "only way to pay for the same text again. "
             "Called once per organ on registration; called again when the "
             "organ's source, tests, or knowledge bundle changes. Pass "
             "worktree_path when called from inside a git worktree so the "
             "organ source is scanned from THAT worktree, not the primary's "
             "(the cache itself is shared Tier-1 either way). "
-            "Returns {ok, status, name, source_sha, rows_written, resolved_root}."
+            "Returns {ok, status, name, source_sha, rows_written, resolved_root, "
+            "embedded_chunks, reused_chunks}."
         ),
     )
-    def _register_organ(name: str, force: bool = False, worktree_path: str | None = None) -> dict:
-        return register_organ(name, force=force, worktree_path=worktree_path)
+    def _register_organ(
+        name: str, force: bool = False, worktree_path: str | None = None,
+        reembed: bool = False,
+    ) -> dict:
+        return register_organ(
+            name, force=force, worktree_path=worktree_path, reembed=reembed)
 
     @server.tool(
         name="noctus.dev.register_all_canonical_organs",
@@ -710,7 +685,7 @@ def register(server) -> None:
             "Register all 5 Phase-1 canonical seed organs (LoginForm, "
             "ForgotPasswordPage, AcceptInvitePage, ResourceManager, DigestCard) "
             "into the code-embeddings cache. Idempotent. "
-            "``force=True`` re-embeds all regardless of source_sha. Pass "
+            "``force=True`` rewrites all rows but reuses vectors (see register_organ). Pass "
             "worktree_path when called from inside a git worktree (see "
             "noctus.dev.register_organ). "
             "Returns list of {ok, status, name, source_sha, rows_written, resolved_root}."

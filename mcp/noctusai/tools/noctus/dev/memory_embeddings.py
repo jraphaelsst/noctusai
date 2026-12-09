@@ -101,7 +101,8 @@ _CORPUS = MarkdownCorpus(
 )
 
 
-def refresh(force: bool = False, paths: list[str] | None = None) -> dict:
+def refresh(force: bool = False, paths: list[str] | None = None,
+            reembed: bool = False) -> dict:
     """Re-populate memory embeddings. Graceful no-op when memory dir
     isn't resolvable (fresh clone / no Claude Code session)."""
     if _resolve_memory_dir() is None:
@@ -115,7 +116,8 @@ def refresh(force: bool = False, paths: list[str] | None = None) -> dict:
             ),
         }
     result = _ec.refresh_markdown_corpus(
-        _CORPUS, force=force, paths=paths, cost_namespace="memory-embeddings"
+        _CORPUS, force=force, reembed=reembed, paths=paths,
+        cost_namespace="memory-embeddings"
     )
     if result.get("status") == "quota_exhausted":
         return result  # do NOT stamp source_sha: the cache is NOT fresh
@@ -157,8 +159,9 @@ def register(server) -> None:
             "Per-file source_sha guard skips unchanged."
         ),
     )
-    def _refresh_memory_embeddings(force: bool = False, paths: list[str] | None = None) -> dict:
-        return refresh(force=force, paths=paths)
+    def _refresh_memory_embeddings(force: bool = False, paths: list[str] | None = None,
+                 reembed: bool = False) -> dict:
+        return refresh(force=force, paths=paths, reembed=reembed)
 
     @server.tool(
         name="noctus.dev.memory_search",

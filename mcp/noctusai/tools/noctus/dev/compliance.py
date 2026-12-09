@@ -20923,6 +20923,10 @@ def check_all_products() -> tuple[int, list]:
     # drift. Severity high (zero violations after the 2026-05-31 fix).
     # KB § PATTERNS/common/funnel-self-satisfies-preconditions.md.
     all_issues.extend(check_embed_funnel_self_configures())
+    # 2026-12-09 — no embedding provider call outside the content-addressed
+    # engine seam (paid compute never repeats for identical input).
+    # KB § PATTERNS/common/vectorize-embed-cache-framework.md.
+    all_issues.extend(check_embed_provider_outside_seam())
     # 2026-05-28 (extractor-correctness-vs-mirror) — light corpus floor-checks
     # on the noc-graph cache content (not just freshness). Catches the case where
     # an extractor stops emitting a node/edge kind, producing a fresh-but-wrong
@@ -23717,6 +23721,99 @@ def check_embed_funnel_self_configures(repo_root: Path | None = None) -> list[di
                 ),
                 "severity": "high",
                 "symbol": "embed-without-llm-bootstrap",
+            })
+    return issues
+
+
+# Provider entry points that WRITE embeddings into a cache. A call to any of
+# these outside the content-addressed engine re-pays for text the cache may
+# already hold (the owner's rule 2026-12-09). `generate_embedding` (single
+# text) is allowed in `vectorize.embed_text` — the cache-less ad-hoc embed.
+_EMBED_BATCH_ENTRYPOINTS = frozenset({
+    "generate_embeddings_batch", "embed_batch_sync", "_embed_batch_sync",
+})
+_EMBED_SEAM_FILES = {
+    "_embedding_corpus.py": _EMBED_BATCH_ENTRYPOINTS | {"generate_embedding"},
+    "vectorize.py": frozenset({"generate_embedding"}),
+}
+_EMBED_SEAM_SKIP_PARTS = frozenset({
+    "tests", ".venv", "venv", "node", "node_modules", "__pycache__",
+})
+
+
+def check_embed_provider_outside_seam(
+    paths: list[Path] | None = None, repo_root: Path | None = None,
+) -> list[dict]:
+    """Keeper (warning, shadow-first): no embedding PROVIDER call in ``mcp/``
+    outside the content-addressed corpus engine seam.
+
+    Invariant (owner rule 2026-12-09 — paid compute never repeats for identical
+    input): every cache refresh embeds through
+    ``_embedding_corpus.replace_path_chunks`` / ``resolve_vectors``, which key
+    vectors by ``(sha256(chunk_text), model)`` and send only new texts to the
+    provider. A module that calls ``generate_embeddings_batch`` /
+    ``embed_batch_sync`` / ``generate_embedding`` itself bypasses reuse and
+    re-pays for text already cached — a new cache copy-pasting the old
+    per-file loop is exactly that shape.
+
+    Predicate (AST): a ``Call`` to ``generate_embeddings_batch`` /
+    ``embed_batch_sync`` / ``_embed_batch_sync`` anywhere but
+    ``_embedding_corpus.py``, or to ``generate_embedding`` anywhere but
+    ``_embedding_corpus.py`` / ``vectorize.py``. PASSING the seam function as
+    a value (``embed_fn=_embed_batch_sync``) is not a call and is fine. Tests
+    are out of scope; ``compliance.py`` is exempt (holds the names).
+
+    Fix: route through ``_ec.replace_path_chunks`` (per-source refresh) or
+    ``_ec.resolve_vectors`` (single chunk) — never call the provider yourself.
+    KB § PATTERNS/common/vectorize-embed-cache-framework.md.
+    """
+    root = repo_root or REPO_ROOT
+    mcp_dir = root / "mcp"
+    if not mcp_dir.is_dir():
+        return []
+    if paths is None:
+        files = sorted(mcp_dir.rglob("*.py"))
+    else:
+        files = [Path(p) for p in paths if str(p).endswith(".py")]
+    issues: list[dict] = []
+    for py in files:
+        try:
+            rel_parts = py.resolve().relative_to(mcp_dir.resolve()).parts
+        except ValueError:
+            continue
+        if _EMBED_SEAM_SKIP_PARTS.intersection(rel_parts) or py.name == "compliance.py":
+            continue
+        allowed = _EMBED_SEAM_FILES.get(py.name, frozenset())
+        try:
+            src = py.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        if "embed" not in src:
+            continue
+        try:
+            tree = ast.parse(src, filename=str(py))
+        except SyntaxError:
+            continue
+        banned = _EMBED_BATCH_ENTRYPOINTS | {"generate_embedding"}
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            f = node.func
+            name = f.id if isinstance(f, ast.Name) else (f.attr if isinstance(f, ast.Attribute) else None)
+            if name not in banned or name in allowed:
+                continue
+            issues.append({
+                "file": str(py.relative_to(root)),
+                "line": node.lineno,
+                "issue": (
+                    f"direct `{name}()` call outside the embedding corpus seam — "
+                    "it bypasses content-addressed reuse and re-pays for text the "
+                    "cache already holds. Route through "
+                    "`_embedding_corpus.replace_path_chunks` / `resolve_vectors`. "
+                    "KB § PATTERNS/common/vectorize-embed-cache-framework.md"
+                ),
+                "severity": "warning",
+                "symbol": "embed-provider-outside-seam",
             })
     return issues
 

@@ -221,20 +221,33 @@ def refresh(
     force: bool = False,
     paths: list[str] | None = None,
     repo_root: Path | None = None,
+    reembed: bool = False,
 ) -> dict:
-    """Re-populate code embeddings. Per-file source_sha guard short-circuits
-    in-sync files. `paths` limits scope (repo-rel). `force=True` rebuilds anyway.
+    """Re-populate code embeddings — content-addressed (see `_embedding_corpus`).
 
-    Returns `{ok, status, refreshed, skipped, errors, rows_written}`.
-    Provider failure rolls back the failing file's partial inserts and
-    continues with the rest — advisory layer, not all-or-nothing across files.
+    A file whose `source_sha` (and model) is unchanged is skipped; a changed
+    file is re-chunked and only symbol texts never embedded before reach the
+    provider. `paths` limits scope (repo-rel). `force=True` re-checks every
+    file but still reuses vectors; `reembed=True` (or a model change) is the
+    only way existing text is embedded again.
+
+    Returns `{ok, status, refreshed, skipped, errors, rows_written,
+    embedded_chunks, reused_chunks}`. A provider failure leaves the failing
+    file's last good rows and continues with the rest — advisory layer, not
+    all-or-nothing across files.
     """
     root = repo_root or REPO_ROOT
     if not any((root / r).is_dir() for r in _CODE_ROOTS):
         return {"ok": True, "status": "in-sync", "refreshed": [], "skipped": [],
-                "errors": [], "rows_written": 0}
+                "errors": [], "rows_written": 0, "embedded_chunks": 0,
+                "reused_chunks": 0}
     conn = _connect()
     _init_schema(conn)
+    tables = _ec.ChunkTables(
+        "code_chunks", "code_vec", "code_embeddings_json",
+        ("symbol_name", "kind"),
+    )
+    model = _ec.embedding_model()
 
     all_files = _iter_code_files(root)
     if paths:
@@ -247,6 +260,8 @@ def refresh(
     skipped: list[str] = []
     errors: list[dict] = []
     total_rows = 0
+    embedded_total = 0
+    reused_total = 0
 
     # Capture the REAL provider token usage across the whole refresh batch
     # (ground truth for the cost ledger, not the MAX_CHUNK_CHARS//4 estimate).
@@ -256,28 +271,10 @@ def refresh(
     for src_path in targets:
         rel = str(src_path.relative_to(root))
         sha = _sha_file(src_path)
-        if not force:
-            cur = conn.execute(
-                "SELECT DISTINCT source_sha FROM code_chunks WHERE path=? LIMIT 1",
-                (rel,),
-            )
-            row = cur.fetchone()
-            if row and row["source_sha"] == sha:
-                skipped.append(rel)
-                continue
-        # Rebuild this file's rows — clear BOTH engines' tables unconditionally
-        # (2026-08-14 fix), not just the current process's `_HAS_VEC` branch:
-        # a PRIOR refresh of this same file may have run under a DIFFERENT
-        # environment (see `_ec.delete_embedding_rows`).
-        conn.commit()  # checkpoint: a quota abort rolls back only THIS file
-        cur = conn.execute("SELECT rowid_alias FROM code_chunks WHERE path=?", (rel,))
-        old_rowids = [r[0] for r in cur.fetchall()]
-        if old_rowids:
-            _ec.delete_embedding_rows(
-                conn, vec_table="code_vec", json_table="code_embeddings_json",
-                rowids=old_rowids,
-            )
-            conn.execute("DELETE FROM code_chunks WHERE path=?", (rel,))
+        if not (force or reembed) and _ec.path_is_current(conn, tables, rel, sha, model):
+            skipped.append(rel)
+            continue
+        conn.commit()  # checkpoint: a failure rolls back only THIS file
         try:
             text = src_path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as e:
@@ -288,80 +285,29 @@ def refresh(
             chunks = _chunk_python(text, text.splitlines())
         else:
             chunks = _chunk_typescript(text)
-        if not chunks:
+        rows = [
+            (i, {"symbol_name": sym, "kind": kind}, chunk_text)
+            for i, (sym, kind, chunk_text) in enumerate(chunks)
+        ]
+        try:
+            res = _ec.replace_path_chunks(
+                conn, tables, rel, sha, rows, model=model, reembed=reembed,
+                embed_fn=_embed_batch_sync,
+            )
+        except _ec._quota_exc() as qe:
+            return _ec.abort_on_quota(
+                conn, _restore_usage, qe, rel=rel, refreshed=refreshed,
+                skipped=skipped, errors=errors, rows_written=total_rows,
+            )
+        except _ec.ChunkEmbedError as e:
+            errors.append({"path": rel, "chunk_idx": e.chunk_idx, "error": e.message})
+            _ec.restore_file_rows(conn)  # the file keeps its LAST GOOD rows
             continue
-        now = _now_iso()
-        per_file_ok = True
-        per_file_rowids: list[int] = []
-        # Batch the embed calls — ONE HTTP round-trip per `_iter_batches()`
-        # slice instead of one PER CHUNK. This is the fix for the 2026-08
-        # pre-push retry-storm: a 508-chunk refresh used to fire 508
-        # independently-paced-and-retried requests (507 retries observed —
-        # roughly one per chunk — despite OpenAI itself being healthy
-        # throughout); the embeddings endpoint accepts an array `input`, so
-        # batching collapses that to ceil(chunks/batch_size) requests. A
-        # batch failure fails ALL chunks in that slice together, preserving
-        # the existing per-FILE all-or-nothing rollback below (a file's
-        # earlier-batch rows are rolled back too — never partially cached).
-        enumerated_chunks = list(enumerate(chunks))
-        for batch in _iter_batches(enumerated_chunks):
-            batch_texts = [item[1][2] for item in batch]  # chunk_text
-            try:
-                vecs = _embed_batch_sync(batch_texts)
-            except _ec._quota_exc() as qe:
-                return _ec.abort_on_quota(
-                    conn, _restore_usage, qe, rel=rel, refreshed=refreshed,
-                    skipped=skipped, errors=errors,
-                    rows_written=total_rows - len(per_file_rowids),
-                )
-            except Exception as e:  # noqa: BLE001
-                errors.append({
-                    "path": rel, "chunk_idx": batch[0][0], "error": str(e)[:200],
-                })
-                per_file_ok = False
-                break
-            if len(vecs) != len(batch):
-                errors.append({
-                    "path": rel, "chunk_idx": batch[0][0],
-                    "error": f"batch embed returned {len(vecs)} vectors for {len(batch)} inputs",
-                })
-                per_file_ok = False
-                break
-            dim_bad = next((i for i, v in enumerate(vecs) if len(v) != EMBEDDING_DIM), None)
-            if dim_bad is not None:
-                errors.append({
-                    "path": rel, "chunk_idx": batch[dim_bad][0],
-                    "error": f"unexpected dim {len(vecs[dim_bad])} (want {EMBEDDING_DIM})",
-                })
-                per_file_ok = False
-                break
-
-            for (idx, (symbol, kind, chunk_text)), vec in zip(batch, vecs):
-                cur = conn.execute(
-                    "INSERT INTO code_chunks(path,chunk_idx,symbol_name,kind,"
-                    "chunk_text,source_sha,cached_at) VALUES (?,?,?,?,?,?,?)",
-                    (rel, idx, symbol, kind, chunk_text, sha, now),
-                )
-                row_id = cur.lastrowid
-                per_file_rowids.append(row_id)
-                if _HAS_VEC:
-                    conn.execute(
-                        "INSERT INTO code_vec(rowid, embedding) VALUES (?, ?)",
-                        (row_id, _pack_vec(vec)),
-                    )
-                else:
-                    conn.execute(
-                        "INSERT INTO code_embeddings_json(chunk_rowid, embedding) VALUES (?, ?)",
-                        (row_id, json.dumps(vec)),
-                    )
-                total_rows += 1
-        if not per_file_ok:
-            # all-or-nothing per file: back to the checkpoint — the file keeps
-            # its LAST GOOD rows (never left empty by a transient failure).
-            _ec.restore_file_rows(conn)
-            total_rows -= len(per_file_rowids)
-            continue
-        refreshed.append(rel)
+        total_rows += res["rows"]
+        embedded_total += res["embedded"]
+        reused_total += res["reused"]
+        if rows:
+            refreshed.append(rel)
 
     # Orphan prune (full passes only): drop rows for source files no longer on
     # disk (e.g. the renamed test_seven_way_sync.py). Shared helper; excludes
@@ -387,29 +333,11 @@ def refresh(
     _restore_usage()
     status = "in-sync" if not refreshed else ("rebuilt" if not errors else "partial")
 
-    # Cost instrumentation — durable ledger for OpenAI embed spend.
-    if total_rows > 0:
-        try:
-            from tools.noctus.dev import vector_costs as _vc
-            _estimated_tokens = total_rows * (MAX_CHUNK_CHARS // 4)
-            _actual_tokens = _usage.total_tokens if _usage.has_data else None
-            _actual_cost = _usage.cost_usd if _usage.has_data else None
-            _vc.log_refresh_batch(
-                namespace="code-embeddings",
-                model="text-embedding-3-small",
-                doc_count=len(refreshed),
-                chunk_count=total_rows,
-                estimated_tokens=_estimated_tokens,
-                provider="openai",
-                source_ref=f"session:{_now_iso()[:10]}",
-                actual_tokens=_actual_tokens,
-                actual_cost_usd=_actual_cost,
-            )
-        except Exception as _vc_exc:  # noqa: BLE001
-            import logging as _log
-            _log.getLogger(__name__).warning(
-                "code_embeddings: vector_costs instrumentation failed: %s", _vc_exc
-            )
+    # Cost ledger: only what was actually embedded is paid for; reuse recorded.
+    _ec.log_refresh_cost(
+        "code-embeddings", _usage, docs=len(refreshed),
+        embedded=embedded_total, reused=reused_total, model=model,
+    )
 
     return {
         "ok": not errors,
@@ -418,6 +346,8 @@ def refresh(
         "skipped": skipped,
         "errors": errors,
         "rows_written": total_rows,
+        "embedded_chunks": embedded_total,
+        "reused_chunks": reused_total,
         "pruned": pruned,
     }
 
@@ -723,12 +653,15 @@ def register(server) -> None:
             "Re-populate the code embeddings cache from the tracked source "
             "roots (mcp/, noctusai_lib/, products/seed/). Per-file source_sha "
             "guard short-circuits in-sync files; `paths=[...]` limits scope; "
-            "`force=True` rebuilds anyway. Auto-run by pre-commit on staged "
+            "`force=True` re-checks every file but REUSES vectors already cached for "
+            "identical text (content-addressed); `reembed=True` is the only way to "
+            "pay for the same text again. Auto-run by pre-commit on staged "
             "code changes. Logs OpenAI embed cost to vector-costs.ndjson."
         ),
     )
-    def _refresh(force: bool = False, paths: list[str] | None = None) -> dict:
-        return refresh(force=force, paths=paths)
+    def _refresh(force: bool = False, paths: list[str] | None = None,
+                 reembed: bool = False) -> dict:
+        return refresh(force=force, paths=paths, reembed=reembed)
 
     @server.tool(
         name="noctus.dev.code_embeddings_list",

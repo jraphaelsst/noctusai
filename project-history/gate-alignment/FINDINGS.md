@@ -2,22 +2,23 @@
 
 > GENERATED next to `findings.ndjson` by `noctus.dev.findings_ledger` (`cli.py --findings-ledger-reconcile gate-walls`). Never edit by hand. Read your scope's open rows before you touch it. KB § PATTERNS/common/living-findings-ledgers.md.
 
-**41 open / in-progress**, 3 fixed, 24 accepted (68 total).
+**47 open / in-progress**, 3 fixed, 24 accepted (74 total).
 
 | scope | open | critical | high | medium | in-progress | fixed |
 |---|---:|---:|---:|---:|---:|---:|
 | architect | 0 | 0 | 0 | 0 | 0 | 0 |
-| backend-engineer | 10 | 0 | 0 | 10 | 0 | 0 |
+| backend-engineer | 11 | 0 | 0 | 11 | 1 | 0 |
 | devops-engineer | 0 | 0 | 0 | 0 | 0 | 0 |
 | feat/julia-turn-redesign | 4 | 0 | 0 | 4 | 0 | 0 |
-| frontend-engineer | 2 | 0 | 0 | 2 | 0 | 0 |
+| frontend-engineer | 3 | 0 | 0 | 3 | 0 | 0 |
 | keeper:check-applied-md-ledger-parity | 1 | 0 | 0 | 1 | 0 | 0 |
+| keeper:check-embed-provider-outside-seam | 1 | 0 | 0 | 1 | 0 | 0 |
 | keeper:check-learning-ledger-lifecycle | 1 | 0 | 0 | 1 | 0 | 0 |
 | keeper:check-skill-listing-budget | 1 | 0 | 0 | 1 | 0 | 0 |
 | keeper:check-vendored-skill-register | 1 | 0 | 0 | 1 | 0 | 0 |
 | keeper:check-waha-image-freshness | 1 | 0 | 0 | 1 | 0 | 0 |
 | lint:engineer-red-evidence | 1 | 0 | 0 | 1 | 0 | 0 |
-| tooling-engineer | 19 | 0 | 6 | 13 | 0 | 3 |
+| tooling-engineer | 22 | 0 | 6 | 16 | 0 | 3 |
 
 ## Open / in-progress (bulk rows are summarised below; every row is in the NDJSON)
 
@@ -35,6 +36,7 @@
 | GW-eb900c38 | backend-engineer | `keeper:check-migration-guard-has-probe` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-b5fc846e | backend-engineer | `keeper:check-migration-guard-has-probe:manual:products/*/backend/migrations/*` | refusal-class | medium | open | refusal-recurrence 2026-11-27 |
 | GW-97778ff9 | backend-engineer | `keeper:check-migration-guard-has-probe:pre-commit:products/*/backend/migrations/*` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
+| GW-54581b0d | backend-engineer | `keeper:check-migration-number-refs-in-tests:pre-commit:migration-by-number-reference-s-baseline-a` | refusal-class | medium | in-progress branch feat/sw-processo-venda-mvp: own test referenced migration by number; fixed in 6403eec95 (migration_sql by name suffix) | refusal-recurrence 2026-12-05 |
 | GW-a7f25735 | backend-engineer | `keeper:check-private-accent-fold:pre-commit:private-accent-fold-unicodedata.normalize-nfd` | refusal-class | medium | open | refusal-recurrence 2026-11-19 |
 | GW-63f1d384 | backend-engineer | `keeper:check-stand-in-conformance:pre-commit:unknown` | refusal-class | medium | open | refusal-recurrence 2026-11-30 |
 | GW-1342894b | backend-engineer | `keeper:check-transition-log-hand-written:manual:products/*/backend/migrations/*` | refusal-class | medium | open | refusal-recurrence 2026-11-19 |
@@ -45,7 +47,9 @@
 | GW-ef17b02e | feat/julia-turn-redesign | `D9/telemetry` | matrix-pending | medium | open | keeper 2026-11-06 |
 | GW-cd69d7a7 | frontend-engineer | `keeper:check-mutation-invalidate-only` | wall | medium | open | keeper 2026-11-06 |
 | GW-f78f6b18 | frontend-engineer | `keeper:check-silent-refusal` | wall | medium | open | keeper 2026-11-06 |
+| GW-4c7d252b | frontend-engineer | `keeper:check-tailwind-v4-class-names:pre-commit:shadow-sm-renders-differently-in-tailwind` | refusal-class | medium | open | refusal-recurrence 2026-12-07 |
 | GW-cea8cd06 | keeper:check-applied-md-ledger-parity | `D45/branch` | matrix-pending | medium | open | keeper 2026-11-19 |
+| GW-31ff6897 | keeper:check-embed-provider-outside-seam | `D54/branch` | matrix-pending | medium | open | scanner 2026-12-09 |
 | GW-d5001cdc | keeper:check-learning-ledger-lifecycle | `D48/branch` | matrix-pending | medium | open | agent 2026-12-02 |
 | GW-70c25281 | keeper:check-skill-listing-budget | `D46/branch` | matrix-pending | medium | open | agent 2026-11-28 |
 | GW-6e36790d | keeper:check-vendored-skill-register | `D49/branch` | matrix-pending | medium | open | scanner 2026-12-03 |
@@ -56,12 +60,15 @@
 | GW-74e4c627 | tooling-engineer | `keeper:check-branch-tree-mirror:pre-push:no-branch-pointer-found-for-create` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-4aff8e12 | tooling-engineer | `keeper:check-branch-tree-mirror:pre-push:no-branch-pointer-found-for-feat/*` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-e06fb5d6 | tooling-engineer | `keeper:check-branch-tree-mirror:pre-push:no-branch-pointer-found-for-head` | refusal-class | medium | open | tooling-engineer 2026-11-19 |
+| GW-85684108 | tooling-engineer | `keeper:check-claude-md-router:manual:claude.md-is-words-cap-the` | refusal-class | medium | open | refusal-recurrence 2026-12-07 |
 | GW-73129660 | tooling-engineer | `keeper:check-claude-md-router:pre-commit:claude.md-is-words-cap-the` | refusal-class | medium | open | refusal-recurrence 2026-11-25 |
 | GW-89b3baf2 | tooling-engineer | `keeper:check-engineer-slice-scored` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-bb262304 | tooling-engineer | `keeper:check-engineer-slice-scored:manual:engineer-slice-feat/*` | refusal-class | medium | open | tooling-engineer 2026-11-19 |
 | GW-c1a92b26 | tooling-engineer | `keeper:check-engineer-slice-scored:pre-push:engineer-slice-feat/*` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
+| GW-15fb713b | tooling-engineer | `keeper:check-ledger-pii:pre-commit:phone` | refusal-class | medium | open | refusal-recurrence 2026-12-05 |
 | GW-0eb63836 | tooling-engineer | `keeper:check-measurable-by-design:manual:products/*/backend/migrations/*` | refusal-class | medium | open | refusal-recurrence 2026-11-27 |
 | GW-d752a1b6 | tooling-engineer | `keeper:check-not-configured-carries-marker` | wall | medium | open | keeper 2026-11-06 |
+| GW-9e5646e5 | tooling-engineer | `keeper:verify-db-guards:manual:unknown` | refusal-class | medium | open | refusal-recurrence 2026-12-09 |
 | GW-9c0a362f | tooling-engineer | `keeper:verify-kb-sync` | wall | medium | open | keeper 2026-11-06 |
 | GW-7407656a | tooling-engineer | `seed timing tests under hw contention` | wall | medium | open | tech-lead 2026-11-12 |
 

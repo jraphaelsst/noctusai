@@ -594,7 +594,9 @@ CREATE TABLE IF NOT EXISTS {chunks_table} (
   chunk_idx    INTEGER NOT NULL,
   chunk_text   TEXT NOT NULL,
   source_sha   TEXT NOT NULL,
-  cached_at    TEXT NOT NULL
+  cached_at    TEXT NOT NULL,
+  text_sha     TEXT,
+  embed_model  TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_{chunks_table}_path ON {chunks_table}(path);
 {extra_indexes_sql}"""
@@ -648,6 +650,7 @@ def init_schema(
     conn.executescript(json_fallback_schema_sql(json_table))
     if HAS_VEC:
         conn.executescript(vec_schema_sql(vec_table))
+    ensure_reuse_columns(conn, chunks_table)
     conn.commit()
 
 
@@ -767,6 +770,324 @@ def backfill_cross_engine_embeddings(
     }
 
 
+# ── Content-addressed reuse engine (2026-12-09) ────────────────────────────
+# The owner's rule: paid compute never repeats for identical input. Every
+# stored vector is keyed by (sha256(chunk_text), embedding model). A refresh
+# of a changed file re-chunks it, reuses every vector whose key already lives
+# ANYWHERE in the same cache (this file's old rows, another file, another
+# chunk) and sends ONLY the genuinely new texts to the provider. Every cache
+# (kb / code / memory / corpus / organ) goes through `replace_path_chunks` /
+# `resolve_vectors` below — there is no per-corpus copy of this logic, and the
+# `check_embed_provider_outside_seam` keeper refuses a provider call anywhere
+# else. KB § PATTERNS/common/vectorize-embed-cache-framework.md.
+DEFAULT_EMBEDDING_MODEL = "text-embedding-3-small"
+_LOOKUP_CHUNK = 400  # SQLite host-parameter ceiling is 999; stay well under.
+
+
+def embedding_model() -> str:
+    """The model whose vectors a refresh writes (and may reuse).
+
+    Reads the seed LLM config when it is reachable; falls back to
+    `DEFAULT_EMBEDDING_MODEL` (unconfigured process: tests, offline). A change
+    here is the ONLY thing (besides an explicit `reembed=True`) that makes the
+    engine re-embed text it already holds."""
+    try:
+        ensure_llm_configured()
+        from noctusai_lib.integrations.llm.client import get_llm_config
+        model = get_llm_config().default_embedding_model
+        if model:
+            return str(model)
+    except Exception:  # noqa: BLE001 — unconfigured is a normal state here
+        pass
+    return DEFAULT_EMBEDDING_MODEL
+
+
+def text_sha(text: str) -> str:
+    """Content address of one chunk text (the reuse key, with the model)."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def ensure_reuse_columns(conn: sqlite3.Connection, chunks_table: str) -> None:
+    """Migrate a chunks table IN PLACE to carry the reuse key — zero re-embed.
+
+    Adds `text_sha` + `embed_model` when missing, backfills `text_sha` from the
+    stored `chunk_text`, labels legacy rows with the CURRENT model (every
+    pre-2026-12-09 vector was produced by the then-configured model; a dim
+    mismatch would have failed the write), and indexes the key. Idempotent and
+    cheap once migrated (two indexed NULL probes)."""
+    cols = {r[1] for r in conn.execute(f"PRAGMA table_info({chunks_table})").fetchall()}
+    for col in ("text_sha", "embed_model"):
+        if col in cols:
+            continue
+        try:
+            conn.execute(f"ALTER TABLE {chunks_table} ADD COLUMN {col} TEXT")
+        except sqlite3.OperationalError as e:  # a concurrent process migrated first
+            if "duplicate column" not in str(e).lower():
+                raise
+    conn.execute(
+        f"CREATE INDEX IF NOT EXISTS idx_{chunks_table}_reuse "
+        f"ON {chunks_table}(text_sha, embed_model)"
+    )
+    pending = conn.execute(
+        f"SELECT rowid_alias, chunk_text FROM {chunks_table} WHERE text_sha IS NULL"
+    ).fetchall()
+    if pending:
+        conn.executemany(
+            f"UPDATE {chunks_table} SET text_sha=? WHERE rowid_alias=?",
+            [(text_sha(r[1]), r[0]) for r in pending],
+        )
+    if conn.execute(
+        f"SELECT 1 FROM {chunks_table} WHERE embed_model IS NULL LIMIT 1"
+    ).fetchone():
+        conn.execute(
+            f"UPDATE {chunks_table} SET embed_model=? WHERE embed_model IS NULL",
+            (embedding_model(),),
+        )
+
+
+class ChunkEmbedError(RuntimeError):
+    """A non-quota embed failure for one file's chunks. Nothing was written."""
+
+    def __init__(self, message: str, chunk_idx: int = 0):
+        super().__init__(message)
+        self.message = message
+        self.chunk_idx = chunk_idx
+
+
+@dataclass(frozen=True)
+class ChunkTables:
+    """The three tables one cache's chunks live in."""
+    chunks_table: str
+    vec_table: str
+    json_table: str
+    extra_columns: tuple[str, ...] = ()
+
+
+def _read_vector(conn: sqlite3.Connection, tables: ChunkTables, rowid: int) -> Optional[list[float]]:
+    """The stored vector for a chunk row, from whichever engine holds it."""
+    if HAS_VEC:
+        try:
+            r = conn.execute(
+                f"SELECT embedding FROM {tables.vec_table} WHERE rowid=?", (rowid,)
+            ).fetchone()
+        except sqlite3.OperationalError:
+            r = None
+        if r and r[0] is not None:
+            blob = r[0]
+            return list(struct.unpack(f"<{len(blob) // 4}f", blob))
+    r = conn.execute(
+        f"SELECT embedding FROM {tables.json_table} WHERE chunk_rowid=?", (rowid,)
+    ).fetchone()
+    if r and r[0] is not None:
+        try:
+            return [float(x) for x in json.loads(r[0])]
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
+def _lookup_known_vectors(
+    conn: sqlite3.Connection, tables: ChunkTables, shas: set[str], model: str,
+) -> dict[str, list[float]]:
+    """Vectors already in this cache for `shas` under `model` (any path)."""
+    found: dict[str, list[float]] = {}
+    ordered = sorted(shas)
+    for i in range(0, len(ordered), _LOOKUP_CHUNK):
+        part = ordered[i:i + _LOOKUP_CHUNK]
+        marks = ",".join("?" * len(part))
+        rows = conn.execute(
+            f"SELECT text_sha, rowid_alias FROM {tables.chunks_table} "
+            f"WHERE embed_model=? AND text_sha IN ({marks})",
+            (model, *part),
+        ).fetchall()
+        for sha, rowid in rows:
+            if sha in found:
+                continue
+            vec = _read_vector(conn, tables, rowid)
+            if vec is not None and len(vec) == EMBEDDING_DIM:
+                found[sha] = vec
+    return found
+
+
+def resolve_vectors(
+    conn: sqlite3.Connection,
+    tables: ChunkTables,
+    texts: list[str],
+    *,
+    model: str,
+    reembed: bool = False,
+    embed_fn: Optional[Callable[[list[str]], list[list[float]]]] = None,
+) -> tuple[list[list[float]], int, int]:
+    """One vector per text — reused when the cache already holds that exact
+    text under `model`, otherwise embedded (unique texts only, batched).
+
+    Returns `(vectors, embedded, reused)`: `embedded` = texts that cost a
+    provider call, `reused` = rows served without one (cache hit or duplicate
+    inside this call). `reembed=True` ignores the cache (the explicit,
+    separately named escape hatch). Raises `ChunkEmbedError` on a provider /
+    shape failure and lets `ProviderQuotaExhausted` propagate. Touches the DB
+    read-only — a failure leaves the cache exactly as it was."""
+    embed = embed_fn or embed_batch_sync  # module global: resolved at CALL time
+    shas = [text_sha(t) for t in texts]
+    known: dict[str, list[float]] = (
+        {} if reembed else _lookup_known_vectors(conn, tables, set(shas), model)
+    )
+    missing: dict[str, str] = {}
+    for sha, text in zip(shas, texts):
+        if sha not in known and sha not in missing:
+            missing[sha] = text
+    items = list(missing.items())
+    first_idx = {sha: i for i, sha in reversed(list(enumerate(shas)))}
+    for batch in iter_batches(items):
+        at = first_idx[batch[0][0]]
+        try:
+            vecs = embed([t for _s, t in batch])
+        except _quota_exc():
+            raise
+        except Exception as e:  # noqa: BLE001 — surfaced per file, never silent
+            raise ChunkEmbedError(str(e)[:200], at) from e
+        if len(vecs) != len(batch):
+            raise ChunkEmbedError(
+                f"batch embed returned {len(vecs)} vectors for {len(batch)} inputs", at)
+        bad = next((v for v in vecs if len(v) != EMBEDDING_DIM), None)
+        if bad is not None:
+            raise ChunkEmbedError(
+                f"unexpected dim {len(bad)} (want {EMBEDDING_DIM}) — model changed?", at)
+        for (sha, _t), vec in zip(batch, vecs):
+            known[sha] = vec
+    embedded = len(items)
+    return [known[s] for s in shas], embedded, len(texts) - embedded
+
+
+def delete_chunks_where(
+    conn: sqlite3.Connection, tables: ChunkTables, where: str, params: tuple,
+) -> None:
+    """Delete chunk rows matching `where` from the chunks table AND both
+    sibling embedding tables (see `delete_embedding_rows`)."""
+    rowids = [r[0] for r in conn.execute(
+        f"SELECT rowid_alias FROM {tables.chunks_table} WHERE {where}", params
+    ).fetchall()]
+    if not rowids:
+        return
+    delete_embedding_rows(
+        conn, vec_table=tables.vec_table, json_table=tables.json_table, rowids=rowids)
+    conn.execute(f"DELETE FROM {tables.chunks_table} WHERE {where}", params)
+
+
+def write_chunk_rows(
+    conn: sqlite3.Connection,
+    tables: ChunkTables,
+    *,
+    rel: str,
+    sha: str,
+    rows: list[tuple[int, dict, str]],
+    vecs: list[list[float]],
+    model: str,
+) -> int:
+    """Insert `rows` ((chunk_idx, extras, chunk_text)) with their vectors."""
+    extra_names = list(tables.extra_columns)
+    cols = extra_names + [
+        "path", "chunk_idx", "chunk_text", "source_sha", "cached_at",
+        "text_sha", "embed_model",
+    ]
+    sql = (
+        f"INSERT INTO {tables.chunks_table}({','.join(cols)}) "
+        f"VALUES ({','.join('?' * len(cols))})"
+    )
+    ts = now_iso()
+    for (idx, extras, text), vec in zip(rows, vecs):
+        cur = conn.execute(sql, (
+            *[extras.get(c) for c in extra_names],
+            rel, idx, text, sha, ts, text_sha(text), model,
+        ))
+        row_id = cur.lastrowid
+        if HAS_VEC:
+            conn.execute(
+                f"INSERT INTO {tables.vec_table}(rowid, embedding) VALUES (?, ?)",
+                (row_id, pack_vec(vec)),
+            )
+        else:
+            conn.execute(
+                f"INSERT INTO {tables.json_table}(chunk_rowid, embedding) VALUES (?, ?)",
+                (row_id, json.dumps(vec)),
+            )
+    return len(rows)
+
+
+def path_is_current(
+    conn: sqlite3.Connection, tables: ChunkTables, rel: str, sha: str, model: str,
+) -> bool:
+    """File-level fast path: the cache holds `rel` at content `sha`, all of it
+    embedded with `model`. (A model change makes a file stale on purpose.)"""
+    row = conn.execute(
+        f"SELECT DISTINCT source_sha FROM {tables.chunks_table} WHERE path=? LIMIT 1",
+        (rel,),
+    ).fetchone()
+    if not row or row[0] != sha:
+        return False
+    stale = conn.execute(
+        f"SELECT 1 FROM {tables.chunks_table} WHERE path=? "
+        f"AND (embed_model IS NULL OR embed_model != ?) LIMIT 1",
+        (rel, model),
+    ).fetchone()
+    return stale is None
+
+
+def replace_path_chunks(
+    conn: sqlite3.Connection,
+    tables: ChunkTables,
+    rel: str,
+    sha: str,
+    rows: list[tuple[int, dict, str]],
+    *,
+    model: str,
+    reembed: bool = False,
+    embed_fn: Optional[Callable[[list[str]], list[list[float]]]] = None,
+) -> dict[str, int]:
+    """Replace one source path's chunk rows, embedding only what is new.
+
+    Vectors are resolved FIRST (reuse + provider) and the old rows are deleted
+    only once every vector is in hand, so any failure leaves the file's last
+    good rows untouched. Returns `{rows, embedded, reused}`."""
+    vecs, embedded, reused = resolve_vectors(
+        conn, tables, [r[2] for r in rows], model=model, reembed=reembed,
+        embed_fn=embed_fn,
+    )
+    try:
+        delete_chunks_where(conn, tables, "path=?", (rel,))
+        write_chunk_rows(conn, tables, rel=rel, sha=sha, rows=rows, vecs=vecs, model=model)
+    except Exception:
+        restore_file_rows(conn)
+        raise
+    return {"rows": len(rows), "embedded": embedded, "reused": reused}
+
+
+def log_refresh_cost(
+    namespace: str, usage: "UsageAccumulator", *, docs: int, embedded: int,
+    reused: int, model: str,
+) -> None:
+    """Ledger row for one refresh: only what was actually embedded is paid for;
+    `reused_chunks` records what the content address saved. Never blocks."""
+    if embedded <= 0:
+        return
+    try:
+        from . import vector_costs as _vc
+        _vc.log_refresh_batch(
+            namespace=namespace,
+            model=model,
+            doc_count=docs,
+            chunk_count=embedded,
+            estimated_tokens=embedded * (MAX_CHUNK_CHARS // 4),
+            provider="openai",
+            source_ref=f"session:{now_iso()[:10]}",
+            actual_tokens=usage.total_tokens if usage.has_data else None,
+            actual_cost_usd=usage.cost_usd if usage.has_data else None,
+            reused_chunks=reused,
+        )
+    except Exception:  # noqa: BLE001 — never block refresh on logging
+        pass
+
+
 # ── Markdown corpus spec + refresh + search ────────────────────────────────
 
 @dataclass
@@ -784,23 +1105,6 @@ class MarkdownCorpus:
     json_table: str
     enumerate_sources: Callable[[], Iterable[tuple[str, Path, dict]]]
     extra_columns: dict[str, str] = field(default_factory=dict)
-
-
-def _delete_rows_for_path(conn: sqlite3.Connection, corpus: MarkdownCorpus, rel: str) -> None:
-    """Wipe stale rows for one source path from both engines' tables."""
-    cur = conn.execute(
-        f"SELECT rowid_alias FROM {corpus.chunks_table} WHERE path=?", (rel,)
-    )
-    old_rowids = [r[0] for r in cur.fetchall()]
-    if not old_rowids:
-        return
-    delete_embedding_rows(
-        conn,
-        vec_table=corpus.vec_table,
-        json_table=corpus.json_table,
-        rowids=old_rowids,
-    )
-    conn.execute(f"DELETE FROM {corpus.chunks_table} WHERE path=?", (rel,))
 
 
 def prune_orphan_chunks(
@@ -854,20 +1158,25 @@ def refresh_markdown_corpus(
     corpus: MarkdownCorpus,
     *,
     force: bool = False,
+    reembed: bool = False,
     paths: Optional[list[str]] = None,
     cost_namespace: Optional[str] = None,
 ) -> dict[str, Any]:
-    """Re-populate the corpus's embeddings cache.
+    """Re-populate the corpus's embeddings cache — content-addressed.
 
-    Per-file `source_sha` skip when unchanged. Atomic per-doc — partial
-    embed failure rolls back that doc's rows. Other corpora are unaffected.
+    A file whose `source_sha` (and model) is unchanged is skipped outright. A
+    changed file is re-chunked and only chunk texts the cache has never
+    embedded (under the current model) reach the provider; everything else is
+    reused. `force=True` re-checks every file but still reuses; only
+    `reembed=True` (or a model change) re-embeds existing text. Atomic per doc.
 
     When `cost_namespace` is given (e.g. ``"corpus-embeddings"`` /
     ``"memory-embeddings"``), the REAL provider token usage is captured across
-    the whole batch and logged to the vector-costs ledger (estimate + actual).
-    Omit it to preserve the prior no-logging behaviour.
+    the whole batch and logged to the vector-costs ledger (embedded chunks
+    only; `reused_chunks` recorded alongside). Omit it for no logging.
 
-    Returns: ``{ok, status, refreshed, skipped, errors, rows_written}``.
+    Returns: ``{ok, status, refreshed, skipped, errors, rows_written,
+    embedded_chunks, reused_chunks, pruned}``.
     """
     conn = connect_cache(corpus.cache_path)
     init_schema(
@@ -877,11 +1186,18 @@ def refresh_markdown_corpus(
         json_table=corpus.json_table,
         extra_columns=corpus.extra_columns,
     )
+    tables = ChunkTables(
+        corpus.chunks_table, corpus.vec_table, corpus.json_table,
+        tuple(corpus.extra_columns),
+    )
+    model = embedding_model()
 
     refreshed: list[str] = []
     skipped: list[str] = []
     errors: list[dict] = []
     total_rows = 0
+    embedded_total = 0
+    reused_total = 0
 
     # Capture the REAL provider token usage across the batch (ground truth for
     # the cost ledger). No-op when cost_namespace is None.
@@ -895,113 +1211,36 @@ def refresh_markdown_corpus(
 
     for rel, abs_path, extras in sources:
         sha = sha_file(abs_path)
-        if not force:
-            cur = conn.execute(
-                f"SELECT DISTINCT source_sha FROM {corpus.chunks_table} "
-                f"WHERE path=? LIMIT 1",
-                (rel,),
-            )
-            row = cur.fetchone()
-            if row and row["source_sha"] == sha:
-                skipped.append(rel)
-                continue
+        if not (force or reembed) and path_is_current(conn, tables, rel, sha, model):
+            skipped.append(rel)
+            continue
 
-        conn.commit()  # checkpoint: a quota abort rolls back only THIS file
-        _delete_rows_for_path(conn, corpus, rel)
-
+        conn.commit()  # checkpoint: a failure rolls back only THIS file
         try:
             text = abs_path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as e:
             errors.append({"path": rel, "error": f"read: {e}"})
-            restore_file_rows(conn)  # keep the last good rows
+            restore_file_rows(conn)
             continue
 
         chunks = chunk_markdown(text)
-        if not chunks:
+        rows = [(i, extras, c) for i, c in enumerate(chunks)]
+        try:
+            res = replace_path_chunks(
+                conn, tables, rel, sha, rows, model=model, reembed=reembed)
+        except _quota_exc() as qe:
+            return abort_on_quota(
+                conn, _restore_usage, qe, rel=rel, refreshed=refreshed,
+                skipped=skipped, errors=errors, rows_written=total_rows,
+            )
+        except ChunkEmbedError as e:
+            errors.append({"path": rel, "chunk_idx": e.chunk_idx, "error": e.message})
+            restore_file_rows(conn)  # the doc keeps its LAST GOOD rows
             continue
-
-        ts = now_iso()
-        per_doc_ok = True
-        per_doc_rowids: list[int] = []
-
-        # Build the INSERT column list dynamically based on extra_columns.
-        extra_col_names = list(corpus.extra_columns.keys())
-        insert_cols = (
-            extra_col_names
-            + ["path", "chunk_idx", "chunk_text", "source_sha", "cached_at"]
-        )
-        placeholders = ",".join("?" * len(insert_cols))
-        insert_sql = (
-            f"INSERT INTO {corpus.chunks_table}({','.join(insert_cols)}) "
-            f"VALUES ({placeholders})"
-        )
-
-        # Batch the embed calls — ONE HTTP round-trip per `iter_batches()`
-        # slice instead of one PER CHUNK (the 2026-08 retry-storm root
-        # cause: N chunks used to mean N independently-paced-and-retried
-        # requests). A batch failure fails ALL chunks in that slice
-        # together, preserving the existing per-DOC all-or-nothing rollback
-        # below (this doc's earlier-batch rows are rolled back too — a doc's
-        # cached rows are never left partially embedded).
-        for batch in iter_batches(list(enumerate(chunks))):
-            batch_texts = [c for _idx, c in batch]
-            try:
-                vecs = embed_batch_sync(batch_texts)
-            except _quota_exc() as qe:
-                return abort_on_quota(
-                    conn, _restore_usage, qe, rel=rel, refreshed=refreshed,
-                    skipped=skipped, errors=errors,
-                    rows_written=total_rows - len(per_doc_rowids),
-                )
-            except Exception as e:  # noqa: BLE001
-                errors.append({
-                    "path": rel, "chunk_idx": batch[0][0], "error": str(e)[:200],
-                })
-                per_doc_ok = False
-                break
-            if len(vecs) != len(batch):
-                errors.append({
-                    "path": rel, "chunk_idx": batch[0][0],
-                    "error": f"batch embed returned {len(vecs)} vectors for {len(batch)} inputs",
-                })
-                per_doc_ok = False
-                break
-            dim_bad = next((i for i, v in enumerate(vecs) if len(v) != EMBEDDING_DIM), None)
-            if dim_bad is not None:
-                errors.append({
-                    "path": rel, "chunk_idx": batch[dim_bad][0],
-                    "error": f"unexpected dim {len(vecs[dim_bad])} (want {EMBEDDING_DIM})",
-                })
-                per_doc_ok = False
-                break
-
-            for (idx, chunk), vec in zip(batch, vecs):
-                extra_values = [extras.get(col) for col in extra_col_names]
-                row_values = (
-                    *extra_values, rel, idx, chunk, sha, ts,
-                )
-                cur = conn.execute(insert_sql, row_values)
-                row_id = cur.lastrowid
-                per_doc_rowids.append(row_id)
-                if HAS_VEC:
-                    conn.execute(
-                        f"INSERT INTO {corpus.vec_table}(rowid, embedding) VALUES (?, ?)",
-                        (row_id, pack_vec(vec)),
-                    )
-                else:
-                    conn.execute(
-                        f"INSERT INTO {corpus.json_table}(chunk_rowid, embedding) "
-                        f"VALUES (?, ?)",
-                        (row_id, json.dumps(vec)),
-                    )
-                total_rows += 1
-
-        if not per_doc_ok:
-            # all-or-nothing per doc: back to the checkpoint — the doc keeps
-            # its LAST GOOD rows (never left empty by a transient failure).
-            restore_file_rows(conn)
-            total_rows -= len(per_doc_rowids)
-        if per_doc_ok:
+        total_rows += res["rows"]
+        embedded_total += res["embedded"]
+        reused_total += res["reused"]
+        if rows:
             refreshed.append(rel)
 
     # Orphan prune (full passes only) — drop rows for sources no longer on
@@ -1020,27 +1259,11 @@ def refresh_markdown_corpus(
     conn.close()
     _restore_usage()
 
-    # Cost instrumentation — log real provider usage alongside the estimate.
-    # Opt-in via cost_namespace; skipped when nothing was embedded.
-    if cost_namespace and total_rows > 0:
-        try:
-            from . import vector_costs as _vc
-            _estimated_tokens = total_rows * (MAX_CHUNK_CHARS // 4)
-            _actual_tokens = _usage.total_tokens if _usage.has_data else None
-            _actual_cost = _usage.cost_usd if _usage.has_data else None
-            _vc.log_refresh_batch(
-                namespace=cost_namespace,
-                model="text-embedding-3-small",
-                doc_count=len(refreshed),
-                chunk_count=total_rows,
-                estimated_tokens=_estimated_tokens,
-                provider="openai",
-                source_ref=f"session:{now_iso()[:10]}",
-                actual_tokens=_actual_tokens,
-                actual_cost_usd=_actual_cost,
-            )
-        except Exception:  # noqa: BLE001 — never block refresh on logging
-            pass
+    if cost_namespace:
+        log_refresh_cost(
+            cost_namespace, _usage, docs=len(refreshed),
+            embedded=embedded_total, reused=reused_total, model=model,
+        )
 
     status = "refreshed" if refreshed else ("in-sync" if not errors else "errors")
     return {
@@ -1050,6 +1273,8 @@ def refresh_markdown_corpus(
         "skipped": skipped,
         "errors": errors,
         "rows_written": total_rows,
+        "embedded_chunks": embedded_total,
+        "reused_chunks": reused_total,
         "pruned": pruned,
     }
 
@@ -1167,5 +1392,9 @@ __all__ = [
     "meta_schema_sql", "vec_schema_sql", "json_fallback_schema_sql",
     "init_schema", "delete_embedding_rows", "backfill_cross_engine_embeddings",
     "MarkdownCorpus", "refresh_markdown_corpus", "search_markdown_corpus",
+    "ChunkTables", "ChunkEmbedError", "embedding_model", "text_sha",
+    "ensure_reuse_columns", "resolve_vectors", "replace_path_chunks",
+    "write_chunk_rows", "delete_chunks_where", "path_is_current",
+    "log_refresh_cost",
     "aggregate_source_sha",
 ]

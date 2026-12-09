@@ -118,7 +118,7 @@ Plus the foundational primitives all 4 vector caches share:
 
 - Every embed call MUST log to `project-history/vector-costs.ndjson` via `noctus.dev.vector_costs_log_batch`. Silent embeds break the cost-tracking surface ([[vector-cost-tracking]]).
 - The cost log feeds the `/cost-report` slash command + the `dispatch-budget` sibling pattern.
-- A re-embed that hits the source_sha cache should NOT log a cost (it didn't happen). Cost-log only on actual API roundtrip.
+- A re-embed that hits the source_sha cache should NOT log a cost (it didn't happen). Cost-log only on actual API roundtrip. The ledger's `chunk_count` is the chunks actually EMBEDDED; `reused_chunks` records what content-addressed reuse saved.
 
 ## Idempotency (non-negotiable)
 
@@ -126,7 +126,19 @@ Plus the foundational primitives all 4 vector caches share:
 - Re-embed of the same `(stable_id, source_sha)` is a no-op. The cache returns the existing row; no API call.
 - Source change ⇒ `source_sha` changes ⇒ the lazy rebuild leg fires next query (OR the eager pre-commit leg refreshes immediately if the source file is staged).
 
+## Content-addressed reuse — paid compute never repeats for identical input (owner rule 2026-12-09)
+
+The file-level `source_sha` skip is only the FAST path. The guarantee is one level down: **every stored vector is keyed by `(sha256(chunk_text), embedding model)`** (`text_sha` + `embed_model` columns on every chunks table; legacy caches migrate in place with zero re-embed — `text_sha` is backfilled from the stored `chunk_text`).
+
+- **One engine, no per-corpus copy.** `_embedding_corpus.replace_path_chunks` (per-source refresh) and `resolve_vectors` (single chunk, e.g. an organ) are the ONLY paths that embed into a cache. kb / code / memory / corpus / organ all call them. A changed file is re-chunked; every chunk text whose key already exists ANYWHERE in the cache (same file, another file, a duplicate in this pass) is reused; only genuinely new texts reach the provider, batched. Vectors are resolved BEFORE the old rows are deleted, so a provider failure leaves the file's last good rows.
+- **Unchanged file → zero provider calls** (the file-sha fast path stays; a stale `embed_model` makes a file stale on purpose).
+- **`force` re-checks, it does not re-pay.** `force=True` / `--force` rebuilds every row but still reuses by key. Only a MODEL change or the separately named `reembed=True` / `--reembed` embeds text the cache already holds.
+- **Telemetry.** Refresh results carry `embedded_chunks` (paid) and `reused_chunks` (free); the vector-costs ledger row's `chunk_count` is embedded-only with `reused_chunks` beside it; the CLI prints both. An in-sync refresh logs nothing.
+- **Backstop.** Keeper `check_embed_provider_outside_seam` (`--check-embed-provider-outside-seam`) refuses a provider call (`generate_embeddings_batch` / `embed_batch_sync` / `generate_embedding`) in `mcp/` outside the engine seam, so a new cache cannot copy the old per-file loop and bypass reuse. Tests: `test_embedding_content_reuse.py` (unchanged tree = 0 calls; one-chunk edit = exactly that chunk; force = 0; model change = re-embed) + `test_embed_provider_outside_seam.py`.
+
 ## Anti-patterns
+
+- **Embedding a chunk the cache already holds** — deleting a changed file's rows and re-embedding all of them, or treating `force` as "pay again". Cite: the content-addressed reuse section above.
 
 - **Inline OpenAI client calls outside `noctusai_lib.integrations.llm`** — breaks Protocol+Fake+Real+factory contract; tests can't swap to Fake; cost-log bypassed. Cite: the seed-Fake-Real-adapter rule.
 - **Silent freshness gaps** — embed without registering the cache in the pre-commit / post-merge / post-checkout / pre-push refresh chain. Cite: [[cache-auto-freshness]]. The chain firing IS the methodology working; gaps = silent staleness.

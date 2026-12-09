@@ -282,15 +282,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--check-skill-listing-budget", action="store_true", help="Keeper (warn): skill + command descriptions fit the harness skill-listing budget (per-item cap + total); an over-budget description is dropped from the listing and cannot phrase-trigger. KB § PATTERNS/common/claude-md-router-discipline.md.")
     parser.add_argument("--check-agent-format", action="store_true", help="Keeper: every .claude/agents/<name>.md has valid required frontmatter (name: matching filename + description: + EXPLICIT tools:). Omitting `tools:` inherits ~400 deferred tool names (KB § PATTERNS/dispatch-engineer-tuning.md).")
     parser.add_argument("--check-agent-archetype-contract", action="store_true", help="Keeper: advisor agents (architect/security/compliance-reviewer) declare NO Edit/Write in tools: (read-only contract enforced at the tool layer). Executor agents (backend-engineer/frontend-engineer/devops-engineer/product-engineer) body references `product-engineer` protocol.")
-    parser.add_argument("--refresh-keeper-cache", action="store_true", help="Refresh the local keeper-pattern cache (.claude/cache/keeper-patterns.sqlite) from compliance.py + tests. Mirrors the keepers so doc-authoring agents can lookup patterns BEFORE authoring (avoid gated rework). Pair --force to bypass the in-sync short-circuit. Auto-run by pre-commit on compliance.py change; lazy-rebuilt on query-time source_sha mismatch. KB § PATTERNS/keeper-pattern-cache.md.")
+    parser.add_argument("--refresh-keeper-cache", action="store_true", help="Refresh the local keeper-pattern cache (<git-common-dir>/noctusai/cache/keeper-patterns.sqlite) from compliance.py + tests. Mirrors the keepers so doc-authoring agents can lookup patterns BEFORE authoring (avoid gated rework). Pair --force to bypass the in-sync short-circuit. Auto-run by pre-commit on compliance.py change; lazy-rebuilt on query-time source_sha mismatch. KB § PATTERNS/keeper-pattern-cache.md.")
     parser.add_argument("--check-agent-names-resolve", action="store_true", help="Keeper: agent names on methodology surfaces (.claude/**, KB, CLAUDE.md, CONTRACT*.md; subagent_type values, .claude/agents/<name>.md paths, backticked role-shaped names) must resolve to .claude/agents/<name>.md; deprecated aliases (`deprecated:` frontmatter) warn with the retirement note. MCP keeper check_agent_names_resolve.")
     parser.add_argument("--keeper-pattern-lookup", metavar="KEEPER_OR_FILE", help="Query the keeper-pattern cache by keeper-name substring OR file path (e.g. .claude/agents/devops-engineer.md → agent-format + agent-archetype). Print matching pattern rows. The keeper-check-before-doc'ing discipline starts here.")
     parser.add_argument("--check-keeper-cache-freshness", action="store_true", help="Keeper: the local cache must mirror compliance.py — cache_meta.source_sha must equal sha256(compliance.py). Severity high. Pre-commit gate (auto-refresh) + standalone CLI check. Run --refresh-keeper-cache to fix. (Pair --force with --refresh-keeper-cache to rebuild even when in-sync; the existing --force flag is shared.)")
-    parser.add_argument("--refresh-agent-context-cache", action="store_true", help="Refresh the local agent-context cache (.claude/cache/agent-context.sqlite) from .claude/agents/*.md + each agent's owns_kb-declared KB paths. At dispatch, an agent's compact bundle (frontmatter + body + per-owned-KB extract) replaces N Reads. Per-agent bundle_sha guards in-sync agents; --force rebuilds anyway. Pair with --agent <name> to limit scope. Auto-run by pre-commit on agent.md OR owned-KB change. KB § PATTERNS/agent-context-architecture.md.")
+    parser.add_argument("--refresh-agent-context-cache", action="store_true", help="Refresh the local agent-context cache (<git-common-dir>/noctusai/cache/agent-context.sqlite) from .claude/agents/*.md + each agent's owns_kb-declared KB paths. At dispatch, an agent's compact bundle (frontmatter + body + per-owned-KB extract) replaces N Reads. Per-agent bundle_sha guards in-sync agents; --force rebuilds anyway. Pair with --agent <name> to limit scope. Auto-run by pre-commit on agent.md OR owned-KB change. KB § PATTERNS/agent-context-architecture.md.")
     parser.add_argument("--agent-context", metavar="AGENT_NAME", help="Print the compact agent-context bundle for an agent — frontmatter + body + per-owned-KB compact extract. Lazy-rebuilds on bundle_sha mismatch.")
     parser.add_argument("--agent", metavar="AGENT_NAME", help="(scope flag) Limit --refresh-agent-context-cache to a single agent. No-op without --refresh-agent-context-cache.")
     parser.add_argument("--check-agent-context-cache-freshness", action="store_true", help="Keeper: the agent-context cache must mirror each agent's bundle_sha = sha256(agent.md ∪ owned_kb files). Severity high. Pre-commit gate (auto-refresh) + standalone CLI check. Run --refresh-agent-context-cache to fix.")
-    parser.add_argument("--refresh-auto-improvement-cache", action="store_true", help="Refresh the local auto-improvement cache (.claude/cache/auto-improvement.sqlite) from project-history/auto-improvement.ndjson. The scoped-auto-improvement system's mirror leg. Tech-leads / agents consult this cache BEFORE editing a doc/agent to surface relevant past observations. Auto-run by pre-commit on ndjson change. KB § PATTERNS/scoped-auto-improvement.md.")
+    parser.add_argument("--refresh-auto-improvement-cache", action="store_true", help="Refresh the local auto-improvement cache (<git-common-dir>/noctusai/cache/auto-improvement.sqlite) from project-history/auto-improvement.ndjson. The scoped-auto-improvement system's mirror leg. Tech-leads / agents consult this cache BEFORE editing a doc/agent to surface relevant past observations. Auto-run by pre-commit on ndjson change. KB § PATTERNS/scoped-auto-improvement.md.")
     parser.add_argument("--auto-improvement-propose-resolve-when", action="store_true", help="One-off backfill: propose resolve_when for OPEN auto-improvement rows that have none (superseded_by / path_exists signals). Dry-run by default: prints counts + 10 samples. Add --apply to rewrite the ledger (tech-lead only). KB § PATTERNS/common/scoped-auto-improvement.md.")
     parser.add_argument("--auto-improvement-sweep", action="store_true", help="Learning-lifecycle sweep of the auto-improvement ledger: expire unpromoted s1 groups below the confidence floor / past the age limit and revive recurred ones, by APPENDING learning-event rows with a reason (nothing deleted). Dry-run by default (prints counts); add --apply to append. MCP: noctus.dev.auto_improvement_sweep. KB § PATTERNS/common/methodology-codification-pipeline.md.")
     parser.add_argument("--auto-improvement-query", metavar="TARGET", help="Consult the auto-improvement cache for a target (path substring) — the consult-before-editing discipline. Returns most-recent-first list of surfaced drift/improvement observations relevant to that doc/agent.")
@@ -500,10 +500,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--settle-structural-caches", action="store_true", help="Heal-on-contact: refresh any STALE zero-OpenAI STRUCTURAL cache (keeper-patterns / agent-context / auto-improvement / noc-graph) — only-stale + source_sha-guarded (no-op when fresh). Closes the post-merge-FF / out-of-commit-append / Tier-1-cross-tree staleness gaps no event-hook can catch. Embedding caches untouched (OpenAI cost). KB § PATTERNS/common/cache-auto-freshness.md.")
     parser.add_argument("--check-skills-listed-in-router", action="store_true", help="Keeper sub-leg of check_eight_way_sync: every .claude/skills/<name>/ MUST be referenced in CLAUDE.md §2 'Procedure skills' line; every skill named in CLAUDE.md MUST exist on disk. Severity high.")
     parser.add_argument("--check-commands-listed-in-router", action="store_true", help="Keeper sub-leg of check_eight_way_sync: every .claude/commands/<name>.md MUST be referenced in CLAUDE.md §2 'Slash commands' line; every command named in CLAUDE.md MUST exist on disk. Severity high.")
-    parser.add_argument("--refresh-kb-embeddings", action="store_true", help="Re-populate the local KB embeddings cache (.claude/cache/kb-embeddings.sqlite) from KNOWLEDGE-BASE/**/*.md. Embeds via OpenAI text-embedding-3-small through noctusai_lib.integrations.llm (no new external dep). ADDITIVE discovery layer — does not replace owns_kb / INDEX.md / grep. KB § PATTERNS/common/kb-vector-search.md.")
-    parser.add_argument("--refresh-memory-embeddings", action="store_true", help="Re-populate the local memory-embeddings cache (.claude/cache/memory-embeddings.sqlite) from the out-of-repo agent memory dir (`~/.claude/projects/<workspace>/memory/`). Per-file source_sha skip. KB § PATTERNS/common/memory-embeddings.md.")
+    parser.add_argument("--reembed", action="store_true", help="With --refresh-{kb,code,memory,corpus}-embeddings: re-embed text the cache ALREADY holds (paid). Without it --force re-checks every file but reuses vectors by content address (sha256(chunk text) + embedding model); only a model change or this flag pays twice. KB § PATTERNS/common/vectorize-embed-cache-framework.md.")
+    parser.add_argument("--refresh-kb-embeddings", action="store_true", help="Re-populate the local KB embeddings cache (<git-common-dir>/noctusai/cache/kb-embeddings.sqlite) from KNOWLEDGE-BASE/**/*.md. Embeds via OpenAI text-embedding-3-small through noctusai_lib.integrations.llm (no new external dep). ADDITIVE discovery layer — does not replace owns_kb / INDEX.md / grep. KB § PATTERNS/common/kb-vector-search.md.")
+    parser.add_argument("--refresh-memory-embeddings", action="store_true", help="Re-populate the local memory-embeddings cache (<git-common-dir>/noctusai/cache/memory-embeddings.sqlite) from the out-of-repo agent memory dir (`~/.claude/projects/<workspace>/memory/`). Per-file source_sha skip. KB § PATTERNS/common/memory-embeddings.md.")
     parser.add_argument("--memory-search", metavar="QUERY", help="Semantic search over agent memory. Returns top-K chunks by cosine similarity. Pair --top-k N.")
-    parser.add_argument("--refresh-corpus-embeddings", action="store_true", help="Re-populate the local corpus-embeddings cache (.claude/cache/corpus-embeddings.sqlite) from CHANGELOG.md + templates/ + .claude/agents/*.md FULL body + .claude/skills/**/SKILL.md + PROJECT-HISTORY.md. KB § PATTERNS/common/corpus-embeddings.md.")
+    parser.add_argument("--refresh-corpus-embeddings", action="store_true", help="Re-populate the local corpus-embeddings cache (<git-common-dir>/noctusai/cache/corpus-embeddings.sqlite) from CHANGELOG.md + templates/ + .claude/agents/*.md FULL body + .claude/skills/**/SKILL.md + PROJECT-HISTORY.md. KB § PATTERNS/common/corpus-embeddings.md.")
     parser.add_argument("--corpus-search", metavar="QUERY", help="Semantic search over the in-repo corpus (heterogeneous; pair --source-type to scope to changelog/template/agent/skill/history).")
     parser.add_argument("--source-type", metavar="TYPE", help="With --corpus-search: scope to one source type (changelog/template/agent/skill/history).")
     parser.add_argument("--check-memory-embeddings-cache-freshness", action="store_true", help="Keeper: memory-embeddings cache source_sha matches the on-disk memory dir. KB § PATTERNS/common/memory-embeddings.md.")
@@ -511,11 +512,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--kb-search", metavar="QUERY", help="Semantic search over the KB — embeds the query, returns top-K KB chunks by cosine similarity. Use for fuzzy-intent queries where exact terminology is unknown. For named patterns, use grep + INDEX.md.")
     parser.add_argument("--top-k", type=int, default=5, help="Number of results to return for --kb-search (default 5).")
     parser.add_argument("--check-kb-embeddings-cache-freshness", action="store_true", help="Keeper: KB embeddings cache should mirror each KB doc's sha256. Severity WARNING (not high) — vector search is advisory; stale cache degrades discovery but never breaks correctness. Auto-refresh in pre-commit on KB doc change.")
-    parser.add_argument("--refresh-code-embeddings", action="store_true", help="Re-populate the local code embeddings cache (.claude/cache/code-embeddings.sqlite) from the tracked source roots (mcp/, noctusai_lib/, products/seed/). Python files chunked at module-level FunctionDef/AsyncFunctionDef/ClassDef via stdlib ast; TS/TSX one chunk per file. ADDITIVE discovery layer — does not replace grep / scan_recurrence. KB § CONTEXT/PATTERNS/common/code-embeddings.md.")
-    parser.add_argument("--refresh-noc-graph", action="store_true", help="Rebuild the noc-graph cache (.claude/cache/noc-graph.sqlite) — the 8th keeper-mirror cache. Aggregates code (AST) + KB + harness (.claude/agents+skills+commands) + landscape (CLAUDE.md+CLAUDE/+CONTEXTUALIZE.md) + memory + cli flags + auto-improvement events into a structured graph. Per-aggregate-source-sha skip when in-sync. Also re-derives .noc-graph/{graph.json,graph.html,REPORT.md}. KB § PATTERNS/architect/noc-graph.md.")
+    parser.add_argument("--refresh-code-embeddings", action="store_true", help="Re-populate the local code embeddings cache (<git-common-dir>/noctusai/cache/code-embeddings.sqlite) from the tracked source roots (mcp/, noctusai_lib/, products/seed/). Python files chunked at module-level FunctionDef/AsyncFunctionDef/ClassDef via stdlib ast; TS/TSX one chunk per file. ADDITIVE discovery layer — does not replace grep / scan_recurrence. KB § CONTEXT/PATTERNS/common/code-embeddings.md.")
+    parser.add_argument("--refresh-noc-graph", action="store_true", help="Rebuild the noc-graph cache (<git-common-dir>/noctusai/cache/noc-graph.sqlite) — the 8th keeper-mirror cache. Aggregates code (AST) + KB + harness (.claude/agents+skills+commands) + landscape (CLAUDE.md+CLAUDE/+CONTEXTUALIZE.md) + memory + cli flags + auto-improvement events into a structured graph. Per-aggregate-source-sha skip when in-sync. Also re-derives .noc-graph/{graph.json,graph.html,REPORT.md}. KB § PATTERNS/architect/noc-graph.md.")
     parser.add_argument("--check-noc-graph-cache-freshness", action="store_true", help="Keeper: noc-graph cache aggregate_source_sha matches the live aggregate over (code corpus + KB + harness + landscape + memory + cli + history). KB § PATTERNS/architect/noc-graph.md.")
     parser.add_argument("--check-graph-extractor-corpus-sanity", action="store_true", help="Keeper (warning severity): light corpus floor-checks on the noc-graph cache content — node/edge kind floors that catch a buggy extractor producing a fresh-but-wrong cache. Paired with test_graph_extractor_correctness.py (full regression). KB § PATTERNS/common/extractor-correctness-vs-mirror.md.")
     parser.add_argument("--check-cache-uses-locking-helper", action="store_true", help="Keeper (high severity): every SQLite cache connection must route through cache_backend.apply_locking_pragmas (WAL + busy_timeout), not a raw inline `PRAGMA journal_mode=WAL`. Guards the writer-contention regression fixed 2026-05-30. KB § PATTERNS/common/cache-locking-discipline.md.")
+    parser.add_argument("--check-embed-provider-outside-seam", action="store_true", help="Keeper (warning): no embedding provider call (generate_embeddings_batch / embed_batch_sync / generate_embedding) in mcp/ outside the content-addressed corpus engine (_embedding_corpus.py; vectorize.py for the cache-less single embed). A cache that embeds itself bypasses reuse and re-pays for text already cached. KB § PATTERNS/common/vectorize-embed-cache-framework.md.")
     parser.add_argument("--check-embed-funnel-self-configures", action="store_true", help="Keeper (high severity): every direct generate_embedding() call in tools/ must self-configure the LLM (ensure_llm_configured) in the same funnel — the live MCP server never calls configure_llm() at startup. Guards the recurring 'LLM not configured' embed-funnel drift (patched reactively for embed_sync 2026-05-30 + embed_text 2026-05-31). KB § PATTERNS/common/funnel-self-satisfies-preconditions.md.")
     parser.add_argument("--code-search", metavar="QUERY", help="Semantic search over the code corpus — embeds the query, returns top-K matching code symbols by cosine similarity. Use for fuzzy-intent queries ('find helpers that extract a phone number') where exact identifiers are unknown.")
     parser.add_argument("--check-code-embeddings-cache-freshness", action="store_true", help="Keeper: code embeddings cache should mirror each source file's sha256. Severity WARNING (advisory layer). Auto-refresh in pre-commit on staged .py/.ts/.tsx change.")
@@ -1874,7 +1876,7 @@ def main():
                 sys.exit(0)
             _ensure_llm_configured()
             from tools.noctus.dev import memory_embeddings as mee
-        r = mee.refresh(force=args.force)
+        r = mee.refresh(force=args.force, reembed=args.reembed)
         if r.get("status") == "no-memory-dir":
             print(f"  {YELLOW}⚠ {r.get('message', 'memory dir not found')}{RESET}")
         elif r["status"] == "in-sync":
@@ -1882,7 +1884,7 @@ def main():
         elif r.get("status") == "quota_exhausted":
             print(f"  {YELLOW}⚠ memory embeddings refresh ABORTED — provider quota exhausted (insufficient_quota). Cache untouched; top up the OpenAI account.{RESET}")
         else:
-            print(f"  {GREEN}✓ memory embeddings cache rebuilt — {r['rows_written']} chunks across {len(r['refreshed'])} doc(s).{RESET}")
+            print(f"  {GREEN}✓ memory embeddings cache rebuilt — {r['rows_written']} chunks across {len(r['refreshed'])} doc(s) — {r.get('embedded_chunks', 0)} embedded (paid), {r.get('reused_chunks', 0)} reused (free).{RESET}")
             if r["errors"]:
                 print(f"  {YELLOW}⚠ {len(r['errors'])} error(s):{RESET}")
                 for e in r["errors"][:5]:
@@ -1913,13 +1915,13 @@ def main():
                 sys.exit(0)
             _ensure_llm_configured()
             from tools.noctus.dev import corpus_embeddings as cee
-        r = cee.refresh(force=args.force)
+        r = cee.refresh(force=args.force, reembed=args.reembed)
         if r["status"] == "in-sync":
             print(f"  {GREEN}✓ corpus embeddings cache in-sync ({len(r['skipped'])} doc(s); --force to rebuild).{RESET}")
         elif r.get("status") == "quota_exhausted":
             print(f"  {YELLOW}⚠ corpus embeddings refresh ABORTED — provider quota exhausted (insufficient_quota). Cache untouched; top up the OpenAI account.{RESET}")
         else:
-            print(f"  {GREEN}✓ corpus embeddings cache rebuilt — {r['rows_written']} chunks across {len(r['refreshed'])} doc(s).{RESET}")
+            print(f"  {GREEN}✓ corpus embeddings cache rebuilt — {r['rows_written']} chunks across {len(r['refreshed'])} doc(s) — {r.get('embedded_chunks', 0)} embedded (paid), {r.get('reused_chunks', 0)} reused (free).{RESET}")
             if r["errors"]:
                 print(f"  {YELLOW}⚠ {len(r['errors'])} error(s):{RESET}")
                 for e in r["errors"][:5]:
@@ -1950,13 +1952,13 @@ def main():
                 sys.exit(0)
             _ensure_llm_configured()
             from tools.noctus.dev import kb_embeddings as kbe
-        r = kbe.refresh(force=args.force)
+        r = kbe.refresh(force=args.force, reembed=args.reembed)
         if r["status"] == "in-sync":
             print(f"  {GREEN}✓ kb embeddings cache in-sync ({len(r['skipped'])} doc(s); --force to rebuild).{RESET}")
         elif r.get("status") == "quota_exhausted":
             print(f"  {YELLOW}⚠ kb embeddings refresh ABORTED — provider quota exhausted (insufficient_quota). Cache untouched; top up the OpenAI account.{RESET}")
         else:
-            print(f"  {GREEN}✓ kb embeddings cache rebuilt — {r['rows_written']} chunks across {len(r['refreshed'])} doc(s).{RESET}")
+            print(f"  {GREEN}✓ kb embeddings cache rebuilt — {r['rows_written']} chunks across {len(r['refreshed'])} doc(s) — {r.get('embedded_chunks', 0)} embedded (paid), {r.get('reused_chunks', 0)} reused (free).{RESET}")
             if r["errors"]:
                 print(f"  {YELLOW}⚠ {len(r['errors'])} error(s):{RESET}")
                 for e in r["errors"][:5]:
@@ -2003,13 +2005,13 @@ def main():
                 sys.exit(0)
             _ensure_llm_configured()
             from tools.noctus.dev import code_embeddings as ce
-        r = ce.refresh(force=args.force)
+        r = ce.refresh(force=args.force, reembed=args.reembed)
         if r["status"] == "in-sync":
             print(f"  {GREEN}✓ code embeddings cache in-sync ({len(r['skipped'])} file(s); --force to rebuild).{RESET}")
         elif r.get("status") == "quota_exhausted":
             print(f"  {YELLOW}⚠ code embeddings refresh ABORTED — provider quota exhausted (insufficient_quota). Cache untouched; top up the OpenAI account.{RESET}")
         else:
-            print(f"  {GREEN}✓ code embeddings cache rebuilt — {r['rows_written']} chunks across {len(r['refreshed'])} file(s).{RESET}")
+            print(f"  {GREEN}✓ code embeddings cache rebuilt — {r['rows_written']} chunks across {len(r['refreshed'])} file(s) — {r.get('embedded_chunks', 0)} embedded (paid), {r.get('reused_chunks', 0)} reused (free).{RESET}")
             if r["errors"]:
                 print(f"  {YELLOW}⚠ {len(r['errors'])} error(s):{RESET}")
                 for e in r["errors"][:5]:
@@ -2086,6 +2088,16 @@ def main():
         print(f"  {RED}✗ {len(issues)} raw-WAL cache connection(s) — use cache_backend.apply_locking_pragmas:{RESET}")
         for i in issues:
             print(f"    {RED}[{i['severity']}]{RESET} {i['file']}:{i.get('line','?')} — {i['issue']}")
+        sys.exit(1)
+    elif args.check_embed_provider_outside_seam:
+        from tools.noctus.dev.compliance import check_embed_provider_outside_seam
+        issues = check_embed_provider_outside_seam()
+        if not issues:
+            print(f"  {GREEN}✓ no embedding provider call outside the content-addressed corpus seam.{RESET}")
+            sys.exit(0)
+        print(f"  {YELLOW}⚠ {len(issues)} embedding provider call(s) outside the corpus seam — they bypass content-addressed reuse:{RESET}")
+        for i in issues:
+            print(f"    {YELLOW}[{i['severity']}]{RESET} {i['file']}:{i.get('line','?')} — {i['issue']}")
         sys.exit(1)
     elif args.check_embed_funnel_self_configures:
         from tools.noctus.dev.compliance import check_embed_funnel_self_configures

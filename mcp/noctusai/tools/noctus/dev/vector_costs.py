@@ -156,8 +156,14 @@ def log_refresh_batch(
     source_ref: str | None = None,
     actual_tokens: int | None = None,
     actual_cost_usd: float | None = None,
+    reused_chunks: int | None = None,
 ) -> dict:
     """Append one NDJSON row to the vector-costs ledger.
+
+    `chunk_count` is the number of chunks actually EMBEDDED (paid for);
+    `reused_chunks` (content-addressed reuse, 2026-12-09) is how many rows were
+    served from vectors the cache already held — recorded alongside so the
+    saving is measurable. Older rows without it read back as 0.
 
     If `cost_estimate_usd` is None it is derived from `estimated_tokens` and
     the built-in cost table.
@@ -191,6 +197,8 @@ def log_refresh_batch(
         "actual_cost_usd": actual_cost_usd,
         "source_ref": source_ref,
     }
+    if reused_chunks is not None:
+        row["reused_chunks"] = int(reused_chunks)
     # Always the SPOOL, never the tracked ledger — see SPOOL_PATH. The caller may
     # be running at any point in the git lifecycle (mid-session, or inside pre-push
     # after the refs are negotiated); only pre-commit is allowed to move a row into

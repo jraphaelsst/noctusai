@@ -1081,6 +1081,15 @@
    "class": "unmeasured",
    "telemetry": "NONE yet - runs in the validate/CI sweep (NOC-REMEDIATE[gate-telemetry]: per-run events)"
   },
+  "keeper:check-embed-provider-outside-seam": {
+   "mechanism": "api: mcp/noctusai/tools/noctus/dev/_embedding_corpus.py replace_path_chunks / resolve_vectors (the one content-addressed embed path every cache refresh routes through)",
+   "owner": "tooling-engineer",
+   "placement": "warn",
+   "standard": "",
+   "new": true,
+   "declared": "2026-12-09",
+   "source": "owner rule 2026-12-09: paid compute never repeats for identical input; a new cache must not bypass reuse"
+  },
   "keeper:check-engineer-slice-scored": {
    "severity": "",
    "kind": "keeper",
@@ -4172,6 +4181,18 @@
    "branch": "feat/spec-trace-gates",
    "gates": [
     "merge-path:spike-track"
+   ]
+  },
+  {
+   "id": "D54",
+   "decision": "content-addressed embedding reuse is guaranteed by the tool, not by agents remembering",
+   "home": "owner rule 2026-12-09: paid compute never repeats for identical input; a new cache must not bypass reuse",
+   "construction": "api: mcp/noctusai/tools/noctus/dev/_embedding_corpus.py replace_path_chunks / resolve_vectors (the one content-addressed embed path every cache refresh routes through)",
+   "gate": "keeper:check-embed-provider-outside-seam",
+   "telemetry": "cli exit wrapper -> guard-events.ndjson",
+   "branch": "pending:keeper:check-embed-provider-outside-seam",
+   "gates": [
+    "keeper:check-embed-provider-outside-seam"
    ]
   }
  ]
