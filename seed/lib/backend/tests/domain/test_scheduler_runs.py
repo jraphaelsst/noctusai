@@ -139,6 +139,16 @@ def test_error_text_is_redacted_and_capped():
     assert sanitize_error(None) is None
 
 
+def test_error_text_redacts_secret_keys_that_follow_an_underscore_word():
+    """`\\b` does not split `access_token` / `client_secret` (the underscore is a word character), so those used to pass through."""
+    raw = ("url '/v1/ads?access_token=FAKEVALUE111&limit=5' client_secret=FAKEVALUE222 refresh_token: FAKEVALUE333 "
+           "https://x/y?key=FAKEVALUE444 x-api-key=FAKEVALUE555 db_password=FAKEVALUE666")
+    out = sanitize_error(raw)
+    for n in range(111, 667, 111):
+        assert f"FAKEVALUE{n}" not in out
+    assert "limit=5" in out  # the rest of the text is kept
+
+
 def test_factory_without_core_client_is_the_fake():
     assert isinstance(make_run_ledger("p", None), FakeRunLedger)
     assert isinstance(make_run_ledger("p", lambda: None), SupabaseRunLedger)
