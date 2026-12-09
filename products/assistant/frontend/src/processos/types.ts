@@ -64,6 +64,8 @@ export interface Catalogo {
   origens_financiamento: Opcao[];
   /** Where the credit was approved (`credito_aprovado_origem`): a financed proposal is never registered without it. */
   origens_credito?: Opcao[];
+  /** The clerk of a cash sale (`escrevente`): dorival / antonio / do_cliente / outro, as the server serves them. */
+  escreventes?: Opcao[];
   formas_pagamento: Opcao[];
   quem_pediu: Opcao[];
   /** Each track with its stage fields: the label and the wire type of every `trilhas[x].campos` entry come from here. */
@@ -272,6 +274,8 @@ export interface ProcessoFicha {
   vendedor: { nome: string } | null;
   corretor: PessoaRef;
   valor_proposto_centavos: number | null;
+  /** The clerk of a CASH sale; `nome` is the typed name when `codigo` is "outro". `null` = none chosen (it is optional). */
+  escrevente?: { codigo: string; rotulo: string; nome: string | null } | null;
   etapa_principal: EtapaPrincipal;
   regua: ReguaItem[];
   trilhas: Record<string, TrilhaFicha>;
@@ -279,7 +283,7 @@ export interface ProcessoFicha {
   concorrentes: { processo_id: string; lado_atual: string; valor_proposto_centavos: number }[];
   participantes_total: number;
   nao_vistos: number;
-  pode: { aprovar_minuta: boolean; exportar_pasta: boolean; conceder_acesso: boolean; encerrar: boolean };
+  pode: { aprovar_minuta: boolean; exportar_pasta: boolean; conceder_acesso: boolean; encerrar: boolean; definir_escrevente?: boolean };
   agora: Agora | null;
   passos_possiveis: Passo[];
 }

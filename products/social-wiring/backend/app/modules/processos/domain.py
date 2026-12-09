@@ -171,6 +171,7 @@ class Processo:
     encerramento: Optional[dict[str, Any]] = None
     arquivado: bool = False                       # migration 409: out of every list/metric, property freed; the state above is untouched
     ocupa_imovel: bool = False                    # holds its property (accepted / reopened, until cancelled / refused / withdrawn / retired): what unarchiving restores
+    escrevente: Optional[dict[str, Any]] = None   # {codigo, nome_texto_id}: the clerk of a CASH sale (`proposta_registrada` / `escrevente_definido`); dropped when the form turns financed
     arquivamento: Optional[dict[str, Any]] = None  # {motivo_texto_id, em, por} of the archiving in force
     participantes: dict[str, Participant] = field(default_factory=dict)
     eventos: list[EventoVisto] = field(default_factory=list)
@@ -214,6 +215,10 @@ def _apply(p: Processo, e: StoredEvent) -> None:
         p.forma, p.comprador_texto_id, p.criado_em = d.get("forma"), d.get("comprador_texto_id"), e.occurred_at
         p.rodadas = [Rodada(1, "comprador", d["composicao"], d.get("validade"), e.occurred_at, ator, banco_texto_id=d.get("banco_texto_id"))]
         p.proxima_acao_proposta = d.get("proxima_acao")
+        p.escrevente = d.get("escrevente") or None
+        return
+    if t == "escrevente_definido":
+        p.escrevente = {"codigo": d["codigo"], "nome_texto_id": d.get("nome_texto_id")} if d.get("codigo") else None
         return
     if t == "contrato_versao_gerada":
         p.minuta_versoes.append({"n": int(d["versao_n"]), "em": e.occurred_at, "por": ator, "documento_id": d.get("documento_id")})
@@ -231,11 +236,15 @@ def _apply(p: Processo, e: StoredEvent) -> None:
         p.rodadas.append(Rodada(len(p.rodadas) + 1, d["lado"], d["composicao"], d.get("validade"), e.occurred_at, ator, banco_texto_id=d.get("banco_texto_id")))
         if d.get("forma"):
             p.forma = d["forma"]
+            if p.forma != "a_vista":
+                p.escrevente = None                 # a financed sale has no clerk of ours: the form switch drops it
     elif t == "proposta_expirada" and p.rodadas:
         p.rodadas[-1].resposta, p.rodadas[-1].respondida_em = "expirada", e.occurred_at
     elif t == "proposta_aceita":
         p.ocupa_imovel = True
         p.modalidade, p.composicao_final = d["modalidade"], d["composicao"]
+        if d["modalidade"] != "a_vista":
+            p.escrevente = None
         p.banco_texto_id_final = d.get("banco_texto_id") or (p.rodadas[-1].banco_texto_id if p.rodadas else None)    # accepted as offered: the round's own
         if p.rodadas:
             p.rodadas[-1].resposta, p.rodadas[-1].respondida_em = "aceita", e.occurred_at
@@ -606,7 +615,7 @@ def _sem_texto_livre(comp: dict[str, Any]) -> dict[str, Any]:
 ACESSO_DO_EVENTO: dict[str, str] = {
     "contraproposta_do_vendedor_registrada": "corretor_p", "contraproposta_do_comprador_registrada": "corretor_p",
     "proposta_reenviada": "corretor_p", "comentario_adicionado": "corretor_p", "processo_reaberto": "dono",
-    "processo_arquivado": "dono", "processo_desarquivado": "dono",
+    "processo_arquivado": "dono", "processo_desarquivado": "dono", "escrevente_definido": "corretor_p",
 }
 
 
@@ -715,15 +724,39 @@ def decidir_criacao(body: Mapping[str, Any], caller: Caller, ctx: Ctx, processo_
     _texto(ctx, d, "comprador_telefone", "comprador_telefone", body.get("comprador_telefone"))
     _texto(ctx, d, "comprador_documento", "comprador_documento", body.get("comprador_documento"))
     banco_txt = _texto(ctx, d, "banco_texto", "banco_texto", body["composicao"].get("banco_texto")) if comp.get("banco") == "outro" else None
+    escrevente = _escrevente(ctx, d, body.get("escrevente"), forma)
     dono = _donos_ou_erro(ctx)
     d.eventos.append(("proposta_registrada", {
         "para": para, "imovel_codigo": ctx.imovel["codigo"], "corretor_user_id": corretor, "forma": forma,
         "validade": body.get("validade"), "composicao": _sem_texto_livre(comp), "comprador_texto_id": comprador,
-        "condicoes_texto_id": condicoes, "banco_texto_id": banco_txt, "origem": "corretor" if not caller.is_staff else "equipe",
+        "condicoes_texto_id": condicoes, "banco_texto_id": banco_txt, "origem": "corretor" if not caller.is_staff else "equipe", "escrevente": escrevente,
         "proxima_acao": _meta_proxima(dono, "avaliar_proposta", _mais_dias(ctx.hoje, 1)),
     }))
     d.eventos.append(("acesso_concedido", {"user_id": corretor, "papel": PAPEL_PARTICIPANTE}))
     d.avisos.append(AvisoPedido("proposta_registrada", tuple(ctx.donos), ctx.imovel["codigo"]))
+    return d
+
+
+def _escrevente(ctx: Ctx, d: Decisao, valor: Optional[Mapping[str, Any]], forma: Optional[str]) -> Optional[dict[str, Any]]:
+    """The clerk of a CASH sale as `{codigo, nome_texto_id}`; None when absent. A financed sale refuses it (never silently dropped)."""
+    if not valor or not valor.get("codigo"):
+        return None
+    if forma != "a_vista":
+        raise invalid("escrevente_so_a_vista", "O escrevente só vale para venda à vista. Tire o escrevente ou troque a forma para à vista.", chave="escrevente")
+    codigo, nome = str(valor["codigo"]), (valor.get("nome") or "").strip()
+    if codigo not in catalog.ESCREVENTES:
+        raise invalid("campo_invalido", "Escolha um escrevente da lista.", chave="escrevente.codigo")
+    if codigo == "outro" and not nome:
+        raise invalid("campo_invalido", "Informe o nome do escrevente.", chave="escrevente.nome")
+    if codigo != "outro" and nome:
+        raise invalid("campo_invalido", "O nome só vale quando o escrevente é \"Outro\".", chave="escrevente.nome")
+    return {"codigo": codigo, "nome_texto_id": _texto(ctx, d, "escrevente_nome", "escrevente_nome", nome) if nome else None}
+
+
+def _h_escrevente(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    d = Decisao()
+    e = _escrevente(ctx, d, body, p.modalidade or p.forma)
+    d.eventos.append((evento, {"codigo": e["codigo"], "nome_texto_id": e["nome_texto_id"]} if e else {"codigo": None}))
     return d
 
 
@@ -1036,7 +1069,7 @@ _HANDLERS = {
     "processo_encerrado": _h_encerrado, "processo_cancelado": _h_cancelado, "processo_reaberto": _h_reaberto,
     "processo_arquivado": _h_arquivado, "processo_desarquivado": _h_desarquivado,
     "comentario_adicionado": _h_comentario, "acesso_concedido": _h_acesso, "acesso_revogado": _h_acesso,
-    "proxima_acao_definida": _h_proxima_acao, "proxima_acao_removida": _h_proxima_acao,
+    "proxima_acao_definida": _h_proxima_acao, "proxima_acao_removida": _h_proxima_acao, "escrevente_definido": _h_escrevente,
     "campos_da_trilha_atualizados": _h_campos, pack.CORRECAO_EVENT: _h_correcao,
 }
 

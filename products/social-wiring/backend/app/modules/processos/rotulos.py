@@ -149,7 +149,7 @@ EVENTOS: dict[str, str] = {
     "nota_fiscal_solicitada": "Nota fiscal pedida", "nota_fiscal_emitida": "Nota fiscal emitida",
     # data / cross-cutting
     "campos_da_trilha_atualizados": "Dados da etapa atualizados", "proxima_acao_definida": "Próximo passo definido",
-    "proxima_acao_removida": "Próximo passo removido", "comentario_adicionado": "Recado da equipe", "comentario_publicado": "Recado ao corretor",
+    "proxima_acao_removida": "Próximo passo removido", "escrevente_definido": "Escrevente definido", "comentario_adicionado": "Recado da equipe", "comentario_publicado": "Recado ao corretor",
     "documento_anexado": "Arquivo enviado", "documento_vinculado": "Arquivo ligado a uma etapa", "documento_marcado": "Documento marcado",
     "acesso_concedido": "Acesso concedido", "acesso_revogado": "Acesso retirado", "apontamento_registrado": "Apontamento registrado",
     "apontamento_decidido": "Apontamento decidido", "subetapa_corrigida": "Etapa corrigida à mão", "financeiro_atualizado": "Financeiro atualizado",
@@ -215,7 +215,7 @@ OPCOES: dict[str, str] = {
     "na_entrega_das_certidoes_dos_vendedores": "Na entrega das certidões dos vendedores",
     "na_assinatura_do_contrato_de_financiamento": "Na assinatura do contrato do financiamento",
     "banco_do_brasil": "Banco do Brasil", "bradesco": "Bradesco", "c6": "C6 Bank", "caixa": "Caixa", "inter": "Inter", "itau": "Itaú",
-    "outro": "Outro", "santander": "Santander", "d4sign": "Assinatura eletrônica", "presencial": "Presencial",
+    "outro": "Outro", "dorival": "Dorival", "antonio": "Antônio", "do_cliente": "Escrevente do cliente", "santander": "Santander", "d4sign": "Assinatura eletrônica", "presencial": "Presencial",
     "a_vista": "À vista", "financiado": "Financiado", "fgts": "Com FGTS", "permuta": "Permuta", "parcelado": "Parcelado",
     "comprador": "Comprador", "vendedor": "Vendedor", "advogado_comprador": "Advogado do comprador",
     "advogado_vendedor": "Advogado do vendedor", "interno": "Equipe interna", "fisico": "Físico", "digital": "Digital",

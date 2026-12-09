@@ -56,6 +56,12 @@ class ComposicaoIn(StrictHttpModel):
     assinatura_financiamento_data: Data = None
 
 
+class EscreventeIn(StrictHttpModel):
+    """The clerk of a cash sale: a catalog code (`catalog.ESCREVENTES`) and, only for `outro`, the name."""
+    codigo: StrictStr = Field(min_length=1, max_length=40)
+    nome: Optional[StrictStr] = Field(default=None, max_length=120)
+
+
 class PropostaRegistradaIn(StrictHttpModel):
     imovel_codigo: StrictStr = Field(min_length=1, max_length=60)
     comprador_nome: StrictStr = Field(min_length=1, max_length=120)
@@ -66,6 +72,7 @@ class PropostaRegistradaIn(StrictHttpModel):
     composicao: ComposicaoIn
     comprador_telefone: Optional[StrictStr] = None
     comprador_documento: Optional[StrictStr] = None
+    escrevente: Optional[EscreventeIn] = None     # cash sales only (domain: 422 escrevente_so_a_vista); optional, can be set later
 
 
 class AvaliacaoIn(Base):
@@ -128,6 +135,12 @@ class ProximaAcaoIn(Base):
     texto: Optional[StrictStr] = Field(default=None, max_length=300)
 
 
+class EscreventeDefinidoIn(Base):
+    """`escrevente_definido`: set or change (or, with a null `codigo`, remove) the clerk of a cash sale."""
+    codigo: Optional[StrictStr] = Field(default=None, max_length=40)
+    nome: Optional[StrictStr] = Field(default=None, max_length=120)
+
+
 class ProximaAcaoRemovidaIn(Base):
     trilha: StrictStr
 
@@ -161,7 +174,7 @@ MODELOS: dict[str, type[Base]] = {
     "contraproposta_do_comprador_registrada": ContrapropostaIn, "proposta_expirada": ExpiradaIn, "proposta_renovada": RenovadaIn,
     "proposta_aceita": AceitaIn, "proposta_recusada": MotivoIn, "proposta_desistida": MotivoIn, "processo_encerrado": EncerradoIn,
     "processo_cancelado": MotivoIn, "processo_reaberto": ReabertoIn, "processo_arquivado": ReabertoIn, "processo_desarquivado": ReabertoIn, "comentario_adicionado": ComentarioIn, "acesso_concedido": AcessoIn,
-    "acesso_revogado": AcessoIn, "proxima_acao_definida": ProximaAcaoIn, "proxima_acao_removida": ProximaAcaoRemovidaIn,
+    "acesso_revogado": AcessoIn, "proxima_acao_definida": ProximaAcaoIn, "escrevente_definido": EscreventeDefinidoIn, "proxima_acao_removida": ProximaAcaoRemovidaIn,
     "campos_da_trilha_atualizados": CamposIn, "subetapa_corrigida": CorrecaoIn,
 }
 
