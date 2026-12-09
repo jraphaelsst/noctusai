@@ -446,17 +446,6 @@ inventory row), and a test that passed only because `CLAUDE_CODE_SESSION_ID` was
   stale-guardian takeover that may only resume or roll back; one plan hash per deploy window) are the ratified spec and are
   tracked as follow-ups; this section records what is built.
 
-## 7b · One watcher per GitHub run: handed to the steward means the requester stops watching (owner, 2026-11-16)
-
-Every session shares ONE GitHub REST quota (5000/h per account). On 2026-11-16 it ran dry at ~20:50Z: every `gh` call in every session returned 403 for ~25 min, the merge-queue watch included. Part of the drain was the same run watched twice, by the requester and by the steward.
-
-1. **Hand off with run ids.** A requester files the branch (`release_steward action=request`) or messages the steward with slug, head and `gh-run:<id>` for every run in flight.
-2. **Stop your watchers.** Once the steward confirms it watches those runs, the requester stops its own watchers on them (`TaskStop` the background `gh` waits, stop Monitors). It does not keep a second watcher "to be sure". The steward reports red/LANDED/EJECTED back, so a second watcher only spends quota.
-3. **The steward watches in one feed.** It polls every handed run from ONE watcher, at most one `gh run view <id> --json status,conclusion` per run per ≥120s. It never uses `gh run watch` (its default 3s tick drained the quota; keeper `check_gh_calls_via_seam`). Prefer the seam's conditional GET: an unchanged run is a free 304.
-4. **Requester exceptions.** It reads a run once when it needs the log of a red run the steward reported, or when its own engineer is still iterating on that branch and the steward was told to hold it. In that case the engineer watches it and the steward does not.
-
-Telemetry: `remote_run` rows carry `api_calls` + `rate_remaining_*` (`ci_verdict` seam). `gh api rate_limit` is free; check it before arming any watcher. Composes with § 7a.7 (handoff-and-end): a requester that has handed everything off ends its session.
-
 ## 7c · The handoff report: one structure, finished or not (owner, 2026-11-16)
 
 The owner closes a session the moment it says "the steward will handle the rest", so the handoff message must carry everything the steward needs to finish the work without the requester's context. It also has to stay short, because the steward holds many of them at once. One message, these blocks in this order, one line per item, and a block left out means "none":
@@ -497,6 +486,19 @@ Every session shares ONE GitHub REST quota (5000/h per account). On 2026-11-16 i
 
 Telemetry: `remote_run` rows carry `api_calls` + `rate_remaining_*` (`ci_verdict` seam). `gh api rate_limit` is free; check it before arming any watcher. Composes with § 7a.7 (handoff-and-end): a requester that has handed everything off ends its session.
 
+## 7d · Outcome notices: the requester learns without anyone remembering (owner, 2026-12-09)
+
+**Failure that made it mechanical.** Session 865d53be held 24 requests, every one `landed` by `auto-reconcile`, none ever `deployed`; lead-manual and the 2FA change were live from prod cut 9 (2026-12-08) and the requester knew only because it asked. The rule "message every requester at once" had been asked three times and lived only as an instruction. Triad (KB § PATTERNS/common/gate-methodology-sync.md), one change:
+
+| Leg | What | Where |
+|---|---|---|
+| **Construction** | Every outcome goes through ONE function, `release_notices.record_outcome`, that writes the `ack` AND queues the requester's notice: manual `ack`, `auto_reconcile`, `reconcile`. `deploy_image` (confirmed run) calls `record_deploy_outcomes`: every `landed` request whose `products` include the deployed product and whose delivery is **inside the revision that was deployed** (landed dev sha an ancestor, else the steward's own landed detector with the prod sha as base) becomes `deployed` (prod sha) or, on `rolled_back`/`rollback_failed`, `deploy_failed` - but only for a request the RESTORED image does not already hold (one already live from an earlier deploy is recorded `deployed` at the restored sha, never FAILED; an unreadable restored revision is `unverified`). `up_to_date` records `deployed` too (the result carries the running revision). A multi-product request becomes `deployed` only when every product has (`deploy_part` events). A request with no products is final at `landed`. Unjudgeable containment is listed under `steward_notices.unverified`, never guessed. | `tools/noctus/dev/release_notices.py` · `deploy_image.py` (`steward_notices` on the payload) |
+| **Delivery** | Every outcome writes its notice: ack, auto_reconcile, reconcile, withdraw, deploy_image. A manual `ack outcome=deployed|deploy_failed` REQUIRES `prod_sha=` (CLI `--steward-prod-sha`). Python cannot message another session (SendMessage is a model tool; there is no socket). So two pulls, one hook script `claude-guard-steward-notices.py`: **Stop** refuses to let the lease-holding steward end a turn while a notice is unsent, naming the requester's session and the exact line (map session to peer with `ListAgents`, `SendMessage`, then `release_steward action=notices op=sent slug=<slug>`); bounded to 5 blocks per notice and 48 h so a dead requester cannot hold it hostage. **SessionStart/UserPromptSubmit** injects the requester's own new outcomes as context and marks them seen, which reaches an idle or offline requester. Either clears the notice. | `.claude/settings.json` |
+| **Backstop** | `release_steward action=notices op=audit`: a request `landed` with products for over 6 h (`deadline_min=` overrides) whose product's prod image (latest `deployed`/`up_to_date` row of the deploys ledger) already contains it but has no `deployed` row. Names the fix. Unreadable revision/containment = `unmeasured`, neither green nor red. Run it in the daily-ops sweep and after any deploy done outside `deploy_image`. | `release_notices.deploy_audit` |
+| **Telemetry** | `action=notices` (list) returns `latency_report`: seconds from outcome to sent/seen per outcome kind (median/max), notices still open, notices that expired never told. Hook firings land in `guard-events.ndjson` (guard `steward-notices`). | `release_notices.NoticeQueue.latency_report` |
+
+**What still relies on a person:** the steward must actually SendMessage the line and run `op=sent` (the Stop hook forces it, it cannot do it); `sent` is attested, not verified; a deploy made outside `deploy_image` is caught only by the audit. **Never again answer a missed notice with a reminder: check the mechanism fired** (`action=notices`).
+
 ## 9 · Related
 
 `KB § PATTERNS/devops/merge-queue.md` (the queue this role feeds; §4 session
@@ -506,16 +508,3 @@ flock-lease pattern this reuses) · `KB § PATTERNS/devops/ship-consent-riders.m
 `KB § PATTERNS/common/gate-methodology-sync.md` · `KB § PATTERNS/common/orchestration-family-index.md` ·
 `KB § PATTERNS/architect/orchestration-craft-canon.md` (session↔session peer protocol) ·
 skills `noc-ship` · `noc-self-branch` · `noc-branch-dispatch`.
-
-## 7d · Outcome notices: the requester learns without anyone remembering (owner, 2026-12-09)
-
-**Failure that made it mechanical.** Session 865d53be held 24 requests, every one `landed` by `auto-reconcile`, none ever `deployed`; lead-manual and the 2FA change were live from prod cut 9 (2026-12-08) and the requester knew only because it asked. The rule "message every requester at once" had been asked three times and lived only as an instruction. Triad (KB § PATTERNS/common/gate-methodology-sync.md), one change:
-
-| Leg | What | Where |
-|---|---|---|
-| **Construction** | Every outcome goes through ONE function, `release_notices.record_outcome`, that writes the `ack` AND queues the requester's notice: manual `ack`, `auto_reconcile`, `reconcile`. `deploy_image` (confirmed run) calls `record_deploy_outcomes`: every `landed` request whose `products` include the deployed product and whose delivery is **inside the revision that was deployed** (landed dev sha an ancestor, else the steward's own landed detector with the prod sha as base) becomes `deployed` (prod sha) or, on `rolled_back`/`rollback_failed`, `deploy_failed`. A multi-product request becomes `deployed` only when every product has (`deploy_part` events). A request with no products is final at `landed`. Unjudgeable containment is listed under `steward_notices.unverified`, never guessed. | `tools/noctus/dev/release_notices.py` · `deploy_image.py` (`steward_notices` on the payload) |
-| **Delivery** | Python cannot message another session (SendMessage is a model tool; there is no socket). So two pulls, one hook script `claude-guard-steward-notices.py`: **Stop** refuses to let the lease-holding steward end a turn while a notice is unsent, naming the requester's session and the exact line (map session to peer with `ListAgents`, `SendMessage`, then `release_steward action=notices op=sent slug=<slug>`); bounded to 5 blocks per notice and 48 h so a dead requester cannot hold it hostage. **SessionStart/UserPromptSubmit** injects the requester's own new outcomes as context and marks them seen, which reaches an idle or offline requester. Either clears the notice. | `.claude/settings.json` |
-| **Backstop** | `release_steward action=notices op=audit`: a request `landed` with products for over 6 h (`deadline_min=` overrides) whose product's prod image (latest `deployed`/`up_to_date` row of the deploys ledger) already contains it but has no `deployed` row. Names the fix. Unreadable revision/containment = `unmeasured`, neither green nor red. Run it in the daily-ops sweep and after any deploy done outside `deploy_image`. | `release_notices.deploy_audit` |
-| **Telemetry** | `action=notices` (list) returns `latency_report`: seconds from outcome to sent/seen per outcome kind (median/max), notices still open, notices that expired never told. Hook firings land in `guard-events.ndjson` (guard `steward-notices`). | `release_notices.NoticeQueue.latency_report` |
-
-**What still relies on a person:** the steward must actually SendMessage the line and run `op=sent` (the Stop hook forces it, it cannot do it); `sent` is attested, not verified; a deploy made outside `deploy_image` is caught only by the audit. **Never again answer a missed notice with a reminder: check the mechanism fired** (`action=notices`).

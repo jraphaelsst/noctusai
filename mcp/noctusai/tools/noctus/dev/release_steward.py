@@ -1343,9 +1343,12 @@ class StewardStore:
                          "release_steward action=role") if stale else "all mapped roles live"}
 
     def ack(self, session_id: str | None, slug: str, outcome: str, dev_sha: str | None = None,
-            note: str | None = None) -> dict[str, Any]:
+            note: str | None = None, prod_sha: str | None = None) -> dict[str, Any]:
         if outcome not in OUTCOMES:
             return _err(f"outcome must be one of {'|'.join(OUTCOMES)}")
+        if outcome in ("deployed", "deploy_failed") and not (prod_sha or "").strip():
+            return _err(f"outcome={outcome} needs prod_sha=<the prod revision> (the notice tells the requester which sha is live; "
+                        "read it from noctus.dev.deploy_verify, never leave it empty)")
         if outcome in ("withdrawn", "needs_resync") and not (note or "").strip():
             return _err(f"outcome={outcome} needs notes=<the reason>")
         with self._locked("release-steward"):
@@ -1353,7 +1356,8 @@ class StewardStore:
         if err:
             return err
         notices = _sibling("release_notices")
-        after = notices.record_outcome(self, slug, outcome, dev_sha=dev_sha, note=note, acked_by=session_id)
+        after = notices.record_outcome(self, slug, outcome, dev_sha=dev_sha, note=note, acked_by=session_id,
+                                       prod_sha=(prod_sha or "").strip() or None)
         if after is None:
             return _err(f"no request for slug {slug!r} in the outbox")
         self.touch(session_id)
@@ -1415,10 +1419,12 @@ class StewardStore:
                         "error": f"only the requesting session or the steward may withdraw {slug!r}. {KB_POINTER}"}
             if cur["status"] == "withdrawn":
                 return {"ok": True, "status": "withdrawn", "unchanged": True, "request": cur}
-            self._append_event({"ts": _iso(self.clock()), "event": "ack", "slug": slug, "outcome": "withdrawn",
-                                "dev_sha": None, "note": (note or "").strip() or "withdrawn by requester",
-                                "acked_by": session_id})
-            after = self.requests()[slug]
+        # the outcome AND its notice come from the one function (flock does not nest: it re-takes the outbox lock itself)
+        after = _sibling("release_notices").record_outcome(
+            self, slug, "withdrawn", note=(note or "").strip() or "withdrawn by requester", acked_by=session_id,
+            only_if=lambda c: c["status"] != "withdrawn")
+        if after is None:
+            return {"ok": True, "status": "withdrawn", "unchanged": True, "request": self.requests().get(slug)}
         self.audit("withdraw", slug=slug, by=session_id, was=cur["status"], note=after["ack_note"])
         return {"ok": True, "status": "withdrawn", "request": after,
                 "next": "nothing more to do; request the slug again to re-open it as a new revision"}
@@ -3642,7 +3648,8 @@ def _run_action(action: str, session_id: str | None, *, store: StewardStore,
     if action == "decision":
         return store.decide(session_id, kw.get("slug") or "", kw.get("notes") or "")
     if action == "ack":
-        return store.ack(session_id, kw.get("slug") or "", kw.get("outcome") or "", kw.get("dev_sha"), kw.get("notes"))
+        return store.ack(session_id, kw.get("slug") or "", kw.get("outcome") or "", kw.get("dev_sha"), kw.get("notes"),
+                         prod_sha=kw.get("prod_sha"))
     return _err(f"unknown action {action!r} ({'|'.join(ACTIONS)})")
 
 
@@ -3665,7 +3672,7 @@ def steward_call(action: str = "status", name: str | None = None, reason: str | 
                  role: str | None = None, op: str | None = None, confirm: bool = False,
                  question: str | None = None, addressed_to: str | None = None,
                  deadline_min: float | None = None, ref: str | None = None,
-                 verdict_ref: str | None = None, run_scoped: bool = False, since: str | None = None) -> dict:
+                 verdict_ref: str | None = None, run_scoped: bool = False, since: str | None = None, prod_sha: str | None = None) -> dict:
     """The MCP tool's body: this server's session + its Claude process (the parent) as the caller."""
     return run_action(
         action, os.environ.get(SESSION_ENV), claude_pid=os.getppid(),
@@ -3675,7 +3682,7 @@ def steward_call(action: str = "status", name: str | None = None, reason: str | 
         outcome=outcome, dev_sha=dev_sha, include_done=include_done,
         inline_reason=inline_reason, inline_note=inline_note, branches=branches,
         role=role, op=op, confirm=confirm, question=question, addressed_to=addressed_to,
-        deadline_min=deadline_min, ref=ref, verdict_ref=verdict_ref, run_scoped=run_scoped, since=since)
+        deadline_min=deadline_min, ref=ref, verdict_ref=verdict_ref, run_scoped=run_scoped, since=since, prod_sha=prod_sha)
 
 
 _GATED_STEWARD_CALL: Callable[..., dict] | None = None
@@ -3710,7 +3717,7 @@ def register(server) -> None:
             "re-requesting a slug keeps the latest head_sha; an inline-agent delivery >=100 LoC or >=3 files wants "
             "inline_reason=orchestrator_owned|single_coherent_voice|shared_state|owner_directed + inline_note, else a "
             "warning names the specialists to dispatch) | mine (my requests' outcomes) | inbox [include_done] (pending, grouped by "
-            "requester, with the batched drain list) | ack slug= outcome=enqueued|landed|ejected|deployed|withdrawn|needs_resync [dev_sha= "
+            "requester, with the batched drain list) | ack slug= outcome=enqueued|landed|ejected|deployed|deploy_failed|withdrawn|needs_resync [dev_sha= prod_sha= (REQUIRED for deployed|deploy_failed) "
             "notes= (required for withdrawn|needs_resync)] (steward) | deliverable slug=|branch= [head_sha= verdict_ref= run_scoped=true] (READ-ONLY, open to all: the DELIVERY CONTRACT - head pushed + tree clean, merge-buildable (contains origin/dev OR merge-tree clean), migration numbers free, derived files current at the head, no RED verdict filed (a filing starts NO test run: the merge queue's GitHub run is the one CI before dev; optional run_scoped=true = the local CI-parity run, `ci-parity:<id>`); verdict deliverable|needs_resync, failing items named; `request` runs it at filing and the guardian re-runs it before enqueue, which is then a pure push) | withdraw slug= [notes=] (the requester or steward takes a request back) | ask slug= question= [addressed_to=<role> deadline_min=30] (steward: kind=needs_info, one bounded question; unanswered past the deadline = escalate_to_owner in inbox) | position slug= notes= [ref=<ni-id>] (answer / stance) | decision slug= notes= (steward's final call) | role role=<role> [name= op=set|clear to_session_id=] (durable ROLE->session map: dev-steward "
             "is derived from the lease, also branch-steward:<branch>, agents, products/sw, ...; any session sets its own, "
             "steward sets others') | verdicts [since=<ISO>] (READ-ONLY: joins item-5 verdict records to drain outcomes by head sha / verdict_ref - false-green rate (green then ejected), the zero-suite split, rejection rate per requester) | notices [op=list|sent|audit slug= outcome= deadline_min=] (every outcome - landed, deployed, deploy_failed, ejected - queues ONE notice for its requester; the steward's Stop hook refuses to end a turn while one is unsent, the requester's own hook shows it on its next prompt; op=sent slug=<slug|*> after you SendMessage it; op=audit = the backstop: landed with products, prod already holds it, no deployed row) | roles (the map, stale/dead sessions flagged) | reconcile [confirm=True] (steward: ack "
@@ -3733,14 +3740,14 @@ def register(server) -> None:
                          role: str | None = None, op: str | None = None, confirm: bool = False,
                          question: str | None = None, addressed_to: str | None = None,
                          deadline_min: float | None = None, ref: str | None = None,
-                         verdict_ref: str | None = None, run_scoped: bool = False, since: str | None = None) -> dict:
+                         verdict_ref: str | None = None, run_scoped: bool = False, since: str | None = None, prod_sha: str | None = None) -> dict:
         return gated_steward_call()(
             action=action, name=name, reason=reason, ttl_s=ttl_s, to_session_id=to_session_id, to_name=to_name,
             slug=slug, branch=branch, head_sha=head_sha, products=products, migrations=migrations, notes=notes,
             outcome=outcome, dev_sha=dev_sha, include_done=include_done, inline_reason=inline_reason,
             inline_note=inline_note, branches=branches, role=role, op=op, confirm=confirm, question=question,
             addressed_to=addressed_to, deadline_min=deadline_min, ref=ref, verdict_ref=verdict_ref,
-            run_scoped=run_scoped, since=since)
+            run_scoped=run_scoped, since=since, prod_sha=prod_sha)
 
 
 __all__ = ["deliverable", "export_derived_check", "export_ci_parity_check", "ci_blocking_flags", "ci_keeper_test_ids",
