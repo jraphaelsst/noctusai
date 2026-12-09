@@ -50,6 +50,7 @@ def _aprovar(ec, roteiro_id, versao=1, decisao="approved"):
     """Seed the approvals organ's event rows (S3): the roteiro's `versao` submitted and decided."""
     for n, ev in enumerate(("submitted", decisao)):
         _ins(ec, "apr_events", org_id=ORG, subject_kind="roteiro", subject_id=roteiro_id, versao=versao, event=ev,
+             motivo="reprovado no teste" if ev == "rejected" else None,
              created_at=f"2026-11-14T10:00:0{n}+00:00")
 
 
@@ -57,6 +58,7 @@ def _aprovar_headline(ec, headline_id, decisao="approved"):
     """Seed the approvals organ's rows for the HEADLINE (criacao-pipeline-contract 1): submitted and decided at versao 1."""
     for n, ev in enumerate(("submitted", decisao)):
         _ins(ec, "apr_events", org_id=ORG, subject_kind="headline", subject_id=headline_id, versao=1, event=ev,
+             motivo="reprovado no teste" if ev == "rejected" else None,
              created_at=f"2026-11-14T10:00:0{n}+00:00")
 
 
