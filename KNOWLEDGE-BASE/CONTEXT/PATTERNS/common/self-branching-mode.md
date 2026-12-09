@@ -60,6 +60,8 @@ So integration to `dev` is done by an **architect** — either the lone architec
 
 ## 4. The lifecycle — `noctus.dev.task_branch`
 
+> **Isolated agent worktree = already your worktree (2026-12-05).** A subagent run with harness `isolation: worktree` works in `.claude/worktrees/agent-<id>` on `worktree-agent-<id>`. Call `action="start" slug=<slug> worktree_path=<your pwd> confirm=True`: the tool then RENAMES that branch to `feat/<slug>` in place (pointer claimed, gate event `task-branch-isolated-start`) and creates NO second worktree. The second worktree used to hold the local `feat/<slug>` at the dev tip while the agent pushed from its own — the stale local ref behind 4 false `landed` acks / 3 false enqueue `up_to_date` (reconcile now judges the request's head; see `release-steward.md`). Without `worktree_path` the tool cannot know your cwd and behaves as before.
+
 Four actions. Writes are **DRY-RUN by default → `confirm=True` executes**; `status` is always read-only. (The agent passes `confirm=True` itself when ready — the gate is a safety review point, not user friction.)
 
 ```
