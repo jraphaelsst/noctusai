@@ -249,7 +249,8 @@ class PreVendaServico:
         try:
             body = schemas.LeadNovoIn.model_validate(corpo)
         except ValidationError as exc:
-            raise lista_422(json.loads(exc.json(include_url=False, include_context=False))) from None
+            raise lista_422(json.loads(exc.json(include_url=False, include_context=False)),
+                            {"telefone": "Digite o telefone com DDD."}) from None
         org = caller.org_id
         origens, roster = _juntos(lambda: self.fontes.origens(org), lambda: self.fontes.corretores(org))
         origem = next((o for o in origens if o["slug"] == body.origem and o.get("ativo", True)), None)

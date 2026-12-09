@@ -4,11 +4,11 @@
  * the broker). A refusal is written inside the drawer and what was typed stays. A person who already has an open case is NOT an error: the
  * drawer closes and the person is taken to that lead, with a sentence saying so.
  */
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { MaskedInput, toE164 } from "@noctusai/lib/inputs";
 
-import { falhaDoUsuario, type Falha } from "@/processos/errors";
+import { falhaDoUsuario, toProcessoError, type Falha } from "@/processos/errors";
 import { SEED_GRANDE } from "@/processos/components/ComposicaoForm";
 import { Gaveta } from "@/processos/components/Gaveta";
 import { Alerta, Btn, Field, INPUT, Meta, campoProps, cx } from "@/processos/components/ui";
@@ -19,7 +19,12 @@ import { useCriarLead, useOrigensLead, type OrigemLead } from "../novoLead";
 const BOTAO = "min-h-[46px] rounded-[11px] border px-[18px] font-semibold transition hover:brightness-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary/55";
 export const JA_ATENDIDO = "Esta pessoa já está em atendimento. Aqui está o lead dela.";
 
-interface Erros { nome?: string; tel?: string; origem?: string }
+interface Erros { nome?: string; tel?: string; origem?: string; codigo?: string; corretor?: string }
+
+/** The wire name the server uses for each field of the body -> the field of this form (a 422 `campos[].chave`). */
+/** A refusal that names no field but is about one (the server's own codes). */
+const CAMPO_DO_CODIGO: Record<string, keyof Erros> = { origem_invalida: "origem", imovel_invalido: "codigo", corretor_invalido: "corretor" };
+const CAMPO_DO_SERVIDOR: Record<string, keyof Erros> = { nome: "nome", telefone: "tel", origem: "origem", imovel_codigo: "codigo", corretor_id: "corretor" };
 
 export function GavetaNovoLead({ aoFechar, aoCriado }: { aoFechar: () => void; aoCriado: (nome: string) => void }) {
   const formId = `novo-lead-${useId().replace(/:/g, "")}`;
@@ -36,6 +41,12 @@ export function GavetaNovoLead({ aoFechar, aoCriado }: { aoFechar: () => void; a
   const [corretorTocado, setCorretorTocado] = useState(false);
   const [erros, setErros] = useState<Erros>({});
   const [falha, setFalha] = useState<Falha | null>(null);
+  const [errosDoServidor, setErrosDoServidor] = useState<Erros>({});
+
+  // A refusal is shown where the person is looking: the drawer body scrolls, and the button is at the bottom, so the message is brought into view.
+  useEffect(() => {
+    if (falha) document.getElementById("falha-gaveta")?.scrollIntoView?.({ block: "nearest" });
+  }, [falha]);
 
   // Once a known property is named, its captador is suggested as the broker: optional, changeable, never imposed over a choice the person made.
   const imovel = useImovelFicha(codigo);
@@ -48,6 +59,7 @@ export function GavetaNovoLead({ aoFechar, aoCriado }: { aoFechar: () => void; a
   const outras = useMemo(() => lista.filter((o) => !o.destaque), [lista]);
   // The one chosen from "the others" stays visible even when that list is folded.
   const escolhidaOutra = outras.find((o) => o.slug === origem);
+  const erro = (k: keyof Erros) => erros[k] ?? errosDoServidor[k];
   const sujo = !!(nome.trim() || tel || origem || codigo.trim() || corretor);
 
   function enviar() {
@@ -62,6 +74,7 @@ export function GavetaNovoLead({ aoFechar, aoCriado }: { aoFechar: () => void; a
       return;
     }
     setFalha(null);
+    setErrosDoServidor({});
     criar.enviar(
       { nome: nome.trim(), telefone: toE164(tel)!, origem, ...(codigo.trim() ? { imovel_codigo: codigo.trim() } : {}), ...(corretorFinal ? { corretor_id: corretorFinal } : {}) },
       {
@@ -70,7 +83,18 @@ export function GavetaNovoLead({ aoFechar, aoCriado }: { aoFechar: () => void; a
           if (r.reentrada) navigate(`/leads/${r.caso_id}`, { state: { mensagem: JA_ATENDIDO } });
           else aoCriado(r.caso.cliente.nome || nome.trim());
         },
-        onError: (err) => setFalha(falhaDoUsuario(err)),
+        onError: (err) => {
+          const f = falhaDoUsuario(err);
+          setFalha(f);
+          const marcados: Erros = {};
+          for (const [chave, msg] of Object.entries(f?.campos ?? {})) {
+            const campo = CAMPO_DO_SERVIDOR[chave.split(".")[0]];
+            if (campo) marcados[campo] = msg;
+          }
+          const doCodigo = CAMPO_DO_CODIGO[toProcessoError(err).code];
+          if (doCodigo && !marcados[doCodigo] && f) marcados[doCodigo] = f.mensagem;
+          setErrosDoServidor(marcados);
+        },
       },
     );
   }
@@ -86,11 +110,11 @@ export function GavetaNovoLead({ aoFechar, aoCriado }: { aoFechar: () => void; a
     <Gaveta aberta aoFechar={aoFechar} titulo="Novo lead" sujo={sujo} formId={formId} principal="Salvar lead" ocupado={criar.isPending}>
       <form id={formId} noValidate className="grid gap-[18px]" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
         {falha ? <Alerta id="falha-gaveta">{falha.mensagem}</Alerta> : null}
-        <Field id="nl-nome" label="Nome do cliente" erro={erros.nome}>
-          <input {...campoProps("nl-nome", erros.nome)} className={INPUT} value={nome} maxLength={120} autoComplete="off" onChange={(e) => setNome(e.target.value)} />
+        <Field id="nl-nome" label="Nome do cliente" erro={erro("nome")}>
+          <input {...campoProps("nl-nome", erro("nome"))} className={INPUT} value={nome} maxLength={120} autoComplete="off" onChange={(e) => setNome(e.target.value)} />
         </Field>
         <div className={SEED_GRANDE}>
-          <MaskedInput id="nl-tel" label="Celular com DDD" kind="tel" value={tel} onChange={setTel} error={erros.tel} />
+          <MaskedInput id="nl-tel" label="Celular com DDD" kind="tel" value={tel} onChange={setTel} error={erro("tel")} />
         </div>
         <div className="grid gap-[7px] font-semibold">
           <span id="nl-origem-q">De onde veio?</span>
@@ -103,13 +127,13 @@ export function GavetaNovoLead({ aoFechar, aoCriado }: { aoFechar: () => void; a
           {outras.length && !maisOrigens ? (
             <button type="button" onClick={() => setMaisOrigens(true)} className="min-h-11 self-start font-semibold text-primary underline">Ver outras origens</button>
           ) : null}
-          {erros.origem ? <p role="alert" className="font-normal text-destructive">{erros.origem}</p> : null}
+          {erro("origem") ? <p role="alert" className="font-normal text-destructive">{erro("origem")}</p> : null}
         </div>
-        <Field id="nl-codigo" label="Código do imóvel (se souber)" hint="Pode deixar em branco.">
-          <input {...campoProps("nl-codigo", null, "dica")} className={INPUT} value={codigo} maxLength={60} autoComplete="off" onChange={(e) => setCodigo(e.target.value)} />
+        <Field id="nl-codigo" label="Código do imóvel (se souber)" hint="Pode deixar em branco." erro={erro("codigo")}>
+          <input {...campoProps("nl-codigo", erro("codigo"), "dica")} className={INPUT} value={codigo} maxLength={60} autoComplete="off" onChange={(e) => setCodigo(e.target.value)} />
         </Field>
-        <Field id="nl-corretor" label="Corretor (se já souber)" hint={naLista && corretorFinal === naLista.id && !corretorTocado ? `Sugerido: ${naLista.nome}, captador do imóvel. Pode trocar ou deixar em branco.` : "Pode deixar em branco. Depois dá para escolher."}>
-          <select {...campoProps("nl-corretor", null, "dica")} className={INPUT} value={corretorFinal} onChange={(e) => { setCorretor(e.target.value); setCorretorTocado(true); }}>
+        <Field id="nl-corretor" label="Corretor (se já souber)" erro={erro("corretor")} hint={naLista && corretorFinal === naLista.id && !corretorTocado ? `Sugerido: ${naLista.nome}, captador do imóvel. Pode trocar ou deixar em branco.` : "Pode deixar em branco. Depois dá para escolher."}>
+          <select {...campoProps("nl-corretor", erro("corretor"), "dica")} className={INPUT} value={corretorFinal} onChange={(e) => { setCorretor(e.target.value); setCorretorTocado(true); }}>
             <option value="">Escolher depois</option>
             {(corretores.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
           </select>
