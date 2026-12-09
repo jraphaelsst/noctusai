@@ -65,6 +65,7 @@ class AgentHost:
     handler: Any
     store: Any
     send_mode: Callable[[], str]
+    admit: Optional[Callable[[Any], Any]] = None
 
 
 def build_host(agent_key: str, *, db: Any, pepper: Optional[str], use_fake: bool = False, clock: Optional[Callable[[], datetime]] = None,
@@ -96,4 +97,4 @@ def build_host(agent_key: str, *, db: Any, pepper: Optional[str], use_fake: bool
     inbox = AgentInboxService(store, cfg, approvals=approvals, decider=parts.decider, sink=sink, clock=clock)
     holder["inbox"] = inbox
     registry.register(AgentSendDelivery(inbox, parts.provider, destino=spec.destino, operacao=spec.operacao))
-    return AgentHost(spec=spec, org_id=org, inbox=inbox, outbox=outbox, handler=parts.handler, store=store, send_mode=send_mode)
+    return AgentHost(spec=spec, org_id=org, inbox=inbox, outbox=outbox, handler=parts.handler, store=store, send_mode=send_mode, admit=parts.admit)

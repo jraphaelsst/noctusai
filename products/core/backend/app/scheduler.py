@@ -225,7 +225,7 @@ def configure() -> None:
     register(CREDITS_DEBIT_JOB, credits_debit_job, minutes=1, misfire_grace_time=30)
     register(OWNER_BRIEF_JOB, owner_brief_job, cron="0 7 * * *", misfire_grace_time=3 * 3600)
     register(ANTHROPIC_USAGE_JOB, anthropic_usage_snapshot_job, cron="20 */6 * * *", misfire_grace_time=3 * 3600)
-    # poll-budget: 5min; ~10 calls/tick idle (1 switch read; 3 collection reads; the organ's timers/sweep/sends/claim; 1 outbox drain); worst ~2,900/day; max added delay 0 (an agent needs the 15 min wait anyway); idle=fixed (OFF = 1 read/tick; a failure is only ever e-mailed 15 min late, so 5 min is the floor of useful)
+    # poll-budget: 5min; ~10 calls/tick idle (1 switch read; 3 collection reads; the organ's timers/sweep/sends/claim; 1 outbox drain; a tick WITH candidates adds ~5 reads: runs, 2 dead-letter lists, mode, counted); worst ~4,300/day; max added delay 0 (an agent needs the 15 min wait anyway); idle=fixed (OFF = 1 read/tick; a failure is only ever e-mailed 15 min late, so 5 min is the floor of useful)
     register(AGENT_INBOX_TICK_JOB, agent_inbox_tick_job, minutes=5, misfire_grace_time=30)
     register(RUNS_RETENTION_JOB, scheduler_runs_retention_job, cron="15 4 * * *", misfire_grace_time=3600)
 
