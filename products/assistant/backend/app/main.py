@@ -17,6 +17,7 @@ from app.config import settings
 from app.auth_context import get_auth_context
 from app.dependencies import get_admin_client
 from app.rate_limit import limiter
+from app.processos.client import close_sw_clients
 from app.live.wiring import assert_live_reply_config, drain as drain_replies
 from app.routers.classificacao_router import router as classificacao_router
 from app.routers.google_router import callback_router as google_callback_router, router as google_router
@@ -45,6 +46,7 @@ if settings.assistant_waha_base_url and settings.assistant_waha_line_policy:
 async def stop_worker_and_replies() -> None:
     await drain_replies()
     await stop_worker()
+    await close_sw_clients()
 
 
 # The live reply is OFF unless ASSISTANT_REPLY_ENABLED; when on, a deploy missing any piece of its CONFIG refuses to boot. The agents

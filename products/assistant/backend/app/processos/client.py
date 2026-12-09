@@ -6,6 +6,7 @@ a 502 so the user's session is never dropped by a server-side misconfiguration.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -52,6 +53,26 @@ def target_of(call: SwCall) -> str:
     return f"{path}?{call.query}" if call.query else path
 
 
+# SW's uvicorn closes an idle keep-alive connection after 5 s (its default); we drop ours first, so a socket the server is about to close is
+# never reused. A deploy/restart or a proxy cut can still kill a pooled socket mid-flight: `call` retries exactly that, once (see `_retry_ok`).
+KEEPALIVE_EXPIRY_S = 4.0
+_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+#: The request provably never reached SW (no connection was made): a repeat is always safe.
+_NEVER_SENT = (httpx.ConnectError, httpx.ConnectTimeout)
+#: The socket died around the request (a stale pooled connection answers like this): SW may or may not have run it.
+_SOCKET_DIED = (httpx.RemoteProtocolError, httpx.ReadError, httpx.WriteError)
+
+
+def _retry_ok(call: "SwCall", exc: Exception) -> bool:
+    """Retry once only on a connection-level failure with no response, and only when the repeat cannot do a thing twice: a read, a request
+    that never left, or a write carrying an Idempotency-Key (SW answers the repeat with the stored result)."""
+    if isinstance(exc, _NEVER_SENT):
+        return True
+    if isinstance(exc, _SOCKET_DIED):
+        return call.method.upper() in _SAFE_METHODS or bool(call.idempotency_key)
+    return False
+
+
 class HttpSwClient:
     def __init__(self, *, base_url: str, token: str, signer: AssertionSigner,
                  transport: httpx.AsyncBaseTransport | None = None, timeout: float = 20.0) -> None:
@@ -60,8 +81,27 @@ class HttpSwClient:
         self._signer = signer
         self._transport = transport
         self._timeout = timeout
+        self._http: httpx.AsyncClient | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
 
-    async def call(self, call: SwCall) -> SwResponse:
+    def _client(self) -> httpx.AsyncClient:
+        """One pooled client per instance and per event loop (keep-alive to SW). A pool belongs to the loop that opened its sockets: under a
+        different loop (a test client, a lifespan restart) the old pool is dropped and a fresh one is built, never reused."""
+        loop = asyncio.get_running_loop()
+        if self._http is None or self._loop is not loop:
+            self._http = httpx.AsyncClient(timeout=self._timeout, transport=self._transport,
+                                           limits=httpx.Limits(max_keepalive_connections=20, keepalive_expiry=KEEPALIVE_EXPIRY_S))
+            self._loop = loop
+        return self._http
+
+    async def aclose(self) -> None:
+        """Close the pool (shutdown). Safe to call twice, and when the pool belongs to another loop (nothing to await there)."""
+        http, loop, self._http, self._loop = self._http, self._loop, None, None
+        if http is not None and loop is asyncio.get_running_loop():
+            await http.aclose()
+
+    def _request_parts(self, call: SwCall) -> tuple[str, dict[str, str]]:
+        """The target and the headers of ONE attempt. Signed per attempt: the assertion's `jti` is single-use at SW, so a repeat needs its own."""
         target = target_of(call)
         assertion = self._signer.sign(
             user_id=call.user_id, org_id=call.org_id, method=call.method, path_with_query=target,
@@ -78,12 +118,21 @@ class HttpSwClient:
             headers["Idempotency-Key"] = call.idempotency_key
         if call.user_jwt:
             headers["X-Noctus-User-Jwt"] = call.user_jwt
-        try:
-            async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport) as http:
-                resp = await http.request(call.method, f"{self._base}{target}", content=call.body or None, headers=headers)
-        except httpx.HTTPError:
-            raise HTTPException(status_code=503, detail={
-                "detail": "Serviço indisponível. Tente novamente.", "code": "servico_indisponivel"}) from None
+        return target, headers
+
+    async def call(self, call: SwCall) -> SwResponse:
+        resp: httpx.Response | None = None
+        for attempt in (1, 2):
+            target, headers = self._request_parts(call)
+            try:
+                resp = await self._client().request(call.method, f"{self._base}{target}", content=call.body or None, headers=headers)
+                break
+            except httpx.HTTPError as exc:
+                if attempt == 1 and _retry_ok(call, exc):
+                    continue
+                raise HTTPException(status_code=503, detail={
+                    "detail": "Serviço indisponível. Tente novamente.", "code": "servico_indisponivel"}) from None
+        assert resp is not None
         try:
             body: Any = resp.json() if resp.content else None
         except json.JSONDecodeError:
@@ -104,15 +153,35 @@ class FakeSwClient:
         return self.responses.get((call.method.upper(), call.path), SwResponse(status=200, body={"data": {}}))
 
 
+_CLIENTS: dict[tuple[str, str, str, str], HttpSwClient] = {}
+
+
+def _http_client(base_url: str, token: str, private_key: str, kid: str) -> HttpSwClient:
+    """The shared client for ONE credential set. Changed credentials (a rotated token or key) get a new client at once; the superseded one is
+    dropped from the registry (its pool is closed at shutdown through `close_sw_clients`, or with its last request)."""
+    key = (base_url, token, private_key, kid)
+    c = _CLIENTS.get(key)
+    if c is None:
+        _CLIENTS.clear()                                  # one live credential set: a rotation never keeps the old one reachable
+        c = _CLIENTS[key] = HttpSwClient(base_url=base_url, token=token, signer=AssertionSigner(private_key_pem=private_key, kid=kid))
+    return c
+
+
+async def close_sw_clients() -> None:
+    """Shutdown hook: close the shared pool(s)."""
+    clients = list(_CLIENTS.values())
+    _CLIENTS.clear()
+    for c in clients:
+        await c.aclose()
+
+
 def get_sw_client() -> SwClient:
-    """FastAPI dependency: the Real client when every credential is configured, else a declared 503 (never a silent Fake)."""
+    """FastAPI dependency: the Real client when every credential is configured, else a declared 503 (never a silent Fake).
+    The client is built once per credential set, so its connection pool survives between requests."""
     s = settings
     if not (s.assistant_sw_base_url and s.assistant_sw_processos_token and s.assistant_sw_assertion_private_key
             and s.assistant_sw_assertion_kid):
         raise HTTPException(status_code=503, detail={
             "detail": "Processos de venda ainda não está configurado neste ambiente.", "code": "servico_indisponivel"})
-    return HttpSwClient(
-        base_url=s.assistant_sw_base_url,
-        token=s.assistant_sw_processos_token,
-        signer=AssertionSigner(private_key_pem=s.assistant_sw_assertion_private_key, kid=s.assistant_sw_assertion_kid),
-    )
+    return _http_client(s.assistant_sw_base_url, s.assistant_sw_processos_token, s.assistant_sw_assertion_private_key,
+                        s.assistant_sw_assertion_kid)

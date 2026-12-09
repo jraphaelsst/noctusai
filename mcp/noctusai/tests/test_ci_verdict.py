@@ -25,7 +25,7 @@ H = "a" * 40
 
 
 def fake(**runs):
-    return cv.FakeGithubClient(tips={"feat/x": H}, runs={str(k): v for k, v in runs.items()})
+    return cv.FakeGithubClient(runs={str(k): v for k, v in runs.items()})
 
 
 def test_judge_green_red_pending_invalid():
@@ -49,25 +49,6 @@ def test_gh_unavailable_is_invalid_not_green():
     assert st == "invalid" and "gh auth failed" in d
 
 
-def test_find_existing_prefers_live_over_cancelled_and_resolve_dispatches_only_when_none():
-    c = fake(**{"1": cv.make_run(1, H, conclusion="cancelled", created_at="2026-11-16T11:00:00Z"),
-                "2": cv.make_run(2, H, status="in_progress", created_at="2026-11-16T10:00:00Z")})
-    assert cv.find_existing(H, c) == "gh-run:2"
-    out = cv.resolve_for_filing("feat/x", H, c)
-    assert out["ref"] == "gh-run:2" and out["state"] == "pending" and not c.dispatched
-    c2 = fake()
-    out = cv.resolve_for_filing("feat/x", H, c2, polls=1)
-    assert out["ok"] and out["dispatched"] and c2.dispatched == [("feat/x", "b" * 40)] and out["state"] == "pending"
-
-
-def test_dispatch_refuses_when_branch_tip_differs_and_errors_loudly():
-    c = fake()
-    c.tips["feat/x"] = "c" * 40
-    out = cv.resolve_for_filing("feat/x", H, c)
-    assert out["ok"] is False and "push the branch" in out["error"]
-    assert cv.resolve_for_filing("feat/x", H, cv.FakeGithubClient(fail="no gh"))["ok"] is False
-
-
 def test_validate_verdict_ref_delegates_and_deliverable_pending_marker():
     ok, why = rs.validate_verdict_ref("gh-run:1", H, None, None) if False else (None, None)
     c = fake(**{"3": cv.make_run(3, H, status="queued")})
@@ -78,70 +59,31 @@ def test_validate_verdict_ref_delegates_and_deliverable_pending_marker():
     assert rs.verdict_kind("whatever") is None
 
 
-def _store(tmp_path, ci):
-    return rs.StewardStore(tmp_path, resolve_head=lambda b: H, ci_resolve=ci,
-                           deliverable_check=lambda b, h, v: {
-                               "ok": False, "verdict": "pending_ci", "head_sha": H, "failing": ["scoped_green"],
-                               "items": [{"n": 5, "name": "scoped_green", "ok": False, "detail": "CI running: u", "pending": True}]})
+def test_request_starts_no_test_run_and_files_at_once(tmp_path):
+    ran, got = [], []
 
+    def deliv(b, h, v):
+        got.append((b, h, v))
+        return {"ok": True, "verdict": "deliverable", "head_sha": h, "failing": [], "items": []}
 
-def test_request_files_nonblocking_with_pending_gh_run(tmp_path):
-    seen = []
-    s = _store(tmp_path, lambda b, h: seen.append((b, h)) or {"ok": True, "ref": "gh-run:7", "state": "pending",
-                                                              "detail": "CI running: u", "dispatched": True})
+    s = rs.StewardStore(tmp_path, resolve_head=lambda b: H, deliverable_check=deliv,
+                        scoped_check=lambda b, h: ran.append(b) or {"ok": True})
     out = s.request("sess", "x")
-    assert out["ok"] and out["status"] == "queued_for_steward" and out["ci"]["ref"] == "gh-run:7"
-    assert seen == [("feat/x", H)] and out["request"]["verdict_ref"] == "gh-run:7"
-    ev = [e for e in s._events() if e.get("event") == "request"][-1]
-    assert ev["verdict_kind"] == "gh-run"
-    assert s_report(s)["by_verdict_kind"] == {"gh-run": 1}
+    assert out["ok"] and out["status"] == "queued_for_steward" and out["request"]["verdict_ref"] is None
+    assert ran == [] and got == [("feat/x", H, None)]
+    assert s.request("sess", "t", branches=["feat/a", "feat/b"])["ok"] and ran == []
 
 
-def s_report(s):
-    return rs.verdict_report(s.root / rs.VERDICT_STORE_NAME, s._events())
-
-
-def test_request_fails_loudly_when_gh_unavailable(tmp_path):
-    s = _store(tmp_path, lambda b, h: {"ok": False, "error": "GitHub CI verdict unavailable: no gh"})
-    out = s.request("sess", "x")
-    assert out["ok"] is False and "no gh" in out["error"]
-    assert not [e for e in s._events() if e.get("event") == "request"]
+def test_no_verdict_passes_item_five_but_a_bad_one_never_does(tmp_path):
+    assert rs.validate_verdict_ref(None, H, tmp_path / "v") == (True, rs.QUEUE_JUDGES)
+    c = fake(**{"2": cv.make_run(2, H, conclusion="failure"), "3": cv.make_run(3, H, status="in_progress")})
+    for ref in ("gh-run:2", "gh-run:3", "gh-run:99", "typed by hand", "ci-parity:" + "0" * 32):
+        assert rs.validate_verdict_ref(ref, H, tmp_path / "v", None, c)[0] is False, ref
 
 
 def test_red_item5_is_still_refused(tmp_path):
     s = rs.StewardStore(tmp_path, resolve_head=lambda b: H,
-                        ci_resolve=lambda b, h: {"ok": True, "ref": "gh-run:8", "state": "red", "detail": "x"},
                         deliverable_check=lambda b, h, v: {"ok": False, "verdict": "needs_resync", "head_sha": H,
                                                            "failing": ["scoped_green"],
                                                            "items": [{"n": 5, "name": "scoped_green", "ok": False, "detail": "red"}]})
-    assert s.request("sess", "x")["status"] == "needs_resync"
-
-
-def test_train_request_dispatches_a_gh_run_per_rider(tmp_path):
-    heads = {"feat/a": "a" * 40, "feat/b": "b" * 40}
-    seen = []
-
-    def ci(b, h):
-        seen.append((b, h))
-        return {"ok": True, "ref": f"gh-run:{len(seen)}", "state": "pending", "detail": "CI running: u", "dispatched": True}
-
-    got = []
-
-    def deliv(b, h, v):
-        got.append((b, h, v))
-        return {"ok": False, "verdict": "pending_ci", "head_sha": h, "failing": ["scoped_green"],
-                "items": [{"n": 5, "name": "scoped_green", "ok": False, "detail": "CI running", "pending": True}]}
-
-    s = rs.StewardStore(tmp_path, resolve_head=lambda b: heads[b], ci_resolve=ci, deliverable_check=deliv)
-    out = s.request("sess", "a", branches=["feat/a", "feat/b"])
-    assert out["ok"], out
-    assert seen == [("feat/a", "a" * 40), ("feat/b", "b" * 40)]
-    assert got == [("feat/a", "a" * 40, "gh-run:1"), ("feat/b", "b" * 40, "gh-run:2")]
-    assert set(out["ci_riders"]) == {"feat/a", "feat/b"}
-
-
-def test_train_request_fails_loudly_when_a_rider_ci_is_unavailable(tmp_path):
-    s = rs.StewardStore(tmp_path, resolve_head=lambda b: H,
-                        ci_resolve=lambda b, h: {"ok": False, "error": "no gh"})
-    out = s.request("sess", "a", branches=["feat/a", "feat/b"])
-    assert out["ok"] is False and "no gh" in out["error"]
+    assert s.request("sess", "x", verdict_ref="gh-run:8")["status"] == "needs_resync"

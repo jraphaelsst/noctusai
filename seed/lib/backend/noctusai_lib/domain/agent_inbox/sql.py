@@ -97,6 +97,7 @@ ERR_PAYLOAD_TOO_LARGE = "ain_payload_too_large"
 ERR_REASON = "ain_reason_required"
 ERR_DRAFT = "ain_draft_required"
 ERR_ACTOR = "ain_actor_required"
+ERR_PEPPER = "ain_pepper_required"
 ERR_RUN_NOT_ENDED = "ain_run_not_ended"
 
 #: the RPC signatures (also what the REVOKE / GRANT lines and the tests name)
@@ -297,7 +298,7 @@ BEGIN
     PERFORM pg_advisory_xact_lock_shared(hashtextextended(p_org::text || ':erase:' || v_subject, 0));
     -- A source id whose event was erased is never acted on again (a late redelivery by the source): only a hash of it is kept.
     IF v_pepper = '' AND EXISTS (SELECT 1 FROM {tb} t WHERE t.org_id = p_org) THEN
-        RAISE EXCEPTION '{ERR_INVALID}' USING ERRCODE = '22023';  -- this org has erased source ids: without the host secret they cannot be recognised
+        RAISE EXCEPTION '{ERR_PEPPER}' USING ERRCODE = '22023';  -- this org has erased source ids: without the host secret they cannot be recognised
     END IF;
     IF v_pepper <> '' AND EXISTS (SELECT 1 FROM {tb} t WHERE t.org_id = p_org
                                     AND (t.digest = {_tombstone_digest('v_pepper', 'p_org::text', 'v_agent', 'v_source', 'v_sid')}
@@ -1654,7 +1655,7 @@ def agent_inbox_migration(cfg: AgentInboxConfig, schema: str | None = None) -> s
 
 
 __all__ = [
-    "AGENT_INBOX_MIGRATION_HEADER", "AGENT_INBOX_TABLES", "APPEND_ONLY_TABLES", "CK_INBOX_EVENTS_REFUSED", "CK_LOG_EVENT", "CK_LOG_RATING", "ERR_ACTOR", "ERR_RUN_NOT_ENDED", "ERR_SOURCE_CONFLICT", "ERR_HOP_LIMIT", "ERR_PAYLOAD_TOO_LARGE", "CK_EVENTS_PAYLOAD", "CK_TIMERS_PAYLOAD", "UQ_TIMERS_ACTIVE",
+    "AGENT_INBOX_MIGRATION_HEADER", "AGENT_INBOX_TABLES", "APPEND_ONLY_TABLES", "CK_INBOX_EVENTS_REFUSED", "CK_LOG_EVENT", "CK_LOG_RATING", "ERR_ACTOR", "ERR_PEPPER", "ERR_RUN_NOT_ENDED", "ERR_SOURCE_CONFLICT", "ERR_HOP_LIMIT", "ERR_PAYLOAD_TOO_LARGE", "CK_EVENTS_PAYLOAD", "CK_TIMERS_PAYLOAD", "UQ_TIMERS_ACTIVE",
     "CK_RUNS_OUTCOME_SHAPE", "CK_RUNS_SEND_SHAPE", "ERR_ALREADY_FINISHED", "ERR_APPROVAL_NOT_FOUND", "ERR_DRAFT", "ERR_INVALID",
     "ERR_REASON", "ERR_RUN_NOT_FOUND", "ERR_SEND_NOT_ALLOWED", "ERR_STALE_LEASE", "ERR_TIMER_CAP", "ERR_TIMER_NOT_FOUND",
     "ERASE_REASON_PATTERN", "ERASE_REF_NOT_PATTERN", "ERASE_REF_PATTERN", "ERASE_SUBJECT_IN_REF_MIN", "LOG_ERASE_COLUMNS_FN", "log_erase_guc",

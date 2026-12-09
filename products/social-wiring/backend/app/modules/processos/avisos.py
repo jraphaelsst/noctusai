@@ -19,6 +19,8 @@ from __future__ import annotations
 import logging
 from typing import Any, Optional, Protocol
 
+from noctusai_lib.api.auth._blocking import run_parallel
+
 from .domain import AvisoPedido
 from .identidade import Identidade
 from .repo import ProcessoRepo
@@ -94,13 +96,20 @@ class AvisoService:
     def preparar(self, org_id: str, processo_id: str, event_id: str, pedidos: list[AvisoPedido], *, ator_id: Optional[str]) -> int:
         """Enqueue (ledger rows only). Returns how many rows are `pendente`."""
         n = 0
-        for pedido in pedidos:
-            destinos = [u for u in dict.fromkeys(pedido.destinatarios) if u and u != ator_id]
-            pessoas = self.identidade.pessoas(org_id, destinos)
+        # Every READ first, all at once (each person's phone, each recipient's muted notices); then the ledger rows, one after the other in the
+        # order the notices were asked for.
+        todos = [[u for u in dict.fromkeys(pedido.destinatarios) if u and u != ator_id] for pedido in pedidos]
+        unicos = list(dict.fromkeys(u for d in todos for u in d))
+        if not unicos:
+            return 0
+        lidos = run_parallel(lambda: self.identidade.pessoas(org_id, unicos), *(lambda u=u: self.repo.ler_preferencias(org_id, u) for u in unicos))
+        pessoas_all, prefs = lidos[0], dict(zip(unicos, lidos[1:]))
+        for pedido, destinos in zip(pedidos, todos):
+            pessoas = pessoas_all
             for uid in destinos:
                 base = {"org_id": org_id, "processo_id": processo_id, "chave": pedido.chave, "destinatario_user_id": uid, "event_id": event_id,
                         "canal": "whatsapp", "codigo_imovel": pedido.codigo_imovel, "etapa": pedido.etapa}
-                if pedido.chave in self.repo.ler_preferencias(org_id, uid):
+                if pedido.chave in prefs[uid]:
                     self.repo.registrar_envio({**base, "status": "silenciado"})
                 elif not (pessoas.get(uid) or {}).get("telefone"):
                     self.repo.registrar_envio({**base, "status": "sem_telefone"})

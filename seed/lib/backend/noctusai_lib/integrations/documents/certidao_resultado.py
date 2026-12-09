@@ -109,6 +109,31 @@ def _divida_ativa_sp(n: str) -> Optional[str]:
     )
 
 
+def _certidao_unica_sp(n: str) -> Optional[str]:
+    """The Certidão Única de Débitos (SIDEB; Resolução Conjunta SFP/PGE nº 1/2026)
+    — ONE certificate where `cnd_fazenda_sp` + `divida_ativa_sp` stood. Its live
+    wording has not been observed, so the rules are the UNION of the two retired
+    certificates' own sentences plus the generic "certidão negativa/positiva de
+    débitos" title. A text carrying both a "não constam" and an affirmative
+    "constam" sentence is left undecided (`_decidir`): a human reads it."""
+    return _decidir(
+        n,
+        nao_emitida=(
+            re.compile(r"NAO\s+FOI\s+POSSIVEL\s+EMITIR\s+A\s+CERTIDAO"),
+            re.compile(r"NAO\s+PERMITEM\s+A\s+EMISSAO\s+DA\s+CERTIDAO"),
+        ),
+        pcen=(_PCEN,),
+        negativa=(
+            re.compile(r"NAO\s+CONSTAM\s+DEBITOS"),
+            re.compile(r"CERTIDAO\s+NEGATIVA\s+DE\s+DEBITOS"),
+        ),
+        positiva=(
+            _sim(r"CONSTAM\s+DEBITOS"),
+            re.compile(r"CERTIDAO\s+POSITIVA\s+DE\s+DEBITOS"),
+        ),
+    )
+
+
 def _tst(n: str) -> Optional[str]:
     return _decidir(
         n,
@@ -185,6 +210,7 @@ LEITORES: dict[str, Callable[[str], Optional[str]]] = {
     "cnd_federal": _cnd_federal,
     "cnd_fazenda_sp": _cnd_fazenda_sp,
     "divida_ativa_sp": _divida_ativa_sp,
+    "certidao_unica_sp": _certidao_unica_sp,
     "cnd_trabalhista_tst": _tst,
     "trf3": _trf3,
     "trf3_sp": _trf3,

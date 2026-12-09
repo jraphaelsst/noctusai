@@ -160,7 +160,10 @@ def _unica(**campos) -> Certidao:
 
 
 def _sem_legadas(certidoes: list[Certidao]) -> list[Certidao]:
-    return [c for c in certidoes if c.tipo not in frases.CERTIDOES_SUBSTITUIDAS_PELA_UNICA_SP]
+    return [
+        c for c in certidoes
+        if c.tipo not in frases.CERTIDOES_SUBSTITUIDAS_PELA_UNICA_SP and c.tipo != frases.CERTIDAO_UNICA_SP
+    ]
 
 
 class TestCertidaoUnica:
@@ -169,14 +172,21 @@ class TestCertidaoUnica:
             "Certidão Única de Débitos do Estado de São Paulo – nº ABCD.1234.EF56.7890 - emitida em 01/09/2026"
         )
 
-    def test_tipos_exigidos_replaces_the_two_legacy_lines_in_place(self):
+    def test_tipos_exigidos_asks_for_the_unica_in_the_place_of_the_two_legacy_lines(self):
+        base = derivacao.tipos_exigidos("cpf")
+        assert frases.CERTIDAO_UNICA_SP in base
+        assert not set(frases.CERTIDOES_SUBSTITUIDAS_PELA_UNICA_SP) & set(base)
+        # a valid Única on file changes nothing: it is already the required line
         idx = derivacao.indice_certidoes([_unica()], "cpf")
-        legado = derivacao.tipos_exigidos("cpf")
-        com_unica = derivacao.tipos_exigidos("cpf", idx)
-        posicao = legado.index("cnd_fazenda_sp")
-        assert com_unica[posicao] == frases.CERTIDAO_UNICA_SP
-        assert not set(frases.CERTIDOES_SUBSTITUIDAS_PELA_UNICA_SP) & set(com_unica)
-        assert len(com_unica) == len(legado) - 1
+        assert derivacao.tipos_exigidos("cpf", idx) == base
+
+    def test_a_complete_legacy_pair_on_file_keeps_standing_in_the_same_place(self):
+        base = derivacao.tipos_exigidos("cpf")
+        pos = base.index(frases.CERTIDAO_UNICA_SP)
+        idx = {t: _unica(tipo=t) for t in frases.CERTIDOES_SUBSTITUIDAS_PELA_UNICA_SP}
+        com_par = derivacao.tipos_exigidos("cpf", idx)
+        assert com_par[pos:pos + 2] == list(frases.CERTIDOES_SUBSTITUIDAS_PELA_UNICA_SP)
+        assert frases.CERTIDAO_UNICA_SP not in com_par and len(com_par) == len(base) + 1
 
     @pytest.mark.parametrize("c", [
         None,
@@ -197,11 +207,27 @@ class TestCertidaoUnica:
         base = _texto(1, fx.variante(1))
         texto = _texto(1, self._com_unica())
         assert "Certidão Única de Débitos do Estado de São Paulo – nº ABCD.1234.EF56.7890 - emitida em 01/09/2026" in texto
-        assert texto.count("Certidão Única de Débitos") == 1
-        # That party's two legacy lines are gone; every other party keeps theirs.
+        # One Única line per party (the fixtures' parties all hold one); the
+        # seller's own carries the ABCD number now, and no legacy line prints.
+        assert texto.count("Certidão Única de Débitos") == base.count("Certidão Única de Débitos")
         for legado in ("Não Inscritos na Dívida Ativa do Estado de São Paulo",
                        "Débitos Tributários da Dívida Ativa do Estado de São Paulo"):
-            assert texto.count(legado) == base.count(legado) - 1
+            assert texto.count(legado) == 0
+
+    def test_clause_3_keeps_printing_a_complete_legacy_pair_instead(self):
+        """A party that still holds BOTH retired certificates (and no Única)
+        keeps them in the contract: the pair stands, nothing new is demanded."""
+        d = fx.variante(1)
+        v0 = d.vendedores[0]
+        legadas = [_unica(tipo=t, numero=f"LEG-{i}") for i, t in
+                   enumerate(frases.CERTIDOES_SUBSTITUIDAS_PELA_UNICA_SP)]
+        d = replace(d, vendedores=[replace(v0, certidoes=_sem_legadas(v0.certidoes) + legadas), *d.vendedores[1:]])
+        texto = _texto(1, d)
+        base = _texto(1, fx.variante(1))
+        assert "LEG-0" in texto and "LEG-1" in texto
+        assert texto.count("Certidão Única de Débitos") == base.count("Certidão Única de Débitos") - 1
+        av = _avaliar(1, d)
+        assert "certidao.certidao_unica_sp.numero" not in {f["campo"] for f in av.faltando}
 
     def test_legacy_pair_not_required_when_unica_present(self):
         av = _avaliar(1, self._com_unica())

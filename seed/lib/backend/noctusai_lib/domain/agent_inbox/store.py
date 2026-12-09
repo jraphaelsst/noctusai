@@ -20,12 +20,12 @@ from noctusai_lib.domain._organ_common import OrgTableStore, TableSpec, UniqueKe
 
 from .config import AgentInboxConfig
 from .errors import (
-    ApprovalNotFound, HopLimitReached, LeaseLost, PayloadTooLarge, LedgerInvalid, RunAlreadyFinished, RunNotFound, SendNotAllowed, SourceConflict, SwitchOff,
+    ApprovalNotFound, HopLimitReached, LeaseLost, PayloadTooLarge, LedgerInvalid, PepperRequired, RunAlreadyFinished, RunNotFound, SendNotAllowed, SourceConflict, SwitchOff,
     TimerCapReached, TimerNotFound,
 )
 from .sql import (
     ERASE_DIGITS_TAIL, ERASE_REASON_PATTERN, ERASE_REF_NOT_PATTERN, ERASE_REF_PATTERN, ERASE_SUBJECT_IN_REF_MIN, ERASE_UUID_PATTERN,
-    ERR_HOP_LIMIT, ERR_PAYLOAD_TOO_LARGE, ERR_SOURCE_CONFLICT, UQ_TIMERS_ACTIVE, ERR_ACTOR, ERR_ALREADY_FINISHED, ERR_APPROVAL_NOT_FOUND, ERR_DRAFT, ERR_INVALID, ERR_REASON, ERR_RUN_NOT_ENDED, ERR_RUN_NOT_FOUND, ERR_SEND_NOT_ALLOWED, ERR_SWITCH_OFF,
+    ERR_HOP_LIMIT, ERR_PAYLOAD_TOO_LARGE, ERR_SOURCE_CONFLICT, UQ_TIMERS_ACTIVE, ERR_ACTOR, ERR_PEPPER, ERR_ALREADY_FINISHED, ERR_APPROVAL_NOT_FOUND, ERR_DRAFT, ERR_INVALID, ERR_REASON, ERR_RUN_NOT_ENDED, ERR_RUN_NOT_FOUND, ERR_SEND_NOT_ALLOWED, ERR_SWITCH_OFF,
     ERR_STALE_LEASE, ERR_TIMER_CAP, ERR_TIMER_NOT_FOUND, UQ_APPROVALS_RUN, UQ_EVENTS_SOURCE, UQ_INBOXES_KEY, UQ_RUNS_GENERATION,
     UQ_RUNS_IDEM, UQ_RUNS_LIVE,
 )
@@ -300,7 +300,7 @@ class FakeInboxLedger:
                 raise PayloadTooLarge(ERR_PAYLOAD_TOO_LARGE)
             pepper, prev = str(row.get("pepper") or ""), str(row.get("pepper_prev") or "")
             if not pepper and any(o == org for o, _ in self._tombstones):
-                raise LedgerInvalid(ERR_INVALID)  # this org has erased source ids: without the host secret they cannot be recognised
+                raise PepperRequired(ERR_PEPPER)  # this org has erased source ids: without the host secret they cannot be recognised
             if pepper and ((org, tombstone_digest(pepper, org, agent, source, sid)) in self._tombstones
                            or (prev and (org, tombstone_digest(prev, org, agent, source, sid)) in self._tombstones)):
                 # counted per agent, naming no one: no inbox, no subject, no source id
@@ -998,7 +998,7 @@ class FakeInboxLedger:
 _TRANSLATE = (
     (ERR_STALE_LEASE, LeaseLost), (ERR_RUN_NOT_FOUND, RunNotFound), (ERR_ALREADY_FINISHED, RunAlreadyFinished),
     (ERR_TIMER_CAP, TimerCapReached), (ERR_TIMER_NOT_FOUND, TimerNotFound), (ERR_APPROVAL_NOT_FOUND, ApprovalNotFound),
-    (ERR_RUN_NOT_ENDED, LedgerInvalid), (ERR_ACTOR, LedgerInvalid), (ERR_SWITCH_OFF, SwitchOff), (ERR_SEND_NOT_ALLOWED, SendNotAllowed), (ERR_REASON, LedgerInvalid), (ERR_DRAFT, LedgerInvalid), (ERR_SOURCE_CONFLICT, SourceConflict), (ERR_PAYLOAD_TOO_LARGE, PayloadTooLarge), (ERR_HOP_LIMIT, HopLimitReached), (ERR_INVALID, LedgerInvalid),
+    (ERR_RUN_NOT_ENDED, LedgerInvalid), (ERR_PEPPER, PepperRequired), (ERR_ACTOR, LedgerInvalid), (ERR_SWITCH_OFF, SwitchOff), (ERR_SEND_NOT_ALLOWED, SendNotAllowed), (ERR_REASON, LedgerInvalid), (ERR_DRAFT, LedgerInvalid), (ERR_SOURCE_CONFLICT, SourceConflict), (ERR_PAYLOAD_TOO_LARGE, PayloadTooLarge), (ERR_HOP_LIMIT, HopLimitReached), (ERR_INVALID, LedgerInvalid),
 )
 
 

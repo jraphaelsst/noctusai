@@ -82,15 +82,15 @@ describe("DocumentoInfo", () => {
 
 describe("CertidaoInfo", () => {
   it("lists requisitos + GOV.BR credential + observação and links to its anchor", async () => {
-    montar(<CertidaoInfo tipo="debitos_nao_inscritos" rotulo="Débitos não inscritos" />);
-    fireEvent.click(screen.getByRole("button", { name: "Sobre: Débitos não inscritos" }));
+    montar(<CertidaoInfo tipo="certidao_unica_sp" rotulo="Certidão Única de Débitos (SP)" />);
+    fireEvent.click(screen.getByRole("button", { name: "Sobre: Certidão Única de Débitos (SP)" }));
     const corpo = await screen.findByTestId("guia-info-certidao");
-    expect(corpo.textContent).toContain("5.9 · Débitos não inscritos");
+    expect(corpo.textContent).toContain("5.11 · Certidão Única de Débitos (SP)");
     expect(corpo.textContent).toContain("Precisa de: CPF");
     expect(corpo.textContent).toContain("Requer login GOV.BR do escritório");
     expect(corpo.textContent).toContain("opcional por padrão");
     expect(screen.getByRole("link", { name: "Ver no guia" }).getAttribute("href")).toBe(
-      "/guia-documentos#certidao-debitos_nao_inscritos",
+      "/guia-documentos#certidao-certidao_unica_sp",
     );
   });
 });

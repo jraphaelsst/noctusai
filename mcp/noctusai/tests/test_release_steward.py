@@ -1201,8 +1201,8 @@ def _ok_contract(branch, head, ref):
             "items": [{"n": 5, "name": "scoped_green", "ok": True, "detail": "x"}]}
 
 
-class TestFilingRunsScopedByDefault:
-    def test_verdictless_request_runs_the_scoped_check(self, tmp_path, clock):
+class TestFilingRunsScopedOnRequest:
+    def test_run_scoped_request_runs_the_scoped_check(self, tmp_path, clock):
         calls = []
 
         def scoped(branch, head):
@@ -1212,7 +1212,7 @@ class TestFilingRunsScopedByDefault:
         seen = []
         s = _scoped_store(tmp_path, clock, scoped,
                           deliverable_check=lambda b, h, v: (seen.append(v), _ok_contract(b, h, v))[1])
-        r = s.request(PEER, "alpha")
+        r = s.request(PEER, "alpha", run_scoped=True)
         assert r["ok"] and calls == [("feat/alpha", "a" * 40)]
         assert seen == ["ci-parity:" + "b" * 32] and r["scoped"]["ok"] is True
 
@@ -1228,7 +1228,7 @@ class TestFilingRunsScopedByDefault:
         try:
             s = _scoped_store(tmp_path, clock, lambda b, h: (gate.wait(5), {"ok": True})[1],
                               deliverable_check=_ok_contract, scoped_deadline_s=0.2)
-            r = s.request(PEER, "alpha")
+            r = s.request(PEER, "alpha", run_scoped=True)
         finally:
             gate.set()
         assert r["ok"] is False and r["status"] == "needs_resync" and "scoped_green" in r["failing"]
@@ -1240,7 +1240,7 @@ class TestFilingRunsScopedByDefault:
         s = _scoped_store(tmp_path, clock, boom, deliverable_check=lambda b, h, v: {
             "ok": False, "verdict": "needs_resync", "head_sha": h, "failing": ["scoped_green"],
             "items": [{"n": 5, "name": "scoped_green", "ok": False, "detail": "UNMEASURED"}]})
-        r = s.request(PEER, "alpha")
+        r = s.request(PEER, "alpha", run_scoped=True)
         assert r["ok"] is False and r["status"] == "needs_resync"
 
     def test_progress_lines_are_emitted(self, tmp_path, clock):
@@ -1248,7 +1248,7 @@ class TestFilingRunsScopedByDefault:
         s = rs.StewardStore(tmp_path, clock=clock, resolve_head=lambda b: "a" * 40, default_ttl_s=7200,
                             scoped_check=lambda b, h: {"ok": True, "verdict_ref": "ci-parity:" + "d" * 32},
                             deliverable_check=_ok_contract, progress=lines.append)
-        s.request(PEER, "alpha")
+        s.request(PEER, "alpha", run_scoped=True)
         assert any("started" in x for x in lines) and any("finished" in x for x in lines)
 
 

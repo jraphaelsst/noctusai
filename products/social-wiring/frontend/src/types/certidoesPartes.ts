@@ -35,6 +35,9 @@ export interface CertidaoParteCelula {
   validade_ate: string | null;
   idade_dias: number | null;
   stale_para_contrato: boolean;
+  /** `cnd_fazenda_sp` | `divida_ativa_sp` when this cell is showing a retired SP
+   *  certificate in place of the Certidão Única de Débitos; else null. */
+  tipo_legado?: string | null;
   arquivo_url: string | null;
   tem_arquivo: boolean;
   /** The stored file is a human's manual upload (not a live emission). */
