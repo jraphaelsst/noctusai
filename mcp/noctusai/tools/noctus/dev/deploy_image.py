@@ -965,7 +965,7 @@ def _record_steward_outcomes(result: dict, product: str | None, *, tag: str = ""
         res = _steward._sibling("release_notices").record_deploy_outcomes(
             st, product, outcome, revision, contains=contains or _steward.git_in_prod(Path(__file__).resolve().parents[5]),
             reason=redact_secrets_in_text((result.get("reason") or status or "")[:200]),
-            restored_sha=result.get("restored_revision"))
+            restored_sha=result.get("restored_revision") if status == "rolled_back" else None)  # rollback_failed: prod is NOT known restored
     except Exception as exc:  # noqa: BLE001 - a notice failure never changes the deploy; it shows, loudly, on the payload
         return {"status": "error", "error": f"{type(exc).__name__}: {exc}"[:300],
                 "next": "mark the requests by hand: release_steward action=ack slug=<slug> outcome=deployed|deploy_failed"}

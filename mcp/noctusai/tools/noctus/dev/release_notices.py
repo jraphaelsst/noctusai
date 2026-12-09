@@ -101,9 +101,13 @@ class NoticeQueue:
             finally:
                 fcntl.flock(fh, fcntl.LOCK_UN)
 
-    def _events(self) -> list[dict[str, Any]]:
+    @property
+    def archive_path(self) -> Path:
+        return self.root / "release-notices.archive.ndjson"
+
+    def _events(self, path: Path | None = None) -> list[dict[str, Any]]:
         try:
-            text = self.path.read_text(encoding="utf-8")
+            text = (path or self.path).read_text(encoding="utf-8")
         except FileNotFoundError:
             return []
         rows: list[dict[str, Any]] = []
@@ -148,16 +152,16 @@ class NoticeQueue:
         keep, move = [], []
         for e in self._events():
             (move if e.get("id") in done else keep).append(json.dumps(e, ensure_ascii=False, default=str))
-        with open(self.root / "release-notices.archive.ndjson", "a", encoding="utf-8") as fh:
+        with open(self.archive_path, "a", encoding="utf-8") as fh:
             fh.write("\n".join(move) + "\n")
         tmp = self.path.with_suffix(".ndjson.tmp")
         tmp.write_text(("\n".join(keep) + "\n") if keep else "", encoding="utf-8")
         tmp.replace(self.path)
         return len(done)
 
-    def state(self) -> dict[str, dict[str, Any]]:
+    def state(self, include_archive: bool = False) -> dict[str, dict[str, Any]]:
         out: dict[str, dict[str, Any]] = {}
-        for e in self._events():
+        for e in (self._events(self.archive_path) if include_archive else []) + self._events():
             nid = e.get("id")
             if not nid:
                 continue
@@ -226,7 +230,7 @@ class NoticeQueue:
         now = self.clock()
         per: dict[str, list[float]] = {}
         open_n = expired = 0
-        for n in self.state().values():
+        for n in self.state(include_archive=True).values():  # the archive is kept FOR this telemetry
             created = _parse(n["created_at"])
             told = _parse(n["sent_at"]) or _parse(n["seen_at"])
             if created is not None and told is not None:
@@ -261,11 +265,20 @@ def record_outcome(store: Any, slug: str, outcome: str, *, dev_sha: str | None =
         text = notice_text(outcome, slug, dev_sha=dev_sha or after.get("dev_sha"), head_sha=after.get("head_sha"),
                            prod_sha=prod_sha, note=note, final_at_landed=not after.get("products"))
         suffix = f":{(prod_sha or '')[:7]}" if outcome in ("deployed", "deploy_failed") else ""
-        NoticeQueue(store.root, store.clock).add(
-            f"{slug}:r{after.get('revision', 1)}:{outcome}{suffix}", slug, outcome, text, after.get("requester"))
+        q = NoticeQueue(store.root, store.clock)
+        nid = f"{slug}:r{after.get('revision', 1)}:{outcome}{suffix}"
+        requester = _requester(after.get("requester"))
+        if q.add(nid, slug, outcome, text, requester) and acked_by and requester.get("session_id") == acked_by:
+            q.mark("seen", [nid], by=acked_by)  # the session that did it needs no telling (and must not hold the steward's Stop)
     return after
 
 
+# NOC-REMEDIATE[notice-products-derive]: `products` on a request is the requester's own declaration, so a request that declared
+# none is final at `landed`; derive it from the deliverable's CI scope (products / seed_fleet_wide) at request time. Destination:
+# tooling-engineer slice "steward-products-from-scope" — 2026-12-09
+# NOC-REMEDIATE[notice-sent-observed]: `op=sent` is attested by the steward, not observed; a PostToolUse hook on SendMessage could
+# mark it from the message itself once a SendMessage recipient maps to a requester session_id. Destination: tooling-engineer slice
+# "steward-sent-observed-hook" — 2026-12-09
 def record_deploy_outcomes(store: Any, product: str, outcome: str, prod_sha: str | None, *,
                            contains: Callable[[dict[str, Any], str], bool | None], reason: str | None = None,
                            acked_by: str = "deploy_image", restored_sha: str | None = None) -> dict[str, Any]:
@@ -279,7 +292,8 @@ def record_deploy_outcomes(store: Any, product: str, outcome: str, prod_sha: str
     request inside the failed revision is told FAILED only when the restored image does NOT already hold it; one the
     restored image holds is live from an earlier deploy and is recorded `deployed` at the restored sha (never FAILED:
     the 24-row backlog of 2026-12-09 would all have been told their working delivery failed). No `restored_sha` =
-    cannot tell = reported under `unverified`."""
+    cannot tell = reported under `unverified`. The caller passes `restored_sha` ONLY for a verified `rolled_back`: on
+    `rollback_failed` prod is NOT known to be back on the old image, so nothing is recorded `deployed` (unverified)."""
     if outcome not in ("deployed", "deploy_failed"):
         return {"recorded": [], "partial": [], "unverified": [], "skipped": f"outcome {outcome!r} records nothing"}
     if not prod_sha:
