@@ -558,6 +558,41 @@ class TestRealGitSeam:
         assert rs.git_in_prod(r)({"slug": "x", "dev_sha": a}, b) is True
 
 
+class TestFinalRound:
+    def test_rollback_failed_never_records_deployed_at_the_restored_sha(self, store):
+        """Prod is NOT known to be back on the old image after rollback_failed: a request the old image holds stays unverified."""
+        _land(store, "a")
+        out = DI._record_steward_outcomes(
+            {"status": "rollback_failed", "source_revision": "FAILEDREV111", "restored_revision": "OLD000", "reason": "boom"},
+            "core", store=store, contains=lambda r, s: True)
+        assert out["unverified"][0]["slug"] == "a" and out["recorded"] == []
+        assert store.requests()["a"]["status"] == "landed"
+
+    def test_a_self_withdraw_does_not_hold_the_stewards_stop(self, store):
+        """The requester who withdraws is told nothing it did not do itself; when it is the steward its own Stop must stay free."""
+        _file(store, "mine", session=STEWARD)
+        assert store.withdraw(STEWARD, "mine", note="changed my mind")["status"] == "withdrawn"
+        assert _queue(store).unsent() == []
+        assert hook.decide({"hook_event_name": "Stop", "session_id": STEWARD}, root=store.root, clock=store.clock) is None
+        assert _queue(store).latency_report()["by_outcome"]["withdrawn"]["n"] == 1  # still measured (seen at once)
+
+    def test_latency_report_folds_the_archive_in(self, store, clock):
+        q = rn.NoticeQueue(store.root, clock, compact_above=1)
+        q.add("old:r1:landed", "old", "landed", "LANDED old x", {"session_id": REQUESTER})
+        clock.t += 90
+        q.mark("sent", ["old:r1:landed"], by=STEWARD)
+        clock.t += rn.ARCHIVE_AFTER_S + 60
+        q.add("new:r1:landed", "new", "landed", "LANDED new y", {"session_id": REQUESTER})
+        assert "old:r1:landed" not in q.state()  # archived
+        rep = q.latency_report()
+        assert rep["by_outcome"]["landed"]["n"] == 1 and rep["by_outcome"]["landed"]["max_s"] == 90.0 and rep["open"] == 1
+
+    def test_the_two_deferrals_are_remediation_markers_with_destinations(self):
+        src = (REPO / "mcp/noctusai/tools/noctus/dev/release_notices.py").read_text()
+        for cls in ("notice-products-derive", "notice-sent-observed"):
+            assert f"# NOC-REMEDIATE[{cls}]" in src and "Destination: tooling-engineer slice" in src
+
+
 def test_the_kb_places_7d_before_related_and_has_no_duplicate_headings():
     kb = (REPO / "KNOWLEDGE-BASE/CONTEXT/PATTERNS/devops/release-steward.md").read_text()
     heads = [ln for ln in kb.splitlines() if ln.startswith("## ")]
