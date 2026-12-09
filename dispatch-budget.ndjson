@@ -593,3 +593,4 @@
 {"ts": "2026-12-09T01:15:46.697477+00:00", "slug": "nova-proposta-texto-perdido", "agent": "frontend-engineer", "duration_minutes": 120.0, "estimated_tokens": null, "outcome": "landed", "notes": "Several CI rounds before green; code not fully read, hence nulls."}
 {"ts": "2026-12-09T01:15:54.355713+00:00", "slug": "certidao-unica-sp", "agent": "integrations-engineer", "duration_minutes": 166.0, "estimated_tokens": 400465, "outcome": "landed", "notes": "CI green on the exact head; live vendor response unproven; code not fully read, hence nulls."}
 {"ts": "2026-12-09T01:28:37.615587+00:00", "slug": "agent-inbox-erase-followup", "agent": "backend-engineer", "duration_minutes": 45.0, "estimated_tokens": null, "outcome": "landed", "notes": "duration approximate"}
+{"ts": "2026-12-09T01:47:30.784710+00:00", "slug": "processos-prevenda-comandos", "agent": "backend-engineer", "duration_minutes": 90.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
