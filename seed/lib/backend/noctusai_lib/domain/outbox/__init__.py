@@ -16,8 +16,6 @@ in `obx_events`, written in the same transaction as the state (`obx_*` RPCs).
                    motivo="proprietário confirmou o valor", autor="Julia", origem_evento_ref=f"imovel_historico:{ev_id}")
     await svc.drenar(limite=50)                                   # from a scheduled job
 """
-# NOC-REMEDIATE[outbox-organ-registration]: register this organ in noctusai_seed.organs (register_organ(OrganSpec(name="outbox", ...)),
-# the line is in the S3 hand-back; the slice may not edit organs.py); destination: the one-agentic-ops orchestrator — 2026-11-30
 from .config import DEFAULT_RETRY, OutboxConfig
 from .errors import IllegalTransition, MessageNotFound, OutboxError, StatusMismatch
 from .guards import outbox_guard_probes

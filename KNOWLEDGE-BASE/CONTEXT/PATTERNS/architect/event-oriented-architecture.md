@@ -242,7 +242,7 @@ have landed.
 |---|---|---|
 | Construction | E1 `noctusai_lib.domain.transition_log` | On `dev`. Used by social-wiring (WhatsApp chat, video upload, Meta Ads report runs, imobshotai, Julia videos) and the seed `activities` organ |
 | Construction | E2 `noctusai_lib.domain.event_store` (streams, projections, upcasting) | On `dev`; registered in `noctusai_seed.organs`; `noctus.dev.projection_rebuild` reads it. No product stream yet: the core `subscriptions` cutover (P4) has not started |
-| Construction | Outbox `noctusai_lib.domain.outbox` + Vista `DeliveryHandler` | On `dev` (2026-11-30); no product has rendered it; organ registration open as `NOC-REMEDIATE[outbox-organ-registration]` |
+| Construction | Outbox `noctusai_lib.domain.outbox` + Vista `DeliveryHandler` | On `dev` (2026-11-30); no product has rendered it; registered in `noctusai_seed.organs` (2026-12-08) |
 | Construction | `noctusai_lib.domain.state_machine` (edges named by past-tense event type, `assert_machine_exhaustive`) | On `dev` (2026-12-04); no organ adopted yet |
 | Construction | `scaffold_migration with_eventos` | Still emits the hand-written `<table>_eventos`; switching it to `transition_log_migration` is open (EOA roadmap, Adoption row) |
 | Backstop | `check_transition_log_hand_written` | On `dev`, WARN-first shadow in pre-commit; legacy baseline of 28 tables, ratchet never grows |
