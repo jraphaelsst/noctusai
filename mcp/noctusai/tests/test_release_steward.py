@@ -253,7 +253,7 @@ class TestOutbox:
         assert store.ack(STEWARD, "alpha", "enqueued")["status"] == "acked_enqueued"
         assert store.inbox()["pending"] == 0
         r = store.ack(STEWARD, "alpha", "landed", dev_sha="d3adbee")
-        assert r["request"]["dev_sha"] == "d3adbee" and "LANDED d3adbee" in r["next"]
+        assert r["request"]["dev_sha"] == "d3adbee" and "LANDED alpha d3adbee" in r["next"] and r["notice"]["requester"]["session_id"] == PEER
         mine = store.mine(PEER)["requests"]
         assert [(m["slug"], m["status"], m["dev_sha"]) for m in mine] == [("alpha", "landed", "d3adbee")]
         assert store.mine(STEWARD)["requests"] == []
@@ -265,7 +265,7 @@ class TestOutbox:
         store.claim(STEWARD, claude_pid=100)
         store.request(PEER, "alpha", head_sha="a1")
         r = store.ack(STEWARD, "alpha", "ejected", note="conflict in seed/lib")
-        assert r["request"]["status"] == "ejected" and "EJECTED conflict in seed/lib" in r["next"]
+        assert r["request"]["status"] == "ejected" and "EJECTED alpha: conflict in seed/lib" in r["next"]
 
     def test_new_commits_after_enqueue_requeue_the_slug(self, store):
         store.claim(STEWARD, claude_pid=100)

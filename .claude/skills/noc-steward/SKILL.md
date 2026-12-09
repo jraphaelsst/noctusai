@@ -58,7 +58,7 @@ Rule: `KB § PATTERNS/devops/release-steward.md` § 7a (guardian spec, council 0
 
 ## 4 · On every landing
 
-`task_branch action=landed slug=… confirm=True`, then reply `LANDED <dev sha>` / `EJECTED <reason>` to the requester. **Hand-off-and-end deliveries (owner 2026-11-16):** a requester that sent a handoff message and closed is NOT orphaned. You own its delivery: check its CI runs yourself (one `gh run view` per run, ≥ 60 s apart, never `gh run watch`), enqueue in its given order, land, deploy, and send LANDED/EJECTED/DEPLOYED to the owner, since the requester is gone. A red run or ejection follows § 7a.6 (owner alert, the fix goes to the resume note's line). `KB § PATTERNS/devops/release-steward.md` § 7a.7. `no_pointer` on a subagent worktree is benign. `missing_commits` on derived `chore(kb-counts) … [auto]` commits is the tool, not lost work: confirm with `git log --oneline` that the content is on dev.
+`task_branch action=landed slug=… confirm=True`, then send the requester its queued notice (`LANDED <slug> <dev sha>` / `EJECTED ...`). It is already queued by the outcome itself (`release_steward action=notices` lists it) and the Stop hook will not let you end the turn until you send it and run `op=sent`. Per event, at once, never batched (KB release-steward.md § 7d). **Hand-off-and-end deliveries (owner 2026-11-16):** a requester that sent a handoff message and closed is NOT orphaned. You own its delivery: check its CI runs yourself (one `gh run view` per run, ≥ 60 s apart, never `gh run watch`), enqueue in its given order, land, deploy, and send LANDED/EJECTED/DEPLOYED to the owner, since the requester is gone. A red run or ejection follows § 7a.6 (owner alert, the fix goes to the resume note's line). `KB § PATTERNS/devops/release-steward.md` § 7a.7. `no_pointer` on a subagent worktree is benign. `missing_commits` on derived `chore(kb-counts) … [auto]` commits is the tool, not lost work: confirm with `git log --oneline` that the content is on dev.
 
 ## 5 · Consent — what the steward may decide
 
@@ -73,7 +73,7 @@ A peer handing off (it finished, or the owner told it to) sends the `release-ste
 
 ## 6 · Ship
 
-After the queue drains: follow `noc-ship` (status → manifest → `predeploy_check` per active product, pinned tree → bless → promote). Pin the tree at the `scope=full` green sha: GitHub's tests and builds then count and nothing heavy runs here. Apply each authorized migration BEFORE the image that needs it (its applied record comes back `queued` in your own inbox: drain it), then `deploy_image`, then reply `DEPLOYED`. A fleet-wide FE change needs one page per product opened by eye.
+After the queue drains: follow `noc-ship` (status → manifest → `predeploy_check` per active product, pinned tree → bless → promote). Pin the tree at the `scope=full` green sha: GitHub's tests and builds then count and nothing heavy runs here. Apply each authorized migration BEFORE the image that needs it (its applied record comes back `queued` in your own inbox: drain it), then `deploy_image`. It records `deployed` / `deploy_failed` on every landed request it carried and queues each requester's `DEPLOYED <slug> (<head7>) on prod <sha>` / `FAILED <slug>: <reason>`: send those the moment `deploy_verify` + `spa_smoke` pass (check `steward_notices` on the payload; `unverified` rows need a manual `ack`). A deploy done outside the tool is caught by `action=notices op=audit`. A fleet-wide FE change needs one page per product opened by eye.
 
 ## 7 · Primary-checkout care — the steward keeps the shared tree working
 

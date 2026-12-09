@@ -102,13 +102,14 @@ _MCP_NAMES = {
 }
 _TASK_BRANCH_GATED = {"enqueue", "integrate", "landed"}
 _RELEASE_GATED = {"bless", "promote", "backmerge"}
-OUTCOMES = ("enqueued", "landed", "ejected", "deployed", "withdrawn", "needs_resync")
+#: `deploy_failed` (2026-12-09): the deploy of a landed request's product rolled back; written by `deploy_image` (or by hand)
+OUTCOMES = ("enqueued", "landed", "ejected", "deployed", "withdrawn", "needs_resync", "deploy_failed")
 NEEDS_INFO_DEFAULT_MIN = 30
-_ADVANCED = {"enqueued", "landed", "deployed"}
+_ADVANCED = {"enqueued", "landed", "deployed", "deploy_failed"}
 #: a request is CLOSED once landed, deployed or withdrawn; every other status (queued_for_steward, and the outcomes a
 #: delivery can be left at - enqueued, ejected, needs_resync) is OPEN and may already be in origin/dev. Derived from
 #: OUTCOMES, never hand-listed: only the closed set is named (2026-11-10, rows stuck at `enqueued`/`ejected`).
-_CLOSED = {"landed", "deployed", "withdrawn"}
+_CLOSED = {"landed", "deployed", "withdrawn", "deploy_failed"}
 _OPEN_STATUSES = {"queued_for_steward", *OUTCOMES} - _CLOSED
 
 
@@ -404,6 +405,14 @@ _FEAT_RE = re.compile(r"feat/[A-Za-z0-9._/-]*[A-Za-z0-9_]")
 
 
 # -- the store: lease + audit + outbox --------------------------------------
+
+def git_in_prod(cwd: Path | str | None = None) -> Callable[[dict[str, Any], str], bool | None]:
+    """Real seam for "is this request's delivery inside the prod image at `sha`?" (release_notices.git_contains): ancestry of
+    its landed dev sha, then THIS module's landed detector with `sha` as the base (content, for a rebased landing)."""
+    def contains(request: dict[str, Any], sha: str) -> bool | None:
+        return _sibling("release_notices").git_contains(cwd, landed_check=git_landed_check(cwd, base=sha))(request, sha)
+    return contains
+
 
 class StewardStore:
     """Machine-wide lease, audit log and ship-request outbox.
@@ -723,6 +732,11 @@ class StewardStore:
                 if ev.get("dev_sha"):
                     s["dev_sha"] = ev["dev_sha"]
                 s["ack_note"] = ev.get("note")
+            elif ev.get("event") == "deploy_part" and slug in state:
+                # one product of a multi-product request reached prod; `deployed` waits for them all (release_notices)
+                got = state[slug].setdefault("deployed_products", [])
+                if ev.get("product") and ev["product"] not in got:
+                    got.append(ev["product"])
         return state
 
     def request(self, session_id: str | None, slug: str, *, name: str | None = None,
@@ -1056,15 +1070,15 @@ class StewardStore:
             self.audit("auto_reconcile_error", error=str(exc)[:200])
             return []
         done: list[dict[str, Any]] = []
+        notices = _sibling("release_notices")
         for r in landed:
-            with self._locked("ship-requests"):
-                cur = self.requests().get(r["slug"])
-                if cur is None or cur["status"] not in _OPEN_STATUSES:
-                    continue
-                self._append_event({"ts": _iso(self.clock()), "event": "ack", "slug": r["slug"], "outcome": "landed",
-                                    "dev_sha": r["landed_detected"], "acked_by": "auto-reconcile",
-                                    "note": f"auto-reconciled: already in origin/dev ({r['method']})"})
-            done.append(r)
+            # the outcome AND its notice come from the one function (a silent `landed` was the 2026-12-09 failure)
+            after = notices.record_outcome(
+                self, r["slug"], "landed", dev_sha=r["landed_detected"], acked_by="auto-reconcile",
+                note=f"auto-reconciled: already in origin/dev ({r['method']})",
+                only_if=lambda cur: cur["status"] in _OPEN_STATUSES)
+            if after is not None:
+                done.append(r)
         if done:
             self.audit("auto_reconcile", count=len(done), slugs=[r["slug"] for r in done],
                        methods={r["slug"]: r["method"] for r in done})
@@ -1148,12 +1162,13 @@ class StewardStore:
             "drain": drain,
             "next": ("drain ALL pending in one pass (enqueue each so riders batch in the merge queue; a multi-branch "
                      "delivery is ONE train then ONE enqueue), ack each "
-                     "as enqueued, ack landed/ejected/deployed as they resolve, and SendMessage each requester "
-                     "LANDED <dev sha> / EJECTED <reason> / DEPLOYED") if pending else "inbox empty",
+                     "as enqueued, ack landed/ejected as they resolve (deployed/deploy_failed are written by deploy_image itself). "
+                     "Every outcome queues its own notice: send it at once, one per event, never batched "
+                     "(action=notices)") if pending else "inbox empty",
         }
         if auto_acked:
             out["next"] += (f" | AUTO-RECONCILED {len(auto_acked)} request(s) already in origin/dev as landed "
-                            f"({', '.join(r['slug'] for r in auto_acked)}): SendMessage each requester LANDED")
+                            f"({', '.join(r['slug'] for r in auto_acked)}): each has a queued LANDED notice (action=notices)")
         if already_landed:
             out["next"] += (f" | {len(already_landed)} request(s) are ALREADY in origin/dev (method per row: cherry|post_image|range_diff): ack them "
                             "landed in one call with release_steward action=reconcile confirm=True")
@@ -1194,7 +1209,7 @@ class StewardStore:
                        methods={r["slug"]: r["method"] for r in landed})
         return {"ok": True, "status": "reconciled", "acked": slugs,
                 "uncertain": [{"slug": r["slug"], "evidence": r["evidence"]} for r in uncertain],
-                "next": "SendMessage each requester LANDED" if slugs else "nothing already landed"}
+                "next": "each requester has a queued LANDED notice (release_steward action=notices)" if slugs else "nothing already landed"}
 
     # roles (durable ROLE -> session map: names change on reboot, roles do not)
     def _read_roles(self) -> dict[str, dict[str, Any]]:
@@ -1337,19 +1352,55 @@ class StewardStore:
             _cur, err = self._require_holder(session_id, "ack")
         if err:
             return err
-        with self._locked("ship-requests"):
-            if self.requests().get(slug) is None:
-                return _err(f"no request for slug {slug!r} in the outbox")
-            self._append_event({"ts": _iso(self.clock()), "event": "ack", "slug": slug, "outcome": outcome,
-                                "dev_sha": dev_sha, "note": note, "acked_by": session_id})
-            after = self.requests()[slug]
+        notices = _sibling("release_notices")
+        after = notices.record_outcome(self, slug, outcome, dev_sha=dev_sha, note=note, acked_by=session_id)
+        if after is None:
+            return _err(f"no request for slug {slug!r} in the outbox")
         self.touch(session_id)
-        words = {"enqueued": "ENQUEUED", "landed": f"LANDED {dev_sha or ''}".strip(),
-                 "ejected": f"EJECTED {note or ''}".strip(), "deployed": "DEPLOYED",
-                 "withdrawn": f"WITHDRAWN {note or ''}".strip(),
-                 "needs_resync": f"NEEDS_RESYNC {note or ''}".strip()}
-        return {"ok": True, "status": f"acked_{outcome}", "request": after,
-                "next": f"SendMessage {after['requester'].get('name')}: {words[outcome]} (slug {slug})"}
+        queued = [n for n in notices.NoticeQueue(self.root, self.clock).unsent() if n["slug"] == slug]
+        line = queued[-1]["text"] if queued else f"{outcome.upper()} {slug}"
+        return {"ok": True, "status": f"acked_{outcome}", "request": after, "notice": queued[-1] if queued else None,
+                "next": (f"the notice for {after['requester'].get('name')} is queued and the Stop hook will not let you end the "
+                         f"turn until it is sent: SendMessage it `{line}`, then release_steward action=notices op=sent slug={slug}")}
+
+    def notices(self, session_id: str | None, op: str | None = None, slug: str | None = None, outcome: str | None = None,
+                after_h: float | None = None, *, contains: Callable[[dict[str, Any], str], bool | None] | None = None,
+                prod_revision: Callable[[str], str | None] | None = None) -> dict[str, Any]:
+        """The notice queue (release_notices): `list` (default; what is owed + the latency telemetry) | `sent` slug=<slug|*>
+        [outcome=] (the steward SendMessaged the requester: clears the Stop-hook block) | `audit` (the backstop: landed with
+        products, prod image already holds it, no `deployed` row)."""
+        mod = _sibling("release_notices")
+        q = mod.NoticeQueue(self.root, self.clock)
+        op = op or "list"
+        if op == "list":
+            owed = q.unsent()
+            return {"ok": True, "status": "notices", "unsent": [{"id": n["id"], "to": n["requester"], "send": n["text"]} for n in owed],
+                    "telemetry": q.latency_report(),
+                    "next": ("SendMessage each `send` line to its `to` session (ListAgents maps session_id to the live peer; an offline "
+                             "requester is told by its own hook on its next prompt), then action=notices op=sent slug=<slug>")
+                    if owed else "no notice owed"}
+        if op == "sent":
+            if not slug:
+                return _err("op=sent needs slug=<slug> (or slug='*' for every owed notice)")
+            ids = [n["id"] for n in q.unsent() if slug in ("*", n["slug"]) and (not outcome or n["outcome"] == outcome)]
+            done = q.mark("sent", ids, by=session_id)
+            return {"ok": True, "status": "notices_sent", "marked": done,
+                    "next": "queue clear" if not q.unsent() else f"{len(q.unsent())} notice(s) still owed"}
+        if op == "audit":
+            if contains is None:
+                contains = git_in_prod(self.repo_cwd)
+            if prod_revision is None:
+                try:
+                    from tools.noctus.dev import _deploy_ledger  # the package form: it has relative imports
+                    text, _err_ = _deploy_ledger.read_rows_text()
+                except Exception as exc:  # noqa: BLE001 - loud: an unreadable ledger is `unmeasured`, never a pass
+                    return _err(f"audit unmeasured: the deploys ledger could not be read ({type(exc).__name__}: {exc})"[:300])
+                prod_revision = mod.prod_revision_from_ledger(text)
+            res = mod.deploy_audit(self, prod_revision=prod_revision, contains=contains,
+                                   after_h=(after_h if after_h is not None else mod.AUDIT_AFTER_H))
+            return {"ok": res["ok"], "status": "notices_audit_clean" if res["ok"] else "notices_audit_overdue", **res,
+                    "telemetry": q.latency_report()}
+        return _err("op must be list|sent|audit")
 
     def withdraw(self, session_id: str | None, slug: str, note: str | None = None) -> dict[str, Any]:
         """The requesting session (or the steward) takes a request back; it leaves pending/drain."""
@@ -3463,7 +3514,7 @@ def deliverable_refusal(result: dict[str, Any]) -> str:
 # -- the MCP tool + CLI entry -----------------------------------------------
 
 ACTIONS = ("status", "mine", "claim", "heartbeat", "handoff", "release", "request", "inbox", "ack",
-           "role", "roles", "reconcile", "withdraw", "ask", "position", "decision", "deliverable", "verdicts")
+           "role", "roles", "reconcile", "withdraw", "ask", "position", "decision", "deliverable", "verdicts", "notices")
 
 
 EXIT_OK, EXIT_ERROR, EXIT_NEEDS_RESYNC = 0, 1, 3
@@ -3567,6 +3618,9 @@ def _run_action(action: str, session_id: str | None, *, store: StewardStore,
                                     run_scoped=bool(kw.get("run_scoped")))
     if action == "verdicts":
         return verdict_report(kw.get("verdict_store"), store._events(), since=kw.get("since"))
+    if action == "notices":
+        after_h = (kw["deadline_min"] / 60.0) if kw.get("deadline_min") is not None else None
+        return store.notices(session_id, kw.get("op"), kw.get("slug"), kw.get("outcome"), after_h)
     if action == "inbox":
         return store.inbox(include_done=bool(kw.get("include_done")))
     if action == "roles":
@@ -3659,7 +3713,7 @@ def register(server) -> None:
             "requester, with the batched drain list) | ack slug= outcome=enqueued|landed|ejected|deployed|withdrawn|needs_resync [dev_sha= "
             "notes= (required for withdrawn|needs_resync)] (steward) | deliverable slug=|branch= [head_sha= verdict_ref= run_scoped=true] (READ-ONLY, open to all: the DELIVERY CONTRACT - head pushed + tree clean, merge-buildable (contains origin/dev OR merge-tree clean), migration numbers free, derived files current at the head, no RED verdict filed (a filing starts NO test run: the merge queue's GitHub run is the one CI before dev; optional run_scoped=true = the local CI-parity run, `ci-parity:<id>`); verdict deliverable|needs_resync, failing items named; `request` runs it at filing and the guardian re-runs it before enqueue, which is then a pure push) | withdraw slug= [notes=] (the requester or steward takes a request back) | ask slug= question= [addressed_to=<role> deadline_min=30] (steward: kind=needs_info, one bounded question; unanswered past the deadline = escalate_to_owner in inbox) | position slug= notes= [ref=<ni-id>] (answer / stance) | decision slug= notes= (steward's final call) | role role=<role> [name= op=set|clear to_session_id=] (durable ROLE->session map: dev-steward "
             "is derived from the lease, also branch-steward:<branch>, agents, products/sw, ...; any session sets its own, "
-            "steward sets others') | verdicts [since=<ISO>] (READ-ONLY: joins item-5 verdict records to drain outcomes by head sha / verdict_ref - false-green rate (green then ejected), the zero-suite split, rejection rate per requester) | roles (the map, stale/dead sessions flagged) | reconcile [confirm=True] (steward: ack "
+            "steward sets others') | verdicts [since=<ISO>] (READ-ONLY: joins item-5 verdict records to drain outcomes by head sha / verdict_ref - false-green rate (green then ejected), the zero-suite split, rejection rate per requester) | notices [op=list|sent|audit slug= outcome= deadline_min=] (every outcome - landed, deployed, deploy_failed, ejected - queues ONE notice for its requester; the steward's Stop hook refuses to end a turn while one is unsent, the requester's own hook shows it on its next prompt; op=sent slug=<slug|*> after you SendMessage it; op=audit = the backstop: landed with products, prod already holds it, no deployed row) | roles (the map, stale/dead sessions flagged) | reconcile [confirm=True] (steward: ack "
             "every inbox request already in origin/dev - `git cherry` - as landed; inbox/status list them as already_landed, "
             "not drain) ; request also takes branches=[feat/a, feat/b] (ordered; the drain emits ONE task_branch train + ONE "
             "enqueue, never separate enqueues for a split delivery). Identity = the server's CLAUDE_CODE_SESSION_ID (one MCP server per session). "

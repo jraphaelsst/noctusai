@@ -946,7 +946,29 @@ def _ledger_args(args: tuple, kwargs: dict) -> dict[str, Any]:
             "confirm": bool(got.get("confirm", False))}
 
 
-def deploy_image(*args, ledger=None, **kwargs) -> dict:
+def _record_steward_outcomes(result: dict, product: str | None, *, tag: str = "", store=None, contains=None) -> dict[str, Any]:
+    """CONSTRUCTION leg of the requester notice (release_notices): a confirmed deploy records `deployed` / `deploy_failed` on every
+    landed request of `product` whose delivery is inside the revision that was (or was meant to be) deployed. The prod sha is the
+    revision the container reports after the swap (or the image's, for a rollback / up_to_date). Never raises into the deploy;
+    the outcome shows on the payload as `steward_notices`."""
+    status = result.get("status")
+    outcome = {"deployed": "deployed", "up_to_date": "deployed",
+               "rolled_back": "deploy_failed", "rollback_failed": "deploy_failed"}.get(status or "")
+    if outcome is None or not product:
+        return {"status": "not_applicable", "why": f"deploy status {status!r} changes no request"}
+    revision, _label = _deploy_ledger._revision(result, tag)
+    try:
+        st = store if store is not None else _steward.StewardStore()
+        res = _steward._sibling("release_notices").record_deploy_outcomes(
+            st, product, outcome, revision, contains=contains or _steward.git_in_prod(Path(__file__).resolve().parents[5]),
+            reason=(result.get("reason") or status or "")[:200])
+    except Exception as exc:  # noqa: BLE001 - a notice failure never changes the deploy; it shows, loudly, on the payload
+        return {"status": "error", "error": f"{type(exc).__name__}: {exc}"[:300],
+                "next": "mark the requests by hand: release_steward action=ack slug=<slug> outcome=deployed|deploy_failed"}
+    return {"status": "recorded" if res.get("recorded") else "nothing_to_record", **res}
+
+
+def deploy_image(*args, ledger=None, steward_store=None, steward_contains=None, **kwargs) -> dict:
     """Public entry (same parameters as `_deploy_image_impl`). Adds `redis_auth` (mode, override files, listed
     services, recorded-flag) to EVERY returned payload, success included, so an operator can always see which
     compose files the call used.
@@ -970,6 +992,9 @@ def deploy_image(*args, ledger=None, **kwargs) -> dict:
         result.update(_deploy_ledger.record(
             result, product=a["product"], tag=a["tag"], source=a["source"], confirm=a["confirm"],
             duration_s=_time.monotonic() - started, ledger=ledger))
+        if a["confirm"] and result.get("executed_via") != "fresh_subprocess":  # the subprocess hop recorded its own
+            result["steward_notices"] = _record_steward_outcomes(result, a["product"], tag=a["tag"], store=steward_store,
+                                                                 contains=steward_contains)
     return result
 
 
