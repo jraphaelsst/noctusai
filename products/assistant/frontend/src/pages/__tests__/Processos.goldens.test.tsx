@@ -134,7 +134,7 @@ describe("goldens: the body the screen builds has the shape of the golden reques
     await screen.findByTestId("agora");
     ator.click(botoesDe(passo.rotulo, { hidden: true })[0]!);
     const perguntas = passo.pede.filter((q: any) => q.padrao === undefined || q.padrao === null);
-    const aberto = perguntas.length > 0 || passo.confirmar || passo.tipo === "perigo" || comando === "proposta_aceita";
+    const aberto = perguntas.length > 0 || passo.confirmar || passo.aviso_documentos || passo.tipo === "perigo" || comando === "proposta_aceita";
     if (aberto) {
       const form = await screen.findByRole("form", { name: passo.rotulo, hidden: true });
       // An optional question is answered only when the golden request answered it too (the goldens differ on optional fields).

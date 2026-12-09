@@ -222,6 +222,7 @@ def _percorrer() -> Colecao:
     c.cap("cmd_acesso_revogado", r)
     m.ok(j.pid, "certidoes_do_contrato_emitidas", {"trilha": "contrato"})      # rev10: the contract opens on its certidoes
     m.ok(j.pid, "certidoes_do_contrato_aprovadas", {"trilha": "contrato"})
+    estado(j)      # the contract in drafting, its file not sent yet (the step "Enviar contrato" is blocked only by the file)
     # the contract is files
     v = j.enviar_arquivo_do_contrato(nome="contrato-v1.pdf", cap=c.cap)
     c.cap("minuta", m.get(f"/{j.pid}/minuta", GILSON))

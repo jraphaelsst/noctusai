@@ -39,14 +39,14 @@ describe("a command that moves the stage moves the card, no refetch needed", () 
   it("kanban: the card leaves Documentos and is in Financiamento at once, with the bar and the count", async () => {
     const seg = listaSegurada("abertos");
     setProcessosApi(adaptador({ over: { lista: seg.lista as never } }).api);
-    montarNo(<><ListaCasos filtro="abertos" /><Botao evento="ccv_assinado" /></>);
+    montarNo(<><ListaCasos filtro="abertos" /><Botao evento="certificado_de_assinatura_enviado" /></>);
     await screen.findByTestId("lista-processos");
     fireEvent.click(screen.getByRole("button", { name: "Kanban" }));
     const quadro = await screen.findByTestId("quadro-processos");
     expect(within(quadro).getByTestId("quadro-contagem-documentos")).toHaveTextContent("1");
     expect(Number(within(quadro).queryByTestId("quadro-contagem-financiamento")?.textContent?.trim() || 0)).toBe(0); // empty columns may be hidden or shown
 
-    fireEvent.click(screen.getByRole("button", { name: "enviar ccv_assinado" }));
+    fireEvent.click(screen.getByRole("button", { name: "enviar certificado_de_assinatura_enviado" }));
     await waitFor(() => expect(screen.getByTestId("quadro-contagem-financiamento")).toHaveTextContent("1"));
     expect(Number(screen.queryByTestId("quadro-contagem-documentos")?.textContent?.trim() || 0)).toBe(0);
     expect(seg.leituras()).toBeGreaterThan(1); // the settle refetch WAS asked, and is still hanging: nothing but the cache write moved the card
@@ -55,12 +55,12 @@ describe("a command that moves the stage moves the card, no refetch needed", () 
   it("list: the row sits under the Financiamento heading, exactly once, and no heading is split or doubled", async () => {
     const seg = listaSegurada("abertos");
     setProcessosApi(adaptador({ over: { lista: seg.lista as never } }).api);
-    montarNo(<><ListaCasos filtro="abertos" /><Botao evento="ccv_assinado" /></>);
+    montarNo(<><ListaCasos filtro="abertos" /><Botao evento="certificado_de_assinatura_enviado" /></>);
     const lista = await screen.findByTestId("lista-processos");
     const antes = within(lista).getAllByTestId("grupo-lista").map((g) => g.textContent);
     expect(antes.join("|")).toContain("Documentos");
 
-    fireEvent.click(screen.getByRole("button", { name: "enviar ccv_assinado" }));
+    fireEvent.click(screen.getByRole("button", { name: "enviar certificado_de_assinatura_enviado" }));
     await waitFor(() => expect(within(screen.getByTestId("lista-processos")).getAllByTestId("grupo-lista").map((g) => g.textContent).join("|")).toContain("Financiamento"));
     const grupos = within(screen.getByTestId("lista-processos")).getAllByTestId("grupo-lista").map((g) => g.textContent ?? "");
     const nomes = grupos.map((g) => g.replace(/\d+$/, ""));
@@ -92,7 +92,7 @@ describe("a command that moves the stage moves the card, no refetch needed", () 
   });
 
   it("the golden answer carries what the row needs (status, progress, who has it)", () => {
-    const f = dados("cmd_ccv_assinado").ficha;
+    const f = dados("cmd_certificado_de_assinatura_enviado").ficha;
     expect(f.status.codigo).toBe("financiamento");
     expect(f.progresso.feitas).toBe(3);
     expect(f.agora.com_quem.nome).toBeTruthy();

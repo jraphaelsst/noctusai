@@ -32,6 +32,7 @@ async function pagamento() {
   ator.type(screen.getByLabelText("Valor total da proposta"), "100000000");
   fireEvent.click(screen.getByLabelText(/^Financiado/));
   fireEvent.click(await screen.findByLabelText("Caixa"));
+  fireEvent.click(await screen.findByLabelText(/^Sim, no aplicativo do banco/));
   return chamadas;
 }
 

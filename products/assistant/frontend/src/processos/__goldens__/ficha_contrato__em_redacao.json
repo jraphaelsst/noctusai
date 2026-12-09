@@ -9,7 +9,7 @@
     "body": {
       "data": {
         "processo_id": "00000000-0000-4000-8000-000000000001",
-        "versao": 23,
+        "versao": 19,
         "versao_minuta": null,
         "fase": "em_andamento",
         "estado": "em_andamento",
@@ -17,11 +17,11 @@
         "arquivado": false,
         "desfecho": null,
         "status": {
-          "codigo": "documentos",
-          "rotulo": "Documentos"
+          "codigo": "sinal",
+          "rotulo": "Sinal"
         },
         "progresso": {
-          "feitas": 1,
+          "feitas": 0,
           "total": 6,
           "etapas": [
             {
@@ -37,7 +37,7 @@
             {
               "trilha": "sinal",
               "rotulo": "Sinal",
-              "estado": "concluida"
+              "estado": "nao_iniciada"
             },
             {
               "trilha": "financiamento",
@@ -72,11 +72,11 @@
         },
         "valor_proposto_centavos": 97000000,
         "etapa_principal": {
-          "trilha": "documentos",
-          "rotulo": "Documentos e certidões",
+          "trilha": "sinal",
+          "rotulo": "Sinal",
           "subetapa": {
-            "codigo": "a_solicitar",
-            "rotulo": "A solicitar"
+            "codigo": "aguardando_pagamento",
+            "rotulo": "Aguardando pagamento"
           }
         },
         "regua": [
@@ -98,11 +98,8 @@
           {
             "trilha": "sinal",
             "rotulo": "Sinal",
-            "estado": "concluida",
-            "subetapa": {
-              "codigo": "pago",
-              "rotulo": "Pago"
-            }
+            "estado": "nao_iniciada",
+            "subetapa": null
           },
           {
             "trilha": "financiamento",
@@ -161,18 +158,17 @@
             "flags": []
           },
           "sinal": {
-            "estado": "concluida",
+            "estado": "nao_iniciada",
             "subetapa": {
-              "codigo": "pago",
-              "rotulo": "Pago"
+              "codigo": "aguardando_pagamento",
+              "rotulo": "Aguardando pagamento"
             },
-            "campos": {
-              "data_paga": "2026-12-07"
-            },
+            "campos": {},
             "proxima_acao": null,
             "prazo_situacao": "sem_prazo",
             "bloqueios": [],
             "acoes_permitidas": [
+              "sinal_pago",
               "campos_da_trilha_atualizados",
               "proxima_acao_definida",
               "subetapa_corrigida"
@@ -979,10 +975,31 @@
         },
         "passos_possiveis": [
           {
+            "comando": "sinal_pago",
+            "trilha": "sinal",
+            "rotulo": "Sinal foi pago",
+            "tipo": "principal",
+            "pede": [
+              {
+                "chave": "data_paga",
+                "rotulo": "Data do pagamento",
+                "tipo": "data",
+                "onde": "data",
+                "obrigatorio": false
+              }
+            ],
+            "bloqueado": null,
+            "confirmar": null,
+            "documentos_faltando": [
+              "Comprovante do sinal"
+            ],
+            "aviso_documentos": "Ainda faltam documentos desta etapa: Comprovante do sinal. Você pode continuar assim mesmo."
+          },
+          {
             "comando": "documentos_solicitados",
             "trilha": "documentos",
             "rotulo": "Documentos foram pedidos",
-            "tipo": "principal",
+            "tipo": "secundario",
             "pede": [],
             "bloqueado": null,
             "confirmar": null
@@ -993,7 +1010,7 @@
             "rotulo": "Enviar o contrato para aprovação",
             "tipo": "secundario",
             "pede": [],
-            "bloqueado": null,
+            "bloqueado": "Envie primeiro o arquivo do contrato.",
             "confirmar": null,
             "documentos_faltando": [
               "Serasa Crednet (vendedor)",
@@ -1101,7 +1118,7 @@
           }
         ],
         "agora": {
-          "frase": "Falta pedir os documentos.",
+          "frase": "Esperando o pagamento do sinal.",
           "com_quem": {
             "user_id": "00000000-0000-4000-8000-000000000003",
             "nome": "Marina"
