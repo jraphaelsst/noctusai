@@ -595,3 +595,4 @@
 {"ts": "2026-12-09T01:28:37.615587+00:00", "slug": "agent-inbox-erase-followup", "agent": "backend-engineer", "duration_minutes": 45.0, "estimated_tokens": null, "outcome": "landed", "notes": "duration approximate"}
 {"ts": "2026-12-09T01:47:30.784710+00:00", "slug": "processos-prevenda-comandos", "agent": "backend-engineer", "duration_minutes": 90.0, "estimated_tokens": null, "outcome": "landed", "notes": null}
 {"ts": "2026-12-09T02:27:54.867807+00:00", "slug": "venda-etapas-documentos", "agent": "product-engineer", "duration_minutes": 420.0, "estimated_tokens": 430000, "outcome": "landed", "notes": null}
+{"ts": "2026-12-09T04:08:57.636336+00:00", "slug": "venda-etapas-documentos", "agent": "tech-lead", "duration_minutes": 15.0, "estimated_tokens": null, "outcome": "landed", "notes": "Ejected for stale goldens; dev merged in, goldens regenerated (list order only)."}
