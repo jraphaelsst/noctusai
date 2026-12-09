@@ -20,6 +20,11 @@ class Settings(ProductSettings):
     # (sibling field, dropped here) had no such consumer.
     sso_token_expiration_minutes: int = 5  # short-lived
 
+    # Agent inbox host (platform watch). The secret that makes an erased message id unguessable: 16+ characters, generated on the
+    # VPS into the root .env (the file core's container loads), read per tick by the job -- never at boot, so a missing value fails
+    # that job loudly and leaves core running. Empty = the job refuses to run (see services/agent_host/wiring.py).
+    agent_inbox_tombstone_pepper: str = ""
+
     # DORMANT (default OFF) -- `Sb-Forwarded-For` on the SSO mint's `verify_otp`.
     # GoTrue's /verify limit (30 per 5 min) is keyed by IP, and every mint comes from
     # core's ONE server IP, so the whole fleet shares one bucket. With this ON, core

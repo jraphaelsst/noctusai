@@ -11,6 +11,7 @@ from noctusai_lib.domain.notification_catalog import AUDIENCIA_INTERNO, Notifica
 PRODUCT = "core"
 
 KIND_SKILL_SCOUT_NOVO_SKILL = "skill_scout_novo_skill"
+KIND_VIGIA_PLATAFORMA = "vigia_plataforma"
 
 KINDS: tuple[NotificationKind, ...] = (
     NotificationKind(
@@ -20,6 +21,16 @@ KINDS: tuple[NotificationKind, ...] = (
                   "linha e o link da fonte. Aviso interno da NoctusAI: só por e-mail, do remetente noreply da "
                   "plataforma — nunca por WhatsApp nem pelo sino.",
         gatilho="O skill-scout termina uma busca e recomenda uma skill nova (uma mensagem por skill recomendada).",
+        canais=("email",),
+        audiencia=AUDIENCIA_INTERNO,
+    ),
+    NotificationKind(
+        kind=KIND_VIGIA_PLATAFORMA,
+        titulo="Vigia da plataforma: rotina com falha",
+        descricao="Aviso de que uma rotina da plataforma falhou ou deixou de rodar e não voltou sozinha depois de uma espera "
+                  "de 15 minutos: qual rotina, de qual produto e desde quando. Aviso interno da NoctusAI: só por e-mail, ao "
+                  "dono, do remetente noreply da plataforma — nunca por WhatsApp nem pelo sino. No máximo 5 por dia.",
+        gatilho="O vigia da plataforma confirma, 15 minutos depois, que a falha continua (e só quando o dono ligou o envio).",
         canais=("email",),
         audiencia=AUDIENCIA_INTERNO,
     ),

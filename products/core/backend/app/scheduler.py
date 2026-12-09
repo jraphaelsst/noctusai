@@ -29,6 +29,9 @@ Jobs (platform clock — `NOCTUS_TIMEZONE`, default America/Sao_Paulo):
 * `anthropic_usage_snapshot`      — every 6h at :20. Replace-window sync of the Anthropic Admin usage/cost
   analytics into `ai_anthropic_*` (migration 112). A failure RAISES (run ledger = `error` + admin alert);
   no key / Individual Org is recorded as `unavailable`, not an error.
+* `core_agent_inbox_tick`         — every 5 minutes. The always-on agent host's dispatcher (the platform watch): reads
+  failed/missing routines, waits 15 min, e-mails the owner. Ships OFF: with the agent's switch off it raises `SkipRun`
+  (nothing collected, run or sent). See `app/services/platform_watch/job.py`.
 * `core_scheduler_runs_retention` — 04:15 daily. Trims the run ledger
   (ok/skipped after 14 days, error after 90).
 
@@ -69,6 +72,7 @@ PTAX_JOB = "core_ptax_daily"
 STORAGE_SNAPSHOT_JOB = "core_storage_cost_snapshot"
 CREDITS_DEBIT_JOB = "core_credits_debit"
 OWNER_BRIEF_JOB = "core_owner_daily_brief"
+AGENT_INBOX_TICK_JOB = "core_agent_inbox_tick"  # == app.services.platform_watch.sources.TICK_JOB (the watch never reports on itself)
 RUNS_RETENTION_JOB = "core_scheduler_runs_retention"
 ANTHROPIC_USAGE_JOB = "anthropic_usage_snapshot"
 RUNS_RETENTION_OK_DAYS = 14
@@ -156,6 +160,14 @@ async def owner_brief_job(db: Optional[Any] = None) -> dict:
     return vars(result)
 
 
+async def agent_inbox_tick_job(db: Optional[Any] = None, pepper: Optional[str] = None) -> dict:
+    """One tick of the platform watch. Not wrapped in a catch-all: a missing pepper or a failed organ step must reach the run ledger."""
+    from app.services.platform_watch.job import run_tick
+
+    return await run_tick(db=db if db is not None else get_admin_client(),
+                          pepper=pepper if pepper is not None else settings.agent_inbox_tombstone_pepper)
+
+
 async def scheduler_runs_retention_job(db: Optional[Any] = None, now: Optional[datetime] = None) -> dict:
     """Trim `public.scheduler_runs`: ok/skipped rows after 14 days, errors after 90.
 
@@ -213,11 +225,15 @@ def configure() -> None:
     register(CREDITS_DEBIT_JOB, credits_debit_job, minutes=1, misfire_grace_time=30)
     register(OWNER_BRIEF_JOB, owner_brief_job, cron="0 7 * * *", misfire_grace_time=3 * 3600)
     register(ANTHROPIC_USAGE_JOB, anthropic_usage_snapshot_job, cron="20 */6 * * *", misfire_grace_time=3 * 3600)
+    # poll-budget: 5min; ~10 calls/tick idle (1 switch read; 3 collection reads; the organ's timers/sweep/sends/claim; 1 outbox drain); worst ~2,900/day; max added delay 0 (an agent needs the 15 min wait anyway); idle=fixed (OFF = 1 read/tick; a failure is only ever e-mailed 15 min late, so 5 min is the floor of useful)
+    register(AGENT_INBOX_TICK_JOB, agent_inbox_tick_job, minutes=5, misfire_grace_time=30)
     register(RUNS_RETENTION_JOB, scheduler_runs_retention_job, cron="15 4 * * *", misfire_grace_time=3600)
 
 
 __all__ = [
+    "AGENT_INBOX_TICK_JOB",
     "ANTHROPIC_USAGE_JOB",
+    "agent_inbox_tick_job",
     "anthropic_usage_snapshot_job",
     "AUDIT_LOG_RETENTION_JOB",
     "BILLING_AUTOMATIONS_JOB",
