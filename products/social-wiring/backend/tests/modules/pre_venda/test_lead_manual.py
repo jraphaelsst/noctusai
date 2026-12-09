@@ -225,7 +225,7 @@ def test_lead_manual_vira_proposta_de_qualquer_etapa_aberta(mundo, situacao):
     _ate(mundo, cid, situacao)
     assert "registrar_proposta" in [a["comando"] for a in mundo.ler(cid)["acoes"]]
     processo = str(uuid.uuid4())
-    caso = mundo.ok(cid, "registrar_proposta", {"processo_id": processo}, GERENTE)
+    caso = mundo.ok(cid, "registrar_proposta", {"processo_id": processo, "forma_pagamento": "a_vista"}, GERENTE)
     assert caso["situacao"] == "proposta" and caso["processos"] == [processo] and caso["tarefa"] is None
     assert mundo.get("/numeros").json()["data"]["totais"]["propostas"] == 1
     assert mundo.get("?aba=todos").json()["contagens"]["situacoes"]["proposta"] == 1          # it left the flow and shows in the post-proposal column
@@ -234,5 +234,29 @@ def test_lead_manual_vira_proposta_de_qualquer_etapa_aberta(mundo, situacao):
 def test_so_a_gerencia_registra_a_proposta_hoje(mundo):
     mundo.configurar()
     cid = criar(mundo).json()["data"]["caso_id"]
-    r = mundo.comando(cid, "registrar_proposta", {"processo_id": str(uuid.uuid4())}, COORD)
+    r = mundo.comando(cid, "registrar_proposta", {"processo_id": str(uuid.uuid4()), "forma_pagamento": "a_vista"}, COORD)
     assert r.status_code == 403 and r.json()["code"] == "papel_insuficiente"
+
+
+# ----------------------------------------------------------------------------- what the drawer really sends (found 2026-12-09)
+
+# The "Novo lead" drawer sends the phone as E.164 (`toE164`), the property code it was told about and its captador as the broker.
+CORPO_DA_GAVETA = {"nome": "Cliente Teste", "telefone": "+5511999990101", "origem": "zap", "imovel_codigo": "AP001", "corretor_id": BR_A}
+
+
+def test_o_corpo_real_da_gaveta_cria_o_lead_com_o_captador_como_corretor(mundo):
+    mundo.configurar()
+    r = criar(mundo, CORPO_DA_GAVETA, COORD)
+    assert r.status_code == 201, r.text
+    caso = mundo.ler(r.json()["data"]["caso_id"])
+    assert caso["corretor"]["id"] == BR_A and caso["imovel"]["codigo"] == "AP001"
+
+
+@pytest.mark.parametrize("telefone", ["+5511111111111", "+5500999999999", "+5531123456789", "+55119999"])
+def test_celular_fora_do_plano_brasileiro_e_recusado_no_campo_com_frase_clara(mundo, telefone):
+    """A phone the server cannot dial is a 422 that NAMES the field and says what to do (the screen shows it next to the field)."""
+    mundo.configurar()
+    r = criar(mundo, {**CORPO_DA_GAVETA, "telefone": telefone}, COORD)
+    assert r.status_code == 422 and r.json()["code"] == "campo_invalido", r.text
+    assert r.json()["campos"] == [{"chave": "telefone", "mensagem": "Digite o telefone com DDD."}]
+    assert mundo.fontes.leads == []

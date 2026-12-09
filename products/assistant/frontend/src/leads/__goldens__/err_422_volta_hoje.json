@@ -2,7 +2,7 @@
   "request": {
     "body": {
       "expected_version": 2,
-      "volta_em": "2026-12-15"
+      "volta_em": "2026-12-18"
     },
     "method": "POST",
     "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/tentar_depois"

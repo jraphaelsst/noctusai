@@ -7,11 +7,11 @@
 import { useId, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 
-import { Gaveta } from "@/processos/components/Gaveta";
-import { Alerta, Field, INPUT, Meta, TEXTAREA, campoProps, cx } from "@/processos/components/ui";
+import { Gaveta, Pergunta } from "@/processos/components/Gaveta";
+import { Alerta, Btn, Field, INPUT, Meta, TEXTAREA, campoProps, cx } from "@/processos/components/ui";
 import { useConfiguracaoLead, useCorretores } from "../hooks";
 import type { RodarOpts } from "../hooks";
-import type { Acao, CasoLead, CriterioPerfil } from "../types";
+import type { Acao, CasoLead, CriterioPerfil, FormaPagamento } from "../types";
 import { datasRapidas, minimoDe } from "../datas";
 import { captadorSugerido } from "../ficha";
 import { GavetaPasso } from "./GavetaPasso";
@@ -27,7 +27,7 @@ export interface Rodar {
 interface Base {
   caso: CasoLead; acao: Acao; rodar: Rodar; aoFechar: () => void; aoFeito: (mensagem: string) => void; inicial?: string;
   /** "Já é proposta" (opens Nova proposta) and "Sem interesse" (opens the reasons), offered next to the situations of `conferir`. */
-  aoProposta?: () => void;
+  aoProposta?: (forma?: FormaPagamento) => void;
   aoAbrir?: (comando: string, inicial?: string) => void;
 }
 
@@ -341,10 +341,85 @@ export function GavetaPerfil(b: Base) {
   );
 }
 
+// ---- Quer fazer proposta ------------------------------------------------------------------------------------------
+/**
+ * "Quer fazer proposta": a short dialog, one question per step, plain buttons. How does the person pay? Cash goes on to the proposal.
+ * Financed asks whether the credit is already approved: approved in the bank's own app goes on to the proposal, not yet sends the lead to the
+ * "Aprovação de crédito" column.
+ */
+export function GavetaQuerProposta(b: Base) {
+  const [financiado, setFinanciado] = useState(false);
+  const busy = b.rodar.isPending;
+  return (
+    <Pergunta aberta aoFechar={b.aoFechar} titulo={financiado ? "O crédito já está aprovado?" : "Como o cliente vai pagar?"}>
+      <div className="grid gap-3" data-testid="quer-proposta">
+        <Falha r={b.rodar} />
+        {financiado ? (
+          <>
+            <Btn type="button" variant="primary" disabled={busy} onClick={() => b.rodar.run("credito_ja_aprovado", {}, { onSuccess: () => { b.aoFechar(); b.aoProposta?.("financiado"); } })}>Já está aprovado no app do banco</Btn>
+            <Btn type="button" variant="outline" disabled={busy} onClick={() => b.rodar.run("pedir_credito", {}, fechar(b, "Crédito pedido. O lead foi para Aprovação de crédito."))}>Ainda não</Btn>
+          </>
+        ) : (
+          <>
+            <Btn type="button" variant="primary" disabled={busy} onClick={() => setFinanciado(true)}>Financiado</Btn>
+            <Btn type="button" variant="outline" disabled={busy} onClick={() => { b.aoFechar(); b.aoProposta?.("a_vista"); }}>À vista</Btn>
+          </>
+        )}
+        <Btn type="button" variant="outline" disabled={busy} onClick={b.aoFechar}>Cancelar</Btn>
+      </div>
+    </Pergunta>
+  );
+}
+
+// ---- Crédito recusado ---------------------------------------------------------------------------------------------
+const PROXIMOS_CREDITO = [["tentar_de_novo", "Tentar de novo"], ["pagar_a_vista", "O cliente vai pagar à vista"], ["encerrar", "Encerrar o atendimento"]] as const;
+export function GavetaCreditoRecusado(b: Base) {
+  const formId = `crr-${useId().replace(/:/g, "")}`;
+  const configuracao = useConfiguracaoLead();
+  const motivos = campo(b.acao, "motivo_chave")?.opcoes ?? configuracao.data?.motivos.map((m) => ({ valor: m.chave, rotulo: m.rotulo })) ?? [];
+  const [proximo, setProximo] = useState<string>("");
+  const [dia, setDia] = useState("");
+  const [motivo, setMotivo] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const falta = !proximo || (proximo === "tentar_de_novo" && !dia) || (proximo === "encerrar" && motivos.length > 0 && !motivo);
+  function enviar() {
+    if (falta) return setErro(!proximo ? "Escolha o que acontece agora." : proximo === "tentar_de_novo" ? "Escolha quando tentar de novo." : "Escolha o motivo.");
+    setErro(null);
+    const corpo = proximo === "tentar_de_novo" ? { proximo, volta_em: dia } : proximo === "encerrar" ? { proximo, ...(motivo ? { motivo_chave: motivo } : {}) } : { proximo };
+    const aviso = proximo === "tentar_de_novo" ? "Anotado: crédito recusado. Volta para você na data escolhida." : proximo === "pagar_a_vista" ? "Anotado: crédito recusado. O cliente vai pagar à vista." : "Atendimento encerrado.";
+    b.rodar.run("recusar_credito", corpo, fechar(b, aviso));
+  }
+  return (
+    <Gaveta aberta aoFechar={b.aoFechar} titulo="Crédito recusado" sujo={!!proximo} formId={formId} principal="Salvar" ocupado={b.rodar.isPending} bloquear={falta}>
+      <form id={formId} noValidate className="grid gap-[18px]" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
+        <Falha r={b.rodar} />
+        <div className="grid gap-[7px] font-semibold">
+          <span id={`${formId}-q`}>O que acontece agora?</span>
+          <div role="radiogroup" aria-labelledby={`${formId}-q`} className="grid gap-2">
+            {PROXIMOS_CREDITO.map(([v, r]) => <Opcao key={v} marcada={proximo === v} aoEscolher={() => { setProximo(v); setErro(null); }}>{r}</Opcao>)}
+          </div>
+        </div>
+        {proximo === "tentar_de_novo" ? <Quando id={`${formId}-d`} pergunta="Quando tentar de novo?" valor={dia} aoMudar={setDia} minimo="amanha" /> : null}
+        {proximo === "encerrar" && motivos.length ? (
+          <div className="grid gap-[7px] font-semibold">
+            <span id={`${formId}-m`}>Por que está encerrando?</span>
+            <div role="radiogroup" aria-labelledby={`${formId}-m`} className="grid gap-2">
+              {motivos.map((m) => <Opcao key={m.valor} marcada={motivo === m.valor} aoEscolher={() => { setMotivo(m.valor); setErro(null); }}>{m.rotulo}</Opcao>)}
+            </div>
+          </div>
+        ) : null}
+        {erro ? <p role="alert" className="font-normal text-destructive">{erro}</p> : null}
+      </form>
+    </Gaveta>
+  );
+}
+
 /** The drawer of a command (or nothing: the commands without a question are sent straight from the button). */
 export function GavetaDaAcao(b: Base) {
   switch (b.acao.comando) {
     case "designar": return <GavetaDesignar {...b} />;
+    case "pedir_credito": return <GavetaQuerProposta {...b} />;
+    case "recusar_credito": return <GavetaCreditoRecusado {...b} />;
     case "marcar_visita": return <GavetaDia b={b} comando="marcar_visita" chave="data" titulo="Visita marcada" pergunta="Que dia é a visita?" minimo="hoje" aviso="Visita marcada." />;
     case "tentar_depois": return <GavetaDia b={b} comando="tentar_depois" chave="volta_em" titulo="Tentar depois" pergunta="Quando volta para você?" minimo="amanha" aviso="Salvo. Ele volta para você no dia marcado." />;
     case "continuar_conversa": return <GavetaConversa {...b} />;

@@ -1,0 +1,172 @@
+{
+  "request": {
+    "body": {
+      "expected_version": 7,
+      "forma_pagamento": "financiado",
+      "processo_id": "00000000-0000-4000-8000-000000000002"
+    },
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/registrar_proposta"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "acoes": [
+          {
+            "campos": [
+              {
+                "chave": "processo_id",
+                "obrigatorio": true,
+                "tipo": "uuid"
+              },
+              {
+                "chave": "forma_pagamento",
+                "obrigatorio": false,
+                "opcoes": [
+                  {
+                    "rotulo": "Financiado",
+                    "valor": "financiado"
+                  },
+                  {
+                    "rotulo": "À vista",
+                    "valor": "a_vista"
+                  }
+                ],
+                "tipo": "enum"
+              }
+            ],
+            "comando": "registrar_proposta",
+            "rotulo": "Fazer proposta"
+          },
+          {
+            "campos": [
+              {
+                "chave": "texto",
+                "obrigatorio": true,
+                "tipo": "texto_longo"
+              }
+            ],
+            "comando": "anotar",
+            "rotulo": "Anotar"
+          },
+          {
+            "campos": [
+              {
+                "chave": "campos",
+                "obrigatorio": false,
+                "tipo": "objeto"
+              }
+            ],
+            "comando": "salvar_perfil",
+            "rotulo": "Salvar perfil"
+          }
+        ],
+        "atrasado_dias": 0,
+        "captador": null,
+        "caso_anterior_id": null,
+        "cliente": {
+          "nome": "Pessoa 6",
+          "telefone": "+5511900000000"
+        },
+        "corretor": {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "nome": "Corretor A"
+        },
+        "credito": {
+          "aprovado": true,
+          "aprovado_em": "2026-12-18",
+          "origem": "conosco",
+          "recusas": 1
+        },
+        "encerramento": null,
+        "entrou_em": "2026-12-01T12:00:00+00:00",
+        "forma_pagamento": "financiado",
+        "historico": [
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:01+00:00",
+            "texto": "Proposta feita"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:02+00:00",
+            "texto": "Crédito aprovado conosco, em 18/12"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:03+00:00",
+            "texto": "Crédito recusado. Vai tentar de novo em 18/12"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:00+00:00",
+            "texto": "Crédito pedido: aguardando a aprovação"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:00+00:00",
+            "texto": "A visita aconteceu"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:00+00:00",
+            "texto": "Visita marcada para 15/12"
+          },
+          {
+            "autor": "Coord Teste",
+            "quando": "2026-12-01T12:00:00+00:00",
+            "texto": "Corretor escolhido: Corretor A"
+          },
+          {
+            "autor": "Sistema",
+            "quando": "2026-12-01T12:00:00+00:00",
+            "texto": "Lead recebido"
+          }
+        ],
+        "id": "00000000-0000-4000-8000-000000000001",
+        "imovel": {
+          "codigo": "AP001",
+          "referencia": "AP001",
+          "titulo": "Apartamento 3 quartos",
+          "valor_centavos": 45000000
+        },
+        "origem": {
+          "fonte": "meta",
+          "rotulo": "Meta"
+        },
+        "passo_livre": null,
+        "passo_padrao": null,
+        "perfil": {},
+        "perfil_campanha": {
+          "imovel_visto": "Apartamento 3 quartos (AP001)"
+        },
+        "processos": [
+          "00000000-0000-4000-8000-000000000002"
+        ],
+        "proposta_sugerida": {
+          "cliente_id": "00000000-0000-4000-8000-000000000004",
+          "cliente_nome": "Pessoa 6",
+          "corretor_id": "00000000-0000-4000-8000-000000000003",
+          "corretor_nome": "Corretor A",
+          "imovel_codigo": "AP001",
+          "imovel_titulo": "Apartamento 3 quartos",
+          "valor_centavos": 45000000
+        },
+        "proximo_passo": null,
+        "reentrada_em": null,
+        "reentradas": 0,
+        "responsavel": null,
+        "rotulo": "Proposta",
+        "situacao": "proposta",
+        "situacao_desde": "2026-12-01T12:00:01+00:00",
+        "tarefa": null,
+        "terminal": false,
+        "versao": 8,
+        "visita_em": null,
+        "visitas": 1,
+        "volta_em": null
+      }
+    },
+    "status": 200
+  }
+}

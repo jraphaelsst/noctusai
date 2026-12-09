@@ -14,6 +14,7 @@ MENSAGENS: dict[str, str] = {
     "versao_desatualizada": "Este atendimento mudou enquanto você editava. Atualize e tente de novo.",
     "transicao_invalida": "Esta ação não é possível neste momento.",
     "campo_invalido": "Valor inválido.",
+    "credito_nao_aprovado": "O crédito ainda não foi aprovado. Uma proposta financiada só é feita depois dele.",
     "corretor_invalido": "Escolha um corretor ativo da lista.",
     "motivo_obrigatorio": "Informe o motivo.",
     "participante_invalido": "Esta pessoa não pode receber o atendimento.",

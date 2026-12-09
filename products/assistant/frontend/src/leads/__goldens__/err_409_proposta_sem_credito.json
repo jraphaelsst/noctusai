@@ -1,0 +1,18 @@
+{
+  "request": {
+    "body": {
+      "expected_version": 4,
+      "forma_pagamento": "financiado",
+      "processo_id": "00000000-0000-4000-8000-000000000002"
+    },
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/registrar_proposta"
+  },
+  "response": {
+    "body": {
+      "code": "credito_nao_aprovado",
+      "detail": "O crédito ainda não foi aprovado. Uma proposta financiada só é feita depois dele."
+    },
+    "status": 409
+  }
+}

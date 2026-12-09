@@ -60,6 +60,9 @@ pergunta status por telefone; o contrato fecha em menos rodadas.
 | D35 | (2026-12-05, Mônica) **Corretor vê valores e datas no Status do próprio processo** (versões da proposta, previsões), para programar o recebimento da comissão; toda data futura é rotulada "previsão" (depende de exigência de cartório etc.). Substitui a regra antiga de "sem valores" para o corretor — só dos processos dele. |
 | D36 | (2026-12-05, Mônica) **Financeiro do Gilson simples, não contábil**: comissão de venda digitada como **valor (R$) ou %** (negociável, ex.: 120 mil → 95 mil); comissão do financiamento **digitada por negócio** (cada banco paga diferente; sem padrão de 1%); **alíquota do imposto da NF lançada no começo de cada mês** num campo próprio → recalcula o líquido de todos os negócios abertos; vale a alíquota do mês em que a NF é emitida; **sem histórico de alíquota**; campo opcional **"outros custos"** (portaria, motoboy, certidões, cartório) — se preenchido, debita do líquido; senão, nada. Regras contábeis: **agora não** (dono). |
 | D37 | (2026-12-05, Mônica + dono) **Histórico de tudo**: toda mudança registra quem fez, o quê e quando (queixa do Vista: não se sabe o que o corretor mexeu). Inclui o financeiro do Gilson, num histórico que só ele vê. |
+| D38 | (2026-12-09, dono) **Quem pede os documentos às partes no início são os corretores**, pelo checklist da plataforma. A Marina sai desse pedido; o agente nunca pede documento nem cobra cliente sozinho. |
+| D39 | (2026-12-09, dono) **Checklist antes da etapa da Marina**: o negócio *pode* chegar incompleto, mas não deve. Antes de passar à Marina, o processo mostra o checklist do negócio fechado (partes, imóvel, composição do pagamento, documentos); o que falta fica visível e é avisado a quem envia. Aviso, não bloqueio. |
+| D40 | (2026-12-09, dono, **provisório — validar com a Marina**) **Receita "positiva com efeitos de negativa" (2ª via com data antiga)**: só a Marina aceita, e só com comprovante recente de que as parcelas estão em dia. Substitui o aceite por qualquer operador (`contrato_gerador/certidao_pcen.py`, decisão A de 2026-10-01). |
 
 ## 3. Papéis e permissões
 
@@ -377,6 +380,7 @@ vs respondida) · avisos enviados/silenciados.
 - [ ] Respostas das sessões 1 e 2 do questionário do Gilson (calibram triagem e GILSON.md).
 - [ ] Resultado da Fase 0 do Vista (escrita e mapeamento de etapas).
 - [ ] Validação da lista de trilhas/subetapas e campos pelo Gilson (no mockup) e pela Marina.
+- [ ] Marina: confirmar D40 (aceite da Receita com efeitos de negativa).
 - [ ] Dono: o Status nasce já compartilhável por link com comprador/vendedor (desenho de seed) ou só interno?
 - [ ] Dono: a Esteira migra para a mesma state machine numa wave futura ou fica no `pipeline`?
 - [ ] Raphael com acesso à triagem (conteúdo do WhatsApp/e-mail do Gilson): base legal e registro no DPA/ROPA (operador acessando conteúdo), aceite do Gilson por escrito.

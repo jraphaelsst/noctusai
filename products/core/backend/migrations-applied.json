@@ -41,6 +41,10 @@
     "122_seed_fotos_rotular.sql": "e38d81c517c98b8c167d400732dccc7601966139bb9b05d46a908710e139bdf8",
     "123_transcription_api_no_quotas.sql": "7f1641c497c5cec7f87d4da943ad19fd115778d1c5c3b972f1bcd2f8130e50ff",
     "124_seed_eval_loop_refinar.sql": "4947d9045b3ba9e6a41e38223591c7209e60c89510c585a3994f5b33bb41b2f5",
-    "126_jobs_lease_ownership.sql": "230eab9c7a95660adb5c699a6d664ef31bebcc8a7dc373c48c827a3e9b8b7d00"
+    "126_jobs_lease_ownership.sql": "230eab9c7a95660adb5c699a6d664ef31bebcc8a7dc373c48c827a3e9b8b7d00",
+    "127_approvals.sql": "6cef81346266011aeabe15dab25b4bc6124c76e74961da2deb70b5625d5f6ced",
+    "128_outbox.sql": "f2916572eab5fb5abf5f1df3ea710b03fc31bb5a05e42604346420ab98df7584",
+    "129_agent_inbox.sql": "0264242a7ec857bb4dbdaa032de0227c153ab91b4a3070f8072f52e8e96caff0",
+    "130_platform_watch_routines_rpc.sql": "b56ea4d6e42b533426a53ebf4e29faeb843f66c3391ae25f8b8e0b866660ee48"
   }
 }

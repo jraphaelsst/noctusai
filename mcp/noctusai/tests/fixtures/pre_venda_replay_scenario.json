@@ -413,6 +413,7 @@
     {
      "data": {
       "config_versao": 1,
+      "forma_pagamento": "a_vista",
       "processo_id": "00000000-0000-4000-8000-000000000044"
      },
      "event_id": "00000000-0000-4000-8000-000000000046",
@@ -567,14 +568,11 @@
     {
      "data": {
       "cliente_id": "00000000-0000-4000-8000-000000000062",
-      "config_versao": 2,
-      "corretor_id": "00000000-0000-4000-8000-000000000027",
+      "config_versao": 1,
       "entrou_em": "2026-12-07 12:48:00+00:00",
       "fonte": "meta",
       "imovel_codigo": "AP001",
-      "lead_id": "00000000-0000-4000-8000-000000000061",
-      "situacao_inicial": "conferir",
-      "volta_em": "2026-12-07"
+      "lead_id": "00000000-0000-4000-8000-000000000061"
      },
      "event_id": "00000000-0000-4000-8000-000000000063",
      "event_type": "lead_recebido",
@@ -597,15 +595,14 @@
    "events": [
     {
      "data": {
-      "config_versao": 2,
+      "config_versao": 1,
       "corretor_id": "00000000-0000-4000-8000-000000000010",
-      "situacao": "visitou",
-      "volta_em": "2026-12-07"
+      "volta_em": "2026-12-08"
      },
      "event_id": "00000000-0000-4000-8000-000000000065",
-     "event_type": "situacao_conferida",
+     "event_type": "corretor_designado",
      "metadata": {
-      "actor_id": "00000000-0000-4000-8000-000000000013",
+      "actor_id": "00000000-0000-4000-8000-000000000007",
       "actor_kind": "user",
       "correlation_id": "00000000-0000-4000-8000-000000000064"
      },
@@ -617,6 +614,444 @@
    "org": "00000000-0000-4000-8000-000000000001",
    "status": "ok",
    "stream_id": "00000000-0000-4000-8000-000000000060",
+   "stream_type": "pre_venda_caso"
+  },
+  {
+   "code": null,
+   "events": [
+    {
+     "data": {
+      "config_versao": 1,
+      "volta_em": "2026-12-08"
+     },
+     "event_id": "00000000-0000-4000-8000-000000000067",
+     "event_type": "credito_pedido",
+     "metadata": {
+      "actor_id": "00000000-0000-4000-8000-000000000013",
+      "actor_kind": "user",
+      "correlation_id": "00000000-0000-4000-8000-000000000066"
+     },
+     "occurred_at": "2026-12-07T12:51:00+00:00",
+     "schema_version": 1
+    }
+   ],
+   "expected_version": 2,
+   "org": "00000000-0000-4000-8000-000000000001",
+   "status": "ok",
+   "stream_id": "00000000-0000-4000-8000-000000000060",
+   "stream_type": "pre_venda_caso"
+  },
+  {
+   "code": null,
+   "events": [
+    {
+     "data": {
+      "config_versao": 1,
+      "proximo": "tentar_de_novo",
+      "volta_em": "2026-12-10"
+     },
+     "event_id": "00000000-0000-4000-8000-000000000069",
+     "event_type": "credito_recusado",
+     "metadata": {
+      "actor_id": "00000000-0000-4000-8000-000000000013",
+      "actor_kind": "user",
+      "correlation_id": "00000000-0000-4000-8000-000000000068"
+     },
+     "occurred_at": "2026-12-07T12:54:00+00:00",
+     "schema_version": 1
+    }
+   ],
+   "expected_version": 3,
+   "org": "00000000-0000-4000-8000-000000000001",
+   "status": "ok",
+   "stream_id": "00000000-0000-4000-8000-000000000060",
+   "stream_type": "pre_venda_caso"
+  },
+  {
+   "code": null,
+   "events": [
+    {
+     "data": {
+      "config_versao": 1,
+      "proximo": "pagar_a_vista",
+      "volta_em": "2026-12-07"
+     },
+     "event_id": "00000000-0000-4000-8000-000000000071",
+     "event_type": "credito_recusado",
+     "metadata": {
+      "actor_id": "00000000-0000-4000-8000-000000000013",
+      "actor_kind": "user",
+      "correlation_id": "00000000-0000-4000-8000-000000000070"
+     },
+     "occurred_at": "2026-12-07T12:57:00+00:00",
+     "schema_version": 1
+    }
+   ],
+   "expected_version": 4,
+   "org": "00000000-0000-4000-8000-000000000001",
+   "status": "ok",
+   "stream_id": "00000000-0000-4000-8000-000000000060",
+   "stream_type": "pre_venda_caso"
+  },
+  {
+   "code": null,
+   "events": [
+    {
+     "data": {
+      "config_versao": 1,
+      "volta_em": "2026-12-08"
+     },
+     "event_id": "00000000-0000-4000-8000-000000000073",
+     "event_type": "credito_pedido",
+     "metadata": {
+      "actor_id": "00000000-0000-4000-8000-000000000013",
+      "actor_kind": "user",
+      "correlation_id": "00000000-0000-4000-8000-000000000072"
+     },
+     "occurred_at": "2026-12-07T13:00:00+00:00",
+     "schema_version": 1
+    }
+   ],
+   "expected_version": 5,
+   "org": "00000000-0000-4000-8000-000000000001",
+   "status": "ok",
+   "stream_id": "00000000-0000-4000-8000-000000000060",
+   "stream_type": "pre_venda_caso"
+  },
+  {
+   "code": null,
+   "events": [
+    {
+     "data": {
+      "aprovado_em": "2026-12-07",
+      "config_versao": 1,
+      "origem": "conosco",
+      "volta_em": "2026-12-07"
+     },
+     "event_id": "00000000-0000-4000-8000-000000000075",
+     "event_type": "credito_aprovado",
+     "metadata": {
+      "actor_id": "00000000-0000-4000-8000-000000000013",
+      "actor_kind": "user",
+      "correlation_id": "00000000-0000-4000-8000-000000000074"
+     },
+     "occurred_at": "2026-12-07T13:03:00+00:00",
+     "schema_version": 1
+    }
+   ],
+   "expected_version": 6,
+   "org": "00000000-0000-4000-8000-000000000001",
+   "status": "ok",
+   "stream_id": "00000000-0000-4000-8000-000000000060",
+   "stream_type": "pre_venda_caso"
+  },
+  {
+   "code": null,
+   "events": [
+    {
+     "data": {
+      "config_versao": 1,
+      "forma_pagamento": "financiado",
+      "processo_id": "00000000-0000-4000-8000-000000000076"
+     },
+     "event_id": "00000000-0000-4000-8000-000000000078",
+     "event_type": "proposta_vinculada",
+     "metadata": {
+      "actor_id": "00000000-0000-4000-8000-000000000013",
+      "actor_kind": "user",
+      "correlation_id": "00000000-0000-4000-8000-000000000077"
+     },
+     "occurred_at": "2026-12-07T13:06:00+00:00",
+     "schema_version": 1
+    }
+   ],
+   "expected_version": 7,
+   "org": "00000000-0000-4000-8000-000000000001",
+   "status": "ok",
+   "stream_id": "00000000-0000-4000-8000-000000000060",
+   "stream_type": "pre_venda_caso"
+  },
+  {
+   "code": null,
+   "events": [
+    {
+     "data": {
+      "cliente_id": "00000000-0000-4000-8000-000000000081",
+      "config_versao": 1,
+      "entrou_em": "2026-12-07 13:09:00+00:00",
+      "fonte": "meta",
+      "imovel_codigo": "AP001",
+      "lead_id": "00000000-0000-4000-8000-000000000080"
+     },
+     "event_id": "00000000-0000-4000-8000-000000000082",
+     "event_type": "lead_recebido",
+     "metadata": {
+      "actor_kind": "system",
+      "source": "intake"
+     },
+     "occurred_at": "2026-12-07T13:09:00+00:00",
+     "schema_version": 1
+    }
+   ],
+   "expected_version": 0,
+   "org": "00000000-0000-4000-8000-000000000001",
+   "status": "ok",
+   "stream_id": "00000000-0000-4000-8000-000000000079",
+   "stream_type": "pre_venda_caso"
+  },
+  {
+   "code": null,
+   "events": [
+    {
+     "data": {
+      "config_versao": 1,
+      "corretor_id": "00000000-0000-4000-8000-000000000010",
+      "volta_em": "2026-12-08"
+     },
+     "event_id": "00000000-0000-4000-8000-000000000084",
+     "event_type": "corretor_designado",
+     "metadata": {
+      "actor_id": "00000000-0000-4000-8000-000000000007",
+      "actor_kind": "user",
+      "correlation_id": "00000000-0000-4000-8000-000000000083"
+     },
+     "occurred_at": "2026-12-07T13:09:00+00:00",
+     "schema_version": 1
+    }
+   ],
+   "expected_version": 1,
+   "org": "00000000-0000-4000-8000-000000000001",
+   "status": "ok",
+   "stream_id": "00000000-0000-4000-8000-000000000079",
+   "stream_type": "pre_venda_caso"
+  },
+  {
+   "code": null,
+   "events": [
+    {
+     "data": {
+      "aprovado_em": "2026-12-07",
+      "config_versao": 1,
+      "origem": "banco"
+     },
+     "event_id": "00000000-0000-4000-8000-000000000086",
+     "event_type": "credito_aprovado",
+     "metadata": {
+      "actor_id": "00000000-0000-4000-8000-000000000013",
+      "actor_kind": "user",
+      "correlation_id": "00000000-0000-4000-8000-000000000085"
+     },
+     "occurred_at": "2026-12-07T13:12:00+00:00",
+     "schema_version": 1
+    }
+   ],
+   "expected_version": 2,
+   "org": "00000000-0000-4000-8000-000000000001",
+   "status": "ok",
+   "stream_id": "00000000-0000-4000-8000-000000000079",
+   "stream_type": "pre_venda_caso"
+  },
+  {
+   "code": null,
+   "events": [
+    {
+     "data": {
+      "config_versao": 1,
+      "forma_pagamento": "financiado",
+      "processo_id": "00000000-0000-4000-8000-000000000087"
+     },
+     "event_id": "00000000-0000-4000-8000-000000000089",
+     "event_type": "proposta_vinculada",
+     "metadata": {
+      "actor_id": "00000000-0000-4000-8000-000000000013",
+      "actor_kind": "user",
+      "correlation_id": "00000000-0000-4000-8000-000000000088"
+     },
+     "occurred_at": "2026-12-07T13:15:00+00:00",
+     "schema_version": 1
+    }
+   ],
+   "expected_version": 3,
+   "org": "00000000-0000-4000-8000-000000000001",
+   "status": "ok",
+   "stream_id": "00000000-0000-4000-8000-000000000079",
+   "stream_type": "pre_venda_caso"
+  },
+  {
+   "code": null,
+   "events": [
+    {
+     "data": {
+      "cliente_id": "00000000-0000-4000-8000-000000000092",
+      "config_versao": 1,
+      "entrou_em": "2026-12-07 13:18:00+00:00",
+      "fonte": "meta",
+      "imovel_codigo": "AP001",
+      "lead_id": "00000000-0000-4000-8000-000000000091"
+     },
+     "event_id": "00000000-0000-4000-8000-000000000093",
+     "event_type": "lead_recebido",
+     "metadata": {
+      "actor_kind": "system",
+      "source": "intake"
+     },
+     "occurred_at": "2026-12-07T13:18:00+00:00",
+     "schema_version": 1
+    }
+   ],
+   "expected_version": 0,
+   "org": "00000000-0000-4000-8000-000000000001",
+   "status": "ok",
+   "stream_id": "00000000-0000-4000-8000-000000000090",
+   "stream_type": "pre_venda_caso"
+  },
+  {
+   "code": null,
+   "events": [
+    {
+     "data": {
+      "config_versao": 1,
+      "corretor_id": "00000000-0000-4000-8000-000000000027",
+      "volta_em": "2026-12-08"
+     },
+     "event_id": "00000000-0000-4000-8000-000000000095",
+     "event_type": "corretor_designado",
+     "metadata": {
+      "actor_id": "00000000-0000-4000-8000-000000000007",
+      "actor_kind": "user",
+      "correlation_id": "00000000-0000-4000-8000-000000000094"
+     },
+     "occurred_at": "2026-12-07T13:18:00+00:00",
+     "schema_version": 1
+    }
+   ],
+   "expected_version": 1,
+   "org": "00000000-0000-4000-8000-000000000001",
+   "status": "ok",
+   "stream_id": "00000000-0000-4000-8000-000000000090",
+   "stream_type": "pre_venda_caso"
+  },
+  {
+   "code": null,
+   "events": [
+    {
+     "data": {
+      "config_versao": 1,
+      "volta_em": "2026-12-08"
+     },
+     "event_id": "00000000-0000-4000-8000-000000000097",
+     "event_type": "credito_pedido",
+     "metadata": {
+      "actor_id": "00000000-0000-4000-8000-000000000013",
+      "actor_kind": "user",
+      "correlation_id": "00000000-0000-4000-8000-000000000096"
+     },
+     "occurred_at": "2026-12-07T13:21:00+00:00",
+     "schema_version": 1
+    }
+   ],
+   "expected_version": 2,
+   "org": "00000000-0000-4000-8000-000000000001",
+   "status": "ok",
+   "stream_id": "00000000-0000-4000-8000-000000000090",
+   "stream_type": "pre_venda_caso"
+  },
+  {
+   "code": null,
+   "events": [
+    {
+     "data": {
+      "config_versao": 1,
+      "proximo": "encerrar"
+     },
+     "event_id": "00000000-0000-4000-8000-000000000099",
+     "event_type": "credito_recusado",
+     "metadata": {
+      "actor_id": "00000000-0000-4000-8000-000000000013",
+      "actor_kind": "user",
+      "correlation_id": "00000000-0000-4000-8000-000000000098"
+     },
+     "occurred_at": "2026-12-07T13:24:00+00:00",
+     "schema_version": 1
+    },
+    {
+     "data": {
+      "config_versao": 1,
+      "motivo_id": "00000000-0000-4000-8000-000000000100"
+     },
+     "event_id": "00000000-0000-4000-8000-000000000101",
+     "event_type": "caso_encerrado",
+     "metadata": {
+      "actor_id": "00000000-0000-4000-8000-000000000013",
+      "actor_kind": "user",
+      "correlation_id": "00000000-0000-4000-8000-000000000098"
+     },
+     "occurred_at": "2026-12-07T13:24:00+00:00",
+     "schema_version": 1
+    }
+   ],
+   "expected_version": 3,
+   "org": "00000000-0000-4000-8000-000000000001",
+   "status": "ok",
+   "stream_id": "00000000-0000-4000-8000-000000000090",
+   "stream_type": "pre_venda_caso"
+  },
+  {
+   "code": null,
+   "events": [
+    {
+     "data": {
+      "cliente_id": "00000000-0000-4000-8000-000000000104",
+      "config_versao": 2,
+      "corretor_id": "00000000-0000-4000-8000-000000000027",
+      "entrou_em": "2026-12-07 13:27:00+00:00",
+      "fonte": "meta",
+      "imovel_codigo": "AP001",
+      "lead_id": "00000000-0000-4000-8000-000000000103",
+      "situacao_inicial": "conferir",
+      "volta_em": "2026-12-07"
+     },
+     "event_id": "00000000-0000-4000-8000-000000000105",
+     "event_type": "lead_recebido",
+     "metadata": {
+      "actor_kind": "system",
+      "source": "intake"
+     },
+     "occurred_at": "2026-12-07T13:27:00+00:00",
+     "schema_version": 1
+    }
+   ],
+   "expected_version": 0,
+   "org": "00000000-0000-4000-8000-000000000001",
+   "status": "ok",
+   "stream_id": "00000000-0000-4000-8000-000000000102",
+   "stream_type": "pre_venda_caso"
+  },
+  {
+   "code": null,
+   "events": [
+    {
+     "data": {
+      "config_versao": 2,
+      "corretor_id": "00000000-0000-4000-8000-000000000010",
+      "situacao": "visitou",
+      "volta_em": "2026-12-07"
+     },
+     "event_id": "00000000-0000-4000-8000-000000000107",
+     "event_type": "situacao_conferida",
+     "metadata": {
+      "actor_id": "00000000-0000-4000-8000-000000000013",
+      "actor_kind": "user",
+      "correlation_id": "00000000-0000-4000-8000-000000000106"
+     },
+     "occurred_at": "2026-12-07T13:27:00+00:00",
+     "schema_version": 1
+    }
+   ],
+   "expected_version": 1,
+   "org": "00000000-0000-4000-8000-000000000001",
+   "status": "ok",
+   "stream_id": "00000000-0000-4000-8000-000000000102",
    "stream_type": "pre_venda_caso"
   },
   {
@@ -659,7 +1094,7 @@
       "imovel_codigo": "AP001",
       "lead_id": "00000000-0000-4000-8000-000000000003"
      },
-     "event_id": "00000000-0000-4000-8000-000000000067",
+     "event_id": "00000000-0000-4000-8000-000000000109",
      "event_type": "lead_recebido",
      "metadata": {
       "actor_kind": "system",
@@ -672,7 +1107,7 @@
    "expected_version": 0,
    "org": "00000000-0000-4000-8000-000000000001",
    "status": "refused",
-   "stream_id": "00000000-0000-4000-8000-000000000066",
+   "stream_id": "00000000-0000-4000-8000-000000000108",
    "stream_type": "pre_venda_caso"
   }
  ],
@@ -683,6 +1118,7 @@
    "caso_id": "00000000-0000-4000-8000-000000000002",
    "cliente_id": "00000000-0000-4000-8000-000000000004",
    "corretor_id": "00000000-0000-4000-8000-000000000027",
+   "credito_aprovado_origem": null,
    "encerramento": null,
    "entrou_em": "2026-12-07 12:00:00+00:00",
    "fonte": "meta",
@@ -707,6 +1143,7 @@
    "caso_id": "00000000-0000-4000-8000-000000000049",
    "cliente_id": "00000000-0000-4000-8000-000000000051",
    "corretor_id": "00000000-0000-4000-8000-000000000010",
+   "credito_aprovado_origem": null,
    "encerramento": null,
    "entrou_em": "2026-12-07 12:48:00+00:00",
    "fonte": "meta",
@@ -726,11 +1163,12 @@
    "volta_em": "2026-12-07"
   },
   {
-   "atualizado_em": "2026-12-07T12:48:00+00:00",
+   "atualizado_em": "2026-12-07T13:06:00+00:00",
    "caso_anterior_id": null,
    "caso_id": "00000000-0000-4000-8000-000000000060",
    "cliente_id": "00000000-0000-4000-8000-000000000062",
    "corretor_id": "00000000-0000-4000-8000-000000000010",
+   "credito_aprovado_origem": "conosco",
    "encerramento": null,
    "entrou_em": "2026-12-07 12:48:00+00:00",
    "fonte": "meta",
@@ -741,10 +1179,85 @@
    "reentradas": 0,
    "respondeu_n": 0,
    "sem_resposta_n": 0,
-   "situacao": "visitou",
-   "situacao_desde": "2026-12-07T12:48:00+00:00",
+   "situacao": "proposta",
+   "situacao_desde": "2026-12-07T13:06:00+00:00",
    "terminal": false,
    "topo_em": "2026-12-07 12:48:00+00:00",
+   "versao": 8,
+   "visitas": 0,
+   "volta_em": null
+  },
+  {
+   "atualizado_em": "2026-12-07T13:15:00+00:00",
+   "caso_anterior_id": null,
+   "caso_id": "00000000-0000-4000-8000-000000000079",
+   "cliente_id": "00000000-0000-4000-8000-000000000081",
+   "corretor_id": "00000000-0000-4000-8000-000000000010",
+   "credito_aprovado_origem": "banco",
+   "encerramento": null,
+   "entrou_em": "2026-12-07 13:09:00+00:00",
+   "fonte": "meta",
+   "imovel_codigo": "AP001",
+   "motivo_chave": null,
+   "org_id": "00000000-0000-4000-8000-000000000001",
+   "passo_livre_id": null,
+   "reentradas": 0,
+   "respondeu_n": 0,
+   "sem_resposta_n": 0,
+   "situacao": "proposta",
+   "situacao_desde": "2026-12-07T13:15:00+00:00",
+   "terminal": false,
+   "topo_em": "2026-12-07 13:09:00+00:00",
+   "versao": 4,
+   "visitas": 0,
+   "volta_em": null
+  },
+  {
+   "atualizado_em": "2026-12-07T13:24:00+00:00",
+   "caso_anterior_id": null,
+   "caso_id": "00000000-0000-4000-8000-000000000090",
+   "cliente_id": "00000000-0000-4000-8000-000000000092",
+   "corretor_id": "00000000-0000-4000-8000-000000000027",
+   "credito_aprovado_origem": null,
+   "encerramento": "descartado",
+   "entrou_em": "2026-12-07 13:18:00+00:00",
+   "fonte": "meta",
+   "imovel_codigo": "AP001",
+   "motivo_chave": null,
+   "org_id": "00000000-0000-4000-8000-000000000001",
+   "passo_livre_id": null,
+   "reentradas": 0,
+   "respondeu_n": 0,
+   "sem_resposta_n": 0,
+   "situacao": "encerrado",
+   "situacao_desde": "2026-12-07T13:24:00+00:00",
+   "terminal": true,
+   "topo_em": "2026-12-07 13:18:00+00:00",
+   "versao": 5,
+   "visitas": 0,
+   "volta_em": null
+  },
+  {
+   "atualizado_em": "2026-12-07T13:27:00+00:00",
+   "caso_anterior_id": null,
+   "caso_id": "00000000-0000-4000-8000-000000000102",
+   "cliente_id": "00000000-0000-4000-8000-000000000104",
+   "corretor_id": "00000000-0000-4000-8000-000000000010",
+   "credito_aprovado_origem": null,
+   "encerramento": null,
+   "entrou_em": "2026-12-07 13:27:00+00:00",
+   "fonte": "meta",
+   "imovel_codigo": "AP001",
+   "motivo_chave": null,
+   "org_id": "00000000-0000-4000-8000-000000000001",
+   "passo_livre_id": null,
+   "reentradas": 0,
+   "respondeu_n": 0,
+   "sem_resposta_n": 0,
+   "situacao": "visitou",
+   "situacao_desde": "2026-12-07T13:27:00+00:00",
+   "terminal": false,
+   "topo_em": "2026-12-07 13:27:00+00:00",
    "versao": 2,
    "visitas": 1,
    "volta_em": "2026-12-07"
@@ -773,6 +1286,24 @@
    "caso_id": "00000000-0000-4000-8000-000000000060",
    "criado_em": "2026-12-07T12:48:00+00:00",
    "lead_id": "00000000-0000-4000-8000-000000000061",
+   "org_id": "00000000-0000-4000-8000-000000000001"
+  },
+  {
+   "caso_id": "00000000-0000-4000-8000-000000000079",
+   "criado_em": "2026-12-07T13:09:00+00:00",
+   "lead_id": "00000000-0000-4000-8000-000000000080",
+   "org_id": "00000000-0000-4000-8000-000000000001"
+  },
+  {
+   "caso_id": "00000000-0000-4000-8000-000000000090",
+   "criado_em": "2026-12-07T13:18:00+00:00",
+   "lead_id": "00000000-0000-4000-8000-000000000091",
+   "org_id": "00000000-0000-4000-8000-000000000001"
+  },
+  {
+   "caso_id": "00000000-0000-4000-8000-000000000102",
+   "criado_em": "2026-12-07T13:27:00+00:00",
+   "lead_id": "00000000-0000-4000-8000-000000000103",
    "org_id": "00000000-0000-4000-8000-000000000001"
   }
  ],

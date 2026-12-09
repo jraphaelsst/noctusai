@@ -18,6 +18,10 @@ describe('masks', () => {
     expect(maskCpfCnpj('11222333000181')).toBe('11.222.333/0001-81');
     expect(toE164('(11) 99999-8888')).toBe('+5511999998888');
     expect(toE164('1199')).toBeNull();
+    // the server refuses what is not in the Brazilian plan (a mobile that does not start with 9, area code 0x): the form must too
+    expect(toE164('(11) 11111-1111')).toBeNull();
+    expect(toE164('(01) 99999-8888')).toBeNull();
+    expect(toE164('(11) 3333-4444')).toBe('+551133334444');
   });
   it('validates check digits', () => {
     expect(isValidCpf('529.982.247-25')).toBe(true);

@@ -22,6 +22,7 @@ Host duties: schedule `tick`; give the sink (outbox) and decider; call `decide_a
 - Leases and approval expiry use the database clock (`lease_clock="db"`); tests use `host`.
 - Refusals are `AppException`s (`LeaseLost`, `SendNotAllowed`, `SwitchOff`, `PayloadTooLarge`, ...).
 - A migration is rendered with `agent_inbox_migration(cfg)`; 20 SECURITY DEFINER RPCs, service role only.
+- The HOST is seed: `noctusai_lib.domain.agent_inbox.host` (an `AgentRegistry` per product, `build_host`, `open_host` = the switch-FIRST read, `check_send_mode`, `active_product_slugs`). A product brings its registry, schema and the agent's parts; core is the first consumer (`app/services/agent_host/`, a thin binding). Off or no switch row returns no host and reads no pepper; an unsupported mode raises `UnsupportedSendMode`; an unknown agent key raises `UnknownAgent`; the pepper (>= 16 characters) is required to BUILD the host, never to boot. The host's org is the agent's fixed uuid5, or a real org passed as `org_id`. Never copy the host into a product.
 
 ## Erasing a person's data (only when they ask)
 

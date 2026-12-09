@@ -34,7 +34,7 @@ def apply_casos(events: Sequence[StoredEvent], table: MutableMapping[Any, Any]) 
             row = {"org_id": e.org_id, "caso_id": e.stream_id, "cliente_id": d.get("cliente_id"), "situacao": d.get("situacao_inicial") or "novo",
                    "corretor_id": d.get("corretor_id"), "fonte": d.get("fonte"), "imovel_codigo": d.get("imovel_codigo"),
                    "entrou_em": d.get("entrou_em") or em, "topo_em": d.get("entrou_em") or em, "situacao_desde": em, "volta_em": d.get("volta_em"),
-                   "passo_livre_id": None, "visitas": 0, "sem_resposta_n": 0, "respondeu_n": 0, "reentradas": 0, "terminal": False, "encerramento": None, "motivo_chave": None,
+                   "passo_livre_id": None, "credito_aprovado_origem": None, "visitas": 0, "sem_resposta_n": 0, "respondeu_n": 0, "reentradas": 0, "terminal": False, "encerramento": None, "motivo_chave": None,
                    "caso_anterior_id": d.get("caso_anterior_id"), "versao": e.version, "atualizado_em": em}
             table.setdefault(e.stream_id, row)
             _unico_aberto(table, table[e.stream_id])
@@ -59,6 +59,17 @@ def apply_casos(events: Sequence[StoredEvent], table: MutableMapping[Any, Any]) 
             _muda(r, "com_corretor", d["volta_em"], em)
         elif t == "conversa_continuada":
             _muda(r, "conversando", d["volta_em"], em)
+        elif t == "credito_pedido":
+            _muda(r, "credito", d["volta_em"], em)
+        elif t == "credito_aprovado":
+            r["credito_aprovado_origem"] = d["origem"]
+            if d.get("volta_em"):
+                r["volta_em"], r["passo_livre_id"] = d["volta_em"], None
+        elif t == "credito_recusado":
+            if d.get("proximo") == "tentar_de_novo":
+                r["volta_em"], r["passo_livre_id"] = d["volta_em"], None
+            elif d.get("proximo") == "pagar_a_vista":
+                _muda(r, "visitou", d["volta_em"], em)
         elif t == "cliente_sem_resposta":
             r["sem_resposta_n"] += 1
             _muda(r, "sem_resposta", d["volta_em"], em)

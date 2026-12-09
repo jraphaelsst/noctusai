@@ -255,6 +255,14 @@ def _isolate_guard_event_log(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolate_steward_root(tmp_path, monkeypatch):
+    """The release steward's files (`~/.noctus`: lease, ship-requests, release-notices) live per MACHINE. Since 2026-12-09 a
+    confirmed `deploy_image` writes outcomes + notices there, so a test that deploys with no store injected would write the
+    owner's REAL steward state. Point the default root at a per-test dir (tests that pin a root still pass one)."""
+    monkeypatch.setenv("NOCTUS_STEWARD_DIR", str(tmp_path / "_steward-root"))
+
+
+@pytest.fixture(autouse=True)
 def _isolate_ledger_dev_copies(tmp_path, monkeypatch):
     """Point every moved ledger's `LEDGER_PATH` at an empty per-test path.
 
