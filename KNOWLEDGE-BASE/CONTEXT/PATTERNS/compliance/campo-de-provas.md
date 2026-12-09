@@ -46,8 +46,9 @@ production latency; this ground catches the regressions that need no production 
 
 `e2e/shards.json` is the ONE list of groups; the workflow's `plan` job reads it (`stack/shards.py matrix`) and fans out a matrix, each
 group on its OWN full isolated stack (up, migrate, build, seed, launch, volume), then `run.sh journeys <files> --pass-with-no-tests`
-(with a `grep`, a group may match nothing; that passes). `stack/shards.py check` fails the run when a `journeys/*.spec.ts` is in no
+(`--pass-with-no-tests` ONLY when a `grep`/`files` filter is set; unfiltered, an empty group is an error). `stack/shards.py check` fails the run when a `journeys/*.spec.ts` is in no
 group, in two groups, or listed but missing, so a new journey cannot silently drop out; **add every new journey to a group**.
+Each group writes its Playwright test count into a tiny artifact name (`campo-count-N-<tests>`); the final `verdict` job sums them and is red when any group is red or the run executed 0 tests (a typo'd grep is never green; unfiltered, every group must run at least 1).
 Files in a group keep their original order; a red group is a red run (`fail-fast: false` so every group reports). Evidence is
 uploaded per group (`campo-de-provas-evidence-shard-N`). `workflow_dispatch` input `files` runs the given journeys alone (one stack).
 Balance is by measured seconds per file (run 48370966405); journeys are NOT edited to make them shardable.
