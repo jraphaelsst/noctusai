@@ -28,6 +28,9 @@
       "cursor": null,
       "itens": [
         {
+          "acoes": [
+            "encerrar"
+          ],
           "atrasado_dias": 4,
           "cliente": {
             "nome": "Pessoa 3"
@@ -52,6 +55,7 @@
           "volta_em": "2026-12-11"
         },
         {
+          "acoes": [],
           "atrasado_dias": 0,
           "cliente": {
             "nome": "Pessoa 1"

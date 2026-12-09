@@ -50,7 +50,7 @@ News may be recorded before the due day. A visit counts (`visitas`) only when co
 | GET `/origens` | staff | | `{data: [{slug, label, categoria, destaque}], total}`: the org's active lead sources (`lead_sources`), portals (`categoria` `portal`) and Meta (`slug` starting `meta`) first with `destaque: true`, then the rest by their order |
 | POST `/leads` | `coordenacao`, `gerencia` (`dono` too) | `{nome, telefone, origem, imovel_codigo?, corretor_id?}` | `201 {data: <lead result, section 5a>}` (a case opened) or `200` (re-entry); replay returns the first answer |
 | GET `/imoveis/{codigo}` | staff | | `{data: {conhecido, codigo, titulo, captador: {id, nome, origem}|null, sugerido: id|null}}`: what the "Novo lead" form may suggest once a property is named (section 5b); nothing is asked of Vista |
-| GET `/` | staff | `aba`, `q`, `situacao`, `corretor`, `limit` (1..100, default 30), `cursor` | `{itens[], contagens, cursor}` |
+| GET `/` | staff | `aba`, `q`, `situacao`, `corretor`, `limit` (1..100, default 30), `cursor` | `{itens[], contagens, cursor}`; each item carries `acoes: string[]`, the row commands the caller may run (today only `encerrar`, asked of the same availability check as the case's `acoes`) |
 | GET `/numeros` | staff | | `{data: {totais, por_situacao[], por_corretor[], encerramentos[], silencio}}` |
 | GET `/{id}` | staff | | `{data: <case body, section 6>}` |
 | POST `/{id}/comandos/{comando}` | per command | `{expected_version, ...fields}` | `{data: <case body>}` |
@@ -86,8 +86,8 @@ today in America/Sao_Paulo.
 | `marcar_sem_resposta` | `gerencia` | | `com_corretor`, `conversando`, `visita_marcada`, `visitou` | `sem_resposta`, due today |
 | `cliente_respondeu` | `gerencia` | | `sem_resposta` | `com_corretor`, same broker, due tomorrow |
 | `tentar_depois` | `gerencia` | **req** `volta_em` (>= tomorrow) | any open case with a due day | only the due day changes |
-| `encerrar` | `gerencia` | **req** one of `motivo_chave` (a configured reason) or `motivo` (free text, kept in the dossier); both allowed | any open case but `proposta` | `encerrado`, alone, no confirmation; 422 `motivo_obrigatorio` |
-| `reabrir` | `gerencia` | | `encerrado` closed as `descartado` | `com_corretor` due today when a broker exists, else `novo` |
+| `encerrar` | `coordenacao`, `gerencia` | **req** one of `motivo_chave` (a configured reason) or `motivo` (free text, kept in the dossier); both allowed; with `motivo_chave` = `outro` the `motivo` text is **required** (422 `observacao_obrigatoria`, field `motivo`) | any open case but `proposta` | `encerrado`, alone, no confirmation; 422 `motivo_obrigatorio` |
+| `reabrir` | `coordenacao`, `gerencia` | | `encerrado` closed as `descartado` | `com_corretor` due today when a broker exists, else `novo` |
 | `registrar_proposta` | `gerencia` | **req** `processo_id` (uuid), `forma_pagamento` (`financiado`\|`a_vista`) | any open case (a visit is not required) | `proposta`, leaves the flow; a second process can be linked. **Credit rule (2026-12-08):** a lead that has no proposal yet needs `forma_pagamento` `a_vista` (sent, or recorded earlier) or an approved credit; otherwise 409 `credito_nao_aprovado`. A case waiting in `credito` is refused until approved. A lead that already has a proposal, and events written before this rule, are untouched |
 | `pedir_credito` | `gerencia` | | `com_corretor`, `conversando`, `visita_marcada`, `visitou`, `sem_resposta`, `conferir` (credit not approved yet) | `credito`, `forma_pagamento` `financiado`, due tomorrow ("Quer fazer proposta" -> financed -> not approved yet) |
 | `credito_ja_aprovado` | `gerencia` | | same stages | stage unchanged; credit approved with `origem` `banco` (already approved in the client's own bank app) and `aprovado_em` today; `forma_pagamento` `financiado` |
@@ -177,7 +177,7 @@ known to the roster, the case starts with it.
 
 401 `token_invalido`, `assertion_ausente`, `assertion_invalida`, `assertion_expirada`, `assertion_replay`. 403 `scope_missing`, `issuer_not_allowed`, `org_sem_processos`, `usuario_inativo`,
 `papel_insuficiente`, `modulo_desligado`. 404 `nao_encontrado`, `comando_desconhecido`. 409 `versao_desatualizada`, `transicao_invalida`, `credito_nao_aprovado`. 422 `campo_invalido`, `origem_invalida`, `imovel_invalido`,
-`motivo_obrigatorio`, `corretor_invalido`, `participante_invalido`, `expected_version_obrigatorio`, `idempotency_key_obrigatoria`, `idempotency_key_reuse`. 503 `servico_indisponivel`.
+`motivo_obrigatorio`, `observacao_obrigatoria`, `corretor_invalido`, `participante_invalido`, `expected_version_obrigatorio`, `idempotency_key_obrigatoria`, `idempotency_key_reuse`. 503 `servico_indisponivel`.
 
 
 ## 5c. Credit approval (the "Aprovação de crédito" stage, 2026-12-08)

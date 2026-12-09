@@ -84,6 +84,16 @@ def disponivel(comando: str, caso: Caso, caller: Caller, ctx: Ctx) -> bool:
     return True
 
 
+#: the commands a list row may offer (the card menu): asked of the SAME `disponivel`, never decided by the screen
+COMANDOS_NA_LINHA = ("encerrar",)
+
+
+def da_linha(r: dict[str, Any], caller: Caller, ctx: Ctx) -> list[str]:
+    """The names (not the fields: those come with the case) of `COMANDOS_NA_LINHA` that `caller` may run on this list row."""
+    stub = Caso(id=str(r["caso_id"]), org_id=str(r.get("org_id") or ""), existe=True, situacao=r["situacao"], terminal=bool(r.get("terminal")), corretor_id=r.get("corretor_id"))
+    return [c for c in COMANDOS_NA_LINHA if disponivel(c, stub, caller, ctx)]
+
+
 def principal(caso: Caso, disponiveis: set[str]) -> Optional[str]:
     ordem = {"novo": ["designar"], "com_corretor": ["continuar_conversa"], "conversando": ["continuar_conversa"], "visita_marcada": ["visita_resultado"],
              "visitou": ["continuar_conversa"], "credito": ["registrar_proposta", "aprovar_credito"], "sem_resposta": ["cliente_respondeu"], "conferir": ["conferir"], "encerrado": ["reabrir"]}.get(caso.situacao, [])

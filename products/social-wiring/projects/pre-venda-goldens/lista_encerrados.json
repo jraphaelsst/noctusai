@@ -28,6 +28,7 @@
       "cursor": null,
       "itens": [
         {
+          "acoes": [],
           "atrasado_dias": 0,
           "cliente": {
             "nome": "Pessoa 1"

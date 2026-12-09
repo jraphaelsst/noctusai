@@ -126,6 +126,10 @@
           {
             "chave": "comprou_outro",
             "rotulo": "Comprou com outra pessoa"
+          },
+          {
+            "chave": "outro",
+            "rotulo": "Outro"
           }
         ],
         "rotulos": {

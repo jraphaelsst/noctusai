@@ -14,6 +14,8 @@ known_facts:
   - "Domain-free: statuses, hues, words, testids and data fetching stay in the product (the assistant processos module passes its own: StagePill color, QueryStates renderError, WorkBoard testIds)."
   - "Consumers at registration: products/assistant processos screens (list, kanban, case detail, drawer, painel) - pixel-identical to the pre-kit screens at 1440/390, light/dark, (re-shot from the old tree under the same harness: 28/28 identical)."
 
+  - "WorkBoard `cardMenu?: (card) => ReactNode` (additive, 2026-12-09): a per-card menu slot at the card top right; null = no menu; it swallows click/key/pointer events so it never opens the card. The caller owns what the menu holds and who sees it (first user: the Leads board 'Encerrar')."
+
 errors_encountered: []
 drifts_surfaced:
   - "WorkBoard is a read-only KanbanBoard wrapper; the open NOC-REMEDIATE[pipeline-board-organ] (one board organ over PipelineBoard) now lives in the kit instead of the product."

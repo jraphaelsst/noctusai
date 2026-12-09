@@ -371,6 +371,32 @@ describe("the list", () => {
     semCodigoCru(textoVisivel());
   });
 
+  it("a board card has a menu that closes the lead with the SAME drawer, and never opens the lead", async () => {
+    const r = adaptador();
+    setPreVendaApi(r.api);
+    montarLeads("/leads/todos");
+    await screen.findByTestId("lista-leads");
+    clicar(screen.getByRole("button", { name: "Kanban" }));
+    const quadro = await screen.findByTestId("quadro-leads");
+    const menus = within(quadro).getAllByTestId("menu-cartao");
+    expect(menus.length).toBeGreaterThan(0);
+    clicar(menus[0]!);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByTestId("quadro-leads")).toBeInTheDocument();          // the menu never opened the lead page
+    clicar(await screen.findByTestId("menu-cartao-encerrar"));
+    const gaveta = await screen.findByRole("dialog");
+    expect(within(gaveta).getByText("Por que está encerrando?")).toBeInTheDocument();
+    expect(within(gaveta).getByLabelText("Observação (opcional)")).toBeInTheDocument();
+    clicar(within(gaveta).getByRole("radio", { name: "Outro" }));
+    expect(within(gaveta).getByLabelText("Observação (obrigatória)")).toBeInTheDocument();
+    expect(within(gaveta).getByRole("button", { name: "Encerrar" })).toBeDisabled();
+    fireEvent.change(within(gaveta).getByLabelText("Observação (obrigatória)"), { target: { value: "Foi morar fora" } });
+    clicar(within(gaveta).getByRole("button", { name: "Encerrar" }));
+    await waitFor(() => expect(r.chamadas).toHaveLength(1));
+    expect(r.chamadas[0]!.comando).toBe("encerrar");
+    expect(r.chamadas[0]!.body).toMatchObject({ motivo_chave: "outro", motivo: "Foi morar fora" });
+  });
+
   it("Encerrados lists the closed ones", async () => {
     setPreVendaApi(adaptador().api);
     montarLeads("/leads/encerrados");

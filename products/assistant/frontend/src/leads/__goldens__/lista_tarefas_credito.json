@@ -28,6 +28,9 @@
       "cursor": null,
       "itens": [
         {
+          "acoes": [
+            "encerrar"
+          ],
           "atrasado_dias": 10,
           "cliente": {
             "nome": "Pessoa 2"
@@ -52,6 +55,9 @@
           "volta_em": "2026-12-08"
         },
         {
+          "acoes": [
+            "encerrar"
+          ],
           "atrasado_dias": 7,
           "cliente": {
             "nome": "Pessoa 3"
@@ -76,6 +82,9 @@
           "volta_em": "2026-12-11"
         },
         {
+          "acoes": [
+            "encerrar"
+          ],
           "atrasado_dias": 4,
           "cliente": {
             "nome": "Pessoa 4"
@@ -100,6 +109,9 @@
           "volta_em": "2026-12-14"
         },
         {
+          "acoes": [
+            "encerrar"
+          ],
           "atrasado_dias": 0,
           "cliente": {
             "nome": "Pessoa 6"

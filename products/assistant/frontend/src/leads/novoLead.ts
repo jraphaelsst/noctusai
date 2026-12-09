@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { newKey } from "../processos/api";
 import { useKeyFor, withSignals, type WithSignals } from "../processos/hooks";
 import { leadKeys } from "./hooks";
+import { acoesDaLinha } from "./linhas";
 import type { CasoLead, EuLead, ItemLead, ListaLeads, ParamsLista } from "./types";
 
 export interface OrigemLead { slug: string; label: string; categoria: string | null; /** Portals and Meta: shown first. */ destaque: boolean }
@@ -57,7 +58,7 @@ export function useOrigensLead(enabled = true): WithSignals<OrigemLead[]> {
 /** The row of a list for a case body (the same fields the server puts on a list item). */
 export const itemDoCaso = (c: CasoLead): ItemLead => ({
   id: c.id, cliente: { nome: c.cliente.nome }, imovel: c.imovel, situacao: c.situacao, rotulo: c.rotulo, tarefa: c.tarefa, corretor: c.corretor, volta_em: c.volta_em,
-  atrasado_dias: c.atrasado_dias, visitas: c.visitas, entrou_em: c.entrou_em, encerramento: c.encerramento,
+  atrasado_dias: c.atrasado_dias, visitas: c.visitas, entrou_em: c.entrou_em, encerramento: c.encerramento, acoes: acoesDaLinha(c),
 });
 
 const ehParams = (k: QueryKey): ParamsLista | null => (k.length >= 3 && k[1] === "list" && typeof k[2] === "object" && k[2] ? (k[2] as ParamsLista) : null);

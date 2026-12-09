@@ -40,6 +40,28 @@
             {
               "campos": [
                 {
+                  "chave": "motivo_chave",
+                  "obrigatorio": true,
+                  "opcoes": [
+                    {
+                      "rotulo": "Sem interesse",
+                      "valor": "sem_interesse"
+                    }
+                  ],
+                  "tipo": "enum"
+                },
+                {
+                  "chave": "motivo",
+                  "obrigatorio": false,
+                  "tipo": "texto"
+                }
+              ],
+              "comando": "encerrar",
+              "rotulo": "Encerrar"
+            },
+            {
+              "campos": [
+                {
                   "chave": "texto",
                   "obrigatorio": true,
                   "tipo": "texto_longo"

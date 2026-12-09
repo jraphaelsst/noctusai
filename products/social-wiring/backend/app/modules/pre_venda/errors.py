@@ -17,6 +17,7 @@ MENSAGENS: dict[str, str] = {
     "credito_nao_aprovado": "O crédito ainda não foi aprovado. Uma proposta financiada só é feita depois dele.",
     "corretor_invalido": "Escolha um corretor ativo da lista.",
     "motivo_obrigatorio": "Informe o motivo.",
+    "observacao_obrigatoria": "Escolheu \"Outro\": conte o motivo na observação.",
     "participante_invalido": "Esta pessoa não pode receber o atendimento.",
     "expected_version_obrigatorio": "Informe expected_version.",
     "idempotency_key_obrigatoria": "Informe o cabeçalho Idempotency-Key.",

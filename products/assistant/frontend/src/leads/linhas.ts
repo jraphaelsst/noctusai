@@ -10,10 +10,14 @@ import type { CasoLead, ItemLead, ListaLeads, ParamsLista } from "./types";
 
 const encerrado = (s: string): boolean => s === "encerrado";
 
+/** The commands a list row may offer (the card menu), read off the case's own `acoes`: the server decides, the screen only filters by what a row can show. */
+export const ACOES_NA_LINHA = ["encerrar"] as const;
+export const acoesDaLinha = (c: CasoLead): string[] => c.acoes.map((a) => a.comando).filter((x) => (ACOES_NA_LINHA as readonly string[]).includes(x));
+
 export const linhaDoCaso = (row: ItemLead | undefined, c: CasoLead): ItemLead => ({
   ...row,
   id: c.id, cliente: { nome: c.cliente.nome }, imovel: c.imovel, entrou_em: c.entrou_em,
-  situacao: c.situacao, rotulo: c.rotulo, tarefa: c.tarefa, corretor: c.corretor, volta_em: c.volta_em, atrasado_dias: c.atrasado_dias, visitas: c.visitas, encerramento: c.encerramento,
+  situacao: c.situacao, rotulo: c.rotulo, tarefa: c.tarefa, corretor: c.corretor, volta_em: c.volta_em, atrasado_dias: c.atrasado_dias, visitas: c.visitas, encerramento: c.encerramento, acoes: acoesDaLinha(c),
 });
 
 /** Does this lead belong to the read `p` selects? ("Minhas tarefas" depends on the viewer's role, so only "leaving" is decided here.) */
