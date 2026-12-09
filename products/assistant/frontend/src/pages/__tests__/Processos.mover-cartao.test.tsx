@@ -78,7 +78,7 @@ describe("a staff person moves a card", () => {
     expect(antesDocumentos).toBe(1);
 
     fireEvent.click(within(cartao(ID)).getByRole("button", { name: /Mover para…/ }));
-    expect(screen.getByRole("menu", { name: /Mover Casa 2 para/ })).toBeInTheDocument();
+    expect(screen.getByRole("menu", { name: /Casa 2/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("menuitem", { name: "Mover para Contrato" }));
 
     await waitFor(() => expect(colunaDe(ID)).toBe("contrato"));

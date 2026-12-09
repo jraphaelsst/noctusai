@@ -55,6 +55,11 @@ export interface MotivoMoveDialogProps {
   placeholder?: string;
   /** Reason is required to confirm. Default `false` (reason stays optional). */
   required?: boolean;
+  /**
+   * Declared extension (2026-12-09): when set together with `required`, the confirm button stays ENABLED and an empty reason answers with
+   * this sentence on screen (linked to the field) instead of a silently disabled button. The dialog is a named form (`aria-label` = title).
+   */
+  requiredMessage?: string;
   confirmLabel?: string;
   cancelLabel?: string;
   /** Disables both controls while the caller's own mutation is in flight. */
@@ -70,6 +75,7 @@ export function MotivoMoveDialog({
   description,
   placeholder = 'Explique o motivo (opcional)',
   required = false,
+  requiredMessage,
   confirmLabel = 'Confirmar',
   cancelLabel = 'Cancelar',
   busy = false,
@@ -85,6 +91,13 @@ export function MotivoMoveDialog({
   }, [open]);
 
   const semMotivo = required && !motivo.trim();
+  const [erro, setErro] = React.useState(false);
+  React.useEffect(() => { if (open) setErro(false); }, [open]);
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (semMotivo) { if (requiredMessage) setErro(true); return; }
+    onConfirm(motivo.trim() || undefined);
+  };
 
   return (
     <RadixDialog open={open} onOpenChange={(next) => { if (!next) onCancel(); }}>
@@ -98,27 +111,32 @@ export function MotivoMoveDialog({
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
+        <form onSubmit={submit} aria-label={title} className="grid gap-4">
         <Textarea
           autoFocus
           value={motivo}
-          onChange={(e) => setMotivo(e.target.value)}
+          onChange={(e) => { setMotivo(e.target.value); setErro(false); }}
           placeholder={placeholder}
           rows={4}
           aria-label="Motivo"
           disabled={busy}
+          aria-invalid={erro || undefined}
+          aria-describedby={erro ? 'motivo-move-erro' : undefined}
         />
+        {erro && requiredMessage ? <p id="motivo-move-erro" role="alert" className="text-sm text-destructive">{requiredMessage}</p> : null}
         <DialogFooter>
-          <Button variant="ghost" onClick={onCancel} disabled={busy}>
+          <Button type="button" variant="ghost" onClick={onCancel} disabled={busy}>
             {cancelLabel}
           </Button>
           <Button
+            type="submit"
             variant="primary"
-            disabled={busy || semMotivo}
-            onClick={() => onConfirm(motivo.trim() || undefined)}
+            disabled={busy || (semMotivo && !requiredMessage)}
           >
             {confirmLabel}
           </Button>
         </DialogFooter>
+        </form>
       </DialogContent>
     </RadixDialog>
   );

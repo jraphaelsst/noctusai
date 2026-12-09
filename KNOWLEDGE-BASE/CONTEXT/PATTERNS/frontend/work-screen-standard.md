@@ -78,8 +78,9 @@ page, the forms they open, their summary (Painel). **Not** marketing pages, chat
 
 ## 7 · Open items
 
-- `NOC-REMEDIATE[pipeline-board-organ]`: `WorkBoard` is a `KanbanBoard` wrapper over list rows (read-only, or movable with the
-  `movement` seam of `workscreen/board-move.tsx`: `policy(card, from, to)` says allowed / needs a reason, `onMove` saves, the board
-  owns the drag, the "Mover para…" menu, the reason dialog and the refusal message); unify with `PipelineBoard` when the funnel
-  organ takes a list-backed mode. The sales board uses it first, the leads board is next.
+- `NOC-REMEDIATE[pipeline-board-organ]`: `WorkBoard` is a `KanbanBoard` wrapper over list rows (read-only, or movable through pass-through
+  `onMove` / `isCardDraggable` / `cardFooter`); the moving pieces are the pipeline organ's: `MotivoMoveDialog` (with `requiredMessage`) for the
+  reason of a back-move, `MoveToMenu` (in `cardFooter`) as the keyboard alternative to the drag; the product owns its policy and write
+  (sales: `politicaDoQuadro` + `etapa_movida_manualmente`); unify with `PipelineBoard` when the funnel organ takes a list-backed mode.
+  The sales board uses it first, the leads board is next.
 - Not gated by a repo keeper (a regex on class names would be noisy); the test locks the kit itself.

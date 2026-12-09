@@ -5,8 +5,9 @@
  *
  * The board is the seed's (`WorkBoard`, over `KanbanBoard`); the open NOC-REMEDIATE[pipeline-board-organ] lives there.
  */
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { WorkBoard, type BoardMovement } from "@noctusai/lib/components";
+import { MotivoMoveDialog, MoveToMenu, WorkAlert, WorkBoard } from "@noctusai/lib/components";
 
 import { mensagemDoErro } from "../errors";
 import { useEu, useMoverEtapa, usePapel } from "../hooks";
@@ -45,12 +46,15 @@ function Cartao({ item, minhas, quemCurto }: { item: ProcessoItem; minhas: boole
 
 const POSICAO = new Map<string, number>(ETAPAS_VENDA.map((e, i) => [e, i]));
 
+/** The answer of the policy for one move: refused (with the sentence shown on screen), or allowed, with a reason asked when going back. */
+export type Veredito = { allowed: false; why?: string } | { allowed: true; needsReason?: boolean };
+
 /**
- * THE POLICY of the sales board (the seam of `WorkBoard`'s `movement`): only a running sale moves, and only between the stages of a running
- * sale (closing and cancelling have their own buttons in the case: they ask for the invoice and the reason); going back asks for a reason.
- * The server repeats every rule and has the last word (a cash sale has no "Financiamento", a corretor cannot move at all).
+ * THE POLICY of the sales board: only a running sale moves, and only between the stages of a running sale (closing and cancelling have their
+ * own buttons in the case: they ask for the invoice and the reason); going back asks for a reason. The server repeats every rule and has the
+ * last word (a cash sale has no "Financiamento", a corretor cannot move at all).
  */
-export function politicaDoQuadro(from: string, to: string): ReturnType<BoardMovement<ProcessoItem>["policy"]> {
+export function politicaDoQuadro(from: string, to: string): Veredito {
   const a = POSICAO.get(from), b = POSICAO.get(to);
   if (a === undefined) return { allowed: false };
   if (b === undefined) return { allowed: false, why: "Para concluir ou cancelar a venda use o botão próprio dentro da venda." };
@@ -58,26 +62,64 @@ export function politicaDoQuadro(from: string, to: string): ReturnType<BoardMove
   return { allowed: true, needsReason: b < a };
 }
 
+interface Pendente { card: ProcessoItem; para: string }
+
 export function Quadro({ colunas, minhas, quemCurto }: { colunas: ColunaQuadro[]; minhas: boolean; quemCurto: (id: string | null | undefined, nome: string) => string }) {
   const navigate = useNavigate();
   const papel = usePapel();
   const mover = useMoverEtapa();
-  const movimento: BoardMovement<ProcessoItem> | undefined = papel === "dono" || papel === "admin" ? {
-    policy: (_p, from, to) => politicaDoQuadro(from, to),
-    onMove: (p, to, motivo) => mover.mutateAsync({ id: p.processo_id, versao: p.visao === "completa" ? p.versao : undefined, etapa: to, motivo }).catch((e: unknown) => { throw new Error(mensagemDoErro(e)); }),
-    copy: { option: (c) => `Mover para ${c}` },
-  } : undefined;
+  const [pendente, setPendente] = useState<Pendente | null>(null);
+  const [recusa, setRecusa] = useState<string | null>(null);
+  const equipe = papel === "dono" || papel === "admin";
+  const rotulo = (c: string) => STATUS[c]?.rotulo ?? c;
+  const etapas = colunas.map((c) => c.codigo);
+
+  const salvar = async (p: ProcessoItem, para: string, motivo?: string): Promise<boolean> => {
+    try {
+      await mover.mutateAsync({ id: p.processo_id, versao: p.visao === "completa" ? p.versao : undefined, etapa: para, motivo });
+      setRecusa(null);
+      return true;
+    } catch (e) {
+      setRecusa(mensagemDoErro(e));
+      return false;
+    }
+  };
+  /** Every entry point (a drop, the "Mover para…" menu) goes through here: refused on screen, asked for a reason, or saved at once. */
+  const pedir = (p: ProcessoItem, para: string) => {
+    const v = politicaDoQuadro(codigoDoItem(p), para);
+    if (!v.allowed) { setRecusa(v.why ?? "Não foi possível mover o cartão."); return; }
+    setRecusa(null);
+    if (v.needsReason) setPendente({ card: p, para });
+    else void salvar(p, para);
+  };
+  const destinos = (p: ProcessoItem) => (equipe ? etapas.filter((e) => politicaDoQuadro(codigoDoItem(p), e).allowed) : []);
+
   return (
-    <WorkBoard<ProcessoItem>
-      testId="quadro-processos"
-      countTestId={(id) => `quadro-contagem-${id}`}
-      columns={colunas.map((c) => ({ id: c.codigo, label: STATUS[c.codigo]?.rotulo ?? c.codigo, color: STATUS[c.codigo]?.cor ?? "", count: c.contagem, cards: c.cards }))}
-      getId={(p) => p.processo_id}
-      getStage={(p) => codigoDoItem(p)}
-      renderCard={(p) => <Cartao item={p} minhas={minhas} quemCurto={quemCurto} />}
-      onOpen={(p) => navigate(`/processos/${p.processo_id}`)}
-      movement={movimento}
-      cardLabel={(p) => p.imovel.titulo}
-    />
+    <>
+      {recusa ? <WorkAlert className="mb-3" id="board-move-refusal">{recusa}</WorkAlert> : null}
+      <WorkBoard<ProcessoItem>
+        testId="quadro-processos"
+        countTestId={(id) => `quadro-contagem-${id}`}
+        columns={colunas.map((c) => ({ id: c.codigo, label: rotulo(c.codigo), color: STATUS[c.codigo]?.cor ?? "", count: c.contagem, cards: c.cards }))}
+        getId={(p) => p.processo_id}
+        getStage={(p) => codigoDoItem(p)}
+        renderCard={(p) => <Cartao item={p} minhas={minhas} quemCurto={quemCurto} />}
+        onOpen={(p) => navigate(`/processos/${p.processo_id}`)}
+        onMove={equipe ? (p, _de, para) => pedir(p, para) : undefined}
+        isCardDraggable={(p) => destinos(p).length > 0}
+        cardFooter={(p) => <MoveToMenu cardLabel={p.imovel.titulo} options={destinos(p).map((e) => ({ id: e, label: rotulo(e) }))} onPick={(para) => pedir(p, para)} />}
+      />
+      {pendente ? (
+        <MotivoMoveDialog
+          open required requiredMessage="Escreva o motivo para continuar."
+          title={`Voltar para ${rotulo(pendente.para)}`}
+          description="Escreva por que o cartão está voltando. Fica registrado no histórico."
+          placeholder="Motivo"
+          confirmLabel="Mover" busy={mover.isPending}
+          onCancel={() => setPendente(null)}
+          onConfirm={async (motivo) => { if (await salvar(pendente.card, pendente.para, motivo)) setPendente(null); }}
+        />
+      ) : null}
+    </>
   );
 }

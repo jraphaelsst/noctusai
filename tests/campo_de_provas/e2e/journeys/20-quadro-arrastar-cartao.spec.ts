@@ -18,10 +18,13 @@ async function arrastar(page: Page, pid: string, coluna: string): Promise<void> 
   const alvo = page.locator(`[data-kanban-column-id="${coluna}"]`).first();
   await cartao.scrollIntoViewIfNeeded();
   const a = (await cartao.boundingBox())!;
-  const b = (await alvo.boundingBox())!;
   await page.mouse.move(a.x + a.width / 2, a.y + 12);
   await page.mouse.down();
   await page.mouse.move(a.x + a.width / 2 + 12, a.y + 24, { steps: 4 });
+  // A long column keeps the target column out of the screen (as for a person): scroll the page while holding the card, then aim at the column (also sideways on a phone).
+  await alvo.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  const b = (await alvo.boundingBox())!;
   await page.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height / 2, 60), { steps: 18 });
   await page.mouse.up();
 }

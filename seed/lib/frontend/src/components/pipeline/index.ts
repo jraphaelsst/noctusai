@@ -23,6 +23,9 @@ export type { DeleteStageDialogProps } from './DeleteStageDialog';
 export { MotivoMoveDialog } from './MotivoMoveDialog';
 export type { MotivoMoveDialogProps } from './MotivoMoveDialog';
 
+export { MoveToMenu } from './MoveToMenu';
+export type { MoveToMenuProps } from './MoveToMenu';
+
 export { AddStageColumn } from './AddStageColumn';
 export type { AddStageColumnProps } from './AddStageColumn';
 
