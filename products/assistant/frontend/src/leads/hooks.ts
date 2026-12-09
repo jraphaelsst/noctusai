@@ -5,12 +5,13 @@
  */
 import { useState } from "react";
 import { useQuery, useQueryClient, type QueryClient, type UseQueryOptions } from "@tanstack/react-query";
-import { listOps, useCacheWriteMutation } from "@noctusai/lib/cache-writes";
+import { useCacheWriteMutation } from "@noctusai/lib/cache-writes";
 
 import { falhaDoUsuario, type Falha } from "../processos/errors";
 import { newKey } from "../processos/api";
 import { useKeyFor, withSignals, type WithSignals } from "../processos/hooks";
 import { getPreVendaApi } from "./api";
+import { aplicarNaListaLeads } from "./linhas";
 import type { CasoLead, ConfiguracaoLead, Corretor, EuLead, ItemLead, ListaLeads, NumerosLead, ParamsLista } from "./types";
 
 export const leadKeys = {
@@ -25,9 +26,9 @@ export const leadKeys = {
 };
 
 const QUIET = { meta: { suppressErrorToast: true }, refetchOnWindowFocus: false } as const;
-function useRead<T>(queryKey: readonly unknown[], queryFn: () => Promise<T>, o: { enabled?: boolean; staleTime?: number; keepPrevious?: boolean } = {}): WithSignals<T> {
+function useRead<T>(queryKey: readonly unknown[], queryFn: () => Promise<T>, o: { enabled?: boolean; staleTime?: number; keepPrevious?: boolean; refetchOnFocus?: boolean } = {}): WithSignals<T> {
   const options: UseQueryOptions<T, Error> = {
-    queryKey, queryFn, enabled: o.enabled, staleTime: o.staleTime, ...QUIET,
+    queryKey, queryFn, enabled: o.enabled, staleTime: o.staleTime, ...QUIET, ...(o.refetchOnFocus ? { refetchOnWindowFocus: true } : {}),
     ...(o.keepPrevious ? { placeholderData: ((prev: T | undefined) => prev) as UseQueryOptions<T, Error>["placeholderData"] } : {}),
   };
   return withSignals<T>(useQuery<T, Error>(options));
@@ -44,16 +45,11 @@ export const useEuLead = () => useRead<EuLead>(leadKeys.eu(), () => getPreVendaA
 export const useConfiguracaoLead = (enabled = true) => useRead<ConfiguracaoLead>(leadKeys.config(), () => getPreVendaApi().configuracao(), { enabled, staleTime: 10 * 60_000 });
 export const useCorretores = (enabled = true) => useRead<Corretor[]>(leadKeys.corretores(), () => getPreVendaApi().corretores(), { enabled, staleTime: 10 * 60_000 });
 export const useListaLeads = (p: ParamsLista, enabled = true) =>
-  useRead<ListaLeads>(leadKeys.list(p), () => getPreVendaApi().lista(p), { staleTime: 15_000, keepPrevious: true, enabled });
+  useRead<ListaLeads>(leadKeys.list(p), () => getPreVendaApi().lista(p), { staleTime: 15_000, keepPrevious: true, enabled, refetchOnFocus: true });
 export const useNumerosLead = (enabled = true) => useRead<NumerosLead>(leadKeys.numeros(), () => getPreVendaApi().numeros(), { enabled, staleTime: 60_000, keepPrevious: true });
 export const useCasoLead = (id: string, enabled = true) => useRead<CasoLead>(leadKeys.caso(id), () => getPreVendaApi().caso(id), { enabled });
 
 export const versaoDoCaso = (qc: QueryClient, id: string): number | undefined => qc.getQueryData<CasoLead>(leadKeys.caso(id))?.versao;
-
-/** The row fields of a list a command answer can refresh (the settle refetch converges the counts and the order). */
-const linhaDoCaso = (row: ItemLead, c: CasoLead): ItemLead => ({
-  ...row, situacao: c.situacao, rotulo: c.rotulo, tarefa: c.tarefa, corretor: c.corretor, volta_em: c.volta_em, atrasado_dias: c.atrasado_dias, visitas: c.visitas, encerramento: c.encerramento,
-});
 
 interface ComandoVars { comando: string; payload: Record<string, unknown>; key: string }
 
@@ -69,7 +65,7 @@ export function useComandoLead(id: string) {
       { queryKey: leadKeys.caso(id), commit: (old: CasoLead | undefined, r: CasoLead) => r ?? old },
       {
         queryKey: leadKeys.lists(), match: "prefix" as const,
-        commit: (old: ListaLeads | undefined, r: CasoLead) => (old ? { ...old, itens: listOps.update(old.itens, id, (row) => linhaDoCaso(row, r)) } : old),
+        commit: (old: ListaLeads | undefined, r: CasoLead, _vars: unknown, _ctx: unknown, key?: readonly unknown[]) => aplicarNaListaLeads(old, key?.[2] as ParamsLista | undefined, r),
       },
     ],
     invalidate: [leadKeys.lists(), leadKeys.numeros()],

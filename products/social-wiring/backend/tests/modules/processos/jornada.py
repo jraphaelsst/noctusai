@@ -87,7 +87,7 @@ class Jornada:
         versao = self.m.servico.carregar(ORG, self.pid).versao
         corpo = corpo_do_item(it, versao, forma=self.forma, opcionais=opcionais, hoje=self.m.servico.hoje())
         corpo.update(corpo_extra or {})
-        return self.m.post(f"/{self.pid}/comandos/{comando}", corpo, user, aal2=it["aal2"], **kw)
+        return self.m.post(f"/{self.pid}/comandos/{comando}", corpo, user, **kw)
 
     def ok(self, comando: str, user: str = GILSON, **kw: Any) -> dict[str, Any]:
         r = self.enviar(comando, user, **kw)

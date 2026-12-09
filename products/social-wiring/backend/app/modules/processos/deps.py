@@ -24,6 +24,7 @@ from noctusai_lib.domain.event_store import make_event_store
 from noctusai_lib.domain.read_cursor import make_read_cursor_store
 from noctusai_lib.integrations.storage import make_storage_backend
 
+from app.relogio import relogio_do_ambiente
 from app.dependencies import get_admin_client, get_auth_context, get_core_client, get_scoped_admin_client, get_settings
 
 from .assertion import AssertionVerifier, parse_keys
@@ -60,7 +61,8 @@ def _servico_real() -> ProcessoServico:
     else:
         sender = DryRunStaffLineSender()
     return ProcessoServico(store=make_event_store("supabase", client=client), cursor=make_read_cursor_store("supabase", client=client),
-                           repo=repo, identidade=identidade, avisos=AvisoService(repo, identidade, sender))
+                           repo=repo, identidade=identidade, avisos=AvisoService(repo, identidade, sender),
+                           clock=relogio_do_ambiente())
 
 
 def get_servico() -> ProcessoServico:

@@ -14,7 +14,7 @@
  */
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Home } from "lucide-react";
 import { createProductLayout, type ProductLayoutConfig, type LayoutSessionAuth } from "../src/layout";
@@ -317,6 +317,32 @@ describe("createProductLayout — session mode (sessionAuth)", () => {
 
     expect(screen.getByTestId("sidebar-nav-group-count")).toHaveTextContent("1");
     expect(screen.getByTestId("sidebar-nav-item-count")).toHaveTextContent("2");
+  });
+
+  it("a role-dependent nav (`useLayoutEnrichment().navGroups`) changes the menu without unmounting the page: typed text survives", async () => {
+    // The product knows the role only after its first paint: the nav grows, the page below it must not be remounted
+    // (a remount resets every useState on the page: text typed right after the load vanished in the campo-de-provas run).
+    let role: "unknown" | "staff" = "unknown";
+    const listeners = new Set<() => void>();
+    const setRole = (r: typeof role) => { role = r; listeners.forEach((l) => l()); };
+    const EXTRA = { key: "extra", label: "Extra", items: [{ name: "Extra", href: "/extra", route: "extra" }] };
+    const Layout = createProductLayout({
+      ...baseConfig(),
+      sessionAuth: makeSessionAuth(),
+      useLayoutEnrichment: () => {
+        const [, force] = React.useReducer((n: number) => n + 1, 0);
+        React.useEffect(() => { listeners.add(force); return () => { listeners.delete(force); }; }, []);
+        return { navGroups: role === "staff" ? [...NAV_GROUPS, EXTRA] : NAV_GROUPS };
+      },
+    });
+    const Page = () => { const [v, setV] = React.useState(""); return <input aria-label="busca" value={v} onChange={(e) => setV(e.target.value)} />; };
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={queryClient}><Layout><Page /></Layout></QueryClientProvider>);
+    fireEvent.change(screen.getByLabelText("busca"), { target: { value: "CP0034" } });
+    expect(screen.getByTestId("sidebar-nav-group-count")).toHaveTextContent("1");
+    act(() => setRole("staff"));
+    await waitFor(() => expect(screen.getByTestId("sidebar-nav-group-count")).toHaveTextContent("2"));
+    expect(screen.getByLabelText("busca")).toHaveValue("CP0034");
   });
 
   it("filters nav via `useStatusPaginas` when the product supplies one", () => {

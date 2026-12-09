@@ -103,7 +103,7 @@ export async function inserirLead(o: { org?: string; nome: string; telefone?: st
   const quando = new Date(Date.now() - (o.diasAtras ?? 0) * 86_400_000);
   const [lead] = await dbInsert("leads", {
     org_id: org, origem_id: await origemId(org), cliente_nome: o.nome, contato: o.telefone ?? telefoneNovo(), codigo_imovel: o.codigo ?? "CP0005",
-    data_entrada: quando.toISOString().slice(0, 10), created_at: quando.toISOString(), tipo_lead: "novo",
+    data_entrada: quando.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }), created_at: quando.toISOString(), tipo_lead: "novo",
     ...(o.corretorRoster ? { corretor_id: o.corretorRoster } : {}),
   });
   return lead as { id: string; cliente_nome: string; contato_norm: string };

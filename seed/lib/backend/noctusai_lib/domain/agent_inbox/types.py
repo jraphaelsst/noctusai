@@ -5,7 +5,21 @@ KIND_MESSAGE, KIND_TIMER, KIND_ALERT, KIND_APPROVAL = "message", "timer", "alert
 EVENT_KINDS = (KIND_MESSAGE, KIND_TIMER, KIND_ALERT, KIND_APPROVAL)
 
 EV_PENDING, EV_CLAIMED, EV_DONE, EV_DEAD, EV_REFUSED = "pending", "claimed", "done", "dead", "refused"
-INBOX_EVENT_STATUSES = (EV_PENDING, EV_CLAIMED, EV_DONE, EV_DEAD, EV_REFUSED)
+#: an event that had not been settled when its subject asked to be erased: terminal, never claimable, never requeueable
+EV_ERASED = "erased"
+INBOX_EVENT_STATUSES = (EV_PENDING, EV_CLAIMED, EV_DONE, EV_DEAD, EV_REFUSED, EV_ERASED)
+
+#: personal-data erasure (only when the person asks; there is no time-based deletion): the stand-in for an erased subject key
+#: (random per inbox, never derived from the subject, so it cannot be reversed; no caller may use the prefix) and the closed
+#: set of system reasons the lifecycle log keeps (every other reason is free text and is dropped for an erased subject)
+ERASED_PREFIX = "erased:"
+ERASURE_DEFAULT_REASON = "data_subject_request"
+KEPT_LOG_REASONS = (
+    "attempts_exhausted", "event_too_old", "switch_off", "run_did_not_finish", "lease_expired", "hop_limit", "daily_run_cap", "expired",
+    "send_too_old",
+)
+#: system failure codes that carry only an exception class name (`handler_error:ValueError`): kept like the closed set above
+KEPT_REASON_PATTERN = "^(handler_error|finish_error|claim_error):[A-Za-z0-9_]+$"
 
 RUN_RUNNING, RUN_FINISHED, RUN_FAILED, RUN_EXPIRED = "running", "finished", "failed", "expired"
 RUN_STATUSES = (RUN_RUNNING, RUN_FINISHED, RUN_FAILED, RUN_EXPIRED)
@@ -55,11 +69,17 @@ LC_DAILY_CAP_REACHED = "daily_cap_reached"
 LC_EVENT_REQUEUED = "event_requeued"
 LC_RUN_FEEDBACK = "run_feedback"
 LC_SEND_EXPIRED = "send_expired"
+LC_SUBJECT_ERASED = "subject_erased"
+LC_SEND_RESOLVED = "send_resolved"
+LC_EVENT_DROPPED_ERASED = "event_dropped_erased"  # a redelivery of an erased source id was not stored: counted per agent, naming no one
+#: what the `source` of an event looks like: a short code (it stays on the kept rows and in the log), never a name or a number
+SOURCE_PATTERN = "^[a-z][a-z0-9_.-]{0,39}$"
+TOMBSTONE_PEPPER_MIN = 16
 LIFECYCLE_EVENTS = (
     LC_EVENT_RECEIVED, LC_EVENT_REFUSED, LC_EVENT_DEAD, LC_EVENTS_RELEASED, LC_RUN_STARTED, LC_RUN_SENT, LC_RUN_QUIET,
     LC_RUN_NEEDS_APPROVAL, LC_RUN_FAILED, LC_RUN_EXPIRED, LC_SEND_ENQUEUED, LC_TIMER_SET, LC_TIMER_CANCELLED, LC_TIMER_FIRED,
     LC_APPROVAL_REQUESTED, LC_APPROVAL_DECIDED, LC_APPROVAL_EXPIRED, LC_APPROVAL_LATE_IGNORED, LC_SWITCH_CHANGED,
-    LC_DAILY_CAP_REACHED, LC_EVENT_REQUEUED, LC_RUN_FEEDBACK, LC_SEND_EXPIRED,
+    LC_DAILY_CAP_REACHED, LC_EVENT_REQUEUED, LC_RUN_FEEDBACK, LC_SEND_EXPIRED, LC_SUBJECT_ERASED, LC_SEND_RESOLVED, LC_EVENT_DROPPED_ERASED,
 )
 
 #: how useful a run's outcome was, as judged by a person afterwards (also for `quiet`: "you should have told me")

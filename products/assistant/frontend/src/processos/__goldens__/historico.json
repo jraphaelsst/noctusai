@@ -9,7 +9,7 @@
     "body": {
       "data": [
         {
-          "seq": 54,
+          "seq": 58,
           "quando": "2026-12-01T12:00:00+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -25,7 +25,7 @@
           "correlation_id": null
         },
         {
-          "seq": 53,
+          "seq": 57,
           "quando": "2026-12-01T12:00:01+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -41,7 +41,7 @@
           "correlation_id": null
         },
         {
-          "seq": 52,
+          "seq": 56,
           "quando": "2026-12-01T12:00:02+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -57,7 +57,7 @@
           "correlation_id": null
         },
         {
-          "seq": 51,
+          "seq": 55,
           "quando": "2026-12-01T12:00:03+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -73,7 +73,7 @@
           "correlation_id": null
         },
         {
-          "seq": 50,
+          "seq": 54,
           "quando": "2026-12-01T12:00:04+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -89,7 +89,7 @@
           "correlation_id": null
         },
         {
-          "seq": 49,
+          "seq": 53,
           "quando": "2026-12-01T12:00:05+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -99,14 +99,62 @@
           "evento": "vendedor_pago",
           "trilha": "encerramento",
           "titulo": "Vendedor foi pago",
-          "antes": "Pagamento aguardando liberação",
+          "antes": "Contrato devolvido ao banco",
           "depois": "Vendedor pago",
           "motivo": null,
           "correlation_id": null
         },
         {
-          "seq": 48,
+          "seq": 52,
           "quando": "2026-12-01T12:00:06+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "contrato_devolvido_ao_banco",
+          "trilha": "encerramento",
+          "titulo": "Contrato devolvido ao banco",
+          "antes": "Pagamento aguardando liberação",
+          "depois": "Contrato devolvido ao banco",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 51,
+          "quando": "2026-12-01T12:00:07+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "compradores_avisados_do_registro",
+          "trilha": "registro",
+          "titulo": "Compradores avisados do registro",
+          "antes": "Retirado do cartório",
+          "depois": "Compradores avisados",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 50,
+          "quando": "2026-12-01T12:00:08+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "registro_retirado_do_cartorio",
+          "trilha": "registro",
+          "titulo": "Registro retirado do cartório",
+          "antes": "Registrado",
+          "depois": "Retirado do cartório",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 49,
+          "quando": "2026-12-01T12:00:09+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -121,8 +169,8 @@
           "correlation_id": null
         },
         {
-          "seq": 47,
-          "quando": "2026-12-01T12:00:07+00:00",
+          "seq": 48,
+          "quando": "2026-12-01T12:00:10+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -137,8 +185,8 @@
           "correlation_id": null
         },
         {
-          "seq": 46,
-          "quando": "2026-12-01T12:00:08+00:00",
+          "seq": 47,
+          "quando": "2026-12-01T12:00:11+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -153,40 +201,24 @@
           "correlation_id": null
         },
         {
-          "seq": 45,
-          "quando": "2026-12-01T12:00:09+00:00",
+          "seq": 46,
+          "quando": "2026-12-01T12:00:12+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
             "papel": "dono"
           },
-          "evento": "contrato_banco_assinado",
+          "evento": "financiamento_concluido",
           "trilha": "financiamento",
-          "titulo": "Contrato do banco assinado",
-          "antes": "Assinatura no banco agendada",
+          "titulo": "Financiamento concluído",
+          "antes": "ITBI pago",
           "depois": "Assinado",
           "motivo": null,
           "correlation_id": null
         },
         {
-          "seq": 44,
-          "quando": "2026-12-01T12:00:10+00:00",
-          "ator": {
-            "user_id": "00000000-0000-4000-8000-000000000002",
-            "nome": "Gilson",
-            "papel": "dono"
-          },
-          "evento": "assinatura_banco_agendada",
-          "trilha": "financiamento",
-          "titulo": "Assinatura no banco agendada",
-          "antes": "ITBI pago",
-          "depois": "Assinatura no banco agendada",
-          "motivo": null,
-          "correlation_id": null
-        },
-        {
-          "seq": 43,
-          "quando": "2026-12-01T12:00:11+00:00",
+          "seq": 45,
+          "quando": "2026-12-01T12:00:13+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -201,8 +233,8 @@
           "correlation_id": null
         },
         {
-          "seq": 42,
-          "quando": "2026-12-01T12:00:12+00:00",
+          "seq": 44,
+          "quando": "2026-12-01T12:00:14+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -217,8 +249,8 @@
           "correlation_id": null
         },
         {
-          "seq": 41,
-          "quando": "2026-12-01T12:00:13+00:00",
+          "seq": 43,
+          "quando": "2026-12-01T12:00:15+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -227,14 +259,46 @@
           "evento": "itbi_guia_emitida",
           "trilha": "financiamento",
           "titulo": "Guia do ITBI emitida",
-          "antes": "Contrato do banco aprovado",
+          "antes": "Contrato do banco assinado",
           "depois": "Guia do ITBI emitida",
           "motivo": "Texto de motivo",
           "correlation_id": null
         },
         {
+          "seq": 42,
+          "quando": "2026-12-01T12:00:16+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "contrato_banco_assinado",
+          "trilha": "financiamento",
+          "titulo": "Contrato do banco assinado",
+          "antes": "Assinatura no banco agendada",
+          "depois": "Contrato do banco assinado",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 41,
+          "quando": "2026-12-01T12:00:17+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "assinatura_banco_agendada",
+          "trilha": "financiamento",
+          "titulo": "Assinatura no banco agendada",
+          "antes": "Contrato do banco aprovado",
+          "depois": "Assinatura no banco agendada",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
           "seq": 40,
-          "quando": "2026-12-01T12:00:14+00:00",
+          "quando": "2026-12-01T12:00:18+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -250,7 +314,7 @@
         },
         {
           "seq": 39,
-          "quando": "2026-12-01T12:00:15+00:00",
+          "quando": "2026-12-01T12:00:19+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -266,7 +330,7 @@
         },
         {
           "seq": 38,
-          "quando": "2026-12-01T12:00:16+00:00",
+          "quando": "2026-12-01T12:00:20+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -282,7 +346,7 @@
         },
         {
           "seq": 37,
-          "quando": "2026-12-01T12:00:17+00:00",
+          "quando": "2026-12-01T12:00:21+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -298,7 +362,7 @@
         },
         {
           "seq": 36,
-          "quando": "2026-12-01T12:00:18+00:00",
+          "quando": "2026-12-01T12:00:22+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -314,7 +378,7 @@
         },
         {
           "seq": 35,
-          "quando": "2026-12-01T12:00:19+00:00",
+          "quando": "2026-12-01T12:00:23+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -330,7 +394,7 @@
         },
         {
           "seq": 34,
-          "quando": "2026-12-01T12:00:20+00:00",
+          "quando": "2026-12-01T12:00:24+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -346,55 +410,23 @@
         },
         {
           "seq": 33,
-          "quando": "2026-12-01T12:00:21+00:00",
+          "quando": "2026-12-01T12:00:25+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
             "papel": "dono"
           },
-          "evento": "credito_aprovado",
-          "trilha": "financiamento",
-          "titulo": "Crédito aprovado",
-          "antes": "Análise de crédito",
-          "depois": "Crédito aprovado",
+          "evento": "certificado_de_assinatura_enviado",
+          "trilha": "contrato",
+          "titulo": "Certificado de assinatura enviado às partes",
+          "antes": "Assinado",
+          "depois": "Certificado enviado",
           "motivo": null,
           "correlation_id": null
         },
         {
           "seq": 32,
-          "quando": "2026-12-01T12:00:22+00:00",
-          "ator": {
-            "user_id": "00000000-0000-4000-8000-000000000002",
-            "nome": "Gilson",
-            "papel": "dono"
-          },
-          "evento": "analise_de_credito_iniciada",
-          "trilha": "financiamento",
-          "titulo": "Análise de crédito começou",
-          "antes": "Simulação feita",
-          "depois": "Análise de crédito",
-          "motivo": null,
-          "correlation_id": null
-        },
-        {
-          "seq": 31,
-          "quando": "2026-12-01T12:00:23+00:00",
-          "ator": {
-            "user_id": "00000000-0000-4000-8000-000000000002",
-            "nome": "Gilson",
-            "papel": "dono"
-          },
-          "evento": "simulacao_realizada",
-          "trilha": "financiamento",
-          "titulo": "Simulação feita",
-          "antes": "Documentos do comprador",
-          "depois": "Simulação feita",
-          "motivo": null,
-          "correlation_id": null
-        },
-        {
-          "seq": 30,
-          "quando": "2026-12-01T12:00:24+00:00",
+          "quando": "2026-12-01T12:00:26+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -409,8 +441,8 @@
           "correlation_id": null
         },
         {
-          "seq": 29,
-          "quando": "2026-12-01T12:00:25+00:00",
+          "seq": 31,
+          "quando": "2026-12-01T12:00:27+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -419,14 +451,30 @@
           "evento": "ccv_enviado_para_assinatura",
           "trilha": "contrato",
           "titulo": "Contrato enviado para assinatura",
-          "antes": "Em revisão pelas partes",
+          "antes": "Partes de acordo",
           "depois": "Aguardando assinatura",
           "motivo": null,
           "correlation_id": null
         },
         {
-          "seq": 28,
-          "quando": "2026-12-01T12:00:26+00:00",
+          "seq": 30,
+          "quando": "2026-12-01T12:00:28+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "partes_de_acordo",
+          "trilha": "contrato",
+          "titulo": "As partes ficaram de acordo",
+          "antes": "Em revisão pelas partes",
+          "depois": "Partes de acordo",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 29,
+          "quando": "2026-12-01T12:00:29+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -441,8 +489,8 @@
           "correlation_id": null
         },
         {
-          "seq": 27,
-          "quando": "2026-12-01T12:00:27+00:00",
+          "seq": 28,
+          "quando": "2026-12-01T12:00:30+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -457,8 +505,8 @@
           "correlation_id": null
         },
         {
-          "seq": 26,
-          "quando": "2026-12-01T12:00:28+00:00",
+          "seq": 27,
+          "quando": "2026-12-01T12:00:31+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -473,40 +521,24 @@
           "correlation_id": null
         },
         {
-          "seq": 25,
-          "quando": "2026-12-01T12:00:29+00:00",
+          "seq": 26,
+          "quando": "2026-12-01T12:00:32+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
             "papel": "dono"
           },
-          "evento": "documentos_aprovados_pelo_juridico",
+          "evento": "documentos_conferidos",
           "trilha": "documentos",
-          "titulo": "Documentos aprovados",
-          "antes": "Certidões emitidas",
-          "depois": "Aprovados pelo jurídico",
-          "motivo": null,
-          "correlation_id": null
-        },
-        {
-          "seq": 24,
-          "quando": "2026-12-01T12:00:30+00:00",
-          "ator": {
-            "user_id": "00000000-0000-4000-8000-000000000002",
-            "nome": "Gilson",
-            "papel": "dono"
-          },
-          "evento": "certidoes_emitidas",
-          "trilha": "documentos",
-          "titulo": "Certidões emitidas",
+          "titulo": "Documentos conferidos",
           "antes": "Completos",
-          "depois": "Certidões emitidas",
+          "depois": "Documentos conferidos",
           "motivo": null,
           "correlation_id": null
         },
         {
-          "seq": 23,
-          "quando": "2026-12-01T12:00:31+00:00",
+          "seq": 25,
+          "quando": "2026-12-01T12:00:33+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -521,8 +553,8 @@
           "correlation_id": null
         },
         {
-          "seq": 22,
-          "quando": "2026-12-01T12:00:32+00:00",
+          "seq": 24,
+          "quando": "2026-12-01T12:00:34+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -537,8 +569,8 @@
           "correlation_id": null
         },
         {
-          "seq": 21,
-          "quando": "2026-12-01T12:00:33+00:00",
+          "seq": 23,
+          "quando": "2026-12-01T12:00:35+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -553,8 +585,8 @@
           "correlation_id": null
         },
         {
-          "seq": 20,
-          "quando": "2026-12-01T12:00:34+00:00",
+          "seq": 22,
+          "quando": "2026-12-01T12:00:36+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -569,8 +601,8 @@
           "correlation_id": null
         },
         {
-          "seq": 19,
-          "quando": "2026-12-01T12:00:35+00:00",
+          "seq": 21,
+          "quando": "2026-12-01T12:00:37+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -585,8 +617,8 @@
           "correlation_id": null
         },
         {
-          "seq": 18,
-          "quando": "2026-12-01T12:00:36+00:00",
+          "seq": 20,
+          "quando": "2026-12-01T12:00:38+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -601,8 +633,40 @@
           "correlation_id": null
         },
         {
+          "seq": 19,
+          "quando": "2026-12-01T12:00:39+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "certidoes_do_contrato_aprovadas",
+          "trilha": "contrato",
+          "titulo": "Certidões aprovadas pelo jurídico",
+          "antes": "Certidões emitidas",
+          "depois": "Em redação",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 18,
+          "quando": "2026-12-01T12:00:40+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "certidoes_do_contrato_emitidas",
+          "trilha": "contrato",
+          "titulo": "Certidões emitidas",
+          "antes": "Certidões a emitir",
+          "depois": "Certidões emitidas",
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
           "seq": 17,
-          "quando": "2026-12-01T12:00:37+00:00",
+          "quando": "2026-12-01T12:00:41+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -618,7 +682,7 @@
         },
         {
           "seq": 16,
-          "quando": "2026-12-01T12:00:38+00:00",
+          "quando": "2026-12-01T12:00:42+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -634,7 +698,7 @@
         },
         {
           "seq": 15,
-          "quando": "2026-12-01T12:00:39+00:00",
+          "quando": "2026-12-01T12:00:43+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000003",
             "nome": "Josi",
@@ -650,7 +714,7 @@
         },
         {
           "seq": 14,
-          "quando": "2026-12-01T12:00:40+00:00",
+          "quando": "2026-12-01T12:00:44+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000003",
             "nome": "Josi",
@@ -666,7 +730,7 @@
         },
         {
           "seq": 13,
-          "quando": "2026-12-01T12:00:41+00:00",
+          "quando": "2026-12-01T12:00:45+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -682,7 +746,7 @@
         },
         {
           "seq": 12,
-          "quando": "2026-12-01T12:00:42+00:00",
+          "quando": "2026-12-01T12:00:46+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -698,7 +762,7 @@
         },
         {
           "seq": 11,
-          "quando": "2026-12-01T12:00:43+00:00",
+          "quando": "2026-12-01T12:00:47+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -714,7 +778,7 @@
         },
         {
           "seq": 10,
-          "quando": "2026-12-01T12:00:44+00:00",
+          "quando": "2026-12-01T12:00:48+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -730,7 +794,7 @@
         },
         {
           "seq": 9,
-          "quando": "2026-12-01T12:00:45+00:00",
+          "quando": "2026-12-01T12:00:49+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000004",
             "nome": "Corretor A",
@@ -746,7 +810,7 @@
         },
         {
           "seq": 8,
-          "quando": "2026-12-01T12:00:46+00:00",
+          "quando": "2026-12-01T12:00:50+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -762,7 +826,7 @@
         },
         {
           "seq": 7,
-          "quando": "2026-12-01T12:00:47+00:00",
+          "quando": "2026-12-01T12:00:51+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -778,7 +842,7 @@
         },
         {
           "seq": 6,
-          "quando": "2026-12-01T12:00:48+00:00",
+          "quando": "2026-12-01T12:00:52+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -794,7 +858,7 @@
         },
         {
           "seq": 5,
-          "quando": "2026-12-01T12:00:49+00:00",
+          "quando": "2026-12-01T12:00:53+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000004",
             "nome": "Corretor A",
@@ -810,7 +874,7 @@
         },
         {
           "seq": 4,
-          "quando": "2026-12-01T12:00:50+00:00",
+          "quando": "2026-12-01T12:00:54+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -826,7 +890,7 @@
         },
         {
           "seq": 3,
-          "quando": "2026-12-01T12:00:51+00:00",
+          "quando": "2026-12-01T12:00:55+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -842,7 +906,7 @@
         },
         {
           "seq": 2,
-          "quando": "2026-12-01T12:00:52+00:00",
+          "quando": "2026-12-01T12:00:56+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000004",
             "nome": "Corretor A",
@@ -858,7 +922,7 @@
         },
         {
           "seq": 1,
-          "quando": "2026-12-01T12:00:53+00:00",
+          "quando": "2026-12-01T12:00:57+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000004",
             "nome": "Corretor A",
@@ -873,7 +937,7 @@
           "correlation_id": null
         }
       ],
-      "total": 54
+      "total": 58
     }
   }
 }

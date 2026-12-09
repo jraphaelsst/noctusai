@@ -8,6 +8,7 @@ import { codigoDe } from "../../status";
 import type {
   Agora, Catalogo, CampoCatalogo, Composicao, Fase, Passo, ProcessoFicha, ProcessoStatus, RespostaRodada,
 } from "../../types";
+import { linhasDoPagamento } from "../../valores";
 import { tarefasDaEtapa, type TarefaVista } from "./tarefas";
 
 export interface EtapaVista {
@@ -66,6 +67,8 @@ export interface Caso {
   naoVistos: number;
   valorTabela: number | null;
   composicaoInicial: Composicao | null;
+  /** Sinal, Entrada, FGTS and the financing balance of the agreed (else the latest) proposal, as `[label, text]`; empty when the server does not carry it. */
+  valoresDoPagamento: [string, string][];
   /** The financing bank ("Agente financeiro") of the latest proposal; `null` for a cash sale or when the server does not carry it. */
   banco: string | null;
   /** The stage the case is in now (opens first in "Etapas"). */
@@ -159,6 +162,7 @@ export function montarCaso(ficha: ProcessoFicha | undefined, status: ProcessoSta
       rodadas: (ficha.proposta?.rodadas ?? []).map((r) => ({ n: r.rodada_n, lado: r.lado, valor: r.composicao.valor_proposto_centavos, quando: r.criado_em, resposta: r.resposta, quem: r.criado_por?.nome ?? null, validade: r.validade ?? null, banco: bancoDe(r.composicao, catalogo) })),
       validade: ficha.proposta?.validade ?? ultima?.validade ?? null,
       naoVistos: ficha.nao_vistos, valorTabela: ficha.imovel.valor_tabela_centavos, composicaoInicial: ultima?.composicao ?? null,
+      valoresDoPagamento: (ficha.proposta?.composicao_aceita ?? ultima?.composicao) ? linhasDoPagamento((ficha.proposta?.composicao_aceita ?? ultima?.composicao)!, catalogo).map((l) => [l.rotulo, l.quando ? `${l.valor} · ${l.quando}` : l.valor] as [string, string]) : [],
       banco: bancoDe(ficha.proposta?.composicao_aceita ?? ultima?.composicao, catalogo),
       etapaAtual: ficha.regua?.find((e) => e.estado === "em_andamento")?.trilha ?? null,
       concorrentes: ficha.concorrentes?.length ?? 0,
@@ -174,7 +178,7 @@ export function montarCaso(ficha: ProcessoFicha | undefined, status: ProcessoSta
       passos: status.passos_possiveis ?? [],
       etapas: status.passos.map((p) => ({ trilha: p.trilha, rotulo: p.rotulo_leigo, estado: estado(p.estado), situacao: p.subetapa_didatica, explicacao: p.explicacao || null, campos: [], tarefas: [], falta: null })),
       rodadas: (status.propostas ?? []).map((r) => ({ n: r.rodada_n, lado: r.lado, valor: r.valor_centavos, quando: r.criado_em, resposta: r.resposta, quem: null, validade: null, banco: bancoDe({ banco: r.banco ?? r.composicao?.banco, banco_texto: r.banco_texto ?? r.composicao?.banco_texto, saldo: r.composicao?.saldo }, catalogo, r.banco != null) })),
-      validade: null, naoVistos: status.nao_vistos, valorTabela: null, composicaoInicial: null, banco: bancoDoStatus(status, catalogo),
+      validade: null, naoVistos: status.nao_vistos, valorTabela: null, composicaoInicial: null, valoresDoPagamento: [], banco: bancoDoStatus(status, catalogo),
       etapaAtual: status.passos.find((p) => p.estado === "em_andamento")?.trilha ?? null, concorrentes: 0,
     };
   }

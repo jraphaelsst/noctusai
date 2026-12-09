@@ -39,7 +39,7 @@ GRANTS_DE_CONFIGURACAO = frozenset({GRANT_RESPONSAVEL, GRANT_POS_VENDA})
 @dataclass(frozen=True)
 class Caller:
     """The authenticated user as SW resolved it (never as the BFF asserted it): `papel` from `noctus_users` (owner->dono,
-    admin->admin, member->corretor), `grants` from the permission grants, `aal2` from a VERIFIED forwarded JWT."""
+    admin->admin, member->corretor), `grants` from the permission grants, `aal2` from a VERIFIED forwarded JWT (only a step-up command reads it: none today -- contract approval no longer asks for it, 2026-12-08; `pasta/exportar` will)."""
 
     user_id: str
     org_id: str
@@ -123,6 +123,7 @@ class TrilhaEstado:
     campos: dict[str, Any] = field(default_factory=dict)
     proxima_acao: Optional[dict[str, Any]] = None
     itbi_pago: bool = False
+    inicial: Optional[str] = None      # rev10: the state the track OPENED on (a sale opened before rev10 opened on the old first step)
 
 
 @dataclass
@@ -239,7 +240,7 @@ def _apply(p: Processo, e: StoredEvent) -> None:
         if p.rodadas:
             p.rodadas[-1].resposta, p.rodadas[-1].respondida_em = "aceita", e.occurred_at
         for chave, estado in (d.get("trilhas") or {}).items():
-            p.trilhas[chave] = TrilhaEstado(chave, estado)
+            p.trilhas[chave] = TrilhaEstado(chave, estado, inicial=estado)
     elif t in ("proposta_recusada", "proposta_desistida", "proposta_preterida", "processo_cancelado"):
         p.ocupa_imovel = False
         resposta = {"proposta_recusada": "recusada", "proposta_desistida": "desistiu"}.get(t)
@@ -262,8 +263,8 @@ def _apply(p: Processo, e: StoredEvent) -> None:
     if "para" in d:
         p.estado = d["para"]
     if t in ("proposta_avaliacao_iniciada", "proposta_avaliada", "proposta_devolvida_ao_corretor", "proposta_reenviada",
-             "proposta_renovada", "contraproposta_do_vendedor_registrada", "contraproposta_do_comprador_registrada"):
-        p.proxima_acao_proposta = d.get("proxima_acao")
+             "proposta_renovada", "contraproposta_do_vendedor_registrada", "contraproposta_do_comprador_registrada", "proposta_aceita"):
+        p.proxima_acao_proposta = d.get("proxima_acao")        # `proposta_aceita` carries None: the acceptance closes the proposal's own next action
 
 
 def _apply_trilha(p: Processo, t: str, d: dict[str, Any]) -> None:
@@ -307,25 +308,66 @@ def fold(org_id: str, processo_id: str, events: Iterable[StoredEvent]) -> Proces
 
 
 def fatos(p: Processo, *, sem_nf_autorizado: bool = False) -> set[str]:
-    """The named guard facts of the pack, resolved from the state (the pack only names them)."""
+    """The named guard facts of the pack, resolved from the state (the pack only names them).
+
+    Two kinds: PRECONDITIONS (`ccv_assinado`, `itbi_pago`...: the step shows blocked with a sentence of what is missing) and APPLICABILITY facts
+    (`pack.GUARDAS_DE_APLICABILIDADE`: whether the step exists at all for this sale: the step is hidden when they fail)."""
     out: set[str] = set()
     ccv = p.trilhas.get("contrato")
-    if ccv and ccv.estado == "assinado":
+    if ccv and ccv.estado in ("assinado", "certificado_enviado"):
         out.add("ccv_assinado")
     fin, esc = p.trilhas.get("financiamento"), p.trilhas.get("escritura")
-    if (fin and fin.estado == "assinado") or (esc and esc.estado == "escritura_assinada"):
+    tipos = {e.tipo for e in p.eventos}
+    banco_assinou = fin is not None and "contrato_banco_assinado" in tipos
+    escritura_ok = esc is not None and esc.estado in _ESCRITURA_ASSINADA
+    if banco_assinou or (fin and fin.estado == "assinado") or escritura_ok:
         out.add("contrato_banco_ou_escritura_assinado")
     if any(t.itbi_pago for t in (fin, esc) if t):
         out.add("itbi_pago")
+        out.add("itbi_ja_pago")
+    else:
+        out.add("itbi_a_fazer")
+    (out.add("assinatura_do_banco_feita") if banco_assinou else out.add("assinatura_do_banco_pendente"))
     reg = p.trilhas.get("registro")
-    if fin is None or (reg and reg.estado == "registro_concluido"):
+    pelo_banco = _registro_pelo_banco(p)
+    if fin is None or (reg and reg.estado in _REGISTRO_FEITO) or pelo_banco:
         out.add("registro_concluido_ou_nao_financiado")
-    if fin is not None or (esc and esc.estado == "escritura_assinada"):
+    if fin is not None or escritura_ok:
         out.add("pagamento_ou_escritura_assinada")
+    if fin is not None and not pelo_banco:
+        out.add("registro_pela_one")
+    if pelo_banco:
+        out.add("registro_pelo_banco")
+    # the papers go back to the bank only in a financed sale where WE did the registry; they are picked up first
+    if fin is not None and not pelo_banco:
+        out.add("devolve_ao_banco")
+        if reg and reg.estado in ("registro_retirado", "compradores_avisados_do_registro"):
+            out.add("registro_retirado_ou_dispensado")
+    else:
+        out.add("sem_devolucao_ao_banco")
+    if ccv is not None and ccv.inicial == "certidoes_a_emitir":
+        out.add("fluxo_novo_de_certidoes")
+    else:
+        out.add("fluxo_antigo_de_certidoes")
     enc = p.trilhas.get("encerramento")
-    if (enc and enc.estado == "nota_fiscal_emitida") or sem_nf_autorizado:
+    if (enc and enc.estado in ("nota_fiscal_emitida", "encerramento_concluido")) or sem_nf_autorizado:
         out.add("todas_as_trilhas_concluidas")
     return out
+
+
+#: States of the cash deed track from the signature on, and of the registry from "registered" on (rev10 added the pick-up and the buyers told).
+_ESCRITURA_ASSINADA = ("escritura_assinada", "escritura_devolvida", "compradores_avisados_da_escritura")
+_REGISTRO_FEITO = ("registro_concluido", "registro_retirado", "compradores_avisados_do_registro", "registro_com_o_banco")
+
+
+def _registro_pelo_banco(p: Processo) -> bool:
+    """A bank with a digital registry that does the ITBI and the registry itself after the signature: only Itau digital (owner, 2026-12-08).
+    The choice is the `registro_via` field of the financing track; the bank is the accepted composition's."""
+    fin = p.trilhas.get("financiamento")
+    if fin is None:
+        return False
+    banco = (p.composicao_final or {}).get("banco") or fin.campos.get("banco")
+    return banco == "itau" and fin.campos.get("registro_via") == "digital"
 
 
 #: Sub-states of the closing track in which the KEYS are handed over: that step belongs to the case's corretor (rev8).
@@ -382,6 +424,8 @@ def prazo_situacao(proxima: Optional[Mapping[str, Any]], hoje: date) -> str:
 
 def acoes_do_caso(p: "Processo") -> list[Mapping[str, Any]]:
     """Every next action a case carries (tracks + the proposal's). The list's late counter and the dashboard's buckets both read THIS."""
+    if p.terminal:           # a closed or cancelled sale owes nothing: a track state that gained a next step (rev10) is not a pending task
+        return []
     return [t.proxima_acao for t in p.trilhas.values() if t.proxima_acao] + ([p.proxima_acao_proposta] if p.proxima_acao_proposta else [])
 
 
@@ -428,11 +472,13 @@ def sinal_so_na_assinatura(p: Processo) -> bool:
     """True while the accepted terms put the down payment due AT the signing and the purchase contract is not signed yet."""
     sinal = ((p.composicao_final or {}).get("sinal") or {})
     ccv = p.trilhas.get("contrato")
-    return sinal.get("vencimento") == "na_assinatura" and ccv is not None and ccv.estado != "assinado" and "sinal" in p.trilhas
+    return sinal.get("vencimento") == "na_assinatura" and ccv is not None and ccv.estado not in ("assinado", "certificado_enviado") and "sinal" in p.trilhas
 
 
 def proxima_acao_mais_urgente(p: Processo) -> Optional[tuple[str, dict[str, Any]]]:
     """`(trilha, proxima_acao)` of the most urgent open next action (earliest prazo; no prazo last)."""
+    if p.terminal:
+        return None
     candidatas = [(k, t.proxima_acao) for k, t in p.trilhas.items() if t.proxima_acao and t.estado not in pack.trilha(k).estados_finais]
     if p.proxima_acao_proposta and p.fase == "proposta":
         candidatas.append(("proposta", p.proxima_acao_proposta))
@@ -452,7 +498,8 @@ def _data_ok(v: Any) -> bool:
     return pack.validar_campo(pack.CampoDef("d", "data"), v)
 
 
-def validar_composicao(comp: Mapping[str, Any], *, forma: Optional[str] = None, exige_texto_do_banco: bool = True) -> dict[str, Any]:
+def validar_composicao(comp: Mapping[str, Any], *, forma: Optional[str] = None, exige_texto_do_banco: bool = True,
+                       exige_credito: bool = True, credito_anterior: Optional[str] = None) -> dict[str, Any]:
     """Validate + normalise a payment composition (integer cents). Raises the contract's 422s:
     `composicao_nao_confere` (D23 sum check), `entrada_apos_financiamento` (D29), `campo_invalido`."""
     comp = {**comp, "banco": catalog.banco_canonico(comp.get("banco"))}      # legacy `bb` is read as `banco_do_brasil`
@@ -494,21 +541,47 @@ def validar_composicao(comp: Mapping[str, Any], *, forma: Optional[str] = None, 
             raise invalid("campo_invalido", "Informe o banco do financiamento.", chave="banco")
         if comp.get("banco") == "outro" and exige_texto_do_banco and not comp.get("banco_texto"):
             raise invalid("campo_invalido", "Informe qual é o banco.", chave="banco_texto")
+        # rev9: the credit comes BEFORE the proposal. A round that carries none inherits the previous round's; none at all is refused
+        # (`exige_credito` is False only for an OLD round being accepted as stored: old events are never re-validated).
+        credito = comp.get("credito_aprovado_origem") or credito_anterior
+        if credito is not None and credito not in catalog.ORIGENS_CREDITO:
+            raise invalid("campo_invalido", "A origem do crédito não é uma das opções.", chave="credito_aprovado_origem")
+        if credito is None and exige_credito:
+            raise invalid("credito_aprovado_obrigatorio",
+                          "Financiamento só entra como proposta com o crédito já aprovado. Informe se foi no aplicativo do banco ou pela One.",
+                          chave="credito_aprovado_origem")
         # Optional (nothing reads it): validated against the catalogue only when sent.
         if comp.get("origem_financiamento") is not None and comp["origem_financiamento"] not in catalog.ORIGENS_FINANCIAMENTO:
             raise invalid("campo_invalido", "A origem do financiamento não é uma das opções.", chave="origem_financiamento")
     else:
         if comp.get("banco") or comp.get("origem_financiamento") or comp.get("banco_texto"):
             raise invalid("campo_invalido", "Banco e origem só valem com financiamento.", chave="banco")
+        if comp.get("credito_aprovado_origem") is not None:
+            raise invalid("campo_invalido", "A origem do crédito só vale com financiamento.", chave="credito_aprovado_origem")
         if assinatura is not None:
             raise invalid("campo_invalido", "A data de assinatura do financiamento só vale com financiamento.", chave="assinatura_financiamento_data")
     if forma is not None and (forma in pack.MODALIDADES_FINANCIAMENTO) != financiado:
         raise invalid("campo_invalido", "A forma de pagamento não combina com o saldo informado.", chave="saldo.via")
     out = {"valor_proposto_centavos": valor, "sinal": sinal, "entradas": entradas, "fgts_centavos": fgts, "saldo": saldo}
+    if comp.get("usa_fgts") is True and fgts == 0:
+        out["usa_fgts"] = True            # "FGTS: Sim, valor a definir". With a value the amount says it; false is the default: neither is stored.
     for k in ("banco", "origem_financiamento", "assinatura_financiamento_data"):
         if comp.get(k) is not None:
             out[k] = comp[k]
+    if financiado and (comp.get("credito_aprovado_origem") or credito_anterior):
+        out["credito_aprovado_origem"] = comp.get("credito_aprovado_origem") or credito_anterior
     return out
+
+
+def _credito_da_ultima_rodada(p: Processo) -> Optional[str]:
+    """The credit origin the previous round carried (a counter-offer that carries none inherits it); None for old rounds."""
+    return (p.rodadas[-1].composicao.get("credito_aprovado_origem") if p.rodadas else None)
+
+
+def usa_fgts(comp: Optional[Mapping[str, Any]]) -> bool:
+    """Whether a composition says the buyer uses FGTS: an amount, or the explicit "sim" without one yet. Old events carry neither key."""
+    c = comp or {}
+    return bool(c.get("usa_fgts")) or (c.get("fgts_centavos") or 0) > 0
 
 
 def forma_da_composicao(comp: Mapping[str, Any], atual: Optional[str]) -> Optional[str]:
@@ -688,7 +761,7 @@ def _h_contraproposta(evento: str, body: Mapping[str, Any], p: Processo, caller:
     forma = body.get("forma") or forma_da_composicao(body["composicao"], p.forma)
     if forma not in pack.MODALIDADES:
         raise invalid("campo_invalido", "Valor inválido para forma.", chave="forma")
-    comp = validar_composicao(body["composicao"], forma=forma)
+    comp = validar_composicao(body["composicao"], forma=forma, credito_anterior=_credito_da_ultima_rodada(p))
     d = Decisao()
     lado = "comprador" if evento.endswith("comprador_registrada") else (body.get("lado") or "vendedor")
     if lado not in ("comprador", "vendedor", "gilson") or (lado == "gilson" and "vendedor" not in evento):
@@ -714,7 +787,8 @@ def _h_renovada(evento: str, body: Mapping[str, Any], p: Processo, caller: Calle
     if body["nova_validade"] < ctx.hoje.isoformat():
         raise invalid("campo_invalido", "A validade não pode ficar no passado.", chave="nova_validade")
     base = p.rodadas[-1].composicao if p.rodadas else None
-    comp = validar_composicao(body["composicao"], forma=forma_da_composicao(body["composicao"], p.forma)) if body.get("composicao") else base
+    comp = (validar_composicao(body["composicao"], forma=forma_da_composicao(body["composicao"], p.forma), credito_anterior=_credito_da_ultima_rodada(p))
+            if body.get("composicao") else base)
     lado = p.rodadas[-1].lado if p.rodadas else "comprador"
     return Decisao(eventos=[(evento, {"de": p.estado, "para": para, "lado": lado, "composicao": comp, "validade": body["nova_validade"],
                                        "proxima_acao": _meta_proxima(_donos_ou_erro(ctx), "avaliar_proposta", _mais_dias(ctx.hoje, 1))})])
@@ -729,7 +803,8 @@ def _h_aceita(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller,
     modalidade = body.get("modalidade") or forma_da_composicao(body["composicao"] if not padrao else p.rodadas[-1].composicao, p.forma)
     if modalidade not in pack.MODALIDADES:
         raise invalid("campo_invalido", "Valor inválido para modalidade.", chave="modalidade")
-    comp = validar_composicao(body["composicao"] if not padrao else p.rodadas[-1].composicao, forma=modalidade, exige_texto_do_banco=not padrao)
+    comp = validar_composicao(body["composicao"] if not padrao else p.rodadas[-1].composicao, forma=modalidade, exige_texto_do_banco=not padrao,
+                              exige_credito=not padrao, credito_anterior=_credito_da_ultima_rodada(p))
     if ctx.outro_aceito_no_imovel:
         raise conflict("imovel_ja_com_proposta_aceita")
     d = Decisao(preterir_concorrentes=True)
@@ -993,8 +1068,6 @@ def _decidir_edge_da_trilha(evento: str, chave: str, body: Mapping[str, Any], p:
         raise invalid("campo_invalido", "Esta trilha não está aberta neste processo.", chave="trilha")
     trilha = pack.trilha(chave)
     para = _edge(trilha.machine, tr.estado, evento, caller, fatos(p))
-    if evento == "minuta_aprovada" and not caller.aal2:   # AFTER the role check: a non-approver is 403 papel_insuficiente first
-        raise forbidden("aal2_obrigatorio", step_up=True)
     d = Decisao()
     campos = _validar_campos(chave, dict(body.get("data") or {}), ctx, d, evento)
     faltando = [c for c in _OBRIGATORIOS.get(evento, ()) if campos.get(c) in (None, "")]

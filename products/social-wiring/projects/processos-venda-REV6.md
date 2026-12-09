@@ -37,7 +37,7 @@ parallel and release TOGETHER. Cause of the rev5 failure: each half was tested a
 4. Pack (seed): from `recebida` and `em_avaliacao` also allow `proposta_aceita`, `proposta_recusada`,
    `contraproposta_do_vendedor_registrada`, `contraproposta_do_comprador_registrada`. Who may do it is unchanged (accept/refuse: staff).
 5. `ficha.passos_possiveis`: the ONLY source of action buttons, ordered, most likely first:
-   `[{comando, trilha|null, rotulo, tipo:"principal"|"secundario"|"perigo", pede:[{chave,rotulo,tipo,onde:"data"|"motivo"|"raiz",opcoes?:[{valor,rotulo}],obrigatorio}], bloqueado:null|"frase pt-BR", aal2:bool}]`.
+   `[{comando, trilha|null, rotulo, tipo:"principal"|"secundario"|"perigo", pede:[{chave,rotulo,tipo,onde:"data"|"motivo"|"raiz",opcoes?:[{valor,rotulo}],obrigatorio}], bloqueado:null|"frase pt-BR"}]`.
    `rotulo` is a plain action ("Sinal foi pago", "Documentos aprovados"). `bloqueado` says what is missing in words. Each item is
    sendable as `POST /{id}/comandos/{comando}` with `{expected_version, trilha?, data?|motivo?|composicao?}`; `onde` says where each
    asked value goes. Property test: for every reachable state, every listed non-blocked item is ACCEPTED by the API.
@@ -52,7 +52,7 @@ parallel and release TOGETHER. Cause of the rev5 failure: each half was tested a
 10. Contract = FILES, not a clause editor. `POST /{id}/minuta/versoes {documento_id, expected_version}` (an uploaded, confirmed document)
     creates version n (`contrato_versao_gerada`, time-stamped, idempotent). `GET /{id}/minuta` -> `{estado, vigente:{versao_n,...}|null,
     versoes:[{versao_n,criada_em,redigida_por,documento_id,nome,estado}]}` newest first. Approve still names `versao_n`, the latest, with
-    AAL2 + the capability: that gate does NOT change. Clause endpoints stay server-side, unused by the UI.
+    the capability (the second factor was removed on 2026-12-08, see the contract decision log). Clause endpoints stay server-side, unused by the UI.
 11. `GET /imoveis`: only properties for sale (`valor_venda > 0`).
 12. `GET /` default hides terminal cases; `etapa=encerrado` lists them.
 13. Pydantic 422 => `{code:"campo_invalido", detail:<pt-BR>, campos:[{chave,mensagem}]}`.
@@ -80,7 +80,7 @@ Principle: a screen answers "where are we?" and "what do I do now?". One primary
   (5) Recados; (6) closed sections: Quem acompanha, Histórico, Financeiro (dono only).
 - Nova proposta, 3 short blocks: imóvel, comprador, pagamento. The balance is CALCULATED (value - down payment - installments - FGTS),
   never typed. Optional fields sit behind "Mais detalhes". Corretor preselected to self.
-- Words: no v1, trilha, frente, subetapa, minuta, modalidade, AAL2. Use versão, etapa, contrato, forma de pagamento, código do celular.
+- Words: no v1, trilha, frente, subetapa, minuta, modalidade, AAL2. Use versão, etapa, contrato, forma de pagamento.
 - Readability: body >= 18 px, nothing < 16 px, contrast >= 4.5:1 (no light-grey text), targets >= 48 px, visible focus, works at 200% zoom
   and at 360 px, colour never the only signal. WCAG 2.2 AA.
 - Errors: next to the button, in words, staying until fixed; focus goes to the first wrong field. Reads never raise toasts here.
@@ -114,7 +114,7 @@ Nothing below contradicts §§ 0-4; it pins what the first build decided where r
 7. `GET /` : `meta.contadores.encerrados`; `etapa=encerrado` lists ONLY terminal cases; the default list never shows them.
 8. 422 body: `{code:"campo_invalido", detail, campos:[{chave,mensagem}]}` where `chave` is the dotted path (`composicao.sinal.valor_centavos`).
 9. `403 org_sem_processos` is raised for a valid assertion whose org the platform token does not serve (any route, including `/eu`).
-10. The BFF forwards the user's JWT (AAL2) on `POST /{id}/comandos/minuta_aprovada` (the real route; the old pattern named a deferred 501 route).
+10. The BFF forwarded the user's JWT (AAL2) on `POST /{id}/comandos/minuta_aprovada`; since 2026-12-08 approval asks for no second factor and it no longer does (only `pasta/exportar` does).
 11. `passos_possiveis[].confirmar` (additive, `string | null`): a pt-BR sentence the UI MUST show (confirm/cancel) before sending the command.
     Set for `proposta_aceita` ("Aceitar a proposta de R$ X? As outras propostas deste imóvel serão dispensadas." -- X = the last round's value),
     `processo_encerrado` and every `tipo: "perigo"` item; `null` everywhere else.
@@ -226,7 +226,7 @@ Metrics of `resumo` (all `null` when there is nothing to measure; a rate with no
 - `pessoa=<user_id>` (staff only; a corretor sending it gets `422 filtro_invalido`, like his `corretor=`): cases whose CURRENT RESPONSIBLE (section 4: every case has one, ended ones belong to the post-sale responsible) is that user. Not a uuid -> `422 filtro_invalido`.
 - `filtro=comigo` ("Minhas tarefas", staff): OPEN cases whose CURRENT STEP the viewer is the one to act on. Normally that is the case's current responsible (section 4). While the contract awaits approval (`contrato` track `aguardando_aprovacao`) the step is the approval: the case is returned to EVERY user who can approve it (dono, and every user holding `minuta.aprovar`; either one suffices), and NOT to a responsible who cannot approve. The responsible does not change (`com_quem` stays). Ended cases never. `total` and `contadores.comigo` are truthful per viewer. Approvers are also told (notice `minuta_enviada`) when a contract is sent for approval.
 
-**Who approves contracts (revocable): the dono role AND every user holding `minuta.aprovar`; either suffices.** It is the existing per-user capability `minuta.aprovar` in `processo_permissoes`, never a role change and never `processos.dono` (so an approver who is only `admin` still has no financeiro: `403` on every financeiro route). AAL2 stays required for `minuta_aprovada` (`403 aal2_obrigatorio` without it). Revoking the row removes the task, the `minuta_aprovada` step from `passos_possiveis` and the permission (`403 papel_insuficiente`), with no deploy.
+**Who approves contracts (revocable): the dono role AND every user holding `minuta.aprovar`; either suffices.** It is the existing per-user capability `minuta.aprovar` in `processo_permissoes`, never a role change and never `processos.dono` (so an approver who is only `admin` still has no financeiro: `403` on every financeiro route). Approving asks for NO second factor since 2026-12-08 (the approver check is unchanged). Revoking the row removes the task, the `minuta_aprovada` step from `passos_possiveis` and the permission (`403 papel_insuficiente`), with no deploy.
 
 **`facetas`** (new top-level key beside `data`, `total`, `meta`; DEVIATION from the brief's `meta.facetas`: it is NOT under `meta`, the UI reads `response.facetas`). Response: `{data: [...], total, meta: {...}, facetas: {...}}`:
 ```

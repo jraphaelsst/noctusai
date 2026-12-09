@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 _IDENT = re.compile(r"^[a-z_][a-z0-9_]*$")
 
@@ -32,6 +32,12 @@ class AgentInboxConfig:
     send_max_age_s: a finished send that has not reached the outbox within this age is expired (recorded), never sent stale.
     retry_*: backoff of a released event after a failed run (exponential, capped, full jitter like the jobs organ's `RetryPolicy`).
     lease_clock: `db` (default: leases and approval expiry are judged on the database clock, never the host's) | `host` (tests).
+    tombstone_pepper: a secret of the HOST (>= 16 characters, from its own secret store, never in the database) mixed into the hash that
+        remembers an erased source id, so nobody holding a message id can ask the table whether it was erased. REQUIRED to erase
+        (an erasure without it is refused); the same value must be used for every `receive`. It travels in the call row: keep statement
+        logging of the RPC arguments off. Changing it forgets the old tombstones, unless the old value stays as `tombstone_pepper_previous`
+        while rotating (`receive` then recognises both; new erasures use the current one). A `receive` with NO secret is refused once the
+        org has any tombstone: a message under an erased id would otherwise be stored and wake the agent.
     read_limit / max_read_limit: default / ceiling of the rows one read method returns.
     """
 
@@ -59,6 +65,8 @@ class AgentInboxConfig:
     lease_clock: str = "db"
     read_limit: int = 200
     max_read_limit: int = 1000
+    tombstone_pepper: str = field(default="", repr=False)
+    tombstone_pepper_previous: str = field(default="", repr=False)
 
     def __post_init__(self) -> None:
         for label, value in (("schema", self.schema), ("table_prefix", self.table_prefix)):
@@ -73,6 +81,10 @@ class AgentInboxConfig:
         for label in ("agent_daily_run_cap", "max_batch_events", "max_batch_bytes", "claim_cap_margin", "mirror_batch", "max_event_age_s", "send_max_age_s", "read_limit", "max_read_limit"):
             if getattr(self, label) < 1:
                 raise ValueError(f"AgentInboxConfig.{label} must be >= 1")
+        if self.tombstone_pepper and len(self.tombstone_pepper) < 16:
+            raise ValueError("AgentInboxConfig.tombstone_pepper must be empty (no erasure possible) or at least 16 characters")
+        if self.tombstone_pepper_previous and len(self.tombstone_pepper_previous) < 16:
+            raise ValueError("AgentInboxConfig.tombstone_pepper_previous must be empty or at least 16 characters")
         if not 1 <= self.max_payload_bytes <= 1_000_000:
             raise ValueError("AgentInboxConfig.max_payload_bytes must be between 1 and 1000000")
         if self.retry_backoff_s < 0 or self.retry_multiplier < 1 or self.retry_max_backoff_s < self.retry_backoff_s:

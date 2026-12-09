@@ -50,6 +50,7 @@ def main(run_dir: str, count: int) -> None:
                 "fgts_centavos": 0, "saldo": {"valor_centavos": valor - sinal, "via": "escritura" if a_vista else "financiamento_bancario"}}
         if not a_vista:
             comp["banco"] = "caixa" if i % 2 else "banco_do_brasil"
+            comp["credito_aprovado_origem"] = "app_do_banco" if i % 2 else "com_a_one"      # a financed proposal enters with the credit already approved
         body = {"imovel_codigo": f"CP{(i % 39) + 1:04d}", "comprador_nome": f"{NOMES[i % len(NOMES)]} {i}",
                 "forma": "a_vista" if a_vista else "financiado", "composicao": comp, "corretor_user_id": corretores[i % 2]}
         if i % 5 == 0:

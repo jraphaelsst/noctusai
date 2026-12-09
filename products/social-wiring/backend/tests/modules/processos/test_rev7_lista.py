@@ -192,3 +192,22 @@ def test_the_owner_list_carries_each_commission_null_until_launched_and_nobody_e
     for quem in (CORRETOR_A, MARINA):
         for i in m.get("?situacao=todos", quem).json()["data"]:
             assert "comissao_total_centavos" not in i, quem
+
+
+def test_an_accepted_sale_does_not_stay_late_for_the_old_proposal_deadline():
+    """Found by the campo de provas (journey 16): the proposal's own next action ("Avaliar proposta", due the day after it came in) was
+    never cleared by the ACCEPTANCE, so every accepted sale counted as late in the list's late counter and filter once that day had passed,
+    for the rest of its life, while its own row said it was on time. The counter and the filter read `acoes_do_caso`; the row, `item_staff`."""
+    from datetime import datetime, timedelta, timezone
+
+    relogio = {"agora": datetime(2026, 12, 7, 15, 0, tzinfo=timezone.utc)}
+    m = Mundo(clock=lambda: relogio["agora"])
+    pid = m.registrar(imovel_codigo="AP001")
+    relogio["agora"] += timedelta(days=3)                       # past the proposal's "Avaliar proposta" day
+    assert pid in [i["processo_id"] for i in m.get("?filtro=atrasados").json()["data"]], "a proposal nobody evaluated IS late"
+    m.ok(pid, "proposta_aceita", {})
+    lista = m.get("?filtro=atrasados").json()
+    item = [i for i in m.get("").json()["data"] if i["processo_id"] == pid][0]
+    assert item["prazo_situacao"] != "atrasado"
+    assert pid not in [i["processo_id"] for i in lista["data"]], "accepted: the old proposal deadline no longer makes it late"
+    assert lista["meta"]["contadores"]["atrasados"] == lista["total"] == 0

@@ -4,8 +4,8 @@ from __future__ import annotations
 from noctusai_lib.domain._organ_common.guards import OrganGuardProbe
 
 from .sql import (
-    CK_EVENTS_PAYLOAD, CK_INBOX_EVENTS_REFUSED, CK_LOG_EVENT, CK_LOG_RATING, CK_RUNS_OUTCOME_SHAPE, CK_RUNS_SEND_SHAPE, CK_TIMERS_PAYLOAD, LOG_GUARD_FN, LOG_GUARD_MESSAGE, UQ_APPROVALS_RUN,
-    UQ_EVENTS_SOURCE, UQ_INBOXES_KEY, UQ_RUNS_GENERATION, UQ_RUNS_IDEM, UQ_RUNS_LIVE, UQ_TIMERS_ACTIVE,
+    CK_EVENTS_PAYLOAD, CK_INBOX_EVENTS_REFUSED, CK_LOG_EVENT, CK_LOG_RATING, CK_RUNS_OUTCOME_SHAPE, CK_RUNS_SEND_SHAPE, CK_TIMERS_PAYLOAD, LOG_ERASE_COLUMNS_FN, LOG_GUARD_FN, LOG_GUARD_MESSAGE, UQ_APPROVALS_RUN,
+    UQ_EVENTS_SOURCE, UQ_INBOXES_KEY, UQ_RUNS_GENERATION, UQ_RUNS_IDEM, UQ_RUNS_LIVE, UQ_TIMERS_ACTIVE, log_erase_guc,
 )
 
 
@@ -14,6 +14,7 @@ def agent_inbox_guard_probes(schema: str, *, prefix: str = "ain_") -> tuple[Orga
     inboxes, events, runs, approvals = (f"{schema}.{p}{n}" for n in ("inboxes", "inbox_events", "runs", "approvals"))
     log = f"{schema}.{p}events"
     timers = f"{schema}.{p}timers"
+    guc = log_erase_guc(p)
     declare = "v_inbox uuid := gen_random_uuid(); v_run uuid := gen_random_uuid();"
 
     def inbox(agent: str = "watch", subject: str = "s1") -> str:
@@ -143,6 +144,14 @@ def agent_inbox_guard_probes(schema: str, *, prefix: str = "ain_") -> tuple[Orga
             body=log_row() + f"\nDELETE FROM {log} WHERE org_id = v_org;",
             permitted="a DELETE of an agent-inbox lifecycle event",
             rationale="An erased event rewrites history (why an agent sent or stayed quiet): events are never deleted.",
+        ),
+        OrganGuardProbe(
+            guard_name=LOG_ERASE_COLUMNS_FN.format(p=p), kind="trigger", requires=(f"{p}events",), declare=declare,
+            fragment=LOG_GUARD_MESSAGE.format(p=p),
+            body=(log_row() + f"\nPERFORM set_config('{guc}', 'on', true);"
+                  + f"\nUPDATE {log} SET event = 'run_quiet' WHERE org_id = v_org;"),
+            permitted="an UPDATE of what a lifecycle event says happened, even with the erasure flag on",
+            rationale="The erasure path may empty the personal columns of the log (subject, reason, detail) and nothing else: the event, its actor and its date stay.",
         ),
     )
 

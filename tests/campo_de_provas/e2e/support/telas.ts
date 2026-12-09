@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
-import { Venda, dia, totpDe } from "./venda";
+import { Venda, dia } from "./venda";
+import { world } from "./world";
 
 // A sale done the way a person does it: every step is a BUTTON the ficha shows (the labels come from the server's passos_possiveis), its
 // questions are the fields the drawer asks, a contract is a FILE the person picks, and the second factor is the 6-digit prompt. Nothing
@@ -27,7 +28,7 @@ export async function visiveis(page: Page): Promise<string[]> {
 }
 
 /** The button of a step: on the page, or in "Mais ações", or in the Etapas view of its track. Returns false when nobody shows it. */
-async function achar(page: Page, venda: Venda, passo: any): Promise<boolean> {
+async function achar(page: Page, venda: Venda, passo: any, dentro = false): Promise<boolean> {
   const nomes = [...new Set([NA_TELA[passo.comando], passo.rotulo].filter(Boolean) as string[])];
   const tenta = async (): Promise<boolean> => {
     for (const nome of nomes) {
@@ -40,7 +41,9 @@ async function achar(page: Page, venda: Venda, passo: any): Promise<boolean> {
   const mais = page.getByRole("button", { name: "Mais ações" });
   if (await mais.count()) { await mais.first().click(); if (await tenta()) return true; await page.keyboard.press("Escape"); }
   if (passo.trilha) {
-    await page.goto(`/processos/${venda.pid}/etapas?etapa=${passo.trilha}`);
+    // `dentro` = the person is already inside the app: the stage bar's own link, no page load (a reload would empty the lists' cache)
+    const elo = dentro ? page.locator(`a[href="/processos/${venda.pid}/etapas?etapa=${passo.trilha}"]`) : null;
+    if (elo && (await elo.count())) await elo.first().click(); else await page.goto(`/processos/${venda.pid}/etapas?etapa=${passo.trilha}`);
     await carregada(page);
     if (await tenta()) return true;
   }
@@ -71,34 +74,33 @@ async function perguntar(page: Page, passo: any): Promise<void> {
 function botaoDeEnviar(passo: any): string {
   if (passo.comando === "proposta_aceita") return "Sim, aceitar";
   if (passo.comando.startsWith("contraproposta_")) return "Registrar";
-  if (passo.confirmar) return "Sim, confirmar";
+  if (passo.confirmar || passo.aviso_documentos) return "Sim, confirmar";   // missing documents only warn: the step asks once before it goes
   if (passo.tipo === "perigo") return `Sim, ${passo.rotulo.toLowerCase()}`;
   return "Confirmar";   // the drawer of a step with only an optional note ("Devolver o contrato para ajuste") also ends in "Confirmar"
 }
 
-/** The second factor prompt: the 6 digits from the authenticator (the persona's real TOTP factor). */
-async function segundoFator(page: Page, role: string): Promise<void> {
-  const caixa = page.getByRole("dialog", { name: "Confirme que é você" });
-  await expect(caixa, "o aviso do codigo de seguranca aparece").toBeVisible({ timeout: 15_000 });
-  await caixa.locator("#mfa-code").fill(await totpDe(role), { timeout: 15_000 });
-  await caixa.getByRole("button", { name: "Confirmar" }).click();
-  await expect(caixa).toBeHidden({ timeout: 20_000 });
+/** Approving a contract asks for NO second factor (owner decision 2026-12-08): if the code prompt shows up after a step, that is a product bug. */
+async function semSegundoFator(page: Page, comando: string): Promise<void> {
+  await expect(page.getByRole("dialog", { name: "Confirme que é você" }), `${comando}: o aviso do codigo de seguranca NAO deve aparecer`).toHaveCount(0);
+  await expect(page.getByText(/código de 6 números|aplicativo de segurança/), `${comando}: nenhuma tela fala do codigo`).toHaveCount(0);
 }
 
-/** One step by clicking. `quem` is the persona whose page it is (needed for its second factor). */
-export async function passoPelaTela(page: Page, venda: Venda, comando: string, quem: string, o: { trilha?: string } = {}): Promise<void> {
+/** One step by clicking. `quem` is the persona whose page it is. */
+export async function passoPelaTela(page: Page, venda: Venda, comando: string, quem: string, o: { trilha?: string; dentro?: boolean } = {}): Promise<void> {
   const passos = await venda.passos(quem);
   const passo = passos.find((p) => p.comando === comando && (o.trilha === undefined || p.trilha === o.trilha));
   if (!passo) throw new Error(`${comando} nao esta nos passos de ${quem}: ${passos.map((p) => p.comando).join(",")}`);
   const antes = (await venda.ficha(quem)).versao;
-  await page.goto(`/processos/${venda.pid}`);
+  if (!o.dentro) {   // `dentro`: the case page is already open, reached by clicking inside the app
+    await page.goto(`/processos/${venda.pid}`);
+  }
   await carregada(page);
   if (passo.bloqueado) throw new Error(`${comando} esta bloqueado: ${passo.bloqueado}`);
-  if (!(await achar(page, venda, passo))) throw new Error(`nenhuma tela mostra o botao "${passo.rotulo}" (${comando}); botoes vistos: ${(await visiveis(page)).join(" | ")}`);
+  if (!(await achar(page, venda, passo, !!o.dentro))) throw new Error(`nenhuma tela mostra o botao "${passo.rotulo}" (${comando}); botoes vistos: ${(await visiveis(page)).join(" | ")}`);
   const temPerguntas = passo.pede.some((p: any) => p.obrigatorio && (p.padrao === undefined || p.padrao === null) && p.tipo !== "composicao" && p.chave !== "forma");
   await page.waitForTimeout(400);
   const gaveta = await page.getByRole("dialog").filter({ hasNotText: "Confirme que é você" }).isVisible().catch(() => false);   // the code prompt is not a question drawer
-  const abre = temPerguntas || gaveta || passo.comando === "proposta_aceita" || passo.confirmar || passo.tipo === "perigo";
+  const abre = temPerguntas || gaveta || passo.comando === "proposta_aceita" || passo.confirmar || passo.aviso_documentos || passo.tipo === "perigo";
   if (abre) {
     await page.waitForTimeout(300);
     await perguntar(page, passo);
@@ -106,7 +108,7 @@ export async function passoPelaTela(page: Page, venda: Venda, comando: string, q
     await page.waitForTimeout(500);
     await confirmarValorSeAparecer(page);
   }
-  if (passo.aal2) await segundoFator(page, quem);
+  await semSegundoFator(page, comando);
   await expect.poll(async () => (await venda.ficha(quem)).versao, { message: `${comando}: a tela mandou o passo e o servidor andou (botoes: ${(await visiveis(page)).join(" | ")})`, timeout: 20_000 }).toBeGreaterThan(antes);
   console.log(`  tela: ${quem} ${comando} ok`);
 }
@@ -132,4 +134,33 @@ export async function contratoPelaTela(page: Page, venda: Venda, nome: string, q
   await expect(page.getByText(EXTENSO(`Pronto: “${nome}” é a nova versão do contrato.`)).first()).toBeVisible({ timeout: 30_000 });
   await expect.poll(async () => (await venda.ficha(quem)).versao, { timeout: 20_000 }).toBeGreaterThan(antes);
   venda.arquivos.push({ documento_id: "", bytes: conteudo });
+}
+
+/** The proposal registered through the wizard (journey 01's screens): lands on the case. Same steps as journey 14's own copy. */
+export async function propostaPelaTela(page: Page, o: { codigo: string; comprador: string; corretor: string; financiado: boolean }): Promise<Venda> {
+  await page.goto("/processos/novo");
+  await expect(page.getByRole("heading", { name: "Nova proposta" })).toBeVisible();
+  // a property outside the first 20 is found by TYPING its code, once: the page keeps what is typed while the role and nav settle.
+  await page.locator("#np-imovel-busca").fill(o.codigo);
+  await page.getByRole("button", { name: new RegExp(o.codigo) }).click();
+  await page.locator("#np-comprador").fill(o.comprador);
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.locator("#np-pag-valor").fill("100000000");
+  if (o.financiado) {
+    await page.getByText("Financiado", { exact: true }).click();
+    await page.getByText("Caixa", { exact: true }).click();
+    await page.getByText("Sim, no aplicativo do banco", { exact: true }).click();   // rev10: credit already approved
+    await expect(page.getByText("Escolha o banco.")).toHaveCount(0);
+  } else {
+    await page.getByText("À vista", { exact: true }).click();
+  }
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByTestId("conferir")).toContainText(o.comprador);
+  await page.getByText(world.people[o.corretor].nome, { exact: true }).click();
+  await page.getByRole("button", { name: "Registrar proposta" }).click();
+  await page.waitForTimeout(500);
+  await confirmarValorSeAparecer(page);
+  await page.waitForURL(/\/processos\/[0-9a-f-]{36}/);
+  const pid = page.url().match(/processos\/([0-9a-f-]{36})/)![1];
+  return new Venda(pid, o.financiado ? "financiado" : "a_vista");
 }

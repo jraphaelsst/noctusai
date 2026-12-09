@@ -55,7 +55,8 @@
               "valor_centavos": 75000000,
               "via": "financiamento_bancario"
             },
-            "banco": "outro"
+            "banco": "outro",
+            "credito_aprovado_origem": "app_do_banco"
           },
           "banco": "outro",
           "banco_texto": "Banco Pequeno S.A."
@@ -87,7 +88,8 @@
                 "valor_centavos": 75000000,
                 "via": "financiamento_bancario"
               },
-              "banco": "outro"
+              "banco": "outro",
+              "credito_aprovado_origem": "app_do_banco"
             },
             "banco": "outro",
             "banco_texto": "Banco Pequeno S.A."
@@ -122,7 +124,6 @@
               }
             ],
             "bloqueado": null,
-            "aal2": false,
             "confirmar": null
           },
           {
@@ -140,7 +141,6 @@
               }
             ],
             "bloqueado": null,
-            "aal2": false,
             "confirmar": null
           }
         ],

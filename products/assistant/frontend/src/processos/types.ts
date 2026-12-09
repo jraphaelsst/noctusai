@@ -62,6 +62,8 @@ export interface Catalogo {
   marcos_da_entrada: Opcao[];
   sinal_vencimentos: Opcao[];
   origens_financiamento: Opcao[];
+  /** Where the credit was approved (`credito_aprovado_origem`): a financed proposal is never registered without it. */
+  origens_credito?: Opcao[];
   formas_pagamento: Opcao[];
   quem_pediu: Opcao[];
   /** Each track with its stage fields: the label and the wire type of every `trilhas[x].campos` entry come from here. */
@@ -104,9 +106,12 @@ export interface Passo {
   bloqueado: string | null;
   /** Additive: when another sale holds the property, the case that does (only for a caller who may open it); the screen links to it. */
   bloqueado_por?: { processo_id: string } | null;
-  aal2: boolean;
   /** Additive: the sentence to show ("Sim, confirmar" / "Voltar") before sending. Absent => nothing extra for the usual steps. */
   confirmar?: string | null;
+  /** rev10: labels of the documents of this step's stage that are still missing (advisory: the sentence above already says it). */
+  documentos_faltando?: string[];
+  /** rev10: the warning sentence for those documents (shown before the step; it never blocks it). */
+  aviso_documentos?: string;
 }
 export interface Agora {
   frase: string;
@@ -190,10 +195,13 @@ export interface Composicao {
   sinal: { valor_centavos: number; vencimento: string; data?: string | null };
   entradas: { valor_centavos: number; marco: string; data?: string | null }[];
   fgts_centavos: number;
+  /** "FGTS: Sim" without an amount yet. Absent on older proposals (then only `fgts_centavos` says it). */
+  usa_fgts?: boolean;
   saldo: { valor_centavos: number; via: "financiamento_bancario" | "escritura" };
   banco?: string | null;
   banco_texto?: string | null;
   origem_financiamento?: string | null;
+  credito_aprovado_origem?: string | null;
 }
 export type RespostaRodada = "aceita" | "recusada" | "contraproposta" | "expirada" | "desistiu" | null;
 export interface Rodada {
@@ -219,8 +227,28 @@ export interface TrilhaFicha {
   acoes_permitidas: string[];
   documentos?: { documento_id: string; evidencia: string | null; nome: string }[];
 }
+/** rev10: one row of the per-stage document checklist (the server decides what each stage asks). */
+export type SituacaoDocumento = "recebido" | "falta" | "nao_se_aplica";
+export interface ItemDocumento {
+  chave: string;
+  rotulo: string;
+  parte: "comprador" | "vendedor" | "imovel" | "venda";
+  tipo: "pessoal" | "certidao" | "contrato";
+  situacao: SituacaoDocumento;
+  documento_ids: string[];
+  /** "if any" (a prenuptial agreement): not counted as missing. */
+  opcional: boolean;
+  /** Data, not a file (an e-mail): marked received by a person. */
+  dado: boolean;
+  trilha: string | null;
+  etapa: string;
+}
+export interface EtapaDocumentos { etapa: string; rotulo: string; trilha: string | null; itens: ItemDocumento[]; faltando: number }
+
 export interface ProcessoFicha {
   processo_id: string;
+  /** rev10: what each stage collects and what is still missing (a missing document warns, it never blocks a step). */
+  documentos_por_etapa?: EtapaDocumentos[];
   status?: StatusRef;
   progresso?: Progresso | null;
   versao: number;

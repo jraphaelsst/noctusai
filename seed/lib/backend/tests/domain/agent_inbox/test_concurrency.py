@@ -4,7 +4,8 @@ concurrency suite -- `disposable_postgres`, one connection per session, the seco
 
 Proved here: finish vs sweep at expiry (both orders), two claimers on one inbox (fresh, expired lease, cap minus one), approval
 decide vs expire (both orders), switch off vs finish(send) (both orders), timer cancel vs fire (both orders), same-key receives
-and a receive during an open claim, and claim across inboxes (one open claim must not starve the others).
+and a receive during an open claim, and claim across inboxes (one open claim must not starve the others); and erasure of a person against a claim, a finish, a timer
+fire and a receive (each in both orders).
 """
 from __future__ import annotations
 
@@ -107,7 +108,7 @@ class Sessions:
 
     def receive(self, sid: str, *, subject: str = "s1", at: float = 1, conn=None) -> dict:
         return self.rpc(conn or self.admin, "receive", {"agent_key": AGENT, "subject_key": subject, "kind": "alert", "source": "src",
-                                                         "source_id": sid, "now": T(at), "max_hop": 3})
+                                                         "source_id": sid, "now": T(at), "max_hop": 3, "pepper": "test-pepper-0123456789"})
 
     def claim(self, worker: str = "w", *, at: float = 2, conn=None, **kw) -> dict:
         return self.rpc(conn or self.admin, "claim", {"worker_id": worker, "agent_key": AGENT, "now": T(at), "lease_s": 300,
@@ -406,8 +407,258 @@ def test_one_open_claim_does_not_starve_the_other_inboxes(ss):
     assert ss.count("runs", "status = 'running'") == 3
 
 
+# -- erasure of a person vs everything that may be touching their rows -----------------------------------------------------------
+
+
+def erase_row(at: float, subject: str = "s1") -> dict:
+    return {"subject_key": subject, "actor": "u", "request_ref": "req-1", "now": T(at), "pepper": "test-pepper-0123456789"}
+
+
+def test_an_erasure_waits_for_a_claim_in_flight_and_then_fences_the_run_it_started(ss):
+    ss.switch()
+    ss.receive("e1")
+    a, b = ss.conn(), ss.conn()
+    run = ss.rpc(a, "claim", {"worker_id": "w", "agent_key": AGENT, "now": T(2), "lease_s": 300, "max_attempts": 3, "default_cap": 20})["run"]
+    t, box = ss.threaded(b, "erase_subject", erase_row(5))
+    ss.await_lock(b, t)
+    a.commit()
+    ss.finish_threaded(t)
+    b.commit()
+    assert box["out"]["runs_fenced"] == 1
+    assert ss.one(f"SELECT status FROM {S}.ain_runs WHERE id = %s", run["id"]) == "failed"
+    assert ss.count("inbox_events", "status = 'erased'") == 1 and ss.count("inboxes", "current_run_id IS NOT NULL") == 0
+    with pytest.raises(Exception, match="ain_stale_lease"):  # the worker that started it wakes late: nothing is written, nothing sent
+        ss.finish(run, "send", at=6, draft={"text": "x"})
+    assert ss.count("runs", "outcome = 'send'") == 0
+
+
+def test_an_erasure_that_holds_the_inbox_first_means_the_claim_finds_nothing_and_never_resurrects_it(ss):
+    ss.switch()
+    ss.receive("e1")
+    b, a = ss.conn(), ss.conn()
+    assert ss.rpc(b, "erase_subject", erase_row(2))["inboxes"] == 1
+    got = ss.rpc(a, "claim", {"worker_id": "w", "agent_key": AGENT, "now": T(3), "lease_s": 300, "max_attempts": 3, "default_cap": 20})
+    assert got.get("run") is None  # never waits behind the erasure (SKIP LOCKED) and finds nothing to claim
+    b.commit()
+    a.commit()
+    assert ss.rpc(ss.admin, "claim", {"worker_id": "w", "agent_key": AGENT, "now": T(4), "lease_s": 300, "max_attempts": 3,
+                                       "default_cap": 20}).get("run") is None
+    assert ss.count("runs") == 0
+
+
+def test_a_finish_that_holds_the_inbox_first_is_erased_after_it_and_the_unsent_send_is_stopped(ss):
+    ss.switch()
+    ss.receive("e1")
+    run = ss.claim()["run"]
+    a, b = ss.conn(), ss.conn()
+    assert ss.finish(run, "send", at=10, conn=a, draft={"text": "secret"})["changed"] is True
+    t, box = ss.threaded(b, "erase_subject", erase_row(11))
+    ss.await_lock(b, t)
+    a.commit()
+    ss.finish_threaded(t)
+    b.commit()
+    assert box["out"]["sends_stopped"] == 1 and box["out"]["found"] is True
+    assert ss.count("runs", "send_expired_at IS NOT NULL AND enqueued_at IS NULL AND draft = '{\"erased\": true}'::jsonb") == 1
+    chk = ss.rpc(ss.admin, "send_check", {"run_id": run["id"], "now": T(12)})
+    assert chk["allowed"] is False  # and a host retry is told no
+
+
+def test_an_erasure_that_holds_the_inbox_first_makes_the_late_finish_a_stale_lease_that_sends_nothing(ss):
+    ss.switch()
+    ss.receive("e1")
+    run = ss.claim()["run"]
+    b, a = ss.conn(), ss.conn()
+    assert ss.rpc(b, "erase_subject", erase_row(5))["runs_fenced"] == 1
+    t, box = ss.threaded(a, "finish", {"run_id": run["id"], "generation": run["generation"], "outcome": "send", "reason": "r",
+                                        "draft": {"text": "secret"}, "now": T(6)})
+    ss.await_lock(a, t)
+    b.commit()
+    ss.finish_threaded(t)
+    a.rollback()
+    assert "ain_stale_lease" in str(box["err"])
+    assert ss.count("runs", "outcome = 'send'") == 0 and ss.count("runs", "draft IS NOT NULL") == 0
+
+
+def test_a_timer_fire_that_holds_the_timer_first_has_its_event_erased_after_it(ss):
+    set_timer(ss)
+    a, b = ss.conn(), ss.conn()
+    assert ss.rpc(a, "timers_fire", {"now": T(20), "max_hop": 3})["fired"] == 1
+    t, box = ss.threaded(b, "erase_subject", erase_row(21))
+    ss.await_lock(b, t)
+    a.commit()
+    ss.finish_threaded(t)
+    b.commit()
+    assert box["out"]["events"] == 1 and ss.count("inbox_events", "status = 'erased' AND payload = '{}'::jsonb") == 1
+    assert ss.count("inbox_events", "status = 'pending'") == 0
+
+
+def test_an_erasure_that_holds_the_timer_first_means_the_fire_skips_it(ss):
+    set_timer(ss)
+    b, a = ss.conn(), ss.conn()
+    assert ss.rpc(b, "erase_subject", erase_row(5))["timers_cancelled"] == 1
+    assert ss.rpc(a, "timers_fire", {"now": T(20), "max_hop": 3})["fired"] == 0  # SKIP LOCKED: never waits, never fires a doomed timer
+    b.commit()
+    a.commit()
+    assert ss.rpc(ss.admin, "timers_fire", {"now": T(30), "max_hop": 3})["fired"] == 0
+    assert ss.count("inbox_events") == 0 and ss.count("timers", "status = 'cancelled' AND label = 'erased'") == 1
+
+
+def test_an_erasure_waits_for_a_receive_in_flight_and_erases_it_too(ss):
+    ss.switch()
+    a, b = ss.conn(), ss.conn()
+    ss.receive("e1", conn=a)
+    t, box = ss.threaded(b, "erase_subject", erase_row(5))
+    ss.await_lock(b, t)
+    a.commit()
+    ss.finish_threaded(t)
+    b.commit()
+    assert box["out"]["events"] == 1 and ss.count("inbox_events", "status = 'erased'") == 1
+
+
+def test_a_receive_that_comes_during_an_erasure_waits_and_then_opens_a_new_inbox(ss):
+    ss.switch()
+    ss.receive("e1")
+    b, a = ss.conn(), ss.conn()
+    assert ss.rpc(b, "erase_subject", erase_row(2))["inboxes"] == 1
+    t, box = ss.threaded(a, "receive", {"agent_key": AGENT, "subject_key": "s1", "kind": "alert", "source": "src", "source_id": "e2",
+                                         "now": T(3), "max_hop": 3, "pepper": "test-pepper-0123456789"})
+    ss.await_lock(a, t)
+    b.commit()
+    ss.finish_threaded(t)
+    a.commit()
+    assert "err" not in box and ss.count("inboxes") == 2 and ss.count("inboxes", "NOT erased AND subject_key = 's1'") == 1
+    assert ss.count("inbox_events", "status = 'pending' AND subject_key = 's1'") == 1
+
+
+def test_two_erasures_of_one_person_run_one_after_the_other_and_the_second_finds_nothing(ss):
+    ss.switch()
+    ss.receive("e1")
+    a, b = ss.conn(), ss.conn()
+    assert ss.rpc(a, "erase_subject", erase_row(2))["inboxes"] == 1
+    t, box = ss.threaded(b, "erase_subject", erase_row(3))
+    ss.await_lock(b, t)
+    a.commit()
+    ss.finish_threaded(t)
+    b.commit()
+    assert box["out"]["found"] is False and box["out"]["events"] == 0
+    assert ss.count("events", "event = 'subject_erased'") == 1  # the second matched nothing: no record of an erasure
+
+
 def test_public_anon_and_authenticated_execute_no_helper_and_service_role_runs_every_rpc(ss):
     from .test_sql import HELPER_LEAK_SQL, RPC_LEAK_SQL
 
     assert ss.one(HELPER_LEAK_SQL.replace("'ainx'", f"'{S}'")) == []
     assert ss.one(RPC_LEAK_SQL.replace("'ainx'", f"'{S}'")) == []
+
+
+def test_a_resolve_that_holds_the_inbox_first_hands_the_content_over_and_the_erasure_waits_then_wipes_it(ss):
+    ss.switch()
+    ss.receive("e1")
+    run = ss.claim()["run"]
+    ss.finish(run, "send", at=10, draft={"text": "secret"})
+    a, b = ss.conn(), ss.conn()
+    got = ss.rpc(a, "send_check", {"run_id": run["id"], "now": T(11), "resolve": True})
+    assert got["allowed"] is True and got["draft"] == {"text": "secret"}
+    t, box = ss.threaded(b, "erase_subject", erase_row(12))
+    ss.await_lock(b, t)  # the erasure cannot start while a delivery is reading the content
+    a.commit()
+    ss.finish_threaded(t)
+    b.commit()
+    assert ss.count("events", "event = 'send_resolved'") == 1  # the record of exactly when the content was handed over
+    assert ss.rpc(ss.admin, "send_check", {"run_id": run["id"], "now": T(13), "resolve": True})["allowed"] is False
+
+
+def test_an_erasure_that_holds_the_inbox_first_makes_the_resolve_refuse(ss):
+    ss.switch()
+    ss.receive("e1")
+    run = ss.claim()["run"]
+    ss.finish(run, "send", at=10, draft={"text": "secret"})
+    b, a = ss.conn(), ss.conn()
+    assert ss.rpc(b, "erase_subject", erase_row(11))["found"] is True
+    t, box = ss.threaded(a, "send_check", {"run_id": run["id"], "now": T(12), "resolve": True})
+    ss.await_lock(a, t)
+    b.commit()
+    ss.finish_threaded(t)
+    a.commit()
+    assert box["out"]["allowed"] is False and "draft" not in box["out"]
+
+
+def test_a_decision_racing_an_erasure_stores_no_free_text(ss):
+    approval = pending_approval(ss)
+    a, b = ss.conn(), ss.conn()
+    assert ss.rpc(a, "erase_subject", erase_row(20))["approvals_closed"] == 1
+    t, box = ss.threaded(b, "approval_decide", {"approval_id": approval["id"], "decision": "rejected", "actor": "u", "reason": "Jane is rude",
+                                                "now": T(21), "max_hop": 3})
+    ss.await_lock(b, t)
+    a.commit()
+    ss.finish_threaded(t)
+    b.commit()
+    assert box["out"]["accepted"] is False
+    assert ss.count("approvals", "decided_reason IS NOT NULL") == 0 and ss.count("events", "position('Jane' in coalesce(reason, '')) > 0") == 0
+
+
+def dead_event(ss) -> str:
+    ss.switch()
+    ss.receive("e1")
+    run = ss.claim(max_attempts=1)["run"]
+    ss.rpc(ss.admin, "fail", {"run_id": run["id"], "generation": run["generation"], "reason": "boom", "max_attempts": 1, "now": T(3)})
+    return ss.one(f"SELECT id::text FROM {S}.ain_inbox_events WHERE status = 'dead'")
+
+
+def test_an_erasure_waits_for_a_requeue_in_flight_and_erases_what_it_revived(ss):
+    ev = dead_event(ss)
+    a, b = ss.conn(), ss.conn()
+    assert ss.rpc(a, "requeue", {"event_ids": [ev], "actor": "u", "reason": "again", "now": T(10)})["requeued"] != []
+    t, box = ss.threaded(b, "erase_subject", erase_row(11))
+    ss.await_lock(b, t)  # the erasure cannot read the event while the requeue holds it
+    a.commit()
+    ss.finish_threaded(t)
+    b.commit()
+    assert box["out"]["found"] is True
+    assert ss.count("inbox_events", "status = 'erased' AND payload = '{}'::jsonb") == 1 and ss.count("inbox_events", "status = 'pending'") == 0
+
+
+def test_an_erasure_that_holds_the_inbox_first_makes_the_requeue_skip_the_dead_event(ss):
+    ev = dead_event(ss)
+    a, b = ss.conn(), ss.conn()
+    assert ss.rpc(a, "erase_subject", erase_row(10))["found"] is True
+    t, box = ss.threaded(b, "requeue", {"event_ids": [ev], "actor": "u", "reason": "again", "now": T(11)})
+    ss.await_lock(b, t)
+    a.commit()
+    ss.finish_threaded(t)
+    b.commit()
+    assert box["out"]["requeued"] == [] and ss.count("inbox_events", "status = 'dead' AND payload = '{}'::jsonb") == 1  # dead stays dead, never revived
+
+
+def finished_run(ss) -> dict:
+    ss.switch()
+    ss.receive("e1")
+    run = ss.claim()["run"]
+    ss.finish(run, "quiet", at=4)
+    return run
+
+
+def test_an_erasure_waits_for_a_feedback_in_flight_and_wipes_its_free_text(ss):
+    run = finished_run(ss)
+    a, b = ss.conn(), ss.conn()
+    ss.rpc(a, "feedback", {"run_id": run["id"], "rating": "not_useful", "actor": "u", "reason": "Jane Roe was upset", "now": T(10)})
+    t, box = ss.threaded(b, "erase_subject", erase_row(11))
+    ss.await_lock(b, t)
+    a.commit()
+    ss.finish_threaded(t)
+    b.commit()
+    assert box["out"]["found"] is True and ss.count("events", "position('Jane' in coalesce(reason, '')) > 0") == 0
+    assert ss.count("events", "event = 'run_feedback' AND left(subject_key, 7) = 'erased:'") == 1
+
+
+def test_an_erasure_that_holds_the_inbox_first_makes_a_feedback_store_no_free_text(ss):
+    run = finished_run(ss)
+    a, b = ss.conn(), ss.conn()
+    assert ss.rpc(a, "erase_subject", erase_row(10))["found"] is True
+    t, box = ss.threaded(b, "feedback", {"run_id": run["id"], "rating": "useful", "actor": "u", "reason": "Jane Roe was happy", "now": T(11)})
+    ss.await_lock(b, t)
+    a.commit()
+    ss.finish_threaded(t)
+    b.commit()
+    assert "err" not in box and ss.count("events", "position('Jane' in coalesce(reason, '')) > 0") == 0
+    assert ss.count("events", "event = 'run_feedback' AND left(subject_key, 7) = 'erased:'") == 1

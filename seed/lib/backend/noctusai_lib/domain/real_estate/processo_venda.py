@@ -43,7 +43,7 @@ GRANT_APROVAR_MINUTA = "minuta.aprovar"
 #: Events common to every track (self-loops: they change data, not the sub-stage). The consumer appends them with the `trilha` key.
 CORRECAO_EVENT = "subetapa_corrigida"
 EVENTOS_DE_DADOS: tuple[str, ...] = (
-    "campos_da_trilha_atualizados", "proxima_acao_definida", "comentario_adicionado", "documento_anexado",
+    "campos_da_trilha_atualizados", "proxima_acao_definida", "comentario_adicionado", "documento_anexado", "documento_marcado",
 )
 #: Process-level events that are not state edges (they never move the process machine).
 EVENTOS_TRANSVERSAIS: tuple[str, ...] = (
@@ -54,6 +54,15 @@ MODALIDADES: tuple[str, ...] = ("a_vista", "financiado", "fgts", "permuta", "par
 #: ADDITION (pack data, operator to validate): which modalities open the financing track vs the deed track.
 MODALIDADES_FINANCIAMENTO: frozenset[str] = frozenset({"financiado", "fgts"})
 MODALIDADES_ESCRITURA: frozenset[str] = frozenset({"a_vista", "permuta", "parcelado"})
+#: rev10: a financed sale at a bank that has BOTH a physical and a digital registry asks which one (a field of the financing track).
+REGISTRO_VIAS: tuple[str, ...] = ("fisico", "digital")
+BANCOS_COM_REGISTRO_DIGITAL: frozenset[str] = frozenset({"caixa", "itau"})
+#: Guards that are NOT preconditions but "does this step even exist for this sale": a step whose guard of this kind fails is HIDDEN, not shown
+#: blocked (the consumer resolves them in its facts; they never gate the event store).
+GUARDAS_DE_APLICABILIDADE: frozenset[str] = frozenset({
+    "fluxo_antigo_de_certidoes", "fluxo_novo_de_certidoes", "registro_pela_one", "registro_pelo_banco", "itbi_a_fazer", "itbi_ja_pago",
+    "assinatura_do_banco_pendente", "assinatura_do_banco_feita", "devolve_ao_banco", "sem_devolucao_ao_banco",
+})
 
 #: `instante` = an ISO-8601 date AND time with offset (contract versions show hour: several a day, D33).
 CAMPO_TIPOS: tuple[str, ...] = ("valor", "data", "instante", "inteiro", "booleano", "enum", "referencia")
@@ -167,13 +176,16 @@ PROCESSO = StateMachine("processo_venda", states=_PROCESSO_ESTADOS, edges=(
 
 _T1 = StateMachine("trilha_documentos", states=(
     "a_solicitar", "solicitados", "recebidos_parcialmente", "completos", "certidoes_emitidas",
-    "certidao_positiva_em_analise", "aprovado_pelo_juridico"), edges=(
+    "certidao_positiva_em_analise", "aprovado_pelo_juridico", "documentos_conferidos"), edges=(
     _e(ABERTURA_DAS_TRILHAS, None, "a_solicitar"),
     _e("documentos_solicitados", "a_solicitar", "solicitados"),
     _e("documentos_recebidos_parcialmente", "solicitados", "recebidos_parcialmente"),  # ADDITION (edge names T1)
     _e("documentos_completos", "solicitados", "completos"),
     _e("documentos_completos", "recebidos_parcialmente", "completos"),
-    _e("certidoes_emitidas", "completos", "certidoes_emitidas"),
+    # rev10: the certidoes moved to the contract track. A sale opened BEFORE that keeps its old path (guard `fluxo_antigo_de_certidoes`,
+    # which HIDES the step when it does not apply); a new one closes the documents stage by checking what came in.
+    _e("certidoes_emitidas", "completos", "certidoes_emitidas", guards=("fluxo_antigo_de_certidoes",)),
+    _e("documentos_conferidos", "completos", "documentos_conferidos", guards=("fluxo_novo_de_certidoes",)),
     _e("certidao_positiva_encontrada", "certidoes_emitidas", "certidao_positiva_em_analise"),
     _e("certidao_positiva_analisada", "certidao_positiva_em_analise", "certidoes_emitidas"),
     _e("documentos_aprovados_pelo_juridico", "certidoes_emitidas", "aprovado_pelo_juridico"),
@@ -181,16 +193,26 @@ _T1 = StateMachine("trilha_documentos", states=(
 
 _T2 = StateMachine("trilha_contrato", states=(
     "em_redacao", "aguardando_aprovacao", "devolvido_para_ajuste", "aprovado", "em_revisao_pelas_partes",
-    "aguardando_assinatura", "assinado"), edges=(
-    _e(ABERTURA_DAS_TRILHAS, None, "em_redacao"),
+    "aguardando_assinatura", "assinado", "certidoes_a_emitir", "certidoes_do_contrato_emitidas",
+    "certidao_positiva_do_contrato_em_analise", "de_acordo_das_partes", "certificado_enviado"), edges=(
+    # rev10: a NEW sale opens on the certidoes (issue them, then assemble the contract). The sales that opened on `em_redacao` keep folding.
+    _e(ABERTURA_DAS_TRILHAS, None, "certidoes_a_emitir"),
+    _e("certidoes_do_contrato_emitidas", "certidoes_a_emitir", "certidoes_do_contrato_emitidas"),
+    _e("certidao_positiva_do_contrato_encontrada", "certidoes_do_contrato_emitidas", "certidao_positiva_do_contrato_em_analise"),
+    _e("certidao_positiva_do_contrato_analisada", "certidao_positiva_do_contrato_em_analise", "certidoes_do_contrato_emitidas"),
+    _e("certidoes_do_contrato_aprovadas", "certidoes_do_contrato_emitidas", "em_redacao"),
     _e("minuta_enviada_para_aprovacao", "em_redacao", "aguardando_aprovacao"),
     _e("minuta_enviada_para_aprovacao", "devolvido_para_ajuste", "aguardando_aprovacao"),
     _e("minuta_devolvida", "aguardando_aprovacao", "devolvido_para_ajuste", requires=GRANT_APROVAR_MINUTA),
     _e("minuta_devolvida", "em_revisao_pelas_partes", "devolvido_para_ajuste"),
     _e("minuta_aprovada", "aguardando_aprovacao", "aprovado", requires=GRANT_APROVAR_MINUTA),
     _e("minuta_enviada_as_partes", "aprovado", "em_revisao_pelas_partes"),
-    _e("ccv_enviado_para_assinatura", "em_revisao_pelas_partes", "aguardando_assinatura"),  # ADDITION (D4Sign)
+    # rev10: the parties answer "De acordo" (any number of adjust rounds before it); only then the contract goes to signature.
+    _e("partes_de_acordo", "em_revisao_pelas_partes", "de_acordo_das_partes"),
+    _e("ccv_enviado_para_assinatura", "de_acordo_das_partes", "aguardando_assinatura"),  # ADDITION (D4Sign)
+    _e("ccv_enviado_para_assinatura", "em_revisao_pelas_partes", "aguardando_assinatura", guards=("fluxo_antigo_de_certidoes",)),
     _e("ccv_assinado", "aguardando_assinatura", "assinado"),
+    _e("certificado_de_assinatura_enviado", "assinado", "certificado_enviado"),
 ))
 
 _T3 = StateMachine("trilha_sinal", states=("aguardando_pagamento", "pago"), edges=(
@@ -220,8 +242,12 @@ _T4A = StateMachine("trilha_financiamento", states=(
     "documentacao_do_comprador", "simulacao", "analise_de_credito", "credito_aprovado", "credito_reprovado",
     "avaliacao_vistoria_agendada", "avaliacao_laudo_emitido", "analise_juridica", "contrato_banco_em_confeccao",
     "contrato_banco_enviado_ao_banco", "contrato_banco_em_analise", "contrato_banco_aprovado",
-    *_ITBI_ESTADOS, "assinatura_banco_agendada", "assinado"), edges=(
-    _e(ABERTURA_DAS_TRILHAS, None, "documentacao_do_comprador"),
+    *_ITBI_ESTADOS, "assinatura_banco_agendada", "contrato_banco_assinado", "assinado"), edges=(
+    # rev10: the financing opens with the credit ALREADY approved (a financed proposal is never registered without it). A refusal is a
+    # correction (`credito_reprovado` from here); the old first steps stay reachable from it, and old streams keep folding.
+    _e(ABERTURA_DAS_TRILHAS, None, "credito_aprovado"),
+    _e("credito_reprovado", "credito_aprovado", "credito_reprovado"),
+    _e("documentos_do_comprador_pedidos", "credito_reprovado", "documentacao_do_comprador"),
     _e("simulacao_realizada", "documentacao_do_comprador", "simulacao"),
     _e("simulacao_realizada", "credito_reprovado", "simulacao"),
     _e("analise_de_credito_iniciada", "simulacao", "analise_de_credito"),
@@ -236,43 +262,64 @@ _T4A = StateMachine("trilha_financiamento", states=(
     _e("contrato_banco_em_analise_pelo_banco", "contrato_banco_enviado_ao_banco", "contrato_banco_em_analise"),
     _e("contrato_banco_aprovado", "contrato_banco_em_analise", "contrato_banco_aprovado"),
     _e("contrato_banco_reprovado", "contrato_banco_em_analise", "contrato_banco_em_confeccao"),
-    *_itbi_edges("contrato_banco_aprovado"),  # ADDITION: where in T4 the ITBI sits (the guide comes with the bank contract)
-    _e("assinatura_banco_agendada", "itbi_pago", "assinatura_banco_agendada"),
-    _e("contrato_banco_assinado", "assinatura_banco_agendada", "assinado"),
+    # rev10: the bank contract is SIGNED first; the ITBI guide and receipt come AFTER it. A bank whose registry is digital and done by the
+    # bank itself skips the ITBI and the registry (`itbi_e_registro_com_o_banco`). The old order (ITBI before the signature) still finishes.
+    _e("assinatura_banco_agendada", "contrato_banco_aprovado", "assinatura_banco_agendada"),
+    _e("contrato_banco_assinado", "assinatura_banco_agendada", "contrato_banco_assinado"),
+    _e("itbi_guia_emitida", "contrato_banco_assinado", "itbi_guia_emitida", guards=("registro_pela_one", "itbi_a_fazer")),
+    *_itbi_edges("contrato_banco_assinado")[1:],
+    _e("assinatura_banco_agendada", "itbi_pago", "assinatura_banco_agendada", guards=("assinatura_do_banco_pendente",)),
+    _e("financiamento_concluido", "contrato_banco_assinado", "assinado", guards=("itbi_ja_pago",)),
+    _e("financiamento_concluido", "itbi_pago", "assinado", guards=("assinatura_do_banco_feita",)),
+    _e("itbi_e_registro_com_o_banco", "contrato_banco_assinado", "assinado", guards=("registro_pelo_banco",)),
 ))
 
 _T4B = StateMachine("trilha_escritura", states=(
-    "documentos_da_escritura", "minuta_com_escrevente", *_ITBI_ESTADOS, "data_agendada", "escritura_assinada"), edges=(
+    "documentos_da_escritura", "minuta_com_escrevente", *_ITBI_ESTADOS, "data_agendada", "escritura_assinada", "escritura_devolvida", "compradores_avisados_da_escritura"), edges=(
     _e(ABERTURA_DAS_TRILHAS, None, "documentos_da_escritura"),
     _e("minuta_da_escritura_recebida", "documentos_da_escritura", "minuta_com_escrevente"),
     *_itbi_edges("minuta_com_escrevente"),  # SPEC row 5b: minuta -> guia do ITBI emitida -> ITBI pago -> data agendada
     _e("escritura_agendada", "itbi_pago", "data_agendada"),
     _e("escritura_assinada", "data_agendada", "escritura_assinada"),
+    # rev10 (cash): the notary clerk who makes the deed also arranges the registry; ours is to get the physical deed back (scan it) and tell the buyers.
+    _e("escritura_devolvida_pelo_cartorio", "escritura_assinada", "escritura_devolvida"),
+    _e("compradores_avisados_da_escritura", "escritura_devolvida", "compradores_avisados_da_escritura"),
 ))
 
 _T5 = StateMachine("trilha_registro", states=(
     "registro_a_protocolar", "registro_protocolado", "registro_em_exigencia",
-    "registro_emolumentos_pagos", "registro_concluido"), edges=(
+    "registro_emolumentos_pagos", "registro_concluido", "registro_retirado", "compradores_avisados_do_registro", "registro_com_o_banco"), edges=(
     _e(ABERTURA_DAS_TRILHAS, None, "registro_a_protocolar"),
     # The registry only protocols once the CCV and the bank contract / deed are signed AND the ITBI is paid (D27).
     _e("registro_protocolado", "registro_a_protocolar", "registro_protocolado",
-       guards=("ccv_assinado", "contrato_banco_ou_escritura_assinado", "itbi_pago")),
+       guards=("registro_pela_one", "ccv_assinado", "contrato_banco_ou_escritura_assinado", "itbi_pago")),
+    _e("registro_feito_pelo_banco", "registro_a_protocolar", "registro_com_o_banco", guards=("registro_pelo_banco",)),
     _e("registro_exigencia_registrada", "registro_protocolado", "registro_em_exigencia"),
     _e("registro_exigencia_cumprida", "registro_em_exigencia", "registro_protocolado"),
     _e("registro_emolumentos_pagos", "registro_protocolado", "registro_emolumentos_pagos"),
     _e("registro_concluido", "registro_emolumentos_pagos", "registro_concluido"),
+    # rev10: after the registry is done we pick the papers up and tell the buyers
+    _e("registro_retirado_do_cartorio", "registro_concluido", "registro_retirado"),
+    _e("compradores_avisados_do_registro", "registro_retirado", "compradores_avisados_do_registro"),
 ))
 
 #: Closing (D31): payment to the seller, keys, invoice. Opens with the others; every step waits on a named fact.
 _T6 = StateMachine("trilha_encerramento", states=(
     "pagamento_aguardando_liberacao", "vendedor_pago", "chaves_agendadas", "chaves_entregues",
-    "nota_fiscal_a_emitir", "nota_fiscal_emitida"), edges=(
+    "nota_fiscal_a_emitir", "nota_fiscal_emitida", "contrato_devolvido_ao_banco", "encerramento_concluido"), edges=(
     _e(ABERTURA_DAS_TRILHAS, None, "pagamento_aguardando_liberacao"),
-    _e("vendedor_pago", "pagamento_aguardando_liberacao", "vendedor_pago", guards=("registro_concluido_ou_nao_financiado",)),
+    # rev10 (financed): the registry papers go back to the bank, THEN the bank pays the seller. Cash, and a bank that does it all, skip the return.
+    _e("contrato_devolvido_ao_banco", "pagamento_aguardando_liberacao", "contrato_devolvido_ao_banco",
+       guards=("devolve_ao_banco", "registro_retirado_ou_dispensado")),
+    _e("vendedor_pago", "contrato_devolvido_ao_banco", "vendedor_pago"),
+    _e("vendedor_pago", "pagamento_aguardando_liberacao", "vendedor_pago", guards=("sem_devolucao_ao_banco", "registro_concluido_ou_nao_financiado")),
     _e("chaves_agendadas", "vendedor_pago", "chaves_agendadas", guards=("pagamento_ou_escritura_assinada",)),
     _e("chaves_entregues", "chaves_agendadas", "chaves_entregues"),
     _e("nota_fiscal_solicitada", "chaves_entregues", "nota_fiscal_a_emitir"),
     _e("nota_fiscal_emitida", "nota_fiscal_a_emitir", "nota_fiscal_emitida"),
+    # rev10: more than one invoice is possible; the track ends when keys are delivered AND the invoices are all issued
+    _e("nota_fiscal_solicitada", "nota_fiscal_emitida", "nota_fiscal_a_emitir"),
+    _e("notas_fiscais_concluidas", "nota_fiscal_emitida", "encerramento_concluido"),
 ))
 
 
@@ -299,7 +346,7 @@ TRILHAS: tuple[TrilhaDef, ...] = (
         _c("usa_fgts", "booleano"), _c("previsao", "data"), _c("itbi_municipio", "referencia"), _c("itbi_valor", "valor"), _c("itbi_data_emissao", "data"),
         _c("itbi_prazo_legal", "data"), _c("itbi_data_paga", "data"), _c("itbi_guia", "referencia"),
         _c("itbi_comprovante", "referencia"), _c("pendencias", "referencia"),
-        _c("origem_do_financiamento", "enum", "aprovado_em_outro_lugar", "com_a_one")),
+        _c("origem_do_financiamento", "enum", "aprovado_em_outro_lugar", "com_a_one"), _c("registro_via", "enum", *REGISTRO_VIAS)),
         modalidades=MODALIDADES_FINANCIAMENTO),
     TrilhaDef("escritura", "Escritura", 4, _T4B, (
         _c("cartorio", "referencia"), _c("escrevente", "referencia"), _c("data_hora", "data"),
@@ -310,9 +357,9 @@ TRILHAS: tuple[TrilhaDef, ...] = (
     TrilhaDef("registro", "Registro", 5, _T5, (
         _c("cartorio", "referencia"), _c("data_entrada_cartorio", "data"), _c("protocolo", "referencia"),
         _c("exigencia", "referencia"), _c("data_exigencia", "data"), _c("data_registro", "data"),
-        _c("previsao_registro", "data"))),
+        _c("previsao_registro", "data")), modalidades=MODALIDADES_FINANCIAMENTO),
     TrilhaDef("encerramento", "Encerramento", 6, _T6, (
-        _c("pagamento_data_prevista", "data"), _c("pagamento_data_paga", "data"), _c("chaves_data", "data"),
+        _c("pagamento_data_prevista", "data"), _c("pagamento_data_paga", "data"), _c("chaves_data", "data"), _c("chaves_prazo_dias", "inteiro"),
         _c("chaves_entregue_por", "referencia"), _c("nota_fiscal_numero", "referencia"),
         # D34: the invoice carries its number + issue date and NO value (the value is the commission: owner-only financeiro).
         _c("nota_fiscal_data_emissao", "data"))),
@@ -443,6 +490,6 @@ def estado_importado_valido(chave: str, subetapa: str) -> bool:
 __all__ = [
     "ABERTURA_DAS_TRILHAS", "CAMPO_TIPOS", "CORRECAO_EVENT", "CampoDef", "EVENTOS_DE_DADOS", "EVENTOS_TRANSVERSAIS",
     "GRANT_APROVAR_MINUTA", "GRANT_AVALIAR_PROPOSTA", "MINUTA_STREAM_TYPE", "MODALIDADES", "MODALIDADES_ESCRITURA",
-    "MODALIDADES_FINANCIAMENTO", "ITBI_EVENTOS", "BANCOS", "BANCO_ALIAS", "REGRAS_ITBI", "PROCESSO", "PROPOSTA_CAMPOS", "PROCESSO_VENDA_STREAM_TYPE", "TRILHAS", "TrilhaDef", "concorrentes_a_preterir", "correcao_valida",
+    "MODALIDADES_FINANCIAMENTO", "ITBI_EVENTOS", "REGISTRO_VIAS", "BANCOS_COM_REGISTRO_DIGITAL", "GUARDAS_DE_APLICABILIDADE", "BANCOS", "BANCO_ALIAS", "REGRAS_ITBI", "PROCESSO", "PROPOSTA_CAMPOS", "PROCESSO_VENDA_STREAM_TYPE", "TRILHAS", "TrilhaDef", "concorrentes_a_preterir", "correcao_valida",
     "estado_importado_valido", "etapa_principal", "validar_entradas", "todos_os_eventos", "MARCOS_DA_ENTRADA", "SINAL_VENCIMENTOS", "prazo_legal_itbi", "trilha", "trilhas_para", "validar_campo",
 ]

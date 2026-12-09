@@ -80,7 +80,7 @@ def test_b2_the_send_carries_the_approved_draft_not_the_deciders(env):
     _approval, run = approved_run(env, draft={"text": "approved text"})
     report = env.svc.finish(run, SendDecision("send", "approved", draft={"text": "something else entirely"}))
     assert report.run["draft"] == {"text": "approved text"}
-    assert [v["draft"] for v in env.sink.sent.values()] == [{"text": "approved text"}]
+    assert [env.svc.resolve_send(ORG_A, v["run_id"]).draft for v in env.sink.sent.values()] == [{"text": "approved text"}]
 
 
 # -- B3 -----------------------------------------------------------------------------------------------------------------------

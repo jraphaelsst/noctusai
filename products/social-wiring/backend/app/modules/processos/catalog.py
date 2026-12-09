@@ -140,8 +140,10 @@ def banco_canonico(valor: Any) -> Any:
     return BANCO_ALIAS.get(valor, valor) if isinstance(valor, str) else valor
 
 ORIGENS_FINANCIAMENTO: tuple[str, ...] = ("ja_aprovado_fora", "vai_fazer_com_a_one")
+#: rev9: where the credit was approved. A financed proposal is never registered without it (the credit comes BEFORE the proposal).
+ORIGENS_CREDITO: tuple[str, ...] = ("app_do_banco", "com_a_one")
 QUEM_PEDIU: tuple[str, ...] = ("comprador", "vendedor", "advogado_comprador", "advogado_vendedor", "interno")
-VERSAO_CATALOGO = "2026-12-07.1"
+VERSAO_CATALOGO = "2026-12-08.1"
 
 
 def _vr(codigos: Any) -> list[dict[str, str]]:
@@ -161,7 +163,7 @@ def catalogo(*, completo: bool) -> dict[str, Any]:
     """`GET /catalogo`. A corretor gets the Proposta-facing vocabulary only (no internal field catalog / guards)."""
     base: dict[str, Any] = {
         "versao_catalogo": VERSAO_CATALOGO, "fases": list(FASES), "formas_pagamento": _vr(FORMAS_PAGAMENTO),
-        "bancos": _vr(BANCOS), "origens_financiamento": _vr(ORIGENS_FINANCIAMENTO),
+        "bancos": _vr(BANCOS), "origens_financiamento": _vr(ORIGENS_FINANCIAMENTO), "origens_credito": _vr(ORIGENS_CREDITO),
         "sinal_vencimentos": _vr(pack.SINAL_VENCIMENTOS), "marcos_da_entrada": _vr(pack.MARCOS_DA_ENTRADA),
         "tipos_aviso": [dict(t) for t in TIPOS_AVISO],
         "status": [{"codigo": c, "rotulo": r} for c, r in STATUS],

@@ -6,7 +6,7 @@ guard for it. A listed, non-blocked step must be ACCEPTED when sent as `POST /{i
 asks (the property test `test_passos_possiveis.py` walks every reachable state through the real HTTP app and proves it).
 
 Item: `{comando, trilha|null, rotulo, tipo: principal|secundario|perigo, pede: [{chave, rotulo, tipo, onde, opcoes?, obrigatorio,
-padrao?}], bloqueado: null|frase, aal2: bool}`. `onde` says where the value goes in the request: `data` -> `body.data[chave]`;
+padrao?}], bloqueado: null|frase}`. `onde` says where the value goes in the request: `data` -> `body.data[chave]`;
 `motivo` -> `body.motivo`; `raiz` -> `body[chave]` (`composicao`, `nova_validade`, `versao_n`, `prazo_legal_override`).
 `padrao` (additive) is the value the screen should send when the user has no reason to change it (the version being approved).
 Money is integer centavos, dates ISO `YYYY-MM-DD`, wire types = the pack's (`valor,data,instante,inteiro,booleano,enum,texto,composicao`).
@@ -19,7 +19,7 @@ from typing import Any, Callable, Iterable, Mapping, Optional
 from noctusai_lib.domain.real_estate import processo_venda as pack
 from noctusai_lib.domain.state_machine import Code
 
-from . import catalog, rotulos
+from . import catalog, documentos_etapas, rotulos
 from .domain import Caller, Processo, etapa_principal, exige_papel, fatos, prazo_de, proxima_acao_mais_urgente, responsavel_atual
 from .errors import DomainError
 
@@ -52,7 +52,9 @@ _PEDE: dict[str, Any] = {
     "ccv_enviado_para_assinatura": lambda: [_p("modalidade_de_assinatura", "enum", "data", False, "Forma de assinatura",
                                                  pack.trilha("contrato").campos[4].opcoes)],
     "sinal_pago": lambda: [_p("data_paga", "data", "data", False, "Data do pagamento")],
-    "vendedor_pago": lambda: [_p("pagamento_data_paga", "data", "data", False, "Data do pagamento")],
+    "vendedor_pago": lambda: [_p("pagamento_data_paga", "data", "data", False, "Data do pagamento"),
+                              # rev10: the number of days until the keys is in the contract: typed here, NEVER a default
+                              _p("chaves_prazo_dias", "inteiro", "data", False, "Dias até a entrega das chaves (do contrato)")],
     "chaves_agendadas": lambda: [_p("chaves_data", "data", "data", False, "Data da entrega das chaves")],
     "nota_fiscal_emitida": lambda: [_p("nota_fiscal_numero", "texto", "data", True), _p("nota_fiscal_data_emissao", "data", "data", True)],
     "registro_protocolado": lambda: [_p("data_entrada_cartorio", "data", "data", True), _p("protocolo", "texto", "data", True)],
@@ -90,6 +92,11 @@ _PERIGOSOS = frozenset({"proposta_recusada", "proposta_desistida", "processo_can
 _NAO_OFERECER = frozenset({"itbi_vencido"})
 
 
+#: The steps that move a stage forward: the ones that warn when the stage's documents are not all in (never block).
+_AVISA_DOCUMENTOS = frozenset({"documentos_completos", "documentos_conferidos", "certidoes_do_contrato_aprovadas", "minuta_enviada_para_aprovacao",
+                               "ccv_enviado_para_assinatura", "ccv_assinado", "sinal_pago", "contrato_banco_enviado_ao_banco", "itbi_pago"})
+
+
 def _falta(guarda: Optional[str]) -> str:
     return rotulos.FALTA.get(guarda or "", "Falta concluir uma etapa anterior.")
 
@@ -116,12 +123,18 @@ def _confirmar(comando: str, tipo: str, p: Optional[Processo]) -> Optional[str]:
     return None
 
 
-def _item(comando: str, trilha: Optional[str], tipo: str, pede: list[dict[str, Any]], bloqueado: Optional[str], aal2: bool = False,
+def _item(comando: str, trilha: Optional[str], tipo: str, pede: list[dict[str, Any]], bloqueado: Optional[str],
           p: Optional[Processo] = None, bloqueado_por: Optional[str] = None) -> dict[str, Any]:
     if bloqueado_por:        # only when set: the holder the caller may open (an owner), so the screen can link to it
-        return {**_item(comando, trilha, tipo, pede, bloqueado, aal2, p), "bloqueado_por": {"processo_id": bloqueado_por}}
-    return {"comando": comando, "trilha": trilha, "rotulo": rotulos.rotulo_evento(comando), "tipo": tipo, "pede": pede,
-            "bloqueado": bloqueado, "aal2": aal2, "confirmar": _confirmar(comando, tipo, p)}
+        return {**_item(comando, trilha, tipo, pede, bloqueado, p), "bloqueado_por": {"processo_id": bloqueado_por}}
+    item = {"comando": comando, "trilha": trilha, "rotulo": rotulos.rotulo_do_passo(comando, trilha), "tipo": tipo, "pede": pede,
+            "bloqueado": bloqueado, "confirmar": _confirmar(comando, tipo, p)}
+    faltando = documentos_etapas.faltando_da_trilha(p, trilha) if (p is not None and trilha and comando in _AVISA_DOCUMENTOS) else []
+    if faltando:       # rev10: ADVISORY. A missing document warns on the step of its stage and never blocks it
+        item["documentos_faltando"] = faltando
+        aviso = "Ainda faltam documentos desta etapa: " + "; ".join(faltando[:4]) + (f" e mais {len(faltando) - 4}" if len(faltando) > 4 else "") + ". Você pode continuar assim mesmo."
+        item["aviso_documentos"] = aviso      # its own field: `confirmar` stays the server's sentence for accept / close / danger
+    return item
 
 
 def _pode(evento: str, caller: Caller, p: Processo) -> bool:
@@ -166,16 +179,20 @@ def _da_proposta(p: Processo, caller: Caller, regras: Mapping[str, int], ocupant
 #: The happy path of each track, in order: the first of these that is legal from the current sub-stage is THE likely next step
 #: (`principal`); detours (credit refused, certificate with a finding, registry demand...) follow it as `secundario`.
 CAMINHO_FELIZ: dict[str, tuple[str, ...]] = {
-    "documentos": ("documentos_solicitados", "documentos_completos", "certidoes_emitidas", "documentos_aprovados_pelo_juridico"),
-    "contrato": ("minuta_enviada_para_aprovacao", "minuta_aprovada", "minuta_enviada_as_partes", "ccv_enviado_para_assinatura", "ccv_assinado"),
+    "documentos": ("documentos_solicitados", "documentos_completos", "documentos_conferidos", "certidoes_emitidas", "documentos_aprovados_pelo_juridico"),
+    "contrato": ("certidoes_do_contrato_emitidas", "certidoes_do_contrato_aprovadas", "minuta_enviada_para_aprovacao", "minuta_aprovada",
+                 "minuta_enviada_as_partes", "partes_de_acordo", "ccv_enviado_para_assinatura", "ccv_assinado", "certificado_de_assinatura_enviado"),
     "sinal": ("sinal_pago",),
-    "financiamento": ("simulacao_realizada", "analise_de_credito_iniciada", "credito_aprovado", "vistoria_agendada", "laudo_emitido",
-                      "analise_juridica_iniciada", "analise_juridica_concluida", "contrato_banco_enviado_ao_banco",
-                      "contrato_banco_em_analise_pelo_banco", "contrato_banco_aprovado", "itbi_guia_emitida", "itbi_pagamento_aguardado",
-                      "itbi_pago", "assinatura_banco_agendada", "contrato_banco_assinado"),
-    "escritura": ("minuta_da_escritura_recebida", "itbi_guia_emitida", "itbi_pagamento_aguardado", "itbi_pago", "escritura_agendada", "escritura_assinada"),
-    "registro": ("registro_protocolado", "registro_emolumentos_pagos", "registro_concluido"),
-    "encerramento": ("vendedor_pago", "chaves_agendadas", "chaves_entregues", "nota_fiscal_solicitada", "nota_fiscal_emitida"),
+    "financiamento": ("vistoria_agendada", "laudo_emitido", "analise_juridica_iniciada", "analise_juridica_concluida",
+                      "contrato_banco_enviado_ao_banco", "contrato_banco_em_analise_pelo_banco", "contrato_banco_aprovado",
+                      "assinatura_banco_agendada", "contrato_banco_assinado", "itbi_guia_emitida", "itbi_pagamento_aguardado", "itbi_pago",
+                      "financiamento_concluido", "itbi_e_registro_com_o_banco", "simulacao_realizada", "analise_de_credito_iniciada", "credito_aprovado"),
+    "escritura": ("minuta_da_escritura_recebida", "itbi_guia_emitida", "itbi_pagamento_aguardado", "itbi_pago", "escritura_agendada", "escritura_assinada",
+                  "escritura_devolvida_pelo_cartorio", "compradores_avisados_da_escritura"),
+    "registro": ("registro_feito_pelo_banco", "registro_protocolado", "registro_emolumentos_pagos", "registro_concluido",
+                 "registro_retirado_do_cartorio", "compradores_avisados_do_registro"),
+    "encerramento": ("contrato_devolvido_ao_banco", "vendedor_pago", "chaves_agendadas", "chaves_entregues", "notas_fiscais_concluidas",
+                     "nota_fiscal_solicitada", "nota_fiscal_emitida"),
 }
 SEM_VERSAO = "Envie primeiro o arquivo do contrato."
 
@@ -197,11 +214,17 @@ def _das_trilhas(p: Processo, caller: Caller, regras: Mapping[str, int], ultima_
             dec = t.machine.decide(tr.estado, ev, grants=caller.grants_do_dominio(), facts=declaradas)
             if dec.code == Code.MISSING_GRANT or dec.code not in (Code.OK, Code.GUARD_FAILED) or not _pode(ev, caller, p):
                 continue
+            if dec.code == Code.GUARD_FAILED and dec.failed_guard in pack.GUARDAS_DE_APLICABILIDADE:
+                continue          # rev10: the step does not exist for this sale (it is not "blocked", it is not there)
             bloqueado = _falta(dec.failed_guard) if dec.code == Code.GUARD_FAILED else None
             if ev in ("minuta_enviada_para_aprovacao", "minuta_aprovada") and ultima_versao is None and bloqueado is None:
                 bloqueado = SEM_VERSAO
             tipo = "principal" if (chave == principal and ev in feliz and i == 0) else "secundario"
-            out.append(_item(ev, chave, tipo, pede_do(ev, regras_itbi=regras, ultima_versao=ultima_versao), bloqueado, aal2=(ev == "minuta_aprovada"), p=p))
+            pede = pede_do(ev, regras_itbi=regras, ultima_versao=ultima_versao)
+            if ev == "contrato_banco_assinado" and ((p.composicao_final or {}).get("banco") in pack.BANCOS_COM_REGISTRO_DIGITAL):
+                # rev10: asked ONLY where the bank has both ways (Itau, Caixa); the other banks keep the physical path without a question
+                pede = [*pede, _p("registro_via", "enum", "data", False, "Como será o registro?", opcoes=pack.REGISTRO_VIAS)]
+            out.append(_item(ev, chave, tipo, pede, bloqueado, p=p))
     return out
 
 

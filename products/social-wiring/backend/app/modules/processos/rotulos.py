@@ -31,7 +31,13 @@ ESTADOS: dict[str, tuple[str, str]] = {
     "certidoes_emitidas": ("Certidões emitidas", "Certidões emitidas, falta o jurídico aprovar."),
     "certidao_positiva_em_analise": ("Certidão positiva em análise", "Uma certidão veio com apontamento e está em análise."),
     "aprovado_pelo_juridico": ("Aprovados pelo jurídico", "Documentos aprovados pelo jurídico."),
+    "documentos_conferidos": ("Documentos conferidos", "Documentos conferidos, falta emitir as certidões no contrato."),
     # --- contrato
+    "certidoes_a_emitir": ("Certidões a emitir", "Falta emitir as certidões para montar o contrato."),
+    "certidoes_do_contrato_emitidas": ("Certidões emitidas", "Certidões emitidas, falta o jurídico aprovar."),
+    "certidao_positiva_do_contrato_em_analise": ("Certidão positiva em análise", "Uma certidão veio com apontamento e está em análise."),
+    "de_acordo_das_partes": ("Partes de acordo", "As partes estão de acordo, falta enviar para assinatura."),
+    "certificado_enviado": ("Certificado enviado", "Contrato assinado e certificado de assinatura enviado às partes."),
     "em_redacao": ("Em redação", "Contrato em redação."),
     "aguardando_aprovacao": ("Aguardando aprovação", "Contrato esperando aprovação."),
     "devolvido_para_ajuste": ("Devolvido para ajuste", "Contrato devolvido para ajuste."),
@@ -46,7 +52,7 @@ ESTADOS: dict[str, tuple[str, str]] = {
     "documentacao_do_comprador": ("Documentos do comprador", "Reunindo os documentos do comprador para o banco."),
     "simulacao": ("Simulação feita", "Simulação feita, falta pedir a análise de crédito."),
     "analise_de_credito": ("Análise de crédito", "O banco está analisando o crédito."),
-    "credito_aprovado": ("Crédito aprovado", "Crédito aprovado, falta a avaliação do imóvel."),
+    "credito_aprovado": ("Crédito aprovado", "Crédito já aprovado, falta a avaliação do imóvel."),
     "credito_reprovado": ("Crédito reprovado", "O banco reprovou o crédito."),
     "avaliacao_vistoria_agendada": ("Vistoria agendada", "Vistoria do imóvel agendada."),
     "avaliacao_laudo_emitido": ("Laudo emitido", "Laudo da avaliação emitido, falta a análise jurídica."),
@@ -54,8 +60,9 @@ ESTADOS: dict[str, tuple[str, str]] = {
     "contrato_banco_em_confeccao": ("Contrato do banco em preparo", "Preparando o contrato do banco."),
     "contrato_banco_enviado_ao_banco": ("Contrato enviado ao banco", "Contrato enviado ao banco."),
     "contrato_banco_em_analise": ("Contrato em análise no banco", "O banco está analisando o contrato."),
-    "contrato_banco_aprovado": ("Contrato do banco aprovado", "Contrato do banco aprovado, falta a guia do ITBI."),
+    "contrato_banco_aprovado": ("Contrato do banco aprovado", "Contrato do banco aprovado, falta agendar a assinatura."),
     "assinatura_banco_agendada": ("Assinatura no banco agendada", "Assinatura do contrato do banco agendada."),
+    "contrato_banco_assinado": ("Contrato do banco assinado", "Contrato do banco assinado, falta a guia do ITBI."),
     # --- ITBI (financiamento e escritura)
     "itbi_guia_emitida": ("Guia do ITBI emitida", "Guia do ITBI emitida, falta mandar para pagamento."),
     "itbi_aguardando_pagamento": ("ITBI aguardando pagamento", "Esperando o pagamento do ITBI."),
@@ -65,20 +72,27 @@ ESTADOS: dict[str, tuple[str, str]] = {
     "documentos_da_escritura": ("Documentos da escritura", "Reunindo os documentos da escritura."),
     "minuta_com_escrevente": ("Escritura com o cartório", "Escritura em preparo no cartório."),
     "data_agendada": ("Data agendada", "Escritura agendada."),
-    "escritura_assinada": ("Escritura assinada", "Escritura assinada."),
+    "escritura_assinada": ("Escritura assinada", "Escritura assinada, falta o cartório devolver a escritura."),
+    "escritura_devolvida": ("Escritura devolvida", "Escritura de volta do cartório, falta avisar os compradores."),
+    "compradores_avisados_da_escritura": ("Compradores avisados", "Compradores avisados de que a escritura está pronta."),
     # --- registro
     "registro_a_protocolar": ("A protocolar", "Falta protocolar o registro no cartório."),
     "registro_protocolado": ("Protocolado", "Registro protocolado no cartório."),
     "registro_em_exigencia": ("Em exigência", "O cartório fez uma exigência."),
     "registro_emolumentos_pagos": ("Taxas pagas", "Taxas do registro pagas, esperando concluir."),
-    "registro_concluido": ("Registrado", "Imóvel registrado no nome do comprador."),
+    "registro_concluido": ("Registrado", "Imóvel registrado no nome do comprador, falta retirar no cartório."),
+    "registro_retirado": ("Retirado do cartório", "Registro retirado do cartório, falta avisar os compradores."),
+    "compradores_avisados_do_registro": ("Compradores avisados", "Compradores avisados de que o registro está pronto."),
+    "registro_com_o_banco": ("Registro com o banco", "O banco cuida do registro."),
     # --- encerramento
     "pagamento_aguardando_liberacao": ("Pagamento aguardando liberação", "Falta liberar o pagamento ao vendedor."),
+    "contrato_devolvido_ao_banco": ("Contrato devolvido ao banco", "Contrato devolvido ao banco, falta o banco pagar o vendedor."),
     "vendedor_pago": ("Vendedor pago", "Vendedor pago, falta combinar as chaves."),
     "chaves_agendadas": ("Chaves agendadas", "Entrega das chaves agendada."),
     "chaves_entregues": ("Chaves entregues", "Chaves entregues, falta pedir a nota fiscal."),
     "nota_fiscal_a_emitir": ("Nota fiscal a emitir", "Falta emitir a nota fiscal."),
-    "nota_fiscal_emitida": ("Nota fiscal emitida", "Nota fiscal emitida."),
+    "nota_fiscal_emitida": ("Nota fiscal emitida", "Nota fiscal emitida, falta emitir outra ou concluir."),
+    "encerramento_concluido": ("Encerramento concluído", "Chaves entregues e notas fiscais emitidas."),
 }
 
 #: The plain action of every event of the pack (edges + data events + cross-cutting + the manual correction).
@@ -95,7 +109,10 @@ EVENTOS: dict[str, str] = {
     "processo_arquivado": "Arquivar a venda", "processo_desarquivado": "Desarquivar a venda",
     # documentos
     "documentos_solicitados": "Documentos foram pedidos", "documentos_recebidos_parcialmente": "Chegou parte dos documentos",
-    "documentos_completos": "Documentos completos", "certidoes_emitidas": "Certidões emitidas",
+    "documentos_completos": "Documentos completos", "certidoes_emitidas": "Certidões emitidas", "documentos_conferidos": "Documentos conferidos",
+    "certidoes_do_contrato_emitidas": "Certidões emitidas", "certidao_positiva_do_contrato_encontrada": "Apareceu certidão positiva",
+    "certidao_positiva_do_contrato_analisada": "Certidão positiva analisada", "certidoes_do_contrato_aprovadas": "Certidões aprovadas pelo jurídico",
+    "partes_de_acordo": "As partes estão de acordo", "certificado_de_assinatura_enviado": "Certificado de assinatura enviado às partes",
     "certidao_positiva_encontrada": "Apareceu certidão positiva", "certidao_positiva_analisada": "Certidão positiva analisada",
     "documentos_aprovados_pelo_juridico": "Documentos aprovados",
     # contrato
@@ -112,23 +129,28 @@ EVENTOS: dict[str, str] = {
     "contrato_banco_enviado_ao_banco": "Contrato enviado ao banco", "contrato_banco_em_analise_pelo_banco": "Banco está analisando o contrato",
     "contrato_banco_aprovado": "Banco aprovou o contrato", "contrato_banco_reprovado": "Banco reprovou o contrato",
     "assinatura_banco_agendada": "Assinatura no banco agendada", "contrato_banco_assinado": "Contrato do banco assinado",
+    "documentos_do_comprador_pedidos": "Pedir de novo os documentos do comprador", "financiamento_concluido": "Concluir o financiamento",
+    "itbi_e_registro_com_o_banco": "O banco cuida do ITBI e do registro",
     # ITBI
     "itbi_guia_emitida": "Guia do ITBI emitida", "itbi_pagamento_aguardado": "Guia do ITBI enviada para pagamento",
     "itbi_vencido": "ITBI venceu", "itbi_pago": "ITBI foi pago",
     # escritura
     "minuta_da_escritura_recebida": "Escritura recebida do cartório", "escritura_agendada": "Escritura agendada",
-    "escritura_assinada": "Escritura assinada",
+    "escritura_assinada": "Escritura assinada", "escritura_devolvida_pelo_cartorio": "Escritura devolvida pelo cartório",
+    "compradores_avisados_da_escritura": "Compradores avisados da escritura",
     # registro
     "registro_protocolado": "Registro protocolado", "registro_exigencia_registrada": "Cartório fez uma exigência",
     "registro_exigencia_cumprida": "Exigência cumprida", "registro_emolumentos_pagos": "Taxas do registro pagas",
-    "registro_concluido": "Registro concluído",
+    "registro_concluido": "Registro concluído", "registro_retirado_do_cartorio": "Registro retirado do cartório",
+    "compradores_avisados_do_registro": "Compradores avisados do registro", "registro_feito_pelo_banco": "Registro feito pelo banco",
     # encerramento
+    "contrato_devolvido_ao_banco": "Contrato devolvido ao banco", "notas_fiscais_concluidas": "Notas fiscais concluídas",
     "vendedor_pago": "Vendedor foi pago", "chaves_agendadas": "Chaves agendadas", "chaves_entregues": "Chaves entregues",
     "nota_fiscal_solicitada": "Nota fiscal pedida", "nota_fiscal_emitida": "Nota fiscal emitida",
     # data / cross-cutting
     "campos_da_trilha_atualizados": "Dados da etapa atualizados", "proxima_acao_definida": "Próximo passo definido",
     "proxima_acao_removida": "Próximo passo removido", "comentario_adicionado": "Recado da equipe", "comentario_publicado": "Recado ao corretor",
-    "documento_anexado": "Arquivo enviado", "documento_vinculado": "Arquivo ligado a uma etapa",
+    "documento_anexado": "Arquivo enviado", "documento_vinculado": "Arquivo ligado a uma etapa", "documento_marcado": "Documento marcado",
     "acesso_concedido": "Acesso concedido", "acesso_revogado": "Acesso retirado", "apontamento_registrado": "Apontamento registrado",
     "apontamento_decidido": "Apontamento decidido", "subetapa_corrigida": "Etapa corrigida à mão", "financeiro_atualizado": "Financeiro atualizado",
     "minuta_pdf_acessado": "Arquivo do contrato aberto",
@@ -137,6 +159,7 @@ EVENTOS: dict[str, str] = {
 #: History titles (rev7 L12): what HAPPENED, in the past tense. `EVENTOS` is the button ("Cancelar a venda"); the history of a case
 #: reads "Venda cancelada". Only the events whose button is an imperative are listed; every other code's title is its `EVENTOS` label.
 TITULOS_DO_HISTORICO: dict[str, str] = {
+    "documentos_do_comprador_pedidos": "Documentos do comprador pedidos de novo",
     "proposta_avaliacao_iniciada": "Avaliação começou", "proposta_avaliada": "Proposta seguiu para a negociação",
     "proposta_devolvida_ao_corretor": "Proposta devolvida ao corretor", "proposta_reenviada": "Proposta reenviada",
     "contraproposta_do_vendedor_registrada": "Contraproposta do vendedor registrada",
@@ -145,7 +168,8 @@ TITULOS_DO_HISTORICO: dict[str, str] = {
     "processo_encerrado": "Venda encerrada", "processo_cancelado": "Venda cancelada", "processo_reaberto": "Venda reaberta",
     "processo_arquivado": "Venda arquivada", "processo_desarquivado": "Venda desarquivada",
     "minuta_enviada_para_aprovacao": "Contrato enviado para aprovação", "minuta_devolvida": "Contrato devolvido para ajuste",
-    "minuta_aprovada": "Contrato aprovado",
+    "minuta_aprovada": "Contrato aprovado", "financiamento_concluido": "Financiamento concluído",
+    "registro_retirado_do_cartorio": "Registro retirado do cartório", "partes_de_acordo": "As partes ficaram de acordo",
 }
 
 GUARDAS: dict[str, str] = {
@@ -156,6 +180,13 @@ GUARDAS: dict[str, str] = {
     "registro_concluido_ou_nao_financiado": "o registro do imóvel precisa estar concluído",
     "tem_motivo": "é preciso informar o motivo",
     "todas_as_trilhas_concluidas": "todas as etapas precisam estar concluídas, inclusive a nota fiscal",
+    "registro_retirado_ou_dispensado": "o registro precisa ter sido retirado do cartório",
+    # applicability facts (rev10): not preconditions; a step they refuse is hidden, never shown blocked
+    "fluxo_antigo_de_certidoes": "venda aberta antes de as certidões irem para o contrato", "fluxo_novo_de_certidoes": "venda com as certidões no contrato",
+    "registro_pela_one": "o registro é feito pela imobiliária", "registro_pelo_banco": "o banco cuida do ITBI e do registro",
+    "itbi_a_fazer": "o ITBI ainda não foi pago", "itbi_ja_pago": "o ITBI já foi pago",
+    "assinatura_do_banco_pendente": "o contrato do banco ainda não foi assinado", "assinatura_do_banco_feita": "o contrato do banco já foi assinado",
+    "devolve_ao_banco": "o contrato volta ao banco depois do registro", "sem_devolucao_ao_banco": "o contrato não volta ao banco",
 }
 
 CAMPOS: dict[str, str] = {
@@ -174,10 +205,11 @@ CAMPOS: dict[str, str] = {
     "pendencias": "Pendências", "previsao": "Previsão", "previsao_registro": "Previsão do registro", "protocolo": "Número do protocolo",
     "rodada": "Rodada", "usa_fgts": "Usa FGTS", "valor": "Valor", "valor_financiado": "Valor financiado", "vencimento": "Vencimento",
     "versao_gerada_em": "Versão gerada em", "versao_vigente": "Versão em vigor",
+    "registro_via": "Registro", "chaves_prazo_dias": "Dias até a entrega das chaves",
 }
 
 OPCOES: dict[str, str] = {
-    "aprovado_em_outro_lugar": "Já aprovado em outro lugar", "com_a_one": "Vai fazer com a imobiliária",
+    "app_do_banco": "No aplicativo do banco", "aprovado_em_outro_lugar": "Já aprovado em outro lugar", "com_a_one": "Pela One",
     "ja_aprovado_fora": "Já aprovado fora", "vai_fazer_com_a_one": "Vai fazer com a imobiliária",
     "ate_24h": "Em até 24 horas", "ate_48h": "Em até 48 horas", "data": "Em uma data", "na_assinatura": "Na assinatura",
     "na_entrega_das_certidoes_dos_vendedores": "Na entrega das certidões dos vendedores",
@@ -186,7 +218,7 @@ OPCOES: dict[str, str] = {
     "outro": "Outro", "santander": "Santander", "d4sign": "Assinatura eletrônica", "presencial": "Presencial",
     "a_vista": "À vista", "financiado": "Financiado", "fgts": "Com FGTS", "permuta": "Permuta", "parcelado": "Parcelado",
     "comprador": "Comprador", "vendedor": "Vendedor", "advogado_comprador": "Advogado do comprador",
-    "advogado_vendedor": "Advogado do vendedor", "interno": "Equipe interna",
+    "advogado_vendedor": "Advogado do vendedor", "interno": "Equipe interna", "fisico": "Físico", "digital": "Digital",
 }
 
 #: Names that are tracks (etapas) in the pack; their label is the plain word of the screens.
@@ -204,6 +236,7 @@ FALTA: dict[str, str] = {
     "registro_concluido_ou_nao_financiado": "Falta concluir o registro do imóvel.",
     "tem_motivo": "Falta informar o motivo.",
     "todas_as_trilhas_concluidas": "Faltam etapas a concluir, inclusive a nota fiscal.",
+    "registro_retirado_ou_dispensado": "Falta retirar o registro no cartório.",
 }
 
 
@@ -219,6 +252,17 @@ def frase_agora(codigo: str | None) -> str:
 
 def rotulo_evento(codigo: str) -> str:
     return EVENTOS.get(codigo) or _humano(codigo)
+
+
+# The same event can be a different task in a different track. Cash: the notary's clerk issues the ITBI guide, ours is to follow it up.
+ROTULO_POR_TRILHA: dict[tuple[str, str], str] = {
+    ("escritura", "itbi_guia_emitida"): "Receber a guia do ITBI do escrevente",
+    ("escritura", "itbi_pagamento_aguardado"): "Acompanhar o pagamento do ITBI",
+}
+
+
+def rotulo_do_passo(codigo: str, trilha: str | None) -> str:
+    return ROTULO_POR_TRILHA.get((trilha or "", codigo)) or rotulo_evento(codigo)
 
 
 def titulo_do_historico(codigo: str) -> str:

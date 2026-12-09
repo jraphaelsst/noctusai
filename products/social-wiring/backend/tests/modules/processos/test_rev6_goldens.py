@@ -103,7 +103,7 @@ def _percorrer() -> Colecao:
     relogio = [CLOCK]
     m = Mundo(clock=lambda: relogio[0], regras_itbi={"sao_paulo": 15})
     m.imoveis.append({"org_id": ORG, "codigo": "AP003", "titulo": "Sobrado 3", "bairro": "Vila Nova", "valor_tabela_centavos": 120_000_000, "corretor_principal": None})
-    for cod, titulo in (("AP011", "Sobrado 11"), ("AP012", "Cobertura 12")):
+    for cod, titulo in (("AP011", "Sobrado 11"), ("AP012", "Cobertura 12"), ("AP013", "Loft 13")):
         m.imoveis.append({"org_id": ORG, "codigo": cod, "titulo": titulo, "bairro": "Vila Nova", "valor_tabela_centavos": 100_000_000, "corretor_principal": None})
     vistos_proc: set[str] = set()
     vistos_trilha: set[tuple[str, str]] = set()
@@ -136,8 +136,8 @@ def _percorrer() -> Colecao:
         estado(j)
         return r
 
-    def registrar(imovel: str, forma: str, user: str = CORRETOR_A) -> Jornada:
-        comp = composicao_financiada() if forma in ("financiado", "fgts") else composicao_a_vista()
+    def registrar(imovel: str, forma: str, user: str = CORRETOR_A, banco: Optional[str] = None) -> Jornada:
+        comp = composicao_financiada(**({"banco": banco} if banco else {})) if forma in ("financiado", "fgts") else composicao_a_vista()
         r = m.post("", proposta(imovel_codigo=imovel, forma=forma, validade=fx(10), composicao=comp, comprador_nome="Helena Vasconcelos Teste"), user)
         assert r.status_code == 201, r.text
         c.cap("cmd_proposta_registrada", r)
@@ -220,6 +220,9 @@ def _percorrer() -> Colecao:
     r = m.post(f"/{j.pid}/comandos/acesso_revogado", {"user_id": CORRETOR_B, "expected_version": m.servico.carregar(ORG, j.pid).versao}, GILSON)
     assert r.status_code == 200, r.text
     c.cap("cmd_acesso_revogado", r)
+    m.ok(j.pid, "certidoes_do_contrato_emitidas", {"trilha": "contrato"})      # rev10: the contract opens on its certidoes
+    m.ok(j.pid, "certidoes_do_contrato_aprovadas", {"trilha": "contrato"})
+    estado(j)      # the contract in drafting, its file not sent yet (the step "Enviar contrato" is blocked only by the file)
     # the contract is files
     v = j.enviar_arquivo_do_contrato(nome="contrato-v1.pdf", cap=c.cap)
     c.cap("minuta", m.get(f"/{j.pid}/minuta", GILSON))
@@ -258,6 +261,9 @@ def _percorrer() -> Colecao:
     # ---- P8: the WHOLE cash sale (the escritura track, every state and command), straight to closed
     j8 = registrar("AP011", "a_vista")
     cmd(j8, "proposta_aceita")
+    ate(j8, "escritura", "escritura_devolvida_pelo_cartorio")      # rev10: the deed comes back, the buyers are told
+    ate(j8, "escritura", "compradores_avisados_da_escritura")
+    ate(j8, "encerramento", "notas_fiscais_concluidas")        # many invoices: the step that says there are no more
     fim(j8)
     assert j8.ficha()["estado"] == "encerrado"
     # ---- P9: financed, every detour: partial documents, certificate with a finding, contract returned, credit refused, bank refusal,
@@ -265,20 +271,35 @@ def _percorrer() -> Colecao:
     j9 = registrar("AP012", "financiado")
     cmd(j9, "proposta_aceita")
     ate(j9, "documentos", "documentos_recebidos_parcialmente")
-    ate(j9, "documentos", "certidao_positiva_encontrada")
-    ate(j9, "documentos", "certidao_positiva_analisada")
+    ate(j9, "contrato", "certidao_positiva_do_contrato_encontrada")      # rev10: the certidoes belong to the contract
+    ate(j9, "contrato", "certidao_positiva_do_contrato_analisada")
     ate(j9, "contrato", "minuta_devolvida")
     ate(j9, "financiamento", "credito_reprovado")
+    ate(j9, "financiamento", "documentos_do_comprador_pedidos")      # rev10: after a refusal the buyer's papers are asked again
     ate(j9, "financiamento", "contrato_banco_reprovado")
     ate(j9, "financiamento", "itbi_pagamento_aguardado")
     relogio[0] = CLOCK + timedelta(days=90)                      # the term (15 days) passed: the ficha carries the overdue flag
     f = m.get(f"/{j9.pid}", GILSON)
     assert any("itbi_vencido" in (t.get("flags") or []) for t in f.json()["data"]["trilhas"].values()), "o ITBI deveria estar vencido"
     c.cap("ficha_itbi_vencido", f)
-    c.cap("lista_itbi_vencido", m.get("", GILSON))
+    lista = m.get("", GILSON)
+    itens = lista.json()["data"]
+    assert any("itbi_vencido" in (i.get("flags") or []) for i in itens), "a lista deve mostrar o ITBI vencido"
+    assert lista.json()["meta"]["contadores"]["atrasados"] == 0, "venda aceita nao fica atrasada pelo prazo da proposta antiga"
+    c.cap("lista_itbi_vencido", lista)
     relogio[0] = CLOCK
     ate(j9, "registro", "registro_exigencia_registrada")
     ate(j9, "registro", "registro_exigencia_cumprida")
+
+    # ---- P10: financed at Itau with the DIGITAL registry: the bank does the ITBI and the registry after the signature
+    from app.modules.processos.passos import comandos_oferecidos as _oferecidos      # noqa: F401  (the list below is checked against it)
+    j10 = registrar("AP013", "financiado", banco="itau")
+    cmd(j10, "proposta_aceita")
+    ate(j10, "financiamento", "contrato_banco_aprovado")
+    cmd(j10, "assinatura_banco_agendada", trilha="financiamento")
+    cmd(j10, "contrato_banco_assinado", trilha="financiamento", corpo_extra={"data": {"registro_via": "digital"}})
+    cmd(j10, "itbi_e_registro_com_o_banco", trilha="financiamento")
+    ate(j10, "registro", "registro_feito_pelo_banco")
 
     # ---- refusals, each with its code
     v = m.servico.carregar(ORG, j2.pid).versao
@@ -303,7 +324,10 @@ def test_goldens_estao_em_dia():
     assert len(gerados) >= 60, f"poucos goldens ({len(gerados)}): o percurso nao cobriu a venda inteira"
     from app.modules.processos.passos import comandos_oferecidos
 
-    sem_golden = sorted(f"cmd_{c}" for c in comandos_oferecidos() if f"cmd_{c}" not in gerados)
+    # Offered ONLY to a sale opened before rev10 (its tracks started on the old states): a new sale never reaches them, so no golden can be walked
+    # to them; the seed replay tests (`test_rev10_*old_streams*`) are their proof.
+    so_de_venda_antiga = {"certidoes_emitidas", "certidao_positiva_encontrada", "certidao_positiva_analisada", "documentos_aprovados_pelo_juridico"}
+    sem_golden = sorted(f"cmd_{c}" for c in comandos_oferecidos() if f"cmd_{c}" not in gerados and c not in so_de_venda_antiga)
     assert not sem_golden, f"comandos que a lista pode oferecer e nao tem golden: {sem_golden}"
     for nome in ("doc_uploads", "doc_confirmar", "minuta_versoes", "ficha_itbi_vencido", "cmd_minuta_devolvida", "cmd_credito_reprovado"):
         assert nome in gerados, nome

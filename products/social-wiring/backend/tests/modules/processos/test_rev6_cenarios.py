@@ -97,8 +97,8 @@ def test_05_sinal_e_tres_entradas_em_marcos_diferentes(mundo):
 def test_06_credito_recusado_nova_simulacao_aprovado(mundo):
     j = novo(mundo, "TESTE 06 credito recusado")
     mundo.ok(j.pid, "proposta_aceita", {})
-    ate(j, "financiamento", "analise_de_credito")
-    j.ok("credito_reprovado", trilha="financiamento")
+    ate(j, "financiamento", "credito_aprovado")      # rev10: the financing opens with the credit already approved
+    j.ok("credito_reprovado", trilha="financiamento")      # ... and a refusal stays possible, as a correction
     assert j.ficha()["trilhas"]["financiamento"]["subetapa"]["codigo"] == "credito_reprovado"
     j.ok("simulacao_realizada", trilha="financiamento")
     j.ok("analise_de_credito_iniciada", trilha="financiamento")
@@ -110,10 +110,11 @@ def test_06_credito_recusado_nova_simulacao_aprovado(mundo):
 def test_07_certidao_com_problema_e_exigencia_do_cartorio(mundo):
     j = novo(mundo, "TESTE 07 certidao e exigencia")
     mundo.ok(j.pid, "proposta_aceita", {})
-    ate(j, "documentos", "certidoes_emitidas")
-    j.ok("certidao_positiva_encontrada", trilha="documentos")
-    assert j.ficha()["trilhas"]["documentos"]["subetapa"]["codigo"] == "certidao_positiva_em_analise"
-    j.ok("certidao_positiva_analisada", trilha="documentos")
+    ate(j, "contrato", "certidoes_a_emitir")       # rev10: the certidoes belong to the contract
+    j.ok("certidoes_do_contrato_emitidas", trilha="contrato")
+    j.ok("certidao_positiva_do_contrato_encontrada", trilha="contrato")
+    assert j.ficha()["trilhas"]["contrato"]["subetapa"]["codigo"] == "certidao_positiva_do_contrato_em_analise"
+    j.ok("certidao_positiva_do_contrato_analisada", trilha="contrato")
     ate(j, "registro", "registro_protocolado")
     j.ok("registro_exigencia_registrada", trilha="registro")
     j.ok("registro_exigencia_cumprida", trilha="registro")
@@ -132,9 +133,7 @@ def test_08_contrato_devolvido_tres_vezes_quatro_versoes_aprovacao_com_codigo_do
     j.enviar_arquivo_do_contrato(nome="contrato-v4.pdf")
     j.ok("minuta_enviada_para_aprovacao", trilha="contrato")
     item = j.item("minuta_aprovada", trilha="contrato")
-    assert item["aal2"] is True and item["bloqueado"] is None and item["pede"][0]["padrao"] == 4
-    sem = mundo.comando(j.pid, "minuta_aprovada", {"trilha": "contrato", "versao_n": 4}, GILSON)
-    assert sem.status_code == 403 and sem.json()["code"] == "aal2_obrigatorio"                    # the gate is untouched
+    assert "aal2" not in item and item["bloqueado"] is None and item["pede"][0]["padrao"] == 4         # no second-factor flag any more
     j.ok("minuta_aprovada", trilha="contrato")
     m = mundo.get(f"/{j.pid}/minuta").json()["data"]
     assert m["vigente"]["versao_n"] == 4 and [v["versao_n"] for v in m["versoes"]] == [4, 3, 2, 1]

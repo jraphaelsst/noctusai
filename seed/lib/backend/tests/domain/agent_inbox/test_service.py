@@ -304,7 +304,7 @@ def test_send_hands_the_outbox_one_message_keyed_by_the_run(env):
     report = env.svc.run_next(env.quiet_handler, "w1", org_id=ORG_A)
     key = send_idem_key(report.run.run_id)
     assert report.finish.idem_key == key and report.finish.enqueued is True
-    assert list(env.sink.sent) == [f"{ORG_A}:{key}"] and env.sink.sent[f"{ORG_A}:{key}"]["draft"] == {"text": "hello"}
+    assert list(env.sink.sent) == [f"{ORG_A}:{key}"] and env.svc.resolve_send(ORG_A, report.run.run_id).draft == {"text": "hello"}
     stored = env.svc.runs(ORG_A, AGENT)[0]
     assert stored["enqueued_at"] is not None and stored["idem_key"] == key
     assert {"run_sent", "send_enqueued"} <= set(log_events(env))
