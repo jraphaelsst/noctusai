@@ -64,15 +64,17 @@ function Cartao({ item }: { item: ItemLead }) {
   );
 }
 
-function Quadro({ itens, so }: { itens: ItemLead[]; so: string | null }) {
+function Quadro({ itens, so, contagens }: { itens: ItemLead[]; so: string | null; contagens: Record<string, number> | null }) {
   const navigate = useNavigate();
+  // The number on a column is the SERVER's count of that stage when the board is the whole of 'Todos'/'Encerrados' (the page may hold only the
+  // first leads); under a search, a broker filter or the tasks tab those counts are not the board's population, so the loaded cards are counted.
   // Every stage of the funnel, the empty ones too (owner, 2026-12-08: the board shows the whole agreed process). A filter on the stage leaves that one column.
   const colunas = so ? ORDEM_SITUACOES.filter((s) => s === so) : COLUNAS_ABERTAS;
   return (
     <WorkBoard<ItemLead>
       testId="quadro-leads"
       countTestId={(id) => `quadro-contagem-${id}`}
-      columns={colunas.map((s) => { const cards = itens.filter((i) => i.situacao === s); return { id: s, label: SITUACOES[s].rotulo, color: SITUACOES[s].cor, count: String(cards.length), cards }; })}
+      columns={colunas.map((s) => { const cards = itens.filter((i) => i.situacao === s); return { id: s, label: SITUACOES[s].rotulo, color: SITUACOES[s].cor, count: String(contagens?.[s] ?? cards.length), cards }; })}
       getId={(i) => i.id}
       getStage={(i) => i.situacao}
       renderCard={(i) => <Cartao item={i} />}
@@ -140,7 +142,7 @@ export function ListaLeads({ aba, minhas = false, ativo = true }: { aba: AbaLead
       >
         {(x) => (
           <>
-            {visao === "kanban" ? <Quadro itens={x.itens} so={situacao || (aba === "encerrados" ? "encerrado" : null)} /> : (
+            {visao === "kanban" ? <Quadro itens={x.itens} contagens={aba !== "tarefas" && !q && !corretor ? x.contagens.situacoes : null} so={situacao || (aba === "encerrados" ? "encerrado" : null)} /> : (
               <>
                 <WorkListHead compact data-testid="cabecalho-lista">
                   <span>{minhas ? "O que fazer" : "Situação"}</span><span>Cliente</span><span>Etapa</span><span>Progresso</span><span>Corretor</span><span className="ws-num">Prazo</span>

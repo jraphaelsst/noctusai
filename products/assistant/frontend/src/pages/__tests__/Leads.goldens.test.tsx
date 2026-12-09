@@ -542,7 +542,10 @@ describe("other roles read the same screens (the lists are the server's goldens 
 
 describe("kanban", () => {
   it("the board shows every open stage in funnel order, the empty ones too", async () => {
-    setPreVendaApi(adaptador().api);
+    // a complete page (every lead of the org is on it): the server's counts are the cards' counts
+    const pagina = structuredClone(golden("lista_busca").response.body) as import("@/leads/types").ListaLeads;
+    for (const s of Object.keys(pagina.contagens.situacoes) as (keyof typeof pagina.contagens.situacoes)[]) pagina.contagens.situacoes[s] = pagina.itens.filter((i) => i.situacao === s).length;
+    setPreVendaApi({ ...adaptador().api, lista: async () => pagina });
     montarLeads("/leads/todos");
     await screen.findByTestId("lista-leads");
     clicar(screen.getByRole("button", { name: "Kanban" }));
@@ -552,5 +555,17 @@ describe("kanban", () => {
     const ordem = within(quadro).getAllByTestId(/^quadro-contagem-/).map((e) => e.getAttribute("data-testid")!.replace("quadro-contagem-", ""));
     expect(ordem).toEqual(["novo", "com_corretor", "conversando", "sem_resposta", "conferir", "visita_marcada", "visitou", "credito", "proposta"]);
     expect(within(quadro).getByTestId("quadro-contagem-novo")).toHaveTextContent("0");
+  });
+
+  it("the number on a column is the server's count even when the page holds only the first leads", async () => {
+    const base = adaptador().api;
+    const cheia = structuredClone(golden("lista_busca").response.body) as import("@/leads/types").ListaLeads;
+    cheia.contagens.situacoes = { ...cheia.contagens.situacoes, credito: 7 };
+    setPreVendaApi({ ...base, lista: async () => cheia });
+    montarLeads("/leads/todos");
+    await screen.findByTestId("lista-leads");
+    clicar(screen.getByRole("button", { name: "Kanban" }));
+    const quadro = await screen.findByTestId("quadro-leads");
+    expect(within(quadro).getByTestId("quadro-contagem-credito")).toHaveTextContent("7");
   });
 });
