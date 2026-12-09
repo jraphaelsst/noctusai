@@ -61,7 +61,18 @@ describe("every command of the lead module is classified", () => {
     expect(aplicarNaListaLeads(enc, params("encerrados"), reaberto)!.itens).toHaveLength(0);
     const fechado = dados("cmd_encerrar") as CasoLead;
     const vazia: ListaLeads = { ...listaCom(fechado.id, "novo"), itens: [] };
-    expect(aplicarNaListaLeads(vazia, params("encerrados"), fechado)!.itens.map((x) => x.id)).toEqual([fechado.id]);
+    const comFechado = aplicarNaListaLeads(vazia, params("encerrados"), fechado)!;
+    expect(comFechado.itens.map((x) => x.id)).toEqual([fechado.id]);
+    // the header counts the card the board now draws
+    expect(comFechado.contagens.situacoes.encerrado).toBe(vazia.contagens.situacoes.encerrado + 1);
+    expect(comFechado.contagens.abas.encerrados).toBe(vazia.contagens.abas.encerrados + 1);
+    expect(comFechado.contagens.abas.todos).toBe(vazia.contagens.abas.todos - 1);
+    // and a reopened lead entering "Todos" is counted there, and no longer among the ended
+    const vaziaTodos: ListaLeads = { ...listaCom(reaberto.id, "novo"), itens: [] };
+    const comReaberto = aplicarNaListaLeads(vaziaTodos, params("todos"), reaberto)!;
+    expect(comReaberto.itens.map((x) => x.id)).toEqual([reaberto.id]);
+    expect(comReaberto.contagens.situacoes[reaberto.situacao]).toBe(vaziaTodos.contagens.situacoes[reaberto.situacao] + 1);
+    expect(comReaberto.contagens.abas.todos).toBe(vaziaTodos.contagens.abas.todos + 1);
   });
 
   it("a reopened lead enters a PARTIAL 'Todos' page when it sorts before the page's last row, in its place; an older one is left to the refetch", () => {

@@ -52,6 +52,13 @@ export function aplicarNaListaLeads(old: ListaLeads | undefined, p: ParamsLista 
       abas.todos = Math.max(0, abas.todos + (encerrado(depois.situacao) ? -1 : 1));
     }
   }
+  if (!antes) {
+    // The lead was not in this read and now enters it (an ended lead entering "Encerrados", a reopened one entering "Todos"): the read's counters take it
+    // in too, or the board would draw a card its header does not count. Where it came from is the other side of the open/ended line.
+    s[depois.situacao] = (s[depois.situacao] ?? 0) + 1;
+    if (encerrado(depois.situacao)) { abas.encerrados += 1; abas.todos = Math.max(0, abas.todos - 1); }
+    else { abas.todos += 1; abas.encerrados = Math.max(0, abas.encerrados - 1); s.encerrado = Math.max(0, (s.encerrado ?? 0) - 1); }
+  }
   if (p.aba === "tarefas" && antes && !fica) abas.tarefas = Math.max(0, abas.tarefas - 1);
   return { ...old, itens, contagens: { abas, situacoes: s } };
 }
