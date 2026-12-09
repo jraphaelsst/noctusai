@@ -42,6 +42,8 @@ test("a coordenacao encerra um lead pelo menu do cartao: motivo + observacao, 'O
   const { page } = coord;
   await page.goto("/leads/todos");
   await vista(page, "Kanban");
+  // the list shows the newest 30 leads and other journeys leave many: find ours by its name
+  await page.getByRole("searchbox", { name: /Procurar cliente/ }).fill(nome);
   const cartao = page.locator(`[data-kanban-card-id="${casoId}"]`);
   await expect(cartao).toBeVisible({ timeout: 30_000 });
 
@@ -84,6 +86,7 @@ test("a coordenacao encerra um lead pelo menu do cartao: motivo + observacao, 'O
 
   // and Encerrados shows it with the reason
   await irParaAba(page, "encerrados");
+  await page.getByRole("searchbox", { name: /Procurar cliente/ }).fill(nome);
   const noEncerrados = page.locator(`[data-kanban-card-id="${casoId}"]`);
   await expect(noEncerrados).toBeVisible({ timeout: 20_000 });
   await expect(noEncerrados).toContainText("Desistiu de comprar");

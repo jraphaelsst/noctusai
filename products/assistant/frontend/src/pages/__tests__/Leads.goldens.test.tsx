@@ -386,8 +386,9 @@ describe("the list", () => {
     clicar(await screen.findByTestId("menu-cartao-encerrar"));
     const gaveta = await screen.findByRole("dialog");
     expect(within(gaveta).getByText("Por que está encerrando?")).toBeInTheDocument();
+    const outro = await within(gaveta).findByRole("radio", { name: "Outro" });
     expect(within(gaveta).getByLabelText("Observação (opcional)")).toBeInTheDocument();
-    clicar(within(gaveta).getByRole("radio", { name: "Outro" }));
+    clicar(outro);
     expect(within(gaveta).getByLabelText("Observação (obrigatória)")).toBeInTheDocument();
     expect(within(gaveta).getByRole("button", { name: "Encerrar" })).toBeDisabled();
     fireEvent.change(within(gaveta).getByLabelText("Observação (obrigatória)"), { target: { value: "Foi morar fora" } });
@@ -482,9 +483,9 @@ describe("Mais opções holds only what the card does not offer", () => {
     expect(await menu()).toEqual(["Mudar a data", "Encerrar", "Anotar"]);
   });
 
-  it("novo: the card asks for the broker, so the menu has only the note; a closed lead has the note and Reabrir stays on the card", async () => {
+  it("novo: the card asks for the broker, so the menu has the close (the coordination may now) and the note; a closed lead has the note and Reabrir stays on the card", async () => {
     await abrirFicha("ficha_novo");
-    expect(await menu()).toEqual(["Anotar"]);
+    expect(await menu()).toEqual(["Encerrar", "Anotar"]);
     cleanup();
     await abrirFicha("ficha_encerrado");
     expect(await menu()).toEqual(["Anotar"]);
