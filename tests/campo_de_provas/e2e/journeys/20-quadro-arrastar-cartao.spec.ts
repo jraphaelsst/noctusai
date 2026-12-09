@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { irParaAba, vista } from "../support/kanban";
+import { vista } from "../support/kanban";
 import { comoPessoa } from "../support/pessoas";
 import { Venda, como, PR, registrar } from "../support/venda";
 
@@ -81,7 +81,8 @@ test("venda: arrastar o cartao para a frente nao pede motivo, voltar pede; o cor
     await expect(corretor.page.locator(`[data-kanban-card-id="${pid}"]`).first()).not.toHaveAttribute("aria-roledescription", "sortable");
     const r = await como("corretor", "POST", `${PR}/${pid}/comandos/etapa_movida_manualmente`, { expected_version: depois.versao, etapa: "escritura" });
     expect(r.status).toBe(403);
-    await irParaAba(corretor.page, "vendas");
+    await corretor.page.goto("/processos/vendas");
+    await vista(corretor.page, "Kanban");
     await achar(corretor.page, meu(info));
     await expect(naColuna(corretor.page, pid, "documentos")).toBeVisible();
   } finally {
