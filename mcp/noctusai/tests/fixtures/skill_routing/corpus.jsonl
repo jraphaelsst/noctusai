@@ -186,3 +186,6 @@
 {"id": "neg-10", "prompt": "what time zone is Lisbon in?", "expected": []}
 {"id": "neg-11", "prompt": "qual a melhor posição para dormir?", "expected": []}
 {"id": "neg-12", "prompt": "fix the typo in the README title", "expected": []}
+{"id": "noc-client-discovery-1", "prompt": "antes de construir, faz a descoberta na operação do cliente e mapeia o processo", "expected": ["noc-client-discovery"]}
+{"id": "noc-client-discovery-2", "prompt": "quero entender como a equipe da imobiliária trabalha hoje e onde está o valor", "expected": ["noc-client-discovery"]}
+{"id": "noc-client-discovery-3", "prompt": "monta um conjunto de testes marcados por quem vai usar, client discovery", "expected": ["noc-client-discovery"]}
