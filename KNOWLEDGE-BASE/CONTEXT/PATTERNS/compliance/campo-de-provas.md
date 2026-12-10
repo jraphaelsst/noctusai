@@ -70,8 +70,8 @@ of its module (leads: group 3).
 
 Proof runs (what each one proves):
 - 48399299815: the first full 4-group run, green, 15.7 min wall.
-- 48421624373: a `grep` matching nothing: every group green (empty groups pass under a filter), `Verdict` red because the total is 0.
-- 48421629612: a full unfiltered run: all groups and `Verdict` green, 15.7 min wall.
+- 48421624373 and 48433130981 (merged head): a `grep` matching nothing: every group green (empty groups pass under a filter), `Verdict` red because the total is 0.
+- 48421629612 (15.7 min wall) and 48433135981 (merged head with 16-lead-credito and 19-novo-lead, 19.8 min wall, slow runner start: setup took 7-11 min vs ~5): a full unfiltered run, all groups and `Verdict` green.
 
 ## Blocking status
 
