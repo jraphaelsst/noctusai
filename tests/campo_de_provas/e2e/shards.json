@@ -1,0 +1,9 @@
+{
+  "_doc": "The journey groups the CI matrix runs in parallel (one full isolated stack per group). Every journeys/*.spec.ts is in EXACTLY one group (stack/shards.py check fails otherwise). Files inside a group keep this order; journeys that lean on each other stay in the same group. Balance = measured seconds per file, run 48370966405. 06-leads-regras-e-papeis must stay with a file that statically imports support/pessoas (it loads it with a dynamic import() that fails alone: SyntaxError) -- group 3 has 05/07/08/16.",
+  "groups": {
+    "1": ["15-kanban-anda.spec.ts"],
+    "2": ["01-proposta-nova.spec.ts", "02-acesso.spec.ts", "03-velocidade.spec.ts", "14-venda-pela-tela.spec.ts", "18-venda-icones-do-passo.spec.ts", "20-quadro-arrastar-cartao.spec.ts"],
+    "3": ["04-leads-entrada.spec.ts", "05-leads-fluxo.spec.ts", "06-leads-regras-e-papeis.spec.ts", "07-leads-volume.spec.ts", "08-leads-ficha-campanha.spec.ts", "16-prazos-com-relogio.spec.ts", "16-proposta-valores.spec.ts", "16-lead-credito.spec.ts", "19-novo-lead.spec.ts"],
+    "4": ["10-venda-do-inicio-ao-fim.spec.ts", "11-venda-contrato-e-aprovacao.spec.ts", "12-venda-recusa-cancela-reabre.spec.ts", "13-venda-concorrencia.spec.ts", "15-uso-do-dia-a-dia.spec.ts", "15-venda-aceite-bloqueado.spec.ts", "17-venda-por-caminho.spec.ts"]
+  }
+}
