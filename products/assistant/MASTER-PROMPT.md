@@ -80,3 +80,5 @@ frontend/src/pages/       Conexao (seed WhatsAppConnectionsPage organ), Dashboar
 
 S4 labelling page (+ append-only labels), S5 LGPD artefacts + retention job,
 S6 probe/personal line instances (devops). Owner-gated: pairing the personal number, the ToS risk acceptance.
+
+- **Processos: Arquivar / Desarquivar (2026-12-10).** The owner's item in "Mais acoes" of the case page (shown when the server says `pode.arquivar` / `pode.desarquivar`, also on ended cases): a required reason, then a toast and back to the list; an archived case offers "Desarquivar" (`processo_arquivado` / `processo_desarquivado`).

@@ -72,6 +72,10 @@ export interface Caso {
   /** The clerk of a cash sale as the server says it (`null` = none chosen); `podeEscrevente` = this person may set it on this sale. */
   escrevente?: { codigo: string; rotulo: string; nome: string | null } | null;
   podeEscrevente?: boolean;
+  /** The owner's archiving: what the server says (`pode.arquivar` / `pode.desarquivar`), never inferred from the role. */
+  arquivado?: boolean;
+  podeArquivar?: boolean;
+  podeDesarquivar?: boolean;
   /** The financing bank ("Agente financeiro") of the latest proposal; `null` for a cash sale or when the server does not carry it. */
   banco: string | null;
   /** The stage the case is in now (opens first in "Etapas"). */
@@ -171,6 +175,7 @@ export function montarCaso(ficha: ProcessoFicha | undefined, status: ProcessoSta
       concorrentes: ficha.concorrentes?.length ?? 0,
       proximaAcao: proximaAcaoDe(ficha),
       escrevente: ficha.escrevente ?? null, podeEscrevente: !!ficha.pode?.definir_escrevente,
+      arquivado: !!ficha.arquivado, podeArquivar: !!ficha.pode?.arquivar, podeDesarquivar: !!ficha.pode?.desarquivar,
     };
   }
   if (status) {

@@ -31,7 +31,8 @@ GRANT_RESPONSAVEL = "processos.responsavel"   # rev8: the one user responsible f
 GRANT_POS_VENDA = "processos.pos_venda"       # rev8: the one user responsible once the keys were handed over (the post-sale responsible)
 GRANT_DONO = "processos.dono"      # rev6: lifts an org admin to `dono` in this module (identidade.resolver_papel)
 #: org-level settings stored as grants: they say WHO a role is for the module, not what a user may do, so `/eu` does not list them
-GRANTS_DE_CONFIGURACAO = frozenset({GRANT_RESPONSAVEL, GRANT_POS_VENDA})
+GRANT_AVISOS_IMPLANTACAO = "processos.avisos_implantacao"   # implantacao mode: its holder(s) receive EVERY notice instead of the intended recipient (org-level setting, data)
+GRANTS_DE_CONFIGURACAO = frozenset({GRANT_RESPONSAVEL, GRANT_POS_VENDA, GRANT_AVISOS_IMPLANTACAO})
 
 # --------------------------------------------------------------------------- caller + context
 

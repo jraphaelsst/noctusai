@@ -255,6 +255,8 @@ export interface ProcessoFicha {
   progresso?: Progresso | null;
   versao: number;
   versao_minuta: number | null;
+  /** The owner's archiving (server): the case is in no list and read-only; only `desarquivar` is accepted. */
+  arquivado?: boolean;
   fase: Fase;
   /** The state inside the phase: `cancelado` / `recusada` / `desistida` / `preterida` all sit in `fase: "cancelado"` (why it ended). */
   estado?: string;
@@ -283,7 +285,7 @@ export interface ProcessoFicha {
   concorrentes: { processo_id: string; lado_atual: string; valor_proposto_centavos: number }[];
   participantes_total: number;
   nao_vistos: number;
-  pode: { aprovar_minuta: boolean; exportar_pasta: boolean; conceder_acesso: boolean; encerrar: boolean; definir_escrevente?: boolean };
+  pode: { aprovar_minuta: boolean; exportar_pasta: boolean; conceder_acesso: boolean; encerrar: boolean; definir_escrevente?: boolean; arquivar?: boolean; desarquivar?: boolean };
   agora: Agora | null;
   passos_possiveis: Passo[];
 }
