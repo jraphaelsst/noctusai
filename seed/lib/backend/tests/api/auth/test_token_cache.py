@@ -8,6 +8,7 @@ KB § PATTERNS/backend/request-path-latency.md
 from __future__ import annotations
 
 import asyncio
+import threading
 import time
 import uuid
 from types import SimpleNamespace
@@ -34,12 +35,22 @@ def _jwt(exp_in: float | None = 3600, sub: str = "u1") -> str:
 class _Auth:
     def __init__(self, user=None, exc=None, delay=0.0):
         self.calls = 0
+        self.in_flight = 0
+        self.max_in_flight = 0
+        self._lock = threading.Lock()
         self._user, self._exc, self._delay = user, exc, delay
 
     def get_user(self, token):
-        self.calls += 1
-        if self._delay:
-            time.sleep(self._delay)
+        with self._lock:
+            self.calls += 1
+            self.in_flight += 1
+            self.max_in_flight = max(self.max_in_flight, self.in_flight)
+        try:
+            if self._delay:
+                time.sleep(self._delay)
+        finally:
+            with self._lock:
+                self.in_flight -= 1
         if self._exc:
             raise self._exc
         return SimpleNamespace(user=self._user)
@@ -207,8 +218,10 @@ class TestTheDependencyDoesNotBlockTheLoop:
         assert client.auth.calls == 1 and len(built) == 1
 
     def test_slow_provider_calls_overlap_instead_of_serialising(self):
-        """3 concurrent requests with a 0.3 s provider round-trip finish in ~0.3 s,
-        not ~0.9 s (the measured staircase) — the sync call is off the event loop."""
+        """3 concurrent requests with a 0.3 s provider round-trip run their provider calls
+        at the same time, not one after another (the measured staircase): the sync call is off
+        the event loop. Overlap is asserted structurally (all 3 calls in flight together), not by
+        wall time, which flaked on a loaded CI runner (0.72 s vs a 0.7 s bound, 2026-12-10)."""
         client = _client(user=_User(), delay=0.3)
         dep = make_get_current_user_ungated(lambda: client)
         toks = [_jwt(sub=f"s{i}") for i in range(3)]
@@ -216,11 +229,9 @@ class TestTheDependencyDoesNotBlockTheLoop:
         async def go():
             return await asyncio.gather(*(dep(authorization=f"Bearer {t}") for t in toks))
 
-        t0 = time.perf_counter()
         out = asyncio.run(go())
-        elapsed = time.perf_counter() - t0
         assert len(out) == 3 and client.auth.calls == 3
-        assert elapsed < 0.7, f"serialised: {elapsed:.2f}s"
+        assert client.auth.max_in_flight == 3, f"serialised: max {client.auth.max_in_flight} in flight"
 
     def test_each_validator_has_its_own_cache(self):
         a = make_get_current_user_ungated(lambda: _client(user=_User()))
