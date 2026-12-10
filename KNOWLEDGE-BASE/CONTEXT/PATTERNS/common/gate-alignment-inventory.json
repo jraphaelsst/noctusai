@@ -4213,7 +4213,7 @@
    "construction": "KB § PATTERNS/frontend/product-internal-wiring.md § 2c (page owns its CRUD; the keeper message carries the fix + marker)",
    "gate": "keeper:check-config-sem-tela",
    "telemetry": "cli exit wrapper -> guard-events.ndjson",
-   "branch": "pending:keeper:check-config-sem-tela",
+   "branch": "chore/keeper-config-sem-tela",
    "gates": [
     "keeper:check-config-sem-tela"
    ]
