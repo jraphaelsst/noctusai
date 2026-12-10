@@ -9113,6 +9113,82 @@ def check_http_call_without_timeout(repo_root: Path | None = None, paths: list[s
     return issues
 
 
+# ---------------------------------------------------------------------------
+# Keeper: config_sem_tela (2026-12-10) -- an owner/admin CONFIGURATION or PERMISSION write endpoint that no frontend calls.
+# Same failure 3x in one day (assistant: pre_venda `PUT /equipe/{user_id}` role grants, `PUT /configuracao` lead config, processos
+# owner-only `processo_arquivado`), each fixed by hand-writing to the prod DB. It is `product-internal-wiring` ("a page owns its
+# CRUD") failing for settings. CONSTRUCTION: the keeper's own message + the owner Configuracoes screen (assistant); this is the
+# backstop. AST on the backend (config path segment OR owner-guard call OR owner-only role-table key), regex on the frontend
+# (`api.put(...)` first-argument resolution); predicate in `config_sem_tela_predicate.py`.
+# Escape: `# NOC-REMEDIATE[config-sem-tela]: <why>; tracked: <where> -- YYYY-MM-DD` on/above the handler. Awake products only.
+# RATCHET: `mcp/noctusai/tests/config_sem_tela_baseline.json` ({"entries": [key]}), shrink-only via `--refresh-config-sem-tela-baseline`.
+# KB § PATTERNS/frontend/product-internal-wiring.md § Settings need a screen.
+# ---------------------------------------------------------------------------
+
+_CST_BASELINE_REL = ("mcp", "noctusai", "tests", "config_sem_tela_baseline.json")
+
+
+def _cst_open(root: Path) -> list[Any]:
+    """Candidates with no screen and no marker (the ones that need a baseline entry or a fix)."""
+    from tools.noctus.dev.config_sem_tela_predicate import scan
+    return [c for c, ok in scan(root, _active_product_dirs(root / "products")) if not ok and not c.marked]
+
+
+def _cst_load_baseline(root: Path) -> list[str]:
+    try:
+        data = json.loads(root.joinpath(*_CST_BASELINE_REL).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [str(k) for k in data.get("entries", [])]
+
+
+def config_sem_tela_stale_baseline(repo_root: Path | None = None) -> list[str]:
+    """Baseline entries that are no longer open (a screen landed, a marker was added, or the endpoint is gone) -- shrink them."""
+    root = repo_root or REPO_ROOT
+    open_keys = {c.key for c in _cst_open(root)}
+    return [k for k in _cst_load_baseline(root) if k not in open_keys]
+
+
+def refresh_config_sem_tela_baseline(repo_root: Path | None = None) -> list[str]:
+    """Write the baseline. First run records today's open set; afterwards it only SHRINKS (entries still open are kept,
+    retired ones drop out) -- a new endpoint without a screen is never ratified here."""
+    root = repo_root or REPO_ROOT
+    open_keys = sorted(c.key for c in _cst_open(root))
+    path = root.joinpath(*_CST_BASELINE_REL)
+    new = [k for k in _cst_load_baseline(root) if k in set(open_keys)] if path.exists() else open_keys
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({
+        "_doc": "Shrink-only ratchet of check_config_sem_tela: owner/admin config or permission endpoints with no screen. "
+                "Refresh: python mcp/noctusai/cli.py --refresh-config-sem-tela-baseline. KB § PATTERNS/frontend/product-internal-wiring.md.",
+        "end_state": "empty -- every config/permission endpoint is edited from a screen, or carries a reasoned NOC-REMEDIATE[config-sem-tela] marker",
+        "entries": sorted(new),
+    }, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return sorted(new)
+
+
+def check_config_sem_tela(repo_root: Path | None = None) -> list[dict]:
+    """An owner/admin config or permission WRITE endpoint (or owner-only command) in an awake backend must be called by an
+    awake frontend, carry a reasoned `NOC-REMEDIATE[config-sem-tela]` marker, or be in the shrink-only baseline. Severity high."""
+    root = repo_root or REPO_ROOT
+    known = set(_cst_load_baseline(root))
+    issues: list[dict] = []
+    for c in _cst_open(root):
+        if c.key in known:
+            continue
+        issues.append({
+            "severity": "high",
+            "product": c.product,
+            "file": f"{c.file}:{c.line}",
+            "issue": (
+                f"`{c.key}` ({c.why}) has no screen: no awake frontend calls it, so changing it means writing to the prod DB by hand "
+                "(3x on 2026-12-10). Build the screen that edits it in the SAME change (`product-internal-wiring`: a page owns its CRUD), "
+                "or, when the screen is genuinely tracked elsewhere, mark the handler `# NOC-REMEDIATE[config-sem-tela]: <why>; tracked: "
+                "<branch/project/roadmap> -- YYYY-MM-DD`. Never add it to the baseline. KB § PATTERNS/frontend/product-internal-wiring.md § Settings need a screen."
+            ),
+        })
+    return issues
+
+
 # Metered seed LLM entry points: each records a `public.ai_usage` row whose agent_key / conversation_id come
 # ONLY from an enclosing `llm_usage_context(...)` scope (the HTTP middleware fills org/user/route, never the agent).
 _LLM_METERED_CALLS = frozenset({
@@ -20815,6 +20891,8 @@ def check_all_products() -> tuple[int, list]:
     # 2026-10-10: migration referenced by NUMBER in a test breaks on integrate-renumber (ratchet).
     all_issues.extend(check_migration_number_refs_in_tests())
     all_issues.extend(check_http_call_without_timeout())
+    # 2026-12-10: an owner/admin config/permission endpoint with no screen (ratchet) -- KB product-internal-wiring.
+    all_issues.extend(check_config_sem_tela())
     # 2026-08-11 (N=3: postcss, ws, react-router) — an EXACT npm `overrides`
     # entry is a fleet-wide freeze that buys nothing the lockfile does not.
     all_issues.extend(check_override_is_range())
