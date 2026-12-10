@@ -1,0 +1,23 @@
+{
+  "request": {
+    "body": {
+      "expected_version": 2,
+      "motivo_chave": "outro"
+    },
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/encerrar"
+  },
+  "response": {
+    "body": {
+      "campos": [
+        {
+          "chave": "motivo",
+          "mensagem": "Escolheu \"Outro\": conte o motivo na observação."
+        }
+      ],
+      "code": "observacao_obrigatoria",
+      "detail": "Escolheu \"Outro\": conte o motivo na observação."
+    },
+    "status": 422
+  }
+}

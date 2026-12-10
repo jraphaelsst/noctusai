@@ -69,7 +69,7 @@ class Colecao:
 def construir() -> dict[str, dict[str, Any]]:
     m = Mundo()
     g = Colecao()
-    m.configurar(motivos=[{"chave": "sem_interesse", "rotulo": "Sem interesse"}, {"chave": "comprou_outro", "rotulo": "Comprou com outra pessoa"}],
+    m.configurar(motivos=[{"chave": "sem_interesse", "rotulo": "Sem interesse"}, {"chave": "comprou_outro", "rotulo": "Comprou com outra pessoa"}, {"chave": "outro", "rotulo": "Outro"}],
                  entrada={"ativo": True, "desde": DESDE.isoformat(), "conferir_ate": "2026-12-07", "fontes": ["meta"], "responsavel_id": BR_A})
 
     g.cap("eu_coordenacao", m.get("/eu", COORD))
@@ -191,6 +191,7 @@ def construir() -> dict[str, dict[str, Any]]:
     g.cap("err_422_corretor", m.chamar("POST", f"/{novo}/comandos/designar", COORD, {"corretor_id": BR_INATIVO, "expected_version": versao(novo)}))
     m.ok(novo, "designar", {"corretor_id": BR_B}, COORD)
     g.cap("err_422_motivo", m.chamar("POST", f"/{novo}/comandos/encerrar", GERENTE, {"expected_version": versao(novo)}))
+    g.cap("err_422_observacao", m.chamar("POST", f"/{novo}/comandos/encerrar", COORD, {"motivo_chave": "outro", "expected_version": versao(novo)}))
     g.cap("err_422_data_passada", m.chamar("POST", f"/{novo}/comandos/marcar_visita", GERENTE, {"data": m.dia(-1), "expected_version": versao(novo)}))
     g.cap("err_422_volta_hoje", m.chamar("POST", f"/{novo}/comandos/tentar_depois", GERENTE, {"volta_em": m.dia(0), "expected_version": versao(novo)}))
     g.cap("err_422_campo", m.chamar("POST", f"/{novo}/comandos/salvar_perfil", GERENTE, {"campos": {"inexistente": "x"}, "expected_version": versao(novo)}))

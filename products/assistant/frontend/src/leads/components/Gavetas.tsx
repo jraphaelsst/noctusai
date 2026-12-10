@@ -69,7 +69,7 @@ const Opcao = ({ marcada, aoEscolher, children }: { marcada: boolean; aoEscolher
   </button>
 );
 
-function fechar(base: Base, texto: string) {
+function fechar(base: Pick<Base, "aoFechar" | "aoFeito">, texto: string) {
   return { onSuccess: () => { base.aoFechar(); base.aoFeito(texto); } };
 }
 
@@ -182,21 +182,31 @@ export function GavetaConversa(b: Base) {
 }
 
 // ---- Encerrar ----------------------------------------------------------------------------------------------------
-export function GavetaEncerrar(b: Base) {
+/** The reason that explains nothing by itself: choosing it makes the observation mandatory (the server refuses it empty too: `observacao_obrigatoria`). */
+const MOTIVO_OUTRO = "outro";
+/** What the close drawer needs: from a lead page it is a whole `Base`; from a board card only the command's way out (the reasons come from the configuration). */
+export type BaseEncerrar = Pick<Base, "rodar" | "aoFechar" | "aoFeito" | "inicial"> & { acao?: Acao };
+
+export function GavetaEncerrar(b: BaseEncerrar) {
   const formId = `enc-${useId().replace(/:/g, "")}`;
   const configuracao = useConfiguracaoLead();
-  const motivos = campo(b.acao, "motivo_chave")?.opcoes ?? configuracao.data?.motivos.map((m) => ({ valor: m.chave, rotulo: m.rotulo })) ?? [];
+  const motivos = (b.acao ? campo(b.acao, "motivo_chave")?.opcoes : undefined) ?? configuracao.data?.motivos.map((m) => ({ valor: m.chave, rotulo: m.rotulo })) ?? [];
   const [motivo, setMotivo] = useState(b.inicial ?? "");
   const [texto, setTexto] = useState("");
   const [erro, setErro] = useState<string | null>(null);
+  const [erroTexto, setErroTexto] = useState<string | null>(null);
   const semLista = motivos.length === 0;
+  const obrigatoria = !semLista && motivo === MOTIVO_OUTRO;
+  const faltaTexto = (semLista || obrigatoria) && !texto.trim();
   function enviar() {
     if (semLista ? !texto.trim() : !motivo) return setErro(semLista ? "Escreva por que está encerrando." : "Escolha o motivo.");
+    if (obrigatoria && !texto.trim()) return setErroTexto("Conte o motivo na observação.");
     setErro(null);
+    setErroTexto(null);
     b.rodar.run("encerrar", { ...(motivo ? { motivo_chave: motivo } : {}), ...(texto.trim() ? { motivo: texto.trim() } : {}) }, fechar(b, "Atendimento encerrado."));
   }
   return (
-    <Gaveta aberta aoFechar={b.aoFechar} titulo="Encerrar o atendimento" sujo={!!motivo || !!texto.trim()} formId={formId} principal="Encerrar" ocupado={b.rodar.isPending} bloquear={semLista ? !texto.trim() : !motivo}>
+    <Gaveta aberta aoFechar={b.aoFechar} titulo="Encerrar o atendimento" sujo={!!motivo || !!texto.trim()} formId={formId} principal="Encerrar" ocupado={b.rodar.isPending} bloquear={semLista ? !texto.trim() : !motivo || faltaTexto}>
       <form id={formId} noValidate className="grid gap-[18px]" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
         <Falha r={b.rodar} />
         {semLista ? (
@@ -208,12 +218,12 @@ export function GavetaEncerrar(b: Base) {
             <div className="grid gap-[7px] font-semibold">
               <span id={`${formId}-q`}>Por que está encerrando?</span>
               <div role="radiogroup" aria-labelledby={`${formId}-q`} className="grid gap-2">
-                {motivos.map((m) => <Opcao key={m.valor} marcada={motivo === m.valor} aoEscolher={() => { setMotivo(m.valor); setErro(null); }}>{m.rotulo}</Opcao>)}
+                {motivos.map((m) => <Opcao key={m.valor} marcada={motivo === m.valor} aoEscolher={() => { setMotivo(m.valor); setErro(null); setErroTexto(null); }}>{m.rotulo}</Opcao>)}
               </div>
               {erro ? <p role="alert" className="font-normal text-destructive">{erro}</p> : null}
             </div>
-            <Field id={`${formId}-t`} label="Quer contar mais? (se quiser)">
-              <textarea {...campoProps(`${formId}-t`)} className={TEXTAREA} value={texto} onChange={(e) => setTexto(e.target.value)} />
+            <Field id={`${formId}-t`} label={obrigatoria ? "Observação (obrigatória)" : "Observação (opcional)"} erro={erroTexto}>
+              <textarea {...campoProps(`${formId}-t`, erroTexto)} className={TEXTAREA} value={texto} onChange={(e) => { setTexto(e.target.value); setErroTexto(null); }} />
             </Field>
           </>
         )}

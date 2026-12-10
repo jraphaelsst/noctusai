@@ -3,7 +3,7 @@
   "groups": {
     "1": ["15-kanban-anda.spec.ts"],
     "2": ["01-proposta-nova.spec.ts", "02-acesso.spec.ts", "03-velocidade.spec.ts", "14-venda-pela-tela.spec.ts", "18-venda-icones-do-passo.spec.ts", "20-quadro-arrastar-cartao.spec.ts"],
-    "3": ["04-leads-entrada.spec.ts", "05-leads-fluxo.spec.ts", "06-leads-regras-e-papeis.spec.ts", "07-leads-volume.spec.ts", "08-leads-ficha-campanha.spec.ts", "16-prazos-com-relogio.spec.ts", "16-proposta-valores.spec.ts", "16-lead-credito.spec.ts", "19-novo-lead.spec.ts"],
+    "3": ["04-leads-entrada.spec.ts", "05-leads-fluxo.spec.ts", "06-leads-regras-e-papeis.spec.ts", "07-leads-volume.spec.ts", "08-leads-ficha-campanha.spec.ts", "16-prazos-com-relogio.spec.ts", "16-proposta-valores.spec.ts", "16-lead-credito.spec.ts", "19-novo-lead.spec.ts", "20-lead-encerrar-motivos.spec.ts"],
     "4": ["10-venda-do-inicio-ao-fim.spec.ts", "11-venda-contrato-e-aprovacao.spec.ts", "12-venda-recusa-cancela-reabre.spec.ts", "13-venda-concorrencia.spec.ts", "15-uso-do-dia-a-dia.spec.ts", "15-venda-aceite-bloqueado.spec.ts", "17-venda-por-caminho.spec.ts"]
   }
 }

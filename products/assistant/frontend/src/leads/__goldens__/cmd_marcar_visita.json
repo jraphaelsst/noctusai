@@ -63,6 +63,10 @@
                   {
                     "rotulo": "Comprou com outra pessoa",
                     "valor": "comprou_outro"
+                  },
+                  {
+                    "rotulo": "Outro",
+                    "valor": "outro"
                   }
                 ],
                 "tipo": "enum"

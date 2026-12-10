@@ -6,12 +6,13 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 import { WORK_CLASSES, WORK_PILL_TEXT, WORK_SIZES } from './tokens';
 import { WorkAvatar, StagePill, SegmentedProgress } from './atoms';
 import { WorkButton, WorkHeader, WORK_PAGE } from './primitives';
 import { WorkScreen } from './WorkScreen';
+import { WorkBoard } from './list';
 
 const DIR = __dirname;
 const css = readFileSync(join(DIR, 'workscreen.css'), 'utf8');
@@ -89,5 +90,32 @@ describe('work-screen sizes (markup)', () => {
     expect(container.querySelector('.ws-av')).not.toBeNull();
     expect(container.querySelector('.ws-pill')).not.toBeNull();
     expect(container.querySelectorAll('.ws-progress i')).toHaveLength(2);
+  });
+});
+
+describe('WorkBoard card menu slot', () => {
+  const columns = [{ id: 'a', label: 'A', color: '#000', count: '2', cards: [{ id: '1', nome: 'Ana' }, { id: '2', nome: 'Bia' }] }];
+  const board = (opened: string[], menu?: (c: { id: string; nome: string }) => React.ReactNode) => (
+    <WorkBoard columns={columns} getId={(c) => c.id} getStage={() => 'a'} renderCard={(c) => <b>{c.nome}</b>} cardMenu={menu} onOpen={(c) => opened.push(c.id)} />
+  );
+  it('draws the menu only on the cards that return one', () => {
+    render(board([], (c) => (c.id === '1' ? <button type="button">Menu {c.nome}</button> : null)));
+    expect(screen.getByText('Menu Ana')).toBeTruthy();
+    expect(screen.queryByText('Menu Bia')).toBeNull();
+  });
+  it('using the menu never opens the card, while the card itself still opens', () => {
+    const opened: string[] = [];
+    render(board(opened, (c) => <button type="button">Menu {c.nome}</button>));
+    const botao = screen.getByText('Menu Ana');
+    fireEvent.click(botao);
+    fireEvent.keyDown(botao, { key: 'Enter' });
+    fireEvent.keyDown(botao, { key: ' ' });
+    expect(opened).toEqual([]);
+    fireEvent.click(screen.getByText('Ana'));
+    expect(opened).toEqual(['1']);
+  });
+  it('without the slot nothing changes', () => {
+    render(board([]));
+    expect(screen.queryByTestId('work-card-menu')).toBeNull();
   });
 });

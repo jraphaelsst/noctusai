@@ -65,13 +65,21 @@ def lease_holder(root: Path) -> str | None:
 
 
 def stop_block_reason(owed: list[dict]) -> str:
-    lines = [f"- to session {n['requester'].get('session_id') or '?'} ({n['requester'].get('name') or 'unnamed'}): {n['text']}  [{n['slug']}]"
-             for n in owed]
+    """ONE message per requester (all its lines together), never one send per line."""
+    by: dict[str, list[dict]] = {}
+    for n in owed:
+        by.setdefault(n["requester"].get("session_id") or "?", []).append(n)
+    blocks = []
+    for sid, rows in by.items():
+        name = rows[0]["requester"].get("name") or "unnamed"
+        blocks.append(f"- to session {sid} ({name}), one message:\n"
+                      + "\n".join(f"    {n['text']}  [{n['slug']}]" for n in rows))
     return ("[noc-guard:steward-notices] You are the release steward and these outcome notices are not sent. A requester must "
-            "never learn of its landing/deploy by asking. For each: ListAgents to find the live peer for that session id, "
-            "SendMessage it the exact line, then run release_steward action=notices op=sent slug=<slug> (slug='*' clears all). "
-            "A requester that is offline is told by its own hook on its next prompt, so mark those sent only after you tried.\n"
-            + "\n".join(lines))
+            "never learn of its landing/deploy by asking. Per requester: ListAgents to find the live peer for that session id, "
+            "SendMessage it its lines in ONE message, then run release_steward action=notices op=sent slug=<slug> (slug='*' clears "
+            "all). Marking `sent` only clears YOUR obligation: a requester that is offline still sees its outcomes from its own "
+            "hook when it comes back. Outcomes of requests filed over 48 h ago are backlog and never listed here.\n"
+            + "\n".join(blocks))
 
 
 def requester_context(owed: list[dict]) -> str:
