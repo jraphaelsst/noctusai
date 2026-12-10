@@ -372,7 +372,7 @@ describe("the list", () => {
   });
 
   it("a board card has a menu that closes the lead with the SAME drawer, and never opens the lead", async () => {
-    const r = adaptador();
+    const r = adaptador({ ficha: "ficha_novo" });          // the command reads the case (its version) first
     setPreVendaApi(r.api);
     montarLeads("/leads/todos");
     await screen.findByTestId("lista-leads");
