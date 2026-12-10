@@ -55,6 +55,7 @@ class ProcessoRepo(Protocol):
     def purgar_idempotencia(self, horas: int = 24) -> int: ...
     def ler_permissoes(self, org_id: str, user_id: str) -> frozenset[str]: ...
     def listar_permissoes(self, org_id: str) -> dict[str, frozenset[str]]: ...
+    def definir_titulares(self, org_id: str, permissao: str, user_ids: Sequence[str], por: str) -> int: ...
     def listar_indice(self, org_id: str, *, imovel_codigo: Optional[str] = None, corretor_user_id: Optional[str] = None,
                       limite: int = 200) -> list[dict[str, Any]]: ...
     def listar_indice_abertos(self, org_id: str, *, teto: int = ABERTOS_TETO) -> tuple[list[dict[str, Any]], bool]: ...
@@ -106,6 +107,7 @@ class FakeProcessoRepo:
         self.comentarios: list[dict[str, Any]] = []
         self.idem: dict[tuple[str, str, str], dict[str, Any]] = {}
         self.permissoes: dict[tuple[str, str], set[str]] = {}
+        self.permissoes_eventos: list[dict[str, Any]] = []
         self.imoveis = imoveis or []
         self.fin: dict[str, dict[str, Any]] = {}
         self.fin_hist: list[dict[str, Any]] = []
@@ -156,6 +158,18 @@ class FakeProcessoRepo:
             if org == org_id and caps:
                 out.setdefault(user, set()).update(caps)
         return {u: frozenset(c) for u, c in out.items()}
+
+    def definir_titulares(self, org_id, permissao, user_ids, por):
+        with self._lock:
+            alvo = set(map(str, user_ids))
+            atuais = {u for (o, u), caps in self.permissoes.items() if o == org_id and permissao in caps}
+            for u in sorted(atuais - alvo):
+                self.permissoes[(org_id, u)].discard(permissao)
+                self.permissoes_eventos.append({"org_id": org_id, "user_id": u, "permissao": permissao, "acao": "permissao_revogada", "quem": por, "quando": _agora()})
+            for u in sorted(alvo - atuais):
+                self.permissoes.setdefault((org_id, u), set()).add(permissao)
+                self.permissoes_eventos.append({"org_id": org_id, "user_id": u, "permissao": permissao, "acao": "permissao_concedida", "quem": por, "quando": _agora()})
+            return len(atuais ^ alvo)
 
     def listar_indice(self, org_id, *, imovel_codigo=None, corretor_user_id=None, limite=200):
         rows = list((self.es.tables.get(INDICE) or {}).values()) if self.es is not None else []
@@ -381,6 +395,12 @@ class SupabaseProcessoRepo:
                 out.setdefault(str(r["user_id"]), set()).add(r["permissao"])
             return {u: frozenset(c) for u, c in out.items()}
         return dict(memoize_for_request(("processos.permissoes", str(org_id)), ler))
+
+    def definir_titulares(self, org_id, permissao, user_ids, por):
+        """Migration 412: the holders of ONE capability become exactly `user_ids`; the state rows and their append-only events
+        (`processo_permissoes_eventos`) are written in ONE transaction by the function, never one without the other."""
+        n = self.c.rpc("processo_permissoes_definir", {"p_org": org_id, "p_permissao": permissao, "p_users": list(user_ids), "p_por": por}).execute().data
+        return int(n or 0)
 
     def listar_indice(self, org_id, *, imovel_codigo=None, corretor_user_id=None, limite=200):
         q = self._t(INDICE).select("*").eq("org_id", org_id).eq("arquivado", False)       # migration 409: an archived case is in no enumeration
