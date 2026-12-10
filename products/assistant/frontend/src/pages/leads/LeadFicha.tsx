@@ -17,14 +17,15 @@ import { Estados } from "@/leads/components/Estados";
 import { GavetaDaAcao } from "@/leads/components/Gavetas";
 import { ProximoPasso } from "@/leads/components/ProximoPasso";
 import { PARAMS_TAREFAS, ehEquipe, leadKeys, useCasoLead, useConfiguracaoLead, useEuLead, useListaLeads, useRodarLead } from "@/leads/hooks";
-import type { CasoLead } from "@/leads/types";
+import type { CasoLead, CreditoLead, FormaPagamento } from "@/leads/types";
 
 export function voltarPara(): string {
   try { return `/leads/${window.sessionStorage.getItem("leads.aba") || "tarefas"}`; } catch { return "/leads/tarefas"; }
 }
 
 /** The state the Nova proposta form receives to pre-fill itself and to link the process back to this lead. */
-export interface EstadoProposta { lead: { id: string; nome: string; telefone: string | null; sugerida: CasoLead["proposta_sugerida"] } }
+/** `forma`: how the person pays as the lead knows it (sent with the link so the server can tell a cash proposal from a financed one); `credito`: the approval to carry into the proposal. */
+export interface EstadoProposta { lead: { id: string; nome: string; telefone: string | null; sugerida: CasoLead["proposta_sugerida"]; forma?: FormaPagamento | null; credito?: CreditoLead | null } }
 
 export default function LeadFicha() {
   const { id = "" } = useParams();
@@ -60,7 +61,7 @@ export default function LeadFicha() {
       <Estados q={caso} skeletonRows={3} vazio={null}>
         {(c) => {
           const ativo = eu.data?.ativo ?? false;
-          const irParaProposta = () => navigate("/processos/novo", { state: { lead: { id: c.id, nome: c.cliente.nome, telefone: c.cliente.telefone, sugerida: c.proposta_sugerida } } satisfies EstadoProposta });
+          const irParaProposta = (forma?: FormaPagamento) => navigate("/processos/novo", { state: { lead: { id: c.id, nome: c.cliente.nome, telefone: c.cliente.telefone, sugerida: c.proposta_sugerida, forma: forma ?? c.forma_pagamento ?? null, credito: c.credito ?? null } } satisfies EstadoProposta });
           const escolher = (comando: string) => (comando === "registrar_proposta" ? irParaProposta() : abrir(comando));
           const acaoAberta = aberta ? c.acoes.find((a) => a.comando === aberta.comando) : undefined;
           const pode = (cmd: string) => ativo && c.acoes.some((a) => a.comando === cmd);

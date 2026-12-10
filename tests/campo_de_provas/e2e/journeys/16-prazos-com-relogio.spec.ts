@@ -63,6 +63,14 @@ test("a venda: o passo que vence vira atrasado com os dias, aparece nas tarefas 
   try {
     await resp.page.goto("/processos");
     const linha = resp.page.getByTestId("lista-processos").locator(`a[href*="${pid}"]`).first();
+    // the list is paged (30 at a time, most urgent first): with many open sales in the run (and the Sao Paulo midnight can fall in the middle of it,
+    // giving this sale a later due day than the older ones) the sale sits on a later page -- the screen's own "Mostrar mais processos" brings it
+    const mais = resp.page.getByRole("button", { name: "Mostrar mais processos" });
+    for (let i = 0; i < 6 && !(await linha.isVisible()); i++) {
+      if (!(await mais.isVisible().catch(() => false))) { await resp.page.waitForTimeout(1_000); continue; }
+      await mais.click();
+      await resp.page.waitForTimeout(1_000);
+    }
     await expect(linha, "a venda esta em Minhas tarefas").toBeVisible({ timeout: 30_000 });
     await expect(linha.getByText(/Atrasad/i).first(), "a linha diz atrasado").toBeVisible();
   } finally { await resp.ctx.close(); }

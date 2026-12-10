@@ -110,7 +110,7 @@ def construir() -> dict[str, dict[str, Any]]:
     g.cap("ficha_encerrado", m.get(f"/{cid}", GERENTE))
     g.cap("lista_encerrados", m.get("?aba=encerrados", GERENTE))
     cmd("reabrir", {}, GERENTE)
-    cmd("registrar_proposta", {"processo_id": "00000000-0000-4000-8000-0000000000c3"}, GERENTE)
+    cmd("registrar_proposta", {"processo_id": "00000000-0000-4000-8000-0000000000c3", "forma_pagamento": "a_vista"}, GERENTE)
     g.cap("ficha_proposta", m.get(f"/{cid}", DONO))
 
     sem_visita = m.caso(imovel="AP002")
@@ -149,6 +149,33 @@ def construir() -> dict[str, dict[str, Any]]:
     g.cap("lista_busca", m.get("?aba=todos&q=AP001", DONO))
     g.cap("numeros", m.get("/numeros", DONO))
 
+    # the credit stage: asked (waits in its own column), approved with us, then the proposal; a refused one; already approved in the bank's app
+    def visitou(imovel: str) -> str:
+        c = m.caso(imovel=imovel)
+        m.ok(c, "designar", {"corretor_id": BR_A}, COORD)
+        m.ok(c, "marcar_visita", {"data": m.dia(0)}, GERENTE)
+        m.ok(c, "visita_resultado", {"aconteceu": True}, GERENTE)
+        return c
+
+    cred = visitou("AP001")
+    g.cap("err_409_proposta_sem_credito", m.chamar("POST", f"/{cred}/comandos/registrar_proposta", GERENTE,
+                                                  {"processo_id": "00000000-0000-4000-8000-0000000000c4", "forma_pagamento": "financiado", "expected_version": versao(cred)}))
+    cmd("pedir_credito", {}, GERENTE, caso=cred)
+    g.cap("ficha_credito", m.get(f"/{cred}", GERENTE))
+    g.cap("err_409_proposta_esperando_credito", m.chamar("POST", f"/{cred}/comandos/registrar_proposta", GERENTE,
+                                                        {"processo_id": "00000000-0000-4000-8000-0000000000c4", "expected_version": versao(cred)}))
+    cmd("recusar_credito", {"proximo": "tentar_de_novo", "volta_em": m.dia(3)}, GERENTE, caso=cred)
+    m.relogio.avancar(days=3)
+    g.cap("lista_tarefas_credito", m.get("?aba=tarefas", GERENTE))
+    cmd("aprovar_credito", {}, GERENTE, caso=cred)
+    g.cap("ficha_credito_aprovado", m.get(f"/{cred}", GERENTE))
+    cmd("registrar_proposta", {"processo_id": "00000000-0000-4000-8000-0000000000c4", "forma_pagamento": "financiado"}, GERENTE, "cmd_registrar_proposta_financiada", caso=cred)
+    banco = visitou("AP001")
+    cmd("credito_ja_aprovado", {}, GERENTE, caso=banco)
+    recusado = visitou("AP001")
+    m.ok(recusado, "pedir_credito", {}, GERENTE)
+    cmd("recusar_credito", {"proximo": "pagar_a_vista"}, GERENTE, "cmd_recusar_credito_a_vista", caso=recusado)
+
     g.cap("put_configuracao", m.chamar("PUT", "/configuracao", DONO, {"versao_base": 1, "conteudo": {"ativo": True, "motivos": [{"chave": "sem_interesse", "rotulo": "Sem interesse"}]}}))
     g.cap("put_equipe", m.chamar("PUT", f"/equipe/{LEITOR}", DONO, {"papeis": ["gerencia"]}))
 
@@ -175,6 +202,7 @@ def construir() -> dict[str, dict[str, Any]]:
     g.cap("lead_reentrada", m.chamar("POST", "/leads", GERENTE, {"nome": "Cliente Manual", "telefone": "(11) 98888-0202", "origem": "site"}))
     g.cap("err_422_origem", m.chamar("POST", "/leads", COORD, {**lead_novo, "origem": "nao-existe"}))
     g.cap("err_403_leitor_nao_cria", m.chamar("POST", "/leads", LEITOR, lead_novo))
+
     return g.itens
 
 

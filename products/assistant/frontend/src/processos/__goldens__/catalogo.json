@@ -8,7 +8,7 @@
     "status": 200,
     "body": {
       "data": {
-        "versao_catalogo": "2026-12-08.1",
+        "versao_catalogo": "2026-12-09.1",
         "fases": [
           "proposta",
           "em_andamento",
@@ -89,6 +89,24 @@
           {
             "valor": "com_a_one",
             "rotulo": "Pela One"
+          }
+        ],
+        "escreventes": [
+          {
+            "valor": "dorival",
+            "rotulo": "Dorival"
+          },
+          {
+            "valor": "antonio",
+            "rotulo": "Antônio"
+          },
+          {
+            "valor": "do_cliente",
+            "rotulo": "Escrevente do cliente"
+          },
+          {
+            "valor": "outro",
+            "rotulo": "Outro"
           }
         ],
         "sinal_vencimentos": [

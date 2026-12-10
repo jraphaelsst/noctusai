@@ -69,6 +69,9 @@ export interface Caso {
   composicaoInicial: Composicao | null;
   /** Sinal, Entrada, FGTS and the financing balance of the agreed (else the latest) proposal, as `[label, text]`; empty when the server does not carry it. */
   valoresDoPagamento: [string, string][];
+  /** The clerk of a cash sale as the server says it (`null` = none chosen); `podeEscrevente` = this person may set it on this sale. */
+  escrevente?: { codigo: string; rotulo: string; nome: string | null } | null;
+  podeEscrevente?: boolean;
   /** The financing bank ("Agente financeiro") of the latest proposal; `null` for a cash sale or when the server does not carry it. */
   banco: string | null;
   /** The stage the case is in now (opens first in "Etapas"). */
@@ -167,6 +170,7 @@ export function montarCaso(ficha: ProcessoFicha | undefined, status: ProcessoSta
       etapaAtual: ficha.regua?.find((e) => e.estado === "em_andamento")?.trilha ?? null,
       concorrentes: ficha.concorrentes?.length ?? 0,
       proximaAcao: proximaAcaoDe(ficha),
+      escrevente: ficha.escrevente ?? null, podeEscrevente: !!ficha.pode?.definir_escrevente,
     };
   }
   if (status) {

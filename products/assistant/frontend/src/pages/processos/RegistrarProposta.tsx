@@ -18,13 +18,14 @@ import type { Imovel } from "@/processos/types";
 import { useRodarLead } from "@/leads/hooks";
 import type { EstadoProposta } from "@/pages/leads/LeadFicha";
 import { ConfirmarValor, valorForaDaTabela } from "@/processos/components/ConfirmarValor";
+import { EscreventeCampos, erroDoEscrevente, escreventeVazio, toEscrevente, type EscreventeState } from "@/processos/components/Escrevente";
 import { linhasDoPagamento } from "@/processos/valores";
 import {
   ComposicaoForm, Escolhas, SEED_GRANDE, composicaoVazia, toComposicao, validarComposicao, type ComposicaoState, type ErrosComposicao,
 } from "@/processos/components/ComposicaoForm";
 import { Alerta, Btn, Estados, FOCO, Field, INPUT, ListSkeleton, Meta, PAGE, TEXTAREA, campoProps, cx, useAoAbrir, useDebounced } from "@/processos/components/ui";
 
-type Erros = ErrosComposicao & { imovel?: string; corretor?: string; comprador?: string; tel?: string; doc?: string; validade?: string };
+type Erros = ErrosComposicao & { escrevente?: string; imovel?: string; corretor?: string; comprador?: string; tel?: string; doc?: string; validade?: string };
 type Passo = 1 | 2 | 3 | 4;
 
 const reais = (c: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(c / 100);
@@ -33,11 +34,11 @@ const PASSOS: [Passo, string][] = [[1, "Imóvel"], [2, "Comprador"], [3, "Pagame
 /** Which server field belongs to which field on screen. */
 const CAMPO_DO_SERVIDOR: Record<string, keyof Erros> = {
   imovel_codigo: "imovel", comprador_nome: "comprador", comprador_telefone: "tel", comprador_documento: "doc", validade: "validade",
-  banco: "banco", banco_texto: "bancoTexto", origem_financiamento: "origem", credito_aprovado_origem: "credito", valor_proposto_centavos: "valor",
+  banco: "banco", banco_texto: "bancoTexto", origem_financiamento: "origem", credito_aprovado_origem: "credito", valor_proposto_centavos: "valor", escrevente: "escrevente",
 };
 const ORDEM: [keyof Erros, string][] = [
   ["imovel", "np-imovel-busca"], ["corretor", "np-corretor"], ["comprador", "np-comprador"], ["tel", "p-tel"], ["doc", "p-doc"], ["valor", "np-pag-valor"], ["sinal", "np-pag-sinal"], ["sinalVenc", "np-pag-sinal-venc"],
-  ["sinalData", "np-pag-sinal-data"], ["entradas", "np-pag-ent-0"], ["entradasMarco", "np-pag-ent-0-marco"], ["entradasData", "np-pag-ent-0-data"], ["banco", "np-pag-banco"], ["bancoTexto", "np-pag-banco-texto"], ["origem", "np-pag-origem"], ["credito", "np-pag-credito"], ["validade", "p-validade"],
+  ["sinalData", "np-pag-sinal-data"], ["entradas", "np-pag-ent-0"], ["entradasMarco", "np-pag-ent-0-marco"], ["entradasData", "np-pag-ent-0-data"], ["banco", "np-pag-banco"], ["bancoTexto", "np-pag-banco-texto"], ["origem", "np-pag-origem"], ["credito", "np-pag-credito"], ["escrevente", "np-pag-escrevente-nome"], ["validade", "p-validade"],
 ];
 /** The step a field lives in (a server refusal sends the person back to it). */
 const PASSO_DO_CAMPO = (k: string): Passo => (k === "corretor" ? 4 : k === "imovel" ? 1 : k === "comprador" || k === "tel" || k === "doc" ? 2 : 3);
@@ -47,6 +48,16 @@ const Opcional = ({ onClick, children }: { onClick: () => void; children: React.
     <Plus className="h-4 w-4" aria-hidden="true" />{children}
   </button>
 );
+
+/**
+ * The credit question of the sale form ("Crédito já aprovado?") starts answered when the lead already recorded it, so the person is not asked twice:
+ * `app_do_banco` (approved in the bank's own app) or `com_a_one` (approved through the agency). It is only a starting answer; the form's own answer wins.
+ */
+function creditoInicial(lead: NonNullable<Partial<EstadoProposta>["lead"]> | null): string {
+  const credito = lead?.credito;
+  if (!credito?.aprovado || !credito.origem) return "";
+  return credito.origem === "banco" ? "app_do_banco" : "com_a_one";
+}
 
 export default function RegistrarProposta() {
   useAoAbrir("Nova proposta");
@@ -79,7 +90,8 @@ export default function RegistrarProposta() {
   const [tel, setTel] = useState("");
   const [doc, setDoc] = useState("");
   const [maisComprador, setMaisComprador] = useState(false);
-  const [comp, setComp] = useState<ComposicaoState>(composicaoVazia());
+  const [comp, setComp] = useState<ComposicaoState>(() => ({ ...composicaoVazia(), credito: creditoInicial(lead) }));
+  const [escrevente, setEscrevente] = useState<EscreventeState>(escreventeVazio());
   const [validade, setValidade] = useState("");
   const [obs, setObs] = useState("");
   const [comValidade, setComValidade] = useState(false);
@@ -112,7 +124,7 @@ export default function RegistrarProposta() {
   /** Links the new process to the lead. A failure keeps the process (already created) and offers only this step again. */
   function vincular(processoId: string) {
     if (!lead) return;
-    ligar.run("registrar_proposta", { processo_id: processoId }, {
+    ligar.run("registrar_proposta", { processo_id: processoId, ...(lead.forma ? { forma_pagamento: lead.forma } : {}) }, {
       onSuccess: () => navigate(`/leads/${lead.id}`, { state: { mensagem: "Proposta registrada e ligada ao lead." } }),
     });
   }
@@ -140,6 +152,8 @@ export default function RegistrarProposta() {
     }
     if (p === 3) {
       Object.assign(e, validarComposicao(comp, datasComposicao.current));
+      const eEscrevente = comp.via === "escritura" ? erroDoEscrevente(escrevente) : null;
+      if (eEscrevente) e.escrevente = eEscrevente;
       if (validadeInvalida.current) e.validade = "A data da validade não está certa. Use dia/mês/ano, a partir de hoje, por exemplo 25/12/2026.";
       else if (validade && validade < hojeIso()) e.validade = "A validade não pode ser uma data que já passou.";
     }
@@ -192,6 +206,7 @@ export default function RegistrarProposta() {
       ...(staff && corretorEfetivo ? { corretor_user_id: corretorEfetivo } : {}),
       ...(tel ? { comprador_telefone: toE164(tel) } : {}),
       ...(doc ? { comprador_documento: doc } : {}),
+      ...(comp.via === "escritura" && escrevente.codigo ? { escrevente: toEscrevente(escrevente) } : {}),     // cash only: a financed sale never carries it
     };
     registrar.mutate({ body, key: keyFor(body) }, {
       onSuccess: (r) => {
@@ -313,7 +328,7 @@ export default function RegistrarProposta() {
         {passo === 3 ? (
           <div className="space-y-6">
             {catalogo.data ? (
-              <ComposicaoForm id="np-pag" value={comp} onChange={(c) => { setComp(c); setPerguntarValor(false); }} erros={erros} catalogo={catalogo.data} datasInvalidas={datasComposicao} guiado valorTabela={imovel?.valor_tabela_centavos}
+              <ComposicaoForm id="np-pag" value={comp} onChange={(c) => { setComp(c); setPerguntarValor(false); if (c.via !== "escritura") setEscrevente(escreventeVazio()); }} erros={erros} catalogo={catalogo.data} datasInvalidas={datasComposicao} guiado valorTabela={imovel?.valor_tabela_centavos}
                 extraDetalhesAberto={comValidade || comObs || !!validade || !!obs || !!erros.validade}
                 extraDetalhes={
                   <div className="flex flex-wrap items-start gap-x-6 border-t border-border pt-4">
@@ -329,6 +344,7 @@ export default function RegistrarProposta() {
                   </div>
                 } />
             ) : catalogo.showSkeleton ? <ListSkeleton rows={2} /> : <Alerta>Não consegui carregar as opções de pagamento. Atualize a página e tente de novo.</Alerta>}
+            {catalogo.data && comp.via === "escritura" ? <EscreventeCampos id="np-pag" value={escrevente} onChange={setEscrevente} catalogo={catalogo.data} erro={erros.escrevente} /> : null}
           </div>
         ) : null}
 
@@ -342,6 +358,7 @@ export default function RegistrarProposta() {
                 ["Pagamento", <>{comp.via === "financiamento_bancario" ? "Financiado" : "À vista"}{validade ? <span className="block text-sm font-normal text-muted-foreground">vale até {fData(validade)}</span> : null}{obs.trim() ? <span className="block text-sm font-normal text-muted-foreground">{obs.trim()}</span> : null}</>],
                 ...(comp.via === "financiamento_bancario" ? [["Banco (agente financeiro)", <>{nomeDoBanco(comp.banco, comp.bancoTexto, catalogo.data?.bancos) ?? "—"}</>] as [string, React.ReactNode]] : []),
                 ...linhasValores.map((l) => [l.rotulo, <>{l.valor}{l.quando ? <span className="block text-sm font-normal text-muted-foreground">{l.quando}</span> : null}</>] as [string, React.ReactNode]),
+                ...(comp.via === "escritura" && escrevente.codigo ? [["Escrevente", <>{escrevente.codigo === "outro" ? escrevente.nome.trim() : (catalogo.data?.escreventes ?? []).find((o) => o.valor === escrevente.codigo)?.rotulo}</>] as [string, React.ReactNode]] : []),
                 ...(staff && nomeCorretor ? [["Corretor", <>{nomeCorretor}</>] as [string, React.ReactNode]] : []),
               ] as [string, React.ReactNode][]).map(([rotulo, valor]) => (
                 <div key={rotulo} className="flex justify-between gap-4 border-b border-border py-[9px] last:border-0">

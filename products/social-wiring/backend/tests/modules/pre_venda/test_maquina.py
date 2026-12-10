@@ -208,7 +208,7 @@ def test_o_encerrado_nao_aceita_mais_nada_alem_de_reabrir_e_anotar(mundo):
     for cmd, body, user in (("designar", {"corretor_id": BR_B}, COORD), ("marcar_visita", {"data": mundo.dia(1)}, GERENTE),
                             ("continuar_conversa", {"proximo_passo": "x", "volta_em": mundo.dia(1)}, GERENTE), ("marcar_sem_resposta", {}, GERENTE),
                             ("tentar_depois", {"volta_em": mundo.dia(2)}, GERENTE), ("encerrar", {"motivo": "x"}, GERENTE),
-                            ("registrar_proposta", {"processo_id": PROC}, GERENTE), ("salvar_perfil", {"campos": {}}, GERENTE)):
+                            ("registrar_proposta", {"processo_id": PROC, "forma_pagamento": "a_vista"}, GERENTE), ("salvar_perfil", {"campos": {}}, GERENTE)):
         recusa(mundo, cid, cmd, body, user, 409, "transicao_invalida")
     assert mundo.ok(cid, "anotar", {"texto": "Ligou de volta"}, COORD)["situacao"] == "encerrado"
 
@@ -219,18 +219,18 @@ def test_o_encerrado_nao_aceita_mais_nada_alem_de_reabrir_e_anotar(mundo):
 def test_proposta_vale_sem_visita_e_tira_o_caso_deste_fluxo(mundo):
     cid = mundo.caso()
     mundo.ate_corretor(cid)
-    c = mundo.ok(cid, "registrar_proposta", {"processo_id": PROC}, GERENTE)
+    c = mundo.ok(cid, "registrar_proposta", {"processo_id": PROC, "forma_pagamento": "a_vista"}, GERENTE)
     assert c["situacao"] == "proposta" and c["processos"] == [PROC] and c["volta_em"] is None and c["tarefa"] is None and c["visitas"] == 0
-    recusa(mundo, cid, "registrar_proposta", {"processo_id": PROC}, GERENTE, 409, "transicao_invalida")
+    recusa(mundo, cid, "registrar_proposta", {"processo_id": PROC, "forma_pagamento": "a_vista"}, GERENTE, 409, "transicao_invalida")
     recusa(mundo, cid, "encerrar", {"motivo": "x"}, GERENTE, 409, "transicao_invalida")
     recusa(mundo, cid, "tentar_depois", {"volta_em": mundo.dia(3)}, GERENTE, 409, "transicao_invalida")
     outro = str(uuid.uuid4())
-    assert mundo.ok(cid, "registrar_proposta", {"processo_id": outro}, GERENTE)["processos"] == [PROC, outro]       # a second proposal is another process
+    assert mundo.ok(cid, "registrar_proposta", {"processo_id": outro, "forma_pagamento": "a_vista"}, GERENTE)["processos"] == [PROC, outro]       # a second proposal is another process
 
 
 def test_proposta_do_caso_novo_tambem_e_aceita(mundo):
     cid = mundo.caso()
-    assert mundo.ok(cid, "registrar_proposta", {"processo_id": PROC}, GERENTE)["situacao"] == "proposta"
+    assert mundo.ok(cid, "registrar_proposta", {"processo_id": PROC, "forma_pagamento": "a_vista"}, GERENTE)["situacao"] == "proposta"
 
 
 # ---------------------------------------------------------------- conferir (imported cases)
@@ -300,7 +300,7 @@ def test_o_importado_sem_corretor_tambem_pode_ser_encerrado_ou_receber_proposta(
     a, b = _importado(mundo), _importado(mundo)
     assert mundo.ler(a)["corretor"] is None
     assert mundo.ok(a, "encerrar", {"motivo": "x"}, GERENTE)["situacao"] == "encerrado"
-    assert mundo.ok(b, "registrar_proposta", {"processo_id": PROC}, GERENTE)["situacao"] == "proposta"
+    assert mundo.ok(b, "registrar_proposta", {"processo_id": PROC, "forma_pagamento": "a_vista"}, GERENTE)["situacao"] == "proposta"
 
 
 # ---------------------------------------------------------------- anotar / salvar_perfil / historico
@@ -363,7 +363,7 @@ def test_acoes_por_situacao_e_papel(mundo):
     assert [a["comando"] for a in mundo.ler(cid, COORD)["acoes"] if a.get("principal")] == ["designar"]
     mundo.ate_corretor(cid)
     assert nomes(COORD) == ["designar", "anotar", "salvar_perfil"]
-    assert nomes(GERENTE) == ["marcar_visita", "continuar_conversa", "marcar_sem_resposta", "tentar_depois", "encerrar", "registrar_proposta", "anotar", "salvar_perfil", "remarcar", "definir_passo"]
+    assert nomes(GERENTE) == ["marcar_visita", "continuar_conversa", "marcar_sem_resposta", "tentar_depois", "encerrar", "registrar_proposta", "pedir_credito", "credito_ja_aprovado", "anotar", "salvar_perfil", "remarcar", "definir_passo"]
     assert [a["rotulo"] for a in mundo.ler(cid, COORD)["acoes"]][0] == "Trocar o corretor"
     mundo.ok(cid, "marcar_visita", {"data": mundo.dia(1)}, GERENTE)
     assert "visita_resultado" in nomes(GERENTE) and "cliente_respondeu" not in nomes(GERENTE)

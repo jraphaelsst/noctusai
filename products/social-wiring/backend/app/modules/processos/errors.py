@@ -81,13 +81,14 @@ _MENSAGEM_DO_TIPO: dict[str, str] = {
 }
 
 
-def lista_422(erros: list[dict[str, Any]]) -> DomainError:
+def lista_422(erros: list[dict[str, Any]], mensagens: dict[str, str] | None = None) -> DomainError:
     """The 422 of a body that failed schema validation (rev6 § 1.13): `{code: campo_invalido, detail: <pt-BR>, campos: [{chave, mensagem}]}`.
-    A pt-BR message per pydantic error type (never its English text), the field path in `chave` (`composicao.sinal.valor_centavos`)."""
+    A pt-BR message per pydantic error type (never its English text), the field path in `chave` (`composicao.sinal.valor_centavos`).
+    `mensagens` = `{chave: pt-BR text}` for a field whose own sentence says more than its error type (a phone that is not a number)."""
     campos = []
     for e in erros:
         chave = ".".join(str(x) for x in (e.get("loc") or ()) if x != "body")
-        campos.append({"chave": chave, "mensagem": _MENSAGEM_DO_TIPO.get(str(e.get("type")), "Valor inválido.")})
+        campos.append({"chave": chave, "mensagem": (mensagens or {}).get(chave) or _MENSAGEM_DO_TIPO.get(str(e.get("type")), "Valor inválido.")})
     detalhe = campos[0]["mensagem"] if len(campos) == 1 else "Há campos com valor inválido."
     if len(campos) == 1 and campos[0]["chave"]:
         detalhe = f"{campos[0]['mensagem'][:-1]} em {campos[0]['chave']}."

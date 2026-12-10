@@ -68,6 +68,7 @@
             "nome": "Corretor A"
           },
           "valor_proposto_centavos": 100000000,
+          "escrevente": null,
           "etapa_principal": {
             "trilha": "cancelado",
             "rotulo": "Cancelado",
@@ -627,7 +628,8 @@
             "desarquivar": false,
             "ver_financeiro": true,
             "definir_responsavel_prazo": false,
-            "mover_etapa": false
+            "mover_etapa": false,
+            "definir_escrevente": false
           },
           "passos_possiveis": [],
           "agora": {

@@ -41,11 +41,18 @@ export function maskPhoneBR(value: string): string {
   return apply('(##) #####-####', d);
 }
 
-/** National digits → E.164 (`11999998888` → `+5511999998888`); `null` while incomplete (10 or 11 national digits). */
+/**
+ * The Brazilian numbering plan, the SAME rule the backend's `normalize_phone` applies (`noctusai_lib.primitives.phone._BR_NATIONAL`): a 2-digit
+ * area code 11-99, then a 9-digit mobile that starts with 9 or an 8-digit landline that starts with 2-5. A form that accepts less than the
+ * server (any 10 or 11 digits) lets "(11) 11111-1111" through and the server answers 422: keep the two in step.
+ */
+const BR_NATIONAL = /^[1-9][0-9](9[0-9]{8}|[2-5][0-9]{7})$/;
+
+/** National digits → E.164 (`11999998888` → `+5511999998888`); `null` while incomplete or not a number of the Brazilian plan. */
 export function toE164(value: string | null | undefined): string | null {
   let d = digitsOnly(value);
   if (d.startsWith('55') && d.length > 11) d = d.slice(2);
-  return d.length === 10 || d.length === 11 ? `+55${d}` : null;
+  return BR_NATIONAL.test(d) ? `+55${d}` : null;
 }
 
 export function isValidCpf(value: string): boolean {

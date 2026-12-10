@@ -26,8 +26,19 @@
 - **Botão "Marcar como perdida" no card do atendimento: APROVADO**, com **lista fixa de motivos** + observação livre (base para usar negócios perdidos como sinal). Em construção (slice `sw-atendimento-perder-ui`).
 - **Cenário de valorização (bloco iii): SÓ INTERNO até ser validado; depois debatemos mostrar ao cliente.**
 
+## 2026-12-09 — avaliação técnica da condição física
+
+- **Escopo escolhido:** rubric objetivo de condição física (padrão construtivo + estado de conservação), não o PTAM. Pedido do dono: "não baseado em opiniões, mas em pareceres técnicos", com **método oficial respeitado, coeficientes oficiais, métricas e métodos de cálculo**.
+- **Protocolo fotográfico padronizado** obrigatório, para resultado consistente e para vistorias de antes/depois comparáveis.
+- **Conteúdo organizado como curso** para formar os corretores: segue o método de `escola/`, mas **mora em `treinamento/`** (material interno da One).
+- **Calibração habilita o corretor:** exceção à regra da escola "teste nunca barra". Só a classificação de corretor calibrado alimenta o avaliador; a de não calibrado é gravada, marcada e aguarda revisão.
+- Resultado: [`condicao-fisica/SINTESE.md`](condicao-fisica/SINTESE.md) (decisões C1–C14 em aberto) e [`treinamento/GRADE.md`](treinamento/GRADE.md).
+
 ## Pendências do dono
 
 - Fazer login no Vista/Loft CRM para a exploração read-only do histórico.
 - Verificar se algum corretor da One está no CNAI.
 - (Futuro) Comprar NBR 14653-1/-2 e a norma IBAPE-SP para confirmar limiares [NV].
+- Decidir C1–C14 da síntese da condição física e aprovar a grade do curso.
+- Comprar o "Índice de Unidades Padronizadas" (IBAPE-SP) — sem ele não há padrão oficial de apartamento.
+- Consultar advogado sobre o valor de prova das fotos (hash/carimbo de tempo), cláusula de aceite e LGPD.

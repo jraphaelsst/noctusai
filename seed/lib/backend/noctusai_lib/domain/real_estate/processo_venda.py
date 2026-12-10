@@ -47,7 +47,7 @@ EVENTOS_DE_DADOS: tuple[str, ...] = (
 )
 #: Process-level events that are not state edges (they never move the process machine).
 EVENTOS_TRANSVERSAIS: tuple[str, ...] = (
-    "acesso_concedido", "acesso_revogado", "documento_vinculado", "contrato_versao_gerada", "apontamento_registrado", "apontamento_decidido",
+    "acesso_concedido", "acesso_revogado", "escrevente_definido", "documento_vinculado", "contrato_versao_gerada", "apontamento_registrado", "apontamento_decidido",
     "etapa_movida_manualmente",
 )
 #: A person dragged the sale's card to another stage of the board. It moves ONLY the card (the stage the board shows): no track, no sub-stage, no

@@ -24,6 +24,7 @@ DOCS, DOC_ACESSOS = "processo_documentos", "processo_documento_acessos"
 MINUTAS = "processo_minuta_versoes"
 PERMISSOES = "processo_permissoes"
 STREAM_TYPE = "processo_venda"
+ABERTOS_TETO = 1000   # open cases one read of `listar_indice_abertos` returns at most (the flag says more existed); 1 000 = one PostgREST page
 LOTE = 100          # ids per round trip of a batch read (an IN list / an RPC array stays small; 200 cases = 2 trips, never 200)
 
 
@@ -56,6 +57,7 @@ class ProcessoRepo(Protocol):
     def listar_permissoes(self, org_id: str) -> dict[str, frozenset[str]]: ...
     def listar_indice(self, org_id: str, *, imovel_codigo: Optional[str] = None, corretor_user_id: Optional[str] = None,
                       limite: int = 200) -> list[dict[str, Any]]: ...
+    def listar_indice_abertos(self, org_id: str, *, teto: int = ABERTOS_TETO) -> tuple[list[dict[str, Any]], bool]: ...
     def listar_indice_metricas(self, org_id: str, *, desde: Optional[str], teto: int) -> tuple[list[dict[str, Any]], bool]: ...
     def ids_do_participante(self, org_id: str, user_id: str) -> list[str]: ...
     def ids_arquivados(self, ids: Sequence[str]) -> set[str]: ...
@@ -160,6 +162,14 @@ class FakeProcessoRepo:
         out = [r for r in rows if r["org_id"] == org_id and not r.get("arquivado") and (imovel_codigo is None or r.get("imovel_codigo") == imovel_codigo)
                and (corretor_user_id is None or r.get("corretor_user_id") == corretor_user_id)]
         return sorted(out, key=lambda r: r["atualizado_em"], reverse=True)[:limite]
+
+    def listar_indice_abertos(self, org_id, *, teto=ABERTOS_TETO):
+        """PUBLIC. Every OPEN case of the org (not terminal, not archived), STALEST first, at most `teto`; the flag says more existed.
+        Never drops an open case in favour of a newer closed one. Reuse it as the open-cases source (reminders, the sales list)."""
+        rows = list((self.es.tables.get(INDICE) or {}).values()) if self.es is not None else []
+        out = sorted((r for r in rows if r["org_id"] == org_id and not r.get("arquivado") and not r["terminal"]),
+                     key=lambda r: (r["atualizado_em"], r["processo_id"]))
+        return out[:teto], len(out) > teto
 
     def listar_indice_metricas(self, org_id, *, desde=None, teto=1000):
         rows = list((self.es.tables.get(INDICE) or {}).values()) if self.es is not None else []
@@ -379,6 +389,15 @@ class SupabaseProcessoRepo:
         if corretor_user_id is not None:
             q = q.eq("corretor_user_id", corretor_user_id)
         return q.order("atualizado_em", desc=True).limit(limite).execute().data or []
+
+    def listar_indice_abertos(self, org_id, *, teto=ABERTOS_TETO):
+        """PUBLIC. Every OPEN case of the org (`terminal` false, not archived), STALEST first, at most `teto`; the flag says more existed.
+        Paged with the seed pager (PostgREST caps one read at 1 000 rows silently): ceil(n/1000) trips, never one per case."""
+        def pagina(a: int, b: int) -> Any:
+            return (self._t(INDICE).select("*").eq("org_id", org_id).eq("arquivado", False).eq("terminal", False)
+                    .order("atualizado_em").order("processo_id").range(a, b).execute().data)
+        rows = list(islice(iter_paged_rows(pagina, id_key="processo_id", label=f"processo_indice abertos org_id={org_id}"), teto + 1))
+        return rows[:teto], len(rows) > teto
 
     def listar_indice_metricas(self, org_id, *, desde=None, teto=1000):
         """Every case the metrics can need, MOST RECENT FIRST, at most `teto`; the flag says more existed (the caller must say so). The open

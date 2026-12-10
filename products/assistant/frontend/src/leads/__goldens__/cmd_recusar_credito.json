@@ -1,0 +1,238 @@
+{
+  "request": {
+    "body": {
+      "expected_version": 5,
+      "proximo": "tentar_de_novo",
+      "volta_em": "2026-12-18"
+    },
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/recusar_credito"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "acoes": [
+          {
+            "campos": [
+              {
+                "chave": "motivo_chave",
+                "obrigatorio": true,
+                "opcoes": [
+                  {
+                    "rotulo": "Sem interesse",
+                    "valor": "sem_interesse"
+                  },
+                  {
+                    "rotulo": "Comprou com outra pessoa",
+                    "valor": "comprou_outro"
+                  }
+                ],
+                "tipo": "enum"
+              },
+              {
+                "chave": "motivo",
+                "obrigatorio": false,
+                "tipo": "texto"
+              }
+            ],
+            "comando": "encerrar",
+            "rotulo": "Encerrar"
+          },
+          {
+            "campos": [],
+            "comando": "aprovar_credito",
+            "principal": true,
+            "rotulo": "Crédito aprovado"
+          },
+          {
+            "campos": [
+              {
+                "chave": "proximo",
+                "obrigatorio": true,
+                "opcoes": [
+                  {
+                    "rotulo": "Tentar de novo",
+                    "valor": "tentar_de_novo"
+                  },
+                  {
+                    "rotulo": "Pagar à vista",
+                    "valor": "pagar_a_vista"
+                  },
+                  {
+                    "rotulo": "Encerrar o atendimento",
+                    "valor": "encerrar"
+                  }
+                ],
+                "tipo": "enum"
+              },
+              {
+                "chave": "volta_em",
+                "obrigatorio": false,
+                "tipo": "data"
+              },
+              {
+                "chave": "motivo_chave",
+                "obrigatorio": false,
+                "opcoes": [
+                  {
+                    "rotulo": "Sem interesse",
+                    "valor": "sem_interesse"
+                  },
+                  {
+                    "rotulo": "Comprou com outra pessoa",
+                    "valor": "comprou_outro"
+                  }
+                ],
+                "tipo": "enum"
+              },
+              {
+                "chave": "motivo",
+                "obrigatorio": false,
+                "tipo": "texto"
+              }
+            ],
+            "comando": "recusar_credito",
+            "rotulo": "Crédito recusado"
+          },
+          {
+            "campos": [
+              {
+                "chave": "texto",
+                "obrigatorio": true,
+                "tipo": "texto_longo"
+              }
+            ],
+            "comando": "anotar",
+            "rotulo": "Anotar"
+          },
+          {
+            "campos": [
+              {
+                "chave": "campos",
+                "obrigatorio": false,
+                "tipo": "objeto"
+              }
+            ],
+            "comando": "salvar_perfil",
+            "rotulo": "Salvar perfil"
+          },
+          {
+            "campos": [
+              {
+                "chave": "volta_em",
+                "obrigatorio": true,
+                "tipo": "data"
+              }
+            ],
+            "comando": "remarcar",
+            "rotulo": "Mudar a próxima data"
+          },
+          {
+            "campos": [
+              {
+                "chave": "texto",
+                "obrigatorio": false,
+                "tipo": "texto"
+              }
+            ],
+            "comando": "definir_passo",
+            "rotulo": "Escrever o próximo passo"
+          }
+        ],
+        "atrasado_dias": 0,
+        "captador": null,
+        "caso_anterior_id": null,
+        "cliente": {
+          "nome": "Pessoa 6",
+          "telefone": "+5511900000000"
+        },
+        "corretor": {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "nome": "Corretor A"
+        },
+        "credito": {
+          "aprovado": false,
+          "aprovado_em": null,
+          "origem": null,
+          "recusas": 1
+        },
+        "encerramento": null,
+        "entrou_em": "2026-12-01T12:00:00+00:00",
+        "forma_pagamento": "financiado",
+        "historico": [
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:01+00:00",
+            "texto": "Crédito recusado. Vai tentar de novo em 18/12"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:00+00:00",
+            "texto": "Crédito pedido: aguardando a aprovação"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:00+00:00",
+            "texto": "A visita aconteceu"
+          },
+          {
+            "autor": "Gerente Teste",
+            "quando": "2026-12-01T12:00:00+00:00",
+            "texto": "Visita marcada para 15/12"
+          },
+          {
+            "autor": "Coord Teste",
+            "quando": "2026-12-01T12:00:00+00:00",
+            "texto": "Corretor escolhido: Corretor A"
+          },
+          {
+            "autor": "Sistema",
+            "quando": "2026-12-01T12:00:00+00:00",
+            "texto": "Lead recebido"
+          }
+        ],
+        "id": "00000000-0000-4000-8000-000000000001",
+        "imovel": {
+          "codigo": "AP001",
+          "referencia": "AP001",
+          "titulo": "Apartamento 3 quartos",
+          "valor_centavos": 45000000
+        },
+        "origem": {
+          "fonte": "meta",
+          "rotulo": "Meta"
+        },
+        "passo_livre": null,
+        "passo_padrao": "Cuidar do crédito",
+        "perfil": {},
+        "perfil_campanha": {
+          "imovel_visto": "Apartamento 3 quartos (AP001)"
+        },
+        "processos": [],
+        "proposta_sugerida": {
+          "cliente_id": "00000000-0000-4000-8000-000000000003",
+          "cliente_nome": "Pessoa 6",
+          "corretor_id": "00000000-0000-4000-8000-000000000002",
+          "corretor_nome": "Corretor A",
+          "imovel_codigo": "AP001",
+          "imovel_titulo": "Apartamento 3 quartos",
+          "valor_centavos": 45000000
+        },
+        "proximo_passo": null,
+        "reentrada_em": null,
+        "reentradas": 0,
+        "responsavel": null,
+        "rotulo": "Aprovação de crédito",
+        "situacao": "credito",
+        "situacao_desde": "2026-12-01T12:00:00+00:00",
+        "tarefa": null,
+        "terminal": false,
+        "versao": 6,
+        "visita_em": null,
+        "visitas": 1,
+        "volta_em": "2026-12-18"
+      }
+    },
+    "status": 200
+  }
+}
