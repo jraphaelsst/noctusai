@@ -129,6 +129,17 @@ Boot refuses (`LiveReplyConfigError`) when the switch is on and the WAHA base UR
 key or `ENCRYPTION_KEY` is missing. Messages older than `ASSISTANT_REPLY_MAX_AGE_SECONDS` (900)
 are not answered. Debounce: a conversation must be quiet for `ASSISTANT_REPLY_DEBOUNCE_SECONDS` (4 s) and its whole burst becomes ONE turn and ONE reply (one event per message, same outcome, `dados.lote`); one turn at a time per conversation (in-process lock). The attempt's event is written after the send, so a crash mid-reply can leave no row (`NOC-REMEDIATE[assistant-reply-claim-before-send]`).
 
+## Owner settings (`/configuracoes/leads`, `/configuracoes/processos`)
+
+Tabs shown only to the owner of each module (pre-venda `eu.papeis` has `dono`; processos `eu.papel == "dono"`); the server
+refuses anyone else's save with 403. **Leads**: Coordenação / Gerência switches per person (PUT `/api/pre-venda/equipe/{id}`,
+saved at once), closing reasons (add / rename / remove / reorder; the key is made from the label once) and the default
+responsible, saved as the whole stored configuration with `versao_base` (PUT `/api/pre-venda/configuracao`). **Processos**:
+default responsible of the steps, post-sale responsible and contract approvers, active staff only (PUT
+`/api/processos/configuracao`, `versao_base` = fingerprint of those grants; SW records each change in
+`processo_permissoes_eventos`). A 409 is shown next to "Salvar" and the typed changes stay. The "Modo implantação" switch
+waits for `feat/processos-implantacao-arquivar` (`NOC-REMEDIATE[processos-implantacao-config]`).
+
 ## Google connection (S7, migration 019)
 
 Settings tab `/configuracoes/google` (admin): Conectar / Desconectar, the connected account, the granted scopes and a

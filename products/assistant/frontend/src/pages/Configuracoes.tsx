@@ -1,14 +1,17 @@
 /**
  * `/configuracoes/*` -- settings, one tab per sub-route (the seed `SectionTabsPage`). Grows by adding an entry to
- * `SECTIONS`: a new tab is one object (`key` = the URL segment), nothing else changes. Today: Conta (read-only
- * identity of the signed-in user / org, from the SSO context).
+ * `SECTIONS`: a new tab is one object (`key` = the URL segment), nothing else changes. Conta (read-only
+ * identity of the signed-in user / org, from the SSO context), Google, and -- for the owner only -- Leads and Processos (module settings).
  */
-import { SectionTabsPage, type SectionTab } from "@noctusai/lib/components";
+import { lazy, Suspense } from "react";
+import { SectionTabsPage, WorkSkeleton, type SectionTab } from "@noctusai/lib/components";
 import { useEffectiveSSOContext } from "@noctusai/lib/design-system";
 import { useAuthStore } from "@noctusai/seed/infra";
-import { Link2, UserCircle } from "lucide-react";
+import { Link2, UserCircle, Users, Workflow } from "lucide-react";
 
+import { useEuLead } from "@/leads/hooks";
 import GoogleTab from "@/pages/GoogleTab";
+import { useEu } from "@/processos/hooks";
 
 function Item({ label, value }: { label: string; value: string }) {
   return (
@@ -31,11 +34,27 @@ function Conta() {
   );
 }
 
-const SECTIONS: SectionTab[] = [
-  { key: "conta", label: "Conta", icon: <UserCircle className="h-4 w-4" />, render: () => <Conta /> },
-  { key: "google", label: "Google", icon: <Link2 className="h-4 w-4" />, render: () => <GoogleTab /> },
-];
+const LeadsConfig = lazy(() => import("@/configuracoes/LeadsConfig"));
+const ProcessosConfig = lazy(() => import("@/configuracoes/ProcessosConfig"));
+const carregando = <WorkSkeleton rows={4} />;
 
 export default function Configuracoes() {
-  return <SectionTabsPage basePath="/configuracoes" title="Configurações" description="Ajustes da sua conta." sections={SECTIONS} />;
+  // "Leads" and "Processos" are the owner's (the server refuses anyone else's save with 403): each tab shows only to that module's owner.
+  const euLead = useEuLead();
+  const euProcessos = useEu();
+  // a deep link to /configuracoes/leads must not bounce to the first tab while "who am I" is still on its way
+  if (euLead.showSkeleton || euProcessos.showSkeleton) return carregando;
+  const sections: SectionTab[] = [
+    { key: "conta", label: "Conta", icon: <UserCircle className="h-4 w-4" />, render: () => <Conta /> },
+    { key: "google", label: "Google", icon: <Link2 className="h-4 w-4" />, render: () => <GoogleTab /> },
+    {
+      key: "leads", label: "Leads", icon: <Users className="h-4 w-4" />, visible: !!euLead.data?.papeis.includes("dono"),
+      render: () => <Suspense fallback={carregando}><LeadsConfig /></Suspense>,
+    },
+    {
+      key: "processos", label: "Processos", icon: <Workflow className="h-4 w-4" />, visible: euProcessos.data?.papel === "dono",
+      render: () => <Suspense fallback={carregando}><ProcessosConfig /></Suspense>,
+    },
+  ];
+  return <SectionTabsPage basePath="/configuracoes" title="Configurações" description="Ajustes da sua conta e, para o dono, dos leads e dos processos." sections={sections} />;
 }

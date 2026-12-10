@@ -73,7 +73,8 @@ backend/app/
   services/pairing.py     paired_at stamp/clear from WAHA session.status
 backend/migrations/       001-011 seed spine · 014/016 nav rows · 015 intake (connections, intake, events, writers) · 017 classifier (jobs, ai_outputs, enqueue trigger, record/sample RPCs) · 019 Google connection (oauth_credentials, oauth_states)
 frontend/src/pages/processos + src/processos/   Processos de venda UI, rev6: three screens (list, one case, Nova proposta); api.ts is the BFF adapter (tests swap it via setProcessosApi for `testing/goldens.ts`, which answers ONLY from the backend's `__goldens__/*.json`; the tests loop over those files, so a new golden is covered with no edit), hooks.ts key factory + cache writes, components/Passos.tsx renders buttons from the server's passos_possiveis (rev7: a date the field rejects blocks the step; an offer far from the list price asks once via components/ConfirmarValor.tsx; the form of payment of a counter-proposal is asked once, inside the composition)
-frontend/src/pages/       Conexao (seed WhatsAppConnectionsPage organ), Dashboard, Equipe, Configuracoes (+ the Google tab)
+frontend/src/pages/       Conexao (seed WhatsAppConnectionsPage organ), Dashboard, Equipe, Configuracoes (+ the Google tab; + the owner-only Leads and Processos tabs)
+frontend/src/configuracoes/   the owner's module settings: Leads (team roles, closing reasons, default responsible -> /api/pre-venda/equipe + /configuracao) and Processos (default + post-sale responsible, contract approvers -> /api/processos/configuracao); api.ts seam (tests swap it via setConfiguracoesApi), hooks.ts cache writes + 409 handling
 ```
 
 ## Not here (later slices)
