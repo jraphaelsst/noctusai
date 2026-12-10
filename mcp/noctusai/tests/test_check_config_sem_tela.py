@@ -173,3 +173,18 @@ class TestRealTree:
         for k in ("social-wiring:PUT /api/assistant/pre-venda/equipe/{}", "social-wiring:PUT /api/assistant/pre-venda/configuracao",
                   "social-wiring:CMD processo_arquivado"):
             assert k in entries
+
+
+class TestRoleLabelMapsAreNotCommandTables:
+    """18281f344 regression: `PAPEL_DO_DESTINATARIO` (notice key -> human-readable recipient LABEL, used in a message prefix) and
+    `_PAPEL_DO_ORG_ROLE` (org role -> role name) hold "dono" as a prose/translated value, not an owner-only command gate."""
+
+    def test_label_map_with_dono_values_is_not_flagged(self, tmp_path):
+        _w(tmp_path, "products/sw/backend/app/avisos.py", '''
+PAPEL_DO_DESTINATARIO: dict[str, str] = {
+    "responsavel_mudou": "responsável da etapa", "etapa_mudou": "corretor",
+    "minuta_aprovada": "dono", "proposta_registrada": "dono",
+}
+_PAPEL_DO_ORG_ROLE = {"owner": "dono", "admin": "admin"}
+''')
+        assert check_config_sem_tela(repo_root=tmp_path) == []

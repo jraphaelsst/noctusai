@@ -34,13 +34,14 @@ CONFIG_SEGMENTS = frozenset({"configuracao", "configuracoes", "equipe", "papeis"
 OWNER_GUARDS = frozenset({"is_dono", "is_owner", "proibido", "require_owner", "require_dono", "exige_dono", "somente_dono", "owner_only"})
 WRITE_VERBS = frozenset({"put", "post", "patch", "delete"})
 OWNER_VALUES = frozenset({"dono", "owner"})
-_ROLE_TABLE_RE = re.compile(r"ACESSO|PERMISS|PAPEL|PAPEIS|ROLE|AUTORIZ|OWNER|DONO", re.IGNORECASE)
+# ACCESS tables only: a PAPEL_*/ROLE_* map is a label/translation ("dono" as prose), never an owner-only command gate.
+_ROLE_TABLE_RE = re.compile(r"ACESSO|PERMISS|AUTORIZ", re.IGNORECASE)
 MARKER_RE = re.compile(r"NOC-REMEDIATE\[config-sem-tela\]:\s*(?P<why>.{8,}?);\s*tracked:\s*(?P<where>\S.*?)\s*(?:—|--)\s*\d{4}-\d{2}-\d{2}")
 _ROUTE_HINT_RE = re.compile(r"@\w+\.(?:put|post|patch|delete)\(")
 _ROUTE_WORD_RE = re.compile(
     r"@\w+\.(?:put|post|patch|delete)\(\s*[\"'][^\"'\n]*(?:configura|equipe|papeis|permissoes|config)"
     r"|\b(?:is_dono|is_owner|proibido|require_owner|require_dono|exige_dono|somente_dono|owner_only)\b")
-_TABLE_HINT_RE = re.compile(r"^[A-Z_]*(?:ACESSO|PERMISS|PAPEL|ROLE|AUTORIZ|OWNER|DONO)[A-Z_]*\s*(?::[^=\n]*)?=\s*\{[ \t]*(?:#.*)?$", re.MULTILINE)
+_TABLE_HINT_RE = re.compile(r"^[A-Z_]*(?:ACESSO|PERMISS|AUTORIZ)[A-Z_]*\s*(?::[^=\n]*)?=\s*\{[ \t]*(?:#.*)?$", re.MULTILINE)
 _FE_SKIP_DIRS = frozenset({"__goldens__", "__tests__", "testing", "node_modules", "dist", "__mocks__"})
 _FE_SUFFIXES = (".ts", ".tsx")
 _LITERAL = r"""(?P<q>["'`])(?P<lit>(?:(?!(?P=q))[^\n])*)(?P=q)"""
