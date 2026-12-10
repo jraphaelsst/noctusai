@@ -919,6 +919,23 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--owner-digest-hours", type=float, default=24, help="With --owner-digest: window in hours (default 24).")
     parser.add_argument("--deploy-dora-weeks", type=int, default=12, help="With --deploy-dora: window in ISO weeks, current week included (default 12).")
     parser.add_argument("--deploy-dora-product", default=None, help="With --deploy-dora: only this product's rows.")
+    parser.add_argument("--fold-eval", action="store_true", help="Fold-eval harness (Part A): golden tasks x configs in throwaway worktrees via headless Claude Code. MCP: noctus.dev.fold_eval.")
+    parser.add_argument("--fold-eval-action", default="manifest", help="With --fold-eval: manifest|plan|run|batch|report.")
+    parser.add_argument("--fold-eval-task", default=None, help="With --fold-eval --fold-eval-action run: task id or slug.")
+    parser.add_argument("--fold-eval-tasks", default=None, help="With plan/batch: comma-separated task ids/slugs (default all).")
+    parser.add_argument("--fold-eval-config", default="A", help="With run: config A|B-ops-steward-fold.")
+    parser.add_argument("--fold-eval-configs", default=None, help="With plan/batch: comma-separated configs.")
+    parser.add_argument("--fold-eval-repeat", type=int, default=1, help="With run: repeat number (label).")
+    parser.add_argument("--fold-eval-repeats", type=int, default=2, help="With plan/batch: repeats per task x config.")
+    parser.add_argument("--fold-eval-max-runs", type=int, default=1, help="With run/batch: refuse a plan larger than this.")
+    parser.add_argument("--fold-eval-model", default=None, help="With run/batch: claude model alias for the agent run.")
+    parser.add_argument("--fold-eval-max-budget-usd", type=float, default=6.0, help="With run/batch: per-run spend cap.")
+    parser.add_argument("--fold-eval-timeout-s", type=float, default=1800, help="With run/batch: per-run timeout.")
+    parser.add_argument("--fold-eval-no-judge", action="store_true", help="With run/batch: skip the (d)/(e) judge call.")
+    parser.add_argument("--fold-eval-keep-worktree", action="store_true", help="With run/batch: keep the trial worktree.")
+    parser.add_argument("--fold-eval-trial-slug", default=None, help="With run/batch: method_trial slug (default fold-eval-baseline for config A).")
+    parser.add_argument("--fold-eval-confirm", action="store_true", help="With --fold-eval run/batch: apply (a write: paid agent runs). Without it, plan only.")
+    parser.add_argument("--fold-eval-allow-stale-toolkit", action="store_true", help="With --fold-eval: bypass the toolkit-staleness fresh-subprocess hop (escape hatch).")
     return parser
 
 
@@ -5517,6 +5534,20 @@ def main():
     elif args.deploy_dora:
         from tools.noctus.dev.deploy_dora import deploy_dora as _deploy_dora
         r = _deploy_dora(weeks=args.deploy_dora_weeks, product=args.deploy_dora_product)
+        print(json.dumps(r, indent=2, default=str))
+        sys.exit(0 if r.get("ok") else 1)
+
+    elif args.fold_eval:
+        from tools.noctus.dev.fold_eval import fold_eval as _fold_eval
+        _csv = lambda v: [x.strip() for x in v.split(",") if x.strip()] if v else None  # noqa: E731
+        r = _fold_eval(
+            action=args.fold_eval_action, task=args.fold_eval_task, tasks=_csv(args.fold_eval_tasks),
+            config=args.fold_eval_config, configs=_csv(args.fold_eval_configs), repeat=args.fold_eval_repeat,
+            repeats=args.fold_eval_repeats, trial_slug=args.fold_eval_trial_slug, model=args.fold_eval_model,
+            max_budget_usd=args.fold_eval_max_budget_usd, timeout_s=args.fold_eval_timeout_s,
+            judge=not args.fold_eval_no_judge, keep_worktree=args.fold_eval_keep_worktree,
+            max_runs=args.fold_eval_max_runs, confirm=bool(args.fold_eval_confirm),
+            allow_stale_toolkit=bool(args.fold_eval_allow_stale_toolkit), worktree_path=args.worktree_path)
         print(json.dumps(r, indent=2, default=str))
         sys.exit(0 if r.get("ok") else 1)
 
