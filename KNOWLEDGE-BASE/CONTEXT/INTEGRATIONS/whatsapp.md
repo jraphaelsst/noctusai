@@ -39,7 +39,7 @@ Every symbol below is exported from `whatsapp/__init__.py.__all__`.
 | `WahaInboundMessage` `WahaMedia` `WahaPayloadError` `WahaIgnoredEvent` | Legacy `Waha*` aliases preserved |
 | `parse_waha_inbound_message` | WAHA webhook body -> `WhatsAppInboundMessage` |
 | `chat_id_for_phone` `phone_from_chat_id` | Phone <-> WAHA `@c.us` chat-id |
-| `build_send_text_body` `rewrite_vendor_media_url` | Outbound body builder; external->internal media-URL rewrite |
+| `build_send_text_body` `link_preview_allowed` `rewrite_vendor_media_url` | Outbound body builder (`linkPreview` always sent, `false` unless every link's host is in the caller's `link_preview_hosts` — a preview is a zero-click fetch, 2026-12-10; WAHA's own default is undocumented); external->internal media-URL rewrite |
 
 ### HTTP clients + factories
 | Symbol | Role |

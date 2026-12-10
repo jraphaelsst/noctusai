@@ -8,6 +8,8 @@ output shape stays uniform.
 
 from __future__ import annotations
 
+import re
+from collections.abc import Iterable
 from typing import Any, Literal
 from urllib.parse import urlsplit, urlunsplit
 
@@ -66,9 +68,53 @@ def parse_waha_inbound_message(payload: dict[str, Any]) -> WhatsAppInboundMessag
     )
 
 
-def build_send_text_body(session: str, chat_id: str, text: str) -> dict[str, Any]:
-    """Build the WAHA `/api/sendText` request body."""
-    return {"session": session, "chatId": chat_id, "text": text}
+# Anything that looks like a link: a scheme URL, `www.` host, or a bare `label.tld` token. Deliberately loose - a
+# false positive only turns a preview OFF (the safe direction); a miss would leave a preview on.
+_URL_LIKE = re.compile(
+    r"(?:https?://|www\.)[^\s<>\"']+|\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:[/?#][^\s<>\"']*)?",
+    re.IGNORECASE,
+)
+
+
+def _host_of(token: str) -> str:
+    raw = token if "://" in token else f"//{token}"
+    return (urlsplit(raw).hostname or "").lower().rstrip(".")
+
+
+def link_preview_allowed(text: str, link_preview_hosts: Iterable[str] | None) -> bool:
+    """True only when ``text`` carries at least one link AND every link's host is in ``link_preview_hosts``.
+
+    A link preview makes the SENDER side fetch the URL with nobody clicking - a zero-click exfiltration channel when
+    an injected URL carries data. So the default is OFF; a caller opts in per product with the hosts it owns
+    (exact match or a subdomain of an entry). One link outside the list, or no list, means no preview.
+    """
+    hosts = {h.strip().lower().lstrip(".") for h in (link_preview_hosts or ()) if h and h.strip()}
+    if not hosts:
+        return False
+    found = [_host_of(m.group(0)) for m in _URL_LIKE.finditer(text or "")]
+    if not found:
+        return False
+    return all(h and any(h == a or h.endswith("." + a) for a in hosts) for h in found)
+
+
+def build_send_text_body(
+    session: str,
+    chat_id: str,
+    text: str,
+    *,
+    link_preview_hosts: Iterable[str] | None = None,
+) -> dict[str, Any]:
+    """Build the WAHA `/api/sendText` request body.
+
+    ``linkPreview`` is ALWAYS sent explicitly (WAHA's default is undocumented): ``false`` unless every link in the
+    text belongs to ``link_preview_hosts`` (see ``link_preview_allowed``).
+    """
+    return {
+        "session": session,
+        "chatId": chat_id,
+        "text": text,
+        "linkPreview": link_preview_allowed(text, link_preview_hosts),
+    }
 
 
 def chat_id_for_phone(phone: str) -> str:

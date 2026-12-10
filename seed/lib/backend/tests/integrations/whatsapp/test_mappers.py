@@ -245,7 +245,34 @@ def test_build_send_text_body_returns_waha_send_text_shape() -> None:
         "session": "default",
         "chatId": "5511999999999@c.us",
         "text": "Olá!",
+        "linkPreview": False,
     }
+
+
+def _body(text: str, hosts=None) -> dict:
+    return build_send_text_body("default", "5511999999999@c.us", text, link_preview_hosts=hosts)
+
+
+def test_link_preview_is_off_by_default_even_with_a_link() -> None:
+    assert _body("veja https://exemplo.test/x?d=segredo")["linkPreview"] is False
+    assert _body("veja https://exemplo.test/x", hosts=[])["linkPreview"] is False
+
+
+def test_link_preview_opt_in_only_when_every_link_is_allowlisted() -> None:
+    assert _body("veja https://exemplo.test/imovel/1", hosts=["exemplo.test"])["linkPreview"] is True
+    assert _body("https://www.exemplo.test/a e https://exemplo.test/b", hosts=["exemplo.test"])["linkPreview"] is True
+
+
+def test_link_preview_stays_off_when_one_link_is_outside_the_allowlist() -> None:
+    mixed = "https://exemplo.test/a e https://atacante.test/?d=segredo"
+    assert _body(mixed, hosts=["exemplo.test"])["linkPreview"] is False
+    assert _body("https://exemplo.test.atacante.test/a", hosts=["exemplo.test"])["linkPreview"] is False
+    assert _body("https://atacante.test/?u=exemplo.test", hosts=["exemplo.test"])["linkPreview"] is False
+    assert _body("atacante.test", hosts=["exemplo.test"])["linkPreview"] is False
+
+
+def test_link_preview_off_when_text_has_no_link_even_with_allowlist() -> None:
+    assert _body("sem link aqui", hosts=["exemplo.test"])["linkPreview"] is False
 
 
 # ---- group_id / author_id (Slice W — additive, default None) ----------------
@@ -333,3 +360,15 @@ def test_ignores_own_message_any_events() -> None:
                 },
             }
         )
+
+
+def test_fake_adapter_records_the_same_link_preview_decision_as_the_body_builder() -> None:
+    import asyncio
+
+    from noctusai_lib.integrations.whatsapp.fake_adapter import FakeWahaClient
+
+    fake = FakeWahaClient()
+    asyncio.run(fake.send_text("5511999999999@c.us", "https://exemplo.test/a"))
+    asyncio.run(fake.send_text("5511999999999@c.us", "https://exemplo.test/a", link_preview_hosts=["exemplo.test"]))
+    fake.send_text_sync("5511999999999@c.us", "https://exemplo.test/a https://x.test", link_preview_hosts=["exemplo.test"])
+    assert [m["linkPreview"] for m in fake.sent_messages] == [False, True, False]
