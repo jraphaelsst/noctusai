@@ -86,6 +86,7 @@
             "nome": "Corretor A"
           },
           "valor_proposto_centavos": 97000000,
+          "escrevente": null,
           "etapa_principal": {
             "trilha": "sinal",
             "rotulo": "Sinal",
@@ -983,7 +984,8 @@
             "arquivar": false,
             "desarquivar": false,
             "ver_financeiro": false,
-            "definir_responsavel_prazo": true
+            "definir_responsavel_prazo": true,
+            "definir_escrevente": false
           },
           "passos_possiveis": [
             {

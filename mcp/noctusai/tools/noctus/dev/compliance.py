@@ -18401,9 +18401,11 @@ GUARDIAN_PROTECTED_ANCHORS = (
     "scripts/hooks/pre-push",
     "scripts/hooks/claude-guard-release-steward.py",
     "scripts/hooks/claude-guard-session-heartbeat.py",
+    "scripts/hooks/claude-guard-steward-notices.py",
     ".github/workflows/merge-queue.yml",
     f"{_GUARDIAN_DEV_PKG}/prod_consent.py",
     f"{_GUARDIAN_DEV_PKG}/ship_consent.py",
+    f"{_GUARDIAN_DEV_PKG}/release_notices.py",
 )
 #: a module the roots import that stays OUT: the keeper registry every gate change edits (its authorship is
 #: reviewed per keeper, and fencing it would block every keeper commit from the guardian's seat).

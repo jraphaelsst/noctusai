@@ -32,8 +32,9 @@ way for everyone else to hand work to that owner.
    them to.
 3. **On claim the holder announces itself to every peer** (`ListAgents`, then
    `SendMessage` each session) and keeps them informed: `LANDED <dev sha>` /
-   `EJECTED <reason>` / `DEPLOYED` back to each requester. The `claim` result
-   prints this as its `next` step.
+   `EJECTED <reason>` / `DEPLOYED` / `FAILED` back to each requester. Since 2026-12-09
+   this is **mechanical, not a habit** (§ 7d): every outcome queues its notice and the
+   steward cannot end a turn with one unsent. The `claim` result prints this as its `next` step.
 4. **Before ANY queue/deploy action, every session checks its environment:**
    `ListAgents` + `release_steward action=status`. Not elected? See §3.
 5. **The hook refuses queue/deploy/push-to-dev from non-holders and names the
@@ -98,12 +99,13 @@ still has to be filed from a session on their machine.
 | Direction | Message |
 |---|---|
 | requester → outbox | `release_steward action=request slug=<slug> [branch=feat/… head_sha=… products=[…] migrations=true notes=…]` (the CLI/SendMessage form: `SHIP-REQUEST slug=<slug> branch=<feat/...> products=<...> migrations=<y/n> notes=<...>`) |
-| steward → outbox | `release_steward action=ack slug=<slug> outcome=enqueued\|landed\|ejected\|deployed dev_sha=<sha> notes=<reason>` |
-| steward → requester (SendMessage) | `LANDED <dev sha>` · `EJECTED <reason>` · `DEPLOYED` |
+| steward → outbox | `release_steward action=ack slug=<slug> outcome=enqueued\|landed\|ejected\|deployed\|deploy_failed dev_sha=<sha> notes=<reason>` (`landed` is written by auto-reconcile; `deployed`/`deploy_failed` by `deploy_image` itself, § 7d) |
+| steward → requester (SendMessage, one per event, never batched) | `LANDED <slug> <dev sha>` · `EJECTED <slug>: <reason>` · `DEPLOYED <slug> (<head7>) on prod <sha>` · `FAILED <slug>: <reason>` (queued by § 7d; `action=notices` lists them) |
 | requester reads | `release_steward action=mine` (or `status`) |
 
 Status of a request: `queued_for_steward` → `enqueued` → `landed` → `deployed`
-(or `ejected`). New commits after `enqueued`, or any re-request after `ejected`, put it back
+(or `ejected`; or `deploy_failed` when the prod swap rolled back; a request with no
+`products` is final at `landed`). New commits after `enqueued`, or any re-request after `ejected`, put it back
 to `queued_for_steward` (`requeued: true`); a same-head re-request after
 `enqueued`/`landed`/`deployed` is a no-op (`unchanged: true`).
 
@@ -178,7 +180,7 @@ Guardian spec, council 09340534 (dispositions A: the guardian is a service leaf 
    3. **Resume note** in the project memory (the named destination for a RED run, an ejection, or post-landing cleanup): final heads, run ids, what is owed after landing (worktree cleanup, installs).
    4. **Stop your own watchers.** `session_end_sweep` clean: no poll loop, monitor or subagent outlives the session; the steward watches CI from here (one check per run, polls ≥ 60 s).
    5. **Worktrees of filed-but-unlanded branches stay**; they are cleaned after landing by the next session on the line or the mole sweep.
-   **The steward owns the delivery from the handoff:** it checks the CI runs itself, enqueues in the given order, lands, runs the prod cut, and reports `LANDED <sha>` / `EJECTED <reason>` / `DEPLOYED` to the requester if it is live, otherwise to the owner. A red run or an ejection after the requester left is the steward's to fix (§ 7c step 3): it merges `dev` in, resolves, re-verifies and re-enqueues, without asking the owner or messaging another session. **Why:** a session waiting for landing holds context, memory and poll loops on an 8 GB laptop shared by up to 7 sessions, while the steward already watches the queue. Tool support (not live): `release_steward action=mine` reporting `can_end` = every request accepted + no own background process (build 5).
+   **The steward owns the delivery from the handoff:** it checks the CI runs itself, enqueues in the given order, lands, runs the prod cut, and reports `LANDED <sha>` / `EJECTED <reason>` / `DEPLOYED` to the requester if it is live (the § 7d notice queue does it), otherwise to the owner. A red run or an ejection after the requester left is the steward's to fix (§ 7c step 3): it merges `dev` in, resolves, re-verifies and re-enqueues, without asking the owner or messaging another session. **Why:** a session waiting for landing holds context, memory and poll loops on an 8 GB laptop shared by up to 7 sessions, while the steward already watches the queue. Tool support (not live): `release_steward action=mine` reporting `can_end` = every request accepted + no own background process (build 5).
 
 ## 8 · Reboot / multi-steward (2026-11-09/10)
 
@@ -201,8 +203,15 @@ After a machine reboot sessions return under NEW names, so a name is not an iden
   consent. `KB § PATTERNS/devops/prod-exposure-consent.md` § Consent phase.
 - **Parked branches must not hold a migration number**: renumber (`next_migration_number`) before reviving one.
 - **Auto-reconcile (2026-11-17, owner: "he should be marking done tasks. this is a drift").** Reporting `already_landed` was not enough: acking depended on the steward remembering. `StewardStore.auto_reconcile()` now runs at the top of `inbox`, `status`, `mine` and every merge-queue watch tick (`steward_feed.StewardFeed.tick` -> `AUTO-LANDED <slug>` line), using the SAME `_partition` judgement as `reconcile` (one landed-detector). Every open request whose head is in origin/dev is acked `landed` with its dev_sha, `acked_by=auto-reconcile`, no lease needed (the fact is git-derived). `uncertain`/`unresolvable` are never auto-acked. Idempotent (a landed row is closed). Telemetry: an `auto_reconcile` row (count, slugs, methods) per pass in `release-steward.ndjson`; `inbox.auto_reconciled` / `status.outbox.auto_reconciled` report it. Backstop test: `test_auto_reconcile_is_idempotent_audited_and_leaseless`. Manual `reconcile` stays for the leftovers.
-- **Inbox reconcile detection.** `inbox`/`status` judge each request against `origin/dev` (ref order: `<branch>`,
-  `origin/<branch>`, `head_sha`) with three methods, recorded per outcome as `method`:
+- **Reconcile judges the REQUEST'S head, never a local ref (2026-12-05, 4 false `landed` + 3 false enqueue `up_to_date` in 12 h).**
+  A local `refs/heads/<branch>` is shared by every worktree of the clone and goes stale (an isolated agent's second `task_branch start`
+  worktree held it at the dev tip), so `git cherry` printed nothing and an unlanded delivery was acked `landed`. Order now: the request's
+  `head_sha` (unresolvable -> `unresolvable`, never another ref), else `origin/<branch>`, local LAST; a disagreeing local ref is reported
+  as `stale_local_ref`, never decided from. A re-request at the same head RE-OPENS a request `acked_by=auto-reconcile` (a git-derived
+  guess; the steward's own ack stays authoritative). `task_branch enqueue` reads the request's `branch` + `head_sha` the same way.
+  Tests: `test_release_steward_head_first.py`, `test_task_branch_isolated_start.py`.
+- **Inbox reconcile detection.** `inbox`/`status` judge each request against `origin/dev` (ref order: the request's `head_sha`,
+  `origin/<branch>`, local `<branch>` last) with three methods, recorded per outcome as `method`:
   1. `cherry` - `git cherry`: zero `+` lines (patch-ids all present) => `already_landed`.
   2. `post_image` - when cherry leaves commits unmatched (rebase with conflict resolution, squash, `--no-ff` train
      all change patch-ids): for every file the branch changes vs its merge-base, dev's blob equals the branch head's
@@ -444,17 +453,6 @@ inventory row), and a test that passed only because `CLAUDE_CODE_SESSION_ID` was
   stale-guardian takeover that may only resume or roll back; one plan hash per deploy window) are the ratified spec and are
   tracked as follow-ups; this section records what is built.
 
-## 7b · One watcher per GitHub run: handed to the steward means the requester stops watching (owner, 2026-11-16)
-
-Every session shares ONE GitHub REST quota (5000/h per account). On 2026-11-16 it ran dry at ~20:50Z: every `gh` call in every session returned 403 for ~25 min, the merge-queue watch included. Part of the drain was the same run watched twice, by the requester and by the steward.
-
-1. **Hand off with run ids.** A requester files the branch (`release_steward action=request`) or messages the steward with slug, head and `gh-run:<id>` for every run in flight.
-2. **Stop your watchers.** Once the steward confirms it watches those runs, the requester stops its own watchers on them (`TaskStop` the background `gh` waits, stop Monitors). It does not keep a second watcher "to be sure". The steward reports red/LANDED/EJECTED back, so a second watcher only spends quota.
-3. **The steward watches in one feed.** It polls every handed run from ONE watcher, at most one `gh run view <id> --json status,conclusion` per run per ≥120s. It never uses `gh run watch` (its default 3s tick drained the quota; keeper `check_gh_calls_via_seam`). Prefer the seam's conditional GET: an unchanged run is a free 304.
-4. **Requester exceptions.** It reads a run once when it needs the log of a red run the steward reported, or when its own engineer is still iterating on that branch and the steward was told to hold it. In that case the engineer watches it and the steward does not.
-
-Telemetry: `remote_run` rows carry `api_calls` + `rate_remaining_*` (`ci_verdict` seam). `gh api rate_limit` is free; check it before arming any watcher. Composes with § 7a.7 (handoff-and-end): a requester that has handed everything off ends its session.
-
 ## 7c · The handoff report: one structure, finished or not (owner, 2026-11-16)
 
 The owner closes a session the moment it says "the steward will handle the rest", so the handoff message must carry everything the steward needs to finish the work without the requester's context. It also has to stay short, because the steward holds many of them at once. One message, these blocks in this order, one line per item, and a block left out means "none":
@@ -477,7 +475,7 @@ RESUME NOTE  <memory file> (the long form; the message is the index into it)
 2. **Register every run in the ONE feed** (§ 7b). No new watcher per handoff.
 3. **The steward finishes handed work itself — finished or not (owner, 2026-11-17).** It adopts the handed worktree and does the NEXT STEPS / ON RED work directly or through its own subagents: merge `dev` in, resolve conflicts, regenerate derived files, fix the red, re-verify, re-enqueue. It does NOT ask the owner for permission to finish, and does NOT send the work to another session: every extra message pollutes a context. **One fence stays:** `check_guardian_tool_authorship` refuses a commit of NEW steward tooling by the lease holder (a merge of `dev` passes). On that refusal the steward stops that one item and lists it in its batched report; it never spoofs an identity, drops the lease or uses a carve-out to pass. The owner is told only: OWNER ASKS, prod consent the steward does not hold, and fence refusals.
 4. **Close the loop after landing**: `landed`, prod cut if PROD says so, then CLEANUP. Remove the worktree (salvage-before-delete), absorb the resume note into its durable home and delete it (`noc-archive-absorb`), and list remote branches for the owner. Nothing handed off leaves an old worktree or a stale memory file behind.
-5. **Report** LANDED / EJECTED / DEPLOYED per slug to the owner, batched, not per event.
+5. **Report** to the owner LANDED / EJECTED / DEPLOYED per slug in one summary at the end of the pass. That summary is for the owner and is NOT the requester's notice: each requester is told at once, per event, never batched (§ 7d; owner feedback 2026-12-01, asked three times). A batched owner report must never delay a requester's notice (this line once told the steward to report everything in one batch, which contradicted the rule).
 
 ## 8c · Lessons that recur (the full append list lives in skill `noc-steward` § Lessons that recur)
 
@@ -494,6 +492,19 @@ Every session shares ONE GitHub REST quota (5000/h per account). On 2026-11-16 i
 4. **Requester exceptions.** It reads a run once when it needs the log of a red run the steward reported, or when its own engineer is still iterating on that branch and the steward was told to hold it. In that case the engineer watches it and the steward does not.
 
 Telemetry: `remote_run` rows carry `api_calls` + `rate_remaining_*` (`ci_verdict` seam). `gh api rate_limit` is free; check it before arming any watcher. Composes with § 7a.7 (handoff-and-end): a requester that has handed everything off ends its session.
+
+## 7d · Outcome notices: the requester learns without anyone remembering (owner, 2026-12-09)
+
+**Failure that made it mechanical.** Session 865d53be held 24 requests, every one `landed` by `auto-reconcile`, none ever `deployed`; lead-manual and the 2FA change were live from prod cut 9 (2026-12-08) and the requester knew only because it asked. The rule "message every requester at once" had been asked three times and lived only as an instruction. Triad (KB § PATTERNS/common/gate-methodology-sync.md), one change:
+
+| Leg | What | Where |
+|---|---|---|
+| **Construction** | Every outcome goes through ONE function, `release_notices.record_outcome`, that writes the `ack` AND queues the requester's notice: manual `ack`, `auto_reconcile`, `reconcile`. `deploy_image` (confirmed run) calls `record_deploy_outcomes`: every `landed` request whose `products` include the deployed product and whose delivery is **inside the revision that was deployed** (landed dev sha an ancestor, else the steward's own landed detector with the prod sha as base) becomes `deployed` (prod sha) or, on `rolled_back`/`rollback_failed`, `deploy_failed` - but only for a request the RESTORED image does not already hold (one already live from an earlier deploy is recorded `deployed` at the restored sha, never FAILED; an unreadable restored revision is `unverified`). `up_to_date` records `deployed` too (the result carries the running revision). A multi-product request becomes `deployed` only when every product has (`deploy_part` events). A request with no products is final at `landed`. Unjudgeable containment is listed under `steward_notices.unverified`, never guessed. | `tools/noctus/dev/release_notices.py` · `deploy_image.py` (`steward_notices` on the payload) |
+| **Delivery** | Every outcome writes its notice: ack, auto_reconcile, reconcile, withdraw, deploy_image. A manual `ack outcome=deployed|deploy_failed` REQUIRES `prod_sha=` (CLI `--steward-prod-sha`). Python cannot message another session (SendMessage is a model tool; there is no socket). So two pulls, one hook script `claude-guard-steward-notices.py`: **Stop** refuses to let the lease-holding steward end a turn while a notice is unsent, naming the requester's session and the exact line (map session to peer with `ListAgents`, `SendMessage`, then `release_steward action=notices op=sent slug=<slug>`); bounded to 5 blocks per notice and 48 h so a dead requester cannot hold it hostage. **SessionStart/UserPromptSubmit** injects the requester's own new outcomes as context and marks them seen, which reaches an idle or offline requester. Either clears the notice. | `.claude/settings.json` |
+| **Backstop** | `release_steward action=notices op=audit`: a request `landed` with products for over 6 h (`deadline_min=` overrides) whose product's prod image (latest `deployed`/`up_to_date` row of the deploys ledger) already contains it but has no `deployed` row. Names the fix. Unreadable revision/containment = `unmeasured`, neither green nor red. Run it in the daily-ops sweep and after any deploy done outside `deploy_image`. | `release_notices.deploy_audit` |
+| **Telemetry** | `action=notices` (list) returns `latency_report`: seconds from outcome to sent/seen per outcome kind (median/max), notices still open, notices that expired never told. Hook firings land in `guard-events.ndjson` (guard `steward-notices`). | `release_notices.NoticeQueue.latency_report` |
+
+**What still relies on a person:** the steward must actually SendMessage the line and run `op=sent` (the Stop hook forces it, it cannot do it); `sent` is attested, not verified; a deploy made outside `deploy_image` is caught only by the audit. **Never again answer a missed notice with a reminder: check the mechanism fired** (`action=notices`).
 
 ## 9 · Related
 

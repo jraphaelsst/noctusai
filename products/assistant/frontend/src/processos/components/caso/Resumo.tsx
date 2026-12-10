@@ -9,6 +9,7 @@ import { fData } from "../../format";
 import { useHistorico } from "../../hooks";
 import { Av, Prazo } from "../pv";
 import { DefinirResponsavel } from "../DefinirResponsavel";
+import { DefinirEscrevente } from "../Escrevente";
 import { useIconesDoPasso } from "./IconesDoPasso";
 import type { LinhaTempoPublica, Passo } from "../../types";
 import { Respostas } from "./Negociacao";
@@ -52,6 +53,7 @@ export function Resumo({ caso, faltando, linhaPublica, passos, ctx }: { caso: Ca
     ["Valor anunciado", caso.valorTabela != null ? reais(caso.valorTabela) : null],
     ["Pagamento", caso.pagamento],
     ["Banco (agente financeiro)", caso.banco],
+    ...(caso.escrevente ? ([["Escrevente", caso.escrevente.nome ?? caso.escrevente.rotulo]] as [string, React.ReactNode][]) : []),
     ...caso.valoresDoPagamento,
     ["Responsável", quem?.nome ?? null],
     ...icones.fatos,
@@ -78,6 +80,9 @@ export function Resumo({ caso, faltando, linhaPublica, passos, ctx }: { caso: Ca
             </div>
           ) : null}
         </NextStepCard>
+        {caso.podeEscrevente && ctx.catalogo ? (
+          <div data-testid="escrevente-da-venda"><DefinirEscrevente processoId={caso.id} catalogo={ctx.catalogo} atual={caso.escrevente ?? null} onFeito={ctx.onFeito} /></div>
+        ) : null}
         <Ultimas caso={caso} linhaPublica={linhaPublica} />
       </div>
       <FactsBox id="det-h" title="Detalhes" facts={fatos} />

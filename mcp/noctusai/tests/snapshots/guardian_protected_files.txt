@@ -1,6 +1,7 @@
 .github/workflows/merge-queue.yml
 mcp/noctusai/tools/noctus/dev/_benign_stash.py
 mcp/noctusai/tools/noctus/dev/_catalog_scope_guard.py
+mcp/noctusai/tools/noctus/dev/_deploy_ledger.py
 mcp/noctusai/tools/noctus/dev/_http.py
 mcp/noctusai/tools/noctus/dev/_learning_lifecycle.py
 mcp/noctusai/tools/noctus/dev/_ledger_push.py
@@ -43,6 +44,7 @@ mcp/noctusai/tools/noctus/dev/primary_write_guard.py
 mcp/noctusai/tools/noctus/dev/prod_consent.py
 mcp/noctusai/tools/noctus/dev/product_scope.py
 mcp/noctusai/tools/noctus/dev/query_key_family_predicate.py
+mcp/noctusai/tools/noctus/dev/release_notices.py
 mcp/noctusai/tools/noctus/dev/release_steward.py
 mcp/noctusai/tools/noctus/dev/self_patch_predicate.py
 mcp/noctusai/tools/noctus/dev/ship_consent.py
@@ -54,4 +56,5 @@ mcp/noctusai/tools/noctus/dev/toolkit_freshness.py
 mcp/noctusai/tools/noctus/dev/vps_exec.py
 scripts/hooks/claude-guard-release-steward.py
 scripts/hooks/claude-guard-session-heartbeat.py
+scripts/hooks/claude-guard-steward-notices.py
 scripts/hooks/pre-push

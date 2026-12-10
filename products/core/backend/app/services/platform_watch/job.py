@@ -19,56 +19,37 @@ from datetime import datetime
 from typing import Any, Callable, Optional
 
 from noctusai_lib.api.scheduler import SkipRun
-from noctusai_lib.domain.agent_inbox import build_agent_inbox_store
-from noctusai_lib.domain.agent_inbox.store import T_SWITCHES
+from noctusai_lib.domain.agent_inbox.host import UnsupportedSendMode, open_host
+from noctusai_lib.domain.agent_inbox.host import check_send_mode as seed_check_send_mode
 from noctusai_lib.primitives.timeutil import now_utc
 
-from app.services.agent_host.registry import get_agent
-from app.services.agent_host.wiring import AgentHost, build_host, host_org_id
+from app.services.agent_host.registry import REGISTRY
+from app.services.agent_host.wiring import SCHEMA, AgentHost
 from app.services.platform_watch.spec import ensure_registered
 from app.services.platform_watch.sources import AGENT_KEY, SupabaseWatchReader, collect
 
 logger = logging.getLogger(__name__)
 _WORKER = f"core:{uuid.uuid4().hex[:8]}"
 SUPPORTED_MODES = ("quiet", "auto")
-
-
-class UnsupportedSendMode(RuntimeError):
-    """The owner set a mode this agent does not have (it has `quiet` and `auto`). Loud, never a silent downgrade."""
+__all__ = ["SUPPORTED_MODES", "UnsupportedSendMode", "check_send_mode", "run_tick"]  # UnsupportedSendMode: the job's public name
 
 
 def check_send_mode(mode: str) -> None:
-    """Raise `UnsupportedSendMode` unless the agent has this mode. The job calls it on every tick; the admin write that sets the mode
-    (S5) must call it BEFORE writing, so an unsupported mode can never be stored. (Migration 129's CHECK is the ORGAN's list, shared by
-    every agent, and stays as it is.)"""
-    if mode not in SUPPORTED_MODES:
-        raise UnsupportedSendMode(f"send_mode {mode!r} is not supported by the platform watch (supported: {', '.join(SUPPORTED_MODES)})")
-
-
-def read_switch(store: Any) -> tuple[bool, str]:
-    """(enabled, send_mode) in ONE read of the agent's switch row. No row = off."""
-    rows = store.tables.select(T_SWITCHES, host_org_id(AGENT_KEY), eq={"agent_key": AGENT_KEY})
-    return (bool(rows[0]["enabled"]), str(rows[0]["send_mode"])) if rows else (False, "quiet")
-
-
-def switch_state(db: Any) -> tuple[bool, str]:
-    """The agent's switch, read straight from the table (no pepper needed)."""
-    return read_switch(build_agent_inbox_store(get_agent(AGENT_KEY).config, supabase_client=db))
+    """Raise `UnsupportedSendMode` unless the watch has this mode. The admin write that sets the mode (S5) must call it BEFORE writing,
+    so an unsupported mode can never be stored. (Migration 129's CHECK is the ORGAN's list, shared by every agent, and stays as it is.)"""
+    seed_check_send_mode(mode, SUPPORTED_MODES, "the platform watch")
 
 
 async def run_tick(*, db: Any, pepper: Optional[str], clock: Callable[[], datetime] = now_utc, host: Optional[AgentHost] = None) -> dict:
     """`host` is for tests (a host already built on Fakes); production builds its own after the switch check."""
     ensure_registered()
-    if host is None:
-        enabled, mode = await asyncio.to_thread(switch_state, db)
-        if not enabled:
-            raise SkipRun("vigia desligado")
-        host = build_host(AGENT_KEY, db=db, pepper=pepper, clock=clock)
-    else:
-        enabled, mode = await asyncio.to_thread(read_switch, host.store)
-        if not enabled:
-            raise SkipRun("vigia desligado")
-    check_send_mode(mode)  # before anything is collected: an `approval` mode would file events nobody can ever approve
+    # SWITCH FIRST (the seed's `open_host`): off => no host is built and no pepper is read; an unsupported mode is refused before anything is collected
+    opened = await asyncio.to_thread(
+        open_host, AGENT_KEY, registry=REGISTRY, schema=SCHEMA, db=db, pepper=pepper, supported_modes=SUPPORTED_MODES,
+        agent_label="the platform watch", clock=clock, host=host)
+    if opened is None:
+        raise SkipRun("vigia desligado")
+    host = opened
     now = clock()
     candidates = await asyncio.to_thread(collect, SupabaseWatchReader(db), now)
     skipped = {"told": 0, "limit": 0}

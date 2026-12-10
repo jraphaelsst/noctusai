@@ -72,7 +72,7 @@ export function validarComposicao(s: ComposicaoState, invalidas: DatasInvalidas 
     else if (!s.sinalData) e.sinalData = "Digite a data do sinal.";
   }
   s.entradas.forEach((en, i) => {
-    if (!en.valor) (e.entradas ??= {})[i] = i === 0 ? "Digite o valor da entrada ou deixe em branco." : "Digite o valor desta parcela.";
+    if (!en.valor) (e.entradas ??= {})[i] = i === 0 ? (s.entradas.length > 1 ? "Digite o valor da entrada." : "Digite o valor da entrada ou deixe em branco.") : "Digite o valor desta parcela.";
     else if (!en.marco) (e.entradasMarco ??= {})[i] = i === 0 ? "Escolha quando a entrada é paga." : "Escolha quando esta parcela é paga.";
     if (en.marco === "data") {
       if (invalidas[`entrada:${i}`]) (e.entradasData ??= {})[i] = MSG_DATA_INVALIDA;
@@ -355,6 +355,9 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
           </div>
 
           {parcela(0, "Entrada", setEntradaPrincipal)}
+          {/* Parcels hang right under the Entrada, for a financed and for a cash sale: no fold, no "Mais detalhes" in the way. */}
+          {value.entradas.slice(1).map((_, k) => parcela(k + 1, `Parcela ${k + 2}`, (v) => setEntrada(k + 1, { valor: v }), tirarParcela(k + 1, false)))}
+          <div><Mais onClick={() => set({ entradas: value.entradas.length ? [...value.entradas, { valor: null, marco: "", data: "" }] : [{ valor: null, marco: "", data: "" }, { valor: null, marco: "", data: "" }] })}>Adicionar parcela</Mais></div>
 
           <div className="space-y-3">
             <Escolhas id={`${id}-fgts-usa`} legenda="FGTS?" value={value.fgtsUsa ? "sim" : "nao"}
@@ -377,10 +380,6 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
           {!detalhesAbertos ? <div><Mais onClick={() => setMaisDetalhes(true)}>Mais detalhes</Mais></div> : null}
           {detalhesAbertos ? (
             <>
-              {value.entradas.slice(1).map((_, k) => parcela(k + 1, `Parcela ${k + 2}`, (v) => setEntrada(k + 1, { valor: v }), tirarParcela(k + 1, false)))}
-              {value.entradas.length > 0 ? (
-                <div><Mais onClick={() => set({ entradas: [...value.entradas, { valor: null, marco: "", data: "" }] })}>Adicionar outra parcela</Mais></div>
-              ) : null}
               {extraDetalhes}
             </>
           ) : null}

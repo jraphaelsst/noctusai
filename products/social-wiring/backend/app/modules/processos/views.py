@@ -26,7 +26,7 @@ EVENTOS_INTERNOS: frozenset[str] = frozenset({
     "campos_da_trilha_atualizados", "proxima_acao_definida", "proxima_acao_removida", "subetapa_corrigida", "comentario_adicionado",
     "acesso_concedido", "acesso_revogado", "documento_anexado", "documento_marcado", "documento_vinculado", "documento_removido_a_pedido",
     "financeiro_atualizado", "apontamento_registrado", "apontamento_decidido", "minuta_pdf_acessado", "processo_reaberto",
-    "processo_arquivado", "processo_desarquivado",
+    "processo_arquivado", "processo_desarquivado", "escrevente_definido",
 })
 
 
@@ -46,6 +46,8 @@ def _pessoa(nomes: Mapping[str, Mapping[str, Any]], uid: Optional[str]) -> Optio
 def ids_de_texto(p: Processo) -> set[str]:
     """Every text-body id the process references (so ONE read resolves them all)."""
     ids: set[str] = {p.comprador_texto_id} if p.comprador_texto_id else set()
+    if (p.escrevente or {}).get("nome_texto_id"):
+        ids.add(p.escrevente["nome_texto_id"])
     for e in p.eventos:
         for k in ("motivo_texto_id", "nota_texto_id", "texto_publico_id", "condicoes_texto_id", "banco_texto_id"):
             if e.data.get(k):
@@ -188,6 +190,7 @@ def ficha(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappin
         "imovel": {"codigo": p.imovel_codigo, "titulo": (imovel or {}).get("titulo"), "valor_tabela_centavos": (imovel or {}).get("valor_tabela_centavos")},
         "comprador": {"nome": textos.get(p.comprador_texto_id or "")}, "vendedor": None,
         "corretor": _pessoa(nomes, p.corretor_user_id), "valor_proposto_centavos": p.valor_proposto_centavos,
+        "escrevente": escrevente_visto(p, textos),
         "etapa_principal": ep, "regua": regua(p), "trilhas": trilhas, "documentos_por_etapa": documentos_etapas.checklist(p),
         "proposta": {"rodada_atual": ult.n if ult else None, "ultima": _rodada(ult, nomes, textos) if ult else None,
                      "rodadas": [_rodada(r, nomes, textos) for r in p.rodadas],
@@ -197,8 +200,18 @@ def ficha(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappin
         "pode": {"aprovar_minuta": caller.pode_aprovar_minuta, "exportar_pasta": caller.is_staff and p.fase == "encerrado",
                  "conceder_acesso": caller.is_staff, "encerrar": caller.is_staff and p.fase == "em_andamento",
                  "reabrir": caller.is_dono and p.terminal and not p.arquivado, "arquivar": caller.is_dono and not p.arquivado, "desarquivar": caller.is_dono and p.arquivado, "ver_financeiro": caller.is_dono,
-                 "definir_responsavel_prazo": caller.is_staff and not p.terminal},
+                 "definir_responsavel_prazo": caller.is_staff and not p.terminal,
+                 "definir_escrevente": (caller.is_staff or p.eh_participante(caller.user_id)) and not p.terminal and not p.arquivado and (p.modalidade or p.forma) == "a_vista"},
     }
+
+
+def escrevente_visto(p: Processo, textos: Mapping[str, str]) -> Optional[dict[str, Any]]:
+    """`{codigo, rotulo, nome}` of the clerk of a cash sale (`nome` = the typed name for `outro`), or None."""
+    e = p.escrevente
+    if not e:
+        return None
+    nome = textos.get(e.get("nome_texto_id") or "") if e["codigo"] == "outro" else None
+    return {"codigo": e["codigo"], "rotulo": rotulos.rotulo_opcao(e["codigo"]), "nome": nome}
 
 
 def _itbi_vencido(tr: Any, hoje: date) -> bool:

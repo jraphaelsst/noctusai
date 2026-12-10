@@ -324,6 +324,16 @@
    "source": "release-steward.md (honest G3 / session liveness): dead = pid gone AND heartbeat past TTL, so a quiet alive session needs a refresh path; owner decision 2026-11-10",
    "telemetry": "_guard_failclosed.log_event error rows only (advisory hook, always exit 0)"
   },
+  "guard:steward-notices": {
+   "mechanism": "write-path: mcp/noctusai/tools/noctus/dev/release_notices.py record_outcome (ack + notice in one function; used by ack, auto_reconcile, reconcile and deploy_image)",
+   "owner": "tooling-engineer",
+   "placement": "warn",
+   "standard": "",
+   "new": true,
+   "declared": "2026-12-09",
+   "source": "owner feedback asked 3x (2026-12-01, 2026-12-09): the steward must tell each requester LANDED/DEPLOYED/FAILED at once; session 865d53be sat on 24 landed requests never told",
+   "shadow": null
+  },
   "guard:test-seams": {
    "severity": "",
    "kind": "guard",
@@ -4172,6 +4182,18 @@
    "branch": "feat/spec-trace-gates",
    "gates": [
     "merge-path:spike-track"
+   ]
+  },
+  {
+   "id": "D54",
+   "decision": "Every outcome the release steward records queues a requester notice; the steward's Stop is held while one is unsent (bounded) and the requester hook injects its own outcomes",
+   "home": "owner feedback asked 3x (2026-12-01, 2026-12-09): the steward must tell each requester LANDED/DEPLOYED/FAILED at once; session 865d53be sat on 24 landed requests never told",
+   "construction": "write-path: mcp/noctusai/tools/noctus/dev/release_notices.py record_outcome (ack + notice in one function; used by ack, auto_reconcile, reconcile and deploy_image)",
+   "gate": "guard:steward-notices",
+   "telemetry": "cli exit wrapper -> guard-events.ndjson",
+   "branch": "feat/steward-outcome-notices",
+   "gates": [
+    "guard:steward-notices"
    ]
   }
  ]
