@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+from collections.abc import Iterable
 from typing import Any
 
 from noctusai_lib.integrations.whatsapp.client import (
@@ -39,6 +40,7 @@ from noctusai_lib.integrations.whatsapp.line_policy import (
     check_session_against_policy,
     resolve_line_policy,
 )
+from noctusai_lib.integrations.whatsapp.mappers import link_preview_allowed
 from noctusai_lib.integrations.whatsapp.types import (
     GroupInfo,
     GroupParticipant,
@@ -156,16 +158,20 @@ class FakeWahaClient(LinePolicyGuard):
     # Outbound — mirrors WahaClient.send_text / send_text_sync
     # ------------------------------------------------------------------
 
-    async def send_text(self, chat_id: str, text: str) -> dict[str, Any]:
-        return self._record_send(chat_id, text)
+    async def send_text(
+        self, chat_id: str, text: str, *, link_preview_hosts: Iterable[str] | None = None
+    ) -> dict[str, Any]:
+        return self._record_send(chat_id, text, link_preview_hosts=link_preview_hosts)
 
     @property
     def channel_backend(self) -> "_FakeChannelBackend":
         """Transport seam for `whatsapp.channels.WahaChannels` (same contract as the real HTTP backend)."""
         return _FakeChannelBackend(self)
 
-    def send_text_sync(self, chat_id: str, text: str) -> dict[str, Any]:
-        return self._record_send(chat_id, text)
+    def send_text_sync(
+        self, chat_id: str, text: str, *, link_preview_hosts: Iterable[str] | None = None
+    ) -> dict[str, Any]:
+        return self._record_send(chat_id, text, link_preview_hosts=link_preview_hosts)
 
     async def check_exists(self, phone: str) -> dict[str, Any]:
         if self.check_unavailable:
@@ -210,7 +216,9 @@ class FakeWahaClient(LinePolicyGuard):
     def send_text_to_phone_sync(self, phone: str, text: str) -> dict[str, Any]:
         return asyncio.run(self.send_text_to_phone(phone, text))
 
-    def _record_send(self, chat_id: str, text: str) -> dict[str, Any]:
+    def _record_send(
+        self, chat_id: str, text: str, *, link_preview_hosts: Iterable[str] | None = None
+    ) -> dict[str, Any]:
         self._guard_write("post", "/api/sendText")
         message_id = f"fake-msg-{len(self.sent_messages) + 1}"
         record = {
@@ -218,6 +226,7 @@ class FakeWahaClient(LinePolicyGuard):
             "session": self.session,
             "chatId": chat_id,
             "text": text,
+            "linkPreview": link_preview_allowed(text, link_preview_hosts),
         }
         self.sent_messages.append(record)
         return record
