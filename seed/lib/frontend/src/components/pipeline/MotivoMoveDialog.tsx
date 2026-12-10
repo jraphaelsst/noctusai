@@ -105,7 +105,7 @@ export function MotivoMoveDialog({
         aria-label={title}
         // Mobile-first (R0), `max-sm:` only — see `CardHubDialog.tsx`'s
         // identical pattern. Desktop keeps `radix-dialog.tsx`'s own classes.
-        className="max-sm:h-[100dvh] max-sm:w-screen max-sm:max-w-none max-sm:content-start max-sm:overflow-y-auto max-sm:rounded-none max-sm:border-0"
+        className="!animate-none max-sm:!left-0 max-sm:!top-0 max-sm:!translate-x-0 max-sm:!translate-y-0 max-sm:h-[100dvh] max-sm:w-screen max-sm:max-w-none max-sm:content-start max-sm:overflow-y-auto max-sm:rounded-none max-sm:border-0"
       >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
