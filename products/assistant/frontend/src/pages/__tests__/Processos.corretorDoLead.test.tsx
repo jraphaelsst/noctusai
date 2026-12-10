@@ -62,7 +62,7 @@ describe("corretor sugerido pelo lead", () => {
     setProcessosApi(api);
     daLead(ANA, "Ana Corretora");
     await ateConferir();
-    await waitFor(() => expect(screen.getByLabelText("Ana Corretora")).toBeChecked());
+    await waitFor(() => expect(screen.getByRole("radio", { name: /Ana Corretora/ })).toBeChecked());
     expect(screen.queryByTestId("corretor-sem-acesso")).toBeNull();
   });
 });
