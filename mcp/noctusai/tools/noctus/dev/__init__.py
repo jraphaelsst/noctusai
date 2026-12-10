@@ -202,6 +202,7 @@ def register_all(server) -> None:
     from . import deploy_dora
     from . import owner_digest
     from . import process_cost
+    from . import fold_eval
 
     absorption_tracking.register(server)
     agent_context.register(server)
@@ -393,6 +394,7 @@ def register_all(server) -> None:
     deploy_dora.register(server)
     owner_digest.register(server)
     process_cost.register(server)
+    fold_eval.register(server)
 
 
 __all__ = ["register_all"]
