@@ -631,7 +631,7 @@ def test_migration_rev8_check_lists_exactly_the_capabilities_the_module_writes()
     from pathlib import Path
     from noctusai_lib.testing.migrations import migration_sql
     from app.modules.processos import domain, identidade
-    sql = migration_sql(Path(__file__).resolve().parents[3], "processo_rev8_responsavel_padrao")
+    sql = migration_sql(Path(__file__).resolve().parents[3], "aviso_implantacao")
     m = re.search(r"CHECK \(permissao IN \(([^)]*)\)\)", sql)
     assert m, "the migration must re-create the permissao CHECK"
     valores = set(re.findall(r"'([^']+)'", m.group(1)))

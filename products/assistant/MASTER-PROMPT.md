@@ -73,10 +73,13 @@ backend/app/
   services/pairing.py     paired_at stamp/clear from WAHA session.status
 backend/migrations/       001-011 seed spine · 014/016 nav rows · 015 intake (connections, intake, events, writers) · 017 classifier (jobs, ai_outputs, enqueue trigger, record/sample RPCs) · 019 Google connection (oauth_credentials, oauth_states)
 frontend/src/pages/processos + src/processos/   Processos de venda UI, rev6: three screens (list, one case, Nova proposta); api.ts is the BFF adapter (tests swap it via setProcessosApi for `testing/goldens.ts`, which answers ONLY from the backend's `__goldens__/*.json`; the tests loop over those files, so a new golden is covered with no edit), hooks.ts key factory + cache writes, components/Passos.tsx renders buttons from the server's passos_possiveis (rev7: a date the field rejects blocks the step; an offer far from the list price asks once via components/ConfirmarValor.tsx; the form of payment of a counter-proposal is asked once, inside the composition)
-frontend/src/pages/       Conexao (seed WhatsAppConnectionsPage organ), Dashboard, Equipe, Configuracoes (+ the Google tab)
+frontend/src/pages/       Conexao (seed WhatsAppConnectionsPage organ), Dashboard, Equipe, Configuracoes (+ the Google tab; + the owner-only Leads and Processos tabs)
+frontend/src/configuracoes/   the owner's module settings: Leads (team roles, closing reasons, default responsible -> /api/pre-venda/equipe + /configuracao) and Processos (default + post-sale responsible, contract approvers -> /api/processos/configuracao); api.ts seam (tests swap it via setConfiguracoesApi), hooks.ts cache writes + 409 handling
 ```
 
 ## Not here (later slices)
 
 S4 labelling page (+ append-only labels), S5 LGPD artefacts + retention job,
 S6 probe/personal line instances (devops). Owner-gated: pairing the personal number, the ToS risk acceptance.
+
+- **Processos: Arquivar / Desarquivar (2026-12-10).** The owner's item in "Mais acoes" of the case page (shown when the server says `pode.arquivar` / `pode.desarquivar`, also on ended cases): a required reason, then a toast and back to the list; an archived case offers "Desarquivar" (`processo_arquivado` / `processo_desarquivado`).

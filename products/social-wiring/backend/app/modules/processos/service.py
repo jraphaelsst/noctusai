@@ -129,10 +129,67 @@ class ProcessoServico:
         out["validos"] = all(v["problema"] is None for v in out.values())
         return out
 
+    #: the capabilities the owner sets on the "Configurações" screen (PUT /configuracao); `versao` is computed over exactly these rows
+    _GRANTS_DA_TELA = (domain.GRANT_RESPONSAVEL, domain.GRANT_POS_VENDA, domain.GRANT_APROVAR_MINUTA)
+    # NOC-REMEDIATE[processos-implantacao-config]: "Modo implantação" (grant `processos.avisos_implantacao`) joins `_GRANTS_DA_TELA` +
+    # `ConfiguracaoIn` once feat/processos-implantacao-arquivar lands on dev: import its `GRANT_AVISOS_IMPLANTACAO` (domain.py, already in
+    # `GRANTS_DE_CONFIGURACAO`; its migration 412 widens the processo_permissoes CHECK) -- never re-declared here. — 2026-12-10
+
+    @classmethod
+    def versao_da_configuracao(cls, grants: dict[str, frozenset[str]]) -> str:
+        """A stable fingerprint of the screen's capability rows: the optimistic-concurrency token of PUT /configuracao (the rows carry no version)."""
+        linhas = sorted(f"{u}:{g}" for u, gs in grants.items() for g in gs if g in cls._GRANTS_DA_TELA)
+        return hashlib.sha256("\n".join(linhas).encode()).hexdigest()[:16]
+
+    def _configuracao_da_tela(self, grants: dict[str, frozenset[str]], ativos: frozenset[str]) -> dict[str, Any]:
+        out = self.configuracao(grants, ativos)
+        out["aprovadores"] = sorted(u for u, g in grants.items() if domain.GRANT_APROVAR_MINUTA in g)
+        out["versao"] = self.versao_da_configuracao(grants)
+        return out
+
     def ler_configuracao(self, caller: Caller) -> dict[str, Any]:
         if not caller.is_staff:
             raise forbidden("papel_insuficiente", exige="staff")
-        return self.configuracao(self.repo.listar_permissoes(caller.org_id), self._ativos(caller.org_id))
+        return self._configuracao_da_tela(self.repo.listar_permissoes(caller.org_id), self._ativos(caller.org_id))
+
+    def definir_configuracao(self, caller: Caller, corpo: dict[str, Any]) -> dict[str, Any]:
+        """PUT /configuracao (owner only): sets who holds each capability of the screen. Each person must be an ACTIVE member of the staff
+        (dono/admin): a broker cannot be the responsible nor approve contracts. A stale `versao_base` is a 409 unless the request asks for
+        exactly what is already there (a retry of a save that went through is not a conflict). Every change is an event (migration 413)."""
+        self._exige_dono(caller)
+        try:
+            body = schemas.ConfiguracaoIn.model_validate(corpo)
+        except ValidationError as exc:
+            raise _erros_422(exc) from None
+        org = caller.org_id
+        grants = self.repo.listar_permissoes(org)
+        alvo: dict[str, set[str]] = {}
+        if body.responsavel_padrao is not None:
+            alvo[domain.GRANT_RESPONSAVEL] = {str(body.responsavel_padrao)}
+        if body.responsavel_pos_venda is not None:
+            alvo[domain.GRANT_POS_VENDA] = {str(body.responsavel_pos_venda)}
+        if body.aprovadores is not None:
+            alvo[domain.GRANT_APROVAR_MINUTA] = {str(u) for u in body.aprovadores}
+        atuais = {g: {u for u, gs in grants.items() if g in gs} for g in alvo}
+        if body.versao_base != self.versao_da_configuracao(grants) and atuais != alvo:
+            raise conflict("versao_desatualizada", detail="As configurações mudaram enquanto você editava. Confira e salve de novo.",
+                           versao_atual=self.versao_da_configuracao(grants))
+        staff = {m["user_id"] for m in self._equipe(org) if m.get("papel") in ("dono", "admin") and m.get("ativo", True)}
+        campos = {domain.GRANT_RESPONSAVEL: "responsavel_padrao", domain.GRANT_POS_VENDA: "responsavel_pos_venda", domain.GRANT_APROVAR_MINUTA: "aprovadores"}
+        for g, users in alvo.items():
+            if users - staff:
+                raise invalid("participante_invalido", detail="Escolha uma pessoa ativa da equipe (dono ou administrador).", campo=campos[g])
+        novos = {u: set(gs) for u, gs in grants.items()}
+        for g, users in alvo.items():
+            if users != atuais[g]:
+                self.repo.definir_titulares(org, g, sorted(users), caller.user_id)
+            for u in set(novos) | users:
+                if u in users:
+                    novos.setdefault(u, set()).add(g)
+                else:
+                    novos[u].discard(g)
+        # the response is computed from what was just written: the request-scoped memo of `listar_permissoes` still holds the old rows
+        return self._configuracao_da_tela({u: frozenset(gs) for u, gs in novos.items() if gs}, self._ativos(org))
 
     @staticmethod
     def _exige_responsaveis(p: Processo, evento: str) -> None:

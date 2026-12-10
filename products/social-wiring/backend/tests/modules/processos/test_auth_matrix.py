@@ -19,6 +19,7 @@ ROTAS = [
     ("POST", f"/{PID}/visto", {}, "todos-participante"), ("POST", "", {}, "todos"),
     ("POST", f"/{PID}/comandos/proposta_aceita", {"expected_version": 1}, "staff"),
     ("PUT", f"/{PID}/financeiro", {"expected_version": 0}, "dono"), ("PUT", "/financeiro/aliquota", {"aliquota_bps": 600}, "dono"),
+    ("GET", "/configuracao", None, "staff"), ("PUT", "/configuracao", {"versao_base": "x"}, "dono"),
     ("PUT", "/avisos/preferencias", {"silenciados": []}, "todos"),
     ("GET", f"/{PID}/minuta", None, "staff"), ("GET", f"/{PID}/minuta/versoes", None, "staff"), ("GET", f"/{PID}/minuta/versoes/1", None, "staff"),
     ("GET", f"/{PID}/minuta/comparar?de=1&para=2", None, "staff"), ("POST", f"/{PID}/minuta/comandos/minuta_redigida", {}, "staff"),

@@ -80,6 +80,7 @@ export function linhaDaResposta(r: ComandoResposta, quem: QuemVe, base?: Process
 // ---- where a row belongs ------------------------------------------------------------------------------------------
 /** Is this row part of the list `filtro` selects? ("Minhas tarefas" = running + my turn, or the contract approval I may give.) */
 export function pertence(filtro: FiltroLista, row: ProcessoItem, r: ComandoResposta, quem: QuemVe): boolean {
+  if (r.ficha?.arquivado) return false;          // an archived case is in no list, whatever the filter
   const fim = ehEncerrado(codigoDoItem(row));
   if (filtro === "todos") return true;
   if (filtro === "encerrados") return fim;

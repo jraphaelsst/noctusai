@@ -90,7 +90,7 @@ export default function RegistrarProposta() {
   const [tel, setTel] = useState("");
   const [doc, setDoc] = useState("");
   const [maisComprador, setMaisComprador] = useState(false);
-  const [comp, setComp] = useState<ComposicaoState>(() => ({ ...composicaoVazia(), credito: creditoInicial(lead) }));
+  const [comp, setComp] = useState<ComposicaoState>(() => ({ ...composicaoVazia(), credito: creditoInicial(lead), ...(lead?.forma === "financiado" ? { via: "financiamento_bancario" as const } : {}) }));
   const [escrevente, setEscrevente] = useState<EscreventeState>(escreventeVazio());
   const [validade, setValidade] = useState("");
   const [obs, setObs] = useState("");
@@ -107,7 +107,10 @@ export default function RegistrarProposta() {
 
   const corretores = (equipe.data ?? []).filter((m) => m.corretor && m.ativo);
   const euId = eu.data?.user_id ?? "";
-  const corretorEfetivo = corretorId || (corretores.some((m) => m.user_id === euId) ? euId : "");
+  // The lead's broker comes from the Vista roster and often has no platform account: only an id the select can show is ever used or sent.
+  const sugeridoValido = corretorId !== "" && corretores.some((m) => m.user_id === corretorId);
+  const corretorSemAcesso = !!sugerida?.corretor_id && corretorId === sugerida.corretor_id && !sugeridoValido && equipe.data !== undefined;
+  const corretorEfetivo = sugeridoValido ? corretorId : (corretores.some((m) => m.user_id === euId) ? euId : "");
   const nomeCorretor = corretores.find((m) => m.user_id === corretorEfetivo)?.nome;
 
   // The lead's property, once the search answers with exactly that code: chosen, and the form moves on to the buyer.
@@ -369,6 +372,11 @@ export default function RegistrarProposta() {
             {staff ? (
               <Escolhas id="np-corretor" legenda="Corretor da proposta" value={corretorEfetivo} onChange={setCorretorId} erro={erros.corretor}
                 opcoes={corretores.map((m) => ({ valor: m.user_id, rotulo: m.nome }))} />
+            ) : null}
+            {staff && corretorSemAcesso ? (
+              <p className="text-sm text-muted-foreground" data-testid="corretor-sem-acesso">
+                O corretor do lead{sugerida?.corretor_nome ? ` (${sugerida.corretor_nome})` : ""} não tem acesso à plataforma. Escolha quem acompanha a venda.
+              </p>
             ) : null}
             {falha ? <Alerta>{falha.mensagem}</Alerta> : null}
             {perguntarValor && comp.valor && imovel?.valor_tabela_centavos ? (

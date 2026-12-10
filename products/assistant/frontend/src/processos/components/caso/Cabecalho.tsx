@@ -12,6 +12,7 @@ import type { Catalogo, Passo } from "../../types";
 import { PassoBotao } from "../Passos";
 import { STATUS, StatusPill, gradienteDaEtapa } from "../../status";
 import { cx } from "../ui";
+import { ArquivarCaso } from "./ArquivarCaso";
 import type { Caso } from "./modelo";
 
 export interface PassoCtx {
@@ -26,7 +27,7 @@ export const propsDoPasso = (caso: Caso, ctx: PassoCtx) => ({
 });
 
 /** The quiet menu. Its rows stay mounted while it is closed, so a row's drawer survives the menu closing. */
-function MaisAcoes({ passos, caso, ctx }: { passos: Passo[]; caso: Caso; ctx: PassoCtx }) {
+function MaisAcoes({ passos, caso, ctx, voltarPara }: { passos: Passo[]; caso: Caso; ctx: PassoCtx; voltarPara: string }) {
   const [aberto, setAberto] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -37,7 +38,9 @@ function MaisAcoes({ passos, caso, ctx }: { passos: Passo[]; caso: Caso; ctx: Pa
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", fora); document.removeEventListener("keydown", esc); };
   }, [aberto]);
-  if (!passos.length) return null;
+  // The owner's archiving is not a step of the sale: the server says whether it may (`pode`), also on an ended case.
+  const arquivar = caso.staff && (caso.arquivado ? caso.podeDesarquivar : caso.podeArquivar);
+  if (!passos.length && !arquivar) return null;
   return (
     <div ref={raiz} className="relative">
       <button type="button" aria-expanded={aberto} aria-haspopup="true" aria-controls="mais-acoes" onClick={() => setAberto((x) => !x)}
@@ -51,6 +54,11 @@ function MaisAcoes({ passos, caso, ctx }: { passos: Passo[]; caso: Caso; ctx: Pa
             <PassoBotao passo={p} prefixo={`m-${p.comando}`} item {...propsDoPasso(caso, ctx)} />
           </div>
         ))}
+        {arquivar ? (
+          <div className={cx(passos.length > 0 && "mt-1 border-t border-border pt-1")}>
+            <ArquivarCaso processoId={ctx.id} desarquivar={!!caso.arquivado} voltarPara={voltarPara} />
+          </div>
+        ) : null}
       </div>
     </div>
   );
@@ -101,7 +109,7 @@ export function Cabecalho({ caso, principal, menu, ctx, aviso, aoSumirAviso }: {
         <DetailTitle title={caso.titulo} subtitle={sub} />
         <div className="flex flex-wrap items-center gap-3">
           <span key={caso.statusCodigo} className={cx(caso.statusCodigo === "concluida" ? "ws-celebrate rounded-full" : "ws-pop")}><StatusPill codigo={caso.statusCodigo} rotulo={caso.situacao} /></span>
-          <MaisAcoes passos={principal ? [principal, ...menu] : menu} caso={caso} ctx={ctx} />
+          <MaisAcoes passos={principal ? [principal, ...menu] : menu} caso={caso} ctx={ctx} voltarPara={`/processos/${volta}`} />
         </div>
       </div>
       {aviso ? <Aviso texto={aviso} aoSumir={aoSumirAviso} /> : null}
