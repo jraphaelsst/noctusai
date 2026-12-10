@@ -96,8 +96,11 @@ describe("Configuracoes", () => {
     montar("/configuracoes/leads");
     const sw = await screen.findByRole("switch", { name: "Gerência — Dono Teste" });
     await act(async () => { fireEvent.click(sw); });
-    expect(gravados[0]).toMatchObject({ metodo: "definirPapeis", args: [GILSON, ["gerencia"]] });
-    expect(gravados[0].args[1]).toEqual(goldenLeads("put_equipe").request.body.papeis);
+    expect(gravados[0].metodo).toBe("definirPapeis");
+    const [userId, papeis, key] = gravados[0].args as [string, string[], string];
+    expect(userId).toBe(GILSON);
+    expect(papeis).toEqual(goldenLeads("put_equipe").request.body.papeis);
+    expect(key).toEqual(expect.any(String));
   });
 
   it("Leads: Salvar sends the whole stored configuration, only the reasons and the responsible changed", async () => {
