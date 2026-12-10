@@ -304,7 +304,11 @@ def real_superseded(cwd: str) -> Callable[[str], str | None]:
             return None
         rc, names = g("diff", "--name-only", mb.strip(), sha)
         files = [f for f in names.splitlines() if f]
-        if rc == 0 and files and g("diff", "--quiet", "origin/dev", sha, "--", *files)[0] == 0:
+        # `--name-only` prints repo-root paths, but a pathspec is read relative to cwd: the watch runs from
+        # mcp/noctusai, so bare names matched nothing, the empty diff passed --quiet, and an ejected branch with
+        # 9 commits missing from dev printed "content-equal" (2026-12-10). `:(top,literal)` anchors each to the root.
+        if rc == 0 and files and g("diff", "--quiet", "origin/dev", sha, "--",
+                                   *(f":(top,literal){f}" for f in files))[0] == 0:
             return "content-equal"
         return None
     return check

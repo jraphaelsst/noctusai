@@ -176,3 +176,36 @@ def test_tick_auto_reconciles_landed_requests_and_prints_one_line(tmp_path):
     feed.reconcile_fn = lambda: [{"slug": "kb-x", "landed_detected": "e" * 40}]
     feed.tick()
     assert lines == [f"AUTO-LANDED kb-x {'e' * 9} (already in origin/dev)"]
+
+
+def test_real_superseded_judges_repo_root_paths_from_a_subdirectory(tmp_path):
+    """The watch runs from mcp/noctusai: a branch whose files differ from dev must never read as content-equal."""
+    import subprocess
+
+    def git(*a, cwd=tmp_path):
+        subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True)
+
+    git("init", "-q", "-b", "dev")
+    git("config", "user.email", "t@example.invalid")
+    git("config", "user.name", "t")
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "keep.txt").write_text("x\n")
+    (tmp_path / "app.txt").write_text("base\n")
+    git("add", ".")
+    git("commit", "-qm", "base")
+    git("update-ref", "refs/remotes/origin/dev", "HEAD")
+    git("checkout", "-qb", "feat")
+    (tmp_path / "app.txt").write_text("branch change\n")
+    git("commit", "-qam", "change")
+    sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=tmp_path, capture_output=True, text=True,
+                         check=True).stdout.strip()
+
+    assert sf.real_superseded(str(tmp_path / "sub"))(sha) is None
+    assert sf.real_superseded(str(tmp_path))(sha) is None
+    git("checkout", "-q", "dev")  # dev reaches the same bytes through a different patch (+ an unrelated file)
+    (tmp_path / "app.txt").write_text("branch change\n")
+    (tmp_path / "other.txt").write_text("peer\n")
+    git("add", ".")
+    git("commit", "-qm", "peer lands the same content")
+    git("update-ref", "refs/remotes/origin/dev", "HEAD")
+    assert sf.real_superseded(str(tmp_path / "sub"))(sha) == "content-equal"
