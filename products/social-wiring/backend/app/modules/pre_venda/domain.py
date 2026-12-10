@@ -12,7 +12,7 @@ from typing import Any, Optional, Sequence
 from zoneinfo import ZoneInfo
 
 from . import catalogo as cat
-from .errors import conflito, invalido
+from .errors import MENSAGENS, conflito, invalido
 
 TZ = ZoneInfo("America/Sao_Paulo")
 
@@ -373,6 +373,8 @@ def decidir(comando: str, body: dict[str, Any], c: Caso, ctx: Ctx) -> Decisao:
         texto, chave = (body.get("motivo") or "").strip(), body.get("motivo_chave")
         if not texto and not chave:
             raise invalido("motivo_obrigatorio")
+        if chave == cat.MOTIVO_OUTRO and not texto:            # "Outro" explains nothing by itself: the observation is what says why
+            raise invalido("observacao_obrigatoria", campos=[{"chave": "motivo", "mensagem": MENSAGENS["observacao_obrigatoria"]}])
         if chave and ctx.motivos_validos and chave not in ctx.motivos_validos:
             raise invalido("campo_invalido", campos=[{"chave": "motivo_chave", "mensagem": "Valor não permitido."}])
         dados = {}

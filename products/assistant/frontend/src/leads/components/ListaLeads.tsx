@@ -5,17 +5,20 @@
  * shared and survives a reload; "Minhas tarefas" has none of them (what depends on the viewer, nothing else). "Lista | Kanban" draws
  * the SAME rows (same read, no extra request) as columns by situation.
  */
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { MoreHorizontal } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ViewSwitch, WORK_TOOLBAR_FIELD, WorkBoard, WorkCell, WorkList, WorkListHead, WorkRow, useStoredChoice } from "@noctusai/lib/components";
 
 import { Meta, cx, useDebounced } from "@/processos/components/ui";
 import { Av } from "@/processos/components/pv";
 import { plural } from "@/processos/format";
-import { useCorretores, useEuLead, useListaLeads } from "../hooks";
+import { useCorretores, useEuLead, useListaLeads, useRodarLead } from "../hooks";
 import type { AbaLead, ItemLead, Situacao } from "../types";
 import { BarraQuatro, ORDEM_SITUACOES, PilulaSituacao, PrazoLead, SITUACOES, infoDe } from "../status";
+import { Aviso } from "./Aviso";
 import { Estados } from "./Estados";
+import { GavetaEncerrar } from "./Gavetas";
 
 const PASSO = 30;
 const LIMITE_SERVIDOR = 100;
@@ -26,8 +29,8 @@ const COLUNAS_ABERTAS: Situacao[] = ORDEM_SITUACOES.filter((s) => s !== "encerra
 /** The property on a row: its reference first when it has one (same line, same size: the row does not grow), else just the name. */
 const imovelDaLinha = (i: ItemLead["imovel"]): React.ReactNode => (i ? <>{i.referencia ? <><span className="tabular-nums">{i.referencia}</span> · </> : null}<span>{i.titulo}</span></> : "Sem imóvel");
 
-/** What to do now: the task, else where the lead stands. */
-const oQueFazer = (i: ItemLead): string => i.tarefa ?? i.rotulo;
+/** What to do now: the task, else where the lead stands (an ended one says why: the reason the person chose). */
+const oQueFazer = (i: ItemLead): string => i.tarefa ?? (i.encerramento?.motivo ? `${i.rotulo}: ${i.encerramento.motivo}` : i.rotulo);
 
 function Linha({ item }: { item: ItemLead }) {
   const fim = item.situacao === "encerrado";
@@ -64,7 +67,47 @@ function Cartao({ item }: { item: ItemLead }) {
   );
 }
 
-function Quadro({ itens, so, contagens }: { itens: ItemLead[]; so: string | null; contagens: Record<string, number> | null }) {
+/**
+ * The "⋯" of a board card: what the server says the viewer may do to THIS lead from the list (`acoes`), never a role decided here. Today only
+ * "Encerrar", which opens the SAME close drawer as the lead page. A 46 px target (phone), closes on outside press / Escape.
+ */
+function MenuDoCartao({ item, aoEncerrar }: { item: ItemLead; aoEncerrar: (i: ItemLead) => void }) {
+  const [aberto, setAberto] = useState(false);
+  const raiz = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: Event) => { if (!raiz.current?.contains(e.target as Node)) setAberto(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setAberto(false); };
+    document.addEventListener("pointerdown", fora);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", fora); document.removeEventListener("keydown", esc); };
+  }, [aberto]);
+  if (!item.acoes.includes("encerrar")) return null;
+  return (
+    <div ref={raiz} className="relative">
+      <button type="button" aria-label={`Opções de ${item.cliente.nome}`} aria-haspopup="true" aria-expanded={aberto} onClick={() => setAberto((x) => !x)} data-testid="menu-cartao"
+        className="grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-primary/55">
+        <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+      </button>
+      {aberto ? (
+        <div role="menu" className="ws-shadow absolute right-0 z-30 mt-1 w-44 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground">
+          <button type="button" role="menuitem" data-testid="menu-cartao-encerrar" onClick={() => { setAberto(false); aoEncerrar(item); }}
+            className="flex min-h-[46px] w-full items-center rounded-lg px-3 text-left font-semibold hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-primary/55">
+            Encerrar
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** The close drawer of one lead opened from the list: the same `GavetaEncerrar` the lead page uses, with this lead's own command. */
+function EncerrarDoCartao({ item, aoFechar, aoFeito }: { item: ItemLead; aoFechar: () => void; aoFeito: (t: string) => void }) {
+  const rodar = useRodarLead(item.id);
+  return <GavetaEncerrar rodar={rodar} aoFechar={() => { aoFechar(); rodar.limpar(); }} aoFeito={aoFeito} />;
+}
+
+function Quadro({ itens, so, contagens, aoEncerrar }: { itens: ItemLead[]; so: string | null; contagens: Record<string, number> | null; aoEncerrar: (i: ItemLead) => void }) {
   const navigate = useNavigate();
   // The number on a column is the SERVER's count of that stage when the board is the whole of 'Todos'/'Encerrados' (the page may hold only the
   // first leads); under a search, a broker filter or the tasks tab those counts are not the board's population, so the loaded cards are counted.
@@ -78,6 +121,7 @@ function Quadro({ itens, so, contagens }: { itens: ItemLead[]; so: string | null
       getId={(i) => i.id}
       getStage={(i) => i.situacao}
       renderCard={(i) => <Cartao item={i} />}
+      cardMenu={(i) => <MenuDoCartao item={i} aoEncerrar={aoEncerrar} />}
       onOpen={(i) => navigate(`/leads/${i.id}`)}
     />
   );
@@ -91,6 +135,9 @@ export function ListaLeads({ aba, minhas = false, ativo = true }: { aba: AbaLead
   const corretor = minhas ? "" : params.get("corretor") ?? "";
   const [busca, setBusca] = useState("");
   const [limite, setLimite] = useState(PASSO);
+  const [encerrando, setEncerrando] = useState<ItemLead | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const sumir = useCallback(() => setAviso(null), []);
   const q = useDebounced(busca);
   const lista = useListaLeads({ aba, q: minhas ? "" : q, situacao, corretor, limite });
   const corretores = useCorretores(!minhas);
@@ -142,7 +189,7 @@ export function ListaLeads({ aba, minhas = false, ativo = true }: { aba: AbaLead
       >
         {(x) => (
           <>
-            {visao === "kanban" ? <Quadro itens={x.itens} contagens={aba !== "tarefas" && !q && !corretor ? x.contagens.situacoes : null} so={situacao || (aba === "encerrados" ? "encerrado" : null)} /> : (
+            {visao === "kanban" ? <Quadro itens={x.itens} contagens={aba !== "tarefas" && !q && !corretor ? x.contagens.situacoes : null} aoEncerrar={setEncerrando} so={situacao || (aba === "encerrados" ? "encerrado" : null)} /> : (
               <>
                 <WorkListHead compact data-testid="cabecalho-lista">
                   <span>{minhas ? "O que fazer" : "Situação"}</span><span>Cliente</span><span>Etapa</span><span>Progresso</span><span>Corretor</span><span className="ws-num">Prazo</span>
@@ -160,6 +207,8 @@ export function ListaLeads({ aba, minhas = false, ativo = true }: { aba: AbaLead
           </>
         )}
       </Estados>
+      {encerrando ? <EncerrarDoCartao key={encerrando.id} item={encerrando} aoFechar={() => setEncerrando(null)} aoFeito={setAviso} /> : null}
+      {aviso ? <Aviso texto={aviso} aoSumir={sumir} /> : null}
     </div>
   );
 }

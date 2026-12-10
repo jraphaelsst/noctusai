@@ -187,6 +187,37 @@ def test_encerrar_exige_motivo_e_valida_a_chave(mundo):
     assert c["encerramento"]["motivo_texto"] == "O cliente comprou em outro lugar" and c["encerramento"]["motivo_chave"] is None
 
 
+def test_a_coordenacao_encerra_e_reabre(mundo):
+    mundo.configurar(motivos=[{"chave": "desistiu", "rotulo": "Desistiu de comprar"}])
+    cid = mundo.caso()
+    c = mundo.ok(cid, "encerrar", {"motivo_chave": "desistiu", "motivo": "Mudou de cidade"}, COORD)
+    assert c["situacao"] == "encerrado" and c["encerramento"]["motivo_chave"] == "desistiu" and c["encerramento"]["motivo_texto"] == "Mudou de cidade"
+    assert mundo.ok(cid, "reabrir", {}, COORD)["situacao"] == "novo"          # whoever may close may undo it
+    assert mundo.comando(cid, "encerrar", {"motivo": "x"}, LEITOR).status_code == 403          # a reader still cannot
+
+
+def test_outro_exige_a_observacao(mundo):
+    mundo.configurar(motivos=[{"chave": "desistiu", "rotulo": "Desistiu"}, {"chave": "outro", "rotulo": "Outro"}])
+    cid = mundo.caso()
+    for vazio in ({"motivo_chave": "outro"}, {"motivo_chave": "outro", "motivo": "   "}):
+        r = recusa(mundo, cid, "encerrar", vazio, COORD, 422, "observacao_obrigatoria")
+        assert r.json()["campos"][0]["chave"] == "motivo"
+    assert mundo.ok(cid, "encerrar", {"motivo_chave": "desistiu"}, COORD)["situacao"] == "encerrado"          # any other reason: the note stays optional
+    outro = mundo.caso()
+    c = mundo.ok(outro, "encerrar", {"motivo_chave": "outro", "motivo": "Foi morar fora"}, COORD)
+    assert c["encerramento"]["motivo_chave"] == "outro" and c["encerramento"]["motivo_texto"] == "Foi morar fora"
+
+
+def test_a_linha_da_lista_diz_se_pode_encerrar(mundo):
+    mundo.configurar(motivos=[{"chave": "desistiu"}])
+    cid = mundo.caso()
+    def acoes(quem):
+        return next(i for i in mundo.get("?aba=todos", quem).json()["itens"] if i["id"] == cid)["acoes"]
+    assert acoes(COORD) == ["encerrar"] and acoes(GERENTE) == ["encerrar"] and acoes(DONO) == ["encerrar"] and acoes(LEITOR) == []
+    mundo.ok(cid, "encerrar", {"motivo_chave": "desistiu"}, COORD)
+    assert next(i for i in mundo.get("?aba=encerrados", COORD).json()["itens"] if i["id"] == cid)["acoes"] == []
+
+
 def test_reabrir_volta_ao_corretor_ou_ao_novo(mundo):
     com = mundo.caso()
     mundo.ate_corretor(com)
@@ -338,7 +369,7 @@ def test_os_eventos_levam_ids_enums_e_datas_nunca_texto_livre(mundo):
 @pytest.mark.parametrize("cmd,body,permitidos", [
     ("designar", {"corretor_id": BR_A}, {COORD, DONO}),
     ("marcar_visita", {"data": "+1"}, {GERENTE, DONO}),
-    ("encerrar", {"motivo": "x"}, {GERENTE, DONO}),
+    ("encerrar", {"motivo": "x"}, {COORD, GERENTE, DONO}),
     ("anotar", {"texto": "x"}, {COORD, GERENTE, DONO}),
     ("salvar_perfil", {"campos": {}}, {COORD, GERENTE, DONO}),
 ])
@@ -357,12 +388,12 @@ def test_quem_pode_cada_comando(mundo, cmd, body, permitidos):
 def test_acoes_por_situacao_e_papel(mundo):
     cid = mundo.caso()
     nomes = lambda user: [a["comando"] for a in mundo.ler(cid, user)["acoes"]]  # noqa: E731
-    assert nomes(COORD) == ["designar", "anotar", "salvar_perfil", "definir_passo"]
+    assert nomes(COORD) == ["designar", "encerrar", "anotar", "salvar_perfil", "definir_passo"]
     assert nomes(GERENTE) == ["encerrar", "registrar_proposta", "anotar", "salvar_perfil"]
     assert nomes(LEITOR) == []
     assert [a["comando"] for a in mundo.ler(cid, COORD)["acoes"] if a.get("principal")] == ["designar"]
     mundo.ate_corretor(cid)
-    assert nomes(COORD) == ["designar", "anotar", "salvar_perfil"]
+    assert nomes(COORD) == ["designar", "encerrar", "anotar", "salvar_perfil"]
     assert nomes(GERENTE) == ["marcar_visita", "continuar_conversa", "marcar_sem_resposta", "tentar_depois", "encerrar", "registrar_proposta", "pedir_credito", "credito_ja_aprovado", "anotar", "salvar_perfil", "remarcar", "definir_passo"]
     assert [a["rotulo"] for a in mundo.ler(cid, COORD)["acoes"]][0] == "Trocar o corretor"
     mundo.ok(cid, "marcar_visita", {"data": mundo.dia(1)}, GERENTE)
@@ -370,6 +401,7 @@ def test_acoes_por_situacao_e_papel(mundo):
     mundo.ok(cid, "marcar_sem_resposta", {}, GERENTE)
     assert "cliente_respondeu" in nomes(GERENTE) and "visita_resultado" not in nomes(GERENTE)
     mundo.ok(cid, "encerrar", {"motivo": "x"}, GERENTE)
+    assert nomes(COORD) == ["reabrir", "anotar"]          # whoever may close may reopen
     assert nomes(GERENTE) == ["reabrir", "anotar"] and nomes(DONO) == ["designar", "reabrir", "anotar"][1:] or nomes(DONO) == ["reabrir", "anotar"]
 
 

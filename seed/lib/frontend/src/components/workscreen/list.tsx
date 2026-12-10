@@ -87,11 +87,16 @@ export interface WorkBoardColumn<T> { id: string; label: string; color: string; 
  * NOC-REMEDIATE[pipeline-board-organ]: a read-only board over list rows (no drag, no stage moves), not a funnel card board; the seed
  * PipelineBoard/FunnelBoard has no read-only list-backed mode yet, so this wraps KanbanBoard directly — 2026-12-07.
  */
-export function WorkBoard<T>({ columns, getId, getStage, renderCard, onOpen, emptyColumn = 'Nenhum', regionLabel = 'Kanban por etapa', countTestId = (id) => `work-board-count-${id}`, testId = 'work-board' }: {
+export function WorkBoard<T>({ columns, getId, getStage, renderCard, cardMenu, onOpen, emptyColumn = 'Nenhum', regionLabel = 'Kanban por etapa', countTestId = (id) => `work-board-count-${id}`, testId = 'work-board' }: {
   columns: WorkBoardColumn<T>[];
   getId: (card: T) => string;
   getStage: (card: T) => string;
   renderCard: (card: T) => React.ReactNode;
+  /**
+   * Declared extension (additive): a per-card menu slot, drawn at the card's top right. Return null for a card with no menu. The slot swallows
+   * click / key / pointer events, so using it never opens the card, and the caller decides what it holds (the screen's own rules, never the kit's).
+   */
+  cardMenu?: (card: T) => React.ReactNode;
   onOpen: (card: T) => void;
   emptyColumn?: string;
   regionLabel?: string;
@@ -105,7 +110,17 @@ export function WorkBoard<T>({ columns, getId, getStage, renderCard, onOpen, emp
         columns={columns.map((c) => ({ stage: { id: c.id, label: c.label }, cards: c.cards }))}
         getCardId={getId}
         getCardStage={getStage}
-        renderCard={(p) => renderCard(p)}
+        renderCard={(p) => {
+          const menu = cardMenu?.(p);
+          if (!menu) return renderCard(p);
+          const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+          return (
+            <div className="relative pr-9">
+              {renderCard(p)}
+              <div data-testid="work-card-menu" className="absolute -right-1 -top-1" onClick={stop} onKeyDown={stop} onPointerDown={stop} onTouchStart={stop}>{menu}</div>
+            </div>
+          );
+        }}
         onMove={() => { /* read-only board: advancing goes through the item's own buttons */ }}
         draggable={false}
         onCardActivate={onOpen}

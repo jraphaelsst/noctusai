@@ -34,6 +34,8 @@ export interface ItemLead {
   visitas: number;
   entrou_em: string;
   encerramento: Encerramento | null;
+  /** The commands the viewer may run on this lead from the list (the server's answer, e.g. `["encerrar"]`): the card menu offers only these. */
+  acoes: string[];
 }
 export interface Contagens {
   abas: Record<AbaLead, number>;

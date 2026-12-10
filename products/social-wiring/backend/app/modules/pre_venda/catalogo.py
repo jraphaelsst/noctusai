@@ -26,6 +26,8 @@ FORMAS_PAGAMENTO = ("financiado", "a_vista")
 ORIGENS_CREDITO = ("banco", "conosco")
 #: what a refused credit does next
 PROXIMOS_DO_CREDITO = ("tentar_de_novo", "pagar_a_vista", "encerrar")
+#: the reason key that demands the observation text (the configured list may or may not carry it)
+MOTIVO_OUTRO = "outro"
 ENCERRAMENTOS = ("descartado", "unificado", "pessoa_removida")
 ENCERRAMENTOS_REABRIVEIS = ("descartado",)
 
@@ -46,8 +48,8 @@ PERMISSOES: dict[str, frozenset[str]] = {
     "marcar_sem_resposta": frozenset({GE}),
     "cliente_respondeu": frozenset({GE}),
     "tentar_depois": frozenset({GE}),
-    "encerrar": frozenset({GE}),
-    "reabrir": frozenset({GE}),
+    "encerrar": frozenset({CO, GE}),
+    "reabrir": frozenset({CO, GE}),    # the undo of `encerrar`: whoever may close may reopen
     "registrar_proposta": frozenset({GE}),
     "pedir_credito": frozenset({GE}),
     "credito_ja_aprovado": frozenset({GE}),

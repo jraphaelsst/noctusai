@@ -509,6 +509,7 @@ class PreVendaServico:
         pessoas = pessoas_pagina
         rot = cfg.rotulos.situacoes
         motivos = {m.chave: (m.rotulo or m.chave) for m in cfg.motivos}
+        ctx = self._ctx(caller, str(uuid.uuid4()), versao, cfg, roster)
         itens = []
         for r in pagina:
             cid = str(r["corretor_id"]) if r.get("corretor_id") else None
@@ -518,7 +519,8 @@ class PreVendaServico:
                           "corretor": {"id": cid, "nome": nomes_corretor.get(cid)} if cid else None,
                           "volta_em": domain.parse_dia(r.get("volta_em")).isoformat() if domain.parse_dia(r.get("volta_em")) else None,
                           "atrasado_dias": domain.atraso_dias(r["situacao"], r.get("volta_em"), hoje), "visitas": int(r.get("visitas") or 0),
-                          "entrou_em": _t(r["entrou_em"]), "encerramento": self._encerramento(r.get("encerramento"), r.get("motivo_chave"), motivos)})
+                          "entrou_em": _t(r["entrou_em"]), "encerramento": self._encerramento(r.get("encerramento"), r.get("motivo_chave"), motivos),
+                          "acoes": acoes.da_linha(r, caller, ctx) if cfg.ativo else []})
         return {"itens": itens, "contagens": contagens, "cursor": _proximo(inicio, limite, len(sel))}
 
     @staticmethod
