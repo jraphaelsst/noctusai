@@ -26,6 +26,8 @@ export interface ConfiguracaoProcessos {
   responsavel_padrao: Titular;
   responsavel_pos_venda: Titular;
   aprovadores: string[];
+  /** "Modo implantação": who receives EVERY processos notice instead of the intended person (empty = off). */
+  avisos_implantacao: string[];
   validos: boolean;
   versao: string;
 }
@@ -34,6 +36,7 @@ export interface ConfiguracaoProcessosIn {
   responsavel_padrao?: string;
   responsavel_pos_venda?: string;
   aprovadores?: string[];
+  avisos_implantacao?: string[];
 }
 
 export interface ConfiguracoesApi {

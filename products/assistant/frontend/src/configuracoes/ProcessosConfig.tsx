@@ -14,15 +14,12 @@ import type { Membro } from "@/processos/types";
 import type { ConfiguracaoProcessos, Titular } from "./api";
 import { MENSAGEM_DESATUALIZADO, useConfiguracaoProcessos, useRascunho, useSalvarConfiguracaoProcessos } from "./hooks";
 
-// NOC-REMEDIATE[processos-implantacao-config]: "Modo implantação: todo aviso vai para o dono" (grant `processos.avisos_implantacao`) gets its
-// switch here once feat/processos-implantacao-arquivar lands on dev and PUT /configuracao accepts it (`ConfiguracaoIn` + `_GRANTS_DA_TELA`
-// in social-wiring processos/service.py): one more field in `Rascunho`, one more `Switch` below. — 2026-12-10
-
-interface Rascunho { responsavel_padrao: string; responsavel_pos_venda: string; aprovadores: string[] }
+interface Rascunho { responsavel_padrao: string; responsavel_pos_venda: string; aprovadores: string[]; avisos_implantacao: string[] }
 const rascunhoDe = (c: ConfiguracaoProcessos): Rascunho => ({
   responsavel_padrao: c.responsavel_padrao.user_id ?? "",
   responsavel_pos_venda: c.responsavel_pos_venda.user_id ?? "",
   aprovadores: [...c.aprovadores].sort(),
+  avisos_implantacao: [...c.avisos_implantacao].sort(),
 });
 
 const PROBLEMA: Record<string, string> = {
@@ -58,6 +55,7 @@ function Formulario({ cfg, equipe }: { cfg: ConfiguracaoProcessos; equipe: Membr
     responsavel_padrao: rascunho.responsavel_padrao,
     responsavel_pos_venda: rascunho.responsavel_pos_venda,
     aprovadores: rascunho.aprovadores,
+    avisos_implantacao: rascunho.avisos_implantacao,
   });
 
   return (
@@ -82,6 +80,32 @@ function Formulario({ cfg, equipe }: { cfg: ConfiguracaoProcessos; equipe: Membr
                 <Switch id={id} checked={marcado} aria-label={`Pode aprovar o contrato — ${p.nome}`}
                   onCheckedChange={(v) => setRascunho((r) => ({
                     ...r, aprovadores: (v ? [...r.aprovadores, p.user_id] : r.aprovadores.filter((u) => u !== p.user_id)).sort(),
+                  }))} />
+                <label htmlFor={id} className="text-base text-foreground">{p.nome}</label>
+              </li>
+            );
+          })}
+        </ul>
+      </fieldset>
+
+      <fieldset className="space-y-2" data-testid="cfg-implantacao">
+        <legend className="text-base font-medium text-foreground">Modo implantação</legend>
+        <MutedText>
+          Enquanto estiver ligado, todos os avisos dos processos vão para as pessoas escolhidas aqui, e não para os responsáveis.
+          Use durante a implantação para conferir os avisos. Para desligar, desmarque todas as pessoas.
+        </MutedText>
+        <p className="text-base font-medium text-foreground" data-testid="cfg-implantacao-estado">
+          {rascunho.avisos_implantacao.length ? "Ligado" : "Desligado"}
+        </p>
+        <ul className="space-y-2">
+          {pessoas.map((p) => {
+            const id = `cfg-implantacao-${p.user_id}`;
+            const marcado = rascunho.avisos_implantacao.includes(p.user_id);
+            return (
+              <li key={p.user_id} className="flex items-center gap-3">
+                <Switch id={id} checked={marcado} aria-label={`Recebe todos os avisos — ${p.nome}`}
+                  onCheckedChange={(v) => setRascunho((r) => ({
+                    ...r, avisos_implantacao: (v ? [...r.avisos_implantacao, p.user_id] : r.avisos_implantacao.filter((u) => u !== p.user_id)).sort(),
                   }))} />
                 <label htmlFor={id} className="text-base text-foreground">{p.nome}</label>
               </li>

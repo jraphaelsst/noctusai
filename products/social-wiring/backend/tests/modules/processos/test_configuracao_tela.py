@@ -61,3 +61,39 @@ def test_a_broker_or_a_stranger_cannot_hold_a_setting_422():
     r = _put(m, {"versao_base": versao, "dono": GILSON})
     assert r.status_code == 422 and r.json()["code"] == "campo_invalido"
     assert m.repo.permissoes[(ORG, MARINA)] == {"minuta.aprovar", "processos.responsavel"}
+
+
+def test_modo_implantacao_owner_sets_and_clears_it_and_every_change_is_an_event():
+    m = Mundo()
+    antes = m.get("/configuracao").json()["data"]
+    assert antes["avisos_implantacao"] == []
+
+    r = _put(m, {"versao_base": antes["versao"], "avisos_implantacao": [GILSON, MARINA]})
+    assert r.status_code == 200, r.text
+    ligado = r.json()["data"]
+    assert ligado["avisos_implantacao"] == sorted([GILSON, MARINA]) and ligado["versao"] != antes["versao"]
+    assert m.get("/configuracao").json()["data"] == ligado
+
+    r = _put(m, {"versao_base": ligado["versao"], "avisos_implantacao": []})
+    assert r.status_code == 200 and r.json()["data"]["avisos_implantacao"] == []
+    eventos = {(e["user_id"], e["permissao"], e["acao"], e["quem"]) for e in m.repo.permissoes_eventos}
+    assert eventos == {(u, "processos.avisos_implantacao", a, GILSON) for u in (GILSON, MARINA) for a in ("permissao_concedida", "permissao_revogada")}
+
+
+def test_modo_implantacao_left_out_is_kept_and_admin_gets_403():
+    m = Mundo()
+    versao = m.get("/configuracao").json()["data"]["versao"]
+    assert _put(m, {"versao_base": versao, "avisos_implantacao": [GILSON]}).status_code == 200
+    atual = m.get("/configuracao").json()["data"]
+    assert _put(m, {"versao_base": atual["versao"], "responsavel_padrao": JOSI}).json()["data"]["avisos_implantacao"] == [GILSON]
+    r = _put(m, {"versao_base": atual["versao"], "avisos_implantacao": []}, user=MARINA)
+    assert r.status_code == 403 and r.json()["code"] == "papel_insuficiente"
+    assert m.get("/configuracao").json()["data"]["avisos_implantacao"] == [GILSON]
+
+
+def test_modo_implantacao_a_broker_cannot_hold_it_422():
+    m = Mundo()
+    versao = m.get("/configuracao").json()["data"]["versao"]
+    r = _put(m, {"versao_base": versao, "avisos_implantacao": [CORRETOR_A]})
+    assert r.status_code == 422 and r.json()["code"] == "participante_invalido" and r.json()["campo"] == "avisos_implantacao"
+    assert m.repo.permissoes_eventos == []

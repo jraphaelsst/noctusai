@@ -240,6 +240,7 @@ class ConfiguracaoIn(StrictHttpModel):
     responsavel_padrao: Optional[UUID] = None
     responsavel_pos_venda: Optional[UUID] = None
     aprovadores: Optional[list[UUID]] = Field(default=None, max_length=30)
+    avisos_implantacao: Optional[list[UUID]] = Field(default=None, max_length=30)    # "Modo implantação": holders receive EVERY notice; [] turns it off
 
 
 class VersaoDoContratoIn(Base):

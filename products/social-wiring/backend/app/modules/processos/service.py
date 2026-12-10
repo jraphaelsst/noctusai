@@ -130,10 +130,7 @@ class ProcessoServico:
         return out
 
     #: the capabilities the owner sets on the "Configurações" screen (PUT /configuracao); `versao` is computed over exactly these rows
-    _GRANTS_DA_TELA = (domain.GRANT_RESPONSAVEL, domain.GRANT_POS_VENDA, domain.GRANT_APROVAR_MINUTA)
-    # NOC-REMEDIATE[processos-implantacao-config]: "Modo implantação" (grant `processos.avisos_implantacao`) joins `_GRANTS_DA_TELA` +
-    # `ConfiguracaoIn` once feat/processos-implantacao-arquivar lands on dev: import its `GRANT_AVISOS_IMPLANTACAO` (domain.py, already in
-    # `GRANTS_DE_CONFIGURACAO`; its migration 412 widens the processo_permissoes CHECK) -- never re-declared here. — 2026-12-10
+    _GRANTS_DA_TELA = (domain.GRANT_RESPONSAVEL, domain.GRANT_POS_VENDA, domain.GRANT_APROVAR_MINUTA, domain.GRANT_AVISOS_IMPLANTACAO)
 
     @classmethod
     def versao_da_configuracao(cls, grants: dict[str, frozenset[str]]) -> str:
@@ -144,6 +141,7 @@ class ProcessoServico:
     def _configuracao_da_tela(self, grants: dict[str, frozenset[str]], ativos: frozenset[str]) -> dict[str, Any]:
         out = self.configuracao(grants, ativos)
         out["aprovadores"] = sorted(u for u, g in grants.items() if domain.GRANT_APROVAR_MINUTA in g)
+        out["avisos_implantacao"] = sorted(u for u, g in grants.items() if domain.GRANT_AVISOS_IMPLANTACAO in g)
         out["versao"] = self.versao_da_configuracao(grants)
         return out
 
@@ -170,12 +168,15 @@ class ProcessoServico:
             alvo[domain.GRANT_POS_VENDA] = {str(body.responsavel_pos_venda)}
         if body.aprovadores is not None:
             alvo[domain.GRANT_APROVAR_MINUTA] = {str(u) for u in body.aprovadores}
+        if body.avisos_implantacao is not None:
+            alvo[domain.GRANT_AVISOS_IMPLANTACAO] = {str(u) for u in body.avisos_implantacao}
         atuais = {g: {u for u, gs in grants.items() if g in gs} for g in alvo}
         if body.versao_base != self.versao_da_configuracao(grants) and atuais != alvo:
             raise conflict("versao_desatualizada", detail="As configurações mudaram enquanto você editava. Confira e salve de novo.",
                            versao_atual=self.versao_da_configuracao(grants))
         staff = {m["user_id"] for m in self._equipe(org) if m.get("papel") in ("dono", "admin") and m.get("ativo", True)}
-        campos = {domain.GRANT_RESPONSAVEL: "responsavel_padrao", domain.GRANT_POS_VENDA: "responsavel_pos_venda", domain.GRANT_APROVAR_MINUTA: "aprovadores"}
+        campos = {domain.GRANT_RESPONSAVEL: "responsavel_padrao", domain.GRANT_POS_VENDA: "responsavel_pos_venda", domain.GRANT_APROVAR_MINUTA: "aprovadores",
+              domain.GRANT_AVISOS_IMPLANTACAO: "avisos_implantacao"}
         for g, users in alvo.items():
             if users - staff:
                 raise invalid("participante_invalido", detail="Escolha uma pessoa ativa da equipe (dono ou administrador).", campo=campos[g])
