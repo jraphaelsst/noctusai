@@ -4,6 +4,10 @@ name: Campo de provas (processos de venda)
 # Postgres/GoTrue/PostgREST/Storage with the REAL migrations. KB § PATTERNS/compliance/campo-de-provas.md.
 # Its OWN workflow, never a job of test.yml: the merge queue lands a batch only when the whole test.yml run succeeds, so a job there
 # blocks every landing. By hand on any branch:  gh workflow run campo-de-provas.yml --ref <branch>
+# SHARDS: the journeys run as 4 parallel groups (tests/campo_de_provas/e2e/shards.json, explicit, balanced by measured time), each on its OWN
+# full isolated stack; a red group is a red run. The `plan` job fails if a journey file is in no group / two groups. By hand, `files` runs just
+# those journeys (one stack). The `verdict` job is the run's verdict: red if any group is red OR the run executed 0 tests (a typo'd grep is never green).
+# KB campo-de-provas.md § Shards.
 # BLOCKING STATUS: non-blocking until proven stable -- the run ids that prove it are recorded in the KB pattern, never promised here.
 on:
   # dev: what landed and touches the stack under test. Its own branch family: every push to the ground.
@@ -22,17 +26,44 @@ on:
         description: "Playwright --grep filter (a journey name); empty = every journey"
         required: false
         default: ""
+      files:
+        description: "Journey files to run alone, space separated (e.g. journeys/04-leads-entrada.spec.ts); empty = every group"
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: campo-de-provas-${{ github.ref }}
+  group: campo-de-provas-${{ github.ref }}-${{ inputs.files }}-${{ inputs.grep }}
   cancel-in-progress: true
 
 jobs:
+  plan:
+    name: Plan the groups (guard)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+      filtered: ${{ steps.m.outputs.filtered }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Every journey in exactly one group
+        run: python3 tests/campo_de_provas/stack/shards.py check
+      - id: m
+        env:
+          FILES: ${{ inputs.files }}
+          GREP: ${{ inputs.grep }}
+        run: |
+          echo "matrix=$(python3 tests/campo_de_provas/stack/shards.py matrix "$FILES")" >> "$GITHUB_OUTPUT"
+          if [ -n "$FILES$GREP" ]; then echo "filtered=true" >> "$GITHUB_OUTPUT"; else echo "filtered=false" >> "$GITHUB_OUTPUT"; fi
+
   campo-de-provas:
-    name: Campo de provas (processos de venda)
+    name: Campo de provas (grupo ${{ matrix.shard }})
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     # No continue-on-error: a red journey is a red run. Non-blocking because it is its own workflow (KB campo-de-provas.md § Blocking status).
@@ -92,7 +123,35 @@ jobs:
           npx playwright install --with-deps chromium
 
       - name: Journeys
-        run: tests/campo_de_provas/run.sh journeys ${{ inputs.grep && format('--grep "{0}"', inputs.grep) || '' }} ${{ github.event_name == 'push' && '--max-failures=3' || '' }}
+        env:
+          FILES: ${{ matrix.files }}
+          GREP: ${{ inputs.grep }}
+          FILTERED: ${{ needs.plan.outputs.filtered }}
+        run: |
+          read -ra files <<< "$FILES"
+          extra=()
+          # A filter (grep / files) may leave a group with nothing to run; that passes. Unfiltered, an empty group is an error.
+          # The `verdict` job still fails a whole run that executed 0 tests, so a typo'd grep is never green.
+          [ "$FILTERED" = "true" ] && extra+=(--pass-with-no-tests)
+          [ -n "$GREP" ] && extra+=(--grep "$GREP")
+          ${{ github.event_name == 'push' && 'extra+=(--max-failures=3)' || 'true' }}
+          tests/campo_de_provas/run.sh journeys "${files[@]}" "${extra[@]}"
+
+      - name: Count the tests this group ran
+        if: always()
+        run: |
+          n=$(python3 -c 'import json; st=json.load(open("tests/campo_de_provas/e2e/results.json"))["stats"]; print(st.get("expected",0)+st.get("unexpected",0)+st.get("flaky",0))' 2>/dev/null || echo 0)
+          mkdir -p .count
+          echo "$n" > .count/n
+          echo "COUNT_NAME=campo-count-${{ matrix.shard }}-$n" >> "$GITHUB_ENV"
+
+      - name: Record the count (the artifact name carries it)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ env.COUNT_NAME }}
+          path: .count/n
+          retention-days: 1
 
       - name: Show the app logs (failure only)
         if: failure()
@@ -104,7 +163,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: campo-de-provas-evidence
+          name: campo-de-provas-evidence-shard-${{ matrix.shard }}
           path: |
             tests/campo_de_provas/e2e/playwright-report/
             tests/campo_de_provas/e2e/test-results/
@@ -114,3 +173,34 @@ jobs:
       - name: Tear down
         if: always()
         run: tests/campo_de_provas/run.sh down
+
+  # The run's verdict: red when any group is red, AND red when the run executed nothing (a typo'd grep must never be a green that tested nothing).
+  verdict:
+    name: Verdict (groups green, tests actually ran)
+    needs: [plan, campo-de-provas]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Groups green and the tests counted
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GROUPS_RESULT: ${{ needs.campo-de-provas.result }}
+          FILTERED: ${{ needs.plan.outputs.filtered }}
+          MATRIX: ${{ needs.plan.outputs.matrix }}
+        run: |
+          set -u
+          [ "$GROUPS_RESULT" = "success" ] || { echo "::error::a group is not green ($GROUPS_RESULT)"; exit 1; }
+          names=$(gh api --paginate "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" --jq '.artifacts[].name' | grep '^campo-count-' || true)
+          echo "$names"
+          total=0; found=0
+          for n in $names; do total=$((total + ${n##*-})); found=$((found + 1)); done
+          want=$(python3 -c 'import json,os; print(len(json.loads(os.environ["MATRIX"])["include"]))')
+          [ "$found" -eq "$want" ] || { echo "::error::expected $want group counts, found $found"; exit 1; }
+          echo "tests run in total: $total"
+          [ "$total" -gt 0 ] || { echo "::error::the run executed 0 tests (grep/files matched nothing)"; exit 1; }
+          if [ "$FILTERED" != "true" ]; then
+            for n in $names; do [ "${n##*-}" -gt 0 ] || { echo "::error::$n: a group ran 0 tests without any filter"; exit 1; }; done
+          fi

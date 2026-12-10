@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // Journeys run against the REAL stack booted by tests/campo_de_provas/run.sh (assistant serves the built SPA on :8021).
-// One worker, in file order: the journeys share one database and some of them depend on what an earlier step recorded.
+// One worker per stack, in file order inside a group: the journeys of a group share one database (CI runs the groups of e2e/shards.json in parallel, each on its own stack).
 export default defineConfig({
   testDir: "./journeys",
   timeout: 90_000,
