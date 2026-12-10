@@ -1500,6 +1500,18 @@ if [[ -n "$STAGED_HCT" ]] && have_py; then
         || echo "[pre-commit] WARNING (shadow): http_call_without_timeout — use tools/noctus/dev/_http.py (urlopen_read / client_timeout) or pass timeout=. KB § PATTERNS/architect/mcp-tool-conventions.md." >&2
 fi
 
+# ─── 6e-quinquies-bis-3. Config/permission endpoint with no screen (WARN-first SHADOW, ratchet) ─
+# Keeper `check_config_sem_tela` + `KB § PATTERNS/frontend/product-internal-wiring.md § 2c`.
+# An owner/admin config or permission WRITE endpoint (PUT /configuracao, PUT /equipe/{id}, an owner-only command) that
+# no frontend calls means the owner edits it by writing to the prod DB (3x on 2026-12-10). Runs when a product
+# backend/frontend source, the baseline or the predicate is staged; whole-tree (~1s), existing debt is baselined.
+# Shadow >=7 days (gate_alignment walls), then promote to blocking by flipping `placement` + this `|| echo`.
+STAGED_CST=$(git diff --cached --name-only --diff-filter=ACMR 2>/dev/null | grep -E '^(products/[^/]+/(backend/app/.*\.py|frontend/src/.*\.(ts|tsx))|mcp/noctusai/tests/config_sem_tela_baseline\.json|mcp/noctusai/tools/noctus/dev/config_sem_tela_predicate\.py)$' || true)
+if [[ -n "$STAGED_CST" ]] && have_py; then
+    "$PY" "$CLI" --check-config-sem-tela --worktree-path "$REPO_ROOT" \
+        || echo "[pre-commit] WARNING (shadow): config_sem_tela — build the screen that edits this setting in the SAME change (a page owns its CRUD), or mark the handler '# NOC-REMEDIATE[config-sem-tela]: <why>; tracked: <where> -- YYYY-MM-DD'. Never baseline it. KB § PATTERNS/frontend/product-internal-wiring.md § 2c." >&2
+fi
+
 # ─── 6e-quinquies-ter. Local pipeline board/card layer (WARN-first SHADOW) ─
 # Keeper `check_local_pipeline_board`. Products copied the funnel board/card
 # layer 4x; the seed funnel organ (`noctusai_lib.domain.pipeline.funnel` +
