@@ -21,7 +21,7 @@ from typing import Any, Optional, Protocol
 
 from noctusai_lib.api.auth._blocking import run_parallel
 
-from .domain import AvisoPedido
+from .domain import GRANT_AVISOS_IMPLANTACAO, AvisoPedido
 from .identidade import Identidade
 from .repo import ProcessoRepo
 
@@ -39,8 +39,23 @@ TEMPLATES: dict[str, str] = {
 }
 
 
-def texto_do_aviso(chave: str, *, codigo_imovel: Optional[str], etapa: Optional[str], link: str) -> str:
-    return TEMPLATES[chave].format(codigo_imovel=codigo_imovel or "-", etapa=etapa or "-", link=link)
+# Implantacao mode: the ROLE (never the name) of whoever the notice was really for.
+PAPEL_DO_DESTINATARIO: dict[str, str] = {
+    "responsavel_mudou": "responsável da etapa", "etapa_mudou": "corretor", "minuta_enviada": "aprovador do contrato",
+    "minuta_aprovada": "dono", "proposta_registrada": "dono",
+}
+
+
+def prefixo_implantacao(chave: str, original_user_id: Optional[str]) -> str:
+    """`[Implantação · para: <papel>]`; `equipe` when only the person (or several people) is known."""
+    papel = PAPEL_DO_DESTINATARIO.get(chave, "equipe") if original_user_id else "equipe"
+    return f"[Implantação · para: {papel}] "
+
+
+def texto_do_aviso(chave: str, *, codigo_imovel: Optional[str], etapa: Optional[str], link: str, original_user_id: Optional[str] = None,
+                   implantacao: bool = False) -> str:
+    texto = TEMPLATES[chave].format(codigo_imovel=codigo_imovel or "-", etapa=etapa or "-", link=link)
+    return prefixo_implantacao(chave, original_user_id) + texto if implantacao else texto
 
 
 class StaffLineSender(Protocol):
@@ -99,16 +114,29 @@ class AvisoService:
         # Every READ first, all at once (each person's phone, each recipient's muted notices); then the ledger rows, one after the other in the
         # order the notices were asked for.
         todos = [[u for u in dict.fromkeys(pedido.destinatarios) if u and u != ator_id] for pedido in pedidos]
+        if not any(todos):
+            return 0
+        # Implantacao mode: whoever holds the grant receives EVERY notice (one row per holder per notice, the original recipient recorded).
+        titulares = sorted(u for u, g in self.repo.listar_permissoes(org_id).items() if GRANT_AVISOS_IMPLANTACAO in g)
+        if titulares:
+            redirecionados = [(pedido, titulares, (destinos[0] if len(destinos) == 1 else None)) if destinos else (pedido, [], None)
+                              for pedido, destinos in zip(pedidos, todos)]
+            redirecionados = [(pd, [u for u in t if u != ator_id], o) for pd, t, o in redirecionados]    # the actor needs no notice of his own act
+            todos = [t for _, t, _ in redirecionados]
+        else:
+            redirecionados = [(pedido, destinos, None) for pedido, destinos in zip(pedidos, todos)]
         unicos = list(dict.fromkeys(u for d in todos for u in d))
         if not unicos:
             return 0
         lidos = run_parallel(lambda: self.identidade.pessoas(org_id, unicos), *(lambda u=u: self.repo.ler_preferencias(org_id, u) for u in unicos))
         pessoas_all, prefs = lidos[0], dict(zip(unicos, lidos[1:]))
-        for pedido, destinos in zip(pedidos, todos):
+        for pedido, destinos, original in redirecionados:
             pessoas = pessoas_all
             for uid in destinos:
                 base = {"org_id": org_id, "processo_id": processo_id, "chave": pedido.chave, "destinatario_user_id": uid, "event_id": event_id,
                         "canal": "whatsapp", "codigo_imovel": pedido.codigo_imovel, "etapa": pedido.etapa}
+                if titulares and not (original == uid):                # the holder was the real recipient: an ordinary notice
+                    base["destinatario_original_user_id"], base["redirecionado"] = original, True
                 if pedido.chave in prefs[uid]:
                     self.repo.registrar_envio({**base, "status": "silenciado"})
                 elif not (pessoas.get(uid) or {}).get("telefone"):
@@ -138,7 +166,8 @@ class AvisoService:
                     resultado = "sem_telefone"
                 else:
                     texto = texto_do_aviso(row["chave"], codigo_imovel=row.get("codigo_imovel"), etapa=row.get("etapa"),
-                                           link=f"{self.link_base}/{row['processo_id']}")
+                                           link=f"{self.link_base}/{row['processo_id']}",
+                                           original_user_id=row.get("destinatario_original_user_id"), implantacao=bool(row.get("redirecionado")))
                     try:
                         erro = await self.sender.enviar(org, telefone, texto)
                     except Exception as exc:  # noqa: BLE001 -- one bad notice never stops the drain; the ledger + log record it
