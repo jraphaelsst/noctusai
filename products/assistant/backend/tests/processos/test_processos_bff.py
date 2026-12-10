@@ -29,6 +29,8 @@ ROTAS = [
     ("get", "/api/processos/metricas?periodo=30d"),
     ("put", f"/api/processos/{PID}/documentos/{DOC}/conteudo"),
     ("get", "/api/processos/financeiro/aliquota"),
+    ("get", "/api/processos/configuracao"),
+    ("put", "/api/processos/configuracao"),
 ]
 
 
@@ -281,3 +283,18 @@ def test_the_same_credentials_get_the_same_client_object():
     from app.processos.client import _http_client
     pem, _ = _keypair()
     assert _http_client("http://sw", "noc_t", pem, "k1") is _http_client("http://sw", "noc_t", pem, "k1")
+
+
+def test_configuracao_read_and_owner_save_pass_through_and_sws_refusals_are_verbatim(client, fake_sw):
+    """The "Configurações" screen: GET + PUT /configuracao reach SW untouched (SW decides who is the owner); its 403 / 409 arrive as they are."""
+    fake_sw.responses[("GET", "configuracao")] = SwResponse(200, {"data": {"versao": "abc", "aprovadores": []}})
+    assert client.get("/api/processos/configuracao").json()["data"]["versao"] == "abc"
+    corpo = {"versao_base": "abc", "aprovadores": [PID]}
+    fake_sw.responses[("PUT", "configuracao")] = SwResponse(409, {"detail": "Mudou.", "code": "versao_desatualizada", "versao_atual": "def"})
+    r = client.put("/api/processos/configuracao", json=corpo, headers={"Idempotency-Key": "k-1"})
+    assert r.status_code == 409 and r.json()["versao_atual"] == "def"
+    put = fake_sw.calls[-1]
+    assert (put.method, put.path) == ("PUT", "configuracao") and json.loads(put.body) == corpo
+    fake_sw.responses[("PUT", "configuracao")] = SwResponse(403, {"detail": "Sem permissão.", "code": "papel_insuficiente"})
+    assert client.put("/api/processos/configuracao", json=corpo).status_code == 403
+    assert client.put("/api/processos/configuracao/x", json=corpo).status_code == 404     # the grammar stays closed around it

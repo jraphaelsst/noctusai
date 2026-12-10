@@ -119,6 +119,10 @@ export interface ConfiguracaoLead {
   motivos: { chave: string; rotulo: string }[];
   criterios: CriterioPerfil[];
   situacoes: { chave: Situacao; rotulo: string }[];
+  /** The stored intake settings, verbatim: the owner's "Configurações" screen sends them back untouched (only `responsavel_id` is edited there). */
+  entrada?: { responsavel_id: string | null } & Record<string, unknown>;
+  /** The stored label overrides, verbatim (round-tripped by the "Configurações" screen). */
+  rotulos?: Record<string, unknown>;
 }
 
 export interface NumerosLead {
