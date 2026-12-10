@@ -142,7 +142,7 @@ export interface ProcessoItemCompleto {
   versao: number;
   fase: Fase;
   modalidade: Modalidade | null;
-  imovel: { codigo: string; titulo: string };
+  imovel: { codigo: string | null; titulo: string };
   comprador_nome: string;
   corretor: PessoaRef;
   etapa_principal: EtapaPrincipal;
@@ -158,7 +158,7 @@ export interface ProcessoItemStatus {
   status?: StatusRef;
   progresso?: Progresso | null;
   processo_id: string;
-  imovel: { codigo: string; titulo: string };
+  imovel: { codigo: string | null; titulo: string };
   etapa_didatica: { rotulo: string };
   agora?: Agora | null;
   nao_vistos: number;
@@ -271,7 +271,7 @@ export interface ProcessoFicha {
   } | null;
   /** `motivo` is null when nobody typed one (an outbid proposal has none); `por` is null when the system ended it. */
   cancelamento: { motivo: string | null; em: string; por: PessoaRef | null } | null;
-  imovel: { codigo: string; titulo: string; valor_tabela_centavos: number | null };
+  imovel: { codigo: string | null; titulo: string; valor_tabela_centavos: number | null };
   comprador: { nome: string };
   vendedor: { nome: string } | null;
   corretor: PessoaRef;
@@ -285,7 +285,7 @@ export interface ProcessoFicha {
   concorrentes: { processo_id: string; lado_atual: string; valor_proposto_centavos: number }[];
   participantes_total: number;
   nao_vistos: number;
-  pode: { aprovar_minuta: boolean; exportar_pasta: boolean; conceder_acesso: boolean; encerrar: boolean; definir_escrevente?: boolean; arquivar?: boolean; desarquivar?: boolean };
+  pode: { aprovar_minuta: boolean; exportar_pasta: boolean; conceder_acesso: boolean; encerrar: boolean; definir_escrevente?: boolean; vincular_imovel?: boolean; arquivar?: boolean; desarquivar?: boolean };
   agora: Agora | null;
   passos_possiveis: Passo[];
 }
@@ -302,7 +302,7 @@ export interface ProcessoStatus {
   status?: StatusRef;
   progresso?: Progresso | null;
   versao: number;
-  imovel: { codigo: string; titulo: string };
+  imovel: { codigo: string | null; titulo: string };
   etapa_didatica: { rotulo: string; explicacao: string };
   passos: { trilha: string; rotulo_leigo: string; estado: EstadoTrilha | string; subetapa_didatica: string | null; explicacao: string }[];
   proximos_passos: { texto_publico: string; responsavel_rotulo: string; prazo: string | null }[];

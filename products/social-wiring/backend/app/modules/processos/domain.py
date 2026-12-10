@@ -212,11 +212,14 @@ def _apply(p: Processo, e: StoredEvent) -> None:
     ator = (e.metadata or {}).get("actor_id")
     p.eventos.append(EventoVisto(e.version, t, e.occurred_at, ator, (e.metadata or {}).get("actor_kind", "user"), dict(d)))
     if t == "proposta_registrada":
-        p.estado, p.imovel_codigo, p.corretor_user_id = d["para"], d["imovel_codigo"], d["corretor_user_id"]
+        p.estado, p.imovel_codigo, p.corretor_user_id = d["para"], d.get("imovel_codigo"), d["corretor_user_id"]
         p.forma, p.comprador_texto_id, p.criado_em = d.get("forma"), d.get("comprador_texto_id"), e.occurred_at
         p.rodadas = [Rodada(1, "comprador", d["composicao"], d.get("validade"), e.occurred_at, ator, banco_texto_id=d.get("banco_texto_id"))]
         p.proxima_acao_proposta = d.get("proxima_acao")
         p.escrevente = d.get("escrevente") or None
+        return
+    if t == "imovel_vinculado":
+        p.imovel_codigo = d["imovel_codigo"]
         return
     if t == "escrevente_definido":
         p.escrevente = {"codigo": d["codigo"], "nome_texto_id": d.get("nome_texto_id")} if d.get("codigo") else None
@@ -616,7 +619,7 @@ def _sem_texto_livre(comp: dict[str, Any]) -> dict[str, Any]:
 ACESSO_DO_EVENTO: dict[str, str] = {
     "contraproposta_do_vendedor_registrada": "corretor_p", "contraproposta_do_comprador_registrada": "corretor_p",
     "proposta_reenviada": "corretor_p", "comentario_adicionado": "corretor_p", "processo_reaberto": "dono",
-    "processo_arquivado": "dono", "processo_desarquivado": "dono", "escrevente_definido": "corretor_p",
+    "processo_arquivado": "dono", "processo_desarquivado": "dono", "escrevente_definido": "corretor_p", "imovel_vinculado": "corretor_p",
 }
 
 
@@ -703,8 +706,10 @@ def eventos_conhecidos() -> frozenset[str]:
 
 
 def decidir_criacao(body: Mapping[str, Any], caller: Caller, ctx: Ctx, processo_id: str) -> Decisao:
-    if ctx.imovel is None:
+    sem_imovel = not body.get("imovel_codigo")           # partnership sale: the property is not in the system (yet); `imovel_vinculado` attaches it later
+    if ctx.imovel is None and not sem_imovel:
         raise invalid("imovel_nao_encontrado")
+    codigo_imovel = None if sem_imovel else ctx.imovel["codigo"]
     corretor = caller.user_id
     if body.get("corretor_user_id") and str(body["corretor_user_id"]) != caller.user_id:
         if not caller.is_staff:
@@ -728,13 +733,13 @@ def decidir_criacao(body: Mapping[str, Any], caller: Caller, ctx: Ctx, processo_
     escrevente = _escrevente(ctx, d, body.get("escrevente"), forma)
     dono = _donos_ou_erro(ctx)
     d.eventos.append(("proposta_registrada", {
-        "para": para, "imovel_codigo": ctx.imovel["codigo"], "corretor_user_id": corretor, "forma": forma,
+        "para": para, "imovel_codigo": codigo_imovel, "sem_imovel": sem_imovel, "corretor_user_id": corretor, "forma": forma,
         "validade": body.get("validade"), "composicao": _sem_texto_livre(comp), "comprador_texto_id": comprador,
         "condicoes_texto_id": condicoes, "banco_texto_id": banco_txt, "origem": "corretor" if not caller.is_staff else "equipe", "escrevente": escrevente,
         "proxima_acao": _meta_proxima(dono, "avaliar_proposta", _mais_dias(ctx.hoje, 1)),
     }))
     d.eventos.append(("acesso_concedido", {"user_id": corretor, "papel": PAPEL_PARTICIPANTE}))
-    d.avisos.append(AvisoPedido("proposta_registrada", tuple(ctx.donos), ctx.imovel["codigo"]))
+    d.avisos.append(AvisoPedido("proposta_registrada", tuple(ctx.donos), codigo_imovel))
     return d
 
 
@@ -758,6 +763,20 @@ def _h_escrevente(evento: str, body: Mapping[str, Any], p: Processo, caller: Cal
     d = Decisao()
     e = _escrevente(ctx, d, body, p.modalidade or p.forma)
     d.eventos.append((evento, {"codigo": e["codigo"], "nome_texto_id": e["nome_texto_id"]} if e else {"codigo": None}))
+    return d
+
+
+def _h_imovel_vinculado(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    """Attach the property to a case registered without one. Only a case with NO property (never swapped), and the property must exist in
+    the org. A case that already holds its property (accepted / reopened) goes through the same one-sale-per-property guard as accepting."""
+    if p.imovel_codigo:
+        raise conflict("imovel_ja_vinculado")
+    if ctx.imovel is None:
+        raise invalid("imovel_nao_encontrado")
+    if p.ocupa_imovel and ctx.outro_aceito_no_imovel:
+        raise conflict("imovel_ja_com_proposta_aceita")
+    d = Decisao()
+    d.eventos.append((evento, {"imovel_codigo": ctx.imovel["codigo"]}))
     return d
 
 
@@ -1070,7 +1089,7 @@ _HANDLERS = {
     "processo_encerrado": _h_encerrado, "processo_cancelado": _h_cancelado, "processo_reaberto": _h_reaberto,
     "processo_arquivado": _h_arquivado, "processo_desarquivado": _h_desarquivado,
     "comentario_adicionado": _h_comentario, "acesso_concedido": _h_acesso, "acesso_revogado": _h_acesso,
-    "proxima_acao_definida": _h_proxima_acao, "proxima_acao_removida": _h_proxima_acao, "escrevente_definido": _h_escrevente,
+    "proxima_acao_definida": _h_proxima_acao, "proxima_acao_removida": _h_proxima_acao, "escrevente_definido": _h_escrevente, "imovel_vinculado": _h_imovel_vinculado,
     "campos_da_trilha_atualizados": _h_campos, pack.CORRECAO_EVENT: _h_correcao,
 }
 

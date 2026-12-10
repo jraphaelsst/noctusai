@@ -21,11 +21,13 @@ from pydantic import ValidationError
 from noctusai_lib.api.access_tiers import access_tier, make_router
 
 from . import catalog
-from .deps import ESCREVER, LER, get_documentos, get_minuta, get_servico, guarda_hop1
+from . import schemas
+from .deps import ESCREVER, LER, get_cadastro_imovel, get_documentos, get_minuta, get_servico, guarda_hop1
 from .documentos import DocumentoServico
 from .minuta import MinutaServico
 from .domain import Caller
-from .errors import forbidden, invalid, lista_422
+from .errors import DomainError, forbidden, invalid, lista_422
+from .imoveis_manuais import CadastroImovel
 from .service import ProcessoServico, Resultado, chave_efetiva, corpo_hash
 
 router = make_router(tier="service", guard=guarda_hop1, prefix="/api/assistant/processos", tags=["assistant-processos"])
@@ -101,6 +103,23 @@ async def put_configuracao(request: Request, caller: Caller = Depends(ESCREVER),
 async def get_imoveis(q: str = Query("", max_length=80), limit: int = Query(20, ge=1, le=20), caller: Caller = Depends(LER),
                       svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
     return {"data": await run_in_threadpool(svc.imoveis, caller, q, limit)}
+
+
+@router.post("/imoveis/manuais", status_code=201)
+@access_tier("service")
+async def post_imovel_manual(request: Request, caller: Caller = Depends(ESCREVER), svc: ProcessoServico = Depends(get_servico),
+                             cadastro: CadastroImovel = Depends(get_cadastro_imovel)) -> dict[str, Any]:
+    """The partner sale's property is not in the list: register it by hand (the existing manual captação) and answer the picker's row, so
+    the screen can select it. Anyone who can register a proposal may (a corretor too)."""
+    try:
+        valores = schemas.ImovelCadastroIn.model_validate(await _corpo(request)).model_dump(mode="json", exclude_unset=True)
+    except ValidationError as exc:
+        raise lista_422(json.loads(exc.json(include_url=False, include_context=False))) from None
+    codigo = await run_in_threadpool(cadastro.registrar, caller.org_id, valores, usuario_id=caller.user_id)
+    imovel = await run_in_threadpool(svc.repo.ler_imovel, caller.org_id, codigo)
+    if imovel is None:
+        raise DomainError(503, "servico_indisponivel")
+    return {"data": imovel}
 
 
 @router.get("/equipe")

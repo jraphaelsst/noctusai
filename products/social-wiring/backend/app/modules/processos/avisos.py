@@ -54,7 +54,10 @@ def prefixo_implantacao(chave: str, original_user_id: Optional[str]) -> str:
 
 def texto_do_aviso(chave: str, *, codigo_imovel: Optional[str], etapa: Optional[str], link: str, original_user_id: Optional[str] = None,
                    implantacao: bool = False) -> str:
-    texto = TEMPLATES[chave].format(codigo_imovel=codigo_imovel or "-", etapa=etapa or "-", link=link)
+    modelo = TEMPLATES[chave]
+    if not codigo_imovel:                           # a sale registered with no property yet: the notice names the sale, never a dash
+        modelo = modelo.replace("do imóvel {codigo_imovel}", "desta venda").replace("no imóvel {codigo_imovel}", "nesta venda")
+    texto = modelo.format(codigo_imovel=codigo_imovel or "-", etapa=etapa or "-", link=link)
     return prefixo_implantacao(chave, original_user_id) + texto if implantacao else texto
 
 

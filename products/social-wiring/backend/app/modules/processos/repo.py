@@ -19,7 +19,8 @@ from noctusai_lib.integrations.persistence.paging import iter_paged_rows
 
 TEXTOS, COMENTARIOS, IDEMP = "processo_textos", "processo_comentarios", "processo_idempotencia"
 INDICE, FIN, FIN_HIST, ALIQUOTA = "processo_indice", "processo_financeiro", "processo_financeiro_historico", "financeiro_aliquota_nf"
-ENVIOS, PREFS, IMOVEIS = "aviso_envios", "aviso_preferencias", "imoveis"
+# `imoveis_catalogo` = the Vista mirror UNION the manual captação (`fonte` vista|manual): a partner sale's hand-registered property is a property here too.
+ENVIOS, PREFS, IMOVEIS = "aviso_envios", "aviso_preferencias", "imoveis_catalogo"
 DOCS, DOC_ACESSOS = "processo_documentos", "processo_documento_acessos"
 MINUTAS = "processo_minuta_versoes"
 PERMISSOES = "processo_permissoes"

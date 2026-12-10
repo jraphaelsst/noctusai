@@ -768,7 +768,8 @@
             "desarquivar": false,
             "ver_financeiro": true,
             "definir_responsavel_prazo": true,
-            "definir_escrevente": true
+            "definir_escrevente": true,
+            "vincular_imovel": false
           },
           "passos_possiveis": [
             {

@@ -31,6 +31,7 @@ MENSAGENS: dict[str, str] = {
     "idempotency_key_reuse": "Esta Idempotency-Key já foi usada com outro conteúdo.",
     "expected_version_obrigatorio": "Informe expected_version.",
     "imovel_nao_encontrado": "Imóvel não encontrado.",
+    "imovel_ja_vinculado": "Esta venda já tem um imóvel vinculado.",
     "campo_invalido": "Valor inválido.",
     "entrada_apos_financiamento": "Nenhuma entrada pode ficar para depois da assinatura do financiamento.",
     "composicao_nao_confere": "A soma da composição não confere com o valor proposto.",

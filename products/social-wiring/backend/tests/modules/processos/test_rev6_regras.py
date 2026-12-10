@@ -327,11 +327,11 @@ def test_supabase_repo_parity_for_what_rev6_added():
     from .test_seguranca import RecClient
     from app.modules.processos.repo import SupabaseProcessoRepo
 
-    c = RecClient({"imoveis": [], "processo_permissoes": [{"user_id": MARINA, "permissao": "processos.dono"}, {"user_id": MARINA, "permissao": "minuta.aprovar"},
+    c = RecClient({"imoveis_catalogo": [], "processo_permissoes": [{"user_id": MARINA, "permissao": "processos.dono"}, {"user_id": MARINA, "permissao": "minuta.aprovar"},
                                                          {"user_id": JOSI, "permissao": "minuta.aprovar"}]})
     repo = SupabaseProcessoRepo(c)
     repo.buscar_imoveis(ORG, "ap", 5)
-    assert [a for a, _ in c.chamadas("imoveis", "gt")] == [("valor_venda", 0)]          # only for sale, like the Fake
+    assert [a for a, _ in c.chamadas("imoveis_catalogo", "gt")] == [("valor_venda", 0)]          # only for sale, like the Fake
     assert repo.listar_permissoes(ORG) == {MARINA: frozenset({"processos.dono", "minuta.aprovar"}), JOSI: frozenset({"minuta.aprovar"})}
     assert ("org_id", ORG) in [a for a, _ in c.chamadas("processo_permissoes", "eq")]
 

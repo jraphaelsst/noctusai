@@ -31,7 +31,7 @@ const FALLBACK: Record<string, string> = {
   composicao_nao_confere: "A soma da composição não confere com o valor proposto.",
   entrada_apos_financiamento: "Nenhuma entrada pode ficar para depois da assinatura do financiamento.",
   imovel_nao_encontrado: "Imóvel não encontrado.",
-  telefone_invalido: "Telefone inválido.",
+  imovel_ja_vinculado: "Esta venda já tem um imóvel vinculado. Atualize a página.",  telefone_invalido: "Telefone inválido.",
   documento_invalido: "CPF ou CNPJ inválido.",
   limite_de_taxa: "Muitas tentativas. Tente em instantes.",
   servico_indisponivel: "Serviço indisponível. Tente novamente.",

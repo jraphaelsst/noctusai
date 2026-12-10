@@ -16,7 +16,7 @@ import { falhaDoUsuario, type Falha } from "./errors";
 import { aplicarNaLista } from "./linhas";
 import { getProcessosApi, newKey, type MarcaDocumentoBody, type UploadBody, type VistoResposta } from "./api";
 import type {
-  Aliquota, ComandoResposta, Comentario, Documento, Eu, Financeiro, ListaParams, Lista, Metricas, Papel, PeriodoPainel, ProcessoFicha, ProcessoItem, ProcessoStatus,
+  Aliquota, ComandoResposta, Comentario, Documento, Eu, Financeiro, Imovel, ListaParams, Lista, Metricas, Papel, PeriodoPainel, ProcessoFicha, ProcessoItem, ProcessoStatus,
 } from "./types";
 
 export const processoKeys = {
@@ -69,9 +69,9 @@ export function usePapel(): Papel | undefined {
 
 // ---- reads -----------------------------------------------------------------------------------------------------
 export const useCatalogo = () => useRead(processoKeys.catalogo(), () => getProcessosApi().catalogo(), { staleTime: 10 * 60_000 });
-export function useImoveis(q: string) {
+export function useImoveis(q: string, enabled = true) {
   const termo = q.trim();
-  return useRead(processoKeys.imoveis(termo), () => getProcessosApi().imoveis(termo), { staleTime: 60_000 });
+  return useRead(processoKeys.imoveis(termo), () => getProcessosApi().imoveis(termo), { staleTime: 60_000, enabled });
 }
 export const useEquipe = (enabled = true) => useRead(processoKeys.equipe(), () => getProcessosApi().equipe(), { enabled, staleTime: 5 * 60_000 });
 export const useLista = (params: ListaParams, enabled = true) =>
@@ -171,6 +171,15 @@ function linhaDaNovaProposta(r: ComandoResposta, euId: string | undefined): Proc
  * new case is put at the top of every cached list it belongs to NOW (the running ones: "Em andamento", and "Para eu fazer" when it
  * is waiting for me) -- the list read can take seconds, and a case that is not there reads as "it was lost" and gets registered twice.
  */
+/** Registers a property by hand (a partner sale's property is not in the Vista list): the property lists are re-read so the new one is findable. */
+export function useCadastrarImovel() {
+  return useCacheWriteMutation<Imovel, { body: Record<string, unknown>; key?: string }>({
+    mutationFn: ({ body, key }) => getProcessosApi().cadastrarImovel(body, key ?? newKey()),
+    targets: [],
+    invalidate: [[...processoKeys.all, "imoveis"]],
+  });
+}
+
 export function useRegistrarProposta() {
   const qc = useQueryClient();
   return useCacheWriteMutation<ComandoResposta, { body: Record<string, unknown>; key?: string }>({
