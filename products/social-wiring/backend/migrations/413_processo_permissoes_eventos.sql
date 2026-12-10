@@ -1,4 +1,4 @@
--- 412_processo_permissoes_eventos.sql -- social_wiring: processos de venda, the owner sets the module's org settings from a screen.
+-- 413_processo_permissoes_eventos.sql -- social_wiring: processos de venda, the owner sets the module's org settings from a screen.
 -- Until now the capability rows of `processo_permissoes` (default responsible, post-sale responsible, who approves the contract) were DATA
 -- applied by the operator. The owner now sets them from the assistant "Configurações" screen (PUT /api/assistant/processos/configuracao), so
 -- every change needs a who/when/what record (EOA: an intent-named event in the SAME transaction as the state change):
