@@ -132,7 +132,8 @@ class ProcessoServico:
     #: the capabilities the owner sets on the "Configurações" screen (PUT /configuracao); `versao` is computed over exactly these rows
     _GRANTS_DA_TELA = (domain.GRANT_RESPONSAVEL, domain.GRANT_POS_VENDA, domain.GRANT_APROVAR_MINUTA)
     # NOC-REMEDIATE[processos-implantacao-config]: "Modo implantação" (grant `processos.avisos_implantacao`) joins `_GRANTS_DA_TELA` +
-    # `ConfiguracaoIn` once feat/processos-implantacao-arquivar lands on dev (it owns the grant; never re-declared here). — 2026-12-10
+    # `ConfiguracaoIn` once feat/processos-implantacao-arquivar lands on dev: import its `GRANT_AVISOS_IMPLANTACAO` (domain.py, already in
+    # `GRANTS_DE_CONFIGURACAO`; its migration 412 widens the processo_permissoes CHECK) -- never re-declared here. — 2026-12-10
 
     @classmethod
     def versao_da_configuracao(cls, grants: dict[str, frozenset[str]]) -> str:
@@ -154,7 +155,7 @@ class ProcessoServico:
     def definir_configuracao(self, caller: Caller, corpo: dict[str, Any]) -> dict[str, Any]:
         """PUT /configuracao (owner only): sets who holds each capability of the screen. Each person must be an ACTIVE member of the staff
         (dono/admin): a broker cannot be the responsible nor approve contracts. A stale `versao_base` is a 409 unless the request asks for
-        exactly what is already there (a retry of a save that went through is not a conflict). Every change is an event (migration 412)."""
+        exactly what is already there (a retry of a save that went through is not a conflict). Every change is an event (migration 413)."""
         self._exige_dono(caller)
         try:
             body = schemas.ConfiguracaoIn.model_validate(corpo)

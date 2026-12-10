@@ -397,7 +397,7 @@ class SupabaseProcessoRepo:
         return dict(memoize_for_request(("processos.permissoes", str(org_id)), ler))
 
     def definir_titulares(self, org_id, permissao, user_ids, por):
-        """Migration 412: the holders of ONE capability become exactly `user_ids`; the state rows and their append-only events
+        """Migration 413: the holders of ONE capability become exactly `user_ids`; the state rows and their append-only events
         (`processo_permissoes_eventos`) are written in ONE transaction by the function, never one without the other."""
         n = self.c.rpc("processo_permissoes_definir", {"p_org": org_id, "p_permissao": permissao, "p_users": list(user_ids), "p_por": por}).execute().data
         return int(n or 0)
