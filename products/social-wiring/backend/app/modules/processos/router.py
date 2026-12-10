@@ -88,6 +88,14 @@ async def get_configuracao(caller: Caller = Depends(LER), svc: ProcessoServico =
     return {"data": await run_in_threadpool(svc.ler_configuracao, caller)}
 
 
+@router.put("/configuracao")
+@access_tier("service")
+async def put_configuracao(request: Request, caller: Caller = Depends(ESCREVER), svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    """OWNER ONLY: the "Configurações" screen sets the default responsible, the post-sale responsible and who approves the contract
+    (`versao_base` from GET; 409 `versao_desatualizada` on a stale one)."""
+    return {"data": await run_in_threadpool(svc.definir_configuracao, caller, await _corpo(request))}
+
+
 @router.get("/imoveis")
 @access_tier("service")
 async def get_imoveis(q: str = Query("", max_length=80), limit: int = Query(20, ge=1, le=20), caller: Caller = Depends(LER),

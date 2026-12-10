@@ -232,6 +232,16 @@ class AliquotaIn(StrictHttpModel):
     aliquota_bps: StrictInt = Field(ge=0, le=10000)
 
 
+class ConfiguracaoIn(StrictHttpModel):
+    """PUT /configuracao (owner only): the module's org settings as the owner sets them on the "Configurações" screen. Every setting is
+    optional: one left out (or null) is kept as it is. `versao_base` is the `versao` the screen READ (409 `versao_desatualizada` when the
+    settings changed meanwhile). There is no "nobody" for the two responsibles: the module refuses to work without them."""
+    versao_base: StrictStr = Field(min_length=1, max_length=64)
+    responsavel_padrao: Optional[UUID] = None
+    responsavel_pos_venda: Optional[UUID] = None
+    aprovadores: Optional[list[UUID]] = Field(default=None, max_length=30)
+
+
 class VersaoDoContratoIn(Base):
     """POST /{id}/minuta/versoes (rev6 § 1.10): the contract is FILES -- one confirmed, uploaded document becomes version n."""
     documento_id: UUID
