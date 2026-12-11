@@ -219,6 +219,32 @@ export type { MarkdownRendererProps } from './markdown';
 export { HelpChatBubble } from './help-chat';
 export type { HelpChatBubbleProps, HelpChatMessage } from './help-chat';
 
+// Screen context — which screen the person is on, as a typed `{tipo, id}`
+// (Bia v0 S2). Mounted by `createProductLayout`; pages declare with
+// `useDeclareScreenContext`. Server half: `help_chat/contexto_tela.py`.
+export {
+  FRAME_TIPOS,
+  FRAMES_SO_AGENTS,
+  ScreenContextAutoProvider,
+  ScreenContextProvider,
+  TELA_TIPOS,
+  formatarFrame,
+  telaParaCorpo,
+  telaValida,
+  useDeclareScreenContext,
+  useScreenContext,
+  validarGramatica,
+} from './screen-context';
+export type {
+  CorpoContextoTela,
+  FrameTipo,
+  ScreenContextNavItem,
+  ScreenContextProviderProps,
+  ScreenContextValue,
+  TelaRef,
+  TelaTipo,
+} from './screen-context';
+
 // Team — the canonical product Equipe page over the seed `/api/team` router
 // (roster + policy-driven invite + pending invitations; removal is Core-only).
 export { TeamPage, createTeamHooks, TEAM_QUERY_KEYS } from './team';

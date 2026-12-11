@@ -10,7 +10,9 @@ Mounts two routes:
 
     POST {prefix}/chat   (default prefix "/api/ajuda")
         body: {"messages": [{"role": "user"|"assistant", "content": str}, ...],
-               "pagina_atual": str | None, "conversa_id": uuid | None}
+               "pagina_atual": str | None, "conversa_id": uuid | None,
+               "contexto_tela": {"tela": {"tipo": <TELA_TIPOS>, "id": uuid | None},
+                                 "anexar_tela": bool} | None}   (422 `tela_invalida`)
         auth: `auth_dependency` (401 on missing/invalid auth)
         response: `text/event-stream` — SSE frames
             data: {"delta": "..."}          (one per streamed chunk)
@@ -73,6 +75,7 @@ from noctusai_lib.integrations.llm import (
 from noctusai_lib.integrations.llm.context_window import fit_history
 from noctusai_lib.realtime.sse import sse_event
 
+from .contexto_tela import ERROR_TELA_INVALIDA, TelaInvalida, nota_de_contexto, validar_tela
 from .schemas import HelpChatAvaliacaoRequest, HelpChatRequest
 from .service import (
     ERROR_IA_INDISPONIVEL,
@@ -282,6 +285,15 @@ def create_help_chat_router(
                     },
                 )
 
+        if payload.contexto_tela is not None:
+            try:
+                validar_tela(payload.contexto_tela.tela)
+            except TelaInvalida as exc:
+                raise HTTPException(
+                    status_code=422,
+                    detail={"detail": "A tela informada não é válida.", "code": ERROR_TELA_INVALIDA},
+                ) from exc
+
         conversa_id = str(payload.conversa_id or uuid4())
         guardando = await guardar(
             lambda: store.registrar_turno_usuario(
@@ -300,6 +312,11 @@ def create_help_chat_router(
         messages = build_conversation_messages(
             system_prompt=system_prompt, history=history, provider=provider
         )
+        nota_tela = nota_de_contexto(payload.contexto_tela)
+        if nota_tela is not None:
+            # Uncached, server-derived (static label only) — sits after the cached
+            # system block so navigation never invalidates the prompt cache.
+            messages.insert(1, {"role": "system", "content": nota_tela})
 
         started = time.monotonic()
         outcome = StreamOutcome()
