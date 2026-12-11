@@ -47,6 +47,7 @@ class FakeCI:
         self._lock = threading.Lock()
         self.failed_log, self.failed_job = failed_log, failed_job
         self.statuses: dict[str, list[tuple[str, str]]] = {}
+        self.prechecks: dict[str, dict] = {}  # sha -> the merge-queue/precheck status object the fake `gh api` returns
         self.dispatched: list[tuple[str, str]] = []
         self.bases: list[str] = []
         self.reruns = 0
@@ -92,9 +93,14 @@ class FakeCI:
         if args[:2] == ["run", "rerun"]:
             self.reruns += 1
             return 0, "", ""
+        if args[0] == "api" and "--jq" in args and mq.PRECHECK_CONTEXT in args[-1]:
+            sha = args[1].split("/commits/")[1].split("/")[0]
+            return 0, json.dumps(self.prechecks[sha]) if sha in self.prechecks else "null", ""
         if args[0] == "api" and "statuses" in args[3]:
             sha = args[3].rsplit("/", 1)[1]
             fields = dict(a.split("=", 1) for a in args if "=" in a and not a.startswith("repos/"))
+            if fields.get("context") != mq.STATUS_CONTEXT:
+                return 0, "", ""  # the pre-check context is a different status; never the merge-queue verdict
             self.statuses.setdefault(sha, []).append((fields["state"], fields["description"]))
             return 0, "", ""
         raise AssertionError(f"unexpected gh call {cmd}")
@@ -1024,3 +1030,236 @@ def test_parallel_candidates_that_would_not_recompose_cleanly_stay_queued(world)
     res = q.drain(max_rounds=1)
     assert len(res.landed) == 1 and not res.ejected  # the other is neither landed untested nor ejected
     assert len(queue_refs(world)) == 1
+
+
+# ── attribution from the paths a failure NAMES (2026-12-11) ───────────────────
+# Real message shapes: the keeper tests assert on a list of findings that carry the offending file path.
+SILENT_REFUSAL_LOG = (
+    "Tooling Tests\tRun\t2026-12-11T10:00:00Z =================== FAILURES ===================\n"
+    "Tooling Tests\tRun\t____ test_live_tree_is_clean ____\n"
+    "Tooling Tests\tRun\t  File \"/home/runner/work/noctusai/noctusai/mcp/noctusai/tests/test_check_silent_refusal.py\", line 392, in test_live_tree_is_clean\n"
+    "Tooling Tests\tRun\tE   AssertionError: silent-refusal findings on the live tree:\n"
+    "Tooling Tests\tRun\tE     seed/lib/frontend/src/components/suporte/MeusChamadosPage.tsx:57 [high] query empty-branch reachable while in ERROR\n"
+    "Tooling Tests\tRun\tFAILED mcp/noctusai/tests/test_check_silent_refusal.py::test_live_tree_is_clean - AssertionError\n"
+)
+COMPLIANCE_LOG = (
+    "E   AssertionError: new high issue vs baseline: products/agents/backend/app/x.py [no-bare-except]\n"
+    "FAILED mcp/noctusai/tests/test_compliance.py::TestSeedCompliance::test_seed_clean\n"
+)
+RATCHET_LOG = ("E   AssertionError: llm_prompt_from_registry ratchet grew: seed/lib/backend/noctusai_lib/digest/narrative.py 2 > 1\n"
+               "FAILED mcp/noctusai/tests/test_llm_prompt_from_registry.py::TestRatchet::test_real_tree_holds_the_ratchet\n")
+MEUS = "seed/lib/frontend/src/components/suporte/MeusChamadosPage.tsx"
+
+
+def test_paths_named_in_reads_keeper_messages_not_tracebacks_or_tests():
+    assert mq.paths_named_in(SILENT_REFUSAL_LOG) == [MEUS]
+    assert mq.paths_named_in(COMPLIANCE_LOG) == ["products/agents/backend/app/x.py"]
+    assert mq.paths_named_in(RATCHET_LOG) == ["seed/lib/backend/noctusai_lib/digest/narrative.py"]
+    assert mq.paths_named_in("see https://github.com/a/b/c.py and /usr/lib/python3/site-packages/x/y.py") == []
+    assert mq.paths_named_in("./seed/a/b.ts:3") == ["seed/a/b.ts"]
+    # a warning that merely mentions a path is not a failure message
+    assert mq.paths_named_in("mcp/noctusai/tools/x.py:12: DeprecationWarning: old api\nCollecting seed/lib/y.py") == []
+
+
+def test_attribute_by_paths_single_several_none():
+    p = {"mq/a--1": [MEUS, "x.md"], "mq/b--2": ["mcp/noctusai/tools/y.py"]}
+    ref, why = mq.attribute_by_paths(SILENT_REFUSAL_LOG, p)
+    assert ref == "mq/a--1" and "MeusChamadosPage.tsx" in why
+    both = {**p, "mq/b--2": [MEUS]}
+    ref, why = mq.attribute_by_paths(SILENT_REFUSAL_LOG, both)
+    assert ref is None and "2 entries" in why
+    assert mq.attribute_by_paths(SILENT_REFUSAL_LOG, {"mq/b--2": ["mcp/y.py"]}) == (None, None)
+    assert mq.attribute_by_paths("", p) == (None, None)
+
+
+def test_path_attribution_beats_the_wide_toolkit_area():
+    # Both entries touch mcp/ or seed/, so the AREA of test_check_silent_refusal (toolkit) matches both -> old path = bisect.
+    paths = {"mq/a--1": [MEUS], "mq/b--2": ["mcp/noctusai/tools/z.py"]}
+    tid = ["mcp/noctusai/tests/test_check_silent_refusal.py::test_live_tree_is_clean"]
+    assert mq.attribute_culprit(tid, [], paths)[0] is None
+    ref, why = mq.attribute_culprit(tid, [], paths, SILENT_REFUSAL_LOG)
+    assert ref == "mq/a--1" and "MeusChamadosPage.tsx" in why
+    # several entries touch named paths: never guess
+    paths["mq/b--2"].append(MEUS)
+    assert mq.attribute_culprit(tid, [], paths, SILENT_REFUSAL_LOG)[0] is None
+
+
+def test_batch_red_naming_a_path_ejects_that_entry_without_a_bisect(world):
+    enqueue(world, "good", [("mcp/noctusai/tools/g.py", "g\n")], 2000)
+    enqueue(world, "bad", [(MEUS, "BREAK\n")], 2100)
+    ci = FakeCI(world["origin"], red_if=lambda t: any("MeusChamados" in p for p in t),
+                failed_log=SILENT_REFUSAL_LOG, failed_job="MCP Toolkit Tests")
+    res = make_queue(world, ci).drain()
+    assert [x["slug"] for x in res.ejected] == ["bad"] and res.ejected[0]["kind"] == "ci_red_attributed"
+    assert "MeusChamadosPage.tsx" in res.ejected[0]["why"]
+    assert {x["slug"] for x in res.landed} == {"good"}
+    assert len(_ci_runs(ci)) == 2 and res.stats["attribution"]["attributed"] == 1 and res.stats["attribution"]["bisect"] == 0
+
+
+# ── the per-entry pre-check gate (2026-12-11) ────────────────────────────────
+
+def test_classify_precheck_never_freezes_and_never_ejects_on_unmeasured():
+    c = mq.classify_precheck
+    assert c({"state": "success"}) == "ready"
+    assert c({"state": "failure"}) == "red"
+    assert c({"state": "pending", "age_s": 60}) == "waiting"
+    assert c({"state": "pending", "age_s": mq.PRECHECK_MAX_WAIT_S + 1}) == "ready"  # stuck: proceeds unmeasured
+    for st in ("none", "error", "unavailable"):
+        assert c({"state": st}) == "ready"
+
+
+def test_parse_status_age():
+    import calendar
+    import time
+    t = calendar.timegm(time.strptime("2026-12-11T10:00:00Z", "%Y-%m-%dT%H:%M:%SZ"))
+    assert mq.parse_status_age("2026-12-11T10:00:00Z", t + 90) == 90
+    assert mq.parse_status_age("garbage", t) == 0.0
+
+
+def _pc(state, desc="x", created="2026-12-11T10:00:00Z"):
+    return {"state": state, "description": desc, "created_at": created}
+
+
+def test_red_precheck_ejects_that_entry_alone_and_never_spends_a_candidate_on_it(world):
+    a = enqueue(world, "a", [("a.txt", "a\n")], 2000)
+    bad = enqueue(world, "bad", [("b.txt", "b\n")], 2100)
+    enqueue(world, "c", [("c.txt", "c\n")], 2200)
+    ci = FakeCI(world["origin"])
+    ci.prechecks[bad] = _pc("failure", "red: compliance TestSeedCompliance: x.py")
+    ci.prechecks[a] = _pc("success", "keepers green")
+    res = make_queue(world, ci).drain()
+    assert [x["slug"] for x in res.ejected] == ["bad"] and res.ejected[0]["kind"] == "precheck_red"
+    assert "TestSeedCompliance" in res.ejected[0]["why"]
+    assert {x["slug"] for x in res.landed} == {"a", "c"}  # c had NO pre-check status: unmeasured, proceeds
+    assert ci.last(bad)[0] == "failure" and len(_ci_runs(ci)) == 1
+    assert "b.txt" not in sh(world["origin"], "git", "ls-tree", "-r", "--name-only", "dev")
+    assert res.stats["attribution"]["precheck"] == 1 and res.stats["red"] == 0
+
+
+def test_pending_precheck_waits_while_the_rest_of_the_queue_drains(world):
+    slow = enqueue(world, "slow", [("s.txt", "s\n")], 2000)
+    enqueue(world, "fast", [("f.txt", "f\n")], 2100)
+    ci = FakeCI(world["origin"])
+    ci.prechecks[slow] = _pc("pending", "pre-check queued", "2099-01-01T00:00:00Z")
+    res = make_queue(world, ci).drain()
+    assert [x["slug"] for x in res.landed] == ["fast"] and not res.ejected
+    assert len(queue_refs(world)) == 1 and ci.last(slow)[0] == "none"  # still queued, untouched
+
+
+def test_all_waiting_ends_the_drain_without_a_candidate(world):
+    only = enqueue(world, "only", [("o.txt", "o\n")], 2000)
+    ci = FakeCI(world["origin"])
+    ci.prechecks[only] = _pc("pending", "x", "2099-01-01T00:00:00Z")
+    res = make_queue(world, ci).drain()
+    assert not res.landed and not res.rounds and _ci_runs(ci) == [] and len(queue_refs(world)) == 1
+
+
+def test_drain_telemetry_counts_candidates_reds_and_paths():
+    res = mq.Outcome(landed=[{"slug": "a", "dev": "d"}],
+                     ejected=[{"kind": "precheck_red"}, {"kind": "ci_red"}, {"kind": "ci_red_attributed"}],
+                     rounds=[{"ci": {"verdict": "red"}, "attribution": {"path": "attributed"}},
+                             {"ci": {"verdict": "red"}, "attribution": {"path": "bisect"}},
+                             {"ci": {"verdict": "green"}}])
+    t = mq.drain_telemetry(res, 61.4)
+    assert t == {"duration_s": 61, "candidates": 3, "red": 2, "landed": 1, "ejected": 3,
+                 "attribution": {"precheck": 1, "attributed": 1, "single": 1, "bisect": 1}}
+    assert "bisect 1" in mq._summary(mq.Outcome(rounds=[], stats=t))
+
+
+# ── the pre-check runner (pure verdict + against a real git remote) ───────────
+
+def test_precheck_verdict_names_keeper_and_offending_file():
+    R = mq.PrecheckResult
+    ok = R("a", "range", 0, "")
+    red = R("live-tree+ratchet tests", "tree", 1, SILENT_REFUSAL_LOG)
+    assert mq.precheck_verdict([ok, red], set(), [MEUS]) == ("failure", f"red: live-tree+ratchet tests: {MEUS}")
+    assert mq.precheck_verdict([ok, red, R("b", "tree", 1, "boom")], set(), [])[1].endswith("(+1 more)")
+    assert mq.precheck_verdict([ok], set(), [])[0] == "success"
+    # red on bare dev too = not this entry's fault -> unmeasured, never an ejection
+    st, why = mq.precheck_verdict([ok, red], {"live-tree+ratchet tests"}, [MEUS])
+    assert st == "error" and "red on dev too" in why
+    # rc 2 / 5 = could not measure, never red
+    assert mq.precheck_verdict([R("m", "range", 2, ""), R("p", "tree", 5, "")], set(), [])[0] == "error"
+    assert mq.precheck_verdict([R("p", "tree", 1, "")], set(), [])[1] == "red: p: no output"
+
+
+def test_precheck_commands_derive_live_tree_tests_and_gate_migration_replay(tmp_path):
+    tdir = tmp_path / "mcp" / "noctusai" / "tests"
+    tdir.mkdir(parents=True)
+    (tdir / "test_k.py").write_text("def test_live_tree_is_clean():\n    pass\n")
+    (tdir / "test_r.py").write_text("class T:\n    def test_real_tree_holds_the_ratchet(self):\n        pass\n")
+    (tdir / "test_other.py").write_text("def test_x():\n    pass\n")
+    (tdir / "test_compliance.py").write_text("def test_live_tree_is_clean():\n    pass\n")
+    assert mq.live_tree_test_files(str(tmp_path)) == ["mcp/noctusai/tests/test_k.py", "mcp/noctusai/tests/test_r.py"]
+    cmds = {c.label: c for c in mq.precheck_commands(str(tmp_path), "b" * 40, ["README"])}
+    assert "migration-replay" not in cmds
+    assert cmds["live-tree+ratchet tests"].argv[-2:] == ["-k", mq.LIVE_TREE_K]
+    assert "mcp/noctusai/tests/test_other.py" not in cmds["live-tree+ratchet tests"].argv
+    assert cmds["doc-staleness-range"].argv[-1] == f"{'b' * 40}..HEAD" and cmds["doc-staleness-range"].scope == "range"
+    withmig = {c.label for c in mq.precheck_commands(str(tmp_path), "b" * 40, ["products/sw/backend/migrations/9_x.sql"])}
+    assert "migration-replay" in withmig
+
+
+class PrecheckRunner:
+    """git runs for real in the runner clone; `gh` is recorded; keeper commands are scripted by substring."""
+
+    def __init__(self, scripted):
+        self.scripted, self.posts, self.woken, self.runs = scripted, [], 0, []
+
+    def __call__(self, cmd, cwd=None):
+        if cmd[0] == "git":
+            p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+            return p.returncode, p.stdout, p.stderr
+        if cmd[0] == "gh":
+            if cmd[1] == "api":
+                self.posts.append(dict(a.split("=", 1) for a in cmd if a.startswith(("state=", "description=", "context="))))
+            if cmd[1] == "workflow":
+                self.woken += 1
+            return 0, "", ""
+        self.runs.append(cmd)
+        flat = " ".join(cmd)
+        for key, (rc, out) in self.scripted.items():
+            if key in flat:
+                return rc, out, ""
+        return 0, "", ""
+
+
+def _entry(world, slug, files, when):
+    sha = enqueue(world, slug, files, when)
+    return sha, f"mq/{slug}--{sha[:7]}"
+
+
+def test_run_precheck_red_posts_failure_naming_the_file_and_wakes_the_drain(world):
+    sha, ref = _entry(world, "bad", [(MEUS, "x\n")], 2000)
+    r = PrecheckRunner({"live_tree": (1, SILENT_REFUSAL_LOG)})
+    out = mq.run_precheck("o/r", sha, ref, run=r, workdir=world["runner"], log=lambda m: None)
+    assert out["state"] == "failure" and "MeusChamadosPage.tsx" in out["description"]
+    assert r.posts[-1]["state"] == "failure" and r.posts[-1]["context"] == mq.PRECHECK_CONTEXT and r.woken == 1
+
+
+def test_run_precheck_green_baseline_red_and_superseded(world):
+    sha, ref = _entry(world, "ok", [("ok.txt", "x\n")], 2000)
+    r = PrecheckRunner({})
+    assert mq.run_precheck("o/r", sha, ref, run=r, workdir=world["runner"], log=lambda m: None)["state"] == "success"
+    assert r.posts[-1]["state"] == "success"
+    # the SAME check red on bare dev: the entry is not blamed (script is red for the entry run AND the dev re-run)
+    r2 = PrecheckRunner({"TestSeedCompliance": (1, "E products/x.py")})
+    out = mq.run_precheck("o/r", sha, ref, run=r2, workdir=world["runner"], log=lambda m: None)
+    assert out["state"] == "error" and "red on dev too" in out["description"]
+    # a ref that moved on: nothing is posted
+    r3 = PrecheckRunner({})
+    assert mq.run_precheck("o/r", "0" * 40, ref, run=r3, workdir=world["runner"], log=lambda m: None) == {"status": "superseded"}
+    assert r3.posts == []
+    assert mq.run_precheck("o/r", "nope", ref)["status"] == "error"
+
+
+def test_run_precheck_conflict_with_dev_is_unmeasured_not_red(world):
+    sha, ref = _entry(world, "c", [("README", "mine\n")], 2000)
+    work = world["work"]
+    sh(work, "git", "checkout", "-q", "dev")
+    sh(work, "git", "pull", "-q", "origin", "dev")
+    commit(work, "README", "theirs\n", "dev moves", 3000)
+    sh(work, "git", "push", "-q", "origin", "dev")
+    r = PrecheckRunner({})
+    out = mq.run_precheck("o/r", sha, ref, run=r, workdir=world["runner"], log=lambda m: None)
+    assert out["state"] == "error" and "does not merge" in out["description"] and r.runs == []
