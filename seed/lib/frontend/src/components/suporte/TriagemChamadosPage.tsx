@@ -4,7 +4,7 @@
  * included), the bubble conversation, the event timeline, and the actions: assume, reply, internal note, ask the customer,
  * resolve (with a reason), close, re-categorise, priority.
  *
- * The gate is the server's (`/api/admin/suporte/*` is tier `platform`); mount this page behind the product's admin route.
+ * The gate is the server's (the admin suporte router is tier `platform`); mount this page behind the product's admin route.
  */
 import * as React from 'react';
 import { Button } from '../../design-system/ui/Button';
@@ -22,6 +22,8 @@ const ESTADOS = Object.keys(ESTADO_LABEL_EQUIPE) as ChamadoEstado[];
 export interface TriagemChamadosPageProps {
   api?: SuporteApi;
   hooks?: SuporteHooks;
+  /** Base path of the platform-admin triage router (e.g. the product's `/api/admin/suporte/chamados`). */
+  equipePath?: string;
 }
 
 function DetalheEquipe({ id, hooks }: { id: string; hooks: SuporteHooks }) {
@@ -147,8 +149,8 @@ function DetalheEquipe({ id, hooks }: { id: string; hooks: SuporteHooks }) {
   );
 }
 
-export function TriagemChamadosPage({ api, hooks: hooksProp }: TriagemChamadosPageProps) {
-  const hooks = React.useMemo(() => hooksProp ?? createSuporteHooks(api as SuporteApi), [hooksProp, api]);
+export function TriagemChamadosPage({ api, hooks: hooksProp, equipePath }: TriagemChamadosPageProps) {
+  const hooks = React.useMemo(() => hooksProp ?? createSuporteHooks(api as SuporteApi, { equipePath }), [hooksProp, api, equipePath]);
   const [filtros, setFiltros] = React.useState<FiltrosEquipe>({ estado: '', produto: '', categoria: '', prioridade: '' });
   const [selecionado, setSelecionado] = React.useState<string | null>(null);
   const fila = hooks.useFilaEquipe(filtros);

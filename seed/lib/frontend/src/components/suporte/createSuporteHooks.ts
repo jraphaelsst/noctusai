@@ -2,7 +2,7 @@
  * `createSuporteHooks(api)` -- the Suporte routers as TanStack Query v5 hooks.
  *
  *   member (mounted in Core, Assistant, Social Wiring):  /api/suporte/chamados...
- *   team   (Core only, platform admin):                  /api/admin/suporte/chamados...
+ *   team   (Core only, platform admin):                  the product passes `equipePath` (privileged chunk only)
  *
  * Contract: `project-history/plans/suporte/CONTRACT-suporte-chamados.md`. Envelope `{ data }` / `{ data, total }`.
  *
@@ -97,7 +97,6 @@ function msg(err: unknown, fallback: string): string {
   return typeof m === 'string' && m ? m : fallback;
 }
 const MEMBRO = '/api/suporte/chamados';
-const EQUIPE = '/api/admin/suporte/chamados';
 
 /** Replace a row inside a `{data,total}` list entry (the server's row wins). */
 function patchLista(old: ChamadoLista | undefined, row: Chamado): ChamadoLista | undefined {
@@ -108,7 +107,17 @@ function patchDetalhe(old: ChamadoDetalhe | undefined, row: Chamado): ChamadoDet
   return old ? { ...old, ...row } : old;
 }
 
-export function createSuporteHooks(api: SuporteApi) {
+export interface SuporteHooksOptions {
+  /** Base path of the platform-admin triage router. Supplied by the product's privileged (admin) chunk, never baked into
+   *  this shared module, so the public bundle carries no admin route string. */
+  equipePath?: string;
+}
+
+export function createSuporteHooks(api: SuporteApi, { equipePath }: SuporteHooksOptions = {}) {
+  const EQUIPE = equipePath ?? '';
+  const exigeEquipe = () => {
+    if (!EQUIPE) throw new Error('createSuporteHooks: equipePath e obrigatorio para as acoes da equipe.');
+  };
   // ---- member -----------------------------------------------------------------------------------------------
   function useMeusChamados(escopo: 'meus' | 'org' = 'meus', enabled = true) {
     const q = useQuery<ChamadoLista>({
@@ -193,13 +202,13 @@ export function createSuporteHooks(api: SuporteApi) {
   function useFilaEquipe(filtros: FiltrosEquipe) {
     const q = useQuery<ChamadoLista>({
       queryKey: SUPORTE_KEYS.fila(filtros),
-      queryFn: () => api.get<ChamadoLista>(EQUIPE, {
+      queryFn: () => { exigeEquipe(); return api.get<ChamadoLista>(EQUIPE, {
         limit: 200,
         ...(filtros.estado ? { estado: filtros.estado } : {}),
         ...(filtros.produto ? { produto: filtros.produto } : {}),
         ...(filtros.categoria ? { categoria: filtros.categoria } : {}),
         ...(filtros.prioridade ? { prioridade: filtros.prioridade } : {}),
-      }),
+      }); },
     });
     return loadingSignals(q);
   }
