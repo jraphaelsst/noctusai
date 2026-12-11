@@ -238,8 +238,9 @@ def refusal_recurrence_report(items: list[dict[str, Any]], *, ga: Any = None,
     return rows
 
 
-def _record_failing_items(branch: str, items: list[dict[str, Any]], ga: Any = None) -> None:
-    """One gate event per failing delivery-contract item (so refusals are counted by class). Never raises."""
+def _record_failing_items(branch: str, items: list[dict[str, Any]], ga: Any = None, stage: str = "") -> None:
+    """One gate event per failing delivery-contract item (so refusals are counted by class). `stage` = 'filing'
+    (the requester's own check) | 'enqueue' (the steward's, late) feeds `gate_alignment.stage_split`. Never raises."""
     ga = ga if ga is not None else _refusal_telemetry()
     rec = getattr(ga, "record_event", None)
     if rec is None:
@@ -253,8 +254,8 @@ def _record_failing_items(branch: str, items: list[dict[str, Any]], ga: Any = No
                               "reason": f"{i.get('name')}: {str(i.get('detail') or '')[:200]}"}
         with contextlib.suppress(Exception):
             try:
-                rec("deliverable", "deny", class_key=key, **kw)  # slice C: the exact refusal_class key
-            except TypeError:  # record_event without class_key yet: `source` still carries it
+                rec("deliverable", "deny", class_key=key, **({"stage": stage} if stage else {}), **kw)
+            except TypeError:  # an older record_event (no class_key / stage): `source` still carries the class
                 rec("deliverable", "deny", **kw)
 
 
@@ -449,7 +450,8 @@ class StewardStore:
                  progress: Callable[[str], None] | None = None,
                  toolkit_check: Callable[[bool], dict[str, Any]] | None = None,
                  scoped_queue_s: float | None = None, scoped_queues: bool = False,
-                 queue_grace_s: float = SCOPED_QUEUE_GRACE_S) -> None:
+                 queue_grace_s: float = SCOPED_QUEUE_GRACE_S,
+                 filing_checks: Callable[..., list[dict[str, Any]]] | None = None) -> None:
         # The toolkit CHECKOUT this steward runs from vs origin/dev (`toolkit_freshness.ensure_current`; the argument is
         # "fetch + fast-forward it"). Production runs the real one; an explicit-root store (tests) has none unless injected.
         self._toolkit_check = toolkit_check if toolkit_check is not None else (
@@ -471,6 +473,10 @@ class StewardStore:
             (lambda b, h, v: deliverable(b, head_sha=h, verdict_ref=v)) if root is None else None)
         self._resolve_branch = resolve_branch if resolve_branch is not None else (
             resolve_branch_name if root is None else None)
+        # Items 6-7 (FILING_ITEMS: slice score, AC trace) - the requester-satisfiable checks enqueue also runs, judged
+        # at filing. Production runs the real ones; an explicit-root store (tests) skips them unless it injects them.
+        self._filing_checks = filing_checks if filing_checks is not None else (
+            (lambda sl, b, h, sc=None: filing_checks_default(sl, b, h, sc, cwd=repo_cwd)) if root is None else None)
         self.repo_cwd = repo_cwd  # where the landed-by-branch-steward rule reads git (None = the process cwd)
         # `request(run_scoped=True)` runs the CI-parity check (minutes) and files with the ref it mints. Production runs
         # the real one; an explicit-root store (tests) has none unless it injects one - and then REFUSES the flag.
@@ -761,13 +767,16 @@ class StewardStore:
                 products: list[str] | None = None, migrations: bool = False,
                 notes: str | None = None, inline_reason: str | None = None,
                 inline_note: str | None = None, branches: list[str] | None = None,
-                verdict_ref: str | None = None, run_scoped: bool = False) -> dict[str, Any]:
+                verdict_ref: str | None = None, run_scoped: bool = False,
+                score: dict[str, Any] | None = None) -> dict[str, Any]:
         """NON-BLOCKING: file a delivery for the steward and return at once.
 
         DELIVERY CONTRACT: the filing first runs the read-only `deliverable(branch)` preflight; a branch that
         fails is NOT filed as pending - it is recorded as `needs_resync` (visible in `mine`) and the refusal
         names the failing item(s). No test run starts here: the merge queue's GitHub run judges it. `verdict_ref`
-        (optional) = an existing verdict, judged by item 5 when given.
+        (optional) = an existing verdict, judged by item 5 when given. Items 6-7 (`FILING_ITEMS`) are the checks the
+        steward's enqueue would otherwise refuse late: 6 `slice_scored` (an engineer slice needs its slice-scores row;
+        `score=` - the dispatch_log_completion payload - WRITES it in this call) and 7 `ac_test_trace`.
 
         Inline-cutoff gate (shadow): an over-cutoff delivery by an inline agent wants an
         ``inline_reason``; its absence is a WARNING naming who to dispatch, never a refusal."""
@@ -826,6 +835,9 @@ class StewardStore:
                 contract = self._deliverable_check(b, head_sha if b == branch else None, verdict_ref)
                 if not contract.get("ok") and contract.get("verdict") != "pending_ci":
                     break   # a rider whose run is merely still running does not hide the next rider's verdict
+        filing = self._filing_items(slug, branch, branches, head_sha, score)
+        if filing:
+            contract = merge_filing_items(contract, filing, branch, head_sha)
         if contract is not None and contract.get("verdict") == "pending_ci":
             contract = {**contract, "ok": True}  # only item 5 is pending on a running GitHub run: filed, not refused
         if contract is not None and not contract.get("ok"):
@@ -841,8 +853,13 @@ class StewardStore:
                 })
                 refused = self.requests()[slug]
             self.audit("request_refused", slug=slug, by=session_id, failing=contract.get("failing"))
+            calls = [c for i in contract.get("items", []) if not i.get("ok") for c in i.get("log_completion_calls") or []]
             return {"ok": False, "status": "needs_resync", "request": refused, "deliverable": contract,
                     "failing": contract.get("failing") or [],
+                    **({"log_completion_calls": calls,
+                        "score_hint": ("item 6: score the slice (dispatch_log_completion, see log_completion_calls) or "
+                                       f"re-request with score={{model, q:{{Q1..Q7}}, ...}} to write the row in this call")}
+                       if calls else {}),
                     "recurrence": refusal_recurrence_report(contract.get("items") or []),
                     "error": f"{slug}: {deliverable_refusal(contract)}",
                     "next": ("fix the failing item(s) on the branch (you are its steward: the guardian never edits it), "
@@ -1052,11 +1069,32 @@ class StewardStore:
         else:
             check = self._deliverable_check or (lambda b, h, v: deliverable(b, head_sha=h, verdict_ref=v))
             res = check(branch, head_sha, verdict_ref)
+        filing = self._filing_items(slug or _sibling("slice_score_gate").branch_slug(branch), branch, [],
+                                    head_sha or res.get("head_sha"), None)
+        if filing:
+            res = merge_filing_items(res, filing, branch, head_sha)
         recurrence = refusal_recurrence_report(res.get("items") or []) if not res.get("ok") else []
         return {"ok": True, "status": res.get("verdict", "needs_resync"), "deliverable": res,
                 "failing": res.get("failing") or [], "notes": notes, "recurrence": recurrence,
                 "next": ("deliverable: the guardian can enqueue (pure push)" if res.get("ok")
                          else "needs_resync: the branch steward fixes the failing item(s) on the branch, pushes, re-requests")}
+
+    def _filing_items(self, slug: str, branch: str, branches: list[str], head: str | None,
+                      score: dict[str, Any] | None) -> list[dict[str, Any]]:
+        """Items 6-7 for every branch of the delivery (a split delivery: each rider judged on its own slug; `score=`
+        applies to the request's own branch). [] when this store runs no filing checks."""
+        if self._filing_checks is None:
+            return []
+        out: list[dict[str, Any]] = []
+        for b in (branches or [branch]):
+            own = b == branch
+            h = head if own else (self.resolve_head(b) if self.resolve_head else None)
+            sl = slug if own else _sibling("slice_score_gate").branch_slug(b)
+            items = self._filing_checks(sl, b, h, score if own else None)
+            if len(branches) > 1:
+                items = [{**i, "detail": f"{b}: {i['detail']}"} for i in items]
+            out.extend(items)
+        return out
 
     def inline_gate(self, branch: str, inline_reason: str | None, inline_note: str | None) -> dict[str, Any]:
         """Injectable seam (tests assign ``store.inline_gate``): the real gate looks up the branch's
@@ -1937,8 +1975,12 @@ def tool_refusal(tool_name: str, args: dict[str, Any], *, store: StewardStore | 
 # objects to the object database - never a work tree, an index, HEAD or a branch.
 
 DELIVERABLE_ITEMS = ("head_pushed_clean", "merge_buildable", "migrations_free", "derived_current", "scoped_green")
+#: Requester-satisfiable checks task_branch enqueue ALSO runs (its backstop), evaluated at FILING time so the requester
+#: hears them while it still owns the branch, never the steward later (shift-left, 2026-12-11): 6 = the slice-score
+#: gate (`slice_score_gate`, the SAME resolver enqueue uses), 7 = the AC <-> test trace (`spec_trace.trace`).
+FILING_ITEMS = ("slice_scored", "ac_test_trace")
 BRANCH_PREFIXES = ("feat/", "fix/", "docs/", "chore/", "refactor/", "test/", "perf/", "ci/", "build/", "style/")
-_READONLY_GIT = frozenset({"rev-parse", "ls-remote", "merge-base", "merge-tree", "rev-list", "diff",
+_READONLY_GIT = frozenset({"rev-parse", "ls-remote", "merge-base", "merge-tree", "rev-list", "diff", "log",
                            "ls-tree", "status", "worktree", "fetch", "cat-file", "show", "for-each-ref", "check-attr"})
 GitFn = Callable[..., "tuple[int, str, str]"]
 
@@ -3367,8 +3409,10 @@ def deliverable(branch: str, *, git: GitFn | None = None, cwd: str | Path | None
                 scoped_check: Callable[[str, str], dict[str, Any]] | None = None,
                 verdict_store: str | Path | None = None,
                 cli_help_check: Callable[[str], dict[str, Any]] | None = None,
-                ci_client: Any = None) -> dict[str, Any]:
+                ci_client: Any = None, stage: str = "filing") -> dict[str, Any]:
     """The delivery contract: five read-only checks, `verdict` deliverable | needs_resync.
+    (Items 6-7 - `FILING_ITEMS` - are added by the steward store at filing time: `filing_checks`.)
+    `stage` tags the refusal telemetry: 'filing' (request / deliverable) or 'enqueue' (task_branch's backstop).
 
     1 head_pushed_clean - local head == origin/<branch> AND the branch's worktree has no real dirt.
     2 merge_buildable   - origin/<dev> is an ancestor of the head OR `git merge-tree` against it is clean
@@ -3568,11 +3612,57 @@ def deliverable(branch: str, *, git: GitFn | None = None, cwd: str | Path | None
 
     failing = [i["name"] for i in items if not i["ok"]]
     if failing:
-        _record_failing_items(branch, items)
+        _record_failing_items(branch, items, stage=stage)
     pending_only = failing == [DELIVERABLE_ITEMS[4]] and any(i.get("pending") for i in items)
     return {**out, "ok": not failing,
             "verdict": "deliverable" if not failing else "pending_ci" if pending_only else "needs_resync",
             "items": items, "failing": failing, "kb": KB_POINTER}
+
+
+def ac_trace_item(git: GitFn, head: str | None, *, remote: str = "origin", dev_branch: str = "dev",
+                  today: Any = None, source: str = "filing") -> dict[str, Any]:
+    """Item 7 `ac_test_trace`: the same `spec_trace.trace` task_branch enqueue runs, at filing. Fails only when the
+    trace is BLOCKING (enforced mode + an untested acceptance criterion); inconclusive is reported, never a pass or fail
+    the enqueue would not also make. Never raises."""
+    n, name = 7, FILING_ITEMS[1]
+    try:
+        from tools.noctus.dev import spec_trace  # lazy: spec_trace -> decision_log
+        if not head:
+            return _item(n, name, False, "not measurable: the branch head does not resolve")
+        rc, o, _e = git("rev-parse", "--verify", "--quiet", f"refs/remotes/{remote}/{dev_branch}^{{commit}}")
+        dev = o.strip() if rc == 0 and o.strip() else None
+        if not dev:
+            return _item(n, name, False, f"not measurable: {remote}/{dev_branch} does not resolve")
+        tr = spec_trace.trace(git, base=dev, head=head, today=today)
+        spec_trace.record(tr, source=source)
+    except Exception as exc:  # noqa: BLE001
+        return _unmeasured(n, name, exc)
+    if tr.get("blocking"):
+        return _item(n, name, False, str(tr.get("fix") or "a cited spec has an untested acceptance criterion"))
+    return _item(n, name, True, f"status={tr.get('status')} mode={tr.get('mode')}")
+
+
+def filing_checks_default(slug: str, branch: str, head: str | None, score: dict[str, Any] | None = None, *,
+                  git: GitFn | None = None, cwd: str | Path | None = None) -> list[dict[str, Any]]:
+    """Items 6-7 for a filing (production default of `StewardStore(filing_checks=...)`)."""
+    gate = _sibling("slice_score_gate")
+    return [gate.filing_item(slug, branch, head, score=score),
+            ac_trace_item(_ReadOnlyGit(git or _subprocess_git(cwd)), head)]
+
+
+def merge_filing_items(contract: dict[str, Any] | None, extra: list[dict[str, Any]], branch: str,
+                       head: str | None = None) -> dict[str, Any]:
+    """Append filing items 6-7 to a delivery contract and recompute ok / failing / verdict. Failing extras are recorded
+    as FILING-stage refusals (telemetry: `gate_alignment.stage_split`)."""
+    base = dict(contract) if contract is not None else {"branch": branch, "head_sha": head, "items": []}
+    items = [*base.get("items", []), *extra]
+    failing = [i["name"] for i in items if not i["ok"]]
+    bad_extra = [i for i in extra if not i["ok"]]
+    if bad_extra:
+        _record_failing_items(branch, bad_extra, stage="filing")
+    pending_only = failing == [DELIVERABLE_ITEMS[4]] and any(i.get("pending") for i in items)
+    return {**base, "items": items, "failing": failing, "ok": not failing,
+            "verdict": "deliverable" if not failing else "pending_ci" if pending_only else "needs_resync"}
 
 
 def deliverable_refusal(result: dict[str, Any]) -> str:
@@ -3682,7 +3772,8 @@ def _run_action(action: str, session_id: str | None, *, store: StewardStore,
                              head_sha=kw.get("head_sha"), products=kw.get("products"),
                              migrations=bool(kw.get("migrations")), notes=kw.get("notes"),
                              inline_reason=kw.get("inline_reason"), inline_note=kw.get("inline_note"), branches=kw.get("branches"),
-                             verdict_ref=kw.get("verdict_ref"), run_scoped=bool(kw.get("run_scoped")))
+                             verdict_ref=kw.get("verdict_ref"), run_scoped=bool(kw.get("run_scoped")),
+                             score=kw.get("score"))
     if action == "deliverable":
         return store.check_deliverable(kw.get("slug"), kw.get("branch"), kw.get("head_sha"), kw.get("verdict_ref"),
                                     run_scoped=bool(kw.get("run_scoped")))
@@ -3736,7 +3827,8 @@ def steward_call(action: str = "status", name: str | None = None, reason: str | 
                  role: str | None = None, op: str | None = None, confirm: bool = False,
                  question: str | None = None, addressed_to: str | None = None,
                  deadline_min: float | None = None, ref: str | None = None,
-                 verdict_ref: str | None = None, run_scoped: bool = False, since: str | None = None, prod_sha: str | None = None) -> dict:
+                 verdict_ref: str | None = None, run_scoped: bool = False, since: str | None = None, prod_sha: str | None = None,
+                 score: dict | None = None) -> dict:
     """The MCP tool's body: this server's session + its Claude process (the parent) as the caller."""
     return run_action(
         action, os.environ.get(SESSION_ENV), claude_pid=os.getppid(),
@@ -3746,7 +3838,8 @@ def steward_call(action: str = "status", name: str | None = None, reason: str | 
         outcome=outcome, dev_sha=dev_sha, include_done=include_done,
         inline_reason=inline_reason, inline_note=inline_note, branches=branches,
         role=role, op=op, confirm=confirm, question=question, addressed_to=addressed_to,
-        deadline_min=deadline_min, ref=ref, verdict_ref=verdict_ref, run_scoped=run_scoped, since=since, prod_sha=prod_sha)
+        deadline_min=deadline_min, ref=ref, verdict_ref=verdict_ref, run_scoped=run_scoped, since=since, prod_sha=prod_sha,
+        score=score)
 
 
 _GATED_STEWARD_CALL: Callable[..., dict] | None = None
@@ -3777,12 +3870,13 @@ def register(server) -> None:
             "action=status (who is steward, am I, my requests) | claim name= reason= [ttl_s=] (refused while a live "
             "other holder exists; stale after ttl or dead process; then ANNOUNCE via ListAgents+SendMessage) | "
             "heartbeat | handoff to_session_id=|to_name= | release | request slug= [branch= head_sha= products=[] "
-            "migrations= notes= verdict_ref= inline_reason= inline_note=] (OPEN to every session, NON-BLOCKING, returns at once; "
+            "migrations= notes= verdict_ref= inline_reason= inline_note= score={model, q:{Q1..Q7}, ...}] (OPEN to every session, NON-BLOCKING, returns at once; "
+            "score= = the dispatch_log_completion payload: an unscored engineer slice gets its slice-scores row written IN this call; "
             "re-requesting a slug keeps the latest head_sha; an inline-agent delivery >=100 LoC or >=3 files wants "
             "inline_reason=orchestrator_owned|single_coherent_voice|shared_state|owner_directed + inline_note, else a "
             "warning names the specialists to dispatch) | mine (my requests' outcomes) | inbox [include_done] (pending, grouped by "
             "requester, with the batched drain list) | ack slug= outcome=enqueued|landed|ejected|deployed|deploy_failed|withdrawn|needs_resync [dev_sha= prod_sha= (REQUIRED for deployed|deploy_failed) "
-            "notes= (required for withdrawn|needs_resync)] (steward) | deliverable slug=|branch= [head_sha= verdict_ref= run_scoped=true] (READ-ONLY, open to all: the DELIVERY CONTRACT - head pushed + tree clean, merge-buildable (contains origin/dev OR merge-tree clean), migration numbers free, derived files current at the head, no RED verdict filed (a filing starts NO test run: the merge queue's GitHub run is the one CI before dev; optional run_scoped=true = the local CI-parity run, `ci-parity:<id>`); verdict deliverable|needs_resync, failing items named; `request` runs it at filing and the guardian re-runs it before enqueue, which is then a pure push) | withdraw slug= [notes=] (the requester or steward takes a request back) | ask slug= question= [addressed_to=<role> deadline_min=30] (steward: kind=needs_info, one bounded question; unanswered past the deadline = escalate_to_owner in inbox) | position slug= notes= [ref=<ni-id>] (answer / stance) | decision slug= notes= (steward's final call) | role role=<role> [name= op=set|clear to_session_id=] (durable ROLE->session map: dev-steward "
+            "notes= (required for withdrawn|needs_resync)] (steward) | deliverable slug=|branch= [head_sha= verdict_ref= run_scoped=true] (READ-ONLY, open to all: the DELIVERY CONTRACT - head pushed + tree clean, merge-buildable (contains origin/dev OR merge-tree clean), migration numbers free, derived files current at the head, no RED verdict filed, 6 slice_scored (an engineer slice has its slice-scores row: matched by request slug, branch slug or a -vN re-push name - the SAME resolver enqueue uses; a refusal names the exact dispatch_log_completion call), 7 ac_test_trace (the enqueue's AC<->test trace, at filing) (a filing starts NO test run: the merge queue's GitHub run is the one CI before dev; optional run_scoped=true = the local CI-parity run, `ci-parity:<id>`); verdict deliverable|needs_resync, failing items named; `request` runs it at filing and the guardian re-runs it before enqueue, which is then a pure push) | withdraw slug= [notes=] (the requester or steward takes a request back) | ask slug= question= [addressed_to=<role> deadline_min=30] (steward: kind=needs_info, one bounded question; unanswered past the deadline = escalate_to_owner in inbox) | position slug= notes= [ref=<ni-id>] (answer / stance) | decision slug= notes= (steward's final call) | role role=<role> [name= op=set|clear to_session_id=] (durable ROLE->session map: dev-steward "
             "is derived from the lease, also branch-steward:<branch>, agents, products/sw, ...; any session sets its own, "
             "steward sets others') | verdicts [since=<ISO>] (READ-ONLY: joins item-5 verdict records to drain outcomes by head sha / verdict_ref - false-green rate (green then ejected), the zero-suite split, rejection rate per requester) | notices [op=list|sent|audit slug= outcome= deadline_min=] (every outcome - landed, deployed, deploy_failed, ejected - queues ONE notice for its requester; the steward's Stop hook refuses to end a turn while one is unsent, the requester's own hook shows it on its next prompt; op=sent slug=<slug|*> after you SendMessage it; op=audit = the backstop: landed with products, prod already holds it, no deployed row) | roles (the map, stale/dead sessions flagged) | reconcile [confirm=True] (steward: ack "
             "every inbox request already in origin/dev - `git cherry` - as landed; inbox/status list them as already_landed, "
@@ -3804,14 +3898,15 @@ def register(server) -> None:
                          role: str | None = None, op: str | None = None, confirm: bool = False,
                          question: str | None = None, addressed_to: str | None = None,
                          deadline_min: float | None = None, ref: str | None = None,
-                         verdict_ref: str | None = None, run_scoped: bool = False, since: str | None = None, prod_sha: str | None = None) -> dict:
+                         verdict_ref: str | None = None, run_scoped: bool = False, since: str | None = None, prod_sha: str | None = None,
+                         score: dict | None = None) -> dict:
         return gated_steward_call()(
             action=action, name=name, reason=reason, ttl_s=ttl_s, to_session_id=to_session_id, to_name=to_name,
             slug=slug, branch=branch, head_sha=head_sha, products=products, migrations=migrations, notes=notes,
             outcome=outcome, dev_sha=dev_sha, include_done=include_done, inline_reason=inline_reason,
             inline_note=inline_note, branches=branches, role=role, op=op, confirm=confirm, question=question,
             addressed_to=addressed_to, deadline_min=deadline_min, ref=ref, verdict_ref=verdict_ref,
-            run_scoped=run_scoped, since=since, prod_sha=prod_sha)
+            run_scoped=run_scoped, since=since, prod_sha=prod_sha, score=score)
 
 
 __all__ = ["deliverable", "export_derived_check", "export_ci_parity_check", "ci_blocking_flags", "ci_keeper_test_ids",
