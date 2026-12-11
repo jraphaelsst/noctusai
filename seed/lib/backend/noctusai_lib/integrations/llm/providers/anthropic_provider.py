@@ -226,6 +226,8 @@ def to_anthropic_messages(
     """
     system_dicts: list[dict] = []
     convo: list[dict] = []
+    #: index in `convo` of the last non-system message flagged `cache=True`: the ROLLING breakpoint (see below)
+    rolling: Optional[int] = None
     for m in messages:
         if m.role == "system":
             d: dict = {"role": "system", "content": m.content or ""}
@@ -252,8 +254,28 @@ def to_anthropic_messages(
                 prev["content"].append(block)
             else:
                 convo.append({"role": "user", "content": [block]})
+        if m.cache and m.role != "system":
+            rolling = len(convo) - 1
+    if rolling is not None:
+        _mark_cache_breakpoint(convo[rolling])
     system, _ = _split_system_and_messages(system_dicts)
     return system, convo
+
+
+def _mark_cache_breakpoint(message: dict) -> None:
+    """Put an ephemeral `cache_control` on the LAST block of one wire message, so everything up to it (tools, system,
+    the conversation so far) is read from the prompt cache by the next call. A string content becomes one text
+    block; an empty text block is never marked (the API rejects `cache_control` on it)."""
+    content = message["content"]
+    if isinstance(content, str):
+        if not content:
+            return
+        message["content"] = [{"type": "text", "text": content, "cache_control": {"type": "ephemeral"}}]
+        return
+    last = content[-1]
+    if last.get("type") == "text" and not last.get("text"):
+        return
+    last["cache_control"] = {"type": "ephemeral"}
 
 
 def to_anthropic_tools(tools: Sequence[ToolSpec]) -> list[dict[str, Any]]:
