@@ -70,6 +70,7 @@ from app.routers.channel_tools_token_router import router as channel_tools_token
 from app.routers.channel_specs_router import router as channel_specs_router
 from app.routers.channel_threads_router import router as channel_threads_router
 from app.routers.channels_router import router as channels_router
+from app.routers.bia_turno_router import router as bia_turno_router
 from app.routers.approvals_router import router as approvals_router
 from app.routers.conversations_router import router as conversations_router
 from app.routers.editorial_router import router as editorial_router
@@ -272,6 +273,7 @@ app = create_product_app(
         conversations_router,
         # Lais A2: the product-to-product channel turn API (+ its token mint).
         channels_router,
+        bia_turno_router,  # Bia v0 S7: the streamed app turn of the Assistant's internal agent (its own route, P-11)
         channel_threads_router,
         channel_specs_router,
         channel_tools_token_router,

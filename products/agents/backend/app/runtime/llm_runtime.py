@@ -270,6 +270,16 @@ class LlmToolRuntime:
         thread through ``contexto_thread``)."""
         return self._history_messages
 
+    @property
+    def provider_impl(self) -> Any | None:
+        """The seed provider seam (a ``FakeProvider`` in tests, ``None`` = the registry's real provider): a turn that
+        drives the model itself (Bia's streamed turn) calls the seed entry points through the SAME seam."""
+        return self._provider_impl
+
+    def resolver_chave(self, provider: str, org_id: UUID) -> str | None:
+        """THIS org's key for ``provider`` (``None`` = none): the same resolver ``preflight`` fails closed on."""
+        return self._key_resolver(provider, org_id)
+
     def try_reserve(self) -> LlmTurnSlot | None:
         return self._limiter.try_reserve()
 
