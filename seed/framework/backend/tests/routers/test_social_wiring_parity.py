@@ -130,6 +130,7 @@ class TestApiKeysRouterParity:
             # singleton via `create_product_app`, and this suite must not
             # depend on collection order to pass.
             resolver=lambda key, org_id: None,
+            llm_write_allowed=lambda org: True,  # SW contract pinned for a platform org (2026-12-11 rule)
         )
         app = FastAPI()
         app.include_router(router)

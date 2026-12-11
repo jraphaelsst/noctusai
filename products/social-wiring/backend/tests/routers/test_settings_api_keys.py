@@ -38,6 +38,21 @@ from app.services.api_keys_store import (
 ORG_ID = "11111111-1111-4111-8111-111111111111"
 
 
+@pytest.fixture(autouse=True)
+def _platform_org_credentials():
+    """ORG_ID is a PLATFORM org here — the pre-2026-12-11 behaviour this file pins. The client-org rule
+    (own LLM key not honoured; writes 403) is covered in `TestClientOrgLlmKeys` below."""
+    from noctusai_lib.config import credentials as cred
+    from noctusai_lib.testing.credentials import patch_credentials_to_mock
+
+    mock = MockSupabaseClient()
+    mock.set_table_data("organizations", [{"id": ORG_ID, "is_platform": True}])
+    cred._reset_for_testing()
+    with patch_credentials_to_mock(mock):
+        yield mock
+    cred._reset_for_testing()
+
+
 def _mock_sb(*, org_role: str | None = None):
     mock_sb = MockSupabaseClient()
     mock_sb.auth.get_user = MagicMock(
@@ -808,3 +823,34 @@ class TestAgentsKeyIsPlatformManaged:
         assert item["hint"] == "noc_...alue"
         assert "noc_delivered_token_value" not in resp.text
         assert all(i["read_only"] is False for i in resp.json()["items"] if i["key"] != "agents")
+
+
+class TestClientOrgLlmKeys:
+    """Owner decision 2026-12-11: client orgs run on NoctusAI's AI key."""
+
+    def _make_client(self, _platform_org_credentials):
+        from noctusai_lib.config import credentials as cred
+
+        _platform_org_credentials.set_table_data("organizations", [{"id": ORG_ID, "is_platform": False}])
+        cred.invalidate_credential_cache()
+
+    def test_client_org_admin_cannot_write_an_llm_key_403(self, admin_client, store_override, _platform_org_credentials):
+        self._make_client(_platform_org_credentials)
+        resp = admin_client.put(
+            "/api/settings/api-keys/openai_api_key", json={"value": "sk-x"}, headers=_auth_header()
+        )
+        assert resp.status_code == 403
+
+    def test_client_org_admin_cannot_write_the_provider_selector_403(self, admin_client, store_override, _platform_org_credentials):
+        self._make_client(_platform_org_credentials)
+        resp = admin_client.put(
+            "/api/settings/api-keys/llm_chat_provider", json={"value": "anthropic"}, headers=_auth_header()
+        )
+        assert resp.status_code == 403
+
+    def test_a_stored_client_key_does_not_resolve(self, _platform_org_credentials):
+        self._make_client(_platform_org_credentials)
+        store = _fake_store()
+        store.put(ORG_ID, provider_for("openai_api_key"), {"value": "sk-client"})
+        res = resolve_api_key_detail("openai_api_key", ORG_ID, store=store, resolver=lambda _k, _o: "sk-platform")
+        assert (res.value, res.source) == ("sk-platform", "platform")
