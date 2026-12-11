@@ -1,0 +1,49 @@
+-- 423_processo_extracao_documentos.sql -- social_wiring: what was READ off a processo's documents and what the team CONFIRMED.
+-- The extraction reuses the card_hub extractor (same per-org vision provider + ai_usage billing); its result lands here, never in an
+-- event: the processo_venda stream carries only ids/enums (documento_extracao_solicitada|concluida|falhou, dados_da_parte_confirmados).
+-- A confirmation/correction is a NEW row in processo_dados_confirmados: it never overwrites the extraction row (both append-only).
+-- measurable: every extraction is dated (criada_em) with an enum outcome (situacao) and the model that read it; every confirmation
+-- is dated (confirmado_em), attributed (confirmado_por) and says per field whether it was kept or corrected (origem).
+SET search_path = social_wiring, public;
+
+CREATE TABLE IF NOT EXISTS social_wiring.processo_documento_extracoes (
+    extracao_id    UUID        PRIMARY KEY,
+    org_id         UUID        NOT NULL,
+    processo_id    UUID        NOT NULL,
+    documento_id   UUID        NOT NULL,
+    parte          TEXT        NOT NULL CHECK (parte IN ('comprador', 'vendedor')),
+    categoria      TEXT        NOT NULL,
+    tipo_documento TEXT        NOT NULL,
+    situacao       TEXT        NOT NULL CHECK (situacao IN ('concluida', 'falhou')),
+    campos         JSONB       NOT NULL DEFAULT '{}'::jsonb,
+    modelo         TEXT,
+    motivo_falha   TEXT        CHECK (motivo_falha IN ('arquivo_ausente', 'ilegivel', 'erro_do_leitor')),
+    criada_em      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE social_wiring.processo_documento_extracoes IS 'tier:org';
+REVOKE ALL ON social_wiring.processo_documento_extracoes FROM PUBLIC, anon, authenticated;
+GRANT ALL ON social_wiring.processo_documento_extracoes TO service_role;
+ALTER TABLE social_wiring.processo_documento_extracoes ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "service_role_bypass" ON social_wiring.processo_documento_extracoes;
+CREATE POLICY "service_role_bypass" ON social_wiring.processo_documento_extracoes FOR ALL TO service_role USING (true) WITH CHECK (true);
+REVOKE UPDATE, DELETE, TRUNCATE ON social_wiring.processo_documento_extracoes FROM service_role;
+CREATE INDEX IF NOT EXISTS idx_processo_documento_extracoes_doc ON social_wiring.processo_documento_extracoes (documento_id, criada_em DESC);
+
+CREATE TABLE IF NOT EXISTS social_wiring.processo_dados_confirmados (
+    confirmacao_id UUID        PRIMARY KEY,
+    org_id         UUID        NOT NULL,
+    processo_id    UUID        NOT NULL,
+    parte          TEXT        NOT NULL CHECK (parte IN ('comprador', 'vendedor')),
+    extracao_id    UUID        REFERENCES social_wiring.processo_documento_extracoes (extracao_id),
+    campos         JSONB       NOT NULL,
+    confirmado_por UUID        NOT NULL,
+    confirmado_em  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE social_wiring.processo_dados_confirmados IS 'tier:org';
+REVOKE ALL ON social_wiring.processo_dados_confirmados FROM PUBLIC, anon, authenticated;
+GRANT ALL ON social_wiring.processo_dados_confirmados TO service_role;
+ALTER TABLE social_wiring.processo_dados_confirmados ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "service_role_bypass" ON social_wiring.processo_dados_confirmados;
+CREATE POLICY "service_role_bypass" ON social_wiring.processo_dados_confirmados FOR ALL TO service_role USING (true) WITH CHECK (true);
+REVOKE UPDATE, DELETE, TRUNCATE ON social_wiring.processo_dados_confirmados FROM service_role;
+CREATE INDEX IF NOT EXISTS idx_processo_dados_confirmados_parte ON social_wiring.processo_dados_confirmados (processo_id, parte, confirmado_em);

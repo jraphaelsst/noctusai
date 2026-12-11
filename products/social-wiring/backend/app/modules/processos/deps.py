@@ -38,6 +38,8 @@ from .repo import SupabaseProcessoRepo
 from .service import ProcessoServico
 from .documentos import DocumentoServico
 from .minuta import MinutaServico
+from .extracao import ExtracaoServico, ExtratorFactory
+from .minuta_gerada import GeradorMinuta, imovel_por_codigo
 
 logger = logging.getLogger(__name__)
 
@@ -93,6 +95,26 @@ def get_documentos(svc: ProcessoServico = Depends(get_servico), storage: Any = D
 
 def get_minuta(svc: ProcessoServico = Depends(get_servico)) -> MinutaServico:
     return MinutaServico(svc)
+
+
+def get_extrator_factory() -> ExtratorFactory:
+    """The card_hub's extractor factory, unchanged: the org's own vision provider + key, budget and `ai_usage` (the billing path)."""
+    from app.modules.card_hub.deps import _build_identity_extractor
+
+    return lambda org_id, tipo: _build_identity_extractor(org_id, tipo)
+
+
+def get_extracao(svc: ProcessoServico = Depends(get_servico), storage: Any = Depends(get_storage),
+                 factory: ExtratorFactory = Depends(get_extrator_factory)) -> ExtracaoServico:
+    return ExtracaoServico(svc, storage, factory)
+
+
+def get_gerador_minuta(svc: ProcessoServico = Depends(get_servico)) -> GeradorMinuta:
+    """The card_hub contract generator over the processo's data: the card's imóvel loader + its real DOCX adapter and policy."""
+    from app.modules.card_hub.contrato_gerador.deps import get_contrato_docx_adapter, get_politica_contrato
+
+    return GeradorMinuta(svc, carregar_imovel=imovel_por_codigo(lambda: get_scoped_admin_client("social_wiring")),
+                         adapter=get_contrato_docx_adapter(), politica=get_politica_contrato())
 
 
 _AVISO_SEM_CHAVES: set[str] = set()

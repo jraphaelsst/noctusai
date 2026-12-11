@@ -13,7 +13,7 @@ import json
 import uuid
 from typing import Any, Optional
 
-from fastapi import Depends, Query, Request
+from fastapi import BackgroundTasks, Depends, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
@@ -22,9 +22,11 @@ from noctusai_lib.api.access_tiers import access_tier, make_router
 
 from . import catalog
 from . import schemas
-from .deps import ESCREVER, LER, get_cadastro_imovel, get_documentos, get_minuta, get_servico, guarda_hop1
+from .deps import ESCREVER, LER, get_cadastro_imovel, get_documentos, get_extracao, get_gerador_minuta, get_minuta, get_servico, guarda_hop1
 from .documentos import DocumentoServico
 from .minuta import MinutaServico
+from .extracao import ExtracaoServico
+from .minuta_gerada import GeradorMinuta
 from .domain import Caller
 from .errors import DomainError, forbidden, invalid, lista_422
 from .imoveis_manuais import CadastroImovel
@@ -333,10 +335,50 @@ async def put_documento_conteudo(pid: str, doc: str, request: Request, caller: C
 
 @router.post("/{pid}/documentos/{doc}/confirmar")
 @access_tier("service")
-async def post_documento_confirmar(pid: str, doc: str, request: Request, caller: Caller = Depends(ESCREVER),
-                                   docs: DocumentoServico = Depends(get_documentos)) -> dict[str, Any]:
+async def post_documento_confirmar(pid: str, doc: str, request: Request, tarefas: BackgroundTasks, caller: Caller = Depends(ESCREVER),
+                                   docs: DocumentoServico = Depends(get_documentos),
+                                   ext: ExtracaoServico = Depends(get_extracao)) -> dict[str, Any]:
+    """Confirming a document of an extractable category also starts its reading (in the background, after the answer)."""
     chave = _chave(request, caller)
-    return {"data": await run_in_threadpool(docs.confirmar, caller, pid, doc, chave)}
+    data = await run_in_threadpool(docs.confirmar, caller, pid, doc, chave)
+    job = await run_in_threadpool(ext.solicitar, caller, pid, doc)
+    if job is not None:
+        tarefas.add_task(ext.executar, job)
+    return {"data": {**data, "extracao": "em_andamento" if job is not None else None}}
+
+
+@router.get("/{pid}/documentos/{doc}/extracao")
+@access_tier("service")
+async def get_documento_extracao(pid: str, doc: str, caller: Caller = Depends(LER), ext: ExtracaoServico = Depends(get_extracao)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(ext.ler, caller, pid, doc)}
+
+
+@router.post("/{pid}/documentos/{doc}/extracao")
+@access_tier("service")
+async def post_documento_extracao(pid: str, doc: str, request: Request, tarefas: BackgroundTasks, caller: Caller = Depends(ESCREVER),
+                                  ext: ExtracaoServico = Depends(get_extracao)) -> JSONResponse:
+    """Read the document again (a failed or doubtful reading). A new extraction; the previous one stays recorded."""
+    _chave(request, caller)
+    job = await run_in_threadpool(ext.solicitar, caller, pid, doc, nova=True)
+    tarefas.add_task(ext.executar, job)
+    return JSONResponse({"data": {"documento_id": doc, "extracao_id": job["extracao_id"], "situacao": "em_andamento"}}, status_code=202,
+                        background=tarefas)
+
+
+@router.get("/{pid}/partes/dados")
+@access_tier("service")
+async def get_dados_das_partes(pid: str, caller: Caller = Depends(LER), ext: ExtracaoServico = Depends(get_extracao)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(ext.dados_das_partes, caller, pid)}
+
+
+@router.post("/{pid}/partes/{parte}/dados")
+@access_tier("service")
+async def post_dados_da_parte(pid: str, parte: str, request: Request, caller: Caller = Depends(ESCREVER),
+                              ext: ExtracaoServico = Depends(get_extracao), svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
+    chave = _chave(request, caller)
+    corpo = await _corpo(request)
+    res = await run_in_threadpool(ext.confirmar, caller, pid, parte, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id))
+    return await _responder(svc, res)
 
 
 @router.post("/{pid}/documentos/{doc}/acesso")
@@ -381,6 +423,22 @@ async def post_minuta_versao(pid: str, request: Request, caller: Caller = Depend
     chave = _chave(request, caller)
     corpo = await _corpo(request)
     res = await run_in_threadpool(m.criar_versao, caller, pid, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id))
+    return await _responder(svc, res)
+
+
+@router.get("/{pid}/minuta/prontidao")
+@access_tier("service")
+async def get_minuta_prontidao(pid: str, caller: Caller = Depends(LER), g: GeradorMinuta = Depends(get_gerador_minuta)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(g.prontidao, caller, pid)}
+
+
+@router.post("/{pid}/minuta/gerar")
+@access_tier("service")
+async def post_minuta_gerar(pid: str, request: Request, caller: Caller = Depends(ESCREVER), g: GeradorMinuta = Depends(get_gerador_minuta),
+                            svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
+    chave = _chave(request, caller)
+    corpo = await _corpo(request)
+    res = await run_in_threadpool(g.gerar, caller, pid, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id))
     return await _responder(svc, res)
 
 

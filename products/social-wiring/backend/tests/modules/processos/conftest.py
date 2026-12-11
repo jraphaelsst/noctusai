@@ -24,6 +24,8 @@ from fastapi.testclient import TestClient
 from noctusai_lib.api.auth.session import AuthContext
 from noctusai_lib.domain.event_store import FakeEventStore
 from noctusai_lib.domain.read_cursor import FakeReadCursorStore
+from noctusai_lib.integrations.docx_render import FakeDocxRenderAdapter
+from noctusai_lib.integrations.documents import FakeIdentityExtractor
 from noctusai_lib.integrations.storage import FakeStorageBackend
 from noctusai_lib.primitives.exceptions import http_exception_handler
 
@@ -44,6 +46,7 @@ class AvisosContados(AvisoService):
 
 from app.modules.processos.identidade import FakeIdentidade
 from app.modules.processos.imoveis_manuais import FakeCadastroImovel
+from app.modules.processos.minuta_gerada import GeradorMinuta
 from app.modules.processos.projecoes import registrar_projecoes_fake
 from app.modules.processos.repo import FakeProcessoRepo
 from app.modules.processos.router import router
@@ -78,6 +81,13 @@ async def fake_get_auth_context(request: Request) -> AuthContext:
         raise HTTPException(status_code=401, detail="Invalid or missing credentials")
     return AuthContext(org_id=t.get("org_id", ORG), caller_kind="product", user_id=None, scopes=t["scopes"], raw_token=token,
                        api_token_id="tk", issuer=t["issuer"])
+
+
+def _imovel_por_codigo(org_id: str, codigo: Optional[str], usuario_id: Optional[str]):
+    """The card's imóvel loader stand-in: the property by its code with no registry data (what a property without documents has)."""
+    from app.modules.card_hub.contrato_gerador.dados import Imovel
+
+    return Imovel(codigo=codigo) if codigo else None
 
 
 def _relogio_dos_eventos(clock):
@@ -118,6 +128,10 @@ class Mundo:
                                        regras_itbi={"sao_paulo": 15} if regras_itbi is None else regras_itbi, clock=clock)
         self.storage = FakeStorageBackend()
         self.aal2_ok: set[str] = set()
+        # the document reader: the seed's Fake extractor behind the SAME factory seam the card_hub's real one plugs into
+        self.extrator = FakeIdentityExtractor()
+        self.extrator_pedidos: list[tuple[str, str]] = []
+        self.gerador = GeradorMinuta(self.servico, carregar_imovel=_imovel_por_codigo, adapter=FakeDocxRenderAdapter(), hoje=self.servico.hoje)
         self.verifier = AssertionVerifier({KID: self.chave_privada.public_key()})
         app = FastAPI()
         app.add_exception_handler(HTTPException, http_exception_handler)
@@ -127,9 +141,15 @@ class Mundo:
         app.dependency_overrides[deps.get_verifier] = lambda: self.verifier
         app.dependency_overrides[deps.get_storage] = lambda: self.storage
         app.dependency_overrides[deps.get_cadastro_imovel] = lambda: self.cadastro
+        app.dependency_overrides[deps.get_extrator_factory] = lambda: self._extrator_para
+        app.dependency_overrides[deps.get_gerador_minuta] = lambda: self.gerador
         app.dependency_overrides[deps.get_aal2_verifier] = lambda: (lambda jwt_, uid: jwt_ == f"aal2:{uid}" and uid in self.aal2_ok)
         self.app = app
         self.client = TestClient(app, raise_server_exceptions=False)
+
+    def _extrator_para(self, org_id: str, tipo: str):
+        self.extrator_pedidos.append((org_id, tipo))
+        return self.extrator
 
     # -- signing / calling
 

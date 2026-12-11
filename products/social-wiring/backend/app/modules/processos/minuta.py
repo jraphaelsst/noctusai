@@ -47,7 +47,7 @@ class MinutaServico:
         doc = (self.base.repo.ler_documento(caller.org_id, p.id, v["documento_id"]) if caller and v.get("documento_id") else None) or {}
         return {"versao_n": v["n"], "estado": self._estado(p, v["n"]), "criada_em": v["em"],
                 "redigida_por": {"user_id": por, "nome": (nomes.get(por or "") or {}).get("nome")},
-                "documento_id": v.get("documento_id"), "nome": doc.get("nome")}
+                "documento_id": v.get("documento_id"), "nome": doc.get("nome"), "origem": v.get("origem")}
 
     def _nomes(self, caller: Caller, p: Processo) -> dict[str, dict[str, Any]]:
         return self.base._nomes(caller.org_id, {v.get("por") or "" for v in p.minuta_versoes} | {(p.minuta_vigente or {}).get("por") or ""})

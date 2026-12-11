@@ -209,6 +209,22 @@ class MinutaRedigidaIn(Base):
     clausulas: list[ClausulaIn] = Field(min_length=1, max_length=300)
 
 
+class DadosParteConfirmadosIn(StrictHttpModel):
+    """POST /{id}/partes/{parte}/dados: the fields the team vouches for (kept as read, corrected, or typed with no reading).
+    `null` clears a field. The field names are the closed `extracao.CAMPOS_PARTE` vocabulary (checked by the service)."""
+    extracao_id: Optional[UUID] = None
+    campos: dict[StrictStr, Optional[StrictStr]] = Field(min_length=1, max_length=40)
+
+    def model_dump(self, **kw: Any) -> dict[str, Any]:            # the uuid travels as text (it is compared with stored ids)
+        d = super().model_dump(**kw)
+        d["extracao_id"] = str(d["extracao_id"]) if d.get("extracao_id") else None
+        return d
+
+
+class MinutaGerarIn(Base):
+    """POST /{id}/minuta/gerar: generate the next version of the contract from the case's confirmed data (contrato_gerador)."""
+
+
 class DocumentoIn(StrictHttpModel):
     """POST /{id}/documentos/uploads (D26): metadata of ONE document, optionally tied to a track step as its evidence."""
     parte: Literal["comprador", "vendedor", "imovel", "venda"]

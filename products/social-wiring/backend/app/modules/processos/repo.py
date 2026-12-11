@@ -23,6 +23,7 @@ INDICE, FIN, FIN_HIST, ALIQUOTA = "processo_indice", "processo_financeiro", "pro
 ENVIOS, PREFS, IMOVEIS = "aviso_envios", "aviso_preferencias", "imoveis_catalogo"
 DOCS, DOC_ACESSOS = "processo_documentos", "processo_documento_acessos"
 MINUTAS = "processo_minuta_versoes"
+EXTRACOES, CONFIRMADOS = "processo_documento_extracoes", "processo_dados_confirmados"
 PERMISSOES = "processo_permissoes"
 STREAM_TYPE = "processo_venda"
 ABERTOS_TETO = 1000   # open cases one read of `listar_indice_abertos` returns at most (the flag says more existed); 1 000 = one PostgREST page
@@ -86,6 +87,10 @@ class ProcessoRepo(Protocol):
     def listar_acessos_documento(self, org_id: str, documento_id: str) -> list[dict[str, Any]]: ...
     def gravar_minuta_versao(self, org_id: str, processo_id: str, versao_n: int, clausulas: list[dict[str, Any]], por: str) -> None: ...
     def ler_minuta_versao(self, org_id: str, processo_id: str, versao_n: int) -> Optional[dict[str, Any]]: ...
+    def gravar_extracao(self, org_id: str, row: dict[str, Any]) -> None: ...
+    def listar_extracoes(self, org_id: str, processo_id: str, documento_id: Optional[str] = None) -> list[dict[str, Any]]: ...
+    def gravar_confirmacao(self, org_id: str, row: dict[str, Any]) -> None: ...
+    def listar_confirmacoes(self, org_id: str, processo_id: str) -> list[dict[str, Any]]: ...
     def ler_preferencias(self, org_id: str, user_id: str) -> list[str]: ...
     def gravar_preferencias(self, org_id: str, user_id: str, silenciados: Sequence[str]) -> None: ...
     def registrar_envio(self, row: dict[str, Any]) -> bool: ...
@@ -118,6 +123,8 @@ class FakeProcessoRepo:
         self.docs: dict[str, dict[str, Any]] = {}
         self.minutas: dict[tuple[str, int], dict[str, Any]] = {}
         self.doc_acessos: list[dict[str, Any]] = []
+        self.extracoes: list[dict[str, Any]] = []
+        self.confirmacoes: list[dict[str, Any]] = []
 
     def gravar_textos(self, org_id, processo_id, textos, por):
         with self._lock:
@@ -302,6 +309,25 @@ class FakeProcessoRepo:
     def ler_minuta_versao(self, org_id, processo_id, versao_n):
         v = self.minutas.get((processo_id, versao_n))
         return copy.deepcopy(v) if v and v["org_id"] == org_id else None
+
+    # append-only (migration 423): an extraction / a confirmation is never updated, the next one is a new row
+    def gravar_extracao(self, org_id, row):
+        with self._lock:
+            if not any(e["extracao_id"] == row["extracao_id"] for e in self.extracoes):
+                self.extracoes.append(copy.deepcopy({**row, "org_id": org_id, "criada_em": row.get("criada_em") or _agora()}))
+
+    def listar_extracoes(self, org_id, processo_id, documento_id=None):
+        return sorted((copy.deepcopy(e) for e in self.extracoes if e["org_id"] == org_id and e["processo_id"] == processo_id
+                       and (documento_id is None or e["documento_id"] == documento_id)), key=lambda e: e["criada_em"])
+
+    def gravar_confirmacao(self, org_id, row):
+        with self._lock:
+            if not any(c["confirmacao_id"] == row["confirmacao_id"] for c in self.confirmacoes):
+                self.confirmacoes.append(copy.deepcopy({**row, "org_id": org_id, "confirmado_em": row.get("confirmado_em") or _agora()}))
+
+    def listar_confirmacoes(self, org_id, processo_id):
+        return sorted((copy.deepcopy(c) for c in self.confirmacoes if c["org_id"] == org_id and c["processo_id"] == processo_id),
+                      key=lambda c: c["confirmado_em"])
 
     def ler_preferencias(self, org_id, user_id):
         return list(self.prefs.get((org_id, user_id), []))
@@ -578,6 +604,22 @@ class SupabaseProcessoRepo:
     def ler_minuta_versao(self, org_id, processo_id, versao_n):
         rows = (self._t(MINUTAS).select("*").eq("org_id", org_id).eq("processo_id", processo_id).eq("versao_n", versao_n).limit(1).execute().data or [])
         return rows[0] if rows else None
+
+    def gravar_extracao(self, org_id, row):
+        self._t(EXTRACOES).upsert({**row, "org_id": org_id}, on_conflict="extracao_id", ignore_duplicates=True).execute()
+
+    def listar_extracoes(self, org_id, processo_id, documento_id=None):
+        q = self._t(EXTRACOES).select("*").eq("org_id", org_id).eq("processo_id", processo_id)
+        if documento_id is not None:
+            q = q.eq("documento_id", documento_id)
+        return q.order("criada_em").limit(500).execute().data or []
+
+    def gravar_confirmacao(self, org_id, row):
+        self._t(CONFIRMADOS).upsert({**row, "org_id": org_id}, on_conflict="confirmacao_id", ignore_duplicates=True).execute()
+
+    def listar_confirmacoes(self, org_id, processo_id):
+        return (self._t(CONFIRMADOS).select("*").eq("org_id", org_id).eq("processo_id", processo_id)
+                .order("confirmado_em").limit(500).execute().data or [])
 
     def ler_preferencias(self, org_id, user_id):
         rows = self._t(PREFS).select("silenciados").eq("org_id", org_id).eq("user_id", user_id).limit(1).execute().data or []
