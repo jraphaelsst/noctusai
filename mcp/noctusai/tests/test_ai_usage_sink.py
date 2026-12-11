@@ -78,7 +78,7 @@ def fake_llm(monkeypatch):
     db = _Db()
     llm_registry._reset_for_testing()
     llm_client._reset_for_testing()
-    provider = FakeProvider(usage_provider="openai", chat_usage=[(1000, 500)], chat=["ok"])
+    provider = FakeProvider(usage_provider="openai", chat_usage=[(1000, 500)], chat_responses=["ok"])
     llm_registry.register("fake", lambda: provider)  # type: ignore[arg-type]
     llm_client.configure_llm(LLMConfig(
         key_provider=lambda p, org_id=None: "k", default_provider="fake",
