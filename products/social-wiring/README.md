@@ -217,6 +217,10 @@ Same-origin under the single-container model: `VITE_BACKEND_API_URL` is runtime-
 
 **Contract parties follow the matrícula.** A vendedor typed `proprietário` who is not among the matrícula's current owners (adquirentes of the last transfer act, `titulo_service.titularidade_atual`) blocks generation with `VENDEDOR_NAO_PROPRIETARIO` and the readiness names the right papel (cônjuge of an owner → anuente; doador in the chain → anuente); owners unknown checks nothing. When the sellers hold the imóvel by **doação** (adiantamento de legítima) the doadores are `anuente`s worded as such (`derivacao.doador_anuente`, no extra column); a spouse-anuente keeps its own wording. A CNH-only RG completes itself from the matrícula averbação (`card_hub/rg_matricula_service.py`, `rg_origem='matricula_averbacao'`), nacionalidade is inflected by gênero, and a certidão de casamento hands the linked cônjuge the couple's estado civil/regime/data.
 
+## Document-reading budget (2026-12-11, migration 421)
+
+**Document-reading budget** (owner 2026-12-11, migration 421; seed organ `noctusai_lib.domain.document_extraction`): each org has a monthly limit for paid document reading (default R$200, spend read from `public.ai_usage`); the owner is notified at 80/90/95/100% (`orcamento_extracao`), and at 100% paid reading pauses (`extracao_erro='orcamento_esgotado'`, the document is parked and the sweep re-runs it once the budget allows; budget unreadable for 15 min ⇒ fail-closed `orcamento_indisponivel`). Screen: Settings tab "Leitura de documentos" (platform owner only, `components/settings/OrcamentoExtracaoSection.tsx` + `hooks/useOrcamentoExtracao.ts`) over `GET|PUT /api/card-hub/extracao/orcamento`. Extractors not yet gated carry `NOC-REMEDIATE[extracao-orcamento-cobertura]`.
+
 ## Tests
 
 ```bash

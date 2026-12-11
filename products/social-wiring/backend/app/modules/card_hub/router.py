@@ -826,6 +826,7 @@ async def upload_documento_route(
     # provider being reachable. The upload is already committed and stamped
     # `extracao_status='pendente'`; the job only ever moves that forward.
     if identidade_svc.deve_extrair(tipo_documento):
+        # NOC-REMEDIATE[extracao-orcamento-cobertura]: direct background.add_task, not the seed organ's Enqueuer (disparar_apos_upload); the processos slice wires uploads through the Enqueuer — 2026-12-11
         background.add_task(
             extracao_registry.extrair,
             tipo_documento,
@@ -864,6 +865,7 @@ def reextrair_documento_route(
     """
     _user, org_id = _auth_parts(auth)
     documento = docs_svc.reextrair_documento(client, org_id, cliente_id, documento_id)
+    # NOC-REMEDIATE[extracao-orcamento-cobertura]: direct background.add_task, not the seed organ's Enqueuer (disparar_apos_upload); the processos slice wires uploads through the Enqueuer — 2026-12-11
     background.add_task(
         extracao_registry.extrair,
         documento["tipo_documento"],

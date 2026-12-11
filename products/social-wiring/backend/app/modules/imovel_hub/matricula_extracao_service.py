@@ -81,6 +81,7 @@ def _marcar(client: Any, documento_id: UUID, **updates: Any) -> None:
     _t(client, TABLE).update(updates).eq("id", str(documento_id)).execute()
 
 
+# NOC-REMEDIATE[extracao-orcamento-cobertura]: this extractor runs outside the registry, so it is neither budget-gated (executar_sob_orcamento) nor attributed to the extraction feature in ai_usage — 2026-12-11
 async def extrair(
     client: Any,
     storage: StorageBackend,

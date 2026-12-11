@@ -86,6 +86,7 @@ def _serializar_leitura(leitura: Any) -> dict:
     return dados
 
 
+# NOC-REMEDIATE[extracao-orcamento-cobertura]: this extractor runs outside the registry, so it is neither budget-gated (executar_sob_orcamento) nor attributed to the extraction feature in ai_usage — 2026-12-11
 async def extrair_cartao(
     client: Any,
     storage: StorageBackend,
