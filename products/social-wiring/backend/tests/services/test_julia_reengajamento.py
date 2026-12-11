@@ -721,3 +721,80 @@ class TestHandlersDoWorker:
         hs = _handlers(world, repo, turnos)
         await hs[svc.JOB_MINUTOS](_jobs(repo)[0])
         assert len(turnos.chamadas) == 1
+
+
+# ── owner follow-up cadence: anchor + "dia útil seguinte às HH:MM" (migration 415) ──
+def _regua_one(world: World) -> dict:
+    """30 min · 4 h (both from the FIRST message) · 12:30 of the next business day."""
+    r = svc.criar_regua(world.sw, ORG, nome="Padrão One", compra=True, aluguel=True)
+    passos = (
+        {"ordem": 1, "espera_valor": 30, "espera_unidade": "minutos", "ancora": "primeiro_envio"},
+        {"ordem": 2, "espera_valor": 4, "espera_unidade": "horas", "ancora": "primeiro_envio"},
+        {"ordem": 3, "espera_valor": 1, "espera_unidade": "dia_util_seguinte", "ancora": "primeiro_envio", "horario": "12:30"},
+    )
+    for p in passos:
+        svc.criar_tentativa(world.sw, ORG, r["id"], {**p, "texto": f"Oi ({p['ordem']})"})
+    svc.ativar_regua(world.sw, ORG, r["id"])
+    return svc.obter_regua(world.sw, ORG, r["id"])
+
+
+def _sp(dia: int, hh: int, mm: int) -> datetime:
+    return datetime(2026, 10, dia, hh, mm, tzinfo=SP).astimezone(timezone.utc)
+
+
+@pytest.mark.asyncio
+class TestCadenciaDoDono:
+    async def test_touches_count_from_the_first_message_and_the_third_is_next_business_day_1230(self, world, frio):
+        _regua_one(world)
+        c = _contato(world)
+        repo = FakeJobRepository()
+        await _armar(world, repo, c, agora=MANHA)  # first message 10:00 (Thursday)
+        turnos = Turnos()
+        j1 = _jobs(repo, svc.JOB_REGUA)[0]
+        assert j1.scheduled_for == _sp(15, 10, 30)
+        await _executar(world, repo, turnos, j1, _sp(15, 10, 45))  # fired late: touch 2 still counts from the FIRST message
+        j2 = [j for j in _jobs(repo, svc.JOB_REGUA) if j.payload["ordem"] == 2][0]
+        assert j2.scheduled_for == _sp(15, 14, 0)
+        await _executar(world, repo, turnos, j2, _sp(15, 14, 5))
+        j3 = [j for j in _jobs(repo, svc.JOB_REGUA) if j.payload["ordem"] == 3][0]
+        assert j3.scheduled_for == _sp(16, 12, 30)  # Friday
+
+    async def test_a_friday_start_lands_on_monday(self, world, frio):
+        _regua_one(world)
+        c = _contato(world)
+        repo = FakeJobRepository()
+        await _armar(world, repo, c, agora=_sp(16, 10, 0))  # Friday
+        turnos = Turnos()
+        await _executar(world, repo, turnos, _jobs(repo, svc.JOB_REGUA)[0], _sp(16, 10, 30))
+        j2 = [j for j in _jobs(repo, svc.JOB_REGUA) if j.payload["ordem"] == 2][0]
+        await _executar(world, repo, turnos, j2, _sp(16, 14, 0))
+        j3 = [j for j in _jobs(repo, svc.JOB_REGUA) if j.payload["ordem"] == 3][0]
+        assert j3.scheduled_for == _sp(19, 12, 30)  # Monday
+
+    async def test_a_reply_cancels_the_rest_of_the_cadence(self, world, frio):
+        _regua_one(world)
+        c = _contato(world)
+        repo = FakeJobRepository()
+        await _armar(world, repo, c, agora=MANHA)
+        contatos.registrar_inbound(world.sw, world.contato())  # the lead answered
+        turnos = Turnos()
+        assert await _executar(world, repo, turnos, _jobs(repo, svc.JOB_REGUA)[0], _sp(15, 10, 30)) == "obsoleto"
+        assert turnos.chamadas == [] and len(_jobs(repo, svc.JOB_REGUA)) == 1  # nothing sent, nothing further armed
+
+    async def test_the_default_anchor_keeps_the_old_behaviour(self, world):
+        r = _regua(world, tentativas=((1, 2, "horas"),))
+        assert r["tentativas"][0]["ancora"] == "tentativa_anterior" and r["tentativas"][0]["horario"] is None
+        c = _contato(world)
+        repo = FakeJobRepository()
+        await _armar(world, repo, c, agora=MANHA)
+        assert _jobs(repo, svc.JOB_REGUA)[0].scheduled_for == MANHA + timedelta(hours=2)
+
+    async def test_dia_util_seguinte_requires_a_time_of_day_and_other_units_drop_it(self, world):
+        r = svc.criar_regua(world.sw, ORG, nome="X", compra=True, aluguel=True)
+        with pytest.raises(AppException) as exc:
+            svc.criar_tentativa(world.sw, ORG, r["id"], {"espera_valor": 1, "espera_unidade": "dia_util_seguinte", "texto": "a"})
+        assert exc.value.status_code == 422
+        t = svc.criar_tentativa(world.sw, ORG, r["id"], {"espera_valor": 7, "espera_unidade": "dia_util_seguinte", "horario": "12:30:00", "texto": "a"})
+        assert t["horario"] == "12:30" and t["espera_valor"] == 1
+        t2 = svc.atualizar_tentativa(world.sw, ORG, r["id"], t["id"], {"espera_unidade": "horas", "espera_valor": 3})
+        assert t2["horario"] is None and t2["espera_valor"] == 3 and t2["espera_unidade"] == "horas"

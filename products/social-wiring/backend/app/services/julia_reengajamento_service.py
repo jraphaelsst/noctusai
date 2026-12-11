@@ -37,6 +37,7 @@ from zoneinfo import ZoneInfo
 
 from noctusai_lib.domain.jobs import Job
 from noctusai_lib.domain.jobs.repo import RescheduleLater
+from noctusai_lib.primitives.cadencia import PassoCadencia, proximo_toque
 from noctusai_lib.primitives.exceptions import AppException
 
 from app.services import julia_contatos_service, julia_envio_gate, julia_eventos_service, julia_modo_service
@@ -59,7 +60,9 @@ HORA_FECHAMENTO = 20  # exclusive: 20:00 is already outside
 MAX_TENTATIVAS = 3
 MINUTOS_VALIDOS = tuple(range(5, 65, 5))
 HORAS_VALIDAS = tuple(range(1, 12))
-UNIDADES = ("minutos", "horas", "dias")
+UNIDADE_DIA_UTIL = "dia_util_seguinte"
+UNIDADES = ("minutos", "horas", "dias", UNIDADE_DIA_UTIL)
+ANCORAS = ("primeiro_envio", "tentativa_anterior")
 TEXTO_MAX = 1024
 MSG_TIMELINE = "Lead não respondeu mais. Julia reativou a conversa"
 JOB_MAX_RETRIES = 2
@@ -189,6 +192,27 @@ _UNIDADE_TIMEDELTA = {"minutos": "minutes", "horas": "hours", "dias": "days"}
 
 def _delta(valor: int, unidade: str) -> timedelta:
     return timedelta(**{_UNIDADE_TIMEDELTA[unidade]: int(valor)})
+
+
+def passo_da_tentativa(tentativa: dict[str, Any]) -> PassoCadencia:
+    """A régua attempt as a seed cadence step (anchor + offset, or "next business day at HH:MM")."""
+    ancora = tentativa.get("ancora") or "tentativa_anterior"
+    if tentativa["espera_unidade"] == UNIDADE_DIA_UTIL:
+        return PassoCadencia(ancora=ancora, dia_util_seguinte_as=_hhmm(tentativa["horario"]))
+    return PassoCadencia(ancora=ancora, **{_UNIDADE_TIMEDELTA[tentativa["espera_unidade"]]: int(tentativa["espera_valor"])})
+
+
+def quando_da_tentativa(tentativa: dict[str, Any], *, primeiro_envio: datetime, ultimo_envio: datetime) -> datetime:
+    """When this attempt is due: the seed primitive over its one step (`ultimo_envio` = the previous touch)."""
+    due = proximo_toque(primeiro_envio, ultimo_envio, 0, [passo_da_tentativa(tentativa)], tz=str(FUSO))
+    assert due is not None
+    return due
+
+
+def _ts(valor: Any) -> Optional[datetime]:
+    if not valor:
+        return None
+    return valor if isinstance(valor, datetime) else datetime.fromisoformat(str(valor).replace("Z", "+00:00"))
 
 
 # ── config ──────────────────────────────────────────────────────────────────
@@ -339,6 +363,20 @@ def _erro_ultima() -> AppException:
     )
 
 
+def _normalizar_espera(unidade: str, horario: Any, valor: Any) -> dict[str, Any]:
+    """`espera_valor` / `horario` as stored: `dia_util_seguinte` needs a time of day (pt-BR 422) and keeps `espera_valor` = 1;
+    every other unit stores no time of day."""
+    if unidade != UNIDADE_DIA_UTIL:
+        return {"horario": None, "espera_valor": int(valor)}
+    if horario is None or horario == "":
+        raise AppException("horario_obrigatorio", "Informe o horário do dia útil seguinte (HH:MM).", status_code=422)
+    try:
+        h = _hhmm(horario)
+    except ValueError as exc:
+        raise AppException("horario_invalido", "Informe o horário no formato HH:MM.", status_code=422) from exc
+    return {"horario": _fmt(h), "espera_valor": 1}
+
+
 def criar_tentativa(db: Any, org_id: UUID | str, regua_id: UUID | str, dados: dict[str, Any]) -> dict[str, Any]:
     _regua_row(db, org_id, regua_id)
     atuais = _tentativas_da(db, org_id, regua_id)
@@ -351,9 +389,11 @@ def criar_tentativa(db: Any, org_id: UUID | str, regua_id: UUID | str, dados: di
     row = {
         "id": str(uuid4()), "org_id": str(org_id), "regua_id": str(regua_id), "ordem": int(ordem),
         "espera_valor": int(dados["espera_valor"]), "espera_unidade": dados.get("espera_unidade") or "dias",
+        "ancora": dados.get("ancora") or "tentativa_anterior", "horario": None,
         "texto": dados.get("texto"), "template_id": str(dados["template_id"]) if dados.get("template_id") else None,
         "ativa": bool(dados.get("ativa", True)),
     }
+    row.update(_normalizar_espera(row["espera_unidade"], dados.get("horario"), row["espera_valor"]))
     created = db.table(T_TENTATIVAS).insert(row).execute().data or []
     if not created:
         raise RuntimeError("julia: tentativa insert returned no row")
@@ -366,7 +406,12 @@ def atualizar_tentativa(
     regua = _regua_row(db, org_id, regua_id)
     tentativas = _tentativas_da(db, org_id, regua_id)
     alvo = _tentativa_row(tentativas, tid)
-    campos = {k: v for k, v in patch.items() if k in ("espera_valor", "espera_unidade", "ativa", "ordem")}
+    campos = {k: v for k, v in patch.items() if k in ("espera_valor", "espera_unidade", "ativa", "ordem", "ancora")}
+    if any(k in patch for k in ("espera_unidade", "espera_valor", "horario")):
+        unidade = patch.get("espera_unidade") or alvo["espera_unidade"]
+        horario = patch["horario"] if patch.get("horario") is not None else alvo.get("horario")
+        campos.update(_normalizar_espera(unidade, horario, patch.get("espera_valor") or alvo["espera_valor"]))
+        campos["espera_unidade"] = unidade
     # texto XOR template: setting one clears the other (the DB CHECK is the backstop).
     if patch.get("texto") is not None:
         campos["texto"], campos["template_id"] = patch["texto"], None
@@ -444,20 +489,24 @@ def _proxima_tentativa(regua: dict[str, Any], depois_de: int) -> Optional[dict[s
 
 async def _enfileirar_tentativa(
     repo: Any, db: Any, org_id: UUID | str, contato: dict[str, Any], regua: dict[str, Any],
-    tentativa: dict[str, Any], *, base: datetime,
+    tentativa: dict[str, Any], *, base: datetime, primeiro_envio: Optional[datetime] = None,
 ) -> Job:
-    quando = base + _delta(tentativa["espera_valor"], tentativa["espera_unidade"])
+    """`base` = the previous touch (when this arm happens); `primeiro_envio` = the FIRST outbound of the cycle (carried in the
+    payload from touch to touch; the arming outbound itself when None). An attempt anchored to the first message counts from it."""
+    primeiro = primeiro_envio or base
+    quando = quando_da_tentativa(tentativa, primeiro_envio=primeiro, ultimo_envio=base)
     gen = int(contato.get("gen") or 0)
     return await repo.enqueue(
         type=JOB_REGUA,
-        payload={**_payload(contato), "regua_id": str(regua["id"]), "ordem": int(tentativa["ordem"])},
+        payload={**_payload(contato), "regua_id": str(regua["id"]), "ordem": int(tentativa["ordem"]),
+                 "primeiro_envio_at": primeiro.isoformat()},
         max_retries=JOB_MAX_RETRIES, scheduled_for=quando,
         dedupe_key=f"julia:regua:{contato['id']}:{gen}:{regua['id']}:{tentativa['ordem']}",
     )
 
 
 async def _iniciar_regua_ou_esfriar(
-    repo: Any, db: Any, org_id: UUID | str, contato: dict[str, Any], *, base: datetime,
+    repo: Any, db: Any, org_id: UUID | str, contato: dict[str, Any], *, base: datetime, primeiro_envio: Optional[datetime] = None,
 ) -> str:
     """The end of the default tiers: start the regua, or -- no regua serves this lead -- the lead is cold."""
     regua = escolher_regua(db, org_id, contato)
@@ -465,7 +514,7 @@ async def _iniciar_regua_ou_esfriar(
     if regua is None or primeira is None:
         await _chamar_lead_frio(db, org_id, contato)
         return "frio"
-    await _enfileirar_tentativa(repo, db, org_id, contato, regua, primeira, base=base)
+    await _enfileirar_tentativa(repo, db, org_id, contato, regua, primeira, base=base, primeiro_envio=primeiro_envio)
     return "regua"
 
 
@@ -483,14 +532,14 @@ async def agendar_apos_outbound(
     enfileirados: list[str] = []
     if cfg["minutos_ativo"]:
         await repo.enqueue(
-            type=JOB_MINUTOS, payload={**_payload(contato), "tier": "minutos"}, max_retries=JOB_MAX_RETRIES,
+            type=JOB_MINUTOS, payload={**_payload(contato), "tier": "minutos", "primeiro_envio_at": agora.isoformat()}, max_retries=JOB_MAX_RETRIES,
             scheduled_for=agora + timedelta(minutes=int(cfg["minutos_intervalo"])),
             dedupe_key=f"julia:reeng:minutos:{contato['id']}:{gen}",
         )
         enfileirados.append(JOB_MINUTOS)
     if cfg["horas_ativo"]:
         await repo.enqueue(
-            type=JOB_HORAS, payload={**_payload(contato), "tier": "horas"}, max_retries=JOB_MAX_RETRIES,
+            type=JOB_HORAS, payload={**_payload(contato), "tier": "horas", "primeiro_envio_at": agora.isoformat()}, max_retries=JOB_MAX_RETRIES,
             scheduled_for=agora + timedelta(hours=int(cfg["horas_intervalo"])),
             dedupe_key=f"julia:reeng:horas:{contato['id']}:{gen}",
         )
@@ -607,7 +656,8 @@ async def executar_default(
     if enviou:
         _evento_timeline(deps.scoped, org_id, contato, tier=tier)
     if _ultimo_default(obter_config(deps.scoped, org_id)) == job.type:
-        await _iniciar_regua_ou_esfriar(repo, deps.scoped, org_id, contato, base=agora)
+        await _iniciar_regua_ou_esfriar(
+            repo, deps.scoped, org_id, contato, base=agora, primeiro_envio=_ts(job.payload.get("primeiro_envio_at")))
     return "enviado" if enviou else "silencio"
 
 
@@ -675,7 +725,8 @@ async def executar_tentativa(
             _evento_timeline(db, org_id, contato, regua_id=str(regua["id"]), ordem=int(tentativa["ordem"]))
     proxima = _proxima_tentativa(regua, int(tentativa["ordem"]))
     if proxima is not None:
-        await _enfileirar_tentativa(repo, db, org_id, contato, regua, proxima, base=agora)
+        await _enfileirar_tentativa(
+            repo, db, org_id, contato, regua, proxima, base=agora, primeiro_envio=_ts(p.get("primeiro_envio_at")))
     else:
         await _chamar_lead_frio(db, org_id, contato)
     if sem_transporte:
@@ -765,5 +816,5 @@ __all__ = [
     "agendar_apos_outbound", "apagar_regua", "apagar_tentativa", "ativar_regua", "atualizar_regua",
     "atualizar_tentativa", "criar_regua", "criar_tentativa", "dentro_do_horario", "horario_da_config", "horario_da_org", "proxima_abertura", "validar_horario", "validar_portal_texto", "desativar_regua",
     "escolher_regua", "executar_default", "executar_tentativa", "handlers", "lead_frio_padrao", "listar_reguas",
-    "obter_config", "obter_regua", "registrar_lead_frio", "salvar_config", "segundos_ate_abertura",
+    "obter_config", "obter_regua", "passo_da_tentativa", "quando_da_tentativa", "registrar_lead_frio", "salvar_config", "segundos_ate_abertura",
 ]

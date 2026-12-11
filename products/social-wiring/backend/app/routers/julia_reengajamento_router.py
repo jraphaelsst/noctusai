@@ -14,6 +14,7 @@ Envelope `{"data": ...}` (errors: `AppException` -> `{"error": {...}}`); request
 (unknown field -> 422). The org is the session's selected org (auth tuple), never a body field.
 """
 # No `from __future__ import annotations`: FastAPI resolves the body models from the real annotations.
+from datetime import time as dtime
 from typing import Any, Literal, Optional
 from uuid import UUID
 
@@ -79,7 +80,10 @@ class ReguaPatch(StrictHttpModel):
 
 
 class _Tentativa(StrictHttpModel):
-    espera_unidade: Optional[Literal["minutos", "horas", "dias"]] = None
+    espera_unidade: Optional[Literal["minutos", "horas", "dias", "dia_util_seguinte"]] = None
+    #: what the wait counts from (default on create: the previous attempt) + the time of day of `dia_util_seguinte`.
+    ancora: Optional[Literal["primeiro_envio", "tentativa_anterior"]] = None
+    horario: Optional[dtime] = None
     texto: Optional[str] = Field(default=None, max_length=svc.TEXTO_MAX)
     template_id: Optional[UUID] = None
     ativa: Optional[bool] = None

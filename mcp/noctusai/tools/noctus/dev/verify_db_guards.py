@@ -9772,6 +9772,28 @@ _SW_JULIA_REENG_PROBES: tuple[GuardProbe, ...] = (
 )
 
 
+_M_JULIA_REGUA_ANCORA = "415_julia_regua_ancora.sql"
+
+#: Migration 415 -- regua attempts get an anchor and a "next business day at HH:MM" wait.
+_SW_JULIA_REGUA_ANCORA_PROBES: tuple[GuardProbe, ...] = (
+    _sw_junction_probe(
+        probe_id="julia_reeng.tentativas.ancora_valida", guard_name="julia_regua_tentativas_ancora_valida",
+        migration=_M_JULIA_REGUA_ANCORA,
+        rationale="The anchor is primeiro_envio|tentativa_anterior; anything else cannot be turned into a schedule.",
+        fixtures=("registry",),
+        ops_sql=_reeng_regua_ins() + "\n" + _reeng_tent_ins(f"{_REENG_TENT_COLS}, ancora", "1, 1, 'dias', 'noc probe', true, 'nunca'"),
+        sqlstate_condition=_CHECK, what="a tentativa with an unknown anchor", tabelas=_T_JULIA_REENG,
+    ),
+    _sw_junction_probe(
+        probe_id="julia_reeng.tentativas.horario_valido", guard_name="julia_regua_tentativas_horario_valido",
+        migration=_M_JULIA_REGUA_ANCORA,
+        rationale="A 'dia util seguinte' wait without a time of day has nothing to schedule; a time on another unit is ignored data.",
+        fixtures=("registry",),
+        ops_sql=_reeng_regua_ins() + "\n" + _reeng_tent_ins(_REENG_TENT_COLS, "1, 1, 'dia_util_seguinte', 'noc probe', true"),
+        sqlstate_condition=_CHECK, what="a dia_util_seguinte tentativa with no horario", tabelas=_T_JULIA_REENG,
+    ),
+)
+
 _M_JULIA_HORARIO = "359_julia_horario_atendimento.sql"
 
 
@@ -15614,6 +15636,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_SW_JULIA_VISITAS_PROBES,
     *_SW_JULIA_NOTIF_PROBES,
     *_SW_JULIA_REENG_PROBES,
+    *_SW_JULIA_REGUA_ANCORA_PROBES,
     *_SW_JULIA_HORARIO_PROBES,
     *_SW_JULIA_CONV_PROBES,
     *_SW_JULIA_CLOUD_PROBES,
