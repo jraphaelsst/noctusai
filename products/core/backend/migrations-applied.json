@@ -45,6 +45,7 @@
     "127_approvals.sql": "6cef81346266011aeabe15dab25b4bc6124c76e74961da2deb70b5625d5f6ced",
     "128_outbox.sql": "f2916572eab5fb5abf5f1df3ea710b03fc31bb5a05e42604346420ab98df7584",
     "129_agent_inbox.sql": "0264242a7ec857bb4dbdaa032de0227c153ab91b4a3070f8072f52e8e96caff0",
-    "130_platform_watch_routines_rpc.sql": "b56ea4d6e42b533426a53ebf4e29faeb843f66c3391ae25f8b8e0b866660ee48"
+    "130_platform_watch_routines_rpc.sql": "b56ea4d6e42b533426a53ebf4e29faeb843f66c3391ae25f8b8e0b866660ee48",
+    "131_site_claims_proven_only.sql": "9e2b79cacd3861f3f38d631b2fabb6b1e4e6c7825dd4b7addd99e009622a8e62"
   }
 }
