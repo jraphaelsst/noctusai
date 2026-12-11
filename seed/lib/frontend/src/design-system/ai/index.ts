@@ -35,6 +35,15 @@ export { LLMSpendBadge } from './LLMSpendBadge';
 export type { LLMSpendBadgeProps } from './LLMSpendBadge';
 export { AIBadgeStack } from './AIBadgeStack';
 export type { AIBadgeStackProps } from './AIBadgeStack';
+// AI credit wallet — header card + "Recarregar" (Core `/api/credits/*` through `coreApi`).
+export { AICreditBadge, AI_CREDIT_WARN_AT } from './AICreditBadge';
+export type { AICreditBadgeProps } from './AICreditBadge';
+export { AICreditTopUpDialog } from './AICreditTopUpDialog';
+export type { AICreditTopUpDialogProps } from './AICreditTopUpDialog';
+export { useAICredits, useAICreditPurchase, aiCreditKeys } from './useAICredits';
+export type {
+  AICreditsView, AICreditsClient, AICreditWallet, AICreditPurchaseInput, AICreditPurchaseResult, CreditGateway, CreditBillingMethod,
+} from './useAICredits';
 export { SpendDetailModal } from './SpendDetailModal';
 export type { SpendDetailModalProps } from './SpendDetailModal';
 
