@@ -114,23 +114,35 @@ PEDIDO_CONTINUACAO = (
 )
 
 
-def _default_stream_fn(
-    messages: list[dict],
-    *,
-    model: str,
-    provider: str,
-    org_id: Optional[str],
-    outcome: StreamOutcome,
-) -> AsyncIterator[str]:
-    return chat_completion_stream(
-        messages,
-        model=model,
-        provider=provider,
-        org_id=org_id,
-        temperature=0.4,
-        max_tokens=MAX_TOKENS_POR_RODADA,
-        outcome=outcome,
-    )
+def _make_default_stream_fn(*, usage_feature: Optional[str] = None, platform_key: bool = False) -> HelpChatStreamFn:
+    """The seed `chat_completion_stream` as the router's `stream_fn`.
+
+    `usage_feature` stamps `public.ai_usage.feature` for every call (so an org admin sees this organ's spend apart from the
+    route-template default); `platform_key=True` resolves the provider key from the PLATFORM tiers only (never an org's own
+    key) while the call stays billed to the caller's org (budget + `ai_usage.org_id`)."""
+
+    async def _stream(
+        messages: list[dict], *, model: str, provider: str, org_id: Optional[str], outcome: StreamOutcome,
+    ) -> AsyncIterator[str]:
+        extra = {"platform_key": True} if platform_key else {}
+        inner = chat_completion_stream(
+            messages, model=model, provider=provider, org_id=org_id, temperature=0.4,
+            max_tokens=MAX_TOKENS_POR_RODADA, outcome=outcome, **extra,
+        )
+        if usage_feature is None:
+            async for chunk in inner:
+                yield chunk
+            return
+        from noctusai_lib.integrations.llm.attribution import llm_usage_context
+
+        with llm_usage_context(feature=usage_feature):
+            async for chunk in inner:
+                yield chunk
+
+    return _stream
+
+
+_default_stream_fn = _make_default_stream_fn()
 
 
 def _falha(status: int, code: str, mensagem: str) -> HTTPException:
@@ -158,7 +170,9 @@ def create_help_chat_router(
     rate_limit: int = 20,
     prefix: str = "/api/ajuda",
     tags: Optional[list[str]] = None,
-    stream_fn: HelpChatStreamFn = _default_stream_fn,
+    stream_fn: Optional[HelpChatStreamFn] = None,
+    usage_feature: Optional[str] = None,
+    platform_key: bool = False,
     rate_limiter: Optional[HelpChatRateLimiter] = None,
 ) -> APIRouter:
     """Build the help-chat router. Mount it like any other product router:
@@ -219,9 +233,14 @@ def create_help_chat_router(
             message, `code="limite_de_mensagens"`).
         prefix: Router prefix. Default `/api/ajuda` mounts
             `POST /api/ajuda/chat`.
+        usage_feature: Stamped on `public.ai_usage.feature` for every call of this router (None = the route-template default).
+        platform_key: True = the provider key comes from the PLATFORM credential tiers only, never an org's own key (the call is
+            still billed to the caller's org). Suporte mounts it True so the platform key pays the provider, the org's credits pay NoctusAI.
         stream_fn / rate_limiter: Test seams — override with a
             `FakeProvider`-backed callable / a limiter with a tiny budget.
     """
+    if stream_fn is None:
+        stream_fn = _make_default_stream_fn(usage_feature=usage_feature, platform_key=platform_key)
     knowledge = load_knowledge(knowledge_path)
     system_prompt = build_system_prompt(product_name=product_name, knowledge=knowledge)
     limiter = rate_limiter or HelpChatRateLimiter(max_requests=rate_limit, window_seconds=60.0)
