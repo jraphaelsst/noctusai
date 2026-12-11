@@ -87,7 +87,7 @@ describe("Painel", () => {
     setup();
     expect((await screen.findByTestId("valor-leads")).textContent).toContain("9");
     expect(screen.getByTestId("valor-visitas").textContent).toContain("8 → 5");
-    expect(screen.getByTestId("valor-taxa").textContent).toBe("Comparecimento: 63%");
+    expect(screen.getByTestId("valor-taxa").textContent).toBe("Comparecimento: 62,5%");
     expect(screen.getByTestId("motivo-cliente_nao_compareceu").textContent).toBe("Cliente não compareceu: 1");
     expect(screen.getByTestId("valor-mediana").textContent).toBe("2 min");
     expect(screen.getByTestId("valor-primeira-resposta").textContent).toContain("Em horário útil: —");
