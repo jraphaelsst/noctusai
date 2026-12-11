@@ -6,6 +6,12 @@
   -> {data: {org_id, desde, ate, fuso, leads_qualificados: {total, estagio_minimo, lead_pronto}, visitas_confirmadas: {total},
              tempo_primeira_resposta: {n, mediana_corrido_s, mediana_util_s, n_sem_util, por_agente, por_humano}}}
 
+`GET /api/assistant/valor/funil?desde&ate&dimensao=origem|categoria_origem|corretor|responsavel|imovel|nenhuma` -- the CONVERSION FUNNEL of the leads
+that entered in the period (cohort = `leads.data_entrada`), cut by the dimension: per value, the distinct leads at each stage (leads, qualificados,
+visitas_confirmadas, visitas_realizadas, propostas, propostas_aceitas, fechamentos) and the stage-to-stage rates + lead->fechamento (null when the
+denominator is 0). Same auth/window rules; 422 `dimensao_invalida`.
+  -> {data: {org_id, desde, ate, fuso, coorte, dimensao, total: Linha, linhas: [Linha]}}
+
 Definitions: `app/services/assistant_valor_service.py` and project-history/plans/modelo-de-negocio/metrica-de-valor-assistant.md.
 Tier `org` (the org's own numbers): the org's admin/owner, a platform admin, or the platform service key; strict 401 without a credential,
 403 for a non-admin person / a cross-org `org_id` / a product token that is not the platform key, 422 `janela_invertida` / `janela_longa_demais`.
@@ -23,6 +29,7 @@ from noctusai_lib.primitives.exceptions import AppException
 
 from app.dependencies import (
     get_auth_context,
+    get_core_client,
     get_org_admin_check,
     get_platform_admin_check,
     get_scoped_admin_client,
@@ -57,6 +64,11 @@ def org_admin_ou_plataforma(
     return require_org_admin_or_platform_service(request, org_id, ctx, org_admin_check)
 
 
+def get_valor_core_client() -> Any:
+    """DI seam: the `public`-schema client (`noctus_users`, to name the responsável; tests override)."""
+    return get_core_client()
+
+
 router = make_router(tier="org", guard=org_admin_ou_plataforma, prefix="/api/assistant/valor", tags=["assistant-valor"])
 
 
@@ -74,3 +86,23 @@ def resumo(
         msg = "A data inicial é posterior à final." if str(exc) == "janela_invertida" else "A janela pode ter no máximo 366 dias."
         raise AppException(str(exc), msg, status_code=422) from exc
     return {"data": svc.resumo(client, org_id, ini, fim)}
+
+
+@router.get("/funil")
+@access_tier("org", reason=_TIER_REASON)
+def funil(
+    desde: Optional[date] = Query(None),
+    ate: Optional[date] = Query(None),
+    dimensao: str = Query("nenhuma"),
+    org_id: UUID = Depends(org_admin_ou_plataforma),
+    client: Any = Depends(get_valor_client),
+    core: Any = Depends(get_valor_core_client),
+) -> dict[str, Any]:
+    if dimensao not in svc.DIMENSOES:
+        raise AppException("dimensao_invalida", f"Dimensão inválida. Use uma de: {', '.join(svc.DIMENSOES)}.", status_code=422)
+    try:
+        ini, fim = svc.janela(desde, ate)
+    except ValueError as exc:
+        msg = "A data inicial é posterior à final." if str(exc) == "janela_invertida" else "A janela pode ter no máximo 366 dias."
+        raise AppException(str(exc), msg, status_code=422) from exc
+    return {"data": svc.funil(client, org_id, ini, fim, dimensao, core=core)}

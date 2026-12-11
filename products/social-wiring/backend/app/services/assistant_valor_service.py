@@ -35,6 +35,16 @@ THE THREE DEFINITIONS (owner-approved 2026-12-11; the same text lives in project
    the two tables do not reference each other): in the report each confirmation is resolved by the FIRST not-yet-used outcome of the same lead
    at/after the confirmation instant; no outcome yet = `pendente`. A confirmation whose contato has no lead can never be matched: `pendente`.
 
+5. `proposta_criada` / `proposta_aceita` / `proposta_recusada` / `fechamento` -- the DEAL stages of the conversion funnel (owner 2026-12-11: conversion
+   rates per proposta, corretor, portal, imovel, responsavel are a key KPI). Written where the fact happens: `propostas.service.criar` / `.recusar`,
+   `propostas.aceite.aceitar` (after the status step succeeded), and the funil `mover-etapa` when the atendimento ENTERS a stage with papel `final`.
+   ONE event per proposta and kind (`chave`), ONE `fechamento` per atendimento (the first entry stands; a card dragged out and back is not a second
+   close). Events need the atendimento's `lead_id`; an atendimento with no lead records nothing (the funnel is read over leads).
+   The funnel read (`funil`): COHORT = leads whose `data_entrada` falls in the period (America/Sao_Paulo days); each stage counts the cohort's
+   DISTINCT leads that reached it AT ANY TIME (events after the period still count), so a lead's later stages are never lost to the window.
+   Rates are `reached(stage) / reached(previous stage)` (null when the denominator is 0) plus `lead -> fechamento`; they are ratios of reached
+   counts, not strict subsets (a lead can be visited without a recorded qualification), so a rate can exceed 100%.
+
 Writes are bookkeeping: a failure never undoes the reply / the confirmation. Callers use `registrar_seguro`, which logs, raises the visible
 `supervisao_falha` alert (G4) and returns False. PostgREST is one call per transaction, so the event is written right AFTER the state change it
 records and is idempotent on `chave` (a retry or replay writes once); a lost write is the alert, not a silent gap.
@@ -61,7 +71,12 @@ VISITA_CONFIRMADA = "visita_confirmada"
 PRIMEIRA_RESPOSTA = "primeira_resposta"
 VISITA_REALIZADA = "visita_realizada"
 VISITA_NAO_REALIZADA = "visita_nao_realizada"
-TIPOS = (LEAD_QUALIFICADO, VISITA_CONFIRMADA, PRIMEIRA_RESPOSTA, VISITA_REALIZADA, VISITA_NAO_REALIZADA)
+PROPOSTA_CRIADA = "proposta_criada"
+PROPOSTA_ACEITA = "proposta_aceita"
+PROPOSTA_RECUSADA = "proposta_recusada"
+FECHAMENTO = "fechamento"
+EVENTOS_PROPOSTA = (PROPOSTA_CRIADA, PROPOSTA_ACEITA, PROPOSTA_RECUSADA)
+TIPOS = (LEAD_QUALIFICADO, VISITA_CONFIRMADA, PRIMEIRA_RESPOSTA, VISITA_REALIZADA, VISITA_NAO_REALIZADA, *EVENTOS_PROPOSTA, FECHAMENTO)
 DESFECHOS = (VISITA_REALIZADA, VISITA_NAO_REALIZADA)
 #: the closed `nao_realizada_motivo` enum (migration 219 + 338); `cliente_nao_compareceu` is what a `nao_compareceu` status maps to
 MOTIVOS_NAO_REALIZADA = ("cliente_nao_compareceu", "cliente_desistiu", "imovel_indisponivel", "outro")
@@ -85,6 +100,14 @@ def chave_visita(visita_id: Any) -> str:
 
 def chave_desfecho(tipo: str, visita_id: Any) -> str:
     return f"{tipo}:{visita_id}"
+
+
+def chave_proposta(tipo: str, proposta_id: Any) -> str:
+    return f"{tipo}:{proposta_id}"
+
+
+def chave_fechamento(atendimento_id: Any) -> str:
+    return f"fechamento:{atendimento_id}"
 
 
 def chave_primeira_resposta(contato_id: Any, por: str) -> str:
@@ -271,6 +294,51 @@ def _codigo_da_visita(client: Any, org_id: Any, visita_id: Any) -> Optional[str]
     return rows[0].get("codigo") if rows else None
 
 
+def _lead_do_atendimento(client: Any, org_id: Any, atendimento_id: Any) -> Any:
+    rows = client.table("atendimentos").select("lead_id").eq("org_id", str(org_id)).eq("id", str(atendimento_id)).limit(1).execute().data or []
+    return rows[0].get("lead_id") if rows else None
+
+
+def registrar_proposta(
+    client: Any, org_id: Any, tipo: str, proposta: dict[str, Any], *, agora: Optional[datetime] = None,
+) -> bool:
+    """`proposta_criada` / `proposta_aceita` / `proposta_recusada` for `proposta` (an `atendimento_propostas` row: id, atendimento_id,
+    imovel_codigo, visita_id). One event per proposta and kind. An atendimento with no lead records nothing."""
+    if tipo not in EVENTOS_PROPOSTA:
+        raise ValueError(f"tipo must be one of {EVENTOS_PROPOSTA}, got {tipo!r}")
+    lead_id = _lead_do_atendimento(client, org_id, proposta["atendimento_id"])
+    if not lead_id:
+        return False
+    return _gravar(client, org_id, chave_proposta(tipo, proposta["id"]), {
+        "tipo": tipo, "lead_id": lead_id, "atendimento_id": proposta["atendimento_id"], "visita_id": proposta.get("visita_id"),
+        "ocorrido_em": (agora or datetime.now(timezone.utc)).isoformat(),
+        **_dimensoes(client, org_id, lead_id, imovel_codigo=proposta.get("imovel_codigo")),
+        "proposta_id": proposta["id"],
+    })
+
+
+def registrar_fechamento(
+    client: Any, org_id: Any, atendimento_id: Any, etapa_id: Any, *, agora: Optional[datetime] = None,
+) -> bool:
+    """`fechamento`: the atendimento ENTERED the funil stage `etapa_id`. Records only when that stage has papel `final`; the first entry stands."""
+    est = (client.table("pipeline_stages").select("papel").eq("org_id", str(org_id)).eq("pipeline", "funil").eq("id", str(etapa_id))
+           .limit(1).execute().data or [])
+    if not est or est[0].get("papel") != "final":
+        return False
+    lead_id = _lead_do_atendimento(client, org_id, atendimento_id)
+    if not lead_id:
+        return False
+    vivas = [p for p in (client.table("atendimento_propostas").select("id,status,imovel_codigo,aceita_em").eq("org_id", str(org_id))
+                         .eq("atendimento_id", str(atendimento_id)).execute().data or []) if p.get("status") == "aceita"]
+    aceita = vivas[0] if vivas else {}
+    dims = _dimensoes(client, org_id, lead_id, imovel_codigo=aceita.get("imovel_codigo"))
+    dims["proposta_id"] = aceita.get("id")
+    return _gravar(client, org_id, chave_fechamento(atendimento_id), {
+        "tipo": FECHAMENTO, "lead_id": lead_id, "atendimento_id": atendimento_id,
+        "ocorrido_em": (agora or datetime.now(timezone.utc)).isoformat(), **dims,
+    })
+
+
 def registrar_seguro(client: Any, org_id: Any, codigo: str, ids: dict[str, Any], escrever: Callable[[], bool]) -> bool:
     """Run one of the writers above as bookkeeping: NEVER raises. A failure logs and raises the visible `supervisao_falha` alert (ids only)."""
     try:
@@ -389,8 +457,135 @@ def resumo(client: Any, org_id: Any, desde: date, ate: date) -> dict[str, Any]:
     return {"org_id": str(org_id), "desde": desde.isoformat(), "ate": ate.isoformat(), "fuso": "America/Sao_Paulo", **calcular(rows, desfechos)}
 
 
+# ── the conversion funnel (read side) ───────────────────────────────────────
+DIMENSOES = ("nenhuma", "origem", "categoria_origem", "corretor", "responsavel", "imovel")
+ETAPAS_FUNIL = ("leads", "qualificados", "visitas_confirmadas", "visitas_realizadas", "propostas", "propostas_aceitas", "fechamentos")
+#: stage -> event kind that proves a lead reached it (`leads` is the cohort itself)
+_TIPO_DA_ETAPA = {
+    "qualificados": LEAD_QUALIFICADO, "visitas_confirmadas": VISITA_CONFIRMADA, "visitas_realizadas": VISITA_REALIZADA,
+    "propostas": PROPOSTA_CRIADA, "propostas_aceitas": PROPOSTA_ACEITA, "fechamentos": FECHAMENTO,
+}
+#: rate name -> (numerator stage, denominator stage)
+TAXAS = {
+    "qualificacao": ("qualificados", "leads"), "confirmacao": ("visitas_confirmadas", "qualificados"),
+    "comparecimento": ("visitas_realizadas", "visitas_confirmadas"), "proposta": ("propostas", "visitas_realizadas"),
+    "aceite": ("propostas_aceitas", "propostas"), "fechamento": ("fechamentos", "propostas_aceitas"),
+    "lead_fechamento": ("fechamentos", "leads"),
+}
+SEM_VALOR = "(sem informação)"
+
+
+def _taxa(n: int, d: int) -> Optional[float]:
+    return round(n / d, 4) if d else None
+
+
+def _linha(chave: Optional[str], rotulo: str, extra: dict[str, Any], leads: list[dict[str, Any]], alcancou: dict[str, set[str]],
+           recusadas: set[str], n_propostas: int) -> dict[str, Any]:
+    ids = {str(lead["id"]) for lead in leads}
+    cont = {"leads": len(ids), **{etapa: len(ids & alcancou[etapa]) for etapa in _TIPO_DA_ETAPA}}
+    return {
+        "chave": chave, "rotulo": rotulo, **extra, **cont,
+        "propostas_recusadas": len(ids & recusadas), "propostas_total": n_propostas,
+        "taxas": {nome: _taxa(cont[a], cont[b]) for nome, (a, b) in TAXAS.items()},
+    }
+
+
+def funil_calcular(
+    leads: Sequence[dict[str, Any]], eventos: Sequence[dict[str, Any]], dimensao: str, *,
+    origens: Optional[dict[str, dict[str, Any]]] = None, corretores: Optional[dict[str, str]] = None,
+    responsaveis: Optional[dict[str, str]] = None,
+) -> dict[str, Any]:
+    """The funnel of a lead COHORT (pure). `leads` = [{id, origem_id, corretor_id, codigo_imovel}]; `eventos` = the funnel events of those leads
+    (any time). `origens` = {origem_id: {label, categoria}}, `corretores` = {corretor_id: nome}, `responsaveis` = {user_id: nome}."""
+    if dimensao not in DIMENSOES:
+        raise ValueError("dimensao_invalida")
+    origens, corretores, responsaveis = origens or {}, corretores or {}, responsaveis or {}
+    por_lead = {str(lead["id"]) for lead in leads}
+    alcancou: dict[str, set[str]] = {etapa: set() for etapa in _TIPO_DA_ETAPA}
+    recusadas: set[str] = set()
+    propostas_por_lead: dict[str, set[str]] = {}
+    resp_do_lead: dict[str, str] = {}
+    for e in sorted((e for e in eventos if e.get("lead_id") and str(e["lead_id"]) in por_lead), key=lambda e: str(e.get("ocorrido_em"))):
+        lid, tipo = str(e["lead_id"]), e.get("tipo")
+        for etapa, t in _TIPO_DA_ETAPA.items():
+            if tipo == t:
+                alcancou[etapa].add(lid)
+        if tipo == PROPOSTA_RECUSADA:
+            recusadas.add(lid)
+        if tipo == PROPOSTA_CRIADA and e.get("proposta_id"):
+            propostas_por_lead.setdefault(lid, set()).add(str(e["proposta_id"]))
+        if tipo == VISITA_CONFIRMADA and e.get("responsavel_user_id") and lid not in resp_do_lead:
+            resp_do_lead[lid] = str(e["responsavel_user_id"])
+
+    def chave_de(lead: dict[str, Any]) -> tuple[Optional[str], str, dict[str, Any]]:
+        if dimensao == "origem":
+            oid = lead.get("origem_id")
+            o = origens.get(str(oid), {}) if oid else {}
+            return (str(oid), o.get("label") or SEM_VALOR, {"categoria": o.get("categoria")}) if oid else (None, SEM_VALOR, {})
+        if dimensao == "categoria_origem":
+            cat = (origens.get(str(lead["origem_id"]), {}) if lead.get("origem_id") else {}).get("categoria")
+            return (cat, cat or SEM_VALOR, {})
+        if dimensao == "corretor":
+            cid = lead.get("corretor_id")
+            return (str(cid), corretores.get(str(cid)) or SEM_VALOR, {}) if cid else (None, SEM_VALOR, {})
+        if dimensao == "responsavel":
+            uid = resp_do_lead.get(str(lead["id"]))
+            return (uid, responsaveis.get(uid or "") or (SEM_VALOR if not uid else "Responsável sem nome"), {}) if uid else (None, SEM_VALOR, {})
+        cod = lead.get("codigo_imovel")
+        return (cod, cod or SEM_VALOR, {}) if cod else (None, SEM_VALOR, {})
+
+    def n_props(ids: Iterable[str]) -> int:
+        return sum(len(propostas_por_lead.get(i, ())) for i in ids)
+
+    total = _linha(None, "Total", {}, list(leads), alcancou, recusadas, n_props(por_lead))
+    grupos: dict[Optional[str], tuple[str, dict[str, Any], list[dict[str, Any]]]] = {}
+    if dimensao != "nenhuma":
+        for lead in leads:
+            k, rotulo, extra = chave_de(lead)
+            grupos.setdefault(k, (rotulo, extra, []))[2].append(lead)
+    linhas = [_linha(k, rot, extra, ls, alcancou, recusadas, n_props(str(x["id"]) for x in ls)) for k, (rot, extra, ls) in grupos.items()]
+    linhas.sort(key=lambda r: (-r["leads"], r["rotulo"]))
+    return {"dimensao": dimensao, "total": total, "linhas": linhas}
+
+
+def funil(client: Any, org_id: Any, desde: date, ate: date, dimensao: str, *, core: Any = None) -> dict[str, Any]:
+    """The conversion funnel of the leads that ENTERED in `[desde, ate]` (`leads.data_entrada`), cut by `dimensao`. Bounded reads: the cohort
+    (paged), the funnel events of the org from the window's start (paged, joined in memory) and one lookup per label table."""
+    if dimensao not in DIMENSOES:
+        raise ValueError("dimensao_invalida")
+    org = str(org_id)
+    leads = list(iter_paged_rows(
+        lambda a, b: client.table("leads").select("id,origem_id,corretor_id,codigo_imovel").eq("org_id", org)
+        .gte("data_entrada", desde.isoformat()).lte("data_entrada", ate.isoformat()).order("id").range(a, b).execute().data,
+        label="assistant_valor funil leads",
+    ))
+    ini = datetime.combine(desde, dtime.min, tzinfo=FUSO).astimezone(timezone.utc).isoformat()
+    tipos = [LEAD_QUALIFICADO, VISITA_CONFIRMADA, VISITA_REALIZADA, *EVENTOS_PROPOSTA, FECHAMENTO]
+    eventos = list(iter_paged_rows(
+        lambda a, b: client.table(TABLE).select("tipo,lead_id,proposta_id,responsavel_user_id,ocorrido_em").eq("org_id", org)
+        .in_("tipo", tipos).gte("ocorrido_em", ini).order("id").range(a, b).execute().data,
+        label="assistant_valor funil eventos",
+    )) if leads else []
+    origens: dict[str, dict[str, Any]] = {}
+    corretores: dict[str, str] = {}
+    responsaveis: dict[str, str] = {}
+    if dimensao in ("origem", "categoria_origem"):
+        origens = {str(r["id"]): r for r in client.table("lead_sources").select("id,label,categoria").eq("org_id", org).execute().data or []}
+    if dimensao == "corretor":
+        corretores = {str(r["id"]): r["nome"] for r in client.table("lead_corretores").select("id,nome").eq("org_id", org).execute().data or []}
+    if dimensao == "responsavel" and core is not None:
+        ids = sorted({str(e["responsavel_user_id"]) for e in eventos if e.get("responsavel_user_id")})
+        if ids:
+            responsaveis = {str(r["id"]): r.get("nome") or "" for r in core.table("noctus_users").select("id,nome").in_("id", ids).execute().data or []}
+    return {
+        "org_id": org, "desde": desde.isoformat(), "ate": ate.isoformat(), "fuso": "America/Sao_Paulo",
+        "coorte": "leads com data_entrada no periodo", **funil_calcular(leads, eventos, dimensao, origens=origens, corretores=corretores,
+                                                                        responsaveis=responsaveis),
+    }
+
+
 __all__ = [
-    "DESFECHOS", "GATILHOS", "LEAD_QUALIFICADO", "MOTIVOS_NAO_REALIZADA", "PRIMEIRA_RESPOSTA", "TABLE", "TIPOS", "VISITA_CONFIRMADA",
+    "DESFECHOS", "DIMENSOES", "ETAPAS_FUNIL", "FECHAMENTO", "GATILHOS", "PROPOSTA_ACEITA", "PROPOSTA_CRIADA", "PROPOSTA_RECUSADA", "TAXAS", "funil", "funil_calcular", "registrar_fechamento", "registrar_proposta", "chave_proposta", "chave_fechamento", "LEAD_QUALIFICADO", "MOTIVOS_NAO_REALIZADA", "PRIMEIRA_RESPOSTA", "TABLE", "TIPOS", "VISITA_CONFIRMADA",
     "VISITA_NAO_REALIZADA", "VISITA_REALIZADA", "calcular", "chave_desfecho", "motivo_do_status", "registrar_desfecho_visita", "chave_primeira_resposta", "chave_qualificado",
     "chave_visita", "janela", "registrar_lead_qualificado", "registrar_primeira_resposta", "registrar_seguro", "registrar_visita_confirmada", "resumo",
     "segundos_corridos", "segundos_uteis",

@@ -16,6 +16,8 @@ Decisão do dono, 2026-12-11. Para vender "operação gerenciada" e, depois, pre
 
    **Taxa de comparecimento** (`taxa_comparecimento = realizadas / confirmadas`). Coorte: as visitas **confirmadas no período** e o que aconteceu com elas, mesmo que o resultado venha depois do fim do período. As duas tabelas (`julia_visitas` e `visitas`) não se referenciam, então a ligação é por `lead_id`: cada confirmação (da mais antiga para a mais nova) é resolvida pelo primeiro resultado ainda não usado do mesmo lead, igual ou posterior à confirmação. Sem resultado ainda, ou confirmação cujo contato não tem lead = `pendente` (conta no denominador, não no numerador). Sem confirmações no período a taxa é nula (traço, nunca zero inventado). Além da coorte, `visitas_desfechos_no_periodo` conta os resultados gravados no próprio período, de qualquer confirmação, com os não realizados por motivo.
 
+5. **Etapas do negócio (`proposta_criada` / `proposta_aceita` / `proposta_recusada` / `fechamento`).** Decisão do dono, 2026-12-11: as **taxas de conversão do funil** são indicador-chave, cortadas por proposta, corretor, portal (origem) e mais (imóvel, responsável). Por isso as etapas depois da visita também são fatos datados, não leitura de estado: um evento por proposta e tipo; um `fechamento` por atendimento (a primeira entrada vale; arrastar o card para fora e de volta não é segundo fechamento). `fechamento` = o atendimento **entrou** numa etapa do funil com papel `final` (hoje `fechado`). Atendimento sem lead não grava.
+
 ## Onde os eventos nascem
 
 | Evento | Ponto de disparo |
@@ -23,6 +25,9 @@ Decisão do dono, 2026-12-11. Para vender "operação gerenciada" e, depois, pre
 | `lead_qualificado` | `julia_envio_service.enviar_por_estagio`, quando `qualificado` é verdadeiro (mesmo ponto do sinal CAPI) |
 | `visita_confirmada` | `julia_visitas_service.confirmar`, logo após a mudança de status |
 | `visita_realizada` / `visita_nao_realizada` | `roteiros_feedback_service.responder` e `roteiros_service.atualizar_visita`, quando o status da visita deixa `pendente` |
+| `proposta_criada` / `proposta_recusada` | `propostas.service.criar` / `.recusar`, logo após a gravação |
+| `proposta_aceita` | `propostas.aceite.aceitar`, depois que o passo `status` gravou a aceitação |
+| `fechamento` | `POST /api/atendimentos/{id}/mover-etapa` (funil), quando o card muda para uma etapa com papel `final` |
 | `primeira_resposta` | `julia_contatos_service.registrar_primeira_resposta`, quando o carimbo da coluna (`primeira_resposta_agente_at` / `_humana_at`) é gravado |
 
 Escrita idempotente por `chave` (replay grava uma vez). O PostgREST é uma transação por chamada, então o evento vem logo depois da mudança de estado que registra; uma falha nunca desfaz a resposta/confirmação e levanta o alerta visível `supervisao_falha` (códigos `assistant_valor_*`). Sem backfill de produção.
@@ -31,9 +36,20 @@ Escrita idempotente por `chave` (replay grava uma vez). O PostgREST é uma trans
 
 `GET /api/assistant/valor/resumo?desde=&ate=&org_id=` (tier `org`): contagens, medianas e o resultado das visitas (`visitas_resultado`: confirmadas, realizadas, não realizadas por motivo, pendentes, taxa de comparecimento) por org numa janela (dias de São Paulo, inclusivos, padrão 30 dias, máximo 366). Admin da org, admin da plataforma ou chave de serviço da plataforma (esta exige `org_id`). Sem credencial: 401.
 
+### Funil de conversão
+
+`GET /api/assistant/valor/funil?desde=&ate=&dimensao=origem|categoria_origem|corretor|responsavel|imovel|nenhuma` (tier `org`, mesma autenticação/janela do resumo; `dimensao` inválida = 422). Devolve `total` e uma linha por valor da dimensão, com os rótulos resolvidos (`lead_sources.label`/`categoria`, `lead_corretores.nome`, `noctus_users.nome`; sem valor = "(sem informação)").
+
+- **Coorte:** os leads cuja `leads.data_entrada` cai no período (dias de São Paulo). Cada etapa conta os **leads distintos** da coorte que a alcançaram **em qualquer data** (um fechamento depois do fim do período ainda conta para o lead que entrou nele).
+- **Etapas:** leads, qualificados, visitas confirmadas, visitas realizadas, propostas (criadas), propostas aceitas, fechamentos. Além disso `propostas_total` (propostas criadas, não leads) e `propostas_recusadas` (leads com proposta recusada).
+- **Taxas:** `alcançou(etapa) / alcançou(etapa anterior)` (qualificação, confirmação, comparecimento, proposta, aceite, fechamento) e `lead_fechamento`; nula (nunca zero inventado) com denominador 0. São razões de contagens alcançadas, não subconjuntos estritos (um lead pode ter visita sem qualificação registrada), então uma taxa pode passar de 100%.
+- **Dimensões:** origem, corretor e imóvel vêm da linha do lead (`origem_id`, `corretor_id`, `codigo_imovel`); `responsavel` vem da primeira visita confirmada do lead (sem visita = "(sem informação)"). "Por proposta" = as etapas de proposta (criada → aceita → fechamento, mais as recusadas) em todos os cortes; o `proposta_id` fica em cada evento para um detalhamento por proposta futuro.
+- **Painel:** `/julia/painel` › "Funil de conversão" ao lado do cartão de valor, com o mesmo seletor de período, seletor de dimensão e tabela ordenável por qualquer taxa.
+- Sem backfill: negócios anteriores à migration não têm evento, então a coorte só fica completa a partir da entrada em produção.
+
 ## Pendências
 
 - O cartão "Valor do Assistente" está no Painel da Julia (`/julia/painel`), com seletor de período (7/30/90 dias); só admin da org enxerga (os demais veem um aviso).
 - A ligação confirmação -> resultado é por lead, não por visita: um lead com duas visitas confirmadas e um resultado só resolve a mais antiga. Se isso pesar, o próximo passo é o CRM guardar o `julia_visitas.id` na visita (decisão de produto).
-- **Dimensões (cortes das taxas de conversão):** todo evento grava, quando conhecidos (nulos quando não), `origem_id` (`leads.origem_id`, portal/origem), `corretor_id` (`leads.corretor_id`), `responsavel_user_id` (`julia_visitas.responsavel_user_id`, só `visita_confirmada`), `imovel_codigo` (da visita, senão `leads.codigo_imovel`) e `proposta_id` (proposta viva da visita, só nos resultados). O detalhamento por dimensão é a próxima fatia.
+- **Dimensões (cortes das taxas de conversão):** todo evento grava, quando conhecidos (nulos quando não), `origem_id` (`leads.origem_id`, portal/origem), `corretor_id` (`leads.corretor_id`), `responsavel_user_id` (`julia_visitas.responsavel_user_id`, só `visita_confirmada`), `imovel_codigo` (da visita, senão `leads.codigo_imovel`) e `proposta_id` (proposta viva da visita, só nos resultados). O detalhamento por dimensão é o funil acima.
 - Qualificação da `pre_venda` (casos/atendimentos) não gera evento próprio nesta fatia: usa-se a qualificação da Julia.

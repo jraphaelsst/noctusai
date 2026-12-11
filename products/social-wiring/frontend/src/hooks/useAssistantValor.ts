@@ -39,6 +39,60 @@ export function periodo(dias: number, hoje = new Date()): { desde: string; ate: 
   return { desde: dia(ini), ate: dia(hoje) };
 }
 
+export const DIMENSOES_FUNIL = [
+  { chave: "origem", rotulo: "Portal / origem" },
+  { chave: "categoria_origem", rotulo: "Tipo de origem" },
+  { chave: "corretor", rotulo: "Corretor" },
+  { chave: "responsavel", rotulo: "Responsável pela visita" },
+  { chave: "imovel", rotulo: "Imóvel" },
+  { chave: "nenhuma", rotulo: "Somente o total" },
+] as const;
+export type DimensaoFunil = (typeof DIMENSOES_FUNIL)[number]["chave"];
+
+export const ETAPAS_FUNIL = [
+  { chave: "leads", rotulo: "Leads" },
+  { chave: "qualificados", rotulo: "Qualificados" },
+  { chave: "visitas_confirmadas", rotulo: "Visitas confirmadas" },
+  { chave: "visitas_realizadas", rotulo: "Visitas realizadas" },
+  { chave: "propostas", rotulo: "Propostas" },
+  { chave: "propostas_aceitas", rotulo: "Propostas aceitas" },
+  { chave: "fechamentos", rotulo: "Fechamentos" },
+] as const;
+export type EtapaFunil = (typeof ETAPAS_FUNIL)[number]["chave"];
+
+export const TAXAS_FUNIL = [
+  { chave: "qualificacao", rotulo: "Lead → qualificado" },
+  { chave: "confirmacao", rotulo: "Qualificado → visita" },
+  { chave: "comparecimento", rotulo: "Visita → realizada" },
+  { chave: "proposta", rotulo: "Realizada → proposta" },
+  { chave: "aceite", rotulo: "Proposta → aceita" },
+  { chave: "fechamento", rotulo: "Aceita → fechamento" },
+  { chave: "lead_fechamento", rotulo: "Lead → fechamento" },
+] as const;
+export type TaxaFunil = (typeof TAXAS_FUNIL)[number]["chave"];
+
+export type LinhaFunil = {
+  chave: string | null;
+  rotulo: string;
+  propostas_recusadas: number;
+  propostas_total: number;
+  taxas: Record<TaxaFunil, number | null>;
+} & Record<EtapaFunil, number>;
+export interface FunilConversao { desde: string; ate: string; dimensao: DimensaoFunil; total: LinhaFunil; linhas: LinhaFunil[] }
+
+/** `GET /api/assistant/valor/funil`: the conversion funnel of the leads that entered in the period, cut by `dimensao`. */
+export function useAssistantFunil(dias: number, dimensao: DimensaoFunil) {
+  const { desde, ate } = periodo(dias);
+  const q = useQuery({
+    queryKey: ["assistant", "funil", desde, ate, dimensao],
+    queryFn: async () =>
+      (await api.get<{ data: FunilConversao }>(`/api/assistant/valor/funil?desde=${desde}&ate=${ate}&dimensao=${dimensao}`)).data,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+  return { ...q, showSkeleton: q.isPending && !q.data, isRefreshing: q.isFetching && !!q.data };
+}
+
 export function useAssistantValor(dias: number) {
   const { desde, ate } = periodo(dias);
   const q = useQuery({
@@ -62,5 +116,5 @@ export function duracao(s: number | null): string {
 }
 
 export function porcento(taxa: number | null): string {
-  return taxa === null ? "—" : `${Math.round(taxa * 100)}%`;
+  return taxa === null ? "—" : new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 }).format(taxa);
 }

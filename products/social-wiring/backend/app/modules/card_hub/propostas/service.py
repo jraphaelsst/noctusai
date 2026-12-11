@@ -34,6 +34,7 @@ from app.modules.card_hub.propostas.schemas import (
     dump_snapshot,
 )
 from app.modules.imovel_hub import busca_service as imovel_busca
+from app.services import assistant_valor_service as metrica
 from app.services import imobiliarias_service
 from app.services import table_reads
 from app.services.documento_store import now_iso
@@ -503,6 +504,10 @@ def criar(client: Any, org_id: UUID, cliente_id: UUID, body: PropostaCreateBody,
             "org_id", str(org_id)
         ).eq("id", str(visita["id"])).execute()
 
+    metrica.registrar_seguro(  # the value metric (migration 420): the funnel's proposta stage
+        client, org_id, "assistant_valor_proposta", {"proposta_id": linha["id"], "tipo": metrica.PROPOSTA_CRIADA},
+        lambda: metrica.registrar_proposta(client, org_id, metrica.PROPOSTA_CRIADA, linha),
+    )
     funil = _emitir_funil(client, org_id, atendimento_id, usuario_id)
     out = proposta_out(client, org_id, obter_linha(client, org_id, atendimento_id, UUID(linha["id"])))
     # Only on the create response (like roteiro.funil): the caller surfaces a refusal.
@@ -613,7 +618,7 @@ def recusar(
     atual = obter_linha(client, org_id, atendimento_id, proposta_id)
     if atual["status"] in STATUS_FECHADOS:
         raise _proposta_fechada(atual["status"])
-    return _transicionar(
+    out = _transicionar(
         client, org_id, atendimento_id, proposta_id,
         {
             "status": "recusada", "recusada_em": now_iso(),
@@ -621,6 +626,11 @@ def recusar(
             "updated_por": _ator(usuario_id),
         },
     )
+    metrica.registrar_seguro(  # the value metric (migration 420)
+        client, org_id, "assistant_valor_proposta", {"proposta_id": str(proposta_id), "tipo": metrica.PROPOSTA_RECUSADA},
+        lambda: metrica.registrar_proposta(client, org_id, metrica.PROPOSTA_RECUSADA, atual),
+    )
+    return out
 
 
 def excluir(client: Any, org_id: UUID, cliente_id: UUID, proposta_id: UUID) -> None:

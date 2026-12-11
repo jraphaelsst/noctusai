@@ -64,8 +64,10 @@ function Numeros({ v }: { v: AssistantValor }) {
 }
 
 /** Painel › "Valor do Assistente": the value metric of migration 420 for a rolling period. */
-export function ValorAssistente() {
-  const [dias, setDias] = useState<number>(30);
+export function ValorAssistente({ dias: diasProp, onDias }: { dias?: number; onDias?: (d: number) => void } = {}) {
+  const [diasLocal, setDiasLocal] = useState<number>(30);
+  const dias = diasProp ?? diasLocal;
+  const setDias = onDias ?? setDiasLocal;
   const q = useAssistantValor(dias);
   const proibido = (q.error as { status?: number } | null)?.status === 403;
   return (

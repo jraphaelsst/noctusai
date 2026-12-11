@@ -3,7 +3,9 @@
 -- ============================================================================
 -- Owner decision 2026-12-11: "managed operation" (and later results-based pricing) is sold on these numbers, so they must exist as dated rows,
 -- not be reconstructed from state: (1) lead_qualificado, (2) visita_confirmada, (3) primeira_resposta (time to first reply), and the visit's
--- OUTCOME -- (4) visita_realizada / (5) visita_nao_realizada (a confirmed visit that actually happened, or did not and why).
+-- OUTCOME -- (4) visita_realizada / (5) visita_nao_realizada (a confirmed visit that actually happened, or did not and why), and the DEAL
+-- stages the conversion funnel is read by -- (6) proposta_criada / (7) proposta_aceita / (8) proposta_recusada and (9) fechamento (the atendimento
+-- reached the funil's final stage). Every event is stamped with the cut keys (origem, corretor, responsavel, imovel, proposta).
 -- Definitions: project-history/plans/modelo-de-negocio/metrica-de-valor-assistant.md and app/services/assistant_valor_service.py (docstrings).
 -- One append-only table, service-role only, tier:org. Events carry ids, enums and instants -- never message text, names or phones (no PII).
 -- FORWARD-ONLY, IDEMPOTENT, backward-compatible with the previous image (only NEW objects). No definer-rights functions. No backfill (owner: do not backfill prod).
@@ -13,7 +15,8 @@ SET search_path = social_wiring, public;
 CREATE TABLE IF NOT EXISTS social_wiring.assistant_valor_eventos (
     id               uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id           uuid        NOT NULL,
-    tipo             text        NOT NULL CHECK (tipo IN ('lead_qualificado', 'visita_confirmada', 'primeira_resposta', 'visita_realizada', 'visita_nao_realizada')),
+    tipo             text        NOT NULL CHECK (tipo IN ('lead_qualificado', 'visita_confirmada', 'primeira_resposta', 'visita_realizada', 'visita_nao_realizada',
+                                   'proposta_criada', 'proposta_aceita', 'proposta_recusada', 'fechamento')),
     -- julia_contatos.id (opaque: a contato erased for LGPD leaves only this id behind). NULL only for the visit OUTCOME events: the corretor records
     -- them from the CRM and the lead may never have talked to Julia; they are matched to a confirmed visit by lead_id.
     contato_id       uuid,
@@ -42,7 +45,8 @@ CREATE TABLE IF NOT EXISTS social_wiring.assistant_valor_eventos (
     corretor_id      uuid,                   -- leads.corretor_id (lead_corretores.id: the lead's broker)
     responsavel_user_id uuid,                -- julia_visitas.responsavel_user_id (visita_confirmada: who the agency assigned the visit to)
     imovel_codigo    text,                   -- the property: julia_visitas.codigo_imovel / visitas.codigo / leads.codigo_imovel
-    proposta_id      uuid,                   -- atendimento_propostas.id when one already exists for the visit (visitas outcome events)
+    proposta_id      uuid,                   -- atendimento_propostas.id: the proposta of proposta_* events; the live proposta of the visit on visit outcomes
+    atendimento_id   uuid,                   -- fechamento: atendimentos.id (the deal that reached the final funil stage); proposta_* events: the proposta's atendimento
     chave            text        NOT NULL,   -- idempotency key (see assistant_valor_service.chave_*)
     created_at       timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT assistant_valor_eventos_forma CHECK (
@@ -55,6 +59,10 @@ CREATE TABLE IF NOT EXISTS social_wiring.assistant_valor_eventos (
             AND nao_realizada_motivo IS NULL)
         OR (tipo = 'visita_nao_realizada' AND visita_id IS NOT NULL AND lead_id IS NOT NULL AND por IS NULL AND gatilho IS NULL
             AND nao_realizada_motivo IS NOT NULL)
+        OR (tipo IN ('proposta_criada', 'proposta_aceita', 'proposta_recusada') AND proposta_id IS NOT NULL AND lead_id IS NOT NULL
+            AND por IS NULL AND gatilho IS NULL AND nao_realizada_motivo IS NULL)
+        OR (tipo = 'fechamento' AND atendimento_id IS NOT NULL AND lead_id IS NOT NULL AND por IS NULL AND gatilho IS NULL
+            AND nao_realizada_motivo IS NULL)
     )
 );
 COMMENT ON TABLE social_wiring.assistant_valor_eventos IS 'tier:org';

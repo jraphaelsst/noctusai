@@ -7,7 +7,7 @@ import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Atividades, Personalizacoes } from "@/components/julia/painel/Atividades";
-import { ValorAssistente } from "@/components/julia/painel/ValorAssistente";
+import { ValorEFunil } from "@/components/julia/painel/ValorEFunil";
 import { Funil } from "@/components/julia/painel/Funil";
 import { Graficos } from "@/components/julia/painel/Graficos";
 import { mesAtual, useJuliaPainel } from "@/hooks/useJuliaPainel";
@@ -46,7 +46,7 @@ export default function JuliaPainel() {
           <AlertCircle className="h-4 w-4" /> Não foi possível carregar o painel.
         </div>
       )}
-      <ValorAssistente />
+      <ValorEFunil />
       {p && (
         <>
           <Atividades a={p.atividades} />
