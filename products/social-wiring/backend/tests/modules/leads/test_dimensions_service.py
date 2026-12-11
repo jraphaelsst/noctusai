@@ -100,7 +100,8 @@ class TestEnsureDefaultDimensions:
         client = _scoped_mock()
         dimensions_service.ensure_default_dimensions(client, ORG)
         slugs = {s["slug"] for s in dimensions_service.list_sources(client, ORG)}
-        assert {"senseys", "zap", "viva-real", "outro"} <= slugs
+        assert {"meta-lead-ads", "zap", "viva-real", "outro"} <= slugs
+        assert "senseys" not in slugs  # SENSEYS is paid traffic = the meta-lead-ads canal
 
     def test_seeds_alias_map_resolves(self):
         client = _scoped_mock()

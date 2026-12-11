@@ -127,8 +127,8 @@ class TestDedupeMerge:
         row = {
             "id": f"aaaaaaaa-0000-4000-8000-{abs(hash(phone + day)) % 10**12:012d}", "org_id": str(ORG), "data_entrada": day,
             "origem_id": meta["id"], "external_source": "meta-lead-ads", "external_lead_id": f"ext-{phone}",
-            "contato_norm": phone if phone.startswith("55") else "55" + phone, "tipo_lead": "desconhecido", "codigo_imovel": None,
-            "nome": None, "source_sheet": None, "source_row": None, "needs_review": False,
+            "contato_norm": "+55" + phone, "tipo_lead": "desconhecido", "codigo_imovel": None,
+            "cliente_nome": None, "source_sheet": None, "source_row": None, "needs_review": False,
         }
         row.update(extra)
         client.table("leads").insert(row).execute()
@@ -181,10 +181,10 @@ class TestReview:
 class TestReferenceMatrix:
     def test_fechamento_matrix_is_read_and_stored_for_reconciliation(self):
         fechamento = [
-            ["CANAL", "JANEIRO", "FEVEREIRO", "TOTAL"], ["ZAP", 3, 2, 5], ["SITE", 1, 0, 1], ["TOTAL", 4, 2, 6],
+            ["CANAL", "JANEIRO 2026", "FEVEREIRO 2026", "TOTAL"], ["ZAP", 3, 2, 5], ["SITE", 1, 0, 1], ["TOTAL", 4, 2, 6],
         ]
         client = _db()
-        wb = _workbook({"MARCO_26": NEW_LAYOUT, "FECHAMENTO 2026": fechamento})
+        wb = _workbook({"MARCO_26": NEW_LAYOUT, "FECHAMENTO": fechamento})
         res = import_service.preview(client, ORG, wb, "t.xlsx", anos=(2026,))
         assert res["referencia_linhas"] >= 3
         import_service.commit(client, ORG, wb, "t.xlsx", anos=(2026,))

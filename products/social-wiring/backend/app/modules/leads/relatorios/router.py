@@ -15,6 +15,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from noctusai_lib.api.access_tiers import access_tier, make_router
+from noctusai_lib.primitives.exceptions import ValidationError_
 
 from app.modules.leads.deps import get_leads_client
 from app.modules.leads.relatorios import exportar, periodos, servico
@@ -57,6 +58,14 @@ class ConfigIn(BaseModel):
     entregar_whatsapp: Optional[bool] = None
     entregar_email: Optional[bool] = None
     emails: Optional[list[str]] = None
+
+
+def _flat(fn, *args, **kw):
+    """Run a service call; a refused input becomes the BFF's flat `{detail, code}` 422 (not the web door's `{error:{...}}` shape)."""
+    try:
+        return fn(*args, **kw)
+    except ValidationError_ as exc:
+        raise DomainError(422, "campo_invalido", exc.message, campo=(exc.details or {}).get("field")) from None
 
 
 def _so_dono(caller: Caller) -> None:
@@ -125,7 +134,7 @@ async def listar_relatorios(
 async def gerar_personalizado(body: RelatorioPersonalizado, caller: Caller = Depends(ESCREVER), client: Any = Depends(get_leads_client)) -> dict[str, Any]:
     f = FiltrosRelatorio.from_json(body.filtros.model_dump(exclude_none=True))
     run, _ = await run_in_threadpool(
-        servico.gerar, client, _fonte(client), _org(caller), "personalizado", body.de, body.ate, filtros=f, origem="manual", user_id=caller.user_id,
+        _flat, servico.gerar, client, _fonte(client), _org(caller), "personalizado", body.de, body.ate, filtros=f, origem="manual", user_id=caller.user_id,
     )
     return {"data": run}
 
@@ -143,7 +152,7 @@ async def ler_configuracao(caller: Caller = Depends(LER), client: Any = Depends(
 @access_tier("service")
 async def gravar_configuracao(body: ConfigIn, caller: Caller = Depends(ESCREVER), client: Any = Depends(get_leads_client)) -> dict[str, Any]:
     _so_dono(caller)
-    return {"data": await run_in_threadpool(servico.gravar_config, client, _org(caller), caller.user_id, body.model_dump(exclude_none=True))}
+    return {"data": await run_in_threadpool(_flat, servico.gravar_config, client, _org(caller), caller.user_id, body.model_dump(exclude_none=True))}
 
 
 @router.get("/relatorios/reconciliacao")
