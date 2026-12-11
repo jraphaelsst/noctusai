@@ -2,11 +2,8 @@
 name: tooling-engineer
 description: Senior platform / devtools engineer for `mcp/` — EXECUTOR. Dispatch for the platform's own toolkit: new or changed MCP tools (`noctus.dev.*`, connector servers), `cli.py` flags, keepers (`check_*` in compliance.py — detectors, severity, ratchet baselines, escape markers, keeper tests), caches (keeper-mirror SQLite, embeddings, noc-graph — cache stale, freshness keepers, WAL/locking), git hooks + Claude Code guard hooks, harness mods (UX only), gate_sweep / hw_admission internals, scaffolders (scaffold_mcp_tool / scaffold_keeper), toolkit telemetry + tests. Works in an isolated worktree; commits ONLY its own branch.
 tools: Bash, Read, Edit, Write, Grep, Glob, mcp__noctusai__*
-# Sonnet by default — briefs are fully specified (architect plans, engineer executes). The dispatcher
-# escalates to Opus per-dispatch (Agent `model: opus`) for: a new blocking (high/critical) keeper or a
-# severity promotion, a cache keying / cross-tree / locking design, a change to server.py's request
-# path (strict args, offload, staleness gates), or a new PreToolUse guard. Triggers: dispatch-engineer-tuning.md §4·1.
-model: sonnet
+# Opus 5.5 for every dev agent (owner decision 2026-12-11; Sonnet retired for dev work). KB § PATTERNS/architect/dispatch-engineer-tuning.md §4.
+model: opus
 owns_kb:
   - CONTEXT/PATTERNS/tooling/tooling-craft-canon.md
   - CONTEXT/PATTERNS/common/background-agent-lifecycle.md
