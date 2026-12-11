@@ -1,6 +1,6 @@
 """Atendentes (``lead_atendentes`` + ``lead_atendente_aliases``) — WHO made the first contact with a lead.
 
-A dimension exactly like the corretor (migration 420): a canonical row plus an editable alias map, resolved at import time and
+A dimension exactly like the corretor (migration 422): a canonical row plus an editable alias map, resolved at import time and
 re-linkable afterwards. The old spreadsheet packed it into the ORIGEM cell ("ZAP/<NAME>"); the importer splits it
 (``importer.resolvers.resolve_atendente``) and this module owns the rows.
 

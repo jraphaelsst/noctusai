@@ -1,4 +1,4 @@
--- 420_leads_planilha_substituta.sql — the database replaces the "CONTROLE LEADS" spreadsheet (owner decisions 2026-12-11).
+-- 422_leads_planilha_substituta.sql — the database replaces the "CONTROLE LEADS" spreadsheet (owner decisions 2026-12-11).
 --
 -- WHAT THIS ADDS (all additive, forward-only, idempotent; nothing is dropped):
 --  1. `lead_atendentes` + `lead_atendente_aliases` — WHO made the first contact, a dimension like `lead_corretores`. Names are DATA

@@ -15485,11 +15485,11 @@ _PRE_VENDA_PROBES: tuple[GuardProbe, ...] = (
 
 
 # ---------------------------------------------------------------------------
-# Registry — lead reports (migration 420): frozen runs, append-only events, period CHECK, one scheduled run per period.
+# Registry — lead reports (migration 422): frozen runs, append-only events, period CHECK, one scheduled run per period.
 # ---------------------------------------------------------------------------
 # Self-provisioning: `org_id` carries no FK on these tables, so each probe inserts its own throwaway rows (rolled back).
 
-_LEAD_REL_MIGRATIONS = ("420_leads_planilha_substituta.sql",)
+_LEAD_REL_MIGRATIONS = ("422_leads_planilha_substituta.sql",)
 _LEAD_REL_INSERT = (
     f"INSERT INTO {_SW_SCHEMA}.lead_relatorios (id, org_id, kind, periodo_inicio, periodo_fim, payload, origem)"
 )

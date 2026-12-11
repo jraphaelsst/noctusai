@@ -255,7 +255,7 @@ The card's approved roteiro becomes media by a job graph (`tts` -> `render_motio
 
 - **Processos: implantation-mode notices (2026-12-10).** Whoever holds the org grant `processos.avisos_implantacao` (`processo_permissoes`, a configuration grant, not in `/eu`) receives EVERY processo notice instead of the intended recipient, with the prefix `[Implantacao · para: <papel>]`; `aviso_envios` keeps `destinatario_original_user_id` + `redirecionado` (migration 412, which also widens the `permissao` CHECK). One row per holder per notice; the actor is never notified; no holder = unchanged.
 
-## Leads: planilha substituta + Relatórios (2026-12-11, migration 420)
+## Leads: planilha substituta + Relatórios (2026-12-11, migration 422)
 
 The database replaces the "CONTROLE LEADS" workbook. Contract (frontend builds against it): `projects/leads-relatorios-CONTRACT.md`.
 

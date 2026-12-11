@@ -1,4 +1,4 @@
-"""Where a report's rows come from — ONE paged read per question over the read views of migration 420 (never a read per lead).
+"""Where a report's rows come from — ONE paged read per question over the read views of migration 422 (never a read per lead).
 
 * leads of the period .......... ``vw_lead_funil`` (one row per lead: dims + visit / proposal / sale progress).
 * sales closed in the period ... ``vw_lead_processo_venda`` (sale process -> case -> lead, folded from the event log: the platform's

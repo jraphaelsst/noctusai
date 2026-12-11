@@ -1,6 +1,6 @@
 # Leads: planilha substituta + Relatórios — CONTRACT (backend ↔ assistant frontend)
 
-> Status: backend delivered on branch `worktree-agent-ab92b253dc8115a28` (migration 420). Frontend builds the Leads table, the Relatórios tab and the
+> Status: backend delivered on branch `worktree-agent-ab92b253dc8115a28` (migration 422). Frontend builds the Leads table, the Relatórios tab and the
 > report-config screen against this document. Model: `processos-venda-CONTRACT.md` (two-hop door, flat `{detail, code}` errors, money in centavos).
 > Owner decisions 2026-12-11: the database replaces the "CONTROLE LEADS" workbook; the monthly report is the real closing ("fechamento").
 

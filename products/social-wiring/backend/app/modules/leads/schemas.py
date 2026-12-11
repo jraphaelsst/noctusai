@@ -50,7 +50,7 @@ class AtendenteRef(BaseModel):
     cor: Optional[str] = None
 
 
-#: Venda ou locação; frio, morno ou quente. Closed vocabularies (CHECK-constrained in migration 420).
+#: Venda ou locação; frio, morno ou quente. Closed vocabularies (CHECK-constrained in migration 422).
 Transacao = Literal["venda", "locacao"]
 Temperatura = Literal["frio", "morno", "quente"]
 PlanoAnuncio = Literal["simples", "destaque", "super_destaque", "triplo_destaque"]
