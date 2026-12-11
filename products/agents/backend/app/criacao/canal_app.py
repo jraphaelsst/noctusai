@@ -47,7 +47,7 @@ def _marca_do_org(resposta: dict[str, Any], marca_id: UUID) -> bool:
 
 async def executar_turno_app(
     *, payload: ChannelTurnRequest, org_id: UUID, agent: Any, svc: Any, runtime: Any, inbound: Any, controles: Any,
-    plataforma: Any,
+    plataforma: Any, caller_product: str | None = None,
 ) -> ChannelTurnResponse:
     # imported here: the router imports this module lazily, so these are fully defined by now (no import cycle)
     from app.routers.channels_router import _UPSTREAM_DETAIL, _err, _llm_http, _plan_batch, _sha
@@ -128,7 +128,8 @@ async def executar_turno_app(
         turno = CriacaoTurno(org_id=org_id, marca_id=marca_id, sw=sw, conteudo=conteudo)
         ctx = TurnContext(
             org_id=org_id, conversation_id=conv.id, requested_by=service_principal_id(agent.id), instance_id=INSTANCE_ID,
-            sdk_session_id=None, julia=turno, resposta_fallback=conteudo.texto("runtime.resposta_fallback").strip())
+            sdk_session_id=None, julia=turno, resposta_fallback=conteudo.texto("runtime.resposta_fallback").strip(),
+            caller_product=caller_product)
         textos: list[str] = []
         usage: dict[str, Any] = {}
         try:

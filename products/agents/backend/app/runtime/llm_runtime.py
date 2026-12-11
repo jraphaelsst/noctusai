@@ -400,7 +400,7 @@ class LlmToolRuntime:
                 # create_task and the `with` opens and closes in the same task). An ephemeral (eval) turn has
                 # no conversation row -> conversation_id stays null, never a throwaway id.
                 with llm_usage_context(
-                    product="agents",
+                    product=ctx.caller_product or "agents",
                     agent_key=spec.key,
                     conversation_id=None if ctx.ephemeral else str(ctx.conversation_id),
                     org_id=str(ctx.org_id),
@@ -477,6 +477,7 @@ class LlmToolRuntime:
         agent_key: str | None = None,
         conversation_id: UUID | None = None,
         purpose: str | None = None,
+        product: str | None = None,
     ) -> tuple[dict[str, Any], Any]:
         """One structured-output call (Lais F-AG ``/resumo``): the model is
         FORCED to call ``tool`` (the provider-neutral structured-output path of
@@ -494,7 +495,7 @@ class LlmToolRuntime:
             model = resolve_model(provider, purpose) or model
         try:
             with llm_usage_context(
-                product="agents", agent_key=agent_key,
+                product=product or "agents", agent_key=agent_key,
                 conversation_id=str(conversation_id) if conversation_id else None, org_id=str(org_id),
                 purpose=purpose,
             ):
