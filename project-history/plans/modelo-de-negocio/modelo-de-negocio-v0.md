@@ -400,3 +400,23 @@ Motivo da ordem: 1–4 são o mínimo para cobrar certo e com nota; 5 é o que s
 - Plano de abertura do CNPJ (Partes A e B) — `project-history/plans/abertura-cnpj/plano-abertura-cnpj.md` 🟢
 
 **Não verificado:** preços oficiais de Kenlo, Jetimob, Vista/Loft e Imobzi (nenhuma tabela oficial encontrada; pedir cotação de 2 deles); taxa de cartão e de NFS-e do Asaas (confirmar na conta); custo mensal do servidor e do Supabase; custo real de IA da One por mês (rodar a soma de `ai_usage` dos últimos 30 dias por produto e recurso — base para a franquia); estado vivo da tabela `plans`.
+
+## Adendo do owner (11/12/2026, noite): IA roda com a chave da Noctus
+
+**Decisão:** os agentes da plataforma rodam com a **chave de API da NoctusAI**. O cliente não conecta a própria conta de IA.
+
+Isso tem três vantagens:
+- O custo da IA fica na nossa conta, e a gente cobra em cima dele (margem da §5).
+- A gente controla qual modelo opera na plataforma, e com isso garante a qualidade.
+- O cliente tem menos atrito para começar, porque não precisa configurar nada.
+
+**O que o código já tem:**
+- A credencial é resolvida em cadeia: `org_settings` → `platform_settings` → env (`noctusai_lib.config.credentials.resolve_credential`, usada por `seed/lib/backend/noctusai_lib/integrations/llm/provider_choice.py`). Sem chave da organização, a chave da plataforma já é usada.
+- A carteira tem o modo `byok`: o uso é lançado com 0 crédito (`products/core/backend/app/services/credits/debit.py`).
+
+**O que muda (para codificar):**
+1. Cliente pagante: a chave da plataforma é obrigatória. Uma chave de LLM em `org_settings` deixa de ser aceita para organizações cliente, com uma exceção explícita, se um dia existir, no plano premium ou enterprise.
+2. A carteira de um cliente pagante nunca fica em `byok`. Com isso, todo uso é precificado com a margem.
+3. As telas de "conectar sua chave de IA" (social-wiring `api_keys_store` / `noctusai_seed.api_keys_router`) saem do alcance do cliente e ficam só para o admin da plataforma.
+4. A escolha do modelo por capacidade passa a ser só do operador da Noctus (`llm_*_provider` em `platform_settings`).
+5. Medir o custo por organização, produto e modelo (`ai_usage`) para revisar a margem no dia 60.
