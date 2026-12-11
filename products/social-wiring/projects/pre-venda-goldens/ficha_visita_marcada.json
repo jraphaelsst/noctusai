@@ -14,6 +14,11 @@
                 "chave": "data",
                 "obrigatorio": true,
                 "tipo": "data"
+              },
+              {
+                "chave": "imovel_codigo",
+                "obrigatorio": false,
+                "tipo": "texto"
               }
             ],
             "comando": "marcar_visita",
@@ -243,6 +248,13 @@
         "terminal": false,
         "versao": 5,
         "visita_em": "2026-12-11",
+        "visita_imovel": {
+          "codigo": "AP001",
+          "referencia": "AP001",
+          "titulo": "Apartamento 3 quartos",
+          "valor_centavos": 45000000
+        },
+        "visitados": [],
         "visitas": 0,
         "volta_em": "2026-12-12"
       }

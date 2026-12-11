@@ -13,6 +13,8 @@ import { useBreadcrumbTrail } from "@noctusai/lib/design-system";
 import { reais } from "@/processos/format";
 import { getProcessosApi } from "@/processos/api";
 import { processoKeys, useEu, useLista } from "@/processos/hooks";
+import { useEuLead } from "@/leads/hooks";
+import { podeCriarLead } from "@/leads/novoLead";
 import { StatusPill, codigoDoItem } from "@/processos/status";
 import type { ListaParams, ProcessoItem, ProcessoItemCompleto } from "@/processos/types";
 import { LIMITE_SERVIDOR } from "@/processos/components/ListaCasos";
@@ -104,6 +106,8 @@ export default function ProcessosLista() {
   }, [pathname]);
   useBreadcrumbTrail([{ label: "Processos" }]);
   const eu = useEu();
+  // Every proposal starts from a lead: the header offers "Novo lead" (the Leads screen opens its drawer), never a loose "Nova proposta".
+  const podeNovoLead = podeCriarLead(useEuLead().data);
   const papel = eu.data?.papel;
   const staff = !!papel && papel !== "corretor";
   // The count on "Para fazer" is the same read the tab itself uses (one cache entry), so it costs nothing extra.
@@ -132,7 +136,7 @@ export default function ProcessosLista() {
         title="Processos"
         variant="underline"
         className="space-y-5 [&>[role=tabpanel]]:pt-1"
-        header={<WorkHeader title="Processos de venda" action={<Link to="/processos/novo" className={WORK_PRIMARY_LINK}>Nova proposta</Link>} />}
+        header={<WorkHeader title="Processos de venda" action={podeNovoLead ? <Link to="/leads?novo=1" className={WORK_PRIMARY_LINK}>Novo lead</Link> : undefined} />}
         sections={abas}
       />
     </WorkScreen>

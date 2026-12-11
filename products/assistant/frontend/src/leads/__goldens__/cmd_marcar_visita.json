@@ -2,7 +2,8 @@
   "request": {
     "body": {
       "data": "2026-12-11",
-      "expected_version": 4
+      "expected_version": 4,
+      "imovel_codigo": "AP001"
     },
     "method": "POST",
     "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/marcar_visita"
@@ -17,6 +18,11 @@
                 "chave": "data",
                 "obrigatorio": true,
                 "tipo": "data"
+              },
+              {
+                "chave": "imovel_codigo",
+                "obrigatorio": false,
+                "tipo": "texto"
               }
             ],
             "comando": "marcar_visita",
@@ -246,6 +252,13 @@
         "terminal": false,
         "versao": 5,
         "visita_em": "2026-12-11",
+        "visita_imovel": {
+          "codigo": "AP001",
+          "referencia": "AP001",
+          "titulo": "Apartamento 3 quartos",
+          "valor_centavos": 45000000
+        },
+        "visitados": [],
         "visitas": 0,
         "volta_em": "2026-12-12"
       }

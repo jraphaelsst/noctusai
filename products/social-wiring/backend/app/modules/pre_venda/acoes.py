@@ -34,7 +34,7 @@ def campos_do_comando(comando: str, motivos: list[tuple[str, str]], corretores: 
     if comando == "designar":
         return [_campo("corretor_id", "corretor", True, corretores)]
     if comando == "marcar_visita":
-        return [_campo("data", "data", True)]
+        return [_campo("data", "data", True), _campo("imovel_codigo", "texto")]
     if comando == "visita_resultado":
         return [_campo("aconteceu", "booleano", True)]
     if comando == "continuar_conversa":
