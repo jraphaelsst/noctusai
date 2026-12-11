@@ -2,7 +2,20 @@
 
 > **Status:** plano vivo · montado em 11/12/2026 · dono: o owner · lembrete ativo até o CNPJ sair.
 > **Autores:** agente jurídico interno (`legal-advisor`, não é advogado) + agente contábil (`accountant`, não é contador). Tudo marcado "CRC" ou "OAB" precisa de um profissional habilitado.
-> **Regra do owner:** o CNPJ só abre depois que pagamento e assinatura estiverem validados — conta do gateway funcionando, cobrança real com dinheiro caindo, recorrência e cancelamento por falta de pagamento.
+> **Regra do owner (corrigida em 11/12/2026):** o CNPJ só abre quando **a NoctusAI estiver pronta como produto**. Validar o pagamento é uma das etapas, não a condição inteira. Os critérios estão na seção "Condição para abrir".
+
+## Condição para abrir: NoctusAI pronta
+
+| # | Critério | Como se prova |
+|---|---|---|
+| 1 | **Modelo de negócio definido** | Oferta, planos, o que cada plano inclui, preço, implantação e margem da IA, escritos e aprovados pelo owner. |
+| 2 | **Modelo de negócio codificado** | Planos e direitos (o que cada plano libera) existem na plataforma, e a assinatura liga e desliga o acesso. |
+| 3 | **Ciclo dos produtos fechado** | Core (a empresa) e Assistant funcionam de ponta a ponta com dados reais: cada tela mostra dados reais e faz o próprio cadastro, sem botão morto. As promessas do Social Wiring foram testadas e consertadas. |
+| 4 | **Padrão de telas aplicado** | Os passos 1 a 3 do padrão de entrega de telas entraram, com os gates ligados. |
+| 5 | **Landing de vendas pronta** | Página de vendas com a oferta, a área "em teste / planejado" e o caminho até a assinatura. |
+| 6 | **Pagamento validado** | Sandbox completo (recorrência, falha, suspensão, cancelamento, estorno). A primeira cobrança real é feita conforme a decisão da §2. |
+| 7 | **Suporte no app** | Agente "Suporte" separado (não é a Bia), no balão de conversa, abrindo ticket no banco com notificação. |
+| 8 | **Empresa estruturada** | Rotinas, KPIs, servidor e banco dimensionados (§5). |
 
 ## 0. Resumo em uma tela
 
