@@ -37,6 +37,7 @@ from noctusai_lib.api import StrictHttpModel
 from noctusai_lib.api.auth.session import require_org_admin_for
 from noctusai_lib.integrations.documents.cnpj import is_valid as cnpj_valido
 from noctusai_lib.integrations.documents.cpf import is_valid as cpf_valido
+from noctusai_lib.integrations.llm import llm_usage_context, record_usage
 from noctusai_lib.integrations.llm.credit_probe import QUOTA_MARKERS
 from noctusai_lib.integrations.whatsapp import chat_id_for_phone, get_whatsapp_client
 from noctusai_lib.primitives.exceptions import AppException
@@ -1146,6 +1147,29 @@ def remove_api_key(
     return _api_key_status(spec, org_id, store)
 
 
+async def _registrar_uso_do_teste(
+    resp: httpx.Response, *, provider: str, model: str, operation: str,
+    tokens_in: str, tokens_out: str, spec_name: str,
+) -> None:
+    """The "Testar" button is a paid call: record it in the central AI-usage
+    ledger (process ``settings.api_key_test``). Only a 2xx is billed; the
+    token counts are the vendor's own ``usage`` block (None when it sends none —
+    an embedding probe — never a guess). Never raises."""
+    if not 200 <= resp.status_code < 300:
+        return
+    try:
+        usage = (resp.json() or {}).get("usage") or {}
+    except Exception:  # noqa: BLE001 — a non-JSON 2xx still cost a call
+        usage = {}
+    pt, ct = usage.get(tokens_in), usage.get(tokens_out)
+    with llm_usage_context(feature="settings.api_key_test", purpose=spec_name):
+        await record_usage(
+            provider=provider, model=model, operation=operation,
+            prompt_tokens=pt, completion_tokens=ct,
+            total_tokens=(pt or 0) + (ct or 0) if (pt is not None or ct is not None) else None,
+        )
+
+
 async def _test_openai_key(value: str) -> ApiKeyTestResult:
     """Probe an OpenAI key with a one-token chat completion.
 
@@ -1177,6 +1201,10 @@ async def _test_openai_key(value: str) -> ApiKeyTestResult:
         return ApiKeyTestResult(
             key="openai_api_key", success=False, message=f"Erro de conexão: {exc}"
         )
+    await _registrar_uso_do_teste(
+        resp, provider="openai", model="gpt-4o-mini", operation="chat",
+        tokens_in="prompt_tokens", tokens_out="completion_tokens", spec_name="openai_api_key",
+    )
     if resp.status_code == 401:
         return ApiKeyTestResult(
             key="openai_api_key",
@@ -1262,6 +1290,10 @@ async def _test_anthropic_key(value: str) -> ApiKeyTestResult:
         return ApiKeyTestResult(
             key="anthropic_api_key", success=False, message=f"Erro de conexão: {exc}"
         )
+    await _registrar_uso_do_teste(
+        resp, provider="anthropic", model=modelo_de_teste, operation="chat",
+        tokens_in="input_tokens", tokens_out="output_tokens", spec_name="anthropic_api_key",
+    )
 
     corpo = (resp.text or "").lower()
     if resp.status_code == 401:
@@ -1335,6 +1367,10 @@ async def _test_gemini_key(value: str) -> ApiKeyTestResult:
         return ApiKeyTestResult(
             key="gemini_api_key", success=False, message=f"Erro de conexão: {exc}"
         )
+    await _registrar_uso_do_teste(
+        resp, provider="gemini", model=modelo_de_teste, operation="embedding",
+        tokens_in="promptTokenCount", tokens_out="_", spec_name="gemini_api_key",
+    )
 
     corpo = (resp.text or "").lower()
     if resp.status_code in (400, 401, 403) and any(
@@ -1468,7 +1504,8 @@ async def test_api_key(
                 "Configure em Configurações → Chaves de API."
             ),
         )
-    return await tester(value)
+    with llm_usage_context(feature="settings.api_key_test", purpose=spec.name, org_id=str(org_id)):
+        return await tester(value)
 
 
 # ─── Dados da imobiliária (migration 100) ────────────────────────────────────

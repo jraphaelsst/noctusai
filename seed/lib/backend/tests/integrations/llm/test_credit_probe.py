@@ -83,3 +83,53 @@ def test_fake_and_factory() -> None:
     assert isinstance(make_credit_probe(), OpenAICreditProbe)
     with pytest.raises(ValueError):
         make_credit_probe("gemini")
+
+
+def test_openai_probe_records_its_paid_call_in_the_usage_ledger() -> None:
+    from noctusai_lib.integrations.llm.usage import coletar_uso
+
+    body = {"usage": {"prompt_tokens": 8, "completion_tokens": 1, "total_tokens": 9}}
+    client = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=body)))
+    probe = OpenAICreditProbe(http_client=client)
+    with coletar_uso() as eventos:
+        result = asyncio.run(probe.probe("sk-test"))
+    assert result.status == "ok"
+    (ev,) = eventos
+    assert (ev.provider, ev.model, ev.operation) == ("openai", "gpt-4o-mini", "chat")
+    assert (ev.prompt_tokens, ev.completion_tokens) == (8, 1)
+    assert ev.feature == "photo_editing.credit_probe"
+    assert ev.cost_estimate_usd > 0
+
+
+def test_openai_probe_failure_records_nothing() -> None:
+    from noctusai_lib.integrations.llm.usage import coletar_uso
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(401, text="invalid_api_key")))
+    with coletar_uso() as eventos:
+        asyncio.run(OpenAICreditProbe(http_client=client).probe("sk-bad"))
+    assert eventos == []
+
+
+def test_openai_probe_records_its_paid_call_in_the_usage_ledger() -> None:
+    from noctusai_lib.integrations.llm.usage import coletar_uso
+
+    body = {"usage": {"prompt_tokens": 8, "completion_tokens": 1, "total_tokens": 9}}
+    client = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=body)))
+    probe = OpenAICreditProbe(http_client=client)
+    with coletar_uso() as eventos:
+        result = asyncio.run(probe.probe("sk-test"))
+    assert result.status == "ok"
+    (ev,) = eventos
+    assert (ev.provider, ev.model, ev.operation) == ("openai", "gpt-4o-mini", "chat")
+    assert (ev.prompt_tokens, ev.completion_tokens) == (8, 1)
+    assert ev.feature == "photo_editing.credit_probe"
+    assert ev.cost_estimate_usd > 0
+
+
+def test_openai_probe_failure_records_nothing() -> None:
+    from noctusai_lib.integrations.llm.usage import coletar_uso
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(401, text="invalid_api_key")))
+    with coletar_uso() as eventos:
+        asyncio.run(OpenAICreditProbe(http_client=client).probe("sk-bad"))
+    assert eventos == []
