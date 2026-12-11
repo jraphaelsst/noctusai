@@ -74,6 +74,13 @@ class DesignarIn(Base):
 
 class MarcarVisitaIn(Base):
     data: date
+    #: the property the visit is about (optional: older visits and a lead that has not chosen one carry none)
+    imovel_codigo: Optional[StrictStr] = Field(default=None, max_length=60)
+
+    @field_validator("imovel_codigo")
+    @classmethod
+    def _codigo(cls, v: Optional[str]) -> Optional[str]:
+        return (v or "").strip() or None
 
 
 class VisitaResultadoIn(Base):

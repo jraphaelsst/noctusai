@@ -160,6 +160,8 @@
         "terminal": false,
         "versao": 3,
         "visita_em": null,
+        "visita_imovel": null,
+        "visitados": [],
         "visitas": 0,
         "volta_em": "2026-12-08"
       }

@@ -70,6 +70,9 @@ export type FormaPagamento = "financiado" | "a_vista";
 export type OrigemCredito = "banco" | "conosco";
 export interface CreditoLead { aprovado: boolean; origem: OrigemCredito | null; aprovado_em: string | null; recusas: number }
 
+/** The property a proposal starts with: a visited property, or `perguntar` = the form asks which one. */
+export type ImovelDaProposta = Imovel | "perguntar";
+
 export interface CasoLead {
   id: string;
   versao: number;
@@ -84,6 +87,9 @@ export interface CasoLead {
   atrasado_dias: number;
   visitas: number;
   visita_em: string | null;
+  /** The property of the booked visit (none named = null), and the properties whose visit HAPPENED: each one can become a proposal. */
+  visita_imovel?: Imovel | null;
+  visitados?: Imovel[];
   proximo_passo: string | null;
   entrou_em: string;
   situacao_desde: string | null;
