@@ -109,6 +109,7 @@ def register() -> Any:
     from app.modules.card_hub.favorecidos_router import router as favorecidos_router
     from app.modules.card_hub.guia_documentos_router import router as guia_documentos_router
     from app.modules.card_hub.roteiros_router import metricas_router, pendentes_router
+    from app.modules.card_hub.orcamento_router import router as orcamento_router
     from app.modules.card_hub.router import defaults_router, proveniencia_router, router
 
     # Configured at import time — before `start_scheduler()` fires in
@@ -129,7 +130,7 @@ def register() -> Any:
     return ModuleRegistration(
         routers=[
             router, defaults_router, proveniencia_router, pendentes_router,
-            metricas_router, favorecidos_router, cep_router, guia_documentos_router,
+            metricas_router, favorecidos_router, cep_router, guia_documentos_router, orcamento_router,
         ],
         standard_routers=(),
     )

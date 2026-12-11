@@ -36,6 +36,11 @@ import logging
 from dataclasses import dataclass
 from typing import Optional, Sequence
 
+from noctusai_lib.integrations.documents.leitura_paga import (
+    ERRO_ORCAMENTO_ESGOTADO,
+    MENSAGEM_ORCAMENTO_ESGOTADO,
+    leitura_paga_permitida,
+)
 from noctusai_lib.integrations.documents.mime_sniff import sniff_real_mimetype
 from noctusai_lib.integrations.documents.types import TextSource
 
@@ -301,6 +306,11 @@ class DocumentTextLadder:
                 text = ""
             if text.strip():
                 return LeituraTexto(text, TextSource.TEXT_LAYER)
+
+        if not leitura_paga_permitida():
+            # The caller's budget is spent (`leitura_paga`): rung 1 above is free and already had its chance; every
+            # rung below pays a model. A VALUE, never an exception -- see `leitura_paga`'s docstring.
+            return LeituraTexto("", TextSource.NENHUMA, (ERRO_ORCAMENTO_ESGOTADO, MENSAGEM_ORCAMENTO_ESGOTADO))
 
         if paginas is not None and looks_like_pdf(mimetype, filename):
             # Page-targeted vision bypasses the whole-document media
