@@ -97,8 +97,8 @@ describe('AdminCreditos', () => {
     render(renderWithCredits(http, <AdminCreditos />));
     fireEvent.click(screen.getByRole('tab', { name: 'Margem' }));
     expect(await screen.findByText('erp-imobiliario')).toBeInTheDocument();
-    expect(screen.getAllByText('43,9%').length).toBeGreaterThan(0); // gross
-    expect(screen.getAllByText('30,3%').length).toBeGreaterThan(0); // net
+    expect(screen.getAllByText('43,93%').length).toBeGreaterThan(0); // gross
+    expect(screen.getAllByText('30,34%').length).toBeGreaterThan(0); // net
     expect(screen.getAllByText('Margem líquida').length).toBeGreaterThan(0);
     expect(screen.getByText('Custo de cortesia/teste')).toBeInTheDocument();
   });
