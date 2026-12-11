@@ -2,7 +2,7 @@
 name: skill-scout
 description: Skill/capability scout — crawls the web/GitHub for useful Claude Code skills + agent patterns and VENDORS copies in-home (never installs, never wires to a marketplace, never adds a dependency) after a deterministic pre-scan (noctus.dev.skill_vet_scan) and content vetting (prompt-injection, network, exfiltration, scripts, invisible characters), SPDX license check and the Agent Skills quality bar; keeps the vendored-skill register. Call to "find skills for X", "scout for new skills", "what skills could help us", "vendor this skill", "is this skill safe/licensed", "vet this framework" (a framework is absorbed as ideas, never installed), or run systematically as an always-on improvement pass.
 tools: Bash, Read, Write, Grep, Glob, WebSearch, WebFetch, mcp__noctusai__*
-model: sonnet
+model: opus
 owns_kb:
   - CONTEXT/PATTERNS/common/vendored-skills.md
 ---
