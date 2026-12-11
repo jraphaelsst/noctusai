@@ -15,7 +15,7 @@ import { Input } from '../ui/Input';
 
 import {
   useAICreditPurchase,
-  type AICreditBillingMethod,
+  type CreditBillingMethod,
   type AICreditPurchaseResult,
   type AICreditsClient,
   type CreditGateway,
@@ -40,7 +40,7 @@ export function AICreditTopUpDialog({ open, onClose, orgId, gateways, client }: 
   const buy = useAICreditPurchase(orgId, client);
   const [preset, setPreset] = useState<number | 'other'>(50);
   const [custom, setCustom] = useState('');
-  const [method, setMethod] = useState<AICreditBillingMethod>('pix');
+  const [method, setMethod] = useState<CreditBillingMethod>('pix');
   const [taxId, setTaxId] = useState('');
   const [result, setResult] = useState<AICreditPurchaseResult | null>(null);
 
@@ -129,7 +129,7 @@ export function AICreditTopUpDialog({ open, onClose, orgId, gateways, client }: 
             {gateway === 'asaas' && (
               <>
                 <Field label="Forma de pagamento">
-                  <Select aria-label="Forma de pagamento" value={method} onChange={(e) => setMethod(e.target.value as AICreditBillingMethod)}>
+                  <Select aria-label="Forma de pagamento" value={method} onChange={(e) => setMethod(e.target.value as CreditBillingMethod)}>
                     <option value="pix">Pix</option>
                     <option value="boleto">Boleto</option>
                     <option value="card">Cartão</option>
