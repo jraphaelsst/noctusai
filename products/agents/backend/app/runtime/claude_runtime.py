@@ -758,7 +758,7 @@ async def _meter_sdk_result(spec: AgentSpec, ctx: TurnContext, message: Any) -> 
         if entrada is None or saida is None:
             extra["tokens_unmeasured"] = True
         with llm_usage_context(
-            product="agents",
+            product=getattr(ctx, "caller_product", None) or "agents",
             agent_key=spec.key,
             conversation_id=None if ctx.ephemeral else str(ctx.conversation_id),
             org_id=str(ctx.org_id),
