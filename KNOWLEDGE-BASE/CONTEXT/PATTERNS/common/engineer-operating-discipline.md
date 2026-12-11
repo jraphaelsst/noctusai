@@ -180,7 +180,8 @@ A slice is done when:
 6. **Docs updated** in the same commit as the code they describe.
 7. **Wired** — everything added is reachable (§5 table).
 8. **Committed and landed** — `git -C <wt> show --stat HEAD` lists your files (`product-engineer.md` §3 "Prove it landed"; "Done means committed").
-9. **Return legs written** — `codification-events`, `drift-found`, `scoped-improvement` present even when clean, because absence is a positive claim (`product-engineer.md` §4; `KB § PATTERNS/common/scoped-auto-improvement.md`).
+9. **Screen DoD met** — a slice that adds or changes a screen holds every row of `KB § PATTERNS/frontend/work-screen-standard.md` §7 (kit, states, refusals on their field, 390 px, a test that presses each action and asserts the end state) and says in the return which rows are proven by which test.
+10. **Return legs written** — `codification-events`, `drift-found`, `scoped-improvement` present even when clean, because absence is a positive claim (`product-engineer.md` §4; `KB § PATTERNS/common/scoped-auto-improvement.md`).
 
 ---
 
