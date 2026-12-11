@@ -1,41 +1,45 @@
-"""THE one `tipo_documento -> extractor` interface (CONTRACT §7.4).
+"""THE one `tipo_documento -> extractor` interface (CONTRACT §7.4) -- Social Wiring's instance of the seed organ's
+`ExtratorRegistry` (`noctusai_lib.domain.document_extraction`).
 
-WHY. Today every card document is read by `identidade_extracao_service.
-extrair_identidade`, which itself branches on the type (ficha cadastral, pacto,
-Crednet, else the generic identity vision read) and ends with an LLM reading.
-Three callers need to start "the extraction of this document": the card upload
-route, the re-run route and the unattended sweep -- and now the WhatsApp intake
-(`documento_intake_service`, CONTRACT §2.3) and post-aceite (§7).
-
-The owner's next-phase goal is ONE dedicated, rule-based parser per document
-type, replacing the LLM reading one type at a time WITHOUT touching the
-orchestration. That requires the orchestration to call a single seam, not
-`extrair_identidade` by name. This module is that seam:
+WHY. Every card document is read by `identidade_extracao_service.extrair_identidade`, which itself branches on the type
+(ficha cadastral, pacto, Crednet, else the generic identity vision read). Three callers need to start "the extraction of this
+document": the card upload route, the re-run route and the unattended sweep -- and the WhatsApp intake. They all call this
+seam, so replacing one type's reader (the owner's next-phase goal: ONE rule-based parser per type) touches nothing else:
 
     extrator_para(tipo)  -> an async callable with `extrair_identidade`'s signature
-    registrar(tipo, fn)  -> swap one type's extractor (the next phase's move)
+    registrar(tipo, fn)  -> swap one type's extractor
 
-A replacement extractor MUST honour the same contract as the default: never
-raise (record a terminal `extracao_status`), stamp `processando`/terminal
-status on the document row, and return the outcome dict.
+A replacement extractor MUST honour the same contract as the default: never raise (record a terminal `extracao_status`),
+stamp `processando`/terminal status on the document row, and return the outcome dict.
 
-This wraps the existing function -- it does not rewrite any extraction logic.
+WHAT THIS ADDS OVER THE ORGAN (Social Wiring's two choices):
+- the default reader and the "is it extractable" rule (`identidade_extracao_service`);
+- every run goes through `executar_sob_orcamento`: attributed to the extraction feature in the central ledger and, when the
+  org's monthly extraction budget is spent, run with paid reads paused (the free PDF text layer still answers; the document
+  stays `pendente` with `orcamento_esgotado`). See `orcamento.py`.
 """
 from __future__ import annotations
 
-from typing import Any, Awaitable, Callable, Optional
+from typing import Any, Callable, Optional
 from uuid import UUID
 
-#: `(client, storage, org_id, cliente_id, documento_id, *, extractor=,
-#: notification_service=, cep_lookup=) -> dict` -- `extrair_identidade`'s shape.
-ExtratorDocumento = Callable[..., Awaitable[dict]]
+from noctusai_lib.domain.document_extraction import (
+    ExtratorDocumento,
+    ExtratorRegistry,
+    TipoNaoExtraivel,
+    executar_sob_orcamento,
+)
 
-#: Per-type overrides. EMPTY today: every extractable type uses the default.
-_REGISTRO: dict[str, ExtratorDocumento] = {}
+from app.modules.card_hub.extracao import orcamento as _orcamento
 
-
-class TipoNaoExtraivel(ValueError):
-    """No extractor is defined for this `tipo_documento`."""
+__all__ = [
+    "ExtratorDocumento",
+    "TipoNaoExtraivel",
+    "deve_extrair",
+    "extrair",
+    "extrator_para",
+    "registrar",
+]
 
 
 async def _leitura_padrao(*args: Any, **kwargs: Any) -> dict:
@@ -47,26 +51,31 @@ async def _leitura_padrao(*args: Any, **kwargs: Any) -> dict:
     return await svc.extrair_identidade(*args, **kwargs)
 
 
-def deve_extrair(tipo_documento: str) -> bool:
-    """Is there an extractor for this type? (the registry's own answer)"""
+def _deve_extrair_padrao(tipo_documento: str) -> bool:
     from app.modules.card_hub import identidade_extracao_service as svc
 
-    return tipo_documento in _REGISTRO or svc.deve_extrair(tipo_documento)
+    return svc.deve_extrair(tipo_documento)
+
+
+_REGISTRY = ExtratorRegistry(padrao=_leitura_padrao, deve_extrair=_deve_extrair_padrao)
+#: Per-type overrides. EMPTY today: every extractable type uses the default. (The registry's own dict -- one object.)
+_REGISTRO = _REGISTRY.overrides
+
+
+def deve_extrair(tipo_documento: str) -> bool:
+    """Is there an extractor for this type? (the registry's own answer)"""
+    return _REGISTRY.deve_extrair(tipo_documento)
 
 
 def extrator_para(tipo_documento: str) -> ExtratorDocumento:
-    """The extractor for one type. Raises `TipoNaoExtraivel` when there is none
-    (e.g. `a_classificar`, `outro`) -- callers gate on `deve_extrair` first."""
-    if tipo_documento in _REGISTRO:
-        return _REGISTRO[tipo_documento]
-    if deve_extrair(tipo_documento):
-        return _leitura_padrao
-    raise TipoNaoExtraivel(tipo_documento)
+    """The extractor for one type. Raises `TipoNaoExtraivel` when there is none (e.g. `a_classificar`, `outro`) --
+    callers gate on `deve_extrair` first."""
+    return _REGISTRY.extrator_para(tipo_documento)
 
 
 def registrar(tipo_documento: str, extrator: ExtratorDocumento) -> None:
     """Replace one type's extractor (next phase: a rule-based parser)."""
-    _REGISTRO[tipo_documento] = extrator
+    _REGISTRY.registrar(tipo_documento, extrator)
 
 
 async def extrair(
@@ -83,16 +92,16 @@ async def extrair(
 ) -> dict:
     """Run the registered extractor for `tipo_documento` on one stored document.
 
-    `extractor_factory(org_id, tipo)` builds the LLM-reading extractor the
-    default path needs; a parser-based replacement simply ignores it.
-    """
-    fn = extrator_para(tipo_documento)
-    extractor = (
-        extractor_factory(str(org_id), tipo_documento) if extractor_factory else None
-    )
-    return await fn(
-        client, storage, org_id, cliente_id, documento_id,
-        extractor=extractor,
-        notification_service=notification_service,
-        cep_lookup=cep_lookup,
-    )
+    `extractor_factory(org_id, tipo)` builds the LLM-reading extractor the default path needs; a parser-based replacement
+    simply ignores it. The run is under the org's monthly extraction budget (see the module docstring)."""
+
+    async def rodar() -> dict:
+        return await _REGISTRY.extrair(
+            tipo_documento, client, storage, org_id, cliente_id, documento_id,
+            extractor_factory=extractor_factory,
+            org_id=org_id,
+            notification_service=notification_service,
+            cep_lookup=cep_lookup,
+        )
+
+    return await executar_sob_orcamento(_orcamento.get_orcamento(), org_id, rodar)

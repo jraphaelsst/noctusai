@@ -6413,7 +6413,7 @@ def _stale_cutoff() -> str:
 
 _COLUNAS_VARREDURA = (
     "id,org_id,cliente_id,tipo_documento,extracao_status,"
-    "extracao_tentativas,extracao_em,created_at"
+    "extracao_tentativas,extracao_em,extracao_erro,created_at"
 )
 
 
@@ -6531,60 +6531,54 @@ async def varrer_extracoes_pendentes(
       an `erro` row that has exhausted it is simply no longer selected — it
       stays `erro` until a human re-runs it.
     """
-    rows = _candidatos_varredura(client, limite)
+    from noctusai_lib.domain.document_extraction import PoliticaVarredura, varrer
+    from noctusai_lib.integrations.documents.leitura_paga import ERRO_ORCAMENTO_ESGOTADO
 
-    retomados = 0
-    esgotados = 0
-    falhas = 0
+    from app.modules.card_hub.extracao import orcamento as _orcamento
+    from app.modules.card_hub.extracao import registry
 
-    for row in rows:
-        documento_id = UUID(str(row["id"]))
-        tentativas = int(row.get("extracao_tentativas") or 0)
+    class _Alvo:
+        """Social Wiring's target for the seed organ's recovery sweep (the loop and its bounds live in the organ)."""
 
-        if tentativas >= MAX_TENTATIVAS:
+        def candidatos(self, lim: int) -> list[dict]:
+            return _candidatos_varredura(client, lim)
+
+        def marcar_esgotado(self, row: dict, tentativas: int, limite_tentativas: int) -> None:
             _marcar(
                 client,
-                documento_id,
+                UUID(str(row["id"])),
                 extracao_status="erro",
                 extracao_erro=(
                     f"extração abandonada após {tentativas} tentativas "
-                    f"(limite {MAX_TENTATIVAS})"
+                    f"(limite {limite_tentativas})"
                 ),
                 extracao_em=_now(),
             )
-            esgotados += 1
-            continue
 
-        try:
-            org_id = UUID(str(row["org_id"]))
-            cliente_id = UUID(str(row["cliente_id"]))
-            tipo_documento = str(row.get("tipo_documento") or "")
-            # Through the one `tipo -> extractor` seam (CONTRACT §7.4), like
-            # every other caller — not `extrair_identidade` by name.
-            from app.modules.card_hub.extracao import registry
-
-            await registry.extrair(
-                tipo_documento, client, storage, org_id, cliente_id, documento_id,
+        async def retomar(self, row: dict) -> Any:
+            # Through the one `tipo -> extractor` seam (CONTRACT §7.4), like every other caller.
+            return await registry.extrair(
+                str(row.get("tipo_documento") or ""), client, storage,
+                UUID(str(row["org_id"])), UUID(str(row["cliente_id"])), UUID(str(row["id"])),
                 extractor_factory=extractor_factory,
                 notification_service=notification_service,
                 cep_lookup=cep_lookup,
             )
-            retomados += 1
-        except Exception as exc:  # noqa: BLE001 - one bad row must not stop the sweep
-            logger.warning("sweep: documento %s failed: %s", documento_id, exc)
-            falhas += 1
 
-    if rows:
-        logger.info(
-            "extracao sweep: %d candidate(s), %d retried, %d exhausted, %d failed",
-            len(rows), retomados, esgotados, falhas,
-        )
-    return {
-        "encontrados": len(rows),
-        "retomados": retomados,
-        "esgotados": esgotados,
-        "falhas": falhas,
-    }
+        def aguardando_orcamento(self, row: dict) -> bool:
+            return row.get("extracao_erro") == ERRO_ORCAMENTO_ESGOTADO
+
+    resultado = await varrer(
+        _Alvo(),
+        PoliticaVarredura(stale_apos=STALE_APOS, max_tentativas=MAX_TENTATIVAS),
+        orcamento=_orcamento.get_orcamento(),
+        limite=limite,
+    )
+    # The historical result shape is part of this function's contract; the budget count is added only when it happened.
+    adiados = resultado.pop("adiados_orcamento", 0)
+    if adiados:
+        resultado["adiados_orcamento"] = adiados
+    return resultado
 
 
 # ─── Suggestions: what a low-confidence read is FOR (migration 069) ──────────
