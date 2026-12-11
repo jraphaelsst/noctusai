@@ -16,6 +16,7 @@ from app.processos.client import SW_PRE_VENDA_BASE_PATH, FakeSwClient, HttpSwCli
 
 CID = "0b8f1c2e-5a7d-4c3e-9f10-aaaaaaaaaaaa"
 USER = "1c9a2d3f-6b8e-4d4f-8a21-bbbbbbbbbbbb"
+DOC = "9e3c1d2a-7b6f-4a5e-8c11-cccccccccccc"
 ROTAS = [
     ("get", "/api/pre-venda/"),
     ("get", "/api/pre-venda/eu"),
@@ -30,6 +31,12 @@ ROTAS = [
     ("post", "/api/pre-venda/leads"),
     ("get", f"/api/pre-venda/{CID}"),
     ("post", f"/api/pre-venda/{CID}/comandos/designar"),
+    ("get", "/api/pre-venda/documentos/responsabilidades"),
+    ("get", f"/api/pre-venda/{CID}/documentos"),
+    ("post", f"/api/pre-venda/{CID}/documentos/uploads"),
+    ("put", f"/api/pre-venda/{CID}/documentos/{DOC}/conteudo"),
+    ("post", f"/api/pre-venda/{CID}/documentos/{DOC}/confirmar"),
+    ("post", f"/api/pre-venda/{CID}/documentos/{DOC}/acesso"),
 ]
 
 
@@ -99,7 +106,8 @@ def test_sw_401_is_a_503_never_a_401(client, fake_sw):
 
 @pytest.mark.parametrize("rota", [
     "/api/pre-venda/conversa", f"/api/pre-venda/{CID}/conversa", f"/api/pre-venda/{CID}/segredo", f"/api/pre-venda/{CID}/comandos/Bad-Name",
-    "/api/pre-venda/not-a-uuid", f"/api/pre-venda/{CID}/comandos/designar/extra", "/api/pre-venda/equipe/not-a-uuid", "/api/pre-venda/imoveis/a b", "/api/pre-venda/imoveis/x/y",
+    "/api/pre-venda/not-a-uuid", f"/api/pre-venda/{CID}/comandos/designar/extra", f"/api/pre-venda/{CID}/documentos/{DOC}/apagar",
+    f"/api/pre-venda/{CID}/documentos/not-a-uuid/conteudo", "/api/pre-venda/documentos", "/api/pre-venda/equipe/not-a-uuid", "/api/pre-venda/imoveis/a b", "/api/pre-venda/imoveis/x/y",
 ])
 def test_paths_outside_the_contract_are_404_and_never_reach_sw(client, fake_sw, rota):
     assert client.get(rota).status_code == 404
@@ -114,6 +122,25 @@ def test_delete_is_not_an_allowed_method(client, fake_sw):
 def test_a_huge_body_is_refused_before_it_reaches_sw(client, fake_sw):
     assert client.post(f"/api/pre-venda/{CID}/comandos/anotar", content=b"x" * 200_000).status_code == 413
     assert fake_sw.calls == []
+
+
+def test_a_lead_document_upload_carries_its_bytes_and_content_type(client, fake_sw):
+    dados = b"%PDF" + b"x" * 300_000                                  # bigger than the JSON limit: only the content route takes it
+    resp = client.put(f"/api/pre-venda/{CID}/documentos/{DOC}/conteudo", content=dados, headers={"Content-Type": "application/pdf"})
+    assert resp.status_code == 200
+    (call,) = fake_sw.calls
+    assert call.body == dados and call.content_type == "application/pdf" and call.path == f"{CID}/documentos/{DOC}/conteudo"
+
+
+def test_a_file_bigger_than_50_mb_never_reaches_sw(client, fake_sw):
+    resp = client.put(f"/api/pre-venda/{CID}/documentos/{DOC}/conteudo", content=b"x", headers={"Content-Type": "application/pdf",
+                                                                                               "Content-Length": str(51 * 1024 * 1024)})
+    assert resp.status_code == 413 and fake_sw.calls == []
+
+
+def test_a_json_route_never_forwards_a_content_type(client, fake_sw):
+    client.post(f"/api/pre-venda/{CID}/documentos/uploads", json={"categoria": "matricula"}, headers={"Idempotency-Key": "k"})
+    assert fake_sw.calls[0].content_type is None
 
 
 def test_unconfigured_deploy_answers_a_declared_503(client):

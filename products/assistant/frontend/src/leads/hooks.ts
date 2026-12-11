@@ -12,7 +12,8 @@ import { newKey } from "../processos/api";
 import { useKeyFor, withSignals, type WithSignals } from "../processos/hooks";
 import { getPreVendaApi } from "./api";
 import { aplicarNaListaLeads } from "./linhas";
-import type { CasoLead, ConfiguracaoLead, Corretor, EuLead, ItemLead, ListaLeads, NumerosLead, ParamsLista } from "./types";
+import type { CasoLead, ConfiguracaoLead, Corretor, DocumentoLead, DocumentosLead, EnvioDocumentoLead, EuLead, ItemLead, ListaLeads, NumerosLead,
+  ParamsLista } from "./types";
 
 export const leadKeys = {
   all: ["leads"] as const,
@@ -23,6 +24,7 @@ export const leadKeys = {
   list: (p: ParamsLista) => [...leadKeys.lists(), p] as const,
   numeros: () => [...leadKeys.all, "numeros"] as const,
   caso: (id: string) => [...leadKeys.all, "caso", id] as const,
+  documentos: (id: string) => [...leadKeys.all, "documentos", id] as const,
 };
 
 const QUIET = { meta: { suppressErrorToast: true }, refetchOnWindowFocus: false } as const;
@@ -48,6 +50,17 @@ export const useListaLeads = (p: ParamsLista, enabled = true) =>
   useRead<ListaLeads>(leadKeys.list(p), () => getPreVendaApi().lista(p), { staleTime: 15_000, keepPrevious: true, enabled, refetchOnFocus: true });
 export const useNumerosLead = (enabled = true) => useRead<NumerosLead>(leadKeys.numeros(), () => getPreVendaApi().numeros(), { enabled, staleTime: 60_000, keepPrevious: true });
 export const useCasoLead = (id: string, enabled = true) => useRead<CasoLead>(leadKeys.caso(id), () => getPreVendaApi().caso(id), { enabled });
+
+export const useDocumentosLead = (id: string, enabled = true) => useRead<DocumentosLead>(leadKeys.documentos(id), () => getPreVendaApi().documentos(id), { enabled });
+
+/** One upload of a lead file. The server's answer is the truth: the checklist + the history are re-read (the counts change per stage). */
+export function useEnviarDocumentoLead(id: string) {
+  return useCacheWriteMutation<DocumentoLead, { file: File; envio: EnvioDocumentoLead }>({
+    mutationFn: ({ file, envio }) => getPreVendaApi().enviarDocumento(id, file, envio, { iniciar: newKey(), confirmar: newKey() }),
+    targets: [{ queryKey: leadKeys.documentos(id), commit: (old: DocumentosLead | undefined, r) => (old ? { ...old, documentos: [r, ...old.documentos.filter((d) => d.documento_id !== r.documento_id)] } : old) }],
+    invalidate: [leadKeys.documentos(id), leadKeys.caso(id)],
+  });
+}
 
 export const versaoDoCaso = (qc: QueryClient, id: string): number | undefined => qc.getQueryData<CasoLead>(leadKeys.caso(id))?.versao;
 

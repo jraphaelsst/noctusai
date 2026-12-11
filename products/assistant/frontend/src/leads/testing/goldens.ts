@@ -22,6 +22,8 @@ export const dados = <T = any>(nome: string): T => golden(nome).response.body.da
 export const recusa = (nome: string): ApiError => new ApiError(golden(nome).response.status, "recusado", golden(nome).response.body);
 
 export interface Chamada { id: string; comando: string; body: Record<string, unknown>; key: string }
+/** A recorded lead-document upload: the metadata the screen built (compare with the `doc_upload_iniciar` golden request). */
+export interface Envio { id: string; nome: string; envio: Record<string, unknown> }
 
 export interface Opcoes {
   /** `ficha_*` golden served by `GET /{id}`. */
@@ -34,6 +36,8 @@ export interface Opcoes {
   ativo?: boolean;
   /** `lista_*` golden served for each tab. */
   lista?: Partial<Record<"tarefas" | "todos" | "encerrados", string>>;
+  /** `documentos_lead*` golden served by `GET /{id}/documentos` (default: `documentos_lead`). */
+  documentos?: string;
   over?: Partial<PreVendaApi>;
 }
 
@@ -41,7 +45,9 @@ const LISTA_PADRAO = { tarefas: "lista_tarefas_coordenacao", todos: "lista_busca
 
 export function adaptador(o: Opcoes = {}) {
   const chamadas: Chamada[] = [];
+  const envios: Envio[] = [];
   let ficha: any = o.ficha ? dados(o.ficha) : null;
+  let documentos: any = dados(o.documentos ?? "documentos_lead");
   const api = {
     eu: async () => ({ ...dados(o.eu ?? "eu_coordenacao"), ...(o.ativo === undefined ? {} : { ativo: o.ativo }), ...(o.papeis ? { papeis: o.papeis } : {}) }),
     configuracao: async () => dados("configuracao"),
@@ -56,7 +62,14 @@ export function adaptador(o: Opcoes = {}) {
       ficha = g.response.body.data;
       return ficha;
     },
+    documentos: async () => documentos,
+    enviarDocumento: async (id: string, file: File, envio: Record<string, unknown>) => {
+      envios.push({ id, nome: file.name, envio });
+      documentos = dados("documentos_lead_com_identidade");
+      return dados("doc_confirmar");
+    },
+    documentoAcesso: async () => { throw new ApiError(404, "recusado", { code: "sem_golden", detail: "Sem golden para acesso." }); },
     ...o.over,
   } as unknown as PreVendaApi;
-  return { api, chamadas };
+  return { api, chamadas, envios };
 }

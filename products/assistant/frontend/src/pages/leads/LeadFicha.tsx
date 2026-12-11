@@ -1,6 +1,6 @@
 /**
  * `/leads/:id/<aba>` -- ONE lead as a record page: the header (way back, client, situation, "Mais opções", the four-step bar) and the
- * tabs Resumo | Cliente | Histórico as real URLs. Resumo is ONE tinted card with the single question of the situation, beside a small
+ * tabs Resumo | Cliente | Documentos | Histórico as real URLs (Documentos: the minimum documentation per lead stage + the upload). Resumo is ONE tinted card with the single question of the situation, beside a small
  * facts box. What each person can answer comes from the server's `acoes`; the role from GET /eu. "Virou proposta" opens the existing
  * Nova proposta form pre-filled from `proposta_sugerida`; only after that process really exists does it link it to the lead.
  */
@@ -13,6 +13,7 @@ import { useBreadcrumbTrail } from "@noctusai/lib/design-system";
 import { PAGE, ListSkeleton, Meta, useAoAbrir } from "@/processos/components/ui";
 import { Aviso } from "@/leads/components/Aviso";
 import { ClienteLead, CabecalhoLead, HistoricoLead, ResumoLead } from "@/leads/components/Caso";
+import { DocumentosLead } from "@/leads/components/DocumentosLead";
 import { Estados } from "@/leads/components/Estados";
 import { GavetaDaAcao } from "@/leads/components/Gavetas";
 import { ProximoPasso } from "@/leads/components/ProximoPasso";
@@ -72,6 +73,7 @@ export default function LeadFicha() {
               </ResumoLead>
             ) },
             { key: "cliente", label: "Cliente", render: () => <ClienteLead caso={c} configuracao={configuracao.data} aoEditar={pode("salvar_perfil") ? () => abrir("salvar_perfil") : null} /> },
+            { key: "documentos", label: "Documentos", render: () => <DocumentosLead casoId={c.id} /> },
             { key: "historico", label: "Histórico", render: () => <HistoricoLead caso={c} aoAnotar={pode("anotar") ? () => abrir("anotar") : null} /> },
           ];
           return (

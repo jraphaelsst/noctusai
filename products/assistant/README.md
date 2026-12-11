@@ -62,12 +62,23 @@ the owner's own sends still reach the agent's thread. Per-chat LGPD delete (`POS
 
 ## Leads (pre-venda, UI)
 
-`/leads` (tabs Minhas tarefas, Todos, Painel, Encerrados) and `/leads/:id` (Resumo, Cliente, Histórico), on the same work-screen kit as
+`/leads` (tabs Minhas tarefas, Todos, Painel, Encerrados) and `/leads/:id` (Resumo, Cliente, Documentos, Histórico), on the same work-screen kit as
 Processos. The browser calls `/api/pre-venda/*` (the BFF, `pre_venda_router.py`); `frontend/src/leads/api.ts` is that adapter and the tests
 swap it via `setPreVendaApi` for `leads/testing/goldens.ts`, which answers only from `leads/__goldens__` (copies of
 the contract's `pre-venda-goldens` folder; a test fails when that folder changes once it is in the tree). The sidebar link shows only to the staff
 of the module (`papeis` of `GET /api/pre-venda/eu`). "Quer fazer proposta" asks Financiado or À vista; cash opens `/processos/novo` pre-filled, financed first asks whether the credit is already approved (in the bank's app: straight to the proposal; not yet: the lead goes to the "Aprovação de crédito" column, between "Já visitou" and "Proposta", where it is approved or refused). The lead is linked
 (`registrar_proposta`) only after that process exists, and the server refuses it for a financed lead without approved credit.
+
+**Documentos** (owner stage map 2026-12-11; `leads/components/DocumentosLead.tsx`): the company's minimum documentation per lead stage
+(Primeiro contato: nome, telefone, como paga, e-mail -- data from the record, nobody types; Antes da visita: identidade do comprador;
+Depois da visita, financiado só: formulário do banco, renda, FGTS, endereço; Proposta: e-mail, matrícula, IPTU) with what is still missing,
+read from `GET /api/pre-venda/{id}/documentos` (the rows come from SW's ONE catalog, `processos/documentos_etapas.py`, the same one the
+sale's checklist uses). The office uploads on a broker's behalf: every upload says who SHOULD have collected it (pre-filled with the lead's
+broker, or "o escritório") and, optionally, who sent it and by which channel. Upload = `POST {id}/documentos/uploads` -> raw `PUT
+{id}/documentos/{doc}/conteudo` (the BFF's only <= 50 MB route, content type passed through) -> `POST .../confirmar`. A missing document
+warns, it never blocks a step. Who may upload at which lead stage is SW configuration (`documentos.enviar`, default: staff always, the broker
+off). When the lead becomes a proposal its files go to the sale by reference. `GET /api/pre-venda/documentos/responsabilidades` (staff only)
+is the read of who should have collected what (no screen yet).
 
 ## Input contract (before anything is stored)
 

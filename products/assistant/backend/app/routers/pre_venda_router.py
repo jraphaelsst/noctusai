@@ -32,9 +32,14 @@ _ALLOWED = re.compile(
     r"|imoveis/[A-Za-z0-9._\-]{1,40}"
     f"|{_UUID}"
     f"|{_UUID}/comandos/{_WORD}"
+    r"|documentos/responsabilidades"
+    f"|{_UUID}/documentos|{_UUID}/documentos/uploads"
+    f"|{_UUID}/documentos/{_UUID}/(?:conteudo|confirmar|acesso)"
     ")$"
 )
 _MAX_BODY = 100_000  # a note or a next step is at most a few hundred characters; bigger than this is not this API
+_UPLOAD = re.compile(f"^{_UUID}/documentos/{_UUID}/conteudo$")   # the ONLY route that carries file bytes (a lead's document, <= 50 MB)
+_MAX_UPLOAD = 50 * 1024 * 1024
 _METHODS = ["GET", "POST", "PUT"]
 
 
@@ -43,11 +48,13 @@ async def proxy(request: Request, path: str, auth: Any = Depends(get_current_use
     path = path.strip("/")
     if path and not _ALLOWED.match(path):
         raise HTTPException(status_code=404, detail={"detail": "Não encontrado.", "code": "rota_desconhecida"})
+    upload = bool(_UPLOAD.match(path))
+    limite = _MAX_UPLOAD if upload else _MAX_BODY
     declared = request.headers.get("content-length", "")
-    if declared.isdigit() and int(declared) > _MAX_BODY:  # refuse before reading it into memory
+    if declared.isdigit() and int(declared) > limite:  # refuse before reading it into memory
         raise HTTPException(status_code=413, detail={"detail": "Conteúdo grande demais.", "code": "conteudo_grande"})
     body = await request.body()
-    if len(body) > _MAX_BODY:
+    if len(body) > limite:
         raise HTTPException(status_code=413, detail={"detail": "Conteúdo grande demais.", "code": "conteudo_grande"})
     user, org_id = auth[0], auth[2]
     resp = await sw.call(SwCall(
@@ -59,6 +66,7 @@ async def proxy(request: Request, path: str, auth: Any = Depends(get_current_use
         body=body,
         idempotency_key=request.headers.get("idempotency-key"),
         base=SW_PRE_VENDA_BASE_PATH,
+        content_type=request.headers.get("content-type") if upload else None,
     ))
     if resp.status == 401:
         raise HTTPException(status_code=503, detail={

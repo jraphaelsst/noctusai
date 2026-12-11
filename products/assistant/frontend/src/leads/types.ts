@@ -132,3 +132,53 @@ export interface NumerosLead {
   encerramentos: { motivo_chave: string | null; rotulo: string; total: number }[];
   silencio: { ficaram_sem_resposta: number; responderam_depois: number };
 }
+
+// ----------------------------------------------------------------------------- documents of a lead (stage map 2026-12-11)
+
+/** The lead stages of the ONE catalog (SW `documentos_etapas.ETAPAS_LEAD`); the rows themselves come from the server. */
+export type EtapaLead = "primeiro_contato" | "antes_da_visita" | "credito" | "proposta";
+export type CanalDocumento = "whatsapp" | "email" | "presencial" | "sistema" | "outro";
+export type ResponsavelColeta = "corretor" | "escritorio";
+
+export interface DocumentoLead {
+  documento_id: string;
+  categoria: string;
+  parte: string;
+  tipo: string;
+  etapa: EtapaLead;
+  nome: string;
+  mime: string;
+  tamanho_bytes: number;
+  estado: "pendente" | "confirmado";
+  enviado_por: string;
+  responsavel_coleta_tipo: ResponsavelColeta;
+  responsavel_coleta_corretor_id: string | null;
+  recebido_de_corretor_id: string | null;
+  canal: CanalDocumento | null;
+  criado_em: string;
+  confirmado_em: string | null;
+}
+
+/** GET /{id}/documentos: the minimum documentation template per lead stage, what is missing, the files, whether the caller may upload now. */
+export interface DocumentosLead {
+  caso_id: string;
+  etapa_atual: EtapaLead | null;
+  etapas: import("../processos/types").EtapaDocumentos[];
+  /** command -> labels of what is missing for it (advisory, never a block). */
+  avisos: Record<string, string[]>;
+  documentos: DocumentoLead[];
+  pode_enviar: boolean;
+  corretor_id: string | null;
+  canais: CanalDocumento[];
+}
+
+/** The metadata of ONE upload: who SHOULD have collected it (required on a staff upload) and who handed it over / how (optional). */
+export interface EnvioDocumentoLead {
+  categoria: string;
+  responsavel_coleta_tipo: ResponsavelColeta;
+  responsavel_coleta_corretor_id: string | null;
+  recebido_de_corretor_id: string | null;
+  canal: CanalDocumento | null;
+}
+
+export interface UploadInitLead { documento_id: string; estado: "pendente"; upload: { method: "PUT"; path: string; content_type: string; expires_at: string } }
