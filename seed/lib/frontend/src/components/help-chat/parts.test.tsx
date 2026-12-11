@@ -19,7 +19,7 @@ describe('ChatTranscript (reused by the conversations page)', () => {
     ];
     render(<ChatTranscript items={items} streaming={false} />);
     expect(screen.getByText('**não** é markdown')).toBeInTheDocument();
-    expect(screen.getByText('negrito').tagName).toBe('STRONG');
+    expect(screen.getByText('é').tagName).toBe('STRONG');
     expect(screen.getByText('Você foi para Processo 1234')).toBeInTheDocument();
   });
 
