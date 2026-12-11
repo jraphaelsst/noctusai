@@ -52,8 +52,8 @@ const PILLARS = [
   },
   {
     icon: ShieldCheck,
-    title: "Seguro e conforme",
-    description: "Multi-tenant com isolamento por organização (RLS) e conformidade com a LGPD.",
+    title: "Dados separados por organização",
+    description: "Cada organização enxerga só os próprios dados (isolamento por organização).",
   },
   {
     icon: Zap,
