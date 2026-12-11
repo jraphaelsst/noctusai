@@ -69,9 +69,18 @@ CAMPO_TIPOS: tuple[str, ...] = ("valor", "data", "instante", "inteiro", "boolean
 
 #: When the down payment falls due (SPEC D29): at signing, within 24h / 48h (a weekend), or on a date.
 SINAL_VENCIMENTOS: tuple[str, ...] = ("na_assinatura", "ate_24h", "ate_48h", "data")
-#: Milestones an installment ("entrada") can be tied to, in the order they happen (D29). `data` = a calendar date.
+#: Milestones an installment ("entrada") can be tied to, in the order they happen (D29). `data` = a calendar date;
+#: `dias_corridos` = N calendar days counted from one of the EVENT milestones (`apos`, see `MARCOS_DE_EVENTO`).
 MARCOS_DA_ENTRADA: tuple[str, ...] = (
-    "na_assinatura", "na_entrega_das_certidoes_dos_vendedores", "na_assinatura_do_contrato_de_financiamento", "data")
+    "na_assinatura", "na_entrega_das_certidoes_dos_vendedores", "na_apresentacao_do_boleto", "na_assinatura_da_escritura",
+    "na_assinatura_do_contrato_de_financiamento", "dias_corridos", "data")
+#: The marcos that are EVENTS of the sale (what a `dias_corridos` installment can count from).
+MARCOS_DE_EVENTO: tuple[str, ...] = tuple(m for m in MARCOS_DA_ENTRADA if m not in ("dias_corridos", "data"))
+#: Cash sale only: the seller's boleto (issued after the private contract) and the deed. With a financing the bank contract IS the deed.
+MARCOS_SO_SEM_FINANCIAMENTO: tuple[str, ...] = ("na_apresentacao_do_boleto", "na_assinatura_da_escritura")
+#: Financed sale only.
+MARCOS_SO_COM_FINANCIAMENTO: tuple[str, ...] = ("na_assinatura_do_contrato_de_financiamento",)
+FINANCIAMENTO_MARCO = "na_assinatura_do_contrato_de_financiamento"
 
 
 @dataclass(frozen=True)
@@ -407,14 +416,51 @@ def validar_campo(campo: CampoDef, valor: object) -> bool:
     return False
 
 
+def marco_aplicavel(marco: str, *, financiado: bool) -> bool:
+    """Whether an installment milestone exists in this kind of sale (boleto / deed: cash only; bank contract: financed only)."""
+    return marco not in (MARCOS_SO_SEM_FINANCIAMENTO if financiado else MARCOS_SO_COM_FINANCIAMENTO)
+
+
+def problema_de_marco(marco: object, *, dias: object = None, apos: object = None, data: object = None,
+                      financiado: Optional[bool] = None) -> Optional[str]:
+    """The one rule for an installment's "when is it paid" (shared by the pack and the product): returns the problem, or None.
+    `dias_corridos` needs `dias` (integer >= 1) and `apos` (an event marco that exists in this sale) and nothing else;
+    counting from the financing signing is refused (the installment would necessarily fall AFTER it, D29). Only `data`
+    carries a date. `financiado=None` = the kind of sale is unknown: applicability is not checked."""
+    if marco not in MARCOS_DA_ENTRADA:
+        return f"marco {marco!r} not in {MARCOS_DA_ENTRADA}"
+    if financiado is not None and not marco_aplicavel(str(marco), financiado=financiado):
+        return f"marco {marco!r} does not exist in a {'financed' if financiado else 'cash'} sale"
+    if marco == "dias_corridos":
+        if not (isinstance(dias, int) and not isinstance(dias, bool) and dias >= 1):
+            return "marco 'dias_corridos' needs `dias` as an integer >= 1"
+        if apos not in MARCOS_DE_EVENTO:
+            return f"marco 'dias_corridos' needs `apos` in {MARCOS_DE_EVENTO}"
+        if apos == FINANCIAMENTO_MARCO:
+            return "falls after the financing-contract signing (counted from it)"
+        if financiado is not None and not marco_aplicavel(str(apos), financiado=financiado):
+            return f"`apos` {apos!r} does not exist in a {'financed' if financiado else 'cash'} sale"
+        if data is not None:
+            return "only the 'data' marco carries a date"
+    elif dias is not None or apos is not None:
+        return "only the 'dias_corridos' marco carries `dias` / `apos`"
+    if marco == "data":
+        if not validar_campo(CampoDef("data", "data"), data):
+            return "marco 'data' needs an ISO date"
+    elif marco != "dias_corridos" and data is not None:
+        return "only the 'data' marco carries a date"
+    return None
+
+
 def validar_entradas(entradas: Iterable[Mapping[str, object]], *, assinatura_financiamento: Optional[str] = None,
                      valor_proposto: Optional[int] = None, sinal: int = 0, fgts: int = 0,
-                     saldo_financiado: int = 0) -> list[str]:
+                     saldo_financiado: int = 0, financiado: Optional[bool] = None) -> list[str]:
     """Check a payment composition (SPEC D23/D29); returns the problems (empty = valid). Each entrada is
-    `{valor: cents, marco: MARCOS_DA_ENTRADA, data?: ISO}`. A `data` marco needs a date; no entrada may fall AFTER the
-    financing-contract signing (the bank contract has the force of a deed: no balance is paid after it) -- checked when
-    `assinatura_financiamento` (ISO date) is known; and, with `valor_proposto`, sinal + entradas + FGTS + financed
-    balance must add up to it exactly (integer cents)."""
+    `{valor: cents, marco: MARCOS_DA_ENTRADA, data?: ISO, dias?: int, apos?: marco}` (see `problema_de_marco`). No entrada may
+    fall AFTER the financing-contract signing (the bank contract has the force of a deed: no balance is paid after it) --
+    checked for a dated one when `assinatura_financiamento` (ISO date) is known, and always for a `dias_corridos` counted from
+    it; `financiado` (when known) also refuses the marcos that do not exist in that kind of sale; and, with `valor_proposto`,
+    sinal + entradas + FGTS + financed balance must add up to it exactly (integer cents)."""
     problemas: list[str] = []
     total = 0
     for n, e in enumerate(entradas, 1):
@@ -423,15 +469,11 @@ def validar_entradas(entradas: Iterable[Mapping[str, object]], *, assinatura_fin
             problemas.append(f"entrada {n}: valor must be integer cents > 0")
             continue
         total += v
-        if marco not in MARCOS_DA_ENTRADA:
-            problemas.append(f"entrada {n}: marco {marco!r} not in {MARCOS_DA_ENTRADA}")
-        elif marco == "data":
-            if not validar_campo(CampoDef("data", "data"), data):
-                problemas.append(f"entrada {n}: marco 'data' needs an ISO date")
-            elif assinatura_financiamento and str(data) > assinatura_financiamento:
-                problemas.append(f"entrada {n}: falls after the financing-contract signing ({assinatura_financiamento})")
-        elif data is not None:
-            problemas.append(f"entrada {n}: only the 'data' marco carries a date")
+        p = problema_de_marco(marco, dias=e.get("dias"), apos=e.get("apos"), data=data, financiado=financiado)
+        if p:
+            problemas.append(f"entrada {n}: {p}")
+        elif marco == "data" and assinatura_financiamento and str(data) > assinatura_financiamento:
+            problemas.append(f"entrada {n}: falls after the financing-contract signing ({assinatura_financiamento})")
     if valor_proposto is not None and sinal + total + fgts + saldo_financiado != valor_proposto:
         problemas.append("composition does not add up to the proposed value")
     return problemas
@@ -491,5 +533,5 @@ __all__ = [
     "ABERTURA_DAS_TRILHAS", "CAMPO_TIPOS", "CORRECAO_EVENT", "CampoDef", "EVENTOS_DE_DADOS", "EVENTOS_TRANSVERSAIS",
     "GRANT_APROVAR_MINUTA", "GRANT_AVALIAR_PROPOSTA", "MINUTA_STREAM_TYPE", "MODALIDADES", "MODALIDADES_ESCRITURA",
     "MODALIDADES_FINANCIAMENTO", "ITBI_EVENTOS", "REGISTRO_VIAS", "BANCOS_COM_REGISTRO_DIGITAL", "GUARDAS_DE_APLICABILIDADE", "BANCOS", "BANCO_ALIAS", "REGRAS_ITBI", "PROCESSO", "PROPOSTA_CAMPOS", "PROCESSO_VENDA_STREAM_TYPE", "TRILHAS", "TrilhaDef", "concorrentes_a_preterir", "correcao_valida",
-    "estado_importado_valido", "etapa_principal", "validar_entradas", "todos_os_eventos", "MARCOS_DA_ENTRADA", "SINAL_VENCIMENTOS", "prazo_legal_itbi", "trilha", "trilhas_para", "validar_campo",
+    "estado_importado_valido", "etapa_principal", "validar_entradas", "todos_os_eventos", "MARCOS_DA_ENTRADA", "MARCOS_DE_EVENTO", "MARCOS_SO_SEM_FINANCIAMENTO", "MARCOS_SO_COM_FINANCIAMENTO", "FINANCIAMENTO_MARCO", "marco_aplicavel", "problema_de_marco", "SINAL_VENCIMENTOS", "prazo_legal_itbi", "trilha", "trilhas_para", "validar_campo",
 ]

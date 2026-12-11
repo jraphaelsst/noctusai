@@ -34,6 +34,9 @@ class EntradaIn(StrictHttpModel):
     valor_centavos: StrictInt = Field(gt=0)
     marco: StrictStr
     data: Data = None
+    # marco `dias_corridos` only: "em `dias` dias corridos após `apos`" (an event marco of the sale; domain validates).
+    dias: Optional[StrictInt] = None
+    apos: Optional[StrictStr] = None
 
 
 class SaldoIn(StrictHttpModel):
