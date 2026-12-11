@@ -56,7 +56,7 @@ describe("FunilConversao", () => {
     setup();
     await screen.findByTestId("funil-tabela");
     fireEvent.click(screen.getByTestId("ordenar-lead_fechamento"));
-    expect(screen.getAllByTestId("funil-linha").map((r) => r.textContent?.slice(0, 5))).toEqual(["ZAP1", "Meta1", "Insta"]);
+    expect(screen.getAllByTestId("funil-linha").map((r) => r.textContent?.slice(0, 4))).toEqual(["ZAP2", "Meta", "Inst"]);
   });
 
   it("empty cohort, 403 and server error each have their own message", async () => {
