@@ -4462,24 +4462,20 @@ def task_branch(
     # a direct subprocess call (intentionally bypassing _git() whose banned-
     # token list guards history-rewriting ops, not clean-worktree teardown).
     abs_wt_now = _absolute_wt_path(wt_path, _resolve_primary_root(primary_root))
-    worktree_already_gone = (not os.path.isdir(abs_wt_now)
-                             and _lock_reason_for_path(wl_out if rc_wl == 0 else "", abs_wt_now) is None)
-    if worktree_already_gone:
-        # folder missing (removed by its steward / the harness): nothing to remove; go on to prune + branch + pointer
-        rc, out, err = 0, "", ""
+    rc, out, err = git("worktree", "remove", wt_path)
+    if rc != 0 and not os.path.isdir(abs_wt_now) and re.search(
+            r"not a working tree|does not exist|No such file", err + out):
+        # folder already gone (removed by its steward / the harness): nothing to remove; go on to prune,
+        # branch delete and pointer close
+        rc = 0
         plan["worktree_already_gone"] = True
-    else:
-        rc, out, err = git("worktree", "remove", wt_path)
     if rc != 0:
         if _is_dirty_excluding_gitignored(runner, abs_wt_now):
             return {**plan, "status": "error", "exit_code": 1, "salvage_ledger": salvage_ledger,
                     "error": f"worktree remove refused (has real uncommitted changes — "
                              f"integrate or discard first): {err.strip() or out.strip()}"}
-        # Only gitignored files present — safe to force-remove (verified clean).
-        # LEDGER_ROOT (never REPO_ROOT): must be the PRIMARY checkout. See
-        # workspace.get_ledger_root() docstring.
-        from settings import LEDGER_ROOT  # lazy: only when not injected
-        abs_wt = wt_path if os.path.isabs(wt_path) else os.path.join(str(LEDGER_ROOT), wt_path)
+        # Only gitignored files present (or a lock) — safe to force-remove (verified clean).
+        abs_wt = abs_wt_now
         # A git lock: only Claude Code's own agent lock is lifted (clean + merged are proven above).
         rc_wl2, wl2, _wl2e = git("worktree", "list", "--porcelain")
         lock = _lock_reason_for_path(wl2 if rc_wl2 == 0 else "", abs_wt)
