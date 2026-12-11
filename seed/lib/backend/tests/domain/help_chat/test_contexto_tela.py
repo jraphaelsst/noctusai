@@ -31,6 +31,12 @@ MSG = [{"role": "user", "content": "o que é isto?"}]
 PROCESSO_ID = str(uuid4())
 
 
+def _harness(tmp_path, nome):
+    pasta = tmp_path / nome
+    pasta.mkdir()
+    return build_harness(pasta)
+
+
 def _post(harness, **extra):
     return harness.client.post(
         "/api/ajuda/chat", json={"messages": MSG, **extra}, headers=AUTH_HEADER
@@ -121,16 +127,16 @@ class TestEstado:
 
 class TestRequestBoundary:
     def test_request_without_contexto_tela_is_unchanged(self, tmp_path):
-        a = build_harness(tmp_path / "a")
-        b = build_harness(tmp_path / "b")
+        a = _harness(tmp_path, "a")
+        b = _harness(tmp_path, "b")
         assert _post(a).status_code == 200
         assert _post(b, contexto_tela=None).status_code == 200
         assert a.stream.calls[-1]["messages"] == b.stream.calls[-1]["messages"]
         assert len(a.stream.calls[-1]["messages"]) == 2  # cached system + the user turn
 
     def test_attached_screen_adds_a_server_derived_note_only(self, tmp_path):
-        a = build_harness(tmp_path / "a")
-        b = build_harness(tmp_path / "b")
+        a = _harness(tmp_path, "a")
+        b = _harness(tmp_path, "b")
         _post(a)
         resp = _post(b, contexto_tela={"tela": {"tipo": "leads_lista", "id": None}})
         assert resp.status_code == 200
@@ -151,8 +157,8 @@ class TestRequestBoundary:
         assert PROCESSO_ID not in _prompt_bytes(harness)
 
     def test_solto_adds_nothing_to_the_prompt(self, tmp_path):
-        a = build_harness(tmp_path / "a")
-        b = build_harness(tmp_path / "b")
+        a = _harness(tmp_path, "a")
+        b = _harness(tmp_path, "b")
         _post(a)
         resp = _post(b, contexto_tela={"tela": {"tipo": "inicio", "id": None}, "anexar_tela": False})
         assert resp.status_code == 200
