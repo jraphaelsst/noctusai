@@ -129,6 +129,7 @@ from noctusai_lib.integrations.documents.rg import only_alnum
 from noctusai_lib.integrations.documents.text import strip_accents_upper
 from noctusai_lib.integrations.storage import StorageBackend
 from noctusai_lib.integrations.documents.name import looks_like_a_name
+from noctusai_lib.integrations.documents.leitura_paga import ERRO_ORCAMENTO_ESGOTADO as _ERRO_ORCAMENTO
 from noctusai_lib.primitives.exceptions import ConflictError, NotFoundError, ValidationError_
 
 from app.modules.card_hub.contrato_gerador.politica import POLITICA_PADRAO
@@ -6454,9 +6455,14 @@ def _candidatos_varredura(client: Any, limite: int) -> list[dict]:
     base = lambda: (  # noqa: E731
         _t(client, DOCUMENTOS_TABLE).select(_COLUNAS_VARREDURA).is_("deleted_at", "null")
     )
+    # Rows parked on the org's spent extraction budget are NOT selected here: they would sit in these `limite` slots
+    # cycle after cycle and crowd out documents that can actually be retried. They have their own class below
+    # (`_candidatos_aguardando_orcamento`), released only for orgs whose budget allows. (`or` because `neq` alone
+    # would also drop the rows whose `extracao_erro` is NULL.)
     parados = (
         base()
         .in_("extracao_status", list(_ESTADOS_NAO_TERMINAIS))
+        .or_(f"extracao_erro.is.null,extracao_erro.neq.{_ERRO_ORCAMENTO}")
         .lte("extracao_em", cutoff)
         .limit(limite)
         .execute()
@@ -6498,6 +6504,20 @@ def _candidatos_varredura(client: Any, limite: int) -> list[dict]:
     return linhas[:limite]
 
 
+def _candidatos_aguardando_orcamento(client: Any, limite: int) -> list[dict]:
+    """Documents parked as `pendente` + `orcamento_esgotado` and idle past `STALE_APOS` -- candidates only once their
+    org's budget allows another paid read (the caller drops the rest)."""
+    return (
+        _t(client, DOCUMENTOS_TABLE).select(_COLUNAS_VARREDURA).is_("deleted_at", "null")
+        .eq("extracao_status", "pendente")
+        .eq("extracao_erro", _ERRO_ORCAMENTO)
+        .lte("extracao_em", _stale_cutoff())
+        .order("extracao_em")
+        .limit(limite)
+        .execute()
+    ).data or []
+
+
 #: NOC-REMEDIATE[dry-extracao-varredura]: same shape as `imovel_hub.
 #: matricula_extracao_service.varrer_pendentes` — see that function's own
 #: marker (S2 contract §E3.3) — 2026-09-25.
@@ -6531,7 +6551,7 @@ async def varrer_extracoes_pendentes(
       an `erro` row that has exhausted it is simply no longer selected — it
       stays `erro` until a human re-runs it.
     """
-    from noctusai_lib.domain.document_extraction import PoliticaVarredura, varrer
+    from noctusai_lib.domain.document_extraction import PoliticaVarredura, mesclar_candidatos, varrer
     from noctusai_lib.integrations.documents.leitura_paga import ERRO_ORCAMENTO_ESGOTADO
 
     from app.modules.card_hub.extracao import orcamento as _orcamento
@@ -6540,8 +6560,19 @@ async def varrer_extracoes_pendentes(
     class _Alvo:
         """Social Wiring's target for the seed organ's recovery sweep (the loop and its bounds live in the organ)."""
 
-        def candidatos(self, lim: int) -> list[dict]:
-            return _candidatos_varredura(client, lim)
+        async def candidatos(self, lim: int) -> list[dict]:
+            normais = _candidatos_varredura(client, lim)
+            # Parked rows join the candidates only for orgs whose budget allows another paid read; for an org still
+            # over budget they stay out of the way (they never take one of the `lim` slots).
+            liberadas: dict[str, bool] = {}
+            parados: list[dict] = []
+            for row in _candidatos_aguardando_orcamento(client, lim):
+                org = str(row.get("org_id"))
+                if org not in liberadas:
+                    liberadas[org] = (await _orcamento.get_orcamento().verificar(org)).permitido
+                if liberadas[org]:
+                    parados.append(row)
+            return mesclar_candidatos([normais, parados], lim)
 
         def marcar_esgotado(self, row: dict, tentativas: int, limite_tentativas: int) -> None:
             _marcar(

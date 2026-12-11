@@ -271,3 +271,57 @@ def test_migration_declares_tier_org_revokes_and_is_append_only():
     assert "PRIMARY KEY (org_id, mes, limiar)" in sql
     assert "texto" not in sql.lower().replace("tipo_documento", "")  # no text column: ids and enums only
     assert all(r.value in sql for r in Resultado)
+
+
+# ── async candidates + the Table alert store's claim ────────────────────────────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_a_target_may_answer_candidates_asynchronously():
+    class _AlvoAsync(_Alvo):
+        async def candidatos(self, limite):  # decides per org budget before answering
+            return self.rows[:limite]
+
+    alvo = _AlvoAsync([{"id": "a", "org_id": ORG}])
+    res = await varrer(alvo)
+    assert res["retomados"] == 1 and alvo.retomados == ["a"]
+
+
+def test_the_table_alert_store_claims_once_and_releases():
+    from datetime import date
+
+    from noctusai_lib.domain.document_extraction import TableAlertStore
+
+    linhas: set[tuple] = set()
+
+    class _Builder:
+        def __init__(self, op, payload=None):
+            self.op, self.payload, self.filtros = op, payload, {}
+
+        def eq(self, col, val):
+            self.filtros[col] = val
+            return self
+
+        def execute(self):
+            if self.op == "insert":
+                chave = (self.payload["org_id"], self.payload["mes"], self.payload["limiar"])
+                if chave in linhas:
+                    raise RuntimeError('duplicate key value violates unique constraint (23505)')
+                linhas.add(chave)
+            else:
+                linhas.discard((self.filtros["org_id"], self.filtros["mes"], self.filtros["limiar"]))
+
+    class _Tabela:
+        def insert(self, payload):
+            return _Builder("insert", payload)
+
+        def delete(self):
+            return _Builder("delete")
+
+    store = TableAlertStore(lambda nome: _Tabela())
+    mes = date(2026, 12, 1)
+    assert store.claim(ORG, mes, 80, 160.0, 200.0) is True
+    assert store.claim(ORG, mes, 80, 161.0, 200.0) is False, "second claim for the same month and threshold"
+    assert store.claim(ORG, mes, 90, 180.0, 200.0) is True
+    store.release(ORG, mes, 80)
+    assert store.claim(ORG, mes, 80, 162.0, 200.0) is True
+    assert store.claim(ORG, date(2027, 1, 1), 80, 5.0, 200.0) is True, "a new month starts over"

@@ -21,6 +21,7 @@ Never raises on one bad row: it is counted in `falhas` and logged; the rest are 
 """
 from __future__ import annotations
 
+import inspect
 import logging
 from dataclasses import dataclass
 from datetime import timedelta
@@ -48,7 +49,8 @@ class PoliticaVarredura:
 class AlvoVarredura(Protocol):
     """Where the documents live and how one is re-run (the product implements it)."""
 
-    def candidatos(self, limite: int) -> list[dict]: ...
+    def candidatos(self, limite: int) -> "list[dict] | Awaitable[list[dict]]":
+        """Sync or async: a target that needs an async check (the org budget) before deciding who to include may await."""
 
     def marcar_esgotado(self, row: dict, tentativas: int, limite_tentativas: int) -> None:
         """Move an exhausted row to a visible terminal failure that explains itself."""
@@ -82,6 +84,8 @@ async def varrer(
     limite: int = 50,
 ) -> dict:
     rows = alvo.candidatos(limite)
+    if inspect.isawaitable(rows):
+        rows = await rows
     retomados = esgotados = falhas = adiados = 0
     org_liberada: dict[str, bool] = {}
 
