@@ -120,13 +120,23 @@ def ensure_llm_configured() -> bool:
         return True
     except RuntimeError:
         pass
+    from ._ai_usage_sink import DEV_PRODUCT, make_dev_toolkit_usage_sink
+
     configure_llm(
         LLMConfig(
             key_provider=lambda provider, org_id=None: os.environ.get(
                 f"{provider.upper()}_API_KEY"
             ),
+            # Every toolkit paid call also lands in public.ai_usage (product dev-toolkit); None = off/test/no creds.
+            usage_sink=make_dev_toolkit_usage_sink(),
         )
     )
+    try:
+        from noctusai_lib.integrations.llm.attribution import set_default_product
+
+        set_default_product(DEV_PRODUCT)
+    except ImportError:
+        pass
     _LLM_CONFIGURED = True
     return True
 

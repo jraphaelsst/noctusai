@@ -299,8 +299,12 @@ async def llm_rewrite_file_content(
         logger.warning("LLM module unavailable for scaffold rewrite: %s", exc)
         return None
 
+    from ._ai_usage_sink import attributed as _attributed
+    from ._llm_bootstrap import ensure_llm_configured
+
+    ensure_llm_configured()  # funnel self-satisfies its precondition (and wires the dev-toolkit usage sink)
     try:
-        result = await chat_completion(
+        result = await _attributed("dev.scaffold_rewrite", chat_completion(
             messages=[
                 {"role": "system", "content": _llm_system_prompt()},
                 {
@@ -320,7 +324,7 @@ async def llm_rewrite_file_content(
             temperature=0.4,
             max_tokens=4000,
             cache=False,
-        )
+        ))
     except Exception as exc:  # noqa: BLE001 — surface every LLM failure
         logger.warning(
             "LLM rewrite failed for %s (slug=%s): %s",
