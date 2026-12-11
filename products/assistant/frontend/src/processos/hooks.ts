@@ -16,7 +16,7 @@ import { falhaDoUsuario, type Falha } from "./errors";
 import { aplicarNaLista } from "./linhas";
 import { getProcessosApi, newKey, type MarcaDocumentoBody, type UploadBody, type VistoResposta } from "./api";
 import type {
-  Aliquota, ComandoResposta, Comentario, Documento, Eu, Financeiro, Imovel, ListaParams, Lista, Metricas, Papel, PeriodoPainel, ProcessoFicha, ProcessoItem, ProcessoStatus,
+  Aliquota, ComandoResposta, Comentario, Documento, Eu, Financeiro, Imovel, ListaParams, Lista, Metricas, Papel, Parceira, PeriodoPainel, ProcessoFicha, ProcessoItem, ProcessoStatus,
 } from "./types";
 
 export const processoKeys = {
@@ -24,6 +24,7 @@ export const processoKeys = {
   eu: () => [...processoKeys.all, "eu"] as const,
   catalogo: () => [...processoKeys.all, "catalogo"] as const,
   imoveis: (q: string) => [...processoKeys.all, "imoveis", q] as const,
+  parceiras: () => [...processoKeys.all, "parceiras"] as const,
   equipe: () => [...processoKeys.all, "equipe"] as const,
   lists: () => [...processoKeys.all, "list"] as const,
   list: (p: ListaParams) => [...processoKeys.lists(), p] as const,
@@ -73,6 +74,8 @@ export function useImoveis(q: string, enabled = true) {
   const termo = q.trim();
   return useRead(processoKeys.imoveis(termo), () => getProcessosApi().imoveis(termo), { staleTime: 60_000, enabled });
 }
+/** The partner agencies; read only when the person says the property is a partner's (`enabled`). */
+export const useParceiras = (enabled = true) => useRead<Parceira[]>(processoKeys.parceiras(), () => getProcessosApi().parceiras(), { enabled, staleTime: 5 * 60_000 });
 export const useEquipe = (enabled = true) => useRead(processoKeys.equipe(), () => getProcessosApi().equipe(), { enabled, staleTime: 5 * 60_000 });
 export const useLista = (params: ListaParams, enabled = true) =>
   // A colleague moves a card while this board is open: coming back to the window re-reads the list (only once it is older than staleTime).
@@ -177,6 +180,20 @@ export function useCadastrarImovel() {
     mutationFn: ({ body, key }) => getProcessosApi().cadastrarImovel(body, key ?? newKey()),
     targets: [],
     invalidate: [[...processoKeys.all, "imoveis"]],
+  });
+}
+
+/**
+ * Adds a partner agency right where the property is being registered. The answer goes INTO the cached list (in name order, never
+ * twice), so the select shows it at once; an existing name comes back as itself (`criada: false`) and is just as selectable.
+ */
+export function useCadastrarParceira() {
+  return useCacheWriteMutation<Parceira & { criada: boolean }, { nome: string; key?: string }>({
+    mutationFn: ({ nome, key }) => getProcessosApi().cadastrarParceira(nome, key ?? newKey()),
+    targets: [{
+      queryKey: processoKeys.parceiras(),
+      commit: (old: Parceira[] | undefined, r) => listOps.insertSorted(old, { id: r.id, nome: r.nome }, (a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
+    }],
   });
 }
 

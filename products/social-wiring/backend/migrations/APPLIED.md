@@ -720,3 +720,7 @@ Authored 2026-12-03 (roadmap meta-ads-analytics-2026-11, slice A: the account we
 ## 414 — processo_sem_imovel — PENDING (apply BEFORE the image)
 
 Authored 2026-12-10. Redefines `processo_indice_apply` so `imovel_vinculado` sets `imovel_codigo` on the index row (a sale may be registered without a property). Idempotent (CREATE OR REPLACE). Apply with `migrate_product` before deploying the image.
+
+## 420 — imobiliaria_parceira — PENDING (apply BEFORE the image)
+
+Authored 2026-12-11. Partner agencies (`imobiliaria_parceira` + append-only `imobiliaria_parceira_eventos`, function `imobiliaria_parceira_cadastrar`), nullable `imovel_captacao.parceira_id` (same-org FK) and two trailing columns on `imoveis_catalogo` (`parceira_id`, `parceira_nome`). Additive and idempotent; apply with `migrate_product` before deploying the image.

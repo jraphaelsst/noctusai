@@ -38,6 +38,7 @@ from app.modules.imovel_hub import dados_service as dados_svc
 from app.modules.imovel_hub import duplicatas_service as duplicatas_svc
 from app.modules.imovel_hub import vinculo_service as vinculo_svc
 from app.modules.imovel_hub.deps import get_imovel_hub_client
+from app.modules.processos import negociacao_imovel
 from app.services import vista_credenciais
 from app.services import imoveis_atualizacao_service as atualizacao_svc
 from app.services.imoveis_service import build_imoveis_service
@@ -94,6 +95,7 @@ async def list_imoveis(
     ),
     auth=Depends(get_current_user_org),
     db=Depends(get_admin_client),
+    hub=Depends(get_imovel_hub_client),
 ) -> ImovelPageOut:
     _user, _token, raw_org = auth
     org_id = coerce_org_uuid(raw_org)
@@ -109,6 +111,12 @@ async def list_imoveis(
         caracteristicas=caracteristicas,
         possivel_duplicado=possivel_duplicado,
     )
+    # INTERNAL screens only (this route is staff-authenticated): the red "Em negociação" flag, derived from the open proposals of the page's
+    # properties (one indexed read). It is NOT a column of `imoveis_catalogo` and never reaches a public feed (see `negociacao_imovel`).
+    itens = result.get("items") or []
+    em_negociacao = negociacao_imovel.codigos_em_negociacao(hub, org_id, [i.get("codigo") for i in itens])
+    for item in itens:
+        item["em_negociacao"] = str(item.get("codigo")) in em_negociacao
     return ImovelPageOut(**result)
 
 
@@ -382,7 +390,8 @@ async def get_imovel(
 
 
 def _com_vinculo(hub, org_id, canonico: str, imovel: dict) -> dict:
-    """`vinculo` + `duplicatas_pendentes` on the Imovel shape (every imóvel)."""
+    """`vinculo` + `duplicatas_pendentes` (+ the internal-only `em_negociacao` flag) on the Imovel shape (every imóvel)."""
+    imovel["em_negociacao"] = str(imovel.get("codigo") or canonico) in negociacao_imovel.codigos_em_negociacao(hub, org_id, [imovel.get("codigo") or canonico])
     vinculo = vinculo_svc.resolver_vinculo(hub, org_id, canonico)
     imovel["vinculo"] = vinculo.as_dict() if vinculo else None
     imovel["duplicatas_pendentes"] = duplicatas_svc.pendentes_do_imovel(hub, org_id, canonico)

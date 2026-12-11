@@ -12,6 +12,8 @@ import { useComando, useImoveis } from "../hooks";
 import type { Imovel } from "../types";
 import { CadastrarImovel } from "./CadastrarImovel";
 import { Gaveta } from "./Gaveta";
+import { EmNegociacaoBadge } from "@noctusai/lib/components";
+
 import { Alerta, Btn, Estados, INPUT, Meta, campoProps, cx, useDebounced } from "./ui";
 
 /** One property of a result list: the same row in "Nova proposta" and here. */
@@ -20,7 +22,8 @@ export function ImovelItem({ i, onEscolher }: { i: Imovel; onEscolher: (i: Imove
     <li>
       <button type="button" className="flex min-h-[60px] w-full items-center justify-between gap-3 rounded-[11px] border border-border bg-background px-4 py-[13px] text-left font-semibold transition hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-primary/55"
         onClick={() => onEscolher(i)}>
-        <span className="min-w-0"><strong className="block truncate font-semibold">{i.titulo}</strong><span className="text-sm font-normal text-muted-foreground">{i.codigo}{i.bairro ? ` · ${i.bairro}` : ""}</span></span>
+        <span className="min-w-0"><strong className="block truncate font-semibold">{i.titulo}</strong><span className="text-sm font-normal text-muted-foreground">{i.codigo}{i.bairro ? ` · ${i.bairro}` : ""}{i.parceira ? ` · Parceiro: ${i.parceira.nome}` : ""}</span>
+          {i.em_negociacao ? <span className="mt-1 block"><EmNegociacaoBadge /></span> : null}</span>
         <span className="shrink-0 font-semibold tabular-nums">{i.valor_tabela_centavos ? brl(i.valor_tabela_centavos) : ""}</span>
       </button>
     </li>

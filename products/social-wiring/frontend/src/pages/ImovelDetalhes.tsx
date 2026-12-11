@@ -64,6 +64,7 @@ import ImovelDuplicadoBadge from "@/components/imovel/ImovelDuplicadoBadge";
 import ImovelDuplicatasSection from "@/components/imovel/ImovelDuplicatasSection";
 import ImovelVinculoBanner from "@/components/imovel/ImovelVinculoBanner";
 import ImovelManualBadge from "@/components/imovel/ImovelManualBadge";
+import { EmNegociacaoBadge } from "@noctusai/lib/components";
 import ImovelManualModal from "@/components/imovel/ImovelManualModal";
 import ImovelReferenciasCard from "@/components/imovel/ImovelReferenciasCard";
 import ImovelEnderecoCard from "@/components/imovel/ImovelEnderecoCard";
@@ -216,6 +217,8 @@ export default function ImovelDetalhes() {
             )}
             {imovel.tour_360 && <Badge variant="outline">Tour 360°</Badge>}
             {manual && <ImovelManualBadge />}
+            {imovel.em_negociacao && <EmNegociacaoBadge />}
+            {imovel.parceira_nome && <Badge variant="outline">Parceiro: {imovel.parceira_nome}</Badge>}
             {temDuplicatas && <ImovelDuplicadoBadge />}
             {manual ? (
               <Button
