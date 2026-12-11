@@ -45,11 +45,32 @@ class RotulosCfg(StrictHttpModel):
     situacoes: dict[StrictStr, StrictStr] = Field(default_factory=dict)
 
 
+def _envio_padrao() -> dict[str, list[str]]:
+    return {papel: list(etapas) for papel, etapas in cat.ENVIO_DOCUMENTOS_PADRAO.items()}
+
+
+class DocumentosCfg(StrictHttpModel):
+    """Who may upload a lead document at which lead stage: `{papel: [etapa...]}` (a role absent = the default for it). Data, not code: the
+    business model of the operation is still being defined (owner 2026-12-11)."""
+    enviar: dict[StrictStr, list[StrictStr]] = Field(default_factory=_envio_padrao)
+
+    @field_validator("enviar")
+    @classmethod
+    def _valido(cls, v: dict[str, list[str]]) -> dict[str, list[str]]:
+        for papel, etapas in v.items():
+            if papel not in cat.PAPEIS_DE_ENVIO:
+                raise ValueError(f"papel desconhecido: {papel}")
+            if any(e not in cat.ETAPAS_DOCUMENTO for e in etapas):
+                raise ValueError(f"etapa desconhecida para {papel}")
+        return {**_envio_padrao(), **{k: list(dict.fromkeys(e)) for k, e in v.items()}}
+
+
 class ConfigConteudo(StrictHttpModel):
     ativo: StrictBool = False
     entrada: EntradaCfg = Field(default_factory=EntradaCfg)
     motivos: list[MotivoCfg] = Field(default_factory=list, max_length=60)
     rotulos: RotulosCfg = Field(default_factory=RotulosCfg)
+    documentos: DocumentosCfg = Field(default_factory=DocumentosCfg)
 
 
 class ConfigIn(StrictHttpModel):
@@ -171,6 +192,24 @@ MODELOS: dict[str, type[Base]] = {
     "remarcar": RemarcarIn, "definir_passo": DefinirPassoIn,
 }
 assert set(MODELOS) == set(cat.COMANDOS), "every command has a body model"
+
+
+class DocumentoLeadIn(StrictHttpModel):
+    """POST /{caso}/documentos/uploads: metadata of ONE file of a lead, filed under a row of the lead stages (`categoria`). Who handed it
+    over (`recebido_de_corretor_id`, a roster broker) and how (`canal`) are optional ids/enums: the office uploads on a broker's behalf.
+    WHO SHOULD HAVE COLLECTED it (`responsavel_coleta_tipo` corretor|escritorio + the broker when `corretor`) is required on a staff upload
+    (the screen pre-fills the lead's broker: one click); a broker's own upload records the broker himself."""
+    categoria: StrictStr = Field(min_length=1, max_length=60)
+    nome: StrictStr = Field(min_length=1, max_length=200)
+    mime: StrictStr = Field(min_length=3, max_length=100, pattern=r"^[\w.+-]+/[\w.+-]+$")
+    tamanho_bytes: StrictInt = Field(ge=1)
+    recebido_de_corretor_id: Optional[UUID] = None
+    canal: Optional[Literal["whatsapp", "email", "presencial", "sistema", "outro"]] = None
+    responsavel_coleta_tipo: Optional[Literal["corretor", "escritorio"]] = None
+    responsavel_coleta_corretor_id: Optional[UUID] = None
+
+
+assert set(DocumentoLeadIn.model_fields["canal"].annotation.__args__[0].__args__) == set(cat.CANAIS_DOCUMENTO), "one channel list"
 
 
 def so_digitos(texto: str) -> str:

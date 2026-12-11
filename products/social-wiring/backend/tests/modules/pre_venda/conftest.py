@@ -17,10 +17,12 @@ from fastapi.testclient import TestClient
 
 from noctusai_lib.api.auth.session import AuthContext
 from noctusai_lib.domain.event_store import FakeEventStore
+from noctusai_lib.integrations.storage import FakeStorageBackend
 from noctusai_lib.primitives.exceptions import http_exception_handler
 
 from app.dependencies import get_auth_context
 from app.modules.pre_venda import deps
+from app.modules.pre_venda.documentos import DocumentoLeadServico
 from app.modules.pre_venda.domain import hoje_de
 from app.modules.pre_venda.fontes import FakeFontes
 from app.modules.pre_venda.intake import IntakeServico
@@ -30,6 +32,7 @@ from app.modules.pre_venda.router import router
 from app.modules.pre_venda.service import PreVendaServico
 from app.modules.processos.assertion import AssertionVerifier, request_hash
 from app.modules.processos.identidade import FakeIdentidade
+from app.modules.processos.repo import FakeProcessoRepo
 
 ORG = "00000000-0000-4000-8000-0000000000a1"
 OUTRA_ORG = "00000000-0000-4000-8000-0000000000b2"
@@ -99,7 +102,10 @@ class Mundo:
         })
         self.repo.gravar_papeis(ORG, COORD, ["coordenacao"], "t")
         self.repo.gravar_papeis(ORG, GERENTE, ["gerencia"], "t")
-        self.servico = PreVendaServico(store=self.es, repo=self.repo, identidade=self.identidade, fontes=self.fontes, clock=self.relogio)
+        self.storage = FakeStorageBackend()                       # the private bucket (lead files)
+        self.proc_repo = FakeProcessoRepo(self.es, None)           # the sale's document metadata (where lead files are carried)
+        self.servico = PreVendaServico(store=self.es, repo=self.repo, identidade=self.identidade, fontes=self.fontes, clock=self.relogio,
+                                       processos_repo=self.proc_repo)
         self.intake = IntakeServico(store=self.es, repo=self.repo, fontes=self.fontes, clock=self.relogio)
         self.verifier = AssertionVerifier({KID: self.chave_privada.public_key()})
         app = FastAPI()
@@ -107,6 +113,7 @@ class Mundo:
         app.include_router(router)
         app.dependency_overrides[get_auth_context] = fake_get_auth_context
         app.dependency_overrides[deps.get_servico] = lambda: self.servico
+        app.dependency_overrides[deps.get_documentos] = lambda: DocumentoLeadServico(self.servico, self.storage, self.proc_repo)
         app.dependency_overrides[deps.get_verifier] = lambda: self.verifier
         self.client = TestClient(app, raise_server_exceptions=False)
         self._n = 0

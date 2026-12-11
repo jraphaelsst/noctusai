@@ -19,9 +19,12 @@ class Fontes(Protocol):
     def unificado_para(self, org_id: str, cliente_id: str) -> Optional[str]:
         """The surviving cliente id when `cliente_id` was merged away, else None."""
     def pessoas(self, org_id: str, ids: Sequence[str]) -> dict[str, dict[str, Any]]:
-        """`{cliente_id: {nome, telefone}}` for the ids that exist."""
+        """`{cliente_id: {nome, telefone, email}}` for the ids that exist."""
     def corretores(self, org_id: str) -> list[dict[str, Any]]:
         """The org's broker roster (`lead_corretores`): `[{id, nome, ativo}]`, by name. Brokers are not users of this system."""
+    def corretor_do_usuario(self, org_id: str, user_id: str) -> Optional[str]:
+        """The roster broker (`lead_corretores.id`, active) whose login is `user_id` (`lead_corretores.user_id`, migration 101), else None:
+        the only way a login becomes "the broker of this lead" (trusted row, never what the BFF says)."""
     def imoveis(self, org_id: str, codigos: Sequence[str]) -> dict[str, dict[str, Any]]:
         """`{codigo: {titulo, valor_centavos, codigo_norm, dormitorios, cidade, finalidades}}` for the property codes that exist
         (`valor_centavos` None when there is no price)."""
@@ -56,6 +59,7 @@ class FakeFontes:
         self.pessoa_por_telefone: dict[tuple[str, str], str] = {}
         self.falha_anexar = False
         self.do_imovel: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        self.logins: dict[tuple[str, str], str] = {}     # (org, user_id) -> roster broker id
 
     def adicionar_origem(self, org_id: str, slug: str, label: str, categoria: str = "outro", ordem: int = 0, ativo: bool = True) -> None:
         self.fontes_de_lead.setdefault(org_id, []).append({"id": str(uuid.uuid5(uuid.UUID(org_id), f"origem:{slug}")), "slug": slug, "label": label,
@@ -113,11 +117,20 @@ class FakeFontes:
     def corretores(self, org_id):
         return sorted((dict(c) for c in self.roster.get(org_id, [])), key=lambda c: c["nome"])
 
+    def vincular_login(self, org_id: str, corretor_id: str, user_id: str) -> None:
+        self.logins[(org_id, user_id)] = corretor_id
+
+    def corretor_do_usuario(self, org_id, user_id):
+        cid = self.logins.get((org_id, user_id))
+        ativo = any(c["id"] == cid and c.get("ativo", True) for c in self.roster.get(org_id, []))
+        return cid if ativo else None
+
     def imoveis(self, org_id, codigos):
         return {c: dict(self.catalogo[(org_id, c)]) for c in codigos if (org_id, c) in self.catalogo}
 
-    def adicionar_cliente(self, org_id: str, cid: str, nome: str = "Pessoa Teste", telefone: Optional[str] = "+5511900000000") -> None:
-        self.clientes[(org_id, cid)] = {"nome": nome, "telefone": telefone}
+    def adicionar_cliente(self, org_id: str, cid: str, nome: str = "Pessoa Teste", telefone: Optional[str] = "+5511900000000",
+                          email: Optional[str] = None) -> None:
+        self.clientes[(org_id, cid)] = {"nome": nome, "telefone": telefone, **({"email": email} if email else {})}
 
     def leads_pendentes(self, org_id, desde, fontes, limite):
         out = [dict(lead) for lead in self.leads if lead["org_id"] == org_id and lead["origem_slug"] in fontes and lead["created_at"] >= desde
@@ -214,6 +227,10 @@ class SupabaseFontes:
         rows = self.c.table("lead_corretores").select("id,nome,ativo").eq("org_id", org_id).order("nome").limit(1000).execute().data or []
         return [{"id": str(r["id"]), "nome": r.get("nome"), "ativo": bool(r.get("ativo", True))} for r in rows]
 
+    def corretor_do_usuario(self, org_id, user_id):
+        rows = (self.c.table("lead_corretores").select("id").eq("org_id", org_id).eq("user_id", user_id).eq("ativo", True).limit(1).execute().data or [])
+        return str(rows[0]["id"]) if rows else None
+
     def imoveis(self, org_id, codigos):
         codigos = sorted({c for c in codigos if c})
         out: dict[str, dict[str, Any]] = {}
@@ -256,7 +273,8 @@ class SupabaseFontes:
         ids = sorted({i for i in ids if i})
         out: dict[str, dict[str, Any]] = {}
         for i in range(0, len(ids), 100):
-            rows = self.c.table("clientes").select("id,nome,chave_canonica,chave_tipo").eq("org_id", org_id).in_("id", ids[i:i + 100]).execute().data or []
+            rows = self.c.table("clientes").select("id,nome,email,chave_canonica,chave_tipo").eq("org_id", org_id).in_("id", ids[i:i + 100]).execute().data or []
             for r in rows:
-                out[str(r["id"])] = {"nome": r.get("nome"), "telefone": r["chave_canonica"] if r.get("chave_tipo") == "telefone" else None}
+                out[str(r["id"])] = {"nome": r.get("nome"), "telefone": r["chave_canonica"] if r.get("chave_tipo") == "telefone" else None,
+                                     "email": r.get("email") or (r["chave_canonica"] if r.get("chave_tipo") == "email" else None)}
         return out

@@ -73,6 +73,22 @@ PODE_CRIAR_LEAD = frozenset({CO, GE})
 ORIGENS_EM_DESTAQUE_CATEGORIAS = ("portal",)
 ORIGENS_EM_DESTAQUE_PREFIXOS = ("meta",)
 
+# --------------------------------------------------------------------------- documents of a lead (stage map 2026-12-11)
+
+#: the lead stages documents are filed under: the ONE catalog's (`processos.documentos_etapas.ETAPAS_LEAD`), never a second list
+ETAPAS_DOCUMENTO: tuple[str, ...] = ("primeiro_contato", "antes_da_visita", "credito", "proposta")
+#: the broker assigned to the lead (`lead_corretores.user_id` = the caller): an upload role resolved per lead, never stored
+PAPEL_CORRETOR = "corretor"
+#: who may upload a document to a lead at which lead stage (DATA: `pre_venda_config.conteudo.documentos.enviar` overrides it; this is the
+#: default). Owner 2026-12-11: the office staff ALWAYS may, at every stage, on any lead, on behalf of a broker; the broker's own upload is
+#: built but OFF until the operation turns it on. `dono` may always (nobody can lock the owner out).
+ENVIO_DOCUMENTOS_PADRAO: dict[str, tuple[str, ...]] = {DONO: ETAPAS_DOCUMENTO, ADMIN: ETAPAS_DOCUMENTO, CO: ETAPAS_DOCUMENTO, GE: ETAPAS_DOCUMENTO,
+                                                       PAPEL_CORRETOR: ()}
+PAPEIS_DE_ENVIO = tuple(ENVIO_DOCUMENTOS_PADRAO)
+#: how a document reached the person who uploaded it (measurable later: completeness per broker and per channel)
+CANAIS_DOCUMENTO = ("whatsapp", "email", "presencial", "sistema", "outro")
+EVENTO_DOCUMENTO = "documento_anexado"
+
 #: command -> the event it appends. They record what the broker REPORTED to the person who asked (nothing is sent to anyone).
 EVENTO_DO_COMANDO: dict[str, tuple[str, ...]] = {
     "designar": ("corretor_designado",), "marcar_visita": ("visita_marcada",), "visita_resultado": ("visita_feita", "visita_nao_aconteceu"),

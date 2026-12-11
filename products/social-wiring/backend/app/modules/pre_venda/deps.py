@@ -15,11 +15,12 @@ from noctusai_lib.domain.event_store import make_event_store
 
 from app.dependencies import get_auth_context, get_core_client, get_scoped_admin_client
 from app.modules.processos.assertion import AssertionVerifier
-from app.modules.processos.deps import SCOPE_READ, SCOPE_UMBRELLA, SCOPE_WRITE, _hop1, get_verifier, guarda_hop1  # noqa: F401
+from app.modules.processos.deps import SCOPE_READ, SCOPE_UMBRELLA, SCOPE_WRITE, _hop1, get_storage, get_verifier, guarda_hop1  # noqa: F401
 from app.modules.processos.identidade import SupabaseIdentidade
 
 from app.relogio import relogio_do_ambiente
 
+from .documentos import DocumentoLeadServico
 from .domain import Caller
 from .errors import DomainError
 from .fontes import SupabaseFontes
@@ -30,13 +31,20 @@ from .service import PreVendaServico
 @lru_cache(maxsize=1)
 def _servico_real() -> PreVendaServico:
     client = get_scoped_admin_client("social_wiring")
+    from app.modules.processos.repo import SupabaseProcessoRepo
+
     return PreVendaServico(store=make_event_store("supabase", client=client), repo=SupabaseRepo(client), identidade=SupabaseIdentidade(get_core_client()),
-                           fontes=SupabaseFontes(client), clock=relogio_do_ambiente())
+                           fontes=SupabaseFontes(client), clock=relogio_do_ambiente(), processos_repo=SupabaseProcessoRepo(client))
 
 
 def get_servico() -> PreVendaServico:
     """DI seam: the application service over the real stores."""
     return _servico_real()
+
+
+def get_documentos(svc: PreVendaServico = Depends(get_servico), storage: Any = Depends(get_storage)) -> DocumentoLeadServico:
+    """DI seam: the lead documents over the same service + the private blob store the sale's documents use."""
+    return DocumentoLeadServico(svc, storage, svc.processos_repo)
 
 
 def require_assistant_bff(scope: str) -> Callable[..., Any]:
