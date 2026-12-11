@@ -162,7 +162,7 @@ def refresh(force: bool = False, paths: list[str] | None = None) -> dict:
     # Capture the REAL provider token usage across the whole refresh batch
     # (ground truth for the cost ledger, not the MAX_CHUNK_CHARS//4 estimate).
     _usage = _ec.UsageAccumulator()
-    _restore_usage = _ec.install_capture_sink(_usage)
+    _restore_usage = _ec.install_capture_sink(_usage, "dev.kb_embeddings_refresh")
 
     for md in targets:
         rel = str(md.relative_to(KB_DIR))
