@@ -105,6 +105,13 @@ permissions:
   packages: write
   security-events: write
 
+env:
+  # social-wiring's backend pytest (the old critical path, 25 min) is split over this many runners by
+  # ci_shards.py --suite sw-backend: shard 0 runs in `product-backend-tests`, shards 1..N-1 in
+  # `sw-backend-shards`, and `sw-backend-coverage` proves the union is every test file exactly once.
+  # Changing N needs no other edit: the shard matrix below is the only other list, and the proof fails if it is short.
+  SW_BACKEND_TOTAL_SHARDS: "3"
+
 jobs:
   # Scope detector (2026-09 CI-cost audit): 43% of dev pushes touch ONLY
   # `project-history/*.ndjson` (chore(salvage) / branch-pointer / ledger
@@ -372,14 +379,145 @@ jobs:
           pip install -r requirements.txt
           pip install pytest pytest-asyncio
 
+      - name: Compute this product's shard of test files (social-wiring only)
+        if: steps.gate.outputs.run == 'true' && matrix.product == 'social-wiring'
+        run: python3 mcp/noctusai/tools/noctus/dev/ci_shards.py --suite sw-backend --shard 0 --total "$SW_BACKEND_TOTAL_SHARDS"
+
       - name: Run tests
         if: steps.gate.outputs.run == 'true'
         working-directory: products/${{ matrix.product }}/backend
-        run: pytest --tb=short -q
+        env:
+          PRODUCT: ${{ matrix.product }}
+        run: |
+          # social-wiring runs only its shard (paths relative to this dir, from ci_shards.py); every other
+          # product runs its whole suite. Job and step names stay as-is: predeploy_ci_evidence + the queue's
+          # culprit attribution read "Product Backend Tests (pytest) (<slug>)" / "Run tests".
+          if [ "$PRODUCT" = "social-wiring" ]; then
+            xargs -a /tmp/mcp-shard-files.txt pytest --tb=short -q
+          else
+            pytest --tb=short -q
+          fi
 
       - name: FRAMEWORK_DEPS parity (core — needs noctusai_lib from requirements)
         if: steps.gate.outputs.run == 'true' && matrix.product == 'core'
         run: python mcp/noctusai/cli.py --check-framework-deps
+
+  sw-backend-shards:
+    # Shards 1..N-1 of social-wiring's backend pytest (shard 0 is social-wiring's entry in
+    # `product-backend-tests`, which keeps the job/step names predeploy_ci_evidence and the queue's culprit
+    # attribution read). The unsharded suite was the run's critical path: 17.8k tests, 24 min of pytest
+    # (run 48891840528, 2026-12-11). Same splitter as the MCP toolkit shards (ci_shards.py, duration-balanced
+    # LPT over scripts/ci/sw-backend-test-durations.json); `sw-backend-coverage` proves the partition.
+    # The job name ends in "(social-wiring)" so merge_queue's JOB_PRODUCT_RE still attributes a red shard.
+    name: Product Backend Tests (pytest) shard ${{ matrix.shard }} (social-wiring)
+    needs: changes
+    # Asleep means zero work, and an `include`/new job is not covered by the product matrix `exclude`.
+    if: needs.changes.outputs.run_heavy == 'true' && !contains(needs.changes.outputs.asleep_matrix, '"social-wiring"')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30  # measured p95/max over recent green runs — KB § PATTERNS/devops/merge-queue.md § Job timeouts
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1", "2"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Scope gate — does social-wiring need to run?
+        id: gate
+        run: |
+          if [ "${{ needs.changes.outputs.shared_changed }}" = "true" ] || \
+             echo "${{ needs.changes.outputs.changed_products }}" | grep -q ",social-wiring,"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::skipping social-wiring backend shard — unaffected by this diff"
+          fi
+
+      - name: Set up Python
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install system build deps (cairo/pango/gdk for pycairo/weasyprint/pyHanko + libpq/ffi)
+        timeout-minutes: 20  # apt is the observed hang point (2026-11-05)
+        if: steps.gate.outputs.run == 'true'
+        uses: ./.github/actions/apt-install
+        with:
+          packages: libcairo2-dev libgirepository1.0-dev libpango1.0-dev libgdk-pixbuf-2.0-dev libffi-dev libpq-dev pkg-config
+
+      - name: Install dependencies (root superset)
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          pip install -r requirements.txt
+          pip install pytest pytest-asyncio
+
+      - name: Compute this shard's test files (derived — never hand-listed)
+        if: steps.gate.outputs.run == 'true'
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: python3 mcp/noctusai/tools/noctus/dev/ci_shards.py --suite sw-backend --shard "$SHARD" --total "$SW_BACKEND_TOTAL_SHARDS"
+
+      - name: Run tests — social-wiring shard ${{ matrix.shard }}
+        if: steps.gate.outputs.run == 'true'
+        working-directory: products/social-wiring/backend
+        run: xargs -a /tmp/mcp-shard-files.txt pytest --tb=short -q
+
+  sw-backend-coverage:
+    # Independent proof that the shards above (0 in product-backend-tests, 1..N-1 in sw-backend-shards) are an
+    # exact partition of every social-wiring backend test file pytest would collect: none dropped, none doubled.
+    # The "all" side is discovered WITHOUT ci_shards.py (find, pytest's own default file patterns, anywhere under
+    # the backend dir), so a test file outside the splitter's globs fails here instead of silently never running.
+    # No pytest dependency, so it can never be green for the wrong reason. This is the gate for the sharding.
+    name: Product Backend Tests (pytest) — shard coverage proof (social-wiring)
+    needs: changes
+    if: needs.changes.outputs.run_heavy == 'true' && !contains(needs.changes.outputs.asleep_matrix, '"social-wiring"')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5  # measured p95/max over recent green runs — KB § PATTERNS/devops/merge-queue.md § Job timeouts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Prove the shards union back to the full file set
+        run: |
+          set -euo pipefail
+          B=products/social-wiring/backend
+          (cd "$B" && find . -type f \( -name 'test_*.py' -o -name '*_test.py' \) -not -path './node_modules/*' | sed 's|^\./||' | LC_ALL=C sort -u) > /tmp/all.txt
+          TOTAL=$(wc -l < /tmp/all.txt)
+          if [ "$TOTAL" -lt 500 ]; then
+            echo "::error::only $TOTAL test file(s) discovered — refusing to prove coverage over nothing"
+            exit 1
+          fi
+
+          : > /tmp/union.txt
+          for shard in $(seq 0 $((SW_BACKEND_TOTAL_SHARDS - 1))); do
+            python3 mcp/noctusai/tools/noctus/dev/ci_shards.py --suite sw-backend --shard "$shard" --total "$SW_BACKEND_TOTAL_SHARDS" --list | grep -v '^shard ' >> /tmp/union.txt
+          done
+          # a file listed by two shards would survive `sort -u`; count lines first
+          if [ "$(wc -l < /tmp/union.txt)" -ne "$TOTAL" ]; then
+            echo "::error::a social-wiring test file is assigned to more than one shard (or dropped): $(wc -l < /tmp/union.txt) assigned vs $TOTAL on disk"
+            exit 1
+          fi
+          LC_ALL=C sort -u /tmp/union.txt -o /tmp/union.txt
+          if ! diff -q /tmp/all.txt /tmp/union.txt >/dev/null; then
+            echo "::error::shard coverage mismatch — the union of the social-wiring backend shards does not equal the test files on disk"
+            diff /tmp/all.txt /tmp/union.txt || true
+            exit 1
+          fi
+
+          # The shard jobs must also EXIST: one job per shard number, or part of the suite never runs.
+          python3 - <<'PY'
+          import os, re, sys
+          total = int(os.environ["SW_BACKEND_TOTAL_SHARDS"])
+          wf = open(".github/workflows/test.yml", encoding="utf-8").read()
+          m = re.search(r"^  sw-backend-shards:.*?matrix:\s*\n\s*shard:\s*\[([^\]]*)\]", wf, re.S | re.M)
+          shards = sorted(int(x) for x in re.findall(r"\d+", m.group(1))) if m else []
+          want = list(range(1, total))
+          if shards != want:
+              print(f"::error::sw-backend-shards matrix is {shards}, but SW_BACKEND_TOTAL_SHARDS={total} needs {want} (shard 0 runs in product-backend-tests)")
+              sys.exit(1)
+          PY
+          echo "OK: $TOTAL test files, each in exactly one of $SW_BACKEND_TOTAL_SHARDS shards"
 
   seed-backend-tests:
     # The SHARED-LIBRARY half of the backend suite — `noctusai_lib`

@@ -95,3 +95,58 @@ def test_workflow_calls_the_splitter():
     assert '--shard "$SHARD" --total "$MCP_TEST_TOTAL_SHARDS"' in wf
     assert "i % MCP_TEST_TOTAL_SHARDS" not in wf
     assert json.loads(TABLE.read_text())["seconds"]
+
+
+# --- sw-backend suite (products/social-wiring/backend) -------------------------------------------------
+SW_TOTAL = 3
+
+
+def _sw_files() -> list[str]:
+    cwd, globs, isolated, _floor, _table = ci_shards.SUITES["sw-backend"]
+    assert isolated is None
+    return ci_shards.list_test_files(REPO / cwd, globs)
+
+
+def _sw_table() -> dict[str, float]:
+    return ci_shards.load_table(REPO / ci_shards.SUITES["sw-backend"][4])
+
+
+def test_sw_backend_partition_complete_and_disjoint():
+    files = _sw_files()
+    shards = ci_shards.split(files, _sw_table(), SW_TOTAL, None)
+    flat = [f for s in shards for f in s]
+    assert sorted(flat) == sorted(files)
+    assert len(flat) == len(set(flat))
+
+
+def test_sw_backend_files_are_what_pytest_collects_on_disk():
+    # the workflow's coverage proof discovers files with `find` (pytest's default patterns); the splitter must agree
+    root = REPO / "products/social-wiring/backend"
+    on_disk = sorted(
+        str(p.relative_to(root)) for p in list(root.rglob("test_*.py")) + list(root.rglob("*_test.py"))
+        if p.is_file() and "node_modules" not in p.parts
+    )
+    assert sorted(_sw_files()) == on_disk
+
+
+def test_sw_backend_shards_are_balanced():
+    files, table = _sw_files(), _sw_table()
+    loads = ci_shards.shard_loads(ci_shards.split(files, table, SW_TOTAL, None), table)
+    assert max(loads) <= 1.05 * (sum(loads) / SW_TOTAL)
+
+
+def test_sw_backend_table_covers_most_files():
+    files = _sw_files()
+    assert len(set(files) & set(_sw_table())) >= 0.8 * len(files), "sw-backend-test-durations.json is stale; refresh it"
+
+
+def test_sw_backend_cli_lists_every_shard_exactly_once():
+    got: list[str] = []
+    for k in range(SW_TOTAL):
+        out = subprocess.run(
+            [sys.executable, str(REPO / "mcp/noctusai/tools/noctus/dev/ci_shards.py"), "--suite", "sw-backend",
+             "--shard", str(k), "--total", str(SW_TOTAL), "--list", "--repo-root", str(REPO)],
+            check=True, capture_output=True, text=True,
+        ).stdout
+        got += [ln for ln in out.splitlines() if ln.endswith(".py")]
+    assert sorted(got) == sorted(_sw_files())
