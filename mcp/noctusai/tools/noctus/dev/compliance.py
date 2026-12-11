@@ -16941,6 +16941,69 @@ _GUARD_UNIQUE_INDEX_RE = re.compile(
 #: plausible, not yet built). NOC-REMEDIATE[rls-guard-probes]: build a role/
 #: JWT-impersonation seam for RLS-policy behaviour probes — 2026-09-18.
 _GUARD_PROBE_ALLOWLIST: tuple[tuple[str, str, str], ...] = (
+    # core 133 (suporte-tickets-v1): the ticket tables' CHECKs are vocabulary lists / length-and-range bounds only (no cross-column
+    # logic). Vocabularies are pinned to noctusai_lib.domain.suporte.lifecycle by products/core/backend/tests/test_migration_suporte.py;
+    # the bounds mirror the pydantic bodies (extra=forbid, max_length) that refuse first; the migration is unapplied (no live constraint to probe yet).
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_estado_valido",
+        "Vocabulary-only CHECK (ESTADOS); values pinned to the lifecycle constants by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_origem_valida",
+        "Vocabulary-only CHECK (ORIGENS); values pinned to the lifecycle constants by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_categoria_valida",
+        "Vocabulary-only CHECK (CATEGORIAS); values pinned to the lifecycle constants by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_prioridade_valida",
+        "Vocabulary-only CHECK (PRIORIDADES); values pinned to the lifecycle constants by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_motivo_resolucao_valido",
+        "Vocabulary-only CHECK (MOTIVOS_RESOLUCAO); values pinned to the lifecycle constants by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_motivo_fechamento_valido",
+        "Vocabulary-only CHECK (MOTIVOS_FECHAMENTO); values pinned to the lifecycle constants by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_mensagens_autor_tipo_valido",
+        "Vocabulary-only CHECK (autor_tipo literals); values pinned to the lifecycle constants by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_titulo_valido",
+        "Length/range-only CHECK mirrored by the pydantic body bounds (refused with 422 before the insert) and pinned by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_descricao_valida",
+        "Length/range-only CHECK mirrored by the pydantic body bounds (refused with 422 before the insert) and pinned by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_nota_valida",
+        "Length/range-only CHECK mirrored by the pydantic body bounds (refused with 422 before the insert) and pinned by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_comentario_valido",
+        "Length/range-only CHECK mirrored by the pydantic body bounds (refused with 422 before the insert) and pinned by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_mensagens_conteudo_valido",
+        "Length/range-only CHECK mirrored by the pydantic body bounds (refused with 422 before the insert) and pinned by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
     # social-wiring 403 (processos rev6): two vocabulary-only CHECKs WIDENED (permissao += 'processos.dono', documento tipo += 'contrato').
     # Pure value lists written from the service's fixed literals (identidade.CAPACIDADES / schemas.DocumentoIn); the constraint is
     # re-created by lookup in the file and pinned by tests/modules/processos/test_rev6_regras.py::test_migration_403_*; unapplied, so

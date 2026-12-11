@@ -180,3 +180,7 @@ cd products/assistant/frontend && npm run dev
 ```
 
 - **Processos: Arquivar / Desarquivar (2026-12-10).** The owner's item in "Mais acoes" of the case page (shown when the server says `pode.arquivar` / `pode.desarquivar`, also on ended cases): a required reason, then a toast and back to the list; an archived case offers "Desarquivar" (`processo_arquivado` / `processo_desarquivado`).
+
+## Suporte (chamados)
+
+Cada usuário pode abrir chamados de suporte (botão "Abrir chamado" no chat de ajuda ou página "Meus chamados"). Os chamados vivem no Core (`public.suporte_chamados`, migration `suporte_chamados`), e este produto monta a API `/api/suporte/*` e o chat `/api/ajuda/*` do organ seed `noctusai_lib.domain.suporte`. Contrato: `project-history/plans/suporte/CONTRACT-suporte-chamados.md`.
