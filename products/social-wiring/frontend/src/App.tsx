@@ -170,6 +170,8 @@ const ConversasAdministrativo = lazyWithReload(() => import("@/features/whatsapp
 const ConversasMarketing = lazyWithReload(() => import("@/features/whatsapp-chat/pages/ConversasMarketing"));
 
 
+const Chamados = lazyWithReload(() => import("@/pages/Chamados"));
+
 const BaseLayout = createProductLayout({
   brandIcon: Share2,
   brandTitle: "Social Wiring",
@@ -181,6 +183,14 @@ const BaseLayout = createProductLayout({
   NotificationBell: infra.NotificationBell,
   useLayoutEnrichment: useSocialWiringLayoutEnrichment,
   fetchFronts: () => api.get<FrontsMe>('/api/frentes/me'),
+  // Help bubble + "Abrir chamado" (seed Suporte organ) on every authenticated page: /api/ajuda/chat + /api/suporte.
+  helpChat: {
+    title: "Assistente Social Wiring",
+    getBaseUrl: () => import.meta.env.VITE_BACKEND_API_URL ?? "",
+    getAuthToken: infra.getAuthToken,
+    suporteApi: api,
+    starters: ["Como crio um roteiro?", "Como envio um lote de fotos para edição?", "Onde vejo meus leads?"],
+  },
 });
 
 // The floating WhatsApp windows (`<WhatsAppButton/>` anywhere opens one) live above every page: ONE dock, mounted here.
@@ -222,6 +232,7 @@ export default createProductApp({
     // Legacy /email-marketing repointed at EmailCampanhas (vestigial EmailMarketing.tsx stays but is unrouted)
     { path: "/email-marketing", component: EmailCampanhas },
     { path: "/contatos", component: Contatos },
+    { path: "/chamados", component: Chamados },
     { path: "/leads", component: Leads },
     { path: "/campanhas", component: Campanhas },
     { path: "/funil", component: FunilVendas },
