@@ -535,6 +535,48 @@ def cancel(ctx: BillingContext, row: dict[str, Any], *, at_period_end: bool) -> 
     return apply_status(ctx, row, "canceled").subscription
 
 
+OPEN_STATUSES = ("incomplete", "trial", "active", "past_due", "grace")
+
+
+def cancel_for_org(
+    ctx: BillingContext,
+    *,
+    org_id: str,
+    subscription_id: Optional[str],
+    at_period_end: bool,
+) -> Optional[dict[str, Any]]:
+    """The customer's own cancel: pick the org's open managed subscription, cancel it.
+
+    Returns None when the org has no open MANAGED subscription (the caller
+    may then fall back to a pre-050 row). `subscription_id` disambiguates an
+    org that holds one subscription per product; without it more than one
+    open row is a 409, never a guess. Another org's id is a 404.
+    """
+    # postgrest-unbounded-ok: one org's OPEN subscriptions — a handful at most (one per product).
+    rows = (
+        ctx.db.table("subscriptions")
+        .select("*")
+        .eq("org_id", org_id)
+        .eq("automation_managed", True)
+        .in_("status", list(OPEN_STATUSES))
+        .execute()
+        .data
+        or []
+    )
+    if subscription_id is not None:
+        rows = [r for r in rows if str(r["id"]) == str(subscription_id)]
+        if not rows:
+            raise BillingError("Assinatura não encontrada.", status_code=404)
+    if not rows:
+        return None
+    if len(rows) > 1:
+        raise BillingError(
+            "Esta organização tem mais de uma assinatura em andamento; informe qual cancelar.",
+            status_code=409,
+        )
+    return cancel(ctx, rows[0], at_period_end=at_period_end)
+
+
 def schedule_stripe_cancel(ctx: BillingContext, mode: str, gateway_subscription_id: str) -> None:
     """`cancel_at_period_end` on Stripe (not in the seed `PaymentGateway`
     Protocol; it is a `CustomerBilling` operation). A vendor failure surfaces
@@ -681,7 +723,9 @@ __all__ = [
     "add_cycle",
     "apply_status",
     "book_fee",
+    "OPEN_STATUSES",
     "cancel",
+    "cancel_for_org",
     "ensure_license",
     "find_by_gateway_id",
     "get_subscription",
