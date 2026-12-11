@@ -58,6 +58,7 @@ from app.modules.card_hub.schemas import (
     TermosNegocioPutBody,
 )
 from app.modules.imovel_hub.busca_service import canonical
+from app.services import assistant_valor_service as metrica
 from app.services import table_reads
 from app.services.documento_store import now_iso
 
@@ -742,6 +743,10 @@ def aceitar(
             "updated_por": str(actor) if actor else None,
         })
         passos.append(_passo("status", "ok"))
+        metrica.registrar_seguro(  # the value metric (migration 420): recorded once the accepted status stands
+            client, org_id, "assistant_valor_proposta", {"proposta_id": str(proposta_id), "tipo": metrica.PROPOSTA_ACEITA},
+            lambda: metrica.registrar_proposta(client, org_id, metrica.PROPOSTA_ACEITA, row),
+        )
     except Exception as exc:  # noqa: BLE001
         passos.append(_passo("status", "erro", _mensagem_de(exc)))
         passos += [

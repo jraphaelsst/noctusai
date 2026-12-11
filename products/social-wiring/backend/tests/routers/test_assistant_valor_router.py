@@ -59,6 +59,7 @@ def _como(ctx, *, org_admin=True, platform_admin=False):
         get_org_admin_check: lambda: (lambda _ctx, _req: org_admin),
         get_platform_admin_check: lambda: (lambda _uid: platform_admin),
         r.get_valor_client: lambda: db,
+        r.get_valor_core_client: lambda: db,
     }
     if ctx is not None:
         ov[get_auth_context] = lambda: ctx
@@ -128,3 +129,37 @@ def test_default_window_is_accepted_and_bad_windows_are_422():
         r = c.get(f"{URL}?desde=2025-01-01&ate=2026-12-01")
         assert r.status_code == 422 and r.json()["error"]["code"] == "janela_longa_demais"
         assert c.get(f"{URL}?desde=lixo").status_code == 422
+
+
+# ── GET /api/assistant/valor/funil ──────────────────────────────────────────
+FUNIL = "/api/assistant/valor/funil"
+
+
+def test_funil_no_credential_is_401(anon_client):
+    assert anon_client.get(FUNIL).status_code == 401
+    assert anon_client.get(f"{FUNIL}?{Q}&dimensao=origem").status_code == 401
+
+
+def test_funil_person_not_org_admin_is_403():
+    with _como(PESSOA, org_admin=False) as c:
+        assert c.get(f"{FUNIL}?{Q}").status_code == 403
+
+
+def test_funil_org_admin_naming_another_org_is_403():
+    with _como(PESSOA) as c:
+        assert c.get(f"{FUNIL}?{Q}&org_id={OTHER}").status_code == 403
+
+
+def test_funil_bad_dimension_and_bad_window_are_422():
+    with _como(PESSOA) as c:
+        assert c.get(f"{FUNIL}?{Q}&dimensao=cor").status_code == 422
+        assert c.get(f"{FUNIL}?desde=2026-12-07&ate=2026-12-01").status_code == 422
+
+
+def test_funil_org_admin_gets_the_funnel_of_their_org():
+    with _como(PESSOA) as c:
+        r = c.get(f"{FUNIL}?{Q}&dimensao=nenhuma")
+    assert r.status_code == 200
+    d = r.json()["data"]
+    assert d["org_id"] == str(ORG) and d["dimensao"] == "nenhuma" and d["linhas"] == []
+    assert d["total"]["leads"] == 0 and d["total"]["taxas"]["qualificacao"] is None
