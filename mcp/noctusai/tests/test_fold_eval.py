@@ -253,9 +253,10 @@ class TestToolEntry:
         out = mod.fold_eval(action="run", task="secc-proof-health", worktree_path=str(REPO_MANIFEST.parents[2]))
         assert out["status"] == "planned" and out["would_run"] == 1
 
-    def test_batch_over_the_cap_is_refused_whole(self):
+    def test_batch_over_the_cap_is_refused_whole(self, tmp_path):
+        ex = functools.partial(mod._default_executor, deps=mod.Deps(store=tmp_path / "empty-store"))
         out = mod.fold_eval(action="batch", confirm=True, repeats=2, configs=["A", mod.CONFIG_B], max_runs=3,
-                            worktree_path=str(REPO_MANIFEST.parents[2]))
+                            executor=ex, worktree_path=str(REPO_MANIFEST.parents[2]))
         assert out["ok"] is False and "max_runs" in out["error"]
 
     def test_unknown_config_refused(self):
@@ -285,3 +286,144 @@ class TestToolEntry:
 
         mod.register(_Server())
         assert seen["name"] == "noctus.dev.fold_eval" and "TODO" not in seen["description"]
+
+
+class TestResumableBatch:
+    """Owner standing order 2026-12-10: a killed batch restarts itself, resumes, never redoes valid work."""
+
+    @staticmethod
+    def _setup(repo, tmp_path, calls, *, timed_out=False, trials=None):
+        r, task = repo
+        manifest = {"configs": {}, "tasks": [{**task, "request_source": "test"}]}
+        mp = r / "project-history" / "fold-eval"
+        mp.mkdir(parents=True)
+        (mp / "manifest.json").write_text(json.dumps(manifest))
+        store = tmp_path / "store"
+        trials = trials if trials is not None else []
+        base = _fake_run(calls, edit=True)
+
+        def run(argv, *, cwd, timeout=120, env=None, stdout_path=None):
+            out = base(argv, cwd=cwd, timeout=timeout, env=env, stdout_path=stdout_path)
+            if timed_out and argv[0] == "claude" and stdout_path is not None:
+                return {**out, "rc": 124, "timed_out": True}
+            return out
+        deps = mod.Deps(run=run, store=store, usage=lambda *a: {"tokens_total": 1},
+                        trial=lambda action, **kw: trials.append((action, kw)) or {"ok": True},
+                        now=lambda: datetime.now(timezone.utc))
+        return r, store, trials, functools.partial(mod._default_executor, deps=deps)
+
+    @staticmethod
+    def _seed(store: Path, name: str, **result):
+        d = store / name
+        d.mkdir(parents=True)
+        (d / "stream.jsonl").write_text("{}")
+        if result:
+            (d / "result.json").write_text(json.dumps(result))
+        return d
+
+    def _batch(self, ex, r, **kw):
+        return mod.fold_eval(action="batch", confirm=True, executor=ex, worktree_path=str(r), configs=["A"],
+                             repeats=1, max_runs=kw.pop("max_runs", 5), judge=False, **kw)
+
+    def test_valid_result_is_skipped_nothing_is_run(self, repo, tmp_path):
+        calls = []
+        r, store, trials, ex = self._setup(repo, tmp_path, calls)
+        self._seed(store, "demo-A-r1-20261210T000000", slug="demo", config="A", repeat=1, wall_s=50, run_ok=True)
+        out = self._batch(ex, r)
+        assert out["ok"] and out["runs"] == [] and out["resume"]["skipped_valid"] == 1
+        assert calls == []
+
+    def test_run_dir_with_a_stream_but_no_result_is_marked_killed_and_rerun(self, repo, tmp_path):
+        calls = []
+        r, store, trials, ex = self._setup(repo, tmp_path, calls)
+        self._seed(store, "demo-A-r1-20261210T000000")
+        out = self._batch(ex, r)
+        assert out["resume"]["invalidated_killed"] == ["_invalid-killed-demo-A-r1-20261210T000000"]
+        assert (store / "_invalid-killed-demo-A-r1-20261210T000000" / "stream.jsonl").exists()
+        assert len(out["runs"]) == 1 and len(calls) == 1
+
+    def test_old_result_that_hit_the_timeout_is_marked_timeout_and_rerun(self, repo, tmp_path):
+        calls = []
+        r, store, trials, ex = self._setup(repo, tmp_path, calls)
+        self._seed(store, "demo-A-r1-20261210T000000", slug="demo", config="A", repeat=1, wall_s=1800.4)
+        out = self._batch(ex, r, timeout_s=1800)
+        assert out["resume"]["invalidated_timeout"] == ["_invalid-timeout-demo-A-r1-20261210T000000"]
+        assert len(out["runs"]) == 1
+
+    def test_a_run_that_times_out_now_records_it_and_is_voided(self, repo, tmp_path):
+        r, store, trials, ex = self._setup(repo, tmp_path, [], timed_out=True)
+        out = self._batch(ex, r)
+        run = out["runs"][0]
+        assert run["timed_out"] is True and run["invalidated"] == "timeout"
+        assert Path(run["result_path"]).parent.name.startswith("_invalid-timeout-")
+        assert json.loads(Path(run["result_path"]).read_text())["timed_out"] is True
+        assert mod.load_results(store) == []  # report ignores it
+
+    def test_rerun_forces_and_supersedes_the_earlier_valid_result(self, repo, tmp_path):
+        calls = []
+        r, store, trials, ex = self._setup(repo, tmp_path, calls)
+        self._seed(store, "demo-A-r1-20261210T000000", slug="demo", config="A", repeat=1, wall_s=5)
+        out = self._batch(ex, r, rerun=True)
+        assert out["resume"]["superseded"] == ["_invalid-superseded-demo-A-r1-20261210T000000"]
+        assert len(out["runs"]) == 1 and len(mod.load_results(store)) == 1
+
+    def test_max_runs_caps_only_the_work_still_to_do(self, repo, tmp_path):
+        r, store, trials, ex = self._setup(repo, tmp_path, [])
+        self._seed(store, "demo-A-r1-20261210T000000", slug="demo", config="A", repeat=1, wall_s=5)
+        out = self._batch(ex, r, max_runs=1)
+        assert out["ok"] and out["status"] == "ran"
+        over = mod.fold_eval(action="batch", confirm=True, executor=ex, worktree_path=str(r), configs=["A"],
+                             repeats=3, max_runs=1, judge=False)
+        assert over["ok"] is False and "max_runs" in over["error"] and over["would_skip_valid"] == 1
+        assert not list(store.glob("_invalid-*"))  # a refused batch mutates nothing
+
+    def test_plan_is_read_only_and_reports_the_resume(self, repo, tmp_path):
+        r, store, trials, ex = self._setup(repo, tmp_path, [])
+        self._seed(store, "demo-A-r1-20261210T000000")
+        out = mod.fold_eval(action="plan", executor=ex, worktree_path=str(r), configs=["A"], repeats=2)
+        assert out["would_run"] == 2 and out["would_invalidate_killed"] == ["demo-A-r1-20261210T000000"]
+        assert (store / "demo-A-r1-20261210T000000").exists()
+
+    def test_a_live_batch_lock_blocks_a_second_batch_without_touching_its_dirs(self, repo, tmp_path):
+        r, store, trials, ex = self._setup(repo, tmp_path, [])
+        self._seed(store, "demo-A-r1-20261210T000000")  # in flight in the other batch
+        holder = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        try:
+            (store / mod.LOCK_NAME).write_text(str(holder.pid))
+            out = self._batch(ex, r)
+        finally:
+            holder.kill()
+            holder.wait()
+        assert out["ok"] is False and "another fold-eval batch" in out["error"]
+        assert (store / "demo-A-r1-20261210T000000").exists()
+
+    def test_a_stale_lock_from_a_dead_pid_is_taken_over_and_released(self, repo, tmp_path):
+        r, store, trials, ex = self._setup(repo, tmp_path, [])
+        dead = subprocess.Popen([sys.executable, "-c", "pass"])
+        dead.wait()
+        store.mkdir(parents=True)
+        (store / mod.LOCK_NAME).write_text(str(dead.pid))
+        out = self._batch(ex, r)
+        assert out["ok"] and not (store / mod.LOCK_NAME).exists()
+
+    def test_a_resume_is_logged_to_method_trial(self, repo, tmp_path):
+        r, store, trials, ex = self._setup(repo, tmp_path, [])
+        self._seed(store, "demo-A-r1-20261210T000000")
+        out = self._batch(ex, r)
+        notes = [kw for a, kw in trials if a == "observe" and kw.get("signal") == "note"]
+        assert len(notes) == 1 and "skipped 0 valid" in notes[0]["text"] and "1 killed" in notes[0]["text"]
+        assert out["resume_telemetry"]["ok"] is True
+
+    def test_clean_store_logs_no_resume_note(self, repo, tmp_path):
+        r, store, trials, ex = self._setup(repo, tmp_path, [])
+        self._batch(ex, r)
+        assert not [1 for a, kw in trials if a == "observe" and kw.get("signal") == "note"]
+
+    def test_report_ignores_invalid_dirs(self, tmp_path):
+        store = tmp_path / "s"
+        for name, tot in (("ok-A-r1-x", 5), ("_invalid-killed-ok-A-r1-y", 9)):
+            (store / name).mkdir(parents=True)
+            (store / name / "result.json").write_text(json.dumps(
+                {"slug": "ok", "config": "A", "repeat": 1, "score": {"total": tot}, "scores": {"a": 2},
+                 "routing_verdict": {"hit": True}, "telemetry": {}, "wall_s": 1}))
+        assert len(mod.load_results(store)) == 1
