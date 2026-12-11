@@ -26,6 +26,10 @@ WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 MODE = "shadow"
 ALLOWED_SUBDIRS: dict[str, tuple[str, ...]] = {"product-designer": ("mockups",)}
 DEFAULT_SUBDIRS = ("spec",)
+# An advisor whose deliverable is a REPORT, not a spec, writes outside projects/<slug>/: repo-relative prefixes it
+# owns (its agent file names them) plus a private out-of-repo dir (`~/.noctusai/private/<agent>/`, never in git).
+ALLOWED_PREFIXES: dict[str, tuple[str, ...]] = {"consultor-de-erp": ("project-history/consultoria/",)}
+PRIVATE_DIR_AGENTS = frozenset({"consultor-de-erp"})
 _ADVISOR_RE = re.compile(r"\bADVISOR\b")
 
 
@@ -60,6 +64,13 @@ def _allowed(path: str, agent: str, roots: list[Path]) -> bool:
         return False
     if "scratchpad" in parts[:-1]:
         return True
+    if agent in PRIVATE_DIR_AGENTS and p.is_absolute():
+        private = PurePosixPath(str(Path.home())) / ".noctusai" / "private" / agent
+        try:
+            p.relative_to(private)
+            return len(p.parts) > len(private.parts)
+        except ValueError:
+            pass
     rel = p
     if p.is_absolute():
         rel = None
@@ -75,6 +86,9 @@ def _allowed(path: str, agent: str, roots: list[Path]) -> bool:
     # strip a leading `.claude/worktrees/<slug>/` so a worktree-relative spec path counts the same
     if len(rp) > 3 and rp[0] == ".claude" and rp[1] == "worktrees":
         rp = rp[3:]
+    rel_str = "/".join(rp)
+    if any(rel_str.startswith(pre) and len(rel_str) > len(pre) for pre in ALLOWED_PREFIXES.get(agent, ())):
+        return True
     subdirs = ALLOWED_SUBDIRS.get(agent, DEFAULT_SUBDIRS)
     return len(rp) >= 4 and rp[0] == "projects" and rp[2] in subdirs
 

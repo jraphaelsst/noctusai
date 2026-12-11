@@ -26,7 +26,21 @@ def _decide(agent, path, tool="Write"):
 
 
 def test_writers_are_derived_from_agent_files():
-    assert awg.advisor_writers(AGENTS) == {"product-manager", "product-architect", "product-designer"}
+    assert awg.advisor_writers(AGENTS) == {"product-manager", "product-architect", "product-designer",
+                                           "consultor-de-erp"}
+
+
+def test_report_advisor_writes_its_report_paths_only():
+    home = str(awg.Path.home())
+    assert _decide("consultor-de-erp", "project-history/consultoria/2026-12/auditoria.md") is None
+    assert _decide("consultor-de-erp", f"{REPO_ROOT}/.claude/worktrees/w/project-history/consultoria/x.md") is None
+    assert _decide("consultor-de-erp", f"{home}/.noctusai/private/consultor-de-erp/one/registro.md") is None
+    for bad in ("products/core/backend/app/main.py", "project-history/juridico/x.md", "CLAUDE.md",
+                f"{home}/.noctusai/private/other-agent/x.md", f"{home}/.noctusai/private/consultor-de-erp",
+                "project-history/consultoria/../../CLAUDE.md"):
+        assert _decide("consultor-de-erp", bad), bad
+    # the prefix table is per agent: a spec advisor does not inherit it
+    assert _decide("product-manager", "project-history/consultoria/x.md")
 
 
 @pytest.mark.parametrize("agent", ["product-manager", "product-architect"])
