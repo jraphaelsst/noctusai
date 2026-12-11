@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from typing import Any, Callable
+from uuid import UUID
 
 from noctusai_lib.api import scheduler as seed_scheduler
 
@@ -19,6 +20,7 @@ JOB_MATCHING, CRON_MATCHING = "permutas_matching_diario", "40 6 * * *"
 
 def rodar(admin: Any, orgs: list[str]) -> dict[str, dict]:
     """Sync + full scan per org. One org failing is logged and the rest still run."""
+    from app.modules.permutas import criterios
     from app.modules.permutas import service as svc
     from app.modules.permutas.vista_sync import sincronizar_vista
 
@@ -26,6 +28,8 @@ def rodar(admin: Any, orgs: list[str]) -> dict[str, dict]:
     for org in orgs:
         try:
             sync = sincronizar_vista(admin, org)
+            # The owners' free text first, only rows whose text changed; a failure is reported, not fatal.
+            leitura = asyncio.run(criterios.extrair_antes_de_gerar(admin, UUID(str(org))))
             r = svc.gerar_matches(admin, org)
         except Exception as exc:  # noqa: BLE001 -- logged loud per org; tomorrow's run retries
             logger.error("permutas daily: org=%s failed: %s", org, exc, exc_info=True)
@@ -36,6 +40,7 @@ def rodar(admin: Any, orgs: list[str]) -> dict[str, dict]:
             "gravados": r["gravados"],
             "removidos_obsoletos": r["removidos_obsoletos"],
             "indisponiveis": len(r["imoveis_indisponiveis"]),
+            "criterios": leitura,
         }
     return saida
 
