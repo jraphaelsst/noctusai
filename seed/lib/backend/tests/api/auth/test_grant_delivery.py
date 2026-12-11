@@ -95,3 +95,34 @@ class TestFactory:
 
     def test_real_when_requested_even_in_deploy(self):
         assert isinstance(make_grant_delivery(real=True, deploy_context=True), HttpGrantDelivery)
+
+
+# ── per-agent grants: the sender names the agent on PUT and on DELETE ───────────────────────────────────────────
+def test_real_put_and_delete_carry_agent_key_as_a_query_param():
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, str(request.url), request.read()))
+        return httpx.Response(204)
+
+    real = _real(handler)
+    real.deliver("social-wiring", "agents", GrantPayload(credential="noc_secret12", agent_key="bia"), delivery_token="t")
+    assert real.revoke("social-wiring", "agents", delivery_token="t", agent_key="bia") is True
+    assert seen[0][:2] == ("PUT", "https://sw.example/api/platform/grants/agents?agent_key=bia")
+    assert seen[1][:2] == ("DELETE", "https://sw.example/api/platform/grants/agents?agent_key=bia")
+    assert b"agent_key" not in seen[0][2]  # never a body field: a receiver that forbids extras must not 422
+
+
+def test_real_without_agent_key_keeps_the_legacy_urls():
+    seen = []
+    real = _real(lambda r: (seen.append(str(r.url)) or httpx.Response(204)))
+    real.deliver("social-wiring", "agents", GrantPayload(credential="noc_secret12"), delivery_token="t")
+    real.revoke("social-wiring", "agents", delivery_token="t")
+    assert seen == ["https://sw.example/api/platform/grants/agents"] * 2
+
+
+def test_fake_records_the_agent_key():
+    fake = FakeGrantDelivery()
+    fake.deliver("assistant", "agents", GrantPayload(credential="noc_abc12345", agent_key="bia"), delivery_token="t1")
+    fake.revoke("assistant", "agents", delivery_token="t2", agent_key="bia")
+    assert [c.agent_key for c in fake.calls] == ["bia", "bia"]

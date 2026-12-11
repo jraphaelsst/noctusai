@@ -19,7 +19,7 @@ from typing import Any, Callable, Mapping
 from uuid import UUID
 
 from noctusai_lib.api.auth.grants import GrantDelivery, GrantDeliveryError, GrantPayload
-from noctusai_lib.api.auth.session import GRANT_RECEIVE_SCOPE, MintedApiToken, ProductTokenAdmin
+from noctusai_lib.api.auth.session import GRANT_RECEIVE_SCOPE, MintedApiToken, ProductTokenAdmin, grant_agent_scope
 from noctusai_lib.security.api_keys import (
     EncryptionNotConfigured,
     delete_api_key,
@@ -295,11 +295,12 @@ class GrantService:
                 raise _Stage("store_tools") from exc
         delivery_token = self._mint(
             spec.schema, minted, "delivery", "mint_delivery",
-            org_id=org_id, label=f"entrega de grant · {grant.agent_key}", scopes=[GRANT_RECEIVE_SCOPE],
+            org_id=org_id, label=f"entrega de grant · {grant.agent_key}",
+            scopes=[GRANT_RECEIVE_SCOPE, grant_agent_scope(grant.agent_key)],  # bound to THIS agent
             expires_at=self._clock() + DELIVERY_TOKEN_TTL, issuer=GRANT_ISSUER, minted_by=actor,
         )
         payload = GrantPayload(
-            credential=channel.secret, agent_id=str(agent_id),
+            credential=channel.secret, agent_id=str(agent_id), agent_key=grant.agent_key,
             metadata={
                 "grant_id": str(grant.id), "agent_key": grant.agent_key, "token_prefix": channel.info.prefix,
                 "scopes": list(GRANT_CHANNEL_SCOPES),
@@ -373,8 +374,8 @@ class GrantService:
 
     def _notify_product_revoked(self, spec: GrantEntry, grant: Grant) -> None:
         """Best-effort DELETE on the product (it sees 401 once its credential is revoked anyway). Needs its own
-        one-shot delivery token; any failure here is logged, never raised. An entry whose product keeps one credential
-        row cannot be told apart in a ``DELETE`` (``GrantEntry.notifies_revoke``): it sends none."""
+        one-shot delivery token bound to the agent; any failure here is logged, never raised. An entry whose product keeps
+        ONE credential row ignores the agent in a ``DELETE`` (``GrantEntry.notifies_revoke``): it sends none."""
         if not spec.notifies_revoke:
             logger.info("agents.grants.product_revoke_skipped grant_id=%s product=%s agent_key=%s reason=delete_names_no_agent",
                         grant.id, spec.slug, grant.agent_key)
@@ -383,10 +384,11 @@ class GrantService:
         try:
             token = self._mint(
                 spec.schema, minted, "delivery", "mint_delivery",
-                org_id=grant.org_id, label=f"revogação de grant · {grant.agent_key}", scopes=[GRANT_RECEIVE_SCOPE],
+                org_id=grant.org_id, label=f"revogação de grant · {grant.agent_key}",
+                scopes=[GRANT_RECEIVE_SCOPE, grant_agent_scope(grant.agent_key)],
                 expires_at=self._clock() + DELIVERY_TOKEN_TTL, issuer=GRANT_ISSUER,
             )
-            if not self._delivery.revoke(spec.slug, GRANT_ISSUER, delivery_token=token.secret):
+            if not self._delivery.revoke(spec.slug, GRANT_ISSUER, delivery_token=token.secret, agent_key=grant.agent_key):
                 logger.warning("agents.grants.product_revoke_not_acknowledged grant_id=%s product=%s", grant.id, spec.slug)
         except Exception as exc:
             logger.warning("agents.grants.product_revoke_failed grant_id=%s product=%s error=%s",

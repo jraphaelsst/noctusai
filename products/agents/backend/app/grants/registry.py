@@ -24,7 +24,7 @@ from typing import Iterable, Mapping
 
 from app.clients.social_wiring import CRIACAO_TOOLS_TOKEN_KEY, JULIA_TOOLS_TOKEN_KEY
 from app.dependencies import GRANT_CHANNEL_TOKEN_SCOPES
-from noctusai_lib.api.auth.session import GRANT_RECEIVE_SCOPE, TokenScopeAllowList
+from noctusai_lib.api.auth.session import GRANT_RECEIVE_SCOPE, TokenScopeAllowList, grant_agent_scope
 
 __all__ = [
     "GRANT_CHANNEL_SCOPES",
@@ -124,12 +124,10 @@ class GrantEntry:
 
     @property
     def notifies_revoke(self) -> bool:
-        """Whether revoke may send the product's best-effort ``DELETE``. The seed ``GrantDelivery.revoke`` names no agent, so
-        a ``DELETE`` drops the product's legacy row: only the legacy entry may send it.
-        NOC-REMEDIATE[grant-revoke-agent-key]: carry ``agent_key`` on the seed ``GrantDelivery.revoke`` + the
-        ``platform_grants_router`` DELETE so every entry notifies; until then a non-legacy entry's product learns of the
-        revoke through the 401 its now-revoked credential gets -- 2026-11-30."""
-        return self.legacy_receiver_row
+        """Whether revoke may send the product's best-effort ``DELETE``. The DELETE names the agent (``?agent_key=``), which
+        only a per-agent receiver reads; a single-row (legacy) receiver ignores it and drops its one row, so there only the
+        legacy entry may send it. Any other entry's product learns of the revoke through the 401 its credential then gets."""
+        return self.product.receiver_multi_agent or self.legacy_receiver_row
 
     def __post_init__(self) -> None:
         if not _AGENT_KEY.match(self.agent_key):
@@ -143,7 +141,11 @@ class GrantEntry:
 SOCIAL_WIRING = GrantProduct(slug="social-wiring", label="Social Wiring", schema="social_wiring", channel_issuer="social-wiring")
 #: The owner's personal WhatsApp line. It only RECEIVES the channel token (receiver sink: ``assistant`` migration 023 +
 #: ``app/services/agents_grant.py``); agents never calls it back, so there is no tools token / secret.
-ASSISTANT = GrantProduct(slug="assistant", label="Assistant", schema="assistant", channel_issuer="assistant")
+#: Its receiver keeps one row PER AGENT (migration 026 + ``AgentGrantStore``), so a second agent (Bia) is granted beside the
+#: WhatsApp assistant without touching its row.
+ASSISTANT = GrantProduct(
+    slug="assistant", label="Assistant", schema="assistant", channel_issuer="assistant", receiver_multi_agent=True,
+)
 
 #: Generic process-agent tools (ADR §C/§E): ONE scope for every process agent (SW ``POST /api/agentes/ferramentas/{nome}``;
 #: SW tells the agents apart by the token's ``principal_agent_id`` and checks each tool's front against that agent's
@@ -189,7 +191,7 @@ def _fixed_entries(prods: Mapping[str, GrantProduct]) -> list[GrantEntry]:
             tools_scope="social-wiring:criacao-tools", tools_label="agents · ferramentas diretor de criacao",
             tools_secret_name=CRIACAO_TOOLS_TOKEN_KEY,
         ),
-        GrantEntry(product=assistant, agent_key="assistente-pessoal", legacy_receiver_row=True),
+        GrantEntry(product=assistant, agent_key="assistente-pessoal"),
     ]
 
 
@@ -264,7 +266,8 @@ def grant_token_scopes(registry: Mapping[tuple[str, str], GrantEntry]) -> TokenS
     """STRICT allow-list of the scopes a grant over ``registry`` may mint (channel + each entry's tools scope + the
     delivery scope). The grant token admin refuses anything else (``UnknownTokenScopeError``)."""
     tools = sorted({e.tools_scope for e in registry.values() if e.tools_scope})
-    return TokenScopeAllowList([*GRANT_CHANNEL_SCOPES, GRANT_RECEIVE_SCOPE, *tools], strict=True)
+    bound = sorted({grant_agent_scope(e.agent_key) for e in registry.values()})  # a delivery token is bound to ITS agent
+    return TokenScopeAllowList([*GRANT_CHANNEL_SCOPES, GRANT_RECEIVE_SCOPE, *bound, *tools], strict=True)
 
 
 GRANT_TOKEN_SCOPES = grant_token_scopes(GRANT_ENTRIES)

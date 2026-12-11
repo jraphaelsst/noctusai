@@ -50,8 +50,9 @@ def assert_live_reply_config(s: Any = settings) -> None:
 
 
 async def agents_for(org_id: UUID):
-    """The org's agents access from its platform grant (`None` = no live grant). Blocking store read off the loop."""
-    return await anyio.to_thread.run_sync(lambda: agents_grant.acesso_do_org(org_id))
+    """The org's access for the WhatsApp assistant's OWN grant (`None` = no live grant for that agent; another agent's grant,
+    e.g. Bia's, never answers here). Blocking store read off the loop."""
+    return await anyio.to_thread.run_sync(lambda: agents_grant.acesso_do_org(org_id, agents_grant.AGENTE_ASSISTENTE_PESSOAL))
 
 
 def build_replier(connection_store_factory: Callable[[], Any], admin_client_factory: Callable[[], Any]) -> LiveReplier:

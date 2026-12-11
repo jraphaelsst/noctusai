@@ -13259,6 +13259,57 @@ END;
 )
 
 
+_ASSISTANT_AGENT_GRANTS_EVENTOS_TYPE_PROBE = GuardProbe(
+    id="assistant.agent_grants_eventos.event_type_vocabulary",
+    product="assistant",
+    schema="assistant",
+    guard_name="agent_grants_eventos_event_type_check",
+    kind="write_refusal",
+    migrations=("026_agent_grants_per_agent.sql",),
+    rationale=(
+        "The agent-grant event vocabulary is closed (concedido / rotacionado / revogado / agente_alterado): the owner's "
+        "grant-lifecycle metrics group by it, and 026 widened it so an agent change is its own event, never `rotacionado`. "
+        "Self-provisioning: one INSERT of a made-up event type inside the rolled-back transaction; no row is borrowed."
+    ),
+    sql=_constraint_refusal_probe(
+        setup_sql="",
+        op_sql="""
+    INSERT INTO assistant.agent_grants_eventos (org_id, event_type, agent_key)
+    VALUES ('noc-probe-org', 'bogus', 'noc-probe-agent');
+""",
+        sqlstate_condition="check_violation",
+        constraint_names=("agent_grants_eventos_event_type_check",),
+        what="an agent-grant event with an unknown event_type",
+    ),
+)
+
+
+_ASSISTANT_AGENT_GRANTS_PER_AGENT_UNIQUE_PROBE = GuardProbe(
+    id="assistant.agent_grants.per_agent_unique_index",
+    product="assistant",
+    schema="assistant",
+    guard_name="agent_grants_org_provider_agent_key_uq",
+    kind="state_assertion",
+    migrations=("026_agent_grants_per_agent.sql",),
+    rationale=(
+        "The per-agent grant store upserts on UNIQUE (org_id, provider, agent_key); without a valid 3-column unique index the "
+        "upsert fails (42P10) or a second agent's grant could duplicate the first. While the legacy PRIMARY KEY (org_id, "
+        "provider) still stands it refuses a duplicate triple first, so a refusal probe could only ever see the PK: this "
+        "asserts the index's presence and shape instead, and becomes a refusal probe when the contract migration drops the PK."
+    ),
+    sql=_state_assertion_probe(
+        select_count_sql=(
+            "SELECT count(*) INTO v_count FROM (SELECT 1) x WHERE NOT EXISTS ("
+            "SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
+            "WHERE c.relname = 'agent_grants_org_provider_agent_key_uq' AND c.relnamespace = 'assistant'::regnamespace "
+            "AND i.indisunique AND i.indisvalid AND i.indnatts = 3);"
+        ),
+        clean_message="assistant.agent_grants has a valid UNIQUE index on (org_id, provider, agent_key)",
+        violation_message_prefix="the per-agent unique index on assistant.agent_grants is missing or not unique/valid:",
+    ),
+)
+
+
 _ASSISTANT_AGENT_GRANTS_EVENTOS_APPEND_ONLY_PROBE = GuardProbe(
     id="assistant.agent_grants_eventos.append_only",
     product="assistant",
@@ -15490,6 +15541,8 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     _ASSISTANT_RESPOSTAS_EVENTOS_APPEND_ONLY_PROBE,
     _ASSISTANT_GOOGLE_EVENTOS_APPEND_ONLY_PROBE,
     _ASSISTANT_AGENT_GRANTS_EVENTOS_APPEND_ONLY_PROBE,
+    _ASSISTANT_AGENT_GRANTS_EVENTOS_TYPE_PROBE,
+    _ASSISTANT_AGENT_GRANTS_PER_AGENT_UNIQUE_PROBE,
     *_ASSISTANT_AI_OUTPUTS_PROBES,
     *_ASSISTANT_FEEDBACK_EVENTS_PROBES,
     *_ASSISTANT_LINE_EVENTS_PROBES,

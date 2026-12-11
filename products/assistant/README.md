@@ -119,8 +119,8 @@ row is committed, scheduled in the background so the webhook still acks WAHA at 
 **The agents credential is a platform grant, not env** (KB § PATTERNS/backend/platform-grants.md). `agents` mints the agent's
 personal channel token and DELIVERS it to `PUT /api/platform/grants/agents` (one-shot delivery token minted into
 `assistant.api_tokens`, scope `platform:grant-receive`; no token = strict 401); `app/services/agents_grant.py` stores it Fernet-encrypted
-in `assistant.agent_grants` (migration 023, tier:service, one row per org) with the agent key it names, and `DELETE` of the same
-route drops it. Every change appends an event to `assistant.agent_grants_eventos` (concedido | rotacionado | revogado; token prefix
+in `assistant.agent_grants` (migration 023, tier:service, one row per ORG AND AGENT since migration 026: `?agent_key=` names the agent, the delivery token is bound to it; `acesso_do_org(org, agent_key)` requires the key and the WhatsApp line pins `assistente-pessoal`) and `DELETE` of the same
+route (naming the agent) drops only that agent's row. Every change appends an event to `assistant.agent_grants_eventos` (concedido | rotacionado | revogado | agente_alterado; token prefix
 only) from a trigger. The base URL resolves from `PRODUCT_URL_AGENTS` like social-wiring. The live reply reads the org's grant per
 message: an org with **no live grant answers nobody** (one `erro_turno / sem_grant_agents` event), never a Fake, never a boot failure.
 Connect it in `agents` Studio, Conexoes da plataforma: agent `assistente-pessoal` -> product `assistant` -> the owner's org.

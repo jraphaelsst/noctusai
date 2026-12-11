@@ -17,6 +17,7 @@ See ``KB § PATTERNS/backend/platform-grants.md``.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Callable, Iterable, Optional
@@ -40,6 +41,20 @@ if TYPE_CHECKING:  # pragma: no cover
 # Scope of the one-shot token a control plane uses to deliver a grant.
 GRANT_RECEIVE_SCOPE = "platform:grant-receive"
 
+#: Scope that BINDS a delivery token to one agent (``platform:grant-agent:<agent_key>``). A receiver that keeps one
+#: credential row per agent (``create_platform_grants_router(require_agent_key=True)``) refuses a token bound to another
+#: agent (403 ``agent_not_allowed``) and an unbound one (403 ``agent_scope_missing``).
+GRANT_AGENT_SCOPE_PREFIX = "platform:grant-agent:"
+_AGENT_KEY_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+
+
+def grant_agent_scope(agent_key: str) -> str:
+    """The agent-binding scope for ``agent_key`` (validated: lowercase slug, 1-63 chars)."""
+    if not isinstance(agent_key, str) or not _AGENT_KEY_RE.match(agent_key):
+        raise ValueError("invalid agent_key for a grant scope")
+    return f"{GRANT_AGENT_SCOPE_PREFIX}{agent_key}"
+
+
 #: The ONLY issuer a platform service key may carry. Set server-side by the
 #: operator's mint path (``noctus.dev.platform_service_key`` / agents' Studio
 #: content-token route); the HTTP mint route never sets an issuer, and its
@@ -57,6 +72,7 @@ RESERVED_TOKEN_SCOPES = frozenset({PLATFORM_ADMIN_SCOPE})
 
 __all__ = [
     "ACCEPTED_TOKEN_PREFIXES",
+    "GRANT_AGENT_SCOPE_PREFIX",
     "GRANT_RECEIVE_SCOPE",
     "LEGACY_TOKEN_PREFIX",
     "NEW_TOKEN_PREFIX",
@@ -69,6 +85,7 @@ __all__ = [
     "RotatedToken",
     "TokenScopeAllowList",
     "UnknownTokenScopeError",
+    "grant_agent_scope",
     "has_api_token_prefix",
     "rotate_token",
 ]
