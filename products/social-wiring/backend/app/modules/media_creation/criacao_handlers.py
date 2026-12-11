@@ -29,6 +29,7 @@ from noctusai_lib.domain.media_production import (
     StepResult,
     vendor_credit_usd,
 )
+from noctusai_lib.integrations.llm import llm_usage_context, record_usage
 from noctusai_lib.integrations.motion_render import MotionRenderer, MotionRenderError
 from noctusai_lib.integrations.storage import StorageBackend
 from noctusai_lib.integrations.tts import TtsClient, TtsError, TtsNotConfigured, TtsRefused, TtsUpstreamError
@@ -228,6 +229,17 @@ def build_handlers(deps: CriacaoDeps) -> StepRegistry:
         custo: Optional[Decimal] = None
         if res.creditos_cobrados is not None and preco is not None:
             custo = vendor_credit_usd(res.creditos_cobrados, Decimal(str(preco)))
+        # The vendor charge also lands in the central AI-usage ledger (process
+        # ``corestudio.reel_voiceover``); unmeasured credits/price => flagged unpriced, never a guess.
+        with llm_usage_context(feature="corestudio.reel_voiceover", purpose=ctx.post_id, org_id=ctx.org_id):
+            await record_usage(
+                provider=VENDOR_TTS, model=e["modelo"], operation="tts",
+                prompt_tokens=None, completion_tokens=None, total_tokens=None,
+                cost_usd=float(custo) if custo is not None else None,
+                price_version="vendor_credits:plan_price" if custo is not None else None,
+                extra={"characters": res.caracteres, "credits": res.creditos_cobrados,
+                       "credits_source": res.creditos_fonte, "audio_s": res.audio_s},
+            )
         return StepResult(
             saida={
                 "audio_key": key, "audio_s": res.audio_s, "voice_id": voice_id, "consent_id": consent_id,

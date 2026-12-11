@@ -251,7 +251,7 @@ def refresh(
     # Capture the REAL provider token usage across the whole refresh batch
     # (ground truth for the cost ledger, not the MAX_CHUNK_CHARS//4 estimate).
     _usage = _ec.UsageAccumulator()
-    _restore_usage = _ec.install_capture_sink(_usage)
+    _restore_usage = _ec.install_capture_sink(_usage, "dev.code_embeddings_refresh")
 
     for src_path in targets:
         rel = str(src_path.relative_to(root))

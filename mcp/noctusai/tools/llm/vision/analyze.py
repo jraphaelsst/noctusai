@@ -97,13 +97,15 @@ async def analyze(payload: AnalyzeInput) -> AnalyzeOutput:
         assert payload.image_url is not None
         image = payload.image_url
 
-    description = await analyze_image(
+    from tools.noctus.dev._ai_usage_sink import attributed
+
+    description = await attributed("dev.llm.vision_analyze", analyze_image(
         image,
         payload.prompt,
         model=payload.model,
         provider=resolve_vision_provider(payload.provider, payload.org_id),
         org_id=payload.org_id,
-    )
+    ))
     return AnalyzeOutput(description=description.strip())
 
 

@@ -19,51 +19,51 @@ logger = logging.getLogger(__name__)
 
 from settings import REPO_ROOT  # noqa: E402  (path constant)
 
-_client = None
-_initialized = False
+_available: Optional[bool] = None
 
 
-def _get_client():
-    global _client, _initialized
-    if _initialized:
-        return _client
-    _initialized = True
-    try:
-        from dotenv import load_dotenv
-        load_dotenv(REPO_ROOT / ".env")
-    except ImportError:
-        logger.info("ai_brain: python-dotenv not installed; relying on already-set env")
-    api_key = os.environ.get("OPENAI_API_KEY")
-    if not api_key:
+def _ai_ready() -> bool:
+    """True when the OpenAI key resolves and the seed LLM client is configured (cached per process)."""
+    global _available
+    if _available is not None:
+        return _available
+    from ._llm_bootstrap import ensure_llm_configured
+
+    if not ensure_llm_configured():
+        logger.warning("ai_brain: seed LLM client unavailable; AI helpers disabled")
+        _available = False
+    elif not os.environ.get("OPENAI_API_KEY"):
         logger.info("ai_brain: OPENAI_API_KEY not set; AI helpers disabled")
-        return None
-    try:
-        from openai import OpenAI
-        _client = OpenAI(api_key=api_key)
-        return _client
-    except ImportError:
-        logger.warning("ai_brain: `openai` SDK not installed; AI helpers disabled")
-        return None
+        _available = False
+    else:
+        _available = True
+    return _available
 
 
 def is_ai_available():
-    return _get_client() is not None
+    return _ai_ready()
 
 
 KEEPER_DEFAULT_MODEL = "gpt-4o-mini"
 
 
-def ask_ai(prompt, system="", model=KEEPER_DEFAULT_MODEL, max_tokens=4096, temperature=0.3):
-    client = _get_client()
-    if not client:
+def ask_ai(prompt, system="", model=KEEPER_DEFAULT_MODEL, max_tokens=4096, temperature=0.3, feature="dev.ai_brain"):
+    """One chat call through the seed LLM client (NOT the raw SDK) so it is priced and recorded in
+    ``public.ai_usage`` under ``feature`` (product ``dev-toolkit``)."""
+    if not _ai_ready():
         return None
     try:
+        from noctusai_lib.integrations.llm import chat_completion
+        from ._ai_usage_sink import attributed
+        from ._embedding_corpus import run_coro_blocking
+
         messages = []
         if system:
             messages.append({"role": "system", "content": system})
         messages.append({"role": "user", "content": prompt})
-        resp = client.chat.completions.create(model=model, messages=messages, max_tokens=max_tokens, temperature=temperature)
-        return resp.choices[0].message.content
+        return run_coro_blocking(attributed(feature, chat_completion(
+            messages, model=model, max_tokens=max_tokens, temperature=temperature, cache=False,
+        )))
     except Exception as e:
         logger.error("OpenAI error: %s", e)
         return None
@@ -86,6 +86,7 @@ def analyze_findings(findings):
         prompt=f"Platform rules:\n{claude_md}\n\nFindings:\n{findings_text}\n\nGenerate 1-5 improvement proposals as JSON lines: {{\"title\": ..., \"problem\": ..., \"solution\": ..., \"affected_products\": [...], \"severity\": ..., \"effort\": ...}}",
         system="You are a platform architect. Be specific and practical.",
         temperature=0.4,
+        feature="dev.ai_brain.discover",
     )
 
     if not response:
@@ -186,6 +187,7 @@ Rules:
         model=model,
         max_tokens=2048,
         temperature=0.2,
+        feature="dev.ai_brain.review",
     )
     if not response:
         return None
@@ -258,6 +260,7 @@ def ai_advisory(product_path=None):
             system="Strict code auditor. Only real violations.",
             max_tokens=1024,
             temperature=0.1,
+            feature="dev.ai_brain.advisory",
         )
         if not response:
             continue
