@@ -334,7 +334,7 @@ def responder(
         _t(client, roteiros_svc.VISITAS_TABLE).update(updates).eq("id", vid).eq(
             "org_id", str(org_id)
         ).execute()
-        if mudou:  # the value metric (migration 420): the visit's outcome, recorded right after the state change
+        if mudou:  # the value metric (migration 422): the visit's outcome, recorded right after the state change
             valor.registrar_seguro(
                 client, org_id, "assistant_valor_visita_desfecho", {"visita_id": vid, "status": p["status"]},
                 lambda vid=vid, p=p: valor.registrar_desfecho_visita(

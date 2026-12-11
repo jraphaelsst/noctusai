@@ -1,5 +1,6 @@
-/** Painel › Funil de conversão: totals, the breakdown table (pt-BR percentages, dashes for rates with no denominator), sort by a rate,
- * the dimension selector re-querying, and the loading / empty / 403 / error states. */
+/** Painel › Funil de conversão: the lead part (unit: lead) and the proposta part (unit: proposta) with the boundary between them, step
+ * rates in pt-BR (dash when nobody reached the stage), sort by a step rate, the closing-source notice, the proposta drill-down, and the
+ * loading / empty / 403 / error states. */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -8,17 +9,27 @@ const api = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock("@/lib/api", () => ({ api }));
 
 import { FunilConversao, ordenar } from "./FunilConversao";
-import type { FunilConversao as Funil, LinhaFunil } from "@/hooks/useAssistantValor";
+import type { FunilConversao as Funil, LinhaFunilLeads, LinhaFunilPropostas } from "@/hooks/useAssistantValor";
 
-const linha = (rotulo: string, leads: number, fech: number, lf: number | null, over: Partial<LinhaFunil> = {}): LinhaFunil => ({
-  chave: rotulo, rotulo, leads, qualificados: leads, visitas_confirmadas: 1, visitas_realizadas: 1, propostas: 1, propostas_aceitas: 1, fechamentos: fech,
-  propostas_recusadas: 0, propostas_total: 1,
-  taxas: { qualificacao: 1, confirmacao: 0.5, comparecimento: 1, proposta: 1, aceite: 1, fechamento: 1, lead_fechamento: lf }, ...over,
+const ETL = ["leads", "qualificados", "visita_marcada", "visita_realizada", "com_proposta"];
+const cel = (etapa: string, n: number | null, avancaram: number | null) => ({
+  etapa, n, avancaram, taxa: n && avancaram !== null ? avancaram / n : null, implicitos: 0,
+});
+const leads = (rotulo: string, ns: number[], chave: string | null = rotulo): LinhaFunilLeads => ({
+  chave, rotulo, etapas: ETL.map((e, i) => cel(e, ns[i], i < ns.length - 1 ? ns[i + 1] : null)),
+});
+const props = (rotulo: string, ns: (number | null)[], chave: string | null = rotulo): LinhaFunilPropostas => ({
+  chave, rotulo,
+  etapas: [cel("criadas", ns[0], ns[1]), cel("aceitas", ns[1], ns[2]), cel("fechadas", ns[2], null)],
+  desfechos: { aberta: 1, recusada: 1, aceita: 1, fechada: ns[2], distratada: ns[2] === null ? null : 0 },
 });
 const FUNIL: Funil = {
   desde: "2026-12-01", ate: "2026-12-30", dimensao: "origem",
-  total: linha("Total", 3, 1, 1 / 3),
-  linhas: [linha("ZAP", 2, 1, 0.5), linha("Instagram", 1, 0, null)],
+  leads: { unidade: "lead", total: leads("Total", [4, 3, 2, 2, 1]), linhas: [leads("ZAP", [3, 3, 2, 2, 1]), leads("(sem informação)", [1, 0, 0, 0, 0], null)] },
+  propostas: {
+    unidade: "proposta", fechamento_fonte: "indisponivel", leads_com_proposta: 1, negocios_sem_proposta: null,
+    total: props("Total", [3, 1, null]), linhas: [props("ZAP", [3, 1, null])],
+  },
 };
 
 function setup() {
@@ -30,37 +41,61 @@ beforeEach(() => api.get.mockReset());
 afterEach(cleanup);
 
 describe("FunilConversao", () => {
-  it("shows a skeleton while loading, then totals and the table with pt-BR percentages", async () => {
+  it("shows the lead part, the unit boundary and the proposta part with step rates in pt-BR", async () => {
     api.get.mockResolvedValue({ data: FUNIL });
     setup();
     expect(screen.getByTestId("funil-skeleton")).toBeTruthy();
-    await screen.findByTestId("funil-tabela");
-    expect(screen.getByTestId("funil-lead-fechamento").textContent).toContain("33,3%");
-    expect(within(screen.getByTestId("funil-etapa-leads")).getByText("3")).toBeTruthy();
-    const linhas = screen.getAllByTestId("funil-linha");
-    expect(linhas[0].textContent).toContain("ZAP");
-    expect(linhas[1].textContent).toContain("—"); // Instagram: lead->fechamento has no number
+    await screen.findByTestId("funil-leads-tabela");
+    expect(screen.getByTestId("funil-unidade-lead").textContent).toContain("unidade: lead");
+    expect(screen.getByTestId("funil-unidade-proposta").textContent).toContain("unidade: proposta");
+    expect(screen.getByTestId("funil-fronteira").textContent).toContain("1 leads com proposta geraram 3 propostas");
+    const total = screen.getByTestId("funil-leads-total");
+    expect(total.textContent).toContain("75%"); // 3 of the 4 leads were qualified
+    const semInfo = screen.getAllByTestId("funil-leads-linha")[1];
+    expect(semInfo.textContent).toContain("(sem informação)");
+    expect(semInfo.textContent).toContain("—"); // nobody reached "qualificados" in that row: no rate
+    expect(screen.getByTestId("funil-fechamento-indisponivel")).toBeTruthy();
+    expect(within(screen.getByTestId("funil-propostas-total")).getByText("33,3%", { exact: false })).toBeTruthy();
     expect(api.get).toHaveBeenCalledWith(expect.stringContaining("dimensao=origem"));
   });
 
   it("changing the dimension queries again", async () => {
     api.get.mockResolvedValue({ data: FUNIL });
     setup();
-    await screen.findByTestId("funil-tabela");
+    await screen.findByTestId("funil-leads-tabela");
     fireEvent.change(screen.getByLabelText("Dividir por"), { target: { value: "corretor" } });
     await waitFor(() => expect(api.get).toHaveBeenCalledWith(expect.stringContaining("dimensao=corretor")));
   });
 
-  it("sorts by a rate on click, rows without the rate last", async () => {
-    api.get.mockResolvedValue({ data: { ...FUNIL, linhas: [linha("Instagram", 1, 0, null), linha("ZAP", 2, 1, 0.5), linha("Meta", 1, 0, 0.1)] } });
+  it("sorts the lead rows by a step rate, rows without the rate last", async () => {
+    api.get.mockResolvedValue({ data: { ...FUNIL, leads: { ...FUNIL.leads, linhas: [
+      leads("Inst", [1, 0, 0, 0, 0]), leads("ZAP", [2, 2, 1, 1, 0]), leads("Meta", [4, 1, 0, 0, 0]), leads("Nada", [0, 0, 0, 0, 0]),
+    ] } } });
     setup();
-    await screen.findByTestId("funil-tabela");
-    fireEvent.click(screen.getByTestId("ordenar-lead_fechamento"));
-    expect(screen.getAllByTestId("funil-linha").map((r) => r.textContent?.slice(0, 4))).toEqual(["ZAP2", "Meta", "Inst"]);
+    await screen.findByTestId("funil-leads-tabela");
+    fireEvent.click(screen.getByTestId("ordenar-funil-leads-leads"));
+    expect(screen.getAllByTestId("funil-leads-linha").map((r) => r.textContent?.slice(0, 4))).toEqual(["ZAP2", "Meta", "Inst", "Nada"]);
+  });
+
+  it("clicking a proposta row lists its propostas, and the outcome filter re-queries", async () => {
+    api.get.mockImplementation(async (url: string) => (url.includes("/propostas?") ? { data: { total: 1, fechamento_fonte: "indisponivel", itens: [{
+      proposta_id: "p1", lead_id: "l1", atendimento_id: "a1", imovel_codigo: "ONE1", desfecho: "recusada", criada_em: "2026-12-02T10:00:00Z",
+      aceita_em: null, recusada_em: "2026-12-03T10:00:00Z", fechado_em: null, distratado_em: null, corretores: [{ id: "c1", nome: "Ana" }], responsavel: null,
+    }] } } : { data: FUNIL }));
+    setup();
+    await screen.findByTestId("funil-propostas-tabela");
+    fireEvent.click(within(screen.getAllByTestId("funil-propostas-linha")[0]).getByRole("button", { name: "ZAP" }));
+    const item = await screen.findByTestId("propostas-item");
+    expect(item.textContent).toContain("ONE1");
+    expect(item.textContent).toContain("Recusada");
+    expect(item.textContent).toContain("Ana");
+    expect(api.get).toHaveBeenCalledWith(expect.stringMatching(/valor\/propostas\?.*dimensao=origem.*chave=ZAP/));
+    fireEvent.change(screen.getByLabelText("Desfecho"), { target: { value: "aceita" } });
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith(expect.stringContaining("desfecho=aceita")));
   });
 
   it("empty cohort, 403 and server error each have their own message", async () => {
-    api.get.mockResolvedValueOnce({ data: { ...FUNIL, total: linha("Total", 0, 0, null), linhas: [] } });
+    api.get.mockResolvedValueOnce({ data: { ...FUNIL, leads: { ...FUNIL.leads, total: leads("Total", [0, 0, 0, 0, 0]), linhas: [] } } });
     setup();
     await screen.findByTestId("funil-vazio");
     cleanup();
@@ -75,9 +110,9 @@ describe("FunilConversao", () => {
 });
 
 describe("ordenar", () => {
-  it("is a no-op without an order", () => {
-    const ls = [linha("A", 1, 0, 0.2), linha("B", 1, 0, 0.9)];
+  it("is a no-op without an order and sorts by one stage's step rate", () => {
+    const ls = [leads("A", [5, 1, 0, 0, 0]), leads("B", [2, 2, 0, 0, 0])];
     expect(ordenar(ls, null)).toBe(ls);
-    expect(ordenar(ls, { por: "lead_fechamento", sentido: -1 }).map((l) => l.rotulo)).toEqual(["B", "A"]);
+    expect(ordenar(ls, { etapa: "leads", sentido: -1 }).map((l) => l.rotulo)).toEqual(["B", "A"]);
   });
 });

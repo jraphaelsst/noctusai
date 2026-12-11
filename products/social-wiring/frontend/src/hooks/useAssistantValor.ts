@@ -1,5 +1,5 @@
 /**
- * The Assistant's value metric: GET /api/assistant/valor/resumo?desde&ate -> {data} (migration 420; tier org, org admin only).
+ * The Assistant's value metric: GET /api/assistant/valor/resumo?desde&ate -> {data} (migration 422; tier org, org admin only).
  * Loading = two signals off `data` (never `isLoading`); a period change keeps the previous numbers on screen with a refreshing marker.
  */
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -42,43 +42,57 @@ export function periodo(dias: number, hoje = new Date()): { desde: string; ate: 
 export const DIMENSOES_FUNIL = [
   { chave: "origem", rotulo: "Portal / origem" },
   { chave: "categoria_origem", rotulo: "Tipo de origem" },
-  { chave: "corretor", rotulo: "Corretor" },
-  { chave: "responsavel", rotulo: "Responsável pela visita" },
-  { chave: "imovel", rotulo: "Imóvel" },
+  { chave: "corretor", rotulo: "Corretor da etapa" },
+  { chave: "responsavel", rotulo: "Responsável da etapa" },
+  { chave: "imovel", rotulo: "Imóvel da etapa" },
   { chave: "nenhuma", rotulo: "Somente o total" },
 ] as const;
 export type DimensaoFunil = (typeof DIMENSOES_FUNIL)[number]["chave"];
 
-export const ETAPAS_FUNIL = [
+/** Lead part of the funnel: the unit is the LEAD (furthest-stage rule: reaching a stage counts every earlier one). */
+export const ETAPAS_LEAD = [
   { chave: "leads", rotulo: "Leads" },
   { chave: "qualificados", rotulo: "Qualificados" },
-  { chave: "visitas_confirmadas", rotulo: "Visitas confirmadas" },
-  { chave: "visitas_realizadas", rotulo: "Visitas realizadas" },
-  { chave: "propostas", rotulo: "Propostas" },
-  { chave: "propostas_aceitas", rotulo: "Propostas aceitas" },
-  { chave: "fechamentos", rotulo: "Fechamentos" },
+  { chave: "visita_marcada", rotulo: "Visita marcada" },
+  { chave: "visita_realizada", rotulo: "Visita realizada" },
+  { chave: "com_proposta", rotulo: "Com proposta" },
 ] as const;
-export type EtapaFunil = (typeof ETAPAS_FUNIL)[number]["chave"];
-
-export const TAXAS_FUNIL = [
-  { chave: "qualificacao", rotulo: "Lead → qualificado" },
-  { chave: "confirmacao", rotulo: "Qualificado → visita" },
-  { chave: "comparecimento", rotulo: "Visita → realizada" },
-  { chave: "proposta", rotulo: "Realizada → proposta" },
-  { chave: "aceite", rotulo: "Proposta → aceita" },
-  { chave: "fechamento", rotulo: "Aceita → fechamento" },
-  { chave: "lead_fechamento", rotulo: "Lead → fechamento" },
+/** Proposta part: the unit is the PROPOSTA (a lead can have several). */
+export const ETAPAS_PROPOSTA = [
+  { chave: "criadas", rotulo: "Propostas criadas" },
+  { chave: "aceitas", rotulo: "Aceitas" },
+  { chave: "fechadas", rotulo: "Negócio fechado" },
 ] as const;
-export type TaxaFunil = (typeof TAXAS_FUNIL)[number]["chave"];
+export const DESFECHOS_PROPOSTA = [
+  { chave: "aberta", rotulo: "Em aberto" },
+  { chave: "recusada", rotulo: "Recusada" },
+  { chave: "aceita", rotulo: "Aceita (sem fechamento)" },
+  { chave: "fechada", rotulo: "Negócio fechado" },
+  { chave: "distratada", rotulo: "Distratada" },
+] as const;
+export type DesfechoProposta = (typeof DESFECHOS_PROPOSTA)[number]["chave"];
+/** The key the API uses for the "(sem informação)" row in the drill-down filter. */
+export const SEM_INFORMACAO = "sem_informacao";
 
-export type LinhaFunil = {
-  chave: string | null;
-  rotulo: string;
-  propostas_recusadas: number;
-  propostas_total: number;
-  taxas: Record<TaxaFunil, number | null>;
-} & Record<EtapaFunil, number>;
-export interface FunilConversao { desde: string; ate: string; dimensao: DimensaoFunil; total: LinhaFunil; linhas: LinhaFunil[] }
+/** One stage of a row: `n` entities attributed to this row AT this stage; `taxa` = avancaram / n (<= 1). null = does not apply / unknown. */
+export interface CelulaFunil { etapa: string; n: number | null; avancaram: number | null; taxa: number | null; implicitos?: number }
+export interface LinhaFunil { chave: string | null; rotulo: string; categoria?: string | null; etapas: CelulaFunil[] }
+export interface LinhaFunilLeads extends LinhaFunil { taxa_total?: number | null }
+export interface LinhaFunilPropostas extends LinhaFunil { desfechos: Record<DesfechoProposta, number | null> }
+export interface FunilConversao {
+  desde: string;
+  ate: string;
+  dimensao: DimensaoFunil;
+  leads: { unidade: "lead"; total: LinhaFunilLeads; linhas: LinhaFunilLeads[] };
+  propostas: {
+    unidade: "proposta";
+    fechamento_fonte: "disponivel" | "indisponivel";
+    leads_com_proposta: number;
+    negocios_sem_proposta: number | null;
+    total: LinhaFunilPropostas;
+    linhas: LinhaFunilPropostas[];
+  };
+}
 
 /** `GET /api/assistant/valor/funil`: the conversion funnel of the leads that entered in the period, cut by `dimensao`. */
 export function useAssistantFunil(dias: number, dimensao: DimensaoFunil) {
@@ -87,6 +101,38 @@ export function useAssistantFunil(dias: number, dimensao: DimensaoFunil) {
     queryKey: ["assistant", "funil", desde, ate, dimensao],
     queryFn: async () =>
       (await api.get<{ data: FunilConversao }>(`/api/assistant/valor/funil?desde=${desde}&ate=${ate}&dimensao=${dimensao}`)).data,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+  return { ...q, showSkeleton: q.isPending && !q.data, isRefreshing: q.isFetching && !!q.data };
+}
+
+export interface PropostaItem {
+  proposta_id: string;
+  lead_id: string;
+  atendimento_id: string | null;
+  imovel_codigo: string | null;
+  desfecho: DesfechoProposta;
+  criada_em: string;
+  aceita_em: string | null;
+  recusada_em: string | null;
+  fechado_em: string | null;
+  distratado_em: string | null;
+  corretores: { id: string; nome: string | null }[];
+  responsavel: { id: string; nome: string | null } | null;
+}
+export interface FiltroPropostas { dimensao: DimensaoFunil; chave: string | null; desfecho: DesfechoProposta | null }
+
+/** `GET /api/assistant/valor/propostas`: the cohort's propostas one by one with their outcome (the funnel's drill-down). */
+export function useAssistantPropostas(dias: number, filtro: FiltroPropostas) {
+  const { desde, ate } = periodo(dias);
+  const params = new URLSearchParams({ desde, ate, dimensao: filtro.dimensao });
+  if (filtro.chave !== null) params.set("chave", filtro.chave);
+  if (filtro.desfecho !== null) params.set("desfecho", filtro.desfecho);
+  const q = useQuery({
+    queryKey: ["assistant", "propostas", desde, ate, filtro.dimensao, filtro.chave, filtro.desfecho],
+    queryFn: async () =>
+      (await api.get<{ data: { total: number; itens: PropostaItem[]; fechamento_fonte: string } }>(`/api/assistant/valor/propostas?${params}`)).data,
     placeholderData: keepPreviousData,
     retry: false,
   });

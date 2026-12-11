@@ -36,7 +36,6 @@ from noctusai_lib.primitives.responses import success_response
 import logging
 
 from app.dependencies import coerce_org_uuid, get_current_user_org_unified
-from app.services import assistant_valor_service as metrica
 from app.services import table_reads
 from app.modules.pipeline import stage_gate
 from app.modules.pipeline.configs import (
@@ -434,10 +433,6 @@ def mover_atendimento(
     if not reordenando:
         # maya-blocks T2: a move across a block boundary is a handoff (never raises; the move stands).
         atendimento_handoffs.apos_mover(ctx.db, ctx.org_id, PIPELINE_FUNIL, atendimento_id, body.para_etapa_id)
-        metrica.registrar_seguro(  # the value metric (migration 420): entering the final stage = fechamento (first entry stands)
-            ctx.db, ctx.org_id, "assistant_valor_fechamento", {"atendimento_id": atendimento_id},
-            lambda: metrica.registrar_fechamento(ctx.db, ctx.org_id, atendimento_id, body.para_etapa_id),
-        )
     return success_response(atendimento_to_dto(row))
 
 

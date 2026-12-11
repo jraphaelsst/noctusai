@@ -1498,7 +1498,7 @@ _ASSISTANT_VALOR_FORMA_PROBE = GuardProbe(
     schema=_SW_SCHEMA,
     guard_name="assistant_valor_eventos_forma",
     kind="write_refusal",
-    migrations=("420_assistant_valor_eventos.sql",),
+    migrations=("422_assistant_valor_eventos.sql",),
     rationale=(
         "Each value-metric event kind carries the fields its metric is computed from: a `primeira_resposta` without its raw start "
         "(`inicio_em`) or `por` could not be timed, a `visita_confirmada` without a visit id could not be de-duplicated. The check "
@@ -1509,8 +1509,8 @@ DECLARE
   v_org uuid;
 BEGIN
 {_PROBE_ORG_SETUP}  BEGIN
-    INSERT INTO {_SW_SCHEMA}.assistant_valor_eventos (org_id, tipo, contato_id, por, ocorrido_em, chave)
-    VALUES (v_org, 'primeira_resposta', gen_random_uuid(), 'agente', now(), 'noc-probe-forma');
+    INSERT INTO {_SW_SCHEMA}.assistant_valor_eventos (org_id, tipo, contato_id, por, atribuicao, ocorrido_em, chave)
+    VALUES (v_org, 'primeira_resposta', gen_random_uuid(), 'agente', 'lead', now(), 'noc-probe-forma');
     RAISE EXCEPTION 'NOC_PROBE:permitted: a primeira_resposta with no inicio_em / segundos_corridos was accepted — the check did not fire';
   EXCEPTION WHEN OTHERS THEN
     IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
@@ -1532,7 +1532,7 @@ _ASSISTANT_VALOR_CHAVE_UNIQUE_PROBE = GuardProbe(
     schema=_SW_SCHEMA,
     guard_name="uq_assistant_valor_eventos_chave",
     kind="write_refusal",
-    migrations=("420_assistant_valor_eventos.sql",),
+    migrations=("422_assistant_valor_eventos.sql",),
     rationale=(
         "`chave` makes every value-metric write idempotent (one qualified lead per contato, one confirmed visit per visit, one first "
         "reply per contato and kind): a replayed turn must not count twice; the service pre-checks, this index is the backstop under a race."
@@ -1542,10 +1542,10 @@ DECLARE
   v_org uuid;
 BEGIN
 {_PROBE_ORG_SETUP}  BEGIN
-    INSERT INTO {_SW_SCHEMA}.assistant_valor_eventos (org_id, tipo, contato_id, gatilho, ocorrido_em, chave)
-    VALUES (v_org, 'lead_qualificado', gen_random_uuid(), 'lead_pronto', now(), 'noc-probe-chave');
-    INSERT INTO {_SW_SCHEMA}.assistant_valor_eventos (org_id, tipo, contato_id, gatilho, ocorrido_em, chave)
-    VALUES (v_org, 'lead_qualificado', gen_random_uuid(), 'lead_pronto', now(), 'noc-probe-chave');
+    INSERT INTO {_SW_SCHEMA}.assistant_valor_eventos (org_id, tipo, contato_id, gatilho, atribuicao, ocorrido_em, chave)
+    VALUES (v_org, 'lead_qualificado', gen_random_uuid(), 'lead_pronto', 'lead', now(), 'noc-probe-chave');
+    INSERT INTO {_SW_SCHEMA}.assistant_valor_eventos (org_id, tipo, contato_id, gatilho, atribuicao, ocorrido_em, chave)
+    VALUES (v_org, 'lead_qualificado', gen_random_uuid(), 'lead_pronto', 'lead', now(), 'noc-probe-chave');
     RAISE EXCEPTION 'NOC_PROBE:permitted: duplicate (org, chave) insert succeeded — the unique guard did not fire';
   EXCEPTION WHEN OTHERS THEN
     IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
@@ -1567,7 +1567,7 @@ _ASSISTANT_VALOR_IMUTAVEL_PROBE = GuardProbe(
     schema=_SW_SCHEMA,
     guard_name="assistant_valor_eventos_imutavel",
     kind="write_refusal",
-    migrations=("420_assistant_valor_eventos.sql",),
+    migrations=("422_assistant_valor_eventos.sql",),
     rationale=(
         "A value-metric event is a fact about the past (the numbers a client is billed on): the trigger refuses UPDATE and DELETE "
         "for everyone, service_role included. The probe inserts a throwaway event, then tries to rewrite it."
@@ -1576,8 +1576,8 @@ _ASSISTANT_VALOR_IMUTAVEL_PROBE = GuardProbe(
 DECLARE
   v_org uuid;
 BEGIN
-{_PROBE_ORG_SETUP}  INSERT INTO {_SW_SCHEMA}.assistant_valor_eventos (org_id, tipo, contato_id, gatilho, ocorrido_em, chave)
-  VALUES (v_org, 'lead_qualificado', gen_random_uuid(), 'lead_pronto', now(), 'noc-probe-imutavel');
+{_PROBE_ORG_SETUP}  INSERT INTO {_SW_SCHEMA}.assistant_valor_eventos (org_id, tipo, contato_id, gatilho, atribuicao, ocorrido_em, chave)
+  VALUES (v_org, 'lead_qualificado', gen_random_uuid(), 'lead_pronto', 'lead', now(), 'noc-probe-imutavel');
   BEGIN
     UPDATE {_SW_SCHEMA}.assistant_valor_eventos SET estagio = 'noc-probe-rewrite' WHERE org_id = v_org AND chave = 'noc-probe-imutavel';
     RAISE EXCEPTION 'NOC_PROBE:permitted: an event was rewritten — the append-only trigger did not fire';

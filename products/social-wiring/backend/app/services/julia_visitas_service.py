@@ -432,7 +432,7 @@ def confirmar(client: Any, org_id: UUID | str, visita_id: UUID | str) -> dict[st
             if ag:
                 patch["agendamento_id"] = str(ag[0]["id"])
     novo = _atualizar(client, org_id, visita_id, patch)
-    # the value metric (migration 420): a visit CONFIRMED, once per visit (a re-confirmation after a reschedule is not a second one)
+    # the value metric (migration 422): a visit CONFIRMED, once per visit (a re-confirmation after a reschedule is not a second one)
     valor.registrar_seguro(
         client, org_id, "assistant_valor_visita_confirmada", {"visita_id": visita_id, "contato_id": v.get("contato_id")},
         lambda: valor.registrar_visita_confirmada(client, org_id, {**v, **novo}, contato),
