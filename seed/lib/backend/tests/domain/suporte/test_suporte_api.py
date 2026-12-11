@@ -71,12 +71,12 @@ class TestVisibility:
         org = harness.client.get(f"{ME}?escopo=org", headers=hdr("admin-a")).json()
         assert org["total"] == 2
         r = harness.client.get(f"{ME}?escopo=org", headers=hdr("membro-a"))
-        assert r.status_code == 403 and r.json()["detail"]["code"] == "apenas_admin_da_organizacao"
+        assert r.status_code == 403 and r.json()["code"] == "apenas_admin_da_organizacao"
 
     def test_ac14_other_org_is_404_not_403(self, harness):
         c = abrir(harness, "membro-b")
         r = harness.client.get(f"{ME}/{c['id']}", headers=hdr("membro-a"))
-        assert r.status_code == 404 and r.json()["detail"]["code"] == "chamado_nao_encontrado"
+        assert r.status_code == 404 and r.json()["code"] == "chamado_nao_encontrado"
         assert harness.client.get(f"{ME}/{c['id']}", headers=hdr("admin-a")).status_code == 404
 
     def test_colleague_ticket_is_404_for_a_plain_member_and_view_only_for_the_org_admin(self, harness):
@@ -84,7 +84,7 @@ class TestVisibility:
         assert harness.client.get(f"{ME}/{c['id']}", headers=hdr("membro-a")).status_code == 404
         assert harness.client.get(f"{ME}/{c['id']}", headers=hdr("admin-a")).status_code == 200
         r = harness.client.post(f"{ME}/{c['id']}/mensagens", json={"conteudo": "oi"}, headers=hdr("admin-a"))
-        assert r.status_code == 403 and r.json()["detail"]["code"] == "somente_autor"  # S5: view only
+        assert r.status_code == 403 and r.json()["code"] == "somente_autor"  # S5: view only
         assert harness.client.post(f"{ME}/{c['id']}/cancelar", headers=hdr("admin-a")).status_code == 403
 
 
@@ -92,7 +92,7 @@ class TestLifecycle:
     def test_ac10_illegal_transition_is_refused_and_writes_no_event(self, harness):
         c = abrir(harness)
         r = harness.client.post(f"{EQ}/{c['id']}/resolver", json={"motivo_resolucao": "orientacao_dada"}, headers=hdr("equipe"))
-        assert r.status_code == 409 and r.json()["detail"]["code"] == "transicao_invalida"
+        assert r.status_code == 409 and r.json()["code"] == "transicao_invalida"
         ev = harness.client.get(f"{EQ}/{c['id']}", headers=hdr("equipe")).json()["data"]["eventos"]
         assert len(ev) == 1
 
@@ -146,12 +146,12 @@ class TestLifecycle:
         harness.client.post(f"{EQ}/{c['id']}/resolver", json={"motivo_resolucao": "orientacao_dada"}, headers=hdr("equipe"))
         harness.store.atualizar_campos(c["id"], {"resolvido_em": (datetime.now(timezone.utc) - timedelta(days=8)).isoformat()})
         r = harness.client.post(f"{ME}/{c['id']}/reabrir", headers=hdr("membro-a"))
-        assert r.status_code == 409 and r.json()["detail"]["code"] == "prazo_reabertura_expirado"
+        assert r.status_code == 409 and r.json()["code"] == "prazo_reabertura_expirado"
 
     def test_rating_needs_resolution(self, harness):
         c = abrir(harness)
         r = harness.client.post(f"{ME}/{c['id']}/avaliacao", json={"nota": 4}, headers=hdr("membro-a"))
-        assert r.status_code == 409 and r.json()["detail"]["code"] == "ainda_nao_resolvido"
+        assert r.status_code == 409 and r.json()["code"] == "ainda_nao_resolvido"
 
     def test_triage_changes_are_events(self, harness):
         c = abrir(harness)

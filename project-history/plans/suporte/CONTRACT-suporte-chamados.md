@@ -44,7 +44,7 @@ Qualquer outra: 409 `transicao_invalida`, nenhum evento gravado.
 
 ## Envelope e erros
 
-Respostas `{ "data": ... }`; listas `{ "data": [...], "total": n }`. Erro: `{ "detail": { "detail": "<pt-BR>", "code": "<slug>" } }`.
+Respostas `{ "data": ... }`; listas `{ "data": [...], "total": n }`. Erro: `{ "detail": "<pt-BR>", "code": "<slug>" }` (a forma de erro plana do seed, `http_exception_handler`).
 Chamado de outra org ou de outro autor (sem ser admin da org): **404 `chamado_nao_encontrado`** (nunca 403, não vaza existência).
 Sem token: 401.
 
