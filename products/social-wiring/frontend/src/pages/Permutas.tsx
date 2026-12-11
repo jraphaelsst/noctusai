@@ -308,7 +308,7 @@ export default function Permutas() {
       // 🔴 SURFACED, NOT LOGGED. See the file header — a rule-only run looks
       // exactly like a good one from the output alone.
       const avisos: string[] = [];
-      if (v && !v.disponivel) {
+      if (v && v.disponivel === false) {
         avisos.push(
           `Camada semântica indisponível (${v.motivo.replace("semantic layer unavailable: ", "")})` +
             (v.ativos_sem_vetor != null ? ` — ${v.ativos_sem_vetor} ativo(s) sem vetores.` : "."),
