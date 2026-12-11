@@ -5,6 +5,8 @@ Vocabulary translation: `app.services.waha` → `noctusai_lib.integrations.whats
 The legacy `Waha*` class aliases preserve sibling import shape.
 """
 
+import asyncio
+
 import pytest
 
 from noctusai_lib.integrations.whatsapp import (
@@ -363,8 +365,6 @@ def test_ignores_own_message_any_events() -> None:
 
 
 def test_fake_adapter_records_the_same_link_preview_decision_as_the_body_builder() -> None:
-    import asyncio
-
     from noctusai_lib.integrations.whatsapp.fake_adapter import FakeWahaClient
 
     fake = FakeWahaClient()
