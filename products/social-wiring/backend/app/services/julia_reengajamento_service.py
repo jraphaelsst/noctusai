@@ -199,7 +199,7 @@ def passo_da_tentativa(tentativa: dict[str, Any]) -> PassoCadencia:
     ancora = tentativa.get("ancora") or "tentativa_anterior"
     if tentativa["espera_unidade"] == UNIDADE_DIA_UTIL:
         return PassoCadencia(ancora=ancora, dia_util_seguinte_as=_hhmm(tentativa["horario"]))
-    return PassoCadencia(ancora=ancora, **{_UNIDADE_TIMEDELTA[tentativa["espera_unidade"]]: int(tentativa["espera_valor"])})
+    return PassoCadencia(ancora=ancora, **{tentativa["espera_unidade"]: int(tentativa["espera_valor"])})
 
 
 def quando_da_tentativa(tentativa: dict[str, Any], *, primeiro_envio: datetime, ultimo_envio: datetime) -> datetime:
