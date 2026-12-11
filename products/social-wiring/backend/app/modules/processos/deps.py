@@ -34,6 +34,7 @@ from .domain import Caller
 from .errors import DomainError
 from .identidade import SupabaseIdentidade, resolver_papel
 from .imoveis_manuais import CadastroImovel, SupabaseCadastroImovel
+from .parceiras import Parceiras, SupabaseParceiras
 from .repo import SupabaseProcessoRepo
 from .service import ProcessoServico
 from .documentos import DocumentoServico
@@ -80,6 +81,11 @@ def _storage_real() -> Any:
 def get_cadastro_imovel() -> CadastroImovel:
     """DI seam: the manual property registration (the existing captação service, behind this module's door)."""
     return SupabaseCadastroImovel(get_scoped_admin_client("social_wiring"))
+
+
+def get_parceiras() -> Parceiras:
+    """DI seam: the partner agencies list (migration 420), behind this module's door."""
+    return SupabaseParceiras(get_scoped_admin_client("social_wiring"))
 
 
 def get_storage() -> Any:

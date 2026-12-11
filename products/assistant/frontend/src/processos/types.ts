@@ -403,7 +403,13 @@ export interface Imovel {
   bairro?: string | null;
   valor_tabela_centavos: number | null;
   corretor_principal?: { nome: string } | null;
+  /** The partner agency the property belongs to (null/absent = ours). */
+  parceira?: { id: string; nome: string } | null;
+  /** An open proposal exists for it (internal screens only; absent on a freshly registered property). It blocks nothing. */
+  em_negociacao?: boolean;
 }
+/** A partner agency of the org's list. */
+export interface Parceira { id: string; nome: string }
 export interface Financeiro {
   processo_id: string;
   comissao_venda: { valor_centavos: number; pct_bps: number | null };

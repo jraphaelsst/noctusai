@@ -3,6 +3,8 @@ export { SSOCallback } from './SSOCallback';
 export type { SSOCallbackProps } from './SSOCallback';
 export { createAuthProvider } from './AuthProvider';
 export { FakeModeBadge } from './FakeModeBadge';
+export { EmNegociacaoBadge, EM_NEGOCIACAO_LABEL, EM_NEGOCIACAO_HINT } from './EmNegociacaoBadge';
+export type { EmNegociacaoBadgeProps } from './EmNegociacaoBadge';
 export type { FakeModeBadgeProps, FakeModeBadgeVariant } from './FakeModeBadge';
 export { ConfirmProvider, useConfirm } from './confirm';
 export type { ConfirmOptions, ConfirmFn } from './confirm';

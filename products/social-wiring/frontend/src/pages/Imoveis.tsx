@@ -55,6 +55,7 @@ import ImovelManualModal from "@/components/imovel/ImovelManualModal";
 import VistaAtualizacaoLine from "@/components/imovel/VistaAtualizacaoLine";
 import { useEffectiveSSOContext } from "@noctusai/lib/design-system";
 import { isOrgAdmin } from "@noctusai/lib";
+import { EmNegociacaoBadge } from "@noctusai/lib/components";
 import {
   caracteristicaLabel,
   formatArea,
@@ -401,6 +402,11 @@ function ImovelCard({ imovel }: { imovel: Imovel }) {
           {imovel.fonte === "manual" && (
             <span className="absolute bottom-2 left-2">
               <ImovelManualBadge />
+            </span>
+          )}
+          {imovel.em_negociacao && (
+            <span className="absolute bottom-10 left-2" data-testid="imovel-card-em-negociacao">
+              <EmNegociacaoBadge />
             </span>
           )}
           {imovel.possivel_duplicado && (

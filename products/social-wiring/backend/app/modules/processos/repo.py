@@ -17,10 +17,13 @@ from noctusai_lib.api.request_memo import memoize_for_request
 from noctusai_lib.domain.event_store import LoadedStream, StoredEvent
 from noctusai_lib.integrations.persistence.paging import iter_paged_rows
 
+from . import negociacao_imovel
+
 TEXTOS, COMENTARIOS, IDEMP = "processo_textos", "processo_comentarios", "processo_idempotencia"
 INDICE, FIN, FIN_HIST, ALIQUOTA = "processo_indice", "processo_financeiro", "processo_financeiro_historico", "financeiro_aliquota_nf"
 # `imoveis_catalogo` = the Vista mirror UNION the manual captação (`fonte` vista|manual): a partner sale's hand-registered property is a property here too.
 ENVIOS, PREFS, IMOVEIS = "aviso_envios", "aviso_preferencias", "imoveis_catalogo"
+_COLUNAS_IMOVEL = "codigo,titulo,bairro,valor_venda,corretores,parceira_id,parceira_nome"   # the two partner columns: migration 420
 DOCS, DOC_ACESSOS = "processo_documentos", "processo_documento_acessos"
 MINUTAS = "processo_minuta_versoes"
 PERMISSOES = "processo_permissoes"
@@ -71,6 +74,7 @@ class ProcessoRepo(Protocol):
     def congelar_aliquota(self, org_id: str, processo_id: str, aliquota_bps: int, por: str) -> None: ...
     def ler_imovel(self, org_id: str, codigo: str) -> Optional[dict[str, Any]]: ...
     def buscar_imoveis(self, org_id: str, q: str, limite: int) -> list[dict[str, Any]]: ...
+    def imoveis_em_negociacao(self, org_id: str, codigos: Sequence[str]) -> set[str]: ...
     def ler_financeiro(self, org_id: str, processo_id: str) -> Optional[dict[str, Any]]: ...
     def gravar_financeiro(self, org_id: str, processo_id: str, row: dict[str, Any], *, esperado: Optional[int], por: str) -> Optional[dict[str, Any]]: ...
     def listar_historico_financeiro(self, org_id: str, processo_id: Optional[str], limite: int) -> list[dict[str, Any]]: ...
@@ -233,13 +237,20 @@ class FakeProcessoRepo:
     def ler_imovel(self, org_id, codigo):
         return next((dict(i) for i in self.imoveis if i["org_id"] == org_id and i["codigo"] == codigo), None)
 
+    def imoveis_em_negociacao(self, org_id, codigos):
+        rows = (self.es.tables.get(INDICE) or {}).values() if self.es is not None else []
+        alvo = set(codigos)
+        return {r["imovel_codigo"] for r in rows if r["org_id"] == org_id and r.get("imovel_codigo") in alvo and negociacao_imovel.aberta(r)}
+
     def buscar_imoveis(self, org_id, q, limite):
         q = q.lower()
         # only properties FOR SALE (`valor_venda > 0`): a rental has no price to propose on (rev6 § 1.11) -- the same filter as the Supabase twin.
         # A blank `q` skips the text filter; the order (by code) is stable either way.
         achados = [dict(i) for i in self.imoveis if i["org_id"] == org_id and (i.get("valor_tabela_centavos") or 0) > 0
                    and (not q or q in str(i.get("codigo", "")).lower() or q in str(i.get("titulo", "")).lower())]
-        return sorted(achados, key=lambda i: str(i.get("codigo", "")))[:limite]
+        achados = sorted(achados, key=lambda i: str(i.get("codigo", "")))[:limite]
+        em_negociacao = self.imoveis_em_negociacao(org_id, [i["codigo"] for i in achados])
+        return [{**i, "em_negociacao": i["codigo"] in em_negociacao} for i in achados]
 
     def ler_financeiro(self, org_id, processo_id):
         r = self.fin.get(processo_id)
@@ -484,7 +495,7 @@ class SupabaseProcessoRepo:
         codigos = sorted(set(codigos))
 
         def lote(i: int) -> list[dict[str, Any]]:
-            return (self._t(IMOVEIS).select("codigo,titulo,bairro,valor_venda,corretores").eq("org_id", org_id)
+            return (self._t(IMOVEIS).select(_COLUNAS_IMOVEL).eq("org_id", org_id)
                     .in_("codigo", codigos[i:i + LOTE]).execute().data or [])
         for rows in run_parallel(*(lambda i=i: lote(i) for i in range(0, len(codigos), LOTE))) if codigos else []:
             out.update({str(r["codigo"]): _imovel(r) for r in rows})
@@ -499,17 +510,22 @@ class SupabaseProcessoRepo:
             self._t(FIN).update({"aliquota_nf_congelada_bps": aliquota_bps}).eq("org_id", org_id).eq("processo_id", processo_id).execute()
 
     def ler_imovel(self, org_id, codigo):
-        rows = self._t(IMOVEIS).select("codigo,titulo,bairro,valor_venda,corretores").eq("org_id", org_id).eq("codigo", codigo).limit(1).execute().data or []
+        rows = self._t(IMOVEIS).select(_COLUNAS_IMOVEL).eq("org_id", org_id).eq("codigo", codigo).limit(1).execute().data or []
         return _imovel(rows[0]) if rows else None
 
     def buscar_imoveis(self, org_id, q, limite):
-        consulta = self._t(IMOVEIS).select("codigo,titulo,bairro,valor_venda,corretores").eq("org_id", org_id).gt("valor_venda", 0)
+        consulta = self._t(IMOVEIS).select(_COLUNAS_IMOVEL).eq("org_id", org_id).gt("valor_venda", 0)
         termo = q.replace("%", "").strip()
         if termo:  # a blank term lists the first properties for sale
             alvo = _pg_quote("%" + termo + "%")
             consulta = consulta.or_(f"codigo.ilike.{alvo},titulo.ilike.{alvo}")
         rows = consulta.order("codigo").limit(limite).execute().data or []
-        return [_imovel(r) for r in rows]
+        em_negociacao = self.imoveis_em_negociacao(org_id, [str(r["codigo"]) for r in rows])
+        return [{**_imovel(r), "em_negociacao": str(r["codigo"]) in em_negociacao} for r in rows]
+
+    def imoveis_em_negociacao(self, org_id, codigos):
+        """Of `codigos`, the properties with an open proposal (derived from the case index; see `negociacao_imovel`)."""
+        return negociacao_imovel.codigos_em_negociacao(self.c, org_id, codigos)
 
     def ler_financeiro(self, org_id, processo_id):
         rows = self._t(FIN).select("*").eq("org_id", org_id).eq("processo_id", processo_id).limit(1).execute().data or []
@@ -612,5 +628,6 @@ class SupabaseProcessoRepo:
 def _imovel(r: dict[str, Any]) -> dict[str, Any]:
     valor = r.get("valor_venda")
     return {"codigo": r["codigo"], "titulo": r.get("titulo"), "bairro": r.get("bairro"),
+            "parceira": {"id": str(r["parceira_id"]), "nome": r.get("parceira_nome")} if r.get("parceira_id") else None,
             "valor_tabela_centavos": int(round(float(valor) * 100)) if valor is not None else None,
             "corretor_principal": ({"nome": (r.get("corretores") or [{}])[0].get("nome")} if r.get("corretores") else None)}

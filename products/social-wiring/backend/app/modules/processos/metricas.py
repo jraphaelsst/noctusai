@@ -201,6 +201,36 @@ def _item_status(codigo: str, qtd: int, valor: int) -> dict[str, Any]:
     return {"codigo": codigo, "rotulo": catalog.STATUS_ROTULO[codigo], "quantidade": qtd, "valor_centavos": valor}
 
 
+def _grupo_de_origem(fs: list[Fatos]) -> dict[str, Any]:
+    aceitas = [f for f in fs if f.aceita]
+    return {"propostas": len(fs), "aceitas": len(aceitas), "taxa_aceite_bps": _bps(len(aceitas), len(fs)),
+            "valor_aceito_centavos": sum(int((f.p.composicao_final or {}).get("valor_proposto_centavos") or 0) for f in aceitas),
+            "vendas_concluidas": sum(1 for f in aceitas if f.encerrada)}
+
+
+def por_origem(coorte: list[Fatos], imoveis: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+    """The cohort split by whose property it is: `proprio` (a property of ours), `parceiro` (a partner agency's property, with `parceiros` = the same
+    numbers per agency) and `sem_imovel` (a sale registered before its property is in the system, e.g. a partnership not yet linked). Each case is
+    in exactly one of the three; the agency is read off the property (`parceira`, migration 420), never kept on the case."""
+    proprio: list[Fatos] = []
+    parceiro: list[Fatos] = []
+    sem_imovel: list[Fatos] = []
+    por_parceira: dict[str, tuple[str, list[Fatos]]] = {}
+    for f in coorte:
+        if not f.p.imovel_codigo:
+            sem_imovel.append(f)
+            continue
+        parceira = (imoveis.get(f.p.imovel_codigo) or {}).get("parceira")
+        if parceira:
+            parceiro.append(f)
+            por_parceira.setdefault(str(parceira["id"]), (str(parceira.get("nome") or "Sem nome"), []))[1].append(f)
+        else:
+            proprio.append(f)
+    parceiros = [{"id": pid, "nome": nome, **_grupo_de_origem(grupo)} for pid, (nome, grupo) in por_parceira.items()]
+    parceiros.sort(key=lambda g: (-g["valor_aceito_centavos"], -g["propostas"], g["nome"]))
+    return {"proprio": _grupo_de_origem(proprio), "parceiro": _grupo_de_origem(parceiro), "sem_imovel": _grupo_de_origem(sem_imovel), "parceiros": parceiros}
+
+
 def calcular(processos: list[Processo], *, periodo: str, hoje: date, tabela: Mapping[str, Optional[int]], pessoas: Mapping[str, Mapping[str, Any]],
              imoveis: Mapping[str, Mapping[str, Any]], compradores: Callable[[list[str]], Mapping[str, str]]) -> dict[str, Any]:
     """The whole body of `GET /metricas` for the cases given (see the module docstring and § rev8 for each definition)."""
@@ -256,6 +286,7 @@ def calcular(processos: list[Processo], *, periodo: str, hoje: date, tabela: Map
     corretores = sorted(({**c, "taxa_aceite_bps": _bps(c["aceitas"], c["propostas"])} for c in por_corretor.values()),
                         key=lambda c: (-c["valor_aceito_centavos"], -c["propostas"], c["nome"]))
     corretores = [{k: c[k] for k in ("user_id", "nome", "propostas", "aceitas", "taxa_aceite_bps", "valor_aceito_centavos")} for c in corretores]
+    origem = por_origem(coorte, imoveis)
 
     perdas = []
     for codigo in catalog.PERDAS:
@@ -293,6 +324,7 @@ def calcular(processos: list[Processo], *, periodo: str, hoje: date, tabela: Map
         "por_mes": list(meses.values()),
         "etapas": etapas,
         "corretores": corretores,
+        "por_origem": origem,
         "perdas": perdas,
         "parados": parados_out,
         "prazos_das_pessoas": prazos_das_pessoas,

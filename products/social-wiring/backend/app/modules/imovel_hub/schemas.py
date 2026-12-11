@@ -196,6 +196,8 @@ class _ImovelManualCampos(StrictHttpModel):
     casa_de_rua: bool = False
     processo_atual_numero: Optional[str] = Field(default=None, max_length=64)
     drive_folder_url: Optional[str] = Field(default=None, max_length=500)
+    #: Migration 420 — the partner agency this property belongs to (a list row of `imobiliaria_parceira`); absent/null = our own.
+    parceira_id: Optional[UUID] = None
 
     @model_validator(mode="after")
     def _condominio_ou_casa_de_rua(self):

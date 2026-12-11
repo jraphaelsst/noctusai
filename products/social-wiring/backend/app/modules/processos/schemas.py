@@ -64,6 +64,11 @@ class ImovelCadastroIn(ImovelManualIn):
     valor_venda: float = Field(gt=0)
 
 
+class ParceiraIn(StrictHttpModel):
+    """`POST /parceiras`: a partner agency by name (the service trims, folds and refuses an empty or over-long one)."""
+    nome: StrictStr = Field(max_length=400)
+
+
 class EscreventeIn(StrictHttpModel):
     """The clerk of a cash sale: a catalog code (`catalog.ESCREVENTES`) and, only for `outro`, the name."""
     codigo: StrictStr = Field(min_length=1, max_length=40)
