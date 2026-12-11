@@ -23,6 +23,14 @@ SAFETY: the run is a WRITE (agent runs cost money): ``confirm=False`` returns th
 servers, ``git push`` is denied and the per-run budget is capped. Asleep products are never run: a task that
 touches one is ``runnable=false`` in the manifest and reported as flagged.
 
+RESUME (owner standing order 2026-12-10): ``batch`` is RESUMABLE by default. Before running it scans the store: a
+(task, config, repeat) with a valid ``result.json`` is skipped; a run dir with no ``result.json`` (the process was
+killed, e.g. by memory pressure) is renamed ``_invalid-killed-*``; a result that hit the run timeout is renamed
+``_invalid-timeout-*`` (a timeout result measures the limit, not the work). ``rerun=True`` (``--fold-eval-rerun``)
+re-runs everything, moving the earlier valid results to ``_invalid-superseded-*``. A batch lock (pid file) stops a
+second batch from invalidating the live one. Resumed vs skipped counts go to ``method_trial`` as a note.
+KB § PATTERNS/common/background-agent-lifecycle.md § Killed by memory pressure
+
 KB § PATTERNS/common/method-trials.md · KB § PATTERNS/architect/mcp-first-scripts.md
 """
 from __future__ import annotations
@@ -512,9 +520,11 @@ def run_one(task: dict[str, Any], config: str, repeat: int, deps: Deps, *, root:
         sid = str(uuid.uuid4())
         t0 = time.monotonic()
         stream_path = out / "stream.jsonl"
-        deps.run(claude_argv(wrap_prompt(task), sid, model=model, max_budget_usd=max_budget_usd),
-                 cwd=wt, timeout=timeout_s, stdout_path=stream_path)
+        cr = deps.run(claude_argv(wrap_prompt(task), sid, model=model, max_budget_usd=max_budget_usd),
+                      cwd=wt, timeout=timeout_s, stdout_path=stream_path)
         wall_s = round(time.monotonic() - t0, 1)
+        result["timeout_s"] = timeout_s
+        result["timed_out"] = bool((cr or {}).get("timed_out"))
         events = parse_stream(stream_path.read_text(encoding="utf-8", errors="replace")) if stream_path.exists() else []
         fin = final_result(events)
         routing = extract_routing(events)
@@ -653,13 +663,113 @@ def load_results(store: Path) -> list[dict[str, Any]]:
     return out
 
 
+# ── resume: scan / invalidate / lock ──────────────────────────────────────
+
+LOCK_NAME = ".batch.lock"
+
+
+def _result_timed_out(res: dict[str, Any], timeout_s: float) -> bool:
+    """A result that hit its run timeout measures the limit, not the work. Recorded flag first; for results written
+    before the flag existed, wall time at (or past) the recorded/current limit."""
+    if res.get("timed_out"):
+        return True
+    limit = res.get("timeout_s") or timeout_s
+    wall = res.get("wall_s")
+    return isinstance(wall, (int, float)) and bool(limit) and wall >= limit * 0.995
+
+
+def scan_store(store: Path, timeout_s: float) -> dict[str, Any]:
+    """READ-ONLY classification of every run dir: valid (key -> dir), killed (no result.json), timeout."""
+    valid: dict[tuple[Any, Any, Any], str] = {}
+    killed: list[str] = []
+    timeout: list[str] = []
+    if not store.is_dir():
+        return {"valid": valid, "killed": killed, "timeout": timeout}
+    for d in sorted(q for q in store.iterdir() if q.is_dir() and not q.name.startswith("_invalid")):
+        rp = d / "result.json"
+        if not rp.is_file():
+            killed.append(d.name)
+            continue
+        try:
+            res = json.loads(rp.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            killed.append(d.name)  # unreadable/partial result: the writer died mid-write
+            continue
+        if _result_timed_out(res, timeout_s):
+            timeout.append(d.name)
+            continue
+        valid[(res.get("slug"), res.get("config"), res.get("repeat"))] = d.name
+    return {"valid": valid, "killed": killed, "timeout": timeout}
+
+
+def invalidate(store: Path, name: str, kind: str) -> str:
+    """Rename a run dir to ``_invalid-<kind>-<name>`` (never deletes: the stream is evidence). Returns the new name."""
+    src = store / name
+    dst = store / f"_invalid-{kind}-{name}"
+    n = 1
+    while dst.exists():
+        n += 1
+        dst = store / f"_invalid-{kind}-{name}-{n}"
+    src.rename(dst)
+    return dst.name
+
+
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def acquire_lock(store: Path, pid: int | None = None) -> dict[str, Any]:
+    """One live batch per store: a second one must not rename the live batch's in-flight dir as 'killed'."""
+    store.mkdir(parents=True, exist_ok=True)
+    lock = store / LOCK_NAME
+    me = pid or os.getpid()
+    if lock.exists():
+        try:
+            other = int(lock.read_text(encoding="utf-8").strip())
+        except (OSError, ValueError):
+            other = 0
+        if other and other != me and _pid_alive(other):
+            return {"ok": False, "holder": other}
+    lock.write_text(str(me), encoding="utf-8")
+    return {"ok": True}
+
+
+def release_lock(store: Path) -> None:
+    try:
+        (store / LOCK_NAME).unlink()
+    except FileNotFoundError:
+        pass
+
+
+def resume_plan(plan: dict[str, Any], scan: dict[str, Any], rerun: bool) -> dict[str, Any]:
+    """Split the planned runs into skip (valid result exists) vs todo. ``rerun`` skips nothing and supersedes."""
+    todo, skip, superseded = [], [], []
+    for r in plan["runs"]:
+        name = scan["valid"].get((r["slug"], r["config"], r["repeat"]))
+        if name is None:
+            todo.append(r)
+        elif rerun:
+            todo.append(r)
+            superseded.append(name)
+        else:
+            skip.append({**r, "dir": name})
+    return {"todo": todo, "skip": skip, "superseded": superseded}
+
+
 # ── tool entry ────────────────────────────────────────────────────────────
 
 def _default_executor(*, action: str, confirm: bool, worktree_path: str | None, task: str | None = None,
                       tasks: list[str] | None = None, config: str = CONFIG_A, configs: list[str] | None = None,
                       repeat: int = 1, repeats: int = 2, trial_slug: str | None = None, model: str | None = None,
                       max_budget_usd: float = 6.0, timeout_s: float = 1800, judge: bool = True,
-                      keep_worktree: bool = False, max_runs: int = 1, deps: Deps | None = None) -> dict[str, Any]:
+                      keep_worktree: bool = False, max_runs: int = 1, rerun: bool = False,
+                      deps: Deps | None = None) -> dict[str, Any]:
     deps = deps or Deps()
     root = repo_root(worktree_path)
     try:
@@ -687,23 +797,65 @@ def _default_executor(*, action: str, confirm: bool, worktree_path: str | None, 
             return _err(f"run needs task=<id|slug>; known: {[x['slug'] for x in manifest['tasks']]}")
         plan = plan_runs(manifest, [task], cfgs, 1)
         plan["runs"] = [{**r, "repeat": repeat} for r in plan["runs"]]
+    store = deps.store or store_dir()
+    resumable = action in ("plan", "batch")
+    scan = scan_store(store, timeout_s) if resumable else {"valid": {}, "killed": [], "timeout": []}
+    rp = resume_plan(plan, scan, rerun) if resumable else {"todo": plan["runs"], "skip": [], "superseded": []}
     if action == "plan" or not confirm:
-        return {"ok": True, "status": "planned", "would_run": len(plan["runs"]), "max_runs": max_runs,
-                "over_cap": len(plan["runs"]) > max_runs, **plan,
-                "note": "confirm=True runs them (each run is a paid headless agent session)"}
+        return {"ok": True, "status": "planned", "would_run": len(rp["todo"]), "would_skip_valid": len(rp["skip"]),
+                "would_invalidate_killed": scan["killed"], "would_invalidate_timeout": scan["timeout"],
+                "max_runs": max_runs, "over_cap": len(rp["todo"]) > max_runs, "runs": rp["todo"],
+                "skipped": rp["skip"], "flagged": plan["flagged"], "unknown_tasks": plan["unknown_tasks"],
+                "note": "confirm=True runs them (each run is a paid headless agent session); a batch resumes: "
+                        "valid results are skipped, killed/timeout runs invalidated (rerun=True forces all)"}
     if not plan["runs"]:
         return _err("nothing runnable in this selection", flagged=plan["flagged"])
-    if len(plan["runs"]) > max_runs:
-        return _err(f"{len(plan['runs'])} runs planned but max_runs={max_runs}: refusing to run part of a batch; "
-                    "raise max_runs deliberately", would_run=len(plan["runs"]))
+    if len(rp["todo"]) > max_runs:
+        return _err(f"{len(rp['todo'])} runs to do but max_runs={max_runs}: refusing to run part of a batch; "
+                    "raise max_runs deliberately", would_run=len(rp["todo"]), would_skip_valid=len(rp["skip"]))
+    resume = {"skipped_valid": len(rp["skip"]), "invalidated_killed": [], "invalidated_timeout": [],
+              "superseded": [], "to_run": len(rp["todo"])}
+    locked = False
+    if resumable:
+        lk = acquire_lock(store)
+        if not lk["ok"]:
+            return _err(f"another fold-eval batch is running on {store} (pid {lk['holder']}); "
+                        "not touching its in-flight runs")
+        locked = True
+        for n in scan["killed"]:
+            resume["invalidated_killed"].append(invalidate(store, n, "killed"))
+        for n in scan["timeout"]:
+            resume["invalidated_timeout"].append(invalidate(store, n, "timeout"))
+        for n in rp["superseded"]:
+            resume["superseded"].append(invalidate(store, n, "superseded"))
     done = []
-    for r in plan["runs"]:
-        t = find_task(manifest, r["task"])
-        slug = trial_slug or (DEFAULT_TRIAL if r["config"] == CONFIG_A else "fold-eval-" + r["config"].lower())
-        done.append(run_one(t, r["config"], r["repeat"], deps, root=root, trial_slug=slug, model=model,
-                            max_budget_usd=max_budget_usd, timeout_s=timeout_s, judge=judge,
-                            keep_worktree=keep_worktree))
-    return {"ok": all(d.get("ok") for d in done), "status": "ran", "runs": done, "flagged": plan["flagged"]}
+    try:
+        for r in rp["todo"]:
+            t = find_task(manifest, r["task"])
+            slug = trial_slug or (DEFAULT_TRIAL if r["config"] == CONFIG_A else "fold-eval-" + r["config"].lower())
+            one = run_one(t, r["config"], r["repeat"], deps, root=root, trial_slug=slug, model=model,
+                          max_budget_usd=max_budget_usd, timeout_s=timeout_s, judge=judge,
+                          keep_worktree=keep_worktree)
+            if one.get("timed_out") and one.get("result_path"):  # a timeout measures the limit: void it now
+                new = invalidate(store, Path(one["result_path"]).parent.name, "timeout")
+                resume["invalidated_timeout"].append(new)
+                one["result_path"] = str(store / new / "result.json")
+                one["invalidated"] = "timeout"
+            done.append(one)
+    finally:
+        if locked:
+            release_lock(store)
+    out = {"ok": all(d.get("ok") for d in done), "status": "ran", "runs": done, "flagged": plan["flagged"]}
+    if resumable:
+        out["resume"] = resume
+        if resume["skipped_valid"] or resume["invalidated_killed"] or resume["invalidated_timeout"] or resume["superseded"]:
+            # telemetry: a resumed batch is a learning event (restart is the standing authorization, 2026-12-10)
+            obs = deps.trial("observe", slug=trial_slug or DEFAULT_TRIAL, signal="note", agent="tooling-engineer",
+                             text=(f"batch resumed: skipped {resume['skipped_valid']} valid, invalidated "
+                                   f"{len(resume['invalidated_killed'])} killed + {len(resume['invalidated_timeout'])} "
+                                   f"timeout, superseded {len(resume['superseded'])}, ran {len(done)}"))
+            out["resume_telemetry"] = {"ok": obs.get("ok", False), "error": obs.get("error")}
+    return out
 
 
 @_toolkit_freshness.refuse_gate("fold_eval", write_predicate=lambda a: bool(a.get("confirm")) and a.get("action") in WRITE_ACTIONS)
@@ -723,6 +875,7 @@ def fold_eval(
     judge: bool = True,
     keep_worktree: bool = False,
     max_runs: int = 1,
+    rerun: bool = False,
     worktree_path: str | None = None,
     confirm: bool = False,
     executor: Callable[..., dict[str, Any]] | None = None,
@@ -734,7 +887,7 @@ def fold_eval(
     out = run(action=action, confirm=confirm, worktree_path=worktree_path, task=task, tasks=tasks, config=config,
               configs=configs, repeat=repeat, repeats=repeats, trial_slug=trial_slug, model=model,
               max_budget_usd=max_budget_usd, timeout_s=timeout_s, judge=judge, keep_worktree=keep_worktree,
-              max_runs=max_runs)
+              max_runs=max_runs, rerun=rerun)
     if out.get("ok") is False:
         return out
     return {"ok": True, **out}
@@ -749,7 +902,7 @@ def register(server) -> None:
             "(ONE task=<id|slug> config=A|B-ops-steward-fold repeat=N: throwaway worktree at the parent commit, config "
             "applied inside it only, headless `claude -p` stream-json, routing, checks, rubric a-e 0-2, tokens/wall "
             "from transcripts, logged to method_trial) | batch (tasks x configs x repeats, refused above max_runs) | "
-            "report (means per task/config, divergent repeats, A->B flips). WRITE (run/batch): confirm=False plans "
+            "report (means per task/config, divergent repeats, A->B flips; `_invalid-*` runs ignored). batch is RESUMABLE: valid results skipped, killed (no result.json) / timed-out runs renamed _invalid-*, rerun=True forces all; max_runs caps the runs still TO DO. WRITE (run/batch): confirm=False plans "
             "only; each run is a paid agent session; asleep-product tasks are flagged, never run. Returns {ok, "
             "status, ...}. KB § PATTERNS/common/method-trials.md"
         ),
@@ -769,6 +922,7 @@ def register(server) -> None:
         judge: bool = True,
         keep_worktree: bool = False,
         max_runs: int = 1,
+        rerun: bool = False,
         worktree_path: str | None = None,
         confirm: bool = False,
         allow_stale_toolkit: bool = False,
@@ -776,7 +930,7 @@ def register(server) -> None:
         return fold_eval(action=action, task=task, tasks=tasks, config=config, configs=configs, repeat=repeat,
                          repeats=repeats, trial_slug=trial_slug, model=model, max_budget_usd=max_budget_usd,
                          timeout_s=timeout_s, judge=judge, keep_worktree=keep_worktree, max_runs=max_runs,
-                         worktree_path=worktree_path, confirm=confirm, allow_stale_toolkit=allow_stale_toolkit)
+                         rerun=rerun, worktree_path=worktree_path, confirm=confirm, allow_stale_toolkit=allow_stale_toolkit)
 
 
 __all__ = ["fold_eval", "register"]

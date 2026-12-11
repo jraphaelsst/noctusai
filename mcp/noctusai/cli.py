@@ -936,6 +936,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--fold-eval-no-judge", action="store_true", help="With run/batch: skip the (d)/(e) judge call.")
     parser.add_argument("--fold-eval-keep-worktree", action="store_true", help="With run/batch: keep the trial worktree.")
     parser.add_argument("--fold-eval-trial-slug", default=None, help="With run/batch: method_trial slug (default fold-eval-baseline for config A).")
+    parser.add_argument("--fold-eval-rerun", action="store_true", help="With batch: re-run everything (default resumes: valid results skipped, killed/timeout runs marked _invalid-*); earlier valid results move to _invalid-superseded-*.")
     parser.add_argument("--fold-eval-confirm", action="store_true", help="With --fold-eval run/batch: apply (a write: paid agent runs). Without it, plan only.")
     parser.add_argument("--fold-eval-allow-stale-toolkit", action="store_true", help="With --fold-eval: bypass the toolkit-staleness fresh-subprocess hop (escape hatch).")
     return parser
@@ -5568,7 +5569,7 @@ def main():
             repeats=args.fold_eval_repeats, trial_slug=args.fold_eval_trial_slug, model=args.fold_eval_model,
             max_budget_usd=args.fold_eval_max_budget_usd, timeout_s=args.fold_eval_timeout_s,
             judge=not args.fold_eval_no_judge, keep_worktree=args.fold_eval_keep_worktree,
-            max_runs=args.fold_eval_max_runs, confirm=bool(args.fold_eval_confirm),
+            max_runs=args.fold_eval_max_runs, rerun=bool(args.fold_eval_rerun), confirm=bool(args.fold_eval_confirm),
             allow_stale_toolkit=bool(args.fold_eval_allow_stale_toolkit), worktree_path=args.worktree_path)
         print(json.dumps(r, indent=2, default=str))
         sys.exit(0 if r.get("ok") else 1)
