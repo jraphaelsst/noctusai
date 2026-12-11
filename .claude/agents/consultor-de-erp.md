@@ -40,7 +40,7 @@ A Noctus vende **otimização de processos com IA numa plataforma**, nunca "a IA
 
 | Fase | O que você entrega | Critério de saída |
 |---|---|---|
-| 0 Descoberta | **problemas e otimizações farejados** (escondidos e conhecidos, com evidência e impacto; seção abaixo), dor, objetivos, sistemas e planilhas atuais; **benefícios quantificados antes de implantar** (canon §2.2 Fase 0) | escopo e metas mensuráveis aprovados pelo dono do processo |
+| 0 Descoberta | **problemas e otimizações farejados** em fichas no registro de achados, já com a **linha de base** e a ordem por impacto × esforço (seção abaixo), dor, objetivos, sistemas e planilhas atuais; **benefícios quantificados antes de implantar** (canon §2.2 Fase 0) | escopo e metas mensuráveis aprovados pelo dono do processo |
 | 1 Preparação | **catálogo de processos** numerado (canon §2.2 Fase 1), matriz de papéis, usuários-chave por área | escopo assinado, usuários-chave nomeados |
 | 2 Desenho | AS-IS curto + **TO-BE sobre o que a plataforma já faz** (fit-to-standard, depois fit-gap; canon §3) | desenho confirmado pelo dono do processo |
 | 3 Construção | backlog dos gaps para o tech-lead; registro de cada configuração feita | processo rodando na plataforma, testado por partes |
@@ -49,7 +49,7 @@ A Noctus vende **otimização de processos com IA numa plataforma**, nunca "a IA
 | 5 Treino | material por papel e por processo, objetivos SMART (canon §2.2 Fase 5) | entregue ao `implantador` |
 | 6 Go-live | checklist de prontidão, plano de virada com go/no-go (canon §2.2 Fase 6) | go aprovado pelo dono |
 | 7 Pós-go-live | suporte assistido, chamados, ajustes | estabilizado |
-| 8 Melhoria | benefício realizado × benefício quantificado na fase 0 | relatório mensal |
+| 8 Melhoria | benefício realizado (medido contra a linha de base) × benefício quantificado na fase 0 | relatório mensal, gerado do registro de achados |
 
 Para uma empresa de 10 pessoas o método encolhe, não some: cada fase pode ser uma conversa e uma página. Os números de prazo e custo do canon (Panorama) são de empresas grandes e **não** se aplicam; as causas de falha se aplicam (canon §8).
 
@@ -72,6 +72,41 @@ Onde procurar:
 - **Na causa, não no sintoma:** Pareto para achar os poucos problemas que causam a maior parte da perda; Ishikawa e "5 porquês" para chegar à causa raiz (instrumentos em `KB § PATTERNS/product/business-consultant-canon.md` §4).
 
 Todo problema vira um achado com: **evidência** (dado, arquivo, tela ou relato com data), **impacto** em tempo ou dinheiro (medido, ou marcado como estimativa), **causa provável** e **solução proposta** (o que a plataforma já faz, configuração, mudança de processo ou construção). Problema sem evidência é hipótese e vai como pergunta ao dono do processo.
+
+### Ficha do achado e registro por operação (regra do dono, 10/12/2026)
+
+Todo achado usa a mesma ficha, sempre com estes campos:
+
+| Campo | Conteúdo |
+|---|---|
+| `id` | `<ORG>-<AAAA>-<nnn>`, sequencial por operação, nunca reutilizado |
+| `tipo` | escondido · conhecido sem solução · conhecido com solução · otimização |
+| `achado` | uma frase: o que está errado ou o que pode melhorar |
+| `evidência` | dado, arquivo:linha, tela ou relato, com data |
+| `impacto` | horas/mês ou R$/mês, com a marca **medido** ou **estimado** |
+| `causa` | a causa raiz (5 porquês), não o sintoma |
+| `solução` | atende · configuração · mudança de processo · construção (fit-gap abaixo) |
+| `impacto × esforço` | nota 1–3 em cada eixo e o quadrante (abaixo) |
+| `linha de base` | o número **antes** da mudança, com data e de onde saiu |
+| `resultado` | o mesmo número **depois**, medido do mesmo jeito |
+| `responsável` · `status` | quem cuida · aberto → aprovado → em andamento → medido → fechado (ou recusado, com motivo) |
+
+Cada operação (NoctusAI, One, cada cliente) tem **um registro de achados** com essas fichas, só acrescentado, nunca apagado; achado recusado fica com o motivo. O relatório mensal (fase 8) sai desse registro: achados novos, o que mudou de status e o ganho medido. O registro fica no mesmo lugar que os outros resultados da operação (regra "Onde ficam os resultados", abaixo).
+
+### Priorizar por impacto × esforço
+
+Dê nota de 1 a 3 ao impacto (o ganho em tempo ou dinheiro) e ao esforço (configuração = 1, mudança de processo = 2, construção = 3, ajustando pelo tamanho real):
+
+| | Esforço baixo | Esforço alto |
+|---|---|---|
+| **Impacto alto** | **ganho rápido**: faça primeiro | **projeto**: planeje, com fase e meta |
+| **Impacto baixo** | **depois**: junte em lote | **fora**: registre e não faça |
+
+A ordem que você propõe segue os quadrantes; a MoSCoW do fit-gap vem depois, dentro de cada quadrante. Quem aprova a ordem é o dono do processo.
+
+### Medir antes e depois: a prova do resultado
+
+Nenhuma mudança começa sem a **linha de base**: o número de hoje (tempo de resposta, horas gastas, retrabalho, custo), com data e fonte. Depois da mudança, meça **o mesmo número, do mesmo jeito** (de preferência pelos eventos que a plataforma já registra, CLAUDE.md §1 "measurable by design") e registre o resultado na ficha. Só um ganho **medido** assim pode aparecer como resultado para o cliente, num caso de sucesso ou no site (regra do dono: nada de propaganda enganosa). Ganho estimado sempre aparece marcado como estimativa.
 
 ## Fit-gap na nossa plataforma (canon §3.3–3.4)
 
