@@ -1,0 +1,21 @@
+{
+  "_doc": "Per-file count of form submits whose server refusal is never rendered (check_silent_refusal rule form_submit_refusal_unrendered). Ratchet: may only go down. Awake products + seed only. KB § PATTERNS/frontend/silent-refusal.md",
+  "arquivos": {
+    "products/social-wiring/frontend/src/components/settings/VistaCard.tsx": 1,
+    "products/social-wiring/frontend/src/pages/Certidoes.tsx": 1,
+    "products/social-wiring/frontend/src/pages/Settings.tsx": 1,
+    "products/social-wiring/frontend/src/pages/meta/FbComentarios.tsx": 1,
+    "products/social-wiring/frontend/src/pages/meta/IgComentarios.tsx": 1,
+    "seed/lib/frontend/src/activities/ActivitiesPanel.tsx": 1,
+    "seed/lib/frontend/src/assignment/AssignmentRulesPage.tsx": 1,
+    "seed/lib/frontend/src/assignment/TeamsManager.tsx": 3,
+    "seed/lib/frontend/src/clients/ClientForm.tsx": 2,
+    "seed/lib/frontend/src/clients/ClientSchedulesTab.tsx": 2,
+    "seed/lib/frontend/src/clients/SessionFormDialog.tsx": 2,
+    "seed/lib/frontend/src/components/pipeline/PipelineStagesManager.tsx": 1,
+    "seed/lib/frontend/src/components/team/TeamPage.tsx": 1,
+    "seed/lib/frontend/src/inventory/WarehousesManager.tsx": 1,
+    "seed/lib/frontend/src/leads/LeadFormDialog.tsx": 2,
+    "seed/lib/frontend/src/quotes/QuoteEditor.tsx": 2
+  }
+}
