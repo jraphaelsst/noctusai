@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import shutil
 
-from test_task_branch_landed_equivalence import _call, _land, _runner, _setup, _sh
+from tests.test_task_branch_landed_equivalence import _call, _land, _runner, _setup, _sh
 from tools.noctus.dev import task_branch as T
 
 
