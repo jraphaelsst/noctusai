@@ -14,6 +14,8 @@ from pydantic import Field
 
 from noctusai_lib.api import StrictHttpModel
 
+from .contexto_tela import ContextoTela
+
 
 class HelpChatMessage(StrictHttpModel):
     role: Literal["user", "assistant"]
@@ -31,6 +33,10 @@ class HelpChatRequest(StrictHttpModel):
     #: generates one so the request still works (its turns are then stored
     #: under a conversation the client cannot rate).
     conversa_id: UUID | None = None
+    #: Which screen the person is on (Bia v0). Optional: a request without it
+    #: behaves exactly as before. Only `tela{tipo,id}` is accepted; the label
+    #: the model sees is derived server-side (`contexto_tela.py`).
+    contexto_tela: ContextoTela | None = None
 
 
 class HelpChatAvaliacaoRequest(StrictHttpModel):

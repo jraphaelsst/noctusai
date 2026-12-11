@@ -1,0 +1,35 @@
+name: ScreenContext
+kind: component
+path: seed/lib/frontend/src/components/screen-context/screen-context.tsx
+phase: pilot-seed
+registered_at: '2026-12-11'
+organ_version: '1.0'
+validation_status: emerging
+known_facts:
+- 'Import: import { useScreenContext, useDeclareScreenContext, telaParaCorpo } from "@noctusai/lib/components". The seed
+  createProductLayout mounts <ScreenContextAutoProvider> for every authenticated page, so a product only DECLARES (a
+  processo detail page: useDeclareScreenContext({ tipo: "processo", id })).'
+- 'The context is a typed { tipo, id } from the CLOSED TELA_TIPOS list (mirror of noctusai_lib.domain.help_chat.contexto_tela),
+  never a URL and never a label. The default is nav-derived: resolveTela(pathname) when the product supplies one, else
+  { tipo: "pagina", id: null }, so it is never empty (AC-01).'
+- 'D-12: a declaration belongs to the pathname it was made on. Navigating drops the old page declaration (unmount) and it is
+  never read for another pathname, so the context returns to the new screen by itself.'
+- 'Only tipo + id (+ the anexar decision) leave the browser (telaParaCorpo). The local label (rotulo, from the nav) is for a
+  chip only; the SERVER derives the label the model sees, so a forged one cannot exist (AC-03, AC-08).'
+- 'frames.ts is the TypeScript half of the shared SSE frame vocabulary (CONTRACT §2); the Python half is help_chat/frames.py.
+  Both are written from the same contract table; a parity test per side pins the list.'
+- 'No IO in the organ (value derived from the router), so no Fake/Real pair. Works inside a router (useLocation) and outside
+  one (window.location) via ScreenContextAutoProvider.'
+errors_encountered: []
+drifts_surfaced: []
+alternatives_considered:
+- 'Reading the context from window.location at send time: rejected, it cannot see a record id and is not reactive for the
+  chip. A page-declared, pathname-scoped value is.'
+manual_validation_log: []
+integration_test_status: unknown
+e2e_test:
+  path: null
+  status: pending
+  last_run: null
+  runs_in_ci: false
+bugs_fixed_during_dev: []

@@ -22,3 +22,22 @@ export const HelpChatBubble: React.FC<any> = ({ title, endpoint, starters }) => 
 
 /** Real one needs a QueryClientProvider; its own suite is seed/lib/frontend/src/components/JobPollingPausedNotice.test.tsx. */
 export const JobPollingPausedNotice: React.FC = () => null;
+
+/**
+ * Screen-context organ stub: the real one needs react-router's context hooks
+ * only through `useInRouterContext`, but this harness tests layout wiring, so
+ * the provider is a pass-through that records it was mounted.
+ */
+export const ScreenContextAutoProvider: React.FC<{
+  children?: React.ReactNode;
+  navItems?: { href: string; label: string }[];
+  resolveTela?: unknown;
+}> = ({ children, navItems, resolveTela }) => (
+  <div
+    data-testid="screen-context-provider-stub"
+    data-nav-hrefs={(navItems ?? []).map((i) => `${i.href}=${i.label}`).join(",")}
+    data-has-resolver={String(typeof resolveTela === "function")}
+  >
+    {children}
+  </div>
+);

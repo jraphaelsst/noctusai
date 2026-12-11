@@ -461,6 +461,31 @@ describe("helpChat layout option", () => {
   });
 });
 
+describe("screen-context provider (Bia v0 S2)", () => {
+  it("mounts the provider around the shell, fed with the nav labels + hrefs", () => {
+    const sessionAuth = makeSessionAuth();
+    const Layout = createProductLayout({ ...baseConfig(), sessionAuth });
+    renderLayout(Layout);
+
+    const provider = screen.getByTestId("screen-context-provider-stub");
+    expect(provider.getAttribute("data-nav-hrefs")).toBe("/dashboard=Dashboard,/reports=Reports");
+    expect(provider.getAttribute("data-has-resolver")).toBe("false");
+    // The page children render INSIDE it, so a page's declaration reaches it.
+    expect(provider).toContainElement(screen.getByTestId("child-content"));
+  });
+
+  it("passes the product's `resolveTela` through", () => {
+    const sessionAuth = makeSessionAuth();
+    const Layout = createProductLayout({
+      ...baseConfig(),
+      sessionAuth,
+      screenContext: { resolveTela: () => null },
+    });
+    renderLayout(Layout);
+    expect(screen.getByTestId("screen-context-provider-stub").getAttribute("data-has-resolver")).toBe("true");
+  });
+});
+
 describe("effective org of the visit (multi-org S5b) — subtitle + role follow /api/me/access", () => {
   const TOKEN_META = { org_name: "Org Token", org_role: "member" };
   const accessFor = (org: { id: string; nome: string } | null, orgRole: string | null) => ({
