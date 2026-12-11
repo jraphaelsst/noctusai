@@ -108,7 +108,7 @@ class TestGerar:
             servico.gerar(db, fonte, ORG, "diario", DE, ATE)
 
     def test_filters_narrow_every_comparison_window(self):
-        rows = [_funil(1, "a", transacao="venda"), _funil(2, "a", transacao="locacao"), _funil(3, "b", temperatura="frio")]
+        rows = [_funil(1, "a"), _funil(2, "a", transacao="locacao"), _funil(3, "b", temperatura="frio")]
         assert [r["lead_id"][-1] for r in aplicar(rows, FiltrosRelatorio(transacao="locacao"), imovel_key="codigo_imovel")] == ["2"]
         assert len(aplicar(rows, FiltrosRelatorio(canal_id=["a"]), imovel_key="codigo_imovel")) == 2
         assert len(aplicar(rows, FiltrosRelatorio(imovel=["im3"]), imovel_key="codigo_imovel")) == 1

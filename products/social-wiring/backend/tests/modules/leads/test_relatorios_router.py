@@ -13,7 +13,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from noctusai_lib.primitives.exceptions import http_exception_handler
+from noctusai_lib.primitives.exceptions import AppException, app_exception_handler, http_exception_handler
 from noctusai_lib.testing import MockSupabaseClient
 
 from app.modules.leads.deps import get_leads_client
@@ -59,6 +59,7 @@ def _app(papeis=frozenset({"dono"})):
     dimensions_service.ensure_default_dimensions(db, UUID(ORG))
     app = FastAPI()
     app.add_exception_handler(HTTPException, http_exception_handler)
+    app.add_exception_handler(AppException, app_exception_handler)
     app.include_router(rel.router)
     caller = Caller(user_id="22222222-2222-4222-8222-222222222222", org_id=ORG, papeis=frozenset(papeis))
 

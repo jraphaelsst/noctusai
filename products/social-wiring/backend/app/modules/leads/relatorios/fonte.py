@@ -70,7 +70,7 @@ class FiltrosRelatorio:
 
 def aplicar(rows: Iterable[dict], f: FiltrosRelatorio, *, imovel_key: str, plano_key: str = "anuncio_tier") -> list[dict]:
     out = []
-    imoveis = set(f.imovel)
+    imoveis = {str(c).strip().upper() for c in f.imovel}
     for r in rows:
         if f.canal_id and str(r.get("origem_id")) not in f.canal_id:
             continue
