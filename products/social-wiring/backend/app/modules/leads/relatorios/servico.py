@@ -189,7 +189,8 @@ def listar(client: Any, org_id: UUID, *, kind: Optional[str] = None, limit: int 
     if kind:
         q = q.eq("kind", kind)
     resp = q.order("gerado_em", desc=True).range(offset, offset + limit - 1).execute()
-    return list(resp.data or []), int(resp.count or 0)
+    # the select already omits the payload; dropping it here too keeps the list contract independent of the projection
+    return [{k: v for k, v in r.items() if k != "payload"} for r in (resp.data or [])], int(resp.count or 0)
 
 
 def obter(client: Any, org_id: UUID, run_id: str) -> Optional[dict]:
