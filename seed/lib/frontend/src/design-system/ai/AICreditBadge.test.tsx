@@ -76,7 +76,8 @@ describe('<AICreditBadge/>', () => {
 
   it('a real failure says the balance is unavailable instead of going silent', async () => {
     mount({ get: vi.fn().mockRejectedValue(new Error('[500] boom')) });
-    expect(await screen.findByText('Saldo de IA indisponível')).toBeInTheDocument();
+    // the hook retries once (1s back-off) before it calls a read failed
+    expect(await screen.findByText('Saldo de IA indisponível', {}, { timeout: 4000 })).toBeInTheDocument();
   });
 
   it('does not even ask when the viewer cannot manage the org', () => {
