@@ -410,19 +410,20 @@ class OpenAIProvider:
                 file=buf,
                 **kwargs,
             )
-            # Whisper doesn't return token counts — record a call with None.
-            # The usage sink sees the operation happened; cost stays zero.
-            # `response.model` is also absent on the basic-format Whisper
-            # response (only `verbose_json` carries extra fields) — the
-            # `getattr` default keeps this safe either way.
+            # The billed usage: per-minute models (whisper-1) report `usage.type == "duration"` with the
+            # input seconds; token-billed ones (gpt-4o-*-transcribe) report tokens. Absent => the row
+            # lands `unpriced` (never a silent $0). `response.model` is absent on the basic format.
+            usage = getattr(response, "usage", None)
+            kind = getattr(usage, "type", None)
             await record_usage(
                 provider="openai",
                 model=model,
                 operation="audio",
                 org_id=org_id,
-                prompt_tokens=None,
-                completion_tokens=None,
-                total_tokens=None,
+                prompt_tokens=getattr(usage, "input_tokens", None) if kind == "tokens" else None,
+                completion_tokens=getattr(usage, "output_tokens", None) if kind == "tokens" else None,
+                total_tokens=getattr(usage, "total_tokens", None) if kind == "tokens" else None,
+                audio_seconds=getattr(usage, "seconds", None) if kind == "duration" else None,
                 model_version=getattr(response, "model", None),
             )
             return (response.text or "").strip()
