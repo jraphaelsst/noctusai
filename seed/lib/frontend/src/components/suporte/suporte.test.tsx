@@ -116,7 +116,7 @@ describe('TriagemChamadosPage', () => {
     const c = base();
     const get = vi.fn(async (path: string) => (path.endsWith('/c1') ? { data: det() } : { data: [c], total: 1 }));
     const post = vi.fn(async () => ({ data: { ...c, estado: 'em_atendimento' } }));
-    wrap(<TriagemChamadosPage api={api({ get, post })} />);
+    wrap(<TriagemChamadosPage equipePath="/api/admin/suporte/chamados" api={api({ get, post })} />);
     fireEvent.click(await screen.findByText(/#1 · Não salva/));
     fireEvent.click(await screen.findByRole('button', { name: 'Assumir chamado' }));
     await waitFor(() => expect(post).toHaveBeenCalled());
@@ -125,10 +125,10 @@ describe('TriagemChamadosPage', () => {
   });
 
   it('empty and error states', async () => {
-    wrap(<TriagemChamadosPage api={api()} />);
+    wrap(<TriagemChamadosPage equipePath="/api/admin/suporte/chamados" api={api()} />);
     expect(await screen.findByText('Nenhum chamado com esses filtros.')).toBeInTheDocument();
     cleanup();
-    wrap(<TriagemChamadosPage api={api({ get: vi.fn(async () => { throw new Error('x'); }) })} />);
+    wrap(<TriagemChamadosPage equipePath="/api/admin/suporte/chamados" api={api({ get: vi.fn(async () => { throw new Error('x'); }) })} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar a fila.');
   });
 });
