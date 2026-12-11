@@ -29,7 +29,7 @@ from noctusai_lib.integrations.image_gen import (
     ImagePromptInput,
     get_image_gen_adapter,
 )
-from noctusai_lib.integrations.llm import chat_completion
+from noctusai_lib.integrations.llm import chat_completion, llm_usage_context, record_usage_sync
 from noctusai_lib.integrations.svg_render import (
     SvgRenderAdapter,
     SvgRenderInput,
@@ -357,14 +357,14 @@ class GenerationService:
                     "skipped_reason": "prompt_missing",
                 })
                 continue
-            image = adapter.generate(
+            image = self._generate_slide_image(
+                adapter,
                 ImagePromptInput(
                     prompt=prompt_text,
                     renderer=renderer,
                     aspect_ratio=_slide_aspect_ratio(slide, post),
                     request_id=f"{post['id']}:{slide['slide_n']}",
                 ),
-                org_id=self.org_id,
             )
             (
                 self.db.table("mc_post_slides")
@@ -393,6 +393,24 @@ class GenerationService:
             "backend": adapter.backend,
             "slides": results,
         }
+
+    def _generate_slide_image(self, adapter: ImageGenAdapter, prompt: ImagePromptInput):
+        """One paid image call, recorded in the central AI-usage ledger as the
+        process ``corestudio.post_image``. The price is NOT invented: Imagen has
+        no catalog rate, so the row is flagged ``unpriced`` (cost 0) until a
+        verified per-image price lands in the seed catalog."""
+        usage = dict(provider=adapter.backend, operation="image", prompt_tokens=None,
+                     completion_tokens=None, total_tokens=None)
+        with llm_usage_context(feature="corestudio.post_image", purpose=prompt.renderer, org_id=self.org_id):
+            try:
+                image = adapter.generate(prompt, org_id=self.org_id)
+            except Exception as exc:
+                record_usage_sync(model=getattr(adapter, "_model", "unknown"), status="error",
+                                  extra={"images": 0, "error": type(exc).__name__}, **usage)
+                raise
+            record_usage_sync(model=image.model, extra={"images": 1, "renderer": prompt.renderer,
+                                                         "aspect_ratio": prompt.aspect_ratio}, **usage)
+        return image
 
     def _resolve_image_gen_adapter(self) -> ImageGenAdapter:
         if self._image_gen_adapter is not None:

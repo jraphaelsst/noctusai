@@ -178,8 +178,27 @@ class OpenAICreditProbe:
         except httpx.HTTPError as exc:
             return self._result("erro", None, f"conexão: {type(exc).__name__}")
         status = classify_provider_failure(resp.status_code, resp.text)
+        if status == "ok":
+            await self._record_usage(resp)
         detail = f"HTTP {resp.status_code}" if status == "erro" else ""
         return self._result(status, resp.status_code, detail)
+
+    async def _record_usage(self, resp: Any) -> None:
+        """A probe is a paid call: it lands in the central ledger like any other,
+        attributed to the process ``photo_editing.credit_probe``. Never raises."""
+        from .attribution import llm_usage_context
+        from .usage import record_usage
+
+        try:
+            usage = (resp.json() or {}).get("usage") or {}
+        except Exception:  # noqa: BLE001 — a non-JSON 2xx still cost a call
+            usage = {}
+        with llm_usage_context(feature="photo_editing.credit_probe", purpose="credit_probe.openai"):
+            await record_usage(
+                provider=self.provider, model=self._model, operation="chat",
+                prompt_tokens=usage.get("prompt_tokens"), completion_tokens=usage.get("completion_tokens"),
+                total_tokens=usage.get("total_tokens"),
+            )
 
 
 def make_credit_probe(

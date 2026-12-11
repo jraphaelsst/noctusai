@@ -178,6 +178,7 @@ from .usage import (
     estimate_cost_usd,
     price_usage,
     record_usage,
+    record_usage_sync,
 )
 from .attribution import (
     UsageAttribution,
@@ -328,6 +329,7 @@ __all__ = [
     "estimate_cost_usd",
     "price_usage",
     "record_usage",
+    "record_usage_sync",
     # Central AI-usage ledger + attribution (D25 — public.ai_usage)
     "UsageAttribution",
     "UsageAttributionMiddleware",
