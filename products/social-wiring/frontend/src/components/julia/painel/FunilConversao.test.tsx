@@ -78,7 +78,7 @@ describe("FunilConversao", () => {
   });
 
   it("clicking a proposta row lists its propostas, and the outcome filter re-queries", async () => {
-    api.get.mockImplementation(async (url: string) => (url.includes("/propostas?") ? { data: { total: 1, fechamento_fonte: "indisponivel", itens: [{
+    api.get.mockImplementation(async (url?: unknown) => (String(url).includes("/propostas?") ? { data: { total: 1, fechamento_fonte: "indisponivel", itens: [{
       proposta_id: "p1", lead_id: "l1", atendimento_id: "a1", imovel_codigo: "ONE1", desfecho: "recusada", criada_em: "2026-12-02T10:00:00Z",
       aceita_em: null, recusada_em: "2026-12-03T10:00:00Z", fechado_em: null, distratado_em: null, corretores: [{ id: "c1", nome: "Ana" }], responsavel: null,
     }] } } : { data: FUNIL }));

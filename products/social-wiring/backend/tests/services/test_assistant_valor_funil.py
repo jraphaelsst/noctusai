@@ -4,6 +4,7 @@ splits, the ONE closed-deal interface and the drill-down list. Seams: the mock D
 of ours is patched."""
 from __future__ import annotations
 
+import itertools
 import random
 from datetime import date
 from uuid import uuid4
@@ -80,7 +81,7 @@ class TestEscritoresDeProposta:
 
 
 # ── the pure funnel ─────────────────────────────────────────────────────────
-_T = iter(range(10_000))
+_T = itertools.count()  # unbounded: the property test builds many worlds
 
 
 def _ev(tipo, lead, *, atribuicao=None, corretor_ids=(), resp=None, imovel=None, **kw):
