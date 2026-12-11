@@ -50,8 +50,8 @@ function AICreditBadgeInner({ className = '', client, orgId: orgIdProp, canManag
   const orgId = orgIdProp !== undefined ? orgIdProp : ctx.orgId;
   const canManage = canManageProp ?? Boolean(ctx.isProductAdmin || MANAGE_TEAM_ROLES.includes(ctx.org.role as never));
   const { data, isPending, isError, isFetching } = useAICredits(orgId, true, client);
-  const gateways = useAICreditGateways(orgId, canManage && open, client);
   const [open, setOpen] = useState(false);
+  const gateways = useAICreditGateways(orgId, canManage && open, client);
 
   if (!orgId) return null;
   if (isPending && isFetching) return <Skeleton width={112} height={32} label="Carregando saldo de IA" />;
