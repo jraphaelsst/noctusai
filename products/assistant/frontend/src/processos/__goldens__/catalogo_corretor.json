@@ -8,7 +8,7 @@
     "status": 200,
     "body": {
       "data": {
-        "versao_catalogo": "2026-12-09.1",
+        "versao_catalogo": "2026-12-11.1",
         "fases": [
           "proposta",
           "em_andamento",
@@ -130,15 +130,35 @@
         "marcos_da_entrada": [
           {
             "valor": "na_assinatura",
-            "rotulo": "Na assinatura"
+            "rotulo": "Na assinatura do contrato particular",
+            "apos": "após a assinatura do contrato particular"
           },
           {
             "valor": "na_entrega_das_certidoes_dos_vendedores",
-            "rotulo": "Na entrega das certidões dos vendedores"
+            "rotulo": "Na entrega das certidões dos vendedores",
+            "apos": "após a entrega das certidões dos vendedores"
+          },
+          {
+            "valor": "na_apresentacao_do_boleto",
+            "rotulo": "Na apresentação do boleto",
+            "so": "a_vista",
+            "apos": "após a apresentação do boleto"
+          },
+          {
+            "valor": "na_assinatura_da_escritura",
+            "rotulo": "Na assinatura da escritura",
+            "so": "a_vista",
+            "apos": "após a assinatura da escritura"
           },
           {
             "valor": "na_assinatura_do_contrato_de_financiamento",
-            "rotulo": "Na assinatura do contrato do financiamento"
+            "rotulo": "Na assinatura do contrato do financiamento",
+            "so": "financiamento",
+            "apos": "após a assinatura do contrato do financiamento"
+          },
+          {
+            "valor": "dias_corridos",
+            "rotulo": "Em dias corridos"
           },
           {
             "valor": "data",

@@ -241,6 +241,34 @@ def test_entradas_none_after_the_financing_signing_and_composition_adds_up():
         assert pv.validar_entradas([bad])
 
 
+def test_entradas_new_marcos_and_dias_corridos():
+    assert pv.MARCOS_DA_ENTRADA == (
+        "na_assinatura", "na_entrega_das_certidoes_dos_vendedores", "na_apresentacao_do_boleto", "na_assinatura_da_escritura",
+        "na_assinatura_do_contrato_de_financiamento", "dias_corridos", "data")
+    # boleto + deed exist only in a cash sale; the bank contract only in a financed one
+    for m in ("na_apresentacao_do_boleto", "na_assinatura_da_escritura"):
+        e = [{"valor": 1, "marco": m}]
+        assert pv.validar_entradas(e, financiado=False) == []
+        assert pv.validar_entradas(e, financiado=True)
+        assert pv.validar_entradas(e) == []        # kind of sale unknown: not judged
+    assert pv.validar_entradas([{"valor": 1, "marco": "na_assinatura_do_contrato_de_financiamento"}], financiado=False)
+    assert pv.validar_entradas([{"valor": 1, "marco": "na_assinatura"}], financiado=True) == []
+    # dias_corridos: dias >= 1 AND apos an applicable event marco; only it carries dias/apos
+    ok = {"valor": 1, "marco": "dias_corridos", "dias": 30, "apos": "na_assinatura"}
+    assert pv.validar_entradas([ok], financiado=True) == []
+    assert pv.validar_entradas([{**ok, "apos": "na_apresentacao_do_boleto"}], financiado=False) == []
+    assert pv.validar_entradas([{**ok, "apos": "na_apresentacao_do_boleto"}], financiado=True)       # boleto does not exist
+    for bad in ({**ok, "dias": 0}, {**ok, "dias": -3}, {**ok, "dias": 1.5}, {**ok, "dias": True}, {**ok, "dias": None},
+                {**ok, "apos": None}, {**ok, "apos": "data"}, {**ok, "apos": "dias_corridos"}, {**ok, "apos": "x"},
+                {**ok, "data": "2026-12-01"}, {"valor": 1, "marco": "na_assinatura", "dias": 3},
+                {"valor": 1, "marco": "na_assinatura", "apos": "na_assinatura"}):
+        assert pv.validar_entradas([bad]), bad
+    # counted from the financing signing: it necessarily falls after it -> always refused
+    fin = {**ok, "apos": "na_assinatura_do_contrato_de_financiamento"}
+    assert any("after the financing" in p for p in pv.validar_entradas([fin], financiado=True))
+    assert any("after the financing" in p for p in pv.validar_entradas([fin]))
+
+
 def test_contract_versions_carry_number_and_a_timestamp_with_hour():
     c = {c.nome: c for c in pv.trilha("contrato").campos}
     assert pv.validar_campo(c["versao_vigente"], 4)
