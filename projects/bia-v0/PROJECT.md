@@ -45,10 +45,10 @@ Ver `spec/01-visao-e-escopo.md` §7 e `spec/04-seguranca-e-privacidade.md`. Resu
 | Arquivo | Conteúdo |
 |---|---|
 | `spec/01-visao-e-escopo.md` | problema, JTBD, usuários, escopo e fora de escopo |
-| `spec/02-funcoes-e-criterios.md` | ACs por função (AC-01..AC-71) com o teste que prova cada um |
+| `spec/02-funcoes-e-criterios.md` | ACs por função (AC-01..AC-72) com o teste que prova cada um |
 | `spec/03-metricas-e-dados.md` | métricas de sucesso, categorias de dados, retenção |
 | `spec/04-seguranca-e-privacidade.md` | requisitos obrigatórios S-nn e L-nn mapeados a AC e contrato |
-| `spec/05-decisoes-e-pendencias.md` | decisões travadas e pendências (P-01..P-13) |
+| `spec/05-decisoes-e-pendencias.md` | decisões travadas e pendências (abertas: P-02, P-04, P-05, P-09..P-13; fechadas por BD-20..BD-25) |
 | `CONTRACT.md` | a interface |
 
 ## 6. Fases (fatias)
@@ -78,12 +78,12 @@ Números de migração sempre de `noctus.dev.scaffold_migration` / `next_migrati
 
 ## 7. Perguntas abertas
 
-`spec/05-decisoes-e-pendencias.md` §2 (P-01..P-13), cada uma com quem decide e o impacto.
+`spec/05-decisoes-e-pendencias.md` §2 (abertas: P-02, P-04, P-05, P-09..P-13; fechadas por BD-20..BD-25), cada uma com quem decide e o impacto.
 
 ## 8. Riscos
 
 1. Re-chave do grant mal feita derruba a agente que já usa o grant do assistant (S11 é pré-requisito).
-2. Custo maior que o teto: a Bia para no mês (P-03).
+2. Custo maior que o teto: a Bia para no mês aos 100% (BD-21).
 3. Conhecimento das telas derivar da tabela de rotas (P-10).
 4. Falso conforto do cartão: o risco residual é aprovação cansada de conteúdo enganoso; mitigado por marca de origem e baixo volume de confirmações.
 
@@ -92,3 +92,4 @@ Números de migração sempre de `noctus.dev.scaffold_migration` / `next_migrati
 | Data | Mudança |
 |---|---|
 | 2026-12-11 | S0: spec público e contrato v1.0 criados. |
+| 2026-12-11 | Respostas do dono incorporadas (BD-20..BD-25): lembrete incondicional, 80%/100% do teto, links permitidos, primeiro nome, saída de pessoa; contrato v1.1. |

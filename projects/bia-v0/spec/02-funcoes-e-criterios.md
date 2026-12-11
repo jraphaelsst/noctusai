@@ -34,7 +34,7 @@
 | AC-19 | **Busca por nome.** `q` filtra só por título (sem acento/caixa); não busca texto de mensagem. | M `test_ac19_busca_so_por_titulo` |
 | AC-20 | **Assunto de origem.** A conversa guarda a tela da 1ª mensagem como origem (rótulo gravado pelo servidor); filtros `origem_tipo/origem_id` funcionam; ao reabrir mostra o vínculo e a tela atual continua mandando no contexto. | M `test_ac20_origem_gravada_e_filtravel` |
 | AC-21 | **Duas abas.** Segundo turno na mesma conversa ⇒ 409 `turno_em_andamento`. | M `test_ac21_turno_em_andamento` |
-| AC-22 | **Fora da limpeza automática.** A rotina de retenção do canal não apaga conversa da Bia; só pedido da pessoa ou cascata (AC-23). | M `test_ac22_retencao_exclui_bia` |
+| AC-22 | **Fora da limpeza automática.** A rotina de retenção do canal não apaga conversa da Bia; só pedido da pessoa ou cascata (AC-23); o prazo final fica pendente com o assessor jurídico (P-05). | M `test_ac22_retencao_exclui_bia` |
 | AC-23 | **Cascata e busca por titular.** Eliminar/anonimizar processo ou cliente apaga/anonimiza os trechos de conversa que o citam; há consulta de conversas por registro. | M `test_ac23_cascata_e_busca_por_titular` |
 
 ## F3 — Resposta em streaming, dados e saída
@@ -46,8 +46,8 @@
 | AC-26 | **Erro no meio.** Falha após texto parcial ⇒ texto fica gravado com `desfecho=erro` e o quadro `erro` fecha o stream; cliente que sai ⇒ `interrompida`. | M `test_ac26_erro_no_meio_preserva_parcial` |
 | AC-27 | **Paridade de permissão.** O que o usuário não vê na tela, a Bia não lê para ele (leitura sempre como o usuário; teste dono × corretora em leitura e escrita). | M `test_ac27_paridade_de_permissao` |
 | AC-28 | **"Não sei" honesto.** Pergunta que a Bia não sabe responder ⇒ resposta honesta e `desfecho=sem_resposta`. | C `test_ac28_nao_sei_registra_sem_resposta` |
-| AC-29 | **Saída fixa.** Sem imagens markdown; links só da lista permitida; vale também quando a sintaxe é partida entre dois `delta`; o texto gravado = o texto exibido; URL fora da lista aparece como texto neutralizado. | M `test_ac29_egress_sem_imagem_e_links_allowlist` |
-| AC-30 | **Lista fechada de campos.** O payload ao provedor de IA nunca contém CPF, RG, CNPJ, telefone, e-mail, endereço nem valor em dinheiro, nem conteúdo/rótulo livre de documento; chave fora da lista positiva é descartada. | M `test_ac30_campos_proibidos_nunca_saem` |
+| AC-29 | **Saída fixa.** Sem imagens markdown; links só de rotas internas do assistant e do site `oneconsultoriaimobiliaria.com.br`; todo outro link é removido (`[link removido]`), também quando a sintaxe é partida entre dois `delta`; o texto gravado = o texto exibido. | M `test_ac29_egress_sem_imagem_e_links_allowlist` |
+| AC-30 | **Lista fechada de campos.** O payload ao provedor de IA contém no máximo o **primeiro nome** do cliente; nunca sobrenome, CPF, RG, CNPJ, telefone, e-mail, endereço nem valor em dinheiro, nem conteúdo/rótulo livre de documento; chave fora da lista positiva é descartada. | M `test_ac30_campos_proibidos_nunca_saem` |
 | AC-31 | **Comentários raspados.** Texto livre passa pelo raspador (§11.3) antes do modelo; falha do raspador ⇒ campo omitido. | M `test_ac31_comentarios_raspados` |
 | AC-32 | **Texto de fora é dado.** Resultado de ferramenta chega em bloco-cerca marcado como externo; campos externos passam por triagem; instrução do sistema nunca vai em resultado de ferramenta; canário vazado ⇒ saída bloqueada. | I `test_ac32_texto_externo_e_dado` |
 
@@ -68,7 +68,7 @@
 | AC-43 | **Recusar e vencer.** "cancelar" ⇒ nada gravado, evento `recusada`; sem resposta em 15 min ⇒ `expirada`. | M `test_ac43_recusar_e_expirar` |
 | AC-44 | **Falha após consumo.** Se o SW falha, estado `falhou`; só `reexecutar` com a mesma chave (≤ 15 min) tenta de novo; nunca duplica. | M `test_ac44_falha_apos_consumo_reexecuta_mesma_chave` |
 | AC-45 | **Corte de acesso.** Usuário removido da lista ou interruptor desligado ⇒ cartões pendentes expiram e a confirmação é recusada. | M `test_ac45_remocao_e_interruptor_expiram_cartoes` |
-| AC-46 | **Lembrete.** `propor_lembrete` usa a mesma máquina (cartão, 15 min, hash); ao confirmar agenda aviso só para quem confirmou, entregue no sino no horário (± 5 min de segurança); disparo idempotente. | M `test_ac46_lembrete_confirmado_dispara_uma_vez` |
+| AC-46 | **Lembrete (na v0, BD-20).** `propor_lembrete` usa a mesma máquina (cartão, 15 min, hash); ao confirmar agenda aviso só para quem confirmou, entregue no sino no horário (± 5 min de segurança); disparo idempotente. | M `test_ac46_lembrete_confirmado_dispara_uma_vez` |
 
 ## F5 — Feedback e avaliação
 
@@ -92,12 +92,13 @@
 | AC-57 | **Aviso imediato.** Gatilhos (👎 com comentário; 3º `sem_resposta` no tema em 7 dias; `sinalizar_melhoria`); destino fixo = dono; sem teto diário; dedupe 24 h; rajada agrupada sem perda; ≤ 1 por turno; nunca inicia turno; limite fora do ar ⇒ bloqueia e alerta. | M `test_ac57_aviso_imediato_dedupe_rajada_antiloop` |
 | AC-58 | **Aviso sem link livre.** Aviso renderiza modelo fixo, observação entre aspas "gerada pela Bia", sem link/imagem/markdown. | M `test_ac58_aviso_template_sem_link` |
 | AC-59 | **Interruptor.** Desligado ou ilegível ⇒ sem resposta, proposta, aviso ou gravação, em todas as camadas (BFF, callback, consumo, rotinas). | M `test_ac59_interruptor_fecha_tudo` |
-| AC-60 | **Teto por agente.** US$ 20/mês para a Bia calculado só sobre `agente=bia` (inclui rotinas); estouro ⇒ 429 `limite_mensal_bia`; custo ilegível ⇒ 503 (falha fechado); aviso aos 80%; Julia e Bia não se bloqueiam. | M `test_ac60_teto_por_agente_falha_fechado` |
+| AC-60 | **Teto por agente.** US$ 20/mês para a Bia calculado só sobre `agente=bia` (inclui rotinas); aviso ao dono aos 80%; aos 100% ⇒ 429 `limite_mensal_bia` até o mês virar; custo ilegível ⇒ 503 (falha fechado); Julia e Bia não se bloqueiam. | M `test_ac60_teto_por_agente_falha_fechado` |
 
 ## F7 — Acesso e fronteiras
 
 | AC | Critério | Suíte / teste |
 |---|---|---|
+| AC-72 | **Saída da organização.** Quando uma pessoa sai, o acesso dela à Bia termina no dia da saída (cartões pendentes expiram); as conversas dela são mantidas e só o dono as lista (`de=ex_usuarios`, somente leitura); para os demais ⇒ 404. | M `test_ac72_saida_encerra_acesso_e_conversas_so_do_dono` |
 | AC-61 | **Lista de habilitados.** Só dono e a corretora, por `user_id`, rechecada em turno, callback e confirmação. | M `test_ac61_lista_de_habilitados` |
 | AC-62 | **Capability.** Expirada, `aud` errado, replay após o turno, de outra agente, de outro usuário ou > 6 chamadas ⇒ 401/403 estrito. | M `test_ac62_capability_recusada` |
 | AC-63 | **Ferramentas fechadas.** O conjunto de leitura é o do §4.3; `visto`, `financeiro` e `comandos/*` ⇒ 403; a lista de ferramentas da Bia = leitura + `propor_nota`/`propor_lembrete`/`sinalizar_melhoria`, e nada mais. | M `test_ac63_conjunto_de_ferramentas_fechado` |
