@@ -5,6 +5,7 @@ import { ServiceUnavailable } from '../components/ServiceUnavailable';
 import { api } from '../lib/api';
 import { formatCurrency, formatDate } from '../lib/utils';
 import { CoreHeader } from '../components/layout/CoreHeader';
+import { CancelSubscriptionCard } from '../components/billing/CancelSubscriptionCard';
 
 interface BillingPlan {
   id: string;
@@ -252,6 +253,8 @@ export function BillingSettings() {
             </button>
           </div>
         </div>
+
+        <CancelSubscriptionCard />
 
         {/* Invoices */}
         <div>

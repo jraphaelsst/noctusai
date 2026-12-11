@@ -56,6 +56,7 @@ ADMIN_ROUTES = [
 ORG_ADMIN_ROUTES = [
     ("post", "/api/billing/subscribe", {"plan_price_id": PRICE_ID, "gateway": "stripe"}),
     ("get", "/api/billing/subscription", None),
+    ("post", "/api/billing/cancel", {"at_period_end": True}),
 ]
 
 

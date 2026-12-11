@@ -53,6 +53,7 @@ Central auth and administration hub for the NoctusAI multi-product SaaS platform
 - **plans** -- plan definitions
 - **subscriptions** -- Stripe subscription lifecycle
 - **billing** -- Stripe checkout, webhooks, customer portal
+- Customer cancel + lifecycle log: `POST /api/billing/cancel` goes through `billing_subscriptions.cancel` for Stripe and Asaas (end of period or now; an immediate cancel revokes the subscription's license; pre-050 rows keep the legacy path), card `CancelSubscriptionCard` on BillingSettings; append-only `public.lifecycle_events` (migration 132, tier:platform) is written by triggers on organizations/subscriptions/licenses in the same transaction (org_created, subscription_created/trial_started/activated/reactivated/past_due/grace_started/cancel_scheduled/cancelled/expired, license_granted/revoked/expired)
 
 ### Admin
 - **api_keys** -- API key management

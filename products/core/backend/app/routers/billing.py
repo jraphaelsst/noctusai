@@ -17,11 +17,12 @@ is the pre-050 log; it is no longer written and stays as history.
 """
 import anyio
 import logging
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 from noctusai_lib.api.auth.session.types import AuthContext
+from noctusai_lib.integrations.payments import PaymentGatewayError
 from noctusai_lib.api.rate_limit_policies import DEFAULT_AUTH_RL
 from noctusai_lib.integrations.persistence.paging import iter_paged_rows
 
@@ -33,6 +34,7 @@ from app.dependencies import get_current_user, get_org_id
 from app.rate_limit import limiter
 from app.services import billing_service, billing_subscriptions, billing_webhooks, stripe_service
 from app.services.trusted_auth import get_trusted_db, require_org_admin_dep
+from app.services.billing_config import GatewayNotConfigured
 from app.services.billing_context import BillingContext, get_billing_context
 from app.services.billing_events import (
     ParsedGatewayEvent,
@@ -43,6 +45,7 @@ from app.services.billing_events import (
 from app.schemas.billing import CheckoutRequest, PortalRequest, CancelRequest
 from app.schemas.billing_admin import SubscribeRequest
 from noctusai_lib.api.access_tiers import access_tier
+from noctusai_lib.api.integration_errors import integration_error
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/billing", tags=["Billing"])
@@ -393,26 +396,51 @@ async def create_portal(body: PortalRequest, authorization: Optional[str] = Head
     return {"data": {"portal_url": session.url}}
 
 
+def get_legacy_canceller() -> Callable[..., dict]:
+    """DI seam for the pre-050 cancel (Stripe-only, unmanaged rows). Tests override it."""
+    return billing_service.cancel_subscription
+
+
 @router.post("/cancel")
-async def cancel_subscription(body: CancelRequest, authorization: Optional[str] = Header(None)):
-    """Cancel the active subscription for the current user's organization.
+async def cancel_subscription(
+    body: CancelRequest,
+    auth: AuthContext = Depends(require_org_admin_dep),
+    ctx: BillingContext = Depends(get_billing_context),
+    legacy_cancel: Callable[..., dict] = Depends(get_legacy_canceller),
+):
+    """Cancel the caller org's subscription (Stripe or Asaas), end of period or now.
 
-    By default cancels at the end of the billing period (``at_period_end=True``).
+    Goes through `billing_subscriptions.cancel`: the state machine, the
+    gateway call and — on an immediate cancel — the license revoke, all in
+    one flow. A pre-050 (unmanaged) subscription still takes the legacy path.
     """
-    user, token = await get_current_user(authorization)
-    org_id = await get_org_id(user)
+    org_id = str(auth.org_id)
+    try:
+        result = await anyio.to_thread.run_sync(
+            lambda: billing_subscriptions.cancel_for_org(
+                ctx, org_id=org_id, subscription_id=body.subscription_id, at_period_end=body.at_period_end
+            )
+        )
+    except billing_subscriptions.BillingError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc  # detail-safe: BillingError text is authored in billing_subscriptions
+    except (PaymentGatewayError, GatewayNotConfigured) as exc:
+        raise integration_error("upstream_error", exc=exc, op="billing.cancel") from exc
+    if result is None:
+        # NOC-REMEDIATE[billing-legacy-cancel]: pre-050 subscriptions (automation_managed=false)
+        # still cancel through the legacy Stripe-only service until none is left. — 2026-12-11
+        result = await anyio.to_thread.run_sync(
+            lambda: legacy_cancel(org_id, at_period_end=body.at_period_end)
+        )
 
-    result = billing_service.cancel_subscription(org_id, at_period_end=body.at_period_end)
-
-    # Audit log (best-effort)
     try:
         from app.services import audit_service
+
         await audit_service.log(
-            user_id=user.id, org_id=org_id,
+            user_id=str(auth.user_id), org_id=org_id,
             action="cancel", resource_type="subscription",
             resource_id=result.get("id"),
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — the cancellation already happened
         logger.warning("billing: cancel-subscription audit log failed for sub_id=%s (%s); cancellation succeeded", result.get("id"), exc)
 
     return {"data": result}
