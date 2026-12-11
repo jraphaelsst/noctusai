@@ -62,7 +62,7 @@ def ask_ai(prompt, system="", model=KEEPER_DEFAULT_MODEL, max_tokens=4096, tempe
             messages.append({"role": "system", "content": system})
         messages.append({"role": "user", "content": prompt})
         return run_coro_blocking(attributed(feature, chat_completion(
-            messages, provider="openai", model=model, max_tokens=max_tokens, temperature=temperature, cache=False,
+            messages, model=model, max_tokens=max_tokens, temperature=temperature, cache=False,
         )))
     except Exception as e:
         logger.error("OpenAI error: %s", e)
