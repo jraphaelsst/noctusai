@@ -45,3 +45,7 @@ cd products/core/frontend && npm run dev
 - 7-role hierarchy (owner, admin, manager, member, viewer, dev, test)
 - Team invitations and role assignment
 - Notification system (platform-wide): bell on every authenticated page, live neutral pop-ups for new operational notices (seed shell; `components/NotificationBell.tsx` exports the hooks + `openInProduct` it feeds)
+
+## Suporte (chamados)
+
+Cada usuário pode abrir chamados de suporte (botão "Abrir chamado" no chat de ajuda ou página "Meus chamados"). Os chamados vivem no Core (`public.suporte_chamados`, migration `suporte_chamados`), e este produto monta a API `/api/suporte/*` e o chat `/api/ajuda/*` do organ seed `noctusai_lib.domain.suporte`. Contrato: `project-history/plans/suporte/CONTRACT-suporte-chamados.md`.

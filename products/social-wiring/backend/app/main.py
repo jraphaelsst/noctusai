@@ -527,6 +527,11 @@ for _register in MODULES:
         if _name not in _standard:
             _standard.append(_name)
 
+# Suporte: the help bubble's chat + support tickets (seed organs); triage is Core's.
+from app.suporte_ajuda import ajuda_router, suporte_router  # noqa: E402
+
+_routers.extend([ajuda_router, suporte_router])
+
 # Static, keeper-auditable literal of the standard-router set the MODULES
 # seam resolves at runtime. The MODULES registration stays the runtime
 # source-of-truth; this asserts they agree (loud — no silent drift).
