@@ -36,6 +36,21 @@ known_facts:
   "conversations are recorded" disclosure. The `[[ATENDIMENTO_CONCLUIDO]]` marker
   is stripped client-side too. sessionStorage shape is now an object (legacy bare
   array still loads).
+- 'Bia v0 S3 (2026-12-11) — declared seams, all optional, existing consumers
+  unchanged (the original HelpChatBubble.test.tsx passes untouched): `transport`
+  (default = the /api/ajuda transport; `createAgentFrameTransport` speaks the typed
+  SSE frames of the Bia contract and the card-decision / rating calls), `threads`
+  ({mode:"server"}: opens empty, nothing is created by opening it, the first message
+  creates the thread, no sessionStorage, "Ver conversas" link), `screenContext`
+  (sends `contexto_tela` = {tela:{tipo,id}, anexar_tela} from the screen-context
+  organ — the local label never leaves the browser — and shows the "Falando sobre"
+  chip with Soltar / Usar esta tela; a let-go context returns when another processo
+  opens), `egress` (browser second layer of the egress rule: no images, no HTML,
+  only internal/allow-listed links; on by default in server mode). The list and the
+  box are extracted as `ChatTranscript` / `ChatComposer` (the conversations page
+  reuses them); the server-drawn `ConfirmCard` renders the frame as received (plain
+  text, no input, the payload hash goes back untouched). `readSseStream` drops the
+  SSE `event:` name, so the frame transport uses `readTypedSseStream`.'
 errors_encountered: []
 drifts_surfaced:
 - 'Found while wiring this organ into `createProductLayout`: the mobile

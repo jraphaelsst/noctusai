@@ -212,8 +212,35 @@ export type { MarkdownRendererProps } from './markdown';
 // backend factory `noctusai_lib.domain.help_chat.create_help_chat_router`.
 // A product enables both with a config line + a knowledge markdown file;
 // see `seed/lib/backend/noctusai_lib/domain/help_chat/README.md`.
-export { HelpChatBubble } from './help-chat';
-export type { HelpChatBubbleProps, HelpChatMessage } from './help-chat';
+export {
+  AGENT_ERROR_MESSAGES,
+  ChatComposer,
+  ChatTranscript,
+  ConfirmCard,
+  HelpChatBubble,
+  HelpChatTransportError,
+  createAgentFrameTransport,
+  createDefaultTransport,
+  linkPermitido,
+  sanitizarSaida,
+} from './help-chat';
+export type {
+  AgentCard,
+  CardDecisao,
+  CardResultado,
+  ChatComposerProps,
+  ChatTranscriptProps,
+  ConfirmCardProps,
+  EgressPolicy,
+  HelpChatBubbleProps,
+  HelpChatEvent,
+  HelpChatMessage,
+  HelpChatSendRequest,
+  HelpChatThreads,
+  HelpChatTransport,
+  ToolStatus,
+  TranscriptItem,
+} from './help-chat';
 
 // Screen context — which screen the person is on, as a typed `{tipo, id}`
 // (Bia v0 S2). Mounted by `createProductLayout`; pages declare with
