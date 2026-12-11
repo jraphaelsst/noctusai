@@ -109,6 +109,19 @@ describe('MeusChamadosPage', () => {
     await waitFor(() => expect(post).toHaveBeenCalled());
     expect((post.mock.calls[0] as any[]).slice(0, 2)).toEqual(['/api/suporte/chamados/c1/avaliacao', { nota: 5, comentario: undefined }]);
   });
+
+  it('a refused reply is shown next to the form and the typed text is kept', async () => {
+    const aberto = base();
+    const get = vi.fn(async (path: string) => (path.endsWith('/c1') ? { data: det() } : { data: [aberto], total: 1 }));
+    const post = vi.fn(async () => { throw new Error('Chamado encerrado.'); });
+    wrap(<MeusChamadosPage api={api({ get, post })} userId="u1" />);
+    fireEvent.click(await screen.findByText(/#1 · Não salva/));
+    const caixa = await screen.findByLabelText('Adicionar uma mensagem');
+    fireEvent.change(caixa, { target: { value: 'Ainda não funciona' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+    expect(await screen.findByTestId('recusa-do-formulario')).toBeInTheDocument();
+    expect(caixa).toHaveValue('Ainda não funciona');
+  });
 });
 
 describe('TriagemChamadosPage', () => {
