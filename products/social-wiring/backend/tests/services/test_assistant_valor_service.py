@@ -1,0 +1,230 @@
+"""The Assistant's value metric (migration 420): the two clocks, the three writers (idempotent, first-episode only), the hook points that
+fire them, the fold into per-org numbers, and the migration's own guarantees. Seams: the mock DB; nothing of ours is patched."""
+from __future__ import annotations
+
+from datetime import date, datetime, time, timezone
+
+import pytest
+
+from noctusai_lib.testing.migrations import migration_path
+
+from app.services import assistant_valor_service as svc
+from app.services import julia_contatos_service as contatos
+from app.services import julia_envio_service as envio
+
+from tests.support.julia_world import CONNECTION_ID, LEAD_CHAT, ORG_ID, OTHER_ORG_ID, World
+
+SP = svc.FUSO
+
+
+def sp(y, mo, d, h=0, mi=0):
+    return datetime(y, mo, d, h, mi, tzinfo=SP)
+
+
+@pytest.fixture
+def world() -> World:
+    w = World()
+    w.seed_connection()
+    w.seed_chat()
+    for t in ("julia_reengajamento_config", "julia_envio_regras", "julia_envio_politicas", "julia_envio_entregas", "leads", "julia_capi_eventos"):
+        w.sw.set_table_data(t, [])
+    return w
+
+
+def _contato(world: World, chat: str = LEAD_CHAT) -> dict:
+    return contatos.obter_ou_criar_contato(world.sw, org_id=ORG_ID, connection_id=CONNECTION_ID, chat_id=chat, telefone_e164="+5511988887777")
+
+
+# ── the two clocks ──────────────────────────────────────────────────────────
+class TestRelogios:
+    def test_corrido_is_plain_elapsed_and_never_negative(self):
+        assert svc.segundos_corridos(sp(2026, 12, 7, 10), sp(2026, 12, 7, 10, 5)) == 300
+        assert svc.segundos_corridos(sp(2026, 12, 7, 10, 5), sp(2026, 12, 7, 10)) == 0
+
+    def test_util_inside_the_window_equals_corrido(self):
+        assert svc.segundos_uteis(sp(2026, 12, 7, 10), sp(2026, 12, 7, 10, 5), time(8), time(20), range(1, 8)) == 300
+
+    def test_util_skips_the_night(self):
+        # Mon 19:30 -> Tue 08:30: 30 min before closing + 30 min after opening
+        assert svc.segundos_uteis(sp(2026, 12, 7, 19, 30), sp(2026, 12, 8, 8, 30), time(8), time(20), range(1, 8)) == 3600
+
+    def test_util_skips_unserved_weekdays(self):
+        # Fri 19:00 -> Mon 09:00 with Mon-Fri served: 1h Friday + 1h Monday
+        assert svc.segundos_uteis(sp(2026, 12, 11, 19), sp(2026, 12, 14, 9), time(8), time(20), [1, 2, 3, 4, 5]) == 7200
+
+    def test_util_is_zero_when_all_of_it_is_outside_the_window(self):
+        assert svc.segundos_uteis(sp(2026, 12, 7, 21), sp(2026, 12, 8, 7), time(8), time(20), range(1, 8)) == 0
+
+    def test_closing_is_exclusive_and_the_clock_is_sao_paulo_not_utc(self):
+        utc = datetime(2026, 12, 7, 22, 59, tzinfo=timezone.utc)  # 19:59 in Sao Paulo
+        assert svc.segundos_uteis(utc, datetime(2026, 12, 7, 23, 10, tzinfo=timezone.utc), time(8), time(20), range(1, 8)) == 60
+
+    def test_a_span_longer_than_the_cap_is_unprovable_not_guessed(self):
+        assert svc.segundos_uteis(sp(2024, 1, 1), sp(2026, 1, 1), time(8), time(20), range(1, 8)) is None
+
+
+# ── the writers ─────────────────────────────────────────────────────────────
+class TestEscritores:
+    def test_lead_qualificado_is_written_once_per_contato_whatever_the_trigger(self, world):
+        c = _contato(world)
+        assert svc.registrar_lead_qualificado(world.sw, ORG_ID, c, gatilho="estagio_minimo", estagio="qualificado") is True
+        assert svc.registrar_lead_qualificado(world.sw, ORG_ID, c, gatilho="lead_pronto", estagio="pronto") is False
+        (ev,) = world.rows("assistant_valor_eventos")
+        assert ev["tipo"] == "lead_qualificado" and ev["gatilho"] == "estagio_minimo" and ev["estagio"] == "qualificado"
+        assert ev["org_id"] == ORG_ID and ev["contato_id"] == c["id"] and ev["chave"] == svc.chave_qualificado(c["id"])
+
+    def test_an_unknown_trigger_or_kind_is_refused(self, world):
+        with pytest.raises(ValueError):
+            svc.registrar_lead_qualificado(world.sw, ORG_ID, _contato(world), gatilho="palpite")
+        with pytest.raises(ValueError):
+            svc.registrar_primeira_resposta(world.sw, ORG_ID, {"id": "i", "contato_id": "c"}, por="bot")
+
+    def test_visita_confirmada_is_written_once_per_visit(self, world):
+        c = _contato(world)
+        visita = {"id": "00000000-0000-4000-8000-0000000000a1", "contato_id": c["id"], "inicio": "2026-12-14T13:00:00+00:00"}
+        assert svc.registrar_visita_confirmada(world.sw, ORG_ID, visita, c) is True
+        assert svc.registrar_visita_confirmada(world.sw, ORG_ID, visita, c) is False
+        (ev,) = world.rows("assistant_valor_eventos")
+        assert ev["tipo"] == "visita_confirmada" and ev["visita_id"] == visita["id"] and ev["agendada_para"] == visita["inicio"]
+
+    def test_primeira_resposta_stores_the_raw_pair_and_both_clocks(self, world):
+        c = _contato(world)
+        contatos.abrir_interacao(world.sw, ORG_ID, c, agora=sp(2026, 12, 7, 19, 30))
+        assert contatos.registrar_primeira_resposta(world.sw, ORG_ID, c["id"], por="agente", agora=sp(2026, 12, 8, 8, 30)) is True
+        (ev,) = world.rows("assistant_valor_eventos")
+        assert ev["tipo"] == "primeira_resposta" and ev["por"] == "agente"
+        assert datetime.fromisoformat(ev["inicio_em"]) == sp(2026, 12, 7, 19, 30) and datetime.fromisoformat(ev["ocorrido_em"]) == sp(2026, 12, 8, 8, 30)
+        assert ev["segundos_corridos"] == 13 * 3600 and ev["segundos_uteis"] == 3600  # default window 08:00-20:00, every day
+
+    def test_the_orgs_own_hours_drive_the_util_clock(self, world):
+        world.sw.set_table_data("julia_reengajamento_config", [
+            {"org_id": ORG_ID, "horario_abertura": "09:00", "horario_fechamento": "18:00", "dias_atendimento": [1, 2, 3, 4, 5]}])
+        c = _contato(world)
+        contatos.abrir_interacao(world.sw, ORG_ID, c, agora=sp(2026, 12, 11, 17, 0))  # Friday 17:00
+        contatos.registrar_primeira_resposta(world.sw, ORG_ID, c["id"], por="humano", agora=sp(2026, 12, 14, 10, 0))  # Monday 10:00
+        (ev,) = world.rows("assistant_valor_eventos")
+        assert ev["segundos_uteis"] == 2 * 3600  # 1h Friday + 1h Monday; the weekend does not count
+
+    def test_only_the_first_episode_counts_and_each_kind_once(self, world):
+        c = _contato(world)
+        contatos.abrir_interacao(world.sw, ORG_ID, c, agora=sp(2026, 12, 1, 10))
+        assert contatos.registrar_primeira_resposta(world.sw, ORG_ID, c["id"], por="agente", agora=sp(2026, 12, 1, 10, 1)) is True
+        assert contatos.registrar_primeira_resposta(world.sw, ORG_ID, c["id"], por="agente", agora=sp(2026, 12, 1, 10, 2)) is False
+        # the lead comes back a week later: a NEW episode, whose first reply is not "the first reply"
+        world.sw.table("julia_interacoes").update({"encerrada_at": sp(2026, 12, 1, 11).isoformat()}).eq("contato_id", c["id"]).execute()
+        contatos.abrir_interacao(world.sw, ORG_ID, c, agora=sp(2026, 12, 8, 10))
+        assert contatos.registrar_primeira_resposta(world.sw, ORG_ID, c["id"], por="humano", agora=sp(2026, 12, 8, 10, 5)) is True  # the stamp
+        assert [e["por"] for e in world.rows("assistant_valor_eventos")] == ["agente"]  # ...but no new metric fact
+
+    def test_a_failing_write_never_raises_and_raises_the_visible_alert(self, world):
+        class Quebrado:
+            def __init__(self, inner):
+                self._inner = inner
+
+            def table(self, nome):
+                if nome == svc.TABLE:
+                    raise RuntimeError("db down")
+                return self._inner.table(nome)
+
+        assert svc.registrar_seguro(Quebrado(world.sw), ORG_ID, "assistant_valor_x", {"contato_id": "c"},
+                                    lambda: svc.registrar_lead_qualificado(Quebrado(world.sw), ORG_ID, {"id": "c"}, gatilho="lead_pronto")) is False
+        alertas = [e for e in world.rows("julia_eventos") if e["tipo"] == "supervisao_falha"]
+        assert alertas and alertas[0]["payload"]["codigo"] == "assistant_valor_x"
+
+
+# ── the hook points ─────────────────────────────────────────────────────────
+class TestPontosDeDisparo:
+    @pytest.mark.asyncio
+    async def test_the_stage_decision_records_lead_qualificado_with_the_right_trigger(self, world):
+        envio.substituir_regras(world.sw, ORG_ID, False, [{"operacao": "ambas", "estagio_minimo": "qualificado"}])
+        c = _contato(world)
+        await envio.enviar_por_estagio(world.sw, ORG_ID, c, estagio="perfil_basico", ordem=("novo", "perfil_basico", "qualificado"))
+        assert world.rows("assistant_valor_eventos") == []  # below the minimum: not qualified, nothing recorded
+        await envio.enviar_por_estagio(world.sw, ORG_ID, c, estagio="qualificado", ordem=("novo", "perfil_basico", "qualificado"))
+        await envio.enviar_por_estagio(world.sw, ORG_ID, c, estagio="qualificado", concluido=True)
+        (ev,) = world.rows("assistant_valor_eventos")
+        assert ev["tipo"] == "lead_qualificado" and ev["gatilho"] == "estagio_minimo" and ev["estagio"] == "qualificado"
+
+    @pytest.mark.asyncio
+    async def test_lead_pronto_qualifies_even_without_an_org_rule(self, world):
+        c = _contato(world)
+        await envio.enviar_por_estagio(world.sw, ORG_ID, c, estagio="pronto", concluido=True)
+        (ev,) = world.rows("assistant_valor_eventos")
+        assert ev["gatilho"] == "lead_pronto"
+
+
+# ── the fold ────────────────────────────────────────────────────────────────
+def _ev(tipo, contato, **kw):
+    return {"tipo": tipo, "contato_id": contato, "ocorrido_em": kw.pop("ocorrido_em", "2026-12-07T15:00:00+00:00"), **kw}
+
+
+class TestCalcular:
+    def test_counts_and_medians(self):
+        evs = [
+            _ev("lead_qualificado", "a", gatilho="estagio_minimo"), _ev("lead_qualificado", "b", gatilho="lead_pronto"),
+            _ev("lead_qualificado", "c", gatilho="lead_pronto"),
+            _ev("visita_confirmada", "a"),
+            _ev("primeira_resposta", "a", por="agente", segundos_corridos=60, segundos_uteis=60),
+            _ev("primeira_resposta", "b", por="agente", segundos_corridos=600, segundos_uteis=0),
+            _ev("primeira_resposta", "c", por="humano", segundos_corridos=3600, segundos_uteis=None),
+        ]
+        r = svc.calcular(evs)
+        assert r["leads_qualificados"] == {"total": 3, "estagio_minimo": 1, "lead_pronto": 2}
+        assert r["visitas_confirmadas"] == {"total": 1}
+        assert r["tempo_primeira_resposta"] == {"n": 3, "mediana_corrido_s": 600, "mediana_util_s": 30, "n_sem_util": 1, "por_agente": 2, "por_humano": 1}
+
+    def test_the_first_reply_of_a_contato_is_the_earliest_of_either_kind(self):
+        evs = [
+            _ev("primeira_resposta", "a", por="humano", segundos_corridos=900, segundos_uteis=900, ocorrido_em="2026-12-07T15:15:00+00:00"),
+            _ev("primeira_resposta", "a", por="agente", segundos_corridos=30, segundos_uteis=30, ocorrido_em="2026-12-07T15:00:30+00:00"),
+        ]
+        t = svc.calcular(evs)["tempo_primeira_resposta"]
+        assert t["n"] == 1 and t["mediana_corrido_s"] == 30 and t["por_agente"] == 1 and t["por_humano"] == 0
+
+    def test_empty_is_zero_and_null_not_a_fake_number(self):
+        r = svc.calcular([])
+        assert r["leads_qualificados"]["total"] == 0 and r["tempo_primeira_resposta"]["mediana_corrido_s"] is None
+
+    def test_resumo_is_org_scoped_and_windowed_in_sao_paulo_days(self, world):
+        def row(org, tipo, quando, **kw):
+            return {"id": f"{tipo}{quando}{org}", "org_id": org, "tipo": tipo, "contato_id": "c", "ocorrido_em": quando, "chave": f"{tipo}{quando}{org}", **kw}
+
+        world.sw.set_table_data(svc.TABLE, [
+            row(ORG_ID, "lead_qualificado", "2026-12-01T02:59:00+00:00", gatilho="lead_pronto"),   # Nov 30 23:59 SP: before the window
+            row(ORG_ID, "lead_qualificado", "2026-12-01T03:00:00+00:00", gatilho="lead_pronto"),   # Dec 1 00:00 SP: in
+            row(ORG_ID, "lead_qualificado", "2026-12-08T02:59:00+00:00", gatilho="lead_pronto"),   # Dec 7 23:59 SP: in (ate inclusive)
+            row(ORG_ID, "lead_qualificado", "2026-12-08T03:00:00+00:00", gatilho="lead_pronto"),   # Dec 8 00:00 SP: out
+            row(OTHER_ORG_ID, "lead_qualificado", "2026-12-05T12:00:00+00:00", gatilho="lead_pronto"),
+        ])
+        r = svc.resumo(world.sw, ORG_ID, date(2026, 12, 1), date(2026, 12, 7))
+        assert r["leads_qualificados"]["total"] == 2 and r["org_id"] == ORG_ID and r["fuso"] == "America/Sao_Paulo"
+
+    def test_the_window_defaults_and_limits(self):
+        assert svc.janela(None, None, hoje=date(2026, 12, 11)) == (date(2026, 11, 12), date(2026, 12, 11))
+        with pytest.raises(ValueError, match="janela_invertida"):
+            svc.janela(date(2026, 12, 2), date(2026, 12, 1))
+        with pytest.raises(ValueError, match="janela_longa_demais"):
+            svc.janela(date(2025, 1, 1), date(2026, 12, 1))
+
+
+# ── the migration ───────────────────────────────────────────────────────────
+class TestMigracao:
+    def _sql(self) -> str:
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[2]
+        return migration_path(root, "assistant_valor_eventos").read_text()
+
+    def test_tier_rls_grants_and_append_only(self):
+        sql = self._sql()
+        assert "COMMENT ON TABLE social_wiring.assistant_valor_eventos IS 'tier:org'" in sql
+        assert "ENABLE ROW LEVEL SECURITY" in sql
+        assert "REVOKE ALL ON social_wiring.assistant_valor_eventos FROM PUBLIC, anon, authenticated" in sql
+        assert "BEFORE UPDATE OR DELETE" in sql and "SECURITY DEFINER" not in sql
+
+    def test_the_closed_vocabularies_match_the_code(self):
+        sql = self._sql()
+        for tipo in svc.TIPOS:
+            assert f"'{tipo}'" in sql
+        for v in (*svc.GATILHOS, *svc.POR):
+            assert f"'{v}'" in sql

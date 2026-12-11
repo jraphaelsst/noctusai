@@ -42,6 +42,7 @@ from noctusai_lib.primitives.phone import normalize_phone
 
 from app.modules.leads.services import dimensions_service, leads_service
 from app.services import (
+    assistant_valor_service as valor,
     chat_cliente_link,
     clientes_service,
     julia_acoes_service,
@@ -508,6 +509,11 @@ async def enviar_por_estagio(
     qualificado = concluido or estagio_atende(estagio, minimo, ordem)
     if not qualificado:
         return {"enviado": False, "motivo": "sem_regra" if not minimo else "estagio_abaixo_do_minimo"}
+    # the value metric (migration 420): the instant the lead is decided QUALIFIED, once per contato; bookkeeping, never blocks the send
+    valor.registrar_seguro(
+        client, org_id, "assistant_valor_lead_qualificado", {"contato_id": contato.get("id")},
+        lambda: valor.registrar_lead_qualificado(client, org_id, contato, gatilho="lead_pronto" if concluido else "estagio_minimo", estagio=estagio),
+    )
     from app.services import julia_capi_service  # lazy: capi -> avaliacoes -> this module (wave 13 CAPI signal)
 
     # best-effort + only for Meta-ads leads (it never raises)

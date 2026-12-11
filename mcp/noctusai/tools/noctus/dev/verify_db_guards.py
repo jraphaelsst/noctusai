@@ -1492,6 +1492,109 @@ END;
 )
 
 
+_ASSISTANT_VALOR_FORMA_PROBE = GuardProbe(
+    id="assistant_valor_eventos.forma.check",
+    product="social-wiring",
+    schema=_SW_SCHEMA,
+    guard_name="assistant_valor_eventos_forma",
+    kind="write_refusal",
+    migrations=("420_assistant_valor_eventos.sql",),
+    rationale=(
+        "Each value-metric event kind carries the fields its metric is computed from: a `primeira_resposta` without its raw start "
+        "(`inicio_em`) or `por` could not be timed, a `visita_confirmada` without a visit id could not be de-duplicated. The check "
+        "refuses the half-formed fact where it is written."
+    ),
+    sql=_do_block(f"""
+DECLARE
+  v_org uuid;
+BEGIN
+{_PROBE_ORG_SETUP}  BEGIN
+    INSERT INTO {_SW_SCHEMA}.assistant_valor_eventos (org_id, tipo, contato_id, por, ocorrido_em, chave)
+    VALUES (v_org, 'primeira_resposta', gen_random_uuid(), 'agente', now(), 'noc-probe-forma');
+    RAISE EXCEPTION 'NOC_PROBE:permitted: a primeira_resposta with no inicio_em / segundos_corridos was accepted — the check did not fire';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
+      RAISE;
+    ELSIF SQLERRM LIKE '%assistant_valor_eventos_forma%' THEN
+      RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
+    ELSE
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
+    END IF;
+  END;
+END;
+"""),
+)
+
+
+_ASSISTANT_VALOR_CHAVE_UNIQUE_PROBE = GuardProbe(
+    id="assistant_valor_eventos.org_chave.unique",
+    product="social-wiring",
+    schema=_SW_SCHEMA,
+    guard_name="uq_assistant_valor_eventos_chave",
+    kind="write_refusal",
+    migrations=("420_assistant_valor_eventos.sql",),
+    rationale=(
+        "`chave` makes every value-metric write idempotent (one qualified lead per contato, one confirmed visit per visit, one first "
+        "reply per contato and kind): a replayed turn must not count twice; the service pre-checks, this index is the backstop under a race."
+    ),
+    sql=_do_block(f"""
+DECLARE
+  v_org uuid;
+BEGIN
+{_PROBE_ORG_SETUP}  BEGIN
+    INSERT INTO {_SW_SCHEMA}.assistant_valor_eventos (org_id, tipo, contato_id, gatilho, ocorrido_em, chave)
+    VALUES (v_org, 'lead_qualificado', gen_random_uuid(), 'lead_pronto', now(), 'noc-probe-chave');
+    INSERT INTO {_SW_SCHEMA}.assistant_valor_eventos (org_id, tipo, contato_id, gatilho, ocorrido_em, chave)
+    VALUES (v_org, 'lead_qualificado', gen_random_uuid(), 'lead_pronto', now(), 'noc-probe-chave');
+    RAISE EXCEPTION 'NOC_PROBE:permitted: duplicate (org, chave) insert succeeded — the unique guard did not fire';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
+      RAISE;
+    ELSIF SQLERRM LIKE '%uq_assistant_valor_eventos_chave%' THEN
+      RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
+    ELSE
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
+    END IF;
+  END;
+END;
+"""),
+)
+
+
+_ASSISTANT_VALOR_IMUTAVEL_PROBE = GuardProbe(
+    id="assistant_valor_eventos.imutavel.trigger",
+    product="social-wiring",
+    schema=_SW_SCHEMA,
+    guard_name="assistant_valor_eventos_imutavel",
+    kind="write_refusal",
+    migrations=("420_assistant_valor_eventos.sql",),
+    rationale=(
+        "A value-metric event is a fact about the past (the numbers a client is billed on): the trigger refuses UPDATE and DELETE "
+        "for everyone, service_role included. The probe inserts a throwaway event, then tries to rewrite it."
+    ),
+    sql=_do_block(f"""
+DECLARE
+  v_org uuid;
+BEGIN
+{_PROBE_ORG_SETUP}  INSERT INTO {_SW_SCHEMA}.assistant_valor_eventos (org_id, tipo, contato_id, gatilho, ocorrido_em, chave)
+  VALUES (v_org, 'lead_qualificado', gen_random_uuid(), 'lead_pronto', now(), 'noc-probe-imutavel');
+  BEGIN
+    UPDATE {_SW_SCHEMA}.assistant_valor_eventos SET estagio = 'noc-probe-rewrite' WHERE org_id = v_org AND chave = 'noc-probe-imutavel';
+    RAISE EXCEPTION 'NOC_PROBE:permitted: an event was rewritten — the append-only trigger did not fire';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
+      RAISE;
+    ELSIF SQLERRM LIKE '%assistant_valor_eventos is append-only%' THEN
+      RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
+    ELSE
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
+    END IF;
+  END;
+END;
+"""),
+)
+
+
 def _ads_insight_windows_check_probe(*, probe_id: str, guard_name: str, level: str, window_kind: str,
                                      rationale: str) -> GuardProbe:
     """SW 382 `ads_insight_windows` CHECK enums: a throwaway row in a probe-owned org (no FK on the table)."""
@@ -15519,6 +15622,9 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_ADS_INSIGHT_WINDOWS_PROBES,
     *_SW_384_PROBES,
     _JULIA_RELATORIO_CHAVE_UNIQUE_PROBE,
+    _ASSISTANT_VALOR_FORMA_PROBE,
+    _ASSISTANT_VALOR_CHAVE_UNIQUE_PROBE,
+    _ASSISTANT_VALOR_IMUTAVEL_PROBE,
     _ORG_MEMBERSHIP_ENDED_IFF_REMOVED_PROBE,
     _NOCTUS_USERS_TELEFONE_E164_PROBE,
     *_PRODUCTS_DESTAQUE_PROBES,

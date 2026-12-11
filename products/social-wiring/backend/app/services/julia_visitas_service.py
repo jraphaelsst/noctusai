@@ -40,7 +40,7 @@ from noctusai_lib.primitives.exceptions import AppException
 
 from app.clients.agents import AgentsClient
 from app.modules.scheduling.engine import SchedulingRuleDefaults, build_engine, build_rules
-from app.services import julia_envio_gate, julia_modo_service
+from app.services import assistant_valor_service as valor, julia_envio_gate, julia_modo_service
 from app.services import julia_eventos_service as eventos
 
 logger = logging.getLogger(__name__)
@@ -432,6 +432,11 @@ def confirmar(client: Any, org_id: UUID | str, visita_id: UUID | str) -> dict[st
             if ag:
                 patch["agendamento_id"] = str(ag[0]["id"])
     novo = _atualizar(client, org_id, visita_id, patch)
+    # the value metric (migration 420): a visit CONFIRMED, once per visit (a re-confirmation after a reschedule is not a second one)
+    valor.registrar_seguro(
+        client, org_id, "assistant_valor_visita_confirmada", {"visita_id": visita_id, "contato_id": v.get("contato_id")},
+        lambda: valor.registrar_visita_confirmada(client, org_id, {**v, **novo}, contato),
+    )
     return {**saida({**v, **novo}), "aviso": aviso}
 
 
