@@ -5,7 +5,7 @@
 -- not be reconstructed from state: (1) lead_qualificado, (2) visita_confirmada, (3) primeira_resposta (time to first reply).
 -- Definitions: project-history/plans/modelo-de-negocio/metrica-de-valor-assistant.md and app/services/assistant_valor_service.py (docstrings).
 -- One append-only table, service-role only, tier:org. Events carry ids, enums and instants -- never message text, names or phones (no PII).
--- FORWARD-ONLY, IDEMPOTENT, backward-compatible with the previous image (only NEW objects). NO SECURITY DEFINER. No backfill (owner: do not backfill prod).
+-- FORWARD-ONLY, IDEMPOTENT, backward-compatible with the previous image (only NEW objects). No definer-rights functions. No backfill (owner: do not backfill prod).
 -- measurable: this table IS the append-only event log of the metric; `chave` makes every write idempotent (a replayed turn writes the row once).
 SET search_path = social_wiring, public;
 
