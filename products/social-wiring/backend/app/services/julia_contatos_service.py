@@ -18,6 +18,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Optional
 from uuid import UUID
 
+from app.services import assistant_valor_service as valor
+
 logger = logging.getLogger(__name__)
 
 T_CONTATOS = "julia_contatos"
@@ -240,6 +242,12 @@ def registrar_primeira_resposta(
         .eq("org_id", str(org_id)).eq("id", str(interacao["id"])).is_(coluna, "null")
         .execute().data or []
     )
+    if rows:
+        # the value metric (migration 420): the same fact as a dated, idempotent event; bookkeeping, never undoes the stamp
+        valor.registrar_seguro(
+            client, org_id, "assistant_valor_primeira_resposta", {"contato_id": contato_id, "interacao_id": interacao["id"]},
+            lambda: valor.registrar_primeira_resposta(client, org_id, interacao, por=por, agora=_now(agora)),
+        )
     return bool(rows)
 
 

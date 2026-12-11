@@ -386,6 +386,16 @@ class TestTransitions:
         assert ag["tipo"] == "visita" and ag["atendimento_id"] == s.w.atend_id and ag["id"] == d["agendamento_id"]
         assert any("Visita confirmada" in t for t in s.w.sent_texts())
 
+    def test_confirming_records_one_value_event(self, admin_lead):
+        """Value metric (migration 420): `visita_confirmada` is written on confirmation, never on the request (once per visit: see test_assistant_valor_service)."""
+        s = admin_lead
+        v = s.pedir()
+        assert s.w.rows("assistant_valor_eventos") == []  # a request is not a confirmation
+        s.post(f"{BASE}/{v['id']}/confirmar")
+        (ev,) = s.w.rows("assistant_valor_eventos")
+        assert ev["tipo"] == "visita_confirmada" and ev["visita_id"] == v["id"] and ev["org_id"] == ORG_ID
+        assert ev["chave"] == f"visita_confirmada:{v['id']}" and ev["agendada_para"] and ev["ocorrido_em"]
+
     @pytest.mark.parametrize("modo_,plataforma,erro", [
         ("drenando", None, None), ("desligado", None, None), ("ligado", True, None), (None, None, AgentsTimeout("down"))])
     def test_the_visit_notice_to_the_lead_needs_julia_ligada_and_is_never_sent_later(self, admin_lead, modo_, plataforma, erro):
