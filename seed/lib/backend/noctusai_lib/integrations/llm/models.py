@@ -45,6 +45,9 @@ class ModelEntry:
     # silent-zero-for-unknown contract the text rates already have).
     cost_per_1m_image_input_tokens: Optional[float] = None
     cost_per_1m_image_output_tokens: Optional[float] = None
+    # Speech-to-text billed per minute of input audio (Whisper), not per token. Set =>
+    # `price_usage` prices from `audio_seconds`; a call with no duration is `unpriced`.
+    cost_per_audio_minute: Optional[float] = None
     # True when the vendor's async Batch API (submit-a-job, ~24h turnaround,
     # ~50% discount) is available for this model. This is NOT the same
     # concept as `generate_embeddings_batch` (a single synchronous
@@ -173,6 +176,8 @@ MODELS: Tuple[ModelEntry, ...] = (
         provider="openai",
         kind="audio",
         description="Speech-to-text transcription.",
+        # developers.openai.com/api/docs/pricing (verified 2026-12-11): "Whisper | Transcription | $0.006 / minute".
+        cost_per_audio_minute=0.006,
     ),
 
     # ── OpenAI (image-edit — Phase S2, verified 2026-09-15) ───────────
