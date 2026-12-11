@@ -28,8 +28,19 @@ const BASE = {
   seis_meses: [{ mes: "2026-10", enviado: 5, nao_enviado: 3 }],
 };
 
+const VALOR = {
+  desde: "2026-11-13", ate: "2026-12-12",
+  leads_qualificados: { total: 9, estagio_minimo: 4, lead_pronto: 5 },
+  visitas_confirmadas: { total: 8 },
+  visitas_resultado: {
+    confirmadas: 8, realizadas: 5, pendentes: 1, taxa_comparecimento: 0.625,
+    nao_realizadas: { total: 2, por_motivo: { cliente_nao_compareceu: 1, cliente_desistiu: 0, imovel_indisponivel: 0, outro: 1 } },
+  },
+  tempo_primeira_resposta: { n: 6, mediana_corrido_s: 90, mediana_util_s: null, n_sem_util: 6, por_agente: 5, por_humano: 1 },
+};
+
 function setup(data: unknown = BASE) {
-  api.get.mockResolvedValue({ data });
+  api.get.mockImplementation(async (url: string) => (url.startsWith("/api/assistant/valor/resumo") ? { data: VALOR } : { data }));
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<MemoryRouter><QueryClientProvider client={qc}><JuliaPainel /></QueryClientProvider></MemoryRouter>);
 }
@@ -68,5 +79,58 @@ describe("Painel", () => {
     fireEvent.change(screen.getByLabelText("Mês"), { target: { value: "2026-09" } });
     await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/julia/painel?mes=2026-09"));
     expect(screen.queryByTestId("painel-skeleton")).toBeNull();
+  });
+
+  it("shows the Assistant value metric: leads, confirmed -> realizadas with the rate, not-realizadas by reason, first reply", async () => {
+    setup();
+    expect((await screen.findByTestId("valor-leads")).textContent).toContain("9");
+    expect(screen.getByTestId("valor-visitas").textContent).toContain("8 → 5");
+    expect(screen.getByTestId("valor-taxa").textContent).toBe("Comparecimento: 63%");
+    expect(screen.getByTestId("motivo-cliente_nao_compareceu").textContent).toBe("Cliente não compareceu: 1");
+    expect(screen.getByTestId("valor-mediana").textContent).toBe("2 min");
+    expect(screen.getByTestId("valor-primeira-resposta").textContent).toContain("Em horário útil: —");
+    expect(api.get.mock.calls.some(([u]) => String(u).startsWith("/api/assistant/valor/resumo?desde="))).toBe(true);
+  });
+
+  it("refetches the value metric when the period changes", async () => {
+    setup();
+    await screen.findByTestId("valor-leads");
+    api.get.mockClear();
+    fireEvent.change(screen.getByLabelText("Período"), { target: { value: "7" } });
+    await waitFor(() => expect(api.get.mock.calls.some(([u]) => String(u).startsWith("/api/assistant/valor/resumo"))).toBe(true));
+  });
+
+  it("explains a 403 (non-admin) instead of an error, and shows a real error otherwise", async () => {
+    api.get.mockImplementation(async (url: string) => {
+      if (url.startsWith("/api/assistant/valor/resumo")) throw Object.assign(new Error("forbidden"), { status: 403 });
+      return { data: BASE };
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<MemoryRouter><QueryClientProvider client={qc}><JuliaPainel /></QueryClientProvider></MemoryRouter>);
+    expect(await screen.findByTestId("valor-proibido")).toBeTruthy();
+    expect(await screen.findByText("120 turnos")).toBeTruthy();  // the rest of the Painel is unaffected
+  });
+
+  it("shows an alert when the value metric fails for another reason", async () => {
+    api.get.mockImplementation(async (url: string) => {
+      if (url.startsWith("/api/assistant/valor/resumo")) throw new Error("boom");
+      return { data: BASE };
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<MemoryRouter><QueryClientProvider client={qc}><JuliaPainel /></QueryClientProvider></MemoryRouter>);
+    expect((await screen.findByTestId("valor-erro")).textContent).toContain("boom");
+  });
+
+  it("says so when the period has no results", async () => {
+    api.get.mockImplementation(async (url: string) => (url.startsWith("/api/assistant/valor/resumo")
+      ? { data: { ...VALOR, leads_qualificados: { total: 0, estagio_minimo: 0, lead_pronto: 0 },
+          visitas_resultado: { ...VALOR.visitas_resultado, confirmadas: 0, realizadas: 0, pendentes: 0, taxa_comparecimento: null,
+            nao_realizadas: { total: 0, por_motivo: VALOR.visitas_resultado.nao_realizadas.por_motivo } },
+          tempo_primeira_resposta: { ...VALOR.tempo_primeira_resposta, n: 0, mediana_corrido_s: null } } }
+      : { data: BASE }));
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<MemoryRouter><QueryClientProvider client={qc}><JuliaPainel /></QueryClientProvider></MemoryRouter>);
+    expect(await screen.findByTestId("valor-vazio")).toBeTruthy();
+    expect(screen.getByTestId("valor-taxa").textContent).toBe("Comparecimento: —");
   });
 });

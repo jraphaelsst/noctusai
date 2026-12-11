@@ -207,6 +207,89 @@ class TestCalcular:
             svc.janela(date(2025, 1, 1), date(2026, 12, 1))
 
 
+# ── the visit OUTCOME (realizada / nao_realizada) and the attendance rate ───
+LEAD = "00000000-0000-4000-8000-00000000000a"
+LEAD2 = "00000000-0000-4000-8000-00000000000b"
+
+
+def _conf(lead, quando, **kw):
+    return _ev("visita_confirmada", "c-" + str(lead), lead_id=lead, ocorrido_em=quando, **kw)
+
+
+def _des(tipo, lead, quando, motivo=None):
+    return _ev(tipo, None, lead_id=lead, ocorrido_em=quando, nao_realizada_motivo=motivo)
+
+
+class TestDesfechosDaVisita:
+    def test_the_motivo_of_each_status(self):
+        assert svc.motivo_do_status("nao_compareceu", None) == "cliente_nao_compareceu"
+        assert svc.motivo_do_status("cancelada", "imovel_indisponivel") == "imovel_indisponivel"
+        assert svc.motivo_do_status("cancelada", "algo_fora_da_lista") == "outro"
+        assert svc.motivo_do_status("realizada", None) is None and svc.motivo_do_status("reagendada", None) is None
+
+    def test_realizada_and_nao_realizada_are_written_with_the_lead_and_the_motivo(self, world):
+        world.sw.set_table_data("atendimentos", [{"id": "at1", "org_id": ORG_ID, "lead_id": LEAD}])
+        assert svc.registrar_desfecho_visita(world.sw, ORG_ID, "v1", "at1", "realizada") is True
+        assert svc.registrar_desfecho_visita(world.sw, ORG_ID, "v2", "at1", "cancelada", cancelada_motivo="cliente_desistiu") is True
+        assert svc.registrar_desfecho_visita(world.sw, ORG_ID, "v3", "at1", "nao_compareceu") is True
+        a, b, c = world.rows("assistant_valor_eventos")
+        assert (a["tipo"], a["lead_id"], a["nao_realizada_motivo"]) == ("visita_realizada", LEAD, None)
+        assert (b["tipo"], b["nao_realizada_motivo"]) == ("visita_nao_realizada", "cliente_desistiu")
+        assert c["nao_realizada_motivo"] == "cliente_nao_compareceu"
+
+    def test_one_outcome_per_visit_the_first_stands(self, world):
+        world.sw.set_table_data("atendimentos", [{"id": "at1", "org_id": ORG_ID, "lead_id": LEAD}])
+        assert svc.registrar_desfecho_visita(world.sw, ORG_ID, "v1", "at1", "realizada") is True
+        assert svc.registrar_desfecho_visita(world.sw, ORG_ID, "v1", "at1", "realizada") is False
+        assert svc.registrar_desfecho_visita(world.sw, ORG_ID, "v1", "at1", "nao_compareceu") is False  # a correction is not a second event
+        assert len(world.rows("assistant_valor_eventos")) == 1
+
+    def test_pendente_reagendada_and_a_leadless_atendimento_record_nothing(self, world):
+        world.sw.set_table_data("atendimentos", [{"id": "at1", "org_id": ORG_ID, "lead_id": LEAD}, {"id": "at2", "org_id": ORG_ID, "lead_id": None}])
+        assert svc.registrar_desfecho_visita(world.sw, ORG_ID, "v1", "at1", "pendente") is False
+        assert svc.registrar_desfecho_visita(world.sw, ORG_ID, "v1", "at1", "reagendada") is False
+        assert svc.registrar_desfecho_visita(world.sw, ORG_ID, "v2", "at2", "realizada") is False
+        assert world.rows("assistant_valor_eventos") == []
+
+    def test_the_cohort_resolves_each_confirmation_by_lead_and_leaves_the_rest_pending(self):
+        evs = [
+            _conf(LEAD, "2026-12-02T12:00:00+00:00"), _conf(LEAD2, "2026-12-03T12:00:00+00:00"), _conf(None, "2026-12-04T12:00:00+00:00"),
+            _conf(LEAD, "2026-12-05T12:00:00+00:00"),
+        ]
+        des = [_des("visita_realizada", LEAD, "2026-12-04T12:00:00+00:00"), _des("visita_nao_realizada", LEAD2, "2026-12-09T12:00:00+00:00", "cliente_nao_compareceu")]
+        r = svc.calcular(evs, des)["visitas_resultado"]
+        # LEAD's single outcome resolves its FIRST confirmation only (an outcome is never counted twice); the second is pending; no-lead is pending
+        assert r["confirmadas"] == 4 and r["realizadas"] == 1 and r["pendentes"] == 2
+        assert r["nao_realizadas"]["total"] == 1 and r["nao_realizadas"]["por_motivo"]["cliente_nao_compareceu"] == 1
+        assert r["taxa_comparecimento"] == 0.25
+
+    def test_an_outcome_before_the_confirmation_does_not_resolve_it(self):
+        r = svc.calcular([_conf(LEAD, "2026-12-05T12:00:00+00:00")], [_des("visita_realizada", LEAD, "2026-12-01T12:00:00+00:00")])["visitas_resultado"]
+        assert r["realizadas"] == 0 and r["pendentes"] == 1 and r["taxa_comparecimento"] == 0.0
+
+    def test_no_confirmation_has_no_rate_not_a_fake_zero(self):
+        r = svc.calcular([])["visitas_resultado"]
+        assert r["confirmadas"] == 0 and r["taxa_comparecimento"] is None
+        assert all(v == 0 for v in r["nao_realizadas"]["por_motivo"].values())
+
+    def test_the_period_totals_count_outcomes_recorded_in_the_period(self):
+        evs = [_des("visita_realizada", LEAD, "2026-12-04T12:00:00+00:00"), _des("visita_nao_realizada", LEAD2, "2026-12-05T12:00:00+00:00", "outro")]
+        r = svc.calcular(evs)["visitas_desfechos_no_periodo"]
+        assert r["realizadas"] == 1 and r["nao_realizadas"] == {"total": 1, "por_motivo": {"cliente_nao_compareceu": 0, "cliente_desistiu": 0, "imovel_indisponivel": 0, "outro": 1}}
+
+    def test_resumo_resolves_a_confirmation_by_an_outcome_after_the_window(self, world):
+        def row(tipo, quando, **kw):
+            return {"id": f"{tipo}{quando}", "org_id": ORG_ID, "tipo": tipo, "contato_id": None, "ocorrido_em": quando, "chave": f"{tipo}{quando}", **kw}
+
+        world.sw.set_table_data(svc.TABLE, [
+            row("visita_confirmada", "2026-12-05T12:00:00+00:00", contato_id="c", lead_id=LEAD, visita_id="j1"),
+            row("visita_realizada", "2026-12-09T12:00:00+00:00", lead_id=LEAD, visita_id="v1"),   # AFTER the window (ate = Dec 7)
+        ])
+        r = svc.resumo(world.sw, ORG_ID, date(2026, 12, 1), date(2026, 12, 7))
+        assert r["visitas_resultado"]["realizadas"] == 1 and r["visitas_resultado"]["taxa_comparecimento"] == 1.0
+        assert r["visitas_desfechos_no_periodo"]["realizadas"] == 0  # the outcome itself happened outside the window
+
+
 # ── the migration ───────────────────────────────────────────────────────────
 class TestMigracao:
     def _sql(self) -> str:
@@ -226,5 +309,5 @@ class TestMigracao:
         sql = self._sql()
         for tipo in svc.TIPOS:
             assert f"'{tipo}'" in sql
-        for v in (*svc.GATILHOS, *svc.POR):
+        for v in (*svc.GATILHOS, *svc.POR, *svc.MOTIVOS_NAO_REALIZADA):
             assert f"'{v}'" in sql

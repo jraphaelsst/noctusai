@@ -1,8 +1,8 @@
 # Métrica de valor do Assistant (definições e eventos)
 
-Decisão do dono, 2026-12-11. Para vender "operação gerenciada" e, depois, preço por resultado, o valor do Assistant (pré-venda de imobiliárias) é medido por três números gravados como eventos na hora em que acontecem, nunca reconstruídos do estado. Código: `products/social-wiring/backend/app/services/assistant_valor_service.py`. Tabela: `social_wiring.assistant_valor_eventos` (migration 420), append-only, só service role, `tier:org`, sem texto de mensagem, nome nem telefone.
+Decisão do dono, 2026-12-11. Para vender "operação gerenciada" e, depois, preço por resultado, o valor do Assistant (pré-venda de imobiliárias) é medido por números gravados como eventos na hora em que acontecem, nunca reconstruídos do estado. Código: `products/social-wiring/backend/app/services/assistant_valor_service.py`. Tabela: `social_wiring.assistant_valor_eventos` (migration 420), append-only, só service role, `tier:org`, sem texto de mensagem, nome nem telefone.
 
-## As três definições
+## As definições
 
 1. **Lead qualificado (`lead_qualificado`).** Não há régua nova. É o instante em que a qualificação que o agents já calcula decide "qualificado" em `julia_envio_service.enviar_por_estagio`: o estágio calculado alcançou o `estagio_minimo` da regra da org (`gatilho = estagio_minimo`) ou o agents emitiu `lead_pronto` (estágio conclusivo, `gatilho = lead_pronto`). Um evento por contato, na primeira vez. Org sem regra de estágio só registra pelo `lead_pronto`.
 2. **Visita confirmada (`visita_confirmada`).** Uma visita pré-agendada pela Julia (`julia_visitas`) que a imobiliária confirmou (`julia_visitas_service.confirmar`, status passa a `confirmada`). Pedido de visita não conta. Visita realizada (`pre_venda` `visita_feita`) é outro fato. Um evento por visita (remarcar e reconfirmar não cria segundo evento), com o início da visita em `agendada_para`.
@@ -12,22 +12,27 @@ Decisão do dono, 2026-12-11. Para vender "operação gerenciada" e, depois, pre
 
    Uma linha por (contato, `por`); a "primeira resposta" do contato é a mais antiga das suas linhas (o relatório faz essa dobra).
 
+4. **Resultado da visita (`visita_realizada` / `visita_nao_realizada`).** Decisão do dono, 2026-12-11: acompanhar quantas visitas foram confirmadas **e** quantas de fato aconteceram (indicador-chave, no painel). O resultado vem da visita do CRM (`visitas`, a que o corretor responde no feedback do roteiro): `realizada` gera `visita_realizada`; `cancelada` e `nao_compareceu` geram `visita_nao_realizada` com `nao_realizada_motivo` (enum fechado da migration 219 como ficou desde a 338: `cliente_nao_compareceu`, `cliente_desistiu`, `imovel_indisponivel`, `outro`; `nao_compareceu` vira `cliente_nao_compareceu`). `reagendada` não é resultado (a visita se move; a nova tem o seu). Um resultado por visita: o primeiro gravado vale, correção posterior não é segundo evento. Atendimento sem lead não grava (não há como ligar à confirmação).
+
+   **Taxa de comparecimento** (`taxa_comparecimento = realizadas / confirmadas`). Coorte: as visitas **confirmadas no período** e o que aconteceu com elas, mesmo que o resultado venha depois do fim do período. As duas tabelas (`julia_visitas` e `visitas`) não se referenciam, então a ligação é por `lead_id`: cada confirmação (da mais antiga para a mais nova) é resolvida pelo primeiro resultado ainda não usado do mesmo lead, igual ou posterior à confirmação. Sem resultado ainda, ou confirmação cujo contato não tem lead = `pendente` (conta no denominador, não no numerador). Sem confirmações no período a taxa é nula (traço, nunca zero inventado). Além da coorte, `visitas_desfechos_no_periodo` conta os resultados gravados no próprio período, de qualquer confirmação, com os não realizados por motivo.
+
 ## Onde os eventos nascem
 
 | Evento | Ponto de disparo |
 |---|---|
 | `lead_qualificado` | `julia_envio_service.enviar_por_estagio`, quando `qualificado` é verdadeiro (mesmo ponto do sinal CAPI) |
 | `visita_confirmada` | `julia_visitas_service.confirmar`, logo após a mudança de status |
+| `visita_realizada` / `visita_nao_realizada` | `roteiros_feedback_service.responder` e `roteiros_service.atualizar_visita`, quando o status da visita deixa `pendente` |
 | `primeira_resposta` | `julia_contatos_service.registrar_primeira_resposta`, quando o carimbo da coluna (`primeira_resposta_agente_at` / `_humana_at`) é gravado |
 
 Escrita idempotente por `chave` (replay grava uma vez). O PostgREST é uma transação por chamada, então o evento vem logo depois da mudança de estado que registra; uma falha nunca desfaz a resposta/confirmação e levanta o alerta visível `supervisao_falha` (códigos `assistant_valor_*`). Sem backfill de produção.
 
 ## Leitura
 
-`GET /api/assistant/valor/resumo?desde=&ate=&org_id=` (tier `org`): contagens e medianas por org numa janela (dias de São Paulo, inclusivos, padrão 30 dias, máximo 366). Admin da org, admin da plataforma ou chave de serviço da plataforma (esta exige `org_id`). Sem credencial: 401.
+`GET /api/assistant/valor/resumo?desde=&ate=&org_id=` (tier `org`): contagens, medianas e o resultado das visitas (`visitas_resultado`: confirmadas, realizadas, não realizadas por motivo, pendentes, taxa de comparecimento) por org numa janela (dias de São Paulo, inclusivos, padrão 30 dias, máximo 366). Admin da org, admin da plataforma ou chave de serviço da plataforma (esta exige `org_id`). Sem credencial: 401.
 
 ## Pendências
 
-- Cartão no painel por org (frontend): sem lugar natural pronto; fica como follow-up.
-- `visitas_confirmadas` mede confirmação, não comparecimento; comparecimento (`visita_feita`, `pre_venda`) é um segundo número a decidir.
+- O cartão "Valor do Assistente" está no Painel da Julia (`/julia/painel`), com seletor de período (7/30/90 dias); só admin da org enxerga (os demais veem um aviso).
+- A ligação confirmação -> resultado é por lead, não por visita: um lead com duas visitas confirmadas e um resultado só resolve a mais antiga. Se isso pesar, o próximo passo é o CRM guardar o `julia_visitas.id` na visita (decisão de produto).
 - Qualificação da `pre_venda` (casos/atendimentos) não gera evento próprio nesta fatia: usa-se a qualificação da Julia.

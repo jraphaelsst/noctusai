@@ -40,6 +40,8 @@ def _db() -> MockSupabaseClient:
         _row(ORG, "visita_confirmada", "2026-12-05T12:00:00+00:00", visita_id=str(uuid4())),
         _row(ORG, "primeira_resposta", "2026-12-03T12:01:00+00:00", por="agente", segundos_corridos=60, segundos_uteis=60),
         _row(ORG, "primeira_resposta", "2026-12-04T12:10:00+00:00", "c2", por="humano", segundos_corridos=600, segundos_uteis=600),
+        _row(ORG, "visita_realizada", "2026-12-06T12:00:00+00:00", None, lead_id="L1", visita_id=str(uuid4())),
+        _row(ORG, "visita_nao_realizada", "2026-12-06T13:00:00+00:00", None, lead_id="L2", visita_id=str(uuid4()), nao_realizada_motivo="outro"),
         _row(OTHER, "lead_qualificado", "2026-12-03T12:00:00+00:00", "x", gatilho="lead_pronto"),   # another org: never counted
         _row(ORG, "lead_qualificado", "2026-11-01T12:00:00+00:00", "old", gatilho="lead_pronto"),   # outside the window
     ])
@@ -102,6 +104,11 @@ def test_org_admin_gets_the_numbers_of_their_own_org_only():
     assert d["org_id"] == str(ORG) and d["desde"] == "2026-12-01" and d["ate"] == "2026-12-07" and d["fuso"] == "America/Sao_Paulo"
     assert d["leads_qualificados"] == {"total": 2, "estagio_minimo": 1, "lead_pronto": 1}
     assert d["visitas_confirmadas"] == {"total": 1}
+    # the one confirmation has no lead_id in this fixture: pending; the period totals still count the two outcomes
+    assert d["visitas_resultado"]["confirmadas"] == 1 and d["visitas_resultado"]["pendentes"] == 1
+    assert d["visitas_resultado"]["taxa_comparecimento"] == 0.0
+    assert d["visitas_desfechos_no_periodo"]["realizadas"] == 1
+    assert d["visitas_desfechos_no_periodo"]["nao_realizadas"]["por_motivo"]["outro"] == 1
     assert d["tempo_primeira_resposta"] == {"n": 2, "mediana_corrido_s": 330, "mediana_util_s": 330, "n_sem_util": 0,
                                             "por_agente": 1, "por_humano": 1}
 

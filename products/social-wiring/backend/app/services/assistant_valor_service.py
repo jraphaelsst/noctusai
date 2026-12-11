@@ -26,6 +26,15 @@ THE THREE DEFINITIONS (owner-approved 2026-12-11; the same text lives in project
        window + served weekdays; default 08:00-20:00, every day). NULL when the hours cannot be read (reported as missing, never guessed).
    One row per (contato, `por`); "the first reply" of a contato is the EARLIEST of its rows (the report does that).
 
+4. `visita_realizada` / `visita_nao_realizada` -- the OUTCOME of a visit, so "confirmed" can be read against "actually happened" (the attendance
+   rate). Written where the CRM `visitas.status` leaves `pendente` (`roteiros_feedback_service.responder`, `roteiros_service.atualizar_visita`):
+   `realizada` -> visita_realizada; `cancelada` / `nao_compareceu` -> visita_nao_realizada carrying `nao_realizada_motivo` (the closed enum of
+   migration 219 as it stands since 338: cliente_nao_compareceu | cliente_desistiu | imovel_indisponivel | outro). `reagendada` is NOT an outcome
+   (the visit moves; the new visit has its own). ONE outcome per visit: the first recorded stands, a later correction is not a second event.
+   The outcome is tied to a CONFIRMED visit by `lead_id` (a julia visit is confirmed in `julia_visitas`, the corretor's result lives in `visitas`;
+   the two tables do not reference each other): in the report each confirmation is resolved by the FIRST not-yet-used outcome of the same lead
+   at/after the confirmation instant; no outcome yet = `pendente`. A confirmation whose contato has no lead can never be matched: `pendente`.
+
 Writes are bookkeeping: a failure never undoes the reply / the confirmation. Callers use `registrar_seguro`, which logs, raises the visible
 `supervisao_falha` alert (G4) and returns False. PostgREST is one call per transaction, so the event is written right AFTER the state change it
 records and is idempotent on `chave` (a retry or replay writes once); a lost write is the alert, not a silent gap.
@@ -50,7 +59,12 @@ FUSO = ZoneInfo("America/Sao_Paulo")
 LEAD_QUALIFICADO = "lead_qualificado"
 VISITA_CONFIRMADA = "visita_confirmada"
 PRIMEIRA_RESPOSTA = "primeira_resposta"
-TIPOS = (LEAD_QUALIFICADO, VISITA_CONFIRMADA, PRIMEIRA_RESPOSTA)
+VISITA_REALIZADA = "visita_realizada"
+VISITA_NAO_REALIZADA = "visita_nao_realizada"
+TIPOS = (LEAD_QUALIFICADO, VISITA_CONFIRMADA, PRIMEIRA_RESPOSTA, VISITA_REALIZADA, VISITA_NAO_REALIZADA)
+DESFECHOS = (VISITA_REALIZADA, VISITA_NAO_REALIZADA)
+#: the closed `nao_realizada_motivo` enum (migration 219 + 338); `cliente_nao_compareceu` is what a `nao_compareceu` status maps to
+MOTIVOS_NAO_REALIZADA = ("cliente_nao_compareceu", "cliente_desistiu", "imovel_indisponivel", "outro")
 GATILHOS = ("estagio_minimo", "lead_pronto")
 POR = ("agente", "humano")
 
@@ -67,6 +81,10 @@ def chave_qualificado(contato_id: Any) -> str:
 
 def chave_visita(visita_id: Any) -> str:
     return f"visita_confirmada:{visita_id}"
+
+
+def chave_desfecho(tipo: str, visita_id: Any) -> str:
+    return f"{tipo}:{visita_id}"
 
 
 def chave_primeira_resposta(contato_id: Any, por: str) -> str:
@@ -184,6 +202,40 @@ def registrar_primeira_resposta(
     })
 
 
+def motivo_do_status(status: str, cancelada_motivo: Optional[str]) -> Optional[str]:
+    """The `nao_realizada_motivo` of a CRM visit status, or None when the status is not a "did not happen" outcome."""
+    if status == "nao_compareceu":
+        return "cliente_nao_compareceu"
+    if status == "cancelada":
+        return cancelada_motivo if cancelada_motivo in MOTIVOS_NAO_REALIZADA else "outro"
+    return None
+
+
+def registrar_desfecho_visita(
+    client: Any, org_id: Any, visita_id: Any, atendimento_id: Any, status: str, *, cancelada_motivo: Optional[str] = None,
+    agora: Optional[datetime] = None,
+) -> bool:
+    """Record the outcome of the CRM visit `visita_id` (status now `realizada` / `cancelada` / `nao_compareceu`; any other status records nothing).
+    The first outcome of a visit stands (a later correction, or the other kind, writes nothing). The lead comes from the visit's atendimento; an atendimento without a lead records nothing."""
+    if status == "realizada":
+        tipo, motivo = VISITA_REALIZADA, None
+    else:
+        tipo, motivo = VISITA_NAO_REALIZADA, motivo_do_status(status, cancelada_motivo)
+        if motivo is None:
+            return False
+    rows = client.table("atendimentos").select("lead_id").eq("org_id", str(org_id)).eq("id", str(atendimento_id)).limit(1).execute().data or []
+    lead_id = rows[0].get("lead_id") if rows else None
+    if not lead_id:
+        return False  # a visit of an atendimento with no lead can never be one Julia confirmed: nothing to tie the outcome to (not a failure)
+    outro = VISITA_NAO_REALIZADA if tipo == VISITA_REALIZADA else VISITA_REALIZADA
+    if _existe(client, org_id, chave_desfecho(outro, visita_id)):
+        return False
+    return _gravar(client, org_id, chave_desfecho(tipo, visita_id), {
+        "tipo": tipo, "lead_id": lead_id, "visita_id": visita_id, "nao_realizada_motivo": motivo,
+        "ocorrido_em": (agora or datetime.now(timezone.utc)).isoformat(),
+    })
+
+
 def registrar_seguro(client: Any, org_id: Any, codigo: str, ids: dict[str, Any], escrever: Callable[[], bool]) -> bool:
     """Run one of the writers above as bookkeeping: NEVER raises. A failure logs and raises the visible `supervisao_falha` alert (ids only)."""
     try:
@@ -223,11 +275,38 @@ def _estatistica(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def calcular(eventos: Sequence[dict[str, Any]]) -> dict[str, Any]:
+def _desfechos_da_coorte(confirmadas: list[dict[str, Any]], desfechos: list[dict[str, Any]]) -> dict[str, Any]:
+    """Resolve each confirmation (oldest first) by the first not-yet-used outcome of the same lead at/after it. Pure."""
+    infinito = datetime.max.replace(tzinfo=timezone.utc)
+    livres = sorted((d for d in desfechos if d.get("lead_id")), key=lambda d: _ts(d["ocorrido_em"]) or infinito)
+    realizadas, nao, pendentes = 0, {m: 0 for m in MOTIVOS_NAO_REALIZADA}, 0
+    for c in sorted(confirmadas, key=lambda e: _ts(e["ocorrido_em"]) or infinito):
+        quando = _ts(c["ocorrido_em"]) or infinito
+        achado = next((d for d in livres if str(d["lead_id"]) == str(c.get("lead_id")) and (_ts(d["ocorrido_em"]) or infinito) >= quando), None) \
+            if c.get("lead_id") else None
+        if achado is None:
+            pendentes += 1
+            continue
+        livres.remove(achado)
+        if achado.get("tipo") == VISITA_REALIZADA:
+            realizadas += 1
+        else:
+            nao[achado.get("nao_realizada_motivo") or "outro"] += 1
+    total_nao = sum(nao.values())
+    n = len(confirmadas)
+    return {
+        "confirmadas": n, "realizadas": realizadas, "nao_realizadas": {"total": total_nao, "por_motivo": nao}, "pendentes": pendentes,
+        "taxa_comparecimento": round(realizadas / n, 4) if n else None,
+    }
+
+
+def calcular(eventos: Sequence[dict[str, Any]], desfechos: Optional[Sequence[dict[str, Any]]] = None) -> dict[str, Any]:
     """The org's numbers from its events (pure). `primeira_resposta` is folded to ONE row per contato: the earliest reply of either kind;
-    `por_agente` / `por_humano` count how those firsts split."""
+    `por_agente` / `por_humano` count how those firsts split. `eventos` = the events of the period; `desfechos` = the visit outcomes to resolve the
+    period's confirmations against (outcomes can come AFTER the period; default: the outcomes inside `eventos`)."""
     qual = [e for e in eventos if e.get("tipo") == LEAD_QUALIFICADO]
     vis = [e for e in eventos if e.get("tipo") == VISITA_CONFIRMADA]
+    no_periodo = [e for e in eventos if e.get("tipo") in DESFECHOS]
     primeiras: dict[str, dict[str, Any]] = {}
     for e in eventos:
         if e.get("tipo") != PRIMEIRA_RESPOSTA:
@@ -237,9 +316,17 @@ def calcular(eventos: Sequence[dict[str, Any]]) -> dict[str, Any]:
         if atual is None or (_ts(e["ocorrido_em"]) or datetime.max.replace(tzinfo=timezone.utc)) < (_ts(atual["ocorrido_em"]) or datetime.max.replace(tzinfo=timezone.utc)):
             primeiras[cid] = e
     pr = list(primeiras.values())
+    motivos = {m: sum(1 for e in no_periodo if e.get("tipo") == VISITA_NAO_REALIZADA and e.get("nao_realizada_motivo") == m) for m in MOTIVOS_NAO_REALIZADA}
     return {
         "leads_qualificados": {"total": len(qual), **{g: sum(1 for e in qual if e.get("gatilho") == g) for g in GATILHOS}},
         "visitas_confirmadas": {"total": len(vis)},
+        # the cohort: visits CONFIRMED in the period and what became of them (see the module docstring, item 4)
+        "visitas_resultado": _desfechos_da_coorte(vis, list(no_periodo if desfechos is None else desfechos)),
+        # the same facts counted by the day the outcome was recorded, whichever confirmation it belongs to
+        "visitas_desfechos_no_periodo": {
+            "realizadas": sum(1 for e in no_periodo if e.get("tipo") == VISITA_REALIZADA),
+            "nao_realizadas": {"total": sum(motivos.values()), "por_motivo": motivos},
+        },
         "tempo_primeira_resposta": {
             **_estatistica(pr),
             "por_agente": sum(1 for e in pr if e.get("por") == "agente"),
@@ -252,16 +339,24 @@ def resumo(client: Any, org_id: Any, desde: date, ate: date) -> dict[str, Any]:
     """Per-org counts and medians over `[desde, ate]` (America/Sao_Paulo days, inclusive), by the instant each event happened."""
     ini = datetime.combine(desde, dtime.min, tzinfo=FUSO).astimezone(timezone.utc).isoformat()
     fim = datetime.combine(ate + timedelta(days=1), dtime.min, tzinfo=FUSO).astimezone(timezone.utc).isoformat()
+    colunas = "tipo,contato_id,lead_id,gatilho,por,nao_realizada_motivo,ocorrido_em,segundos_corridos,segundos_uteis"
     rows = list(iter_paged_rows(
-        lambda a, b: client.table(TABLE).select("tipo,contato_id,gatilho,por,ocorrido_em,segundos_corridos,segundos_uteis")
+        lambda a, b: client.table(TABLE).select(colunas)
         .eq("org_id", str(org_id)).gte("ocorrido_em", ini).lt("ocorrido_em", fim).order("id").range(a, b).execute().data,
         label="assistant_valor resumo",
     ))
-    return {"org_id": str(org_id), "desde": desde.isoformat(), "ate": ate.isoformat(), "fuso": "America/Sao_Paulo", **calcular(rows)}
+    # a confirmation of the period can be resolved AFTER the period: read the outcomes from the window's start onward, no upper bound
+    desfechos = list(iter_paged_rows(
+        lambda a, b: client.table(TABLE).select(colunas).eq("org_id", str(org_id)).in_("tipo", list(DESFECHOS))
+        .gte("ocorrido_em", ini).order("id").range(a, b).execute().data,
+        label="assistant_valor desfechos",
+    ))
+    return {"org_id": str(org_id), "desde": desde.isoformat(), "ate": ate.isoformat(), "fuso": "America/Sao_Paulo", **calcular(rows, desfechos)}
 
 
 __all__ = [
-    "GATILHOS", "LEAD_QUALIFICADO", "PRIMEIRA_RESPOSTA", "TABLE", "TIPOS", "VISITA_CONFIRMADA", "calcular", "chave_primeira_resposta", "chave_qualificado",
+    "DESFECHOS", "GATILHOS", "LEAD_QUALIFICADO", "MOTIVOS_NAO_REALIZADA", "PRIMEIRA_RESPOSTA", "TABLE", "TIPOS", "VISITA_CONFIRMADA",
+    "VISITA_NAO_REALIZADA", "VISITA_REALIZADA", "calcular", "chave_desfecho", "motivo_do_status", "registrar_desfecho_visita", "chave_primeira_resposta", "chave_qualificado",
     "chave_visita", "janela", "registrar_lead_qualificado", "registrar_primeira_resposta", "registrar_seguro", "registrar_visita_confirmada", "resumo",
     "segundos_corridos", "segundos_uteis",
 ]

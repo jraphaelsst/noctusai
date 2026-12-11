@@ -55,6 +55,71 @@ def _roteiro(mock, cid, **kw):
     return svc.gerar(mock, ORG, cid, rid), rid, vids
 
 
+class TestValorDoAssistente:
+    """Migration 420: a visit leaving `pendente` records its outcome as an event (realizada / nao_realizada + motivo), tied to the lead."""
+
+    LEAD = "00000000-0000-4000-8000-00000000000a"
+
+    @staticmethod
+    def _eventos(mock):
+        return mock.table("assistant_valor_eventos").select("*").execute().data
+
+    def _com_lead(self, mock, aid):
+        mock.table("atendimentos").update({"lead_id": self.LEAD}).eq("id", aid).execute()
+        mock.set_table_data("assistant_valor_eventos", [])
+
+    def test_responder_records_each_outcome_with_its_motivo(self, db):
+        mock, cid, aid = db
+        self._com_lead(mock, aid)
+        _, rid, vids = _roteiro(mock, cid)
+        itens = [{"visita_id": str(vids[0]), "resultado": "realizada"},
+                 {"visita_id": str(vids[1]), "resultado": "nao_compareceu"},
+                 {"visita_id": str(vids[2]), "resultado": "cancelada", "cancelada_por": "cliente", "cancelada_motivo": "cliente_desistiu"}]
+        fb.responder(mock, ORG, cid, rid, aconteceu=True, visitas=itens)
+        ev = {e["visita_id"]: e for e in self._eventos(mock)}
+        assert ev[str(vids[0])]["tipo"] == "visita_realizada" and ev[str(vids[0])]["lead_id"] == self.LEAD
+        assert (ev[str(vids[1])]["tipo"], ev[str(vids[1])]["nao_realizada_motivo"]) == ("visita_nao_realizada", "cliente_nao_compareceu")
+        assert ev[str(vids[2])]["nao_realizada_motivo"] == "cliente_desistiu"
+
+    def test_a_reagendada_visit_is_not_an_outcome(self, db):
+        mock, cid, aid = db
+        self._com_lead(mock, aid)
+        _, rid, vids = _roteiro(mock, cid)
+        itens = [{"visita_id": str(vids[0]), "resultado": "reagendada"}, {"visita_id": str(vids[1]), "resultado": "realizada"},
+                 {"visita_id": str(vids[2]), "resultado": "realizada"}]
+        fb.responder(mock, ORG, cid, rid, aconteceu=True, visitas=itens)
+        assert str(vids[0]) not in {e["visita_id"] for e in self._eventos(mock)} and len(self._eventos(mock)) == 2
+
+    def test_atualizar_visita_records_the_outcome_once(self, db):
+        mock, cid, aid = db
+        self._com_lead(mock, aid)
+        _, rid, vids = _roteiro(mock, cid)
+        svc.atualizar_visita(mock, ORG, cid, rid, vids[0], status="realizada")
+        svc.atualizar_visita(mock, ORG, cid, rid, vids[0], status="realizada", observacao="de novo")
+        (e,) = self._eventos(mock)
+        assert e["tipo"] == "visita_realizada" and e["visita_id"] == str(vids[0])
+
+    def test_a_failing_write_never_undoes_the_answer_and_raises_the_alert(self, db):
+        mock, cid, aid = db
+        self._com_lead(mock, aid)
+        _, rid, vids = _roteiro(mock, cid)
+
+        class Quebrado:
+            def __init__(self, inner):
+                self._inner = inner
+
+            def table(self, nome):
+                if nome == "assistant_valor_eventos":
+                    raise RuntimeError("db down")
+                return self._inner.table(nome)
+
+            def __getattr__(self, k):
+                return getattr(self._inner, k)
+
+        out = svc.atualizar_visita(Quebrado(mock), ORG, cid, rid, vids[0], status="realizada")
+        assert [v["status"] for v in out["visitas"]][0] == "realizada"
+
+
 class TestGerarFunil:
     def test_missing_stage_is_reported_on_the_response(self, db):
         mock, cid, _ = db

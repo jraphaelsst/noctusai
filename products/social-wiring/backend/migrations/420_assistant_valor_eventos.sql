@@ -1,8 +1,9 @@
 -- ============================================================================
 -- Migration 420 · social_wiring: assistant_valor_eventos -- the Assistant's VALUE METRIC as recorded events
 -- ============================================================================
--- Owner decision 2026-12-11: "managed operation" (and later results-based pricing) is sold on three numbers, so they must exist as dated rows,
--- not be reconstructed from state: (1) lead_qualificado, (2) visita_confirmada, (3) primeira_resposta (time to first reply).
+-- Owner decision 2026-12-11: "managed operation" (and later results-based pricing) is sold on these numbers, so they must exist as dated rows,
+-- not be reconstructed from state: (1) lead_qualificado, (2) visita_confirmada, (3) primeira_resposta (time to first reply), and the visit's
+-- OUTCOME -- (4) visita_realizada / (5) visita_nao_realizada (a confirmed visit that actually happened, or did not and why).
 -- Definitions: project-history/plans/modelo-de-negocio/metrica-de-valor-assistant.md and app/services/assistant_valor_service.py (docstrings).
 -- One append-only table, service-role only, tier:org. Events carry ids, enums and instants -- never message text, names or phones (no PII).
 -- FORWARD-ONLY, IDEMPOTENT, backward-compatible with the previous image (only NEW objects). No definer-rights functions. No backfill (owner: do not backfill prod).
@@ -12,8 +13,10 @@ SET search_path = social_wiring, public;
 CREATE TABLE IF NOT EXISTS social_wiring.assistant_valor_eventos (
     id               uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id           uuid        NOT NULL,
-    tipo             text        NOT NULL CHECK (tipo IN ('lead_qualificado', 'visita_confirmada', 'primeira_resposta')),
-    contato_id       uuid        NOT NULL,   -- julia_contatos.id (opaque: a contato erased for LGPD leaves only this id behind)
+    tipo             text        NOT NULL CHECK (tipo IN ('lead_qualificado', 'visita_confirmada', 'primeira_resposta', 'visita_realizada', 'visita_nao_realizada')),
+    -- julia_contatos.id (opaque: a contato erased for LGPD leaves only this id behind). NULL only for the visit OUTCOME events: the corretor records
+    -- them from the CRM and the lead may never have talked to Julia; they are matched to a confirmed visit by lead_id.
+    contato_id       uuid,
     lead_id          uuid,
     -- lead_qualificado: what made the lead qualified. estagio_minimo = the computed stage reached the org's rule; lead_pronto = agents'
     -- concluir_qualificacao (conclusive stage).
@@ -22,7 +25,11 @@ CREATE TABLE IF NOT EXISTS social_wiring.assistant_valor_eventos (
     -- primeira_resposta: who answered first on this contato. agente = Julia, humano = a person from the inbox.
     por              text        CHECK (por IS NULL OR por IN ('agente', 'humano')),
     interacao_id     uuid,
-    visita_id        uuid,                   -- visita_confirmada: julia_visitas.id
+    visita_id        uuid,                   -- visita_confirmada: julia_visitas.id; visita_realizada / visita_nao_realizada: visitas.id (the CRM visit)
+    -- visita_nao_realizada: why it did not happen -- the closed enum of migration 219 as it stands since 338 (cancelada_motivo, or
+    -- cliente_nao_compareceu for nao_compareceu). A reagendada visit is not an outcome (it moves; its new visit has its own).
+    nao_realizada_motivo text    CHECK (nao_realizada_motivo IS NULL OR nao_realizada_motivo IN
+                                     ('cliente_nao_compareceu', 'cliente_desistiu', 'imovel_indisponivel', 'outro')),
     agendada_para    timestamptz,            -- visita_confirmada: the visit's start
     -- the RAW timestamps (the metric is computed from these, never overwritten):
     inicio_em        timestamptz,            -- primeira_resposta: the lead's first inbound message (= the episode's start)
@@ -33,9 +40,15 @@ CREATE TABLE IF NOT EXISTS social_wiring.assistant_valor_eventos (
     chave            text        NOT NULL,   -- idempotency key (see assistant_valor_service.chave_*)
     created_at       timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT assistant_valor_eventos_forma CHECK (
-        (tipo = 'primeira_resposta' AND por IS NOT NULL AND inicio_em IS NOT NULL AND segundos_corridos IS NOT NULL AND gatilho IS NULL)
-        OR (tipo = 'lead_qualificado' AND gatilho IS NOT NULL AND por IS NULL)
-        OR (tipo = 'visita_confirmada' AND visita_id IS NOT NULL AND por IS NULL AND gatilho IS NULL)
+        (tipo = 'primeira_resposta' AND contato_id IS NOT NULL AND por IS NOT NULL AND inicio_em IS NOT NULL AND segundos_corridos IS NOT NULL
+            AND gatilho IS NULL AND nao_realizada_motivo IS NULL)
+        OR (tipo = 'lead_qualificado' AND contato_id IS NOT NULL AND gatilho IS NOT NULL AND por IS NULL AND nao_realizada_motivo IS NULL)
+        OR (tipo = 'visita_confirmada' AND contato_id IS NOT NULL AND visita_id IS NOT NULL AND por IS NULL AND gatilho IS NULL
+            AND nao_realizada_motivo IS NULL)
+        OR (tipo = 'visita_realizada' AND visita_id IS NOT NULL AND lead_id IS NOT NULL AND por IS NULL AND gatilho IS NULL
+            AND nao_realizada_motivo IS NULL)
+        OR (tipo = 'visita_nao_realizada' AND visita_id IS NOT NULL AND lead_id IS NOT NULL AND por IS NULL AND gatilho IS NULL
+            AND nao_realizada_motivo IS NOT NULL)
     )
 );
 COMMENT ON TABLE social_wiring.assistant_valor_eventos IS 'tier:org';

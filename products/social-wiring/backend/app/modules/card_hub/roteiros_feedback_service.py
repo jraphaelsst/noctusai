@@ -29,6 +29,7 @@ from app.modules.card_hub import roteiros_service as roteiros_svc
 from app.modules.card_hub.roteiros_papeis import Ator
 from app.modules.card_hub.services import _t
 from app.modules.imovel_hub.busca_service import enriquecer
+from app.services import assistant_valor_service as valor
 from app.services import table_reads
 
 logger = logging.getLogger(__name__)
@@ -333,6 +334,12 @@ def responder(
         _t(client, roteiros_svc.VISITAS_TABLE).update(updates).eq("id", vid).eq(
             "org_id", str(org_id)
         ).execute()
+        if mudou:  # the value metric (migration 420): the visit's outcome, recorded right after the state change
+            valor.registrar_seguro(
+                client, org_id, "assistant_valor_visita_desfecho", {"visita_id": vid, "status": p["status"]},
+                lambda vid=vid, p=p: valor.registrar_desfecho_visita(
+                    client, org_id, vid, roteiro["atendimento_id"], p["status"], cancelada_motivo=p["cancelada_motivo"]),
+            )
 
     _t(client, roteiros_svc.TABLE).update(
         {"feedback_status": "respondido", "feedback_em": agora, "updated_at": agora, "atualizado_por": por_usuario}
