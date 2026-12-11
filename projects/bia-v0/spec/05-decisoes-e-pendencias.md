@@ -11,7 +11,7 @@
 | BD-05 | Solto volta a anexar ao abrir outra tela de processo | AC-06 |
 | BD-06 | Cartão de confirmação vale 15 min | AC-37 |
 | BD-07 | Nota = `comentario_adicionado` visível só à equipe, marcada "registrado pela Bia a pedido de X" | AC-40, AC-41 |
-| BD-08 | Lembrete é novo e avisa só dentro do assistant | AC-46 (ver P-01) |
+| BD-08 | Lembrete é novo e avisa só dentro do assistant | AC-46 |
 | BD-09 | Só o dono aprova propostas; a usuária da equipe não as vê | AC-51 |
 | BD-10 | Propostas não servem para avaliar desempenho de pessoas | AC-54 |
 | BD-11 | Ritmo: resumo diário às 20:00 + consolidação semanal domingo 06:00 + aviso imediato para sinal forte | AC-56, AC-57 |
@@ -23,21 +23,34 @@
 | BD-17 | A Bia é nova agente do canal `app`; a pasta antiga de agente de mesmo nome em produto dormente **não** é reaproveitada nem tocada | S7 |
 | BD-18 | Meta de uso: ≥ 10 conversas por semana da usuária da equipe em 30 dias | `03` |
 | BD-19 | O "corretor participante" de um processo é conta ativa da própria organização; ninguém de fora da organização acessa processos | contrato §4.3 |
+| BD-20 | **Lembretes entram na v0** (incondicional): são novos e avisam só dentro do assistant. Fecha P-01. | AC-46, contrato §4.4/§7.4 |
+| BD-21 | **Teto da Bia US$ 20/mês: aviso ao dono aos 80%; aos 100% a Bia para até o mês virar.** Fecha P-03. | AC-60, contrato §8.4 |
+| BD-22 | **Quem sai da organização:** acesso à Bia termina no dia da saída; as conversas são mantidas e visíveis só ao dono. O prazo final de guarda segue pendente com o assessor jurídico (P-05 reduzida a isso). | AC-72, contrato §8.2 |
+| BD-23 | **Links permitidos:** telas internas do assistant e o site `oneconsultoriaimobiliaria.com.br`; todo outro link é removido. Fecha P-07. | AC-29, contrato §11.1 |
+| BD-24 | **Primeiro nome do cliente pode ir ao modelo;** sobrenome, CPF/RG, telefone, e-mail, endereço e valores continuam fora. Fecha P-08. | AC-30, contrato §11.2 |
+| BD-25 | **Aviso imediato sem teto diário** já decidido (BD-12); o agrupamento de rajadas fica como anti-loop. Fecha P-06 (o valor numérico do limiar de rajada é técnico e segue com a S9). | AC-57 |
 
-## 2. Pendências (nada abaixo foi decidido por este slice)
+## 2. Pendências
+
+### 2.1 Fechadas pelo dono
+
+| Pendência | Fechada por |
+|---|---|
+| P-01 lembrete na v0 | BD-20 |
+| P-03 teto e aviso aos 80% | BD-21 |
+| P-06 teto diário de avisos | BD-12 / BD-25 (sem teto; rajada agrupada) |
+| P-07 lista de links | BD-23 |
+| P-08 primeiro nome | BD-24 |
+
+### 2.2 Abertas
 
 | Id | Pendência | Quem decide | Impacto se ficar sem resposta |
 |---|---|---|---|
-| P-01 | **Lembrete (`propor_lembrete`) entra na v0?** O contrato o descreve por herdar do desenho de arquitetura e do spec de produto, mas o pedido de S0 listou só a nota. | tech-lead / dono | se fora: remover `propor_lembrete`, AC-46, §7.4 e o uso de timers (S9 encolhe) |
-| P-02 | **Onde mora o registro das conversas:** desenho de arquitetura prevê reaproveitar `agents.conversations`; a análise de segurança sugere tabela do lado do assistant com defesa em profundidade. O contrato exige o mesmo resultado nas duas (dono em toda linha, predicado em todo método, REVOKE) e **assume agents como sistema de registro**. | architect (S6) | muda S6/S12, não o contrato externo |
-| P-03 | **Teto de US$ 20/mês é menor que a estimativa** (cerca de US$ 40-45 com o modelo de nível médio no uso previsto). O contrato para em 429 ao atingir e avisa aos 80%. Confirmar: manter 20, subir, ou usar modelo menor no chat após passar na suíte de avaliação. | dono | a Bia pode parar no meio do mês |
-| P-04 | **Compensação de transparência** (aviso escrito + propostas sobre processo + proibição de avaliar) é suficiente sem a usuária ver propostas? | assessor jurídico | portão de lançamento AC-69..71 |
-| P-05 | **Prazo e base legal da guarda sem prazo**, e destino das conversas se a usuária sair; data de revisão da regra. | dono + assessor jurídico | portão de lançamento |
-| P-06 | **Valor de `AVISO_RAJADA_POR_MIN`** (proposto 10) e se o dono quer, em algum momento, um disjuntor de segurança diário (a análise de segurança recomenda; a decisão atual é sem teto). | dono | volume de avisos |
-| P-07 | **Lista inicial de hosts permitidos** nos links (além das rotas internas): apenas o site público da imobiliária? Quem revisa mensalmente? | dono / devops | links externos ficam todos como texto |
-| P-08 | **Inclusão de `primeiro_nome`** na lista fechada de campos (necessário para "esse cara"); a orientação de privacidade a permite, mas é escolha de produto. | dono | AC-09 depende |
-| P-09 | **Valores de ritmo por usuário** (`limite_ritmo`) e limite de turnos simultâneos. | tech-lead | rajadas de um usuário |
-| P-10 | **Conjunto final de `TELA_TIPOS`**: a lista do contrato é derivada das rotas atuais; deve ser gerada da tabela de rotas na S14 para não derivar. | frontend (S14) | desvio entre rota e conhecimento de tela |
-| P-11 | **Transporte do stream entre agents e BFF**: o contrato define rota nova `POST /api/channels/bia/turnos` (SSE) em vez de alterar a resposta JSON de `/api/channels/turns`. Confirmar na S7/S8. | architect | S7/S8 |
-| P-12 | **Campos exatos do corpo do SW** em `comentario_adicionado` além de `texto` e `visibilidade`, e o formato do parâmetro `origem/confirmacao` ficam a confirmar na S13 (a rota genérica hoje aceita `texto`, `visibilidade` e `trilha` opcional). | SW (S13) | S13 |
-| P-13 | **Dimensão e idempotência de `Idempotency-Key`** da rota de comandos do SW (se amarra ao corpo e ao usuário como a criação de processo) não foi verificada. | SW (S13) | AC-38 |
+| P-02 | **Onde mora o registro das conversas** (reaproveitar `agents.conversations` vs tabela do lado do assistant). O contrato exige o mesmo resultado nas duas (dono em toda linha, predicado em todo método, `REVOKE`) e assume agents. | S6 (técnica) | muda S6/S12, não a interface externa |
+| P-04 | **Validação jurídica** de que a compensação de transparência (aviso escrito + propostas sobre processo + proibição de avaliar) basta sem a usuária ver propostas. Decisão do dono (propostas só do dono) mantida; **pendente com o advogado** antes de ligar. | assessor jurídico | portão de lançamento AC-69..71 |
+| P-05 | **Prazo final de guarda** das conversas e base legal. Regra provisória: mantidas, só o dono vê após a saída da pessoa (BD-22). Prazo a confirmar com o advogado. | assessor jurídico + dono | portão de lançamento |
+| P-09 | Valores de `limite_ritmo` por usuário, limite de turnos simultâneos e `AVISO_RAJADA_POR_MIN` (proposto 10). | S9/S12 (técnica) | rajadas |
+| P-10 | Conjunto final de `TELA_TIPOS`, gerado da tabela de rotas na S14. | S14 (técnica) | deriva entre rota e conhecimento de tela |
+| P-11 | Transporte do stream entre agents e BFF: rota nova `POST /api/channels/bia/turnos` (SSE) em vez de alterar `/api/channels/turns`. | S7/S8 (técnica) | S7/S8 |
+| P-12 | Campos exatos do corpo do SW em `comentario_adicionado` além de `texto` e `visibilidade`, e formato de `origem`/`confirmacao`. | S13 (técnica) | S13 |
+| P-13 | Se a `Idempotency-Key` da rota de comandos do SW amarra corpo e usuário (como a criação de processo). | S13 (técnica) | AC-38 |

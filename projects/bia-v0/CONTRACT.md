@@ -1,6 +1,6 @@
 # Bia v0 — CONTRATO de endpoints, quadros (frames) e eventos
 
-> **Versão:** 1.0 (S0, 2026-12-11) · **Status:** contrato de partida; todas as fatias S1-S15 constroem contra este arquivo.
+> **Versão:** 1.1 (S0, 2026-12-11) · **Status:** contrato de partida; todas as fatias S1-S15 constroem contra este arquivo.
 > **Spec que ele serve:** `projects/bia-v0/spec/` (os critérios `AC-nn` citados abaixo vivem em `spec/02-funcoes-e-criterios.md`).
 > **Regra de mudança:** o contrato muda por PR neste arquivo (com entrada no §13 e bump de versão), nunca "no código primeiro".
 > **Nada aqui é código.** Nomes de campo e códigos de erro são a interface; a implementação escolhe o resto.
@@ -118,7 +118,7 @@ Efeitos de estado após o `done`: mensagem do usuário e do assistente gravadas 
 
 ### 3.2 `GET /api/bia/conversas`
 
-Query: `arquivadas` bool (padrão `false`) · `q` string ≤ 80 (busca **só pelo nome/título**, sem acento e sem caixa) · `origem_tipo` (um de `TELA_TIPOS`) · `origem_id` uuid · `cursor` · `limite` 1..50 (padrão 30).
+Query: `arquivadas` bool (padrão `false`) · `q` string ≤ 80 (busca **só pelo nome/título**, sem acento e sem caixa) · `origem_tipo` (um de `TELA_TIPOS`) · `origem_id` uuid · `de` `"minhas"\|"ex_usuarios"` (padrão `minhas`; `ex_usuarios` só para o dono, §8.2, somente leitura — para os demais ⇒ 404 `rota_desconhecida`) · `cursor` · `limite` 1..50 (padrão 30).
 Resposta `200`:
 ```json
 { "itens": [ {
@@ -229,7 +229,7 @@ Erros: 404 `registro_nao_encontrado` (SW 403/404 colapsados), 429 `capability_es
 | Ferramenta | Argumentos (esquema fechado, `additionalProperties:false`) | Efeito |
 |---|---|---|
 | `propor_nota` | `{ "processo_id": uuid, "texto": string 1..2000 }` — **só isso** | cria aprovação diferida (§6). Sem campo de visibilidade, trilha, evento, destinatário. |
-| `propor_lembrete` | `{ "texto": string 1..500, "quando": ISO-8601 futuro ≤ 90 dias, "processo_id": uuid\|null }` | cria aprovação diferida; ao confirmar, agenda um aviso **só para quem confirmou** (§7.4). (Ver pendência P-01 em `spec/05`.) |
+| `propor_lembrete` | `{ "texto": string 1..500, "quando": ISO-8601 futuro ≤ 90 dias, "processo_id": uuid\|null }` | cria aprovação diferida; ao confirmar, agenda um aviso **só para quem confirmou** (§7.4). Lembretes fazem parte da v0 (BD-20) e avisam só dentro do assistant. |
 | `sinalizar_melhoria` | `{ "tema": enum, "processo_id": uuid\|null, "observacao": string 1..280 }` | aviso ao dono (§7.3). `tema` ∈ `etapa_parada` · `duvida_recorrente` · `falta_atalho` · `resposta_incorreta` · `outro`. |
 
 ---
@@ -406,13 +406,15 @@ Corpo/resposta idênticos aos do §3 (o BFF só acrescenta o filtro de usuário 
 
 Conversas e mensagens da Bia **não entram** na limpeza automática por prazo do canal `app` (a rotina de retenção as exclui por `agente=bia`). Exclusões só: (a) a pedido do titular/da pessoa; (b) cascata quando o processo ou cliente ligado é eliminado ou anonimizado (trechos que citam aquele registro são apagados/anonimizados); (c) busca por titular disponível para atender pedidos (`conversas_por_registro(processo_id)`). Data de revisão da regra: registrada em `spec/04`.
 
+**Saída de uma pessoa da organização (BD-22):** o acesso dela à Bia termina **no dia em que sai** (removida da lista de habilitados; cartões pendentes expiram, §8.5/AC-45). As conversas dela são **mantidas** e passam a ser visíveis **somente ao dono** (no §3.2, o dono lista as conversas de ex-usuários com `GET /api/bia/conversas?de=ex_usuarios`, somente leitura; ninguém mais as vê). O prazo final de guarda é confirmado depois com o assessor jurídico (P-05, pendente).
+
 ### 8.3 Isolamento entre usuários
 
 `usuario_id` da sessão → `usuario_dono` da conversa em **cada** camada: BFF (filtra), agents (predicado de repositório) e banco (sem acesso direto de usuário). Teste estrito: o outro usuário recebe **404** em GET, PATCH, envio, avaliação, feedback, confirmação; e `0 linhas` direto no REST.
 
 ### 8.4 Teto de custo **por agente**
 
-`BIA_TETO_MENSAL_USD` (config; valor inicial **20**) calculado sobre o custo de `agents.messages` (e das rotinas) filtrado por `agente=bia`, no mês corrente (fuso de São Paulo). Estouro ⇒ `429 limite_mensal_bia` (não degrada para outro modelo). Aviso ao dono aos **80%** (uma vez por mês). Custo não verificável ⇒ `503 orcamento_nao_verificavel`. O teto da Julia e o da Bia são independentes: gastar um nunca bloqueia o outro; o orçamento da org continua valendo como segundo limite.
+`BIA_TETO_MENSAL_USD` (config; valor inicial **20**) calculado sobre o custo de `agents.messages` (e das rotinas) filtrado por `agente=bia`, no mês corrente (fuso de São Paulo). Estouro ⇒ `429 limite_mensal_bia` (não degrada para outro modelo). Aviso ao dono aos **80%** (uma vez por mês, decisão do dono, BD-21). Aos **100%** a Bia para (429) e só volta quando o mês virar. Custo não verificável ⇒ `503 orcamento_nao_verificavel`. O teto da Julia e o da Bia são independentes: gastar um nunca bloqueia o outro; o orçamento da org continua valendo como segundo limite.
 
 ### 8.5 Interruptor geral
 
@@ -483,7 +485,7 @@ Dentro do stream, o quadro `erro` usa os mesmos `code` (os de 5xx/429 que fizere
 
 Aplicada **no servidor, antes de gravar e de emitir** (filtro com estado para funcionar através dos limites de `delta`, segurando no máximo 256 caracteres de um trecho que *pode* virar imagem/link):
 1. **Sem imagens markdown:** `![alt](url)` vira só o `alt` em texto; HTML embutido é removido; nenhum `remoteImages` no renderizador.
-2. **Links só da lista permitida:** rotas internas por padrão de caminho (`/processos/<uuid>`, `/bia`, `/bia/propostas`, …) + hosts de uma lista curta em config que **não recebem dados de terceiros** (sem formulário, webhook, encurtador, redirecionamento aberto), revisada todo mês e checada por expiração de domínio. Qualquer outro URL aparece como texto simples, sem link clicável, com o esquema neutralizado (`hxxp`).
+2. **Links só da lista permitida (BD-23):** (a) rotas internas das telas do assistant por padrão de caminho (`/processos/<uuid>`, `/bia`, `/bia/propostas`, …) e (b) o site público da imobiliária, `oneconsultoriaimobiliaria.com.br` (domínio comercial público; apenas ele, sem subdomínios curinga). A lista fica em config, é revisada todo mês e o domínio é checado por expiração. **Todo outro link é removido** da resposta (o URL some e fica `[link removido]`); não vira texto clicável nem texto copiável.
 3. Avisos/propostas/cartões renderizam como **texto**, sem link livre.
 4. O que foi mostrado é o que foi gravado; o front reaplica a mesma regra como segunda camada.
 
@@ -491,7 +493,7 @@ Aplicada **no servidor, antes de gravar e de emitir** (filtro com estado para fu
 
 Montada **no servidor** com lista positiva por ferramenta/retrato (chave fora da lista é descartada; saída validada por esquema com `extra=ignore` + testes de "chave proibida nunca passa").
 - **Nunca vão:** CPF, RG, CNPJ, qualquer número de documento, e-mail, telefone, endereço (rua, número, CEP, complemento), nome da mãe, estado civil, dados bancários, **qualquer valor em dinheiro** (proposta, preço, ITBI, comissão), conteúdo/imagem de documento, rótulo livre de documento.
-- **Vão:** papel e **primeiro nome** (≤ 30, `origem=externo`), situação de documentos (enum), etapa, datas, contagens, tipo do negócio, `imovel_resumo` (tipo + bairro), `evento_tipo`, `ator_papel`.
+- **Vão:** papel e **primeiro nome** do cliente (BD-24; ≤ 30, `origem=externo`); **sobrenome** não vai, situação de documentos (enum), etapa, datas, contagens, tipo do negócio, `imovel_resumo` (tipo + bairro), `evento_tipo`, `ator_papel`.
 - **Retrato do contexto** (`contexto_app.retrato`): apenas `numero`, `etapa`, `situacao`, `atualizado_em`, `n_pendencias`, `participantes[{papel, primeiro_nome}]`.
 - Logs e rastros **sem corpo de mensagem** e sem capability.
 
@@ -522,4 +524,5 @@ Antes de ir ao modelo ou a uma proposta: remover/mascarar CPF/CNPJ, telefone, e-
 
 | Versão | Data | Mudança |
 |---|---|---|
-| 1.0 | 2026-12-11 | Contrato inicial (S0). Pendências que dependem de decisão do dono: `spec/05-decisoes-e-pendencias.md`. |
+| 1.0 | 2026-12-11 | Contrato inicial (S0). |
+| 1.1 | 2026-12-11 | Decisões do dono BD-20..BD-25: lembrete incondicional; aviso 80% e parada 100%; links só internos + site da imobiliária, demais removidos; primeiro nome ao modelo; saída de pessoa (`de=ex_usuarios`). Pendências restantes: `spec/05` §2.2. |

@@ -50,4 +50,4 @@ Mesmo com tudo acima a Bia pode redigir um aviso ou resumo enganoso, e uma pesso
 
 ## 5. Tensão registrada com a análise de privacidade
 
-A orientação jurídica recomendava que a usuária da equipe visse as propostas que a descrevem. A decisão do dono é que **só o dono vê propostas** e leva à equipe o que julgar necessário. A compensação adotada é: aviso escrito à usuária (AC-69), propostas que descrevem o processo e não a pessoa (AC-54) e proibição de uso para avaliação (AC-54). Validar essa compensação com o assessor jurídico antes de ligar é pendência P-04.
+A orientação jurídica recomendava que a usuária da equipe visse as propostas que a descrevem. A decisão do dono é que **só o dono vê propostas** e leva à equipe o que julgar necessário. A compensação adotada é: aviso escrito à usuária (AC-69), propostas que descrevem o processo e não a pessoa (AC-54) e proibição de uso para avaliação (AC-54). Validar essa compensação com o assessor jurídico antes de ligar continua **pendente com o advogado** (P-04).

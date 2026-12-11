@@ -22,7 +22,7 @@
 | Custo | Gasto do agente | custo mensal de `agente=bia` (chat + rotinas + triagem) | — | ≤ teto de US$ 20; alerta aos 80% | mensal |
 | Avisos | Volume | avisos emitidos / agrupados / deduplicados | — | sem meta; o dono usa para decidir um eventual teto | 30 dias |
 
-Estimativa de custo que embasa o teto: o desenho prevê, com o modelo de nível médio para chat, algo acima do teto de US$ 20 no uso previsto; o teto é decisão do dono e, ao ser atingido, o comportamento é parar (429), não degradar. Ver pendência P-03.
+Estimativa de custo que embasa o teto: o desenho prevê, com o modelo de nível médio para chat, algo acima do teto de US$ 20 no uso previsto; o teto é decisão do dono (BD-21): aviso ao dono aos 80% e, aos 100%, a Bia para (429) até o mês virar; não degrada.
 
 ## 2. Perguntas que os dados registrados devem poder responder
 
@@ -49,9 +49,9 @@ Texto de público (leads) **não** é conversa com a Bia; só entra indiretament
 ## 4. Retenção e eliminação
 
 - Conversas e mensagens da Bia ficam **fora da limpeza automática por prazo**; saem a pedido da pessoa ou por cascata quando o processo/cliente ligado é eliminado ou anonimizado (AC-22, AC-23).
-- "Sem prazo" não é prazo: a regra tem **justificativa e data de revisão** registradas no lançamento e um prazo fixo definido depois (ver P-05).
+- "Sem prazo" não é prazo: a regra tem **justificativa e data de revisão** registradas no lançamento e um prazo fixo a confirmar com o assessor jurídico (P-05, pendente).
 - Embeddings das conversas, se criados, seguem a mesma regra de eliminação.
-- Se a corretora sair da equipe, as conversas dela deixam de ser acessíveis a qualquer outro usuário; destino final decidido junto ao prazo (P-05).
+- Quando uma pessoa sai da organização (BD-22), o acesso dela termina no dia da saída; as conversas são mantidas e ficam visíveis **só ao dono**; o prazo final de guarda é confirmado com o assessor jurídico (P-05).
 
 ## 5. Registros (resumo; detalhe no contrato §9)
 

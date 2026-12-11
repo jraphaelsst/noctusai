@@ -40,7 +40,7 @@ A lista de habilitados é mantida no servidor, por `user_id`.
 
 - **Só chat dentro do sistema:** uma **bolinha** em todas as telas do assistant e uma página **Conversas** em `/bia`. **Não há WhatsApp na v0.**
 - **Consciência de tela:** a Bia sabe em que tela e em que registro a pessoa está e acompanha a navegação (contexto tipado `tela{tipo,id}`).
-- **Poderes:** (a) ler dados de Processos, (b) responder sobre **todas** as telas do assistant (só lê dados de Processos), (c) **propor** uma nota de equipe num processo que só é gravada após aprovação num cartão, (d) propor um lembrete pessoal (ver pendência P-01), (e) gerar **propostas de melhoria** visíveis só ao dono.
+- **Poderes:** (a) ler dados de Processos, (b) responder sobre **todas** as telas do assistant (só lê dados de Processos), (c) **propor** uma nota de equipe num processo que só é gravada após aprovação num cartão, (d) propor um lembrete pessoal, que avisa só dentro do assistant, (e) gerar **propostas de melhoria** visíveis só ao dono.
 - **Histórico:** cada conversa é um registro no servidor, com nome editável, arquivamento, busca por nome e assunto de origem.
 - **Resposta em streaming** (texto aparecendo conforme é gerado, inclusive entre chamadas de ferramenta).
 - **Ritmo da supervisão:** resumo diário de propostas às **20h** e consolidação semanal no **domingo às 6h**; avisos imediatos ao dono para sinais fortes.
