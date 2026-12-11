@@ -158,6 +158,26 @@ def _gravar(client: Any, org_id: Any, chave: str, row: dict[str, Any]) -> bool:
     return bool(rows) if rows is not None else True
 
 
+def _dimensoes(
+    client: Any, org_id: Any, lead_id: Any, *, imovel_codigo: Any = None, responsavel_user_id: Any = None, visita_id: Any = None,
+) -> dict[str, Any]:
+    """The cut keys stamped on an event (migration 420), all nullable. origem / corretor / imóvel come from the lead; `proposta_id` is the live
+    proposta of the CRM visit when one exists. Bookkeeping reads: a missing row just leaves the key NULL."""
+    d: dict[str, Any] = {"imovel_codigo": imovel_codigo or None, "responsavel_user_id": responsavel_user_id or None,
+                         "origem_id": None, "corretor_id": None, "proposta_id": None}
+    if lead_id:
+        rows = client.table("leads").select("origem_id,corretor_id,codigo_imovel").eq("org_id", str(org_id)).eq("id", str(lead_id)).limit(1).execute().data or []
+        if rows:
+            d["origem_id"], d["corretor_id"] = rows[0].get("origem_id"), rows[0].get("corretor_id")
+            d["imovel_codigo"] = d["imovel_codigo"] or rows[0].get("codigo_imovel") or None
+    if visita_id:
+        vivas = [p for p in (client.table("atendimento_propostas").select("id,status,created_at").eq("org_id", str(org_id))
+                             .eq("visita_id", str(visita_id)).execute().data or []) if p.get("status") != "cancelada"]
+        if vivas:
+            d["proposta_id"] = sorted(vivas, key=lambda p: str(p.get("created_at") or ""), reverse=True)[0]["id"]
+    return d
+
+
 def registrar_lead_qualificado(
     client: Any, org_id: Any, contato: dict[str, Any], *, gatilho: str, estagio: Optional[str] = None, agora: Optional[datetime] = None,
 ) -> bool:
@@ -166,6 +186,7 @@ def registrar_lead_qualificado(
     return _gravar(client, org_id, chave_qualificado(contato["id"]), {
         "tipo": LEAD_QUALIFICADO, "contato_id": contato["id"], "lead_id": contato.get("lead_id"), "gatilho": gatilho,
         "estagio": estagio or None, "ocorrido_em": (agora or datetime.now(timezone.utc)).isoformat(),
+        **_dimensoes(client, org_id, contato.get("lead_id")),
     })
 
 
@@ -175,7 +196,14 @@ def registrar_visita_confirmada(
     return _gravar(client, org_id, chave_visita(visita["id"]), {
         "tipo": VISITA_CONFIRMADA, "contato_id": visita.get("contato_id") or contato.get("id"), "lead_id": contato.get("lead_id"),
         "visita_id": visita["id"], "agendada_para": visita.get("inicio"), "ocorrido_em": (agora or datetime.now(timezone.utc)).isoformat(),
+        **_dimensoes(client, org_id, contato.get("lead_id"), imovel_codigo=visita.get("codigo_imovel"),
+                     responsavel_user_id=visita.get("responsavel_user_id")),
     })
+
+
+def _lead_do_contato(client: Any, contato_id: Any) -> Any:
+    rows = client.table("julia_contatos").select("lead_id").eq("id", str(contato_id)).limit(1).execute().data or []
+    return rows[0].get("lead_id") if rows else None
 
 
 def registrar_primeira_resposta(
@@ -199,6 +227,7 @@ def registrar_primeira_resposta(
         "inicio_em": inicio.isoformat(), "ocorrido_em": fim.isoformat(),
         "segundos_corridos": segundos_corridos(inicio, fim),
         "segundos_uteis": segundos_uteis(inicio, fim, *h) if h else None,
+        **_dimensoes(client, org_id, _lead_do_contato(client, contato_id)),
     })
 
 
@@ -233,7 +262,13 @@ def registrar_desfecho_visita(
     return _gravar(client, org_id, chave_desfecho(tipo, visita_id), {
         "tipo": tipo, "lead_id": lead_id, "visita_id": visita_id, "nao_realizada_motivo": motivo,
         "ocorrido_em": (agora or datetime.now(timezone.utc)).isoformat(),
+        **_dimensoes(client, org_id, lead_id, imovel_codigo=_codigo_da_visita(client, org_id, visita_id), visita_id=visita_id),
     })
+
+
+def _codigo_da_visita(client: Any, org_id: Any, visita_id: Any) -> Optional[str]:
+    rows = client.table("visitas").select("codigo").eq("org_id", str(org_id)).eq("id", str(visita_id)).limit(1).execute().data or []
+    return rows[0].get("codigo") if rows else None
 
 
 def registrar_seguro(client: Any, org_id: Any, codigo: str, ids: dict[str, Any], escrever: Callable[[], bool]) -> bool:

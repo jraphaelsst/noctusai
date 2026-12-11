@@ -37,6 +37,12 @@ CREATE TABLE IF NOT EXISTS social_wiring.assistant_valor_eventos (
     -- primeira_resposta, both clocks (computed at write time from the raw pair + the org's hours; NULL when unprovable):
     segundos_corridos integer    CHECK (segundos_corridos IS NULL OR segundos_corridos >= 0),
     segundos_uteis   integer     CHECK (segundos_uteis IS NULL OR segundos_uteis >= 0),
+    -- DIMENSIONS (nullable, stamped at write time where known, never backfilled): the cuts the conversion rates are read by. Ids only.
+    origem_id        uuid,                   -- leads.origem_id (lead_sources.id: the portal / origem; its `categoria` says portal|social|direto|...)
+    corretor_id      uuid,                   -- leads.corretor_id (lead_corretores.id: the lead's broker)
+    responsavel_user_id uuid,                -- julia_visitas.responsavel_user_id (visita_confirmada: who the agency assigned the visit to)
+    imovel_codigo    text,                   -- the property: julia_visitas.codigo_imovel / visitas.codigo / leads.codigo_imovel
+    proposta_id      uuid,                   -- atendimento_propostas.id when one already exists for the visit (visitas outcome events)
     chave            text        NOT NULL,   -- idempotency key (see assistant_valor_service.chave_*)
     created_at       timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT assistant_valor_eventos_forma CHECK (
@@ -55,6 +61,8 @@ COMMENT ON TABLE social_wiring.assistant_valor_eventos IS 'tier:org';
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_assistant_valor_eventos_chave ON social_wiring.assistant_valor_eventos (org_id, chave);
 CREATE INDEX IF NOT EXISTS idx_assistant_valor_eventos_org_tipo_em ON social_wiring.assistant_valor_eventos (org_id, tipo, ocorrido_em DESC);
+CREATE INDEX IF NOT EXISTS idx_assistant_valor_eventos_lead ON social_wiring.assistant_valor_eventos (org_id, lead_id) WHERE lead_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_assistant_valor_eventos_dim ON social_wiring.assistant_valor_eventos (org_id, origem_id, corretor_id);
 CREATE INDEX IF NOT EXISTS idx_assistant_valor_eventos_contato ON social_wiring.assistant_valor_eventos (contato_id);
 
 -- Append-only for everyone, service_role included: an event is a fact about the past.

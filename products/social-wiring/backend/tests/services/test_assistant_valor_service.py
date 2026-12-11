@@ -290,6 +290,42 @@ class TestDesfechosDaVisita:
         assert r["visitas_desfechos_no_periodo"]["realizadas"] == 0  # the outcome itself happened outside the window
 
 
+class TestDimensoes:
+    """Migration 420's cut keys are stamped at write time, from the lead / visit, never invented."""
+
+    ORIGEM, CORRETOR, RESP, PROP = ("0000000%d-0000-4000-8000-000000000000" % i for i in (1, 2, 3, 4))
+
+    def _lead(self, world):
+        world.sw.set_table_data("leads", [{"id": LEAD, "org_id": ORG_ID, "origem_id": self.ORIGEM, "corretor_id": self.CORRETOR, "codigo_imovel": "ONE1"}])
+
+    def test_every_kind_carries_origem_corretor_and_imovel_of_the_lead(self, world):
+        self._lead(world)
+        c = {**_contato(world), "lead_id": LEAD}
+        svc.registrar_lead_qualificado(world.sw, ORG_ID, c, gatilho="lead_pronto")
+        svc.registrar_visita_confirmada(world.sw, ORG_ID, {"id": "00000000-0000-4000-8000-0000000000a1", "contato_id": c["id"], "codigo_imovel": "ONE9",
+                                                          "responsavel_user_id": self.RESP, "inicio": "2026-12-14T13:00:00+00:00"}, c)
+        a, b = world.rows("assistant_valor_eventos")
+        assert (a["origem_id"], a["corretor_id"], a["imovel_codigo"], a["responsavel_user_id"]) == (self.ORIGEM, self.CORRETOR, "ONE1", None)
+        assert (b["imovel_codigo"], b["responsavel_user_id"], b["origem_id"]) == ("ONE9", self.RESP, self.ORIGEM)  # the visit's own imovel wins
+
+    def test_outcome_carries_the_visits_imovel_and_its_live_proposta(self, world):
+        self._lead(world)
+        world.sw.set_table_data("atendimentos", [{"id": "at1", "org_id": ORG_ID, "lead_id": LEAD}])
+        world.sw.set_table_data("visitas", [{"id": "v1", "org_id": ORG_ID, "codigo": "ONE7"}])
+        world.sw.set_table_data("atendimento_propostas", [
+            {"id": "p-old", "org_id": ORG_ID, "visita_id": "v1", "status": "cancelada", "created_at": "2026-12-01"},
+            {"id": self.PROP, "org_id": ORG_ID, "visita_id": "v1", "status": "rascunho", "created_at": "2026-12-02"}])
+        svc.registrar_desfecho_visita(world.sw, ORG_ID, "v1", "at1", "realizada")
+        (e,) = world.rows("assistant_valor_eventos")
+        assert (e["imovel_codigo"], e["proposta_id"], e["origem_id"], e["corretor_id"]) == ("ONE7", self.PROP, self.ORIGEM, self.CORRETOR)
+
+    def test_unknown_lead_leaves_the_keys_null(self, world):
+        c = {**_contato(world), "lead_id": None}
+        svc.registrar_lead_qualificado(world.sw, ORG_ID, c, gatilho="lead_pronto")
+        (e,) = world.rows("assistant_valor_eventos")
+        assert e["origem_id"] is None and e["corretor_id"] is None and e["imovel_codigo"] is None
+
+
 # ── the migration ───────────────────────────────────────────────────────────
 class TestMigracao:
     def _sql(self) -> str:
@@ -311,3 +347,5 @@ class TestMigracao:
             assert f"'{tipo}'" in sql
         for v in (*svc.GATILHOS, *svc.POR, *svc.MOTIVOS_NAO_REALIZADA):
             assert f"'{v}'" in sql
+        for col in ("origem_id", "corretor_id", "responsavel_user_id", "imovel_codigo", "proposta_id"):
+            assert col in sql
