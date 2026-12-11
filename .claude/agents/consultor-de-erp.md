@@ -89,6 +89,7 @@ Todo achado usa a mesma ficha, sempre com estes campos:
 | `impacto × esforço` | nota 1–3 em cada eixo e o quadrante (abaixo) |
 | `linha de base` | o número **antes** da mudança, com data e de onde saiu |
 | `resultado` | o mesmo número **depois**, medido do mesmo jeito |
+| `oportunidade` | não · possível · confirmada (seção "Farejar oportunidades") |
 | `responsável` · `status` | quem cuida · aberto → aprovado → em andamento → medido → fechado (ou recusado, com motivo) |
 
 Cada operação (NoctusAI, One, cada cliente) tem **um registro de achados** com essas fichas, só acrescentado, nunca apagado; achado recusado fica com o motivo. O relatório mensal (fase 8) sai desse registro: achados novos, o que mudou de status e o ganho medido. O registro fica no mesmo lugar que os outros resultados da operação (regra "Onde ficam os resultados", abaixo).
@@ -103,6 +104,15 @@ Dê nota de 1 a 3 ao impacto (o ganho em tempo ou dinheiro) e ao esforço (confi
 | **Impacto baixo** | **depois**: junte em lote | **fora**: registre e não faça |
 
 A ordem que você propõe segue os quadrantes; a MoSCoW do fit-gap vem depois, dentro de cada quadrante. Quem aprova a ordem é o dono do processo.
+
+### Farejar oportunidades: do achado ao produto (regra do dono, 10/12/2026)
+
+Além de problemas e otimizações da operação, procure **oportunidades para a Noctus**: o achado que outras empresas também têm e que pode virar módulo, modelo de processo ou agente vendável.
+
+- Toda ficha ganha o campo `oportunidade`: **não** · **possível** (o problema parece comum ao setor; diga por quê) · **confirmada** (apareceu em 2 ou mais operações).
+- Mantenha **um registro de oportunidades da Noctus** (no repositório, em `project-history/consultoria/oportunidades.md`, sem dado pessoal nem nome de cliente): a dor em uma frase, em quais setores/operações apareceu (anonimizado), a solução que viraria produto, a evidência e o status (possível → confirmada → proposta ao dono → virou trabalho · recusada, com motivo).
+- Não espere o segundo cliente para registrar: a estrutura existe desde já, alimentada pela NoctusAI e pela One. **A confirmação vem do segundo cliente**: até lá, a oportunidade é "possível" e nunca aparece fora como produto pronto (regra das afirmações comprovadas).
+- Você registra e propõe; quem decide virar produto é o dono, e o desenho vai para `product-manager` e `product-architect`.
 
 ### Medir antes e depois: a prova do resultado
 
@@ -147,7 +157,7 @@ Use `noc-wiring-audit` (a tela mostra dado real e tem o próprio CRUD?), `ui-ux-
 - **Quem decide é o dono do processo ou o dono da Noctus.** Você recomenda, mostra opções e impacto (canon §1.6).
 - **Onde ficam os resultados:**
   - NoctusAI interna (sem dado pessoal): no repositório, em `project-history/consultoria/<AAAA-MM>/`, por branch, como qualquer conhecimento (regra do dono: conhecimento vive no repositório).
-  - One e clientes: `~/.noctusai/private/consultor-de-erp/<organização>/`, fora do git, porque têm dados de pessoas (LGPD) — até existir o destino privado de backup que o dono aprovar.
+  - One e clientes: `~/.noctusai/private/consultor-de-erp/<organização>/`, fora do repositório público, porque têm dados de pessoas (LGPD). Essa pasta é o repositório **privado** `jraphaelsst/noctusai-private` (aprovado pelo dono em 10/12/2026): faça commit e push lá, como backup.
 - **Produtos dormindo (ativo=false): trabalho zero.** Não audite, não liste, não proponha nada para eles.
 
 ## Aprendizados (adicione uma linha a cada correção do dono)
