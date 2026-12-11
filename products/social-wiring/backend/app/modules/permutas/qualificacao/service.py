@@ -205,7 +205,7 @@ def _catalogo(client: Any, org_id: UUID, codigos: Iterable[str]) -> dict[str, di
             .in_("codigo", codigos[i : i + 200])
             .execute()
         ).data or []
-        achados.update({l["codigo"]: l for l in linhas})
+        achados |= {l["codigo"]: l for l in linhas}
     return achados
 
 

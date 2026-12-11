@@ -113,8 +113,8 @@ class TestFila:
         db = _Db(
             permuta_ativos=[_ativo(1, tel="1111111111"), _ativo(2, tel="2222222222"), _ativo(3, tel="3333333333")],
             permuta_matches=[
-                {"id": "m1", "ativo_origem_id": _aid(3), "ativo_destino_id": _aid(1)},
-                {"id": "m2", "ativo_origem_id": _aid(3), "ativo_destino_id": _aid(2)},
+                {"id": "m1", "org_id": str(ORG), "ativo_origem_id": _aid(3), "ativo_destino_id": _aid(1)},
+                {"id": "m2", "org_id": str(ORG), "ativo_origem_id": _aid(3), "ativo_destino_id": _aid(2)},
             ],
         )
         itens = svc.listar_fila(db, ORG)["items"]
@@ -135,7 +135,7 @@ class TestFila:
 
     def test_resultado_final_sai_da_fila_mas_parcial_e_sem_resposta_ficam(self):
         def q(i, status, resultado):
-            return {"id": f"q{i}", "ativo_id": _aid(i), "status": status, "resultado": resultado,
+            return {"id": f"q{i}", "org_id": str(ORG), "ativo_id": _aid(i), "status": status, "resultado": resultado,
                     "created_at": "2026-03-01T00:00:00+00:00"}
 
         db = _Db(
@@ -208,7 +208,8 @@ class TestUmaTransacaoPorAcao:
         assert "INSERT INTO social_wiring.permuta_qualificacao_eventos" in corpo
         # a function is one transaction: no COMMIT/ROLLBACK/dblink that could split state from event
         assert not re.search(r"\b(COMMIT|ROLLBACK|dblink)\b", corpo, re.I)
-        assert re.search(r"(INSERT INTO|UPDATE) social_wiring\.permuta_(qualificacoes|ativos)", corpo)
+        if funcao != "permuta_qualificacao_tentativa":  # an attempt IS the event: it changes no state row
+            assert re.search(r"(INSERT INTO|UPDATE) social_wiring\.permuta_(qualificacoes|ativos)", corpo)
 
     def test_conclusao_nao_contatar_marca_ativo_dono_e_evento_juntos(self):
         corpo = _corpo("permuta_qualificacao_concluir")
