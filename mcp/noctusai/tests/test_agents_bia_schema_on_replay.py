@@ -24,10 +24,10 @@ _A = "a0000000-0000-4000-8000-00000000000a"   # org
 _B = "a0000000-0000-4000-8000-00000000000b"   # another org
 _U1 = "b1000000-0000-4000-8000-000000000001"  # user 1 (owner of conversation 1)
 _U2 = "b2000000-0000-4000-8000-000000000002"  # user 2
-_BIA = "a2000000-0000-4000-8000-000000000002"
-_JULIA = "a1000000-0000-4000-8000-000000000001"
-_C1 = "c1000000-0000-4000-8000-000000000001"  # private, user 1
-_C2 = "c2000000-0000-4000-8000-000000000002"  # private, user 2
+_BIA = "ee200000-0000-4000-8000-000000000002"
+_JULIA = "ee100000-0000-4000-8000-000000000001"
+_C1 = "ee300000-0000-4000-8000-000000000001"  # private, user 1
+_C2 = "ee400000-0000-4000-8000-000000000002"  # private, user 2
 _H = "a" * 64
 _H2 = "b" * 64
 _TARGETS = {f"products/agents/backend/migrations/{n}" for n in ("099_agent_inbox.sql", "100_bia_v0_schema.sql")}
@@ -58,14 +58,14 @@ END $t$;"""
 
 
 def _propose(org: str, user: str, conv: str, h: str, acao: str = "nota", payload: str = '{"texto": "x"}') -> str:
-    return (f"SELECT agents.bia_aprovacao_propor('{org}', '{user}', '{conv}', '{acao}', '{payload}'::jsonb, '{h}', 'resumo');")
+    return (f"PERFORM agents.bia_aprovacao_propor('{org}', '{user}', '{conv}', '{acao}', '{payload}'::jsonb, '{h}', 'resumo');")
 
 
 SETUP = _step("setup", f"""
 SET search_path = agents, public;
 INSERT INTO agents.agents (id, org_id, key, nome, runtime, ativo) VALUES
-  ('{_BIA}', '{_A}', 'bia', 'Bia', 'llm', true),
-  ('{_JULIA}', '{_A}', 'julia', 'Julia', 'llm', true);
+  ('{_BIA}', '{_A}', 'bia-s6', 'Bia', 'llm', true),
+  ('{_JULIA}', '{_A}', 'julia-s6', 'Julia', 'llm', true);
 INSERT INTO agents.conversations (id, org_id, agent_id, owner_user_id, titulo, titulo_origem, contexto_origem, privada_ao_dono) VALUES
   ('{_C1}', '{_A}', '{_BIA}', '{_U1}', 'Conversa do 1', 'sugerido', '{{"tipo": "processo", "id": "{_C2}", "rotulo": "Processo 1234"}}', true),
   ('{_C2}', '{_A}', '{_BIA}', '{_U2}', 'Conversa do 2', 'sugerido', NULL, true);
@@ -164,7 +164,7 @@ DO $t$ DECLARE r agents.approvals; BEGIN
   END IF;
 END $t$;"""),
     _step("a_card_can_only_be_proposed_in_the_users_own_active_conversation", _refused(
-        _propose(_A, _U1, _C2, _H2), "propose into another user's conversation")),
+        _propose(_A, _U1, _C2, _H2), "propose into another users conversation")),
     _step("an_identical_pending_card_cannot_stack", _refused(_propose(_A, _U1, _C1, _H), "duplicate pending card")),
     _step("confirm_by_another_user_fails_and_consumes_nothing", f"""
 DO $t$ DECLARE aid uuid; r jsonb; BEGIN
@@ -404,3 +404,53 @@ def test_bia_schema_applies_twice_and_holds_every_invariant_on_the_real_chain(pg
     assert not failed, "\n".join(f"{k}: {v}" for k, v in failed.items())
     ran = [name for (prod, name) in by_file if prod == "agents" and name.startswith(_PREFIXES)]
     assert len(ran) == len(ASSERTIONS), "every assertion step must have run"
+
+
+def test_every_registered_bia_probe_is_refused_on_the_real_chain(pglite):
+    """The verify_db_guards probes for 100 are the SAME statements prod runs after the apply: prove they read `refused` here."""
+    import re
+
+    from tools.noctus.dev import verify_db_guards as vdg
+
+    probes = vdg._AGENTS_BIA_PROBES
+    by_id = {p.id: p for p in vdg.DEFAULT_REGISTRY}
+    assert all(by_id[p.id] is p and p.migrations == ("100_bia_v0_schema.sql",) for p in probes)
+    steps = mr._steps_for(Path(REPO_ROOT), "agents", set(_TARGETS), "worktree", {})
+    for p in probes:
+        steps.append({"product": "agents", "file": p.id, "sql": vdg.wrap_rollback_only(p.sql), "mode": "file", "twice": False})
+    res = mr._run_harness(steps, 900, None)
+    assert res.get("ok"), res
+    ids = {p.id for p in probes}
+    out = {}
+    for st in res["steps"]:
+        if st["file"] in ids:
+            err = st["failures"][0]["error"] if st["failures"] else ""
+            m = re.search(r"NOC_PROBE:(\w+):", err)
+            out[st["file"]] = m.group(1) if m else f"UNCLASSIFIED: {err}"
+    bad = {k: v for k, v in out.items() if v != "refused"}
+    assert not bad and len(out) == len(probes), bad
+
+
+def test_every_registered_bia_probe_is_refused_on_the_real_chain(pglite):
+    """The verify_db_guards probes for 100 are the SAME statements prod will run after the apply: prove they read `refused` here."""
+    import re
+
+    from tools.noctus.dev import verify_db_guards as vdg
+
+    probes = vdg._AGENTS_BIA_PROBES
+    by_id = {p.id: p for p in vdg.DEFAULT_REGISTRY}
+    assert all(by_id[p.id] is p and p.migrations == ("100_bia_v0_schema.sql",) for p in probes)
+    steps = mr._steps_for(Path(REPO_ROOT), "agents", set(_TARGETS), "worktree", {})
+    for p in probes:
+        steps.append({"product": "agents", "file": p.id, "sql": vdg.wrap_rollback_only(p.sql), "mode": "file", "twice": False})
+    res = mr._run_harness(steps, 900, None)
+    assert res.get("ok"), res
+    ids = {p.id for p in probes}
+    out = {}
+    for st in res["steps"]:
+        if st["file"] in ids:
+            err = st["failures"][0]["error"] if st["failures"] else ""
+            m = re.search(r"NOC_PROBE:(\w+):", err)
+            out[st["file"]] = m.group(1) if m else f"UNCLASSIFIED: {err}"
+    bad = {k: v for k, v in out.items() if v != "refused"}
+    assert not bad and len(out) == len(probes), bad
