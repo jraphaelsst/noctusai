@@ -422,10 +422,12 @@ a) proposta vale 15 dias; contrato mínimo de 12 meses na mensalidade **(rec.)**
 **Q9. Duração do piloto gratuito?**
 a) 14 dias corridos **(rec.)** · b) 7 dias · c) 30 dias
 → Muda: o custo de venda por cliente e a força do número medido (poucos dias, poucos leads).
+✅ **Resposta do owner (11/12/2026):** manter ~14 dias como estimativa até termos dados reais (One, a própria Noctus e outros projetos) medindo o trabalho de verdade. A duração muda conforme a metodologia melhora ou piora; revisar com os números medidos.
 
 **Q10. Em que WhatsApp o piloto roda?**
 a) no número da imobiliária, com o risco do canal não oficial dito por escrito **(rec. até haver Cloud API)** · b) só em número novo de teste · c) só pela Cloud API oficial
 → Muda: o realismo do número medido contra o risco de banimento do número do cliente.
+✅ **Resposta do owner (11/12/2026):** (a) número da imobiliária. Hoje o número da One e o nosso são o mesmo, então não há outro número a providenciar agora: a conexão atual da Julia serve para teste, desenvolvimento e até o início de produção, validando na vida real. A troca de número/Cloud API fica para depois.
 
 ---
 
