@@ -17,7 +17,7 @@ export default function About() {
       <ul>
         <li>{locale === "en" ? "Seed-first: every product shares one foundation." : "Seed-first: todo produto compartilha a mesma base."}</li>
         <li>{locale === "en" ? "No fabricated proof — only what's verifiably true." : "Sem prova fabricada — só o que é verificavelmente verdadeiro."}</li>
-        <li>{locale === "en" ? "Data hosted in Brazil, LGPD-compliant by construction." : "Dados hospedados no Brasil, em conformidade com a LGPD por construção."}</li>
+        <li>{locale === "en" ? "Data hosted in Brazil, with access control per organization." : "Dados hospedados no Brasil, com controle de acesso por organização."}</li>
       </ul>
       {legalEntity.razaoSocial && <p>{legalEntity.razaoSocial}</p>}
     </div>
