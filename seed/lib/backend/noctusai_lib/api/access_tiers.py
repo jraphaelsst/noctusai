@@ -141,6 +141,7 @@ DEP_TIERS: dict[str, str] = {
     "require_admin": "org",
     "require_org_admin": "org",
     "require_org_admin_dep": "org",
+    "require_org_member_dep": "org",
     "org_admin_dep": "org",
     "require_org_admin_for": "org",
     "require_org_admin_role": "org",

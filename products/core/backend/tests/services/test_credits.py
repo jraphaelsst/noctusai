@@ -238,13 +238,98 @@ def test_org_usage_breaks_down_product_then_feature_and_hides_cost():
     assert "provider_cost_brl" not in str(data)
 
 
-def test_margin_report_compares_revenue_with_provider_cost():
-    ctx, fakes = credits_ctx()
-    fakes.db.set_table_data("credit_wallets", [wallet_row(balance_credits=100000)])
-    fakes.db.set_table_data("ai_usage", [usage_row(1)])
-    debit.run_debit(ctx)
-    rep = reports.margin_report(fakes.db, start=NOW.replace(day=1), end=NOW.replace(year=2030))
+def _entry(i, kind, credits, brl, *, created, org=ORG_ID, product="erp-imobiliario", source="usage", cost=None,
+           fx=None, version=3):
+    return {"id": i, "created_at": created, "org_id": org, "product": product, "kind": kind, "source": source,
+            "credits": str(credits), "brl_amount": str(brl), "usd_amount": None,
+            "provider_cost_brl": None if cost is None else str(cost), "fx_rate": None if fx is None else str(fx),
+            "pricing_version": version}
+
+
+PRICING_V3 = {**PRICING_V1, "id": "p3", "version": 3, "margin": "0.5", "fx_buffer_brl": "0.25", "iof_rate": "0.035",
+              "simples_rate": "0.06", "gateway_fee_rate": "0.0299", "effective_from": "2026-09-01T00:00:00+00:00"}
+MARGIN_WINDOW = (NOW.replace(year=2026, month=9, day=1), NOW.replace(year=2030))
+
+
+def _priced_usage_entry(i, *, created, cost_usd="1", fx="5.5", **kw):
+    priced = price_usage(cost_usd, fx, Pricing.from_row(PRICING_V3))
+    return _entry(i, "usage_debit", -priced.credits, priced.price_brl, created=created,
+                  cost=priced.provider_cost_brl, fx=fx, **kw), priced
+
+
+def test_margin_report_is_the_true_net_margin_on_paid_revenue():
+    """margin 0.5, IOF 3.5%, DAS 6%, gateway 2.99%, FX buffer R$0.25: net ~30%, gross ~44%."""
+    _, fakes = credits_ctx()
+    fakes.db.set_table_data("credit_pricing", [dict(PRICING_V1), dict(PRICING_V3)])
+    usage, priced = _priced_usage_entry(2, created="2026-09-20T10:00:00+00:00")
+    fakes.db.set_table_data("credit_entries", [
+        _entry(1, "purchase", 100000, 1000, created="2026-09-19T10:00:00+00:00", source="asaas"),
+        usage,
+    ])
+    rep = reports.margin_report(fakes.db, start=MARGIN_WINDOW[0], end=MARGIN_WINDOW[1])
     (org,) = rep["per_org"]
-    assert org["provider_cost_brl"] == 5.0
-    assert org["revenue_brl"] > 2 * org["provider_cost_brl"]
-    assert org["gross_margin_pct"] > 0.5
+    price = float(priced.price_brl)
+    assert org["revenue_paid_brl"] == round(price, 2) == 9.81
+    assert org["provider_cost_brl"] == 5.5
+    assert org["iof_fx_brl"] == round(5.75 * 1.035 - 5.5, 2)  # 0.45
+    assert org["das_brl"] == round(price * 0.06, 2) and org["gateway_brl"] == round(price * 0.0299, 2)
+    assert org["selling_costs_brl"] == round(price * 0.0899 + 0.45125, 2)
+    assert org["gross_margin_pct"] == pytest.approx(0.4393, abs=1e-3)
+    assert org["net_margin_pct"] == pytest.approx(0.3034, abs=1e-3)
+    assert org["courtesy_cost_brl"] == 0
+    (prod,) = org["per_product"]
+    assert prod["net_margin_pct"] == org["net_margin_pct"]
+
+
+def test_granted_usage_is_courtesy_cost_never_revenue():
+    _, fakes = credits_ctx()
+    fakes.db.set_table_data("credit_pricing", [dict(PRICING_V1), dict(PRICING_V3)])
+    usage, _ = _priced_usage_entry(2, created="2026-09-20T10:00:00+00:00")
+    fakes.db.set_table_data("credit_entries", [
+        _entry(1, "grant", 7000, 70, created="2026-09-19T10:00:00+00:00", source="admin"), usage,
+    ])
+    (org,) = reports.margin_report(fakes.db, start=MARGIN_WINDOW[0], end=MARGIN_WINDOW[1])["per_org"]
+    assert org["revenue_paid_brl"] == 0 and org["net_margin_pct"] is None
+    assert org["courtesy_cost_brl"] == round(5.5 + 0.45125, 2)
+    assert org["granted_usage_retail_brl"] == 9.81
+    assert org["granted_credits"] == org["debited_credits"] > 0
+
+
+def test_fifo_splits_a_debit_across_the_oldest_lots_and_unfunded_usage_is_granted():
+    _, fakes = credits_ctx()
+    fakes.db.set_table_data("credit_pricing", [dict(PRICING_V1), dict(PRICING_V3)])
+    usage, priced = _priced_usage_entry(3, created="2026-09-21T10:00:00+00:00")
+    need = float(priced.credits)
+    fakes.db.set_table_data("credit_entries", [
+        _entry(1, "grant", need / 4, 1, created="2026-08-01T10:00:00+00:00", source="admin"),  # before the window
+        _entry(2, "purchase", need / 4, 1, created="2026-09-01T10:00:00+00:00", source="asaas"),
+        usage,  # needs `need`: 1/4 granted, 1/4 paid, 1/2 beyond any lot (postpaid) -> granted
+    ])
+    (org,) = reports.margin_report(fakes.db, start=MARGIN_WINDOW[0], end=MARGIN_WINDOW[1])["per_org"]
+    assert org["paid_credits"] == pytest.approx(need / 4, abs=1e-5)
+    assert org["revenue_paid_brl"] == pytest.approx(float(priced.price_brl) / 4, abs=0.01)
+    assert org["granted_credits"] == pytest.approx(need * 3 / 4, abs=1e-5)
+
+
+def test_each_entry_uses_the_pricing_version_it_was_priced_at():
+    _, fakes = credits_ctx()
+    fakes.db.set_table_data("credit_pricing", [dict(PRICING_V1), dict(PRICING_V3)])
+    v1 = price_usage("1", "5", Pricing.from_row(PRICING_V1))
+    old = _entry(2, "usage_debit", -v1.credits, v1.price_brl, created="2026-09-20T10:00:00+00:00",
+                 cost=v1.provider_cost_brl, fx="5", version=1)
+    fakes.db.set_table_data("credit_entries", [
+        _entry(1, "purchase", 100000, 1000, created="2026-09-19T10:00:00+00:00", source="asaas"), old,
+    ])
+    (org,) = reports.margin_report(fakes.db, start=MARGIN_WINDOW[0], end=MARGIN_WINDOW[1])["per_org"]
+    assert org["das_brl"] == round(float(v1.price_brl) * 0.06, 2)  # v1: simples 6%
+    assert org["gateway_brl"] == round(float(v1.price_brl) * 0.0399, 2)  # v1: gateway 3.99%, not v3's 2.99%
+    assert org["iof_fx_brl"] == round(5.10 * 1.035 - 5, 2)  # v1 buffer R$0.10
+
+
+def test_byok_is_counted_not_priced():
+    _, fakes = credits_ctx()
+    fakes.db.set_table_data("credit_pricing", [dict(PRICING_V3)])
+    fakes.db.set_table_data("credit_entries", [
+        _entry(1, "usage_debit", 0, 0, created="2026-09-20T10:00:00+00:00", source="byok")])
+    (org,) = reports.margin_report(fakes.db, start=MARGIN_WINDOW[0], end=MARGIN_WINDOW[1])["per_org"]
+    assert org["byok_calls"] == 1 and org["revenue_paid_brl"] == 0

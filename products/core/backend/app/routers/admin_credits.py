@@ -9,7 +9,7 @@ POST /api/admin/credits/{org_id}/adjustments      signed correction
 PUT  /api/admin/credits/{org_id}/wallet           mode prepaid | postpaid_trusted | byok, overdraft, alerts
 GET  /api/admin/credits/pricing                   pricing versions (+ implied gross margin)
 POST /api/admin/credits/pricing                   new pricing version (effective now; never edits a past one)
-GET  /api/admin/credits/margin                    revenue (credits charged, R$) vs provider cost per org/product
+GET  /api/admin/credits/margin                    true net margin on cash-funded usage (FIFO paid vs granted) per org/product
 
 An unknown org is 404 (never a silently created wallet).
 """

@@ -74,6 +74,27 @@ def wallet_view(wallet: Optional[dict[str, Any]], pricing: Pricing) -> dict[str,
     }
 
 
+def balance_view(wallet: Optional[dict[str, Any]], pricing: Pricing) -> dict[str, Any]:
+    """What ANY member of the org may see: the balance in R$ and the alert state — nothing else.
+
+    `state`: `ok` | `low` (>= 80% of the alert base used) | `zero` (no balance left) |
+    `blocked` (prepaid past its overdraft: the AI is paused). No purchases, no top-up list,
+    never cost or margin.
+    """
+    view = wallet_view(wallet, pricing)
+    if not view["exists"]:
+        return {"exists": False, "mode": None, "balance_brl": 0.0, "state": "ok"}
+    if view["blocked"]:
+        state = "blocked"
+    elif view["balance_credits"] <= 0:
+        state = "zero"
+    elif view["consumed_pct"] >= 0.8:
+        state = "low"
+    else:
+        state = "ok"
+    return {"exists": True, "mode": view["mode"], "balance_brl": view["balance_brl"], "state": state}
+
+
 def ensure_wallet(
     db: Any, org_id: str, *, actor: Optional[str] = None, now: Optional[datetime] = None,
 ) -> dict[str, Any]:

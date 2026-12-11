@@ -78,21 +78,28 @@ describe('AdminCreditos', () => {
     expect((http.calls.find((c) => c.method === 'POST')!.body as { margin: string }).margin).toBe('1.5');
   });
 
-  it('margin tab shows revenue vs provider cost', async () => {
+  it('margin tab shows gross AND net margin on paid revenue, and courtesy cost apart', async () => {
+    const row = {
+      revenue_paid_brl: 9.81, provider_cost_brl: 5.5, das_brl: 0.59, gateway_brl: 0.29, iof_fx_brl: 0.45,
+      selling_costs_brl: 1.33, gross_margin_brl: 4.31, gross_margin_pct: 0.4393, net_margin_brl: 2.98,
+      net_margin_pct: 0.3034, courtesy_cost_brl: 5.95, granted_usage_retail_brl: 9.81,
+      debited_credits: 1962, paid_credits: 981, granted_credits: 981, byok_calls: 0,
+    };
     const http = fakeHttp({
       'GET /api/admin/credits/wallets': () => ({ data: [] }),
       'GET /api/admin/credits/margin': () => ({ data: {
-        window: { from: 'a', to: 'b' },
-        totals: { revenue_brl: 100, provider_cost_brl: 40, purchased_brl: 200, granted_brl: 50, gross_margin_brl: 60, gross_margin_pct: 0.6 },
-        per_org: [{ org_id: ORG, revenue_brl: 100, provider_cost_brl: 40, gross_margin_brl: 60, gross_margin_pct: 0.6,
-          debited_credits: 10000, byok_calls: 0, purchased_brl: 200, granted_brl: 50, refunded_brl: 0,
-          per_product: [{ product: 'erp-imobiliario', revenue_brl: 100, provider_cost_brl: 40, gross_margin_brl: 60,
-            gross_margin_pct: 0.6, debited_credits: 10000, byok_calls: 0 }] }],
+        window: { from: 'a', to: 'b' }, allocation: 'fifo', pricing_fallback_entries: 0,
+        totals: { ...row, purchased_brl: 200, granted_brl: 70 },
+        per_org: [{ ...row, org_id: ORG, purchased_brl: 200, granted_brl: 70, refunded_brl: 0,
+          per_product: [{ ...row, product: 'erp-imobiliario' }] }],
       } }),
     });
     render(renderWithCredits(http, <AdminCreditos />));
     fireEvent.click(screen.getByRole('tab', { name: 'Margem' }));
     expect(await screen.findByText('erp-imobiliario')).toBeInTheDocument();
-    expect(screen.getAllByText('60%').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('43,9%').length).toBeGreaterThan(0); // gross
+    expect(screen.getAllByText('30,3%').length).toBeGreaterThan(0); // net
+    expect(screen.getAllByText('Margem líquida').length).toBeGreaterThan(0);
+    expect(screen.getByText('Custo de cortesia/teste')).toBeInTheDocument();
   });
 });
