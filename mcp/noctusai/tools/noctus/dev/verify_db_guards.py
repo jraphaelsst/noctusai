@@ -15498,7 +15498,7 @@ _BIA_SETUP = f"""
   v_x uuid;"""
 _BIA_PROVISION = f"""
   IF to_regclass('{_AGENTS_SCHEMA}.bia_propostas') IS NULL THEN
-    RAISE EXCEPTION 'NOC_PROBE:pending: {_AGENTS_SCHEMA}.bia_propostas does not exist (migration 100 not applied)';
+    RAISE EXCEPTION 'NOC_PROBE:no_fixture: {_AGENTS_SCHEMA}.bia_propostas does not exist (migration 100 not applied)';
   END IF;
   INSERT INTO {_AGENTS_SCHEMA}.agents (org_id, key, nome, runtime, ativo) VALUES (v_org, 'noc-probe-bia', 'Probe', 'llm', true)
   RETURNING id INTO v_agent;
