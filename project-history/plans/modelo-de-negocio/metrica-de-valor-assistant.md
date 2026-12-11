@@ -35,4 +35,5 @@ Escrita idempotente por `chave` (replay grava uma vez). O PostgREST é uma trans
 
 - O cartão "Valor do Assistente" está no Painel da Julia (`/julia/painel`), com seletor de período (7/30/90 dias); só admin da org enxerga (os demais veem um aviso).
 - A ligação confirmação -> resultado é por lead, não por visita: um lead com duas visitas confirmadas e um resultado só resolve a mais antiga. Se isso pesar, o próximo passo é o CRM guardar o `julia_visitas.id` na visita (decisão de produto).
+- **Dimensões (cortes das taxas de conversão):** todo evento grava, quando conhecidos (nulos quando não), `origem_id` (`leads.origem_id`, portal/origem), `corretor_id` (`leads.corretor_id`), `responsavel_user_id` (`julia_visitas.responsavel_user_id`, só `visita_confirmada`), `imovel_codigo` (da visita, senão `leads.codigo_imovel`) e `proposta_id` (proposta viva da visita, só nos resultados). O detalhamento por dimensão é a próxima fatia.
 - Qualificação da `pre_venda` (casos/atendimentos) não gera evento próprio nesta fatia: usa-se a qualificação da Julia.
