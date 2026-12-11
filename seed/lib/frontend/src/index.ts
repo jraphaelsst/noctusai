@@ -180,6 +180,14 @@ export type {
 // router. Role options come from `GET /api/team/policy` (the product's
 // `TeamPolicy`); removal is a NoctusAI Core action (no "Remover" here).
 export { TeamPage, createTeamHooks, TEAM_QUERY_KEYS } from './components/index';
+// Suporte organ — support tickets (member list, open-ticket form, triage queue, help bubble escalation).
+export {
+  createSuporteHooks, SUPORTE_KEYS, AbrirChamadoDialog, MeusChamadosPage, TriagemChamadosPage, SuporteHelpChat, transcriptDoChat,
+} from './components/index';
+export type {
+  Chamado, ChamadoDetalhe, ChamadoEvento, ChamadoLista, ChamadoMensagem, FiltrosEquipe, SuporteApi, SuporteHooks,
+  AbrirChamadoBody, AbrirChamadoDialogProps, MeusChamadosPageProps, TriagemChamadosPageProps, SuporteHelpChatProps,
+} from './components/index';
 export type {
   TeamPageProps,
   TeamPageUser,
