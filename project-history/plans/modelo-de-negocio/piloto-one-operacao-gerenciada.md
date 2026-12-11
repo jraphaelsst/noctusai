@@ -1,7 +1,7 @@
 # Piloto da operação gerenciada na One Consultoria
 
 > **Status:** rascunho para decisão do owner · 11/12/2026 · revisão 5 do modelo de negócio.
-> **Par:** `operacao-gerenciada.md` (o degrau 3 da oferta). Decisões pendentes: P29 (adotar + valor-hora), P30 (One é parte relacionada?), P31 (OAB antes de preço por resultado).
+> **Par:** `operacao-gerenciada.md` (o degrau 3 da oferta). Decisões do owner (11/12/2026): P29 = adotar, valor-hora a definir depois; P30 = One é parte relacionada, tratada como cliente normal; P31 = sem parecer OAB agora, logo sem preço por resultado.
 > **Marcas:** 🟢 confirmado · 🟡 proposta · 🔴 lacuna.
 
 ---
@@ -23,12 +23,12 @@ Provar, com números de uma org real, se a operação gerenciada da pré-venda *
 | Duração | **2–3 meses** de cobrança, depois de um **mês 0** de linha de base 🟡 |
 | Escopo | pré-venda do Assistant na One: Operar, Monitorar, Tratar exceções, Evoluir (escopo fechado), relatório mensal (`operacao-gerenciada.md` §2) |
 | Forma de preço | **mensalidade fixa** (risco jurídico baixo). Nada por resultado no piloto. |
-| Preço | **preço de tabela**, com **desconto de piloto escrito e datado** no contrato (percentual e prazo de fim) 🟡 |
+| Preço | **preço de tabela**, sem condição especial de preço (P30). Só muda a **condição de pagamento de parceira**, escrita e datada no contrato, e a prioridade de atendimento ✅ |
 | Contrato | SOW de Operação Gerenciada + DPA + Manual de Operação aprovado pela One. A One escreve o critério de "lead qualificado". |
 | Canal | o WhatsApp da One (WAHA hoje): **fora do SLA**, dito por escrito (`operacao-gerenciada.md` §3) |
 | Medição | por org, por mês: horas, custo direto, margem, métricas de valor, SLA (planilha do `operacao-gerenciada.md` §7) |
 
-**Cuidado com parte relacionada.** A One é registrada como "imobiliária do owner" (`modelo-de-negocio-v0.md` §1). Se o owner for sócio dela, um preço muito abaixo do mercado distorce os KPIs e pode ser lido como transferência de resultado entre empresas do mesmo dono. Por isso: preço de tabela, desconto escrito, nenhum fluxo de comissão, coluna "parte relacionada" na planilha. O vínculo exato se confirma em P30, com o CRC e o advogado. 🟢 pareceres jurídico §1 e contábil §2
+**Cuidado com parte relacionada.** A One é registrada como "imobiliária do owner" (`modelo-de-negocio-v0.md` §1). Se o owner for sócio dela, um preço muito abaixo do mercado distorce os KPIs e pode ser lido como transferência de resultado entre empresas do mesmo dono. Por isso: preço de tabela, nenhum fluxo de comissão, coluna "parte relacionada" na planilha. P30 confirmou o vínculo (a One é do owner): cliente normal a preço de tabela, com prioridade e condição de pagamento de parceira por escrito; o CRC revisa a documentação. 🟢 pareceres jurídico §1 e contábil §2
 
 **Cobrança e CNPJ.** O mês 0 e qualquer mês antes do CNPJ são só medição, sem cobrança. Nada é recebido pelo CPF. A primeira NFS-e do CNPJ pode ser esta mensalidade (sugestão do `accountant`). 🟢 parecer contábil §4 item 6
 
@@ -53,11 +53,11 @@ Especificação dos três primeiros: `metrica-de-valor-assistant.md` (**em const
 
 ### Entrada (todos, antes do 1º mês cobrado)
 
-1. P29 e P30 respondidas (adoção, valor-hora, vínculo com a One).
+1. ✅ P29 e P30 respondidas (11/12/2026). Falta o valor-hora (P29, definir depois de aprofundar).
 2. Critério de "lead qualificado" escrito pela One e aprovado no Manual de Operação.
 3. Os três eventos de valor gravando em produção para a One, com pelo menos 2 semanas de linha de base (mês 0).
 4. Registro de horas funcionando (evento ou planilha manual).
-5. SOW + DPA + Manual assinados; desconto de piloto escrito; preço de tabela definido pela fórmula.
+5. SOW + DPA + Manual assinados; condição de pagamento de parceira escrita; preço de tabela definido pela fórmula.
 6. CNPJ aberto para emitir NFS-e (senão o piloto segue só como medição).
 
 ### Saída: sucesso (ao fim do mês 2 ou 3) 🟡
@@ -65,11 +65,11 @@ Especificação dos três primeiros: `metrica-de-valor-assistant.md` (**em const
 | Medida | Alvo |
 |---|---|
 | Horas por org | ≤ **10 h/mês** na média dos meses cobrados, caindo mês a mês |
-| Margem líquida de contribuição, a preço de tabela (sem o desconto) | ≥ **30%** |
+| Margem líquida de contribuição, a preço de tabela | ≥ **30%** |
 | SLA cumprido (no que controlamos) | ≥ **95%** |
 | Cobertura dos eventos | ≥ 95% das conversas com os três eventos gravados |
 | Métricas de valor | tempo da 1ª resposta e leads qualificados iguais ou melhores que o mês 0 |
-| Cliente | a One continuaria pagando o preço sem desconto |
+| Cliente | a One continuaria pagando o preço de tabela |
 
 ### Saída: parar ou repreçar
 

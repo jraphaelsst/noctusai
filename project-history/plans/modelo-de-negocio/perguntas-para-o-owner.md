@@ -162,14 +162,17 @@ Base: `operacao-gerenciada.md` e `piloto-one-operacao-gerenciada.md` (mesma past
 **P29. Adotar a operação gerenciada como degrau da oferta, com a One como piloto? E qual o valor-hora?**
 a) sim: piloto de 2–3 meses na One, mensalidade fixa, horas e margem medidas por org; valor-hora R$ ___ **(rec.)** · b) sim, mas só depois do CNPJ · c) não agora
 → Muda: o valor-hora entra na fórmula `mensalidade = custo direto ÷ (1 − DAS − gateway − margem)`. Sem ele não há preço de tabela. Exemplo com R$ 150/h e 10 h: ≈ R$ 2.590/mês.
+✅ **Resposta do owner (11/12/2026):** sim, adotar, com a One como piloto. O valor-hora é alto e será definido depois de aprofundarmos o tema; o exemplo de R$ 150/h é só ilustração, não piso. A operação, quando redonda, é muito valiosa e deve ser precificada assim.
 
 **P30. A One é parte relacionada?**
 a) sim, sou sócio (ou parente de sócio) da One · b) não, a One é cliente independente · c) outra relação (diga qual)
 → Muda: com "a", o contrato do piloto precisa de preço de tabela com desconto de piloto escrito e datado, sem nenhum fluxo de comissão, e o CRC e o advogado revisam a documentação.
+✅ **Resposta do owner (11/12/2026):** sim, a One é do owner (parte relacionada). Mas é cliente normal, tratada como tal: preço de tabela e contrato padrão, sem condição especial. Só tem prioridade de atendimento e uma condição de pagamento diferente, de parceira (registrar por escrito no contrato).
 
 **P31. Contratar um advogado (OAB) para o parecer sobre preço por resultado antes de qualquer preço desse tipo?**
 a) sim, antes de oferecer preço por lead qualificado ou por visita confirmada **(rec.)** · b) só quando o degrau 4 for lançado
 → Muda: sem o parecer, só mensalidade fixa ou por SLA (risco baixo). Percentual da venda ou da comissão fica proibido em qualquer caso (risco de corretagem sem CRECI).
+✅ **Resposta do owner (11/12/2026):** não agora; pode ser preciso depois. Até lá, só mensalidade fixa ou por SLA; preço por resultado fica fora da oferta.
 
 ### Pendências abertas que exigem profissional habilitado
 
@@ -178,7 +181,7 @@ a) sim, antes de oferecer preço por lead qualificado ou por visita confirmada *
 2. Fator R no início de atividade e pró-labore com a receita da operação (0,28 × receita total).
 3. Anexo do CNAE 6311-9/00 e eventual troca do CNAE principal se a operação virar a maior receita.
 4. Item da LC 116 (1.07, 1.03 ou 1.05) com o município, e se a NFS-e nacional exige uma nota por item.
-5. Preço e documentação do contrato com a One, se for parte relacionada (P30).
+5. Documentação do contrato com a One, parte relacionada (P30 = sim): preço de tabela + condição de pagamento de parceira por escrito.
 6. Opção pelo Simples híbrido em março/2027, considerando o regime dos clientes da operação.
 
 **OAB (advogado):**
