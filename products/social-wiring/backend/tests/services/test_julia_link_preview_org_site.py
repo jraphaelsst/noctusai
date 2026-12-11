@@ -47,10 +47,11 @@ def test_unreadable_settings_mean_no_hosts_not_an_error():
 
 def _lead_sender(site, waha):
     deps = SimpleNamespace(
-        scoped=_scoped(site), message_store_factory=lambda org: SimpleNamespace(record=lambda **kw: {}), bus=None)
+        scoped=_scoped(site), message_store_factory=lambda org: SimpleNamespace(record=lambda **kw: None),
+        chat_store_factory=lambda org: SimpleNamespace(record_message=lambda **kw: None), bus=None)
     conn = SimpleNamespace(id=CONN_ID, org_id=ORG)
     lib = julia_envio_gate.Liberacao(
-        org_id=str(ORG), connection_id=str(CONN_ID), fluxo=julia_envio_gate.Fluxo.LEAD, selo=julia_envio_gate._SELO)
+        org_id=str(ORG), connection_id=str(CONN_ID), fluxo=julia_envio_gate.Fluxo.RESPOSTA, selo=julia_envio_gate._SELO)
     return LeadSender(connection=conn, waha=waha, deps=deps, liberacao=lib)
 
 
@@ -66,10 +67,7 @@ def _lead_sender(site, waha):
 )
 async def test_lead_reply_previews_only_the_orgs_own_site(site, text, preview):
     waha = FakeWahaClient()
-    try:
-        await _lead_sender(site, waha).send_reply("5511@c.us", text)
-    except Exception:  # the post-send bookkeeping is not under test; the wire body is
-        pass
+    await _lead_sender(site, waha).send_reply("5511@c.us", text)
     assert [m["linkPreview"] for m in waha.sent_messages] == [preview]
 
 
