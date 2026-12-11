@@ -97,9 +97,12 @@ class ChatMessage:
     """One normalized conversation message.
 
     `tool_calls` is only meaningful on `assistant`; `tool_call_id` only on
-    `tool`. `cache=True` on a system message asks Anthropic for an
-    ephemeral prompt-cache breakpoint (ignored by OpenAI, which caches
-    automatically).
+    `tool`. `cache=True` asks Anthropic for an ephemeral prompt-cache
+    breakpoint: on a system message it marks that block; on a conversation
+    message (user / assistant / tool) it marks the LAST block of the last
+    such message, the rolling breakpoint that makes the next call read the
+    whole conversation so far from the cache. Ignored by OpenAI, which
+    caches the longest stable prefix automatically.
     """
 
     role: Role
