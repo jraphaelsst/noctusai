@@ -6,9 +6,10 @@
 --                                    criterios_registrados, concluida. Written in the SAME transaction as the state change (the functions below);
 --   * `permuta_proprietario_nao_contatar` owner-level "do not contact" (keyed by the owner's contact key, so it covers every ativo of that owner);
 --   * `permuta_ativos.nao_contatar_*`    the same flag on the ativo itself;
---   * `criterios_origem` ('corretor' | 'ia') on permuta_ativos AND permuta_interesses: WHO entered the structured criteria. A human-entered value is
---     never overwritten by the LLM free-text extraction (that slice reads this column and skips rows marked 'corretor'). NOT the same as the
---     existing `origem` columns, which say where the ROW came from (manual / legacy / vista).
+--   * `permuta_ativos.criterios_origem` (jsonb {campo: 'corretor'|'ia'}), `criterios_confianca` (jsonb) and `criterios_a_qualificar` (bool): the SAME
+--     three columns, with identical types, that the criteria-extraction slice (migration 418) adds - declared here with ADD COLUMN IF NOT EXISTS so
+--     this migration stands on its own. "Salvar respostas" marks each structured field it sets as 'corretor' and clears criterios_a_qualificar; the
+--     LLM extraction never overwrites a 'corretor' field. NOT the row-provenance `origem` column (manual / legacy / vista), which is untouched.
 -- The owner's own words are appended VERBATIM to permuta_ativos.observacoes with a dated prefix "[qualificação dd/mm, <operador>]".
 -- Safe order: apply BEFORE the image (additive only; N-1 never reads any of it). Idempotent.
 -- measurable: attempts per owner, time to first answer, resultado mix by operator type, share of ativos qualified, "nao contatar" rate.
@@ -19,35 +20,16 @@ SET LOCAL lock_timeout = '5s';
 -- 1. who entered the criteria + the do-not-contact flag, on the existing tables
 -- ---------------------------------------------------------------------------
 ALTER TABLE social_wiring.permuta_ativos
-    ADD COLUMN IF NOT EXISTS criterios_origem     TEXT,
-    ADD COLUMN IF NOT EXISTS criterios_origem_em  TIMESTAMPTZ,
-    ADD COLUMN IF NOT EXISTS criterios_origem_por UUID,
-    ADD COLUMN IF NOT EXISTS nao_contatar_em      TIMESTAMPTZ,
-    ADD COLUMN IF NOT EXISTS nao_contatar_por     UUID,
-    ADD COLUMN IF NOT EXISTS nao_contatar_motivo  TEXT;
-ALTER TABLE social_wiring.permuta_interesses
-    ADD COLUMN IF NOT EXISTS criterios_origem     TEXT,
-    ADD COLUMN IF NOT EXISTS criterios_origem_em  TIMESTAMPTZ,
-    ADD COLUMN IF NOT EXISTS criterios_origem_por UUID;
-
-DO $$
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'permuta_ativos_criterios_origem_check'
-                   AND conrelid = 'social_wiring.permuta_ativos'::regclass) THEN
-        ALTER TABLE social_wiring.permuta_ativos ADD CONSTRAINT permuta_ativos_criterios_origem_check
-            CHECK (criterios_origem IN ('corretor', 'ia'));
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'permuta_interesses_criterios_origem_check'
-                   AND conrelid = 'social_wiring.permuta_interesses'::regclass) THEN
-        ALTER TABLE social_wiring.permuta_interesses ADD CONSTRAINT permuta_interesses_criterios_origem_check
-            CHECK (criterios_origem IN ('corretor', 'ia'));
-    END IF;
-END
-$$;
+    ADD COLUMN IF NOT EXISTS criterios_origem        JSONB NOT NULL DEFAULT '{}'::jsonb,
+    ADD COLUMN IF NOT EXISTS criterios_confianca     JSONB NOT NULL DEFAULT '{}'::jsonb,
+    ADD COLUMN IF NOT EXISTS criterios_a_qualificar  BOOLEAN NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS nao_contatar_em         TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS nao_contatar_por        UUID,
+    ADD COLUMN IF NOT EXISTS nao_contatar_motivo     TEXT;
 COMMENT ON COLUMN social_wiring.permuta_ativos.criterios_origem IS
-    'Who entered the structured criteria: corretor (a person) | ia (LLM extraction). NULL = never filled. The LLM extraction must NOT overwrite a row marked corretor.';
-COMMENT ON COLUMN social_wiring.permuta_interesses.criterios_origem IS
-    'Who entered this interest row: corretor | ia. NULL = legacy/unknown. The LLM extraction must NOT overwrite or replace a row marked corretor.';
+    'Per-field provenance of the structured criteria: {campo: "corretor"|"ia"}. A missing entry on a filled field = human. The extractor never overwrites a corretor field.';
+COMMENT ON COLUMN social_wiring.permuta_ativos.criterios_a_qualificar IS
+    'True while the extraction left fields it was not confident about; cleared when a person answers (permuta_qualificacao_resposta).';
 
 -- ---------------------------------------------------------------------------
 -- 2. the qualification process + its append-only events
@@ -181,7 +163,7 @@ BEGIN
 END
 $fn$;
 
--- What the owner said: verbatim text appended to observacoes (dated prefix) + the structured criteria on the existing columns, marked criterios_origem='corretor'.
+-- What the owner said: verbatim text appended to observacoes (dated prefix) + the structured criteria on the existing columns, each field marked in criterios_origem as 'corretor'.
 -- p_criterios keys (all optional; a key present with null clears the column): tipos_aceitos[], regioes[], faixa_preco_min, faixa_preco_max, percentual_max,
 -- aceita_completar_diferenca, limite_complemento; and, kept only in permuta_qualificacoes.criterios: quartos_min, vagas_min, condominio, aceita_na_planta, outros_bens.
 CREATE OR REPLACE FUNCTION social_wiring.permuta_qualificacao_resposta(
@@ -225,18 +207,25 @@ BEGIN
             aceita_completar_diferenca = CASE WHEN v_crit ? 'aceita_completar_diferenca' THEN (v_crit->>'aceita_completar_diferenca')::boolean
                                               ELSE aceita_completar_diferenca END,
             limite_complemento         = CASE WHEN v_crit ? 'limite_complemento' THEN (v_crit->>'limite_complemento')::numeric ELSE limite_complemento END,
-            criterios_origem = 'corretor', criterios_origem_em = now(), criterios_origem_por = p_por
+            criterios_origem = criterios_origem || coalesce((
+                SELECT jsonb_object_agg(CASE k WHEN 'regioes' THEN 'regiao_preferida' ELSE k END, 'corretor')
+                  FROM jsonb_object_keys(v_crit) k
+                 WHERE k IN ('regioes', 'faixa_preco_min', 'faixa_preco_max', 'percentual_max', 'aceita_completar_diferenca', 'limite_complemento', 'tipos_aceitos')
+                   AND jsonb_typeof(v_crit->k) <> 'null'), '{}'::jsonb),
+            criterios_a_qualificar = false
          WHERE id = q.ativo_id AND org_id = p_org
          RETURNING percentual_max, faixa_preco_max INTO v_max_pct, v_max_valor;
 
-        -- Accepted property types: one interest row each. Only rows a person entered earlier are replaced; legacy and LLM rows stay.
+        -- Accepted property types: one interest row per type the ativo does not already have (an existing row is never replaced or deleted).
         IF v_crit ? 'tipos_aceitos' THEN
-            DELETE FROM social_wiring.permuta_interesses WHERE ativo_id = q.ativo_id AND criterios_origem = 'corretor';
             FOR v_tipo IN SELECT DISTINCT btrim(t) FROM jsonb_array_elements_text(coalesce(nullif(v_crit->'tipos_aceitos', 'null'::jsonb), '[]'::jsonb)) t
                            WHERE btrim(t) <> '' LOOP
-                INSERT INTO social_wiring.permuta_interesses
-                    (org_id, ativo_id, tipo, tipo_imovel, valor_maximo, percentual_max, origem, criterios_origem, criterios_origem_em, criterios_origem_por)
-                    VALUES (p_org, q.ativo_id, 'imovel', v_tipo, v_max_valor, v_max_pct, 'manual', 'corretor', now(), p_por);
+                IF NOT EXISTS (SELECT 1 FROM social_wiring.permuta_interesses
+                                WHERE ativo_id = q.ativo_id AND lower(tipo_imovel) = lower(v_tipo)) THEN
+                    INSERT INTO social_wiring.permuta_interesses
+                        (org_id, ativo_id, tipo, tipo_imovel, valor_maximo, percentual_max, origem)
+                        VALUES (p_org, q.ativo_id, 'imovel', v_tipo, v_max_valor, v_max_pct, 'manual');
+                END IF;
             END LOOP;
         END IF;
 

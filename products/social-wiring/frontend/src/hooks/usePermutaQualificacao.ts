@@ -99,9 +99,10 @@ export interface Ficha {
     percentual_max: number | null;
     aceita_completar_diferenca: boolean | null;
     limite_complemento: number | null;
-    criterios_origem: "corretor" | "ia" | null;
+    criterios_origem: Record<string, "corretor" | "ia">;
+    criterios_a_qualificar: boolean;
   };
-  interesses: { id: string; tipo: string; tipo_imovel: string | null; criterios_origem: string | null }[];
+  interesses: { id: string; tipo: string; tipo_imovel: string | null }[];
   qualificacao_atual: Qualificacao | null;
   qualificacoes: Qualificacao[];
   eventos: Evento[];

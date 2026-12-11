@@ -4,7 +4,7 @@
  * Mostra o dono (nome e telefone), o imóvel (código, endereço, valor), a linha do tempo das tentativas e o formulário do que o
  * proprietário respondeu. Ações: "Registrar tentativa", "Salvar respostas", "Concluir" (com resultado) e "Não contatar" em um clique
  * (com confirmação). As palavras do dono vão LITERAIS para as observações; os campos estruturados vão para as colunas existentes,
- * marcados como preenchidos por pessoa (`criterios_origem = 'corretor'`).
+ * marcados campo a campo como preenchidos por pessoa (`criterios_origem[campo] = 'corretor'`).
  *
  * Quem pergunta é dado (humano agora, agente depois). A cadência de follow-up é outra fatia: aqui só se registram tentativas com data.
  * Toda recusa do servidor fica visível dentro da gaveta; nenhum estado fica em branco (carregando, erro, sem qualificação aberta).
@@ -105,17 +105,17 @@ function Formulario({ ficha }: { ficha: Ficha }) {
 
   const [texto, setTexto] = useState("");
   const [tipos, setTipos] = useState<string[]>(
-    ficha.interesses.filter((i) => i.criterios_origem === "corretor" && i.tipo_imovel).map((i) => i.tipo_imovel as string),
+    ficha.interesses.filter((i) => i.tipo_imovel).map((i) => i.tipo_imovel as string),
   );
-  const [regioes, setRegioes] = useState<string[]>(a.criterios_origem === "corretor" ? (a.regiao_preferida ?? []) : []);
+  const [regioes, setRegioes] = useState<string[]>(a.criterios_origem?.regiao_preferida === "corretor" ? (a.regiao_preferida ?? []) : []);
   const [outraRegiao, setOutraRegiao] = useState("");
-  const [percentual, setPercentual] = useState(a.criterios_origem === "corretor" ? String(a.percentual_max ?? "") : "");
-  const [valorMax, setValorMax] = useState(a.criterios_origem === "corretor" ? String(a.faixa_preco_max ?? "") : "");
+  const [percentual, setPercentual] = useState(a.criterios_origem?.percentual_max === "corretor" ? String(a.percentual_max ?? "") : "");
+  const [valorMax, setValorMax] = useState(a.criterios_origem?.faixa_preco_max === "corretor" ? String(a.faixa_preco_max ?? "") : "");
   const [pagaDiferenca, setPagaDiferenca] = useState(
-    a.criterios_origem === "corretor" && a.aceita_completar_diferenca != null ? (a.aceita_completar_diferenca ? "sim" : "nao") : "",
+    a.criterios_origem?.aceita_completar_diferenca === "corretor" && a.aceita_completar_diferenca != null ? (a.aceita_completar_diferenca ? "sim" : "nao") : "",
   );
   const [limiteDiferenca, setLimiteDiferenca] = useState(
-    a.criterios_origem === "corretor" ? String(a.limite_complemento ?? "") : "",
+    a.criterios_origem?.limite_complemento === "corretor" ? String(a.limite_complemento ?? "") : "",
   );
   const [quartos, setQuartos] = useState(String(extras.quartos_min ?? ""));
   const [vagas, setVagas] = useState(String(extras.vagas_min ?? ""));

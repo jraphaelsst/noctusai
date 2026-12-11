@@ -241,15 +241,20 @@ def _corpo(funcao: str) -> str:
 
 
 class TestCriteriosHumanos:
-    def test_resposta_marca_ativo_e_interesses_como_corretor(self):
+    def test_resposta_marca_cada_campo_como_corretor_e_limpa_a_qualificar(self):
         corpo = _corpo("permuta_qualificacao_resposta")
-        assert "criterios_origem = 'corretor'" in corpo  # permuta_ativos
-        assert re.search(r"INSERT INTO social_wiring\.permuta_interesses.*?'corretor'", corpo, re.S)
-        # only rows a person entered are replaced: legacy and LLM rows are left alone
-        assert "DELETE FROM social_wiring.permuta_interesses WHERE ativo_id = q.ativo_id AND criterios_origem = 'corretor'" in corpo
+        assert "criterios_origem = criterios_origem || " in corpo
+        assert "'corretor'" in corpo
+        assert "criterios_a_qualificar = false" in corpo
+        # an existing interest row is never replaced or deleted
+        assert "DELETE FROM social_wiring.permuta_interesses" not in corpo
 
-    def test_coluna_so_aceita_corretor_ou_ia_nas_duas_tabelas(self):
-        assert len(re.findall(r"CHECK \(criterios_origem IN \('corretor', 'ia'\)\)", SQL)) == 2
+    def test_colunas_de_origem_sao_as_do_slice_de_extracao(self):
+        assert "ADD COLUMN IF NOT EXISTS criterios_origem        JSONB NOT NULL DEFAULT '{}'::jsonb" in SQL
+        assert "ADD COLUMN IF NOT EXISTS criterios_confianca     JSONB NOT NULL DEFAULT '{}'::jsonb" in SQL
+        assert "ADD COLUMN IF NOT EXISTS criterios_a_qualificar  BOOLEAN NOT NULL DEFAULT false" in SQL
+        # the row-provenance column `origem` is never touched
+        assert not re.search(r"ALTER TABLE[^;]*\borigem\b\s+(TEXT|JSONB)", SQL)
 
     def test_palavras_do_dono_vao_literais_com_prefixo_datado(self):
         corpo = _corpo("permuta_qualificacao_resposta")

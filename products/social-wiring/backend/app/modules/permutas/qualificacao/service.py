@@ -52,7 +52,7 @@ _ATIVO_COLS = (
     "id,org_id,natureza,imovel_codigo,codigo,proprietario_nome,proprietario_telefone,proprietario_email,"
     "tipo_imovel,logradouro,numero,bairro,cidade,uf,valor,observacoes,status,created_at,"
     "regiao_preferida,faixa_preco_min,faixa_preco_max,percentual_max,aceita_completar_diferenca,limite_complemento,"
-    "criterios_origem,nao_contatar_em,nao_contatar_motivo"
+    "criterios_origem,criterios_a_qualificar,nao_contatar_em,nao_contatar_motivo"
 )
 
 
@@ -263,7 +263,7 @@ def obter_ficha(client: Any, org_id: UUID, ativo_id: UUID) -> dict:
     ).data or []
     interesses = (
         _t(client, INTERESSES)
-        .select("id,tipo,tipo_imovel,valor_maximo,percentual_max,criterios_origem")
+        .select("id,tipo,tipo_imovel,valor_maximo,percentual_max")
         .eq("ativo_id", str(ativo_id))
         .execute()
     ).data or []
