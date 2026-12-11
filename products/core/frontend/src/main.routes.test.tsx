@@ -34,6 +34,10 @@ describe("core routes", () => {
     expect(route("/painel")).toBeDefined();
   });
 
+  it("mounts Meus chamados at /chamados (Suporte organ)", () => {
+    expect(route("/chamados")).toBeDefined();
+  });
+
   it("keeps / as an alias of the same dashboard component", () => {
     expect(route("/").component).toBe(route("/painel").component);
   });

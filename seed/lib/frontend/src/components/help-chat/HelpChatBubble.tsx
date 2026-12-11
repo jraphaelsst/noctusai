@@ -28,7 +28,7 @@
  * only the tab's own copy.
  */
 import * as React from "react";
-import { MessageCircle, Plus, Send, Star, X } from "lucide-react";
+import { LifeBuoy, MessageCircle, Plus, Send, Star, X } from "lucide-react";
 
 import { cn } from "../../utils";
 import { useSheetLayout } from "../card-hub/useSheetLayout";
@@ -63,6 +63,13 @@ export interface HelpChatBubbleProps
   /** Minutes without a new user message (after >=1 answer) before the attendance closes and a rating is asked. */
   inactivityMinutes?: number;
   className?: string;
+  /**
+   * Escalation seam ("Abrir chamado"). When set, the panel shows the action and calls it with the current conversation:
+   * `conversaId` is the id the backend stores the transcript under (null until the first message went out, so a ticket never
+   * links to a conversation that does not exist) and `messages` is the transcript on screen. The host opens the ticket form.
+   * The action never calls AI, so it stays available when the assistant is down or the org has no credits.
+   */
+  onAbrirChamado?: (ctx: { conversaId: string | null; messages: HelpChatMessage[] }) => void;
 }
 
 type RatingMotivo = "concluido" | "inatividade";
@@ -275,6 +282,7 @@ export function HelpChatBubble({
   ratingEndpoint = DEFAULT_RATING_ENDPOINT,
   inactivityMinutes = DEFAULT_INACTIVITY_MINUTES,
   className,
+  onAbrirChamado,
 }: HelpChatBubbleProps) {
   const resolvedStorageKey = storageKey ?? `noctus-help-chat:${title}`;
   const isSheet = useSheetLayout();
@@ -554,6 +562,19 @@ export function HelpChatBubble({
           <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
             <h2 className="truncate text-sm font-semibold">{title}</h2>
             <div className="flex items-center gap-1">
+              {onAbrirChamado && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onAbrirChamado({ conversaId: messagesRef.current.length ? conversaId : null, messages: messagesRef.current })
+                  }
+                  className="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-primary hover:bg-accent"
+                  aria-label="Abrir chamado"
+                >
+                  <LifeBuoy className="h-3.5 w-3.5" />
+                  Abrir chamado
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleNovaConversa}

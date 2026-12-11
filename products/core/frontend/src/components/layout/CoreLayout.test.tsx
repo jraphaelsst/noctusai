@@ -15,6 +15,14 @@ const mockEndLocally = vi.fn();
 vi.mock('../../lib/api', () => ({
   isAuthenticated: () => mockAuthenticated,
   refreshCoreSession: vi.fn(),
+  api: {},
+  coreApiBaseUrl: () => 'http://api.test',
+  coreAuthToken: async () => 'tok',
+}));
+
+// The seed Suporte bubble needs a QueryClientProvider + SSE; the layout test only asks WHETHER it is mounted.
+vi.mock('@noctusai/lib/components', () => ({
+  SuporteHelpChat: ({ title }: { title: string }) => <div data-testid="suporte-bubble">{title}</div>,
 }));
 
 let capturedExpired: (() => void | Promise<void>) | null = null;
@@ -37,6 +45,19 @@ describe('CoreLayout', () => {
   it('renders children directly for every path, admin-looking or not', () => {
     renderAt('/admin/users');
     expect(screen.getByText('CHILD')).toBeTruthy();
+  });
+});
+
+describe('CoreLayout — help bubble + tickets', () => {
+  it('mounts the Suporte bubble for a signed-in user only', () => {
+    mockAuthenticated = false;
+    renderAt('/login');
+    expect(screen.queryByTestId('suporte-bubble')).toBeNull();
+    cleanup();
+    mockAuthenticated = true;
+    renderAt('/team');
+    expect(screen.getByTestId('suporte-bubble').textContent).toBe('Assistente Core');
+    mockAuthenticated = false;
   });
 });
 
