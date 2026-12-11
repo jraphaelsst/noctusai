@@ -153,11 +153,11 @@ def test_two_open_subscriptions_without_an_id_is_409(env):
     assert env.fakes.db.table("subscriptions").updated_payloads == []
 
 
-def test_gateway_refusal_is_502_with_a_code_and_the_row_is_not_cancelled(env):
+def test_gateway_refusal_is_503_on_the_wire_with_a_code_and_the_row_is_not_cancelled(env):
     env.fakes.db.set_table_data("subscriptions", [managed_subscription()])
     env.fakes.customer_billing.fail_next("stripe down")
     resp = env.client.post("/api/billing/cancel", json={"at_period_end": True})
-    assert resp.status_code == 502
+    assert resp.status_code == 503, resp.text  # handler is 502; the edge rewrites 502 to 503 so the body survives Cloudflare
     assert resp.json()["code"] == "upstream_error"
     assert "stripe down" not in resp.text  # the vendor's text never reaches the browser
     assert env.fakes.db.table("subscriptions").select("*").execute().data[0]["status"] == "active"
@@ -168,3 +168,10 @@ def test_a_pre_050_subscription_still_takes_the_legacy_path(env):
     resp = env.client.post("/api/billing/cancel", json={"at_period_end": True})
     assert resp.status_code == 200, resp.text
     assert env.legacy_calls == [(ORG_ID, True)]
+
+
+def test_unknown_body_field_is_422(env):
+    """The strict-HTTP rule (w3a): the cancel body refuses a misspelt/extra field."""
+    resp = env.client.post("/api/billing/cancel", json={"at_period_end": True, "definitely_not_a_field": "trojan"})
+    assert resp.status_code == 422, resp.text
+    assert "definitely_not_a_field" in str(resp.json())
