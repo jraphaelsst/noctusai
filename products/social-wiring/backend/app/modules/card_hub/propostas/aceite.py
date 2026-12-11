@@ -743,7 +743,7 @@ def aceitar(
             "updated_por": str(actor) if actor else None,
         })
         passos.append(_passo("status", "ok"))
-        metrica.registrar_seguro(  # the value metric (migration 422): recorded once the accepted status stands
+        metrica.registrar_seguro(  # the value metric (migration 423): recorded once the accepted status stands
             client, org_id, "assistant_valor_proposta", {"proposta_id": str(proposta_id), "tipo": metrica.PROPOSTA_ACEITA},
             lambda: metrica.registrar_proposta(client, org_id, metrica.PROPOSTA_ACEITA, row),
         )

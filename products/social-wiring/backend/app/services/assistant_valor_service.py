@@ -1,4 +1,4 @@
-"""The Assistant's VALUE METRIC as recorded events (`social_wiring.assistant_valor_eventos`, migration 422).
+"""The Assistant's VALUE METRIC as recorded events (`social_wiring.assistant_valor_eventos`, migration 423).
 
 Why: NoctusAI sells "managed operation" of the pre-sales assistant and, later, results-based pricing. That needs three numbers that exist as
 dated rows written WHEN they happen, never reconstructed from mutable state. One append-only table, one row per fact, ids/enums/instants only

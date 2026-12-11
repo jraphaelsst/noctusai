@@ -926,7 +926,7 @@ def atualizar_visita(
             "id", str(visita_id)
         ).execute()
         _tocar(client, org_id, roteiro_id, updates["atualizado_por"])
-        if "status" in updates:  # the value metric (migration 422): the visit's outcome, recorded right after the state change
+        if "status" in updates:  # the value metric (migration 423): the visit's outcome, recorded right after the state change
             valor.registrar_seguro(
                 client, org_id, "assistant_valor_visita_desfecho", {"visita_id": str(visita_id), "status": updates["status"]},
                 lambda: valor.registrar_desfecho_visita(

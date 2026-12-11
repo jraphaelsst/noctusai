@@ -1,4 +1,4 @@
-"""`GET /api/assistant/valor/resumo` (migration 422): tier ORG. Strict `== 401` without a credential (the REAL chain); 403 for a non-admin
+"""`GET /api/assistant/valor/resumo` (migration 423): tier ORG. Strict `== 401` without a credential (the REAL chain); 403 for a non-admin
 person / a cross-org `org_id` / a product token that is not the platform key; 422 for the service key without `org_id` and for a bad window;
 200 for the org admin, a platform-admin person naming any org, and the platform service key naming the org. Org-scoped numbers.
 Seams: the route's own `Depends` (`get_auth_context`, `get_org_admin_check`, `get_platform_admin_check`, `get_valor_client`); nothing of ours is patched."""

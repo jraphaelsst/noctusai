@@ -509,7 +509,7 @@ async def enviar_por_estagio(
     qualificado = concluido or estagio_atende(estagio, minimo, ordem)
     if not qualificado:
         return {"enviado": False, "motivo": "sem_regra" if not minimo else "estagio_abaixo_do_minimo"}
-    # the value metric (migration 422): the instant the lead is decided QUALIFIED, once per contato; bookkeeping, never blocks the send
+    # the value metric (migration 423): the instant the lead is decided QUALIFIED, once per contato; bookkeeping, never blocks the send
     valor.registrar_seguro(
         client, org_id, "assistant_valor_lead_qualificado", {"contato_id": contato.get("id")},
         lambda: valor.registrar_lead_qualificado(client, org_id, contato, gatilho="lead_pronto" if concluido else "estagio_minimo", estagio=estagio),

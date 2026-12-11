@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration 422 · social_wiring: assistant_valor_eventos -- the Assistant's VALUE METRIC as recorded events
+-- Migration 423 · social_wiring: assistant_valor_eventos -- the Assistant's VALUE METRIC as recorded events
 -- ============================================================================
 -- Owner decision 2026-12-11: "managed operation" (and later results-based pricing) is sold on these numbers, so they must exist as dated rows,
 -- not be reconstructed from state: (1) lead_qualificado, (2) visita_confirmada, (3) primeira_resposta (time to first reply), the visit's

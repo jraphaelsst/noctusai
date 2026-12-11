@@ -387,7 +387,7 @@ class TestTransitions:
         assert any("Visita confirmada" in t for t in s.w.sent_texts())
 
     def test_confirming_records_one_value_event(self, admin_lead):
-        """Value metric (migration 422): `visita_confirmada` is written on confirmation, never on the request (once per visit: see test_assistant_valor_service)."""
+        """Value metric (migration 423): `visita_confirmada` is written on confirmation, never on the request (once per visit: see test_assistant_valor_service)."""
         s = admin_lead
         v = s.pedir()
         assert s.w.rows("assistant_valor_eventos") == []  # a request is not a confirmation

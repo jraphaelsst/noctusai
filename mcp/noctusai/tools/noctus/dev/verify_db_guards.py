@@ -1498,7 +1498,7 @@ _ASSISTANT_VALOR_FORMA_PROBE = GuardProbe(
     schema=_SW_SCHEMA,
     guard_name="assistant_valor_eventos_forma",
     kind="write_refusal",
-    migrations=("422_assistant_valor_eventos.sql",),
+    migrations=("423_assistant_valor_eventos.sql",),
     rationale=(
         "Each value-metric event kind carries the fields its metric is computed from: a `primeira_resposta` without its raw start "
         "(`inicio_em`) or `por` could not be timed, a `visita_confirmada` without a visit id could not be de-duplicated. The check "
@@ -1532,7 +1532,7 @@ _ASSISTANT_VALOR_CHAVE_UNIQUE_PROBE = GuardProbe(
     schema=_SW_SCHEMA,
     guard_name="uq_assistant_valor_eventos_chave",
     kind="write_refusal",
-    migrations=("422_assistant_valor_eventos.sql",),
+    migrations=("423_assistant_valor_eventos.sql",),
     rationale=(
         "`chave` makes every value-metric write idempotent (one qualified lead per contato, one confirmed visit per visit, one first "
         "reply per contato and kind): a replayed turn must not count twice; the service pre-checks, this index is the backstop under a race."
@@ -1567,7 +1567,7 @@ _ASSISTANT_VALOR_IMUTAVEL_PROBE = GuardProbe(
     schema=_SW_SCHEMA,
     guard_name="assistant_valor_eventos_imutavel",
     kind="write_refusal",
-    migrations=("422_assistant_valor_eventos.sql",),
+    migrations=("423_assistant_valor_eventos.sql",),
     rationale=(
         "A value-metric event is a fact about the past (the numbers a client is billed on): the trigger refuses UPDATE and DELETE "
         "for everyone, service_role included. The probe inserts a throwaway event, then tries to rewrite it."

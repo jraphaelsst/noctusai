@@ -504,7 +504,7 @@ def criar(client: Any, org_id: UUID, cliente_id: UUID, body: PropostaCreateBody,
             "org_id", str(org_id)
         ).eq("id", str(visita["id"])).execute()
 
-    metrica.registrar_seguro(  # the value metric (migration 422): the funnel's proposta stage
+    metrica.registrar_seguro(  # the value metric (migration 423): the funnel's proposta stage
         client, org_id, "assistant_valor_proposta", {"proposta_id": linha["id"], "tipo": metrica.PROPOSTA_CRIADA},
         lambda: metrica.registrar_proposta(client, org_id, metrica.PROPOSTA_CRIADA, linha),
     )
@@ -626,7 +626,7 @@ def recusar(
             "updated_por": _ator(usuario_id),
         },
     )
-    metrica.registrar_seguro(  # the value metric (migration 422)
+    metrica.registrar_seguro(  # the value metric (migration 423)
         client, org_id, "assistant_valor_proposta", {"proposta_id": str(proposta_id), "tipo": metrica.PROPOSTA_RECUSADA},
         lambda: metrica.registrar_proposta(client, org_id, metrica.PROPOSTA_RECUSADA, atual),
     )
