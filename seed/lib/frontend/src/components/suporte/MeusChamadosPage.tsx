@@ -17,6 +17,8 @@ import { AbrirChamadoDialog } from './AbrirChamadoDialog';
 import { createSuporteHooks, type SuporteApi, type SuporteHooks } from './createSuporteHooks';
 import { CATEGORIA_LABEL, MOTIVO_RESOLUCAO_LABEL } from './labels';
 import { ErrorState, EstadoBadge, Timeline, formatarData } from './ui-parts';
+import { useRecusaDoFormulario } from '../../form-refusal';
+import { RecusaDoFormulario } from '../RecusaDoFormulario';
 
 export interface MeusChamadosPageProps {
   api?: SuporteApi;
@@ -39,6 +41,7 @@ function Detalhe({ id, hooks, userId }: { id: string; hooks: SuporteHooks; userI
   const [texto, setTexto] = React.useState('');
   const [nota, setNota] = React.useState(0);
   const [comentario, setComentario] = React.useState('');
+  const recusaResposta = useRecusaDoFormulario({ mensagemPadrao: 'Não foi possível enviar a mensagem. Tente novamente.' });
 
   if (q.showSkeleton) return <div aria-busy="true" className="space-y-2"><Skeleton className="h-6 w-1/2" /><Skeleton className="h-24 w-full" /></div>;
   if (q.isError || !q.data) return <ErrorState message="Não foi possível carregar o chamado." onRetry={() => void q.refetch()} />;
@@ -85,7 +88,9 @@ function Detalhe({ id, hooks, userId }: { id: string; hooks: SuporteHooks; userI
           className="space-y-2"
           onSubmit={(e) => {
             e.preventDefault();
-            if (texto.trim()) responder.mutate(texto.trim(), { onSuccess: () => setTexto('') });
+            if (!texto.trim()) return;
+            recusaResposta.limpar();
+            responder.mutate(texto.trim(), { onSuccess: () => setTexto(''), onError: (err) => recusaResposta.registrar(err) });
           }}
         >
           <label htmlFor="suporte-resposta" className="text-sm font-medium">{c.estado === 'aguardando_cliente' ? 'Responder à equipe' : 'Adicionar uma mensagem'}</label>
@@ -93,6 +98,7 @@ function Detalhe({ id, hooks, userId }: { id: string; hooks: SuporteHooks; userI
             id="suporte-resposta" rows={3} value={texto} maxLength={4000} onChange={(e) => setTexto(e.target.value)}
             className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           />
+          <RecusaDoFormulario recusa={recusaResposta.recusa} />
           <Button type="submit" size="sm" disabled={!texto.trim() || responder.isPending}>{responder.isPending ? 'Enviando...' : 'Enviar'}</Button>
         </form>
       )}
