@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
 import functools
 import inspect
 import logging
@@ -212,6 +213,16 @@ def make_budget_guard(
 DEFAULT_MAX_OUTPUT_TOKENS = 16000
 
 
+def _with_rolling_cache_breakpoint(msgs: Any) -> list[Any]:
+    """A copy of ``msgs`` whose LAST message asks for a prompt-cache breakpoint (the loop's own list is untouched, so
+    markers never pile up past Anthropic's 4): the next tool-loop iteration / next turn reads everything up to here at
+    the cache price. The compiled prompt keeps its own breakpoint; OpenAI ignores the flag and caches the prefix."""
+    out = list(msgs)
+    if out and out[-1].role != "system":
+        out[-1] = dataclasses.replace(out[-1], cache=True)
+    return out
+
+
 def _map_error(exc: BaseException, provider: str) -> BaseException:
     """Seed/vendor failures → the typed runtime errors. Anything else (a
     programming error) is returned unchanged so it surfaces as the bug it is."""
@@ -379,7 +390,7 @@ class LlmToolRuntime:
                 return ChatToolsResponse(text="", tool_calls=(), usage=LLMUsage(), finish_reason="stop")
             t0 = time.perf_counter()
             try:
-                resp = await chat(msgs, specs_)
+                resp = await chat(_with_rolling_cache_breakpoint(msgs), specs_)
                 if (
                     not (getattr(resp, "text", "") or "").strip()
                     and not getattr(resp, "tool_calls", ())
