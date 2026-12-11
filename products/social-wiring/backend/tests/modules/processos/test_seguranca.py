@@ -131,9 +131,9 @@ def test_f2_supabase_permissions_are_read_by_org_and_user():
 # ---- F3: search never reaches PostgREST grammar raw
 
 def test_f3_search_term_is_quoted_inside_the_or_filter():
-    c = RecClient({"imoveis": []})
+    c = RecClient({"imoveis_catalogo": []})
     SupabaseProcessoRepo(c).buscar_imoveis(ORG, 'a),codigo.eq.1,"x\\y', 5)
-    (args, _), = c.chamadas("imoveis", "or_")
+    (args, _), = c.chamadas("imoveis_catalogo", "or_")
     assert args[0] == 'codigo.ilike."%a),codigo.eq.1,\\"x\\\\y%",titulo.ilike."%a),codigo.eq.1,\\"x\\\\y%"'
 
 

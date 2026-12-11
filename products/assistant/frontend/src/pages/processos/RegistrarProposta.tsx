@@ -17,7 +17,9 @@ import { useCatalogo, useEquipe, useEu, useImoveis, useKeyFor, useRegistrarPropo
 import type { Imovel } from "@/processos/types";
 import { useRodarLead } from "@/leads/hooks";
 import type { EstadoProposta } from "@/pages/leads/LeadFicha";
+import { CadastrarImovel } from "@/processos/components/CadastrarImovel";
 import { ConfirmarValor, valorForaDaTabela } from "@/processos/components/ConfirmarValor";
+import { ImovelItem } from "@/processos/components/VincularImovel";
 import { EscreventeCampos, erroDoEscrevente, escreventeVazio, toEscrevente, type EscreventeState } from "@/processos/components/Escrevente";
 import { linhasDoPagamento } from "@/processos/valores";
 import {
@@ -84,6 +86,9 @@ export default function RegistrarProposta() {
   const [busca, setBusca] = useState(sugerida?.imovel_codigo ?? "");
   const termo = useDebounced(busca);
   const [imovel, setImovel] = useState<Imovel | null>(null);
+  // Partner sale: the property is not in the list. The person either registers it on the spot or goes on without one (it can be attached later).
+  const [semImovel, setSemImovel] = useState(false);
+  const [cadastrando, setCadastrando] = useState(false);
   const imoveis = useImoveis(imovel ? "" : termo);
   const [corretorId, setCorretorId] = useState(sugerida?.corretor_id ?? "");
   const [comprador, setComprador] = useState(sugerida?.cliente_nome ?? lead?.nome ?? "");
@@ -138,6 +143,19 @@ export default function RegistrarProposta() {
     titulo.current?.focus();
   }, [passo]);
 
+  function escolherImovel(i: Imovel) {
+    setImovel(i);
+    setSemImovel(false);
+    setCadastrando(false);
+    ir(aoConferir ? 4 : 2);
+  }
+  function seguirSemImovel() {
+    setImovel(null);
+    setSemImovel(true);
+    setCadastrando(false);
+    ir(aoConferir ? 4 : 2);
+  }
+
   function focar(e: Erros) {
     const alvo = ORDEM.find(([k]) => e[k]);
     if (alvo) requestAnimationFrame(() => document.getElementById(alvo[1])?.focus());
@@ -146,7 +164,7 @@ export default function RegistrarProposta() {
   /** The problems of one step (the whole form is checked once more at the end). */
   function errosDo(p: Passo): Erros {
     const e: Erros = {};
-    if (p === 1 && !imovel) e.imovel = "Escolha o imóvel da proposta.";
+    if (p === 1 && !imovel && !semImovel) e.imovel = "Escolha o imóvel da proposta.";
     if (p === 4 && staff && corretores.length > 0 && !corretorEfetivo) e.corretor = "Escolha o corretor da proposta.";
     if (p === 2) {
       if (!comprador.trim()) e.comprador = "Digite o nome do comprador.";
@@ -194,13 +212,13 @@ export default function RegistrarProposta() {
       setPasso(PASSO_DO_CAMPO(k));
       return focar(e);
     }
-    if (valorForaDaTabela(comp.valor, imovel!.valor_tabela_centavos) && valorConfirmado !== comp.valor && valorJaConfirmado !== comp.valor) {
+    if (imovel && valorForaDaTabela(comp.valor, imovel.valor_tabela_centavos) && valorConfirmado !== comp.valor && valorJaConfirmado !== comp.valor) {
       setPerguntarValor(true);
       return;
     }
     setPerguntarValor(false);
     const body: Record<string, unknown> = {
-      imovel_codigo: imovel!.codigo,
+      ...(imovel ? { imovel_codigo: imovel.codigo } : {}),
       comprador_nome: comprador.trim(),
       forma: comp.via === "financiamento_bancario" ? "financiado" : "a_vista",
       composicao: toComposicao(comp),
@@ -277,6 +295,14 @@ export default function RegistrarProposta() {
 
         {passo === 1 ? (
           <div className="space-y-6">
+            {semImovel && !imovel ? (
+              <div className="grid gap-3 rounded-md border border-border px-4 py-3" data-testid="sem-imovel">
+                <span><strong className="block font-medium">Sem imóvel vinculado</strong><span className="text-sm text-muted-foreground">Você pode vincular o imóvel depois, na página da venda.</span></span>
+                <div><Btn type="button" variant="outline" onClick={() => setSemImovel(false)}>Escolher um imóvel</Btn></div>
+              </div>
+            ) : cadastrando ? (
+              <CadastrarImovel id="np-novo-imovel" onCadastrado={escolherImovel} onCancelar={() => setCadastrando(false)} />
+            ) : (
             <Field id="np-imovel-busca" label="Imóvel" oculto erro={erros.imovel} hint={imovel ? undefined : "Digite o nome ou o código e escolha na lista."}>
               {imovel ? (
                 <div className="flex items-center justify-between gap-3 rounded-md border border-border px-4 py-3">
@@ -293,15 +319,7 @@ export default function RegistrarProposta() {
                     <Estados q={imoveis} skeletonRows={3} isEmpty={(d) => d.length === 0} vazio={<Meta>{termo.trim() ? `Nenhum imóvel à venda encontrado para “${termo.trim()}”.` : "Nenhum imóvel à venda cadastrado."}</Meta>}>
                       {(d) => (
                         <><ul className="mt-2 grid gap-3" aria-label="Imóveis encontrados">
-                          {d.map((i) => (
-                            <li key={i.codigo}>
-                              <button type="button" className="flex min-h-[60px] w-full items-center justify-between gap-3 rounded-[11px] border border-border bg-background px-4 py-[13px] text-left font-semibold transition hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-primary/55"
-                                onClick={() => { setImovel(i); ir(aoConferir ? 4 : 2); }}>
-                                <span className="min-w-0"><strong className="block truncate font-semibold">{i.titulo}</strong><span className="text-sm font-normal text-muted-foreground">{i.codigo}{i.bairro ? ` · ${i.bairro}` : ""}</span></span>
-                                <span className="shrink-0 font-semibold tabular-nums">{i.valor_tabela_centavos ? reais(i.valor_tabela_centavos) : ""}</span>
-                              </button>
-                            </li>
-                          ))}
+                          {d.map((i) => <ImovelItem key={i.codigo} i={i} onEscolher={escolherImovel} />)}
                         </ul>
                         {d.length >= 20 ? <Meta className="mt-3" data-testid="imoveis-cheia">Mostrando só os primeiros 20 imóveis. Se o seu não está aqui, digite o nome ou o código para procurar.</Meta> : null}
                         </>
@@ -311,6 +329,16 @@ export default function RegistrarProposta() {
                 </>
               )}
             </Field>
+            )}
+            {!imovel && !semImovel && !cadastrando ? (
+              <div className="grid gap-3 border-t border-border pt-5" data-testid="imovel-fora-da-lista">
+                <Meta>Venda em parceria ou imóvel que não aparece na lista?</Meta>
+                <div className="flex flex-wrap gap-2">
+                  <Btn type="button" variant="outline" onClick={() => setCadastrando(true)}>O imóvel não está na lista — cadastrar</Btn>
+                  <Btn type="button" variant="outline" onClick={seguirSemImovel}>Seguir sem imóvel</Btn>
+                </div>
+              </div>
+            ) : null}
           </div>
         ) : null}
 
@@ -355,7 +383,7 @@ export default function RegistrarProposta() {
           <div className="space-y-6">
             <dl className="ws-shadow rounded-2xl border border-border p-5" data-testid="conferir">
               {([
-                ["Imóvel", <>{imovel?.titulo}<span className="sr-only"> {imovel?.codigo}</span></>],
+                ["Imóvel", imovel ? <>{imovel.titulo}<span className="sr-only"> {imovel.codigo}</span></> : <>Sem imóvel vinculado</>],
                 ["Comprador", <>{comprador}{tel || doc ? <span className="block text-sm font-normal text-muted-foreground">{[tel, doc].filter(Boolean).join(" · ")}</span> : null}</>],
                 ["Oferta", <>{comp.valor != null ? reais(comp.valor) : "—"}</>],
                 ["Pagamento", <>{comp.via === "financiamento_bancario" ? "Financiado" : "À vista"}{validade ? <span className="block text-sm font-normal text-muted-foreground">vale até {fData(validade)}</span> : null}{obs.trim() ? <span className="block text-sm font-normal text-muted-foreground">{obs.trim()}</span> : null}</>],
@@ -395,7 +423,7 @@ export default function RegistrarProposta() {
           )}
           {passo === 4 ? (
             <Btn type="submit" variant="primary" busy={registrar.isPending} disabled={!catalogo.data || perguntarValor}>{registrar.isPending ? "Registrando…" : "Registrar proposta"}</Btn>
-          ) : passo === 1 && !imovel ? null : (
+          ) : passo === 1 && !imovel && !semImovel ? null : (
             <Btn type="submit" variant="primary">{aoConferir ? "Voltar ao resumo" : "Continuar"}</Btn>
           )}
         </div>

@@ -55,7 +55,7 @@ function Linha({ item, comValor, minhas, quemCurto }: { item: ProcessoItem; comV
     <WorkRow to={`/processos/${item.processo_id}`} compact={!comValor} ended={fim}>
       <WorkCell col={1}>
         <b className="ws-ellipsis">{minhas && frase ? frase : item.imovel.titulo}{n ? <span className="ml-2 text-sm font-semibold text-primary">{plural(n, "novidade", "novidades")}</span> : null}</b>
-        <small className="ws-ellipsis block">{fim ? item.imovel.codigo : minhas ? item.imovel.titulo : frase}</small>
+        <small className="ws-ellipsis block">{fim ? (item.imovel.codigo ?? "") : minhas ? item.imovel.titulo : frase}</small>
       </WorkCell>
       <WorkCell col={2} className="ws-ellipsis">{completa?.comprador_nome ?? "—"}</WorkCell>
       {comValor ? <WorkCell col={3} className="ws-num">{completa?.valor_proposto_centavos != null ? reais(completa.valor_proposto_centavos) : "—"}</WorkCell> : null}

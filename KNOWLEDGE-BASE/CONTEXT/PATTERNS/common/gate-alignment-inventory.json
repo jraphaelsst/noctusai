@@ -863,6 +863,16 @@
    "class": "unmeasured",
    "telemetry": "NONE yet - runs in the validate/CI sweep (NOC-REMEDIATE[gate-telemetry]: per-run events)"
   },
+  "keeper:check-config-sem-tela": {
+   "mechanism": "KB § PATTERNS/frontend/product-internal-wiring.md § 2c (page owns its CRUD; the keeper message carries the fix + marker)",
+   "owner": "tooling-engineer",
+   "placement": "warn",
+   "standard": "",
+   "new": false,
+   "declared": "2026-12-10",
+   "source": "KB § PATTERNS/frontend/product-internal-wiring.md",
+   "shadow": null
+  },
   "keeper:check-conflict-markers": {
    "severity": "",
    "kind": "keeper",
@@ -4194,6 +4204,18 @@
    "branch": "feat/steward-outcome-notices",
    "gates": [
     "guard:steward-notices"
+   ]
+  },
+  {
+   "id": "D55",
+   "decision": "Settings need a screen: config/permission write endpoints must be called by an awake frontend (2026-12-10, 3x in one day)",
+   "home": "KB § PATTERNS/frontend/product-internal-wiring.md",
+   "construction": "KB § PATTERNS/frontend/product-internal-wiring.md § 2c (page owns its CRUD; the keeper message carries the fix + marker)",
+   "gate": "keeper:check-config-sem-tela",
+   "telemetry": "cli exit wrapper -> guard-events.ndjson",
+   "branch": "chore/keeper-config-sem-tela",
+   "gates": [
+    "keeper:check-config-sem-tela"
    ]
   }
  ]

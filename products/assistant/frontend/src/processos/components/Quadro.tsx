@@ -32,7 +32,7 @@ function Cartao({ item, minhas, quemCurto }: { item: ProcessoItem; minhas: boole
     <div className={cx("grid gap-2 text-left", fim && "ws-ended")}>
       <div>
         <b className="block font-semibold leading-tight [overflow-wrap:anywhere]">{minhas && frase ? frase : item.imovel.titulo}</b>
-        <div className="text-[14px] leading-normal text-muted-foreground [overflow-wrap:anywhere]">{minhas ? item.imovel.titulo : (completa?.comprador_nome ?? item.imovel.codigo)}</div>
+        <div className="text-[14px] leading-normal text-muted-foreground [overflow-wrap:anywhere]">{minhas ? item.imovel.titulo : (completa?.comprador_nome ?? item.imovel.codigo ?? "")}</div>
       </div>
       {completa?.valor_proposto_centavos != null ? <div className="font-semibold tabular-nums">{reais(completa.valor_proposto_centavos)}</div> : null}
       <BarraSeis progresso={progressoDe(item)} concluida={codigo === "concluida"} />

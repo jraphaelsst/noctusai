@@ -26,8 +26,16 @@ EVENTOS_INTERNOS: frozenset[str] = frozenset({
     "campos_da_trilha_atualizados", "proxima_acao_definida", "proxima_acao_removida", "subetapa_corrigida", "comentario_adicionado",
     "acesso_concedido", "acesso_revogado", "documento_anexado", "documento_marcado", "documento_vinculado", "documento_removido_a_pedido",
     "financeiro_atualizado", "apontamento_registrado", "apontamento_decidido", "minuta_pdf_acessado", "processo_reaberto",
-    "processo_arquivado", "processo_desarquivado", "escrevente_definido", "etapa_movida_manualmente",
+    "processo_arquivado", "processo_desarquivado", "escrevente_definido", "etapa_movida_manualmente", "imovel_vinculado",
 })
+
+
+SEM_IMOVEL_TITULO = "Sem imóvel vinculado"
+
+
+def _titulo_do_imovel(p: Processo, imovel: Optional[Mapping[str, Any]]) -> Optional[str]:
+    """What the screens print as the property's name. A sale registered without one (partnership) says so in plain words, never a blank."""
+    return SEM_IMOVEL_TITULO if not p.imovel_codigo else (imovel or {}).get("titulo")
 
 
 def eventos_publicos() -> tuple[str, ...]:
@@ -198,7 +206,7 @@ def ficha(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappin
         "processo_id": p.id, "versao": p.versao, "versao_minuta": None, "fase": p.fase, "estado": p.estado, "modalidade": p.modalidade,
         "arquivado": p.arquivado, "desfecho": _desfecho(p, nomes, textos), "status": status_do(p), "progresso": progresso(p),
         "cancelamento": ({"motivo": motivo, "em": p.cancelamento["em"], "por": _pessoa(nomes, p.cancelamento["por"])} if p.cancelamento else None),
-        "imovel": {"codigo": p.imovel_codigo, "titulo": (imovel or {}).get("titulo"), "valor_tabela_centavos": (imovel or {}).get("valor_tabela_centavos")},
+        "imovel": {"codigo": p.imovel_codigo, "titulo": _titulo_do_imovel(p, imovel), "valor_tabela_centavos": (imovel or {}).get("valor_tabela_centavos")},
         "comprador": {"nome": textos.get(p.comprador_texto_id or "")}, "vendedor": None,
         "corretor": _pessoa(nomes, p.corretor_user_id), "valor_proposto_centavos": p.valor_proposto_centavos,
         "escrevente": escrevente_visto(p, textos),
@@ -212,7 +220,8 @@ def ficha(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappin
                  "conceder_acesso": caller.is_staff, "encerrar": caller.is_staff and p.fase == "em_andamento",
                  "reabrir": caller.is_dono and p.terminal and not p.arquivado, "arquivar": caller.is_dono and not p.arquivado, "desarquivar": caller.is_dono and p.arquivado, "ver_financeiro": caller.is_dono,
                  "definir_responsavel_prazo": caller.is_staff and not p.terminal, "mover_etapa": caller.is_staff and p.estado == "em_andamento" and not p.arquivado,
-                 "definir_escrevente": (caller.is_staff or p.eh_participante(caller.user_id)) and not p.terminal and not p.arquivado and (p.modalidade or p.forma) == "a_vista"},
+                 "definir_escrevente": (caller.is_staff or p.eh_participante(caller.user_id)) and not p.terminal and not p.arquivado and (p.modalidade or p.forma) == "a_vista",
+                 "vincular_imovel": (caller.is_staff or p.eh_participante(caller.user_id)) and not p.terminal and not p.arquivado and not p.imovel_codigo},
     }
 
 
@@ -305,7 +314,7 @@ def status(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappi
              if e.tipo in publicos]
     comp = p.composicao_final or (p.rodadas[-1].composicao if p.rodadas else None)
     return {
-        "processo_id": p.id, "versao": p.versao, "arquivado": p.arquivado, "imovel": {"codigo": p.imovel_codigo, "titulo": (imovel or {}).get("titulo")},
+        "processo_id": p.id, "versao": p.versao, "arquivado": p.arquivado, "imovel": {"codigo": p.imovel_codigo, "titulo": _titulo_do_imovel(p, imovel)},
         "etapa_didatica": {"rotulo": catalog.rotulo_leigo_trilha(ep["trilha"]) if ep["trilha"] in catalog.TRILHA_ROTULOS or ep["trilha"] == "proposta" else ep["rotulo"],
                            "explicacao": catalog.explicacao_trilha(ep["trilha"]) or ""},
         "passos": passos, "proximos_passos": proximos,
@@ -342,7 +351,7 @@ def item_staff(p: Processo, *, hoje: date, nomes: Mapping[str, Mapping[str, Any]
     return {
         "visao": "completa", "processo_id": p.id, "versao": p.versao, "fase": p.fase, "modalidade": p.modalidade,
         "status": status_do(p), "progresso": progresso(p), "valor_proposto_centavos": p.valor_proposto_centavos,
-        "imovel": {"codigo": p.imovel_codigo, "titulo": (imovel or {}).get("titulo")},
+        "imovel": {"codigo": p.imovel_codigo, "titulo": _titulo_do_imovel(p, imovel)},
         "comprador_nome": textos.get(p.comprador_texto_id or ""), "corretor": _pessoa(nomes, p.corretor_user_id),
         "etapa_principal": etapa_principal(p), "movida_a_mao": etapa_exibida(p).get("manual") is True, "regua": regua(p),
         "com_quem": ({"user_id": com_quem, "nome": _nome(nomes, com_quem), "papel": (nomes.get(str(com_quem)) or {}).get("papel")} if com_quem else None),
@@ -354,7 +363,7 @@ def item_corretor(p: Processo, *, imovel: Optional[Mapping[str, Any]], nao_visto
     """The corretor's list row: an ALLOW-LIST (no comprador, no responsible, no internal next action)."""
     ep = etapa_exibida(p)
     return {
-        "visao": "status", "processo_id": p.id, "fase": p.fase, "imovel": {"codigo": p.imovel_codigo, "titulo": (imovel or {}).get("titulo")},
+        "visao": "status", "processo_id": p.id, "fase": p.fase, "imovel": {"codigo": p.imovel_codigo, "titulo": _titulo_do_imovel(p, imovel)},
         "status": status_do(p), "progresso": progresso(p, leigo=True), "valor_proposto_centavos": p.valor_proposto_centavos,
         "etapa_didatica": {"rotulo": catalog.rotulo_leigo_trilha(ep["trilha"]) if ep["trilha"] in catalog.TRILHA_ROTULOS or ep["trilha"] == "proposta" else ep["rotulo"]},
         "nao_vistos": nao_vistos, "atualizado_em": p.atualizado_em,

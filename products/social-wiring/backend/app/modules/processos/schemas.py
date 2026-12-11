@@ -13,6 +13,8 @@ from pydantic import Field, StrictBool, StrictInt, StrictStr
 
 from noctusai_lib.api import StrictHttpModel
 
+from app.modules.imovel_hub.schemas import ImovelManualIn
+
 from .errors import invalid
 
 Data = Optional[StrictStr]
@@ -56,6 +58,12 @@ class ComposicaoIn(StrictHttpModel):
     assinatura_financiamento_data: Data = None
 
 
+class ImovelCadastroIn(ImovelManualIn):
+    """`POST /imoveis/manuais` from the sale screens: the manual captação body with the sale price REQUIRED (the pickers list properties
+    for sale, so a property without a price would register and then never be found)."""
+    valor_venda: float = Field(gt=0)
+
+
 class EscreventeIn(StrictHttpModel):
     """The clerk of a cash sale: a catalog code (`catalog.ESCREVENTES`) and, only for `outro`, the name."""
     codigo: StrictStr = Field(min_length=1, max_length=40)
@@ -63,7 +71,7 @@ class EscreventeIn(StrictHttpModel):
 
 
 class PropostaRegistradaIn(StrictHttpModel):
-    imovel_codigo: StrictStr = Field(min_length=1, max_length=60)
+    imovel_codigo: Optional[StrictStr] = Field(default=None, min_length=1, max_length=60)    # absent / null = a sale with no property in the system yet (partnership)
     comprador_nome: StrictStr = Field(min_length=1, max_length=120)
     forma: StrictStr
     validade: Data = None
@@ -141,6 +149,11 @@ class EscreventeDefinidoIn(Base):
     nome: Optional[StrictStr] = Field(default=None, max_length=120)
 
 
+class ImovelVinculadoIn(Base):
+    """`imovel_vinculado`: attach the property to a case that was registered without one."""
+    imovel_codigo: StrictStr = Field(min_length=1, max_length=60)
+
+
 class ProximaAcaoRemovidaIn(Base):
     trilha: StrictStr
 
@@ -180,7 +193,7 @@ MODELOS: dict[str, type[Base]] = {
     "contraproposta_do_comprador_registrada": ContrapropostaIn, "proposta_expirada": ExpiradaIn, "proposta_renovada": RenovadaIn,
     "proposta_aceita": AceitaIn, "proposta_recusada": MotivoIn, "proposta_desistida": MotivoIn, "processo_encerrado": EncerradoIn,
     "processo_cancelado": MotivoIn, "processo_reaberto": ReabertoIn, "processo_arquivado": ReabertoIn, "processo_desarquivado": ReabertoIn, "comentario_adicionado": ComentarioIn, "acesso_concedido": AcessoIn,
-    "acesso_revogado": AcessoIn, "proxima_acao_definida": ProximaAcaoIn, "escrevente_definido": EscreventeDefinidoIn, "proxima_acao_removida": ProximaAcaoRemovidaIn,
+    "acesso_revogado": AcessoIn, "proxima_acao_definida": ProximaAcaoIn, "escrevente_definido": EscreventeDefinidoIn, "imovel_vinculado": ImovelVinculadoIn, "proxima_acao_removida": ProximaAcaoRemovidaIn,
     "campos_da_trilha_atualizados": CamposIn, "subetapa_corrigida": CorrecaoIn, "etapa_movida_manualmente": EtapaMovidaIn,
 }
 
@@ -246,6 +259,7 @@ class ConfiguracaoIn(StrictHttpModel):
     responsavel_padrao: Optional[UUID] = None
     responsavel_pos_venda: Optional[UUID] = None
     aprovadores: Optional[list[UUID]] = Field(default=None, max_length=30)
+    avisos_implantacao: Optional[list[UUID]] = Field(default=None, max_length=30)    # "Modo implantação": holders receive EVERY notice; [] turns it off
 
 
 class VersaoDoContratoIn(Base):

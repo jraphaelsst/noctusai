@@ -37,6 +37,7 @@ export interface ProcessosApi {
   eu(): Promise<Eu>;
   catalogo(): Promise<Catalogo>;
   imoveis(q: string): Promise<Imovel[]>;
+  cadastrarImovel(body: Record<string, unknown>, key: string): Promise<Imovel>;
   equipe(): Promise<Membro[]>;
   lista(p: ListaParams): Promise<Lista>;
   ficha(id: string): Promise<ProcessoFicha>;
@@ -76,6 +77,7 @@ export class HttpProcessosApi implements ProcessosApi {
   eu = () => this.data<Eu>("/eu");
   catalogo = () => this.data<Catalogo>("/catalogo");
   imoveis = (q: string) => this.data<Imovel[]>("/imoveis", { q, limit: 20 });
+  cadastrarImovel = async (body: Record<string, unknown>, key: string) => (await api.post<{ data: Imovel }>(`${BASE}/imoveis/manuais`, body, idem(key))).data;
   equipe = () => this.data<Membro[]>("/equipe");
   lista = (p: ListaParams) =>
     this.get<Lista>("/", clean({ filtro: p.filtro === "comigo" ? "comigo" : undefined, situacao: p.filtro === "todos" ? "todos" : p.filtro === "encerrados" ? "encerrados" : undefined, q: p.q.trim(), limit: p.limite }));

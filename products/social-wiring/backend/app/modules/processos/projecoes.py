@@ -31,6 +31,10 @@ def apply_indice(events: Sequence[StoredEvent], table: MutableMapping[Any, Any])
         if row is None:
             continue
         row["versao"], row["atualizado_em"] = max(row["versao"], e.version), e.occurred_at
+        if e.event_type == "imovel_vinculado":                # migration 414: the property arrives later; the unique index applies from now on
+            row["imovel_codigo"] = e.data.get("imovel_codigo")
+            if row["ocupa_imovel"]:
+                _exige_imovel_livre(table, row)
         if e.event_type in _TERMINAIS:
             row["terminal"] = True
         elif e.event_type == "processo_reaberto":

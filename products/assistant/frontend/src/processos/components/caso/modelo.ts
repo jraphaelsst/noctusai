@@ -42,7 +42,8 @@ export interface Caso {
   /** `true` = the staff view (ficha); `false` = the corretor's didactic view. */
   staff: boolean;
   titulo: string;
-  codigo: string;
+  /** `null` = a sale registered without a property (a partner sale): the page offers to attach it. */
+  codigo: string | null;
   comprador: string | null;
   corretor: string | null;
   valor: number | null;
@@ -72,6 +73,7 @@ export interface Caso {
   /** The clerk of a cash sale as the server says it (`null` = none chosen); `podeEscrevente` = this person may set it on this sale. */
   escrevente?: { codigo: string; rotulo: string; nome: string | null } | null;
   podeEscrevente?: boolean;
+  podeVincularImovel?: boolean;
   /** The owner's archiving: what the server says (`pode.arquivar` / `pode.desarquivar`), never inferred from the role. */
   arquivado?: boolean;
   podeArquivar?: boolean;
@@ -174,7 +176,7 @@ export function montarCaso(ficha: ProcessoFicha | undefined, status: ProcessoSta
       etapaAtual: ficha.regua?.find((e) => e.estado === "em_andamento")?.trilha ?? null,
       concorrentes: ficha.concorrentes?.length ?? 0,
       proximaAcao: proximaAcaoDe(ficha),
-      escrevente: ficha.escrevente ?? null, podeEscrevente: !!ficha.pode?.definir_escrevente,
+      escrevente: ficha.escrevente ?? null, podeEscrevente: !!ficha.pode?.definir_escrevente, podeVincularImovel: !!ficha.pode?.vincular_imovel,
       arquivado: !!ficha.arquivado, podeArquivar: !!ficha.pode?.arquivar, podeDesarquivar: !!ficha.pode?.desarquivar,
     };
   }

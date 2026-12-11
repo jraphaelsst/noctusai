@@ -716,3 +716,7 @@ Authored 2026-11-28. Data-only, idempotent backfill of `whatsapp_chats.title` fo
 ## 386 — ads_report_runs_scope_account — APPLIED (recorded in migrations-applied.json)
 
 Authored 2026-12-03 (roadmap meta-ads-analytics-2026-11, slice A: the account weekly brief). Widens `ads_report_runs.scope_kind` CHECK (384) with `'account'` so `POST /api/meta/ads/account/runs` can keep the account report as a run (same immutable row + `created` event through `ads_report_run_create`). Pure widening, idempotent; **apply BEFORE the image that serves the account-run route** (an N-1 image never writes `'account'`). Requires 384.
+
+## 414 — processo_sem_imovel — PENDING (apply BEFORE the image)
+
+Authored 2026-12-10. Redefines `processo_indice_apply` so `imovel_vinculado` sets `imovel_codigo` on the index row (a sale may be registered without a property). Idempotent (CREATE OR REPLACE). Apply with `migrate_product` before deploying the image.

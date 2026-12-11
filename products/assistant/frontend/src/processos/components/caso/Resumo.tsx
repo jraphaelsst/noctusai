@@ -10,6 +10,7 @@ import { useHistorico } from "../../hooks";
 import { Av, Prazo } from "../pv";
 import { DefinirResponsavel } from "../DefinirResponsavel";
 import { DefinirEscrevente } from "../Escrevente";
+import { VincularImovel } from "../VincularImovel";
 import { useIconesDoPasso } from "./IconesDoPasso";
 import type { LinhaTempoPublica, Passo } from "../../types";
 import { Respostas } from "./Negociacao";
@@ -58,7 +59,7 @@ export function Resumo({ caso, faltando, linhaPublica, passos, ctx }: { caso: Ca
     ["Responsável", quem?.nome ?? null],
     ...icones.fatos,
     ["Corretor", caso.corretor],
-    ["Código", caso.codigo],
+    ["Código", caso.codigo ?? "Sem imóvel vinculado"],
     ...(caso.validade && !caso.fechado && caso.fase === "proposta" ? ([["A proposta vale até", fData(caso.validade)]] as [string, React.ReactNode][]) : []),
   ];
   return (
@@ -82,6 +83,9 @@ export function Resumo({ caso, faltando, linhaPublica, passos, ctx }: { caso: Ca
         </NextStepCard>
         {caso.podeEscrevente && ctx.catalogo ? (
           <div data-testid="escrevente-da-venda"><DefinirEscrevente processoId={caso.id} catalogo={ctx.catalogo} atual={caso.escrevente ?? null} onFeito={ctx.onFeito} /></div>
+        ) : null}
+        {caso.podeVincularImovel ? (
+          <div data-testid="vincular-imovel-da-venda"><VincularImovel processoId={caso.id} onFeito={ctx.onFeito} /></div>
         ) : null}
         <Ultimas caso={caso} linhaPublica={linhaPublica} />
       </div>

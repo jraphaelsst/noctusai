@@ -91,6 +91,15 @@ in the trigger session); leg 7 needs judgment (the read-only/derived carve-out).
 
 When the entity is a mirror of an external system plus our own overlay, §2a applies per field: mirror fields are read-only with provenance + freshness, owned fields get full CRUD, a sync never overwrites owned data. → `KB § PATTERNS/frontend/mirror-owned-overlay.md`
 
+### 2c · Settings need a screen (keeper `check_config_sem_tela`, 2026-12-10)
+
+An owner/admin **configuration or permission write** is the sharpest case of §2a: nobody else can change it, so when no screen edits it the only path is a hand-written SQL `UPDATE` on prod. It happened three times in one day in the assistant product (pre-venda `PUT /equipe/{user_id}` role grants, `PUT /configuracao` closing reasons, processos owner-only `processo_arquivado`) -- each endpoint worked, each had a contract and tests, none had a page.
+
+- **Candidate** (found by AST on awake backends, never by grepping a route list): a `PUT|POST|PATCH|DELETE` handler whose path has a `configuracao|equipe|papeis|permissoes|config` segment, **or** whose body calls an owner guard (`is_dono`, `proibido`, `require_owner` ...); **or** a key whose value is `"dono"` in a role table (`ACESSO_DO_EVENTO`) -- an owner-only command behind a generic `/comandos/{evento}` route.
+- **Consumed** = an awake frontend (non-test, non-golden source) calls it: same verb + path tail (the BFF prefix rewrite `/api/assistant/x` -> `/api/x` leaves the tail intact; `api.put(CONST, ...)`, `${BASE}/...` and ternaries resolve), or the command name appears as a string literal. Unresolvable FE calls are skipped -- the keeper under-reports rather than invents a consumer.
+- **Escape** (a screen genuinely tracked elsewhere): `# NOC-REMEDIATE[config-sem-tela]: <why>; tracked: <branch/project/roadmap> -- YYYY-MM-DD` on or above the handler (or the table key). Reasonless / untracked markers do not count.
+- **Ratchet:** `mcp/noctusai/tests/config_sem_tela_baseline.json` holds today's debt (shrink-only; end state empty). `--check-config-sem-tela` blocks any NEW candidate; `--refresh-config-sem-tela-baseline` only drops retired entries. Build the screen in the SAME change as the endpoint; the baseline is never the answer.
+
 ## 3 · When it fires
 
 - **Product evaluation / audit** — assert every UI surface is wired (steps 1–7).
@@ -123,3 +132,5 @@ Generalized into this rule + the per-product internal-wiring initiative
 (`projects/product-internal-wiring/`). Siblings: `boundary-contract-tests.md`
 ("tests-green-dashboard-red" boundary class) · `core-url-routing.md` (a specific
 wiring class — product↔core) · `CLAUDE.md` §1 "No incomplete commits".
+
+Settings addendum (2026-12-10): §2c + keeper `check_config_sem_tela` -- three owner-config endpoints shipped screenless in one day and were fixed with prod SQL.

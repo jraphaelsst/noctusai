@@ -35,6 +35,7 @@ const cfgProcessos = (o: Partial<ConfiguracaoProcessos> = {}): ConfiguracaoProce
   responsavel_padrao: { user_id: GILSON, capacidade: "processos.responsavel", problema: null },
   responsavel_pos_venda: { user_id: MARINA, capacidade: "processos.pos_venda", problema: null },
   aprovadores: [MARINA],
+  avisos_implantacao: [],
   validos: true,
   versao: "v1",
   ...o,
@@ -152,7 +153,18 @@ describe("Configuracoes", () => {
     fireEvent.change(pos, { target: { value: JOSI } });
     fireEvent.click(screen.getByRole("switch", { name: "Pode aprovar o contrato — Josi" }));
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Salvar" })); });
-    expect(gravados[0].args[0]).toEqual({ versao_base: "v1", responsavel_padrao: GILSON, responsavel_pos_venda: JOSI, aprovadores: [JOSI, MARINA].sort() });
+    expect(gravados[0].args[0]).toEqual({ versao_base: "v1", responsavel_padrao: GILSON, responsavel_pos_venda: JOSI, aprovadores: [JOSI, MARINA].sort(), avisos_implantacao: [] });
+  });
+
+  it("Processos: Modo implantação explains itself, shows off/on and Salvar sends the chosen people", async () => {
+    const gravados = configApi();
+    montar("/configuracoes/processos");
+    expect(await screen.findByText(/todos os avisos dos processos vão para as pessoas escolhidas/)).toBeInTheDocument();
+    expect(screen.getByTestId("cfg-implantacao-estado")).toHaveTextContent("Desligado");
+    fireEvent.click(screen.getByRole("switch", { name: "Recebe todos os avisos — Josi" }));
+    expect(screen.getByTestId("cfg-implantacao-estado")).toHaveTextContent("Ligado");
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Salvar" })); });
+    expect(gravados[0].args[0]).toMatchObject({ versao_base: "v1", avisos_implantacao: [JOSI] });
   });
 
   it("Processos: a 409 is shown next to Salvar", async () => {

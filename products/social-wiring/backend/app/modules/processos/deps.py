@@ -33,6 +33,7 @@ from .avisos import AvisoService, DryRunStaffLineSender, JuliaStaffLineSender
 from .domain import Caller
 from .errors import DomainError
 from .identidade import SupabaseIdentidade, resolver_papel
+from .imoveis_manuais import CadastroImovel, SupabaseCadastroImovel
 from .repo import SupabaseProcessoRepo
 from .service import ProcessoServico
 from .documentos import DocumentoServico
@@ -74,6 +75,11 @@ def get_servico() -> ProcessoServico:
 @lru_cache(maxsize=1)
 def _storage_real() -> Any:
     return make_storage_backend(kind="supabase", client=get_admin_client())
+
+
+def get_cadastro_imovel() -> CadastroImovel:
+    """DI seam: the manual property registration (the existing captação service, behind this module's door)."""
+    return SupabaseCadastroImovel(get_scoped_admin_client("social_wiring"))
 
 
 def get_storage() -> Any:

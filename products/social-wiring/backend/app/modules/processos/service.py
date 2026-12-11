@@ -130,10 +130,7 @@ class ProcessoServico:
         return out
 
     #: the capabilities the owner sets on the "Configurações" screen (PUT /configuracao); `versao` is computed over exactly these rows
-    _GRANTS_DA_TELA = (domain.GRANT_RESPONSAVEL, domain.GRANT_POS_VENDA, domain.GRANT_APROVAR_MINUTA)
-    # NOC-REMEDIATE[processos-implantacao-config]: "Modo implantação" (grant `processos.avisos_implantacao`) joins `_GRANTS_DA_TELA` +
-    # `ConfiguracaoIn` once feat/processos-implantacao-arquivar lands on dev: import its `GRANT_AVISOS_IMPLANTACAO` (domain.py, already in
-    # `GRANTS_DE_CONFIGURACAO`; its migration 412 widens the processo_permissoes CHECK) -- never re-declared here. — 2026-12-10
+    _GRANTS_DA_TELA = (domain.GRANT_RESPONSAVEL, domain.GRANT_POS_VENDA, domain.GRANT_APROVAR_MINUTA, domain.GRANT_AVISOS_IMPLANTACAO)
 
     @classmethod
     def versao_da_configuracao(cls, grants: dict[str, frozenset[str]]) -> str:
@@ -144,6 +141,7 @@ class ProcessoServico:
     def _configuracao_da_tela(self, grants: dict[str, frozenset[str]], ativos: frozenset[str]) -> dict[str, Any]:
         out = self.configuracao(grants, ativos)
         out["aprovadores"] = sorted(u for u, g in grants.items() if domain.GRANT_APROVAR_MINUTA in g)
+        out["avisos_implantacao"] = sorted(u for u, g in grants.items() if domain.GRANT_AVISOS_IMPLANTACAO in g)
         out["versao"] = self.versao_da_configuracao(grants)
         return out
 
@@ -170,12 +168,15 @@ class ProcessoServico:
             alvo[domain.GRANT_POS_VENDA] = {str(body.responsavel_pos_venda)}
         if body.aprovadores is not None:
             alvo[domain.GRANT_APROVAR_MINUTA] = {str(u) for u in body.aprovadores}
+        if body.avisos_implantacao is not None:
+            alvo[domain.GRANT_AVISOS_IMPLANTACAO] = {str(u) for u in body.avisos_implantacao}
         atuais = {g: {u for u, gs in grants.items() if g in gs} for g in alvo}
         if body.versao_base != self.versao_da_configuracao(grants) and atuais != alvo:
             raise conflict("versao_desatualizada", detail="As configurações mudaram enquanto você editava. Confira e salve de novo.",
                            versao_atual=self.versao_da_configuracao(grants))
         staff = {m["user_id"] for m in self._equipe(org) if m.get("papel") in ("dono", "admin") and m.get("ativo", True)}
-        campos = {domain.GRANT_RESPONSAVEL: "responsavel_padrao", domain.GRANT_POS_VENDA: "responsavel_pos_venda", domain.GRANT_APROVAR_MINUTA: "aprovadores"}
+        campos = {domain.GRANT_RESPONSAVEL: "responsavel_padrao", domain.GRANT_POS_VENDA: "responsavel_pos_venda", domain.GRANT_APROVAR_MINUTA: "aprovadores",
+              domain.GRANT_AVISOS_IMPLANTACAO: "avisos_implantacao"}
         for g, users in alvo.items():
             if users - staff:
                 raise invalid("participante_invalido", detail="Escolha uma pessoa ativa da equipe (dono ou administrador).", campo=campos[g])
@@ -266,10 +267,12 @@ class ProcessoServico:
     def _ctx(self, caller: Caller, chave: str, *, codigo_imovel: Optional[str] = None, p: Optional[Processo] = None) -> Ctx:
         agora = self.clock()
 
+        alvo = codigo_imovel or (p.imovel_codigo if p is not None else None)       # a link-later names the property it is about to take
+
         def ocupacao() -> bool:
-            if p is None or not p.imovel_codigo:
+            if p is None or not alvo:
                 return False
-            outros = [r["processo_id"] for r in self.repo.listar_indice(caller.org_id, imovel_codigo=p.imovel_codigo) if r["processo_id"] != p.id]
+            outros = [r["processo_id"] for r in self.repo.listar_indice(caller.org_id, imovel_codigo=alvo) if r["processo_id"] != p.id]
             return any(q.estado in ("em_andamento", "encerrado") for q in self.carregar_varios(caller.org_id, outros))
         # The grants, the members (memberships only: the context carries no names), the property and who holds it are independent reads:
         # at the same time. Nothing here is written, and the decision below still runs after all of them.
@@ -305,7 +308,7 @@ class ProcessoServico:
         if body.get("corretor_user_id") is not None:
             body["corretor_user_id"] = str(body["corretor_user_id"])
         pid = str(uuid.uuid5(uuid.UUID(chave), "processo"))
-        ctx = self._ctx(caller, chave, codigo_imovel=body["imovel_codigo"])
+        ctx = self._ctx(caller, chave, codigo_imovel=body.get("imovel_codigo"))
         dec = domain.decidir_criacao(body, caller, ctx, pid)
         res = self._aplicar(caller, Processo(id=pid, org_id=caller.org_id), dec, chave, ctx, esperado=0, status=201)
         self._guardar(caller, chave, h, res)
@@ -349,7 +352,7 @@ class ProcessoServico:
             body["user_id"] = str(body["user_id"])
         if body.get("responsavel_user_id") is not None:
             body["responsavel_user_id"] = str(body["responsavel_user_id"])
-        ctx = self._ctx(caller, chave, p=p)
+        ctx = self._ctx(caller, chave, p=p, codigo_imovel=body.get("imovel_codigo") if evento == "imovel_vinculado" else None)
         dec = domain.decidir(evento, body, p, caller, ctx)
         if evento == "minuta_aprovada":                       # AFTER the role/grant check (403 first); then the version it points at
             from .minuta import MinutaServico
@@ -403,6 +406,8 @@ class ProcessoServico:
         (idempotent: the competitor's event id derives from the accepting event id)."""
         aceito = self.carregar(caller.org_id, pid)
         feitas: list[str] = []
+        if not aceito.imovel_codigo:                       # no property, nobody to retire (an unfiltered index read would list the whole org)
+            return feitas
         lidos = {q.id: q for q in self.carregar_varios(caller.org_id, [r["processo_id"] for r in self.repo.listar_indice(caller.org_id, imovel_codigo=aceito.imovel_codigo)])}
         abertas = {i: q.estado for i, q in lidos.items()}
         for outro in pack.concorrentes_a_preterir({k: v for k, v in abertas.items() if v}, pid):
@@ -459,6 +464,8 @@ class ProcessoServico:
 
     def _concorrentes(self, caller: Caller, p: Processo) -> list[dict[str, Any]]:
         concorrentes = []
+        if not p.imovel_codigo:                            # no property, no competing proposals (an unfiltered index read would list the whole org)
+            return concorrentes
         outros = [r["processo_id"] for r in self.repo.listar_indice(caller.org_id, imovel_codigo=p.imovel_codigo) if r["processo_id"] != p.id]
         for q in self.carregar_varios(caller.org_id, outros):
             if q.fase == "proposta":

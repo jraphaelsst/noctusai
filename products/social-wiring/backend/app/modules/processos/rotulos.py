@@ -149,7 +149,7 @@ EVENTOS: dict[str, str] = {
     "nota_fiscal_solicitada": "Nota fiscal pedida", "nota_fiscal_emitida": "Nota fiscal emitida",
     # data / cross-cutting
     "campos_da_trilha_atualizados": "Dados da etapa atualizados", "proxima_acao_definida": "Próximo passo definido",
-    "proxima_acao_removida": "Próximo passo removido", "escrevente_definido": "Escrevente definido", "comentario_adicionado": "Recado da equipe", "comentario_publicado": "Recado ao corretor",
+    "proxima_acao_removida": "Próximo passo removido", "escrevente_definido": "Escrevente definido", "imovel_vinculado": "Imóvel vinculado à venda", "comentario_adicionado": "Recado da equipe", "comentario_publicado": "Recado ao corretor",
     "documento_anexado": "Arquivo enviado", "documento_vinculado": "Arquivo ligado a uma etapa", "documento_marcado": "Documento marcado",
     "acesso_concedido": "Acesso concedido", "acesso_revogado": "Acesso retirado", "apontamento_registrado": "Apontamento registrado",
     "apontamento_decidido": "Apontamento decidido", "subetapa_corrigida": "Etapa corrigida à mão", "etapa_movida_manualmente": "Cartão movido para outra etapa", "financeiro_atualizado": "Financeiro atualizado",
