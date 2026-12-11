@@ -569,6 +569,27 @@ def _tool_cli_argv(tool_name: str, kwargs: dict[str, Any]) -> list[str] | None:
             argv.append("--platform-service-key-confirm")
         return argv
 
+    if tool_name == "fold_eval":
+        argv = ["--fold-eval"]
+        for key, flag in (("action", "action"), ("task", "task"), ("config", "config"), ("repeat", "repeat"),
+                          ("repeats", "repeats"), ("max_runs", "max-runs"), ("model", "model"),
+                          ("max_budget_usd", "max-budget-usd"), ("timeout_s", "timeout-s"),
+                          ("trial_slug", "trial-slug")):
+            if kwargs.get(key) is not None:
+                argv.append(f"--fold-eval-{flag}={kwargs[key]}")
+        for key, flag in (("tasks", "tasks"), ("configs", "configs")):
+            if kwargs.get(key):
+                argv.append(f"--fold-eval-{flag}={','.join(kwargs[key])}")
+        if kwargs.get("judge") is False:
+            argv.append("--fold-eval-no-judge")
+        if kwargs.get("keep_worktree"):
+            argv.append("--fold-eval-keep-worktree")
+        if kwargs.get("confirm"):
+            argv.append("--fold-eval-confirm")
+        if kwargs.get("worktree_path"):
+            argv.append(f"--worktree-path={kwargs['worktree_path']}")
+        return argv
+
     return None
 
 
@@ -624,6 +645,10 @@ _MAPPED_PARAMS: dict[str, frozenset[str]] = {
     "release_steward": frozenset({"action", "products", "branches", "migrations", "include_done", "confirm", "run_scoped",
                                   *(k for k, _f in _STEWARD_VALUE_FLAGS)}),
     "platform_service_key": frozenset({"action", "org_id", "label", "token_id", "scopes", "expires_in_days", "product", "confirm"}),
+    "fold_eval": frozenset({
+        "action", "task", "tasks", "config", "configs", "repeat", "repeats", "trial_slug", "model",
+        "max_budget_usd", "timeout_s", "judge", "keep_worktree", "max_runs", "confirm", "worktree_path",
+    }),
 }
 
 

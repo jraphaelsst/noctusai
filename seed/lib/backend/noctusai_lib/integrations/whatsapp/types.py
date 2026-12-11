@@ -9,6 +9,7 @@ rename pass.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol, runtime_checkable
 
@@ -88,9 +89,13 @@ class WhatsAppClient(Protocol):
     factory returns.
     """
 
-    async def send_text(self, chat_id: str, text: str) -> dict[str, Any]: ...
+    async def send_text(
+        self, chat_id: str, text: str, *, link_preview_hosts: Iterable[str] | None = None
+    ) -> dict[str, Any]: ...
 
-    def send_text_sync(self, chat_id: str, text: str) -> dict[str, Any]: ...
+    def send_text_sync(
+        self, chat_id: str, text: str, *, link_preview_hosts: Iterable[str] | None = None
+    ) -> dict[str, Any]: ...
 
     async def send_seen(
         self,

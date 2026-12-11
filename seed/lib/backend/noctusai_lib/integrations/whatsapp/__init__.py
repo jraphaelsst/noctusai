@@ -159,6 +159,7 @@ from noctusai_lib.integrations.whatsapp.line_policy import (
 )
 from noctusai_lib.integrations.whatsapp.mappers import (
     build_send_text_body,
+    link_preview_allowed,
     chat_id_for_phone,
     parse_waha_inbound_message,
     phone_from_chat_id,
@@ -330,6 +331,7 @@ __all__ = [
     "WhatsAppSettings",
     "build_lids_map_from_list",
     "build_send_text_body",
+    "link_preview_allowed",
     "build_whatsapp_connection_store",
     "chat_id_for_phone",
     "create_whatsapp_webhook_router",

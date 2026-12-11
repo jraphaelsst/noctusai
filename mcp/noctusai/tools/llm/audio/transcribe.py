@@ -49,16 +49,19 @@ class TranscribeOutput(BaseModel):
 async def transcribe(payload: TranscribeInput) -> TranscribeOutput:
     """Transcribe audio bytes (base64) to plain text via the active LLM provider."""
     from noctusai_lib.integrations.llm.audio import transcribe_audio
+    from tools.noctus.dev._ai_usage_sink import attributed
+    from tools.noctus.dev._llm_bootstrap import ensure_llm_configured
 
+    ensure_llm_configured()  # funnel self-satisfies its precondition; wires the dev-toolkit usage sink
     audio_bytes = base64.b64decode(payload.audio_base64)
-    text = await transcribe_audio(
+    text = await attributed("dev.llm.audio_transcribe", transcribe_audio(
         audio_bytes,
         model=payload.model,
         provider=payload.provider,
         org_id=payload.org_id,
         filename=payload.filename,
         language=payload.language,
-    )
+    ))
     return TranscribeOutput(text=text)
 
 

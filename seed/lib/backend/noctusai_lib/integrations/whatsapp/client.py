@@ -14,6 +14,7 @@ import copy
 import asyncio
 import logging
 import time
+from collections.abc import Iterable
 from typing import Any, Awaitable, Callable, Literal
 
 import httpx
@@ -510,12 +511,14 @@ class WahaClient(LinePolicyGuard):
                 call_kwargs["headers"] = headers
             return verb(path, **call_kwargs)
 
-    async def send_text(self, chat_id: str, text: str) -> dict[str, Any]:
+    async def send_text(
+        self, chat_id: str, text: str, *, link_preview_hosts: Iterable[str] | None = None
+    ) -> dict[str, Any]:
         response = await self._request(
             "post",
             "/api/sendText",
             timeout=15,
-            json=build_send_text_body(self.session, chat_id, text),
+            json=build_send_text_body(self.session, chat_id, text, link_preview_hosts=link_preview_hosts),
             headers=self._headers(json=True),
         )
         response.raise_for_status()
@@ -691,12 +694,14 @@ class WahaClient(LinePolicyGuard):
         result = self.send_text_sync(resolved.chat_id, text)
         return self._with_resolution(result, resolved.chat_id, resolved.variant_used, resolved.method)
 
-    def send_text_sync(self, chat_id: str, text: str) -> dict[str, Any]:
+    def send_text_sync(
+        self, chat_id: str, text: str, *, link_preview_hosts: Iterable[str] | None = None
+    ) -> dict[str, Any]:
         response = self._request_sync(
             "post",
             "/api/sendText",
             timeout=15,
-            json=build_send_text_body(self.session, chat_id, text),
+            json=build_send_text_body(self.session, chat_id, text, link_preview_hosts=link_preview_hosts),
             headers=self._headers(json=True),
         )
         response.raise_for_status()

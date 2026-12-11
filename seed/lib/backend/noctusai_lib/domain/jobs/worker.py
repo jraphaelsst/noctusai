@@ -44,6 +44,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from noctusai_lib.domain.jobs.entity import Job
+from noctusai_lib.integrations.llm.attribution import llm_usage_context
 from noctusai_lib.domain.jobs.repo import (
     DeadLetterError,
     JobRepository,
@@ -563,7 +564,8 @@ class Worker:
                 # calls below run outside the job scope, so finishing a job is never refused by its own cap.
                 cap = self._job_call_caps.get(job.type, self._job_call_cap)
                 hard = (self._breaker or get_breaker()).job_hard_limit(cap)
-                with source_scope(f"job:{job.type}"), job_scope(cap, hard=hard) as budget:
+                with source_scope(f"job:{job.type}"), llm_usage_context(feature=f"worker:{job.type}"), \
+                        job_scope(cap, hard=hard) as budget:
                     await self._run_handler(handler, job, lost)
             except LeaseLostError:
                 raise  # handled once, below: nothing may be written for a job we no longer hold

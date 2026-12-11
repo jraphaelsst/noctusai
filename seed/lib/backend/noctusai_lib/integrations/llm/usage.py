@@ -398,6 +398,8 @@ async def record_usage(
     batch: bool = False,
     status: str = "ok",
     extra: Optional[dict[str, Any]] = None,
+    cost_usd: Optional[float] = None,
+    price_version: Optional[str] = None,
 ) -> None:
     """Provider-side convenience — builds a `UsageEvent`, prices it at write
     time (`price_usage`), stamps the attribution in force
@@ -408,12 +410,18 @@ async def record_usage(
     which org's key it billed). `status` is "ok" | "partial" | "error" — the
     failure paths come from `record_failed_call` / `metered_stream`.
 
+    `cost_usd` / `price_version` — for a paid call that is NOT priced in tokens
+    (an image per call, TTS characters/credits): the caller states the USD it
+    measured and which rate it came from. Omitted, the call is priced from the
+    token catalog as always, and a model with no catalog row lands as
+    ``price_version="unpriced"`` (cost 0, flagged) — never an invented price.
+
     Imported lazily inside provider methods to avoid a circular import
     (provider → client → usage → ...).
     """
     from .attribution import current_attribution
 
-    cost, price_version = price_usage(
+    cost, priced_by = price_usage(
         provider=provider,
         model=model,
         prompt_tokens=prompt_tokens,
@@ -422,7 +430,8 @@ async def record_usage(
         image_output_tokens=image_output_tokens,
         cache_creation_input_tokens=cache_creation_input_tokens,
         cache_read_input_tokens=cache_read_input_tokens,
-    )
+    ) if cost_usd is None else (float(cost_usd), price_version or "explicit")
+    price_version = priced_by
     try:
         attr = current_attribution()
     except Exception as exc:  # attribution must never cost a billable row
@@ -486,6 +495,30 @@ async def record_usage(
         await sink.record(event)
     except Exception as exc:
         logger.warning("usage_sink.record failed: %s", exc)
+
+
+def record_usage_sync(**kwargs: Any) -> None:
+    """`record_usage` for synchronous callers (a sync service method, a
+    threadpool route). Runs the coroutine to completion on a private loop in
+    the calling thread, so the attribution contextvars in force are the
+    caller's. Inside a running loop it schedules the write instead. Never
+    raises."""
+    import asyncio
+
+    try:
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            asyncio.run(record_usage(**kwargs))
+            return
+        task = asyncio.ensure_future(record_usage(**kwargs))
+        _PENDING_SYNC_WRITES.add(task)
+        task.add_done_callback(_PENDING_SYNC_WRITES.discard)
+    except Exception as exc:  # noqa: BLE001 — accounting must not break the call
+        logger.warning("llm.usage: record_usage_sync failed: %s", exc)
+
+
+_PENDING_SYNC_WRITES: set[Any] = set()
 
 
 # ── Failure / partial emission (D25: a failed or cut call is still a row) ──

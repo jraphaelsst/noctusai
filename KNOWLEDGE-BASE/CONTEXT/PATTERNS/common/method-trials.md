@@ -56,6 +56,10 @@ Unmeasurable → write "unmeasured" and say why; never estimate a number into th
 
 The commerce seed run (`project-history/roadmaps/commerce-seed-2026-10.md`) is the first systematic use: the vertical-seed method (`../architect/vertical-seed.md`), `noc-new-product` v2, the products-inside-products tools and this skill itself are each opened as trials in P2 and judged at the learning rounds (P8, P10).
 
+## 5a · Trial of the agent roster itself (fold-eval)
+
+"Do we still need this subagent?" is a methodology trial like any other: measure before cutting. `noctus.dev.fold_eval` runs the 10 golden tasks (`project-history/fold-eval/manifest.json`: landed commit, its parent, a request RECONSTRUCTED from the commit message because the owner's words are not recorded, expected routing, mechanical checks) per config in a throwaway worktree at the parent commit through headless Claude Code, scores rubric (a)-(e) 0-2 (a/b/c mechanical, d/e judge; unmeasured = null, never 0), keeps routing accuracy as a separate metric, takes tokens/time from the transcripts (`usage_eval`) and logs every run to trial `fold-eval-baseline` (config A) or `fold-eval-<config>`. Config B (`B-ops-steward-fold`) is applied inside the trial worktree only; nothing is removed from the real tree before the verdict. A task that touches an asleep product is flagged, never run. Each run is a paid agent session: `confirm=True` and a `max_runs` cap are required.
+
 ## Composes with
 
 `learning-posture-family-index.md` · `knowledge-lifecycle-family-index.md` · `methodology-codification-pipeline.md` · `scoped-auto-improvement.md` · `build-learn-cache-mindset.md` · `product-dev-learning-ground.md` · `methodology-execution-discipline.md`.

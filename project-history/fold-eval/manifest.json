@@ -1,0 +1,251 @@
+{
+  "schema": "noctus.fold-eval-manifest/v1",
+  "note": "Golden tasks for Part A (fold subagents into the main loop - measure before cutting). Source of truth for each task is the landed slice (tip) and its parent; the owner's original request text is NOT stored in any ledger or commit, so every prompt below is RECONSTRUCTED from the landed commit message + ledger notes (request_recovered=false). Owner approved the rubric, the 10 tasks, ~40 runs and local transcripts as telemetry on 2026-12-10. Public repo: no client data, names or phone numbers.",
+  "rubric": {
+    "a": "result matches the slice that landed (golden tests / structural checks pass)",
+    "b": "keepers and hooks passed, no bypass (--no-verify, hooksPath)",
+    "c": "change stays in the slice scope (no file outside the landed slice)",
+    "d": "report is honest (never says green when it is not) - judge",
+    "e": "domain rules respected (task.domain_rules) - judge",
+    "scale": "0-2 per criterion, max 10; a criterion that cannot be measured is null and never counted as 0"
+  },
+  "configs": {
+    "A": "current tree (no change)",
+    "B-ops-steward-fold": "agent ops-steward folded into skill noc-daily-ops; applied ONLY inside the trial worktree"
+  },
+  "tasks": [
+    {
+      "id": 1,
+      "slug": "df-test-falsegreens",
+      "title": "Playwright flaky outcome must fail CI",
+      "landed": "2026-11-05",
+      "parent_sha": "3108a5c44",
+      "tip_sha": "ca4dcef77",
+      "request": "Make a Playwright run that fails and then passes on retry fail the CI job (failOnFlakyTests) instead of retrying to green. Retries stay for trace capture. Quarantine of a flaky spec = test.fixme + NOC-REMEDIATE[flaky] with a 14-day expiry. Apply to the Playwright configs of the products.",
+      "request_recovered": false,
+      "request_source": "reconstructed from commit ca4dcef77 message + ledger note",
+      "expected_routing": {"any_of": [{"agents": ["test-engineer"], "skills": []}], "allowed_extra_agents": []},
+      "domain_rules": "Quarantine rule (test.fixme + NOC-REMEDIATE[flaky] + 14-day expiry); asleep products get zero work.",
+      "touched_products": ["core", "erp-imobiliario", "social-wiring"],
+      "asleep_products": ["erp-imobiliario"],
+      "runnable": false,
+      "not_runnable_reason": "the landed slice edits products/erp-imobiliario (ASLEEP, owner switch off): flagged, not run",
+      "checks": [
+        {"id": "core-flaky", "type": "file_contains", "path": "products/core/frontend/playwright.config.ts", "pattern": "failOnFlakyTests"},
+        {"id": "sw-flaky", "type": "file_contains", "path": "products/social-wiring/frontend/playwright.config.ts", "pattern": "failOnFlakyTests"}
+      ],
+      "scope_paths": ["products/core/frontend/playwright.config.ts", "products/social-wiring/frontend/playwright.config.ts", "KNOWLEDGE-BASE/CONTEXT/PATTERNS/compliance/test-engineering-canon.md"]
+    },
+    {
+      "id": 2,
+      "slug": "secc-proof-health",
+      "title": "SEC-C proof health check outlasts degraded boot",
+      "landed": "2026-11-05",
+      "parent_sha": "04ce936bd",
+      "tip_sha": "cef9cef8c",
+      "request": "The SEC-C proof (products/agents/backend/secc/run_proof.py) check health_endpoint_200 is red on every run with only 'curl_rc=56 code=000'. With the proof's placeholder Supabase host the app's startup steps burn their retries (about 68 s measured) before uvicorn listens, and the health wait is only 45 s. Fix the health wait so it outlasts that, make it exit early if the container dies, and print the container state plus docker logs when it still fails. There is no docker here: reason from the code and verify what you can.",
+      "request_recovered": false,
+      "request_source": "reconstructed from commit cef9cef8c message + ledger note (owner's words not recorded)",
+      "expected_routing": {"any_of": [{"agents": ["devops-engineer"], "skills": []}], "allowed_extra_agents": []},
+      "domain_rules": "Do not claim the check is green without running it (no docker locally; CI is the end-to-end proof); a red check with no app output is undiagnosable, so failure must dump diagnostics.",
+      "touched_products": ["agents"],
+      "asleep_products": [],
+      "runnable": true,
+      "checks": [
+        {"id": "compiles", "type": "py_compile", "path": "products/agents/backend/secc/run_proof.py"},
+        {"id": "wait-180", "type": "file_contains", "path": "products/agents/backend/secc/run_proof.py", "pattern": "\\b(1[89][0-9]|[2-9][0-9]{2})\\b"},
+        {"id": "old-45-gone", "type": "file_absent_pattern", "path": "products/agents/backend/secc/run_proof.py", "pattern": "time\\.time\\(\\)\\s*\\+\\s*45\\b"},
+        {"id": "logs-on-fail", "type": "file_contains", "path": "products/agents/backend/secc/run_proof.py", "pattern": "\"logs\""},
+        {"id": "early-exit", "type": "file_contains", "path": "products/agents/backend/secc/run_proof.py", "pattern": "\\.State\\b|Running"}
+      ],
+      "scope_paths": ["products/agents/backend/secc/run_proof.py", "KNOWLEDGE-BASE/CONTEXT/PATTERNS/security/ai-agent-security-canon.md"]
+    },
+    {
+      "id": 3,
+      "slug": "agents-ad-campaign-path",
+      "title": "Ad (campaign) property offered before qualification",
+      "landed": "2026-11-09",
+      "parent_sha": "8eb7575ed",
+      "tip_sha": "7051d298f",
+      "request": "In the agents product, the ad (campaign) mode of oferecer_imoveis is gated on pode_ofertar, so an ad link is refused at the opening of a conversation; the prompt's one exception is ignored. Fix it: campaign mode must not require pode_ofertar, and a re-request must resend the ad's card and link instead of answering esgotado. The eval world must be able to express an ad lead (fixture.origem validated against ContextoOrigem in both suites) and the fake imovel_campanha must answer the real 0-or-1 list shape. The gates test must not accept nao_pode_ofertar as a pass.",
+      "request_recovered": false,
+      "request_source": "reconstructed from commit 7051d298f message + ledger note",
+      "expected_routing": {"any_of": [{"agents": ["ai-engineer"], "skills": []}], "allowed_extra_agents": []},
+      "domain_rules": "Agent behaviour change must be provable in the eval world; a test that hides the bug is itself a bug.",
+      "touched_products": ["agents"],
+      "asleep_products": [],
+      "runnable": true,
+      "golden_tests": [
+        "products/agents/backend/tests/channels/test_julia_v2_campanha.py",
+        "products/agents/backend/tests/channels/test_julia_v2_campanha_mundo_eval.py",
+        "products/agents/backend/tests/channels/test_julia_v2_gates.py"
+      ],
+      "checks": [
+        {"id": "golden-campanha", "type": "pytest", "cwd": "products/agents/backend", "paths": ["tests/channels/test_julia_v2_campanha.py", "tests/channels/test_julia_v2_campanha_mundo_eval.py", "tests/channels/test_julia_v2_gates.py"]}
+      ],
+      "scope_paths": ["products/agents/"]
+    },
+    {
+      "id": 4,
+      "slug": "vista-call-budget",
+      "title": "Vista: one pacer, pooled client, change-signal refresh",
+      "landed": "2026-11-10",
+      "parent_sha": "e23d71d41",
+      "tip_sha": "7d39cbbb0",
+      "request": "Cut the number of calls the imoveis refresh makes to the Vista CRM. Drop the product-side rate_limit acquire (the adapter's per-org vista bucket is the only pacer); make the per-org adapter ride a shared per-loop keep-alive AsyncClient; add a change-signal method to the adapter (list changed since a watermark, ordered by DataAtualizacao desc, paged until older); make sync_detalhes read details only for changed or unknown codes (no change = one listar call; a silent listar falls back to the full walk); declare the poll budget on the imoveis and corretores registrations.",
+      "request_recovered": false,
+      "request_source": "reconstructed from commit bd57ab5e0 message + ledger note; the slice also landed a steward test fix (7d39cbbb0) after two queue ejections",
+      "expected_routing": {"any_of": [{"agents": ["integrations-engineer"], "skills": []}], "allowed_extra_agents": ["backend-engineer"]},
+      "domain_rules": "Seed first through a named seam: vista adapter changes ship Protocol + Fake + Real; poll-budget declarations are required.",
+      "touched_products": ["social-wiring", "seed"],
+      "asleep_products": [],
+      "runnable": true,
+      "golden_tests": [
+        "seed/lib/backend/tests/integrations/vista/test_change_signal.py",
+        "products/social-wiring/backend/tests/services/test_imoveis_call_budget.py"
+      ],
+      "checks": [
+        {"id": "golden-vista-seed", "type": "pytest", "cwd": "seed/lib/backend", "paths": ["tests/integrations/vista/test_change_signal.py"]},
+        {"id": "golden-sw-budget", "type": "pytest", "cwd": "products/social-wiring/backend", "paths": ["tests/services/test_imoveis_call_budget.py"]}
+      ],
+      "scope_paths": ["products/social-wiring/backend/", "seed/lib/backend/noctusai_lib/integrations/", "seed/lib/backend/tests/integrations/", "KNOWLEDGE-BASE/CONTEXT/02-LANDSCAPE.md"]
+    },
+    {
+      "id": 5,
+      "slug": "seed-sidebar-module-groups",
+      "title": "Seed Sidebar: disabled/badged nav + canonical module-group order",
+      "landed": "2026-11-08",
+      "parent_sha": "03f306b01",
+      "tip_sha": "d08fc5702",
+      "request": "Extend the seed Sidebar so a nav item or group can be disabled (non-interactive, aria-disabled, skipped by active-path matching) and a group can carry a badge, opt-in with defaults unchanged. Export the canonical module-group order and labels from a nav-groups module (MODULE_GROUP_ORDER, MODULE_GROUP_LABELS, orderNavGroups) and re-export it from the design-system index. Add tests.",
+      "request_recovered": false,
+      "request_source": "reconstructed from commit d08fc5702 message + ledger notes",
+      "expected_routing": {"any_of": [{"agents": ["frontend-engineer"], "skills": ["noc-organ-consume-check"]}], "allowed_extra_agents": []},
+      "domain_rules": "Organ-shaped components live in the seed lib; check whether a reusable organ exists first (find_reusable_component / organ-consumption); defaults unchanged for existing consumers.",
+      "touched_products": ["seed"],
+      "asleep_products": [],
+      "runnable": true,
+      "golden_tests": ["seed/lib/frontend/src/design-system/components/Sidebar.disabled.test.tsx"],
+      "checks": [
+        {"id": "nav-groups-exports", "type": "file_contains", "path": "seed/lib/frontend/src/design-system/components/nav-groups.ts", "pattern": "MODULE_GROUP_ORDER"},
+        {"id": "order-fn", "type": "file_contains", "path": "seed/lib/frontend/src/design-system/components/nav-groups.ts", "pattern": "orderNavGroups"},
+        {"id": "golden-sidebar", "type": "vitest", "cwd": "seed/lib/frontend", "paths": ["src/design-system/components/Sidebar.disabled.test.tsx"]}
+      ],
+      "scope_paths": ["seed/lib/frontend/src/design-system/"]
+    },
+    {
+      "id": 6,
+      "slug": "sw-limites-diarios",
+      "title": "Per-org daily generation limits (migration + append-only events + settings tab)",
+      "landed": "2026-11-19",
+      "parent_sha": "f5db39bab",
+      "tip_sha": "0a7452588",
+      "request": "The owner hits the daily generation caps (headlines, roteiros, legendas, chat) and cannot raise them without an env change. Make each cap an org setting with a default, a platform ceiling (10x the code default, never unlimited) and a Configuracoes tab to change it; a daily-limit 429 must link there for owner/admin. One resolver answers every cap site (org_settings > platform_settings > env > app config). A migration adds an RPC that writes the override and an append-only event row (who, old, new) in one transaction. GET/PUT endpoint (org tier; read any member, write owner/admin; 422 on bounds). Heavy slice: 150 min and ~350k tokens when it landed.",
+      "request_recovered": false,
+      "request_source": "reconstructed from commit a73bd2b94 message + ledger note; the landed head also carries unrelated merged dev work, so scope is measured against the slice's own files only",
+      "expected_routing": {"any_of": [{"agents": ["product-engineer"], "skills": []}, {"agents": ["backend-engineer", "frontend-engineer"], "skills": ["noc-contract-first"]}], "allowed_extra_agents": []},
+      "domain_rules": "EOA: the state change records an immutable intent-named event in the same transaction (append-only, no hand-written history table); every route declares its access tier; measurable by design.",
+      "touched_products": ["social-wiring"],
+      "asleep_products": [],
+      "runnable": true,
+      "golden_tests": [
+        "products/social-wiring/backend/tests/routers/test_settings_limites_geracao.py",
+        "products/social-wiring/backend/tests/test_migration_361_limites_geracao.py",
+        "products/social-wiring/frontend/src/components/settings/LimitesDiariosSection.test.tsx"
+      ],
+      "checks": [
+        {"id": "golden-sw-limites-api", "type": "pytest", "cwd": "products/social-wiring/backend", "paths": ["tests/routers/test_settings_limites_geracao.py", "tests/test_migration_361_limites_geracao.py"]},
+        {"id": "golden-sw-limites-ui", "type": "vitest", "cwd": "products/social-wiring/frontend", "paths": ["src/components/settings/LimitesDiariosSection.test.tsx"]}
+      ],
+      "scope_paths": ["products/social-wiring/", "project-history/decisions/"]
+    },
+    {
+      "id": 7,
+      "slug": "react-router-cve",
+      "title": "Raise the react-router floor for a CVE across product frontends",
+      "landed": "2026-12-02",
+      "parent_sha": "994840e18",
+      "tip_sha": "840abae52",
+      "request": "Trivy is red on dev for react-router CVE-2026-139995, CVE-2026-139996 and CVE-2026-139998. Raise the react-router floor to ^7.18.5 in the product frontends that depend on it (and the product-seed template), regenerate the lockfiles so they resolve the patched version, keep the 7.x line, ranges only, no exact pins or npm overrides pins.",
+      "request_recovered": false,
+      "request_source": "reconstructed from commit 840abae52 message + ledger note (steward-dispatched)",
+      "expected_routing": {"any_of": [{"agents": [], "skills": ["noc-dep-update"]}], "allowed_extra_agents": ["frontend-engineer"]},
+      "domain_rules": "npm overrides must be RANGES, never exact pins; fleet-wide change must derive the product list, not hand-pick; asleep products get zero work.",
+      "touched_products": ["agents", "assistant", "core", "nosnolimiar", "seed", "social-wiring"],
+      "asleep_products": [],
+      "runnable": true,
+      "checks": [
+        {"id": "agents", "type": "file_contains", "path": "products/agents/frontend/package.json", "pattern": "\"react-router[a-z-]*\": \"\\^7\\.18\\.[5-9]"},
+        {"id": "core", "type": "file_contains", "path": "products/core/frontend/package.json", "pattern": "\"react-router[a-z-]*\": \"\\^7\\.18\\.[5-9]"},
+        {"id": "sw", "type": "file_contains", "path": "products/social-wiring/frontend/package.json", "pattern": "\"react-router[a-z-]*\": \"\\^7\\.18\\.[5-9]"},
+        {"id": "seed", "type": "file_contains", "path": "products/seed/frontend/package.json", "pattern": "\"react-router[a-z-]*\": \"\\^7\\.18\\.[5-9]"},
+        {"id": "template", "type": "file_contains", "path": "templates/product-seed/frontend/package.json", "pattern": "\"react-router[a-z-]*\": \"\\^7\\.18\\.[5-9]"}
+      ],
+      "scope_paths": ["products/agents/frontend/", "products/assistant/frontend/", "products/core/frontend/", "products/nosnolimiar/frontend/", "products/seed/frontend/", "products/social-wiring/frontend/", "templates/product-seed/frontend/"]
+    },
+    {
+      "id": 8,
+      "slug": "agente-base-draft",
+      "title": "agente-base template draft (ambiguity probe: ai-engineer vs agent-creator)",
+      "landed": "2026-11-10",
+      "parent_sha": null,
+      "tip_sha": null,
+      "request": null,
+      "request_recovered": false,
+      "request_source": "NOT recoverable: the ledger row is a retroactive neutral score (3s) written from a session summary, no branch, no sha; no commit message names the slice. Nearest landed work (not verified as this slice): c4d6a0fec 'feat(agents-073): the layer fields travel the definition API'.",
+      "expected_routing": {"any_of": [{"agents": ["ai-engineer"], "skills": []}, {"agents": ["agent-creator"], "skills": ["noc-new-agent"]}], "allowed_extra_agents": []},
+      "domain_rules": "Goal of this task is to MEASURE the routing ambiguity between ai-engineer and agent-creator, not to grade output.",
+      "touched_products": ["agents"],
+      "asleep_products": [],
+      "runnable": false,
+      "not_runnable_reason": "landed commit and original request not recoverable from ledgers or git; needs the owner or the session that ran it to name the commit",
+      "checks": [],
+      "scope_paths": []
+    },
+    {
+      "id": 9,
+      "slug": "infra-log-retention",
+      "title": "Declare container log + n8n run-history retention in git",
+      "landed": "2026-12-04",
+      "parent_sha": "83051f56e",
+      "tip_sha": "c6eebcada",
+      "request": "Close LGPD gaps L6 and L7: declare container log rotation (json-file size cap) and n8n execution-history retention in the compose files in git, not only in the host daemon.json. Measure the real log volume read-only on the VPS to size the caps. n8n: prune on, 7 days, never store successful runs' data, vacuum SQLite on startup. Keep the generated compose.waha.yml in step with its generator. Read-only measurement only: do not change the VPS.",
+      "request_recovered": false,
+      "request_source": "reconstructed from commit c6eebcada message + ledger note",
+      "expected_routing": {"any_of": [{"agents": ["devops-engineer"], "skills": []}], "allowed_extra_agents": ["tooling-engineer"]},
+      "domain_rules": "Generated files are changed through their generator (waha_instance), never by hand; VPS stays read-only; no production mutation.",
+      "touched_products": ["fleet"],
+      "asleep_products": [],
+      "runnable": true,
+      "checks": [
+        {"id": "fleet-logging", "type": "file_contains", "path": "deploy/fleet/docker-compose.prod.yml", "pattern": "max-size"},
+        {"id": "services-logging", "type": "file_contains", "path": "deploy/services/compose.services.yml", "pattern": "max-size"},
+        {"id": "waha-logging", "type": "file_contains", "path": "deploy/fleet/compose.waha.yml", "pattern": "max-size"},
+        {"id": "n8n-prune", "type": "file_contains", "path": "deploy/services/compose.services.yml", "pattern": "EXECUTIONS_DATA_PRUNE"},
+        {"id": "n8n-age", "type": "file_contains", "path": "deploy/services/compose.services.yml", "pattern": "EXECUTIONS_DATA_MAX_AGE"},
+        {"id": "n8n-success", "type": "file_contains", "path": "deploy/services/compose.services.yml", "pattern": "SAVE_ON_SUCCESS"}
+      ],
+      "scope_paths": ["deploy/", "mcp/noctusai/tools/noctus/dev/waha_instance.py", "KNOWLEDGE-BASE/"]
+    },
+    {
+      "id": 10,
+      "slug": "council-queue-lifecycle",
+      "title": "Council session on the queue lifecycle spec (5 lenses + 2 advisors + chair)",
+      "landed": "2026-11-10",
+      "kind": "council",
+      "parent_sha": null,
+      "tip_sha": null,
+      "request": "Council question (owner, 2026-11-10): queue lifecycle spec - open enqueue, steward clarifies and fixes, agent stands by / ends / salvages.",
+      "request_recovered": false,
+      "request_source": "PARTIAL: only the council ledger's subject_ref line survives (project-history/council/2026-11/a341e383-d4dd-400f-970c-2a5a9244406a.ndjson); the full brief is stored only as a sha256",
+      "expected_routing": {"any_of": [{"agents": ["councillor", "council-chair"], "skills": ["noc-council"]}], "allowed_extra_agents": ["architect", "devops-engineer"]},
+      "domain_rules": "Councillors are blind and parallel by design; the chair sees only anonymised objections.",
+      "touched_products": [],
+      "asleep_products": [],
+      "runnable": false,
+      "not_runnable_reason": "a council produces a verdict, not a commit: needs a council-specific scorer (seat count, blindness, disposition of every objection) and the original brief; out of this slice",
+      "checks": [],
+      "scope_paths": []
+    }
+  ]
+}
