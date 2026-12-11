@@ -217,6 +217,16 @@ export type { MarkdownRendererProps } from './markdown';
 export { HelpChatBubble } from './help-chat';
 export type { HelpChatBubbleProps, HelpChatMessage } from './help-chat';
 
+// Suporte — support tickets ("chamados"): member list/detail, open-ticket form, platform triage queue, and the help bubble
+// with the "Abrir chamado" escalation. Pairs with `noctusai_lib.domain.suporte` (backend). Contract: project-history/plans/suporte/.
+export {
+  createSuporteHooks, SUPORTE_KEYS, AbrirChamadoDialog, MeusChamadosPage, TriagemChamadosPage, SuporteHelpChat, transcriptDoChat,
+} from './suporte';
+export type {
+  Chamado, ChamadoDetalhe, ChamadoEvento, ChamadoLista, ChamadoMensagem, FiltrosEquipe, SuporteApi, SuporteHooks,
+  AbrirChamadoBody, AbrirChamadoDialogProps, MeusChamadosPageProps, TriagemChamadosPageProps, SuporteHelpChatProps,
+} from './suporte';
+
 // Team — the canonical product Equipe page over the seed `/api/team` router
 // (roster + policy-driven invite + pending invitations; removal is Core-only).
 export { TeamPage, createTeamHooks, TEAM_QUERY_KEYS } from './team';
