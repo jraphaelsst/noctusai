@@ -723,7 +723,7 @@ class TestHandlersDoWorker:
         assert len(turnos.chamadas) == 1
 
 
-# ── owner follow-up cadence: anchor + "dia útil seguinte às HH:MM" (migration 415) ──
+# ── owner follow-up cadence: anchor + "dia útil seguinte às HH:MM" (migration 417) ──
 def _regua_one(world: World) -> dict:
     """30 min · 4 h (both from the FIRST message) · 12:30 of the next business day."""
     r = svc.criar_regua(world.sw, ORG, nome="Padrão One", compra=True, aluguel=True)

@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration 415 -- social_wiring: regua tentativas get an ANCHOR and a "next business day at HH:MM" wait
+-- Migration 417 -- social_wiring: regua tentativas get an ANCHOR and a "next business day at HH:MM" wait
 -- ============================================================================
 -- WHY
 -- ---
@@ -39,6 +39,6 @@ ALTER TABLE social_wiring.julia_regua_tentativas
     CHECK ((espera_unidade = 'dia_util_seguinte') = (horario IS NOT NULL));
 
 COMMENT ON COLUMN social_wiring.julia_regua_tentativas.ancora IS
-    'Migration 415: what the wait counts from -- the FIRST outbound of the cycle or the previous attempt.';
+    'Migration 417: what the wait counts from -- the FIRST outbound of the cycle or the previous attempt.';
 COMMENT ON COLUMN social_wiring.julia_regua_tentativas.horario IS
-    'Migration 415: time of day (America/Sao_Paulo) for espera_unidade = dia_util_seguinte; NULL otherwise.';
+    'Migration 417: time of day (America/Sao_Paulo) for espera_unidade = dia_util_seguinte; NULL otherwise.';
