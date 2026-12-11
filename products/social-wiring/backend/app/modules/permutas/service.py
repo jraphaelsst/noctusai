@@ -272,13 +272,10 @@ def atualizar_ativo(
     if updates:
         if user_id:
             updates["updated_por"] = str(user_id)
-        # Any edit can change what this ativo IS or WANTS, so the vectors are
-        # now stale. Clearing them is the honest move: a stale vector scores
-        # confidently against the wrong text, and `falta_vetor_bilateral`
-        # then reports the pair as semantically covered when it is not.
-        updates["embedding"] = None
-        updates["embedding_interesses"] = None
-        updates["embedding_atualizado_em"] = None
+        # Vectors are NOT cleared here. Whether they are still valid is decided
+        # by the text fingerprint at embed time (`embeddings.embutir_ativos`):
+        # clearing on any edit billed a re-embed for a phone change, while
+        # catalog / interest edits (which DO change the text) cleared nothing.
         (
             _t(client, ATIVOS)
             .update(updates)

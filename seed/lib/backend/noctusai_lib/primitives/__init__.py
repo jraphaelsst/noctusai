@@ -54,6 +54,10 @@ know about our domain, it goes here.
   min 5 chars, idempotent) in text / JSON-like structures. Lifted from
   agents + social-wiring near-copies; used by `RealtimeBus.redact`
   callers to purge the retained stream.
+- `input_fingerprint.py` — `fingerprint`, `plan_work`, `Item`: fingerprint + skip-if-unchanged
+  for PAID provider work (embeddings, LLM extraction). Result is current iff
+  sha256 of the CURRENT input text and the stored (provider, model) scope match;
+  only `plan.todo` may be paid for. Consumed by social-wiring permutas embeddings.
 - `tasks.py` — `schedule_coro(coro, *, logger=None, name=None)` +
   `NoRunningLoopError`. Canonical fire-and-forget helper that
   schedules a coroutine on the running loop and logs exceptions

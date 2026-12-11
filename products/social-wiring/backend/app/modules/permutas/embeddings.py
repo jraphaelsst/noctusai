@@ -28,6 +28,7 @@ from typing import Any, Callable, Optional
 from uuid import UUID
 
 from noctusai_lib.integrations.llm import generate_embeddings_batch
+from noctusai_lib.primitives.input_fingerprint import Item, plan_work
 
 from app.modules.permutas import adapter
 from app.services.api_keys_store import resolve_embedding_provider
@@ -94,27 +95,6 @@ def _conferir_dimensoes(vetores: list[list[float]], provedor: str, modelo: str) 
         )
 
 
-def _ja_embutido(linha: dict, provedor: str, modelo: str) -> bool:
-    """Is this row already embedded IN THE SPACE WE ARE ABOUT TO USE?
-
-    🔴 "HAS A VECTOR" IS NOT THE QUESTION. Both providers write into the same
-    `vector(1536)` column, so a row embedded under OpenAI looks identical to
-    one embedded under Gemini — and comparing the two is noise, not a weaker
-    signal. Skipping on the presence of a vector alone is what lets one corpus
-    hold two spaces, and nothing downstream can detect it afterwards.
-
-    A row carrying NO provenance is treated as stale rather than as matching:
-    those are rows written before these columns existed, and re-embedding them
-    is cheap next to leaving an unidentifiable vector in the corpus forever.
-    """
-    if not (linha.get("embedding") and linha.get("embedding_interesses")):
-        return False
-    return (
-        linha.get("embedding_provider") == provedor
-        and linha.get("embedding_modelo") == modelo
-    )
-
-
 async def embutir_ativos(
     client: Any,
     org_id: UUID,
@@ -135,9 +115,15 @@ async def embutir_ativos(
     same shape as `resolve_vision_provider`'s `store`/`resolver` seams.)
     Production callers pass neither and get the real chain.
 
-    `apenas_pendentes` (the default) skips rows that already have both — an
-    edit clears them (see `service.atualizar_ativo`), so "pending" genuinely
-    means "changed or never done" rather than "we forgot".
+    NEVER PAY TWICE FOR THE SAME TEXT, NEVER KEEP A VECTOR OF OLD TEXT.
+    Each side (profile / wants) is "done" iff the sha256 of its CURRENT text
+    equals the stored `embedding_*texto_sha` AND the row's provider+model match
+    (`noctusai_lib.primitives.input_fingerprint`). The texts are rebuilt here on
+    every run from the catalog listing and `permuta_interesses`, so an edit
+    anywhere upstream is caught and an unrelated edit costs nothing: nothing
+    clears vectors on write any more. Only the side whose fingerprint differs
+    is sent to the provider (a provider/model change redoes both: they share
+    one space per row). `apenas_pendentes=False` forces every side with text.
     """
     projetados, nao_resolvidos = adapter.listar_ativos_para_scorer(client, str(org_id))
     por_id = {p["id"]: p for p in projetados}
@@ -147,7 +133,8 @@ async def embutir_ativos(
         .table(ATIVOS)
         .select(
             "id,observacoes,embedding,embedding_interesses,"
-            "embedding_provider,embedding_modelo"
+            "embedding_provider,embedding_modelo,"
+            "embedding_texto_sha,embedding_interesses_texto_sha"
         )
         .eq("org_id", str(org_id))
         .eq("status", "ativo")
@@ -164,7 +151,10 @@ async def embutir_ativos(
         .execute()
     ).data or []
     interesses_por_ativo: dict[str, list[dict]] = {}
-    for row in interesses_rows:
+    # Sorted by id: PostgREST gives no order guarantee, and the text (hence its
+    # fingerprint) is built in row order. An unstable order would re-bill an
+    # unchanged ativo whenever the database returned its interests shuffled.
+    for row in sorted(interesses_rows, key=lambda r: str(r.get("id"))):
         interesses_por_ativo.setdefault(row["ativo_id"], []).append(row)
 
     # 🔴 RESOLVED BEFORE THE FILTER, not after — the filter depends on it.
@@ -180,45 +170,87 @@ async def embutir_ativos(
             f"MODELOS ({sorted(MODELOS)})."
         )
 
-    pendentes: list[tuple[str, str, str]] = []  # (id, texto_perfil, texto_interesses)
-    reembutidos = 0
+    escopo = (provedor, modelo)
+    lados = {
+        "perfil": ("embedding", "embedding_texto_sha"),
+        "desejo": ("embedding_interesses", "embedding_interesses_texto_sha"),
+    }
+    # (ativo_id, lado, texto, sha): one entry per side that must be paid for.
+    pendentes: list[tuple[str, str, str, str]] = []
+    reembutidos_ids: set[str] = set()
+    reaproveitados = 0
+    limpar: list[tuple[str, dict]] = []  # vectors whose input text vanished
+    sem_texto = 0
     for linha in linhas:
-        if apenas_pendentes and _ja_embutido(linha, provedor, modelo):
-            continue
-        # A row that HAS both vectors but under another vendor is not new work
-        # the operator asked for — it is the corpus converging on one space
-        # after a provider switch. Counted where the row is actually QUEUED,
-        # not here: a row dropped below for being unresolvable or textless is
-        # not being re-embedded, and counting it here would report work that
-        # never happens.
-        ja_tinha = bool(linha.get("embedding") and linha.get("embedding_interesses"))
         projetado = por_id.get(linha["id"])
         if projetado is None:
-            # Unresolvable against the catalog — already reported by the
+            # Unresolvable against the catalog: already reported by the
             # adapter. Embedding it would vectorise an empty property.
             continue
 
-        perfil = adapter.texto_para_embedding(projetado)
-        desejo = adapter.texto_interesses_para_embedding(
-            linha, interesses_por_ativo.get(linha["id"], [])
+        textos = {
+            "perfil": adapter.texto_para_embedding(projetado),
+            "desejo": adapter.texto_interesses_para_embedding(
+                linha, interesses_por_ativo.get(linha["id"], [])
+            ),
+        }
+        escopo_guardado = (linha.get("embedding_provider"), linha.get("embedding_modelo"))
+        plano = plan_work(
+            [
+                Item(
+                    chave=lado,
+                    texto=textos[lado],
+                    sha_guardado=linha.get(col_sha),
+                    escopo_guardado=escopo_guardado,
+                    tem_resultado=bool(linha.get(col_vec)),
+                )
+                for lado, (col_vec, col_sha) in lados.items()
+            ],
+            escopo=escopo,
+            forcar=not apenas_pendentes,
         )
-        if not perfil or not desejo:
+
+        # A vector whose input text is now empty is stale by definition:
+        # clear it (free) rather than keep scoring against text that is gone.
+        if plano.orfaos:
+            payload: dict = {}
+            for lado in plano.orfaos:
+                payload[lados[lado][0]] = None
+                payload[lados[lado][1]] = None
+            limpar.append((linha["id"], payload))
+
+        # The pair rule: a side with no text means the row is not embedded at
+        # all (see module docstring); never pay for one half.
+        if plano.vazios:
+            sem_texto += 1
             continue
-        pendentes.append((linha["id"], perfil, desejo))
-        if ja_tinha:
-            reembutidos += 1
+        reaproveitados += len(plano.reaproveitados)
+        for t in plano.todo:
+            pendentes.append((linha["id"], t.chave, t.texto, t.sha))
+            if t.refazendo:
+                reembutidos_ids.add(linha["id"])
+
+    for ativo_id, payload in limpar:
+        (
+            client.schema(SCHEMA).table(ATIVOS).update(payload)
+            .eq("org_id", str(org_id)).eq("id", ativo_id).execute()
+        )
+
+    reembutidos = len(reembutidos_ids)
+    base = {
+        "provedor": provedor,
+        "modelo": modelo,
+        "dimensoes": DIMENSOES,
+        # Embedded vs reused is counted in TEXTS (what is billed), not rows.
+        "textos_embutidos": 0,
+        "textos_reaproveitados": reaproveitados,
+        "vetores_limpos": len(limpar),
+        "nao_resolvidos": len(nao_resolvidos),
+    }
 
     if not pendentes:
-        return {
-            "provedor": provedor,
-            "modelo": modelo,
-            "dimensoes": DIMENSOES,
-            "processados": 0,
-            "reembutidos": 0,
-            "pendentes": 0,
-            "sem_texto": len(linhas),
-            "nao_resolvidos": len(nao_resolvidos),
-        }
+        return {**base, "processados": 0, "reembutidos": 0, "pendentes": 0,
+                "sem_texto": sem_texto}
 
     extra = {"output_dimensionality": DIMENSOES} if provedor in _PRECISA_DIMENSAO else {}
     logger.info(
@@ -226,33 +258,36 @@ async def embutir_ativos(
         org_id, provedor, modelo, DIMENSOES, len(pendentes),
     )
 
-    processados = 0
+    processados_ids: set[str] = set()
+    textos_embutidos = 0
     agora = datetime.now(timezone.utc).isoformat()
     for inicio in range(0, len(pendentes), LOTE):
         fatia = pendentes[inicio:inicio + LOTE]
-        # One call for both texts of every ativo in the slice — the batch
-        # endpoint takes an array, and a per-text loop is what turns a few
-        # hundred rows into a few hundred HTTP requests and a rate-limit storm.
-        textos = [t for _, perfil, desejo in fatia for t in (perfil, desejo)]
+        # One call for every text in the slice: the batch endpoint takes an
+        # array, and a per-text loop is what turns a few hundred rows into a
+        # few hundred HTTP requests and a rate-limit storm.
         vetores = await embedder(
-            textos, model=modelo, provider=provedor, org_id=str(org_id), **extra
+            [texto for _, _, texto, _ in fatia],
+            model=modelo, provider=provedor, org_id=str(org_id), **extra,
         )
         _conferir_dimensoes(vetores, provedor, modelo)
 
-        for indice, (ativo_id, _perfil, _desejo) in enumerate(fatia):
-            perfil_vec = vetores[indice * 2]
-            desejo_vec = vetores[indice * 2 + 1]
+        # One UPDATE per ativo, carrying every side of it in this slice.
+        por_ativo: dict[str, dict] = {}
+        for (ativo_id, lado, _texto, sha), vetor in zip(fatia, vetores):
+            col_vec, col_sha = lados[lado]
+            por_ativo.setdefault(ativo_id, {}).update({col_vec: vetor, col_sha: sha})
+            textos_embutidos += 1
+        for ativo_id, payload in por_ativo.items():
             (
                 client.schema(SCHEMA)
                 .table(ATIVOS)
                 .update({
-                    "embedding": perfil_vec,
-                    "embedding_interesses": desejo_vec,
+                    **payload,
                     "embedding_atualizado_em": agora,
-                    # Written in the SAME statement as the vectors. A separate
-                    # update could fail on its own and leave a vector whose
-                    # space nothing records — the exact state these columns
-                    # exist to make impossible.
+                    # Written in the SAME statement as the vectors and shas. A
+                    # separate update could fail on its own and leave a vector
+                    # whose space or text nothing records.
                     "embedding_provider": provedor,
                     "embedding_modelo": modelo,
                 })
@@ -260,27 +295,24 @@ async def embutir_ativos(
                 .eq("id", ativo_id)
                 .execute()
             )
-            processados += 1
+            processados_ids.add(ativo_id)
 
     logger.info(
-        "permutas.embutir_ativos org=%s processados=%d de %d candidatos",
-        org_id, processados, len(pendentes),
+        "permutas.embutir_ativos org=%s provedor=%s textos_embutidos=%d "
+        "textos_reaproveitados=%d ativos=%d vetores_limpos=%d",
+        org_id, provedor, textos_embutidos, reaproveitados,
+        len(processados_ids), len(limpar),
     )
     return {
-        # Surfaced so the page can say WHICH vendor produced the layer — two
-        # providers' vectors are not comparable, so "which one" is part of the
-        # answer, not diagnostics.
-        "provedor": provedor,
-        "modelo": modelo,
-        "dimensoes": DIMENSOES,
-        "processados": processados,
-        # How many of `processados` were re-done because the provider changed.
-        # Surfaced so a switch is visible as an event rather than as a run
-        # that mysteriously took longer.
+        **base,
+        "textos_embutidos": textos_embutidos,
+        # Ativos written this run.
+        "processados": len(processados_ids),
+        # How many of `processados` replaced an existing vector (text or
+        # provider changed) rather than filling an empty one.
         "reembutidos": reembutidos,
-        "pendentes": len(pendentes) - processados,
-        "sem_texto": len(linhas) - len(pendentes),
-        "nao_resolvidos": len(nao_resolvidos),
+        "pendentes": 0,
+        "sem_texto": sem_texto,
     }
 
 
