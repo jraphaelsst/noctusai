@@ -161,6 +161,8 @@ def ingest_olx_lead(
 
     store_olx_lead(client, org_id, lead)
 
+    # NOC-REMEDIATE[leads-canal-zap]: ZAP / Viva Real leads enter through this OLX group pipe only once the portal discriminator is known
+    # (Gate 1); until then they land on the `grupo-olx` canal. No separate ZAP integration is built — the canal exists, the feed does not.
     # Attribution goes through the splitter, which today returns the
     # `grupo-olx` umbrella for everything because its rule table is
     # deliberately empty — the payload names no portal. Routing through it

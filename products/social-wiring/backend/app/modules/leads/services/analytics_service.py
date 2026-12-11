@@ -38,9 +38,9 @@ from app.modules.leads.services.query import LeadFilters, fetch_filtered, to_rpc
 
 _MES_PT = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"]
 _TIPO_LABEL = {"novo": "Novo", "retorno": "Retorno", "desconhecido": "Desconhecido"}
-_TIER_LABEL = {"simples": "Simples", "destaque": "Destaque", "super_destaque": "Super Destaque"}
+_TIER_LABEL = {"simples": "Simples", "destaque": "Destaque", "super_destaque": "Super Destaque", "triplo_destaque": "Triplo Destaque"}
 _TIPO_ORDER = ["novo", "retorno", "desconhecido"]
-_TIER_ORDER = ["simples", "destaque", "super_destaque"]
+_TIER_ORDER = ["simples", "destaque", "super_destaque", "triplo_destaque"]
 
 
 def _round1(value: float) -> float:

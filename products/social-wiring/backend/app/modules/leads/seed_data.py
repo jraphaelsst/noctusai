@@ -62,7 +62,8 @@ class SourceSeed(TypedDict):
 # the donut/stacked-area charts don't rely on hue alone to distinguish
 # them. The rest use a distinct-enough qualitative palette.
 CANONICAL_SOURCES: list[SourceSeed] = [
-    {"slug": "senseys", "label": "Senseys", "categoria": "portal", "cor": "#0072B2", "ordem": 0},
+    # 2026-12-11: SENSEYS is our paid Google + Instagram traffic. It is ONE canal with the automatic Meta lead-ads flow
+    # (slug `meta-lead-ads`, labelled "Tráfego pago" below), so there is no separate `senseys` row; the SENSEYS alias points there.
     {"slug": "zap", "label": "ZAP", "categoria": "portal", "cor": "#D55E00", "ordem": 1},
     {"slug": "tempo-real", "label": "Tempo Real", "categoria": "portal", "cor": "#009E73", "ordem": 2},
     {"slug": "imovel-web", "label": "Imóvel Web", "categoria": "portal", "cor": "#E69F00", "ordem": 3},
@@ -93,7 +94,7 @@ CANONICAL_SOURCES: list[SourceSeed] = [
     # every consumer's chart-legend order for a cosmetic gain. `categoria`
     # is `social` (Instant Forms run on Facebook/Instagram, both social
     # platforms) — a legal value per migration 025's CHECK constraint.
-    {"slug": "meta-lead-ads", "label": "Meta Ads (Leads)", "categoria": "social", "cor": "#0081FB", "ordem": 23},
+    {"slug": "meta-lead-ads", "label": "Tráfego pago", "categoria": "social", "cor": "#0081FB", "ordem": 23},
     # Appended for the same reason as `meta-lead-ads`: assigned
     # programmatically by `portal_leads/services/olx_ingest_service.py`,
     # never resolved through SOURCE_ALIASES, so it carries no alias row.
@@ -119,7 +120,7 @@ CANONICAL_SOURCES: list[SourceSeed] = [
 # importer (needs_review=true, origem_id=NULL) rather than as an alias
 # row here.
 SOURCE_ALIAS_RAW: dict[str, str] = {
-    "SENSEYS": "senseys",
+    "SENSEYS": "meta-lead-ads",
     "ZAP": "zap",
     "TEMPO REAL": "tempo-real",
     "IMOVEL WEB": "imovel-web",

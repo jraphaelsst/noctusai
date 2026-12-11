@@ -8,7 +8,7 @@ against it in parallel).
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 from uuid import UUID
 
 from noctusai_lib.api import StrictHttpModel
@@ -44,6 +44,18 @@ class CorretorRef(BaseModel):
     cor: Optional[str] = None
 
 
+class AtendenteRef(BaseModel):
+    id: UUID
+    nome: str
+    cor: Optional[str] = None
+
+
+#: Venda ou locação; frio, morno ou quente. Closed vocabularies (CHECK-constrained in migration 420).
+Transacao = Literal["venda", "locacao"]
+Temperatura = Literal["frio", "morno", "quente"]
+PlanoAnuncio = Literal["simples", "destaque", "super_destaque", "triplo_destaque"]
+
+
 # ─── Lead ───────────────────────────────────────────────────────────────
 
 class LeadOut(BaseModel):
@@ -70,6 +82,12 @@ class LeadOut(BaseModel):
     corretor_id: Optional[UUID] = None
     corretor_raw: Optional[str] = None
     corretor: Optional[CorretorRef] = None
+    #: Who made the first contact (the "/LAIS" half of the old spreadsheet origem). A dimension like the corretor.
+    atendente_id: Optional[UUID] = None
+    atendente_raw: Optional[str] = None
+    atendente: Optional[AtendenteRef] = None
+    transacao: Optional[Transacao] = None
+    temperatura: Optional[Temperatura] = None
     anuncio_tier: Optional[str] = None
     status: Optional[str] = None
     observacoes: Optional[str] = None
@@ -119,7 +137,10 @@ class LeadCreate(StrictHttpModel):
     contato: Optional[str] = None
     contato_tipo: Optional[str] = None
     corretor_id: Optional[UUID] = None
-    anuncio_tier: Optional[str] = None
+    atendente_id: Optional[UUID] = None
+    transacao: Optional[Transacao] = None
+    temperatura: Optional[Temperatura] = None
+    anuncio_tier: Optional[PlanoAnuncio] = None
     status: Optional[str] = None
     observacoes: Optional[str] = None
     follow_up_data: Optional[date] = None
@@ -150,7 +171,10 @@ class LeadUpdate(StrictHttpModel):
     contato: Optional[str] = None
     contato_tipo: Optional[str] = None
     corretor_id: Optional[UUID] = None
-    anuncio_tier: Optional[str] = None
+    atendente_id: Optional[UUID] = None
+    transacao: Optional[Transacao] = None
+    temperatura: Optional[Temperatura] = None
+    anuncio_tier: Optional[PlanoAnuncio] = None
     status: Optional[str] = None
     observacoes: Optional[str] = None
     follow_up_data: Optional[date] = None
@@ -374,6 +398,48 @@ class LeadCorretorAliasOut(BaseModel):
 class LeadCorretorAliasCreate(StrictHttpModel):
     alias: str
     corretor_id: UUID
+
+
+class LeadAtendenteOut(BaseModel):
+    id: UUID
+    org_id: UUID
+    nome: str
+    nome_norm: str
+    cor: Optional[str] = None
+    ativo: bool
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+    lead_count: int = 0
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class LeadAtendenteCreate(StrictHttpModel):
+    nome: str
+    cor: Optional[str] = None
+    ativo: bool = True
+
+
+class LeadAtendenteUpdate(StrictHttpModel):
+    nome: Optional[str] = None
+    cor: Optional[str] = None
+    ativo: Optional[bool] = None
+
+
+class LeadAtendenteAliasOut(BaseModel):
+    id: UUID
+    org_id: UUID
+    alias: str
+    alias_norm: str
+    atendente_id: UUID
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class LeadAtendenteAliasCreate(StrictHttpModel):
+    alias: str
+    atendente_id: UUID
 
 
 # ─── import ────────────────────────────────────────────────────────────────

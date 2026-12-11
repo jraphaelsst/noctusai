@@ -52,6 +52,8 @@ class ParsedRow:
     observacoes: Optional[str]
     follow_up_data: Optional[Any]
     follow_up_nota: Optional[str]
+    transacao: Optional[str] = None  # venda | locacao
+    temperatura: Optional[str] = None  # frio | morno | quente
 
 
 @dataclass
@@ -67,12 +69,18 @@ _TIER_NORMALIZE = {
     "SIMPLES": "simples",
     "DESTAQUE": "destaque",
     "SUPER DESTAQUE": "super_destaque",
-    # Real-data variants observed but not part of the canonical 3-value
-    # CHECK constraint — fold "triplo destaque" into the closest existing
-    # tier rather than widening the schema for a handful of rows.
-    "TRIPLO DESTAQUE": "super_destaque",
-    "DESTAQUE TRIPLO": "super_destaque",
+    "TRIPLO DESTAQUE": "triplo_destaque",
+    "DESTAQUE TRIPLO": "triplo_destaque",
 }
+
+_TRANSACAO_NORMALIZE = {
+    "VENDA": "venda",
+    "LOCACAO": "locacao",
+    "LOCAÇÃO": "locacao",
+    "ALUGUEL": "locacao",
+    "ALUGUÉL": "locacao",
+}
+_TEMPERATURA_NORMALIZE = {"FRIO": "frio", "MORNO": "morno", "QUENTE": "quente"}
 
 
 def _normalize_tier(raw: Optional[str]) -> Optional[str]:
@@ -146,8 +154,14 @@ def parse_sheet(worksheet: Any, sheet_name: str) -> SheetParseResult:
         codigo_raw = str(codigo_raw).strip() if codigo_raw else None
         codigo_imovel, empreendimento, regiao = parse_codigo(codigo_raw)
 
-        origem_raw = row[shape_detector.ORIGEM_COL] if len(row) > shape_detector.ORIGEM_COL else None
-        origem_raw = str(origem_raw).strip() if origem_raw not in (None, "") else None
+        origem_raw = None
+        if shape.origem_idx is not None and len(row) > shape.origem_idx:
+            origem_cell = row[shape.origem_idx]
+            origem_raw = str(origem_cell).strip() if origem_cell not in (None, "") else None
+
+        transacao = None
+        if shape.transacao_idx is not None and len(row) > shape.transacao_idx and row[shape.transacao_idx]:
+            transacao = _TRANSACAO_NORMALIZE.get(str(row[shape.transacao_idx]).strip().upper())
 
         tipo_lead = "desconhecido"
         if shape.novo_retorno_idx is not None and len(row) > shape.novo_retorno_idx:
@@ -173,11 +187,14 @@ def parse_sheet(worksheet: Any, sheet_name: str) -> SheetParseResult:
         corretor_raw = str(corretor_raw).strip() if corretor_raw not in (None, "") else None
 
         anuncio_tier = None
-        extra_start = shape.corretor_idx + 1
         if shape.tier_idx is not None:
             tier_raw = row[shape.tier_idx] if len(row) > shape.tier_idx else None
             anuncio_tier = _normalize_tier(str(tier_raw)) if tier_raw else None
-            extra_start = shape.tier_idx + 1
+        temperatura = None
+        if shape.temperatura_idx is not None:
+            temp_raw = row[shape.temperatura_idx] if len(row) > shape.temperatura_idx else None
+            temperatura = _TEMPERATURA_NORMALIZE.get(str(temp_raw).strip().upper()) if temp_raw else None
+        extra_start = shape.last_known_idx + 1
 
         follow_up_data, follow_up_nota, obs_parts = _extra_columns(row, extra_start)
         observacoes = " | ".join(obs_parts) if obs_parts else None
@@ -201,6 +218,8 @@ def parse_sheet(worksheet: Any, sheet_name: str) -> SheetParseResult:
                 observacoes=observacoes,
                 follow_up_data=follow_up_data,
                 follow_up_nota=follow_up_nota,
+                transacao=transacao,
+                temperatura=temperatura,
             )
         )
 

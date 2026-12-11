@@ -426,14 +426,15 @@ def facets(client: Any, org_id: UUID, filters: LeadFilters) -> dict:
 
 
 def build_refs(client: Any, org_id: UUID) -> dict:
-    """``{sources_by_id, corretores_by_id}`` — fetched once per request and
-    threaded through list/sort/serialize so a page of N leads costs 2
-    extra queries total, not 2*N."""
-    from app.modules.leads.services import dimensions_service
+    """``{sources_by_id, corretores_by_id, atendentes_by_id}`` — fetched once per
+    request and threaded through list/sort/serialize so a page of N leads costs 3
+    extra queries total, not 3*N."""
+    from app.modules.leads.services import atendentes_service, dimensions_service
 
     sources = {r["id"]: r for r in dimensions_service.list_sources(client, org_id)}
     corretores = {r["id"]: r for r in dimensions_service.list_corretores(client, org_id)}
-    return {"sources_by_id": sources, "corretores_by_id": corretores}
+    atendentes = {r["id"]: r for r in atendentes_service.list_atendentes(client, org_id)}
+    return {"sources_by_id": sources, "corretores_by_id": corretores, "atendentes_by_id": atendentes}
 
 
 def resolve_lead_out(row: dict, refs: dict) -> dict:
@@ -451,6 +452,10 @@ def resolve_lead_out(row: dict, refs: dict) -> dict:
         {"id": corretor["id"], "nome": corretor["nome"], "cor": corretor.get("cor")}
         if corretor
         else None
+    )
+    atendente = refs.get("atendentes_by_id", {}).get(row.get("atendente_id"))
+    out["atendente"] = (
+        {"id": atendente["id"], "nome": atendente["nome"], "cor": atendente.get("cor")} if atendente else None
     )
     return out
 

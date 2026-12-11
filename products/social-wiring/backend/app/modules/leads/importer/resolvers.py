@@ -50,4 +50,26 @@ def resolve_corretor(corretor_raw: Optional[str], corretor_map: dict[str, str]) 
     return None
 
 
-__all__ = ["resolve_origem", "resolve_corretor"]
+def resolve_atendente(
+    origem_raw: Optional[str],
+    atendente_map: dict[str, str],
+    source_map: dict[str, tuple[str, bool]],
+) -> tuple[Optional[str], Optional[str]]:
+    """Split the ATENDENTE out of a composite ORIGEM cell ("<canal>/<atendente>", e.g. "ZAP/LAIS").
+    Returns ``(atendente_id, atendente_raw)``: ``atendente_raw`` is the first token AFTER the canal that is not itself a
+    recognised canal (so "RETORNO/INSTAGRAM" and "ZAP, IMOVEL WEB" name no atendente), kept even when no alias is mapped
+    yet so that creating the alias later re-links the history; ``atendente_id`` is its alias-map hit, or ``None``."""
+    if not origem_raw or not origem_raw.strip():
+        return None, None
+    parts = [t.strip() for t in COMPOSITE_SEPARATORS.split(origem_raw) if t.strip()]
+    if len(parts) < 2:
+        return None, None
+    for token in parts[1:]:
+        hit = source_map.get(normalize_alias(token))
+        if hit is not None and not hit[1]:  # a real (non-"outro") canal, not a person
+            continue
+        return atendente_map.get(normalize_alias(token)), token
+    return None, None
+
+
+__all__ = ["resolve_origem", "resolve_corretor", "resolve_atendente"]

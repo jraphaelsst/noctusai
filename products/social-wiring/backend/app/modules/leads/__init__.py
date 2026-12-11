@@ -30,6 +30,7 @@ def register() -> Any:
     from app.modules.leads.routers import (
         ad_lead_intake,
         analytics,
+        atendentes,
         corretores,
         imports,
         leads,
@@ -37,8 +38,11 @@ def register() -> Any:
         sources,
         vista_clientes,
     )
+    from app.modules.leads.relatorios import router as relatorios_router
+    from app.modules.leads.relatorios import scheduler as relatorios_scheduler
     from app.main import ModuleRegistration
 
+    relatorios_scheduler.configure()
     return ModuleRegistration(
         # `leads.router` owns a catch-all `GET/PATCH/DELETE /{lead_id}`
         # under the SAME `/api/leads` prefix every other sub-router here
@@ -50,10 +54,12 @@ def register() -> Any:
         # a UUID (found exactly this way while building this module's test
         # suite).
         routers=[
+            relatorios_router.router,
             ad_lead_intake.router,
             vista_clientes.router,
             analytics.router,
             sources.router,
+            atendentes.router,
             corretores.router,
             imports.router,
             meta_ingest.router,

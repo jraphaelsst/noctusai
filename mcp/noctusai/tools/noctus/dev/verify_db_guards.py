@@ -15484,7 +15484,104 @@ _PRE_VENDA_PROBES: tuple[GuardProbe, ...] = (
 )
 
 
+# ---------------------------------------------------------------------------
+# Registry — lead reports (migration 420): frozen runs, append-only events, period CHECK, one scheduled run per period.
+# ---------------------------------------------------------------------------
+# Self-provisioning: `org_id` carries no FK on these tables, so each probe inserts its own throwaway rows (rolled back).
+
+_LEAD_REL_MIGRATIONS = ("420_leads_planilha_substituta.sql",)
+_LEAD_REL_INSERT = (
+    f"INSERT INTO {_SW_SCHEMA}.lead_relatorios (id, org_id, kind, periodo_inicio, periodo_fim, payload, origem)"
+)
+
+
+def _lead_rel_probe(*, probe_id: str, guard_name: str, fragment: str, setup_and_op: str, what: str, rationale: str) -> GuardProbe:
+    frag, what_lit = _sql_lit(fragment), _sql_lit(what)
+    return GuardProbe(
+        id=probe_id, product="social-wiring", schema=_SW_SCHEMA, guard_name=guard_name, kind="write_refusal",
+        migrations=_LEAD_REL_MIGRATIONS, rationale=rationale,
+        sql=_do_block(f"""
+DECLARE
+  v_id uuid := gen_random_uuid();
+BEGIN
+  BEGIN
+{setup_and_op}
+    RAISE EXCEPTION 'NOC_PROBE:permitted: {what_lit} succeeded — the guard did not fire';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
+      RAISE;
+    ELSIF SQLERRM LIKE '%{frag}%' THEN
+      RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
+    ELSE
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
+    END IF;
+  END;
+END;
+"""),
+    )
+
+
+_LEAD_REL_ROW = (
+    f"    {_LEAD_REL_INSERT}\n"
+    "    VALUES (v_id, gen_random_uuid(), 'personalizado', DATE '2026-01-01', DATE '2026-01-31', '{}'::jsonb, 'manual');"
+)
+_LEAD_EVT_ROW = (
+    f"    INSERT INTO {_SW_SCHEMA}.lead_relatorio_eventos (id, org_id, event_type) "
+    "VALUES (v_id, gen_random_uuid(), 'config_alterada');"
+)
+
+_LEAD_RELATORIOS_PROBES: tuple[GuardProbe, ...] = (
+    _lead_rel_probe(
+        probe_id="lead_relatorios.update_refused", guard_name="lead_relatorios_congelado", fragment="congelado",
+        setup_and_op=_LEAD_REL_ROW + f"\n    UPDATE {_SW_SCHEMA}.lead_relatorios SET payload = '{{\"x\":1}}'::jsonb WHERE id = v_id;",
+        what="UPDATE of a generated lead report",
+        rationale="A report run is a dated fact: its computed payload is frozen so the number the owner read never changes later.",
+    ),
+    _lead_rel_probe(
+        probe_id="lead_relatorios.delete_refused", guard_name="lead_relatorios_congelado", fragment="não é apagado",
+        setup_and_op=_LEAD_REL_ROW + f"\n    DELETE FROM {_SW_SCHEMA}.lead_relatorios WHERE id = v_id;",
+        what="DELETE of a generated lead report",
+        rationale="A generated report is never deleted: events and deliveries reference it and it is the audit of what was read.",
+    ),
+    _lead_rel_probe(
+        probe_id="lead_relatorio_eventos.update_refused", guard_name="lead_relatorio_eventos_append_only", fragment="append-only",
+        setup_and_op=_LEAD_EVT_ROW + f"\n    UPDATE {_SW_SCHEMA}.lead_relatorio_eventos SET resultado = 'x' WHERE id = v_id;",
+        what="UPDATE of a lead report event",
+        rationale="The report event log is append-only: who generated, delivered or failed is history, never edited.",
+    ),
+    _lead_rel_probe(
+        probe_id="lead_relatorio_eventos.delete_refused", guard_name="lead_relatorio_eventos_append_only", fragment="append-only",
+        setup_and_op=_LEAD_EVT_ROW + f"\n    DELETE FROM {_SW_SCHEMA}.lead_relatorio_eventos WHERE id = v_id;",
+        what="DELETE of a lead report event",
+        rationale="The report event log is append-only: who generated, delivered or failed is history, never erased.",
+    ),
+    _lead_rel_probe(
+        probe_id="lead_relatorios.periodo_ordenado_check", guard_name="lead_relatorios_periodo_ordenado",
+        fragment='constraint "lead_relatorios_periodo_ordenado"',
+        setup_and_op=(
+            f"    {_LEAD_REL_INSERT}\n"
+            "    VALUES (v_id, gen_random_uuid(), 'personalizado', DATE '2026-02-01', DATE '2026-01-01', '{}'::jsonb, 'manual');"
+        ),
+        what="INSERT of a report whose period ends before it starts",
+        rationale="A report period must not end before it starts (the computation and every comparison window assume it).",
+    ),
+    _lead_rel_probe(
+        probe_id="lead_relatorios.agendado_unico", guard_name="uq_sw_lead_relatorios_agendado",
+        fragment="uq_sw_lead_relatorios_agendado",
+        setup_and_op=(
+            f"    {_LEAD_REL_INSERT}\n"
+            "    VALUES (gen_random_uuid(), v_id, 'mensal', DATE '2026-01-01', DATE '2026-01-31', '{}'::jsonb, 'agendado');\n"
+            f"    {_LEAD_REL_INSERT}\n"
+            "    VALUES (gen_random_uuid(), v_id, 'mensal', DATE '2026-01-01', DATE '2026-01-31', '{}'::jsonb, 'agendado');"
+        ),
+        what="second scheduled report for the same org, kind and period",
+        rationale="A restarted or misfired job must find the run it already made, never produce (and deliver) a second one.",
+    ),
+)
+
+
 DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
+    *_LEAD_RELATORIOS_PROBES,
     *_MATRICULA_PROBES,
     _ASSISTANT_EVENTOS_APPEND_ONLY_PROBE,
     _ASSISTANT_RESPOSTAS_EVENTOS_APPEND_ONLY_PROBE,
