@@ -869,6 +869,19 @@ def montar_contexto(
         "preco": d.valor_negociado,
         "parcelas": linhas_parcelas,
         "p_ref": p_ref,
+        # [Migration 422] Deadlines to sign the financing contract and the
+        # escritura (same marco vocabulary as the parcelas); "" = not set,
+        # the template omits the paragraph.
+        "prazos": {
+            "financiamento": _prazo_marco_frase(
+                termos.financiamento_prazo_marco, termos.financiamento_prazo_dias,
+                termos.financiamento_prazo_data,
+            ) if sw["tem_financiamento"] else "",
+            "escritura": _prazo_marco_frase(
+                termos.escritura_prazo_marco, termos.escritura_prazo_dias,
+                termos.escritura_prazo_data,
+            ),
+        },
         "confissao": {
             "parcelas_nums": juntar([nums[p.id] for p in confissao_parcelas]),
             "total": sum((p.valor for p in confissao_parcelas), Decimal("0")),  # type: ignore[misc]
@@ -929,6 +942,13 @@ def montar_contexto(
             for t in d.testemunhas
         ],
     }
+
+
+def _prazo_marco_frase(marco: Optional[str], dias: Optional[int], data: Optional[date]) -> str:
+    """A termos deadline (migration 422) as printed, or "" when unset."""
+    if not marco:
+        return ""
+    return frases.marco_prazo_texto(marco, dias, data=data)
 
 
 def snapshot_sha256(d: DadosContrato, politica: Politica, assinatura: date) -> str:

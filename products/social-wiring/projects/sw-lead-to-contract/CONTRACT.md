@@ -436,3 +436,18 @@ Action: **LINK, don't move.**
 - New fields: `especificacoes` (selection, catalogue order, or `null` = legacy) · `especificacoes_versao` · `sugeridas` (`especificacoes.sugerir(switches)` — the selector's default) · `conflitos` (`especificacoes.conflitos`, `[]` in legacy) · `modelo` (`especificacoes.modelo_de(selection)`, else `modelo_derivado`). `modelo_confere` = stored `modelo` == `modelo`.
 - `iniciar` / `gerar` set a generated contract's `modelo` to `modelo` — the selection's label when specs are selected (never overwritten by the data's derivation), `modelo_derivado` in legacy mode.
 - `faltando[].sugestao` (optional, additive; `contrato_gerador/sugestoes_prontidao.py`): a party-qualification falta (`qualificacao.<item_key>`, `onde='partes'`) whose field has a pending, non-compromised document reading (`identidade_extracao_service.sugestoes_pendentes`) carries `{cliente_id, item_key, documento_id, documento_nome, tipo_documento, valor, confianca}`. One mechanism for every identity field; the UI's "Aplicar" posts the existing `POST /api/clientes/{cliente_id}/documentos/{documento_id}/extracao/confirmar` `{item_key}` (provenance = that document, confirmed by the user) and re-reads the readiness. A derived value (`genero_derivado`) is still never auto-written. `faltando[].sugestoes[].tipo_documento` is a tipo key and `rotulo` its label — the FE renders the label, never the key.
+
+## §11 · Marcos de vencimento — one "when" vocabulary (owner 2026-12-11)
+
+### 11.1 Vocabulary (`card_hub/marcos_prazo.py`, the ONE copy)
+- `MARCOS_PRAZO` = `data` · `assinatura_contrato_particular` · `apresentacao_boleto_financiamento` · `assinatura_contrato_financiamento` · `assinatura_escritura`; pt-BR labels `ROTULOS`, served as `termos_opcoes.marcos_prazo` (`[{chave, rotulo, aceita_prazo_dias}]`). `MarcoPrazo` (Literal) is the HTTP type; no DB CHECK (same reason as migration 294: the service + the Literal enforce it).
+- "Em X dias corridos" = an event marco + `*_prazo_dias` (the posse `*_prazo_dias` + `*_marco` shape); `0`/absent = on the event itself.
+
+### 11.2 Where it applies (migration `vencimento_marcos`)
+- Parcela: `vencimento_marco` + `vencimento_prazo_dias` (`atendimento_negociacao_parcelas`); a parcela with a date and no marco reads as `data` (backfilled). An event marco refuses a date (400, field `vencimento`) and the `mes` precision; dias on `data` → 400.
+- Termos: `financiamento_prazo_{marco,dias,data}` and `escritura_prazo_{marco,dias,data}`; `marcos_prazo.validar` (named 400s); a deadline cannot be its own marco (financing deadline at the financing signature, escritura at the escritura).
+- Aditivo parcelas: not yet (open question).
+
+### 11.3 Contract text (`contrato_gerador`)
+- `frases.marco_prazo_texto` prints every marco in pt-BR ("na apresentação do boleto do financiamento", "em até 30 (trinta) dias corridos a contar da assinatura da Escritura Pública de Compra e Venda", "em dd/mm/aaaa"). An intermediária at the financing signature with no dias in a financed deal keeps the canonical "…previsto para quitação da Parcela N".
+- The two deadlines print as paragraphs of the price clause (`contexto["prazos"]`); the financing one only when the deal is financed. Readiness bloqueios: `MARCO_CITA_FINANCIAMENTO` (a financing marco without financing), `PRAZO_FINANCIAMENTO_SEM_FINANCIAMENTO`, `PRAZO_ESCRITURA_CITA_FINANCIAMENTO`.

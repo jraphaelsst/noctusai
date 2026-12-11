@@ -19,6 +19,8 @@ from pydantic import Field, field_validator, model_validator
 
 from noctusai_lib.api import StrictHttpModel
 
+from app.modules.card_hub.marcos_prazo import MarcoPrazo
+
 # The card's generic bodies are the seed's (`noctusai_lib.domain.card_hub`,
 # lifted from this file — wave A, 2026-09-22). Re-exported so this module stays
 # the one place the card_hub routes' bodies are importable from. The two
@@ -515,6 +517,11 @@ class ParcelaCreateBody(StrictHttpModel):
     #: [Migration 294] 'mes' = only year+month of `vencimento` is meaningful
     #: ("prazo máximo de pagamento até maio de 2027").
     vencimento_precisao: Optional[Literal["dia", "mes"]] = None
+    #: [Migration 422] WHEN it is due, from the ONE marco vocabulary
+    #: (`marcos_prazo`): 'data' (= `vencimento`) or an event ("na assinatura
+    #: da escritura"), plus N dias corridos counted from that event.
+    vencimento_marco: Optional[MarcoPrazo] = None
+    vencimento_prazo_dias: Optional[int] = None
     evento: Optional[str] = Field(default=None, max_length=200)
     forma_pagamento: Optional[str] = Field(
         default=None, max_length=FORMA_PAGAMENTO_MAX_LENGTH
@@ -552,6 +559,11 @@ class ParcelaPatchBody(StrictHttpModel):
     #: [Migration 294] 'mes' = only year+month of `vencimento` is meaningful
     #: ("prazo máximo de pagamento até maio de 2027").
     vencimento_precisao: Optional[Literal["dia", "mes"]] = None
+    #: [Migration 422] WHEN it is due, from the ONE marco vocabulary
+    #: (`marcos_prazo`): 'data' (= `vencimento`) or an event ("na assinatura
+    #: da escritura"), plus N dias corridos counted from that event.
+    vencimento_marco: Optional[MarcoPrazo] = None
+    vencimento_prazo_dias: Optional[int] = None
     evento: Optional[str] = Field(default=None, max_length=200)
     forma_pagamento: Optional[str] = Field(
         default=None, max_length=FORMA_PAGAMENTO_MAX_LENGTH
@@ -753,6 +765,17 @@ class TermosNegocioPutBody(StrictHttpModel):
     #: [Migration 207] Per-deal override of the office's daily posse fine
     #: (BRL); absent/null = the office default. Must be > 0 (named 400).
     posse_multa_diaria: Optional[Decimal] = None
+
+    #: [Migration 422] Deadline to sign the financing contract / the
+    #: escritura — the SAME marco vocabulary as a parcela's due date: a marco,
+    #: N dias corridos from it, or (marco 'data') a fixed date. Named 400s
+    #: (`marcos_prazo.validar`), not 422s.
+    financiamento_prazo_marco: Optional[MarcoPrazo] = None
+    financiamento_prazo_dias: Optional[int] = None
+    financiamento_prazo_data: Optional[date] = None
+    escritura_prazo_marco: Optional[MarcoPrazo] = None
+    escritura_prazo_dias: Optional[int] = None
+    escritura_prazo_data: Optional[date] = None
 
 
 class EmpresaManualCreateBody(StrictHttpModel):

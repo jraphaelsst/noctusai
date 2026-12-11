@@ -29,6 +29,7 @@ from noctusai_lib.integrations.documents.nacionalidade import (
 from noctusai_lib.primitives import identificador
 from noctusai_lib.primitives.accents import fold_accents
 
+from app.modules.card_hub import marcos_prazo
 from app.modules.card_hub.contrato_gerador.extenso import brl_por_extenso
 from app.modules.card_hub.contrato_gerador.concordancia import (
     Concordancia,
@@ -743,9 +744,69 @@ def _evento_e_do_financiamento(evento: str) -> bool:
     return "financ" in evento.lower()
 
 
+#: [Migration 422] The marco vocabulary's CONTRACT wording (the option labels
+#: live in `marcos_prazo.ROTULOS`). Genitive form, read after "a contar" /
+#: "da", same register as `posse_marco_texto` ("da assinatura do presente
+#: contrato"). The printed instrument IS the contrato particular.
+_MARCO_GENITIVO: dict[str, str] = {
+    marcos_prazo.MARCO_CONTRATO_PARTICULAR: "da assinatura do presente contrato",
+    marcos_prazo.MARCO_BOLETO_FINANCIAMENTO: "da apresentação do boleto do financiamento",
+    marcos_prazo.MARCO_CONTRATO_FINANCIAMENTO: "da assinatura do Contrato de Financiamento Imobiliário",
+    marcos_prazo.MARCO_ESCRITURA: "da assinatura da Escritura Pública de Compra e Venda",
+}
+#: At the marco itself (prazo null/0) — "na assinatura …", the corpus' own
+#: "por ocasião da assinatura do Contrato de Financiamento Imobiliário".
+_MARCO_NO_ATO: dict[str, str] = {
+    marcos_prazo.MARCO_CONTRATO_PARTICULAR: "no ato da assinatura do presente contrato",
+    marcos_prazo.MARCO_BOLETO_FINANCIAMENTO: "na apresentação do boleto do financiamento",
+    marcos_prazo.MARCO_CONTRATO_FINANCIAMENTO: "por ocasião da assinatura do Contrato de Financiamento Imobiliário",
+    marcos_prazo.MARCO_ESCRITURA: "por ocasião da assinatura da Escritura Pública de Compra e Venda",
+}
+
+
+def marco_prazo_texto(
+    marco: str,
+    prazo_dias: Optional[int] = None,
+    *,
+    data: Optional[date] = None,
+    precisao: str = "dia",
+) -> str:
+    """WHEN something happens, from the ONE marco vocabulary (migration 422):
+    a fixed date ("em 05/09/2026" / "até maio de 2027"), at an event ("na
+    apresentação do boleto do financiamento"), or N dias corridos from it
+    ("em até 30 (trinta) dias corridos a contar da assinatura da Escritura
+    Pública de Compra e Venda"). Gated by `derivacao`: a 'data' marco has its date."""
+    if marco == marcos_prazo.MARCO_DATA:
+        if data is None:
+            raise ValueError("marco_prazo_texto: marco 'data' exige a data (o gate garante)")
+        if precisao == "mes":
+            return f"até {mes_ano_por_extenso(data)}"
+        return f"em {formatar_data_br(data)}"
+    if marco not in _MARCO_GENITIVO:
+        raise ValueError(f"marco_prazo_texto: marco desconhecido {marco!r} (o gate garante)")
+    if not prazo_dias:
+        return _MARCO_NO_ATO[marco]
+    return f"em até {dias_por_extenso(prazo_dias)} a contar {_MARCO_GENITIVO[marco]}"
+
+
 def _momento_parcela(p: Parcela, *, tem_financiamento: bool, ref_financiamento: str) -> str:
-    """WHEN a parcela is paid — its date, the financing contract (an
-    intermediária in a financed deal), or the agreed evento."""
+    """WHEN a parcela is paid — its date, its marco (migration 422), the
+    financing contract (an intermediária in a financed deal), or the agreed
+    evento."""
+    marco = p.vencimento_marco
+    if marco in marcos_prazo.MARCOS_EVENTO:
+        if (
+            marco == marcos_prazo.MARCO_CONTRATO_FINANCIAMENTO
+            and not p.vencimento_prazo_dias
+            and p.tipo == "intermediaria"
+            and tem_financiamento
+        ):
+            # The canonical financed-deal wording also names the parcela it settles.
+            return (
+                "por ocasião da assinatura do Contrato de Financiamento Imobiliário, "
+                f"previsto para quitação da Parcela {ref_financiamento}"
+            )
+        return marco_prazo_texto(marco, p.vencimento_prazo_dias)
     if p.vencimento and p.vencimento_precisao == "mes":
         return f"com prazo máximo de pagamento até {mes_ano_por_extenso(p.vencimento)}"
     if p.vencimento:
