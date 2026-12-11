@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const api = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock("@/lib/api", () => ({ api }));
+// The conversion funnel has its own suite (FunilConversao.test.tsx); this page test stubs it rather than shaping its payload.
+vi.mock("@/components/julia/painel/FunilConversao", () => ({ FunilConversao: () => <div data-testid="funil-stub" /> }));
 vi.mock("recharts", async () => {
   const React = await import("react");
   const Nil = () => null;
