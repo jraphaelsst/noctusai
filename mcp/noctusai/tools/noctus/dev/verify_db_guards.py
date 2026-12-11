@@ -15484,7 +15484,228 @@ _PRE_VENDA_PROBES: tuple[GuardProbe, ...] = (
 )
 
 
+# --- agents 100 (Bia v0 S6): conversations per user, deferred approvals, proposals, per-agent cost ----------------------
+# Every probe self-provisions a throwaway agent + private conversation inside the rolled-back transaction, then attempts the
+# forbidden operation. `migrations=("100_...",)` parks them as pending_migration until 100 is applied (never a false red).
+_BIA_MIGRATIONS = ("100_bia_v0_schema.sql",)
+_BIA_HASH = "'" + "a" * 64 + "'"
+_BIA_SETUP = f"""
+  v_org uuid := gen_random_uuid();
+  v_u1 uuid := gen_random_uuid();
+  v_u2 uuid := gen_random_uuid();
+  v_agent uuid;
+  v_c uuid;
+  v_x uuid;"""
+_BIA_PROVISION = f"""
+  IF to_regclass('{_AGENTS_SCHEMA}.bia_propostas') IS NULL THEN
+    RAISE EXCEPTION 'NOC_PROBE:pending: {_AGENTS_SCHEMA}.bia_propostas does not exist (migration 100 not applied)';
+  END IF;
+  INSERT INTO {_AGENTS_SCHEMA}.agents (org_id, key, nome, runtime, ativo) VALUES (v_org, 'noc-probe-bia', 'Probe', 'llm', true)
+  RETURNING id INTO v_agent;
+  INSERT INTO {_AGENTS_SCHEMA}.conversations (org_id, agent_id, owner_user_id, titulo, privada_ao_dono)
+  VALUES (v_org, v_agent, v_u1, 'noc probe', true) RETURNING id INTO v_c;"""
+
+
+def _bia_probe(*, probe_id: str, guard_name: str, fragment: str, op_sql: str, permitted: str, rationale: str) -> GuardProbe:
+    return GuardProbe(
+        id=probe_id,
+        product="agents",
+        schema=_AGENTS_SCHEMA,
+        guard_name=guard_name,
+        kind="write_refusal",
+        migrations=_BIA_MIGRATIONS,
+        rationale=rationale,
+        sql=_do_block(f"""
+DECLARE{_BIA_SETUP}
+BEGIN{_BIA_PROVISION}
+  BEGIN
+    {op_sql.strip()}
+    RAISE EXCEPTION 'NOC_PROBE:permitted: {permitted} - the guard did not fire';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
+      RAISE;
+    ELSIF SQLERRM LIKE '%{fragment}%' THEN
+      RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
+    ELSE
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
+    END IF;
+  END;
+END;
+"""),
+    )
+
+
+_BIA_PROPOR = (
+    f"PERFORM {_AGENTS_SCHEMA}.bia_aprovacao_propor(v_org, v_u1, v_c, 'nota', '{{\"texto\": \"x\"}}'::jsonb, {_BIA_HASH}, 'r');"
+)
+_BIA_PROPOSTA_INS = (
+    f"INSERT INTO {_AGENTS_SCHEMA}.bia_propostas (org_id, origem, observacao, numeros, fontes, sugestao, impacto, se_recusar, chave_tema) "
+    "VALUES (v_org, 'resumo_diario', 'o', '[{\"rotulo\": \"x\"}]', '[{\"tipo\": \"f\"}]', 's', 'i', 'n', 'noc-probe-tema')"
+)
+
+# (table, SQL that makes one row exist in it, the UPDATE to attempt) -- each table has its own rendered
+# guard_<table>_append_only (guc_carveout_guard_sql); the erase path is the only DELETE it allows.
+_BIA_APPEND_ONLY: tuple[tuple[str, str, str], ...] = (
+    ("conversa_eventos", "", "UPDATE {s}.conversa_eventos SET tipo = 'arquivada' WHERE conversa_id = v_c;"),
+    (
+        "conversa_avaliacoes",
+        "INSERT INTO {s}.conversa_avaliacoes (org_id, conversa_id, usuario_id, nota, motivo) VALUES (v_org, v_c, v_u1, 5, 'concluido');",
+        "UPDATE {s}.conversa_avaliacoes SET nota = 1 WHERE conversa_id = v_c;",
+    ),
+    (
+        "approval_eventos",
+        f"{_BIA_PROPOR}",
+        "UPDATE {s}.approval_eventos SET tipo = 'recusada' WHERE org_id = v_org;",
+    ),
+    (
+        "bia_proposta_eventos",
+        f"{_BIA_PROPOSTA_INS};",
+        "UPDATE {s}.bia_proposta_eventos SET tipo = 'expirada' WHERE org_id = v_org;",
+    ),
+    (
+        "bia_aviso_eventos",
+        "PERFORM {s}.bia_aviso_registrar(v_org, 'noc probe', NULL, 'sinalizar_melhoria', 'obs', 'noc-probe');",
+        "UPDATE {s}.bia_aviso_eventos SET tipo = 'entregue' WHERE org_id = v_org;",
+    ),
+    (
+        "agente_custos",
+        "INSERT INTO {s}.agente_custos (org_id, agent_key, origem, correlation_id, modelo, custo_usd) VALUES (v_org, 'noc-probe-bia', 'turno', 'noc-probe-ao', 'm', 1);",
+        "UPDATE {s}.agente_custos SET custo_usd = 0 WHERE org_id = v_org;",
+    ),
+    (
+        "agente_orcamento_eventos",
+        "PERFORM {s}.agente_orcamento_marcar(v_org, 'noc-probe-bia', 'aviso', 16, 20);",
+        "UPDATE {s}.agente_orcamento_eventos SET custo_usd = 0 WHERE org_id = v_org;",
+    ),
+    (
+        "bia_configuracao_eventos",
+        "INSERT INTO {s}.bia_configuracoes (org_id, ligada) VALUES (v_org, true);",
+        "UPDATE {s}.bia_configuracao_eventos SET tipo = 'desligada' WHERE org_id = v_org;",
+    ),
+    (
+        "agent_message_feedback",
+        "INSERT INTO {s}.messages (org_id, conversation_id, role, texto, usuario_dono) VALUES (v_org, v_c, 'assistant', 'r', v_u1) RETURNING id INTO v_x;\n"
+        "    INSERT INTO {s}.agent_message_feedback (org_id, message_id, nota, user_id, origem) VALUES (v_org, v_x, 'like', v_u1, 'assistant');",
+        "UPDATE {s}.agent_message_feedback SET nota = 'dislike' WHERE message_id = v_x;",
+    ),
+)
+
+def _bia_append_only_probe(table: str, *, guard_name: str) -> GuardProbe:
+    setup, update = next((su, up) for t, su, up in _BIA_APPEND_ONLY if t == table)
+    return _bia_probe(
+        probe_id=f"agents.bia.{table}.append_only",
+        guard_name=guard_name,  # a literal at every call site: the keeper reads guard_name as data (ast)
+        fragment="append-only",
+        op_sql=(setup.replace("{s}", _AGENTS_SCHEMA) + "\n    " if setup else "") + update.replace("{s}", _AGENTS_SCHEMA),
+        permitted=f"UPDATE on the append-only {table} succeeded",
+        rationale=f"EOA: {table} is an immutable record (who/when/what); an UPDATE would rewrite history. Only the erasure path (GUC) may delete.",
+    )
+
+
+_AGENTS_BIA_PROBES: tuple[GuardProbe, ...] = (
+    _bia_append_only_probe("conversa_eventos", guard_name="guard_conversa_eventos_append_only"),
+    _bia_append_only_probe("conversa_avaliacoes", guard_name="guard_conversa_avaliacoes_append_only"),
+    _bia_append_only_probe("approval_eventos", guard_name="guard_approval_eventos_append_only"),
+    _bia_append_only_probe("bia_proposta_eventos", guard_name="guard_bia_proposta_eventos_append_only"),
+    _bia_append_only_probe("bia_aviso_eventos", guard_name="guard_bia_aviso_eventos_append_only"),
+    _bia_append_only_probe("agente_custos", guard_name="guard_agente_custos_append_only"),
+    _bia_append_only_probe("agente_orcamento_eventos", guard_name="guard_agente_orcamento_eventos_append_only"),
+    _bia_append_only_probe("bia_configuracao_eventos", guard_name="guard_bia_configuracao_eventos_append_only"),
+    _bia_append_only_probe("agent_message_feedback", guard_name="guard_agent_message_feedback_append_only"),
+    _bia_probe(
+        probe_id="agents.bia.conversation_owner_binding",
+        guard_name="uq_agents_conversations_id_owner",
+        fragment="violates foreign key constraint",
+        op_sql=f"INSERT INTO {_AGENTS_SCHEMA}.conversa_eventos (org_id, conversa_id, usuario_id, tipo) VALUES (v_org, v_c, v_u2, 'arquivada');",
+        permitted="an event naming another user as the conversation owner was inserted",
+        rationale="(id, owner_user_id) is the target of the composite FKs binding events/messages/ratings to the conversation's real owner; a foreign owner must be refused (the unique index is what makes that FK possible).",
+    ),
+    _bia_probe(
+        probe_id="agents.bia.owner_never_changes",
+        guard_name="bia_guard_conversa_dono",
+        fragment="keeps its owner",
+        op_sql=f"UPDATE {_AGENTS_SCHEMA}.conversations SET owner_user_id = v_u2 WHERE id = v_c;",
+        permitted="the owner of a private conversation was reassigned",
+        rationale="Per-user isolation: a private Bia conversation never changes hands.",
+    ),
+    _bia_probe(
+        probe_id="agents.bia.message_client_id_unique",
+        guard_name="uq_agents_messages_cliente_id",
+        fragment="uq_agents_messages_cliente_id",
+        op_sql=(
+            f"INSERT INTO {_AGENTS_SCHEMA}.messages (org_id, conversation_id, role, texto, usuario_dono, mensagem_cliente_id) "
+            "VALUES (v_org, v_c, 'user', 'a', v_u1, 'd1000000-0000-4000-8000-000000000001');\n"
+            f"    INSERT INTO {_AGENTS_SCHEMA}.messages (org_id, conversation_id, role, texto, usuario_dono, mensagem_cliente_id) "
+            "VALUES (v_org, v_c, 'user', 'b', v_u1, 'd1000000-0000-4000-8000-000000000001');"
+        ),
+        permitted="two messages with the same browser message id were accepted",
+        rationale="The browser's own message id makes a double send a duplicate instead of two turns.",
+    ),
+    _bia_probe(
+        probe_id="agents.bia.message_carries_owner",
+        guard_name="bia_guard_mensagem_dono",
+        fragment="carries its owner",
+        op_sql=f"INSERT INTO {_AGENTS_SCHEMA}.messages (org_id, conversation_id, role, texto) VALUES (v_org, v_c, 'user', 'x');",
+        permitted="a message of a private conversation without its owner was inserted",
+        rationale="A message of a private conversation must say whose it is, so no read path can return it to another user.",
+    ),
+    _bia_probe(
+        probe_id="agents.bia.approval_one_pending_card",
+        guard_name="uq_agents_approvals_diferida_pendente",
+        fragment="uq_agents_approvals_diferida_pendente",
+        op_sql=_BIA_PROPOR + "\n    " + _BIA_PROPOR,
+        permitted="two identical pending confirmation cards were created",
+        rationale="A double 'propor' must not stack two live cards for the same request.",
+    ),
+    _bia_probe(
+        probe_id="agents.bia.approval_state_machine",
+        guard_name="bia_aprovacao_ciclo",
+        fragment="is not allowed",
+        op_sql=(
+            _BIA_PROPOR
+            + f"\n    PERFORM {_AGENTS_SCHEMA}.bia_aprovacao_recusar(v_org, (SELECT id FROM {_AGENTS_SCHEMA}.approvals WHERE conversation_id = v_c AND modo = 'diferida'), v_u1);"
+            + f"\n    UPDATE {_AGENTS_SCHEMA}.approvals SET estado = 'pendente' WHERE conversation_id = v_c AND modo = 'diferida';"
+        ),
+        permitted="a refused confirmation card was reopened",
+        rationale="A decided card is terminal: it cannot be reopened (the single consumption is what the 15-minute confirm relies on).",
+    ),
+    _bia_probe(
+        probe_id="agents.bia.proposal_one_live_per_theme",
+        guard_name="uq_bia_propostas_tema_vivo",
+        fragment="uq_bia_propostas_tema_vivo",
+        op_sql=_BIA_PROPOSTA_INS + ";\n    " + _BIA_PROPOSTA_INS + ";",
+        permitted="two live proposals on the same theme were accepted",
+        rationale="The same theme never has two live proposals; a refusal frees it only as a new row.",
+    ),
+    _bia_probe(
+        probe_id="agents.bia.proposal_state_machine",
+        guard_name="bia_proposta_ciclo",
+        fragment="is not allowed",
+        op_sql=(
+            _BIA_PROPOSTA_INS
+            + f";\n    UPDATE {_AGENTS_SCHEMA}.bia_propostas SET estado = 'aprovada' WHERE org_id = v_org;"
+        ),
+        permitted="a proposal jumped from gerada to aprovada without being presented",
+        rationale="A proposal must be presented before it can be decided; the owner-only flow cannot be skipped.",
+    ),
+    _bia_probe(
+        probe_id="agents.bia.cost_stamp_idempotent",
+        guard_name="uq_agente_custos_chamada",
+        fragment="uq_agente_custos_chamada",
+        op_sql=(
+            f"INSERT INTO {_AGENTS_SCHEMA}.agente_custos (org_id, agent_key, origem, correlation_id, modelo, custo_usd) "
+            "VALUES (v_org, 'noc-probe-bia', 'turno', 'noc-probe-1', 'm', 1);\n"
+            f"    INSERT INTO {_AGENTS_SCHEMA}.agente_custos (org_id, agent_key, origem, correlation_id, modelo, custo_usd) "
+            "VALUES (v_org, 'noc-probe-bia', 'turno', 'noc-probe-1', 'm', 1);"
+        ),
+        permitted="the same model call was stamped twice in the cost ledger",
+        rationale="A retried stamp must not double-count spend against the per-agent monthly cap.",
+    ),
+)
+
+
 DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
+    *_AGENTS_BIA_PROBES,
     *_MATRICULA_PROBES,
     _ASSISTANT_EVENTOS_APPEND_ONLY_PROBE,
     _ASSISTANT_RESPOSTAS_EVENTOS_APPEND_ONLY_PROBE,
