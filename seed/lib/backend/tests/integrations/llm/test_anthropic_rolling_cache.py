@@ -27,6 +27,15 @@ def _breakpoints(payload: dict) -> int:
     return n
 
 
+def _norm_content(messages):
+    """A string content IS a single text block (the API's own shorthand): compare the two forms as one."""
+    out = copy.deepcopy(messages)
+    for m in out:
+        if isinstance(m.get("content"), str):
+            m["content"] = [{"type": "text", "text": m["content"]}]
+    return out
+
+
 def _strip(obj):
     """The prefix as the cache sees it: breakpoint markers do not count toward the hash."""
     o = copy.deepcopy(obj)
@@ -80,4 +89,4 @@ def test_prefix_up_to_the_previous_breakpoint_is_byte_identical_on_the_next_call
     assert json.dumps(_strip(p1["tools"] if "tools" in p1 else [])) == json.dumps(_strip(p2["tools"]))
     assert json.dumps(_strip(p1["system"])) == json.dumps(_strip(p2["system"]))
     n = len(p1["messages"])
-    assert json.dumps(_strip(p1["messages"])) == json.dumps(_strip(p2["messages"][:n]))
+    assert json.dumps(_strip(_norm_content(p1["messages"]))) == json.dumps(_strip(_norm_content(p2["messages"][:n])))
