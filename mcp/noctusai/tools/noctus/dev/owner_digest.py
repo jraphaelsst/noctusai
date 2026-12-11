@@ -92,7 +92,8 @@ def _default_notes() -> dict[str, str]:
 
 def owner_digest(*, hours: float = 24, ref: str = "origin/dev", root: Path | None = None, now: datetime | None = None,
                  notes: Callable[[], dict[str, str]] | None = None,
-                 decisions: Callable[[], list[dict]] | None = None) -> dict[str, Any]:
+                 decisions: Callable[[], list[dict]] | None = None,
+                 held: Callable[[], dict[str, Any] | None] | None = None) -> dict[str, Any]:
     if not isinstance(hours, (int, float)) or hours <= 0:
         return {"ok": False, "status": "error", "error": f"hours must be a positive number; got {hours!r}"}
     if ref.startswith("-"):
@@ -165,10 +166,13 @@ def owner_digest(*, hours: float = 24, ref: str = "origin/dev", root: Path | Non
             why = c["how_it_works_now"] or _short(c["why"]) or "; ".join(c["decisions"]) or "; ".join(c["refs"])
             lines.append(f"- {c['what']}" + (f" → {why}" if why else ""))
         lines.append("")
+    held_row = source("auto-cut hold", held, None) if held is not None else None
+    if held_row:  # a range the risk-judged cut is HOLDING for the owner (release-steward.md § 10)
+        lines.append(f"**Held for you**\n- {held_row['line']}\n")
     if not areas_out:
         lines.append(f"Nothing landed in the last {hours:g} hours" + (f" ({housekeeping} housekeeping commits)." if housekeeping else "."))
     return {"ok": True, "status": "ok" if areas_out else "empty", "since": since.isoformat(), "until": now.isoformat(),
-            "areas": areas_out, "housekeeping": housekeeping, "warnings": warnings,
+            "areas": areas_out, "housekeeping": housekeeping, "warnings": warnings, "held": held_row,
             "markdown": "\n".join(lines).strip(),
             "next": "A draft: rewrite it in the owner's plain language (no file names or jargon) before sending it."}
 
@@ -186,7 +190,8 @@ def register(server) -> None:
         ),
     )
     def _owner_digest(hours: float = 24, ref: str = "origin/dev") -> dict:
-        return owner_digest(hours=hours, ref=ref)
+        from .auto_cut import held_state
+        return owner_digest(hours=hours, ref=ref, held=held_state)
 
 
 __all__ = ["area_of", "owner_digest", "register"]

@@ -506,12 +506,73 @@ Telemetry: `remote_run` rows carry `api_calls` + `rate_remaining_*` (`ci_verdict
 
 **What still relies on a person:** the steward must actually SendMessage the line and run `op=sent` (the Stop hook forces it, it cannot do it); `sent` is attested, not verified; a deploy made outside `deploy_image` is caught only by the audit. **Never again answer a missed notice with a reminder: check the mechanism fired** (`action=notices`).
 
+## 10 · The risk-judged cut and the escalation rubric (owner, 2026-12-11)
+
+**Why.** Landed -> deployed took a median 26.8 h (p90 106.8 h, 2-4 manual cuts a day) while the prod image builds in 10-15 min:
+the wait was the owner's ask, not the machinery. The owner, 2026-12-11: *"not whatever, brother. but we have enough knowledge to
+judge on the process... im not loosening the leash, im just impatient with rookie decisions freezing the process that is much
+bigger. most of these questions the queue stopped for could have being answered without me."* So the leash gets a shape: a
+range that is low-risk by construction reaches prod without the ask; everything else keeps the old rule.
+
+**Triad (one change).**
+
+| Leg | What | Where |
+|---|---|---|
+| **Construction** | `release_risk.classify`: a PURE function from the landed range `prod..<candidate>` (paths, added lines, commit metadata) to tier `auto` or `owner` with the reasons. `auto_cut` runs on the steward's tick: tier `auto` + a clean `predeploy_check` for every changed product => `bless` -> `promote` -> (when the prod build is green) `deploy_image` per changed product, whose auto-rollback is the net and whose `record_deploy_outcomes` queues the existing DEPLOYED notices. Tier `owner` HOLDS the range. | `tools/noctus/dev/release_risk.py` · `auto_cut.py` · `steward_feed.BackgroundAutoCut` (the watch's `autocut_fn`) |
+| **Backstop** | Fail-closed everywhere: an unknown path, an unreadable catalog or range, an empty range, a missing predeploy result is `owner`. Bless picks its own target at confirm time, so a bless that lands a different sha than the one judged is never promoted (`AUTO-CUT-ABORTED`) and is re-judged from scratch next tick. Any failed deploy PAUSES the auto-cut until `--auto-cut resume`. Kill switch: `NOCTUS_AUTO_CUT=off` or the file `~/.noctus/auto-cut.off`. Only the lease-holding steward can run a confirm tick. | `auto_cut.AutoCut` |
+| **Telemetry** | One `release-escalations.ndjson` row (`~/.noctus/`) per hold and per question taken to the owner, with its category and whether the rubric owns it (`rubric_owner`). `--release-escalation report` lists the questions the rubric says were NOT the owner's. | `release_escalations.py` · MCP `noctus.dev.release_escalation` |
+
+**What makes a range `owner`** (reason code -> rubric category; each path set is derived from its catalog where one exists):
+
+| Reason | Trigger | Derived from |
+|---|---|---|
+| `migration` | a migration file added/changed/deleted in an AWAKE product | `migrations/*.sql` shape (the one `release_steward` + `access_tier_guard` use) |
+| `exposure_surface` | prod compose, tunnel ingress, `build-and-push.sh` | `compliance._PROD_COMPOSE_REL/_PROD_INGRESS_REL/_PROD_BUILD_PUSH_REL` |
+| `access_tier_registry` | the access-tier registry, its baselines, `deploy/consent/` | `access_tiers.REGISTRY_REL` |
+| `new_route` | an added route decorator or `include_router` in backend code | `access_tier_guard._ROUTE_RE` (tier changes live in the registry path above) |
+| `money` / `auth_legal` / `outbound_messages` | billing, credits, checkout, wallet...; auth, SSO, RLS, consent, legal...; WhatsApp, email, notifications... (non-test, non-doc paths) | the one hand list, in `release_risk.py` (no catalog names "money paths"; conservative on purpose) |
+| `data_deletion` | an added `.delete(` / `DELETE FROM` / `DROP` / `TRUNCATE` / `rmtree` in backend code | added lines of the diff |
+| `infra_config` | `deploy/`, `.github/`, compose, Dockerfiles, `.env*`, `scripts/infra/` | path shape |
+| `commit_marked_owner` | a `Release-Tier: owner` trailer (any author can set it) or a breaking-change mark | commit metadata |
+| `unclassified` | a path no rule knows, an unreadable catalog/range, an empty range | fail-closed |
+| `predeploy_not_clean` | `predeploy_check` is not `ready` for a changed product (unmeasured counts) | `auto_cut.decide` |
+
+Asleep products (not in `deploy/fleet/active-scope.txt`) are skipped: zero work, no image. The changed products come from
+`ci_scope.classify` (a `seed/` change rebuilds every product in `build-scope.txt`). A docs/tests/tooling-only range is `auto` with
+no image to deploy.
+
+**Held ranges, and main being linear.** `main` is linear and `promote` ships ALL of `prod..main`, so one `owner` commit holds every
+commit behind it. The hold is NOT reordered around (no prefix cut, no cherry-picking past it): the held line says so
+(`main is linear: N later auto-tier commit(s) wait behind <sha> (history is not reordered)`). It goes, one line per distinct hold,
+to the steward watch (`AUTO-CUT-HELD ...`), `release_steward action=inbox` (`auto_cut_held`) and the owner digest ("Held for
+you"); a hold also writes one escalation row. The owner's ask releases it exactly as before (`bless` -> `promote` -> `deploy_image`).
+
+**Cadence.** At most one cut per 30 min; commits landing meanwhile batch into the next cut. A tick is two-phase (the image is
+built by CI after `promote`): `idle -> cut (bless + promote) -> building -> deploy changed products -> idle`; a build that is red
+or over 90 min pauses. The watch runs the tick as a detached child every 5 min (`steward_feed.real_autocut_fn`); `cli.py
+--auto-cut tick [--auto-cut-confirm]` runs it by hand (dry unless confirm).
+
+**Escalation rubric: whose question is it?** The OWNER's: **money** (prices, billing, credits, checkout), **prod schema/data**
+(migrations, deleting or rewriting user data), **messages to people** (WhatsApp/email behaviour), **new exposure surfaces**
+(a route tier, a new public route, a new product on the fleet), **legal/consent** (auth, consent, terms, privacy), **product
+scope** (what the product should do). EVERYTHING ELSE is the steward's or the agent's, decided from evidence, policy or precedent,
+logged with `noctus.dev.decision_log` (tier `notify`), and it never stalls the queue: which of two equivalent fixes, whether a
+red is a flake, which order to land in, how to word a notice, whether a test is redundant, a rebase conflict in derived files.
+**Every time you do take a question to the owner, record it first**: `release_steward action=ask ...` and
+`python mcp/noctusai/cli.py --release-escalation record --escalation-category <money|prod_schema_data|messages_to_people|new_exposure_surface|legal_consent|product_scope|other> --escalation-summary "<one line>" [--escalation-slug <slug>]`.
+`other` is allowed on purpose: it is the signal. Review with `--release-escalation report`: each `not_rubric_questions` row is a
+question the steward should have decided itself, or evidence the rubric is missing a category.
+
+**What still relies on a person.** The owner's kill switch and `resume`; the rubric categories are judgement calls (`other` exists so
+a miss is visible, not hidden); the keyword families are conservative by design (a false `owner` costs a held cut, a false `auto` a
+prod incident). Prod-exposure registration of a NEW product stays the owner's decision, unchanged (`prod-exposure-consent.md`).
+
 ## 9 · Related
 
 `KB § PATTERNS/devops/merge-queue.md` (the queue this role feeds; §4 session
 rules) · `KB § PATTERNS/devops/hardware-admission-budget.md` (the machine-wide
 flock-lease pattern this reuses) · `KB § PATTERNS/devops/ship-consent-riders.md`
-§ Concurrent sessions · `KB § PATTERNS/common/self-branching-mode.md` ·
+§ Concurrent sessions · § The standing ask (2026-12-11) · `KB § PATTERNS/common/self-branching-mode.md` ·
 `KB § PATTERNS/common/gate-methodology-sync.md` · `KB § PATTERNS/common/orchestration-family-index.md` ·
 `KB § PATTERNS/architect/orchestration-craft-canon.md` (session↔session peer protocol) ·
 skills `noc-ship` · `noc-self-branch` · `noc-branch-dispatch`.

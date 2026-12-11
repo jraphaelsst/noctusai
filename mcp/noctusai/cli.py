@@ -918,6 +918,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--ac-matrix-range", metavar="GIT_RANGE", default=None, help="With --ac-matrix: git range to read commits from (default: origin/dev commits carrying `Spec: <spec>`).")
     parser.add_argument("--deploy-dora", action="store_true", help="READ-ONLY DORA delivery metrics from the deploys.ndjson ledger (origin/ledgers; one row per confirmed --deploy-image run): deploy frequency per ISO week, change fail rate (rows-only lower bound), lead time commit -> deployed row. status ok | unmeasured | error. MCP: noctus.dev.deploy_dora. KB § PATTERNS/devops/sre-craft-canon.md §8.")
     parser.add_argument("--process-cost", action="store_true", help="READ-ONLY report: findings opened vs closed, wall commits, auto-loaded context (KB § PATTERNS/common/methodology-gc.md).")
+    parser.add_argument("--release-risk", action="store_true", help="READ-ONLY risk tier (auto|owner) of a landed range with the reasons (migration, exposure surface, route, money, auth/legal, outbound messages, data deletion, infra config, unclassified) and the products whose image changes. Fail-closed. Range: --release-risk-base..--release-risk-tip (default origin/prod..origin/main). MCP: noctus.dev.release_risk. KB § PATTERNS/devops/release-steward.md § 10.")
+    parser.add_argument("--release-risk-base", default="origin/prod", help="With --release-risk: range base (default origin/prod).")
+    parser.add_argument("--release-risk-tip", default="origin/main", help="With --release-risk: range tip (default origin/main).")
+    parser.add_argument("--auto-cut", metavar="ACTION", choices=["status", "tick", "resume"], help="The steward's risk-judged cut: tick classifies prod..candidate and, for tier `auto` with a clean predeploy_check, blesses + promotes, then deploys the changed products once the prod image is built (DRY unless --auto-cut-confirm; confirm needs the steward lease). Tier `owner` is HELD with one line. status shows state; resume clears `paused`. Kill switch: NOCTUS_AUTO_CUT=off or ~/.noctus/auto-cut.off. MCP: noctus.dev.auto_cut. KB § PATTERNS/devops/release-steward.md § 10.")
+    parser.add_argument("--auto-cut-confirm", action="store_true", help="With --auto-cut tick: actually bless/promote/deploy (production). Without it, plan only.")
+    parser.add_argument("--release-escalation", metavar="ACTION", choices=["record", "report"], help="Release-lane escalation telemetry: record one row each time a question goes to the owner (--escalation-kind, --escalation-category, --escalation-summary [--escalation-slug]); report counts per category + the questions the rubric does not own. MCP: noctus.dev.release_escalation. KB § PATTERNS/devops/release-steward.md § 10.")
+    parser.add_argument("--escalation-kind", default="question", choices=["question", "hold"], help="With --release-escalation record.")
+    parser.add_argument("--escalation-category", default="other", help="With --release-escalation record: money|prod_schema_data|messages_to_people|new_exposure_surface|legal_consent|product_scope|infra_config|unclassified|predeploy_not_clean|process|other.")
+    parser.add_argument("--escalation-summary", default="", help="With --release-escalation record: one line saying what was escalated.")
+    parser.add_argument("--escalation-slug", default=None, help="With --release-escalation record: the request slug it concerns.")
     parser.add_argument("--owner-digest", action="store_true", help="READ-ONLY draft of the owner digest: what landed on origin/dev and why (KB § PATTERNS/common/cognitive-debt.md).")
     parser.add_argument("--owner-digest-hours", type=float, default=24, help="With --owner-digest: window in hours (default 24).")
     parser.add_argument("--deploy-dora-weeks", type=int, default=12, help="With --deploy-dora: window in ISO weeks, current week included (default 12).")
@@ -5560,9 +5570,39 @@ def main():
         from tools.noctus.dev.process_cost import process_cost as _process_cost
         print(json.dumps(_process_cost(), indent=2, default=str, ensure_ascii=False))
         sys.exit(0)  # a report, not a gate
+    elif args.release_risk:
+        import subprocess as _sp
+        from tools.noctus.dev.release_risk import classify_range as _classify_range
+
+        def _g(*a, env_extra=None, stdin=None):
+            _r = _sp.run(["git", *a], capture_output=True, text=True, check=False)  # noqa: S603
+            return _r.returncode, _r.stdout, _r.stderr
+        r = _classify_range(_g, args.release_risk_base, args.release_risk_tip)
+        print(json.dumps(r, indent=2, default=str, ensure_ascii=False))
+        sys.exit(0)  # a report: the tier is the answer, not an exit code
+    elif args.auto_cut:
+        from tools.noctus.dev import auto_cut as _auto_cut
+        _ac = _auto_cut.real_autocut()
+        if args.auto_cut == "status":
+            r = {"ok": True, "state": _auto_cut.State(_auto_cut.steward_dir() / _auto_cut.STATE_FILE).load(), "disabled": _ac.disabled()}
+        elif args.auto_cut == "resume":
+            r = _ac.resume()
+        else:
+            r = {"ok": True, **_ac.tick(confirm=args.auto_cut_confirm)}
+        print(json.dumps(r, indent=2, default=str, ensure_ascii=False))
+        sys.exit(0 if r.get("ok") else 1)
+    elif args.release_escalation:
+        from tools.noctus.dev import release_escalations as _re
+        if args.release_escalation == "record":
+            r = _re.record(args.escalation_kind, args.escalation_category, args.escalation_summary, slug=args.escalation_slug)
+        else:
+            r = _re.report()
+        print(json.dumps(r, indent=2, default=str, ensure_ascii=False))
+        sys.exit(0 if r.get("ok") else 1)
     elif args.owner_digest:
         from tools.noctus.dev.owner_digest import owner_digest as _owner_digest
-        r = _owner_digest(hours=args.owner_digest_hours)
+        from tools.noctus.dev.auto_cut import held_state as _held_state
+        r = _owner_digest(hours=args.owner_digest_hours, held=_held_state)
         print(json.dumps(r, indent=2, default=str, ensure_ascii=False))
         sys.exit(0 if r.get("ok") else 1)
     elif args.deploy_dora:

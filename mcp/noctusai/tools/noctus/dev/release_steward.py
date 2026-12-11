@@ -1146,6 +1146,14 @@ class StewardStore:
                     unsure.append({**r, "evidence": c.get("evidence")})
         return todo, landed, unres, unsure
 
+    @staticmethod
+    def _auto_cut_held() -> dict[str, Any] | None:
+        try:
+            from .auto_cut import held_state
+            return held_state()
+        except Exception:  # noqa: BLE001 - a missing state file is simply no hold; never breaks the inbox
+            return None
+
     def inbox(self, include_done: bool = False) -> dict[str, Any]:
         auto_acked = self.auto_reconcile()
         rows = list(self.requests().values())
@@ -1183,6 +1191,10 @@ class StewardStore:
                      "Every outcome queues its own notice: send it at once, one per event, never batched "
                      "(action=notices)") if pending else "inbox empty",
         }
+        held = self._auto_cut_held()
+        if held:  # the risk-judged cut (auto_cut.py) holds a range for the owner: one line, here and in the owner digest
+            out["auto_cut_held"] = held["line"]
+            out["next"] += f" | {held['line']}"
         if auto_acked:
             out["next"] += (f" | AUTO-RECONCILED {len(auto_acked)} request(s) already in origin/dev as landed "
                             f"({', '.join(r['slug'] for r in auto_acked)}): each has a queued LANDED notice (action=notices)")

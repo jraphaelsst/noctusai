@@ -201,6 +201,7 @@ def register_all(server) -> None:
     from . import absorb_check
     from . import deploy_dora
     from . import owner_digest
+    from . import release_risk, auto_cut, release_escalations
     from . import process_cost
     from . import fold_eval
 
@@ -393,6 +394,9 @@ def register_all(server) -> None:
     absorb_check.register(server)
     deploy_dora.register(server)
     owner_digest.register(server)
+    release_risk.register(server)
+    auto_cut.register(server)
+    release_escalations.register(server)
     process_cost.register(server)
     fold_eval.register(server)
 
