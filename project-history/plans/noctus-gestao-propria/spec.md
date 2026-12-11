@@ -7,6 +7,8 @@
 ---
 
 ## Resumo em uma página
+> 🔴 **Correção do dono (10/12/2026) — vale sobre §1.3 e sobre a decisão 1 da §7.** O painel de controle **não é um módulo nem uma área dentro do Core**: **o Core inteiro, a própria plataforma, vira o painel de controle da Noctus.** A experiência principal do Core para a Noctus passa a ser o painel: a tela inicial é o painel de números, e as seções são os setores da empresa (dinheiro, vendas, clientes e assinaturas, produtos e saúde, marketing, jurídico, processos, KPIs). O que continua igual: (1) por baixo, os setores usam os mesmos órgãos da seed que um cliente recebe, ligados à org real "NoctusAI" (modelo b continua: tudo que for feito para a Noctus é vendável); (2) o lado público e o do cliente no Core (site, login, cadastro, checkout, conta e créditos do cliente) continuam existindo. A rota `/empresa/*` desta spec deixa de ser o destino; o `architect` e o `product-designer` redesenham a navegação do Core em torno do painel.
+
 
 **1. Modelo de tenant: sua hipótese (b) está certa, com dois ajustes.**
 - **Painel de controle (core admin) fica fino:** produtos, orgs, licenças, assinaturas, créditos, saúde por produto e dinheiro *da plataforma inteira* (todas as orgs). É o que só a Noctus-dona-da-plataforma vê.
