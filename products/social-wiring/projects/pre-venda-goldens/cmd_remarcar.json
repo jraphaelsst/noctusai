@@ -17,6 +17,11 @@
                 "chave": "data",
                 "obrigatorio": true,
                 "tipo": "data"
+              },
+              {
+                "chave": "imovel_codigo",
+                "obrigatorio": false,
+                "tipo": "texto"
               }
             ],
             "comando": "marcar_visita",
@@ -250,6 +255,8 @@
         "terminal": false,
         "versao": 3,
         "visita_em": null,
+        "visita_imovel": null,
+        "visitados": [],
         "visitas": 0,
         "volta_em": "2026-12-14"
       }

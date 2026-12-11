@@ -5,13 +5,13 @@
  * "Já tenho notícia" opens the question anyway. Commands with no question are sent straight; the others open their drawer.
  */
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { NextStepCard } from "@noctusai/lib/components";
 
 import { Alerta, Btn, Meta, cx } from "@/processos/components/ui";
 import { fData } from "@/processos/format";
 import { Av } from "@/processos/components/pv";
-import type { Acao, CasoLead } from "../types";
+import type { Acao, CasoLead, FormaPagamento, ImovelDaProposta } from "../types";
+import { PropostasDoLead } from "./PropostasDoLead";
 import { PilulaSituacao, PrazoLead, quando } from "../status";
 import type { Rodar } from "./Gavetas";
 
@@ -25,7 +25,7 @@ export interface Pergunta {
 type Resposta = { chave: string; rotulo: string; principal?: boolean } & (
   | { tipo: "gaveta"; comando: string; inicial?: string }
   | { tipo: "direto"; comando: string; payload?: Record<string, unknown>; aviso: string }
-  | { tipo: "proposta" }
+  | { tipo: "proposta"; imovel?: ImovelDaProposta }
 );
 
 export const emQuando = (iso: string): string => { const q = quando(iso); return q === "hoje" || q === "amanhã" ? q : `em ${q}`; };
@@ -42,6 +42,7 @@ export function perguntaDe(c: CasoLead, forcar: boolean): Pergunta {
     case "conferir":
       return { ...base, titulo: "Em que ponto está?", respostas: [{ chave: "conferir", tipo: "gaveta", comando: "conferir", rotulo: "Dizer em que ponto está", principal: true }] };
     case "proposta":
+      // Several deals may run at the same time: "Fazer outra proposta" lives in the lead's menu and the form asks which property.
       return { eyebrow: "Situação", titulo: "Virou proposta", respostas: [] };
     case "encerrado":
       return { eyebrow: "Situação", titulo: "Encerrado", respostas: [{ chave: "reabrir", tipo: "direto", comando: "reabrir", rotulo: "Reabrir", principal: true, aviso: "Atendimento reaberto." }] };
@@ -69,16 +70,25 @@ export function perguntaDe(c: CasoLead, forcar: boolean): Pergunta {
   // com_corretor, conversando, visitou: what the broker said
   return { ...base, titulo: `O que ${nomeDe(c)} disse?`, respostas: [
     // "Quer fazer proposta": cash, or credit already approved, goes straight to the proposal; otherwise a dialog asks how the person pays.
-    ...(c.situacao === "visitou"
-      ? [c.credito?.aprovado || c.forma_pagamento === "a_vista"
-        ? { chave: "proposta", tipo: "proposta" as const, rotulo: "Fazer a proposta", principal: true }
-        : { chave: "quer-proposta", tipo: "gaveta" as const, comando: "pedir_credito", rotulo: "Quer fazer proposta", principal: true }]
-      : []),
+    ...(c.situacao === "visitou" ? propostasDaVisita(c) : []),
     { chave: "visita", tipo: "gaveta", comando: "marcar_visita", rotulo: "Visita marcada" },
     { chave: "conversa", tipo: "gaveta", comando: "continuar_conversa", rotulo: "Continua conversando" },
     { chave: "sem-resposta", tipo: "direto", comando: "marcar_sem_resposta", rotulo: "Não responde", aviso: "Anotado: o cliente não responde." },
     { chave: "sem-interesse", tipo: "gaveta", comando: "encerrar", inicial: "sem_interesse", rotulo: "Sem interesse" },
   ] };
+}
+
+/**
+ * After a visit that happened: "Fazer proposta" belongs to the PROPERTY that was visited (one button each, the first is the main one). A visit with no
+ * property recorded offers one button and the form asks which property. Credit still comes first for a financed deal (the question opens, and
+ * carries the single visited property on to the form).
+ */
+function propostasDaVisita(c: CasoLead): Resposta[] {
+  const visitados = c.visitados ?? [];
+  if (!(c.credito?.aprovado || c.forma_pagamento === "a_vista"))
+    return [{ chave: "quer-proposta", tipo: "gaveta", comando: "pedir_credito", rotulo: "Quer fazer proposta", principal: true }];
+  if (!visitados.length) return [{ chave: "proposta", tipo: "proposta", imovel: "perguntar", rotulo: "Fazer a proposta", principal: true }];
+  return visitados.map((i, k) => ({ chave: `proposta-${i.codigo}`, tipo: "proposta" as const, imovel: i, rotulo: visitados.length > 1 ? `Fazer proposta: ${i.titulo}` : "Fazer a proposta", principal: k === 0 }));
 }
 
 /** The answers of the question, minus what this person may not do (and none at all while the module is off). */
@@ -97,7 +107,7 @@ export function ProximoPasso({ caso, ativo, rodar, aoAbrir, aoProposta, aoFeito,
   ativo: boolean;
   rodar: Rodar;
   aoAbrir: (comando: string, inicial?: string) => void;
-  aoProposta: () => void;
+  aoProposta: (forma?: FormaPagamento, imovel?: ImovelDaProposta) => void;
   aoFeito: (mensagem: string) => void;
   /** No drawer is open, so a refusal is written here, under the answers. */
   falhaAqui: boolean;
@@ -110,7 +120,7 @@ export function ProximoPasso({ caso, ativo, rodar, aoAbrir, aoProposta, aoFeito,
   const motivo = caso.encerramento?.motivo ?? caso.encerramento?.motivo_texto ?? null;
 
   function enviar(r: Resposta) {
-    if (r.tipo === "proposta") return aoProposta();
+    if (r.tipo === "proposta") return aoProposta(undefined, r.imovel);
     if (r.tipo === "gaveta") {
       if (r.comando === "noticia") return setForcar(true);
       return aoAbrir(r.comando, r.inicial);
@@ -127,11 +137,7 @@ export function ProximoPasso({ caso, ativo, rodar, aoAbrir, aoProposta, aoFeito,
       </div>
       {aberto && caso.passo_livre ? <p className="mt-3.5" data-testid="passo-livre"><strong className="font-semibold">Próximo passo:</strong> <span className="[overflow-wrap:anywhere]">{caso.passo_livre}</span></p> : null}
       {encerrado && motivo ?<p className="mt-3.5"><strong className="font-semibold">Motivo:</strong> {motivo}</p> : null}
-      {caso.situacao === "proposta" && caso.processos.length ? (
-        <p className="mt-3.5">
-          {caso.processos.map((p, k) => <Link key={p} to={`/processos/${p}`} className="ws-link mr-4 inline-flex min-h-11 items-center font-semibold">{caso.processos.length > 1 ? `Ver o processo ${k + 1}` : "Ver o processo"}</Link>)}
-        </p>
-      ) : null}
+      {caso.processos.length ? <PropostasDoLead processos={caso.processos} /> : null}
       {!ativo ? <Meta className="mt-3.5">O módulo Leads ainda não está ligado nesta organização. Por enquanto, só dá para olhar.</Meta> : null}
       {ativo && !respostas.length && aberto && caso.tarefa !== null ? <Meta className="mt-3.5">Esta etapa é de outra pessoa da equipe.</Meta> : null}
       {respostas.length ? (

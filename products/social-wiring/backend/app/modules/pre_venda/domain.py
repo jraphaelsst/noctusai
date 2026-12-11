@@ -95,6 +95,10 @@ class Caso:
     corretor_id: Optional[str] = None
     volta_em: Optional[str] = None
     visita_em: Optional[str] = None
+    #: the property of the visit that is booked (None = none named); moves to `visitados` once the visit happened
+    visita_imovel: Optional[str] = None
+    #: the properties whose visit HAPPENED, in order, no repeats: each one can become a proposal ("Fazer proposta" per property)
+    visitados: list[str] = field(default_factory=list)
     visitas: int = 0
     #: how the person pays as far as the lead knows (`financiado` once credit is asked/approved, `a_vista` once chosen), None = never said
     forma_pagamento: Optional[str] = None
@@ -148,13 +152,18 @@ def dobrar(caso: Caso, tipo: str, d: dict[str, Any], em: str) -> None:
             _muda(caso, "com_corretor", d["volta_em"], em)
     elif tipo == "visita_marcada":
         caso.visita_em = d["data"]
+        caso.visita_imovel = d.get("imovel_codigo")
         _muda(caso, "visita_marcada", d["volta_em"], em)
     elif tipo == "visita_feita":
         caso.visitas += 1
         caso.visita_em = None
+        if caso.visita_imovel and caso.visita_imovel not in caso.visitados:
+            caso.visitados.append(caso.visita_imovel)
+        caso.visita_imovel = None
         _muda(caso, "visitou", d["volta_em"], em)
     elif tipo == "visita_nao_aconteceu":
         caso.visita_em = None
+        caso.visita_imovel = None
         _muda(caso, "com_corretor", d["volta_em"], em)
     elif tipo == "credito_pedido":                              # "Quer fazer proposta" -> financed -> credit not approved yet: the card goes to its own column
         caso.forma_pagamento = "financiado"
@@ -196,6 +205,7 @@ def dobrar(caso: Caso, tipo: str, d: dict[str, Any], em: str) -> None:
         if d["situacao"] == "visitou":
             caso.visitas += 1
         caso.visita_em = d.get("data") if d["situacao"] == "visita_marcada" else None
+        caso.visita_imovel = None                               # a visit confirmed by hand names no property
         if d.get("corretor_id"):
             caso.corretor_id = d["corretor_id"]
         _muda(caso, d["situacao"], d.get("volta_em"), em)
@@ -346,7 +356,8 @@ def decidir(comando: str, body: dict[str, Any], c: Caso, ctx: Ctx) -> Decisao:
         _de(c, "com_corretor", "conversando", "visita_marcada", "visitou", "sem_resposta")
         if body["data"] < hoje:
             raise _data_campo("data", "A data da visita não pode ser anterior a hoje.")
-        return Decisao([ev("visita_marcada", data=iso(body["data"]), volta_em=iso(body["data"] + timedelta(days=1)))])
+        extra = {"imovel_codigo": body["imovel_codigo"]} if body.get("imovel_codigo") else {}
+        return Decisao([ev("visita_marcada", data=iso(body["data"]), volta_em=iso(body["data"] + timedelta(days=1)), **extra)])
     if comando == "visita_resultado":
         _de(c, "visita_marcada")
         return Decisao([ev("visita_feita" if body["aconteceu"] else "visita_nao_aconteceu", volta_em=iso(hoje))])
