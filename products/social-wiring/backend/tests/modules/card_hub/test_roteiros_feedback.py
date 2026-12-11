@@ -56,7 +56,7 @@ def _roteiro(mock, cid, **kw):
 
 
 class TestValorDoAssistente:
-    """Migration 420: a visit leaving `pendente` records its outcome as an event (realizada / nao_realizada + motivo), tied to the lead."""
+    """Migration 422: a visit leaving `pendente` records its outcome as an event (realizada / nao_realizada + motivo), tied to the lead."""
 
     LEAD = "00000000-0000-4000-8000-00000000000a"
 
@@ -98,6 +98,46 @@ class TestValorDoAssistente:
         svc.atualizar_visita(mock, ORG, cid, rid, vids[0], status="realizada", observacao="de novo")
         (e,) = self._eventos(mock)
         assert e["tipo"] == "visita_realizada" and e["visita_id"] == str(vids[0])
+
+    MEMBRO_A, MEMBRO_B, DONO = (f"00000000-0000-4000-8000-0000000000{x}" for x in ("c1", "c2", "d1"))
+
+    def _dono_e_membros(self, mock, cid, rid):
+        mock.table("roteiros").update({"gerado_por": self.DONO}).eq("id", str(rid)).execute()
+        mock.set_table_data("cliente_membros", [
+            {"org_id": ORG_ID, "cliente_id": str(cid), "lead_corretor_id": self.MEMBRO_A},
+            {"org_id": ORG_ID, "cliente_id": str(cid), "lead_corretor_id": self.MEMBRO_B}])
+
+    def test_responder_attributes_each_outcome_to_the_cards_brokers_and_the_roteiros_owner(self, db):
+        mock, cid, aid = db
+        self._com_lead(mock, aid)
+        _, rid, vids = _roteiro(mock, cid)
+        self._dono_e_membros(mock, cid, rid)
+        itens = [{"visita_id": str(v), "resultado": "realizada"} for v in vids]
+        fb.responder(mock, ORG, cid, rid, aconteceu=True, visitas=itens)
+        evs = self._eventos(mock)
+        assert len(evs) == 3
+        for e in evs:
+            assert (e["atribuicao"], e["corretor_ids"], e["responsavel_user_id"], e["atendimento_id"]) == (
+                "visita_crm", [self.MEMBRO_A, self.MEMBRO_B], self.DONO, aid)
+        assert {e["imovel_codigo"] for e in evs} == {"ONE9001", "ONE9002", "ONE9003"}  # each visit's own imovel
+
+    def test_atualizar_visita_attributes_the_outcome_the_same_way(self, db):
+        mock, cid, aid = db
+        self._com_lead(mock, aid)
+        _, rid, vids = _roteiro(mock, cid)
+        self._dono_e_membros(mock, cid, rid)
+        svc.atualizar_visita(mock, ORG, cid, rid, vids[1], status="nao_compareceu")
+        (e,) = self._eventos(mock)
+        assert (e["tipo"], e["nao_realizada_motivo"], e["corretor_ids"], e["responsavel_user_id"], e["imovel_codigo"]) == (
+            "visita_nao_realizada", "cliente_nao_compareceu", [self.MEMBRO_A, self.MEMBRO_B], self.DONO, "ONE9002")
+
+    def test_an_atendimento_without_lead_still_records_the_outcome(self, db):
+        mock, cid, aid = db
+        mock.set_table_data("assistant_valor_eventos", [])
+        _, rid, vids = _roteiro(mock, cid)
+        svc.atualizar_visita(mock, ORG, cid, rid, vids[0], status="realizada")
+        (e,) = self._eventos(mock)
+        assert e["lead_id"] is None and e["atendimento_id"] == aid and e["tipo"] == "visita_realizada"
 
     def test_a_failing_write_never_undoes_the_answer_and_raises_the_alert(self, db):
         mock, cid, aid = db

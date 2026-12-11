@@ -1,4 +1,4 @@
-"""The Assistant's value metric (migration 420): the two clocks, the three writers (idempotent, first-episode only), the hook points that
+"""The Assistant's value metric (migration 422): the two clocks, the three writers (idempotent, first-episode only), the hook points that
 fire them, the fold into per-org numbers, and the migration's own guarantees. Seams: the mock DB; nothing of ours is patched."""
 from __future__ import annotations
 
@@ -26,7 +26,8 @@ def world() -> World:
     w = World()
     w.seed_connection()
     w.seed_chat()
-    for t in ("julia_reengajamento_config", "julia_envio_regras", "julia_envio_politicas", "julia_envio_entregas", "leads", "julia_capi_eventos"):
+    for t in ("julia_reengajamento_config", "julia_envio_regras", "julia_envio_politicas", "julia_envio_entregas", "leads", "julia_capi_eventos",
+              "visitas", "roteiros", "cliente_membros", "atendimentos"):
         w.sw.set_table_data(t, [])
     return w
 
@@ -244,12 +245,14 @@ class TestDesfechosDaVisita:
         assert svc.registrar_desfecho_visita(world.sw, ORG_ID, "v1", "at1", "nao_compareceu") is False  # a correction is not a second event
         assert len(world.rows("assistant_valor_eventos")) == 1
 
-    def test_pendente_reagendada_and_a_leadless_atendimento_record_nothing(self, world):
+    def test_pendente_and_reagendada_record_nothing_and_a_leadless_atendimento_is_still_a_fact(self, world):
         world.sw.set_table_data("atendimentos", [{"id": "at1", "org_id": ORG_ID, "lead_id": LEAD}, {"id": "at2", "org_id": ORG_ID, "lead_id": None}])
         assert svc.registrar_desfecho_visita(world.sw, ORG_ID, "v1", "at1", "pendente") is False
         assert svc.registrar_desfecho_visita(world.sw, ORG_ID, "v1", "at1", "reagendada") is False
-        assert svc.registrar_desfecho_visita(world.sw, ORG_ID, "v2", "at2", "realizada") is False
         assert world.rows("assistant_valor_eventos") == []
+        assert svc.registrar_desfecho_visita(world.sw, ORG_ID, "v2", "at2", "realizada") is True
+        (e,) = world.rows("assistant_valor_eventos")
+        assert e["lead_id"] is None and e["atendimento_id"] == "at2"
 
     def test_the_cohort_resolves_each_confirmation_by_lead_and_leaves_the_rest_pending(self):
         evs = [
@@ -290,40 +293,59 @@ class TestDesfechosDaVisita:
         assert r["visitas_desfechos_no_periodo"]["realizadas"] == 0  # the outcome itself happened outside the window
 
 
-class TestDimensoes:
-    """Migration 420's cut keys are stamped at write time, from the lead / visit, never invented."""
+class TestAtribuicao:
+    """Migration 422: each event is attributed, at write time, to whoever owned THAT step (never to the lead's first visit for every stage)."""
 
-    ORIGEM, CORRETOR, RESP, PROP = ("0000000%d-0000-4000-8000-000000000000" % i for i in (1, 2, 3, 4))
+    ORIGEM, CORRETOR, RESP, MEMBRO_A, MEMBRO_B, DONO = ("0000000%d-0000-4000-8000-000000000000" % i for i in (1, 2, 3, 4, 5, 6))
 
     def _lead(self, world):
         world.sw.set_table_data("leads", [{"id": LEAD, "org_id": ORG_ID, "origem_id": self.ORIGEM, "corretor_id": self.CORRETOR, "codigo_imovel": "ONE1"}])
 
-    def test_every_kind_carries_origem_corretor_and_imovel_of_the_lead(self, world):
+    def test_lead_stages_carry_the_leads_corretor_origem_and_imovel(self, world):
         self._lead(world)
         c = {**_contato(world), "lead_id": LEAD}
         svc.registrar_lead_qualificado(world.sw, ORG_ID, c, gatilho="lead_pronto")
+        (a,) = world.rows("assistant_valor_eventos")
+        assert (a["atribuicao"], a["origem_id"], a["corretor_ids"], a["imovel_codigo"], a["responsavel_user_id"]) == (
+            "lead", self.ORIGEM, [self.CORRETOR], "ONE1", None)
+
+    def test_a_julia_visit_is_attributed_to_its_responsible_not_to_the_leads_corretor(self, world):
+        self._lead(world)
+        c = {**_contato(world), "lead_id": LEAD}
         svc.registrar_visita_confirmada(world.sw, ORG_ID, {"id": "00000000-0000-4000-8000-0000000000a1", "contato_id": c["id"], "codigo_imovel": "ONE9",
                                                           "responsavel_user_id": self.RESP, "inicio": "2026-12-14T13:00:00+00:00"}, c)
-        a, b = world.rows("assistant_valor_eventos")
-        assert (a["origem_id"], a["corretor_id"], a["imovel_codigo"], a["responsavel_user_id"]) == (self.ORIGEM, self.CORRETOR, "ONE1", None)
-        assert (b["imovel_codigo"], b["responsavel_user_id"], b["origem_id"]) == ("ONE9", self.RESP, self.ORIGEM)  # the visit's own imovel wins
+        (b,) = world.rows("assistant_valor_eventos")
+        assert (b["atribuicao"], b["responsavel_user_id"], b["corretor_ids"], b["imovel_codigo"], b["origem_id"]) == (
+            "visita_julia", self.RESP, [], "ONE9", self.ORIGEM)
 
-    def test_outcome_carries_the_visits_imovel_and_its_live_proposta(self, world):
+    def _crm(self, world, *, lead=LEAD, membros=True):
+        world.sw.set_table_data("atendimentos", [{"id": "at1", "org_id": ORG_ID, "lead_id": lead, "cliente_id": "cli1"}])
+        world.sw.set_table_data("visitas", [{"id": "v1", "org_id": ORG_ID, "codigo": "ONE7", "roteiro_id": "r1"}])
+        world.sw.set_table_data("roteiros", [{"id": "r1", "org_id": ORG_ID, "gerado_por": self.DONO, "criado_por": self.RESP}])
+        world.sw.set_table_data("cliente_membros", [
+            {"org_id": ORG_ID, "cliente_id": "cli1", "lead_corretor_id": self.MEMBRO_A},
+            {"org_id": ORG_ID, "cliente_id": "cli1", "lead_corretor_id": self.MEMBRO_B}] if membros else [])
+
+    def test_a_crm_visit_outcome_is_attributed_to_the_cards_brokers_and_the_roteiros_owner(self, world):
         self._lead(world)
-        world.sw.set_table_data("atendimentos", [{"id": "at1", "org_id": ORG_ID, "lead_id": LEAD}])
-        world.sw.set_table_data("visitas", [{"id": "v1", "org_id": ORG_ID, "codigo": "ONE7"}])
-        world.sw.set_table_data("atendimento_propostas", [
-            {"id": "p-old", "org_id": ORG_ID, "visita_id": "v1", "status": "cancelada", "created_at": "2026-12-01"},
-            {"id": self.PROP, "org_id": ORG_ID, "visita_id": "v1", "status": "rascunho", "created_at": "2026-12-02"}])
+        self._crm(world)
         svc.registrar_desfecho_visita(world.sw, ORG_ID, "v1", "at1", "realizada")
         (e,) = world.rows("assistant_valor_eventos")
-        assert (e["imovel_codigo"], e["proposta_id"], e["origem_id"], e["corretor_id"]) == ("ONE7", self.PROP, self.ORIGEM, self.CORRETOR)
+        assert (e["atribuicao"], e["corretor_ids"], e["responsavel_user_id"], e["imovel_codigo"], e["origem_id"], e["atendimento_id"]) == (
+            "visita_crm", [self.MEMBRO_A, self.MEMBRO_B], self.DONO, "ONE7", self.ORIGEM, "at1")
+        assert self.CORRETOR not in e["corretor_ids"] and e.get("proposta_id") is None
 
-    def test_unknown_lead_leaves_the_keys_null(self, world):
+    def test_a_crm_visit_without_lead_or_members_is_recorded_with_what_is_known(self, world):
+        self._crm(world, lead=None, membros=False)
+        assert svc.registrar_desfecho_visita(world.sw, ORG_ID, "v1", "at1", "nao_compareceu") is True
+        (e,) = world.rows("assistant_valor_eventos")
+        assert e["lead_id"] is None and e["corretor_ids"] == [] and e["responsavel_user_id"] == self.DONO and e["origem_id"] is None
+
+    def test_unknown_lead_leaves_the_keys_empty(self, world):
         c = {**_contato(world), "lead_id": None}
         svc.registrar_lead_qualificado(world.sw, ORG_ID, c, gatilho="lead_pronto")
         (e,) = world.rows("assistant_valor_eventos")
-        assert e["origem_id"] is None and e["corretor_id"] is None and e["imovel_codigo"] is None
+        assert e["origem_id"] is None and e["corretor_ids"] == [] and e["imovel_codigo"] is None
 
 
 # ── the migration ───────────────────────────────────────────────────────────
@@ -347,5 +369,8 @@ class TestMigracao:
             assert f"'{tipo}'" in sql
         for v in (*svc.GATILHOS, *svc.POR, *svc.MOTIVOS_NAO_REALIZADA):
             assert f"'{v}'" in sql
-        for col in ("origem_id", "corretor_id", "responsavel_user_id", "imovel_codigo", "proposta_id"):
+        for col in ("origem_id", "corretor_ids", "responsavel_user_id", "imovel_codigo", "proposta_id", "atendimento_id"):
             assert col in sql
+        for a in svc.ATRIBUICOES:
+            assert f"'{a}'" in sql
+        assert "'fechamento'" not in sql  # a closed deal is card_hub's deal-lifecycle fact, not an event of this table

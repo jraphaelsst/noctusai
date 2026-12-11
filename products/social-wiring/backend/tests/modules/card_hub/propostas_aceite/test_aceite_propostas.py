@@ -646,3 +646,42 @@ class TestParceriaDerivada:
     def test_without_a_computable_commission_pct_is_not_invented(self):
         snap = aceite._Snapshot([], [({"tipo": "valor_fixo", "valor": "10"}, None)], [], {}, {})
         assert aceite._parceria_derivada(snap, {"valor_proposto": "100"}) == {"tem_parceria": True}
+
+
+class TestValorDoAssistente:
+    """Migration 422: `aceitar` records ONE `proposta_aceita` once the accepted status stands -- never on a refusal, never when an earlier
+    step blocked the status, once across retries -- attributed to the proposta's own in-house corretor, read from the stored row."""
+
+    COR = "00000000-0000-4000-8000-0000000000cc"
+
+    def _seed(self, scoped, **kw):
+        snap = _snapshot_json()
+        snap["intermediarios"] = [{**snap["intermediarios"][0], "corretor_id": self.COR}]
+        ids = _seed(scoped, snapshot=snap, **kw)
+        scoped.set_table_data("assistant_valor_eventos", [])
+        scoped.set_table_data("leads", [])
+        return ids
+
+    @staticmethod
+    def _eventos(scoped):
+        return _rows(scoped, "assistant_valor_eventos")
+
+    def test_the_accept_records_one_proposta_aceita_with_the_propostas_corretor(self, scoped_db):
+        ids = self._seed(scoped_db)
+        _run(scoped_db, ids)
+        (e,) = self._eventos(scoped_db)
+        assert (e["tipo"], e["proposta_id"], e["atendimento_id"], e["atribuicao"], e["corretor_ids"], e["imovel_codigo"]) == (
+            "proposta_aceita", ids["proposta"], ids["atendimento"], "proposta", [self.COR], CODIGO)
+
+    def test_a_refused_accept_records_nothing(self, scoped_db):
+        ids = self._seed(scoped_db, status="recusada")
+        with pytest.raises(AppException):
+            _run(scoped_db, ids)
+        assert self._eventos(scoped_db) == []
+
+    def test_a_blocked_status_records_nothing_and_the_retry_records_once(self, scoped_db):
+        ids = self._seed(scoped_db)
+        _run(scoped_db, ids, client=ClienteQueFalha(scoped_db, "atendimento_contratos", "insert"))
+        assert self._eventos(scoped_db) == []
+        _run(scoped_db, ids)
+        assert [e["tipo"] for e in self._eventos(scoped_db)] == ["proposta_aceita"]

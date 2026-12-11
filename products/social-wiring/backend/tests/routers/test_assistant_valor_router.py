@@ -1,4 +1,4 @@
-"""`GET /api/assistant/valor/resumo` (migration 420): tier ORG. Strict `== 401` without a credential (the REAL chain); 403 for a non-admin
+"""`GET /api/assistant/valor/resumo` (migration 422): tier ORG. Strict `== 401` without a credential (the REAL chain); 403 for a non-admin
 person / a cross-org `org_id` / a product token that is not the platform key; 422 for the service key without `org_id` and for a bad window;
 200 for the org admin, a platform-admin person naming any org, and the platform service key naming the org. Org-scoped numbers.
 Seams: the route's own `Depends` (`get_auth_context`, `get_org_admin_check`, `get_platform_admin_check`, `get_valor_client`); nothing of ours is patched."""
@@ -161,5 +161,39 @@ def test_funil_org_admin_gets_the_funnel_of_their_org():
         r = c.get(f"{FUNIL}?{Q}&dimensao=nenhuma")
     assert r.status_code == 200
     d = r.json()["data"]
-    assert d["org_id"] == str(ORG) and d["dimensao"] == "nenhuma" and d["linhas"] == []
-    assert d["total"]["leads"] == 0 and d["total"]["taxas"]["qualificacao"] is None
+    assert d["org_id"] == str(ORG) and d["dimensao"] == "nenhuma"
+    assert d["leads"]["unidade"] == "lead" and d["leads"]["linhas"] == [] and d["leads"]["total"]["etapas"][0] == {
+        "etapa": "leads", "n": 0, "avancaram": 0, "implicitos": 0, "taxa": None}
+    assert d["propostas"]["unidade"] == "proposta" and d["propostas"]["fechamento_fonte"] == "indisponivel"
+
+
+# ── GET /api/assistant/valor/propostas ──────────────────────────────────────
+PROPOSTAS = "/api/assistant/valor/propostas"
+
+
+def test_propostas_no_credential_is_401(anon_client):
+    assert anon_client.get(PROPOSTAS).status_code == 401
+    assert anon_client.get(f"{PROPOSTAS}?{Q}&desfecho=aceita").status_code == 401
+
+
+def test_propostas_person_not_org_admin_is_403_and_cross_org_is_403():
+    with _como(PESSOA, org_admin=False) as c:
+        assert c.get(f"{PROPOSTAS}?{Q}").status_code == 403
+    with _como(PESSOA) as c:
+        assert c.get(f"{PROPOSTAS}?{Q}&org_id={OTHER}").status_code == 403
+
+
+def test_propostas_bad_dimension_outcome_and_window_are_422():
+    with _como(PESSOA) as c:
+        assert c.get(f"{PROPOSTAS}?{Q}&dimensao=cor").json()["error"]["code"] == "dimensao_invalida"
+        assert c.get(f"{PROPOSTAS}?{Q}&desfecho=ganha").json()["error"]["code"] == "desfecho_invalido"
+        assert c.get(f"{PROPOSTAS}?desde=2026-12-07&ate=2026-12-01").status_code == 422
+
+
+def test_propostas_org_admin_gets_the_list_of_their_org():
+    with _como(PESSOA) as c:
+        r = c.get(f"{PROPOSTAS}?{Q}&dimensao=corretor&chave=sem_informacao&desfecho=aberta")
+    assert r.status_code == 200
+    d = r.json()["data"]
+    assert d["org_id"] == str(ORG) and d["total"] == 0 and d["itens"] == [] and d["fechamento_fonte"] == "indisponivel"
+    assert (d["dimensao"], d["chave"], d["desfecho"]) == ("corretor", "sem_informacao", "aberta")

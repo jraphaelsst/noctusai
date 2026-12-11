@@ -422,3 +422,52 @@ class TestAceiteSeam:
         assert _err(resp)["code"] == "aceite_indisponivel"
         # nothing was written
         assert client.get(_url(cid, p["id"]), headers=_auth()).json()["status"] == "rascunho"
+
+
+class TestValorDoAssistente:
+    """Migration 422: each proposta is its own entity in the value metric -- `criar` records `proposta_criada`, `recusar` records
+    `proposta_recusada`, each attributed to the proposta's OWN corretores (in-house intermediaries) and author, read from the stored row."""
+
+    LEAD, COR = "00000000-0000-4000-8000-0000000000aa", "00000000-0000-4000-8000-0000000000cc"
+
+    @staticmethod
+    def _eventos(scoped):
+        return scoped.table("assistant_valor_eventos").select("*").execute().data or []
+
+    def _seed_com_lead(self, scoped):
+        cid, aid = _seed(scoped)
+        scoped.table("atendimentos").update({"lead_id": self.LEAD}).eq("id", aid).execute()
+        scoped.set_table_data("leads", [{"id": self.LEAD, "org_id": ORG_ID, "origem_id": None, "corretor_id": None, "codigo_imovel": None}])
+        scoped.set_table_data("assistant_valor_eventos", [])
+        return cid, aid
+
+    def test_criar_records_one_proposta_criada_attributed_to_its_author(self, client, scoped):
+        cid, aid = self._seed_com_lead(scoped)
+        p = _nova(client, cid)
+        (e,) = self._eventos(scoped)
+        row = next(r for r in scoped.table("atendimento_propostas").select("*").execute().data if r["id"] == p["id"])
+        assert (e["tipo"], e["proposta_id"], e["atendimento_id"], e["lead_id"], e["atribuicao"]) == ("proposta_criada", p["id"], aid, self.LEAD, "proposta")
+        assert e["responsavel_user_id"] == row.get("created_por") and e["imovel_codigo"] == "ONE9001" and e["corretor_ids"] == []
+
+    def test_recusar_records_proposta_recusada_with_the_propostas_corretores(self, client, scoped):
+        cid, _ = self._seed_com_lead(scoped)
+        p = _nova(client, cid)
+        scoped.table("atendimento_propostas").update(
+            {"intermediarios": [{"nome": "Corretora da casa", "corretor_id": self.COR}, {"nome": "Externo", "corretor_id": None}]}
+        ).eq("id", p["id"]).execute()
+        assert client.post(_url(cid, p["id"], "/recusar"), json={"motivo": "Valor alto"}, headers=_auth()).status_code == 200
+        recusada = next(e for e in self._eventos(scoped) if e["tipo"] == "proposta_recusada")
+        assert recusada["proposta_id"] == p["id"] and recusada["corretor_ids"] == [self.COR]
+
+    def test_a_refused_recusar_records_nothing(self, client, scoped):
+        cid, _ = self._seed_com_lead(scoped)
+        p = _nova(client, cid)
+        assert client.post(_url(cid, p["id"], "/recusar"), json={}, headers=_auth()).status_code == 400
+        assert [e["tipo"] for e in self._eventos(scoped)] == ["proposta_criada"]
+
+    def test_an_atendimento_without_lead_still_records_the_proposta(self, client, scoped):
+        cid, aid = _seed(scoped)
+        scoped.set_table_data("assistant_valor_eventos", [])
+        p = _nova(client, cid)
+        (e,) = self._eventos(scoped)
+        assert e["lead_id"] is None and e["proposta_id"] == p["id"] and e["atendimento_id"] == aid
