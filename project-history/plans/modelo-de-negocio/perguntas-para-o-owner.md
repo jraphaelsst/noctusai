@@ -131,3 +131,26 @@ a) não, faz parte da implantação **(rec.)** · b) sim, como serviço à parte
 ---
 
 **Se não der tempo de tudo:** as que travam a codificação são P1, P4, P6, P7, P9, P10, P13. As que travam a abertura do CNPJ são P21, P22, P23, P26.
+
+## Bloco extra: IA inclusa × IA cobrada à parte (ideia do owner, 11/12/2026)
+
+**P28. Como vender a IA: os dois modelos lado a lado na página de preços?**
+- **A. Plano com créditos:** assinatura (ex.: SW R$ 990) e IA paga pelo uso, com margem de 50%, mais recarga.
+- **B. Plano "IA inclusa":** assinatura mais cara (ex.: SW R$ 1.190) e IA sem cobrança à parte, até um limite de uso justo. O limite é invisível para quase todos; acima dele, a Noctus avisa e conversa.
+- **C. Só créditos, sem assinatura:** o owner já descartou.
+- **Recomendação:** oferecer A e B **lado a lado** como dois planos, e não como teste A/B escondido. Com poucos clientes um teste A/B não tem significância, e o que o cliente escolhe já é o dado.
+- **O que a conta diz:** no uso de hoje da One, a IA custa para a Noctus cerca de R$ 15/mês. Os R$ 200 a mais do plano B cobrem cerca de 13 vezes esse uso.
+  - **Riscos:**
+    - o uso pesado no Assistant, onde a IA chega a 23% do plano;
+    - modelos caros (o Opus custa 2,5 vezes o Sonnet).
+  - **Proteção:**
+    - um limite de uso justo por plano;
+    - o modelo padrão escolhido pela Noctus (só chave da plataforma).
+- **O que medir:**
+  - a escolha entre A e B;
+  - a conversão do visitante em assinante;
+  - o custo de IA por cliente;
+  - a margem líquida por plano;
+  - quantos clientes do plano B passam do limite.
+  Revisão no dia 60.
+- **O que muda no código:** o plano B é a franquia mensal (E-07) com um valor alto, não um sistema novo. A carteira continua registrando o custo real, e o painel mostra a margem do plano B também.
