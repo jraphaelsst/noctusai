@@ -63,7 +63,8 @@ class TestDefinir:
             COD, V1, f"https://www.youtube.com/watch?v={V1}", "julia", JOB)
         [row] = _linhas(db)
         assert row["org_id"] == ORG and row["codigo"] == COD and row["youtube_video_id"] == V1
-        [h] = _historico(db)
+        h, enviado = _historico(db)  # the definition + the (always-on) send to Vista
+        assert enviado["acao"] == "enviado_ao_vista"
         assert (h["acao"], h["origem"], h["campo"], h["valor_anterior"], h["valor_novo"], h["detalhe"]) == (
             "video_youtube_definido", "julia", "video_youtube", None, v.youtube_url, "Julia publicou o vídeo")
 
