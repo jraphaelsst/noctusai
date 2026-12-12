@@ -2795,6 +2795,28 @@ def _request_evidence(slug: str, store=None) -> dict[str, Any]:
     return {"branch": req.get("branch") or None, "head_sha": req.get("head_sha") or None}
 
 
+def _ack_enqueued(slug: str, queue_ref: str | None, store=None) -> dict[str, Any]:
+    """An enqueue IS the steward's `enqueued` ack (2026-12-12): a pushed queue ref whose request stays
+    `queued_for_steward` reads as STALE to the steward's Stop hook, so the ack is written by the enqueue itself, never
+    left to a second call. A train enqueue (`train-<slug>`) acks the multi-branch request `<slug>`. Only a request
+    still `queued_for_steward` moves; none = nothing to ack (an enqueue without a filing). Never fails the enqueue:
+    an unwritable outbox comes back as `status: error` on this key, loudly."""
+    try:
+        st = store or _steward.StewardStore()
+        reqs = st.requests()
+        target = slug if slug in reqs else (slug.removeprefix("train-") if slug.startswith("train-") else slug)
+        cur = reqs.get(target)
+        if cur is None or cur.get("status") != "queued_for_steward":
+            return {"status": "no_open_request", "slug": target}
+        after = _steward._sibling("release_notices").record_outcome(
+            st, target, "enqueued", note=f"queue ref {queue_ref}", acked_by=os.environ.get("CLAUDE_CODE_SESSION_ID") or "task_branch",
+            only_if=lambda c: c["status"] == "queued_for_steward")
+        return {"status": "acked_enqueued" if after is not None else "no_open_request", "slug": target}
+    except Exception as exc:  # noqa: BLE001 - the push already happened; say so, never pretend it was acked
+        return {"status": "error", "slug": slug, "error": f"{type(exc).__name__}: {exc}"[:300],
+                "fix": f"release_steward action=ack slug={slug} outcome=enqueued"}
+
+
 def _request_verdict_ref(slug: str, branch: str | None = None, store=None) -> str | None:
     """The `verdict_ref` the branch steward filed with its request (delivery-contract item 5) - only when that request
     is for THIS branch: a request filed under the same slug for a different branch is not this branch's verdict."""
@@ -3502,7 +3524,7 @@ def task_branch(
     if action == "start" and _spec_trace.is_spike(branch):
         base["spike_track"] = _spec_trace.spike_message(str(branch), "enqueue/integrate/train")
     if slug and action == "enqueue":
-        return _enqueue(
+        _enq = _enqueue(
             git, runner, base=base, slug=slug, branch=branch, confirm=confirm, remote=remote,
             dev_branch=dev_branch, branch_prefix=branch_prefix, pointer_fn=pointer_fn,
             accept_unscored=accept_unscored, slice_scores_reader=slice_scores_reader,
@@ -3511,6 +3533,9 @@ def task_branch(
             verdict_ref=verdict_ref if verdict_ref is not None else (
                 _request_verdict_ref(slug, branch) if run is None else None),
             deliverable_kwargs=deliverable_kwargs, request_head=request_head)
+        if _enq.get("status") == "queued" and (run is None or steward_store is not None):
+            _enq["request_ack"] = _ack_enqueued(slug, _enq.get("queue_ref"), steward_store)
+        return _enq
     if slug and action == "integrate" and wt_resolved_from == "canonical":
         _listed = [w.get("path", "") for w in _parse_worktrees(_wl0 if _rc_wl0 == 0 else "")]
         if _listed and not any(q == wt_path or q.rstrip("/").endswith("/" + wt_path.strip("/"))
