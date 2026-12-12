@@ -21,7 +21,7 @@ import logging
 import re
 from datetime import date, datetime, timezone
 from typing import Any, Callable, Literal, Optional
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -564,8 +564,25 @@ def link_imovel_fn(client: Any, org_id: UUID | str) -> Callable[[str], Optional[
     return lambda codigo: montar_link_imovel(modelo, site, codigo)
 
 
+def link_preview_hosts(client: Any, org_id: UUID | str) -> list[str]:
+    """The hosts whose links may unfurl a WhatsApp preview: the org's OWN site ("Meu negócio › Perfil do WhatsApp › site"),
+    nothing else. No site saved, or unreadable (logged) => `[]` => every link goes out without a preview."""
+    try:
+        d = ler_secoes(client, org_id)["perfil_whatsapp"]["dados"] or {}
+    except Exception as exc:
+        logger.error("julia: perfil_whatsapp read failed org=%s -- no link previews (%s)", org_id, type(exc).__name__)
+        return []
+    base = _site_base(d.get("site") or "")
+    try:
+        host = (urlsplit(base).hostname or "").lower() if base else ""
+    except ValueError:
+        host = ""
+    host = host.removeprefix("www.")  # the allowlist matches subdomains, so the apex covers www and the rest
+    return [host] if host else []
+
+
 __all__ = [
-    "MODELOS", "SECOES", "hash_md", "ler_secoes", "mensagem_recesso_primeiro_turno",
+    "link_preview_hosts", "MODELOS", "SECOES", "hash_md", "ler_secoes", "mensagem_recesso_primeiro_turno",
     "padrao", "politica_endereco_iptu", "recesso_vigente", "render_md", "render_md_secoes", "salvar_secao",
     "texto_recesso", "validar",
 ]

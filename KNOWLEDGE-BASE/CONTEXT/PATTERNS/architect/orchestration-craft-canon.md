@@ -129,7 +129,7 @@ The tech-lead is the **planner, dispatcher, integrator and single voice to the u
 |---|---|---|---|
 | E0 | read-only question, lookup | tech-lead alone, cache-first | `KB § PATTERNS/common/cache-as-agent-tool.md` |
 | E1 | one writing concern under the cutoff | tech-lead inline, self-branched | `branching-and-merging.md` §18.2.1 |
-| E2 | one slice above the cutoff, or one coupled piece | one engineer (Sonnet; Opus on hidden judgment) | `dispatch-engineer-tuning.md` §4·1 |
+| E2 | one slice above the cutoff, or one coupled piece | one engineer (Opus 5.5) | `dispatch-engineer-tuning.md` §4·1 |
 | E3 | 2-5 file-disjoint slices | one wave in one turn, parallel | `parallelization-first-orchestration.md` "The flow" |
 | E4 | dependent layers (design → contract → impl → review) | waves; Wave N+1 after Wave N lands | `branching-and-merging.md` §18.3 |
 | E5 | same change across N products | batches | `KB § PATTERNS/architect/master-tree-parallel-batches.md` |

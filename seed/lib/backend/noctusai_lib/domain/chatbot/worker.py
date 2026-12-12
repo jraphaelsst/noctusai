@@ -30,6 +30,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from noctusai_lib.integrations.llm.attribution import llm_usage_context
+
 logger = logging.getLogger(__name__)
 
 ConversationProcessor = Callable[[str, list[dict[str, Any]]], None]
@@ -75,7 +77,8 @@ class ConversationWorker:
             memory = self.buffer_service.memory_for(conversation_id)
             if not memory:
                 continue
-            self.processor(conversation_id, memory)
+            with llm_usage_context(feature="worker:conversation"):
+                self.processor(conversation_id, memory)
         return len(conversation_ids)
 
     def sweep_idle_once(self) -> int:
@@ -94,7 +97,8 @@ class ConversationWorker:
                 self.buffer_service.clear_conversation(conversation_id)
                 continue
             try:
-                self.idle_processor(conversation_id, memory)
+                with llm_usage_context(feature="worker:conversation.idle"):
+                    self.idle_processor(conversation_id, memory)
             except Exception:
                 logger.exception("Idle sweep failed for %s", conversation_id)
                 continue

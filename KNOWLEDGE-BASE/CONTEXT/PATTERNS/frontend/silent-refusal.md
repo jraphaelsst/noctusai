@@ -17,7 +17,18 @@
 > <UploadErro erro={envio.erro} onDismiss={envio.limpar} />
 > ```
 >
-> Keeper `check_silent_refusal` (`--check-silent-refusal`, high, pre-commit blocking, AST via ts-morph) is the backstop for both.
+> 3. **A form submit whose refusal is not shown** (2026-12-10; the assistant "Novo lead" 422 whose `campos[]` nobody rendered, so the button did nothing). The seed organ `@noctusai/lib/form-refusal` reads the server's `campos[]` / `chave` / Pydantic `detail` and gives the screen the sentence + each named field + the first one in view:
+>
+> ```tsx
+> import { RecusaDoFormulario } from "@noctusai/lib/components";
+> import { useRecusaDoFormulario } from "@noctusai/lib/form-refusal";
+>
+> const recusa = useRecusaDoFormulario();
+> criar.mutate(body, { onSuccess: fechar, onError: recusa.registrar });   // react-hook-form: aplicarRecusaAoFormulario(recusaDoFormulario(err), { setError })
+> <RecusaDoFormulario recusa={recusa.recusa} />                           // each field: error={recusa.recusa?.campos[chave]} + aria-invalid
+> ```
+>
+> Keeper `check_silent_refusal` (`--check-silent-refusal`, high, pre-commit blocking, AST via ts-morph) is the backstop for all three (shape 3 is a ratchet, below).
 
 ## Why — four instances in one replay
 
@@ -59,7 +70,7 @@ Each was fixed where it was found (`0ff32d488`, `80119858e`, `5bc0c43a4`, `7b76a
 
 ## The keeper — `check_silent_refusal`
 
-`mcp/noctusai/node/silent_refusal_scan.mjs` (ts-morph, one program per batch) is driven from `compliance.py`. It scans ACTIVE products' `frontend/src` and `seed/{lib,framework}/frontend/src`, skipping tests. There is no baseline: every live hit was fixed when the keeper landed (13 empty-over-error sites in social-wiring, agents and the seed; 6 upload sites in social-wiring; the first draft's other 15 hits were precision bugs in the scan — skeleton gates, an `if/else` error test, a sibling `error=` prop — fixed in the scan and pinned by tests).
+`mcp/noctusai/node/silent_refusal_scan.mjs` (ts-morph, one program per batch) is driven from `compliance.py`. It scans ACTIVE products' `frontend/src` and `seed/{lib,framework}/frontend/src`, skipping tests. Rules A and B have no baseline: every live hit was fixed when the keeper landed (13 empty-over-error sites in social-wiring, agents and the seed; 6 upload sites in social-wiring; the first draft's other 15 hits were precision bugs in the scan — skeleton gates, an `if/else` error test, a sibling `error=` prop — fixed in the scan and pinned by tests).
 
 | rule | flags | not flagged |
 |---|---|---|
@@ -69,7 +80,12 @@ Each was fixed where it was found (`0ff32d488`, `80119858e`, `5bc0c43a4`, `7b76a
 | `upload_raw_unhandled` | `api.upload(…)` / `uploadMultipart(…)` in a component with no catch | inside a `mutationFn`, or inside the `useUploadDocumento` send fn |
 | `upload_organ_erro_unread` | `useUploadDocumento(…)` whose `erro` is never read in the file | — |
 
+| `form_submit_refusal_unrendered` | `X.mutate/mutateAsync(…)` (not an upload) inside a submit handler — the function behind a JSX `onSubmit=`, an argument of `handleSubmit(…)`, or a named function they call (one hop) — with nothing observing the failure | a non-empty `onError` in the call options, `X.error`/`X.isError` read in the file, `mutateAsync` returned / `.catch`ed / awaited in a non-empty `try`; clicks that are not submits (rule B / the toast conventions cover them) |
+
+**Rule C is a ratchet** (`mcp/noctusai/tests/form_submit_refusal_baseline.json`, per file, awake products + seed only): today's hits are baselined (23 sites in 16 files on 2026-12-10: social-wiring 5, seed 18), a file may carry fewer and never more, and a fixed site must lower the baseline in the same change (`python mcp/noctusai/cli.py --lower-form-submit-refusal-baseline`; it only ever shrinks, and resolves a baseline merge conflict between parallel slices). The CLI prints the baselined count each run — that is its telemetry (plus the shared `guard-events.ndjson` exit wrapper).
+
 **Out of scope, stated honestly.** The scan is single-file:
+- a mutation hook that handles its own error inside its definition (another file), and a submit routed through a custom wrapper not named `mutate` / `mutateAsync` (rule C reads the call site only);
 - a list handed to a child component through props;
 - a hook-level `onError` toast seen from the component that calls `mutate` (that site is flagged; return the promise instead);
 - a `.length` read through a second function call.
@@ -81,6 +97,7 @@ Each was fixed where it was found (`0ff32d488`, `80119858e`, `5bc0c43a4`, `7b76a
 - Hiding the error with `?? []` and adding a toast "so the user knows". The toast vanishes; the "Nenhum" stays.
 - `onUpload={(file) => upload.mutate({ file })}`. Return `upload.mutateAsync({ file })`.
 - Rendering the server's raw 5xx body as the reason. Show the class; only a 4xx explains the file.
+- A form drawer that marks the fields it validated itself but ignores `campos[]` from the server (the Novo lead 422): use the form-refusal organ, which also scrolls the first named field into view.
 - A per-slot `useState<string | null>` error built by hand. That is the fork the organ replaces (AnexosSection had one; it now uses the organ).
 
 ## Composes with

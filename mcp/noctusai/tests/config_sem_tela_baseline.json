@@ -2,11 +2,7 @@
   "_doc": "Shrink-only ratchet of check_config_sem_tela: owner/admin config or permission endpoints with no screen. Refresh: python mcp/noctusai/cli.py --refresh-config-sem-tela-baseline. KB § PATTERNS/frontend/product-internal-wiring.md.",
   "end_state": "empty -- every config/permission endpoint is edited from a screen, or carries a reasoned NOC-REMEDIATE[config-sem-tela] marker",
   "entries": [
-    "social-wiring:CMD processo_arquivado",
-    "social-wiring:CMD processo_desarquivado",
     "social-wiring:CMD processo_reaberto",
-    "social-wiring:PUT /api/assistant/pre-venda/configuracao",
-    "social-wiring:PUT /api/assistant/pre-venda/equipe/{}",
     "social-wiring:PUT /api/julia/onboarding/orgs/{}/configuracoes/{}",
     "social-wiring:PUT /api/leads/ad-intake/config",
     "social-wiring:PUT /api/leads/vista-clientes/config",

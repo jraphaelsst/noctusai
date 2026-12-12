@@ -92,6 +92,19 @@ def resolve_credential(key: str, org_id: Optional[str] = None) -> Optional[str]:
 
 logger = logging.getLogger(__name__)
 
+
+def _is_llm_key(name: str) -> bool:
+    from noctusai_lib.config.credentials import is_llm_api_key
+
+    return is_llm_api_key(name)
+
+
+def _org_may_use_llm(org_id: str) -> bool:
+    from noctusai_lib.config.credentials import org_may_use_own_llm_keys
+
+    return org_may_use_own_llm_keys(org_id)
+
+
 __all__ = [
     "ApiKeyOption",
     "ApiKeySource",
@@ -363,8 +376,10 @@ def resolve_api_key_detail(
                 )
                 store = None
 
-    # Tier 1 — the product's encrypted store, scoped to this org.
-    if store is not None and org_id:
+    # Tier 1 — the product's encrypted store, scoped to this org. LLM vendor keys of a CLIENT org are
+    # never honoured (owner decision 2026-12-11; see noctusai_lib.config.credentials): skipped here too, so
+    # the status screen / tester never reports a stored client key as live.
+    if store is not None and org_id and (not _is_llm_key(name) or _org_may_use_llm(str(org_id))):
         stored = read_local_api_key(store, str(org_id), name, prefix=prefix)
         value = (stored.tokens or {}).get("value") if stored else None
         if value:

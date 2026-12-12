@@ -474,6 +474,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--lower-signed-url-ttl-baseline", action="store_true", help="Lower signed_url_ttl_baseline.json to min(current, baseline) per file (never raises a count).")
     parser.add_argument("--check-pii-query-params", action="store_true", help="Keeper (2026-11-14, security S4): a FastAPI route/dependency parameter that is a URL query param (explicit Query() or plain scalar on GET/DELETE) with a PII-like name (email/cpf/cnpj/telefone/phone/celular/whatsapp/rg/endereco/documento/full_name...). RATCHET against mcp/noctusai/tests/pii_query_params_baseline.json. Escape `# pii-query-ok: why` on the param line. Severity high. KB § PATTERNS/security/url-hygiene.md.")
     parser.add_argument("--lower-pii-query-params-baseline", action="store_true", help="Lower pii_query_params_baseline.json to min(current, baseline) per file (never raises a count).")
+    parser.add_argument("--lower-form-submit-refusal-baseline", action="store_true", help="Re-derive mcp/noctusai/tests/form_submit_refusal_baseline.json DOWNWARD from the tree (min(baseline, current) per file; never raises). Run after routing a form submit's refusal to the screen (useRecusaDoFormulario), and to resolve a baseline merge conflict between parallel slices. KB § PATTERNS/frontend/silent-refusal.md.")
     parser.add_argument("--check-silent-refusal", action="store_true", help="Keeper (2026-10-24, N=4: F75b F76 F78 F86): a refusal the user never sees — a query's empty branch (rows.length === 0 / isEmpty=) reachable while the query is in ERROR (a failed search read as 'Nenhum … encontrado' + 'Cadastrar novo'), or an upload whose failure nobody observes (mutate with no onError and an unread error, a fire-and-forget onUpload, useUploadDocumento whose erro is never rendered). ts-morph AST scan (mcp/noctusai/node/silent_refusal_scan.mjs) over active products + seed frontends. Fix: QueryErrorState / !q.isError guard; useUploadDocumento + <UploadErro> from @noctusai/lib/upload-refusal. Escape: '// noc-allow: silent-refusal — why'. Severity high. KB § PATTERNS/frontend/silent-refusal.md.")
     parser.add_argument("--check-stale-after-write", action="store_true", help="Keepers (2026-10-24) check_mutation_family_write + check_job_start_without_handoff, one scan: (a) a raw useMutation that setQueryData's a key whose family (reads whose key EXTENDS it, derived from the product's own query keys) it never refreshes — setQueryData is exact, the derived reads stay stale (social-wiring F88); (b) a mutation that starts server-side async work (job/consulta id in its response type, a 202, or an invalidate-only allow saying 'queued/background') without handOffToPolling (@noctusai/lib) — the refetch races the worker and jobPolling never starts (F87). Active products + seed FE. Escapes on the useMutation line: 'noc-allow: exact-write — why' / 'noc-allow: no-job-handoff — why'. Severity high. KB § PATTERNS/frontend/mutation-cache-writes.md.")
     parser.add_argument("--check-module-page-status-rows", action="store_true", help="Keeper (WARN-first, W1-6): every page key a module declares (BE PageSpec / FE defineModule) has a status_pagina row seeded by the mounting product's migrations; a missing row hides the nav item silently. Ratchet baseline mcp/noctusai/tests/module_page_status_rows_baseline.json; phase W9 flips it to blocking. Escape: '# noc-allow: module-page-status-row — why'. KB § PATTERNS/frontend/status-pagina-dev-visibility.md.")
@@ -921,6 +922,24 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--owner-digest-hours", type=float, default=24, help="With --owner-digest: window in hours (default 24).")
     parser.add_argument("--deploy-dora-weeks", type=int, default=12, help="With --deploy-dora: window in ISO weeks, current week included (default 12).")
     parser.add_argument("--deploy-dora-product", default=None, help="With --deploy-dora: only this product's rows.")
+    parser.add_argument("--fold-eval", action="store_true", help="Fold-eval harness (Part A): golden tasks x configs in throwaway worktrees via headless Claude Code. MCP: noctus.dev.fold_eval.")
+    parser.add_argument("--fold-eval-action", default="manifest", help="With --fold-eval: manifest|plan|run|batch|report.")
+    parser.add_argument("--fold-eval-task", default=None, help="With --fold-eval --fold-eval-action run: task id or slug.")
+    parser.add_argument("--fold-eval-tasks", default=None, help="With plan/batch: comma-separated task ids/slugs (default all).")
+    parser.add_argument("--fold-eval-config", default="A", help="With run: config A|B-ops-steward-fold.")
+    parser.add_argument("--fold-eval-configs", default=None, help="With plan/batch: comma-separated configs.")
+    parser.add_argument("--fold-eval-repeat", type=int, default=1, help="With run: repeat number (label).")
+    parser.add_argument("--fold-eval-repeats", type=int, default=2, help="With plan/batch: repeats per task x config.")
+    parser.add_argument("--fold-eval-max-runs", type=int, default=1, help="With run/batch: refuse a plan larger than this.")
+    parser.add_argument("--fold-eval-model", default=None, help="With run/batch: claude model alias for the agent run.")
+    parser.add_argument("--fold-eval-max-budget-usd", type=float, default=6.0, help="With run/batch: per-run spend cap.")
+    parser.add_argument("--fold-eval-timeout-s", type=float, default=1800, help="With run/batch: per-run timeout.")
+    parser.add_argument("--fold-eval-no-judge", action="store_true", help="With run/batch: skip the (d)/(e) judge call.")
+    parser.add_argument("--fold-eval-keep-worktree", action="store_true", help="With run/batch: keep the trial worktree.")
+    parser.add_argument("--fold-eval-trial-slug", default=None, help="With run/batch: method_trial slug (default fold-eval-baseline for config A).")
+    parser.add_argument("--fold-eval-rerun", action="store_true", help="With batch: re-run everything (default resumes: valid results skipped, killed/timeout runs marked _invalid-*); earlier valid results move to _invalid-superseded-*.")
+    parser.add_argument("--fold-eval-confirm", action="store_true", help="With --fold-eval run/batch: apply (a write: paid agent runs). Without it, plan only.")
+    parser.add_argument("--fold-eval-allow-stale-toolkit", action="store_true", help="With --fold-eval: bypass the toolkit-staleness fresh-subprocess hop (escape hatch).")
     return parser
 
 
@@ -3447,11 +3466,21 @@ def main():
         print(f"  baseline lowered: {len(_bl)} file(s), {sum(_bl.values())} handler(s).")
         sys.exit(0)
 
+    elif args.lower_form_submit_refusal_baseline:
+        from tools.noctus.dev.compliance import lower_form_submit_refusal_baseline
+        _bl = lower_form_submit_refusal_baseline()
+        print(f"  baseline lowered: {len(_bl)} file(s), {sum(_bl.values())} unrendered form-submit refusal(s).")
+        sys.exit(0)
     elif args.check_silent_refusal:
-        from tools.noctus.dev.compliance import check_silent_refusal
+        from tools.noctus.dev.compliance import check_silent_refusal, _FSR_BASELINE_REL, REPO_ROOT as _FSR_ROOT
         issues = check_silent_refusal()
+        try:
+            _fsr = json.loads(_FSR_ROOT.joinpath(*_FSR_BASELINE_REL).read_text(encoding="utf-8")).get("arquivos", {})
+            print(f"  form-submit refusal ratchet: {sum(_fsr.values())} baselined site(s) in {len(_fsr)} file(s) (only goes down).")
+        except (OSError, ValueError):
+            print("  form-submit refusal ratchet: baseline unreadable.")
         if not issues:
-            print(f"  {GREEN}✓ silent-refusal: clean (no empty-over-error branch, no unobserved upload refusal).{RESET}")
+            print(f"  {GREEN}✓ silent-refusal: clean (no empty-over-error branch, no unobserved upload refusal, no form submit above its baseline).{RESET}")
             sys.exit(0)
         print(f"  {RED}✗ {len(issues)} silent-refusal issue(s):{RESET}")
         for i in issues:
@@ -5539,6 +5568,20 @@ def main():
     elif args.deploy_dora:
         from tools.noctus.dev.deploy_dora import deploy_dora as _deploy_dora
         r = _deploy_dora(weeks=args.deploy_dora_weeks, product=args.deploy_dora_product)
+        print(json.dumps(r, indent=2, default=str))
+        sys.exit(0 if r.get("ok") else 1)
+
+    elif args.fold_eval:
+        from tools.noctus.dev.fold_eval import fold_eval as _fold_eval
+        _csv = lambda v: [x.strip() for x in v.split(",") if x.strip()] if v else None  # noqa: E731
+        r = _fold_eval(
+            action=args.fold_eval_action, task=args.fold_eval_task, tasks=_csv(args.fold_eval_tasks),
+            config=args.fold_eval_config, configs=_csv(args.fold_eval_configs), repeat=args.fold_eval_repeat,
+            repeats=args.fold_eval_repeats, trial_slug=args.fold_eval_trial_slug, model=args.fold_eval_model,
+            max_budget_usd=args.fold_eval_max_budget_usd, timeout_s=args.fold_eval_timeout_s,
+            judge=not args.fold_eval_no_judge, keep_worktree=args.fold_eval_keep_worktree,
+            max_runs=args.fold_eval_max_runs, rerun=bool(args.fold_eval_rerun), confirm=bool(args.fold_eval_confirm),
+            allow_stale_toolkit=bool(args.fold_eval_allow_stale_toolkit), worktree_path=args.worktree_path)
         print(json.dumps(r, indent=2, default=str))
         sys.exit(0 if r.get("ok") else 1)
 

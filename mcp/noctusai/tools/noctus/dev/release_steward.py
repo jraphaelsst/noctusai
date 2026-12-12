@@ -1663,10 +1663,47 @@ def _push_dst(refspec: str) -> str:
     return dst.removeprefix("refs/heads/")
 
 
-def _git_push_gate(args: list[str]) -> Gated | None:
+def _remote_url(remote: str, cwd: str | None) -> str | None:
+    """The URL a push to `remote` goes to: a URL/path as given, a remote NAME via `git remote get-url` in `cwd`."""
+    if "/" in remote or ":" in remote:
+        return remote
+    try:
+        r = subprocess.run(["git", "remote", "get-url", remote], cwd=cwd or None, capture_output=True, text=True,
+                           timeout=10, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if r.returncode != 0:
+        return None
+    return r.stdout.strip() or None
+
+
+def _repo_identity(url: str | None) -> str | None:
+    """`owner/name` of a git URL (https, ssh or scp-like), lowercased; None when it is not owner/name-shaped."""
+    if not url:
+        return None
+    m = re.search(r"[:/]([^/:]+)/([^/:]+?)(?:\.git)?/?$", url.strip())
+    return f"{m.group(1)}/{m.group(2)}".lower() if m else None
+
+
+def push_remote_is_foreign(remote: str | None, cwd: str | None) -> bool:
+    """True only when a push PROVABLY targets another repository than this one (e.g. the owner's private backup
+    repo, whose branch is also called `main`). Anything unresolvable is NOT foreign, so it stays gated (fail closed).
+    2026-12-10: the guard read `git push -u origin main` inside ~/.noctusai/private as noctusai's `main`."""
+    if not remote:
+        return False
+    theirs = _repo_identity(_remote_url(remote, cwd))
+    ours = _repo_identity(_remote_url("origin", _git_toplevel(Path(__file__).resolve().parent)))
+    return bool(theirs and ours and theirs != ours)
+
+
+def _git_push_gate(args: list[str], cwd: str | None = None,
+                   foreign_remote: Callable[[str | None, str | None], bool] = push_remote_is_foreign) -> Gated | None:
     i = 0
     while i < len(args):  # find the subcommand, skipping git's global flags
-        if args[i] in _GIT_FLAGS_WITH_OPERAND:
+        if args[i] == "-C" and i + 1 < len(args):  # `git -C <dir> push` runs in <dir>
+            cwd = os.path.join(cwd or "", os.path.expanduser(args[i + 1]))
+            i += 2
+        elif args[i] in _GIT_FLAGS_WITH_OPERAND:
             i += 2
         elif args[i].startswith("-"):
             i += 1
@@ -1691,6 +1728,8 @@ def _git_push_gate(args: list[str]) -> Gated | None:
     for spec in pos[1:]:  # pos[0] is the remote
         dst = _push_dst(spec)
         if dst in PROTECTED_BRANCHES or dst.startswith(QUEUE_PREFIX):
+            if foreign_remote(pos[0], cwd):  # another repository's `main` is not ours to steward
+                return None
             return Gated(f"git push -> {dst}")
     return None
 
@@ -1729,24 +1768,31 @@ def _cli_gate(words: list[str]) -> Gated | None:
     return None
 
 
-def _scan_segments(command: str, found: list[Gated], depth: int = 0) -> None:
+def _scan_segments(command: str, found: list[Gated], depth: int = 0, state: dict[str, str] | None = None,
+                   foreign_remote: Callable[[str | None, str | None], bool] = push_remote_is_foreign) -> None:
+    """`state["cwd"]` carries the last `cd <dir>` across segments, so a push is judged in the repo it runs in."""
     h = _sibling("heavy_run_guard")
+    state = {} if state is None else state
     for seg in h._segments(command):
         words, _env = h._strip_prefix(seg)
         if not words:
             continue
         cmd = os.path.basename(words[0])
+        if cmd == "cd" and len(words) > 1:
+            state["cwd"] = os.path.join(state.get("cwd", ""), os.path.expanduser(words[1]))
+            continue
         if cmd in h._SHELLS and depth < 3 and "-c" in words:
             idx = words.index("-c")
             if idx + 1 < len(words):
-                _scan_segments(words[idx + 1], found, depth + 1)
+                _scan_segments(words[idx + 1], found, depth + 1, state, foreign_remote)
             continue
-        hit = _git_push_gate(words[1:]) if cmd == "git" else _cli_gate(words)
+        hit = (_git_push_gate(words[1:], state.get("cwd"), foreign_remote) if cmd == "git" else _cli_gate(words))
         if hit:
             found.append(hit)
 
 
-def classify_bash(command: str) -> Gated | None:
+def classify_bash(command: str, *,
+                  foreign_remote: Callable[[str | None, str | None], bool] = push_remote_is_foreign) -> Gated | None:
     """First steward-class action in a Bash command, else None (false positives are the failure to avoid)."""
     if not command.strip():
         return None
@@ -1754,12 +1800,13 @@ def classify_bash(command: str) -> Gated | None:
     found: list[Gated] = []
     text, bodies = h._split_heredocs(command)
     try:
+        state: dict[str, str] = {}
         for chunk in h._chunks(text):
-            _scan_segments(chunk, found)
+            _scan_segments(chunk, found, state=state, foreign_remote=foreign_remote)
         for feeder, body in bodies:
             if h._feeds_a_shell(feeder):
                 for chunk in h._chunks(body):
-                    _scan_segments(chunk, found)
+                    _scan_segments(chunk, found, state=dict(state), foreign_remote=foreign_remote)
     except ValueError:
         # unparseable: refuse only when the dangerous words are plainly there
         if re.search(r"git\s+push\b.*\b(dev|main|prod|mq/)", text) or re.search(

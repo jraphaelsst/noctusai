@@ -87,7 +87,10 @@ def embed_text(text: str, namespace: str | None = None) -> dict:
         with _ec.capture_embedding_usage() as _usage:
             # Loop-safe bridge — bare asyncio.run() raises under the MCP
             # server's running loop. KB § PATTERNS/common/vectorize-embed-cache-framework.md.
-            vec = _ec.run_coro_blocking(generate_embedding(text))
+            from ._ai_usage_sink import attributed as _attributed
+            vec = _ec.run_coro_blocking(
+                _attributed(f"dev.{namespace}" if namespace else "dev.vector_embed", generate_embedding(text))
+            )
         cfg = get_llm_config()
         result = {
             "ok": True,
