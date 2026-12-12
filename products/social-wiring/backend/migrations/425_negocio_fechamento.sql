@@ -49,7 +49,8 @@ CREATE TABLE IF NOT EXISTS social_wiring.atendimento_negocio_eventos (
     multa_valor              NUMERIC(14,2),
     motivo                   TEXT,
     quem                     UUID,
-    quando                   TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    -- clock_timestamp, not now(): two events of one transaction (an estorno and the reversal it causes) must still order.
+    quando                   TIMESTAMPTZ   NOT NULL DEFAULT clock_timestamp(),
     CONSTRAINT negocio_evento_forma CHECK (
         (tipo <> 'contrato_assinado' OR contrato_id IS NOT NULL)
         AND (tipo <> 'sinal_pagamento_confirmado' OR (parcela_id IS NOT NULL AND valor IS NOT NULL AND valor > 0))
