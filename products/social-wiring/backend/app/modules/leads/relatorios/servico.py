@@ -15,6 +15,7 @@ from datetime import date, datetime, timezone
 from typing import Any, Optional
 from uuid import UUID
 
+from noctusai_lib.domain.fact_log import FactLogConfig, SubjectColumn
 from noctusai_lib.primitives.exceptions import ValidationError_
 
 from app.modules.leads.relatorios import periodos
@@ -26,6 +27,28 @@ _MAX_PERIODO_DIAS = 800
 _MAX_EMAILS = 20
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _RUN_LISTA_COLUNAS = "id, org_id, kind, periodo_inicio, periodo_fim, filtros, payload_versao, origem, gerado_por, gerado_em"
+#: `lead_relatorio_eventos` is a seed APPEND-ONLY FACT LOG (`noctusai_lib.domain.fact_log`): the report lifecycle facts ARE the record
+#: (generated, delivered per channel, skipped, failed, config changed). Migration 422 embeds the render of this config +
+#: `EVENTOS_COLUMNS`; change them only by rendering a NEW migration (tests/modules/leads/test_relatorios_migration.py fails on drift).
+#: LGPD erasure: `lead_relatorio_eventos_erase_subject(org, {"actor_id": ...}, reason)` -- the one gated delete.
+EVENTOS_TABLE = "lead_relatorio_eventos"
+EVENTOS_LOG = FactLogConfig(
+    schema="social_wiring",
+    table=EVENTOS_TABLE,
+    subject=(SubjectColumn("actor_id"),),
+    probe_row=(("event_type", "'config_alterada'"),),
+)
+EVENTOS_COLUMNS: tuple[str, ...] = (
+    "run_id uuid REFERENCES social_wiring.lead_relatorios(id)",
+    "event_type text NOT NULL CHECK (event_type IN ("
+    "'relatorio_gerado', 'entrega_whatsapp', 'entrega_email', 'entrega_ignorada', 'entrega_falhou', 'config_alterada'))",
+    "canal text CHECK (canal IS NULL OR canal IN ('whatsapp', 'email'))",
+    "resultado text",
+    "actor_kind text NOT NULL DEFAULT 'sistema' CHECK (actor_kind IN ('sistema', 'usuario'))",
+    "actor_id uuid",
+    "data jsonb NOT NULL DEFAULT '{}'::jsonb",
+    "occurred_at timestamptz NOT NULL DEFAULT now()",
+)
 CONFIG_PADRAO: dict[str, Any] = {
     "semanal_ativo": False, "mensal_ativo": False, "entregar_whatsapp": True, "entregar_email": False, "emails": [],
 }
@@ -45,13 +68,13 @@ def registrar_evento(
         "resultado": resultado, "actor_kind": "usuario" if actor_id else "sistema", "actor_id": actor_id, "data": data or {},
         "occurred_at": _agora(),
     }
-    rows = list(client.table("lead_relatorio_eventos").insert(row).execute().data or [])
+    rows = list(client.table(EVENTOS_TABLE).insert(row).execute().data or [])
     return rows[0] if rows else row
 
 
 def listar_eventos(client: Any, org_id: UUID, run_id: str) -> list[dict]:
     rows = list(
-        client.table("lead_relatorio_eventos").select("*").eq("org_id", str(org_id)).eq("run_id", run_id).execute().data or []
+        client.table(EVENTOS_TABLE).select("*").eq("org_id", str(org_id)).eq("run_id", run_id).execute().data or []
     )
     rows.sort(key=lambda r: r.get("occurred_at") or "")
     return rows

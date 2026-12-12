@@ -7,7 +7,7 @@
 --     learns `triplo_destaque`. The CANAL is the existing `origem_id` -> `lead_sources` (the API names it `canal`).
 --  3. Data fix: the paid-traffic canal. SENSEYS (the agency's paid Google/Instagram traffic) and the Meta lead-ads flow are ONE canal:
 --     slug `meta-lead-ads`, label "Tráfego pago". Aliases and leads that pointed at `senseys` move to it (only in orgs that have both).
---  4. Reports as first-class dated rows: `lead_relatorios` (a run; payload FROZEN), `lead_relatorio_eventos` (append-only log),
+--  4. Reports as first-class dated rows: `lead_relatorios` (a run; payload FROZEN), `lead_relatorio_eventos` (append-only fact log, seed render),
 --     `lead_relatorio_config` (per-org switches + recipients; ships OFF).
 --  5. `lead_fechamento_referencia` — the hand-made FECHAMENTO / RESUMO figures read from the workbook, kept ONLY to reconcile the
 --     computed closing against them (never a source of the reports).
@@ -138,32 +138,146 @@ DROP TRIGGER IF EXISTS trg_lead_relatorios_congelado ON social_wiring.lead_relat
 CREATE TRIGGER trg_lead_relatorios_congelado BEFORE UPDATE OR DELETE ON social_wiring.lead_relatorios
     FOR EACH ROW EXECUTE FUNCTION social_wiring.lead_relatorios_congelado();
 
--- Append-only log: generated, delivered per channel, delivery skipped/failed, config changed. `run_id` NULL = a config event.
+-- Append-only FACT log (seed `noctusai_lib.domain.fact_log`): generated, delivered per channel, delivery skipped/failed, config changed.
+-- `run_id` NULL = a config event. Rendered from `app/modules/leads/relatorios/servico.py` EVENTOS_LOG + EVENTOS_COLUMNS (never hand-edit the
+-- render: change the config and render a new migration). The render gives the table, RLS + service-role SELECT/INSERT only,
+-- UPDATE/DELETE/TRUNCATE refused for everyone, and the ONE gated LGPD erasure `lead_relatorio_eventos_erase_subject(org, {actor_id}, reason)`.
+
+-- fact-log-config: {"org_column":"org_id","probe_row":[["event_type","'config_alterada'"]],"schema":"social_wiring","subject":[{"name":"actor_id","type":"uuid"}],"table":"lead_relatorio_eventos","tier":"org"}
+
+SET search_path = social_wiring, public;
+
+-- The schema's erasure log (shared by every transition-log aggregate): who erased which subject's history, when,
+-- why, how many rows. Ids and counts only -- never the erased payload. Append-only, no carve-out.
+CREATE TABLE IF NOT EXISTS social_wiring.transition_log_erasures (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id          UUID NOT NULL,
+    aggregate       TEXT NOT NULL,
+    subject         JSONB NOT NULL,
+    events_deleted  INTEGER NOT NULL,
+    reason          TEXT NOT NULL,
+    actor_id        UUID,
+    erased_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT transition_log_erasures_reason_present CHECK (btrim(reason) <> '')
+);
+CREATE INDEX IF NOT EXISTS idx_transition_log_erasures_org ON social_wiring.transition_log_erasures (org_id, aggregate, erased_at);
+ALTER TABLE social_wiring.transition_log_erasures ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "transition_log_erasures_select_own_org" ON social_wiring.transition_log_erasures;
+DROP POLICY IF EXISTS "service_role_bypass" ON social_wiring.transition_log_erasures;
+CREATE POLICY "service_role_bypass" ON social_wiring.transition_log_erasures FOR ALL TO service_role USING (true) WITH CHECK (true);
+REVOKE ALL ON social_wiring.transition_log_erasures FROM PUBLIC, anon, authenticated;
+GRANT ALL ON social_wiring.transition_log_erasures TO service_role;
+COMMENT ON TABLE social_wiring.transition_log_erasures IS 'tier:org';
+CREATE OR REPLACE FUNCTION social_wiring.transition_log_erasures_append_only() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, social_wiring, pg_temp
+AS $fn$
+BEGIN
+    RAISE EXCEPTION 'transition_log_erasures is append-only (% refused)', TG_OP USING ERRCODE = 'TL001';
+END;
+$fn$;
+REVOKE ALL ON FUNCTION social_wiring.transition_log_erasures_append_only() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS transition_log_erasures_no_update_delete ON social_wiring.transition_log_erasures;
+CREATE TRIGGER transition_log_erasures_no_update_delete BEFORE UPDATE OR DELETE ON social_wiring.transition_log_erasures
+    FOR EACH ROW EXECUTE FUNCTION social_wiring.transition_log_erasures_append_only();
+DROP TRIGGER IF EXISTS transition_log_erasures_no_truncate ON social_wiring.transition_log_erasures;
+CREATE TRIGGER transition_log_erasures_no_truncate BEFORE TRUNCATE ON social_wiring.transition_log_erasures
+    FOR EACH STATEMENT EXECUTE FUNCTION social_wiring.transition_log_erasures_append_only();
+
 CREATE TABLE IF NOT EXISTS social_wiring.lead_relatorio_eventos (
-    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    org_id       UUID NOT NULL,
-    run_id       UUID REFERENCES social_wiring.lead_relatorios(id),
-    event_type   TEXT NOT NULL CHECK (event_type IN (
-                   'relatorio_gerado', 'entrega_whatsapp', 'entrega_email', 'entrega_ignorada', 'entrega_falhou', 'config_alterada')),
-    canal        TEXT CHECK (canal IS NULL OR canal IN ('whatsapp', 'email')),
-    resultado    TEXT,
-    actor_kind   TEXT NOT NULL DEFAULT 'sistema' CHECK (actor_kind IN ('sistema', 'usuario')),
-    actor_id     UUID,
-    data         JSONB NOT NULL DEFAULT '{}'::jsonb,
-    occurred_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+    id               uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id           uuid        NOT NULL,
+    run_id uuid REFERENCES social_wiring.lead_relatorios(id),
+    event_type text NOT NULL CHECK (event_type IN ('relatorio_gerado', 'entrega_whatsapp', 'entrega_email', 'entrega_ignorada', 'entrega_falhou', 'config_alterada')),
+    canal text CHECK (canal IS NULL OR canal IN ('whatsapp', 'email')),
+    resultado text,
+    actor_kind text NOT NULL DEFAULT 'sistema' CHECK (actor_kind IN ('sistema', 'usuario')),
+    actor_id uuid,
+    data jsonb NOT NULL DEFAULT '{}'::jsonb,
+    occurred_at timestamptz NOT NULL DEFAULT now(),
+    created_at       timestamptz NOT NULL DEFAULT now()
 );
 COMMENT ON TABLE social_wiring.lead_relatorio_eventos IS 'tier:org';
+ALTER TABLE social_wiring.lead_relatorio_eventos ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "lead_relatorio_eventos_select_own_org" ON social_wiring.lead_relatorio_eventos;
+DROP POLICY IF EXISTS "service_role_bypass" ON social_wiring.lead_relatorio_eventos;
+CREATE POLICY "service_role_bypass" ON social_wiring.lead_relatorio_eventos FOR ALL TO service_role USING (true) WITH CHECK (true);
+REVOKE ALL ON social_wiring.lead_relatorio_eventos FROM PUBLIC, anon, authenticated;
+REVOKE UPDATE, DELETE, TRUNCATE ON social_wiring.lead_relatorio_eventos FROM service_role;
+GRANT SELECT, INSERT ON social_wiring.lead_relatorio_eventos TO service_role;
+
+-- Immutability: UPDATE always refused, DELETE only under noctus_fact.erase_lead_relatorio_eventos (set by lead_relatorio_eventos_erase_subject alone).
+-- guc-carveout-guard: rendered by noctusai_lib.domain.sql_templates.guc_carveout_guard_sql
+CREATE OR REPLACE FUNCTION social_wiring.guard_lead_relatorio_eventos_append_only()
+RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = social_wiring, public
+AS $$
+BEGIN
+    IF TG_OP = 'DELETE' AND current_setting('noctus_fact.erase_lead_relatorio_eventos', true) = 'on' THEN
+        RETURN OLD;
+    END IF;
+    RAISE EXCEPTION 'lead_relatorio_eventos is append-only' USING ERRCODE = 'TL001';
+END;
+$$;
+
+REVOKE ALL ON FUNCTION social_wiring.guard_lead_relatorio_eventos_append_only() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION social_wiring.guard_lead_relatorio_eventos_append_only() TO service_role;
+
+DROP TRIGGER IF EXISTS guard_lead_relatorio_eventos_append_only ON social_wiring.lead_relatorio_eventos;
+CREATE TRIGGER guard_lead_relatorio_eventos_append_only
+    BEFORE UPDATE OR DELETE ON social_wiring.lead_relatorio_eventos
+    FOR EACH ROW EXECUTE FUNCTION social_wiring.guard_lead_relatorio_eventos_append_only();
+
+CREATE OR REPLACE FUNCTION social_wiring.lead_relatorio_eventos_refuse_truncate() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, social_wiring, pg_temp
+AS $fn$
+BEGIN
+    RAISE EXCEPTION 'lead_relatorio_eventos is append-only (TRUNCATE refused)' USING ERRCODE = 'TL001';
+END;
+$fn$;
+REVOKE ALL ON FUNCTION social_wiring.lead_relatorio_eventos_refuse_truncate() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS lead_relatorio_eventos_no_truncate ON social_wiring.lead_relatorio_eventos;
+CREATE TRIGGER lead_relatorio_eventos_no_truncate BEFORE TRUNCATE ON social_wiring.lead_relatorio_eventos
+    FOR EACH STATEMENT EXECUTE FUNCTION social_wiring.lead_relatorio_eventos_refuse_truncate();
+
+-- The ONE gated delete of `lead_relatorio_eventos` (LGPD erasure): the subject is any non-empty subset of ['actor_id'].
+CREATE OR REPLACE FUNCTION social_wiring.lead_relatorio_eventos_erase_subject(p_org UUID, p_subject JSONB, p_reason TEXT, p_actor_id UUID DEFAULT NULL) RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, social_wiring, pg_temp
+AS $fn$
+DECLARE
+    v_n INTEGER;
+BEGIN
+    IF p_org IS NULL OR p_subject IS NULL OR jsonb_typeof(p_subject) <> 'object' OR NOT (p_subject ?| ARRAY['actor_id']::text[])
+       OR EXISTS (SELECT 1 FROM jsonb_each(p_subject) j WHERE j.key <> ALL (ARRAY['actor_id']::text[]) OR jsonb_typeof(j.value) = 'null') THEN
+        RETURN jsonb_build_object('status', 'refused', 'code', 'invalid_key');
+    END IF;
+    IF p_reason IS NULL OR btrim(p_reason) = '' THEN
+        RETURN jsonb_build_object('status', 'refused', 'code', 'invalid_reason');
+    END IF;
+    -- the flag is transaction-local and dropped again before anything else runs, error or not
+    PERFORM set_config('noctus_fact.erase_lead_relatorio_eventos', 'on', true);
+    BEGIN
+        DELETE FROM social_wiring.lead_relatorio_eventos e WHERE e.org_id = p_org AND (NOT (p_subject ? 'actor_id') OR e.actor_id = (p_subject->>'actor_id')::uuid);
+        GET DIAGNOSTICS v_n = ROW_COUNT;
+    EXCEPTION WHEN OTHERS THEN
+        PERFORM set_config('noctus_fact.erase_lead_relatorio_eventos', 'off', true);
+        RAISE;
+    END;
+    PERFORM set_config('noctus_fact.erase_lead_relatorio_eventos', 'off', true);
+    INSERT INTO social_wiring.transition_log_erasures (org_id, aggregate, subject, events_deleted, reason, actor_id)
+        VALUES (p_org, 'lead_relatorio_eventos', p_subject, v_n, p_reason, p_actor_id);
+    RETURN jsonb_build_object('status', 'ok', 'deleted', v_n);
+END;
+$fn$;
+REVOKE ALL ON FUNCTION social_wiring.lead_relatorio_eventos_erase_subject(UUID, JSONB, TEXT, UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION social_wiring.lead_relatorio_eventos_erase_subject(UUID, JSONB, TEXT, UUID) TO service_role;
+
+-- the render leaves the indexes to the product
 CREATE INDEX IF NOT EXISTS idx_sw_lead_relatorio_eventos_run ON social_wiring.lead_relatorio_eventos (run_id, occurred_at);
 CREATE INDEX IF NOT EXISTS idx_sw_lead_relatorio_eventos_org ON social_wiring.lead_relatorio_eventos (org_id, occurred_at DESC);
-
-CREATE OR REPLACE FUNCTION social_wiring.lead_relatorio_eventos_append_only() RETURNS TRIGGER
-LANGUAGE plpgsql SET search_path = pg_catalog, social_wiring, pg_temp AS $$
-BEGIN
-    RAISE EXCEPTION 'lead_relatorio_eventos é append-only';
-END $$;
-DROP TRIGGER IF EXISTS trg_lead_relatorio_eventos_append_only ON social_wiring.lead_relatorio_eventos;
-CREATE TRIGGER trg_lead_relatorio_eventos_append_only BEFORE UPDATE OR DELETE ON social_wiring.lead_relatorio_eventos
-    FOR EACH ROW EXECUTE FUNCTION social_wiring.lead_relatorio_eventos_append_only();
 
 CREATE TABLE IF NOT EXISTS social_wiring.lead_relatorio_config (
     org_id             UUID PRIMARY KEY,
@@ -260,7 +374,6 @@ SELECT l.org_id, l.id AS lead_id, l.data_entrada, l.origem_id, l.atendente_id, l
 REVOKE ALL ON social_wiring.lead_atendentes FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON social_wiring.lead_atendente_aliases FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON social_wiring.lead_relatorios FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON social_wiring.lead_relatorio_eventos FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON social_wiring.lead_relatorio_config FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON social_wiring.lead_fechamento_referencia FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON social_wiring.vw_lead_processo_venda FROM PUBLIC, anon, authenticated;
@@ -268,7 +381,6 @@ REVOKE ALL ON social_wiring.vw_lead_funil FROM PUBLIC, anon, authenticated;
 GRANT ALL ON social_wiring.lead_atendentes TO service_role;
 GRANT ALL ON social_wiring.lead_atendente_aliases TO service_role;
 GRANT ALL ON social_wiring.lead_relatorios TO service_role;
-GRANT ALL ON social_wiring.lead_relatorio_eventos TO service_role;
 GRANT ALL ON social_wiring.lead_relatorio_config TO service_role;
 GRANT ALL ON social_wiring.lead_fechamento_referencia TO service_role;
 GRANT SELECT ON social_wiring.vw_lead_processo_venda TO service_role;
@@ -277,7 +389,7 @@ GRANT SELECT ON social_wiring.vw_lead_funil TO service_role;
 DO $$
 DECLARE t TEXT;
 BEGIN
-    FOREACH t IN ARRAY ARRAY['lead_atendentes', 'lead_atendente_aliases', 'lead_relatorios', 'lead_relatorio_eventos',
+    FOREACH t IN ARRAY ARRAY['lead_atendentes', 'lead_atendente_aliases', 'lead_relatorios',
                              'lead_relatorio_config', 'lead_fechamento_referencia']
     LOOP
         EXECUTE format('ALTER TABLE social_wiring.%I ENABLE ROW LEVEL SECURITY', t);

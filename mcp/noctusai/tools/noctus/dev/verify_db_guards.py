@@ -15660,11 +15660,14 @@ _NEGOCIO_PROBES: tuple[GuardProbe, ...] = (
 
 
 # ---------------------------------------------------------------------------
-# Registry — lead reports (migration 422): frozen runs, append-only events, period CHECK, one scheduled run per period.
+# Registry — lead reports (migration 422): frozen runs, period CHECK, one scheduled run per period. The append-only
+# `lead_relatorio_eventos` is a seed fact-log render: its probes are derived from the marker (`derive_fact_log_probes`).
 # ---------------------------------------------------------------------------
 # Self-provisioning: `org_id` carries no FK on these tables, so each probe inserts its own throwaway rows (rolled back).
 
 _LEAD_REL_MIGRATIONS = ("422_leads_planilha_substituta.sql",)
+#: `no_fixture` (never a false refusal) when migration 422 is not applied.
+_LEAD_REL_FIXTURE = _table_fixture_check(f"{_SW_SCHEMA}.lead_relatorios")
 _LEAD_REL_INSERT = (
     f"INSERT INTO {_SW_SCHEMA}.lead_relatorios (id, org_id, kind, periodo_inicio, periodo_fim, payload, origem)"
 )
@@ -15679,7 +15682,7 @@ def _lead_rel_probe(*, probe_id: str, guard_name: str, fragment: str, setup_and_
 DECLARE
   v_id uuid := gen_random_uuid();
 BEGIN
-  BEGIN
+{_LEAD_REL_FIXTURE}  BEGIN
 {setup_and_op}
     RAISE EXCEPTION 'NOC_PROBE:permitted: {what_lit} succeeded — the guard did not fire';
   EXCEPTION WHEN OTHERS THEN
@@ -15700,11 +15703,6 @@ _LEAD_REL_ROW = (
     f"    {_LEAD_REL_INSERT}\n"
     "    VALUES (v_id, gen_random_uuid(), 'personalizado', DATE '2026-01-01', DATE '2026-01-31', '{}'::jsonb, 'manual');"
 )
-_LEAD_EVT_ROW = (
-    f"    INSERT INTO {_SW_SCHEMA}.lead_relatorio_eventos (id, org_id, event_type) "
-    "VALUES (v_id, gen_random_uuid(), 'config_alterada');"
-)
-
 _LEAD_RELATORIOS_PROBES: tuple[GuardProbe, ...] = (
     _lead_rel_probe(
         probe_id="lead_relatorios.update_refused", guard_name="lead_relatorios_congelado", fragment="congelado",
@@ -15717,18 +15715,6 @@ _LEAD_RELATORIOS_PROBES: tuple[GuardProbe, ...] = (
         setup_and_op=_LEAD_REL_ROW + f"\n    DELETE FROM {_SW_SCHEMA}.lead_relatorios WHERE id = v_id;",
         what="DELETE of a generated lead report",
         rationale="A generated report is never deleted: events and deliveries reference it and it is the audit of what was read.",
-    ),
-    _lead_rel_probe(
-        probe_id="lead_relatorio_eventos.update_refused", guard_name="lead_relatorio_eventos_append_only", fragment="append-only",
-        setup_and_op=_LEAD_EVT_ROW + f"\n    UPDATE {_SW_SCHEMA}.lead_relatorio_eventos SET resultado = 'x' WHERE id = v_id;",
-        what="UPDATE of a lead report event",
-        rationale="The report event log is append-only: who generated, delivered or failed is history, never edited.",
-    ),
-    _lead_rel_probe(
-        probe_id="lead_relatorio_eventos.delete_refused", guard_name="lead_relatorio_eventos_append_only", fragment="append-only",
-        setup_and_op=_LEAD_EVT_ROW + f"\n    DELETE FROM {_SW_SCHEMA}.lead_relatorio_eventos WHERE id = v_id;",
-        what="DELETE of a lead report event",
-        rationale="The report event log is append-only: who generated, delivered or failed is history, never erased.",
     ),
     _lead_rel_probe(
         probe_id="lead_relatorios.periodo_ordenado_check", guard_name="lead_relatorios_periodo_ordenado",
