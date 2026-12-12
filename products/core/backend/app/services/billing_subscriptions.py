@@ -582,11 +582,12 @@ def cancel(
         else:
             ctx.gateway(gateway, mode).cancel_subscription(gateway_id)
     if scheduled:
+        already_scheduled = bool(row.get("cancel_at_period_end"))  # read before the write below
         now = ctx.clock().isoformat()
         ctx.db.table("subscriptions").update(
             {"cancel_at_period_end": True, "updated_at": now}
         ).eq("id", row["id"]).execute()
-        if not row.get("cancel_at_period_end"):
+        if not already_scheduled:
             # Same-state event: the status does not move until the period ends.
             lifecycle_logs.require_ok("subscription", row["id"], ctx.subscription_log().transition(
                 str(row["org_id"]), str(row["id"]), from_state=status, to_state=status,
