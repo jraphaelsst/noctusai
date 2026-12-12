@@ -513,9 +513,44 @@ def negocios_fechados(client: Any, org_id: Any, atendimento_ids: Sequence[str]) 
     """THE ONE PLACE the funnel learns which deals closed (and which were distratados). It reads card_hub's deal-lifecycle projection
     (branch feat/sw-negocio-fechamento-e-marcos) -- NOT a rule of this module. Until that source is wired this returns None ("the source does
     not exist yet"), which the funnel reports as `fechamento_fonte = "indisponivel"` with null numbers, never as zero closed deals.
+    Wiring (contract known): call `social_wiring.negocios_fechamentos(org, <cohort start>, <today>)` and fold it with `negocios_de_eventos`.
     NOC-REMEDIATE[assistant-valor-fechamento-fonte]: read the card_hub closed-deal projection here once it lands -- 2026-12-11."""
     del client, org_id, atendimento_ids
     return None
+
+
+#: the deal-lifecycle contract's event kinds (`social_wiring.negocios_fechamentos`, branch feat/sw-negocio-fechamento-e-marcos)
+EVENTO_FECHAMENTO = "fechamento"
+EVENTO_DISTRATO = "distrato"
+
+
+def negocios_de_eventos(linhas: Iterable[dict], atendimento_ids: Sequence[str]) -> list[NegocioFechado]:
+    """Fold the deal-lifecycle rows (`social_wiring.negocios_fechamentos(p_org, p_de, p_ate)`: one row per 'fechamento' / 'distrato'
+    event, with `ocorrido_em`, `atendimento_id`, `proposta_id` = the latest accepted proposta, `corretor_ids`) into NegocioFechado, keeping
+    only `atendimento_ids`. Pure. Each 'fechamento' is a deal (`fechado_em` = its `ocorrido_em`); a 'distrato' (terminal, only on a closed
+    deal) sets `distratado_em` on the latest open deal of its atendimento that closed before it. The closing RULE (contract signed AND
+    every sinal parcela paid) lives in that SQL, never here. A distrato with no prior fechamento in the rows, or an unknown event kind, is
+    refused (ValueError), never skipped: the caller reads from the cohort's start, so the fechamento is always in range."""
+    quer = {str(a) for a in atendimento_ids}
+    eventos = sorted(
+        (r for r in linhas if str(r.get("atendimento_id")) in quer),
+        key=lambda r: (str(r["ocorrido_em"]), r["evento"] != EVENTO_FECHAMENTO),  # same instant: the fechamento first
+    )
+    negocios: list[dict] = []
+    for r in eventos:
+        atd = str(r["atendimento_id"])
+        if r["evento"] == EVENTO_FECHAMENTO:
+            negocios.append({"atendimento_id": atd, "fechado_em": str(r["ocorrido_em"]),
+                             "proposta_id": str(r["proposta_id"]) if r.get("proposta_id") else None, "distratado_em": None,
+                             "corretor_ids": tuple(str(c) for c in (r.get("corretor_ids") or [])), "responsavel_user_id": None})
+        elif r["evento"] == EVENTO_DISTRATO:
+            aberto = next((n for n in reversed(negocios) if n["atendimento_id"] == atd and n["distratado_em"] is None), None)
+            if aberto is None:
+                raise ValueError(f"distrato_sem_fechamento: atendimento {atd} at {r['ocorrido_em']}")
+            aberto["distratado_em"] = str(r["ocorrido_em"])
+        else:
+            raise ValueError(f"evento_desconhecido: {r['evento']!r}")
+    return [NegocioFechado(**n) for n in negocios]
 
 
 # ── the conversion funnel (read side) ───────────────────────────────────────
@@ -878,11 +913,12 @@ def propostas(client: Any, org_id: Any, desde: date, ate: date, *, dimensao: str
 
 __all__ = [
     "ATRIBUICOES", "DESFECHOS", "DESFECHOS_PROPOSTA", "DIMENSOES", "ETAPAS_LEAD", "ETAPAS_PROPOSTA", "EVENTOS_PROPOSTA", "GATILHOS",
-    "LEAD_QUALIFICADO", "MOTIVOS_NAO_REALIZADA", "NegocioFechado", "PRIMEIRA_RESPOSTA", "PROPOSTA_ACEITA", "PROPOSTA_CRIADA",
+    "EVENTO_DISTRATO", "EVENTO_FECHAMENTO", "LEAD_QUALIFICADO", "MOTIVOS_NAO_REALIZADA", "NegocioFechado", "PRIMEIRA_RESPOSTA",
+    "PROPOSTA_ACEITA", "PROPOSTA_CRIADA",
     "PROPOSTA_RECUSADA", "SEM_VALOR", "SEM_VALOR_CHAVE", "TABLE", "TIPOS", "VISITA_CONFIRMADA", "VISITA_NAO_REALIZADA", "VISITA_REALIZADA",
     "atribuicao_lead", "atribuicao_proposta", "atribuicao_visita_crm", "atribuicao_visita_julia", "calcular", "chave_desfecho",
     "chave_primeira_resposta", "chave_proposta", "chave_qualificado", "chave_visita", "funil", "funil_calcular", "janela", "membros_do_card",
-    "motivo_do_status", "negocios_fechados", "propostas", "propostas_lista", "registrar_desfecho_visita", "registrar_lead_qualificado",
+    "motivo_do_status", "negocios_de_eventos", "negocios_fechados", "propostas", "propostas_lista", "registrar_desfecho_visita", "registrar_lead_qualificado",
     "registrar_primeira_resposta", "registrar_proposta", "registrar_seguro", "registrar_visita_confirmada", "resumo", "segundos_corridos",
     "segundos_uteis",
 ]
