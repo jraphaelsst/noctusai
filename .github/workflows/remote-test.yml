@@ -26,8 +26,9 @@ on:
         description: the test command (allowlist - pytest, python -m pytest, vitest, npx vitest, npm test)
         required: true
       key:
-        description: sha1 of cmd, computed by the dispatcher (the concurrency group; a long cmd in the group made the file invalid)
-        required: true
+        description: sha1 of cmd, computed by the dispatcher (the concurrency group; a long cmd in the group made the file invalid). Optional so an older dispatcher still works (the group then falls back to the nonce, which never cancels a different command)
+        required: false
+        default: ""
       nonce:
         description: the caller's correlation id, rendered into run-name so the caller judges ITS run (never the newest)
         required: false
@@ -37,7 +38,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: remote-test-${{ inputs.ref }}-${{ inputs.workdir }}-${{ inputs.key }}
+  group: remote-test-${{ inputs.ref }}-${{ inputs.workdir }}-${{ inputs.key || inputs.nonce }}
   cancel-in-progress: true
 
 jobs:
