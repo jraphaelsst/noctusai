@@ -78,6 +78,23 @@ Silence counts from max(last write, the machine's last wake - `kern.waketime`): 
 
 Tests: `mcp/noctusai/tests/test_bg_process.py` (fake `ps` + fake kill; never a real signal; scripts and structure on real temp files).
 
+## Killed by memory pressure => restart automatically, resume, never redo (owner standing order 2026-12-10)
+
+**The rule.** When Claude Code kills a background job because the machine is critically low on memory, the job is restarted AUTOMATICALLY, without asking the owner, and the restart is reported in ONE line ("restarted <job>: skipped N valid, redid M"). The harness notice says the kill says nothing about the job and to restart "only when asked"; the owner has answered that once and for all: **restart on your own, always**. The standing authorization covers the SAME job (same command, same selection, same budget caps); a different or larger job still follows the normal rules.
+
+**Why.** A ~14-run paid `noctus.dev.fold_eval action=batch` was killed for memory. The orchestrator stopped and asked; development stalled. Restarting then meant working out by hand which runs had finished, renaming a timed-out run and a killed half-run to `_invalid-...` in `~/.noctus/fold-eval/`, and re-launching with an explicit task list: pure rework. The pause and the rework are both process cost; this section removes both.
+
+**What restarting means.**
+1. **Resume, never redo.** The restart skips every item that already has a VALID finished result and runs only the rest. A batch tool is resumable by default (scan the results dir first; key = the item identity, e.g. task + config + repeat); a flag (`--fold-eval-rerun`) forces a full redo. A tool that is not resumable yet gets that leg before its next long batch (a batch of paid runs without resume is a defect).
+2. **Invalidate partial and limit-truncated results.** An item with a start record but no finished result (the kill) is marked invalid (`_invalid-killed-*`, renamed, never deleted: the stream is evidence) and redone. A result whose wall time hit the run timeout is marked invalid (`_invalid-timeout-*`) and the fact is recorded in the result (`timed_out`): a timeout measures the limit, not the work, and averaging it in poisons the comparison. Reports ignore `_invalid-*`.
+3. **One live batch per store.** The restart takes a pid lock; a second launcher never renames the live batch's in-flight dir as "killed".
+4. **Repeated kills.** After 3 or more consecutive kills of the same job, lower its parallelism (or wait until memory recovers) before restarting; still do not stop to ask, and do not block other work meanwhile (`dont-block-on-background.md`).
+5. **Never touch what is not yours.** The restart concerns this session's own job. A peer session's job is never restarted or stopped by us (leg 4 above).
+
+**Telemetry.** A resumed batch logs ONE `method_trial` note with resumed vs skipped counts (`batch resumed: skipped N valid, invalidated K killed + T timeout, ran M`), so how often the machine kills work, and what it costs, is measurable. The one-line report to the owner is the human-facing half.
+
+**Where built.** `mcp/noctusai/tools/noctus/dev/fold_eval.py` (`scan_store`, `invalidate`, `resume_plan`, batch lock), tests in `mcp/noctusai/tests/test_fold_eval.py::TestResumableBatch`. Existing resumable siblings (`photo_label_dataset` out_csv skip, `transcription_batch` `.inflight.json`) each carry their own bespoke resume; a shared helper is a proposal, not built (N=3 reached: formalize on the next batch tool).
+
 ## Construction + checks
 
 | Leg | Where |

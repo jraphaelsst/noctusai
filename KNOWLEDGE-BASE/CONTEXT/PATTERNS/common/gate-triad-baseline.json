@@ -101,7 +101,6 @@
   "keeper:check-seed-test-root-ci-coverage",
   "keeper:check-seed-version-propagation",
   "keeper:check-settings-di-regression",
-  "keeper:check-silent-refusal",
   "keeper:check-skill-format",
   "keeper:check-skills-listed-in-router",
   "keeper:check-slowapi-with-pep563",

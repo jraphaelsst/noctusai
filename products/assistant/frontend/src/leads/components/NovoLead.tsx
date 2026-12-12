@@ -7,8 +7,10 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { MaskedInput, toE164 } from "@noctusai/lib/inputs";
+import { RecusaDoFormulario } from "@noctusai/lib/components";
+import { focarPrimeiroInvalido, useRecusaDoFormulario } from "@noctusai/lib/form-refusal";
 
-import { falhaDoUsuario, toProcessoError, type Falha } from "@/processos/errors";
+import { falhaDoUsuario } from "@/processos/errors";
 import { SEED_GRANDE } from "@/processos/components/ComposicaoForm";
 import { Gaveta } from "@/processos/components/Gaveta";
 import { Alerta, Btn, Field, INPUT, Meta, campoProps, cx } from "@/processos/components/ui";
@@ -21,9 +23,9 @@ export const JA_ATENDIDO = "Esta pessoa já está em atendimento. Aqui está o l
 
 interface Erros { nome?: string; tel?: string; origem?: string; codigo?: string; corretor?: string }
 
-/** The wire name the server uses for each field of the body -> the field of this form (a 422 `campos[].chave`). */
 /** A refusal that names no field but is about one (the server's own codes). */
 const CAMPO_DO_CODIGO: Record<string, keyof Erros> = { origem_invalida: "origem", imovel_invalido: "codigo", corretor_invalido: "corretor" };
+/** The wire name the server uses for each field of the body -> the field of this form (a 422 `campos[].chave`). */
 const CAMPO_DO_SERVIDOR: Record<string, keyof Erros> = { nome: "nome", telefone: "tel", origem: "origem", imovel_codigo: "codigo", corretor_id: "corretor" };
 
 export function GavetaNovoLead({ aoFechar, aoCriado }: { aoFechar: () => void; aoCriado: (nome: string) => void }) {
@@ -40,13 +42,23 @@ export function GavetaNovoLead({ aoFechar, aoCriado }: { aoFechar: () => void; a
   const [corretor, setCorretor] = useState("");
   const [corretorTocado, setCorretorTocado] = useState(false);
   const [erros, setErros] = useState<Erros>({});
-  const [falha, setFalha] = useState<Falha | null>(null);
-  const [errosDoServidor, setErrosDoServidor] = useState<Erros>({});
-
-  // A refusal is shown where the person is looking: the drawer body scrolls, and the button is at the bottom, so the message is brought into view.
-  useEffect(() => {
-    if (falha) document.getElementById("falha-gaveta")?.scrollIntoView?.({ block: "nearest" });
+  // A server refusal (the seed's form-refusal organ): the sentence at the top of the drawer (it scrolls itself into view: the body scrolls and
+  // the button sits at the bottom) and each field the server named, marked; the first marked field takes the focus.
+  const recusa = useRecusaDoFormulario();
+  const falha = recusa.recusa;
+  const errosDoServidor = useMemo(() => {
+    const marcados: Erros = {};
+    for (const [chave, msg] of Object.entries(falha?.campos ?? {})) {
+      const campo = CAMPO_DO_SERVIDOR[chave.split(".")[0]];
+      if (campo) marcados[campo] = msg;
+    }
+    const doCodigo = falha?.codigo ? CAMPO_DO_CODIGO[falha.codigo] : undefined;
+    if (doCodigo && !marcados[doCodigo]) marcados[doCodigo] = falha!.mensagem;
+    return marcados;
   }, [falha]);
+  useEffect(() => {
+    if (falha && Object.keys(errosDoServidor).length) requestAnimationFrame(() => focarPrimeiroInvalido());
+  }, [falha, errosDoServidor]);
 
   // Once a known property is named, its captador is suggested as the broker: optional, changeable, never imposed over a choice the person made.
   const imovel = useImovelFicha(codigo);
@@ -73,8 +85,7 @@ export function GavetaNovoLead({ aoFechar, aoCriado }: { aoFechar: () => void; a
       if (alvo) requestAnimationFrame(() => document.getElementById(alvo)?.focus());
       return;
     }
-    setFalha(null);
-    setErrosDoServidor({});
+    recusa.limpar();
     criar.enviar(
       { nome: nome.trim(), telefone: toE164(tel)!, origem, ...(codigo.trim() ? { imovel_codigo: codigo.trim() } : {}), ...(corretorFinal ? { corretor_id: corretorFinal } : {}) },
       {
@@ -83,18 +94,8 @@ export function GavetaNovoLead({ aoFechar, aoCriado }: { aoFechar: () => void; a
           if (r.reentrada) navigate(`/leads/${r.caso_id}`, { state: { mensagem: JA_ATENDIDO } });
           else aoCriado(r.caso.cliente.nome || nome.trim());
         },
-        onError: (err) => {
-          const f = falhaDoUsuario(err);
-          setFalha(f);
-          const marcados: Erros = {};
-          for (const [chave, msg] of Object.entries(f?.campos ?? {})) {
-            const campo = CAMPO_DO_SERVIDOR[chave.split(".")[0]];
-            if (campo) marcados[campo] = msg;
-          }
-          const doCodigo = CAMPO_DO_CODIGO[toProcessoError(err).code];
-          if (doCodigo && !marcados[doCodigo] && f) marcados[doCodigo] = f.mensagem;
-          setErrosDoServidor(marcados);
-        },
+        // The product's own wording (code -> sentence) is the sentence; the organ reads which fields the server named.
+        onError: (err) => { recusa.registrar(err, { mensagem: falhaDoUsuario(err)?.mensagem }); },
       },
     );
   }
@@ -109,7 +110,7 @@ export function GavetaNovoLead({ aoFechar, aoCriado }: { aoFechar: () => void; a
   return (
     <Gaveta aberta aoFechar={aoFechar} titulo="Novo lead" sujo={sujo} formId={formId} principal="Salvar lead" ocupado={criar.isPending}>
       <form id={formId} noValidate className="grid gap-[18px]" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
-        {falha ? <Alerta id="falha-gaveta">{falha.mensagem}</Alerta> : null}
+        <RecusaDoFormulario recusa={falha} id="falha-gaveta" />
         <Field id="nl-nome" label="Nome do cliente" erro={erro("nome")}>
           <input {...campoProps("nl-nome", erro("nome"))} className={INPUT} value={nome} maxLength={120} autoComplete="off" onChange={(e) => setNome(e.target.value)} />
         </Field>

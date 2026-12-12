@@ -156,6 +156,11 @@ def test_grant_needs_exactly_one_amount(env):
 
 
 def test_wallet_mode_and_pricing_versions(env):
+    # byok is refused for a client org (owner decision 2026-12-11) and allowed for a platform org
+    env.fakes.db.set_table_data("organizations", [{"id": ORG_ID, "is_platform": False}])
+    refused = env.client.put(f"/api/admin/credits/{ORG_ID}/wallet", json={"mode": "byok"})
+    assert refused.status_code == 422
+    env.fakes.db.set_table_data("organizations", [{"id": ORG_ID, "is_platform": True}])
     resp = env.client.put(f"/api/admin/credits/{ORG_ID}/wallet", json={"mode": "byok"})
     assert resp.status_code == 200 and resp.json()["data"]["mode"] == "byok"
     resp = env.client.post("/api/admin/credits/pricing", json={
