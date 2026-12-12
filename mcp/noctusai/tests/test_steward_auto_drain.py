@@ -166,7 +166,7 @@ def test_filing_refuses_a_spec_with_an_untested_acceptance_criterion(tmp_path):
     spec = "## Acceptance criteria\n1. the inbox drains itself\n2. telemetry per pass\n"
 
     def precheck(slug, branch, head, dev):
-        return tb.filing_prechecks(slug, branch, head, dev, git=fake_git(log="\x1eSpec: spec.md\n", files={"spec.md": spec}),
+        return tb.filing_prechecks(slug, branch, head, dev, git=fake_git(log="\x1efeat: drain\n\nSpec: spec.md\n", files={"spec.md": spec}),
                                    pointer_fn=Ptr("tech-lead"), slice_scores_reader=lambda: [], today=dt.date(2026, 12, 12))
     r = _store(tmp_path, precheck).request("sess", "alpha", branch="feat/alpha")
     assert r["status"] == "needs_resync" and r["failing"] == ["ac_traced"]
