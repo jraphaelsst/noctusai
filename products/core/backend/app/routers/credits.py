@@ -1,5 +1,7 @@
 """AI credits — the org's own wallet (owner / admin / manager of the selected org).
 
+GET  /api/credits/balance   ANY member of the selected org: balance in R$ + alert state only
+
 GET  /api/credits/wallet    balance (credits + R$), mode, alert state, recent top-ups,
                             purchases, the gateways a purchase may use
 GET  /api/credits/usage     org → product → feature: calls, tokens, credits, R$ (retail)
@@ -26,7 +28,7 @@ from app.schemas.credits import CreditPurchaseRequest
 from app.services.billing_context import BillingContext, get_billing_context
 from app.services.credits import purchases, reports, wallets
 from app.services.credits.pricing import PricingNotConfigured, load_pricing
-from app.services.trusted_auth import get_trusted_db, require_org_admin_dep
+from app.services.trusted_auth import get_trusted_db, require_org_admin_dep, require_org_member_dep
 
 router = APIRouter(prefix="/api/credits", tags=["Credits"])
 
@@ -49,6 +51,17 @@ def pricing_or_503(ctx: BillingContext):
         return load_pricing(ctx.db, at=ctx.clock())
     except PricingNotConfigured as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@router.get("/balance")
+def my_balance(
+    auth: AuthContext = Depends(require_org_member_dep),
+    ctx: BillingContext = Depends(get_billing_context),
+):
+    """Org-wide read: balance (R$), alert state, wallet exists. One wallet read + the pricing
+    unit (the same two reads as `/wallet`, no purchases/entries/gateways query)."""
+    pricing = pricing_or_503(ctx)
+    return {"data": wallets.balance_view(wallets.get_wallet(ctx.db, str(auth.org_id)), pricing)}
 
 
 @router.get("/wallet")

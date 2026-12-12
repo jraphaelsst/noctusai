@@ -32,11 +32,13 @@ export interface AICreditTopUpDialogProps {
   onClose: () => void;
   orgId: string;
   gateways: CreditGateway[];
+  /** The gateway list is still being read: say so instead of "indisponível". */
+  gatewaysLoading?: boolean;
   /** Same client the wallet was read with (default: `coreApi`). */
   client?: AICreditsClient;
 }
 
-export function AICreditTopUpDialog({ open, onClose, orgId, gateways, client }: AICreditTopUpDialogProps) {
+export function AICreditTopUpDialog({ open, onClose, orgId, gateways, gatewaysLoading = false, client }: AICreditTopUpDialogProps) {
   const buy = useAICreditPurchase(orgId, client);
   const [preset, setPreset] = useState<number | 'other'>(50);
   const [custom, setCustom] = useState('');
@@ -63,7 +65,9 @@ export function AICreditTopUpDialog({ open, onClose, orgId, gateways, client }: 
       </DialogHeader>
       <DialogBody>
         {gateway === null ? (
-          <p className="text-sm text-muted-foreground" role="status">Recarga indisponível no momento.</p>
+          <p className="text-sm text-muted-foreground" role="status">
+            {gatewaysLoading ? 'Carregando…' : 'Recarga indisponível no momento.'}
+          </p>
         ) : result ? (
           <div className="space-y-3 text-sm" role="status">
             <p className="font-medium text-foreground">
