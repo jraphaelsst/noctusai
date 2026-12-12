@@ -661,6 +661,7 @@ def ai_feedback_events_table_sql(schema: str, labels: tuple[str, ...]) -> str:
     looking at when blind. An UPDATE or DELETE is refused by a trigger. SERVICE ROLE ONLY -- writes go through an
     admin-gated route, never a browser grant. Idempotent; see ``ai_outputs_table_sql``.
     """
+    # NOC-REMEDIATE[append-only-fact-render-adopt]: a hand-copied append-only event-table render; adopt `noctusai_lib.domain.fact_log.fact_log_migration` (seed guards + the one gated LGPD erasure + derived probes) when this render is next touched -- 2026-12-12
     s = _checked_schema(schema)
     if not labels:
         raise ValueError("labels must be a non-empty tuple")
@@ -712,6 +713,7 @@ def whatsapp_line_events_table_sql(schema: str) -> str:
     INSERT-only: UPDATE/DELETE are refused by a trigger and ungranted; SERVICE ROLE ONLY (``tier:service``). No message
     content, no phone: ``line`` is a host label, ``op`` a redacted endpoint. Idempotent; see ``ai_outputs_table_sql``.
     """
+    # NOC-REMEDIATE[append-only-fact-render-adopt]: a hand-copied append-only event-table render; adopt `noctusai_lib.domain.fact_log.fact_log_migration` (seed guards + the one gated LGPD erasure + derived probes) when this render is next touched -- 2026-12-12
     s = _checked_schema(schema)
     fn = f"{s}.guard_whatsapp_line_events_append_only"
     return f"""CREATE TABLE IF NOT EXISTS {s}.whatsapp_line_events (
@@ -1119,6 +1121,7 @@ def editorial_tables(schema: str, workflow: object | None = None) -> str:
 
     ``schema`` must be a plain lower-case identifier — it is interpolated into DDL.
     """
+    # NOC-REMEDIATE[append-only-fact-render-adopt]: `editorial_events` is a hand-copied append-only event table; adopt `noctusai_lib.domain.fact_log.fact_log_migration` (seed guards + the one gated LGPD erasure + derived probes) when this render is next touched -- 2026-12-12
     import re
 
     from noctusai_lib.domain.editorial.workflow import ACTIONS, DEFAULT_WORKFLOW, STATES
