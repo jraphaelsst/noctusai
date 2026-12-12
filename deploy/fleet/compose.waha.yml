@@ -7,7 +7,7 @@ name: noctus-waha
 services:
   waha-nosnolimiar:
     # nosnolimiar's own WhatsApp number (session `default`). Internal only: http://waha-nosnolimiar:3000
-    image: devlikeapro/waha:noweb-2026.10.1
+    image: devlikeapro/waha:noweb-2026.11.1
     platform: linux/amd64
     container_name: noctus-waha-nosnolimiar
     environment:
@@ -40,7 +40,7 @@ services:
       start_period: 40s
   waha-assistant:
     # assistant's own WhatsApp number (session `default`). Internal only: http://waha-assistant:3000
-    image: devlikeapro/waha:noweb-2026.10.1
+    image: devlikeapro/waha:noweb-2026.11.1
     platform: linux/amd64
     container_name: noctus-waha-assistant
     environment:
@@ -73,7 +73,7 @@ services:
       start_period: 40s
   waha-sw-vendas:
     # social-wiring's own WhatsApp number (session `default`). Internal only: http://waha-sw-vendas:3000
-    image: devlikeapro/waha:noweb-2026.10.1
+    image: devlikeapro/waha:noweb-2026.11.1
     platform: linux/amd64
     container_name: noctus-waha-sw-vendas
     environment:
@@ -104,7 +104,7 @@ services:
       start_period: 40s
   waha-one-juridico:
     # social-wiring's own WhatsApp number (session `default`). Internal only: http://waha-one-juridico:3000
-    image: devlikeapro/waha:noweb-2026.10.1
+    image: devlikeapro/waha:noweb-2026.11.1
     platform: linux/amd64
     container_name: noctus-waha-one-juridico
     environment:
@@ -135,7 +135,7 @@ services:
       start_period: 40s
   waha-one-adm:
     # social-wiring's own WhatsApp number (session `default`). Internal only: http://waha-one-adm:3000
-    image: devlikeapro/waha:noweb-2026.10.1
+    image: devlikeapro/waha:noweb-2026.11.1
     platform: linux/amd64
     container_name: noctus-waha-one-adm
     environment:
