@@ -1231,7 +1231,7 @@ def _entry(world, slug, files, when):
 
 def test_run_precheck_red_posts_failure_naming_the_file_and_wakes_the_drain(world):
     sha, ref = _entry(world, "bad", [(MEUS, "x\n")], 2000)
-    r = PrecheckRunner({"live_tree": (1, SILENT_REFUSAL_LOG)})
+    r = PrecheckRunner({"--doc-range": (1, SILENT_REFUSAL_LOG)})
     out = mq.run_precheck("o/r", sha, ref, run=r, workdir=world["runner"], log=lambda m: None)
     assert out["state"] == "failure" and "MeusChamadosPage.tsx" in out["description"]
     assert r.posts[-1]["state"] == "failure" and r.posts[-1]["context"] == mq.PRECHECK_CONTEXT and r.woken == 1
