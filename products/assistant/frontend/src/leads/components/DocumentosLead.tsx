@@ -12,58 +12,18 @@ import { UploadErro, useUploadDocumento } from "@noctusai/lib";
 
 import { ACEITOS, ACCEPT_ATTR, MAX_BYTES, MENSAGEM_TIPO } from "@/processos/components/EnviarContrato";
 import { Alerta, Btn, Chip, Meta } from "@/processos/components/ui";
+import { camposDaOrigem, origemInicial, QuemEntregou, type Origem } from "@/processos/components/QuemEntregou";
 import type { ItemDocumento } from "@/processos/types";
 
 import { useCorretores, useDocumentosLead, useEnviarDocumentoLead } from "../hooks";
-import type { CanalDocumento, Corretor, DocumentosLead as Dados } from "../types";
+import type { Corretor, DocumentosLead as Dados } from "../types";
 import { Estados } from "./Estados";
-
-const CANAL: Record<CanalDocumento, string> = { whatsapp: "WhatsApp", email: "E-mail", presencial: "Pessoalmente", sistema: "Pelo sistema", outro: "Outro" };
-const ESCRITORIO = "escritorio";
-
-interface Origem { responsavel: string; recebidoDe: string; canal: CanalDocumento | "" }
-
-/** Who should have collected / who handed it over / how: shared by every row of the panel (the office files several papers of one delivery). */
-function QuemEntregou({ origem, corretores, aoMudar, canais }: { origem: Origem; corretores: Corretor[]; aoMudar: (o: Origem) => void; canais: CanalDocumento[] }) {
-  const ativos = corretores.filter((c) => c.ativo !== false);
-  return (
-    <fieldset className="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-3" aria-label="Quem entregou os documentos">
-      <label className="grid gap-1 text-sm font-semibold">Quem deveria ter coletado
-        <select className="min-h-11 rounded-md border border-border bg-background px-2 font-normal" value={origem.responsavel}
-                onChange={(e) => aoMudar({ ...origem, responsavel: e.target.value })}>
-          {ativos.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-          <option value={ESCRITORIO}>O escritório</option>
-        </select>
-      </label>
-      <label className="grid gap-1 text-sm font-semibold">Quem mandou (se souber)
-        <select className="min-h-11 rounded-md border border-border bg-background px-2 font-normal" value={origem.recebidoDe}
-                onChange={(e) => aoMudar({ ...origem, recebidoDe: e.target.value })}>
-          <option value="">Não sei</option>
-          {ativos.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-        </select>
-      </label>
-      <label className="grid gap-1 text-sm font-semibold">Por onde chegou
-        <select className="min-h-11 rounded-md border border-border bg-background px-2 font-normal" value={origem.canal}
-                onChange={(e) => aoMudar({ ...origem, canal: e.target.value as CanalDocumento | "" })}>
-          <option value="">Não informar</option>
-          {canais.map((c) => <option key={c} value={c}>{CANAL[c]}</option>)}
-        </select>
-      </label>
-    </fieldset>
-  );
-}
 
 function Linha({ casoId, item, origem, podeEnviar }: { casoId: string; item: ItemDocumento; origem: Origem; podeEnviar: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const enviar = useEnviarDocumentoLead(casoId);
   const envio = useUploadDocumento(
-    (file: File) => enviar.mutateAsync({ file, envio: {
-      categoria: item.chave,
-      responsavel_coleta_tipo: origem.responsavel === ESCRITORIO ? "escritorio" : "corretor",
-      responsavel_coleta_corretor_id: origem.responsavel === ESCRITORIO ? null : origem.responsavel,
-      recebido_de_corretor_id: origem.recebidoDe || null,
-      canal: origem.canal || null,
-    } }),
+    (file: File) => enviar.mutateAsync({ file, envio: { categoria: item.chave, ...camposDaOrigem(origem) } }),
     { aceitos: ACEITOS, maxBytes: MAX_BYTES, mensagemTipo: () => MENSAGEM_TIPO },
   );
   async function escolhido(f: File) {
@@ -97,7 +57,7 @@ function Linha({ casoId, item, origem, podeEnviar }: { casoId: string; item: Ite
 }
 
 export function PainelDocumentosLead({ casoId, dados, corretores }: { casoId: string; dados: Dados; corretores: Corretor[] }) {
-  const [origem, setOrigem] = useState<Origem>({ responsavel: dados.corretor_id ?? ESCRITORIO, recebidoDe: "", canal: "" });
+  const [origem, setOrigem] = useState<Origem>(origemInicial(dados.corretor_id));
   const faltam = dados.etapas.reduce((n, e) => n + e.faltando, 0);
   return (
     <div data-testid="documentos-lead" className="space-y-6">

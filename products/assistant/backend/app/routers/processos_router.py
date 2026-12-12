@@ -40,7 +40,7 @@ _ALLOWED = re.compile(
     f"|{_UUID}/minuta/(?:versoes|apontamentos|comparar|prontidao|gerar)"
     f"|{_UUID}/minuta/versoes/\\d{{1,4}}(?:/pdf)?"
     f"|{_UUID}/minuta/comandos/{_WORD}"
-    f"|{_UUID}/documentos/(?:uploads|marcas)"
+    f"|{_UUID}/documentos/(?:uploads|marcas|coleta)"
     f"|{_UUID}/documentos/{_UUID}/conteudo"
     f"|{_UUID}/documentos/{_UUID}(?:/(?:confirmar|acesso|vincular))?"
     f"|{_UUID}/documentos/{_UUID}/extracao"

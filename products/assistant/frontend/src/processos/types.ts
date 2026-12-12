@@ -354,9 +354,29 @@ export interface Documento {
   estado: "pendente" | "confirmado";
   /** user id of whoever sent it (resolve the name with the team list). */
   enviado_por: string;
+  /** Who should have collected it / who handed it over / how (the lead's vocabulary; null on a file that is no checklist document). */
+  responsavel_coleta_tipo?: ResponsavelColeta | null;
+  responsavel_coleta_corretor_id?: string | null;
+  recebido_de_corretor_id?: string | null;
+  canal?: CanalDocumento | null;
   criado_em: string;
   confirmado_em: string | null;
 }
+
+/** How a document reached the office, and who should have collected it: ONE vocabulary for the lead's and the sale's documents. */
+export type CanalDocumento = "whatsapp" | "email" | "presencial" | "sistema" | "outro";
+export type ResponsavelColeta = "corretor" | "escritorio";
+/** A broker of the org's roster (not a user of the system). */
+export interface CorretorRoster { id: string; nome: string; ativo?: boolean }
+/** The four origin fields of ONE upload: who SHOULD have collected it (required on a checklist upload) and who handed it over / how. */
+export interface OrigemDocumento {
+  responsavel_coleta_tipo: ResponsavelColeta;
+  responsavel_coleta_corretor_id: string | null;
+  recebido_de_corretor_id: string | null;
+  canal: CanalDocumento | null;
+}
+/** GET /{id}/documentos/coleta: the roster, this case's broker on it (the pre-filled choice; null = the office), the channels. */
+export interface ColetaDocumentos { corretor_id: string | null; corretores: CorretorRoster[]; canais: CanalDocumento[] }
 export interface UploadInit {
   documento_id: string;
   estado: "pendente";

@@ -8,8 +8,8 @@
  */
 import { api } from "@/lib/api";
 import type {
-  Catalogo, ComandoResposta, Comentario, Aliquota, DadosDasPartes, Documento, Eu, ExtracaoDocumento, Financeiro, HistoricoItem, Imovel, Lista,
-  ListaParams, Membro, Metricas, Minuta, PeriodoPainel, Participante, ProcessoFicha, ProcessoStatus, ProntidaoMinuta, UploadInit,
+  Catalogo, ColetaDocumentos, ComandoResposta, Comentario, Aliquota, DadosDasPartes, Documento, Eu, ExtracaoDocumento, Financeiro, HistoricoItem, Imovel, Lista,
+  ListaParams, Membro, Metricas, Minuta, OrigemDocumento, PeriodoPainel, Participante, ProcessoFicha, ProcessoStatus, ProntidaoMinuta, UploadInit,
 } from "./types";
 
 export interface VistoResposta {
@@ -30,6 +30,8 @@ export interface UploadBody {
   subetapa?: string;
   evidencia?: "sinal_comprovante" | "laudo" | "contrato_banco" | "itbi_comprovante" | "matricula" | "outro";
 }
+/** A checklist document (`categoria` set) also says who should have collected it, who handed it over and how (required type). */
+export type UploadDocumentoBody = UploadBody & Partial<OrigemDocumento>;
 
 export interface MarcaDocumentoBody { categoria: string; parte: Documento["parte"]; situacao: "recebido" | "nao_se_aplica" | "falta" }
 
@@ -58,7 +60,9 @@ export interface ProcessosApi {
   /** Creates contract version n from an uploaded, confirmed file. */
   novaVersaoContrato(id: string, body: { documento_id: string; expected_version?: number }, key: string): Promise<ComandoResposta>;
   putFinanceiro(id: string, body: Record<string, unknown>, key: string): Promise<Financeiro>;
-  uploadIniciar(id: string, body: UploadBody, key: string): Promise<UploadInit>;
+  uploadIniciar(id: string, body: UploadDocumentoBody, key: string): Promise<UploadInit>;
+  /** The roster, this case's broker on it and the channels: what the upload form asks. */
+  coletaDocumentos(id: string): Promise<ColetaDocumentos>;
   marcarDocumento(id: string, body: MarcaDocumentoBody, key: string): Promise<MarcaDocumentoBody>;
   uploadEnviar(id: string, init: UploadInit, file: Blob): Promise<void>;
   uploadConfirmar(id: string, documentoId: string, key: string): Promise<Documento>;
@@ -114,7 +118,8 @@ export class HttpProcessosApi implements ProcessosApi {
     (await api.post<{ data: ComandoResposta }>(`${BASE}/${id}/minuta/versoes`, body, idem(key))).data;
   putFinanceiro = async (id: string, body: Record<string, unknown>, key: string) =>
     (await api.put<{ data: Financeiro }>(`${BASE}/${id}/financeiro`, body, idem(key))).data;
-  uploadIniciar = async (id: string, body: UploadBody, key: string) =>
+  coletaDocumentos = (id: string) => this.data<ColetaDocumentos>(`/${id}/documentos/coleta`);
+  uploadIniciar = async (id: string, body: UploadDocumentoBody, key: string) =>
     (await api.post<{ data: UploadInit }>(`${BASE}/${id}/documentos/uploads`, body, idem(key))).data;
   uploadEnviar = async (id: string, init: UploadInit, file: Blob) => {
     // The bytes go through the BFF (the storage seam has no signed-upload verb): raw body, the SAME mime declared at init

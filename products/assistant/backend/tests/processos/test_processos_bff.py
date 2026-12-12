@@ -304,7 +304,7 @@ EXTRACAO_E_MINUTA = [
     ("get", f"/api/processos/{PID}/documentos/{DOC}/extracao"), ("post", f"/api/processos/{PID}/documentos/{DOC}/extracao"),
     ("get", f"/api/processos/{PID}/partes/dados"), ("post", f"/api/processos/{PID}/partes/comprador/dados"),
     ("post", f"/api/processos/{PID}/partes/vendedor/dados"), ("get", f"/api/processos/{PID}/minuta/prontidao"),
-    ("post", f"/api/processos/{PID}/minuta/gerar"), ("post", f"/api/processos/{PID}/documentos/marcas"),
+    ("post", f"/api/processos/{PID}/minuta/gerar"), ("post", f"/api/processos/{PID}/documentos/marcas"), ("get", f"/api/processos/{PID}/documentos/coleta"),
 ]
 
 

@@ -14,7 +14,7 @@ import { listOps, useCacheWriteMutation, optimisticId } from "@noctusai/lib/cach
 
 import { falhaDoUsuario, type Falha } from "./errors";
 import { aplicarNaLista } from "./linhas";
-import { getProcessosApi, newKey, type ConfirmarDadosBody, type MarcaDocumentoBody, type UploadBody, type VistoResposta } from "./api";
+import { getProcessosApi, newKey, type ConfirmarDadosBody, type MarcaDocumentoBody, type UploadDocumentoBody, type VistoResposta } from "./api";
 import type {
   Aliquota, ComandoResposta, Comentario, Documento, Eu, Financeiro, Imovel, ListaParams, Lista, Metricas, Papel, PeriodoPainel, ProcessoFicha, ProcessoItem, ProcessoStatus,
 } from "./types";
@@ -38,6 +38,7 @@ export const processoKeys = {
   minuta: (id: string) => [...processoKeys.detail(id), "minuta"] as const,
   extracao: (id: string, documentoId: string) => [...processoKeys.detail(id), "extracao", documentoId] as const,
   dadosPartes: (id: string) => [...processoKeys.detail(id), "partes-dados"] as const,
+  coleta: (id: string) => [...processoKeys.detail(id), "documentos-coleta"] as const,
   prontidaoMinuta: (id: string) => [...processoKeys.detail(id), "minuta-prontidao"] as const,
   financeiro: (id: string) => [...processoKeys.detail(id), "financeiro"] as const,
   aliquota: () => [...processoKeys.all, "aliquota"] as const,
@@ -89,6 +90,8 @@ export const useParticipantes = (id: string, enabled = true) => useRead(processo
 export const useMinuta = (id: string, enabled = true) => useRead(processoKeys.minuta(id), () => getProcessosApi().minuta(id), { enabled });
 export const useExtracao = (id: string, documentoId: string, enabled = true) =>
   useRead(processoKeys.extracao(id, documentoId), () => getProcessosApi().extracaoDocumento(id, documentoId), { enabled });
+export const useColetaDocumentos = (id: string, enabled = true) =>
+  useRead(processoKeys.coleta(id), () => getProcessosApi().coletaDocumentos(id), { enabled, staleTime: 10 * 60_000 });
 export const useDadosDasPartes = (id: string, enabled = true) => useRead(processoKeys.dadosPartes(id), () => getProcessosApi().dadosDasPartes(id), { enabled });
 export const useProntidaoMinuta = (id: string, enabled = true) =>
   useRead(processoKeys.prontidaoMinuta(id), () => getProcessosApi().prontidaoMinuta(id), { enabled });
@@ -276,7 +279,7 @@ export function useMarcarDocumento(id: string) {
 }
 
 export function useAnexarDocumento(id: string) {
-  return useCacheWriteMutation<Documento, { file: File; meta: Omit<UploadBody, "nome" | "mime" | "tamanho_bytes"> }>({
+  return useCacheWriteMutation<Documento, { file: File; meta: Omit<UploadDocumentoBody, "nome" | "mime" | "tamanho_bytes"> }>({
     mutationFn: async ({ file, meta }) => {
       const api = getProcessosApi();
       const init = await api.uploadIniciar(id, { ...meta, nome: file.name, mime: file.type || "application/octet-stream", tamanho_bytes: file.size }, newKey());

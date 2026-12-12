@@ -76,6 +76,7 @@ export function adaptador(o: Opcoes = {}) {
     // No upload golden exists (the SW suite drives uploads through its own helper); the answer below only carries what `UploadInit` types.
     uploadIniciar: async (id: string, body: { nome: string }) => (chamadas.push({ tipo: "upload", id, body: body as unknown as Record<string, unknown>, key: "" }), { documento_id: "00000000-0000-4000-8000-0000000000aa", estado: "pendente", upload: { method: "PUT", path: "/x", content_type: "application/pdf", expires_at: "2026-12-06T10:00:00Z" } }),
     uploadEnviar: async () => undefined,
+    coletaDocumentos: async () => lido("documentos_coleta"),
     uploadConfirmar: async () => lido("documentos")[0],
     documentoAcesso: async () => { throw faltaGolden("acesso ao documento"); },
     extracaoDocumento: async () => lido("doc_extracao"),

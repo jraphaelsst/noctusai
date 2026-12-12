@@ -3,6 +3,7 @@
  * say (`products/social-wiring/projects/pre-venda-CONTRACT.md`). Identifiers and enum values are the server's; every word the person
  * reads is made on the screen.
  */
+import type { CanalDocumento, ResponsavelColeta } from "@/processos/types";
 export type Situacao = "novo" | "com_corretor" | "conversando" | "visita_marcada" | "visitou" | "credito" | "sem_resposta" | "conferir" | "proposta" | "encerrado";
 export type PapelLead = "coordenacao" | "gerencia" | "dono" | "admin";
 export type AbaLead = "tarefas" | "todos" | "encerrados";
@@ -137,8 +138,7 @@ export interface NumerosLead {
 
 /** The lead stages of the ONE catalog (SW `documentos_etapas.ETAPAS_LEAD`); the rows themselves come from the server. */
 export type EtapaLead = "primeiro_contato" | "antes_da_visita" | "credito" | "proposta";
-export type CanalDocumento = "whatsapp" | "email" | "presencial" | "sistema" | "outro";
-export type ResponsavelColeta = "corretor" | "escritorio";
+export type { CanalDocumento, ResponsavelColeta } from "@/processos/types";
 
 export interface DocumentoLead {
   documento_id: string;
