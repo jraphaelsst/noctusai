@@ -471,3 +471,11 @@ def test_a_worktree_root_is_not_refused(tmp_path, monkeypatch):
     (tmp_path / ".git").write_text("gitdir: /elsewhere\n")  # a linked worktree has a .git FILE
     monkeypatch.setattr(settings, "REPO_ROOT", tmp_path)
     assert "refusing" not in dl.run("record", slice_id=SLICE).get("error", "")
+
+
+def test_spec_criteria_reads_ac_labelled_table_rows():
+    # Bia v0 spec 02 lists its criteria as a table; the enqueue gate refused it as "no numbered criteria".
+    text = "| ID | Critério | Teste |\n|---|---|---|\n| AC-01 | **Toda tela publica contexto.** Dado X | U `test_ac01` |\n| AC-12 | Outro | E `test_ac12` |\n"
+    c = dl.spec_criteria(text)
+    assert set(c) == {"1", "12"}
+    assert c["1"].startswith("**Toda tela publica contexto.**")
