@@ -49,6 +49,7 @@ from app.modules.processos.projecoes import registrar_projecoes_fake
 from app.modules.processos.repo import FakeProcessoRepo
 from app.modules.processos.router import router
 from app.modules.processos.service import ProcessoServico
+from app.modules.processos.vinculo_lead import VinculoDoLead
 
 ORG = "00000000-0000-4000-8000-0000000000a1"
 OUTRA_ORG = "00000000-0000-4000-8000-0000000000b2"
@@ -60,6 +61,8 @@ CORRETOR_B = "55555555-5555-4555-8555-555555555555"
 INATIVO = "66666666-6666-4666-8666-666666666666"
 ESTRANHO = "77777777-7777-4777-8777-777777777777"
 KID = "bff-test-1"
+#: The lead every fixture proposal comes from (owner 2026-12-11: no proposal without a lead). Open, credit approved: any form of payment fits.
+CASO = "88888888-8888-4888-8888-888888888888"
 
 TOKENS = {
     "tok_ok": dict(scopes=["processos:*"], issuer="noctus-platform"),
@@ -116,7 +119,9 @@ class Mundo:
         self.sender = FakeStaffLineSender()
         self.avisos = AvisosContados(self.repo, self.identidade, self.sender)
         self.cursor = FakeReadCursorStore(self.es)
-        self.servico = ProcessoServico(store=self.es, cursor=self.cursor, repo=self.repo, identidade=self.identidade, avisos=self.avisos,
+        self.lead = VinculoDoLead(self.es, lambda org: 1)
+        self.caso(CASO)
+        self.servico = ProcessoServico(store=self.es, cursor=self.cursor, repo=self.repo, identidade=self.identidade, avisos=self.avisos, lead=self.lead,
                                        regras_itbi={"sao_paulo": 15} if regras_itbi is None else regras_itbi, clock=clock)
         self.storage = FakeStorageBackend()
         self.aal2_ok: set[str] = set()
@@ -133,6 +138,23 @@ class Mundo:
         app.dependency_overrides[deps.get_aal2_verifier] = lambda: (lambda jwt_, uid: jwt_ == f"aal2:{uid}" and uid in self.aal2_ok)
         self.app = app
         self.client = TestClient(app, raise_server_exceptions=False)
+
+    # -- the lead a proposal comes from
+
+    def caso(self, caso_id: Optional[str] = None, *, credito: bool = True, org: str = ORG) -> str:
+        """Open a lead's case straight on the event store (the pre_venda stream), with the credit approved unless `credito=False`."""
+        from noctusai_lib.domain.event_store import NewEvent
+
+        cid = caso_id or str(uuid.uuid4())
+        evs = [NewEvent("lead_recebido", {"lead_id": str(uuid.uuid4()), "cliente_id": str(uuid.uuid4()), "fonte": "manual", "config_versao": 1})]
+        if credito:
+            evs.append(NewEvent("credito_aprovado", {"origem": "banco", "aprovado_em": "2026-01-02", "config_versao": 1}))
+        out = self.es.append(org, "pre_venda_caso", cid, evs, expected_version=0)
+        assert out.ok, out
+        return cid
+
+    def processos_do_caso(self, caso_id: str = CASO) -> list[str]:
+        return self.lead.carregar(ORG, caso_id).processos
 
     # -- signing / calling
 
@@ -231,7 +253,7 @@ def composicao_a_vista(**over: Any) -> dict[str, Any]:
 
 
 def proposta(**over: Any) -> dict[str, Any]:
-    base = {"imovel_codigo": "AP001", "comprador_nome": "Maria Compradora", "forma": "financiado", "validade": amanha(10),
+    base = {"caso_id": CASO, "imovel_codigo": "AP001", "comprador_nome": "Maria Compradora", "forma": "financiado", "validade": amanha(10),
             "condicoes": "Aceita mobília", "composicao": composicao_financiada()}
     base.update(over)
     return base

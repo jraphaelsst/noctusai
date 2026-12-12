@@ -25,6 +25,7 @@ from noctusai_lib.domain.event_store import make_event_store
 from noctusai_lib.domain.read_cursor import make_read_cursor_store
 from noctusai_lib.integrations.storage import make_storage_backend
 
+from app.modules.pre_venda.repo import SupabaseRepo as PreVendaRepo
 from app.relogio import relogio_do_ambiente
 from app.dependencies import get_admin_client, get_auth_context, get_core_client, get_scoped_admin_client, get_settings
 
@@ -37,6 +38,7 @@ from .imoveis_manuais import CadastroImovel, SupabaseCadastroImovel
 from .parceiras import Parceiras, SupabaseParceiras
 from .repo import SupabaseProcessoRepo
 from .service import ProcessoServico
+from .vinculo_lead import VinculoDoLead
 from .documentos import DocumentoServico
 from .minuta import MinutaServico
 
@@ -63,8 +65,11 @@ def _servico_real() -> ProcessoServico:
         sender: Any = JuliaStaffLineSender(julia_linha_equipe.construir_servicos)
     else:
         sender = DryRunStaffLineSender()
-    return ProcessoServico(store=make_event_store("supabase", client=client), cursor=make_read_cursor_store("supabase", client=client),
+    store =make_event_store("supabase", client=client)
+    pre_venda = PreVendaRepo(client)
+    return ProcessoServico(store=store, cursor=make_read_cursor_store("supabase", client=client),
                            repo=repo, identidade=identidade, avisos=AvisoService(repo, identidade, sender),
+                           lead=VinculoDoLead(store, lambda org: int((pre_venda.ler_config(org) or {}).get("versao") or 0)),
                            clock=relogio_do_ambiente())
 
 

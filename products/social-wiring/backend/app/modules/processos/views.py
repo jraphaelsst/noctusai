@@ -26,7 +26,8 @@ EVENTOS_INTERNOS: frozenset[str] = frozenset({
     "campos_da_trilha_atualizados", "proxima_acao_definida", "proxima_acao_removida", "subetapa_corrigida", "comentario_adicionado",
     "acesso_concedido", "acesso_revogado", "documento_anexado", "documento_marcado", "documento_vinculado", "documento_removido_a_pedido",
     "financeiro_atualizado", "apontamento_registrado", "apontamento_decidido", "minuta_pdf_acessado", "processo_reaberto",
-    "processo_arquivado", "processo_desarquivado", "escrevente_definido", "imovel_vinculado",
+    "processo_arquivado", "processo_desarquivado", "escrevente_definido", "imovel_vinculado", "anuncio_retirado", "anuncio_reativado",
+    "anuncio_pendencia_definida",
 })
 
 
@@ -173,6 +174,19 @@ def _desfecho(p: Processo, nomes: Mapping[str, Mapping[str, Any]], textos: Mappi
             "em": fim.get("em"), "por": _pessoa(nomes, fim.get("por")) if fim.get("por") else None}
 
 
+#: The notice of the property's ad still owed, as the staff screen shows it (the WhatsApp notice says the same, plus the link).
+_AVISO_DO_ANUNCIO = {"retirar": "Tirar o imóvel {codigo} do anúncio (Vista: site e portais).",
+                     "reativar": "Negociação caiu — reativar o imóvel {codigo} no anúncio?"}
+
+
+def anuncio(p: Processo) -> Optional[dict[str, Any]]:
+    """Staff only: the ad action owed (`retirar` | `reativar`), its sentence and the "Feito" command; null when nothing is owed."""
+    if not p.anuncio_pendente:
+        return None
+    return {"acao": p.anuncio_pendente, "texto": _AVISO_DO_ANUNCIO[p.anuncio_pendente].format(codigo=p.imovel_codigo or "-"),
+            "comando": {"retirar": pack.ANUNCIO_RETIRADO, "reativar": pack.ANUNCIO_REATIVADO}[p.anuncio_pendente], "fora": p.anuncio_fora}
+
+
 def ficha(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mapping[str, Any]], textos: Mapping[str, str],
           imovel: Optional[Mapping[str, Any]], concorrentes: list[dict[str, Any]], nao_vistos: int, nao_vistos_participantes: int = 0) -> dict[str, Any]:
     ep = etapa_principal(p)
@@ -205,6 +219,7 @@ def ficha(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappin
                      "composicao_aceita": (_com_banco_texto(p.composicao_final, p.banco_texto_id_final, textos) if p.composicao_final else None), "forma": p.forma, "validade": ult.validade if ult else None,
                      "proxima_acao": _proxima(p.proxima_acao_proposta, nomes, textos, hoje) if p.fase == "proposta" else None},
         "concorrentes": concorrentes, "participantes_total": sum(1 for x in p.participantes.values() if x.active), "nao_vistos": nao_vistos,
+        "anuncio": anuncio(p),
         "pode": {"aprovar_minuta": caller.pode_aprovar_minuta, "exportar_pasta": caller.is_staff and p.fase == "encerrado",
                  "conceder_acesso": caller.is_staff, "encerrar": caller.is_staff and p.fase == "em_andamento",
                  "reabrir": caller.is_dono and p.terminal and not p.arquivado, "arquivar": caller.is_dono and not p.arquivado, "desarquivar": caller.is_dono and p.arquivado, "ver_financeiro": caller.is_dono,

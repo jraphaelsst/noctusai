@@ -36,13 +36,15 @@ TEMPLATES: dict[str, str] = {
     "itbi_vencido": "O ITBI do imóvel {codigo_imovel} está vencido. Acesse: {link}",
     "etapa_mudou": "O processo do imóvel {codigo_imovel} avançou para: {etapa}. Acesse: {link}",
     "resumo_diario": "Seu resumo diário dos processos está pronto. Acesse: {link}",
+    "anuncio_retirar": "Tirar o imóvel {codigo_imovel} do anúncio (Vista: site e portais). Quando terminar, toque em Feito: {link}",
+    "anuncio_reativar": "Negociação caiu — reativar o imóvel {codigo_imovel} no anúncio? Quando terminar, toque em Feito: {link}",
 }
 
 
 # Implantacao mode: the ROLE (never the name) of whoever the notice was really for.
 PAPEL_DO_DESTINATARIO: dict[str, str] = {
     "responsavel_mudou": "responsável da etapa", "etapa_mudou": "corretor", "minuta_enviada": "aprovador do contrato",
-    "minuta_aprovada": "dono", "proposta_registrada": "dono",
+    "minuta_aprovada": "dono", "proposta_registrada": "dono", "anuncio_retirar": "dono", "anuncio_reativar": "dono",
 }
 
 
@@ -116,7 +118,10 @@ class AvisoService:
         n = 0
         # Every READ first, all at once (each person's phone, each recipient's muted notices); then the ledger rows, one after the other in the
         # order the notices were asked for.
-        todos = [[u for u in dict.fromkeys(pedido.destinatarios) if u and u != ator_id] for pedido in pedidos]
+        def _sem_ator(pedido: AvisoPedido, us: Any) -> list[str]:      # the actor needs no notice of his own act -- unless it asks HIM to do something
+            return [u for u in dict.fromkeys(us) if u and (pedido.inclui_ator or u != ator_id)]
+
+        todos = [_sem_ator(pedido, pedido.destinatarios) for pedido in pedidos]
         if not any(todos):
             return 0
         # Implantacao mode: whoever holds the grant receives EVERY notice (one row per holder per notice, the original recipient recorded).
@@ -124,7 +129,7 @@ class AvisoService:
         if titulares:
             redirecionados = [(pedido, titulares, (destinos[0] if len(destinos) == 1 else None)) if destinos else (pedido, [], None)
                               for pedido, destinos in zip(pedidos, todos)]
-            redirecionados = [(pd, [u for u in t if u != ator_id], o) for pd, t, o in redirecionados]    # the actor needs no notice of his own act
+            redirecionados = [(pd, _sem_ator(pd, t), o) for pd, t, o in redirecionados]
             todos = [t for _, t, _ in redirecionados]
         else:
             redirecionados = [(pedido, destinos, None) for pedido, destinos in zip(pedidos, todos)]
