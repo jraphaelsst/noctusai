@@ -4,10 +4,16 @@ Nobody types a party's data: when a document of an extractable category is confi
 in the background (`card_hub.deps._build_identity_extractor`: the org's vision provider, its key, its `ai_usage` -- the billing path),
 and the team only confirms or corrects. Notes: `NOTES-extracao-minuta.md`.
 
+The run goes through the seed document_extraction organ (`noctusai_lib.domain.document_extraction`, KB § PATTERNS/backend/
+document-extraction-organ.md) -- no second mechanism: `executar_sob_orcamento` with the product's ONE per-org monthly budget
+(`card_hub.extracao.orcamento`; spent => no paid read, the reading is `adiada` with `orcamento_esgotado`), and one row per state
+transition in the organ's `document_extraction_events` (alvo `processo_documentos`; ids + enums + cost + duration).
+
 Facts (processo_venda stream, ids/enums only -- LGPD):
 - `documento_extracao_solicitada{documento_id, extracao_id, parte, categoria, tipo_documento}` -- appended in the confirm request;
 - `documento_extracao_concluida{documento_id, extracao_id, modelo, campos: {campo: confianca}, tipo_provavel?}`;
 - `documento_extracao_falhou{documento_id, extracao_id, motivo}` (`arquivo_ausente` | `ilegivel` | `erro_do_leitor`);
+- `documento_extracao_adiada{documento_id, extracao_id, motivo: orcamento_esgotado}` (the org's extraction budget is spent);
 - `dados_da_parte_confirmados{parte, confirmacao_id, extracao_id?, campos_confirmados, campos_corrigidos, campos_manuais}`.
 The VALUES live in tenant tables (migration 426, tier org): `processo_documento_extracoes` (what was read) and
 `processo_dados_confirmados` (what the team vouched for). Both append-only: a correction never overwrites the reading.
@@ -17,13 +23,23 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 import uuid
 from datetime import date
 from typing import Any, Callable, Optional
 
 from pydantic import ValidationError
 
+from noctusai_lib.domain.document_extraction import (
+    Estado,
+    EventLog,
+    ExtractionEvent,
+    OrcamentoExtracao,
+    Resultado,
+    executar_sob_orcamento,
+)
 from noctusai_lib.domain.event_store import ANY_VERSION, NewEvent
+from noctusai_lib.integrations.documents.leitura_paga import ERRO_ORCAMENTO_ESGOTADO
 
 from . import schemas
 from .domain import Caller, Processo
@@ -65,6 +81,8 @@ ROTULOS_CAMPOS: dict[str, str] = {
 }
 
 MOTIVOS_FALHA = ("arquivo_ausente", "ilegivel", "erro_do_leitor")
+#: The organ's event-log target kind for a processo document (`ExtractionEvent.alvo`).
+ALVO = "processo_documentos"
 
 #: (org_id, card document type) -> an extractor (`extract(bytes, *, mimetype, filename, titular, tipo_documento)` -> IdentityFields).
 ExtratorFactory = Callable[[str, str], Any]
@@ -111,6 +129,12 @@ def _modelo(fields: Any) -> Optional[str]:
     return getattr(rot, "modelo_primario", None) if rot is not None else None
 
 
+def _custo(fields: Any) -> Optional[float]:
+    """USD the read cost, when the extractor reports it (`roteamento.usd_total`)."""
+    usd = getattr(getattr(fields, "roteamento", None), "usd_total", None)
+    return float(usd) if isinstance(usd, (int, float)) else None
+
+
 def _motivo(fields: Any) -> str:
     erro = str(getattr(fields, "error", "") or "")
     return "ilegivel" if erro in ("unreadable", "ilegivel", "no_text", "empty") else "erro_do_leitor"
@@ -119,8 +143,10 @@ def _motivo(fields: Any) -> str:
 class ExtracaoServico:
     """Extraction on confirm + the team's confirmation. Staff only (same door as the documents)."""
 
-    def __init__(self, base: ProcessoServico, storage: Any, extrator_factory: ExtratorFactory) -> None:
+    def __init__(self, base: ProcessoServico, storage: Any, extrator_factory: ExtratorFactory, *,
+                 orcamento: Optional[OrcamentoExtracao], eventos: EventLog) -> None:
         self.base, self.storage, self.extrator_factory = base, storage, extrator_factory
+        self.orcamento, self.eventos = orcamento, eventos
 
     def _staff(self, caller: Caller, pid: str) -> Processo:
         if not caller.is_staff:                                           # the same door as the documents and the minuta
@@ -168,23 +194,35 @@ class ExtracaoServico:
     # ---------------------------------------------------------------- the background job
 
     def executar(self, job: dict[str, Any]) -> str:
-        """Read the document and record the outcome (row + event). Never raises: a failure is a recorded `falhou`, never silence."""
+        """Read the document under the org's extraction budget and record the outcome (row + fact + organ transition). Never raises:
+        a failure is a recorded `falhou`, a spent budget a recorded `adiada`, never silence."""
         org, pid, doc, eid = job["org_id"], job["processo_id"], job["documento_id"], job["extracao_id"]
         base_row = {"extracao_id": eid, "processo_id": pid, "documento_id": doc, "parte": job["parte"], "categoria": job["categoria"],
                     "tipo_documento": job["card_tipo"]}
-        try:
-            blob = asyncio.run(self.storage.get(bucket=BUCKET, key=job["storage_key"]))
+        t0 = time.monotonic()
+        self._transicao(job, Estado.PENDENTE, Estado.PROCESSANDO, Resultado.INICIADA)
+
+        async def rodar() -> Any:
+            blob = await self.storage.get(bucket=BUCKET, key=job["storage_key"])
             if blob is None:
-                return self._falhou(job, base_row, "arquivo_ausente")
+                return None
             titular = self._titular(org, pid, job["parte"])
             extrator = self.extrator_factory(org, job["card_tipo"])
-            fields = asyncio.run(extrator.extract(blob.data, mimetype=job["mime"], filename=job["nome"], titular=titular,
-                                                  tipo_documento=job["tipo_declarado"]))
+            return await extrator.extract(blob.data, mimetype=job["mime"], filename=job["nome"], titular=titular,
+                                          tipo_documento=job["tipo_declarado"])
+
+        try:
+            fields = asyncio.run(executar_sob_orcamento(self.orcamento, org, rodar))
         except Exception as exc:  # noqa: BLE001 -- the outcome is recorded as `falhou` + logged loud; the team can ask for a re-read
             logger.error("processos: extraction failed org=%s doc=%s: %s", org, doc, exc, exc_info=True)
-            return self._falhou(job, base_row, "erro_do_leitor")
-        if getattr(fields, "error", None):
-            return self._falhou(job, base_row, _motivo(fields), modelo=_modelo(fields))
+            return self._falhou(job, base_row, "erro_do_leitor", t0=t0)
+        if fields is None:
+            return self._falhou(job, base_row, "arquivo_ausente", t0=t0)
+        erro = getattr(fields, "error", None)
+        if erro == ERRO_ORCAMENTO_ESGOTADO:
+            return self._adiada(job, base_row, t0=t0, custo=_custo(fields))
+        if erro:
+            return self._falhou(job, base_row, _motivo(fields), modelo=_modelo(fields), t0=t0, custo=_custo(fields))
         campos = campos_lidos(fields, job["card_tipo"])
         modelo = _modelo(fields)
         self.base.repo.gravar_extracao(org, {**base_row, "situacao": "concluida", "campos": campos, "modelo": modelo, "motivo_falha": None})
@@ -193,12 +231,34 @@ class ExtracaoServico:
         if getattr(fields, "tipo_provavel", None):
             data["tipo_provavel"] = str(fields.tipo_provavel)
         self._fato(job, "documento_extracao_concluida", data)
+        self._transicao(job, Estado.PROCESSANDO, Estado.CONCLUIDA, Resultado.OK if campos else Resultado.SEM_DADOS, t0=t0,
+                        custo=_custo(fields))
         return "concluida"
 
-    def _falhou(self, job: dict[str, Any], base_row: dict[str, Any], motivo: str, *, modelo: Optional[str] = None) -> str:
+    def _falhou(self, job: dict[str, Any], base_row: dict[str, Any], motivo: str, *, modelo: Optional[str] = None,
+                t0: Optional[float] = None, custo: Optional[float] = None) -> str:
         self.base.repo.gravar_extracao(job["org_id"], {**base_row, "situacao": "falhou", "campos": {}, "modelo": modelo, "motivo_falha": motivo})
         self._fato(job, "documento_extracao_falhou", {"documento_id": job["documento_id"], "extracao_id": job["extracao_id"], "motivo": motivo})
+        self._transicao(job, Estado.PROCESSANDO, Estado.FALHOU, Resultado.ERRO, motivo=motivo, t0=t0, custo=custo)
         return "falhou"
+
+    def _adiada(self, job: dict[str, Any], base_row: dict[str, Any], *, t0: float, custo: Optional[float]) -> str:
+        """The org's monthly extraction budget is spent (the organ ran the read with paid reads paused): nothing was read, nothing is
+        lost -- the team asks for a new read once the budget is raised or the month turns (`POST .../extracao`)."""
+        motivo = ERRO_ORCAMENTO_ESGOTADO
+        self.base.repo.gravar_extracao(job["org_id"], {**base_row, "situacao": "adiada", "campos": {}, "modelo": None, "motivo_falha": motivo})
+        self._fato(job, "documento_extracao_adiada", {"documento_id": job["documento_id"], "extracao_id": job["extracao_id"], "motivo": motivo})
+        self._transicao(job, Estado.PROCESSANDO, Estado.PENDENTE, Resultado.ORCAMENTO_ESGOTADO, motivo=motivo, t0=t0, custo=custo)
+        return "adiada"
+
+    def _transicao(self, job: dict[str, Any], de: Estado, para: Estado, resultado: Resultado, *, motivo: Optional[str] = None,
+                   t0: Optional[float] = None, custo: Optional[float] = None) -> None:
+        """One row in the organ's append-only transition log (ids + enums + cost + duration). The log never raises."""
+        self.eventos.registrar(ExtractionEvent(
+            org_id=str(job["org_id"]), alvo=ALVO, documento_id=str(job["documento_id"]), tipo_documento=job["card_tipo"],
+            de_estado=de, para_estado=para, resultado=resultado, motivo=motivo, custo_usd=custo,
+            duracao_ms=int((time.monotonic() - t0) * 1000) if t0 is not None else None,
+        ))
 
     def _fato(self, job: dict[str, Any], tipo: str, data: dict[str, Any]) -> None:
         out = self.base.store.append(job["org_id"], STREAM, job["processo_id"], [NewEvent(tipo, data,

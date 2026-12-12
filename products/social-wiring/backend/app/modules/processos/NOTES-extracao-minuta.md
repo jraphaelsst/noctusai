@@ -48,3 +48,10 @@ contrato já existem no `card_hub` (card do atendimento). Estas notas registram 
 1. Ligar o processo a um atendimento do card (e herdar termos/matrícula/imobiliária de lá) ou dar ao processo esses dados próprios?
    Até decidir, "Gerar minuta" responde com a lista do que falta.
 2. Partes múltiplas e cônjuges: o processo tem um comprador e um vendedor por lado; a qualificação confirmada cobre uma pessoa por lado.
+
+## Atualização 2026-12-12: o órgão de extração da seed
+
+Cada leitura do processo passa pelo órgão `noctusai_lib.domain.document_extraction` (KB § PATTERNS/backend/document-extraction-organ.md):
+`executar_sob_orcamento` com o orçamento mensal por imobiliária do produto (o mesmo do card_hub, `card_hub.extracao.orcamento`) e uma linha por
+transição em `document_extraction_events` (alvo `processo_documentos`). Orçamento esgotado: nenhuma leitura paga, a leitura fica `adiada`
+(`orcamento_esgotado`) e a equipe pede de novo depois. O leitor continua o mesmo (`_build_identity_extractor`); não existe segundo mecanismo.

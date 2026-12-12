@@ -22,6 +22,9 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
 
 from noctusai_lib.api.auth.session import AuthContext
+from noctusai_lib.domain.document_extraction import (
+    InMemoryAlertStore, InMemoryConfigStore, InMemoryEventLog, InMemorySpendReader, OrcamentoExtracao, RecordingNotifier,
+)
 from noctusai_lib.domain.event_store import FakeEventStore
 from noctusai_lib.domain.read_cursor import FakeReadCursorStore
 from noctusai_lib.integrations.docx_render import FakeDocxRenderAdapter
@@ -140,6 +143,11 @@ class Mundo:
         self.extrator_pedidos: list[tuple[str, str]] = []
         self.gerador = GeradorMinuta(self.servico, carregar_imovel=_imovel_por_codigo, adapter=FakeDocxRenderAdapter(), hoje=self.servico.hoje)
         self.corretores = FakeFontes()
+        #: The seed organ's per-org extraction budget (in memory) + its transition log: a test spends the budget via `gasto`.
+        self.gasto = InMemorySpendReader()
+        self.orcamento = OrcamentoExtracao(config=InMemoryConfigStore(), spend=self.gasto, alerts=InMemoryAlertStore(),
+                                           notifier=RecordingNotifier())
+        self.eventos_extracao = InMemoryEventLog()
         self.corretores.roster[ORG] = [{"id": ROSTER_A, "nome": "Corretor A", "ativo": True}, {"id": ROSTER_B, "nome": "Corretor B", "ativo": True},
                                        {"id": ROSTER_FORA, "nome": "Corretor Antigo", "ativo": False}]
         self.corretores.vincular_login(ORG, ROSTER_A, CORRETOR_A)
@@ -155,6 +163,8 @@ class Mundo:
         app.dependency_overrides[deps.get_cadastro_imovel] = lambda: self.cadastro
         app.dependency_overrides[deps.get_extrator_factory] = lambda: self._extrator_para
         app.dependency_overrides[deps.get_gerador_minuta] = lambda: self.gerador
+        app.dependency_overrides[deps.get_orcamento_extracao] = lambda: self.orcamento
+        app.dependency_overrides[deps.get_eventos_extracao] = lambda: self.eventos_extracao
         app.dependency_overrides[deps.get_parceiras] = lambda: self.parceiras
         app.dependency_overrides[deps.get_aal2_verifier] = lambda: (lambda jwt_, uid: jwt_ == f"aal2:{uid}" and uid in self.aal2_ok)
         self.app = app

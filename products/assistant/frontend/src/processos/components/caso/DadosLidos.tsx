@@ -67,6 +67,9 @@ function LeituraDocumento({ processoId, doc }: { processoId: string; doc: Docume
             {x.situacao === "falhou" ? (
               <Alerta>{FALHA[x.motivo_falha ?? ""] ?? "A leitura automática falhou."} <Btn type="button" variant="outline" busy={lerDeNovo.isPending} onClick={() => void reler()}>Ler de novo</Btn></Alerta>
             ) : null}
+            {x.situacao === "adiada" ? (
+              <Alerta>A leitura automática deste mês já usou o limite da imobiliária: este documento não foi lido. Quando o limite for ampliado ou o mês virar, peça a leitura de novo. <Btn type="button" variant="outline" busy={lerDeNovo.isPending} onClick={() => void reler()}>Ler de novo</Btn></Alerta>
+            ) : null}
             {x.situacao === "concluida" ? <ConferirCampos processoId={processoId} parte={x.parte ?? "comprador"} extracaoId={x.extracao_id ?? null} campos={x.campos} /> : null}
             {erro ? <Alerta>{erro}</Alerta> : null}
           </>

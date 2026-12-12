@@ -7,7 +7,9 @@ pt-BR list of what is missing, or the next version (origem gerada), editable and
 """
 from __future__ import annotations
 
+from noctusai_lib.domain.document_extraction import Estado, Resultado
 from noctusai_lib.integrations.docx_render import get_docx_render_adapter
+from noctusai_lib.integrations.documents.leitura_paga import ERRO_ORCAMENTO_ESGOTADO, leitura_paga_permitida
 from noctusai_lib.integrations.documents import FakeIdentityExtractor, IdentityFields
 
 from app.modules.processos import minuta_gerada
@@ -83,6 +85,48 @@ def test_a_failed_reading_is_recorded_never_silent_and_can_be_read_again(mundo):
     rows = mundo.repo.listar_extracoes(ORG, pid, doc)
     assert [x["situacao"] for x in rows] == ["falhou", "concluida"] and rows[0]["extracao_id"] != rows[1]["extracao_id"]
     assert mundo.get(f"/{pid}/documentos/{doc}/extracao").json()["data"]["situacao"] == "concluida"
+
+
+class _LeitorQueRespeitaOOrcamento(FakeIdentityExtractor):
+    """The seed ladder's behaviour under `sem_leitura_paga()`: no paid read, the error `orcamento_esgotado` as a VALUE."""
+
+    async def extract(self, content, **kw):
+        if not leitura_paga_permitida():
+            return IdentityFields(kind="pdf", error=ERRO_ORCAMENTO_ESGOTADO, error_message="orcamento")
+        return await super().extract(content, **kw)
+
+
+def test_every_reading_runs_through_the_document_extraction_organ_and_logs_its_transitions(mundo):
+    pid = mundo.processo_em_andamento()
+    doc, _ = anexar(mundo, pid)
+    log = mundo.eventos_extracao.events
+    assert [(e.de_estado, e.para_estado, e.resultado) for e in log] == [
+        (Estado.PENDENTE, Estado.PROCESSANDO, Resultado.INICIADA), (Estado.PROCESSANDO, Estado.CONCLUIDA, Resultado.OK)]
+    assert {e.alvo for e in log} == {"processo_documentos"} and {e.documento_id for e in log} == {doc}
+    assert {e.org_id for e in log} == {ORG} and {e.tipo_documento for e in log} == {"rg"}
+    assert log[1].duracao_ms is not None and CPF_LIDO not in str(log)                # ids + enums + duration, never a value
+    assert mundo.gasto.reads >= 1                                                    # the org's budget was asked before the read
+
+
+def test_a_spent_extraction_budget_defers_the_reading_without_a_paid_read_and_nothing_is_lost(mundo):
+    pid = mundo.processo_em_andamento()
+    mundo.gasto.gasto[ORG] = 10_000.0                                                # far past the org's monthly limit
+    mundo.extrator = _LeitorQueRespeitaOOrcamento()
+    doc, r = anexar(mundo, pid)
+    assert r.status_code == 200                                                      # the upload itself is never refused
+    [row] = mundo.repo.listar_extracoes(ORG, pid, doc)
+    assert row["situacao"] == "adiada" and row["motivo_falha"] == "orcamento_esgotado" and row["campos"] == {}
+    [adiada] = eventos(mundo, pid, "documento_extracao_adiada")
+    assert adiada.data == {"documento_id": doc, "extracao_id": row["extracao_id"], "motivo": "orcamento_esgotado"}
+    assert eventos(mundo, pid, "documento_extracao_falhou") == []
+    assert mundo.eventos_extracao.events[-1].resultado is Resultado.ORCAMENTO_ESGOTADO
+    assert mundo.eventos_extracao.events[-1].para_estado is Estado.PENDENTE
+    tela = mundo.get(f"/{pid}/documentos/{doc}/extracao").json()["data"]
+    assert tela["situacao"] == "adiada" and tela["motivo_falha"] == "orcamento_esgotado"
+    mundo.gasto.gasto[ORG] = 0.0                                                     # the limit raised / a new month
+    mundo.orcamento.invalidar(ORG)                                                   # the owner raised it: the cached verdict drops
+    assert mundo.post(f"/{pid}/documentos/{doc}/extracao", {}).status_code == 202
+    assert [x["situacao"] for x in mundo.repo.listar_extracoes(ORG, pid, doc)] == ["adiada", "concluida"]
 
 
 def test_a_marriage_certificate_is_read_with_the_partys_confirmed_identity_as_the_selector(mundo):

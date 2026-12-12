@@ -416,10 +416,11 @@ export interface ExtracaoDocumento {
   documento_id: string;
   parte?: "comprador" | "vendedor";
   categoria?: string;
-  situacao: "nao_extraivel" | "nao_solicitada" | "em_andamento" | "concluida" | "falhou";
+  /** `adiada` = the org's monthly document-reading budget is spent: nothing was read; read again later. */
+  situacao: "nao_extraivel" | "nao_solicitada" | "em_andamento" | "concluida" | "falhou" | "adiada";
   extracao_id?: string | null;
   modelo?: string | null;
-  motivo_falha?: "arquivo_ausente" | "ilegivel" | "erro_do_leitor" | null;
+  motivo_falha?: "arquivo_ausente" | "ilegivel" | "erro_do_leitor" | "orcamento_esgotado" | null;
   lida_em?: string | null;
   tipo_provavel?: string | null;
   campos: CampoLido[];

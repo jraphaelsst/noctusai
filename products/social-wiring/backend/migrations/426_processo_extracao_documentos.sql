@@ -1,6 +1,8 @@
 -- 426_processo_extracao_documentos.sql -- social_wiring: what was READ off a processo's documents and what the team CONFIRMED.
--- The extraction reuses the card_hub extractor (same per-org vision provider + ai_usage billing); its result lands here, never in an
--- event: the processo_venda stream carries only ids/enums (documento_extracao_solicitada|concluida|falhou, dados_da_parte_confirmados).
+-- Each read runs through the seed document_extraction organ (per-org monthly budget, its transition log in
+-- document_extraction_events, migration 421); the values read land here, never in an event: the processo_venda stream carries only
+-- ids/enums (documento_extracao_solicitada|concluida|falhou|adiada, dados_da_parte_confirmados). `adiada` = the org's extraction
+-- budget was spent: no paid read ran, the team asks for a new read later.
 -- A confirmation/correction is a NEW row in processo_dados_confirmados: it never overwrites the extraction row (both append-only).
 -- measurable: every extraction is dated (criada_em) with an enum outcome (situacao) and the model that read it; every confirmation
 -- is dated (confirmado_em), attributed (confirmado_por) and says per field whether it was kept or corrected (origem).
@@ -14,10 +16,10 @@ CREATE TABLE IF NOT EXISTS social_wiring.processo_documento_extracoes (
     parte          TEXT        NOT NULL CHECK (parte IN ('comprador', 'vendedor')),
     categoria      TEXT        NOT NULL,
     tipo_documento TEXT        NOT NULL,
-    situacao       TEXT        NOT NULL CHECK (situacao IN ('concluida', 'falhou')),
+    situacao       TEXT        NOT NULL CHECK (situacao IN ('concluida', 'falhou', 'adiada')),
     campos         JSONB       NOT NULL DEFAULT '{}'::jsonb,
     modelo         TEXT,
-    motivo_falha   TEXT        CHECK (motivo_falha IN ('arquivo_ausente', 'ilegivel', 'erro_do_leitor')),
+    motivo_falha   TEXT        CHECK (motivo_falha IN ('arquivo_ausente', 'ilegivel', 'erro_do_leitor', 'orcamento_esgotado')),
     criada_em      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 COMMENT ON TABLE social_wiring.processo_documento_extracoes IS 'tier:org';

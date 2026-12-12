@@ -118,9 +118,25 @@ def get_extrator_factory() -> ExtratorFactory:
     return lambda org_id, tipo: _build_identity_extractor(org_id, tipo)
 
 
+def get_orcamento_extracao() -> Any:
+    """The product's ONE per-org monthly extraction budget (seed document_extraction organ, wired once in card_hub)."""
+    from app.modules.card_hub.extracao.orcamento import get_orcamento
+
+    return get_orcamento()
+
+
+def get_eventos_extracao() -> Any:
+    """The organ's append-only transition log (`social_wiring.document_extraction_events`, migration 421)."""
+    from noctusai_lib.domain.document_extraction import make_event_log
+
+    client = get_scoped_admin_client("social_wiring")
+    return make_event_log("table", table=lambda nome: client.table(nome))
+
+
 def get_extracao(svc: ProcessoServico = Depends(get_servico), storage: Any = Depends(get_storage),
-                 factory: ExtratorFactory = Depends(get_extrator_factory)) -> ExtracaoServico:
-    return ExtracaoServico(svc, storage, factory)
+                 factory: ExtratorFactory = Depends(get_extrator_factory), orcamento: Any = Depends(get_orcamento_extracao),
+                 eventos: Any = Depends(get_eventos_extracao)) -> ExtracaoServico:
+    return ExtracaoServico(svc, storage, factory, orcamento=orcamento, eventos=eventos)
 
 
 def get_gerador_minuta(svc: ProcessoServico = Depends(get_servico)) -> GeradorMinuta:
