@@ -26399,12 +26399,11 @@ def check_engineer_slice_scored(
                     continue
         return out
 
+    from tools.noctus.dev import slice_score_gate as _ssg  # ONE matching rule with the filing/enqueue gate
+
     scored: set[str] = set()
     for r in _rows(scores_text):
-        if r.get("slug"):
-            scored.add(str(r["slug"]))
-        if r.get("branch"):
-            scored.add(str(r["branch"]).removeprefix("feat/"))
+        scored |= _ssg.row_keys(r)   # slug + branch slug, `-vN` re-push suffix stripped
     me = session if session is not None else os.environ.get("CLAUDE_CODE_SESSION_ID", "")
     issues: list[dict] = []
     latest = bp._latest_per_branch(_rows(text))
@@ -26419,7 +26418,7 @@ def check_engineer_slice_scored(
         for b2, r2 in latest.items():
             if b2 == row.get("branch") or r2.get("session") != row.get("session"):
                 continue
-            if not (b2.removeprefix("feat/") in scored or b2 in scored) or not r2.get("commit"):
+            if _ssg.norm(_ssg.branch_slug(b2)) not in scored or not r2.get("commit"):
                 continue
             try:
                 p = run(["cherry", str(r2["commit"]), commit])
@@ -26439,7 +26438,7 @@ def check_engineer_slice_scored(
         if str(row.get("ts", ""))[:10] < since:
             continue
         slug = branch.removeprefix("feat/")
-        if slug in scored or branch in scored:
+        if _ssg.norm(_ssg.branch_slug(branch)) in scored:
             continue
         if _contained(row):
             continue

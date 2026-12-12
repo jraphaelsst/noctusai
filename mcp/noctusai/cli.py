@@ -727,6 +727,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--steward-ref", default=None, help="With --release-steward position: the needs_info id (ni-N) being answered.")
     parser.add_argument("--steward-confirm", action="store_true", help="With --release-steward reconcile: actually ack the already-landed requests.")
     parser.add_argument("--steward-since", default=None, help="With --release-steward verdicts: only records at/after this ISO timestamp.")
+    parser.add_argument("--steward-score", default=None, metavar="JSON", help="With --release-steward request: the slice-score payload as a JSON object ({model, q:{Q1..Q7}, duration_minutes?, agent?, engineer_return?, ...}, the dispatch_log_completion score shape). An engineer slice with no slice-scores row (delivery-contract item 6 slice_scored) gets the row WRITTEN in this filing instead of needs_resync. Carries the MCP score= across the fresh-subprocess hop.")
     parser.add_argument("--steward-include-done", action="store_true", help="With --release-steward inbox/mine: include finished requests.")
     parser.add_argument("--task-branch-post-integrate", action="store_true", help="Run task_branch integrate's slow best-effort tail (structural cache settle, then the primary ledger drain). Spawned DETACHED by integrate on the real runner; prints the JSON result.")
     parser.add_argument("--task-branch-post-dev-branch", default="dev", help="With --task-branch-post-integrate: the dev branch name.")
@@ -4907,7 +4908,8 @@ def main():
             role=args.steward_role, op=args.steward_role_op, confirm=args.steward_confirm,
             question=args.steward_question, addressed_to=args.steward_addressed_to,
             deadline_min=args.steward_deadline_min, ref=args.steward_ref,
-            verdict_ref=args.steward_verdict_ref, run_scoped=args.steward_run_scoped, since=args.steward_since)
+            verdict_ref=args.steward_verdict_ref, run_scoped=args.steward_run_scoped, since=args.steward_since,
+            score=_task_branch_score_arg(getattr(args, "steward_score", None), "--steward-score"))
         print(json.dumps(r, indent=2, default=str))
         sys.exit(_rs.cli_exit_code(r))
 

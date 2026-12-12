@@ -91,7 +91,7 @@ Slices that copied an existing shape stayed on Sonnet. In practice the dispatche
 - shipping a keeper without wiring it into a hook;
 - adding a tool param without registering it in `toolkit_freshness._MAPPED_PARAMS`.
 
-**Every slice is scored.** `task_branch integrate` refuses an unscored engineer slice (`refused="slice_unscored"`; escape `accept_unscored="<reason>"`), and `check_engineer_slice_scored` is the pre-push backstop. A model-choice verdict without a same-brief baseline is not a verdict (`noc-learn-refine`).
+**Every slice is scored.** The requester hears it at FILING: `release_steward request|deliverable` judges contract item 6 `slice_scored` and names the exact `dispatch_log_completion` call (`request score={...}` writes the row in the same call); `task_branch integrate|enqueue` refuses with the same resolver (`refused="slice_unscored"`; escape `accept_unscored="<reason>"`), matching by request slug, branch slug or a `-vN` re-push name; `check_engineer_slice_scored` is the pre-push backstop. `KB § PATTERNS/devops/release-steward.md` (filing-time items 6-7). A model-choice verdict without a same-brief baseline is not a verdict (`noc-learn-refine`).
 
 ---
 

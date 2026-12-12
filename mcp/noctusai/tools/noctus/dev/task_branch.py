@@ -105,6 +105,7 @@ from tools.noctus.dev import release_steward as _steward
 from tools.noctus.dev import gate_budget as _gate_budget
 from tools.noctus.dev import task_branch_train as _train
 from tools.noctus.dev import spec_trace as _spec_trace
+from tools.noctus.dev import slice_score_gate as _slice_gate
 
 logger = logging.getLogger(__name__)
 
@@ -2573,74 +2574,24 @@ def _auto_cleanup_after_integrate(
     return out
 
 
-# Pointer agents that mean "no dispatched engineer" (tech-lead inline work):
-# `_pointer_claim` defaults agent to "self-branch"; the orchestrator/tech-lead
-# claim under their own names. Any other pointer agent (backend-engineer, ...)
-# is a dispatched engineer and its slice MUST be scored before it lands.
-_INLINE_POINTER_AGENTS = frozenset({"self-branch", "tech-lead", "orchestrator", "orchestrator-operator"})
-
-
-def _default_slice_scores_reader() -> list[dict]:
-    """Rows of slice-scores.ndjson (dev copy U origin/ledgers). Raises on a
-    store error so an unreadable ledger is never read as 'nothing scored'."""
-    from tools.noctus.dev._ledger_store import read_ledger_text
-    from tools.noctus.dev.dispatch_token_log import _slice_scores_path
-    path = _slice_scores_path()
-    text, err = read_ledger_text(path.name, path)
-    if err:
-        raise RuntimeError(f"slice-scores ledger unreadable: {err}")
-    rows: list[dict] = []
-    for ln in text.splitlines():
-        ln = ln.strip()
-        if ln:
-            try:
-                rows.append(json.loads(ln))
-            except json.JSONDecodeError:
-                continue
-    return rows
+# The slice-score gate lives in ONE module shared with the steward's filing-time contract item 6
+# (`release_steward.deliverable` -> `slice_score_gate.filing_item`); these names are its aliases here.
+_slice_unscored_refusal = _slice_gate.refusal
+_record_score_now = _slice_gate.record_score_now
 
 
 def slice_unscored_riders(
     slugs: list[str], *, ops: "PointerOps | None", branch_prefix: str,
-    reader: "Callable[[], list[dict]] | None" = None,
+    reader: "Callable[[], list[dict]] | None" = None, branch: str | None = None,
+    aliases: "tuple[str, ...] | list[str]" = (), head: str | None = None,
 ) -> list[dict[str, str]]:
-    """Slugs that are engineer slices (pointer agent is not inline) with no
-    slice-scores row. Refuse-not-null: no pointer or an unreadable pointer
-    store is NOT an exemption - an unknown author is treated as an engineer.
-    `ops is None` means an injected test/custom runner (no pointer store at all,
-    same convention as `_pointer_transition`): the gate is skipped there."""
-    if ops is None:
-        return []
-    scored: set[str] | None = None
-    missing: list[dict[str, str]] = []
-    for s in slugs:
-        agent = None
-        try:
-            ptr = ops.latest(f"{branch_prefix}{s}") if ops is not None else None
-            agent = (ptr or {}).get("agent")
-        except Exception as e:  # noqa: BLE001 - unknown => not exempt
-            logger.warning("slice-score gate: pointer read for %s failed: %s", s, e)
-        if agent in _INLINE_POINTER_AGENTS:
-            continue
-        if scored is None:
-            rows = (reader or _default_slice_scores_reader)()
-            scored = {str(r.get("slug")) for r in rows} | {
-                str(r.get("branch", "")).removeprefix(branch_prefix) for r in rows if r.get("branch")}
-        if s not in scored:
-            missing.append({"slug": s, "agent": str(agent or "unknown")})
-    return missing
-
-
-def _slice_unscored_refusal(missing: list[dict[str, str]]) -> dict[str, Any]:
-    calls = [
-        f"noctus.dev.dispatch_log_completion(slug={m['slug']!r}, agent={m['agent']!r}, "
-        f"duration_minutes=<n>, outcome='landed', score={{model, q:{{Q1..Q7}}, branch, sha, "
-        f"first_pass, ...}}, engineer_return=<return text>)" for m in missing]
-    return {"status": "blocked", "exit_code": 1, "refused": "slice_unscored",
-            "unscored": missing, "log_completion_calls": calls,
-            "error": ("engineer slice(s) have no row in slice-scores.ndjson: "
-                      f"{[m['slug'] for m in missing]}. Score them via log_completion(score=...) "
-                      "(see log_completion_calls), or pass accept_unscored='<reason>'.")}
+    """Slugs that are engineer slices (pointer agent is not inline) with no slice-scores row - the
+    shared resolver (`slice_score_gate.unscored`: request slug, branch slug, `-vN` re-push names and
+    the head sha all match). `ops is None` means an injected test/custom runner: the gate is skipped."""
+    def agent(b: str) -> str | None:
+        return (ops.latest(b) or {}).get("agent")  # type: ignore[union-attr]
+    return _slice_gate.unscored(slugs, pointer_agent=None if ops is None else agent, branch_prefix=branch_prefix,
+                                reader=reader, branch=branch, aliases=aliases, head=head)
 
 
 def _train_riders_after_integrate(
@@ -2670,33 +2621,6 @@ def _train_riders_after_integrate(
     return res
 
 
-def _record_score_now(missing: list[dict[str, str]], score: dict[str, Any],
-                      writer) -> dict[str, Any]:
-    """Write the slice-scores row for the ONE unscored slice from the caller's `score=`
-    (the same payload `dispatch_log_completion` takes) instead of refusing and asking for a
-    separate call. Returns {ok, ...}; never raises."""
-    if len(missing) != 1:
-        return {"ok": False, "error": ("score= carries one slice's score; "
-                                       f"{[m['slug'] for m in missing]} are unscored - log each via "
-                                       "dispatch_log_completion(score=...)")}
-    m = missing[0]
-    payload = dict(score)
-    duration = payload.pop("duration_minutes", 0)
-    agent = payload.pop("agent", None) or (m["agent"] if m["agent"] != "unknown" else "engineer")
-    ret = payload.pop("engineer_return", None)
-    notes = payload.pop("notes", None)
-    try:
-        if writer is None:
-            from .dispatch_token_log import log_completion as writer  # noqa: PLC0415
-        res = writer(m["slug"], agent, duration, outcome="landed", notes=notes,
-                     score=payload, engineer_return=ret)
-    except Exception as e:  # noqa: BLE001 - reported as a refusal, never a crash
-        return {"ok": False, "error": f"{type(e).__name__}: {e}"[:300]}
-    if not res.get("ok"):
-        return {"ok": False, "error": str(res.get("error", "score write failed"))[:300]}
-    return {"ok": True, "slug": m["slug"], "agent": agent}
-
-
 def _slice_score_gate(git, *, slug: str, branch: str, branch_prefix: str, dev: str, head: str,
                       pointer_fn, accept_unscored: str | None,
                       slice_scores_reader, score: dict[str, Any] | None = None,
@@ -2712,7 +2636,8 @@ def _slice_score_gate(git, *, slug: str, branch: str, branch_prefix: str, dev: s
     prefix = branch[:-len(slug)] if branch.endswith(slug) else branch_prefix
     try:
         unscored = slice_unscored_riders(_riders or [slug], ops=pointer_fn, branch_prefix=prefix,
-                                         reader=slice_scores_reader)
+                                         reader=slice_scores_reader,
+                                         branch=None if _riders else branch, head=None if _riders else head)
     except Exception as e:  # noqa: BLE001 - unreadable ledger must not pass
         return ({"status": "blocked", "exit_code": 1, "refused": "slice_scores_unreadable",
                  "error": f"cannot verify slice scores: {type(e).__name__}: {e}"}, None, None)
@@ -2782,6 +2707,31 @@ def _isolated_agent_worktree(git, worktree_path: str | None) -> dict[str, Any] |
         if name.startswith("agent-") or (br or "").startswith("worktree-agent-"):
             return {"path": want, "branch": br}
     return None
+
+
+#: Files a change of one kind must ALSO change, else a commit keeper refuses it - claimed with the slice at `start`
+#: so the engineer owns them from the first minute. (claimed-path regex, brief regex, co-change path, why)
+CO_CHANGE_RULES: tuple[tuple[str, str, str, str], ...] = (
+    (r"(^|/)products/[^/]+/backend/migrations(/|$)", r"(?i)\bmigrations?\b",
+     "mcp/noctusai/tools/noctus/dev/verify_db_guards.py",
+     "a migration that adds a trigger / CHECK / UNIQUE guard needs its behaviour probe (GuardProbe) registered here, "
+     "in the same commit - keeper check_migration_guard_has_probe (pre-commit) refuses otherwise"),
+)
+
+
+def co_change_paths(paths: list[str] | None, brief: str | None = None) -> list[dict[str, str]]:
+    """The CO_CHANGE_RULES that fire for a start's claimed `paths` (or its brief), minus paths already claimed."""
+    claimed = {str(p).rstrip("/") for p in (paths or [])}
+    out: list[dict[str, str]] = []
+    for path_rx, brief_rx, co, why in CO_CHANGE_RULES:
+        if co in claimed:
+            continue
+        hit = next((p for p in (paths or []) if re.search(path_rx, str(p))), None)
+        if hit is None and brief and re.search(brief_rx, brief):
+            hit = "brief"
+        if hit is not None:
+            out.append({"path": co, "because": hit, "why": why})
+    return out
 
 
 def _start_in_isolated_agent(git, *, base: dict[str, Any], iso: dict[str, Any], slug: str, branch: str, confirm: bool,
@@ -2951,6 +2901,8 @@ def _enqueue(git, runner, *, base: dict[str, Any], slug: str, branch: str, confi
         pointer_fn=pointer_fn, accept_unscored=accept_unscored, slice_scores_reader=slice_scores_reader,
         score=score, score_writer=score_writer, confirm=confirm)
     if refusal:
+        if refusal.get("unscored"):  # telemetry: a LATE refusal (item 6 should have caught it at filing)
+            _steward._record_failing_items(branch, [_slice_gate.missing_item(refusal["unscored"])], stage="enqueue")
         return {**base, **refusal}
     andon = _recurrence_andon(git, recurrence_fn=recurrence_fn, today=today)
     if andon and andon["mode"] == "refuse":
@@ -3523,6 +3475,13 @@ def task_branch(
     base: dict[str, Any] = {"ok": True, "action": action, "remote": remote,
                             "slug": slug, "branch": branch, "worktree": wt_path,
                             "worktree_resolved_from": wt_resolved_from, **branch_note}
+    if action == "start":
+        # Co-change construction leg: a file the slice WILL have to touch (its commit keeper refuses otherwise) is
+        # claimed at start, never discovered blocked at commit (shift-left, 2026-12-11).
+        _co = co_change_paths(paths, brief)
+        if _co:
+            paths = [*(paths or []), *(c["path"] for c in _co)]
+            base["co_change"] = _co
     if slug and action in {"enqueue", "integrate"}:
         _spike = _spec_trace.spike_refusal(branch, action)
         if _spike:
@@ -4574,7 +4533,9 @@ def register(server) -> None:
             "straight to origin/dev — never switching the shared checkout under a "
             "sibling (§9a). action='status' (default) lists active self-branch "
             "worktrees + ahead/behind vs origin/dev (read-only); action='start' "
-            "slug= forks a worktree on feat/<slug> off origin/dev (branch='spike/<slug>' "
+            "slug= forks a worktree on feat/<slug> off origin/dev; CO-CHANGE: paths under products/*/backend/migrations/ "
+            "(or a brief that says migration) also claim mcp/noctusai/tools/noctus/dev/verify_db_guards.py, reported as "
+            "co_change (the guard-probe registry the commit keeper requires) (branch='spike/<slug>' "
             "starts a SPIKE instead: a throwaway exploration that enqueue/integrate/train "
             "always refuse; refused while another spike is >2 days old; cleanup with "
             "spike_exit='learning|spec|dropped: <note>' and spike_record={question, hypothesis, "
@@ -4669,7 +4630,7 @@ def register(server) -> None:
             "machine-wide heavy slot (noctus.dev.hw_admission); a gate not admitted is NOT run "
             "and the integrate returns status 'waiting_for_slot' (not pushed, no accept-anyway). "
             "status: status|planned|started|queued|needs_resync|integrated|conflict|up_to_date|"
-            "cleaned|partial|blocked|gate_timeout|waiting_for_slot|refused_stale_toolkit|error. SLICE-SCORE GATE: integrate (and each train rider) of an engineer slice with no slice-scores.ndjson row is refused (blocked, refused='slice_unscored', with the exact log_completion call); accept_unscored='<reason>' (>=10 chars) overrides, recorded as accepted_unscored. score={model, q:{Q1..Q7}, duration_minutes?, agent?, engineer_return?, ...} (the dispatch_log_completion score payload) on integrate/enqueue confirm=True WRITES the slice-scores row itself instead of refusing (plan mode reports would_score). enqueue (the steward's) also reads gate_alignment.refusal_recurrence: a refusal class recurring >=3x/14d with no open fix WARNS (recurrence_andon) until 2026-11-21, then refuses (refused='refusal_recurrence'); one findings_ledger update or a NOC-REMEDIATE marker clears it; an owner branch idle >72h lapses; requesters are never blocked."
+            "cleaned|partial|blocked|gate_timeout|waiting_for_slot|refused_stale_toolkit|error. SLICE-SCORE GATE: integrate (and each train rider) of an engineer slice with no slice-scores.ndjson row is refused (blocked, refused='slice_unscored', with the exact log_completion call); a row matches by request slug, branch slug or a -vN re-push name (slice_score_gate, the SAME resolver release_steward request|deliverable judge as contract item 6 at filing); accept_unscored='<reason>' (>=10 chars) overrides, recorded as accepted_unscored. score={model, q:{Q1..Q7}, duration_minutes?, agent?, engineer_return?, ...} (the dispatch_log_completion score payload) on integrate/enqueue confirm=True WRITES the slice-scores row itself instead of refusing (plan mode reports would_score). enqueue (the steward's) also reads gate_alignment.refusal_recurrence: a refusal class recurring >=3x/14d with no open fix WARNS (recurrence_andon) until 2026-11-21, then refuses (refused='refusal_recurrence'); one findings_ledger update or a NOC-REMEDIATE marker clears it; an owner branch idle >72h lapses; requesters are never blocked."
         ),
     )
     def _task_branch(

@@ -294,6 +294,24 @@ head ships them, must import from inside the export, else UNMEASURED), so it nev
 
 Not measurable is never green: an item that cannot run fails as `UNMEASURED`.
 
+**Filing-time items 6-7 - the requester hears it, never the steward later (owner, 2026-12-11).** Requesters kept being refused at
+the steward's enqueue for things knowable at filing, then fixed and re-filed - a loop. The rule: every enqueue-time refusal a
+requester can satisfy is ALSO a contract item judged at `request` / `deliverable` (`release_steward.FILING_ITEMS`, added by the
+store's `filing_checks`; `task_branch enqueue` keeps its own copy as the backstop and calls the SAME code):
+
+| # | Item | Passes when |
+|---|---|---|
+| 6 | `slice_scored` | the branch is inline (tech-lead pointer) or an engineer slice with a `slice-scores.ndjson` row. ONE resolver, `slice_score_gate.unscored`, shared with enqueue: a row matches when its slug or branch slug equals the REQUEST slug or the branch slug after stripping a trailing `-vN` on both sides (a rebased branch is re-pushed as `feat/<slug>-v2` in this harness: force-push is blocked), or its `sha` is the head. A refusal carries `log_completion_calls` (the exact `dispatch_log_completion` call); `request score={model, q:{Q1..Q7}, ...}` writes the row in that call instead. Patch-id matching was left out: one `git patch-id` per ledger row per check, and slug/`-vN` covers the observed re-push path |
+| 7 | `ac_test_trace` | `spec_trace.trace` (the enqueue's AC <-> test trace) is not BLOCKING; inconclusive is reported, not failed |
+
+Audit of the other enqueue-time refusals (2026-12-11): `refusal_recurrence` (the andon) is NOT a requester item - it names
+a refusal CLASS with no open fix across sessions and is the steward's to clear (requesters are never blocked by it);
+`slice_scores_unreadable` surfaces at filing as item 6 UNMEASURED; `pending_ci` is item 5's own state; a pre-push hook
+rejection of the queue push and a stale `request_head` that no longer resolves depend on the moment of the push and cannot
+be judged earlier; `spike` branches were already refused at filing. Telemetry: every failing item is a gate event with
+`stage=filing|enqueue` (`gate_alignment.record_event`); `gate_alignment.stage_split` (also in each refusal-backlog snapshot as
+`delivery_refusals_by_stage`) gives the LATE-refusal rate = enqueue / (filing + enqueue), which should fall toward 0.
+
 **One CI before `dev`: the queue's (owner, 2026-12-08).** A filing starts NO test run, on GitHub or locally; the steward enqueues it at once
 and the merge queue's GitHub run on the composed tree is the only CI. Why: each delivery ran `test.yml` twice in sequence (median 24 + 19
 min), and the queue's run is the one that cannot be dropped. Accepted cost: the branch run was red in 58 of 234 runs (2026-11-30..12-08),
