@@ -112,7 +112,12 @@ describe("OrcamentoExtracaoSection", () => {
 
   it("saves the typed limit and writes the answer into the cache", async () => {
     api.get.mockResolvedValue(estado({ limiar_atual: 80, uso_percentual: 80, gasto_mes_brl: 160 }));
-    api.put.mockResolvedValue(estado({ orcamento_mensal_brl: 400, padrao: false, uso_percentual: 40, gasto_mes_brl: 160 }));
+    const salvo = estado({ orcamento_mensal_brl: 400, padrao: false, uso_percentual: 40, gasto_mes_brl: 160 });
+    // A real server answers the settle refetch with the saved state too, so the fake does the same.
+    api.put.mockImplementation(async () => {
+      api.get.mockResolvedValue(salvo);
+      return salvo;
+    });
     renderSection();
     await rtl.screen.findByTestId("orcamento-resumo");
     rtl.fireEvent.change(input(), { target: { value: "400" } });
