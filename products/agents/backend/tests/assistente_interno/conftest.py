@@ -16,7 +16,7 @@ from app.routers.bia_turno_router import get_bia_cliente_dep, get_bia_eventos_de
 from app.studio.catalog import StoreKnowledgeCatalog
 from tests.assistente_interno.mundo import BIA_KEY, corpo, montar_bia, quadros_de
 from tests.channels.conftest import ChannelHarness, chan  # noqa: F401 -- fixture
-from tests.routers.conftest import DEFAULT_USER_ID
+from tests.routers.conftest import DEFAULT_USER_ID, agents_client, client  # noqa: F401 -- fixtures (chan builds on them)
 from tests.studio.rt.conftest import rt  # noqa: F401 -- fixture
 
 _MISSING = object()
