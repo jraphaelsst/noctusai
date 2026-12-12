@@ -89,6 +89,9 @@ def test_manual_trial_ending_unpaid_goes_past_due_then_grace():
     assert row["status"] == "grace"
     assert row["grace_ends_at"] == (ends + timedelta(days=5)).isoformat()
     assert _licenses(fakes)["lic-sub"]["status"] == "active"  # grace keeps access
+    # Each move is one intent-named event, recorded by the sweep (system), never by a person.
+    assert fakes.subscription_log.types(SUB) == ["past_due", "grace_started"]
+    assert {e["actor_kind"] for e in fakes.subscription_log.of(SUB)} == {"system"}
 
 
 def test_trial_not_yet_over_is_left_alone():
@@ -138,6 +141,9 @@ def test_grace_ending_expires_revokes_and_stops_the_gateway():
     assert licenses["lic-sub"]["status"] == "revoked"
     assert licenses["lic-legacy"]["status"] == "active"
     assert ("cancel_subscription", "sub_gw_1") in gw.calls
+    assert fakes.subscription_log.types(SUB) == ["expired"]
+    assert fakes.license_log.types("lic-sub") == ["revoked"]
+    assert fakes.license_log.of("lic-legacy") == []
 
 
 def _remote(gw):
@@ -306,3 +312,14 @@ def test_reconcile_read_failure_is_reported_not_raised():
     report = auto.reconcile(ctx)
     assert report.errors and "reconcile read failed" in report.errors[0]
     assert _status(fakes) == "active"
+
+
+def test_a_row_that_moved_underneath_is_refused_not_overwritten():
+    """apply_status compare-and-sets through the transition log: a stale read never overwrites the truth."""
+    from app.services import billing_subscriptions as subs
+
+    ctx, fakes = _setup(subscriptions=[managed_subscription(status="canceled")])
+    with pytest.raises(subs.IllegalTransition, match="stale_state"):
+        subs.apply_status(ctx, managed_subscription(status="active"), "past_due")
+    assert _status(fakes) == "canceled"
+    assert fakes.subscription_log.events == []

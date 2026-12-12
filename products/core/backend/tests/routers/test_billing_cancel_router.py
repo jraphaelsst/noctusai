@@ -111,6 +111,11 @@ def test_stripe_immediate_cancel_stops_gateway_and_revokes_license(env):
     assert resp.json()["data"]["status"] == "canceled"
     assert ("cancel_subscription", "sub_gw_1") in env.fakes.gateways["stripe"].calls
     assert _licenses(env)[0]["status"] == "revoked"
+    # Status moved through the transition log: one intent-named event each, by the caller.
+    (sub_event,) = env.fakes.subscription_log.of(SUB_ID)
+    assert (sub_event["event_type"], sub_event["from_state"], sub_event["to_state"]) == ("cancelled", "active", "canceled")
+    assert (sub_event["actor_kind"], sub_event["actor_id"]) == ("user", OWNER_USER)
+    assert env.fakes.license_log.types("l1") == ["revoked"]
 
 
 def test_stripe_end_of_period_schedules_and_keeps_the_license(env):
@@ -123,6 +128,10 @@ def test_stripe_end_of_period_schedules_and_keeps_the_license(env):
     assert data["cancel_at_period_end"] is True
     assert env.fakes.customer_billing.canceled("sub_gw_1") is True
     assert _licenses(env)[0]["status"] == "active"
+    (sub_event,) = env.fakes.subscription_log.of(SUB_ID)
+    assert (sub_event["event_type"], sub_event["from_state"], sub_event["to_state"]) == (
+        "cancel_scheduled", "active", "active")
+    assert env.fakes.license_log.events == []
 
 
 def test_asaas_end_of_period_stops_the_gateway_now_and_keeps_access_until_the_sweep(env):
