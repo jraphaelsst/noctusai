@@ -8,8 +8,8 @@
  */
 import { api } from "@/lib/api";
 import type {
-  Catalogo, ComandoResposta, Comentario, Aliquota, Documento, Eu, Financeiro, HistoricoItem, Imovel, Lista, ListaParams,
-  Membro, Metricas, Minuta, PeriodoPainel, Participante, ProcessoFicha, ProcessoStatus, UploadInit,
+  Catalogo, ComandoResposta, Comentario, Aliquota, DadosDasPartes, Documento, Eu, ExtracaoDocumento, Financeiro, HistoricoItem, Imovel, Lista,
+  ListaParams, Membro, Metricas, Minuta, PeriodoPainel, Participante, ProcessoFicha, ProcessoStatus, ProntidaoMinuta, UploadInit,
 } from "./types";
 
 export interface VistoResposta {
@@ -63,7 +63,19 @@ export interface ProcessosApi {
   uploadEnviar(id: string, init: UploadInit, file: Blob): Promise<void>;
   uploadConfirmar(id: string, documentoId: string, key: string): Promise<Documento>;
   documentoAcesso(id: string, documentoId: string): Promise<{ url: string; expires_at: string; nome?: string }>;
+  /** What was read off ONE document (the reading starts by itself when the file is confirmed). */
+  extracaoDocumento(id: string, documentoId: string): Promise<ExtracaoDocumento>;
+  /** Read the document again (a failed or doubtful reading); the previous reading stays recorded. */
+  lerDocumentoDeNovo(id: string, documentoId: string, key: string): Promise<{ documento_id: string; extracao_id: string; situacao: string }>;
+  dadosDasPartes(id: string): Promise<DadosDasPartes>;
+  /** The team vouches for a party's fields: kept as read, corrected or typed. A correction never erases the reading. */
+  confirmarDadosParte(id: string, parte: "comprador" | "vendedor", body: ConfirmarDadosBody, key: string): Promise<{ confirmacao_id: string }>;
+  prontidaoMinuta(id: string): Promise<ProntidaoMinuta>;
+  /** Generates the next contract version from the case's confirmed data; 422 `dados_faltando` lists what is missing. */
+  gerarMinuta(id: string, body: { expected_version: number }, key: string): Promise<ComandoResposta>;
 }
+
+export interface ConfirmarDadosBody { extracao_id?: string | null; campos: Record<string, string | null> }
 
 const BASE = "/api/processos";
 const idem = (key: string) => ({ headers: { "Idempotency-Key": key } });
@@ -117,6 +129,15 @@ export class HttpProcessosApi implements ProcessosApi {
     (await api.post<{ data: MarcaDocumentoBody }>(`${BASE}/${id}/documentos/marcas`, body, idem(key))).data;
   documentoAcesso = async (id: string, documentoId: string) =>
     (await api.post<{ data: { url: string; expires_at: string; nome?: string } }>(`${BASE}/${id}/documentos/${documentoId}/acesso`, {})).data;
+  extracaoDocumento = (id: string, documentoId: string) => this.data<ExtracaoDocumento>(`/${id}/documentos/${documentoId}/extracao`);
+  lerDocumentoDeNovo = async (id: string, documentoId: string, key: string) =>
+    (await api.post<{ data: { documento_id: string; extracao_id: string; situacao: string } }>(`${BASE}/${id}/documentos/${documentoId}/extracao`, {}, idem(key))).data;
+  dadosDasPartes = (id: string) => this.data<DadosDasPartes>(`/${id}/partes/dados`);
+  confirmarDadosParte = async (id: string, parte: "comprador" | "vendedor", body: ConfirmarDadosBody, key: string) =>
+    (await api.post<{ data: { confirmacao_id: string } }>(`${BASE}/${id}/partes/${parte}/dados`, body, idem(key))).data;
+  prontidaoMinuta = (id: string) => this.data<ProntidaoMinuta>(`/${id}/minuta/prontidao`);
+  gerarMinuta = async (id: string, body: { expected_version: number }, key: string) =>
+    (await api.post<{ data: ComandoResposta }>(`${BASE}/${id}/minuta/gerar`, body, idem(key))).data;
 }
 
 let current: ProcessosApi | null = null;

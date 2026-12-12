@@ -369,9 +369,44 @@ export interface ContratoVersao {
   versao_n: number;
   criada_em: string;
   redigida_por: PessoaRef | string | null;
-  documento_id: string;
-  nome: string;
+  /** `null` on a version the platform generated or the team typed (it has no file). */
+  documento_id: string | null;
+  nome: string | null;
   estado: string;
+  /** `arquivo` (an uploaded file), `redigida` (clauses typed by the team), `gerada` (the contract generator). */
+  origem?: "arquivo" | "redigida" | "gerada" | null;
+}
+
+// ---- dados lidos dos documentos + minuta gerada (2026-12-11) ----------------------------------------------------
+/** One field read off a document, beside what the team already confirmed for that party. */
+export interface CampoLido {
+  campo: string;
+  rotulo: string;
+  valor_lido: string | null;
+  confianca: "alta" | "media" | "baixa" | string | null;
+  valor_confirmado: string | null;
+  origem: "extraido" | "corrigido" | "manual" | null;
+}
+export interface ExtracaoDocumento {
+  documento_id: string;
+  parte?: "comprador" | "vendedor";
+  categoria?: string;
+  situacao: "nao_extraivel" | "nao_solicitada" | "em_andamento" | "concluida" | "falhou";
+  extracao_id?: string | null;
+  modelo?: string | null;
+  motivo_falha?: "arquivo_ausente" | "ilegivel" | "erro_do_leitor" | null;
+  lida_em?: string | null;
+  tipo_provavel?: string | null;
+  campos: CampoLido[];
+}
+export interface DadoConfirmado { campo: string; rotulo: string; valor: string; origem: string | null; em: string | null; por: string | null }
+export interface DadosDasPartes { comprador: DadoConfirmado[]; vendedor: DadoConfirmado[] }
+export interface FaltaMinuta { campo: string; rotulo: string; onde: string | null; parte_id: string | null }
+export interface ProntidaoMinuta {
+  pronto: boolean;
+  faltando: FaltaMinuta[];
+  bloqueios: { codigo: string | null; mensagem: string | null }[];
+  confirmacoes_pendentes: { codigo: string | null; mensagem: string | null }[];
 }
 export interface Minuta {
   estado: string;

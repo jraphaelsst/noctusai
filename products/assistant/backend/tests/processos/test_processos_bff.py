@@ -298,3 +298,31 @@ def test_configuracao_read_and_owner_save_pass_through_and_sws_refusals_are_verb
     fake_sw.responses[("PUT", "configuracao")] = SwResponse(403, {"detail": "Sem permissão.", "code": "papel_insuficiente"})
     assert client.put("/api/processos/configuracao", json=corpo).status_code == 403
     assert client.put("/api/processos/configuracao/x", json=corpo).status_code == 404     # the grammar stays closed around it
+
+
+EXTRACAO_E_MINUTA = [
+    ("get", f"/api/processos/{PID}/documentos/{DOC}/extracao"), ("post", f"/api/processos/{PID}/documentos/{DOC}/extracao"),
+    ("get", f"/api/processos/{PID}/partes/dados"), ("post", f"/api/processos/{PID}/partes/comprador/dados"),
+    ("post", f"/api/processos/{PID}/partes/vendedor/dados"), ("get", f"/api/processos/{PID}/minuta/prontidao"),
+    ("post", f"/api/processos/{PID}/minuta/gerar"), ("post", f"/api/processos/{PID}/documentos/marcas"),
+]
+
+
+@pytest.mark.parametrize("metodo,rota", EXTRACAO_E_MINUTA)
+def test_extraction_party_data_and_generated_minuta_routes_are_in_the_grammar(client, fake_sw, metodo, rota):
+    """Document reading, the team's confirmation, 'Gerar minuta' (2026-12-11) and the checklist marks SW already serves."""
+    assert getattr(client, metodo)(rota, **({"json": {}} if metodo in ("post", "put") else {})).status_code == 200
+    (call,) = fake_sw.calls
+    assert call.path == rota.removeprefix("/api/processos/")
+
+
+@pytest.mark.parametrize("metodo,rota", EXTRACAO_E_MINUTA)
+def test_extraction_and_minuta_routes_are_strictly_401_without_a_session(client, fake_sw, metodo, rota):
+    resp = getattr(client.raw(), metodo)(rota, **({"json": {}} if metodo in ("post", "put") else {}))
+    assert resp.status_code == 401
+    assert fake_sw.calls == []
+
+
+@pytest.mark.parametrize("rota", [f"/api/processos/{PID}/partes/terceiro/dados", f"/api/processos/{PID}/documentos/{DOC}/extracao/x"])
+def test_party_and_extraction_grammar_stays_closed(client, fake_sw, rota):
+    assert client.post(rota, json={}).status_code == 404 and fake_sw.calls == []

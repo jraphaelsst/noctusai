@@ -14,7 +14,7 @@ import { listOps, useCacheWriteMutation, optimisticId } from "@noctusai/lib/cach
 
 import { falhaDoUsuario, type Falha } from "./errors";
 import { aplicarNaLista } from "./linhas";
-import { getProcessosApi, newKey, type MarcaDocumentoBody, type UploadBody, type VistoResposta } from "./api";
+import { getProcessosApi, newKey, type ConfirmarDadosBody, type MarcaDocumentoBody, type UploadBody, type VistoResposta } from "./api";
 import type {
   Aliquota, ComandoResposta, Comentario, Documento, Eu, Financeiro, Imovel, ListaParams, Lista, Metricas, Papel, PeriodoPainel, ProcessoFicha, ProcessoItem, ProcessoStatus,
 } from "./types";
@@ -36,6 +36,9 @@ export const processoKeys = {
   documentos: (id: string) => [...processoKeys.detail(id), "documentos"] as const,
   participantes: (id: string) => [...processoKeys.detail(id), "participantes"] as const,
   minuta: (id: string) => [...processoKeys.detail(id), "minuta"] as const,
+  extracao: (id: string, documentoId: string) => [...processoKeys.detail(id), "extracao", documentoId] as const,
+  dadosPartes: (id: string) => [...processoKeys.detail(id), "partes-dados"] as const,
+  prontidaoMinuta: (id: string) => [...processoKeys.detail(id), "minuta-prontidao"] as const,
   financeiro: (id: string) => [...processoKeys.detail(id), "financeiro"] as const,
   aliquota: () => [...processoKeys.all, "aliquota"] as const,
   metricas: (periodo: string) => [...processoKeys.all, "metricas", periodo] as const,
@@ -84,6 +87,11 @@ export const useComentarios = (id: string, enabled = true) => useRead<Comentario
 export const useDocumentos = (id: string, enabled = true) => useRead<Documento[]>(processoKeys.documentos(id), () => getProcessosApi().documentos(id), { enabled });
 export const useParticipantes = (id: string, enabled = true) => useRead(processoKeys.participantes(id), () => getProcessosApi().participantes(id), { enabled });
 export const useMinuta = (id: string, enabled = true) => useRead(processoKeys.minuta(id), () => getProcessosApi().minuta(id), { enabled });
+export const useExtracao = (id: string, documentoId: string, enabled = true) =>
+  useRead(processoKeys.extracao(id, documentoId), () => getProcessosApi().extracaoDocumento(id, documentoId), { enabled });
+export const useDadosDasPartes = (id: string, enabled = true) => useRead(processoKeys.dadosPartes(id), () => getProcessosApi().dadosDasPartes(id), { enabled });
+export const useProntidaoMinuta = (id: string, enabled = true) =>
+  useRead(processoKeys.prontidaoMinuta(id), () => getProcessosApi().prontidaoMinuta(id), { enabled });
 export const useFinanceiro = (id: string, enabled: boolean) => useRead(processoKeys.financeiro(id), () => getProcessosApi().financeiro(id), { enabled });
 export const useMetricas = (periodo: PeriodoPainel, enabled = true) =>
   useRead<Metricas>(processoKeys.metricas(periodo), () => getProcessosApi().metricas(periodo), { enabled, staleTime: 60_000, keepPrevious: true });
@@ -346,4 +354,31 @@ export function useRodar(id: string) {
       });
     },
   };
+}
+
+/** The team vouches for what was read off a party's documents: re-read the readings, the party data and the contract's readiness. */
+export function useConfirmarDadosParte(id: string) {
+  return useCacheWriteMutation<{ confirmacao_id: string }, { parte: "comprador" | "vendedor"; body: ConfirmarDadosBody; key: string }>({
+    mutationFn: ({ parte, body, key }) => getProcessosApi().confirmarDadosParte(id, parte, body, key),
+    targets: [],
+    invalidate: [processoKeys.detail(id)],
+  });
+}
+
+/** Asks for a new reading; the screen shows "lendo" until the next read answers. */
+export function useLerDeNovo(id: string) {
+  return useCacheWriteMutation<{ documento_id: string; extracao_id: string; situacao: string }, { documentoId: string; key: string }>({
+    mutationFn: ({ documentoId, key }) => getProcessosApi().lerDocumentoDeNovo(id, documentoId, key),
+    targets: [],
+    invalidate: [processoKeys.detail(id)],
+  });
+}
+
+/** 'Gerar minuta': a new contract version on success; a 422 `dados_faltando` carries the list the screen shows. */
+export function useGerarMinuta(id: string) {
+  return useCacheWriteMutation<ComandoResposta, { expectedVersion: number; key: string }>({
+    mutationFn: ({ expectedVersion, key }) => getProcessosApi().gerarMinuta(id, { expected_version: expectedVersion }, key),
+    targets: [],
+    invalidate: [processoKeys.minuta(id), processoKeys.ficha(id), processoKeys.historico(id), processoKeys.prontidaoMinuta(id)],
+  });
 }
