@@ -47,7 +47,7 @@ export function adaptador(o: Opcoes = {}) {
   const chamadas: Chamada[] = [];
   const envios: Envio[] = [];
   let ficha: any = o.ficha ? dados(o.ficha) : null;
-  let documentos: any = dados(o.documentos ?? "documentos_lead");
+  let documentos: any = null;                                     // read lazily: only a documents test needs that golden
   const api = {
     eu: async () => ({ ...dados(o.eu ?? "eu_coordenacao"), ...(o.ativo === undefined ? {} : { ativo: o.ativo }), ...(o.papeis ? { papeis: o.papeis } : {}) }),
     configuracao: async () => dados("configuracao"),
@@ -62,7 +62,7 @@ export function adaptador(o: Opcoes = {}) {
       ficha = g.response.body.data;
       return ficha;
     },
-    documentos: async () => documentos,
+    documentos: async () => (documentos ??= dados(o.documentos ?? "documentos_lead")),
     enviarDocumento: async (id: string, file: File, envio: Record<string, unknown>) => {
       envios.push({ id, nome: file.name, envio });
       documentos = dados("documentos_lead_com_identidade");
