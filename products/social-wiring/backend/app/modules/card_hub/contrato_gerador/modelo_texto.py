@@ -161,6 +161,12 @@ Com fundamento na autonomia privada, por vontade livre dos contratantes, que se 
 {%p if tem_permuta and tem_financiamento %}
 **{{ par('preco') }}** As Partes estabelecem que a Escritura Pública de Permuta {{ permuta.escritura_ref }} acima, deverá ocorrer de maneira concomitante, a assinatura do Contrato de Financiamento bancário, previsto para quitação da parcela {{ p_ref.financiamento }}.
 {%p endif %}
+{%p if prazos.financiamento %}
+**{{ par('preco') }}** O Contrato de Financiamento Imobiliário deverá ser assinado {{ prazos.financiamento }}.
+{%p endif %}
+{%p if prazos.escritura %}
+**{{ par('preco') }}** A Escritura Pública de Compra e Venda deverá ser assinada {{ prazos.escritura }}.
+{%p endif %}
 ⟪CLAUSULA_FIM:preco⟫
 
 {%p if tem_confissao %}

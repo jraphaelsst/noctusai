@@ -2,6 +2,8 @@
 
 **What this is.** The mental model for *what each branch MEANS* and *when/how* to move code across them — and the deliberate PHASING of that model while the development methodology itself is still maturing. The mechanical "how to branch/merge/FF" lives in [[branching]] + [[branching-and-merging]]; THIS doc is the *why each ref exists* + the *roadmap* for separating methodology from prod code. User-ratified 2026-06-01.
 
+> **2026-12-11:** the owner's ask is no longer the only trigger for `main`/`prod`. The steward's tick cuts a landed range whose risk tier is `auto` (`release_risk`; clean `predeploy_check`, CI-qualifying-green) by the same bless -> promote -> deploy path; tier `owner` is held for the ask. Bless still picks the newest CI-qualifying-green commit `main..dev` and `main` stays linear (a held range blocks the later ones; history is not reordered). `KB § PATTERNS/devops/release-steward.md` § 10.
+
 ## The refs
 | Ref | Today's meaning | Mindset |
 |---|---|---|

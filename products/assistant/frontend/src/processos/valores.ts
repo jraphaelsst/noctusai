@@ -16,8 +16,12 @@ export interface LinhaValor {
 /** "FGTS: Sim" without an amount is "Sim, valor a definir"; an old composition (no key) with no amount is "Não". */
 export const usaFgts = (c: Pick<Composicao, "fgts_centavos" | "usa_fgts">): boolean => !!c.usa_fgts || (c.fgts_centavos ?? 0) > 0;
 
-function quandoDe(opcoes: { valor: string; rotulo: string }[] | undefined, chave: string, data?: string | null): string | undefined {
+function quandoDe(opcoes: { valor: string; rotulo: string; apos?: string }[] | undefined, chave: string, data?: string | null, dias?: number | null, apos?: string | null): string | undefined {
   if (chave === "data") return data ? fData(data) : undefined;
+  if (chave === "dias_corridos") {
+    const fase = opcoes?.find((o) => o.valor === apos)?.apos;
+    return dias && fase ? `${dias} ${dias === 1 ? "dia corrido" : "dias corridos"} ${fase}` : undefined;
+  }
   return opcoes?.find((o) => o.valor === chave)?.rotulo;
 }
 
@@ -30,7 +34,7 @@ export function linhasDoPagamento(c: Composicao, catalogo?: Catalogo): LinhaValo
       ? { rotulo: "Sinal", valor: brl(sinal), quando: quandoDe(catalogo?.sinal_vencimentos, c.sinal.vencimento, c.sinal.data) }
       : { rotulo: "Sinal", valor: "Sem sinal" },
     primeira
-      ? { rotulo: "Entrada", valor: brl(primeira.valor_centavos), quando: quandoDe(catalogo?.marcos_da_entrada, primeira.marco, primeira.data) }
+      ? { rotulo: "Entrada", valor: brl(primeira.valor_centavos), quando: quandoDe(catalogo?.marcos_da_entrada, primeira.marco, primeira.data, primeira.dias, primeira.apos) }
       : { rotulo: "Entrada", valor: "Sem entrada" },
   ];
   if (outras.length) {

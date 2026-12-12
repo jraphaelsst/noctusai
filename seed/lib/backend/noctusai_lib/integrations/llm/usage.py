@@ -317,6 +317,9 @@ def _price_version_of(entry: Any) -> str:
     )
     if any(v is not None for v in structure):
         rates = rates + structure
+    # Same rule for the per-minute audio rate: only per-minute rows (Whisper) carry it in the hash.
+    if entry.cost_per_audio_minute is not None:
+        rates = rates + ("per_audio_minute", entry.cost_per_audio_minute)
     return "catalog:" + hashlib.sha256(repr(rates).encode()).hexdigest()[:10]
 
 
@@ -330,6 +333,7 @@ def price_usage(
     image_output_tokens: Optional[int] = None,
     cache_creation_input_tokens: Optional[int] = None,
     cache_read_input_tokens: Optional[int] = None,
+    audio_seconds: Optional[float] = None,
 ) -> tuple[float, str]:
     """``(cost_usd, price_version)`` at WRITE time from the effective catalog
     (static rows + operator overlay). ``price_version == "unpriced"`` when the
@@ -340,6 +344,11 @@ def price_usage(
         entry = next((m for m in models_for(provider) if m.id == model), None)
         if entry is None:
             return 0.0, _UNPRICED
+        if entry.cost_per_audio_minute is not None:
+            # Billed per minute of audio: without the billed duration there is no honest price.
+            if audio_seconds is None:
+                return 0.0, _UNPRICED
+            return float(audio_seconds) / 60.0 * entry.cost_per_audio_minute, _price_version_of(entry)
         in_rate = entry.cost_per_1m_input_tokens or 0.0
         out_rate = entry.cost_per_1m_output_tokens or 0.0
         read_mult = (
@@ -400,6 +409,7 @@ async def record_usage(
     extra: Optional[dict[str, Any]] = None,
     cost_usd: Optional[float] = None,
     price_version: Optional[str] = None,
+    audio_seconds: Optional[float] = None,
 ) -> None:
     """Provider-side convenience — builds a `UsageEvent`, prices it at write
     time (`price_usage`), stamps the attribution in force
@@ -409,6 +419,9 @@ async def record_usage(
     `org_id` passed here wins over the attribution's org (the provider knows
     which org's key it billed). `status` is "ok" | "partial" | "error" — the
     failure paths come from `record_failed_call` / `metered_stream`.
+
+    `audio_seconds` — the billed input-audio duration of a per-minute model (Whisper); it prices the
+    call and is kept in `extra["audio_seconds"]`.
 
     `cost_usd` / `price_version` — for a paid call that is NOT priced in tokens
     (an image per call, TTS characters/credits): the caller states the USD it
@@ -430,6 +443,7 @@ async def record_usage(
         image_output_tokens=image_output_tokens,
         cache_creation_input_tokens=cache_creation_input_tokens,
         cache_read_input_tokens=cache_read_input_tokens,
+        audio_seconds=audio_seconds,
     ) if cost_usd is None else (float(cost_usd), price_version or "explicit")
     price_version = priced_by
     try:
@@ -461,7 +475,7 @@ async def record_usage(
         cost_estimate_usd=cost,
         model_version=model_version,
         batch=batch,
-        extra=dict(extra or {}),
+        extra={**(extra or {}), **({"audio_seconds": audio_seconds} if audio_seconds is not None else {})},
         product=attr.product,
         feature=attr.feature,
         purpose=attr.purpose,

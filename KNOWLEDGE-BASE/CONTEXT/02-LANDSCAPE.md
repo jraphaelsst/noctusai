@@ -42,7 +42,7 @@ Architecture, stack, tenant isolation, and shared packages: see `03-SEED-ARCHITE
 <!-- kb-counts:start:inventory -->
 | Product | Routers | Services | Pages | Hooks | Test files | Test fns |
 |---------|---------|----------|-------|-------|-----------|---------|
-| Core | 46 | 77 | 101 | 12 | 138 | 1,687 |
+| Core | 46 | 77 | 101 | 12 | 139 | 1,688 |
 | Erp Imobiliario | 64 | 56 | 80 | 79 | 136 | 1,904 |
 | Personal Finance | 15 | 18 | 30 | 26 | 48 | 482 |
 | Therapy Platform | 40 | 46 | 65 | 36 | 85 | 1,143 |
@@ -62,7 +62,7 @@ Architecture, stack, tenant isolation, and shared packages: see `03-SEED-ARCHITE
 | Commerce | 3 | 0 | 40 | 7 | 8 | 64 |
 | Nosnolimiar | 2 | 1 | 15 | 0 | 9 | 50 |
 | Assistant | 5 | 7 | 40 | 0 | 22 | 223 |
-| **Total** | **378** | **471** | **977** | **565** | **1846** | **26,127** |
+| **Total** | **378** | **471** | **977** | **565** | **1847** | **26,128** |
 <!-- kb-counts:end:inventory -->
 
 ## Database
