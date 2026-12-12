@@ -22,7 +22,7 @@ export interface ComposicaoState {
   sinal: number | null;
   sinalVenc: string;
   sinalData: string;
-  entradas: { valor: number | null; marco: string; data: string }[];
+  entradas: { valor: number | null; marco: string; data: string; dias: number | null; apos: string }[];
   fgts: number | null;
   /** "FGTS?" answered "Sim". The amount may stay blank (then the wire carries `usa_fgts: true`); with an amount it is implied. */
   fgtsUsa: boolean;
@@ -52,6 +52,9 @@ export type ErrosComposicao = Partial<Record<"valor" | "sinal" | "sinalVenc" | "
   entradasMarco?: Record<number, string>;
   /** Date problems of each installment, shown on ITS date field. */
   entradasData?: Record<number, string>;
+  /** "Em dias corridos": the number of days / the event they count from, by installment. */
+  entradasDias?: Record<number, string>;
+  entradasApos?: Record<number, string>;
 };
 
 /**
@@ -78,6 +81,10 @@ export function validarComposicao(s: ComposicaoState, invalidas: DatasInvalidas 
       if (invalidas[`entrada:${i}`]) (e.entradasData ??= {})[i] = MSG_DATA_INVALIDA;
       else if (!en.data) (e.entradasData ??= {})[i] = "Digite a data desta parcela.";
     }
+    if (en.marco === "dias_corridos") {
+      if (!en.dias || en.dias < 1) (e.entradasDias ??= {})[i] = "Digite em quantos dias corridos esta parcela é paga.";
+      if (!en.apos) (e.entradasApos ??= {})[i] = "Escolha a partir de quando os dias contam.";
+    }
   });
   if (!s.via) e.via = "Escolha como será o pagamento.";
   if (s.valor && saldoDe(s) < 0) e.saldo = "Os valores somam mais que o total da proposta. Diminua o sinal, as parcelas ou o FGTS.";
@@ -97,7 +104,7 @@ export function toComposicao(s: ComposicaoState): Composicao {
   return {
     valor_proposto_centavos: s.valor ?? 0,
     sinal: { valor_centavos: s.sinal ?? 0, vencimento: s.sinal ? s.sinalVenc || VENC_PADRAO : VENC_PADRAO, ...(s.sinal && s.sinalVenc === "data" ? { data: s.sinalData } : {}) },
-    entradas: s.entradas.map((e) => ({ valor_centavos: e.valor ?? 0, marco: e.marco, ...(e.marco === "data" ? { data: e.data } : {}) })),
+    entradas: s.entradas.map((e) => ({ valor_centavos: e.valor ?? 0, marco: e.marco, ...(e.marco === "data" ? { data: e.data } : {}), ...(e.marco === "dias_corridos" ? { dias: e.dias ?? 0, apos: e.apos } : {}) })),
     fgts_centavos: s.fgts ?? 0,
     // "FGTS: Sim" with no amount yet; with an amount the amount says it, and "Não" is simply the absence of both.
     ...(s.fgtsUsa && !s.fgts ? { usa_fgts: true } : {}),
@@ -111,7 +118,7 @@ export function toComposicao(s: ComposicaoState): Composicao {
 export function deComposicao(c: Composicao): ComposicaoState {
   return {
     valor: c.valor_proposto_centavos, sinal: c.sinal.valor_centavos || null, sinalVenc: c.sinal.vencimento, sinalData: c.sinal.data ?? "",
-    entradas: c.entradas.map((e) => ({ valor: e.valor_centavos, marco: e.marco, data: e.data ?? "" })), fgts: c.fgts_centavos || null, fgtsUsa: !!c.usa_fgts || c.fgts_centavos > 0,
+    entradas: c.entradas.map((e) => ({ valor: e.valor_centavos, marco: e.marco, data: e.data ?? "", dias: e.dias ?? null, apos: e.apos ?? "" })), fgts: c.fgts_centavos || null, fgtsUsa: !!c.usa_fgts || c.fgts_centavos > 0,
     via: c.saldo.via as ComposicaoState["via"], banco: c.banco ?? "", bancoTexto: c.banco_texto ?? "", origem: c.origem_financiamento ?? "",
     credito: c.credito_aprovado_origem ?? "",
   };
@@ -236,20 +243,25 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
   const set = (patch: Partial<ComposicaoState>) => onChange({ ...value, ...patch });
   const fin = value.via === "financiamento_bancario";
   const saldo = saldoDe(value);
-  const marcos = catalogo.marcos_da_entrada.filter((m) => fin || !m.valor.includes("financiamento"));
+  // Only the options that exist in this kind of sale (the catalog says which are financing-only / cash-only).
+  const existe = (so?: string) => !so || (fin ? so === "financiamento" : so === "a_vista");
+  const marcos = catalogo.marcos_da_entrada.filter((m) => existe(m.so));
+  // "Em dias corridos" counts from an event of the sale that exists here; the bank contract is not offered (nothing is paid after it).
+  const aposOpcoes = catalogo.marcos_da_entrada.filter((m) => m.apos && existe(m.so) && m.so !== "financiamento");
   // The optional parts of the plain (drawer) form start closed unless the proposal already has them.
   const [comSinal, setComSinal] = useState((value.sinal ?? 0) > 0);
   const [comFgts, setComFgts] = useState(value.fgtsUsa);
   const [comParcelas, setComParcelas] = useState(value.entradas.length > 0);
   /** Paying cash drops everything that only belongs to a financed sale (the bank, who it is made with), so nothing stale is sent. */
   const trocarVia = (v: ComposicaoState["via"]) => set(v === "escritura"
-    ? { via: v, banco: "", bancoTexto: "", origem: "", credito: "", entradas: value.entradas.map((e) => (e.marco.includes("financiamento") ? { ...e, marco: "" } : e)) }
-    : { via: v });
+    ? { via: v, banco: "", bancoTexto: "", origem: "", credito: "", entradas: value.entradas.map((e) => (e.marco.includes("financiamento") ? { ...e, marco: "", dias: null, apos: "" } : e.apos.includes("financiamento") ? { ...e, apos: "" } : e)) }
+    : { via: v, entradas: value.entradas.map((e) => (catalogo.marcos_da_entrada.some((m) => m.valor === e.marco && m.so === "a_vista") ? { ...e, marco: "", dias: null, apos: "" }
+        : catalogo.marcos_da_entrada.some((m) => m.valor === e.apos && m.so === "a_vista") ? { ...e, apos: "" } : e)) });
   const setEntrada = (i: number, patch: Partial<ComposicaoState["entradas"][number]>) =>
     set({ entradas: value.entradas.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
   /** The wizard's "Entrada" is the first of the installments: typing creates it, clearing it (alone) removes it. */
   const setEntradaPrincipal = (v: number | null) => {
-    if (!value.entradas.length) return v == null ? undefined : set({ entradas: [{ valor: v, marco: "", data: "" }] });
+    if (!value.entradas.length) return v == null ? undefined : set({ entradas: [{ valor: v, marco: "", data: "", dias: null, apos: "" }] });
     if (v == null && value.entradas.length === 1) {
       if (datasInvalidas) datasInvalidas.current["entrada:0"] = false;
       return set({ entradas: [] });
@@ -283,6 +295,15 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
         {en?.valor ? (
           <>
             <Escolha id={`${id}-ent-${i}-marco`} label={`Quando ${artigo} é paga`} value={en.marco} onChange={(v) => setEntrada(i, { marco: v })} opcoes={marcos} erro={erros.entradasMarco?.[i]} />
+            {en.marco === "dias_corridos" ? (
+              <>
+                <Field id={`${id}-ent-${i}-dias`} label={`Em quantos dias corridos ${artigo} é paga`} erro={erros.entradasDias?.[i]}>
+                  <input {...campoProps(`${id}-ent-${i}-dias`, erros.entradasDias?.[i])} type="number" inputMode="numeric" min={1} step={1} className={INPUT}
+                    value={en.dias ?? ""} onChange={(ev) => setEntrada(i, { dias: ev.target.value === "" ? null : Math.max(0, Math.trunc(Number(ev.target.value))) })} />
+                </Field>
+                <Escolha id={`${id}-ent-${i}-apos`} label="Contando a partir de" value={en.apos} onChange={(v) => setEntrada(i, { apos: v })} opcoes={aposOpcoes} erro={erros.entradasApos?.[i]} />
+              </>
+            ) : null}
             {en.marco === "data" ? (
               <div className={SEED_GRANDE}><DateField id={`${id}-ent-${i}-data`} label={`Data d${artigo}`} value={en.data} onChange={(v) => setEntrada(i, { data: v })} error={erros.entradasData?.[i]}
                 onValidityChange={(inv) => { if (datasInvalidas) datasInvalidas.current[`entrada:${i}`] = inv; }} /></div>
@@ -357,7 +378,7 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
           {parcela(0, "Entrada", setEntradaPrincipal)}
           {/* Parcels hang right under the Entrada, for a financed and for a cash sale: no fold, no "Mais detalhes" in the way. */}
           {value.entradas.slice(1).map((_, k) => parcela(k + 1, `Parcela ${k + 2}`, (v) => setEntrada(k + 1, { valor: v }), tirarParcela(k + 1, false)))}
-          <div><Mais onClick={() => set({ entradas: value.entradas.length ? [...value.entradas, { valor: null, marco: "", data: "" }] : [{ valor: null, marco: "", data: "" }, { valor: null, marco: "", data: "" }] })}>Adicionar parcela</Mais></div>
+          <div><Mais onClick={() => set({ entradas: value.entradas.length ? [...value.entradas, { valor: null, marco: "", data: "", dias: null, apos: "" }] : [{ valor: null, marco: "", data: "", dias: null, apos: "" }, { valor: null, marco: "", data: "", dias: null, apos: "" }] })}>Adicionar parcela</Mais></div>
 
           <div className="space-y-3">
             <Escolhas id={`${id}-fgts-usa`} legenda="FGTS?" value={value.fgtsUsa ? "sim" : "nao"}
@@ -411,9 +432,9 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
         {comParcelas ? (
           <div className="w-full space-y-4">
             {value.entradas.map((_, i) => parcela(i, `Parcela ${i + 1}`, (v) => setEntrada(i, { valor: v }), tirarParcela(i, true)))}
-            <Mais onClick={() => set({ entradas: [...value.entradas, { valor: null, marco: marcos[0]?.valor ?? "", data: "" }] })}>Adicionar outra parcela</Mais>
+            <Mais onClick={() => set({ entradas: [...value.entradas, { valor: null, marco: marcos[0]?.valor ?? "", data: "", dias: null, apos: "" }] })}>Adicionar outra parcela</Mais>
           </div>
-        ) : <div><Mais onClick={() => { setComParcelas(true); set({ entradas: [{ valor: null, marco: marcos[0]?.valor ?? "", data: "" }] }); }}>Adicionar parcela</Mais></div>}
+        ) : <div><Mais onClick={() => { setComParcelas(true); set({ entradas: [{ valor: null, marco: marcos[0]?.valor ?? "", data: "", dias: null, apos: "" }] }); }}>Adicionar parcela</Mais></div>}
       </div>
 
       <div role="status" data-testid="saldo" className={cx("flex flex-wrap items-baseline gap-x-6 gap-y-1 rounded-lg border px-4 py-3 text-base", saldo < 0 ? "border-destructive bg-destructive/10" : "border-border bg-muted/40")}>

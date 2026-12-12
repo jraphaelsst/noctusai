@@ -155,6 +155,15 @@
         "terminal": true,
         "versao": 12,
         "visita_em": null,
+        "visita_imovel": null,
+        "visitados": [
+          {
+            "codigo": "AP001",
+            "referencia": "AP001",
+            "titulo": "Apartamento 3 quartos",
+            "valor_centavos": 45000000
+          }
+        ],
         "visitas": 1,
         "volta_em": null
       }

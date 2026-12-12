@@ -34,6 +34,9 @@ class EntradaIn(StrictHttpModel):
     valor_centavos: StrictInt = Field(gt=0)
     marco: StrictStr
     data: Data = None
+    # marco `dias_corridos` only: "em `dias` dias corridos após `apos`" (an event marco of the sale; domain validates).
+    dias: Optional[StrictInt] = None
+    apos: Optional[StrictStr] = None
 
 
 class SaldoIn(StrictHttpModel):
@@ -62,6 +65,11 @@ class ImovelCadastroIn(ImovelManualIn):
     """`POST /imoveis/manuais` from the sale screens: the manual captação body with the sale price REQUIRED (the pickers list properties
     for sale, so a property without a price would register and then never be found)."""
     valor_venda: float = Field(gt=0)
+
+
+class ParceiraIn(StrictHttpModel):
+    """`POST /parceiras`: a partner agency by name (the service trims, folds and refuses an empty or over-long one)."""
+    nome: StrictStr = Field(max_length=400)
 
 
 class EscreventeIn(StrictHttpModel):

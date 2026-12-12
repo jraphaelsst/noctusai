@@ -14,7 +14,7 @@ import {
 } from '@noctusai/lib/design-system';
 import {
   formatBrl, formatCredits, formatPct, MODE_LABEL, useAdminWallets, useCreatePricing, useGrantCredits,
-  useMarginReport, usePricingVersions, useSetWalletMode, type AdminWalletRow, type PricingInput, type WalletMode,
+  useMarginReport, usePricingVersions, useSetWalletMode, type AdminWalletRow, type MarginRow, type PricingInput, type WalletMode,
 } from '../../lib/credits';
 
 type Tab = 'carteiras' | 'margem' | 'precos';
@@ -156,16 +156,31 @@ function MarginTab() {
   if (isPending && !data) return <TableSkeleton rows={4} columns={5} />;
   if (error && !data) return <ErrorState message={`Não foi possível carregar a margem: ${error.message}`} />;
   if (!data) return null;
+  const t = data.totals;
   return (
     <div className="space-y-4">
       <StatTileRow>
-        <StatTile label="Receita de uso (30 dias)" value={formatBrl(data.totals.revenue_brl)} />
-        <StatTile label="Custo dos provedores" value={formatBrl(data.totals.provider_cost_brl)} />
-        <StatTile label="Margem bruta" value={formatPct(data.totals.gross_margin_pct)}
-          hint={formatBrl(data.totals.gross_margin_brl)} />
-        <StatTile label="Compras / concessões" value={formatBrl(data.totals.purchased_brl)}
-          hint={`${formatBrl(data.totals.granted_brl)} concedidos`} />
+        <StatTile label="Receita paga (30 dias)" value={formatBrl(t.revenue_paid_brl)}
+          hint="uso pago com créditos comprados" />
+        <StatTile label="Custo dos provedores" value={formatBrl(t.provider_cost_brl)} />
+        <StatTile label="Margem bruta" value={formatPct(t.gross_margin_pct)}
+          hint={`${formatBrl(t.gross_margin_brl)} · antes de custos de venda`} />
+        <StatTile label="Margem líquida" value={formatPct(t.net_margin_pct)}
+          hint={`${formatBrl(t.net_margin_brl)} · depois de custos de venda`} />
       </StatTileRow>
+      <StatTileRow>
+        <StatTile label="Custos de venda" value={formatBrl(t.selling_costs_brl)}
+          hint={`DAS ${formatBrl(t.das_brl)} · gateway ${formatBrl(t.gateway_brl)} · IOF/câmbio ${formatBrl(t.iof_fx_brl)}`} />
+        <StatTile label="Custo de cortesia/teste" value={formatBrl(t.courtesy_cost_brl)}
+          hint="uso pago com créditos concedidos (não é receita)" />
+        <StatTile label="Compras / concessões" value={formatBrl(t.purchased_brl)}
+          hint={`${formatBrl(t.granted_brl)} concedidos`} />
+      </StatTileRow>
+      <p className="text-xs text-muted-foreground">
+        Margem calculada sobre a receita paga. O consumo é dividido entre créditos comprados e concedidos por
+        ordem de entrada (FIFO); uso além dos créditos conta como cortesia. Custos de venda: DAS e gateway sobre a
+        receita paga, IOF e colchão de câmbio sobre o custo, na versão de preço de cada lançamento.
+      </p>
       {data.per_org.length === 0 ? (
         <EmptyState message="Nenhum débito de uso no período." />
       ) : (
@@ -174,30 +189,22 @@ function MarginTab() {
             <thead className="bg-muted text-left text-xs text-muted-foreground">
               <tr>
                 <th className="px-3 py-2">Organização / produto</th>
-                <th className="px-3 py-2 text-right">Receita</th>
+                <th className="px-3 py-2 text-right">Receita paga</th>
                 <th className="px-3 py-2 text-right">Custo</th>
-                <th className="px-3 py-2 text-right">Margem</th>
+                <th className="px-3 py-2 text-right">Custos de venda</th>
+                <th className="px-3 py-2 text-right">Margem bruta</th>
+                <th className="px-3 py-2 text-right">Margem líquida</th>
+                <th className="px-3 py-2 text-right">Cortesia/teste</th>
                 <th className="px-3 py-2 text-right">BYOK</th>
               </tr>
             </thead>
             <tbody>
               {data.per_org.map((o) => (
                 <Fragment key={o.org_id}>
-                  <tr className="border-t border-border font-medium">
-                    <td className="px-3 py-2 font-mono text-xs">{o.org_id}</td>
-                    <td className="px-3 py-2 text-right">{formatBrl(o.revenue_brl)}</td>
-                    <td className="px-3 py-2 text-right">{formatBrl(o.provider_cost_brl)}</td>
-                    <td className="px-3 py-2 text-right">{formatPct(o.gross_margin_pct)}</td>
-                    <td className="px-3 py-2 text-right">{o.byok_calls}</td>
-                  </tr>
+                  <MarginLine label={o.org_id} row={o} className="border-t border-border font-medium" mono />
                   {o.per_product.map((p) => (
-                    <tr key={`${o.org_id}:${p.product}`} className="border-t border-border text-muted-foreground">
-                      <td className="px-3 py-1.5 pl-8">{p.product}</td>
-                      <td className="px-3 py-1.5 text-right">{formatBrl(p.revenue_brl)}</td>
-                      <td className="px-3 py-1.5 text-right">{formatBrl(p.provider_cost_brl)}</td>
-                      <td className="px-3 py-1.5 text-right">{formatPct(p.gross_margin_pct)}</td>
-                      <td className="px-3 py-1.5 text-right">{p.byok_calls}</td>
-                    </tr>
+                    <MarginLine key={`${o.org_id}:${p.product}`} label={p.product} row={p}
+                      className="border-t border-border text-muted-foreground" indent />
                   ))}
                 </Fragment>
               ))}
@@ -206,6 +213,23 @@ function MarginTab() {
         </div>
       )}
     </div>
+  );
+}
+
+function MarginLine({ label, row, className, mono, indent }: {
+  label: string; row: MarginRow; className: string; mono?: boolean; indent?: boolean;
+}) {
+  return (
+    <tr className={className}>
+      <td className={`px-3 py-2 ${mono ? 'font-mono text-xs' : ''} ${indent ? 'pl-8' : ''}`}>{label}</td>
+      <td className="px-3 py-2 text-right">{formatBrl(row.revenue_paid_brl)}</td>
+      <td className="px-3 py-2 text-right">{formatBrl(row.provider_cost_brl)}</td>
+      <td className="px-3 py-2 text-right">{formatBrl(row.selling_costs_brl)}</td>
+      <td className="px-3 py-2 text-right">{formatPct(row.gross_margin_pct)}</td>
+      <td className="px-3 py-2 text-right font-medium">{formatPct(row.net_margin_pct)}</td>
+      <td className="px-3 py-2 text-right">{formatBrl(row.courtesy_cost_brl)}</td>
+      <td className="px-3 py-2 text-right">{row.byok_calls}</td>
+    </tr>
   );
 }
 
