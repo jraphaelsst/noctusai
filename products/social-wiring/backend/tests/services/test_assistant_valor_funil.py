@@ -302,3 +302,43 @@ class TestLeitura:
 
     def test_the_default_closing_source_does_not_exist_yet(self):
         assert svc.negocios_fechados(_db(), ORG, [ATD]) is None
+
+
+class TestAdaptadorDoCicloDoNegocio:
+    """The deal-lifecycle contract (branch feat/sw-negocio-fechamento-e-marcos): `social_wiring.negocios_fechamentos(p_org, p_de, p_ate)`
+    returns one row per event ('fechamento' | 'distrato'). `negocios_de_eventos` folds those rows into NegocioFechado -- pure, so it is
+    tested now; `negocios_fechados` keeps returning None until that branch lands."""
+
+    @staticmethod
+    def _ev(evento, atd, quando, **kw):
+        return {"evento": evento, "evento_id": str(uuid4()), "ocorrido_em": quando, "atendimento_id": atd, "cliente_id": "C",
+                "proposta_id": kw.pop("proposta_id", None), "corretor_ids": kw.pop("corretor_ids", []), "valor": 100,
+                "fechado_atual": kw.pop("fechado_atual", True), "parte_desistente": None, "sinal_valor": 10, "sinal_retido": None,
+                "multa_valor": None, **kw}
+
+    def test_a_fechamento_becomes_a_closed_deal_with_its_proposta_and_brokers(self):
+        (n,) = svc.negocios_de_eventos([self._ev("fechamento", "A1", "2026-12-08T10:00:00+00:00", proposta_id="P1", corretor_ids=["K1", "K2"])],
+                                       ["A1"])
+        assert n == svc.NegocioFechado(atendimento_id="A1", fechado_em="2026-12-08T10:00:00+00:00", proposta_id="P1",
+                                       distratado_em=None, corretor_ids=("K1", "K2"), responsavel_user_id=None)
+
+    def test_a_distrato_marks_the_deal_it_follows(self):
+        rows = [self._ev("distrato", "A1", "2026-12-20T10:00:00+00:00", fechado_atual=False),
+                self._ev("fechamento", "A1", "2026-12-08T10:00:00+00:00", proposta_id="P1", fechado_atual=False)]
+        (n,) = svc.negocios_de_eventos(rows, ["A1"])
+        assert (n.fechado_em, n.distratado_em, n.proposta_id) == ("2026-12-08T10:00:00+00:00", "2026-12-20T10:00:00+00:00", "P1")
+
+    def test_only_the_cohorts_atendimentos_are_kept(self):
+        rows = [self._ev("fechamento", "A1", "2026-12-08T10:00:00+00:00"), self._ev("fechamento", "OUTRO", "2026-12-08T11:00:00+00:00")]
+        assert [n.atendimento_id for n in svc.negocios_de_eventos(rows, ["A1"])] == ["A1"]
+
+    def test_a_distrato_without_its_fechamento_or_an_unknown_event_is_refused_not_skipped(self):
+        with pytest.raises(ValueError, match="distrato_sem_fechamento"):
+            svc.negocios_de_eventos([self._ev("distrato", "A1", "2026-12-20T10:00:00+00:00")], ["A1"])
+        with pytest.raises(ValueError, match="evento_desconhecido"):
+            svc.negocios_de_eventos([self._ev("sinal", "A1", "2026-12-20T10:00:00+00:00")], ["A1"])
+
+    def test_an_empty_cohort_keeps_nothing_and_the_source_stays_unwired(self):
+        rows = [self._ev("fechamento", "A1", "2026-12-08T10:00:00+00:00", proposta_id="P1")]
+        assert svc.negocios_de_eventos(rows, []) == []
+        assert svc.negocios_fechados(object(), "org", ["A1"]) is None  # unwired until the deal-lifecycle branch lands
