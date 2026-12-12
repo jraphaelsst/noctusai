@@ -1,0 +1,25 @@
+{
+  "request": {
+    "body": {
+      "categoria": "matricula",
+      "mime": "application/pdf",
+      "nome": "m.pdf",
+      "tamanho_bytes": 4
+    },
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/documentos/uploads"
+  },
+  "response": {
+    "body": {
+      "campos": [
+        {
+          "chave": "responsavel_coleta_tipo",
+          "mensagem": "Escolha o corretor ou o escritório."
+        }
+      ],
+      "code": "campo_invalido",
+      "detail": "Diga quem deveria ter coletado este documento."
+    },
+    "status": 422
+  }
+}
