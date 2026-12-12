@@ -315,7 +315,7 @@ jobs:
     # `check_every_test_file_is_gated` keep working unchanged.
     if: needs.changes.outputs.run_heavy == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30  # measured p95/max over recent green runs — KB § PATTERNS/devops/merge-queue.md § Job timeouts
+    timeout-minutes: 20  # measured p95/max over recent green runs — KB § PATTERNS/devops/merge-queue.md § Job timeouts
     strategy:
       fail-fast: false
       matrix:
@@ -414,7 +414,7 @@ jobs:
     # Asleep means zero work, and an `include`/new job is not covered by the product matrix `exclude`.
     if: needs.changes.outputs.run_heavy == 'true' && !contains(needs.changes.outputs.asleep_matrix, '"social-wiring"')
     runs-on: ubuntu-latest
-    timeout-minutes: 30  # measured p95/max over recent green runs — KB § PATTERNS/devops/merge-queue.md § Job timeouts
+    timeout-minutes: 20  # measured p95/max over recent green runs — KB § PATTERNS/devops/merge-queue.md § Job timeouts
     strategy:
       fail-fast: false
       matrix:
@@ -2034,7 +2034,7 @@ jobs:
     # server-filtered (event + branch + status=success + limit); the range itself
     # is git. ci_full_green.py picks the full runs by the `[scope=full]` run title.
     name: Scheduled full run - red range report
-    needs: [changes, product-backend-tests, seed-backend-tests, erp-frontend-build, core-frontend-build, product-frontend-tests, seed-frontend-tests, pf-frontend-build, core-e2e-tests, erp-e2e-tests, sw-e2e-tests, docker-compose-validate, trivy-fs-scan, bandit-scan, gitleaks-scan, harness-mod-tests, commit-range-keepers, tooling-tests, mcp-toolkit-tests, mcp-toolkit-tests-coverage]
+    needs: [changes, product-backend-tests, sw-backend-shards, sw-backend-coverage, seed-backend-tests, erp-frontend-build, core-frontend-build, product-frontend-tests, seed-frontend-tests, pf-frontend-build, core-e2e-tests, erp-e2e-tests, sw-e2e-tests, docker-compose-validate, trivy-fs-scan, bandit-scan, gitleaks-scan, harness-mod-tests, commit-range-keepers, tooling-tests, mcp-toolkit-tests, mcp-toolkit-tests-coverage]
     if: always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 10
