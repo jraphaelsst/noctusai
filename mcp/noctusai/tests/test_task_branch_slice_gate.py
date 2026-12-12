@@ -1,4 +1,5 @@
-"""task_branch integrate refuses an engineer slice with no slice-scores row."""
+"""task_branch integrate/enqueue: an unscored engineer slice gets a PROVISIONAL row written by
+construction (source auto-at-enqueue); it is refused only when that write fails."""
 from __future__ import annotations
 
 import sys
@@ -20,13 +21,32 @@ def _ops(agent):
     return FakePointerOps(latest={"feat/x": {"status": "on_going", "commit": "p", "agent": agent}})
 
 
-def test_engineer_slice_without_score_is_refused_with_exact_call():
+def _measure(branch, head, *, source, base="origin/dev", git=None):
+    return {"model": "m", "q": {}, "branch": branch, "sha": head, "tokens": 10,
+            "wall_s_measured": 60.0, "provisional": True, "source": source, "evidence": {}}
+
+
+def test_engineer_slice_without_score_is_auto_scored_provisionally():
+    calls: list = []
+    res = T.task_branch(action="integrate", slug="x", confirm=True, run=_fake(),
+                        pointer_ops=_ops("backend-engineer"), slice_scores_reader=lambda: [],
+                        score_writer=_scorer(calls), slice_measurer=_measure)
+    assert res["status"] == "integrated"
+    assert res["slice_score"] == {"scored": ["x"], "provisional": True, "source": "auto-at-enqueue"}
+    assert calls[0][0] == "x" and calls[0][1] == "backend-engineer"
+    assert calls[0][3]["score"]["source"] == "auto-at-enqueue"
+
+
+def test_unscored_slice_is_refused_only_when_the_auto_write_fails():
     fake = _fake()
     res = T.task_branch(action="integrate", slug="x", confirm=True, run=fake,
-                        pointer_ops=_ops("backend-engineer"), slice_scores_reader=lambda: [])
+                        pointer_ops=_ops("backend-engineer"), slice_scores_reader=lambda: [],
+                        score_writer=lambda *a, **k: {"ok": False, "error": "store down"},
+                        slice_measurer=_measure)
     assert res["refused"] == "slice_unscored" and res["status"] == "blocked"
     assert res["unscored"] == [{"slug": "x", "agent": "backend-engineer"}]
     assert "dispatch_log_completion(slug='x'" in res["log_completion_calls"][0]
+    assert "store down" in res["score_error"]
     assert fake.pushes() == []
 
 
@@ -44,15 +64,19 @@ def test_inline_tech_lead_branch_is_exempt():
 
 
 def test_missing_pointer_is_not_an_exemption():
+    calls: list = []
     res = T.task_branch(action="integrate", slug="x", confirm=True, run=_fake(),
-                        pointer_ops=FakePointerOps(), slice_scores_reader=lambda: [])
-    assert res["refused"] == "slice_unscored"
+                        pointer_ops=FakePointerOps(), slice_scores_reader=lambda: [],
+                        score_writer=_scorer(calls), slice_measurer=_measure)
+    assert res["status"] == "integrated" and calls and calls[0][1] == "engineer"
 
 
 def test_accept_unscored_needs_a_real_reason_and_is_recorded():
     kw = dict(action="integrate", slug="x", confirm=False, pointer_ops=_ops("frontend-engineer"),
               slice_scores_reader=lambda: [])
-    assert T.task_branch(run=_fake(), accept_unscored="short", **kw)["refused"] == "slice_unscored"
+    short = T.task_branch(run=_fake(), accept_unscored="short", **kw)
+    assert "accepted_unscored" not in short
+    assert short["slice_score"] == {"would_auto_score": ["x"], "provisional": True}
     res = T.task_branch(run=_fake(), accept_unscored="engineer died before returning", **kw)
     assert res["status"] == "planned"
     assert res["accepted_unscored"]["slugs"] == ["x"]
