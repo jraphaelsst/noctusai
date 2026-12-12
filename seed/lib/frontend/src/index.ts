@@ -36,6 +36,10 @@ export {
   UPLOAD_RECUSA_MENSAGENS,
 } from './upload-refusal';
 export type { UploadRecusa, UploadResultado, UploadDocumento, UploadDocumentoOptions, EnvioOpcoes } from './upload-refusal';
+// Form refusal organ — a refused form submit is on screen: the sentence + the named fields marked + the first in view
+// (`<RecusaDoFormulario>`). KB § PATTERNS/frontend/silent-refusal.md.
+export { recusaDoFormulario, aplicarRecusaAoFormulario, focarPrimeiroInvalido, useRecusaDoFormulario } from './form-refusal';
+export type { RecusaDeSubmit, RecusaAplicada, AplicarRecusaOpcoes, SetErrorDoFormulario, UseRecusaDoFormulario } from './form-refusal';
 export type { MfaTransport, MfaVerifyResult, MfaChallengeRequest } from './mfaChallenge';
 export { checkProductAccess, redirectToSemAcesso, isOrgSemLicencaBody, ORG_SEM_LICENCA_CODE, SEM_ACESSO_PATH, ORG_SELECTION_CHANGED_CODE, ORG_SELECTION_REQUIRED_CODE, isOrgSelectionChangedBody, isOrgSelectionRefusalBody, orgSelectionOf, isMemberOrgPicker, NO_ORG_SELECTION } from './access';
 export type { MeAccess, OrgSelectionState, OrgChoice, OrgRef, EligibleOrg, ManageableOrg } from './access';
@@ -156,8 +160,8 @@ export { createProductSupabase, assertSupabaseBuildEnv } from './supabase';
 export { ErrorBoundary, withErrorBoundary, SSOCallback, createAuthProvider, FakeModeBadge } from './components/index';
 export { ConfirmProvider, useConfirm } from './components/index';
 export type { ConfirmOptions, ConfirmFn } from './components/index';
-export { RetryableError, QueryErrorState, toastRetryableError, RETRYABLE_ERROR_MESSAGES, UploadErro } from './components/index';
-export type { UploadErroProps } from './components/index';
+export { RetryableError, QueryErrorState, toastRetryableError, RETRYABLE_ERROR_MESSAGES, UploadErro, RecusaDoFormulario } from './components/index';
+export type { UploadErroProps, RecusaDoFormularioProps } from './components/index';
 export type { RetryableErrorProps, QueryErrorStateProps, RetryableQueryLike } from './components/index';
 export type { SSOCallbackProps, FakeModeBadgeProps, FakeModeBadgeVariant } from './components/index';
 

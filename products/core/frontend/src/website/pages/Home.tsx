@@ -36,8 +36,8 @@ export default function Home() {
         titleEmphasis={en ? "ready-made or custom-built." : "pronta ou sob medida."}
         lede={
           en
-            ? "Ready-made products that answer WhatsApp leads and organise sales, AI agents you switch on and off, and projects built for your operation."
-            : "Produtos prontos para atender leads no WhatsApp e organizar as vendas, agentes de IA que você liga e desliga quando quiser, e projetos feitos para a sua operação."
+            ? "Ready-made products to organise leads and sales, and projects built for your operation."
+            : "Produtos prontos para organizar leads e vendas, e projetos feitos para a sua operação."
         }
         actions={[
           { label: signup.label, href: signup.href, variant: "primary" },
@@ -130,8 +130,8 @@ export default function Home() {
         title={en ? "Tell us what you need" : "Conte o que você precisa"}
         description={
           en
-            ? "Every message reaches the NoctusAI team, and a person answers on WhatsApp during business hours."
-            : "Cada mensagem chega à equipe da NoctusAI, e uma pessoa responde pelo WhatsApp em horário comercial."
+            ? "Every message reaches the NoctusAI team."
+            : "Cada mensagem chega à equipe da NoctusAI."
         }
         heading={en ? "Tell us about your project" : "Conte sobre o seu projeto"}
         interest={interest}

@@ -66,18 +66,18 @@ class TestProductOverrideTier:
     """Tier 0 — `register_credential_override`."""
 
     def test_override_answers_before_the_rest_of_the_chain(self, monkeypatch):
-        monkeypatch.setenv("OPENAI_API_KEY", "sk-from-env")
+        monkeypatch.setenv("INFOSIMPLES_TOKEN", "sk-from-env")
         cred.register_credential_override(
-            lambda key, org_id: "sk-from-product-store" if key == "openai_api_key" else None
+            lambda key, org_id: "sk-from-product-store" if key == "infosimples_token" else None
         )
 
-        assert cred.resolve_credential("openai_api_key", "org-1") == "sk-from-product-store"
+        assert cred.resolve_credential("infosimples_token", "org-1") == "sk-from-product-store"
 
     def test_override_miss_falls_through(self, monkeypatch):
-        monkeypatch.setenv("OPENAI_API_KEY", "sk-from-env")
+        monkeypatch.setenv("INFOSIMPLES_TOKEN", "sk-from-env")
         cred.register_credential_override(lambda key, org_id: None)
 
-        assert cred.resolve_credential("openai_api_key", "org-1") == "sk-from-env"
+        assert cred.resolve_credential("infosimples_token", "org-1") == "sk-from-env"
 
     def test_a_raising_override_does_not_take_resolution_down(self, monkeypatch, caplog):
         """A rotated/missing ENCRYPTION_KEY makes the product store raise.
@@ -86,7 +86,7 @@ class TestProductOverrideTier:
         the chain continues, and the failure is logged LOUDLY (WARNING, not
         DEBUG) so the real cause is not mistaken for an unset key.
         """
-        monkeypatch.setenv("OPENAI_API_KEY", "sk-from-env")
+        monkeypatch.setenv("INFOSIMPLES_TOKEN", "sk-from-env")
 
         def _boom(key, org_id):
             raise RuntimeError("ENCRYPTION_KEY invalid")
@@ -94,7 +94,7 @@ class TestProductOverrideTier:
         cred.register_credential_override(_boom)
 
         with caplog.at_level("WARNING"):
-            assert cred.resolve_credential("openai_api_key", "org-1") == "sk-from-env"
+            assert cred.resolve_credential("infosimples_token", "org-1") == "sk-from-env"
 
         assert any(
             r.levelname == "WARNING" and "credential override failed" in r.message
@@ -102,20 +102,20 @@ class TestProductOverrideTier:
         ), "the override failure must be surfaced, not swallowed"
 
     def test_registering_none_restores_the_plain_chain(self, monkeypatch):
-        monkeypatch.setenv("OPENAI_API_KEY", "sk-from-env")
+        monkeypatch.setenv("INFOSIMPLES_TOKEN", "sk-from-env")
         cred.register_credential_override(lambda key, org_id: "sk-from-product-store")
         cred.register_credential_override(None)
 
-        assert cred.resolve_credential("openai_api_key", "org-1") == "sk-from-env"
+        assert cred.resolve_credential("infosimples_token", "org-1") == "sk-from-env"
 
     def test_reset_for_testing_clears_the_override(self, monkeypatch):
         """Otherwise one test's override leaks into every later test."""
-        monkeypatch.setenv("OPENAI_API_KEY", "sk-from-env")
+        monkeypatch.setenv("INFOSIMPLES_TOKEN", "sk-from-env")
         cred.register_credential_override(lambda key, org_id: "sk-leaked")
 
         cred._reset_for_testing()
 
-        assert cred.resolve_credential("openai_api_key", "org-1") == "sk-from-env"
+        assert cred.resolve_credential("infosimples_token", "org-1") == "sk-from-env"
 
 
 class TestResolveOrgCredential:
@@ -158,11 +158,11 @@ class TestResolveOrgCredential:
 
     def test_reads_only_the_callers_org_row(self):
         self._install([
-            {"org_id": "org-a", "key": "openai_api_key", "value": "sk-a"},
-            {"org_id": "org-b", "key": "openai_api_key", "value": "sk-b"},
+            {"org_id": "org-a", "key": "infosimples_token", "value": "sk-a"},
+            {"org_id": "org-b", "key": "infosimples_token", "value": "sk-b"},
         ])
-        assert cred.resolve_org_credential("openai_api_key", "org-b") == "sk-b"
-        assert cred.resolve_org_credential("openai_api_key", "org-c") is None
+        assert cred.resolve_org_credential("infosimples_token", "org-b") == "sk-b"
+        assert cred.resolve_org_credential("infosimples_token", "org-c") is None
 
     def test_never_falls_back_to_env_override_or_platform(self, monkeypatch):
         monkeypatch.setenv("OPENAI_API_KEY", "sk-env")
@@ -245,3 +245,91 @@ class TestResolutionIsCached:
         assert cred.resolve_credential("other_key", "org-1") is None
         monkeypatch.setenv("OTHER_KEY", "from-env")
         assert cred.resolve_credential("other_key", "org-1") == "from-env"
+
+
+class TestClientOrgsRunOnThePlatformLlmKey:
+    """Owner decision 2026-12-11: a client org's own LLM vendor key is never honoured."""
+
+    class _Db:
+        def __init__(self, orgs=None, org_settings=None, platform=None):
+            self.t = {"organizations": orgs or [], "org_settings": org_settings or [], "platform_settings": platform or []}
+
+        def table(self, name):
+            rows = self.t[name]
+
+            class _Q:
+                def __init__(s):
+                    s.f = {}
+
+                def select(s, *_a, **_k):
+                    return s
+
+                def eq(s, c, v):
+                    s.f[c] = v
+                    return s
+
+                def limit(s, *_a):
+                    return s
+
+                def execute(s):
+                    class R:
+                        pass
+
+                    r = R()
+                    r.data = [x for x in rows if all(x.get(c) == v for c, v in s.f.items())]
+                    return r
+
+            return _Q()
+
+    def _install(self, db):
+        cred._config = {"url": "x", "anon_key": "", "service_role_key": ""}
+        cred._public_client = db
+
+    def test_client_org_key_is_ignored_and_the_platform_key_is_used(self):
+        self._install(self._Db(
+            orgs=[{"id": "client", "is_platform": False}],
+            org_settings=[{"org_id": "client", "key": "openai_api_key", "value": "sk-client"}],
+            platform=[{"key": "openai_api_key", "value": "sk-platform"}],
+        ))
+        cred.register_credential_override(lambda k, o: "sk-product-store")
+        assert cred.resolve_credential("openai_api_key", "client") == "sk-platform"
+        assert cred.resolve_org_credential("openai_api_key", "client") is None
+
+    def test_platform_org_keeps_its_override(self):
+        self._install(self._Db(
+            orgs=[{"id": "noctus", "is_platform": True}],
+            org_settings=[{"org_id": "noctus", "key": "openai_api_key", "value": "sk-noctus"}],
+            platform=[{"key": "openai_api_key", "value": "sk-platform"}],
+        ))
+        assert cred.resolve_credential("openai_api_key", "noctus") == "sk-noctus"
+
+    def test_explicit_per_org_exemption_setting_restores_the_org_key(self):
+        self._install(self._Db(
+            orgs=[{"id": "client", "is_platform": False}],
+            org_settings=[
+                {"org_id": "client", "key": "openai_api_key", "value": "sk-client"},
+                {"org_id": "client", "key": cred.ALLOW_ORG_LLM_KEYS_SETTING, "value": "true"},
+            ],
+            platform=[{"key": "openai_api_key", "value": "sk-platform"}],
+        ))
+        assert cred.resolve_credential("openai_api_key", "client") == "sk-client"
+
+    def test_provider_selector_still_resolves_per_org(self):
+        self._install(self._Db(
+            orgs=[{"id": "client", "is_platform": False}],
+            org_settings=[{"org_id": "client", "key": "llm_chat_provider", "value": "anthropic"}],
+        ))
+        assert cred.resolve_credential("llm_chat_provider", "client") == "anthropic"
+
+    def test_unreadable_exemption_fails_closed_and_is_not_cached(self):
+        class Boom(self._Db):
+            def table(self, name):
+                if name == "organizations":
+                    raise RuntimeError("db down")
+                return super().table(name)
+
+        self._install(Boom(
+            org_settings=[{"org_id": "o", "key": "openai_api_key", "value": "sk-org"}],
+            platform=[{"key": "openai_api_key", "value": "sk-platform"}],
+        ))
+        assert cred.resolve_credential("openai_api_key", "o") == "sk-platform"

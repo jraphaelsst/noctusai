@@ -584,6 +584,8 @@ def _tool_cli_argv(tool_name: str, kwargs: dict[str, Any]) -> list[str] | None:
             argv.append("--fold-eval-no-judge")
         if kwargs.get("keep_worktree"):
             argv.append("--fold-eval-keep-worktree")
+        if kwargs.get("rerun"):
+            argv.append("--fold-eval-rerun")
         if kwargs.get("confirm"):
             argv.append("--fold-eval-confirm")
         if kwargs.get("worktree_path"):
@@ -647,7 +649,7 @@ _MAPPED_PARAMS: dict[str, frozenset[str]] = {
     "platform_service_key": frozenset({"action", "org_id", "label", "token_id", "scopes", "expires_in_days", "product", "confirm"}),
     "fold_eval": frozenset({
         "action", "task", "tasks", "config", "configs", "repeat", "repeats", "trial_slug", "model",
-        "max_budget_usd", "timeout_s", "judge", "keep_worktree", "max_runs", "confirm", "worktree_path",
+        "max_budget_usd", "timeout_s", "judge", "keep_worktree", "max_runs", "rerun", "confirm", "worktree_path",
     }),
 }
 
