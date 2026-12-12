@@ -7,7 +7,9 @@ tools now queue a notice per outcome (`release_notices.py`); this hook is how it
 harness can message another session (SendMessage is a model tool, there is no socket to write to).
 
 TWO PULLS, one script, told apart by `hook_event_name`:
-  * Stop (the STEWARD side): the lease holder may not end its turn while a notice is unsent. The block names the requester's
+  * Stop (the STEWARD side): the lease holder may not end its turn while a notice is unsent, NOR while a filed request
+    has sat `queued_for_steward` past the stale threshold (release_notices.flag_stale, 2026-12-12: 18 requests from 4
+    sessions sat un-enqueued for hours behind a filtered inbox view). Each stale slug is named with its one fix call. The block names the requester's
     session and the exact one-line message; sending it and `release_steward action=notices op=sent slug=<slug>` clears it.
     Bounded: at most MAX_NAGS blocks per notice, then the steward is let go (and `latency_report` shows it as never told);
     a notice older than 48 h stops blocking; a notice whose requester IS the steward is marked seen (nobody to tell).
@@ -30,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 NOTICES = REPO_ROOT / "mcp" / "noctusai" / "tools" / "noctus" / "dev" / "release_notices.py"
+STEWARD = REPO_ROOT / "mcp" / "noctusai" / "tools" / "noctus" / "dev" / "release_steward.py"
 DEADLINE_S = 2
 GUARD = "steward-notices"
 
@@ -45,6 +48,32 @@ def _load_notices():
     sys.modules[spec.name] = mod
     spec.loader.exec_module(mod)
     return mod
+
+
+def _load_steward():
+    spec = importlib.util.spec_from_file_location("noc_release_steward_hook", STEWARD)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def stale_rows(base: Path, session_id: str, mod, clock=None, steward=None) -> tuple[list[dict], float]:
+    """The STALE FILING leg (2026-12-12): requests the steward has not enqueued past the threshold. Read through the
+    steward's own fold (release_steward.StewardStore.requests, no git) so the hook and `inbox` agree by construction.
+    An error here fails OPEN for this leg only, loudly (stderr + a telemetry row): the notices leg still runs."""
+    try:
+        rs = steward or _load_steward()
+        store = rs.StewardStore(base, clock=clock) if clock else rs.StewardStore(base)
+        after_s = mod.stale_filing_after_s()
+        rows = mod.flag_stale(store, steward_session=session_id, after_s=after_s,
+                              telemetry=lambda r: _telemetry("warn", f"stale-filing: {r['slug']} {r['age_min']} min",
+                                                             session_id))
+        return rows, after_s
+    except Exception as exc:  # noqa: BLE001 - never wedge the steward on a broken read; never pass silently either
+        sys.stderr.write(f"[noc-guard:{GUARD}] stale-filing check failed open: {type(exc).__name__}: {exc}\n")
+        _telemetry("error", f"stale-filing check: {type(exc).__name__}: {exc}", session_id)
+        return [], 0.0
 
 
 def _telemetry(outcome: str, reason: str, session_id: str | None) -> None:
@@ -87,7 +116,7 @@ def requester_context(owed: list[dict]) -> str:
             + "\n".join(f"- {n['text']}" for n in owed))
 
 
-def decide(payload: dict, *, root: Path | None = None, notices=None, clock=None) -> dict | None:
+def decide(payload: dict, *, root: Path | None = None, notices=None, clock=None, steward=None) -> dict | None:
     """The whole job. Returns the hook's JSON output, or None for 'say nothing'."""
     mod = notices or _load_notices()
     base = root if root is not None else _root()
@@ -103,11 +132,19 @@ def decide(payload: dict, *, root: Path | None = None, notices=None, clock=None)
         if mine:
             q.mark("seen", [n["id"] for n in mine], by="steward-is-requester")
         owed = [n for n in q.unsent() if n["nags"] < mod.MAX_NAGS]
-        if not owed:
+        # Not bounded by MAX_NAGS: every stale row has an exit that is always available to the steward (ask/decision).
+        stale, after_s = stale_rows(base, session_id, mod, clock=clock, steward=steward)
+        if not owed and not stale:
             return None
-        q.nag([n["id"] for n in owed])
-        _telemetry("block", f"{len(owed)} unsent notice(s)", session_id)
-        return {"decision": "block", "reason": stop_block_reason(owed)}
+        parts = []
+        if stale:
+            _telemetry("block", f"stale-filing: {len(stale)} request(s) not enqueued", session_id)
+            parts.append(mod.stale_block_reason(stale, after_s))
+        if owed:
+            q.nag([n["id"] for n in owed])
+            _telemetry("block", f"{len(owed)} unsent notice(s)", session_id)
+            parts.append(stop_block_reason(owed))
+        return {"decision": "block", "reason": "\n\n".join(parts)}
     if event in ("SessionStart", "UserPromptSubmit"):
         owed = q.for_requester(session_id)
         if not owed:

@@ -544,6 +544,18 @@ Telemetry: `remote_run` rows carry `api_calls` + `rate_remaining_*` (`ci_verdict
 
 **What still relies on a person:** the steward must actually SendMessage the line and run `op=sent` (the Stop hook forces it, it cannot do it); `sent` is attested, not verified; a deploy made outside `deploy_image` is caught only by the audit. **Never again answer a missed notice with a reminder: check the mechanism fired** (`action=notices`).
 
+## 7e · Stale filing: a filed request cannot be left un-enqueued (owner, 2026-12-12)
+
+**Failure that made it mechanical.** The steward read a filtered view of `inbox` and left 18 `queued_for_steward` requests from 4 sessions un-enqueued for hours: no refusal, no notice. Its stated fix, "I'll read the full list", was memory again (owner principle: a rule that depends on an agent remembering fails; build it into the tool). Triad, one change:
+
+| Leg | What | Where |
+|---|---|---|
+| **Detection** | A request still `queued_for_steward` (not enqueued, acked, withdrawn, landed, ejected or `needs_resync`) whose wait exceeds the threshold (default 60 min, env `NOCTUS_STEWARD_STALE_FILING_MIN`) is STALE. The wait starts when it first entered the queue (`queued_since`: a re-filing does not reset it), restarts at the latest `ask`/`position`, and a `decision` after it entered the queue clears that revision. `inbox` AND `status` carry it as a top-level `stale_unenqueued[]` (slug, requester, age, `fix`) and lead `next` with `STALE:`; no view (`include_done`, a filtered read of `requests`) can drop it. | `release_notices.stale_unenqueued` / `flag_stale` · `StewardStore.stale_unenqueued` |
+| **Backstop** | The steward's **Stop** hook (the same `claude-guard-steward-notices.py`) refuses to end the lease holder's turn while `stale_unenqueued` is non-empty, naming each slug and its fix: `task_branch action=enqueue` (a train for a multi-branch request), or `release_steward action=ask` (restarts the clock) / `action=decision` (final for the revision) with a reason. Not capped by the notice nag limit: ask/decision is always available, so the steward is never wedged. The read goes through the steward's own fold (no git), so hook and `inbox` agree. A failed read fails OPEN for this leg only, loudly (stderr + a guard `error` row); the notices leg still runs. | `.claude/settings.json` (Stop) |
+| **Construction** | An enqueue IS the `enqueued` ack: `task_branch action=enqueue` confirm=True that pushes the queue ref acks the slug's open request itself (`train-<slug>` acks the multi-branch request `<slug>`), result key `request_ack`. A failed ack is reported there with the manual `ack` call, never hidden. | `task_branch._ack_enqueued` |
+| **Requester** | The FIRST time a request goes stale, its requester gets one notice (`STALE <slug>: ...`, outcome `stale`, backlog-style: shown by the requester's own hook, not a relay the steward owes). A steward-filed request gets none. | `release_notices.flag_stale` |
+| **Telemetry** | Every read with stale rows writes one `stale_unenqueued` row (count, newly stale, slugs, max age) to `release-steward.ndjson`: the per-drain count. Each newly stale row writes one `gate_alignment` event (gate `steward-notices`, class `stale-filing`); hook blocks land in `guard-events.ndjson` (`stale-filing: N`). | `release_steward._stale_filing_event` |
+
 ## 9 · Related
 
 `KB § PATTERNS/devops/merge-queue.md` (the queue this role feeds; §4 session

@@ -259,6 +259,19 @@ def _record_failing_items(branch: str, items: list[dict[str, Any]], ga: Any = No
                 rec("deliverable", "deny", **kw)
 
 
+def _stale_filing_event(row: dict[str, Any], ga: Any = None) -> None:
+    """One gate event per request the FIRST time it goes stale (`release_notices.flag_stale`): the stale-filing count per
+    drain is `gate_alignment` rows with class `stale-filing` (same sink as the delivery-contract refusals). Never raises."""
+    ga = ga if ga is not None else _refusal_telemetry()
+    rec = getattr(ga, "record_event", None)
+    if rec is None:
+        return
+    with contextlib.suppress(Exception):
+        rec("steward-notices", "warn", kind="release_steward", target=str(row.get("slug") or ""), source="stale-filing",
+            class_key="stale-filing",
+            reason=f"stale-filing: {row.get('slug')} queued {row.get('age_min')} min, not enqueued")
+
+
 def _err(msg: str) -> dict[str, Any]:
     return {"ok": False, "status": "error", "error": msg}
 
@@ -735,6 +748,9 @@ class StewardStore:
                     "requested_at": ev["ts"], "status": "queued_for_steward", "kind": "request",
                     "revision": (cur or {}).get("revision", 0) + 1, "dev_sha": None, "ack_note": None,
                     "requeued": bool(cur and cur["status"] != "queued_for_steward"),
+                    # when it FIRST entered the queue: a re-filing while still waiting must not reset the stale clock
+                    "queued_since": (cur.get("queued_since") or cur["requested_at"])
+                    if cur and cur["status"] == "queued_for_steward" else ev["ts"],
                 }
             elif ev.get("event") == "request_refused":
                 cur = state.get(slug)
@@ -1186,8 +1202,28 @@ class StewardStore:
                     unsure.append({**r, "evidence": c.get("evidence")})
         return todo, landed, unres, unsure
 
+    def stale_unenqueued(self) -> dict[str, Any]:
+        """Requests `queued_for_steward` past the stale threshold (`release_notices.flag_stale`): top-level in `inbox` and
+        `status` so no filtered view hides them, and the steward's Stop hook refuses while any exists. Each read with
+        rows writes ONE audit row (`stale_unenqueued`: count + newly stale), the per-drain telemetry."""
+        mod = _sibling("release_notices")
+        after_s = mod.stale_filing_after_s()
+        lease = self._read_lease() or {}
+        rows = mod.flag_stale(self, steward_session=lease.get("session_id"), after_s=after_s, telemetry=_stale_filing_event)
+        if rows:
+            self.audit("stale_unenqueued", count=len(rows), newly=sum(1 for r in rows if r.get("newly_stale")),
+                       slugs=[r["slug"] for r in rows], max_age_min=max((r["age_min"] or 0) for r in rows))
+        return {"rows": rows, "after_min": round(after_s / 60, 1)}
+
+    def _stale_next(self, stale: dict[str, Any]) -> str:
+        rows = stale["rows"]
+        return (f"STALE: {len(rows)} request(s) queued over {stale['after_min']} min and never enqueued "
+                f"({', '.join(r['slug'] for r in rows)}): enqueue each, or ask/decision with a reason "
+                "(stale_unenqueued[].fix); the steward's Stop hook refuses to end the turn until they are clear | ")
+
     def inbox(self, include_done: bool = False) -> dict[str, Any]:
         auto_acked = self.auto_reconcile()
+        stale = self.stale_unenqueued()
         rows = list(self.requests().values())
         open_rows = sorted((r for r in rows if r["status"] in _OPEN_STATUSES), key=lambda r: r["requested_at"])
         todo, already_landed, unresolvable, uncertain = self._partition(open_rows)
@@ -1211,7 +1247,8 @@ class StewardStore:
         threads = [n for n in self.needs_info() if n["state"] in ("answered", "expired") and n["slug"] not in decided]
         escalate = [n for n in threads if n["state"] == "expired" and n.get("owner_fallback")]
         out: dict[str, Any] = {
-            "ok": True, "status": "inbox", "pending": len(pending), "by_requester": grouped,
+            "ok": True, "status": "inbox", "pending": len(pending),
+            "stale_unenqueued": stale["rows"], "stale_after_min": stale["after_min"], "by_requester": grouped,
             "needs_info": threads, "escalate_to_owner": escalate,
             "requests": shown, "already_landed": already_landed, "unresolvable": unresolvable,
             "auto_reconciled": [{"slug": r["slug"], "dev_sha": r["landed_detected"], "method": r["method"]} for r in auto_acked],
@@ -1243,6 +1280,8 @@ class StewardStore:
         if unresolvable:
             out["next"] += (f" | {len(unresolvable)} request(s) could not be resolved to a branch/sha: "
                             "ask the requester to re-request with head_sha=")
+        if stale["rows"]:
+            out["next"] = self._stale_next(stale) + out["next"]
         return out
 
     def reconcile(self, session_id: str | None, confirm: bool = False) -> dict[str, Any]:
@@ -1588,6 +1627,7 @@ class StewardStore:
 
     def status(self, session_id: str | None) -> dict[str, Any]:
         auto_acked = self.auto_reconcile()
+        stale = self.stale_unenqueued()
         lease, state = self.holder()
         reqs = list(self.requests().values())
         queued = [r for r in reqs if r["status"] == "queued_for_steward"]
@@ -1596,6 +1636,7 @@ class StewardStore:
         roles = self.roles()
         return {
             "ok": True, "status": "status", "state": state, "steward": self.public_holder(),
+            "stale_unenqueued": stale["rows"], "stale_after_min": stale["after_min"],
             "i_am_steward": bool(lease and state == "live" and session_id and lease.get("session_id") == session_id),
             "session_id": session_id, "ttl_default_s": self.default_ttl_s,
             "roles": roles["roles"], "stale_roles": roles["stale_roles"],
@@ -1604,9 +1645,10 @@ class StewardStore:
                        "unresolvable": len(unres), "uncertain": len(unsure),
                        "enqueued": sum(1 for r in reqs if r["status"] == "enqueued")},
             "mine": self.mine(session_id)["requests"],
-            "next": ("no live steward: ListAgents; the leader with shipping work claims + announces; everyone "
+            "next": (self._stale_next(stale) if stale["rows"] else "") + (
+                    ("no live steward: ListAgents; the leader with shipping work claims + announces; everyone "
                      "else files deliveries with action=request and keeps building") if state != "live" else
-                    "file deliveries with action=request; the steward drains the outbox",
+                    "file deliveries with action=request; the steward drains the outbox"),
         }
 
 
