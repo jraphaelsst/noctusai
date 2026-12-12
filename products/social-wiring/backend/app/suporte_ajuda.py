@@ -26,7 +26,7 @@ ajuda_router = create_help_chat_router(
     auth_dependency=get_current_user_org,
     org_id_from_auth=_org_id,
     user_id_from_auth=_user_id,
-    chave="suporte.ajuda_chat",  # prompt + model live in the registry (public.plataforma_agentes) (seed row: pending core migration)
+    chave="suporte.ajuda_chat",  # prompt + model live in the registry (public.plataforma_agentes), seeded by core migration 134
     usage_feature="suporte.chat",
     platform_key=True,
 )

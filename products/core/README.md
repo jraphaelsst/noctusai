@@ -48,4 +48,4 @@ cd products/core/frontend && npm run dev
 
 ## Suporte (chamados)
 
-Cada usuário pode abrir chamados de suporte (botão "Abrir chamado" no chat de ajuda ou página "Meus chamados"). Os chamados vivem no Core (`public.suporte_chamados`, migration `suporte_chamados`), e este produto monta a API `/api/suporte/*` e o chat `/api/ajuda/*` do organ seed `noctusai_lib.domain.suporte`. Contrato: `project-history/plans/suporte/CONTRACT-suporte-chamados.md`.
+Cada usuário pode abrir chamados de suporte (botão "Abrir chamado" no chat de ajuda ou página "Meus chamados"). Os chamados vivem no Core (`public.suporte_chamados`, migration `suporte_chamados`), e este produto monta a API `/api/suporte/*` e o chat `/api/ajuda/*` do organ seed `noctusai_lib.domain.suporte`. O prompt e o modelo do chat de ajuda ficam no registro de IA da plataforma (`public.plataforma_agentes`, chave `suporte.ajuda_chat`, semeada pela migration `seed_suporte_ajuda_chat`) e se editam na tela do registro, sem deploy. Contrato: `project-history/plans/suporte/CONTRACT-suporte-chamados.md`.

@@ -199,7 +199,7 @@ forever, readable ONLY by the NoctusAI platform team. Migration
 
 With `chave` the preamble is the registry row's text (edited in the registry UI, no deploy); placeholders
 `{product_name}`, `{marcador}`, `{knowledge}` (mandatory) are filled by `render_system_prompt`. The in-code
-constant below is the legacy path and the row's one-time seed content (seeded once by a core migration).
+constant below is the legacy path and the row's one-time seed content (seeded by core migration 134).
 
 `_BEHAVIOUR_PREAMBLE_TEMPLATE` is tuned against real questions from
 non-technical staff on a phone: hard format rules (no headings/tables/rules/

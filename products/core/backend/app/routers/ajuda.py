@@ -5,7 +5,7 @@
 
 The knowledge file (`app/knowledge/guia-core.md`) is the assistant's ENTIRE knowledge: when a Core page or rule changes,
 the guide changes in the same commit. A missing/empty file fails startup. The assistant's prompt template and model
-are the prompt-registry row `suporte.ajuda_chat` (public.plataforma_agentes, seeded once by a core migration, edited in the UI). The AI call runs on the PLATFORM key and is
+are the prompt-registry row `suporte.ajuda_chat` (public.plataforma_agentes, seeded by core migration 134, edited in the UI). The AI call runs on the PLATFORM key and is
 charged to the caller's org through `public.ai_usage` (feature `suporte.chat`); an unconfigured/exhausted budget answers
 503/429 and the bubble then offers "Abrir chamado", which never calls AI.
 """
@@ -26,7 +26,7 @@ router = create_help_chat_router(
     auth_dependency=get_trusted_auth,
     org_id_from_auth=lambda ctx: str(ctx.org_id),
     user_id_from_auth=lambda ctx: str(ctx.user_id),
-    chave="suporte.ajuda_chat",  # prompt + model live in the registry (public.plataforma_agentes) (seed row: pending core migration)
+    chave="suporte.ajuda_chat",  # prompt + model live in the registry (public.plataforma_agentes), seeded by core migration 134
     usage_feature="suporte.chat",
     platform_key=True,
 )
