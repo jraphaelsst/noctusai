@@ -1,4 +1,4 @@
-"""Marcos de prazo — the ONE vocabulary for "when does it happen" (migration 422).
+"""Marcos de prazo — the ONE vocabulary for "when does it happen" (migration vencimento_marcos).
 
 Used by three places, never copied:
 
@@ -148,7 +148,7 @@ def validar(
 def marco_efetivo_parcela(row: dict) -> Optional[str]:
     """The parcela's marco as read: the stored one, else 'data' when a
     calendar `vencimento` exists (rows written by machine writers that
-    predate migration 422), else None (not scheduled yet)."""
+    predate migration 424), else None (not scheduled yet)."""
     marco = row.get("vencimento_marco")
     if marco:
         return marco

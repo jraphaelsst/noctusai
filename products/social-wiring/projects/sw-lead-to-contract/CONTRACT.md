@@ -451,3 +451,19 @@ Action: **LINK, don't move.**
 ### 11.3 Contract text (`contrato_gerador`)
 - `frases.marco_prazo_texto` prints every marco in pt-BR ("na apresentação do boleto do financiamento", "em até 30 (trinta) dias corridos a contar da assinatura da Escritura Pública de Compra e Venda", "em dd/mm/aaaa"). An intermediária at the financing signature with no dias in a financed deal keeps the canonical "…previsto para quitação da Parcela N".
 - The two deadlines print as paragraphs of the price clause (`contexto["prazos"]`); the financing one only when the deal is financed. Readiness bloqueios: `MARCO_CITA_FINANCIAMENTO` (a financing marco without financing), `PRAZO_FINANCIAMENTO_SEM_FINANCIAMENTO`, `PRAZO_ESCRITURA_CITA_FINANCIAMENTO`.
+
+## §12 · Negócio fechado, sinal e distrato (owner 2026-12-11)
+
+### 12.1 When a deal is closed
+- CLOSED = the contrato de compra is signed (`atendimento_contratos.status = 'assinado'`, `modelo <> 'outro'`) AND every `sinal` parcela carries a live payment confirmation. Not a stage move; derived in SQL (`_negocio_derivar`) in the transaction of the fact that completes it. A deal with no sinal parcela never closes (open question).
+- Events (append-only, `social_wiring.atendimento_negocio_eventos`; UPDATE/DELETE/TRUNCATE revoked even from service_role): `contrato_assinado` (trigger on signing + backfill), `sinal_pagamento_confirmado` (who, when, `valor`, `pago_em`, optional `comprovante_documento_id` = an `atendimento_documentos` row), `sinal_pagamento_estornado` (references the confirmation, `motivo` required), `negocio_fechado`, `negocio_fechamento_revertido` (an estorno after closure), `negocio_distratado`.
+
+### 12.2 Endpoints (`card_hub/negocio_fechamento_router.py`, tier org)
+- `GET /api/card-hub/{cliente_id}/negocio` → `negocio_estado` (checklist, sinais with their confirmation, `fechado`, `fechado_em`, `distrato`, `distrato_previa`).
+- `POST …/negocio/sinal-confirmacoes` `{parcela_id, valor?, pago_em?, comprovante_documento_id?}` (valor defaults to the parcela valor, pago_em to today; future date → 400).
+- `POST …/negocio/sinal-confirmacoes/{evento_id}/estorno` `{motivo}`.
+- `POST …/negocio/distrato` `{parte_desistente: comprador|vendedor, motivo?}` — only on a closed deal, once. Money is computed server-side from the confirmed sinal: comprador → `sinal_retido=true`, `multa_valor=0`; vendedor → `sinal_retido=false`, `multa_valor=sinal`.
+- Named pt-BR refusals: `parcela_nao_e_sinal`, `sinal_ja_confirmado`, `ja_estornado`, `nao_fechado`, `distratado`, `comprovante_inexistente`, … (400/404/409). A parcela with a payment fact cannot be deleted (409).
+
+### 12.3 Metrics
+- `social_wiring.negocios_fechamentos(p_org, p_de, p_ate)` → one row per `fechamento` / `distrato` event: `evento, evento_id, ocorrido_em, atendimento_id, cliente_id, proposta_id, corretor_ids, valor, fechado_atual, parte_desistente, sinal_valor, sinal_retido, multa_valor`. Served at `GET /api/metricas/negocios?de&ate` → `{periodo, fechamentos[], distratos[], totais{negocios_fechados, fechados_atualmente, distratos, valor_fechado}}`.

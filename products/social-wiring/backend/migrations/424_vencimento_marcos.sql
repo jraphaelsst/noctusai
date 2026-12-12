@@ -49,10 +49,10 @@ ALTER TABLE social_wiring.atendimento_negociacao_termos
     ADD COLUMN IF NOT EXISTS escritura_prazo_data DATE;
 
 COMMENT ON COLUMN social_wiring.atendimento_negociacao_parcelas.vencimento_marco IS
-    'marcos_prazo.MARCOS_PRAZO; data = vencimento/vencimento_precisao (migration 422)';
+    'marcos_prazo.MARCOS_PRAZO; data = vencimento/vencimento_precisao (migration 424)';
 COMMENT ON COLUMN social_wiring.atendimento_negociacao_parcelas.vencimento_prazo_dias IS
-    'dias corridos a contar do marco (null/0 = no próprio marco) (migration 422)';
+    'dias corridos a contar do marco (null/0 = no próprio marco) (migration 424)';
 COMMENT ON COLUMN social_wiring.atendimento_negociacao_termos.financiamento_prazo_marco IS
-    'prazo para assinar o contrato de financiamento: marcos_prazo.MARCOS_PRAZO (migration 422)';
+    'prazo para assinar o contrato de financiamento: marcos_prazo.MARCOS_PRAZO (migration 424)';
 COMMENT ON COLUMN social_wiring.atendimento_negociacao_termos.escritura_prazo_marco IS
-    'prazo para assinar a escritura: marcos_prazo.MARCOS_PRAZO (migration 422)';
+    'prazo para assinar a escritura: marcos_prazo.MARCOS_PRAZO (migration 424)';

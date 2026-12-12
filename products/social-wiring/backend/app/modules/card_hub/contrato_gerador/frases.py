@@ -771,7 +771,7 @@ def marco_prazo_texto(
     data: Optional[date] = None,
     precisao: str = "dia",
 ) -> str:
-    """WHEN something happens, from the ONE marco vocabulary (migration 422):
+    """WHEN something happens, from the ONE marco vocabulary (migration 424):
     a fixed date ("em 05/09/2026" / "até maio de 2027"), at an event ("na
     apresentação do boleto do financiamento"), or N dias corridos from it
     ("em até 30 (trinta) dias corridos a contar da assinatura da Escritura
@@ -790,7 +790,7 @@ def marco_prazo_texto(
 
 
 def _momento_parcela(p: Parcela, *, tem_financiamento: bool, ref_financiamento: str) -> str:
-    """WHEN a parcela is paid — its date, its marco (migration 422), the
+    """WHEN a parcela is paid — its date, its marco (migration 424), the
     financing contract (an intermediária in a financed deal), or the agreed
     evento."""
     marco = p.vencimento_marco

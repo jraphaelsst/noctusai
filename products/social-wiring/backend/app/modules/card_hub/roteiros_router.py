@@ -5,7 +5,7 @@ Three routers, because the contract's paths live under three prefixes:
 * `router` (`/api/clientes`): `POST …/roteiros/{id}/feedback`, `GET …/roteiros/{id}/visitadas`
   — included once into `card_hub.router`.
 * `pendentes_router` (`/api/roteiros`): `GET /pendentes-feedback`.
-* `metricas_router` (`/api/metricas`): `GET /atendimentos`.
+* `metricas_router` (`/api/metricas`): `GET /atendimentos`, `GET /negocios` (closures + distratos, migration negocio_fechamento).
 
 The last two are registered by `card_hub.register()`.
 """
@@ -23,6 +23,7 @@ from noctusai_lib.api.access_tiers import access_tier
 
 from app.dependencies import get_core_client, get_current_user_org
 from app.modules.card_hub import metricas_service
+from app.modules.card_hub import negocio_fechamento_service
 from app.modules.card_hub import roteiros_feedback_service as svc
 from app.modules.card_hub.auth import auth_parts
 from app.modules.card_hub.deps import get_card_hub_client
@@ -110,3 +111,16 @@ def metricas_atendimentos_route(
 ) -> dict:
     _user, org_id = auth_parts(auth)
     return metricas_service.funil(client, org_id, de=de, ate=ate, corretor_id=corretor_id)
+
+
+@metricas_router.get("/negocios")
+@access_tier("org", reason="org-scoped via get_current_user_org")
+def metricas_negocios_route(
+    de: Optional[date] = None,
+    ate: Optional[date] = None,
+    auth=Depends(get_current_user_org),
+    client=Depends(get_card_hub_client),
+) -> dict:
+    """Closures and distratos of the period (`social_wiring.negocios_fechamentos`), totals per deal."""
+    _user, org_id = auth_parts(auth)
+    return negocio_fechamento_service.fechamentos(client, org_id, de=de, ate=ate)

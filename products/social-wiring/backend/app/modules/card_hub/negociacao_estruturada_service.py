@@ -1415,6 +1415,17 @@ def remover_parcela(
                 resource=TABLE_PARCELAS,
             )
 
+    # A sinal payment fact (migration negocio_fechamento) names this parcela: the
+    # history would point at nothing, and the closure rule would silently change.
+    from app.modules.card_hub import negocio_fechamento_service as negocio
+
+    if negocio.parcela_tem_pagamento(client, org_id, parcela_id):
+        raise ConflictError(
+            "esta parcela tem pagamento registrado (confirmação de sinal) — "
+            "ela não pode ser removida; estorne a confirmação e mantenha a parcela no histórico",
+            resource=TABLE_PARCELAS,
+        )
+
     # The DB CASCADEs these; deleting them explicitly first keeps the service
     # correct on its own terms rather than on a side effect.
     _apagar_links(client, org_id, parcela_id)

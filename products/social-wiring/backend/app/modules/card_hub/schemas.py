@@ -827,3 +827,30 @@ class LinhaMatrizPatchBody(StrictHttpModel):
     """`PATCH /{cliente_id}/certidoes/matriz/linhas/{linha_id}` — rename."""
 
     nome: str = Field(..., min_length=1, max_length=200)
+
+
+# ─── negócio: fechamento, sinal pago, distrato (migration negocio_fechamento) ───
+
+
+class SinalConfirmacaoBody(StrictHttpModel):
+    """Confirm a sinal parcela was paid. `valor`/`pago_em` default (server-side) to the parcela's value and today;
+    `comprovante_documento_id` is an existing document of this atendimento (the documents upload, no new path)."""
+
+    parcela_id: UUID
+    valor: Optional[Decimal] = None
+    pago_em: Optional[date] = None
+    comprovante_documento_id: Optional[UUID] = None
+
+
+class SinalEstornoBody(StrictHttpModel):
+    """Revert one confirmation. The reason is mandatory (validated in the service, named 400)."""
+
+    motivo: Optional[str] = None
+
+
+class DistratoBody(StrictHttpModel):
+    """Who gave up — 'comprador' or 'vendedor' (validated in the service, named 400). The money is NOT an input: the
+    server computes sinal retained / returned and the multa from the confirmed sinal."""
+
+    parte_desistente: Optional[str] = None
+    motivo: Optional[str] = None

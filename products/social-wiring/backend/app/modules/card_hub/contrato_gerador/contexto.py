@@ -945,7 +945,7 @@ def montar_contexto(
 
 
 def _prazo_marco_frase(marco: Optional[str], dias: Optional[int], data: Optional[date]) -> str:
-    """A termos deadline (migration 422) as printed, or "" when unset."""
+    """A termos deadline (migration 424) as printed, or "" when unset."""
     if not marco:
         return ""
     return frases.marco_prazo_texto(marco, dias, data=data)
