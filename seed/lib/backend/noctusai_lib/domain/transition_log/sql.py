@@ -185,7 +185,10 @@ COMMENT ON TABLE {r.qev} IS 'tier:org';
 {truncate_guard_sql(schema=r.s, table=r.ev, errcode=APPEND_ONLY_SQLSTATE)}"""
 
 
-def _erasures_table(schema: str) -> str:
+def erasures_table_sql(schema: str) -> str:
+    """The schema's shared, append-only erasure log (one per schema). Rendered idempotently by every
+    transition-log aggregate AND every append-only fact table (`noctusai_lib.domain.fact_log`) of the schema:
+    both erasure functions write to it, so the evidence of every lawful erasure of the schema lives in one place."""
     q = f"{schema}.{ERASURES_TABLE}"
     return f"""-- The schema's erasure log (shared by every transition-log aggregate): who erased which subject's history, when,
 -- why, how many rows. Ids and counts only -- never the erased payload. Append-only, no carve-out.
@@ -451,7 +454,7 @@ def transition_log_migration(cfg: TransitionLogConfig, *, header: bool = True) -
         *([MIGRATION_HEADER] if header else []),
         f"{CONFIG_MARKER}{cfg.to_marker_json()}",
         f"{set_search_path(cfg.schema)};",
-        _erasures_table(cfg.schema),
+        erasures_table_sql(cfg.schema),
         _table(r),
         f"-- Row-locked RPCs of `{cfg.aggregate}`: lock the state row, compare-and-set, write state + event in ONE transaction.",
         *_rpcs(r),
@@ -485,6 +488,7 @@ __all__ = [
     "MIGRATION_HEADER",
     "RPC_NAMES",
     "configs_in_migration",
+    "erasures_table_sql",
     "transition_log_backfill_sql",
     "transition_log_migration",
 ]

@@ -1,4 +1,4 @@
-"""`GET /api/assistant/valor/resumo` -- the Assistant's value metric per org (feeds a future per-org panel; migration 423).
+"""`GET /api/assistant/valor/resumo` -- the Assistant's value metric per org (feeds a future per-org panel; migration 427).
 
   ?desde=YYYY-MM-DD&ate=YYYY-MM-DD   America/Sao_Paulo calendar days, both inclusive; default = the last 30 days. Max 366 days.
   ?org_id=<uuid>                     required for the platform service key (it carries no org); a platform-admin PERSON may name any org;

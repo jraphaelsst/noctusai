@@ -743,7 +743,8 @@ def aceitar(
             "updated_por": str(actor) if actor else None,
         })
         passos.append(_passo("status", "ok"))
-        metrica.registrar_seguro(  # the value metric (migration 423): recorded once the accepted status stands
+        # NOC-REMEDIATE[valor-eventos-same-transaction]: this fact is written AFTER the proposta state write (a second call), not in its transaction; destination: a per-entity transition log over atendimento_propostas.status carrying it (follow-up option C) -- 2026-12-12
+        metrica.registrar_seguro(  # the value metric (migration 427): recorded once the accepted status stands
             client, org_id, "assistant_valor_proposta", {"proposta_id": str(proposta_id), "tipo": metrica.PROPOSTA_ACEITA},
             lambda: metrica.registrar_proposta(client, org_id, metrica.PROPOSTA_ACEITA, row),
         )

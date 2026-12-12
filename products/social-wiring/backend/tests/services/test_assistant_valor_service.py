@@ -1,4 +1,4 @@
-"""The Assistant's value metric (migration 423): the two clocks, the three writers (idempotent, first-episode only), the hook points that
+"""The Assistant's value metric (migration 427): the two clocks, the three writers (idempotent, first-episode only), the hook points that
 fire them, the fold into per-org numbers, and the migration's own guarantees. Seams: the mock DB; nothing of ours is patched."""
 from __future__ import annotations
 
@@ -294,7 +294,7 @@ class TestDesfechosDaVisita:
 
 
 class TestAtribuicao:
-    """Migration 423: each event is attributed, at write time, to whoever owned THAT step (never to the lead's first visit for every stage)."""
+    """Migration 427: each event is attributed, at write time, to whoever owned THAT step (never to the lead's first visit for every stage)."""
 
     ORIGEM, CORRETOR, RESP, MEMBRO_A, MEMBRO_B, DONO = ("0000000%d-0000-4000-8000-000000000000" % i for i in (1, 2, 3, 4, 5, 6))
 
@@ -361,7 +361,11 @@ class TestMigracao:
         assert "COMMENT ON TABLE social_wiring.assistant_valor_eventos IS 'tier:org'" in sql
         assert "ENABLE ROW LEVEL SECURITY" in sql
         assert "REVOKE ALL ON social_wiring.assistant_valor_eventos FROM PUBLIC, anon, authenticated" in sql
-        assert "BEFORE UPDATE OR DELETE" in sql and "SECURITY DEFINER" not in sql
+        assert "BEFORE UPDATE OR DELETE ON social_wiring.assistant_valor_eventos" in sql
+        assert "BEFORE TRUNCATE ON social_wiring.assistant_valor_eventos" in sql
+        # the only definer functions are the seed fact-log render's guard + LGPD erasure, both revoked from the public roles
+        assert "-- fact-log-config: " in sql
+        assert "REVOKE ALL ON FUNCTION social_wiring.assistant_valor_eventos_erase_subject(UUID, JSONB, TEXT, UUID) FROM PUBLIC, anon, authenticated" in sql
 
     def test_the_closed_vocabularies_match_the_code(self):
         sql = self._sql()

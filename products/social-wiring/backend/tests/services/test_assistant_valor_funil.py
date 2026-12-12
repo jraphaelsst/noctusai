@@ -1,4 +1,4 @@
-"""The Assistant's conversion funnel (migration 423): the proposta writers and their per-stage attribution, the two-part funnel (leads, then
+"""The Assistant's conversion funnel (migration 427): the proposta writers and their per-stage attribution, the two-part funnel (leads, then
 propostas -- the unit boundary), the furthest-stage rule that keeps every step rate <= 100% (property test), per-stage attribution of the
 splits, the ONE closed-deal interface and the drill-down list. Seams: the mock DB and the `fonte_negocios` / `negocios` parameters; nothing
 of ours is patched."""

@@ -504,7 +504,8 @@ def criar(client: Any, org_id: UUID, cliente_id: UUID, body: PropostaCreateBody,
             "org_id", str(org_id)
         ).eq("id", str(visita["id"])).execute()
 
-    metrica.registrar_seguro(  # the value metric (migration 423): the funnel's proposta stage
+    # NOC-REMEDIATE[valor-eventos-same-transaction]: this fact is written AFTER the proposta state write (a second call), not in its transaction; destination: a per-entity transition log over atendimento_propostas.status carrying it (follow-up option C) -- 2026-12-12
+    metrica.registrar_seguro(  # the value metric (migration 427): the funnel's proposta stage
         client, org_id, "assistant_valor_proposta", {"proposta_id": linha["id"], "tipo": metrica.PROPOSTA_CRIADA},
         lambda: metrica.registrar_proposta(client, org_id, metrica.PROPOSTA_CRIADA, linha),
     )
@@ -626,7 +627,8 @@ def recusar(
             "updated_por": _ator(usuario_id),
         },
     )
-    metrica.registrar_seguro(  # the value metric (migration 423)
+    # NOC-REMEDIATE[valor-eventos-same-transaction]: this fact is written AFTER the proposta state write (a second call), not in its transaction; destination: a per-entity transition log over atendimento_propostas.status carrying it (follow-up option C) -- 2026-12-12
+    metrica.registrar_seguro(  # the value metric (migration 427)
         client, org_id, "assistant_valor_proposta", {"proposta_id": str(proposta_id), "tipo": metrica.PROPOSTA_RECUSADA},
         lambda: metrica.registrar_proposta(client, org_id, metrica.PROPOSTA_RECUSADA, atual),
     )

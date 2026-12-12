@@ -926,7 +926,8 @@ def atualizar_visita(
             "id", str(visita_id)
         ).execute()
         _tocar(client, org_id, roteiro_id, updates["atualizado_por"])
-        if "status" in updates:  # the value metric (migration 423): the visit's outcome, recorded right after the state change
+        # NOC-REMEDIATE[valor-eventos-same-transaction]: this fact is written AFTER the visit state write (a second call), not in its transaction; destination: a per-entity transition log over visitas.status carrying it (follow-up option C) -- 2026-12-12
+        if "status" in updates:  # the value metric (migration 427): the visit's outcome, recorded right after the state change
             valor.registrar_seguro(
                 client, org_id, "assistant_valor_visita_desfecho", {"visita_id": str(visita_id), "status": updates["status"]},
                 lambda: valor.registrar_desfecho_visita(

@@ -425,7 +425,7 @@ class TestAceiteSeam:
 
 
 class TestValorDoAssistente:
-    """Migration 423: each proposta is its own entity in the value metric -- `criar` records `proposta_criada`, `recusar` records
+    """Migration 427: each proposta is its own entity in the value metric -- `criar` records `proposta_criada`, `recusar` records
     `proposta_recusada`, each attributed to the proposta's OWN corretores (in-house intermediaries) and author, read from the stored row."""
 
     LEAD, COR = "00000000-0000-4000-8000-0000000000aa", "00000000-0000-4000-8000-0000000000cc"

@@ -1,4 +1,4 @@
-"""The Assistant's VALUE METRIC as recorded events (`social_wiring.assistant_valor_eventos`, migration 423).
+"""The Assistant's VALUE METRIC as recorded events (`social_wiring.assistant_valor_eventos`, migration 427).
 
 Why: NoctusAI sells "managed operation" of the pre-sales assistant and, later, results-based pricing. That needs three numbers that exist as
 dated rows written WHEN they happen, never reconstructed from mutable state. One append-only table, one row per fact, ids/enums/instants only
@@ -86,11 +86,69 @@ from typing import Any, Callable, Iterable, Optional, Sequence
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from noctusai_lib.domain.fact_log import FactLogConfig, SubjectColumn
 from noctusai_lib.integrations.persistence.paging import iter_paged_rows
 
 logger = logging.getLogger(__name__)
 
 TABLE = "assistant_valor_eventos"
+
+#: The table is a seed APPEND-ONLY FACT LOG (`noctusai_lib.domain.fact_log`): the facts ARE the record, there is no state row they explain
+#: (so not a transition log). Migration 427 is rendered from this config + `VALOR_COLUMNS` / `VALOR_CONSTRAINTS`; change them only by
+#: rendering a NEW migration (tests/services/test_assistant_valor_migration.py fails when the committed render drifts from them).
+#: LGPD erasure: `assistant_valor_eventos_erase_subject(org, {"contato_id"|"lead_id": ...}, reason)` -- the one gated delete.
+VALOR_LOG = FactLogConfig(
+    schema="social_wiring",
+    table=TABLE,
+    subject=(SubjectColumn("contato_id"), SubjectColumn("lead_id")),
+    probe_row=(
+        ("tipo", "'lead_qualificado'"),
+        ("gatilho", "'lead_pronto'"),
+        ("atribuicao", "'lead'"),
+        ("ocorrido_em", "now()"),
+        ("chave", "'noc-probe-' || gen_random_uuid()::text"),
+    ),
+)
+VALOR_COLUMNS: tuple[str, ...] = (
+    "tipo text NOT NULL CHECK (tipo IN ('lead_qualificado', 'visita_confirmada', 'primeira_resposta', 'visita_realizada', "
+    "'visita_nao_realizada', 'proposta_criada', 'proposta_aceita', 'proposta_recusada'))",
+    "contato_id uuid",
+    "lead_id uuid",
+    "gatilho text CHECK (gatilho IS NULL OR gatilho IN ('estagio_minimo', 'lead_pronto'))",
+    "estagio text",
+    "por text CHECK (por IS NULL OR por IN ('agente', 'humano'))",
+    "interacao_id uuid",
+    "visita_id uuid",
+    "nao_realizada_motivo text CHECK (nao_realizada_motivo IS NULL OR nao_realizada_motivo IN "
+    "('cliente_nao_compareceu', 'cliente_desistiu', 'imovel_indisponivel', 'outro'))",
+    "agendada_para timestamptz",
+    "inicio_em timestamptz",
+    "ocorrido_em timestamptz NOT NULL",
+    "segundos_corridos integer CHECK (segundos_corridos IS NULL OR segundos_corridos >= 0)",
+    "segundos_uteis integer CHECK (segundos_uteis IS NULL OR segundos_uteis >= 0)",
+    "atribuicao text NOT NULL CHECK (atribuicao IN ('lead', 'visita_julia', 'visita_crm', 'proposta'))",
+    "origem_id uuid",
+    "corretor_ids uuid[] NOT NULL DEFAULT '{}'",
+    "responsavel_user_id uuid",
+    "imovel_codigo text",
+    "proposta_id uuid",
+    "atendimento_id uuid",
+    "chave text NOT NULL",
+)
+VALOR_CONSTRAINTS: tuple[str, ...] = (
+    "CONSTRAINT assistant_valor_eventos_forma CHECK ("
+    "(tipo = 'primeira_resposta' AND contato_id IS NOT NULL AND por IS NOT NULL AND inicio_em IS NOT NULL AND segundos_corridos IS NOT NULL "
+    "AND gatilho IS NULL AND nao_realizada_motivo IS NULL) "
+    "OR (tipo = 'lead_qualificado' AND contato_id IS NOT NULL AND gatilho IS NOT NULL AND por IS NULL AND nao_realizada_motivo IS NULL) "
+    "OR (tipo = 'visita_confirmada' AND contato_id IS NOT NULL AND visita_id IS NOT NULL AND por IS NULL AND gatilho IS NULL "
+    "AND nao_realizada_motivo IS NULL) "
+    "OR (tipo = 'visita_realizada' AND visita_id IS NOT NULL AND atendimento_id IS NOT NULL AND por IS NULL AND gatilho IS NULL "
+    "AND nao_realizada_motivo IS NULL) "
+    "OR (tipo = 'visita_nao_realizada' AND visita_id IS NOT NULL AND atendimento_id IS NOT NULL AND por IS NULL AND gatilho IS NULL "
+    "AND nao_realizada_motivo IS NOT NULL) "
+    "OR (tipo IN ('proposta_criada', 'proposta_aceita', 'proposta_recusada') AND proposta_id IS NOT NULL AND atendimento_id IS NOT NULL "
+    "AND por IS NULL AND gatilho IS NULL AND nao_realizada_motivo IS NULL))",
+)
 T_INTERACOES = "julia_interacoes"
 FUSO = ZoneInfo("America/Sao_Paulo")
 

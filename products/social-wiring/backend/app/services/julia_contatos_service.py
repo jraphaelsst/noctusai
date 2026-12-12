@@ -243,7 +243,7 @@ def registrar_primeira_resposta(
         .execute().data or []
     )
     if rows:
-        # the value metric (migration 423): the same fact as a dated, idempotent event; bookkeeping, never undoes the stamp
+        # the value metric (migration 427): the same fact as a dated, idempotent event; bookkeeping, never undoes the stamp
         valor.registrar_seguro(
             client, org_id, "assistant_valor_primeira_resposta", {"contato_id": contato_id, "interacao_id": interacao["id"]},
             lambda: valor.registrar_primeira_resposta(client, org_id, interacao, por=por, agora=_now(agora)),

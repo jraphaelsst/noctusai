@@ -11,6 +11,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / "seed/lib/backend"))
 
 from noctusai_lib.domain.sql_templates import guc_carveout_guard_sql  # noqa: E402
+from noctusai_lib.domain.fact_log import FactLogConfig, SubjectColumn, fact_log_migration  # noqa: E402
 from noctusai_lib.domain.transition_log import TransitionLogConfig, transition_log_migration  # noqa: E402
 from tools.noctus.dev.compliance import (  # noqa: E402
     check_transition_log_hand_written,
@@ -65,6 +66,14 @@ class TestTransitionLogHandWritten:
         cfg = TransitionLogConfig(schema="demo", aggregate="deal", state_table="deals", state_column="stage")
         sql = transition_log_migration(cfg) + guc_carveout_guard_sql(schema="demo", table="imovel_historico", guc="demo.purge")
         assert check_transition_log_hand_written(repo_root=_repo(tmp_path, sql)) == []
+
+    def test_a_fact_log_render_passes_and_a_hand_written_eventos_trigger_beside_it_is_flagged(self, tmp_path):
+        cfg = FactLogConfig(schema="demo", table="valor_eventos", subject=(SubjectColumn("contato_id"),),
+                            probe_row=(("tipo", "'x'"),))
+        render = fact_log_migration(cfg, columns=("tipo text NOT NULL", "contato_id uuid"), header=False)
+        assert check_transition_log_hand_written(repo_root=_repo(tmp_path, "-- product comments first\n" + render)) == []
+        (issue,) = check_transition_log_hand_written(repo_root=_repo(tmp_path, render + HAND_TRIGGER, "100_y.sql"))
+        assert "lead_eventos" in issue["issue"] and "append-only-trigger" in issue["issue"]
 
     def test_a_reasoned_waiver_passes_and_a_bare_one_does_not(self, tmp_path):
         ok = "-- transition-log-ok: deal_movimentos imported verbatim from the vendor dump, read-only archive\n" + HAND_PAIR

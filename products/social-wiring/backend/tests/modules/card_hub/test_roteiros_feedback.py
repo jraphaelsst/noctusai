@@ -56,7 +56,7 @@ def _roteiro(mock, cid, **kw):
 
 
 class TestValorDoAssistente:
-    """Migration 423: a visit leaving `pendente` records its outcome as an event (realizada / nao_realizada + motivo), tied to the lead."""
+    """Migration 427: a visit leaving `pendente` records its outcome as an event (realizada / nao_realizada + motivo), tied to the lead."""
 
     LEAD = "00000000-0000-4000-8000-00000000000a"
 

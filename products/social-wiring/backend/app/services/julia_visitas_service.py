@@ -432,7 +432,8 @@ def confirmar(client: Any, org_id: UUID | str, visita_id: UUID | str) -> dict[st
             if ag:
                 patch["agendamento_id"] = str(ag[0]["id"])
     novo = _atualizar(client, org_id, visita_id, patch)
-    # the value metric (migration 423): a visit CONFIRMED, once per visit (a re-confirmation after a reschedule is not a second one)
+    # NOC-REMEDIATE[valor-eventos-same-transaction]: this fact is written AFTER the Julia visit state write (a second call), not in its transaction; destination: a per-entity transition log over julia_visitas.status carrying it (follow-up option C) -- 2026-12-12
+    # the value metric (migration 427): a visit CONFIRMED, once per visit (a re-confirmation after a reschedule is not a second one)
     valor.registrar_seguro(
         client, org_id, "assistant_valor_visita_confirmada", {"visita_id": visita_id, "contato_id": v.get("contato_id")},
         lambda: valor.registrar_visita_confirmada(client, org_id, {**v, **novo}, contato),

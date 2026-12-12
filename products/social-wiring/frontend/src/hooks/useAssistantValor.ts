@@ -1,5 +1,5 @@
 /**
- * The Assistant's value metric: GET /api/assistant/valor/resumo?desde&ate -> {data} (migration 423; tier org, org admin only).
+ * The Assistant's value metric: GET /api/assistant/valor/resumo?desde&ate -> {data} (migration 427; tier org, org admin only).
  * Loading = two signals off `data` (never `isLoading`); a period change keeps the previous numbers on screen with a refreshing marker.
  */
 import { keepPreviousData, useQuery } from "@tanstack/react-query";

@@ -1498,7 +1498,7 @@ _ASSISTANT_VALOR_FORMA_PROBE = GuardProbe(
     schema=_SW_SCHEMA,
     guard_name="assistant_valor_eventos_forma",
     kind="write_refusal",
-    migrations=("423_assistant_valor_eventos.sql",),
+    migrations=("427_assistant_valor_eventos.sql",),
     rationale=(
         "Each value-metric event kind carries the fields its metric is computed from: a `primeira_resposta` without its raw start "
         "(`inicio_em`) or `por` could not be timed, a `visita_confirmada` without a visit id could not be de-duplicated. The check "
@@ -1532,7 +1532,7 @@ _ASSISTANT_VALOR_CHAVE_UNIQUE_PROBE = GuardProbe(
     schema=_SW_SCHEMA,
     guard_name="uq_assistant_valor_eventos_chave",
     kind="write_refusal",
-    migrations=("423_assistant_valor_eventos.sql",),
+    migrations=("427_assistant_valor_eventos.sql",),
     rationale=(
         "`chave` makes every value-metric write idempotent (one qualified lead per contato, one confirmed visit per visit, one first "
         "reply per contato and kind): a replayed turn must not count twice; the service pre-checks, this index is the backstop under a race."
@@ -1561,38 +1561,8 @@ END;
 )
 
 
-_ASSISTANT_VALOR_IMUTAVEL_PROBE = GuardProbe(
-    id="assistant_valor_eventos.imutavel.trigger",
-    product="social-wiring",
-    schema=_SW_SCHEMA,
-    guard_name="assistant_valor_eventos_imutavel",
-    kind="write_refusal",
-    migrations=("423_assistant_valor_eventos.sql",),
-    rationale=(
-        "A value-metric event is a fact about the past (the numbers a client is billed on): the trigger refuses UPDATE and DELETE "
-        "for everyone, service_role included. The probe inserts a throwaway event, then tries to rewrite it."
-    ),
-    sql=_do_block(f"""
-DECLARE
-  v_org uuid;
-BEGIN
-{_PROBE_ORG_SETUP}  INSERT INTO {_SW_SCHEMA}.assistant_valor_eventos (org_id, tipo, contato_id, gatilho, atribuicao, ocorrido_em, chave)
-  VALUES (v_org, 'lead_qualificado', gen_random_uuid(), 'lead_pronto', 'lead', now(), 'noc-probe-imutavel');
-  BEGIN
-    UPDATE {_SW_SCHEMA}.assistant_valor_eventos SET estagio = 'noc-probe-rewrite' WHERE org_id = v_org AND chave = 'noc-probe-imutavel';
-    RAISE EXCEPTION 'NOC_PROBE:permitted: an event was rewritten — the append-only trigger did not fire';
-  EXCEPTION WHEN OTHERS THEN
-    IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
-      RAISE;
-    ELSIF SQLERRM LIKE '%assistant_valor_eventos is append-only%' THEN
-      RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
-    ELSE
-      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
-    END IF;
-  END;
-END;
-"""),
-)
+# The append-only guard, TRUNCATE guard and LGPD erasure of assistant_valor_eventos are rendered by the seed fact log
+# (`noctusai_lib.domain.fact_log`): `derive_fact_log_probes` derives their probes from the render's marker.
 
 
 def _ads_insight_windows_check_probe(*, probe_id: str, guard_name: str, level: str, window_kind: str,
@@ -15624,7 +15594,6 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     _JULIA_RELATORIO_CHAVE_UNIQUE_PROBE,
     _ASSISTANT_VALOR_FORMA_PROBE,
     _ASSISTANT_VALOR_CHAVE_UNIQUE_PROBE,
-    _ASSISTANT_VALOR_IMUTAVEL_PROBE,
     _ORG_MEMBERSHIP_ENDED_IFF_REMOVED_PROBE,
     _NOCTUS_USERS_TELEFONE_E164_PROBE,
     *_PRODUCTS_DESTAQUE_PROBES,
@@ -16000,13 +15969,123 @@ def derive_transition_log_probes(*, products_dir: Any = None) -> tuple[GuardProb
     return tuple(probes.values())
 
 
+# ---------------------------------------------------------------------------
+# Fact-log-derived probes -- `noctusai_lib.domain.fact_log` renders an APPEND-ONLY fact table + its guard + its
+# gated erasure per TABLE, found by its config marker (`-- fact-log-config: {...}`). Same contract as the
+# transition log: refusal probes per guard, an inverse-polarity `write_allowed` probe for the erasure, fail-closed
+# on an unparseable marker. The schema's shared erasure-log guards take the transition log's probe ids, so a
+# schema holding both kinds probes them once. KB § PATTERNS/backend/transition-log.md § 1.
+# ---------------------------------------------------------------------------
+
+_FL_PROBE_PREFIX = "fact_log"
+
+
+def _fact_log_erasure_probe(probe_id: str, product: str, cfg: Any, migrations: tuple[str, ...]) -> GuardProbe:
+    from noctusai_lib.domain.fact_log import erasure_probe_parts
+    from noctusai_lib.domain.transition_log.sql import ERASURES_TABLE
+
+    parts = erasure_probe_parts(cfg)
+    fn = f"{cfg.schema}.{cfg.erase_function}"
+    pending = "\n".join(
+        f"  IF to_regclass('{_sql_lit(cfg.schema)}.{_sql_lit(t)}') IS NULL THEN\n"
+        f"    RAISE EXCEPTION 'NOC_PROBE:pending: {_sql_lit(cfg.schema)}.{_sql_lit(t)} does not exist (fact log not applied)';\n"
+        "  END IF;"
+        for t in (cfg.table, ERASURES_TABLE)
+    )
+    sql = _do_block(f"""
+DECLARE
+  v_org uuid := gen_random_uuid();
+  {parts['declare']}
+BEGIN
+{pending}
+  BEGIN
+{parts['setup']}
+{parts['erase']}
+    v_left := {parts['remaining']};
+    IF v_left = 0 AND (v_res->>'deleted')::int = 1 THEN
+      RAISE EXCEPTION 'NOC_PROBE:allowed: {_sql_lit(fn)} erased the subject under its flag (1 row, 0 left)';
+    END IF;
+    RAISE EXCEPTION 'NOC_PROBE:blocked: {_sql_lit(fn)} answered % and left % row(s) of the subject', v_res, v_left;
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NOC_PROBE:allowed:%' OR SQLERRM LIKE 'NOC_PROBE:blocked:%' THEN
+      RAISE;
+    ELSIF SQLERRM LIKE '%{_sql_lit(cfg.table)} is append-only%' THEN
+      RAISE EXCEPTION 'NOC_PROBE:blocked: the guard refused the gated erasure: %', SQLERRM;
+    ELSE
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the erasure path under test): %', SQLERRM;
+    END IF;
+  END;
+END;
+""")
+    return GuardProbe(
+        id=probe_id, product=product, schema=cfg.schema, guard_name=cfg.erase_function, kind="write_allowed",
+        migrations=migrations, sql=sql,
+        rationale=(f"{fn} is the ONE gated delete of {cfg.table} (LGPD erasure): it must actually delete the subject's "
+                   "rows under its transaction-local flag."),
+    )
+
+
+def derive_fact_log_probes(*, products_dir: Any = None) -> tuple[GuardProbe, ...]:
+    """The guard + erasure probes of every append-only fact table rendered into any product's migrations."""
+    from settings import PRODUCTS_DIR
+
+    root = products_dir or PRODUCTS_DIR
+    try:
+        from noctusai_lib.domain.fact_log import CONFIG_MARKER, configs_in_migration, fact_log_guard_probes
+        from noctusai_lib.domain.transition_log.sql import ERASURES_TABLE
+    except ImportError as exc:
+        return (_unverifiable_probe(
+            f"{_FL_PROBE_PREFIX}.unavailable", "<platform>", "public",
+            f"cannot import noctusai_lib.domain.fact_log ({exc}): fact-log probes cannot be derived",
+        ),)
+    latest: dict[tuple[str, str, str], tuple[Any, str]] = {}
+    for sql_file in sorted(root.glob("*/backend/migrations/*.sql")):
+        try:
+            text = sql_file.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        if CONFIG_MARKER not in text:
+            continue
+        product = sql_file.parents[2].name
+        try:
+            cfgs = configs_in_migration(text)
+        except ValueError as exc:
+            latest[(product, sql_file.name, "<unparseable>")] = (exc, sql_file.name)
+            continue
+        for cfg in cfgs:
+            latest[(product, cfg.schema, cfg.table)] = (cfg, sql_file.name)  # sorted walk: the last render wins
+    probes: dict[str, GuardProbe] = {}
+    for (product, schema, table), (cfg, fname) in sorted(latest.items()):
+        if table == "<unparseable>":
+            pid = f"{_FL_PROBE_PREFIX}.{product}.{schema}.marker"
+            probes[pid] = _unverifiable_probe(pid, product, "public", f"{fname}: {cfg}")
+            continue
+        for op in fact_log_guard_probes(cfg):
+            if op.guard_name.startswith(ERASURES_TABLE):  # the schema's shared erasure log: the transition log's probe id
+                pid = f"{_TL_PROBE_PREFIX}.{product}.{cfg.schema}.{op.probe_key}"
+            else:
+                pid = f"{_FL_PROBE_PREFIX}.{product}.{cfg.table}.{op.probe_key}"
+            probes.setdefault(pid, GuardProbe(
+                id=pid, product=product, schema=cfg.schema, guard_name=op.guard_name, kind="write_refusal",
+                migrations=(fname,), rationale=op.rationale, sql=_organ_probe_sql(cfg.schema, op),
+            ))
+        pid = f"{_FL_PROBE_PREFIX}.{product}.{cfg.table}.erase_subject"
+        probes[pid] = _fact_log_erasure_probe(pid, product, cfg, (fname,))
+    return tuple(probes.values())
+
+
 def full_registry(*, products_dir: Any = None, registry: Any = None) -> tuple[GuardProbe, ...]:
-    """`DEFAULT_REGISTRY` (hand-written, per-product) + the organ- and transition-log-derived probes: what a run executes."""
-    return (
+    """`DEFAULT_REGISTRY` (hand-written, per-product) + the organ-, transition-log- and fact-log-derived probes: what a run
+    executes. A shared erasure-log probe derived by both primitives for one schema runs once (same id)."""
+    out: dict[str, GuardProbe] = {}
+    for p in (
         *DEFAULT_REGISTRY,
         *derive_organ_probes(products_dir=products_dir, registry=registry),
         *derive_transition_log_probes(products_dir=products_dir),
-    )
+        *derive_fact_log_probes(products_dir=products_dir),
+    ):
+        out.setdefault(p.id, p)
+    return tuple(out.values())
 
 
 
@@ -16216,6 +16295,7 @@ __all__ = [
     "DEFAULT_REGISTRY",
     "REGISTERED_GUARD_NAMES",
     "derive_organ_probes",
+    "derive_fact_log_probes",
     "derive_transition_log_probes",
     "full_registry",
     "wrap_rollback_only",

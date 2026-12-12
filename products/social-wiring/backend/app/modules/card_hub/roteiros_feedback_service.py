@@ -334,7 +334,8 @@ def responder(
         _t(client, roteiros_svc.VISITAS_TABLE).update(updates).eq("id", vid).eq(
             "org_id", str(org_id)
         ).execute()
-        if mudou:  # the value metric (migration 423): the visit's outcome, recorded right after the state change
+        # NOC-REMEDIATE[valor-eventos-same-transaction]: this fact is written AFTER the visit state write (a second call), not in its transaction; destination: a per-entity transition log over visitas.status carrying it (follow-up option C) -- 2026-12-12
+        if mudou:  # the value metric (migration 427): the visit's outcome, recorded right after the state change
             valor.registrar_seguro(
                 client, org_id, "assistant_valor_visita_desfecho", {"visita_id": vid, "status": p["status"]},
                 lambda vid=vid, p=p: valor.registrar_desfecho_visita(

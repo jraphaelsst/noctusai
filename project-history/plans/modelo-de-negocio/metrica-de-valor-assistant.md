@@ -1,6 +1,6 @@
 # Métrica de valor do Assistant (definições e eventos)
 
-Decisão do dono, 2026-12-11. Para vender "operação gerenciada" e, depois, preço por resultado, o valor do Assistant (pré-venda de imobiliárias) é medido por números gravados como eventos na hora em que acontecem, nunca reconstruídos do estado. Código: `products/social-wiring/backend/app/services/assistant_valor_service.py`. Tabela: `social_wiring.assistant_valor_eventos` (migration 423), append-only, só service role, `tier:org`, sem texto de mensagem, nome nem telefone.
+Decisão do dono, 2026-12-11. Para vender "operação gerenciada" e, depois, preço por resultado, o valor do Assistant (pré-venda de imobiliárias) é medido por números gravados como eventos na hora em que acontecem, nunca reconstruídos do estado. Código: `products/social-wiring/backend/app/services/assistant_valor_service.py`. Tabela: `social_wiring.assistant_valor_eventos` (migration 427), append-only (render do seed `noctusai_lib.domain.fact_log`: UPDATE/DELETE/TRUNCATE recusados, apagamento LGPD só por `assistant_valor_eventos_erase_subject`), só service role, `tier:org`, sem texto de mensagem, nome nem telefone.
 
 ## As definições
 

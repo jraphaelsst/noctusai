@@ -649,7 +649,7 @@ class TestParceriaDerivada:
 
 
 class TestValorDoAssistente:
-    """Migration 423: `aceitar` records ONE `proposta_aceita` once the accepted status stands -- never on a refusal, never when an earlier
+    """Migration 427: `aceitar` records ONE `proposta_aceita` once the accepted status stands -- never on a refusal, never when an earlier
     step blocked the status, once across retries -- attributed to the proposta's own in-house corretor, read from the stored row."""
 
     COR = "00000000-0000-4000-8000-0000000000cc"
