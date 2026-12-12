@@ -8,7 +8,7 @@
  */
 import type { ComponentProps, ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Header, LOGOUT_LABELS, useTheme } from '@noctusai/lib/design-system';
+import { AICreditBadge, Header, LOGOUT_LABELS, useTheme } from '@noctusai/lib/design-system';
 import { useAuth } from '../../lib/auth-context';
 import { api } from '../../lib/api';
 import { NotificationBell } from '../NotificationBell';
@@ -35,7 +35,7 @@ export interface CoreHeaderProps {
 }
 
 export function CoreHeader({ actions, variant, onMenuToggle, profileEditable = false }: CoreHeaderProps) {
-  const { user, logout, refresh } = useAuth();
+  const { user, organization, logout, refresh } = useAuth();
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
 
@@ -75,6 +75,12 @@ export function CoreHeader({ actions, variant, onMenuToggle, profileEditable = f
       actions={
         <div className="flex items-center gap-2">
           {actions}
+          {/* Core keeps its own session, so the seed card is handed Core's client + org instead of the shared-session defaults. */}
+          <AICreditBadge
+            client={api}
+            orgId={organization?.id ?? user?.org_id ?? null}
+            canRead={user?.role === 'admin' || user?.role === 'manager'}
+          />
           <NotificationBell />
         </div>
       }

@@ -155,8 +155,18 @@ def test_update_settings_validates_mode():
     ctx, _ = credits_ctx()
     with pytest.raises(wallets.CreditsError):
         wallets.update_settings(ctx, ORG_ID, mode="free")
+    ctx.db.set_table_data("organizations", [{"id": ORG_ID, "is_platform": True}])
     w = wallets.update_settings(ctx, ORG_ID, mode="byok", actor=ADMIN_USER)
     assert w["mode"] == "byok"
+
+
+def test_byok_wallet_is_refused_for_a_client_org():
+    ctx, _ = credits_ctx()
+    ctx.db.set_table_data("organizations", [{"id": ORG_ID, "is_platform": False}])
+    with pytest.raises(wallets.CreditsError) as exc:
+        wallets.update_settings(ctx, ORG_ID, mode="byok", actor=ADMIN_USER)
+    assert exc.value.status_code == 422 and "byok" in str(exc.value)
+    assert wallets.get_wallet(ctx.db, ORG_ID) is None or wallets.get_wallet(ctx.db, ORG_ID).get("mode") != "byok"
 
 
 # ── purchases ───────────────────────────────────────────────────────────

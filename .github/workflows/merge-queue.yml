@@ -20,6 +20,9 @@ name: Merge Queue
 #    the secret, and does the real work. The driver uses the PAT only for
 #    batches that touch workflow files, so normal landings still push with
 #    github.token and do not double-trigger push workflows.
+#  - `merge-queue-precheck.yml` (separate file, also dispatched on dev by `kick`) judges EACH entry alone, in
+#    parallel, with the cheap live-tree / ratchet / range keepers and posts the `merge-queue/precheck` status; the
+#    drain only batches entries whose pre-check is green (red = that entry ejected alone, pending = it waits).
 # Driver + rationale: mcp/noctusai/tools/noctus/dev/merge_queue.py ·
 # KB § PATTERNS/devops/merge-queue.md.
 on:
@@ -48,10 +51,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Dispatch the drain on dev
+      # The per-entry PRE-CHECK (merge-queue-precheck.yml) is dispatched ON DEV too, so its workflow file and the
+      # driver it runs come from dev, never from the queued branch's edited copy. `pending` is posted FIRST: a
+      # drain that wakes before the pre-check starts then sees "wait", not a stale verdict. If the dispatch itself
+      # fails the entry is marked `error` (= unmeasured, proceeds): a broken pre-check must never freeze the queue.
+      # It needs no secret: statuses + actions only, same as this job.
+      - name: Pre-check this entry (dispatched on dev) and wake the drain
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run merge-queue.yml --ref dev -R "${{ github.repository }}"
+          REPO: ${{ github.repository }}
+          ENTRY_SHA: ${{ github.sha }}
+          ENTRY_REF: ${{ github.ref_name }}
+        run: |
+          set -u
+          post() { gh api -X POST "repos/${REPO}/statuses/${ENTRY_SHA}" -f state="$1" -f context="merge-queue/precheck" -f description="$2" >/dev/null; }
+          post pending "pre-check queued"
+          if ! gh workflow run merge-queue-precheck.yml --ref dev -R "${REPO}" -f sha="${ENTRY_SHA}" -f ref="${ENTRY_REF}"; then
+            post error "unmeasured: pre-check could not be dispatched"
+          fi
+          gh workflow run merge-queue.yml --ref dev -R "${REPO}"
 
   drain:
     name: Drain the merge queue

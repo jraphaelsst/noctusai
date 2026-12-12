@@ -102,7 +102,8 @@ def test_o_dado_pessoal_nao_vai_para_os_eventos(mundo):
     _vista(mundo, "ONE0001")
     cid, _ = _caso_com_qualif(mundo, {"orcamento_texto": "Até 900 mil"}, imovel="ONE0001")
     mundo.ler(cid)
-    assert "900" not in str([e["data"] for e in _eventos(mundo, cid)])
+    # Look for the personal value itself: a bare "900" also matches random uuids in the payload (flaky, 2026-12-12).
+    assert "900 mil" not in str([e["data"] for e in _eventos(mundo, cid)])
 
 
 # ----------------------------------------------------------------------------- 3. captador and first owner

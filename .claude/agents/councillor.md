@@ -2,7 +2,7 @@
 name: councillor
 description: Council seat — ONE parameterised lens reviewer (ADVISOR, read-only). The lens (contrarian · first principles · expansionist · outsider · executor) is passed in the dispatch prompt; reviews a blind brief independently and returns anonymisable objections. Call only via the noc-council skill, never to implement.
 tools: Read, Grep, Glob, mcp__noctusai__noctus_dev_council_ledger
-model: sonnet
+model: opus
 owns_kb:
   - CONTEXT/PATTERNS/common/council.md
 ---

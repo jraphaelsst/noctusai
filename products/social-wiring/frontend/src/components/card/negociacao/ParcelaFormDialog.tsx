@@ -53,6 +53,8 @@ import {
   PARCELA_TIPOS_CRIAVEIS,
   PARCELA_TIPOS_DIVISIVEIS,
   PARCELA_TIPO_LABELS,
+  type MarcoPrazo,
+  type MarcoPrazoOpcao,
   type ParcelaCreate,
   type ParcelaDivisao,
   type ParcelaTipo,
@@ -93,6 +95,8 @@ export interface ParcelaEditavel {
   valor: string | null;
   vencimento: string | null;
   vencimento_precisao?: "dia" | "mes";
+  vencimento_marco?: MarcoPrazo | null;
+  vencimento_prazo_dias?: number | null;
   evento: string | null;
   forma_pagamento: string | null;
   favorecido_id: string | null;
@@ -116,6 +120,10 @@ interface ParcelaDraft {
   /** "mes" ⇒ the deadline is a month ("até maio de 2027"); `vencimento`
    *  then holds `YYYY-MM-01`. */
   precisao: "dia" | "mes";
+  /** WHEN it falls due (only with `marcosPrazo`): "" = not defined, "data" =
+   *  the date above, else an event marco (+ optional dias corridos). */
+  marco: MarcoPrazo | "";
+  marcoDias: string;
   evento: EventoEstado;
   forma_pagamento: string;
   favorecido_id: string;
@@ -143,6 +151,8 @@ function toParcelaDraft(p: ParcelaEditavel | null): ParcelaDraft {
     valorTexto: p && p.valor != null ? formatarValorEditavel(p.valor) : "",
     vencimento: p?.vencimento ?? "",
     precisao: p?.vencimento_precisao === "mes" ? "mes" : "dia",
+    marco: p?.vencimento_marco ?? (p?.vencimento ? "data" : ""),
+    marcoDias: p?.vencimento_prazo_dias != null ? String(p.vencimento_prazo_dias) : "",
     evento: lerEvento(p?.evento),
     forma_pagamento: p?.forma_pagamento ?? "",
     favorecido_id: p?.favorecido_id ?? "",
@@ -185,6 +195,11 @@ export interface ParcelaFormDialogProps {
    *  column): offer the split among several favorecidos on a divisible tipo,
    *  and `valor_fgts` on the financing parcela. Default `false`. */
   permitePagamentoDetalhado?: boolean;
+  /** Migration vencimento_marcos (negociação only): the "when" vocabulary
+   *  (`termos_opcoes.marcos_prazo`). Given ⇒ the parcela can fall due at an
+   *  event of the deal (+ dias corridos) instead of a date. Omitted (aditivo
+   *  schedule, older backend) ⇒ the date field only. */
+  marcosPrazo?: MarcoPrazoOpcao[];
   onSubmit: (payload: ParcelaCreate) => void;
   saving: boolean;
   error: string | null;
@@ -199,6 +214,7 @@ export function ParcelaFormDialog({
   mostrarDisparaCorretagem = true,
   permitePagamentoDetalhado = false,
   permiteVencimentoMes = false,
+  marcosPrazo,
   onSubmit,
   saving,
   error,
@@ -235,6 +251,19 @@ export function ParcelaFormDialog({
     if (permiteVencimentoMes) {
       payload.vencimento_precisao = draft.vencimento && draft.precisao === "mes" ? "mes" : "dia";
     }
+    if (usaMarcos) {
+      if (draft.marco === "" || draft.marco === "data") {
+        payload.vencimento = draft.marco === "data" ? draft.vencimento || null : null;
+        payload.vencimento_marco = draft.marco === "data" && draft.vencimento ? "data" : null;
+        payload.vencimento_prazo_dias = null;
+      } else {
+        // An event marco carries no date (the server refuses both) and no month precision.
+        payload.vencimento = null;
+        payload.vencimento_precisao = "dia";
+        payload.vencimento_marco = draft.marco;
+        payload.vencimento_prazo_dias = draft.marcoDias.trim() === "" ? null : diasValidos(draft.marcoDias);
+      }
+    }
     if (mostrarDisparaCorretagem) payload.dispara_corretagem = draft.dispara_corretagem;
     if (permitePermuta) {
       payload.permuta_ativo_ids = draft.tipo === "permuta" ? draft.permuta_ativo_ids : [];
@@ -267,9 +296,16 @@ export function ParcelaFormDialog({
       ? erroValorFgts(draft.valorFgtsTexto, draft.valorTexto)
       : null;
   const eventoIncompleto = draft.evento.opcao !== "" && comporEvento(draft.evento) === "";
+  const usaMarcos = (marcosPrazo?.length ?? 0) > 0;
+  const marcoEvento = usaMarcos && draft.marco !== "" && draft.marco !== "data";
+  const mostraData = !usaMarcos || draft.marco === "data";
+  const marcoIncompleto =
+    usaMarcos &&
+    ((draft.marco === "data" && !draft.vencimento) ||
+      (marcoEvento && draft.marcoDias.trim() !== "" && diasValidos(draft.marcoDias) === null));
   const podeSalvar =
     lerValorDigitado(draft.valorTexto).trim() !== "" &&
-    !eventoIncompleto && errosDaDivisao.length === 0 && !erroFgts;
+    !eventoIncompleto && !marcoIncompleto && errosDaDivisao.length === 0 && !erroFgts;
 
   const tiposDisponiveis: ParcelaTipo[] = permitePermuta
     ? PARCELA_TIPOS_CRIAVEIS
@@ -372,7 +408,49 @@ export function ParcelaFormDialog({
               deixe vencimento e evento em branco.
             </p>
           )}
+          {usaMarcos && (
+            <div className="space-y-1.5">
+              <Label htmlFor="parc-marco">Quando vence</Label>
+              <Select
+                value={draft.marco || "__none__"}
+                onValueChange={(v) =>
+                  setDraft((d) => ({ ...d, marco: v === "__none__" ? "" : (v as MarcoPrazo) }))
+                }
+              >
+                <SelectTrigger id="parc-marco" data-testid="parc-marco">
+                  <SelectValue placeholder="Ainda não definido" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">Ainda não definido</SelectItem>
+                  {marcosPrazo!.map((m) => (
+                    <SelectItem key={m.chave} value={m.chave}>
+                      {m.rotulo}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3">
+            {marcoEvento && (
+              <div className="space-y-1.5" data-testid="parc-marco-prazo">
+                <Label htmlFor="parc-marco-dias">Em até (dias corridos após o marco)</Label>
+                <Input
+                  id="parc-marco-dias"
+                  data-testid="parc-marco-dias"
+                  inputMode="numeric"
+                  value={draft.marcoDias}
+                  placeholder="no próprio ato"
+                  onChange={(e) => setDraft((d) => ({ ...d, marcoDias: e.target.value }))}
+                />
+                {draft.marcoDias.trim() !== "" && diasValidos(draft.marcoDias) === null && (
+                  <p className="text-xs text-destructive" data-testid="parc-marco-dias-erro">
+                    Informe um número inteiro de dias entre 1 e {MAX_DIAS} (vazio = no próprio ato).
+                  </p>
+                )}
+              </div>
+            )}
+            {mostraData && (
             <div className="space-y-1.5">
               <Label htmlFor="parc-venc">{draft.precisao === "mes" ? "Até o mês de…" : "Vencimento"}</Label>
               {draft.precisao === "mes" ? (
@@ -413,6 +491,7 @@ export function ParcelaFormDialog({
                 </label>
               )}
             </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="parc-evento">Evento</Label>
               <Select

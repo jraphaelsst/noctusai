@@ -296,11 +296,24 @@ export default function Permutas() {
           `Vista: ${sync.inseridos} imóvel(is) novo(s), ${sync.pausados} pausado(s), ${sync.reativados} reativado(s)`,
         );
       }
+      const v = r.vetores;
+      if (v?.disponivel) {
+        partes.push(
+          `Vetores: ${v.processados} gerado(s)` +
+            (v.sem_texto > 0 ? `, ${v.sem_texto} sem desejos descritos` : ""),
+        );
+      }
       toast.success("Matching concluído", { description: partes.join(" · ") });
 
       // 🔴 SURFACED, NOT LOGGED. See the file header — a rule-only run looks
       // exactly like a good one from the output alone.
       const avisos: string[] = [];
+      if (v && v.disponivel === false) {
+        avisos.push(
+          `Camada semântica indisponível (${v.motivo.replace("semantic layer unavailable: ", "")})` +
+            (v.ativos_sem_vetor != null ? ` — ${v.ativos_sem_vetor} ativo(s) sem vetores.` : "."),
+        );
+      }
       if (r.sem_semantica > 0) {
         avisos.push(
           `${r.sem_semantica} par(es) foram pontuados só por regras — sem os vetores, ` +

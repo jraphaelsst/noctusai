@@ -4,8 +4,8 @@ description: Default engineering agent for noctusai dispatches — EXECUTOR with
 # Least-privilege allowlist, no `Agent` (engineers execute, never dispatch); add one tool, never the wildcard. Why: KB § PATTERNS/architect/dispatch-engineer-tuning.md §2 L1, §5.
 # (Trimmed 2026-11-05: the old 10-line rationale lives there; its "omitting tools: wastes startup tokens" claim was disproved by the §2 L1 measurement.)
 tools: Bash, Read, Edit, Write, Grep, Glob, mcp__noctusai__*
-# Sonnet default; the architect escalates judgment-heavy slices with `model: opus` at dispatch. Triggers + measured A/B: KB § PATTERNS/architect/dispatch-engineer-tuning.md §4, §4·1.
-model: sonnet
+# Opus 5.5 for every dev agent (owner decision 2026-12-11; Sonnet retired for dev work). KB § PATTERNS/architect/dispatch-engineer-tuning.md §4.
+model: opus
 owns_kb: []
 ---
 

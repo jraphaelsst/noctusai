@@ -757,6 +757,13 @@ def _termos(bruto: dict) -> Termos:
         # Migration 207.
         clausulas_extras=_clausulas_extras(bruto.get("clausulas_extras")),
         posse_multa_diaria=_dec(bruto.get("posse_multa_diaria")),
+        # Migration 422.
+        financiamento_prazo_marco=bruto.get("financiamento_prazo_marco"),
+        financiamento_prazo_dias=_int(bruto.get("financiamento_prazo_dias")),
+        financiamento_prazo_data=_data(bruto.get("financiamento_prazo_data")),
+        escritura_prazo_marco=bruto.get("escritura_prazo_marco"),
+        escritura_prazo_dias=_int(bruto.get("escritura_prazo_dias")),
+        escritura_prazo_data=_data(bruto.get("escritura_prazo_data")),
     )
 
 
@@ -917,6 +924,9 @@ def carregar(
             valor=_dec(p.get("valor")),
             vencimento=_data(p.get("vencimento")),
             vencimento_precisao=p.get("vencimento_precisao") or "dia",
+            # Migration 422.
+            vencimento_marco=p.get("vencimento_marco"),
+            vencimento_prazo_dias=_int(p.get("vencimento_prazo_dias")),
             evento=p.get("evento"),
             forma_pagamento=p.get("forma_pagamento"),
             favorecido_id=_id(p.get("favorecido_id")),

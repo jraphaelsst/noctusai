@@ -15485,6 +15485,108 @@ _PRE_VENDA_PROBES: tuple[GuardProbe, ...] = (
 
 
 # ---------------------------------------------------------------------------
+# Registry — social_wiring.atendimento_negocio_eventos (425, negocio fechado / sinal / distrato).
+# Self-provisioning: the table has no FK, so each probe needs only a probe-owned org.
+# ---------------------------------------------------------------------------
+
+_NEGOCIO_MIGRATIONS = ("425_negocio_fechamento.sql",)
+_NEGOCIO_TABLE = f"{_SW_SCHEMA}.atendimento_negocio_eventos"
+
+
+def _negocio_probe(*, id: str, guard_name: str, rationale: str, inserts: tuple[str, ...], permitted: str) -> GuardProbe:
+    """A write_refusal probe on the negocio event table: run `inserts` (each a
+    `(cols) VALUES (...)` tail; `v_org`, `v_ref` and `v_atd` are in scope) and
+    expect the named guard to refuse the last one."""
+    body = "".join(f"    INSERT INTO {_NEGOCIO_TABLE} {ins};\n" for ins in inserts)
+    return GuardProbe(
+        id=id,
+        product="social-wiring",
+        schema=_SW_SCHEMA,
+        guard_name=guard_name,
+        kind="write_refusal",
+        migrations=_NEGOCIO_MIGRATIONS,
+        rationale=rationale,
+        sql=_do_block(f"""
+DECLARE
+  v_org uuid;
+  v_ref uuid := gen_random_uuid();
+  v_atd uuid := gen_random_uuid();
+BEGIN
+{_probe_own_org_sql('v_org')}  BEGIN
+{body}    RAISE EXCEPTION 'NOC_PROBE:permitted: {permitted}';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
+      RAISE;
+    ELSIF SQLERRM LIKE '%{guard_name}%' THEN
+      RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
+    ELSE
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
+    END IF;
+  END;
+END;
+"""),
+    )
+
+
+_NEGOCIO_PROBES: tuple[GuardProbe, ...] = (
+    _negocio_probe(
+        id="atendimento_negocio_eventos.forma.check",
+        guard_name="negocio_evento_forma",
+        rationale=(
+            "Each event type carries the facts that make it a fact: a sinal confirmation without a parcela or a "
+            "positive valor, or a distrato without who cancelled and the money, would close or cancel a deal with "
+            "nothing to audit. The SQL writers fill them; this CHECK refuses any other writer that does not."
+        ),
+        inserts=(
+            "(org_id, atendimento_id, tipo, parcela_id, valor) VALUES (v_org, v_atd, 'sinal_pagamento_confirmado', v_ref, 0)",
+        ),
+        permitted="a sinal confirmation with valor 0 was inserted — the shape check did not fire",
+    ),
+    _negocio_probe(
+        id="atendimento_negocio_eventos.contrato_assinado.unique",
+        guard_name="uq_negocio_eventos_contrato_assinado",
+        rationale=(
+            "The signing trigger and the backfill both write contrato_assinado with ON CONFLICT DO NOTHING; this "
+            "index is what makes a re-signed (status flipped again) contract record its signature exactly once."
+        ),
+        inserts=(
+            "(org_id, atendimento_id, tipo, contrato_id) VALUES (v_org, v_atd, 'contrato_assinado', v_ref)",
+            "(org_id, atendimento_id, tipo, contrato_id) VALUES (v_org, v_atd, 'contrato_assinado', v_ref)",
+        ),
+        permitted="two contrato_assinado events for one contract both inserted — the unique guard did not fire",
+    ),
+    _negocio_probe(
+        id="atendimento_negocio_eventos.estorno.unique",
+        guard_name="uq_negocio_eventos_estorno",
+        rationale=(
+            "A confirmation can be reverted once; the function checks under an advisory lock, this index is what "
+            "keeps a second estorno of the same confirmation out under any other writer."
+        ),
+        inserts=(
+            "(org_id, atendimento_id, tipo, evento_ref_id, motivo) VALUES (v_org, v_atd, 'sinal_pagamento_estornado', v_ref, 'noc-probe')",
+            "(org_id, atendimento_id, tipo, evento_ref_id, motivo) VALUES (v_org, v_atd, 'sinal_pagamento_estornado', v_ref, 'noc-probe')",
+        ),
+        permitted="two estornos of one confirmation both inserted — the unique guard did not fire",
+    ),
+    _negocio_probe(
+        id="atendimento_negocio_eventos.distrato.unique",
+        guard_name="uq_negocio_eventos_distrato",
+        rationale=(
+            "A distrato is terminal and its money (sinal retido / multa) is counted once in the metrics; this index "
+            "is what refuses a second distrato of the same deal."
+        ),
+        inserts=(
+            "(org_id, atendimento_id, tipo, parte_desistente, sinal_valor, sinal_retido, multa_valor) "
+            "VALUES (v_org, v_atd, 'negocio_distratado', 'comprador', 10, true, 0)",
+            "(org_id, atendimento_id, tipo, parte_desistente, sinal_valor, sinal_retido, multa_valor) "
+            "VALUES (v_org, v_atd, 'negocio_distratado', 'vendedor', 10, false, 10)",
+        ),
+        permitted="two distratos of one deal both inserted — the unique guard did not fire",
+    ),
+)
+
+
+# ---------------------------------------------------------------------------
 # Registry — lead reports (migration 422): frozen runs, append-only events, period CHECK, one scheduled run per period.
 # ---------------------------------------------------------------------------
 # Self-provisioning: `org_id` carries no FK on these tables, so each probe inserts its own throwaway rows (rolled back).
@@ -15757,6 +15859,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_IGIG_BROWSER_LOCKDOWN_PROBES,
     *_CORE_BRAND_PROBES,
     *_PRE_VENDA_PROBES,
+    *_NEGOCIO_PROBES,
 )
 
 #: Every `guard_name` the registry proves at least one probe for — the

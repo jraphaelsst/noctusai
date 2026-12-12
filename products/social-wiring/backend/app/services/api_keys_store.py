@@ -58,7 +58,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Callable, Literal, Optional
 
-from noctusai_lib.config.credentials import invalidate_credential_cache, resolve_credential
+from noctusai_lib.config.credentials import (
+    invalidate_credential_cache,
+    is_llm_api_key,
+    org_may_use_own_llm_keys,
+    resolve_credential,
+)
 from noctusai_lib.integrations.documents.providers import (
     DEFAULT_DOCUMENT_PROVIDER,
     DOCUMENT_ANALYSIS_MODELS,
@@ -607,8 +612,10 @@ def resolve_api_key_detail(
             )
             store = None
 
-    # Tier 1 — this product's encrypted store, scoped to this org.
-    if store is not None and org_id:
+    # Tier 1 — this product's encrypted store, scoped to this org. A CLIENT org's own LLM vendor key is not
+    # honoured (owner decision 2026-12-11: clients run on the platform key) — same seed rule as the
+    # credential chain, so the status screen never shows a stored client key as live.
+    if store is not None and org_id and (not is_llm_api_key(name) or org_may_use_own_llm_keys(str(org_id))):
         stored = read_local_api_key(store, str(org_id), name)
         value = (stored.tokens or {}).get("value") if stored else None
         if value:
