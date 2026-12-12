@@ -13269,10 +13269,11 @@ _ASSISTANT_AGENT_GRANTS_EVENTOS_TYPE_PROBE = GuardProbe(
     rationale=(
         "The agent-grant event vocabulary is closed (concedido / rotacionado / revogado / agente_alterado): the owner's "
         "grant-lifecycle metrics group by it, and 026 widened it so an agent change is its own event, never `rotacionado`. "
-        "Self-provisioning: one INSERT of a made-up event type inside the rolled-back transaction; no row is borrowed."
+        "Self-provisioning: one INSERT of a made-up event type inside the rolled-back transaction; no row is borrowed "
+        "(the only fixture is the table itself: `no_fixture` when 023 is not applied)."
     ),
     sql=_constraint_refusal_probe(
-        setup_sql="",
+        setup_sql=_table_fixture_check("assistant.agent_grants_eventos"),
         op_sql="""
     INSERT INTO assistant.agent_grants_eventos (org_id, event_type, agent_key)
     VALUES ('noc-probe-org', 'bogus', 'noc-probe-agent');

@@ -69,6 +69,13 @@ def _as(app, ctx):
     app.dependency_overrides[get_auth_context] = lambda: ctx
 
 
+def _forbidden(resp) -> str:
+    """The machine reason of a 403 through the product app's seed error envelope (`http_exception_handler`)."""
+    err = resp.json()["error"]
+    assert err["code"] == "FORBIDDEN"
+    return err["message"]
+
+
 # ── the receiver: strict 401 without a valid delivery token, 403 for the wrong caller ─────────────────────────────
 class TestBoundary:
     @pytest.mark.parametrize("method", ["put", "delete"])
@@ -351,7 +358,8 @@ class TestPerAgentGrants:
         put = client.put(AURL, json={**BODY, "credential": "noc_" + "00aa" * 16})  # ... aimed at the assistant's row
         dele = client.delete(AURL)
         assert put.status_code == 403 and dele.status_code == 403
-        assert put.json()["detail"] == "agent_not_allowed" and dele.json()["detail"] == "agent_not_allowed"
+        # the product app renders a string `detail` in the seed error envelope: {"error": {"code", "message"}}
+        assert _forbidden(put) == "agent_not_allowed" and _forbidden(dele) == "agent_not_allowed"
         _as(app, _delivery(ASSISTENTE))  # and the other way round
         assert client.put(BIA_URL, json=BIA_BODY).status_code == 403
         assert client.delete(BIA_URL).status_code == 403
@@ -361,7 +369,7 @@ class TestPerAgentGrants:
         client, app = http
         _as(app, _delivery(None))
         for resp in (client.put(AURL, json=BODY), client.delete(AURL)):
-            assert resp.status_code == 403 and resp.json()["detail"] == "agent_scope_missing"
+            assert resp.status_code == 403 and _forbidden(resp) == "agent_scope_missing"
         assert store.agent_keys(str(ORG)) == []
 
     def test_a_grant_that_names_no_agent_is_strict_422(self, http, store):
