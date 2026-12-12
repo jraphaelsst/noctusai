@@ -27,6 +27,7 @@ KB: PATTERNS/devops/hardware-admission-budget.md (remote-by-default) · PATTERNS
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import os
 import re
@@ -34,6 +35,7 @@ import shlex
 import subprocess
 import sys
 import time
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -275,11 +277,14 @@ def try_remote(job: str, argv: list[str], *, cwd: str, mode: str | None = None, 
             return decline(f"workflow {WORKFLOW} is missing on GitHub (it must exist on the default branch to be dispatchable)")
         before = {str(r["id"]) for r in client.runs_for_workflow(WORKFLOW, branch)}
         cmd = shlex.join(plan.argv)
-        client.dispatch_workflow(WORKFLOW, branch, {"ref": branch, "sha": head, "workdir": plan.workdir or ".", "cmd": cmd})
+        nonce = uuid.uuid4().hex
+        client.dispatch_workflow(WORKFLOW, branch, {"ref": branch, "sha": head, "workdir": plan.workdir or ".", "cmd": cmd,
+                                                    "key": hashlib.sha1(cmd.encode()).hexdigest()[:16], "nonce": nonce})
         run: dict[str, Any] | None = None
         for i in range(polls):
             for r in client.runs_for_workflow(WORKFLOW, branch):
-                if str(r["id"]) not in before and r.get("head_sha") == head:
+                if (str(r["id"]) not in before and r.get("head_sha") == head
+                        and nonce in str(r.get("display_title") or r.get("name") or "")):
                     run = r
                     break
             if run or i == polls - 1:

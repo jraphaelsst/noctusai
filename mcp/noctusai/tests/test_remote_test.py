@@ -5,6 +5,7 @@ Real git (a bare origin + a clone in tmp dirs); `gh` is a REAL recorder script o
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import io
 import json
 import os
@@ -52,7 +53,10 @@ GH = textwrap.dedent('''\
     if a[:2] == ["workflow", "run"]:
         inputs = {x.split("=", 1)[0]: x.split("=", 1)[1] for i, x in enumerate(a) if i and a[i - 1] == "-f"}
         S.setdefault("dispatches", []).append({"workflow": a[2], "ref": a[a.index("--ref") + 1], "inputs": inputs})
+        if S.get("sibling"):  # a parallel dispatch of the same head lands first in the (newest-first) list
+            S.setdefault("runs", []).insert(0, S["sibling"])
         S.setdefault("runs", []).append({"id": 5001, "head_sha": S["tip"], "event": "workflow_dispatch",
+                                          "display_title": "Remote test " + inputs.get("nonce", ""),
                                           "html_url": "https://github.com/acme/noc/actions/runs/5001"})
         save(); sys.exit(0)
     if a[:2] == ["run", "watch"]:
@@ -124,9 +128,11 @@ class TestRemoteRun:
     def test_pushed_clean_head_dispatches_exactly_the_command_and_returns_its_exit_code(self, world, capsys):
         world.set(log=_log(3))
         assert world.run() == 3
-        assert world.st()["dispatches"] == [{"workflow": "remote-test.yml", "ref": "feat/x",
-                                             "inputs": {"ref": "feat/x", "sha": world.head, "workdir": "sub",
-                                                        "cmd": "pytest t.py -q"}}]
+        (disp,) = world.st()["dispatches"]
+        inputs = dict(disp["inputs"])
+        assert len(inputs.pop("nonce")) == 32 and inputs.pop("key") == hashlib.sha1(b"pytest t.py -q").hexdigest()[:16]
+        assert (disp["workflow"], disp["ref"], inputs) == ("remote-test.yml", "feat/x", {
+            "ref": "feat/x", "sha": world.head, "workdir": "sub", "cmd": "pytest t.py -q"})
         assert "FAILED tests/test_a.py::test_x" in capsys.readouterr().out
         err = world.err.getvalue()
         assert "REMOTE-TEST START" in err and "actions/runs/5001" in err and "REMOTE-TEST ... Run Remote test" in err
@@ -260,6 +266,21 @@ class TestRunnerSide:
         assert r.returncode == 1 and f"{rt.MARKER}1" in r.stdout
 
 
+def test_a_long_command_dispatches_with_a_short_bounded_key(world):
+    files = [f"sub/test_file_number_{i}_with_a_long_descriptive_name.py" for i in range(40)]
+    world.run(["pytest", *files, "-q"])
+    (disp,) = world.st()["dispatches"]
+    assert len(disp["inputs"]["cmd"]) > 1500 and len(disp["inputs"]["key"]) == 16
+
+
+def test_a_sibling_run_started_at_the_same_moment_is_never_adopted(world):
+    # another dispatch's run (same head, new id, different nonce) is already listed: ours is the one carrying our nonce
+    world.set(sibling={"id": 4999, "head_sha": world.head, "event": "workflow_dispatch",
+                     "display_title": "Remote test " + "f" * 32, "html_url": "https://github.com/acme/noc/actions/runs/4999"})
+    world.run()
+    assert world.rows[-1]["run_id"] == "5001"
+
+
 class TestWorkflowIsSafeByConstruction:
     text = WORKFLOW.read_text() + ACTION.read_text()
     wf = yaml.safe_load(WORKFLOW.read_text())
@@ -273,10 +294,13 @@ class TestWorkflowIsSafeByConstruction:
         assert list(self.wf["jobs"]) == ["test"]
         triggers = self.wf.get("on") or self.wf[True]
         assert list(triggers) == ["workflow_dispatch"]
-        assert set(triggers["workflow_dispatch"]["inputs"]) == {"ref", "sha", "workdir", "cmd"}
+        assert set(triggers["workflow_dispatch"]["inputs"]) == {"ref", "sha", "workdir", "cmd", "key", "nonce"}
         assert self.wf["concurrency"]["cancel-in-progress"] is True
         group = self.wf["concurrency"]["group"]
-        assert "inputs.ref" in group and "inputs.cmd" in group and "inputs.workdir" in group
+        assert "inputs.ref" in group and "inputs.key" in group and "inputs.workdir" in group
+        # the whole command in the group made long commands an invalid workflow file (6-file pytest, 2026-12-12)
+        assert "inputs.cmd" not in group
+        assert "inputs.nonce" in self.wf["run-name"]
 
     def test_inputs_never_interpolated_into_a_shell_script(self):
         for step in self.wf["jobs"]["test"]["steps"]:

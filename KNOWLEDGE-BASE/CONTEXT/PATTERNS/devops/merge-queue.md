@@ -243,8 +243,8 @@ up (max >= p95 headroom for cold caches):
 | Job | p95 / max (min) | Set |
 |---|---|---|
 | changes | 0.5 / 0.5 | 5 |
-| product-backend-tests | 2.1 / 16.0 (before the social-wiring split; 9.4 after, 2026-12-11) | 20 |
-| sw-backend-shards (social-wiring shards 1-2) | 6.7 / 6.7 (one run) | 20 |
+| product-backend-tests | 2.1 / 16.0 (before the social-wiring split; 9.4 and 13.4 after, 2026-12-11/12) | 25 |
+| sw-backend-shards (social-wiring shards 1-2) | 7.4 / 7.4 (two runs) | 25 |
 | sw-backend-coverage | 0.2 / 0.2 (one run) | 5 |
 | seed-backend-tests | 6.5 / 12.9 | 25 |
 | product-frontend-tests | 1.7 / 9.2 | 20 |
@@ -407,7 +407,7 @@ social-wiring backend shards 9.4 / 6.7 / 6.1 min (pytest steps 8.3 / 5.4 / 4.7; 
 approximate, so shard 0 is the heavy one: refresh the table from a sharded run's shard logs when the spread matters). The
 slowest job is no longer social-wiring: toolkit shards 11.4-16.3 min (shard 1 16.3 in that run, 13.6 min of pytest; it was red only because the new jobs were
 missing from `scheduled-full-report.needs`, fixed in the next commit), `Seed Backend Tests (seed/lib/backend)` 11.3.
-Timeouts: `product-backend-tests` 30 to 20 and the shard job 20 (max measured 9.4, rule max(2 x p95, p95 + 10)).
+Second run `48905014078` (00:20:33-00:38:11Z, 17.6 min, green on the final head): shards 13.4 / 7.4 / 5.9 min, but every job ran ~30% slower that hour (compliance 10.4 vs 7.7, toolkit shard 3 15.6), so runner noise is about +4 min on a ~9 min job. Timeouts: `product-backend-tests` 30 to 25 and the shard job 25 (max measured 13.4; rule max(2 x p95, p95 + 10) gives ~25 on two samples; tighten when more sharded runs exist).
 
 ## 7 · Limits and options
 
