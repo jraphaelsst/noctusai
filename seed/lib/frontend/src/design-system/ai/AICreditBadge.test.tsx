@@ -23,6 +23,12 @@ const body = (over: Record<string, unknown> = {}) => ({ data: { ...BALANCE, ...o
 const client = (balance: unknown, gateways: string[] = ['asaas']) =>
   vi.fn((url: string) => (url === '/api/credits/wallet' ? Promise.resolve({ data: { gateways } }) : typeof balance === 'function' ? balance() : balance));
 
+/** The dialog's submit button: the last "Recarregar" on screen (the header trigger comes first). */
+const lastRecarregar = () => {
+  const buttons = screen.getAllByRole('button', { name: 'Recarregar' });
+  return buttons[buttons.length - 1];
+};
+
 function mount(client: { get: ReturnType<typeof vi.fn>; post?: ReturnType<typeof vi.fn> }, props: Record<string, unknown> = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -115,7 +121,7 @@ describe('<AICreditBadge/>', () => {
     fireEvent.click(await screen.findByRole('button', { name: /recarregar crédito/i }));
     fireEvent.change(await screen.findByLabelText('CPF ou CNPJ'), { target: { value: '12345678901' } });
     fireEvent.click(screen.getByRole('button', { name: /R\$\s?100,00/ }));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Recarregar' }).at(-1)!);
+    fireEvent.click(lastRecarregar());
     await waitFor(() => expect(post).toHaveBeenCalledWith('/api/credits/purchase', {
       amount_brl: '100.00', gateway: 'asaas', billing_method: 'pix', tax_id: '12345678901',
     }));
@@ -129,7 +135,7 @@ describe('<AICreditBadge/>', () => {
     mount({ get: client(body()), post });
     fireEvent.click(await screen.findByRole('button', { name: /recarregar crédito/i }));
     fireEvent.change(await screen.findByLabelText('CPF ou CNPJ'), { target: { value: '12345678901' } });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Recarregar' }).at(-1)!);
+    fireEvent.click(lastRecarregar());
     expect(await screen.findByRole('alert')).toHaveTextContent('valor inválido');
   });
 });
