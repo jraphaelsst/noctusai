@@ -15,7 +15,11 @@ Now a handoff is ONE registry append (`--steward-feed register`), and the one wa
   * after `MQ-LEFT ... landed` runs `task_branch landed` itself and prints `LANDED-RECORDED <slug> <dev sha>`;
   * an ejected `conflict` whose content is already on dev prints `MQ-SUPERSEDED` instead of waiting for a human;
   * `--idle-exit` prints `MQ-IDLE` and exits 0 when the queue is empty and no run is pending (bg_run `--done-when`);
-  * backs off to 300s when the quota left is under 500.
+  * backs off to 300s when the quota left is under 500;
+  * (2026-12-12) drains the INBOX itself: `autodrain_fn` (a detached `--steward-feed autodrain --feed-confirm` pass, at
+    most one at a time, `steward_autodrain.AutoDrain`) enqueues every request filed `deliverable` and acks it, and
+    `autocut_fn` (`--auto-cut tick --auto-cut-confirm`, auto_cut.py) runs the risk-judged cut - both wired by
+    `build_feed`, so the steward's manual drain is the fallback, not the path.
 
 Seams (no module function is ever patched): `GithubClient` (ci_verdict), and the callables `enqueue_fn`, `landed_fn`,
 `heartbeat_fn`, `superseded_fn`, `clock`, `emit` that the Real wiring (`live_feed`) fills.
@@ -127,6 +131,8 @@ class StewardFeed:
                  reconcile_fn: Callable[[], Any] | None = None,
                  superseded_fn: Callable[[str], str | None],
                  autocut_fn: Callable[[], Any] | None = None,
+                 autodrain_fn: Callable[[], Any] | None = None,
+                 inbox_pending_fn: Callable[[], bool] | None = None,
                  emit: Callable[[str], None] = lambda line: print(line, flush=True),
                  clock: Callable[[], float] = time.monotonic,
                  base_interval: float = 60.0) -> None:
@@ -135,6 +141,8 @@ class StewardFeed:
         self.heartbeat_fn, self.superseded_fn = heartbeat_fn, superseded_fn
         self.reconcile_fn = reconcile_fn
         self.autocut_fn = autocut_fn
+        self.autodrain_fn = autodrain_fn
+        self.inbox_pending_fn = inbox_pending_fn
         self.emit, self.clock, self.base_interval = emit, clock, base_interval
         self._last_poll: dict[str, float] = {}
         self._rate: int | None = None
@@ -155,6 +163,11 @@ class StewardFeed:
                     self.emit(f"AUTO-LANDED {r['slug']} {str(r.get('landed_detected') or '')[:9]} (already in origin/dev)")
             except Exception as exc:  # noqa: BLE001 - loud, never stops the watch
                 self.emit(f"AUTO-RECONCILE-ERROR {str(exc)[:120]}")
+        if self.autodrain_fn is not None:  # the inbox drains itself (steward_autodrain.py): never stops the watch
+            try:
+                self.autodrain_fn()
+            except Exception as exc:  # noqa: BLE001 - loud, never stops the watch
+                self.emit(f"AUTO-DRAIN-ERROR {type(exc).__name__}: {str(exc)[:120]}")
         if self.autocut_fn is not None:  # the risk-judged cut (auto_cut.py): never stops the watch
             try:
                 self.autocut_fn()
@@ -247,7 +260,17 @@ class StewardFeed:
                 self.emit(f"MQ-SUPERSEDED {slug} {sha[:9]} -> superseded ({how}): already on dev, nothing to re-enqueue")
 
     def idle(self) -> bool:
-        return not self.reg.pending()
+        """Nothing handed off is pending AND (with the auto-drain wired) no filed request waits in the inbox: an
+        `--idle-exit` watch must not exit while the inbox it drains still holds work."""
+        if self.reg.pending():
+            return False
+        if self.inbox_pending_fn is not None:
+            try:
+                return not self.inbox_pending_fn()
+            except Exception as exc:  # noqa: BLE001 - unknown is "not idle": never exit on a failed read
+                self.emit(f"AUTO-DRAIN-ERROR inbox read {type(exc).__name__}: {str(exc)[:120]}")
+                return False
+        return True
 
 
 def _first_failing(res: dict[str, Any]) -> str:
@@ -274,6 +297,17 @@ def real_enqueue(cwd: str) -> Callable[[str, str], dict[str, Any]]:
                                         "--task-branch-verdict-ref", ref], cwd)
 
 
+def real_enqueue_filed(cwd: str) -> Callable[[str], dict[str, Any]]:
+    """`task_branch enqueue confirm` judging the FILED request (its head_sha and verdict_ref come from the outbox)."""
+    return lambda slug: _cli_json(["--task-branch", "enqueue", "--task-branch-slug", slug, "--task-branch-confirm"], cwd)
+
+
+def real_train(cwd: str) -> Callable[[str, list[str]], dict[str, Any]]:
+    """`task_branch train confirm`: ONE train branch for a `branches=[...]` delivery, then one enqueue of it."""
+    return lambda name, riders: _cli_json(["--task-branch", "train", "--task-branch-slug", name,
+                                           "--task-branch-slugs", ",".join(riders), "--task-branch-confirm"], cwd)
+
+
 def real_landed(cwd: str) -> Callable[[str], dict[str, Any]]:
     return lambda slug: _cli_json(["--task-branch", "landed", "--task-branch-slug", slug, "--task-branch-confirm"], cwd)
 
@@ -285,17 +319,17 @@ def real_reconcile() -> Callable[[], list[dict[str, Any]]]:
     return go
 
 
-class BackgroundAutoCut:
-    """The watch's `autocut_fn`: runs `cli --auto-cut tick --auto-cut-confirm` as a DETACHED child (a tick can run a
-    predeploy_check for minutes; the queue watch must not wait for it), at most one at a time, at most every `gap_s`.
-    When a child has exited, its `AUTO-CUT*` lines are printed by the watch (so the steward sees HELD / CUT / DEPLOYED)."""
+class BackgroundCli:
+    """A watch hook that runs `cli <args>` as a DETACHED child (a pass can take minutes; the queue watch must not wait
+    for it), at most one at a time, at most every `gap_s`. When a child has exited, its lines starting with `prefix` are
+    printed by the watch (so the steward sees what it did)."""
 
-    def __init__(self, cwd: str, *, gap_s: float = 300.0, spawn: Callable[..., Any] | None = None,
-                 clock: Callable[[], float] = time.monotonic, emit: Callable[[str], None] = lambda line: print(line, flush=True),
-                 log: Path | None = None) -> None:
-        self.cwd, self.gap_s, self.clock, self.emit = cwd, gap_s, clock, emit
+    def __init__(self, cwd: str, args: list[str], prefix: str, *, gap_s: float = 300.0,
+                 spawn: Callable[..., Any] | None = None, clock: Callable[[], float] = time.monotonic,
+                 emit: Callable[[str], None] = lambda line: print(line, flush=True), log: Path | None = None) -> None:
+        self.cwd, self.args, self.prefix, self.gap_s, self.clock, self.emit = cwd, list(args), prefix, gap_s, clock, emit
         self.spawn = spawn or self._spawn
-        self.log = log or default_registry().parent / "auto-cut.log"
+        self.log = log or default_registry().parent / f"{prefix.lower()}.log"
         self._proc: Any = None
         self._started: float | None = None
 
@@ -311,20 +345,60 @@ class BackgroundAutoCut:
             self._proc = None
             try:
                 for ln in self.log.read_text(encoding="utf-8").splitlines():
-                    if ln.startswith("AUTO-CUT"):
+                    if ln.startswith(self.prefix):
                         self.emit(ln)
             except OSError as exc:
-                self.emit(f"AUTO-CUT-ERROR cannot read {self.log}: {exc}")
+                self.emit(f"{self.prefix}-ERROR cannot read {self.log}: {exc}")
         now = self.clock()
         if self._started is not None and now - self._started < self.gap_s:
             return
         self._started = now
-        self._proc = self.spawn([sys.executable, str(_CLI), "--auto-cut", "tick", "--auto-cut-confirm"], self.log)
+        self._proc = self.spawn([sys.executable, str(_CLI), *self.args], self.log)
+
+
+class BackgroundAutoCut(BackgroundCli):
+    """The watch's `autocut_fn`: `cli --auto-cut tick --auto-cut-confirm` (auto_cut.py), every `gap_s` (default 5 min)."""
+
+    def __init__(self, cwd: str, *, gap_s: float = 300.0, spawn: Callable[..., Any] | None = None,
+                 clock: Callable[[], float] = time.monotonic, emit: Callable[[str], None] = lambda line: print(line, flush=True),
+                 log: Path | None = None) -> None:
+        super().__init__(cwd, ["--auto-cut", "tick", "--auto-cut-confirm"], "AUTO-CUT", gap_s=gap_s, spawn=spawn,
+                         clock=clock, emit=emit, log=log or default_registry().parent / "auto-cut.log")
+
+
+AUTODRAIN_ARGS = ("--steward-feed", "autodrain", "--feed-confirm")
+AUTODRAIN_GAP_S = 60.0
+
+
+def real_autodrain_fn(cwd: str) -> Callable[[], Any]:
+    """The watch's `autodrain_fn`: one `steward_autodrain` pass as a detached child, at most every minute."""
+    return BackgroundCli(cwd, list(AUTODRAIN_ARGS), "AUTO-DRAIN", gap_s=AUTODRAIN_GAP_S,
+                         log=default_registry().parent / "auto-drain.log")
 
 
 def real_autocut_fn(cwd: str) -> Callable[[], Any]:
     """Wire into the live watch as `StewardFeed(..., autocut_fn=sf.real_autocut_fn(wd))`."""
     return BackgroundAutoCut(cwd)
+
+
+def build_feed(wd: str, *, interval: float = 60.0, client: Any = None, registry: HandedRuns | None = None) -> StewardFeed:
+    """The live watch's feed, with EVERY hook wired: the handed-run registry, auto-reconcile, the inbox auto-drain and the
+    risk-judged auto-cut. `merge_queue.watch_live` builds it here, so a hook added to the feed cannot be left unwired."""
+    if client is None:
+        from tools.noctus.dev.ci_verdict import make_client
+        client = make_client(wd)
+    return StewardFeed(registry or HandedRuns(default_registry()), client,
+                       enqueue_fn=real_enqueue(wd), landed_fn=real_landed(wd), heartbeat_fn=real_heartbeat(),
+                       reconcile_fn=real_reconcile(), superseded_fn=real_superseded(wd),
+                       autocut_fn=real_autocut_fn(wd), autodrain_fn=real_autodrain_fn(wd),
+                       inbox_pending_fn=real_inbox_pending(), base_interval=interval)
+
+
+def real_inbox_pending() -> Callable[[], bool]:
+    def any_pending() -> bool:
+        from tools.noctus.dev.release_steward import StewardStore  # lazy: heavy module
+        return any(r.get("status") == "queued_for_steward" for r in StewardStore().requests().values())
+    return any_pending
 
 
 def real_heartbeat() -> Callable[[], dict[str, Any]]:

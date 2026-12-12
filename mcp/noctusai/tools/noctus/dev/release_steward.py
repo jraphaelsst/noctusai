@@ -449,7 +449,8 @@ class StewardStore:
                  progress: Callable[[str], None] | None = None,
                  toolkit_check: Callable[[bool], dict[str, Any]] | None = None,
                  scoped_queue_s: float | None = None, scoped_queues: bool = False,
-                 queue_grace_s: float = SCOPED_QUEUE_GRACE_S) -> None:
+                 queue_grace_s: float = SCOPED_QUEUE_GRACE_S,
+                 enqueue_precheck: Callable[[str, str, str, str], list[dict[str, Any]]] | None = None) -> None:
         # The toolkit CHECKOUT this steward runs from vs origin/dev (`toolkit_freshness.ensure_current`; the argument is
         # "fetch + fast-forward it"). Production runs the real one; an explicit-root store (tests) has none unless injected.
         self._toolkit_check = toolkit_check if toolkit_check is not None else (
@@ -471,6 +472,12 @@ class StewardStore:
             (lambda b, h, v: deliverable(b, head_sha=h, verdict_ref=v)) if root is None else None)
         self._resolve_branch = resolve_branch if resolve_branch is not None else (
             resolve_branch_name if root is None else None)
+        # Filing-time parity (2026-12-12): the enqueue-time checks `deliverable` does not cover (slice-scores row, AC <->
+        # test trace) run at filing through the SAME function enqueue runs (`task_branch.enqueue_prechecks`), so a request
+        # is never filed `deliverable` and refused at enqueue hours later. Same posture as deliverable_check: production
+        # runs the real one; an explicit-root store (tests) skips it unless it injects one.
+        self._enqueue_precheck = enqueue_precheck if enqueue_precheck is not None else (
+            _real_enqueue_precheck if root is None else None)
         self.repo_cwd = repo_cwd  # where the landed-by-branch-steward rule reads git (None = the process cwd)
         # `request(run_scoped=True)` runs the CI-parity check (minutes) and files with the ref it mints. Production runs
         # the real one; an explicit-root store (tests) has none unless it injects one - and then REFUSES the flag.
@@ -824,6 +831,7 @@ class StewardStore:
         if contract is None and self._deliverable_check is not None:
             for b in (branches or [branch]):
                 contract = self._deliverable_check(b, head_sha if b == branch else None, verdict_ref)
+                contract = self.with_enqueue_prechecks(rider_slug(slug, b, branches), b, contract)
                 if not contract.get("ok") and contract.get("verdict") != "pending_ci":
                     break   # a rider whose run is merely still running does not hide the next rider's verdict
         if contract is not None and contract.get("verdict") == "pending_ci":
@@ -1052,11 +1060,32 @@ class StewardStore:
         else:
             check = self._deliverable_check or (lambda b, h, v: deliverable(b, head_sha=h, verdict_ref=v))
             res = check(branch, head_sha, verdict_ref)
+        res = self.with_enqueue_prechecks(rider_slug(slug or branch, branch, (req or {}).get("branches") or []),
+                                          branch, res)
         recurrence = refusal_recurrence_report(res.get("items") or []) if not res.get("ok") else []
         return {"ok": True, "status": res.get("verdict", "needs_resync"), "deliverable": res,
                 "failing": res.get("failing") or [], "notes": notes, "recurrence": recurrence,
                 "next": ("deliverable: the guardian can enqueue (pure push)" if res.get("ok")
                          else "needs_resync: the branch steward fixes the failing item(s) on the branch, pushes, re-requests")}
+
+    def with_enqueue_prechecks(self, slug: str, branch: str, contract: dict[str, Any]) -> dict[str, Any]:
+        """`contract` plus items 6-7 (`task_branch.enqueue_prechecks`: slice-scores row, AC <-> test trace) - what
+        `_enqueue` refuses on after `deliverable`. Runs when the contract resolved both head and dev (else item 1/2 already
+        names the problem); a precheck that cannot run is UNMEASURED and fails its item, never a pass."""
+        if self._enqueue_precheck is None or not contract.get("head_sha") or not contract.get("dev_sha"):
+            return contract
+        try:
+            extra = list(self._enqueue_precheck(slug, branch, contract["head_sha"], contract["dev_sha"]) or [])
+        except Exception as exc:  # noqa: BLE001 - unmeasurable fails loudly
+            extra = [{"n": 6, "name": "enqueue_prechecks", "ok": False,
+                      "detail": f"UNMEASURED: the enqueue prechecks could not run: {type(exc).__name__}: {str(exc)[:200]}"}]
+        bad = [i for i in extra if not i.get("ok")]
+        if bad:
+            _record_failing_items(branch, bad)
+        failing = [*(contract.get("failing") or []), *(i["name"] for i in bad)]
+        verdict = contract.get("verdict") if not bad else "needs_resync"
+        return {**contract, "items": [*(contract.get("items") or []), *extra], "failing": failing,
+                "ok": bool(contract.get("ok")) and not bad, "verdict": verdict}
 
     def inline_gate(self, branch: str, inline_reason: str | None, inline_note: str | None) -> dict[str, Any]:
         """Injectable seam (tests assign ``store.inline_gate``): the real gate looks up the branch's
@@ -1651,6 +1680,8 @@ _CLI_GATES: dict[str, tuple[set[str] | None, str, str]] = {
     "--migrate-product": (None, "--migrate-product-confirm", "migrate_product"),
     # F11b P1-3: the breaker's CLI is a bare switch; the action lives in its own flag (see _CLI_GATE_VALUE_FLAG)
     "--supabase-breaker": ({"rearm", "trip"}, "--supabase-breaker-confirm", "supabase_breaker"),
+    # the inbox auto-drain pass enqueues + acks (steward_autodrain.py re-checks the lease itself)
+    "--steward-feed": ({"autodrain"}, "--feed-confirm", "steward_feed_autodrain"),
 }
 #: gates whose gated VALUE is carried by a separate flag instead of the gate flag itself
 _CLI_GATE_VALUE_FLAG = {"--supabase-breaker": "--supabase-breaker-action"}
@@ -3373,6 +3404,24 @@ def _strict_ancestor(git: GitFn, local: str, remote_sha: str, remote: str, branc
     return git("merge-base", "--is-ancestor", local, remote_sha)[0] == 0
 
 
+def rider_slug(slug: str, branch: str, branches: list[str] | None = None) -> str:
+    """The slug `task_branch enqueue` judges `branch` under: the request's own slug for a one-branch delivery, the
+    branch minus its conventional prefix for a rider of a split delivery (the drain trains riders by that name)."""
+    if not branches or len(branches) <= 1:
+        return slug
+    for pre in BRANCH_PREFIXES:
+        if branch.startswith(pre):
+            return branch[len(pre):]
+    return branch
+
+
+def _real_enqueue_precheck(slug: str, branch: str, head: str, dev: str) -> list[dict[str, Any]]:
+    """Production seam: the SAME enqueue-time checks `task_branch._enqueue` runs (lazy: task_branch is heavy and this
+    module is also loaded by path with only the stdlib)."""
+    from tools.noctus.dev import task_branch as _tb
+    return _tb.filing_prechecks(slug, branch, head, dev)
+
+
 def deliverable(branch: str, *, git: GitFn | None = None, cwd: str | Path | None = None,
                 remote: str = "origin", dev_branch: str = "dev", head_sha: str | None = None,
                 verdict_ref: str | None = None, fetch: bool = True,
@@ -3795,7 +3844,7 @@ def register(server) -> None:
             "inline_reason=orchestrator_owned|single_coherent_voice|shared_state|owner_directed + inline_note, else a "
             "warning names the specialists to dispatch) | mine (my requests' outcomes) | inbox [include_done] (pending, grouped by "
             "requester, with the batched drain list) | ack slug= outcome=enqueued|landed|ejected|deployed|deploy_failed|withdrawn|needs_resync [dev_sha= prod_sha= (REQUIRED for deployed|deploy_failed) "
-            "notes= (required for withdrawn|needs_resync)] (steward) | deliverable slug=|branch= [head_sha= verdict_ref= run_scoped=true] (READ-ONLY, open to all: the DELIVERY CONTRACT - head pushed + tree clean, merge-buildable (contains origin/dev OR merge-tree clean), migration numbers free, derived files current at the head, no RED verdict filed (a filing starts NO test run: the merge queue's GitHub run is the one CI before dev; optional run_scoped=true = the local CI-parity run, `ci-parity:<id>`); verdict deliverable|needs_resync, failing items named; `request` runs it at filing and the guardian re-runs it before enqueue, which is then a pure push) | withdraw slug= [notes=] (the requester or steward takes a request back) | ask slug= question= [addressed_to=<role> deadline_min=30] (steward: kind=needs_info, one bounded question; unanswered past the deadline = escalate_to_owner in inbox) | position slug= notes= [ref=<ni-id>] (answer / stance) | decision slug= notes= (steward's final call) | role role=<role> [name= op=set|clear to_session_id=] (durable ROLE->session map: dev-steward "
+            "notes= (required for withdrawn|needs_resync)] (steward) | deliverable slug=|branch= [head_sha= verdict_ref= run_scoped=true] (READ-ONLY, open to all: the DELIVERY CONTRACT - head pushed + tree clean, merge-buildable (contains origin/dev OR merge-tree clean), migration numbers free, derived files current at the head, no RED verdict filed (a filing starts NO test run: the merge queue's GitHub run is the one CI before dev; optional run_scoped=true = the local CI-parity run, `ci-parity:<id>`), plus every enqueue refusal knowable at filing (slice scored, AC traced: task_branch.enqueue_prechecks, the SAME function enqueue runs); verdict deliverable|needs_resync, failing items named; `request` runs it at filing and the guardian re-runs it before enqueue, which is then a pure push; the lease holder's merge-queue watch auto-drains the inbox every minute, the manual drain is the fallback) | withdraw slug= [notes=] (the requester or steward takes a request back) | ask slug= question= [addressed_to=<role> deadline_min=30] (steward: kind=needs_info, one bounded question; unanswered past the deadline = escalate_to_owner in inbox) | position slug= notes= [ref=<ni-id>] (answer / stance) | decision slug= notes= (steward's final call) | role role=<role> [name= op=set|clear to_session_id=] (durable ROLE->session map: dev-steward "
             "is derived from the lease, also branch-steward:<branch>, agents, products/sw, ...; any session sets its own, "
             "steward sets others') | verdicts [since=<ISO>] (READ-ONLY: joins item-5 verdict records to drain outcomes by head sha / verdict_ref - false-green rate (green then ejected), the zero-suite split, rejection rate per requester) | notices [op=list|sent|audit slug= outcome= deadline_min=] (every outcome - landed, deployed, deploy_failed, ejected - queues ONE notice for its requester; the steward's Stop hook refuses to end a turn while one is unsent, the requester's own hook shows it on its next prompt; op=sent slug=<slug|*> after you SendMessage it; op=audit = the backstop: landed with products, prod already holds it, no deployed row) | roles (the map, stale/dead sessions flagged) | reconcile [confirm=True] (steward: ack "
             "every inbox request already in origin/dev - `git cherry` - as landed; inbox/status list them as already_landed, "

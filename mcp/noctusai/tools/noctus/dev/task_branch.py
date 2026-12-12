@@ -2732,6 +2732,87 @@ def _slice_score_gate(git, *, slug: str, branch: str, branch_prefix: str, dev: s
     return None, {"reason": why, "slugs": [m["slug"] for m in unscored]}, None
 
 
+# -- enqueue-time refusals and their filing-time twins (2026-12-12) -----------------------------------------------------
+# The owner (2026-12-11): "most of these questions the queue stopped for could have being answered without me". Requests
+# that passed the filing's `deliverable` verdict were refused at ENQUEUE hours later for things knowable at filing (no
+# slice-scores row; a spec with an untested acceptance criterion). Every class `_enqueue` refuses with carries `refused=`
+# and is listed here with how a FILING covers it: FILING = `release_steward.request` runs the SAME check through
+# `enqueue_prechecks` below (one function: the two cannot drift); `exempt: <why>` = not knowable at filing.
+# tests/test_steward_auto_drain.py parses `_enqueue` (and the module helpers it calls) and fails on a class missing here.
+FILING = "filing"
+ENQUEUE_REFUSALS: dict[str, str] = {
+    "deliverable": FILING,              # release_steward.deliverable: the filing runs the very same function
+    "slice_unscored": FILING,           # enqueue_prechecks item 6 (slice_scored)
+    "slice_scores_unreadable": FILING,  # enqueue_prechecks item 6, unmeasured = fail
+    "ac_test_trace": FILING,            # enqueue_prechecks item 7 (ac_traced)
+    "pending_ci": ("exempt: not a refusal - item 5 waits on a GitHub run that is still going; the filing files it as "
+                   "pending_ci and the drain retries next round"),
+    "refusal_recurrence": ("exempt: the steward-side andon is about the SYSTEM (a refusal class nobody owns), not this "
+                           "delivery; requesters are never blocked by it"),
+    "request_head_unresolved": ("exempt: the filed head must exist in the steward's clone; the filing resolves it in the "
+                                "requester's clone and item 1 proves it is pushed, so this only fires on a missing fetch"),
+    "refs_unresolved": "exempt: the steward's clone cannot resolve origin/dev or the branch - an infrastructure fault",
+    "attestation_unwritable": "exempt: the steward's own git-common-dir is not writable - an infrastructure fault",
+    "push_rejected": ("exempt: the pre-push hook already ran on the requester's own push of this head; a rejection of "
+                      "the queue push is the remote's (or the hook's queue-path) answer, read only at push time"),
+}
+
+#: The delivery-contract items `enqueue_prechecks` adds after `release_steward.DELIVERABLE_ITEMS` (items 1-5).
+PRECHECK_ITEMS = ("slice_scored", "ac_traced")
+
+
+def enqueue_prechecks(git, *, slug: str, branch: str, branch_prefix: str, dev: str, head: str, pointer_fn,
+                      slice_scores_reader=None, today: _dt.date | None = None, accept_unscored: str | None = None,
+                      score: dict[str, Any] | None = None, score_writer=None, confirm: bool = False,
+                      trace_git=None) -> dict[str, Any]:
+    """The enqueue-time checks a FILING can run too, as ONE function shared by `_enqueue` and
+    `release_steward.request` (via `filing_prechecks`). READ-ONLY unless `score=` + `confirm=True` (enqueue's own
+    write-the-score path). Returns {slice_refusal, accepted_unscored, scored_now, ac_test_trace, items}: `items` are
+    delivery-contract rows (n 6 slice_scored, n 7 ac_traced) naming the `refused` class `_enqueue` would refuse with."""
+    refusal, accepted, scored_now = _slice_score_gate(
+        git, slug=slug, branch=branch, branch_prefix=branch_prefix, dev=dev, head=head, pointer_fn=pointer_fn,
+        accept_unscored=accept_unscored, slice_scores_reader=slice_scores_reader, score=score,
+        score_writer=score_writer, confirm=confirm)
+    try:
+        trace = _spec_trace.trace(trace_git or git, base=dev, head=head, today=today)
+    except Exception as exc:  # noqa: BLE001 - unmeasurable is reported, never a pass
+        trace = {"mode": _spec_trace.ac_test_mode(today), "status": "inconclusive", "error": str(exc)[:200]}
+    if refusal:
+        item6: dict[str, Any] = {"n": 6, "name": PRECHECK_ITEMS[0], "ok": False,
+                                 "detail": str(refusal.get("error") or refusal.get("refused")),
+                                 "refused": refusal.get("refused")}
+        if refusal.get("log_completion_calls"):
+            item6["log_completion_calls"] = refusal["log_completion_calls"]
+    else:
+        why6 = ("accepted unscored: " + accepted["reason"]) if accepted else (
+            "would score now" if scored_now else "every engineer slice has a slice-scores row (or is inline)")
+        item6 = {"n": 6, "name": PRECHECK_ITEMS[0], "ok": True, "detail": why6}
+    blocking = bool(trace.get("blocking"))
+    item7: dict[str, Any] = {"n": 7, "name": PRECHECK_ITEMS[1], "ok": not blocking,
+                             "detail": (str(trace.get("fix") or "untested acceptance criterion") if blocking
+                                        else f"ac_test_trace {trace.get('status')} ({trace.get('mode')})")}
+    if blocking:
+        item7["refused"] = "ac_test_trace"
+    return {"slice_refusal": refusal, "accepted_unscored": accepted, "scored_now": scored_now,
+            "ac_test_trace": trace, "items": [item6, item7]}
+
+
+def filing_prechecks(slug: str, branch: str, head: str, dev: str, *, cwd: str | None = None,
+                     branch_prefix: str = "feat/", pointer_fn=None, slice_scores_reader=None,
+                     today: _dt.date | None = None, git=None) -> list[dict[str, Any]]:
+    """Real seam for `release_steward.request`: `enqueue_prechecks` against the requester's clone, read-only (no
+    score is written, no override is honoured - a filing cannot accept_unscored), with the production pointer store."""
+    if git is None:
+        def git(*args: str, cwd: str | None = cwd):  # the (rc, out, err) seam both checks read
+            r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=False)  # noqa: S603
+            return r.returncode, r.stdout, r.stderr
+    pre = enqueue_prechecks(git, slug=slug, branch=branch, branch_prefix=branch_prefix, dev=dev, head=head,
+                            pointer_fn=pointer_fn if pointer_fn is not None else PointerOps(),
+                            slice_scores_reader=slice_scores_reader, today=today)
+    _spec_trace.record(pre["ac_test_trace"], source="request")
+    return pre["items"]
+
+
 def _write_enqueue_attestation(runner, *, head: str, slug: str, branch: str, contract: dict[str, Any],
                                ref: str, ok: bool | None = None, only_if_exists: bool = False) -> dict[str, Any]:
     """Record the deliverable() verdict at `<git-common-dir>/noc-enqueue/<full sha>.json`, scoped to the ONE queue ref
@@ -2934,11 +3015,11 @@ def _enqueue(git, runner, *, base: dict[str, Any], slug: str, branch: str, confi
     if request_head:   # the filed evidence wins over the (shared, possibly stale) local ref
         head = _resolve(git, f"{request_head}^{{commit}}")
         if not head:
-            return {**base, "status": "error", "exit_code": 1,
+            return {**base, "status": "error", "exit_code": 1, "refused": "request_head_unresolved",
                     "error": (f"the steward request's head_sha {request_head[:12]} does not resolve here "
                               f"(fetch it); refusing to judge {branch}'s local ref instead.")}
     if not dev or not head:
-        return {**base, "status": "error", "exit_code": 1,
+        return {**base, "status": "error", "exit_code": 1, "refused": "refs_unresolved",
                 "error": f"cannot resolve {remote}/{dev_branch} or {branch}."}
     if local_head and local_head != head:
         base = {**base, "stale_local_ref": {"local": local_head, "judged": head}}
@@ -2946,10 +3027,14 @@ def _enqueue(git, runner, *, base: dict[str, Any], slug: str, branch: str, confi
     if not ahead and _is_ancestor(git, head, dev):
         return {**base, "status": "up_to_date", "exit_code": 0, "dev_sha": dev,
                 "message": f"{branch} has nothing {remote}/{dev_branch} lacks - nothing to enqueue."}
-    refusal, accepted, scored_now = _slice_score_gate(
+    def ro_git(*args: str, cwd: str | None = None):  # deliverable carries its own read-only allowlist
+        return runner(["git", *args], cwd=cwd)
+
+    pre = enqueue_prechecks(
         git, slug=slug, branch=branch, branch_prefix=branch_prefix, dev=dev, head=head,
         pointer_fn=pointer_fn, accept_unscored=accept_unscored, slice_scores_reader=slice_scores_reader,
-        score=score, score_writer=score_writer, confirm=confirm)
+        score=score, score_writer=score_writer, confirm=confirm, today=today, trace_git=ro_git)
+    refusal, accepted, scored_now = pre["slice_refusal"], pre["accepted_unscored"], pre["scored_now"]
     if refusal:
         return {**base, **refusal}
     andon = _recurrence_andon(git, recurrence_fn=recurrence_fn, today=today)
@@ -2962,29 +3047,23 @@ def _enqueue(git, runner, *, base: dict[str, Any], slug: str, branch: str, confi
             **({"slice_score": scored_now} if scored_now else {}),
             **({"recurrence_andon": andon} if andon else {})}
 
-    def ro_git(*args: str, cwd: str | None = None):  # deliverable carries its own read-only allowlist
-        return runner(["git", *args], cwd=cwd)
-
     contract = _steward.deliverable(branch, git=ro_git, remote=remote, dev_branch=dev_branch,
                                     head_sha=head, verdict_ref=verdict_ref, fetch=False,
                                     **(deliverable_kwargs or {}))
     plan["deliverable"] = contract
     plan["introduced_migrations"] = contract.get("introduced_migrations", [])
-    # AC <-> test trace (spec_trace): in every plan from here on; refuses from spec_trace.AC_ENFORCE_FROM.
-    try:
-        plan["ac_test_trace"] = _spec_trace.trace(ro_git, base=dev, head=head, today=today)
-    except Exception as exc:  # noqa: BLE001 - unmeasurable is reported, never a pass
-        plan["ac_test_trace"] = {"mode": _spec_trace.ac_test_mode(today), "status": "inconclusive", "error": str(exc)[:200]}
+    # AC <-> test trace (spec_trace, computed in enqueue_prechecks): in every plan; refuses from spec_trace.AC_ENFORCE_FROM.
+    plan["ac_test_trace"] = pre["ac_test_trace"]
     _spec_trace.record(plan["ac_test_trace"], source="enqueue")
     qref = f"{MQ_PREFIX}{slug}--{head[:7]}"
     if contract.get("verdict") == "pending_ci":  # item 5 = a GitHub test.yml run still going: stay queued, retry next round
-        return {**plan, "status": "pending_ci", "exit_code": 1, "failing": contract["failing"],
+        return {**plan, "status": "pending_ci", "exit_code": 1, "refused": "pending_ci", "failing": contract["failing"],
                 "message": (f"{branch}: item 5 waits on its GitHub CI run - NOT pushed, NOT a resync. "
                             f"{_steward.deliverable_refusal(contract)}. Leave it queued; the next drain round re-checks.")}
     if not contract["ok"]:
         _write_enqueue_attestation(runner, head=head, slug=slug, branch=branch, contract=contract,
                                    ref=f"refs/heads/{qref}", ok=False, only_if_exists=True)
-        return {**plan, "status": "needs_resync", "exit_code": 1, "failing": contract["failing"],
+        return {**plan, "status": "needs_resync", "exit_code": 1, "refused": "deliverable", "failing": contract["failing"],
                 "message": (f"{branch} does not meet the delivery contract - NOT pushed, nothing in its worktree touched. "
                             f"{_steward.deliverable_refusal(contract)}. The branch steward fixes the item(s) on the branch, "
                             "pushes, re-requests; the guardian never edits, rebases or renumbers a delivery.")}
@@ -2999,14 +3078,15 @@ def _enqueue(git, runner, *, base: dict[str, Any], slug: str, branch: str, confi
     attestation = _write_enqueue_attestation(runner, head=head, slug=slug, branch=branch, contract=contract,
                                              ref=f"refs/heads/{qref}")
     if attestation.get("error"):
-        return {**plan, "status": "error", "exit_code": 1, "queue_ref": qref,
+        return {**plan, "status": "error", "exit_code": 1, "queue_ref": qref, "refused": "attestation_unwritable",
                 "error": f"cannot write the enqueue attestation the pre-push queue path requires: {attestation['error']}"}
     rc, out, err = git("push", remote, f"{head}:refs/heads/{qref}")
     if rc != 0:
         _write_enqueue_attestation(runner, head=head, slug=slug, branch=branch, contract=contract,
                                    ref=f"refs/heads/{qref}", ok=False, only_if_exists=True)
         tail = "\n".join((err or out or "").strip().splitlines()[-25:])
-        return {**plan, "status": "blocked", "exit_code": 1, "queue_ref": qref, "hook_output": tail,
+        return {**plan, "status": "blocked", "exit_code": 1, "queue_ref": qref, "refused": "push_rejected",
+                "hook_output": tail,
                 "message": f"enqueue push of {branch} to {qref} was rejected; fix what it names, re-enqueue.\n{tail}"}
     return {**plan, "status": "queued", "exit_code": 0, "queue_ref": qref, "enqueued_sha": head,
             "message": (f"queued {branch} as {qref} ({head[:9]}) by a pure push. The CI merge queue tests it on top of "

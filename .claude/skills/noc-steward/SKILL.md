@@ -15,7 +15,7 @@ The steward is the ONE session that enqueues, runs `landed`, withdraws, blesses,
 ## 1 · Take the role
 
 1. `ListAgents` + `noctus.dev.release_steward action=status`. Stale or no holder ⇒ `claim`, announce to every peer (`SendMessage`).
-2. `release_steward action=inbox`: drain it in ONE batched enqueue pass (`task_branch action=enqueue slug=… confirm=True`), `ack` each.
+2. Start the watch (§ 2): it drains the inbox itself every minute (`AUTO-DRAIN*` lines; `KB § PATTERNS/devops/release-steward.md` § 7e) and acks each request. **Fallback only** (watch down, or an `AUTO-DRAIN-SKIP … uncertain`): `release_steward action=inbox`, one batched enqueue pass (`task_branch action=enqueue slug=… confirm=True`), `ack` each. An `AUTO-DRAIN-REFUSED … (steward)` line is yours to fix; `(requester notified)` is the branch steward's.
 3. Write the shift into a memory file `project_ci_steward_<date>_<name>.md`: the plan, the holds, the consents (verbatim, with where they were typed), and a log line per event. It is what survives a compaction.
 
 ## 2 · Watch — one feed, every terminal state
@@ -24,7 +24,7 @@ ONE command, under `bg_run.py --done-when` so it ends itself (it exits 0 on `MQ-
 
 ```
 cd mcp/noctusai && .venv/bin/python cli.py --merge-queue watch --merge-queue-interval 60 --merge-queue-idle-exit 2>&1 \
-  | grep -E --line-buffered "^RUN |^ENQ |^LANDED-|^MQ-LEFT|^MQ-BATCH|^MQ-SUPERSEDED|^MQ-IDLE|^MQ-WATCH-ERROR|^HEARTBEAT-FAILED|Traceback"
+  | grep -E --line-buffered "^RUN |^ENQ |^AUTO-DRAIN|^AUTO-CUT|^LANDED-|^MQ-LEFT|^MQ-BATCH|^MQ-SUPERSEDED|^MQ-IDLE|^MQ-WATCH-ERROR|^HEARTBEAT-FAILED|Traceback"
 ```
 
 **A filed request waits for no CI run: enqueue it at once** (owner, 2026-12-08: the queue's run is the one CI before `dev`). Register a run only when a peer hands you one in flight.
