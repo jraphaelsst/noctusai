@@ -136,8 +136,8 @@ BEGIN
         'sinais_confirmados', v_confirmados,
         'sinal_valor_confirmado', v_sinal_valor,
         'condicoes_atendidas', v_contrato IS NOT NULL AND v_total > 0 AND v_confirmados = v_total,
-        'fechado', v_distrato IS NULL AND v_ultimo = 'negocio_fechado',
-        'fechado_em', CASE WHEN v_ultimo = 'negocio_fechado' THEN v_fechado_em END,
+        'fechado', v_distrato IS NULL AND coalesce(v_ultimo = 'negocio_fechado', false),
+        'fechado_em', CASE WHEN v_distrato IS NULL AND v_ultimo = 'negocio_fechado' THEN v_fechado_em END,
         'distrato', v_distrato,
         -- What a distrato WOULD mean now, computed here so the screen shows the server's numbers, not its own.
         'distrato_previa', jsonb_build_object(

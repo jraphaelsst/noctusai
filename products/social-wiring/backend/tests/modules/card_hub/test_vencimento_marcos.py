@@ -244,7 +244,7 @@ class TestGerador:
         pol = fx.politica_variante(1)
         sw = derivacao.derivar_switches(d2, pol, fx.REFERENCIA)
         av = derivacao.avaliar(d2, sw, pol, fx.ASSINATURA, fx.REFERENCIA)
-        assert any(b.codigo == "MARCO_CITA_FINANCIAMENTO" for b in av.bloqueios)
+        assert any(b["codigo"] == "MARCO_CITA_FINANCIAMENTO" for b in av.bloqueios)
 
     def test_deadlines_print_in_the_price_clause(self):
         d = fx.variante(1)
