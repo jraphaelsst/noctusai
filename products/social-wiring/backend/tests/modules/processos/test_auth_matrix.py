@@ -12,6 +12,7 @@ PID = str(uuid.uuid4())
 #: (method, path, body-for-writes, who may call it: "todos" | "staff" | "dono")
 ROTAS = [
     ("GET", "/catalogo", None, "todos"), ("GET", "/imoveis?q=ap", None, "todos"), ("GET", "/equipe", None, "staff"),
+    ("GET", "/parceiras", None, "todos"), ("POST", "/parceiras", {"nome": "Casa Azul"}, "todos"),
     ("GET", "", None, "todos"), ("GET", f"/{PID}", None, "staff"), ("GET", f"/{PID}/status", None, "todos-participante"),
     ("GET", f"/{PID}/historico", None, "staff"), ("GET", f"/{PID}/comentarios", None, "staff"), ("GET", f"/{PID}/propostas", None, "staff"),
     ("GET", f"/{PID}/participantes", None, "staff"), ("GET", f"/{PID}/financeiro", None, "dono"), ("GET", f"/{PID}/financeiro/historico", None, "dono"),
