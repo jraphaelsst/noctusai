@@ -54,7 +54,7 @@ function LeituraDocumento({ processoId, doc }: { processoId: string; doc: Docume
   }
   return (
     <article className="space-y-3 rounded-md border border-border p-4" data-testid="leitura-documento" aria-label={`Leitura de ${doc.nome}`}>
-      <Estados q={q} skeletonRows={2}>
+      <Estados q={q} skeletonRows={2} vazio={<Meta>Este documento ainda não foi lido.</Meta>}>
         {(x) => (
           <>
             <header className="flex flex-wrap items-baseline justify-between gap-2">
