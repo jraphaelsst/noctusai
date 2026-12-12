@@ -280,7 +280,7 @@ def passos_possiveis(p: Processo, caller: Caller, *, regras_itbi: Mapping[str, i
 def comandos_oferecidos() -> frozenset[str]:
     """EVERY command `passos_possiveis` can ever list, derived from the pack (the golden suite asserts a `cmd_<x>` golden for each)."""
     eventos = {e.event for t in pack.TRILHAS for e in t.machine.edges} - {pack.ABERTURA_DAS_TRILHAS} - _NAO_OFERECER
-    return frozenset(eventos | set(_ORDEM_PROPOSTA) | _PERIGOSOS | {"processo_encerrado", "processo_reaberto"} | set(pack.EVENTOS_DO_ANUNCIO))
+    return frozenset(eventos | set(_ORDEM_PROPOSTA) | _PERIGOSOS | {"processo_encerrado", "processo_reaberto", pack.ANUNCIO_RETIRADO, pack.ANUNCIO_REATIVADO})
 
 
 # --------------------------------------------------------------------------- agora
