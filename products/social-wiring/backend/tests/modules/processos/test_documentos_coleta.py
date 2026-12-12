@@ -28,7 +28,7 @@ def test_the_form_gets_the_roster_with_this_cases_broker_pre_selected_and_the_ch
     pid = mundo.registrar(CORRETOR_A)
     d = mundo.get(f"/{pid}/documentos/coleta").json()["data"]
     assert d["corretor_id"] == ROSTER_A                                   # the case's corretor login -> its roster broker (one click)
-    assert [(c["id"], c["ativo"]) for c in d["corretores"]] == [(ROSTER_A, True), (ROSTER_B, True), (ROSTER_FORA, False)]
+    assert [(c["id"], c["ativo"]) for c in d["corretores"]] == [(ROSTER_A, True), (ROSTER_FORA, False), (ROSTER_B, True)]      # by name
     assert d["canais"] == ["whatsapp", "email", "presencial", "sistema", "outro"]
 
 

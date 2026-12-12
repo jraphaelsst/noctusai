@@ -1,0 +1,254 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/documentos"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "avisos": {
+          "aprovar_credito": [
+            "Formulário do banco do comprador",
+            "Comprovante de renda do comprador",
+            "Extrato do FGTS do comprador",
+            "Comprovante de endereço do comprador"
+          ],
+          "credito_ja_aprovado": [
+            "Formulário do banco do comprador",
+            "Comprovante de renda do comprador",
+            "Extrato do FGTS do comprador",
+            "Comprovante de endereço do comprador"
+          ],
+          "pedir_credito": [
+            "Formulário do banco do comprador",
+            "Comprovante de renda do comprador",
+            "Extrato do FGTS do comprador",
+            "Comprovante de endereço do comprador"
+          ],
+          "registrar_proposta": [
+            "Formulário do banco do comprador",
+            "Comprovante de renda do comprador",
+            "Extrato do FGTS do comprador",
+            "Comprovante de endereço do comprador",
+            "E-mail do comprador",
+            "Matrícula do imóvel",
+            "IPTU do imóvel"
+          ]
+        },
+        "canais": [
+          "whatsapp",
+          "email",
+          "presencial",
+          "sistema",
+          "outro"
+        ],
+        "caso_id": "00000000-0000-4000-8000-000000000001",
+        "corretor_id": "00000000-0000-4000-8000-000000000004",
+        "documentos": [
+          {
+            "canal": "whatsapp",
+            "categoria": "identidade_comprador",
+            "confirmado_em": "2026-12-01T12:00:01+00:00",
+            "criado_em": "2026-12-01T12:00:00+00:00",
+            "documento_id": "00000000-0000-4000-8000-000000000002",
+            "enviado_por": "00000000-0000-4000-8000-000000000003",
+            "estado": "confirmado",
+            "etapa": "antes_da_visita",
+            "mime": "application/pdf",
+            "nome": "rg.pdf",
+            "parte": "comprador",
+            "recebido_de_corretor_id": "00000000-0000-4000-8000-000000000004",
+            "responsavel_coleta_corretor_id": "00000000-0000-4000-8000-000000000004",
+            "responsavel_coleta_tipo": "corretor",
+            "tamanho_bytes": 4,
+            "tipo": "pessoal"
+          }
+        ],
+        "etapa_atual": "credito",
+        "etapas": [
+          {
+            "etapa": "primeiro_contato",
+            "faltando": 0,
+            "itens": [
+              {
+                "chave": "nome_comprador",
+                "dado": true,
+                "documento_ids": [],
+                "etapa": "primeiro_contato",
+                "opcional": false,
+                "parte": "comprador",
+                "rotulo": "Nome do comprador",
+                "situacao": "recebido",
+                "tipo": "pessoal",
+                "trilha": null
+              },
+              {
+                "chave": "telefone_comprador",
+                "dado": true,
+                "documento_ids": [],
+                "etapa": "primeiro_contato",
+                "opcional": false,
+                "parte": "comprador",
+                "rotulo": "Telefone do comprador",
+                "situacao": "recebido",
+                "tipo": "pessoal",
+                "trilha": null
+              },
+              {
+                "chave": "modalidade",
+                "dado": true,
+                "documento_ids": [],
+                "etapa": "primeiro_contato",
+                "opcional": false,
+                "parte": "venda",
+                "rotulo": "Como vai pagar (financiado ou à vista)",
+                "situacao": "recebido",
+                "tipo": "pessoal",
+                "trilha": null
+              },
+              {
+                "chave": "email_comprador",
+                "dado": true,
+                "documento_ids": [],
+                "etapa": "primeiro_contato",
+                "opcional": true,
+                "parte": "comprador",
+                "rotulo": "E-mail do comprador (se tiver)",
+                "situacao": "falta",
+                "tipo": "pessoal",
+                "trilha": null
+              }
+            ],
+            "rotulo": "Primeiro contato",
+            "trilha": null
+          },
+          {
+            "etapa": "antes_da_visita",
+            "faltando": 0,
+            "itens": [
+              {
+                "chave": "identidade_comprador",
+                "dado": false,
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000002"
+                ],
+                "etapa": "antes_da_visita",
+                "opcional": false,
+                "parte": "comprador",
+                "rotulo": "Documento de identidade do comprador (RG e CPF, CNH ou CIN)",
+                "situacao": "recebido",
+                "tipo": "pessoal",
+                "trilha": null
+              }
+            ],
+            "rotulo": "Antes da visita",
+            "trilha": null
+          },
+          {
+            "etapa": "credito",
+            "faltando": 4,
+            "itens": [
+              {
+                "chave": "ficha_banco_comprador",
+                "dado": false,
+                "documento_ids": [],
+                "etapa": "credito",
+                "opcional": false,
+                "parte": "comprador",
+                "rotulo": "Formulário do banco do comprador",
+                "situacao": "falta",
+                "tipo": "pessoal",
+                "trilha": null
+              },
+              {
+                "chave": "comprovante_renda_comprador",
+                "dado": false,
+                "documento_ids": [],
+                "etapa": "credito",
+                "opcional": false,
+                "parte": "comprador",
+                "rotulo": "Comprovante de renda do comprador",
+                "situacao": "falta",
+                "tipo": "pessoal",
+                "trilha": null
+              },
+              {
+                "chave": "extrato_fgts_comprador",
+                "dado": false,
+                "documento_ids": [],
+                "etapa": "credito",
+                "opcional": false,
+                "parte": "comprador",
+                "rotulo": "Extrato do FGTS do comprador",
+                "situacao": "falta",
+                "tipo": "pessoal",
+                "trilha": null
+              },
+              {
+                "chave": "comprovante_endereco_comprador",
+                "dado": false,
+                "documento_ids": [],
+                "etapa": "credito",
+                "opcional": false,
+                "parte": "comprador",
+                "rotulo": "Comprovante de endereço do comprador",
+                "situacao": "falta",
+                "tipo": "pessoal",
+                "trilha": null
+              }
+            ],
+            "rotulo": "Depois da visita: crédito",
+            "trilha": null
+          },
+          {
+            "etapa": "proposta",
+            "faltando": 3,
+            "itens": [
+              {
+                "chave": "email_comprador",
+                "dado": true,
+                "documento_ids": [],
+                "etapa": "proposta",
+                "opcional": false,
+                "parte": "comprador",
+                "rotulo": "E-mail do comprador",
+                "situacao": "falta",
+                "tipo": "pessoal",
+                "trilha": null
+              },
+              {
+                "chave": "matricula",
+                "dado": false,
+                "documento_ids": [],
+                "etapa": "proposta",
+                "opcional": false,
+                "parte": "imovel",
+                "rotulo": "Matrícula do imóvel",
+                "situacao": "falta",
+                "tipo": "certidao",
+                "trilha": null
+              },
+              {
+                "chave": "iptu",
+                "dado": false,
+                "documento_ids": [],
+                "etapa": "proposta",
+                "opcional": false,
+                "parte": "imovel",
+                "rotulo": "IPTU do imóvel",
+                "situacao": "falta",
+                "tipo": "pessoal",
+                "trilha": null
+              }
+            ],
+            "rotulo": "Proposta",
+            "trilha": null
+          }
+        ],
+        "pode_enviar": true
+      }
+    },
+    "status": 200
+  }
+}

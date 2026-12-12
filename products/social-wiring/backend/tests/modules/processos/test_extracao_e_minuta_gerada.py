@@ -18,7 +18,7 @@ from tests.modules.card_hub import contrato_gerador_fixtures as fx
 from .conftest import CORRETOR_A, GILSON, ORG
 
 BYTES = b"%PDF-1.4 rg do comprador"
-CPF_LIDO = "52998224725"
+CPF_LIDO = "412.954.238-98"            # what the seed FakeIdentityExtractor reads
 
 
 def anexar(mundo, pid, categoria="identidade_comprador", parte="comprador", user=GILSON):
@@ -103,15 +103,15 @@ def test_confirming_and_correcting_is_a_new_row_and_never_overwrites_the_reading
     pid = mundo.processo_em_andamento()
     doc, _ = anexar(mundo, pid)
     ext = mundo.repo.listar_extracoes(ORG, pid, doc)[0]
-    corpo = {"extracao_id": ext["extracao_id"], "campos": {"nome_oficial": "FULANO DE TAL SILVA", "cpf": "11144477735", "profissao": "Engenheiro"}}
+    corpo = {"extracao_id": ext["extracao_id"], "campos": {"nome_oficial": "FULANO DE TAL SILVA", "cpf": "11144477735", "nome_mae": "MARIA DE TAL"}}
     r = mundo.post(f"/{pid}/partes/comprador/dados", corpo)
     assert r.status_code == 200, r.text
     origens = {c["campo"]: c["origem"] for c in r.json()["data"]["campos"]}
-    assert origens == {"nome_oficial": "extraido", "cpf": "corrigido", "profissao": "manual"}
+    assert origens == {"nome_oficial": "extraido", "cpf": "corrigido", "nome_mae": "manual"}
     assert mundo.repo.listar_extracoes(ORG, pid, doc)[0]["campos"]["cpf"]["valor"] == CPF_LIDO          # the reading is untouched
     [fato] = eventos(mundo, pid, "dados_da_parte_confirmados")
     assert fato.data["campos_corrigidos"] == ["cpf"] and fato.data["campos_confirmados"] == ["nome_oficial"]
-    assert fato.data["campos_manuais"] == ["profissao"] and "11144477735" not in str(fato.data) and "Engenheiro" not in str(fato.data)
+    assert fato.data["campos_manuais"] == ["nome_mae"] and "11144477735" not in str(fato.data) and "MARIA" not in str(fato.data)
     dados = mundo.get(f"/{pid}/partes/dados").json()["data"]
     assert {c["campo"]: c["valor"] for c in dados["comprador"]}["cpf"] == "11144477735" and dados["vendedor"] == []
     tela = mundo.get(f"/{pid}/documentos/{doc}/extracao").json()["data"]
