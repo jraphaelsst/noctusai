@@ -1,4 +1,4 @@
--- 423_processo_extracao_documentos.sql -- social_wiring: what was READ off a processo's documents and what the team CONFIRMED.
+-- 426_processo_extracao_documentos.sql -- social_wiring: what was READ off a processo's documents and what the team CONFIRMED.
 -- The extraction reuses the card_hub extractor (same per-org vision provider + ai_usage billing); its result lands here, never in an
 -- event: the processo_venda stream carries only ids/enums (documento_extracao_solicitada|concluida|falhou, dados_da_parte_confirmados).
 -- A confirmation/correction is a NEW row in processo_dados_confirmados: it never overwrites the extraction row (both append-only).
@@ -47,3 +47,13 @@ DROP POLICY IF EXISTS "service_role_bypass" ON social_wiring.processo_dados_conf
 CREATE POLICY "service_role_bypass" ON social_wiring.processo_dados_confirmados FOR ALL TO service_role USING (true) WITH CHECK (true);
 REVOKE UPDATE, DELETE, TRUNCATE ON social_wiring.processo_dados_confirmados FROM service_role;
 CREATE INDEX IF NOT EXISTS idx_processo_dados_confirmados_parte ON social_wiring.processo_dados_confirmados (processo_id, parte, confirmado_em);
+
+-- Who should have collected each document of the SALE, who handed it over and how: the lead's vocabulary (423_pre_venda_documentos,
+-- app.modules.documentos_coleta). Nullable: older rows and a file that is no checklist document (the contract the office drafted) have
+-- none; a checklist upload always sends the type (service rule, tested).
+-- measurable: per document, the expected collector (corretor|escritorio + broker) vs who delivered it and through which channel.
+ALTER TABLE social_wiring.processo_documentos
+    ADD COLUMN IF NOT EXISTS responsavel_coleta_tipo        TEXT CHECK (responsavel_coleta_tipo IN ('corretor', 'escritorio')),
+    ADD COLUMN IF NOT EXISTS responsavel_coleta_corretor_id UUID,
+    ADD COLUMN IF NOT EXISTS recebido_de_corretor_id        UUID,
+    ADD COLUMN IF NOT EXISTS canal                          TEXT CHECK (canal IN ('whatsapp', 'email', 'presencial', 'sistema', 'outro'));
