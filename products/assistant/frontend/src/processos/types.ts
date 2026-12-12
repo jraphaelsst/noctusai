@@ -262,6 +262,8 @@ export interface ProcessoFicha {
   versao_minuta: number | null;
   /** The owner's archiving (server): the case is in no list and read-only; only `desarquivar` is accepted. */
   arquivado?: boolean;
+  /** Staff: the property's ad action still owed (take it off / put it back on the ads, by hand in Vista); null when nothing is owed. */
+  anuncio?: AnuncioPendente | null;
   fase: Fase;
   /** The state inside the phase: `cancelado` / `recusada` / `desistida` / `preterida` all sit in `fase: "cancelado"` (why it ended). */
   estado?: string;
@@ -465,4 +467,12 @@ export interface Metricas {
   perdas: { codigo: string; rotulo: string; quantidade: number }[];
   parados: { processo_id: string; imovel_titulo: string; comprador_nome: string | null; status: StatusRef; dias_sem_movimento: number }[];
   meta?: { casos_analisados: number; teto: number; truncado: boolean; gerado_em: string };
+}
+
+/** The property's ad action owed (owner 2026-12-12, phase 1): the sentence to show and the "Feito" command that records who/when. */
+export interface AnuncioPendente {
+  acao: "retirar" | "reativar";
+  texto: string;
+  comando: string;
+  fora: boolean;
 }

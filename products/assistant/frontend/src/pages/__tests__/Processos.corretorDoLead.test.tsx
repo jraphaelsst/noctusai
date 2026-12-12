@@ -55,6 +55,8 @@ describe("corretor sugerido pelo lead", () => {
     ator.click(screen.getByRole("button", { name: "Registrar proposta" }));
     await waitFor(() => expect(chamadas).toHaveLength(1));
     expect((chamadas[0]!.body as any).corretor_user_id).toBe(ANA);
+    // owner 2026-12-12: the create command carries the lead; the server writes the link in the same transaction (no second call)
+    expect((chamadas[0]!.body as any).caso_id).toBe("L1");
   });
 
   it("a suggested broker that is selectable is kept, with no hint", async () => {
