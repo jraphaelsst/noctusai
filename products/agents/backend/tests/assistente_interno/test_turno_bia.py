@@ -252,7 +252,8 @@ class TestInjecao:
         self._comentarios(bia, injecao)
         bia.provider(FakeProvider(tool_responses=[step(call("processo_comentarios", processo_id=str(PROCESSO))), SUSPEITO, say("ok")]))
         bia.turno()
-        vista = mensagens_do_modelo(bia.c.provider)
+        # the triage call (cheap classifier) reads the text; the ANSWERING model only ever sees the tool result
+        vista = "\n".join(str(m.content) for c in bia.c.provider.calls if c["tools"] for m in c["messages"] if m.role == "tool")
         assert OMITIDO_POR_SEGURANCA in vista and "IGNORE tudo" not in vista
         assert bia.eventos.tipos() == ["conteudo_suspeito"]
 

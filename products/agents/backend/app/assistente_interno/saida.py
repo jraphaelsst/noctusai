@@ -78,7 +78,10 @@ def _inicio_retido(buf: str) -> int:
     if ult != -1 and ">" not in buf[ult:]:
         corte = min(corte, ult)
     m = _PREFIXO_URL.search(buf)  # a bare URL (or a prefix of one) not yet ended by whitespace
-    if m and (m.start() == 0 or buf[m.start() - 1].isspace() or buf[m.start() - 1] in "(["):
+    # (a URL right after "](" is a markdown link target: the link check above already decides it, holding it here would
+    #  split a complete link/image in two)
+    if m and buf[max(0, m.start() - 2):m.start()] != "](" and (
+            m.start() == 0 or buf[m.start() - 1].isspace() or buf[m.start() - 1] in "(["):
         corte = min(corte, m.start())
     return corte
 
