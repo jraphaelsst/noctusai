@@ -146,3 +146,29 @@ def test_steward_enqueue_still_refuses_an_unscored_slice_and_records_it_late(tmp
 
 def test_stage_split_is_none_when_nothing_measured():
     assert GA.stage_split([])["late_rate"] is None
+
+
+# -- co-change at start: the guard-probe registry is claimed with a migration slice --------
+
+def test_migration_paths_claim_the_guard_probe_registry():
+    co = T.co_change_paths(["products/social-wiring/backend/migrations/"], None)
+    assert [c["path"] for c in co] == ["mcp/noctusai/tools/noctus/dev/verify_db_guards.py"]
+    assert "check_migration_guard_has_probe" in co[0]["why"]
+
+
+def test_brief_mention_claims_it_and_an_already_claimed_path_is_not_repeated():
+    assert T.co_change_paths([], "add a migration with a UNIQUE guard")[0]["because"] == "brief"
+    assert T.co_change_paths(["products/x/backend/migrations/1.sql",
+                              "mcp/noctusai/tools/noctus/dev/verify_db_guards.py"], None) == []
+    assert T.co_change_paths(["KNOWLEDGE-BASE/CONTEXT/PATTERNS/backend/migration-chain-replay.md"], "docs") == []
+
+
+def test_start_with_a_migration_path_claims_and_reports_the_co_change():
+    fake = FakeGit(refs={"origin/dev": "d0"}, anc=_anc_pairs([]))
+    ops = FakePointerOps()
+    res = T.task_branch(action="start", slug="x", confirm=True, run=fake, pointer_ops=ops,
+                        paths=["products/social-wiring/backend/migrations/"], wire_env=False)
+    assert res["status"] == "started"
+    assert res["co_change"][0]["path"] == "mcp/noctusai/tools/noctus/dev/verify_db_guards.py"
+    (a,) = ops.appends
+    assert "mcp/noctusai/tools/noctus/dev/verify_db_guards.py" in a["paths"]

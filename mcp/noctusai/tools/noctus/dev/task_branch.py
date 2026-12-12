@@ -2709,6 +2709,31 @@ def _isolated_agent_worktree(git, worktree_path: str | None) -> dict[str, Any] |
     return None
 
 
+#: Files a change of one kind must ALSO change, else a commit keeper refuses it - claimed with the slice at `start`
+#: so the engineer owns them from the first minute. (claimed-path regex, brief regex, co-change path, why)
+CO_CHANGE_RULES: tuple[tuple[str, str, str, str], ...] = (
+    (r"(^|/)products/[^/]+/backend/migrations(/|$)", r"(?i)\bmigrations?\b",
+     "mcp/noctusai/tools/noctus/dev/verify_db_guards.py",
+     "a migration that adds a trigger / CHECK / UNIQUE guard needs its behaviour probe (GuardProbe) registered here, "
+     "in the same commit - keeper check_migration_guard_has_probe (pre-commit) refuses otherwise"),
+)
+
+
+def co_change_paths(paths: list[str] | None, brief: str | None = None) -> list[dict[str, str]]:
+    """The CO_CHANGE_RULES that fire for a start's claimed `paths` (or its brief), minus paths already claimed."""
+    claimed = {str(p).rstrip("/") for p in (paths or [])}
+    out: list[dict[str, str]] = []
+    for path_rx, brief_rx, co, why in CO_CHANGE_RULES:
+        if co in claimed:
+            continue
+        hit = next((p for p in (paths or []) if re.search(path_rx, str(p))), None)
+        if hit is None and brief and re.search(brief_rx, brief):
+            hit = "brief"
+        if hit is not None:
+            out.append({"path": co, "because": hit, "why": why})
+    return out
+
+
 def _start_in_isolated_agent(git, *, base: dict[str, Any], iso: dict[str, Any], slug: str, branch: str, confirm: bool,
                              remote: str, dev_branch: str, pointer_fn, project, brief, paths, agent, role, parent,
                              event_fn) -> dict[str, Any]:
@@ -3450,6 +3475,13 @@ def task_branch(
     base: dict[str, Any] = {"ok": True, "action": action, "remote": remote,
                             "slug": slug, "branch": branch, "worktree": wt_path,
                             "worktree_resolved_from": wt_resolved_from, **branch_note}
+    if action == "start":
+        # Co-change construction leg: a file the slice WILL have to touch (its commit keeper refuses otherwise) is
+        # claimed at start, never discovered blocked at commit (shift-left, 2026-12-11).
+        _co = co_change_paths(paths, brief)
+        if _co:
+            paths = [*(paths or []), *(c["path"] for c in _co)]
+            base["co_change"] = _co
     if slug and action in {"enqueue", "integrate"}:
         _spike = _spec_trace.spike_refusal(branch, action)
         if _spike:
@@ -4501,7 +4533,9 @@ def register(server) -> None:
             "straight to origin/dev — never switching the shared checkout under a "
             "sibling (§9a). action='status' (default) lists active self-branch "
             "worktrees + ahead/behind vs origin/dev (read-only); action='start' "
-            "slug= forks a worktree on feat/<slug> off origin/dev (branch='spike/<slug>' "
+            "slug= forks a worktree on feat/<slug> off origin/dev; CO-CHANGE: paths under products/*/backend/migrations/ "
+            "(or a brief that says migration) also claim mcp/noctusai/tools/noctus/dev/verify_db_guards.py, reported as "
+            "co_change (the guard-probe registry the commit keeper requires) (branch='spike/<slug>' "
             "starts a SPIKE instead: a throwaway exploration that enqueue/integrate/train "
             "always refuse; refused while another spike is >2 days old; cleanup with "
             "spike_exit='learning|spec|dropped: <note>' and spike_record={question, hypothesis, "
