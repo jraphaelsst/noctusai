@@ -74,6 +74,15 @@ class _Repo:
         self.jobs.append(kw)
 
 
+@pytest.fixture(autouse=True)
+def _sem_repo_ambiente():
+    # The repo slot is module state (`registrar_repo`): every test starts and ends with none, so a slot another file leaked
+    # (e.g. a worker that was not unbound) cannot turn the "no queue" path into `adiado`.
+    svc.registrar_repo(None)
+    yield
+    svc.registrar_repo(None)
+
+
 @pytest.fixture
 def repo():
     r = _Repo()
