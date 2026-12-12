@@ -53,9 +53,10 @@ class TestFluxo:
         r = cena.req("put", URL, {"youtube": V2, "motivo": "vídeo novo do imóvel"})
         assert r.status_code == 200 and cena.req("get", URL).json()["data"]["youtube_video_id"] == V2
         hist = cena.w.sw.table("imovel_historico").select("*").execute().data
-        assert [h["acao"] for h in hist] == ["video_youtube_definido", "video_youtube_definido"]
-        assert hist[1]["valor_anterior"].endswith(V1) and hist[1]["detalhe"] == "vídeo novo do imóvel"
-        assert cena.vista.atualizacoes == []  # the org's Vista-edit switch is off
+        # each definition is followed by its (always-on, owner 2026-12-11) send to Vista, whatever the price switch says
+        assert [h["acao"] for h in hist] == ["video_youtube_definido", "enviado_ao_vista"] * 2
+        assert hist[2]["valor_anterior"].endswith(V1) and hist[2]["detalhe"] == "vídeo novo do imóvel"
+        assert [c[1]["VideoDestaque"] for c in cena.vista.atualizacoes] == [f"https://www.youtube.com/watch?v={V}" for V in (V1, V2)]
         r = cena.req("delete", URL, params={"motivo": "vídeo errado"})
         assert r.status_code == 200 and r.json()["data"]["youtube_video_id"] == V2
         assert cena.req("get", URL).json() == {"data": None}
