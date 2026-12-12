@@ -11,7 +11,7 @@
 import { createContext, createElement, useContext, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useCacheWriteMutation } from '@noctusai/lib/cache-writes';
-import { useEffectiveSSOContext } from '@noctusai/lib/design-system';
+import { aiCreditKeys, useEffectiveSSOContext } from '@noctusai/lib/design-system';
 import { api } from './api';
 import type { HttpClient } from './billing';
 import type { CreditsAdminApi } from './credits.admin';
@@ -166,7 +166,7 @@ export function useCreditsApi(): CreditsApi {
 }
 
 export const creditKeys = {
-  wallet: (orgId: string) => ['core-credits', orgId, 'wallet'] as const,
+  wallet: aiCreditKeys.wallet, // shared with the header's AICreditBadge: one cache entry per org
   usage: (orgId: string, from: string, to: string) => ['core-credits', orgId, 'usage', from, to] as const,
   usagePrefix: (orgId: string) => ['core-credits', orgId, 'usage'] as const,
   adminWallets: ['core-credits-admin', 'wallets'] as const,
