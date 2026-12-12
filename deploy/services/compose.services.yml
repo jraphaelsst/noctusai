@@ -152,7 +152,7 @@ services:
     # version tag. Bump = pull a newer noweb-<YYYY.M.N>, verify, replace tag AND digest, and keep
     # deploy/fleet/waha-instances.yml on the same tag (the keeper checks parity). KB INTEGRATIONS/whatsapp.md.
     # NOC-REMEDIATE[waha-single-version-source]: compose cannot read waha-instances.yml; derive this tag from it (render step) — 2026-12-01
-    image: devlikeapro/waha:noweb-2026.10.1@sha256:0d64cce14a922f61bb9a620474086d1f5695f2522e7e1088704e6eca3a085d0c
+    image: devlikeapro/waha:noweb-2026.11.1@sha256:64aa714ae0c25441e2e94f2bcc91ad2174656c5598d7861be4052c9fe5b53022
     restart: unless-stopped
     logging: *logging-waha
     networks:
